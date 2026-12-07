@@ -1,0 +1,202 @@
+s1: the install in /home/player/s1 (from --s1)
+s2: the install in /home/player/s2 (from --s2)
+s1: no folder yet, to be made from the installs
+s2: no folder yet, to be made from the installs
+progress: 1/28 ep101 slicing
+23855 converted, 0 failed, 936 unresolved, 418 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/s1/slices/ep101
+progress: 1/28 ep101 cooking
+branches: 98 choices, 67 conditionals on 35 keys -> /home/player/.local/share/lectern/work/game/s1/slices/ep101/cooked/branches.json
+symbols: 25986 named -> /home/player/.local/share/lectern/work/game/s1/slices/ep101/cooked/symbols.json
+agents: 6257 -> /home/player/.local/share/lectern/work/game/s1/slices/ep101/cooked/agents.json
+progress: 1/28 ep101 cooking programs
+S1 programs: none to cook, 0 files of earlier cooks removed
+progress: cook ep101 graphics 0/90
+adv_forestStage: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: cook ep101 graphics 1/90
+adv_forestTreehouse: 1232 meshes in 2 pools, 201 textures in 61 arrays, 13 meshes left (no editable form), 1991 ms
+progress: cook ep101 graphics 2/90
+adv_keyArt101: 2747 meshes in 2 pools, 347 textures in 69 arrays, 1 meshes left (no editable form), 3850 ms
+progress: cook ep101 graphics 3/90
+adv_nextTimeOnMC101: 341 meshes in 2 pools, 149 textures in 39 arrays, 2 meshes left (no editable form), 1707 ms
+progress: cook ep101 graphics 4/90
+adv_templeHub: 354 meshes in 2 pools, 134 textures in 50 arrays, 1 meshes left (no editable form), 1958 ms
+progress: cook ep101 graphics 5/90
+adv_templeHubInterior: 665 meshes in 2 pools, 236 textures in 60 arrays, 2 meshes left (no editable form), 2627 ms
+progress: cook ep101 graphics 6/90
+adv_templeHubNight: 804 meshes in 2 pools, 151 textures in 61 arrays, 2 meshes left (no editable form), 1947 ms
+progress: cook ep101 graphics 7/90
+adv_theEnd: 472 meshes in 2 pools, 193 textures in 63 arrays, 1 meshes left (no editable form), 2207 ms
+progress: cook ep101 graphics 8/90
+adv_theNetherArrival: 282 meshes in 2 pools, 94 textures in 42 arrays, 1 meshes left (no editable form), 1467 ms
+progress: cook ep101 graphics 9/90
+adv_theNetherStation: 185 meshes in 2 pools, 56 textures in 34 arrays, 1 meshes left (no editable form), 1201 ms
+progress: cook ep101 graphics 10/90
+adv_theNetherTrainTile: 299 meshes in 2 pools, 108 textures in 55 arrays, 1 meshes left (no editable form), 1408 ms
+progress: cook ep101 graphics 11/90
+adv_townFair: 1376 meshes in 2 pools, 449 textures in 93 arrays, 2 meshes left (no editable form), 4252 ms
+progress: cook ep101 graphics 12/90
+adv_townFairDestroyed: 1614 meshes in 2 pools, 458 textures in 122 arrays, 2 meshes left (no editable form), 3471 ms
+progress: cook ep101 graphics 13/90
+adv_townFairHall: 878 meshes in 2 pools, 264 textures in 96 arrays, 3 meshes left (no editable form), 1821 ms
+progress: cook ep101 graphics 14/90
+adv_townFairHallBackstage: 567 meshes in 2 pools, 208 textures in 67 arrays, 1 meshes left (no editable form), 1649 ms
+progress: cook ep101 graphics 15/90
+adv_wilderness: 508 meshes in 2 pools, 161 textures in 73 arrays, 2 meshes left (no editable form), 1773 ms
+progress: cook ep101 graphics 16/90
+adv_wildernessMine: 423 meshes in 2 pools, 186 textures in 51 arrays, 2 meshes left (no editable form), 2084 ms
+progress: cook ep101 graphics 17/90
+adv_wildernessTile: 862 meshes in 2 pools, 179 textures in 64 arrays, 2 meshes left (no editable form), 1568 ms
+progress: cook ep101 graphics 18/90
+ui_accountLinking: 14 meshes in 1 pools, 12 textures in 4 arrays, 0 meshes left (no editable form), 925 ms
+progress: cook ep101 graphics 19/90
+ui_action: 20 meshes in 2 pools, 19 textures in 8 arrays, 0 meshes left (no editable form), 797 ms
+progress: cook ep101 graphics 20/90
+ui_bgMusic_menuMain: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 780 ms
+progress: cook ep101 graphics 21/90
+ui_bgMusic_menuPause: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 807 ms
+progress: cook ep101 graphics 22/90
+ui_characterSelect: 3 meshes in 1 pools, 3 textures in 2 arrays, 0 meshes left (no editable form), 800 ms
+progress: cook ep101 graphics 23/90
+ui_characterSelect_keyArt: 47 meshes in 2 pools, 10 textures in 4 arrays, 0 meshes left (no editable form), 828 ms
+progress: cook ep101 graphics 24/90
+ui_combat: 11 meshes in 1 pools, 11 textures in 3 arrays, 0 meshes left (no editable form), 761 ms
+progress: cook ep101 graphics 25/90
+ui_crafting: 19 meshes in 1 pools, 19 textures in 4 arrays, 0 meshes left (no editable form), 786 ms
+progress: cook ep101 graphics 26/90
+ui_credits: 68 meshes in 2 pools, 51 textures in 19 arrays, 0 meshes left (no editable form), 1268 ms
+progress: cook ep101 graphics 27/90
+ui_cubeStat: 7 meshes in 2 pools, 7 textures in 3 arrays, 0 meshes left (no editable form), 795 ms
+progress: cook ep101 graphics 28/90
+ui_death: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 766 ms
+progress: cook ep101 graphics 29/90
+ui_debug: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 773 ms
+progress: cook ep101 graphics 30/90
+ui_diagram: 3 meshes in 1 pools, 3 textures in 2 arrays, 0 meshes left (no editable form), 854 ms
+progress: cook ep101 graphics 31/90
+ui_dialog: 14 meshes in 2 pools, 11 textures in 6 arrays, 0 meshes left (no editable form), 781 ms
+progress: cook ep101 graphics 32/90
+ui_dialogBox: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 774 ms
+progress: cook ep101 graphics 33/90
+ui_diorama: 549 meshes in 2 pools, 180 textures in 45 arrays, 1 meshes left (no editable form), 2123 ms
+progress: cook ep101 graphics 34/90
+ui_episodeSelect: 3 meshes in 1 pools, 3 textures in 3 arrays, 0 meshes left (no editable form), 776 ms
+progress: cook ep101 graphics 35/90
+ui_episodeSelectBig: 3 meshes in 1 pools, 3 textures in 3 arrays, 0 meshes left (no editable form), 736 ms
+progress: cook ep101 graphics 36/90
+ui_feed: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 772 ms
+progress: cook ep101 graphics 37/90
+ui_feedBig: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 782 ms
+progress: cook ep101 graphics 38/90
+ui_fryingPan: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 773 ms
+progress: cook ep101 graphics 39/90
+ui_header: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 756 ms
+progress: cook ep101 graphics 40/90
+ui_headerBig: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 749 ms
+progress: cook ep101 graphics 41/90
+ui_health: 3 meshes in 1 pools, 3 textures in 1 arrays, 0 meshes left (no editable form), 804 ms
+progress: cook ep101 graphics 42/90
+ui_inventory: 6 meshes in 2 pools, 6 textures in 2 arrays, 0 meshes left (no editable form), 776 ms
+progress: cook ep101 graphics 43/90
+ui_investigation: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 765 ms
+progress: cook ep101 graphics 44/90
+ui_keyArt: 287 meshes in 2 pools, 30 textures in 11 arrays, 1 meshes left (no editable form), 921 ms
+progress: cook ep101 graphics 45/90
+ui_listButton: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 800 ms
+progress: cook ep101 graphics 46/90
+ui_listButtonBig: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 781 ms
+progress: cook ep101 graphics 47/90
+ui_listSlider: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 764 ms
+progress: cook ep101 graphics 48/90
+ui_listSliderBig: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 767 ms
+progress: cook ep101 graphics 49/90
+ui_listStore: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 761 ms
+progress: cook ep101 graphics 50/90
+ui_listStoreBig: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 766 ms
+progress: cook ep101 graphics 51/90
+ui_listToggle: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 831 ms
+progress: cook ep101 graphics 52/90
+ui_listToggleBig: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 773 ms
+progress: cook ep101 graphics 53/90
+ui_main: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 781 ms
+progress: cook ep101 graphics 54/90
+ui_menuAudio: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 773 ms
+progress: cook ep101 graphics 55/90
+ui_menuEndOfEpisode: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 797 ms
+progress: cook ep101 graphics 56/90
+ui_menuMain: 3 meshes in 1 pools, 3 textures in 2 arrays, 0 meshes left (no editable form), 807 ms
+progress: cook ep101 graphics 57/90
+ui_menuPause: 3 meshes in 1 pools, 3 textures in 3 arrays, 0 meshes left (no editable form), 746 ms
+progress: cook ep101 graphics 58/90
+ui_nextTimeOn: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 757 ms
+progress: cook ep101 graphics 59/90
+ui_notification: 3 meshes in 2 pools, 3 textures in 2 arrays, 0 meshes left (no editable form), 809 ms
+progress: cook ep101 graphics 60/90
+ui_openingCredits: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 809 ms
+progress: cook ep101 graphics 61/90
+ui_overlay: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 831 ms
+progress: cook ep101 graphics 62/90
+ui_panelsStore: 3 meshes in 1 pools, 3 textures in 3 arrays, 0 meshes left (no editable form), 833 ms
+progress: cook ep101 graphics 63/90
+ui_panelsStoreBig: 4 meshes in 1 pools, 4 textures in 4 arrays, 0 meshes left (no editable form), 807 ms
+progress: cook ep101 graphics 64/90
+ui_panicMeter: 7 meshes in 1 pools, 7 textures in 2 arrays, 0 meshes left (no editable form), 770 ms
+progress: cook ep101 graphics 65/90
+ui_peek: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 778 ms
+progress: cook ep101 graphics 66/90
+ui_popup: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 794 ms
+progress: cook ep101 graphics 67/90
+ui_popupBig: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 801 ms
+progress: cook ep101 graphics 68/90
+ui_popupButton: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 778 ms
+progress: cook ep101 graphics 69/90
+ui_popupButtonBig: 1 meshes in 1 pools, 1 textures in 1 arrays, 0 meshes left (no editable form), 772 ms
+progress: cook ep101 graphics 70/90
+ui_popupNetwork: 6 meshes in 1 pools, 6 textures in 3 arrays, 0 meshes left (no editable form), 830 ms
+progress: cook ep101 graphics 71/90
+ui_popupNetworkBig: 6 meshes in 1 pools, 6 textures in 3 arrays, 0 meshes left (no editable form), 795 ms
+progress: cook ep101 graphics 72/90
+ui_popupRewind: 4 meshes in 1 pools, 4 textures in 3 arrays, 0 meshes left (no editable form), 822 ms
+progress: cook ep101 graphics 73/90
+ui_popupSave: 3 meshes in 1 pools, 3 textures in 3 arrays, 0 meshes left (no editable form), 801 ms
+progress: cook ep101 graphics 74/90
+ui_popupSaveButton: 8 meshes in 1 pools, 8 textures in 4 arrays, 0 meshes left (no editable form), 798 ms
+progress: cook ep101 graphics 75/90
+ui_popupSplash: 3 meshes in 1 pools, 3 textures in 2 arrays, 0 meshes left (no editable form), 872 ms
+progress: cook ep101 graphics 76/90
+ui_popupSplashBig: 3 meshes in 1 pools, 3 textures in 2 arrays, 0 meshes left (no editable form), 875 ms
+progress: cook ep101 graphics 77/90
+ui_previouslyOn: 2 meshes in 1 pools, 2 textures in 2 arrays, 0 meshes left (no editable form), 772 ms
+progress: cook ep101 graphics 78/90
+ui_reticle: 8 meshes in 2 pools, 8 textures in 4 arrays, 0 meshes left (no editable form), 786 ms
+progress: cook ep101 graphics 79/90
+ui_station: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 788 ms
+progress: cook ep101 graphics 80/90
+ui_stats: 3 meshes in 1 pools, 3 textures in 2 arrays, 0 meshes left (no editable form), 790 ms
+progress: cook ep101 graphics 81/90
+ui_statsBig: 3 meshes in 1 pools, 3 textures in 2 arrays, 0 meshes left (no editable form), 758 ms
+progress: cook ep101 graphics 82/90
+ui_statsItem: 3 meshes in 1 pools, 3 textures in 3 arrays, 0 meshes left (no editable form), 752 ms
+progress: cook ep101 graphics 83/90
+ui_statsTab: 3 meshes in 1 pools, 3 textures in 1 arrays, 0 meshes left (no editable form), 750 ms
+progress: cook ep101 graphics 84/90
+ui_statsTabBig: 3 meshes in 1 pools, 3 textures in 1 arrays, 0 meshes left (no editable form), 750 ms
+progress: cook ep101 graphics 85/90
+ui_struggle: 20 meshes in 1 pools, 21 textures in 9 arrays, 0 meshes left (no editable form), 777 ms
+progress: cook ep101 graphics 86/90
+ui_subtitle: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 738 ms
+progress: cook ep101 graphics 87/90
+ui_titleCard: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 750 ms
+progress: cook ep101 graphics 88/90
+ui_tooltipDisplay: 0 meshes in 0 pools, 0 textures in 0 arrays, 0 meshes left (no editable form), 744 ms
+progress: cook ep101 graphics 89/90
+ui_vignette: 2 meshes in 1 pools, 2 textures in 1 arrays, 0 meshes left (no editable form), 756 ms
+runtime: 82 meshes in 1 pools, 62 textures in 20 arrays, 0 meshes left (no editable form), 1601 ms
+progress: 1/28 ep101 cooking schedule
+schedule: 13911 files, 92 scenes, 29 dialogs -> /home/player/.local/share/lectern/work/game/s1/slices/ep101/cooked/schedule.json
+progress: 1/28 s1 putting in place
+s1/ep101: 42212 files hashed
+s1: 2.32 GB in the season, 0.98 GB in its episodes
+progress: 1/28 s1 packing
+progress: 1/28 ep101 packing
+ep101: made at 5fdaac36
+progress: 2/28 ep201 slicing

@@ -42,44 +42,121 @@ enum SetupSeasons {
 /// The state of an episode, or of the menu's sounds, in the conversion.
 enum ConvertState { waiting, converting, done, stopped }
 
-/// The steps of an episode's conversion in their order.
-enum ConvertStep { read, story, graphics, saved, checked }
+/// The steps of an overlay's conversion in their order.
+enum ConvertStep { read, story, graphics, saved }
 
-/// An episode of the conversion with its overlay, such as `ep201`, its state,
-/// the step in work and that step's progress from 0 to 1.
+/// One Jesse's overlay of an episode in the conversion, such as `ep201` or
+/// `ep201_female`, with its state, the step in work and the overlay's part
+/// done.
 @immutable
-final class SetupEpisode {
-  const SetupEpisode(
-    this.overlay, {
+final class SetupPart {
+  const SetupPart({
     this.state = ConvertState.waiting,
     this.step = ConvertStep.read,
     this.progress = 0,
     this.done = 0,
     this.total = 0,
-    this.message,
-    bool? playable,
-  }) : playable = playable ?? state == ConvertState.done;
+    this.since,
+  });
 
-  final String overlay;
+  /// An overlay that the tool made.
+  static const made = SetupPart(
+    state: ConvertState.done,
+    step: ConvertStep.saved,
+    progress: 1,
+  );
+
   final ConvertState state;
   final ConvertStep step;
 
-  /// The part of the episode done, from 0 to 1.
+  /// The part of the overlay done, from 0 to 1.
   final double progress;
 
-  /// The items of [step] done out of [total], such as the programs of the
+  /// The items of [step] done out of [total], such as the scenes of the
   /// graphics step. A [total] of 0 has no count.
   final int done, total;
+
+  /// The time that [step] started at, null when unknown.
+  final DateTime? since;
+
+  bool get isDone => state == ConvertState.done;
+}
+
+/// An episode of the conversion with its overlay, such as `ep201`, the part
+/// of its male Jesse, which is the episode's own overlay, and the part of its
+/// female Jesse, null without female Jesse.
+@immutable
+final class SetupEpisode {
+  const SetupEpisode(
+    this.overlay, {
+    this.male = const SetupPart(),
+    this.female,
+    this.message,
+  });
+
+  /// An episode whose overlays are all made.
+  const SetupEpisode.made(this.overlay, {bool female = false})
+    : male = SetupPart.made,
+      female = female ? SetupPart.made : null,
+      message = null;
+
+  final String overlay;
+  final SetupPart male;
+  final SetupPart? female;
 
   /// The plain words of a stop, with the fix.
   final String? message;
 
-  /// The episode's overlay is made, while its female Jesse's may still be
-  /// converting.
-  final bool playable;
+  /// The parts of the episode, its male Jesse's first.
+  List<SetupPart> get parts => [male, ?female];
+
+  /// The state of the whole episode, done once each Jesse's overlay is
+  /// made, converting while one of them is in work.
+  ConvertState get state {
+    final p = parts;
+    if (p.every((x) => x.isDone)) return ConvertState.done;
+    if (p.any((x) => x.state == ConvertState.stopped)) {
+      return ConvertState.stopped;
+    }
+    if (p.any((x) => x.state == ConvertState.converting)) {
+      return ConvertState.converting;
+    }
+    return ConvertState.waiting;
+  }
+
+  /// The part in work or stopped, the male Jesse's before the female
+  /// Jesse's.
+  SetupPart? get active => parts
+      .where(
+        (x) =>
+            x.state == ConvertState.converting ||
+            x.state == ConvertState.stopped,
+      )
+      .firstOrNull;
+
+  /// The episode's overlay is made, while its female Jesse's may still
+  /// wait or convert.
+  bool get playable => male.isDone;
+
+  /// The part of the episode done, from 0 to 1. A female Jesse's overlay
+  /// weighs half of the episode's own.
+  double get progress => female == null
+      ? male.progress
+      : (male.progress + female!.progress / 2) / 1.5;
 
   int get season => int.parse(overlay.substring(2, 3));
   int get number => int.parse(overlay.substring(3));
+
+  SetupEpisode copyWith({
+    SetupPart? male,
+    SetupPart? female,
+    String? message,
+  }) => SetupEpisode(
+    overlay,
+    male: male ?? this.male,
+    female: female ?? this.female,
+    message: message ?? this.message,
+  );
 }
 
 /// The conversion of the whole game.
@@ -93,6 +170,8 @@ final class SetupConversion {
     this.soundsSeason = 2,
     this.spent = Duration.zero,
     this.left,
+    this.measured = false,
+    this.at,
     this.running = false,
     this.paused = false,
   });
@@ -111,25 +190,40 @@ final class SetupConversion {
   /// The estimate of the time left, null before it has one.
   final Duration? left;
 
+  /// The estimate follows this computer's pace. Before an overlay is made
+  /// it is the time of a typical computer.
+  final bool measured;
+
+  /// The time of this state, which the time spent in a step is counted to.
+  final DateTime? at;
+
   /// The tool runs. A conversion neither running nor paused has not
   /// started, or has stopped on an episode.
   final bool running, paused;
 
   /// The minutes that an episode of each season takes to convert, from the
   /// whole game's 8.5 hours and S1's 80 minutes on a Ryzen 7 5800X
-  /// [production design, "The player today"].
+  /// [production design, "The player today"]. A female Jesse's overlay
+  /// takes half of it, from a third to the whole of the episode's own
+  /// [production design, "Space"].
   static const episodeMinutes = {1: 10, 2: 86};
 
-  /// The part of the conversion done, from 0 to 1, each episode weighed by
-  /// its season's time.
-  double get progress {
-    var all = 0.0, done = 0.0;
+  /// The minutes of a typical computer for the episodes' overlays, all of
+  /// them or only the parts done.
+  double minutes({bool done = false}) {
+    var all = 0.0;
     for (final e in episodes) {
-      final w = episodeMinutes[e.season]!.toDouble();
-      all += w;
-      done += w * e.progress;
+      final w = episodeMinutes[e.season]! * (e.female == null ? 1 : 1.5);
+      all += done ? w * e.progress : w;
     }
-    return all == 0 ? 0 : done / all;
+    return all;
+  }
+
+  /// The part of the conversion done, from 0 to 1, each overlay weighed by
+  /// its time.
+  double get progress {
+    final all = minutes();
+    return all == 0 ? 0 : minutes(done: true) / all;
   }
 
   bool get started => running || paused || episodes.any((e) => e.progress > 0);
@@ -145,6 +239,13 @@ final class SetupConversion {
     for (final s in const [1, 2])
       if (episodes.any((e) => e.season == s && e.number == 1 && e.playable)) s,
   ];
+
+  /// The overlays made, the female Jesse's included.
+  int get made => [
+    for (final e in episodes)
+      for (final p in e.parts)
+        if (p.isDone) p,
+  ].length;
 
   /// Every episode is done.
   bool get finished =>

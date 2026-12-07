@@ -6,6 +6,7 @@ import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'setup_data.dart';
+import 'setup_progress.dart' show stepStart;
 import 'setup_texts.dart';
 
 /// The ids of the setup's tabs in their order.
@@ -66,7 +67,8 @@ const _line = UiTextStyle(
   shadowColor: Color(0xFF000000),
 );
 
-/// A list of labels with their results, for a panel's example.
+/// A list of labels with their results, for a panel's example. A row of an
+/// empty label and result is a gap.
 WidgetBuilder setupList(List<(String, String, Color)> rows) =>
     (context) => Padding(
       padding: EdgeInsets.all(28 * UiScale.of(context)),
@@ -78,26 +80,29 @@ WidgetBuilder setupList(List<(String, String, Color)> rows) =>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (label, result, color) in rows)
-              Padding(
-                padding: EdgeInsets.only(bottom: 14 * UiScale.of(context)),
-                child: Row(
-                  children: [
-                    UiText(
-                      label,
-                      style: _line,
-                      align: UiAlign.left,
-                      width: 420,
-                    ),
-                    UiText(
-                      result,
-                      style: _line.copyWith(color: color),
-                      align: UiAlign.right,
-                      width: 140,
-                    ),
-                  ],
+            for (final (name, value, color) in rows)
+              if (name.isEmpty && value.isEmpty)
+                SizedBox(height: 14 * UiScale.of(context))
+              else
+                Padding(
+                  padding: EdgeInsets.only(bottom: 14 * UiScale.of(context)),
+                  child: Row(
+                    children: [
+                      UiText(
+                        name,
+                        style: _line,
+                        align: UiAlign.left,
+                        width: 420,
+                      ),
+                      UiText(
+                        value,
+                        style: _line.copyWith(color: color),
+                        align: UiAlign.right,
+                        width: 140,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
           ],
         ),
       ),
@@ -325,18 +330,26 @@ String? _oneSeason(SetupState s) => s.usable.isEmpty
     ? nextDisabled
     : 'Only ${seasonName(s.usable.first)} is installed.';
 
-/// The Conversion tab with the progress, the menu's sounds, a row per episode
-/// by season and Pause.
+/// The Conversion tab with the progress, the overlays in work, the menu's
+/// sounds, a row per episode by season and Pause.
 List<UiSetting> conversionRows(SetupState s, SetupActions a) {
   final c = s.conversion;
+  final female = c.episodes.any((e) => e.female != null);
   final rows = <UiSetting>[
     UiSettingInfo(
       'all',
       'Progress',
-      value: '${(c.progress * 100).floor()} %',
-      description: c.spent == Duration.zero
-          ? ''
-          : '${spentText(c.spent)} so far.',
+      value: percentText(c.progress),
+      description: c.started
+          ? progressText(
+              episodes: c.episodes.length,
+              male: c.episodes.where((e) => e.male.isDone).length,
+              female: female
+                  ? c.episodes.where((e) => e.female!.isDone).length
+                  : null,
+              spent: c.spent,
+            )
+          : '',
     ),
     UiSettingInfo(
       'left',
@@ -344,8 +357,9 @@ List<UiSetting> conversionRows(SetupState s, SetupActions a) {
       value: !c.running && c.started && !c.finished
           ? (c.paused ? 'Paused' : 'Stopped')
           : (c.left == null ? '' : leftText(c.left!)),
-      description: leftDescription,
+      description: leftDescription(measured: c.measured),
     ),
+    if (c.running) _now(c, female: female),
     UiSettingInfo(
       'sounds',
       'Menu Sounds',
@@ -386,7 +400,7 @@ List<UiSetting> conversionRows(SetupState s, SetupActions a) {
     }
     rows.add(UiSettingHeading('h$season', seasonName(season)));
     for (final e in of) {
-      rows.add(_episode(e, a));
+      rows.add(_episode(e, c, a));
     }
   }
   if (c.started && !c.finished) {
@@ -413,34 +427,154 @@ List<UiSetting> conversionRows(SetupState s, SetupActions a) {
   return rows;
 }
 
-UiSetting _episode(SetupEpisode e, SetupActions a) {
-  final id = e.overlay, label = 'Episode ${e.number}';
-  WidgetBuilder steps(String doing, Color color) => setupList([
-    for (final st in ConvertStep.values)
-      st.index < e.step.index
-          ? (stepNames[st]!, 'Done', setupPassed)
-          : st == e.step
-          ? (stepNames[st]!, doing, color)
-          : (stepNames[st]!, 'Waiting', setupWaiting),
-  ]);
-  return switch (e.state) {
-    ConvertState.waiting => UiSettingInfo(
-      id,
-      label,
-      value: 'Waiting',
-      description: waitingText,
-    ),
-    ConvertState.converting => UiSettingInfo(
-      id,
-      label,
-      value: 'Converting ${(e.progress * 100).floor()} %',
-      description: stepText(e),
-      example: steps(
-        e.total > 0 ? '${(e.done * 100 / e.total).floor()} %' : 'Working',
+/// The overlays in work of the running conversion [c], each a Jesse's
+/// part of an episode, with `male` or `female` when [female].
+List<(SetupEpisode, SetupPart, String?)> _working(
+  SetupConversion c, {
+  required bool female,
+}) => [
+  for (final e in c.episodes)
+    for (final (p, jesse) in [(e.male, 'male'), (e.female, 'female')])
+      if (p != null && p.state == ConvertState.converting)
+        (e, p, female ? jesse : null),
+];
+
+/// The row of the overlays in work, near the top of the tab while the
+/// episodes' rows may be out of view.
+UiSettingInfo _now(SetupConversion c, {required bool female}) {
+  final work = _working(c, female: female);
+  if (work.isEmpty) {
+    final value = c.finished || c.episodes.every((e) => e.playable)
+        ? 'Finishing'
+        : c.made == 0
+        ? 'Starting'
+        : '';
+    return UiSettingInfo(
+      'now',
+      'Converting Now',
+      value: value,
+      description: switch (value) {
+        'Finishing' => finishingText,
+        'Starting' => startingText,
+        _ => '',
+      },
+    );
+  }
+  final (e, p, jesse) = work.first;
+  return UiSettingInfo(
+    'now',
+    'Converting Now',
+    value: work.length == 1 ? episodeName(e) : '${work.length} episodes',
+    description: work.length == 1
+        ? stepText(p, season: e.season, jesse: jesse, at: c.at)
+        : severalText(work.length),
+    example: setupList([
+      for (final (e, p, jesse) in work)
+        (
+          '${episodeName(e)}${jesse == null ? '' : ', $jesse'}',
+          // A step without a count shows its time until its first line.
+          switch (stepSpent(p, c.at)) {
+            final d? when p.progress == stepStart[p.step] => spentText(d),
+            _ => percentText(p.progress),
+          },
+          setupWarning,
+        ),
+    ]),
+  );
+}
+
+/// The result of a Jesse's part in an episode's list.
+(String, String, Color) _part(
+  String label,
+  SetupPart p, {
+  bool paused = false,
+}) => switch (p.state) {
+  ConvertState.done => (label, 'Done', setupPassed),
+  ConvertState.converting when paused => (label, 'Paused', setupWaiting),
+  ConvertState.converting => (label, percentText(p.progress), setupWarning),
+  ConvertState.stopped => (label, 'Stopped', setupFailed),
+  ConvertState.waiting => (label, 'Waiting', setupWaiting),
+};
+
+/// The steps of the part [p] in work, each done, in work or waiting.
+List<(String, String, Color)> _steps(
+  SetupPart p,
+  DateTime? at, {
+  bool paused = false,
+}) => [
+  for (final st in ConvertStep.values)
+    if (st.index < p.step.index)
+      (stepNames[st]!, 'Done', setupPassed)
+    else if (st != p.step)
+      (stepNames[st]!, 'Waiting', setupWaiting)
+    else if (p.state == ConvertState.stopped)
+      (stepNames[st]!, 'Stopped', setupFailed)
+    else if (paused)
+      (stepNames[st]!, 'Paused', setupWaiting)
+    else
+      (
+        stepNames[st]!,
+        p.total > 0
+            ? '${(p.done * 100 / p.total).floor()} %'
+            : switch (stepSpent(p, at)) {
+                final d? => spentText(d),
+                null => 'Started',
+              },
         setupWarning,
       ),
-    ),
-    ConvertState.stopped => UiSettingButton(
+];
+
+UiSetting _episode(SetupEpisode e, SetupConversion c, SetupActions a) {
+  final id = e.overlay, label = 'Episode ${e.number}';
+  final paused = !c.running;
+  final f = e.female;
+  final active = e.active;
+  // With female Jesse the list has a line for each Jesse, then the steps
+  // of the one in work.
+  final list = [
+    if (f != null) ...[
+      _part('Male Jesse', e.male, paused: paused),
+      _part('Female Jesse', f, paused: paused),
+      if (active != null) ('', '', setupWaiting),
+    ],
+    if (active != null)
+      ..._steps(active, c.at, paused: paused)
+    else if (f == null && e.male.isDone)
+      for (final st in ConvertStep.values)
+        (stepNames[st]!, 'Done', setupPassed),
+  ];
+  final maleActive =
+      e.male.state == ConvertState.converting ||
+      e.male.state == ConvertState.stopped;
+  final jesse = f == null
+      ? null
+      : maleActive
+      ? 'male'
+      : 'female';
+  final converting = active?.state == ConvertState.converting;
+  final value = switch (e.state) {
+    ConvertState.done => 'Done',
+    ConvertState.stopped => 'Stopped',
+    _ when converting && paused => 'Paused',
+    _ when f == null || !e.male.isDone =>
+      converting ? 'Converting ${percentText(active!.progress)}' : 'Waiting',
+    _ =>
+      converting
+          ? 'Male Jesse done, female ${percentText(f.progress)}'
+          : 'Male Jesse done, female waiting',
+  };
+  final description = switch (e.state) {
+    ConvertState.done => '',
+    ConvertState.stopped => e.message ?? '',
+    _ when converting => [
+      if (jesse == 'female') playableText,
+      stepText(active!, season: e.season, jesse: jesse, at: c.at),
+    ].join(' '),
+    _ when e.male.isDone => femaleLaterText,
+    _ => waitingText,
+  };
+  if (e.state == ConvertState.stopped) {
+    return UiSettingButton(
       id,
       label,
       action: 'Stopped',
@@ -450,19 +584,17 @@ UiSetting _episode(SetupEpisode e, SetupActions a) {
         UiRowAction('Continue', a.onContinue ?? () {}),
         UiRowAction('Show Log', a.onShowLog ?? () {}),
       ],
-      description: e.message ?? '',
-      example: steps('Stopped', setupFailed),
-    ),
-    ConvertState.done => UiSettingInfo(
-      id,
-      label,
-      value: 'Done',
-      example: setupList([
-        for (final st in ConvertStep.values)
-          (stepNames[st]!, 'Done', setupPassed),
-      ]),
-    ),
-  };
+      description: description,
+      example: setupList(list),
+    );
+  }
+  return UiSettingInfo(
+    id,
+    label,
+    value: value,
+    description: description,
+    example: list.isEmpty ? null : setupList(list),
+  );
 }
 
 /// The Ready tab with the checks, each season's size, Full Check and Play.

@@ -160,16 +160,21 @@ void main() {
   group('Conversion', () {
     test('Season One ready, Season Two in progress', () {
       final rows = conversionRows(converting, _actions());
-      expect(_row<UiSettingInfo>(rows, 'all').value, '26 %');
+      expect(_row<UiSettingInfo>(rows, 'all').value, '25 %');
       expect(
         _row<UiSettingInfo>(rows, 'all').description,
-        '1 h 52 min so far.',
+        '8 of 13 episodes made for the male Jesse and 8 of 13 for the female '
+        'Jesse. 1 h 52 min so far.',
       );
       expect(_row<UiSettingInfo>(rows, 'left').value, 'About 4 h');
+      expect(_row<UiSettingInfo>(rows, 'now').value, 'Season Two, Episode 1');
       expect(_row<UiSettingInfo>(rows, 's1').value, 'Ready to play');
       final e = _row<UiSettingInfo>(rows, 'ep201');
-      expect(e.value, 'Converting 62 %');
-      expect(e.description, 'Preparing the graphics: 2,968 of 4,829 done.');
+      expect(e.value, 'Converting 80 %');
+      expect(
+        e.description,
+        'Preparing the graphics for the male Jesse: 2,968 of 4,829 done.',
+      );
       expect(_row<UiSettingInfo>(rows, 'ep202').value, 'Waiting');
       expect(rows.last.id, 'pause');
     });

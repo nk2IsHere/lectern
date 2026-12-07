@@ -1,0 +1,91 @@
+s1: the install in /home/player/s1 (from --s1)
+s2: the install in /home/player/s2 (from --s2)
+adv_orderHallTreasureRoom201: format 1 to 2, refresh (materials)
+ep201: format 1 to 2, refresh (materials)
+ep201_female: format 1 to 2, refresh (materials)
+ep202: format 1 to 2, refresh (materials)
+ep202_female: format 1 to 2, refresh (materials)
+ep203: format 1 to 2, refresh (materials)
+ep203_female: format 1 to 2, refresh (materials)
+ep204: format 1 to 2, refresh (materials)
+ep204_female: format 1 to 2, refresh (materials)
+ep205: format 1 to 2, refresh (materials)
+ep205_female: format 1 to 2, refresh (materials)
+s2: format 1 to 2, refresh (materials)
+progress: 0/12 migration 1/12 adv_orderHallTreasureRoom201 refresh (materials)
+progress: 0/12 adv_orderHallTreasureRoom201 copying meshes, rigs, materials, surfaces
+progress: 0/12 adv_orderHallTreasureRoom201 slicing materials
+2153 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/adv_orderHallTreasureRoom201
+progress: 0/12 adv_orderHallTreasureRoom201 putting in place
+adv_orderHallTreasureRoom201: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 2/12 ep201 refresh (materials)
+progress: 0/12 ep201 copying meshes, rigs, materials, surfaces
+progress: 0/12 ep201 slicing materials
+15400 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep201
+progress: 0/12 ep201 putting in place
+ep201: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 3/12 ep201_female refresh (materials)
+progress: 0/12 ep201_female copying meshes, rigs, materials, surfaces
+progress: 0/12 ep201_female slicing materials
+15400 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep201_female
+progress: 0/12 ep201_female putting in place
+ep201_female: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 4/12 ep202 refresh (materials)
+progress: 0/12 ep202 copying meshes, rigs, materials, surfaces
+progress: 0/12 ep202 slicing materials
+9942 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep202
+progress: 0/12 ep202 putting in place
+ep202: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 5/12 ep202_female refresh (materials)
+progress: 0/12 ep202_female copying meshes, rigs, materials, surfaces
+progress: 0/12 ep202_female slicing materials
+9942 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep202_female
+progress: 0/12 ep202_female putting in place
+ep202_female: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 6/12 ep203 refresh (materials)
+progress: 0/12 ep203 copying meshes, rigs, materials, surfaces
+progress: 0/12 ep203 slicing materials
+8677 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep203
+progress: 0/12 ep203 putting in place
+ep203: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 7/12 ep203_female refresh (materials)
+progress: 0/12 ep203_female copying meshes, rigs, materials, surfaces
+progress: 0/12 ep203_female slicing materials
+8677 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep203_female
+progress: 0/12 ep203_female putting in place
+ep203_female: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 8/12 ep204 refresh (materials)
+progress: 0/12 ep204 copying meshes, rigs, materials, surfaces
+progress: 0/12 ep204 slicing materials
+9996 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep204
+progress: 0/12 ep204 putting in place
+ep204: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 9/12 ep204_female refresh (materials)
+progress: 0/12 ep204_female copying meshes, rigs, materials, surfaces
+progress: 0/12 ep204_female slicing materials
+9996 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep204_female
+progress: 0/12 ep204_female putting in place
+ep204_female: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 10/12 ep205 refresh (materials)
+progress: 0/12 ep205 copying meshes, rigs, materials, surfaces
+progress: 0/12 ep205 slicing materials
+10814 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep205
+progress: 0/12 ep205 putting in place
+ep205: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 11/12 ep205_female refresh (materials)
+progress: 0/12 ep205_female copying meshes, rigs, materials, surfaces
+progress: 0/12 ep205_female slicing materials
+10814 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep205_female
+progress: 0/12 ep205_female putting in place
+ep205_female: format 1 to 2 (refresh (materials))
+progress: 0/12 migration 12/12 s2 refresh (materials)
+progress: 0/12 s2 balancing
+s2: 16576 units to the season, 63398 episodes' copies fewer, 1159 more
+s2: format 1 to 2
+progress: 12/12 ep201 cooking agents, symbols, branches, schedule
+progress: 12/12 ep202 cooking agents, symbols, branches, schedule
+progress: 12/12 ep203 cooking agents, symbols, branches, schedule
+progress: 12/12 ep204 cooking agents, symbols, branches, schedule
+progress: 12/12 ep205 cooking agents, symbols, branches, schedule
+progress: 12/12 adv_orderHallTreasureRoom201 cooking agents, symbols, branches, schedule
+game: up to date at b2cf82a9

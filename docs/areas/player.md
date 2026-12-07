@@ -342,9 +342,9 @@ of several installs is a dropdown of their stores with Choose Folder last. The c
 checks of the version (a traced build, the slicer's probes) show as one. Game Folder has the place, the free space of
 its disk (`freeDiskBytes` of `mcsm_setup`), the space needed and the most used while converting from the measured
 sizes of each season (`seasonSizes`), the seasons, female Jesse and Parallel Tasks, whose Auto takes half the cores
-and at most one task per 2 GB of free memory. Conversion has the progress, each episode weighed by its season's
-converting time, the time left, Menu Sounds, a season's row once it is converted or its episodes under its heading,
-each with its five steps in the panel, then Pause or Continue with Show Log. Ready has the fast checks, each season's
+and at most one task per 2 GB of free memory. Conversion has the progress, each overlay weighed by its season's
+converting time, the time left, Converting Now, Menu Sounds, a season's row once it is converted or its episodes under
+its heading, then Pause or Continue with Show Log. Ready has the fast checks, each season's
 size, Full Check and Play. Every tab can be shown. A row that needs an earlier step is disabled with the reason in its
 panel.
 
@@ -364,11 +364,33 @@ which happens when the player quits or crashes; a watch on an isolate of its own
 slicer's long synchronous steps. Every line of the tool goes to `logs/setup-<date>.log` of the data folder,
 which Show Log opens in the system's viewer.
 
-The tool's `progress:` lines move each episode's row through its five steps (`setup_progress.dart`). `slicing` reads
-the game files, `cooking` converts the story and scenes, `cooking programs` and the cook's `progress: cook <slice>
-graphics <done>/<all>` before each scene prepare the graphics, `putting in place` and `packing` save the episode.
-`<overlay>: made at <commit>` ends it. An episode's row covers its female Jesse's overlay after its own. The episode
-can be played once its own overlay is made.
+The tool's `progress:` lines move each overlay through its four steps (`ToolProgress` in `setup_progress.dart`).
+`slicing` reads the game files, `cooking` converts the story and scenes, `cooking programs`, the cook's `progress:
+cook <slice> graphics <done>/<all>` before each scene and `cooking schedule` prepare the graphics, `putting in place`,
+`packing` and `taking the staged slice` save the overlay. A season's `putting in place` and `packing` belong to the
+first episode that makes it, and `<overlay>: made at <commit>` ends an overlay. A run of several overlays at once
+(`--jobs`, `runEach` in `game_jobs.dart`) forwards each child's `progress:` lines with the parent's count, such as
+`progress: 2/28 ep102 graphics 3/90`, its other lines as they are and its `game:` lines under its name, such as
+`ep102: up to date at <commit>`. Every overlay with a step line is in work until its `made at` line, and `<overlay>:
+the slice or its cook failed` stops it. Lines of a migration and the records cooked after the making move no made
+overlay. Each step's part of an overlay follows the measured times: slicing half of it, as it builds an S2 episode's
+shaders, the story a twentieth, the graphics two fifths and saving a twentieth. No step checks an overlay after it is
+made, and the panel lists no check. The tests read real runs of the tool in `test/app/setup/tool_lines/`: the owner's
+first conversion of 2026-12-07, the lines that `runEach` forwards from children that print a single run's lines, and
+a migration of S2 alone and several at once.
+
+An episode's row stands for its own overlay and, with female Jesse, its female Jesse's overlay. Its value is the
+overlay in work with its percent, such as Converting 40 % or Male Jesse done, female 30 %, and Male Jesse done, female
+waiting between the two: a new season's female overlays come after both seasons' first episodes. The panel lists
+each Jesse, then the steps of the one in work with the percent of a counted step or the time of one without a count.
+The episode can be played once its own overlay is made. Converting Now, below Time Left while the tool runs, lists
+every overlay in work with its percent, or its time in a step without a count such as an S2 episode's slicing, which
+prints nothing for up to an hour. Its text gives the step and the time spent in it for a single overlay. Progress
+shows a part begun as at least 1 % and gives the episodes made for each Jesse. Time Left starts from the times of a
+typical computer, a female overlay taking half of its episode's. Once an overlay is made it takes this computer's
+pace, measured only when an overlay is made, as the minutes spent for a typical computer's minute. While a single
+overlay is in a step without a count, the estimate counts that step's typical time down, then holds. The page reads
+the time every 20 seconds while the tool runs.
 
 Pause ends the tool when its next step starts and Stop ends it at once. Continue starts the tool again, which makes
 only what is missing. Before each episode the setup checks the free space of the game folder's disk against the
@@ -396,9 +418,12 @@ it each archive entry's CRC, 68 s on the Mac for the whole game's 977,330 files 
 Settings, Game shows the game folder as up to date, or as Update Game Folder while an overlay of it is of a format
 below the player's or has an unfinished migration (`overlaysToUpdate`, `setup_update.dart`). Update runs `mcsm game
 update --out=<game folder> --migrations-only` through the setup's conversion machinery, which migrates and makes no
-missing season or episode. The tool's `migration` lines and each overlay's `format ... to ...` line move the row's
-list as the approved mockup shows it: each season's episodes in runs of done and waiting, the episode in work with its
-part done and the final check. The row's value is the episode in work of all, such as Updating 2 of 13. A stop shows
+missing season or episode. An overlay is in work from its `migration` line to its `<overlay>: format <from> to <to>
+(<plan>)` line, or a season's without the plan (`UpdateProgress`). The plan's line before the work, `<overlay>: format
+<from> to <to>, <plan>`, finishes nothing. Its `copying`, `slicing <part>`, `rewriting` and the remake's lines move its
+part, also for several overlays at once. The row's list follows the approved mockup: each season's episodes in runs of
+done and waiting, the episodes in work with their part done and the final check. The row's value counts the episodes
+begun, such as Updating 2 of 13. A stop shows
 its words in the panel and Update runs again. Once the tool ends, the main menu reads the game folder again
 (`SetupController.folderChanged`), as it does after a conversion and when an episode becomes playable. Each such change
 drops the player's reads of the folder's overlays (`forgetGameFolder`): the tool writes archives anew, such as an
@@ -997,6 +1022,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
   by hand, a pad and the mouse on the setup's pages, the setup on Windows and Linux (the free space through
   `GetDiskFreeSpaceEx` on Windows), a real computer with several installs of one season, the first start's sounds by
   ear and the impellerc that a Stop leaves running until its program is done.
+- The Conversion tab's states during a first conversion and a run of several overlays at once, checked in tests that
+  replay real lines of the tool and in widget renders at full size (`$MCSM_DATA/evidence/setup-progress/`, the 0.2.0
+  screen in `before_ep101.png`). Not checked: a live conversion in the player with the new tab, the 20-second tick of
+  the time spent, a Pause and Continue in the middle of a run of several overlays, and the estimate against a whole
+  conversion's real time on the Mac and on the workstation.
 - Renders of the reworded texts that only a running player shows: the pause menu's Developer page, the notices in
   play (a scene that is not loaded, the speed tag), the loading texts of a developer run, the Paper White row off
   macOS and the binding notes for a taken key or a swapped controller button.

@@ -1,0 +1,84 @@
+s1: the install in /home/player/s1 (from --s1)
+s1: the install in /home/player/s1 (from --s1)
+s1: the install in /home/player/s1 (from --s1)
+s2: the install in /home/player/s2 (from --s2)
+ep101_female: missing, to be made from the installs
+s2: the install in /home/player/s2 (from --s2)
+progress: 2/28 ep101_female slicing
+s2: the install in /home/player/s2 (from --s2)
+ep103: missing, to be made from the installs
+ep102: missing, to be made from the installs
+23855 converted, 0 failed, 706 unresolved, 191 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/s1/slices/ep101_female
+ep103_female: missing, to be made from the installs
+progress: 2/28 ep103 slicing
+progress: 2/28 ep101_female cooking
+ep102_female: missing, to be made from the installs
+20321 converted, 0 failed, 706 unresolved, 191 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/s1/slices/ep103
+branches: 129 choices, 146 conditionals on 40 keys -> /home/player/.local/share/lectern/work/game/s1/slices/ep101_female/cooked/branches.json
+progress: 2/28 ep102 slicing
+24551 converted, 0 failed, 706 unresolved, 191 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/s1/slices/ep102
+progress: 2/28 ep103 cooking
+progress: 2/28 ep102 cooking
+progress: 2/28 ep101_female cooking programs
+branches: 129 choices, 146 conditionals on 40 keys -> /home/player/.local/share/lectern/work/game/s1/slices/ep102/cooked/branches.json
+branches: 129 choices, 146 conditionals on 40 keys -> /home/player/.local/share/lectern/work/game/s1/slices/ep103/cooked/branches.json
+S1 programs: none to cook, 0 files of earlier cooks removed
+progress: 2/28 ep101_female graphics 0/95
+progress: 2/28 ep102 cooking programs
+adv_scene0: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep103 cooking programs
+S1 programs: none to cook, 0 files of earlier cooks removed
+S1 programs: none to cook, 0 files of earlier cooks removed
+progress: 2/28 ep101_female graphics 1/95
+progress: 2/28 ep103 graphics 0/95
+adv_scene0: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+adv_scene1: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep102 graphics 0/95
+progress: 2/28 ep103 graphics 1/95
+progress: 2/28 ep101_female graphics 2/95
+adv_scene0: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+adv_scene1: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep102 graphics 1/95
+adv_scene1: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+adv_scene2: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep103 graphics 2/95
+progress: 2/28 ep101_female cooking schedule
+progress: 2/28 ep102 graphics 2/95
+schedule: 13939 files, 95 scenes, 23 dialogs -> /home/player/.local/share/lectern/work/game/s1/slices/ep101_female/cooked/schedule.json
+adv_scene2: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep101_female putting in place
+adv_scene2: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep103 cooking schedule
+archives: 46305 entries
+schedule: 13939 files, 95 scenes, 23 dialogs -> /home/player/.local/share/lectern/work/game/s1/slices/ep103/cooked/schedule.json
+progress: 2/28 ep102 cooking schedule
+progress: 2/28 ep103 putting in place
+ep101_female: made at 5fdaac36
+schedule: 13939 files, 95 scenes, 23 dialogs -> /home/player/.local/share/lectern/work/game/s1/slices/ep102/cooked/schedule.json
+archives: 46305 entries
+ep101_female: up to date at 5fdaac36
+ep103: made at 5fdaac36
+progress: 2/28 ep102 putting in place
+archives: 46305 entries
+ep102: made at 5fdaac36
+ep103_female: the slice or its cook failed; as it was
+progress: 2/28 ep102_female slicing
+24549 converted, 0 failed, 706 unresolved, 191 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/s1/slices/ep102_female
+ep103: 1 not made
+progress: 2/28 ep102_female cooking
+branches: 129 choices, 146 conditionals on 40 keys -> /home/player/.local/share/lectern/work/game/s1/slices/ep102_female/cooked/branches.json
+progress: 2/28 ep102_female cooking programs
+S1 programs: none to cook, 0 files of earlier cooks removed
+progress: 2/28 ep102_female graphics 0/95
+adv_scene0: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep102_female graphics 1/95
+adv_scene1: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep102_female graphics 2/95
+adv_scene2: 1172 meshes in 2 pools, 221 textures in 59 arrays, 1 meshes left (no editable form), 2039 ms
+progress: 2/28 ep102_female cooking schedule
+schedule: 13939 files, 95 scenes, 23 dialogs -> /home/player/.local/share/lectern/work/game/s1/slices/ep102_female/cooked/schedule.json
+progress: 2/28 ep102_female putting in place
+archives: 46305 entries
+ep102_female: made at 5fdaac36
+ep102: up to date at 5fdaac36
+game: 1 not made

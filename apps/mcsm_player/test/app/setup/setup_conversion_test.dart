@@ -94,13 +94,14 @@ void main() {
       p.take(l);
     }
     final ep = p.episodes['ep101']!;
-    expect(ep.step, ConvertStep.graphics);
-    expect((ep.done, ep.total), (2968, 4829));
-    expect(ep.progress, closeTo((0.3 + 0.55 * 2968 / 4829) / 2, 1e-9));
+    expect(ep.male.step, ConvertStep.graphics);
+    expect((ep.male.done, ep.male.total), (2968, 4829));
+    expect(ep.male.progress, closeTo(0.55 + 0.4 * 2968 / 4829, 1e-9));
+    expect(ep.progress, closeTo(ep.male.progress / 1.5, 1e-9));
     expect(ep.playable, isFalse);
     p.take(_good[5]);
     expect(p.episodes['ep101']!.playable, isTrue);
-    expect(p.episodes['ep101']!.state, ConvertState.converting);
+    expect(p.episodes['ep101']!.female!.state, ConvertState.waiting);
     p.take(_good[7]);
     expect(p.episodes['ep101']!.state, ConvertState.done);
     p.take(_good[8]);
@@ -135,10 +136,9 @@ void main() {
       'Episode 3 stopped. The disk is full. Free 9 GB on ${tmp.path}/game, '
       'then choose Continue. The episodes converted so far are kept.',
     );
-    expect(
-      (r.progress as ToolProgress).episodes['ep103']!.state,
-      ConvertState.stopped,
-    );
+    final ep103 = (r.progress as ToolProgress).episodes['ep103']!;
+    expect(ep103.state, ConvertState.stopped);
+    expect(ep103.message, startsWith('Episode 3 stopped. The disk is full.'));
   });
 
   test('a tool killed for memory says so', () async {

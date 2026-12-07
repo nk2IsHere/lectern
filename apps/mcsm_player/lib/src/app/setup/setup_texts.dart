@@ -153,8 +153,52 @@ String leftText(Duration d) => d.inMinutes < 60
     ? 'About ${d.inMinutes < 1 ? 1 : d.inMinutes} min'
     : 'About ${(d.inMinutes / 60).round()} h';
 
-const leftDescription =
-    'An estimate from how fast this computer converted the steps so far.';
+/// The panel's text of Time Left, once the estimate follows this
+/// computer's pace and before.
+String leftDescription({required bool measured}) => measured
+    ? 'An estimate from how fast this computer converted the episodes so far.'
+    : 'A first estimate for a typical computer. Once an episode is converted, '
+          'it follows the pace of this computer.';
+
+/// The part [p] from 0 to 1 in whole percent. A part begun shows at least
+/// 1 % and an unfinished one at most 99 %.
+String percentText(double p) =>
+    p >= 1 ? '100 %' : '${(p * 100).round().clamp(p > 0 ? 1 : 0, 99)} %';
+
+/// The panel's text of Progress with the episodes made and the time spent.
+/// [female] is null without female Jesse.
+String progressText({
+  required int episodes,
+  required int male,
+  required int? female,
+  required Duration spent,
+}) {
+  final made = female == null
+      ? '$male of $episodes episodes made.'
+      : '$male of $episodes episodes made for the male Jesse and $female '
+            'of $episodes for the female Jesse.';
+  return spent == Duration.zero ? made : '$made ${spentText(spent)} so far.';
+}
+
+/// The title of an episode in a list of several seasons, such as
+/// `Season Two, Episode 1`.
+String episodeName(SetupEpisode e) =>
+    '${seasonName(e.season)}, Episode ${e.number}';
+
+const playableText = 'You can play this episode as the male Jesse.';
+
+const femaleLaterText =
+    "$playableText The female Jesse's version is converted later.";
+
+/// The panel's text of Converting Now with [n] overlays in work.
+String severalText(int n) =>
+    '$n episodes convert at the same time. Parallel Tasks on the Game Folder '
+    'tab sets how many.';
+
+const startingText = 'The conversion is starting.';
+
+const finishingText =
+    'Every episode is converted. Lectern is finishing the game folder.';
 
 String readyText(int season) =>
     '${seasonName(season)} is converted and checked. You can play it from the '
@@ -175,13 +219,12 @@ String soundsText(int season, {required bool done}) => done
           '${seasonName(season)}, so the setup sounds like the game. The '
           'episodes start after them.';
 
-/// The names of an episode's steps, in their order.
+/// The names of an overlay's steps, in their order.
 const stepNames = {
   ConvertStep.read: 'Read from your game files',
   ConvertStep.story: 'Story and scenes converted',
   ConvertStep.graphics: 'Graphics prepared',
   ConvertStep.saved: 'Saved to the game folder',
-  ConvertStep.checked: 'Checked',
 };
 
 /// The step in work in words, as the panel says it.
@@ -190,18 +233,45 @@ const _stepDoing = {
   ConvertStep.story: 'Converting the story and scenes',
   ConvertStep.graphics: 'Preparing the graphics',
   ConvertStep.saved: 'Saving to the game folder',
-  ConvertStep.checked: 'Checking',
 };
 
 String _count(int n) => n < 1000
     ? '$n'
     : '${_count(n ~/ 1000)},${(n % 1000).toString().padLeft(3, '0')}';
 
-/// The panel's text of an episode in work, its step in words with the
-/// items done and their total.
-String stepText(SetupEpisode e) => e.total > 0
-    ? '${_stepDoing[e.step]}: ${_count(e.done)} of ${_count(e.total)} done.'
-    : '${_stepDoing[e.step]}.';
+/// The time that [p]'s step has taken at [at], null under a minute or when
+/// unknown.
+Duration? stepSpent(SetupPart p, DateTime? at) {
+  final since = p.since;
+  if (since == null || at == null) return null;
+  final d = at.difference(since);
+  return d.inMinutes < 1 ? null : d;
+}
+
+/// The panel's text of the part [p] of an episode of [season] in work, its
+/// step in words with the items done and their total or the time it has
+/// taken at [at]. [jesse] is `male` or `female` with female Jesse, else
+/// null.
+String stepText(
+  SetupPart p, {
+  required int season,
+  String? jesse,
+  DateTime? at,
+}) {
+  final doing =
+      '${_stepDoing[p.step]}${jesse == null ? '' : ' for the $jesse Jesse'}';
+  if (p.total > 0) {
+    return '$doing: ${_count(p.done)} of ${_count(p.total)} done.';
+  }
+  final spent = stepSpent(p, at);
+  final text = spent == null
+      ? '$doing.'
+      : '$doing, ${spentText(spent)} so far.';
+  return p.step == ConvertStep.read && season == 2
+      ? "$text This step also builds the episode's shaders and takes the "
+            'longest.'
+      : text;
+}
 
 const checksText =
     'Every episode opens and its files are up to date. The first scene of '

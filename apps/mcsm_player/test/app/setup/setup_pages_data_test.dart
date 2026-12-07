@@ -86,6 +86,12 @@ void main() {
     ('4b_conversion_before', found, 2, 'sounds'),
     ('4a_sounds', sounds, 2, 'sounds'),
     ('5_conversion_stopped', stopped, 2, 'ep201'),
+    ('4c_first_ep101', ownerFirst(), 2, 'ep101'),
+    ('4c_first_now', ownerFirst(), 2, 'now'),
+    ('4c_first_all', ownerFirst(), 2, 'all'),
+    ('4d_parallel_now', parallel(), 2, 'now'),
+    ('4d_parallel_ep101', parallel(), 2, 'ep101'),
+    ('4d_parallel_ep102', parallel(), 2, 'ep102'),
     ('6_ready', ready, 3, 'checks'),
   ];
 

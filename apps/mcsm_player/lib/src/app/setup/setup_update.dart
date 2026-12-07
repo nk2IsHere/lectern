@@ -33,8 +33,11 @@ List<String> overlaysToUpdate(String game) {
 /// `ep101_female`, or null for a season's overlay.
 String? _episodeOf(String name) => RegExp(r'^(ep\d{3})').firstMatch(name)?[1];
 
-/// The update as the tool's lines tell it, by episode. A season's overlay
-/// is part of the final check.
+/// The update as the lines of `mcsm game update --migrations-only` tell
+/// it, by episode. A season's overlay is part of the final check. An
+/// overlay is in work from its `migration` line to its `format` line. A run
+/// of several overlays at once (`tools/mcsm/lib/src/game/game_jobs.dart`)
+/// forwards each child's lines with the parent's count.
 final class UpdateProgress implements ToolLines {
   UpdateProgress(List<String> overlays)
     : _left = {...overlays},
@@ -43,6 +46,9 @@ final class UpdateProgress implements ToolLines {
   /// Each episode's part done, from 0 to 1.
   final Map<String, double> episodes;
   final Set<String> _left;
+
+  /// The part done of each overlay in work, in the order that they started.
+  final working = <String, double>{};
 
   @override
   String? current;
@@ -60,15 +66,34 @@ final class UpdateProgress implements ToolLines {
     r'^progress: \d+/\d+ migration \d+/\d+ (\S+) ',
   );
   static final _work = RegExp(r'^progress: (?:\d+/\d+|cook) (\S+) (.+)$');
-  static final _done = RegExp(r'^(\S+): format \d+ to \d+');
 
-  /// The part of an overlay's migration that each of its lines starts.
-  static double _part(String what) => switch (what) {
-    'copying' || 'slicing' => 0.1,
+  /// The line that ends an overlay's migration, with its plan in
+  /// parentheses or a season's without one. The plan's line before the work
+  /// has the plan after a comma.
+  static final _done = RegExp(r'^(\S+): format \d+ to \d+(?: \(.*\))?$');
+  static final _failed = RegExp(r'^(\S+): the migration to format \d+ failed');
+  static final _count = RegExp(r'^graphics (\d+)/(\d+)$');
+
+  /// The part of an overlay's migration that each of its lines starts. A
+  /// refresh copies, slices its parts and puts them in place, a remake
+  /// slices and cooks the whole episode.
+  static double _part(String what) {
+    if (_count.firstMatch(what) case final c?) {
+      final total = int.parse(c[2]!);
+      return total == 0 ? 0.5 : 0.5 + 0.4 * int.parse(c[1]!) / total;
+    }
+    return _step(what);
+  }
+
+  static double _step(String what) => switch (what) {
+    'slicing' => 0.1,
     'cooking' => 0.3,
     'cooking programs' || 'cooking schedule' => 0.5,
     'putting in place' || 'packing' => 0.9,
+    'taking the staged slice' => 0.8,
+    _ when what.startsWith('copying ') => 0.1,
     _ when what.startsWith('slicing ') => 0.4,
+    _ when what.startsWith('rewriting ') => 0.6,
     _ => -1,
   };
 
@@ -76,6 +101,7 @@ final class UpdateProgress implements ToolLines {
   bool take(String line) {
     if (line.startsWith('game: up to date')) {
       finished = true;
+      working.clear();
       for (final e in episodes.keys) {
         episodes[e] = 1;
       }
@@ -83,21 +109,27 @@ final class UpdateProgress implements ToolLines {
     }
     if (_migration.firstMatch(line) case final m?) {
       current = m[1];
-      return true;
-    }
-    if (_done.firstMatch(line) case final m?) {
-      _left.remove(m[1]);
+      working[m[1]!] = 0.05;
       _settle(m[1]!);
       return true;
     }
+    if (_done.firstMatch(line) case final m?) {
+      final o = m[1]!;
+      _left.remove(o);
+      _doneOverlays.add(o);
+      working.remove(o);
+      _settle(o);
+      return true;
+    }
+    if (_failed.firstMatch(line) case final m?) {
+      return working.remove(m[1]) != null;
+    }
     final w = _work.firstMatch(line);
-    if (w == null || w[1] != current) return false;
+    if (w == null || !working.containsKey(w[1])) return false;
     final part = _part(w[2]!);
-    final e = _episodeOf(w[1]!);
-    if (part < 0 || e == null) return false;
-    final whole = _overlaysOf(e).length;
-    final before = _overlaysOf(e).where((o) => !_left.contains(o)).length;
-    episodes[e] = (before + part) / whole;
+    if (part < 0) return false;
+    working[w[1]!] = part;
+    _settle(w[1]!);
     return true;
   }
 
@@ -108,13 +140,25 @@ final class UpdateProgress implements ToolLines {
 
   final _doneOverlays = <String>{};
 
+  /// Sets the part done of [overlay]'s episode from its overlays done and
+  /// in work.
   void _settle(String overlay) {
-    _doneOverlays.add(overlay);
     final e = _episodeOf(overlay);
     if (e == null) return;
-    final all = _overlaysOf(e);
-    episodes[e] = all.where(_doneOverlays.contains).length / all.length;
+    final all = _overlaysOf(e).toList();
+    if (all.isEmpty) return;
+    var done = 0.0;
+    for (final o in all) {
+      done += _doneOverlays.contains(o) ? 1 : working[o] ?? 0;
+    }
+    episodes[e] = done / all.length;
   }
+
+  /// The episodes begun, the one in work of a single run last.
+  int get begun => [
+    for (final MapEntry(:key, :value) in episodes.entries)
+      if (value > 0 || working.keys.any((o) => _episodeOf(o) == key)) key,
+  ].length;
 
   @override
   void stop(String message) => stopped = message;
@@ -138,8 +182,7 @@ UiSettingButton gameFolderRow({
   final u = update;
   if (u != null && (running || !u.finished)) {
     final episodes = u.episodes.keys.toList()..sort();
-    final work = u.current == null ? null : _episodeOf(u.current!);
-    final at = work == null ? 0 : episodes.indexOf(work) + 1;
+    final at = u.begun;
     return UiSettingButton(
       'folder',
       'Game Folder',

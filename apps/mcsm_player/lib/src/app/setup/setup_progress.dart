@@ -1,5 +1,7 @@
 // The conversion's state from the lines of the `mcsm game update` that the
 // setup runs, and the plain words of each way it stops.
+import 'dart:math';
+
 import 'setup_data.dart';
 import 'setup_texts.dart';
 
@@ -10,22 +12,24 @@ List<String> plannedEpisodes(List<int> seasons) => [
       'ep$s${n.toString().padLeft(2, '0')}',
 ];
 
-/// The part of an episode that each step starts at and the part that it
-/// takes, from 0 to 1 of the episode's overlay.
-const _stepStart = {
+/// The part of an overlay that each step starts at, from 0 to 1. Slicing
+/// an S2 episode builds its shaders and takes most of its time, 12 to 58
+/// minutes on the Mac beside 9 to 14 minutes of its cook
+/// [pipeline, "The game folder"].
+const stepStart = {
   ConvertStep.read: 0.0,
-  ConvertStep.story: 0.2,
-  ConvertStep.graphics: 0.3,
-  ConvertStep.saved: 0.85,
-  ConvertStep.checked: 0.95,
+  ConvertStep.story: 0.5,
+  ConvertStep.graphics: 0.55,
+  ConvertStep.saved: 0.95,
 };
 
-double _stepEnd(ConvertStep s) =>
-    s == ConvertStep.checked ? 1 : _stepStart[ConvertStep.values[s.index + 1]]!;
+double stepEnd(ConvertStep s) =>
+    s == ConvertStep.saved ? 1 : stepStart[ConvertStep.values[s.index + 1]]!;
 
 /// A run of the tool as its lines tell it.
 abstract interface class ToolLines {
-  /// The overlay in work, such as `ep101` or `ep101_female`.
+  /// The overlay that the last line of a step was of, such as `ep101` or
+  /// `ep101_female`.
   String? get current;
 
   /// The tool said that the game folder is up to date.
@@ -38,18 +42,33 @@ abstract interface class ToolLines {
   /// state.
   bool take(String line);
 
-  /// Marks the overlay in work as stopped with [message].
+  /// Marks the overlays in work as stopped with [message].
   void stop(String message);
 }
 
-/// The conversion as the tool's lines tell it. Each episode's row stands
-/// for its overlay and, with [female], its female Jesse's overlay after it.
+/// The conversion as the lines of `mcsm game update` tell it. Each
+/// episode's row stands for its overlay and, with [female], its female
+/// Jesse's overlay. A run of several overlays at once
+/// (`tools/mcsm/lib/src/game/game_jobs.dart`) forwards each child's lines
+/// with the parent's count. Every overlay with a step line since its
+/// start is in work until its `made at` line.
 final class ToolProgress implements ToolLines {
-  ToolProgress(List<String> episodes, {required this.female})
-    : episodes = {for (final e in episodes) e: SetupEpisode(e)};
+  ToolProgress(
+    List<String> episodes, {
+    required this.female,
+    DateTime Function()? now,
+  }) : episodes = {
+         for (final e in episodes)
+           e: SetupEpisode(e, female: female ? const SetupPart() : null),
+       },
+       _now = now ?? DateTime.now;
 
   final bool female;
   final Map<String, SetupEpisode> episodes;
+  final DateTime Function() _now;
+
+  /// The overlays in work, in the order that they started.
+  final working = <String>{};
 
   /// The menu's sounds, converted before the episodes.
   ConvertState sounds = ConvertState.waiting;
@@ -66,8 +85,25 @@ final class ToolProgress implements ToolLines {
 
   static final _progress = RegExp(r'^progress: (?:\d+/\d+|cook) (\S+) (.+)$');
   static final _made = RegExp(r'^(\S+): made at ');
+  static final _failed = RegExp(r'^(\S+): the slice or its cook failed');
   static final _sounds = RegExp(r'^progress: setup sounds (\d+)');
   static final _count = RegExp(r'^graphics (\d+)/(\d+)$');
+  static final _season = RegExp(r'^s[12]$');
+
+  /// Starts a new run of the tool. The parts that were in work or stopped
+  /// wait again.
+  void begin() {
+    working.clear();
+    current = null;
+    for (final MapEntry(:key, :value) in episodes.entries) {
+      SetupPart reset(SetupPart p) => p.isDone ? p : const SetupPart();
+      episodes[key] = SetupEpisode(
+        key,
+        male: reset(value.male),
+        female: value.female == null ? null : reset(value.female!),
+      );
+    }
+  }
 
   @override
   bool take(String line) {
@@ -78,108 +114,167 @@ final class ToolProgress implements ToolLines {
     }
     if (line.startsWith('game: up to date')) {
       finished = true;
+      working.clear();
       for (final k in episodes.keys) {
-        episodes[k] = _with(
-          episodes[k]!,
-          ConvertState.done,
-          ConvertStep.checked,
-          1,
-        );
+        episodes[k] = SetupEpisode.made(k, female: female);
       }
       return true;
     }
     if (_made.firstMatch(line) case final m?) {
-      return _done(m[1]!);
+      return _set(m[1]!, (_) => SetupPart.made);
+    }
+    if (_failed.firstMatch(line) case final m?) {
+      final o = m[1]!;
+      return _set(
+        o,
+        (p) => SetupPart(
+          state: ConvertState.stopped,
+          step: p.step,
+          progress: p.progress,
+        ),
+        message:
+            'Episode ${_numberOf(o)} stopped. Lectern could not convert '
+            'it. Choose Continue to convert it again.',
+      );
     }
     final m = _progress.firstMatch(line);
     if (m == null) return false;
-    final overlay = m[1]!, what = m[2]!;
+    final what = m[2]!;
     final step = switch (what) {
       'slicing' => ConvertStep.read,
       'cooking' => ConvertStep.story,
       'cooking programs' || 'cooking schedule' => ConvertStep.graphics,
-      'putting in place' || 'packing' => ConvertStep.saved,
-      'checking' => ConvertStep.checked,
+      'putting in place' ||
+      'packing' ||
+      'taking the staged slice' => ConvertStep.saved,
       _ when _count.hasMatch(what) => ConvertStep.graphics,
       _ => null,
     };
-    if (step == null || !episodes.containsKey(_episodeOf(overlay))) {
-      return false;
-    }
-    if (sounds != ConvertState.done) sounds = ConvertState.done;
-    current = overlay;
-    var done = 0, total = 0, within = _stepStart[step]!;
-    if (_count.firstMatch(what) case final c?) {
-      done = int.parse(c[1]!);
-      total = int.parse(c[2]!);
-      if (total > 0) {
-        within += (_stepEnd(step) - within) * done / total;
+    if (step == null) return false;
+    // A season is put in place and packed with the first episode that
+    // makes it.
+    final overlays = _season.hasMatch(m[1]!)
+        ? [
+            for (final o in working)
+              if (o.startsWith('ep${m[1]!.substring(1)}')) o,
+          ]
+        : [m[1]!];
+    var changed = false;
+    for (final overlay in overlays) {
+      final part = _partOf(overlay);
+      if (part == null || part.isDone) continue;
+      // The schedule is cooked after the graphics of every scene.
+      var done = 0, total = 0;
+      var within = what == 'cooking schedule'
+          ? stepEnd(step)
+          : stepStart[step]!;
+      if (_count.firstMatch(what) case final c?) {
+        done = int.parse(c[1]!);
+        total = int.parse(c[2]!);
+        if (total > 0) within += (stepEnd(step) - within) * done / total;
       }
+      if (sounds != ConvertState.done) sounds = ConvertState.done;
+      current = overlay;
+      working.add(overlay);
+      _set(
+        overlay,
+        (p) => SetupPart(
+          state: ConvertState.converting,
+          step: step,
+          progress: within,
+          done: done,
+          total: total,
+          since: p.state == ConvertState.converting && p.step == step
+              ? p.since
+              : _now(),
+        ),
+      );
+      changed = true;
     }
-    final e = _episodeOf(overlay);
-    episodes[e] = SetupEpisode(
-      e,
-      playable: episodes[e]!.playable,
-      state: ConvertState.converting,
-      step: step,
-      progress: _part(overlay, within),
-      done: done,
-      total: total,
+    return changed;
+  }
+
+  /// The part of [overlay], null for an overlay that is not an episode's.
+  SetupPart? _partOf(String overlay) {
+    final e = episodes[_episodeOf(overlay)];
+    return overlay.endsWith('_female') ? e?.female : e?.male;
+  }
+
+  /// Gives [overlay]'s part the result of [to]. A part that is not in work
+  /// leaves [working].
+  bool _set(
+    String overlay,
+    SetupPart Function(SetupPart) to, {
+    String? message,
+  }) {
+    final e = episodes[_episodeOf(overlay)];
+    final was = _partOf(overlay);
+    if (e == null || was == null) return false;
+    final now = to(was);
+    if (now.state != ConvertState.converting) working.remove(overlay);
+    episodes[e.overlay] = SetupEpisode(
+      e.overlay,
+      male: overlay.endsWith('_female') ? e.male : now,
+      female: overlay.endsWith('_female') ? now : e.female,
+      message: message ?? e.message,
     );
     return true;
   }
-
-  /// The overlay [overlay] is made. Its episode is done once its female
-  /// Jesse's overlay is made too, when [female].
-  bool _done(String overlay) {
-    final e = _episodeOf(overlay);
-    final was = episodes[e];
-    if (was == null) return false;
-    final whole = !female || overlay.endsWith('_female');
-    episodes[e] = whole
-        ? _with(was, ConvertState.done, ConvertStep.checked, 1)
-        : SetupEpisode(
-            e,
-            state: ConvertState.converting,
-            step: ConvertStep.checked,
-            progress: 0.5,
-            playable: true,
-          );
-    return true;
-  }
-
-  /// The male overlay's part of its episode's row, the first half with
-  /// [female].
-  double _part(String overlay, double within) => !female
-      ? within
-      : overlay.endsWith('_female')
-      ? 0.5 + within / 2
-      : within / 2;
 
   static String _episodeOf(String overlay) => overlay.endsWith('_female')
       ? overlay.substring(0, overlay.length - '_female'.length)
       : overlay;
 
-  static SetupEpisode _with(
-    SetupEpisode e,
-    ConvertState state,
-    ConvertStep step,
-    double progress,
-  ) => SetupEpisode(e.overlay, state: state, step: step, progress: progress);
+  static int _numberOf(String overlay) =>
+      int.tryParse(overlay.length >= 5 ? overlay.substring(3, 5) : '') ?? 0;
 
   @override
   void stop(String message) {
-    final o = current;
-    if (o == null) return;
-    final e = episodes[_episodeOf(o)]!;
-    episodes[e.overlay] = SetupEpisode(
-      e.overlay,
-      state: ConvertState.stopped,
-      step: e.step,
-      progress: e.progress,
-      message: message,
-    );
+    final stopped = {
+      ...working,
+      for (final e in episodes.values)
+        for (final (o, p) in [
+          (e.overlay, e.male),
+          if (e.female case final f?) ('${e.overlay}_female', f),
+        ])
+          if (p.state == ConvertState.stopped) o,
+    };
+    if (stopped.isEmpty && current != null) stopped.add(current!);
+    for (final o in stopped) {
+      _set(
+        o,
+        (p) => SetupPart(
+          state: ConvertState.stopped,
+          step: p.step,
+          progress: p.progress,
+        ),
+        message: message,
+      );
+    }
   }
+}
+
+/// Estimates the time left of [c] at [now]. [pace] is this computer's
+/// minutes for a minute of a typical computer, null before an overlay is
+/// made. While a single overlay is in a step without a count, the estimate
+/// counts that step's typical time down and then holds.
+Duration? estimateLeft(SetupConversion c, double? pace, DateTime now) {
+  final f = pace ?? 1;
+  final left = c.minutes() - c.minutes(done: true);
+  if (left <= 0) return null;
+  final work = [
+    for (final e in c.episodes)
+      for (final (p, share) in [(e.male, 1.0), (e.female, 0.5)])
+        if (p != null && p.state == ConvertState.converting)
+          (p, SetupConversion.episodeMinutes[e.season]! * share),
+  ];
+  var minutes = f * left;
+  if (work case [(final p, final whole)] when p.total == 0 && p.since != null) {
+    final step = whole * (stepEnd(p.step) - stepStart[p.step]!);
+    final spent = now.difference(p.since!).inSeconds / 60;
+    minutes = f * (left - step) + max(f * step - spent, 0);
+  }
+  return Duration(seconds: (minutes * 60).round());
 }
 
 /// The ways a conversion stops that the setup knows.

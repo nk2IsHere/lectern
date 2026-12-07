@@ -1,0 +1,30 @@
+s2: the install in /home/player/s2 (from --s2)
+s2: the install in /home/player/s2 (from --s2)
+s2: the install in /home/player/s2 (from --s2)
+ep202: format 1 to 2, refresh (materials)
+progress: 0/12 migration 1/1 ep202 refresh (materials)
+ep202_female: format 1 to 2, refresh (materials)
+progress: 0/12 ep202 copying meshes, rigs, materials, surfaces
+ep203: format 1 to 2, refresh (materials)
+progress: 0/12 migration 1/1 ep203 refresh (materials)
+progress: 0/12 migration 1/1 ep202_female refresh (materials)
+progress: 0/12 ep202 slicing materials
+progress: 0/12 ep203 copying meshes, rigs, materials, surfaces
+progress: 0/12 ep203 slicing materials
+progress: 0/12 ep202_female copying meshes, rigs, materials, surfaces
+9942 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep202
+8677 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep203
+progress: 0/12 ep202 putting in place
+progress: 0/12 ep202_female slicing materials
+progress: 0/12 ep203 putting in place
+9942 converted, 0 failed, 0 unresolved, 0 clip gaps (audit.json) -> /home/player/.local/share/lectern/work/game/migrate/parts/slices/ep202_female
+progress: 0/12 ep202_female putting in place
+ep202: format 1 to 2 (refresh (materials))
+ep203: the migration to format 2 failed; it runs again at the next update
+ep202_female: format 1 to 2 (refresh (materials))
+progress: 0/12 ep202 cooking agents, symbols, branches, schedule
+ep202: up to date at b2cf82a9
+progress: 0/12 ep202_female cooking agents, symbols, branches, schedule
+ep203: 1 not made
+ep202_female: up to date at b2cf82a9
+game: 1 not made

@@ -159,6 +159,11 @@ final class SetupController extends ChangeNotifier {
   Duration _spentBefore = Duration.zero;
   int _playable = 0;
 
+  /// This computer's minutes for a minute of a typical computer, measured
+  /// when an overlay is made, and the count of overlays made at that time.
+  double? _pace;
+  int _made = 0;
+
   /// The record of the conversion in the data folder.
   late final journal = SetupJournal(File(mcsmPath('setup.json')));
 
@@ -186,13 +191,27 @@ final class SetupController extends ChangeNotifier {
       only == null ? plannedEpisodes(s.chosen) : only.split(','),
       female: female,
     );
-    // A resumed conversion keeps the episodes that are done.
+    // A resumed conversion keeps the overlays that are made.
     for (final e in s.conversion.episodes) {
-      if (e.state == ConvertState.done || e.playable) {
-        p.episodes[e.overlay] = e;
-      }
+      if (!e.playable || !p.episodes.containsKey(e.overlay)) continue;
+      p.episodes[e.overlay] = SetupEpisode(
+        e.overlay,
+        male: SetupPart.made,
+        female: !female
+            ? null
+            : (e.female?.isDone ?? false)
+            ? SetupPart.made
+            : const SetupPart(),
+      );
     }
-    p.sounds = s.conversion.sounds;
+    p
+      ..begin()
+      ..sounds = s.conversion.sounds;
+    _made = _state.conversion.made;
+    final doneBefore = _state.conversion.minutes(done: true);
+    if (_pace == null && doneBefore > 0 && _spentBefore > Duration.zero) {
+      _pace = _spentBefore.inSeconds / 60 / doneBefore;
+    }
     // The tools and the next start find the installs and the game folder
     // in the settings.
     final before = gameDir();
@@ -236,7 +255,11 @@ final class SetupController extends ChangeNotifier {
     );
     _clock.start();
     _fromRun();
+    // The time spent and the time left move during a step that prints no
+    // line for an hour, such as the slicing of an S2 episode.
+    final tick = Timer.periodic(const Duration(seconds: 20), (_) => _fromRun());
     await run.run();
+    tick.cancel();
     _clock.stop();
     _fromRun();
     folderChanged.value++;
@@ -372,17 +395,25 @@ final class SetupController extends ChangeNotifier {
     final p = _progress;
     final run = _run;
     final spent = _spentBefore + _clock.elapsed;
-    final episodes = p == null ? c.episodes : p.episodes.values.toList();
+    final at = DateTime.now();
     final next = SetupConversion(
-      episodes: episodes,
+      episodes: p == null ? c.episodes : p.episodes.values.toList(),
       sounds: sounds ?? p?.sounds ?? c.sounds,
       soundsDone: p?.soundsDone ?? c.soundsDone,
       soundsSeason: c.soundsSeason,
       spent: spent,
       running: run?.running ?? false,
       paused: run?.paused ?? false,
+      at: at,
     );
-    final done = next.progress;
+    // The pace is measured each time an overlay is made, as the time spent
+    // in a long step without a line would make it drift.
+    final made = next.made;
+    if (made > _made) {
+      _made = made;
+      final done = next.minutes(done: true);
+      if (done > 0) _pace = spent.inSeconds / 60 / done;
+    }
     return SetupConversion(
       episodes: next.episodes,
       sounds: next.sounds,
@@ -391,8 +422,9 @@ final class SetupController extends ChangeNotifier {
       spent: spent,
       running: next.running,
       paused: next.paused,
-      // An estimate once a part is done, from the pace so far.
-      left: done > 0.02 && done < 1 ? spent * ((1 - done) / done) : null,
+      at: at,
+      left: next.started ? estimateLeft(next, _pace, at) : null,
+      measured: _pace != null,
     );
   }
 
@@ -425,12 +457,13 @@ final class SetupController extends ChangeNotifier {
     if (j == null || j['finished'] == true) return false;
     _spentBefore = Duration(seconds: (j['spent'] as num?)?.toInt() ?? 0);
     final states = (j['episodes'] as Map?)?.cast<String, Object?>() ?? {};
+    final female = j['female'] as bool? ?? _state.female;
     state = _state.copyWith(
       folder: j['folder'] as String? ?? _state.folder,
       seasons: SetupSeasons.values
           .where((v) => v.name == j['seasons'])
           .firstOrNull,
-      female: j['female'] as bool?,
+      female: female,
       tasks: (j['tasks'] as num?)?.toInt(),
       conversion: SetupConversion(
         sounds: ConvertState.done,
@@ -438,9 +471,14 @@ final class SetupController extends ChangeNotifier {
           for (final MapEntry(:key, :value) in states.entries)
             SetupEpisode(
               key,
-              state: value == 'done' ? ConvertState.done : ConvertState.waiting,
-              progress: value == 'done' ? 1 : 0,
-              playable: value == 'done' || value == 'playable',
+              male: value == 'done' || value == 'playable'
+                  ? SetupPart.made
+                  : const SetupPart(),
+              female: !female
+                  ? null
+                  : value == 'done'
+                  ? SetupPart.made
+                  : const SetupPart(),
             ),
         ],
       ),
