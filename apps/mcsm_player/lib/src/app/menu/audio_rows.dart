@@ -64,9 +64,8 @@ List<UiSetting> audioOutputRows({
   required void Function(AudioOutputChoice) onChanged,
 }) {
   final at = devices.indexWhere((d) => d.id == choice.device);
-  // A device of another audio system, such as an ALSA device that an
-  // earlier version saved where PulseAudio now plays, shows as System
-  // Default, which plays.
+  // A saved device of another audio system, such as an ALSA device where
+  // PulseAudio plays, shows as System Default, which plays.
   final own = choice.device != null && !(opened?.foreign ?? false);
   final missing = own && at < 0;
   final gone = choice.deviceName.isEmpty
