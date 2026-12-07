@@ -1154,6 +1154,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- The Linux audio output (`$MCSM_DATA/evidence/linuxaudio/`) is checked on the workstation's PipeWire in a headless
+  session: the main menu's music on a null sink, recorded from its monitor, a switch to a second sink in Settings, Audio
+  and a saved ALSA id that shows as System Default. Not checked: by ear, the first start's setup with its sounds, S1's
+  look with its backdrop's audio, an episode and PulseAudio itself. The output device list cuts long sink descriptions,
+  such as "Starship/Matisse HD Audio Con…".
 - Window modes (`$MCSM_DATA/evidence/windowmode/`): unit and widget tests cover the saved mode at the start, each
   change, the windowed place, the OS's own fullscreen changes, the game's toggle and Alt+Enter through Flutter's key
   dispatch. On Linux under a headless GNOME Shell on the RTX each mode at the start and every switch through Settings,
