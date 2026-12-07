@@ -67,9 +67,15 @@ for target in "$@"; do
   curl -fsSL --retry 3 -o "$archive" "$releases/prismarine-engine-$target.tar.xz"
   curl -fsSL --retry 3 -o "$archive.sha256" "$releases/prismarine-engine-$target.tar.xz.sha256"
   # On Windows the engine is unpacked by the tar of Windows, which reads xz,
-  # not by the tar of Git Bash.
+  # not by the tar of Git Bash. Its tar.exe alone goes first on PATH: with all
+  # of System32 first, `env bash` of the scripts found System32's bash.exe,
+  # the WSL launcher, which fails without a distribution.
   sys=
-  [[ -n ${SYSTEMROOT:-} ]] && command -v cygpath >/dev/null && sys=$(cygpath -u "$SYSTEMROOT")/System32:
+  if [[ -n ${SYSTEMROOT:-} ]] && command -v cygpath >/dev/null; then
+    mkdir -p "$work/tar"
+    cp "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" "$work/tar/"
+    sys=$work/tar:
+  fi
   PATH=$sys$PATH PRISMARINE_ENGINE_ARCHIVE=$(native "$archive") \
     prismarine engine --app="$(native "$app")" --target="$target"
   rm -f "$archive" "$archive.sha256"
