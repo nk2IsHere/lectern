@@ -396,7 +396,9 @@ Pause ends the tool when its next step starts and Stop ends it at once. Continue
 only what is missing. Before each episode the setup checks the free space of the game folder's disk against the
 episode's staging and its share of the season's size. A disk with less stops the conversion with the approved words. A
 tool that ends on a failure gets the words of its case (a full disk, the memory, a part that did not start, a moved
-install), else the episode's stop with the tool's last lines. `setup.json` in the data folder records the choices,
+install), else the episode's stop with the tool's last error line, such as `Bad state: ...` after the VM's `Unhandled
+exception:`, or without one the words that the conversion tool ended with an error and that Show Log has the details. A
+frame of a stack trace is not shown. `setup.json` in the data folder records the choices,
 each episode's state and the time spent. A start that finds it unfinished opens the Conversion tab with Continue.
 `MCSM_SETUP_ONLY=<episode>,…` converts those episodes of their season without their female Jesse, for a check. It
 takes episodes only, such as `ep101,ep102`, and refuses another overlay such as `adv_forestTreehouse`.
@@ -653,7 +655,11 @@ last pass) and the runners' channel `mcsm/display` (`range`, `changed`, `setRang
 
 The arrows and W and S move, left and right (A, D) step a value, Enter and Space press, Escape and Backspace go back and
 Q and E switch tabs. Delete clears a binding's slot or deletes the focused save, Shift with Delete its playthrough and R
-gives a changed binding its default. The mouse moving over a control selects it, as S2's cursor does and a list
+gives a changed binding its default. Delete is only for an action that deletes (`UiRowAction.deletes`). A row's other
+second actions, such as the setup's Choose Folder, Continue and Show Log, run by F and then G, and a pad's Y and X run
+a row's first and second action of either kind. S2's PC menus map only the arrows, W, A, S, D, Q, E and Enter of the
+keys and put their legend's other actions on the mouse and on the pad's face buttons [LOCAL Input.lua, UI_Legend.lua].
+F and G, beside the movement keys, are our choice. The mouse moving over a control selects it, as S2's cursor does and a list
 scrolling under a still pointer selects nothing. The wheel and a trackpad's pan scroll a list. A pad's d-pad or left
 stick, A, B and the shoulder buttons do the same as the keys.
 

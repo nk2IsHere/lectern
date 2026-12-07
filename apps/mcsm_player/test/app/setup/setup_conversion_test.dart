@@ -186,17 +186,39 @@ void main() {
     );
   });
 
-  test('a crash it does not know shows the last lines', () async {
+  test('a crash it does not know shows its error, never a stack frame', () async {
     final r = run(
       tool([
-        'progress: 1/4 ep101 slicing',
-        'Unhandled exception: boom',
+        'progress: 1/4 ep101 graphics 2/90',
+        'Unhandled exception:',
+        'Bad state: the shader cook of ep101 failed',
+        for (var i = 0; i < 19; i++)
+          '#$i      main (file:///Users/runner/work/lectern/lectern/tools/mcsm/bin/mcsm.dart:10)',
       ], code: 255),
     );
     await r.run();
     expect(
       r.stopped,
-      'Episode 1 stopped. progress: 1/4 ep101 slicing Unhandled exception: boom',
+      'Episode 1 stopped with the error "Bad state: the shader cook of ep101 '
+      'failed". Show Log has the details.',
+    );
+    final quiet = run(
+      tool([
+        'progress: 1/4 ep102 slicing',
+        '#18      main (file:///Users/runner/work/lectern/mcsm.dart:10)',
+        'game: 1 not made',
+      ], code: 1),
+    );
+    await quiet.run();
+    expect(
+      quiet.stopped,
+      'Episode 2 stopped. The conversion tool ended with an error. Show Log '
+      'has the details.',
+    );
+    expect(errorOf('#3 main (file:///x.dart:1)'), isNull);
+    expect(
+      errorOf('FormatException: bad header'),
+      'FormatException: bad header',
     );
   });
 

@@ -305,16 +305,30 @@ StopKind stopKindOf(int code, List<String> lines) {
   return StopKind.other;
 }
 
+/// The error of a Dart program in [line], such as `Bad state: ...`, or null
+/// for another line such as a frame of a stack trace.
+String? errorOf(String line) {
+  final l = line.trim();
+  if (l.isEmpty || l.startsWith('#') || l.startsWith('<')) return null;
+  return _error.hasMatch(l) ? l : null;
+}
+
+final _error = RegExp(
+  r'^(?:Bad state|Invalid argument|Exception|[A-Z][A-Za-z]*(?:Exception|Error))'
+  r'\b.*\S',
+);
+
 /// The plain words of a stop of [kind] in [episode] (such as `ep103`),
 /// with what the player does next. [freeNeeded] is the space to free on
-/// [disk] for a full disk.
+/// [disk] for a full disk. [error] is the tool's last error line for a stop
+/// of another kind.
 String stopMessage(
   StopKind kind,
   String episode, {
   int freeNeeded = 0,
   String disk = '',
   String reason = '',
-  List<String> lastLines = const [],
+  String? error,
 }) {
   final season = int.parse(episode.substring(2, 3));
   final number = int.parse(episode.substring(3, 5));
@@ -332,10 +346,16 @@ String stopMessage(
     StopKind.installMoved =>
       '${seasonName(season)} is no longer where it was installed. Choose its '
           'folder again on the Games tab.',
+    StopKind.other when error != null =>
+      'Episode $number stopped with the error "${_cut(error)}". Show Log has '
+          'the details.',
     StopKind.other =>
-      'Episode $number stopped. ${lastLines.join(' ')}'.trimRight(),
+      'Episode $number stopped. The conversion tool ended with an error. Show '
+          'Log has the details.',
   };
 }
+
+String _cut(String s) => s.length <= 160 ? s : '${s.substring(0, 159)}…';
 
 /// The words of a stop before an episode for want of space.
 String spaceMessage(String folder, int free, int need) =>

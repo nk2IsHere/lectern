@@ -78,6 +78,11 @@ final class ConversionRun {
   final _last = <String>[];
   bool _pauseAsked = false, _stopAsked = false;
 
+  /// The tool's last error line, kept apart from [_last] as a stack trace
+  /// after it is longer than the lines kept.
+  String? _error;
+  bool _unhandled = false;
+
   /// The tool runs.
   bool get running => _process != null;
 
@@ -147,6 +152,18 @@ final class ConversionRun {
 
   Future<void> _line(String l) async {
     _log?.writeln(l);
+    // The Dart VM prints `Unhandled exception:` and the error on the next
+    // line.
+    if (l.startsWith('Unhandled exception:')) {
+      _unhandled = true;
+      final rest = l.substring('Unhandled exception:'.length).trim();
+      if (rest.isNotEmpty) _error = rest;
+    } else if (_unhandled && l.trim().isNotEmpty) {
+      _unhandled = false;
+      if (!l.startsWith('#')) _error = l.trim();
+    } else if (errorOf(l) case final e?) {
+      _error = e;
+    }
     _last.add(l);
     if (_last.length > 20) _last.removeAt(0);
     final before = progress.current;
@@ -189,7 +206,7 @@ final class ConversionRun {
       freeNeeded: episodeNeed(season, female: female),
       disk: game,
       reason: reason,
-      lastLines: _last.length > 3 ? _last.sublist(_last.length - 3) : _last,
+      error: _error,
     );
     progress.stop(stopped!);
   }
