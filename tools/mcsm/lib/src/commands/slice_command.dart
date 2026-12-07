@@ -107,7 +107,7 @@ class SliceCommand extends Command<int> {
         usage,
       );
     }
-    final r = runSlice(
+    final r = await runSlice(
       installDir: dir,
       season: inst.profile,
       scene: rest.length < 2 ? null : rest[1],

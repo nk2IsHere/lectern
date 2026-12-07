@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -16,6 +17,7 @@ import 'package:telltale/telltale.dart';
 import '../convert/glb_check.dart';
 import '../cook/cook_schedule_flow.dart' show engineTextures;
 import '../util.dart';
+import '../work_pool.dart';
 import 'bank_map.dart';
 import 'episode_profile.dart';
 import 'lua_names.dart';
@@ -30,6 +32,7 @@ import 'slice_records_fold.dart';
 import 'slice_scripts.dart';
 import 'slice_season.dart';
 import 'slice_shaders.dart';
+import 'slice_work.dart';
 
 part 'slice_audio_out.dart';
 part 'slice_clips.dart';
@@ -59,7 +62,7 @@ String _stem(String n) =>
 /// With [intoArchive] the slice is a packed overlay in that folder: its
 /// files go into `<name>.zip` as they are made ([sliceStaged] aside), and
 /// [SliceResult.archive] finishes it.
-SliceResult runSlice({
+Future<SliceResult> runSlice({
   required String installDir,
   String? scene,
   required String outRoot,
@@ -77,6 +80,7 @@ SliceResult runSlice({
   bool onlyPreload = false,
   bool intoArchive = false,
   String? oracleShaders,
+  int? threads,
 }) => SliceRun(
   installDir: installDir,
   scene: scene,
@@ -95,6 +99,7 @@ SliceResult runSlice({
   onlyPreload: onlyPreload,
   intoArchive: intoArchive,
   oracleShaders: oracleShaders,
+  threads: threads,
 ).run();
 
 /// One slice: what [runSlice]'s phases share (the mounted boot, its names,
@@ -118,7 +123,9 @@ class SliceRun {
     this.onlyPreload = false,
     this.intoArchive = false,
     this.oracleShaders,
-  }) : arguments = [
+    int? threads,
+  }) : threads = threads ?? defaultThreads(),
+       arguments = [
          ?scene,
          if (episodeSet != null) '--episode=$episodeSet',
          if (addedScenes.isNotEmpty) '--add-scenes=${addedScenes.join(',')}',
@@ -180,6 +187,12 @@ class SliceRun {
   /// Whether the slice is written into its archive ([runSlice]).
   final bool intoArchive;
 
+  /// The threads that convert files side by side. The calling one counts.
+  final int threads;
+
+  /// The workers of the phases that convert files side by side.
+  late final WorkPool pool;
+
   // The mount (run).
   late final GameInstall inst;
   late final MetaTypeRegistry reg;
@@ -230,11 +243,53 @@ class SliceRun {
   /// path and the symbols' CRCs in the order of the text.
   final _symbolsOf = <String, (String, List<int>)>{};
 
-  SliceResult run() {
-    _mount();
-    _roots();
+  final _clock = Stopwatch()..start();
+
+  /// Prints a step's time, its archive writes and on Linux its CPU time and
+  /// file bytes when `MCSM_TIMES` is set.
+  static final _times = Platform.environment.containsKey('MCSM_TIMES');
+  var _cpuAt = 0, _ioAt = (0, 0);
+  final _archiveClock = Stopwatch();
+
+  void _time(String step, int since) {
+    if (!_times) return;
+    final cpu = procCpuMs(), io = procIo();
+    stdout.writeln(
+      'time: slice $step ${_clock.elapsedMilliseconds - since} ms, '
+      'archive ${_archiveClock.elapsedMilliseconds} ms'
+      '${cpu == 0 ? '' : ', cpu ${cpu - _cpuAt} ms'}'
+      '${io.$1 == 0 ? '' : ', read ${(io.$1 - _ioAt.$1) >> 20} MB, written ${(io.$2 - _ioAt.$2) >> 20} MB'}',
+    );
+    _archiveClock.reset();
+    _cpuAt = cpu;
+    _ioAt = io;
+  }
+
+  Future<void> _timed(String step, FutureOr<void> Function() f) async {
+    final since = _clock.elapsedMilliseconds;
+    if (_times) {
+      _cpuAt = procCpuMs();
+      _ioAt = procIo();
+    }
+    await f();
+    _time(step, since);
+  }
+
+  Future<SliceResult> run() async {
+    await _timed('mount', _mount);
+    await _timed('roots', _roots);
+    pool = await WorkPool.start(
+      SliceSetup(inst.profile, fileNames, [...allNames, ...exeNames]),
+      sliceWork,
+      workers: threads > 1 ? threads - 1 : 0,
+    );
     if (intoArchive) archive = OverlayWriter(dir, staged: sliceStaged);
     try {
+      final walkStart = _clock.elapsedMilliseconds;
+      if (_times) {
+        _cpuAt = procCpuMs();
+        _ioAt = procIo();
+      }
       g =
           SliceWalk(
             input,
@@ -272,37 +327,38 @@ class SliceRun {
             animCover: (anm, skl) => _animCover(input, anm, skl),
             dialogHomes: ep?.dialogs ?? dialogSceneMap(input.root, syms.nameOf),
           );
+      _time('walk', walkStart);
       warnings = <String>[...early];
       if (onlyEnlighten) {
-        _enlighten();
+        await _timed('enlighten', _enlighten);
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
       if (onlyShaders) {
         // The programs a slice keeps follow its meshes and their materials
         // as this run writes them (drawablePasses reads the files).
-        _skeletons();
-        _rigs();
-        _meshes();
-        _materials();
+        await _timed('skeletons', _skeletons);
+        await _timed('rigs', _rigs);
+        await _timed('meshes', _meshes);
+        await _timed('materials', _materials);
         // The tree is written whole, and the bundle step shards it again.
         final old = Directory('$dir/shaders');
         if (old.existsSync()) old.deleteSync(recursive: true);
-        _shaders();
-        _translatedOut();
+        await _timed('shaders', _shaders);
+        await _timed('translatedOut', _translatedOut);
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
       if (onlyMaterials) {
-        _skeletons();
-        _rigs();
-        _meshes();
-        _materials();
+        await _timed('skeletons', _skeletons);
+        await _timed('rigs', _rigs);
+        await _timed('meshes', _meshes);
+        await _timed('materials', _materials);
         final shaders = Directory('$dir/shaders');
         final had = shaders.existsSync();
-        _shaders();
-        _gltfMaterials();
-        _translatedOut();
+        await _timed('shaders', _shaders);
+        await _timed('gltfMaterials', _gltfMaterials);
+        await _timed('translatedOut', _translatedOut);
         if (!had && shaders.existsSync()) shaders.deleteSync(recursive: true);
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
@@ -312,41 +368,49 @@ class SliceRun {
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
-      _textures();
+      await _timed('textures', _textures);
       if (onlyTextures) {
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
-      _fonts();
+      await _timed('fonts', _fonts);
       if (!onlyLogic) {
-        _probes();
-        _enlighten();
+        await _timed('probes', _probes);
+        await _timed('enlighten', _enlighten);
       }
-      _skeletons();
-      _rigs();
-      _meshes();
-      _clips();
-      _voice();
-      _banks();
-      _records();
-      _materials();
+      await _timed('skeletons', _skeletons);
+      await _timed('rigs', _rigs);
+      await _timed('meshes', _meshes);
+      await _timed('clips', _clips);
+      await _timed('voice', _voice);
+      await _timed('banks', _banks);
+      await _timed('records', _records);
+      await _timed('materials', _materials);
       if (!onlyLogic) {
-        _shaders();
-        _gltfMaterials();
-        _translatedOut();
+        await _timed('shaders', _shaders);
+        await _timed('gltfMaterials', _gltfMaterials);
+        await _timed('translatedOut', _translatedOut);
       }
-      _estores();
-      _particles();
-      _flows();
-      _scripts();
-      _resourceSets();
-      _symbols();
-      _manifest();
-      return _fscenes();
+      await _timed('estores', _estores);
+      await _timed('particles', _particles);
+      await _timed('flows', _flows);
+      await _timed('scripts', _scripts);
+      await _timed('resourceSets', _resourceSets);
+      await _timed('symbols', _symbols);
+      await _timed('manifest', _manifest);
+      final r = _clock.elapsedMilliseconds;
+      if (_times) {
+        _cpuAt = procCpuMs();
+        _ioAt = procIo();
+      }
+      final result = _fscenes();
+      _time('fscenes', r);
+      return result;
     } on Object {
       archive?.abort();
       rethrow;
     } finally {
+      pool.close();
       vfs.close();
       menu?.vfs.close();
     }
@@ -590,7 +654,9 @@ class SliceRun {
       );
     }
     if (archive case final a?) {
+      _archiveClock.start();
       a.write(rel, bytes);
+      _archiveClock.stop();
     } else {
       File('$dir/$rel')
         ..parent.createSync(recursive: true)
@@ -629,10 +695,19 @@ class SliceRun {
         // Where it stopped, for a failure that isn't the file's format (a
         // stage's own error names no place).
         if (e is! TelltaleFormatError)
-          'at': '$st'.split('\n').take(8).join('\n'),
+          'at': e is PoolFailure ? e.at : '$st'.split('\n').take(8).join('\n'),
         ...extra,
       });
     }
+  }
+
+  /// Parses [name] from its [bytes] as [need] parses it.
+  MetaFile parsed(String name, Uint8List bytes) {
+    final f = MetaFile.parse(MemoryByteSource(bytes), reg);
+    if (f.exeLoadFailure case final why?) {
+      throw ExeCannotLoadError(why, source: name);
+    }
+    return f;
   }
 
   MetaFile need(String name) =>

@@ -1,7 +1,7 @@
 part of 'slice_job.dart';
 
 extension _SliceTextures on SliceRun {
-  void _textures() {
+  Future<void> _textures() async {
     // Textures (also gives meshes their sampler state).
     // The engine's textures, which the look samples whatever the scene
     // references.
@@ -9,16 +9,14 @@ extension _SliceTextures on SliceRun {
     for (final t in engineTextures) {
       if (input.vfs.resolve(t) != null) textures.add(t);
     }
-    for (final t in textures.toList()..sort()) {
-      asset(t, 'texture', () {
-        final info = TextureInfo.fromMeta(need(t));
-        texInfo[t.toLowerCase()] = info;
-        // With the shipped mip levels (`<stem>.mip<k>.png`), which the look
-        // samples as the exe does (D3DTEXF_POINT mips for point-sampled
-        // textures) instead of a generated chain.
-        final stem = safeFileName(_stem(t));
-        // The description is the KTX2 file's in both seasons.
-        if (onlyLogic) {
+    final names = textures.toList()..sort();
+    if (onlyLogic) {
+      for (final t in names) {
+        asset(t, 'texture', () {
+          final info = TextureInfo.fromMeta(need(t));
+          texInfo[t.toLowerCase()] = info;
+          // The description is the KTX2 file's in both seasons.
+          final stem = safeFileName(_stem(t));
           write(
             'textures/$stem.ktx2',
             info.version == 9
@@ -29,16 +27,30 @@ extension _SliceTextures on SliceRun {
                   ),
           );
           return ['textures/$stem.ktx2'];
-        }
-        // The PNG, its mips, S2's further layers and the KTX2 file
-        // (ConvertedTexture.files).
-        final files = convertTexture(info, mips: true).files(stem);
-        for (final (rel, bytes) in files) {
-          write('textures/$rel', bytes);
-        }
-        return [for (final (rel, _) in files) 'textures/$rel'];
-      });
+        });
+      }
+      return;
     }
+    // The PNG with the shipped mip levels (`<stem>.mip<k>.png`), which the
+    // look samples as the exe does (D3DTEXF_POINT mips for point-sampled
+    // textures) instead of a generated chain, S2's further layers and the
+    // KTX2 file, made by the workers.
+    await pool.run(
+      names.length,
+      (i) {
+        final t = names[i];
+        final bytes = raw(t);
+        texInfo[t.toLowerCase()] = TextureInfo.fromMeta(parsed(t, bytes));
+        return PoolJob('texture', [bytes], safeFileName(_stem(t)));
+      },
+      (i, out, error, stack) => asset(names[i], 'texture', () {
+        if (error != null) Error.throwWithStackTrace(error, stack!);
+        for (final (rel, bytes) in out!.files) {
+          write(rel, bytes);
+        }
+        return [for (final (rel, _) in out.files) rel];
+      }),
+    );
   }
 
   void _fonts() {
