@@ -388,8 +388,9 @@ int unpackOverlay(String dir, {List<String> paths = const []}) {
 }
 
 /// A new packed overlay in the folder [dir], written entry by entry. Each
-/// file goes into `<name>.zip` as it comes and is compressed on the calling
-/// thread. A path that [staged] accepts is written as a loose file of the
+/// file goes into `<name>.zip` in the order it comes and is compressed on
+/// [threads] threads while the caller goes on. A path that [staged] accepts
+/// is written as a loose file of the
 /// folder, for a later step that reads it or writes it again, and goes into
 /// the archives at [finish]. A path written again after it went into the
 /// archive is kept as a loose file and folded in at [finish] too.
@@ -403,6 +404,7 @@ final class OverlayWriter {
     bool Function(String rel) staged = _none,
     int level = 9,
     bool Function(String rel) store = storedEntry,
+    int? threads,
   }) {
     dir = slashed(dir);
     final d = Directory(dir)..createSync(recursive: true);
@@ -416,7 +418,12 @@ final class OverlayWriter {
       dir,
       staged,
       store,
-      ArchiveWriter(PackedLayer.archivePath(dir), level: level),
+      ArchiveWriter(
+        PackedLayer.archivePath(dir),
+        level: level,
+        queued: true,
+        threads: threads,
+      ),
     );
   }
 

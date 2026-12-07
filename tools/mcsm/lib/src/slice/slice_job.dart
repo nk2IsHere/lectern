@@ -289,7 +289,9 @@ class SliceRun {
       sliceWork,
       workers: threads > 1 ? threads - 1 : 0,
     );
-    if (intoArchive) archive = OverlayWriter(dir, staged: sliceStaged);
+    if (intoArchive) {
+      archive = OverlayWriter(dir, staged: sliceStaged, threads: threads);
+    }
     try {
       final walkStart = _clock.elapsedMilliseconds;
       if (_times) {
