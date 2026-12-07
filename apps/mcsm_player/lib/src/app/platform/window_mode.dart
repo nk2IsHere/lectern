@@ -88,7 +88,6 @@ final class WindowModes extends ChangeNotifier {
     _mode = m;
     if (m != WindowMode.windowed) _full = m;
     _settings?.windowMode = m.id;
-    _log?.call('window: ${m.id}');
     notifyListeners();
   }
 
@@ -97,12 +96,32 @@ final class WindowModes extends ChangeNotifier {
         _changing = true;
         try {
           await step();
+          _report();
         } on Object catch (e) {
           _log?.call('window: the change to ${_mode.id} failed: $e');
         } finally {
           _changing = false;
         }
       });
+
+  /// Logs the mode with the window's place and the sizes of its view and
+  /// its display once the change has settled.
+  void _report() {
+    final log = _log;
+    if (log == null) return;
+    final mode = _mode;
+    Timer(const Duration(milliseconds: 600), () async {
+      final b = await _host.bounds();
+      final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
+      String px(Size? s) =>
+          s == null ? 'none' : '${s.width.round()}x${s.height.round()}';
+      log(
+        'window: ${mode.id} at ${b.left.round()},${b.top.round()} '
+        '${px(b.size)}, view ${px(view?.physicalSize)} px, display '
+        '${px(view?.display.size)} px',
+      );
+    });
+  }
 
   Future<void> _leave(WindowMode m) async {
     switch (m) {
