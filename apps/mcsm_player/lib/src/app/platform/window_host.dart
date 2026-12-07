@@ -93,10 +93,16 @@ final class PluginWindowHost with WindowListener implements WindowHost {
     // On Linux this hides only the header bar. A GTK window whose
     // decorations went off and on again came back 14 pixels larger.
     if (!Platform.isWindows) {
-      return windowManager.setTitleBarStyle(
+      await windowManager.setTitleBarStyle(
         framed ? TitleBarStyle.normal : TitleBarStyle.hidden,
         windowButtonVisibility: framed,
       );
+      // The plugin leaves the window transparent, which the compositor
+      // then blends.
+      if (Platform.isMacOS) {
+        _AppKit.send('setOpaque:', 1, window: await windowManager.getId());
+      }
+      return;
     }
     // The plugin's normal title bar also puts the frame back.
     return framed
@@ -117,35 +123,52 @@ final class PluginWindowHost with WindowListener implements WindowHost {
   }
 }
 
-/// Hides the menu bar and the Dock while the player is the active app, as
-/// NSApplication's auto-hide presentation options do, or shows them again.
-void _hideMenuBar(bool on) => using((a) {
-  final objc = DynamicLibrary.open('/usr/lib/libobjc.A.dylib');
-  final getClass = objc
+/// The AppKit calls that the plugin lacks, through the Objective-C runtime.
+abstract final class _AppKit {
+  static final _objc = DynamicLibrary.open('/usr/lib/libobjc.A.dylib');
+  static final _class = _objc
       .lookupFunction<
         Pointer<Void> Function(Pointer<Utf8>),
         Pointer<Void> Function(Pointer<Utf8>)
       >('objc_getClass');
-  final sel = objc
+  static final _sel = _objc
       .lookupFunction<
         Pointer<Void> Function(Pointer<Utf8>),
         Pointer<Void> Function(Pointer<Utf8>)
       >('sel_registerName');
-  final send = objc
+  static final _send = _objc
       .lookupFunction<
         Pointer<Void> Function(Pointer<Void>, Pointer<Void>),
         Pointer<Void> Function(Pointer<Void>, Pointer<Void>)
       >('objc_msgSend');
-  final sendWord = objc
+  static final _sendWord = _objc
       .lookupFunction<
-        Void Function(Pointer<Void>, Pointer<Void>, Uint64),
-        void Function(Pointer<Void>, Pointer<Void>, int)
+        Pointer<Void> Function(Pointer<Void>, Pointer<Void>, Int64),
+        Pointer<Void> Function(Pointer<Void>, Pointer<Void>, int)
       >('objc_msgSend');
-  Pointer<Utf8> c(String s) => s.toNativeUtf8(allocator: a);
-  final app = send(getClass(c('NSApplication')), sel(c('sharedApplication')));
-  // NSApplicationPresentationAutoHideDock (1) and AutoHideMenuBar (4).
-  sendWord(app, sel(c('setPresentationOptions:')), on ? 1 | 4 : 0);
-});
+
+  /// Sends [selector] with the integer argument [arg] to NSApp, or to its
+  /// window of the number [window]. Returns the answer.
+  static Pointer<Void> send(String selector, int arg, {int? window}) =>
+      using((a) {
+        Pointer<Void> sel(String s) => _sel(s.toNativeUtf8(allocator: a));
+        var to = _send(
+          _class('NSApplication'.toNativeUtf8(allocator: a)),
+          sel('sharedApplication'),
+        );
+        if (window != null) {
+          to = _sendWord(to, sel('windowWithWindowNumber:'), window);
+          if (to == nullptr) return nullptr;
+        }
+        return _sendWord(to, sel(selector), arg);
+      });
+}
+
+/// Hides the menu bar and the Dock while the player is the active app, as
+/// NSApplication's auto-hide presentation options do, or shows them again.
+void _hideMenuBar(bool on) =>
+    // NSApplicationPresentationAutoHideDock (1) and AutoHideMenuBar (4).
+    _AppKit.send('setPresentationOptions:', on ? 1 | 4 : 0);
 
 /// The monitor of the window [hwnd] in its logical pixels.
 Rect? _monitorOf(int hwnd) => using((a) {
