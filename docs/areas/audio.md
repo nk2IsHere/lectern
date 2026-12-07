@@ -119,8 +119,12 @@ Telltale's `AudioRules`. Banks and voice lines go by the paths that they have in
 Decoded PCM, the mix and `audio.wav` are identical on macOS, Linux and Windows, arm64 and x86-64. `--mixer=dart` renders
 the Dart engine on a render isolate and pushes its PCM into the same device. `AudioOutput.start` opens the device once:
 a native mixer that opens no device throws and the caller plays on silent, as the Dart mixer would open the same device
-and fail again. On Linux the device is a PulseAudio sink, which PipeWire's pulse server also serves, or ALSA's default
-device when no PulseAudio server answers (prismarine's `audio_out.md`).
+and fail again. Each output is one stream of the device. Its caller gives it an owner and the log has a line at each open
+and close with the owner and the count of the process's open outputs, such as
+`audio output opened for the main menu, 1 open: <device>, <format>` or
+`menu backdrop: audio output closed for the session of ep101, 0 open`. On Linux the device is a PulseAudio sink, which
+PipeWire's pulse server also serves, or ALSA's default device when no PulseAudio server answers (prismarine's
+`audio_out.md`).
 
 ### Extra banks
 

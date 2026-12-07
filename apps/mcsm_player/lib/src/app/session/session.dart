@@ -533,8 +533,9 @@ class Session {
           cached: a.preload,
           muted: a.audioMuted,
           native: a.mixer == 'native',
+          owner: 'the session of ${a.slice.split(RegExp(r'[/\\]')).last}',
+          note: log,
         );
-        if (AudioOutput.openedLine() case final line?) log(line);
       } catch (e) {
         // No sound device at all (a VM, a container, a headless box): the
         // game plays on, silent, instead of stopping at its first frame.

@@ -107,13 +107,14 @@ Future<String?> makeSetupLook(
 }
 
 /// The sounds of the setup's look in [dir], or null when it holds none.
-/// They play at [volumes]. Returns [current] when it plays the sounds of
-/// the same look.
+/// They play at [volumes] and their output logs to [log]. Returns [current]
+/// when it plays the sounds of the same look.
 MenuAudio? setupLookAudio({
   String? dir,
   bool muted = false,
   MenuVolumes? volumes,
   MenuAudio? current,
+  void Function(String)? log,
 }) {
   final root = dir ?? setupUiDir();
   final season = setupLookSeason(root);
@@ -127,6 +128,8 @@ MenuAudio? setupLookAudio({
   }
   return MenuAudio(
     root,
+    owner: 'the setup',
+    log: log,
     muted: muted,
     seasonOne: season == 1,
     volumes: volumes ?? MenuVolumes.shared,

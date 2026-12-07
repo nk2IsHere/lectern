@@ -17,7 +17,6 @@ import 'package:mcsm_ui/mcsm_ui.dart'
     show
         UiActiveInput,
         UiActiveInputScope,
-        UiKit,
         UiLoadingScreen,
         UiPadButtons,
         UiPadNavigator,
@@ -40,6 +39,7 @@ import 'menu/game_catalog.dart';
 import 'menu/game_menu.dart';
 import 'menu/menu_backdrop.dart';
 import 'menu/menu_kit.dart';
+import 'menu/menu_kit_slot.dart';
 import 'menu/menu_look.dart';
 import 'menu/menu_volumes.dart';
 import 'menu/playthrough.dart';
@@ -151,7 +151,7 @@ class _PlayerHostState extends State<PlayerHost> {
 
   void _checkCover() {
     if (_covered && _firstRun == true) return _uncover('the setup');
-    if (!_covered || _kit == null) return;
+    if (!_covered || _kits.kit == null) return;
     final a = widget.args;
     // The calibration's page replaces the menu's pages, so the backdrop is
     // not mounted and draws nothing until it closes.
@@ -213,7 +213,7 @@ class _PlayerHostState extends State<PlayerHost> {
   bool _coverUp = false;
 
   Widget _coveredMenu() {
-    final kit = _kit;
+    final kit = _kits.kit;
     _holdKeys();
     return Stack(
       fit: StackFit.expand,
@@ -258,7 +258,7 @@ class _PlayerHostState extends State<PlayerHost> {
     SchedulerBinding.instance.removeTimingsCallback(_menuTimings);
     _padTimer?.cancel();
     ActiveInputWatch.shared.stop();
-    unawaited(_menuAudio?.pause());
+    _kits.close();
     _devicesTimer?.cancel();
     // The host going away ends its session (its sim isolate, recording and
     // audio): the app quits through exit(), but a test's teardown only
@@ -278,17 +278,15 @@ class _PlayerHostState extends State<PlayerHost> {
   /// The launcher shows (a plain real-time start, or the panel's way back).
   bool _launcher = false;
 
-  /// The main menu shows over [_kit], which is null while it loads, and
-  /// lists [_catalog]. With [_fromMenu] the session is one the menu
-  /// started, and its end leads to the next episode.
+  /// The main menu shows over the kit of [_kits], which is null while it
+  /// loads, and lists [_catalog]. With [_fromMenu] the session is one the
+  /// menu started, and its end leads to the next episode.
   bool _menu = false;
-  UiKit? _kit;
   Map<int, List<CatalogEntry>> _catalog = const {};
   bool _fromMenu = false;
 
   /// The menu's last start, whose end may lead into the next season.
   MenuStart? _menuRun;
-  MenuAudio? _menuAudio;
   List<(String, String)> _gameSaves = const [];
   List<DebugSave> _debugSaves = const [];
   List<DebugMenuEntry>? _debugMenu;
@@ -343,8 +341,9 @@ class _PlayerHostState extends State<PlayerHost> {
   }
 
   /// Shows the main menu with the game folder's episodes at once and the S2
-  /// season's UI assets and sounds as they load.
-  void _showMenu() {
+  /// season's UI assets and sounds as they load. The setup's sounds [keep]
+  /// play on as the menu's when they fit its look.
+  void _showMenu({MenuAudio? keep}) {
     _previews.reopen();
     MenuVolumes.shared.read(widget.args.saves);
     setState(() {
@@ -360,10 +359,18 @@ class _PlayerHostState extends State<PlayerHost> {
       const Duration(milliseconds: 16),
       (_) => _readMenuPad(),
     );
-    if (_kit == null) {
-      if (_kitLoad == null) _loadKit(_checkCover);
+    if (_firstRun ?? false) {
+      // The setup plays its own sounds. The menu's kit and sounds load at
+      // its Play.
+      _checkCover();
+    } else if (_kits.kit == null) {
+      if (!_kits.loading) {
+        _loadKit(_checkCover, keep: keep);
+      } else {
+        unawaited(keep?.pause());
+      }
     } else {
-      unawaited(_menuAudio?.resume());
+      unawaited(_kits.audio?.resume());
       _checkCover();
     }
   }
@@ -375,7 +382,7 @@ class _PlayerHostState extends State<PlayerHost> {
     a.scene = s.entry.path.split('/').last;
     _fromMenu = true;
     _menuRun = s;
-    _menuAudio?.finish();
+    _kits.audio?.finish();
     _padTimer?.cancel();
     _padTimer = null;
     _coverTimer?.cancel();
@@ -673,19 +680,14 @@ class _PlayerHostState extends State<PlayerHost> {
     final was = _look;
     setState(() => _catalog = readCatalog());
     // A second season that became playable can change the look.
-    final shown = _kit != null && !(_firstRun ?? false);
+    final shown = _kits.kit != null && !(_firstRun ?? false);
     if (_playable && shown && _look != was) _applyLook();
     // A game folder with nothing to play, such as a new place that
     // Settings, Game chose, keeps the player in the setup until its Play.
     if (_playable || (_firstRun ?? false)) return;
     unawaited(_backdrop.close());
-    _menuAudio?.finish();
-    _menuAudio = null;
-    _kitLoad = null;
-    setState(() {
-      _firstRun = true;
-      _kit = null;
-    });
+    _kits.drop();
+    setState(() => _firstRun = true);
   }
 
   /// The game folder holds an episode to play.
@@ -721,9 +723,7 @@ class _PlayerHostState extends State<PlayerHost> {
 
   /// Loads the kit and the sounds of [_look] and opens its backdrop.
   void _applyLook() {
-    final old = _menuAudio;
-    _menuAudio = null;
-    unawaited(old?.pause());
+    _kits.pause();
     _loadKit(() {
       final one = _look == MenuLook.seasonOne;
       final entry = _catalog[one ? 1 : 2]
@@ -735,28 +735,27 @@ class _PlayerHostState extends State<PlayerHost> {
     });
   }
 
-  /// The number of the kit's load in flight. A load that is not this one
-  /// when it ends, as after a later load, closes its sounds at once.
-  int? _kitLoad;
-  int _kitLoads = 0;
+  /// The menu's kit and its one audio output.
+  late final _kits = MenuKitSlot(
+    (look, keep) => loadMenuKit(
+      log: _log,
+      sound: widget.args.audio,
+      muted: widget.args.audioMuted,
+      look: look,
+      keep: keep,
+    ),
+  );
 
   /// Loads the kit and the sounds of [_look], then runs [then]. A menu left
-  /// for an episode meanwhile keeps its sounds closed.
-  void _loadKit(void Function() then) {
-    final n = _kitLoad = ++_kitLoads;
-    final a = widget.args;
+  /// for an episode meanwhile keeps its sounds closed. The setup's sounds
+  /// [keep] play on when they fit the look.
+  void _loadKit(void Function() then, {MenuAudio? keep}) {
     unawaited(
-      loadMenuKit(
-        log: _log,
-        sound: a.audio,
-        muted: a.audioMuted,
-        look: _look,
-      ).then((k) {
-        if (!mounted || n != _kitLoad) return k.audio?.pause();
-        _kitLoad = null;
-        setState(() => _kit = k.kit);
-        _menuAudio = k.audio;
-        if (!_menu) unawaited(k.audio?.pause());
+      _kits.load(_look, keep: keep, showing: () => mounted && _menu).then((
+        fresh,
+      ) {
+        if (!fresh || !mounted) return;
+        setState(() {});
         then();
       }),
     );
@@ -793,13 +792,15 @@ class _PlayerHostState extends State<PlayerHost> {
       return RepaintBoundary(
         key: _menuKey,
         child: FirstRunSetup(
-          // The menu's kit comes from the converted season.
-          onPlay: () {
-            _kit = null;
+          // The menu's kit comes from the converted season. The setup's
+          // music plays on into the menu's.
+          onPlay: (sounds) {
+            _kits.kit = null;
             _afterSetup = true;
             _firstRun = false;
-            _showMenu();
+            _showMenu(keep: sounds);
           },
+          sound: widget.args.audio,
           muted: widget.args.audioMuted,
           log: _log,
           presses: widget.args.menuPress,
@@ -807,7 +808,7 @@ class _PlayerHostState extends State<PlayerHost> {
         ),
       );
     }
-    final kit = _kit;
+    final kit = _kits.kit;
     if (kit == null) return const ColoredBox(color: Colors.black);
     final saves = widget.args.saves;
     return RepaintBoundary(
@@ -928,8 +929,8 @@ class _PlayerHostState extends State<PlayerHost> {
                 },
               ),
             )
-          : s == null && _fromMenu && _kit != null
-          ? UiTheme(kit: _kit!, child: const UiLoadingScreen())
+          : s == null && _fromMenu && _kits.kit != null
+          ? UiTheme(kit: _kits.kit!, child: const UiLoadingScreen())
           : s == null
           // Material: text without it draws Flutter's yellow "missing
           // Material" underline.

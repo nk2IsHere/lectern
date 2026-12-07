@@ -92,13 +92,15 @@ Widget setupView(UiSettingsPage page, String backdrop) => UiView(
 
 /// The first start's setup. It searches for the installs, takes the
 /// setup's look from the best of them and shows the setup's tabs. [onPlay]
-/// opens the main menu once a season can be played. Its sounds play at
+/// opens the main menu once a season can be played and receives the
+/// setup's sounds, which then belong to the menu. Its sounds play at
 /// [volumes], which its rows set.
 class FirstRunSetup extends StatefulWidget {
   const FirstRunSetup({
     super.key,
     required this.onPlay,
     this.controller,
+    this.sound = true,
     this.muted = false,
     this.log,
     this.presses = const [],
@@ -108,7 +110,7 @@ class FirstRunSetup extends StatefulWidget {
 
   final MenuVolumes? volumes;
 
-  final VoidCallback onPlay;
+  final void Function(MenuAudio? sounds) onPlay;
 
   /// The steps of an unattended check (`--menu-press`), one a second once
   /// the search is done. A tab's id shows that tab, `search` searches
@@ -119,6 +121,9 @@ class FirstRunSetup extends StatefulWidget {
   final List<String> presses;
   final Future<void> Function(int n)? onShot;
   final SetupController? controller;
+
+  /// Plays the setup's sounds. Without it the setup opens no audio output.
+  final bool sound;
 
   /// Renders the setup's sounds without playing them.
   final bool muted;
@@ -175,7 +180,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
         unawaited(_c.convert());
       } else if (p == 'play') {
         // The main menu takes the steps after this one.
-        return widget.onPlay();
+        return _play();
       }
     }
   }
@@ -192,15 +197,25 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
     if (mounted) setState(() {});
   }
 
+  /// Opens the main menu, which takes over the sounds.
+  void _play() {
+    final sounds = _audio;
+    _audio = null;
+    widget.onPlay(sounds);
+  }
+
   Future<void> _loadLook() async {
     final assets = await loadSetupLook();
     if (!mounted) return;
     // The look made again after the search keeps the sounds that play.
-    final audio = setupLookAudio(
-      muted: widget.muted,
-      volumes: _volumes,
-      current: _audio,
-    );
+    final audio = !widget.sound
+        ? null
+        : setupLookAudio(
+            muted: widget.muted,
+            volumes: _volumes,
+            current: _audio,
+            log: widget.log,
+          );
     if (!identical(audio, _audio)) {
       _audio?.finish();
       _audio = audio;
@@ -239,7 +254,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
       child: setupView(
         setupPageOf(
           _c,
-          onPlay: _c.state.conversion.playable.isEmpty ? null : widget.onPlay,
+          onPlay: _c.state.conversion.playable.isEmpty ? null : _play,
           volumes: volumeRows(
             value: (v) => _volumes[v],
             onChanged: _volumes.keep,

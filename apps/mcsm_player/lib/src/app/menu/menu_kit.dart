@@ -7,7 +7,9 @@ import 'dart:isolate';
 
 import 'package:mcsm_audio/mcsm_audio.dart'
     show
+        AudioCommand,
         AudioPrefetch,
+        AudioSink,
         PlayerVolume,
         PlayerVolumes,
         SliceAudio,
@@ -81,6 +83,8 @@ List<String> menuMods({String? game, String? own}) {
 /// S1's music. A season without the files gives the plain stand-ins and
 /// no sound. The sounds play at [volumes]. [game] is the game folder, by
 /// default the player's. [own] is the player's own UI mod ([menuMods]).
+/// The setup's sounds [keep] become the menu's when they fit the look, and
+/// their music plays on. Sounds that do not fit close at once.
 Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   void Function(String)? log,
   bool sound = true,
@@ -89,6 +93,7 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   String? game,
   String? own,
   MenuVolumes? volumes,
+  MenuAudio? keep,
 }) async {
   final catalog = readCatalog(game);
   final one = look == MenuLook.seasonOne;
@@ -116,6 +121,8 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   final first = catalog[one ? 1 : 2]?.where((e) => e.isEpisode).firstOrNull;
   final audio = first == null || !sound
       ? null
+      : keep != null && keep.fits(look)
+      ? keep
       : MenuAudio(
           first.path,
           log: log,
@@ -124,17 +131,42 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
           playsMusic: !one,
           volumes: volumes ?? MenuVolumes.shared,
         );
+  if (keep != null) {
+    log?.call(
+      identical(audio, keep)
+          ? "menu audio: the main menu plays on through the setup's output"
+          : "menu audio: the setup's output closes for the main menu's own",
+    );
+    if (!identical(audio, keep)) unawaited(keep.pause());
+  }
   unawaited(audio?.resume());
   return (kit: UiKit(assets, sounds: audio), audio: audio);
 }
 
+/// An open output of the menu's sounds.
+abstract interface class MenuOutput implements AudioSink {
+  Future<void> dispose();
+}
+
+final class _DeviceOutput implements MenuOutput {
+  _DeviceOutput(this._out);
+  final AudioOutput _out;
+
+  @override
+  void command(AudioCommand c, {double? at}) => _out.command(c, at: at);
+
+  @override
+  Future<void> dispose() => _out.dispose();
+}
+
 /// The menu's sounds and music, [UiSound]'s events of S2's Common bank and
-/// the main menu's music, through an [AudioOutput] that runs only while the
-/// menu shows. With [volumes] it plays at their values, from its start and
-/// at once when they change, until [pause] or [finish].
+/// the main menu's music, through one output that runs only while the menu
+/// shows. With [volumes] it plays at their values, from its start and at
+/// once when they change, until [pause] or [finish].
 final class MenuAudio extends UiSounds {
   MenuAudio(
     this.slice, {
+    this.owner = 'the main menu',
     this.log,
     this.muted = false,
     this.seasonOne = false,
@@ -145,6 +177,9 @@ final class MenuAudio extends UiSounds {
   }
 
   final MenuVolumes? volumes;
+
+  /// The screen that plays these sounds, as the output's log lines give it.
+  final String owner;
 
   /// An S2 episode whose banks hold the season's Common and Menu banks, or
   /// the setup's look with the banks of one season's menu.
@@ -175,8 +210,31 @@ final class MenuAudio extends UiSounds {
   static String seasonOneEvent(UiSound s) =>
       'event:/Common/Com SFX/Mojang source SFX/menu UI/${s.file}';
 
-  AudioOutput? _out;
-  Future<AudioOutput?>? _starting;
+  /// Opens the output of [audio]'s sounds. Tests replace it.
+  static Future<MenuOutput> Function(MenuAudio audio) openOutput = _openDevice;
+
+  static Future<MenuOutput> _openDevice(MenuAudio a) async {
+    final out = await AudioOutput.start(
+      a.slice,
+      native: true,
+      log: a.log,
+      muted: a.muted,
+      owner: a.owner,
+      note: a.log,
+    );
+    unawaited(_decodeAhead(a.slice, a.seasonOne));
+    return _DeviceOutput(out);
+  }
+
+  /// Plays the UI sounds and the music of [look]'s menu: S2's sounds with
+  /// S2's music, or S1's sounds without music.
+  bool fits(MenuLook look) {
+    final one = look == MenuLook.seasonOne;
+    return seasonOne == one && playsMusic == !one;
+  }
+
+  MenuOutput? _out;
+  Future<MenuOutput?>? _starting;
   int _id = 1 << 20;
   int? _music;
   bool _paused = false;
@@ -224,21 +282,14 @@ final class MenuAudio extends UiSounds {
     }
   }
 
-  Future<AudioOutput?> _start() async {
+  Future<MenuOutput?> _start() async {
     try {
-      final out = await AudioOutput.start(
-        slice,
-        native: true,
-        log: log,
-        muted: muted,
-      );
-      if (AudioOutput.openedLine() case final line?) log?.call(line);
+      final out = await openOutput(this);
       if (_paused) {
         _starting = null;
         await out.dispose();
         return null;
       }
-      unawaited(_decodeAhead(slice, seasonOne));
       return _out = out;
     } on Object catch (e) {
       log?.call('menu audio: no output ($e); the menu is silent');
