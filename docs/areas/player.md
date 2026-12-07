@@ -686,7 +686,10 @@ system default plays. A saved device of another audio system, such as an ALSA de
 PulseAudio plays, shows as System Default and the system default plays. On Linux the list holds the PulseAudio
 sinks by their descriptions, such as "Starship/Matisse HD Audio Controller Analog Stereo", and ALSA's default device
 alone when no PulseAudio server answers. The list follows devices added and removed within two seconds, read on a
-worker isolate without opening a device, and each output logs the device and format that it opened.
+worker isolate without opening a device, and each output logs the device and format that it opened. The saved device
+is set before the first output opens and plays from its first stream. A switch in Settings moves the sound within a
+quarter of a second. A chosen sink that goes away plays the system default as not connected until a sink of its name is
+back, which then plays again within a second (prismarine's `audio_out.md`).
 
 The window mode (`platform/window_mode.dart`, `menu/window_mode_row.dart`) is Windowed, Borderless or Fullscreen,
 Windowed by default. It is kept as `windowMode` in `launcher.json` with the last windowed place and size as
@@ -1250,11 +1253,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
   conversion did not finish (`$MCSM_DATA/evidence/musiconce/`) counted the player's streams in `pw-dump` each second:
   one stream through the first start's setup, its Play, the main menu, Settings, Display and the brightness screen,
   two in S1's look (the menu's UI sounds and the backdrop's session with the music) and one again back in S2's look.
-  The recording of the sink's monitor holds the music without a gap or a second copy from the setup into the menu. In
-  that run a saved choice of the null sink logged that sink as opened while PipeWire linked the streams to the default
-  sink, and `PULSE_SINK` put them on the null sink; the cause is not traced. Not checked: by ear, an episode, a Play
-  from the setup of S1's look and PulseAudio itself. The output device list cuts long sink descriptions,
-  such as "Starship/Matisse HD Audio Con…".
+  The recording of the sink's monitor holds the music without a gap or a second copy from the setup into the menu.
+  The device choice (`$MCSM_DATA/evidence/audiodevice/`) is checked with release builds on two null sinks of the
+  workstation: the saved sink from the first stream, each switch in Settings, Audio within a second, System Default on
+  the default sink and on a default changed in PipeWire, a removed sink to the default and back when it returns and a
+  sink name that a sink left from an earlier run shares. Not checked: by ear, an episode, a Play from the setup of S1's
+  look, PulseAudio itself and a move of the stream in a mixer such as GNOME's sound settings. The output device list
+  cuts long sink descriptions, such as "Starship/Matisse HD Audio Con…".
 - `pruneSetupSounds` has no caller: the setup's sounds stay in `setup/ui/audio` of the data folder once the game folder
   holds their season.
 - Window modes (`$MCSM_DATA/evidence/windowmode/`): unit and widget tests cover the saved mode at the start, each
