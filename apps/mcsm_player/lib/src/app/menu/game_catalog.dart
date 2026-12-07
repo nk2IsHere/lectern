@@ -199,3 +199,28 @@ String? _head(String dir) {
     allowMalformed: true,
   );
 }
+
+/// The Jesse whose voice sets the slice [slice] of [catalog] mounts.
+String jesseOf(Map<int, List<CatalogEntry>> catalog, String slice) {
+  for (final l in catalog.values) {
+    for (final e in l) {
+      if (e.path == slice) return e.jesse;
+      for (final MapEntry(key: j, value: p) in e.overlays.entries) {
+        if (p == slice) return j;
+      }
+    }
+  }
+  return 'male';
+}
+
+/// The episode after [e] in its season of [catalog], or null after the
+/// last.
+CatalogEntry? nextEpisodeOf(
+  Map<int, List<CatalogEntry>> catalog,
+  CatalogEntry? e,
+) {
+  if (e == null || !e.isEpisode) return null;
+  final list = [...?catalog[e.season]?.where((x) => x.isEpisode)];
+  final i = list.indexWhere((x) => x.name == e.name);
+  return i < 0 || i + 1 >= list.length ? null : list[i + 1];
+}

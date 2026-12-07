@@ -76,10 +76,14 @@ final class MenuBackdrop {
       return;
     }
     _opening = true;
-    await _close();
-    final generation = ++_generation;
+    // The season is taken before the old session closes. A second call for
+    // it meanwhile returns above and opens no second session with audio.
+    final closing = _close();
+    final generation = _generation;
     _season = entry.season;
     _audio = audio;
+    await closing;
+    if (generation != _generation) return;
     final args = _args = PlayerArgs.parse([
       '--slice=${entry.path}',
       '--audio=${!audio || !host.audio ? 'off' : (host.audioMuted ? 'mute' : 'on')}',

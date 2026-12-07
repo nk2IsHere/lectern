@@ -361,19 +361,7 @@ class _PlayerHostState extends State<PlayerHost> {
       (_) => _readMenuPad(),
     );
     if (_kit == null) {
-      unawaited(
-        loadMenuKit(
-          log: _log,
-          sound: widget.args.audio,
-          muted: widget.args.audioMuted,
-          look: _look,
-        ).then((k) {
-          if (!mounted) return;
-          setState(() => _kit = k.kit);
-          _menuAudio = k.audio;
-          _checkCover();
-        }),
-      );
+      if (_kitLoad == null) _loadKit(_checkCover);
     } else {
       unawaited(_menuAudio?.resume());
       _checkCover();
@@ -423,7 +411,7 @@ class _PlayerHostState extends State<PlayerHost> {
         (set != null
                 ? episodeOf(_catalog, set)
                 : next.endsWith(' (play)')
-                ? _nextEpisode(_menuRun?.entry)
+                ? nextEpisodeOf(_catalog, _menuRun?.entry)
                 : null)
             ?.withJesse(_menuRun?.entry.jesse ?? 'male');
     _log(
@@ -457,27 +445,6 @@ class _PlayerHostState extends State<PlayerHost> {
       entry: entry,
       start: {'kind': 'episode', 'choices': 'save', 'slot': slot},
     ));
-  }
-
-  /// The Jesse whose voice sets the slice [slice] mounts.
-  String _jesseOf(String slice) {
-    for (final l in _catalog.values) {
-      for (final e in l) {
-        if (e.path == slice) return e.jesse;
-        for (final MapEntry(key: j, value: p) in e.overlays.entries) {
-          if (p == slice) return j;
-        }
-      }
-    }
-    return 'male';
-  }
-
-  /// The episode after [e] in its season, or null after the last.
-  CatalogEntry? _nextEpisode(CatalogEntry? e) {
-    if (e == null || !e.isEpisode) return null;
-    final list = [...?_catalog[e.season]?.where((x) => x.isEpisode)];
-    final i = list.indexWhere((x) => x.name == e.name);
-    return i < 0 || i + 1 >= list.length ? null : list[i + 1];
   }
 
   void _log(String m) {
@@ -576,7 +543,10 @@ class _PlayerHostState extends State<PlayerHost> {
         for (final l in _catalog.values) ...l,
       ].where((e) => e.plays(a.slice)).firstOrNull;
       if (entry != null) {
-        _menuRun = (entry: entry.withJesse(_jesseOf(a.slice)), start: st);
+        _menuRun = (
+          entry: entry.withJesse(jesseOf(_catalog, a.slice)),
+          start: st,
+        );
       }
     }
     _open(a.startAt, script: golden);
@@ -711,6 +681,7 @@ class _PlayerHostState extends State<PlayerHost> {
     unawaited(_backdrop.close());
     _menuAudio?.finish();
     _menuAudio = null;
+    _kitLoad = null;
     setState(() {
       _firstRun = true;
       _kit = null;
@@ -753,23 +724,40 @@ class _PlayerHostState extends State<PlayerHost> {
     final old = _menuAudio;
     _menuAudio = null;
     unawaited(old?.pause());
+    _loadKit(() {
+      final one = _look == MenuLook.seasonOne;
+      final entry = _catalog[one ? 1 : 2]
+          ?.where((e) => e.isEpisode)
+          .firstOrNull;
+      if (entry != null && _menu) {
+        unawaited(_backdrop.open(widget.args, entry, audio: one));
+      }
+    });
+  }
+
+  /// The number of the kit's load in flight. A load that is not this one
+  /// when it ends, as after a later load, closes its sounds at once.
+  int? _kitLoad;
+  int _kitLoads = 0;
+
+  /// Loads the kit and the sounds of [_look], then runs [then]. A menu left
+  /// for an episode meanwhile keeps its sounds closed.
+  void _loadKit(void Function() then) {
+    final n = _kitLoad = ++_kitLoads;
+    final a = widget.args;
     unawaited(
       loadMenuKit(
         log: _log,
-        sound: widget.args.audio,
-        muted: widget.args.audioMuted,
+        sound: a.audio,
+        muted: a.audioMuted,
         look: _look,
       ).then((k) {
-        if (!mounted) return;
+        if (!mounted || n != _kitLoad) return k.audio?.pause();
+        _kitLoad = null;
         setState(() => _kit = k.kit);
         _menuAudio = k.audio;
-        final one = _look == MenuLook.seasonOne;
-        final entry = _catalog[one ? 1 : 2]
-            ?.where((e) => e.isEpisode)
-            .firstOrNull;
-        if (entry != null && _menu) {
-          unawaited(_backdrop.open(widget.args, entry, audio: one));
-        }
+        if (!_menu) unawaited(k.audio?.pause());
+        then();
       }),
     );
   }

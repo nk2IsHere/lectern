@@ -107,16 +107,23 @@ Future<String?> makeSetupLook(
 }
 
 /// The sounds of the setup's look in [dir], or null when it holds none.
-/// They play at [volumes].
+/// They play at [volumes]. Returns [current] when it plays the sounds of
+/// the same look.
 MenuAudio? setupLookAudio({
   String? dir,
   bool muted = false,
   MenuVolumes? volumes,
+  MenuAudio? current,
 }) {
   final root = dir ?? setupUiDir();
   final season = setupLookSeason(root);
   if (season == null || !File('$root/audio/events.json').existsSync()) {
     return null;
+  }
+  if (current != null &&
+      current.slice == root &&
+      current.seasonOne == (season == 1)) {
+    return current;
   }
   return MenuAudio(
     root,

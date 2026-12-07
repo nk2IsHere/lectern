@@ -195,12 +195,17 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
   Future<void> _loadLook() async {
     final assets = await loadSetupLook();
     if (!mounted) return;
-    _audio?.finish();
-    final audio = _audio = setupLookAudio(
+    // The look made again after the search keeps the sounds that play.
+    final audio = setupLookAudio(
       muted: widget.muted,
       volumes: _volumes,
+      current: _audio,
     );
-    unawaited(audio?.resume());
+    if (!identical(audio, _audio)) {
+      _audio?.finish();
+      _audio = audio;
+      unawaited(audio?.resume());
+    }
     setState(() {
       _kit = UiKit(assets, sounds: audio);
       _backdrop = setupBackdropOf(assets);

@@ -234,14 +234,16 @@ final class MenuAudio extends UiSounds {
       );
       if (AudioOutput.openedLine() case final line?) log?.call(line);
       if (_paused) {
-        await out.dispose();
         _starting = null;
+        await out.dispose();
         return null;
       }
       unawaited(_decodeAhead(slice, seasonOne));
       return _out = out;
     } on Object catch (e) {
       log?.call('menu audio: no output ($e); the menu is silent');
+      // The next resume tries again.
+      _starting = null;
       return null;
     }
   }
@@ -277,22 +279,25 @@ final class MenuAudio extends UiSounds {
     _paused = true;
     _follow(false);
     _out = null;
-    _starting = null;
     _music = null;
     if (out == null) return;
+    _starting = null;
     if (music != null) out.command(stopChannel(music));
     Timer(_ending, () => unawaited(out.dispose()));
   }
 
-  /// Closes the output, for an episode's own.
+  /// Closes the output, for an episode's own. An output that is still
+  /// opening closes once it is open, unless [resume] comes first and keeps
+  /// it.
   Future<void> pause() async {
     _paused = true;
     _follow(false);
     final out = _out;
     _out = null;
-    _starting = null;
     _music = null;
-    await out?.dispose();
+    if (out == null) return;
+    _starting = null;
+    await out.dispose();
   }
 
   @override
