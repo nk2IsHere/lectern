@@ -129,6 +129,7 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
       'agent' => UiBindKind.agent,
       'chore' => UiBindKind.chore,
       'mirror' => UiBindKind.mirror,
+      'inputs' => UiBindKind.inputs,
       // alloc: the message of a wrong call
       final k => L.luaError('PrismUI.Bind: no binding kind $k'),
     };

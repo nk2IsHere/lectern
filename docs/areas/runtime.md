@@ -254,6 +254,9 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   prompts' meshes.
 - One of kind `chore` reads a chore by its name (playing, time, length), or with a key the share of its length that it
   has played (the meters' and timed prompts' fills). A value is written only when it changed.
+- One of kind `inputs` (`UiInputsBinding`) reads the input codes that the active and pending input maps bind to the
+  handlers it lists, such as `WidgetInputHandler_OnEnter|WidgetInputHandler_OnA`, as decimal codes joined by commas in
+  the maps' order. The menus' hint line shows the inputs that it gives ([player](player.md) "The UI layer").
 
 #### Screens
 

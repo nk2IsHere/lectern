@@ -223,6 +223,10 @@ class InputMappers {
     };
   }
 
+  /// The mappings of the map [key], a name of [active] or [pending], as
+  /// loaded. Null for a map not loaded yet. It reads no file.
+  List<InputMapping>? loaded(String key) => _maps[key];
+
   /// The +0x38 flag: true from activation on, even while pending.
   bool isActive(String map) {
     final k = key(map);

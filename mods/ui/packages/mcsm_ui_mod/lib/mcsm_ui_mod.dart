@@ -8,5 +8,6 @@ export 'src/prism_ui_state.dart';
 export 'src/ui_agent_binding.dart' show UiAgentReader;
 export 'src/ui_chore_sounds.dart';
 export 'src/ui_extension.dart';
+export 'src/ui_inputs_binding.dart';
 export 'src/ui_menu_texts.dart';
 export 'src/ui_scene_mirror.dart';

@@ -16,6 +16,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 import 'prism_ui.dart';
 import 'ui_agent_binding.dart';
 import 'ui_chore_sounds.dart';
+import 'ui_inputs_binding.dart';
 import 'ui_scene_mirror.dart';
 
 /// What a binding reads each frame.
@@ -44,6 +45,10 @@ enum UiBindKind {
   /// Every agent of a scene that draws, each as an item of its own under
   /// the keys of [UiAgentReader] ([UiSceneMirror]).
   mirror,
+
+  /// The input codes that the active input maps bind to some of the game's
+  /// handlers ([UiInputsBinding]).
+  inputs,
 }
 
 /// A value of the UI model that the game's hidden UI scenes give, read
@@ -66,13 +71,16 @@ final class UiBinding {
          UiBindKind.chore => UiChoreBinding(agent, key),
          // alloc: a binding's reader, made when a mod file loads
          UiBindKind.mirror => UiSceneMirror(agent),
+         // alloc: a binding's reader, made when a mod file loads
+         UiBindKind.inputs => UiInputsBinding(agent),
          _ => null,
        };
 
   final String screen, item, key;
   final UiBindKind kind;
 
-  /// The agent by name, or '' for a controller.
+  /// The agent by name, or '' for a controller. The handlers' names of an
+  /// inputs binding.
   final String agent;
 
   /// The property and the vector component, 1 to 4, or 0 for the value.
@@ -212,6 +220,14 @@ final class PrismUiState extends GameExtensionState {
           (b._whole! as UiChoreBinding).read(s, model, b.screen, b.item);
         case UiBindKind.mirror:
           (b._whole! as UiSceneMirror).read(s, model, b.screen);
+        case UiBindKind.inputs:
+          (b._whole! as UiInputsBinding).read(
+            s,
+            model,
+            b.screen,
+            b.item,
+            b.key,
+          );
         case UiBindKind.text:
           final a = s.scenes.findAgent(b.agent);
           final raw = a == null ? null : s.textOf(a);
