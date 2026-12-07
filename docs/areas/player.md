@@ -1061,6 +1061,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- A first conversion makes each new season from its first episode before `game update --jobs` makes the other
+  episodes side by side, and the two seasons one after the other (`buildSeason` in `GameUpdateCommand`). Each new season
+  in a run of its own would start both first episodes at once.
 - The setup's space figures count one episode's staging at a time (`seasonSizes`, `episodeNeed`), while the tool's
   `--jobs` stages several episodes at once (measured about 1.3 GB per S1 remake on the workstation). The space while
   converting and the check before each episode do not yet scale with Parallel Tasks; a disk that fills mid-way fails
