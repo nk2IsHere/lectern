@@ -57,13 +57,18 @@ final class WindowModes extends ChangeNotifier {
   bool get active => _settings != null;
 
   /// Applies the saved mode and the saved windowed place to the window and
-  /// keeps the changes in [settings] from then on.
-  Future<void> start(LauncherSettings settings, {void Function(String)? log}) {
+  /// keeps the changes in [settings] from then on. [altEnter] takes Alt+Enter
+  /// as the switch, by default off macOS.
+  Future<void> start(
+    LauncherSettings settings, {
+    void Function(String)? log,
+    bool? altEnter,
+  }) {
     _settings = settings;
     _log = log;
     _mode = WindowMode.fromId(settings.windowMode);
     if (_mode != WindowMode.windowed) _full = _mode;
-    if (!Platform.isMacOS) _takeAltEnter();
+    if (altEnter ?? !Platform.isMacOS) _takeAltEnter();
     return _run(() async {
       await _host.start(onFullScreen: _osFullScreen, onMoved: _moved);
       await _enter(_mode);
@@ -214,6 +219,10 @@ final class WindowModes extends ChangeNotifier {
       _reported = null;
       if (await _host.isFullScreen() == on) return;
     }
+    _log?.call(
+      'window: the OS kept the window ${on ? 'out of' : 'in'} its '
+      'fullscreen. The mode stays ${_mode.id} for the next start.',
+    );
   }
 
   Rect? get _savedBounds => switch (_settings?.windowBounds) {

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/launch/launcher_settings.dart';
 import 'package:mcsm_player/src/app/menu/window_mode_row.dart';
@@ -202,6 +203,32 @@ void main() {
     await settle(m);
     expect(m.mode, WindowMode.borderless);
     await simulateKeyUpEvent(LogicalKeyboardKey.altLeft);
+  });
+
+  testWidgets('Alt+Enter reaches the modes before the focused widget, '
+      'which does not receive its Enter', (tester) async {
+    final seen = <LogicalKeyboardKey>[];
+    await tester.pumpWidget(
+      Focus(
+        autofocus: true,
+        onKeyEvent: (_, e) {
+          seen.add(e.logicalKey);
+          return KeyEventResult.handled;
+        },
+        child: const SizedBox(),
+      ),
+    );
+    final m = WindowModes(_Window());
+    await m.start(settings, altEnter: true);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await settle(m);
+    expect(m.mode, WindowMode.fullscreen);
+    expect(seen, [LogicalKeyboardKey.altLeft, LogicalKeyboardKey.altLeft]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(m.mode, WindowMode.fullscreen);
+    expect(seen.last, LogicalKeyboardKey.enter);
   });
 
   testWidgets("the game's Windowed toggle switches the mode after its first "
