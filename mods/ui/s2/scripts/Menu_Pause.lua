@@ -83,3 +83,68 @@ local function OnMenuInput(item, action, value)
   end
 end
 PrismUI.OnInput("menu", OnMenuInput)
+
+-- Escape goes back one page of the pause menu, as a pad's B does. On a page of Settings it runs the B command of the
+-- page's legend, Options_ExitSettings or Menu_Pop. On a popup of the pause menu, such as Main Menu, it closes the
+-- popup with no command, as Cancel does on these popups. The popup of unsaved settings ignores Escape as in the game.
+-- Its Cancel button is Restore, which drops the changes. The pause list keeps the game's rule and closes the menu. The
+-- exe closes the whole pause menu on Escape from every page and ignores it on a popup [LOCAL S2 Menu_Pause.lua
+-- Menu_InputOverride, UI.lua UI_OnButtonMenu, DialogBox.lua]. Going back one page is the owner's choice. A pad's
+-- Start keeps the exe's rule.
+
+-- The input code of Escape [LOCAL S2 UI.imap, WidgetInputHandler.imap].
+local kEscape = 27
+
+local function PageLegend(menu)
+  for _, widget in ipairs(menu.widgets or {}) do
+    if type(widget.commands) == "table" and widget.legendSequence then
+      return widget
+    end
+  end
+end
+
+-- Returns true when Escape went back a page or must do nothing, false when the game's rule applies.
+local function EscapeBack()
+  local menu = Menu_GetCurrentMenu()
+  if not menu or not menu.agent or AgentGetName(menu.agent) == "ui_menuPause" then
+    return false
+  end
+  if Menu_StackMemberLocked() then
+    return true
+  end
+  local legend = PageLegend(menu)
+  if not legend or not legend.commands.faceButtonRight then
+    return false
+  end
+  legend:OnB()
+  return true
+end
+
+local GameInputOverride = Menu_InputOverride
+function Menu_InputOverride(button, event)
+  if event and event.code == kEscape and EscapeBack() then
+    return
+  end
+  GameInputOverride(button, event)
+end
+
+-- The popups of the pause menu are the game's dialog box. Its input map binds no Escape and the game's
+-- UI_OnButtonMenu ignores Escape while a dialog box shows. In the pause menu the game's UI_OnButtonMenu only turns its
+-- own input map off and on [LOCAL S2 UI.lua]. A map turned off during its own handler ends the walk of the event over
+-- the maps (formats/telltale/engine-api/input.md, "Dispatch"). After a popup WidgetInputHandler's map comes after the
+-- UI map and the first Escape would not reach Menu_InputOverride. Escape skips that handler in the pause menu.
+local GameOnButtonMenu = UI_OnButtonMenu
+if type(GameOnButtonMenu) == "function" then
+  function UI_OnButtonMenu(event)
+    if event and event.code == kEscape and AgentExists("ui_menuPause") then
+      if DialogBox_IsActive() and not Options_PopupShowing() then
+        InputMapperDeactivate("DialogBox")
+        DialogBox_Dismiss()
+      end
+      if DialogBox_IsActive() or Game_GetMode() == eModeMenu then
+        return
+      end
+    end
+    GameOnButtonMenu(event)
+  end
+end
