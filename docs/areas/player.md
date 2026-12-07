@@ -346,9 +346,10 @@ The tabs follow the approved mockups and texts (`$MCSM_DATA/evidence/setup/mocku
 short value, its checks in the panel and Choose Folder through the system's folder picker (`file_selector`). A season
 of several installs is a dropdown of their stores with Choose Folder last. The checks list five rows, as the two
 checks of the version (a traced build, the slicer's probes) show as one. Game Folder has the place, the free space of
-its disk (`freeDiskBytes` of `mcsm_setup`), the space needed and the most used while converting from the measured
-sizes of each season (`seasonSizes`), the seasons, female Jesse and Parallel Tasks, whose Auto takes half the cores
-and at most one task per 2 GB of free memory. Conversion has the progress, each overlay weighed by its season's
+its disk (`freeDiskBytes` of `mcsm_setup`), the space needed and the most used while converting ("Space and time
+estimates" below), the seasons, female Jesse and Parallel Tasks. Auto passes no `--jobs` and the tool's own default
+runs: one task per core but one and one per 2 GB of the memory room after 2 GB, which the row reads as the tool does
+(half of the physical memory on macOS). Conversion has the progress, each overlay weighed by its season's
 converting time, the time left, Converting Now, Menu Sounds, Master Volume and Music Volume ("Settings" below), a
 season's row once it is converted or its episodes under its heading, then Pause or Continue with Show Log. Ready has
 the fast checks, each season's size, Full Check and Play. Every tab can be shown. A row that needs an earlier step is
@@ -393,22 +394,56 @@ each Jesse, then the steps of the one in work with the percent of a counted step
 The episode can be played once its own overlay is made. Converting Now, below Time Left while the tool runs, lists
 every overlay in work with its percent, or its time in a step without a count such as an S2 episode's slicing, which
 prints nothing for up to an hour. Its text gives the step and the time spent in it for a single overlay. Progress
-shows a part begun as at least 1 % and gives the episodes made for each Jesse. Time Left starts from the times of a
-typical computer, a female overlay taking half of its episode's. Once an overlay is made it takes this computer's
-pace, measured only when an overlay is made, as the minutes spent for a typical computer's minute. While a single
-overlay is in a step without a count, the estimate counts that step's typical time down, then holds. The page reads
-the time every 20 seconds while the tool runs.
+shows a part begun as at least 1 % and gives the episodes made for each Jesse. Time Left is described below. The page
+reads the time every 20 seconds while the tool runs.
 
-Pause ends the tool when its next step starts and Stop ends it at once. Continue starts the tool again, which makes
-only what is missing. Before each episode the setup checks the free space of the game folder's disk against the
-episode's staging and its share of the season's size. A disk with less stops the conversion with the approved words. A
-tool that ends on a failure gets the words of its case (a full disk, the memory, a part that did not start, a moved
-install), else the episode's stop with the tool's last error line, such as `Bad state: ...` after the VM's `Unhandled
-exception:`, or without one the words that the conversion tool ended with an error and that Show Log has the details. A
-frame of a stack trace is not shown. `setup.json` in the data folder records the choices,
-each episode's state and the time spent. A start that finds it unfinished opens the Conversion tab with Continue.
-`MCSM_SETUP_ONLY=<episode>,…` converts those episodes of their season without their female Jesse, for a check. It
-takes episodes only, such as `ep101,ep102`, and refuses another overlay such as `adv_forestTreehouse`.
+Pause ends the tool when its next step starts and Stop ends it at once. Continue starts the tool again, which makes only
+what is missing. Before each overlay's slicing the setup checks the free space of the game folder's disk against the
+most that the rest of the conversion needs, less what the staging folder holds then, with the same rule as Space While
+Converting. A disk with less stops the conversion with the words that the disk has <n> GB free and the rest of the
+conversion needs <m> GB. A tool that ends on a failure gets the words of its case (a full disk, the memory, a part that
+did not start, a moved install), else the episode's stop with the tool's last error line, such as `Bad state: ...` after
+the VM's `Unhandled exception:`, or without one the words that the conversion tool ended with an error and that Show Log
+has the details. A frame of a stack trace is not shown. `setup.json` in the data folder records the choices, each
+episode's state, the time spent and the pace of the estimate. A start that finds it unfinished opens the Conversion tab
+with Continue. `MCSM_SETUP_ONLY=<episode>,…` converts those episodes of their season without their female Jesse, for a
+check. It takes episodes only, such as `ep101,ep102`, and refuses another overlay such as `adv_forestTreehouse`.
+
+### Space and time estimates
+
+Both estimates follow the order of `mcsm game update` (`setup_estimate.dart`, `runsOf`): each new season's first episode
+alone, then one run of the tool per episode, which makes the episode's overlay and then its female Jesse's, as many runs
+at once as Parallel Tasks gives. The figures come from a first conversion of both seasons for both Jesses with 4
+Parallel Tasks on the workstation (a Ryzen 7 5800X of 16 threads, its log replayed in
+`test/app/setup/tool_lines/workstation_conversion.log`), and from one S2 episode made alone there while its staging was
+measured every 2 seconds.
+
+| Figure | S1 | S2 | Source |
+|---|---|---|---|
+| Made overlays, male Jesse with the season and its extra scene (`overlayBytes`) | 11.6 GB | 16.4 GB | the overlays' archives |
+| Made overlays, female Jesse | 11.0 GB | 15.1 GB | the overlays' archives, Ep205's female overlay taken as Ep205's |
+| Staging of one run beside its made overlay (`stagingBytes`) | 2.3 GB | 4.7 GB | Ep202 made alone held 4.45 GB for its 3.13 GB overlay, scaled to each season's largest overlay (1.61 and 3.29 GB) |
+| Loose staging of a new season's first episode (`buildBytes`) | 3.3 GB | 11.2 GB | the uncompressed size of the season's and the episode's archives |
+| Minutes of one overlay in one of the runs (`overlayMinutes`) | 7.0 | 18.7 | the mean from each overlay's first slicing line to its `made at` |
+
+A first conversion leaves each season as its first episode made it. Every other overlay holds what differs from that
+episode and a female Jesse's overlay is as large as the male Jesse's, which makes the converted game 54 GB.
+
+Space Needed is the made overlays of the chosen seasons and Jesses. Space While Converting is the most that the rest of
+the conversion uses (`spaceNeed`): the overlays still to make, the larger of the staging of as many runs as Parallel
+Tasks, the largest first, and a new season's loose staging beside the first episodes made before it, and 2.5 GB for the
+shader cache, the menu's sounds and a reserve. Before a conversion it counts every overlay and once it has begun, only
+the ones that are not made. The check before each overlay takes the same figure less the bytes in the staging folder
+(`work/game/` of the data folder), as the runs in work already hold them.
+
+Time Left places the runs that are left on the tasks, each on the task that is free first, after the new seasons' first
+episodes. An overlay takes its season's minutes times this computer's pace. An overlay in work has left the larger part
+of its steps and of its time since its slicing, at most 95 % of it. A slow step counts down and then holds. The pace is
+the minutes that the overlays made from their slicing took over their minutes of the table, started at 1 with the weight
+of one S2 overlay, as a season's first episode made alone is faster than the overlays made side by side. It is measured
+only when an overlay is made and kept in `setup.json` for a Continue. The replay of the workstation's run shows 102
+minutes at the start against about 113 real ones and stays within 30 % and 8 minutes of the real time left, without a
+rise of more than 3 minutes between two readings.
 
 ### The checks of the made folder
 
@@ -1099,8 +1134,7 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The Conversion tab's states during a first conversion and a run of several overlays at once, checked in tests that
   replay real lines of the tool and in widget renders at full size (`$MCSM_DATA/evidence/setup-progress/`, the 0.2.0
   screen in `before_ep101.png`). Not checked: a live conversion in the player with the new tab, the 20-second tick of
-  the time spent, a Pause and Continue in the middle of a run of several overlays, and the estimate against a whole
-  conversion's real time on the Mac and on the workstation.
+  the time spent and a Pause and Continue in the middle of a run of several overlays.
 - Renders of the reworded texts that only a running player shows: the pause menu's Developer page, the notices in
   play (a scene that is not loaded, the speed tag), the loading texts of a developer run, the Paper White row off
   macOS and the binding notes for a taken key or a swapped controller button.
@@ -1200,10 +1234,14 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - A first conversion makes each new season from its first episode before `game update --jobs` makes the other
   episodes side by side, and the two seasons one after the other (`buildSeason` in `GameUpdateCommand`). Each new season
   in a run of its own would start both first episodes at once.
-- The setup's space figures count one episode's staging at a time (`seasonSizes`, `episodeNeed`), while the tool's
-  `--jobs` stages several episodes at once (measured about 1.3 GB per S1 remake on the workstation). The space while
-  converting and the check before each episode do not yet scale with Parallel Tasks; a disk that fills mid-way fails
-  the episodes it stops, which the next update makes again.
+- The space and time estimates (`setup_estimate.dart`, `$MCSM_DATA/evidence/setup-estimates/`), checked by the replay
+  of the workstation's first conversion with 4 Parallel Tasks and by tests of the space rule and the check before an
+  overlay. Not checked: the sizes and times of a whole conversion on the Mac, whose game folder of a first conversion
+  was removed; another count of Parallel Tasks against real times, as every
+  measured overlay ran beside three others; the staging of an S1 run and of a new season's loose first episode, taken
+  from the archives' sizes and not sampled; the staging of the data folder on another disk than a game folder chosen
+  elsewhere, which the check does not see; the treehouse and the treasure room, which the time leaves out (2 and 5
+  minutes of a run on the workstation); renders of Game Folder's rows and Time Left's new texts.
 - `game_menu_data_test` fails on a computer whose S2 store holds no playthrough of Ep202, as on Windows. Ep107's and
   Ep108's cards are black in that test.
 - Not run: the menu's turn into the setup after Settings, Game chose a new place and its conversion started, and the
