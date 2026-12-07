@@ -221,4 +221,33 @@ void main() {
     expect(text, contains('ep102: missing, to be made from the installs'));
     expect(missing, 1);
   });
+
+  test('a new folder points to the mods before its first season', () async {
+    await commit('mods/ui/metadata.yml', '# ui: a mod.\ndependencies: [s1]\n');
+    final saved = GameUpdateCommand.staging;
+    GameUpdateCommand.staging = '${tmp.path}/staging';
+    addTearDown(() => GameUpdateCommand.staging = saved);
+    final pointed = <bool>[];
+    final out = StringBuffer();
+    await (CommandRunner<int>('mcsm', '')..addCommand(
+          GameCommand(out, (a) async {
+            pointed.add(File('$game/ui.yml').existsSync());
+            // The slice fails, as a conversion stopped in its first season.
+            return 1;
+          }),
+        ))
+        .run([
+          'game',
+          'update',
+          '--out=$game',
+          '--repo=$repo',
+          '--installs=$installs',
+          '--season=s1',
+          '--slice=ep101',
+          '--no-female',
+          '--jobs=1',
+        ]);
+    expect(pointed, [true], reason: '$out');
+    expect(File('$game/ui.yml').readAsStringSync(), contains('path: mods/ui'));
+  });
 }

@@ -271,7 +271,8 @@ Future<bool> remakeEpisode(
 /// [season]'s folder of [game] made whole from its install in [installs]: each of
 /// [slices] sliced and cooked into staging as a folder, then the folder
 /// built from them ([buildGameFolder]) and with [intoArchive] each of its
-/// overlays packed in the order of first need. Returns whether it was made.
+/// overlays packed in the order of first need. [staging] is by default
+/// `work/game/<season>` of the data folder. Returns whether it was made.
 Future<bool> buildSeason(
   String season,
   List<GameSlice> slices, {
@@ -282,8 +283,9 @@ Future<bool> buildSeason(
   required StringSink out,
   required void Function(String) progress,
   bool intoArchive = true,
+  String? staging,
 }) async {
-  final staging = mcsmPath('work/game/$season');
+  staging ??= mcsmPath('work/game/$season');
   final sources = <GameSource>[];
   for (final s in slices) {
     final made = await makeSlice(

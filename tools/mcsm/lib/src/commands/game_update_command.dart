@@ -20,13 +20,13 @@ import 'game_command.dart' show gameSlices, seasonInstalls;
 /// prismarine.yaml): a season without a folder made whole, each overlay
 /// below the tools' format migrated (`game_migrations.dart`) and each
 /// episode's cooked records (agents, symbols, branches) cooked again where
-/// missing or older than its records. A folder made here also gets its
-/// pointers to the mods of the repository or the release (`mcsm game
-/// mods`); an existing folder gets them only from that command. Each episode's female overlay
-/// (`ep101_female`) is made where missing, unless `--no-female`. An episode
-/// whose slicer code changed since its last step is not made again: the
-/// update prints a reminder to register a migration. `--check` exits 0
-/// only when nothing is to do.
+/// missing or older than its records. A folder made here gets its pointers
+/// to the mods of the repository or the release (`mcsm game mods`) before
+/// its first season. An existing folder gets them only from that command.
+/// Each episode's female overlay (`ep101_female`) is made where missing,
+/// unless `--no-female`. An episode whose slicer code changed since its
+/// last step is not made again: the update prints a reminder to register a
+/// migration. `--check` exits 0 only when nothing is to do.
 class GameUpdateCommand extends Command<int> {
   GameUpdateCommand(this.out, this.runSlicer) {
     argParser
@@ -86,6 +86,10 @@ class GameUpdateCommand extends Command<int> {
 
   /// The release that this tool runs from, which tests replace.
   static McsmRelease? release = McsmRelease.current;
+
+  /// The folder that holds each new season's staging, which tests replace.
+  /// Null takes `work/game/` of the data folder.
+  static String? staging;
 
   @override
   final name = 'update';
@@ -301,6 +305,20 @@ class GameUpdateCommand extends Command<int> {
       '--jobs=1',
       '--stop-with-stdin',
     ];
+    // A game folder made here points to the repository's mods, as
+    // `mcsm game mods` would. The pointers come before the first season.
+    // The player opens the main menu and plays an episode while the
+    // conversion goes on. The menu's kit and the UI in play need the UI
+    // mod.
+    if (fresh.isNotEmpty) {
+      Directory(game).createSync(recursive: true);
+      for (final m in repoMods(repo ?? release!.resources)) {
+        final pointer = File(modPointer(game, m));
+        if (pointer.existsSync()) continue;
+        pointer.writeAsStringSync(modPointerText(m));
+        out.writeln('$m: wrote ${pointer.path}');
+      }
+    }
     for (final season in fresh) {
       step++;
       if (!await buildSeason(
@@ -313,18 +331,9 @@ class GameUpdateCommand extends Command<int> {
         out: out,
         progress: progress,
         intoArchive: into != 'folder',
+        staging: staging == null ? null : '$staging/$season',
       )) {
         failed++;
-      }
-    }
-    // A game folder made here points to the repository's mods, as
-    // `mcsm game mods` would.
-    if (fresh.isNotEmpty) {
-      for (final m in repoMods(repo ?? release!.resources)) {
-        final pointer = File(modPointer(game, m));
-        if (pointer.existsSync()) continue;
-        pointer.writeAsStringSync(modPointerText(m));
-        out.writeln('$m: wrote ${pointer.path}');
       }
     }
     if (migrate.isNotEmpty) {
