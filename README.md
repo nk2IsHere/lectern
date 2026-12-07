@@ -27,11 +27,26 @@ You need your own installed copy of Minecraft: Story Mode (Season One), Season T
 Steam, GOG or another store. Either season alone plays that season.
 
 1. Download the file for your computer from the [latest release](https://github.com/nk2IsHere/lectern/releases/latest):
-   the `.dmg` for a Mac, the `.zip` for Windows, or the `.AppImage` or `.tar.gz` for Linux. The release notes say how
-   to open each on its first start, since the builds are not signed yet.
+   the `.dmg` for a Mac, the `.zip` for Windows, or the `.AppImage` or `.tar.gz` for Linux, each for x64 or Arm.
 2. Start Lectern. Its setup finds your installs, shows the space it needs and converts the games. Both seasons take
-   about 35 GB, and about 50 GB free while converting. You can play a season as soon as its first episode is
-   converted, while the setup goes on with the rest.
+   about 25 GB. You can play a season as soon as its first episode is converted, while the setup goes on with the
+   rest.
+
+#### Opening an unsigned build
+
+The builds are not signed yet, so each system warns on the first start.
+
+- **macOS:** drag Lectern from the `.dmg` to Applications. After the first warning, open System Settings, Privacy &
+  Security and choose Open Anyway next to Lectern. Or remove the download mark in Terminal:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/Lectern.app
+  ```
+
+- **Windows:** unpack the whole zip with Extract All and start `Lectern.exe`. When Microsoft Defender SmartScreen
+  shows "Windows protected your PC", choose More info, then Run anyway.
+- **Linux:** mark the AppImage as a program with `chmod +x Lectern-*.AppImage`, or unpack the `.tar.gz` and start
+  `Lectern/lectern`.
 
 ### For developers
 
