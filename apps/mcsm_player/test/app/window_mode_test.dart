@@ -129,6 +129,21 @@ void main() {
     expect(w.place.size, const Size(1280, 720));
   });
 
+  testWidgets('a window a few pixels off its place keeps the saved place, '
+      'a moved one keeps its own', (tester) async {
+    settings.windowBounds = [26, 23, 1280, 720];
+    final w = _Window();
+    final m = WindowModes(w);
+    await m.start(settings);
+    w.place = const Rect.fromLTWH(26, 23, 1278, 718);
+    await m.set(WindowMode.fullscreen);
+    expect(settings.windowBounds, [26, 23, 1280, 720]);
+    await m.set(WindowMode.windowed);
+    w.place = const Rect.fromLTWH(300, 200, 1000, 600);
+    await m.set(WindowMode.borderless);
+    expect(settings.windowBounds, [300, 200, 1000, 600]);
+  });
+
   testWidgets('a fullscreen change of the OS is kept as the mode', (
     tester,
   ) async {

@@ -173,6 +173,7 @@ final class WindowModes extends ChangeNotifier {
   /// a second resize by the difference takes off. The size settles within a
   /// second.
   Future<void> _place(Rect r) async {
+    _placed = r;
     final was = (await _host.bounds()).size;
     await _host.setBounds(r);
     var got = await _host.bounds();
@@ -220,10 +221,26 @@ final class WindowModes extends ChangeNotifier {
     _ => null,
   };
 
+  /// Keeps [r] as the windowed place unless it is the place that the window
+  /// was put at, give or take its frame's margins. A GTK window lands a few
+  /// pixels off the place that it was given, which kept again would move the
+  /// window a little at each change.
   void _keepBounds(Rect r) {
     if (r.isEmpty) return;
+    if (_placed case final p?) {
+      final d = [
+        r.left - p.left,
+        r.top - p.top,
+        r.width - p.width,
+        r.height - p.height,
+      ];
+      if (d.every((x) => x.abs() <= 16)) return;
+    }
     _settings?.windowBounds = [r.left, r.top, r.width, r.height];
   }
+
+  /// The place that the window was last put at in Windowed.
+  Rect? _placed;
 
   /// Keeps the windowed place a moment after the player moved or resized
   /// the window.
