@@ -15,6 +15,15 @@ PrismUI.Replace("ui_listSliderBig.scene")
 PrismUI.Open("menu")
 PrismUI.Bind("menu", "ui_menuPause", "", "mirror", "ui_menuPause.scene")
 
+-- The inputs that the game's active input maps bind to the press of the selected button, to the way back and to the
+-- step of a value. The hint line shows only these. S1's maps bind no key to the press and S2's bind Enter and Space
+-- [LOCAL WidgetInputHandler.imap, UI.imap, WidgetInputHandler.lua, UI_Legend.lua].
+PrismUI.Bind("menu", "inputs", "press", "inputs",
+  "WidgetInputHandler_OnEnter|WidgetInputHandler_OnA|WidgetInputHandler_OnMouseLUp")
+PrismUI.Bind("menu", "inputs", "back", "inputs", "WidgetInputHandler_OnEscape|WidgetInputHandler_OnB|UI_OnButtonMenu")
+PrismUI.Bind("menu", "inputs", "sides", "inputs",
+  "WidgetInputHandler_OnKeyLeft|WidgetInputHandler_OnKeyRight|WidgetInputHandler_OnLeft|WidgetInputHandler_OnRight")
+
 -- The settings' tabs (the screen's tab bar, Q and E, a pad's shoulder buttons) switch pages by the game's own commands:
 -- the value of a "tab" input lists the globals to call in order, the page's way back and then the tab's button command,
 -- such as "Options_ExitSettings|Menu_Gameplay". A way back that opens the game's confirm popup ends the switch there.

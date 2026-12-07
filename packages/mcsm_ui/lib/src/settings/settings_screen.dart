@@ -140,6 +140,9 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
 
   UiSettingsTab? get _tab => widget.page.shown;
 
+  List<UiHint> _acting(List<UiHint> hints) =>
+      widget.page.acting?.filter(hints) ?? hints;
+
   /// The reference pixels that the left shade reaches past the scrollbar,
   /// under the panel.
   static const _shadeTail = 420.0;
@@ -574,7 +577,9 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                     ),
                   ),
                 ),
-              UiHintLine(uiSettingsHints(focused, tabs: page.tabs.length > 1)),
+              UiHintLine(
+                _acting(uiSettingsHints(focused, tabs: page.tabs.length > 1)),
+              ),
               if (rows.where((r) => r.id == _open).firstOrNull
                   case final UiSettingChoice c?)
                 ..._dropdown(c, px),

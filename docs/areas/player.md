@@ -300,7 +300,7 @@ in the tree, as an unattended window that loses its activation parks Flutter's f
 | `MCSM_RENDER_PACE=off` | Records every plan as it arrives in place of one a 60 Hz frame. |
 | `MCSM_PROMPT_BINDINGS=launcher` | A capture or a replay shows the launcher's Button Prompts and bindings in its prompts. |
 | `MCSM_UI_KEYS=<t>:<key>,…` | Presses the UI's own keys of a screen in play at game times, through the player's key map. |
-| `MCSM_PLAY_PRESS=<t>:<step>,…` | Works a mouse and keys of the run's own in play at game times: `move:<x>:<y>` in reference pixels of the game's screen, `click`, `key:<escape\|enter\|up\|down\|left\|right>`. Each step plays as in a focused window. |
+| `MCSM_PLAY_PRESS=<t>:<step>,…` | Works a mouse and keys of the run's own in play at game times: `move:<x>:<y>` in reference pixels of the game's screen, `click`, `key:<escape\|enter\|up\|down\|left\|right>`. Each step plays as in a focused window. `device:pad` and `device:keys` show those glyphs as a touch does and the game receives nothing. |
 | `PRISMARINE_HEAP_SNAPSHOT`, `PRISMARINE_MEM_LOG` | Heap snapshots and the memory census ("Recordings and replays" below). |
 
 ### The setup's look
@@ -878,6 +878,17 @@ on the Mac (`$MCSM_DATA/evidence/inplay-tabs/switch_times.txt`). The game's Reso
 display's resolutions with its own `DisplayValue`) draws as a box with chevrons and the whole value; its chevrons post
 `[menu, <row>, step, <slider agent>:<±1>]`, which `Menu_Pause.lua` answers with the widget's `Increment`.
 
+The hint line of the pause and settings menus in play names only the inputs that act there. `Menu_Pause.lua` binds the
+codes that the game's active input maps give to the handlers of the press, the way back and the step of a value
+(PrismUI's `inputs` binding into the item `inputs` of the screen `menu`) and `menu_inputs.dart` turns them into the
+hints' inputs (`UiActingInputs`). S1's `WidgetInputHandler.imap` presses the selected button with the left click and a
+pad's A and binds no key to it, while S2's binds Enter and Space too [LOCAL S1 and S2 WidgetInputHandler.imap,
+WidgetInputHandler.lua]. S1's pause menu therefore shows the left click for Select on the keys and S2's shows Enter.
+Escape and B go back in both seasons and Q and E are the player's own tab keys. A press or a way back whose own key does
+not act shows the first acting input of that device in its place and a hint without one does not show. The Developer
+entry is the player's own and takes Enter while it has the focus. A session whose menu module ran before the binding
+existed, such as a snapshot of an older build, keeps the hints' own inputs.
+
 `mods/ui/packages/mcsm_ui_mod_screens/test/play_trace_render_test.dart` renders the screens of a `ui_trace` or
 `ui_scenes --trace` line at given times to PNG files (`PLAY_TRACE`, `PLAY_AT`, `PLAY_OUT`, `PLAY_LOOK`), for
 side-by-sides with the shipped UI's frames.
@@ -1053,6 +1064,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - `pausepointer/`: the pause menu's pointer over Ep101's opening cutscene on the Mac with `MCSM_PLAY_PRESS` (`run.sh`,
   `route.py`): before the fix the game's cursor stayed at (0, 0) under every move and the click picked nothing, after it
   the hover selects Settings and then Main Menu and the clicks pick Main Menu and its popup's OK.
+- `enterhint/`: the hint line of the pause menu in play on the Mac with `MCSM_PLAY_PRESS` (`run.sh`). S1's pause menu
+  shows the left click for Select and Escape for Back with the keys and A and B with a pad, S1's settings page in play
+  the left click, Escape and Q and E. S2's pause menu shows Enter and Escape with the keys and A and B with a pad. The
+  `crop-*-x3.png` files zoom the hint lines.
 - `docs/ui-wording.md` and `docs/ui-wording/`: the player's own texts in plain words for a player, before and after,
   with widget renders at 1280 by 720 and 1920 by 1080 of the menus, Settings, the launcher, the F1 panel and the Debug tab.
 - `owner-qte-notes-2026-12-01/`, `owner-menu-notes-2026-12-01/`, `ui-notes/`, `ui-notes2/`: the in-play and menu notes
@@ -1078,10 +1093,15 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- The hint line of the menus in play (`$MCSM_DATA/evidence/enterhint/`): checked on the Mac in S1's pause menu and
+  settings page and S2's pause menu, a pad's glyphs by `device:pad` only. Not checked: a real pad, S2's settings pages,
+  the pages of S1's settings with toggles and sliders, the player's own bindings in the hint line and a snapshot or
+  save of a build before the inputs binding. S1's Lua closes the whole pause menu on Escape from its settings pages
+  (`UI_OnButtonMenu`, `Menu_Pause_Close`), read and not run, while the hint line calls it Back [LOCAL S1 UI.lua,
+  Menu_Pause.lua].
 - The game's cursor under the platform's pointer (`$MCSM_DATA/evidence/pausepointer/`): checked on the Mac with
   unattended runs that play as a focused window. Not checked: a real Linux window under Wayland with a real mouse and
-  its fractional scale, Windows, a pause menu opened from S2's mouse-look and S2's pause menu. S1's pause menu takes no
-  Enter, as its `WidgetInputHandler.imap` maps the arrows and a pad's A but not Enter, while the hint line shows Enter.
+  its fractional scale, Windows, a pause menu opened from S2's mouse-look and S2's pause menu.
 - The main menu while a conversion runs (`$MCSM_DATA/evidence/menu-converting/`): `menu_converting_data_test` loads the
   kit from clones of S1's season and Ep101 with no pointer to the UI mod and draws the brightness calibration with S1's
   title, the main page, Settings and Settings, Game with a conversion that runs and one that paused, at 1920 by 1080 in

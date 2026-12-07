@@ -35,14 +35,86 @@ class UiHintGlyph extends StatelessWidget {
   }
 }
 
+/// The part of a page's input that a hint gives. It is the press of the
+/// focused control, the way back, the step of a value or an input of the
+/// page's own.
+enum UiHintRole { press, back, sides, own }
+
 /// One entry of a hint line with what it does and its inputs on the keys
 /// and on a pad. A hint without inputs on the device in use does not show.
 @immutable
 class UiHint {
-  const UiHint(this.label, {required this.keys, required this.pad});
+  const UiHint(
+    this.label, {
+    required this.keys,
+    required this.pad,
+    this.role = UiHintRole.own,
+  });
 
   final String label;
   final List<UiInput> keys, pad;
+  final UiHintRole role;
+}
+
+/// The inputs that act on a page whose input the game takes, the game's
+/// inputs that its input maps bind to each [UiHintRole].
+@immutable
+final class UiActingInputs {
+  const UiActingInputs({
+    this.press = const [],
+    this.back = const [],
+    this.sides = const [],
+  });
+
+  final List<UiInput> press, back, sides;
+
+  List<UiInput>? _of(UiHintRole role) => switch (role) {
+    UiHintRole.press => press,
+    UiHintRole.back => back,
+    UiHintRole.sides => sides,
+    UiHintRole.own => null,
+  };
+
+  /// [hints] with only the inputs that act. A press or a way back whose own
+  /// inputs do not act on a device shows the first acting input of that
+  /// device in their place, such as the click of S1's menus, which bind no
+  /// key to the press. A hint without acting inputs on a device does not
+  /// show there. A hint of the page's own role keeps its inputs.
+  List<UiHint> filter(List<UiHint> hints) => [
+    for (final h in hints)
+      if (_of(h.role) case final acting?)
+        UiHint(
+          h.label,
+          keys: _kept(h, h.keys, acting, pad: false),
+          pad: _kept(h, h.pad, acting, pad: true),
+          role: h.role,
+        )
+      else
+        h,
+  ];
+
+  static List<UiInput> _kept(
+    UiHint h,
+    List<UiInput> own,
+    List<UiInput> acting, {
+    required bool pad,
+  }) {
+    final kept = [
+      for (final i in own)
+        if (_acts(i, acting)) i,
+    ];
+    if (kept.isNotEmpty || h.role == UiHintRole.sides) return kept;
+    final other = acting.where((i) => (i.kind == UiInputKind.pad) == pad);
+    return other.isEmpty ? const [] : [other.first];
+  }
+
+  /// Whether [input] is among [acting]. The d-pad's sides act with either
+  /// side.
+  static bool _acts(UiInput input, List<UiInput> acting) =>
+      input == const UiInput.pad(UiInput.padDpadSides)
+      ? acting.contains(const UiInput.pad(12)) ||
+            acting.contains(const UiInput.pad(13))
+      : acting.contains(input);
 }
 
 UiInput _key(LogicalKeyboardKey k) => UiInput.key(k.keyId);
@@ -56,6 +128,7 @@ final _sides = [
 const _a = UiInput.pad(0), _b = UiInput.pad(1);
 const _x = UiInput.pad(2), _y = UiInput.pad(3);
 const _padSides = [UiInput.pad(UiInput.padDpadSides)];
+const _press = UiHintRole.press, _back = UiHintRole.back;
 
 /// The hints of a settings page for its focused [row]. They give what a
 /// press, the left and right keys and the row's second action do, the way
@@ -66,11 +139,11 @@ List<UiHint> uiSettingsHints(UiSetting? row, {required bool tabs}) {
     if (row != null && row.enabled)
       ...switch (row) {
         UiSettingBinding() => [
-          UiHint('Change', keys: [_enter], pad: const [_a]),
+          UiHint('Change', keys: [_enter], pad: const [_a], role: _press),
           UiHint('Clear', keys: [clear], pad: const [_y]),
         ],
         UiSettingButton(:final actions) => [
-          UiHint('Select', keys: [_enter], pad: const [_a]),
+          UiHint('Select', keys: [_enter], pad: const [_a], role: _press),
           if (actions.isNotEmpty)
             UiHint(
               actions.first.label,
@@ -79,17 +152,22 @@ List<UiHint> uiSettingsHints(UiSetting? row, {required bool tabs}) {
             ),
         ],
         UiSettingCheck() => [
-          UiHint('Toggle', keys: [_enter], pad: const [_a]),
+          UiHint('Toggle', keys: [_enter], pad: const [_a], role: _press),
         ],
         UiSettingChoice(dropdown: true) => [
-          UiHint('Open', keys: [_enter], pad: const [_a]),
+          UiHint('Open', keys: [_enter], pad: const [_a], role: _press),
         ],
-        UiSettingChoice() ||
-        UiSettingSlider() ||
-        UiSettingCycle() => [UiHint('Change', keys: _sides, pad: _padSides)],
+        UiSettingChoice() || UiSettingSlider() || UiSettingCycle() => [
+          UiHint(
+            'Change',
+            keys: _sides,
+            pad: _padSides,
+            role: UiHintRole.sides,
+          ),
+        ],
         _ => const <UiHint>[],
       },
-    UiHint('Back', keys: [_escape], pad: const [_b]),
+    UiHint('Back', keys: [_escape], pad: const [_b], role: _back),
     if (tabs)
       UiHint(
         'Tabs',
@@ -110,10 +188,10 @@ List<UiHint> uiListHints({
   bool select = true,
   String? more,
 }) => [
-  if (select) UiHint('Select', keys: [_enter], pad: const [_a]),
+  if (select) UiHint('Select', keys: [_enter], pad: const [_a], role: _press),
   if (cards) UiHint('Episodes', keys: _sides, pad: _padSides),
   if (more != null) UiHint(more, keys: const [], pad: const [_y]),
-  if (!main) UiHint('Back', keys: [_escape], pad: const [_b]),
+  if (!main) UiHint('Back', keys: [_escape], pad: const [_b], role: _back),
 ];
 
 /// The pad's buttons of a row's second actions in their order, the top

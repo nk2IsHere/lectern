@@ -13,6 +13,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'bound_parts.dart';
+import 'menu_inputs.dart';
 import 'menu_page.dart';
 import 'popup_look.dart';
 
@@ -80,6 +81,9 @@ final class MenuLayout {
   final int tab;
 
   bool get pause => home == null;
+
+  /// The inputs that act on the page, null while the game gives none.
+  late final acting = menuActingInputs(c);
 
   /// The tabs, the settings page's buttons by widget id and label.
   late final tabs = home == null
@@ -244,6 +248,7 @@ final class MenuLayout {
     home: kept.home,
     focus: kept.focus,
     external: true,
+    acting: kept.acting,
     onTab: kept.onTab,
     onBack: kept.onBack,
   );
@@ -260,6 +265,7 @@ final class MenuLayout {
       home: UiSettingsTab(page.prefix, page.header, rows),
       focus: page.selected,
       external: true,
+      acting: acting,
       onTab: (i) {
         if (tabEvent(i) case final e?) c.post(e);
       },
@@ -461,7 +467,10 @@ final class MenuLayout {
               ),
             ),
           ),
-        UiHintLine(uiListHints()),
+        // The Developer entry is the player's own and takes Enter.
+        UiHintLine(
+          dev ? uiListHints() : acting?.filter(uiListHints()) ?? uiListHints(),
+        ),
         if (UiDeveloperEntry.shown)
           UiAt(
             left: _pauseLeft,

@@ -5,6 +5,8 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
+import 'settings_hints.dart' show UiActingInputs;
+
 /// One row of a settings tab with its [label], the [description] that the
 /// panel shows while the row has the focus and an [example] for the panel.
 /// A row with a [disabled] reason takes the focus but no change. The
@@ -320,6 +322,8 @@ class UiSettingsTab {
 /// the game receives the pointer and the keys. [marked] is the tab that
 /// the tab bar marks when it is not the [tab] whose rows show, such as the
 /// tab of a game's page on its way while the rows of the page before stay.
+/// [acting] gives the inputs that act on a page whose input the game takes,
+/// and the hint line shows only those. Null keeps the hints' own inputs.
 @immutable
 class UiSettingsPage {
   const UiSettingsPage({
@@ -331,6 +335,7 @@ class UiSettingsPage {
     this.home,
     this.focus,
     this.external = false,
+    this.acting,
     int? marked,
   }) : marked = marked ?? tab;
 
@@ -342,6 +347,7 @@ class UiSettingsPage {
   final UiSettingsTab? home;
   final String? focus;
   final bool external;
+  final UiActingInputs? acting;
 
   UiSettingsTab? get shown => tab >= 0 && tab < tabs.length ? tabs[tab] : home;
 }
