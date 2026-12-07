@@ -119,7 +119,8 @@ final class WindowModes extends ChangeNotifier {
       log(
         'window: ${mode.id} at ${b.left.round()},${b.top.round()} '
         '${px(b.size)}, view ${px(view?.physicalSize)} px, display '
-        '${px(view?.display.size)} px${await _surfaces(view)}',
+        '${px(view?.display.size)} px, OS fullscreen '
+        '${await _host.isFullScreen()}${await _surfaces(view)}',
       );
     });
   }
