@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import 'setup_data.dart' show SetupConversion;
 import 'setup_pages.dart'
     show setupList, setupPassed, setupWaiting, setupWarning;
 import 'setup_progress.dart' show ToolLines;
@@ -165,8 +166,9 @@ final class UpdateProgress implements ToolLines {
 }
 
 /// The row of Settings, Game for the game folder: up to date, which
-/// [onShow] opens, an update to start with [onUpdate], or the update in
-/// work as the approved mockup shows it.
+/// [onShow] opens, an update to start with [onUpdate], the update in work
+/// as the approved mockup shows it, or the [conversion] that runs or did
+/// not finish, which [onConversion] opens.
 UiSettingButton gameFolderRow({
   required List<String> pending,
   required UpdateProgress? update,
@@ -174,6 +176,8 @@ UiSettingButton gameFolderRow({
   required VoidCallback onUpdate,
   required VoidCallback onShow,
   required String description,
+  SetupConversion? conversion,
+  VoidCallback? onConversion,
 }) {
   const text =
       'Updates the converted game for this version of Lectern. You can play '
@@ -196,6 +200,32 @@ UiSettingButton gameFolderRow({
       description: u.stopped ?? text,
       example: setupList(_groups(u, episodes)),
     );
+  }
+  final c = conversion;
+  if (c != null && onConversion != null && c.started && !c.finished) {
+    final done = percentText(c.progress);
+    final halt = c.paused ? 'paused' : 'stopped';
+    return c.running
+        ? UiSettingButton(
+            'folder',
+            'Game Folder',
+            action: 'Converting $done',
+            plain: true,
+            onPressed: onConversion,
+            description:
+                'Lectern is converting the game, $done done. Opens the '
+                "Game Setup's Conversion tab, which shows its progress and "
+                'pauses it.',
+          )
+        : UiSettingButton(
+            'folder',
+            'Game Folder',
+            action: 'Continue',
+            onPressed: onConversion,
+            description:
+                'The conversion of the game is $halt at $done. Opens the '
+                "Game Setup's Conversion tab, which continues it.",
+          );
   }
   if (pending.isEmpty) {
     return UiSettingButton(

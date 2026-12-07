@@ -72,6 +72,8 @@ UiSettingsTab gameTab(
       running: setup.updating,
       onUpdate: () => unawaited(setup.updateGameFolder()),
       onShow: () => open(3),
+      conversion: setup.state.conversion,
+      onConversion: () => open(2),
       description:
           'Lectern keeps the converted game in '
           '${shortPath(gameDir(), home: home)}.',

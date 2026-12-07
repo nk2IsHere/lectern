@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/setup/setup_data.dart';
 import 'package:mcsm_player/src/app/setup/setup_update.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
@@ -77,5 +78,53 @@ void main() {
       ('Stopped', 'Episode 1 stopped.'),
     );
     expect(shown, ['show', 'update']);
+  });
+
+  test('a conversion that runs or did not finish leads to its tab', () {
+    final shown = <String>[];
+    // S1's first episode made, its second waiting.
+    const episodes = [SetupEpisode.made('ep101'), SetupEpisode('ep102')];
+    UiSettingButton row(SetupConversion c) => gameFolderRow(
+      pending: const [],
+      update: null,
+      running: false,
+      onUpdate: () => shown.add('update'),
+      onShow: () => shown.add('show'),
+      description: 'In ~/data.',
+      conversion: c,
+      onConversion: () => shown.add('conversion'),
+    );
+    final running = row(
+      const SetupConversion(episodes: episodes, running: true),
+    );
+    expect(
+      (running.label, running.action, running.plain),
+      ('Game Folder', 'Converting 50 %', true),
+    );
+    expect(running.description, contains("Game Setup's Conversion tab"));
+    running.onPressed();
+    final paused = row(const SetupConversion(episodes: episodes, paused: true));
+    expect((paused.action, paused.plain), ('Continue', false));
+    expect(
+      paused.description,
+      startsWith(
+        'The conversion of the game is '
+        'paused at 50 %.',
+      ),
+    );
+    paused.onPressed();
+    // A stop on an episode is neither running nor paused.
+    expect(
+      row(const SetupConversion(episodes: episodes)).description,
+      startsWith('The conversion of the game is stopped'),
+    );
+    final done = row(
+      const SetupConversion(
+        episodes: [SetupEpisode.made('ep101'), SetupEpisode.made('ep102')],
+      ),
+    );
+    expect(done.action, 'Up to date');
+    done.onPressed();
+    expect(shown, ['conversion', 'conversion', 'show']);
   });
 }

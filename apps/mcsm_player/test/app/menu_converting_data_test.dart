@@ -15,7 +15,12 @@ import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/game_menu.dart';
 import 'package:mcsm_player/src/app/menu/menu_kit.dart';
 import 'package:mcsm_player/src/app/menu/menu_look.dart';
+import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
+import 'package:mcsm_player/src/app/setup/game_tab.dart' show setupMenuPage;
+import 'package:mcsm_player/src/app/setup/setup_controller.dart';
+import 'package:mcsm_player/src/app/setup/setup_data.dart';
+import 'package:mcsm_player/src/app/setup/setup_pages.dart' show setupTabIds;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 /// The main menu over a game folder in the middle of its first conversion.
@@ -87,7 +92,7 @@ void main() {
   }, skip: !ready);
 
   testWidgets('the calibration, the main page and Settings draw with the '
-      'kit', (tester) async {
+      'kit, and Settings, Game leads to the conversion', (tester) async {
     final k = await kit(tester);
     final catalog = readCatalog(game);
     tester.view.physicalSize = const Size(1920, 1080);
@@ -155,9 +160,41 @@ void main() {
     state.open('settings');
     await settle();
     await _shoot(tester, key, 'converting_settings');
+    // Settings, Game while S1's first episode is made and its second is
+    // in work, then paused.
+    const episodes = [SetupEpisode.made('ep101'), SetupEpisode('ep102')];
+    SetupController.shared.state = const SetupState(
+      conversion: SetupConversion(episodes: episodes, running: true),
+    );
+    state.setSettingsTab(settingsTabIds.indexOf('game'));
+    await settle();
+    final folder = _text('Converting 50 %');
+    expect(folder, findsOneWidget);
+    await tester.tap(folder);
+    await settle();
+    expect(state.pages.last, setupMenuPage);
+    expect(SetupController.shared.tab, setupTabIds.indexOf('conversion'));
+    await _shoot(tester, key, 'converting_setup');
+    state.back();
+    await settle();
+    for (var i = 0; i < 5; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+    }
+    await settle();
+    await _shoot(tester, key, 'converting_game_tab');
+    SetupController.shared.state = const SetupState(
+      conversion: SetupConversion(episodes: episodes, paused: true),
+    );
+    await settle();
+    expect(_text('Continue'), findsOneWidget);
+    await _shoot(tester, key, 'converting_game_tab_paused');
     expect(tester.takeException(), isNull);
   }, skip: !ready);
 }
+
+Finder _text(String t) =>
+    find.byWidgetPredicate((w) => w is UiText && w.text == t);
 
 /// Writes the frame to `MCSM_UI_SHOTS/<name>.png` when that is set.
 Future<void> _shoot(WidgetTester tester, GlobalKey key, String name) async {
