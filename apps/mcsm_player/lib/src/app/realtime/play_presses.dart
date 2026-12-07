@@ -14,9 +14,13 @@ extension _PlayPresses on _PlayerAppState {
   /// steps.
   // alloc-cold: a few steps of an unattended check.
   void _playPress(PlayPress step) {
-    _focus.lifecycle(AppLifecycleState.resumed);
+    if (_focus.lifecycle(AppLifecycleState.resumed)) _focusChanged();
     _keyWindow(true);
     widget.log?.call('play press: ${_playStepText(step)}');
+    if (step case PlayDevice(:final pad)) {
+      UiActiveInput.use(pad: pad);
+      return;
+    }
     final box = _sceneKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || _size == Size.zero) return;
     final binding = GestureBinding.instance;
@@ -86,6 +90,8 @@ extension _PlayPresses on _PlayerAppState {
             ),
           );
         });
+      case PlayDevice():
+        break;
       case PlayKey(:final name):
         final (physical, logical) = switch (name) {
           'escape' => (PhysicalKeyboardKey.escape, LogicalKeyboardKey.escape),
@@ -129,4 +135,5 @@ String _playStepText(PlayPress step) => switch (step) {
   PlayMove(:final x, :final y) => 'move $x $y',
   PlayClick() => 'click',
   PlayKey(:final name) => 'key $name',
+  PlayDevice(:final pad) => pad ? 'device pad' : 'device keys',
 };

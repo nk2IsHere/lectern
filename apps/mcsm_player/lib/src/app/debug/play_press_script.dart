@@ -27,6 +27,13 @@ final class PlayKey extends PlayPress {
   final String name;
 }
 
+/// Shows the glyphs of a pad while [pad], else those of the keys, as a
+/// touch of that device does. The game does not receive it.
+final class PlayDevice extends PlayPress {
+  const PlayDevice({required this.pad});
+  final bool pad;
+}
+
 /// The steps of `MCSM_PLAY_PRESS` in the form
 /// `10:key:escape,12:move:300:400,13:click`, a game time in seconds and a
 /// step joined by commas.
@@ -52,6 +59,8 @@ final class PlayPressScript {
       ['move', final x, final y] => PlayMove(double.parse(x), double.parse(y)),
       ['click'] => const PlayClick(),
       ['key', final k] when _keys.contains(k) => PlayKey(k),
+      ['device', 'pad'] => const PlayDevice(pad: true),
+      ['device', 'keys'] => const PlayDevice(pad: false),
       _ => throw FormatException('MCSM_PLAY_PRESS: no step $part'),
     };
   }
