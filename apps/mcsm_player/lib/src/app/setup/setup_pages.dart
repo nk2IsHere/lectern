@@ -116,7 +116,8 @@ WidgetBuilder setupList(List<(String, String, Color)> rows) =>
 };
 
 /// The Game Setup screen of [s] with the tab [tab] shown and [focus] as
-/// the row that takes the focus. [path] is the breadcrumb.
+/// the row that takes the focus. [path] is the breadcrumb. The Conversion
+/// tab shows the [volumes] rows.
 UiSettingsPage setupPage(
   SetupState s,
   SetupActions a, {
@@ -124,6 +125,7 @@ UiSettingsPage setupPage(
   String? focus,
   List<String> path = const ['Game Setup'],
   String? home,
+  List<UiSetting> volumes = const [],
 }) => UiSettingsPage(
   path: path,
   tab: tab,
@@ -133,7 +135,11 @@ UiSettingsPage setupPage(
   tabs: [
     UiSettingsTab('games', 'Games', gamesRows(s, a, home: home)),
     UiSettingsTab('folder', 'Game Folder', folderRows(s, a, home: home)),
-    UiSettingsTab('conversion', 'Conversion', conversionRows(s, a)),
+    UiSettingsTab(
+      'conversion',
+      'Conversion',
+      conversionRows(s, a, volumes: volumes),
+    ),
     UiSettingsTab('ready', 'Ready', readyRows(s, a)),
   ],
 );
@@ -331,8 +337,12 @@ String? _oneSeason(SetupState s) => s.usable.isEmpty
     : 'Only ${seasonName(s.usable.first)} is installed.';
 
 /// The Conversion tab with the progress, the overlays in work, the menu's
-/// sounds, a row per episode by season and Pause.
-List<UiSetting> conversionRows(SetupState s, SetupActions a) {
+/// sounds, the [volumes] rows, a row per episode by season and Pause.
+List<UiSetting> conversionRows(
+  SetupState s,
+  SetupActions a, {
+  List<UiSetting> volumes = const [],
+}) {
   final c = s.conversion;
   final female = c.episodes.any((e) => e.female != null);
   final rows = <UiSetting>[
@@ -375,6 +385,7 @@ List<UiSetting> conversionRows(SetupState s, SetupActions a) {
         done: c.sounds == ConvertState.done,
       ),
     ),
+    ...volumes,
   ];
   // Before the start, the episodes of the chosen seasons wait.
   final episodes = c.episodes.isNotEmpty

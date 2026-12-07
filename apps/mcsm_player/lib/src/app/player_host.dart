@@ -41,6 +41,7 @@ import 'menu/game_menu.dart';
 import 'menu/menu_backdrop.dart';
 import 'menu/menu_kit.dart';
 import 'menu/menu_look.dart';
+import 'menu/menu_volumes.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
 import 'platform/active_input.dart';
@@ -345,6 +346,7 @@ class _PlayerHostState extends State<PlayerHost> {
   /// season's UI assets and sounds as they load.
   void _showMenu() {
     _previews.reopen();
+    MenuVolumes.shared.read(widget.args.saves);
     setState(() {
       _menu = true;
       _catalog = readCatalog();

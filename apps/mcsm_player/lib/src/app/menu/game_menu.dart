@@ -10,7 +10,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
 import 'package:mcsm_paths/mcsm_paths.dart' show SliceOverlays, gameDir;
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -36,10 +35,10 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'jesse_choice.dart';
 import 'licences.dart';
-import 'menu_kit.dart' show MenuAudio;
 import 'menu_look.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
+import 'menu_volumes.dart';
 import 'playthrough.dart' show nextFreeSlot;
 import 'save_preview_render.dart' show SavePreviewRenderer;
 import 'settings_tabs.dart' show MenuOptions, brightnessPage;
@@ -130,7 +129,11 @@ class GameMenu extends StatefulWidget {
     this.backdropShown = false,
     this.onBackdropSeason,
     this.previews,
+    this.volumes,
   });
+
+  /// The volumes of the menu's audio, which follow the game's prefs.
+  final MenuVolumes? volumes;
 
   /// The renderer of the previews that Save Files asks for. Without it Save
   /// Files shows the previews the saves have.
@@ -313,6 +316,7 @@ class GameMenuState extends State<GameMenu> {
     WindowModes.shared.addListener(_windowed);
     if (widget.seasons case final given?) {
       seasons.addAll(given);
+      _settleVolumes();
       unawaited(_press());
       return scheduleMicrotask(_windowed);
     }
@@ -320,6 +324,7 @@ class GameMenuState extends State<GameMenu> {
     void read() {
       if (++reads < widget.catalog.length || !mounted) return;
       _windowed();
+      _settleVolumes();
       widget.onBackdropSeason?.call(latestSave(this)?.$1.season ?? 2);
       if (seasons.length == widget.catalog.length) unawaited(_press());
     }
@@ -590,20 +595,18 @@ class GameMenuState extends State<GameMenu> {
       ? stripMarkup(text('legend_moreOptions', 'More Options')).trim()
       : null;
 
-  /// Gives the menu's sounds the volume prefs, as the game's output takes
-  /// them in an episode.
-  void _syncVolumes(BuildContext context) {
-    if (UiTheme.of(context).sounds case final MenuAudio audio) {
-      for (final v in PlayerVolume.values) {
-        final x = pref(v.pref);
-        audio.setVolume(v, x is num ? x.toDouble() : 1);
-      }
-    }
-  }
+  late final _volumes = widget.volumes ?? MenuVolumes.shared;
+
+  void _settleVolumes() => _volumes.settle(
+    stores: widget.stores.values,
+    prefs: [for (final d in seasons.values) d.prefs],
+    setPref: setPref,
+  );
 
   @override
   Widget build(BuildContext context) {
-    _syncVolumes(context);
+    // The menu's audio plays at the volume prefs, as an episode's does.
+    _volumes.follow(pref);
     if (pages.last == brightnessPage) return _brightness();
     if (UiSettingsExtensions.pageOf(pages.last, MenuOptions(this))
         case final page?) {

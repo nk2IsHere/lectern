@@ -17,17 +17,23 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 /// ([GameSeason.sharedStore]) is its own directory beside it, first made from the default store when that one
 /// holds the season's save slots ([seedSeasonStore]).
 String? seasonStore(String? saves, String slice) {
-  final shared = mcsmPath('saves/default');
-  if (saves == null || saves != shared) return saves;
   final season = sliceSeasonName(slice);
-  if (GameSeason.byName(season).sharedStore) return saves;
-  final own = mcsmPath('saves/$season');
+  final own = seasonStoreOf(saves, season);
+  if (own == null || own == saves) return own;
   seedSeasonStore(
     own,
-    from: shared,
+    from: saves!,
     episodeSetPrefix: 'Minecraft${season[1]}0',
   );
   return own;
+}
+
+/// The store of [season], such as `s2`, for the player's [saves], whether
+/// or not it exists yet. Null [saves] give none.
+String? seasonStoreOf(String? saves, String season) {
+  if (saves == null || saves != mcsmPath('saves/default')) return saves;
+  if (GameSeason.byName(season).sharedStore) return saves;
+  return mcsmPath('saves/$season');
 }
 
 /// Makes the season's store [dir] from the shared store [from] once, when

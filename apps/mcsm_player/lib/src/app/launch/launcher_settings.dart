@@ -33,7 +33,8 @@ class LauncherSettings {
   }
 
   void _write(String key, Object? value) {
-    final m = _read()..[key] = value;
+    final m = _read();
+    value == null ? m.remove(key) : m[key] = value;
     try {
       File(path)
         ..parent.createSync(recursive: true)
@@ -81,6 +82,15 @@ class LauncherSettings {
   /// `fullscreen`, null when never chosen.
   Object? get windowMode => _read()['windowMode'];
   set windowMode(Object? m) => _write('windowMode', m);
+
+  /// The game's volume prefs set in the setup, by pref key, until the main
+  /// menu writes them into the seasons' prefs. Empty when none waits.
+  Map<String, double> get volumes => {
+    for (final MapEntry(:key, :value)
+        in ((_read()['volumes'] as Map?) ?? const {}).entries)
+      if (value is num) '$key': value.toDouble(),
+  };
+  set volumes(Map<String, double> v) => _write('volumes', v.isEmpty ? null : v);
 
   /// The window's last place and size in windowed mode as
   /// `[left, top, width, height]` in logical pixels, null before the first.

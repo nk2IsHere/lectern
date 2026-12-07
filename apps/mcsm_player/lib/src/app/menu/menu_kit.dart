@@ -23,6 +23,7 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'jesse_choice.dart';
 import 'menu_look.dart';
+import 'menu_volumes.dart';
 
 /// The menu's pictures, loaded with the kit. They are S2's key art of each
 /// episode, the seasons' art, the episode select's, the loading screen's,
@@ -51,12 +52,13 @@ String seasonOneDir() => '${gameDir()}/s1';
 /// when [muted]. S2's look takes S2's season. S1's takes S1's font and our
 /// own kit's textures, its UI sounds and no music: its menu scene plays
 /// S1's music. A season without the files gives the plain stand-ins and
-/// no sound.
+/// no sound. The sounds play at [volumes].
 Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   void Function(String)? log,
   bool sound = true,
   bool muted = false,
   MenuLook look = MenuLook.seasonTwo,
+  MenuVolumes? volumes,
 }) async {
   final catalog = readCatalog();
   final one = look == MenuLook.seasonOne;
@@ -93,6 +95,7 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
           muted: muted,
           seasonOne: one,
           playsMusic: !one,
+          volumes: volumes ?? MenuVolumes.shared,
         );
   unawaited(audio?.resume());
   return (kit: UiKit(assets, sounds: audio), audio: audio);
@@ -100,7 +103,8 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
 
 /// The menu's sounds and music, [UiSound]'s events of S2's Common bank and
 /// the main menu's music, through an [AudioOutput] that runs only while the
-/// menu shows.
+/// menu shows. With [volumes] it plays at their values, from its start and
+/// at once when they change, until [pause] or [finish].
 final class MenuAudio extends UiSounds {
   MenuAudio(
     this.slice, {
@@ -108,7 +112,12 @@ final class MenuAudio extends UiSounds {
     this.muted = false,
     this.seasonOne = false,
     this.playsMusic = true,
-  });
+    this.volumes,
+  }) {
+    _follow(true);
+  }
+
+  final MenuVolumes? volumes;
 
   /// An S2 episode whose banks hold the season's Common and Menu banks, or
   /// the setup's look with the banks of one season's menu.
@@ -147,15 +156,36 @@ final class MenuAudio extends UiSounds {
   final _volumes = PlayerVolumes(1 << 28);
   final _volume = [for (final _ in PlayerVolume.values) 1.0];
 
+  bool _following = false;
+
   /// Sets the game's volume pref [v] to [value], at once on the output.
   void setVolume(PlayerVolume v, double value) {
     _volume[v.index] = value;
     if (_out case final out?) _volumes.set(out, v, value);
   }
 
+  /// Returns the volume of [v] for the sounds.
+  double volume(PlayerVolume v) => _volume[v.index];
+
+  void _follow(bool on) {
+    final source = volumes;
+    if (source == null || on == _following) return;
+    _following = on;
+    if (!on) return source.removeListener(_volumesChanged);
+    source.addListener(_volumesChanged);
+    _volumesChanged();
+  }
+
+  void _volumesChanged() {
+    for (final v in PlayerVolume.values) {
+      setVolume(v, volumes![v]);
+    }
+  }
+
   /// Opens the output, when it is not open, and starts the music.
   Future<void> resume() async {
     _paused = false;
+    _follow(true);
     final out = await (_starting ??= _start());
     if (out == null || _paused) return;
     for (final v in PlayerVolume.values) {
@@ -218,6 +248,7 @@ final class MenuAudio extends UiSounds {
   void finish() {
     final out = _out, music = _music;
     _paused = true;
+    _follow(false);
     _out = null;
     _starting = null;
     _music = null;
@@ -229,6 +260,7 @@ final class MenuAudio extends UiSounds {
   /// Closes the output, for an episode's own.
   Future<void> pause() async {
     _paused = true;
+    _follow(false);
     final out = _out;
     _out = null;
     _starting = null;

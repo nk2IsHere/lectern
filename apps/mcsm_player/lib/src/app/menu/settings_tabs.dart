@@ -19,6 +19,7 @@ import 'audio_rows.dart';
 import 'game_menu.dart';
 import 'menu_look.dart';
 import 'menu_pages.dart' show keyArt;
+import 'menu_volumes.dart';
 import 'prompts_row.dart';
 import 'window_mode_row.dart';
 
@@ -131,18 +132,16 @@ UiSettingsTab _controls(GameMenuState m) {
   ]);
 }
 
+/// The rows of the game's volume prefs of [m], as Settings, Audio and the
+/// Game Setup's Conversion tab show them.
+List<UiSetting> menuVolumeRows(GameMenuState m) => volumeRows(
+  value: (v) => _num(m.pref(v.pref), 1),
+  onChanged: (v, x) => m.setPref(v.pref, x),
+  text: m.text,
+);
+
 UiSettingsTab _audio(GameMenuState m) => UiSettingsTab('audio', 'Audio', [
-  for (final (id, label, key, tooltip) in const [
-    ('master', 'label_volume_master', 'Volume Master', 'tooltip_volumeMaster'),
-    ('music', 'label_volume_music', 'Volume Music', 'tooltip_volumeMusic'),
-  ])
-    UiSettingSlider(
-      id,
-      m.text(label, key),
-      value: _num(m.pref(key), 1),
-      onChanged: (v) => m.setPref(key, v),
-      description: m.text(tooltip, ''),
-    ),
+  ...menuVolumeRows(m),
   if (m.widget.options.onAudio case final on?)
     ...audioOutputRows(
       choice: m.widget.options.audio,

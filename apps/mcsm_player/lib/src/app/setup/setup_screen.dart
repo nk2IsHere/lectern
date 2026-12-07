@@ -8,13 +8,14 @@ import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../menu/menu_kit.dart' show MenuAudio;
+import '../menu/menu_volumes.dart';
 import 'setup_controller.dart';
 import 'setup_look.dart';
 import 'setup_pages.dart';
 
 /// The setup's page of [c] with the actions that change [c]. [onPlay]
 /// leaves the setup for the main menu, [onBack] leaves the setup, and
-/// [onStart] starts the conversion.
+/// [onStart] starts the conversion. [volumes] are the rows of the volumes.
 UiSettingsPage setupPageOf(
   SetupController c, {
   VoidCallback? onBack,
@@ -26,6 +27,7 @@ UiSettingsPage setupPageOf(
   VoidCallback? onFullCheck,
   List<String> path = const ['Game Setup'],
   String? focus,
+  List<UiSetting> volumes = const [],
 }) => setupPage(
   c.state,
   SetupActions(
@@ -55,6 +57,7 @@ UiSettingsPage setupPageOf(
   tab: c.tab,
   path: path,
   focus: focus,
+  volumes: volumes,
 );
 
 Future<void> _chooseInstall(SetupController c, int season) async {
@@ -89,7 +92,8 @@ Widget setupView(UiSettingsPage page, String backdrop) => UiView(
 
 /// The first start's setup. It searches for the installs, takes the
 /// setup's look from the best of them and shows the setup's tabs. [onPlay]
-/// opens the main menu once a season can be played.
+/// opens the main menu once a season can be played. Its sounds play at
+/// [volumes], which its rows set.
 class FirstRunSetup extends StatefulWidget {
   const FirstRunSetup({
     super.key,
@@ -99,7 +103,10 @@ class FirstRunSetup extends StatefulWidget {
     this.log,
     this.presses = const [],
     this.onShot,
+    this.volumes,
   });
+
+  final MenuVolumes? volumes;
 
   final VoidCallback onPlay;
 
@@ -123,6 +130,7 @@ class FirstRunSetup extends StatefulWidget {
 
 class _FirstRunSetupState extends State<FirstRunSetup> {
   late final SetupController _c = widget.controller ?? SetupController.shared;
+  late final _volumes = widget.volumes ?? MenuVolumes.shared;
   UiKit? _kit;
   MenuAudio? _audio;
   String _backdrop = ownBackdrop;
@@ -131,6 +139,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
   void initState() {
     super.initState();
     _c.addListener(_changed);
+    _volumes.addListener(_changed);
     unawaited(_loadLook());
     unawaited(_c.readFreeSpace());
     unawaited(
@@ -174,6 +183,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
   @override
   void dispose() {
     _c.removeListener(_changed);
+    _volumes.removeListener(_changed);
     _audio?.finish();
     super.dispose();
   }
@@ -186,7 +196,10 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
     final assets = await loadSetupLook();
     if (!mounted) return;
     _audio?.finish();
-    final audio = _audio = setupLookAudio(muted: widget.muted);
+    final audio = _audio = setupLookAudio(
+      muted: widget.muted,
+      volumes: _volumes,
+    );
     unawaited(audio?.resume());
     setState(() {
       _kit = UiKit(assets, sounds: audio);
@@ -222,6 +235,10 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
         setupPageOf(
           _c,
           onPlay: _c.state.conversion.playable.isEmpty ? null : widget.onPlay,
+          volumes: volumeRows(
+            value: (v) => _volumes[v],
+            onChanged: _volumes.keep,
+          ),
         ),
         _backdrop,
       ),

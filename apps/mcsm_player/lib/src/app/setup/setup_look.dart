@@ -9,6 +9,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../menu/menu_kit.dart' show MenuAudio;
 import '../menu/menu_look.dart' show seasonOneFont;
+import '../menu/menu_volumes.dart';
 import 'tool_path.dart';
 
 /// The folder of the setup's look in the data folder.
@@ -106,13 +107,23 @@ Future<String?> makeSetupLook(
 }
 
 /// The sounds of the setup's look in [dir], or null when it holds none.
-MenuAudio? setupLookAudio({String? dir, bool muted = false}) {
+/// They play at [volumes].
+MenuAudio? setupLookAudio({
+  String? dir,
+  bool muted = false,
+  MenuVolumes? volumes,
+}) {
   final root = dir ?? setupUiDir();
   final season = setupLookSeason(root);
   if (season == null || !File('$root/audio/events.json').existsSync()) {
     return null;
   }
-  return MenuAudio(root, muted: muted, seasonOne: season == 1);
+  return MenuAudio(
+    root,
+    muted: muted,
+    seasonOne: season == 1,
+    volumes: volumes ?? MenuVolumes.shared,
+  );
 }
 
 String? _madeFrom(String dir) {
