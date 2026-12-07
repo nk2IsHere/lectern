@@ -105,10 +105,12 @@ jobs:
   linux:
     name: linux-${{ matrix.cpu }}
     needs: version
+    # A tag push has no inputs, and a missing input equals false in GitHub's
+    # expressions, so only a run started by hand may leave arm64 out.
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.arm64 == false && '[{"runner":"ubuntu-24.04","cpu":"x64"}]' || '[{"runner":"ubuntu-24.04","cpu":"x64"},{"runner":"ubuntu-24.04-arm","cpu":"arm64"}]') }}
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.arm64 == false && '[{"runner":"ubuntu-24.04","cpu":"x64"}]' || '[{"runner":"ubuntu-24.04","cpu":"x64"},{"runner":"ubuntu-24.04-arm","cpu":"arm64"}]') }}
     # Ubuntu 24.04, the system of apps/mcsm_player/tool/linux/Dockerfile:
     # the bundles need the glibc of that release or newer.
     runs-on: ${{ matrix.runner }}
@@ -166,7 +168,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.arm64 == false && '[{"runner":"windows-2025","cpu":"x64"}]' || '[{"runner":"windows-2025","cpu":"x64"},{"runner":"windows-11-arm","cpu":"arm64"}]') }}
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.arm64 == false && '[{"runner":"windows-2025","cpu":"x64"}]' || '[{"runner":"windows-2025","cpu":"x64"},{"runner":"windows-11-arm","cpu":"arm64"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     defaults:
