@@ -889,6 +889,19 @@ not act shows the first acting input of that device in its place and a hint with
 entry is the player's own and takes Enter while it has the focus. A session whose menu module ran before the binding
 existed, such as a snapshot of an older build, keeps the hints' own inputs.
 
+Escape goes back one page of the pause menu in both seasons, as a pad's B does. This is a deliberate change from the
+exes. S1's exe closes the whole pause menu on Escape from every page and popup. S2's exe closes it from every page and
+ignores Escape on a popup [LOCAL S1 UI.lua, S2 Menu_Pause.lua, DialogBox.lua]. Each season's `Menu_Pause.lua` module
+file wraps the game's Escape handler (S1's `UI_OnButtonMenu`, S2's `Menu_InputOverride`) and runs the B command of the
+top page's legend: `Options_ExitSettings` on Settings and `Menu_Pop` on its pages. Escape on a confirmation popup of
+the pause menu, such as Main Menu or Exit Game, closes only the popup as its Cancel does. The popup of unsaved settings
+ignores Escape as in the game. Its Cancel is Restore, which drops the changes. Escape on the pause list closes the menu
+as before and in play it opens the menu. A pad's Start keeps the exes' rule. In S2 the game's `UI_OnButtonMenu` turns
+its own input map off and on, which ends the walk of an Escape over the maps
+([input](../formats/telltale/engine-api/input.md), "Dispatch"). After a popup the widget map comes after the UI map
+and the exe drops the first Escape on the pause list. The module file skips that handler for Escape in the pause menu
+and the first Escape closes the menu.
+
 `mods/ui/packages/mcsm_ui_mod_screens/test/play_trace_render_test.dart` renders the screens of a `ui_trace` or
 `ui_scenes --trace` line at given times to PNG files (`PLAY_TRACE`, `PLAY_AT`, `PLAY_OUT`, `PLAY_LOOK`), for
 side-by-sides with the shipped UI's frames.
@@ -1068,6 +1081,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
   shows the left click for Select and Escape for Back with the keys and A and B with a pad, S1's settings page in play
   the left click, Escape and Q and E. S2's pause menu shows Enter and Escape with the keys and A and B with a pad. The
   `crop-*-x3.png` files zoom the hint lines.
+- `escback/`: Escape in the pause menu of Ep101 and Ep201 on the Mac with `MCSM_PLAY_PRESS` (`run.sh`), before and
+  after the change. Before, Escape on Settings and on the Main Menu popup closed S1's whole pause menu and Escape on
+  Settings closed S2's, while S2's popup ignored it. After, Escape goes from Gameplay to Settings, to the pause list and
+  closes the menu in S1, from Settings to the pause list in S2, and closes only the Main Menu popup in both. The pad's
+  hint line on S1's Settings shows B for Back.
 - `docs/ui-wording.md` and `docs/ui-wording/`: the player's own texts in plain words for a player, before and after,
   with widget renders at 1280 by 720 and 1920 by 1080 of the menus, Settings, the launcher, the F1 panel and the Debug tab.
 - `owner-qte-notes-2026-12-01/`, `owner-menu-notes-2026-12-01/`, `ui-notes/`, `ui-notes2/`: the in-play and menu notes
@@ -1096,9 +1114,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The hint line of the menus in play (`$MCSM_DATA/evidence/enterhint/`): checked on the Mac in S1's pause menu and
   settings page and S2's pause menu, a pad's glyphs by `device:pad` only. Not checked: a real pad, S2's settings pages,
   the pages of S1's settings with toggles and sliders, the player's own bindings in the hint line and a snapshot or
-  save of a build before the inputs binding. S1's Lua closes the whole pause menu on Escape from its settings pages
-  (`UI_OnButtonMenu`, `Menu_Pause_Close`), read and not run, while the hint line calls it Back [LOCAL S1 UI.lua,
-  Menu_Pause.lua].
+  save of a build before the inputs binding.
+- Escape going back a page (`$MCSM_DATA/evidence/escback/`, `ui_menu_escape_data_test.dart`): checked on the Mac with
+  the keys in S1's Settings, Gameplay and Main Menu popup and S2's Settings and Main Menu popup. Not checked: S2's
+  settings pages below Settings, the Exit Game popup, the popup of unsaved settings, a real pad's B and Start, and
+  Escape pressed while a page changes, which the module ignores.
 - The game's cursor under the platform's pointer (`$MCSM_DATA/evidence/pausepointer/`): checked on the Mac with
   unattended runs that play as a focused window. Not checked: a real Linux window under Wayland with a real mouse and
   its fractional scale, Windows, a pause menu opened from S2's mouse-look and S2's pause menu.
