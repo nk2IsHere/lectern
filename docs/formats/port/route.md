@@ -90,6 +90,7 @@ The host's changes to the game outside its input, in the order made; a replay ma
 - `{renderQuality: n}`: a Render Quality change to level n.
 - `{pref: key, value: v}`: a graphics pref the player set (null: removed).
 - `{dust: [scene, light, system, at, words]}`: an Enlighten duster pass's result the sim took, the light's visibility words (base64) for one system, dispatched at update `at` ([s2/enlighten](../s2/enlighten.md) "The duster pass"); the replay gives the session these words, so its Enlighten shadows are the recorded run's on any GPU, or headless.
+- `{dust: [scene, light, system, at]}`: a duster pass's result with the same words as the last `dust` of its scene, light and system in the route; the replay gives the session those words again. A route recorded before this form has the words in every result.
 
 ## Probe routes
 

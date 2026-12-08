@@ -17,6 +17,10 @@ import '../input/input.dart';
 import '../input/pad.dart';
 import '../session/session.dart';
 
+/// The key of a duster result in a route: the scene, the light and the
+/// system.
+typedef DustKey = (String, String, int);
+
 /// A change the host made to the game outside its input
 /// ([GameSession.onHostChange]): a replica's touch, a Render Quality
 /// change, a graphics pref the player set (the F1 panel) or an Enlighten
@@ -28,20 +32,23 @@ final class HostChange implements replay.HostChange {
     : renderQuality = null,
       pref = null,
       value = null,
-      dust = null;
+      dust = null,
+      words = null;
   const HostChange.renderQuality(int this.renderQuality)
     : kind = null,
       agent = null,
       entry = null,
       pref = null,
       value = null,
-      dust = null;
+      dust = null,
+      words = null;
   const HostChange.pref(String this.pref, this.value)
     : kind = null,
       agent = null,
       entry = null,
       renderQuality = null,
-      dust = null;
+      dust = null,
+      words = null;
 
   /// A duster pass's result as the sim took it ([EnlightenUpdate.deliverDust]):
   /// the replay gives the session the recorded words, so its Enlighten
@@ -50,9 +57,21 @@ final class HostChange implements replay.HostChange {
     String scene,
     String light,
     int system,
-    Uint8List words,
+    Uint8List this.words,
     int at,
-  ) : dust = [scene, light, system, at, base64Encode(words)],
+  ) : dust = (scene, light, system, at),
+      kind = null,
+      agent = null,
+      entry = null,
+      renderQuality = null,
+      pref = null,
+      value = null;
+
+  /// A duster pass's result with the same words as the last result of its
+  /// scene, light and system in the route.
+  HostChange.dustSame(String scene, String light, int system, int at)
+    : dust = (scene, light, system, at),
+      words = null,
       kind = null,
       agent = null,
       entry = null,
@@ -71,19 +90,36 @@ final class HostChange implements replay.HostChange {
   final String? pref;
   final num? value;
 
-  /// A duster result: scene, light, system, update and the words (base64).
-  final List<Object>? dust;
+  /// A duster result: scene, light, system and update.
+  final (String, String, int, int)? dust;
+
+  /// A duster result's words. Null for [HostChange.dustSame].
+  final Uint8List? words;
 
   @override
   Object toJson() => switch ((renderQuality, pref, dust)) {
     (final int q, _, _) => {'renderQuality': q},
     (_, final String k, _) => {'pref': k, 'value': value},
-    (_, _, final List<Object> d) => {'dust': d},
+    (_, _, (final scene, final light, final system, final at)) => {
+      'dust': [
+        scene,
+        light,
+        system,
+        at,
+        if (words case final w?) base64Encode(w),
+      ],
+    },
     _ => [kind, agent, ?entry],
   };
 
-  /// Makes the change in [session] again (the replay).
-  static void apply(GameSession session, Object? json) {
+  /// Makes the change in [session] again (the replay). [dust] holds the
+  /// last words of each duster result in the route so far, which a result
+  /// without words takes.
+  static void apply(
+    GameSession session,
+    Object? json, {
+    Map<DustKey, String>? dust,
+  }) {
     switch (json) {
       case [final String kind, final String agent, ...final rest]:
         session.touch(kind, agent, rest.isEmpty ? null : rest.first as int);
@@ -100,6 +136,7 @@ final class HostChange implements replay.HostChange {
           final String words,
         ],
       }:
+        dust?[(scene, light, system.toInt())] = words;
         enlightenOf(session).deliverDust(
           scene,
           light,
@@ -107,6 +144,39 @@ final class HostChange implements replay.HostChange {
           base64Decode(words),
           at.toInt(),
         );
+      case {
+        'dust': [
+          final String scene,
+          final String light,
+          final num system,
+          final num at,
+        ],
+      }:
+        if (dust?[(scene, light, system.toInt())] case final words?) {
+          enlightenOf(session).deliverDust(
+            scene,
+            light,
+            system.toInt(),
+            base64Decode(words),
+            at.toInt(),
+          );
+        }
+    }
+  }
+
+  /// Keeps in [dust] the words of [json] when it is a duster result with
+  /// words.
+  static void noteDust(Object? json, Map<DustKey, String> dust) {
+    if (json case {
+      'dust': [
+        final String scene,
+        final String light,
+        final num system,
+        _,
+        final String words,
+      ],
+    }) {
+      dust[(scene, light, system.toInt())] = words;
     }
   }
 }
@@ -169,7 +239,7 @@ class InputRecorder extends RouteRecorder {
     session
       ..onPost = _posted.add
       ..onTick = _frame
-      ..onHostChange = hostChange
+      ..onHostChange = _hostChange
       ..onExtensionEvent = _extensionEvent;
     _window = (session.display.deviceWidth, session.display.deviceHeight);
   }
@@ -201,6 +271,37 @@ class InputRecorder extends RouteRecorder {
 
   void _extensionEvent(String id, Object? json) =>
       (_events[id] ??= []).add(json);
+
+  /// The last words recorded for each duster result. A result with the
+  /// same words is recorded without them. The map is emptied when it holds
+  /// [_dustKeys] results and the next result of each key keeps its words.
+  final _dust = <DustKey, Uint8List>{};
+  static const _dustKeys = 4096;
+
+  void _hostChange(HostChange c) {
+    final (d, w) = (c.dust, c.words);
+    if (d == null || w == null) return hostChange(c);
+    final (scene, light, system, at) = d;
+    final key = (scene, light, system);
+    final last = _dust[key];
+    if (last != null && _same(last, w)) {
+      // alloc: a route's record of the result
+      return hostChange(HostChange.dustSame(scene, light, system, at));
+    }
+    if (last == null && _dust.length >= _dustKeys) _dust.clear();
+    // alloc: a changed result's words, kept to compare
+    _dust[key] = Uint8List.fromList(w);
+    hostChange(c);
+  }
+
+  static bool _same(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   (int, int) _window = (1920, 1080);
 
   void _frame(double dt) {
@@ -341,6 +442,9 @@ class InputReplay extends RouteReader {
   bool _listening = false;
   double _clock = 0, _held = 0;
 
+  /// The last words of each duster result played so far.
+  final _dust = <DustKey, String>{};
+
   /// Skips to frame [frames] of the recording (a replay restored from a
   /// snapshot taken after that many frames): the next [beforeTick] plays
   /// the frame after it.
@@ -348,8 +452,13 @@ class InputReplay extends RouteReader {
   void skipTo(int frames) {
     super.skipTo(frames);
     var clock = t0;
+    _dust.clear();
     for (var i = 0; i < frames; i++) {
-      clock += (frameAt(i)['dt'] as num).toDouble();
+      final f = frameAt(i);
+      clock += (f['dt'] as num).toDouble();
+      for (final c in f['host'] as List? ?? const []) {
+        HostChange.noteDust(c, _dust);
+      }
     }
     _clock = clock;
   }
@@ -410,7 +519,7 @@ class InputReplay extends RouteReader {
     }
     // The host's changes the recorded run made before this frame.
     for (final c in f['host'] as List? ?? const []) {
-      HostChange.apply(session, c);
+      HostChange.apply(session, c, dust: _dust);
     }
     for (final e in (f['events'] as List? ?? const []).cast<Map>()) {
       final agent = e['agent'] as String?;

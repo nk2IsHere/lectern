@@ -852,10 +852,11 @@ class SimHost {
   /// This run's recording so far (JSON lines), if it records.
   String? routeLines() => recorder?.toJsonLines();
 
-  /// The recording also goes to [path] as it grows.
+  /// The recording goes to [path] as it grows and is no longer kept in
+  /// memory.
   void recordTo(String path) {
     _runDir = File(path).parent.path;
-    recorder?.sinkTo(File(path).openWrite());
+    recorder?.recordTo(path);
     // The run's snapshots go beside its recording, written by a shadow
     // game that replays the recording on its own isolate (the playing sim
     // never stops for one).
@@ -949,6 +950,7 @@ class SimHost {
   /// The session is going: preloading stops, the capture's audio closes.
   void close() {
     _shadow?.close();
+    recorder?.close();
     game.stopPreloading();
     lockstep?.wav?.close();
   }
