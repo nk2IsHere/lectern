@@ -4,6 +4,7 @@
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show DeclaredOption;
 import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
@@ -27,7 +28,7 @@ final class SetupActions {
     this.onPickInstall,
     this.onChooseFolder,
     this.onSeasons,
-    this.onFemale,
+    this.onOption,
     this.onTasks,
     this.onStart,
     this.onPause,
@@ -52,7 +53,10 @@ final class SetupActions {
   /// Takes the install of a season at an index of its found installs.
   final void Function(int season, int index)? onPickInstall;
   final ValueChanged<SetupSeasons>? onSeasons;
-  final ValueChanged<bool>? onFemale;
+
+  /// Makes the overlays of an option of [setupOptions] in the conversion,
+  /// or not.
+  final void Function(String option, bool on)? onOption;
 
   /// Takes the parallel tasks, 0 for Auto.
   final ValueChanged<int>? onTasks;
@@ -150,7 +154,7 @@ UiSettingsPage setupPage(
 
 /// The Games tab with a row per season, Search Again and Continue.
 List<UiSetting> gamesRows(SetupState s, SetupActions a, {String? home}) => [
-  for (final season in const [1, 2]) _season(s, a, season, home),
+  for (final season in declaredSeasons()) _season(s, a, season, home),
   UiSettingButton(
     'search',
     'Search Again',
@@ -188,7 +192,7 @@ UiSetting _season(SetupState s, SetupActions a, int season, String? home) {
     final index = found.indexWhere((c) => c.dir == r?.dir);
     final names = [for (final c in found) 'Found in ${c.store.label}'];
     return UiSettingChoice(
-      's$season',
+      seasonIdOf(season),
       seasonName(season),
       values: [
         for (final (k, n) in names.indexed)
@@ -205,7 +209,7 @@ UiSetting _season(SetupState s, SetupActions a, int season, String? home) {
     );
   }
   return UiSettingButton(
-    's$season',
+    seasonIdOf(season),
     seasonName(season),
     action: installValue(i),
     plain: true,
@@ -216,31 +220,46 @@ UiSetting _season(SetupState s, SetupActions a, int season, String? home) {
   );
 }
 
+/// The options of [setupOptions] that [s] makes, in their order.
+List<String> chosenOptions(SetupState s) => [
+  for (final o in setupOptions())
+    if (s.chosenOptions.contains(o.option)) o.option,
+];
+
 /// The space of the conversion of [s]'s chosen seasons. Returns the
-/// converted episodes after their seasons' balance, their female Jesse's
-/// part, the most that the conversion uses from now on with
+/// converted episodes after their seasons' balance, the part of each
+/// option's overlays, the most that the conversion uses from now on with
 /// [SetupState.jobs] runs at once ([spaceNeed]) and the staging part of it.
 /// A conversion begun counts what it still makes and balances. [balance]
 /// is the most that the balance of one of its seasons holds beside the
 /// game folder.
-({int episodes, int female, int peak, int staging, int balance}) setupSpace(
-  SetupState s,
-) {
-  var episodes = 0, female = 0, balance = 0;
+({
+  int episodes,
+  Map<DeclaredOption, int> options,
+  int peak,
+  int staging,
+  int balance,
+})
+setupSpace(SetupState s) {
+  final chosen = chosenOptions(s);
+  var episodes = 0, balance = 0;
+  final options = {for (final o in setupOptions()) o: 0};
   for (final season in s.chosen) {
-    final z = balancedBytes[season]!, peak = balanceBytes[season]!;
-    episodes += z.male;
-    female += s.female ? z.female : 0;
-    balance = max(balance, s.female ? peak.female : peak.male);
+    episodes += optionEstimate(season).balancedBytes!;
+    for (final o in chosen) {
+      options[setupOption(o)] =
+          options[setupOption(o)]! + optionEstimate(season, o).balancedBytes!;
+    }
+    balance = max(balance, balancePeakOf(season, options: chosen));
   }
   final begun = s.conversion.started && s.conversion.episodes.isNotEmpty;
   final plan = begun
       ? s.conversion.episodes
-      : episodesOf(s.chosen, female: s.female);
+      : episodesOf(s.chosen, options: chosen);
   final balances = begun ? s.conversion.balances : null;
   return (
     episodes: episodes,
-    female: female,
+    options: options,
     peak: spaceNeed(plan, jobs: s.jobs, balances: balances),
     staging: spaceOf(plan, jobs: s.jobs, balances: balances).staging,
     balance: balance,
@@ -250,12 +269,16 @@ UiSetting _season(SetupState s, SetupActions a, int season, String? home) {
 /// The Game Folder tab with the place, the space and the choices.
 List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
   final space = setupSpace(s);
-  final need = space.episodes + space.female;
+  final need = space.episodes + space.options.values.fold(0, (a, b) => a + b);
   final both = s.usable.length == 2;
-  final allFemale = [
-    for (final season in s.usable.isEmpty ? const [1, 2] : s.usable)
-      balancedBytes[season]!.female,
-  ].fold(0, (a, b) => a + b);
+  // The row of an option gives the bytes of its overlays of every season
+  // installed, else of the chosen ones.
+  int every(DeclaredOption o) => s.usable.length == 2
+      ? [
+          for (final season in s.usable)
+            optionEstimate(season, o.option).balancedBytes!,
+        ].fold(0, (a, b) => a + b)
+      : space.options[o]!;
   final converting = s.conversion.running;
   return [
     UiSettingButton(
@@ -278,7 +301,7 @@ List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
       'need',
       'Space Needed',
       value: gb(need),
-      description: neededText(space.episodes, space.female),
+      description: neededText(space.episodes, space.options),
     ),
     UiSettingInfo(
       'peak',
@@ -301,14 +324,16 @@ List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
       description: seasonsText,
       disabled: both ? (converting ? _converting : null) : _oneSeason(s),
     ),
-    UiSettingCheck(
-      'female',
-      'Female Jesse',
-      value: s.female,
-      onChanged: (v) => a.onFemale?.call(v),
-      description: femaleText(s.usable.length == 2 ? allFemale : space.female),
-      disabled: converting ? _converting : null,
-    ),
+    for (final o in setupOptions())
+      if (o.optional)
+        UiSettingCheck(
+          o.option,
+          o.label,
+          value: s.chosenOptions.contains(o.option),
+          onChanged: (v) => a.onOption?.call(o.option, v),
+          description: optionText(o, every(o)),
+          disabled: converting ? _converting : null,
+        ),
     UiSettingChoice(
       'jobs',
       'Parallel Tasks',
@@ -353,7 +378,7 @@ List<UiSetting> conversionRows(
   List<UiSetting> volumes = const [],
 }) {
   final c = s.conversion;
-  final female = c.episodes.any((e) => e.female != null);
+  final made = c.madeOptions;
   final rows = <UiSetting>[
     UiSettingInfo(
       'all',
@@ -362,10 +387,13 @@ List<UiSetting> conversionRows(
       description: c.started
           ? progressText(
               episodes: c.episodes.length,
-              male: c.episodes.where((e) => e.male.isDone).length,
-              female: female
-                  ? c.episodes.where((e) => e.female!.isDone).length
-                  : null,
+              made: c.episodes.where((e) => e.base.isDone).length,
+              options: {
+                for (final o in made)
+                  setupOption(o): c.episodes
+                      .where((e) => e.options[o]?.isDone ?? false)
+                      .length,
+              },
               spent: c.spent,
             )
           : '',
@@ -378,7 +406,7 @@ List<UiSetting> conversionRows(
           : (c.left == null ? '' : leftText(c.left!)),
       description: leftDescription(measured: c.measured),
     ),
-    if (c.running) _now(c, female: female),
+    if (c.running) _now(c),
     UiSettingInfo(
       'sounds',
       'Main Menu',
@@ -399,18 +427,14 @@ List<UiSetting> conversionRows(
   // Before the start, the episodes of the chosen seasons wait.
   final episodes = c.episodes.isNotEmpty
       ? c.episodes
-      : [
-          for (final season in s.chosen)
-            for (var n = 1; n <= episodeCountOf(season); n++)
-              SetupEpisode('ep$season${n.toString().padLeft(2, '0')}'),
-        ];
-  for (final season in const [1, 2]) {
+      : [for (final e in plannedEpisodes(s.chosen)) SetupEpisode(e)];
+  for (final season in declaredSeasons()) {
     final of = episodes.where((e) => e.season == season).toList();
     if (of.isEmpty) continue;
     if (c.seasonReady(season)) {
       rows.add(
         UiSettingInfo(
-          's$season',
+          seasonIdOf(season),
           seasonName(season),
           value: 'Ready to play',
           description: readyText(season),
@@ -478,7 +502,7 @@ UiSetting _balance(
   required String label,
 }) {
   final b = c.balances[season] ?? const SetupPart();
-  final female = c.episodes.any((e) => e.female != null);
+  final made = c.madeOptions;
   if (b.state == ConvertState.stopped) {
     return UiSettingButton(
       'b$season',
@@ -493,7 +517,7 @@ UiSetting _balance(
       description: c.balanceStop ?? balanceStoppedText,
     );
   }
-  final saves = seasonBytesOf(season, female: female);
+  final saves = seasonBytesOf(season, options: made);
   return UiSettingInfo(
     'b$season',
     label,
@@ -509,28 +533,33 @@ UiSetting _balance(
         : balanceText(
             season,
             saves: saves.before - saves.after,
-            minutes: balanceMinutesOf(season, female: female),
+            minutes: balanceMinutesOf(season, options: made),
             done: c.seasonDone(season),
           ),
   );
 }
 
-/// The overlays in work of the running conversion [c], each a Jesse's
-/// part of an episode, with `male` or `female` when [female].
-List<(SetupEpisode, SetupPart, String?)> _working(
-  SetupConversion c, {
-  required bool female,
-}) => [
-  for (final e in c.episodes)
-    for (final (p, jesse) in [(e.male, 'male'), (e.female, 'female')])
-      if (p != null && p.state == ConvertState.converting)
-        (e, p, female ? jesse : null),
-];
+/// The overlays in work of the running conversion [c], each a part of an
+/// episode with the option whose overlay it makes, the episode's own
+/// option for its own overlay, while the conversion makes options.
+List<(SetupEpisode, SetupPart, DeclaredOption?)> _working(SetupConversion c) {
+  final made = c.madeOptions;
+  final base = made.isEmpty ? null : baseOf(setupOption(made.first));
+  return [
+    for (final e in c.episodes)
+      for (final (p, option) in [
+        (e.base, base),
+        for (final MapEntry(:key, :value) in e.options.entries)
+          (value, setupOption(key)),
+      ])
+        if (p.state == ConvertState.converting) (e, p, option),
+  ];
+}
 
 /// The row of the overlays in work, near the top of the tab while the
 /// episodes' rows may be out of view.
-UiSettingInfo _now(SetupConversion c, {required bool female}) {
-  final work = _working(c, female: female);
+UiSettingInfo _now(SetupConversion c) {
+  final work = _working(c);
   final balancing = [
     for (final MapEntry(:key, :value) in c.balances.entries)
       if (value.state == ConvertState.converting) (key, value),
@@ -561,18 +590,18 @@ UiSettingInfo _now(SetupConversion c, {required bool female}) {
       },
     );
   }
-  final (e, p, jesse) = work.first;
+  final (e, p, option) = work.first;
   return UiSettingInfo(
     'now',
     'Converting Now',
     value: work.length == 1 ? episodeName(e) : '${work.length} episodes',
     description: work.length == 1
-        ? stepText(p, season: e.season, jesse: jesse, at: c.at)
+        ? stepText(p, season: e.season, option: option, at: c.at)
         : severalText(work.length),
     example: setupList([
-      for (final (e, p, jesse) in work)
+      for (final (e, p, option) in work)
         (
-          '${episodeName(e)}${jesse == null ? '' : ', $jesse'}',
+          '${episodeName(e)}${option == null ? '' : ', ${option.option}'}',
           // A step without a count shows its time until its first line.
           switch (stepSpent(p, c.at)) {
             final d? when p.progress == stepStart[p.step] => spentText(d),
@@ -590,7 +619,7 @@ UiSettingInfo _now(SetupConversion c, {required bool female}) {
   );
 }
 
-/// The result of a Jesse's part in an episode's list.
+/// The result of an overlay's part in an episode's list.
 (String, String, Color) _part(
   String label,
   SetupPart p, {
@@ -634,50 +663,54 @@ List<(String, String, Color)> _steps(
 UiSetting _episode(SetupEpisode e, SetupConversion c, SetupActions a) {
   final id = e.overlay, label = 'Episode ${e.number}';
   final paused = !c.running;
-  final f = e.female;
+  final options = [
+    for (final MapEntry(:key, :value) in e.options.entries)
+      (setupOption(key), value),
+  ];
+  final base = options.isEmpty ? null : baseOf(options.first.$1);
   final active = e.active;
-  // With female Jesse the list has a line for each Jesse, then the steps
-  // of the one in work.
+  // With options the list has a line for the episode's own overlay and for
+  // each option's, then the steps of the one in work.
   final list = [
-    if (f != null) ...[
-      _part('Male Jesse', e.male, paused: paused),
-      _part('Female Jesse', f, paused: paused),
+    if (base != null) ...[
+      _part(base.label, e.base, paused: paused),
+      for (final (o, p) in options) _part(o.label, p, paused: paused),
       if (active != null) ('', '', setupWaiting),
     ],
     if (active != null)
       ..._steps(active, c.at, paused: paused)
-    else if (f == null && e.male.isDone)
+    else if (base == null && e.base.isDone)
       for (final st in ConvertStep.values)
         (stepNames[st]!, 'Done', setupPassed),
   ];
-  final maleActive =
-      e.male.state == ConvertState.converting ||
-      e.male.state == ConvertState.stopped;
-  final jesse = f == null
+  final baseActive =
+      e.base.state == ConvertState.converting ||
+      e.base.state == ConvertState.stopped;
+  // The option whose overlay the part in work makes.
+  final option = base == null
       ? null
-      : maleActive
-      ? 'male'
-      : 'female';
+      : baseActive
+      ? base
+      : options.where((x) => identical(x.$2, active)).firstOrNull?.$1;
   final converting = active?.state == ConvertState.converting;
   final value = switch (e.state) {
     ConvertState.done => 'Done',
     ConvertState.stopped => 'Stopped',
     _ when converting && paused => 'Paused',
-    _ when f == null || !e.male.isDone =>
+    _ when base == null || !e.base.isDone =>
       converting ? 'Converting ${percentText(active!.progress)}' : 'Waiting',
     _ =>
-      converting
-          ? 'Male Jesse done, female ${percentText(f.progress)}'
-          : 'Male Jesse done, female waiting',
+      '${base.label} done, ${[for (final (o, p) in options)
+        if (!p.isDone) '${o.option} ${identical(p, active) && converting ? percentText(p.progress) : 'waiting'}'].join(', ')}',
   };
   final description = switch (e.state) {
     ConvertState.done => '',
     ConvertState.stopped => e.message ?? '',
     _ when converting => [
-      if (jesse == 'female') playableText,
-      stepText(active!, season: e.season, jesse: jesse, at: c.at),
+      if (option != null && option != base) playableText(base!),
+      stepText(active!, season: e.season, option: option, at: c.at),
     ].join(' '),
-    _ when e.male.isDone => femaleLaterText,
+    _ when e.base.isDone => laterText([for (final (o, _) in options) o]),
     _ => waitingText,
   };
   if (e.state == ConvertState.stopped) {
@@ -713,11 +746,7 @@ List<UiSetting> readyRows(SetupState s, SetupActions a) {
       : s.chosen;
   final c = s.checks;
   final fast = ReadyCheck.values.where((k) => k != ReadyCheck.full);
-  final shown = fast.where(
-    (k) =>
-        (k != ReadyCheck.seasonOne || seasons.contains(1)) &&
-        (k != ReadyCheck.seasonTwo || seasons.contains(2)),
-  );
+  final shown = fast.where((k) => k.season == 0 || seasons.contains(k.season));
   final ran = shown.where((k) => c[k] != null);
   final failed = ran.any((k) => c[k] == CheckState.failed);
   final value = ran.isEmpty
@@ -741,12 +770,16 @@ List<UiSetting> readyRows(SetupState s, SetupActions a) {
     ),
     for (final season in seasons)
       UiSettingInfo(
-        's$season',
+        seasonIdOf(season),
         seasonName(season),
         value: s.seasonBytes[season] == null ? '' : gb(s.seasonBytes[season]!),
         description: s.seasonBytes[season] == null
             ? ''
-            : seasonSizeText(season, s.seasonBytes[season]!, female: s.female),
+            : seasonSizeText(
+                season,
+                s.seasonBytes[season]!,
+                options: [for (final o in chosenOptions(s)) setupOption(o)],
+              ),
       ),
     UiSettingButton(
       'full',

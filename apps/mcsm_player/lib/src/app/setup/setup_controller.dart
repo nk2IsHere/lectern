@@ -32,10 +32,10 @@ Future<Map<int, SetupInstall>> searchInstalls({String? checkout}) =>
     Isolate.run(() async {
       final found = findInstalls(SetupHost.current(checkout: checkout));
       final out = <int, SetupInstall>{};
-      for (final season in const [1, 2]) {
+      for (final season in declaredSeasons()) {
         final of = [
           for (final c in found)
-            if (c.folder.season.season == 's$season') c,
+            if (c.folder.season.season == seasonIdOf(season)) c,
         ];
         InstallReport? first;
         InstallCandidate? firstAt;
@@ -120,7 +120,7 @@ final class SetupController extends ChangeNotifier {
       // A folder that the player chose stays when the search finds none.
       state = _state.copyWith(
         installs: {
-          for (final s in const [1, 2])
+          for (final s in declaredSeasons())
             s: found[s]?.report == null && _state.installs[s]?.store == null
                 ? _state.installs[s] ?? found[s]!
                 : found[s]!,
@@ -135,10 +135,9 @@ final class SetupController extends ChangeNotifier {
   /// it. A folder of the other season goes to that season.
   Future<void> chooseInstall(int season, String dir) async {
     final r = await checkInstall(dir);
-    final s = switch (r.season?.season) {
-      's1' => 1,
-      's2' => 2,
-      _ => season,
+    final s = switch (seasonOfId(r.season?.season ?? '')) {
+      0 => season,
+      final n => n,
     };
     final found = _state.installs[s]?.found ?? const [];
     state = _state.copyWith(
@@ -232,21 +231,25 @@ final class SetupController extends ChangeNotifier {
     final s = _state;
     final game = gameFolderIn(s.folder);
     // A check of the setup converts the episodes of `MCSM_SETUP_ONLY`,
-    // such as `ep101,ep102`, without their female Jesse.
+    // such as `ep101,ep102`, without the overlays of their options.
     final only = Platform.environment['MCSM_SETUP_ONLY'];
     // The rows and the weights of the progress are of episodes only.
     for (final o in only?.split(',') ?? const <String>[]) {
-      if (!RegExp(r'^ep[12]\d\d$').hasMatch(o)) {
+      if (!plannedEpisodes(declaredSeasons()).contains(o)) {
         throw StateError(
           'MCSM_SETUP_ONLY takes episodes such as ep101,ep102, not $o',
         );
       }
     }
-    final female = s.female && only == null;
+    final options = [
+      if (only == null)
+        for (final o in setupOptions())
+          if (s.chosenOptions.contains(o.option)) o.option,
+    ];
     // A run of some episodes does not balance their seasons.
     final p = _progress ??= ToolProgress(
       only == null ? plannedEpisodes(s.chosen) : only.split(','),
-      female: female,
+      options: options,
       balances: only == null ? s.chosen : const [],
     );
     for (final MapEntry(:key, :value) in s.conversion.balances.entries) {
@@ -264,12 +267,15 @@ final class SetupController extends ChangeNotifier {
       if (foreign(e.overlay)) continue;
       p.episodes[e.overlay] = SetupEpisode(
         e.overlay,
-        male: SetupPart.made,
-        female: !female
-            ? null
-            : (e.female?.isDone ?? false) && !foreign('${e.overlay}_female')
-            ? SetupPart.made
-            : const SetupPart(),
+        base: SetupPart.made,
+        options: {
+          for (final o in options)
+            o:
+                (e.options[o]?.isDone ?? false) &&
+                    !foreign(setupOverlay(e.overlay, o))
+                ? SetupPart.made
+                : const SetupPart(),
+        },
       );
     }
     p
@@ -281,7 +287,7 @@ final class SetupController extends ChangeNotifier {
     writeSettings({
       'installs': {
         for (final season in s.chosen)
-          's$season': s.installs[season]!.report!.dir,
+          seasonIdOf(season): s.installs[season]!.report!.dir,
       },
       'game': game == mcsmPath('converted/game') ? null : game,
     });
@@ -300,10 +306,10 @@ final class SetupController extends ChangeNotifier {
           only == null
               ? s
               : s.copyWith(
-                  female: false,
-                  seasons: only.startsWith('ep1')
-                      ? SetupSeasons.one
-                      : SetupSeasons.two,
+                  options: const {},
+                  seasons: SetupSeasons.only(
+                    episodePlace(only.split(',').first).season,
+                  ),
                 ),
           game,
         ),
@@ -383,7 +389,7 @@ final class SetupController extends ChangeNotifier {
         b.state != ConvertState.stopped) {
       return;
     }
-    busyOverlays.remove('s$n');
+    busyOverlays.remove(seasonIdOf(n));
     balancing.value = null;
     folderChanged.value++;
   }
@@ -536,7 +542,7 @@ final class SetupController extends ChangeNotifier {
   Future<void> runChecks() async {
     final game = gameDir();
     final seasons = [
-      for (final s in const [1, 2])
+      for (final s in declaredSeasons())
         if (episodeOverlays(game, s).isNotEmpty) s,
     ];
     final full = _state.checks[ReadyCheck.full];
@@ -691,27 +697,33 @@ final class SetupController extends ChangeNotifier {
     _paceMinutes = (j['paceMinutes'] as num?)?.toDouble() ?? 0;
     _paceBase = (j['paceBase'] as num?)?.toDouble() ?? 0;
     final states = (j['episodes'] as Map?)?.cast<String, Object?>() ?? {};
-    final female = j['female'] as bool? ?? _state.female;
+    // A record of 0.3 keeps `female`, a later one the options.
+    final options = switch (j) {
+      {'options': final List l} => {for (final o in l) '$o'},
+      {'female': false} => <String>{},
+      {'female': true} => defaultSetupOptions(),
+      _ => _state.chosenOptions,
+    };
     final game = gameFolderIn(j['folder'] as String? ?? _state.folder);
     // A season is balanced once its episodes are done and the game folder
     // has no balance of it waiting.
     final balances = {
-      for (final season in const [1, 2])
-        if (states.keys.any((e) => e.startsWith('ep$season')))
+      for (final season in declaredSeasons())
+        if (states.keys.any((e) => episodePlace(e).season == season))
           season:
               states.entries
-                      .where((e) => e.key.startsWith('ep$season'))
+                      .where((e) => episodePlace(e.key).season == season)
                       .every((e) => e.value == 'done') &&
-                  !seasonUnbalanced(SliceOverlays.metadataOf('$game/s$season'))
+                  !seasonUnbalanced(
+                    SliceOverlays.metadataOf('$game/${seasonIdOf(season)}'),
+                  )
               ? SetupPart.made
               : const SetupPart(),
     };
     final restored = _state.copyWith(
       folder: j['folder'] as String? ?? _state.folder,
-      seasons: SetupSeasons.values
-          .where((v) => v.name == j['seasons'])
-          .firstOrNull,
-      female: female,
+      seasons: SetupSeasons.byName(j['seasons']),
+      options: options,
       tasks: (j['tasks'] as num?)?.toInt(),
       conversion: SetupConversion(
         sounds: ConvertState.done,
@@ -720,14 +732,16 @@ final class SetupController extends ChangeNotifier {
           for (final MapEntry(:key, :value) in states.entries)
             SetupEpisode(
               key,
-              male: value == 'done' || value == 'playable'
+              base: value == 'done' || value == 'playable'
                   ? SetupPart.made
                   : const SetupPart(),
-              female: !female
-                  ? null
-                  : value == 'done'
-                  ? SetupPart.made
-                  : const SetupPart(),
+              options: {
+                for (final o in setupOptions())
+                  if (options.contains(o.option))
+                    o.option: value == 'done'
+                        ? SetupPart.made
+                        : const SetupPart(),
+              },
             ),
         ],
       ),
@@ -737,8 +751,8 @@ final class SetupController extends ChangeNotifier {
     state = restored;
     final installs = (j['installs'] as Map?)?.cast<String, Object?>() ?? {};
     for (final MapEntry(:key, :value) in installs.entries) {
-      if (value is String) {
-        await chooseInstall(int.parse(key.substring(1)), value);
+      if (value is String && seasonOfId(key) != 0) {
+        await chooseInstall(seasonOfId(key), value);
       }
     }
     tab = 2;
@@ -746,7 +760,12 @@ final class SetupController extends ChangeNotifier {
     return true;
   }
 
-  void setFemale(bool v) => state = _state.copyWith(female: v);
+  /// Makes the overlays of the option [option] in the conversion, or not.
+  void setOption(String option, bool on) => state = _state.copyWith(
+    options: on
+        ? {..._state.chosenOptions, option}
+        : ({..._state.chosenOptions}..remove(option)),
+  );
   void setTasks(int n) => state = _state.copyWith(tasks: n);
 }
 

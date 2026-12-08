@@ -147,11 +147,11 @@ void main() {
           _row<UiSettingInfo>(folderRows(s, _actions()), 'need').value;
       String peak(SetupState s) =>
           _row<UiSettingInfo>(folderRows(s, _actions()), 'peak').value;
-      final male = found.copyWith(female: false);
+      final male = found.copyWith(options: const {});
       expect((need(male), peak(male)), ('17 GB', '35 GB'));
-      final one = found.copyWith(seasons: SetupSeasons.one);
+      final one = found.copyWith(seasons: SetupSeasons.only(1));
       expect((need(one), peak(one)), ('12 GB', '29 GB'));
-      final two = found.copyWith(seasons: SetupSeasons.two);
+      final two = found.copyWith(seasons: SetupSeasons.only(2));
       expect((need(two), peak(two)), ('10 GB', '35 GB'));
       // One task stages a new season's loose first episode; four stage four
       // S2 episodes at once.
@@ -213,7 +213,7 @@ void main() {
 
     test('before the start the chosen seasons wait', () {
       final rows = conversionRows(
-        found.copyWith(seasons: SetupSeasons.two),
+        found.copyWith(seasons: SetupSeasons.only(2)),
         _actions(),
       );
       expect(

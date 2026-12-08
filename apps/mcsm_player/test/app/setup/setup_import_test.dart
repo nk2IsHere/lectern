@@ -5,7 +5,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/setup/setup_controller.dart';
 import 'package:mcsm_player/src/app/setup/setup_data.dart';
 import 'package:mcsm_player/src/app/setup/setup_estimate.dart'
-    show overlayBytes;
+    show episodeBytesOf;
 import 'package:mcsm_player/src/app/setup/setup_import.dart';
 import 'package:mcsm_player/src/app/setup/setup_progress.dart';
 
@@ -43,10 +43,7 @@ void main() {
     expect(plan.kept, ['ep201']);
     expect(plan.seasons, isEmpty);
     // Each rebuilt overlay counts at least an S2 episode before a balance.
-    expect(
-      plan.bytes,
-      greaterThanOrEqualTo(3 * (overlayBytes[2]!.male ~/ episodeCountOf(2))),
-    );
+    expect(plan.bytes, greaterThanOrEqualTo(3 * episodeBytesOf(2)));
     final empty = planImport('${tmp.path}/new', [usb]);
     expect(empty.seasons.map((s) => s.name), ['s2']);
     expect(empty.overlays, hasLength(4));

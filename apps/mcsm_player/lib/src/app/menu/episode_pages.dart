@@ -4,10 +4,11 @@
 // list shows an episode's playthroughs [SRC Menu_Episodes.lua,
 // UI_CarouselElementEpisode.lua of S2].
 import 'package:mcsm_paths/mcsm_paths.dart'
-    show DeclaredOption, OverlayFit, OverlayProblem, gameDeclarations;
+    show OverlayFit, OverlayProblem, gameDeclarations;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../developer_options.dart';
+import '../setup/setup_declared.dart' show optionWords;
 import 'conversion_status.dart' show pendingCards;
 import 'episode_art.dart';
 import 'game_catalog.dart';
@@ -31,11 +32,6 @@ const _seasonOneColour = '#f2a33a';
 
 /// The declared label of the season numbered [n], such as Season One.
 String seasonTitle(int n) => gameDeclarations().seasonAt(n)?.label ?? '';
-
-/// The option's label for the middle of a sentence, "female Jesse" for
-/// Female Jesse.
-String optionWords(DeclaredOption o) =>
-    '${o.label[0].toLowerCase()}${o.label.substring(1)}';
 
 /// The part of the game folder [name] in words: `s2` is Season Two and
 /// `ep201_female` is Season Two, Episode 1 with the female Jesse, by their

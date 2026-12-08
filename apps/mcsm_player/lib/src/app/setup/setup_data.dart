@@ -2,8 +2,11 @@
 // folder's choices, the conversion and the checks of the made folder. The
 // pages of the setup and Settings, Game draw from it.
 import 'package:flutter/foundation.dart';
-import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:mcsm_setup/mcsm_setup.dart';
+
+import 'setup_declared.dart';
+
+export 'setup_declared.dart';
 
 /// A season's install as the Games tab shows it. [report] holds the checks
 /// of the install in use and [found] every install of the season that the
@@ -24,62 +27,69 @@ final class SetupInstall {
   bool get usable => report?.usable ?? false;
 }
 
-/// The episodes of season [season] (1, 2).
-int episodeCountOf(int season) =>
-    gameDeclarations().episodesOf('s$season').length;
-
-/// The minutes that one run of the tool takes for an overlay of each
-/// season, for the male and the female Jesse, the means of a first
-/// conversion of both seasons with 4 Parallel Tasks on the workstation's
-/// Ryzen 7 5800X of 16 threads [player, "Space and time estimates"]. The
-/// new seasons' first episodes are not in the means. A female Jesse's
-/// overlay takes most of its textures from its episode's.
-const overlayMinutes = {
-  1: (male: 4.6, female: 4.1),
-  2: (male: 21.2, female: 14.1),
-};
-
-/// The minutes of each new season's first episode, made side by side with
-/// the other season's with half the processors each, in the same
-/// conversion.
-const firstMinutes = {1: 4.8, 2: 12.6};
-
-/// The minutes of an overlay of [season], of its first episode that makes
-/// the season with [first] and of the female Jesse with [female].
-double overlayMinutesOf(int season, {bool first = false, bool female = false}) {
-  if (first) return firstMinutes[season]!;
-  final m = overlayMinutes[season]!;
-  return female ? m.female : m.male;
+/// The minutes that one run of the tool takes for an overlay of [season]
+/// ([overlayMinutes] of `estimates.yml`), of its first episode that makes
+/// the season with [first] and of the overlay of [option] with an option.
+double overlayMinutesOf(int season, {bool first = false, String? option}) {
+  if (first) return seasonEstimate(season).firstMinutes!;
+  return optionEstimate(season, option).overlayMinutes!;
 }
 
-/// The minutes of each season's balance once its episodes are made, for
-/// the male Jesse alone and for both Jesses, the episodes' records that it
-/// cooks again included, on the workstation's hard disk [player, "Space and
-/// time estimates"]. Both Jesses' are from the first conversion that the tests
-/// replay, S1's beside S2's runs. The male Jesse's are the earlier balances
-/// of the male Jesse alone scaled by the same change.
-const balanceMinutes = {
-  1: (male: 12.7, female: 18.6),
-  2: (male: 3.2, female: 7.6),
-};
-
-/// The minutes of [season]'s balance with or without [female] Jesse.
-double balanceMinutesOf(int season, {required bool female}) {
-  final m = balanceMinutes[season]!;
-  return female ? m.female : m.male;
-}
+/// The minutes of [season]'s balance with the overlays of the options
+/// [options] made beside the episodes' own.
+double balanceMinutesOf(int season, {Iterable<String> options = const []}) =>
+    optionEstimate(season, options.lastOrNull).balanceMinutes!;
 
 /// The seasons that the conversion makes.
-enum SetupSeasons {
-  both('Both'),
-  one('One'),
-  two('Two');
+@immutable
+final class SetupSeasons {
+  const SetupSeasons._(this.season);
 
-  const SetupSeasons(this.label);
+  /// Every declared season.
+  static const all = SetupSeasons._(0);
 
-  final String label;
+  /// The declared season [season] alone.
+  factory SetupSeasons.only(int season) => SetupSeasons._(season);
 
-  bool has(int season) => this == both || index == season;
+  /// The season by its place, 0 for every season.
+  final int season;
+
+  /// The choices of the setup: every season, then each season alone.
+  static List<SetupSeasons> get values => [
+    all,
+    for (final s in declaredSeasons()) SetupSeasons._(s),
+  ];
+
+  /// The choice's place in [values].
+  int get index => season;
+
+  /// The choice in words: Both or All, else the last word of the season's
+  /// label, such as One for Season One.
+  String get label => season == 0
+      ? (declaredSeasons().length == 2 ? 'Both' : 'All')
+      : seasonName(season).split(' ').last;
+
+  /// The choice as the setup's record keeps it: `both` or the season's id.
+  String get name => season == 0 ? 'both' : seasonIdOf(season);
+
+  /// The choice that the record [name] keeps, or null. The records of 0.3
+  /// keep the first and the second season as `one` and `two`.
+  static SetupSeasons? byName(Object? name) => switch (name) {
+    'both' => all,
+    'one' => const SetupSeasons._(1),
+    'two' => const SetupSeasons._(2),
+    final String id when seasonOfId(id) != 0 => SetupSeasons._(seasonOfId(id)),
+    _ => null,
+  };
+
+  bool has(int s) => season == 0 || season == s;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SetupSeasons && other.season == season;
+
+  @override
+  int get hashCode => season.hashCode;
 }
 
 /// The state of an episode, or of the menu's sounds, in the conversion.
@@ -88,7 +98,7 @@ enum ConvertState { waiting, converting, done, stopped }
 /// The steps of an overlay's conversion in their order.
 enum ConvertStep { read, story, graphics, saved }
 
-/// One Jesse's overlay of an episode in the conversion, such as `ep201` or
+/// One overlay of an episode in the conversion, such as `ep201` or
 /// `ep201_female`, with its state, the step in work and the overlay's part
 /// done.
 @immutable
@@ -131,34 +141,34 @@ final class SetupPart {
 }
 
 /// An episode of the conversion with its overlay, such as `ep201`, the part
-/// of its male Jesse, which is the episode's own overlay, and the part of its
-/// female Jesse, null without female Jesse.
+/// of the episode's own overlay and the parts of the overlays of the
+/// options that the conversion makes beside it, by option.
 @immutable
 final class SetupEpisode {
   const SetupEpisode(
     this.overlay, {
-    this.male = const SetupPart(),
-    this.female,
+    this.base = const SetupPart(),
+    this.options = const {},
     this.message,
   });
 
-  /// An episode whose overlays are all made.
-  const SetupEpisode.made(this.overlay, {bool female = false})
-    : male = SetupPart.made,
-      female = female ? SetupPart.made : null,
+  /// An episode whose overlays are all made, those of [options] included.
+  SetupEpisode.made(this.overlay, {Iterable<String> options = const []})
+    : base = SetupPart.made,
+      options = {for (final o in options) o: SetupPart.made},
       message = null;
 
   final String overlay;
-  final SetupPart male;
-  final SetupPart? female;
+  final SetupPart base;
+  final Map<String, SetupPart> options;
 
   /// The plain words of a stop, with the fix.
   final String? message;
 
-  /// The parts of the episode, its male Jesse's first.
-  List<SetupPart> get parts => [male, ?female];
+  /// The parts of the episode, its own overlay's first.
+  List<SetupPart> get parts => [base, ...options.values];
 
-  /// The state of the whole episode, done once each Jesse's overlay is
+  /// The state of the whole episode, done once each of its overlays is
   /// made, converting while one of them is in work.
   ConvertState get state {
     final p = parts;
@@ -172,8 +182,7 @@ final class SetupEpisode {
     return ConvertState.waiting;
   }
 
-  /// The part in work or stopped, the male Jesse's before the female
-  /// Jesse's.
+  /// The part in work or stopped, the episode's own before its options'.
   SetupPart? get active => parts
       .where(
         (x) =>
@@ -182,26 +191,28 @@ final class SetupEpisode {
       )
       .firstOrNull;
 
-  /// The episode's overlay is made, while its female Jesse's may still
-  /// wait or convert.
-  bool get playable => male.isDone;
+  /// The episode's own overlay is made, while its options' may still wait
+  /// or convert.
+  bool get playable => base.isDone;
 
-  /// The part of the episode done, from 0 to 1. Each Jesse's overlay weighs
-  /// the same.
-  double get progress =>
-      female == null ? male.progress : (male.progress + female!.progress) / 2;
+  /// The part of the episode done, from 0 to 1. Each overlay weighs the
+  /// same.
+  double get progress {
+    final p = parts;
+    return p.fold(0.0, (a, x) => a + x.progress) / p.length;
+  }
 
-  int get season => int.parse(overlay.substring(2, 3));
-  int get number => int.parse(overlay.substring(3));
+  int get season => episodePlace(overlay).season;
+  int get number => episodePlace(overlay).number;
 
   SetupEpisode copyWith({
-    SetupPart? male,
-    SetupPart? female,
+    SetupPart? base,
+    Map<String, SetupPart>? options,
     String? message,
   }) => SetupEpisode(
     overlay,
-    male: male ?? this.male,
-    female: female ?? this.female,
+    base: base ?? this.base,
+    options: options ?? this.options,
     message: message ?? this.message,
   );
 }
@@ -269,14 +280,15 @@ final class SetupConversion {
   double minutes({bool done = false}) {
     var all = 0.0;
     for (final e in episodes) {
-      final w =
-          overlayMinutesOf(e.season, first: e.number == 1) +
-          (e.female == null ? 0 : overlayMinutesOf(e.season, female: true));
+      var w = overlayMinutesOf(e.season, first: e.number == 1);
+      for (final o in e.options.keys) {
+        w += overlayMinutesOf(e.season, option: o);
+      }
       all += done ? w * e.progress : w;
     }
-    final female = episodes.any((e) => e.female != null);
+    final made = madeOptions;
     for (final MapEntry(:key, :value) in balances.entries) {
-      final w = balanceMinutesOf(key, female: female);
+      final w = balanceMinutesOf(key, options: made);
       all += done ? w * value.progress : w;
     }
     return all;
@@ -303,11 +315,18 @@ final class SetupConversion {
 
   /// The seasons whose first episode is done, which the menu plays.
   List<int> get playable => [
-    for (final s in const [1, 2])
+    for (final s in declaredSeasons())
       if (episodes.any((e) => e.season == s && e.number == 1 && e.playable)) s,
   ];
 
-  /// The overlays made, the female Jesse's included.
+  /// The options whose overlays the conversion makes beside the episodes'
+  /// own, in the order of the declarations.
+  List<String> get madeOptions => [
+    for (final o in setupOptions())
+      if (episodes.any((e) => e.options.containsKey(o.option))) o.option,
+  ];
+
+  /// The overlays made, the options' included.
   int get made => [
     for (final e in episodes)
       for (final p in e.parts)
@@ -321,18 +340,49 @@ final class SetupConversion {
       balances.values.every((b) => b.isDone);
 }
 
-/// The checks of the made folder on the Ready tab, in their order.
-enum ReadyCheck {
-  seasonOne('Season One opens'),
-  seasonTwo('Season Two opens'),
-  current('The files are up to date'),
-  format('Fits this version of Lectern'),
-  firstScenes('The first scenes play'),
-  full('Full Check of every file');
+/// A check of the made folder on the Ready tab: a season opens, then the
+/// checks of the whole folder.
+@immutable
+final class ReadyCheck {
+  const ReadyCheck._(this.id, this._label, {this.season = 0});
 
-  const ReadyCheck(this.label);
+  /// The episodes of the season [season] open.
+  factory ReadyCheck.season(int season) => ReadyCheck._(
+    seasonIdOf(season),
+    '${seasonName(season)} opens',
+    season: season,
+  );
 
-  final String label;
+  static const current = ReadyCheck._('current', 'The files are up to date');
+  static const format = ReadyCheck._('format', 'Fits this version of Lectern');
+  static const firstScenes = ReadyCheck._(
+    'firstScenes',
+    'The first scenes play',
+  );
+  static const full = ReadyCheck._('full', 'Full Check of every file');
+
+  /// The checks in their order: each declared season's, then the others.
+  static List<ReadyCheck> get values => [
+    for (final s in declaredSeasons()) ReadyCheck.season(s),
+    current,
+    format,
+    firstScenes,
+    full,
+  ];
+
+  final String id;
+  final String _label;
+
+  /// The season that the check opens, 0 for a check of the whole folder.
+  final int season;
+
+  String get label => _label;
+
+  @override
+  bool operator ==(Object other) => other is ReadyCheck && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 /// The setup's whole state.
@@ -343,8 +393,8 @@ final class SetupState {
     this.searching = false,
     this.folder = '',
     this.freeBytes,
-    this.seasons = SetupSeasons.both,
-    this.female = true,
+    this.seasons = SetupSeasons.all,
+    this.options,
     this.tasks = 0,
     this.cores = 0,
     this.freeMemoryGb = 0,
@@ -365,7 +415,13 @@ final class SetupState {
   final int? freeBytes;
 
   final SetupSeasons seasons;
-  final bool female;
+
+  /// The options whose overlays the conversion makes beside each episode's
+  /// own ([setupOptions]), by default those of [defaultSetupOptions].
+  final Set<String>? options;
+
+  /// [options], or the default ones.
+  Set<String> get chosenOptions => options ?? defaultSetupOptions();
 
   /// The parallel tasks, 0 for Auto, with the cores and the free memory
   /// that Auto is taken from.
@@ -384,7 +440,7 @@ final class SetupState {
 
   /// The seasons whose install the slicer can use.
   List<int> get usable => [
-    for (final s in const [1, 2])
+    for (final s in declaredSeasons())
       if (installs[s]?.usable ?? false) s,
   ];
 
@@ -413,7 +469,7 @@ final class SetupState {
     String? folder,
     int? freeBytes,
     SetupSeasons? seasons,
-    bool? female,
+    Set<String>? options,
     int? tasks,
     int? cores,
     int? freeMemoryGb,
@@ -427,7 +483,7 @@ final class SetupState {
     folder: folder ?? this.folder,
     freeBytes: freeBytes ?? this.freeBytes,
     seasons: seasons ?? this.seasons,
-    female: female ?? this.female,
+    options: options ?? this.options,
     tasks: tasks ?? this.tasks,
     cores: cores ?? this.cores,
     freeMemoryGb: freeMemoryGb ?? this.freeMemoryGb,

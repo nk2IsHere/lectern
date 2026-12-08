@@ -25,11 +25,11 @@ void main() {
         linesUntil('first_conversion', 'progress: cook ep101 graphics 45/90'),
       );
       var ep = p.episodes['ep101']!;
-      expect(ep.male.state, ConvertState.converting);
-      expect(ep.male.step, ConvertStep.graphics);
-      expect((ep.male.done, ep.male.total), (45, 90));
+      expect(ep.base.state, ConvertState.converting);
+      expect(ep.base.step, ConvertStep.graphics);
+      expect((ep.base.done, ep.base.total), (45, 90));
       expect(
-        ep.male.progress,
+        ep.base.progress,
         closeTo(
           stepStart[ConvertStep.graphics]! +
               (stepEnd(ConvertStep.graphics) -
@@ -39,24 +39,24 @@ void main() {
           1e-9,
         ),
       );
-      expect(ep.female!.state, ConvertState.waiting);
+      expect(ep.options['female']!.state, ConvertState.waiting);
       expect(p.working, {'ep101'});
 
       takeAll(
         linesUntil('first_conversion', 'progress: 1/28 s1 packing'),
         into: p,
       );
-      expect(p.episodes['ep101']!.male.step, ConvertStep.saved);
+      expect(p.episodes['ep101']!.base.step, ConvertStep.saved);
 
       takeAll(toolLines('first_conversion'), into: p);
       ep = p.episodes['ep101']!;
-      expect(ep.male.isDone, isTrue);
+      expect(ep.base.isDone, isTrue);
       expect(ep.playable, isTrue);
-      expect(ep.female!.state, ConvertState.waiting);
+      expect(ep.options['female']!.state, ConvertState.waiting);
       expect(ep.state, ConvertState.waiting);
       final s2 = p.episodes['ep201']!;
-      expect(s2.male.state, ConvertState.converting);
-      expect(s2.male.step, ConvertStep.read);
+      expect(s2.base.state, ConvertState.converting);
+      expect(s2.base.step, ConvertStep.read);
       expect(p.working, {'ep201'});
       expect(p.current, 'ep201');
       expect(p.finished, isFalse);
@@ -84,7 +84,7 @@ void main() {
       );
       final ep = _info(s, 'ep101');
       expect(ep.value, 'Male Jesse done, female waiting');
-      expect(ep.description, femaleLaterText);
+      expect(ep.description, laterText([setupOption('female')]));
       expect(_info(s, 'ep201').value, 'Converting 0 %');
       for (final r in conversionRows(s, _actions).whereType<UiSettingInfo>()) {
         expect('${r.value} ${r.description}', isNot(contains('Checking')));
@@ -110,8 +110,8 @@ void main() {
       final working = [
         for (final e in p.episodes)
           for (final (o, part) in [
-            (e.overlay, e.male),
-            ('${e.overlay}_female', e.female!),
+            (e.overlay, e.base),
+            ('${e.overlay}_female', e.options['female']!),
           ])
             if (part.state == ConvertState.converting) o,
       ];
@@ -134,8 +134,8 @@ void main() {
       expect(p.episodes['ep101']!.state, ConvertState.done);
       expect(p.episodes['ep102']!.state, ConvertState.done);
       final ep103 = p.episodes['ep103']!;
-      expect(ep103.male.isDone, isTrue);
-      expect(ep103.female!.state, ConvertState.stopped);
+      expect(ep103.base.isDone, isTrue);
+      expect(ep103.options['female']!.state, ConvertState.stopped);
       expect(ep103.state, ConvertState.stopped);
       expect(ep103.message, startsWith('Episode 3 stopped.'));
       // A child's own end is forwarded under its name and ends nothing.
@@ -149,19 +149,22 @@ void main() {
       expect(p.episodes['ep102']!.state, ConvertState.done);
       // Continue starts a new run: the stopped overlay waits again.
       p.begin();
-      expect(p.episodes['ep103']!.female!.state, ConvertState.waiting);
-      expect(p.episodes['ep103']!.male.isDone, isTrue);
+      expect(
+        p.episodes['ep103']!.options['female']!.state,
+        ConvertState.waiting,
+      );
+      expect(p.episodes['ep103']!.base.isDone, isTrue);
     });
 
     test('a season without female Jesse has one part an episode', () {
-      final p = ToolProgress(const ['ep101', 'ep102'], female: false);
+      final p = ToolProgress(const ['ep101', 'ep102']);
       for (final l in linesUntil('first_conversion', 'ep101: made at')) {
         p.take(l);
       }
       expect(p.episodes['ep101']!.state, ConvertState.done);
-      expect(p.episodes['ep101']!.female, isNull);
+      expect(p.episodes['ep101']!.options['female'], isNull);
       p.take('progress: 2/2 ep102 taking the staged slice');
-      expect(p.episodes['ep102']!.male.step, ConvertStep.saved);
+      expect(p.episodes['ep102']!.base.step, ConvertStep.saved);
       p.take('game: up to date at 5fdaac36');
       expect(p.finished, isTrue);
       expect(
@@ -171,11 +174,12 @@ void main() {
     });
 
     test('the lines of a migration in a conversion move no made episode', () {
-      final p = ToolProgress(const ['ep201', 'ep202'], female: true)
-        ..take('ep201: made at 5fdaac36')
-        ..take('ep201_female: made at 5fdaac36')
-        ..take('ep202: made at 5fdaac36')
-        ..take('ep202_female: made at 5fdaac36');
+      final p =
+          ToolProgress(const ['ep201', 'ep202'], options: const ['female'])
+            ..take('ep201: made at 5fdaac36')
+            ..take('ep201_female: made at 5fdaac36')
+            ..take('ep202: made at 5fdaac36')
+            ..take('ep202_female: made at 5fdaac36');
       for (final l in toolLines('migration')) {
         if (!l.startsWith('game: ')) p.take(l);
       }

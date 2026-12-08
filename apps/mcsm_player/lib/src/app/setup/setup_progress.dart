@@ -3,13 +3,6 @@
 import 'setup_data.dart';
 import 'setup_texts.dart';
 
-/// The episodes of [seasons] in the order that the tool makes them.
-List<String> plannedEpisodes(List<int> seasons) => [
-  for (final s in seasons)
-    for (var n = 1; n <= (s == 1 ? 8 : 5); n++)
-      'ep$s${n.toString().padLeft(2, '0')}',
-];
-
 /// The part of an overlay that each step starts at, from 0 to 1. In the
 /// workstation's first conversion that the tests replay the slicing took
 /// 59 % of S1's overlays and 85 % of S2's [player, "The conversion"]. A
@@ -58,8 +51,8 @@ abstract interface class ToolLines {
 }
 
 /// The conversion as the lines of `mcsm game update` tell it. Each
-/// episode's row stands for its overlay and, with [female], its female
-/// Jesse's overlay. A run of several overlays at once
+/// episode's row stands for its overlay and the overlays of its [options],
+/// such as its female Jesse's. A run of several overlays at once
 /// (`tools/mcsm/lib/src/game/game_jobs.dart`) forwards each child's lines
 /// with the parent's count. Every overlay with a step line since its
 /// start is in work until its `made at` line. Each season of [balances] is
@@ -68,17 +61,22 @@ abstract interface class ToolLines {
 final class ToolProgress implements ToolLines {
   ToolProgress(
     List<String> episodes, {
-    required this.female,
+    this.options = const [],
     List<int> balances = const [],
     DateTime Function()? now,
   }) : episodes = {
          for (final e in episodes)
-           e: SetupEpisode(e, female: female ? const SetupPart() : null),
+           e: SetupEpisode(
+             e,
+             options: {for (final o in options) o: const SetupPart()},
+           ),
        },
        balances = {for (final s in balances) s: const SetupPart()},
        _now = now ?? DateTime.now;
 
-  final bool female;
+  /// The options whose overlays the conversion makes beside each
+  /// episode's own.
+  final List<String> options;
   final Map<String, SetupEpisode> episodes;
   final DateTime Function() _now;
 
@@ -111,12 +109,18 @@ final class ToolProgress implements ToolLines {
   static final _failed = RegExp(r'^(\S+): the slice or its cook failed');
   static final _sounds = RegExp(r'^progress: setup sounds (\d+)');
   static final _count = RegExp(r'^graphics (\d+)/(\d+)$');
-  static final _season = RegExp(r'^s[12]$');
   static final _balancing = RegExp(
-    r'^progress: \d+/\d+ s([12]) balancing(?: (\w+)(?: (\d+)/(\d+))?)?$',
+    r'^progress: \d+/\d+ (\S+) balancing(?: (\w+)(?: (\d+)/(\d+))?)?$',
   );
-  static final _balanced = RegExp(r'^s([12]): balanced$');
-  static final _balanceStopped = RegExp(r'^s([12]): the balance stopped');
+  static final _balanced = RegExp(r'^(\S+): balanced$');
+  static final _balanceStopped = RegExp(r'^(\S+): the balance stopped');
+
+  /// The season of the overlay [name] that is a declared season's, else
+  /// null.
+  static int? _seasonOf(String name) => switch (seasonOfId(name)) {
+    0 => null,
+    final s => s,
+  };
 
   /// Starts a new run of the tool. The parts that were in work or stopped
   /// wait again.
@@ -127,8 +131,11 @@ final class ToolProgress implements ToolLines {
       SetupPart reset(SetupPart p) => p.isDone ? p : const SetupPart();
       episodes[key] = SetupEpisode(
         key,
-        male: reset(value.male),
-        female: value.female == null ? null : reset(value.female!),
+        base: reset(value.base),
+        options: {
+          for (final MapEntry(:key, :value) in value.options.entries)
+            key: reset(value),
+        },
       );
     }
     for (final MapEntry(:key, :value) in balances.entries) {
@@ -139,7 +146,8 @@ final class ToolProgress implements ToolLines {
   /// Takes a line of a season's balance. Returns null for another line.
   bool? _balance(String line) {
     if (_balancing.firstMatch(line) case final m?) {
-      final season = int.parse(m[1]!);
+      final season = _seasonOf(m[1]!);
+      if (season == null) return null;
       final was = balances[season];
       if (was == null || was.isDone) return false;
       final step = m[2] ?? 'reading';
@@ -148,7 +156,7 @@ final class ToolProgress implements ToolLines {
         final end = balanceStepStart['checking']!;
         at += (end - at) * int.parse(m[3]!) / int.parse(m[4]!);
       }
-      current = 's$season';
+      current = m[1]!;
       balances[season] = SetupPart(
         state: ConvertState.converting,
         progress: at,
@@ -156,12 +164,14 @@ final class ToolProgress implements ToolLines {
       );
       return true;
     }
-    if (_balanced.firstMatch(line) case final m?) {
-      balances[int.parse(m[1]!)] = SetupPart.made;
+    if (_balanced.firstMatch(line) case final m?
+        when _seasonOf(m[1]!) != null) {
+      balances[_seasonOf(m[1]!)!] = SetupPart.made;
       return true;
     }
-    if (_balanceStopped.firstMatch(line) case final m?) {
-      final season = int.parse(m[1]!);
+    if (_balanceStopped.firstMatch(line) case final m?
+        when _seasonOf(m[1]!) != null) {
+      final season = _seasonOf(m[1]!)!;
       final was = balances[season] ?? const SetupPart();
       balances[season] = SetupPart(
         state: ConvertState.stopped,
@@ -189,7 +199,7 @@ final class ToolProgress implements ToolLines {
       finished = true;
       working.clear();
       for (final k in episodes.keys) {
-        episodes[k] = SetupEpisode.made(k, female: female);
+        episodes[k] = SetupEpisode.made(k, options: options);
       }
       for (final k in balances.keys) {
         balances[k] = SetupPart.made;
@@ -201,12 +211,13 @@ final class ToolProgress implements ToolLines {
       if (_partOf(m[1]!)?.begun case final b?) {
         // An episode's own overlay of number 1 makes its season.
         final o = m[1]!;
+        final option = setupOverlayOf(o)?.option;
         madeTimes.add((
           minutes: _now().difference(b).inMilliseconds / 60000,
           base: overlayMinutesOf(
-            int.parse(o.substring(2, 3)),
-            first: _numberOf(o) == 1 && !o.endsWith('_female'),
-            female: o.endsWith('_female'),
+            episodePlace(o).season,
+            first: _numberOf(o) == 1 && option == null,
+            option: option,
           ),
         ));
       }
@@ -244,12 +255,13 @@ final class ToolProgress implements ToolLines {
     if (step == null) return false;
     // A season is put in place and packed with the first episode that
     // makes it.
-    final overlays = _season.hasMatch(m[1]!)
-        ? [
-            for (final o in working)
-              if (o.startsWith('ep${m[1]!.substring(1)}')) o,
-          ]
-        : [m[1]!];
+    final overlays = switch (_seasonOf(m[1]!)) {
+      final s? => [
+        for (final o in working)
+          if (episodePlace(o).season == s) o,
+      ],
+      null => [m[1]!],
+    };
     var changed = false;
     for (final overlay in overlays) {
       final part = _partOf(overlay);
@@ -290,8 +302,9 @@ final class ToolProgress implements ToolLines {
 
   /// The part of [overlay], null for an overlay that is not an episode's.
   SetupPart? _partOf(String overlay) {
-    final e = episodes[_episodeOf(overlay)];
-    return overlay.endsWith('_female') ? e?.female : e?.male;
+    final at = setupOverlayOf(overlay);
+    final e = at == null ? null : episodes[at.episode];
+    return at?.option == null ? e?.base : e?.options[at!.option];
   }
 
   /// Gives [overlay]'s part the result of [to]. A part that is not in work
@@ -301,26 +314,22 @@ final class ToolProgress implements ToolLines {
     SetupPart Function(SetupPart) to, {
     String? message,
   }) {
-    final e = episodes[_episodeOf(overlay)];
+    final at = setupOverlayOf(overlay);
+    final e = at == null ? null : episodes[at.episode];
     final was = _partOf(overlay);
     if (e == null || was == null) return false;
     final now = to(was);
     if (now.state != ConvertState.converting) working.remove(overlay);
     episodes[e.overlay] = SetupEpisode(
       e.overlay,
-      male: overlay.endsWith('_female') ? e.male : now,
-      female: overlay.endsWith('_female') ? now : e.female,
+      base: at!.option == null ? now : e.base,
+      options: at.option == null ? e.options : {...e.options, at.option!: now},
       message: message ?? e.message,
     );
     return true;
   }
 
-  static String _episodeOf(String overlay) => overlay.endsWith('_female')
-      ? overlay.substring(0, overlay.length - '_female'.length)
-      : overlay;
-
-  static int _numberOf(String overlay) =>
-      int.tryParse(overlay.length >= 5 ? overlay.substring(3, 5) : '') ?? 0;
+  static int _numberOf(String overlay) => episodePlace(overlay).number;
 
   @override
   void stop(String message) {
@@ -332,15 +341,16 @@ final class ToolProgress implements ToolLines {
       );
     }
     // A stop of a balance alone leaves the episodes as they are.
-    if (working.isEmpty && current != null && _season.hasMatch(current!)) {
+    if (working.isEmpty && current != null && _seasonOf(current!) != null) {
       return;
     }
     final stopped = {
       ...working,
       for (final e in episodes.values)
         for (final (o, p) in [
-          (e.overlay, e.male),
-          if (e.female case final f?) ('${e.overlay}_female', f),
+          (e.overlay, e.base),
+          for (final MapEntry(:key, :value) in e.options.entries)
+            (setupOverlay(e.overlay, key), value),
         ])
           if (p.state == ConvertState.stopped) o,
     };
@@ -376,7 +386,7 @@ StopKind stopKindOf(int code, List<String> lines) {
       code == 137) {
     return StopKind.memory;
   }
-  if (RegExp(r'gives .+, which holds no s[12] install').hasMatch(text)) {
+  if (RegExp(r'gives .+, which holds no \S+ install').hasMatch(text)) {
     return StopKind.installMoved;
   }
   if (RegExp(
@@ -404,7 +414,7 @@ final _error = RegExp(
 /// with what the player does next. [freeNeeded] is the space to free on
 /// [disk] for a full disk. [error] is the tool's last error line for a stop
 /// of another kind.
-/// [episode] may also be a season's overlay, `s1` or `s2`, whose balance
+/// [episode] may also be a season's overlay, such as `s1`, whose balance
 /// stopped.
 String stopMessage(
   StopKind kind,
@@ -414,11 +424,11 @@ String stopMessage(
   String reason = '',
   String? error,
 }) {
-  final balance = RegExp(r'^s[12]$').hasMatch(episode);
-  final season = int.parse(episode.substring(balance ? 1 : 2)[0]);
+  final balance = seasonOfId(episode) != 0;
+  final season = balance ? seasonOfId(episode) : episodePlace(episode).season;
   final what = balance
       ? 'The balance of ${seasonName(season)}'
-      : 'Episode ${int.parse(episode.substring(3, 5))}';
+      : 'Episode ${episodePlace(episode).number}';
   return switch (kind) {
     StopKind.diskFull =>
       '$what stopped. The disk is full. Free ${gb(freeNeeded)} on '

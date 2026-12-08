@@ -2,7 +2,8 @@
 // the time that it has left. Both follow the order of `mcsm game update`
 // (`GameUpdateCommand`, `runEach`). One run of the tool makes a new
 // season from its first episode, and one run per episode makes the
-// episode's overlay and then its female Jesse's. With one Parallel Task
+// episode's overlay and then the overlays of its options, such as the
+// female Jesse's. With one Parallel Task
 // the new seasons come first and then the episodes. With more, as many runs
 // go at once as the Parallel Tasks: the new seasons' runs first, and each
 // season's other runs as soon as its own first episode is made.
@@ -13,61 +14,34 @@ import 'dart:math';
 
 import 'setup_data.dart';
 
-/// The bytes of each season's made overlays for the male Jesse, with the
-/// season's own folder and its extra scene, and for the female Jesse, from
-/// the workstation's first conversion of both seasons [player, "Space and
-/// time estimates"], before the season's balance. The season holds only its
-/// first episode's files and each other overlay holds every file that
-/// differs from them. A female Jesse's overlay is about as large as the
-/// male Jesse's.
-const overlayBytes = {
-  1: (male: 10520000000, female: 9950000000),
-  2: (male: 11980000000, female: 10850000000),
-};
-
-/// The bytes of each season after its balance. The male Jesse's part holds
-/// the season with its episodes and its extra scene. The female Jesse's
-/// part is what her overlays add. The whole is from the same conversion.
-/// The male Jesse's part is a balance of the male Jesse alone, scaled by
-/// the male part's change in the balances with both Jesses [player, "Space
-/// and time estimates"].
-const balancedBytes = {
-  1: (male: 8680000000, female: 3210000000),
-  2: (male: 8480000000, female: 1830000000),
-};
-
-/// The most bytes that the balance of each season holds beside the game
-/// folder while it runs, for the male Jesse alone and for both Jesses, from
-/// the same conversion.
-const balanceBytes = {
-  1: (male: 5200000000, female: 5200000000),
-  2: (male: 6600000000, female: 6600000000),
-};
-
 /// The bytes of [season]'s overlays before its balance and after it, with
-/// or without [female] Jesse.
-({int before, int after}) seasonBytesOf(int season, {required bool female}) {
-  final u = overlayBytes[season]!, b = balancedBytes[season]!;
-  return (
-    before: u.male + (female ? u.female : 0),
-    after: b.male + (female ? b.female : 0),
-  );
+/// the overlays of [options] beside the episodes' own, from the measured
+/// estimates (`estimates.yml`). The episodes' own part holds the season
+/// with its episodes and its extra scene. An option's part is what its
+/// overlays add.
+({int before, int after}) seasonBytesOf(
+  int season, {
+  Iterable<String> options = const [],
+}) {
+  final base = optionEstimate(season);
+  var before = base.overlayBytes!, after = base.balancedBytes!;
+  for (final o in options) {
+    final e = optionEstimate(season, o);
+    before += e.overlayBytes!;
+    after += e.balancedBytes!;
+  }
+  return (before: before, after: after);
 }
 
-/// The most bytes that a run of the tool keeps in staging beside the made
-/// overlay, for an episode of each season. S2's Ep202 made alone held
-/// 4.45 GB for its 3.13 GB overlay, scaled here to each season's largest
-/// overlay [player, "Space and time estimates"].
-const stagingBytes = {1: 2100000000, 2: 3300000000};
+/// The most bytes that the balance of [season] holds beside the game folder
+/// while it runs, with the overlays of [options] made.
+int balancePeakOf(int season, {Iterable<String> options = const []}) =>
+    optionEstimate(season, options.lastOrNull).balanceBytes!;
 
-/// The bytes of a new season's first episode staged as loose files before
-/// the season and the episode are packed. S2's is measured. S1's is the
-/// earlier figure scaled by S2's change.
-const buildBytes = {1: 3000000000, 2: 10100000000};
-
-/// The bytes beside the overlays for the shader cache, the menu's sounds and
-/// a reserve for the system.
-const spareBytes = 2500000000;
+/// The bytes of one overlay of [season]'s episodes for [option], the
+/// episode's own for null.
+int episodeBytesOf(int season, [String? option]) =>
+    optionEstimate(season, option).overlayBytes! ~/ episodeCountOf(season);
 
 /// One run of `mcsm game update` in the conversion's order, a new season's
 /// first episode made alone or the overlays of an episode that are not made
@@ -88,22 +62,22 @@ List<ConvertRun> runsOf(List<SetupEpisode> episodes) {
   }
   final builds = <ConvertRun>[
     for (final e in first.values)
-      if (!e.male.isDone)
+      if (!e.base.isDone)
         (
           season: e.season,
           first: true,
           parts: [
-            (part: e.male, base: overlayMinutesOf(e.season, first: true)),
+            (part: e.base, base: overlayMinutesOf(e.season, first: true)),
           ],
         ),
   ];
   final rest = <ConvertRun>[];
   for (final e in episodes) {
     final parts = [
-      if (!e.male.isDone && first[e.season] != e)
-        (part: e.male, base: overlayMinutesOf(e.season)),
-      if (e.female case final f? when !f.isDone)
-        (part: f, base: overlayMinutesOf(e.season, female: true)),
+      if (!e.base.isDone && first[e.season] != e)
+        (part: e.base, base: overlayMinutesOf(e.season)),
+      for (final MapEntry(key: o, value: p) in e.options.entries)
+        if (!p.isDone) (part: p, base: overlayMinutesOf(e.season, option: o)),
     ];
     if (parts.isNotEmpty) {
       rest.add((season: e.season, first: false, parts: parts));
@@ -112,14 +86,14 @@ List<ConvertRun> runsOf(List<SetupEpisode> episodes) {
   return [...builds, ...rest];
 }
 
-/// The episodes of [seasons] that a conversion makes, none of them made.
-List<SetupEpisode> episodesOf(List<int> seasons, {required bool female}) => [
-  for (final s in seasons)
-    for (var n = 1; n <= episodeCountOf(s); n++)
-      SetupEpisode(
-        'ep$s${n.toString().padLeft(2, '0')}',
-        female: female ? const SetupPart() : null,
-      ),
+/// The episodes of [seasons] that a conversion makes with the overlays of
+/// [options], none of them made.
+List<SetupEpisode> episodesOf(
+  List<int> seasons, {
+  Iterable<String> options = const [],
+}) => [
+  for (final e in plannedEpisodes(seasons))
+    SetupEpisode(e, options: {for (final o in options) o: const SetupPart()}),
 ];
 
 /// The most bytes on the game folder's disk that the conversion of
@@ -152,10 +126,7 @@ int spaceNeed(
   final runs = runsOf(episodes);
   var made = 0;
   for (final e in episodes) {
-    final z = overlayBytes[e.season]!;
-    final n = episodeCountOf(e.season);
-    if (!e.male.isDone) made += z.male ~/ n;
-    if (e.female case final f? when !f.isDone) made += z.female ~/ n;
+    made += _unmade(e);
   }
   // The new seasons' first episodes are made before every other run, one
   // after the other with one task, else side by side with their loose
@@ -168,15 +139,15 @@ int spaceNeed(
       if (r.first) r.season,
   ];
   for (final season in firsts) {
-    before += overlayBytes[season]!.male ~/ episodeCountOf(season);
-    build = max(build, before + buildBytes[season]! - made);
-    together += buildBytes[season]!;
+    before += episodeBytesOf(season);
+    build = max(build, before + seasonEstimate(season).buildBytes! - made);
+    together += seasonEstimate(season).buildBytes!;
   }
   if (jobs > 1) {
     build = max(build, before + together - made);
     for (final season in firsts) {
       final others = made - _seasonMade(episodes, season);
-      final first = overlayBytes[season]!.male ~/ episodeCountOf(season);
+      final first = episodeBytesOf(season);
       for (final other in firsts) {
         if (other == season) continue;
         final beside = runs.where((r) => r.season == other && !r.first);
@@ -184,8 +155,9 @@ int spaceNeed(
           build,
           others +
               first +
-              buildBytes[season]! +
-              min(jobs - 1, beside.length) * stagingBytes[other]! -
+              seasonEstimate(season).buildBytes! +
+              min(jobs - 1, beside.length) *
+                  seasonEstimate(other).stagingBytes! -
               made,
         );
       }
@@ -194,14 +166,14 @@ int spaceNeed(
   // The runs at once that stage the most, the S2 episodes first.
   final staged = [
     for (final r in runs)
-      if (!r.first) stagingBytes[r.season]!,
+      if (!r.first) seasonEstimate(r.season).stagingBytes!,
   ]..sort((a, b) => b.compareTo(a));
   final atOnce = staged.take(max(jobs, 1)).fold(0, (a, b) => a + b);
-  final female = episodes.any((e) => e.female != null);
+  final options = SetupConversion(episodes: episodes).madeOptions;
   bool waits(int season) =>
       balances == null || !(balances[season]?.isDone ?? true);
   final pending = [
-    for (final season in const [1, 2])
+    for (final season in declaredSeasons())
       if (episodes.any((e) => e.season == season) && waits(season)) season,
   ];
   // The overlays still to make up to each season's balance. Those are the
@@ -210,13 +182,11 @@ int spaceNeed(
   int madeUpTo(int season) {
     var n = 0;
     for (final e in episodes) {
-      final z = overlayBytes[e.season]!;
-      final per = episodeCountOf(e.season);
       final first = e.number == 1;
       if (e.season > season && !first) continue;
-      if (!e.male.isDone) n += z.male ~/ per;
+      if (!e.base.isDone) n += episodeBytesOf(e.season);
       if (e.season > season) continue;
-      if (e.female case final f? when !f.isDone) n += z.female ~/ per;
+      n += _unmade(e) - (e.base.isDone ? 0 : episodeBytesOf(e.season));
     }
     return n;
   }
@@ -224,14 +194,13 @@ int spaceNeed(
   var balance = 0, saved = 0;
   for (final (i, season) in pending.indexed) {
     final last = i == pending.length - 1;
-    final peak = balanceBytes[season]!;
     balance = max(
       balance,
       (last ? made : madeUpTo(season) + atOnce) -
           saved +
-          (female ? peak.female : peak.male),
+          balancePeakOf(season, options: options),
     );
-    final z = seasonBytesOf(season, female: female);
+    final z = seasonBytesOf(season, options: options);
     saved += z.before - z.after;
   }
   return (made: made, staging: max(atOnce, build), balance: balance);
@@ -241,11 +210,16 @@ int spaceNeed(
 int _seasonMade(List<SetupEpisode> episodes, int season) {
   var n = 0;
   for (final e in episodes) {
-    if (e.season != season) continue;
-    final z = overlayBytes[e.season]!;
-    final per = episodeCountOf(e.season);
-    if (!e.male.isDone) n += z.male ~/ per;
-    if (e.female case final f? when !f.isDone) n += z.female ~/ per;
+    if (e.season == season) n += _unmade(e);
+  }
+  return n;
+}
+
+/// The bytes of [e]'s overlays still to make, its own and its options'.
+int _unmade(SetupEpisode e) {
+  var n = e.base.isDone ? 0 : episodeBytesOf(e.season);
+  for (final MapEntry(key: o, value: p) in e.options.entries) {
+    if (!p.isDone) n += episodeBytesOf(e.season, o);
   }
   return n;
 }
@@ -267,10 +241,12 @@ int folderBytes(String dir) {
 /// The pace of this computer from the [minutes] that the overlays made so
 /// far took and their [base] minutes of [overlayMinutesOf], null before
 /// one is made. The pace starts from the measured computer's with the
-/// weight of one S2 overlay.
+/// weight of one overlay of the season whose overlays take the longest.
 double? paceOf(double minutes, double base) {
   if (base <= 0) return null;
-  final w = overlayMinutes[2]!.male;
+  final w = declaredSeasons()
+      .map((s) => optionEstimate(s).overlayMinutes!)
+      .fold(0.0, max);
   return (minutes + w) / (base + w);
 }
 
@@ -286,16 +262,16 @@ double? paceAt(
 ) {
   final f = paceOf(minutes, base) ?? 1;
   for (final e in episodes) {
-    for (final (p, female) in [
-      (e.male, false),
-      if (e.female case final x?) (x, true),
+    for (final (p, option) in [
+      (e.base, null),
+      for (final MapEntry(:key, :value) in e.options.entries) (value, key),
     ]) {
       final b = p.begun;
       if (p.state != ConvertState.converting || b == null) continue;
       final whole = overlayMinutesOf(
         e.season,
-        first: e.number == 1 && !female,
-        female: female,
+        first: e.number == 1 && option == null,
+        option: option,
       );
       final spent = now.difference(b).inSeconds / 60;
       if (spent > f * whole) {
@@ -330,18 +306,18 @@ Duration? estimateLeft(
     return whole * (1 - min(part, 0.95));
   }
 
-  final female = c.episodes.any((e) => e.female != null);
+  final options = c.madeOptions;
   double balanceLeft(int season) {
     final b = c.balances[season];
     if (b == null || b.isDone) return 0;
-    final whole = f * balanceMinutesOf(season, female: female);
+    final whole = f * balanceMinutesOf(season, options: options);
     if (b.state != ConvertState.converting) return whole;
     return whole * (1 - min(b.progress, 0.95));
   }
 
   final runs = runsOf(c.episodes);
   final balances = [
-    for (final season in const [1, 2])
+    for (final season in declaredSeasons())
       if (balanceLeft(season) > 0) season,
   ];
   if (runs.isEmpty && balances.isEmpty) return null;

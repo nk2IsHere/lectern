@@ -8,6 +8,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'setup_data.dart' show SetupConversion;
+import 'setup_declared.dart';
 import 'setup_pages.dart'
     show setupFailed, setupList, setupPassed, setupWaiting, setupWarning;
 import 'setup_progress.dart' show ToolLines;
@@ -59,8 +60,11 @@ bool metalCompilerFound() => _metalCompiler ??= () {
 }();
 
 /// The episode that the overlay [name] belongs to, such as `ep101` for
-/// `ep101_female`, or null for a season's overlay.
-String? _episodeOf(String name) => RegExp(r'^(ep\d{3})').firstMatch(name)?[1];
+/// `ep101_female`, or null for a season's overlay or a scene's slice.
+String? _episodeOf(String name) => switch (setupOverlayOf(name)?.episode) {
+  final e? when gameDeclarations().slice(e)?.isEpisode ?? false => e,
+  _ => null,
+};
 
 /// The update as the lines of `mcsm game update --migrations-only` tell
 /// it, by episode. A season's overlay is part of the final check. An
@@ -89,7 +93,8 @@ final class UpdateProgress implements ToolLines {
   String? stopped;
 
   @override
-  String get first => episodes.keys.firstOrNull ?? 'ep101';
+  String get first =>
+      episodes.keys.firstOrNull ?? plannedEpisodes(declaredSeasons()).first;
 
   static final _migration = RegExp(
     r'^progress: \d+/\d+ migration \d+/\d+ (\S+) ',

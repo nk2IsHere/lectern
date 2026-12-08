@@ -405,7 +405,7 @@ class _PlayerHostState extends State<PlayerHost> {
                 : next.endsWith(' (play)')
                 ? nextEpisodeOf(_catalog, _menuRun?.entry)
                 : null)
-            ?.withJesse(_menuRun?.entry.jesse ?? 'male');
+            ?.withJesse(_menuRun?.entry.jesse ?? defaultVoice());
     _log(
       'end of the episode: the game opens $next; '
       '${entry == null ? 'back to the main menu' : 'starting ${entry.name}'}',

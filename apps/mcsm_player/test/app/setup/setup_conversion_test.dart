@@ -50,7 +50,10 @@ void main() {
     Future<bool> Function(String season)? readyToBalance,
   }) {
     late final ConversionRun r;
-    final p = ToolProgress(plannedEpisodes(const [1]), female: true);
+    final p = ToolProgress(
+      plannedEpisodes(const [1]),
+      options: const ['female'],
+    );
     r = ConversionRun(
       progress: p,
       tool: exe,
@@ -75,8 +78,12 @@ void main() {
       '--ask-to-balance',
       '--s1=$home/Games/Heroic/Minecraft Story Mode',
       '--s2=${found.installs[2]!.report!.dir}',
+      '--options=female',
     ]);
-    final one = found.copyWith(seasons: SetupSeasons.one, female: false);
+    final one = found.copyWith(
+      seasons: SetupSeasons.only(1),
+      options: const {},
+    );
     expect(conversionArgs(one, '/g'), [
       'game',
       'update',
@@ -85,7 +92,7 @@ void main() {
       '--ask-to-balance',
       '--s1=$home/Games/Heroic/Minecraft Story Mode',
       '--season=s1',
-      '--no-female',
+      '--options=',
     ]);
     // A count chosen in Parallel Tasks goes to the tool; Auto leaves it to
     // the tool's own default.
@@ -100,15 +107,18 @@ void main() {
   });
 
   test('the lines move each episode through its steps', () async {
-    final p = ToolProgress(plannedEpisodes(const [1]), female: true);
+    final p = ToolProgress(
+      plannedEpisodes(const [1]),
+      options: const ['female'],
+    );
     for (final l in _good.take(4)) {
       p.take(l);
     }
     final ep = p.episodes['ep101']!;
-    expect(ep.male.step, ConvertStep.graphics);
-    expect((ep.male.done, ep.male.total), (2968, 4829));
+    expect(ep.base.step, ConvertStep.graphics);
+    expect((ep.base.done, ep.base.total), (2968, 4829));
     expect(
-      ep.male.progress,
+      ep.base.progress,
       closeTo(
         stepStart[ConvertStep.graphics]! +
             (stepEnd(ConvertStep.graphics) - stepStart[ConvertStep.graphics]!) *
@@ -117,11 +127,11 @@ void main() {
         1e-9,
       ),
     );
-    expect(ep.progress, closeTo(ep.male.progress / 2, 1e-9));
+    expect(ep.progress, closeTo(ep.base.progress / 2, 1e-9));
     expect(ep.playable, isFalse);
     p.take(_good[5]);
     expect(p.episodes['ep101']!.playable, isTrue);
-    expect(p.episodes['ep101']!.female!.state, ConvertState.waiting);
+    expect(p.episodes['ep101']!.options['female']!.state, ConvertState.waiting);
     p.take(_good[7]);
     expect(p.episodes['ep101']!.state, ConvertState.done);
     p.take(_good[8]);
@@ -318,7 +328,7 @@ void main() {
 
   test('the check agrees with Space While Converting', () async {
     // Season One for both Jesses with 2 tasks.
-    final s = found.copyWith(seasons: SetupSeasons.one, tasks: 2);
+    final s = found.copyWith(seasons: SetupSeasons.only(1), tasks: 2);
     final peak = setupSpace(s).peak;
     final lines = ['progress: 1/4 ep101 slicing', 'game: up to date at x'];
     final short = run(tool(lines), free: peak - 1, jobs: 2);
@@ -343,7 +353,7 @@ void main() {
     expect(j.read(), isNull);
     j.write(converting);
     final r = j.read()!;
-    expect(r['female'], isTrue);
+    expect(r['options'], ['female']);
     expect((r['episodes']! as Map)['ep101'], 'done');
     expect((r['episodes']! as Map)['ep201'], 'converting');
     expect(r['finished'], isFalse);

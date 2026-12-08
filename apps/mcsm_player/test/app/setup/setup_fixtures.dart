@@ -86,14 +86,15 @@ final found = SetupState(
 final problem = found.copyWith(installs: {2: twoMacVersion});
 
 List<SetupEpisode> _seasonOne() => [
-  for (var e = 1; e <= 8; e++) SetupEpisode.made('ep10$e', female: true),
+  for (var e = 1; e <= 8; e++)
+    SetupEpisode.made('ep10$e', options: const ['female']),
 ];
 
 List<SetupEpisode> _waiting(int season, {int from = 1}) => [
   for (var e = from; e <= (season == 1 ? 8 : 5); e++)
     SetupEpisode(
       'ep$season${e.toString().padLeft(2, '0')}',
-      female: const SetupPart(),
+      options: const {'female': SetupPart()},
     ),
 ];
 
@@ -109,14 +110,14 @@ final converting = found.copyWith(
       ..._seasonOne(),
       const SetupEpisode(
         'ep201',
-        male: SetupPart(
+        base: SetupPart(
           state: ConvertState.converting,
           step: ConvertStep.graphics,
           progress: 0.8,
           done: 2968,
           total: 4829,
         ),
-        female: SetupPart(),
+        options: {'female': SetupPart()},
       ),
       ..._waiting(2, from: 2),
     ],
@@ -132,12 +133,12 @@ final stopped = converting.copyWith(
       ..._seasonOne(),
       const SetupEpisode(
         'ep201',
-        male: SetupPart(
+        base: SetupPart(
           state: ConvertState.stopped,
           step: ConvertStep.graphics,
           progress: 0.8,
         ),
-        female: SetupPart(),
+        options: {'female': SetupPart()},
         message:
             'Episode 1 stopped. The disk is full. Free 6 GB on /home, then '
             'choose Continue. The episodes converted so far are kept.',
@@ -164,7 +165,8 @@ final ready = found.copyWith(
     sounds: ConvertState.done,
     episodes: [
       ..._seasonOne(),
-      for (var e = 1; e <= 5; e++) SetupEpisode.made('ep20$e', female: true),
+      for (var e = 1; e <= 5; e++)
+        SetupEpisode.made('ep20$e', options: const ['female']),
     ],
   ),
   checks: {
@@ -219,7 +221,7 @@ ToolProgress takeAll(Iterable<String> lines, {ToolProgress? into}) {
       into ??
       ToolProgress(
         plannedEpisodes(const [1, 2]),
-        female: true,
+        options: const ['female'],
         balances: const [1, 2],
         now: () => lineTime,
       );
@@ -285,7 +287,7 @@ final two = found.copyWith(
 ToolProgress balanced(Iterable<String> made, Iterable<String> lines) {
   final p = ToolProgress(
     plannedEpisodes(const [1, 2]),
-    female: true,
+    options: const ['female'],
     balances: const [1, 2],
     now: () => lineTime,
   );

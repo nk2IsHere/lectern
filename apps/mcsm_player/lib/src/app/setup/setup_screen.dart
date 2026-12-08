@@ -12,6 +12,7 @@ import '../menu/menu_kit.dart' show MenuAudio;
 import '../menu/menu_volumes.dart';
 import 'ready_popup.dart';
 import 'setup_controller.dart';
+import 'setup_declared.dart' show seasonOfId;
 import 'setup_look.dart';
 import 'setup_pages.dart';
 import 'setup_texts.dart' show seasonName;
@@ -42,7 +43,7 @@ UiSettingsPage setupPageOf(
     onPickInstall: (season, i) => unawaited(c.pickInstall(season, i)),
     onChooseFolder: () => unawaited(_chooseFolder(c)),
     onSeasons: c.setSeasons,
-    onFemale: c.setFemale,
+    onOption: c.setOption,
     onTasks: c.setTasks,
     onStart:
         onStart ??
@@ -268,7 +269,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
     if (source == null) return;
     final held = readCatalog();
     Future<void> make(InstallReport r) async {
-      final season = r.season?.season == 's2' ? 2 : 1;
+      final season = seasonOfId(r.season?.season ?? '');
       if (r != source && (held[season]?.any((e) => e.isEpisode) ?? false)) {
         return;
       }

@@ -2,15 +2,37 @@
 // (production design, "Name, title and description").
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart'
+    show DeclaredOption, gameDeclarations;
 import 'package:mcsm_setup/mcsm_setup.dart';
 
 import 'setup_data.dart';
 
-/// The name of season [s], 1 or 2.
-String seasonName(int s) => s == 1 ? 'Season One' : 'Season Two';
+export 'setup_declared.dart'
+    show episodeCountOf, optionWords, seasonExe, seasonName;
 
-/// The exe of season [s].
-String seasonExe(int s) => s == 1 ? 'GameApp.exe' : 'Minecraft2.exe';
+/// The names of the declared seasons but [season], joined with "and".
+String otherSeasonsText(int season) => [
+  for (final s in declaredSeasons())
+    if (s != season) seasonName(s),
+].join(' and ');
+
+/// The word that every option label of [choice] ends in, Jesse for Male
+/// Jesse and Female Jesse, else the choice's id.
+String choiceNoun(String choice) {
+  final last = {
+    for (final o in gameDeclarations().optionsOf(choice))
+      o.label.split(' ').last,
+  };
+  return last.length == 1 ? last.single : choice;
+}
+
+/// The overlays of every option of [options] beside the episodes' own in
+/// words, "both Jesses" for the female Jesse beside the male.
+String everyOptionText(List<DeclaredOption> options) {
+  final noun = choiceNoun(options.first.choice);
+  return options.length == 1 ? 'both ${noun}s' : 'all ${noun}s';
+}
 
 /// [path] with the home folder as `~`.
 String shortPath(String path, {String? home}) {
@@ -47,7 +69,7 @@ String installValue(SetupInstall? i) {
 String installText(int season, SetupInstall? i, {String? home}) {
   final r = i?.report;
   if (r == null) {
-    final other = seasonName(3 - season);
+    final other = otherSeasonsText(season);
     return '${seasonName(season)} was not found on this computer. If it is '
         'installed, choose the folder that holds ${seasonExe(season)}. You '
         'can also play $other alone.';
@@ -109,10 +131,18 @@ const freeText = 'The free space on the disk of this folder.';
 /// Gigabytes as the setup shows them, such as `212 GB`.
 String gb(num bytes) => '${(bytes / 1e9).round()} GB';
 
-String neededText(int episodes, int female) => female == 0
-    ? 'The space that the converted game takes.'
-    : 'The space that the converted game takes: ${gb(episodes)} for the '
-          'episodes and ${gb(female)} for female Jesse.';
+/// The text of Space Needed with the [episodes]' own bytes and the bytes
+/// of the overlays of each option of [options].
+String neededText(int episodes, Map<DeclaredOption, int> options) {
+  final parts = [
+    for (final MapEntry(:key, :value) in options.entries)
+      if (value > 0) '${gb(value)} for ${optionWords(key)}',
+  ];
+  return parts.isEmpty
+      ? 'The space that the converted game takes.'
+      : 'The space that the converted game takes: ${gb(episodes)} for the '
+            'episodes and ${parts.join(' and ')}.';
+}
 
 /// The text of Space While Converting, with the [staging] beside the
 /// converted episodes and the [balance] beside a season that is balanced,
@@ -131,10 +161,11 @@ const seasonsText =
     'The seasons to convert now. You can add the other season later in '
     'Settings, Game.';
 
-String femaleText(int female) =>
-    'Also converts the episodes for female Jesse, so you can play as any '
-    'Jesse. Adds about ${gb(female)}, and the conversion takes up to twice as '
-    'long. You can remove them later in Settings, Game.';
+/// The text of the row of the option [o], whose overlays add [bytes].
+String optionText(DeclaredOption o, int bytes) =>
+    'Also converts the episodes for ${optionWords(o)}, so you can play as '
+    'any ${choiceNoun(o.choice)}. Adds about ${gb(bytes)}, and the conversion '
+    'takes up to twice as long. You can remove them later in Settings, Game.';
 
 String tasksText(int auto, int cores, int memoryGb) =>
     'How many episodes are converted at the same time. More is faster but '
@@ -144,7 +175,9 @@ String tasksText(int auto, int cores, int memoryGb) =>
 
 /// The panel's text of Convert the Game for the [seasons] chosen.
 String convertText(List<int> seasons) {
-  final what = seasons.length == 2 ? 'both seasons' : seasonName(seasons.first);
+  final what = seasons.length > 1
+      ? (seasons.length == 2 ? 'both seasons' : 'all seasons')
+      : seasonName(seasons.first);
   return 'Converts $what, one episode after the other. This takes several '
       'hours. You can play a season as soon as its first episode is ready. '
       'If the conversion stops, it continues later from the episode it was '
@@ -174,19 +207,20 @@ String leftDescription({required bool measured}) => measured
 String percentText(double p) =>
     p >= 1 ? '100 %' : '${(p * 100).round().clamp(p > 0 ? 1 : 0, 99)} %';
 
-/// The panel's text of Progress with the episodes made and the time spent.
-/// [female] is null without female Jesse.
+/// The panel's text of Progress with the episodes' own overlays [made],
+/// the made overlays of each option of [options] and the time spent.
 String progressText({
   required int episodes,
-  required int male,
-  required int? female,
+  required int made,
+  required Map<DeclaredOption, int> options,
   required Duration spent,
 }) {
-  final made = female == null
-      ? '$male of $episodes episodes made.'
-      : '$male of $episodes episodes made for the male Jesse and $female '
-            'of $episodes for the female Jesse.';
-  return spent == Duration.zero ? made : '$made ${spentText(spent)} so far.';
+  final text = options.isEmpty
+      ? '$made of $episodes episodes made.'
+      : '$made of $episodes episodes made for the '
+            '${optionWords(baseOf(options.keys.first))} and '
+            '${[for (final MapEntry(:key, :value) in options.entries) '$value of $episodes for the ${optionWords(key)}'].join(' and ')}.';
+  return spent == Duration.zero ? text : '$text ${spentText(spent)} so far.';
 }
 
 /// The title of an episode in a list of several seasons, such as
@@ -194,10 +228,17 @@ String progressText({
 String episodeName(SetupEpisode e) =>
     '${seasonName(e.season)}, Episode ${e.number}';
 
-const playableText = 'You can play this episode as the male Jesse.';
+/// The text of an episode whose own overlay is made, played as the
+/// default option [base].
+String playableText(DeclaredOption base) =>
+    'You can play this episode as the ${optionWords(base)}.';
 
-const femaleLaterText =
-    "$playableText The female Jesse's version is converted later.";
+/// The text of an episode whose own overlay is made while the overlays of
+/// [options] wait.
+String laterText(List<DeclaredOption> options) =>
+    '${playableText(baseOf(options.first))} The '
+    "${options.map((o) => "${optionWords(o)}'s").join(' and ')} "
+    '${options.length == 1 ? 'version is' : 'versions are'} converted later.';
 
 /// The panel's text of Converting Now with [n] overlays in work.
 String severalText(int n) =>
@@ -211,7 +252,7 @@ const finishingText =
 
 String readyText(int season) =>
     '${seasonName(season)} is converted and checked. You can play it from the '
-    'main menu while ${seasonName(3 - season)} is converted.';
+    'main menu while ${otherSeasonsText(season)} is converted.';
 
 const waitingText = 'Waits for the episodes before it.';
 
@@ -301,16 +342,17 @@ Duration? stepSpent(SetupPart p, DateTime? at) {
 
 /// The panel's text of the part [p] of an episode of [season] in work, its
 /// step in words with the items done and their total or the time it has
-/// taken at [at]. [jesse] is `male` or `female` with female Jesse, else
-/// null.
+/// taken at [at]. [option] is the option whose overlay the part makes,
+/// the episode's own option for its own overlay, null without options.
 String stepText(
   SetupPart p, {
   required int season,
-  String? jesse,
+  DeclaredOption? option,
   DateTime? at,
 }) {
   final doing =
-      '${_stepDoing[p.step]}${jesse == null ? '' : ' for the $jesse Jesse'}';
+      '${_stepDoing[p.step]}'
+      '${option == null ? '' : ' for the ${optionWords(option)}'}';
   if (p.total > 0) {
     return '$doing: ${_count(p.done)} of ${_count(p.total)} done.';
   }
@@ -318,7 +360,7 @@ String stepText(
   final text = spent == null
       ? '$doing.'
       : '$doing, ${spentText(spent)} so far.';
-  return p.step == ConvertStep.read && season == 2
+  return p.step == ConvertStep.read && buildsShaders(season)
       ? "$text This step also builds the episode's shaders and takes the "
             'longest.'
       : text;
@@ -332,9 +374,22 @@ const fullCheckText =
     'Reads every file of the game folder and checks it. Takes about ten '
     'minutes.';
 
-const _numberWords = {5: 'five', 8: 'eight'};
+/// [n] in words up to twelve, else in digits.
+String numberWords(int n) =>
+    n >= 0 && n < _numberWords.length ? _numberWords[n] : '$n';
 
-/// The panel's text of a season's size on the Ready tab.
-String seasonSizeText(int season, int bytes, {required bool female}) =>
-    'Its ${_numberWords[episodeCountOf(season)]} episodes'
-    '${female ? ' for both Jesses' : ''} take ${gb(bytes)}.';
+const _numberWords = [
+  'no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', //
+  'nine', 'ten', 'eleven', 'twelve',
+];
+
+/// The panel's text of a season's size on the Ready tab, with the overlays
+/// of [options] made.
+String seasonSizeText(
+  int season,
+  int bytes, {
+  List<DeclaredOption> options = const [],
+}) =>
+    'Its ${numberWords(episodeCountOf(season))} episodes'
+    '${options.isEmpty ? '' : ' for ${everyOptionText(options)}'} take '
+    '${gb(bytes)}.';

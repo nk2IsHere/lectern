@@ -115,7 +115,7 @@ void main() {
   test('a conversion that runs or did not finish leads to its tab', () {
     final shown = <String>[];
     // S1's first episode made, its second waiting.
-    const episodes = [SetupEpisode.made('ep101'), SetupEpisode('ep102')];
+    final episodes = [SetupEpisode.made('ep101'), const SetupEpisode('ep102')];
     UiSettingButton row(SetupConversion c) => gameFolderRow(
       pending: const [],
       update: null,
@@ -126,16 +126,14 @@ void main() {
       conversion: c,
       onConversion: () => shown.add('conversion'),
     );
-    final running = row(
-      const SetupConversion(episodes: episodes, running: true),
-    );
+    final running = row(SetupConversion(episodes: episodes, running: true));
     expect(
       (running.label, running.action, running.plain),
       ('Game Folder', 'Converting 51 %', true),
     );
     expect(running.description, contains("Game Setup's Conversion tab"));
     running.onPressed();
-    final paused = row(const SetupConversion(episodes: episodes, paused: true));
+    final paused = row(SetupConversion(episodes: episodes, paused: true));
     expect((paused.action, paused.plain), ('Continue', false));
     expect(
       paused.description,
@@ -147,11 +145,11 @@ void main() {
     paused.onPressed();
     // A stop on an episode is neither running nor paused.
     expect(
-      row(const SetupConversion(episodes: episodes)).description,
+      row(SetupConversion(episodes: episodes)).description,
       startsWith('The conversion of the game is stopped'),
     );
     final done = row(
-      const SetupConversion(
+      SetupConversion(
         episodes: [SetupEpisode.made('ep101'), SetupEpisode.made('ep102')],
       ),
     );

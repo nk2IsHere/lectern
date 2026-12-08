@@ -21,12 +21,15 @@ const _passed = (state: CheckState.passed, fault: null);
 CheckOutcome _failed(String fault) => (state: CheckState.failed, fault: fault);
 
 /// The episode overlays of [season] in the game folder [game], each
-/// episode's female overlay after it, by name.
+/// episode's overlays of its options after it, by name.
 List<String> episodeOverlays(String game, int season) {
   if (!Directory(game).existsSync()) return const [];
   return [
     for (final d in listSlashed(Directory(game)).whereType<Directory>())
-      if (RegExp('^ep$season\\d{2}(_female)?\$').hasMatch(baseNameOf(d.path)))
+      if (setupOverlayOf(baseNameOf(d.path)) case (
+        :final episode,
+        option: _,
+      ) when seasonEpisodes(season).contains(episode))
         baseNameOf(d.path),
   ]..sort();
 }
@@ -62,7 +65,7 @@ CheckOutcome checkSeasonOpens(String game, int season) {
 
 /// Every cooked scene of every episode has the cook version of this player.
 CheckOutcome checkCookedCurrent(String game) {
-  for (final season in const [1, 2]) {
+  for (final season in declaredSeasons()) {
     for (final e in episodeOverlays(game, season)) {
       for (final c in overlayEntries('$game/$e', 'cooked')) {
         if (c.file != null) continue;
@@ -109,7 +112,7 @@ CheckOutcome checkFirstScenes(
     final first = episodeOverlays(
       game,
       season,
-    ).where((e) => !e.endsWith('_female')).firstOrNull;
+    ).where((e) => setupOverlayOf(e)?.option == null).firstOrNull;
     if (first == null) return _failed('no episode of season $season');
     try {
       final g = GameSession('$game/$first', timeSeed: fixedTimeSeed);
@@ -128,7 +131,7 @@ CheckOutcome checkFirstScenes(
 /// episodes', in bytes.
 int seasonSize(String game, int season) {
   var n = 0;
-  for (final o in ['s$season', ...episodeOverlays(game, season)]) {
+  for (final o in [seasonIdOf(season), ...episodeOverlays(game, season)]) {
     final d = Directory('$game/$o');
     if (!d.existsSync()) continue;
     for (final f in d.listSync(recursive: true).whereType<File>()) {
@@ -152,10 +155,8 @@ Future<void> runFastChecks(
   void Function(String)? log,
 }) async {
   final checks = <(ReadyCheck, CheckOutcome Function())>[
-    if (seasons.contains(1))
-      (ReadyCheck.seasonOne, () => checkSeasonOpens(game, 1)),
-    if (seasons.contains(2))
-      (ReadyCheck.seasonTwo, () => checkSeasonOpens(game, 2)),
+    for (final season in seasons)
+      (ReadyCheck.season(season), () => checkSeasonOpens(game, season)),
     (ReadyCheck.current, () => checkCookedCurrent(game)),
     (ReadyCheck.format, () => checkFormats(game)),
     (ReadyCheck.firstScenes, () => checkFirstScenes(game, seasons)),

@@ -162,8 +162,8 @@ void main() {
     await _shoot(tester, key, 'converting_settings');
     // Settings, Game while S1's first episode is made and its second is
     // in work, then paused.
-    const episodes = [SetupEpisode.made('ep101'), SetupEpisode('ep102')];
-    SetupController.shared.state = const SetupState(
+    final episodes = [SetupEpisode.made('ep101'), const SetupEpisode('ep102')];
+    SetupController.shared.state = SetupState(
       conversion: SetupConversion(episodes: episodes, running: true),
     );
     state.setSettingsTab(settingsTabIds.indexOf('game'));
@@ -183,7 +183,7 @@ void main() {
     }
     await settle();
     await _shoot(tester, key, 'converting_game_tab');
-    SetupController.shared.state = const SetupState(
+    SetupController.shared.state = SetupState(
       conversion: SetupConversion(episodes: episodes, paused: true),
     );
     await settle();

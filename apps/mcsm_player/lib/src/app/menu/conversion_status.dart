@@ -42,7 +42,6 @@ String statusValue(SetupConversion c) => [
 /// comes first, then each overlay and balance in work. More than [most]
 /// lines end in a line that counts the rest.
 List<(String, String, Color)> statusLines(SetupConversion c, {int most = 4}) {
-  final female = c.episodes.any((e) => e.female != null);
   final ready = [
     for (final e in c.episodes)
       if (e.number == 1 && e.playable)
@@ -57,10 +56,13 @@ List<(String, String, Color)> statusLines(SetupConversion c, {int most = 4}) {
         };
   final work = [
     for (final e in c.episodes)
-      for (final (p, jesse) in [(e.male, 'male'), (e.female, 'female')])
-        if (p != null && p.state == ConvertState.converting)
+      for (final (p, option) in [
+        (e.base, null),
+        for (final MapEntry(:key, :value) in e.options.entries) (value, key),
+      ])
+        if (p.state == ConvertState.converting)
           (
-            '${episodeName(e)}${female && jesse == 'female' ? ', female' : ''}',
+            '${episodeName(e)}${option == null ? '' : ', $option'}',
             state(p),
             c.running ? setupWarning : setupWaiting,
           ),
@@ -321,12 +323,12 @@ List<(CatalogEntry, UiCarouselCard)> pendingCards(GameMenuState m) {
   final label = stripMarkup(
     t['label_episode${p.number}'] ?? 'Episode ${p.number}',
   );
-  final converting = p.male.state == ConvertState.converting;
+  final converting = p.base.state == ConvertState.converting;
   final season = seasonTitle(p.season).toUpperCase();
   final state = !c.running && converting
-      ? 'PAUSED AT ${percentText(p.male.progress)}'
+      ? 'PAUSED AT ${percentText(p.base.progress)}'
       : converting
-      ? 'CONVERTING ${percentText(p.male.progress)}'
+      ? 'CONVERTING ${percentText(p.base.progress)}'
       : 'WAITING';
   final art = displayArt(p.number, artJesse(m, p.season));
   return (

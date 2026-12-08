@@ -74,7 +74,7 @@ void main() {
     expect(
       [for (final (c, _) in got) c],
       [
-        ReadyCheck.seasonOne,
+        ReadyCheck.season(1),
         ReadyCheck.current,
         ReadyCheck.format,
         ReadyCheck.firstScenes,

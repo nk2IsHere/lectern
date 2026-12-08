@@ -12,7 +12,6 @@ import 'package:mcsm_paths/mcsm_paths.dart' show replaceFile;
 import 'package:mcsm_setup/mcsm_setup.dart' show ProcessJob, freeDiskBytes;
 
 import 'setup_data.dart';
-import 'setup_estimate.dart' show stagingBytes;
 import 'setup_progress.dart';
 
 /// The arguments of `mcsm` that convert [s]'s chosen seasons into [game].
@@ -25,9 +24,10 @@ List<String> conversionArgs(SetupState s, String game) {
     '--stop-with-stdin',
     '--ask-to-balance',
     for (final season in chosen)
-      '--s$season=${s.installs[season]!.report!.dir}',
-    if (chosen.length == 1) '--season=s${chosen.first}',
-    if (!s.female) '--no-female',
+      '--${seasonIdOf(season)}=${s.installs[season]!.report!.dir}',
+    if (chosen.length == 1) '--season=${seasonIdOf(chosen.first)}',
+    '--options=${[for (final o in setupOptions())
+      if (s.chosenOptions.contains(o.option)) o.option].join(',')}',
     // Auto leaves the count to the tool, which reads the cores and the free
     // memory itself.
     if (s.tasks != 0) '--jobs=${s.tasks}',
@@ -252,7 +252,7 @@ final class ConversionRun {
     stopped = stopMessage(
       kind,
       e.startsWith('s') ? e : e.substring(0, 5),
-      freeNeeded: max(freeNeeded, stagingBytes[season]!),
+      freeNeeded: max(freeNeeded, seasonEstimate(season).stagingBytes!),
       disk: game,
       reason: reason,
       error: _error,
@@ -334,11 +334,14 @@ final class SetupJournal {
         const JsonEncoder.withIndent(' ').convert({
           'folder': s.folder,
           'seasons': s.seasons.name,
-          'female': s.female,
+          'options': [
+            for (final o in setupOptions())
+              if (s.chosenOptions.contains(o.option)) o.option,
+          ],
           'tasks': s.tasks,
           'installs': {
             for (final MapEntry(:key, :value) in s.installs.entries)
-              if (value.report case final r?) 's$key': r.dir,
+              if (value.report case final r?) seasonIdOf(key): r.dir,
           },
           'episodes': {
             for (final e in s.conversion.episodes)

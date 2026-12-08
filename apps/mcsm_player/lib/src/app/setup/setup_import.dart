@@ -9,8 +9,8 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-import 'setup_data.dart' show episodeCountOf;
-import 'setup_estimate.dart' show folderBytes, overlayBytes, spareBytes;
+import 'setup_declared.dart' show spareBytes;
+import 'setup_estimate.dart' show episodeBytesOf, folderBytes;
 import 'setup_pages.dart' show setupList;
 import 'setup_progress.dart' show StopKind, ToolLines;
 import 'setup_texts.dart';
@@ -35,7 +35,7 @@ typedef ImportPlan = ({
 /// that [game] has stays. A season that [game] lacks comes in whole from
 /// beside its overlays. The bytes count each copied folder whole and each
 /// rebuilt overlay at the most of its own size and an episode's size before
-/// a balance ([overlayBytes]).
+/// a balance ([episodeBytesOf]).
 ImportPlan planImport(String game, List<String> folders) {
   final overlays = <ImportOverlay>[], seasons = <ImportOverlay>[];
   final kept = <String>[];
@@ -88,7 +88,7 @@ ImportPlan planImport(String game, List<String> folders) {
       final own = folderBytes(src);
       bytes += deps.every((d) => copied[d] == home)
           ? own
-          : max(own, overlayBytes[season]!.male ~/ episodeCountOf(season));
+          : max(own, episodeBytesOf(season));
     }
   }
   return (overlays: overlays, seasons: seasons, kept: kept, bytes: bytes);

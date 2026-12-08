@@ -3,18 +3,18 @@
 // another computer and a row of each optional option's episodes, such as the
 // female Jesse's.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-import '../menu/episode_pages.dart' show optionWords;
 import '../menu/game_catalog.dart';
 import '../update/update_rows.dart';
 import '../update/updater.dart';
 import 'setup_controller.dart';
-import 'setup_estimate.dart' show balancedBytes;
+import 'setup_declared.dart';
 import 'setup_import.dart';
 import 'setup_texts.dart';
 import 'setup_update.dart';
@@ -47,15 +47,14 @@ UiSettingsTab gameTab(
         if (e.isEpisode) e,
   ];
   final seasons = {for (final e in episodes) e.season}.toList()..sort();
-  var femaleBytes = 0;
-  for (final s in seasons) {
-    femaleBytes += balancedBytes[s]!.female;
-  }
-  // One row of each optional option that the setup makes, the options of a
-  // Jesse, with its label.
+  // The bytes of an option's overlays of the seasons in the game folder.
+  int bytesOf(DeclaredOption o) => [
+    for (final s in seasons) optionEstimate(s, o.option).balancedBytes!,
+  ].fold(0, (a, b) => a + b);
+  // One row of each optional option that the setup makes, with its label.
   final optional = [
-    for (final o in gameDeclarations().options)
-      if (o.optional && o.jesse != null) o,
+    for (final o in setupOptions())
+      if (o.optional) o,
   ];
   return UiSettingsTab('game', 'Game', [
     const UiSettingInfo('version', 'Version', value: playerBuildVersion),
@@ -72,11 +71,11 @@ UiSettingsTab gameTab(
       'Installed Games',
       action: 'Change',
       onPressed: () => open(0),
-      description: seasons.length == 2
+      description: seasons.length == declaredSeasons().length
           ? 'Shows the games installed on this computer and their checks.'
           : 'Shows the games installed on this computer and their checks. '
-                'Add ${seasonName(3 - (seasons.firstOrNull ?? 2))} from '
-                'there.',
+                'Add ${[for (final s in declaredSeasons())
+                  if (!seasons.contains(s)) seasonName(s)].join(' and ')} from there.',
     ),
     gameFolderRow(
       pending: pending ?? (_pendingOf[catalog] ??= overlaysToUpdate(gameDir())),
@@ -107,7 +106,9 @@ UiSettingsTab gameTab(
                 'done.',
     ),
     for (final o in optional)
-      if (episodes.any((e) => e.holds(o.jesse!)))
+      if (episodes.any(
+        (e) => Directory('${gameDir()}/${o.overlayOf(e.name)}').existsSync(),
+      ))
         UiSettingButton(
           o.option,
           o.label,
@@ -115,7 +116,7 @@ UiSettingsTab gameTab(
           onPressed: () => open(1),
           description:
               'Removes the episodes for ${optionWords(o)} and frees about '
-              '${gb(femaleBytes)}.',
+              '${gb(bytesOf(o))}.',
         )
       else
         UiSettingButton(
@@ -123,7 +124,7 @@ UiSettingsTab gameTab(
           o.label,
           action: 'Add',
           onPressed: () => open(1),
-          description: femaleText(femaleBytes),
+          description: optionText(o, bytesOf(o)),
         ),
   ]);
 }

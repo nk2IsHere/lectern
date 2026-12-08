@@ -43,7 +43,7 @@ Map<double, Duration> replay(String name, {required int jobs}) {
   var now = start;
   final p = ToolProgress(
     plannedEpisodes(const [1, 2]),
-    female: true,
+    options: const ['female'],
     balances: const [1, 2],
     now: () => now,
   );
@@ -127,16 +127,16 @@ void main() {
     });
 
     test('one task adds up the minutes of every overlay and balance', () {
-      final s1 = overlayMinutes[1]!, s2 = overlayMinutes[2]!;
+      double m(int s, [String? o]) => optionEstimate(s, o).overlayMinutes!;
       final all =
-          firstMinutes[1]! +
-          firstMinutes[2]! +
-          7 * s1.male +
-          8 * s1.female +
-          4 * s2.male +
-          5 * s2.female +
-          balanceMinutesOf(1, female: true) +
-          balanceMinutesOf(2, female: true);
+          seasonEstimate(1).firstMinutes! +
+          seasonEstimate(2).firstMinutes! +
+          7 * m(1) +
+          8 * m(1, 'female') +
+          4 * m(2) +
+          5 * m(2, 'female') +
+          balanceMinutesOf(1, options: const ['female']) +
+          balanceMinutesOf(2, options: const ['female']);
       expect(
         replay('workstation_conversion', jobs: 1)[0]!.inSeconds,
         closeTo(all * 60, 1),
@@ -146,7 +146,6 @@ void main() {
     test('a slow step counts down, then holds', () {
       final p = ToolProgress(
         plannedEpisodes(const [2]),
-        female: false,
         now: () => DateTime(2026),
       )..take('progress: 1/5 ep201 slicing');
       Duration at(int m) => estimateLeft(
@@ -161,7 +160,7 @@ void main() {
 
   group('the runs of the tool', () {
     test('new seasons first, then each episode with its female Jesse', () {
-      final runs = runsOf(episodesOf(const [1, 2], female: true));
+      final runs = runsOf(episodesOf(const [1, 2], options: const ['female']));
       expect(
         [for (final r in runs.take(3)) (r.season, r.first)],
         [(1, true), (2, true), (1, false)],
@@ -173,7 +172,7 @@ void main() {
 
     test('the first episodes go side by side with more than one task', () {
       final firsts = [
-        for (final e in episodesOf(const [1, 2], female: false))
+        for (final e in episodesOf(const [1, 2]))
           if (e.number == 1) e,
       ];
       final c = SetupConversion(episodes: firsts);
@@ -181,35 +180,47 @@ void main() {
           estimateLeft(c, 1, DateTime(2026), jobs: jobs)!;
       expect(
         left(1).inSeconds,
-        ((firstMinutes[1]! + firstMinutes[2]!) * 60).round(),
+        ((seasonEstimate(1).firstMinutes! + seasonEstimate(2).firstMinutes!) *
+                60)
+            .round(),
       );
-      expect(left(4).inSeconds, (firstMinutes[2]! * 60).round());
+      expect(left(4).inSeconds, (seasonEstimate(2).firstMinutes! * 60).round());
       // Both loose stagings at once beside both overlays.
       final apart = spaceOf(firsts, jobs: 1),
           together = spaceOf(firsts, jobs: 4);
-      expect(apart.staging, buildBytes[2]);
-      expect(together.staging, buildBytes[1]! + buildBytes[2]!);
+      expect(apart.staging, seasonEstimate(2).buildBytes!);
+      expect(
+        together.staging,
+        seasonEstimate(1).buildBytes! + seasonEstimate(2).buildBytes!,
+      );
     });
 
     test("each season's runs start once its own first episode is made", () {
       SetupConversion c(List<String> overlays) => SetupConversion(
         episodes: [
-          for (final e in episodesOf(const [1, 2], female: false))
+          for (final e in episodesOf(const [1, 2]))
             if (overlays.contains(e.overlay)) e,
         ],
       );
       double minutes(SetupConversion c) =>
           estimateLeft(c, 1, DateTime(2026), jobs: 4)!.inSeconds / 60;
-      final s1 = overlayMinutes[1]!.male, s2 = overlayMinutes[2]!.male;
+      final s1 = optionEstimate(1).overlayMinutes!;
+      final s2 = optionEstimate(2).overlayMinutes!;
       // Ep102 goes beside Ep201 once Ep101 is made.
       expect(
         minutes(c(['ep101', 'ep102', 'ep201'])),
-        closeTo(max(firstMinutes[2]!, firstMinutes[1]! + s1), 0.02),
+        closeTo(
+          max(
+            seasonEstimate(2).firstMinutes!,
+            seasonEstimate(1).firstMinutes! + s1,
+          ),
+          0.02,
+        ),
       );
       // Ep202 waits for Ep201.
       expect(
         minutes(c(['ep101', 'ep201', 'ep202'])),
-        closeTo(firstMinutes[2]! + s2, 0.02),
+        closeTo(seasonEstimate(2).firstMinutes! + s2, 0.02),
       );
       // One task makes them one after the other.
       expect(
@@ -219,17 +230,22 @@ void main() {
               DateTime(2026),
             )!.inSeconds /
             60,
-        closeTo(firstMinutes[1]! + firstMinutes[2]! + s1, 0.02),
+        closeTo(
+          seasonEstimate(1).firstMinutes! +
+              seasonEstimate(2).firstMinutes! +
+              s1,
+          0.02,
+        ),
       );
     });
 
     test('a continued conversion has only what is not made', () {
-      final eps = episodesOf(const [1, 2], female: true)
-        ..[0] = const SetupEpisode('ep101', male: SetupPart.made)
+      final eps = episodesOf(const [1, 2], options: const ['female'])
+        ..[0] = const SetupEpisode('ep101', base: SetupPart.made)
         ..[8] = const SetupEpisode(
           'ep201',
-          male: SetupPart.made,
-          female: SetupPart.made,
+          base: SetupPart.made,
+          options: {'female': SetupPart.made},
         );
       final runs = runsOf(eps);
       expect(runs.any((r) => r.first), isFalse);
@@ -240,10 +256,10 @@ void main() {
   group("the seasons' balances", () {
     const waiting = {1: SetupPart(), 2: SetupPart()};
     List<SetupEpisode> made() => [
-      for (final e in episodesOf(const [1, 2], female: true))
-        SetupEpisode.made(e.overlay, female: true),
+      for (final e in episodesOf(const [1, 2], options: const ['female']))
+        SetupEpisode.made(e.overlay, options: const ['female']),
     ];
-    double bal(int s) => balanceMinutesOf(s, female: true);
+    double bal(int s) => balanceMinutesOf(s, options: const ['female']);
 
     test('the balances of made episodes run one after the other', () {
       final c = SetupConversion(episodes: made(), balances: waiting);
@@ -258,7 +274,10 @@ void main() {
       final eps = made();
       for (var i = 0; i < eps.length; i++) {
         if (eps[i].season == 2 && eps[i].number > 1) {
-          eps[i] = SetupEpisode(eps[i].overlay, female: const SetupPart());
+          eps[i] = SetupEpisode(
+            eps[i].overlay,
+            options: const {'female': SetupPart()},
+          );
         }
       }
       final runs = estimateLeft(
@@ -280,12 +299,13 @@ void main() {
 
     test('the space of a balance is its peak beside the folder', () {
       final need = spaceNeed(made(), jobs: 4, balances: waiting);
-      final one = seasonBytesOf(1, female: true);
+      final one = seasonBytesOf(1, options: const ['female']);
       expect(
         need,
         [
-              balanceBytes[1]!.female,
-              balanceBytes[2]!.female - (one.before - one.after),
+              balancePeakOf(1, options: const ['female']),
+              balancePeakOf(2, options: const ['female']) -
+                  (one.before - one.after),
             ].reduce((a, b) => a > b ? a : b) +
             spareBytes,
       );
