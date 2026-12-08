@@ -277,6 +277,7 @@ bad command line exits with code 64.
 | `--record-frames=<t>[:<s>],…` | Starts the F6 recorder at each game time, for 2 s by default. |
 | `--history=<s>`, `--review-at=<t>[:save]` | The F7 review's seconds (3) and a review opened at t that with `:save` saves the frame 10 back. |
 | `--catch=on`, `--profile=<dir>` | The glitch catcher and the profiler ("Debug tools" below). |
+| `--diagnostics=on\|off` | The run's record for diagnosis ("Recordings and replays" below). On in a developer's run and in a run with `--shot-at`, `--record-frames`, `--review-at`, `--dump-at` or `--catch=on`, in a run of the main menu only with Enable Developer Options. |
 
 `--menu-press` presses the main menu's buttons by id, a second apart once its texts are read (`MCSM_MENU_PRESS_MS` sets
 the time) and saves each page's picture before its press under `runs/menu-<stamp>/` (`MCSM_MENU_SHOTS=<n>` saves every
@@ -1097,7 +1098,13 @@ side-by-sides with the shipped UI's frames.
 
 ### Recordings and replays
 
-Every run writes `runs/<stamp>/route.jsonl` ([route](../formats/port/route.md)): per frame the dt, focus, cursor, keys,
+A run that keeps its record for diagnosis (`PlayerArgs.diagnostics`) writes the files below into `runs/<stamp>/`, records
+its route, keeps the F7 review's frame history and logs its frame gaps at its end. A developer's run keeps it. A run that
+the main menu started keeps it only while Enable Developer Options is on at the session's start, and the menu's backdrop
+keeps none. Without it the session copies no frame, records no route, writes no file under `runs/` and runs no snapshot
+shadow. Its crash and its log lines still go to the console and to `MCSM_LOG_FILE`.
+
+Such a run writes `runs/<stamp>/route.jsonl` ([route](../formats/port/route.md)): per frame the dt, focus, cursor, keys,
 posted events, pad state and the host's changes and a header with the seed and the start with a store snapshot. A replay
 reopens the header's store snapshot read-only; on another computer it looks for the same `saves/snapshots/<stamp>` under
 that computer's data folder (`localStorePath`). Without it the game boots on an empty store and the run's snapshots,
@@ -1136,7 +1143,9 @@ buffers by owner (`GpuMemory.tag`) and the sim's chores, clips and agents.
 Gameplay's Enable Developer Options (`Player - Developer Options`, off by default; `developer_options.dart`) shows the
 pause menu's Developer entry, the Debug tab of More Options and the Developer group of the remapping and lets the debug
 keys act in a run that the main menu started. A developer's run (`--slice`, `--launcher`, a replay or a capture) has
-them always. The debug keys are bindings (`developerActions` in `platform/bindings.dart`): F1 the panel, F3 the log, F5
+them always. The option takes effect at once for the keys, the pause menu's entry, the frame graph and the tracer. The
+run folder, the route and the review's frames start with the next session after it is turned on, such as a restart or
+the next episode. F5, F6, F7 and F12 in a session without them log that the session keeps no run folder. The debug keys are bindings (`developerActions` in `platform/bindings.dart`): F1 the panel, F3 the log, F5
 a debug save, F6 the frame recorder, F7 the review, F12 a dump, P holds the game and [ steps it. The speed keys 1 to 8
 are fixed and act only while the panel is open. A key that types a character stays with a panel's field that has the
 keyboard. A run without the player's bindings has the defaults.
@@ -1363,6 +1372,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The developer page's tabs and actions in a running player, the page and the entry by the mouse and a pad, a rebound
   debug key in play, F1, F3 and F7 with the developer option off and on, S1's pause menu with the entry and Keep Action
   Selection read by an episode that the menu started.
+- A menu-started session without its record for diagnosis, beyond the tests and the measured pair: F5, F6, F7 and F12
+  after the developer option is turned on in play, the frame graph and the tracer from that moment, a restart from the
+  developer page into a session with the record, Windows and Linux.
 - S1's timed prompt at a moment of the game itself (Ep102's Ellie's interior and Soren's courtyard enable them) and
   beside the exe. No S2 data enables timed prompts.
 - S1's empty inventory cells, which the exe draws from `ui_inventory_background`; the regained half heart at the quarter

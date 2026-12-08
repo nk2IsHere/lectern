@@ -246,7 +246,9 @@ UiSettingsTab _gameplay(GameMenuState m) =>
             'Adds tools for testing the game: a Developer page in the pause '
             'menu, a Debug tab in each episode\'s More Options and debug keys '
             'while you play, such as F1 for the debug panel and F3 for the '
-            'log. Off by default.',
+            'log. Off by default. While it is on, each episode that you start '
+            'also records your play in the data folder and keeps about 300 MB '
+            'of recent frames for the review.',
       ),
     ]);
 

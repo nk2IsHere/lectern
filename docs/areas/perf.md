@@ -439,6 +439,14 @@ allocation fell after this run (above); its tail is not measured again.
 
 ### Memory
 
+- A session that the main menu starts with Enable Developer Options off keeps no record for diagnosis ([player](player.md)
+  "Recordings and replays"). One pair of release builds on the Mac (2026-12-08, 90 s from the shipped debug menu's start
+  at a 1280 × 720 point window, `$MCSM_DATA/evidence/devoff`), before against after: Ep201's Rival Town at loads 3.7 and
+  4.7, the footprint's median from 4,202 to 3,953 MB, Flutter GPU's from 1,748 to 1,431 MB and the run folder from
+  1.5 MB a minute to none. Ep101's Town Fair at loads 8.0 and 14.3, the footprint from 4,088 to 3,711 MB, Flutter GPU
+  from 1,893 to 1,577 MB and the run folder from 0.8 MB a minute to none. The review's ring held about 316 MB of GPU
+  memory. The frame times did not differ beyond the noise of the load (Rival Town's display ticks 8.4, 14.4 and 17.9 ms
+  at p50, p90 and p99 against 8.4, 14.7 and 18.5). The GPU time of a frame is not measured in a release build.
 - The owner's Ep205 route (run 20261122-122038) replayed whole on the Mac (2026-12-02, under a memory cap of 12 GB,
   "Overlays packed into archives"): the footprint's median 4.76–4.96 GB and its peak 7.26–7.84.
 - The same route on main 3fbdf85e's fixes (mcsm11, two runs, swap in use at every start; `$MCSM_DATA/evidence/memab`):
