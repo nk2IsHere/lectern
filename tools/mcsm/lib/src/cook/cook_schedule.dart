@@ -89,9 +89,7 @@ Map<String, Object?> cookSchedule(String slice) {
       ?files.index({
         'mResourceName': {'name': t},
       }),
-    for (final e in sliceEntries(slice, 'fonts', recursive: true))
-      if (e.file != null && !e.rel.endsWith('.json')) files.add(e.rel),
-    // S2's font pages are textures that carry their font's name
+    // A font's pages are textures that carry its name
     // (`GameplayBodySmall_page0`).
     for (final f in _fontNames(slice))
       for (final stem in files.textureStems())

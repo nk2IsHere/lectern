@@ -4,7 +4,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 
-import 'texture_formats_test.dart' show pngPixels;
+import 'texture_formats_test.dart' show basePixels;
 
 /// An S2 T3Texture (mVersion 9) with one region per plane, as given.
 TextureInfo v9Texture({
@@ -72,15 +72,15 @@ void main() {
         (0, Uint8List.fromList([10, 20, 30, 40]), 4, 4),
       ],
     );
-    final c = convertTexture(t);
-    expect(pngPixels(c.png, 2, 1), [10, 20, 0, 255, 30, 40, 0, 255]);
-    expect(c.sidecar['layout'], '2d');
-    expect(c.sidecar['swizzle'], [3, 2, 1, 0]);
-    expect(c.sidecar['colorMode'], 2);
-    expect(c.sidecar.containsKey('importSpecularPower'), isFalse);
+    final sidecar = textureSidecar(t);
+    expect(basePixels(t), [10, 20, 0, 255, 30, 40, 0, 255]);
+    expect(sidecar['layout'], '2d');
+    expect(sidecar['swizzle'], [3, 2, 1, 0]);
+    expect(sidecar['colorMode'], 2);
+    expect(sidecar.containsKey('importSpecularPower'), isFalse);
   });
 
-  test('an RGBA16F cube: six faces, clamped previews, exact halves', () {
+  test('an RGBA16F cube: six faces, clamped texels, exact halves', () {
     // Face k: every texel (k/5, 2.0, −1, 0.5) as halves.
     final half = {
       0.0: 0x0000,
@@ -110,23 +110,13 @@ void main() {
       planes: [for (var k = 0; k < 6; k++) (k, face(k), 8, 8)],
     );
     expect(t.layers, 6);
-    final c = convertTexture(t);
-    expect(c.layers.length, 5);
-    expect(pngPixels(c.layers[4].first, 1, 1), [255, 255, 0, 128]);
-    expect(c.raw, isNull);
-    expect(c.sidecar['rawFormat'], 'rgba16f');
+    expect(decodeTextureLevel(t, t.mip(0, layer: 5), 1, 1), [255, 255, 0, 128]);
+    expect(textureSidecar(t)['rawFormat'], 'rgba16f');
     // KTX2: R16G16B16A16_SFLOAT, six faces, one level of 6 × 8 bytes.
-    final k = ByteData.sublistView(c.ktx2!);
+    final k = ByteData.sublistView(textureKtx2File(t));
     expect(k.getUint32(12, Endian.little), 97);
     expect(k.getUint32(36, Endian.little), 6);
     expect(k.getUint64(80 + 8, Endian.little), 6 * 8);
-    // A headless slice's sidecar, without the texels, is the same.
-    expect(textureSidecar(t), c.sidecar);
-    expect(c.files('t').map((f) => f.$1), [
-      't.png',
-      for (var k = 1; k < 6; k++) 't.layer$k.png',
-      't.ktx2',
-    ]);
   });
 
   test('a volume: depth slices from one region, slicePitch apart', () {
@@ -145,9 +135,11 @@ void main() {
     for (var z = 0; z < 3; z++) {
       expect(t.mip(0, layer: z), [z, z, z, 255, z, z, z, 255]);
     }
-    final c = convertTexture(t);
-    expect(c.sidecar['layout'], '3d');
+    expect(textureSidecar(t)['layout'], '3d');
     // KTX2's pixel depth holds the slices.
-    expect(ByteData.sublistView(c.ktx2!).getUint32(28, Endian.little), 3);
+    expect(
+      ByteData.sublistView(textureKtx2File(t)).getUint32(28, Endian.little),
+      3,
+    );
   });
 }

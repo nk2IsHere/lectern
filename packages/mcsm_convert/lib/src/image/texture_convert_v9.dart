@@ -7,11 +7,10 @@ const _layoutNames = {
   TextureLayout.array: '2dArray',
 };
 
-/// Every S2 surface format by the name the sidecar's `rawFormat` gives it:
-/// `<stem>.bin` keeps every texture's texels as stored, which S2's own
-/// shaders sample as the exe binds them (block-compressed formats as blocks,
-/// formats/s2/shaders.md "Surface formats to DXGI"); the PNGs stay the
-/// editable view.
+/// Every S2 surface format by the name the description's `rawFormat` gives
+/// it. The KTX2 file keeps the texels as stored, which S2's own shaders
+/// sample as the exe binds them (block-compressed formats as blocks,
+/// formats/s2/shaders.md "Surface formats to DXGI").
 const _rawFormats = {
   0x00: 'argb8',
   0x04: 'argb4',
@@ -24,35 +23,6 @@ const _rawFormats = {
   0x40: 'dxt1',
   0x42: 'dxt5',
 };
-
-/// T3Texture (S2 v9) → PNG per layer and mip, the S1 sidecar keys (without
-/// import specular power and normal-map format, which v9 dropped) plus the
-/// layout, layers, swizzle, colour mode, raw sampler state and array frame
-/// names (see formats/telltale/visual/textures.md "T3Texture, S2"). Pixels
-/// stay as stored; the swizzle is carried, not applied.
-ConvertedTexture _convertTextureV9(TextureInfo t, {required bool mips}) {
-  List<Uint8List> levels(int layer) => [
-    for (var k = 0; k < (mips ? t.mipCount : 1) && t.hasMip(k); k++)
-      () {
-        final (w, h) = t.mipSize(k);
-        return encodePng(
-          w,
-          h,
-          decodeTextureLevel(t, t.mip(k, layer: layer), w, h),
-        );
-      }(),
-  ];
-  final base = levels(0);
-  final layers = [for (var l = 1; l < t.layers; l++) levels(l)];
-  return ConvertedTexture(
-    base.first,
-    _sidecarV9(t, base.length - 1),
-    base.skip(1).toList(),
-    layers,
-    null,
-    _ktx2(t, _sidecarV9(t, base.length - 1)),
-  );
-}
 
 /// Sidecar keys KTX2's own header carries (size, levels, layers, layout).
 const _structural = {
@@ -129,8 +99,8 @@ Uint8List _ktx2(TextureInfo t, Map<String, Object?> sidecar) {
   );
 }
 
-/// The sidecar of an S2 texture whose PNGs carry [mipFiles] mips below the
-/// base (`<stem>.mip<k>.png`); its texels are not read.
+/// The description of an S2 texture with [mipFiles] shipped mips below its
+/// base. Its texels are not read.
 Map<String, Object?> _sidecarV9(TextureInfo t, int mipFiles) {
   final rawFormat = _rawFormats[t.format];
   return {
@@ -170,11 +140,10 @@ Map<String, Object?> _sidecarV9(TextureInfo t, int mipFiles) {
   };
 }
 
-/// S2-only uncompressed formats → RGBA8. RG8 (SMAA's area lookup) puts its
-/// channels in red and green; RGBA16F (the tetrahedral lookup) is clamped to
-/// [0, 1] for the preview (the exact halves go to `.bin`); format 0x0B, which
-/// the exe's surface-format enum doesn't name (one 4×4 placeholder,
-/// `color_FFF`), shows its bytes as stored.
+/// S2-only uncompressed formats as RGBA8. RG8 (SMAA's area lookup) puts its
+/// channels in red and green. RGBA16F (the tetrahedral lookup) is clamped to
+/// 0 to 1. Format 0x0B, which the exe's surface-format enum does not name
+/// (one 4×4 placeholder, `color_FFF`), gives its bytes as stored.
 Uint8List _decodeV9(int format, Uint8List top) {
   switch (format) {
     case 0x09:

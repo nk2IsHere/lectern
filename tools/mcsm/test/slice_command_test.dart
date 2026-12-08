@@ -146,7 +146,8 @@ void main() {
       expect(validateGltf(rig.json, rig.bin), isEmpty);
       expect(rig.json['skins'] as List, hasLength(1));
       expect(File('$s/meshes/tri.glb').existsSync(), isTrue);
-      expect(File('$s/textures/red.png').existsSync(), isTrue);
+      expect(File('$s/textures/red.ktx2').existsSync(), isTrue);
+      expect(File('$s/textures/red.png').existsSync(), isFalse);
       expect(File('$s/json/scene/a.scene.json').existsSync(), isTrue);
       final m = jsonDecode(File('$s/manifest.json').readAsStringSync()) as Map;
       final agents = (m['agents'] as List).cast<Map>();
@@ -218,7 +219,7 @@ void main() {
       final side = sliceTextureInfo(s, 'red')!;
       expect(side.keys, containsAll(['uvScale', 'specularGlossExponent']));
       // The shadow apply's sRandomLookup joins every slice.
-      expect(File('$s/textures/random_lookup.png').existsSync(), isTrue);
+      expect(File('$s/textures/random_lookup.ktx2').existsSync(), isTrue);
       final lamp = agents.firstWhere((a) => a['name'] == 'Lamp');
       expect(lamp['kind'], 'light');
       final keys = lamp['keys'] as Map;

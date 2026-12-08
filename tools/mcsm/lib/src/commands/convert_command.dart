@@ -36,7 +36,7 @@ class ConvertCommand extends Command<int> {
   final name = 'convert';
   @override
   final description =
-      'Convert textures (PNG), meshes (glTF), skeletons (JSON) and, with --skeleton, animations (glTF clips) to engine formats.';
+      'Convert textures (KTX2), meshes (glTF), skeletons (JSON) and, with --skeleton, animations (glTF clips) to engine formats.';
 
   @override
   Future<int> run() async {

@@ -157,7 +157,7 @@ Uint8List convertT3Mesh(
     final tb = textures?.call(crc);
     if (tb == null) return null;
     return b.addTexture(
-      b.addImage(tb.uri),
+      addTextureImage(b, tb.uri),
       b.addSampler(nearest: tb.nearest, wrapS: tb.wrapS, wrapT: tb.wrapT),
     );
   });

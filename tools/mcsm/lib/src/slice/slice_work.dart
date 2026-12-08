@@ -189,7 +189,7 @@ PoolOutput _mesh(PoolContext c, PoolJob job) {
   TextureBinding? bind(int crc) {
     final file = c.syms.nameOf(crc);
     if (file == null) return null;
-    final uri = '../textures/${safeFileName(_stem(file))}.png';
+    final uri = textureImageUri(safeFileName(_stem(file)));
     final t = textures[file.toLowerCase()];
     return TextureBinding(
       uri,
@@ -356,8 +356,7 @@ extension TextureFlagsOf on TextureFlags {
 /// ([reuseTable]).
 const sliceReuse = #reuse;
 
-/// Converts a texture into its PNG with the shipped mips, S2's further
-/// layers and its KTX2 file (ConvertedTexture.files). The args are the
+/// Converts a texture into its KTX2 file. The args are the
 /// texture's name and whether to hash its source. The value holds its
 /// [TextureFlags], its source's SHA-1 or null, its files with their CRCs and
 /// the overlay that already holds them, or null for files of the output.
@@ -387,10 +386,7 @@ PoolOutput _texture(PoolContext c, PoolJob job) {
     });
     if (held) return PoolOutput(const [], (flags, sha, files, o));
   }
-  final out = [
-    for (final (rel, b) in convertTexture(info, mips: true).files(stem))
-      ('textures/$rel', b),
-  ];
+  final out = [('textures/$stem.ktx2', textureKtx2File(info))];
   return PoolOutput(out, (
     flags,
     sha,

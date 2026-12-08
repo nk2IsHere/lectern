@@ -8,11 +8,16 @@ import '../slice/episode_profile.dart';
 import '../util.dart';
 import 'setup_audio.dart';
 
+/// The form of the setup look's textures that `ui.json` records. A player
+/// makes a look of another form again.
+const setupTexturesForm = 'ktx2';
+
 /// Writes the files of the setup's look from the main menu's boot of [inst]
 /// into [out]. They are each of its fonts of [fonts], or every font, as
-/// `fonts/<name>.json` with its pages, the [textures] that the boot holds as
-/// `textures/<name>.png`, with [audio] the sound banks of its menu under
-/// `audio/`, and `ui.json` with the season. The folder is made
+/// `fonts/<name>.json` with its pages as `textures/<name>_page<i>.ktx2`, the
+/// [textures] that the boot holds as `textures/<name>.ktx2`, with [audio]
+/// the sound banks of its menu under `audio/`, and `ui.json` with the season
+/// and the form of its textures ([setupTexturesForm]). The folder is made
 /// beside [out] and renamed into its place. Returns the textures that the
 /// boot lacks.
 List<String> writeSetupUi(
@@ -55,7 +60,7 @@ List<String> writeSetupUi(
       final c = convertFont(read(n)!);
       final stem = safeFileName(n.substring(0, n.length - '.font'.length));
       for (var i = 0; i < c.pages.length; i++) {
-        write('fonts/$stem/$i.png', c.pages[i]);
+        write('textures/${fontPageStem(stem, i)}.ktx2', c.pages[i]);
       }
       write('fonts/$stem.json', utf8.encode(jsonText(c.json)));
     }
@@ -66,8 +71,8 @@ List<String> writeSetupUi(
         continue;
       }
       write(
-        'textures/${safeFileName(t)}.png',
-        convertTexture(TextureInfo.fromMeta(f)).png,
+        'textures/${safeFileName(t)}.ktx2',
+        textureKtx2File(TextureInfo.fromMeta(f)),
       );
     }
     if (audio) {
@@ -81,7 +86,13 @@ List<String> writeSetupUi(
     }
     write(
       'ui.json',
-      utf8.encode(jsonText({'season': inst.profile.season, 'from': inst.dir})),
+      utf8.encode(
+        jsonText({
+          'season': inst.profile.season,
+          'from': inst.dir,
+          'textures': setupTexturesForm,
+        }),
+      ),
     );
   } finally {
     vfs.close();

@@ -33,7 +33,7 @@ Map<String, Object?> mesh(
 }) => {
   'asset': {'version': '2.0'},
   'images': [
-    {'uri': '../textures/obj_wood.png'},
+    {'uri': '../textures/obj_wood.ktx2'},
   ],
   'samplers': [
     {'magFilter': 9728, 'minFilter': 9728, 'wrapS': 10497, 'wrapT': 10497},
@@ -168,9 +168,9 @@ void main() {
       mesh(
         {'mfBumpHeight': 0.5, 'mfReflectivity': 0.5},
         textures: {
-          'normal': '../textures/fx_water_nm.png',
-          'environment': '../textures/env_forest.png',
-          'emissive': '../textures/obj_wood_glow.png',
+          'normal': '../textures/fx_water_nm.ktx2',
+          'environment': '../textures/env_forest.ktx2',
+          'emissive': '../textures/obj_wood_glow.ktx2',
         },
         attributes: ['POSITION', 'NORMAL', 'TANGENT', 'TEXCOORD_0'],
       ),
@@ -191,9 +191,9 @@ void main() {
     expect(
       [for (final i in doc['images'] as List) (i as Map)['uri']],
       [
-        '../textures/obj_wood.png',
-        '../textures/fx_water_nm.png',
-        '../textures/obj_wood_glow.png',
+        '../textures/obj_wood.ktx2',
+        '../textures/fx_water_nm.ktx2',
+        '../textures/obj_wood_glow.ktx2',
       ],
     );
   });
@@ -202,7 +202,7 @@ void main() {
     final (m, _) = write(
       mesh(
         {'mfReflectivity': 0.75},
-        textures: {'environment': '../textures/env_forest.png'},
+        textures: {'environment': '../textures/env_forest.ktx2'},
       ),
     );
     expect(own(m)['environment'], {
@@ -212,8 +212,8 @@ void main() {
     });
     final look = readLookMaterial(m, {
       'images': [
-        {'uri': '../textures/obj_wood.png'},
-        {'uri': '../textures/env_forest.png'},
+        {'uri': '../textures/obj_wood.ktx2'},
+        {'uri': '../textures/env_forest.ktx2'},
       ],
       'textures': [
         {'source': 0},

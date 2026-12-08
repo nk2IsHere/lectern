@@ -15,26 +15,14 @@ extension _SliceTextures on SliceRun {
         asset(t, 'texture', () {
           final info = TextureInfo.fromMeta(need(t));
           texInfo[t.toLowerCase()] = TextureFlagsOf.of(info);
-          // The description is the KTX2 file's in both seasons.
           final stem = safeFileName(_stem(t));
-          write(
-            'textures/$stem.ktx2',
-            info.version == 9
-                ? textureKtx2V9(info)
-                : textureKtx2(
-                    info,
-                    textureSidecar(info, mipFiles: shippedMipFiles(info)),
-                  ),
-          );
+          write('textures/$stem.ktx2', textureKtx2File(info));
           return ['textures/$stem.ktx2'];
         });
       }
       return;
     }
-    // The PNG with the shipped mip levels (`<stem>.mip<k>.png`), which the
-    // look samples as the exe does (D3DTEXF_POINT mips for point-sampled
-    // textures) instead of a generated chain, S2's further layers and the
-    // KTX2 file, made by the workers.
+    // Each texture's KTX2 file, made by the workers.
     final listed = reuse != null && commit != null;
     if (listed) {
       pool.share(sliceReuse, reuseTable('$outRoot/slices', reuse!, commit!));
@@ -83,26 +71,18 @@ extension _SliceTextures on SliceRun {
   }
 
   void _fonts() {
-    // Fonts (Text2's `Text Font`): the glyph table and each page as a PNG.
+    // Fonts (Text2's `Text Font`): the glyph table and each page as a
+    // texture with its texels as stored, which the text draws sample as the
+    // exe uploads it (formats/s2/frame.md "UI scene views").
     for (final n in (g.files['font'] ?? const <String>{}).toList()..sort()) {
       asset(n, 'font', () {
         final c = convertFont(need(n));
         final stem = safeFileName(_stem(n));
         final out = <String>[];
         for (var i = 0; i < c.pages.length; i++) {
-          write('fonts/$stem/$i.png', c.pages[i]);
-          out.add('fonts/$stem/$i.png');
-        }
-        // The text draws sample each page as the exe uploads it: the page
-        // as a slice texture with its texels as stored (formats/s2/frame.md
-        // "UI scene views").
-        for (var i = 0; i < c.pageTextures.length; i++) {
-          for (final (rel, bytes) in c.pageTextures[i].files(
-            '${stem}_page$i',
-          )) {
-            write('textures/$rel', bytes);
-            out.add('textures/$rel');
-          }
+          final rel = 'textures/${fontPageStem(stem, i)}.ktx2';
+          write(rel, c.pages[i]);
+          out.add(rel);
         }
         write('fonts/$stem.json', utf8.encode(jsonText(c.json)));
         return ['fonts/$stem.json', ...out];

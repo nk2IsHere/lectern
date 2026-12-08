@@ -38,8 +38,14 @@ void main() {
       expect(jsonDecode(File('$out/ui.json').readAsStringSync()), {
         'season': season,
         'from': dir,
+        'textures': 'ktx2',
       });
       expect(File('$out/fonts/mojangBitmap_small.json').existsSync(), isTrue);
+      expect(
+        File('$out/textures/mojangBitmap_small_page0.ktx2').existsSync(),
+        isTrue,
+      );
+      expect(Directory('$out/fonts/mojangBitmap_small').existsSync(), isFalse);
       expect(File('$out/audio/events.json').existsSync(), isTrue);
       expect(lines, contains('progress: setup sounds Common.bank'));
       // The Master Bank, as the slicer converts it from the same bytes.

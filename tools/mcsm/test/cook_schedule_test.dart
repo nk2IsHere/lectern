@@ -162,7 +162,6 @@ void main() {
       'textures/Pexico_page0.ktx2',
       'fonts/Pexico.json',
       'rigs/skM1_jesse.glb',
-      'fonts/pexico/0.png',
     ]) {
       file(f);
     }
@@ -173,7 +172,6 @@ void main() {
       [for (final i in s['common']! as List) at(i as int)],
       [
         'textures/random_lookup.ktx2',
-        'fonts/pexico/0.png',
         'textures/Pexico_page0.ktx2',
         'textures/ui_icon_bow.ktx2',
       ],

@@ -57,7 +57,7 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   test(
-    'convert writes PNG + KTX2, GLB referencing the texture; failures recorded; others skipped',
+    'convert writes KTX2, GLB referencing the texture; failures recorded; others skipped',
     () async {
       final out = StringBuffer();
       final code = await buildRunner(out: out, writeBytes: (_) {}).run([
@@ -72,18 +72,19 @@ void main() {
       ]);
       expect(code, 1);
       expect(out.toString(), contains('2 converted, 1 failed, 1 skipped'));
-      final png = File('${dir.path}/o/textures/red.png').readAsBytesSync();
-      expect(png.sublist(1, 4), 'PNG'.codeUnits);
+      expect(File('${dir.path}/o/textures/red.png').existsSync(), isFalse);
+      final ktx2 = File('${dir.path}/o/textures/red.ktx2').readAsBytesSync();
+      expect(ktx2.sublist(1, 4), 'KTX'.codeUnits);
       expect(File('${dir.path}/o/textures/red.json').existsSync(), isFalse);
       expect(sliceTextureInfo('${dir.path}/o', 'red')!['filter'], 'nearest');
       final glb = readGlb(
         File('${dir.path}/o/meshes/tri.glb').readAsBytesSync(),
       );
       expect(validateGltf(glb.json, glb.bin), isEmpty);
-      expect(
-        ((glb.json['images'] as List).single as Map)['uri'],
-        '../textures/red.png',
-      );
+      expect((glb.json['images'] as List).single, {
+        'uri': '../textures/red.ktx2',
+        'mimeType': 'image/ktx2',
+      });
       final sampler = (glb.json['samplers'] as List).single as Map;
       expect(sampler['magFilter'], 9728);
       expect(out.toString(), contains('broken.d3dtx'));
@@ -106,7 +107,7 @@ void main() {
   }
 
   test('a file that fails to write is recorded; the run continues', () async {
-    Directory('${dir.path}/o/textures/red.png').createSync(recursive: true);
+    Directory('${dir.path}/o/textures/red.ktx2').createSync(recursive: true);
     final (code, out) = await convert('${dir.path}/game');
     expect(code, 1);
     expect(out, contains('1 converted, 2 failed, 1 skipped'));

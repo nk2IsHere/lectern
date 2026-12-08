@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:prismarine_assets/prismarine_assets.dart';
@@ -6,27 +5,15 @@ import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 import 'support/meta_fixtures.dart';
 
-/// RGBA rows of a PNG made by our encoder (single IDAT, filter 0).
-Uint8List pngPixels(Uint8List png, int w, int h) {
-  var p = 8;
-  final bd = ByteData.sublistView(png);
-  while (String.fromCharCodes(png.sublist(p + 4, p + 8)) != 'IDAT') {
-    p += 12 + bd.getUint32(p);
-  }
-  final raw = ZLibDecoder().convert(
-    png.sublist(p + 8, p + 8 + bd.getUint32(p)),
-  );
-  return Uint8List.fromList([
-    for (var y = 0; y < h; y++)
-      ...raw.sublist(y * (w * 4 + 1) + 1, (y + 1) * (w * 4 + 1)),
-  ]);
-}
+/// The RGBA8 texels of [t]'s base level.
+Uint8List basePixels(TextureInfo t) =>
+    decodeTextureLevel(t, t.topMip(), t.width, t.height);
 
 void main() {
   // The exe uploads every shipped level and samples a point texture's with
-  // D3DTEXF_POINT mips (Wine apitrace, fx_mcFlameTorch: 4 levels); the slicer
-  // writes them as <stem>.mip<k>.png.
-  test('mips: the shipped levels below the base, as PNGs', () {
+  // D3DTEXF_POINT mips (Wine apitrace, fx_mcFlameTorch: 4 levels); the
+  // KTX2 file keeps them.
+  test('mips: the shipped levels below the base, in the KTX2 file', () {
     final t = TextureInfo.fromMeta(
       textureFile(
         width: 2,
@@ -42,12 +29,12 @@ void main() {
         ],
       ),
     );
-    final c = convertTexture(t, mips: true);
-    expect(c.mips, hasLength(1));
-    expect(pngPixels(c.mips[0], 1, 1), [30, 20, 10, 40]);
-    expect(c.sidecar['mipFiles'], 1);
-    expect(convertTexture(t).mips, isEmpty);
-    expect(convertTexture(t).sidecar.containsKey('mipFiles'), isFalse);
+    final k = readKtx2(textureKtx2File(t));
+    expect(k.levels, hasLength(2));
+    expect(k.levels[1], [10, 20, 30, 40]);
+    expect(shippedMipFiles(t), 1);
+    expect(textureSidecar(t, mipFiles: 1)['mipFiles'], 1);
+    expect(textureSidecar(t).containsKey('mipFiles'), isFalse);
   });
   // D3D9 samples D3DFMT_A8 as (0, 0, 0, a): ui_dialog_mouse (the PC choice
   // buttons, dark gray at half alpha in the game) and
@@ -61,7 +48,7 @@ void main() {
         pixels: Uint8List.fromList([0, 200]),
       ),
     );
-    expect(pngPixels(convertTexture(t).png, 2, 1), [0, 0, 0, 0, 0, 0, 0, 200]);
+    expect(basePixels(t), [0, 0, 0, 0, 0, 0, 0, 200]);
   });
   test('A4R4G4B4 (0x04, font pages): nibbles × 17, alpha the top', () {
     final t = TextureInfo.fromMeta(
@@ -73,7 +60,7 @@ void main() {
         pixels: Uint8List.fromList([0xff, 0x0f, 0x1c, 0xf3]),
       ),
     );
-    expect(pngPixels(convertTexture(t).png, 2, 1), [
+    expect(basePixels(t), [
       255, 255, 255, 0, //
       51, 17, 204, 255,
     ]);
@@ -87,16 +74,7 @@ void main() {
         pixels: Uint8List.fromList([10, 250]),
       ),
     );
-    expect(pngPixels(convertTexture(t).png, 2, 1), [
-      10,
-      10,
-      10,
-      255,
-      250,
-      250,
-      250,
-      255,
-    ]);
+    expect(basePixels(t), [10, 10, 10, 255, 250, 250, 250, 255]);
   });
   test('uncompressed rows honour the region pitch (padding dropped)', () {
     // 3x2 L8 with rows padded to 4 bytes: [1,2,3,pad, 4,5,6,pad]
@@ -108,7 +86,7 @@ void main() {
         pixels: Uint8List.fromList([1, 2, 3, 99, 4, 5, 6, 99]),
       ),
     );
-    final px = pngPixels(convertTexture(t).png, 3, 2);
+    final px = basePixels(t);
     expect([for (var i = 0; i < px.length; i += 4) px[i]], [1, 2, 3, 4, 5, 6]);
   });
 
@@ -120,8 +98,7 @@ void main() {
     final t = TextureInfo.fromMeta(
       textureFile(width: 4, height: 4, format: 0x40, pixels: base, mips: [mip]),
     );
-    final c = convertTexture(t);
-    final k = readKtx2(textureKtx2(t, c.sidecar));
+    final k = readKtx2(textureKtx2File(t));
     expect(k.format.name, startsWith('bc1'));
     expect([k.width, k.height], [4, 4]);
     expect(k.levels.map((l) => l.toList()), [base.toList(), mip.toList()]);

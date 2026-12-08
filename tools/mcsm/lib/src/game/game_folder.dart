@@ -33,8 +33,9 @@ String unitOf(String path) {
     case 'enlighten' when parts.length > 2:
       return 'enlighten/${parts[1]}';
   }
-  // A file and its sidecars (a clip's .glb and .json, a texture's .png,
-  // .ktx2, .json and mips) are found from each other's path: one unit.
+  // A file and its sidecars (a clip's .glb and .json, a texture's .ktx2
+  // with an older slice's .png and .json) are found from each other's path,
+  // and they are one unit.
   final b = parts.last, dot = b.indexOf('.');
   return [
     ...parts.take(parts.length - 1),

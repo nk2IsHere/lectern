@@ -6,6 +6,25 @@ import 'package:telltale/telltale.dart';
 
 import '../skeleton_nodes.dart';
 
+/// The URI of the converted texture [stem] in a mesh or material file of a
+/// slice, relative to its folder.
+String textureImageUri(String stem) => '../textures/$stem.ktx2';
+
+/// The glTF image of a converted texture at [uri]. The file holds the
+/// texels as the game stored them, BC blocks among them, which no glTF
+/// extension describes (the KTX2-only design in docs/superpowers/specs).
+Map<String, Object?> textureImage(String uri) => {
+  'uri': uri,
+  'mimeType': 'image/ktx2',
+};
+
+/// Adds the image of [uri] ([textureImage]) to [b]. Returns its index.
+int addTextureImage(GltfBuilder b, String uri) {
+  final i = b.addImage(uri);
+  (b.json['images']! as List)[i] = textureImage(uri);
+  return i;
+}
+
 class TextureBinding {
   const TextureBinding(
     this.uri, {
@@ -421,7 +440,7 @@ int addD3dMeshSkin(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
     final tb = textures?.call(crc);
     if (tb == null) return null;
     return b.addTexture(
-      b.addImage(tb.uri),
+      addTextureImage(b, tb.uri),
       b.addSampler(nearest: tb.nearest, wrapS: tb.wrapS, wrapT: tb.wrapT),
     );
   });

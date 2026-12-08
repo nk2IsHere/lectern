@@ -40,7 +40,7 @@ ConvertJobResult runConvertJob({
   TextureBinding? bind(int crc) => bindings.putIfAbsent(crc, () {
     final file = syms.nameOf(crc);
     if (file == null) return null;
-    final uri = '../textures/${safeFileName(_stem(file))}.png';
+    final uri = textureImageUri(safeFileName(_stem(file)));
     final path = textureArchives[file.toLowerCase()];
     final entry = path == null ? null : archive(path).lookup(file);
     if (entry == null) {
@@ -106,12 +106,10 @@ ConvertJobResult runConvertJob({
         final stem = safeFileName(_stem(n));
         switch (ext) {
           case 'd3dtx':
-            final c = convertTexture(TextureInfo.fromMeta(f));
-            // The PNG, S2's further layers and the KTX2 file with the
-            // texture's values.
-            for (final (rel, bytes) in c.files(stem)) {
-              write('textures/$rel', bytes);
-            }
+            write(
+              'textures/$stem.ktx2',
+              textureKtx2File(TextureInfo.fromMeta(f)),
+            );
           case 'd3dmesh':
             final mesh = f.root as MetaObject;
             final glb = mesh.extra.containsKey('meshData')

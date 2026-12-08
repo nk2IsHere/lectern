@@ -787,7 +787,7 @@ class SliceRun {
   TextureBinding? bind(int crc) {
     final file = syms.nameOf(crc);
     if (file == null) return null;
-    final uri = '../textures/${safeFileName(_stem(file))}.png';
+    final uri = textureImageUri(safeFileName(_stem(file)));
     final t = texInfo[file.toLowerCase()] ?? _partTexture(file);
     return TextureBinding(
       uri,

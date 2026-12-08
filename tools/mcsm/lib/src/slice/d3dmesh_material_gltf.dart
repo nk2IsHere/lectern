@@ -14,11 +14,11 @@ const _outlineFlag = 0x200000;
 /// classification [t] (formats/port/material-extension.md "D3DMesh
 /// materials"). The members that the converter wrote, the base texture,
 /// `alphaMode` and `doubleSided`, keep their values. [texture] gives the glTF
-/// texture of a texture's PNG path, or null when the slice lacks it.
+/// texture of a texture image's path, or null when the slice lacks it.
 GltfMaterial d3dMeshGltfMaterial(
   Map<String, Object?> mat,
   TtMaterial t,
-  int? Function(String png) texture,
+  int? Function(String image) texture,
 ) {
   final used = <String>{ownMaterialExtension};
   final exact = <String, Object?>{};
@@ -33,8 +33,8 @@ GltfMaterial d3dMeshGltfMaterial(
   };
   final ext = <String, Object?>{};
   final baseSet = (pbr['baseColorTexture'] as Map?)?['texCoord'] as int? ?? 0;
-  Map<String, Object?>? info(String? png, [int set = 0]) {
-    final i = png == null ? null : texture(png);
+  Map<String, Object?>? info(String? image, [int set = 0]) {
+    final i = image == null ? null : texture(image);
     if (i == null) return null;
     return {'index': i, if (set != 0) 'texCoord': set};
   }

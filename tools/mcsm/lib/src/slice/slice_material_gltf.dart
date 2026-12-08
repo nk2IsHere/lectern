@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:mcsm_convert/mcsm_convert.dart'
+    show textureImage, textureImageUri;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -232,7 +234,7 @@ GltfMaterialsSummary writeD3dMeshGltfMaterials(
         final g = d3dMeshGltfMaterial(
           mat.cast<String, Object?>(),
           t,
-          (png) => doc.texture('${_pngStem(png)}.d3dtx'),
+          (path) => doc.texture('${_imageStem(path)}.d3dtx'),
         );
         _apply(mat.cast<String, Object?>(), g);
         doc.used.addAll(g.used);
@@ -248,10 +250,10 @@ GltfMaterialsSummary writeD3dMeshGltfMaterials(
   return summary;
 }
 
-/// The stem of a PNG path, as `textures/<stem>.png` has it.
-String _pngStem(String png) {
-  final f = png.substring(png.lastIndexOf('/') + 1);
-  return f.endsWith('.png') ? f.substring(0, f.length - 4) : f;
+/// The stem of a texture image's path, as `textures/<stem>.ktx2` has it.
+String _imageStem(String path) {
+  final f = path.substring(path.lastIndexOf('/') + 1);
+  return f.endsWith('.ktx2') ? f.substring(0, f.length - 5) : f;
 }
 
 /// Sets [g]'s members on glTF material [mat], with the ones an earlier write
@@ -298,11 +300,11 @@ class _Doc {
     final state = sampler(file);
     final stem = _textureStem(file);
     if (state == null) return null;
-    final uri = '../textures/$stem.png';
+    final uri = textureImageUri(stem);
     final images = _cast('images'), textures = _cast('textures');
     var image = images.indexWhere((i) => i['uri'] == uri);
     if (image < 0) {
-      images.add({'uri': uri});
+      images.add(textureImage(uri));
       image = images.length - 1;
     }
     final at = textures.indexWhere((t) => t['source'] == image);
@@ -549,7 +551,7 @@ class _KeyNames {
   String? of(String key) => _names[key] ?? other?.call(key);
 }
 
-/// The stem of a texture file in a slice, as `textures/<stem>.png` has it.
+/// The stem of a texture file in a slice, as `textures/<stem>.ktx2` has it.
 String _textureStem(String file) {
   final dot = file.lastIndexOf('.');
   return safeFileName(dot < 0 ? file : file.substring(0, dot));
