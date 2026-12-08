@@ -318,4 +318,37 @@ void main() {
       expect(File('$game/s1/fonts/big/0.png').existsSync(), isTrue);
     },
   );
+
+  test('an episode that spells a path in another case than the season drops '
+      'its copy of the same bytes', () async {
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      write('slices/$e/manifest.json', '{"slice": "$e"}');
+    }
+    write('slices/ep1/json/ui_quickTimeEvent.chore.json', 'chore');
+    for (final e in ['ep2', 'ep3']) {
+      write('slices/$e/json/ui_quicktimeEvent.chore.json', 'chore');
+    }
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      for (final e in ['ep1', 'ep2', 'ep3'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ]);
+    // A first conversion's episodes hold their own copies of the season's
+    // files.
+    for (final e in ['ep2', 'ep3']) {
+      write('game/$e/json/ui_quicktimeEvent.chore.json', 'chore');
+    }
+    final b = await balanceSeason(game, 's1');
+    expect(b.removed, 2);
+    for (final e in ['ep2', 'ep3']) {
+      expect(
+        sliceGameFile(
+          '$game/$e',
+          'json/ui_quicktimeEvent.chore.json',
+        )!.readAsString(),
+        'chore',
+        reason: e,
+      );
+    }
+  });
 }

@@ -205,6 +205,10 @@ Future<Balance> balanceSeason(
     views,
     contested,
     hashOf,
+    seasonHash: {
+      for (final ps in seasonUnits.values)
+        for (final p in ps) p.toLowerCase(): hashOf['$root/$p']!,
+    },
     keep: keep,
     takeFrom: takeFrom,
     seasonDrops: {for (final p in seasonDrops) p.toLowerCase()},
@@ -244,12 +248,16 @@ Future<Balance> balanceSeason(
 /// bytes that an episode reads at a path of a contested unit: [keep] by
 /// episode folder, the season's new files [takeFrom] and its [seasonDrops]
 /// by path in lower case, and [episodeDrops] by episode folder.
+/// [seasonHash] holds the hash of each of the season's files of the
+/// contested units by path in lower case, as an episode may spell a path
+/// in another case than the season.
 void _verifyPlan(
   String game,
   String root,
   Map<String, Map<String, Map<String, bool>>> views,
   Set<String> contested,
   Map<String, String> hashOf, {
+  required Map<String, String> seasonHash,
   required Map<String, Map<String, GameFile>> keep,
   required Map<String, String> takeFrom,
   required Set<String> seasonDrops,
@@ -265,13 +273,13 @@ void _verifyPlan(
         final low = p.toLowerCase();
         final String? after;
         if (keep[dir]?.containsKey(p) ?? false) {
-          after = hashOf['$root/$p'];
+          after = seasonHash[low];
         } else if (own && !(episodeDrops[dir]?.contains(p) ?? false)) {
           after = before;
         } else if (takeFrom[low] case final f?) {
           after = hashOf[f];
         } else {
-          after = seasonDrops.contains(low) ? null : hashOf['$root/$p'];
+          after = seasonDrops.contains(low) ? null : seasonHash[low];
         }
         if (after != before) {
           throw StateError(
