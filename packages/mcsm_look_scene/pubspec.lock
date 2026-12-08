@@ -380,6 +380,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  telltale:
+    dependency: transitive
+    description:
+      path: "../telltale"
+      relative: true
+    source: path
+    version: "0.0.0"
   term_glyph:
     dependency: transitive
     description:
