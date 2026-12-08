@@ -253,6 +253,36 @@ void main() {
     expect(File('$game/ui.yml').readAsStringSync(), contains('path: mods/ui'));
   });
 
+  test('a run of a new season makes the season alone', () async {
+    final saved = GameUpdateCommand.staging;
+    GameUpdateCommand.staging = '${tmp.path}/staging';
+    addTearDown(() => GameUpdateCommand.staging = saved);
+    final sliced = <String>[];
+    final out = StringBuffer();
+    final code =
+        await (CommandRunner<int>('mcsm', '')..addCommand(
+              GameCommand(out, (a) async {
+                if (a.first == 'slice') sliced.add(a[2]);
+                // The first episode fails, as a stopped run does: the
+                // update would make the season's other episodes next.
+                return 1;
+              }),
+            ))
+            .run([
+              'game',
+              'update',
+              '--out=$game',
+              '--repo=$repo',
+              '--installs=$installs',
+              '--season=s1',
+              '--new-season',
+              '--jobs=1',
+            ]);
+    expect(sliced, hasLength(1), reason: '$out');
+    expect('$out', contains('game: 1 not made'));
+    expect(code, 1);
+  });
+
   test('a season marked by a stopped run is balanced once its episodes are '
       'made, and only by a run of the whole season', () async {
     folder(commits.last);

@@ -144,6 +144,26 @@ void main() {
       expect(runs.length, 2 + 13);
     });
 
+    test('the first episodes go side by side with more than one task', () {
+      final firsts = [
+        for (final e in episodesOf(const [1, 2], female: false))
+          if (e.number == 1) e,
+      ];
+      final c = SetupConversion(episodes: firsts);
+      Duration left(int jobs) =>
+          estimateLeft(c, 1, DateTime(2026), jobs: jobs)!;
+      expect(
+        left(1).inSeconds,
+        ((overlayMinutes[1]! + overlayMinutes[2]!) * 60).round(),
+      );
+      expect(left(4).inSeconds, (overlayMinutes[2]! * 60).round());
+      // Both loose stagings at once beside both overlays.
+      final apart = spaceOf(firsts, jobs: 1),
+          together = spaceOf(firsts, jobs: 4);
+      expect(apart.staging, buildBytes[2]);
+      expect(together.staging, buildBytes[1]! + buildBytes[2]!);
+    });
+
     test('a continued conversion has only what is not made', () {
       final eps = episodesOf(const [1, 2], female: true)
         ..[0] = const SetupEpisode('ep101', male: SetupPart.made)

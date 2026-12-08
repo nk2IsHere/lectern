@@ -77,6 +77,13 @@ class GameUpdateCommand extends Command<int> {
             'plays.',
       )
       ..addFlag(
+        'new-season',
+        hide: true,
+        help:
+            'Only make the new season of --season from its first episode, as '
+            "a run beside the other season's that the update starts.",
+      )
+      ..addFlag(
         'stop-with-stdin',
         help:
             'End at once when the standard input closes, as it does when '
@@ -440,21 +447,50 @@ class GameUpdateCommand extends Command<int> {
         out.writeln('$m: wrote ${pointer.path}');
       }
     }
-    for (final season in fresh) {
-      step++;
-      final built = await buildSeason(
-        season,
-        seasonSlices(season).take(1).toList(),
-        game: game,
-        installs: installs,
-        commit: commit,
-        runSlicer: runSlicer,
+    // The new seasons are made from their first episodes side by side, each
+    // in a run of its own with half the processors: S1's first episode
+    // alone keeps few of them busy, and their stagings are apart.
+    if (jobs > 1 && fresh.length > 1) {
+      final half =
+          '${(Platform.numberOfProcessors ~/ fresh.length).clamp(1, 64)}';
+      final lost = await runEach(
+        fresh,
+        (n) => [
+          ...child(n, migrationsOnly: false, season: true),
+          '--new-season',
+        ],
+        jobs: fresh.length,
         out: out,
         progress: progress,
-        intoArchive: into != 'folder',
-        staging: staging == null ? null : '$staging/$season',
+        environment: {'MCSM_SHADER_JOBS': half, 'MCSM_THREADS': half},
       );
-      if (!built) failed++;
+      step += fresh.length;
+      failed += lost.length;
+    } else {
+      for (final season in fresh) {
+        step++;
+        final built = await buildSeason(
+          season,
+          seasonSlices(season).take(1).toList(),
+          game: game,
+          installs: installs,
+          commit: commit,
+          runSlicer: runSlicer,
+          out: out,
+          progress: progress,
+          intoArchive: into != 'folder',
+          staging: staging == null ? null : '$staging/$season',
+        );
+        if (!built) failed++;
+      }
+    }
+    // A run of a new season alone leaves the rest to the update that
+    // started it.
+    if (argResults!['new-season'] as bool) {
+      out.writeln(
+        failed == 0 ? 'game: up to date at $commit' : 'game: $failed not made',
+      );
+      return failed == 0 ? 0 : 1;
     }
     if (migrate.isNotEmpty) {
       // The episodes migrate side by side, each in a run of its own; the

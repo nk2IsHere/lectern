@@ -1,8 +1,9 @@
 // The setup's estimates of the most space that a conversion needs and of
 // the time that it has left. Both follow the order of `mcsm game update`
-// (`GameUpdateCommand`, `runEach`). Each new season's first episode is made
-// alone, then one run of the tool per episode makes the episode's overlay
-// and then its female Jesse's, as many runs at once as the Parallel Tasks.
+// (`GameUpdateCommand`, `runEach`). The new seasons' first episodes are
+// made first, side by side with more than one Parallel Task, then one run
+// of the tool per episode makes the episode's overlay and then its female
+// Jesse's, as many runs at once as the Parallel Tasks.
 // A season is balanced once its overlays are made, beside the runs of the
 // seasons after it. The balances run one after another.
 import 'dart:io';
@@ -121,7 +122,7 @@ int spaceNeed(
 /// The bytes of the overlays of [episodes] still to make, the most that
 /// the conversion holds beside them with [jobs] runs at once and the most
 /// that the [balances] still to run take from now on. The runs' part is the
-/// runs' staging at once or a new season's loose staging while only the
+/// runs' staging at once or the new seasons' loose staging while only the
 /// first episodes are made, whichever is more. A balance takes the
 /// overlays made before it with its own peak beside them, less what the
 /// balances before it saved. The staging of the runs that go on beside it
@@ -139,13 +140,16 @@ int spaceNeed(
     if (!e.male.isDone) made += z.male ~/ n;
     if (e.female case final f? when !f.isDone) made += z.female ~/ n;
   }
-  // A new season's first episode is made before every other run, beside
-  // the first episodes made before it.
-  var build = 0, before = 0;
+  // The new seasons' first episodes are made before every other run, one
+  // after the other with one task, else side by side with their loose
+  // stagings at once.
+  var build = 0, before = 0, together = 0;
   for (final r in runs.where((r) => r.first)) {
     before += overlayBytes[r.season]!.male ~/ episodeCountOf(r.season);
     build = max(build, before + buildBytes[r.season]! - made);
+    together += buildBytes[r.season]!;
   }
+  if (jobs > 1) build = max(build, before + together - made);
   // The runs at once that stage the most, the S2 episodes first.
   final staged = [
     for (final r in runs)
@@ -209,8 +213,8 @@ int folderBytes(String dir) {
 /// The pace of this computer from the [minutes] that the overlays made so
 /// far took and their [base] minutes of [overlayMinutes], null before one
 /// is made. The pace starts from the measured computer's with the weight of
-/// one S2 overlay. A season's first episode is made alone and faster than
-/// the overlays made side by side after it.
+/// one S2 overlay. The seasons' first episodes are made with more threads
+/// each and faster than the overlays made side by side after them.
 double? paceOf(double minutes, double base) {
   if (base <= 0) return null;
   final w = overlayMinutes[2]!;
@@ -266,7 +270,8 @@ Duration? estimateLeft(
   for (final r in runs) {
     final m = r.parts.fold(0.0, (a, p) => a + left(p, r.season));
     if (r.first) {
-      alone += m;
+      // With more than one task the first episodes are made side by side.
+      alone = jobs > 1 ? max(alone, m) : alone + m;
     } else if (r.parts.any((p) => p.state == ConvertState.converting)) {
       tasks.add(m);
       ends(r.season, m);
