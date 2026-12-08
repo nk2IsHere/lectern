@@ -1129,7 +1129,9 @@ Controls, a page that has only the game's controls diagram.
 A player's row draws with the game's row widgets at its place down the list (`menu_player_rows.dart`). The game keeps
 its hidden selection while the player's row has the focus. Down on the game's row before a player's row gives that row
 the focus and Up gives the focus back. Down on a player's row before a game's row passes the key on to the game, which
-moves its selection to the next row. On a page without the game's rows the first player's row has the focus. Left and
+moves its selection to the next row. On a page without the game's rows the first player's row has the focus, and the
+game's own picture there, the controls diagram, scales down about the list's bottom to make room above it, to 0.83 under
+one row. That page shows no panel, which would cover the diagram. Left and
 right change the value and press presses the row: the arrows, the d-pad and the left stick, Enter, Space and A. The game
 receives none of these keys while the player's row has the focus, while Escape and B go back as on the game's rows. The
 pointer over a player's row gives it the focus, and its own bar, box or check take the click and the drag. The game's
@@ -1375,6 +1377,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
   reticle verbs and their fade beside the shipped and the renderer's frames and the in-play tab switches.
 - `winrun2/`: Windows paths and routes of another computer, on the owner's Windows desktop.
 - `pads/`, `pads2/`: the pads' glyphs and Button Prompts' Auto with fake pads.
+- `playrows/`: the Controls page in play with the player's Mouse Sensitivity row. `s1-controls-before-after.png` and
+  `s2-controls-before-after.png` show the game's diagram over the row and its panel before and scaled under the row
+  after, `s1-controls-sizes.png` and `s2-controls-sizes.png` the page at 100 % and 125 % in small and large windows,
+  `ws2/` the real-input runs' frames and routes and `ws/scripts/` the workstation's scripts (`play.sh`, `drive.py`).
 - `mousesens/`: Settings, Controls with Mouse Sensitivity at 100 % and 200 % and the Audio tab's sliders beside it, in
   both looks at 1920 by 1080 (`shots/`, `mouse_sensitivity_data_test.dart`) and unattended Ep201 runs on the Mac at
   50 %, 100 % and 200 % (`ep201.tar.gz` with its scripts, `reticle_50_100_200.png`, `reticle_later.png`). A move of 200
@@ -1385,9 +1391,18 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 - Mouse Sensitivity (`$MCSM_DATA/evidence/mousesens/`): checked in unit tests of the held pointer's cursor and the warps'
   travel, in the Controls tab of both looks and in unattended Ep201 runs on the Mac, which take the warps. Not checked:
-  a real mouse on the Mac's held pointer, Windows, Linux under X11 and Wayland's pointer lock, S1's free walk, a camera
-  that pans while the reticle is in the screen's gutter and a row for it in the settings in play, which show the game's
-  own pages.
+  a real mouse on the Mac's held pointer, Windows, Linux under X11 and Wayland's pointer lock, S1's free walk and a
+  camera that pans while the reticle is in the screen's gutter.
+- The player's rows in the settings in play (`$MCSM_DATA/evidence/playrows/`, `menu_player_rows_test.dart`,
+  `declarations_test.dart`): checked in widget tests of the focus order, the keys, the pointer map and the rows' places
+  at device pixel ratios of 1.25 and 1.5, and on the Linux workstation in a headless GNOME Shell. There Ep201 and Ep101
+  took a real keyboard and mouse through Mutter's remote desktop at display scales of 1 and 1.25: Escape, the clicks to
+  Controls, the arrows on the row, Up and Down staying, a click and a drag on its bar, Q and E, a game's row under the
+  pointer on Audio/Display and Escape back to Settings. `MCSM_PLAY_PRESS` did the same in both seasons in windows from
+  1280 by 720 to 2560 by 1440. Not checked: the Mac (the runs were moved to the workstation to keep the Mac's lock for
+  the landing gate), Windows, a real pad, a row after a game's row in a running game (widget tests only), the turn in
+  free walk right after a change in play (unit tests of the cursor's scale only) and the main menu's Controls tab
+  showing a value changed in play in the same run.
 - The main menu before the first episode (`$MCSM_DATA/evidence/menufirst/`, `menu_files_data_test.dart`): checked on the
   Mac from an empty data folder with both installs, in S2's look and S1's, the main page, the episode select and
   Settings at 1920 by 1016, with a stand-in for `mcsm game update` that prints the first lines of a first conversion,
