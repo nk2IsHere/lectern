@@ -18,11 +18,12 @@ import '../cook/cook_schedule.dart' show cookSchedule;
 /// the font page PNGs whose page texture its view holds, and writes again
 /// each of its glTF files that names a texture PNG with the image of the
 /// texture's KTX2 file ([ktx2ImageJson]). An episode's `assets.json` loses
-/// the PNGs, each `cooked/<scene>/cooked.json` that was current gets the
-/// hashes of its rewritten glTF inputs and the preload schedule is cooked
-/// again. A packed overlay's archives are written again in [order] with the
-/// changed files and without the PNGs, each to `<zip>.pack`, read back and
-/// renamed over it. Returns the count of files changed or removed.
+/// the PNGs and keeps its time, each `cooked/<scene>/cooked.json` that was
+/// current gets the hashes of its rewritten glTF inputs and the preload
+/// schedule is cooked again. A packed overlay's archives are written again in
+/// [order] with the changed files and without the PNGs, each to
+/// `<zip>.pack`, read back and renamed over it. Returns the count of files
+/// changed or removed.
 int ktx2Images(String dir, List<String> order) {
   for (final f in overlayLooseFiles(dir, step: 'rewrite')) {
     if (f.endsWith(_part)) File('$dir/$f').deleteSync();
@@ -67,7 +68,11 @@ int ktx2Images(String dir, List<String> order) {
     if (ktx2ImageFile(rel, f.bytes()) case final b?) put(rel, b);
   }
   if (overlayGameFile(dir, assetsFile) case final a? when drop.isNotEmpty) {
+    final made = a.modified;
     put(assetsFile, utf8.encode(_withoutOutputs(a, drop)));
+    // The cooked records read no texture's outputs. The list keeps its time,
+    // and `game update` does not take the records for stale.
+    File('$dir/$assetsFile').setLastModifiedSync(made);
   }
   for (final p in drop) {
     final f = File('$dir/$p');

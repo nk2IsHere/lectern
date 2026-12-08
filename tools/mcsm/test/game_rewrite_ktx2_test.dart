@@ -183,6 +183,8 @@ void main() {
   test('a packed overlay stays packed, and a rerun after a stop finds it '
       'right', () {
     final dir = overlay();
+    final made = DateTime.utc(2020, 1, 2, 3, 4, 6);
+    File('$dir/$assetsFile').setLastModifiedSync(made);
     packOverlay(dir);
     // A stop left a part of a write beside the archives.
     File('$dir/meshes/m.glb.ktx2-part')
@@ -191,6 +193,8 @@ void main() {
     expect(ktx2Images(dir, const []), 5 + 4);
     check(dir);
     expect(PackedLayer.packedAt(dir), isTrue);
+    // The cooked records stay current for `game update`.
+    expect(overlayGameFile(dir, assetsFile)!.modified.toUtc(), made);
     expect(overlayLooseFiles(dir, step: 'test')..sort(), [
       'cooked.zip',
       'ep1.zip',
