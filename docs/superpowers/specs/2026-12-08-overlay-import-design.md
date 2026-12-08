@@ -122,8 +122,18 @@ it; `mcsm game import` from its whole game folder handles that case correctly.
 
 - Player start: none beyond today's `metadata.yml` reads.
 - `mcsm game update --check`: the two seasons' ids from their indexes, about 1.2 s on the Mac.
-- Records of one S2 episode: its view (0.25–0.5 s) and an index lookup per path, about 1 s.
+- Records of one S2 episode: its view (0.25–0.5 s) and an index lookup per path, about 1 s. The migration of a clone
+  of the Mac's live folder, all 28 overlays, took 28 s.
 - Rebase: the merge reads the indexes and writes the overlay's archives; no install and no slicer run.
+
+## Rulings
+
+- The Metal record is not part of the fit, where the first brief counted an overlay without Metal libraries as
+  foreign. Such an overlay plays the same picture on a Mac, and a Mac without Apple's compiler makes the same bundles
+  itself. The player lists it under Update Game Folder only where the compiler is found.
+- A rebuild needs no new format of the female overlays: an overlay records every overlay beneath it, so a female
+  overlay made over its episode records the episode's id as well, and an episode that others depend on gets its own
+  `contents:` from its files that they can read.
 
 ## Open
 

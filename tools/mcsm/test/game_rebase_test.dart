@@ -6,6 +6,7 @@ import 'package:mcsm_tool/src/game/game_base.dart';
 import 'package:mcsm_tool/src/game/game_folder.dart';
 import 'package:mcsm_tool/src/game/game_foreign.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
+import 'package:mcsm_tool/src/game/game_migrate.dart';
 import 'package:mcsm_tool/src/game/game_pack.dart';
 import 'package:mcsm_tool/src/game/game_rebase.dart';
 import 'package:test/test.dart';
@@ -170,10 +171,62 @@ void main() {
     expect(recoverSwaps(a), ['ep2', 'ep3']);
     expect(File('$a/ep2/metadata.yml').existsSync(), isTrue);
     expect(File('$a/ep3/metadata.yml').existsSync(), isTrue);
-    expect(
-      Directory(a).listSync().map((d) => baseNameOf(d.path)).toSet(),
-      {'s1', 'ep1', 'ep2', 'ep3'},
-    );
+    expect(Directory(a).listSync().map((d) => baseNameOf(d.path)).toSet(), {
+      's1',
+      'ep1',
+      'ep2',
+      'ep3',
+    });
     expect(foreignOverlays(a), isEmpty);
   });
+
+  test('the migration to format 3 writes the records of a folder of format 2 '
+      'and changes no game file, and an episode copied over another season '
+      'before it stays foreign', () async {
+    final (a, b) = await folders(inB: ['ep1']);
+    copyDir('$a/ep2', '$b/ep2');
+    // b as a folder of format 2: no records, and its season's id unknown.
+    for (final o in ['s1', 'ep1']) {
+      final f = File('$b/$o/metadata.yml');
+      f.writeAsStringSync(
+        f
+            .readAsStringSync()
+            .replaceAll('format: 3', 'format: 2')
+            .replaceAll(RegExp(r'contents: .*\n'), '')
+            .replaceAll(RegExp(r'base: .*\n'), ''),
+      );
+      if (File('$b/$o/$baseRecordFile') case final f when f.existsSync()) {
+        f.deleteSync();
+      }
+    }
+    String view(String e) => [
+      for (final p in slicePaths('$b/$e'))
+        if (p != baseRecordFile) '$p ${reads(b, e, p)}',
+    ].join('\n');
+    final before = view('ep1');
+    final run = await runMigrations(
+      b,
+      _NoWork(),
+      out: StringBuffer(),
+      progress: (_) {},
+    );
+    expect(run.done, 2);
+    expect(view('ep1'), before);
+    expect(contentsOf(overlayMetadata('$b/s1')), hasLength(16));
+    expect(foreignOverlays(b), ['ep2']);
+  });
+}
+
+/// The migrations' work for marks alone.
+final class _NoWork implements MigrationWork {
+  @override
+  Future<bool> recook(String dir, List<String> steps) async => false;
+  @override
+  Future<bool> refresh(String name, List<String> parts) async => false;
+  @override
+  Future<bool> rewrite(String name, List<String> rewriters) async => false;
+  @override
+  Future<bool> remake(String name) async => false;
+  @override
+  Future<void> balance(String season) async {}
 }
