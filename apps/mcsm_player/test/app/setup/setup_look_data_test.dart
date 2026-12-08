@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_player/src/app/menu/menu_look.dart';
 import 'package:mcsm_player/src/app/setup/setup_look.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -46,7 +47,7 @@ void main() {
       switch (name) {
         case 's2':
           expect(assets.font('GameplayBodySmall')?.name, 'GameplayBodySmall');
-          expect(assets.image(setupBackdrop), isNotNull);
+          expect(assets.image(MenuLook.kit.ui.still), isNotNull);
         case 's1':
           expect(assets.font('GameplayBodySmall')?.name, 'mojangBitmap_small');
           expect(setupBackdropOf(assets), ownBackdrop);

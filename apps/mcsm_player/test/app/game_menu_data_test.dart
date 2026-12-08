@@ -123,9 +123,9 @@ void main() {
     final kit = (await tester.runAsync(
       () async => UiKit(
         await UiAssets.load(
-          seasonTwoDir(),
+          seasonDir(2),
           textures: [...UiSkin.textures, ...menuArt],
-          fallbacks: [seasonOneDir()],
+          fallbacks: [seasonDir(1)],
         ),
       ),
     ))!;
@@ -333,7 +333,7 @@ void main() {
     final kit = (await tester.runAsync(
       () async => UiKit(
         await UiAssets.load(
-          seasonTwoDir(),
+          seasonDir(2),
           textures: [...UiSkin.textures, ...menuArt],
         ),
       ),

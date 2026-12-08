@@ -81,7 +81,7 @@ final class PlayerOptions {
     this.audioDevices = const [],
     this.audioOpened,
     this.onAudio,
-    this.menuLook = MenuLook.seasonTwo,
+    this.menuLook,
     this.onMenuLook,
   });
 
@@ -114,7 +114,7 @@ final class PlayerOptions {
 
   /// The look of the main menu that the player chose, which [onMenuLook]
   /// keeps and applies.
-  final MenuLook menuLook;
+  final MenuLook? menuLook;
   final void Function(MenuLook)? onMenuLook;
 }
 
@@ -150,8 +150,8 @@ class GameMenu extends StatefulWidget {
   final bool backdropShown;
 
   /// Called once the seasons are read, with the season whose main menu
-  /// scene the backdrop shows. It is the season of the newest save, S2
-  /// without saves.
+  /// scene the backdrop shows. It is the season of the newest save, the
+  /// kit's look's season without saves.
   final ValueChanged<int>? onBackdropSeason;
 
   /// The ids of the buttons to press in turn, a second apart once the
@@ -192,7 +192,7 @@ class GameMenuState extends State<GameMenu> {
   String get stillArt => menuStillArt(
     menuLookOf(
       widget.catalog,
-      widget.options.menuLook,
+      widget.options.menuLook ?? MenuLook.kit,
       early: setup.earlySeasons,
     ),
   );
@@ -339,7 +339,9 @@ class GameMenuState extends State<GameMenu> {
       if (++reads < all || !mounted) return;
       _windowed();
       _settleVolumes();
-      widget.onBackdropSeason?.call(latestSave(this)?.$1.season ?? 2);
+      widget.onBackdropSeason?.call(
+        latestSave(this)?.$1.season ?? MenuLook.kit.number,
+      );
       if (seasons.length == all) unawaited(_press());
     }
 

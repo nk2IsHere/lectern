@@ -60,7 +60,7 @@ void main() {
   Future<UiKit> kit(WidgetTester tester) async => (await tester.runAsync(
     () => loadMenuKit(
       sound: false,
-      look: MenuLook.seasonOne,
+      look: MenuLook.fromId('s1'),
       game: game,
       own: own,
     ),
@@ -68,11 +68,11 @@ void main() {
 
   test('the kit takes our own textures from the player\'s UI mod', () async {
     final catalog = readCatalog(game);
-    expect(menuLookOf(catalog, MenuLook.seasonTwo), MenuLook.seasonOne);
+    expect(menuLookOf(catalog, MenuLook.fromId('s2')), MenuLook.fromId('s1'));
     expect(menuMods(game: game, own: own), contains(own));
     final k = await loadMenuKit(
       sound: false,
-      look: MenuLook.seasonOne,
+      look: MenuLook.fromId('s1'),
       game: game,
       own: own,
     );

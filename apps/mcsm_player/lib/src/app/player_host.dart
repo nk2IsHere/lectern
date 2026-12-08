@@ -706,14 +706,20 @@ class _PlayerHostState extends State<PlayerHost> {
   /// The folder that the kit of the look takes its fonts from now.
   String get _kitRoot => menuKitRoot(_look, _catalog);
 
-  /// Opens the backdrop of the look's season while the menu shows.
-  void _openLookBackdrop() {
-    final one = _look == MenuLook.seasonOne;
-    final entry = _catalog[one ? 1 : 2]
+  /// Opens the backdrop of the look's season while the menu shows, or of
+  /// [season], else the first season's, in a look without a menu scene of
+  /// its own. A look's menu scene plays the music.
+  void _openLookBackdrop([int? season]) {
+    final look = _look, own = look.ui.sceneBackdrop;
+    final first = (_catalog.keys.toList()..sort()).firstOrNull;
+    final list = season == null
+        ? _catalog[look.number]
+        : _catalog[own ? look.number : season] ?? _catalog[first];
+    final entry = list
         ?.where((e) => e.isEpisode && e.problem == null)
         .firstOrNull;
     if (entry != null && _menu) {
-      unawaited(_backdrop.open(widget.args, entry, audio: one));
+      unawaited(_backdrop.open(widget.args, entry, audio: own));
     }
   }
 
@@ -855,15 +861,8 @@ class _PlayerHostState extends State<PlayerHost> {
           backdropShown: _backdrop.shown,
           previews: _previews,
           onBackdropSeason: (season) {
-            // S1's look always shows S1's menu scene, with its music.
-            final one = _look == MenuLook.seasonOne;
-            final entry = (_catalog[one ? 1 : season] ?? _catalog[1])
-                ?.where((e) => e.isEpisode && e.problem == null)
-                .firstOrNull;
             // Opened after the menu's own first frame while the menu shows.
-            if (entry != null && _menu) {
-              unawaited(_backdrop.open(widget.args, entry, audio: one));
-            }
+            _openLookBackdrop(season);
             _backdropAsked = true;
             // Called from the menu's own build or setup.
             Future.microtask(_checkCover);

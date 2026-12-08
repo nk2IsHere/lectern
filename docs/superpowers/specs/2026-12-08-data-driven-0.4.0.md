@@ -246,11 +246,26 @@ record takes its season's mean per episode, as the setup does now.
 
 ### The main menu's look in the UI mod
 
-Each season's folder of the UI mod gets a `menu.yml` beside its `menu_texts.yml`, with the season's heading `colour`,
-its `fonts`, its `cards` (`made` for our episode art, `display` for the season's own key art), the fallback `card` and
-`backdrop`, the main page's `still` and, on one season, `kit: true`: the season whose textures the menus' kit draws
-with in both seasons. A mod with a `menu.yml` of a season, applied over the UI mod, changes these fields. The UI mod
-reads it, not the declarations' reader.
+Each season's folder of the UI mod gets a `menu.yml` beside its `menu_texts.yml`. A declared season with the file has
+a look. The UI mod reads it (`UiMenuLook`), not the declarations' reader, and a mod with a `menu.yml` of a season sets
+the fields it gives over the UI mod's. An unknown field or a value of the wrong form is refused.
+
+| Field | Meaning | S1 | S2 |
+| --- | --- | --- | --- |
+| `colour` | The heading colour of the panel titles that the menu makes | `#f2a33a` | `#f2a33a` |
+| `font`, `font_small`, `font_large` | The fonts that stand in for the kit's by size; `mcsm setup ui --fonts` takes them | Mojang Bitmap | none |
+| `cards` | `made`: our episode art, else `card` and `backdrop`; `display`: the season's display art | `made` | `display` |
+| `card`, `backdrop` | The fallback card and backdrop of an episode | `ui_seasonPass_seasonOne*` | none |
+| `still` | The main page's picture until its backdrop draws, also a backdrop of the setup | `episode_art_ep101` | `ui_carouselDisplay_imageEpisode1` |
+| `music` | The menu music's event | `mus_ivorLight_MainMenu` | `MUS_MakeIt_105_Main` |
+| `sounds` | The UI sounds' events, `{file}` the sound's file | S1's Common bank | the kit's own |
+| `scene_backdrop` | The season's menu scene shows behind every page and plays the music | true | false |
+| `own_kit` | The kit draws with our own textures of `made/` ahead of the seasons' | true | false |
+| `kit` | The look and menu files that the menus and the setup take first, the default look | false | true |
+| `description` | The look's sentence in the row of Settings, Display | | |
+
+The looks' order is the `kit` season first, then the declared order: the dropdown's order, the order of the setup's
+menu files and of the mods that the menu's kit reads.
 
 ## Merging the base and the mods
 

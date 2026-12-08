@@ -68,13 +68,13 @@ void main() {
     final s2 = (await tester.runAsync(
       () async => UiKit(
         await UiAssets.load(
-          seasonTwoDir(),
+          seasonDir(2),
           textures: [...setupTextures, ownBackdrop],
           fallbacks: const ['../../mods/ui/s2', '../../mods/ui/s1'],
         ),
       ),
     ))!;
-    final s1 = await menuKit(tester, MenuLook.seasonOne);
+    final s1 = await menuKit(tester, MenuLook.fromId('s1'));
     final actions = SetupActions(onTab: (_) {}, onBack: () {}, onPlay: () {});
     for (final (look, kit) in [('s2', s2), ('s1', s1)]) {
       for (final (name, state, tab, focus, seasons) in [
@@ -103,7 +103,7 @@ void main() {
                         focus: focus,
                         home: home,
                       ),
-                      setupBackdrop,
+                      MenuLook.kit.ui.still,
                       over: seasons.isEmpty
                           ? null
                           : setupReadyPopup(
@@ -219,8 +219,8 @@ void main() {
         ..announced.clear();
     });
     for (final (look, id) in [
-      (MenuLook.seasonTwo, 's2'),
-      (MenuLook.seasonOne, 's1'),
+      (MenuLook.fromId('s2'), 's2'),
+      (MenuLook.fromId('s1'), 's1'),
     ]) {
       SetupController.shared.announced
         ..clear()
@@ -275,7 +275,7 @@ void main() {
     await menuShots(
       tester,
       name: 'main_first',
-      look: MenuLook.seasonTwo,
+      look: MenuLook.fromId('s2'),
       state: first,
       held: {'ep101'},
       steps: (m, shot) async {
@@ -304,8 +304,8 @@ void main() {
         ..announced.clear();
     });
     for (final (look, id) in [
-      (MenuLook.seasonTwo, 's2'),
-      (MenuLook.seasonOne, 's1'),
+      (MenuLook.fromId('s2'), 's2'),
+      (MenuLook.fromId('s1'), 's1'),
     ]) {
       SetupController.shared.announced.addAll([1, 2]);
       await menuShots(

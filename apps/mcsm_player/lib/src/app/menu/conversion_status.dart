@@ -12,7 +12,6 @@ import '../setup/setup_pages.dart'
     show setupPassed, setupTabIds, setupWaiting, setupWarning;
 import '../setup/setup_progress.dart' show stepStart;
 import '../setup/setup_texts.dart';
-import 'episode_art.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
@@ -330,19 +329,15 @@ List<(CatalogEntry, UiCarouselCard)> pendingCards(GameMenuState m) {
       : converting
       ? 'CONVERTING ${percentText(p.base.progress)}'
       : 'WAITING';
-  final art = displayArt(p.number, artJesse(m, p.season));
+  final jesse = artJesse(m, p.season);
   return (
     e,
     UiCarouselCard(
       id: p.overlay,
       label: label,
-      image: p.season == 1
-          ? madeCard(e) ?? 'ui_seasonPass_seasonOneImage'
-          : art,
+      image: episodeCard(e, jesse, number: p.number),
       tag: season,
-      backdrop: p.season == 1
-          ? madeArt(e) ?? 'ui_seasonPass_seasonOneBackground'
-          : art,
+      backdrop: episodeBackdrop(e, jesse, number: p.number),
       title: episodePanelTitle(
         m,
         e,

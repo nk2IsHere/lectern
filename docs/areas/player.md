@@ -320,14 +320,14 @@ the kit's, the pads' glyphs and the menu's art), its fonts, the menu's sound ban
 the menu's texts, saves and prefs from: the Menu boot's scripts and props, `ui_menu.dlog` as a flow and its language
 database, written by the slicer's own phases in its menu mode (`writeMenuSlice`). S2's folder is 447 MB and takes about
 12 s on the Mac, S1's 146 MB and about 6 s; the sound banks are 389 and 123 MB of them. S1's folder holds Mojang Bitmap
-in three sizes, which stands in for each S2 font by its size (`seasonOneFont`, `UiAssets.fontFallback`), and S1's look
+in three sizes, which stands in for each S2 font by its size (`fonts` of S1's `menu.yml`, `UiAssets.fontFallback`), and S1's look
 draws the skin's plain stand-ins; the pads' glyphs come from the UI mod's `mods/ui/s2`. Before any install is found the setup draws with our own
 kit, as a release holds no game art: the pictures that `tool/made_kit/make_kit.py` draws into `mods/ui/made/textures/`
-under the names and sizes of the kit's textures, our S1 episode art as the backdrop (`ownBackdrop`) and Monocraft (SIL
+under the names and sizes of the kit's textures, our S1 episode art as the backdrop (the last look's `still`) and Monocraft (SIL
 Open Font License, `assets/fonts/`, its notice in Credits, Licences), which `UiAssets.textFamily` sizes by the line
 height of the S2 font it stands in for. This kit has no sound. S1's look takes our kit's textures in place of the
 skin's stand-ins. `loadSetupLook` loads the assets and `setupLookAudio` the sounds, which play S1's events of the same UI sounds
-and S1's menu music in S1's look (`MenuAudio.seasonOne`), at the game's volume prefs. The look loads again once the
+and S1's menu music in S1's look (`sounds` and `music` of the look's `menu.yml`), at the game's volume prefs. The look loads again once the
 search has made it, and its sounds go on playing when they are those of the same look. A start of the player deletes the folder of each season
 whose first episode the game folder holds (`pruneMenuFiles`), and the menu then reads that season. The setup's Play
 gives its sounds to the main menu. S2's look of the menu plays on through the setup's output of S2's look, its music not started
@@ -672,8 +672,14 @@ low-memory notification) or, on Linux and Windows, less than 2.5 GB is available
 limit; macOS's warning level opens it. Otherwise the still key art stays and the log says why (`menu backdrop: the still
 key art stays (…)`).
 
-The menu has the look of S2 or of S1 (`menu/menu_look.dart`). S2's is the default: S2's kit, its first key art as the
-still picture and its music. S1's is the look of a game folder with S1's episodes alone, or of the player's choice in
+The menu has the look of a season (`menu/menu_look.dart`), one for each declared season whose folder of the UI mod
+holds a `menu.yml`, such as `mods/ui/s1/menu.yml`. A mod's `menu.yml` of the season sets the fields it gives over
+the UI mod's, and an unknown field is refused. The fields are the panel titles' heading `colour`, the stand-in fonts
+`font`, `font_small` and `font_large`, the episode `cards` (`made` for our episode art with the fallbacks `card` and
+`backdrop`, `display` for the season's display art), the main page's `still`, the menu `music`, the UI `sounds`'
+events, `scene_backdrop` for a look whose menu scene shows behind every page and plays the music, `own_kit` for a look
+over our own kit's textures, `kit` for the season that the menus and the setup take first and the row's
+`description`. S2's is the default: S2's kit, its first key art as the still picture and its music. S1's is the look of a game folder with S1's episodes alone, or of the player's choice in
 Settings, Display, Main Menu Look, a dropdown kept as `menuLook` in `launcher.json` and applied at once. It takes the
 kit from S1's season with Mojang Bitmap in place of each S2 font by its size over our own kit's textures
 (`mods/ui/made/`), our art of S1's first episode as the still picture and S1's UI sounds of the same names. Our kit

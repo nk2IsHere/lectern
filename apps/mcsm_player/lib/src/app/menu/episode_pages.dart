@@ -14,6 +14,7 @@ import 'episode_art.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
 import 'jesse_choice.dart';
+import 'menu_look.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'save_delete.dart';
@@ -22,13 +23,11 @@ import 'save_delete.dart';
 /// its episodes with the default Jesse and the carousel's own. The art of
 /// another Jesse loads when it shows.
 final episodeArt = [
-  for (final i in _jesseArt) displayArt(i, defaultJesse(2)),
+  for (final l in MenuLook.values)
+    if (l.displayCards)
+      for (final i in _jesseArt) displayArt(i, defaultJesse(l.number)),
   ...carouselTextures,
 ];
-
-/// The heading colour of S1's titles, which S2's panel titles give each of
-/// its episodes in their markup. S1's cards take its season art's orange.
-const _seasonOneColour = '#f2a33a';
 
 /// The declared label of the season numbered [n], such as Season One.
 String seasonTitle(int n) => gameDeclarations().seasonAt(n)?.label ?? '';
@@ -91,7 +90,8 @@ String episodePanelTitle(GameMenuState m, CatalogEntry e, {String? title}) {
   final top = e.isEpisode ? stripMarkup(heading) : seasonTitle(e.season);
   final name =
       title ?? (e.isEpisode ? plainTitle(own) : e.sceneWords.toUpperCase());
-  const c = '^color:$_seasonOneColour^';
+  final colour = MenuLook.ofSeason(e.season)?.ui.colour;
+  final c = colour == null ? '' : '^color:$colour^';
   return '$c^font:MenuBodyMedium.font^^glyphScale:.8^$top\n^^$c$name';
 }
 
@@ -105,19 +105,38 @@ UiItemInfo episodeInfo(GameMenuState m, CatalogEntry e) {
   final t = m.seasons[e.season]?.texts ?? const {};
   return UiItemInfo(
     backdrop: episodeBackdrop(e, artJesse(m, e.season)),
-    image: e.season == 1 ? 'ui_seasonPass_seasonOneImage' : null,
+    image: switch (MenuLook.ofSeason(e.season)) {
+      final l? when !l.displayCards => l.ui.card,
+      _ => null,
+    },
     heading: e.isEpisode ? heading : '$heading · ${e.sceneWords}',
     title: e.isEpisode ? title : e.sceneWords,
     body: e.isEpisode ? t['episodes_descriptionEpisode${e.number}'] ?? '' : '',
   );
 }
 
-/// The full view's art behind [e] for the Player Choice [jesse]: S2's key
-/// art of its episode, else the episode art made from its season's episode
-/// menu, else Season One's background.
-String episodeBackdrop(CatalogEntry e, int jesse) => e.season == 2
-    ? displayArt(e.isEpisode ? e.number : 1, jesse)
-    : (e.isEpisode ? madeArt(e) : null) ?? 'ui_seasonPass_seasonOneBackground';
+/// The full view's art behind [e] for the Player Choice [jesse]: the
+/// display art of its episode in a season of display cards, else the
+/// episode art made from its season's episode menu, else the look's
+/// backdrop. [number] stands in for the episode's number of an entry that
+/// the game folder does not hold yet.
+String episodeBackdrop(CatalogEntry e, int jesse, {int? number}) =>
+    _art(e, jesse, number, madeArt, (l) => l.ui.backdrop);
+
+String _art(
+  CatalogEntry e,
+  int jesse,
+  int? number,
+  String? Function(CatalogEntry) made,
+  String Function(MenuLook) own,
+) {
+  final look = MenuLook.ofSeason(e.season);
+  if (look != null && look.displayCards) {
+    return displayArt(number ?? (e.isEpisode ? e.number : 1), jesse);
+  }
+  return (number != null || e.isEpisode ? made(e) : null) ??
+      (look == null ? '' : own(look));
+}
 
 /// S2's episodes whose display art has a picture per Jesse.
 const _jesseArt = {1, 3, 4};
@@ -139,11 +158,10 @@ int artJesse(GameMenuState m, int season, [String? slot]) =>
     m.seasons[season]?.jesse[slot ?? currentSlot(m, season)] ??
     defaultJesse(season);
 
-/// The card picture of [e] for the Player Choice [jesse]: S2's card of its
-/// episode, else the episode art's card, else Season One's art.
-String episodeCard(CatalogEntry e, int jesse) => e.season == 2
-    ? displayArt(e.isEpisode ? e.number : 1, jesse)
-    : (e.isEpisode ? madeCard(e) : null) ?? 'ui_seasonPass_seasonOneImage';
+/// The card picture of [e] for the Player Choice [jesse], as
+/// [episodeBackdrop] gives the backdrop, with the look's card last.
+String episodeCard(CatalogEntry e, int jesse, {int? number}) =>
+    _art(e, jesse, number, madeCard, (l) => l.ui.card);
 
 /// The newest save of either season with an episode to load it in.
 (CatalogEntry, MenuSave)? latestSave(GameMenuState m) {

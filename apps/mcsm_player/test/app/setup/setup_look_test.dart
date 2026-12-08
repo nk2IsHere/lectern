@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show gameProfile;
-import 'package:mcsm_player/src/app/menu/menu_look.dart' show seasonOneFont;
+import 'package:mcsm_player/src/app/menu/menu_look.dart';
 import 'package:mcsm_player/src/app/setup/setup_look.dart';
 import 'package:mcsm_player/src/app/setup/tool_path.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
@@ -67,10 +67,19 @@ void main() {
   });
 
   test("S1's look draws each S2 font in Mojang Bitmap of its size", () {
-    expect(seasonOneFont('GameplayBodySmall'), 'mojangBitmap_small');
-    expect(seasonOneFont('MenuDisplayLarge'), 'mojangBitmap_big');
-    expect(seasonOneFont('GameplayDisplayMedium'), 'mojangBitmap_medium');
-    expect(seasonOneFont('default'), 'mojangBitmap_medium');
+    expect(
+      MenuLook.fromId('s1').ui.fontFor('GameplayBodySmall'),
+      'mojangBitmap_small',
+    );
+    expect(
+      MenuLook.fromId('s1').ui.fontFor('MenuDisplayLarge'),
+      'mojangBitmap_big',
+    );
+    expect(
+      MenuLook.fromId('s1').ui.fontFor('GameplayDisplayMedium'),
+      'mojangBitmap_medium',
+    );
+    expect(MenuLook.fromId('s1').ui.fontFor('default'), 'mojangBitmap_medium');
   });
 
   test("the tool runs once per install into its season's folder, with the "
@@ -110,14 +119,16 @@ void main() {
       runs[0],
       startsWith('setup ui /games/s2 --out=$root/s2 --textures='),
     );
-    expect(runs[0], contains(setupBackdrop));
+    expect(runs[0], contains(MenuLook.kit.ui.still));
     expect(runs[0], contains('ui_menu_title'));
     expect(runs[0], endsWith(' --audio --menu'));
     expect(runs[1], runs[0]);
     expect(runs[2], startsWith('setup ui /games/s1 --out=$root/s1 '));
     expect(
       runs[2],
-      endsWith(' --fonts=${seasonOneFonts.join(',')} --audio --menu'),
+      endsWith(
+        ' --fonts=${MenuLook.fromId('s1').ui.fonts.join(',')} --audio --menu',
+      ),
     );
     expect(madeMenuSeasons(root), {1, 2});
   }, skip: Platform.isWindows);

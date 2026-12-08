@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
+import 'package:mcsm_player/src/app/menu/menu_look.dart';
 import 'package:mcsm_player/src/app/menu/menu_volumes.dart';
 import 'package:mcsm_player/src/app/setup/game_tab.dart';
 import 'package:mcsm_player/src/app/setup/setup_controller.dart';
@@ -57,7 +58,10 @@ void main() {
           builder: (_, _) => RepaintBoundary(
             key: key,
             child: UiActiveInputScope(
-              child: UiTheme(kit: kit, child: setupView(page, setupBackdrop)),
+              child: UiTheme(
+                kit: kit,
+                child: setupView(page, MenuLook.kit.ui.still),
+              ),
             ),
           ),
         ),

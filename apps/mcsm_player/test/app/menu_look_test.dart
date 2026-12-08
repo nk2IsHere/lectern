@@ -27,35 +27,39 @@ void main() {
   };
 
   test("the look is the one season's, else the player's choice", () {
-    expect(menuLookOf(oneOnly, MenuLook.seasonTwo), MenuLook.seasonOne);
-    expect(menuLookOf(twoOnly, MenuLook.seasonOne), MenuLook.seasonTwo);
-    expect(menuLookOf(both, MenuLook.seasonOne), MenuLook.seasonOne);
-    expect(menuLookOf(both, MenuLook.seasonTwo), MenuLook.seasonTwo);
-    expect(MenuLook.fromId(null), MenuLook.seasonTwo);
-    expect(MenuLook.fromId('s1'), MenuLook.seasonOne);
+    expect(menuLookOf(oneOnly, MenuLook.fromId('s2')), MenuLook.fromId('s1'));
+    expect(menuLookOf(twoOnly, MenuLook.fromId('s1')), MenuLook.fromId('s2'));
+    expect(menuLookOf(both, MenuLook.fromId('s1')), MenuLook.fromId('s1'));
+    expect(menuLookOf(both, MenuLook.fromId('s2')), MenuLook.fromId('s2'));
+    expect(MenuLook.fromId(null), MenuLook.fromId('s2'));
+    expect(MenuLook.fromId('s1'), MenuLook.fromId('s1'));
   });
 
   test("the still art is S2's key art or our art of S1", () {
     expect(
-      menuStillArt(MenuLook.seasonTwo),
+      menuStillArt(MenuLook.fromId('s2')),
       'ui_carouselDisplay_imageEpisode1',
     );
-    expect(menuStillArt(MenuLook.seasonOne), 'episode_art_ep101');
+    expect(menuStillArt(MenuLook.fromId('s1')), 'episode_art_ep101');
   });
 
   test('the row is a dropdown of both looks with both seasons', () {
     MenuLook? picked;
-    final row = menuLookRow(both, MenuLook.seasonTwo, (l) => picked = l);
+    final row = menuLookRow(both, MenuLook.fromId('s2'), (l) => picked = l);
     expect(row.values, ['Season Two', 'Season One']);
     expect(row.index, 0);
     expect(row.dropdown, isTrue);
     expect(row.disabled, isNull);
     row.onChanged(1);
-    expect(picked, MenuLook.seasonOne);
+    expect(picked, MenuLook.fromId('s1'));
   });
 
   test('with one season the row shows it and says why it takes no pick', () {
-    final row = menuLookRow(oneOnly, MenuLook.seasonTwo, (_) => fail('picked'));
+    final row = menuLookRow(
+      oneOnly,
+      MenuLook.fromId('s2'),
+      (_) => fail('picked'),
+    );
     expect(row.values, ['Season One']);
     expect(
       row.disabled,

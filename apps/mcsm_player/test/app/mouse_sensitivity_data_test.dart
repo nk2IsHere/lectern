@@ -60,8 +60,8 @@ void main() {
       },
     ))!;
     for (final (look, id) in [
-      (MenuLook.seasonTwo, 's2'),
-      (MenuLook.seasonOne, 's1'),
+      (MenuLook.fromId('s2'), 's2'),
+      (MenuLook.fromId('s1'), 's1'),
     ]) {
       final kit = (await tester.runAsync(
         () => loadMenuKit(sound: false, look: look),

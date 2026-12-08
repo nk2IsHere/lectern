@@ -1,13 +1,15 @@
 // The episode art that apps/mcsm_player/tool/episode_art makes for the
 // episodes without pictures of their own, from their season's episode menu
-// scene. It is in the UI mod's S1 folder, `mods/ui/s1/textures/`, a page
-// picture and a card per episode overlay, read through the S1 overlay as any
-// texture's picture is (sliceTextureFile).
+// scene. It is in the UI mod's folder of a season whose look takes made
+// cards, such as `mods/ui/s1/textures/`, a page picture and a card per
+// episode overlay, read through the season's overlay as any texture's
+// picture is (sliceTextureFile).
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'game_catalog.dart';
-import 'menu_kit.dart' show menuMods, seasonOneDir;
+import 'menu_kit.dart' show menuMods, seasonDir;
+import 'menu_look.dart';
 
 final _made = <String, bool>{};
 
@@ -21,7 +23,11 @@ String? madeCard(CatalogEntry e) => _has('episode_art_${e.name}_card');
 // alloc-cold: once per picture, the menu's pages ask again from the map.
 String? _has(String stem, {String? game, String? own}) =>
     (_made[stem] ??=
-        sliceTextureFile(seasonOneDir(game), stem) != null ||
+        MenuLook.values.any(
+          (l) =>
+              !l.displayCards &&
+              sliceTextureFile(seasonDir(l.number, game), stem) != null,
+        ) ||
         menuMods(
           game: game,
           own: own,

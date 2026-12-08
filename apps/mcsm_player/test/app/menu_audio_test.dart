@@ -27,7 +27,9 @@ final class _Output implements MenuOutput {
   int get musicStarts => commands
       .whereType<StartEvent>()
       .where(
-        (c) => c.path == MenuAudio.music || c.path == MenuAudio.seasonOneMusic,
+        (c) =>
+            c.path == MenuLook.fromId('s2').ui.music ||
+            c.path == MenuLook.fromId('s1').ui.music,
       )
       .length;
 }
@@ -51,8 +53,11 @@ Future<void> _settle() async {
   }
 }
 
-MenuAudio _setup({bool seasonOne = false}) =>
-    MenuAudio('setup/ui', owner: 'the setup', seasonOne: seasonOne);
+MenuAudio _setup({bool seasonOne = false}) => MenuAudio(
+  'setup/ui',
+  owner: 'the setup',
+  look: MenuLook.fromId(seasonOne ? 's1' : 's2'),
+);
 
 void main() {
   late Directory root;
@@ -117,7 +122,7 @@ void main() {
       final setup = _setup();
       await setup.resume();
       final k = await loadMenuKit(
-        look: MenuLook.seasonTwo,
+        look: MenuLook.fromId('s2'),
         game: root.path,
         own: '${root.path}/none',
         keep: setup,
@@ -134,7 +139,7 @@ void main() {
       final setup = _setup();
       await setup.resume();
       final k = await loadMenuKit(
-        look: MenuLook.seasonOne,
+        look: MenuLook.fromId('s1'),
         game: root.path,
         own: '${root.path}/none',
         keep: setup,
@@ -152,7 +157,7 @@ void main() {
       final setup = _setup(seasonOne: true);
       await setup.resume();
       final k = await loadMenuKit(
-        look: MenuLook.seasonOne,
+        look: MenuLook.fromId('s1'),
         game: '${root.path}/game',
         own: '${root.path}/none',
         menu: menu,
@@ -166,7 +171,7 @@ void main() {
       // sounds of the menu's files, which play S1's music, close.
       folder();
       final then = await loadMenuKit(
-        look: MenuLook.seasonOne,
+        look: MenuLook.fromId('s1'),
         game: root.path,
         own: '${root.path}/none',
         menu: menu,
@@ -228,8 +233,8 @@ void main() {
     test('a load that a later load replaced closes its sounds', () async {
       final gates = [Completer<void>(), Completer<void>()];
       final s = slot(gates);
-      final first = s.load(MenuLook.seasonTwo, showing: () => true);
-      final second = s.load(MenuLook.seasonTwo, showing: () => true);
+      final first = s.load(MenuLook.fromId('s2'), showing: () => true);
+      final second = s.load(MenuLook.fromId('s2'), showing: () => true);
       gates[1].complete();
       expect(await second, isTrue);
       gates[0].complete();
@@ -243,10 +248,10 @@ void main() {
     test('a new load closes the sounds of the one before', () async {
       final gates = [Completer<void>()..complete(), Completer<void>()];
       final s = slot(gates);
-      await s.load(MenuLook.seasonTwo, showing: () => true);
+      await s.load(MenuLook.fromId('s2'), showing: () => true);
       await _settle();
       gates[1].complete();
-      await s.load(MenuLook.seasonTwo, showing: () => true);
+      await s.load(MenuLook.fromId('s2'), showing: () => true);
       await _settle();
       expect(_opened, hasLength(2));
       expect(_open, hasLength(1));
@@ -255,7 +260,7 @@ void main() {
 
     test('sounds that load after the menu was left close', () async {
       final s = slot([Completer<void>()..complete()]);
-      expect(await s.load(MenuLook.seasonTwo, showing: () => false), isTrue);
+      expect(await s.load(MenuLook.fromId('s2'), showing: () => false), isTrue);
       await _settle();
       expect(_open, isEmpty);
       // The menu shown again opens them once more.
@@ -267,7 +272,7 @@ void main() {
       final setup = _setup();
       await setup.resume();
       final s = slot([Completer<void>()..complete()]);
-      await s.load(MenuLook.seasonTwo, keep: setup, showing: () => true);
+      await s.load(MenuLook.fromId('s2'), keep: setup, showing: () => true);
       await _settle();
       expect(s.audio, same(setup));
       expect(_opened, hasLength(1));
@@ -277,7 +282,7 @@ void main() {
     test('close ends a load that runs and closes its sounds', () async {
       final gate = Completer<void>();
       final s = slot([gate]);
-      final load = s.load(MenuLook.seasonTwo, showing: () => true);
+      final load = s.load(MenuLook.fromId('s2'), showing: () => true);
       s.close();
       gate.complete();
       expect(await load, isFalse);

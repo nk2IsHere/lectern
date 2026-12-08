@@ -19,7 +19,6 @@ import '../update/updater.dart' show updateCheckKey, updateCheckOn;
 import 'audio_rows.dart';
 import 'game_menu.dart';
 import 'menu_look.dart';
-import 'menu_pages.dart' show keyArt;
 import 'menu_volumes.dart';
 import 'prompts_row.dart';
 import 'window_mode_row.dart';
@@ -213,7 +212,7 @@ UiSettingsTab _display(GameMenuState m) {
     ...brightnessRows(m),
     menuLookRow(
       m.widget.catalog,
-      m.widget.options.menuLook,
+      m.widget.options.menuLook ?? MenuLook.kit,
       (l) => m.widget.options.onMenuLook?.call(l),
       early: m.setup.earlySeasons,
     ),
@@ -342,7 +341,7 @@ class _SubtitleExample extends StatelessWidget {
       final s = c.maxWidth / uiReferenceWidth;
       return Stack(
         children: [
-          Positioned.fill(child: UiImage(keyArt(1), cover: true)),
+          Positioned.fill(child: UiImage(MenuLook.kit.ui.still, cover: true)),
           Positioned(
             left: 0,
             right: 0,

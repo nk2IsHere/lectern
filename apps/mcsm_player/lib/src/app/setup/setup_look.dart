@@ -1,7 +1,7 @@
 // The menu's files of each install, which the setup draws its look with and
 // the main menu reads before a season is converted: the fonts, textures,
-// sounds and the records of the menu's texts, in `setup/ui/s<n>/` of the
-// data folder.
+// sounds and the records of the menu's texts, in `setup/ui/<season>/` of
+// the data folder.
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,35 +11,24 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../menu/game_catalog.dart' show readCatalog;
 import '../menu/menu_kit.dart' show MenuAudio, menuTextures, uiModDir;
-import '../menu/menu_look.dart' show seasonOneFont;
+import '../menu/menu_look.dart';
 import '../menu/menu_volumes.dart';
 import 'tool_path.dart';
 
 /// The folder of the menu's files of both seasons in the data folder.
 String setupUiDir() => mcsmPath('setup/ui');
 
-/// The folder of the menu's files of [season], 1 or 2, in [root], by
-/// default [setupUiDir].
+/// The folder of the menu's files of the season numbered [season] in
+/// [root], by default [setupUiDir].
 String setupMenuDir(int season, [String? root]) =>
-    '${root ?? setupUiDir()}/s$season';
+    '${root ?? setupUiDir()}/${gameDeclarations().seasonAt(season)!.id}';
 
 /// The textures of the setup's screens: the kit's own, the pads' glyphs
-/// and the backdrop.
-final setupTextures = [
+/// and the looks' stills, which are the setup's backdrops.
+List<String> get setupTextures => [
   ...UiSkin.textures,
   ...uiPadGlyphTextures,
-  setupBackdrop,
-];
-
-/// The key art of S2's first episode, the backdrop of the setup's screens.
-const setupBackdrop = 'ui_carouselDisplay_imageEpisode1';
-
-/// S1's fonts, Mojang Bitmap in three sizes, which the look of S1 alone
-/// draws every text in.
-const seasonOneFonts = [
-  'mojangBitmap_big',
-  'mojangBitmap_medium',
-  'mojangBitmap_small',
+  for (final l in MenuLook.values) l.ui.still,
 ];
 
 /// The version of the menu's files that this player reads, as `mcsm setup
@@ -53,8 +42,15 @@ int? setupLookSeason([String? dir]) {
   final d = dir ?? setupLookDir();
   if (d == null) return null;
   return switch (_record(d)) {
-    {'season': 's2', 'textures': _setupTextures, 'menu': menuFilesVersion} => 2,
-    {'season': 's1', 'textures': _setupTextures, 'menu': menuFilesVersion} => 1,
+    {
+      'season': final String id,
+      'textures': _setupTextures,
+      'menu': menuFilesVersion,
+    } =>
+      switch (gameDeclarations().seasonNumber(id)) {
+        0 => null,
+        final n => n,
+      },
     _ => null,
   };
 }
@@ -62,15 +58,15 @@ int? setupLookSeason([String? dir]) {
 /// The seasons whose menu's files are made in [root], by default
 /// [setupUiDir].
 Set<int> madeMenuSeasons([String? root]) => {
-  for (final s in const [1, 2])
+  for (final s in MenuLook.seasons)
     if (setupLookSeason(setupMenuDir(s, root)) == s) s,
 };
 
-/// The folder of the setup's look in [root]: S2's menu's files when they
-/// are made, else S1's, else null.
+/// The folder of the setup's look in [root]: the menu's files of the first
+/// season in the order of the looks whose files are made, else null.
 String? setupLookDir([String? root]) {
   final made = madeMenuSeasons(root);
-  for (final s in const [2, 1]) {
+  for (final s in MenuLook.seasons) {
     if (made.contains(s)) return setupMenuDir(s, root);
   }
   return null;
@@ -86,11 +82,18 @@ Object? _record(String dir) {
   }
 }
 
-/// The install that the setup's look comes from: S2's when it is usable,
-/// else S1's, else none.
-InstallReport? setupLookSource(List<InstallReport> installs) =>
-    installs.where((r) => r.usable && r.season?.season == 's2').firstOrNull ??
-    installs.where((r) => r.usable && r.season?.season == 's1').firstOrNull;
+/// The install that the setup's look comes from: the first usable one in
+/// the order of the looks' seasons, else none.
+InstallReport? setupLookSource(List<InstallReport> installs) => [
+  for (final s in MenuLook.seasons)
+    ?installs
+        .where(
+          (r) =>
+              r.usable &&
+              r.season?.season == gameDeclarations().seasonAt(s)!.id,
+        )
+        .firstOrNull,
+].firstOrNull;
 
 /// Writes the menu's files of [install] into its season's folder of
 /// [root] ([setupMenuDir]) with the `mcsm` tool at [tool], unless the folder
@@ -103,8 +106,9 @@ Future<String?> makeMenuFiles(
   void Function(String line)? progress,
 }) async {
   final base = root ?? setupUiDir();
-  final s2 = install.season?.season == 's2';
-  final out = setupMenuDir(s2 ? 2 : 1, base);
+  final season = gameDeclarations().seasonNumber(install.season!.season);
+  final fonts = MenuLook.ofSeason(season)?.ui.fonts ?? const [];
+  final out = setupMenuDir(season, base);
   _dropOldLook(base);
   if (_madeFrom(out) == install.dir) return null;
   final exe = tool ?? mcsmToolPath();
@@ -115,7 +119,7 @@ Future<String?> makeMenuFiles(
     install.dir,
     '--out=$out',
     '--textures=${menuTextures.join(',')}',
-    if (!s2) '--fonts=${seasonOneFonts.join(',')}',
+    if (fonts.isNotEmpty) '--fonts=${fonts.join(',')}',
     '--audio',
     '--menu',
   ]);
@@ -168,9 +172,8 @@ MenuAudio? setupLookAudio({
   if (season == null || !File('$root/audio/events.json').existsSync()) {
     return null;
   }
-  if (current != null &&
-      current.slice == root &&
-      current.seasonOne == (season == 1)) {
+  final look = MenuLook.ofSeason(season);
+  if (current != null && current.slice == root && current.look == look) {
     return current;
   }
   return MenuAudio(
@@ -178,7 +181,7 @@ MenuAudio? setupLookAudio({
     owner: 'the setup',
     log: log,
     muted: muted,
-    seasonOne: season == 1,
+    look: look,
     volumes: volumes ?? MenuVolumes.shared,
   );
 }
@@ -197,26 +200,28 @@ String? _madeFrom(String dir) => switch (_record(dir)) {
   _ => null,
 };
 
-/// The assets of the setup's look in [dir], by default [setupLookDir]. S2's
-/// draws as the menu does.
-/// S1's draws every text in Mojang Bitmap over our own kit's textures.
-/// Without either, the setup draws with our own kit and [ownFont]. [mods]
-/// is the UI mod's folder, with our kit in `made/`, the pads' glyphs in
-/// `s2/` and our episode art in `s1/`.
+/// The assets of the setup's look in [dir], by default [setupLookDir]. A
+/// season's menu's files draw as the menu does in the season's look, with
+/// its fonts. Without any, the setup draws with our own kit and [ownFont].
+/// [mods] is the UI mod's folder, with our kit in `made/` and the seasons'
+/// own art in their folders.
 Future<UiAssets> loadSetupLook({String? dir, String? mods}) async {
-  final root = dir ?? setupLookDir() ?? setupMenuDir(2);
+  final root = dir ?? setupLookDir() ?? setupMenuDir(MenuLook.kit.number);
   final ui = mods ?? uiModDir();
   final own = [
-    if (ui != null) ...['$ui/made', '$ui/s2', '$ui/s1'],
+    if (ui != null) ...[
+      '$ui/made',
+      for (final s in MenuLook.seasons)
+        '$ui/${gameDeclarations().seasonAt(s)!.id}',
+    ],
   ];
-  final textures = [...setupTextures, ownBackdrop];
+  final textures = setupTextures;
   return switch (setupLookSeason(root)) {
-    2 => UiAssets.load(root, textures: textures, fallbacks: own),
-    1 => UiAssets.load(
+    final s? => UiAssets.load(
       root,
       textures: textures,
       fallbacks: own,
-      fontFallback: seasonOneFont,
+      fontFallback: MenuLook.ofSeason(s)?.fontFallback,
     ),
     _ when own.isNotEmpty => UiAssets.load(
       own.first,
@@ -231,13 +236,14 @@ Future<UiAssets> loadSetupLook({String? dir, String? mods}) async {
 /// The family of the app's font that our own kit draws its texts in.
 const ownFont = 'Monocraft';
 
-/// Our own art of S1's first episode, the backdrop of the setup's screens
-/// in every look but S2's.
-const ownBackdrop = 'episode_art_ep101';
+/// The backdrop of the setup's screens in the look of [assets]: the first
+/// look's still that [assets] holds, else the last look's.
+String setupBackdropOf(UiAssets assets) => [
+  for (final l in MenuLook.values) l.ui.still,
+].firstWhere((t) => assets.image(t) != null, orElse: () => ownBackdrop);
 
-/// The backdrop of the setup's screens in the look of [assets].
-String setupBackdropOf(UiAssets assets) =>
-    assets.image(setupBackdrop) != null ? setupBackdrop : ownBackdrop;
+/// The setup's backdrop before its look is loaded, the last look's still.
+String get ownBackdrop => MenuLook.values.last.ui.still;
 
 /// Deletes the menu's files of each season of [root] whose first episode
 /// the game folder [game] holds, whose menu then reads the season. Returns
@@ -245,7 +251,9 @@ String setupBackdropOf(UiAssets assets) =>
 List<int> pruneMenuFiles({String? root, String? game}) {
   final catalog = readCatalog(game);
   final gone = <int>[];
-  for (final s in const [1, 2]) {
+  for (final s in [
+    for (var n = 1; n <= gameDeclarations().seasons.length; n++) n,
+  ]) {
     final dir = Directory(setupMenuDir(s, root));
     if (!(catalog[s]?.any((e) => e.isEpisode) ?? false)) continue;
     if (!dir.existsSync()) continue;

@@ -14,6 +14,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../launch/launcher_settings.dart';
 import '../launch/season_store.dart';
+import 'menu_look.dart';
 
 /// The volumes that the menu's sounds and music play at now. Listeners
 /// are called when one changes.
@@ -37,7 +38,8 @@ final class MenuVolumes extends ChangeNotifier {
   void read(String? saves) {
     _menuRead = false;
     final stores = [
-      for (final s in const ['s2', 's1']) seasonStoreOf(saves, s),
+      for (final s in MenuLook.seasons)
+        seasonStoreOf(saves, gameDeclarations().seasonAt(s)!.id),
     ];
     final stored = storedVolumes(settings, stores);
     for (final v in PlayerVolume.values) {

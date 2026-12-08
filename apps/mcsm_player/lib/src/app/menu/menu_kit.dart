@@ -29,14 +29,14 @@ import 'menu_look.dart';
 import 'menu_volumes.dart';
 
 /// The menu's pictures, loaded with the kit. They are S2's key art of each
-/// episode, the seasons' art, the episode select's, the loading screen's,
-/// the brightness calibration's, S1's title, the game's logo and each
-/// season's portraits of its Jesses.
+/// episode, the looks' fallback cards and backdrops, the episode select's,
+/// the loading screen's, the brightness calibration's, S1's title, the
+/// game's logo and each season's portraits of its Jesses.
 final menuArt = [
   for (var i = 1; i <= 5; i++) 'ui_carouselDisplay_imageEpisode$i',
-  'ui_seasonPass_seasonOneBackground',
-  'ui_seasonPass_seasonOneImage',
-  'ui_seasonPass_seasonTwoImage',
+  for (final l in MenuLook.values)
+    for (final t in [l.ui.backdrop, l.ui.card])
+      if (t.isNotEmpty) t,
   ...episodeArt,
   ...loadingTextures,
   'ui_gamma_image',
@@ -48,12 +48,10 @@ final menuArt = [
 /// hold: the kit's own, the pads' glyphs and [menuArt].
 final menuTextures = [...UiSkin.textures, ...uiPadGlyphTextures, ...menuArt];
 
-/// The S2 season's overlay in the game folder [game], by default the
-/// player's.
-String seasonTwoDir([String? game]) => '${game ?? gameDir()}/s2';
-
-/// The S1 season's overlay, which holds the textures S2 lacks.
-String seasonOneDir([String? game]) => '${game ?? gameDir()}/s1';
+/// The overlay of the season numbered [season] in the game folder [game],
+/// by default the player's.
+String seasonDir(int season, [String? game]) =>
+    '${game ?? gameDir()}/${gameDeclarations().seasonAt(season)!.id}';
 
 /// The UI mod that the player ships, with our kit in `made/`, or null
 /// without one.
@@ -68,8 +66,8 @@ String? uiModDir() => switch (mcsmRoot()) {
 /// takes the folders of the player's own UI mod [own] in their place.
 List<String> menuMods({String? game, String? own}) {
   final mods = [
-    ...SliceOverlays.of(seasonTwoDir(game)).mods,
-    ...SliceOverlays.of(seasonOneDir(game)).mods,
+    for (final s in MenuLook.seasons)
+      ...SliceOverlays.of(seasonDir(s, game)).mods,
   ];
   if (mods.any((m) => Directory('$m/made/textures').existsSync())) {
     return mods;
@@ -77,7 +75,10 @@ List<String> menuMods({String? game, String? own}) {
   final ui = own ?? uiModDir();
   return [
     ...mods,
-    if (ui != null) ...['$ui/s1', '$ui/s2', ui],
+    if (ui != null) ...[
+      for (final s in gameDeclarations().seasons) '$ui/${s.id}',
+      ui,
+    ],
   ];
 }
 
@@ -95,16 +96,16 @@ String menuKitRoot(
   String? game,
   String? menu,
 }) {
-  final one = look == MenuLook.seasonOne;
-  final held = catalog[one ? 1 : 2]?.any((e) => e.isEpisode) ?? false;
-  if (held) return one ? seasonOneDir(game) : seasonTwoDir(game);
-  return setupMenuDir(one ? 1 : 2, menu);
+  final held = catalog[look.number]?.any((e) => e.isEpisode) ?? false;
+  if (held) return seasonDir(look.number, game);
+  return setupMenuDir(look.number, menu);
 }
 
 /// Loads the kit of [look] and, with [sound], starts the menu's audio over
 /// the first episode's banks of the look's season, rendered and not heard
-/// when [muted]. S1's look takes S1's font, our own kit's textures and no
-/// music, as its menu scene plays it. A season without its first episode
+/// when [muted], by default the kit's look. A look with fonts and its own
+/// kit takes its fonts over our own kit's textures, and a look whose menu
+/// scene plays the music plays none of its own. A season without its first episode
 /// takes the menu's files of its install in [menu] ([menuKitRoot]), with
 /// the music in both looks, and one without either the plain stand-ins and
 /// no sound. The sounds play at [volumes]. [game] is the game folder and
@@ -116,7 +117,7 @@ Future<MenuKit> loadMenuKit({
   void Function(String)? log,
   bool sound = true,
   bool muted = false,
-  MenuLook look = MenuLook.seasonTwo,
+  MenuLook? look,
   String? game,
   String? own,
   String? menu,
@@ -125,45 +126,50 @@ Future<MenuKit> loadMenuKit({
   MenuAudio? keep,
 }) async {
   final catalog = readCatalog(game);
-  final one = look == MenuLook.seasonOne;
+  final l = look ?? MenuLook.kit;
   final mods = menuMods(game: game, own: own);
-  final root = menuKitRoot(look, catalog, game: game, menu: menu);
+  final root = menuKitRoot(l, catalog, game: game, menu: menu);
   final assets = await UiAssets.load(
     root,
     textures: [
       ...menuTextures,
       ...madeArtOf(catalog, game: game, own: own, pending: pending),
     ],
-    // The overlays' mods ahead of the other season's textures. The UI mod
+    // The overlays' mods ahead of the other seasons' textures. The UI mod
     // holds S1's episode art, the pads' glyphs that S2 lacks and our own
-    // kit, which S1's look draws with. The menu's files of each install
-    // stand in for a season that the game folder does not hold yet.
+    // kit, which a look with its own kit draws with. The menu's files of
+    // each install stand in for a season that the game folder does not
+    // hold yet.
     fallbacks: [
-      if (one)
+      if (l.ui.ownKit)
         for (final m in mods)
           if (Directory('$m/made/textures').existsSync()) '$m/made',
       ...mods,
-      one ? seasonTwoDir(game) : seasonOneDir(game),
-      for (final s in one ? const [1, 2] : const [2, 1])
+      for (final s in MenuLook.seasons)
+        if (s != l.number) seasonDir(s, game),
+      for (final s in [
+        l.number,
+        ...MenuLook.seasons.where((s) => s != l.number),
+      ])
         if (setupMenuDir(s, menu) != root) setupMenuDir(s, menu),
     ],
-    fontFallback: one ? seasonOneFont : null,
+    fontFallback: l.fontFallback,
   );
-  final first = catalog[one ? 1 : 2]?.where((e) => e.isEpisode).firstOrNull;
+  final first = catalog[l.number]?.where((e) => e.isEpisode).firstOrNull;
   final banks =
       first?.path ??
       (File('$root/audio/events.json').existsSync() ? root : null);
-  // Without the season's first episode no backdrop plays S1's music.
-  final music = !one || first == null;
+  // Without the season's first episode no menu scene plays the music.
+  final music = !l.ui.sceneBackdrop || first == null;
   final audio = banks == null || !sound
       ? null
-      : keep != null && keep.fits(look, music: music)
+      : keep != null && keep.fits(l, music: music)
       ? keep
       : MenuAudio(
           banks,
           log: log,
           muted: muted,
-          seasonOne: one,
+          look: l,
           playsMusic: music,
           volumes: volumes ?? MenuVolumes.shared,
         );
@@ -177,7 +183,7 @@ Future<MenuKit> loadMenuKit({
   }
   unawaited(audio?.resume());
   return (
-    kit: UiKit(assets, sounds: audio, ownButtons: one),
+    kit: UiKit(assets, sounds: audio, ownButtons: l.ui.ownKit),
     audio: audio,
     root: root,
   );
@@ -209,10 +215,10 @@ final class MenuAudio extends UiSounds {
     this.owner = 'the main menu',
     this.log,
     this.muted = false,
-    this.seasonOne = false,
+    MenuLook? look,
     this.playsMusic = true,
     this.volumes,
-  }) {
+  }) : look = look ?? MenuLook.kit {
     _follow(true);
   }
 
@@ -225,30 +231,19 @@ final class MenuAudio extends UiSounds {
   /// menu's files of an install with the banks of its menu.
   final String slice;
 
-  /// Plays S1's events of the same sounds and S1's menu music, for the
-  /// look of S1.
-  final bool seasonOne;
+  /// The look whose music and UI sounds' events play.
+  final MenuLook look;
 
-  /// Plays the menu's music. S1's menu scene plays its own.
+  /// Plays the menu's music. A look's menu scene may play its own.
   final bool playsMusic;
   final void Function(String)? log;
 
   /// Renders the sounds without playing them, as `--audio=mute`.
   final bool muted;
 
-  /// S2's main menu music, which the key art's chore plays and which loops
-  /// in its event [SRC S2's ui_keyArt.chore, events.json].
-  static const music = 'event:/Music/Menu/MUS_MakeIt_105_Main';
-
-  /// S1's main menu music, which Menu_Main.lua's StartBGMusic plays with
-  /// the scene `ui_bgMusic_menuMain` [LOCAL S1 Menu_Main.lua, the audio
-  /// commands of S1's menu scene in the player].
-  static const seasonOneMusic = 'event:/Music/101/mus_ivorLight_MainMenu';
-
-  /// S1's events of the UI sounds, of the same names in its Common bank
-  /// [LOCAL S1 Master Bank.strings.bank].
-  static String seasonOneEvent(UiSound s) =>
-      'event:/Common/Com SFX/Mojang source SFX/menu UI/${s.file}';
+  /// The event of the UI sound [s] in [look].
+  static String eventOf(MenuLook look, UiSound s) =>
+      look.ui.sounds?.replaceAll('{file}', s.file) ?? s.event;
 
   /// Opens the output of [audio]'s sounds. Tests replace it.
   static Future<MenuOutput> Function(MenuAudio audio) openOutput = _openDevice;
@@ -262,13 +257,13 @@ final class MenuAudio extends UiSounds {
       owner: a.owner,
       note: a.log,
     );
-    unawaited(_decodeAhead(a.slice, a.seasonOne));
+    unawaited(_decodeAhead(a.slice, a.look));
     return _DeviceOutput(out);
   }
 
-  /// Plays the UI sounds of [look]'s menu, with its music when [music].
-  bool fits(MenuLook look, {required bool music}) =>
-      seasonOne == (look == MenuLook.seasonOne) && playsMusic == music;
+  /// Plays the UI sounds of [other]'s menu, with its music when [music].
+  bool fits(MenuLook other, {required bool music}) =>
+      look == other && playsMusic == music;
 
   MenuOutput? _out;
   Future<MenuOutput?>? _starting;
@@ -313,9 +308,9 @@ final class MenuAudio extends UiSounds {
     for (final v in PlayerVolume.values) {
       _volumes.set(out, v, _volume[v.index]);
     }
-    if (_music == null && playsMusic) {
+    if (look.ui.music case final music? when _music == null && playsMusic) {
       _music = _id++;
-      out.command(StartEvent(_music!, seasonOne ? seasonOneMusic : music));
+      out.command(StartEvent(_music!, music));
     }
   }
 
@@ -339,7 +334,7 @@ final class MenuAudio extends UiSounds {
   /// Asks the decoded-audio cache for the UI sounds' waveforms, on a worker
   /// isolate. A click then finds its short sound decoded. The real-time mixer
   /// plays a sound that is not decoded yet from the moment it is.
-  static Future<void> _decodeAhead(String slice, bool seasonOne) =>
+  static Future<void> _decodeAhead(String slice, MenuLook look) =>
       Isolate.run(() {
         final audio = SliceAudio.load(slice);
         final prefetch = AudioPrefetch(
@@ -348,7 +343,7 @@ final class MenuAudio extends UiSounds {
           want: (p) => PcmCache.want(p),
         );
         for (final s in UiSound.values) {
-          prefetch.event(seasonOne ? seasonOneEvent(s) : s.event);
+          prefetch.event(eventOf(look, s));
         }
       });
 
@@ -391,8 +386,6 @@ final class MenuAudio extends UiSounds {
   @override
   void play(UiSound sound) {
     if (_paused) return;
-    _out?.command(
-      StartEvent(_id++, seasonOne ? seasonOneEvent(sound) : sound.event),
-    );
+    _out?.command(StartEvent(_id++, eventOf(look, sound)));
   }
 }

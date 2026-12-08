@@ -9,6 +9,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../menu/game_catalog.dart' show readCatalog;
 import '../menu/menu_kit.dart' show MenuAudio;
+import '../menu/menu_look.dart';
 import '../menu/menu_volumes.dart';
 import 'ready_popup.dart';
 import 'setup_controller.dart';
@@ -251,7 +252,8 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
       unawaited(audio?.resume());
     }
     setState(() {
-      _kit = UiKit(assets, sounds: audio, ownButtons: setupLookSeason() != 2);
+      final look = MenuLook.ofSeason(setupLookSeason() ?? 0);
+      _kit = UiKit(assets, sounds: audio, ownButtons: look?.ui.ownKit ?? true);
       _backdrop = setupBackdropOf(assets);
     });
   }

@@ -62,10 +62,7 @@ void main() {
           await loadMenuKit(sound: false, look: look),
         ),
       ))!;
-      expect(
-        early.root,
-        setupMenuDir(look == MenuLook.seasonOne ? 1 : 2, root),
-      );
+      expect(early.root, setupMenuDir(look.number, root));
       List<String> held(MenuKit k) => [
         for (final t in menuTextures)
           if (k.kit.assets.image(t) != null) t,
