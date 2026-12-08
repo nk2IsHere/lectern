@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'dart:typed_data' show Int64List;
 import 'dart:ui' as ui;
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
@@ -19,6 +18,7 @@ import 'package:prismarine_render/prismarine_render.dart';
 
 import '../brightness.dart' show brightnessExponent, brightnessOf;
 import 'build_isolate.dart';
+import 'frame_ends.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'prediction.dart';
@@ -335,8 +335,10 @@ class RenderHost {
   void paceToFrames() {
     if (_remote == null || _paced) return;
     _paced = true;
-    SchedulerBinding.instance.addPersistentFrameCallback(_frameEnded);
+    FrameEnds.add(_frameEnds);
   }
+
+  late final _frameEnds = _frameEnded;
 
   /// Runs after the frame's paint (persistent callbacks run in order of
   /// registration, the renderer's first).
@@ -962,6 +964,7 @@ class RenderHost {
   /// Ends the build isolate, if any (the session closes).
   void close() {
     _closed = true;
+    FrameEnds.remove(_frameEnds);
     ProgramLog.shared?.write();
     _output.close();
     _remote?.close();
