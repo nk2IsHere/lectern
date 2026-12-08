@@ -3,10 +3,11 @@
 // season's scenes sliced on their own after its episodes. The More Options
 // list shows an episode's playthroughs [SRC Menu_Episodes.lua,
 // UI_CarouselElementEpisode.lua of S2].
-import 'package:mcsm_game/mcsm_game.dart' show GameSeason;
-import 'package:mcsm_paths/mcsm_paths.dart' show OverlayFit, OverlayProblem;
+import 'package:mcsm_paths/mcsm_paths.dart'
+    show DeclaredOption, OverlayFit, OverlayProblem, gameDeclarations;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import '../developer_options.dart';
 import 'conversion_status.dart' show pendingCards;
 import 'episode_art.dart';
 import 'game_catalog.dart';
@@ -28,28 +29,40 @@ final episodeArt = [
 /// its episodes in their markup. S1's cards take its season art's orange.
 const _seasonOneColour = '#f2a33a';
 
-String seasonTitle(int n) => n == 1 ? 'Season One' : 'Season Two';
+/// The declared label of the season numbered [n], such as Season One.
+String seasonTitle(int n) => gameDeclarations().seasonAt(n)?.label ?? '';
+
+/// The option's label for the middle of a sentence, "female Jesse" for
+/// Female Jesse.
+String optionWords(DeclaredOption o) =>
+    '${o.label[0].toLowerCase()}${o.label.substring(1)}';
 
 /// The part of the game folder [name] in words: `s2` is Season Two and
-/// `ep201_female` is Season Two, Episode 1 with the female Jesse. Any other
-/// name stays as it is.
+/// `ep201_female` is Season Two, Episode 1 with the female Jesse, by their
+/// declarations. Any other name stays as it is.
 String overlayWords(String name) {
-  if (RegExp(r'^s([12])$').firstMatch(name) case final m?) {
-    return seasonTitle(int.parse(m[1]!));
-  }
-  if (RegExp(r'^ep([12])(\d\d)(_female)?$').firstMatch(name) case final m?) {
-    final female = m[3] == null ? '' : ' with the female Jesse';
-    return '${seasonTitle(int.parse(m[1]!))}, Episode ${int.parse(m[2]!)}'
-        '$female';
+  final d = gameDeclarations();
+  if (d.season(name) case final s?) return s.label;
+  if (d.overlayOf(name) case (:final slice, :final option)) {
+    final number = d.episodeNumber(slice);
+    if (number == null) return name;
+    final title = d.season(slice.season)?.label ?? slice.season;
+    final other = option == null ? '' : ' with the ${optionWords(option)}';
+    return '$title, Episode $number$other';
   }
   return name;
 }
 
-/// Every playable overlay of [m]'s catalog in story order.
-List<CatalogEntry> storyOrder(GameMenuState m) => [
-  for (final s in m.widget.catalog.keys.toList()..sort())
-    ...m.widget.catalog[s]!,
-];
+/// Every playable overlay of [m]'s catalog in story order that the menus
+/// show: the play slices, and the others with Enable Developer Options.
+List<CatalogEntry> storyOrder(GameMenuState m) {
+  final developer = developerOptionsOn(m.widget.options.renderPrefs);
+  return [
+    for (final s in m.widget.catalog.keys.toList()..sort())
+      for (final e in m.widget.catalog[s]!)
+        if (e.shownWith(developer: developer)) e,
+  ];
+}
 
 /// The heading and title of [e] from its season's texts. S2's panel title
 /// holds both with the heading as its first line. S1 has its episode
@@ -317,7 +330,7 @@ String problemNote(OverlayProblem p, String name, String label) {
       '$what was converted on another computer.\n'
           'Open Settings, Game and choose Update Game Folder.',
     // An import holds an episode's overlays busy, a balance a season's.
-    OverlayFit.busy when !RegExp(r'^s[12]$').hasMatch(p.overlay) =>
+    OverlayFit.busy when gameDeclarations().season(p.overlay) == null =>
       'Lectern is importing $what.\n'
           'You can play it when that is done. Settings, Game shows how far '
           'it is.',
@@ -335,14 +348,12 @@ String problemNote(OverlayProblem p, String name, String label) {
 /// on. Null opens it on the first.
 String? _defaultCard(GameMenuState m) => latestSave(m)?.$1.name;
 
-/// Returns the start of the scene slice [e]. A season with a seed script
-/// boots into it. Any other scene starts as its own button of the shipped
-/// debug menu does, `adv_orderHallTreasureRoom201` as
-/// `OrderHallTreasureRoom201.lua`.
+/// Returns the start of the scene slice [e]. A slice whose declaration
+/// gives a start script boots into it from its start's values. Any other
+/// scene starts as its own button of the shipped debug menu does,
+/// `adv_orderHallTreasureRoom201` as `OrderHallTreasureRoom201.lua`.
 Map<String, Object?> sceneStart(CatalogEntry e) {
-  if (GameSeason.byName('s${e.season}').sliceSeedScript != null) {
-    return {'kind': 'treehouse'};
-  }
+  if (e.declared?.slice.startScript != null) return {'kind': 'treehouse'};
   final stem = e.scene
       .replaceAll('.scene', '')
       .replaceFirst(RegExp(r'^adv_'), '');

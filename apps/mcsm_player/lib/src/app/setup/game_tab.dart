@@ -1,6 +1,7 @@
 // The tab Game of the main menu's Settings with the player's version, its
 // updates, the installs, the game folder, the import of episodes from
-// another computer and the female Jesse's episodes.
+// another computer and a row of each optional option's episodes, such as the
+// female Jesse's.
 import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
@@ -8,6 +9,7 @@ import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import '../menu/episode_pages.dart' show optionWords;
 import '../menu/game_catalog.dart';
 import '../update/update_rows.dart';
 import '../update/updater.dart';
@@ -44,12 +46,17 @@ UiSettingsTab gameTab(
       for (final e in l)
         if (e.isEpisode) e,
   ];
-  final female = episodes.where((e) => e.holds('female')).length;
   final seasons = {for (final e in episodes) e.season}.toList()..sort();
   var femaleBytes = 0;
   for (final s in seasons) {
     femaleBytes += balancedBytes[s]!.female;
   }
+  // One row of each optional option that the setup makes, the options of a
+  // Jesse, with its label.
+  final optional = [
+    for (final o in gameDeclarations().options)
+      if (o.optional && o.jesse != null) o,
+  ];
   return UiSettingsTab('game', 'Game', [
     const UiSettingInfo('version', 'Version', value: playerBuildVersion),
     if (updater != null)
@@ -99,16 +106,25 @@ UiSettingsTab gameTab(
           : 'Lectern is converting the game. Import episodes when that is '
                 'done.',
     ),
-    UiSettingButton(
-      'female',
-      'Female Jesse',
-      action: female > 0 ? 'Remove' : 'Add',
-      onPressed: () => open(1),
-      description: female > 0
-          ? 'Removes the episodes for female Jesse and frees about '
-                '${gb(femaleBytes)}.'
-          : femaleText(femaleBytes),
-    ),
+    for (final o in optional)
+      if (episodes.any((e) => e.holds(o.jesse!)))
+        UiSettingButton(
+          o.option,
+          o.label,
+          action: 'Remove',
+          onPressed: () => open(1),
+          description:
+              'Removes the episodes for ${optionWords(o)} and frees about '
+              '${gb(femaleBytes)}.',
+        )
+      else
+        UiSettingButton(
+          o.option,
+          o.label,
+          action: 'Add',
+          onPressed: () => open(1),
+          description: femaleText(femaleBytes),
+        ),
   ]);
 }
 

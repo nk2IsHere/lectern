@@ -24,7 +24,7 @@ final class CatalogEntry {
   final String name;
   final String path;
 
-  /// 1 or 2.
+  /// The season's place in the order of the declared seasons, from 1.
   final int season;
 
   /// The episode's resource set, such as `Minecraft201`.
@@ -71,22 +71,75 @@ final class CatalogEntry {
   /// [path] is the overlay of this entry or of one of its other Jesses.
   bool plays(String path) => path == this.path || overlays.containsValue(path);
 
-  /// The episode's number within its season, from its set's last digits.
-  int get number =>
-      int.tryParse(episodeSet.substring(episodeSet.length - 2)) ?? 1;
+  /// The declaration of the overlay, its slice and option, or null for an
+  /// overlay that no declaration gives.
+  ({DeclaredSlice slice, DeclaredOption? option})? get declared =>
+      _declaredOf(name);
 
-  /// An episode slice (`ep<n>`) plays the episode from its start. Any other
-  /// overlay is one scene sliced on its own, played from its seed.
-  bool get isEpisode => RegExp(r'^ep\d{3}$').hasMatch(name);
+  /// The purpose of the overlay's slice, or null for an overlay that no
+  /// declaration gives.
+  SlicePurpose? get purpose => declared?.slice.purpose;
 
-  /// The scene's name in words, "Order Hall Treasure Room" for
+  /// The menus show the play slices, and with Enable Developer Options
+  /// [developer] the check slices and the overlays that no declaration
+  /// gives, too.
+  bool shownWith({required bool developer}) =>
+      developer || purpose == SlicePurpose.play;
+
+  /// The episode's number within its season, the place of its slice among
+  /// the season's declared episodes. A scene slice takes the number of the
+  /// episode of its set, else 1.
+  int get number {
+    final d = gameDeclarations();
+    if (declared?.slice case final s?) {
+      if (d.episodeNumber(s) case final n?) return n;
+    }
+    for (final s in d.slices) {
+      if (s.isEpisode && s.episode!.toLowerCase() == episodeSet.toLowerCase()) {
+        return d.episodeNumber(s)!;
+      }
+    }
+    return 1;
+  }
+
+  /// A declared episode slice plays the episode from its start. Any other
+  /// overlay is one scene sliced on its own, played from its start.
+  bool get isEpisode => declared?.slice.isEpisode ?? false;
+
+  /// The scene slice's name in the menus: its declared label, else its
+  /// scene's name in words, "Order Hall Treasure Room" for
   /// `adv_orderHallTreasureRoom201`.
   String get sceneWords {
+    if (declared?.slice.label case final l?) return l;
     var s = scene.replaceAll('.scene', '').replaceFirst(RegExp(r'^adv_'), '');
     s = s.replaceAll(RegExp(r'\d+$'), '');
     s = s.replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}');
     return s.isEmpty ? name : s[0].toUpperCase() + s.substring(1);
   }
+}
+
+/// The Jesse of a slice made with the slicer's defaults, the default
+/// option's of the choice whose options give a Jesse.
+String defaultVoice() =>
+    gameDeclarations().options
+        .where((o) => o.isDefault && o.jesse != null)
+        .firstOrNull
+        ?.jesse ??
+    'male';
+
+/// The declarations of the overlays by name, made again when the
+/// declarations change.
+final _declaredByName =
+    <String, ({DeclaredSlice slice, DeclaredOption? option})?>{};
+Declarations? _declaredFrom;
+
+({DeclaredSlice slice, DeclaredOption? option})? _declaredOf(String name) {
+  final d = gameDeclarations();
+  if (!identical(d, _declaredFrom)) {
+    _declaredByName.clear();
+    _declaredFrom = d;
+  }
+  return _declaredByName.putIfAbsent(name, () => d.overlayOf(name));
 }
 
 /// The playable overlays of [root], by default the game folder, by season.
@@ -116,13 +169,16 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
     final scene = RegExp(r'"scene"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
     final jesse = RegExp(r'"jesse"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
     if (set == null) continue;
+    // A season that no declaration gives is not offered.
+    final number = gameDeclarations().seasonNumber(season);
+    if (number == 0) continue;
     final e = CatalogEntry(
       name: name,
       path: '${dir.path}/$name',
-      season: int.parse(season.substring(1)),
+      season: number,
       episodeSet: set,
       scene: scene ?? '',
-      jesse: jesse ?? 'male',
+      jesse: jesse ?? defaultVoice(),
       problem: overlayProblem('${dir.path}/$name'),
     );
     (out[e.season] ??= []).add(e);
@@ -147,12 +203,13 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
   return out;
 }
 
-/// The entry of [same], the overlays of one episode, with the male Jesse's
-/// overlay first and the others as its [CatalogEntry.overlays].
+/// The entry of [same], the overlays of one episode, with the default
+/// Jesse's overlay first and the others as its [CatalogEntry.overlays].
 CatalogEntry _grouped(List<CatalogEntry> same) {
   same.sort((a, b) {
-    if ((a.jesse == 'male') != (b.jesse == 'male')) {
-      return a.jesse == 'male' ? -1 : 1;
+    final first = defaultVoice();
+    if ((a.jesse == first) != (b.jesse == first)) {
+      return a.jesse == first ? -1 : 1;
     }
     return a.name.length != b.name.length
         ? a.name.length - b.name.length
@@ -212,7 +269,7 @@ String jesseOf(Map<int, List<CatalogEntry>> catalog, String slice) {
       }
     }
   }
-  return 'male';
+  return defaultVoice();
 }
 
 /// The episode after [e] in its season of [catalog], or null after the

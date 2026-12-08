@@ -3,6 +3,7 @@
 // Every page of the menu but the main page's list has the one breadcrumb,
 // tab bar, list and panel.
 import 'package:mcsm_game/mcsm_game.dart' show aboutText, playerBuildVersion;
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
     show prismarineEngineRelease;
@@ -182,15 +183,23 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
   final entry = storyOrder(
     m,
   ).where((e) => 'episode:${e.name}' == p.id).firstOrNull;
-  // A Jesse whose files the game folder lacks for this episode.
+  // A Jesse whose files the game folder lacks for this episode, by the
+  // label of the option that makes that Jesse.
   String? missing(int choice) {
     final voice = jesseVoice(season, choice);
     if (entry == null || entry.holds(voice)) return null;
-    final who = '${voice[0].toUpperCase()}${voice.substring(1)} Jesse';
-    return '$who is not converted for this episode.';
+    final who = gameDeclarations().options
+        .where((o) => o.jesse == voice)
+        .firstOrNull
+        ?.label;
+    return '${who ?? voice} is not converted for this episode.';
   }
 
   final imports = importOptions(m);
+  // The season that this one follows, whose playthroughs a new game
+  // continues, and this season's own label.
+  final here = gameDeclarations().seasonAt(season);
+  final follows = gameDeclarations().season(here?.follows ?? '')?.label ?? '';
   final rows = <UiSetting>[
     for (final i in p.items)
       switch (i) {
@@ -223,7 +232,7 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
         ),
         UiMenuButton(id: 'import') => UiSettingChoice(
           i.id,
-          'Season One Choices',
+          '$follows Choices',
           values: [
             for (final o in imports)
               o == null ? 'Start Now' : playthroughName(o),
@@ -231,9 +240,9 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
           index: imports.indexOf(m.importSlot).clamp(0, imports.length - 1),
           onChanged: (x) => m.setImportSlot(imports[x]),
           description:
-              'A new game of Season Two continues the story of this Season '
-              'One playthrough with its choices. Start Now uses a ready-made '
-              'set of choices instead.',
+              'A new game of ${here?.label ?? ''} continues the story of this '
+              '$follows playthrough with its choices. Start Now uses a '
+              'ready-made set of choices instead.',
         ),
         UiMenuButton() => UiSettingButton(
           i.id,
@@ -377,9 +386,8 @@ String _partText(GameMenuState m, String name, bool mod, String note) {
   if (mod) {
     return note.isEmpty ? '' : '${note[0].toUpperCase()}${note.substring(1)}';
   }
-  if (RegExp(r'^s([12])$').firstMatch(name) case final s?) {
-    return 'The files that all episodes of '
-        '${seasonTitle(int.parse(s[1]!))} share.';
+  if (gameDeclarations().season(name) case final s?) {
+    return 'The files that all episodes of ${s.label} share.';
   }
   final words = overlayWords(name);
   if (words != name) return 'The files of $words.';
