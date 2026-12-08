@@ -44,7 +44,7 @@ final class SliceOverlays {
   /// The folders of the overlays the slice depends on, nearest first.
   List<String> get beneath => [
     for (final l in _layers)
-      if (l.beneath) l.dir,
+      if (l.dependency) l.dir,
   ];
 
   /// The file in an overlay's folder that describes it.
@@ -97,7 +97,10 @@ final class SliceOverlays {
       if (!names.add(_nameOf(dir))) return;
       layers.add(_Layer(dir, place));
       for (final d in dependenciesOf(_yaml('$dir/$metadataFile'))) {
-        walk('$game/$d', _Place.beneath);
+        // The base that the slice's layer was split from holds a part of
+        // the slice's own files.
+        final split = place == _Place.own && isBase('$game/$d');
+        walk('$game/$d', split ? _Place.base : _Place.beneath);
       }
     }
 
@@ -115,7 +118,9 @@ final class SliceOverlays {
       lower.add(name.toLowerCase());
       if (names.contains(name) || playable(dir)) continue;
       final m = _yaml('$dir/$metadataFile');
-      if (m == null || m['enabled'] == false) continue;
+      // An overlay that the tools made, such as an episode's base, is no
+      // mod.
+      if (m == null || m['enabled'] == false || m['format'] != null) continue;
       if (!dependenciesOf(m).any(names.contains)) continue;
       lower.addAll([for (final d in dependenciesOf(m)) d.toLowerCase()]);
       onTop.add(((m['order'] as num?)?.toInt() ?? 0, name, dir));
@@ -278,6 +283,11 @@ final class SliceOverlays {
   /// The `metadata.yml` of the overlay [dir], or null without one.
   static Map? metadataOf(String dir) => _yaml('$dir/$metadataFile');
 
+  /// Whether the overlay [dir] is an episode's base, which its options'
+  /// layers lie on: its `metadata.yml` gives the options it was split from.
+  static bool isBase(String dir) =>
+      _yaml('$dir/$metadataFile')?['options'] != null;
+
   static String _nameOf(String dir) => baseNameOf(dir);
 
   static Map? _yaml(String path) {
@@ -308,7 +318,10 @@ final class SliceOverlays {
   }
 }
 
-enum _Place { onTop, own, beneath }
+/// The place of an overlay in a stack: a mod on top, the slice itself, the
+/// base that the slice's layer was split from, which reads whole as the
+/// slice's own, or a dependency, which reads as far as the slice holds it.
+enum _Place { onTop, own, base, beneath }
 
 /// One overlay of a slice's stack.
 final class _Layer {
@@ -322,6 +335,7 @@ final class _Layer {
   bool get onTop => place == _Place.onTop;
   PackedLayer? get packed => PackedLayer.at(dir);
   bool get beneath => place == _Place.beneath;
+  bool get dependency => place == _Place.base || place == _Place.beneath;
 }
 
 /// What a playable overlay's manifest says of its view: the paths its slice

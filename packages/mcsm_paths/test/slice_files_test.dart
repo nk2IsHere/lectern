@@ -175,4 +175,61 @@ void main() {
       expect(resolveSlice('$root/elsewhere'), '$root/elsewhere');
     });
   });
+
+  group("an episode's base and its options' layers", () {
+    setUp(() {
+      write('game/s1/metadata.yml', 'format: 6\n');
+      write('game/s1/textures/season.png', 'season');
+      write('game/s1/textures/listed.png', 'season listed');
+      write(
+        'game/ep101/metadata.yml',
+        'dependencies: [s1]\nformat: 6\noptions: [male, female]\n',
+      );
+      write('game/ep101/textures/shared.png', 'both');
+      write('game/ep101/textures/unlisted.png', 'both, unlisted');
+      for (final o in ['male', 'female']) {
+        write(
+          'game/ep101_$o/metadata.yml',
+          'dependencies: [ep101]\nformat: 6\n',
+        );
+        write('game/ep101_$o/textures/own.png', o);
+        write(
+          'game/ep101_$o/manifest.json',
+          '{\n "slice": "ep101_$o",\n "assets": [{"source": "a", "outputs": '
+              '["textures/listed.png"]}]\n}\n',
+        );
+      }
+      write('game/ep102/metadata.yml', 'dependencies: [s1]\nformat: 6\n');
+      write(
+        'game/ep102/manifest.json',
+        '{\n "slice": "ep102",\n "assets": [{"source": "a", "outputs": '
+            '["textures/shared.png"]}]\n}\n',
+      );
+    });
+
+    test('a layer reads its base whole and the season as far as it holds '
+        'it', () {
+      final male = '$root/game/ep101_male';
+      expect(read(male, 'textures/own.png'), 'male');
+      expect(read(male, 'textures/shared.png'), 'both');
+      expect(read(male, 'textures/unlisted.png'), 'both, unlisted');
+      expect(read(male, 'textures/listed.png'), 'season listed');
+      expect(sliceGameFile(male, 'textures/season.png'), isNull);
+      expect(read('$root/game/ep101_female', 'textures/own.png'), 'female');
+      expect(SliceOverlays.of(male).beneath, [
+        '$root/game/ep101',
+        '$root/game/s1',
+      ]);
+      expect(SliceOverlays.of(male).mods, isEmpty);
+    });
+
+    test('a base is no mod of the episodes beside it', () {
+      final ep102 = '$root/game/ep102';
+      expect(SliceOverlays.of(ep102).mods, isEmpty);
+      expect(sliceGameFile(ep102, 'textures/shared.png'), isNull);
+      expect(Declarations.declaringMods('$root/game'), isEmpty);
+      expect(SliceOverlays.isBase('$root/game/ep101'), isTrue);
+      expect(SliceOverlays.isBase('$root/game/ep101_male'), isFalse);
+    });
+  });
 }
