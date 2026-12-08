@@ -374,7 +374,10 @@ class UiImage extends StatelessWidget {
   }
 
   Widget _image(BuildContext context, ui.Image i) {
-    final quality = nearest ? FilterQuality.none : FilterQuality.low;
+    // A picture drawn smaller than its texels, such as an episode's card,
+    // samples its mipmaps. Plain linear sampling of every few texels
+    // aliases.
+    final quality = nearest ? FilterQuality.none : FilterQuality.medium;
     if (texelPx case final t?) {
       return CustomPaint(
         painter: _TilePainter(i, t * UiScale.of(context), quality, opacity),
