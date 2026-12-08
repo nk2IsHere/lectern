@@ -312,7 +312,13 @@ void main() {
     final cancelText = find.byWidgetPredicate(
       (w) => w is UiText && w.text == cancel,
     );
-    expect(Focus.of(tester.element(cancelText)).hasFocus, isTrue);
+    // The button and the popup's hint of Escape.
+    expect(cancelText, findsNWidgets(2));
+    expect(
+      find.descendant(of: find.byType(UiHintLine), matching: cancelText),
+      findsOneWidget,
+    );
+    expect(Focus.of(tester.element(cancelText.first)).hasFocus, isTrue);
     await key0(LogicalKeyboardKey.enter);
     expect(state.popup, isNull);
     expect(exits, 0);

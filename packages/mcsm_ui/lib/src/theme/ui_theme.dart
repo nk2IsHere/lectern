@@ -10,13 +10,21 @@ import 'ui_sounds.dart';
 /// The S2 season's assets and the sounds of the UI, which every widget of
 /// the theme reads.
 final class UiKit {
-  UiKit(this.assets, {UiSounds? sounds}) : sounds = sounds ?? UiSounds.silent;
+  UiKit(this.assets, {UiSounds? sounds, this.ownButtons = false})
+    : sounds = sounds ?? UiSounds.silent;
 
   /// A kit without files and without sound.
-  UiKit.empty() : assets = UiAssets.empty(), sounds = UiSounds.silent;
+  UiKit.empty()
+    : assets = UiAssets.empty(),
+      sounds = UiSounds.silent,
+      ownButtons = false;
 
   final UiAssets assets;
   final UiSounds sounds;
+
+  /// The list buttons are our own kit's, whose stone fills the button's
+  /// box. S2's stone has a margin inside it.
+  final bool ownButtons;
 }
 
 /// Provides [kit] to the widgets below.

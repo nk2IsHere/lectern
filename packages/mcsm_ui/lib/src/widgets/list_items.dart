@@ -211,11 +211,15 @@ class UiListButtonLook extends StatelessWidget {
     this.locked = false,
     this.pressed = false,
     this.width,
+    this.inset = EdgeInsets.zero,
   });
 
   final String label;
   final bool selected, locked, pressed;
   final double? width;
+
+  /// The stone's margin inside the button's box, in reference pixels.
+  final EdgeInsets inset;
 
   @override
   Widget build(BuildContext context) {
@@ -229,23 +233,26 @@ class UiListButtonLook extends StatelessWidget {
         child: UiFocusFrame(
           on: selected,
           locked: locked,
-          child: UiSliceBox(
-            UiSkin.listButton,
-            state: locked ? 2 : 0,
-            child: Center(
-              child: Transform.translate(
-                offset: Offset(0, -0.05 * uiUnit * px),
-                child: UiText(
-                  label,
-                  style: UiStyles.buttonLabel.copyWith(
-                    color: locked
-                        ? _lockedLabel
-                        : selected
-                        ? const Color(0xFFFFFFFF)
-                        : _deselected,
+          child: Padding(
+            padding: inset * px,
+            child: UiSliceBox(
+              UiSkin.listButton,
+              state: locked ? 2 : 0,
+              child: Center(
+                child: Transform.translate(
+                  offset: Offset(0, -0.05 * uiUnit * px),
+                  child: UiText(
+                    label,
+                    style: UiStyles.buttonLabel.copyWith(
+                      color: locked
+                          ? _lockedLabel
+                          : selected
+                          ? const Color(0xFFFFFFFF)
+                          : _deselected,
+                    ),
+                    width: math.min(5.25 * uiUnit, w - 0.6 * uiUnit),
+                    maxLines: 1,
                   ),
-                  width: math.min(5.25 * uiUnit, w - 0.6 * uiUnit),
-                  maxLines: 1,
                 ),
               ),
             ),

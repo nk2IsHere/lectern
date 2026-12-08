@@ -16,7 +16,8 @@ const uiUnit = 100.0;
 /// side that keep their shape. The region of state n is [src] moved by n
 /// times [stateStep], in texture coordinates. A border texel is [texelPx]
 /// reference pixels, or as many as the region's height on screen gives
-/// when null.
+/// when null. A [whole] slice puts the edges between its pieces on whole
+/// device pixels.
 @immutable
 class UiSlice {
   const UiSlice(
@@ -25,6 +26,7 @@ class UiSlice {
     this.border = EdgeInsets.zero,
     this.stateStep = Offset.zero,
     this.texelPx,
+    this.whole = false,
   });
 
   final String texture;
@@ -32,6 +34,10 @@ class UiSlice {
   final EdgeInsets border;
   final Offset stateStep;
   final double? texelPx;
+
+  /// Two pieces that meet inside a pixel each cover part of it. The view
+  /// behind a light window then shows through as a dark line.
+  final bool whole;
 }
 
 /// The pieces, each from the mesh that draws it in the S2 UI scenes.
@@ -78,6 +84,7 @@ abstract final class UiSkin {
     Rect.fromLTRB(0, 0, 1, 1),
     border: EdgeInsets.all(12.8),
     texelPx: 0.17 * uiUnit / 12.8,
+    whole: true,
   );
   static const popupWindowSize = Size(9.04 * uiUnit, 6.44 * uiUnit);
 
@@ -192,8 +199,13 @@ void paintUiSlice(
   final xs = [src.left, src.left + b.left, src.right - b.right, src.right];
   final ys = [src.top, src.top + b.top, src.bottom - b.bottom, src.bottom];
   final dl = b.left * k, dr = b.right * k, dt = b.top * k, db = b.bottom * k;
-  final xd = [dst.left, dst.left + dl, dst.right - dr, dst.right];
-  final yd = [dst.top, dst.top + dt, dst.bottom - db, dst.bottom];
+  final m = slice.whole ? canvas.getTransform() : null;
+  double whole(double v, double scale, double shift) =>
+      scale == 0 ? v : ((v * scale + shift).roundToDouble() - shift) / scale;
+  double wx(double v) => m == null ? v : whole(v, m[0], m[12]);
+  double wy(double v) => m == null ? v : whole(v, m[5], m[13]);
+  final xd = [dst.left, wx(dst.left + dl), wx(dst.right - dr), dst.right];
+  final yd = [dst.top, wy(dst.top + dt), wy(dst.bottom - db), dst.bottom];
   for (var j = 0; j < 3; j++) {
     for (var i = 0; i < 3; i++) {
       if (xs[i + 1] <= xs[i] || ys[j + 1] <= ys[j]) continue;

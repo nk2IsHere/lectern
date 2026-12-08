@@ -76,9 +76,12 @@ abstract final class UiSettingsLayout {
 /// left and right change the focused row's value, Q and E (a pad's
 /// shoulder buttons) switch tabs and Escape goes back.
 class UiSettingsScreen extends StatefulWidget {
-  const UiSettingsScreen(this.page, {super.key});
+  const UiSettingsScreen(this.page, {super.key, this.hints = true});
 
   final UiSettingsPage page;
+
+  /// Shows the hint line. A popup over the page shows its own.
+  final bool hints;
 
   @override
   State<UiSettingsScreen> createState() => _UiSettingsScreenState();
@@ -577,9 +580,10 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                     ),
                   ),
                 ),
-              UiHintLine(
-                _acting(uiSettingsHints(focused, tabs: page.tabs.length > 1)),
-              ),
+              if (widget.hints)
+                UiHintLine(
+                  _acting(uiSettingsHints(focused, tabs: page.tabs.length > 1)),
+                ),
               if (rows.where((r) => r.id == _open).firstOrNull
                   case final UiSettingChoice c?)
                 ..._dropdown(c, px),

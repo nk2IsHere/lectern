@@ -2,6 +2,7 @@
 // (UI_Confirm's DialogBox) [SRC ui_dialogBox.scene, ui_legendButton.prop].
 import 'package:flutter/widgets.dart';
 
+import '../settings/settings_hints.dart';
 import '../theme/ui_focus.dart';
 import '../theme/ui_skin.dart';
 import '../theme/ui_sounds.dart';
@@ -165,7 +166,8 @@ class UiPopupButton {
 /// grows up from the buttons to hold the header and the message. [onBack]
 /// closes it like the game's cancel. The first button has the focus. It
 /// plays S2's popup sounds when it shows and when it goes
-/// [SRC UI_PopupWindow.lua "Widget - Sound Show"].
+/// [SRC UI_PopupWindow.lua "Widget - Sound Show"]. Its hint line gives
+/// Select and [backLabel] for Escape, in place of the page's.
 class UiPopup extends StatefulWidget {
   const UiPopup({
     super.key,
@@ -173,11 +175,13 @@ class UiPopup extends StatefulWidget {
     required this.message,
     required this.buttons,
     this.onBack,
+    this.backLabel,
   });
 
   final String header, message;
   final List<UiPopupButton> buttons;
   final VoidCallback? onBack;
+  final String? backLabel;
 
   @override
   State<UiPopup> createState() => _UiPopupState();
@@ -280,6 +284,13 @@ class _UiPopupState extends State<UiPopup> {
                   top: top(i),
                   child: _PopupButton(b, autofocus: i == 0),
                 ),
+              UiHintLine(
+                uiPopupHints(
+                  back: widget.onBack == null
+                      ? null
+                      : widget.backLabel ?? 'Back',
+                ),
+              ),
             ],
           );
         },
@@ -323,11 +334,17 @@ class UiPopupButtonLook extends StatelessWidget {
   /// height.
   static const size = Size(5.12 * uiUnit, 0.9 * uiUnit);
 
+  /// The margin of our own kit's stone, which S2's popup button has inside
+  /// its texture [LOCAL S2's popup at 1920 by 1080, the stone 496 by 74 of
+  /// its 512 by 90 box].
+  static const _ownInset = EdgeInsets.symmetric(horizontal: 8, vertical: 8);
+
   @override
   Widget build(BuildContext context) => UiListButtonLook(
     label: label,
     selected: selected,
     pressed: pressed,
     width: size.width,
+    inset: UiTheme.of(context).ownButtons ? _ownInset : EdgeInsets.zero,
   );
 }

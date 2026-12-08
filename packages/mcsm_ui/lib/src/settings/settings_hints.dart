@@ -194,6 +194,18 @@ List<UiHint> uiListHints({
   if (!main) UiHint('Back', keys: [_escape], pad: const [_b], role: _back),
 ];
 
+/// The hints of a popup: Select for its focused button and [back] for the
+/// button that Escape presses, when it has one.
+List<UiHint> uiPopupHints({String? back}) => [
+  UiHint('Select', keys: [_enter], pad: const [_a], role: _press),
+  if (back != null) UiHint(back, keys: [_escape], pad: const [_b], role: _back),
+];
+
+/// The hint of an input of a page's own, F on the keys and the pad's Y,
+/// which press a row's first second action elsewhere.
+UiHint uiOwnHint(String label) =>
+    UiHint(label, keys: [_key(LogicalKeyboardKey.keyF)], pad: const [_y]);
+
 /// The pad's buttons of a row's second actions in their order, the top
 /// button and the left one.
 const uiRowActionButtons = [_y, _x];

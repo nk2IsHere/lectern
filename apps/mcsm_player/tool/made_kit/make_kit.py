@@ -115,9 +115,14 @@ def legend_button():
 
 
 def popup_window():
+    # A light window with a raised edge, as S2's popups are, under the
+    # popup's dark grey texts.
     p = Picture(64, 64)
-    p.rect(0, 0, 64, 64, PANEL)
-    p.frame(0, 0, 64, 64, 3, EDGE)
+    p.rect(0, 0, 64, 64, (221, 223, 223, 255))
+    p.rect(0, 0, 64, 3, WHITE)
+    p.rect(0, 0, 3, 64, WHITE)
+    p.rect(0, 61, 64, 64, LIGHT)
+    p.rect(61, 0, 64, 64, LIGHT)
     p.save("ui_popupWindow")
 
 

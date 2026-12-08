@@ -36,6 +36,7 @@ class UiCarouselCard {
     this.body = '',
     this.action,
     this.note = '',
+    this.noteWarns = true,
     this.legend = const [],
   });
 
@@ -45,6 +46,11 @@ class UiCarouselCard {
   /// such as why its episode does not start and the way to fix it. Such a
   /// card shows its picture in grey.
   final String note;
+
+  /// The [note] is a warning, such as an episode converted on another
+  /// computer. Without it the note states a passing state, such as an
+  /// episode that waits for its conversion.
+  final bool noteWarns;
 
   /// The card has [note] in place of an action.
   bool get unavailable => action == null && note.isNotEmpty;
@@ -434,6 +440,7 @@ class UiCarouselState extends State<UiCarousel> {
                       card.note,
                       key: ValueKey('${page.id}/${card.id}/note'),
                       width: UiCarouselLayout.titleWidth,
+                      warn: card.noteWarns,
                     ),
                   ],
                 ],
