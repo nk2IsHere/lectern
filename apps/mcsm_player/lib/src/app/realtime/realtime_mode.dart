@@ -58,6 +58,7 @@ import '../launch/graphics_options.dart' show graphicsOptions;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/input_map.dart';
+import '../platform/mouse_sensitivity.dart';
 import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
 import '../platform/window_mode.dart' show WindowModes;
@@ -640,6 +641,9 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// The pointer is over the game area.
   bool _overGame = false;
+
+  /// The player's mouse sensitivity over the game's cursor in mouse-look.
+  final _lookScale = LookScale();
 
   /// An open screen of the UI shows the platform's pointer over the game
   /// area in place of the game's cursor ([UiPlatformPointer]).

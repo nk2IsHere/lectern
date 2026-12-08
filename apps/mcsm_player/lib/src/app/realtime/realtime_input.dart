@@ -59,6 +59,7 @@ extension _PlayerInput on _PlayerAppState {
   /// counts from the new place ([PointerTravel]). (The sim reports each
   /// move with its frame.)
   void _cursorSet(double x, double y) {
+    _lookScale.set(x, y);
     if (_look.held) {
       // Mouse-look: the pointer stays held; the travel since the frame's
       // read counts from the new place.
@@ -113,7 +114,7 @@ extension _PlayerInput on _PlayerAppState {
       _look.read(_travelArea(), _pixelRatio);
       final c = _look.cursor;
       if (c.sample()) {
-        widget.session.sim.post(HostCursorOp(c.x, c.y));
+        _postCursor((c.x, c.y));
         _trace?.note({
           'look': [c.sumX, c.sumY],
         });
@@ -123,8 +124,26 @@ extension _PlayerInput on _PlayerAppState {
     if (!_travel.sample() || _outside || _size == Size.zero) return;
     final c = _travel.cursor(_travelArea(), _pixelRatio);
     if (c == null) return;
-    final (x, y) = _toGame(c);
-    widget.session.sim.post(HostCursorOp(x, y));
+    _postCursor(c, map: true);
+  }
+
+  /// Posts the game's cursor [c] from any platform's pointer, with the
+  /// player's mouse sensitivity while the game turns by the mouse's travel
+  /// ([scalesLook]). [map] moves it into the hidden control under a screen's
+  /// drawn one ([_toGame]). Returns the cursor as posted.
+  (double, double) _postCursor((double, double) c, {bool map = false}) {
+    final v = widget.session.view;
+    final look =
+        _look.held ||
+        scalesLook(
+          hidden: v.cursorHidden,
+          recentred: v.cursorSets.isNotEmpty,
+          platformPointer: _uiPointer,
+        );
+    final s = _lookScale.apply(c, widget.session.renderPrefs, look: look);
+    final g = map ? _toGame(s) : s;
+    widget.session.sim.post(HostCursorOp(g.$1, g.$2));
+    return g;
   }
 
   /// The cursor [c] as the game receives it under the UI's screens
@@ -248,8 +267,7 @@ extension _PlayerInput on _PlayerAppState {
       if (_size == Size.zero) return null;
       _look.read(_travelArea(), _pixelRatio, event: true);
       final l = _look.cursor;
-      widget.session.sim.post(HostCursorOp(l.x, l.y));
-      return (l.x, l.y);
+      return _postCursor((l.x, l.y));
     }
     if (renderAreaPoint(p, _screen(_size)) == null) {
       _outside = true;
@@ -278,9 +296,7 @@ extension _PlayerInput on _PlayerAppState {
     }
     final t = _travel.cursor(_travelArea(), _pixelRatio);
     if (t == null) return null;
-    final c = _toGame(t);
-    widget.session.sim.post(HostCursorOp(c.$1, c.$2));
-    return c;
+    return _postCursor(t, map: true);
   }
 
   void _pointer(PointerEvent e) {

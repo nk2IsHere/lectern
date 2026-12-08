@@ -12,6 +12,7 @@ import '../brightness.dart';
 import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
+import '../platform/mouse_sensitivity.dart';
 import '../platform/window_mode.dart' show WindowModes;
 import '../setup/game_tab.dart';
 import '../update/updater.dart' show updateCheckKey, updateCheckOn;
@@ -120,6 +121,7 @@ UiSettingsTab _controls(GameMenuState m) {
           'and the keyboard and mouse otherwise.',
     ),
     promptsRow(m.widget.options),
+    mouseSensitivityRow(m.widget.options),
     // The controls diagram of S2's Controls page [SRC Menu_Controls.lua].
     UiSettingButton(
       'diagram',
@@ -130,6 +132,26 @@ UiSettingsTab _controls(GameMenuState m) {
     ),
     ...bindingRows(m),
   ]);
+}
+
+/// The player's mouse sensitivity for the camera and the reticle in play.
+UiSettingSlider mouseSensitivityRow(PlayerOptions o) {
+  final p = mouseSensitivityOf(o.renderPrefs);
+  return UiSettingSlider(
+    'mouseSensitivity',
+    'Mouse Sensitivity',
+    value: mouseSensitivityShare(p),
+    step: mouseSensitivityStep,
+    text: '$p %',
+    onChanged: (x) {
+      final v = mouseSensitivityValue(x);
+      o.onRenderPref(mouseSensitivityKey, v == '100' ? null : v);
+    },
+    description:
+        'The speed of the mouse as it turns the camera or moves the reticle '
+        'in play, in percent of the game\'s own. The default is 100 %, the '
+        'middle of the slider. The pointer in the menus keeps its speed.',
+  );
 }
 
 /// The rows of the game's volume prefs of [m], as Settings, Audio and the
