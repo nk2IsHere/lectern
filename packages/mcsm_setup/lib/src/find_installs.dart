@@ -124,11 +124,8 @@ List<InstallCandidate> findInstalls(SetupHost host) {
       prefixes('$home/Library/Application Support/CrossOver/Bottles');
       for (final apps in [host.applications, '$home/Applications']) {
         for (final MapEntry(:key, :value) in childrenOf(apps).entries) {
-          if (key.endsWith('.app') &&
-              gameProfiles().any(
-                (p) =>
-                    p.macApp != null && key.startsWith(p.macApp!.toLowerCase()),
-              )) {
+          // Any app bundle whose archives are a season's.
+          if (key.endsWith('.app')) {
             add(value.path, Store.folder);
           }
         }

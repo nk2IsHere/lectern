@@ -51,14 +51,15 @@ const declarationSubjects = {
     key: ['id'],
     fields: {
       'id': _text, 'label': _text, 'title': _text, 'exe': _text, //
-      'archives': _text, 'mac_app': _text, 'key': _text, 'engine': _text,
+      'archive_prefix': _text, 'key': _text, 'engine': _text,
       'base': _text, 'follows': _text,
       'new_game_save': _text, 'menu_text_script': _text,
       'shared_store': _flag, 'extra_roots': _texts,
       'previous_game_saves': _texts, 'removed': _flag,
     },
     required: {
-      'id', 'label', 'title', 'exe', 'archives', 'key', 'engine', 'base', //
+      'id', 'label', 'title', 'exe', 'archive_prefix', 'key', 'engine', //
+      'base',
       'menu_text_script',
     },
   ),

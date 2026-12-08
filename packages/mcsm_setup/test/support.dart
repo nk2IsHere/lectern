@@ -51,7 +51,9 @@ String fakeMacInstall(String dir, {GameProfile? season}) {
   )..createSync(recursive: true);
   File(
     '${archives.path}/${season.archivePrefix}mac_Boot_data.ttarch2',
-  ).writeAsBytesSync(const [0]);
+  ).writeAsBytesSync(
+    wrapNctt(buildTta4({'a.txt': Uint8List.fromList('a'.codeUnits)})),
+  );
   return dir;
 }
 

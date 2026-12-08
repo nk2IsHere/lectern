@@ -98,7 +98,7 @@ void main() {
   label: Season Three
   title: A Story
   exe: Story.exe
-  archives: ST_
+  archive_prefix: ST_
   key: '00'
   engine: Minecraft2.exe
   base: ep301

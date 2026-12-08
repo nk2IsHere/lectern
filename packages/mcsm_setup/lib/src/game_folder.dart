@@ -42,31 +42,63 @@ String _base(String path) {
 }
 
 /// The season that [dir] holds, or null when it holds none. A folder holds
-/// a season when it has the season's exe and its `Archives/` holds archives
-/// of the season's name or is missing, or when it has no exe and its
-/// archives are the season's. The Mac version keeps them in
-/// `<app>.app/Contents/Resources/Archives` [INF]. The seasons are
-/// [seasons], by default the declared ones.
+/// a season when its `Archives/`, or the Mac version's
+/// `<app>.app/Contents/Resources/Archives` [INF], holds archives of the
+/// season's `archive_prefix` and one of them opens with the season's key. The season's exe is taken where it is there. A folder with
+/// a season's exe and no archives holds that season, whose files are
+/// missing. The seasons are [seasons], by default the declared ones.
 GameFolder? readGameFolder(String dir, {List<GameProfile>? seasons}) {
   final all = seasons ?? gameProfiles();
   final children = childrenOf(dir);
+  String? exeOf(GameProfile p) => switch (children[p.exeName.toLowerCase()]) {
+    final File f => f.path,
+    _ => null,
+  };
   final archives = _archivesDir(dir, children);
-  final names = archives == null
-      ? const <String>[]
-      : childrenOf(archives).keys.toList();
-  bool holds(GameProfile p) =>
-      names.any((n) => n.startsWith(p.archivePrefix.toLowerCase()));
-  for (final p in all) {
-    final exe = children[p.exeName.toLowerCase()];
-    if (exe is! File) continue;
-    if (archives != null && !all.any(holds)) return null;
-    if (archives != null && !holds(p)) continue;
-    return GameFolder(dir: dir, season: p, exe: exe.path, archives: archives);
+  if (archives == null) {
+    for (final p in all) {
+      if (exeOf(p) case final exe?) {
+        return GameFolder(dir: dir, season: p, exe: exe);
+      }
+    }
+    return null;
   }
+  final files = childrenOf(archives);
   for (final p in all) {
-    if (holds(p)) return GameFolder(dir: dir, season: p, archives: archives);
+    final prefix = p.archivePrefix.toLowerCase();
+    final own = [
+      for (final MapEntry(:key, :value) in files.entries)
+        if (key.startsWith(prefix) && key.endsWith('.ttarch2') && value is File)
+          value,
+    ];
+    if (own.isEmpty || !_opensWith(own, p)) continue;
+    return GameFolder(dir: dir, season: p, exe: exeOf(p), archives: archives);
   }
   return null;
+}
+
+/// An archive of [archives] opens with [season]'s key, the smallest tried
+/// first.
+bool _opensWith(List<File> archives, GameProfile season) {
+  final bySize = [for (final f in archives) (f, f.lengthSync())]
+    ..sort((a, b) => a.$2.compareTo(b.$2));
+  for (final (f, _) in bySize) {
+    ByteSource? source;
+    try {
+      source = FileByteSource.open(f.path);
+      Tta4Archive.parse(
+        openContainer(source, decrypt: season.newCipher().decrypt),
+      );
+      return true;
+    } on TelltaleFormatError {
+      continue;
+    } on FileSystemException {
+      continue;
+    } finally {
+      source?.close();
+    }
+  }
+  return false;
 }
 
 String? _archivesDir(String dir, Map<String, FileSystemEntity> children) {

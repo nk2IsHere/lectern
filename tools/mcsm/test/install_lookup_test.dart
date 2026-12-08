@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mcsm_tool/src/game/install_lookup.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -18,7 +20,10 @@ void main() {
     final prefix = season == 's1' ? 'MCSM_' : 'MC2_';
     Directory('$dir/Archives').createSync(recursive: true);
     File('$dir/$exe').writeAsBytesSync(const [0x4D, 0x5A]);
-    File('$dir/Archives/${prefix}pc_Boot_data.ttarch2').writeAsBytesSync([0]);
+    // An archive that opens: the setup recognises a season by its archives.
+    File(
+      '$dir/Archives/${prefix}pc_Boot_data.ttarch2',
+    ).writeAsBytesSync(wrapNctt(buildTta4({'a.txt': Uint8List(1)})));
     return dir;
   }
 

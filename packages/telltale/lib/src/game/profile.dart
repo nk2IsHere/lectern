@@ -38,7 +38,6 @@ class GameProfile {
     required this.title,
     required this.exeName,
     required this.archivePrefix,
-    this.macApp,
     required this.engine,
     required this.builds,
     required String keyHex,
@@ -55,8 +54,7 @@ class GameProfile {
     label: season['label']! as String,
     title: season['title']! as String,
     exeName: season['exe']! as String,
-    archivePrefix: season['archives']! as String,
-    macApp: season['mac_app'] as String?,
+    archivePrefix: season['archive_prefix']! as String,
     engine: TracedExe.of(season['engine']! as String),
     builds: [
       for (final b in builds)
@@ -77,12 +75,8 @@ class GameProfile {
   final String label, title;
   final String exeName;
 
-  /// The start of the season's archive names.
+  /// The start of the season's archives' file names, such as `MCSM_`.
   final String archivePrefix;
-
-  /// The start of the Mac version's bundle name, null where the season has
-  /// no Mac version.
-  final String? macApp;
   final TracedExe engine;
 
   /// The builds of the exe that the slicer is traced on.

@@ -9,8 +9,7 @@ final class DeclaredSeason {
       label = m['label']! as String,
       title = m['title']! as String,
       exe = m['exe']! as String,
-      archives = m['archives']! as String,
-      macApp = m['mac_app'] as String?,
+      archivePrefix = m['archive_prefix']! as String,
       key = m['key']! as String,
       engine = m['engine']! as String,
       base = m['base']! as String,
@@ -29,10 +28,9 @@ final class DeclaredSeason {
   final String id;
   final String label, title;
 
-  /// The install's exe, the start of its archives' names and of the Mac
-  /// version's bundle.
-  final String exe, archives;
-  final String? macApp;
+  /// The install's exe, which the slicer reads its engine's names and
+  /// Enlighten bases from, and the start of its archives' file names.
+  final String exe, archivePrefix;
 
   /// The archives' Blowfish key in hex.
   final String key;

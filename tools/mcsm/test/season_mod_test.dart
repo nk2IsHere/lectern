@@ -27,7 +27,7 @@ void main() {
   label: Season Three
   title: A Story
   exe: Story.exe
-  archives: ST_
+  archive_prefix: ST_
   key: '${hex(baseProfile('s1').key)}'
   engine: GameApp.exe
   base: ep301

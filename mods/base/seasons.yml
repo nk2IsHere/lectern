@@ -6,10 +6,11 @@
   label: Season One
   # The game's title, as messages about the install give it.
   title: 'Minecraft: Story Mode'
-  # The install: its exe, the start of its archives' names [LOCAL] and the start of the Mac version's bundle.
+  # The install's exe, which the slicer reads the engine's names and Enlighten bases from and the setup checks against
+  # builds.yml, and the start of its archives' file names, which with the key below recognise the install, the Windows
+  # version or the Mac version's bundle [LOCAL].
   exe: GameApp.exe
-  archives: MCSM_
-  mac_app: minecraft
+  archive_prefix: MCSM_
   # The archives' Blowfish key in hex [LOCAL formats/telltale/archives.md, ttarchext index 58].
   key: '8CD29B9987DE94A9E69DA5947FCEC1BCCC9C8EDDB1A6669FB28ADDBA9CDEC29AD376627FAECCA7D1D8E6D9D2AB63829F92CC9498D3E4A0'
   # The traced exe whose rules the season runs on: GameApp.exe or Minecraft2.exe.
@@ -24,8 +25,7 @@
   label: Season Two
   title: 'Minecraft: Story Mode - Season Two'
   exe: Minecraft2.exe
-  archives: MC2_
-  mac_app: minecraft
+  archive_prefix: MC2_
   # [LOCAL formats/telltale/archives.md, ttarchext index 63]
   key: '8CD29B9987DE94A9E69EA5947FCEC1BCCC9C8EDDB1A7669FB28ADDBA9CDEC29AD377627FAECCA7D1D8E6D9D2AB64829F92CC9498D3E4A0'
   engine: Minecraft2.exe

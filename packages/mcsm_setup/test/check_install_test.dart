@@ -149,6 +149,29 @@ void main() {
     );
   });
 
+  test('a Windows folder without its exe is recognised by its archives and '
+      'says the exe is missing', () async {
+    final dir = fakeInstall('${tmp.path}/s1', season: baseProfile('s1'));
+    File('$dir/GameApp.exe').deleteSync();
+    expect(readGameFolder(dir)?.season.season, 's1');
+    expect(readGameFolder(dir)?.exe, isNull);
+    final r = await checkInstall(dir, probes: _none);
+    expect(r[InstallCheck.windowsBuild].state, CheckState.failed);
+    expect(r.message, contains('but not GameApp.exe'));
+  });
+
+  test('a folder holds the season of its archives\' prefix', () {
+    final dir = fakeInstall('${tmp.path}/s1', season: baseProfile('s1'));
+    // S2's key on S1's archives: the folder is S1's alone.
+    expect(
+      readGameFolder(
+        dir,
+        seasons: [baseProfile('s2'), baseProfile('s1')],
+      )?.season.season,
+      's1',
+    );
+  });
+
   // The installs of the traced builds, where the computer has them.
   for (final (season, env) in [
     (baseProfile('s1'), 'MCSM_S1'),

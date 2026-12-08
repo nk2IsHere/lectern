@@ -130,9 +130,16 @@ Future<InstallReport> checkInstall(
   }
   final season = folder!.season;
   final exe = folder.exe == null ? null : _read(folder.exe!);
+  // The Mac version keeps its archives in an app bundle and has no exe of
+  // Windows; a Windows folder without its exe is incomplete.
+  final mac = folder.archives?.replaceAll(r'\', '/').contains('.app/') ?? false;
   if (!pass(
     InstallCheck.windowsBuild,
-    exe == null || !_isPe(exe) ? _macVersion : null,
+    exe != null && _isPe(exe)
+        ? null
+        : mac || exe != null
+        ? _macVersion
+        : _noExe(season),
   )) {
     return done(folder: folder);
   }
@@ -186,6 +193,12 @@ String get _noGame {
   return 'This folder does not contain ${seasons.first.title}. Choose the '
       'folder that holds ${exes.join(' or ')}.';
 }
+
+String _noExe(GameProfile season) =>
+    'This folder holds the files of ${season.title} but not '
+    '${season.exeName}, which Lectern reads the game\'s engine from. Use '
+    "your store's option to verify or repair the game files, then search "
+    'again.';
 
 const _macVersion =
     'This is the Mac version of the game. Lectern needs the Windows version. '
