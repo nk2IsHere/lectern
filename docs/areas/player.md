@@ -376,7 +376,8 @@ conversion runs whose season has its menu's files, the Conversion tab ends with 
 main menu. A conversion's record read at a start
 (`restore`) marks its playable seasons as told.
 
-Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and Female Jesse, each
+Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and a row of each optional
+option of `mods/base/variants.yml` with its label, Female Jesse for the base game, each
 opening the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). While a conversion
 runs, Game Folder shows Converting with its percent, and a conversion that paused or stopped gives it a Continue button.
 Both open the Conversion tab. `--menu-press` drives the first start's setup too. Once the search is done it takes a step
@@ -593,7 +594,11 @@ its standard input.
 ### The main menu
 
 The main menu reads the game folder's seasons from the overlays' manifests (`game_catalog.dart`): each season's episodes
-in order, then the scenes sliced on their own (S1's treehouse, S2's treasure room). It does not play an overlay, or an
+in order, then the scenes sliced on their own (S1's treehouse, S2's treasure room). An overlay's season, its episode
+number, the label of a scene slice and its purpose come from the declarations of the base game and the mods
+([design](../superpowers/specs/2026-12-08-data-driven-0.4.0.md)). The menus show the play slices, and the check slices
+and the overlays that no declaration gives only with Enable Developer Options. A scene slice with a declared start
+script boots into it after the values of its start in `starts.yml`. It does not play an overlay, or an
 overlay that it depends on, whose `format` is below the player's, whose migration is unfinished (`migrating`) or whose
 `compatible` is above the player's format (`overlayFit` of `mcsm_paths`), nor an overlay made over other files of its
 season (`OverlayFit.foreign`, "Episode 4 was converted on another computer."). Folders whose name holds a dot, such as

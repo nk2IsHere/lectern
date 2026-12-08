@@ -148,7 +148,7 @@ season's number in the player's code, parsed from the id today (C5), becomes its
 | `scene` | The one scene that the slice is made from, without `.scene`. |
 | `with_scenes` | The scenes that the slice adds to its own, without `.scene`, such as the UI and logic scenes that the episode's Lua adds at run time. |
 | `choices` | The choices whose options apply to the slice. |
-| `start`, `start_script` | The values of `starts.yml` under this start and the script that a scene slice boots into (S7, today `GameSeason.sliceSeedScript`). |
+| `start`, `start_script` | The values of `starts.yml` under this start and the script that a scene slice boots into (S7). |
 | `replaces` | The slice that this record takes the place of, whole. |
 | `removed` | `true` drops the slice. |
 
