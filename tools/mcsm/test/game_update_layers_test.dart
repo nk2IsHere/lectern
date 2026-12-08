@@ -1,0 +1,159 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_tool/src/commands/game_command.dart';
+import 'package:mcsm_tool/src/commands/game_update_command.dart';
+import 'package:mcsm_tool/src/game/game_base.dart';
+import 'package:mcsm_tool/src/game/game_layers.dart';
+import 'package:mcsm_tool/src/game/game_metadata.dart';
+import 'package:telltale/testing.dart';
+import 'package:test/test.dart';
+
+/// `mcsm game update` over a packed game folder of S1 with Ep101 in the
+/// layout before layers, `ep101` the male Jesse's overlay beside
+/// `ep101_female`, from a release with no checkout.
+void main() {
+  late Directory tmp;
+  late String game, installs;
+
+  void write(String rel, String text) => (File(
+    '$game/$rel',
+  )..parent.createSync(recursive: true)).writeAsStringSync(text);
+
+  void episode(String name, Map<String, String> files) {
+    write(
+      '$name/metadata.yml',
+      metadataText(
+        '$name: an episode of s1.',
+        dependencies: const ['s1'],
+        provenance: const [(at: 'abc12345', step: 'made')],
+        format: 5,
+      ),
+    );
+    write('$name/manifest.json', '{"slice": "$name", "season": "s1"}');
+    write('$name/assets.json', '[]');
+    for (final k in ['agents', 'symbols', 'branches', 'schedule']) {
+      write('$name/cooked/$k.json', '{}');
+    }
+    for (final MapEntry(:key, :value) in files.entries) {
+      write('$name/$key', value);
+    }
+    packOverlay('$game/$name');
+  }
+
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('game_update_layers');
+    game = slashed('${tmp.path}/game');
+    installs = '${tmp.path}/installs';
+    Directory('$installs/s1/Archives').createSync(recursive: true);
+    File('$installs/s1/GameApp.exe').writeAsBytesSync(const [0x4D, 0x5A]);
+    File(
+      '$installs/s1/Archives/MCSM_pc_Boot_data.ttarch2',
+    ).writeAsBytesSync(wrapNctt(buildTta4({'a.txt': Uint8List(1)})));
+    write('s1/metadata.yml', metadataText('s1.', format: 5));
+    write('s1/textures/season.png', 'season');
+    packOverlay('$game/s1');
+    episode('ep101', {
+      'textures/shared.png': 'both',
+      'textures/differs.png': 'male',
+    });
+    episode('ep101_female', {
+      'textures/shared.png': 'both',
+      'textures/differs.png': 'female',
+      'textures/female.png': 'female only',
+    });
+    SliceOverlays.forgetAll();
+    writeBaseRecord('$game/ep101');
+    writeBaseRecord('$game/ep101_female');
+    final rel = '${tmp.path}/release';
+    File('$rel/data/${McsmRelease.infoFile}')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"version": "0.4.0", "commit": "0badf00d"}');
+    final saved = GameUpdateCommand.release;
+    GameUpdateCommand.release = McsmRelease.find(executable: '$rel/player');
+    addTearDown(() => GameUpdateCommand.release = saved);
+  });
+  tearDown(() {
+    SliceOverlays.forgetAll();
+    tmp.deleteSync(recursive: true);
+  });
+
+  Future<(int, String)> update(List<String> args) async {
+    final out = StringBuffer();
+    final code =
+        await (CommandRunner<int>(
+          'mcsm',
+          '',
+        )..addCommand(GameCommand(out, (a) async => 1))).run([
+          'game',
+          'update',
+          '--out=$game',
+          '--installs=$installs',
+          '--season=s1',
+          '--slice=ep101',
+          '--jobs=1',
+          ...args,
+        ]);
+    SliceOverlays.forgetAll();
+    return (code!, '$out');
+  }
+
+  test('the migration splits an episode of the layout before layers and '
+      'each option reads the same files', () async {
+    final male = viewSums('$game/ep101');
+    final female = viewSums('$game/ep101_female');
+    final (check, plan) = await update(['--check']);
+    expect(plan, contains('ep101: format 5 to 6, split'));
+    expect(plan, contains('ep101: to be split into its base and layers'));
+    expect(plan, isNot(contains('ep101_male: missing')));
+    expect(check, 1);
+    final (code, out) = await update(['--migrations-only']);
+    expect(out, contains('ep101: split into its base and ep101_male, '));
+    expect(code, 0, reason: out);
+    expect(SliceOverlays.isBase('$game/ep101'), isTrue);
+    expect(SliceOverlays.playable('$game/ep101'), isFalse);
+    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
+    expect(viewDifferences(female, viewSums('$game/ep101_female')), isEmpty);
+    final (again, text) = await update(['--check']);
+    expect(text, contains('game: current'));
+    expect(again, 0);
+  });
+
+  test('a missing option folds the episode, and the run splits it again '
+      'whatever its making did', () async {
+    await update(['--migrations-only']);
+    final male = viewSums('$game/ep101_male');
+    Directory('$game/ep101_female').deleteSync(recursive: true);
+    final (code, out) = await update(const []);
+    expect(out, contains('ep101_female: missing, to be made'));
+    expect(out, contains('ep101: folded into ep101_male'));
+    expect(out, contains('ep101_female: the slice or its cook failed'));
+    expect(out, contains('ep101: split into its base and ep101_male'));
+    expect(code, 1);
+    expect(optionsOf(overlayMetadata('$game/ep101')!), ['male']);
+    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
+  });
+
+  test('a removed option loses its layer alone', () async {
+    await update(['--migrations-only']);
+    final male = viewSums('$game/ep101_male');
+    final (check, plan) = await update(['--check', '--remove-options=female']);
+    expect(plan, contains('ep101_female: to be removed'));
+    expect(check, 1);
+    final (code, out) = await update(['--remove-options=female', '--options=']);
+    expect(out, contains('ep101_female: removed'));
+    expect(code, 0);
+    expect(Directory('$game/ep101_female').existsSync(), isFalse);
+    expect(SliceOverlays.isBase('$game/ep101'), isTrue);
+    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
+    final (again, text) = await update(['--check', '--options=']);
+    expect(text, contains('game: current'));
+    expect(again, 0);
+    expect(
+      () => update(['--remove-options=male']),
+      throwsA(isA<UsageException>()),
+    );
+  });
+}

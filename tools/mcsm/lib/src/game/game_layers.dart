@@ -40,15 +40,7 @@ typedef SplitPlan = ({
 /// the layer of each option that holds it. The base takes the first
 /// option's copy.
 SplitPlan planSplit(String game, List<SplitOption> options) {
-  final own = <String, Map<String, (String, GameFile)>>{};
-  for (final o in options) {
-    final files = own[o.option] = {};
-    for (final e in overlayEntries('$game/${o.from}', '', recursive: true)) {
-      final f = e.file;
-      if (f == null || _records.contains(e.rel.toLowerCase())) continue;
-      files[e.rel.toLowerCase()] = (e.rel, f);
-    }
-  }
+  final own = {for (final o in options) o.option: _ownFiles('$game/${o.from}')};
   final base = <String, GameFile>{};
   final layers = {for (final o in options) o.option: <String, GameFile>{}};
   final paths = {for (final m in own.values) ...m.keys};
@@ -75,12 +67,14 @@ SplitPlan planSplit(String game, List<SplitOption> options) {
 
 // alloc-cold: once per episode of a split.
 /// Splits the overlays of [options] of the episode [base] in the game
-/// folder [game] as [planSplit] plans it. The first option is the default,
-/// whose overlay today is [base] itself. Its layer is made beside it first,
-/// then each other option's overlay is written again as its layer and
-/// [base] last as the base, which records the options in `options:`. Each
-/// layer lies on the base and gets its base record. [step] goes into every
-/// `metadata.yml` written. Every overlay must be packed. Returns the plan.
+/// folder [game] as [planSplit] plans it. An option's overlay is its layer,
+/// or for the default option of a folder of the layout before layers [base]
+/// itself, which then becomes the base after its layer is made beside it.
+/// Without such an option the base is made beside the layers and put in
+/// place before any layer gives up its files. Each layer lies on the base
+/// and gets its base record, and the base records the options in
+/// `options:`. [step] goes into every `metadata.yml` written. Every overlay
+/// must be packed. Returns the plan.
 SplitPlan splitLayers(
   String game,
   String base,
@@ -89,14 +83,7 @@ SplitPlan splitLayers(
 }) {
   game = slashed(game);
   for (final o in options) {
-    final dir = '$game/${o.from}';
-    final loose = [
-      for (final f in overlayLooseFiles(dir, step: 'split'))
-        if (!f.endsWith('.zip') && !_records.contains(f.toLowerCase())) f,
-    ];
-    if (!PackedLayer.packedAt(dir) || loose.isNotEmpty) {
-      throw StateError('$dir is not packed: pack it first (mcsm game pack).');
-    }
+    _checkPacked('$game/${o.from}');
     if (o.from != o.layer && o.from != base) {
       throw StateError(
         '${o.from}: an option other than the default keeps '
@@ -105,69 +92,172 @@ SplitPlan splitLayers(
     }
   }
   final plan = planSplit(game, options);
-  final order = _entryOrder('$game/$base');
+  final inBase = options.any((o) => o.from == base);
+  final order = _entryOrder('$game/${inBase ? base : options.first.from}');
   List<(String, EntrySource)> sources(Map<String, GameFile> files) => [
     for (final p in inNeedOrder(files.keys, order))
       (p, EntrySource.of(files[p]!)),
   ];
-  final baseMeta = overlayMetadata('$game/$base') ?? const {};
+  final baseMeta =
+      overlayMetadata('$game/${inBase ? base : options.first.from}') ??
+      const {};
+  final made = [for (final o in options) o.option];
+  if (!inBase) {
+    _putBeside(game, base, (dir) {
+      writeOverlayArchives(dir, sources(plan.base), name: base);
+      _writeMeta(
+        dir,
+        base,
+        '$base: the base of the layers ${options.map((o) => o.layer).join(', ')}.',
+        baseMeta,
+        SliceOverlays.dependenciesOf(baseMeta),
+        step,
+        options: made,
+      );
+    });
+  }
   for (final o in options) {
     final from = '$game/${o.from}';
     final meta = overlayMetadata(from) ?? const {};
-    final layer = '$game/${o.layer}';
     final record = File('$from/$baseRecordFile');
     final kept = record.existsSync() ? record.readAsBytesSync() : null;
     if (o.from == base) {
-      // The default's layer is made in a folder of its own beside it and
-      // put in place whole.
-      final made = '$game/.${o.layer}.split';
-      if (Directory(made).existsSync()) {
-        Directory(made).deleteSync(recursive: true);
-      }
-      Directory(made).createSync();
-      writeOverlayArchives(
-        made,
-        sources(plan.layers[o.option]!),
-        name: o.layer,
-      );
-      _writeMeta(
-        made,
-        o.layer,
-        '${o.layer}: the ${o.option} layer of $base.',
-        meta,
-        [base],
-        step,
-      );
-      if (kept != null) _put('$made/$baseRecordFile', kept);
-      if (Directory(layer).existsSync()) {
-        throw StateError(
-          '$layer exists: a split of $base stopped before; '
-          'restore $base and its layers and run it again.',
+      _putBeside(game, o.layer, (dir) {
+        writeOverlayArchives(
+          dir,
+          sources(plan.layers[o.option]!),
+          name: o.layer,
         );
-      }
-      Directory(made).renameSync(layer);
+        _writeMeta(
+          dir,
+          o.layer,
+          '${o.layer}: the ${o.option} layer of $base.',
+          meta,
+          [base],
+          step,
+        );
+        if (kept != null) _put('$dir/$baseRecordFile', kept);
+      });
     } else {
+      final layer = '$game/${o.layer}';
       writeOverlayArchives(layer, sources(plan.layers[o.option]!));
       _writeMeta(layer, o.layer, null, meta, [base], step);
     }
   }
-  writeOverlayArchives('$game/$base', sources(plan.base));
-  final record = File('$game/$base/$baseRecordFile');
-  if (record.existsSync()) record.deleteSync();
-  _writeMeta(
-    '$game/$base',
-    base,
-    null,
-    baseMeta,
-    SliceOverlays.dependenciesOf(baseMeta),
-    step,
-    options: [for (final o in options) o.option],
-  );
+  if (inBase) {
+    writeOverlayArchives('$game/$base', sources(plan.base));
+    final record = File('$game/$base/$baseRecordFile');
+    if (record.existsSync()) record.deleteSync();
+    _writeMeta(
+      '$game/$base',
+      base,
+      null,
+      baseMeta,
+      SliceOverlays.dependenciesOf(baseMeta),
+      step,
+      options: made,
+    );
+  }
   SliceOverlays.forgetAll();
   for (final o in options) {
     writeBaseRecord('$game/${o.layer}');
   }
+  rewriteMetadata('$game/$base', metal: metalRecord('$game/$base'));
   return plan;
+}
+
+// alloc-cold: once per episode of a fold.
+/// Folds the base [base] of the game folder [game] back into each layer
+/// that lies on it: a layer takes every file of the base that it does not
+/// hold and lies on the base's dependencies, then the base is deleted.
+/// [step] goes into every layer's `metadata.yml`. The base and its layers
+/// must be packed. Returns the layers.
+List<String> foldLayers(String game, String base, {required MadeStep step}) {
+  game = slashed(game);
+  final at = '$game/$base';
+  _checkPacked(at);
+  final baseMeta = overlayMetadata(at) ?? const {};
+  final shared = _ownFiles(at);
+  final layers = layersOn(game, base);
+  for (final l in layers) {
+    final dir = '$game/$l';
+    _checkPacked(dir);
+    final own = _ownFiles(dir);
+    final files = {
+      for (final MapEntry(:key, :value) in shared.entries)
+        if (!own.containsKey(key)) key: value,
+      ...own,
+    };
+    final order = [..._entryOrder(at), ..._entryOrder(dir)];
+    writeOverlayArchives(dir, [
+      for (final p in inNeedOrder([for (final f in files.values) f.$1], order))
+        (p, EntrySource.of(files[p.toLowerCase()]!.$2)),
+    ]);
+    _writeMeta(
+      dir,
+      l,
+      null,
+      overlayMetadata(dir) ?? const {},
+      SliceOverlays.dependenciesOf(baseMeta),
+      step,
+    );
+  }
+  Directory(at).deleteSync(recursive: true);
+  SliceOverlays.forgetAll();
+  for (final l in layers) {
+    writeBaseRecord('$game/$l');
+  }
+  return layers;
+}
+
+/// The overlays of [game] that the tools made and that lie on [base].
+List<String> layersOn(String game, String base) => [
+  for (final d in listSlashed(Directory(game)).whereType<Directory>())
+    if (_liesOn(d.path, base)) baseNameOf(d.path),
+]..sort();
+
+bool _liesOn(String dir, String base) {
+  if (baseNameOf(dir).contains('.')) return false;
+  final m = SliceOverlays.metadataOf(dir);
+  return m != null &&
+      m['format'] != null &&
+      SliceOverlays.dependenciesOf(m).contains(base);
+}
+
+/// The files of the overlay [dir] itself by their lower-cased paths, each
+/// with its path and file, without the records that a split or a fold
+/// writes again.
+Map<String, (String, GameFile)> _ownFiles(String dir) => {
+  for (final e in overlayEntries(dir, '', recursive: true))
+    if (e.file case final f? when !_records.contains(e.rel.toLowerCase()))
+      e.rel.toLowerCase(): (e.rel, f),
+};
+
+/// Fails unless the overlay [dir] is packed with no loose game file.
+void _checkPacked(String dir) {
+  final loose = [
+    for (final f in overlayLooseFiles(dir, step: 'split'))
+      if (!f.endsWith('.zip') && !_records.contains(f.toLowerCase())) f,
+  ];
+  if (!PackedLayer.packedAt(dir) || loose.isNotEmpty) {
+    throw StateError('$dir is not packed: pack it first (mcsm game pack).');
+  }
+}
+
+/// Makes the overlay [name] of [game] with [make] in a folder of its own
+/// beside it and puts it in place whole. Fails when [name] exists.
+void _putBeside(String game, String name, void Function(String dir) make) {
+  final made = '$game/.$name.split';
+  if (Directory(made).existsSync()) Directory(made).deleteSync(recursive: true);
+  Directory(made).createSync();
+  make(made);
+  if (Directory('$game/$name').existsSync()) {
+    throw StateError(
+      '$game/$name exists: a split stopped before; fold its layers back '
+      'and run it again.',
+    );
+  }
+  Directory(made).renameSync('$game/$name');
 }
 
 /// The paths of the archives of [dir] in their entry order.

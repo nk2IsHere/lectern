@@ -174,7 +174,9 @@ void main() {
     // The making wrote its metadata.yml and stopped.
     File('$game/ep102_male/metadata.yml')
       ..createSync(recursive: true)
-      ..writeAsStringSync('# ep102_male: an episode of s1.\ndependencies: [s1]\n');
+      ..writeAsStringSync(
+        '# ep102_male: an episode of s1.\ndependencies: [s1]\n',
+      );
     final (code, out) = await update(['--check']);
     expect(out, contains('ep102_male: missing, to be made from the installs'));
     expect(code, 1);
@@ -182,7 +184,10 @@ void main() {
 
   test('--slice takes several episodes', () async {
     folder(commits.last, skip: {'ep101_male', 'ep102_male', 'ep103_male'});
-    final (code, out) = await update(['--check', '--slice=ep101_male,ep102_male']);
+    final (code, out) = await update([
+      '--check',
+      '--slice=ep101_male,ep102_male',
+    ]);
     expect(out, contains('ep101_male: missing'));
     expect(out, contains('ep102_male: missing'));
     expect(out, isNot(contains('ep103_male: missing')));

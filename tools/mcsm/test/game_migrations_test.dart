@@ -140,12 +140,9 @@ void main() {
   test("format 5's step is a mark that players of format 4 read past, and "
       'its metadata write drops slice:', () {
     for (final season in ['s1', 's2']) {
-      expect(planText(planFor('ep', 4, season)!), 'mark');
+      expect(planText(planFor('ep', 4, season, current: 5)!), 'mark');
     }
     expect(compatibleWith(5), 4);
-    // The players of this format read the overlays of format 4 as they are.
-    expect(overlayFit(const {'format': 4}), OverlayFit.readable);
-    expect(overlayFit(const {'format': 3}), OverlayFit.older);
     final dir = Directory.systemTemp.createTempSync('mark5');
     addTearDown(() => dir.deleteSync(recursive: true));
     File('${dir.path}/metadata.yml').writeAsStringSync(
@@ -159,6 +156,16 @@ void main() {
     expect(meta.containsKey('slice'), isFalse);
     expect((meta['format'], meta['compatible']), (5, 4));
     expect(SliceOverlays.dependenciesOf(meta), ['s1']);
+  });
+
+  test("format 6's step splits the episodes with options, which players of "
+      'format 5 do not read', () {
+    for (final season in ['s1', 's2']) {
+      expect(planText(planFor('ep', 5, season)!), 'split');
+    }
+    expect(compatibleWith(6), 6);
+    expect(overlayFit(const {'format': 6}), OverlayFit.readable);
+    expect(overlayFit(const {'format': 5}), OverlayFit.older);
   });
 
   test("the registry's cook version is prismarine's", () {

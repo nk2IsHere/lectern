@@ -156,9 +156,13 @@ int newestUnder(String dir, Iterable<String> rels) {
 /// stale when older than its scenes' cooks (`cooked/<scene>/cooked.json`).
 List<String> staleRecords(String episode, int beneathNewest) {
   final o = SliceOverlays.of(episode);
+  // A layer's own files are also in the base that it was split from.
+  final own = [episode, ...o.beneath.where(SliceOverlays.isBase)];
+  int newestOwn(List<String> rels) =>
+      own.map((d) => newestUnder(d, rels)).reduce((a, b) => a > b ? a : b);
   final newest = [
     beneathNewest,
-    newestUnder(episode, [
+    newestOwn([
       'manifest.json',
       assetsFile,
       ...const ['json', 'flows', 'scripts'],
@@ -167,13 +171,18 @@ List<String> staleRecords(String episode, int beneathNewest) {
     // script views, not a mod's Lua.
     for (final m in o.mods) newestUnder(m, const ['json', 'flows']),
   ].reduce((a, b) => a > b ? a : b);
-  final scenes = newestUnder(episode, [
-    for (final e in overlayEntries(episode, 'cooked'))
-      if (e.file == null) '${e.rel}/cooked.json',
+  final scenes = newestOwn([
+    for (final d in own)
+      for (final e in overlayEntries(d, 'cooked'))
+        if (e.file == null) '${e.rel}/cooked.json',
   ]);
   return [
     for (final k in cookedNames)
-      if (overlayGameFile(episode, 'cooked/$k.json') case final f
+      if (own
+              .map((d) => overlayGameFile(d, 'cooked/$k.json'))
+              .nonNulls
+              .firstOrNull
+          case final f
           when f == null ||
               f.modified.millisecondsSinceEpoch <
                   (k == 'schedule' && scenes > newest ? scenes : newest))

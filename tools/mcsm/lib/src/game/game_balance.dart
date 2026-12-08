@@ -38,7 +38,8 @@ typedef Balance = ({
 List<String> gameSeasons(String game) => {
   for (final d in listSlashed(Directory(game)).whereType<Directory>())
     if (SliceOverlays.playable(d.path))
-      for (final b in SliceOverlays.of(d.path).beneath) _name(b),
+      for (final b in SliceOverlays.of(d.path).beneath)
+        if (!SliceOverlays.isBase(b)) _name(b),
 }.toList()..sort();
 
 /// The playable episodes of [game] that sit on its overlay [season]. A
@@ -67,6 +68,14 @@ Future<Balance> balanceSeason(
 }) async {
   final root = '$game/$season';
   final eps = seasonEpisodes(game, season);
+  for (final e in eps) {
+    if (SliceOverlays.of('$game/$e').beneath.any(SliceOverlays.isBase)) {
+      throw StateError(
+        '$e lies on the base of its episode: the balance reads folded '
+        'episodes (mcsm game update folds them first).',
+      );
+    }
+  }
   progress?.call('$season balancing reading');
   // Balance deletes and puts files by path in each overlay.
   for (final o in [root, for (final e in eps) '$game/$e']) {

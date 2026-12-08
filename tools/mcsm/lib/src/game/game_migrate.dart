@@ -66,9 +66,14 @@ List<MigrationTarget> migrationTargets(String game) {
       seasons.add((name: name, dir: at, season: name, isSeason: true));
       continue;
     }
-    final season = SliceOverlays.dependenciesOf(
-      meta,
-    ).where(_seasons.contains).firstOrNull;
+    // A layer lies on its episode's base, which lies on the season.
+    final deps = SliceOverlays.dependenciesOf(meta);
+    final season = [
+      ...deps,
+      for (final d in deps)
+        if (SliceOverlays.isBase('$game/$d'))
+          ...SliceOverlays.dependenciesOf(SliceOverlays.metadataOf('$game/$d')),
+    ].where(_seasons.contains).firstOrNull;
     if (season == null || overlayGameFile(at, 'manifest.json') == null) {
       continue;
     }

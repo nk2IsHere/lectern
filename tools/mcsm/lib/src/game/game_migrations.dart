@@ -11,6 +11,11 @@ enum MigrationKind {
   /// No file changes. The files are already right.
   mark,
 
+  /// No file of an option's view changes: the update splits each episode
+  /// with options into its base and layers at its end
+  /// (game_episode_layers.dart).
+  split,
+
   /// Cook steps run again on the overlay in place.
   recook,
 
@@ -168,6 +173,18 @@ const migrations = [
         '`variants.yml`), and the manifest keeps the arguments as the record '
         "of the slice's making. No game file changes.",
   ),
+  Migration(
+    from: 5,
+    to: 6,
+    kind: MigrationKind.split,
+    why:
+        'Each episode with options is a base, which keeps the episode\'s '
+        'name and holds the files that every option reads with the same '
+        'bytes, and a layer per option over it, such as `ep101_male` and '
+        '`ep101_female`. The base is not playable. The update splits each '
+        'episode at its end from the overlays as they stand, with no '
+        'slicing.',
+  ),
 ];
 
 /// The oldest format whose players read the overlays of [format]: the `to`
@@ -274,10 +291,17 @@ String planText(MigrationPlan plan) => plan.remake
         if (plan.rewriters.isNotEmpty) 'rewrite (${plan.rewriters.join(', ')})',
       ].join('; ')
     : [
-        if (plan.parts.isNotEmpty) 'refresh (${plan.parts.join(', ')})',
-        if (plan.rewriters.isNotEmpty) 'rewrite (${plan.rewriters.join(', ')})',
-        if (plan.cook.isNotEmpty) 'recook (${plan.cook.join(', ')})',
-      ].join('; ').ifEmpty('mark');
+            if (plan.parts.isNotEmpty) 'refresh (${plan.parts.join(', ')})',
+            if (plan.rewriters.isNotEmpty)
+              'rewrite (${plan.rewriters.join(', ')})',
+            if (plan.cook.isNotEmpty) 'recook (${plan.cook.join(', ')})',
+          ]
+          .join('; ')
+          .ifEmpty(
+            plan.steps.any((m) => m.kind == MigrationKind.split)
+                ? 'split'
+                : 'mark',
+          );
 
 extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;

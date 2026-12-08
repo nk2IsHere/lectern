@@ -167,7 +167,11 @@ echo "end \$run" >> \$log
       expect(at('start $n'), greaterThan(at('end s1')), reason: n);
       expect(runs[at('start $n')], 'start $n 1', reason: n);
     }
-    expect(at('start ep102_male'), lessThan(at('end s2')), reason: runs.join('\n'));
+    expect(
+      at('start ep102_male'),
+      lessThan(at('end s2')),
+      reason: runs.join('\n'),
+    );
     for (final n in laterTwo) {
       expect(at('start $n'), greaterThan(at('end s2')), reason: n);
     }

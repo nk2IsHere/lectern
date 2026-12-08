@@ -142,6 +142,10 @@ final class GameSlices {
     return o.overlayOf(e.base!);
   }
 
+  /// The base of the episode whose layer [name] is, such as `ep101` for
+  /// `ep101_male`, or null.
+  String? baseOfLayer(String name) => _byName[name]?.base;
+
   /// The id of the option whose overlay [name] is, such as `female` for
   /// `ep101_female`, or null for a slice's own overlay.
   String? optionIdOf(String name) => _byName[name]?.option?.option;

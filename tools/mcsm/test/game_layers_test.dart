@@ -107,6 +107,42 @@ void main() {
     expect(optionsOf(overlayMetadata('$game/ep101')!), ['male']);
   });
 
+  test('a fold gives each layer its whole view on the season, and a split '
+      'of the folded layers makes the base beside them', () {
+    final male = viewSums('$game/ep101');
+    final female = viewSums('$game/ep101_female');
+    splitLayers(game, 'ep101', [
+      (option: 'male', from: 'ep101', layer: 'ep101_male'),
+      (option: 'female', from: 'ep101_female', layer: 'ep101_female'),
+    ], step: step);
+    const folded = (at: null, step: 'folded for a test');
+    expect(foldLayers(game, 'ep101', step: folded), [
+      'ep101_female',
+      'ep101_male',
+    ]);
+    expect(Directory('$game/ep101').existsSync(), isFalse);
+    for (final (l, view) in [('ep101_male', male), ('ep101_female', female)]) {
+      final meta = overlayMetadata('$game/$l')!;
+      expect(SliceOverlays.dependenciesOf(meta), ['s1']);
+      expect((meta['base'] as Map).keys.toSet(), {'s1'});
+      expect(provenanceOf(meta).last.step, 'folded for a test');
+      expect(viewDifferences(view, viewSums('$game/$l')), isEmpty);
+    }
+    final plan = splitLayers(game, 'ep101', [
+      (option: 'male', from: 'ep101_male', layer: 'ep101_male'),
+      (option: 'female', from: 'ep101_female', layer: 'ep101_female'),
+    ], step: step);
+    expect(plan.base.keys.toSet(), {
+      'textures/shared.png',
+      'cooked/scene/cooked.json',
+    });
+    expect(optionsOf(overlayMetadata('$game/ep101')!), ['male', 'female']);
+    expect(SliceOverlays.playable('$game/ep101'), isFalse);
+    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
+    expect(viewDifferences(female, viewSums('$game/ep101_female')), isEmpty);
+    expect(Directory('$game/.ep101.split').existsSync(), isFalse);
+  });
+
   test('a view that changed is told path by path', () {
     expect(
       viewDifferences(

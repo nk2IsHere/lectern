@@ -6,6 +6,7 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../game/game_declared.dart';
+import '../game/game_episode_layers.dart';
 import '../game/game_foreign.dart';
 import '../game/game_jobs.dart';
 import '../game/game_metadata.dart';
@@ -96,6 +97,20 @@ class GameUpdateCommand extends Command<int> {
             'Only make the new season of --season from its first episode, as '
             "a run beside the other season's that the update starts.",
       )
+      ..addOption(
+        'remove-options',
+        help:
+            'The optional options whose layers to delete from each episode, '
+            'by their ids separated by commas. The default layer and the '
+            "episode's base stay as they are.",
+      )
+      ..addFlag(
+        'keep-folded',
+        hide: true,
+        help:
+            'Leave the episodes with options folded at the end, as a run '
+            'that the update starts.',
+      )
       ..addFlag(
         'stop-with-stdin',
         help:
@@ -174,6 +189,9 @@ class GameUpdateCommand extends Command<int> {
   final _waits = <String, Completer<void>>{};
   bool _closed = false;
 
+  /// The run folded episodes and planned again.
+  bool _folded = false;
+
   /// Waits for the line `balance <season>` on the standard input.
   Future<void> _told(String season) => _go.contains(season) || _closed
       ? Future.value()
@@ -219,10 +237,12 @@ class GameUpdateCommand extends Command<int> {
       ),
     );
     // `--slice=ep101,ep102` limits the update to those slices, a slice
-    // with options standing for its default option's layer.
+    // with options standing for its default option's layer. A layer's run
+    // also takes its episode's base.
     final only = (argResults!['slice'] as String?)
         ?.split(',')
         .map(declared.overlayNamed)
+        .expand((n) => [n, ?declared.baseOfLayer(n)])
         .toSet();
     final into = argResults!['into'] as String?;
     final game = (argResults!['out'] as String?) ?? gameDir();
@@ -252,12 +272,18 @@ class GameUpdateCommand extends Command<int> {
             installs.containsKey(season))
           season,
     ];
+    final removed = {
+      ...?(argResults!['remove-options'] as String?)
+          ?.split(',')
+          .where((o) => o.isNotEmpty),
+    };
     final chosen =
-        (argResults!['options'] as String?)
-            ?.split(',')
-            .where((o) => o.isNotEmpty)
-            .toSet() ??
-        declared.madeByDefault;
+        ((argResults!['options'] as String?)
+                    ?.split(',')
+                    .where((o) => o.isNotEmpty)
+                    .toSet() ??
+                declared.madeByDefault)
+            .difference(removed);
     final optionSlices = [
       for (final o in declared.options)
         if (chosen.contains(declared.optionIdOf(o.name))) o,
@@ -335,10 +361,50 @@ class GameUpdateCommand extends Command<int> {
     for (final n in metal) {
       out.writeln('$n: its Metal bundles carry no Metal libraries');
     }
+    // The episodes with options. A run that the update starts leaves them
+    // folded, and the update splits them at its end. The default option's
+    // files may still be in the base's folder of the layout before layers.
+    final keepFolded = argResults!['keep-folded'] as bool;
+    final standing = [
+      for (final season in seasons)
+        if (!fresh.contains(season)) season,
+    ];
+    final layered = gameEpisodeLayers(
+      game,
+      declared.declarations,
+      seasons: standing,
+      only: only,
+    );
+    final splits = [
+      if (!keepFolded)
+        for (final e in layered)
+          if (needsSplit(game, e)) e,
+    ];
+    final List<String> removals;
+    try {
+      removals = layersToRemove(
+        game,
+        declared.declarations,
+        removed,
+        seasons: standing,
+        only: only,
+      );
+    } on ArgumentError catch (e) {
+      throw UsageException('${e.message}', usage);
+    }
+    for (final n in removals) {
+      out.writeln('$n: to be removed');
+    }
     // An episode of a made season without its folder is made. The commit
     // rule is a reminder. It lists the slicer's commits since an episode's
     // last step that no migration covers.
-    final pending = {for (final (t, _) in migrate) t.name, ...foreign};
+    final pending = {
+      for (final (t, _) in migrate) t.name,
+      ...foreign,
+      for (final e in layered)
+        for (final o in e.options)
+          if (o.from != o.layer) o.layer,
+    };
     final missing = <GameSlice>[];
     var reminded = 0;
     for (final season in seasons) {
@@ -419,6 +485,9 @@ class GameUpdateCommand extends Command<int> {
     for (final season in unbalanced) {
       out.writeln('$season: to be balanced');
     }
+    for (final e in splits) {
+      out.writeln('${e.base}: to be split into its base and layers');
+    }
     final todo =
         fresh.length +
         migrate.length +
@@ -427,7 +496,9 @@ class GameUpdateCommand extends Command<int> {
         metal.length +
         missing.length +
         cook.length +
-        unbalanced.length;
+        unbalanced.length +
+        removals.length +
+        splits.length;
     if (check) {
       out.writeln(todo == 0 ? 'game: current' : 'game: $todo to do');
       return todo == 0 ? 0 : 1;
@@ -435,6 +506,27 @@ class GameUpdateCommand extends Command<int> {
     if (todo == 0) {
       out.writeln('game: current');
       return 0;
+    }
+    for (final n in removals) {
+      Directory('$game/$n').deleteSync(recursive: true);
+      out.writeln('$n: removed');
+    }
+    // A run that writes a season's episodes folds their bases back into
+    // their layers first and plans again on the folded episodes.
+    final writes = {
+      for (final (t, _) in migrate) t.season,
+      for (final s in missing) s.season,
+      ...unbalanced,
+    };
+    final fold = [
+      for (final e in layered)
+        if (e.hasBase && writes.contains(e.slice.season)) e,
+    ];
+    if (fold.isNotEmpty && !_folded) {
+      _folded = true;
+      foldEpisodes(game, fold, out: out);
+      SliceOverlays.forgetAll();
+      return _update();
     }
     // The plan read every overlay of the folder. A run of one episode goes
     // on for many minutes. An archive that a balance replaces meanwhile keeps
@@ -474,6 +566,7 @@ class GameUpdateCommand extends Command<int> {
       if (into != null) '--into=$into',
       '--jobs=1',
       '--no-balance',
+      '--keep-folded',
       '--stop-with-stdin',
     ];
     // The made overlays' records, cooked again where stale.
@@ -828,6 +921,22 @@ class GameUpdateCommand extends Command<int> {
     // its agents and symbols cooked, not yet its branches).
     for (final season in seasons) {
       cookSeason(season);
+    }
+    // The episodes with options split again, those that this run made too.
+    if (!keepFolded) {
+      SliceOverlays.forgetAll();
+      final planned = {for (final e in splits) e.base};
+      for (final e in gameEpisodeLayers(
+        game,
+        declared.declarations,
+        seasons: seasons,
+        only: only,
+      )) {
+        if (!needsSplit(game, e)) continue;
+        if (planned.contains(e.base)) step++;
+        progress('${e.base} splitting');
+        if (!splitEpisode(game, declared.declarations, e, out: out)) failed++;
+      }
     }
     out.writeln(
       failed == 0 ? 'game: up to date at $commit' : 'game: $failed not made',
