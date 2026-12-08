@@ -165,9 +165,11 @@ final class SliceOverlays {
     if (!Directory(game).existsSync()) return const [];
     final mods = <(int, String, String)>[];
     for (final (name, dir) in _candidates(game)) {
-      if (playable(dir)) continue;
+      // The metadata comes first: an episode's `format:` spares the look
+      // into its archive for a manifest.
       final m = _yaml('$dir/$metadataFile');
       if (m == null || m['enabled'] == false || m['format'] != null) continue;
+      if (playable(dir)) continue;
       mods.add(((m['order'] as num?)?.toInt() ?? 0, name, dir));
     }
     mods.sort(
