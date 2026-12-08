@@ -644,6 +644,23 @@ season's install of the same places without the options and without the checks.
 
 ## Open items
 
+- Overlays from another computer (`$MCSM_DATA/evidence/overlayimport/`, workstation `agents/overlayimport/proof`). On
+  copies of the shared S1, P1 (balanced, migrated to format 3) and P2 (made from Ep101 and Ep102 alone at this
+  commit): P1's Ep102 copied by hand over P2's season read 832 paths with other bytes than a fresh make and lacked
+  20,865; the update listed it as foreign, found 21,600 of its files nowhere and made it again (522 s), after which its
+  view equals the fresh make's at all 44,657 paths. `mcsm game import` of the same Ep102 from P1 rebased it in 18 s to
+  P1's view at every path. P1 whole into an empty folder took 218 s (12 GB) and into P2 rebased 15 overlays in 253 s,
+  each view the same as P1's, and `mcsm game check --files` found nothing damaged. A stop of an import while it wrote
+  `ep105.next` left the foreign Ep105, the partial folder and every other overlay readable; the next import deleted the
+  part and took it in. Headless plays of 30 s (`debug_run.dart --episode`) of rebuilt episodes gave the events of the
+  same play of their source. An S2 Ep203 made on Linux at this commit, copied to a clone of the Mac's folder by hand
+  and by `mcsm game import`, got its Metal libraries: its 55 Metal bundles are byte for byte the Mac's own make's. The
+  only path that differs in each comparison is `cooked/base.json`, the record of the season beneath. Not checked: the
+  player itself over a foreign overlay (the card and the row are checked by tests and pictures), a stop between the two
+  renames of a real swap (a unit test), the setup's conversion with a foreign overlay and its estimates, the import on
+  Windows, a folder overlay's records at the size of a whole season and an import of an S2 season over another S2
+  season.
+
 - The update's balance after a first conversion: a balance of a copy of the workstation's first conversion with both
   Jesses, its views compared path by path with the copy before it (1,263,575 paths the same but 36 cooked records), a
   headless play of 30 seconds of ten overlays, `mcsm game check --files` (524,433 files, none damaged) and 40 seconds of

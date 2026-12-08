@@ -1290,6 +1290,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- An Import Episodes row in Settings, Game, which would pick a folder and run `mcsm game import` with the Update
+  Game Folder row's progress list, waits for the owner's choice of its place and look (mockups in
+  `$MCSM_DATA/evidence/overlayimport/shots/import_*`, their test in `.../mockup/`). Until then an overlay copied into
+  the game folder by hand is rebuilt by Update Game Folder ([pipeline](pipeline.md) "Overlays from another computer").
 - The Linux audio output (`$MCSM_DATA/evidence/linuxaudio/`) is checked on the workstation's PipeWire in a headless
   session: the main menu's music on a null sink, recorded from its monitor, a switch to a second sink in Settings, Audio
   and a saved ALSA id that shows as System Default. A run of a release build over a data folder like a player's whose
