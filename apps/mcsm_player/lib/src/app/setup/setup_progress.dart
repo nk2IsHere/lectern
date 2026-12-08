@@ -107,7 +107,7 @@ final class ToolProgress implements ToolLines {
   String get first => episodes.keys.first;
 
   static final _progress = RegExp(r'^progress: (?:\d+/\d+|cook) (\S+) (.+)$');
-  static final _made = RegExp(r'^(\S+): made at ');
+  static final _made = RegExp(r'^(\S+): (?:made at |rebased over )');
   static final _failed = RegExp(r'^(\S+): the slice or its cook failed');
   static final _sounds = RegExp(r'^progress: setup sounds (\d+)');
   static final _count = RegExp(r'^graphics (\d+)/(\d+)$');
@@ -229,7 +229,9 @@ final class ToolProgress implements ToolLines {
       'cooking programs' || 'cooking schedule' => ConvertStep.graphics,
       'putting in place' ||
       'packing' ||
+      'rebuilding' ||
       'taking the staged slice' => ConvertStep.saved,
+      'compiling Metal libraries' => ConvertStep.graphics,
       _ when _count.hasMatch(what) => ConvertStep.graphics,
       _ => null,
     };

@@ -100,6 +100,8 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
   if (!dir.existsSync()) return out;
   for (final d in listSlashed(dir).whereType<Directory>()) {
     final name = baseNameOf(d.path);
+    // A folder that a tool writes beside an overlay, such as `ep202.next`.
+    if (name.contains('.')) continue;
     final head = _head(d.path);
     if (head == null) continue;
     final String season;

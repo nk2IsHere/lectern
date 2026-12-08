@@ -284,6 +284,9 @@ String problemNote(OverlayProblem p, String name, String label) {
     OverlayFit.migrating =>
       'The update of $what did not finish.\n'
           'Open Settings, Game and choose Update Game Folder.',
+    OverlayFit.foreign =>
+      '$what was converted on another computer.\n'
+          'Open Settings, Game and choose Update Game Folder.',
     OverlayFit.busy =>
       'Lectern is balancing the files of $what.\n'
           'You can play it again when that is done. The setup shows how far '

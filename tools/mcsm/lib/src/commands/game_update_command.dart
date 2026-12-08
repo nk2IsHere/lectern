@@ -535,9 +535,9 @@ class GameUpdateCommand extends Command<int> {
     }
     // A foreign overlay is rebased where this folder holds every file that
     // it reads, else made again from the install as a missing one.
-    for (final (i, n) in foreign.indexed) {
+    for (final n in foreign) {
       step++;
-      progress('rebuild ${i + 1}/${foreign.length} $n');
+      progress('$n rebuilding');
       try {
         if (rebuildForeign(game, n, commit: commit, out: out)) continue;
       } on Object catch (e) {
@@ -726,9 +726,9 @@ class GameUpdateCommand extends Command<int> {
     // A season marked by a run that stopped is balanced here.
     seasons.forEach(balanceOnce);
     await balances;
-    for (final (i, n) in metal.indexed) {
+    for (final n in metal) {
       step++;
-      progress('metal ${i + 1}/${metal.length} $n');
+      progress('$n compiling Metal libraries');
       if (!await addMetal(game, n, out: out)) failed++;
     }
     // The records as the folder now stands (a made season or episode has

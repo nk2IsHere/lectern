@@ -53,6 +53,38 @@ void main() {
     expect(u.episodes.values, everyElement(1));
   });
 
+  test('an overlay made over other files of its season is listed', () {
+    void overlay(String name, String meta) =>
+        File('${tmp.path}/$name/${SliceOverlays.metadataFile}')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(meta);
+    overlay('s1', 'format: $gameFormat\ncontents: "c0"\n');
+    overlay(
+      'ep101',
+      'format: $gameFormat\ndependencies: [s1]\nbase: {s1: "c0"}\n',
+    );
+    overlay(
+      'ep102',
+      'format: $gameFormat\ndependencies: [s1]\nbase: {s1: "c9"}\n',
+    );
+    overlay('ep102.next', 'format: 0\n');
+    expect(overlaysToUpdate(tmp.path), ['ep102']);
+  });
+
+  test("the lines of a rebuild and of the Metal libraries move their "
+      'episode', () {
+    final u = UpdateProgress(['ep202', 'ep203']);
+    u.take('progress: 1/2 ep202 rebuilding');
+    expect(u.current, 'ep202');
+    expect(u.episodes['ep202'], closeTo(0.3, 1e-9));
+    u.take('ep202: rebased over s2, 4210 files of its own');
+    expect(u.episodes['ep202'], 1);
+    u.take('progress: 2/2 ep203 compiling Metal libraries');
+    expect(u.episodes['ep203'], closeTo(0.5, 1e-9));
+    u.take('ep203: Metal libraries added, 1032');
+    expect(u.episodes['ep203'], 1);
+  });
+
   test('the row is up to date, an update to start or one in work', () {
     final shown = <String>[];
     UiSettingButton row(List<String> pending, {UpdateProgress? u}) =>

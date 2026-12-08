@@ -13,22 +13,47 @@ import 'setup_pages.dart'
 import 'setup_progress.dart' show ToolLines;
 import 'setup_texts.dart';
 
-/// The overlays of the game folder [game] that this player does not read
-/// until `mcsm game update` migrates them, a format below its own or a
-/// migration that did not finish ([overlayFit]).
+/// The overlays of the game folder [game] that `mcsm game update` brings
+/// to this player: a format below its own or a migration that did not
+/// finish ([overlayFit]), one made over other files of its season, as an
+/// episode copied from another computer ([madeOverBeneath]), and on a Mac
+/// with Apple's Metal compiler one without Metal libraries ([metalOf]).
 List<String> overlaysToUpdate(String game) {
   final out = <String>[];
   if (!Directory(game).existsSync()) return out;
   for (final e in Directory(game).listSync().whereType<Directory>()) {
     final name = e.path.replaceAll(r'\', '/').split('/').last;
     final meta = SliceOverlays.metadataOf(e.path);
-    if (meta == null) continue;
+    if (meta == null || name.contains('.')) continue;
     if (overlayFit(meta) case OverlayFit.older || OverlayFit.migrating) {
+      out.add(name);
+    } else if (!madeOverBeneath(game, name, meta) ||
+        (metalOf(meta) == false && metalCompilerFound())) {
       out.add(name);
     }
   }
   return out..sort();
 }
+
+bool? _metalCompiler;
+
+/// Whether this computer has Apple's Metal compiler, which `mcsm game
+/// update` compiles an overlay's Metal libraries with. Asked of `xcrun`
+/// once.
+bool metalCompilerFound() => _metalCompiler ??= () {
+  if (!Platform.isMacOS) return false;
+  try {
+    return Process.runSync('xcrun', [
+          '-sdk',
+          'macosx',
+          '-f',
+          'metal',
+        ]).exitCode ==
+        0;
+  } on ProcessException {
+    return false;
+  }
+}();
 
 /// The episode that the overlay [name] belongs to, such as `ep101` for
 /// `ep101_female`, or null for a season's overlay.
@@ -69,9 +94,17 @@ final class UpdateProgress implements ToolLines {
   static final _work = RegExp(r'^progress: (?:\d+/\d+|cook) (\S+) (.+)$');
 
   /// The line that ends an overlay's migration, with its plan in
-  /// parentheses or a season's without one. The plan's line before the work
-  /// has the plan after a comma.
-  static final _done = RegExp(r'^(\S+): format \d+ to \d+(?: \(.*\))?$');
+  /// parentheses or a season's without one, its rebuild over this folder's
+  /// season, its making again from the install or its Metal libraries. The
+  /// plan's line before the work has the plan after a comma.
+  static final _done = RegExp(
+    r'^(\S+): (?:format \d+ to \d+(?: \(.*\))?$|rebased over |made at |'
+    r'Metal libraries added)',
+  );
+
+  /// The steps that start the work of an overlay outside a migration: a
+  /// rebuild over this folder's season and the Metal libraries.
+  static const _starts = {'rebuilding', 'compiling Metal libraries'};
   static final _failed = RegExp(r'^(\S+): the migration to format \d+ failed');
   static final _count = RegExp(r'^graphics (\d+)/(\d+)$');
 
@@ -126,6 +159,12 @@ final class UpdateProgress implements ToolLines {
       return working.remove(m[1]) != null;
     }
     final w = _work.firstMatch(line);
+    if (w != null && _starts.contains(w[2]) && _left.contains(w[1])) {
+      current = w[1];
+      working[w[1]!] = w[2] == 'rebuilding' ? 0.3 : 0.5;
+      _settle(w[1]!);
+      return true;
+    }
     if (w == null || !working.containsKey(w[1])) return false;
     final part = _part(w[2]!);
     if (part < 0) return false;

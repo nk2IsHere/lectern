@@ -209,15 +209,20 @@ final class SetupController extends ChangeNotifier {
         p.balances[key] = SetupPart.made;
       }
     }
-    // A resumed conversion keeps the overlays that are made.
+    // A resumed conversion keeps the overlays that are made. One made over
+    // other files of its season, as one copied from another computer, is
+    // rebuilt by the run and counts as one to make.
+    bool foreign(String o) =>
+        !madeOverBeneath(game, o, SliceOverlays.metadataOf('$game/$o'));
     for (final e in s.conversion.episodes) {
       if (!e.playable || !p.episodes.containsKey(e.overlay)) continue;
+      if (foreign(e.overlay)) continue;
       p.episodes[e.overlay] = SetupEpisode(
         e.overlay,
         male: SetupPart.made,
         female: !female
             ? null
-            : (e.female?.isDone ?? false)
+            : (e.female?.isDone ?? false) && !foreign('${e.overlay}_female')
             ? SetupPart.made
             : const SetupPart(),
       );

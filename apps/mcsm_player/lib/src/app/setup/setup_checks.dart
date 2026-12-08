@@ -83,16 +83,17 @@ CheckOutcome checkCookedCurrent(String game) {
   return _passed;
 }
 
-/// Every overlay of the game folder is of a format that this player reads.
+/// Every overlay of the game folder is of a format that this player reads
+/// and was made over the files beneath it.
 CheckOutcome checkFormats(String game) {
   if (!Directory(game).existsSync()) return _failed('no game folder');
   for (final d in listSlashed(Directory(game)).whereType<Directory>()) {
+    final name = baseNameOf(d.path);
     final meta = SliceOverlays.metadataOf(d.path);
-    if (meta == null) continue;
+    if (meta == null || name.contains('.')) continue;
     final fit = overlayFit(meta);
-    if (fit != OverlayFit.readable) {
-      return _failed('${baseNameOf(d.path)}: ${fit.name}');
-    }
+    if (fit != OverlayFit.readable) return _failed('$name: ${fit.name}');
+    if (!madeOverBeneath(game, name, meta)) return _failed('$name: foreign');
   }
   return _passed;
 }

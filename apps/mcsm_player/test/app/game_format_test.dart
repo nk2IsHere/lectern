@@ -39,15 +39,23 @@ void main() {
     );
   }
 
+  /// The records of an overlay made over the season's files of the
+  /// content id `c0`.
+  const made = 'base: {s2: "c0"}\n';
+
   /// Ep201 current, Ep202 older, Ep203 with a migration left unfinished,
   /// Ep204 newer and not readable, Ep205 newer and still readable.
   void folder() {
-    meta('s2', 'format: $gameFormat\n');
-    episode('ep201', 1, 'format: $gameFormat\n');
+    meta('s2', 'format: $gameFormat\ncontents: "c0"\n');
+    episode('ep201', 1, 'format: $gameFormat\n$made');
     episode('ep202', 2, 'format: ${gameFormat - 1}\n');
     episode('ep203', 3, 'format: $gameFormat\nmigrating: ${gameFormat + 1}\n');
     episode('ep204', 4, 'format: ${gameFormat + 2}\n');
-    episode('ep205', 5, 'format: ${gameFormat + 2}\ncompatible: $gameFormat\n');
+    episode(
+      'ep205',
+      5,
+      'format: ${gameFormat + 2}\ncompatible: $gameFormat\n$made',
+    );
   }
 
   Map<String, OverlayProblem?> problems(Map<int, List<CatalogEntry>> c) => {
@@ -92,6 +100,23 @@ void main() {
     expect(p['ep201'], (fit: OverlayFit.migrating, overlay: 's2'));
     // The episode's own state comes first.
     expect(p['ep202'], (fit: OverlayFit.older, overlay: 'ep202'));
+  });
+
+  test('an episode made over other files of its season is foreign', () {
+    folder();
+    episode('ep201', 1, 'format: $gameFormat\nbase: {s2: "c1"}\n');
+    episode('ep205', 5, 'format: $gameFormat\n');
+    final p = problems(readCatalog(root.path));
+    expect(p['ep201'], (fit: OverlayFit.foreign, overlay: 'ep201'));
+    expect(p['ep205'], (fit: OverlayFit.foreign, overlay: 'ep205'));
+    expect(
+      problemNote(p['ep201']!, 'ep201', 'Episode 1'),
+      'Episode 1 was converted on another computer.\n'
+      'Open Settings, Game and choose Update Game Folder.',
+    );
+    // An episode below the format of the records is not foreign.
+    episode('ep201', 1, 'format: ${baseRecordFormat - 1}\n');
+    expect(problems(readCatalog(root.path))['ep201']?.fit, OverlayFit.older);
   });
 
   test('a season that the setup balances is busy for its episodes', () {

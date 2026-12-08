@@ -23,9 +23,12 @@ void main() {
 
   /// A season of [episodes] that every fast check passes on.
   void folder({List<String> episodes = const ['ep101', 'ep102']}) {
-    write('s1/metadata.yml', 'format: $gameFormat\n');
+    write('s1/metadata.yml', 'format: $gameFormat\ncontents: "c0"\n');
     for (final e in episodes) {
-      write('$e/metadata.yml', 'format: $gameFormat\ndependencies: [s1]\n');
+      write(
+        '$e/metadata.yml',
+        'format: $gameFormat\ndependencies: [s1]\nbase: {s1: "c0"}\n',
+      );
       write('$e/manifest.json', '{"slice": "$e"}');
       write('$e/$assetsFile', '[]');
       for (final r in cookedRecords) {

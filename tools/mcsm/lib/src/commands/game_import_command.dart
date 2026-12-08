@@ -55,7 +55,7 @@ class GameImportCommand extends Command<int> {
     );
     var failed = 0;
     for (final n in metalToAdd(game, names: {...run.taken})) {
-      out.writeln('progress: metal $n');
+      out.writeln('progress: $n compiling Metal libraries');
       if (!await addMetal(game, n, out: out)) failed++;
     }
     out.writeln(
