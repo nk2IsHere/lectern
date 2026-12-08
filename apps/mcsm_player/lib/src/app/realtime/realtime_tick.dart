@@ -83,9 +83,12 @@ extension _PlayerTick on _PlayerAppState {
       _padLeft = left;
       _padRight = right;
       var fed = _padFeed.update(r);
-      if (UiDeveloperEntry.shown || _dev.open) {
-        // The Developer entry and its page take their buttons first.
-        final q = _developerPad(r, _dev.base = fed ?? _dev.base);
+      if (UiDeveloperEntry.shown ||
+          _dev.open ||
+          UiPlayerRows.declared.isNotEmpty) {
+        // The Developer entry, its page and the player's rows of the
+        // settings take their buttons first.
+        final q = _menuPad(r, _dev.base = fed ?? _dev.base);
         fed = q == _dev.posted ? null : q;
       }
       if (fed case final p?) {

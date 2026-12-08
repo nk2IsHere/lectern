@@ -1,13 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
 import 'package:mcsm_player/src/app/launch/launcher_settings.dart';
-import 'package:mcsm_player/src/app/menu/game_menu.dart' show PlayerOptions;
-import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
-import 'package:mcsm_player/src/app/platform/bindings.dart';
+import 'package:mcsm_player/src/app/menu/player_rows.dart';
 import 'package:mcsm_player/src/app/platform/mouse_sensitivity.dart';
 import 'package:mcsm_player/src/app/platform/pointer_travel.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show UiOptions;
 import 'package:prismarine_loop/prismarine_loop.dart'
     show MouseLook, MouseLookHost;
 
@@ -18,6 +16,26 @@ import 'package:prismarine_loop/prismarine_loop.dart'
 // pixels a point, re-centred to (0.5, 0.5) each frame.
 const _area = (left: 0.0, top: 0.0, width: 400.0, height: 200.0);
 const _ratio = 2.0;
+
+/// The player's options over [prefs].
+final class _Options implements UiOptions {
+  _Options(this._prefs);
+
+  final Map<String, String> _prefs;
+
+  @override
+  Map<String, String> get prefs => {..._prefs};
+
+  @override
+  void setPref(String key, String? value) =>
+      value == null ? _prefs.remove(key) : _prefs[key] = value;
+
+  @override
+  void open(String page) {}
+
+  @override
+  void back() {}
+}
 
 /// A runner that holds the pointer and sums the mouse's movement.
 final class _Host implements MouseLookHost {
@@ -183,15 +201,7 @@ void main() {
   test('the row keeps its value in the player\'s options and the launcher '
       'keeps them across starts', () {
     final prefs = <String, String>{};
-    PlayerOptions options() => PlayerOptions(
-      inputDevice: InputDevice.auto,
-      pads: const [],
-      renderPrefs: {...prefs},
-      onInputDevice: (_) {},
-      onRenderPref: (k, v) => v == null ? prefs.remove(k) : prefs[k] = v,
-      bindings: InputBindings.defaults(),
-      onBindings: (_) {},
-    );
+    _Options options() => _Options(prefs);
     var row = mouseSensitivityRow(options());
     expect(row.label, 'Mouse Sensitivity');
     expect(row.value, 0.5);

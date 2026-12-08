@@ -15,8 +15,16 @@ final class _DeveloperMenu {
   /// A pad's buttons move the page's focus while it shows.
   final pad = UiPadNavigator();
 
-  /// The pad's buttons of the last read, for the entry's presses.
-  bool down = false, up = false, press = false;
+  /// The pad's buttons of the menus of the last read, for their presses.
+  bool down = false, up = false, left = false, right = false, press = false;
+
+  void held(bool up, bool down, bool left, bool right, bool press) {
+    this.up = up;
+    this.down = down;
+    this.left = left;
+    this.right = right;
+    this.press = press;
+  }
 
   /// The pad as it is and as the game received it last.
   PadState base = PadState.idle, posted = PadState.idle;
@@ -52,70 +60,6 @@ extension _DeveloperPage on _PlayerAppState {
         _openDeveloper();
     }
     return true;
-  }
-
-  /// The UI's own key of [key]. Q and E switch tabs. With the Developer entry
-  /// shown the game's up, down and confirm keys go to it first.
-  UiKey? _uiKeyOf(LogicalKeyboardKey key) {
-    if (key == LogicalKeyboardKey.keyQ) return UiKey.tabLeft;
-    if (key == LogicalKeyboardKey.keyE) return UiKey.tabRight;
-    if (!UiDeveloperEntry.shown) return null;
-    final game = widget.bindings?.gameInput(UiInput.key(key.keyId));
-    return switch (LogicalKeyboardKey.findKeyByKeyId(game?.code ?? key.keyId)) {
-      LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.keyS => UiKey.down,
-      LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.keyW => UiKey.up,
-      LogicalKeyboardKey.enter || LogicalKeyboardKey.space => UiKey.press,
-      _ => null,
-    };
-  }
-
-  /// The pad of the frame for the Developer entry and its page. Returns the
-  /// state that the game receives. It is idle while the page shows and
-  /// lacks the buttons that the entry took.
-  PadState _developerPad(PadReading r, PadState p) {
-    final (_, y) = r.leftStick;
-    final up = r.pressed(PadButton.dpadUp),
-        down = r.pressed(PadButton.dpadDown);
-    final press = r.pressed(PadButton.a);
-    if (_dev.open) {
-      _dev.pad.update(
-        UiPadButtons(
-          up: up || y > 0.5,
-          down: down || y < -0.5,
-          left: r.pressed(PadButton.dpadLeft),
-          right: r.pressed(PadButton.dpadRight),
-          accept: press,
-          back: r.pressed(PadButton.b),
-          tabLeft: r.pressed(PadButton.leftShoulder),
-          tabRight: r.pressed(PadButton.rightShoulder),
-          raw: padButtonsOf(r),
-        ),
-        const Duration(milliseconds: 16),
-      );
-      _dev.up = up;
-      _dev.down = down;
-      _dev.press = press;
-      return PadState.idle;
-    }
-    var took = false;
-    if (down && !_dev.down) took |= _postUiKey(UiKey.down);
-    if (up && !_dev.up) took |= _postUiKey(UiKey.up);
-    if (press && !_dev.press) took |= _postUiKey(UiKey.press);
-    _dev.up = up;
-    _dev.down = down;
-    _dev.press = press;
-    if (!took && !UiDeveloperEntry.focused) return p;
-    // The game keeps its selection under the entry.
-    return PadState(
-      buttons: p.buttons & ~1,
-      lx: p.lx,
-      ly: PadState.axisCentre,
-      pov: PadState.povCentred,
-      rx: p.rx,
-      ry: p.ry,
-      z: p.z,
-      xbox: p.xbox,
-    );
   }
 
   /// Resumes the game from its pause menu by its own way back, Escape.

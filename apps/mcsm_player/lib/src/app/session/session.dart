@@ -315,11 +315,18 @@ class Session {
   /// its default. [onRenderPrefs] hears the run's choices.
   void setGraphicsPref(String key, int? value) {
     sim.post(PrefOp(key, value));
+    setRenderPref(key, value?.toString());
+  }
+
+  /// Sets the player's render option [key] to [value], or removes it for
+  /// null, as the run's own choice. The renderer takes it from the next
+  /// frame and [onRenderPrefs] receives the run's choices.
+  void setRenderPref(String key, String? value) {
     final p = {..._args.renderPrefs};
     if (value == null) {
       p.remove(key);
     } else {
-      p[key] = '$value';
+      p[key] = value;
     }
     _args.renderPrefs = p;
     renderer?.setPrefs(p);

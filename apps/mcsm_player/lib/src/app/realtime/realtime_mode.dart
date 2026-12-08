@@ -33,6 +33,7 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show UiSettingsRows;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart'
@@ -55,6 +56,7 @@ import '../debug/scene_copy.dart';
 import '../debug/ui_key_script.dart';
 import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart' show graphicsOptions;
+import '../menu/player_rows.dart' show playerOptionRows;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/input_map.dart';
@@ -76,6 +78,7 @@ part 'realtime_input.dart';
 part 'realtime_tick.dart';
 part 'scene_painter.dart';
 part 'developer_page.dart';
+part 'menu_keys.dart';
 
 /// Real-time mode: the game session at wall-clock time in a window, with
 /// player input, the overlay and the latest events as a debug strip.
@@ -494,6 +497,7 @@ class _PlayerAppState extends State<PlayerApp>
     widget.session.runtime.log.window = EventLog.realTimeWindow;
     // The prompts show the inputs that the run applies.
     if (widget.bindings case final b?) UiActiveInput.bound.value = b.shown;
+    if (!widget.backdrop) _bindPlayerRows();
     _ticker = createTicker(_tick)..start();
     if (_catcher case final c?) {
       WindowSurfaceReader.start(c.windowFrame).then((r) {
@@ -696,32 +700,6 @@ class _PlayerAppState extends State<PlayerApp>
   /// game does not receive either.
   final _uiKeys = <LogicalKeyboardKey>{};
 
-  /// Q and E go to a screen of the UI that takes them ([UiKeyMaps]), such
-  /// as the settings' tabs in play, before the game.
-  bool _uiKey(KeyEvent e) {
-    if (e is KeyUpEvent) return _uiKeys.remove(e.logicalKey);
-    if (e is! KeyDownEvent) return _uiKeys.contains(e.logicalKey);
-    final key = _uiKeyOf(e.logicalKey);
-    if (key == null || !_postUiKey(key)) return false;
-    _uiKeys.add(e.logicalKey);
-    return true;
-  }
-
-  /// Posts the input that an open screen gives for [key]. Returns whether
-  /// one took it.
-  bool _postUiKey(UiKey key) {
-    if (UiKeyMaps.maps.isEmpty) return false;
-    final s = widget.session;
-    final hit = UiKeyMaps.map(s.view.shownUis, key);
-    if (hit == null) return false;
-    if (hit.$2.item == UiDeveloperEntry.item) {
-      return _developerEvent(hit.$2.action);
-    }
-    s.sim.post(ExtensionOp(hit.$1, hit.$2));
-    _frameLog?.note('ui key ${key.name}');
-    return true;
-  }
-
   /// Whether the last tick stepped faster for a screen (UiHurry).
   bool _hurried = false;
 
@@ -914,7 +892,10 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
-    if (!widget.backdrop) WindowModes.shared.watchGame(null);
+    if (!widget.backdrop) {
+      WindowModes.shared.watchGame(null);
+      _unbindPlayerRows();
+    }
     if (widget.bindings != null) {
       UiActiveInput.bound.value = UiBoundInputs.none;
     }

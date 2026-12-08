@@ -20,6 +20,17 @@ final class PlayClick extends PlayPress {
   const PlayClick();
 }
 
+/// Presses the mouse's left button where it is and keeps it down. A move
+/// while it is down drags.
+final class PlayHold extends PlayPress {
+  const PlayHold();
+}
+
+/// Releases the mouse's left button that [PlayHold] pressed.
+final class PlayRelease extends PlayPress {
+  const PlayRelease();
+}
+
 /// Presses and releases the key [name]: `escape`, `enter`, `up`, `down`,
 /// `left` or `right`.
 final class PlayKey extends PlayPress {
@@ -58,6 +69,8 @@ final class PlayPressScript {
     return switch (p.skip(1).toList()) {
       ['move', final x, final y] => PlayMove(double.parse(x), double.parse(y)),
       ['click'] => const PlayClick(),
+      ['hold'] => const PlayHold(),
+      ['release'] => const PlayRelease(),
       ['key', final k] when _keys.contains(k) => PlayKey(k),
       ['device', 'pad'] => const PlayDevice(pad: true),
       ['device', 'keys'] => const PlayDevice(pad: false),

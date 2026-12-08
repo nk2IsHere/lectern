@@ -7,6 +7,9 @@ part of 'realtime_mode.dart';
 /// The press mouse's device id, far from the platform's own.
 const _playPointer = 9100;
 
+/// The contact of the press mouse's held button, null while it is up.
+int? _playHeld;
+
 extension _PlayPresses on _PlayerAppState {
   /// Presses [step] a few milliseconds after the frame, as a real mouse's
   /// events come between frames. Pressed before the frame's cursor moves and
@@ -54,24 +57,65 @@ extension _PlayPresses on _PlayerAppState {
             ),
           );
         }
-        // A few events on the way, as a hand moves the mouse.
+        // A few events on the way, as a hand moves the mouse. A held button
+        // drags.
         const steps = 4;
         var last = from ?? to;
+        final t = Duration(microseconds: _clock.elapsedMicroseconds);
+        final held = _playHeld;
         for (var i = 1; i <= steps; i++) {
           final p = Offset.lerp(from ?? to, to, i / steps)!;
           binding.handlePointerEvent(
-            PointerHoverEvent(
-              viewId: viewId,
-              kind: PointerDeviceKind.mouse,
-              device: _playPointer,
-              position: p,
-              delta: p - last,
-              timeStamp: Duration(microseconds: _clock.elapsedMicroseconds),
-            ),
+            held != null
+                ? PointerMoveEvent(
+                    viewId: viewId,
+                    kind: PointerDeviceKind.mouse,
+                    device: _playPointer,
+                    pointer: held,
+                    buttons: kPrimaryMouseButton,
+                    position: p,
+                    delta: p - last,
+                    timeStamp: t,
+                  )
+                : PointerHoverEvent(
+                    viewId: viewId,
+                    kind: PointerDeviceKind.mouse,
+                    device: _playPointer,
+                    position: p,
+                    delta: p - last,
+                    timeStamp: t,
+                  ),
           );
           last = p;
         }
         _playAt = to;
+      case PlayHold():
+        final at = _playAt;
+        if (at == null || _playHeld != null) return;
+        final contact = _playHeld = ++_playContact;
+        binding.handlePointerEvent(
+          PointerDownEvent(
+            viewId: viewId,
+            kind: PointerDeviceKind.mouse,
+            device: _playPointer,
+            pointer: contact,
+            buttons: kPrimaryMouseButton,
+            position: at,
+          ),
+        );
+      case PlayRelease():
+        final at = _playAt, contact = _playHeld;
+        if (at == null || contact == null) return;
+        _playHeld = null;
+        binding.handlePointerEvent(
+          PointerUpEvent(
+            viewId: viewId,
+            kind: PointerDeviceKind.mouse,
+            device: _playPointer,
+            pointer: contact,
+            position: at,
+          ),
+        );
       case PlayClick():
         final at = _playAt;
         if (at == null) return;
@@ -142,6 +186,8 @@ extension _PlayPresses on _PlayerAppState {
 String _playStepText(PlayPress step) => switch (step) {
   PlayMove(:final x, :final y) => 'move $x $y',
   PlayClick() => 'click',
+  PlayHold() => 'hold',
+  PlayRelease() => 'release',
   PlayKey(:final name) => 'key $name',
   PlayDevice(:final pad) => pad ? 'device pad' : 'device keys',
 };
