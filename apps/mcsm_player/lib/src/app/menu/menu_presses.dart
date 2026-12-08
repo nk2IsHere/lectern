@@ -2,6 +2,12 @@ part of 'game_menu.dart';
 
 // The presses of an unattended run of the menu (`--menu-press`), each on
 // the page it opens.
+
+/// The times that the menu took its presses in this process. The menu takes
+/// them each time it opens, such as after a session that it started, up to
+/// `MCSM_MENU_RUNS` times.
+int _pressRuns = 0;
+
 extension _MenuPresses on GameMenuState {
   /// Returns the context that a press's key acts on. Gives a parked focus
   /// back to the last focused node first.
@@ -20,6 +26,8 @@ extension _MenuPresses on GameMenuState {
     final env = Platform.environment;
     final every = int.tryParse(env['MCSM_MENU_PRESS_MS'] ?? '') ?? 1000;
     final shots = int.tryParse(env['MCSM_MENU_SHOTS'] ?? '') ?? 1;
+    final runs = int.tryParse(env['MCSM_MENU_RUNS'] ?? '') ?? 1;
+    if (++_pressRuns > runs) return;
     FocusManager.instance.addListener(_keepFocus);
     _keepFocus();
     for (var i = 0; i <= presses.length; i++) {

@@ -815,7 +815,7 @@ class _PlayerAppState extends State<PlayerApp>
           await s.step(gameDt);
         }
         _uiKeyScript?.tick(s.runtime.time, _pressUiKey);
-        _playScript?.tick(s.runtime.time, _pressPlay);
+        if (!widget.backdrop) _playScript?.tick(s.runtime.time, _pressPlay);
       } catch (e) {
         if (!mounted) return;
         // The sim died: its error shows, the panel stays
