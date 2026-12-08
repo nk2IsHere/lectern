@@ -78,7 +78,7 @@ The time hides in five places.
 | B. Each file read once: the walk's joint cover, the cook's agents and hashes, the scenes' index, the mesh heads | 25 s of each slice, 80 s of each S1 cook | none |
 | C. The archive compressed on a pool of threads, entries in their order (prismarine's queued writer) | the slicer's thread free | none |
 | D. A texture whose source and name are the same is taken from the overlay that the same commit made | most of a female overlay's textures, a third of an episode's | a list of a few hundred KB per overlay in staging |
-| E. Both seasons' first episodes side by side | about 5 minutes of the serial part | the two loose first episodes at once, 14.5 GB in place of 12.6 GB |
+| E. Both seasons' first episodes side by side | about 5 minutes of the serial part, 9 measured | the two loose first episodes at once, 14.5 GB in place of 12.6 GB |
 | F. Fewer tasks with more threads each | the memory and the staging of the tasks that go | lower: 4.7 GB of S2 staging for each task fewer |
 | G. One fold of `cooked.zip` per made overlay | the writes of two folds, 10 to 16 s of an S1 overlay on the disk with platters | none |
 | H. A female overlay over its episode in place of the season | half the female overlays' 26 GB and their making | a format change and a migration |
@@ -91,8 +91,9 @@ and H change the folds and the game folder's form.
 
 ## The plan
 
-A, B, C and D now, in that order, each with its proof. E, F, G and H go to the coordinator and the owner: E and G
-change `game update`'s order and steps, F the setup's Auto and its estimates, H the game folder's form.
+A, B, C and D first, in that order, each with its proof, then E once the balance of each season had landed in
+`game update`. F, G and H go to the coordinator and the owner: G changes `game update`'s steps, F the setup's Auto and
+its estimates, H the game folder's form.
 
 - The workers are isolates of one pool (`tools/mcsm/lib/src/work_pool.dart`). A job carries its file's name, a worker
   mounts the boot and the main menu's sets as the slicer does and converts, and the slicer takes the outputs in the
@@ -110,6 +111,10 @@ change `game update`'s order and steps, F the setup's Auto and its estimates, H 
 - A slice of `game update` lists its textures beside it in staging (`<slice>.textures.json`) with the commit, each
   texture's source SHA-1 and stem and its files' sizes and CRCs. A later slice of the same commit takes the textures
   of its season's first episode and, for a female overlay, of its episode, raw from their archives.
+- With more than one task, `game update` makes the two new seasons from their first episodes side by side, each in a
+  run of the tool of its own (`--new-season`) with half the processors. The balances keep their order and their
+  handshake: they start after the episodes' runs, S1's beside S2's runs and S2's last. The setup's space estimate holds
+  both loose stagings at once and its time estimate counts the longer first episode.
 
 ## Proof
 
@@ -117,6 +122,9 @@ change `game update`'s order and steps, F the setup's Auto and its estimates, H 
   (`tools/mcsm/tool/slice_same.dart`), the cooked cache included: 44,655 and 46,420 files, none differs.
 - A female overlay made with textures taken from its episode is compared with the same overlay sliced without them
   (`slice_same.dart --view`), for Ep101 and Ep202.
+- The first episodes made side by side are compared with the same made one after the other: each archive of the
+  seasons and of Ep101 and Ep201 holds the same entries with the same sizes, methods and CRCs, and the same
+  `metadata.yml` files.
 - The D1 reference stays as it is: the player reads the same files.
 
 ## Results
@@ -126,9 +134,11 @@ change `game update`'s order and steps, F the setup's Auto and its estimates, H 
 | Ep102 on the Mac, slice and cook | 311 s | 88 s |
 | Ep202 on the Mac, slice and cook | 953 s | 400 s |
 | Ep202 on the Mac, peak memory | 8.1 GB | 6.0 GB |
-| A first conversion on the workstation, 4 tasks, both seasons and Jesses | 106 min | 132 min |
+| Ep202 on the workstation, slice and cook, alone, load 3 to 8 | 1,516 s | 460 s |
+| A first conversion on the workstation, 4 tasks, both seasons and Jesses, before E | 106 min | 132 min |
 | Its S1 part, from the start to the last S1 overlay | 56 min | 48 min |
 | Its CPU time | | 429 min, 3.3 threads busy on average |
+| Both first episodes on the workstation, one after the other and side by side (E) | 1,536 s | 973 s |
 
 On the Mac, a disk without platters, an overlay takes a third to two fifths of its time before. The workstation's
 first conversion (`$MCSM_DATA/evidence/slicespeed/workstation/`) did not gain. Its staging and game folder are on the
@@ -139,20 +149,36 @@ the install's archives at random places, took 19 to 24 minutes each, where the r
 in about 19 minutes. A new season's first episode is staged as loose files on that disk: Ep201's slice took 710 s and
 its build and packing 242 s.
 
+The disk with platters does not explain the four S2 slices alone. Two A/B runs on the workstation, each with the
+install's archives dropped from the file cache first, read the archives once from start to end before the slice:
+Ep202 alone took 460 s without it and 471 s with it, and four S2 slices at once took 534 to 700 s without it and 539
+to 693 s with it. The S2 overlays' 19 to 24 minutes in the first conversion came from the other steps of the other
+tasks, cooks, folds and putting in place, and from other jobs on the same disk, which copied 54 GB at the time.
+Neither the read ahead nor a test of the disk's kind stayed in the tool.
+
+Side by side, the two first episodes took 973 s where one after the other they took 1,536 s: Ep101 330 s and Ep201
+918 s, with the disk busy from another agent's runs in both (load near 7). The peak of the folder stayed at 15.6 GB in
+both, as S1's staging is gone before S2's loose staging is at its largest.
+
 The textures that an overlay took from another of the same commit: 2,048 of Ep103's female overlay's 2,066, and of
 each female overlay between 93 % and 99.7 %. The disk's peak of the run's folder, its staging, its data and its game
 folder, was 56.5 GB for a game folder of 52.8 GB.
 
 ## Open
 
-- The workstation's disk with platters bounds a conversion there. The next steps for it are fewer readers of the
-  install at once, one fold of `cooked.zip` per made overlay (G) and a new season's first episode made packed in place
-  of loose, which `game update`'s build would take raw. The slicer's thread as the one reader of the textures and the
-  meshes cost Ep202's meshes 139 s in place of 45 s on the Mac. One fold changes the order of `schedule.json`'s lists
+- A first conversion on the workstation with E and the balances is not measured: its disk was busy with other agents'
+  runs. The single-episode A/B and the first episodes' A/B stand for it: E saves about 9 of the 132 minutes, so the
+  conversion beside other jobs is still slower than the 106 minutes of 2026-12-07 on a quiet disk. The setup's
+  `overlayMinutes`, its step parts and the log that its tests replay change with a first conversion of this tool on a
+  quiet disk.
+- The workstation's disk with platters bounds a conversion there while other work writes to it. The next steps for it
+  are one fold of `cooked.zip` per made overlay (G) and a new season's first episode made packed in place of loose,
+  which `game update`'s build would take raw. The slicer's thread as the one reader of the textures and the meshes
+  cost Ep202's meshes 139 s in place of 45 s on the Mac. One fold changes the order of `schedule.json`'s lists
   (Ep102's differs) and needs that order made independent of the folds first.
 - The last tasks of a conversion run alone with their share of the threads: Ep205's female overlay took 14 minutes
   with 4 of 16 threads while the rest of the machine idled. A task that starts when fewer run could take a larger
   share.
 - S2's shaders (80 s of Ep202 on the Mac), the glTF materials (26 s), the banks and the rigs stay on one thread.
-- E, F, G and H wait for the coordinator and the owner. The setup's minutes per overlay (`overlayMinutes`) stay the
-  figures of 2026-12-07 until a conversion on a disk without platters is measured.
+- F, G and H wait for the coordinator and the owner. F does not follow from the disk's reads, as the A/B above found
+  none to bound.

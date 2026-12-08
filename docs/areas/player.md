@@ -373,19 +373,23 @@ in the slicer's long synchronous steps. Every line of the tool goes to `logs/set
 Show Log opens in the system's viewer.
 
 The tool's `progress:` lines move each overlay through its four steps (`ToolProgress` in `setup_progress.dart`).
-`slicing` reads the game files, `cooking` converts the story and scenes, `cooking programs`, the cook's `progress:
-cook <slice> graphics <done>/<all>` before each scene and `cooking schedule` prepare the graphics, `putting in place`,
+`slicing` reads the game files, `cooking` converts the story and scenes, `cooking programs`, the cook's `progress: cook
+<slice> graphics <done>/<all>` before each scene and `cooking schedule` prepare the graphics, `putting in place`,
 `packing` and `taking the staged slice` save the overlay. A season's `putting in place` and `packing` belong to the
 first episode that makes it, and `<overlay>: made at <commit>` ends an overlay. A run of several overlays at once
 (`--jobs`, `runEach` in `game_jobs.dart`) forwards each child's `progress:` lines with the parent's count, such as
-`progress: 2/28 ep102 graphics 3/90`, its other lines as they are and its `game:` lines under its name, such as
-`ep102: up to date at <commit>`. Every overlay with a step line is in work until its `made at` line, and `<overlay>:
-the slice or its cook failed` stops it. Lines of a migration and the records cooked after the making move no made
-overlay. Each step's part of an overlay follows the measured times: slicing half of it, as it builds an S2 episode's
-shaders, the story a twentieth, the graphics two fifths and saving a twentieth. No step checks an overlay after it is
-made, and the panel lists no check. The tests read real runs of the tool in `test/app/setup/tool_lines/`: the owner's
-first conversion of 2026-12-07, the lines that `runEach` forwards from children that print a single run's lines, and
-a migration of S2 alone and several at once.
+`progress: 2/28 ep102 graphics 3/90`, its other lines as they are and its `game:` lines under its name, such as `ep102:
+up to date at <commit>`. Every overlay with a step line is in work until its `made at` line, and `<overlay>: the slice
+or its cook failed` stops it. Lines of a migration and the records cooked after the making move no made overlay. Each
+step's part of an overlay follows the times of the first conversion that the tests replay: slicing half of it, the story
+a twentieth, the graphics two fifths and saving a twentieth. With the slicer's workers the slicing took 56 to 78 % of an
+overlay, the story 2 to 5 %, the graphics 14 to 22 % and saving 4 to 19 % (a first conversion with 4 Parallel Tasks on
+the workstation, its disk busy with other work, [conversion
+speed](../superpowers/specs/2026-12-08-conversion-speed-design.md)). The parts and `overlayMinutes` change with a log of
+a first conversion of the new tool on a quiet disk, which the tests replay in place of the old one. No step checks an
+overlay after it is made, and the panel lists no check. The tests read real runs of the tool in
+`test/app/setup/tool_lines/`: the owner's first conversion of 2026-12-07, the lines that `runEach` forwards from
+children that print a single run's lines, and a migration of S2 alone and several at once.
 
 An episode's row stands for its own overlay and, with female Jesse, its female Jesse's overlay. Its value is the
 overlay in work with its percent, such as Converting 40 % or Male Jesse done, female 30 %, and Male Jesse done, female
@@ -428,13 +432,14 @@ check. It takes episodes only, such as `ep101,ep102`, and refuses another overla
 
 ### Space and time estimates
 
-Both estimates follow the order of `mcsm game update` (`setup_estimate.dart`, `runsOf`): each new season's first episode
-alone, then one run of the tool per episode, which makes the episode's overlay and then its female Jesse's, as many runs
-at once as Parallel Tasks gives, and each season's balance once its overlays are made. The figures come from a first
-conversion of both seasons for both Jesses with 4 Parallel Tasks on the workstation (a Ryzen 7 5800X of 16 threads, its
-log replayed in `test/app/setup/tool_lines/workstation_conversion.log`), from one S2 episode made alone there while its
-staging was measured every 2 seconds, and from balances of copies of that conversion on the workstation's hard disk,
-their size read every 3 seconds (`$MCSM_DATA/evidence/first-balance/`).
+Both estimates follow the order of `mcsm game update` (`setup_estimate.dart`, `runsOf`): the new seasons' first
+episodes, side by side with more than one Parallel Task and both loose stagings at once, then one run of the tool per
+episode, which makes the episode's overlay and then its female Jesse's, as many runs at once as Parallel Tasks gives,
+and each season's balance once its overlays are made. The figures come from a first conversion of both seasons for both
+Jesses with 4 Parallel Tasks on the workstation (a Ryzen 7 5800X of 16 threads, its log replayed in
+`test/app/setup/tool_lines/workstation_conversion.log`), from one S2 episode made alone there while its staging was
+measured every 2 seconds, and from balances of copies of that conversion on the workstation's hard disk, their size read
+every 3 seconds (`$MCSM_DATA/evidence/first-balance/`).
 
 | Figure | S1 | S2 | Source |
 |---|---|---|---|

@@ -435,7 +435,9 @@ season's install of the same places without the options and without the checks.
 - `mcsm game update [--check] [--into=archive|folder]` brings the folder up to date from the installs ("Finding the
   installs" above; the player's `game` step). A season without a folder is made from its first episode: that episode
   sliced and cooked into staging, then `build`, then the season and the episode packed unless `--into=folder`, which
-  makes the season playable. Its other episodes follow one by one as `remake` makes a missing episode, each female
+  makes the season playable. With more than one run at once (`--jobs`) the two new seasons are made side by side, each
+  in a run of the tool of its own (`--new-season`) with half the processors, and the setup counts both loose stagings
+  at once. A season's other episodes follow one by one as `remake` makes a missing episode, each female
   overlay right after its episode, each holding what differs from the season. A staged slice whose cook finished gets
   `<slice>.made.ok` beside it with its install, its arguments and its form. A make that stopped takes it without
   slicing it again. `--migrations-only` migrates and cooks the stale records and makes no season or episode, as the

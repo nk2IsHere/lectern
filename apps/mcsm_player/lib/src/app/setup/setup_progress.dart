@@ -10,10 +10,11 @@ List<String> plannedEpisodes(List<int> seasons) => [
       'ep$s${n.toString().padLeft(2, '0')}',
 ];
 
-/// The part of an overlay that each step starts at, from 0 to 1. Slicing
-/// an S2 episode builds its shaders and takes most of its time, 12 to 58
-/// minutes on the Mac beside 9 to 14 minutes of its cook
-/// [pipeline, "The game folder"].
+/// The part of an overlay that each step starts at, from 0 to 1, from the
+/// workstation's first conversion that the tests replay. With the slicer's
+/// workers the shares moved: the slicing took 56 to 78 % of an overlay, the
+/// story 2 to 5 %, the graphics 14 to 22 % and putting it in place 4 to 19 %
+/// [player, "The conversion"].
 const stepStart = {
   ConvertStep.read: 0.0,
   ConvertStep.story: 0.5,
