@@ -73,9 +73,9 @@ void main() {
 
   /// The stand-in tool. A run notes its start and end in the log with the
   /// season's mark at its start. A new season's run makes the season and its
-  /// first episode, S2's after [s2Delay] seconds. An episode's run makes the
+  /// first episode, S2's after [slowDelay] seconds. An episode's run makes the
   /// episode and its female overlay. A balance notes itself.
-  List<String> standIn({String s2Delay = '1.5', bool s1Fails = false}) {
+  List<String> standIn({String slowDelay = '1.5', bool firstFails = false}) {
     final script = File('${tmp.path}/tool.sh')
       ..writeAsStringSync('''
 game=$game; t=$templates; log=$log
@@ -102,8 +102,8 @@ echo "start \$run \$mark" >> \$log
 echo "progress: 0/1 \$run slicing"
 make() { mkdir -p \$game; cp -Rp \$t/\$1 \$game/; }
 if [ -z "\$name" ]; then
-  [ "\$season" = s2 ] && sleep $s2Delay || sleep 0.1
-  ${s1Fails ? 'if [ "\$season" = s1 ]; then echo "end s1" >> \$log; exit 1; fi' : ''}
+  [ "\$season" = s2 ] && sleep $slowDelay || sleep 0.1
+  ${firstFails ? 'if [ "\$season" = s1 ]; then echo "end s1" >> \$log; exit 1; fi' : ''}
   make \$season
   [ "\$season" = s1 ] && make ep101 || make ep201
 else
@@ -146,37 +146,37 @@ echo "end \$run" >> \$log
     expect(runs.where((l) => l.startsWith('season ')), isEmpty);
     // The first episodes go first.
     expect(runs.take(2).toSet(), {'start s1 0', 'start s2 0'}, reason: out);
-    final s1Runs = [
+    final laterOne = [
       for (final s in gameSlices)
         if (s.season == 's1' && s.name != 'ep101') s.name,
       'ep101_female',
     ];
-    final s2Runs = [
+    final laterTwo = [
       for (final s in gameSlices)
         if (s.season == 's2' && s.name != 'ep201') s.name,
       'ep201_female',
     ];
-    for (final n in s1Runs) {
+    for (final n in laterOne) {
       // After S1 is made and marked, and S2's first episode does not hold
       // it back.
       expect(at('start $n'), greaterThan(at('end s1')), reason: n);
       expect(runs[at('start $n')], 'start $n 1', reason: n);
     }
     expect(at('start ep102'), lessThan(at('end s2')), reason: runs.join('\n'));
-    for (final n in s2Runs) {
+    for (final n in laterTwo) {
       expect(at('start $n'), greaterThan(at('end s2')), reason: n);
     }
     // S1's balance comes beside S2's runs, once S1's runs ended.
-    final s1Ends = [for (final n in s1Runs) at('end $n')];
+    final endsOne = [for (final n in laterOne) at('end $n')];
     expect(
       at('balance s1'),
-      greaterThan(s1Ends.reduce((a, b) => a > b ? a : b)),
+      greaterThan(endsOne.reduce((a, b) => a > b ? a : b)),
     );
     expect(at('balance s1'), lessThan(at('end s2')), reason: runs.join('\n'));
-    final s2Ends = [for (final n in s2Runs) at('end $n')];
+    final endsTwo = [for (final n in laterTwo) at('end $n')];
     expect(
       at('balance s2'),
-      greaterThan(s2Ends.reduce((a, b) => a > b ? a : b)),
+      greaterThan(endsTwo.reduce((a, b) => a > b ? a : b)),
     );
     // At most four runs at once.
     var running = 0, most = 0;
@@ -191,7 +191,9 @@ echo "end \$run" >> \$log
 
   test('a new season whose first episode fails makes none of its runs, and '
       "the other season's go on", () async {
-    final (code, out) = await update(standIn(s2Delay: '0.2', s1Fails: true));
+    final (code, out) = await update(
+      standIn(slowDelay: '0.2', firstFails: true),
+    );
     expect(code, 1);
     final runs = lines();
     expect(runs.where((l) => l.startsWith('start ep1')), isEmpty);

@@ -38,18 +38,16 @@ List<String> selfCommand() {
 }
 
 /// Runs this tool with [argsOf] of each of [names] in a process of its own,
-/// at most [jobs] at once, and returns the names whose process failed. A
-/// free process slot takes the first name in [names] whose run can start. A
-/// name that [after] maps to another name of [names] starts once that run
-/// ended well, and fails without a process when that run failed. A child's
-/// `progress:` lines go to [progress] without its own count, its `game:`
-/// lines to [out] under its name and its other lines to [out] as they are.
-/// Each child gets `--stop-with-stdin` from the caller's arguments and ends
-/// when this process ends, as its standard input closes then.
-/// [environment] is added to each child's, or [environmentOf] the name's
-/// own. [onEnd] gets each name with whether its run succeeded, as it ends
-/// and before a run that waits for it starts. [command] replaces the tool's
-/// own command line in tests.
+/// at most [jobs] at once, and returns the names whose run failed. A free
+/// slot takes the first name whose run can start: a name that [after] maps
+/// to another of [names] waits until that run ended well and fails without
+/// a process when it failed. A child's `progress:` lines go to [progress]
+/// without its count, its `game:` lines to [out] under its name and its
+/// other lines to [out]. Each child gets `--stop-with-stdin` from the
+/// caller and ends when its standard input closes with this process.
+/// [environment], or the name's own [environmentOf], is added to a child's.
+/// [onEnd] gets each name with whether its run succeeded, before a run that
+/// waits for it starts. [command] replaces this tool's command in tests.
 Future<Set<String>> runEach(
   List<String> names,
   List<String> Function(String name) argsOf, {
