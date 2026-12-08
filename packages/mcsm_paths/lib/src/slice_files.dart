@@ -155,6 +155,27 @@ final class SliceOverlays {
     }
   }
 
+  // alloc-cold: once per read of the declarations.
+  /// The mods of the game folder [game] by name and folder, in the order in
+  /// which their files apply, the first winning: by `order:` from the
+  /// highest, then by name. A mod is an overlay that the tools did not make,
+  /// with no boot of its own and no `format:`, and that is not turned off.
+  static List<(String, String)> modsOf(String game) {
+    game = slashed(game);
+    if (!Directory(game).existsSync()) return const [];
+    final mods = <(int, String, String)>[];
+    for (final (name, dir) in _candidates(game)) {
+      if (playable(dir)) continue;
+      final m = _yaml('$dir/$metadataFile');
+      if (m == null || m['enabled'] == false || m['format'] != null) continue;
+      mods.add(((m['order'] as num?)?.toInt() ?? 0, name, dir));
+    }
+    mods.sort(
+      (a, b) => a.$1 != b.$1 ? b.$1.compareTo(a.$1) : a.$2.compareTo(b.$2),
+    );
+    return [for (final m in mods) (m.$2, m.$3)];
+  }
+
   // alloc-cold: once, when the About page reads the game folder.
   /// The overlays of the game folder [game] as the About page lists them:
   /// each one's name, whether a pointer names it (a mod of the repository),

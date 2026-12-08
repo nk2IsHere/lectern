@@ -20,9 +20,14 @@ import 'src/release.dart';
 import 'src/slashed.dart';
 import 'src/slice_files.dart';
 
+export 'src/declaration_files.dart'
+    show DeclarationSubject, FieldForm, declarationSubjects;
+export 'src/declarations.dart';
+export 'src/declared.dart';
 export 'src/game_file.dart';
 export 'src/game_format.dart';
 export 'src/list_slashed.dart';
+export 'src/name_patterns.dart';
 export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
 export 'src/player_settings.dart';
