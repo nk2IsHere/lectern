@@ -2,6 +2,7 @@
 library;
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations, gameFormat;
@@ -11,6 +12,7 @@ import 'package:mcsm_tool/src/game/game_declared.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_season_balance.dart';
 import 'package:mcsm_tool/src/game/game_update.dart' show cookedNames;
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 /// The runs of a first conversion of both seasons with several runs at
@@ -36,7 +38,7 @@ void main() {
       File('$installs/$season/$exe').writeAsBytesSync(const [0x4D, 0x5A]);
       File(
         '$installs/$season/Archives/${prefix}pc_Boot_data.ttarch2',
-      ).writeAsBytesSync([0]);
+      ).writeAsBytesSync(wrapNctt(buildTta4({'a.txt': Uint8List(1)})));
     }
     // Each overlay as a run makes it, its cooked records newer than its
     // files.

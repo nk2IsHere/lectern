@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -8,6 +9,7 @@ import 'package:mcsm_tool/src/game/game_declared.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_season_balance.dart';
 import 'package:mcsm_tool/src/game/game_update.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 /// `mcsm game update` over a synthetic game folder of S1 and a checkout
@@ -54,7 +56,7 @@ void main() {
     File('$installs/s1/GameApp.exe').writeAsBytesSync(const [0x4D, 0x5A]);
     File(
       '$installs/s1/Archives/MCSM_pc_Boot_data.ttarch2',
-    ).writeAsBytesSync([0]);
+    ).writeAsBytesSync(wrapNctt(buildTta4({'a.txt': Uint8List(1)})));
     await git(['init', '-q']);
     commits.clear();
     await commit('tools/mcsm/lib/src/slice/a.dart', '1');
