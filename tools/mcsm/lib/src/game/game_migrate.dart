@@ -139,7 +139,7 @@ void writeMigrationState(
       metal: metalOf(meta),
     ),
   );
-  made.renameSync(f.path);
+  replaceFile(made.path, f.path);
 }
 
 /// The counts of a run of the migrations. [done] overlays reached the

@@ -232,8 +232,8 @@ int placeRebased(
     SliceOverlays.pointers = had;
     SliceOverlays.forget(next);
   }
-  if (Directory(target).existsSync()) Directory(target).renameSync(old);
-  Directory(next).renameSync(target);
+  if (Directory(target).existsSync()) renameFolder(target, old);
+  renameFolder(next, target);
   if (Directory(old).existsSync()) Directory(old).deleteSync(recursive: true);
   for (final d in [target, next, old, src]) {
     SliceOverlays.forget(d);
@@ -273,7 +273,7 @@ List<String> recoverSwaps(String game, {Set<String>? only}) {
         end == '.old' ||
         File('${dir.path}/${SliceOverlays.metadataFile}').existsSync();
     if (!Directory(target).existsSync() && whole) {
-      dir.renameSync(target);
+      renameFolder(dir.path, target);
       out.add(name);
     } else {
       dir.deleteSync(recursive: true);

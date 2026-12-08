@@ -160,11 +160,11 @@ void _copyOverlay(String src, String game, String name) {
   }
   final target = '$game/$name';
   if (Directory(target).existsSync()) {
-    Directory(target).renameSync('$target.old');
-    Directory(part).renameSync(target);
+    renameFolder(target, '$target.old');
+    renameFolder(part, target);
     Directory('$target.old').deleteSync(recursive: true);
   } else {
-    Directory(part).renameSync(target);
+    renameFolder(part, target);
   }
   SliceOverlays.forget(target);
 }

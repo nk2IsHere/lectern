@@ -4,6 +4,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'replace_file.dart';
+
 /// The data folder of a player outside a checkout on [os] (`macos`,
 /// `windows`, `linux`) with [environment]: `~/Library/Application
 /// Support/Lectern` on macOS, `%LOCALAPPDATA%/Lectern` on Windows and
@@ -47,5 +49,5 @@ void writePlayerSettings(String path, Map<String, Object?> changes) {
   final f = File(path)..parent.createSync(recursive: true);
   final tmp = File('$path.tmp')
     ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(s));
-  tmp.renameSync(f.path);
+  replaceFile(tmp.path, f.path);
 }

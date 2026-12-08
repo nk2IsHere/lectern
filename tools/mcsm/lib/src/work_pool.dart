@@ -9,6 +9,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show SliceOverlays;
 import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:telltale/telltale.dart' show TelltaleFormatError;
 
@@ -261,6 +262,9 @@ void _worker((SendPort, SendPort, Object?, Map<String, PoolWork>) start) {
   jobs.listen((message) {
     if (message == 'close') {
       context._close();
+      // The archives that the worker's reads opened stay open in the
+      // process until closed, and Windows does not replace or move them.
+      SliceOverlays.forgetAll();
       jobs.close();
       back.send('closed');
       return;

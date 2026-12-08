@@ -380,5 +380,5 @@ void rewriteMetadata(
         metal: metal ?? metalOf(meta),
       ),
     );
-  made.renameSync(f.path);
+  replaceFile(made.path, f.path);
 }

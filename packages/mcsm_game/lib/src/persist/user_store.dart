@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show replaceFile;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../api/saveload.dart';
@@ -201,7 +202,7 @@ class UserStore {
     final f = File(path)..parent.createSync(recursive: true);
     final tmp = File('$path.tmp')
       ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(json));
-    tmp.renameSync(f.path);
+    replaceFile(tmp.path, f.path);
   }
 
   static PropSet _set(GameSession s, String name, Map json) {

@@ -372,7 +372,7 @@ Future<void> _place(List<(GameFile, String)> files) async {
           final made = '$to$_part';
           if (File(made).existsSync()) File(made).deleteSync();
           placeGameFile(from, made);
-          File(made).renameSync(to);
+          replaceFile(made, to);
         }
       }),
   ]);

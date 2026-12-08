@@ -50,8 +50,7 @@ int ktx2Images(String dir, List<String> order) {
     final at = File('$dir/$rel$_part')
       ..parent.createSync(recursive: true)
       ..writeAsBytesSync(bytes);
-    if (File('$dir/$rel').existsSync()) File('$dir/$rel').deleteSync();
-    at.renameSync('$dir/$rel');
+    replaceFile(at.path, '$dir/$rel');
     written++;
   }
 

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:mcsm_game/mcsm_game.dart' show UserStore;
+import 'package:mcsm_paths/mcsm_paths.dart' show replaceFile;
 
 import '../platform/viewport.dart';
 import '../realtime/frame_log.dart';
@@ -85,7 +86,7 @@ Future<void> writePreview(ui.Image image, String path) async {
   await tmp.writeAsBytes(
     png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
   );
-  await tmp.rename(path);
+  replaceFile(tmp.path, path);
 }
 
 /// Picks the sample of a picture over time that a preview shows. The pick is

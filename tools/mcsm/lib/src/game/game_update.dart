@@ -205,7 +205,7 @@ void cookRecords(String episode, Iterable<String> which) {
     final made = File('$episode/cooked/$k.json.$pid.new')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(encoder.convert(v));
-    made.renameSync('$episode/cooked/$k.json');
+    replaceFile(made.path, '$episode/cooked/$k.json');
   }
   if (PackedLayer.packedAt(episode)) foldCook(episode, const {});
 }

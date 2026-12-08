@@ -138,7 +138,7 @@ void writeBaseRecord(String dir) {
   final made = File('$dir/$baseRecordFile.$pid.new')
     ..parent.createSync(recursive: true)
     ..writeAsStringSync(text);
-  made.renameSync('$dir/$baseRecordFile');
+  replaceFile(made.path, '$dir/$baseRecordFile');
   SliceOverlays.forget(dir);
   rewriteMetadata(dir, base: ids, metal: metalRecord(dir));
   // A season's records hold the id that this one gives it.

@@ -88,7 +88,7 @@ Future<({int libraries, int refused})> addMetalLibraries(
       final out = File('$dir/${e.rel}.$pid.new')
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(z);
-      out.renameSync('$dir/${e.rel}');
+      replaceFile(out.path, '$dir/${e.rel}');
       replaced.add(e.rel);
     }
   } finally {

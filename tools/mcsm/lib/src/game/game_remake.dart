@@ -266,8 +266,8 @@ Future<void> mergeEpisode(
   );
   // Its records go in before it does. A stop after the swap leaves it right.
   writeBaseRecord(next);
-  Directory(episode).renameSync(old);
-  Directory(next).renameSync(episode);
+  renameFolder(episode, old);
+  renameFolder(next, episode);
   Directory(old).deleteSync(recursive: true);
   SliceOverlays.forget(episode);
   // Its cooked records, from the episode as it now stands.
