@@ -26,6 +26,7 @@ export 'src/settings/settings_hints.dart';
 export 'src/settings/settings_panel.dart';
 export 'src/settings/settings_rows.dart';
 export 'src/settings/settings_screen.dart';
+export 'src/theme/texture_image.dart';
 export 'src/theme/ui_assets.dart';
 export 'src/theme/ui_focus.dart';
 export 'src/theme/ui_scroll.dart';

@@ -1,7 +1,7 @@
 // The S2 season's UI assets as the slicer converted them, read at run time
 // from the season's overlay in the game folder. Textures are
-// `textures/<name>.png`, bitmap fonts `fonts/<name>.json` with one PNG per
-// page in `fonts/<name>/`.
+// `textures/<name>.ktx2`, a mod's own art `textures/<name>.png`, and bitmap
+// fonts `fonts/<name>.json` with their pages as `textures/<name>_page<i>.ktx2`.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,6 +11,8 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import 'package:mcsm_look/mcsm_look.dart' show TextFont;
 import 'package:mcsm_paths/mcsm_paths.dart';
+
+import 'texture_image.dart';
 
 /// A bitmap font of the game and its page textures.
 final class UiFont {
@@ -95,8 +97,8 @@ final class UiAssets {
     return a;
   }
 
-  /// The texture [name] (its stem, `.d3dtx` or `.png` allowed) when loaded,
-  /// or the picture that [swap] gives in its place.
+  /// The texture [name] (its stem, `.d3dtx`, `.ktx2` or `.png` allowed) when
+  /// loaded, or the picture that [swap] gives in its place.
   ui.Image? image(String name) {
     final stem = _stem(name);
     final i = _images[stem];
@@ -124,8 +126,8 @@ final class UiAssets {
     _reads.start();
     return _loading[stem] =
         _decodeFirst([
-          ?overlayGameFile(dir, 'textures/$stem.png'),
-          for (final f in fallbacks) ?overlayGameFile(f, 'textures/$stem.png'),
+          ?overlayTextureFile(dir, stem),
+          for (final f in fallbacks) ?overlayTextureFile(f, stem),
         ]).then((i) {
           if (i != null) _images[stem] = i;
           _reads.end();
@@ -139,7 +141,7 @@ final class UiAssets {
 
   static Future<ui.Image?> _decodeFirst(List<GameFile> files) async {
     for (final f in files) {
-      if (await _decode(f) case final i?) return i;
+      if (await decodeTextureImage(f) case final i?) return i;
     }
     return null;
   }
@@ -163,8 +165,8 @@ final class UiAssets {
       final json = jsonDecode(file.readAsString()) as Map<String, Object?>;
       final pages = <ui.Image>[];
       for (var p = 0; p < ((json['pages'] as num?)?.toInt() ?? 1); p++) {
-        final png = overlayGameFile(dir, 'fonts/$name/$p.png');
-        final page = png == null ? null : await _decode(png);
+        final file = overlayGameFile(dir, texturePath('${name}_page$p'));
+        final page = file == null ? null : await decodeTextureImage(file);
         if (page == null) return;
         pages.add(page);
       }
@@ -180,23 +182,12 @@ final class UiAssets {
 
   static String _stem(String name) {
     var s = name;
-    for (final ext in const ['.d3dtx', '.png', '.font', '.json']) {
+    for (final ext in const ['.d3dtx', '.ktx2', '.png', '.font', '.json']) {
       if (s.toLowerCase().endsWith(ext)) {
         s = s.substring(0, s.length - ext.length);
       }
     }
     return s;
-  }
-
-  static Future<ui.Image?> _decode(GameFile f) async {
-    try {
-      final codec = await ui.instantiateImageCodec(await f.bytesAsync());
-      final frame = await codec.getNextFrame();
-      codec.dispose();
-      return frame.image;
-    } on Exception {
-      return null;
-    }
   }
 }
 

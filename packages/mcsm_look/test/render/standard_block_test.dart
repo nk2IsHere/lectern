@@ -63,7 +63,7 @@ LookMaterial _material(Map<String, Object?> own, {Map<String, Object?>? m}) =>
           {'source': 0},
         ],
         'images': [
-          {'uri': '../textures/base.png'},
+          {'uri': '../textures/base.ktx2'},
         ],
       },
     )!;

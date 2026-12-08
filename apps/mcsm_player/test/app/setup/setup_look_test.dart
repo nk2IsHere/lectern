@@ -21,10 +21,17 @@ void main() {
 
   test("the look's season comes from its ui.json", () {
     expect(setupLookSeason(tmp.path), isNull);
-    File('${tmp.path}/ui.json').writeAsStringSync('{"season": "s2"}');
+    File(
+      '${tmp.path}/ui.json',
+    ).writeAsStringSync('{"season": "s2", "textures": "ktx2"}');
     expect(setupLookSeason(tmp.path), 2);
-    File('${tmp.path}/ui.json').writeAsStringSync('{"season": "s1"}');
+    File(
+      '${tmp.path}/ui.json',
+    ).writeAsStringSync('{"season": "s1", "textures": "ktx2"}');
     expect(setupLookSeason(tmp.path), 1);
+    // A look of an older player holds its textures as PNGs.
+    File('${tmp.path}/ui.json').writeAsStringSync('{"season": "s1"}');
+    expect(setupLookSeason(tmp.path), isNull);
     File('${tmp.path}/ui.json').writeAsStringSync('{');
     expect(setupLookSeason(tmp.path), isNull);
   });
@@ -55,7 +62,7 @@ void main() {
           'echo "\$@" >> ${log.path}\n'
           'out=\$(echo "\$@" | sed -n "s/.*--out=\\([^ ]*\\).*/\\1/p")\n'
           'mkdir -p "\$out"\n'
-          'printf \'{"season": "s%s", "from": "%s"}\' '
+          'printf \'{"season": "s%s", "from": "%s", "textures": "ktx2"}\' '
           '"\$(echo "\$3" | tail -c 2)" "\$3" > "\$out/ui.json"\n',
         );
       await Process.run('chmod', ['+x', tool.path]);
@@ -63,14 +70,20 @@ void main() {
       final s2 = _report('/games/s2', GameProfile.s2, CheckState.passed);
       expect(await makeSetupLook(s2, dir: out, tool: tool.path), isNull);
       expect(await makeSetupLook(s2, dir: out, tool: tool.path), isNull);
+      // A look that an older player made holds PNGs and is made again.
+      File(
+        '$out/ui.json',
+      ).writeAsStringSync('{"season": "s2", "from": "/games/s2"}');
+      expect(await makeSetupLook(s2, dir: out, tool: tool.path), isNull);
       final s1 = _report('/games/s1', GameProfile.s1, CheckState.passed);
       expect(await makeSetupLook(s1, dir: out, tool: tool.path), isNull);
       final runs = log.readAsLinesSync();
-      expect(runs, hasLength(2));
+      expect(runs, hasLength(3));
       expect(runs[0], startsWith('setup ui /games/s2 --out=$out --textures='));
       expect(runs[0], contains(setupBackdrop));
+      expect(runs[1], runs[0]);
       expect(
-        runs[1],
+        runs[2],
         'setup ui /games/s1 --out=$out --fonts=${seasonOneFonts.join(',')} '
         '--audio',
       );
@@ -93,7 +106,9 @@ void main() {
 
   test("the setup's sounds go once the game folder holds their season", () {
     final ui = Directory('${tmp.path}/ui/audio')..createSync(recursive: true);
-    File('${tmp.path}/ui/ui.json').writeAsStringSync('{"season": "s2"}');
+    File(
+      '${tmp.path}/ui/ui.json',
+    ).writeAsStringSync('{"season": "s2", "textures": "ktx2"}');
     final game = '${tmp.path}/game';
     expect(pruneSetupSounds(dir: '${tmp.path}/ui', game: game), isFalse);
     File('$game/s1/metadata.yml').createSync(recursive: true);

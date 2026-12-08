@@ -87,7 +87,7 @@ class SpriteDef {
     final file = tex == null || tex.isEmpty ? null : tex.first['file'];
     final size = (r['mSpriteSize'] as List?) ?? const [1, 1];
     return SpriteDef(
-      texture: file is String ? _png(file) : null,
+      texture: file is String ? _stem(file) : null,
       columns: (r['mTextureX'] as num? ?? 1).toInt(),
       rows: (r['mTextureY'] as num? ?? 1).toInt(),
       size: ((size[0] as num).toDouble(), (size[1] as num).toDouble()),
@@ -109,15 +109,15 @@ class SpriteDef {
     );
   }
 
-  /// The slice's PNG for the atlas (null: none).
+  /// The stem of the atlas's texture, or null without one.
   final String? texture;
   final int columns, rows;
   final (double, double) size;
   final int blendMode;
   final List<SpriteAnimation> animations;
 
-  static String _png(String d3dtx) {
+  static String _stem(String d3dtx) {
     final dot = d3dtx.lastIndexOf('.');
-    return '${dot < 0 ? d3dtx : d3dtx.substring(0, dot)}.png';
+    return dot < 0 ? d3dtx : d3dtx.substring(0, dot);
   }
 }

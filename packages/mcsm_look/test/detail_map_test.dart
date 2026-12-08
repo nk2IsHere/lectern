@@ -118,7 +118,7 @@ void main() {
           'name': 'obj_swordDiamond.d3dmesh#0',
           'extras': {
             'telltale': {'mAlphaMode': 0, 'mFlags': 448},
-            'textures': {'detail': '../textures/fx_enchantedWarp_detail.png'},
+            'textures': {'detail': '../textures/fx_enchantedWarp_detail.ktx2'},
           },
         },
       ],
@@ -148,7 +148,7 @@ void main() {
         glb(uvSets: {'uv0': 0, 'detail': 1}),
       );
       final tt = TtMaterial.readGlb(p).values.single;
-      expect(tt.detail, endsWith('textures/fx_enchantedWarp_detail.png'));
+      expect(tt.detail, endsWith('textures/fx_enchantedWarp_detail.ktx2'));
       expect(tt.detailTexture, 'fx_enchantedWarp_detail.d3dtx');
       expect(tt.detailUvSet, 1);
       expect(tt.unsupported, isEmpty);

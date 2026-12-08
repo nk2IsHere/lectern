@@ -74,7 +74,7 @@ void main() {
               {'source': 0},
             ],
             'images': [
-              {'uri': '../textures/box_tex.png'},
+              {'uri': '../textures/box_tex.ktx2'},
             ],
           }),
         );

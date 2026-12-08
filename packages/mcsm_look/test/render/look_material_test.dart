@@ -6,8 +6,8 @@ import 'package:test/test.dart';
 
 Map<String, Object?> doc() => {
   'images': [
-    {'uri': '../textures/obj_wood.png'},
-    {'uri': '../textures/obj_wood_n.png'},
+    {'uri': '../textures/obj_wood.ktx2'},
+    {'uri': '../textures/obj_wood_n.ktx2'},
   ],
   'textures': [
     {'sampler': 0, 'source': 0},

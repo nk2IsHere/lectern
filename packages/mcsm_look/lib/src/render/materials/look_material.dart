@@ -194,7 +194,7 @@ final class LookMaterial {
 }
 
 /// One texture field of a material. It holds the texture's file stem, as
-/// `textures/<stem>.png` has it, its UV set, its `KHR_texture_transform`,
+/// `textures/<stem>.ktx2` has it, its UV set, its `KHR_texture_transform`,
 /// the channels it reads in place of red, green and blue and the UV
 /// transform that an agent moves.
 /// The field [field] of a material whose input holds no texture,
@@ -351,7 +351,7 @@ final class _Doc {
   }
 }
 
-/// `../textures/<stem>.png` as `<stem>`.
+/// `../textures/<stem>.ktx2` as `<stem>`.
 String _stemOf(String uri) {
   final slash = uri.lastIndexOf('/');
   final dot = uri.lastIndexOf('.');

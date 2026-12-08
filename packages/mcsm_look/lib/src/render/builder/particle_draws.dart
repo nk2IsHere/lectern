@@ -437,8 +437,7 @@ Map<String, (TextureRef, SamplerState?)> _textures(
   List<List<int>> records,
 ) {
   final out = <String, (TextureRef, SamplerState?)>{...meshEngineTextures(f)};
-  if (e.sprite?.texture case final png?) {
-    final stem = png.substring(0, png.length - '.png'.length);
+  if (e.sprite?.texture case final stem?) {
     final info = f.builder.assets.texture(stem);
     out['Sampler_sDiffuseMap'] = (
       FileTexture(stem, srgb: info?.srgb ?? false),

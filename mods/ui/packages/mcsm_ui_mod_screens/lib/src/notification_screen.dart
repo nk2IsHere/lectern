@@ -16,7 +16,7 @@ const _barHeight = 78.0, _iconAt = 52.0, _iconSize = 67.0;
 const _textIn = 57.0, _textEnd = 33.0, _barMax = 1110.0;
 const _moveAt = (x: 960 - 8.2 * uiUnit, y: 540 - 3.95 * uiUnit);
 
-/// The bar, the drawn part of `ui_notification_background.png` (128 texels
+/// The bar, the drawn part of `ui_notification_background` (128 texels
 /// square), its notched corners kept.
 const _bar = UiSlice(
   'ui_notification_background',

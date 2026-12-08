@@ -449,15 +449,15 @@ String _stem(String path) {
 }
 
 // alloc-cold: a GLB's texture description, read once with its material.
-/// The description of the texture whose PNG is at [png] beside the mesh
+/// The description of the texture whose image is at [path] beside the mesh
 /// [glb], as the overlay that holds the mesh reads it through the overlays
 /// beneath (sliceTextureInfo). A season may hold the texture of an episode's
-/// mesh. Null when the PNG is not one of the overlay's textures.
-Map<String, Object?>? _textureInfo(GameFile glb, String png) {
+/// mesh. Null when the image is not one of the overlay's textures.
+Map<String, Object?>? _textureInfo(GameFile glb, String path) {
   final overlay = File(File(glb.diskPath).parent.path).parent.path;
   final at = '$overlay/textures/';
-  if (!png.startsWith(at) || !png.endsWith('.png')) return null;
-  return sliceTextureInfo(overlay, png.substring(at.length, png.length - 4));
+  if (!path.startsWith(at) || !path.endsWith('.ktx2')) return null;
+  return sliceTextureInfo(overlay, path.substring(at.length, path.length - 5));
 }
 
 /// [rel] against [dir], with `..` collapsed.

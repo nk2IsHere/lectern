@@ -1,7 +1,7 @@
 // The meshes and textures that the play screens draw, read at run time from
 // season overlays of the game folder as the slicer converted them: meshes as
 // `meshes/<name>.glb` (or a skinned one as `rigs/<name>.glb`), textures as
-// `textures/<name>.png`.
+// `textures/<name>.ktx2`.
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -97,7 +97,7 @@ final class PlayAssets {
   static String _stem(String name) {
     var s = name.split('/').last;
     final lower = s.toLowerCase();
-    for (final ext in const ['.d3dmesh', '.glb', '.d3dtx', '.png']) {
+    for (final ext in const ['.d3dmesh', '.glb', '.d3dtx', '.ktx2', '.png']) {
       if (lower.endsWith(ext)) {
         s = s.substring(0, s.length - ext.length);
         break;
@@ -136,18 +136,8 @@ final class PlayAssets {
   }
 
   Future<void> _readImage(String stem) async {
-    final f = _find('textures/$stem.png');
-    ui.Image? image;
-    if (f != null) {
-      try {
-        final codec = await ui.instantiateImageCodec(await f.bytesAsync());
-        image = (await codec.getNextFrame()).image;
-        codec.dispose();
-      } on Exception {
-        image = null;
-      }
-    }
-    _images[stem] = image;
+    final f = _find(texturePath(stem));
+    _images[stem] = f == null ? null : await decodeTextureImage(f);
     changed.value++;
   }
 

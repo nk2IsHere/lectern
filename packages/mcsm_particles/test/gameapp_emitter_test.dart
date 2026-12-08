@@ -71,7 +71,7 @@ ParticleCurves _curves({int n = 1, double end = 1}) => ParticleCurves([
 ]);
 
 const _flame = SpriteDef(
-  texture: 'fx_mcFlameTorch.png',
+  texture: 'fx_mcFlameTorch',
   columns: 1,
   rows: 1,
   size: (1, 1),
@@ -80,7 +80,7 @@ const _flame = SpriteDef(
 );
 
 const _smokeSprite = SpriteDef(
-  texture: 'fx_mcSmoke.png',
+  texture: 'fx_mcSmoke',
   columns: 8,
   rows: 1,
   size: (1, 1),

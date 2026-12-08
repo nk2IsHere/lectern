@@ -30,6 +30,7 @@ export 'src/read_text.dart';
 export 'src/release.dart';
 export 'src/slashed.dart';
 export 'src/slice_files.dart';
+export 'src/texture_files.dart';
 
 /// The data root, in the form of [slashed].
 String mcsmData() => _cached ??= slashed(resolveMcsmData());

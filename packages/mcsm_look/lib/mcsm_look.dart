@@ -26,7 +26,6 @@ export 'src/post/depth_of_field.dart';
 export 'src/post/glow.dart';
 export 'src/post/post_color.dart';
 export 'src/post/post_keys.dart';
-export 'src/post/rgba_png.dart';
 export 'src/render/buffers/buffer_members.dart';
 export 'src/render/buffers/camera_buffer.dart';
 export 'src/render/buffers/draw_buffers.dart';

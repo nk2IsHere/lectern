@@ -35,15 +35,15 @@ const seasonOneFonts = [
 ];
 
 /// The season whose files the setup's look in [dir] holds, or null when
-/// it holds none.
+/// it holds none or holds them in the PNGs of an older player.
 int? setupLookSeason([String? dir]) {
   try {
     final json = jsonDecode(
       File('${dir ?? setupUiDir()}/ui.json').readAsStringSync(),
     );
     return switch (json) {
-      {'season': 's2'} => 2,
-      {'season': 's1'} => 1,
+      {'season': 's2', 'textures': _setupTextures} => 2,
+      {'season': 's1', 'textures': _setupTextures} => 1,
       _ => null,
     };
   } on FileSystemException {
@@ -136,10 +136,16 @@ MenuAudio? setupLookAudio({
   );
 }
 
+/// The form of the textures of a setup's look that this player reads, as
+/// its `ui.json` records it.
+const _setupTextures = 'ktx2';
+
 String? _madeFrom(String dir) {
   try {
-    final json = jsonDecode(File('$dir/ui.json').readAsStringSync());
-    return json is Map ? json['from'] as String? : null;
+    return switch (jsonDecode(File('$dir/ui.json').readAsStringSync())) {
+      {'from': final String from, 'textures': _setupTextures} => from,
+      _ => null,
+    };
   } on Object {
     return null;
   }

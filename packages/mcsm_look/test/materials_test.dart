@@ -85,7 +85,7 @@ void main() {
       'diffuse texture name from the texture file', () {
     final m = read({
       'images': [
-        {'uri': '../textures/wall.png'},
+        {'uri': '../textures/wall.ktx2'},
       ],
       'textures': [
         {'source': 0},
@@ -93,7 +93,7 @@ void main() {
       'materials': [
         material(
           'm.d3dmesh#0',
-          textures: {'lightmap': '../textures/lm.png'},
+          textures: {'lightmap': '../textures/lm.ktx2'},
           baseColorImage: 0,
         ),
         material('m.d3dmesh#1', alphaMode: 3),
@@ -134,7 +134,7 @@ void main() {
     expect(lm.family, Family.lightmapped);
     expect(lm.lightmapScale, closeTo(1.6, 1e-9));
     expect(lm.lightmapUvSet, 1);
-    expect(lm.lightmap, endsWith('textures/lm.png'));
+    expect(lm.lightmap, endsWith('textures/lm.ktx2'));
     expect(lm.diffuseTexture, 'Wall_A.d3dtx');
     // The file the slice converted (ui_inventory_icon.d3dtx stores the
     // internal name ui_useIcon; Inventory.lua overrides it by the file's).
@@ -176,7 +176,7 @@ void main() {
             'materials': [
               material(
                 'm.d3dmesh#0',
-                textures: {'lightmap': '../textures/lm.png'},
+                textures: {'lightmap': '../textures/lm.ktx2'},
               ),
             ],
             'meshes': [
@@ -248,7 +248,7 @@ void main() {
     });
     final m = read({
       'images': [
-        {'uri': '../textures/opaque.png'},
+        {'uri': '../textures/opaque.ktx2'},
       ],
       'textures': [
         {'source': 0},
@@ -330,13 +330,13 @@ void main() {
           'w.d3dmesh#0',
           alphaMode: 1,
           textures: {
-            'normal': '../textures/nm.png',
-            'environment': '../textures/env.png',
+            'normal': '../textures/nm.ktx2',
+            'environment': '../textures/env.ktx2',
           },
         ),
         material(
           'g.d3dmesh#0',
-          textures: {'environment': '../textures/env.png'},
+          textures: {'environment': '../textures/env.ktx2'},
         ),
         material(
           'h.d3dmesh#0',
@@ -399,9 +399,9 @@ void main() {
         },
       ],
     });
-    expect(m['w.d3dmesh#0']!.normalMap, endsWith('textures/nm.png'));
+    expect(m['w.d3dmesh#0']!.normalMap, endsWith('textures/nm.ktx2'));
     expect(m['w.d3dmesh#0']!.environment, isNull);
-    expect(m['g.d3dmesh#0']!.environment, endsWith('textures/env.png'));
+    expect(m['g.d3dmesh#0']!.environment, endsWith('textures/env.ktx2'));
     expect(m['g.d3dmesh#0']!.localTransform, isNull);
     // A slice from before the palettes were carried: the type-0 identity
     // entry, as both single-entry palettes in S1 have.
@@ -419,7 +419,7 @@ void main() {
       'materials': [
         material(
           'n.d3dmesh#0',
-          textures: {'lightmap': '../textures/lm.png', 'normal': 'x.png'},
+          textures: {'lightmap': '../textures/lm.ktx2', 'normal': 'x.png'},
           specular: [0.5, 0.5, 0.5, 1],
           flags: 0x100000,
           glow: 1,
@@ -499,7 +499,7 @@ void main() {
       'lights as unlightmapped and names the gap (3e review I3)', () {
     final m = read({
       'materials': [
-        material('u.d3dmesh#0', textures: {'lightmap': '../textures/lm.png'}),
+        material('u.d3dmesh#0', textures: {'lightmap': '../textures/lm.ktx2'}),
       ],
       'meshes': [
         {

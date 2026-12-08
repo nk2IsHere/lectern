@@ -1,13 +1,33 @@
-// A texture's KTX2 levels as the RGBA8 texels the look samples: the stored
-// blocks or bytes decoded as the slicer decoded them into its PNGs
-// (mcsm_convert's decodeTextureLevel), and as Direct3D 9 samples them: A8
-// as (0, 0, 0, a), L8 as (l, l, l, 255). The cook fills S1's texture arrays
-// with them and S1's look uploads them, so both sample the same texels.
+// A texture's KTX2 levels as RGBA8 texels. The stored blocks or bytes are
+// decoded as mcsm_convert's decodeTextureLevel decodes them, and as
+// Direct3D 9 samples them, A8 as (0, 0, 0, a) and L8 as (l, l, l, 255). The
+// cook fills S1's texture arrays with them and S1's look uploads them, so
+// both sample the same texels. The UI's pictures are made from them.
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:prismarine_assets/prismarine_assets.dart';
 
-/// Level [l] of [k] as RGBA8.
+/// The RGBA8 texels of level [level] of the first layer of the KTX2 file
+/// [bytes], with its size.
+({int width, int height, Uint8List rgba}) ktx2Rgba8(
+  Uint8List bytes, {
+  int level = 0,
+}) {
+  final k = readKtx2(bytes);
+  final w = math.max(1, k.width >> level), h = math.max(1, k.height >> level);
+  final all = ktx2LevelRgba8(k, level);
+  return (
+    width: w,
+    height: h,
+    rgba: all.length == w * h * 4
+        ? all
+        : Uint8List.sublistView(all, 0, w * h * 4),
+  );
+}
+
+/// Level [l] of [k] as RGBA8, every layer of it for the formats stored
+/// uncompressed and the first for BC1 and BC3.
 Uint8List ktx2LevelRgba8(Ktx2Image k, int l) {
   final w = k.width >> l < 1 ? 1 : k.width >> l;
   final h = k.height >> l < 1 ? 1 : k.height >> l;
@@ -41,7 +61,37 @@ Uint8List ktx2LevelRgba8(Ktx2Image k, int l) {
         o[i * 4 + 3] = 255;
       }
       return o;
-    default:
-      throw ArgumentError('no RGBA8 texels for KTX2 format ${k.format.name}');
+    case Ktx2Format.rg8:
+      final o = Uint8List(b.length * 2);
+      for (var i = 0; i < b.length ~/ 2; i++) {
+        o[i * 4] = b[i * 2];
+        o[i * 4 + 1] = b[i * 2 + 1];
+        o[i * 4 + 3] = 255;
+      }
+      return o;
+    // Each half clamped to 0 to 1, as S2's tetrahedral lookup is shown.
+    case Ktx2Format.rgba16f:
+      final d = ByteData.sublistView(b);
+      final o = Uint8List(b.length ~/ 2);
+      for (var i = 0; i < o.length; i++) {
+        final v = _half(d.getUint16(i * 2, Endian.little));
+        o[i] = (v.isNaN ? 0.0 : v.clamp(0.0, 1.0) * 255).round();
+      }
+      return o;
+    case Ktx2Format.r32ui:
+      return Uint8List.fromList(b);
   }
+}
+
+double _half(int h) {
+  final s = (h >> 15) & 1, e = (h >> 10) & 0x1f, m = h & 0x3ff;
+  final double v;
+  if (e == 0) {
+    v = m * math.pow(2, -24).toDouble();
+  } else if (e == 31) {
+    v = m == 0 ? double.infinity : double.nan;
+  } else {
+    v = (1 + m / 1024) * math.pow(2, e - 15).toDouble();
+  }
+  return s == 1 ? -v : v;
 }

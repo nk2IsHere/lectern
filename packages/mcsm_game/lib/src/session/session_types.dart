@@ -102,7 +102,7 @@ class CursorLook {
   });
 
   /// The texture's stem (`ui_cursor_default`; the slice's
-  /// `textures/<stem>.png`).
+  /// `textures/<stem>.ktx2`).
   final String texture;
   final double size, offsetX, offsetY;
   final List<double> color;

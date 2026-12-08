@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui show Image, instantiateImageCodec;
+import 'dart:ui' as ui show Image;
 import 'dart:ui' show Canvas, Rect;
 
 import 'package:flutter/widgets.dart' show ValueNotifier, WidgetsBinding;
@@ -16,6 +16,7 @@ import 'package:mcsm_ui/mcsm_ui.dart'
         UiPlatformPointer,
         UiScreens,
         UiSkin,
+        decodeTextureImage,
         uiPadGlyphTextures;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_kept/prismarine_kept.dart';

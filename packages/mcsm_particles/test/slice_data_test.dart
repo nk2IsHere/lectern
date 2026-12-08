@@ -40,7 +40,7 @@ void main() {
 
   test('smoke: one 8-frame strip, alpha in and out over life', () {
     final s = SpriteDef.fromJson(_json('json/sprite/fx_smoke.sprite.json'));
-    expect(s.texture, 'fx_mcSmoke.png');
+    expect(s.texture, 'fx_mcSmoke');
     expect((s.columns, s.rows), (8, 1));
     expect(s.blendMode, 1);
     expect(s.animations.single.count, 8);

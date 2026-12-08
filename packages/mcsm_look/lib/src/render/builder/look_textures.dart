@@ -20,12 +20,12 @@ extension _TtTextures on LookPasses {
   /// The set's diffuse texture as the look shows it: the look's
   /// `<stem> - Texture` key, else a Shader* call's texture for either name
   /// (formats/telltale/visual/materials.md "Shader texture overrides"),
-  /// else its own; a swap whose PNG the slice lacks keeps its own, as the
+  /// else its own; a swap whose texture the slice lacks keeps its own, as the
   /// look does.
   TextureRef _diffuseOf(SceneAgent a, AgentLook look, TtMaterial tt) {
     bool inSlice(String t) => _inSlice.putIfAbsent(
       t.toLowerCase(),
-      () => sliceGameFile(slice, 'textures/${_fileStem(t)}.png') != null,
+      () => sliceGameFile(slice, 'textures/${_fileStem(t)}.ktx2') != null,
     );
     final key =
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);

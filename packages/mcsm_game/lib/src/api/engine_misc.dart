@@ -563,9 +563,9 @@ String? _diffuseOf(
   final texture = (j['textures'] as List)[bct['index'] as int] as Map;
   final uri =
       ((j['images'] as List)[texture['source'] as int] as Map)['uri'] as String;
-  final png = Uri.decodeFull(uri);
-  final last = png.substring(png.lastIndexOf('/') + 1);
-  final file = last.substring(0, last.length - 4);
+  final path = Uri.decodeFull(uri);
+  final last = path.substring(path.lastIndexOf('/') + 1);
+  final file = last.substring(0, last.lastIndexOf('.'));
   if (sliceTextureInfo(s.slice.root, file)?['name'] case final String n) {
     return n;
   }
