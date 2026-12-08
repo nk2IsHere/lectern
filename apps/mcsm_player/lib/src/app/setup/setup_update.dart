@@ -325,14 +325,18 @@ List<(String, String, Color)> progressRows(
     _ => setupWarning,
   };
   final out = <(String, String, Color)>[];
-  for (final season in const [1, 2]) {
+  for (final season in declaredSeasons()) {
     final name = seasonName(season);
-    if (states['s$season'] case final s?) {
+    if (states[seasonIdOf(season)] case final s?) {
       out.add(('$name, shared files', s, color(s)));
     }
     final of = [
       for (final e in states.keys.toList()..sort())
-        if (e.startsWith('ep$season')) e,
+        if (episodePlace(e) case (
+          season: final s,
+          :final number,
+        ) when s == season && number > 0)
+          e,
     ];
     var i = 0;
     while (i < of.length) {
