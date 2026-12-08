@@ -1,5 +1,7 @@
-// The base declarations against GameSeason and the scene slices' start:
-// each value must come out the same.
+// GameSeason from the base declarations: the traced exe's presets by the
+// season's engine, and the treehouse's start as seedSliceEntry writes it.
+
+import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show EngineRules;
 import 'package:mcsm_game/mcsm_game.dart';
@@ -61,5 +63,45 @@ void main() {
     expect([
       for (final v in d.startOf(tree.start!)) (v.agent, v.key, v.value),
     ], sliceEntryValues);
+  });
+
+  test('a mod\'s season on Minecraft2.exe takes its presets', () {
+    final mod = Directory.systemTemp.createTempSync('season_mod');
+    addTearDown(() {
+      useDeclarations(null);
+      mod.deleteSync(recursive: true);
+    });
+    File('${mod.path}/seasons.yml').writeAsStringSync('''
+- id: s3
+  label: Season Three
+  title: A Story
+  exe: Story.exe
+  archives: ST_
+  key: '00'
+  engine: Minecraft2.exe
+  base: ep301
+  new_game_player_choice: 7
+  jesse_looks: 6
+  menu_text_script: MenuUtils.lua
+''');
+    File('${mod.path}/slices.yml').writeAsStringSync('''
+- name: ep301
+  season: s3
+  purpose: play
+  episode: Story301
+''');
+    useDeclarations(
+      Declarations.fromFolders([
+        '${mcsmRepo()!}/${Declarations.baseFolder}',
+        mod.path,
+      ]),
+    );
+    final s3 = GameSeason.byName('s3');
+    expect(
+      (s3.exe, s3.luaProfile, s3.linearUiBlend),
+      (GameExe.minecraft2, LuaProfile.minecraft2, true),
+    );
+    expect(s3.firstEpisodeSet, 'Story301');
+    expect(GameSeason.all, hasLength(3));
   });
 }
