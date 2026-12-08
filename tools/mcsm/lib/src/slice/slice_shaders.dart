@@ -122,7 +122,7 @@ ShaderSliceSummary writeEffectShaders({
   }
   final shaders = <String, Map<String, Object?>>{};
   final failed = <String, String>{};
-  final materials = SliceMaterials(dir);
+  final materials = SliceMaterials(dir, keepHeads: true);
   final native = NativeMesh.load(
     packs,
     slots: [

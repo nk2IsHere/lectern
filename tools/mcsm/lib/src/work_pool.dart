@@ -14,16 +14,25 @@ import 'package:telltale/telltale.dart' show TelltaleFormatError;
 
 /// The memory that one worker holds at its peak and the memory left to the
 /// system.
-const _workerMb = 512, _systemMb = 2048;
+const _workerMb = 768, _systemMb = 2048;
+
+/// The files that one worker holds open at most, two mounts of a season's
+/// archives. The rest of the process keeps the others.
+const _workerFiles = 900, _otherFiles = 512;
 
 /// The threads that one run of the tool may use. `MCSM_THREADS` sets the
 /// count. Else the tool uses one for each logical processor and as many as
 /// the memory that the system has [memory] for. macOS gives no available
 /// memory next to its file cache. Half the machine's memory stands for it
-/// there.
+/// there. Either way the process's limit of open files, raised first to its
+/// hard limit, bounds the count.
 int defaultThreads({MemoryReadings? memory}) {
+  final files = raiseOpenFiles();
+  final byFiles = files == null
+      ? 64
+      : ((files - _otherFiles) ~/ _workerFiles).clamp(1, 64);
   if (int.tryParse(Platform.environment['MCSM_THREADS'] ?? '') case final n?) {
-    return n.clamp(1, 64);
+    return min(n, byFiles).clamp(1, 64);
   }
   final m = memory ?? readMemory();
   final room = [
@@ -31,10 +40,11 @@ int defaultThreads({MemoryReadings? memory}) {
     ?m.cgroupRoomMb,
     ?m.commitRoomMb,
   ].reduce(min);
-  return min(
+  return [
     Platform.numberOfProcessors,
     (room - _systemMb) ~/ _workerMb,
-  ).clamp(1, 64);
+    byFiles,
+  ].reduce(min).clamp(1, 64);
 }
 
 /// One job for a worker. It has a [kind] of the pool's work, the bytes of
@@ -129,13 +139,16 @@ final class WorkPool {
   final _closed = <Completer<void>>[];
   var _next = 0, _turn = 0;
 
+  /// The time that [run] waited for the workers.
+  final waited = Stopwatch();
+
   /// The workers that run jobs side by side, at least one.
   int get width => _ports.isEmpty ? 1 : _ports.length;
 
   /// Runs the job [job] makes for each index below [count] and calls [take]
   /// with its index and its output in the order of the indexes. A job that
   /// fails or a [job] that throws makes [take] get the error instead, as a
-  /// [PoolFailure] for a worker's other errors. At most twice the workers'
+  /// [PoolFailure] for a worker's other errors. At most four times the workers'
   /// count of jobs is out at once.
   Future<void> run(
     int count,
@@ -146,7 +159,7 @@ final class WorkPool {
     final out = <int, Future<PoolOutput>>{};
     var sent = 0;
     for (var i = 0; i < count; i++) {
-      while (sent < count && sent - i < 2 * width) {
+      while (sent < count && sent - i < 4 * width) {
         final k = sent++;
         try {
           out[k] = _submit(job(k));
@@ -157,8 +170,13 @@ final class WorkPool {
         out[k]!.ignore();
       }
       try {
-        take(i, await out.remove(i)!, null, null);
+        final next = out.remove(i)!;
+        waited.start();
+        final o = await next;
+        waited.stop();
+        take(i, o, null, null);
       } catch (e, st) {
+        waited.stop();
         take(i, null, e, st);
       }
     }

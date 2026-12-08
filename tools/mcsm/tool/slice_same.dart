@@ -1,7 +1,9 @@
 // Compares two slices or overlays of either form file by file: `dart run
-// tool/slice_same.dart <a> <b> [--skip=<path prefix>,…]`. Prints each path
-// that one holds and the other lacks or holds with other bytes, then the
-// counts. Exits 0 when both hold the same files with the same bytes.
+// tool/slice_same.dart <a> <b> [--skip=<path prefix>,…] [--view]`. With
+// --view it compares the whole views of two overlays of game folders, the
+// overlays beneath and without mods, whatever overlay holds each file. Prints
+// each path that one holds and the other lacks or holds with other bytes,
+// then the counts. Exits 0 when both hold the same files with the same bytes.
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -20,8 +22,12 @@ Future<void> main(List<String> args) async {
     for (final a in args)
       if (a.startsWith('--skip=')) ...a.substring(7).split(','),
   ];
+  final view = args.contains('--view');
   Map<String, GameFile> files(String dir) => {
-    for (final e in overlayEntries(dir, '', recursive: true))
+    for (final e
+        in view
+            ? sliceEntries(dir, '', recursive: true, mods: false)
+            : overlayEntries(dir, '', recursive: true))
       if (e.file case final f?
           when !skip.any(e.rel.startsWith) && e.rel != 'metadata.yml')
         e.rel: f,
@@ -33,11 +39,18 @@ Future<void> main(List<String> args) async {
   ]..sort();
   final ha = await hashGameFiles([for (final p in both) a[p]!]);
   final hb = await hashGameFiles([for (final p in both) b[p]!]);
-  var differ = 0;
-  for (var i = 0; i < both.length; i++) {
-    if (ha[i] == hb[i]) continue;
-    differ++;
-    if (differ <= 40) stdout.writeln('differs: ${both[i]}');
+  // The differing files outside cooked/ come first, as a cooked file
+  // follows the files that make it.
+  final differ =
+      [
+        for (var i = 0; i < both.length; i++)
+          if (ha[i] != hb[i]) both[i],
+      ]..sort((a, b) {
+        final ca = a.startsWith('cooked/'), cb = b.startsWith('cooked/');
+        return ca == cb ? a.compareTo(b) : (ca ? 1 : -1);
+      });
+  for (final p in differ.take(40)) {
+    stdout.writeln('differs: $p');
   }
   final onlyA = [
     for (final p in a.keys)
@@ -54,8 +67,8 @@ Future<void> main(List<String> args) async {
     stdout.writeln('only in b: $p');
   }
   stdout.writeln(
-    '${both.length} in both, $differ differ, ${onlyA.length} only in a, '
+    '${both.length} in both, ${differ.length} differ, ${onlyA.length} only in a, '
     '${onlyB.length} only in b',
   );
-  exit(differ == 0 && onlyA.isEmpty && onlyB.isEmpty ? 0 : 1);
+  exit(differ.isEmpty && onlyA.isEmpty && onlyB.isEmpty ? 0 : 1);
 }

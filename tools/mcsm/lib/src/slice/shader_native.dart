@@ -266,22 +266,15 @@ class NativeMesh {
     var head = translated
         .substring(0, start)
         .replaceAllMapped(
-          RegExp(r'uniform (\w+) \{[^}]*\} cb\d+;'),
+          _bufferDeclaration,
           (m) => _buffers.declarations[m[1]] ?? m[0]!,
         );
     // A compute effect may choose its own thread group (`// local_size: x
     // y z`) for the same work per group in another shape; the dispatch's
     // group counts are the exe's either way.
-    if (RegExp(
-          r'^// local_size: (\d+) (\d+) (\d+)$',
-          multiLine: true,
-        ).firstMatch(body)
-        case final m?) {
+    if (_localSizeComment.firstMatch(body) case final m?) {
       head = head.replaceFirst(
-        RegExp(
-          r'layout\(local_size_x = \d+, local_size_y = \d+, '
-          r'local_size_z = \d+\) in;',
-        ),
+        _localSizeLayout,
         'layout(local_size_x = ${m[1]}, local_size_y = ${m[2]}, '
         'local_size_z = ${m[3]}) in;',
       );
@@ -307,12 +300,8 @@ class NativeMesh {
   /// vertex stage writes the position into a register of its own that
   /// main() packs behind the other's x.
   static String _packedPosition(String glsl) {
-    final pixel = RegExp(
-      r'in vec4 (psi\d+); // \w+\(r\d+\) (TEXCOORD6|COLOR0)\(r\d+\)',
-    ).firstMatch(glsl);
-    final vertex = RegExp(
-      r'out vec4 vso(\d+); // \w+\(r\d+\) TEXCOORD6\(r\d+\)',
-    ).firstMatch(glsl);
+    final pixel = _packedPixelInput.firstMatch(glsl);
+    final vertex = _packedVertexOutput.firstMatch(glsl);
     if (pixel == null && vertex == null) return glsl;
     final at = glsl.indexOf(bodyBegin);
     if (at < 0) return glsl;
@@ -343,13 +332,10 @@ class NativeMesh {
   /// the name says what feeds it.
   static String _namedInputs(String glsl) {
     final names = {
-      for (final m in RegExp(
-        r'in \w+ vsi(\d+); // ([A-Z]+\d+)\(',
-      ).allMatches(glsl))
-        m[1]!: m[2]!,
+      for (final m in _vertexInputSemantic.allMatches(glsl)) m[1]!: m[2]!,
     };
     if (names.isEmpty) return glsl;
-    return glsl.replaceAllMapped(RegExp(r'\bvsi(\d+)\b'), (m) {
+    return glsl.replaceAllMapped(_vertexInput, (m) {
       final semantic = names[m[1]];
       return semantic == null ? m[0]! : 'vsi${m[1]}_$semantic';
     });
@@ -358,34 +344,26 @@ class NativeMesh {
   /// What the effect needs to know of this shader's interface.
   static List<String> _defines(String t, List<String> features) {
     final d = <String>{for (final f in features) '#define $f'};
-    for (final m in RegExp(r'uniform (\w+) \{[^}]*\} (cb\d+);').allMatches(t)) {
+    for (final m in _bufferBinding.allMatches(t)) {
       d.add('#define ${m[1]}_B ${m[2]}');
     }
-    for (final m in RegExp(
-      r'sampler(?:2D\w*|Cube)\((\w+), (s\d+)\)',
-    ).allMatches(t)) {
+    for (final m in _samplerBinding.allMatches(t)) {
       d.add('#define ${m[1]}_S ${m[2]}');
     }
-    for (final m in RegExp(r'in \w+ ([pv]si\d+); // (\w+)\(').allMatches(t)) {
+    for (final m in _inputSemantic.allMatches(t)) {
       d.add('#define IN_${m[2]} ${m[1]}');
     }
-    for (final m in RegExp(r'out vec\d vso(\d+); // (\w+)\(').allMatches(t)) {
+    for (final m in _outputSemantic.allMatches(t)) {
       d.add('#define V_${m[2]} o${m[1]}');
     }
-    final position = RegExp(r'gl_Position = [^\n]*?\b(o\d+)\b').firstMatch(t);
+    final position = _positionOutput.firstMatch(t);
     if (position != null) d.add('#define V_POSITION ${position[1]}');
-    final clip = RegExp(
-      r'gl_ClipDistance\[0\] = [^\n]*?\b(o\d+)\.',
-    ).firstMatch(t);
+    final clip = _clipOutput.firstMatch(t);
     if (clip != null) d.add('#define V_CLIP ${clip[1]}');
-    final instance = RegExp(
-      r'(v\d+) = uvec4\(uint\(gl_InstanceIndex',
-    ).firstMatch(t);
+    final instance = _instanceInput.firstMatch(t);
     if (instance != null) d.add('#define IN_INSTANCE ${instance[1]}');
     // A sheen's lobe power is a material parameter, read where a form has it.
-    final lobe = RegExp(
-      r'fma\(uintBitsToFloat\((cb\d+\.data\[\d+\]\.\w)\), uintBitsToFloat\(r\d+\.\w\), \(-uintBitsToFloat\(\1\)\)\)',
-    ).firstMatch(t);
+    final lobe = _lobePower.firstMatch(t);
     if (lobe != null) d.add('#define LOBE_POWER uintBitsToFloat(${lobe[1]})');
     if (!t.contains('vec3(4.0, 4.0, 4.0)')) d.add('#define NO_CLAMP');
     if (t.contains('Sampler_HBAO')) d.add('#define HAS_HBAO');
@@ -414,3 +392,32 @@ File effectsFile(String path) {
     'repository or from a release',
   );
 }
+
+// The patterns of the translated shaders that the splice reads.
+final _bufferDeclaration = RegExp(r'uniform (\w+) \{[^}]*\} cb\d+;');
+final _localSizeComment = RegExp(
+  r'^// local_size: (\d+) (\d+) (\d+)$',
+  multiLine: true,
+);
+final _localSizeLayout = RegExp(
+  r'layout\(local_size_x = \d+, local_size_y = \d+, '
+  r'local_size_z = \d+\) in;',
+);
+final _packedPixelInput = RegExp(
+  r'in vec4 (psi\d+); // \w+\(r\d+\) (TEXCOORD6|COLOR0)\(r\d+\)',
+);
+final _packedVertexOutput = RegExp(
+  r'out vec4 vso(\d+); // \w+\(r\d+\) TEXCOORD6\(r\d+\)',
+);
+final _vertexInputSemantic = RegExp(r'in \w+ vsi(\d+); // ([A-Z]+\d+)\(');
+final _vertexInput = RegExp(r'\bvsi(\d+)\b');
+final _bufferBinding = RegExp(r'uniform (\w+) \{[^}]*\} (cb\d+);');
+final _samplerBinding = RegExp(r'sampler(?:2D\w*|Cube)\((\w+), (s\d+)\)');
+final _inputSemantic = RegExp(r'in \w+ ([pv]si\d+); // (\w+)\(');
+final _outputSemantic = RegExp(r'out vec\d vso(\d+); // (\w+)\(');
+final _positionOutput = RegExp(r'gl_Position = [^\n]*?\b(o\d+)\b');
+final _clipOutput = RegExp(r'gl_ClipDistance\[0\] = [^\n]*?\b(o\d+)\.');
+final _instanceInput = RegExp(r'(v\d+) = uvec4\(uint\(gl_InstanceIndex');
+final _lobePower = RegExp(
+  r'fma\(uintBitsToFloat\((cb\d+\.data\[\d+\]\.\w)\), uintBitsToFloat\(r\d+\.\w\), \(-uintBitsToFloat\(\1\)\)\)',
+);

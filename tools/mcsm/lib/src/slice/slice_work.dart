@@ -5,15 +5,20 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha1;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show materialExtension, materialRecord, withSliceMaterials;
+import 'package:mcsm_paths/mcsm_paths.dart' show sliceGameFile;
+import 'package:prismarine_assets/prismarine_assets.dart' show crc32;
 import 'package:telltale/telltale.dart';
 
 import '../convert/glb_check.dart';
 import '../util.dart' show safeFileName;
 import '../work_pool.dart';
+import 'slice_choice_logs.dart' show eventStoreJson, eventStorePages;
 import 'slice_job.dart';
+import 'slice_reuse.dart';
 import 'slice_shaders.dart' show collectMaterialCrcs;
 
 /// The setup of every worker of a slice. It holds the season, the names of
@@ -104,7 +109,73 @@ const Map<String, PoolWork> sliceWork = {
   'clip': _clip,
   'propClip': _propClip,
   'mesh': _mesh,
+  'estore': _estore,
 };
+
+/// One asset of a store's job. It holds its source, its kind, its files and
+/// its failure's text, whether it is the file's format and the stack.
+typedef StoreAsset = (
+  String,
+  String,
+  List<(String, List<int>)>,
+  (String, bool, String)?,
+);
+
+/// Writes the records of a shipped choice log, its pages' records and its
+/// merged events under `estores/`. The args are the store's name. The value
+/// holds each [StoreAsset] in the order that the slicer records them, the
+/// last the store's events. A page that does not read ends the store.
+PoolOutput _estore(PoolContext c, PoolJob job) {
+  final n = job.args! as String;
+  final out = <StoreAsset>[];
+  (String, bool, String) failure(Object e, StackTrace st) =>
+      e is TelltaleFormatError
+      ? (e.message, true, '')
+      : ('$e', false, '$st'.split('\n').take(8).join('\n'));
+  void record(String name, String ext) {
+    try {
+      final f = c.need(name);
+      final bytes = utf8.encode(
+        _jsonText(metaFileToJson(f, names: fileSymbolNames(f, c.recordNames))),
+      );
+      out.add((
+        name,
+        'record',
+        [('json/$ext/${safeFileName(name)}.json', bytes)],
+        null,
+      ));
+    } catch (e, st) {
+      out.add((name, 'record', const [], failure(e, st)));
+    }
+  }
+
+  record(n, 'estore');
+  try {
+    final f = c.need(n);
+    final store = f.root as MetaObject;
+    final pages = <MetaFile>[];
+    for (final p in eventStorePages(store, c.syms.nameOf)) {
+      record(p, 'epage');
+      pages.add(c.need(p));
+    }
+    final bytes = utf8.encode(
+      _jsonText(
+        eventStoreJson(
+          n,
+          store,
+          [for (final p in pages) p.root as MetaObject],
+          CompositeSymbolNames([
+            for (final x in [f, ...pages]) fileSymbolNames(x, c.recordNames),
+          ]),
+        ),
+      ),
+    );
+    out.add((n, 'estore', [('estores/${safeFileName(n)}.json', bytes)], null));
+  } catch (e, st) {
+    out.add((n, 'estore', const [], failure(e, st)));
+  }
+  return PoolOutput(const [], out);
+}
 
 /// The key of the slice's texture table in the workers' memo. The table
 /// holds each texture's lower-cased name with its [TextureFlags].
@@ -208,7 +279,7 @@ PoolOutput _material(PoolContext c, PoolJob job) {
   ];
   final name = safeFileName(n);
   if (name.endsWith('.d3dmesh')) {
-    final rel = 'meshes/${name.replaceFirst(RegExp(r'\.d3dmesh\$'), '')}.glb';
+    final rel = 'meshes/${name.replaceFirst(RegExp(r'\.d3dmesh$'), '')}.glb';
     final glb = File('$dir/$rel');
     if (glb.existsSync()) {
       final merged = withSliceMaterials(glb.readAsBytesSync(), own);
@@ -281,17 +352,52 @@ extension TextureFlagsOf on TextureFlags {
   );
 }
 
+/// The key of the textures that a slice may take in the workers' memo
+/// ([reuseTable]).
+const sliceReuse = #reuse;
+
 /// Converts a texture into its PNG with the shipped mips, S2's further
 /// layers and its KTX2 file (ConvertedTexture.files). The args are the
-/// texture's name. The value holds its [TextureFlags].
+/// texture's name and whether to hash its source. The value holds its
+/// [TextureFlags], its source's SHA-1 or null, its files with their CRCs and
+/// the overlay that already holds them, or null for files of the output.
+/// A texture of [sliceReuse] whose files the overlay holds with their sizes
+/// and CRCs is not converted again.
 PoolOutput _texture(PoolContext c, PoolJob job) {
-  final t = job.args! as String;
-  final info = TextureInfo.fromMeta(c.need(t));
-  return PoolOutput([
-    for (final (rel, bytes) in convertTexture(
-      info,
-      mips: true,
-    ).files(safeFileName(_stem(t))))
-      ('textures/$rel', bytes),
-  ], TextureFlagsOf.of(info));
+  final (String t, bool hash) = job.args! as (String, bool);
+  final bytes =
+      c.input.bytesOf(t) ??
+      (throw TelltaleFormatError('missing entry', source: t));
+  final f = MetaFile.parse(MemoryByteSource(bytes), c.registry);
+  if (f.exeLoadFailure case final why?) {
+    throw ExeCannotLoadError(why, source: t);
+  }
+  final info = TextureInfo.fromMeta(f);
+  final flags = TextureFlagsOf.of(info);
+  final stem = safeFileName(_stem(t));
+  final sha = hash ? sha1.convert(bytes).toString() : null;
+  final table = c.memo[sliceReuse] as Map<String, (String, List<TextureFile>)>?;
+  final found = sha == null ? null : table?[reuseKey(sha, stem)];
+  if (found case (final String o, final List<TextureFile> files)) {
+    final held = files.every((x) {
+      final g = sliceGameFile(o, x.$1);
+      return g != null &&
+          g.length == x.$3 &&
+          (g.crc ?? crc32(g.bytes())) == x.$2;
+    });
+    if (held) return PoolOutput(const [], (flags, sha, files, o));
+  }
+  final out = [
+    for (final (rel, b) in convertTexture(info, mips: true).files(stem))
+      ('textures/$rel', b),
+  ];
+  return PoolOutput(out, (
+    flags,
+    sha,
+    [
+      if (sha != null)
+        for (final (rel, b) in out) (rel, crc32(b), b.length),
+    ],
+    null,
+  ));
 }

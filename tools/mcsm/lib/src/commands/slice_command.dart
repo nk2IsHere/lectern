@@ -67,6 +67,22 @@ class SliceCommand extends Command<int> {
             '<out>/slices/<name>/<name>.zip, folder writes them as files. The '
             'default is archive, and folder with --only.',
       );
+    argParser
+      ..addOption(
+        'reuse',
+        valueHelp: 'overlay,…',
+        help:
+            'Take each texture whose source and name are the same from these '
+            "overlays of a game folder, as their slices' texture lists beside "
+            'this slice give them for the same --commit. Default: every '
+            'texture is converted.',
+      )
+      ..addOption(
+        'commit',
+        help:
+            "The commit of this tool, which the slice's texture list records "
+            'for --reuse.',
+      );
   }
   final StringSink out;
   @override
@@ -130,6 +146,8 @@ class SliceCommand extends Command<int> {
       ],
       views: argResults!['views'] as bool,
       oracleShaders: argResults!['oracle-shaders'] as String?,
+      reuse: (argResults!['reuse'] as String?)?.split(','),
+      commit: argResults!['commit'] as String?,
     );
     out.writeln(
       '${r.converted} converted, ${r.failed} failed, ${r.unresolved} unresolved, '

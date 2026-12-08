@@ -21,7 +21,7 @@ List<DrawablePass> drawablePasses(
   bool Function(String meshFile)? lightmapped,
 }) {
   final passes = <DrawablePass>[];
-  final materials = SliceMaterials(dir);
+  final materials = SliceMaterials(dir, keepHeads: true);
   for (final name in materials.files()) {
     final mesh = name.endsWith('.d3dmesh') ? name : null;
     final skinned = mesh == null

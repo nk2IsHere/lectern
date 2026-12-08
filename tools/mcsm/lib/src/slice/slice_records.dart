@@ -50,7 +50,7 @@ extension _SliceRecords on SliceRun {
     );
   }
 
-  void _estores() {
+  Future<void> _estores() async {
     // The shipped choice logs this episode's Lua can read
     // (slice_choice_logs.dart): typed-JSON records of each store and its
     // pages, and the merged events under `estores/` for the game.
@@ -60,7 +60,7 @@ extension _SliceRecords on SliceRun {
     String? resolve(String n) =>
         vfs.resolve(n) == null ? null : syms.nameOf(crc64OfName(n));
     final season = SliceSeason.of(inst.profile);
-    for (final n in [
+    final stores = [
       if (epNumber != null)
         ...switch (season.choiceLogPrefix) {
           null => const <String>[],
@@ -74,37 +74,28 @@ extension _SliceRecords on SliceRun {
       // creator); only an episode slice starts new games.
       if (ep != null)
         for (final n in season.previousGameSaves()) ?resolve(n),
-    ]) {
-      record(n, 'estore');
-      asset(n, 'estore', () {
-        final f = need(n);
-        final store = f.root as MetaObject;
-        final pageNames = eventStorePages(store, syms.nameOf);
-        final pages = <MetaFile>[];
-        for (final p in pageNames) {
-          record(p, 'epage');
-          pages.add(need(p));
+    ];
+    // A worker gives each store's assets in the order that they are
+    // recorded, the store's record, its pages' records and then the store.
+    await pool.run(
+      stores.length,
+      (i) => PoolJob('estore', const [], stores[i]),
+      (i, out, error, stack) {
+        if (error != null) Error.throwWithStackTrace(error, stack!);
+        for (final (source, kind, files, failure)
+            in (out!.value! as List).cast<StoreAsset>()) {
+          asset(source, kind, () {
+            if (failure case (final text, final format, final at)) {
+              throw format ? TelltaleFormatError(text) : PoolFailure(text, at);
+            }
+            for (final (rel, bytes) in files) {
+              write(rel, bytes);
+            }
+            return [for (final (rel, _) in files) rel];
+          });
         }
-        final rel = 'estores/${safeFileName(n)}.json';
-        write(
-          rel,
-          utf8.encode(
-            jsonText(
-              eventStoreJson(
-                n,
-                store,
-                [for (final p in pages) p.root as MetaObject],
-                CompositeSymbolNames([
-                  for (final x in [f, ...pages])
-                    fileSymbolNames(x, recordNames),
-                ]),
-              ),
-            ),
-          ),
-        );
-        return [rel];
-      });
-    }
+      },
+    );
   }
 
   void _particles() {

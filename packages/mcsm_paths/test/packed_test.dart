@@ -370,4 +370,29 @@ void main() {
     );
     expect(() => OverlayWriter('$dir/ep'), throwsStateError);
   });
+
+  test('a writer copies an entry of another overlay raw', () {
+    final dir = Directory.systemTemp.createTempSync('writer').path;
+    addTearDown(() => Directory(dir).deleteSync(recursive: true));
+    final from = OverlayWriter('$dir/a')
+      ..write('textures/t.png', utf8.encode('texels' * 100))
+      ..write('textures/u.png', utf8.encode('u'));
+    from.finish();
+    final w = OverlayWriter('$dir/b');
+    w.copy('textures/t.png', overlayGameFile('$dir/a', 'textures/t.png')!);
+    w.copy('textures/U.png', overlayGameFile('$dir/a', 'textures/u.png')!);
+    expect(w.exists('textures/t.png'), isTrue);
+    w.finish();
+    final a = Archive.open(PackedLayer.archivePath('$dir/a'));
+    final b = Archive.open(PackedLayer.archivePath('$dir/b'));
+    addTearDown(a.close);
+    addTearDown(b.close);
+    expect(b.names(), ['textures/t.png', 'textures/U.png']);
+    expect(b.entry(0).packed, a.entry(0).packed);
+    expect(
+      overlayGameFile('$dir/b', 'textures/t.png')!.readAsString(),
+      'texels' * 100,
+    );
+    expect(overlayGameFile('$dir/b', 'textures/U.png')!.readAsString(), 'u');
+  });
 }

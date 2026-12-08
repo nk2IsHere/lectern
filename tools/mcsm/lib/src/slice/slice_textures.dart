@@ -35,18 +35,51 @@ extension _SliceTextures on SliceRun {
     // look samples as the exe does (D3DTEXF_POINT mips for point-sampled
     // textures) instead of a generated chain, S2's further layers and the
     // KTX2 file, made by the workers.
+    final listed = reuse != null && commit != null;
+    if (listed) {
+      pool.share(sliceReuse, reuseTable('$outRoot/slices', reuse!, commit!));
+    }
+    final list = <(String, String, List<TextureFile>)>[];
+    final taken = <String, int>{};
     await pool.run(
       names.length,
-      (i) => PoolJob('texture', const [], names[i]),
+      (i) => PoolJob('texture', const [], (names[i], listed)),
       (i, out, error, stack) => asset(names[i], 'texture', () {
         if (error != null) Error.throwWithStackTrace(error, stack!);
-        texInfo[names[i].toLowerCase()] = out!.value! as TextureFlags;
-        for (final (rel, bytes) in out.files) {
-          write(rel, bytes);
+        final (
+          TextureFlags flags,
+          String? sha,
+          List<TextureFile> files,
+          String? from,
+        ) = out!.value! as (TextureFlags, String?, List<TextureFile>, String?);
+        texInfo[names[i].toLowerCase()] = flags;
+        if (from != null) {
+          for (final (rel, _, _) in files) {
+            copy(rel, sliceGameFile(from, rel)!);
+          }
+          final o = from.substring(from.lastIndexOf('/') + 1);
+          taken[o] = (taken[o] ?? 0) + 1;
+        } else {
+          for (final (rel, bytes) in out.files) {
+            write(rel, bytes);
+          }
         }
-        return [for (final (rel, _) in out.files) rel];
+        if (sha != null) list.add((sha, safeFileName(_stem(names[i])), files));
+        return from != null
+            ? [for (final (rel, _, _) in files) rel]
+            : [for (final (rel, _) in out.files) rel];
       }),
     );
+    if (listed) {
+      writeTextureList(
+        textureListPath('$outRoot/slices', sliceName),
+        commit!,
+        list,
+      );
+      for (final MapEntry(:key, :value) in taken.entries) {
+        stdout.writeln('textures: $value of ${names.length} taken from $key');
+      }
+    }
   }
 
   void _fonts() {

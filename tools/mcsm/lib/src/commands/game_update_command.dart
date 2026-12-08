@@ -594,6 +594,12 @@ class GameUpdateCommand extends Command<int> {
     final oneByOne = made.length > 1 ? const <GameSlice>[] : missing;
     for (final (i, s) in oneByOne.indexed) {
       step++;
+      // The textures that its season's first episode and, for a female
+      // overlay, its episode made at this commit are taken as they are.
+      final first = gameSlices.firstWhere((x) => x.season == s.season).name;
+      final male = s.name.endsWith('_female')
+          ? s.name.substring(0, s.name.length - '_female'.length)
+          : null;
       if (!await remakeEpisode(
         s,
         game: game,
@@ -604,6 +610,10 @@ class GameUpdateCommand extends Command<int> {
         out: out,
         progress: progress,
         intoArchive: into == null ? null : into == 'archive',
+        reuse: [
+          if (first != s.name) '$game/$first',
+          if (male != null && male != first) '$game/$male',
+        ],
       )) {
         failed++;
       }

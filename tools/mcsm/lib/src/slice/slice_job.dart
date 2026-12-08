@@ -7,7 +7,13 @@ import 'package:args/command_runner.dart';
 import 'package:fmod_bank/fmod_bank.dart' show FevBank, StringTable;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_paths/mcsm_paths.dart'
-    show OverlayWriter, gameFormat, listSlashed, mcsmPath;
+    show
+        GameFile,
+        OverlayWriter,
+        gameFormat,
+        listSlashed,
+        mcsmPath,
+        sliceGameFile;
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
@@ -27,6 +33,7 @@ import 'slice_drawable.dart';
 import 'slice_material_gltf.dart';
 import 'slice_particles.dart';
 import 'slice_records_fold.dart';
+import 'slice_reuse.dart';
 import 'slice_scripts.dart';
 import 'slice_season.dart';
 import 'slice_shaders.dart';
@@ -38,6 +45,7 @@ part 'slice_enlighten.dart';
 part 'slice_episode.dart';
 part 'slice_fscene_out.dart';
 part 'slice_input.dart';
+part 'slice_joint_cover.dart';
 part 'slice_lua_files.dart';
 part 'slice_manifest.dart';
 part 'slice_materials.dart';
@@ -79,6 +87,8 @@ Future<SliceResult> runSlice({
   bool intoArchive = false,
   String? oracleShaders,
   int? threads,
+  List<String>? reuse,
+  String? commit,
 }) => SliceRun(
   installDir: installDir,
   scene: scene,
@@ -98,6 +108,8 @@ Future<SliceResult> runSlice({
   intoArchive: intoArchive,
   oracleShaders: oracleShaders,
   threads: threads,
+  reuse: reuse,
+  commit: commit,
 ).run();
 
 /// One slice: what [runSlice]'s phases share (the mounted boot, its names,
@@ -122,6 +134,8 @@ class SliceRun {
     this.intoArchive = false,
     this.oracleShaders,
     int? threads,
+    this.reuse,
+    this.commit,
   }) : threads = threads ?? defaultThreads(),
        arguments = [
          ?scene,
@@ -177,6 +191,14 @@ class SliceRun {
   /// differential test against the app's effects. Null drops them once the
   /// materials stage has read their bodies: the slice keeps their keys.
   final String? oracleShaders;
+
+  /// The overlays of a game folder that give their textures made at
+  /// [commit] to this slice where the source and the name are the same
+  /// (slice_reuse.dart), or null.
+  final List<String>? reuse;
+
+  /// The commit of the code that makes this slice, which [reuse] needs.
+  final String? commit;
 
   /// Only the preload packages' records (`--only=preload`), the walk and then
   /// the records of [_records] that the schedule's cook reads.
@@ -248,17 +270,21 @@ class SliceRun {
   static final _times = Platform.environment.containsKey('MCSM_TIMES');
   var _cpuAt = 0, _ioAt = (0, 0);
   final _archiveClock = Stopwatch();
+  var _pooled = false;
 
   void _time(String step, int since) {
     if (!_times) return;
     final cpu = procCpuMs(), io = procIo();
     stdout.writeln(
       'time: slice $step ${_clock.elapsedMilliseconds - since} ms, '
-      'archive ${_archiveClock.elapsedMilliseconds} ms'
+      'archive ${_archiveClock.elapsedMilliseconds} ms, '
+      'waited ${_pooled ? pool.waited.elapsedMilliseconds : 0} ms, '
+      'rss ${ProcessInfo.currentRss >> 20} MB'
       '${cpu == 0 ? '' : ', cpu ${cpu - _cpuAt} ms'}'
       '${io.$1 == 0 ? '' : ', read ${(io.$1 - _ioAt.$1) >> 20} MB, written ${(io.$2 - _ioAt.$2) >> 20} MB'}',
     );
     _archiveClock.reset();
+    if (_pooled) pool.waited.reset();
     _cpuAt = cpu;
     _ioAt = io;
   }
@@ -287,8 +313,9 @@ class SliceRun {
         menuEnabledSets: menu?.enabledSets ?? const {},
       ),
       sliceWork,
-      workers: threads > 1 ? threads - 1 : 0,
+      workers: threads > 1 ? threads : 0,
     );
+    _pooled = true;
     if (intoArchive) {
       archive = OverlayWriter(dir, staged: sliceStaged, threads: threads);
     }
@@ -332,7 +359,7 @@ class SliceRun {
             ],
             extraRoots: luaProps,
             luaCallbacks: luaCallbacks,
-            animCover: _animCover,
+            animCover: _JointCover(input).cover,
             dialogHomes: ep?.dialogs ?? dialogSceneMap(input.root, syms.nameOf),
           );
       _time('walk', walkStart);
@@ -649,49 +676,6 @@ class SliceRun {
     this.dir = dir;
   }
 
-  /// The joint names that each animation can move, by lower-cased name,
-  /// and the joints of each skeleton, null for a file that does not read.
-  final _animJoints = <String, Set<int>?>{};
-  final _skeletonJoints = <String, (Set<int>, int)?>{};
-
-  /// Returns how many of [skl]'s joints [anm] moves and how many it has. A
-  /// joint moves by a skeletal pose's bone (0 pads the bone lists), by S2's
-  /// compressed tracks' bone or by a keyed transform with its name, matched
-  /// by name as the exe binds an animation to an agent's skeleton at play
-  /// time. Each file is read once.
-  (int, int) _animCover(String anm, String skl) {
-    final a = _animJoints.putIfAbsent(anm.toLowerCase(), () {
-      try {
-        final f = input.file(anm);
-        if (f == null) return null;
-        final anim = AnimationData.fromMeta(f);
-        return {
-          for (final v in anim.values) ...[
-            for (final b in [...?v.skeletal?.bones, ...?v.tracks?.bones])
-              if (b != 0) b,
-            if (v.transformKeys != null) v.name,
-          ],
-        };
-      } on TelltaleFormatError {
-        return null;
-      }
-    });
-    final k = _skeletonJoints.putIfAbsent(skl.toLowerCase(), () {
-      try {
-        final f = input.file(skl);
-        if (f == null) return null;
-        final sk = SkeletonInfo.fromMeta(f);
-        return ({for (final j in sk.joints) j.name}, sk.joints.length);
-      } on TelltaleFormatError {
-        return null;
-      }
-    });
-    if (a == null || k == null) return (0, 0);
-    final (joints, count) = k;
-    if (count == 0) return (0, 0);
-    return (a.where(joints.contains).length, count);
-  }
-
   /// Writes [bytes] as the file [rel] of the slice. A record or flow's
   /// [symbols] are [recordSymbols] of its bytes, which this finds when they
   /// are not given.
@@ -709,6 +693,17 @@ class SliceRun {
       File('$dir/$rel')
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(bytes);
+    }
+  }
+
+  /// Writes the game file [f] as the file [rel] of the slice.
+  void copy(String rel, GameFile f) {
+    if (archive case final a?) {
+      _archiveClock.start();
+      a.copy(rel, f);
+      _archiveClock.stop();
+    } else {
+      write(rel, f.bytes());
     }
   }
 

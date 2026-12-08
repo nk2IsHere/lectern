@@ -43,6 +43,8 @@ Future<String?> makeSlice(
   required Slicer runSlicer,
   required void Function(String) progress,
   bool intoArchive = true,
+  String? commit,
+  List<String> reuse = const [],
 }) async {
   final made = '$staging/slices/${s.name}';
   // A staged slice whose cook finished is taken again by a resumed make of
@@ -68,6 +70,10 @@ Future<String?> makeSlice(
         ...s.args,
         '--out=$staging',
         '--into=${intoArchive ? 'archive' : 'folder'}',
+        // The slice lists its textures for the later slices of [commit] and
+        // takes those of [reuse] that are the same.
+        if (commit != null) '--commit=$commit',
+        if (reuse.isNotEmpty) '--reuse=${reuse.join(',')}',
       ]) !=
       0) {
     return null;
@@ -217,6 +223,7 @@ Future<bool> remakeEpisode(
   required StringSink out,
   required void Function(String) progress,
   bool? intoArchive,
+  List<String> reuse = const [],
 }) async {
   final episode = '$game/${s.name}';
   final packed =
@@ -230,6 +237,8 @@ Future<bool> remakeEpisode(
     runSlicer: runSlicer,
     progress: progress,
     intoArchive: packed,
+    commit: commit,
+    reuse: reuse,
   );
   if (made == null) {
     out.writeln('${s.name}: the slice or its cook failed; as it was');
@@ -298,6 +307,7 @@ Future<bool> buildSeason(
       runSlicer: runSlicer,
       progress: progress,
       intoArchive: false,
+      commit: commit,
     );
     if (made == null) {
       out.writeln('${s.name}: the slice or its cook failed; $season not made');

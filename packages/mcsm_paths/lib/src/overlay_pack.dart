@@ -463,6 +463,19 @@ final class OverlayWriter {
       ..writeAsBytesSync(bytes);
   }
 
+  // alloc-cold: a tool's write of one file.
+  /// Writes the game file [f] as the file [rel] of the overlay, an entry of
+  /// an archive copied with its packed bytes when it has the name [rel].
+  void copy(String rel, GameFile f) {
+    final key = rel.toLowerCase();
+    if (!f.packed || f.name != rel || _names.containsKey(key) || staged(rel)) {
+      write(rel, f.bytes());
+      return;
+    }
+    _names[key] = rel;
+    _w.copy(Archive.ofHandle(f.path, f.handle), f.entry);
+  }
+
   /// Whether the overlay holds the file [rel] so far.
   bool exists(String rel) =>
       _names.containsKey(rel.toLowerCase()) || File('$dir/$rel').existsSync();

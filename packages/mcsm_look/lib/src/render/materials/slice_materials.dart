@@ -63,8 +63,13 @@ Uint8List replaceGlbJson(Uint8List glb, Map<String, Object?> json) {
 
 /// A slice's materials as written: each one's record (materialRecord).
 class SliceMaterials {
-  SliceMaterials(this.dir);
+  /// The materials of the slice [dir]. With [keepHeads] [withLooks] takes
+  /// the glb heads that [files] read, for a caller that does not change the
+  /// slice's meshes while it reads them.
+  SliceMaterials(this.dir, {this.keepHeads = false});
   final String dir;
+  final bool keepHeads;
+  final _heads = <String, Map<String, Object?>>{};
 
   /// The material records of `<name>.d3dmesh` or `<name>.prop`; [head]
   /// reads a mesh's glb head when the caller has it.
@@ -85,7 +90,7 @@ class SliceMaterials {
     final raw = own != null
         ? (jsonDecode(own.readAsString()) as Map).cast<String, Object?>()
         : stem != file && glb != null
-        ? head?.call() ?? readGlbHead(glb)
+        ? head?.call() ?? _heads[file] ?? readGlbHead(glb)
         : const <String, Object?>{};
     return [
       for (final m in (raw['materials'] as List? ?? const []).cast<Map>())
@@ -118,7 +123,9 @@ class SliceMaterials {
       final head = readGlbHead(f);
       final used = head['extensionsUsed'] as List?;
       if (used?.contains(materialExtension) ?? false) {
-        yield '${n.substring(0, n.length - 4)}.d3dmesh';
+        final file = '${n.substring(0, n.length - 4)}.d3dmesh';
+        if (keepHeads) _heads[file] = head;
+        yield file;
       }
     }
   }
