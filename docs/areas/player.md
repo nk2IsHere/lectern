@@ -307,23 +307,27 @@ in the tree, as an unattended window that loses its activation parks Flutter's f
 
 ### The setup's look
 
-Before the game folder exists, the setup draws in a look made from an install (`setup/setup_look.dart`).
-`makeSetupLook` runs `mcsm setup ui <install> --audio` into `setup/ui/` of the data folder, from S2's install when it
-passes its checks, else from S1's (`setupLookSource`), once per install (`ui.json` records the season, the install and
-`textures: ktx2`). A look without that key holds the PNGs of an older player: the setup draws with our own kit until the
-look is made again from its install.
-S2's look holds its fonts, the menu skin's textures, the pads' glyphs, Episode 1's key art and the menu's sound banks
-(389 MB, 18 s on the Mac). S1's holds Mojang Bitmap in three sizes, which stands in for each S2 font by its size
-(`seasonOneFont`, `UiAssets.fontFallback`), and S1's menu banks (120 MB, 8 s); the skin draws its plain stand-ins and
-the pads' glyphs come from the UI mod's `mods/ui/s2`. Before any install is found the setup draws with our own
+Before the game folder exists, the setup draws in a look made from an install (`setup/setup_look.dart`). After its
+search the setup makes the menu's files of each usable install whose season the game folder does not hold, both at
+once, each with `mcsm setup ui <install> --audio --menu` into `setup/ui/s<n>/` of the data folder (`makeMenuFiles`,
+[design](../superpowers/specs/2026-12-08-menu-first-design.md)). A folder whose `ui.json` records the same install,
+`textures: ktx2` and the current `menu` version is kept, and a look of an older player is made again. The setup's look is
+S2's folder when it is made, else S1's (`setupLookDir`). A season's folder holds the menu's textures (`menuTextures`:
+the kit's, the pads' glyphs and the menu's art), its fonts, the menu's sound banks and the records that a session reads
+the menu's texts, saves and prefs from: the Menu boot's scripts and props, `ui_menu.dlog` as a flow and its language
+database, written by the slicer's own phases in its menu mode (`writeMenuSlice`). S2's folder is 447 MB and takes about
+12 s on the Mac, S1's 146 MB and about 6 s; the sound banks are 389 and 123 MB of them. S1's folder holds Mojang Bitmap
+in three sizes, which stands in for each S2 font by its size (`seasonOneFont`, `UiAssets.fontFallback`), and S1's look
+draws the skin's plain stand-ins; the pads' glyphs come from the UI mod's `mods/ui/s2`. Before any install is found the setup draws with our own
 kit, as a release holds no game art: the pictures that `tool/made_kit/make_kit.py` draws into `mods/ui/made/textures/`
 under the names and sizes of the kit's textures, our S1 episode art as the backdrop (`ownBackdrop`) and Monocraft (SIL
 Open Font License, `assets/fonts/`, its notice in Credits, Licences), which `UiAssets.textFamily` sizes by the line
 height of the S2 font it stands in for. This kit has no sound. S1's look takes our kit's textures in place of the
 skin's stand-ins. `loadSetupLook` loads the assets and `setupLookAudio` the sounds, which play S1's events of the same UI sounds
 and S1's menu music in S1's look (`MenuAudio.seasonOne`), at the game's volume prefs. The look loads again once the
-search has made it, and its sounds go on playing when they are those of the same look. The setup's Play gives its
-sounds to the main menu. S2's look of the menu plays on through the setup's output of S2's look, its music not started
+search has made it, and its sounds go on playing when they are those of the same look. A start of the player deletes the folder of each season
+whose first episode the game folder holds (`pruneMenuFiles`), and the menu then reads that season. The setup's Play
+gives its sounds to the main menu. S2's look of the menu plays on through the setup's output of S2's look, its music not started
 again. Any other pair closes the setup's output at once and the menu opens its own.
 
 `mcsmToolPath` finds the `mcsm` tool: `$MCSM_TOOL`, then the release's (`McsmRelease.tool`,
@@ -338,11 +342,11 @@ checks each install on a worker isolate (`searchInstalls`). A season takes its f
 found. Once an install passes, the setup makes its look from it and loads it. The first start and Settings, Game share
 one setup (`SetupController.shared`). A conversion goes on while the main menu shows: the tool points a new game folder
 to the mods before it makes the first season, and the menu's kit takes the player's own UI mod (`menuMods`) while the
-folder points to no mod with our kit, such as a folder that an older tool left unfinished. No screen past the setup
-shows a game folder with nothing to play: a conversion into a new place that Settings, Game chose reads the new place at
-its start, and a folder without an episode turns the menu into the first start's setup (`PlayerHost._folderChanged`),
-whose Play waits for a playable episode. A second season that becomes playable and changes the menu's look loads that
-look's kit and backdrop.
+folder points to no mod with our kit, such as a folder that an older tool left unfinished. The main menu shows a game
+folder with an episode, or a conversion that has begun and has the menu's files of one of its seasons
+(`SetupController.earlySeasons`, below). Any other folder with nothing to play turns the menu into the first start's
+setup (`PlayerHost._folderChanged`), such as a new place that Settings, Game chose, whose conversion reads the new place
+at its start. A second season that becomes playable and changes the menu's look loads that look's kit and backdrop.
 
 The tabs follow the approved mockups and texts (`$MCSM_DATA/evidence/setup/mockups/wording_v2.png`,
 `v3_4a_sounds_converting.png`) and the shots of the states beyond them that the owner approved
@@ -354,7 +358,7 @@ its disk (`freeDiskBytes` of `mcsm_setup`), the space needed and the most used w
 estimates" below), the seasons, female Jesse and Parallel Tasks. Auto passes no `--jobs` and the tool's own default
 runs: one task per core but one and one per 2 GB of the memory room after 2 GB, which the row reads as the tool does
 (half of the physical memory on macOS). Conversion has the progress, each overlay weighed by its season's
-converting time, the time left, Converting Now, Menu Sounds, Master Volume and Music Volume ("Settings" below), a
+converting time, the time left, Converting Now, Main Menu (the menu's files), Master Volume and Music Volume ("Settings" below), a
 season's row once it is converted or its episodes under its heading, then Pause or Continue with Show Log. Ready has
 the fast checks, each season's size, Full Check and Play. Every tab can be shown. A row that needs an earlier step is
 disabled with the reason in its panel.
@@ -364,8 +368,9 @@ per season (`SetupController.takeReady`, `ready_popup.dart`): "Season One, Episo
 goes on while you play. The main menu shows how far it is.", or "The first episodes of Season One and Season Two are
 ready…" when both are. Main Menu opens the main menu and Stay Here, or Escape, closes the popup over the tab and the
 row that had the focus. The popup takes no press in its first half second, which a key held for the page would give
-it. Its hint line gives Select and Stay Here in place of the page's. While a first episode can be played, the
-Conversion tab ends with a Play row whose Main Menu opens the main menu. A conversion's record read at a start
+it. Its hint line gives Select and Stay Here in place of the page's. While a first episode can be played, or a
+conversion runs whose season has its menu's files, the Conversion tab ends with a Play row whose Main Menu opens the
+main menu. A conversion's record read at a start
 (`restore`) marks its playable seasons as told.
 
 Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and Female Jesse, each
@@ -594,6 +599,20 @@ goes back to its own main menu (the pause menu's Main Menu, or S2's end of episo
 
 #### The main menu during a conversion
 
+The main menu shows in its full look before any episode is converted. The seasons it shows are those with an episode
+in the game folder and those of a conversion that has begun with their menu's files made ("The setup's look" above).
+The kit of a look reads its season's overlay once the game folder holds the season's first episode, else the season's
+menu's files (`menuKitRoot`), with the other season's overlay or files and the mods as its fallbacks. Its sounds come
+from the first episode's banks, else from the menu's files, which play the menu's music in S1's look as well, as no
+backdrop plays it without an episode. Each season's texts, saves and prefs come from its first episode, else from a
+session over its menu's files, which the UI mod's texts of the season (`mods/ui/s1/menu_texts.yml`) complete. Once the
+look's season's first episode arrives the kit loads again from it and opens the backdrop, the sounds that fit play on
+and each season's texts are read again from its first episode. On the Mac, from an empty data folder with both installs, the setup's
+search and the menu's files of S2 took 13.9 s, and the main menu showed in its full look 16.1 s after the start in S2's
+look and 17.2 s in S1's, two of those seconds the unattended run's presses of Convert the Game and Main Menu
+(`$MCSM_DATA/evidence/menufirst/`). Before, S1's look came with Ep101, 4.8 minutes into a first conversion on the
+workstation, and S2's with Ep201 after 12.1 minutes.
+
 While a conversion has begun and is not finished, the main page shows a panel at the right above the logo row
 (`statusPanel` of `conversion_status.dart`). It reads the setup's `SetupController.shared`, the same state, tool lines
 and estimates as the Conversion tab. It changes with them. Its heading is Converting the Game, Conversion Paused or
@@ -609,8 +628,8 @@ select at that episode and its OK closes it. On another page it waits until the 
 The episode select lists the conversion's episodes that the game folder does not hold yet in their places in story
 order, with their cards in grey, the status "SEASON ONE · CONVERTING 58 %", "WAITING" or "PAUSED AT 58 %" and the note
 that Lectern is converting the episode or converts it after the ones before it. The note's second line says that the
-episode can be played when that is done. Such a note has no warning glyph and the menus' grey edge (`UiCarouselNote.warn`). Before Season Two is in the
-game folder its cards show its first key art from the setup's look, which the menu's kit reads last. The select opens
+episode can be played when that is done. Such a note has no warning glyph and the menus' grey edge (`UiCarouselNote.warn`). Each card has its
+episode's title, description and art, S2's key art from its menu's files and our art of S1's episodes. The select opens
 on the newest save's episode, else on the first card that starts. The popups of the menu and of the setup show their
 own hint line, Select and the button that Escape presses, in place of the page's (`uiPopupHints`).
 
@@ -1274,6 +1293,14 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- The main menu before the first episode (`$MCSM_DATA/evidence/menufirst/`, `menu_files_data_test.dart`): checked on the
+  Mac from an empty data folder with both installs, in S2's look and S1's, the main page, the episode select and
+  Settings at 1920 by 1016, with a stand-in for `mcsm game update` that prints the first lines of a first conversion,
+  and the menu's texts, prefs and kit textures equal to the live seasons'. Not checked: a real conversion's first
+  episode arriving while the menu shows (the kit's and the texts' reload and the backdrop that opens, covered by unit
+  tests only), Settings, Controls' diagram before the first episode (the menu's files hold no `ui_diagram`), a store
+  that both seasons share before either season is converted, the first focus of S1's main page in an unattended run
+  (the first picture shows no focused row, the later ones do), Windows and Linux.
 - The hint line of the menus in play (`$MCSM_DATA/evidence/enterhint/`): checked on the Mac in S1's pause menu and
   settings page and S2's pause menu, a pad's glyphs by `device:pad` only. Not checked: a real pad, S2's settings pages,
   the pages of S1's settings with toggles and sliders, the player's own bindings in the hint line and a snapshot or
@@ -1382,6 +1409,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- The menu's files of both installs (about 0.6 GB in the data folder while neither season is in the game folder) are
+  not counted in the setup's Space Needed, and the Main Menu row of the Conversion tab gives no count while they are
+  made.
 - Textures as KTX2 alone ([design](../superpowers/specs/2026-12-08-ktx2-only-design.md) "Results",
   `$MCSM_DATA/evidence/ktx2only/`): checked on a migrated clone of the Mac's live folder with D1, the main menu's pages
   in both looks at 3840 by 2096 and 60 s of fresh Ep102 and Ep202 slices. Not checked: the menus and the in-play screens

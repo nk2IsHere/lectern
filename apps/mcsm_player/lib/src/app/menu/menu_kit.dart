@@ -103,17 +103,15 @@ String menuKitRoot(
 
 /// Loads the kit of [look] and, with [sound], starts the menu's audio over
 /// the first episode's banks of the look's season, rendered and not heard
-/// when [muted]. S2's look takes S2's season. S1's takes S1's font and our
-/// own kit's textures, its UI sounds and no music: its menu scene plays
-/// S1's music. A season without its first episode takes the menu's files
-/// of its install in [menu] ([menuKitRoot]), with the music in both looks.
-/// A season without either gives the plain stand-ins and no sound. The
-/// sounds play at [volumes]. [game] is the game folder, by default the
-/// player's. [own] is the player's own UI mod ([menuMods]). [pending] are
-/// the overlays of a conversion that the game folder does not hold yet,
-/// whose episode art the kit loads too. The setup's sounds [keep] become
-/// the menu's when they fit the look, and their music plays on. Sounds that
-/// do not fit close at once.
+/// when [muted]. S1's look takes S1's font, our own kit's textures and no
+/// music, as its menu scene plays it. A season without its first episode
+/// takes the menu's files of its install in [menu] ([menuKitRoot]), with
+/// the music in both looks, and one without either the plain stand-ins and
+/// no sound. The sounds play at [volumes]. [game] is the game folder and
+/// [own] the player's own UI mod ([menuMods]). [pending] are the overlays
+/// of a conversion that the game folder does not hold yet, whose episode
+/// art loads too. The setup's sounds [keep] become the menu's when they fit
+/// the look, and their music plays on. Sounds that do not fit close at once.
 Future<MenuKit> loadMenuKit({
   void Function(String)? log,
   bool sound = true,

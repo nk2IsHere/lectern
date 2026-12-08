@@ -76,10 +76,15 @@ S2's Enlighten bases, in `telltale` beside the reader) and each archive's contai
 pass all six in 1.1 s (S1) and 1.5 s (S2). `dart run mcsm_setup:find_installs` in the package prints what this computer
 has.
 
-`mcsm setup ui <install> --out=<dir> [--fonts=…] [--textures=…] [--audio]` writes the setup's look from the install's
-main menu boot (`tools/mcsm/lib/src/setup/`): its fonts with their pages and the named textures as KTX2 files, and
-`ui.json` with the season, the install and `textures: ktx2`, which a player checks before it reads the look, and with
-`--audio` the banks of the
+`mcsm setup ui <install> --out=<dir> [--fonts=…] [--textures=…] [--audio] [--menu]` writes the menu's files of an
+install from its main menu boot (`tools/mcsm/lib/src/setup/`): its fonts with their pages and the named textures as KTX2
+files, and `ui.json` with the season, the install, `textures: ktx2` and with `--menu` the version of the menu's records
+(`menu: 1`), which a player checks before it reads the folder. `--menu` adds the records that a session reads the main
+menu's texts, saves and prefs from, which the slicer writes in its menu mode (`writeMenuSlice`, `slice_menu.dart`): it
+mounts the Menu boot, skips the walk and runs its records, flows, scripts and resource sets phases over every prop and
+script of the boot, `ui_menu.dlog` and its language database, then writes a manifest with the season, the profile and
+the files by type. That part takes about 2 s and 20 to 35 MB a season on the Mac. With `--audio` it writes the banks of
+the
 project's and the menu's bank maps with the strings bank's event names, each file the same bytes as in the season's
 slice. Each bank's folder has `source.json` with the SHA-256 of the bank and of the strings bank and the converter's
 version (`bankSourceJson`). The slicer takes the setup look's folder of a bank whose record matches (`reusedBank`) in
