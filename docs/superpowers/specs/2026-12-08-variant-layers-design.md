@@ -4,7 +4,7 @@ Each option of an episode's choices becomes an equal layer over a shared base ov
 every option of the slice's choices shares, and `ep101_male` and `ep101_female` lie on it and hold only what is their
 own. The default option is then no longer the slice itself, which makes the variants of the
 [data-driven design](2026-12-08-data-driven-0.4.0.md) generic: a mod's choice adds layers in the same form. Slicing
-stays per option. This design is for the owner's decisions; nothing of it is built.
+stays per option. The owner's decisions are at the end; the order of work is in the last section.
 
 ## Layout
 
@@ -76,9 +76,13 @@ programs and records that differ for its Jesse.
 
 The session opens the option's layer. The catalog lists the playable layers and groups them by episode set as it
 groups `ep101` and `ep101_female` today; an entry's `overlays` map each option to its layer. `overlayFit` and
-`overlayProblem` walk the dependencies and reach the base. A recorded route, a save's record and `--slice=ep101` name
-the episode's overlay, which is now the base: `resolveSlice` takes a base to its default option's layer, so old
-routes and saves open the same episode.
+`overlayProblem` walk the dependencies and reach the base. A base is not playable: `--slice=ep101`, a route or a
+debug save that names `ep101` is refused with a message that gives the layers to use, `ep101_male` and
+`ep101_female`. The migration rewrites what it can reach that names an episode's base, and the repository's routes,
+tests, scripts and docs name the layers.
+
+A base is an overlay that the tools made (`format:`), with no boot of its own. The reader of a stack takes such an
+overlay as a dependency only, never as a mod on top of the overlays that share its season.
 
 ## 4. The balance, the fingerprints and the texture reuse
 
@@ -100,7 +104,11 @@ A rewrite with no slicing, at the next format, which breaks the players of the f
   `ep101_female` keeps its own files and lies on `ep101`;
 - an episode with the male Jesse alone: `ep101` keeps its files as the base and a new `ep101_male` takes the manifest
   and the records;
-- the seasons are balanced again once their episodes are rewritten.
+- the seasons stay as they are: the balance counts a file once per episode, in its base or a layer, which gives the
+  same seasons;
+- the player's data that names an episode's base moves to its default layer: the debug saves' `slice` and the
+  routes' `slice` under `$MCSM_DATA/runs/`. The game's own saves name episode sets, not overlays, and stay as they
+  are. Evidence folders keep their routes as they were recorded; a replay of one gives `--slice` with the layer.
 
 Measured above, the rewrite of an episode with both Jesses moves about 0.5 GB of entries for an S1 episode and 0.7 GB
 for an S2 episode between archives, and writes the new `metadata.yml` files. The check of a rewritten folder plays
@@ -116,9 +124,27 @@ Space: an episode with both Jesses holds about 55 % of what it holds today, from
 the staged slices are as large as today and the split shrinks them at once, so the peak of a conversion falls. The
 setup's estimates (`estimates.yml`) take new measurements of a first conversion once it is built.
 
-## Decisions for the owner
+## The owner's decisions
 
 1. The default option gets a layer of its own, `ep101_male`, and the base `ep101` keeps the episode's name.
-2. Old routes, saves and `--slice=ep101` open the default option's layer.
-3. The migration is a rewrite at the next format that breaks older players, with no slicing.
-4. Removing an optional option leaves the default layer as it is, which costs only space.
+2. A bare `ep101` is refused as a playable slice, with a message that gives the layers. The migration rewrites the
+   player's data that names it, and the repository's routes, tests, scripts and docs (D1, the routes, the corpus,
+   `d1_check`, the gate scripts) name the layers.
+3. The migration is a rewrite at the next format that breaks older players, with no slicing, in 0.4.0's one
+   migration.
+4. Removing an optional option deletes its layer alone; the default layer stays as it is, which costs only space.
+
+## Order of work
+
+1. The readers: a base that the tools made is never a mod on top of other stacks; a layer's season through its
+   base; a test over a folder with a base and two layers.
+2. The split (`splitLayers`): the classification of section 1 over the episode's archives, the copy of entries
+   without compressing them again, the layers' and the base's `metadata.yml` and the cooked base records; a check
+   that compares each option's view before and after, path by path, with the bytes. Proven on a copy of the live
+   folder (an APFS clone), with D1 unchanged and the sizes measured.
+3. The declarations and the tool: every option has an `overlay`, `{slice}_male` on the default; the slice's name is
+   the base; `game update` slices each option into staging and splits; the migration step of section 5 at the next
+   format; `migrationTargets`, the balance and the base records walk a layer's chain.
+4. The player: the catalog lists the layers, `resolveSlice` refuses a base, the setup's estimates per layer.
+5. The names: the routes, tests, scripts and docs of the repository move to the layers, and the migration moves the
+   runs' records.
