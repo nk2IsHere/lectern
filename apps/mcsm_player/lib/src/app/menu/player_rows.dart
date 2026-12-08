@@ -1,8 +1,8 @@
 // The player's own options as settings rows, which the main menu's Settings
-// and the game's settings pages in play both show. The UI mod's declarations
-// (settings_rows.yml of each season) put a row on a game's page by the id of
-// its option here. A row of either place reads and sets the option through
-// the same player's options, so a change in one shows in the other.
+// and the game's settings pages in play both show. The declarations
+// (settings_rows.yml of the base and the mods) put a row on a game's page by
+// the id of its option here. A row of either place reads and sets the option
+// through the same player's options, so a change in one shows in the other.
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../platform/mouse_sensitivity.dart';

@@ -1117,16 +1117,14 @@ not act shows the first acting input of that device in its place and a hint with
 entry is the player's own and takes Enter while it has the focus. A session whose menu module ran before the binding
 existed, such as a snapshot of an older build, keeps the hints' own inputs.
 
-The settings pages in play also show rows of the player's own options beside the game's rows. The UI mod declares
-them per season in `mods/ui/<season>/settings_rows.yml`, a list of flat records in the form of `metadata.yml`. A
-record's `page` is the prefix of the page's agents, such as `ui_menuControls`. Its `option` is the id of one of the
-player's options in `menu/player_rows.dart` (`playerOptionRows`), and its `after` is the id of the game's row that the
-row follows, which is the page's last row without it. A mod with a file of this name in its folder of a season gives
-that season's rows in place of the UI mod's. The player reads the file of the session's slice when play starts
-(`UiSettingsRows`) and logs a record that is not a row. Each row is built by the same function as in the main menu's
-Settings, over the session's options, so both show one value. A change applies from the next frame and the launcher
-keeps it in a run of its own. Both seasons put Mouse Sensitivity on Controls, a page that has only the game's controls
-diagram.
+The settings pages in play also show rows of the player's own options beside the game's rows. The base declares them
+in `mods/base/settings_rows.yml` and mods change them as any declaration
+([design](../superpowers/specs/2026-12-08-data-driven-0.4.0.md) "Settings rows"). A record gives the season, the page by the prefix of its agents, such as `ui_menuControls`, the id
+of one of the player's options in `menu/player_rows.dart` (`playerOptionRows`) and the game's row that the row follows,
+which is the page's last row without it. When play starts the player takes the rows of the session's season. Each row
+is built by the same function as in the main menu's Settings, over the session's options, so both show one value. A
+change applies from the next frame and the launcher keeps it in a run of its own. Both seasons put Mouse Sensitivity on
+Controls, a page that has only the game's controls diagram.
 
 A player's row draws with the game's row widgets at its place down the list (`menu_player_rows.dart`). The game keeps
 its hidden selection while the player's row has the focus. Down on the game's row before a player's row gives that row

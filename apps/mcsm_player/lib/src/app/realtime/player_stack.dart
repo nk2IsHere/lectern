@@ -5,19 +5,15 @@ part of 'realtime_mode.dart';
 // review over the game.
 extension _PlayerStack on _PlayerAppState {
   /// Gives the game's settings pages in play the player's rows that the
-  /// session's season declares ([UiSettingsRows]) over the session's
-  /// options. A declaration that is not a row is logged and gives no rows.
+  /// declarations give the session's season (`settings_rows.yml`) over the
+  /// session's options.
   void _bindPlayerRows() {
     final s = widget.session;
-    try {
-      UiPlayerRows.declared = [
-        for (final d in UiSettingsRows.of(s.view.slice.root))
-          UiPlayerRow(page: d.page, option: d.option, after: d.after),
-      ];
-    } on FormatException catch (e) {
-      widget.log?.call('player rows: none, ${e.message}');
-      UiPlayerRows.declared = const [];
-    }
+    final season = sliceSeasonName(s.view.slice.root);
+    UiPlayerRows.declared = [
+      for (final d in gameDeclarations().settingsRowsOf(season))
+        UiPlayerRow(page: d.page, option: d.option, after: d.after),
+    ];
     final options = _SessionOptions(s);
     UiPlayerRows.rowOf = (option) => playerOptionRows[option]?.call(options);
   }

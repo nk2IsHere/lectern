@@ -1,0 +1,13 @@
+# The player's own rows on the settings pages of the pause menu in play, beside the game's rows. Each record puts one of
+# the player's options on a page of a season's game.
+# Mouse Sensitivity on Controls, a page that shows only the game's controls diagram in both seasons.
+- # The season.
+  season: s1
+  # The page: the prefix of its agents in the game's menu scene.
+  page: ui_menuControls
+  # The player's option: mouseSensitivity, the speed of the mouse as it turns the camera or moves the reticle.
+  option: mouseSensitivity
+  # The game's row that the row follows, by its widget's id. Without it the row follows the page's last row.
+- season: s2
+  page: ui_menuControls
+  option: mouseSensitivity

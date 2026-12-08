@@ -70,6 +70,57 @@ void main() {
     });
   });
 
+  group('the player\'s rows on the settings pages in play', () {
+    test('Mouse Sensitivity on Controls in both seasons', () {
+      final d = Declarations.read(root: repo);
+      for (final season in ['s1', 's2']) {
+        expect(
+          [
+            for (final r in d.settingsRowsOf(season))
+              (r.page, r.option, r.after),
+          ],
+          [('ui_menuControls', 'mouseSensitivity', null)],
+          reason: season,
+        );
+      }
+    });
+
+    test('a mod adds a row after a game\'s row, removes one and needs a '
+        'declared season', () {
+      final t = Directory.systemTemp.createTempSync('mcsm_rows').path;
+      addTearDown(() => Directory(t).deleteSync(recursive: true));
+      File('$t/settings_rows.yml').writeAsStringSync('''
+- season: s1
+  page: ui_menuControls
+  option: mouseSensitivity
+  removed: true
+- season: s2
+  page: ui_menuSettingsAudioDisplay
+  option: mouseSensitivity
+  after: master
+''');
+      final d = Declarations.fromFolders([base, t]);
+      expect(d.settingsRowsOf('s1'), isEmpty);
+      expect(
+        [for (final r in d.settingsRowsOf('s2')) (r.page, r.after)],
+        [('ui_menuControls', null), ('ui_menuSettingsAudioDisplay', 'master')],
+      );
+      File(
+        '$t/settings_rows.yml',
+      ).writeAsStringSync('- {season: s9, page: p, option: o}\n');
+      expect(
+        () => Declarations.fromFolders([base, t]),
+        throwsA(
+          isA<DeclarationError>().having(
+            (e) => e.problems.join(),
+            'problems',
+            contains('of the season s9, which no file declares'),
+          ),
+        ),
+      );
+    });
+  });
+
   group('name patterns', () {
     test('expand from the left, nested, padded and by letter', () {
       expect(expandNamePattern('a{x,y}{1..2}'), ['ax1', 'ax2', 'ay1', 'ay2']);

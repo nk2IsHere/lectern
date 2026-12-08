@@ -116,6 +116,15 @@ const declarationSubjects = {
       'removed': _flag,
     },
   ),
+  'settings_rows.yml': DeclarationSubject(
+    'settings_rows.yml',
+    key: ['season', 'page', 'option'],
+    fields: {
+      'season': _text, 'page': _text, 'option': _text, 'after': _text, //
+      'removed': _flag,
+    },
+    required: {'season', 'page', 'option'},
+  ),
 };
 
 /// The records of one declaration file as read, before the merge.

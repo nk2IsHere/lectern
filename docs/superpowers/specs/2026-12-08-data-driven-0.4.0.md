@@ -51,6 +51,7 @@ the draft has them.
 | `variants.yml` | one option of a choice that changes the slices that list the choice | `choice`, `option` |
 | `starts.yml` | one value that a scene slice's start writes | `start`, `agent`, `key` |
 | `estimates.yml` | the setup's measured costs | the given ones of `season`, `slice`, `choice`, `option` |
+| `settings_rows.yml` | a row of the player's options on a game's settings page in play | `season`, `page`, `option` |
 | `<ui mod>/<season>/menu.yml` | the main menu's look of a season | the file itself |
 
 ### Seasons
@@ -244,6 +245,21 @@ Every constant of `setup_estimate.dart` and `setup_data.dart` (U3, U4) becomes a
 A mod's slice gives its own `overlay_bytes` and `overlay_minutes` in a record with `slice:`. A play slice without a
 record takes its season's mean per episode, as the setup does now.
 
+### Settings rows
+
+```yaml
+- season: s2
+  page: ui_menuControls
+  option: mouseSensitivity
+```
+
+A record puts one of the player's own options on a settings page of the pause menu, beside the game's rows. `page` is
+the prefix of the page's agents in the game's menu scene and `option` the id of an option that the player's code gives
+(`playerOptionRows`). `after` is the id of the game's row that the row follows, the page's last row without it. The
+reader refuses a row of a season that no file declares. An option that the player lacks shows no row. The base puts
+Mouse Sensitivity on Controls in both seasons ([player](../../areas/player.md) "Presentation, menu and reticle
+screens").
+
 ### The main menu's look in the UI mod
 
 Each season's folder of the UI mod gets a `menu.yml` beside its `menu_texts.yml`. Each declared season has a look,
@@ -328,7 +344,8 @@ declaration files at a mod's root are not game files: the mod's layer does not r
   scenes' agents, the cook's engine textures) stay code by the audit's kind C, selected by `engine`.
 - Reading the episodes from the game's data (the audit's kind A for T1, S1, S5): the owner chose a listed episode set.
   The game's own Lua still reads "Episode Count" from `ui_episode_info.prop` at run time.
-- `rfw` screens for mods and settings rows that a mod adds come with the mod screens' own design.
+- `rfw` screens for mods and rows of a mod's own options, which the player's code does not give, come with the mod
+  screens' own design.
 - kJesseOutfits (L3) stays a pattern of `extra_roots` and is not read from PlayerChoice.lua's constants.
 
 ## Open items

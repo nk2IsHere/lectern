@@ -223,6 +223,19 @@ final class DeclaredEstimate {
   final double? overlayMinutes, balanceMinutes, firstMinutes;
 }
 
+/// A row of the player's option [option] on the game's settings page
+/// [page] of the season [season] in play, after the game's row [after] or
+/// after the page's rows (`settings_rows.yml`).
+final class DeclaredSettingsRow {
+  DeclaredSettingsRow.of(Map<String, Object?> m)
+    : season = m['season']! as String,
+      page = m['page']! as String,
+      option = m['option']! as String,
+      after = m['after'] as String?;
+  final String season, page, option;
+  final String? after;
+}
+
 List<String> _texts(Object? v) => v == null ? const [] : v as List<String>;
 
 /// Adds a line to [problems] for each reference of [d] that does not hold
@@ -348,6 +361,16 @@ void checkDeclarations(
         key,
         'option ${e.option} of ${e.choice} in '
             '${e.season} has values and no property.',
+      );
+    }
+  }
+  for (final r in d.settingsRows) {
+    if (!seasons.contains(r.season)) {
+      bad(
+        'settings_rows.yml',
+        '${r.season}|${r.page}|${r.option}',
+        'the row ${r.option} on ${r.page} is of the season ${r.season}, '
+            'which no file declares.',
       );
     }
   }

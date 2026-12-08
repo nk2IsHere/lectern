@@ -1,8 +1,8 @@
 // The player's own rows on the game's settings pages in play, beside the
-// game's rows. A declaration of the UI mod puts one of the player's options
-// on a page. The menu's screen draws the row with the game's rows, its key
-// map moves the focus over both and the player answers the row's events,
-// which the game does not receive.
+// game's rows. A declaration (settings_rows.yml) puts one of the player's
+// options on a page. The menu's screen draws the row with the game's rows,
+// its key map moves the focus over both and the player answers the row's
+// events, which the game does not receive.
 import 'package:flutter/foundation.dart';
 
 import '../settings/settings_data.dart';

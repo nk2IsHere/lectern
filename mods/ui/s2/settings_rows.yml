@@ -1,9 +1,0 @@
-# The player's own rows on the settings pages of the pause menu, beside the game's rows. Each record puts one of the
-# player's options on a page of the game, after the page's rows or after the game's row of the field after, the id of
-# that row's widget. A mod with a file of this name in its folder of a season gives that season's rows in place of
-# these.
-# Mouse Sensitivity on Controls, which shows only the game's controls diagram.
-- # The page: the prefix of its agents in the game's menu scene.
-  page: ui_menuControls
-  # The player's option: mouseSensitivity, the speed of the mouse as it turns the camera or moves the reticle.
-  option: mouseSensitivity

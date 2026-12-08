@@ -8,8 +8,9 @@ import 'slice_files.dart';
 
 /// The game's content as the base game and the mods declare it: seasons,
 /// traced builds, slices, the options of the variant choices, the values of
-/// the slices' starts and the setup's estimates (the design of game content
-/// from data in docs/superpowers/specs).
+/// the slices' starts, the setup's estimates and the player's rows on the
+/// game's settings pages in play (the design of game content from data in
+/// docs/superpowers/specs).
 ///
 /// The files of `mods/base/` come first, then those of each mod of the game
 /// folder. A record whose key an earlier one has sets the fields it gives,
@@ -24,6 +25,7 @@ final class Declarations {
     this.effects,
     this.starts,
     this.estimates,
+    this.settingsRows,
   );
 
   final List<DeclaredSeason> seasons;
@@ -39,6 +41,9 @@ final class Declarations {
   final List<DeclaredEffect> effects;
   final List<DeclaredStart> starts;
   final List<DeclaredEstimate> estimates;
+
+  /// The player's rows on the game's settings pages in their order.
+  final List<DeclaredSettingsRow> settingsRows;
 
   /// The folder of the base declarations under the repository's or the
   /// release's files.
@@ -160,6 +165,7 @@ final class Declarations {
       ],
       [for (final m in of('starts.yml')) DeclaredStart.of(m)],
       [for (final m in of('estimates.yml')) DeclaredEstimate.of(m)],
+      [for (final m in of('settings_rows.yml')) DeclaredSettingsRow.of(m)],
     );
     final paths = {
       for (final MapEntry(key: f, value: rs) in merged.entries)
@@ -263,6 +269,12 @@ final class Declarations {
   List<DeclaredBuild> buildsOf(String season) => [
     for (final b in builds)
       if (b.season == season) b,
+  ];
+
+  /// The player's rows on the settings pages of [season] in their order.
+  List<DeclaredSettingsRow> settingsRowsOf(String season) => [
+    for (final r in settingsRows)
+      if (r.season == season) r,
   ];
 
   /// The values that the start [start] writes, in their order.
