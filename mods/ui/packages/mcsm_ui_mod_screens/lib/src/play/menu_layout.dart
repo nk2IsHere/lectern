@@ -94,6 +94,34 @@ final class MenuLayout {
   /// The index in [entries] of the player's row with the focus, or -1.
   late final ownFocus = ownFocusOf(page.prefix, entries);
 
+  /// The scale of the game's own picture on a page without the game's
+  /// rows, such as the controls diagram, which makes room above it for the
+  /// player's rows. The picture keeps its place at the bottom of the list
+  /// ([pictureAnchor]) and the panel does not show. 1 on every other page.
+  late final double pictureScale = pause || page.rows.isNotEmpty
+      ? 1
+      : switch (entries.length) {
+          0 => 1,
+          final n =>
+            (UiSettingsLayout.listBottom -
+                    UiSettingsLayout.listTop -
+                    n * UiSettingsLayout.rowPitch -
+                    _pictureGap) /
+                (UiSettingsLayout.listBottom - _pictureTop),
+        };
+
+  /// The place of the view that keeps its place as the picture scales: the
+  /// list's bottom in the middle of the view.
+  static const pictureAnchor = Alignment(
+    0,
+    UiSettingsLayout.listBottom / uiReferenceHeight * 2 - 1,
+  );
+
+  /// The highest the game's pictures reach in both seasons, S1's controls
+  /// diagram's labels, and the room between the player's rows and the
+  /// picture, in reference pixels.
+  static const _pictureTop = 200.0, _pictureGap = 28.0;
+
   /// The tabs, the settings page's buttons by widget id and label.
   late final tabs = home == null
       ? const <(String, String)>[]
@@ -260,6 +288,7 @@ final class MenuLayout {
     acting: kept.acting,
     own: kept.own,
     onOwnFocus: kept.onOwnFocus,
+    panel: kept.panel,
     onTab: kept.onTab,
     onBack: kept.onBack,
   );
@@ -283,6 +312,7 @@ final class MenuLayout {
       acting: acting,
       own: own.keys.toSet(),
       onOwnFocus: (id) => UiPlayerRows.focus(page.prefix, own[id]),
+      panel: pictureScale == 1,
       onTab: (i) {
         if (tabEvent(i) case final e?) c.post(e);
       },

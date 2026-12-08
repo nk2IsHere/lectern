@@ -338,6 +338,7 @@ class UiSettingsPage {
     this.acting,
     this.own = const {},
     this.onOwnFocus,
+    this.panel = true,
     int? marked,
   }) : marked = marked ?? tab;
 
@@ -358,6 +359,10 @@ class UiSettingsPage {
   /// Receives the id of the player's row under the pointer, and null as the
   /// pointer leaves it.
   final ValueChanged<String?>? onOwnFocus;
+
+  /// Shows the panel of the focused row. A game's page whose own picture
+  /// takes the panel's room, such as the controls diagram, has none.
+  final bool panel;
 
   UiSettingsTab? get shown => tab >= 0 && tab < tabs.length ? tabs[tab] : home;
 }

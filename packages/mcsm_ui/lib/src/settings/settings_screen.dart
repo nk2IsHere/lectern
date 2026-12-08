@@ -558,7 +558,9 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
               // A page of the game's without rows, such as its controls
               // diagram, keeps the room for its own picture. The panel keeps
               // its right margin in a view wider than 16:9.
-              if (tab?.body == null && (!page.external || rows.isNotEmpty))
+              if (tab?.body == null &&
+                  page.panel &&
+                  (!page.external || rows.isNotEmpty))
                 Positioned(
                   right: UiSpace.margin * px,
                   top: UiSettingsLayout.listTop * px,

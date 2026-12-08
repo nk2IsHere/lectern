@@ -148,7 +148,16 @@ Widget menuScreen(UiScreenContext c) {
           )
         else if (kept != null)
           Positioned.fill(child: UiView(child: UiSettingsScreen(kept))),
-        Positioned.fill(child: mirror),
+        Positioned.fill(
+          child: switch (layout?.pictureScale) {
+            final s? when s != 1 => Transform.scale(
+              scale: s,
+              alignment: MenuLayout.pictureAnchor,
+              child: mirror,
+            ),
+            _ => mirror,
+          },
+        ),
         if (popup != null) Positioned.fill(child: popup.build()),
       ],
     ),

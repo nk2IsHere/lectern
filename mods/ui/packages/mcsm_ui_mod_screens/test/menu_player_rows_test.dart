@@ -251,6 +251,14 @@ void main() {
     final page = MenuLayout.of(UiScreenContext(s, (_) {}))!.settings();
     expect(page.focus, 'speed');
     expect(page.own, {'speed'});
+    // The game's picture, the controls diagram, scales down under the row
+    // to the list's bottom, and the panel gives it its room.
+    final layout = MenuLayout.of(UiScreenContext(s, (_) {}))!;
+    expect(layout.pictureScale, closeTo(642 / 778, 1e-9));
+    expect(page.panel, isFalse);
+    final audio = MenuLayout.of(UiScreenContext(_audioPage('size'), (_) {}))!;
+    expect(audio.pictureScale, 1);
+    expect(audio.settings().panel, isTrue);
     expect(_press(s, UiKey.up).$1?[2], 'stay');
     expect(_press(s, UiKey.down).$1?[2], 'stay');
     _press(s, UiKey.right);
