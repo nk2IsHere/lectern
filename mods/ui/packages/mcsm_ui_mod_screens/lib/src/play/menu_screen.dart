@@ -85,8 +85,12 @@ Widget menuScreen(UiScreenContext c) {
   // Between two pages of a tab switch the page before stays.
   final kept = up != null ? MenuLayout.keptPage : null;
   final popup = menuPopupOf(c);
-  final skip =
+  final pageSkip =
       layout?.skip ?? (_, v) => v['priority'] == up || isMenuBackdrop(v);
+  // The pause menu's black foreground, which the game's show and hide
+  // chores fade over the whole view, draws as the shade's fade instead.
+  bool skip(String name, Map<String, Object?> v) =>
+      name == _foreground || pageSkip(name, v);
   final mirror = mirrorScreen(
     c,
     c.text('scene', 'season').isEmpty ? _menu : _menuMapped,
@@ -114,8 +118,20 @@ Widget menuScreen(UiScreenContext c) {
     builder: (_, t, child) => Opacity(opacity: t, child: child),
     child: Stack(
       children: [
-        if (layout != null || up != null)
-          const Positioned.fill(child: IgnorePointer(child: menuShade)),
+        if (layout != null)
+          const Positioned.fill(child: IgnorePointer(child: menuShade))
+        else if (up != null)
+          // Between two pages and while the menu closes the shade fades out
+          // as the game's foreground fades in, over the hide chore's 0.5 s
+          // in S2 and 1 s in S1 [LOCAL S1 and S2 ui_menuPause_hide.chore].
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: 1 - _foregroundAlpha(c),
+                child: menuShade,
+              ),
+            ),
+          ),
         if (layout != null)
           Positioned.fill(
             child: UiView(
@@ -133,6 +149,20 @@ Widget menuScreen(UiScreenContext c) {
       ],
     ),
   );
+}
+
+/// The pause menu's black foreground [LOCAL S1 and S2 Menu_Pause.lua,
+/// ui_menuPause_show.chore, ui_menuPause_hide.chore].
+const _foreground = 'ui_menuPause_fillForeground';
+
+/// The foreground's alpha while it shows, else 0.
+double _foregroundAlpha(UiScreenContext c) {
+  final v = c.screen.items[_foreground]?.values;
+  if (v == null || v['shown'] != true) return 0;
+  return switch (v['alpha']) {
+    final double a => a.clamp(0.0, 1.0),
+    _ => 0,
+  };
 }
 
 /// An icon of the game's text markup, `<ui_legend_backIcon.d3dtx:-15>`.
