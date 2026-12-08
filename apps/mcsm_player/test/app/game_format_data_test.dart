@@ -19,7 +19,7 @@ import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 /// The episode select over the game folder's seasons with Ep201 to Ep204 in
-/// the four states that the player does not play: a migration left
+/// the four states that the player does not play. Those are a migration left
 /// unfinished, an older format, a newer one and an episode converted on
 /// another computer.
 void main() {

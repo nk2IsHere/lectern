@@ -71,7 +71,7 @@ void main() {
     expect(overlaysToUpdate(tmp.path), ['ep102']);
   });
 
-  test("the lines of a rebuild and of the Metal libraries move their "
+  test('the lines of a rebuild and of the Metal libraries move their '
       'episode', () {
     final u = UpdateProgress(['ep202', 'ep203']);
     u.take('progress: 1/2 ep202 rebuilding');

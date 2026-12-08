@@ -2,8 +2,8 @@
 // game folder holds, as an episode copied from another computer (the overlay
 // import design in docs/superpowers/specs). Its whole view is found from its
 // own files and the files that its record says it read from beneath, then
-// merged against this folder's season as a remake is: the overlay holds the
-// units that differ from it and nothing beneath is written.
+// merged against this folder's season as a remake is. The overlay then holds
+// the units that differ from it and nothing beneath is written.
 
 import 'dart:io';
 
@@ -52,12 +52,12 @@ Map<String, String> staleContents(String game) {
   return out;
 }
 
-/// The whole view of an overlay that a rebase merges: each path with the
-/// file that holds its bytes and the paths that were found nowhere.
+/// The whole view of an overlay that a rebase merges, each path with the
+/// file that holds its bytes, and the paths that were found nowhere.
 typedef RebaseView = ({Map<String, GameFile> files, List<String> missing});
 
 /// The view of the overlay [src] for a rebase over the overlays beneath
-/// [target] in the game folder [game]: its own files and each path that it
+/// [target] in the game folder [game], its own files and each path that it
 /// read from beneath. Those are its files beneath in their own game folder
 /// when [src] is outside [game] in a folder that holds the overlays beneath
 /// it, as a game folder of another computer. Otherwise its record (`cooked/base.json`) gives each with its CRC-32
@@ -108,7 +108,7 @@ RebaseView? rebaseView(
   return (files: files, missing: missing);
 }
 
-/// The overlay folders of [dir]: its own when it is one, else those of the
+/// The overlay folders of [dir], its own when it is one, else those of the
 /// game folder that it is. A folder whose name holds a dot is not one.
 List<String> _overlaysIn(String dir) {
   if (File('$dir/${SliceOverlays.metadataFile}').existsSync()) return [dir];
@@ -122,12 +122,12 @@ List<String> _overlaysIn(String dir) {
 }
 
 /// Merges [view] (from [rebaseView] of [src]) against the overlays beneath
-/// the overlay [name] of [game] and puts the result in place of [name]: a
-/// unit whose files all match beneath by CRC-32 and size is left to it,
+/// the overlay [name] of [game] and puts the result in place of [name]. A
+/// unit whose files all match beneath by CRC-32 and size is left to it, and
 /// every other unit goes into the overlay whole. The new overlay is written
 /// beside as `<name>.next` with its records, packed when [src] is packed,
-/// its `metadata.yml` [src]'s with [step] added; then every path of [view]
-/// is read through it and compared, and it is swapped in. Throws before the
+/// its `metadata.yml` [src]'s with [step] added. Every path of [view] is
+/// then read through it and compared, and it is swapped in. Throws before the
 /// swap when a path reads otherwise. Returns the count of files that it
 /// holds of [view].
 int placeRebased(
@@ -228,7 +228,7 @@ int placeRebased(
 }
 
 /// Puts back the overlays of [game] whose swap a stop left between its two
-/// renames ([placeRebased], `mergeEpisode`): a `<name>.next` with its
+/// renames ([placeRebased], `mergeEpisode`). A `<name>.next` with its
 /// `metadata.yml` takes the name, else `<name>.old` does. With [only] just
 /// those names. Returns the names put back.
 List<String> recoverSwaps(String game, {Set<String>? only}) {

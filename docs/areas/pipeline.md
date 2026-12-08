@@ -426,6 +426,8 @@ season's install of the same places without the options and without the checks.
   - `unpack <overlay> [<path>…]`: entries written as loose files; all of them make a folder overlay again. It writes
     each file new and renames it over its path and a hard link there keeps the file it shares.
   - `mark <episode>… --step=… [--at=<commit>]`: a provenance step added, no file changed.
+  - `import <folder>… [--replace]`: overlays of another computer taken in, a whole game folder or single overlay
+    folders (below, "Overlays from another computer").
   - `balance [--season=…] [--dry-run]`, `mods`, `migrations [--json]` and `update` (below).
 - `pack`, `unpack`, `balance` and the slicer's archive writer refuse an overlay that holds a link to a folder, whose
   files they would take and delete as the overlay's own.
@@ -516,6 +518,10 @@ season's install of the same places without the options and without the checks.
   written again with them. The season holds the new format and an episode only what differs. A migration limited
   with `--slice` to some episodes leaves their season out: each of them then keeps every file its refresh wrote. A
   crash leaves `migrating:` and the next update runs that plan again. An overlay of a newer format stops the update.
+- The step 2 to 3 is a mark that writes the records of the next section: after each season's step the runner writes the
+  season's content id and its episodes' records as the folder stands, and an episode that migrates from format 2 alone
+  gets its records over the season beside it. It changes no game file and does not break the players of format 2. It
+  took 28 s for the 28 overlays of a clone of the Mac's live folder.
 - `--check` lists each plan (`ep101: format 0 to 1, mark`) and `mcsm game migrations [--json]` prints the registry for
   a release's `release.json`. Each migration says whether the players of the format before it still read what it
   makes (`breaks:`, false for a mark). The tools write `compatible:` beside `format:`, the `to` of the last migration
@@ -525,6 +531,56 @@ season's install of the same places without the options and without the checks.
   `mcsm game` (`gameSlices`); a female overlay without them takes its episode's with `--jesse=female`.
 - A test pins prismarine's `cookVersion` to the registry's `formatCookVersion`: a pin that changes the cook's format
   needs a recook migration.
+
+### Overlays from another computer
+
+- An overlay holds only what differs from the overlays beneath it. One made on another computer over another version
+  of its season (another first episode, another commit, another balance) reads this computer's season wherever its
+  own files do not hold a path, and so reads other bytes wherever the two seasons differ. The records below tell such
+  an overlay apart and `mcsm game update` rebuilds it ([design](../superpowers/specs/2026-12-08-overlay-import-design.md)).
+- An overlay that others depend on, a season, records its content id as `contents:` in its `metadata.yml`: the first 16
+  hex digits of the SHA-256 of the sorted lines of lower-cased path, CRC-32 and size of every file that its dependents
+  can read, its own units left out (`game_base.dart`). A packed overlay's id comes from its archives' indexes (0.4 s for
+  `s2.zip`, 0.8 s for `s1.zip` on the Mac), a loose file is read for its CRC-32. Packing or unpacking keeps the id, and
+  a season made from the same first episode at the same commit and balanced the same way has the same id on every
+  computer: the Mac's live `s1` and the workstation's shared `s1` are both `10790674241cdb1d`.
+- An overlay that depends on others records `base:`, the content id of each overlay beneath it, and
+  `cooked/base.json`, each path of its view that it reads from beneath with its CRC-32 and size (Ep203's: 3.2 MB). The
+  record is a loose file of a packed overlay until the next pack folds it into `cooked.zip`. An overlay with S2's
+  Metal bundles records `metal:`, true when they carry Metal libraries.
+- `mcsm game build`, `take` and `remake` write an overlay's records into its new folder before they swap it in, the
+  balance writes the season's id and its episodes' records at its end, and the migrations after each season's step.
+  A season's new records go to each overlay on it whose `base:` held its id before, or that had none; one made over
+  other files stays foreign.
+- An overlay is foreign when its `base:` does not hold the `contents:` of an overlay beneath it, or it has none at
+  format 3 (`madeOverBeneath`, `OverlayFit.foreign` of `mcsm_paths`). The check costs the player nothing more at its
+  start: it reads only the `metadata.yml` files that it reads for the formats ([player](player.md) "The main menu").
+  `mcsm game update --check` also computes each season's id from its files and lists a season whose files differ from
+  its id; the update writes the new id, and its episodes then read as foreign and are rebuilt.
+- `mcsm game update`, also with `--migrations-only`, first puts back an overlay whose swap a stop left between its two
+  renames (`recoverSwaps`: a `<name>.next` with its `metadata.yml` takes the name, else `<name>.old`). It rebuilds each
+  foreign overlay before the migrations (`game_rebase.dart`): each recorded path is looked for with its CRC-32 and size
+  beneath the overlay, then at the same path in the folder's other overlays, such as an episode that kept its own copy
+  of a unit. When every path is found, its whole view is merged against this season as a remake merges: a unit whose
+  files all match beneath is left to it and any other unit goes into the overlay whole. The new overlay is written as
+  `<name>.next` with its records, every path of its view is read through it and compared, and it is swapped in;
+  nothing beneath is written and the season is marked for its balance. When a path is found nowhere, or the overlay
+  has no record, the overlay is made again from the install as a missing one is. A rebased overlay reads what a fresh
+  make at the commit that made it reads over this season.
+- On a Mac where `xcrun` finds Apple's Metal compiler, the update compiles the Metal libraries of each overlay with
+  `metal: false` (`game_metal.dart`): each Metal bundle's sources through the shader cache with the slicer's flags, the
+  bundle put together again as the cook puts it together and `cooked.zip` written again. An overlay without them plays
+  on a Mac, as the engine compiles a program's source when a draw first uses it; a Mac without the compiler makes such
+  bundles itself, and the update leaves them.
+- `mcsm game import <folder>… [--replace]` takes a whole game folder or single overlay folders. A season that this
+  folder lacks is copied whole (APFS clones on macOS, copies elsewhere, its `metadata.yml` last) with the overlays over
+  it as they are. Any other overlay is rebased from its source: one in a game folder that holds its season from its
+  own view there, which needs no record and so also takes overlays of format 2; a single overlay from its record,
+  found in this folder. An overlay that this folder has stays unless `--replace`, one of a newer format and one whose
+  files are found nowhere are left out, and on a Mac with the compiler the overlays taken in get their Metal libraries.
+  An overlay copied by hand is rebuilt by the next update.
+- An overlay copied from a computer before format 3 carries no record: its migration takes it as made over the season
+  beside it. `mcsm game import` from its whole game folder takes it in right.
 
 ### The preload schedule
 

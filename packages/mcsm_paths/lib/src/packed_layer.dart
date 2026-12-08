@@ -30,7 +30,8 @@ final class PackedLayer {
   /// The archive of the overlay folder [dir] that holds its files other
   /// than the cooked ones, `<dir>/<name>.zip`. A folder that a tool writes
   /// beside an overlay, such as `ep202.next`, holds the archive of the
-  /// overlay's name: an overlay's name holds no dot.
+  /// overlay's name, the part before the dot. An overlay's name holds no
+  /// dot.
   static String archivePath(String dir) {
     final d = slashed(dir);
     final base = baseNameOf(d), dot = base.indexOf('.');

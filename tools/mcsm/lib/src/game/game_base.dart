@@ -1,10 +1,11 @@
 // The records that tell an overlay made over this game folder's season from
-// one made over other files, as an episode copied from another computer
-// (the overlay import design in docs/superpowers/specs): the content id of an
-// overlay that others depend on (`contents:`), the ids of the overlays
-// beneath an overlay when its view was made right (`base:`), the files that
-// it reads from beneath with their CRC-32 and size (`cooked/base.json`) and
-// whether its Metal bundles carry Metal libraries (`metal:`).
+// one made over other files, as an episode copied from another computer (the
+// overlay import design in docs/superpowers/specs). An overlay that others
+// depend on records its content id as `contents`. An overlay records the ids
+// of the overlays beneath it when its view was made right as `base`, the
+// files that it reads from beneath with their CRC-32 and size in
+// `cooked/base.json` and whether its Metal bundles carry Metal libraries as
+// `metal`.
 
 import 'dart:convert';
 import 'dart:io';
@@ -18,8 +19,8 @@ import 'package:prismarine_shaders/prismarine_shaders.dart';
 import 'game_folder.dart' show unitOf;
 import 'game_metadata.dart';
 
-/// The CRC-32 of [f]: an archive's entry's from the archive's index, a file
-/// on disk read in 4 MB pieces.
+/// The CRC-32 of [f]. An archive's entry gives it from the archive's index,
+/// and a file on disk is read in 4 MB pieces.
 int crcOf(GameFile f) {
   if (f.crc case final c?) return c;
   final r = File(f.path).openSync();
@@ -43,7 +44,7 @@ typedef FileSum = ({int crc, int size});
 
 FileSum sumOf(GameFile f) => (crc: crcOf(f), size: f.length);
 
-/// The content id of the overlay [dir]: the first 16 hex digits of the
+/// The content id of the overlay [dir], the first 16 hex digits of the
 /// SHA-256 of its files that the overlays on it can read, each as a line of
 /// its lower-cased path, CRC-32 and size, sorted. Its own units ([unitOf]),
 /// which no overlay on it reads, are left out.
@@ -83,8 +84,8 @@ Map<String, GameFile> filesBeneath(String dir) {
 }
 
 /// The record of the overlay [dir] as `cooked/base.json` holds it, or null
-/// without one: the content ids that it was made over and each path that it
-/// reads from beneath with its sum.
+/// without one. It holds the content ids that it was made over and each path
+/// that it reads from beneath with its sum.
 ({Map<String, String> base, Map<String, FileSum> files})? readBaseRecord(
   String dir,
 ) {
@@ -104,10 +105,10 @@ Map<String, GameFile> filesBeneath(String dir) {
 }
 
 /// Writes the records of the overlay [dir], which depends on others, as its
-/// files and those beneath it stand: `cooked/base.json` with each path that
-/// it reads from beneath, and its `metadata.yml`'s `base:` with the content
-/// id of each overlay beneath it and `metal:`. The record is a loose file,
-/// written whole beside its path and renamed over it.
+/// files and those beneath it stand. `cooked/base.json` gets each path that
+/// it reads from beneath, and its `metadata.yml` the content id of each
+/// overlay beneath it as `base` and its Metal record as `metal`. The record
+/// is a loose file, written whole beside its path and renamed over it.
 void writeBaseRecord(String dir) {
   SliceOverlays.forget(dir);
   final game = folderOf(dir);
@@ -141,7 +142,7 @@ void writeBaseRecord(String dir) {
 /// Writes the content id of the overlay [dir] (`contents:`) after a tool
 /// changed its files and kept what the overlays on it read, and the records
 /// of each overlay of its game folder that depends on it and was made over
-/// it before ([writeBaseRecord]): one without records or whose `base:` holds
+/// it before ([writeBaseRecord]), one without records or whose `base` holds
 /// its id before. An overlay made over other files stays foreign. [log]
 /// gets a line per overlay.
 void writeSeasonRecords(String dir, {void Function(String)? log}) {
@@ -177,7 +178,7 @@ List<String> dependentsOf(String dir) {
 /// The folder of an overlay's Metal shader bundles.
 const metalBundles = 'cooked/shaders/bundle/metal';
 
-/// Whether the Metal bundles of the overlay [dir] carry Metal libraries:
+/// Whether the Metal bundles of the overlay [dir] carry Metal libraries,
 /// true when a shader of its first bundle with one has a library. Null
 /// without Metal bundles.
 bool? metalRecord(String dir) {

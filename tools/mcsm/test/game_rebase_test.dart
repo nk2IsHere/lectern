@@ -10,7 +10,7 @@ import 'package:mcsm_tool/src/game/game_pack.dart';
 import 'package:mcsm_tool/src/game/game_rebase.dart';
 import 'package:test/test.dart';
 
-/// Game folders made over seasons that differ: `a` from three episodes, whose
+/// Game folders made over seasons that differ, `a` from three episodes, whose
 /// season takes the clip that two of them share, and `b` from fewer, whose
 /// season keeps the first episode's clip. An episode copied from `a` to `b`
 /// reads the wrong clip until it is rebuilt.

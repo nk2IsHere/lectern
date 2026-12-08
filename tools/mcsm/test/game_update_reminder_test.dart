@@ -69,7 +69,7 @@ void main() {
           ..writeAsStringSync(text)
           ..setLastModifiedSync(time);
     final made = DateTime(2026), cooked = DateTime(2026, 2);
-    // The season holds no file: its content id is the empty text's.
+    // The season holds no file. Its content id is the empty text's.
     const empty = 'e3b0c44298fc1c14';
     write(
       's1/metadata.yml',

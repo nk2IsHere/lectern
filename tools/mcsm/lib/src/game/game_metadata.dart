@@ -349,7 +349,7 @@ bool foldedFile(String path) =>
     path == 'RESLICE_COMMAND.txt' || manifestRecords.containsKey(path);
 
 /// Writes the `metadata.yml` of the overlay [dir] again with the records
-/// given: its content id [contents], the ids of the overlays beneath it
+/// given, its content id [contents], the ids of the overlays beneath it
 /// [base] and [metal]. Its other keys and its first comment stay. The new
 /// text replaces the file whole.
 void rewriteMetadata(

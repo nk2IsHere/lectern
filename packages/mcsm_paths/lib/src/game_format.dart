@@ -166,8 +166,8 @@ List<String> overlaysBeneath(String game, String name) {
 }
 
 /// Whether the overlay [name] of [game] with the `metadata.yml` [meta] was
-/// made over the files that the overlays beneath it hold now: its `base:`
-/// holds the `contents:` of each of them. An overlay below
+/// made over the files that the overlays beneath it hold now. Its `base:`
+/// then holds the `contents:` of each of them. An overlay below
 /// [baseRecordFormat] or without dependencies records none and passes.
 bool madeOverBeneath(String game, String name, Map? meta) {
   if (overlayFormat(meta) < baseRecordFormat) return true;

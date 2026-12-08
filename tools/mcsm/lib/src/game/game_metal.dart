@@ -1,7 +1,7 @@
 // The Metal libraries of an overlay's S2 shader bundles, which only a Mac
-// with Apple's Metal compiler makes: an overlay made on Linux or Windows, or
-// on a Mac without the compiler, carries the Metal sources alone, and the
-// engine compiles a program's source when a draw first uses it.
+// with Apple's Metal compiler makes. An overlay made on Linux or Windows, or
+// on a Mac without the compiler, carries the Metal sources alone. The engine
+// compiles a program's source when a draw first uses it.
 
 import 'dart:io';
 import 'dart:typed_data';

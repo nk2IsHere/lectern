@@ -264,7 +264,7 @@ Future<void> mergeEpisode(
       migrating: migratingTo(meta),
     ),
   );
-  // Its records go in before it does: a stop after the swap leaves it right.
+  // Its records go in before it does. A stop after the swap leaves it right.
   writeBaseRecord(next);
   Directory(episode).renameSync(old);
   Directory(next).renameSync(episode);

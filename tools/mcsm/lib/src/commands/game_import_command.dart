@@ -6,10 +6,10 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import '../game/game_foreign.dart';
 import '../game/game_import.dart';
 
-/// `import <folder>… [--replace]`: overlays from another computer taken
+/// `import <folder>… [--replace]` takes overlays from another computer
 /// into the game folder, from a whole game folder or single overlay
 /// folders. Each is rebased over this folder's season from its own files and
-/// the files that it read there, found in its game folder or in this one; a
+/// the files that it read there, found in its game folder or in this one. A
 /// season that this folder lacks comes in whole with its overlays. On a Mac
 /// with the Metal compiler the overlays taken in get their Metal libraries.
 /// An overlay that needs its install to be made again is left out, and

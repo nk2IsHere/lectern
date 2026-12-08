@@ -466,7 +466,9 @@ the overlays still to make with the larger of the staging of as many runs as Par
 new season's loose staging beside the first episodes made before it. A season's balance uses the overlays made before
 it with its own peak beside them, less what the balances before it saved, and the staging of the runs that go on
 beside it. Before a conversion it counts every overlay and balance and once it has begun, only the ones that are not
-done. The check before each overlay and before each balance takes the same figure less the bytes in the staging folder
+done. An overlay made over other files of its season counts as one to make: the run rebuilds it, its `rebuilding` line
+shows the step "Saving to the game folder" and its Metal libraries "Preparing the graphics". The figure is the most that it can take: a rebase takes
+far less than a make. The check before each overlay and before each balance takes the same figure less the bytes in the staging folder
 (`work/game/` of the data folder), as the runs in work already hold them.
 
 Time Left places the runs that are left on the tasks, each on the task that is free first, after the new seasons' first
@@ -486,7 +488,7 @@ The Ready tab runs the fast checks once a conversion finishes, again when its Ch
 Game opens it (`setup_checks.dart`, on worker isolates, each result shown as it comes). A season opens when each of
 its episode overlays reads its manifest, its asset list and its four cooked records through the lookup. The files are
 up to date when every cooked scene has the cook version of this player. The folder fits this player when every overlay
-is of a format it reads. The first scenes play when a new game of each season's first episode runs five seconds of the
+is of a format it reads and was made over the files beneath it. The first scenes play when a new game of each season's first episode runs five seconds of the
 sim without an error. Each fault goes to the log with its overlay. The rows of the seasons show the size of each
 season's overlays. Full Check runs `mcsm game check --files`, which reads every file of every overlay whole and with
 it each archive entry's CRC, 68 s on the Mac for the whole game's 977,330 files and 87 GB once read, the fast checks
@@ -495,11 +497,15 @@ it each archive entry's CRC, 68 s on the Mac for the whole game's 977,330 files 
 ### The update of the game folder
 
 Settings, Game shows the game folder as up to date, as the conversion that runs or did not finish, or as Update Game
-Folder while an overlay of it is of a format below the player's or has an unfinished migration (`overlaysToUpdate`,
-`setup_update.dart`). Update runs `mcsm game update --out=<game folder> --migrations-only` through the setup's
+Folder while an overlay of it is of a format below the player's, has an unfinished migration, was made over other files
+of its season, as an episode copied from another computer, or lacks the Metal libraries that this Mac's Metal compiler
+makes (`overlaysToUpdate`, `setup_update.dart`; [pipeline](pipeline.md) "Overlays from another computer"). Update runs `mcsm game update --out=<game folder> --migrations-only` through the setup's
 conversion machinery, which migrates and makes no missing season or episode. An overlay is in work from its `migration`
 line to its `<overlay>: format <from> to <to> (<plan>)` line, or a season's without the plan (`UpdateProgress`). The
-plan's line before the work, `<overlay>: format <from> to <to>, <plan>`, finishes nothing. Its `copying`, `slicing
+plan's line before the work, `<overlay>: format <from> to <to>, <plan>`, finishes nothing. A rebuild of an overlay made
+over other files is in work from its `rebuilding` line to its `rebased over` line, or to its `made at` line where it is
+made again from the install, and the Metal libraries from their `compiling Metal libraries` line to their `Metal
+libraries added` line. Its `copying`, `slicing
 <part>`, `rewriting` and the remake's lines move its part, also for several overlays at once. The row's list follows the
 approved mockup: each season's episodes in runs of done and waiting, the episodes in work with their part done and the
 final check. The row's value counts the episodes begun, such as Updating 2 of 13. A stop shows its words in the panel
@@ -514,7 +520,9 @@ menu's live backdrop and the episode's start until the next start of the player.
 The main menu reads the game folder's seasons from the overlays' manifests (`game_catalog.dart`): each season's episodes
 in order, then the scenes sliced on their own (S1's treehouse, S2's treasure room). It does not play an overlay, or an
 overlay that it depends on, whose `format` is below the player's, whose migration is unfinished (`migrating`) or whose
-`compatible` is above the player's format (`overlayFit` of `mcsm_paths`). The episode select shows such a card in grey
+`compatible` is above the player's format (`overlayFit` of `mcsm_paths`), nor an overlay made over other files of its
+season (`OverlayFit.foreign`, "Episode 4 was converted on another computer."). Folders whose name holds a dot, such as
+`ep202.next` of a remake or a rebuild in work, are not in the catalog. The episode select shows such a card in grey
 with the fault and its fix in place of its action, such as "The update of Episode 1 did not finish." and "Open Settings,
 Game and choose Update Game Folder." (`UiCarouselNote`) and its More Options locks its starts. The texts are the seasons' own: a
 session that is thrown away runs the season's `Menu_Text` over its `ui_menu.dlog` on a worker isolate, about 1.5 s a

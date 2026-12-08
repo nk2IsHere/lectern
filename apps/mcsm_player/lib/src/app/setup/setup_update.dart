@@ -14,10 +14,11 @@ import 'setup_progress.dart' show ToolLines;
 import 'setup_texts.dart';
 
 /// The overlays of the game folder [game] that `mcsm game update` brings
-/// to this player: a format below its own or a migration that did not
-/// finish ([overlayFit]), one made over other files of its season, as an
-/// episode copied from another computer ([madeOverBeneath]), and on a Mac
-/// with Apple's Metal compiler one without Metal libraries ([metalOf]).
+/// to this player. Those are an overlay of a format below its own or with a
+/// migration that did not finish ([overlayFit]), one made over other files
+/// of its season, as an episode copied from another computer
+/// ([madeOverBeneath]), and on a Mac with Apple's Metal compiler one without
+/// Metal libraries ([metalOf]).
 List<String> overlaysToUpdate(String game) {
   final out = <String>[];
   if (!Directory(game).existsSync()) return out;
@@ -102,8 +103,8 @@ final class UpdateProgress implements ToolLines {
     r'Metal libraries added)',
   );
 
-  /// The steps that start the work of an overlay outside a migration: a
-  /// rebuild over this folder's season and the Metal libraries.
+  /// The steps that start the work of an overlay outside a migration, its
+  /// rebuild over this folder's season and its Metal libraries.
   static const _starts = {'rebuilding', 'compiling Metal libraries'};
   static final _failed = RegExp(r'^(\S+): the migration to format \d+ failed');
   static final _count = RegExp(r'^graphics (\d+)/(\d+)$');

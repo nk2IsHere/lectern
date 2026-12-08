@@ -22,7 +22,7 @@ String? seasonOfOverlay(String game, String name) =>
 /// in from [sources] or another folder) over this folder's season
 /// ([rebaseView], [placeRebased]) and marks the season for its balance.
 /// Returns false with a line to [out] when a file that it reads is not
-/// found, or it records none: it is then made again from the install.
+/// found or it records none. It is then made again from the install.
 bool rebuildForeign(
   String game,
   String name, {
@@ -67,7 +67,7 @@ bool rebuildForeign(
 }
 
 /// The overlays of [game] of [names] (all when null) whose Metal libraries
-/// this computer compiles: none without the Metal compiler.
+/// this computer compiles, none without the Metal compiler.
 List<String> metalToAdd(String game, {Set<String>? names}) =>
     MetalCompiler.find() == null
     ? const []

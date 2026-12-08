@@ -1,7 +1,7 @@
-// `mcsm game import`: overlays taken in from another computer, a whole game
+// `mcsm game import` takes in overlays from another computer, a whole game
 // folder or single overlays (the overlay import design in
 // docs/superpowers/specs). An overlay is rebased over this folder's season
-// (game_rebase.dart); a season that this folder lacks comes in whole with
+// (game_rebase.dart). A season that this folder lacks comes in whole with
 // its overlays as they are.
 
 import 'dart:io';
@@ -12,8 +12,8 @@ import 'file_link.dart';
 import 'game_foreign.dart';
 import 'game_metadata.dart';
 
-/// What [importOverlays] did: the overlays taken in, those kept as they were
-/// and those left out.
+/// The overlays that [importOverlays] took in, those kept as they were and
+/// those left out.
 typedef ImportRun = ({
   List<String> taken,
   List<String> kept,
@@ -110,9 +110,9 @@ Future<ImportRun> importOverlays(
   return (taken: taken, kept: kept, left: left);
 }
 
-/// Copies the overlay folder [src] into [game] as [name]: into
-/// `<name>.import` first, as APFS clones on macOS and copies elsewhere, its
-/// `metadata.yml` last, then renamed into place over the old one.
+/// Copies the overlay folder [src] into [game] as [name]. It goes into
+/// `<name>.import` first, as APFS clones on macOS and copies elsewhere with
+/// its `metadata.yml` last, and is then renamed into place over the old one.
 void _copyOverlay(String src, String game, String name) {
   const metadata = SliceOverlays.metadataFile;
   final part = '$game/$name.import';
