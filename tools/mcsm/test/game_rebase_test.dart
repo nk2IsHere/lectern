@@ -164,9 +164,16 @@ void main() {
     Directory('$a/ep3').renameSync('$a/ep3.old');
     copyDir('$a/ep3.old', '$a/ep3.next');
     File('$a/ep3.next/metadata.yml').deleteSync();
+    // A part that a stop left beside an overlay that is in place.
+    copyDir('$a/ep1', '$a/ep1.next');
+    File('$a/ep1.next/metadata.yml').deleteSync();
     expect(recoverSwaps(a), ['ep2', 'ep3']);
     expect(File('$a/ep2/metadata.yml').existsSync(), isTrue);
     expect(File('$a/ep3/metadata.yml').existsSync(), isTrue);
+    expect(
+      Directory(a).listSync().map((d) => baseNameOf(d.path)).toSet(),
+      {'s1', 'ep1', 'ep2', 'ep3'},
+    );
     expect(foreignOverlays(a), isEmpty);
   });
 }

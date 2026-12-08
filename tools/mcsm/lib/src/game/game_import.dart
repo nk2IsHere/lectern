@@ -11,6 +11,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'file_link.dart';
 import 'game_foreign.dart';
 import 'game_metadata.dart';
+import 'game_rebase.dart' show recoverSwaps;
 
 /// The overlays that [importOverlays] took in, those kept as they were and
 /// those left out.
@@ -32,6 +33,9 @@ Future<ImportRun> importOverlays(
   void Function(String)? progress,
 }) async {
   Directory(game).createSync(recursive: true);
+  for (final n in recoverSwaps(game)) {
+    out.writeln('$n: put back after a stopped swap');
+  }
   final work = <(String, String, String)>[]; // name, overlay, its folder
   for (final f in from.map(slashed)) {
     if (File('$f/${SliceOverlays.metadataFile}').existsSync()) {

@@ -228,32 +228,43 @@ int placeRebased(
 }
 
 /// Puts back the overlays of [game] whose swap a stop left between its two
-/// renames ([placeRebased], `mergeEpisode`). A `<name>.next` with its
-/// `metadata.yml` takes the name, else `<name>.old` does. With [only] just
-/// those names. Returns the names put back.
+/// renames ([placeRebased], `mergeEpisode`) and deletes what a stop left
+/// beside an overlay. A `<name>.next` or `<name>.import` with its
+/// `metadata.yml` takes the missing name, else `<name>.old` does. Any other
+/// such folder is a part written before the stop, or the old overlay after
+/// its swap, and is deleted. With [only] just those names. Returns the names
+/// put back.
 List<String> recoverSwaps(String game, {Set<String>? only}) {
   final out = <String>[];
   if (!Directory(game).existsSync()) return out;
-  for (final d in listSlashed(Directory(game)).whereType<Directory>()) {
-    final base = baseNameOf(d.path);
-    for (final end in const ['.next', '.old']) {
-      if (!base.endsWith(end)) continue;
-      final name = base.substring(0, base.length - end.length);
-      if (only != null && !only.contains(name)) continue;
-      final target = '$game/$name';
-      if (Directory(target).existsSync()) continue;
-      final next = Directory('$target.next');
-      final whole = File('${next.path}/${SliceOverlays.metadataFile}');
-      if (next.existsSync() && whole.existsSync()) {
-        next.renameSync(target);
-      } else if (Directory('$target.old').existsSync()) {
-        Directory('$target.old').renameSync(target);
-      } else {
-        continue;
-      }
+  const ends = ['.next', '.import', '.old'];
+  final left = [
+    for (final d in listSlashed(Directory(game)).whereType<Directory>())
+      for (final end in ends)
+        if (baseNameOf(d.path).endsWith(end))
+          (
+            baseNameOf(
+              d.path,
+            ).substring(0, baseNameOf(d.path).length - end.length),
+            end,
+          ),
+  ];
+  // A whole new overlay first, then the old one.
+  left.sort((a, b) => ends.indexOf(a.$2).compareTo(ends.indexOf(b.$2)));
+  for (final (name, end) in left) {
+    if (only != null && !only.contains(name)) continue;
+    final target = '$game/$name', dir = Directory('$target$end');
+    if (!dir.existsSync()) continue;
+    final whole =
+        end == '.old' ||
+        File('${dir.path}/${SliceOverlays.metadataFile}').existsSync();
+    if (!Directory(target).existsSync() && whole) {
+      dir.renameSync(target);
       out.add(name);
-      SliceOverlays.forget(target);
+    } else {
+      dir.deleteSync(recursive: true);
     }
+    SliceOverlays.forget(target);
   }
   return out..sort();
 }
