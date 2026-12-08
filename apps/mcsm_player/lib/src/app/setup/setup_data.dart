@@ -33,14 +33,14 @@ int episodeCountOf(int season) => GameProfile.bySeason('s$season').episodeCount;
 /// new seasons' first episodes are not in the means. A female Jesse's
 /// overlay takes most of its textures from its episode's.
 const overlayMinutes = {
-  1: (male: 5.2, female: 4.8),
-  2: (male: 27.6, female: 19.3),
+  1: (male: 4.4, female: 4.0),
+  2: (male: 30.0, female: 16.2),
 };
 
 /// The minutes of each new season's first episode, made side by side with
 /// the other season's with half the processors each, in the same
 /// conversion.
-const firstMinutes = {1: 4.5, 2: 13.0};
+const firstMinutes = {1: 4.8, 2: 12.1};
 
 /// The minutes of an overlay of [season], of its first episode that makes
 /// the season with [first] and of the female Jesse with [female].
@@ -57,8 +57,8 @@ double overlayMinutesOf(int season, {bool first = false, bool female = false}) {
 /// replay, S1's beside S2's runs. The male Jesse's are the earlier balances
 /// of the male Jesse alone scaled by the same change.
 const balanceMinutes = {
-  1: (male: 16.6, female: 24.3),
-  2: (male: 7.2, female: 17.1),
+  1: (male: 19.0, female: 27.9),
+  2: (male: 5.8, female: 13.9),
 };
 
 /// The minutes of [season]'s balance with or without [female] Jesse.

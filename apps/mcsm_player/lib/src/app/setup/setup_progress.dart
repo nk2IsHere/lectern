@@ -10,17 +10,16 @@ List<String> plannedEpisodes(List<int> seasons) => [
       'ep$s${n.toString().padLeft(2, '0')}',
 ];
 
-/// The part of an overlay that each step starts at, from 0 to 1, the
-/// shares of the steps in S1's overlays of the workstation's first
-/// conversion that the tests replay [player, "The conversion"]. S2's
-/// slicing takes a larger share. A start above an overlay's own share
-/// drops its time left at once, which the time since its slicing does
-/// not.
+/// The part of an overlay that each step starts at, from 0 to 1. In the
+/// workstation's first conversion that the tests replay the slicing took
+/// 59 % of S1's overlays and 85 % of S2's [player, "The conversion"]. A
+/// start above an overlay's own share drops its time left at once, which
+/// the time since its slicing does not. The story starts at half.
 const stepStart = {
   ConvertStep.read: 0.0,
-  ConvertStep.story: 0.6,
-  ConvertStep.graphics: 0.66,
-  ConvertStep.saved: 0.86,
+  ConvertStep.story: 0.5,
+  ConvertStep.graphics: 0.57,
+  ConvertStep.saved: 0.89,
 };
 
 /// The part of a season's balance that each of its steps starts at, from 0
@@ -28,11 +27,11 @@ const stepStart = {
 /// "Space and time estimates"]. The archives' step moves with its count.
 const balanceStepStart = {
   'reading': 0.0,
-  'placing': 0.43,
-  'archives': 0.64,
-  'checking': 0.68,
-  'packing': 0.79,
-  'records': 0.79,
+  'placing': 0.31,
+  'archives': 0.52,
+  'checking': 0.65,
+  'packing': 0.76,
+  'records': 0.76,
 };
 
 double stepEnd(ConvertStep s) =>

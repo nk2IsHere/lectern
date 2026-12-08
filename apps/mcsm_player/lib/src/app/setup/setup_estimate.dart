@@ -16,29 +16,30 @@ import 'setup_data.dart';
 /// the workstation's first conversion of both seasons [player, "Space and
 /// time estimates"], before the season's balance. The season holds only its
 /// first episode's files and each other overlay holds every file that
-/// differs from them. A female Jesse's overlay is as large as the male
-/// Jesse's.
+/// differs from them. A female Jesse's overlay is about as large as the
+/// male Jesse's.
 const overlayBytes = {
-  1: (male: 11600000000, female: 11000000000),
-  2: (male: 16400000000, female: 15100000000),
+  1: (male: 10520000000, female: 9950000000),
+  2: (male: 11980000000, female: 10850000000),
 };
 
 /// The bytes of each season after its balance. The male Jesse's part holds
 /// the season with its episodes and its extra scene. The female Jesse's
-/// part is what her overlays add. Both come from balances of copies of the
-/// workstation's first conversion with both Jesses and with the male Jesse
-/// alone [player, "Space and time estimates"].
+/// part is what her overlays add. The whole is from the same conversion.
+/// The male Jesse's part is a balance of the male Jesse alone, scaled by
+/// the male part's change in the balances with both Jesses [player, "Space
+/// and time estimates"].
 const balancedBytes = {
-  1: (male: 9110000000, female: 3530000000),
-  2: (male: 11660000000, female: 2130000000),
+  1: (male: 8680000000, female: 3210000000),
+  2: (male: 8480000000, female: 1830000000),
 };
 
 /// The most bytes that the balance of each season holds beside the game
 /// folder while it runs, for the male Jesse alone and for both Jesses, from
-/// the same balances.
+/// the same conversion.
 const balanceBytes = {
-  1: (male: 5900000000, female: 5900000000),
-  2: (male: 9700000000, female: 9700000000),
+  1: (male: 5200000000, female: 5200000000),
+  2: (male: 6200000000, female: 6200000000),
 };
 
 /// The bytes of [season]'s overlays before its balance and after it, with
@@ -55,11 +56,12 @@ const balanceBytes = {
 /// overlay, for an episode of each season. S2's Ep202 made alone held
 /// 4.45 GB for its 3.13 GB overlay, scaled here to each season's largest
 /// overlay [player, "Space and time estimates"].
-const stagingBytes = {1: 2300000000, 2: 4700000000};
+const stagingBytes = {1: 2100000000, 2: 3300000000};
 
 /// The bytes of a new season's first episode staged as loose files before
-/// the season and the episode are packed.
-const buildBytes = {1: 3300000000, 2: 11200000000};
+/// the season and the episode are packed. S2's is measured. S1's is the
+/// earlier figure scaled by S2's change.
+const buildBytes = {1: 3000000000, 2: 10100000000};
 
 /// The bytes beside the overlays for the shader cache, the menu's sounds and
 /// a reserve for the system.

@@ -98,9 +98,9 @@ void main() {
         at: lineTime,
         spent: Duration.zero,
       );
-      // One task makes 16 S1 overlays of 7 minutes and 10 S2 overlays of
-      // 18.7, and balances both seasons after them.
-      expect(_info(first, 'left').value, 'About 6 h');
+      // One task makes every overlay one after the other and balances both
+      // seasons after them, 5 h 22 min.
+      expect(_info(first, 'left').value, 'About 5 h');
       expect(_info(first, 'left').description, startsWith('A first estimate'));
     });
 
@@ -119,7 +119,7 @@ void main() {
       final now = _info(s, 'now');
       expect(now.value, '3 episodes');
       expect(now.description, severalText(3));
-      expect(_info(s, 'ep101').value, 'Male Jesse done, female 86 %');
+      expect(_info(s, 'ep101').value, 'Male Jesse done, female 89 %');
       expect(_info(s, 'ep102').value, startsWith('Converting '));
       expect(_info(s, 'ep201').value, 'Male Jesse done, female waiting');
       expect(_info(s, 'all').description, startsWith('2 of 13 episodes made'));

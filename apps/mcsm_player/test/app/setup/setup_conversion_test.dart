@@ -153,7 +153,7 @@ void main() {
     await r.run();
     expect(
       r.stopped,
-      'Episode 3 stopped. The disk is full. Free 31 GB on ${tmp.path}/game, '
+      'Episode 3 stopped. The disk is full. Free 28 GB on ${tmp.path}/game, '
       'then choose Continue. The episodes converted so far are kept.',
     );
     final ep103 = (r.progress as ToolProgress).episodes['ep103']!;
@@ -272,7 +272,7 @@ void main() {
     expect(
       r.stopped,
       'The disk of ${tmp.path}/game has 2 GB free, and the rest of the '
-      'conversion needs 31 GB. Free some space, then choose Continue.',
+      'conversion needs 28 GB. Free some space, then choose Continue.',
     );
   });
 
