@@ -25,9 +25,10 @@ const overlayBytes = {
 /// The bytes of each season after its balance. The male Jesse's part holds
 /// the season with its episodes and its extra scene. The female Jesse's
 /// part is what her overlays add. Both come from balances of copies of the
-/// workstation's first conversion [player, "Space and time estimates"].
+/// workstation's first conversion with both Jesses and with the male Jesse
+/// alone [player, "Space and time estimates"].
 const balancedBytes = {
-  1: (male: 9120000000, female: 3520000000),
+  1: (male: 9110000000, female: 3530000000),
   2: (male: 11660000000, female: 2130000000),
 };
 

@@ -37,8 +37,8 @@ const overlayMinutes = {1: 7.0, 2: 18.7};
 /// again included, on the workstation's hard disk [player, "Space and time
 /// estimates"].
 const balanceMinutes = {
-  1: (male: 15.0, female: 21.4),
-  2: (male: 19.0, female: 26.2),
+  1: (male: 14.6, female: 21.4),
+  2: (male: 11.0, female: 26.2),
 };
 
 /// The minutes of [season]'s balance with or without [female] Jesse.
