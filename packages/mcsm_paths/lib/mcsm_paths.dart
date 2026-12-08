@@ -28,6 +28,7 @@ export 'src/packed_layer.dart' show PackedLayer;
 export 'src/player_settings.dart';
 export 'src/read_text.dart';
 export 'src/release.dart';
+export 'src/replace_file.dart' show renameFolder, replaceFile;
 export 'src/slashed.dart';
 export 'src/slice_files.dart';
 export 'src/texture_files.dart';

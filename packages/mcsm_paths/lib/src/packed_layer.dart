@@ -61,6 +61,8 @@ final class PackedLayer {
       for (final z in zips) ...[
         z.substring(dir.length + 1),
         '${z.substring(dir.length + 1)}.new',
+        '${z.substring(dir.length + 1)}.pack',
+        '${z.substring(dir.length + 1)}.pack.new',
       ],
     };
     final loose = <String, String>{};
@@ -140,6 +142,28 @@ final class PackedLayer {
     ];
     for (final zip in gone) {
       _opened.remove(zip)!.archive.close();
+    }
+  }
+
+  // alloc-cold: once per archive that a tool replaces.
+  /// Closes the archive at [zip] if this isolate's layers opened it and
+  /// drops what was read of its folder, before a tool replaces or deletes
+  /// the file. Windows replaces a file that a handle holds open only on some
+  /// volumes. A [GameFile] of the archive can not be read any more.
+  static void closeArchive(String zip) {
+    _open.remove(folderOf(zip));
+    _opened.remove(zip)?.archive.close();
+  }
+
+  // alloc-cold: once per folder that a tool renames.
+  /// Closes every archive in the folder [dir] or below it that this
+  /// isolate's layers opened and drops what was read of those folders. A
+  /// [GameFile] of them can not be read any more.
+  static void closeFolder(String dir) {
+    final d = '${slashed(dir)}/';
+    _open.removeWhere((k, _) => '$k/'.startsWith(d));
+    for (final zip in [..._opened.keys]) {
+      if (zip.startsWith(d)) _opened.remove(zip)!.archive.close();
     }
   }
 

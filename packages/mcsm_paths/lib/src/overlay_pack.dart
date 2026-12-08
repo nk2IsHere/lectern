@@ -6,6 +6,7 @@ import 'package:prismarine_archive/prismarine_archive.dart';
 import 'game_file.dart';
 import 'list_slashed.dart';
 import 'packed_layer.dart';
+import 'replace_file.dart';
 import 'slashed.dart';
 
 /// Returns true for an entry [rel] that is stored without compression. The
@@ -83,31 +84,37 @@ void writeOverlayArchives(
     name == null ? PackedLayer.archivePath(dir) : '$dir/$name.zip',
     PackedLayer.cookedPath(dir),
   ];
+  final made = <String?>[null, null];
   for (var z = 0; z < 2; z++) {
     final part = [
       for (final e in entries)
         if (PackedLayer.isCooked(e.$1) == (z == 1)) e,
     ];
-    if (part.isEmpty) {
-      if (File(zips[z]).existsSync()) File(zips[z]).deleteSync();
-      continue;
+    if (part.isNotEmpty) {
+      made[z] = _writeArchive(
+        zips[z],
+        part,
+        level: level,
+        check: check,
+        store: store,
+      );
     }
-    _writeArchive(zips[z], part, level: level, check: check, store: store);
   }
+  _putInPlace(zips, made);
   PackedLayer.forget(dir);
 }
 
 // alloc-cold: a tool's write of one archive.
-void _writeArchive(
+/// Writes [part] into `<zip>.pack` beside [zip] and returns its path. With
+/// [check] every entry is read back first. A stop leaves [zip] whole.
+String _writeArchive(
   String zip,
   List<(String, EntrySource)> part, {
   required int level,
   required bool check,
   required bool Function(String rel) store,
 }) {
-  // A checked archive is written beside [zip] and replaces it only after
-  // its read-back.
-  final out = check ? '$zip.pack' : zip;
+  final out = '$zip.pack';
   final w = ArchiveWriter(out, level: level, ordered: true);
   try {
     for (final (rel, source) in part) {
@@ -125,14 +132,30 @@ void _writeArchive(
     w.abort();
     rethrow;
   }
-  if (!check) return;
+  if (!check) return out;
   try {
     _check(out, part);
   } on Object {
     File(out).deleteSync();
     rethrow;
   }
-  File(out).renameSync(zip);
+  return out;
+}
+
+// alloc-cold: once per overlay that a tool writes.
+/// Puts each archive of [made], a written `<zip>.pack` or null, over its
+/// path in [zips], and deletes the archive of a null. This isolate's
+/// handles of the old archives are closed first. Call it after the last
+/// read of an old archive.
+void _putInPlace(List<String> zips, List<String?> made) {
+  for (var z = 0; z < zips.length; z++) {
+    PackedLayer.closeArchive(zips[z]);
+    if (made[z] case final pack?) {
+      replaceFile(pack, zips[z]);
+    } else if (File(zips[z]).existsSync()) {
+      File(zips[z]).deleteSync();
+    }
+  }
 }
 
 // alloc-cold: a tool's pack of one overlay.
@@ -211,19 +234,40 @@ int packOverlay(
             if (PackedLayer.isCooked(k) == cooked) sources[k]!,
         ],
     ];
+    // Both archives are written and read back before either replaces its
+    // old one. The old ones are the sources of the entries that stay.
+    final made = <String?>[null, null];
+    final keep = [false, false];
     for (var z = 0; z < 2; z++) {
       final part = parts[z];
-      if (part.isEmpty) {
-        if (olds[z] case final old?) {
-          old.close();
-          olds[z] = null;
-          File(zips[z]).deleteSync();
-        }
+      if (part.isEmpty) continue;
+      if (_unchanged(part, olds[z], reorder: reorder)) {
+        keep[z] = true;
         continue;
       }
-      if (_unchanged(part, olds[z], reorder: reorder)) continue;
-      _writeArchive(zips[z], part, level: level, check: check, store: store);
+      made[z] = _writeArchive(
+        zips[z],
+        part,
+        level: level,
+        check: check,
+        store: store,
+      );
     }
+    for (var z = 0; z < 2; z++) {
+      if (keep[z]) continue;
+      olds[z]?.close();
+      olds[z] = null;
+    }
+    _putInPlace(
+      [
+        for (var z = 0; z < 2; z++)
+          if (!keep[z]) zips[z],
+      ],
+      [
+        for (var z = 0; z < 2; z++)
+          if (!keep[z]) made[z],
+      ],
+    );
     for (final rel in loose.values) {
       File('$dir/$rel').deleteSync();
     }
@@ -364,13 +408,13 @@ int unpackOverlay(String dir, {List<String> paths = const []}) {
       final to = '$dir/${names[a]![i]}';
       // A new file renamed over the path replaces a link or a hard link
       // there and leaves the file it shared untouched.
-      final f = File('$to.unpack')..parent.createSync(recursive: true);
-      f
+      File('$to.unpack')
+        ..parent.createSync(recursive: true)
         ..writeAsBytesSync(a.read(i))
         ..setLastModifiedSync(
           DateTime.fromMillisecondsSinceEpoch(e.time * 1000, isUtc: true),
-        )
-        ..renameSync(to);
+        );
+      replaceFile('$to.unpack', to);
       n++;
     }
   } finally {
@@ -381,6 +425,7 @@ int unpackOverlay(String dir, {List<String> paths = const []}) {
   }
   if (paths.isEmpty) {
     for (final z in zips) {
+      PackedLayer.closeArchive(z);
       File(z).deleteSync();
     }
   }

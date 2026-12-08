@@ -5,6 +5,7 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  ffi: ^2.1.0
   prismarine_archive:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
