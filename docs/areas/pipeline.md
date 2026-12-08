@@ -657,17 +657,22 @@ season's install of the same places without the options and without the checks.
   the preload packages and the overlays the Lua names. A reader keeps one path per input format (D3DMesh v18 and
   T3MeshData, MSV5 and MSV6, the voice codecs) and converts to that one form. The manifest's `season` is read by
   `sliceSeasonName` alone ([runtime](runtime.md) "Seasons").
-- Season-specific install facts go in `GameProfile` (with its traced builds: the GOG builds of both seasons, which the
-  Mac's and the Windows PC's installs are, and each season's episode count), slicer tables in `SliceSeason` and runtime
-  facts in `GameSeason`. `defaultSeason` of `mcsm_paths` is the tools' own default season of an install's folders.
+- Each season is a record of `mods/base/seasons.yml` or of a mod's, with its traced builds in `builds.yml`
+  ([design](../superpowers/specs/2026-12-08-data-driven-0.4.0.md)). `gameProfiles()` of `mcsm_paths` builds the
+  install facts (`GameProfile`) from them once in each isolate, `SliceSeason` the slicer's tables and `GameSeason` the
+  runtime's. A season's `engine` (`GameApp.exe` or `Minecraft2.exe`) selects the traced exe's presets, which stay code:
+  the meta type registry, the Lua profile, the engine rules, the translated shaders, the cook's layout and the pass
+  set. A test reads the base alone through `baseProfiles()` of `package:telltale/testing.dart`. `defaultSeason` of
+  `mcsm_paths` is the tools' own default season of an install's folders.
 - `SliceSeason` holds what each game's Lua names: the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`,
   `JesseMaleChores<n>`; S2 the first two, as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix
-  (`generatedLog10`, `generatedLog20`), the files a season loads by names no Lua constant holds and whether the slice
-  carries the season's translated shaders (S2's, which the [one shader set](../superpowers/specs/2026-12-03-one-shader-set-design.md)
-  owns). For S2 the files by name are `dialog_system_settings.dss`, `LanguageLookup.llm`, Jesse's look textures
-  `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation and the episode
-  select's tile and panel pictures `ui_carouselElementEpisode_image` / `ui_carouselDisplay_image` .. `Episode<n>` with
-  their `_jesse<k>` forms, which the menu's Lua builds so and which resolve through the main menu's boot.
+  (`generatedLog10`, `generatedLog20`) and the files a season loads by names no Lua constant holds, as name patterns
+  of the season's record. For S2 the files by name are `dialog_system_settings.dss`, `LanguageLookup.llm`, Jesse's
+  look textures `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation and
+  the episode select's tile and panel pictures `ui_carouselElementEpisode_image` / `ui_carouselDisplay_image` ..
+  `Episode<n>` with their `_jesse<k>` forms, which the menu's Lua builds so and which resolve through the main menu's
+  boot. A season on Minecraft2.exe carries its translated shaders, which the
+  [one shader set](../superpowers/specs/2026-12-03-one-shader-set-design.md) owns.
 - New code that needs a slice path uses `convertedSlice(...)`, not `converted/s1/...`.
 
 ## How to check it
