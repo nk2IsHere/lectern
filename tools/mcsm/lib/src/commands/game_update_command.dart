@@ -728,6 +728,8 @@ class GameUpdateCommand extends Command<int> {
     await balances;
     for (final n in metal) {
       step++;
+      // A remake on this Mac has made them.
+      if (metalOf(overlayMetadata('$game/$n')) != false) continue;
       progress('$n compiling Metal libraries');
       if (!await addMetal(game, n, out: out)) failed++;
     }
