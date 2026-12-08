@@ -14,6 +14,7 @@ import '../cook/cook_branches.dart';
 import '../cook/cook_into.dart';
 import '../cook/cook_schedule.dart';
 import '../cook/cook_symbols.dart';
+import '../slice/slice_reuse.dart' show textureListPath;
 import 'game_folder.dart';
 import 'game_metadata.dart';
 import 'game_pack.dart';
@@ -331,7 +332,20 @@ Future<bool> buildSeason(
       packOverlay('$game/$name', order: needOrder(game, name));
     }
   }
+  // The slices' texture lists stay for the season's later slices of this
+  // commit (slice_reuse.dart).
+  final lists = {
+    for (final s in slices)
+      if (File(textureListPath('$staging/slices', s.name)) case final f
+          when f.existsSync())
+        f.path: f.readAsBytesSync(),
+  };
   Directory(staging).deleteSync(recursive: true);
+  for (final MapEntry(key: path, value: bytes) in lists.entries) {
+    File(path)
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
+  }
   for (final s in slices) {
     out.writeln('${s.name}: made at $commit');
   }
