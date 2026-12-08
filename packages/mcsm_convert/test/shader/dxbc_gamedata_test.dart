@@ -3,6 +3,7 @@ library;
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import '../support/gamedata.dart';
@@ -12,7 +13,9 @@ void main() {
   test(
     'every vertex, pixel and compute shader of the five packs translates',
     () {
-      final vfs = GameVfs.mount(GameInstall.open(dir!));
+      final vfs = GameVfs.mount(
+        GameInstall.open(dir!, seasons: baseProfiles()),
+      );
       var geometry = 0, fused = 0;
       for (final p in ['_mem', '02', '03', '04', '05']) {
         final pack = FxPack.open(

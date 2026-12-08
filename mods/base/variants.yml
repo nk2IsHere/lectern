@@ -1,0 +1,22 @@
+# The options of the choices that change a slice, each option making an overlay of every slice that lists its choice.
+- # The choice and its option.
+  choice: jesse
+  option: male
+  # The option's name in the menus and the setup.
+  label: Male Jesse
+  # The option whose overlay is the slice itself, made with the slicer's defaults.
+  default: true
+  # The Jesse that the option makes.
+  jesse: male
+- choice: jesse
+  option: female
+  label: Female Jesse
+  # The player chooses whether it is made, in the setup and in Settings, Game. The setup makes it unless the player
+  # turns it off.
+  optional: true
+  made_by_default: true
+  jesse: female
+  # The option's overlay, {slice} standing for the slice's name.
+  overlay: '{slice}_female'
+  # The option whose overlay of the same slice gives this one its textures where they are the same.
+  reuses: male

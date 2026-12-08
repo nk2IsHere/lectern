@@ -4,14 +4,17 @@ import 'dart:typed_data';
 import '../game/profile.dart';
 import '../io/game_install.dart';
 import 'archive_writer.dart';
+import 'base_seasons.dart';
 
-/// A synthetic install: exe stub, NCTT archives, plain-source resource descriptors.
+/// A synthetic install: exe stub, NCTT archives, plain-source resource
+/// descriptors. [profile] is the base's first season by default.
 GameInstall buildFakeInstall(
   String dir, {
-  GameProfile profile = GameProfile.s1,
+  GameProfile? profile,
   required Map<String, Map<String, Uint8List>> archives,
   required Map<String, String> resdescs,
 }) {
+  profile ??= baseProfiles().first;
   Directory('$dir/Archives').createSync(recursive: true);
   File('$dir/${profile.exeName}').writeAsBytesSync(const [0x4D, 0x5A]);
   archives.forEach(
@@ -22,7 +25,7 @@ GameInstall buildFakeInstall(
   resdescs.forEach(
     (name, src) => File('$dir/Archives/$name').writeAsStringSync(src),
   );
-  return GameInstall.open(dir);
+  return GameInstall.open(dir, season: profile);
 }
 
 /// Source text of one resource descriptor, in the shipped files' shape.

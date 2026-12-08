@@ -1,5 +1,6 @@
 import 'dart:isolate';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
 import 'util.dart';
@@ -35,7 +36,7 @@ ArchiveScan scanArchiveAt(
   String archivePath, {
   GameProfile? season,
 }) {
-  final inst = GameInstall.open(installDir, season: season);
+  final inst = openInstallOf(installDir, season);
   final Tta4Archive a;
   try {
     a = inst.openArchive(archivePath);
@@ -102,7 +103,7 @@ Future<CatalogResult> buildCatalog(
   int jobs = 4,
   GameProfile? season,
 }) async {
-  final inst = GameInstall.open(installDir, season: season);
+  final inst = openInstallOf(installDir, season);
   final symbols = SymbolTable.fromExecutable(inst.readExecutable());
   final vfs = GameVfs.mount(inst, tolerant: true);
   final mountByFile = {for (final m in vfs.mounts) m.fileName.toLowerCase(): m};

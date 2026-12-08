@@ -1,0 +1,300 @@
+# Game content from data: the design for 0.4.0
+
+Lectern holds much of the game's content in code: the slices it makes, the Jesse choice, the seasons and their traced
+tables, the menu's look, the setup's estimates. The [audit](2026-12-08-data-driven-audit.md) lists 105 such places
+(T1 to G4 below are its rows). This design moves them into declarations that the base game ships and mods extend, with
+the owner's decisions of 2026-12-08 folded in. It merges the audit's design and the slice declaration draft of
+`speed-slicefirst`. The draft's field names win where the two differ. The [plan](2026-12-08-data-driven-0.4.0-plan.md)
+gives the order of work.
+
+The declarations describe what a thing is: a season and its install, a scene, an episode set, the scenes a slice adds,
+a Jesse. They hold no command-line arguments; the tool maps their fields to its own arguments. They are plain data and
+fit the runtime tier of mods (decisions, "Code in mods, two tiers"): a player drops a mod folder in and its
+declarations count, with no build.
+
+## The owner's decisions
+
+1. The base game's declarations are in `mods/base/`.
+2. Mods may add seasons. The per-season tables traced from the exes (`GameProfile`, `GameSeason`, `SliceSeason`)
+   become records that a mod can give for a new season. The rules that reproduce an exe stay code, selected by the
+   season's record and not by `s1` or `s2` literals.
+3. Each season gives its base slice explicitly (`base:` is required).
+4. The episodes are listed in `slices.yml`, not read from the game's data.
+5. A later record sets only the fields it gives, `removed: true` drops a record and an unknown file or field is
+   refused.
+6. `slice:` leaves `metadata.yml` through a mark migration to the next format, which breaks no player.
+7. The check overlays already in players' folders stay and are hidden, shown only with Enable Developer Options.
+   Releases make play slices only; development and gate runs add the check slices.
+8. The menu's look (colours, fonts, art, the kit's season) is in the UI mod's own `menu.yml`.
+9. The variant labels "Male Jesse" and "Female Jesse" move into data unchanged; Settings, Game shows one Add and
+   Remove row per optional option.
+10. One file per subject.
+11. A lint refuses season and episode literals in code, with an explicit list of what must stay.
+
+## The declaration files
+
+The base declarations are the folder `mods/base/`. It has a `metadata.yml` like every mod of the repository. The
+release scripts copy each `mods/*` folder with a `metadata.yml` into the release's resources. It is not an overlay:
+the game folder has no pointer to it, and `mcsm game mods` leaves it out of the mods it points to and checks it as
+declarations. An existing folder needs no change. The tool and the player read it from `mcsmRoot()`: the
+release's resources, else the checkout.
+
+Each file covers one subject and holds a list of flat records in the form of `metadata.yml`: a comment above each
+field, values that are scalars or lists of scalars, no nesting, no `kind`. Field names are lower case with `_`, as
+the draft has them.
+
+| File | One record is | Key |
+| --- | --- | --- |
+| `seasons.yml` | a season that Lectern plays | `id` |
+| `builds.yml` | a build of a season's exe that the slicer is traced on | `season`, `sha256` |
+| `slices.yml` | a slice: an episode, a scene, a check | `name` |
+| `variants.yml` | one option of a choice that changes the slices that list the choice | `choice`, `option` |
+| `starts.yml` | one value that a scene slice's start writes | `start`, `agent`, `key` |
+| `estimates.yml` | the setup's measured costs | the given ones of `season`, `slice`, `choice`, `option` |
+| `<ui mod>/<season>/menu.yml` | the main menu's look of a season | the file itself |
+
+### Seasons
+
+```yaml
+- id: s1
+  # The season's name in the menus and the setup.
+  label: Season One
+  # The game's title, as messages about the install give it.
+  title: 'Minecraft: Story Mode'
+  # The install: its exe, the start of its archives' names and of the Mac version's bundle.
+  exe: GameApp.exe
+  archives: MCSM_
+  mac_app: minecraft
+  # The archives' Blowfish key [LOCAL formats/ttarch2.md].
+  key: 8CD29B99…
+  # The traced exe whose rules the season runs on.
+  engine: GameApp.exe
+  # The slice that the season is made from.
+  base: ep101
+  begin_episode_prefix: Minecraft10
+  new_game_player_choice: 4
+  jesse_looks: 3
+  menu_text_script: Menu.lua
+  shared_store: true
+  jesse_male_sets: [JesseMale, 'JesseMale{number}', 'JesseMaleChores{number}']
+  choice_logs: generatedLog10
+```
+
+| Field | Meaning | Today |
+| --- | --- | --- |
+| `id` | The season's overlay in the game folder, its install folder in `$MCSM_INSTALLS`, its store's folder and the manifest's `season`. Required. | `GameProfile.season`, `GameSeason.name` |
+| `label` | The name in the menus and the setup. Required. | C6, U12 |
+| `title` | The game's title. Required. | `GameProfile.title` |
+| `exe`, `archives`, `mac_app` | The install's recognition. `exe` and `archives` are required. | S2, I1 to I4 |
+| `key` | The archives' Blowfish key in hex. Required. | `GameProfile._keyHex` |
+| `engine` | The traced exe whose rules the season runs on, `GameApp.exe` or `Minecraft2.exe`. Required. | `GameId`, `GameExe` |
+| `base` | The slice the season is made from, which makes the season playable. Required. | T7 |
+| `follows` | The season whose playthroughs a new game of this season's first episode continues. | C11 |
+| `begin_episode_prefix` | Menu_StartEpisode's "Begin Episode" value before the episode digit [SRC Menu_Main.lua]. | S6 |
+| `new_game_player_choice`, `jesse_looks`, `new_game_save` | The new game's Player Choice, the looks per Jesse and the save that a new game copies [SRC PlayerChoice.lua, Menu_CharacterSelect.lua, Menu_SaveFileCreator.lua]. `jesse_looks` is required. | S6 |
+| `menu_text_script` | The script whose `Menu_Text` gives a menu node's text. Required. | S4 |
+| `shared_store` | The season keeps the player's shared store `saves/default`. | S4 |
+| `jesse_male_sets` | The sets that PlayerChoice.lua enables for the male Jesse, `{number}` standing for the episode's "Episode - Number". | L1 |
+| `choice_logs` | The shipped choice logs' names before the episode digit [SRC ChoiceStats.lua, SaveLoad.lua]. | L5 |
+| `extra_roots` | Files the season loads by a name that no string constant holds, as patterns. | L2, L3 |
+| `previous_game_saves` | The event stores that a new game copies the previous season's choices from, as patterns. | L4 |
+
+A pattern expands groups in braces from left to right, the leftmost group outermost, as a shell does: `{a,b}` gives
+each alternative, `{1..12}` each number and `{01..99}` each number padded to the width of the first bound; groups
+nest. `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx` gives the 18 names of today's loops in their order. A group
+with one word and no comma or range, such as `{number}` or `{slice}`, is a value that the reader of the field gives.
+
+`engine` selects the presets that stay code by the one-engine decision: the meta type registry, whether the exe holds
+the Enlighten direction bases, the Lua profile, the engine rules, the bindings' `tracedIn`, the text layouts'
+markup fonts, the UI's linear blend, the season's translated shaders, the cook's layout and the look's pass set. These
+are rules of the exe's engine and renderer (the audit's kind C). Each package keeps one preset per traced exe and
+refuses a record whose `engine` it does not know, with a message that gives the season and the value. A mod adds a
+season of a game built on one of the two traced engines with records alone. A game on another engine needs traced
+presets, which is a build-time change.
+
+The episode count of a season (`GameProfile.episodeCount`, S1, U1, U2, U7) is the count of its episode slices. The
+season's first episode set (`GameSeason.firstEpisodeSet`, S5) is the `episode` of its first episode slice. The
+season's number in the player's code, parsed from the id today (C5), becomes its place in the order of the seasons.
+
+`builds.yml` holds the traced builds: `season`, `sha256`, `store` and `version` of each, today's two GOG builds.
+
+### Slices
+
+```yaml
+- name: ep101
+  season: s1
+  purpose: play
+  episode: Minecraft101
+  choices: [jesse]
+# ep102 to ep108, then the check slice
+- name: adv_forestTreehouse
+  season: s1
+  purpose: check
+  label: Forest Treehouse
+  scene: adv_forestTreehouse
+  episode: Minecraft101
+  with_scenes: [logic, ui_overlay, ui_dialog, ui_inventory, ui_subtitle, ui_reticle, ui_menuPause, …]
+  start: prologue end
+  start_script: ForestTreehouse.lua
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The overlay's folder in the game folder. Unique across the seasons, the slices and the options' overlays. Required. |
+| `season` | The season whose install the slice reads and whose overlay it lies on. Required. |
+| `purpose` | `play`: a release makes it and the episode select shows it. `check`: development and gate runs make it, the menus show it with Enable Developer Options alone. Required. |
+| `label` | The name in the menus of a slice that is not an episode. The episodes take their titles from the game's texts. |
+| `episode` | The episode set that the slice boots with. Alone it makes the whole episode. |
+| `scene` | The one scene that the slice is made from, without `.scene`. |
+| `with_scenes` | The scenes that the slice adds to its own, without `.scene`, such as the UI and logic scenes that the episode's Lua adds at run time. |
+| `choices` | The choices whose options apply to the slice. |
+| `start`, `start_script` | The values of `starts.yml` under this start and the script that a scene slice boots into (S7, today `GameSeason.sliceSeedScript`). |
+| `replaces` | The slice that this record takes the place of, whole. |
+| `removed` | `true` drops the slice. |
+
+A slice has `episode`, `scene` or both. An episode slice has `episode` and no `scene`; its number in its season is its
+place among the season's episode slices in the merged order. The episodes are listed in the base, `ep101` to `ep108`
+and `ep201` to `ep205`. Their order is the order of play and of making.
+
+The tool maps the fields to the slicer's arguments in today's order: `<scene>.scene`, `--episode=<episode>`,
+`--add-scenes=<each>.scene,…`, `--views`. `--views` is the tool's own for every slice. An option that is not the
+default adds its fields: `jesse` as `--jesse`, `language` as `--language`.
+
+### Variants
+
+```yaml
+- choice: jesse
+  option: male
+  label: Male Jesse
+  default: true
+  jesse: male
+- choice: jesse
+  option: female
+  label: Female Jesse
+  optional: true
+  made_by_default: true
+  jesse: female
+  overlay: '{slice}_female'
+  reuses: male
+```
+
+| Field | Meaning |
+| --- | --- |
+| `choice`, `option` | The choice and its option. Required. |
+| `label` | The option's name in the UI. Required. |
+| `default` | True on exactly one option of each choice. Its overlay is the slice itself, made with the slicer's defaults. |
+| `optional` | The player chooses whether it is made: the setup's checkbox and the row of Settings, Game. An option that is neither default nor optional is always made. |
+| `made_by_default` | An optional option that the setup makes unless the player turns it off. |
+| `overlay` | The option's overlay, `{slice}` standing for the slice's name. Required on an option that is not the default. |
+| `reuses` | The option of the same choice whose overlay of the same slice gives this one its textures where they are the same. |
+| `jesse` | The Jesse that the option makes, `male` or `female` (T12, the slicer's `--jesse`). |
+| `language` | The language of the voices and texts that the option makes, the slicer's `--language`. |
+
+The link from a save's Player Choice to the option `female` stays the traced rule of `jesse_choice.dart` (female looks
+first, `jesse_looks` per Jesse). A choice the slicer cannot make needs build-time code: the tool refuses an option
+with a field it does not map, with a message that gives the file, the option and the field.
+
+### Starts
+
+```yaml
+# The prologue's exit state, which the treehouse's start writes before its script [SRC ForestTreehouse.lua].
+- start: prologue end
+  agent: logic_script
+  key: Script - Current
+  value: TheEnd
+```
+
+The seven values of `seedSliceEntry` become seven records. A value keeps its YAML type: text, `true`, `1`.
+
+### Estimates
+
+```yaml
+- season: s1
+  choice: jesse
+  option: male
+  overlay_bytes: 10520000000
+  balanced_bytes: 8680000000
+  balance_bytes: 5200000000
+  overlay_minutes: 4.6
+  balance_minutes: 12.7
+- season: s1
+  first_minutes: 4.8
+  staging_bytes: 2100000000
+  build_bytes: 3000000000
+- spare_bytes: 2500000000
+```
+
+Every constant of `setup_estimate.dart` and `setup_data.dart` (U3, U4) becomes a field with its comment and source.
+A mod's slice gives its own `overlay_bytes` and `overlay_minutes` in a record with `slice:`. A play slice without a
+record takes its season's mean per episode, as the setup does now.
+
+### The main menu's look in the UI mod
+
+Each season's folder of the UI mod gets a `menu.yml` beside its `menu_texts.yml`, with the season's heading `colour`,
+its `fonts`, its `cards` (`made` for our episode art, `display` for the season's own key art), the fallback `card` and
+`backdrop`, the main page's `still` and, on one season, `kit: true`: the season whose textures the menus' kit draws
+with in both seasons. A mod with a `menu.yml` of a season, applied over the UI mod, changes these fields. The UI mod
+reads it, not the declarations' reader.
+
+## Merging the base and the mods
+
+The reader takes `mods/base/` first, then each mod of the game folder that is not `enabled: false`, in the reverse of
+the order in which their files apply: a mod whose files win over another's also wins in its declarations. A mod's
+folder is its pointer's target or its folder in the game folder, as `SliceOverlays` finds it. The base is read once,
+also when a pointer leads to it. Before a game folder exists, at the setup's first conversion, the reader takes the
+base alone.
+
+In each file, in that order:
+
+- a record whose key no earlier record has is added at the end;
+- a record whose key an earlier record has sets only the fields it gives, a list replacing the whole list;
+- a record with `removed: true` drops the record of its key;
+- a slice with `replaces: <name>` drops that slice and takes its place in the order, and a season whose `base:` gave
+  it now gives this one.
+
+The reader refuses, with a message that gives the file, the record and the case: a `*.yml` file at a mod's root other
+than `metadata.yml` and the subjects above, a record without its key, a field the subject does not know, a value of
+the wrong form (a nested map, a list where a scalar belongs), and after the merge a missing required field, a slice
+of an unknown season, purpose or choice, a slice with neither `episode` nor `scene`, a season whose `base` is not one
+of its slices, a choice without exactly one default, an option without `overlay` that is not the default, a `reuses`
+of no option of its choice, `removed` or `replaces` of nothing, and two overlays of one name.
+
+The reader is a library of `mcsm_paths`, which the tool, the player and the setup's packages use: `Declarations.read`
+returns the merged records, typed. `mcsm game mods --check` reads every mod's declarations the same way. The
+declaration files at a mod's root are not game files: the mod's layer does not read them.
+
+## The code that changes
+
+| Part | Today | With the declarations |
+| --- | --- | --- |
+| Season tables | `GameProfile.s1`, `.s2`, `GameId`; `GameSeason.s1`, `.s2`; `SliceSeason.s1`, `.s2` | Built from the season records at start; `bySeason`, `byName` and `of` look up the declared seasons; each package's preset by `engine` |
+| Tool, game commands | `gameSlices`, `femaleSlices`, `['s1', 's2']`, `--s1`, `--s2` | The declared slices and options' overlays; `--season` takes the declared ids and each season gets an install option of its id |
+| Tool, purposes | Every slice in every run | From a release the play slices; from a checkout play and check; `--purpose=play|check|all` sets it either way |
+| Tool, migrations and remakes | `slice:` of `metadata.yml`, else `gameSlices` | The overlay's name leads to its declaration: a slice or an option's overlay of one. An overlay without one is listed and left as it is |
+| Slicer | `SliceSeason`'s lists, `episodeSliceName`'s `_female` | The season's records; the name from the declaration |
+| Install detection | `GameProfile`'s exe and archive prefix, `minecraft*.app`, `s1/`, `s2/`, `MCSM_S1`, `MCSM_S2` | `exe`, `archives`, `mac_app`, the declared ids, `MCSM_<ID>` |
+| Catalog | `isEpisode` by the name's form, `male` by default, numbers from digits, labels from scene names | Purpose, number, label and option of the overlay's declaration; check slices and undeclared overlays shown with Enable Developer Options alone |
+| Episode menu and More Options | "Season One", "with the female Jesse", "Female Jesse is not converted" | Season and option labels |
+| Settings, Game | One "Female Jesse" row | One row per optional option, with its label |
+| Setup | `episodeCountOf`, the season loops, `SetupSeasons`, the Ready checks, the Male and Female Jesse rows, `--no-female` | The declared seasons in their order, a row and a progress part per option, the options to make as the tool's `--options`, by default the default and the `made_by_default` ones |
+| Estimates | The constants of `setup_estimate.dart` and `setup_data.dart` | `estimates.yml` |
+| Main menu's look | `MenuLook`'s two values, `seasonOneDir`, `seasonTwoDir`, S1's colour, fonts and art, `setupBackdrop`, `ownBackdrop` | One look per declared season from the UI mod's `menu.yml` |
+| Session | `seedSliceEntry`'s seven values and its script | The slice's `start` and `start_script` |
+
+## Migration
+
+- `metadata.yml` loses `slice:`. A migration step of kind mark, from the format of the day to the next, removes the
+  key from every overlay. It changes no game file and leaves `compatible:` where it was. The players of the format
+  before still read the folder. The manifest keeps the slicer's `arguments` as the record of the slice's making.
+- The check overlays that the setup of 0.3.0 made in a player's folder (`adv_forestTreehouse`,
+  `adv_orderHallTreasureRoom201`) stay. The menus hide them without Enable Developer Options.
+- The saved menu look stays `s1` or `s2`, now the declared season ids.
+
+## Not in this design
+
+- The rules of the exes (`GameExe`'s bindings, the engine rules, the module props, the kit's measures, the UI
+  scenes' agents, the cook's engine textures) stay code by the audit's kind C, selected by `engine`.
+- Reading the episodes from the game's data (the audit's kind A for T1, S1, S5): the owner chose a listed episode set.
+  The game's own Lua still reads "Episode Count" from `ui_episode_info.prop` at run time.
+- `rfw` screens for mods and settings rows that a mod adds come with the mod screens' own design.
+- kJesseOutfits (L3) stays a pattern of `extra_roots` and is not read from PlayerChoice.lua's constants.

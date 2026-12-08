@@ -2,8 +2,11 @@
 library;
 
 import 'dart:io';
+
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
+
 import '../support/gamedata.dart';
 
 void main() {
@@ -12,7 +15,7 @@ void main() {
     test(
       '$season: every descriptor yields one set; archives on disk are all referenced',
       () {
-        final inst = GameInstall.open(dir!);
+        final inst = GameInstall.open(dir!, seasons: baseProfiles());
         final sets = [
           for (final p in inst.resdescPaths())
             ...readResdesc(

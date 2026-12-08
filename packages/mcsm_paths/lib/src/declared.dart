@@ -1,0 +1,341 @@
+import 'declarations.dart';
+import 'name_patterns.dart';
+
+/// A season that Lectern plays (`seasons.yml`).
+final class DeclaredSeason {
+  DeclaredSeason.of(Map<String, Object?> m)
+    : record = Map.unmodifiable(m),
+      id = m['id']! as String,
+      label = m['label']! as String,
+      title = m['title']! as String,
+      exe = m['exe']! as String,
+      archives = m['archives']! as String,
+      macApp = m['mac_app'] as String?,
+      key = m['key']! as String,
+      engine = m['engine']! as String,
+      base = m['base']! as String,
+      follows = m['follows'] as String?,
+      beginEpisodePrefix = m['begin_episode_prefix'] as String?,
+      newGamePlayerChoice = m['new_game_player_choice']! as int,
+      jesseLooks = m['jesse_looks']! as int,
+      newGameSave = m['new_game_save'] as int?,
+      menuTextScript = m['menu_text_script']! as String,
+      sharedStore = m['shared_store'] as bool? ?? false,
+      jesseMaleSets = _texts(m['jesse_male_sets']),
+      choiceLogs = m['choice_logs'] as String?,
+      extraRoots = _texts(m['extra_roots']),
+      previousGameSaves = _texts(m['previous_game_saves']);
+
+  /// The merged record with the field names of `seasons.yml`.
+  final Map<String, Object?> record;
+
+  /// The season's overlay, install folder, store folder and the slice
+  /// manifest's `season`.
+  final String id;
+  final String label, title;
+
+  /// The install's exe, the start of its archives' names and of the Mac
+  /// version's bundle.
+  final String exe, archives;
+  final String? macApp;
+
+  /// The archives' Blowfish key in hex.
+  final String key;
+
+  /// The traced exe whose rules the season runs on, such as `GameApp.exe`.
+  final String engine;
+
+  /// The slice that the season is made from.
+  final String base;
+
+  /// The season whose playthroughs a new game of this season continues.
+  final String? follows;
+  final String? beginEpisodePrefix;
+  final int newGamePlayerChoice, jesseLooks;
+  final int? newGameSave;
+  final String menuTextScript;
+  final bool sharedStore;
+
+  /// Name patterns: `{number}` is the episode's number.
+  final List<String> jesseMaleSets;
+  final String? choiceLogs;
+
+  /// Name patterns ([expandNamePattern]).
+  final List<String> extraRoots, previousGameSaves;
+
+  /// The sets of [jesseMaleSets] for the episode numbered [number], those
+  /// with the number left out when it is null.
+  List<String> jesseMaleSetsOf(int? number) => expandNamePatterns(
+    jesseMaleSets,
+    values: {if (number != null) 'number': '$number'},
+  );
+}
+
+/// A build of a season's exe that the slicer is traced on (`builds.yml`).
+final class DeclaredBuild {
+  DeclaredBuild.of(Map<String, Object?> m)
+    : record = Map.unmodifiable(m),
+      season = m['season']! as String,
+      sha256 = m['sha256']! as String,
+      store = m['store']! as String,
+      version = m['version']! as String;
+
+  /// The merged record with the field names of `builds.yml`.
+  final Map<String, Object?> record;
+  final String season, sha256, store, version;
+}
+
+/// The purpose of a slice: played, or made for the checks alone.
+enum SlicePurpose { play, check }
+
+/// A slice of the game folder (`slices.yml`).
+final class DeclaredSlice {
+  DeclaredSlice.of(Map<String, Object?> m)
+    : name = m['name']! as String,
+      season = m['season']! as String,
+      purposeText = m['purpose']! as String,
+      label = m['label'] as String?,
+      episode = m['episode'] as String?,
+      scene = m['scene'] as String?,
+      withScenes = _texts(m['with_scenes']),
+      choices = _texts(m['choices']),
+      start = m['start'] as String?,
+      startScript = m['start_script'] as String?;
+
+  final String name, season;
+
+  /// The purpose as declared, `play` or `check`.
+  final String purposeText;
+  final String? label;
+
+  /// The episode set it boots with and the one scene it is made from,
+  /// without `.scene`.
+  final String? episode, scene;
+
+  /// The scenes it adds, without `.scene`.
+  final List<String> withScenes;
+
+  /// The choices whose options apply to it.
+  final List<String> choices;
+
+  /// The start whose values its boot writes and the script it boots into.
+  final String? start, startScript;
+
+  SlicePurpose? get purpose =>
+      SlicePurpose.values.where((p) => p.name == purposeText).firstOrNull;
+
+  /// A whole episode: an episode set and no scene of its own.
+  bool get isEpisode => episode != null && scene == null;
+}
+
+/// One option of a choice that changes the slices that list the choice
+/// (`variants.yml`).
+final class DeclaredOption {
+  DeclaredOption.of(Map<String, Object?> m)
+    : choice = m['choice']! as String,
+      option = m['option']! as String,
+      label = m['label']! as String,
+      isDefault = m['default'] as bool? ?? false,
+      optional = m['optional'] as bool? ?? false,
+      madeByDefault = m['made_by_default'] as bool? ?? false,
+      overlay = m['overlay'] as String?,
+      reuses = m['reuses'] as String?,
+      jesse = m['jesse'] as String?,
+      language = m['language'] as String?;
+
+  final String choice, option, label;
+
+  /// Its overlay is the slice itself.
+  final bool isDefault;
+
+  /// The player chooses whether it is made. The setup makes it unless
+  /// the player turns it off with [madeByDefault].
+  final bool optional, madeByDefault;
+
+  /// The option's overlay, `{slice}` standing for the slice's name.
+  final String? overlay;
+
+  /// The option whose overlay of the same slice gives this one its textures.
+  final String? reuses;
+
+  /// The Jesse and the language that the option makes.
+  final String? jesse, language;
+
+  /// The option's overlay of the slice [slice].
+  String overlayOf(String slice) => isDefault
+      ? slice
+      : expandNamePattern(overlay!, values: {'slice': slice}).single;
+}
+
+/// One value that a slice's start writes (`starts.yml`).
+final class DeclaredStart {
+  DeclaredStart.of(Map<String, Object?> m)
+    : start = m['start']! as String,
+      agent = m['agent']! as String,
+      key = m['key']! as String,
+      value = m['value']!;
+  final String start, agent, key;
+
+  /// A text, a number or a flag, as the YAML gives it.
+  final Object value;
+}
+
+/// The setup's measured costs of a season, a slice or an option, or of the
+/// whole conversion where neither is given (`estimates.yml`).
+final class DeclaredEstimate {
+  DeclaredEstimate.of(Map<String, Object?> m)
+    : season = m['season'] as String?,
+      slice = m['slice'] as String?,
+      choice = m['choice'] as String?,
+      option = m['option'] as String?,
+      overlayBytes = m['overlay_bytes'] as int?,
+      balancedBytes = m['balanced_bytes'] as int?,
+      balanceBytes = m['balance_bytes'] as int?,
+      stagingBytes = m['staging_bytes'] as int?,
+      buildBytes = m['build_bytes'] as int?,
+      spareBytes = m['spare_bytes'] as int?,
+      overlayMinutes = m['overlay_minutes'] as double?,
+      balanceMinutes = m['balance_minutes'] as double?,
+      firstMinutes = m['first_minutes'] as double?;
+  final String? season, slice, choice, option;
+  final int? overlayBytes, balancedBytes, balanceBytes, stagingBytes;
+  final int? buildBytes, spareBytes;
+  final double? overlayMinutes, balanceMinutes, firstMinutes;
+}
+
+List<String> _texts(Object? v) => v == null ? const [] : v as List<String>;
+
+/// Adds a line to [problems] for each reference of [d] that does not hold
+/// once the files are merged. [fileOf] gives the file that set a record of
+/// a subject's file by its key.
+void checkDeclarations(
+  Declarations d,
+  List<String> problems,
+  String Function(String file, String key) fileOf,
+) {
+  void bad(String file, String key, String what) =>
+      problems.add('${fileOf(file, key)}: $what');
+  final seasons = {for (final s in d.seasons) s.id};
+  final choices = {for (final o in d.options) o.choice};
+  final overlays = <String, String>{for (final s in seasons) s: 'season $s'};
+  void overlay(String name, String file, String key, String of) {
+    if (overlays[name] case final other?) {
+      bad(file, key, 'the overlay $name of $of is also the overlay of $other.');
+    } else {
+      overlays[name] = of;
+    }
+  }
+
+  for (final s in d.slices) {
+    const f = 'slices.yml';
+    if (!seasons.contains(s.season)) {
+      bad(
+        f,
+        s.name,
+        'name ${s.name} is of the season ${s.season}, which no '
+        'file declares.',
+      );
+    }
+    if (s.purpose == null) {
+      bad(
+        f,
+        s.name,
+        'name ${s.name} has the purpose ${s.purposeText}. A '
+        'purpose is play or check.',
+      );
+    }
+    if (s.episode == null && s.scene == null) {
+      bad(f, s.name, 'name ${s.name} has neither an episode nor a scene.');
+    }
+    for (final c in s.choices) {
+      if (!choices.contains(c)) {
+        bad(
+          f,
+          s.name,
+          'name ${s.name} lists the choice $c, which no file '
+          'declares.',
+        );
+      }
+    }
+    if (s.start != null && d.startOf(s.start!).isEmpty) {
+      bad(
+        f,
+        s.name,
+        'name ${s.name} starts from ${s.start}, which '
+        'starts.yml does not declare.',
+      );
+    }
+    overlay(s.name, f, s.name, 'slice ${s.name}');
+    for (final c in s.choices) {
+      for (final o in d.optionsOf(c)) {
+        if (o.isDefault || o.overlay == null) continue;
+        overlay(
+          o.overlayOf(s.name),
+          f,
+          s.name,
+          'option ${o.option} of '
+          '${s.name}',
+        );
+      }
+    }
+  }
+  for (final s in d.seasons) {
+    const f = 'seasons.yml';
+    final base = d.slice(s.base);
+    if (base == null || base.season != s.id) {
+      bad(
+        f,
+        s.id,
+        'id ${s.id} has the base ${s.base}, which is not a slice '
+        'of the season.',
+      );
+    }
+    if (s.follows != null && !seasons.contains(s.follows)) {
+      bad(f, s.id, 'id ${s.id} follows ${s.follows}, which no file declares.');
+    }
+  }
+  for (final b in d.builds) {
+    if (!seasons.contains(b.season)) {
+      bad(
+        'builds.yml',
+        '${b.season}|${b.sha256}',
+        'a build of ${b.season}, '
+            'which no file declares.',
+      );
+    }
+  }
+  for (final c in choices) {
+    final options = d.optionsOf(c);
+    final defaults = options.where((o) => o.isDefault).length;
+    if (defaults != 1) {
+      bad(
+        'variants.yml',
+        '$c|${options.first.option}',
+        'the choice $c has '
+            '$defaults default options. A choice has one.',
+      );
+    }
+    for (final o in options) {
+      final key = '$c|${o.option}';
+      if (!o.isDefault && o.overlay == null) {
+        bad('variants.yml', key, 'option ${o.option} of $c has no overlay.');
+      }
+      if (o.overlay != null && !o.overlay!.contains('{slice}')) {
+        bad(
+          'variants.yml',
+          key,
+          'option ${o.option} of $c has an overlay '
+              'without {slice}.',
+        );
+      }
+      if (o.reuses != null && !options.any((p) => p.option == o.reuses)) {
+        bad(
+          'variants.yml',
+          key,
+          'option ${o.option} of $c reuses '
+              '${o.reuses}, which is no option of $c.',
+        );
+      }
+    }
+  }
+}

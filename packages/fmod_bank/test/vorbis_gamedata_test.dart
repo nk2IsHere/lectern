@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:fmod_bank/fmod_bank.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/gamedata.dart';
@@ -17,7 +18,9 @@ void main() {
   test(
     'S1 bank Vorbis samples remux to Ogg that ffmpeg decodes at the right length',
     () {
-      final vfs = GameVfs.mount(GameInstall.open(dir!));
+      final vfs = GameVfs.mount(
+        GameInstall.open(dir!, seasons: baseProfiles()),
+      );
       final e = vfs.resolve('101.bank')!;
       final bank = e.open().read(0, e.entry.size);
       vfs.close();

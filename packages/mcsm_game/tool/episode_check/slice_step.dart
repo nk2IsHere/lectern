@@ -76,7 +76,7 @@ extension _SliceStep on EpisodeCheck {
     GameVfs? vfs;
     if (Directory(install).existsSync()) {
       try {
-        vfs = GameVfs.mount(GameInstall.open(install), tolerant: true);
+        vfs = GameVfs.mount(openGameInstall(install), tolerant: true);
       } on Object catch (e) {
         say('install not mounted: $e');
       }

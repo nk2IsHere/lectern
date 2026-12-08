@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show gameProfile;
 import 'package:mcsm_player/src/app/menu/menu_look.dart' show seasonOneFont;
 import 'package:mcsm_player/src/app/setup/setup_look.dart';
 import 'package:mcsm_player/src/app/setup/tool_path.dart';
@@ -57,9 +58,9 @@ void main() {
   });
 
   test('the look comes from a usable S2, else a usable S1', () {
-    final s1 = _report('/a', GameProfile.s1, CheckState.passed);
-    final s2 = _report('/b', GameProfile.s2, CheckState.passed);
-    final bad = _report('/c', GameProfile.s2, CheckState.failed);
+    final s1 = _report('/a', gameProfile('s1'), CheckState.passed);
+    final s2 = _report('/b', gameProfile('s2'), CheckState.passed);
+    final bad = _report('/c', gameProfile('s2'), CheckState.failed);
     expect(setupLookSource([s1, s2]), s2);
     expect(setupLookSource([s1, bad]), s1);
     expect(setupLookSource([bad]), isNull);
@@ -90,7 +91,7 @@ void main() {
     // The look of an older player, one season's files in the folder.
     File('$root/audio/events.json').createSync(recursive: true);
     File('$root/ui.json').writeAsStringSync('{"season": "s2"}');
-    final s2 = _report('/games/s2', GameProfile.s2, CheckState.passed);
+    final s2 = _report('/games/s2', gameProfile('s2'), CheckState.passed);
     expect(await makeMenuFiles(s2, root: root, tool: tool.path), isNull);
     expect(File('$root/ui.json').existsSync(), isFalse);
     expect(Directory('$root/audio').existsSync(), isFalse);
@@ -101,7 +102,7 @@ void main() {
       '"textures": "ktx2"}',
     );
     expect(await makeMenuFiles(s2, root: root, tool: tool.path), isNull);
-    final s1 = _report('/games/s1', GameProfile.s1, CheckState.passed);
+    final s1 = _report('/games/s1', gameProfile('s1'), CheckState.passed);
     expect(await makeMenuFiles(s1, root: root, tool: tool.path), isNull);
     final runs = log.readAsLinesSync();
     expect(runs, hasLength(3));
@@ -125,7 +126,7 @@ void main() {
     final tool = File('${tmp.path}/mcsm')
       ..writeAsStringSync('#!/bin/sh\necho one\necho two >&2\nexit 3\n');
     await Process.run('chmod', ['+x', tool.path]);
-    final s2 = _report('/games/s2', GameProfile.s2, CheckState.passed);
+    final s2 = _report('/games/s2', gameProfile('s2'), CheckState.passed);
     expect(
       await makeMenuFiles(s2, root: '${tmp.path}/ui', tool: tool.path),
       'one\ntwo',

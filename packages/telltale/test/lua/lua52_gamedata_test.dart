@@ -2,14 +2,17 @@
 library;
 
 import 'dart:io';
+
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
+
 import '../support/gamedata.dart';
 
 void main() {
   final dir = gameDir('s2');
   test('s2 bytecode resdesc evaluates to the gender patch set', () {
-    final inst = GameInstall.open(dir!);
+    final inst = GameInstall.open(dir!, seasons: baseProfiles());
     final p = inst.resdescPaths().firstWhere(
       (p) => p.toLowerCase().endsWith('_project_loc_gender_patch.lua'),
     );
@@ -35,7 +38,7 @@ void main() {
   for (final season in ['s1', 's2']) {
     final sdir = gameDir(season);
     test('$season: every Engine_Lua script loads as a 5.2 chunk', () {
-      final inst = GameInstall.open(sdir!);
+      final inst = GameInstall.open(sdir!, seasons: baseProfiles());
       final a = inst.openArchive(
         inst.archivePaths().firstWhere(
           (p) => p.endsWith('_Engine_Lua_data.ttarch2'),

@@ -1,5 +1,5 @@
 import 'package:args/command_runner.dart';
-import 'package:telltale/telltale.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'src/commands/cat_command.dart';
 import 'src/commands/catalog_command.dart';
@@ -26,10 +26,10 @@ CommandRunner<int> buildRunner({
       )
       ..argParser.addOption(
         'season',
-        allowed: [for (final p in GameProfile.all) p.season],
+        allowed: [for (final p in gameProfiles()) p.season],
         help:
-            'The install\'s season (default: detected from its exe, '
-            'GameApp.exe or Minecraft2.exe). Picks the type registry.',
+            'The install\'s season, one of the declared seasons (default: '
+            'the season whose exe the install has). Picks the type registry.',
       )
       ..addCommand(InfoCommand(out))
       ..addCommand(LsCommand(out))

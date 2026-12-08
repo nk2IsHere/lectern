@@ -1,0 +1,278 @@
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final repo = mcsmRepo()!;
+  final base = '$repo/${Declarations.baseFolder}';
+
+  group('the base', () {
+    late Declarations d;
+    setUpAll(() => d = Declarations.read(root: repo));
+
+    test('two seasons, each made from its first episode', () {
+      expect([for (final s in d.seasons) s.id], ['s1', 's2']);
+      expect(
+        [for (final s in d.seasons) s.label],
+        ['Season One', 'Season Two'],
+      );
+      expect(d.season('s1')!.base, 'ep101');
+      expect(d.season('s2')!.base, 'ep201');
+      expect(d.season('s2')!.follows, 's1');
+    });
+
+    test('the episodes and the check slices in their order', () {
+      expect(
+        [for (final s in d.slices) s.name],
+        [
+          for (var e = 1; e <= 8; e++) 'ep10$e',
+          'adv_forestTreehouse',
+          for (var e = 1; e <= 5; e++) 'ep20$e',
+          'adv_orderHallTreasureRoom201',
+        ],
+      );
+      expect(d.episodesOf('s1'), hasLength(8));
+      expect(d.episodesOf('s2'), hasLength(5));
+      expect(d.slice('adv_forestTreehouse')!.purpose, SlicePurpose.check);
+      expect(d.slice('ep203')!.purpose, SlicePurpose.play);
+    });
+
+    test('the Jesse choice', () {
+      final options = d.optionsOf('jesse');
+      expect(
+        [for (final o in options) o.label],
+        ['Male Jesse', 'Female Jesse'],
+      );
+      expect(d.defaultOf('jesse').option, 'male');
+      expect(
+        d.optionOverlays(d.slice('ep104')!).single.overlay,
+        'ep104_female',
+      );
+      expect(d.optionOverlays(d.slice('adv_forestTreehouse')!), isEmpty);
+      final female = options.last;
+      expect(
+        (female.optional, female.madeByDefault, female.reuses, female.jesse),
+        (true, true, 'male', 'female'),
+      );
+    });
+
+    test('the start keeps the YAML types of its values', () {
+      final values = d.startOf('prologue end');
+      expect(values, hasLength(7));
+      expect(
+        [for (final v in values) v.value],
+        [
+          'TheEnd', 'TheEnd', true, 1, false, 'env_theEnd.dlog', //
+          'cs_orderOfTheStone',
+        ],
+      );
+    });
+  });
+
+  group('name patterns', () {
+    test('expand from the left, nested, padded and by letter', () {
+      expect(expandNamePattern('a{x,y}{1..2}'), ['ax1', 'ax2', 'ay1', 'ay2']);
+      expect(expandNamePattern('e{1..2}{,_j{1..2}}'), [
+        'e1', 'e1_j1', 'e1_j2', 'e2', 'e2_j1', 'e2_j2', //
+      ]);
+      expect(expandNamePattern('s{08..10}'), ['s08', 's09', 's10']);
+      expect(expandNamePattern('{A..C}'), ['A', 'B', 'C']);
+    });
+
+    test('values, and none where the value is not given', () {
+      expect(expandNamePattern('J{number}', values: {'number': '3'}), ['J3']);
+      expect(expandNamePattern('J{number}'), isEmpty);
+      expect(() => expandNamePattern('a{b'), throwsFormatException);
+    });
+  });
+
+  group('the merge', () {
+    late String t;
+    setUp(() {
+      t = slashed(Directory.systemTemp.createTempSync('mcsm_decl').path);
+    });
+    tearDown(() => Directory(t).deleteSync(recursive: true));
+
+    String mod(String name, Map<String, String> files) {
+      for (final MapEntry(:key, :value) in files.entries) {
+        File('$t/$name/$key')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(value);
+      }
+      return '$t/$name';
+    }
+
+    List<String> problems(List<String> dirs) {
+      try {
+        Declarations.fromFolders(dirs);
+        return const [];
+      } on DeclarationError catch (e) {
+        return e.problems;
+      }
+    }
+
+    test('a field set, a slice removed, a slice and an option added', () {
+      final m = mod('m', {
+        'slices.yml': '''
+- name: ep108
+  removed: true
+- name: adv_forestTreehouse
+  purpose: play
+- name: tour
+  season: s1
+  purpose: play
+  scene: adv_forestTreehouse
+  choices: [jesse, voice]
+''',
+        'variants.yml': '''
+- choice: voice
+  option: en
+  label: English voices
+  default: true
+- choice: voice
+  option: es
+  label: Spanish voices
+  optional: true
+  language: es
+  overlay: '{slice}_es'
+''',
+      });
+      final d = Declarations.fromFolders([base, m]);
+      expect(d.slice('ep108'), isNull);
+      expect(d.episodesOf('s1'), hasLength(7));
+      final tree = d.slice('adv_forestTreehouse')!;
+      expect(
+        (tree.purpose, tree.label),
+        (SlicePurpose.play, 'Forest Treehouse'),
+      );
+      expect(d.slices.last.name, 'tour');
+      expect(
+        [for (final o in d.optionOverlays(d.slices.last)) o.overlay],
+        ['tour_female', 'tour_es'],
+      );
+    });
+
+    test('a slice that replaces the base of a season takes its place', () {
+      final m = mod('m', {
+        'slices.yml': '''
+- name: ep101_remade
+  replaces: ep101
+  season: s1
+  purpose: play
+  episode: Minecraft101
+  with_scenes: [extra]
+''',
+      });
+      final d = Declarations.fromFolders([base, m]);
+      expect(d.slices.first.name, 'ep101_remade');
+      expect(d.slices.first.choices, isEmpty);
+      expect(d.slice('ep101'), isNull);
+      expect(d.season('s1')!.base, 'ep101_remade');
+    });
+
+    test('a third season on S1\'s engine', () {
+      final m = mod('m', {
+        'seasons.yml': '''
+- id: s3
+  label: Season Three
+  title: A Story
+  exe: Story.exe
+  archives: ST_
+  key: '00'
+  engine: GameApp.exe
+  base: ep301
+  new_game_player_choice: 4
+  jesse_looks: 3
+  menu_text_script: Menu.lua
+''',
+        'slices.yml': '''
+- name: ep301
+  season: s3
+  purpose: play
+  episode: Story301
+''',
+      });
+      final d = Declarations.fromFolders([base, m]);
+      expect([for (final s in d.seasons) s.id], ['s1', 's2', 's3']);
+      expect(d.episodesOf('s3').single.name, 'ep301');
+    });
+
+    test('unknown files, fields and forms are refused', () {
+      final m = mod('m', {
+        'slice.yml': '[]',
+        'slices.yml': '''
+- name: x
+  season: s1
+  purpose: play
+  episode: Minecraft101
+  args: [--views]
+- name: y
+  season: s1
+  purpose: play
+  with_scenes: logic
+''',
+      });
+      final p = problems([base, m]);
+      expect(p, hasLength(3));
+      expect(p[0], contains('slice.yml: no declarations of this name'));
+      expect(p[1], contains('the field args'));
+      expect(p[2], contains('with_scenes is not a list of texts'));
+    });
+
+    test('broken references are refused after the merge', () {
+      final m = mod('m', {
+        'seasons.yml': '- id: s2\n  base: ep101\n',
+        'slices.yml': '''
+- name: a
+  season: s9
+  purpose: show
+- name: ep101_female
+  season: s1
+  purpose: check
+  scene: x
+- name: nothing
+  removed: true
+''',
+        'variants.yml': '- choice: jesse\n  option: male\n  default: false\n',
+      });
+      final p = problems([base, m]).join('\n');
+      expect(p, contains('removes name nothing'));
+      expect(p, contains('the season s9'));
+      expect(p, contains('the purpose show'));
+      expect(p, contains('neither an episode nor a scene'));
+      expect(p, contains('ep101_female of slice ep101_female is also'));
+      expect(p, contains('the base ep101, which is not a slice of the season'));
+      expect(p, contains('the choice jesse has 0 default options'));
+      expect(p, contains('option male of jesse has no overlay'));
+    });
+
+    test('the game folder\'s mods: by order, then name, the last winning', () {
+      final game = '$t/game';
+      mod('game/s1', {'metadata.yml': 'format: 4\n'});
+      mod('game/a', {
+        'metadata.yml': 'dependencies: [s1]\n',
+        'slices.yml': '- name: ep102\n  label: From a\n',
+      });
+      mod('game/b', {
+        'metadata.yml': 'dependencies: [s1]\n',
+        'slices.yml': '- name: ep102\n  label: From b\n',
+      });
+      mod('game/off', {
+        'metadata.yml': 'enabled: false\n',
+        'slices.yml': '- name: ep102\n  label: Off\n',
+      });
+      mod('elsewhere', {
+        'metadata.yml': 'order: -1\n',
+        'slices.yml': '- name: ep102\n  label: From the pointer\n',
+      });
+      File('$game/p.yml').writeAsStringSync('path: $t/elsewhere\n');
+      expect(
+        [for (final (n, _) in SliceOverlays.modsOf(game)) n],
+        ['a', 'b', 'p'],
+      );
+      final d = Declarations.read(root: repo, game: game);
+      expect(d.slice('ep102')!.label, 'From a');
+    });
+  });
+}

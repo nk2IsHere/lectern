@@ -2,8 +2,11 @@
 library;
 
 import 'dart:io';
+
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
+
 import '../support/gamedata.dart';
 
 void main() {
@@ -13,7 +16,7 @@ void main() {
       test(
         'every loose Archives/*.lua decodes; resdescs are source except the gender patch',
         () {
-          final inst = GameInstall.open(dir!);
+          final inst = GameInstall.open(dir!, seasons: baseProfiles());
           for (final p in inst.luaPaths()) {
             final d = decodeLua(
               File(p).readAsBytesSync(),
@@ -35,7 +38,7 @@ void main() {
       test(
         'every script in the Engine_Lua archive is Lua 5.2 float bytecode',
         () {
-          final inst = GameInstall.open(dir!);
+          final inst = GameInstall.open(dir!, seasons: baseProfiles());
           final path = inst.archivePaths().firstWhere(
             (p) => p.endsWith('_Engine_Lua_data.ttarch2'),
           );

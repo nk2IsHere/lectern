@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/gamedata.dart';
@@ -16,7 +17,9 @@ void main() {
   final dir = gameDir('s2');
   final skip = dir == null ? 'no s2 install' : false;
   GameVfs? mounted;
-  GameVfs vfs() => mounted ??= GameVfs.mount(GameInstall.open(dir!));
+  GameVfs vfs() => mounted ??= GameVfs.mount(
+    GameInstall.open(dir!, seasons: baseProfiles()),
+  );
   tearDownAll(() => mounted?.close());
 
   test('all 30 .enl files read', () {

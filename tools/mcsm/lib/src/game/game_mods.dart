@@ -5,13 +5,15 @@ import 'package:yaml/yaml.dart';
 
 /// The mods of the repository: `mods/<name>/` with its `metadata.yml`, our
 /// own files that the game folder points to (the Flutter UI design in
-/// docs/superpowers/specs).
+/// docs/superpowers/specs). The base declarations' folder is not one of
+/// them: the tools read it under every game folder without a pointer.
 List<String> repoMods(String repo) {
   final dir = Directory('$repo/mods');
   if (!dir.existsSync()) return const [];
   return [
     for (final d in listSlashed(dir).whereType<Directory>())
-      if (File('${d.path}/${SliceOverlays.metadataFile}').existsSync())
+      if (File('${d.path}/${SliceOverlays.metadataFile}').existsSync() &&
+          d.path != '${slashed(repo)}/${Declarations.baseFolder}')
         d.path.substring(d.path.lastIndexOf('/') + 1),
   ]..sort();
 }

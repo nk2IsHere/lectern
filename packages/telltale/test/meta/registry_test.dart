@@ -1,4 +1,5 @@
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -23,8 +24,8 @@ void main() {
   });
 
   test('the registry follows the season', () {
-    expect(MetaTypeRegistry.of(GameProfile.s1), same(MetaTypeRegistry.s1));
-    expect(MetaTypeRegistry.of(GameProfile.s2), same(MetaTypeRegistry.s2));
+    expect(MetaTypeRegistry.of(baseProfile('s1')), same(MetaTypeRegistry.s1));
+    expect(MetaTypeRegistry.of(baseProfile('s2')), same(MetaTypeRegistry.s2));
     // S2's Skeleton and Dlg differ from S1's (S2 survey, class tables).
     expect(MetaTypeRegistry.s2.versionOf('Skeleton'), 0x5d2bab5b);
     expect(MetaTypeRegistry.s1.versionOf('Skeleton'), 0xfaa1dab0);

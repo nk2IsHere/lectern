@@ -1,5 +1,5 @@
 name: mcsm_setup
-description: Finds the installs of the two seasons on this computer and checks that the slicer can use them.
+description: Finds the installs of the declared seasons on this computer and checks that the slicer can use them.
 publish_to: none
 environment:
   sdk: ^3.10.0
@@ -7,6 +7,8 @@ resolution: workspace
 dependencies:
   crypto: ^3.0.6
   ffi: ^2.1.0
+  mcsm_paths:
+    path: ../mcsm_paths
   telltale:
     path: ../telltale
   win32: ^5.15.0

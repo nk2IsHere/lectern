@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import '../support/gamedata.dart';
@@ -26,7 +27,7 @@ void main() {
   for (final season in ['s1', 's2']) {
     final dir = gameDir(season);
     test('$season: every script decompiles to unluac\'s view', () {
-      final inst = GameInstall.open(dir!);
+      final inst = GameInstall.open(dir!, seasons: baseProfiles());
       final seen = <String>{};
       final differ = <String>[];
       for (final path in inst.archivePaths()) {

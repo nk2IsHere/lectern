@@ -7,7 +7,8 @@ import '../game/game_mods.dart';
 /// (`mods/<name>/`) with a file `<name>.yml`, and checks each mod: its
 /// dependencies, that it holds only our own files, that each module file
 /// has its shipped script, and that the code it calls did not change after
-/// it. `--check` writes nothing and exits 0 only when nothing is wrong.
+/// it. Then reads the declarations of the base and of the game folder's
+/// mods. `--check` writes nothing and exits 0 only when nothing is wrong.
 class GameModsCommand extends Command<int> {
   GameModsCommand(this.out) {
     argParser
@@ -44,6 +45,16 @@ class GameModsCommand extends Command<int> {
       if (problems.isNotEmpty) bad++;
     }
     if (mods.isEmpty) out.writeln('mods: none in $repo/mods');
+    // The base declarations and the game folder's mods' over them.
+    try {
+      Declarations.read(root: repo, game: game);
+      out.writeln('declarations: current');
+    } on DeclarationError catch (e) {
+      for (final p in e.problems) {
+        out.writeln('declarations: $p');
+      }
+      bad++;
+    }
     return bad == 0 ? 0 : 1;
   }
 }

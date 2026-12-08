@@ -27,6 +27,7 @@ void main() {
     write('game/s1/metadata.yml', '# s1\n');
     write('game/s2/metadata.yml', '# s2\n');
     write('game/s2/scripts/Notification.luac', 'bytecode');
+    write('repo/mods/base/metadata.yml', 'dependencies: []\n');
     expect(repoMods(repo), ['ui']);
 
     final (checked, none) = await checkMod(repo, game, 'ui', check: true);

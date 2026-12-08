@@ -1,15 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show gameProfiles;
 import 'package:mcsm_setup/mcsm_setup.dart';
 
 /// A season's install and the place it was found by, such as `--s1` or
 /// `Steam`.
 typedef FoundInstall = ({String dir, String by});
 
-/// The install of each of [seasons] (`s1`, `s2`), the first of these places
-/// that holds it. They are the option [flags] (`--s1=`, `--s2=`), the
-/// variables `MCSM_S1` and `MCSM_S2` of [env], the setup's
+/// The install of each of [seasons], declared season ids such as `s1`, the
+/// first of these places that holds it. They are the option [flags]
+/// (`--<season>=`), the variable `MCSM_<SEASON>` of [env], the setup's
 /// [settings] file (`settings.json` of the data folder, its `installs`),
 /// `$MCSM_INSTALLS/<season>`, the stores' installs that pass the setup's
 /// checks ([search], [findInstalls] of this computer by default) and
@@ -63,8 +64,8 @@ Future<Map<String, FoundInstall>> findSeasonInstalls(
   return found;
 }
 
-/// The install that the shorthand [arg] of a command (`s1`, `s2`) stands
-/// for, by the places of [findSeasonInstalls] without the options and
+/// The install that the shorthand [arg] of a command, a declared season's
+/// id such as `s1`, stands for, by the places of [findSeasonInstalls] without the options and
 /// without the setup's checks of the stores' installs, or [arg] itself
 /// for any other argument.
 String installOf(
@@ -73,7 +74,7 @@ String installOf(
   String? settings,
   String? repo,
 }) {
-  if (arg != 's1' && arg != 's2') return arg;
+  if (!gameProfiles().any((p) => p.season == arg)) return arg;
   final e = env ?? Platform.environment;
   final up = arg.toUpperCase();
   bool holds(String? dir) =>

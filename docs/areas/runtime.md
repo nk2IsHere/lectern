@@ -414,8 +414,9 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - `GameSeason` comes from the slice manifest's `season`, which `sliceSeasonName` of `mcsm_paths` reads for every
   reader, `SliceIndex`, the player and the tools; a folder without a manifest or a manifest without a season is
   refused with its fix (make it again with `mcsm game update`). Both seasons' slices carry the same kinds of file and
-  the runtime takes one path for them: what stays different is each exe's, a field of `GameSeason` or a rule of
-  `EngineRules` with its source on both sides, and the formats of each install, which the readers keep apart. S1 holds the Lua exe profile, the first episode set (`Minecraft101`), the "Begin Episode"
+  the runtime takes one path for them: what stays different is each exe's, a field of `GameSeason` (from the
+  season's record in `seasons.yml`, its presets from the record's `engine`) or a rule of `EngineRules` with its source
+  on both sides, and the formats of each install, which the readers keep apart. S1 holds the Lua exe profile, the first episode set (`Minecraft101`), the "Begin Episode"
   prefix, the new game's Player Choice (4, the male Jesse's first look), the looks of each Jesse (3), the menu texts'
   script (`Menu.lua`) and the player's shared store `saves/default`. S2 holds its Lua profile, `Minecraft201`, Player
   Choice 7, six looks, the new game's previous-season save (39: the save file creator's Start Now,

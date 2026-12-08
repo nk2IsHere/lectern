@@ -4,6 +4,7 @@ library;
 import 'dart:math';
 
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import '../support/gamedata.dart';
@@ -16,7 +17,7 @@ void main() {
   setUpAll(() {
     // Without an install the tests skip and this does nothing.
     if (dir == null) return;
-    final inst = GameInstall.open(dir);
+    final inst = GameInstall.open(dir, seasons: baseProfiles());
     all = GameVfs.mount(inst);
     // Ep201's own copies win in its scenes (later episodes re-bake meshes).
     ep201 = GameVfs.mount(

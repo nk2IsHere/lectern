@@ -1,0 +1,127 @@
+# The slices of the game folder, in the order of play and of making. A whole episode has an episode set and no scene;
+# its number in its season is its place among the season's episodes here. The tool maps the fields to the slicer's
+# arguments (the design of game content from data in docs/superpowers/specs).
+- # The overlay's folder in the game folder.
+  name: ep101
+  # The season whose install the slice reads and whose overlay it lies on.
+  season: s1
+  # play: a release makes it and the episode select shows it. check: development and gate runs make it and the menus
+  # show it with Enable Developer Options alone.
+  purpose: play
+  # The episode set that the slice boots with.
+  episode: Minecraft101
+  # The choices whose options apply to the slice.
+  choices: [jesse]
+- name: ep102
+  season: s1
+  purpose: play
+  episode: Minecraft102
+  choices: [jesse]
+- name: ep103
+  season: s1
+  purpose: play
+  episode: Minecraft103
+  choices: [jesse]
+- name: ep104
+  season: s1
+  purpose: play
+  episode: Minecraft104
+  choices: [jesse]
+- name: ep105
+  season: s1
+  purpose: play
+  episode: Minecraft105
+  choices: [jesse]
+- name: ep106
+  season: s1
+  purpose: play
+  episode: Minecraft106
+  choices: [jesse]
+- name: ep107
+  season: s1
+  purpose: play
+  episode: Minecraft107
+  choices: [jesse]
+- name: ep108
+  season: s1
+  purpose: play
+  episode: Minecraft108
+  choices: [jesse]
+- name: adv_forestTreehouse
+  season: s1
+  purpose: check
+  # The name in the menus of a slice that is not an episode.
+  label: Forest Treehouse
+  # The one scene that the slice is made from.
+  scene: adv_forestTreehouse
+  episode: Minecraft101
+  # The UI and logic scenes that the episode's Lua adds at run time, which the walk from the scene does not reach.
+  with_scenes:
+    - logic
+    - ui_overlay
+    - ui_dialog
+    - ui_inventory
+    - ui_subtitle
+    - ui_reticle
+    - ui_menuPause
+    - ui_bgMusic_menuPause
+    - ui_header
+    - ui_headerBig
+    - ui_listButton
+    - ui_listButtonBig
+    - ui_listSlider
+    - ui_listSliderBig
+    - ui_listToggle
+    - ui_listToggleBig
+    - ui_popup
+    - ui_popupBig
+    - ui_popupButton
+    - ui_popupButtonBig
+    - ui_tooltipDisplay
+    - ui_notification
+    - ui_struggle
+    - ui_action
+  # The values of starts.yml that the boot writes, then the script it boots into, as the prologue's end leaves them.
+  start: prologue end
+  start_script: ForestTreehouse.lua
+- name: ep201
+  season: s2
+  purpose: play
+  episode: Minecraft201
+  choices: [jesse]
+- name: ep202
+  season: s2
+  purpose: play
+  episode: Minecraft202
+  choices: [jesse]
+- name: ep203
+  season: s2
+  purpose: play
+  episode: Minecraft203
+  choices: [jesse]
+- name: ep204
+  season: s2
+  purpose: play
+  episode: Minecraft204
+  choices: [jesse]
+- name: ep205
+  season: s2
+  purpose: play
+  episode: Minecraft205
+  choices: [jesse]
+- name: adv_orderHallTreasureRoom201
+  season: s2
+  purpose: check
+  label: Order Hall Treasure Room
+  scene: adv_orderHallTreasureRoom201
+  with_scenes:
+    - logic
+    - ui_overlay
+    - ui_dialog
+    - ui_inventory
+    - ui_subtitle
+    - ui_reticle
+    - ui_fryingPan
+    - audio
+    - ui_quicktimeEvent
+    - ui_notification

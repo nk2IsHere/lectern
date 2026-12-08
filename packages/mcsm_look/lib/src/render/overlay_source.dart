@@ -69,12 +69,13 @@ final class OverlaySource implements FileSource {
 
 // alloc-cold: once per run that draws a slice.
 /// The cooked cache of the overlay folder [slice] in either form, or null.
-/// An S2 cache is the one that `pulledSource` finds. An S1 cache holds no
-/// programs, as S1's programs are the app's, and is whole when every
-/// scene's `cooked.json` is of [cookVersion].
+/// The cache of a season on Minecraft2.exe is the one that `pulledSource`
+/// finds. A cache of a season on GameApp.exe holds no programs, as its
+/// programs are the app's, and is whole when every scene's `cooked.json` is
+/// of [cookVersion].
 FileSource? slicePulledSource(String slice) {
   final s = OverlaySource(slice);
-  if (sliceSeasonName(slice) == 's2') return pulledSource(s);
+  if (sliceEngine(slice) == TracedExe.minecraft2) return pulledSource(s);
   final dir = s.at('cooked');
   var scenes = 0;
   for (final d in dir.folders('')) {

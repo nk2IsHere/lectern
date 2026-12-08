@@ -3,13 +3,15 @@ library;
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
+
 import 'support/gamedata.dart';
 
 void main() {
   final dir = gameDir('s1');
   test('the signpost font: glyph table and A4R4G4B4 pages', () {
-    final vfs = GameVfs.mount(GameInstall.open(dir!));
+    final vfs = GameVfs.mount(GameInstall.open(dir!, seasons: baseProfiles()));
     final c = vfs.allCopies().firstWhere(
       (c) => c.first.name.toLowerCase() == 'mojangbitmap_nofilter.font',
     );

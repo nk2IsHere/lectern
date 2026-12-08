@@ -20,13 +20,13 @@ String installArg(Command<int> c) {
 /// detect it from the install's exe.
 GameProfile? seasonArg(Command<int> c) {
   final s = c.globalResults?['season'] as String?;
-  return s == null ? null : GameProfile.bySeason(s);
+  return s == null ? null : gameProfile(s);
 }
 
 /// Shared helper: the install the positional argument names, in the season
 /// `--season` gives or its exe says.
 GameInstall openInstall(Command<int> c) =>
-    GameInstall.open(installArg(c), season: seasonArg(c));
+    openInstallOf(installArg(c), seasonArg(c));
 
 class InfoCommand extends Command<int> {
   InfoCommand(this.out);

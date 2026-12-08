@@ -1,11 +1,11 @@
 import 'package:mcsm_tool/src/slice/slice_choice_logs.dart';
 import 'package:mcsm_tool/src/slice/slice_season.dart';
-import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('S1: the traced Jesse voice sets and choice log names', () {
-    final s1 = SliceSeason.of(GameProfile.s1);
+    final s1 = SliceSeason.of(baseProfile('s1'));
     expect(s1.jesseMaleSets(103), [
       'JesseMale',
       'JesseMale103',
@@ -21,18 +21,18 @@ void main() {
   });
 
   test('S1 loads nothing by a name its Lua cannot spell', () {
-    expect(SliceSeason.of(GameProfile.s1).extraRoots(), isEmpty);
-    expect(SliceSeason.of(GameProfile.s1).previousGameSaves(), isEmpty);
+    expect(SliceSeason.of(baseProfile('s1')).extraRoots(), isEmpty);
+    expect(SliceSeason.of(baseProfile('s1')).previousGameSaves(), isEmpty);
   });
 
   test("S2's new game reads the save file creator's example saves", () {
-    final saves = SliceSeason.of(GameProfile.s2).previousGameSaves();
+    final saves = SliceSeason.of(baseProfile('s2')).previousGameSaves();
     expect(saves, contains('exampleGameSave39.estore'));
     expect(saves.first, 'exampleGameSave01.estore');
   });
 
   test('S2: the traced Jesse voice sets, choice log names and extra roots', () {
-    final s2 = SliceSeason.of(GameProfile.s2);
+    final s2 = SliceSeason.of(baseProfile('s2'));
     // PlayerChoice_Set's JesseMaleChores<n> is not a registered S2 set.
     expect(s2.jesseMaleSets(201), ['JesseMale', 'JesseMale201']);
     expect(s2.jesseMaleSets(null), ['JesseMale']);

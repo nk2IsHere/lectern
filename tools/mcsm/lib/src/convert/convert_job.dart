@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
 import '../util.dart';
@@ -30,7 +31,7 @@ ConvertJobResult runConvertJob({
   String? skeletonName,
   String? skeletonArchive,
 }) {
-  final inst = GameInstall.open(installDir, season: season);
+  final inst = openInstallOf(installDir, season);
   final reg = MetaTypeRegistry.of(inst.profile);
   final syms = MapSymbolNames(symbolNames);
   final opened = <String, Tta4Archive>{};

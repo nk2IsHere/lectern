@@ -62,7 +62,7 @@ void main() {
       ]);
       final host = SimHost.open(a, log: (_) {});
       final game = host.game;
-      expect(game.season, GameSeason.s2);
+      expect(game.season, GameSeason.byName('s2'));
       expect(game.season.luaProfile, LuaProfile.minecraft2);
       expect(game.runtime.engine.rules, same(EngineRules.minecraft2));
       final sim = InlineSim(host);

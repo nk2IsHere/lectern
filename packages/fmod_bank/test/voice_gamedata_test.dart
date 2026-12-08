@@ -3,6 +3,7 @@ library;
 
 import 'package:fmod_bank/fmod_bank.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/gamedata.dart';
@@ -12,7 +13,9 @@ void main() {
   late GameVfs vfs;
   // Without an install the tests skip and these do nothing.
   setUpAll(() {
-    if (dir != null) vfs = GameVfs.mount(GameInstall.open(dir));
+    if (dir != null) {
+      vfs = GameVfs.mount(GameInstall.open(dir, seasons: baseProfiles()));
+    }
   });
   tearDownAll(() {
     if (dir != null) vfs.close();

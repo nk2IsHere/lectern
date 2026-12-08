@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show gameProfiles;
 import 'package:telltale/telltale.dart';
 
 /// A folder that holds a season, with its exe and its `Archives/` folder or
@@ -44,8 +45,10 @@ String _base(String path) {
 /// a season when it has the season's exe and its `Archives/` holds archives
 /// of the season's name or is missing, or when it has no exe and its
 /// archives are the season's. The Mac version keeps them in
-/// `<app>.app/Contents/Resources/Archives` [INF].
-GameFolder? readGameFolder(String dir) {
+/// `<app>.app/Contents/Resources/Archives` [INF]. The seasons are
+/// [seasons], by default the declared ones.
+GameFolder? readGameFolder(String dir, {List<GameProfile>? seasons}) {
+  final all = seasons ?? gameProfiles();
   final children = childrenOf(dir);
   final archives = _archivesDir(dir, children);
   final names = archives == null
@@ -53,14 +56,14 @@ GameFolder? readGameFolder(String dir) {
       : childrenOf(archives).keys.toList();
   bool holds(GameProfile p) =>
       names.any((n) => n.startsWith(p.archivePrefix.toLowerCase()));
-  for (final p in GameProfile.all) {
+  for (final p in all) {
     final exe = children[p.exeName.toLowerCase()];
     if (exe is! File) continue;
-    if (archives != null && !GameProfile.all.any(holds)) return null;
+    if (archives != null && !all.any(holds)) return null;
     if (archives != null && !holds(p)) continue;
     return GameFolder(dir: dir, season: p, exe: exe.path, archives: archives);
   }
-  for (final p in GameProfile.all) {
+  for (final p in all) {
     if (holds(p)) return GameFolder(dir: dir, season: p, archives: archives);
   }
   return null;

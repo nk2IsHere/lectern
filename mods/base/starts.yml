@@ -1,0 +1,31 @@
+# The values that a scene slice's start writes before its script, each into a property of a logic agent, converted to
+# the type of the property where the agent has it. "prologue end" is the state that Ep101's prologue leaves before the
+# treehouse: the scripts at TheEnd, the save slot's checkpoint at the end of env_theEnd.dlog and no auto save.
+- start: prologue end
+  agent: logic_script
+  key: Script - Current
+  value: TheEnd
+- start: prologue end
+  agent: logic_script
+  key: Script - Previous
+  value: TheEnd
+- start: prologue end
+  agent: logic_game
+  key: bEnteredTheEnd
+  value: true
+- start: prologue end
+  agent: logic_game
+  key: logic_genderSFX
+  value: 1
+- start: prologue end
+  agent: logic_saveload
+  key: Auto Save
+  value: false
+- start: prologue end
+  agent: logic_saveload
+  key: Checkpoint Dialog File
+  value: env_theEnd.dlog
+- start: prologue end
+  agent: logic_saveload
+  key: Checkpoint Dialog Node
+  value: cs_orderOfTheStone

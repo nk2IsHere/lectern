@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show gameProfiles;
 import 'package:telltale/telltale.dart';
 
 import 'game_folder.dart';
@@ -179,9 +180,12 @@ Future<InstallReport> checkInstall(
   return done(folder: folder, archives: boot.count, build: build);
 }
 
-const _noGame =
-    'This folder does not contain Minecraft: Story Mode. Choose the folder '
-    'that holds GameApp.exe (Season One) or Minecraft2.exe (Season Two).';
+String get _noGame {
+  final seasons = gameProfiles();
+  final exes = [for (final p in seasons) '${p.exeName} (${p.label})'];
+  return 'This folder does not contain ${seasons.first.title}. Choose the '
+      'folder that holds ${exes.join(' or ')}.';
+}
 
 const _macVersion =
     'This is the Mac version of the game. Lectern needs the Windows version. '

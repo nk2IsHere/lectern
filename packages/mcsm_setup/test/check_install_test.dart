@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mcsm_setup/mcsm_setup.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -22,7 +23,7 @@ void main() {
       fakeInstall('${tmp.path}/s1'),
       probes: (_, _) => null,
     );
-    expect(r.season, GameProfile.s1);
+    expect(r.season?.season, 's1');
     expect(r.usable, isTrue);
     expect(r.archives, 10);
     expect(states(r), [
@@ -68,7 +69,7 @@ void main() {
 
   test('the Mac version is a game folder that fails the Windows build', () async {
     final r = await checkInstall(fakeMacInstall('${tmp.path}/mac'));
-    expect(r.season, GameProfile.s2);
+    expect(r.season?.season, 's2');
     expect(r[InstallCheck.gameFolder].state, CheckState.passed);
     expect(r[InstallCheck.windowsBuild].state, CheckState.failed);
     expect(r[InstallCheck.archivesComplete].state, CheckState.notRun);
@@ -81,7 +82,7 @@ void main() {
   });
 
   test('an exe that is not a PE file fails the Windows build', () async {
-    final dir = fakeInstall('${tmp.path}/s2', season: GameProfile.s2);
+    final dir = fakeInstall('${tmp.path}/s2', season: baseProfile('s2'));
     File('$dir/Minecraft2.exe').writeAsBytesSync(const [0xCF, 0xFA, 0xED]);
     final r = await checkInstall(dir);
     expect(r[InstallCheck.windowsBuild].state, CheckState.failed);
@@ -131,11 +132,11 @@ void main() {
   });
 
   test('the probes name each part they miss', () {
-    expect(exeProbes(peStub, GameProfile.s2), 'the registration table');
+    expect(exeProbes(peStub, baseProfile('s2')), 'the registration table');
   });
 
   test('a damaged archive is named', () async {
-    final dir = fakeInstall('${tmp.path}/s2', season: GameProfile.s2);
+    final dir = fakeInstall('${tmp.path}/s2', season: baseProfile('s2'));
     File(
       '$dir/Archives/MC2_pc_Project_data.ttarch2',
     ).writeAsBytesSync(List.filled(64, 7));
@@ -150,13 +151,13 @@ void main() {
 
   // The installs of the traced builds, where the computer has them.
   for (final (season, env) in [
-    (GameProfile.s1, 'MCSM_S1'),
-    (GameProfile.s2, 'MCSM_S2'),
+    (baseProfile('s1'), 'MCSM_S1'),
+    (baseProfile('s2'), 'MCSM_S2'),
   ]) {
     final dir = Platform.environment[env];
     test('the traced build of ${season.season} passes every check', () async {
       final r = await checkInstall(dir!);
-      expect(r.season, season);
+      expect(r.season?.season, season.season);
       expect(r.build, isNotNull);
       expect(states(r), everyElement(CheckState.passed));
     }, skip: dir == null ? 'set $env to the install' : false);

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_tool/src/slice/slice_particles.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 String? _s1() {
@@ -18,7 +19,7 @@ void main() {
   final skip = dir == null ? 'no s1 install' : false;
 
   test('every .particle copy: the textures hold its property samples', () {
-    final vfs = GameVfs.mount(GameInstall.open(dir!));
+    final vfs = GameVfs.mount(GameInstall.open(dir!, seasons: baseProfiles()));
     addTearDown(vfs.close);
     var compared = 0, textureOnly = 0;
     var worst = 0.0;

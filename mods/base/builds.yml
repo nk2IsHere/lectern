@@ -1,0 +1,11 @@
+# The builds of each season's exe that the slicer is traced on [LOCAL]: the store that sold it, the SHA-256 of the exe
+# in lower-case hex and the file version in its resources. A build outside this list is used with a warning when it
+# passes the slicer's probes.
+- season: s1
+  sha256: '6987132c74e72fb015f38e12a9dcabcd526e63361e2e1c41a91e2ea2de5d8fc4'
+  store: GOG
+  version: '2016.5.17.1283'
+- season: s2
+  sha256: 'cbd6cc9761919a94d82c098642b3656ee2d4bef0bd45746b1e3b98da5f12c4ba'
+  store: GOG
+  version: '2017.6.29.321'

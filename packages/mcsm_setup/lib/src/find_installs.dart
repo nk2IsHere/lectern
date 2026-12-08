@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show gameProfiles;
+
 import 'game_folder.dart';
 import 'host.dart';
 import 'vdf.dart';
@@ -31,11 +33,11 @@ final class InstallCandidate {
   String get dir => folder.dir;
 }
 
-/// Searches the places of the stores on [host] for installs of the two
+/// Searches the places of the stores on [host] for installs of the declared
 /// seasons. The stores come in the order Steam, GOG, Telltale's own
 /// installer, the Wine prefixes and CrossOver bottles, Lutris,
-/// `$MCSM_INSTALLS` and the checkout's `s1/` and `s2/`. A folder found twice
-/// keeps its first store.
+/// `$MCSM_INSTALLS` and the checkout's folder of each season's id. A folder
+/// found twice keeps its first store.
 List<InstallCandidate> findInstalls(SetupHost host) {
   final found = <InstallCandidate>[];
   final seen = <String>{};
@@ -122,15 +124,20 @@ List<InstallCandidate> findInstalls(SetupHost host) {
       prefixes('$home/Library/Application Support/CrossOver/Bottles');
       for (final apps in [host.applications, '$home/Applications']) {
         for (final MapEntry(:key, :value) in childrenOf(apps).entries) {
-          if (key.startsWith('minecraft') && key.endsWith('.app')) {
+          if (key.endsWith('.app') &&
+              gameProfiles().any(
+                (p) =>
+                    p.macApp != null && key.startsWith(p.macApp!.toLowerCase()),
+              )) {
             add(value.path, Store.folder);
           }
         }
       }
   }
   for (final base in [?host.env['MCSM_INSTALLS'], ?host.checkout]) {
-    add('$base/s1', Store.folder);
-    add('$base/s2', Store.folder);
+    for (final p in gameProfiles()) {
+      add('$base/${p.season}', Store.folder);
+    }
   }
   return found;
 }

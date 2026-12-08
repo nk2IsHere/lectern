@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:fmod_bank/fmod_bank.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/gamedata.dart';
@@ -38,7 +39,9 @@ void main() {
     test(
       '$season: every bank decodes every metadata chunk and rebuilds byte-exact',
       () {
-        final vfs = GameVfs.mount(GameInstall.open(dir!));
+        final vfs = GameVfs.mount(
+          GameInstall.open(dir!, seasons: baseProfiles()),
+        );
         addTearDown(vfs.close);
         final banks = [
           for (final c in vfs.allCopies())

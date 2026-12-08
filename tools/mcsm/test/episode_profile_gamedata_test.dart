@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:mcsm_tool/src/slice/episode_profile.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 String? _s1() {
@@ -19,7 +20,7 @@ void main() {
   test(
     'S1 Ep101 boot: the treehouse is Ep101; its sets; the Ep101 copies win',
     () {
-      final inst = GameInstall.open(dir!);
+      final inst = GameInstall.open(dir!, seasons: baseProfiles());
       expect(
         inferEpisodeSet(inst, 'adv_forestTreehouse.scene'),
         'Minecraft101',

@@ -1,0 +1,61 @@
+# The setup's measured costs, from the workstation's first conversion of both seasons with 4 Parallel Tasks on its
+# Ryzen 7 5800X of 16 threads and its hard disk (player.md, "Space and time estimates"). A record with a season and an
+# option holds that option's overlays of the season, a record with a season alone the season's own costs and a record
+# with neither those of the whole conversion. A play slice without a record of its own takes its season's mean.
+- season: s1
+  choice: jesse
+  option: male
+  # The bytes of the option's made overlays before the season's balance. The male Jesse's hold the season's own
+  # folder and its extra scene.
+  overlay_bytes: 10520000000
+  # The bytes after the balance. The female Jesse's are what her overlays add. The male Jesse's are a balance of the
+  # male Jesse alone, scaled by the male part's change in the balances with both Jesses.
+  balanced_bytes: 8680000000
+  # The most bytes that the balance holds beside the game folder while it runs, with the options made up to this one.
+  balance_bytes: 5200000000
+  # The mean minutes of one run of the tool for an overlay of the option, the new season's first episode left out. A
+  # female Jesse's overlay takes most of its textures from its episode's.
+  overlay_minutes: 4.6
+  # The minutes of the season's balance with the options made up to this one, the episodes' records that it cooks
+  # again included. The male Jesse's are the earlier balances of the male Jesse alone scaled by the same change.
+  balance_minutes: 12.7
+- season: s1
+  choice: jesse
+  option: female
+  overlay_bytes: 9950000000
+  balanced_bytes: 3210000000
+  balance_bytes: 5200000000
+  overlay_minutes: 4.1
+  balance_minutes: 18.6
+- season: s2
+  choice: jesse
+  option: male
+  overlay_bytes: 11980000000
+  balanced_bytes: 8480000000
+  balance_bytes: 6600000000
+  overlay_minutes: 21.2
+  balance_minutes: 3.2
+- season: s2
+  choice: jesse
+  option: female
+  overlay_bytes: 10850000000
+  balanced_bytes: 1830000000
+  balance_bytes: 6600000000
+  overlay_minutes: 14.1
+  balance_minutes: 7.6
+- season: s1
+  # The minutes of the new season's first episode, made side by side with the other season's with half the processors
+  # each.
+  first_minutes: 4.8
+  # The most bytes that a run of the tool keeps in staging beside the made overlay. S2's Ep202 made alone held 4.45 GB
+  # for its 3.13 GB overlay, scaled to each season's largest overlay.
+  staging_bytes: 2100000000
+  # The bytes of the new season's first episode staged as loose files before the season and the episode are packed.
+  # S2's is measured, S1's is the earlier figure scaled by S2's change.
+  build_bytes: 3000000000
+- season: s2
+  first_minutes: 12.6
+  staging_bytes: 3300000000
+  build_bytes: 10100000000
+- # The bytes beside the overlays for the shader cache, the menu's sounds and a reserve for the system.
+  spare_bytes: 2500000000

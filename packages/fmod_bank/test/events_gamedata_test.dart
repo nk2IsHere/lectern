@@ -3,6 +3,7 @@ library;
 
 import 'package:fmod_bank/fmod_bank.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/gamedata.dart';
@@ -11,7 +12,9 @@ void main() {
   for (final season in ['s1', 's2']) {
     final dir = gameDir(season);
     test('$season: every event of every bank resolves with no problems', () {
-      final vfs = GameVfs.mount(GameInstall.open(dir!));
+      final vfs = GameVfs.mount(
+        GameInstall.open(dir!, seasons: baseProfiles()),
+      );
       addTearDown(vfs.close);
       final strings = () {
         final e = vfs.resolve('Master Bank.strings.bank')!;

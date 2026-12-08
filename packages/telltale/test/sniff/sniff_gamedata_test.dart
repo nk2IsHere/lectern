@@ -2,7 +2,9 @@
 library;
 
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
+
 import '../support/gamedata.dart';
 
 void main() {
@@ -12,7 +14,7 @@ void main() {
   ]) {
     final dir = gameDir(season);
     test('$season: voice .wav are $codec; .anm are $meta', () {
-      final v = GameVfs.mount(GameInstall.open(dir!));
+      final v = GameVfs.mount(GameInstall.open(dir!, seasons: baseProfiles()));
       var wav = 0, anm = 0;
       for (final copies in v.allCopies()) {
         final c = copies.first;
