@@ -302,7 +302,7 @@ in the tree, as an unattended window that loses its activation parks Flutter's f
 | `MCSM_RENDER_PACE=off` | Records every plan as it arrives in place of one a 60 Hz frame. |
 | `MCSM_PROMPT_BINDINGS=launcher` | A capture or a replay shows the launcher's Button Prompts and bindings in its prompts. |
 | `MCSM_UI_KEYS=<t>:<key>,…` | Presses the UI's own keys of a screen in play at game times, through the player's key map. |
-| `MCSM_PLAY_PRESS=<t>:<step>,…` | Works a mouse and keys of the run's own in play at game times: `move:<x>:<y>` in reference pixels of the game's screen, `click`, `key:<escape\|enter\|up\|down\|left\|right>`. Each step plays as in a focused window. `device:pad` and `device:keys` show those glyphs as a touch does and the game receives nothing. |
+| `MCSM_PLAY_PRESS=<t>:<step>,…` | Works a mouse and keys of the run's own in play at game times: `move:<x>:<y>` in reference pixels of the game's screen, `click`, `key:<escape\|enter\|up\|down\|left\|right>`. Each step plays as in a focused window a few milliseconds after a frame, as a real mouse's events come between frames. `device:pad` and `device:keys` show those glyphs as a touch does and the game receives nothing. |
 | `PRISMARINE_HEAP_SNAPSHOT`, `PRISMARINE_MEM_LOG` | Heap snapshots and the memory census ("Recordings and replays" below). |
 
 ### The setup's look
@@ -799,7 +799,7 @@ Nintendo's face buttons go by position, B at the bottom and A at the right.
 
 | tab | rows |
 |---|---|
-| Controls | The input device, the controls diagram and the remapping ("Controls" below). |
+| Controls | The input device, Button Prompts, Mouse Sensitivity, the controls diagram and the remapping ("Controls" below). |
 | Audio | Master and music volume, which scale the mixer's master bus and music bus as the exes apply the prefs ([sound-runtime](../formats/telltale/sound-runtime.md) "The volume prefs"), live in the menu and in an episode; then the audio output. |
 | Display | Subtitles and their size, the window mode, the brightness, the main menu's look and the HDR mod's rows. |
 | Graphics | The graphics options and anti-aliasing. |
@@ -1195,6 +1195,18 @@ The game's own input maps take the keys and the pad. In S2's free walk W, A, S a
 left stick walk Jesse camera-relative, Shift or the right bumper or trigger runs and the reticle's click uses an object
 (Minecraft2Navigate.lua over the new walk animator, [walk-animator](../formats/s2/walk-animator.md)).
 
+Mouse Sensitivity in Controls is the player's own option (`platform/mouse_sensitivity.dart`), as neither season's
+Options menu or prefs has one. Both seasons' ReticleController turns the camera and moves the reticle by the cursor's
+offset from the place where the game re-centred it. The option multiplies that offset. It applies while the game hides
+its cursor and re-centres it every frame and no screen shows the platform's pointer (`scalesLook`), as in S2's free
+walk. The menus' pointer and a cursor that the game hides and leaves alone keep their speed. The scale is applied in
+one place, where the player posts the game's cursor (`_postCursor` in `realtime_input.dart`), to the cursor of the
+held pointer and of the warps alike, before a route records it. A route therefore replays the turn that was played,
+whatever the setting of its player. The slider goes from 25 % to 400 % on a logarithmic scale in steps of the fourth
+root of 2, with 100 % in the middle. It is kept as `Player - Mouse Sensitivity` in percent in the render options of
+`launcher.json`. At 100 % the option is removed and the turn is the exe's bit for bit. A change applies from the next
+read of the cursor.
+
 The game's cursor is the pointer in the 16:9 render area. A move by Lua (CursorSetPos) makes the runner warp the OS
 pointer there while the window has focus and the F1 panel is closed, as the exe's SetCursorPos does; without a warp a
 hidden cursor keeps its offset from the pointer and a visible one goes under it. A screen that shows the platform's
@@ -1297,9 +1309,19 @@ Each folder is under `$MCSM_DATA/evidence/`.
   reticle verbs and their fade beside the shipped and the renderer's frames and the in-play tab switches.
 - `winrun2/`: Windows paths and routes of another computer, on the owner's Windows desktop.
 - `pads/`, `pads2/`: the pads' glyphs and Button Prompts' Auto with fake pads.
+- `mousesens/`: Settings, Controls with Mouse Sensitivity at 100 % and 200 % and the Audio tab's sliders beside it, in
+  both looks at 1920 by 1080 (`shots/`, `mouse_sensitivity_data_test.dart`) and unattended Ep201 runs on the Mac at
+  50 %, 100 % and 200 % (`ep201.tar.gz` with its scripts, `reticle_50_100_200.png`, `reticle_later.png`). A move of 200
+  reference pixels in the free walk at 433 s puts S2's reticle 0.052, 0.104 and 0.208 of the screen's width right of
+  the centre, where it stays while the view holds still.
 
 ### Not checked
 
+- Mouse Sensitivity (`$MCSM_DATA/evidence/mousesens/`): checked in unit tests of the held pointer's cursor and the warps'
+  travel, in the Controls tab of both looks and in unattended Ep201 runs on the Mac, which take the warps. Not checked:
+  a real mouse on the Mac's held pointer, Windows, Linux under X11 and Wayland's pointer lock, S1's free walk, a camera
+  that pans while the reticle is in the screen's gutter and a row for it in the settings in play, which show the game's
+  own pages.
 - The main menu before the first episode (`$MCSM_DATA/evidence/menufirst/`, `menu_files_data_test.dart`): checked on the
   Mac from an empty data folder with both installs, in S2's look and S1's, the main page, the episode select and
   Settings at 1920 by 1016, with a stand-in for `mcsm game update` that prints the first lines of a first conversion,
