@@ -14,14 +14,14 @@ and the tools read.
   descriptors, `GameVfs`, meta files (MSV5/MSV6) with the generated type registries (`lib/src/meta/types/generated/`)
   and the custom codecs per family (`lib/src/meta/codecs_*.dart`), a lossless value tree and byte-exact writer.
 - `packages/fmod_bank` — pure-Dart FMOD Studio bank model (FSB5, the event model, strings bank), rebuilt byte-exact.
-- `packages/mcsm_convert` — converters (textures to PNG and KTX2, meshes and rigs to glTF, animations to glTF clips,
+- `packages/mcsm_convert` — converters (textures to KTX2, meshes and rigs to glTF, animations to glTF clips,
   fonts, particles, dialogs to flow, S2's shaders and Enlighten data) and the slice walk in `lib/src/slice/`:
   `SliceWalk` (`slice_walk.dart`) runs a `_Walk`, whose phases are the parts `walk_closure.dart` (the file closure,
   handles, the graph), `walk_scenes.dart` (agents, dialog scenes), `walk_binds.dart` (binding, chore processing),
   `walk_lua.dart` (prop callbacks, bulk idles, Lua-picked agents), `walk_props.dart` (chore roots, agent props, style
   guides) and `walk_agents.dart`; plus `preload_packages.dart`, `slice_graph.dart`, `slice_names.dart` and
   `slice_scene.dart`.
-- `prismarine_assets` (prismarine, its `docs/areas/assets.md`) — the glTF builder and checker, the KTX2 and PNG writers,
+- `prismarine_assets` (prismarine, its `docs/areas/assets.md`) — the glTF builder and checker, the KTX2 writer and reader,
   the BC decoders and the cook's geometry pools and texture arrays; the converters and the cook pass `mcsm_convert` as
   the writer's name, which the glTF and KTX2 files of every slice carry.
 - `tools/mcsm` — the `mcsm` CLI: `info`, `ls`, `cat`, `extract`, `verify`, `catalog`, `json`, `convert`, `slice`,
@@ -77,7 +77,9 @@ pass all six in 1.1 s (S1) and 1.5 s (S2). `dart run mcsm_setup:find_installs` i
 has.
 
 `mcsm setup ui <install> --out=<dir> [--fonts=…] [--textures=…] [--audio]` writes the setup's look from the install's
-main menu boot (`tools/mcsm/lib/src/setup/`): its fonts, the named textures as PNG and with `--audio` the banks of the
+main menu boot (`tools/mcsm/lib/src/setup/`): its fonts with their pages and the named textures as KTX2 files, and
+`ui.json` with the season, the install and `textures: ktx2`, which a player checks before it reads the look, and with
+`--audio` the banks of the
 project's and the menu's bank maps with the strings bank's event names, each file the same bytes as in the season's
 slice. Each bank's folder has `source.json` with the SHA-256 of the bank and of the strings bank and the converter's
 version (`bankSourceJson`). The slicer takes the setup look's folder of a bank whose record matches (`reusedBank`) in
@@ -93,11 +95,16 @@ season's install of the same places without the options and without the checks.
 
 ### Converting
 
-- Textures become PNG (our own encoder, BC1/BC3 decoders) for editing and `<stem>.ktx2` with the texels as stored and
-  the texture's values, its one description in both seasons; A4R4G4B4 (S1's font pages) is stored as RGBA8, each 4-bit
-  value times 17. Meshes become `.glb`, skinned when converted against their skeleton and every GLB is validated before
-  it is written.
-- S2 textures add `<stem>.layer<k>.png` for cube faces, array slices and volume slices. S2 meshes (`T3Mesh`, `convertT3Mesh`, `convertT3MeshRig`)
+- A texture becomes its KTX2 file `textures/<stem>.ktx2` alone (`textureKtx2File`): every level and layer with the
+  texels as stored and the texture's values as `telltale.` keys, its one description in both seasons. A4R4G4B4 (S1's
+  font pages) is stored as RGBA8, each 4-bit value times 17. A glTF image names it as `{"uri":
+  "../textures/<stem>.ktx2", "mimeType": "image/ktx2"}` in the texture's core `source`, and an S1 material's
+  `extras.textures` gives its other maps by the same path. No glTF extension describes KTX2 files of BC blocks and raw
+  formats, so a glTF validator reports the images and standard glTF tools may not open them; editing textures is still
+  to come ([design](../superpowers/specs/2026-12-08-ktx2-only-design.md)). A font is `fonts/<name>.json` with its pages
+  as the textures `textures/<name>_page<i>.ktx2`. Meshes become `.glb`, skinned when converted against their skeleton
+  and every GLB is validated before it is written.
+- S2 meshes (`T3Mesh`, `convertT3Mesh`, `convertT3MeshRig`)
   call their UV sets `uv<set>` (set 5 is the lightmap UV), keep shadow batches and material properties in extras, and
   get their stored buffers in the glb (`withMeshStreams`) ([spec](../superpowers/specs/2026-11-03-s2a-textures-meshes-design.md)).
 - glTF deviations are recorded in mesh extras (`uvSets`, `repairedZeroNormals`, `repairedZeroTangents`); source slots
@@ -186,7 +193,7 @@ season's install of the same places without the options and without the checks.
   (`--reuse=<overlay>,…`, `--commit=`), once that overlay holds each listed file with its size and CRC. A texture's
   files depend on its source file alone. `tool/slice_same.dart <a> <b> [--view]` compares two slices or two overlays'
   views file by file.
-- `--only=textures` writes only the textures, each with its PNGs and its KTX2 file: the refresh for a change of the
+- `--only=textures` writes only the textures, each its KTX2 file: the refresh for a change of the
   texture files. A texture's KTX2 file is its one description in both seasons; S1's hold the shipped levels in their shipped format (DXT1 as BC1, DXT5 as
   BC3, ARGB8 as BGRA8, A8, L8 as R8), for the cook's texture arrays ([spec](../superpowers/specs/2026-11-24-s1-cook.md)).
 - The walk follows the preload packages the exe loads with a scene (`<scene>.preloadpackagerts`,
@@ -223,8 +230,8 @@ season's install of the same places without the options and without the checks.
   part that writes meshes without the textures reads each texture's sampler state from the install and its meshes
   equal a whole slice's. Ep201's part took 7.1 minutes on the workstation in the container with 8 CPUs, the build
   hooks included.
-- `--only=logic` writes what a headless session reads: each texture's KTX2 file without its PNGs (S1's values from
-  `textureSidecar`, no decode) and no probes, Enlighten folders or shaders. Ep201's logic slice is 3.9 GB, where its lightmaps would fill
+- `--only=logic` writes what a headless session reads: each texture's KTX2 file, the same bytes as a whole slice's,
+  and no probes, Enlighten folders or shaders. Ep201's logic slice is 3.9 GB, where its lightmaps would fill
   the disk. A player needs the full slice.
 - The engine function names in the manifest's `engineApi` come from the exe's registration stubs, GameApp.exe's 32-bit
   pattern or Minecraft2.exe's x64 tail calls ([s2/lua](../formats/s2/lua.md) "Engine bindings").
@@ -314,7 +321,7 @@ season's install of the same places without the options and without the checks.
   what it did `step:`, written by the tools); one applied on top may say `enabled: false` or `order:`. Nothing else
   describes an overlay: no kind, no file list.
 - A season holds each path once, in the version most of its episodes hold. An audio bank, an Enlighten scene and a
-  file with its sidecars (a clip's `.glb` and `.json`, a texture's `.png`, `.ktx2` and mips) go into one place
+  file with its sidecars (a clip's `.glb` and `.json`, a texture's `.ktx2` with an older slice's PNGs) go into one place
   whole, since readers find them from each other's path and `mcsm game check` reports a unit split across overlays.
   An episode holds its slice's top-level files, scenes, cooked caches and programs and every path whose content
   differs from its season's. An overlay with its own boot (`manifest.json`) is playable; one without it that depends
@@ -377,8 +384,11 @@ season's install of the same places without the options and without the checks.
   lines the female voice speaks (Ep101: 813). Every episode's female overlay was made on the Mac (scripts and logs in
   `$MCSM_DATA/evidence/female`), checked with `mcsm game check` against its slice and played in a new game: 8.9 GB
   packed in all, 0.34–0.51 GB an S1 episode and 0.86–1.47 GB an S2 episode. On the Mac, Ep102's slice and cook take
-  88 s and Ep202's 400 s, most of it the textures, S2's shader translation and the library forms' compile; the tool
-  before the workers took 311 s and 953 s ([conversion speed](../superpowers/specs/2026-12-08-conversion-speed-design.md)).
+  82 s and Ep202's 331 to 370 s, most of it S2's shader translation and the library forms' compile; with the textures'
+  PNGs they took 95 to 98 s and 418 to 425 s, and before the workers 311 s and 953 s ([conversion
+  speed](../superpowers/specs/2026-12-08-conversion-speed-design.md), [KTX2 alone](../superpowers/specs/2026-12-08-ktx2-only-design.md)).
+  The PNGs took a fifth of Ep102's slice and a quarter to three tenths of Ep202's, and more than half of Ep202's
+  slicer CPU time (818 to 825 s of user time against 363 to 364 s).
 - `mcsm game build` makes the seasons from the male slices alone. `mcsm game balance` counts the female overlays
   among the season's episodes like any other: with S1's eight in a copy of the live folder, a dry run moves 1,043
   units to the season (1.05 GB of the episodes' copies fewer, 0.06 GB more), against 310 units (0.50 GB fewer) without
@@ -522,6 +532,18 @@ season's install of the same places without the options and without the checks.
   season's content id and its episodes' records as the folder stands, and an episode that migrates from format 2 alone
   gets its records over the season beside it. It changes no game file and does not break the players of format 2. It
   took 28 s for the 28 overlays of a clone of the Mac's live folder.
+- The step 3 to 4 is the rewrite `ktx2Images` (`game_rewrite_ktx2.dart`) of every overlay of both seasons: it removes
+  each texture PNG whose KTX2 file the overlay holds and each font page PNG whose page texture its view holds, writes
+  each glTF file of `meshes/`, `rigs/` and `materials/` that names a texture PNG again with the KTX2 image (its JSON
+  encoded as the slicer encodes it, every other byte as it was), drops the PNGs from an episode's `assets.json` and
+  keeps its time (else `game update` would cook every episode's records again), gives each current
+  `cooked/<scene>/cooked.json` the hashes of its rewritten glTF inputs (a season's file as the season's rewrite will
+  leave it) and cooks the preload schedule again. The changed files are written loose beside their path and renamed
+  over it, then folded into the overlay's archives in one pack with each entry read back. A rerun after a stop finds
+  what is done and does the rest. The season's step then writes its `contents:` and its episodes' records again. It
+  breaks the players of format 3, whose UI reads its textures and font pages from the PNGs. On a clone of the Mac's
+  live folder it took 309 s for the 30 overlays with at most 2.5 GB of memory, and the folder went from 26.1 to 22.0
+  GB ([design](../superpowers/specs/2026-12-08-ktx2-only-design.md) "Results").
 - `--check` lists each plan (`ep101: format 0 to 1, mark`) and `mcsm game migrations [--json]` prints the registry for
   a release's `release.json`. Each migration says whether the players of the format before it still read what it
   makes (`breaks:`, false for a mark). The tools write `compatible:` beside `format:`, the `to` of the last migration

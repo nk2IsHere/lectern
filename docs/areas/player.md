@@ -307,7 +307,9 @@ in the tree, as an unattended window that loses its activation parks Flutter's f
 
 Before the game folder exists, the setup draws in a look made from an install (`setup/setup_look.dart`).
 `makeSetupLook` runs `mcsm setup ui <install> --audio` into `setup/ui/` of the data folder, from S2's install when it
-passes its checks, else from S1's (`setupLookSource`), once per install (`ui.json` records the season and the install).
+passes its checks, else from S1's (`setupLookSource`), once per install (`ui.json` records the season, the install and
+`textures: ktx2`). A look without that key holds the PNGs of an older player: the setup draws with our own kit until the
+look is made again from its install.
 S2's look holds its fonts, the menu skin's textures, the pads' glyphs, Episode 1's key art and the menu's sound banks
 (389 MB, 18 s on the Mac). S1's holds Mojang Bitmap in three sizes, which stands in for each S2 font by its size
 (`seasonOneFont`, `UiAssets.fontFallback`), and S1's menu banks (120 MB, 8 s); the skin draws its plain stand-ins and
@@ -881,7 +883,12 @@ frame; stepped at 1/30 s, the rebuilt town's opening cuts and Ride C's cut at 12
 `UiLayer` (`packages/mcsm_ui`) draws, over the 3D view, each open screen of an extension's UI model that a build-time
 mod registered with `UiScreens`, in the rectangle that the 3D view fills. It lays them out with the S2 theme kit
 (`Session.uiKit`, loaded from the game folder's `s2/` in both seasons) and rebuilds only on a frame that changed the
-model. The game side of the screens, their module files and bindings, is in [runtime](runtime.md) "The UI mod and
+model. The kit, the play screens, the cursor and the menu's episode art find a texture's picture through
+`overlayTextureFile` and `sliceTextureFile` of `mcsm_paths`: its KTX2 file, else a mod's own PNG art of the same stem.
+`decodeTextureImage` makes a KTX2 file's first level an image, its texels multiplied by their alpha and rounded as
+Flutter's PNG decoder rounds them (`(c · a + 127) / 255`), so the picture is the PNG's to the bit. A font's pages are
+its textures `<font>_page<i>`. `texture_png_reads_test.dart` of `tools/mcsm` fails on code that reads a converted
+texture as a PNG. The game side of the screens, their module files and bindings, is in [runtime](runtime.md) "The UI mod and
 PrismUI".
 
 The layer shows the model of the frame whose picture is painted (`GameView.shownUis`). Each display frame takes the
@@ -1320,6 +1327,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- Textures as KTX2 alone ([design](../superpowers/specs/2026-12-08-ktx2-only-design.md) "Results",
+  `$MCSM_DATA/evidence/ktx2only/`): checked on a migrated clone of the Mac's live folder with D1, the main menu's pages
+  in both looks at 3840 by 2096 and 60 s of fresh Ep102 and Ep202 slices. Not checked: the menus and the in-play screens
+  on Windows and Linux, the migration run from the player's Update Game Folder, the setup's look made again from an
+  install in a running Lectern after an older player's look. The
+  setup's byte estimates (`setup_estimate.dart`) come from conversions with the PNGs and count about a sixth too much
+  until a first conversion of this tool measures them again.
 - The Import Episodes row (`$MCSM_DATA/evidence/importrow/`): unit tests of its plan, lines, stop, space check and
   guard with a fake tool, pictures of the real Game tab idle, working and done in both looks at 1920 by 1080 and 1280
   by 720, and real imports on the Mac through the setup's controller and the built tool into scratch folders of S1

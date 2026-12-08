@@ -40,7 +40,10 @@ S2's look is in [s2](s2.md).
     glTF attributes `_STORED_<SEMANTIC>_<set>` of the mesh `<mesh> streams`.
 - `packages/mcsm_look_scene` — the programs and the slice's side of the runner both seasons share:
   - `render/assets.dart`: the runner's assets, which read every texture of either season as stored from its KTX2 file
-    when a draw first asks for it, a font page as the slice texture `<font>_page<n>`;
+    when a draw first asks for it, a font page as the slice texture `<font>_page<n>`. A converted texture is its KTX2
+    file alone ([design](../superpowers/specs/2026-12-08-ktx2-only-design.md)): the look's checks for a texture
+    (`look_textures.dart`, `look_shadow_keep.dart`), S1's SMAA lookups (`ktx2Rgba8`) and the particles' sprites read it
+    too, and `ktx2LevelRgba8` (`render/texture_texels.dart`) decodes every format the slicer writes to RGBA8;
   - `shaders/frame/Frame/`: our own program set (the screen quad for overlays and cursors, the sprite program for both
     seasons' texts and S1's particles, the upscale program for a render scale, the grading, SMAA's edges, the skinning
     compute stage), cooked by the player's shader entry `frame` and shipped in the app (`FramePrograms`);
