@@ -4,6 +4,7 @@ library;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/gamedata.dart';
@@ -17,7 +18,7 @@ void main() {
   setUpAll(() {
     // Without an install the tests skip and this does nothing.
     if (dir == null) return;
-    vfs = GameVfs.mount(GameInstall.open(dir));
+    vfs = GameVfs.mount(GameInstall.open(dir, seasons: baseProfiles()));
     names = MapSymbolNames(vfs.allCopies().map((c) => c.first.name));
   });
   tearDownAll(() {

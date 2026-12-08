@@ -2,92 +2,95 @@ import 'dart:typed_data';
 
 import '../crypto/blowfish.dart';
 
-enum GameId { mcsm1, mcsm2 }
+/// A shipped exe whose formats and rules the readers are traced on. A
+/// season declares the one its game runs on.
+enum TracedExe {
+  gameApp('GameApp.exe'),
+  minecraft2('Minecraft2.exe');
 
-/// Static facts per season. Keys: docs/formats/ttarch2.md (ttarchext indices 58/63).
+  const TracedExe(this.file);
+
+  /// The exe's file name, as a season's `engine` gives it.
+  final String file;
+
+  /// The traced exe of the file name [file]. Throws an [ArgumentError] that
+  /// gives the known ones otherwise.
+  static TracedExe of(String file) {
+    for (final e in values) {
+      if (e.file.toLowerCase() == file.toLowerCase()) return e;
+    }
+    throw ArgumentError.value(
+      file,
+      'engine',
+      'not a traced exe (known: ${[for (final e in values) e.file].join(', ')})',
+    );
+  }
+}
+
+/// The facts of a season's install that the readers need: its id, its
+/// names, its exe and archives, the traced exe it runs on, the traced builds
+/// and the archives' key (formats/telltale/archives.md). The season's record
+/// in `seasons.yml` gives them ([GameProfile.fromRecord]).
 class GameProfile {
-  const GameProfile._({
-    required this.id,
+  const GameProfile({
     required this.season,
+    required this.label,
     required this.title,
     required this.exeName,
     required this.archivePrefix,
-    required this.enlighten,
+    this.macApp,
+    required this.engine,
     required this.builds,
-    required this.episodeCount,
     required String keyHex,
   }) : _keyHex = keyHex;
 
-  final GameId id;
+  /// Builds the profile from the season's record [season] and the records
+  /// of its traced builds [builds], with the field names of `seasons.yml`
+  /// and `builds.yml`. Throws an [ArgumentError] for an unknown `engine`.
+  factory GameProfile.fromRecord(
+    Map<String, Object?> season, {
+    Iterable<Map<String, Object?>> builds = const [],
+  }) => GameProfile(
+    season: season['id']! as String,
+    label: season['label']! as String,
+    title: season['title']! as String,
+    exeName: season['exe']! as String,
+    archivePrefix: season['archives']! as String,
+    macApp: season['mac_app'] as String?,
+    engine: TracedExe.of(season['engine']! as String),
+    builds: [
+      for (final b in builds)
+        TracedBuild(
+          store: b['store']! as String,
+          sha256: b['sha256']! as String,
+          version: b['version']! as String,
+        ),
+    ],
+    keyHex: season['key']! as String,
+  );
+
+  /// The season's id, such as `s1`: its overlay, install folder and the
+  /// manifests' `season`.
   final String season;
-  final String title;
+
+  /// The season's name in the menus and the game's title.
+  final String label, title;
   final String exeName;
 
-  /// The start of the season's archive names [LOCAL].
+  /// The start of the season's archive names.
   final String archivePrefix;
 
-  /// Whether the exe holds the direction bases of the Enlighten solvers.
-  final bool enlighten;
+  /// The start of the Mac version's bundle name, null where the season has
+  /// no Mac version.
+  final String? macApp;
+  final TracedExe engine;
 
   /// The builds of the exe that the slicer is traced on.
   final List<TracedBuild> builds;
-
-  /// The season's episodes [LOCAL].
-  final int episodeCount;
   final String _keyHex;
 
-  static const s1 = GameProfile._(
-    id: GameId.mcsm1,
-    season: 's1',
-    title: 'Minecraft: Story Mode',
-    exeName: 'GameApp.exe',
-    archivePrefix: 'MCSM_',
-    enlighten: false,
-    builds: [
-      TracedBuild(
-        store: 'GOG',
-        sha256:
-            '6987132c74e72fb015f38e12a9dcabcd526e63361e2e1c41a91e2ea2de5d8fc4',
-        version: '2016.5.17.1283',
-      ),
-    ],
-    episodeCount: 8,
-    keyHex:
-        '8CD29B9987DE94A9E69DA5947FCEC1BCCC9C8EDDB1A6669FB28ADDBA9CDEC29AD376627FAECCA7D1D8E6D9D2AB63829F92CC9498D3E4A0',
-  );
-  static const s2 = GameProfile._(
-    id: GameId.mcsm2,
-    season: 's2',
-    title: 'Minecraft: Story Mode - Season Two',
-    exeName: 'Minecraft2.exe',
-    archivePrefix: 'MC2_',
-    enlighten: true,
-    builds: [
-      TracedBuild(
-        store: 'GOG',
-        sha256:
-            'cbd6cc9761919a94d82c098642b3656ee2d4bef0bd45746b1e3b98da5f12c4ba',
-        version: '2017.6.29.321',
-      ),
-    ],
-    episodeCount: 5,
-    keyHex:
-        '8CD29B9987DE94A9E69EA5947FCEC1BCCC9C8EDDB1A7669FB28ADDBA9CDEC29AD377627FAECCA7D1D8E6D9D2AB64829F92CC9498D3E4A0',
-  );
-  static const all = [s1, s2];
-
-  /// The profile whose [season] is [name] (`s1`, `s2`); an [ArgumentError]
-  /// names the known ones otherwise.
-  static GameProfile bySeason(String name) {
-    for (final p in all) {
-      if (p.season == name.toLowerCase()) return p;
-    }
-    throw ArgumentError.value(
-      name,
-      'season',
-      'unknown season (known: ${all.map((p) => p.season).join(', ')})',
-    );
-  }
+  /// Whether the exe holds the direction bases of the Enlighten solvers.
+  bool get enlighten => engine == TracedExe.minecraft2;
 
   Uint8List get key => Uint8List.fromList([
     for (var i = 0; i < _keyHex.length; i += 2)
@@ -95,6 +98,19 @@ class GameProfile {
   ]);
 
   Blowfish newCipher() => Blowfish(key, telltale: true);
+
+  /// The profile of [seasons] whose [season] is [id] in any case. Throws an
+  /// [ArgumentError] that gives the known ones otherwise.
+  static GameProfile among(List<GameProfile> seasons, String id) {
+    for (final p in seasons) {
+      if (p.season == id.toLowerCase()) return p;
+    }
+    throw ArgumentError.value(
+      id,
+      'season',
+      'unknown season (known: ${seasons.map((p) => p.season).join(', ')})',
+    );
+  }
 }
 
 /// A build of a season's exe that the slicer is traced on [LOCAL]: the store

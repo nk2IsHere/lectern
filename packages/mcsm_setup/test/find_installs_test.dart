@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mcsm_setup/mcsm_setup.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -20,7 +21,7 @@ void main() {
   ];
 
   void s1(String dir) => fakeInstall('$t$dir');
-  void s2(String dir) => fakeInstall('$t$dir', season: GameProfile.s2);
+  void s2(String dir) => fakeInstall('$t$dir', season: baseProfile('s2'));
 
   test('Linux: Steam libraries, Heroic, Wine, CrossOver and Lutris', () {
     // Steam's own library and a second one that its list holds.

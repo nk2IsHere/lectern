@@ -13,6 +13,7 @@ import 'package:mcsm_paths/mcsm_paths.dart'
         gameFormat,
         listSlashed,
         mcsmPath,
+        openInstallOf,
         sliceGameFile;
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:scene/scene.dart';
@@ -460,7 +461,7 @@ class SliceRun {
 
   /// Mounts the boot and reads its names, scripts and menu.
   void _mount() {
-    final inst = GameInstall.open(installDir, season: season);
+    final inst = openInstallOf(installDir, season);
     final reg = MetaTypeRegistry.of(inst.profile);
     if (scene == null && episodeSet == null) {
       throw UsageException('a whole-episode slice needs --episode', '');

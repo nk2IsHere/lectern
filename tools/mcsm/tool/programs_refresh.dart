@@ -16,6 +16,7 @@ import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart' show effectFolder;
+import 'package:mcsm_paths/mcsm_paths.dart' show openGameInstall;
 import 'package:mcsm_tool/src/slice/shader_bundle.dart';
 import 'package:mcsm_tool/src/slice/slice_drawable.dart';
 import 'package:mcsm_tool/src/slice/slice_programs.dart';
@@ -52,7 +53,7 @@ Future<void> main(List<String> args) async {
     for (final a in args)
       if (a.startsWith('--rewrite=')) ...a.substring(10).split(','),
   };
-  final vfs = GameVfs.mount(GameInstall.open(args[0]));
+  final vfs = GameVfs.mount(openGameInstall(args[0]));
   final packs = openShaderPacks(vfs);
   final drawable = drawablePasses(dir);
   final crcs = {for (final p in drawable) p.crc};

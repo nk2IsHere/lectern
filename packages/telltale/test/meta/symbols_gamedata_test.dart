@@ -2,7 +2,9 @@
 library;
 
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
+
 import '../support/gamedata.dart';
 
 void main() {
@@ -11,7 +13,7 @@ void main() {
     test(
       '$season: symbol table from the exe resolves class tables of sampled meta files',
       () {
-        final inst = GameInstall.open(dir!);
+        final inst = GameInstall.open(dir!, seasons: baseProfiles());
         final symbols = SymbolTable.fromExecutable(inst.readExecutable());
         final v = GameVfs.mount(inst);
         final unresolved = <int>{}, seen = <int>{};

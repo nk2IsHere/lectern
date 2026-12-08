@@ -4,13 +4,15 @@ library;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:prismarine_assets/prismarine_assets.dart' show readKtx2;
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
+
 import 'support/gamedata.dart';
 
 void main() {
   final dir = gameDir('s1');
   test('every 25th S1 texture converts; sizes and descriptions sane', () {
-    final vfs = GameVfs.mount(GameInstall.open(dir!));
+    final vfs = GameVfs.mount(GameInstall.open(dir!, seasons: baseProfiles()));
     final reg = MetaTypeRegistry.s1;
     final winners = [
       for (final c in vfs.allCopies())

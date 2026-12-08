@@ -2,6 +2,7 @@
 // shots.
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show gameProfile;
 import 'package:mcsm_player/src/app/setup/setup_data.dart';
 import 'package:mcsm_player/src/app/setup/setup_estimate.dart';
 import 'package:mcsm_player/src/app/setup/setup_progress.dart';
@@ -45,14 +46,14 @@ InstallReport report(
 }
 
 final oneFromGog = SetupInstall(
-  report: report('$home/Games/Heroic/Minecraft Story Mode', GameProfile.s1),
+  report: report('$home/Games/Heroic/Minecraft Story Mode', gameProfile('s1')),
   store: Store.gog,
 );
 
 final twoFromSteam = SetupInstall(
   report: report(
     '$home/.local/share/Steam/steamapps/common/Minecraft Story Mode - Season Two',
-    GameProfile.s2,
+    gameProfile('s2'),
     archives: 412,
   ),
   store: Store.steam,
@@ -61,7 +62,7 @@ final twoFromSteam = SetupInstall(
 final twoMacVersion = SetupInstall(
   report: report(
     '/Applications/Minecraft Story Mode - Season Two.app',
-    GameProfile.s2,
+    gameProfile('s2'),
     failed: InstallCheck.windowsBuild,
     archives: 0,
     message:
@@ -264,13 +265,13 @@ final two = found.copyWith(
       store: Store.steam,
       found: [
         InstallCandidate(
-          GameFolder(dir: twoFromSteam.report!.dir, season: GameProfile.s2),
+          GameFolder(dir: twoFromSteam.report!.dir, season: gameProfile('s2')),
           Store.steam,
         ),
         InstallCandidate(
           GameFolder(
             dir: 'C:/GOG Games/Minecraft Story Mode - Season Two',
-            season: GameProfile.s2,
+            season: gameProfile('s2'),
           ),
           Store.gog,
         ),

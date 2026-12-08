@@ -2,5 +2,6 @@
 library;
 
 export 'src/testing/archive_writer.dart';
+export 'src/testing/base_seasons.dart';
 export 'src/testing/fake_install.dart';
 export 'src/testing/lua_writer.dart';

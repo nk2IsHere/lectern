@@ -2,6 +2,7 @@
 library;
 
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 import '../support/gamedata.dart';
@@ -11,7 +12,9 @@ void main() {
   test(
     'every pack parses and every blob splits',
     () {
-      final vfs = GameVfs.mount(GameInstall.open(dir!));
+      final vfs = GameVfs.mount(
+        GameInstall.open(dir!, seasons: baseProfiles()),
+      );
       // Counts from formats/s2/shaders.md "The packs".
       const counts = {
         'MC2_pc_Shaders_mem.t3fxpack': (86439, 35320),

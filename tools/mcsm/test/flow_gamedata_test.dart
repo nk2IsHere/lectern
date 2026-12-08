@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 String? _install(String env, String fallback) {
@@ -24,7 +25,7 @@ typedef _Sweep = ({
 /// Converts every winning dlog of [dir] to a flow and back to its mirror,
 /// validating each flow.
 _Sweep _sweep(String dir, MetaTypeRegistry reg) {
-  final inst = GameInstall.open(dir);
+  final inst = GameInstall.open(dir, seasons: baseProfiles());
   final vfs = GameVfs.mount(inst, tolerant: true);
   addTearDown(vfs.close);
   final names = [for (final c in vfs.allCopies()) c.first.name];

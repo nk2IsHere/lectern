@@ -15,10 +15,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'src/game_file.dart';
+import 'src/game_seasons.dart';
 import 'src/player_settings.dart';
 import 'src/release.dart';
 import 'src/slashed.dart';
 import 'src/slice_files.dart';
+
+export 'package:telltale/telltale.dart' show GameProfile, TracedExe;
 
 export 'src/declaration_files.dart'
     show DeclarationSubject, FieldForm, declarationSubjects;
@@ -26,6 +29,7 @@ export 'src/declarations.dart';
 export 'src/declared.dart';
 export 'src/game_file.dart';
 export 'src/game_format.dart';
+export 'src/game_seasons.dart';
 export 'src/list_slashed.dart';
 export 'src/name_patterns.dart';
 export 'src/overlay_pack.dart';
@@ -44,17 +48,17 @@ String? _cached;
 /// [relative] under the data root.
 String mcsmPath(String relative) => '${mcsmData()}/$relative';
 
-/// The season the tools assume when none is given (`s1`, `s2`: the
-/// install folder and `converted/<season>` names).
-const defaultSeason = 's1';
+/// The season the tools assume when none is given: the first declared
+/// season, whose id is its install folder's and `converted/<season>`'s name.
+String get defaultSeason => gameProfiles().first.season;
 
-/// A season's converted data: `converted/<season>` under the data root.
-String convertedDir([String season = defaultSeason]) =>
-    mcsmPath('converted/$season');
+/// A season's converted data: `converted/<season>` under the data root,
+/// [defaultSeason]'s by default.
+String convertedDir([String? season]) =>
+    mcsmPath('converted/${season ?? defaultSeason}');
 
 /// The slices folder of a season: `converted/<season>/slices`.
-String convertedSlicesDir([String season = defaultSeason]) =>
-    '${convertedDir(season)}/slices';
+String convertedSlicesDir([String? season]) => '${convertedDir(season)}/slices';
 
 /// The game folder: its overlays side by side, each a folder `<name>/`
 /// described by its `metadata.yml` (seasons, episodes, mods; the
@@ -81,7 +85,7 @@ void writeSettings(Map<String, Object?> changes) {
 /// One episode ([name]: `ep101`, `adv_forestTreehouse`): its overlay in the
 /// game folder, or its slice folder of its own where the game folder lacks
 /// it.
-String convertedSlice(String name, {String season = defaultSeason}) {
+String convertedSlice(String name, {String? season}) {
   final episode = '${gameDir()}/$name';
   return File('$episode/${SliceOverlays.metadataFile}').existsSync()
       ? episode

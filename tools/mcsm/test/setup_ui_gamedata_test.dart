@@ -6,10 +6,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:fmod_bank/fmod_bank.dart' show FevBank;
-
 import 'package:mcsm_tool/src/setup/setup_ui.dart';
 import 'package:mcsm_tool/src/slice/slice_audio.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 String? _install(String env, String fallback) {
@@ -26,7 +26,7 @@ void main() {
       final tmp = Directory.systemTemp.createTempSync('mcsm_setup_ui');
       addTearDown(() => tmp.deleteSync(recursive: true));
       final out = '${tmp.path}/ui';
-      final inst = GameInstall.open(dir!);
+      final inst = GameInstall.open(dir!, seasons: baseProfiles());
       final lines = <String>[];
       await writeSetupUi(
         inst,

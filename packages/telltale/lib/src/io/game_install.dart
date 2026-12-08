@@ -16,10 +16,13 @@ class GameInstall {
   GameInstall._(this.dir, this.profile, this._exePath)
     : cipher = profile.newCipher();
 
-  /// Opens [dir], detecting the season from its exe (GameApp.exe: S1,
-  /// Minecraft2.exe: S2), or taking [season] when given (its exe must be
-  /// there).
-  factory GameInstall.open(String dir, {GameProfile? season}) {
+  /// Opens [dir] as the install of [season], whose exe must be there, or
+  /// else of the first of [seasons] whose exe is there.
+  factory GameInstall.open(
+    String dir, {
+    GameProfile? season,
+    List<GameProfile> seasons = const [],
+  }) {
     final d = Directory(dir);
     if (!d.existsSync()) {
       throw ArgumentError.value(dir, 'dir', 'does not exist');
@@ -28,7 +31,7 @@ class GameInstall {
       for (final e in d.listSync().whereType<File>())
         baseName(e.path).toLowerCase(): e.path,
     };
-    for (final p in season == null ? GameProfile.all : [season]) {
+    for (final p in season == null ? seasons : [season]) {
       final exe = files[p.exeName.toLowerCase()];
       if (exe != null) return GameInstall._(dir, p, exe);
     }
@@ -42,7 +45,8 @@ class GameInstall {
     throw ArgumentError.value(
       dir,
       'dir',
-      'not a Minecraft: Story Mode S1/S2 install (no GameApp.exe / Minecraft2.exe)',
+      'not an install of a declared season (no '
+          '${seasons.map((p) => p.exeName).join(' or ')})',
     );
   }
 

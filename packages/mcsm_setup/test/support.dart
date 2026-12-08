@@ -1,4 +1,4 @@
-// Synthetic installs of the two seasons for the setup's tests.
+// Synthetic installs of the base seasons for the setup's tests.
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -19,7 +19,8 @@ String archiveOf(GameProfile season, String descriptor) =>
 
 /// Writes an install of [season] into [dir], its exe with a PE header and
 /// `Archives/` with each boot descriptor and its archive of one file.
-String fakeInstall(String dir, {GameProfile season = GameProfile.s1}) {
+String fakeInstall(String dir, {GameProfile? season}) {
+  season ??= baseProfile('s1');
   buildFakeInstall(
     dir,
     profile: season,
@@ -43,7 +44,8 @@ String fakeInstall(String dir, {GameProfile season = GameProfile.s1}) {
 
 /// Writes the Mac version of [season] into [dir], an app bundle whose
 /// resources hold the archives and no exe.
-String fakeMacInstall(String dir, {GameProfile season = GameProfile.s2}) {
+String fakeMacInstall(String dir, {GameProfile? season}) {
+  season ??= baseProfile('s2');
   final archives = Directory(
     '$dir/Minecraft Story Mode.app/Contents/Resources/Archives',
   )..createSync(recursive: true);

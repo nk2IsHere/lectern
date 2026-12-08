@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:fmod_bank/fmod_bank.dart';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 
 /// FMOD_DSP_TYPE (fmod_dsp.h): 1.06's, and 1.09's additions from 33.
 const dspNames = {
@@ -40,7 +41,7 @@ void main(List<String> args) {
   final dir =
       Platform.environment['MCSM_${season.toUpperCase()}'] ??
       '${Directory.current.path}/../../$season';
-  final vfs = GameVfs.mount(GameInstall.open(dir));
+  final vfs = GameVfs.mount(GameInstall.open(dir, seasons: baseProfiles()));
   final strings = () {
     final e = vfs.resolve('Master Bank.strings.bank')!;
     return FevBank.parse(e.open().read(0, e.entry.size)).strings!;

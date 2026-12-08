@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:telltale/telltale.dart' as tt;
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 /// Every shipped chunk of the player's installs (`$MCSM_S1`, `$MCSM_S2`, else
@@ -20,7 +21,7 @@ void main() {
 
   /// The bytecode chunks of the install at [dir], decrypted, by where each is.
   Map<String, Uint8List> chunks(String dir) {
-    final inst = tt.GameInstall.open(dir);
+    final inst = tt.GameInstall.open(dir, seasons: baseProfiles());
     final out = <String, Uint8List>{};
     void add(String where, Uint8List file) {
       final d = tt.decodeLua(file, inst.cipher, source: where);

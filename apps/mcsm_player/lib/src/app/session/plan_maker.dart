@@ -1,6 +1,6 @@
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_paths/mcsm_paths.dart' show sliceSeasonName;
+import 'package:mcsm_paths/mcsm_paths.dart' show TracedExe, sliceEngine;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'frame_plan_maker.dart';
@@ -77,9 +77,10 @@ enum PlanKind {
   final bool drawsCursor;
   final bool everyFrame;
 
-  /// [slice]'s builder by its manifest's season: S2's the exe passes.
+  /// [slice]'s builder by the traced exe of its manifest's season: a season
+  /// on Minecraft2.exe draws with the exe's passes.
   static PlanKind of(String slice) =>
-      sliceSeasonName(slice) == 's2' ? exePasses : ttEffects;
+      sliceEngine(slice) == TracedExe.minecraft2 ? exePasses : ttEffects;
 
   /// The shaders the runner draws [slice] with; null when it has none. The
   /// Telltale effects' programs are all the app's.

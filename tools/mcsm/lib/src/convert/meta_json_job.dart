@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
 import '../util.dart';
@@ -21,7 +22,7 @@ JsonJobResult runJsonJob({
   String? outDir,
   required bool check,
 }) {
-  final inst = GameInstall.open(installDir, season: season);
+  final inst = openInstallOf(installDir, season);
   final reg = MetaTypeRegistry.of(inst.profile);
   final syms = MapSymbolNames(symbolNames);
   final failures = <String>[];

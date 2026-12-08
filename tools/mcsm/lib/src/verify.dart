@@ -1,3 +1,4 @@
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
 class ArchiveReport {
@@ -22,7 +23,7 @@ ArchiveReport verifyArchiveAt(
   String archivePath, {
   GameProfile? season,
 }) {
-  final inst = GameInstall.open(installDir, season: season);
+  final inst = openInstallOf(installDir, season);
   final problems = <String>[];
   final kinds = <String, int>{};
   var kind = '?', chunks = 0, entries = 0;
@@ -78,7 +79,7 @@ ArchiveReport verifyArchiveAt(
 
 /// Loose `Archives/*.lua`: every file decodes, every resource descriptor parses.
 List<String> verifyLooseLua(String installDir, {GameProfile? season}) {
-  final inst = GameInstall.open(installDir, season: season);
+  final inst = openInstallOf(installDir, season);
   final problems = <String>[];
   for (final p in inst.luaPaths()) {
     try {

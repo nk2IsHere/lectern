@@ -2,6 +2,7 @@
 // folder's choices, the conversion and the checks of the made folder. The
 // pages of the setup and Settings, Game draw from it.
 import 'package:flutter/foundation.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:mcsm_setup/mcsm_setup.dart';
 
 /// A season's install as the Games tab shows it. [report] holds the checks
@@ -24,7 +25,8 @@ final class SetupInstall {
 }
 
 /// The episodes of season [season] (1, 2).
-int episodeCountOf(int season) => GameProfile.bySeason('s$season').episodeCount;
+int episodeCountOf(int season) =>
+    gameDeclarations().episodesOf('s$season').length;
 
 /// The minutes that one run of the tool takes for an overlay of each
 /// season, for the male and the female Jesse, the means of a first

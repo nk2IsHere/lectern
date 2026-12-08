@@ -192,7 +192,7 @@ class CookCommand extends Command<int> {
         if (e.file != null && e.rel.endsWith('.fscene'))
           e.rel.substring(e.rel.lastIndexOf('/') + 1),
     ]..sort();
-    final s1 = sliceSeasonName(slice) == 's1';
+    final s1 = sliceEngine(slice) == TracedExe.gameApp;
     // Both seasons' layout: the episode's library forms in
     // `<dest>/shaders` and each scene's pools and arrays in
     // `<dest>/<scene>`.

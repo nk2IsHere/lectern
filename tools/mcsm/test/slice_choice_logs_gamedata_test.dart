@@ -7,6 +7,7 @@ import 'package:mcsm_tool/src/slice/episode_profile.dart';
 import 'package:mcsm_tool/src/slice/slice_choice_logs.dart';
 import 'package:mcsm_tool/src/slice/slice_job.dart' show VfsSliceInput;
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 String? _s1() {
@@ -18,7 +19,7 @@ void main() {
   final dir = _s1();
 
   test('Ep102 carries generatedLog101A/B; their Ep101 choices differ', () {
-    final inst = GameInstall.open(dir!);
+    final inst = GameInstall.open(dir!, seasons: baseProfiles());
     final profile = episodeProfile(
       inst,
       'Minecraft102',

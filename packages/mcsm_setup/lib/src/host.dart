@@ -42,7 +42,8 @@ final class SetupHost {
   });
 
   /// The host this process runs on. [checkout] is the mcsm repository that
-  /// holds `s1/` and `s2/`, when the player runs from one.
+  /// holds an install in the folder of each season's id, when the player
+  /// runs from one.
   factory SetupHost.current({String? checkout}) {
     final env = Platform.environment;
     final os = Platform.isWindows

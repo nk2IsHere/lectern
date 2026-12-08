@@ -139,7 +139,7 @@ void main() {
     'an S2 install enables S2\'s male-Jesse sets: no JesseMaleChores<n>',
     () {
       File('${dir.path}/Minecraft2.exe').writeAsBytesSync(const [0x4D, 0x5A]);
-      final s2 = GameInstall.open(dir.path, season: GameProfile.s2);
+      final s2 = GameInstall.open(dir.path, season: baseProfile('s2'));
       final p = episodeProfile(
         s2,
         'Minecraft101',

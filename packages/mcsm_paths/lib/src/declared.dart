@@ -4,7 +4,8 @@ import 'name_patterns.dart';
 /// A season that Lectern plays (`seasons.yml`).
 final class DeclaredSeason {
   DeclaredSeason.of(Map<String, Object?> m)
-    : id = m['id']! as String,
+    : record = Map.unmodifiable(m),
+      id = m['id']! as String,
       label = m['label']! as String,
       title = m['title']! as String,
       exe = m['exe']! as String,
@@ -24,6 +25,9 @@ final class DeclaredSeason {
       choiceLogs = m['choice_logs'] as String?,
       extraRoots = _texts(m['extra_roots']),
       previousGameSaves = _texts(m['previous_game_saves']);
+
+  /// The merged record with the field names of `seasons.yml`.
+  final Map<String, Object?> record;
 
   /// The season's overlay, install folder, store folder and the slice
   /// manifest's `season`.
@@ -70,10 +74,14 @@ final class DeclaredSeason {
 /// A build of a season's exe that the slicer is traced on (`builds.yml`).
 final class DeclaredBuild {
   DeclaredBuild.of(Map<String, Object?> m)
-    : season = m['season']! as String,
+    : record = Map.unmodifiable(m),
+      season = m['season']! as String,
       sha256 = m['sha256']! as String,
       store = m['store']! as String,
       version = m['version']! as String;
+
+  /// The merged record with the field names of `builds.yml`.
+  final Map<String, Object?> record;
   final String season, sha256, store, version;
 }
 

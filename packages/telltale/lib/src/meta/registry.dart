@@ -91,10 +91,10 @@ class MetaTypeRegistry {
     alternates: s2AlternateTypes,
   );
 
-  /// The registry for [game]'s season.
-  static MetaTypeRegistry of(GameProfile game) => switch (game.id) {
-    GameId.mcsm1 => s1,
-    GameId.mcsm2 => s2,
+  /// The registry of the traced exe that [game]'s season runs on.
+  static MetaTypeRegistry of(GameProfile game) => switch (game.engine) {
+    TracedExe.gameApp => s1,
+    TracedExe.minecraft2 => s2,
   };
 
   final Map<String, int> _versions;
