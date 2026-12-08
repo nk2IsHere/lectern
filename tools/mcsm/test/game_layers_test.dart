@@ -95,6 +95,10 @@ void main() {
       expect(File('$game/$l/cooked/base.json').existsSync(), isTrue);
     }
     expect(contentsOf(overlayMetadata('$game/ep101')), isNotNull);
+    expect(
+      madeOverBeneath(game, 'ep101', overlayMetadata('$game/ep101')),
+      isTrue,
+    );
   });
 
   test('one option alone leaves the base all but its boot', () {

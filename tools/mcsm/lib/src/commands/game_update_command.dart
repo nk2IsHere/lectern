@@ -138,6 +138,11 @@ class GameUpdateCommand extends Command<int> {
   /// Null takes `work/game/` of the data folder.
   static String? staging;
 
+  /// The folder of the player's runs, whose records of an episode's base
+  /// a split moves to its layer, which tests replace. Null takes `runs/`
+  /// of the data folder.
+  static String? runs;
+
   /// The command line of the runs that this update starts, which tests
   /// replace. Null starts this tool again.
   static List<String>? command;
@@ -924,19 +929,19 @@ class GameUpdateCommand extends Command<int> {
     }
     // The episodes with options split again, those that this run made too.
     if (!keepFolded) {
-      SliceOverlays.forgetAll();
-      final planned = {for (final e in splits) e.base};
-      for (final e in gameEpisodeLayers(
+      failed += splitAll(
         game,
         declared.declarations,
         seasons: seasons,
         only: only,
-      )) {
-        if (!needsSplit(game, e)) continue;
-        if (planned.contains(e.base)) step++;
-        progress('${e.base} splitting');
-        if (!splitEpisode(game, declared.declarations, e, out: out)) failed++;
-      }
+        planned: {for (final e in splits) e.base},
+        runs: runs ?? mcsmPath('runs'),
+        out: out,
+        progress: (base, isPlanned) {
+          if (isPlanned) step++;
+          progress('$base splitting');
+        },
+      );
     }
     out.writeln(
       failed == 0 ? 'game: up to date at $commit' : 'game: $failed not made',

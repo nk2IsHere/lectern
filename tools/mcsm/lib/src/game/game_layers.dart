@@ -162,7 +162,19 @@ SplitPlan splitLayers(
   for (final o in options) {
     writeBaseRecord('$game/${o.layer}');
   }
-  rewriteMetadata('$game/$base', metal: metalRecord('$game/$base'));
+  // The base records the seasons that it was made over as a layer does,
+  // which tells a base copied onto other files.
+  final at = '$game/$base';
+  rewriteMetadata(
+    at,
+    base: {
+      for (final d in SliceOverlays.dependenciesOf(overlayMetadata(at)))
+        d:
+            contentsOf(SliceOverlays.metadataOf('$game/$d')) ??
+            contentsId('$game/$d'),
+    },
+    metal: metalRecord(at),
+  );
   return plan;
 }
 

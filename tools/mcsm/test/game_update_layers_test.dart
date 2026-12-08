@@ -74,6 +74,8 @@ void main() {
     final saved = GameUpdateCommand.release;
     GameUpdateCommand.release = McsmRelease.find(executable: '$rel/player');
     addTearDown(() => GameUpdateCommand.release = saved);
+    GameUpdateCommand.runs = '${tmp.path}/runs';
+    addTearDown(() => GameUpdateCommand.runs = null);
   });
   tearDown(() {
     SliceOverlays.forgetAll();
@@ -109,8 +111,22 @@ void main() {
     expect(plan, contains('ep101: to be split into its base and layers'));
     expect(plan, isNot(contains('ep101_male: missing')));
     expect(check, 1);
+    final route = File('${tmp.path}/runs/a/route.jsonl')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        '{"mcsmRoute":1,"slice":"$game/ep101"}\n{"dt":0.1}\n',
+      );
+    final save = File('${tmp.path}/runs/a/saves/1/save.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"t": 1.0, "slice": "ep101_female"}');
     final (code, out) = await update(['--migrations-only']);
     expect(out, contains('ep101: split into its base and ep101_male, '));
+    expect(out, contains("runs: 1 records name the episodes' layers"));
+    expect(
+      route.readAsStringSync(),
+      '{"mcsmRoute":1,"slice":"$game/ep101_male"}\n{"dt":0.1}\n',
+    );
+    expect(save.readAsStringSync(), contains('ep101_female'));
     expect(code, 0, reason: out);
     expect(SliceOverlays.isBase('$game/ep101'), isTrue);
     expect(SliceOverlays.playable('$game/ep101'), isFalse);

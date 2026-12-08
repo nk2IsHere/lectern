@@ -10,6 +10,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'game_layers.dart';
 import 'game_metadata.dart';
+import 'game_run_slices.dart';
 
 /// The overlays of one episode with options in a game folder: the declared
 /// [slice], its [base] (the slice's name), the [options] whose overlay
@@ -176,4 +177,37 @@ List<String> layersToRemove(
             Directory('$game/$overlay').existsSync())
           overlay,
   ];
+}
+
+/// Splits each episode of [d] in [game] of [seasons], of [only] when given,
+/// that [needsSplit] ([splitEpisode]), after [progress] with its base and
+/// whether [planned] holds it. Once one is split, the records of the runs
+/// under [runs] move to the layers ([moveRunSlices]). Returns the count of
+/// splits that stopped.
+int splitAll(
+  String game,
+  Declarations d, {
+  required Iterable<String> seasons,
+  Set<String>? only,
+  required Set<String> planned,
+  required String runs,
+  required StringSink out,
+  required void Function(String base, bool planned) progress,
+}) {
+  SliceOverlays.forgetAll();
+  var failed = 0, split = false;
+  for (final e in gameEpisodeLayers(game, d, seasons: seasons, only: only)) {
+    if (!needsSplit(game, e)) continue;
+    progress(e.base, planned.contains(e.base));
+    if (splitEpisode(game, d, e, out: out)) {
+      split = true;
+    } else {
+      failed++;
+    }
+  }
+  if (split) {
+    final n = moveRunSlices(runs, d);
+    if (n > 0) out.writeln("runs: $n records name the episodes' layers");
+  }
+  return failed;
 }
