@@ -194,18 +194,21 @@ void main() {
     expect((code, out.contains('game: current')), (0, true));
   });
 
-  test('a missing female overlay is made, unless --no-female', () async {
-    folder(commits.last, skip: {'ep103_female'});
-    final (code, out) = await update(['--check']);
-    expect(
-      out,
-      contains('ep103_female: missing, to be made from the installs'),
-    );
-    expect(out, contains('game: 1 to do'));
-    expect(code, 1);
-    final (off, text) = await update(['--check', '--no-female']);
-    expect((off, text.contains('game: current')), (0, true));
-  });
+  test(
+    'a missing female overlay is made, unless --options leaves it out',
+    () async {
+      folder(commits.last, skip: {'ep103_female'});
+      final (code, out) = await update(['--check']);
+      expect(
+        out,
+        contains('ep103_female: missing, to be made from the installs'),
+      );
+      expect(out, contains('game: 1 to do'));
+      expect(code, 1);
+      final (off, text) = await update(['--check', '--options=']);
+      expect((off, text.contains('game: current')), (0, true));
+    },
+  );
 
   test("a female overlay's slicer commits are a reminder too", () async {
     folder(commits.first);
@@ -255,7 +258,7 @@ void main() {
           '--installs=$installs',
           '--season=s1',
           '--slice=ep101',
-          '--no-female',
+          '--options=',
           '--jobs=1',
         ]);
     expect(pointed, [true], reason: '$out');

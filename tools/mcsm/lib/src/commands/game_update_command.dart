@@ -26,8 +26,8 @@ import 'stdin_watch.dart';
 /// folder made whole, each overlay below the tools' format migrated and
 /// each episode's cooked records cooked again where missing or older than
 /// its records. A folder made here gets its pointers to the mods before its
-/// first season. Each episode's female overlay (`ep101_female`) is made
-/// where missing, unless `--no-female`. An episode whose slicer code
+/// first season. Each episode's overlays of the options of `--options`, such
+/// as its female Jesse's (`ep101_female`), are made where missing. An episode whose slicer code
 /// changed since its last step is not made again: the update prints a
 /// reminder to register a migration. A season that the run made episodes
 /// into is balanced once they are all made (`game_season_balance.dart`).
@@ -48,12 +48,13 @@ class GameUpdateCommand extends Command<int> {
         'slice',
         help: 'Only these episodes, separated by commas (`ep101,ep102`).',
       )
-      ..addFlag(
-        'female',
-        defaultsTo: true,
+      ..addOption(
+        'options',
         help:
-            "Make each episode's overlay for the female Jesse "
-            '(`ep101_female`) where missing. On by default.',
+            'The options whose overlays to make beside each episode where '
+            'missing, by their ids separated by commas, such as female for '
+            '`ep101_female`. By default the options that the declarations '
+            'make by default.',
       )
       ..addOption(
         'into',
@@ -246,23 +247,30 @@ class GameUpdateCommand extends Command<int> {
             installs.containsKey(season))
           season,
     ];
-    final female = argResults!['female'] as bool
-        ? declared.options
-        : const <GameSlice>[];
-    // The slices a season is made from, without the female overlays.
+    final chosen =
+        (argResults!['options'] as String?)
+            ?.split(',')
+            .where((o) => o.isNotEmpty)
+            .toSet() ??
+        declared.madeByDefault;
+    final optionSlices = [
+      for (final o in declared.options)
+        if (chosen.contains(declared.optionIdOf(o.name))) o,
+    ];
+    // The slices a season is made from, without the options' overlays.
     List<GameSlice> seasonSlices(String season) => [
       for (final s in declared.slices)
         if (s.season == season && (only == null || only.contains(s.name))) s,
     ];
-    // Each episode is followed by its female overlay, so an episode's two
-    // Jesses are made one after the other.
+    // Each episode is followed by its options' overlays, so an episode's
+    // overlays are made one after the other.
     List<GameSlice> slicesOf(String season) => [
       for (final s in seasonSlices(season)) ...[
         s,
-        for (final f in female)
+        for (final f in optionSlices)
           if (declared.optionOf(f.name) == s.name) f,
       ],
-      for (final f in female)
+      for (final f in optionSlices)
         if (f.season == season && only != null && only.contains(f.name)) f,
     ];
     // The plan: seasons to make, episodes to make again, records to cook.
@@ -329,7 +337,7 @@ class GameUpdateCommand extends Command<int> {
     final missing = <GameSlice>[];
     var reminded = 0;
     for (final season in seasons) {
-      // A new season's female overlays are made after the season.
+      // A new season's options' overlays are made after the season.
       // A new season is made from its first episode, which makes it
       // playable, then takes its other episodes one by one.
       if (fresh.contains(season)) {
@@ -451,7 +459,7 @@ class GameUpdateCommand extends Command<int> {
     }) => [
       'game',
       'update',
-      if (migrationsOnly) ...['--migrations-only', '--no-female'],
+      if (migrationsOnly) ...['--migrations-only', '--options='],
       season ? '--season=$name' : '--slice=$name',
       if (!season)
         if (seasonOfSlice[name] case final of?) '--season=$of',
@@ -694,8 +702,8 @@ class GameUpdateCommand extends Command<int> {
     for (final season in {for (final s in missing) s.season}) {
       if (!pooled || !fresh.contains(season)) markUnbalanced(game, season);
     }
-    // Side by side, each episode is made in a run of its own with its female
-    // overlay after it, as the run of an episode alone makes both. A new
+    // Side by side, each episode is made in a run of its own with its
+    // options' overlays after it, as the run of an episode alone makes them. A new
     // season's run comes first and its episodes' runs start once it is made,
     // whatever the other season's runs do.
     final missingNames = {for (final s in missing) s.name};

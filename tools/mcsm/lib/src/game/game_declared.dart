@@ -125,6 +125,17 @@ final class GameSlices {
     return o.overlayOf(of);
   }
 
+  /// The id of the option whose overlay [name] is, such as `female` for
+  /// `ep101_female`, or null for a slice's own overlay.
+  String? optionIdOf(String name) => _byName[name]?.option?.option;
+
+  /// The ids of the options that the tool makes by default: the optional
+  /// ones made by default and those that are not optional.
+  Set<String> get madeByDefault => {
+    for (final o in declarations.options)
+      if (!o.isDefault && (!o.optional || o.madeByDefault)) o.option,
+  };
+
   /// The overlays of [options] of the slice [slice].
   List<GameSlice> optionsOf(String slice) => [
     for (final o in options)
