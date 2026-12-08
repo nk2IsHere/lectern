@@ -1,0 +1,25 @@
+# The main menu's look of S1: its menu scene behind the pages with its own music, its Mojang Bitmap fonts over our own
+# kit's textures and our own episode art.
+# The colour of the episode panels' headings that the menu makes, the orange of S1's season art.
+colour: '#f2a33a'
+# The fonts that stand in for the kit's middle, small and large fonts.
+font: mojangBitmap_medium
+font_small: mojangBitmap_small
+font_large: mojangBitmap_big
+# The episode cards: made, our own episode art of s1/textures, or display, the season's own display art.
+cards: made
+# The card and the backdrop of an episode without art of its own, S1's season art.
+card: ui_seasonPass_seasonOneImage
+backdrop: ui_seasonPass_seasonOneBackground
+# The main page's picture until the menu scene draws, our own art of the first episode.
+still: episode_art_ep101
+# The menu music, which Menu_Main.lua's StartBGMusic plays with the scene ui_bgMusic_menuMain [LOCAL S1 Menu_Main.lua].
+music: event:/Music/101/mus_ivorLight_MainMenu
+# The events of the UI sounds in S1's Common bank, {file} the sound's file [LOCAL S1 Master Bank.strings.bank].
+sounds: 'event:/Common/Com SFX/Mojang source SFX/menu UI/{file}'
+# The season's menu scene shows behind every page and plays the music.
+scene_backdrop: true
+# The kit draws with our own textures of made/ ahead of the seasons'.
+own_kit: true
+# The look in the row of Settings, Display that picks it.
+description: Season One shows its menu scene and plays its music, with its own font.

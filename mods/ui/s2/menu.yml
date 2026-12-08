@@ -1,0 +1,13 @@
+# The main menu's look of S2: its key art and music and its own kit. The menus and the setup take this season first.
+# The colour of the episode panels' headings that the menu makes, as S2's panel titles give it in their markup.
+colour: '#f2a33a'
+# The episode cards: the season's own display art of each episode.
+cards: display
+# The main page's picture until its backdrop draws, the first episode's key art.
+still: ui_carouselDisplay_imageEpisode1
+# The menu music, which the key art's chore plays and which loops in its event [SRC S2's ui_keyArt.chore, events.json].
+music: event:/Music/Menu/MUS_MakeIt_105_Main
+# The season whose look and menu files the menu and the setup take first, the look by default.
+kit: true
+# The look in the row of Settings, Display that picks it.
+description: Season Two shows its key art and plays its music.
