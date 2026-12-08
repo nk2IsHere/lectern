@@ -228,6 +228,35 @@ final class Declarations {
       if (v.start == start) v,
   ];
 
+  /// The slice whose overlay [name] is, its own or the overlay of one of its
+  /// options with that [option]. Null for an overlay that no declaration
+  /// gives.
+  ({DeclaredSlice slice, DeclaredOption? option})? overlayOf(String name) {
+    for (final s in slices) {
+      if (s.name == name) return (slice: s, option: null);
+      for (final (:overlay, :option) in optionOverlays(s)) {
+        if (overlay == name) return (slice: s, option: option);
+      }
+    }
+    return null;
+  }
+
+  /// The place of the season [id] in the order of the seasons, from 1, or 0
+  /// for a season that no declaration gives.
+  int seasonNumber(String id) => seasons.indexWhere((s) => s.id == id) + 1;
+
+  /// The season of the place [number] in the order of the seasons, from 1,
+  /// or null.
+  DeclaredSeason? seasonAt(int number) =>
+      number >= 1 && number <= seasons.length ? seasons[number - 1] : null;
+
+  /// The number of [slice] among its season's episodes, from 1, or null for
+  /// a slice that is not an episode.
+  int? episodeNumber(DeclaredSlice slice) {
+    final i = episodesOf(slice.season).indexOf(slice);
+    return i < 0 ? null : i + 1;
+  }
+
   /// The overlays of [slice] for each option of its choices that is not the
   /// default, with the option, in the order of the options.
   List<({String overlay, DeclaredOption option})> optionOverlays(
