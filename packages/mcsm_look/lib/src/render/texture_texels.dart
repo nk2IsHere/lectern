@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_assets/prismarine_assets.dart';
 
+// alloc-cold: once per texture that a slice's lookups or the UI read.
 /// The RGBA8 texels of level [level] of the first layer of the KTX2 file
 /// [bytes], with its size.
 ({int width, int height, Uint8List rgba}) ktx2Rgba8(
@@ -26,6 +27,7 @@ import 'package:prismarine_assets/prismarine_assets.dart';
   );
 }
 
+// alloc-cold: once per texture level that a cook or a lookup reads.
 /// Level [l] of [k] as RGBA8, every layer of it for the formats stored
 /// uncompressed and the first for BC1 and BC3.
 Uint8List ktx2LevelRgba8(Ktx2Image k, int l) {
@@ -83,6 +85,7 @@ Uint8List ktx2LevelRgba8(Ktx2Image k, int l) {
   }
 }
 
+// alloc-cold: once per texel of an RGBA16F texture read whole.
 double _half(int h) {
   final s = (h >> 15) & 1, e = (h >> 10) & 0x1f, m = h & 0x3ff;
   final double v;
