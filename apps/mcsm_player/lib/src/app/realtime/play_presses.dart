@@ -8,6 +8,14 @@ part of 'realtime_mode.dart';
 const _playPointer = 9100;
 
 extension _PlayPresses on _PlayerAppState {
+  /// Presses [step] a few milliseconds after the frame, as a real mouse's
+  /// events come between frames. Pressed before the frame's cursor moves and
+  /// the runner's answer to their warp, a move's travel would be undone by
+  /// the warp.
+  // alloc-cold: a few steps of an unattended check.
+  void _playPressLater(PlayPress step) =>
+      Timer(const Duration(milliseconds: 4), () => _playPress(step));
+
   /// Presses [step] in a focused window. The game takes the input and the
   /// player sends its cursor warps, which the runner of an unattended window
   /// drops. The OS may report the unattended window as inactive between two

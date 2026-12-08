@@ -729,7 +729,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// MCSM_PLAY_PRESS: the mouse and keys pressed at game times.
   final _playScript = PlayPressScript.fromEnvironment();
-  late final void Function(PlayPress step) _pressPlay = _playPress;
+  late final void Function(PlayPress step) _pressPlay = _playPressLater;
   Offset? _playAt;
   int _playContact = 9100;
 
