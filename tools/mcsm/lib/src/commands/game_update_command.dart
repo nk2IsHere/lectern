@@ -533,43 +533,25 @@ class GameUpdateCommand extends Command<int> {
         out.writeln('$m: wrote ${pointer.path}');
       }
     }
-    // The new seasons are made from their first episodes side by side, each
-    // in a run of its own with half the processors: S1's first episode
-    // alone keeps few of them busy, and their stagings are apart.
-    if (jobs > 1 && fresh.length > 1) {
-      final half =
-          '${(Platform.numberOfProcessors ~/ fresh.length).clamp(1, 64)}';
-      final lost = await runEach(
-        fresh,
-        (n) => [
-          ...child(n, migrationsOnly: false, season: true),
-          '--new-season',
-        ],
-        jobs: fresh.length,
+    // With several runs at once, each new season is a run of its own in the
+    // runs of the missing episodes below. One at a time, it is made here
+    // from its first episode.
+    final pooled = jobs > 1 && fresh.isNotEmpty;
+    for (final season in pooled ? const <String>[] : fresh) {
+      step++;
+      final built = await buildSeason(
+        season,
+        seasonSlices(season).take(1).toList(),
+        game: game,
+        installs: installs,
+        commit: commit,
+        runSlicer: runSlicer,
         out: out,
         progress: progress,
-        command: command,
-        environment: {'MCSM_SHADER_JOBS': half, 'MCSM_THREADS': half},
+        intoArchive: into != 'folder',
+        staging: staging == null ? null : '$staging/$season',
       );
-      step += fresh.length;
-      failed += lost.length;
-    } else {
-      for (final season in fresh) {
-        step++;
-        final built = await buildSeason(
-          season,
-          seasonSlices(season).take(1).toList(),
-          game: game,
-          installs: installs,
-          commit: commit,
-          runSlicer: runSlicer,
-          out: out,
-          progress: progress,
-          intoArchive: into != 'folder',
-          staging: staging == null ? null : '$staging/$season',
-        );
-        if (!built) failed++;
-      }
+      if (!built) failed++;
     }
     // A run of a new season alone leaves the rest to the update that
     // started it.
@@ -694,15 +676,19 @@ class GameUpdateCommand extends Command<int> {
     }
     // A missing episode, of a new season or of an old one, holds what
     // differs from its season. The season is marked before the first of
-    // them is made and balanced once they are all made.
+    // them is made and balanced once they are all made. A season that a run
+    // makes below is marked as that run ends.
     for (final season in {for (final s in missing) s.season}) {
-      markUnbalanced(game, season);
+      if (!pooled || !fresh.contains(season)) markUnbalanced(game, season);
     }
     // Side by side, each episode is made in a run of its own with its female
-    // overlay after it, as the run of an episode alone makes both.
+    // overlay after it, as the run of an episode alone makes both. A new
+    // season's run comes first and its episodes' runs start once it is made,
+    // whatever the other season's runs do.
     final missingNames = {for (final s in missing) s.name};
-    final made = jobs > 1 && missing.length > 1
+    final made = jobs > 1 && (pooled || missing.length > 1)
         ? [
+            if (pooled) ...fresh,
             for (final s in missing)
               if (!s.name.endsWith('_female') ||
                   !missingNames.contains(
@@ -711,37 +697,64 @@ class GameUpdateCommand extends Command<int> {
                 s.name,
           ]
         : const <String>[];
-    if (made.length > 1) {
-      final seasonOf = {for (final s in missing) s.name: s.season};
+    if (made.length > 1 || pooled) {
+      final seasonOf = {
+        for (final s in missing) s.name: s.season,
+        for (final season in fresh) season: season,
+      };
+      // The overlays that each run makes, which the count of steps follows.
+      final overlays = {
+        for (final n in made)
+          n: fresh.contains(n) || !missingNames.contains('${n}_female') ? 1 : 2,
+      };
       final runsLeft = <String, int>{};
       for (final n in made) {
         runsLeft.update(seasonOf[n]!, (k) => k + 1, ifAbsent: () => 1);
       }
       final lostSeasons = <String>{};
+      // A new season's run has the processors that the new seasons share,
+      // as it starts beside the other new season's alone.
+      final seasonShare =
+          '${(Platform.numberOfProcessors ~/ fresh.length.clamp(1, 2)).clamp(1, 64)}';
       final lost = await runEach(
         made,
-        (n) => child(n, migrationsOnly: false),
+        (n) => fresh.contains(n) && pooled
+            ? [...child(n, migrationsOnly: false, season: true), '--new-season']
+            : child(n, migrationsOnly: false),
         jobs: jobs,
         out: out,
         progress: progress,
         command: command,
-        environment: shares,
+        environmentOf: (n) => fresh.contains(n) && pooled
+            ? {'MCSM_SHADER_JOBS': seasonShare, 'MCSM_THREADS': seasonShare}
+            : shares,
+        after: {
+          if (pooled)
+            for (final n in made)
+              if (!fresh.contains(n) && fresh.contains(seasonOf[n]))
+                n: seasonOf[n]!,
+        },
         onEnd: (n, ok) {
+          step += overlays[n]!;
           final season = seasonOf[n]!;
           if (!ok) lostSeasons.add(season);
           runsLeft[season] = runsLeft[season]! - 1;
+          // A new season's episodes start once it is marked.
+          if (ok && n == season && runsLeft[season]! > 0) {
+            SliceOverlays.forget('$game/$season');
+            markUnbalanced(game, season);
+          }
           if (runsLeft[season] == 0 && !lostSeasons.contains(season)) {
             balanceOnce(season);
           }
         },
       );
-      for (final s in missing) {
-        SliceOverlays.forget('$game/${s.name}');
+      for (final n in [...fresh, ...missingNames]) {
+        SliceOverlays.forget('$game/$n');
       }
-      step += missing.length;
       failed += lost.length;
     }
-    final oneByOne = made.length > 1 ? const <GameSlice>[] : missing;
+    final oneByOne = made.length > 1 || pooled ? const <GameSlice>[] : missing;
     for (final (i, s) in oneByOne.indexed) {
       step++;
       // The textures that its season's first episode and, for a female

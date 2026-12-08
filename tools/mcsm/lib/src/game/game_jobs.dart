@@ -39,13 +39,17 @@ List<String> selfCommand() {
 
 /// Runs this tool with [argsOf] of each of [names] in a process of its own,
 /// at most [jobs] at once, and returns the names whose process failed. A
-/// child's `progress:` lines go to [progress] without its own count, its
-/// `game:` lines to [out] under its name and its other lines to [out] as
-/// they are. Each child gets `--stop-with-stdin` from the caller's
-/// arguments and ends when this process ends, as its standard input closes
-/// then. [environment] is added to each child's. [onEnd] gets each name
-/// with whether its process succeeded, as it ends. [command] replaces the
-/// tool's own command line in tests.
+/// free process slot takes the first name in [names] whose run can start. A
+/// name that [after] maps to another name of [names] starts once that run
+/// ended well, and fails without a process when that run failed. A child's
+/// `progress:` lines go to [progress] without its own count, its `game:`
+/// lines to [out] under its name and its other lines to [out] as they are.
+/// Each child gets `--stop-with-stdin` from the caller's arguments and ends
+/// when this process ends, as its standard input closes then.
+/// [environment] is added to each child's, or [environmentOf] the name's
+/// own. [onEnd] gets each name with whether its run succeeded, as it ends
+/// and before a run that waits for it starts. [command] replaces the tool's
+/// own command line in tests.
 Future<Set<String>> runEach(
   List<String> names,
   List<String> Function(String name) argsOf, {
@@ -53,12 +57,33 @@ Future<Set<String>> runEach(
   required StringSink out,
   required void Function(String) progress,
   Map<String, String> environment = const {},
+  Map<String, String> Function(String name)? environmentOf,
+  Map<String, String> after = const {},
   void Function(String name, bool ok)? onEnd,
   List<String>? command,
 }) async {
   final cmd = command ?? selfCommand();
-  final failed = <String>{};
+  final failed = <String>{}, done = <String>{};
   final queue = [...names];
+  var running = 0;
+  Completer<void>? changed;
+  void ended(String name, bool ok) {
+    onEnd?.call(name, ok);
+    (ok ? done : failed).add(name);
+    changed?.complete();
+    changed = null;
+  }
+
+  // The first name whose run waits for nothing that may still end well.
+  String? next() {
+    for (final n in queue) {
+      final a = after[n];
+      if (a == null || !names.contains(a) || done.contains(a)) return n;
+      if (failed.contains(a)) return n;
+    }
+    return null;
+  }
+
   void forward(String name, String line) {
     if (line.startsWith('progress: ')) {
       final rest = line.substring('progress: '.length);
@@ -73,17 +98,30 @@ Future<Set<String>> runEach(
 
   Future<void> worker() async {
     while (queue.isNotEmpty) {
-      final name = queue.removeAt(0);
+      final name = next();
+      if (name == null) {
+        // Every name left waits for a run of another slot.
+        if (running == 0) return;
+        await (changed ??= Completer()).future;
+        continue;
+      }
+      queue.remove(name);
+      if (after[name] case final a? when failed.contains(a)) {
+        out.writeln('$name: not made, as $a was not made');
+        ended(name, false);
+        continue;
+      }
+      running++;
       final Process p;
       try {
         p = await Process.start(cmd.first, [
           ...cmd.skip(1),
           ...argsOf(name),
-        ], environment: environment);
+        ], environment: environmentOf?.call(name) ?? environment);
       } on ProcessException catch (e) {
         out.writeln('$name: could not start the tool ($e)');
-        failed.add(name);
-        onEnd?.call(name, false);
+        running--;
+        ended(name, false);
         continue;
       }
       Future<void> lines(Stream<List<int>> s) => s
@@ -94,8 +132,8 @@ Future<Set<String>> runEach(
       final code = await p.exitCode;
       await read;
       await p.stdin.close();
-      if (code != 0) failed.add(name);
-      onEnd?.call(name, code == 0);
+      running--;
+      ended(name, code == 0);
     }
   }
 
