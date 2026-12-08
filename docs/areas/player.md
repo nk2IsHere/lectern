@@ -691,8 +691,13 @@ distance from the bottom. The row shows whole cards and moves a whole card at a 
 and right, the arrows at its ends (`UiStripArrow`), the wheel, a trackpad's pan (which macOS sends as pan-zoom events)
 and a touch drag (`UiStepScroll`). The mouse over a card shows the focus look without selecting it; a click selects it
 and goes up to its button. The selected card's art slides in from the side the selection moved to, as S2's transition
-chore moves its two image agents. S2's art is the one with the first Jesse where the season has one (`_jesse1` of
-episodes 1, 3 and 4, `UI_CarouselElementEpisode.lua` GetDisplayImage).
+chore moves its two image agents. S2's art shows the player's Jesse where the season has a picture per Jesse
+(`_jesse<n>` of episodes 1, 3 and 4 by Player Choice, `UI_CarouselElementEpisode.lua` GetDisplayImage): the Jesse that
+More Options picked for a new playthrough, else the Jesse of the season's current playthrough, else the season's default
+male Jesse (`artJesse`). A save's preview art takes its own playthrough's Jesse. Episodes 2 and 5 have one picture for
+every Jesse, as in the exe. S1's art is of one Jesse, the male Jesse of `ui_diorama`, as S1 ships no picture per Jesse.
+The menus' pictures sample their mipmaps (`UiImage`, `FilterQuality.medium`), as a card draws its art at a third of its
+texels or less and plain linear sampling aliased.
 
 The button continues the season's current playthrough, the slot of its newest save, when that slot has a save of the
 episode, else starts the episode there (Continue or Start, the shipped texts); a scene's button is Play. A Start that
@@ -1053,9 +1058,15 @@ The pause and settings menus in play draw in the menus' layout (`menu_page.dart`
 darkened, in place of the dirt and S1's vignette. The page is found by its header agent (`<page>_header`, S1's
 `<page>_header_header`) and its rows by the agents that the Menu_* framework clones (`<page>_<widget>_button`, `_label`,
 `_value`, `_arrowLeft`, `_arrowRight`, `_background`, `_handle`), in their order down the screen, selected and locked by
-the list button texture's row (`uvV`). The game's black foreground fill (`ui_menuPause_fillForeground`), which both exes
-fade over the whole view (1 s in S1, 0.5 s in S2), is not drawn, which keeps the game in view; the game still takes no
-menu input while that chore plays. The settings page and its pages draw as the main menu's settings screen
+the list button texture's row (`uvV`). S1's slider rows have no button. Their label is the item that the game selects
+and its select chore colours it (1, 1, 0.6), which the layout reads as the selection. A slider's value is its handle's
+place along its bar, which `Slider:Update` sets right after `Clone`. The game's black foreground fill
+(`ui_menuPause_fillForeground`), which both exes fade over the whole view (from black in 1 s in S1 and 0.5 s in S2 as
+the menu opens, to black in the same time as it closes), is not drawn, which keeps the game in view; the game still
+takes no menu input while that chore plays. While the menu closes the shade fades out as that fill fades in, and the
+game shows again when the hide chore ends, 0.85 s after Escape in S2 on the Mac with the list's own hide in the first
+0.25 s. These times are the game's chores in game time, which follows the wall clock while a frame takes under 0.1 s, the
+clamp of its dt, as at 30 fps. The settings page and its pages draw as the main menu's settings screen
 (`UiSettingsScreen` with `external`), with the game's tooltip in the panel. S1's popups (`UI_Popup.lua`) and both
 seasons' dialog boxes (`DialogBox.lua`) draw in one popup look (`popup_look.dart`) at S2's dialog box's place and the
 game's Main Menu popup grows up from its buttons with the shipped padding (`legend_popup.dart`). S2's brightness popup
@@ -1063,15 +1074,17 @@ and `UI_PopupWindow` popups draw mirrored. The pause menu's Exit Game ends in th
 `EngineQuit`) and the player closes the session and quits.
 
 The game owns the focus and the values: its keys move its hidden selection, which the layout draws and the pointer map
-sends the game's cursor into the hidden agent under a drawn row, arrow, bar or breadcrumb. A tab (a click, Q and E or a
-pad's shoulder buttons through `UiKeyMaps`, which the player asks before the game receives the key) posts `[menu, <tab>,
-tab, <globals>]`: the page's way back and the tab's button command (`Options_ExitSettings|Menu_Gameplay`), which the
-module file `Menu_Pause.lua` of each season calls in order. The game's menus wait whole frames between their pages and
-while a switch is on its way the player steps three of the game's frames a display frame (`UiHurry`). The layout keeps
-the page as it showed until the next page shows its rows; from the tab key to the next page's rows takes 0.23 to 0.48 s
-on the Mac (`$MCSM_DATA/evidence/inplay-tabs/switch_times.txt`). The game's Resolution (a `ListSlider` over the
-display's resolutions with its own `DisplayValue`) draws as a box with chevrons and the whole value; its chevrons post
-`[menu, <row>, step, <slider agent>:<±1>]`, which `Menu_Pause.lua` answers with the widget's `Increment`.
+sends the game's cursor into the hidden agent under a drawn row, arrow, bar or breadcrumb. S1's bar has no height in its
+extents, and a drawn bar sends the cursor along the hidden bar at its handle's height, where the game's press takes the
+handle. A tab (a click, Q and E or a pad's shoulder buttons through `UiKeyMaps`, which the player asks before the game
+receives the key) posts `[menu, <tab>, tab, <globals>]`: the page's way back and the tab's button command
+(`Options_ExitSettings|Menu_Gameplay`), which the module file `Menu_Pause.lua` of each season calls in order. The game's
+menus wait whole frames between their pages and while a switch is on its way the player steps three of the game's frames
+a display frame (`UiHurry`). The layout keeps the page as it showed until the next page shows its rows; from the tab key
+to the next page's rows takes 0.23 to 0.48 s on the Mac (`$MCSM_DATA/evidence/inplay-tabs/switch_times.txt`). The game's
+Resolution (a `ListSlider` over the display's resolutions with its own `DisplayValue`) draws as a box with chevrons and
+the whole value; its chevrons post `[menu, <row>, step, <slider agent>:<±1>]`, which `Menu_Pause.lua` answers with the
+widget's `Increment`.
 
 The hint line of the pause and settings menus in play names only the inputs that act there. `Menu_Pause.lua` binds the
 codes that the game's active input maps give to the handlers of the press, the way back and the step of a value
