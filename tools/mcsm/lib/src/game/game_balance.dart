@@ -109,7 +109,10 @@ Future<Balance> balanceSeason(
     '$season: ${eps.length} episodes, ${contested.length} units held '
     'in more than one version',
   );
-  final seasonUnits = {for (final u in contested) u: _seasonFiles(root, u, at)};
+  final byFolder = <String, Map<String, List<String>>>{};
+  final seasonUnits = {
+    for (final u in contested) u: _seasonFiles(root, u, at, byFolder),
+  };
   // Each contested unit's version per episode, by content.
   final files = <String>{
     for (final e in eps)
@@ -471,8 +474,14 @@ Future<void> _write(
 }
 
 /// The season's files of unit [u], as paths under [root], each recorded in
-/// [at].
-List<String> _seasonFiles(String root, String u, Map<String, GameFile> at) {
+/// [at]. [byFolder] keeps each listed folder's files by unit, as a folder
+/// such as `animations/` holds tens of thousands of units.
+List<String> _seasonFiles(
+  String root,
+  String u,
+  Map<String, GameFile> at,
+  Map<String, Map<String, List<String>>> byFolder,
+) {
   final slash = u.lastIndexOf('/');
   // A folder unit (a bank, an Enlighten scene) is its folder. A folder that
   // only has a unit's name holds other units, as a font's pages are in the
@@ -483,14 +492,21 @@ List<String> _seasonFiles(String root, String u, Map<String, GameFile> at) {
             if (unitOf(e.rel) == u) e,
         ]
       : const <({String rel, GameFile? file})>[];
-  final entries = whole.isNotEmpty
-      ? whole
-      : [
-          for (final e in overlayEntries(root, u.substring(0, slash)))
-            if (e.file != null && unitOf(e.rel) == u) e,
-        ];
+  if (whole.isEmpty) {
+    final folder = byFolder.putIfAbsent(u.substring(0, slash), () {
+      final units = <String, List<String>>{};
+      for (final e in overlayEntries(root, u.substring(0, slash))) {
+        if (e.file case final f?) {
+          (units[unitOf(e.rel)] ??= []).add(e.rel);
+          at['$root/${e.rel}'] = f;
+        }
+      }
+      return units;
+    });
+    return folder[u] ?? const [];
+  }
   final out = <String>[];
-  for (final e in entries) {
+  for (final e in whole) {
     if (e.file case final f?) {
       at['$root/${e.rel}'] = f;
       out.add(e.rel);
