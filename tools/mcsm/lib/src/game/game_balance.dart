@@ -480,8 +480,8 @@ List<String> _seasonFiles(
 /// before. A difference is a fault of this tool and stops it. Each file
 /// that an episode reads now has the size and CRC of the one it read
 /// before in its archive's index. The new archives' entries were read back
-/// against the files that they came from as they were written, and a file
-/// whose size and CRC alone could not tell it apart is hashed again.
+/// against the files that they came from as they were written. A file whose
+/// size and CRC alone could not tell it apart is hashed again.
 void _check(
   String game,
   String root,

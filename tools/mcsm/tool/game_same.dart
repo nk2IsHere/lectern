@@ -1,10 +1,10 @@
-// Compares two game folders overlay by overlay: `dart run tool/game_same.dart
-// <a> <b>`. Each playable overlay's view without mods and each season's own
-// files are compared path by path, the spelling of each path included, and
-// every file is hashed whole once per folder, an archive's entry decompressed.
-// Prints each overlay's count of paths and of differences with the first of
-// them, and exits 0 when every overlay holds the same paths with the same
-// bytes. The `metadata.yml` files are left out.
+// Compares two game folders overlay by overlay, as `dart run
+// tool/game_same.dart <a> <b>`. Each playable overlay's view without mods and
+// each season's own files are compared path by path with the spelling of each
+// path. Every file is hashed whole once per folder, an archive's entry
+// decompressed. Prints each overlay's count of paths and of differences with
+// the first of them. Exits 0 when every overlay holds the same paths with the
+// same bytes. The `metadata.yml` files are left out.
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -40,8 +40,8 @@ Future<void> main(List<String> args) async {
   exit(differ == 0 ? 0 : 1);
 }
 
-/// Each overlay of [game] by name with its paths' hashes: a playable
-/// overlay's view without mods, another overlay's own files.
+/// Each overlay of [game] by name with its paths' hashes. A playable
+/// overlay gives its view without mods, another overlay its own files.
 Future<Map<String, Map<String, String>>> _views(String game) async {
   final listed = <String, List<(String, GameFile)>>{};
   for (final d in listSlashed(Directory(game)).whereType<Directory>()) {

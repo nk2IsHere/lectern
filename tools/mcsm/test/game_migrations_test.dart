@@ -311,7 +311,7 @@ void main() {
 
     test('lists the seasons and episodes, episodes first', () {
       folder();
-      // Another run's swap in work: its packed folder is not an overlay.
+      // The packed folder of another run's swap in work is not an overlay.
       Directory('$game/ep2.next').createSync();
       File(
         '$game/ep2.next/metadata.yml',

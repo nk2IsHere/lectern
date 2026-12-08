@@ -42,8 +42,8 @@ Future<(List<String>, int)> fileIdentities(List<GameFile> files) async {
 String comparedId(GameFile f) =>
     '${f.length}:${crcOf(f)}$comparedMark${hashGameFile(f)}';
 
-/// Whether [files] of one size and CRC are not all entries packed the same
-/// way, with the same method and packed size.
+/// Returns true when [files] of one size and CRC are not all entries packed
+/// the same way, with the same method and packed size.
 bool _formsDiffer(List<GameFile> files) {
   String? first;
   for (final f in files) {

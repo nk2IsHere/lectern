@@ -416,8 +416,8 @@ class GameUpdateCommand extends Command<int> {
       return 0;
     }
     // The plan read every overlay of the folder. A run of one episode goes
-    // on for many minutes, and an archive that a balance replaces meanwhile
-    // keeps its space while this process holds it open.
+    // on for many minutes. An archive that a balance replaces meanwhile keeps
+    // its space while this process holds it open.
     SliceOverlays.forgetAll();
     final commit = await _commit(repo, release);
     var step = 0, failed = 0;
@@ -487,8 +487,8 @@ class GameUpdateCommand extends Command<int> {
             await _told(season);
           }
           progress('$season balancing');
-          // With several runs at once the balance has a run of its own, so
-          // this process goes on starting runs and passing their lines.
+          // With several runs at once the balance has a run of its own. This
+          // process goes on starting runs and passing their lines meanwhile.
           if (jobs > 1) {
             final ok = await balanceApart(
               game,
@@ -793,7 +793,7 @@ class GameUpdateCommand extends Command<int> {
     return failed == 0 ? 0 : 1;
   }
 
-  /// The commit that the update's steps record: a release's own or the
+  /// The commit that the update's steps record, a release's own or the
   /// checkout's.
   static Future<String> _commit(String? repo, McsmRelease? release) async =>
       repo == null
