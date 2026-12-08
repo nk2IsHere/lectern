@@ -415,6 +415,10 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('game: current');
       return 0;
     }
+    // The plan read every overlay of the folder. A run of one episode goes
+    // on for many minutes, and an archive that a balance replaces meanwhile
+    // keeps its space while this process holds it open.
+    SliceOverlays.forgetAll();
     final commit = await _commit(repo, release);
     var step = 0, failed = 0;
     void progress(String what) => out.writeln('progress: $step/$todo $what');

@@ -143,6 +143,18 @@ final class PackedLayer {
     }
   }
 
+  // alloc-cold: once per tool run.
+  /// Drops what was read of every folder and closes every archive that this
+  /// isolate's layers opened, its file kept or not. A [GameFile] of a layer
+  /// can not be read any more.
+  static void forgetAll() {
+    _open.clear();
+    for (final had in _opened.values) {
+      had.archive.close();
+    }
+    _opened.clear();
+  }
+
   // alloc-cold: a path looked up once.
   /// The file at [rel], a loose file first, or null.
   GameFile? file(String rel) {

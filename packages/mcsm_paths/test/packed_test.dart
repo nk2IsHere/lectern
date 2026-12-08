@@ -430,6 +430,17 @@ void main() {
       ];
       expect(open, isNot(contains(endsWith('changed.zip (deleted)'))));
     }
+    // Forgetting every folder closes the archive that stays too.
+    final now = overlayGameFile('$tmp/kept', 'textures/a.png')!;
+    SliceOverlays.forgetAll();
+    expect(
+      () => Archive.ofHandle(now.path, now.handle).count,
+      throwsA(isA<ArchiveException>()),
+    );
+    expect(
+      overlayGameFile('$tmp/kept', 'textures/a.png')!.readAsString(),
+      'kept a',
+    );
   });
 }
 

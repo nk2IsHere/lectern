@@ -74,6 +74,14 @@ final class SliceOverlays {
     _folderNames.removeWhere((dir, _) => dir == s || dir.startsWith('$s/'));
   }
 
+  /// Drops what was read of every slice and closes every archive that this
+  /// isolate's layers opened ([PackedLayer.forgetAll]).
+  static void forgetAll() {
+    _cache.clear();
+    _folderNames.clear();
+    PackedLayer.forgetAll();
+  }
+
   static String _trim(String s) => slashed(s);
 
   // alloc-cold: once per slice.
