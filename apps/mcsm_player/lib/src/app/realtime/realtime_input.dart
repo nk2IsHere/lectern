@@ -11,6 +11,11 @@ const _cursorChannel = MethodChannel('mcsm/cursor');
 /// answers `isKey` (MainFlutterWindow.swift).
 const _windowChannel = MethodChannel('mcsm/window');
 
+/// Mouse-look's pointer lock on a Wayland display of Linux, one for the
+/// process. The Linux runner answers `wayland` on `mcsm/cursor` with the
+/// display and the window's surface (my_application.cc).
+final _waylandLook = Platform.isLinux ? WaylandMouseLookHost() : null;
+
 extension _PlayerInput on _PlayerAppState {
   InputBindings get _bindings => widget.bindings ?? PlayerApp._defaultBindings;
 
@@ -191,6 +196,22 @@ extension _PlayerInput on _PlayerAppState {
     }
   }
 
+  /// Gives the Wayland host the display and the window's surface, asked
+  /// again at each change of the window's size. An X11 display and an
+  /// unattended run answer null and keep the warps.
+  void _askWaylandTarget() {
+    final h = _waylandLook;
+    if (h == null || widget.backdrop) return;
+    _cursorChannel
+        .invokeMethod<List<Object?>>('wayland')
+        .then((r) {
+          if (r case [final int display, final int surface]) {
+            h.target(display, surface);
+          }
+        })
+        .catchError((_) {});
+  }
+
   /// Mouse-look lets go of the pointer where the game's cursor is (the
   /// cursor shows, the panel or the review opens, focus is lost, the view
   /// goes away, the game pauses or stops); the pointer's next event re-bases the travel, as a
@@ -247,6 +268,7 @@ extension _PlayerInput on _PlayerAppState {
     final d = devicePixels(size, _pixelRatio);
     if (d == _device) return;
     _device = d;
+    _askWaylandTarget();
     widget.session.sim.post(WindowOp(d.$1, d.$2));
   }
 

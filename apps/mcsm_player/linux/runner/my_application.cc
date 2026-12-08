@@ -4,6 +4,9 @@
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -55,11 +58,39 @@ static bool is_background(char** argv) {
 // "mcsm/cursor" warp(x, y): the game's cursor warps (the exe's SetCursorPos;
 // the reticle re-centres every frame) move the OS pointer. (x, y) are Flutter
 // logical coordinates, top-left origin of the view. Wayland doesn't let
-// clients move the pointer, so there it does nothing.
+// clients move the pointer, so there it does nothing and mouse-look locks
+// the pointer instead.
 // Set from is_background() at activation: an unattended or capture run never
 // moves the user's pointer, whatever the game thinks of its focus (a replayed
 // route carries the recorded focus).
 static bool g_unattended = false;
+
+// The call wayland() of "mcsm/cursor" answers the addresses of the
+// wl_display and of the toplevel's wl_surface on a Wayland display of GDK
+// for the pointer lock of mouse-look (WaylandMouseLookHost of
+// prismarine_loop). The surface is 0 before the window shows. The answer is
+// null on X11 and in an unattended run.
+static FlValue* wayland_target(FlView* view) {
+#ifdef GDK_WINDOWING_WAYLAND
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(view));
+  if (display == nullptr || !GDK_IS_WAYLAND_DISPLAY(display)) return nullptr;
+  GdkWindow* win =
+      gtk_widget_get_window(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  struct wl_surface* surface =
+      win != nullptr && GDK_IS_WAYLAND_WINDOW(win)
+          ? gdk_wayland_window_get_wl_surface(win)
+          : nullptr;
+  FlValue* answer = fl_value_new_list();
+  fl_value_append_take(
+      answer, fl_value_new_int(reinterpret_cast<int64_t>(
+                  gdk_wayland_display_get_wl_display(display))));
+  fl_value_append_take(answer,
+                       fl_value_new_int(reinterpret_cast<int64_t>(surface)));
+  return answer;
+#else
+  return nullptr;
+#endif
+}
 
 static void cursor_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                            gpointer user_data) {
@@ -68,6 +99,11 @@ static void cursor_call_cb(FlMethodChannel* channel, FlMethodCall* call,
     return;
   }
   FlView* view = FL_VIEW(user_data);
+  if (strcmp(fl_method_call_get_name(call), "wayland") == 0) {
+    g_autoptr(FlValue) answer = wayland_target(view);
+    fl_method_call_respond_success(call, answer, nullptr);
+    return;
+  }
   FlValue* args = fl_method_call_get_args(call);
   if (strcmp(fl_method_call_get_name(call), "warp") == 0 &&
       fl_value_get_type(args) == FL_VALUE_TYPE_LIST &&

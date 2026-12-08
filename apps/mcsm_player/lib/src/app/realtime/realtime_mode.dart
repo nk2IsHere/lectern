@@ -567,6 +567,7 @@ class _PlayerAppState extends State<PlayerApp>
       }
       return null;
     });
+    _askWaylandTarget();
     // The runner's answer is null where it reports no key window (other
     // platforms, unattended runs, which never become key).
     _windowChannel
@@ -628,10 +629,11 @@ class _PlayerAppState extends State<PlayerApp>
   /// The game's cursor from the pointer's travel across the warps.
   final _travel = PointerTravel();
 
-  /// macOS mouse-look: the pointer held, the game's cursor from the mouse's
-  /// own movement (no host elsewhere: today's warps).
+  /// Mouse-look on macOS and on a Wayland display of Linux: the pointer
+  /// held, the game's cursor from the mouse's own movement (no host
+  /// elsewhere: today's warps).
   late final _look = MouseLook(
-    Platform.isMacOS ? MacMouseLookHost.find('McsmMouseLook') : null,
+    Platform.isMacOS ? MacMouseLookHost.find('McsmMouseLook') : _waylandLook,
   );
 
   /// The pointer left the render area since its last event there.
