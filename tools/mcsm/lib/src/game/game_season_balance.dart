@@ -15,8 +15,7 @@ import 'game_jobs.dart' show runEach;
 import 'game_metadata.dart';
 import 'game_migrate.dart';
 import 'game_pack.dart';
-import 'game_update.dart'
-    show cookRecords, cookedNames, seasonNewest, staleRecords;
+import 'game_update.dart' show cookRecords, seasonNewest, staleRecords;
 
 /// Marks [season] of [game] as waiting for its balance. A season without a
 /// `metadata.yml` or with the mark already is left as it is.
@@ -78,37 +77,24 @@ Future<Balance> balanceAndPack(
   return b;
 }
 
-/// Balances [season] of [game] with [balanceAndPack], cooks the records of
-/// its episodes where needed and removes its mark, with a step of its
-/// provenance at [commit]. Its last line is `<season>: balanced`. The
-/// records of an episode are cooked again when they were stale before the
-/// balance or when it reads a path in another spelling after it. The others
-/// read the same bytes at the same paths and stay as they are.
+/// Balances [season] of [game] with [balanceAndPack], runs [records] and
+/// removes its mark, with a step of its provenance at [commit]. Its last
+/// line is `<season>: balanced`. [records] cooks the episodes' records,
+/// which read as older than the season's files once it holds files made
+/// after them.
 Future<Balance> balanceMarked(
   String game,
   String season, {
   required String? commit,
   required StringSink out,
   required void Function(String) progress,
+  void Function()? records,
 }) async {
-  final newest = seasonNewest(game, season);
-  final stale = {
-    for (final e in seasonEpisodes(game, season))
-      if (staleRecords('$game/$e', newest).isNotEmpty) e,
-  };
   final b = await balanceAndPack(game, season, out: out, progress: progress);
-  final cook = {...stale, ...b.respelled}.toList()..sort();
-  if (cook.isNotEmpty) {
+  if (records != null) {
     progress('$season balancing records');
-    for (final e in cook) {
-      progress('$e cooking ${cookedNames.join(', ')}');
-      cookRecords('$game/$e', cookedNames);
-    }
+    records();
   }
-  out.writeln(
-    '$season: records of ${cook.length} of '
-    '${seasonEpisodes(game, season).length} episodes cooked again',
-  );
   final dir = '$game/$season';
   final meta = overlayMetadata(dir);
   writeMigrationState(
@@ -145,8 +131,9 @@ void _dropStoppedArchives(String game, String season) {
 }
 
 /// Runs [balanceMarked] of [season] of [game] as the run of a balance that
-/// an update starts (`mcsm game update --balance-only`). Its progress lines
-/// carry no count of their own. Returns 0, or 1 after the line
+/// an update starts (`mcsm game update --balance-only`), with the stale
+/// records of the season's episodes cooked again. Its progress lines carry
+/// no count of their own. Returns 0, or 1 after the line
 /// `<season>: the balance stopped (…)` when it failed.
 Future<int> balanceRun(
   String game,
@@ -154,13 +141,23 @@ Future<int> balanceRun(
   required String? commit,
   required StringSink out,
 }) async {
+  void progress(String what) => out.writeln('progress: 0/1 $what');
   try {
     await balanceMarked(
       game,
       season,
       commit: commit,
       out: out,
-      progress: (what) => out.writeln('progress: 0/1 $what'),
+      progress: progress,
+      records: () {
+        final newest = seasonNewest(game, season);
+        for (final e in seasonEpisodes(game, season)) {
+          final r = staleRecords('$game/$e', newest);
+          if (r.isEmpty) continue;
+          progress('$e cooking ${r.join(', ')}');
+          cookRecords('$game/$e', r);
+        }
+      },
     );
     return 0;
   } on Object catch (e) {

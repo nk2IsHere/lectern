@@ -55,14 +55,6 @@ bool _formsDiffer(List<GameFile> files) {
   return false;
 }
 
-/// The spelling of the path [rel] that the file [f] has in its overlay, an
-/// entry's name in its archive.
-String spellingOf(GameFile f, String rel) {
-  if (f.packed) return Archive.ofHandle(f.path, f.handle).name(f.entry);
-  final d = f.diskPath;
-  return d.substring(d.length - rel.length);
-}
-
 /// Opens each archive that a packed file of [files] is an entry of, for a
 /// balance that reads them after their overlays are written again. Each
 /// returned archive needs its close.

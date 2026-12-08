@@ -313,9 +313,9 @@ void main() {
       folder();
       // Another run's swap in work: its packed folder is not an overlay.
       Directory('$game/ep2.next').createSync();
-      File('$game/ep2.next/metadata.yml').writeAsStringSync(
-        File('$game/ep2/metadata.yml').readAsStringSync(),
-      );
+      File(
+        '$game/ep2.next/metadata.yml',
+      ).writeAsStringSync(File('$game/ep2/metadata.yml').readAsStringSync());
       File('$game/ep2.next/cooked.zip').writeAsStringSync('');
       expect(
         [for (final t in migrationTargets(game)) (t.name, t.isSeason)],

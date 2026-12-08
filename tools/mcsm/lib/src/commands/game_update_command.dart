@@ -506,6 +506,7 @@ class GameUpdateCommand extends Command<int> {
               commit: commit,
               out: out,
               progress: progress,
+              records: () => cookSeason(season),
             );
           }
         } on Object catch (e) {
