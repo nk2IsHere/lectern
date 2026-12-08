@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 void main() {
   final d = gameDeclarations();
-  test("S1: the choice logs of the episodes before Ep103", () {
+  test('S1: the choice logs of the episodes before Ep103', () {
     expect(generatedChoiceLogs(103, (n) => n, episodes: d.episodesOf('s1')), [
       'generatedLog101A.estore',
       'generatedLog101B.estore',
