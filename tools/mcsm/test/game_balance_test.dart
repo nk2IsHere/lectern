@@ -253,4 +253,40 @@ void main() {
     expect(provenanceOf(meta).last.step, contains('1 units to the season'));
     expect(overlayFormat(meta), format);
   });
+
+  test('an episode that reads part of a unit from the season keeps that '
+      'part when the season takes another version', () async {
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      write('slices/$e/manifest.json', '{"slice": "$e"}');
+      write('slices/$e/animations/clip.glb', 'old');
+      write('slices/$e/animations/clip.json', 'old sidecar');
+    }
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      for (final e in ['ep1', 'ep2', 'ep3'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ]);
+    // ep3 reads the clip alone, as the treehouse reads some of a font's
+    // pages.
+    final assets = File('$game/ep3/$assetsFile');
+    assets.writeAsStringSync(
+      assets.readAsStringSync().replaceAll(',"animations/clip.json"', ''),
+    );
+    SliceOverlays.forget('$game/ep3');
+    expect(slicePaths('$game/ep3'), isNot(contains('animations/clip.json')));
+    for (final e in ['ep1', 'ep2']) {
+      write('game/$e/animations/clip.glb', 'new');
+      write('game/$e/animations/clip.json', 'new sidecar');
+    }
+    final b = await balanceSeason(game, 's1');
+    expect(b.moved, 1);
+    expect(
+      sliceGameFile('$game/ep3', 'animations/clip.glb')!.readAsString(),
+      'old',
+    );
+    expect(
+      sliceGameFile('$game/ep1', 'animations/clip.glb')!.readAsString(),
+      'new',
+    );
+  });
 }

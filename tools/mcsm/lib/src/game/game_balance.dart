@@ -122,6 +122,8 @@ Future<Balance> balanceSeason(
   // the season drops and takes its new versions, then the episodes drop the
   // copies the season now holds.
   final keep = <String, Map<String, GameFile>>{}, take = <String, GameFile>{};
+  // The file of each path that the season takes, by its path in lower case.
+  final takeFrom = <String, String>{};
   final seasonDrops = <String>{};
   final episodeDrops = <String, Set<String>>{};
 
@@ -150,25 +152,39 @@ Future<Balance> balanceSeason(
         ? seasonKey
         : keys.values.firstWhere((k) => count[k] == best);
     if (winner != seasonKey) {
-      // Episodes that read the season's version keep it as their own.
-      for (final e in keys.keys) {
-        if (keys[e] != seasonKey) continue;
-        for (final MapEntry(key: p, value: f) in read[e]!.entries) {
-          if (f != '$root/$p') continue;
-          added++;
-          addedBytes += at[f]!.length;
-          if (!dryRun) (keep['$game/$e'] ??= {})[p] = at[f]!;
-        }
-      }
       // The season takes the winner's files from an episode that holds it.
       final from = read[keys.keys.firstWhere((e) => keys[e] == winner)]!;
-      if (!dryRun) {
-        for (final p in seasonNow.keys) {
-          if (!from.containsKey(p)) seasonDrops.add(p);
+      final fromHash = {
+        for (final MapEntry(key: p, value: f) in from.entries)
+          p.toLowerCase(): hashOf[f],
+      };
+      // An episode that reads a file of the unit from the season whose
+      // bytes the winner changes or leaves out keeps every file of the unit
+      // that it reads from the season, the unit whole. An episode may read
+      // only some of a unit's files, as the treehouse reads some of a font's
+      // pages.
+      for (final e in keys.keys) {
+        final fromSeason = {
+          for (final MapEntry(key: p, value: f) in read[e]!.entries)
+            if (f == '$root/$p') p: f,
+        };
+        if (!fromSeason.entries.any(
+          (x) => fromHash[x.key.toLowerCase()] != hashOf[x.value],
+        )) {
+          continue;
         }
-        for (final MapEntry(key: p, value: f) in from.entries) {
-          take[p] = at[f]!;
+        for (final MapEntry(key: p, value: f) in fromSeason.entries) {
+          added++;
+          addedBytes += at[f]!.length;
+          (keep['$game/$e'] ??= {})[p] = at[f]!;
         }
+      }
+      for (final p in seasonNow.keys) {
+        if (!fromHash.containsKey(p.toLowerCase())) seasonDrops.add(p);
+      }
+      for (final MapEntry(key: p, value: f) in from.entries) {
+        take[p] = at[f]!;
+        takeFrom[p.toLowerCase()] = f;
       }
       moved++;
     }
@@ -179,10 +195,21 @@ Future<Balance> balanceSeason(
         if (f != '$game/$e/$p') continue;
         removed++;
         removedBytes += at[f]!.length;
-        if (!dryRun) (episodeDrops['$game/$e'] ??= {}).add(p);
+        (episodeDrops['$game/$e'] ??= {}).add(p);
       }
     }
   }
+  _verifyPlan(
+    game,
+    root,
+    views,
+    contested,
+    hashOf,
+    keep: keep,
+    takeFrom: takeFrom,
+    seasonDrops: {for (final p in seasonDrops) p.toLowerCase()},
+    episodeDrops: episodeDrops,
+  );
   if (!dryRun) {
     progress?.call('$season balancing placing');
     await _write(game, {
@@ -211,6 +238,49 @@ Future<Balance> balanceSeason(
     removedBytes: removedBytes,
     addedBytes: addedBytes,
   );
+}
+
+/// Throws before any write when the plan of a balance would change the
+/// bytes that an episode reads at a path of a contested unit: [keep] by
+/// episode folder, the season's new files [takeFrom] and its [seasonDrops]
+/// by path in lower case, and [episodeDrops] by episode folder.
+void _verifyPlan(
+  String game,
+  String root,
+  Map<String, Map<String, Map<String, bool>>> views,
+  Set<String> contested,
+  Map<String, String> hashOf, {
+  required Map<String, Map<String, GameFile>> keep,
+  required Map<String, String> takeFrom,
+  required Set<String> seasonDrops,
+  required Map<String, Set<String>> episodeDrops,
+}) {
+  for (final MapEntry(key: e, value: byUnit) in views.entries) {
+    final dir = '$game/$e';
+    for (final u in contested) {
+      final ps = byUnit[u];
+      if (ps == null) continue;
+      for (final MapEntry(key: p, value: own) in ps.entries) {
+        final before = hashOf[own ? '$dir/$p' : '$root/$p'];
+        final low = p.toLowerCase();
+        final String? after;
+        if (keep[dir]?.containsKey(p) ?? false) {
+          after = hashOf['$root/$p'];
+        } else if (own && !(episodeDrops[dir]?.contains(p) ?? false)) {
+          after = before;
+        } else if (takeFrom[low] case final f?) {
+          after = hashOf[f];
+        } else {
+          after = seasonDrops.contains(low) ? null : hashOf['$root/$p'];
+        }
+        if (after != before) {
+          throw StateError(
+            'balance would change what $e reads at $p; nothing was written',
+          );
+        }
+      }
+    }
+  }
 }
 
 /// The ending of a file that [_place] writes before it renames it to its
