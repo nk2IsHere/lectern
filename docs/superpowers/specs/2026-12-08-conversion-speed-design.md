@@ -65,7 +65,7 @@ The time hides in five places.
 - The same textures convert again. An episode's female overlay mounts nearly the same texture files as its episode:
   of the 3,166 textures of Ep202's boot, 4,210 MB, the female boot reads 2,988 with the same bytes, 4,207 MB. Ep201's
   boot has 2,427 of them with the same bytes, 1,276 MB: the large lightmaps are each episode's own.
-- The workstation's `/mnt/storagelinux` is a disk with platters. While other jobs write there its I/O pressure stays
+- The workstation's data disk is a disk with platters. While other jobs write there its I/O pressure stays
   near 60 % and a phase that writes waits: Ep202's rigs took 195 s in place of 6 s once. A made overlay is written
   three times or more: the staged slice, `cooked.zip` again by each of the cook's three steps, and the overlay put in
   place.
