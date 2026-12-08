@@ -289,4 +289,33 @@ void main() {
       'new',
     );
   });
+
+  test(
+    "a font's pages in the folder of its name are units of their own",
+    () async {
+      for (final e in ['ep1', 'ep2', 'ep3']) {
+        write('slices/$e/manifest.json', '{"slice": "$e"}');
+        write('slices/$e/fonts/big.fnt', 'old font');
+        write('slices/$e/fonts/big/0.png', 'page');
+      }
+      final game = '${tmp.path}/game';
+      await buildGameFolder(game, [
+        for (final e in ['ep1', 'ep2', 'ep3'])
+          (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+      ]);
+      for (final e in ['ep1', 'ep2']) {
+        write('game/$e/fonts/big.fnt', 'new font');
+      }
+      final b = await balanceSeason(game, 's1');
+      expect(b.moved, 1);
+      for (final e in ['ep1', 'ep2', 'ep3']) {
+        expect(
+          sliceGameFile('$game/$e', 'fonts/big/0.png')!.readAsString(),
+          'page',
+          reason: e,
+        );
+      }
+      expect(File('$game/s1/fonts/big/0.png').existsSync(), isTrue);
+    },
+  );
 }

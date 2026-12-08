@@ -378,9 +378,14 @@ Future<void> _write(
 /// [at].
 List<String> _seasonFiles(String root, String u, Map<String, GameFile> at) {
   final slash = u.lastIndexOf('/');
-  // A folder unit (a bank, an Enlighten scene) is its folder.
+  // A folder unit (a bank, an Enlighten scene) is its folder. A folder that
+  // only has a unit's name holds other units, as a font's pages are in the
+  // folder of its `.fnt` file's name.
   final whole = overlayGameFile(root, u) == null
-      ? overlayEntries(root, u, recursive: true)
+      ? [
+          for (final e in overlayEntries(root, u, recursive: true))
+            if (unitOf(e.rel) == u) e,
+        ]
       : const <({String rel, GameFile? file})>[];
   final entries = whole.isNotEmpty
       ? whole
