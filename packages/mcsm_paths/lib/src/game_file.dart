@@ -9,8 +9,9 @@ import 'slashed.dart';
 
 /// A file of the game folder, a file on disk or an entry of an overlay's
 /// archive (the overlay archives spec in docs/superpowers/specs). It crosses
-/// isolates as a string and two numbers. An entry's archive stays open for
-/// the process.
+/// isolates as a string and two numbers. An entry's archive stays open
+/// until its overlay is forgotten after the archive was written again
+/// ([PackedLayer.forget]).
 final class GameFile {
   /// The file at [path] on disk.
   const GameFile.file(this.path) : handle = 0, entry = -1, name = '';

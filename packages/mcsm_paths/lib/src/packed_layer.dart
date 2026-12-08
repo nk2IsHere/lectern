@@ -72,11 +72,38 @@ final class PackedLayer {
     }
     return PackedLayer._(
       dir,
-      have[0] ? Archive.open(zips[0]) : null,
-      have[1] ? Archive.open(zips[1]) : null,
+      have[0] ? _archive(zips[0]) : null,
+      have[1] ? _archive(zips[1]) : null,
       loose,
     );
   }
+
+  /// The archives that this isolate's layers opened, by path, each with
+  /// the size and time of its file at the opening.
+  static final _opened =
+      <String, ({Archive archive, int size, DateTime time})>{};
+
+  // alloc-cold: once per archive that a layer reads.
+  /// The open archive at [zip], the one opened before while its file stays
+  /// the same.
+  static Archive _archive(String zip) {
+    final stat = File(zip).statSync();
+    if (_opened[zip] case final had?) {
+      if (_same(had, stat)) return had.archive;
+      had.archive.close();
+    }
+    final a = Archive.open(zip);
+    _opened[zip] = (archive: a, size: stat.size, time: stat.modified);
+    return a;
+  }
+
+  static bool _same(
+    ({Archive archive, int size, DateTime time}) had,
+    FileStat now,
+  ) =>
+      now.type == FileSystemEntityType.file &&
+      now.size == had.size &&
+      now.modified == had.time;
 
   /// Whether the overlay folder [dir] holds an archive.
   static bool packedAt(String dir) =>
@@ -96,8 +123,25 @@ final class PackedLayer {
     ].any((z) => File(z).existsSync() && Archive.holds(z, rel));
   }
 
-  /// Drops what was read of [dir] after its archive was written again.
-  static void forget(String dir) => _open.remove(slashed(dir));
+  // alloc-cold: once per overlay that a tool writes again.
+  /// Drops what was read of [dir] after its files or archives were written
+  /// again. Each archive that this isolate opened and whose file was
+  /// replaced or deleted since is closed, the archives of [dir] and those
+  /// of folders that no layer reads now, such as a remake's staged slice.
+  /// The file's space is then free once no other opening holds it. A
+  /// [GameFile] of a closed archive can not be read any more.
+  static void forget(String dir) {
+    _open.remove(slashed(dir));
+    final gone = [
+      for (final MapEntry(key: zip, value: had) in _opened.entries)
+        if (!_open.containsKey(folderOf(zip)) &&
+            !_same(had, File(zip).statSync()))
+          zip,
+    ];
+    for (final zip in gone) {
+      _opened.remove(zip)!.archive.close();
+    }
+  }
 
   // alloc-cold: a path looked up once.
   /// The file at [rel], a loose file first, or null.

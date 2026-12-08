@@ -395,4 +395,48 @@ void main() {
     );
     expect(overlayGameFile('$dir/b', 'textures/U.png')!.readAsString(), 'u');
   });
+
+  test('a forgotten overlay closes an archive that was written again and '
+      'keeps one that stays', () {
+    final tmp = slashed(Directory.systemTemp.createTempSync('closed').path);
+    addTearDown(() => Directory(tmp).deleteSync(recursive: true));
+    for (final o in ['changed', 'kept']) {
+      File('$tmp/$o/textures/a.png')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('$o a');
+      packOverlay('$tmp/$o');
+    }
+    final changed = overlayGameFile('$tmp/changed', 'textures/a.png')!;
+    final kept = overlayGameFile('$tmp/kept', 'textures/a.png')!;
+    File('$tmp/changed/textures/b.png')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('changed b');
+    // The pack replaces the archive and forgets the overlay.
+    packOverlay('$tmp/changed');
+    PackedLayer.forget('$tmp/kept');
+    expect(
+      () => Archive.ofHandle(changed.path, changed.handle).count,
+      throwsA(isA<ArchiveException>()),
+    );
+    expect(kept.readAsString(), 'kept a');
+    expect(
+      overlayGameFile('$tmp/changed', 'textures/a.png')!.readAsString(),
+      'changed a',
+    );
+    if (Platform.isLinux) {
+      final open = [
+        for (final l in Directory('/proc/self/fd').listSync().whereType<Link>())
+          _target(l),
+      ];
+      expect(open, isNot(contains(endsWith('changed.zip (deleted)'))));
+    }
+  });
+}
+
+String _target(Link l) {
+  try {
+    return l.targetSync();
+  } on FileSystemException {
+    return '';
+  }
 }
