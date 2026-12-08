@@ -1164,7 +1164,10 @@ keeps none. Without it the session copies no frame, records no route, writes no 
 shadow. Its crash and its log lines still go to the console and to `MCSM_LOG_FILE`.
 
 Such a run writes `runs/<stamp>/route.jsonl` ([route](../formats/port/route.md)): per frame the dt, focus, cursor, keys,
-posted events, pad state and the host's changes and a header with the seed and the start with a store snapshot. A replay
+posted events, pad state and the host's changes and a header with the seed and the start with a store snapshot. The sim
+writes each line into the file within about a second and keeps only the lines that wait for the write; F5, F12 and a
+restart with this run's route read the file. A duster result whose words equal the last ones of its light and system
+is written without them. The frame gaps of the end report are counts per tenth of a millisecond. A replay
 reopens the header's store snapshot read-only; on another computer it looks for the same `saves/snapshots/<stamp>` under
 that computer's data folder (`localStorePath`). Without it the game boots on an empty store and the run's snapshots,
 which refer to the store's bundles, are not read ("no store bundle").
@@ -1478,6 +1481,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - A menu-started session without its record for diagnosis, beyond the tests and the measured pair: F5, F6, F7 and F12
   after the developer option is turned on in play, the frame graph and the tracer from that moment, a restart from the
   developer page into a session with the record, Windows and Linux.
+- The route written as it is recorded, beyond the tests and the measured pairs: F5, F12 and a restart with this run's
+  route in a running player that read the file back, a route whose duster results repeat recorded in play and replayed
+  with `--route`, issue replay and a snapshot shadow fed from such a route, Windows.
 - S1's timed prompt at a moment of the game itself (Ep102's Ellie's interior and Soren's courtyard enable them) and
   beside the exe. No S2 data enables timed prompts.
 - S1's empty inventory cells, which the exe draws from `ui_inventory_background`; the regained half heart at the quarter

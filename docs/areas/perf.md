@@ -321,6 +321,10 @@ What a scene had goes with it, on every isolate, as the exe lets a closed scene'
 - A real-time run's event log keeps its newest 20,000 lines on the sim and the UI's replica (`EventLog.window`). Its
   readers go by position, the run's `events.jsonl` has every line and the F1 panel's choice list keeps the choices
   offered and made (`EventLog.older`).
+- A run's route goes into `route.jsonl` as it is recorded (prismarine's `RouteRecorder.recordTo`): the sim holds the
+  lines of about a second, and F5, F12 and a restart read the file. A duster result with the words of the last one of
+  its light and system is recorded without them. The snapshot shadow drops the frames that it has played
+  (`RouteReader.forgetPlayed`). The end report's frame gaps are counts per tenth of a millisecond (`GapStats`).
 - Pose-store blocks idle in their pools for 600 frames are freed.
 - The decoded-audio cache (native) keeps what the last two scenes wanted, up to 256 MB in real time
   (`PRISMARINE_PCM_BUDGET=<MB>`; the cache's own default is 512 MB). Within a shown scene the mixer lets go of the
@@ -447,6 +451,24 @@ allocation fell after this run (above); its tail is not measured again.
   from 1,893 to 1,577 MB and the run folder from 0.8 MB a minute to none. The review's ring held about 316 MB of GPU
   memory. The frame times did not differ beyond the noise of the load (Rival Town's display ticks 8.4, 14.4 and 17.9 ms
   at p50, p90 and p99 against 8.4, 14.7 and 18.5). The GPU time of a frame is not measured in a release build.
+- A run's record grows by its route alone, which the run now writes into its file and does not keep ([player](player.md)
+  "Recordings and replays"). Pairs of release builds on the workstation's RTX under a headless GNOME Shell (2026-12-08,
+  main 492f33fd against the fix, each pair side by side at loads 15 to 30, `$MCSM_DATA/evidence/leak`), the anonymous
+  resident memory over the run after its warm-up, before against after: Ep201's Beacon Town free walk from the shipped
+  debug menu for 12 minutes, idle, from minute 7 2,518–2,526 MB against 2,501–2,508 with Enable Developer Options on and
+  2,386–2,452 against 2,441–2,476 with it off. Ep101's Town Fair for 10 minutes from minute 5 2,844–2,900 against
+  2,840–2,875 with the option on and 2,845–2,943 against 2,885–2,906 with it off. The main menu with its live backdrop
+  for 10 minutes from minute 3 1,936–1,977 MB against 2,099–2,122 with the option on and 1,962–2,000 against 2,041–2,068
+  with it off, where the old space's capacity sets the offset. The Dart old space after a collection stays at 818–822 MB
+  in Beacon Town and at 636–639 MB in the menu. The owner's Ep203 route (run 20261129-110812) replayed in real time for
+  30 minutes at its 3600 × 2070 screen, about 1,180 s of the game: from minute 10 3,455–3,830 MB against 3,453–3,856
+  with `--diagnostics=on` and 2,953–3,631 against 3,417–3,639 with it off, in steps at scene opens that the old space's
+  live part follows (1,160 to 1,540 MB). Two heap snapshots of a debug player 300 s of game time apart in Beacon Town
+  with the option on hold 1,042 and 1,047 MB, the difference JIT code and the sim's parsed clips. The route of such a
+  run grows by about 1.3 MB a minute (39 MB in 30 minutes of the Ep203 replay), all of it in the sim's heap before the
+  fix. On the Mac (main alone, 16 GB in swap, loads 12 to 65) the same cases stayed level after their warm-up as well:
+  Beacon Town with the option off at a footprint of 3,724–3,789 MB from minute 2 to 11 and the menu at 3,769–3,814 MB.
+  The frame times did not differ beyond the load's noise.
 - The owner's Ep205 route (run 20261122-122038) replayed whole on the Mac (2026-12-02, under a memory cap of 12 GB,
   "Overlays packed into archives"): the footprint's median 4.76–4.96 GB and its peak 7.26–7.84.
 - The same route on main 3fbdf85e's fixes (mcsm11, two runs, swap in use at every start; `$MCSM_DATA/evidence/memab`):
@@ -989,6 +1011,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   role views (one per frame role, small). The sim's caches of scenes read ahead and not opened (heads, props) are not
   given back.
 - A replay holds its whole route decoded (`InputReplay`, ~100 MB per hour of route); a live run does not.
+- The owner's growth on Windows with 0.3.0 (the main menu at 10.3 GB and 0.8 MB/s, free walk at 3 to 13 MB/s and frames
+  down to 16 fps) is not reproduced: the Mac and the workstation's Linux keep every case of "Memory" above level after
+  the warm-up on main already. Not measured: Windows itself, sessions of hours, an episode left for the main menu and
+  started again several times in one process, and a run whose Enlighten duster results change every frame.
 - Pipelines are one per shader pair and mesh (~2,700–4,200 after Ep203's first maze's release): keyed by vertex layout
   instead, far fewer would do.
 - On a 16 GB Mac in deep swap the cut and switch holds of a long session are paging, not loads: the owner's Ep205
