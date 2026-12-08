@@ -39,7 +39,7 @@ const balancedBytes = {
 /// the same conversion.
 const balanceBytes = {
   1: (male: 5200000000, female: 5200000000),
-  2: (male: 6200000000, female: 6200000000),
+  2: (male: 6600000000, female: 6600000000),
 };
 
 /// The bytes of [season]'s overlays before its balance and after it, with

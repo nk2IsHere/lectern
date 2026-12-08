@@ -27,11 +27,11 @@ const stepStart = {
 /// "Space and time estimates"]. The archives' step moves with its count.
 const balanceStepStart = {
   'reading': 0.0,
-  'placing': 0.31,
-  'archives': 0.52,
-  'checking': 0.65,
-  'packing': 0.76,
-  'records': 0.76,
+  'placing': 0.02,
+  'archives': 0.45,
+  'checking': 0.58,
+  'packing': 0.59,
+  'records': 0.59,
 };
 
 double stepEnd(ConvertStep s) =>

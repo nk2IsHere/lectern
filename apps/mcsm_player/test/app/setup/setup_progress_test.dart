@@ -66,7 +66,7 @@ void main() {
       final s = ownerFirst();
       expect(s.conversion.playable, [1]);
       final all = _info(s, 'all');
-      expect(all.value, '1 %');
+      expect(all.value, '2 %');
       expect(
         all.description,
         '1 of 13 episodes made for the male Jesse and 0 of 13 for the female '
@@ -99,8 +99,8 @@ void main() {
         spent: Duration.zero,
       );
       // One task makes every overlay one after the other and balances both
-      // seasons after them, 5 h 22 min.
-      expect(_info(first, 'left').value, 'About 5 h');
+      // seasons after them, 4 h 24 min.
+      expect(_info(first, 'left').value, 'About 4 h');
       expect(_info(first, 'left').description, startsWith('A first estimate'));
     });
 

@@ -127,7 +127,7 @@ void main() {
         'converted at the same time need up to 10 GB beside the converted '
         'game. More Parallel Tasks need more. The balance of a season, which '
         'makes the game smaller once its episodes are converted, needs up to '
-        '6 GB for a while.',
+        '7 GB for a while.',
       );
       expect(
         _row<UiSettingChoice>(rows, 'jobs').description,
@@ -177,7 +177,7 @@ void main() {
   group('Conversion', () {
     test('Season One ready, Season Two in progress', () {
       final rows = conversionRows(converting, _actions());
-      expect(_row<UiSettingInfo>(rows, 'all').value, '28 %');
+      expect(_row<UiSettingInfo>(rows, 'all').value, '34 %');
       expect(
         _row<UiSettingInfo>(rows, 'all').description,
         '8 of 13 episodes made for the male Jesse and 8 of 13 for the female '
