@@ -650,7 +650,9 @@ season's install of the same places without the options and without the checks.
   20,865; the update listed it as foreign, found 21,600 of its files nowhere and made it again (522 s), after which its
   view equals the fresh make's at all 44,657 paths. `mcsm game import` of the same Ep102 from P1 rebased it in 18 s to
   P1's view at every path. P1 whole into an empty folder took 218 s (12 GB) and into P2 rebased 15 overlays in 253 s,
-  each view the same as P1's, and `mcsm game check --files` found nothing damaged. A stop of an import while it wrote
+  each view the same as P1's, and `mcsm game check --files` found nothing damaged. A whole update of that folder then
+  balanced S1 from 18 GB to 12 GB in 933 s, its records cooked again included, and left each view as P1's but Ep105's
+  schedule, cooked again at this commit. A stop of an import while it wrote
   `ep105.next` left the foreign Ep105, the partial folder and every other overlay readable; the next import deleted the
   part and took it in. Headless plays of 30 s (`debug_run.dart --episode`) of rebuilt episodes gave the events of the
   same play of their source. An S2 Ep203 made on Linux at this commit, copied to a clone of the Mac's folder by hand
