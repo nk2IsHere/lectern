@@ -52,8 +52,8 @@ void main() {
       expect(d.optionOverlays(d.slice('adv_forestTreehouse')!), isEmpty);
       final female = options.last;
       expect(
-        (female.optional, female.madeByDefault, female.reuses, female.jesse),
-        (true, true, 'male', 'female'),
+        (female.optional, female.madeByDefault, female.reuses),
+        (true, true, 'male'),
       );
     });
 
@@ -134,8 +134,11 @@ void main() {
   option: es
   label: Spanish voices
   optional: true
-  language: es
   overlay: '{slice}_es'
+- choice: voice
+  option: es
+  season: s1
+  sets: ['Spanish{number}']
 ''',
       });
       final d = Declarations.fromFolders([base, m]);
@@ -182,8 +185,6 @@ void main() {
   key: '00'
   engine: GameApp.exe
   base: ep301
-  new_game_player_choice: 4
-  jesse_looks: 3
   menu_text_script: Menu.lua
 ''',
         'slices.yml': '''

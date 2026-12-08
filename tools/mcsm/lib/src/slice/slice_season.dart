@@ -13,14 +13,6 @@ class SliceSeason {
   /// SM5 shaders, one on GameApp.exe with our look's.
   final bool shaders;
 
-  /// The resource sets PlayerChoice.lua enables for male Jesse in the
-  /// episode numbered [number] (its config prop's `Episode - Number`).
-  List<String> jesseMaleSets(int? number) => _season.jesseMaleSetsOf(number);
-
-  /// The shipped choice logs' names before the episode digit,
-  /// `<prefix><digit><A|B>`; null when the season's are unknown.
-  String? get choiceLogPrefix => _season.choiceLogs;
-
   /// Files the season loads by a name no string constant holds, walked as
   /// extra roots when the boot has them.
   List<String> extraRoots() =>

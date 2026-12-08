@@ -62,14 +62,11 @@ extension _SliceRecords on SliceRun {
     final season = SliceSeason.of(inst.profile);
     final stores = [
       if (epNumber != null)
-        ...switch (season.choiceLogPrefix) {
-          null => const <String>[],
-          final prefix => generatedChoiceLogs(
-            epNumber,
-            resolve,
-            prefix: prefix,
-          ),
-        },
+        ...generatedChoiceLogs(
+          epNumber,
+          resolve,
+          episodes: gameDeclarations().episodesOf(inst.profile.season),
+        ),
       // The previous season's outcomes a new game imports (S2's save file
       // creator); only an episode slice starts new games.
       if (ep != null)

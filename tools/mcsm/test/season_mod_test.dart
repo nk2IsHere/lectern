@@ -31,10 +31,7 @@ void main() {
   key: '${hex(baseProfile('s1').key)}'
   engine: GameApp.exe
   base: ep301
-  new_game_player_choice: 4
-  jesse_looks: 3
   menu_text_script: Menu.lua
-  jesse_male_sets: [StoryMale, 'StoryMale{number}']
 ''');
     File('$mod/slices.yml').writeAsStringSync('''
 - name: ep301
@@ -77,7 +74,6 @@ void main() {
     final inst = openInstallOf('${dir.path}/game', null);
     expect(inst.profile.season, 's3');
     expect(MetaTypeRegistry.of(inst.profile), same(MetaTypeRegistry.s1));
-    expect(SliceSeason.of(story).jesseMaleSets(1), ['StoryMale', 'StoryMale1']);
     expect(SliceSeason.of(story).shaders, isFalse);
   });
 

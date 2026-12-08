@@ -39,12 +39,7 @@ Future<List<String>> writeSetupUi(
   final tmp = Directory('$out.making');
   if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   final reg = MetaTypeRegistry.of(inst.profile);
-  final vfs = episodeProfile(
-    inst,
-    'Menu',
-    jesse: JesseVoice.male,
-    registry: reg,
-  ).mount(inst);
+  final vfs = episodeProfile(inst, 'Menu', registry: reg).mount(inst);
   final missing = <String>[];
   void write(String rel, List<int> bytes) => File('${tmp.path}/$rel')
     ..parent.createSync(recursive: true)

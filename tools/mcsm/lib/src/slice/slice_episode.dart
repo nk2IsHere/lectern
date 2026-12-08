@@ -133,9 +133,9 @@ EpisodeScenes? episodeScenes(
 
 /// An episode slice's directory name, the name of its overlay in the game
 /// folder: the declared episode slice of the set [set], such as `ep101` for
-/// `Minecraft101`, else the set's name, then for a [jesse] that is not the
-/// default the overlay of the option that makes it, such as `ep101_female`.
-String episodeSliceName(String set, {String jesse = 'male'}) {
+/// `Minecraft101`, else the set's name, then for an option of [options] the
+/// option's overlay, such as `ep101_female`.
+String episodeSliceName(String set, {Set<String> options = const {}}) {
   final d = gameDeclarations();
   final slice = d.slices
       .where(
@@ -147,7 +147,7 @@ String episodeSliceName(String set, {String jesse = 'male'}) {
       .where(
         (o) =>
             !o.isDefault &&
-            o.jesse == jesse &&
+            options.contains(o.option) &&
             (slice == null || slice.choices.contains(o.choice)),
       )
       .firstOrNull;

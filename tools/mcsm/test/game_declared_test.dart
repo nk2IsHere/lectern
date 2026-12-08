@@ -69,11 +69,11 @@ void main() {
     expect(lines(GameSlices(d).slices), lines(_before));
   });
 
-  test("each episode's female Jesse is its slice with --jesse=female", () {
+  test("each episode's female Jesse is its slice with --option=female", () {
     expect(lines(GameSlices(d).options), [
       for (final s in _before)
         if (s.args.first.startsWith('--episode='))
-          '${s.season} ${s.name}_female ${[...s.args, '--jesse=female'].join(' ')}',
+          '${s.season} ${s.name}_female ${[...s.args, '--option=female'].join(' ')}',
     ]);
   });
 
@@ -92,7 +92,7 @@ void main() {
   test('an overlay of any purpose leads to its slice', () {
     final play = GameSlices(d, purposes: {SlicePurpose.play});
     expect(play.ofOverlay('adv_orderHallTreasureRoom201')?.season, 's2');
-    expect(play.ofOverlay('ep203_female')?.args.last, '--jesse=female');
+    expect(play.ofOverlay('ep203_female')?.args.last, '--option=female');
     expect(play.optionOf('ep203_female'), 'ep203');
     expect(play.optionOf('ep203'), isNull);
     expect(play.reusedBy('ep203_female'), 'ep203');

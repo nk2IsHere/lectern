@@ -220,7 +220,7 @@ void main() {
     expect(calls.single.skip(2).take(3), [
       '--episode=Mep1',
       '--views',
-      '--jesse=female',
+      '--option=female',
     ]);
     expect(overlayFormat(overlayMetadata('$game/ep1_female')), 1);
   });
@@ -282,7 +282,7 @@ GameSlice? _ep1(String name) => switch (name) {
   'ep1_female' => (
     season: 's1',
     name: 'ep1_female',
-    args: ['--episode=Mep1', '--views', '--jesse=female'],
+    args: ['--episode=Mep1', '--views', '--option=female'],
   ),
   _ => null,
 };

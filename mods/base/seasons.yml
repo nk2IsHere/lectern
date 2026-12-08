@@ -16,22 +16,10 @@
   engine: GameApp.exe
   # The slice that the season is made from, which makes the season playable.
   base: ep101
-  # Menu_StartEpisode's "Begin Episode" value before the episode digit [SRC Menu_Main.lua].
-  begin_episode_prefix: Minecraft10
-  # The save slot's Player Choice of a new game with the default male Jesse, male 1 after three female looks
-  # [SRC PlayerChoice.lua].
-  new_game_player_choice: 4
-  # The looks of each Jesse that the character select offers, the female Jesse's first [SRC PlayerChoice.lua,
-  # Menu_CharacterSelect.lua].
-  jesse_looks: 3
   # The script whose Menu_Text gives a menu node's text.
   menu_text_script: Menu.lua
   # The season keeps the player's shared store, saves/default.
   shared_store: true
-  # The sets that PlayerChoice.lua enables for the male Jesse, {number} the episode's "Episode - Number".
-  jesse_male_sets: [JesseMale, 'JesseMale{number}', 'JesseMaleChores{number}']
-  # The shipped choice logs' names before the episode digit [SRC ChoiceStats.lua].
-  choice_logs: generatedLog10
 - id: s2
   label: Season Two
   title: 'Minecraft: Story Mode - Season Two'
@@ -44,17 +32,10 @@
   base: ep201
   # The season whose playthroughs a new game of this season's first episode continues.
   follows: s1
-  # Male 1 after six female looks, choice > kChoicesPerGender being male [SRC PlayerChoice.lua].
-  new_game_player_choice: 7
-  jesse_looks: 6
-  # The previous season's outcome that Start Now copies, exampleGameSave39.estore [SRC Menu_SaveFileCreator.lua].
-  new_game_save: 39
+  # The previous season's outcome that a new game's slot starts from: the event store of a finished Season One
+  # playthrough that the save file creator's Start Now copies [SRC Menu_SaveFileCreator.lua].
+  new_game_save: exampleGameSave39.estore
   menu_text_script: MenuUtils.lua
-  # PlayerChoice_Set also enables JesseMaleChores{number}, which S2 registers no set for, and the exe's reconfigure
-  # skips it.
-  jesse_male_sets: [JesseMale, 'JesseMale{number}']
-  # [SRC SaveLoad.lua]
-  choice_logs: generatedLog20
   # The files that the season loads by a name that no string constant holds. Minecraft2.exe loads the first two by
   # fixed names, beside its DlgSystemSettings and LanguageLookupMap classes. PlayerChoice_SetAllTextures sets Jesse's
   # materials for the look's suffix A to F, PlayerChoice_SetArmor his clothes for each kJesseOutfits entry and the iron

@@ -70,9 +70,6 @@ class GameSeason {
     : name = s.id,
       exe = GameExe.of(s.engine),
       firstEpisodeSet = d.episodesOf(s.id).firstOrNull?.episode,
-      beginEpisodePrefix = s.beginEpisodePrefix,
-      newGamePlayerChoice = s.newGamePlayerChoice.toDouble(),
-      jesseLooks = s.jesseLooks,
       newGameSave = s.newGameSave,
       menuTextScript = s.menuTextScript,
       sharedStore = s.sharedStore;
@@ -92,23 +89,11 @@ class GameSeason {
   /// The episode set a slice without one boots: the season's first episode.
   final String? firstEpisodeSet;
 
-  /// Menu_StartEpisode's "Begin Episode" event value before the episode
-  /// digit (S1 Menu_Main.lua: `"Minecraft10" .. n`).
-  final String? beginEpisodePrefix;
-
-  /// The save slot's "Player Choice" the menu leaves for a new game with
-  /// the default male Jesse (PlayerChoice.lua).
-  final double newGamePlayerChoice;
-
-  /// The looks of each Jesse the character select offers. Player Choice 1
-  /// to [jesseLooks] are the female Jesse's, the next as many the male's
-  /// [SRC PlayerChoice.lua, Menu_CharacterSelect.lua of both seasons].
-  final int jesseLooks;
-
-  /// The previous season's outcome a new game's slot starts from, the
-  /// `exampleGameSave<n>.estore` that S2's save file creator copies; null
-  /// where a new game reads the season's own logs ([beginEpisodePrefix]).
-  final int? newGameSave;
+  /// The previous season's outcome that a new game's slot starts from, an
+  /// event store of the install that S2's save file creator copies
+  /// (`exampleGameSave39.estore`, Start Now, Menu_SaveFileCreator.lua);
+  /// null where a new game reads the season's own choice logs.
+  final String? newGameSave;
 
   /// The menu script whose `Menu_Text` gives a menu node's text.
   final String menuTextScript;

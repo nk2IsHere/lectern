@@ -1,25 +1,24 @@
 // The shipped choice logs an episode's Lua can read (docs/formats/
 // metastream-and-files.md "Event stores"; lua-and-resdesc.md "Episode
 // boot"): ChoiceStats.lua's processExpressions reads, for every episode the
-// slot skipped, `"generatedLog10" .. v .. "A"` (Generated Choices ID 1) or
-// `.. "B"` (ID 2), and Menu_EpisodeSelect_GenerateChoices(n) marks only the
-// episodes before n as skipped. So episode n's slice carries
-// generatedLog10<1..n-1><A|B>.estore and the pages each store names.
+// slot skipped, its log of Set A (Generated Choices ID 1) or Set B (ID 2),
+// and Menu_EpisodeSelect_GenerateChoices(n) marks only the episodes before
+// n as skipped. So episode n's slice carries the declared choice logs of
+// its season's episodes before it and the pages each store names.
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
-import 'slice_season.dart' show SliceSeason;
-
-/// The `.estore` names of the logs episode [number] (101, 102, …) can read,
-/// resolved in the boot by [resolve] (a name in any case → its file name).
-/// [prefix] is the season's log name before the episode digit
-/// ([SliceSeason.choiceLogPrefix]).
+/// The `.estore` names of the logs that episode [number] of its season
+/// (its `Episode - Number`, such as 103) can read: the declared choice logs
+/// of the season's [episodes] before it, resolved in the boot by [resolve]
+/// (a name in any case to its file name).
 List<String> generatedChoiceLogs(
   int number,
   String? Function(String name) resolve, {
-  String prefix = 'generatedLog10',
+  required List<DeclaredSlice> episodes,
 }) => [
-  for (var i = 1; i < number % 100; i++)
-    for (final s in const ['A', 'B']) ?resolve('$prefix$i$s.estore'),
+  for (final e in episodes.take(number % 100 - 1))
+    for (final n in expandNamePatterns(e.choiceLogs)) ?resolve(n),
 ];
 
 /// The page files (`.epage`) an `EventStorage` root names, by [nameOf].

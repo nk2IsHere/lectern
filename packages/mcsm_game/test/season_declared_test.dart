@@ -44,15 +44,31 @@ void main() {
       );
       expect(g.firstEpisodeSet, d.episodesOf(s.id).first.episode);
       expect(
-        (g.beginEpisodePrefix, g.newGamePlayerChoice, g.jesseLooks),
-        (s.beginEpisodePrefix, s.newGamePlayerChoice.toDouble(), s.jesseLooks),
-      );
-      expect(
         (g.newGameSave, g.menuTextScript, g.sharedStore),
         (s.newGameSave, s.menuTextScript, s.sharedStore),
       );
     });
   }
+
+  test('the Jesse choice gives the looks and the new game of 0.3', () {
+    // The values that GameSeason and SliceSeason held: S1's three looks of
+    // each Jesse and male 1 as 4, S2's six and 7; the male Jesse's sets.
+    for (final (season, looks, newGame, male) in [
+      ('s1', 3, 4, ['JesseMale', 'JesseMale103', 'JesseMaleChores103']),
+      ('s2', 6, 7, ['JesseMale', 'JesseMale103']),
+    ]) {
+      final m = d.effectOf('jesse', 'male', season)!;
+      final f = d.effectOf('jesse', 'female', season)!;
+      expect(f.values, [for (var i = 1; i <= looks; i++) i]);
+      expect(m.values, [for (var i = looks + 1; i <= 2 * looks; i++) i]);
+      expect((m.property, f.property), ('Player Choice', 'Player Choice'));
+      expect((m.newGame, f.newGame), (newGame, null));
+      expect(m.setsOf(103), male);
+      expect(m.setsOf(null), ['JesseMale']);
+      expect(f.sets, isEmpty);
+    }
+    expect(GameSeason.byName('s2').newGameSave, 'exampleGameSave39.estore');
+  });
 
   test('the treehouse\'s start is the prologue\'s exit state', () {
     final tree = d.slice('adv_forestTreehouse')!;
@@ -86,8 +102,6 @@ void main() {
   key: '00'
   engine: Minecraft2.exe
   base: ep301
-  new_game_player_choice: 7
-  jesse_looks: 6
   menu_text_script: MenuUtils.lua
 ''');
     File('${mod.path}/slices.yml').writeAsStringSync('''

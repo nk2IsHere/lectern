@@ -21,6 +21,7 @@ final class Declarations {
     this.builds,
     this.slices,
     this.options,
+    this.effects,
     this.starts,
     this.estimates,
   );
@@ -33,6 +34,9 @@ final class Declarations {
 
   /// The options of every choice, the options of one choice in their order.
   final List<DeclaredOption> options;
+
+  /// What each option does in each season.
+  final List<DeclaredEffect> effects;
   final List<DeclaredStart> starts;
   final List<DeclaredEstimate> estimates;
 
@@ -115,6 +119,26 @@ final class Declarations {
         }
       }
     }
+    // An option's record gives its label and its place in the menus, a
+    // season's record of it what it does in that season.
+    const ofSeason = {'sets', 'property', 'values', 'new_game'};
+    for (final r in merged['variants.yml']!) {
+      final seasonal = r.fields['season'] != null;
+      final what = declarationSubjects['variants.yml']!.describe(r.fields);
+      if (!seasonal && r.fields['label'] == null) {
+        problems.add('${r.path}: $what has no label.');
+      }
+      for (final k in r.fields.keys) {
+        if (seasonal != ofSeason.contains(k) &&
+            !const {'choice', 'option', 'season'}.contains(k)) {
+          problems.add(
+            '${r.path}: $what has $k, which '
+            '${seasonal ? 'the option\'s record without a season' : 'a record with a season'} '
+            'gives.',
+          );
+        }
+      }
+    }
     if (problems.isNotEmpty) {
       throw DeclarationError([...problems, ...references]);
     }
@@ -126,7 +150,14 @@ final class Declarations {
       [for (final m in of('seasons.yml')) DeclaredSeason.of(m)],
       [for (final m in of('builds.yml')) DeclaredBuild.of(m)],
       [for (final m in of('slices.yml')) DeclaredSlice.of(m)],
-      [for (final m in of('variants.yml')) DeclaredOption.of(m)],
+      [
+        for (final m in of('variants.yml'))
+          if (m['season'] == null) DeclaredOption.of(m),
+      ],
+      [
+        for (final m in of('variants.yml'))
+          if (m['season'] != null) DeclaredEffect.of(m),
+      ],
       [for (final m in of('starts.yml')) DeclaredStart.of(m)],
       [for (final m in of('estimates.yml')) DeclaredEstimate.of(m)],
     );
@@ -215,6 +246,18 @@ final class Declarations {
     for (final s in slicesOf(season))
       if (s.isEpisode) s,
   ];
+
+  /// What the option [option] of [choice] does in [season], or null.
+  DeclaredEffect? effectOf(String choice, String option, String season) =>
+      effects
+          .where(
+            (e) =>
+                e.choice == choice && e.option == option && e.season == season,
+          )
+          .firstOrNull;
+
+  /// The choices in the order of their first option.
+  List<String> get choices => {for (final o in options) o.choice}.toList();
 
   /// The traced builds of [season].
   List<DeclaredBuild> buildsOf(String season) => [

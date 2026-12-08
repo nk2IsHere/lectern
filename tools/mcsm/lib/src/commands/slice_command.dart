@@ -1,6 +1,5 @@
 import 'package:args/command_runner.dart';
 
-import '../slice/episode_profile.dart';
 import '../slice/slice_job.dart';
 import '../util.dart';
 import 'info_command.dart';
@@ -53,11 +52,12 @@ class SliceCommand extends Command<int> {
             "Keep S2's translated programs of the slice in <dir>/<slice>/shaders/programs/ for the differential test "
             "against the app's effects; the slice itself keeps only their keys. Default: they are dropped.",
       )
-      ..addOption(
-        'jesse',
-        allowed: ['male', 'female'],
-        defaultsTo: 'male',
-        help: "Jesse's voice (PlayerChoice): male enables the JesseMale sets.",
+      ..addMultiOption(
+        'option',
+        help:
+            'An option of a declared choice that the slice takes in place of '
+            "the choice's default, such as female for the female Jesse. The "
+            "slice enables the option's sets (variants.yml).",
       )
       ..addOption(
         'into',
@@ -130,7 +130,7 @@ class SliceCommand extends Command<int> {
       outRoot: root,
       language: argResults!['language'] as String,
       episodeSet: episode,
-      jesse: JesseVoice.values.byName(argResults!['jesse'] as String),
+      options: {...argResults!['option'] as List<String>},
       onlyEnlighten: argResults!['only'] == 'enlighten',
       onlyTextures: argResults!['only'] == 'textures',
       onlyLogic: argResults!['only'] == 'logic',

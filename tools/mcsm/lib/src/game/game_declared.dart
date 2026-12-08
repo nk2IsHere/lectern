@@ -8,18 +8,14 @@ import 'game_update.dart';
 
 /// The arguments of `mcsm slice` after the install that make [slice], or
 /// its overlay of [option] when that option is not the default: the scene,
-/// the episode set, the added scenes and the views, then the option's
-/// Jesse and language.
+/// the episode set, the added scenes and the views, then the option.
 List<String> sliceArguments(DeclaredSlice slice, [DeclaredOption? option]) => [
   if (slice.scene case final s?) '$s.scene',
   if (slice.episode case final e?) '--episode=$e',
   if (slice.withScenes.isNotEmpty)
     '--add-scenes=${[for (final n in slice.withScenes) '$n.scene'].join(',')}',
   '--views',
-  if (option != null && !option.isDefault) ...[
-    if (option.jesse case final j?) '--jesse=$j',
-    if (option.language case final l?) '--language=$l',
-  ],
+  if (option != null && !option.isDefault) '--option=${option.option}',
 ];
 
 /// The purposes that the tool makes by default: the play slices from a

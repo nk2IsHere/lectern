@@ -77,7 +77,7 @@ Future<SliceResult> runSlice({
   required String outRoot,
   String language = 'english',
   String? episodeSet,
-  JesseVoice jesse = JesseVoice.male,
+  Set<String> options = const {},
   List<String> addedScenes = const [],
   bool views = false,
   GameProfile? season,
@@ -98,7 +98,7 @@ Future<SliceResult> runSlice({
   outRoot: outRoot,
   language: language,
   episodeSet: episodeSet,
-  jesse: jesse,
+  options: options,
   addedScenes: addedScenes,
   views: views,
   season: season,
@@ -124,7 +124,7 @@ class SliceRun {
     required this.outRoot,
     this.language = 'english',
     this.episodeSet,
-    this.jesse = JesseVoice.male,
+    this.options = const {},
     this.addedScenes = const [],
     this.views = false,
     this.season,
@@ -147,7 +147,7 @@ class SliceRun {
          if (addedScenes.isNotEmpty) '--add-scenes=${addedScenes.join(',')}',
          if (language != 'english') '--language=$language',
          if (views) '--views',
-         if (jesse != JesseVoice.male) '--jesse=${jesse.name}',
+         for (final o in options) '--option=$o',
        ];
   final String installDir;
 
@@ -158,7 +158,10 @@ class SliceRun {
   final String outRoot;
   final String language;
   final String? episodeSet;
-  final JesseVoice jesse;
+
+  /// The options of the declared choices that the slice takes in place of
+  /// their defaults.
+  final Set<String> options;
   List<String> addedScenes;
 
   /// Each script chunk also gets its decompiled view (`--views`).
@@ -473,7 +476,7 @@ class SliceRun {
     final episode = episodeSet ?? inferEpisodeSet(inst, scene!);
     final profile = episode == null
         ? null
-        : episodeProfile(inst, episode, jesse: jesse, registry: reg);
+        : episodeProfile(inst, episode, options: options, registry: reg);
     final vfs = profile?.mount(inst) ?? GameVfs.mount(inst, tolerant: true);
     final fileNames = [for (final c in vfs.allCopies()) c.first.name];
     final syms = MapSymbolNames(fileNames);
@@ -536,7 +539,7 @@ class SliceRun {
       for (final m in missingScenes)
         'scene $m of the location map is not in the $episode boot',
       if (profile == null)
-        'no episode set holds $main: the global mount is used and --jesse is not applied',
+        'no episode set holds $main: the global mount is used and --option is not applied',
     ];
     List<String> exeNames;
     Uint8List? exeBytes;
@@ -552,7 +555,7 @@ class SliceRun {
     // The main menu the episode ends in loads from the Menu project's boot.
     final menu = profile == null || scene != null
         ? null
-        : menuFiles(inst, profile, jesse, syms, language);
+        : menuFiles(inst, profile, options, syms, language);
     final input = VfsSliceInput(vfs, syms, gated: menu, registry: reg);
     this.inst = inst;
     this.reg = reg;
@@ -675,7 +678,7 @@ class SliceRun {
     }.toList()..sort();
     final sliceName = ep == null
         ? _stem(main)
-        : episodeSliceName(episode!, jesse: jesse.name);
+        : episodeSliceName(episode!, options: options);
     final dir = '$outRoot/slices/${safeFileName(sliceName)}';
     this.luaCallbacks = luaCallbacks;
     this.meshFamilies = meshFamilies;

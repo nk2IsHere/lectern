@@ -1,18 +1,32 @@
 import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:telltale/telltale.dart';
 
-import 'slice_season.dart';
-
-/// Jesse's voice, chosen at character select (PlayerChoice.lua): choices 1–3 are
-/// female (the base data), 4–6 male (sticky localization sets over the episode).
-enum JesseVoice { male, female }
+/// The option of each declared choice that a slice takes, by choice: the
+/// option of [chosen] by its id, else the choice's default.
+Map<String, String> sliceOptionsOf(Set<String> chosen) {
+  final d = gameDeclarations();
+  return {
+    for (final c in d.choices)
+      c: d
+          .optionsOf(c)
+          .firstWhere(
+            (o) => chosen.contains(o.option),
+            orElse: () => d.defaultOf(c),
+          )
+          .option,
+  };
+}
 
 /// The resource sets the game enables when it boots one episode
 /// (docs/formats/lua-and-resdesc.md "Episode boot"). Constant sets are always on.
 class EpisodeProfile {
-  EpisodeProfile(this.episodeSet, this.jesse, this.enabledSets);
+  EpisodeProfile(this.episodeSet, this.options, this.enabledSets);
   final String episodeSet;
-  final JesseVoice jesse;
+
+  /// The option of each declared choice that the slice takes, by choice,
+  /// such as `{jesse: male}`.
+  final Map<String, String> options;
 
   /// The non-constant sets that are on.
   final Set<String> enabledSets;
@@ -27,7 +41,7 @@ class EpisodeProfile {
 
   Map<String, Object?> toJson() => {
     'episodeSet': episodeSet,
-    'jesse': jesse.name,
+    'options': options,
     'enabledSets': [...enabledSets]..sort(),
   };
 }
@@ -104,9 +118,11 @@ int? _number(PropChain chain, MetaPropertySet config, String episodeSet) {
 /// What SubProject.lua and PlayerChoice.lua enable for [episodeSet]:
 /// - the episode set;
 /// - its config prop's `SubProject - Resource Sets`, through the prop chain;
-/// - for male Jesse, the season's voice sets ([SliceSeason.jesseMaleSets];
-///   S1: `JesseMale`, `JesseMale<n>` and `JesseMaleChores<n>`, where `<n>` is
-///   the config prop's `Episode - Number`).
+/// - the sets of the option of each declared choice that the slice takes in
+///   the season ([sliceOptionsOf] of [options], the effects of
+///   `variants.yml`), such as the male Jesse's `JesseMale`, `JesseMale<n>`
+///   and `JesseMaleChores<n>` in S1, where `<n>` is the config prop's
+///   `Episode - Number`.
 ///
 /// Sets are named by `setName`: enabling one also applies the patch descriptions
 /// that join it (docs/formats/lua-and-resdesc.md "Episode boot"). Every name must
@@ -114,7 +130,7 @@ int? _number(PropChain chain, MetaPropertySet config, String episodeSet) {
 EpisodeProfile episodeProfile(
   GameInstall install,
   String episodeSet, {
-  required JesseVoice jesse,
+  Set<String> options = const {},
   required MetaTypeRegistry registry,
 }) {
   final c = _config(install, episodeSet, registry);
@@ -145,14 +161,17 @@ EpisodeProfile episodeProfile(
     known(n, 'config resource set');
     out.add(n);
   }
-  if (jesse == JesseVoice.male) {
-    final n = _number(c.chain, c.config, episodeSet);
-    for (final s in SliceSeason.of(install.profile).jesseMaleSets(n)) {
-      known(s, 'Jesse voice set');
+  final taken = sliceOptionsOf(options);
+  final d = gameDeclarations();
+  final n = _number(c.chain, c.config, episodeSet);
+  for (final MapEntry(key: choice, value: option) in taken.entries) {
+    final effect = d.effectOf(choice, option, install.profile.season);
+    for (final s in effect?.setsOf(n) ?? const <String>[]) {
+      known(s, 'the set of option $option of $choice');
       out.add(s);
     }
   }
-  return EpisodeProfile(episodeSet, jesse, out);
+  return EpisodeProfile(episodeSet, taken, out);
 }
 
 /// The episode [sceneFile] belongs to: the unique bootable set whose name ends in

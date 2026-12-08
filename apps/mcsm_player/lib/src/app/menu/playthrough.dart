@@ -47,7 +47,7 @@ Future<MenuStart?> nextSeasonStart(
   if (!(read.finished[slot]?.contains(last.number) ?? false)) return null;
   final jesse = read.jesse[slot] == null
       ? null
-      : seasonTwoJesse(read.jesse[slot]!);
+      : carriedJesse(read.jesse[slot]!, from: 1, to: 2);
   return (
     entry: jesse == null ? first : first.withJesse(jesseVoice(2, jesse)),
     start: {

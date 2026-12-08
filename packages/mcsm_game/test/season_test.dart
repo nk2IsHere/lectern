@@ -7,7 +7,6 @@ void main() {
     expect(GameSeason.byName('s1'), same(GameSeason.all.first));
     expect(GameSeason.byName('s1').luaProfile, LuaProfile.gameApp);
     expect(GameSeason.byName('s1').firstEpisodeSet, 'Minecraft101');
-    expect(GameSeason.byName('s1').beginEpisodePrefix, 'Minecraft10');
     expect(() => GameSeason.byName('s9'), throwsArgumentError);
   });
 
@@ -18,18 +17,20 @@ void main() {
     expect(GameSeason.byName('s2').sharedStore, isFalse);
   });
 
-  test('S2 has its Lua profile and new game, and refuses what is not traced '
-      'yet', () {
+  test('S2 has its Lua profile and new game, and S1 refuses the new game '
+      'save that it lacks', () {
     final s2 = GameSeason.byName('s2');
     expect(
       s2.need(s2.luaProfile, 'the Lua exe profile'),
       LuaProfile.minecraft2,
     );
     expect(s2.firstEpisodeSet, 'Minecraft201');
-    expect(s2.newGameSave, 39);
+    expect(s2.newGameSave, 'exampleGameSave39.estore');
     expect(GameSeason.byName('s1').newGameSave, isNull);
     expect(
-      () => s2.need(s2.beginEpisodePrefix, 'the "Begin Episode" event name'),
+      () => GameSeason.byName(
+        's1',
+      ).need(GameSeason.byName('s1').newGameSave, 'the new game save'),
       throwsUnsupportedError,
     );
   });

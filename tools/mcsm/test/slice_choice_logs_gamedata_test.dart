@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:mcsm_tool/src/slice/episode_profile.dart';
 import 'package:mcsm_tool/src/slice/slice_choice_logs.dart';
 import 'package:mcsm_tool/src/slice/slice_job.dart' show VfsSliceInput;
@@ -23,7 +24,6 @@ void main() {
     final profile = episodeProfile(
       inst,
       'Minecraft102',
-      jesse: JesseVoice.male,
       registry: MetaTypeRegistry.s1,
     );
     final vfs = profile.mount(inst);
@@ -37,10 +37,18 @@ void main() {
     final logs = generatedChoiceLogs(
       number!,
       (n) => vfs.resolve(n) == null ? null : syms.nameOf(crc64OfName(n)),
+      episodes: gameDeclarations().episodesOf('s1'),
     );
     expect(logs, ['generatedLog101A.estore', 'generatedLog101B.estore']);
     // Ep101 has no earlier episode to read.
-    expect(generatedChoiceLogs(101, (n) => n), isEmpty);
+    expect(
+      generatedChoiceLogs(
+        101,
+        (n) => n,
+        episodes: gameDeclarations().episodesOf('s1'),
+      ),
+      isEmpty,
+    );
 
     // "Episode 101 - Chose Ellie" (persistent.prop) is this node's GUID.
     final ellie = crc64OfName('{A19E45F5-FEDB-4F8C-9F2C-0E9F37D726BC}');

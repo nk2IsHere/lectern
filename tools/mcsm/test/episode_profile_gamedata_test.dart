@@ -28,7 +28,6 @@ void main() {
       final male = episodeProfile(
         inst,
         'Minecraft101',
-        jesse: JesseVoice.male,
         registry: MetaTypeRegistry.s1,
       );
       // In the scripts' enable order: it breaks equal-priority ties.

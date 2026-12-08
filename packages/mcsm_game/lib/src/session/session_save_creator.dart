@@ -23,6 +23,10 @@ extension GameSessionSaveCreator on GameSession {
     }
     final n = episodeNumber(episodeSet);
     final startNow = season.need(season.newGameSave, 'the new game save');
+    // The creator logs the number of the save that it copies.
+    final startNumber = int.parse(
+      RegExp(r'(\d+)\.estore$').firstMatch(startNow)![1]!,
+    );
     final m = RegExp(
       r'^(startnow|save|\d+)?([ab])?$',
     ).firstMatch(choices.toLowerCase());
@@ -33,8 +37,12 @@ extension GameSessionSaveCreator on GameSession {
       'b' => 2,
       _ => 0,
     };
-    final number = picked ?? startNow;
-    final save = 'exampleGameSave${number.toString().padLeft(2, '0')}.estore';
+    final number = picked ?? startNumber;
+    // A pick of the creator's list is its `exampleGameSave%02d`
+    // (Menu_SaveFileCreator.lua).
+    final save = picked == null
+        ? startNow
+        : 'exampleGameSave${picked.toString().padLeft(2, '0')}.estore';
     _init(system: true, engine: true, loaded: false);
     _titleContentUpdate();
     final r = lua.sm.doString('''
@@ -174,8 +182,7 @@ extension GameSessionSaveCreator on GameSession {
   /// Order Hall Treasure Room: the slot's "Previous Game Data Begin" is
   /// exampleGameSave39.estore, "Episode 103 - Chose Magnus" true]
   void _debugPreviousSeasonSave() {
-    final number = season.need(season.newGameSave, 'the new game save');
-    final save = 'exampleGameSave${number.toString().padLeft(2, '0')}.estore';
+    final save = season.need(season.newGameSave, 'the new game save');
     lua.sm.doString('''
       require("SaveFileImporter.lua")
       if not SaveFileImporter_SlotContainsPreviousGameData(SaveLoad_GetSlot()) then

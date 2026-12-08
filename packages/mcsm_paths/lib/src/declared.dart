@@ -15,14 +15,9 @@ final class DeclaredSeason {
       engine = m['engine']! as String,
       base = m['base']! as String,
       follows = m['follows'] as String?,
-      beginEpisodePrefix = m['begin_episode_prefix'] as String?,
-      newGamePlayerChoice = m['new_game_player_choice']! as int,
-      jesseLooks = m['jesse_looks']! as int,
-      newGameSave = m['new_game_save'] as int?,
+      newGameSave = m['new_game_save'] as String?,
       menuTextScript = m['menu_text_script']! as String,
       sharedStore = m['shared_store'] as bool? ?? false,
-      jesseMaleSets = _texts(m['jesse_male_sets']),
-      choiceLogs = m['choice_logs'] as String?,
       extraRoots = _texts(m['extra_roots']),
       previousGameSaves = _texts(m['previous_game_saves']);
 
@@ -50,25 +45,15 @@ final class DeclaredSeason {
 
   /// The season whose playthroughs a new game of this season continues.
   final String? follows;
-  final String? beginEpisodePrefix;
-  final int newGamePlayerChoice, jesseLooks;
-  final int? newGameSave;
+
+  /// The previous season's outcome that a new game's slot starts from, an
+  /// event store of the install, such as `exampleGameSave39.estore`.
+  final String? newGameSave;
   final String menuTextScript;
   final bool sharedStore;
 
-  /// Name patterns: `{number}` is the episode's number.
-  final List<String> jesseMaleSets;
-  final String? choiceLogs;
-
   /// Name patterns ([expandNamePattern]).
   final List<String> extraRoots, previousGameSaves;
-
-  /// The sets of [jesseMaleSets] for the episode numbered [number], those
-  /// with the number left out when it is null.
-  List<String> jesseMaleSetsOf(int? number) => expandNamePatterns(
-    jesseMaleSets,
-    values: {if (number != null) 'number': '$number'},
-  );
 }
 
 /// A build of a season's exe that the slicer is traced on (`builds.yml`).
@@ -100,7 +85,8 @@ final class DeclaredSlice {
       withScenes = _texts(m['with_scenes']),
       choices = _texts(m['choices']),
       start = m['start'] as String?,
-      startScript = m['start_script'] as String?;
+      startScript = m['start_script'] as String?,
+      choiceLogs = _texts(m['choice_logs']);
 
   final String name, season;
 
@@ -121,6 +107,11 @@ final class DeclaredSlice {
   /// The start whose values its boot writes and the script it boots into.
   final String? start, startScript;
 
+  /// The shipped choice logs of the episode, such as
+  /// `generatedLog101A.estore`, which a later episode of its season reads
+  /// for the episodes that a playthrough skipped.
+  final List<String> choiceLogs;
+
   SlicePurpose? get purpose =>
       SlicePurpose.values.where((p) => p.name == purposeText).firstOrNull;
 
@@ -139,9 +130,7 @@ final class DeclaredOption {
       optional = m['optional'] as bool? ?? false,
       madeByDefault = m['made_by_default'] as bool? ?? false,
       overlay = m['overlay'] as String?,
-      reuses = m['reuses'] as String?,
-      jesse = m['jesse'] as String?,
-      language = m['language'] as String?;
+      reuses = m['reuses'] as String?;
 
   final String choice, option, label;
 
@@ -158,13 +147,46 @@ final class DeclaredOption {
   /// The option whose overlay of the same slice gives this one its textures.
   final String? reuses;
 
-  /// The Jesse and the language that the option makes.
-  final String? jesse, language;
-
   /// The option's overlay of the slice [slice].
   String overlayOf(String slice) => isDefault
       ? slice
       : expandNamePattern(overlay!, values: {'slice': slice}).single;
+}
+
+/// What an option of a choice does in a season (`variants.yml` with a
+/// `season:`): the resource sets that it enables in an episode, and the
+/// property of the save slot whose values it stands for, such as the looks
+/// of a Jesse in `Player Choice`.
+final class DeclaredEffect {
+  DeclaredEffect.of(Map<String, Object?> m)
+    : choice = m['choice']! as String,
+      option = m['option']! as String,
+      season = m['season']! as String,
+      sets = _texts(m['sets']),
+      property = m['property'] as String?,
+      values = m['values'] as List<int>? ?? const [],
+      newGame = m['new_game'] as int?;
+
+  final String choice, option, season;
+
+  /// Name patterns of resource sets: `{number}` is the episode's number.
+  final List<String> sets;
+
+  /// The save slot's property that the option's [values] are values of.
+  final String? property;
+
+  /// The values of [property] that the option stands for, in their order.
+  final List<int> values;
+
+  /// The value of [property] that a new game takes without a pick.
+  final int? newGame;
+
+  /// The sets of the episode numbered [number], those with the number left
+  /// out when it is null.
+  List<String> setsOf(int? number) => expandNamePatterns(
+    sets,
+    values: {if (number != null) 'number': '$number'},
+  );
 }
 
 /// One value that a slice's start writes (`starts.yml`).
@@ -304,19 +326,34 @@ void checkDeclarations(
       );
     }
   }
+  for (final e in d.effects) {
+    final key = '${e.choice}|${e.option}|${e.season}';
+    if (!d.optionsOf(e.choice).any((o) => o.option == e.option)) {
+      bad('variants.yml', key, 'option ${e.option} of ${e.choice} in '
+          '${e.season} has no record without a season.');
+    }
+    if (!seasons.contains(e.season)) {
+      bad('variants.yml', key, 'option ${e.option} of ${e.choice} is of the '
+          'season ${e.season}, which no file declares.');
+    }
+    if (e.values.isNotEmpty && e.property == null) {
+      bad('variants.yml', key, 'option ${e.option} of ${e.choice} in '
+          '${e.season} has values and no property.');
+    }
+  }
   for (final c in choices) {
     final options = d.optionsOf(c);
     final defaults = options.where((o) => o.isDefault).length;
     if (defaults != 1) {
       bad(
         'variants.yml',
-        '$c|${options.first.option}',
+        '$c|${options.first.option}|',
         'the choice $c has '
             '$defaults default options. A choice has one.',
       );
     }
     for (final o in options) {
-      final key = '$c|${o.option}';
+      final key = '$c|${o.option}|';
       if (!o.isDefault && o.overlay == null) {
         bad('variants.yml', key, 'option ${o.option} of $c has no overlay.');
       }

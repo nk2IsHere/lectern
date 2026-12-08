@@ -118,14 +118,16 @@ final class CatalogEntry {
   }
 }
 
-/// The Jesse of a slice made with the slicer's defaults, the default
-/// option's of the choice whose options give a Jesse.
-String defaultVoice() =>
-    gameDeclarations().options
-        .where((o) => o.isDefault && o.jesse != null)
-        .firstOrNull
-        ?.jesse ??
-    'male';
+/// The option of a slice made with every choice's default, the default
+/// option of the episodes' first choice, such as the male Jesse.
+String defaultVoice() {
+  final d = gameDeclarations();
+  final choice = d.slices
+      .where((s) => s.isEpisode)
+      .expand((s) => s.choices)
+      .firstOrNull;
+  return choice == null ? '' : d.defaultOf(choice).option;
+}
 
 /// The declarations of the overlays by name, made again when the
 /// declarations change.
@@ -167,7 +169,13 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
     }
     final set = RegExp(r'"episodeSet"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
     final scene = RegExp(r'"scene"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
-    final jesse = RegExp(r'"jesse"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
+    // The overlay's option by its declaration, else the Jesse that its
+    // slicer recorded, in `jesse` or in its `options`.
+    final jesse =
+        _declaredOf(name)?.option?.option ??
+        (_declaredOf(name) == null
+            ? (RegExp(r'"jesse"\s*:\s*"([^"]+)"').firstMatch(head)?[1])
+            : null);
     if (set == null) continue;
     // A season that no declaration gives is not offered.
     final number = gameDeclarations().seasonNumber(season);

@@ -12,36 +12,45 @@
   episode: Minecraft101
   # The choices whose options apply to the slice.
   choices: [jesse]
+  # The shipped choice logs of the episode, Set A and Set B of its Generated Choices, which a later episode of the season
+  # reads for an episode that the playthrough skipped [SRC ChoiceStats.lua, Menu_EpisodeSelect.lua].
+  choice_logs: ['generatedLog101{A,B}.estore']
 - name: ep102
   season: s1
   purpose: play
   episode: Minecraft102
   choices: [jesse]
+  choice_logs: ['generatedLog102{A,B}.estore']
 - name: ep103
   season: s1
   purpose: play
   episode: Minecraft103
   choices: [jesse]
+  choice_logs: ['generatedLog103{A,B}.estore']
 - name: ep104
   season: s1
   purpose: play
   episode: Minecraft104
   choices: [jesse]
+  choice_logs: ['generatedLog104{A,B}.estore']
 - name: ep105
   season: s1
   purpose: play
   episode: Minecraft105
   choices: [jesse]
+  choice_logs: ['generatedLog105{A,B}.estore']
 - name: ep106
   season: s1
   purpose: play
   episode: Minecraft106
   choices: [jesse]
+  choice_logs: ['generatedLog106{A,B}.estore']
 - name: ep107
   season: s1
   purpose: play
   episode: Minecraft107
   choices: [jesse]
+  choice_logs: ['generatedLog107{A,B}.estore']
 - name: ep108
   season: s1
   purpose: play
@@ -89,21 +98,26 @@
   purpose: play
   episode: Minecraft201
   choices: [jesse]
+  # [SRC SaveLoad.lua]
+  choice_logs: ['generatedLog201{A,B}.estore']
 - name: ep202
   season: s2
   purpose: play
   episode: Minecraft202
   choices: [jesse]
+  choice_logs: ['generatedLog202{A,B}.estore']
 - name: ep203
   season: s2
   purpose: play
   episode: Minecraft203
   choices: [jesse]
+  choice_logs: ['generatedLog203{A,B}.estore']
 - name: ep204
   season: s2
   purpose: play
   episode: Minecraft204
   choices: [jesse]
+  choice_logs: ['generatedLog204{A,B}.estore']
 - name: ep205
   season: s2
   purpose: play

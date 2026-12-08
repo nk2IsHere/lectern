@@ -375,7 +375,7 @@ void main() {
         '--into=folder',
         '${dir.path}/eps',
         'ep.scene',
-        '--jesse=female',
+        '--option=female',
         '--out',
         '${dir.path}/eps-out',
       ]);
@@ -387,7 +387,7 @@ void main() {
       expect(m['converter'], '3g-r2');
       expect(m['profile'], {
         'episodeSet': 'Minecraft101',
-        'jesse': 'female',
+        'options': {'jesse': 'female'},
         'enabledSets': ['Minecraft101'],
       });
       expect(
@@ -428,7 +428,7 @@ void main() {
           '${dir.path}/eps',
           'ep.scene',
           '--episode=Minecraft102',
-          '--jesse=female',
+          '--option=female',
           '--out',
           '${dir.path}/eps-out2',
         ]),

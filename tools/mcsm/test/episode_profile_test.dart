@@ -108,12 +108,7 @@ void main() {
   test(
     'male Jesse: the episode, its config sets, and the sticky voice sets',
     () {
-      final p = episodeProfile(
-        inst,
-        'Minecraft101',
-        jesse: JesseVoice.male,
-        registry: reg,
-      );
+      final p = episodeProfile(inst, 'Minecraft101', registry: reg);
       expect(p.enabledSets, {
         'Minecraft101',
         'UI',
@@ -123,7 +118,7 @@ void main() {
       });
       expect(p.toJson(), {
         'episodeSet': 'Minecraft101',
-        'jesse': 'male',
+        'options': {'jesse': 'male'},
         'enabledSets': [
           'JesseMale',
           'JesseMale101',
@@ -143,7 +138,6 @@ void main() {
       final p = episodeProfile(
         s2,
         'Minecraft101',
-        jesse: JesseVoice.male,
         registry: reg, // the fake props are written with S1's descriptors
       );
       expect(p.enabledSets, {
@@ -159,7 +153,7 @@ void main() {
     final p = episodeProfile(
       inst,
       'Minecraft101',
-      jesse: JesseVoice.female,
+      options: const {'female'},
       registry: reg,
     );
     expect(p.enabledSets, {'Minecraft101', 'UI'});
@@ -168,12 +162,7 @@ void main() {
   test(
     'a profile mount loads the episode copy and no unregistered archive',
     () {
-      final p = episodeProfile(
-        inst,
-        'Minecraft101',
-        jesse: JesseVoice.male,
-        registry: reg,
-      );
+      final p = episodeProfile(inst, 'Minecraft101', registry: reg);
       final v = p.mount(inst);
       final c = v.resolve('a.scene')!;
       expect(String.fromCharCodes(c.open().read(0, c.entry.size)), 'ep101');
@@ -185,12 +174,7 @@ void main() {
 
   test('an unknown episode set is a usage error naming it', () {
     expect(
-      () => episodeProfile(
-        inst,
-        'Minecraft109',
-        jesse: JesseVoice.male,
-        registry: reg,
-      ),
+      () => episodeProfile(inst, 'Minecraft109', registry: reg),
       throwsA(
         isA<UsageException>().having(
           (e) => e.message,
@@ -205,7 +189,7 @@ void main() {
     final p = episodeProfile(
       inst,
       'Minecraft102',
-      jesse: JesseVoice.female,
+      options: const {'female'},
       registry: reg,
     );
     expect(p.enabledSets, {'Minecraft102'});
@@ -216,7 +200,7 @@ void main() {
       () => episodeProfile(
         inst,
         'Special7',
-        jesse: JesseVoice.female,
+        options: const {'female'},
         registry: reg,
       ),
       throwsA(
@@ -229,12 +213,7 @@ void main() {
     'male Jesse needs the episode\'s voice sets; a missing one is named',
     () {
       expect(
-        () => episodeProfile(
-          inst,
-          'Minecraft102',
-          jesse: JesseVoice.male,
-          registry: reg,
-        ),
+        () => episodeProfile(inst, 'Minecraft102', registry: reg),
         throwsA(
           isA<UsageException>().having(
             (e) => e.message,
@@ -251,12 +230,7 @@ void main() {
     // exist), but its config list names an unknown set, so check the message order:
     // the config list is checked first.
     expect(
-      () => episodeProfile(
-        inst,
-        'Special7',
-        jesse: JesseVoice.male,
-        registry: reg,
-      ),
+      () => episodeProfile(inst, 'Special7', registry: reg),
       throwsA(
         isA<UsageException>().having((e) => e.message, 'm', contains('Nope')),
       ),
@@ -272,7 +246,7 @@ void main() {
         () => episodeProfile(
           inst,
           'NoConfig9',
-          jesse: JesseVoice.female,
+          options: const {'female'},
           registry: reg,
         ),
         throwsA(

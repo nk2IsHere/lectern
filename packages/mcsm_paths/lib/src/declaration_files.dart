@@ -5,7 +5,7 @@ import 'package:yaml/yaml.dart';
 import 'read_text.dart';
 
 /// The form of a field's value in a declaration.
-enum FieldForm { text, flag, whole, number, texts, scalar }
+enum FieldForm { text, flag, whole, number, texts, wholes, scalar }
 
 /// One subject of the declarations: its file, the fields of a record that
 /// form its key, every field it knows with its form and the fields that a
@@ -52,16 +52,14 @@ const declarationSubjects = {
     fields: {
       'id': _text, 'label': _text, 'title': _text, 'exe': _text, //
       'archives': _text, 'mac_app': _text, 'key': _text, 'engine': _text,
-      'base': _text, 'follows': _text, 'begin_episode_prefix': _text,
-      'new_game_player_choice': _whole, 'jesse_looks': _whole,
-      'new_game_save': _whole, 'menu_text_script': _text,
-      'shared_store': _flag, 'jesse_male_sets': _texts,
-      'choice_logs': _text, 'extra_roots': _texts,
+      'base': _text, 'follows': _text,
+      'new_game_save': _text, 'menu_text_script': _text,
+      'shared_store': _flag, 'extra_roots': _texts,
       'previous_game_saves': _texts, 'removed': _flag,
     },
     required: {
       'id', 'label', 'title', 'exe', 'archives', 'key', 'engine', 'base', //
-      'new_game_player_choice', 'jesse_looks', 'menu_text_script',
+      'menu_text_script',
     },
   ),
   'builds.yml': DeclarationSubject(
@@ -80,19 +78,21 @@ const declarationSubjects = {
       'name': _text, 'season': _text, 'purpose': _text, 'label': _text, //
       'episode': _text, 'scene': _text, 'with_scenes': _texts,
       'choices': _texts, 'start': _text, 'start_script': _text,
+      'choice_logs': _texts,
       'replaces': _text, 'removed': _flag,
     },
     required: {'name', 'season', 'purpose'},
   ),
   'variants.yml': DeclarationSubject(
     'variants.yml',
-    key: ['choice', 'option'],
+    key: ['choice', 'option', 'season'],
     fields: {
-      'choice': _text, 'option': _text, 'label': _text, 'default': _flag, //
-      'optional': _flag, 'made_by_default': _flag, 'overlay': _text,
-      'reuses': _text, 'jesse': _text, 'language': _text, 'removed': _flag,
+      'choice': _text, 'option': _text, 'season': _text, 'label': _text, //
+      'default': _flag, 'optional': _flag, 'made_by_default': _flag,
+      'overlay': _text, 'reuses': _text, 'sets': _texts, 'property': _text,
+      'values': FieldForm.wholes, 'new_game': _whole, 'removed': _flag,
     },
-    required: {'choice', 'option', 'label'},
+    required: {'choice', 'option'},
   ),
   'starts.yml': DeclarationSubject(
     'starts.yml',
@@ -213,6 +213,7 @@ const _formWords = {
   FieldForm.whole: 'a whole number',
   FieldForm.number: 'a number',
   FieldForm.texts: 'a list of texts',
+  FieldForm.wholes: 'a list of whole numbers',
   FieldForm.scalar: 'a text, a number or true or false',
 };
 
@@ -225,6 +226,8 @@ Object? _value(Object? v, FieldForm form) => switch (form) {
   FieldForm.number when v is num => v.toDouble(),
   FieldForm.texts when v is List && v.every((e) => e is String || e is num) =>
     List<String>.unmodifiable([for (final e in v) '$e']),
+  FieldForm.wholes when v is List && v.every((e) => e is int) =>
+    List<int>.unmodifiable(v.cast<int>()),
   FieldForm.scalar when v is String || v is num || v is bool => v,
   _ => null,
 };

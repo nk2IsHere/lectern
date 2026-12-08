@@ -300,8 +300,9 @@ extension GameSessionBoot on GameSession {
   }
 
   /// What the menu leaves before an episode starts: the current subproject
-  /// (SetupSubProject) and save slot 1 with the season's male Jesse 1
-  /// Player Choice (PlayerChoice_Set; the slice mounts the male sets).
+  /// (SetupSubProject) and save slot 1 with the new game's value of each
+  /// declared choice's default option, such as the male Jesse's first look
+  /// in Player Choice (PlayerChoice_Set; the slice mounts the male sets).
   void _seedMenuState(String episodeSet) {
     void write(PropSet set, String key, Object? value) {
       final crc = symbolOfLua(key);
@@ -321,12 +322,14 @@ extension GameSessionBoot on GameSession {
       write(prefs, 'Saved Game Bundle', slot);
     }
     if (!resources.bundles.containsKey(slot)) {
-      final meta = runtime.props.detached('bundle:$slot/metadata_slot.prop')
-        ..setLocal(
-          symbolOfLua('Player Choice'),
-          'float',
-          season.newGamePlayerChoice,
-        );
+      final meta = runtime.props.detached('bundle:$slot/metadata_slot.prop');
+      final d = gameDeclarations();
+      for (final c in d.choices) {
+        final e = d.effectOf(c, d.defaultOf(c).option, season.name);
+        if ((e?.property, e?.newGame) case (final p?, final v?)) {
+          meta.setLocal(symbolOfLua(p), 'float', v.toDouble());
+        }
+      }
       resources.bundles[slot] = {'metadata_slot.prop': meta};
       resources.resourceLocations[slot] = '<user>';
     }
@@ -419,10 +422,6 @@ extension GameSessionBoot on GameSession {
       'save' => 'save',
       _ => 'random',
     };
-    final beginEpisode = season.need(
-      season.beginEpisodePrefix,
-      'the "Begin Episode" event name',
-    );
     _init(system: true, engine: true, loaded: false);
     _titleContentUpdate();
     final r = lua.sm.doString('''
@@ -482,7 +481,7 @@ extension GameSessionBoot on GameSession {
       local slot = SaveLoad_GetSlot()
       EventLog_Start(slot)
       EventLog_SetNonPurgable(slot, true)
-      CreateEventLogEvent("Begin Episode", "$beginEpisode" .. n, true)
+      CreateEventLogEvent("Begin Episode", "$episodeSet", true)
       return tostring(SaveLoad_GetSlotValue("Episodes Skipped") or ""),
         tostring(SaveLoad_GetSlotValue("Generated Choices ID") or 0)
     ''');

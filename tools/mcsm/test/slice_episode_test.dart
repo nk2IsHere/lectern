@@ -70,7 +70,7 @@ void main() {
         '--into=folder',
         '${dir.path}/game',
         '--episode=Minecraft101',
-        '--jesse=female',
+        '--option=female',
         '--out',
         '${dir.path}/out',
       ]);

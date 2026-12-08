@@ -39,8 +39,9 @@ void main() {
     expect(jessePortrait(2, 9), 'ui_saveFileConfig_appearance09');
     expect(jessePortrait(1, 5), 'ui_characterSelect_appearance5');
     // S1's male Jesse 2 goes on as S2's male Jesse 2, female 3 as female 3.
-    expect(seasonTwoJesse(5), 8);
-    expect(seasonTwoJesse(3), 3);
+    expect(carriedJesse(5, from: 1, to: 2), 8);
+    expect(carriedJesse(3, from: 1, to: 2), 3);
+    expect((jesseVoice(1, 3), jesseVoice(2, 7)), ('female', 'male'));
   });
 
   Future<(GameMenuState, List<Map>)> pumpMenu(

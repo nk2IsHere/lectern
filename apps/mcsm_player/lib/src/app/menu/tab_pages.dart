@@ -189,7 +189,7 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
     final voice = jesseVoice(season, choice);
     if (entry == null || entry.holds(voice)) return null;
     final who = gameDeclarations().options
-        .where((o) => o.jesse == voice)
+        .where((o) => o.option == voice)
         .firstOrNull
         ?.label;
     return '${who ?? voice} is not converted for this episode.';

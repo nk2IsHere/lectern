@@ -107,7 +107,7 @@ class SliceResult {
 MenuFiles? menuFiles(
   GameInstall inst,
   EpisodeProfile episode,
-  JesseVoice jesse,
+  Set<String> options,
   SymbolNames episodeNames,
   String language,
 ) {
@@ -116,7 +116,7 @@ MenuFiles? menuFiles(
     menu = episodeProfile(
       inst,
       'Menu',
-      jesse: jesse,
+      options: options,
       registry: MetaTypeRegistry.of(inst.profile),
     );
   } on UsageException {
