@@ -53,8 +53,9 @@ List<String> packedUnder(
 /// Its cooked archive is written again in the order of first need, the
 /// entries that stay copied with their packed bytes and the paths of
 /// [replaced] that the cook did not write again left out. The data archive
-/// is written again only when the cook wrote into it. Returns the count of
-/// entries.
+/// is written again only when the cook wrote into it. Each archive is
+/// written beside the old one and read back before it replaces it, and a
+/// stop leaves the old one whole. Returns the count of entries.
 int foldCook(String dir, Set<String> replaced) {
   SliceOverlays.forget(dir);
   final remove = {
@@ -66,6 +67,7 @@ int foldCook(String dir, Set<String> replaced) {
     order: episodeOrder(dir),
     remove: remove,
     reorder: false,
+    check: true,
   );
   SliceOverlays.forget(dir);
   return n;

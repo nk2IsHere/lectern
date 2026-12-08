@@ -28,25 +28,13 @@ Future<List<String>> hashFiles(List<String> paths) =>
     hashGameFiles([for (final p in paths) GameFile.file(p)]);
 
 /// The SHA-256 (hex) of each of [files], files on disk or entries of
-/// archives, hashed on several isolates: the files dealt out largest
-/// first, so each isolate gets a like share of the bytes (a slice's big
-/// files sit together by path).
+/// archives, hashed on several isolates. Each isolate takes a run of
+/// neighbours in the order of [diskOrder] with a like share of the bytes,
+/// which a hard disk reads with few seeks.
 Future<List<String>> hashGameFiles(List<GameFile> files) async {
   if (files.isEmpty) return const [];
   final workers = (Platform.numberOfProcessors - 2).clamp(1, 8);
-  final sizes = [for (final f in files) f.length];
-  final order = List.generate(files.length, (i) => i)
-    ..sort((a, b) => sizes[b].compareTo(sizes[a]));
-  final parts = List.generate(workers, (_) => <int>[]);
-  final load = List.filled(workers, 0);
-  for (final i in order) {
-    var w = 0;
-    for (var k = 1; k < workers; k++) {
-      if (load[k] < load[w]) w = k;
-    }
-    parts[w].add(i);
-    load[w] += sizes[i] + 4096;
-  }
+  final parts = diskRuns(files, workers);
   final results = await Future.wait([
     for (final part in parts)
       if (part.isNotEmpty)
@@ -62,6 +50,30 @@ Future<List<String>> hashGameFiles(List<GameFile> files) async {
     }
   }
   return out;
+}
+
+/// The indexes of [files] in the order of their place on disk, an archive's
+/// entries by their index, which the archive writer lays out in that order.
+List<int> diskOrder(List<GameFile> files) =>
+    List.generate(files.length, (i) => i)..sort((a, b) {
+      final c = files[a].path.compareTo(files[b].path);
+      return c != 0 ? c : files[a].entry.compareTo(files[b].entry);
+    });
+
+/// [files] in [diskOrder] cut into at most [n] runs of neighbours with a
+/// like share of the bytes, as indexes into [files].
+List<List<int>> diskRuns(List<GameFile> files, int n) {
+  final order = diskOrder(files);
+  final sizes = [for (final f in files) f.length + 4096];
+  final total = sizes.fold(0, (a, b) => a + b);
+  final runs = [<int>[]];
+  var load = 0;
+  for (final i in order) {
+    if (load >= total * runs.length / n && runs.length < n) runs.add([]);
+    runs.last.add(i);
+    load += sizes[i];
+  }
+  return runs;
 }
 
 /// The SHA-256 (hex) of [f]: a file on disk read in 4 MB pieces, an

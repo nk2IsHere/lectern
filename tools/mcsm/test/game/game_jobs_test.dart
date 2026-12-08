@@ -27,15 +27,18 @@ rm "$d/run.$name"
 [ "$name" != bad ]
 ''');
       final out = StringBuffer(), progress = <String>[];
+      final ended = <String, bool>{};
       final lost = await runEach(
         ['a', 'b', 'bad', 'c', 'd'],
         (n) => [n, dir.path],
         jobs: 2,
         out: out,
         progress: progress.add,
+        onEnd: (n, ok) => ended[n] = ok,
         command: ['sh', script.path],
       );
       expect(lost, {'bad'});
+      expect(ended, {'a': true, 'b': true, 'bad': false, 'c': true, 'd': true});
       final seen = RegExp(r'seen (\d+) (\w+)').allMatches(out.toString());
       expect([for (final m in seen) m.group(2)]..sort(), [
         'a',
@@ -58,15 +61,18 @@ rm "$d/run.$name"
 
   test('a tool that cannot start fails its names', () async {
     final out = StringBuffer();
+    final ended = <String, bool>{};
     final lost = await runEach(
       ['a'],
       (n) => [n],
       jobs: 3,
       out: out,
       progress: (_) {},
+      onEnd: (n, ok) => ended[n] = ok,
       command: ['/no/such/tool'],
     );
     expect(lost, {'a'});
+    expect(ended, {'a': false});
     expect(out.toString(), contains('could not start'));
   });
 

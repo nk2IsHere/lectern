@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -129,3 +130,23 @@ void markOverlay(String dir, MadeStep step) {
   }
   f.writeAsStringSync('${lines.join('\n')}\n');
 }
+
+/// Packs the overlay [dir] with [packOverlay] on an isolate of its own,
+/// every entry read back. The isolate gets only these arguments, as a
+/// closure that held a caller's sink could not be sent to it.
+Future<int> packOverlayApart(
+  String dir, {
+  List<String> order = const [],
+  Set<String> remove = const {},
+  Map<String, GameFile> add = const {},
+  bool reorder = true,
+}) => Isolate.run(
+  () => packOverlay(
+    dir,
+    order: order,
+    remove: remove,
+    add: add,
+    reorder: reorder,
+    check: true,
+  ),
+);
