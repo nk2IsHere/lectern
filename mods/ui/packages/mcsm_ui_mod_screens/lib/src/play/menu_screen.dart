@@ -100,8 +100,12 @@ Widget menuScreen(UiScreenContext c) {
         ? skip
         : (name, v) => isMenuPopupItem(name) || skip(name, v),
   );
-  // The Developer entry has the focus only on the pause menu.
+  // The Developer entry has the focus only on the pause menu and a player's
+  // row only on its page.
   if (layout == null || !layout.pause) UiDeveloperEntry.focused = false;
+  if (UiPlayerRows.focused?.page case final p? when layout?.page.prefix != p) {
+    UiPlayerRows.focused = null;
+  }
   if (layout == null && up == null && popup == null) {
     // The menu closed: a switch on its way ends with it.
     MenuLayout.endSwitch();
@@ -136,7 +140,7 @@ Widget menuScreen(UiScreenContext c) {
           Positioned.fill(
             child: UiView(
               child: !layout.pause
-                  ? UiSettingsScreen(layout.settings())
+                  ? _settings(c, layout)
                   : UiDeveloperEntry.pageOpen
                   ? const SizedBox.shrink()
                   : layout.pauseList(),
@@ -147,6 +151,19 @@ Widget menuScreen(UiScreenContext c) {
         Positioned.fill(child: mirror),
         if (popup != null) Positioned.fill(child: popup.build()),
       ],
+    ),
+  );
+}
+
+/// The settings page of [layout], drawn again on each change of the
+/// player's rows.
+Widget _settings(UiScreenContext c, MenuLayout layout) {
+  final seen = UiPlayerRows.changed.value;
+  return ListenableBuilder(
+    listenable: UiPlayerRows.changed,
+    builder: (_, _) => UiSettingsScreen(
+      (UiPlayerRows.changed.value == seen ? layout : MenuLayout.of(c) ?? layout)
+          .settings(),
     ),
   );
 }

@@ -12,3 +12,4 @@ export 'src/ui_inputs_binding.dart';
 export 'src/ui_menu_look.dart';
 export 'src/ui_menu_texts.dart';
 export 'src/ui_scene_mirror.dart';
+export 'src/ui_settings_rows.dart';

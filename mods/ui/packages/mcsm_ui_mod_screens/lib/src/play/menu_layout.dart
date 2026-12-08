@@ -15,6 +15,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 import 'bound_parts.dart';
 import 'menu_inputs.dart';
 import 'menu_page.dart';
+import 'menu_player_rows.dart';
 import 'popup_look.dart';
 
 /// The settings page of each season, whose buttons are the tabs.
@@ -84,6 +85,14 @@ final class MenuLayout {
 
   /// The inputs that act on the page, null while the game gives none.
   late final acting = menuActingInputs(c);
+
+  /// The game's rows and the player's rows of the page down the screen.
+  late final entries = pause
+      ? [for (final r in page.rows) MenuEntry.game(r)]
+      : menuEntries(page.rows, UiPlayerRows.on(page.prefix));
+
+  /// The index in [entries] of the player's row with the focus, or -1.
+  late final ownFocus = ownFocusOf(page.prefix, entries);
 
   /// The tabs, the settings page's buttons by widget id and label.
   late final tabs = home == null
@@ -249,12 +258,18 @@ final class MenuLayout {
     focus: kept.focus,
     external: true,
     acting: kept.acting,
+    own: kept.own,
+    onOwnFocus: kept.onOwnFocus,
     onTab: kept.onTab,
     onBack: kept.onBack,
   );
 
   UiSettingsPage _page(int shown) {
-    final rows = [for (final r in page.rows) _setting(r)];
+    final rows = [for (final e in entries) e.row ?? _setting(e.game!)];
+    final own = {
+      for (final e in entries)
+        if (e.row case final r?) r.id: e.decl!.option,
+    };
     return UiSettingsPage(
       path: path,
       tabs: [
@@ -263,9 +278,11 @@ final class MenuLayout {
       ],
       tab: shown,
       home: UiSettingsTab(page.prefix, page.header, rows),
-      focus: page.selected,
+      focus: ownFocus >= 0 ? entries[ownFocus].row!.id : page.selected,
       external: true,
       acting: acting,
+      own: own.keys.toSet(),
+      onOwnFocus: (id) => UiPlayerRows.focus(page.prefix, own[id]),
       onTab: (i) {
         if (tabEvent(i) case final e?) c.post(e);
       },
@@ -383,8 +400,23 @@ final class MenuLayout {
       return out;
     }
     const l = UiSettingsLayout.left, vl = l + UiSettingsLayout.valueLeft;
-    for (final (i, r) in page.rows.indexed) {
+    // The game's cursor over a player's row goes to a strip under the
+    // game's hidden rows, where the game picks nothing.
+    Rect? all;
+    for (final r in page.rows) {
+      final h = hidden(r.hit);
+      all = all?.expandToInclude(h) ?? h;
+    }
+    final nothing = all == null
+        ? const Rect.fromLTWH(0, 0, 4, 4)
+        : Rect.fromLTWH(all.left, all.bottom + 8, all.width, 4);
+    for (final (i, e) in entries.indexed) {
       final row = UiSettingsLayout.rowRect(i, 0);
+      final r = e.game;
+      if (r == null) {
+        out.add((row, nothing));
+        continue;
+      }
       final value = Rect.fromLTWH(
         vl,
         row.top,
@@ -579,13 +611,23 @@ Offset? menuPointerMap(UiScreen screen, Size view, Offset p) {
 bool menuSwitching(UiScreen _) => MenuLayout.switching;
 
 /// The key map of the screen `menu`: the tab keys switch the settings'
-/// tabs by the game's own commands.
+/// tabs by the game's own commands and the other keys go to the player's
+/// rows of the page ([playerRowKey]) and the pause menu's Developer entry.
 UiEvent? menuKeyMap(UiScreen screen, UiKey key) {
   final c = UiScreenContext(screen, (_) {});
   final layout = MenuLayout.of(c);
   if (layout == null) return null;
   if (layout.pause) return layout._developerKey(key);
-  if (key.index > UiKey.tabRight.index || layout.tabs.isEmpty) return null;
+  if (key.index > UiKey.tabRight.index) {
+    if (MenuLayout.switching) return null;
+    return playerRowKey(
+      layout.page.prefix,
+      layout.entries,
+      layout.page.selected,
+      key,
+    );
+  }
+  if (layout.tabs.isEmpty) return null;
   final n = layout.tabs.length;
   final at = layout._pendingTab >= 0 ? layout._pendingTab : layout.tab;
   final from = at < 0 ? (key == UiKey.tabRight ? -1 : 0) : at;
