@@ -33,7 +33,7 @@ class GameDeclarationsCommand extends Command<int> {
     for (final s in d.slices) {
       out.writeln(
         'slice ${s.name}: ${s.season}, ${s.scopeText}'
-        '${s.choices.isEmpty ? '' : ', choices ${s.choices.join(' ')}'}',
+        '${s.variants.isEmpty ? '' : ', variants ${s.variants.join(' ')}'}',
       );
     }
     for (final o in d.options) {

@@ -123,7 +123,7 @@ void main() {
   season: s1
   scope: play
   scene: adv_forestTreehouse
-  choices: [jesse, voice]
+  variants: [jesse, voice]
 ''',
         'variants.yml': '''
 - choice: voice
@@ -166,7 +166,7 @@ void main() {
       });
       final d = Declarations.fromFolders([base, m]);
       expect(d.slices.first.name, 'ep101_remade');
-      expect(d.slices.first.choices, isEmpty);
+      expect(d.slices.first.variants, isEmpty);
       expect(d.slice('ep101'), isNull);
       expect(d.season('s1')!.base, 'ep101_remade');
     });

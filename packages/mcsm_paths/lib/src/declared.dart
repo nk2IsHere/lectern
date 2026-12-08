@@ -81,7 +81,7 @@ final class DeclaredSlice {
       episode = m['episode'] as String?,
       scene = m['scene'] as String?,
       withScenes = _texts(m['with_scenes']),
-      choices = _texts(m['choices']),
+      variants = _texts(m['variants']),
       start = m['start'] as String?,
       startScript = m['start_script'] as String?,
       choiceLogs = _texts(m['choice_logs']);
@@ -99,8 +99,8 @@ final class DeclaredSlice {
   /// The scenes it adds, without `.scene`.
   final List<String> withScenes;
 
-  /// The choices whose options apply to it.
-  final List<String> choices;
+  /// The choices of `variants.yml` whose options make an overlay of it.
+  final List<String> variants;
 
   /// The start whose values its boot writes and the script it boots into.
   final String? start, startScript;
@@ -267,7 +267,7 @@ void checkDeclarations(
     if (s.episode == null && s.scene == null) {
       bad(f, s.name, 'name ${s.name} has neither an episode nor a scene.');
     }
-    for (final c in s.choices) {
+    for (final c in s.variants) {
       if (!choices.contains(c)) {
         bad(
           f,
@@ -286,7 +286,7 @@ void checkDeclarations(
       );
     }
     overlay(s.name, f, s.name, 'slice ${s.name}');
-    for (final c in s.choices) {
+    for (final c in s.variants) {
       for (final o in d.optionsOf(c)) {
         if (o.isDefault || o.overlay == null) continue;
         overlay(

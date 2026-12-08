@@ -120,7 +120,7 @@ Menu_Main.lua.
   season: s1
   scope: play
   episode: Minecraft101
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog101{A,B}.estore']
 # ep102 to ep108, then the check slice
 - name: adv_forestTreehouse
@@ -143,7 +143,7 @@ Menu_Main.lua.
 | `episode` | The episode set that the slice boots with. Alone it makes the whole episode. |
 | `scene` | The one scene that the slice is made from, without `.scene`. |
 | `with_scenes` | The scenes that the slice adds to its own, without `.scene`, such as the UI and logic scenes that the episode's Lua adds at run time. |
-| `choices` | The choices whose options make an overlay of the slice. |
+| `variants` | The choices of `variants.yml` whose options make an overlay of the slice. |
 | `choice_logs` | The episode's shipped choice logs, Set A and Set B of its Generated Choices, which a later episode of the season reads for an episode that the playthrough skipped [SRC ChoiceStats.lua, Menu_EpisodeSelect.lua]. |
 | `start`, `start_script` | The values of `starts.yml` under this start and the script that a scene slice boots into (S7). |
 | `replaces` | The slice that this record takes the place of, whole. |

@@ -45,7 +45,7 @@ List<String> plannedEpisodes(List<int> seasons) => [
 List<DeclaredOption> setupOptions() {
   final choices = {
     for (final s in _d.slices)
-      if (s.isEpisode && s.scope == SliceScope.play) ...s.choices,
+      if (s.isEpisode && s.scope == SliceScope.play) ...s.variants,
   };
   return [
     for (final o in _d.options)

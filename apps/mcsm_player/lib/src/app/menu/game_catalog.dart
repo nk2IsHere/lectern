@@ -124,7 +124,7 @@ String defaultVoice() {
   final d = gameDeclarations();
   final choice = d.slices
       .where((s) => s.isEpisode)
-      .expand((s) => s.choices)
+      .expand((s) => s.variants)
       .firstOrNull;
   return choice == null ? '' : d.defaultOf(choice).option;
 }

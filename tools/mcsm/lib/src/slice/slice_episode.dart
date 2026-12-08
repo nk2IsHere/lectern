@@ -148,7 +148,7 @@ String episodeSliceName(String set, {Set<String> options = const {}}) {
         (o) =>
             !o.isDefault &&
             options.contains(o.option) &&
-            (slice == null || slice.choices.contains(o.choice)),
+            (slice == null || slice.variants.contains(o.choice)),
       )
       .firstOrNull;
   return option == null ? name : option.overlayOf(name);

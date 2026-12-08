@@ -10,8 +10,8 @@
   scope: play
   # The episode set that the slice boots with.
   episode: Minecraft101
-  # The choices whose options apply to the slice.
-  choices: [jesse]
+  # The choices of variants.yml whose options make an overlay of the slice beside its own.
+  variants: [jesse]
   # The shipped choice logs of the episode, Set A and Set B of its Generated Choices, which a later episode of the season
   # reads for an episode that the playthrough skipped [SRC ChoiceStats.lua, Menu_EpisodeSelect.lua].
   choice_logs: ['generatedLog101{A,B}.estore']
@@ -19,43 +19,43 @@
   season: s1
   scope: play
   episode: Minecraft102
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog102{A,B}.estore']
 - name: ep103
   season: s1
   scope: play
   episode: Minecraft103
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog103{A,B}.estore']
 - name: ep104
   season: s1
   scope: play
   episode: Minecraft104
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog104{A,B}.estore']
 - name: ep105
   season: s1
   scope: play
   episode: Minecraft105
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog105{A,B}.estore']
 - name: ep106
   season: s1
   scope: play
   episode: Minecraft106
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog106{A,B}.estore']
 - name: ep107
   season: s1
   scope: play
   episode: Minecraft107
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog107{A,B}.estore']
 - name: ep108
   season: s1
   scope: play
   episode: Minecraft108
-  choices: [jesse]
+  variants: [jesse]
 - name: adv_forestTreehouse
   season: s1
   scope: check
@@ -97,32 +97,32 @@
   season: s2
   scope: play
   episode: Minecraft201
-  choices: [jesse]
+  variants: [jesse]
   # [SRC SaveLoad.lua]
   choice_logs: ['generatedLog201{A,B}.estore']
 - name: ep202
   season: s2
   scope: play
   episode: Minecraft202
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog202{A,B}.estore']
 - name: ep203
   season: s2
   scope: play
   episode: Minecraft203
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog203{A,B}.estore']
 - name: ep204
   season: s2
   scope: play
   episode: Minecraft204
-  choices: [jesse]
+  variants: [jesse]
   choice_logs: ['generatedLog204{A,B}.estore']
 - name: ep205
   season: s2
   scope: play
   episode: Minecraft205
-  choices: [jesse]
+  variants: [jesse]
 - name: adv_orderHallTreasureRoom201
   season: s2
   scope: check

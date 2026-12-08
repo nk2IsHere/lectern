@@ -305,7 +305,7 @@ final class Declarations {
   List<({String overlay, DeclaredOption option})> optionOverlays(
     DeclaredSlice slice,
   ) => [
-    for (final c in slice.choices)
+    for (final c in slice.variants)
       for (final o in optionsOf(c))
         if (!o.isDefault) (overlay: o.overlayOf(slice.name), option: o),
   ];
