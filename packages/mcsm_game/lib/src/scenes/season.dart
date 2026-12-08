@@ -74,10 +74,6 @@ class GameSeason {
       newGamePlayerChoice = s.newGamePlayerChoice.toDouble(),
       jesseLooks = s.jesseLooks,
       newGameSave = s.newGameSave,
-      sliceSeedScript = [
-        for (final x in d.slicesOf(s.id))
-          if (x.startScript != null) x.startScript!,
-      ].firstOrNull,
       menuTextScript = s.menuTextScript,
       sharedStore = s.sharedStore;
 
@@ -113,11 +109,6 @@ class GameSeason {
   /// `exampleGameSave<n>.estore` that S2's save file creator copies; null
   /// where a new game reads the season's own logs ([beginEpisodePrefix]).
   final int? newGameSave;
-
-  /// The script that a slice of one scene boots into from the prologue's
-  /// state ([GameSession.boot], S1's treehouse). Null where a scene slice
-  /// starts as its own button of the shipped debug menu does.
-  final String? sliceSeedScript;
 
   /// The menu script whose `Menu_Text` gives a menu node's text.
   final String menuTextScript;

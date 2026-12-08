@@ -51,21 +51,24 @@ void main() {
         (g.newGameSave, g.menuTextScript, g.sharedStore),
         (s.newGameSave, s.menuTextScript, s.sharedStore),
       );
-      expect(
-        g.sliceSeedScript,
-        [
-          for (final x in d.slicesOf(s.id))
-            if (x.startScript != null) x.startScript,
-        ].firstOrNull,
-      );
     });
   }
 
-  test('the treehouse\'s start is seedSliceEntry\'s', () {
+  test('the treehouse\'s start is the prologue\'s exit state', () {
     final tree = d.slice('adv_forestTreehouse')!;
-    expect([
-      for (final v in d.startOf(tree.start!)) (v.agent, v.key, v.value),
-    ], sliceEntryValues);
+    expect(tree.startScript, 'ForestTreehouse.lua');
+    expect(
+      [for (final v in d.startOf(tree.start!)) (v.agent, v.key, v.value)],
+      const [
+        ('logic_script', 'Script - Current', 'TheEnd'),
+        ('logic_script', 'Script - Previous', 'TheEnd'),
+        ('logic_game', 'bEnteredTheEnd', true),
+        ('logic_game', 'logic_genderSFX', 1),
+        ('logic_saveload', 'Auto Save', false),
+        ('logic_saveload', 'Checkpoint Dialog File', 'env_theEnd.dlog'),
+        ('logic_saveload', 'Checkpoint Dialog Node', 'cs_orderOfTheStone'),
+      ],
+    );
   });
 
   test('a mod\'s season on Minecraft2.exe takes its presets', () {

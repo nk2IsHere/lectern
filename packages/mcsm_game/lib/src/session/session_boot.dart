@@ -1,17 +1,5 @@
 part of 'session.dart';
 
-/// The prologue's exit state that a scene slice's start writes, as agent,
-/// property and value.
-const sliceEntryValues = [
-  ('logic_script', 'Script - Current', 'TheEnd'),
-  ('logic_script', 'Script - Previous', 'TheEnd'),
-  ('logic_game', 'bEnteredTheEnd', true),
-  ('logic_game', 'logic_genderSFX', 1),
-  ('logic_saveload', 'Auto Save', false),
-  ('logic_saveload', 'Checkpoint Dialog File', 'env_theEnd.dlog'),
-  ('logic_saveload', 'Checkpoint Dialog Node', 'cs_orderOfTheStone'),
-];
-
 extension GameSessionBoot on GameSession {
   /// Runs [src] on the main state (a main pcall).
   void runMain(String src) => lua.sm.pcallMain(
@@ -48,7 +36,7 @@ extension GameSessionBoot on GameSession {
 
   /// Boot into the slice: [initEngine], then the slice entry
   /// ([seedSliceEntry]) standing in for the menu and the prologue.
-  void boot({String script = 'ForestTreehouse.lua'}) {
+  void boot({String? script}) {
     initEngine();
     seedSliceEntry(script: script);
     preloader?.warm();
@@ -259,10 +247,12 @@ extension GameSessionBoot on GameSession {
     }
   }
 
-  /// The slice entry: the prologue's exit state — prefs,
-  /// the save slot (male Jesse), the logic it wrote — then [script] pending
-  /// as `Game_EndScene` leaves it. Call after [initEngine].
-  void seedSliceEntry({String script = 'ForestTreehouse.lua'}) {
+  /// The slice entry: the menu's state (prefs, the save slot with the male
+  /// Jesse), the values of the slice's declared start, then [script] pending
+  /// as `Game_EndScene` leaves it, by default the start's script. A slice
+  /// that declares no start script takes the start of the first slice that
+  /// declares one ([sliceStart]). Call after [initEngine].
+  void seedSliceEntry({String? script}) {
     // As a Lua write would: converted to an existing key's type; a missing
     // key is created with the value's own type.
     void write(PropSet set, String key, Object? value) {
@@ -277,10 +267,36 @@ extension GameSessionBoot on GameSession {
     _seedMenuState(
       season.need(season.firstEpisodeSet, 'the first episode set'),
     );
-    for (final (agent, key, value) in sliceEntryValues) {
-      write(agentProps(agent), key, value);
+    final start = sliceStart();
+    for (final v in start.values) {
+      write(agentProps(v.agent), v.key, v.value);
     }
-    loadScript(script, loaded: false);
+    loadScript(
+      script ??
+          start.script ??
+          (throw StateError(
+            'No slice declares a start script. Give the slice a start in '
+            'slices.yml.',
+          )),
+      loaded: false,
+    );
+  }
+
+  // alloc-cold: once per boot.
+  /// The start of the session's slice as the declarations give it: the
+  /// values of its `start` in `starts.yml` and its `start_script`, those of
+  /// the first slice that declares a start script where its own declares
+  /// none.
+  ({List<DeclaredStart> values, String? script}) sliceStart() {
+    final d = gameDeclarations();
+    final own = d.overlayOf(baseNameOf(slice.root))?.slice;
+    final from = own?.startScript != null
+        ? own
+        : d.slices.where((s) => s.startScript != null).firstOrNull;
+    return (
+      values: from?.start == null ? const [] : d.startOf(from!.start!),
+      script: from?.startScript,
+    );
   }
 
   /// What the menu leaves before an episode starts: the current subproject
