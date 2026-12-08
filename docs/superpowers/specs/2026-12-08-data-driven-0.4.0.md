@@ -34,9 +34,10 @@ declarations count, with no build.
 ## The declaration files
 
 The base declarations are the folder `mods/base/`. It has a `metadata.yml` like every mod of the repository. The
-release scripts copy each `mods/*` folder with a `metadata.yml` into the release's resources. `mcsm game mods`
-gives it a pointer like the HDR mod's. Its `dependencies:` is empty and it applies on top of no overlay. The tool and
-the player read it from `mcsmRoot()`: the release's resources, else the checkout.
+release scripts copy each `mods/*` folder with a `metadata.yml` into the release's resources. It is not an overlay:
+the game folder has no pointer to it, and `mcsm game mods` leaves it out of the mods it points to and checks it as
+declarations. An existing folder needs no change. The tool and the player read it from `mcsmRoot()`: the
+release's resources, else the checkout.
 
 Each file covers one subject and holds a list of flat records in the form of `metadata.yml`: a comment above each
 field, values that are scalars or lists of scalars, no nesting, no `kind`. Field names are lower case with `_`, as
