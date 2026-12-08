@@ -5,6 +5,7 @@
 // started. The other lines take times between those of the lines around
 // them.
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/setup/setup_data.dart';
@@ -102,7 +103,10 @@ void main() {
           reason: 'at $t min the estimate is $d, the real time $real min',
         );
       }
-      expect(left[0]!.inMinutes, inInclusiveRange(78, 92));
+      // The replayed conversion made S1's later episodes after Ep201. The
+      // estimate follows the tool's order now, which starts them after
+      // Ep101, about 4 minutes sooner done with 4 tasks.
+      expect(left[0]!.inMinutes, inInclusiveRange(74, 92));
     });
 
     test('moves without jumps', () {
@@ -185,6 +189,38 @@ void main() {
           together = spaceOf(firsts, jobs: 4);
       expect(apart.staging, buildBytes[2]);
       expect(together.staging, buildBytes[1]! + buildBytes[2]!);
+    });
+
+    test("each season's runs start once its own first episode is made", () {
+      SetupConversion c(List<String> overlays) => SetupConversion(
+        episodes: [
+          for (final e in episodesOf(const [1, 2], female: false))
+            if (overlays.contains(e.overlay)) e,
+        ],
+      );
+      double minutes(SetupConversion c) =>
+          estimateLeft(c, 1, DateTime(2026), jobs: 4)!.inSeconds / 60;
+      final s1 = overlayMinutes[1]!.male, s2 = overlayMinutes[2]!.male;
+      // Ep102 goes beside Ep201 once Ep101 is made.
+      expect(
+        minutes(c(['ep101', 'ep102', 'ep201'])),
+        closeTo(max(firstMinutes[2]!, firstMinutes[1]! + s1), 0.02),
+      );
+      // Ep202 waits for Ep201.
+      expect(
+        minutes(c(['ep101', 'ep201', 'ep202'])),
+        closeTo(firstMinutes[2]! + s2, 0.02),
+      );
+      // One task makes them one after the other.
+      expect(
+        estimateLeft(
+              c(['ep101', 'ep102', 'ep201']),
+              1,
+              DateTime(2026),
+            )!.inSeconds /
+            60,
+        closeTo(firstMinutes[1]! + firstMinutes[2]! + s1, 0.02),
+      );
     });
 
     test('a continued conversion has only what is not made', () {

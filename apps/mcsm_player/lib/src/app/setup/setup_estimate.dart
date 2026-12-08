@@ -1,11 +1,13 @@
 // The setup's estimates of the most space that a conversion needs and of
 // the time that it has left. Both follow the order of `mcsm game update`
-// (`GameUpdateCommand`, `runEach`). The new seasons' first episodes are
-// made first, side by side with more than one Parallel Task, then one run
-// of the tool per episode makes the episode's overlay and then its female
-// Jesse's, as many runs at once as the Parallel Tasks.
+// (`GameUpdateCommand`, `runEach`). One run of the tool makes a new
+// season from its first episode, and one run per episode makes the
+// episode's overlay and then its female Jesse's. With one Parallel Task
+// the new seasons come first and then the episodes. With more, as many runs
+// go at once as the Parallel Tasks: the new seasons' runs first, and each
+// season's other runs as soon as its own first episode is made.
 // A season is balanced once its overlays are made, beside the runs of the
-// seasons after it. The balances run one after another.
+// other season. The balances run one after another.
 import 'dart:io';
 import 'dart:math';
 
@@ -157,14 +159,38 @@ int spaceNeed(
   }
   // The new seasons' first episodes are made before every other run, one
   // after the other with one task, else side by side with their loose
-  // stagings at once.
+  // stagings at once. With more than one task the other season's runs go on
+  // beside a new season's first episode once their own season is made, its
+  // overlays made and as many runs staged as the other tasks.
   var build = 0, before = 0, together = 0;
-  for (final r in runs.where((r) => r.first)) {
-    before += overlayBytes[r.season]!.male ~/ episodeCountOf(r.season);
-    build = max(build, before + buildBytes[r.season]! - made);
-    together += buildBytes[r.season]!;
+  final firsts = [
+    for (final r in runs)
+      if (r.first) r.season,
+  ];
+  for (final season in firsts) {
+    before += overlayBytes[season]!.male ~/ episodeCountOf(season);
+    build = max(build, before + buildBytes[season]! - made);
+    together += buildBytes[season]!;
   }
-  if (jobs > 1) build = max(build, before + together - made);
+  if (jobs > 1) {
+    build = max(build, before + together - made);
+    for (final season in firsts) {
+      final others = made - _seasonMade(episodes, season);
+      final first = overlayBytes[season]!.male ~/ episodeCountOf(season);
+      for (final other in firsts) {
+        if (other == season) continue;
+        final beside = runs.where((r) => r.season == other && !r.first);
+        build = max(
+          build,
+          others +
+              first +
+              buildBytes[season]! +
+              min(jobs - 1, beside.length) * stagingBytes[other]! -
+              made,
+        );
+      }
+    }
+  }
   // The runs at once that stage the most, the S2 episodes first.
   final staged = [
     for (final r in runs)
@@ -209,6 +235,19 @@ int spaceNeed(
     saved += z.before - z.after;
   }
   return (made: made, staging: max(atOnce, build), balance: balance);
+}
+
+/// The bytes of [season]'s overlays of [episodes] still to make.
+int _seasonMade(List<SetupEpisode> episodes, int season) {
+  var n = 0;
+  for (final e in episodes) {
+    if (e.season != season) continue;
+    final z = overlayBytes[e.season]!;
+    final per = episodeCountOf(e.season);
+    if (!e.male.isDone) n += z.male ~/ per;
+    if (e.female case final f? when !f.isDone) n += z.female ~/ per;
+  }
+  return n;
 }
 
 /// The bytes of the files under [dir], 0 for a folder that does not exist.
@@ -306,37 +345,54 @@ Duration? estimateLeft(
       if (balanceLeft(season) > 0) season,
   ];
   if (runs.isEmpty && balances.isEmpty) return null;
-  var alone = 0.0;
-  final tasks = <double>[];
-  final waiting = <(int, double)>[];
-  // The minutes from the first episodes' end to the end of each season's
-  // last run.
-  final seasonEnd = <int, double>{};
+  // The minutes from now to the end of each season's last run, and to the
+  // end of each new season's first episode, which its other runs wait for.
+  final seasonEnd = <int, double>{}, ready = <int, double>{};
   void ends(int season, double at) =>
       seasonEnd[season] = max(seasonEnd[season] ?? 0, at);
+  final tasks = <double>[];
+  final waiting = <({int season, bool first, double m})>[];
   for (final r in runs) {
     final m = r.parts.fold(0.0, (a, p) => a + left(p.part, p.base));
-    if (r.first) {
-      // With more than one task the first episodes are made side by side.
-      alone = jobs > 1 ? max(alone, m) : alone + m;
-    } else if (r.parts.any((p) => p.part.state == ConvertState.converting)) {
+    if (jobs > 1 &&
+        r.parts.any((p) => p.part.state == ConvertState.converting)) {
       tasks.add(m);
       ends(r.season, m);
+      if (r.first) ready[r.season] = m;
     } else {
-      waiting.add((r.season, m));
+      waiting.add((season: r.season, first: r.first, m: m));
     }
   }
-  while (tasks.length < jobs) {
+  final firsts = {
+    for (final r in runs)
+      if (r.first) r.season,
+  };
+  while (tasks.length < max(jobs, 1)) {
     tasks.add(0);
   }
-  // Each waiting run goes to the task that is free first.
-  for (final (season, m) in waiting) {
+  // A free task takes the first waiting run that can start then, else the
+  // one that can start first. A season's runs wait for its first episode.
+  double readyAt(({int season, bool first, double m}) w) =>
+      w.first || !firsts.contains(w.season)
+      ? 0
+      : ready[w.season] ?? double.infinity;
+  while (waiting.isNotEmpty) {
     var i = 0;
     for (var k = 1; k < tasks.length; k++) {
       if (tasks[k] < tasks[i]) i = k;
     }
-    tasks[i] += m;
-    ends(season, tasks[i]);
+    final free = tasks[i];
+    var pick = waiting.indexWhere((w) => readyAt(w) <= free);
+    if (pick < 0) {
+      pick = 0;
+      for (var k = 1; k < waiting.length; k++) {
+        if (readyAt(waiting[k]) < readyAt(waiting[pick])) pick = k;
+      }
+    }
+    final w = waiting.removeAt(pick);
+    tasks[i] = max(free, readyAt(w)) + w.m;
+    ends(w.season, tasks[i]);
+    if (w.first) ready[w.season] = tasks[i];
   }
   final runsEnd = tasks.fold(0.0, max);
   // With one task the tool balances a season before the next season's
@@ -347,6 +403,6 @@ Duration? estimateLeft(
         ? chain + balanceLeft(season)
         : max(seasonEnd[season] ?? 0, chain) + balanceLeft(season);
   }
-  final minutes = alone + (jobs <= 1 ? runsEnd + chain : max(runsEnd, chain));
+  final minutes = jobs <= 1 ? runsEnd + chain : max(runsEnd, chain);
   return Duration(seconds: (minutes * 60).round());
 }

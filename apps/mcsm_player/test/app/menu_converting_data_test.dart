@@ -168,7 +168,7 @@ void main() {
     );
     state.setSettingsTab(settingsTabIds.indexOf('game'));
     await settle();
-    final folder = _text('Converting 52 %');
+    final folder = _text('Converting 51 %');
     expect(folder, findsOneWidget);
     await tester.tap(folder);
     await settle();

@@ -41,7 +41,7 @@ void main() {
       paused: true,
     );
     expect(statusHeading(paused), 'Conversion Paused');
-    expect(statusValue(paused), '1 %');
+    expect(statusValue(paused), '2 %');
     expect(statusLines(paused).last.$2, 'Paused');
     expect(
       statusHeading(SetupConversion(episodes: c.episodes)),
