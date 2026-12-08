@@ -17,9 +17,10 @@ import 'menu_service.dart';
 import 'save_delete.dart';
 
 /// The textures of the episode menu beside the kit's, S2's display art of
-/// its episodes with a Jesse and the carousel's own.
+/// its episodes with the default Jesse and the carousel's own. The art of
+/// another Jesse loads when it shows.
 final episodeArt = [
-  for (final i in _jesseArt) displayArt(i),
+  for (final i in _jesseArt) displayArt(i, defaultJesse(2)),
   ...carouselTextures,
 ];
 
@@ -94,7 +95,7 @@ UiItemInfo episodeInfo(GameMenuState m, CatalogEntry e) {
   final (heading, title) = episodeTitles(m, e);
   final t = m.seasons[e.season]?.texts ?? const {};
   return UiItemInfo(
-    backdrop: episodeBackdrop(e),
+    backdrop: episodeBackdrop(e, artJesse(m, e.season)),
     image: e.season == 1 ? 'ui_seasonPass_seasonOneImage' : null,
     heading: e.isEpisode ? heading : '$heading · ${e.sceneWords}',
     title: e.isEpisode ? title : e.sceneWords,
@@ -102,26 +103,37 @@ UiItemInfo episodeInfo(GameMenuState m, CatalogEntry e) {
   );
 }
 
-/// The full view's art behind [e]: S2's key art of its episode, else the
-/// episode art made from its season's episode menu, else Season One's
-/// background.
-String episodeBackdrop(CatalogEntry e) => e.season == 2
-    ? displayArt(e.isEpisode ? e.number : 1)
+/// The full view's art behind [e] for the Player Choice [jesse]: S2's key
+/// art of its episode, else the episode art made from its season's episode
+/// menu, else Season One's background.
+String episodeBackdrop(CatalogEntry e, int jesse) => e.season == 2
+    ? displayArt(e.isEpisode ? e.number : 1, jesse)
     : (e.isEpisode ? madeArt(e) : null) ?? 'ui_seasonPass_seasonOneBackground';
 
 /// S2's episodes whose display art has a picture per Jesse.
 const _jesseArt = {1, 3, 4};
 
-/// S2's display art of [episode] with the first Jesse, as the episode
-/// select shows it for the player's Jesse when the season has that picture
-/// [SRC UI_CarouselElementEpisode.lua GetDisplayImage].
-String displayArt(int episode) =>
-    _jesseArt.contains(episode) ? '${keyArt(episode)}_jesse1' : keyArt(episode);
+/// S2's display art of [episode] with the Player Choice [jesse], the
+/// picture of that Jesse where the season has one
+/// [SRC UI_CarouselElementEpisode.lua GetDisplayImage, which reads
+/// PlayerChoice_Get].
+String displayArt(int episode, int jesse) => _jesseArt.contains(episode)
+    ? '${keyArt(episode)}_jesse$jesse'
+    : keyArt(episode);
 
-/// The card picture of [e]: S2's card of its episode, else the episode art's
-/// card, else Season One's art.
-String episodeCard(CatalogEntry e) => e.season == 2
-    ? displayArt(e.isEpisode ? e.number : 1)
+/// The Player Choice whose art the menu shows for [season]: the Jesse that
+/// More Options picked for a new playthrough, else the Jesse of the
+/// playthrough [slot], by default the season's current one, else the
+/// season's default Jesse.
+int artJesse(GameMenuState m, int season, [String? slot]) =>
+    m.jessePicked(season) ??
+    m.seasons[season]?.jesse[slot ?? currentSlot(m, season)] ??
+    defaultJesse(season);
+
+/// The card picture of [e] for the Player Choice [jesse]: S2's card of its
+/// episode, else the episode art's card, else Season One's art.
+String episodeCard(CatalogEntry e, int jesse) => e.season == 2
+    ? displayArt(e.isEpisode ? e.number : 1, jesse)
     : (e.isEpisode ? madeCard(e) : null) ?? 'ui_seasonPass_seasonOneImage';
 
 /// The newest save of either season with an episode to load it in.
@@ -226,9 +238,9 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
       UiCarouselCard(
         id: e.name,
         label: label,
-        image: episodeCard(e),
+        image: episodeCard(e, artJesse(m, e.season)),
         tag: seasonTitle(e.season).toUpperCase(),
-        backdrop: episodeBackdrop(e),
+        backdrop: episodeBackdrop(e, artJesse(m, e.season)),
         title: episodePanelTitle(m, e),
         status: seasonTitle(e.season).toUpperCase(),
         body: e.isEpisode

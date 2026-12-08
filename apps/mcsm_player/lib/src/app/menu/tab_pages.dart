@@ -134,7 +134,10 @@ List<UiSetting> _markRows(GameMenuState m, int season, List<MenuMark> marks) {
         // S1 has no art of its own per episode.
         example: e == null || season == 1
             ? null
-            : (_) => UiImage(episodeBackdrop(e), cover: true),
+            : (_) => UiImage(
+                episodeBackdrop(e, artJesse(m, e.season)),
+                cover: true,
+              ),
       ),
     );
   }

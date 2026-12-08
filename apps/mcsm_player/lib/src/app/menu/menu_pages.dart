@@ -112,7 +112,7 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
       backdrop: switch (storyOrder(
         m,
       ).where((e) => e.name == name).firstOrNull) {
-        final e? => episodeBackdrop(e),
+        final e? => episodeBackdrop(e, artJesse(m, e.season)),
         null => null,
       },
       body: null,
@@ -344,7 +344,10 @@ UiSetting _saveRow(GameMenuState m, int season, MenuSave s) {
 /// The save's preview when its store holds a fresh one, else the episode's
 /// art while the preview is asked for.
 Widget _preview(GameMenuState m, CatalogEntry e, MenuSave s, String? store) {
-  final art = UiImage(episodeBackdrop(e), cover: true);
+  final art = UiImage(
+    episodeBackdrop(e, artJesse(m, e.season, s.slot)),
+    cover: true,
+  );
   if (store == null) return art;
   if (!previewFresh(store, s.bundle)) {
     m.widget.previews?.want(e, store, s);

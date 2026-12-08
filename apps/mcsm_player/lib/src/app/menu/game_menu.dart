@@ -278,6 +278,9 @@ class GameMenuState extends State<GameMenu> {
 
   int jesseOf(int season) => _jesse[season] ?? defaultJesse(season);
 
+  /// The Jesse picked for a new playthrough of [season], null until picked.
+  int? jessePicked(int season) => _jesse[season];
+
   void setJesse(int season, int choice) =>
       setState(() => _jesse[season] = choice);
 

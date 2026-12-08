@@ -328,7 +328,7 @@ List<(CatalogEntry, UiCarouselCard)> pendingCards(GameMenuState m) {
       : converting
       ? 'CONVERTING ${percentText(p.male.progress)}'
       : 'WAITING';
-  final art = displayArt(p.number);
+  final art = displayArt(p.number, artJesse(m, p.season));
   return (
     e,
     UiCarouselCard(

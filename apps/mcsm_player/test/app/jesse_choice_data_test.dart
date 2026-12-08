@@ -129,7 +129,11 @@ void main() {
       expect(jesse.dropdown, isTrue);
       // The page draws over the episode's own art.
       final e = catalog[season]!.firstWhere((x) => x.name == name);
-      expect(showsImage(episodeBackdrop(e)), isTrue, reason: name);
+      expect(
+        showsImage(episodeBackdrop(e, defaultJesse(season))),
+        isTrue,
+        reason: name,
+      );
       // The New Game row's panel shows the Jesse it starts with.
       expect(showsImage(jessePortrait(season, defaultJesse(season))), isTrue);
       // Down to the row, Enter opens the list, Up focuses the last female

@@ -93,6 +93,13 @@ void main() {
     expect(windows[2]!.first.path, '${slashed(real)}/ep201');
   });
 
+  test('S2\'s display art is the Jesse\'s own where the season has one', () {
+    // [SRC UI_CarouselElementEpisode.lua GetDisplayImage]
+    expect(displayArt(1, 7), 'ui_carouselDisplay_imageEpisode1_jesse7');
+    expect(displayArt(4, 2), 'ui_carouselDisplay_imageEpisode4_jesse2');
+    expect(displayArt(2, 7), 'ui_carouselDisplay_imageEpisode2');
+  });
+
   test('an episode takes its season\'s state', () {
     folder();
     meta('s2', 'format: $gameFormat\nmigrating: ${gameFormat + 1}\n');
