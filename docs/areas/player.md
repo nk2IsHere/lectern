@@ -1346,6 +1346,15 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The game's cursor under the platform's pointer (`$MCSM_DATA/evidence/pausepointer/`): checked on the Mac with
   unattended runs that play as a focused window. Not checked: a real Linux window under Wayland with a real mouse and
   its fractional scale, Windows, a pause menu opened from S2's mouse-look and S2's pause menu.
+- The pause menu's settings in play (`$MCSM_DATA/evidence/pausesettings/`): checked on the Mac with `MCSM_PLAY_PRESS`
+  at 1920 by 1048 and 1512 by 982 points at a pixel ratio of 2, and with the player's own pixel maths forced to 1.25,
+  in S1's and S2's Audio pages, Gameplay, Graphics, Advanced Display and Crowd Play. The sliders show the prefs in both
+  seasons and the keys and a click change the saved pref. Not checked: the selection that the owner saw away from the
+  row under the pointer at a display scale of 1.25 on Linux and Windows, which the Mac runs do not show, the sound of
+  a moved slider, a drag of S1's handle and the close on Windows and Linux.
+- The episode select's card clicks: the first click on a card selects it on the Mac, with every episode converted and
+  with only Ep101 and Ep201. Not checked: the owner's case on Windows, where the first click showed Ep101's card, and a
+  click while a conversion runs.
 - The main menu while a conversion runs (`$MCSM_DATA/evidence/menu-converting/`): `menu_converting_data_test` loads the
   kit from clones of S1's season and Ep101 with no pointer to the UI mod and draws the brightness calibration with S1's
   title, the main page, Settings and Settings, Game with a conversion that runs and one that paused, at 1920 by 1080 in
@@ -1450,6 +1459,8 @@ Each folder is under `$MCSM_DATA/evidence/`.
   was ended alone left none of its runs behind, in a run with a child run and in one stopped during a fold, and the
   unit tests end a child's `ping` with its job. Without a job a `ping` outlived its ended parent there. Not checked:
   Pause and Stop in Lectern itself, Lectern quitting or crashing during S2's `impellerc` compiles, and Windows on ARM.
+- S1's episode art is 1920 by 1080 and its cards 640 by 360, which a window over 1920 by 1080 pixels draws enlarged. S2's
+  display art is the exe's own at its own size and draws enlarged over the whole view.
 - The menu's files of both installs (about 0.6 GB in the data folder while neither season is in the game folder) are
   not counted in the setup's Space Needed, and the Main Menu row of the Conversion tab gives no count while they are
   made.
