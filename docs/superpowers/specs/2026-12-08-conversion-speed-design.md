@@ -139,6 +139,13 @@ its estimates, H the game folder's form.
 | Its S1 part, from the start to the last S1 overlay | 56 min | 48 min |
 | Its CPU time | | 429 min, 3.3 threads busy on average |
 | Both first episodes on the workstation, one after the other and side by side (E) | 1,536 s | 973 s |
+| A first conversion on the workstation, 4 tasks, both seasons and Jesses, with E, quiet disk, to the last overlay | 106 min | 95.4 min |
+| The same with both balances, which 0.2.5 added | | 112.5 min |
+| Its first playable episode of S1 and of S2 | 5.3 and 25.6 min | 4.5 and 13.0 min |
+| Its S1 part, from the start to the last S1 overlay | 56 min | 33.5 min |
+| Its CPU time | | 537 min, 4.8 threads busy on average, the disk busy 63 % |
+| Ep102 and Ep202 on the workstation, slice and cook, alone, after that conversion | | 190 s and 578 s |
+| A first conversion on the Mac, 3 tasks, estimated from the single episodes | | about 85 min to the last overlay, 93 to 102 min with the balances |
 
 On the Mac, a disk without platters, an overlay takes a third to two fifths of its time before. The workstation's
 first conversion (`$MCSM_DATA/evidence/slicespeed/workstation/`) did not gain. Its staging and game folder are on the
@@ -164,13 +171,42 @@ The textures that an overlay took from another of the same commit: 2,048 of Ep10
 each female overlay between 93 % and 99.7 %. The disk's peak of the run's folder, its staging, its data and its game
 folder, was 56.5 GB for a game folder of 52.8 GB.
 
+A first conversion with the tool of `d9840d91`, the queued writer and E included, ran on the workstation while no other
+job used its data disk (`$MCSM_DATA/evidence/calibrate-030/`, the disk's use, the load and the I/O pressure every 5
+seconds). It ran as the setup runs it, `game update --stop-with-stdin --ask-to-balance --jobs=4` with both installs,
+each `ready to balance` answered at once. The first episodes took 4.5 and 13.0 minutes side by side, the load near 6
+and the processors 29 % busy. S1's 15 other overlays took 20 minutes on 4 tasks, the load near 11. S2's runs and S1's
+balance then shared the disk, busy 77 % of the time with the I/O pressure at 45 %. The processors were 23 to 33 % busy
+until the end. The S2 overlays made beside S1's balance took 30 to 49 minutes and those after it 7 to 19. The
+female overlays, which take their textures from their episode, took 7 to 17 minutes against 19 to 41 for S2's male
+overlays. The balances took 24.3 minutes for S1 and 17.1 for S2. The conversion is bound by the hard disk: the whole
+run kept 4.8 of 16 threads busy on average.
+
+The Mac's estimate scales each season's overlays and the balances of that conversion by the Mac's single episodes made
+alone over the workstation's (0.46 for Ep102, 0.69 for Ep202) and places them as the setup does on 3 tasks: 4 threads
+each, as each of the workstation's 4 tasks had. It leaves out the Mac's 16 GB of memory, which three S2 slices of up
+to 6 GB each exceed. The Mac's single episodes ran beside other work (load 15 to 49). With 2 tasks the same scale
+gives about 103 minutes to the last overlay.
+
+The made folder read whole (`mcsm game check --files`) passed: 524,433 files of 79.4 GB, none damaged, in 198 s. The
+views of Ep102 and of Ep103's female overlay are the same as the shared game folder's, file by file (44,656 and 37,003
+files). Ep202's and Ep205's female overlay's views differ from it only in `cooked/`: the S2 shader bundles and the
+records that hold their hashes (155 and 170 files). The shared folder's S2 programs were cooked at an earlier commit
+and prismarine pin. Ep202 made alone at the same commit holds the same shader bundles and every file the same but three
+lists of names (`manifest.json`, `cooked/schedule.json`, `cooked/symbols.json`) and two chores whose names differ in
+case (`ui_quicktimeEvent_promptFail` beside `ui_quickTimeEvent_promptFail`). The balanced season holds those chores
+with the spelling of another episode. The treehouse differs from the shared folder in `cooked/symbols.json`, which was
+not traced.
+
 ## Open
 
-- A first conversion on the workstation with E and the balances is not measured: its disk was busy with other agents'
-  runs. The single-episode A/B and the first episodes' A/B stand for it: E saves about 9 of the 132 minutes, so the
-  conversion beside other jobs is still slower than the 106 minutes of 2026-12-07 on a quiet disk. The setup's
-  `overlayMinutes`, its step parts and the log that its tests replay change with a first conversion of this tool on a
-  quiet disk.
+- `game update` keeps each archive that a balance replaced open until it ends (`PackedLayer.forget` drops the layer
+  without closing its `Archive`). The disk of the measured conversion held 50 GB of deleted archives at its end and
+  peaked at 76.1 GB beside a folder of 52.7 GB.
+- A season's balance runs on the main isolate of `game update`. While S1's balance read and cooked, the tool forwarded
+  no line of S2's runs for 18 minutes and started no run for 6, with two tasks idle. On the hard disk the balance also
+  doubled the time of the S2 overlays beside it. A balance on an isolate of its own, or after the last run on a disk
+  with platters, would take that time back.
 - The workstation's disk with platters bounds a conversion there while other work writes to it. The next steps for it
   are one fold of `cooked.zip` per made overlay (G) and a new season's first episode made packed in place of loose,
   which `game update`'s build would take raw. The slicer's thread as the one reader of the textures and the meshes
