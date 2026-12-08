@@ -7,6 +7,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
+import 'package:prismarine_debug/prismarine_debug.dart'
+    show FrameCopy, FrameHistory;
 import 'package:prismarine_jobs/prismarine_jobs.dart' show processFootprint;
 import 'package:prismarine_loop/prismarine_loop.dart';
 
@@ -235,6 +237,32 @@ class RunTrace {
     _line.close();
   }
 }
+
+/// Opens the run's record under [root] when [keep] is true
+/// ([PlayerArgs.diagnostics] of a session that is not a backdrop). Returns
+/// null otherwise, and then no run folder is made.
+RunTrace? openRunRecord({
+  required bool keep,
+  String? root,
+  void Function(String)? log,
+}) => keep ? RunTrace.open(root: root, log: log) : null;
+
+/// Returns the F7 review's ring of [seconds] of shown frames when [keep] is
+/// true, else a ring of no frames that copies nothing. The glitch catcher
+/// reads the ring and gets one second of it even with [seconds] at 0.
+FrameHistory reviewHistory({
+  required bool keep,
+  required double seconds,
+  required bool catchGlitches,
+  required FrameCopy copy,
+}) => FrameHistory(
+  seconds: !keep
+      ? 0
+      : catchGlitches && seconds <= 0
+      ? 1
+      : seconds,
+  copy: copy,
+);
 
 /// A run-trace line's game fields (the sim reads them after its step): the
 /// input gate, keys, cursors, Jesse's and the shown camera's place.

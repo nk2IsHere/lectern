@@ -4,6 +4,8 @@ import 'dart:io' show Directory, File, Platform;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
+import '../developer_options.dart';
+
 /// A bad command line (exit 64).
 class UsageError implements Exception {
   UsageError(this.message);
@@ -13,7 +15,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--jesse=<n>] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]] [--gc-rounds=<MB>:<percent>|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--jesse=<n>] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]] [--gc-rounds=<MB>:<percent>|off] [--diagnostics=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -70,6 +72,7 @@ class PlayerArgs {
     this.launcherAsked = false,
     this.menuAsked = false,
     this.menuPress = const [],
+    this.diagnosticsAsked,
     this.sliceGiven = false,
   }) : renderPrefs = renderPrefs ?? {};
 
@@ -90,6 +93,26 @@ class PlayerArgs {
   /// 1000 by default. `MCSM_MENU_SHOTS=<n>` saves the picture before every
   /// n-th press only, and 0 saves none.
   final List<String> menuPress;
+
+  /// `--diagnostics=on|off`, null when the command line does not give it.
+  final bool? diagnosticsAsked;
+
+  /// True when the run keeps its record for diagnosis. The record is the run
+  /// folder with its trace, events and route, the snapshot shadow, the F7
+  /// review's frame history and the frame gaps of the end report. A
+  /// developer's run keeps it, as does a run that asks for a tool that
+  /// writes into the run folder. A run that the main menu started keeps it
+  /// only while Enable Developer Options is on. `--diagnostics` decides over
+  /// both.
+  bool get diagnostics =>
+      diagnosticsAsked ??
+      (!menu ||
+          developerOptionsOn(renderPrefs) ||
+          shotAt.isNotEmpty ||
+          recordFrames.isNotEmpty ||
+          reviewAt != null ||
+          dumpAt != null ||
+          catchGlitches);
 
   /// `--slice` was on the command line.
   final bool sliceGiven;
@@ -415,6 +438,7 @@ class PlayerArgs {
         'launcher',
         'menu',
         'menu-press',
+        'diagnostics',
         'start',
         'choices',
         'jesse',
@@ -729,6 +753,12 @@ class PlayerArgs {
           if (id.isNotEmpty) id,
       ],
       sliceGiven: opts['slice'] != null,
+      diagnosticsAsked: switch (opts['diagnostics']) {
+        null => null,
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--diagnostics wants on or off, got "$v"'),
+      },
       inputDevice: switch (InputDevice.parse(opts['input-device'] ?? 'auto')) {
         final d? => d,
         null => throw UsageError(

@@ -194,7 +194,12 @@ extension _PlayerTick on _PlayerAppState {
     // By position: the log's window drops lines once they are read.
     final log = s.runtime.log, lines = log.lines;
     final from = _logSeen - log.base;
-    for (var i = from < 0 ? 0 : from; i < lines.length; i++) {
+    final first = !widget.debug.sampling
+        ? lines.length
+        : from < 0
+        ? 0
+        : from;
+    for (var i = first; i < lines.length; i++) {
       final l = lines[i];
       final kind = '${l['type']}';
       if (kind == 'sound') continue;

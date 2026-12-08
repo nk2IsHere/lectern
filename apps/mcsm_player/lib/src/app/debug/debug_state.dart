@@ -247,6 +247,24 @@ class DebugState extends FrameSamples {
   @override
   GameFrameSample newSample() => GameFrameSample();
 
+  /// True while frames are sampled for the frame graph and log lines are
+  /// kept for the tracer. While it is false [beginFrame] returns one reused
+  /// sample that no graph keeps and [trace] keeps nothing.
+  bool sampling = true;
+  final _idle = GameFrameSample();
+
+  @override
+  FrameSample beginFrame() => sampling ? super.beginFrame() : (_idle..reset());
+
+  @override
+  FrameSample? get openFrame => sampling ? super.openFrame : null;
+
+  @override
+  void endFrame(FrameSample f, {double raster = 0, bool keepOpen = false}) {
+    if (identical(f, _idle)) return;
+    super.endFrame(f, raster: raster, keepOpen: keepOpen);
+  }
+
   bool paused = false;
   bool _step = false;
   double _speed = 1;
@@ -272,6 +290,7 @@ class DebugState extends FrameSamples {
   final tracer = ListQueue<TraceLine>();
 
   void trace(double t, String kind, String text) {
+    if (!sampling) return;
     tracer.addLast(TraceLine(t, kind, text));
     while (tracer.length > _lines) {
       tracer.removeFirst();

@@ -61,10 +61,16 @@ extension _PlayerDebugActions on _PlayerAppState {
     widget.log?.call('shot: ${out.path}');
   }
 
+  /// Logs that [tool] has no run folder in this session.
+  void _noRecord(String tool) => widget.log?.call(
+    '$tool: this session keeps no run folder. Turn on Enable Developer '
+    'Options and start the episode again.',
+  );
+
   Future<void> _dump() async {
     final s = widget.session;
     final dir = _trace?.dir;
-    if (dir == null) return;
+    if (dir == null) return _noRecord('dump');
     // The screenshot is what the window shows (a held frame: the last
     // presented image).
     final boundary =
@@ -167,7 +173,7 @@ extension _PlayerDebugActions on _PlayerAppState {
   /// F5 / "Save here": this run's route to now, under the run.
   Future<void> _saveHere() async {
     final dir = _trace?.dir;
-    if (dir == null) return;
+    if (dir == null) return _noRecord('debug save');
     // The route to now and the game save of this moment beside it (the
     // load's fallback when the route no longer replays).
     final String? out;
@@ -236,7 +242,7 @@ extension _PlayerDebugActions on _PlayerAppState {
   /// `runs/<stamp>/frames/<n>/`.
   void _recordFrames({double? seconds}) {
     final dir = _trace?.dir;
-    if (dir == null) return;
+    if (dir == null) return _noRecord('frame recorder');
     _frames.start(dir, seconds: seconds);
     if (_panel) _panelSet(() {});
   }

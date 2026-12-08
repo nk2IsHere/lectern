@@ -62,6 +62,7 @@ extension _PlayerStack on _PlayerAppState {
                             // A new frame for the review's history: not a repeat
                             // (paced, held), nor while paused or reviewing.
                             final keep =
+                                _history.enabled &&
                                 !paced &&
                                 s.presenting &&
                                 !widget.debug.paused &&

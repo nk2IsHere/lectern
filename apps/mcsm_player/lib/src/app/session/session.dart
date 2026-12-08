@@ -47,7 +47,8 @@ part 'session_step.dart';
 /// player's view of the game ([view]). Both modes step it.
 class Session {
   Session._(this.sim, this.view, this._args, this._log)
-    : runtime = view.runtime;
+    : runtime = view.runtime,
+      diagnostics = _args.diagnostics;
   final PlayerArgs _args;
   final void Function(String) _log;
 
@@ -266,6 +267,11 @@ class Session {
 
   /// The main menu started the run.
   bool get menuRun => _args.menu;
+
+  /// True when the session keeps its record for diagnosis
+  /// ([PlayerArgs.diagnostics]), as the run's options were at its open. The
+  /// sim decided its route recording at the same moment.
+  final bool diagnostics;
 
   /// Whether the debug keys act (F1, F3, F5, F6, F7, F12, P, [ and the
   /// speed keys): in a run the main menu started, while the player's

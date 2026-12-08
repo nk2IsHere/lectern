@@ -311,10 +311,12 @@ class _PlayerAppState extends State<PlayerApp>
   /// The first picture was painted ([PlayerApp.onFirstPicture]).
   bool _pictured = false;
 
+  /// The session keeps its record for diagnosis: the run folder, the
+  /// review's frame history and the frame gaps. A backdrop keeps none.
+  late final bool _keeps = !widget.backdrop && widget.session.diagnostics;
+
   /// The run's diagnosis record (trace.jsonl + events.jsonl).
-  late final RunTrace? _trace = widget.backdrop
-      ? null
-      : RunTrace.open(log: widget.log);
+  late final RunTrace? _trace = openRunRecord(keep: _keeps, log: widget.log);
 
   /// Heap snapshots at chosen game times (MCSM_HEAP_SNAPSHOT).
   final HeapSnapshots? _heapSnapshots = HeapSnapshots.fromEnvironment();
@@ -422,11 +424,10 @@ class _PlayerAppState extends State<PlayerApp>
   /// (metal_frames.dart); null elsewhere or with MCSM_GPU_FRAME_GATE=off.
   MetalFrameLimiter? _limiter;
 
-  late final _history = FrameHistory(
-    // The catcher reads the ring: it needs one even with --history=0.
-    seconds: widget.catchGlitches && widget.historySeconds <= 0
-        ? 1
-        : widget.historySeconds,
+  late final _history = reviewHistory(
+    keep: _keeps,
+    seconds: widget.historySeconds,
+    catchGlitches: widget.catchGlitches,
     copy: SceneCopy(),
   )..onFrameDone = _catcher?.frameDone;
 
@@ -458,6 +459,7 @@ class _PlayerAppState extends State<PlayerApp>
   /// Pauses the game and opens the review over the kept frames.
   void _openReview({bool autoSave = false}) {
     if (_reviewing) return;
+    if (!_keeps) return _noRecord('review');
     if (!_history.enabled || _history.length == 0) {
       widget.log?.call('review: no frames kept (--history=0?)');
       return;
@@ -743,7 +745,8 @@ class _PlayerAppState extends State<PlayerApp>
   /// A chosen controller that isn't connected: no pad matches it.
   static const _noPad = PadDevice(uuid: '', nth: -1, name: '');
 
-  /// Wall-clock gaps between ticks (ms): the UI isolate's frame times.
+  /// Wall-clock gaps between ticks (ms): the UI isolate's frame times. A
+  /// session without its record keeps none.
   final _gaps = <double>[];
 
   /// MCSM_FRAME_LOG's ticks and engine frame timings (frame_log.dart).
@@ -786,7 +789,7 @@ class _PlayerAppState extends State<PlayerApp>
     final stepUs = paced ? _pace.begin(us) : (last == null ? 0 : us - last);
     if (stepUs < 0) return;
     _lastUs = us;
-    if (last != null) _gaps.add((us - last) / 1000);
+    if (last != null && _keeps) _gaps.add((us - last) / 1000);
     final wall = frameDt(paced ? _pace.stepSeconds : stepUs / 1e6);
     // The exe's frame dt from the wall clock; the audio follows the game,
     // never the other way round.
@@ -808,6 +811,8 @@ class _PlayerAppState extends State<PlayerApp>
     prof?.beginFrame(t: s.runtime.time, dt: wall);
     // The raw wall gap since the last tick (dt is clamped at 0.1 s).
     if (last != null) prof?.set('gap', (us - last) / 1000);
+    // The frame graph and the tracer serve the debug keys' panel alone.
+    widget.debug.sampling = !widget.backdrop && s.developerKeys;
     final sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
     _readPads(s);

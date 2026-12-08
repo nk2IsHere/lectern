@@ -80,7 +80,8 @@ class SimHost {
   InputScriptRunner? script;
 
   /// The run's os.time seed; the route a fast-forward replays; the run's
-  /// own recording (real time).
+  /// own recording (real time, when the run keeps its record for diagnosis,
+  /// [PlayerArgs.diagnostics]).
   int seed = 0;
   InputReplay? route;
   InputRecorder? recorder;
@@ -293,7 +294,7 @@ class SimHost {
       .._registry = registry
       .._tail = tail
       ..restored = restored
-      ..recorder = a.capture == null
+      ..recorder = a.capture == null && a.diagnostics
           ? (restored == null
                 ? InputRecorder(
                     game,

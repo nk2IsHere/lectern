@@ -68,4 +68,29 @@ void main() {
     skip: skip,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  test(
+    'a real-time run that the main menu started without Enable Developer '
+    'Options records no route; a developer\'s run records one',
+    () {
+      SimHost open(List<String> more) => SimHost.open(
+        PlayerArgs.parse([
+          '--slice=$_slice',
+          '--audio=off',
+          '--saves=off',
+          '--snapshots=off',
+          ...more,
+        ]),
+        log: (_) {},
+      );
+      final menu = open(['--menu']);
+      expect(menu.recorder, isNull);
+      menu.close();
+      final developer = open(const []);
+      expect(developer.recorder, isNotNull);
+      developer.close();
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }
