@@ -252,8 +252,7 @@ back to them (`sliceRecord` of `mcsm_paths`).
 ## In the game folder
 
 - An episode of the game folder (`converted/game/<name>/`) holds the files above that differ from its season's, plus
-  `metadata.yml` (its dependencies, its slice arguments as `slice:`, its `format` and `compatible` and how it was
-  made). Its manifest is trimmed (`trimManifest`): no `slice`, `converter`, `format`, `arguments`, `references` (the strings bank's `audio/event_symbols.json` holds every event; `eventPath` reads it),
+  `metadata.yml` (its dependencies, its `format` and `compatible` and how it was made). Its manifest is trimmed (`trimManifest`): no `slice`, `converter`, `format`, `arguments`, `references` (the strings bank's `audio/event_symbols.json` holds every event; `eventPath` reads it),
   clips' `via`, voice sample counts or `profile.enabledSets`; the slicer's `warnings`, `audit`, `references`, the
   clips' `via` and the agents' and voice lines' `unresolved` entries are the episode's slice report,
   `$MCSM_DATA/reports/slices/<name>.json`, which the tools read through `sliceRecord`. Its `agents` and `symbols` are

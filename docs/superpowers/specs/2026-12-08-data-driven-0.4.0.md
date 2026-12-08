@@ -285,7 +285,8 @@ declaration files at a mod's root are not game files: the mod's layer does not r
 
 - `metadata.yml` loses `slice:`. A migration step of kind mark, from the format of the day to the next, removes the
   key from every overlay. It changes no game file and leaves `compatible:` where it was. The players of the format
-  before still read the folder. The manifest keeps the slicer's `arguments` as the record of the slice's making.
+  before still read the folder, and the players of the new format read the overlays of the format before as they
+  are. The tools find an overlay's arguments in the declarations by its name.
 - The check overlays that the setup of 0.3.0 made in a player's folder (`adv_forestTreehouse`,
   `adv_orderHallTreasureRoom201`) stay. The menus hide them without Enable Developer Options.
 - The saved menu look stays `s1` or `s2`, now the declared season ids.

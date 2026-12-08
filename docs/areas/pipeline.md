@@ -377,7 +377,8 @@ season's install of the same places without the options and without the checks.
 - An episode sliced for the other Jesse is an overlay of its own beside the episode, `ep<n>_female` beside `ep<n>`,
   with its own boot and `dependencies: [<season>]` and holds what differs from its season. `mcsm game update` makes
   each episode's female overlay where it is missing (after its season, for a new season) and keeps it current as it
-  keeps the episode; `--no-female` leaves them out and `mcsm game remake` remakes the ones the folder has. A remake
+  keeps the episode; `--no-female` leaves them out and `mcsm game remake` remakes the ones the folder has. The overlay
+  and its arguments are the female option's of `mods/base/variants.yml`. A remake
   makes it as it makes an episode: `mcsm slice <install> --episode=<set> --jesse=female --views` into staging (the
   slice is `slices/ep<n>_female/`), its records, programs and schedule cooked in the slice, then put in place as a new
   packed overlay whose `metadata.yml` starts on its season. By hand that is a `metadata.yml` and `mcsm game take <slice>
@@ -577,9 +578,14 @@ season's install of the same places without the options and without the checks.
   a release's `release.json`. Each migration says whether the players of the format before it still read what it
   makes (`breaks:`, false for a mark). The tools write `compatible:` beside `format:`, the `to` of the last migration
   that breaks. A player reads an overlay whose `compatible` is at most its own format ([player](player.md)).
-- The slicer records its arguments after the install in the slice's manifest and `build`, `take` and `remake` write
-  them into the overlay's `metadata.yml` as `slice:`. A migration slices an overlay with them, else with the table of
-  `mcsm game` (`gameSlices`); a female overlay without them takes its episode's with `--jesse=female`.
+- The tools find the slicer's arguments of an overlay by its name in the declarations of the base game and the mods
+  (`mods/base/slices.yml` and `variants.yml`, [design](../superpowers/specs/2026-12-08-data-driven-0.4.0.md)): a
+  slice's `scene`, `episode` and `with_scenes`, then for an option's overlay such as `ep101_female` the option's
+  `jesse`. A migration or a remake of an overlay that no declaration gives leaves it as it is. Format 5's mark removes
+  the `slice:` that older tools wrote into `metadata.yml`; the players of format 5 read the overlays of format 4 as
+  they are (`readsFrom`). `mcsm game update` makes the play slices from a release and the play and check slices from a
+  checkout, and `--purpose=play|check|all` sets it either way. `mcsm game declarations` prints the merged
+  declarations.
 - A test pins prismarine's `cookVersion` to the registry's `formatCookVersion`: a pin that changes the cook's format
   needs a recook migration.
 
