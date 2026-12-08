@@ -377,7 +377,8 @@ season's install of the same places without the options and without the checks.
 - An episode sliced for the other Jesse is an overlay of its own beside the episode, `ep<n>_female` beside `ep<n>`,
   with its own boot and `dependencies: [<season>]` and holds what differs from its season. `mcsm game update` makes
   each episode's female overlay where it is missing (after its season, for a new season) and keeps it current as it
-  keeps the episode; `--no-female` leaves them out and `mcsm game remake` remakes the ones the folder has. The overlay
+  keeps the episode; `--options` gives the options whose overlays it makes, by default those that the declarations make
+  by default, and `mcsm game remake` remakes the ones the folder has. The overlay
   and its arguments are the female option's of `mods/base/variants.yml`. A remake
   makes it as it makes an episode: `mcsm slice <install> --episode=<set> --jesse=female --views` into staging (the
   slice is `slices/ep<n>_female/`), its records, programs and schedule cooked in the slice, then put in place as a new

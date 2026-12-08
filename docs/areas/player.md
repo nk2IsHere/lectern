@@ -388,7 +388,8 @@ last. `play` opens the main menu, which takes the steps after it and numbers its
 
 Convert the Game starts the `mcsm` tool as a child process (`setup_conversion.dart`): `mcsm game update
 --out=<place>/converted/game --stop-with-stdin --ask-to-balance` with each chosen season's install (`--s1`, `--s2`),
-`--season` for one season and `--no-female` without female Jesse. Its environment sets `MCSM_DATA` to the player's data
+`--season` for one season and `--options` with the options checked, such as `--options=female` for the female Jesse's
+overlays (`--options=` for none). Its environment sets `MCSM_DATA` to the player's data
 folder and `MCSM_SHADER_JOBS` to the Parallel Tasks. With `--stop-with-stdin` the tool ends once its standard input
 closes, which happens when the player quits or crashes; a watch on an isolate of its own ends it within a second, also
 in the slicer's long synchronous steps. Every line of the tool goes to `logs/setup-<date>.log` of the data folder, which
@@ -462,7 +463,8 @@ check. It takes episodes only, such as `ep101,ep102`, and refuses another overla
 ### Space and time estimates
 
 Both estimates follow the order of `mcsm game update` (`setup_estimate.dart`, `runsOf`): the new seasons' first
-episodes, then one run of the tool per episode, which makes the episode's overlay and then its female Jesse's, and each
+episodes, then one run of the tool per episode, which makes the episode's overlay and then its options' overlays, such
+as its female Jesse's, and each
 season's balance once its overlays are made. With more than one Parallel Task the first episodes go side by side with
 both loose stagings at once, and each season's other runs start once its own first episode is made, beside the other
 season's first episode and its staging. The figures come from a first conversion of both seasons for both
@@ -470,7 +472,9 @@ Jesses with 4 Parallel Tasks on the workstation (a Ryzen 7 5800X of 16 threads, 
 job used) with the tool of 2026-12-08, its KTX2 textures and each balance in a run of its own. Its log is replayed in
 `test/app/setup/tool_lines/workstation_conversion.log`. `$MCSM_DATA/evidence/speedbalance/full/` has the disk's
 use every 5 seconds, the game and staging folders' sizes every 15 seconds and each overlay's size at each season's
-`ready to balance` and `balanced` lines.
+`ready to balance` and `balanced` lines. The figures are records of `mods/base/estimates.yml`, a season's with its
+option for an option's overlays (`optionEstimate`) and without one for its own figures (`seasonEstimate`); the setup
+takes the seasons, their episodes and the options from the declarations (`setup_declared.dart`).
 
 | Figure | S1 | S2 | Source |
 |---|---|---|---|
@@ -569,7 +573,7 @@ episodes. The player first finds the overlays as `mcsm game import` finds them (
 folder with a `metadata.yml` is one overlay, any other folder's overlays are its folders with a manifest, an overlay
 that this game folder has stays as it is, and a season that this folder lacks comes in whole. The import starts only
 when the game folder's disk has the room that it writes: each folder copied whole, each rebuilt overlay at the most of
-its own size and an episode's size before a balance (`overlayBytes`), and the setup's spare 2.5 GB (`importNeed`).
+its own size and an episode's size before a balance (`episodeBytesOf`), and the setup's spare 2.5 GB (`importNeed`).
 Otherwise the row says how much is free and needed and does not start.
 
 The import runs `mcsm game import --out=<game folder> --stop-with-stdin <folder>…` through the setup's tool runner
