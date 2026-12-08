@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -351,5 +352,57 @@ void main() {
         },
       );
     }
+  }, skip: !ready);
+
+  testWidgets('a click on an episode in work selects it from a ready '
+      "episode's button, as Right does", (tester) async {
+    addTearDown(tester.view.reset);
+    addTearDown(() {
+      SetupController.shared
+        ..state = const SetupState()
+        ..announced.clear();
+    });
+    SetupController.shared.announced.addAll([1, 2]);
+    await menuShots(
+      tester,
+      name: 'click_in_work',
+      look: MenuLook.fromId('s2'),
+      state: parallel(),
+      held: {'ep101', 'ep201'},
+      steps: (m, shot) async {
+        m.open('episodes');
+        await tester.pump(const Duration(milliseconds: 400));
+        final carousel = tester.state<UiCarouselState>(find.byType(UiCarousel));
+        String selected() => carousel.widget.page.cards[carousel.index].id;
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        Future<void> click(String card) async {
+          final at = tester.getCenter(find.byKey(ValueKey('episodes/$card')));
+          await mouse.moveTo(at);
+          await tester.pump(const Duration(milliseconds: 100));
+          await mouse.down(at);
+          await mouse.up();
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+
+        // A click on a ready episode's card moves the focus to its button.
+        // A click on the next card, whose episode is in work and has no
+        // button, selects that card at once, also after the tool's next
+        // lines.
+        await click('ep101');
+        expect(selected(), 'ep101');
+        await click('ep102');
+        expect(selected(), 'ep102');
+        SetupController.shared.state = parallel();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(selected(), 'ep102');
+        await shot('ep102');
+        await click('ep101');
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(selected(), 'ep102');
+        await mouse.removePointer();
+      },
+    );
   }, skip: !ready);
 }

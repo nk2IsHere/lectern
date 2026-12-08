@@ -299,8 +299,10 @@ class UiCarouselState extends State<UiCarousel> {
     if (f != _first) setState(() => _first = f);
   }
 
-  /// Selects card [i], keeping the focus on the action button when it is
-  /// there.
+  /// Selects card [i], keeping the focus on the action button when the
+  /// card has one. A card without one, such as an episode in work, takes
+  /// the focus itself. The focus would otherwise go to another card when
+  /// the button leaves the tree, and that card would take the selection.
   void select(int i) {
     final cards = widget.page.cards;
     if (cards.isEmpty) return;
@@ -313,7 +315,7 @@ class UiCarouselState extends State<UiCarousel> {
       });
       widget.page.onSelected?.call(cards[n].id);
     }
-    if (!_action.hasFocus) _card(n).requestFocus();
+    if (!_action.hasFocus || cards[n].action == null) _card(n).requestFocus();
   }
 
   /// The selected card's first legend entry that does something.

@@ -712,12 +712,13 @@ view shows the key art whole across its width, fading to black below and keeps t
 distance from the bottom. The row shows whole cards and moves a whole card at a time (`MoveToSelectedElement`) by left
 and right, the arrows at its ends (`UiStripArrow`), the wheel, a trackpad's pan (which macOS sends as pan-zoom events)
 and a touch drag (`UiStepScroll`). The mouse over a card shows the focus look without selecting it; a click selects it
-and goes up to its button. The selected card's art slides in from the side the selection moved to, as S2's transition
-chore moves its two image agents. S2's art shows the player's Jesse where the season has a picture per Jesse
-(`_jesse<n>` of episodes 1, 3 and 4 by Player Choice, `UI_CarouselElementEpisode.lua` GetDisplayImage): the Jesse that
-More Options picked for a new playthrough, else the Jesse of the season's current playthrough, else the season's default
-male Jesse (`artJesse`). A save's preview art takes its own playthrough's Jesse. Episodes 2 and 5 have one picture for
-every Jesse, as in the exe. S1's art is of one Jesse, the male Jesse of `ui_diorama`, as S1 ships no picture per Jesse.
+and goes up to its button. A card without a button, such as an episode in work, keeps the focus itself. The selected
+card's art slides in from the side the selection moved to, as S2's transition chore moves its two image agents. S2's art
+shows the player's Jesse where the season has a picture per Jesse (`_jesse<n>` of episodes 1, 3 and 4 by Player Choice,
+`UI_CarouselElementEpisode.lua` GetDisplayImage): the Jesse that More Options picked for a new playthrough, else the
+Jesse of the season's current playthrough, else the season's default male Jesse (`artJesse`). A save's preview art takes
+its own playthrough's Jesse. Episodes 2 and 5 have one picture for every Jesse, as in the exe. S1's art is of one Jesse,
+the male Jesse of `ui_diorama`, as S1 ships no picture per Jesse.
 The menus' pictures sample their mipmaps (`UiImage`, `FilterQuality.medium`), as a card draws its art at a third of its
 texels or less and plain linear sampling aliased.
 
@@ -1455,8 +1456,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
   row under the pointer at a display scale of 1.25 on Linux and Windows, which the Mac runs do not show, the sound of
   a moved slider, a drag of S1's handle and the close on Windows and Linux.
 - The episode select's card clicks: the first click on a card selects it on the Mac, with every episode converted and
-  with only Ep101 and Ep201. Not checked: the owner's case on Windows, where the first click showed Ep101's card, and a
-  click while a conversion runs.
+  with only Ep101 and Ep201. `menu_conversion_data_test` clicks Ep101's card, then Ep102's while the tool converts it,
+  and presses Right from Ep101's button, and Ep102's card takes the selection at once. Not checked: the owner's case
+  on Windows in a real player.
 - Mouse-look on Linux under Wayland (`$MCSM_DATA/evidence/pointerlock/`, `mouse_look_wayland_test.dart` and
   `wayland_lock_wire_test.dart` of `prismarine_loop`): checked on the workstation in a headless GNOME Shell 50 with
   the input of Mutter's remote desktop, in Ep201's free walk in Beacon Town in Fullscreen and in a 1280 by 720 window
