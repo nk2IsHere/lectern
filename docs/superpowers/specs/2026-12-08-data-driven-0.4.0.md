@@ -61,23 +61,17 @@ the draft has them.
   label: Season One
   # The game's title, as messages about the install give it.
   title: 'Minecraft: Story Mode'
-  # The install: its exe, the start of its archives' names and of the Mac version's bundle.
+  # The install's exe and the start of its archives' file names.
   exe: GameApp.exe
-  archives: MCSM_
-  mac_app: minecraft
-  # The archives' Blowfish key [LOCAL formats/ttarch2.md].
+  archive_prefix: MCSM_
+  # The archives' Blowfish key [LOCAL formats/telltale/archives.md].
   key: 8CD29B99…
   # The traced exe whose rules the season runs on.
   engine: GameApp.exe
   # The slice that the season is made from.
   base: ep101
-  begin_episode_prefix: Minecraft10
-  new_game_player_choice: 4
-  jesse_looks: 3
   menu_text_script: Menu.lua
   shared_store: true
-  jesse_male_sets: [JesseMale, 'JesseMale{number}', 'JesseMaleChores{number}']
-  choice_logs: generatedLog10
 ```
 
 | Field | Meaning | Today |
@@ -85,24 +79,23 @@ the draft has them.
 | `id` | The season's overlay in the game folder, its install folder in `$MCSM_INSTALLS`, its store's folder and the manifest's `season`. Required. | `GameProfile.season`, `GameSeason.name` |
 | `label` | The name in the menus and the setup. Required. | C6, U12 |
 | `title` | The game's title. Required. | `GameProfile.title` |
-| `exe`, `archives`, `mac_app` | The install's recognition. `exe` and `archives` are required. | S2, I1 to I4 |
-| `key` | The archives' Blowfish key in hex. Required. | `GameProfile._keyHex` |
+| `archive_prefix`, `key` | The install's recognition: a folder whose archives, or a Mac app bundle's, start with the prefix and of which one opens with the key holds the season. Required. | S2, I1 to I4 |
+| `exe` | The install's exe, which the slicer reads the engine's registered Lua names, S2's Enlighten bases and the symbol table from, and which the setup checks against `builds.yml`. Recognition does not depend on it. Required. | `GameProfile.exeName` |
 | `engine` | The traced exe whose rules the season runs on, `GameApp.exe` or `Minecraft2.exe`. Required. | `GameId`, `GameExe` |
 | `base` | The slice the season is made from, which makes the season playable. Required. | T7 |
 | `follows` | The season whose playthroughs a new game of this season's first episode continues. | C11 |
-| `begin_episode_prefix` | Menu_StartEpisode's "Begin Episode" value before the episode digit [SRC Menu_Main.lua]. | S6 |
-| `new_game_player_choice`, `jesse_looks`, `new_game_save` | The new game's Player Choice, the looks per Jesse and the save that a new game copies [SRC PlayerChoice.lua, Menu_CharacterSelect.lua, Menu_SaveFileCreator.lua]. `jesse_looks` is required. | S6 |
+| `new_game_save` | The event store that a new game's slot starts from, `exampleGameSave39.estore`, the previous season's outcome that S2's save file creator copies [SRC Menu_SaveFileCreator.lua]. | S6 |
 | `menu_text_script` | The script whose `Menu_Text` gives a menu node's text. Required. | S4 |
 | `shared_store` | The season keeps the player's shared store `saves/default`. | S4 |
-| `jesse_male_sets` | The sets that PlayerChoice.lua enables for the male Jesse, `{number}` standing for the episode's "Episode - Number". | L1 |
-| `choice_logs` | The shipped choice logs' names before the episode digit [SRC ChoiceStats.lua, SaveLoad.lua]. | L5 |
 | `extra_roots` | Files the season loads by a name that no string constant holds, as patterns. | L2, L3 |
 | `previous_game_saves` | The event stores that a new game copies the previous season's choices from, as patterns. | L4 |
 
-A pattern expands groups in braces from left to right, the leftmost group outermost, as a shell does: `{a,b}` gives
-each alternative, `{1..12}` each number and `{01..99}` each number padded to the width of the first bound; groups
-nest. `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx` gives the 18 names of today's loops in their order. A group
-with one word and no comma or range, such as `{number}` or `{slice}`, is a value that the reader of the field gives.
+A value that names one thing gives its full name, as the game has it: the save's file name, not its number, and no
+prefix that code completes. A list of names may use patterns, which expand groups in braces from left to right, the
+leftmost group outermost, as a shell does: `{a,b}` gives each alternative, `{1..12}` each number and `{01..99}` each
+number padded to the width of the first bound; groups nest. `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx` gives the
+18 names of today's loops in their order. A group with one word and no comma or range, such as `{number}` or
+`{slice}`, is a value that the reader of the field gives from the slice.
 
 `engine` selects the presets that stay code by the one-engine decision: the meta type registry, whether the exe holds
 the Enlighten direction bases, the Lua profile, the engine rules, the bindings' `tracedIn`, the text layouts'
@@ -115,6 +108,8 @@ presets, which is a build-time change.
 The episode count of a season (`GameProfile.episodeCount`, S1, U1, U2, U7) is the count of its episode slices. The
 season's first episode set (`GameSeason.firstEpisodeSet`, S5) is the `episode` of its first episode slice. The
 season's number in the player's code, parsed from the id today (C5), becomes its place in the order of the seasons.
+The "Begin Episode" value of S1's menu is the started episode's set, which `"Minecraft10" .. n` gives in
+Menu_Main.lua.
 
 `builds.yml` holds the traced builds: `season`, `sha256`, `store` and `version` of each, today's two GOG builds.
 
@@ -126,6 +121,7 @@ season's number in the player's code, parsed from the id today (C5), becomes its
   scope: play
   episode: Minecraft101
   choices: [jesse]
+  choice_logs: ['generatedLog101{A,B}.estore']
 # ep102 to ep108, then the check slice
 - name: adv_forestTreehouse
   season: s1
@@ -147,7 +143,8 @@ season's number in the player's code, parsed from the id today (C5), becomes its
 | `episode` | The episode set that the slice boots with. Alone it makes the whole episode. |
 | `scene` | The one scene that the slice is made from, without `.scene`. |
 | `with_scenes` | The scenes that the slice adds to its own, without `.scene`, such as the UI and logic scenes that the episode's Lua adds at run time. |
-| `choices` | The choices whose options apply to the slice. |
+| `choices` | The choices whose options make an overlay of the slice. |
+| `choice_logs` | The episode's shipped choice logs, Set A and Set B of its Generated Choices, which a later episode of the season reads for an episode that the playthrough skipped [SRC ChoiceStats.lua, Menu_EpisodeSelect.lua]. |
 | `start`, `start_script` | The values of `starts.yml` under this start and the script that a scene slice boots into (S7). |
 | `replaces` | The slice that this record takes the place of, whole. |
 | `removed` | `true` drops the slice. |
@@ -157,8 +154,8 @@ place among the season's episode slices in the merged order. The episodes are li
 and `ep201` to `ep205`. Their order is the order of play and of making.
 
 The tool maps the fields to the slicer's arguments in today's order: `<scene>.scene`, `--episode=<episode>`,
-`--add-scenes=<each>.scene,…`, `--views`. `--views` is the tool's own for every slice. An option that is not the
-default adds its fields: `jesse` as `--jesse`, `language` as `--language`.
+`--add-scenes=<each>.scene,…`, `--views`. `--views` is the tool's own for every slice. An option's overlay adds
+`--option=<option>`.
 
 ### Variants
 
@@ -167,32 +164,51 @@ default adds its fields: `jesse` as `--jesse`, `language` as `--language`.
   option: male
   label: Male Jesse
   default: true
-  jesse: male
 - choice: jesse
   option: female
   label: Female Jesse
   optional: true
   made_by_default: true
-  jesse: female
   overlay: '{slice}_female'
   reuses: male
+- choice: jesse
+  option: male
+  season: s1
+  sets: [JesseMale, 'JesseMale{number}', 'JesseMaleChores{number}']
+  property: Player Choice
+  values: [4, 5, 6]
+  new_game: 4
+- choice: jesse
+  option: female
+  season: s1
+  property: Player Choice
+  values: [1, 2, 3]
 ```
+
+A record without a season gives an option of a choice and its place in the menus and the setup. A record with a
+season gives what the option does in that season. Jesse is the base game's one choice. A mod adds a choice, such as a
+voice language that enables other sets, with records of the same fields and no new keys.
 
 | Field | Meaning |
 | --- | --- |
 | `choice`, `option` | The choice and its option. Required. |
-| `label` | The option's name in the UI. Required. |
-| `default` | True on exactly one option of each choice. Its overlay is the slice itself, made with the slicer's defaults. |
+| `label` | The option's name in the UI. Required without a season. |
+| `default` | True on exactly one option of each choice. Its overlay is the slice itself. |
 | `optional` | The player chooses whether it is made: the setup's checkbox and the row of Settings, Game. An option that is neither default nor optional is always made. |
 | `made_by_default` | An optional option that the setup makes unless the player turns it off. |
 | `overlay` | The option's overlay, `{slice}` standing for the slice's name. Required on an option that is not the default. |
 | `reuses` | The option of the same choice whose overlay of the same slice gives this one its textures where they are the same. |
-| `jesse` | The Jesse that the option makes, `male` or `female` (T12, the slicer's `--jesse`). |
-| `language` | The language of the voices and texts that the option makes, the slicer's `--language`. |
+| `season` | The season of an effect record. |
+| `sets` | The resource sets that the option enables in an episode of the season, `{number}` its "Episode - Number" [SRC PlayerChoice.lua]. |
+| `property`, `values` | The save slot's property that the option stands for values of, and those values in the order of the character select's looks [SRC PlayerChoice.lua, Menu_CharacterSelect.lua]. |
+| `new_game` | The value of `property` that a new game takes without a pick, on the default option. |
 
-The link from a save's Player Choice to the option `female` stays the traced rule of `jesse_choice.dart` (female looks
-first, `jesse_looks` per Jesse). A choice the slicer cannot make needs build-time code: the tool refuses an option
-with a field it does not map, with a message that gives the file, the option and the field.
+A slice takes, for every declared choice, the option that the tool gives with `--option` or else the choice's
+default, and the slicer enables that option's sets of the slice's season; the slice's manifest records the options in
+its profile. The session's new game sets each default option's `new_game` value. The menus' character select takes
+its looks from `values`, their labels from the option's label and the look carried from S1 into S2 from the same place
+in the same option's values. The rules of PlayerChoice.lua that these values reproduce are the game's own Lua, not the
+exe's, so no part of them stays in the engine presets.
 
 ### Starts
 
@@ -272,7 +288,7 @@ declaration files at a mod's root are not game files: the mod's layer does not r
 | Tool, scopes | Every slice in every run | From a release the play slices; from a checkout play and check; `--scope=play|check|all` sets it either way |
 | Tool, migrations and remakes | `slice:` of `metadata.yml`, else `gameSlices` | The overlay's name leads to its declaration: a slice or an option's overlay of one. An overlay without one is listed and left as it is |
 | Slicer | `SliceSeason`'s lists, `episodeSliceName`'s `_female` | The season's records; the name from the declaration |
-| Install detection | `GameProfile`'s exe and archive prefix, `minecraft*.app`, `s1/`, `s2/`, `MCSM_S1`, `MCSM_S2` | `exe`, `archives`, `mac_app`, the declared ids, `MCSM_<ID>` |
+| Install detection | `GameProfile`'s exe and archive prefix, `minecraft*.app`, `s1/`, `s2/`, `MCSM_S1`, `MCSM_S2` | `archive_prefix` and `key` in any folder or app bundle, the declared ids, `MCSM_<ID>` |
 | Catalog | `isEpisode` by the name's form, `male` by default, numbers from digits, labels from scene names | Scope, number, label and option of the overlay's declaration; check slices and undeclared overlays shown with Enable Developer Options alone |
 | Episode menu and More Options | "Season One", "with the female Jesse", "Female Jesse is not converted" | Season and option labels |
 | Settings, Game | One "Female Jesse" row | One row per optional option, with its label |
