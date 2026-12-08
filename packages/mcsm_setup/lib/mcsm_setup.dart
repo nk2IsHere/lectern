@@ -10,4 +10,5 @@ export 'src/find_installs.dart';
 export 'src/game_folder.dart';
 export 'src/host.dart';
 export 'src/probes.dart';
+export 'src/process_job.dart';
 export 'src/vdf.dart';

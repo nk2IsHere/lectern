@@ -8,7 +8,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:mcsm_setup/mcsm_setup.dart' show freeDiskBytes;
+import 'package:mcsm_paths/mcsm_paths.dart' show replaceFile;
+import 'package:mcsm_setup/mcsm_setup.dart' show ProcessJob, freeDiskBytes;
 
 import 'setup_data.dart';
 import 'setup_estimate.dart' show stagingBytes;
@@ -89,6 +90,10 @@ final class ConversionRun {
   final String Function(StopKind kind, String reason, String? error)? stopText;
 
   Process? _process;
+
+  /// The job that holds the tool and the processes that it starts, on
+  /// Windows.
+  ProcessJob? _job;
   IOSink? _log;
   final _last = <String>[];
   bool _pauseAsked = false, _stopAsked = false;
@@ -128,6 +133,7 @@ final class ConversionRun {
       return;
     }
     _process = p;
+    _job = ProcessJob.of(p.pid);
     Future<void> lines(Stream<List<int>> s) async {
       await for (final l
           in s.transform(utf8.decoder).transform(const LineSplitter())) {
@@ -139,6 +145,8 @@ final class ConversionRun {
     final code = await p.exitCode;
     await Future.wait(read);
     _process = null;
+    _job?.close();
+    _job = null;
     if (progress.finished) {
       // Done.
     } else if (_pauseAsked) {
@@ -252,7 +260,14 @@ final class ConversionRun {
     progress.stop(stopped!);
   }
 
-  void _kill() => _process?.kill();
+  /// Ends the tool and every process that it started.
+  void _kill() {
+    if (_job case final job?) {
+      job.terminate();
+    } else {
+      _process?.kill();
+    }
+  }
 
   /// An episode's overlay, such as `ep101_female`, or a season's, whose
   /// balance the space check and a stop name.
@@ -337,6 +352,6 @@ final class SetupJournal {
           'finished': finished,
         }),
       );
-    tmp.renameSync(file.path);
+    replaceFile(tmp.path, file.path);
   }
 }
