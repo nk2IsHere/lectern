@@ -1,6 +1,8 @@
 // The Game Setup screen as settings data, with the tabs Games, Game Folder,
 // Conversion and Ready of the production design's setup, from the approved
 // mockups.
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -214,25 +216,33 @@ UiSetting _season(SetupState s, SetupActions a, int season, String? home) {
 }
 
 /// The space of the conversion of [s]'s chosen seasons. Returns the
-/// converted episodes, their female Jesse's part, the most that the
-/// conversion uses from now on with [SetupState.jobs] runs at once
-/// ([spaceNeed]) and the staging part of it. A conversion begun counts what
-/// it still makes.
-({int episodes, int female, int peak, int staging}) setupSpace(SetupState s) {
-  var episodes = 0, female = 0;
+/// converted episodes after their seasons' balance, their female Jesse's
+/// part, the most that the conversion uses from now on with
+/// [SetupState.jobs] runs at once ([spaceNeed]) and the staging part of it.
+/// A conversion begun counts what it still makes and balances. [balance]
+/// is the most that the balance of one of its seasons holds beside the
+/// game folder.
+({int episodes, int female, int peak, int staging, int balance}) setupSpace(
+  SetupState s,
+) {
+  var episodes = 0, female = 0, balance = 0;
   for (final season in s.chosen) {
-    final z = overlayBytes[season]!;
+    final z = balancedBytes[season]!, peak = balanceBytes[season]!;
     episodes += z.male;
     female += s.female ? z.female : 0;
+    balance = max(balance, s.female ? peak.female : peak.male);
   }
-  final plan = s.conversion.started && s.conversion.episodes.isNotEmpty
+  final begun = s.conversion.started && s.conversion.episodes.isNotEmpty;
+  final plan = begun
       ? s.conversion.episodes
       : episodesOf(s.chosen, female: s.female);
+  final balances = begun ? s.conversion.balances : null;
   return (
     episodes: episodes,
     female: female,
-    peak: spaceNeed(plan, jobs: s.jobs),
-    staging: spaceOf(plan, jobs: s.jobs).staging,
+    peak: spaceNeed(plan, jobs: s.jobs, balances: balances),
+    staging: spaceOf(plan, jobs: s.jobs, balances: balances).staging,
+    balance: balance,
   );
 }
 
@@ -243,7 +253,7 @@ List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
   final both = s.usable.length == 2;
   final allFemale = [
     for (final season in s.usable.isEmpty ? const [1, 2] : s.usable)
-      overlayBytes[season]!.female,
+      balancedBytes[season]!.female,
   ].fold(0, (a, b) => a + b);
   final converting = s.conversion.running;
   return [
@@ -273,7 +283,11 @@ List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
       'peak',
       'Space While Converting',
       value: gb(space.peak),
-      description: peakText(space.staging, begun: s.conversion.started),
+      description: peakText(
+        space.staging,
+        space.balance,
+        begun: s.conversion.started,
+      ),
     ),
     UiSettingChoice(
       'seasons',
@@ -392,7 +406,7 @@ List<UiSetting> conversionRows(
   for (final season in const [1, 2]) {
     final of = episodes.where((e) => e.season == season).toList();
     if (of.isEmpty) continue;
-    if (c.seasonDone(season)) {
+    if (c.seasonReady(season)) {
       rows.add(
         UiSettingInfo(
           's$season',
@@ -403,9 +417,17 @@ List<UiSetting> conversionRows(
       );
       continue;
     }
+    // A season whose episodes are made shows its balance alone.
+    if (c.seasonDone(season)) {
+      rows.add(_balance(season, c, a, label: seasonName(season)));
+      continue;
+    }
     rows.add(UiSettingHeading('h$season', seasonName(season)));
     for (final e in of) {
       rows.add(_episode(e, c, a));
+    }
+    if (c.balances.containsKey(season)) {
+      rows.add(_balance(season, c, a, label: 'Balance'));
     }
   }
   if (c.started && !c.finished) {
@@ -432,6 +454,51 @@ List<UiSetting> conversionRows(
   return rows;
 }
 
+/// The row of [season]'s balance in [c] with [label].
+UiSetting _balance(
+  int season,
+  SetupConversion c,
+  SetupActions a, {
+  required String label,
+}) {
+  final b = c.balances[season] ?? const SetupPart();
+  final female = c.episodes.any((e) => e.female != null);
+  if (b.state == ConvertState.stopped) {
+    return UiSettingButton(
+      'b$season',
+      label,
+      action: 'Stopped',
+      plain: true,
+      onPressed: a.onContinue ?? () {},
+      actions: [
+        UiRowAction('Continue', a.onContinue ?? () {}),
+        UiRowAction('Show Log', a.onShowLog ?? () {}),
+      ],
+      description: c.balanceStop ?? balanceStoppedText,
+    );
+  }
+  final saves = seasonBytesOf(season, female: female);
+  return UiSettingInfo(
+    'b$season',
+    label,
+    value: switch (b.state) {
+      _ when c.holding == season => 'Waits for Play',
+      ConvertState.converting when !c.running => 'Paused',
+      ConvertState.converting => 'Balancing ${percentText(b.progress)}',
+      ConvertState.done => 'Done',
+      _ => 'Waiting',
+    },
+    description: c.holding == season
+        ? holdingText(season)
+        : balanceText(
+            season,
+            saves: saves.before - saves.after,
+            minutes: balanceMinutesOf(season, female: female),
+            done: c.seasonDone(season),
+          ),
+  );
+}
+
 /// The overlays in work of the running conversion [c], each a Jesse's
 /// part of an episode, with `male` or `female` when [female].
 List<(SetupEpisode, SetupPart, String?)> _working(
@@ -448,6 +515,19 @@ List<(SetupEpisode, SetupPart, String?)> _working(
 /// episodes' rows may be out of view.
 UiSettingInfo _now(SetupConversion c, {required bool female}) {
   final work = _working(c, female: female);
+  final balancing = [
+    for (final MapEntry(:key, :value) in c.balances.entries)
+      if (value.state == ConvertState.converting) (key, value),
+  ].firstOrNull;
+  if (work.isEmpty && balancing != null) {
+    final (season, b) = balancing;
+    return UiSettingInfo(
+      'now',
+      'Converting Now',
+      value: seasonName(season),
+      description: balancingText(season, b.progress),
+    );
+  }
   if (work.isEmpty) {
     final value = c.finished || c.episodes.every((e) => e.playable)
         ? 'Finishing'
@@ -482,6 +562,12 @@ UiSettingInfo _now(SetupConversion c, {required bool female}) {
             final d? when p.progress == stepStart[p.step] => spentText(d),
             _ => percentText(p.progress),
           },
+          setupWarning,
+        ),
+      if (balancing case (final season, final b))
+        (
+          '${seasonName(season)}, balance',
+          percentText(b.progress),
           setupWarning,
         ),
     ]),

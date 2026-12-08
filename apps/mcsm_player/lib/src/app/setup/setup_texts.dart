@@ -115,14 +115,16 @@ String neededText(int episodes, int female) => female == 0
           'episodes and ${gb(female)} for female Jesse.';
 
 /// The text of Space While Converting, with the [staging] beside the
-/// converted episodes, for a conversion that has [begun] and before.
-String peakText(int staging, {required bool begun}) {
+/// converted episodes and the [balance] beside a season that is balanced,
+/// for a conversion that has [begun] and before.
+String peakText(int staging, int balance, {required bool begun}) {
   final what = begun
       ? 'The most free space that the rest of the conversion uses'
       : 'The most space used during the conversion';
   return '$what. The episodes being converted at the same time need up to '
       '${gb(staging)} beside the converted game. More Parallel Tasks need '
-      'more.';
+      'more. The balance of a season, which makes the game smaller once its '
+      'episodes are converted, needs up to ${gb(balance)} for a while.';
 }
 
 const seasonsText =
@@ -212,6 +214,43 @@ String readyText(int season) =>
     'main menu while ${seasonName(3 - season)} is converted.';
 
 const waitingText = 'Waits for the episodes before it.';
+
+/// The panel's text of [season]'s balance, which makes the game [saves]
+/// bytes smaller in about [minutes], once the season's episodes are [done]
+/// and before.
+String balanceText(
+  int season, {
+  required int saves,
+  required double minutes,
+  required bool done,
+}) {
+  final what =
+      'Lectern moves the files that the episodes of ${seasonName(season)} '
+      'share into the season, so that each file is kept once. This makes the '
+      'converted game about ${gb(saves)} smaller and takes about '
+      '${minutes.round()} min.';
+  return done
+      ? '$what You can play ${seasonName(season)} again when it is done.'
+      : '$what It starts once the episodes of ${seasonName(season)} are '
+            'converted.';
+}
+
+/// The panel's text of a balance that waits for an episode of [season] in
+/// play.
+String holdingText(int season) =>
+    'The episodes of ${seasonName(season)} are converted. Lectern balances '
+    'their files once you stop playing ${seasonName(season)}, as the balance '
+    'writes the files that the episode reads.';
+
+/// The panel's text of Converting Now while [season]'s balance has done
+/// [part] of its work.
+String balancingText(int season, double part) =>
+    'Balancing the files of ${seasonName(season)}: ${percentText(part)} '
+    'done. You can play ${seasonName(season)} again when it is done.';
+
+const balanceStoppedText =
+    'The balance stopped. Choose Continue to run it again. The episodes '
+    'converted so far are kept.';
 
 const pauseText =
     'Stops after the current step. Continue picks up from there, even after '

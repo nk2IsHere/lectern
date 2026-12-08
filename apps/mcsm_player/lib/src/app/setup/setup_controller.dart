@@ -50,6 +50,13 @@ Future<Map<int, SetupInstall>> searchInstalls({String? checkout}) =>
       return out;
     });
 
+/// The overlays that a session of [slice] reads by name, its own and those
+/// beneath it.
+Set<String> overlaysRead(String slice) => {
+  baseNameOf(slice),
+  for (final b in SliceOverlays.of(slice).beneath) baseNameOf(b),
+};
+
 /// The setup's state, which the setup's pages draw and change.
 final class SetupController extends ChangeNotifier {
   SetupController({SetupState? state, String? folder})
@@ -191,10 +198,17 @@ final class SetupController extends ChangeNotifier {
       }
     }
     final female = s.female && only == null;
+    // A run of some episodes does not balance their seasons.
     final p = _progress ??= ToolProgress(
       only == null ? plannedEpisodes(s.chosen) : only.split(','),
       female: female,
+      balances: only == null ? s.chosen : const [],
     );
+    for (final MapEntry(:key, :value) in s.conversion.balances.entries) {
+      if (value.isDone && p.balances.containsKey(key)) {
+        p.balances[key] = SetupPart.made;
+      }
+    }
     // A resumed conversion keeps the overlays that are made.
     for (final e in s.conversion.episodes) {
       if (!e.playable || !p.episodes.containsKey(e.overlay)) continue;
@@ -248,8 +262,13 @@ final class SetupController extends ChangeNotifier {
       game: game,
       log: File(mcsmPath('logs/setup-$date.log')),
       onChange: _fromRun,
-      need: () => spaceNeed(p.episodes.values.toList(), jobs: _state.jobs),
+      need: () => spaceNeed(
+        p.episodes.values.toList(),
+        jobs: _state.jobs,
+        balances: p.balances,
+      ),
       staged: () => Isolate.run(() => folderBytes(staging)),
+      readyToBalance: _readyToBalance,
       environment: {'MCSM_DATA': mcsmPath(''), 'MCSM_SHADER_JOBS': '${s.jobs}'},
     );
     _clock.start();
@@ -260,9 +279,63 @@ final class SetupController extends ChangeNotifier {
     await run.run();
     tick.cancel();
     _clock.stop();
+    _holding = null;
+    _balanced();
     _fromRun();
     folderChanged.value++;
     if (p.finished) await runChecks();
+  }
+
+  /// The overlays of the game folder by name, such as `ep101` and `s1`,
+  /// that the player reads now, which the player's host sets. A season's
+  /// balance waits while an episode of the season plays.
+  Set<String> Function() inUse = () => const {};
+
+  /// The season whose balance runs, 1 or 2, null while none runs. Its
+  /// episodes do not start meanwhile ([busyOverlays]).
+  final balancing = ValueNotifier<int?>(null);
+
+  /// The season whose balance waits for its episode in play to end.
+  int? _holding;
+
+  /// Allows the balance of [season] (`s1`) once no episode of it plays.
+  /// The season's episodes are then busy until the balance ends.
+  // alloc-cold: once per season of a conversion.
+  Future<bool> _readyToBalance(String season) async {
+    final n = int.parse(season.substring(1));
+    while (inUse().contains(season)) {
+      if (!(_run?.running ?? false)) return false;
+      if (_holding != n) {
+        _holding = n;
+        _fromRun();
+      }
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    if (!(_run?.running ?? false)) return false;
+    _holding = null;
+    busyOverlays.add(season);
+    balancing.value = n;
+    folderChanged.value++;
+    _fromRun();
+    return true;
+  }
+
+  /// Ends the busy state of a season whose balance is done or whose tool
+  /// ended.
+  void _balanced() {
+    final n = balancing.value;
+    if (n == null) return;
+    final b = _progress?.balances[n];
+    // Allowed and not started yet, or in work.
+    if ((_run?.running ?? false) &&
+        b != null &&
+        !b.isDone &&
+        b.state != ConvertState.stopped) {
+      return;
+    }
+    busyOverlays.remove('s$n');
+    balancing.value = null;
+    folderChanged.value++;
   }
 
   /// Counts the changes of the game folder's playable episodes: an update
@@ -404,6 +477,7 @@ final class SetupController extends ChangeNotifier {
       running: run?.running ?? false,
       paused: run?.paused ?? false,
       at: at,
+      balances: p == null ? c.balances : Map.of(p.balances),
     );
     // The pace is measured each time an overlay is made, as the time spent
     // in a long step without a line would make it drift.
@@ -427,10 +501,17 @@ final class SetupController extends ChangeNotifier {
           ? estimateLeft(next, _pace, at, jobs: _state.jobs)
           : null,
       measured: _pace != null,
+      balances: next.balances,
+      holding: _holding,
+      balanceStop:
+          next.balances.values.any((b) => b.state == ConvertState.stopped)
+          ? run?.stopped
+          : null,
     );
   }
 
   void _fromRun() {
+    _balanced();
     final before = {
       for (final e in _state.conversion.episodes) e.overlay: e.state,
     };
@@ -468,6 +549,20 @@ final class SetupController extends ChangeNotifier {
     _paceBase = (j['paceBase'] as num?)?.toDouble() ?? 0;
     final states = (j['episodes'] as Map?)?.cast<String, Object?>() ?? {};
     final female = j['female'] as bool? ?? _state.female;
+    final game = gameFolderIn(j['folder'] as String? ?? _state.folder);
+    // A season is balanced once its episodes are done and the game folder
+    // has no balance of it waiting.
+    final balances = {
+      for (final season in const [1, 2])
+        if (states.keys.any((e) => e.startsWith('ep$season')))
+          season:
+              states.entries
+                      .where((e) => e.key.startsWith('ep$season'))
+                      .every((e) => e.value == 'done') &&
+                  !seasonUnbalanced(SliceOverlays.metadataOf('$game/s$season'))
+              ? SetupPart.made
+              : const SetupPart(),
+    };
     state = _state.copyWith(
       folder: j['folder'] as String? ?? _state.folder,
       seasons: SetupSeasons.values
@@ -477,6 +572,7 @@ final class SetupController extends ChangeNotifier {
       tasks: (j['tasks'] as num?)?.toInt(),
       conversion: SetupConversion(
         sounds: ConvertState.done,
+        balances: balances,
         episodes: [
           for (final MapEntry(:key, :value) in states.entries)
             SetupEpisode(

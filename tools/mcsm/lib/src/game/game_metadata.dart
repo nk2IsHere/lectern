@@ -69,8 +69,8 @@ int? compatibleOf(Map? meta) => switch (meta?['compatible']) {
 /// what it depends on ([dependencies], nearest first), the arguments of
 /// `mcsm slice` that make it ([slice]), the [format] of its files, the
 /// oldest format whose players read them ([compatible]), the format an
-/// unfinished migration takes it to ([migrating]) and how it was made
-/// ([provenance]).
+/// unfinished migration takes it to ([migrating]), a season's wait for its
+/// balance ([unbalanced]) and how it was made ([provenance]).
 String metadataText(
   String about, {
   List<String> dependencies = const [],
@@ -80,6 +80,7 @@ String metadataText(
   int? format,
   int? compatible,
   int? migrating,
+  bool unbalanced = false,
 }) {
   final b = StringBuffer('# $about\n');
   if (hold != null) {
@@ -123,6 +124,14 @@ String metadataText(
         'it again).',
       )
       ..writeln('migrating: $migrating');
+  }
+  if (unbalanced) {
+    b
+      ..writeln(
+        '# Episodes were made into it since its last balance (mcsm game '
+        'update balances it once they are all made).',
+      )
+      ..writeln('unbalanced: true');
   }
   if (provenance.isNotEmpty) {
     b

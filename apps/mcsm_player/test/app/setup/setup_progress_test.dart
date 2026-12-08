@@ -88,8 +88,9 @@ void main() {
         at: lineTime,
         spent: Duration.zero,
       );
-      // One task makes 16 S1 overlays of 7 minutes and 10 S2 overlays of 18.7.
-      expect(_info(first, 'left').value, 'About 5 h');
+      // One task makes 16 S1 overlays of 7 minutes and 10 S2 overlays of
+      // 18.7, and balances both seasons after them.
+      expect(_info(first, 'left').value, 'About 6 h');
       expect(_info(first, 'left').description, startsWith('A first estimate'));
     });
 
@@ -254,6 +255,71 @@ void main() {
       expect(u.episodes['ep202'], 1);
       expect(u.working, isEmpty);
       expect(u.finished, isFalse);
+    });
+  });
+
+  group("a season's balance", () {
+    test('its lines move its part, and the conversion finishes after it', () {
+      final p = balanced(['ep101', 'ep102'], const []);
+      final c = SetupConversion(
+        episodes: [
+          for (final e in p.episodes.values)
+            if (e.season == 1) e,
+        ],
+        balances: {1: p.balances[1]!},
+      );
+      expect(c.finished, isFalse);
+      expect(p.take('s1: ready to balance'), isFalse);
+      expect(p.take('progress: 9/9 s1 balancing'), isTrue);
+      expect(p.balances[1]!.state, ConvertState.converting);
+      expect(p.balancing, 1);
+      expect(p.current, 's1');
+      p.take('progress: 9/9 s1 balancing archives 8/16');
+      final a = balanceStepStart['archives']!;
+      final b = balanceStepStart['checking']!;
+      expect(p.balances[1]!.progress, closeTo(a + (b - a) / 2, 1e-9));
+      p.take('progress: 9/9 s1 balancing packing');
+      expect(p.balances[1]!.progress, balanceStepStart['packing']);
+      p.take('s1: balanced');
+      expect(p.balances[1]!.isDone, isTrue);
+      expect(p.balances[2]!.state, ConvertState.waiting);
+    });
+
+    test('a stop in a balance names the season and leaves the episodes', () {
+      final p = balanced(
+        ['ep101'],
+        ['progress: 9/9 s1 balancing', 'progress: 9/9 s1 balancing reading'],
+      )..stop('The balance of Season One stopped.');
+      expect(p.balances[1]!.state, ConvertState.stopped);
+      expect(p.episodes['ep102']!.state, ConvertState.waiting);
+      expect(
+        stopMessage(
+          StopKind.diskFull,
+          's1',
+          freeNeeded: 3e9.toInt(),
+          disk: '/g',
+        ),
+        startsWith(
+          'The balance of Season One stopped. The disk is full. '
+          'Free 3 GB on /g',
+        ),
+      );
+    });
+
+    test('a balance in work shows on its season and in Converting Now', () {
+      final s = balancingOne();
+      final row =
+          conversionRows(s, _actions).firstWhere((r) => r.id == 'b1')
+              as UiSettingInfo;
+      expect(row.label, 'Season One');
+      expect(row.value, startsWith('Balancing '));
+      final now = _info(s, 'now');
+      expect(now.value, '3 episodes');
+      final two = balancingTwo();
+      expect(_info(two, 's1').value, 'Ready to play');
+      expect(_info(two, 'now').value, 'Season Two');
+      expect(_info(holdingOne(), 'b1').value, 'Waits for Play');
+      expect(two.conversion.finished, isFalse);
     });
   });
 

@@ -157,4 +157,61 @@ void main() {
       expect(runs.length, 11);
     });
   });
+
+  group("the seasons' balances", () {
+    const waiting = {1: SetupPart(), 2: SetupPart()};
+    List<SetupEpisode> made() => [
+      for (final e in episodesOf(const [1, 2], female: true))
+        SetupEpisode.made(e.overlay, female: true),
+    ];
+    double bal(int s) => balanceMinutesOf(s, female: true);
+
+    test('the balances of made episodes run one after the other', () {
+      final c = SetupConversion(episodes: made(), balances: waiting);
+      expect(
+        estimateLeft(c, 1, DateTime(2026), jobs: 4)!.inSeconds,
+        ((bal(1) + bal(2)) * 60).round(),
+      );
+      expect(c.finished, isFalse);
+    });
+
+    test("Season One's balance goes beside Season Two's runs", () {
+      final eps = made();
+      for (var i = 0; i < eps.length; i++) {
+        if (eps[i].season == 2 && eps[i].number > 1) {
+          eps[i] = SetupEpisode(eps[i].overlay, female: const SetupPart());
+        }
+      }
+      final runs = estimateLeft(
+        SetupConversion(episodes: eps),
+        1,
+        DateTime(2026),
+        jobs: 4,
+      )!;
+      final both = estimateLeft(
+        SetupConversion(episodes: eps, balances: waiting),
+        1,
+        DateTime(2026),
+        jobs: 4,
+      )!;
+      // The runs of Season Two outlast Season One's balance.
+      expect(runs.inMinutes, greaterThan(bal(1)));
+      expect(both.inSeconds, runs.inSeconds + (bal(2) * 60).round());
+    });
+
+    test('the space of a balance is its peak beside the folder', () {
+      final need = spaceNeed(made(), jobs: 4, balances: waiting);
+      final one = seasonBytesOf(1, female: true);
+      expect(
+        need,
+        [
+              balanceBytes[1]!.female,
+              balanceBytes[2]!.female - (one.before - one.after),
+            ].reduce((a, b) => a > b ? a : b) +
+            spareBytes,
+      );
+      final done = {1: SetupPart.made, 2: SetupPart.made};
+      expect(spaceNeed(made(), jobs: 4, balances: done), 0);
+    });
+  });
 }

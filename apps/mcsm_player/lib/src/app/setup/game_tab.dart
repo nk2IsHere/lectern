@@ -11,7 +11,7 @@ import '../menu/game_catalog.dart';
 import '../update/update_rows.dart';
 import '../update/updater.dart';
 import 'setup_controller.dart';
-import 'setup_estimate.dart' show overlayBytes;
+import 'setup_estimate.dart' show balancedBytes;
 import 'setup_texts.dart';
 import 'setup_update.dart';
 
@@ -43,7 +43,7 @@ UiSettingsTab gameTab(
   final seasons = {for (final e in episodes) e.season}.toList()..sort();
   var femaleBytes = 0;
   for (final s in seasons) {
-    femaleBytes += overlayBytes[s]!.female;
+    femaleBytes += balancedBytes[s]!.female;
   }
   return UiSettingsTab('game', 'Game', [
     const UiSettingInfo('version', 'Version', value: playerBuildVersion),

@@ -359,12 +359,17 @@ season's install of the same places without the options and without the checks.
   `$MCSM_DATA/evidence/female`), checked with `mcsm game check` against its slice and played in a new game: 8.9 GB
   packed in all, 0.34–0.51 GB an S1 episode and 0.86–1.47 GB an S2 episode. An S1 episode's slice and cook take 2–4
   minutes each, an S2 episode's slice 12–58 minutes, mostly its shader bundles and its cook 9–14 minutes.
-- `mcsm game build` makes the seasons from the male slices alone and the making of a female overlay does not balance
-  its season. `mcsm game balance` counts the female overlays among the season's episodes like any other: with S1's
-  eight in a copy of the live folder, a dry run moves 1,043 units to the season (1.05 GB of the episodes' copies fewer,
-  0.06 GB more), against 310 units (0.50 GB fewer) without them. An archive that the balance writes again goes to
-  `<zip>.pack` first, and every entry is read back, a copied one against its old archive, before it replaces the
-  season's or the episode's archive.
+- `mcsm game build` makes the seasons from the male slices alone. `mcsm game balance` counts the female overlays
+  among the season's episodes like any other: with S1's eight in a copy of the live folder, a dry run moves 1,043
+  units to the season (1.05 GB of the episodes' copies fewer, 0.06 GB more), against 310 units (0.50 GB fewer) without
+  them.
+- A balance leaves a folder that plays as before at every point. Its writes go in an order after each of which every
+  episode reads the same bytes: the episodes that keep the season's version take their own copy, then the season takes
+  the new versions, then the episodes drop the copies that the season now holds. An archive that it writes again goes
+  to `<zip>.pack` first, and every entry is read back, a copied one against its old archive, before it replaces the
+  season's or the episode's archive. A loose file goes to `<path>.balance-part` and is renamed over its path. A balance
+  after a stop deletes the `.balance-part` files and `.pack` archives that the stop left and goes on from the files as
+  they stand.
 - A mod may be outside the game folder: a file `<name>.yml` in the game folder points to its folder (`path:`, relative
   to the repository of the running code or absolute; `enabled: false` turns it off there; a missing folder adds
   nothing). The repository's mods are in `mods/` and hold only our own files. `mcsm game mods [--check]` writes their
@@ -418,25 +423,40 @@ season's install of the same places without the options and without the checks.
   tools' format is migrated (below), an episode of a made season without its folder is made as `remake` makes it and
   each episode's cooked records (agents, symbols, branches, schedule) are cooked again where missing or older than the
   files they come from (its manifest, asset list, records, flows, scripts, its mods, its season's).
-- A first conversion by `mcsm game update` leaves each season as its first episode made it and every other overlay,
-  each female one included, holds what differs from that episode. A first conversion of both seasons for
-  both Jesses on the workstation made 54 GB of archives: S1 11.6 GB with its season and the treehouse and 11.0 GB of
-  female overlays, S2 16.4 GB with its season and the treasure room and 15.1 GB, each female overlay as large as its
-  episode's. A run stages its slice in `work/game/<season>/slices/` of the data folder: Ep202 made alone held at most
-  4.45 GB there beside its 3.13 GB overlay, while a new season's first episode is staged as loose files (S2: about 11
-  GB). With 4 runs at once each S1 overlay took about 7 minutes and each S2 overlay about 19 from its slicing to its
-  `made at`, for either Jesse ([player](player.md) "Space and time estimates").
+- A first conversion by `mcsm game update` makes each season from its first episode, and every other overlay, each
+  female one included, holds what differs from that episode until the season's balance. A first conversion of both
+  seasons for both Jesses on the workstation made 54.1 GB of archives: S1 11.6 GB with its season and the treehouse and
+  11.0 GB of female overlays, S2 16.4 GB with its season and the treasure room and 15.1 GB, each female overlay as large
+  as its episode's. The balances took a copy of it to 26.4 GB: S1 to 12.6 GB in 21 minutes with at most 5.9 GB beside
+  the folder, S2 to 13.8 GB in 26 minutes with at most 9.6 GB, on the workstation's hard disk. A run stages its slice in
+  `work/game/<season>/slices/` of the data folder: Ep202 made alone held at most 4.45 GB there beside its 3.13 GB
+  overlay, while a new season's first episode is staged as loose files (S2: about 11 GB). With 4 runs at once each S1
+  overlay took about 7 minutes and each S2 overlay about 19 from its slicing to its `made at`, for either Jesse
+  ([player](player.md) "Space and time estimates").
 - An episode whose slicer code changed since its last step is not made again: the update and `--check` print the
   slicer's commits since that step with a reminder to register a migration when its output changed, or else to mark
   the episode current (`mcsm game mark`). `--check` exits 0 on reminders alone. It reads the slicer's history with two
   git calls and the records' times (a packed overlay's from its archive's index, in two-second steps), about 1.6 s
   with both seasons current.
-- The update does not balance a season after the missing episodes it makes, each of which holds what differs from
-  its season. `mcsm game balance` balances a season: a remake puts what it changed
-  into its own episode and once most of a season's episodes hold a new version, the season takes it back and only the
-  episodes that differ keep their own. Every episode reads the same bytes before and after; the tool checks each moved
-  file. A packed season takes its new versions as loose files, its archive written again only when a version leaves a
-  path out; a packed episode's archive is written again without the copies it drops.
+- The update balances each season that it made episodes into. It writes `unbalanced: true` into the season's
+  `metadata.yml` before the first of them is made and balances the season once every overlay of it that the run makes
+  is made, the female ones included. Its stale cooked records are cooked first. The balance packs the season's new
+  versions into its archive and a step of the season's `provenance:` takes the place of the mark. With several runs at
+  once a season whose runs ended is balanced while the next season's runs go on. The balances run one after another:
+  in a first conversion S1 is balanced beside S2's runs and S2 last. A stop leaves the mark and the next update
+  balances the season again from the files as they stand. `--check` lists a marked season as to be balanced. A run of
+  some slices (`--slice`), of the migrations alone or with `--no-balance` leaves the mark for a later run, and the
+  runs that `--jobs` starts get `--no-balance`. With `--ask-to-balance` the update prints `<season>: ready to
+  balance` and waits for the line `balance <season>` on its standard input. The player's setup gives it once no
+  episode of the season plays. A balance prints `progress: <n>/<m> <season> balancing <step>` for its steps
+  `reading`, `placing`, `archives <done>/<all>`, `checking` and `packing`, then `<season>: balanced`.
+- `mcsm game balance` balances a season: a remake puts what it changed into its own episode and once most of a
+  season's episodes hold a new version, the season takes it back and only the episodes that differ keep their own.
+  An episode that reads only some files of a unit from the season, as S1's treehouse reads some pages of a font, keeps
+  those files whole when the season takes another version. Every episode reads the same bytes before and after: the
+  tool checks its plan before it writes and each moved file after. A packed overlay takes its new files into its
+  archive, copied from the archive that held them with their packed bytes, and a folder overlay takes them as loose
+  files. The files are read and hashed in their order on disk, each worker a run of neighbours.
 - A `hold:` in an overlay's `metadata.yml` says why its remakes wait and the update and the migrations skip them (S2's:
   capture comparisons first).
 
@@ -546,6 +566,20 @@ season's install of the same places without the options and without the checks.
 
 ## Open items
 
+- The update's balance after a first conversion: a balance of a copy of the workstation's first conversion with both
+  Jesses, its views compared path by path with the copy before it (1,263,575 paths the same but 36 cooked records), a
+  headless play of 30 seconds of ten overlays, `mcsm game check --files` (524,433 files, none damaged) and 40 seconds of
+  Ep101 and of Ep201 in Lectern 0.2.4. A balance of a copy with the male Jesse alone was stopped at once in S1's
+  archives step, after the season's archive was replaced and two episodes' archives were written again: every overlay
+  read the same bytes as before at every path, and the next update balanced both seasons from there. The 36 records
+  differ in the case of names alone, such as `meshes/obj_TNTsuper.glb` for `obj_TNTSuper.glb`: an episode that drops its
+  copy reads the season's spelling of the path, and the records are cooked again from it. The records' cook takes 8.7 of
+  S1's 21.4 minutes and 5.2 of S2's 26.2, as a season that takes files made after an episode's records makes them read
+  as stale; a freshness of the records against the files that the episode reads would spare it. Folders that 0.2.4 and
+  earlier converted are not balanced: no `unbalanced: true` marks their seasons, and only a run that makes an episode
+  into a season marks it (`mcsm game balance --season=<season>` balances one by hand). Not checked: a balance on an SSD
+  or on the Mac, a stop of the balance in the setup with a player that plays the season, and the times with the S2 runs
+  going on beside S1's balance.
 - The live folder's `cooked/symbols.json` files predate the scripts' literals read from their bytecode: they differ
   from a new cook only in the case of a few names (`root`/`Root` in ep102, ep104, ep105 and ep107; `button`, `name`,
   `c` in each S2 overlay, from the old regex's quote pairing). Only the debug panel, the census and the episode check

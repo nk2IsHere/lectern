@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -11,22 +13,22 @@ import '../game/game_migrate_work.dart';
 import '../game/game_migrations.dart';
 import '../game/game_mods.dart';
 import '../game/game_remake.dart';
+import '../game/game_season_balance.dart';
 import '../game/game_update.dart';
 import '../game/install_lookup.dart';
 import 'game_command.dart' show gameSlices, seasonInstalls;
 
 /// `update [--check] [--season=…] [--slice=…]`: the game folder brought up
-/// to date from the installs, the player's `game` step (its
-/// prismarine.yaml): a season without a folder made whole, each overlay
-/// below the tools' format migrated (`game_migrations.dart`) and each
-/// episode's cooked records (agents, symbols, branches) cooked again where
-/// missing or older than its records. A folder made here gets its pointers
-/// to the mods of the repository or the release (`mcsm game mods`) before
-/// its first season. An existing folder gets them only from that command.
-/// Each episode's female overlay (`ep101_female`) is made where missing,
-/// unless `--no-female`. An episode whose slicer code changed since its
-/// last step is not made again: the update prints a reminder to register a
-/// migration. `--check` exits 0 only when nothing is to do.
+/// to date from the installs, the player's `game` step: a season without a
+/// folder made whole, each overlay below the tools' format migrated and
+/// each episode's cooked records cooked again where missing or older than
+/// its records. A folder made here gets its pointers to the mods before its
+/// first season. Each episode's female overlay (`ep101_female`) is made
+/// where missing, unless `--no-female`. An episode whose slicer code
+/// changed since its last step is not made again: the update prints a
+/// reminder to register a migration. A season that the run made episodes
+/// into is balanced once they are all made (`game_season_balance.dart`).
+/// `--check` exits 0 only when nothing is to do.
 class GameUpdateCommand extends Command<int> {
   GameUpdateCommand(this.out, this.runSlicer) {
     argParser
@@ -56,6 +58,23 @@ class GameUpdateCommand extends Command<int> {
             'The form of what it makes: archive packs each overlay into its '
             'archives, folder writes files. By default a remade episode '
             'keeps its form and a new season is packed.',
+      )
+      ..addFlag(
+        'balance',
+        defaultsTo: true,
+        help:
+            'Balance each season that episodes were made into once they are '
+            'all made, which moves the files most of its episodes share into '
+            'the season. A run limited by --slice leaves it to a later run. '
+            'On by default.',
+      )
+      ..addFlag(
+        'ask-to-balance',
+        help:
+            "Before a season's balance, print `<season>: ready to balance` "
+            'and wait for the line `balance <season>` on the standard input. '
+            'The setup of the player answers once no episode of the season '
+            'plays.',
       )
       ..addFlag(
         'stop-with-stdin',
@@ -103,16 +122,45 @@ class GameUpdateCommand extends Command<int> {
     // runs. A player that quits or crashes closes it, and the tool must not
     // go on writing the game folder that the next start continues. The
     // watch has an isolate of its own: the slicer's long synchronous steps
-    // would hold back a listener on this one.
-    final parent = argResults!['stop-with-stdin'] as bool
-        ? await Isolate.spawn(_exitWithStdin, null)
+    // would hold back a listener on this one. It also passes the lines that
+    // answer --ask-to-balance.
+    final stop = argResults!['stop-with-stdin'] as bool;
+    final lines = ReceivePort();
+    final reader = stop || argResults!['ask-to-balance'] as bool
+        ? await Isolate.spawn(_readStdin, (lines.sendPort, stop))
         : null;
+    lines.listen((l) {
+      if (l is! String) {
+        // The input closed and nothing answers any more.
+        for (final w in _waits.values) {
+          w.complete();
+        }
+        _waits.clear();
+        _closed = true;
+      } else if (l.trim().startsWith('balance ')) {
+        final season = l.trim().substring('balance '.length);
+        _go.add(season);
+        _waits.remove(season)?.complete();
+      }
+    });
     try {
       return await _update();
     } finally {
-      parent?.kill(priority: Isolate.immediate);
+      reader?.kill(priority: Isolate.immediate);
+      lines.close();
     }
   }
+
+  /// The seasons that the standard input allowed to balance and the waits
+  /// for the others.
+  final _go = <String>{};
+  final _waits = <String, Completer<void>>{};
+  bool _closed = false;
+
+  /// Waits for the line `balance <season>` on the standard input.
+  Future<void> _told(String season) => _go.contains(season) || _closed
+      ? Future.value()
+      : (_waits[season] ??= Completer()).future;
 
   Future<int> _update() async {
     // A release has no checkout: its commit is the one it was built from,
@@ -259,7 +307,23 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('$season: no folder yet, to be made from the installs');
     }
     cook.forEach((e, r) => out.writeln('$e: cooked ${r.join(', ')} stale'));
-    final todo = fresh.length + migrate.length + missing.length + cook.length;
+    // A season marked before its new episodes is balanced once they are
+    // all made. A run of some slices or of the migrations alone leaves it.
+    final balance = makes && only == null && argResults!['balance'] as bool;
+    final unbalanced = [
+      for (final season in seasons)
+        if (balance && !fresh.contains(season) && isUnbalanced(game, season))
+          season,
+    ];
+    for (final season in unbalanced) {
+      out.writeln('$season: to be balanced');
+    }
+    final todo =
+        fresh.length +
+        migrate.length +
+        missing.length +
+        cook.length +
+        unbalanced.length;
     if (argResults!['check'] as bool) {
       out.writeln(todo == 0 ? 'game: current' : 'game: $todo to do');
       return todo == 0 ? 0 : 1;
@@ -303,8 +367,67 @@ class GameUpdateCommand extends Command<int> {
       for (final MapEntry(:key, :value) in installs.entries) '--$key=$value',
       if (into != null) '--into=$into',
       '--jobs=1',
+      '--no-balance',
       '--stop-with-stdin',
     ];
+    // The made overlays' records, cooked again where stale.
+    void cookSeason(String season) {
+      final beneath = seasonNewest(game, season);
+      for (final s in slicesOf(season)) {
+        final episode = '$game/${s.name}';
+        if (!Directory(episode).existsSync()) continue;
+        final r = staleRecords(episode, beneath);
+        if (r.isEmpty) continue;
+        progress('${s.name} cooking ${r.join(', ')}');
+        cookRecords(episode, r);
+      }
+    }
+
+    // Every overlay of the season that this run makes is made.
+    bool complete(String season) => slicesOf(season).every((s) {
+      final dir = '$game/${s.name}';
+      final meta = overlayMetadata(dir);
+      return meta != null &&
+          (lastMade(meta) != null || ownFiles(dir).isNotEmpty);
+    });
+    // The balances run one after another, each once its season's
+    // overlays are made. A season whose runs end while another season's go
+    // on is balanced beside them. Its records are cooked within its
+    // balance, as nothing writes its overlays after it.
+    var balances = Future<void>.value();
+    final balanced = <String>{};
+    void balanceOnce(String season) {
+      if (!balance || !balanced.add(season)) return;
+      balances = balances.then((_) async {
+        for (final s in slicesOf(season)) {
+          SliceOverlays.forget('$game/${s.name}');
+        }
+        SliceOverlays.forget('$game/$season');
+        if (!isUnbalanced(game, season) || !complete(season)) return;
+        try {
+          if (argResults!['ask-to-balance'] as bool) {
+            out.writeln('$season: ready to balance');
+            await _told(season);
+          }
+          progress('$season balancing');
+          await balanceMarked(
+            game,
+            season,
+            commit: commit,
+            out: out,
+            progress: progress,
+            records: () => cookSeason(season),
+          );
+        } on Object catch (e) {
+          out.writeln(
+            '$season: the balance stopped ($e); it runs again at the next '
+            'update',
+          );
+          failed++;
+        }
+      });
+    }
+
     // A game folder made here points to the repository's mods, as
     // `mcsm game mods` would. The pointers come before the first season.
     // The player opens the main menu and plays an episode while the
@@ -321,7 +444,7 @@ class GameUpdateCommand extends Command<int> {
     }
     for (final season in fresh) {
       step++;
-      if (!await buildSeason(
+      final built = await buildSeason(
         season,
         seasonSlices(season).take(1).toList(),
         game: game,
@@ -332,9 +455,8 @@ class GameUpdateCommand extends Command<int> {
         progress: progress,
         intoArchive: into != 'folder',
         staging: staging == null ? null : '$staging/$season',
-      )) {
-        failed++;
-      }
+      );
+      if (!built) failed++;
     }
     if (migrate.isNotEmpty) {
       // The episodes migrate side by side, each in a run of its own; the
@@ -424,8 +546,11 @@ class GameUpdateCommand extends Command<int> {
       failed += run.failed;
     }
     // A missing episode, of a new season or of an old one, holds what
-    // differs from its season, whose files stay as they are: the season is
-    // not balanced after it.
+    // differs from its season. The season is marked before the first of
+    // them is made and balanced once they are all made.
+    for (final season in {for (final s in missing) s.season}) {
+      markUnbalanced(game, season);
+    }
     // Side by side, each episode is made in a run of its own with its female
     // overlay after it, as the run of an episode alone makes both.
     final missingNames = {for (final s in missing) s.name};
@@ -440,6 +565,12 @@ class GameUpdateCommand extends Command<int> {
           ]
         : const <String>[];
     if (made.length > 1) {
+      final seasonOf = {for (final s in missing) s.name: s.season};
+      final runsLeft = <String, int>{};
+      for (final n in made) {
+        runsLeft.update(seasonOf[n]!, (k) => k + 1, ifAbsent: () => 1);
+      }
+      final lostSeasons = <String>{};
       final lost = await runEach(
         made,
         (n) => child(n, migrationsOnly: false),
@@ -447,6 +578,14 @@ class GameUpdateCommand extends Command<int> {
         out: out,
         progress: progress,
         environment: shares,
+        onEnd: (n, ok) {
+          final season = seasonOf[n]!;
+          if (!ok) lostSeasons.add(season);
+          runsLeft[season] = runsLeft[season]! - 1;
+          if (runsLeft[season] == 0 && !lostSeasons.contains(season)) {
+            balanceOnce(season);
+          }
+        },
       );
       for (final s in missing) {
         SliceOverlays.forget('$game/${s.name}');
@@ -454,7 +593,8 @@ class GameUpdateCommand extends Command<int> {
       step += missing.length;
       failed += lost.length;
     }
-    for (final s in made.length > 1 ? const <GameSlice>[] : missing) {
+    final oneByOne = made.length > 1 ? const <GameSlice>[] : missing;
+    for (final (i, s) in oneByOne.indexed) {
       step++;
       if (!await remakeEpisode(
         s,
@@ -469,19 +609,18 @@ class GameUpdateCommand extends Command<int> {
       )) {
         failed++;
       }
+      if (!oneByOne.skip(i + 1).any((x) => x.season == s.season)) {
+        balanceOnce(s.season);
+        await balances;
+      }
     }
+    // A season marked by a run that stopped is balanced here.
+    seasons.forEach(balanceOnce);
+    await balances;
     // The records as the folder now stands (a made season or episode has
     // its agents and symbols cooked, not yet its branches).
     for (final season in seasons) {
-      final beneath = seasonNewest(game, season);
-      for (final s in slicesOf(season)) {
-        final episode = '$game/${s.name}';
-        if (!Directory(episode).existsSync()) continue;
-        final r = staleRecords(episode, beneath);
-        if (r.isEmpty) continue;
-        progress('${s.name} cooking ${r.join(', ')}');
-        cookRecords(episode, r);
-      }
+      cookSeason(season);
     }
     out.writeln(
       failed == 0 ? 'game: up to date at $commit' : 'game: $failed not made',
@@ -490,7 +629,18 @@ class GameUpdateCommand extends Command<int> {
   }
 }
 
-/// Ends the process once its standard input closes.
-void _exitWithStdin(Object? _) {
-  stdin.listen((_) {}, onDone: () => exit(1));
+/// Sends each line of the standard input to the first of [args] and null
+/// once it closes. With the second of [args] it ends the process then.
+void _readStdin((SendPort, bool) args) {
+  final (to, stop) = args;
+  stdin
+      .transform(utf8.decoder)
+      .transform(const LineSplitter())
+      .listen(
+        to.send,
+        onDone: () {
+          if (stop) exit(1);
+          to.send(null);
+        },
+      );
 }

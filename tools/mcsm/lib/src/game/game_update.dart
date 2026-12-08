@@ -193,9 +193,12 @@ void cookRecords(String episode, Iterable<String> which) {
     final encoder = k == 'schedule'
         ? const JsonEncoder()
         : const JsonEncoder.withIndent(' ');
-    File('$episode/cooked/$k.json')
+    // Written whole beside its path and renamed over it, as a stop in the
+    // write would leave a part of it over the archive's entry.
+    final made = File('$episode/cooked/$k.json.$pid.new')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(encoder.convert(v));
+    made.renameSync('$episode/cooked/$k.json');
   }
   if (PackedLayer.packedAt(episode)) foldCook(episode, const {});
 }

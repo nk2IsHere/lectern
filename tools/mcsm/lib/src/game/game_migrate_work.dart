@@ -5,13 +5,13 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-import 'game_balance.dart';
 import 'game_metadata.dart';
 import 'game_migrate.dart';
 import 'game_migrations.dart';
 import 'game_pack.dart';
 import 'game_remake.dart';
 import 'game_rewrite.dart' as game_rewrite;
+import 'game_season_balance.dart';
 import 'game_update.dart';
 
 /// The slice of the overlay [name] of the game folder with its season and
@@ -195,31 +195,10 @@ final class ToolWork implements MigrationWork {
   }
 
   /// Balances [season] and then packs the new versions that it took into
-  /// its archive, where they replace the versions of the format before. The
-  /// season then holds every unit in the new format once and an episode
-  /// holds only what differs from it.
+  /// its archive, where they replace the versions of the format before.
   @override
   Future<void> balance(String season) async {
     progress('$season balancing');
-    final b = await balanceSeason(game, season);
-    out.writeln(
-      '$season: ${b.moved} units to the season, ${b.removed} '
-      "episodes' copies fewer, ${b.added} more",
-    );
-    final root = '$game/$season';
-    if (!PackedLayer.packedAt(root)) return;
-    final archives = {
-      PackedLayer.metadataFile,
-      for (final z in [
-        PackedLayer.archivePath(root),
-        PackedLayer.cookedPath(root),
-      ])
-        baseNameOf(z),
-    };
-    final loose = overlayLooseFiles(root, step: 'pack');
-    if (loose.every(archives.contains)) return;
-    progress('$season packing');
-    final n = packOverlay(root, order: needOrder(game, season), check: true);
-    out.writeln('$season: archives written again, $n entries');
+    await balanceAndPack(game, season, out: out, progress: progress);
   }
 }

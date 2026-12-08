@@ -32,6 +32,21 @@ int episodeCountOf(int season) => GameProfile.bySeason('s$season').episodeCount;
 /// [player, "Space and time estimates"].
 const overlayMinutes = {1: 7.0, 2: 18.7};
 
+/// The minutes of each season's balance once its episodes are made, for
+/// the male Jesse alone and for both Jesses, its episodes' records cooked
+/// again included, on the workstation's hard disk [player, "Space and time
+/// estimates"].
+const balanceMinutes = {
+  1: (male: 14.6, female: 21.4),
+  2: (male: 11.0, female: 26.2),
+};
+
+/// The minutes of [season]'s balance with or without [female] Jesse.
+double balanceMinutesOf(int season, {required bool female}) {
+  final m = balanceMinutes[season]!;
+  return female ? m.female : m.male;
+}
+
 /// The seasons that the conversion makes.
 enum SetupSeasons {
   both('Both'),
@@ -184,9 +199,24 @@ final class SetupConversion {
     this.at,
     this.running = false,
     this.paused = false,
+    this.balances = const {},
+    this.holding,
+    this.balanceStop,
   });
 
   final List<SetupEpisode> episodes;
+
+  /// The balance of each season by 1 and 2, which moves the files that its
+  /// episodes share into the season once they are all made. Its step is
+  /// not used.
+  final Map<int, SetupPart> balances;
+
+  /// The season whose balance waits for its episode in play to end, null
+  /// when none waits.
+  final int? holding;
+
+  /// The plain words of a balance's stop, with the fix.
+  final String? balanceStop;
 
   /// The menu's sounds of the setup's look, converted before the episodes.
   final ConvertState sounds;
@@ -211,13 +241,19 @@ final class SetupConversion {
   /// started, or has stopped on an episode.
   final bool running, paused;
 
-  /// The minutes of the episodes' overlays at [overlayMinutes], all of them
-  /// or only the parts done.
+  /// The minutes of the episodes' overlays at [overlayMinutes] and of the
+  /// seasons' balances at [balanceMinutes], all of them or only the parts
+  /// done.
   double minutes({bool done = false}) {
     var all = 0.0;
     for (final e in episodes) {
       final w = overlayMinutes[e.season]! * e.parts.length;
       all += done ? w * e.progress : w;
+    }
+    final female = episodes.any((e) => e.female != null);
+    for (final MapEntry(:key, :value) in balances.entries) {
+      final w = balanceMinutesOf(key, female: female);
+      all += done ? w * value.progress : w;
     }
     return all;
   }
@@ -237,6 +273,10 @@ final class SetupConversion {
     return of.isNotEmpty && of.every((e) => e.state == ConvertState.done);
   }
 
+  /// The episodes of [season] are all done and the season is balanced.
+  bool seasonReady(int season) =>
+      seasonDone(season) && (balances[season]?.isDone ?? true);
+
   /// The seasons whose first episode is done, which the menu plays.
   List<int> get playable => [
     for (final s in const [1, 2])
@@ -250,10 +290,11 @@ final class SetupConversion {
         if (p.isDone) p,
   ].length;
 
-  /// Every episode is done.
+  /// Every episode is done and every season balanced.
   bool get finished =>
       episodes.isNotEmpty &&
-      episodes.every((e) => e.state == ConvertState.done);
+      episodes.every((e) => e.state == ConvertState.done) &&
+      balances.values.every((b) => b.isDone);
 }
 
 /// The checks of the made folder on the Ready tab, in their order.

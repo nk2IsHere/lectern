@@ -6,6 +6,7 @@ import 'package:mcsm_tool/src/commands/game_command.dart';
 import 'package:mcsm_tool/src/commands/game_update_command.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_migrate_work.dart';
+import 'package:mcsm_tool/src/game/game_season_balance.dart';
 import 'package:mcsm_tool/src/game/game_update.dart';
 import 'package:test/test.dart';
 
@@ -94,6 +95,7 @@ void main() {
   Future<(int, String)> update(
     List<String> args, {
     bool checkout = true,
+    bool sliceFails = false,
   }) async {
     final out = StringBuffer();
     final sliced = <List<String>>[];
@@ -113,7 +115,7 @@ void main() {
               if (!args.any((a) => a.startsWith('--installs')))
                 '--installs=$installs',
             ]);
-    expect(sliced, isEmpty);
+    if (!sliceFails) expect(sliced, isEmpty);
     return (code!, '$out');
   }
 
@@ -249,5 +251,45 @@ void main() {
         ]);
     expect(pointed, [true], reason: '$out');
     expect(File('$game/ui.yml').readAsStringSync(), contains('path: mods/ui'));
+  });
+
+  test('a season marked by a stopped run is balanced once its episodes are '
+      'made, and only by a run of the whole season', () async {
+    folder(commits.last);
+    markUnbalanced(game, 's1');
+    final (code, out) = await update(['--check']);
+    expect(out, contains('s1: to be balanced'));
+    expect(out, contains('game: 1 to do'));
+    expect(code, 1);
+    // A run of some slices or of the migrations leaves it.
+    for (final args in [
+      ['--check', '--slice=ep101'],
+      ['--check', '--migrations-only'],
+      ['--check', '--no-balance'],
+    ]) {
+      final (c, text) = await update(args);
+      expect((c, text.contains('to be balanced')), (0, false), reason: '$args');
+    }
+    final (made, text) = await update(const []);
+    expect(text, contains('s1: 0 units to the season'));
+    expect(text, contains('s1: balanced\n'));
+    expect(text, contains('game: up to date'));
+    expect(made, 0);
+    expect(isUnbalanced(game, 's1'), isFalse);
+    expect(
+      provenanceOf(overlayMetadata('$game/s1')).last.step,
+      contains('balanced after its episodes were made'),
+    );
+  });
+
+  test('a marked season with a missing episode waits for it', () async {
+    folder(commits.last, skip: {'ep104_female'});
+    markUnbalanced(game, 's1');
+    // The slicer fails as a stop would. The season keeps its mark.
+    final (code, out) = await update(['--jobs=1'], sliceFails: true);
+    expect(out, contains('ep104_female: the slice or its cook failed'));
+    expect(out, isNot(contains('s1: balanced')));
+    expect(code, 1);
+    expect(isUnbalanced(game, 's1'), isTrue);
   });
 }

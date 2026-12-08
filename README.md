@@ -29,8 +29,8 @@ Steam, GOG or another store. Either season alone plays that season.
 1. Download the file for your computer from the [latest release](https://github.com/nk2IsHere/lectern/releases/latest):
    the `.dmg` for a Mac, the `.zip` for Windows, or the `.AppImage` or `.tar.gz` for Linux, each for x64 or Arm.
 2. Start Lectern. Its setup finds your installs, shows the space it needs and converts the games. Both seasons take
-   about 25 GB. You can play a season as soon as its first episode is converted, while the setup goes on with the
-   rest.
+   about 26 GB, and the conversion needs up to about 75 GB of free space while it runs. You can play a season as soon
+   as its first episode is converted, while the setup goes on with the rest.
 
 #### Opening an unsigned build
 
@@ -51,7 +51,7 @@ The builds are not signed yet, so each system warns on the first start.
 ### For developers
 
 These steps build Lectern from source and make the game from your installs on the way. The converted game takes about
-32 GB for both seasons. A build of the player takes about 2 to 7 GB more.
+26 GB for both seasons. A build of the player takes about 2 to 7 GB more.
 
 1. Clone [prismarine](https://github.com/nk2IsHere/prismarine.git). Install the tools that its
    building guide, `docs/building.md`, lists for your platform: the Flutter SDK, Rust, CMake, git, your platform's
@@ -81,7 +81,7 @@ To keep the converted data somewhere else, copy `.env.example` to `.env` and set
 
 A newer version may change how the game is converted. `prismarine run` brings the game folder up to date before it
 starts the player, migrating what it can in place and converting again only what it must. The game folder holds the
-female Jesse of every episode too, about 1.5 to 2.4 GB each.
+female Jesse of every episode too, about 0.3 to 0.6 GB each.
 
 The documentation for developers is in [docs/](docs/).
 

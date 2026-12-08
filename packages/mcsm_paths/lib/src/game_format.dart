@@ -23,6 +23,12 @@ int? migratingTo(Map? meta) => switch (meta?['migrating']) {
   _ => null,
 };
 
+/// True while the season of the `metadata.yml` [meta] waits for its
+/// balance (`unbalanced: true`). `mcsm game update` writes it before it
+/// makes an episode into the season and removes it once the season is
+/// balanced.
+bool seasonUnbalanced(Map? meta) => meta?['unbalanced'] == true;
+
 /// The oldest format whose readers read the files of the `metadata.yml`
 /// [meta]: its `compatible:`, else its format. A migration that a reader of
 /// the format before it still reads leaves `compatible:` where it was.
@@ -46,7 +52,16 @@ enum OverlayFit {
 
   /// Its files are of a newer format that the reader does not read.
   newer,
+
+  /// A tool that this process runs writes its files, such as the balance of
+  /// a season. It plays again once the tool is done.
+  busy,
 }
+
+/// The overlays of the game folder by name, such as `s1`, whose files a
+/// tool that this process runs writes. [overlayProblem] gives them
+/// [OverlayFit.busy].
+final busyOverlays = <String>{};
 
 /// The fit of the overlay whose `metadata.yml` is [meta] for a reader of
 /// the format [reads]. An overlay of a newer format is readable while its
@@ -73,6 +88,9 @@ OverlayProblem? overlayProblem(String path, {int reads = gameFormat}) {
   final seen = <String>{};
   OverlayProblem? walk(String name) {
     if (!seen.add(name)) return null;
+    if (busyOverlays.contains(name)) {
+      return (fit: OverlayFit.busy, overlay: name);
+    }
     final meta = SliceOverlays.metadataOf('$game/$name');
     // A folder without `metadata.yml` is a slice of its own, outside the
     // game folder's formats.

@@ -100,20 +100,24 @@ List<(MigrationTarget, MigrationPlan)> migrationPlans(
 ];
 
 /// Writes the `metadata.yml` of the overlay [dir] again with its [format],
-/// its [compatible] (by default the one it has), the journal's [migrating]
-/// and [step] added to its provenance. Its other keys and its first comment
-/// stay.
+/// its [compatible] (by default the one it has), the journal's [migrating],
+/// a season's [unbalanced] (by default the one it has) and [step] added to
+/// its provenance. Its other keys and its first comment stay. The new text
+/// replaces the file whole, as a stop while it is written would leave a
+/// part of it.
 void writeMigrationState(
   String dir, {
   required int format,
   int? compatible,
   int? migrating,
+  bool? unbalanced,
   MadeStep? step,
 }) {
   final f = File('$dir/${SliceOverlays.metadataFile}');
   final first = f.readAsLinesSync().firstOrNull ?? '';
   final meta = overlayMetadata(dir) ?? const {};
-  f.writeAsStringSync(
+  final made = File('${f.path}.$pid.new');
+  made.writeAsStringSync(
     metadataText(
       first.startsWith('# ')
           ? first.substring(2)
@@ -125,8 +129,10 @@ void writeMigrationState(
       format: format,
       compatible: compatible ?? compatibleOf(meta),
       migrating: migrating,
+      unbalanced: unbalanced ?? seasonUnbalanced(meta),
     ),
   );
+  made.renameSync(f.path);
 }
 
 /// The counts of a run of the migrations. [done] overlays reached the
