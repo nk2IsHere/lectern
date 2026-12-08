@@ -44,14 +44,17 @@ const _seasons = ['s1', 's2'];
 
 /// The seasons and episodes of [game] in the order migrations run, each
 /// season after its episodes. An episode is an overlay with its
-/// own boot that depends on a season. Mods carry no format.
+/// own boot that depends on a season. Mods carry no format. A folder whose
+/// name holds a dot, such as `ep202.next` of another run's swap, is not an
+/// overlay.
 List<MigrationTarget> migrationTargets(String game) {
   final dir = Directory(game);
   if (!dir.existsSync()) return const [];
   final episodes = <MigrationTarget>[];
   final seasons = <MigrationTarget>[];
   final names = [
-    for (final d in listSlashed(dir).whereType<Directory>()) baseNameOf(d.path),
+    for (final d in listSlashed(dir).whereType<Directory>())
+      if (!baseNameOf(d.path).contains('.')) baseNameOf(d.path),
   ]..sort();
   for (final name in names) {
     final at = '$game/$name';

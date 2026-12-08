@@ -133,12 +133,13 @@ final class SliceOverlays {
 
   /// The overlays of the game folder [game] by name: its folders, and the
   /// folders its pointers (`<name>.yml`) name, when they exist and are not
-  /// turned off.
+  /// turned off. A folder whose name holds a dot, such as `ep202.next` of a
+  /// tool's swap in work, is not an overlay.
   static Iterable<(String, String)> _candidates(String game) sync* {
     for (final e in listSlashed(Directory(game))) {
       final name = _nameOf(e.path);
       if (e is Directory) {
-        yield (name, e.path);
+        if (!name.contains('.')) yield (name, e.path);
       } else if (pointers && e is File && name.endsWith('.yml')) {
         final dir = pointedFolder(e.path);
         if (dir != null) yield (name.substring(0, name.length - 4), dir);

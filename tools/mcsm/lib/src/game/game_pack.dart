@@ -23,7 +23,10 @@ List<String> needOrder(String game, String name) {
   }
   final episodes = [
     for (final e in listSlashed(Directory(game)).whereType<Directory>())
-      if (_dependsOn(e.path, name) && SliceOverlays.playable(e.path)) e.path,
+      if (!baseNameOf(e.path).contains('.') &&
+          _dependsOn(e.path, name) &&
+          SliceOverlays.playable(e.path))
+        e.path,
   ]..sort();
   return [for (final e in episodes) ..._scheduled(e)];
 }
