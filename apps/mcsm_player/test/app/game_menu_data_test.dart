@@ -184,17 +184,18 @@ void main() {
     }
     await shot('menu_main');
     final state = tester.state<GameMenuState>(find.byType(GameMenu));
-    // The episode select lists both seasons' episodes in story order, S1's
-    // treehouse after its episodes and S2's treasure room after its own.
+    // The episode select lists both seasons' episodes in story order. The
+    // check slices, the treehouse and the treasure room, show only with
+    // Enable Developer Options, which is off here.
     state.open('episodes');
     await tester.pump();
     await shot('menu_episodes');
     final carousel = tester.state<UiCarouselState>(find.byType(UiCarousel));
     final cards = [for (final c in carousel.widget.page.cards) c.id];
     expect(cards.first, 'ep101');
-    expect(cards.indexOf('adv_forestTreehouse'), cards.indexOf('ep108') + 1);
-    expect(cards.indexOf('ep201'), cards.indexOf('adv_forestTreehouse') + 1);
-    expect(cards.last, 'adv_orderHallTreasureRoom201');
+    expect(cards.indexOf('ep201'), cards.indexOf('ep108') + 1);
+    expect(cards, isNot(contains('adv_forestTreehouse')));
+    expect(cards.last, 'ep205');
     // The arrow buttons at the row's ends: the left one takes no click at
     // the first card, the right one moves the selection a card.
     final arrows = find.byType(UiStripArrow);
