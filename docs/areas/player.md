@@ -22,8 +22,10 @@ replays.
   - `setup/`: the first-run setup ([production design](../superpowers/specs/2026-12-03-production-design.md)): its
     state (`setup_data.dart`, `setup_controller.dart`), its four tabs and their texts (`setup_pages.dart`,
     `setup_texts.dart`), the first start's screen (`setup_screen.dart`), Settings, Game (`game_tab.dart`), the
-    conversion (`setup_conversion.dart`, `setup_progress.dart`), the setup's look made from an install
-    (`setup_look.dart`) and the `mcsm` tool that it runs (`tool_path.dart`).
+    conversion (`setup_conversion.dart`, `setup_progress.dart`), the popup of a first episode that became playable
+    (`ready_popup.dart`), the setup's look made from an install (`setup_look.dart`) and the `mcsm` tool that it runs
+    (`tool_path.dart`). The main menu's panel of a conversion, its popup and the episode select's cards of the
+    episodes in work are in `menu/conversion_status.dart`.
   - `update/`: the player's updates (`updater.dart`) and their rows and line (`update_rows.dart`), over
     `packages/mcsm_update` (the signed `release.json`, the check, the download, the bundle made from it and the swap
     that `mcsm self-update` runs).
@@ -357,6 +359,15 @@ season's row once it is converted or its episodes under its heading, then Pause 
 the fast checks, each season's size, Full Check and Play. Every tab can be shown. A row that needs an earlier step is
 disabled with the reason in its panel.
 
+The first start's setup shows a popup over the tab that shows once a season's first episode becomes playable, once
+per season (`SetupController.takeReady`, `ready_popup.dart`): "Season One, Episode 1 is ready to play. The conversion
+goes on while you play. The main menu shows how far it is.", or "The first episodes of Season One and Season Two are
+ready…" when both are. Main Menu opens the main menu and Stay Here, or Escape, closes the popup over the tab and the
+row that had the focus. The popup takes no press in its first half second, which a key held for the page would give
+it. Its hint line gives Select and Stay Here in place of the page's. While a first episode can be played, the
+Conversion tab ends with a Play row whose Main Menu opens the main menu. A conversion's record read at a start
+(`restore`) marks its playable seasons as told.
+
 Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and Female Jesse, each
 opening the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). While a conversion
 runs, Game Folder shows Converting with its percent, and a conversion that paused or stopped gives it a Continue button.
@@ -395,7 +406,10 @@ An episode's row stands for its own overlay and, with female Jesse, its female J
 overlay in work with its percent, such as Converting 40 % or Male Jesse done, female 30 %, and Male Jesse done, female
 waiting between the two: a new season's female overlays come after both seasons' first episodes. The panel lists
 each Jesse, then the steps of the one in work with the percent of a counted step or the time of one without a count.
-The episode can be played once its own overlay is made. Converting Now, below Time Left while the tool runs, lists
+The episode can be played once its own overlay is made. The tool makes the new seasons' first episodes before any other
+overlay, the female Jesse's overlays, the treehouse and the balances included: in the workstation's first conversion
+Ep101 and Ep201 started at once. Ep101 was made after 4.8 minutes and Ep201 after 12.1. The next runs started at
+Ep201's `made at` line. Converting Now, below Time Left while the tool runs, lists
 every overlay in work with its percent, or its time in a step without a count such as an S2 episode's slicing, which
 prints nothing for up to an hour. Its text gives the step and the time spent in it for a single overlay. Progress
 shows a part begun as at least 1 % and gives the episodes made for each Jesse. Time Left is described below. The page
@@ -577,6 +591,28 @@ logos' sources and licences are in `apps/mcsm_player/assets/LOGOS.md`. A run tha
 goes back to its own main menu (the pause menu's Main Menu, or S2's end of episode, which switches with
 `SubProject_Switch` to `Menu_Main.lua`) and the player shows this menu again. The run's start carries `mainMenu`
 (`GameSession.endAtMainMenu`), which a route keeps and a restored session sets again.
+
+#### The main menu during a conversion
+
+While a conversion has begun and is not finished, the main page shows a panel at the right above the logo row
+(`statusPanel` of `conversion_status.dart`). It reads the setup's `SetupController.shared`, the same state, tool lines
+and estimates as the Conversion tab. It changes with them. Its heading is Converting the Game, Conversion Paused or
+Conversion Stopped, beside the progress and, while the tool runs, the time left, such as "8 % · About 2 h left", over a
+bar in the sliders' look that is grey while the tool does not run. Under the bar it lists each season's first episode
+that is ready ("Ready to play") and each overlay and balance in work with its percent, the time in a step that prints
+no count, Waits for Play or Paused, at most four lines with the last one counting the rest. F, a pad's Y and a click on
+the panel open the Game Setup's Conversion tab. The hint line shows F Conversion. A season's first episode that
+becomes playable while the main page shows, once the episode is in the menu's catalog, opens a popup once per season:
+"Season Two, Episode 1 is ready to play. The rest of Season Two follows while you play." Its Episodes opens the episode
+select at that episode and its OK closes it. On another page it waits until the main page shows again.
+
+The episode select lists the conversion's episodes that the game folder does not hold yet in their places in story
+order, with their cards in grey, the status "SEASON ONE · CONVERTING 58 %", "WAITING" or "PAUSED AT 58 %" and the note
+that Lectern is converting the episode or converts it after the ones before it. The note's second line says that the
+episode can be played when that is done. Such a note has no warning glyph and the menus' grey edge (`UiCarouselNote.warn`). Before Season Two is in the
+game folder its cards show its first key art from the setup's look, which the menu's kit reads last. The select opens
+on the newest save's episode, else on the first card that starts. The popups of the menu and of the setup show their
+own hint line, Select and the button that Escape presses, in place of the page's (`uiPopupHints`).
 
 #### The live backdrop and the loading screen
 
@@ -1263,6 +1299,16 @@ Each folder is under `$MCSM_DATA/evidence/`.
   by hand, a pad and the mouse on the setup's pages, the setup on Windows and Linux (the free space through
   `GetDiskFreeSpaceEx` on Windows), a real computer with several installs of one season, the first start's sounds by
   ear and the impellerc that a Stop leaves running until its program is done.
+- The popup of a ready first episode, the main page's panel of a conversion, its popup and the episode select's cards in
+  work (`$MCSM_DATA/evidence/playsoon/`): `menu_conversion_data_test` draws them in S2's and S1's looks at 1920 by 1080
+  and 1280 by 720 over the fixtures of real tool lines, presses F and clicks the panel to open the Conversion tab,
+  checks the order of the cards and that the popup comes once. `conversion_status_test` checks the panel's lines and the
+  popups' texts. D1 of a release build of this work is identical to its reference. The popup's window puts the edges
+  between its nine-slice pieces on whole device pixels (`UiSlice.whole`), which removes a dark line across our kit's
+  light window. The same rule for every slice moved D1's 21 s frame by 0.2 % of its pixels on the notification's edges.
+  The other slices keep their places. Not checked: a live first conversion in the player through the popup to the main
+  menu, the menu's popup when Ep201 is made while the main page shows, a pad's Y on the panel and the S2 cards' key art
+  from the setup's look on a computer whose game folder has no S2 yet.
 - The Conversion tab's states during a first conversion and a run of several overlays at once, checked in tests that
   replay real lines of the tool and in widget renders at full size (`$MCSM_DATA/evidence/setup-progress/`, the 0.2.0
   screen in `before_ep101.png`). Not checked: a live conversion in the player with the new tab, the 20-second tick of
