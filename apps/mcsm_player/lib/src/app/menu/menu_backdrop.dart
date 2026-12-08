@@ -52,6 +52,9 @@ final class MenuBackdrop {
   bool _opening = false;
   final _clock = Stopwatch();
 
+  /// The season of the open backdrop, null while none is open.
+  int? get season => _season;
+
   /// The backdrop's session draws its pictures.
   bool get shown => _shown;
 

@@ -195,6 +195,7 @@ SetupState converted(
   required DateTime at,
   required Duration spent,
   double? pace,
+  int? holding,
 }) {
   SetupConversion of(Duration? left) => SetupConversion(
     episodes: p.episodes.values.toList(),
@@ -204,6 +205,8 @@ SetupState converted(
     at: at,
     left: left,
     measured: pace != null,
+    balances: Map.of(p.balances),
+    holding: holding,
   );
   return found.copyWith(conversion: of(estimateLeft(of(null), pace, at)));
 }
@@ -216,6 +219,7 @@ ToolProgress takeAll(Iterable<String> lines, {ToolProgress? into}) {
       ToolProgress(
         plannedEpisodes(const [1, 2]),
         female: true,
+        balances: const [1, 2],
         now: () => lineTime,
       );
   for (final l in lines) {
@@ -273,4 +277,75 @@ final two = found.copyWith(
       ],
     ),
   },
+);
+
+/// Both seasons with female Jesse and their balances after every episode
+/// of [made] is made and [lines] are taken.
+ToolProgress balanced(Iterable<String> made, Iterable<String> lines) {
+  final p = ToolProgress(
+    plannedEpisodes(const [1, 2]),
+    female: true,
+    balances: const [1, 2],
+    now: () => lineTime,
+  );
+  for (final e in made) {
+    p
+      ..take('$e: made at 5fdaac36')
+      ..take('${e}_female: made at 5fdaac36');
+  }
+  for (final l in lines) {
+    p.take(l);
+  }
+  return p;
+}
+
+const _oneNames = [
+  'ep101', 'ep102', 'ep103', 'ep104', 'ep105', 'ep106', 'ep107', 'ep108', //
+];
+
+/// Season One made and balancing beside three of Season Two's runs.
+SetupState balancingOne() => converted(
+  balanced(
+    [..._oneNames, 'ep201'],
+    [
+      'progress: 18/28 ep202 slicing',
+      'progress: 18/28 ep203 graphics 30/98',
+      'progress: 18/28 ep204_female cooking',
+      's1: ready to balance',
+      'progress: 18/28 s1 balancing',
+      'progress: 18/28 s1 balancing archives 6/16',
+    ],
+  ),
+  at: lineTime.add(const Duration(minutes: 3)),
+  spent: const Duration(minutes: 41),
+  pace: 1,
+);
+
+/// Season One made, its balance waiting for its episode in play.
+SetupState holdingOne() => converted(
+  balanced(
+    [..._oneNames, 'ep201'],
+    ['progress: 18/28 ep202 slicing', 's1: ready to balance'],
+  ),
+  at: lineTime.add(const Duration(minutes: 3)),
+  spent: const Duration(minutes: 38),
+  pace: 1,
+  holding: 1,
+);
+
+/// Every episode made, Season One balanced and Season Two's balance in
+/// work.
+SetupState balancingTwo() => converted(
+  balanced(
+    [..._oneNames, 'ep201', 'ep202', 'ep203', 'ep204', 'ep205'],
+    [
+      's1: balanced',
+      's2: ready to balance',
+      'progress: 28/28 s2 balancing',
+      'progress: 28/28 s2 balancing checking',
+    ],
+  ),
+  at: lineTime.add(const Duration(minutes: 1)),
+  spent: const Duration(minutes: 118),
+  pace: 1,
 );

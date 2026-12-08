@@ -94,6 +94,22 @@ void main() {
     expect(p['ep202'], (fit: OverlayFit.older, overlay: 'ep202'));
   });
 
+  test('a season that the setup balances is busy for its episodes', () {
+    folder();
+    busyOverlays.add('s2');
+    addTearDown(busyOverlays.clear);
+    final p = problems(readCatalog(root.path));
+    expect(p['ep201'], (fit: OverlayFit.busy, overlay: 's2'));
+    expect(
+      problemNote(p['ep201']!, 'ep201', 'Episode 1'),
+      'Lectern is balancing the files of ${overlayWords('s2')}.\n'
+      'You can play it again when that is done. The setup shows how far it '
+      'is.',
+    );
+    busyOverlays.clear();
+    expect(problems(readCatalog(root.path))['ep201'], isNull);
+  });
+
   test('an overlay without metadata.yml is a slice of its own', () {
     episode('ep201', 1, '');
     File('${root.path}/ep201/metadata.yml').deleteSync();

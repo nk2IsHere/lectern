@@ -47,6 +47,7 @@ void main() {
     int jobs = 1,
     int staged = 0,
     void Function(ConversionRun)? onLine,
+    Future<bool> Function(String season)? readyToBalance,
   }) {
     late final ConversionRun r;
     final p = ToolProgress(plannedEpisodes(const [1]), female: true);
@@ -60,6 +61,7 @@ void main() {
       freeBytes: (_) async => free,
       need: () => spaceNeed(p.episodes.values.toList(), jobs: jobs),
       staged: () async => staged,
+      readyToBalance: readyToBalance,
     );
     return r;
   }
@@ -70,6 +72,7 @@ void main() {
       'update',
       '--out=/g',
       '--stop-with-stdin',
+      '--ask-to-balance',
       '--s1=$home/Games/Heroic/Minecraft Story Mode',
       '--s2=${found.installs[2]!.report!.dir}',
     ]);
@@ -79,6 +82,7 @@ void main() {
       'update',
       '--out=/g',
       '--stop-with-stdin',
+      '--ask-to-balance',
       '--s1=$home/Games/Heroic/Minecraft Story Mode',
       '--season=s1',
       '--no-female',
@@ -140,7 +144,7 @@ void main() {
     await r.run();
     expect(
       r.stopped,
-      'Episode 3 stopped. The disk is full. Free 27 GB on ${tmp.path}/game, '
+      'Episode 3 stopped. The disk is full. Free 31 GB on ${tmp.path}/game, '
       'then choose Continue. The episodes converted so far are kept.',
     );
     final ep103 = (r.progress as ToolProgress).episodes['ep103']!;
@@ -259,8 +263,48 @@ void main() {
     expect(
       r.stopped,
       'The disk of ${tmp.path}/game has 2 GB free, and the rest of the '
-      'conversion needs 27 GB. Free some space, then choose Continue.',
+      'conversion needs 31 GB. Free some space, then choose Continue.',
     );
+  });
+
+  /// A fake `mcsm` whose balance of Season One waits for its answer on the
+  /// standard input and prints it.
+  String asking() {
+    final f = File('${tmp.path}/mcsm')
+      ..writeAsStringSync(
+        '#!/bin/sh\n'
+        'echo "s1: ready to balance"\n'
+        'read answer\n'
+        'echo "got \$answer"\n'
+        'echo "s1: balanced"\n'
+        'echo "game: up to date at x"\n',
+      );
+    Process.runSync('chmod', ['+x', f.path]);
+    return f.path;
+  }
+
+  test('a balance starts once the setup allows it', () async {
+    var asked = <String>[];
+    final r = run(
+      asking(),
+      free: 1 << 50,
+      readyToBalance: (s) async {
+        asked = [...asked, s];
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return true;
+      },
+    );
+    await r.run().timeout(const Duration(seconds: 10));
+    expect(asked, ['s1']);
+    expect(r.lastLines, contains('got balance s1'));
+    expect(r.progress.finished, isTrue);
+  });
+
+  test('a balance without the space it needs stops before it', () async {
+    final r = run(asking(), free: 1000000000);
+    await r.run().timeout(const Duration(seconds: 10));
+    expect(r.stopped, contains('the rest of the conversion needs'));
+    expect(r.lastLines, isNot(contains('got balance s1')));
   });
 
   test('the check agrees with Space While Converting', () async {

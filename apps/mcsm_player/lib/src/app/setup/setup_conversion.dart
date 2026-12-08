@@ -22,6 +22,7 @@ List<String> conversionArgs(SetupState s, String game) {
     'update',
     '--out=$game',
     '--stop-with-stdin',
+    '--ask-to-balance',
     for (final season in chosen)
       '--s$season=${s.installs[season]!.report!.dir}',
     if (chosen.length == 1) '--season=s${chosen.first}',
@@ -41,7 +42,9 @@ String gameFolderIn(String folder) {
 }
 
 /// One run of the tool. [onChange] is called after each line that changed
-/// the state and once the tool ends.
+/// the state and once the tool ends. A season that is ready to balance
+/// (`--ask-to-balance`) is balanced once the space check before it passes
+/// and [readyToBalance] gives true.
 final class ConversionRun {
   ConversionRun({
     required this.progress,
@@ -54,6 +57,7 @@ final class ConversionRun {
     this.freeBytes = freeDiskBytes,
     this.need,
     this.staged,
+    this.readyToBalance,
   });
 
   final ToolLines progress;
@@ -73,6 +77,10 @@ final class ConversionRun {
   /// The bytes that the tool's staging holds now, which [need] already
   /// counts.
   final Future<int> Function()? staged;
+
+  /// Returns true when the season, `s1` or `s2`, may be balanced now. It
+  /// may wait, such as for an episode of the season in play to end.
+  final Future<bool> Function(String season)? readyToBalance;
 
   Process? _process;
   IOSink? _log;
@@ -172,6 +180,7 @@ final class ConversionRun {
     }
     _last.add(l);
     if (_last.length > 20) _last.removeAt(0);
+    if (_ready.firstMatch(l) case final m?) unawaited(_answer(m[1]!));
     final before = progress.current;
     if (!progress.take(l)) return;
     final now = progress.current;
@@ -186,15 +195,26 @@ final class ConversionRun {
     onChange();
   }
 
+  static final _ready = RegExp(r'^(s[12]): ready to balance$');
+
+  /// Lets the tool balance [season] when the space check passes and
+  /// [readyToBalance] allows it.
+  Future<void> _answer(String season) async {
+    if (await _short(season)) return;
+    if (!(await readyToBalance?.call(season) ?? true)) return;
+    _process?.stdin.writeln('balance $season');
+  }
+
   /// The space that the rest of the conversion needs beside what its
   /// staging holds now.
   Future<int> _left() async =>
       (need?.call() ?? 0) - (await staged?.call() ?? 0);
 
-  /// Stops the tool before [overlay] when the game folder's disk lacks
-  /// the space that the rest of the conversion needs.
+  /// Stops the tool before [overlay], an episode's or a season's balance,
+  /// when the game folder's disk lacks the space that the rest of the
+  /// conversion needs.
   Future<bool> _short(String overlay) async {
-    if (need == null || !RegExp(r'^ep\d{3}').hasMatch(overlay)) return false;
+    if (need == null || !_named.hasMatch(overlay)) return false;
     final bytes = await _left();
     final free = await freeBytes(game);
     if (free == null || free >= bytes) return false;
@@ -206,15 +226,13 @@ final class ConversionRun {
 
   void _stop(StopKind kind, {String reason = '', int freeNeeded = 0}) {
     final now = progress.current;
-    final e = now != null && RegExp(r'^ep\d{3}').hasMatch(now)
-        ? now
-        : progress.first;
+    final e = now != null && _named.hasMatch(now) ? now : progress.first;
     // A disk that filled although the rule found room lost space to another
     // program. One more run's staging is the least to free.
-    final season = int.parse(e.substring(2, 3));
+    final season = int.parse(e.startsWith('s') ? e[1] : e[2]);
     stopped = stopMessage(
       kind,
-      e.substring(0, 5),
+      e.startsWith('s') ? e : e.substring(0, 5),
       freeNeeded: max(freeNeeded, stagingBytes[season]!),
       disk: game,
       reason: reason,
@@ -224,6 +242,10 @@ final class ConversionRun {
   }
 
   void _kill() => _process?.kill();
+
+  /// An episode's overlay, such as `ep101_female`, or a season's, whose
+  /// balance the space check and a stop name.
+  static final _named = RegExp(r'^(ep\d{3}|s[12]$)');
 
   /// The part of a tool's line that says what did not start, without its
   /// command's name and its advice to a developer.

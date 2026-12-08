@@ -63,6 +63,8 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
+      // A focus below the list's first page scrolls into view.
+      await tester.pump(const Duration(milliseconds: 600));
       expect(tester.takeException(), isNull);
       if (out == null || out.isEmpty) continue;
       await tester.runAsync(() async {
@@ -95,6 +97,12 @@ void main() {
     ('4d_parallel_now', parallel(), 2, 'now'),
     ('4d_parallel_ep101', parallel(), 2, 'ep101'),
     ('4d_parallel_ep102', parallel(), 2, 'ep102'),
+    ('4f_balance_one', balancingOne(), 2, 'b1'),
+    ('4f_balance_one_now', balancingOne(), 2, 'now'),
+    ('4g_balance_waits', holdingOne(), 2, 'b1'),
+    ('4h_balance_two', balancingTwo(), 2, 'b2'),
+    ('4h_balance_two_now', balancingTwo(), 2, 'now'),
+    ('4i_balance_row', parallel(), 2, 'b1'),
     ('6_ready', ready, 3, 'checks'),
   ];
 

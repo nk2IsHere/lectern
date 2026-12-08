@@ -51,7 +51,7 @@ import 'realtime/frame_log.dart';
 import 'realtime/realtime_mode.dart';
 import 'run_trace.dart' show memoryNow;
 import 'session/session.dart';
-import 'setup/setup_controller.dart' show SetupController;
+import 'setup/setup_controller.dart' show SetupController, overlaysRead;
 import 'setup/setup_screen.dart' show FirstRunSetup;
 
 class PlayerHost extends StatefulWidget {
@@ -472,6 +472,8 @@ class _PlayerHostState extends State<PlayerHost> {
     // The menu reads the game folder again when the setup made or updated
     // an episode.
     SetupController.shared.folderChanged.addListener(_folderChanged);
+    SetupController.shared.inUse = () =>
+        _session == null ? const {} : overlaysRead(widget.args.slice);
     final a = widget.args;
     // The launcher's saved Input choice, for launcher runs only (scripted,
     // captured and unattended runs keep the command line's, Auto by
@@ -679,6 +681,13 @@ class _PlayerHostState extends State<PlayerHost> {
     if (!mounted || !_menu) return;
     final was = _look;
     setState(() => _catalog = readCatalog());
+    // A season's balance writes the archives that its backdrop and the
+    // menu's sounds read. Its start closes the backdrop and its end loads
+    // both again.
+    final busy = SetupController.shared.balancing.value, ended = _busy != null;
+    _busy = busy;
+    if (busy != null && _backdrop.season == busy) unawaited(_backdrop.close());
+    if (busy == null && ended && _kits.kit != null) return _applyLook();
     // A second season that became playable can change the look.
     final shown = _kits.kit != null && !(_firstRun ?? false);
     if (_playable && shown && _look != was) _applyLook();
@@ -689,6 +698,8 @@ class _PlayerHostState extends State<PlayerHost> {
     _kits.drop();
     setState(() => _firstRun = true);
   }
+
+  int? _busy;
 
   /// The game folder holds an episode to play.
   bool get _playable => _catalog.values.any((l) => l.any((e) => e.isEpisode));
@@ -727,7 +738,7 @@ class _PlayerHostState extends State<PlayerHost> {
     _loadKit(() {
       final one = _look == MenuLook.seasonOne;
       final entry = _catalog[one ? 1 : 2]
-          ?.where((e) => e.isEpisode)
+          ?.where((e) => e.isEpisode && e.problem == null)
           .firstOrNull;
       if (entry != null && _menu) {
         unawaited(_backdrop.open(widget.args, entry, audio: one));
@@ -831,7 +842,7 @@ class _PlayerHostState extends State<PlayerHost> {
             // S1's look always shows S1's menu scene, with its music.
             final one = _look == MenuLook.seasonOne;
             final entry = (_catalog[one ? 1 : season] ?? _catalog[1])
-                ?.where((e) => e.isEpisode)
+                ?.where((e) => e.isEpisode && e.problem == null)
                 .firstOrNull;
             // Opened after the menu's own first frame while the menu shows.
             if (entry != null && _menu) {
