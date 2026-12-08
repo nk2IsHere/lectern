@@ -1,0 +1,9 @@
+# The files and folders of code that keep the game's own names (game_names.dart), each with its reason. A path is a
+# file or a folder's start, relative to the repository root. A single line keeps its names with the comment
+# `// game-name: <reason>` on it or on the line above.
+packages/mcsm_game/tool/: Developer tools whose help, defaults and fixed routes give the slices that they probe.
+apps/mcsm_player/tool/: Developer tools whose help, defaults and fixed routes give the slices that they probe.
+packages/fmod_bank/tool/: A developer tool whose help gives the season folder that it reads.
+tools/profiler/: A developer tool whose help gives the slice that it measures.
+packages/telltale/lib/src/game/profile.dart: The traced exes by file name, which the seasons' engine field selects.
+packages/mcsm_game/lib/src/scenes/season.dart: The presets of each traced exe by file name, selected by the season's engine.

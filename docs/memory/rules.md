@@ -85,7 +85,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 ## Engineering
 
 - The port reproduces the game from its own data and code: converted data keeps everything the original had, and game logic runs as the game's own Lua on our engine API, never hand-ported into Dart.
-- Season differences live in data or in marked code paths (`GameProfile`, `SliceSeason`, `GameSeason`), never as a bare `'s1'` or episode name in shared code.
+- Season differences live in the declarations of `mods/base/` and the UI mod's `menu.yml`, or in the presets of a traced exe that a season's `engine` selects; code holds no season or episode name, which `dart tools/lint/lint.dart game_names` checks.
 - Never hard-code a data path: use `mcsmPath(...)`, `convertedSlice(...)` or `$MCSM_DATA`.
 - New native code is Rust, built by the package's own build hook through `prismarine_cargo`; vendored third-party C stays C behind a thin Rust wrapper; no C or C++ of ours.
 - `unsafe` Rust only at the FFI edge, each block with a `// SAFETY:` comment; clippy denies undocumented unsafe blocks; Miri runs over the crates' unit tests.

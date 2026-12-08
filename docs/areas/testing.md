@@ -27,7 +27,8 @@ quick lints.
   their baselines and allocation roots, the shared analysis options in `tools/lint/analysis/` and `formats_facts.dart`.
   `lint.dart` runs a lint of the pinned prismarine checkout with these settings, as in `dart tools/lint/lint.dart
   code_shape`. The lints are `privacy_check`, `check_links`, `docs_index`, `code_shape`, `same_code`, `analyze` and
-  `alloc`; their code and tests are prismarine's, described in its `docs/areas/lints.md`.
+  `alloc`; their code and tests are prismarine's, described in its `docs/areas/lints.md`. `game_names` is this
+  repository's own, in `tools/lint/game_names.dart`.
 - The gate scripts are the coordinator's: `land-gate.sh`, `land-gate-corpus.sh` and `corpus-same.sh` run from the
   coordinator's directory under `data/work/`, copies of the versioned ones in the private repo (`private/gate/`).
 
@@ -259,6 +260,12 @@ prismarine worktree with `dart tools/pin.dart link` runs the lints of that workt
 - `same_code <base> [<head>] [--each]` proves that a range changes only comments, whitespace and docs in Dart, Rust and
   C-like files by comparing token streams. Layout from `dart format`, `cargo fmt` and `dart fix` for directive order and
   quotes passes; any other change, or a file of another type, fails. Such a landing skips the corpus.
+- `game_names` refuses the game's own names in code outside tests and `research/`: string literals that are a
+  declared season's id, or hold its label or exe, a slice's name, an episode set or an option's overlay suffix of
+  `mods/base/`, the start of an episode's name or set before its last digit, a season's id or set made from a number
+  (`'s$season'`, `'Minecraft$…'`), lists such as `[1, 2]` and comparisons of a season with a number other than 0.
+  `tools/lint/game_names.yaml` lists the files that keep their names with the reason, such as the developer tools and
+  the tables of the traced exes, and a line keeps its names with `// game-name: <reason>` on it or above it.
 - The gate runs `dart pub get` and `dart tools/pin.dart check`, which fails unless the pinned commit is in prismarine's
   `main` and pub resolved the tree to it. Then it runs privacy (`--strict`), links, the docs index, code_shape, alloc
   and analyze (Dart and format), then the Dart suites, clippy and the Flutter analysis in the land tree in place of the

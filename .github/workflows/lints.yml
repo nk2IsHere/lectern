@@ -43,6 +43,8 @@ jobs:
         run: dart tools/lint/lint.dart docs_index --check
       - name: code shape
         run: dart tools/lint/lint.dart code_shape
+      - name: game names in code
+        run: dart tools/lint/lint.dart game_names
       - name: per-frame allocations
         run: dart tools/lint/lint.dart alloc
       # The mods' Flutter packages are in no workspace and resolve first.
