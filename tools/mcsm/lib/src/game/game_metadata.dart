@@ -70,6 +70,7 @@ int? compatibleOf(Map? meta) => switch (meta?['compatible']) {
 String metadataText(
   String about, {
   List<String> dependencies = const [],
+  List<String> options = const [],
   List<MadeStep> provenance = const [],
   String? hold,
   int? format,
@@ -90,6 +91,14 @@ String metadataText(
     b
       ..writeln('# What it sits on, nearest first.')
       ..writeln('dependencies: [${dependencies.join(', ')}]');
+  }
+  if (options.isNotEmpty) {
+    b
+      ..writeln(
+        "# The options whose layers lie on it, as an episode's base (written "
+        'by the tools).',
+      )
+      ..writeln('options: [${options.join(', ')}]');
   }
   if (format != null) {
     b
@@ -352,6 +361,7 @@ void rewriteMetadata(
             ? first.substring(2)
             : '${dir.substring(dir.lastIndexOf('/') + 1)}.',
         dependencies: SliceOverlays.dependenciesOf(meta),
+        options: optionsOf(meta),
         provenance: provenanceOf(meta),
         hold: meta['hold'] as String?,
         format: meta.containsKey('format') ? overlayFormat(meta) : null,
@@ -365,3 +375,10 @@ void rewriteMetadata(
     );
   replaceFile(made.path, f.path);
 }
+
+/// The options of an episode's base that its `metadata.yml` gives, none for
+/// any other overlay.
+List<String> optionsOf(Map meta) => switch (meta['options']) {
+  final List l => [for (final o in l) '$o'],
+  _ => const [],
+};

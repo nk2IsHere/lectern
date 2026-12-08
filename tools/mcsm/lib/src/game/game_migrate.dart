@@ -128,6 +128,7 @@ void writeMigrationState(
           ? first.substring(2)
           : '${dir.substring(dir.lastIndexOf('/') + 1)}.',
       dependencies: SliceOverlays.dependenciesOf(meta),
+      options: optionsOf(meta),
       provenance: [...provenanceOf(meta), ?step],
       hold: meta['hold'] as String?,
       format: format,
