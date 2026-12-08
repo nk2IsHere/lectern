@@ -275,4 +275,22 @@ void main() {
       expect(d.slice('ep102')!.label, 'From a');
     });
   });
+
+  test("a mod's declaration files are not files of the game", () {
+    final t = slashed(Directory.systemTemp.createTempSync('mcsm_decl').path);
+    addTearDown(() => Directory(t).deleteSync(recursive: true));
+    void write(String rel, String text) => File('$t/game/$rel')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(text);
+    write('s1/metadata.yml', 'format: 5\n');
+    write('ep1/metadata.yml', 'dependencies: [s1]\nformat: 5\n');
+    write('ep1/manifest.json', '{}');
+    write('m/metadata.yml', 'dependencies: [s1]\n');
+    write('m/slices.yml', '[]\n');
+    write('m/x.txt', 'ours');
+    final ep = '$t/game/ep1';
+    expect(sliceGameFile(ep, 'x.txt')?.readAsString(), 'ours');
+    expect(sliceGameFile(ep, 'slices.yml'), isNull);
+    SliceOverlays.forget(ep);
+  });
 }

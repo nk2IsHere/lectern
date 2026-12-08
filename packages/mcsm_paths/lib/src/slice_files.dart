@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:yaml/yaml.dart';
 
 import '../mcsm_paths.dart' show mcsmRoot;
+import 'declaration_files.dart' show declarationSubjects;
 import 'game_file.dart';
 import 'game_format.dart' show baseRecordFile;
 import 'list_slashed.dart';
@@ -104,8 +105,12 @@ final class SliceOverlays {
     final onTop = <(int, String, String)>[];
     // A mod's folders with the name of an overlay of the game folder or of
     // one of its dependencies apply to that overlay alone. The mod's own
-    // layer does not read them, nor its Dart packages.
-    final lower = {modPackages, for (final n in names) n.toLowerCase()};
+    // layer does not read them, nor its Dart packages and its declarations.
+    final lower = {
+      modPackages,
+      ...declarationSubjects.keys,
+      for (final n in names) n.toLowerCase(),
+    };
     for (final (name, dir) in _candidates(game)) {
       lower.add(name.toLowerCase());
       if (names.contains(name) || playable(dir)) continue;
