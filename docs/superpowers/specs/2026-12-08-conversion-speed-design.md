@@ -1,0 +1,158 @@
+# Conversion speed
+
+## Goal
+
+A first conversion of both seasons for both Jesses took 106 minutes on the workstation (a Ryzen 7 5800X of 8 cores
+and 16 threads, 4 Parallel Tasks) and longer on the Mac. Release 0.3.0 asks for a conversion several times faster,
+within the space that the setup already shows and checks: the staging of each running task and a new season's loose
+first episode (`setup_estimate.dart`). This design measures where the time goes, lists the options with their gains
+and their disk cost and sets the plan. Every step keeps the converted files byte for byte.
+
+## The profile before
+
+### One conversion
+
+The workstation's log of 2026-12-07 (`apps/mcsm_player/test/app/setup/tool_lines/workstation_conversion.log`, the
+finish times in `$MCSM_DATA/evidence/setup-estimates/`) has three parts.
+
+| Part | Minutes | What runs |
+| --- | --- | --- |
+| S1's first episode alone | 5.3 | Ep101 sliced, cooked and built into the season, one thread |
+| S2's first episode alone | 20.3 | Ep201 the same way, one thread and impellerc's processes for 2.4 minutes |
+| The rest, 4 tasks at once | 68 | 26 overlays, each in a process of its own, each one thread |
+
+The first part leaves 15 of 16 threads idle for 25 minutes and the rest leaves 12 idle. Ep205, the last S2 episode,
+ran alone for its last minutes.
+
+### One overlay, phase by phase
+
+`MCSM_TIMES=1` makes the slicer print each phase's time, the time of its archive writes, its wait for the workers and
+the process's resident memory, on Linux also its CPU time and file bytes. The cook prints each scene's time. S1's
+Ep102 and S2's Ep202 on the Mac (an M2 Pro of 12 cores, deep in swap, its load between 10 and 60 from other work) and
+Ep202 on the workstation (load near 3), each with the tool of `land-025`:
+
+| Step | Ep102, Mac | Ep202, Mac | Ep202, workstation |
+| --- | --- | --- | --- |
+| slice: walk | 41 s | 28 s | 36 s |
+| slice: textures | 43 s | 416 s | 453 s |
+| slice: meshes | 13 s | 41 s | 55 s |
+| slice: clips | 19 s | 22 s | 30 s |
+| slice: records | 21 s | 20 s | 26 s |
+| slice: materials | 2 s | 13 s | 58 s |
+| slice: S2's shaders | | 78 s | 12 s |
+| slice: glTF materials | 3 s | 24 s | 28 s |
+| slice: choice logs | | 19 s | 24 s |
+| slice: `.fscene` files | 13 s | 9 s | 11 s |
+| slice: the other phases | 20 s | 30 s | 39 s |
+| slice in all | 175 s | 700 s | 772 s |
+| cook: records | 13 s | 20 s | 23 s |
+| cook: library forms and scenes | 122 s | 231 s | |
+| cook: schedule | 2 s | 2 s | 3 s |
+| in all | 311 s | 953 s | |
+
+The slicer and the scene cooks used one thread: the slice of Ep202 took 676 s of CPU in 772 s. The tool's peak memory
+was 2.0 GB for Ep102 and 8.1 GB for Ep202.
+
+The time hides in five places.
+
+- One thread does everything but impellerc. Every phase converts its files one after the other.
+- The same file is read again and again. The walk parsed each animation and skeleton once for each pair that the
+  Lua-picked clips weigh: 25 s of Ep102's 41 s. Each scene's cook decoded the 28 MB agents record and hashed it with
+  the manifest: 0.85 s of each of Ep102's 94 scenes, 80 s of its 118 s. Each `.fscene` indexed the whole manifest.
+  S2's shaders phase read each mesh's glb head three or four times.
+- The slicer's thread compressed every file of the slice with zstd at level 9: 60 s of Ep202's textures once the
+  textures converted on other threads.
+- The same textures convert again. An episode's female overlay mounts nearly the same texture files as its episode:
+  of the 3,166 textures of Ep202's boot, 4,210 MB, the female boot reads 2,988 with the same bytes, 4,207 MB. Ep201's
+  boot has 2,427 of them with the same bytes, 1,276 MB: the large lightmaps are each episode's own.
+- The workstation's `/mnt/storagelinux` is a disk with platters. While other jobs write there its I/O pressure stays
+  near 60 % and a phase that writes waits: Ep202's rigs took 195 s in place of 6 s once. A made overlay is written
+  three times or more: the staged slice, `cooked.zip` again by each of the cook's three steps, and the overlay put in
+  place.
+
+## Options
+
+| Option | Gain | Disk |
+| --- | --- | --- |
+| A. Workers inside an overlay: the slicer's phases and the scene cooks convert their files on isolates | the idle threads of the first episodes and of the 4 tasks | none |
+| B. Each file read once: the walk's joint cover, the cook's agents and hashes, the scenes' index, the mesh heads | 25 s of each slice, 80 s of each S1 cook | none |
+| C. The archive compressed on a pool of threads, entries in their order (prismarine's queued writer) | the slicer's thread free | none |
+| D. A texture whose source and name are the same is taken from the overlay that the same commit made | most of a female overlay's textures, a third of an episode's | a list of a few hundred KB per overlay in staging |
+| E. Both seasons' first episodes side by side | about 5 minutes of the serial part | the two loose first episodes at once, 14.5 GB in place of 12.6 GB |
+| F. Fewer tasks with more threads each | the memory and the staging of the tasks that go | lower: 4.7 GB of S2 staging for each task fewer |
+| G. One fold of `cooked.zip` per made overlay | the writes of two folds, 10 to 16 s of an S1 overlay on the disk with platters | none |
+| H. A female overlay over its episode in place of the season | half the female overlays' 26 GB and their making | a format change and a migration |
+
+A, B and C keep every file and change no format. D keeps every file: a texture's files depend on its source file
+alone (`convertTexture` reads the `.d3dtx` and nothing else), the list records the commit and each file's size and
+CRC, and the slicer takes a file only when the overlay holds it with that size and CRC. F changes no file and lowers
+the peak. E raises the peak that the setup shows and changes `game update`'s order, which another branch works on. G
+and H change the folds and the game folder's form.
+
+## The plan
+
+A, B, C and D now, in that order, each with its proof. E, F, G and H go to the coordinator and the owner: E and G
+change `game update`'s order and steps, F the setup's Auto and its estimates, H the game folder's form.
+
+- The workers are isolates of one pool (`tools/mcsm/lib/src/work_pool.dart`). A job carries its file's name, a worker
+  mounts the boot and the main menu's sets as the slicer does and converts, and the slicer takes the outputs in the
+  order of its jobs. The slice holds the same files whatever the count of workers. `MCSM_THREADS` sets the count. By
+  default it is one for each logical processor, at most one for each 768 MB of the memory that the system has free
+  and at most one for each 900 open files of the process, whose limit is raised to its hard limit first
+  (prismarine_jobs' `raiseOpenFiles`). `game update` gives each task its share, as it does for impellerc.
+- The phases on the workers: the textures, the records, the materials, the clips, the rigid meshes and the choice
+  logs. The walk, the rigs, the banks, S2's shaders and the glTF materials stay on the slicer's thread. S2's shaders
+  on four workers took a slice past 12 GB, each worker with its own copy of the shader packs and the materials'
+  native forms.
+- The scene cooks run on the same pool, with the hashes of the manifest and the agents and the rigs by scene from the
+  cook. The branches, the symbols and the agents cook on isolates of their own.
+- The archive's queued writer is prismarine's (`prismarine_archive`, branch `fix-slicespeed`).
+- A slice of `game update` lists its textures beside it in staging (`<slice>.textures.json`) with the commit, each
+  texture's source SHA-1 and stem and its files' sizes and CRCs. A later slice of the same commit takes the textures
+  of its season's first episode and, for a female overlay, of its episode, raw from their archives.
+
+## Proof
+
+- Each step's slice of Ep102 and of Ep202 is compared file by file with the slice of `land-025`
+  (`tools/mcsm/tool/slice_same.dart`), the cooked cache included: 44,655 and 46,420 files, none differs.
+- A female overlay made with textures taken from its episode is compared with the same overlay sliced without them
+  (`slice_same.dart --view`), for Ep101 and Ep202.
+- The D1 reference stays as it is: the player reads the same files.
+
+## Results
+
+| Run | Before | After |
+| --- | --- | --- |
+| Ep102 on the Mac, slice and cook | 311 s | 88 s |
+| Ep202 on the Mac, slice and cook | 953 s | 400 s |
+| Ep202 on the Mac, peak memory | 8.1 GB | 6.0 GB |
+| A first conversion on the workstation, 4 tasks, both seasons and Jesses | 106 min | 132 min |
+| Its S1 part, from the start to the last S1 overlay | 56 min | 48 min |
+| Its CPU time | | 429 min, 3.3 threads busy on average |
+
+On the Mac, a disk without platters, an overlay takes a third to two fifths of its time before. The workstation's
+first conversion (`$MCSM_DATA/evidence/slicespeed/workstation/`) did not gain. Its staging and game folder are on the
+disk with platters, whose I/O pressure stayed between 20 and 70 % from this run and from other jobs that copied
+large folders at the same time. The run kept 3.3 of 16 threads busy on average: it waited for the disk, not for the
+processors. Its S1 part gained a seventh. Its S2 part lost: four S2 slices at once, each with four workers that read
+the install's archives at random places, took 19 to 24 minutes each, where the run of 2026-12-07 made each S2 overlay
+in about 19 minutes. A new season's first episode is staged as loose files on that disk: Ep201's slice took 710 s and
+its build and packing 242 s.
+
+The textures that an overlay took from another of the same commit: 2,048 of Ep103's female overlay's 2,066, and of
+each female overlay between 93 % and 99.7 %. The disk's peak of the run's folder, its staging, its data and its game
+folder, was 56.5 GB for a game folder of 52.8 GB.
+
+## Open
+
+- The workstation's disk with platters bounds a conversion there. The next steps for it are fewer readers of the
+  install at once, one fold of `cooked.zip` per made overlay (G) and a new season's first episode made packed in place
+  of loose, which `game update`'s build would take raw. The slicer's thread as the one reader of the textures and the
+  meshes cost Ep202's meshes 139 s in place of 45 s on the Mac. One fold changes the order of `schedule.json`'s lists
+  (Ep102's differs) and needs that order made independent of the folds first.
+- The last tasks of a conversion run alone with their share of the threads: Ep205's female overlay took 14 minutes
+  with 4 of 16 threads while the rest of the machine idled. A task that starts when fewer run could take a larger
+  share.
+- S2's shaders (80 s of Ep202 on the Mac), the glTF materials (26 s), the banks and the rigs stay on one thread.
+- E, F, G and H wait for the coordinator and the owner. The setup's minutes per overlay (`overlayMinutes`) stay the
+  figures of 2026-12-07 until a conversion on a disk without platters is measured.

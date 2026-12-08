@@ -170,6 +170,22 @@ season's install of the same places without the options and without the checks.
   [slice](../formats/port/slice.md). Episode slices also carry the shipped choice logs.
 - Reslicing the same commit on another OS gives a byte-identical slice, except that only a Mac with Apple's Metal
   toolchain puts compiled Metal libraries in S2's Metal bundles; converted maths goes through `prismarine_math`.
+- The slicer converts the textures, records, materials, clips, rigid meshes and choice logs on worker isolates
+  (`work_pool.dart`, `slice_work.dart`), each with its own mount of the boot, and takes their files in the order of
+  its own loop. A slice holds the same files whatever the count of workers. The slice's archive compresses on a pool
+  of threads in the order the files come (prismarine's queued `ArchiveWriter`). `MCSM_THREADS` sets the threads of a
+  run, by default one for each logical processor, at most one for each 768 MB of memory that the system has free and
+  at most one for each 900 open files of the process, whose limit the tool first raises to its hard limit. `mcsm game
+  update` gives each of its parallel tasks its share. S2's shader translation, the glTF materials, the walk, the rigs
+  and the banks stay on the slicer's thread. `MCSM_TIMES=1` prints each phase's time, its archive writes, its wait for
+  the workers and the memory of the process, on Linux also its CPU time and file bytes
+  ([conversion speed](../superpowers/specs/2026-12-08-conversion-speed-design.md)).
+- A slice of `mcsm game update` lists its textures beside it in staging (`<slice>.textures.json`): the commit, each
+  texture's source SHA-1 and stem and its files' sizes and CRCs. A later slice of the same commit takes a texture with
+  the same source and stem raw from its season's first episode or, for a female overlay, from its episode
+  (`--reuse=<overlay>,…`, `--commit=`), once that overlay holds each listed file with its size and CRC. A texture's
+  files depend on its source file alone. `tool/slice_same.dart <a> <b> [--view]` compares two slices or two overlays'
+  views file by file.
 - `--only=textures` writes only the textures, each with its PNGs and its KTX2 file: the refresh for a change of the
   texture files. A texture's KTX2 file is its one description in both seasons; S1's hold the shipped levels in their shipped format (DXT1 as BC1, DXT5 as
   BC3, ARGB8 as BGRA8, A8, L8 as R8), for the cook's texture arrays ([spec](../superpowers/specs/2026-11-24-s1-cook.md)).
@@ -241,7 +257,10 @@ season's install of the same places without the options and without the checks.
   and the episode's library forms. `cook/cook_geometry.dart` picks each mesh's editable glTF mesh, its UV set names and its
   batch records from the Telltale extras and passes the streams to `GeometryPools` of `prismarine_assets`. The player
   draws the pulled passes from the cache whenever it is whole and of the current cook version (`pulledDir`); no setting
-  turns them off or chooses another cook. Ep201's cook takes about a minute with the shader cache warm.
+  turns them off or chooses another cook. The scenes cook side by side on the run's threads, as many as the slicer
+  takes (`MCSM_THREADS`), each worker with the hashes of the manifest and the agents and the rigs by scene that the
+  cook read once; their lines come in the order of the scenes. Ep201's cook takes about a minute with the shader
+  cache warm.
 - On an S2 slice the cook writes the library forms of `mesh/mesh_clustered` and of the depth effects for the
   materials with a custom surface or a vertex function (`cook/library_cook.dart`, [look](look.md) "Code") as
   `cooked/shaders/programs/MeshLibrary/` and `DepthLibrary/`, unpulled and pulled, with `cooked/shaders/library.json`,
@@ -357,8 +376,9 @@ season's install of the same places without the options and without the checks.
   whose localization flags differ from the male sets' copies (Ep101: 2,665), with Jesse's clips (Ep101: 1,634) and the
   lines the female voice speaks (Ep101: 813). Every episode's female overlay was made on the Mac (scripts and logs in
   `$MCSM_DATA/evidence/female`), checked with `mcsm game check` against its slice and played in a new game: 8.9 GB
-  packed in all, 0.34–0.51 GB an S1 episode and 0.86–1.47 GB an S2 episode. An S1 episode's slice and cook take 2–4
-  minutes each, an S2 episode's slice 12–58 minutes, mostly its shader bundles and its cook 9–14 minutes.
+  packed in all, 0.34–0.51 GB an S1 episode and 0.86–1.47 GB an S2 episode. On the Mac, Ep102's slice and cook take
+  88 s and Ep202's 400 s, most of it the textures, S2's shader translation and the library forms' compile; the tool
+  before the workers took 311 s and 953 s ([conversion speed](../superpowers/specs/2026-12-08-conversion-speed-design.md)).
 - `mcsm game build` makes the seasons from the male slices alone. `mcsm game balance` counts the female overlays
   among the season's episodes like any other: with S1's eight in a copy of the live folder, a dry run moves 1,043
   units to the season (1.05 GB of the episodes' copies fewer, 0.06 GB more), against 310 units (0.50 GB fewer) without
