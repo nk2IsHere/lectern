@@ -36,9 +36,12 @@ void main() {
   for (final g in GameSeason.all) {
     test('season ${g.name}', () {
       final s = d.season(g.name)!;
-      final (exe, lua, rules, s2Look) = engines[s.engine]!;
+      final (exe, lua, rules, minecraft2Look) = engines[s.engine]!;
       expect((g.exe, g.luaProfile, g.engineRules), (exe, lua, rules));
-      expect((g.markupFonts, g.linearUiBlend), (s2Look, s2Look));
+      expect(
+        (g.markupFonts, g.linearUiBlend),
+        (minecraft2Look, minecraft2Look),
+      );
       expect(g.firstEpisodeSet, d.episodesOf(s.id).first.episode);
       expect(
         (g.beginEpisodePrefix, g.newGamePlayerChoice, g.jesseLooks),
