@@ -18,7 +18,8 @@ replays.
     makers (`frame_plan_maker.dart` for S2, `look_plan_maker.dart` for S1), the build isolate and `switch_clock.dart`.
   - `launch/`: `args.dart`, the developer launcher, the launcher's settings, the graphics options and the audio output.
   - `menu/`: the main menu, its catalog of the game folder (`game_catalog.dart`), the season's texts, saves and prefs
-    read by its own Lua (`menu_service.dart`), the pages and the `--menu-press` steps.
+    read by its own Lua (`menu_service.dart`), the pages, the `--menu-press` steps and the rows of the player's options
+    that both the main menu and the settings in play show (`player_rows.dart`).
   - `setup/`: the first-run setup ([production design](../superpowers/specs/2026-12-03-production-design.md)): its
     state (`setup_data.dart`, `setup_controller.dart`), its four tabs and their texts (`setup_pages.dart`,
     `setup_texts.dart`), the first start's screen (`setup_screen.dart`), Settings, Game (`game_tab.dart`), the
@@ -43,13 +44,15 @@ replays.
   their screens with the UI layer. A build-time mod's Dart is in `mods/<name>/packages/`, a path dependency of the
   player.
 - `mods/ui/packages/mcsm_ui_mod_screens`: the UI mod's screens. `lib/src/play/` holds the screens of play, the in-play
-  menus' layout (`menu_page.dart`, `menu_layout.dart`, `menu_screen.dart`, `popup_look.dart`) and the prompts
+  menus' layout (`menu_page.dart`, `menu_layout.dart`, `menu_player_rows.dart`, `menu_screen.dart`, `popup_look.dart`)
+  and the prompts
   (`prompt_*.dart`); `lib/src/present/` the presentation screen. `mods/ui/packages/mcsm_ui_mod` is the mod's part of the
   game ([runtime](runtime.md) "Extensions").
 - `packages/mcsm_ui`: the game's UI in Flutter in S2's look. `lib/src/theme/` is the theme kit (S2's textures, bitmap
   fonts and sounds read at run time, nine-slices, the game's Text2 layout, focus and pad input), `lib/src/widgets/` the
   list widgets, header, legend and popup, `lib/src/menu/` the menu screens fed from plain data, `lib/src/settings/` the
-  settings screen and `lib/src/game/` the UI layer (`UiLayer`, `UiScreens`, `UiPointerMaps`, `UiKeyMaps`).
+  settings screen and `lib/src/game/` the UI layer (`UiLayer`, `UiScreens`, `UiPointerMaps`, `UiKeyMaps`,
+  `UiPlayerRows`).
 - `apps/mcsm_shadow`: the snapshot shadow process ([runtime](runtime.md)), built into
   `apps/mcsm_player/build/snapshot-shadow` by the asset step `shadow`. `packages/mcsm_slice_scene`: the shared slice
   loader.
@@ -305,7 +308,7 @@ in the tree, as an unattended window that loses its activation parks Flutter's f
 | `MCSM_RENDER_PACE=off` | Records every plan as it arrives in place of one a 60 Hz frame. |
 | `MCSM_PROMPT_BINDINGS=launcher` | A capture or a replay shows the launcher's Button Prompts and bindings in its prompts. |
 | `MCSM_UI_KEYS=<t>:<key>,…` | Presses the UI's own keys of a screen in play at game times, through the player's key map. |
-| `MCSM_PLAY_PRESS=<t>:<step>,…` | Works a mouse and keys of the run's own in play at game times: `move:<x>:<y>` in reference pixels of the game's screen, `click`, `key:<escape\|enter\|up\|down\|left\|right>`. Each step plays as in a focused window a few milliseconds after a frame, as a real mouse's events come between frames. `device:pad` and `device:keys` show those glyphs as a touch does and the game receives nothing. |
+| `MCSM_PLAY_PRESS=<t>:<step>,…` | Works a mouse and keys of the run's own in play at game times: `move:<x>:<y>` in reference pixels of the game's screen, `click`, `key:<escape\|enter\|up\|down\|left\|right>`, `hold` and `release` (the left button kept down, which makes a `move` a drag). Each step plays as in a focused window a few milliseconds after a frame, as a real mouse's events come between frames. `device:pad` and `device:keys` show those glyphs as a touch does and the game receives nothing. |
 | `PRISMARINE_HEAP_SNAPSHOT`, `PRISMARINE_MEM_LOG` | Heap snapshots and the memory census ("Recordings and replays" below). |
 
 ### The setup's look
@@ -1114,6 +1117,27 @@ not act shows the first acting input of that device in its place and a hint with
 entry is the player's own and takes Enter while it has the focus. A session whose menu module ran before the binding
 existed, such as a snapshot of an older build, keeps the hints' own inputs.
 
+The settings pages in play also show rows of the player's own options beside the game's rows. The UI mod declares
+them per season in `mods/ui/<season>/settings_rows.yml`, a list of flat records in the form of `metadata.yml`. A
+record's `page` is the prefix of the page's agents, such as `ui_menuControls`. Its `option` is the id of one of the
+player's options in `menu/player_rows.dart` (`playerOptionRows`), and its `after` is the id of the game's row that the
+row follows, which is the page's last row without it. A mod with a file of this name in its folder of a season gives
+that season's rows in place of the UI mod's. The player reads the file of the session's slice when play starts
+(`UiSettingsRows`) and logs a record that is not a row. Each row is built by the same function as in the main menu's
+Settings, over the session's options, so both show one value. A change applies from the next frame and the launcher
+keeps it in a run of its own. Both seasons put Mouse Sensitivity on Controls, a page that has only the game's controls
+diagram.
+
+A player's row draws with the game's row widgets at its place down the list (`menu_player_rows.dart`). The game keeps
+its hidden selection while the player's row has the focus. Down on the game's row before a player's row gives that row
+the focus and Up gives the focus back. Down on a player's row before a game's row passes the key on to the game, which
+moves its selection to the next row. On a page without the game's rows the first player's row has the focus. Left and
+right change the value and press presses the row: the arrows, the d-pad and the left stick, Enter, Space and A. The game
+receives none of these keys while the player's row has the focus, while Escape and B go back as on the game's rows. The
+pointer over a player's row gives it the focus, and its own bar, box or check take the click and the drag. The game's
+cursor goes to a strip under the hidden rows meanwhile, where the game picks nothing. The hint line takes its inputs
+from the game's maps as on the game's rows.
+
 Escape goes back one page of the pause menu in both seasons, as a pad's B does. This is a deliberate change from the
 exes. S1's exe closes the whole pause menu on Escape from every page and popup. S2's exe closes it from every page and
 ignores Escape on a popup [LOCAL S1 UI.lua, S2 Menu_Pause.lua, DialogBox.lua]. Each season's `Menu_Pause.lua` module
@@ -1240,7 +1264,7 @@ left stick walk Jesse camera-relative, Shift or the right bumper or trigger runs
 (Minecraft2Navigate.lua over the new walk animator, [walk-animator](../formats/s2/walk-animator.md)).
 
 Mouse Sensitivity in Controls is the player's own option (`platform/mouse_sensitivity.dart`), as neither season's
-Options menu or prefs has one. Both seasons' ReticleController turns the camera and moves the reticle by the cursor's
+Options menu or prefs has one. The Controls page of the settings in play shows it too, in both seasons. Both seasons' ReticleController turns the camera and moves the reticle by the cursor's
 offset from the place where the game re-centred it. The option multiplies that offset. It applies while the game hides
 its cursor and re-centres it every frame and no screen shows the platform's pointer (`scalesLook`), as in S2's free
 walk. The menus' pointer and a cursor that the game hides and leaves alone keep their speed. The scale is applied in
