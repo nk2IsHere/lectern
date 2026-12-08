@@ -177,7 +177,7 @@ void main() {
   group('Conversion', () {
     test('Season One ready, Season Two in progress', () {
       final rows = conversionRows(converting, _actions());
-      expect(_row<UiSettingInfo>(rows, 'all').value, '42 %');
+      expect(_row<UiSettingInfo>(rows, 'all').value, '31 %');
       expect(
         _row<UiSettingInfo>(rows, 'all').description,
         '8 of 13 episodes made for the male Jesse and 8 of 13 for the female '

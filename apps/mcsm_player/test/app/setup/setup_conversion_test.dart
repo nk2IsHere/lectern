@@ -107,7 +107,16 @@ void main() {
     final ep = p.episodes['ep101']!;
     expect(ep.male.step, ConvertStep.graphics);
     expect((ep.male.done, ep.male.total), (2968, 4829));
-    expect(ep.male.progress, closeTo(0.55 + 0.4 * 2968 / 4829, 1e-9));
+    expect(
+      ep.male.progress,
+      closeTo(
+        stepStart[ConvertStep.graphics]! +
+            (stepEnd(ConvertStep.graphics) - stepStart[ConvertStep.graphics]!) *
+                2968 /
+                4829,
+        1e-9,
+      ),
+    );
     expect(ep.progress, closeTo(ep.male.progress / 2, 1e-9));
     expect(ep.playable, isFalse);
     p.take(_good[5]);

@@ -1,9 +1,9 @@
 // The estimates of the space and the time of a conversion. The time left
-// replays `tool_lines/workstation_conversion.log`, a first
-// conversion of both seasons with female Jesse and 4 Parallel Tasks on the
-// workstation, in which each `made at` line carries `@<seconds>`, the time
-// since the tool started that its overlay's folder has. The other lines
-// take times between those of the lines around them.
+// replays `tool_lines/workstation_conversion.log`, a first conversion of
+// both seasons with female Jesse, their balances and 4 Parallel Tasks on
+// the workstation. A line with `@<seconds>` has its time since the tool
+// started. The other lines take times between those of the lines around
+// them.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +43,7 @@ Map<double, Duration> replay(String name, {required int jobs}) {
   final p = ToolProgress(
     plannedEpisodes(const [1, 2]),
     female: true,
+    balances: const [1, 2],
     now: () => now,
   );
   var minutes = 0.0, base = 0.0;
@@ -50,16 +51,21 @@ Map<double, Duration> replay(String name, {required int jobs}) {
   void look() {
     for (final t in p.madeTimes) {
       minutes += t.minutes;
-      base += overlayMinutes[t.season]!;
+      base += t.base;
     }
     p.madeTimes.clear();
-    final c = SetupConversion(episodes: p.episodes.values.toList());
-    out[now.difference(start).inSeconds / 60] = estimateLeft(
-      c,
-      paceOf(minutes, base),
-      now,
-      jobs: jobs,
-    )!;
+    final c = SetupConversion(
+      episodes: p.episodes.values.toList(),
+      balances: p.balances,
+    );
+    out[now.difference(start).inSeconds / 60] =
+        estimateLeft(
+          c,
+          paceAt(minutes, base, c.episodes, now),
+          now,
+          jobs: jobs,
+        ) ??
+        Duration.zero;
   }
 
   for (final (s, l) in timedLines(name)) {
@@ -77,21 +83,26 @@ Map<double, Duration> replay(String name, {required int jobs}) {
 
 void main() {
   group('the time left', () {
-    // Ep205's overlay was made after 94 minutes and its female Jesse's was
-    // not made. One S2 overlay alone stands for it.
-    final end = 94 + overlayMinutes[2]!;
+    // The tool ends with S2's balance.
+    final lines = timedLines('workstation_conversion');
+    final end = lines.last.$1 / 60;
+    final firstBalanced =
+        lines.firstWhere((l) => l.$2 == 's1: balanced').$1 / 60;
     final left = replay('workstation_conversion', jobs: 4);
 
     test("follows the workstation's real time with 4 Parallel Tasks", () {
       for (final MapEntry(key: t, value: d) in left.entries) {
         final real = end - t;
+        // The S2 overlays made beside S1's balance took up to twice the
+        // minutes of those made after it. The estimate stays high until they
+        // are made.
         expect(
           (d.inSeconds / 60 - real).abs(),
-          lessThanOrEqualTo(real * 0.3 + 8),
+          lessThanOrEqualTo(real * 0.3 + (t < firstBalanced ? 8 : 20)),
           reason: 'at $t min the estimate is $d, the real time $real min',
         );
       }
-      expect(left[0]!.inMinutes, inInclusiveRange(95, 115));
+      expect(left[0]!.inMinutes, inInclusiveRange(105, 120));
     });
 
     test('moves without jumps', () {
@@ -111,9 +122,21 @@ void main() {
       }
     });
 
-    test('one task adds up the minutes of every overlay', () {
-      // 16 S1 overlays of 7 minutes and 10 S2 overlays of 18.7.
-      expect(replay('workstation_conversion', jobs: 1)[0]!.inMinutes, 299);
+    test('one task adds up the minutes of every overlay and balance', () {
+      final s1 = overlayMinutes[1]!, s2 = overlayMinutes[2]!;
+      final all =
+          firstMinutes[1]! +
+          firstMinutes[2]! +
+          7 * s1.male +
+          8 * s1.female +
+          4 * s2.male +
+          5 * s2.female +
+          balanceMinutesOf(1, female: true) +
+          balanceMinutesOf(2, female: true);
+      expect(
+        replay('workstation_conversion', jobs: 1)[0]!.inSeconds,
+        closeTo(all * 60, 1),
+      );
     });
 
     test('a slow step counts down, then holds', () {
@@ -154,9 +177,9 @@ void main() {
           estimateLeft(c, 1, DateTime(2026), jobs: jobs)!;
       expect(
         left(1).inSeconds,
-        ((overlayMinutes[1]! + overlayMinutes[2]!) * 60).round(),
+        ((firstMinutes[1]! + firstMinutes[2]!) * 60).round(),
       );
-      expect(left(4).inSeconds, (overlayMinutes[2]! * 60).round());
+      expect(left(4).inSeconds, (firstMinutes[2]! * 60).round());
       // Both loose stagings at once beside both overlays.
       final apart = spaceOf(firsts, jobs: 1),
           together = spaceOf(firsts, jobs: 4);

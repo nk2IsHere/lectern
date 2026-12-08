@@ -10,28 +10,29 @@ List<String> plannedEpisodes(List<int> seasons) => [
       'ep$s${n.toString().padLeft(2, '0')}',
 ];
 
-/// The part of an overlay that each step starts at, from 0 to 1, from the
-/// workstation's first conversion that the tests replay. With the slicer's
-/// workers the shares moved: the slicing took 56 to 78 % of an overlay, the
-/// story 2 to 5 %, the graphics 14 to 22 % and putting it in place 4 to 19 %
-/// [player, "The conversion"].
+/// The part of an overlay that each step starts at, from 0 to 1, the
+/// shares of the steps in S1's overlays of the workstation's first
+/// conversion that the tests replay [player, "The conversion"]. S2's
+/// slicing takes a larger share. A start above an overlay's own share
+/// drops its time left at once, which the time since its slicing does
+/// not.
 const stepStart = {
   ConvertStep.read: 0.0,
-  ConvertStep.story: 0.5,
-  ConvertStep.graphics: 0.55,
-  ConvertStep.saved: 0.95,
+  ConvertStep.story: 0.6,
+  ConvertStep.graphics: 0.66,
+  ConvertStep.saved: 0.86,
 };
 
 /// The part of a season's balance that each of its steps starts at, from 0
-/// to 1, from the balances measured on the workstation [player, "Space and
-/// time estimates"]. The archives' step moves with its count.
+/// to 1, the mean of both seasons' balances in the same conversion [player,
+/// "Space and time estimates"]. The archives' step moves with its count.
 const balanceStepStart = {
   'reading': 0.0,
-  'placing': 0.37,
-  'archives': 0.52,
-  'checking': 0.55,
-  'packing': 0.71,
-  'records': 0.71,
+  'placing': 0.43,
+  'archives': 0.64,
+  'checking': 0.68,
+  'packing': 0.79,
+  'records': 0.79,
 };
 
 double stepEnd(ConvertStep s) =>
@@ -89,9 +90,9 @@ final class ToolProgress implements ToolLines {
   final working = <String>{};
 
   /// The overlays made in this run from their slicing, each with its
-  /// season and its minutes from the slicing to its `made at` line. The
-  /// setup takes them for the pace of the estimate.
-  final madeTimes = <({int season, double minutes})>[];
+  /// minutes from the slicing to its `made at` line and its minutes of
+  /// [overlayMinutesOf]. The setup takes them for the pace of the estimate.
+  final madeTimes = <({double minutes, double base})>[];
 
   /// The menu's sounds, converted before the episodes.
   ConvertState sounds = ConvertState.waiting;
@@ -199,9 +200,15 @@ final class ToolProgress implements ToolLines {
     if (_balance(line) case final b?) return b;
     if (_made.firstMatch(line) case final m?) {
       if (_partOf(m[1]!)?.begun case final b?) {
+        // An episode's own overlay of number 1 makes its season.
+        final o = m[1]!;
         madeTimes.add((
-          season: int.parse(m[1]!.substring(2, 3)),
           minutes: _now().difference(b).inMilliseconds / 60000,
+          base: overlayMinutesOf(
+            int.parse(o.substring(2, 3)),
+            first: _numberOf(o) == 1 && !o.endsWith('_female'),
+            female: o.endsWith('_female'),
+          ),
         ));
       }
       return _set(m[1]!, (_) => SetupPart.made);

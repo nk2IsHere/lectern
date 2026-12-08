@@ -27,18 +27,38 @@ final class SetupInstall {
 int episodeCountOf(int season) => GameProfile.bySeason('s$season').episodeCount;
 
 /// The minutes that one run of the tool takes for an overlay of each
-/// season, either Jesse's, the mean of a first conversion of both seasons
-/// with 4 Parallel Tasks on the workstation's Ryzen 7 5800X of 16 threads
-/// [player, "Space and time estimates"].
-const overlayMinutes = {1: 7.0, 2: 18.7};
+/// season, for the male and the female Jesse, the means of a first
+/// conversion of both seasons with 4 Parallel Tasks on the workstation's
+/// Ryzen 7 5800X of 16 threads [player, "Space and time estimates"]. The
+/// new seasons' first episodes are not in the means. A female Jesse's
+/// overlay takes most of its textures from its episode's.
+const overlayMinutes = {
+  1: (male: 5.2, female: 4.8),
+  2: (male: 27.6, female: 19.3),
+};
+
+/// The minutes of each new season's first episode, made side by side with
+/// the other season's with half the processors each, in the same
+/// conversion.
+const firstMinutes = {1: 4.5, 2: 13.0};
+
+/// The minutes of an overlay of [season], of its first episode that makes
+/// the season with [first] and of the female Jesse with [female].
+double overlayMinutesOf(int season, {bool first = false, bool female = false}) {
+  if (first) return firstMinutes[season]!;
+  final m = overlayMinutes[season]!;
+  return female ? m.female : m.male;
+}
 
 /// The minutes of each season's balance once its episodes are made, for
 /// the male Jesse alone and for both Jesses, its episodes' records cooked
 /// again included, on the workstation's hard disk [player, "Space and time
-/// estimates"].
+/// estimates"]. Both Jesses' are from the first conversion that the tests
+/// replay, S1's beside S2's runs. The male Jesse's are the earlier balances
+/// of the male Jesse alone scaled by the same change.
 const balanceMinutes = {
-  1: (male: 14.6, female: 21.4),
-  2: (male: 11.0, female: 26.2),
+  1: (male: 16.6, female: 24.3),
+  2: (male: 7.2, female: 17.1),
 };
 
 /// The minutes of [season]'s balance with or without [female] Jesse.
@@ -241,13 +261,15 @@ final class SetupConversion {
   /// started, or has stopped on an episode.
   final bool running, paused;
 
-  /// The minutes of the episodes' overlays at [overlayMinutes] and of the
-  /// seasons' balances at [balanceMinutes], all of them or only the parts
-  /// done.
+  /// The minutes of the episodes' overlays at [overlayMinutesOf] and of
+  /// the seasons' balances at [balanceMinutes], all of them or only the
+  /// parts done.
   double minutes({bool done = false}) {
     var all = 0.0;
     for (final e in episodes) {
-      final w = overlayMinutes[e.season]! * e.parts.length;
+      final w =
+          overlayMinutesOf(e.season, first: e.number == 1) +
+          (e.female == null ? 0 : overlayMinutesOf(e.season, female: true));
       all += done ? w * e.progress : w;
     }
     final female = episodes.any((e) => e.female != null);

@@ -28,7 +28,17 @@ void main() {
       expect(ep.male.state, ConvertState.converting);
       expect(ep.male.step, ConvertStep.graphics);
       expect((ep.male.done, ep.male.total), (45, 90));
-      expect(ep.male.progress, closeTo(0.55 + 0.4 * 45 / 90, 1e-9));
+      expect(
+        ep.male.progress,
+        closeTo(
+          stepStart[ConvertStep.graphics]! +
+              (stepEnd(ConvertStep.graphics) -
+                      stepStart[ConvertStep.graphics]!) *
+                  45 /
+                  90,
+          1e-9,
+        ),
+      );
       expect(ep.female!.state, ConvertState.waiting);
       expect(p.working, {'ep101'});
 
@@ -56,7 +66,7 @@ void main() {
       final s = ownerFirst();
       expect(s.conversion.playable, [1]);
       final all = _info(s, 'all');
-      expect(all.value, '2 %');
+      expect(all.value, '1 %');
       expect(
         all.description,
         '1 of 13 episodes made for the male Jesse and 0 of 13 for the female '
@@ -109,7 +119,7 @@ void main() {
       final now = _info(s, 'now');
       expect(now.value, '3 episodes');
       expect(now.description, severalText(3));
-      expect(_info(s, 'ep101').value, 'Male Jesse done, female 95 %');
+      expect(_info(s, 'ep101').value, 'Male Jesse done, female 86 %');
       expect(_info(s, 'ep102').value, startsWith('Converting '));
       expect(_info(s, 'ep201').value, 'Male Jesse done, female waiting');
       expect(_info(s, 'all').description, startsWith('2 of 13 episodes made'));

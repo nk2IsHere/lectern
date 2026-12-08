@@ -131,7 +131,7 @@ void main() {
     );
     expect(
       (running.label, running.action, running.plain),
-      ('Game Folder', 'Converting 50 %', true),
+      ('Game Folder', 'Converting 46 %', true),
     );
     expect(running.description, contains("Game Setup's Conversion tab"));
     running.onPressed();
@@ -141,7 +141,7 @@ void main() {
       paused.description,
       startsWith(
         'The conversion of the game is '
-        'paused at 50 %.',
+        'paused at 46 %.',
       ),
     );
     paused.onPressed();

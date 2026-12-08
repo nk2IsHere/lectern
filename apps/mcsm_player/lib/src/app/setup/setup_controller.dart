@@ -579,7 +579,7 @@ final class SetupController extends ChangeNotifier {
     if (p != null) {
       for (final t in p.madeTimes) {
         _paceMinutes += t.minutes;
-        _paceBase += overlayMinutes[t.season]!;
+        _paceBase += t.base;
       }
       p.madeTimes.clear();
     }
@@ -593,7 +593,12 @@ final class SetupController extends ChangeNotifier {
       paused: next.paused,
       at: at,
       left: next.started
-          ? estimateLeft(next, _pace, at, jobs: _state.jobs)
+          ? estimateLeft(
+              next,
+              paceAt(_paceMinutes, _paceBase, next.episodes, at),
+              at,
+              jobs: _state.jobs,
+            )
           : null,
       measured: _pace != null,
       balances: next.balances,

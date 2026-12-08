@@ -67,8 +67,12 @@ const spareBytes = 2500000000;
 
 /// One run of `mcsm game update` in the conversion's order, a new season's
 /// first episode made alone or the overlays of an episode that are not made
-/// yet.
-typedef ConvertRun = ({int season, bool first, List<SetupPart> parts});
+/// yet, each with its minutes of [overlayMinutesOf].
+typedef ConvertRun = ({
+  int season,
+  bool first,
+  List<({SetupPart part, double base})> parts,
+});
 
 /// The runs that [episodes] still need, in the order of the tool. A season
 /// whose first episode is not made is new, and its first episode comes
@@ -80,13 +84,22 @@ List<ConvertRun> runsOf(List<SetupEpisode> episodes) {
   }
   final builds = <ConvertRun>[
     for (final e in first.values)
-      if (!e.male.isDone) (season: e.season, first: true, parts: [e.male]),
+      if (!e.male.isDone)
+        (
+          season: e.season,
+          first: true,
+          parts: [
+            (part: e.male, base: overlayMinutesOf(e.season, first: true)),
+          ],
+        ),
   ];
   final rest = <ConvertRun>[];
   for (final e in episodes) {
     final parts = [
-      if (!e.male.isDone && first[e.season] != e) e.male,
-      if (e.female case final f? when !f.isDone) f,
+      if (!e.male.isDone && first[e.season] != e)
+        (part: e.male, base: overlayMinutesOf(e.season)),
+      if (e.female case final f? when !f.isDone)
+        (part: f, base: overlayMinutesOf(e.season, female: true)),
     ];
     if (parts.isNotEmpty) {
       rest.add((season: e.season, first: false, parts: parts));
@@ -211,19 +224,51 @@ int folderBytes(String dir) {
 }
 
 /// The pace of this computer from the [minutes] that the overlays made so
-/// far took and their [base] minutes of [overlayMinutes], null before one
-/// is made. The pace starts from the measured computer's with the weight of
-/// one S2 overlay. The seasons' first episodes are made with more threads
-/// each and faster than the overlays made side by side after them.
+/// far took and their [base] minutes of [overlayMinutesOf], null before
+/// one is made. The pace starts from the measured computer's with the
+/// weight of one S2 overlay.
 double? paceOf(double minutes, double base) {
   if (base <= 0) return null;
-  final w = overlayMinutes[2]!;
+  final w = overlayMinutes[2]!.male;
   return (minutes + w) / (base + w);
+}
+
+/// The pace of [paceOf] at [now] with each overlay of [episodes] in work
+/// that has taken longer than its minutes at that pace counted as made
+/// now. A slow overlay raises the pace while it runs and not all at once
+/// when it is made.
+double? paceAt(
+  double minutes,
+  double base,
+  List<SetupEpisode> episodes,
+  DateTime now,
+) {
+  final f = paceOf(minutes, base) ?? 1;
+  for (final e in episodes) {
+    for (final (p, female) in [
+      (e.male, false),
+      if (e.female case final x?) (x, true),
+    ]) {
+      final b = p.begun;
+      if (p.state != ConvertState.converting || b == null) continue;
+      final whole = overlayMinutesOf(
+        e.season,
+        first: e.number == 1 && !female,
+        female: female,
+      );
+      final spent = now.difference(b).inSeconds / 60;
+      if (spent > f * whole) {
+        minutes += spent;
+        base += whole;
+      }
+    }
+  }
+  return paceOf(minutes, base);
 }
 
 /// Estimates the time left of [c] at [now] with [jobs] runs of the tool at
 /// once. [pace] is this computer's minutes for a minute of
-/// [overlayMinutes], null before an overlay is made. An overlay in work has
+/// [overlayMinutesOf], null before an overlay is made. An overlay in work has
 /// left the larger part of its steps and of its time since its slicing
 /// started, at most 95 % of it. A slow step counts down and then holds.
 Duration? estimateLeft(
@@ -233,9 +278,9 @@ Duration? estimateLeft(
   int jobs = 1,
 }) {
   final f = pace ?? 1;
-  double left(SetupPart p, int season) {
+  double left(SetupPart p, double base) {
     if (p.isDone) return 0;
-    final whole = f * overlayMinutes[season]!;
+    final whole = f * base;
     if (p.state != ConvertState.converting) return whole;
     var part = p.progress;
     if (p.begun case final b?) {
@@ -268,11 +313,11 @@ Duration? estimateLeft(
   void ends(int season, double at) =>
       seasonEnd[season] = max(seasonEnd[season] ?? 0, at);
   for (final r in runs) {
-    final m = r.parts.fold(0.0, (a, p) => a + left(p, r.season));
+    final m = r.parts.fold(0.0, (a, p) => a + left(p.part, p.base));
     if (r.first) {
       // With more than one task the first episodes are made side by side.
       alone = jobs > 1 ? max(alone, m) : alone + m;
-    } else if (r.parts.any((p) => p.state == ConvertState.converting)) {
+    } else if (r.parts.any((p) => p.part.state == ConvertState.converting)) {
       tasks.add(m);
       ends(r.season, m);
     } else {
