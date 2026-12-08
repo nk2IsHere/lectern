@@ -20,10 +20,20 @@ import 'game_folder.dart' show unitOf;
 import 'game_metadata.dart';
 
 /// The CRC-32 of [f]. An archive's entry gives it from the archive's index,
-/// and a file on disk is read in 4 MB pieces.
+/// and a file on disk is read in 4 MB pieces once a process while its size
+/// and time stay.
 int crcOf(GameFile f) {
   if (f.crc case final c?) return c;
-  final r = File(f.path).openSync();
+  final stat = File(f.path).statSync();
+  final key =
+      '${f.path}\t${stat.size}\t${stat.modified.microsecondsSinceEpoch}';
+  return _looseCrcs[key] ??= _readCrc(f.path);
+}
+
+final _looseCrcs = <String, int>{};
+
+int _readCrc(String path) {
+  final r = File(path).openSync();
   try {
     final buf = Uint8List(1 << 22);
     var crc = 0;
