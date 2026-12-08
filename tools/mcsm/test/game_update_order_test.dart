@@ -95,6 +95,8 @@ if [ -n "\$balance" ]; then
 fi
 run=\${name:-\$season}
 of=\$(cat \$t/\$run.season)
+# A run of an episode names its own season and no other.
+if [ -n "\$name" ] && [ "\$season" != "\$of" ]; then echo "season \$run \$season" >> \$log; fi
 if grep -q 'unbalanced: true' \$game/\$of/metadata.yml 2>/dev/null; then mark=1; else mark=0; fi
 echo "start \$run \$mark" >> \$log
 echo "progress: 0/1 \$run slicing"
@@ -141,6 +143,7 @@ echo "end \$run" >> \$log
     final (code, out) = await update(standIn());
     expect(code, 0, reason: out);
     final runs = lines();
+    expect(runs.where((l) => l.startsWith('season ')), isEmpty);
     // The first episodes go first.
     expect(runs.take(2).toSet(), {'start s1 0', 'start s2 0'}, reason: out);
     final s1Runs = [

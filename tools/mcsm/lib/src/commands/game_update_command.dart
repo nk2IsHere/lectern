@@ -429,7 +429,13 @@ class GameUpdateCommand extends Command<int> {
     final share = '${(Platform.numberOfProcessors ~/ jobs).clamp(1, 64)}';
     final shares = {'MCSM_SHADER_JOBS': share, 'MCSM_THREADS': share};
     // A child run of one overlay ([runEach]) reads the same folder,
-    // installs and checkout as this one.
+    // installs and checkout as this one. A run of an episode looks at its
+    // own season alone: the other season may have no folder yet while its
+    // first episode is made, which the run would take as its own to make.
+    final seasonOfSlice = {
+      for (final s in [...gameSlices, ...femaleSlices(gameSlices)])
+        s.name: s.season,
+    };
     List<String> child(
       String name, {
       required bool migrationsOnly,
@@ -439,6 +445,8 @@ class GameUpdateCommand extends Command<int> {
       'update',
       if (migrationsOnly) ...['--migrations-only', '--no-female'],
       season ? '--season=$name' : '--slice=$name',
+      if (!season)
+        if (seasonOfSlice[name] case final of?) '--season=$of',
       '--out=$game',
       if (repo != null) '--repo=$repo',
       for (final MapEntry(:key, :value) in installs.entries) '--$key=$value',
