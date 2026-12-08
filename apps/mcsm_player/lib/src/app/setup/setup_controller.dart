@@ -86,6 +86,21 @@ final class SetupController extends ChangeNotifier {
   /// The tab shown, an index of the setup's tabs.
   int tab = 0;
 
+  /// The seasons whose first episode the player was told is playable, or
+  /// that was playable when the conversion's record was read.
+  final announced = <int>{};
+
+  /// Returns the seasons whose first episode is playable and that the
+  /// player was not told of, of those that [shows] takes. Marks them told.
+  List<int> takeReady([bool Function(int season)? shows]) {
+    final fresh = [
+      for (final s in _state.conversion.playable)
+        if (!announced.contains(s) && (shows?.call(s) ?? true)) s,
+    ];
+    announced.addAll(fresh);
+    return fresh;
+  }
+
   void setTab(int t) {
     tab = t;
     notifyListeners();
@@ -663,7 +678,7 @@ final class SetupController extends ChangeNotifier {
               ? SetupPart.made
               : const SetupPart(),
     };
-    state = _state.copyWith(
+    final restored = _state.copyWith(
       folder: j['folder'] as String? ?? _state.folder,
       seasons: SetupSeasons.values
           .where((v) => v.name == j['seasons'])
@@ -689,6 +704,9 @@ final class SetupController extends ChangeNotifier {
         ],
       ),
     );
+    // A first episode made before this start is not news.
+    announced.addAll(restored.conversion.playable);
+    state = restored;
     final installs = (j['installs'] as Map?)?.cast<String, Object?>() ?? {};
     for (final MapEntry(:key, :value) in installs.entries) {
       if (value is String) {

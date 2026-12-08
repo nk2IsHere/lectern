@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import 'ready_popup.dart' show readyMessage;
 import 'setup_data.dart';
 import 'setup_estimate.dart';
 import 'setup_progress.dart' show stepStart;
@@ -449,6 +450,18 @@ List<UiSetting> conversionRows(
               actions: [UiRowAction('Show Log', a.onShowLog ?? () {})],
               description: pauseText,
             ),
+    );
+  }
+  // The first start's way to the main menu once a first episode plays.
+  if (a.onPlay case final play? when c.playable.isNotEmpty && !c.finished) {
+    rows.add(
+      UiSettingButton(
+        'play',
+        'Play',
+        action: 'Main Menu',
+        onPressed: play,
+        description: readyMessage(c.playable),
+      ),
     );
   }
   return rows;

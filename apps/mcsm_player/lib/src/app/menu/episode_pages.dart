@@ -7,6 +7,7 @@ import 'package:mcsm_game/mcsm_game.dart' show GameSeason;
 import 'package:mcsm_paths/mcsm_paths.dart' show OverlayFit, OverlayProblem;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import 'conversion_status.dart' show pendingCards;
 import 'episode_art.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
@@ -69,15 +70,17 @@ List<CatalogEntry> storyOrder(GameMenuState m) => [
 
 /// The panel title of [e] in S2's markup, its heading in a smaller face
 /// over its title (S2's `episodes_panelTitleEpisode<n>`), made the same way
-/// for S1's episodes and for the scenes.
-String episodePanelTitle(GameMenuState m, CatalogEntry e) {
+/// for S1's episodes and for the scenes. [title] stands in for the title,
+/// such as for an episode whose season's texts are not read yet.
+String episodePanelTitle(GameMenuState m, CatalogEntry e, {String? title}) {
   final t = m.seasons[e.season]?.texts ?? const {};
-  if (e.isEpisode) {
+  if (e.isEpisode && title == null) {
     if (t['episodes_panelTitleEpisode${e.number}'] case final p?) return p;
   }
-  final (heading, title) = episodeTitles(m, e);
+  final (heading, own) = episodeTitles(m, e);
   final top = e.isEpisode ? stripMarkup(heading) : seasonTitle(e.season);
-  final name = e.isEpisode ? plainTitle(title) : e.sceneWords.toUpperCase();
+  final name =
+      title ?? (e.isEpisode ? plainTitle(own) : e.sceneWords.toUpperCase());
   const c = '^color:$_seasonOneColour^';
   return '$c^font:MenuBodyMedium.font^^glyphScale:.8^$top\n^^$c$name';
 }
@@ -212,13 +215,14 @@ List<String?> importOptions(GameMenuState m) => [...seasonOneSlots(m), null];
 /// The episode select of every card in story order.
 MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
   const id = 'episodes';
-  final cards = <UiCarouselCard>[];
+  final cards = <(CatalogEntry, UiCarouselCard)>[...pendingCards(m)];
   for (final e in storyOrder(m)) {
     final t = m.seasons[e.season]?.texts ?? const {};
     final label = e.isEpisode
         ? stripMarkup(episodeTitles(m, e).$1)
         : e.sceneWords;
-    cards.add(
+    cards.add((
+      e,
       UiCarouselCard(
         id: e.name,
         label: label,
@@ -248,8 +252,17 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
             ),
         ],
       ),
-    );
+    ));
   }
+  // The episodes in work go in their places among the season's episodes.
+  int order((CatalogEntry, UiCarouselCard) c) =>
+      c.$1.season * 1000 + (c.$1.isEpisode ? c.$1.number : 500);
+  final at = {for (final (i, c) in cards.indexed) c.$2.id: i};
+  cards.sort(
+    (a, b) => order(a) != order(b)
+        ? order(a) - order(b)
+        : at[a.$2.id]! - at[b.$2.id]!,
+  );
   return (
     page: UiMenuPage(id: id, legend: legend, onBack: m.back),
     side: false,
@@ -261,8 +274,12 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
         m.text('label_mainmenu', 'Main Menu'),
         m.text('label_episodes', 'Episodes'),
       ],
-      cards: cards,
-      focus: m.focusOf[id] ?? _defaultCard(m),
+      cards: [for (final (_, c) in cards) c],
+      // An episode in work takes no start, nor the first selection.
+      focus:
+          m.focusOf[id] ??
+          _defaultCard(m) ??
+          cards.where((c) => !c.$2.unavailable).firstOrNull?.$2.id,
       legend: legend,
       onBack: m.back,
       onSelected: (c) => m.selectCard(id, c),

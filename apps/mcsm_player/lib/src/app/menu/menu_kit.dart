@@ -20,6 +20,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 
+import '../setup/setup_look.dart' show setupUiDir;
 import 'episode_art.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
@@ -115,6 +116,9 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
           if (Directory('$m/made/textures').existsSync()) '$m/made',
       ...mods,
       one ? seasonTwoDir(game) : seasonOneDir(game),
+      // S2's first key art stands in for its episodes in work before the
+      // game folder holds the season.
+      if (Directory(setupUiDir()).existsSync()) setupUiDir(),
     ],
     fontFallback: one ? seasonOneFont : null,
   );
@@ -140,7 +144,7 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
     if (!identical(audio, keep)) unawaited(keep.pause());
   }
   unawaited(audio?.resume());
-  return (kit: UiKit(assets, sounds: audio), audio: audio);
+  return (kit: UiKit(assets, sounds: audio, ownButtons: one), audio: audio);
 }
 
 /// An open output of the menu's sounds.

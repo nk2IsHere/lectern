@@ -9,6 +9,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../menu/menu_kit.dart' show MenuAudio;
 import '../menu/menu_volumes.dart';
+import 'ready_popup.dart';
 import 'setup_controller.dart';
 import 'setup_look.dart';
 import 'setup_pages.dart';
@@ -76,19 +77,22 @@ Future<void> _chooseFolder(SetupController c) async {
   if (dir != null) await c.chooseFolder(dir);
 }
 
-/// The setup's page over [backdrop], dimmed as the mockups show it.
-Widget setupView(UiSettingsPage page, String backdrop) => UiView(
-  fill: true,
-  background: const ColoredBox(color: Color(0xFF000000)),
-  child: Stack(
-    fit: StackFit.expand,
-    children: [
-      UiImage(backdrop, cover: true),
-      const ColoredBox(color: Color(0xA6000000)),
-      UiSettingsScreen(page),
-    ],
-  ),
-);
+/// The setup's page over [backdrop], dimmed as the mockups show it, with
+/// [over] such as a popup over it.
+Widget setupView(UiSettingsPage page, String backdrop, {Widget? over}) =>
+    UiView(
+      fill: true,
+      background: const ColoredBox(color: Color(0xFF000000)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          UiImage(backdrop, cover: true),
+          const ColoredBox(color: Color(0xA6000000)),
+          UiSettingsScreen(page, hints: over == null),
+          ?over,
+        ],
+      ),
+    );
 
 /// The first start's setup. It searches for the installs, takes the
 /// setup's look from the best of them and shows the setup's tabs. [onPlay]
@@ -139,6 +143,14 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
   UiKit? _kit;
   MenuAudio? _audio;
   String _backdrop = ownBackdrop;
+
+  /// The seasons whose first episode the popup says is ready, null while
+  /// it does not show.
+  List<int>? _ready;
+
+  /// The time since the popup showed. A press that comes at once was meant
+  /// for the page under it.
+  final _readyFor = Stopwatch();
 
   @override
   void initState() {
@@ -194,7 +206,21 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final fresh = _c.takeReady();
+    setState(() {
+      if (fresh.isEmpty) return;
+      _ready = [...?_ready, ...fresh]..sort();
+      _readyFor
+        ..reset()
+        ..start();
+    });
+  }
+
+  /// Runs [then] for a press on the popup, unless the popup just showed.
+  void _onPopup(VoidCallback then) {
+    if (_readyFor.elapsed < const Duration(milliseconds: 500)) return;
+    then();
   }
 
   /// Opens the main menu, which takes over the sounds.
@@ -222,7 +248,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
       unawaited(audio?.resume());
     }
     setState(() {
-      _kit = UiKit(assets, sounds: audio);
+      _kit = UiKit(assets, sounds: audio, ownButtons: setupLookSeason() != 2);
       _backdrop = setupBackdropOf(assets);
     });
   }
@@ -261,6 +287,17 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
           ),
         ),
         _backdrop,
+        over: switch (_ready) {
+          final seasons? => setupReadyPopup(
+            seasons,
+            onMenu: () => _onPopup(() {
+              setState(() => _ready = null);
+              _play();
+            }),
+            onStay: () => _onPopup(() => setState(() => _ready = null)),
+          ),
+          null => null,
+        },
       ),
     );
   }
