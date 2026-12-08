@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import '../mcsm_paths.dart' show mcsmRoot;
+import '../mcsm_paths.dart' show mcsmRepo, mcsmRoot;
 import 'declaration_files.dart';
 import 'declared.dart';
 import 'slashed.dart';
@@ -41,11 +41,16 @@ final class Declarations {
   static const baseFolder = 'mods/base';
 
   // alloc-cold: once per tool run or player start.
-  /// Reads the base declarations of [root] ([mcsmRoot] by default) and those
-  /// of the mods of the game folder [game], when given. Throws a
-  /// [DeclarationError] with every problem found.
+  /// Reads the base declarations of [root] and those of the mods of the game
+  /// folder [game], when given. [root] is [mcsmRoot] by default, else the
+  /// checkout that holds the running program, such as a player that its
+  /// build started outside the checkout. Throws a [DeclarationError] with
+  /// every problem found.
   static Declarations read({String? root, String? game}) {
-    final r = root ?? mcsmRoot();
+    final r =
+        root ??
+        mcsmRoot() ??
+        mcsmRepo(from: File(Platform.resolvedExecutable).parent.path);
     if (r == null) {
       throw const DeclarationError([
         'No mods/base found: run the tool from the mcsm checkout or a release.',
