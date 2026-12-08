@@ -3,7 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_paths/mcsm_paths.dart'
-    show McsmRelease, SliceOverlays, gameDir, mcsmPath;
+    show
+        DeclarationError,
+        McsmRelease,
+        SliceOverlays,
+        gameDeclarations,
+        gameDir,
+        mcsmPath;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart' show onGpuSubmit;
 
@@ -84,6 +90,17 @@ Future<void> main(List<String> argv) async {
       'mods and shader sources in ${r.resources}, mods of the game folder: '
       '${_gameMods()}',
     );
+  }
+  // The player plays no season without the declarations of the base game.
+  try {
+    final d = gameDeclarations();
+    log(
+      'declarations: seasons ${[for (final s in d.seasons) s.id].join(', ')}, '
+      '${d.slices.length} slices',
+    );
+  } on DeclarationError catch (e) {
+    log('error: the declarations of mods/base and the mods do not read.\n$e');
+    exit(1);
   }
   runZonedGuarded(
     () async {

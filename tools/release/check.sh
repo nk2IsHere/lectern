@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Checks one bundle of tools/release from a copy outside the checkout: its
 # SHA-256 file, the version in the app's own metadata, bundle.json against the
-# checkout and the bundled mcsm tool, which must start with only the system's
-# folders on PATH. Prints a line per check and exits 1 when one fails.
+# checkout, the base game's declarations in mods/base and the bundled mcsm
+# tool, which must start with only the system's folders on PATH and read
+# them. Prints a line per check and exits 1 when one fails.
 #
 #   tools/release/check.sh <bundle> [--player] [--work=<folder>]
 #
 # The bundle is a .dmg, .zip, .tar.gz or .AppImage of the checkout's version.
-# --player also starts the player unattended over an empty data folder and
-# waits up to 120 s for the setup's main menu, on Linux in the session of
+# --player also starts the player unattended over an empty data folder, checks
+# its line of the declarations and waits up to 120 s for the setup's main menu, on Linux in the session of
 # WAYLAND_DISPLAY or DISPLAY. --work is the folder of the copy.
 
 # The checks are strings for eval, whose variables shellcheck does not see.
@@ -127,6 +128,23 @@ tool_runs() {
   grep -q '"gameFormat"' <<< "$out" || { tail -5 <<< "$out"; return 1; }
 }
 check "the bundled mcsm starts" 'tool_runs "$tool"'
+# The base game's declarations, which the tool and the player read before
+# any season: each file of the checkout's mods/base in the resources, and the
+# tool's merge of them with the seasons and slices of the checkout.
+base_held() {
+  local f
+  for f in "$repo"/mods/base/*.yml; do
+    cmp -s "$f" "$(dirname "$info")/mods/base/$(basename "$f")" || { echo "info: $(basename "$f") differs or is missing"; return 1; }
+  done
+}
+check "the resources hold mods/base as the checkout has it" 'base_held'
+tool_declares() {
+  local out
+  out=$(cd "$work/run" && "${clean[@]}" "$tool" game declarations 2>&1)
+  grep -q '^season s1: ' <<< "$out" && grep -q '^slice ep101: s1, play' <<< "$out" ||
+    { tail -5 <<< "$out"; return 1; }
+}
+check "the bundled mcsm reads the base declarations" 'tool_declares'
 if [[ $file == *-macos.dmg ]]; then
   if arch -x86_64 /usr/bin/true 2>/dev/null; then
     check "the bundled mcsm starts as x86_64 under Rosetta" 'tool_runs arch -x86_64 "$tool"'
@@ -168,6 +186,7 @@ if ((player)); then
   if [[ -n ${group[*]+set} ]]; then kill -- -$pid 2>/dev/null; else kill $pid 2>/dev/null; fi
   wait $pid 2>/dev/null
   check "the player found its release $version" 'grep -q "release $version " "$log"'
+  check "the player read the base declarations" 'grep -q "declarations: seasons s1, s2" "$log"'
   check "the player showed the main menu with the setup" 'grep -q "main menu: shown" "$log"'
   grep -h -m4 "release \|renderer: \|main menu\|error" "$log" "$work/player.out" 2>/dev/null | cut -c1-200 | sed 's/^/info: /'
   [[ -s $log ]] || tail -20 "$work/player.out" | sed 's/^/info: /'
