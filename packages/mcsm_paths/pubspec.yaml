@@ -9,7 +9,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_archive
-      ref: b370d749fce08165dfa75e10843c551a53710fcc
+      ref: cfe0bdba1e19f6fa575235bd729c866531de15fa
   yaml: ^3.1.2
 dev_dependencies:
   test: ^1.25.0

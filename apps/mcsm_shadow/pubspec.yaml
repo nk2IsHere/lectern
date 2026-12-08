@@ -11,6 +11,6 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
-      ref: b370d749fce08165dfa75e10843c551a53710fcc
+      ref: cfe0bdba1e19f6fa575235bd729c866531de15fa
 dev_dependencies:
   lints: ^6.1.0
