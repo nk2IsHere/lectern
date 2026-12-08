@@ -257,24 +257,32 @@ void main() {
     });
   });
 
-  test("Settings' Game tab opens the setup's tabs", () {
-    final opened = <int>[];
-    final tab = gameTab(
-      const <int, List<CatalogEntry>>{},
-      open: opened.add,
-      setup: SetupController(state: const SetupState()),
-      // A game folder with nothing to update, whatever the data folder holds.
-      pending: const [],
-    );
-    expect(
-      [for (final r in tab.rows) r.id],
-      ['version', 'installs', 'folder', 'female'],
-    );
-    for (final r in tab.rows.whereType<UiSettingButton>()) {
-      r.onPressed();
-    }
-    expect(opened, [0, 3, 1]);
-  });
+  test(
+    "Settings' Game tab opens the setup's tabs and the folder picker",
+    () async {
+      final opened = <int>[];
+      final tab = gameTab(
+        const <int, List<CatalogEntry>>{},
+        open: opened.add,
+        setup: SetupController(state: const SetupState()),
+        // A game folder with nothing to update, whatever the data folder holds.
+        pending: const [],
+        pickFolders: () async {
+          opened.add(-1);
+          return const [];
+        },
+      );
+      expect(
+        [for (final r in tab.rows) r.id],
+        ['version', 'installs', 'folder', 'import', 'female'],
+      );
+      for (final r in tab.rows.whereType<UiSettingButton>()) {
+        r.onPressed();
+      }
+      await pumpEventQueue();
+      expect(opened, [0, 3, -1, 1]);
+    },
+  );
 
   for (final (w, h) in const [(1280.0, 720.0), (1920.0, 1048.0)]) {
     for (final MapEntry(key: name, value: (state, tab)) in _states.entries) {

@@ -287,6 +287,11 @@ String problemNote(OverlayProblem p, String name, String label) {
     OverlayFit.foreign =>
       '$what was converted on another computer.\n'
           'Open Settings, Game and choose Update Game Folder.',
+    // An import holds an episode's overlays busy, a balance a season's.
+    OverlayFit.busy when !RegExp(r'^s[12]$').hasMatch(p.overlay) =>
+      'Lectern is importing $what.\n'
+          'You can play it when that is done. Settings, Game shows how far '
+          'it is.',
     OverlayFit.busy =>
       'Lectern is balancing the files of $what.\n'
           'You can play it again when that is done. The setup shows how far '

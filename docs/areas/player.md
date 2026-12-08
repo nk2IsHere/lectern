@@ -515,6 +515,36 @@ folder's overlays (`forgetGameFolder`): the tool writes archives anew, such as a
 conversion's end, and a mapped read through the old archive's index got wrong bytes of the new file, which stopped the
 menu's live backdrop and the episode's start until the next start of the player.
 
+### The import of episodes
+
+Settings, Game has an Import Episodes row below the game folder's row (`importRow`, `setup_import.dart`). Choose opens
+the system's folder picker, which takes one or more folders: a game folder of another computer or folders of single
+episodes. The player first finds the overlays as `mcsm game import` finds them (`planImport`, on a worker isolate): a
+folder with a `metadata.yml` is one overlay, any other folder's overlays are its folders with a manifest, an overlay
+that this game folder has stays as it is, and a season that this folder lacks comes in whole. The import starts only
+when the game folder's disk has the room that it writes: each folder copied whole, each rebuilt overlay at the most of
+its own size and an episode's size before a balance (`overlayBytes`), and the setup's spare 2.5 GB (`importNeed`).
+Otherwise the row says how much is free and needed and does not start.
+
+The import runs `mcsm game import --out=<game folder> --stop-with-stdin <folder>…` through the setup's tool runner
+(`ConversionRun`) without `--replace`, and an episode that this computer has is not written. The tool takes the
+overlays by name and prints `import <i>/<n> <overlay>`, then `<overlay> copying` or `<overlay> rebuilding` and, on a Mac
+with the Metal compiler, `<overlay> compiling Metal libraries`, and ends each with `<overlay>: taken in`, `kept` or
+`left out` ([pipeline](pipeline.md) "Overlays from another computer"). The row's value counts the episodes begun, such
+as Importing 2 of 3. Its panel lists each episode with its part done, then the final check, in the Update Game Folder
+row's form (`progressRows`), with a season's shared files and its extra scene where they come in. Each overlay of the
+import is busy (`busyOverlays`) from the start until its `taken in` line: its card in the episode select says that
+Lectern imports it. Once it is taken in, the main menu reads the game folder again and the episode is playable before
+the rest are done. The other episodes stay playable, and the update, the conversion and the import do not run at once.
+
+At the end the final check reads each overlay taken in as the episode select reads it (`overlayProblem`), and the
+panel says how many episodes came in, which ones this computer already had and which were left out with the reason in
+words, such as an episode of a newer format or one whose season is neither here nor in the chosen folder. A stop says
+where the import was and the tool's reason in the setup's form, such as "The import stopped at Season Two, Episode 3
+with the error ...", with Show Log beside it. The episodes taken in before it are kept: every overlay goes in place by
+a rename and the next import or update clears what a stop left beside it. A player that quits ends the tool through
+its standard input.
+
 ### The main menu
 
 The main menu reads the game folder's seasons from the overlays' manifests (`game_catalog.dart`): each season's episodes
@@ -1290,10 +1320,12 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
-- An Import Episodes row in Settings, Game, which would pick a folder and run `mcsm game import` with the Update
-  Game Folder row's progress list, waits for the owner's choice of its place and look (mockups in
-  `$MCSM_DATA/evidence/overlayimport/shots/import_*`, their test in `.../mockup/`). Until then an overlay copied into
-  the game folder by hand is rebuilt by Update Game Folder ([pipeline](pipeline.md) "Overlays from another computer").
+- The Import Episodes row (`$MCSM_DATA/evidence/importrow/`): unit tests of its plan, lines, stop, space check and
+  guard with a fake tool, pictures of the real Game tab idle, working and done in both looks at 1920 by 1080 and 1280
+  by 720, and real imports on the Mac through the setup's controller and the built tool into scratch folders of S1
+  clones. Not checked: the row in a running Lectern with the system's folder picker, a whole S2 episode with Metal
+  libraries to compile, a source whose season differs from this one, Windows and Linux, and a player that quits
+  during an import.
 - The Linux audio output (`$MCSM_DATA/evidence/linuxaudio/`) is checked on the workstation's PipeWire in a headless
   session: the main menu's music on a null sink, recorded from its monitor, a switch to a second sink in Settings, Audio
   and a saved ALSA id that shows as System Default. A run of a release build over a data folder like a player's whose

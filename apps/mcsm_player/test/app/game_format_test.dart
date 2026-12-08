@@ -135,6 +135,20 @@ void main() {
     expect(problems(readCatalog(root.path))['ep201'], isNull);
   });
 
+  test('an episode that an import takes in is busy until it is in', () {
+    folder();
+    busyOverlays.add('ep201');
+    addTearDown(busyOverlays.clear);
+    final p = problems(readCatalog(root.path));
+    expect(p['ep201'], (fit: OverlayFit.busy, overlay: 'ep201'));
+    expect(
+      problemNote(p['ep201']!, 'ep201', 'Episode 1'),
+      'Lectern is importing Episode 1.\n'
+      'You can play it when that is done. Settings, Game shows how far it '
+      'is.',
+    );
+  });
+
   test('an overlay without metadata.yml is a slice of its own', () {
     episode('ep201', 1, '');
     File('${root.path}/ep201/metadata.yml').deleteSync();

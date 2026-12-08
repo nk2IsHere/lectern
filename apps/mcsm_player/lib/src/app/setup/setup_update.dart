@@ -9,7 +9,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'setup_data.dart' show SetupConversion;
 import 'setup_pages.dart'
-    show setupList, setupPassed, setupWaiting, setupWarning;
+    show setupFailed, setupList, setupPassed, setupWaiting, setupWarning;
 import 'setup_progress.dart' show ToolLines;
 import 'setup_texts.dart';
 
@@ -286,51 +286,67 @@ UiSettingButton gameFolderRow({
   );
 }
 
-/// The lines of the panel's list: each season's episodes in runs of the
-/// same state, then the final check.
-List<(String, String, Color)> _groups(UpdateProgress u, List<String> episodes) {
-  String state(double p) => p >= 1
-      ? 'Done'
-      : p > 0
-      ? '${(p * 100).floor()} %'
-      : 'Waiting';
+/// The state of a part done [p] from 0 to 1 in a panel's list.
+String partText(double p) => p >= 1
+    ? 'Done'
+    : p > 0
+    ? '${(p * 100).floor()} %'
+    : 'Waiting';
+
+/// The lines of the panel's list of [u].
+List<(String, String, Color)> _groups(
+  UpdateProgress u,
+  List<String> episodes,
+) => progressRows({
+  for (final e in episodes) e: partText(u.episodes[e]!),
+}, finalCheck: u.finished ? 'Done' : 'Waiting');
+
+/// The lines of a panel's list over [states], the state of each row by
+/// its key: an episode such as `ep101`, the files that a season's episodes
+/// share as `s1` and its extra scene as `x1`. Each season has its shared
+/// files, its episodes in runs of the same state and its extra scene, then
+/// the [finalCheck] follows. A state is Done, Waiting, Left out, Stopped,
+/// Failed or a part done.
+List<(String, String, Color)> progressRows(
+  Map<String, String> states, {
+  required String finalCheck,
+}) {
+  Color color(String s) => switch (s) {
+    'Done' => setupPassed,
+    'Waiting' => setupWaiting,
+    'Left out' || 'Stopped' || 'Failed' => setupFailed,
+    _ => setupWarning,
+  };
   final out = <(String, String, Color)>[];
   for (final season in const [1, 2]) {
+    final name = seasonName(season);
+    if (states['s$season'] case final s?) {
+      out.add(('$name, shared files', s, color(s)));
+    }
     final of = [
-      for (final e in episodes)
+      for (final e in states.keys.toList()..sort())
         if (e.startsWith('ep$season')) e,
     ];
     var i = 0;
     while (i < of.length) {
-      final s = state(u.episodes[of[i]]!);
+      final s = states[of[i]]!;
       var j = i;
       // Runs of done or waiting episodes are one line each.
       while ((s == 'Done' || s == 'Waiting') &&
           j + 1 < of.length &&
-          state(u.episodes[of[j + 1]]!) == s) {
+          states[of[j + 1]] == s) {
         j++;
       }
       final a = int.parse(of[i].substring(3)),
           b = int.parse(of[j].substring(3));
-      final what = a == b
-          ? '${seasonName(season)}, Episode $a'
-          : '${seasonName(season)}, Episodes $a to $b';
-      out.add((
-        what,
-        s,
-        s == 'Done'
-            ? setupPassed
-            : s == 'Waiting'
-            ? setupWaiting
-            : setupWarning,
-      ));
+      final what = a == b ? '$name, Episode $a' : '$name, Episodes $a to $b';
+      out.add((what, s, color(s)));
       i = j + 1;
     }
+    if (states['x$season'] case final s?) {
+      out.add(('$name, extra scene', s, color(s)));
+    }
   }
-  out.add((
-    'Final check',
-    u.finished ? 'Done' : 'Waiting',
-    u.finished ? setupPassed : setupWaiting,
-  ));
+  out.add(('Final check', finalCheck, color(finalCheck)));
   return out;
 }

@@ -1,8 +1,9 @@
-// The tab Game of the main menu's Settings with the player's version, the
-// installs, the game folder and the female Jesse's episodes, each opening
-// the Game Setup's tab that changes it.
+// The tab Game of the main menu's Settings with the player's version, its
+// updates, the installs, the game folder, the import of episodes from
+// another computer and the female Jesse's episodes.
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -12,6 +13,7 @@ import '../update/update_rows.dart';
 import '../update/updater.dart';
 import 'setup_controller.dart';
 import 'setup_estimate.dart' show balancedBytes;
+import 'setup_import.dart';
 import 'setup_texts.dart';
 import 'setup_update.dart';
 
@@ -35,6 +37,7 @@ UiSettingsTab gameTab(
   void Function(bool on)? onCheckOn,
   void Function()? quit,
   List<String>? pending,
+  Future<List<String>> Function()? pickFolders,
 }) {
   final episodes = [
     for (final l in catalog.values)
@@ -80,6 +83,22 @@ UiSettingsTab gameTab(
           'Lectern keeps the converted game in '
           '${shortPath(gameDir(), home: home)}.',
     ),
+    importRow(
+      p: setup.imports,
+      running: setup.importing,
+      onChoose: () => unawaited(() async {
+        final folders = await (pickFolders ?? _pickFolders)();
+        if (folders.isNotEmpty) await setup.importEpisodes(folders);
+      }()),
+      onShowLog: () => unawaited(setup.showLog()),
+      busy: setup.importing || !setup.toolRunning
+          ? null
+          : setup.updating
+          ? 'Lectern is updating the game folder. Import episodes when that '
+                'is done.'
+          : 'Lectern is converting the game. Import episodes when that is '
+                'done.',
+    ),
     UiSettingButton(
       'female',
       'Female Jesse',
@@ -92,3 +111,7 @@ UiSettingsTab gameTab(
     ),
   ]);
 }
+
+Future<List<String>> _pickFolders() async => [
+  ...(await getDirectoryPaths(confirmButtonText: 'Import')).nonNulls,
+];

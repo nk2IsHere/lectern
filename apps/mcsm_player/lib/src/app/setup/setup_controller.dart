@@ -15,7 +15,9 @@ import 'setup_checks.dart';
 import 'setup_conversion.dart';
 import 'setup_data.dart';
 import 'setup_estimate.dart';
+import 'setup_import.dart';
 import 'setup_progress.dart';
+import 'setup_texts.dart' show shortPath;
 import 'setup_update.dart';
 import 'tool_path.dart';
 
@@ -364,7 +366,8 @@ final class SetupController extends ChangeNotifier {
   UpdateProgress? update;
 
   /// The update of the game folder runs.
-  bool get updating => _run?.running == true && update != null;
+  bool get updating =>
+      _run?.running == true && identical(_run?.progress, update);
 
   /// Runs `mcsm game update` over the game folder, which migrates the
   /// overlays that this player does not read yet, with the `mcsm` tool at
@@ -393,6 +396,93 @@ final class SetupController extends ChangeNotifier {
     );
     notifyListeners();
     await run.run();
+    notifyListeners();
+    folderChanged.value++;
+  }
+
+  /// The import of episodes in work or last run, null before one.
+  ImportProgress? imports;
+
+  /// The import of episodes runs.
+  bool get importing =>
+      _run?.running == true && identical(_run?.progress, imports);
+
+  /// Another run of the tool works on the game folder.
+  bool get toolRunning => _run?.running ?? false;
+
+  /// Takes in the overlays of [folders] with `mcsm game import` and the
+  /// `mcsm` tool at [tool] once the disk of the game folder has the space
+  /// that they need ([importNeed]). An overlay of the same name that the
+  /// game folder has stays as it is. Each overlay of the import is busy
+  /// until it is taken in, and the menu then lists it. Returns once the
+  /// tool has ended. [game] and [log] take the game folder and the
+  /// setup's log of the data folder by default.
+  // alloc-cold: an import's start.
+  Future<void> importEpisodes(
+    List<String> folders, {
+    String? tool,
+    String? game,
+    File? log,
+    Future<int?> Function(String path) freeBytes = freeDiskBytes,
+  }) async {
+    if ((_run?.running ?? false) || folders.isEmpty) return;
+    final into = game ?? gameDir();
+    final from = folders.length == 1
+        ? shortPath(folders.first)
+        : '${folders.length} folders';
+    final plan = await planImportApart(into, folders);
+    final p = imports = ImportProgress(plan, from: from);
+    final free = await freeBytes(into);
+    final need = importNeed(plan);
+    if (free != null && free < need) {
+      p.stopped = importSpaceText(shortPath(into), free, need);
+      notifyListeners();
+      return;
+    }
+    final all = {
+      for (final o in [...plan.overlays, ...plan.seasons]) o.name,
+    };
+    final busy = {...all};
+    busyOverlays.addAll(busy);
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    final run = _run = ConversionRun(
+      progress: p,
+      tool: tool ?? mcsmToolPath() ?? 'mcsm',
+      args: ['game', 'import', '--out=$into', '--stop-with-stdin', ...folders],
+      game: into,
+      log: log ?? File(mcsmPath('logs/setup-$date.log')),
+      onChange: () {
+        // An overlay taken in plays at once.
+        final done = [
+          for (final o in p.taken)
+            if (busy.remove(o)) o,
+        ];
+        busyOverlays.removeAll(done);
+        notifyListeners();
+        if (done.isNotEmpty) folderChanged.value++;
+      },
+      freeBytes: freeBytes,
+      stopText: (kind, reason, error) => importStopText(
+        kind,
+        at: p.current,
+        disk: shortPath(into),
+        reason: reason,
+        error: error,
+      ),
+      environment: {'MCSM_DATA': mcsmPath('')},
+    );
+    notifyListeners();
+    await run.run();
+    busyOverlays.removeAll(busy);
+    for (final o in all) {
+      SliceOverlays.forget('$into/$o');
+    }
+    if (p.finished) {
+      p.unplayable = [
+        for (final o in p.taken)
+          if (overlayProblem('$into/$o') != null) o,
+      ];
+    }
     notifyListeners();
     folderChanged.value++;
   }

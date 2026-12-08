@@ -58,6 +58,7 @@ final class ConversionRun {
     this.need,
     this.staged,
     this.readyToBalance,
+    this.stopText,
   });
 
   final ToolLines progress;
@@ -81,6 +82,11 @@ final class ConversionRun {
   /// Returns true when the season, `s1` or `s2`, may be balanced now. It
   /// may wait, such as for an episode of the season in play to end.
   final Future<bool> Function(String season)? readyToBalance;
+
+  /// Gives the words of a stop of a run that is not a conversion from the
+  /// stop's kind, the reason why the tool did not start and the tool's last
+  /// error line. Null gives the conversion's words ([stopMessage]).
+  final String Function(StopKind kind, String reason, String? error)? stopText;
 
   Process? _process;
   IOSink? _log;
@@ -225,6 +231,11 @@ final class ConversionRun {
   }
 
   void _stop(StopKind kind, {String reason = '', int freeNeeded = 0}) {
+    if (stopText case final words?) {
+      stopped = words(kind, reason, _error);
+      progress.stop(stopped!);
+      return;
+    }
     final now = progress.current;
     final e = now != null && _named.hasMatch(now) ? now : progress.first;
     // A disk that filled although the rule found room lost space to another
