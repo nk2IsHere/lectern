@@ -1,6 +1,7 @@
 // Agent creation, destruction and liveness.
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show LocationInfo;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -311,26 +312,27 @@ GameAgent? _duplicate(
   // the agent name's, [INF]); without,
   // unattached — the transform kept. A copied child of S1's menu clones
   // hangs under the copy, not under the template's parent.
+  final location = <String, Object?>{
+    r'$type': 'LocationInfo',
+    'mAttachmentAgent': parent?.name ?? '',
+    'mAttachmentNode': {
+      r'$sym': hex64(
+        parent == null
+            ? 0
+            : parentNode != 0
+            ? parentNode
+            : symbolOfLua(parent.name),
+      ),
+    },
+    'mInitialLocalTransform': {
+      r'$type': 'Transform',
+      'mRot': [quat.x, quat.y, quat.z, quat.w],
+      'mTrans': [pos.x, pos.y, pos.z],
+    },
+  };
   keys[hex64(symbolOfLua('Scene: Location Info'))] = {
     'type': 'LocationInfo',
-    'value': {
-      r'$type': 'LocationInfo',
-      'mAttachmentAgent': parent?.name ?? '',
-      'mAttachmentNode': {
-        r'$sym': hex64(
-          parent == null
-              ? 0
-              : parentNode != 0
-              ? parentNode
-              : symbolOfLua(parent.name),
-        ),
-      },
-      'mInitialLocalTransform': {
-        r'$type': 'Transform',
-        'mRot': [quat.x, quat.y, quat.z, quat.w],
-        'mTrans': [pos.x, pos.y, pos.z],
-      },
-    },
+    'value': location,
   };
   final data = s.slice.addRuntimeAgent(newName, {
     for (final MapEntry(:key, :value) in src.data.json.entries)
@@ -366,6 +368,14 @@ GameAgent? _duplicate(
   final a = s.scenes.createAgent(scene, data);
   s.scenes.setUp([a]);
   if (parent != null && parentNode != 0) a.attachTo(parent, node: parentNode);
+  // The copy's node is at its Location Info from its creation, as the key's
+  // callback places it in the exe. Recorded now, the world's next scan sees
+  // no change and keeps a place that Lua sets before that scan, such as the
+  // handle that Slider:Update moves to its value right after Clone
+  // [LOCAL S1 UI_ListSlider.lua, S2 UI_Slider.lua].
+  if (LocationInfo.parse(location) case final li?) {
+    s.runtime.world.noteLocation(newName, li);
+  }
   if (children) {
     for (final c in [...src.children]) {
       // A child on a node its parent does not have hangs at the parent's
