@@ -47,6 +47,14 @@ Future<ImportRun> importOverlays(
       if (name.contains('.') || !SliceOverlays.playable(d.path)) continue;
       work.add((name, d.path, f));
     }
+    // The pointers to mods (`ui.yml`) that this folder lacks, such as in a
+    // new one. A relative path reads from the running release or checkout.
+    for (final p in listSlashed(Directory(f)).whereType<File>()) {
+      final name = baseNameOf(p.path);
+      if (!name.endsWith('.yml') || File('$game/$name').existsSync()) continue;
+      p.copySync('$game/$name');
+      out.writeln('$name: copied');
+    }
   }
   final taken = <String>[], kept = <String>[], left = <String>[];
   // The seasons copied whole, each to the folder that it came from.

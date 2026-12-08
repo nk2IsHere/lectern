@@ -35,8 +35,10 @@ void main() {
 
   test('a whole game folder comes into an empty one as it is', () async {
     final b = '${tmp.path}/b';
+    File('$a/ui.yml').writeAsStringSync('path: mods/ui\n');
     final out = StringBuffer();
     final run = await importOverlays(b, [a], out: out);
+    expect(File('$b/ui.yml').readAsStringSync(), 'path: mods/ui\n');
     expect(run.taken, unorderedEquals(['ep1', 'ep2', 'ep3']), reason: '$out');
     expect(out.toString(), contains('s1: copied whole'));
     expect(foreignOverlays(b), isEmpty);
