@@ -51,12 +51,13 @@ void main() {
     // each episode lists its own.
     expect(slicePaths('$game/ep1'), [
       'animations/clip.glb',
-      // Its asset list, and the cook's agents and symbol names, beside the
-      // slice's files.
+      // Its asset list, the cook's agents and symbol names and the record of
+      // what it reads from its season, beside the slice's files.
       'assets.json',
       'audio/banks/b/bank.json',
       'audio/banks/b/events.json',
       'cooked/agents.json',
+      'cooked/base.json',
       'cooked/symbols.json',
       'manifest.json',
       'textures/shared.png',
@@ -139,6 +140,7 @@ void main() {
     expect(slicePaths('$game/ep1'), [
       'assets.json',
       'cooked/agents.json',
+      'cooked/base.json',
       'cooked/symbols.json',
       'manifest.json',
     ]);

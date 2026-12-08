@@ -134,10 +134,11 @@ void main() {
       expect(overlayGameFile(ep, 'textures/shared.png'), isNull, reason: form);
       expect(PackedLayer.packedAt(ep), packed, reason: form);
       if (packed) {
+        // The record of what it reads from its season is a loose file.
         expect(
           [for (final e in Directory(ep).listSync()) e.path.split('/').last]
             ..sort(),
-          ['cooked.zip', 'ep1.zip', 'metadata.yml'],
+          ['cooked', 'cooked.zip', 'ep1.zip', 'metadata.yml'],
         );
       }
       final meta = overlayMetadata(ep);

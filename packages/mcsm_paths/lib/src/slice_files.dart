@@ -6,6 +6,7 @@ import 'package:yaml/yaml.dart';
 
 import '../mcsm_paths.dart' show mcsmRoot;
 import 'game_file.dart';
+import 'game_format.dart' show baseRecordFile;
 import 'list_slashed.dart';
 import 'packed_layer.dart';
 import 'slashed.dart';
@@ -204,7 +205,10 @@ final class SliceOverlays {
     };
     return listSlashed(Directory(dir), recursive: true)
         .where(
-          (e) => e is File && !own.contains(e.path.substring(dir.length + 1)),
+          (e) =>
+              e is File &&
+              !own.contains(e.path.substring(dir.length + 1)) &&
+              e.path.substring(dir.length + 1) != baseRecordFile,
         )
         .length;
   }

@@ -126,6 +126,20 @@ const migrations = [
         'do: the files of the preload packages, the overlays the Lua names, '
         "the particle maps' formats and the font pages as textures.",
   ),
+  Migration(
+    from: 2,
+    to: 3,
+    kind: MigrationKind.mark,
+    breaks: false,
+    why:
+        'Each season records the content id of its files (`contents:`) and '
+        'each episode the ids of the overlays beneath it with the files that '
+        'it reads from them (`base:`, `cooked/base.json`) and whether its '
+        'Metal bundles carry Metal libraries (`metal:`), which tell an '
+        'overlay made over other files, as one copied from another computer. '
+        'The migration writes the records as the folder stands and changes no '
+        'game file.',
+  ),
 ];
 
 /// The oldest format whose players read the overlays of [format]: the `to`

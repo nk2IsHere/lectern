@@ -382,6 +382,10 @@ void recordStep(String episode, MadeStep step) {
       format: overlayFormat(meta),
       compatible: compatibleOf(meta),
       migrating: migratingTo(meta),
+      unbalanced: seasonUnbalanced(meta),
+      contents: contentsOf(meta),
+      base: baseOf(meta),
+      metal: metalOf(meta),
     ),
   );
 }

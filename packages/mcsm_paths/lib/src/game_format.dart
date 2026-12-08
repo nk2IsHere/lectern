@@ -5,7 +5,16 @@ import 'slice_files.dart';
 /// each overlay of the game folder records as `format:` in its
 /// `metadata.yml`. A change of their output raises it by one, with a
 /// migration of the tools' registry from the format before.
-const gameFormat = 2;
+const gameFormat = 3;
+
+/// The first format whose overlays record the content of the overlays
+/// beneath them (`base:` and `contents:`).
+const baseRecordFormat = 3;
+
+/// The record of the files that an overlay reads from the overlays beneath
+/// it, with their CRC-32 and size. The tools keep it a loose file of a
+/// packed overlay.
+const baseRecordFile = 'cooked/base.json';
 
 /// The format that the `metadata.yml` [meta] records, 0 for one without
 /// `format:` (an overlay made before formats were recorded).
@@ -56,6 +65,11 @@ enum OverlayFit {
   /// A tool that this process runs writes its files, such as the balance of
   /// a season. It plays again once the tool is done.
   busy,
+
+  /// It was made over other files of an overlay beneath it than this game
+  /// folder holds, as an episode copied from another computer. `mcsm game
+  /// update` makes it again over this folder's season.
+  foreign,
 }
 
 /// The overlays of the game folder by name, such as `s1`, whose files a
@@ -100,8 +114,69 @@ OverlayProblem? overlayProblem(String path, {int reads = gameFormat}) {
     for (final d in SliceOverlays.dependenciesOf(meta)) {
       if (walk(d) case final p?) return p;
     }
+    if (!madeOverBeneath(game, name, meta)) {
+      return (fit: OverlayFit.foreign, overlay: name);
+    }
     return null;
   }
 
   return walk(baseNameOf(path));
+}
+
+/// The content id that the `metadata.yml` [meta] of an overlay that others
+/// depend on records as `contents:`, or null.
+String? contentsOf(Map? meta) => switch (meta?['contents']) {
+  final String s => s,
+  _ => null,
+};
+
+/// The content ids of the overlays beneath it that the `metadata.yml`
+/// [meta] records as `base:`, by overlay name. Empty without the key.
+Map<String, String> baseOf(Map? meta) => switch (meta?['base']) {
+  final Map m => {
+    for (final MapEntry(:key, :value) in m.entries) '$key': '$value',
+  },
+  _ => const {},
+};
+
+/// Whether the Metal bundles of the overlay of the `metadata.yml` [meta]
+/// carry Metal libraries (`metal:`). Null for an overlay without Metal
+/// bundles or without the record.
+bool? metalOf(Map? meta) => switch (meta?['metal']) {
+  final bool b => b,
+  _ => null,
+};
+
+/// The overlays beneath the overlay [name] of the game folder [game], to any
+/// depth, nearest first.
+List<String> overlaysBeneath(String game, String name) {
+  final out = <String>[];
+  void walk(String n) {
+    for (final d in SliceOverlays.dependenciesOf(
+      SliceOverlays.metadataOf('$game/$n'),
+    )) {
+      if (out.contains(d)) continue;
+      out.add(d);
+      walk(d);
+    }
+  }
+
+  walk(name);
+  return out;
+}
+
+/// Whether the overlay [name] of [game] with the `metadata.yml` [meta] was
+/// made over the files that the overlays beneath it hold now: its `base:`
+/// holds the `contents:` of each of them. An overlay below
+/// [baseRecordFormat] or without dependencies records none and passes.
+bool madeOverBeneath(String game, String name, Map? meta) {
+  if (overlayFormat(meta) < baseRecordFormat) return true;
+  final beneath = overlaysBeneath(game, name);
+  if (beneath.isEmpty) return true;
+  final base = baseOf(meta);
+  for (final b in beneath) {
+    final id = contentsOf(SliceOverlays.metadataOf('$game/$b'));
+    if (id == null || base[b] != id) return false;
+  }
+  return true;
 }

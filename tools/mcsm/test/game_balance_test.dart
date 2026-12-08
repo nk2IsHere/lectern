@@ -228,7 +228,7 @@ void main() {
       lines,
       containsAll(['s1 balancing placing', 's1 balancing checking']),
     );
-    expect(lines.last, 's1 balancing checking');
+    expect(lines.last, 's1 balancing records');
   });
 
   test('a mark waits for the balance and stays through other writes of '

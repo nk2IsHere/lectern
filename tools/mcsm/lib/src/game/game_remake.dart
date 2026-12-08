@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'file_link.dart';
+import 'game_base.dart';
 import 'game_files.dart';
 import 'game_folder.dart' show unitOf;
 import 'game_metadata.dart';
@@ -151,7 +152,9 @@ Future<void> mergeEpisode(
   final packed = intoArchive ?? PackedLayer.packedAt(episode);
   final beneath = SliceOverlays.of(episode).beneath;
   final copied = ownFiles(made)
-    ..removeWhere((p, _) => p == assetsFile || foldedFile(p));
+    ..removeWhere(
+      (p, _) => p == assetsFile || p == baseRecordFile || foldedFile(p),
+    );
   if (only.isNotEmpty) {
     final outside = [
       for (final p in copied.keys)
@@ -163,12 +166,15 @@ Future<void> mergeEpisode(
       );
     }
   }
-  final files = {
-    if (only.isNotEmpty)
-      for (final MapEntry(key: p, value: f) in ownFiles(episode).entries)
-        if (!underAny(p, only)) p: f,
-    ...copied,
-  }..removeWhere((p, _) => p == assetsFile || foldedFile(p));
+  final files =
+      {
+        if (only.isNotEmpty)
+          for (final MapEntry(key: p, value: f) in ownFiles(episode).entries)
+            if (!underAny(p, only)) p: f,
+        ...copied,
+      }..removeWhere(
+        (p, _) => p == assetsFile || p == baseRecordFile || foldedFile(p),
+      );
   final paths = files.keys.toList()..sort();
   // Each path's file beneath, the nearest that has one.
   GameFile? below(String p) =>
@@ -258,6 +264,8 @@ Future<void> mergeEpisode(
       migrating: migratingTo(meta),
     ),
   );
+  // Its records go in before it does: a stop after the swap leaves it right.
+  writeBaseRecord(next);
   Directory(episode).renameSync(old);
   Directory(next).renameSync(episode);
   Directory(old).deleteSync(recursive: true);

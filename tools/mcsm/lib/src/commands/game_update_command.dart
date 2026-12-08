@@ -6,12 +6,14 @@ import 'dart:isolate';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import '../game/game_foreign.dart';
 import '../game/game_jobs.dart';
 import '../game/game_metadata.dart';
 import '../game/game_migrate.dart';
 import '../game/game_migrate_work.dart';
 import '../game/game_migrations.dart';
 import '../game/game_mods.dart';
+import '../game/game_rebase.dart';
 import '../game/game_remake.dart';
 import '../game/game_season_balance.dart';
 import '../game/game_update.dart';
@@ -191,6 +193,13 @@ class GameUpdateCommand extends Command<int> {
     final only = (argResults!['slice'] as String?)?.split(',').toSet();
     final into = argResults!['into'] as String?;
     final game = (argResults!['out'] as String?) ?? gameDir();
+    final check = argResults!['check'] as bool;
+    // An overlay whose swap a stop left half done is put back first.
+    if (!check) {
+      for (final n in recoverSwaps(game, only: only)) {
+        out.writeln('$n: put back after a stopped swap');
+      }
+    }
     final seasons = [
       for (final season in ['s1', 's2'])
         if ((argResults!['season'] == null ||
@@ -245,10 +254,39 @@ class GameUpdateCommand extends Command<int> {
         '${t.name}: format ${plan.from} to ${plan.to}, ${planText(plan)}',
       );
     }
+    // A season whose files changed without its content id gets the id of
+    // its files, and its episodes are checked as foreign ones.
+    final staleIds = {
+      for (final MapEntry(:key, :value) in staleContents(game).entries)
+        if (seasons.contains(key)) key: value,
+    };
+    for (final MapEntry(key: b, value: id) in staleIds.entries) {
+      out.writeln('$b: its files differ from its content id, now $id');
+      if (!check) rewriteMetadata('$game/$b', contents: id);
+    }
+    // The overlays made over other files of their season, as ones copied
+    // from another computer, and those without the Metal libraries that
+    // this computer compiles.
+    final foreign = [
+      for (final n in foreignOverlays(game))
+        if (seasons.contains(seasonOfOverlay(game, n)) &&
+            (only == null || only.contains(n)))
+          n,
+    ];
+    for (final n in foreign) {
+      out.writeln(
+        '$n: made over other files of ${seasonOfOverlay(game, n)}, to be '
+        'rebuilt',
+      );
+    }
+    final metal = metalToAdd(game, names: only);
+    for (final n in metal) {
+      out.writeln('$n: its Metal bundles carry no Metal libraries');
+    }
     // An episode of a made season without its folder is made. The commit
     // rule is a reminder. It lists the slicer's commits since an episode's
     // last step that no migration covers.
-    final pending = {for (final (t, _) in migrate) t.name};
+    final pending = {for (final (t, _) in migrate) t.name, ...foreign};
     final missing = <GameSlice>[];
     var reminded = 0;
     for (final season in seasons) {
@@ -328,10 +366,13 @@ class GameUpdateCommand extends Command<int> {
     final todo =
         fresh.length +
         migrate.length +
+        staleIds.length +
+        foreign.length +
+        metal.length +
         missing.length +
         cook.length +
         unbalanced.length;
-    if (argResults!['check'] as bool) {
+    if (check) {
       out.writeln(todo == 0 ? 'game: current' : 'game: $todo to do');
       return todo == 0 ? 0 : 1;
     }
@@ -491,6 +532,30 @@ class GameUpdateCommand extends Command<int> {
         failed == 0 ? 'game: up to date at $commit' : 'game: $failed not made',
       );
       return failed == 0 ? 0 : 1;
+    }
+    // A foreign overlay is rebased where this folder holds every file that
+    // it reads, else made again from the install as a missing one.
+    for (final (i, n) in foreign.indexed) {
+      step++;
+      progress('rebuild ${i + 1}/${foreign.length} $n');
+      try {
+        if (rebuildForeign(game, n, commit: commit, out: out)) continue;
+      } on Object catch (e) {
+        out.writeln('$n: the rebuild stopped ($e); as it was');
+        failed++;
+        continue;
+      }
+      final s = [
+        ...gameSlices,
+        ...femaleSlices(gameSlices),
+      ].where((s) => s.name == n).firstOrNull;
+      if (s == null) {
+        out.writeln('$n: not an overlay that the tools make; as it was');
+        failed++;
+        continue;
+      }
+      missing.add(s);
+      step--;
     }
     if (migrate.isNotEmpty) {
       // The episodes migrate side by side, each in a run of its own; the
@@ -661,6 +726,11 @@ class GameUpdateCommand extends Command<int> {
     // A season marked by a run that stopped is balanced here.
     seasons.forEach(balanceOnce);
     await balances;
+    for (final (i, n) in metal.indexed) {
+      step++;
+      progress('metal ${i + 1}/${metal.length} $n');
+      if (!await addMetal(game, n, out: out)) failed++;
+    }
     // The records as the folder now stands (a made season or episode has
     // its agents and symbols cooked, not yet its branches).
     for (final season in seasons) {

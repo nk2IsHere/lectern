@@ -15,6 +15,7 @@ import 'dart:math';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'game_base.dart';
 import 'game_files.dart';
 import 'game_folder.dart';
 import 'game_jobs.dart' show defaultJobs;
@@ -234,6 +235,8 @@ Future<Balance> balanceSeason(
     );
     progress?.call('$season balancing checking');
     await _check(game, root, eps, views, contested, hashOf);
+    progress?.call('$season balancing records');
+    writeSeasonRecords(root, log: log);
   }
   return (
     moved: moved,

@@ -70,7 +70,10 @@ int? compatibleOf(Map? meta) => switch (meta?['compatible']) {
 /// `mcsm slice` that make it ([slice]), the [format] of its files, the
 /// oldest format whose players read them ([compatible]), the format an
 /// unfinished migration takes it to ([migrating]), a season's wait for its
-/// balance ([unbalanced]) and how it was made ([provenance]).
+/// balance ([unbalanced]), the content id of the files that its dependents
+/// read ([contents]), the content ids of the overlays beneath it that it was
+/// made over ([base]), whether its Metal bundles carry Metal libraries
+/// ([metal]) and how it was made ([provenance]).
 String metadataText(
   String about, {
   List<String> dependencies = const [],
@@ -81,6 +84,9 @@ String metadataText(
   int? compatible,
   int? migrating,
   bool unbalanced = false,
+  String? contents,
+  Map<String, String> base = const {},
+  bool? metal,
 }) {
   final b = StringBuffer('# $about\n');
   if (hold != null) {
@@ -132,6 +138,32 @@ String metadataText(
         'update balances it once they are all made).',
       )
       ..writeln('unbalanced: true');
+  }
+  if (contents != null) {
+    b
+      ..writeln(
+        '# The content id of the files that the overlays on it read (written '
+        'by the tools).',
+      )
+      ..writeln('contents: "$contents"');
+  }
+  if (base.isNotEmpty) {
+    b
+      ..writeln(
+        '# The content ids of the overlays beneath it that it was made over '
+        '(written by the tools).',
+      )
+      ..writeln(
+        'base: {${[for (final MapEntry(:key, :value) in base.entries) '$key: "$value"'].join(', ')}}',
+      );
+  }
+  if (metal != null) {
+    b
+      ..writeln(
+        '# Its Metal shader bundles carry Metal libraries (written by the '
+        'tools).',
+      )
+      ..writeln('metal: $metal');
   }
   if (provenance.isNotEmpty) {
     b
@@ -300,6 +332,7 @@ void writeSliceReport(
 /// The records the cook makes from an episode's own files beside its
 /// slice's: made again for each new version, never compared with one.
 const cookedRecords = {
+  baseRecordFile,
   'cooked/symbols.json',
   'cooked/branches.json',
   'cooked/agents.json',
@@ -314,3 +347,38 @@ const _cookedKeys = {'symbols', 'agents'};
 /// manifest holds.
 bool foldedFile(String path) =>
     path == 'RESLICE_COMMAND.txt' || manifestRecords.containsKey(path);
+
+/// Writes the `metadata.yml` of the overlay [dir] again with the records
+/// given: its content id [contents], the ids of the overlays beneath it
+/// [base] and [metal]. Its other keys and its first comment stay. The new
+/// text replaces the file whole.
+void rewriteMetadata(
+  String dir, {
+  String? contents,
+  Map<String, String>? base,
+  bool? metal,
+}) {
+  final f = File('$dir/${SliceOverlays.metadataFile}');
+  final first = f.readAsLinesSync().firstOrNull ?? '';
+  final meta = overlayMetadata(dir) ?? const {};
+  final made = File('${f.path}.$pid.new')
+    ..writeAsStringSync(
+      metadataText(
+        first.startsWith('# ')
+            ? first.substring(2)
+            : '${dir.substring(dir.lastIndexOf('/') + 1)}.',
+        dependencies: SliceOverlays.dependenciesOf(meta),
+        provenance: provenanceOf(meta),
+        hold: meta['hold'] as String?,
+        slice: sliceArgumentsOf(meta),
+        format: meta.containsKey('format') ? overlayFormat(meta) : null,
+        compatible: compatibleOf(meta),
+        migrating: migratingTo(meta),
+        unbalanced: seasonUnbalanced(meta),
+        contents: contents ?? contentsOf(meta),
+        base: base ?? baseOf(meta),
+        metal: metal ?? metalOf(meta),
+      ),
+    );
+  made.renameSync(f.path);
+}

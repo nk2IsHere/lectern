@@ -28,10 +28,13 @@ final class PackedLayer {
   static const metadataFile = 'metadata.yml';
 
   /// The archive of the overlay folder [dir] that holds its files other
-  /// than the cooked ones, `<dir>/<name>.zip`.
+  /// than the cooked ones, `<dir>/<name>.zip`. A folder that a tool writes
+  /// beside an overlay, such as `ep202.next`, holds the archive of the
+  /// overlay's name: an overlay's name holds no dot.
   static String archivePath(String dir) {
     final d = slashed(dir);
-    return '$d/${baseNameOf(d)}.zip';
+    final base = baseNameOf(d), dot = base.indexOf('.');
+    return '$d/${dot < 0 ? base : base.substring(0, dot)}.zip';
   }
 
   static String cookedPath(String dir) => '${slashed(dir)}/cooked.zip';

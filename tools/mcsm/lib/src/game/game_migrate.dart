@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'game_base.dart';
 import 'game_metadata.dart';
 import 'game_migrations.dart';
 import 'game_update.dart';
@@ -130,6 +131,9 @@ void writeMigrationState(
       compatible: compatible ?? compatibleOf(meta),
       migrating: migrating,
       unbalanced: unbalanced ?? seasonUnbalanced(meta),
+      contents: contentsOf(meta),
+      base: baseOf(meta),
+      metal: metalOf(meta),
     ),
   );
   made.renameSync(f.path);
@@ -211,6 +215,12 @@ Future<MigrationRun> runMigrations(
         compatible: compatibleWith(lowest, registry: registry),
         step: stepOf(plan),
       );
+      // The season and its episodes as they now stand, whose records a
+      // migration from below the format that records them writes first.
+      if (lowest >= baseRecordFormat) {
+        progress('${t.name} writing records');
+        writeSeasonRecords(t.dir, log: out.writeln);
+      }
       out.writeln('${t.name}: format ${plan.from} to $lowest');
       done++;
       continue;
@@ -250,6 +260,12 @@ Future<MigrationRun> runMigrations(
       compatible: compatibleWith(current, registry: registry),
       step: stepOf(plan),
     );
+    // An overlay from below the format that records its base is taken as
+    // made over the season beside it. Its season's step writes the records
+    // again after its own work.
+    if (plan.from < baseRecordFormat && current >= baseRecordFormat) {
+      writeBaseRecord(t.dir);
+    }
     out.writeln(
       '${t.name}: format ${plan.from} to $current (${planText(plan)})',
     );

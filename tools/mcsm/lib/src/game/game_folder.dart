@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'file_link.dart';
+import 'game_base.dart';
 import 'game_files.dart';
 import 'game_metadata.dart';
 import 'game_migrations.dart' show compatibleWith;
@@ -166,6 +167,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
     for (final e in eps) {
       tidyEpisode('$game/${e.name}');
     }
+    writeSeasonRecords(root, log: log);
     out[season] = (seasonBytes, ownBytes);
     log?.call(
       '$season: ${(seasonBytes / 1e9).toStringAsFixed(2)} GB in the season, '

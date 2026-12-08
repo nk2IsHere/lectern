@@ -69,7 +69,13 @@ void main() {
           ..writeAsStringSync(text)
           ..setLastModifiedSync(time);
     final made = DateTime(2026), cooked = DateTime(2026, 2);
-    write('s1/metadata.yml', '# s1.\nformat: $gameFormat\n', made);
+    // The season holds no file: its content id is the empty text's.
+    const empty = 'e3b0c44298fc1c14';
+    write(
+      's1/metadata.yml',
+      '# s1.\nformat: $gameFormat\ncontents: "$empty"\n',
+      made,
+    );
     for (final s in [
       ...gameSlices,
       ...femaleSlices(gameSlices),
@@ -82,6 +88,7 @@ void main() {
           dependencies: const ['s1'],
           provenance: [(at: at, step: 'made')],
           format: gameFormat,
+          base: const {'s1': empty},
         ),
         made,
       );

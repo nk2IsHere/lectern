@@ -12,6 +12,7 @@ import '../game/game_read_check.dart';
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
 import '../game/install_lookup.dart';
+import 'game_import_command.dart';
 import 'game_migrations_command.dart';
 import 'game_mods_command.dart';
 import 'game_pack_command.dart';
@@ -75,7 +76,7 @@ final List<GameSlice> gameSlices = [
 ];
 
 /// `mcsm game <command>` (build, check, remake, copy, take, tidy, balance,
-/// update, mods, pack, unpack, mark, migrations): the one game folder
+/// update, mods, pack, unpack, mark, migrations, import): the one game folder
 /// (`converted/game/`, its seasons, episodes and mods side by side as
 /// overlays; the one-game-folder spec in docs/superpowers/specs).
 class GameCommand extends Command<int> {
@@ -93,6 +94,7 @@ class GameCommand extends Command<int> {
     addSubcommand(GameUnpackCommand(out));
     addSubcommand(GameMarkCommand(out));
     addSubcommand(GameMigrationsCommand(out));
+    addSubcommand(GameImportCommand(out));
   }
   @override
   final name = 'game';
