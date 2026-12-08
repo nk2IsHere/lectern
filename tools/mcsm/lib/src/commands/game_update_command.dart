@@ -218,8 +218,12 @@ class GameUpdateCommand extends Command<int> {
         release: release != null,
       ),
     );
-    // `--slice=ep101,ep102` limits the update to those slices.
-    final only = (argResults!['slice'] as String?)?.split(',').toSet();
+    // `--slice=ep101,ep102` limits the update to those slices, a slice
+    // with options standing for its default option's layer.
+    final only = (argResults!['slice'] as String?)
+        ?.split(',')
+        .map(declared.overlayNamed)
+        .toSet();
     final into = argResults!['into'] as String?;
     final game = (argResults!['out'] as String?) ?? gameDir();
     final check = argResults!['check'] as bool;

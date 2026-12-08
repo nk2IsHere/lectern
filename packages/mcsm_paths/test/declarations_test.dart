@@ -197,6 +197,7 @@ void main() {
   option: en
   label: English voices
   default: true
+  overlay: '{slice}_en'
 - variant: voice
   option: es
   label: Spanish voices
@@ -218,6 +219,12 @@ void main() {
         [for (final o in d.optionOverlays(d.slices.last)) o.overlay],
         ['tour_female', 'tour_es'],
       );
+      expect(d.playableOf(d.slices.last), 'tour_male');
+      expect(d.layersOfBase('tour'), ['tour_male', 'tour_female', 'tour_es']);
+      expect(d.overlayOf('tour_male')?.option, isNull);
+      expect(d.overlayOf('tour'), isNull);
+      expect(d.playableOf(tree), 'adv_forestTreehouse');
+      expect(d.layersOfBase('adv_forestTreehouse'), isEmpty);
     });
 
     test('a slice that replaces the base of a season takes its place', () {
@@ -352,7 +359,9 @@ void main() {
 - name: nothing
   removed: true
 ''',
-        'variants.yml': '- variant: jesse\n  option: male\n  default: false\n',
+        'variants.yml':
+            '- variant: jesse\n  option: male\n  default: false\n'
+            '- variant: jesse\n  option: other\n  label: Other\n',
       });
       final p = problems([base, m]).join('\n');
       expect(p, contains('removes name nothing'));
@@ -362,7 +371,7 @@ void main() {
       expect(p, contains('ep101_female of slice ep101_female is also'));
       expect(p, contains('the base ep101, which is not a slice of the season'));
       expect(p, contains('the variant jesse has 0 default options'));
-      expect(p, contains('option male of jesse has no overlay'));
+      expect(p, contains('option other of jesse has no overlay'));
     });
 
     test('the game folder\'s mods: by order, then name, the last winning', () {

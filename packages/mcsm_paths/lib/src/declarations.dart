@@ -306,18 +306,36 @@ final class Declarations {
       if (v.start == start) v,
   ];
 
-  /// The slice whose overlay [name] is, its own or the overlay of one of its
-  /// options with that [option]. Null for an overlay that no declaration
-  /// gives.
+  /// The slice whose playable overlay [name] is: its default option's
+  /// layer, or the slice itself without options, with [option] null, or the
+  /// layer of another of its options with that [option]. Null for a
+  /// slice's base and an overlay that no declaration gives.
   ({DeclaredSlice slice, DeclaredOption? option})? overlayOf(String name) {
     for (final s in slices) {
-      if (s.name == name) return (slice: s, option: null);
+      if (playableOf(s) == name) return (slice: s, option: null);
       for (final (:overlay, :option) in optionOverlays(s)) {
         if (overlay == name) return (slice: s, option: option);
       }
     }
     return null;
   }
+
+  /// The overlay that plays [slice] with its default options: its default
+  /// option's layer, or the slice's own overlay for a slice without
+  /// options.
+  String playableOf(DeclaredSlice slice) => slice.variants.isEmpty
+      ? slice.name
+      : defaultOf(slice.variants.first).overlayOf(slice.name);
+
+  /// The layers of the slice whose base is [name], the default option's
+  /// first, or empty for any other name.
+  List<String> layersOfBase(String name) => [
+    for (final s in slices)
+      if (s.name == name && s.variants.isNotEmpty) ...[
+        playableOf(s),
+        for (final o in optionOverlays(s)) o.overlay,
+      ],
+  ];
 
   /// The place of the season [id] in the order of the seasons, from 1, or 0
   /// for a season that no declaration gives.

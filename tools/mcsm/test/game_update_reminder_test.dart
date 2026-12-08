@@ -149,7 +149,7 @@ void main() {
       expect(
         out,
         contains(
-          'ep101: the slicer changed since its last step (${commits.last} ',
+          'ep101_male: the slicer changed since its last step (${commits.last} ',
         ),
       );
       expect(out, contains('register a migration if its output changed'));
@@ -162,37 +162,37 @@ void main() {
   );
 
   test('a missing episode of a made season is made', () async {
-    folder(commits.last, skip: {'ep102'});
+    folder(commits.last, skip: {'ep102_male'});
     final (code, out) = await update(['--check']);
-    expect(out, contains('ep102: missing, to be made from the installs'));
+    expect(out, contains('ep102_male: missing, to be made from the installs'));
     expect(out, contains('game: 1 to do'));
     expect(code, 1);
   });
 
   test('an episode stopped before its put in place is made again', () async {
-    folder(commits.last, skip: {'ep102'});
+    folder(commits.last, skip: {'ep102_male'});
     // The making wrote its metadata.yml and stopped.
-    File('$game/ep102/metadata.yml')
+    File('$game/ep102_male/metadata.yml')
       ..createSync(recursive: true)
-      ..writeAsStringSync('# ep102: an episode of s1.\ndependencies: [s1]\n');
+      ..writeAsStringSync('# ep102_male: an episode of s1.\ndependencies: [s1]\n');
     final (code, out) = await update(['--check']);
-    expect(out, contains('ep102: missing, to be made from the installs'));
+    expect(out, contains('ep102_male: missing, to be made from the installs'));
     expect(code, 1);
   });
 
   test('--slice takes several episodes', () async {
-    folder(commits.last, skip: {'ep101', 'ep102', 'ep103'});
-    final (code, out) = await update(['--check', '--slice=ep101,ep102']);
-    expect(out, contains('ep101: missing'));
-    expect(out, contains('ep102: missing'));
-    expect(out, isNot(contains('ep103: missing')));
+    folder(commits.last, skip: {'ep101_male', 'ep102_male', 'ep103_male'});
+    final (code, out) = await update(['--check', '--slice=ep101_male,ep102_male']);
+    expect(out, contains('ep101_male: missing'));
+    expect(out, contains('ep102_male: missing'));
+    expect(out, isNot(contains('ep103_male: missing')));
     expect(code, 1);
   });
 
   test('--migrations-only makes no missing episode', () async {
-    folder(commits.last, skip: {'ep102'});
+    folder(commits.last, skip: {'ep102_male'});
     final (code, out) = await update(['--check', '--migrations-only']);
-    expect(out, isNot(contains('ep102: missing')));
+    expect(out, isNot(contains('ep102_male: missing')));
     expect((code, out.contains('game: current')), (0, true));
   });
 
@@ -232,9 +232,9 @@ void main() {
     expect(out, isNot(contains('slicer changed')));
     expect(out, contains('game: current'));
     expect(code, 0);
-    Directory('$game/ep102').deleteSync(recursive: true);
+    Directory('$game/ep102_male').deleteSync(recursive: true);
     final (missing, text) = await update(['--check'], checkout: false);
-    expect(text, contains('ep102: missing, to be made from the installs'));
+    expect(text, contains('ep102_male: missing, to be made from the installs'));
     expect(missing, 1);
   });
 
@@ -259,7 +259,7 @@ void main() {
           '--repo=$repo',
           '--installs=$installs',
           '--season=s1',
-          '--slice=ep101',
+          '--slice=ep101_male',
           '--options=',
           '--jobs=1',
         ]);
@@ -307,7 +307,7 @@ void main() {
     expect(code, 1);
     // A run of some slices or of the migrations leaves it.
     for (final args in [
-      ['--check', '--slice=ep101'],
+      ['--check', '--slice=ep101_male'],
       ['--check', '--migrations-only'],
       ['--check', '--no-balance'],
     ]) {

@@ -132,9 +132,9 @@ EpisodeScenes? episodeScenes(
 }
 
 /// An episode slice's directory name, the name of its overlay in the game
-/// folder: the declared episode slice of the set [set], such as `ep101` for
-/// `Minecraft101`, else the set's name, then for an option of [options] the
-/// option's overlay, such as `ep101_female`.
+/// folder: the declared episode slice of the set [set], else the set's name.
+/// A slice with options takes the layer of the option of [options], else of
+/// its default option, such as `ep101_female` or `ep101_male`.
 String episodeSliceName(String set, {Set<String> options = const {}}) {
   final d = gameDeclarations();
   final slice = d.slices
@@ -143,13 +143,14 @@ String episodeSliceName(String set, {Set<String> options = const {}}) {
       )
       .firstOrNull;
   final name = slice?.name ?? set;
+  if (slice == null) return name;
   final option = d.options
       .where(
         (o) =>
             !o.isDefault &&
             options.contains(o.option) &&
-            (slice == null || slice.variants.contains(o.variant)),
+            slice.variants.contains(o.variant),
       )
       .firstOrNull;
-  return option == null ? name : option.overlayOf(name);
+  return option == null ? d.playableOf(slice) : option.overlayOf(name);
 }

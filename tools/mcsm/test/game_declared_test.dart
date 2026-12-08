@@ -65,8 +65,14 @@ void main() {
     for (final s in slices) '${s.season} ${s.name} ${s.args.join(' ')}',
   ];
 
-  test('the slices and their arguments are those of the list before', () {
-    expect(lines(GameSlices(d).slices), lines(_before));
+  test('the slices and their arguments are those of the list before, an '
+      "episode's as its male Jesse's layer", () {
+    expect(lines(GameSlices(d).slices), [
+      for (final s in _before)
+        s.args.first.startsWith('--episode=')
+            ? '${s.season} ${s.name}_male ${s.args.join(' ')}'
+            : '${s.season} ${s.name} ${s.args.join(' ')}',
+    ]);
   });
 
   test("each episode's female Jesse is its slice with --option=female", () {
@@ -93,10 +99,10 @@ void main() {
     final play = GameSlices(d, scopes: {SliceScope.play});
     expect(play.ofOverlay('adv_orderHallTreasureRoom201')?.season, 's2');
     expect(play.ofOverlay('ep203_female')?.args.last, '--option=female');
-    expect(play.optionOf('ep203_female'), 'ep203');
-    expect(play.optionOf('ep203'), isNull);
-    expect(play.reusedBy('ep203_female'), 'ep203');
+    expect(play.optionOf('ep203_female'), 'ep203_male');
+    expect(play.optionOf('ep203_male'), isNull);
+    expect(play.reusedBy('ep203_female'), 'ep203_male');
     expect(play.ofOverlay('ep209'), isNull);
-    expect(play.baseOf('s2'), 'ep201');
+    expect(play.baseOf('s2'), 'ep201_male');
   });
 }

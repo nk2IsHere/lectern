@@ -13,8 +13,10 @@
   option: male
   # The option's name in the menus and the setup.
   label: Male Jesse
-  # The option whose overlay is the slice itself, which a slice of another option of the variant replaces.
+  # The option that a slice takes without another option of the variant.
   default: true
+  # The option's layer over the slice's base, {slice} standing for the slice's name.
+  overlay: '{slice}_male'
 - variant: jesse
   option: female
   label: Female Jesse
@@ -22,7 +24,6 @@
   # turns it off.
   optional: true
   made_by_default: true
-  # The option's overlay, {slice} standing for the slice's name.
   overlay: '{slice}_female'
   # The option whose overlay of the same slice gives this one its textures where they are the same.
   reuses: male

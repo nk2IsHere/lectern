@@ -132,23 +132,23 @@ final class DeclaredOption {
 
   final String variant, option, label;
 
-  /// Its overlay is the slice itself.
+  /// The option that a slice takes without another option of the variant.
   final bool isDefault;
 
   /// The player chooses whether it is made. The setup makes it unless
   /// the player turns it off with [madeByDefault].
   final bool optional, madeByDefault;
 
-  /// The option's overlay, `{slice}` standing for the slice's name.
+  /// The option's layer over a slice's base, `{slice}` standing for the
+  /// slice's name.
   final String? overlay;
 
   /// The option whose overlay of the same slice gives this one its textures.
   final String? reuses;
 
-  /// The option's overlay of the slice [slice].
-  String overlayOf(String slice) => isDefault
-      ? slice
-      : expandNamePattern(overlay!, values: {'slice': slice}).single;
+  /// The option's layer of the slice [slice].
+  String overlayOf(String slice) =>
+      expandNamePattern(overlay!, values: {'slice': slice}).single;
 }
 
 /// What an option of a variant does in a season (`variants.yml` with a
@@ -309,7 +309,7 @@ void checkDeclarations(
     overlay(s.name, f, s.name, 'slice ${s.name}');
     for (final c in s.variants) {
       for (final o in d.optionsOf(c)) {
-        if (o.isDefault || o.overlay == null) continue;
+        if (o.overlay == null) continue;
         overlay(
           o.overlayOf(s.name),
           f,
@@ -403,7 +403,7 @@ void checkDeclarations(
     }
     for (final o in options) {
       final key = '$c|${o.option}|';
-      if (!o.isDefault && o.overlay == null) {
+      if (o.overlay == null) {
         bad('variants.yml', key, 'option ${o.option} of $c has no overlay.');
       }
       if (o.overlay != null && !o.overlay!.contains('{slice}')) {

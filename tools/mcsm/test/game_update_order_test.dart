@@ -109,11 +109,12 @@ if [ -z "\$name" ]; then
   [ "\$season" = s2 ] && sleep $slowDelay || sleep 0.1
   ${firstFails ? 'if [ "\$season" = s1 ]; then echo "end s1" >> \$log; exit 1; fi' : ''}
   make \$season
-  [ "\$season" = s1 ] && make ep101 || make ep201
+  [ "\$season" = s1 ] && make ep101_male || make ep201_male
 else
   sleep 0.1
   make \$name
-  [ -d \$t/\${name}_female ] && make \${name}_female
+  base=\${name%_male}
+  [ "\$base" != "\$name" ] && [ -d \$t/\${base}_female ] && make \${base}_female
 fi
 echo "end \$run" >> \$log
 ''');
@@ -152,12 +153,12 @@ echo "end \$run" >> \$log
     expect(runs.take(2).toSet(), {'start s1 0', 'start s2 0'}, reason: out);
     final laterOne = [
       for (final s in _declared.slices)
-        if (s.season == 's1' && s.name != 'ep101') s.name,
+        if (s.season == 's1' && s.name != 'ep101_male') s.name,
       'ep101_female',
     ];
     final laterTwo = [
       for (final s in _declared.slices)
-        if (s.season == 's2' && s.name != 'ep201') s.name,
+        if (s.season == 's2' && s.name != 'ep201_male') s.name,
       'ep201_female',
     ];
     for (final n in laterOne) {
@@ -166,7 +167,7 @@ echo "end \$run" >> \$log
       expect(at('start $n'), greaterThan(at('end s1')), reason: n);
       expect(runs[at('start $n')], 'start $n 1', reason: n);
     }
-    expect(at('start ep102'), lessThan(at('end s2')), reason: runs.join('\n'));
+    expect(at('start ep102_male'), lessThan(at('end s2')), reason: runs.join('\n'));
     for (final n in laterTwo) {
       expect(at('start $n'), greaterThan(at('end s2')), reason: n);
     }
@@ -201,8 +202,8 @@ echo "end \$run" >> \$log
     expect(code, 1);
     final runs = lines();
     expect(runs.where((l) => l.startsWith('start ep1')), isEmpty);
-    expect(out, contains('ep102: not made, as s1 was not made'));
-    expect(runs, contains('end ep205'));
+    expect(out, contains('ep102_male: not made, as s1 was not made'));
+    expect(runs, contains('end ep205_male'));
     expect(runs, contains('balance s2'));
     expect(runs, isNot(contains('balance s1')));
     expect(isUnbalanced(game, 's1'), isFalse);

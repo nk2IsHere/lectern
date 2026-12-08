@@ -50,14 +50,21 @@ final class GameSlices {
   }) : slices = [
          for (final s in declarations.slices)
            if (scopes.contains(s.scope))
-             (season: s.season, name: s.name, args: sliceArguments(s)),
+             (
+               season: s.season,
+               name: declarations.playableOf(s),
+               args: sliceArguments(s),
+             ),
        ] {
     for (final s in declarations.slices) {
-      _byName[s.name] = (
-        slice: (season: s.season, name: s.name, args: sliceArguments(s)),
+      final own = declarations.playableOf(s);
+      _byName[own] = (
+        slice: (season: s.season, name: own, args: sliceArguments(s)),
         of: null,
+        base: s.variants.isEmpty ? null : s.name,
         option: null,
       );
+      _slices[s.name] = own;
       for (final (:overlay, :option) in declarations.optionOverlays(s)) {
         _byName[overlay] = (
           slice: (
@@ -65,25 +72,34 @@ final class GameSlices {
             name: overlay,
             args: sliceArguments(s, option),
           ),
-          of: s.name,
+          of: own,
+          base: s.name,
           option: option,
         );
       }
     }
     options.addAll([
-      for (final s in slices)
-        for (final (:overlay, option: _) in declarations.optionOverlays(
-          declarations.slice(s.name)!,
-        ))
-          _byName[overlay]!.slice,
+      for (final s in declarations.slices)
+        if (scopes.contains(s.scope))
+          for (final (:overlay, option: _) in declarations.optionOverlays(s))
+            _byName[overlay]!.slice,
     ]);
   }
+
+  /// The default option's overlay of each slice with options, by the
+  /// slice's name, such as `ep101_male` for `ep101`, and the overlay of
+  /// each slice without options by its own name.
+  final _slices = <String, String>{};
+
+  /// The overlay that [name] stands for: a slice's own overlay or its
+  /// default option's layer for the slice's name, else [name] itself.
+  String overlayNamed(String name) => _slices[name] ?? name;
 
   /// The declarations of the game's seasons and slices with the mods'.
   final Declarations declarations;
 
   /// The slices of the scopes in their order, each as its default
-  /// option's overlay.
+  /// option's layer, or its own overlay without options.
   final List<GameSlice> slices;
 
   /// The overlays of [slices] for the options that are not the default, in
@@ -91,21 +107,26 @@ final class GameSlices {
   final List<GameSlice> options = [];
 
   final _byName =
-      <String, ({GameSlice slice, String? of, DeclaredOption? option})>{};
+      <
+        String,
+        ({GameSlice slice, String? of, String? base, DeclaredOption? option})
+      >{};
 
   /// The declared seasons' ids in their order.
   List<String> get seasons => [for (final s in declarations.seasons) s.id];
 
-  /// The slice that the season [season] is made from.
-  String baseOf(String season) => declarations.season(season)!.base;
+  /// The overlay that the season [season] is made from, its base slice's
+  /// default layer.
+  String baseOf(String season) =>
+      overlayNamed(declarations.season(season)!.base);
 
   /// The slice or option's overlay [name] of any scope, or null when no
   /// declaration gives it.
   GameSlice? ofOverlay(String name) => _byName[name]?.slice;
 
-  /// The slice whose option's overlay [name] is, such as `ep101` for
-  /// `ep101_female`, or null for a slice's own overlay or an overlay that no
-  /// declaration gives.
+  /// The default overlay of the slice whose option's layer [name] is, such
+  /// as `ep101_male` for `ep101_female`, or null for a default overlay or an
+  /// overlay that no declaration gives.
   String? optionOf(String name) => _byName[name]?.of;
 
   /// The overlay whose textures the option's overlay [name] takes where they
@@ -118,7 +139,7 @@ final class GameSlices {
     final o = declarations
         .optionsOf(e!.option!.variant)
         .firstWhere((o) => o.option == reuses);
-    return o.overlayOf(of);
+    return o.overlayOf(e.base!);
   }
 
   /// The id of the option whose overlay [name] is, such as `female` for
