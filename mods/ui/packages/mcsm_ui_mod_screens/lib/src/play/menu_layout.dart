@@ -400,7 +400,14 @@ final class MenuLayout {
             UiSettingsLayout.sliderWidth,
             UiSliderBar.handle,
           );
-          out.add((barRect, hidden(bar)));
+          // S1's bar has no height in its extents. The cursor goes to the
+          // handle's height along the bar, where a press takes the handle.
+          var b = hidden(bar);
+          if (b.height <= 0 && r.handle != null) {
+            final h = hidden(r.handle!);
+            b = Rect.fromLTRB(b.left, h.top, b.right, h.bottom);
+          }
+          out.add((barRect, b));
         case GameMenuRow(kind: GameRowKind.slider):
           // The box steps the slider by its own clicks. The cursor goes to
           // the hidden row's label, left of its bar, which a click selects

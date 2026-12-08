@@ -30,6 +30,7 @@ final class GameMenuRow {
     this.left,
     this.right,
     this.bar,
+    this.handle,
   });
 
   final String id;
@@ -39,9 +40,9 @@ final class GameMenuRow {
   final bool selected, locked;
   final double amount;
 
-  /// The items of a toggle's arrows and of a slider's bar, for the pointer
-  /// map.
-  final String? left, right, bar;
+  /// The items of a toggle's arrows and of a slider's bar and handle, for
+  /// the pointer map.
+  final String? left, right, bar, handle;
 }
 
 /// The game's menu page that shows: its agent [prefix] (`ui_menuPause`,
@@ -183,10 +184,12 @@ List<GameMenuRow> _rows(UiScreenContext c, String prefix, double priority) {
   final rows = <(GameMenuRow, double)>[];
   for (final MapEntry(key: id, value: p) in parts.entries) {
     // The item that the game hit-tests and selects: S2's button, S1's
-    // toggle label (its row mesh) or S1's slider background.
+    // toggle label (its row mesh), S1's slider label, which its select
+    // chore marks [LOCAL S1 UI_ListSlider.lua, ui_listSlider_select], or
+    // the background.
     final hit = [
       p['button'],
-      if (_hasMesh(items, p['label'])) p['label'],
+      if (_hasMesh(items, p['label']) || p['handle'] != null) p['label'],
       p['background'],
     ].whereType<String>().where((n) => BoundAgent(c, n).hasBox).firstOrNull;
     if (hit == null) continue;
@@ -208,6 +211,10 @@ List<GameMenuRow> _rows(UiScreenContext c, String prefix, double priority) {
     }
     final v = BoundAgent(c, hit).n('uvV');
     final bar = p['background'] != hit ? p['background'] : null;
+    // A row shows its state in the list button's atlas rows: normal,
+    // selected, locked, locked and selected, a quarter of the texture
+    // apart. S1's slider label, a text, shows it in its text colour.
+    final byText = hit == p['label'] && !_hasMesh(items, hit);
     rows.add((
       GameMenuRow(
         id: id,
@@ -215,14 +222,15 @@ List<GameMenuRow> _rows(UiScreenContext c, String prefix, double priority) {
         label: shownLabel,
         value: shownValue,
         hit: hit,
-        // The list button's atlas rows: normal, selected, locked, locked
-        // and selected, a quarter of the texture apart.
-        selected: (v * 4).round() % 2 == 1,
-        locked: (v * 4).round() >= 2,
+        selected: byText
+            ? _selectedText(BoundAgent(c, hit).color)
+            : (v * 4).round() % 2 == 1,
+        locked: !byText && (v * 4).round() >= 2,
         amount: _amount(c, p['handle'], bar ?? hit),
         left: p['arrowLeft'],
         right: p['arrowRight'],
         bar: bar,
+        handle: p['handle'],
       ),
       BoundAgent(c, hit).at.dy,
     ));
@@ -230,6 +238,11 @@ List<GameMenuRow> _rows(UiScreenContext c, String prefix, double priority) {
   rows.sort((a, b) => a.$2.compareTo(b.$2));
   return [for (final (r, _) in rows) r];
 }
+
+/// Whether a label's text colour is the selected one, the yellow of S1's
+/// select chore (1, 1, 0.6) against the grey 0.87 of its deselect chore
+/// [LOCAL S1 ui_listSlider_select, ui_listSlider_deselect].
+bool _selectedText(Color c) => c.b < c.g - 0.15;
 
 bool _hasMesh(Map<String, UiItem> items, String? name) =>
     name != null && items[name]?.values['mesh'] is String;

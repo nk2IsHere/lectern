@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
 import 'package:mcsm_ui_mod_screens/src/play/menu_layout.dart';
+import 'package:mcsm_ui_mod_screens/src/play/menu_page.dart' show GameRowKind;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'shots.dart';
@@ -200,6 +201,48 @@ UiModel _settingsPage() {
   return m;
 }
 
+/// S1's Audio/Video page as the mirror gives it: a slider row without a
+/// button, its label a text, its bar without height in its extents and
+/// its handle at three quarters, the label in the select chore's yellow
+/// [LOCAL S1 UI_ListSlider.lua, ui_listSlider_select].
+UiModel _seasonOneSliders({bool selected = true}) {
+  final m = UiModel()..open('menu');
+  m.set('menu', 'scene', 'season', 's1');
+  _item(
+    m,
+    'ui_menuPause_header_header',
+    more: {'text': 'Paused'},
+    shown: false,
+  );
+  _item(
+    m,
+    'ui_menu_options_header_header',
+    shown: false,
+    more: {'text': 'Settings'},
+  );
+  _item(
+    m,
+    'ui_menuAV_header_header',
+    y: 4.5,
+    more: {'text': 'Audio/Video Settings'},
+  );
+  const p = 'ui_menuAV';
+  _item(
+    m,
+    '${p}_master_label',
+    y: 3,
+    w: 0.96,
+    h: 0.96,
+    more: {
+      'text': 'Master Volume : 10',
+      'textColor': (selected ? 0xFFFFFF99 : 0xFFDFDFDF).toDouble(),
+    },
+  );
+  _item(m, '${p}_master_background', y: 3, w: 5.12, h: 0);
+  _item(m, '${p}_master_handle', x: 1.155, y: 3, w: 0.5, h: 0.7);
+  return m;
+}
+
 /// The model of [m] in a new replica's screen context, posting to [post].
 UiScreenContext _context(UiModel m, [void Function(UiEvent)? post]) {
   final ui = UiReplica()..apply(m.takeDelta()!);
@@ -209,6 +252,25 @@ UiScreenContext _context(UiModel m, [void Function(UiEvent)? post]) {
 void main() {
   registerUiModScreens();
   setUp(MenuLayout.endSwitch);
+
+  test('S1\'s slider row is selected by its label\'s colour and its drawn '
+      'bar sends the cursor to the hidden bar at its handle\'s height', () {
+    final layout = MenuLayout.of(_context(_seasonOneSliders()))!;
+    final row = layout.page.rows.single;
+    expect(row.hit, 'ui_menuAV_master_label');
+    expect(row.kind, GameRowKind.slider);
+    expect(row.value, '10');
+    expect(row.selected, isTrue);
+    expect(row.amount, closeTo(0.75, 0.01));
+    final off = MenuLayout.of(_context(_seasonOneSliders(selected: false)))!;
+    expect(off.page.rows.single.selected, isFalse);
+    // The drawn bar's middle goes to the hidden bar's middle at the
+    // handle's height, inside the handle's rows of pixels.
+    final pairs = layout.pairs();
+    final (_, hidden) = pairs.first;
+    expect(hidden.height, greaterThan(0));
+    expect(hidden.center.dy, closeTo(1080 * (0.5 - 3 / _h), 1));
+  });
 
   test('the page, its tabs and rows come from the hidden menu', () {
     final ui = UiReplica()..apply(_audioPage().takeDelta()!);
