@@ -14,8 +14,8 @@ class SetupCommand extends Command<int> {
   final description = "The steps of the player's setup that read an install.";
 }
 
-/// `setup ui <install> --out=<dir> [--fonts=<name>,…] [--textures=<name>,…]`
-/// writes the fonts and textures of the setup's look from an install.
+/// `setup ui` writes the menu's files of an install: the fonts, the
+/// textures, the sounds and the records of its texts.
 class _SetupUiCommand extends Command<int> {
   _SetupUiCommand(this.out) {
     argParser
@@ -29,6 +29,12 @@ class _SetupUiCommand extends Command<int> {
       ..addFlag(
         'audio',
         help: "Also convert the sound banks of the install's main menu.",
+      )
+      ..addFlag(
+        'menu',
+        help:
+            "Also write the records that the main menu's texts, saves and "
+            'prefs are read from.',
       )
       ..addMultiOption(
         'textures',
@@ -48,12 +54,13 @@ class _SetupUiCommand extends Command<int> {
         argResults!['out'] as String? ??
         (throw UsageException('missing --out', usage));
     final textures = argResults!['textures'] as List<String>;
-    final missing = writeSetupUi(
+    final missing = await writeSetupUi(
       openInstall(this),
       dir,
       textures: textures,
       fonts: argResults!['fonts'] as List<String>,
       audio: argResults!['audio'] as bool,
+      menu: argResults!['menu'] as bool,
       log: out.writeln,
     );
     out.writeln(

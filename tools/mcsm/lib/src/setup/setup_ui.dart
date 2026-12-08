@@ -5,6 +5,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 
 import '../slice/episode_profile.dart';
+import '../slice/slice_job.dart' show writeMenuSlice;
 import '../util.dart';
 import 'setup_audio.dart';
 
@@ -12,22 +13,29 @@ import 'setup_audio.dart';
 /// makes a look of another form again.
 const setupTexturesForm = 'ktx2';
 
+/// The version of the menu's records that `ui.json` records as `menu`. A
+/// player makes a folder of another version again.
+const setupMenuVersion = 1;
+
 /// Writes the files of the setup's look from the main menu's boot of [inst]
 /// into [out]. They are each of its fonts of [fonts], or every font, as
 /// `fonts/<name>.json` with its pages as `textures/<name>_page<i>.ktx2`, the
 /// [textures] that the boot holds as `textures/<name>.ktx2`, with [audio]
-/// the sound banks of its menu under `audio/`, and `ui.json` with the season
-/// and the form of its textures ([setupTexturesForm]). The folder is made
-/// beside [out] and renamed into its place. Returns the textures that the
-/// boot lacks.
-List<String> writeSetupUi(
+/// the sound banks of its menu under `audio/`, with [menu] the records that a
+/// session reads the menu's texts, saves and prefs from ([writeMenuSlice]),
+/// and `ui.json` with the season, the form of its textures
+/// ([setupTexturesForm]) and with [menu] its version ([setupMenuVersion]).
+/// The folder is made beside [out] and renamed into its place. Returns the
+/// textures that the boot lacks.
+Future<List<String>> writeSetupUi(
   GameInstall inst,
   String out, {
   required List<String> textures,
   List<String> fonts = const [],
   bool audio = false,
+  bool menu = false,
   void Function(String line)? log,
-}) {
+}) async {
   final tmp = Directory('$out.making');
   if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   final reg = MetaTypeRegistry.of(inst.profile);
@@ -84,6 +92,14 @@ List<String> writeSetupUi(
       );
       log?.call('setup ui: ${banks.length} sound banks');
     }
+    if (menu) {
+      log?.call('progress: setup menu texts');
+      final r = await writeMenuSlice(inst.dir, tmp.path);
+      log?.call(
+        'setup ui: the menu\'s records, ${r.converted} files'
+        '${r.failed == 0 ? '' : ', ${r.failed} failed'}',
+      );
+    }
     write(
       'ui.json',
       utf8.encode(
@@ -91,6 +107,7 @@ List<String> writeSetupUi(
           'season': inst.profile.season,
           'from': inst.dir,
           'textures': setupTexturesForm,
+          if (menu) 'menu': setupMenuVersion,
         }),
       ),
     );

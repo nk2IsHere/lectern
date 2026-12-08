@@ -49,6 +49,7 @@ part 'slice_joint_cover.dart';
 part 'slice_lua_files.dart';
 part 'slice_manifest.dart';
 part 'slice_materials.dart';
+part 'slice_menu.dart';
 part 'slice_records.dart';
 part 'slice_rigs.dart';
 part 'slice_textures.dart';
@@ -131,6 +132,7 @@ class SliceRun {
     this.onlyShaders = false,
     this.onlyMaterials = false,
     this.onlyPreload = false,
+    this.onlyMenu,
     this.intoArchive = false,
     this.oracleShaders,
     int? threads,
@@ -203,6 +205,10 @@ class SliceRun {
   /// Only the preload packages' records (`--only=preload`), the walk and then
   /// the records of [_records] that the schedule's cook reads.
   final bool onlyPreload;
+
+  /// The folder that gets the menu's records alone ([writeMenuSlice]), or
+  /// null for a slice of the walk.
+  final String? onlyMenu;
 
   /// Whether the slice is written into its archive ([runSlice]).
   final bool intoArchive;
@@ -301,7 +307,7 @@ class SliceRun {
 
   Future<SliceResult> run() async {
     await _timed('mount', _mount);
-    await _timed('roots', _roots);
+    await _timed('roots', onlyMenu == null ? _roots : _menuRoots);
     pool = await WorkPool.start(
       SliceSetup(
         inst.profile,
@@ -320,6 +326,7 @@ class SliceRun {
       archive = OverlayWriter(dir, staged: sliceStaged, threads: threads);
     }
     try {
+      if (onlyMenu != null) return await _menu();
       final walkStart = _clock.elapsedMilliseconds;
       if (_times) {
         _cpuAt = procCpuMs();
