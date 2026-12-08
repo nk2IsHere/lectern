@@ -67,6 +67,7 @@ import '../run_trace.dart';
 import '../session/save_preview.dart' show SavePreviewShots;
 import '../session/session.dart';
 import 'frame_log.dart';
+import 'gap_stats.dart';
 
 part 'log_overlay.dart';
 part 'panel_dock.dart';
@@ -728,7 +729,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// Wall-clock gaps between ticks (ms): the UI isolate's frame times. A
   /// session without its record keeps none.
-  final _gaps = <double>[];
+  late final _gaps = GapStats();
 
   /// MCSM_FRAME_LOG's ticks and engine frame timings (frame_log.dart).
   final _frameLog = FrameLog.shared;

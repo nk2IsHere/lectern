@@ -15,13 +15,12 @@ extension _PlayerTick on _PlayerAppState {
         'audio consumed ${s.output?.consumed().toStringAsFixed(2) ?? '-'} s; '
         '${s.runtime.log.lines.where((l) => l['type'] == 'warning').length} warnings',
       );
-      if (_gaps.isNotEmpty) {
-        final g = [..._gaps]..sort();
-        String pct(double p) =>
-            g[((g.length - 1) * p).round()].toStringAsFixed(1);
+      if (_keeps && _gaps.count > 0) {
+        final g = _gaps;
+        String pct(double p) => g.percentile(p).toStringAsFixed(1);
         widget.log?.call(
-          'frame gaps: ${g.length} frames, median ${pct(0.5)} ms, p95 ${pct(0.95)} ms, '
-          'max ${g.last.toStringAsFixed(1)} ms, >40 ms: ${g.where((x) => x > 40).length}',
+          'frame gaps: ${g.count} frames, median ${pct(0.5)} ms, p95 ${pct(0.95)} ms, '
+          'max ${g.max.toStringAsFixed(1)} ms, >40 ms: ${g.over40}',
         );
       }
       if (_gc.enabled) {
