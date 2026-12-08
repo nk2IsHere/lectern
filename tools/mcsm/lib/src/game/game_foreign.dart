@@ -11,8 +11,8 @@ import 'game_metal.dart';
 import 'game_rebase.dart';
 import 'game_season_balance.dart' show markUnbalanced;
 
-/// The seasons that overlays sit on.
-const _seasons = ['s1', 's2'];
+/// The declared seasons, which overlays lie on.
+List<String> get _seasons => [for (final p in gameProfiles()) p.season];
 
 /// The season of the overlay [name] of [game], or null.
 String? seasonOfOverlay(String game, String name) =>

@@ -1,12 +1,63 @@
-// The base declarations against the slice list of the code they replace:
-// each slice must come out with the same arguments.
+// The base declarations' slices with the arguments of `mcsm slice`, which
+// must stay those that the tool made the game folder's overlays with.
 
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_tool/src/commands/game_command.dart' show gameSlices;
 import 'package:mcsm_tool/src/game/game_declared.dart';
-import 'package:mcsm_tool/src/game/game_migrate_work.dart' show femaleSlices;
 import 'package:mcsm_tool/src/game/game_update.dart' show GameSlice;
 import 'package:test/test.dart';
+
+const _treehouse = [
+  'logic', 'ui_overlay', 'ui_dialog', 'ui_inventory', 'ui_subtitle', //
+  'ui_reticle', 'ui_menuPause', 'ui_bgMusic_menuPause', 'ui_header',
+  'ui_headerBig', 'ui_listButton', 'ui_listButtonBig', 'ui_listSlider',
+  'ui_listSliderBig', 'ui_listToggle', 'ui_listToggleBig', 'ui_popup',
+  'ui_popupBig', 'ui_popupButton', 'ui_popupButtonBig', 'ui_tooltipDisplay',
+  'ui_notification', 'ui_struggle', 'ui_action',
+];
+
+const _treasureRoom = [
+  'logic', 'ui_overlay', 'ui_dialog', 'ui_inventory', 'ui_subtitle', //
+  'ui_reticle', 'ui_fryingPan', 'audio', 'ui_quicktimeEvent',
+  'ui_notification',
+];
+
+String _scenes(List<String> names) =>
+    '--add-scenes=${[for (final n in names) '$n.scene'].join(',')}';
+
+/// The tool's slice list before the declarations.
+final _before = <GameSlice>[
+  for (var e = 1; e <= 8; e++)
+    (
+      season: 's1',
+      name: 'ep10$e',
+      args: ['--episode=Minecraft10$e', '--views'],
+    ),
+  (
+    season: 's1',
+    name: 'adv_forestTreehouse',
+    args: [
+      'adv_forestTreehouse.scene',
+      '--episode=Minecraft101',
+      _scenes(_treehouse),
+      '--views',
+    ],
+  ),
+  for (var e = 1; e <= 5; e++)
+    (
+      season: 's2',
+      name: 'ep20$e',
+      args: ['--episode=Minecraft20$e', '--views'],
+    ),
+  (
+    season: 's2',
+    name: 'adv_orderHallTreasureRoom201',
+    args: [
+      'adv_orderHallTreasureRoom201.scene',
+      _scenes(_treasureRoom),
+      '--views',
+    ],
+  ),
+];
 
 void main() {
   final d = Declarations.read(root: mcsmRepo()!);
@@ -14,11 +65,38 @@ void main() {
     for (final s in slices) '${s.season} ${s.name} ${s.args.join(' ')}',
   ];
 
-  test('the slices and their arguments are those of gameSlices', () {
-    expect(lines(declaredSlices(d)), lines(gameSlices));
+  test('the slices and their arguments are those of the list before', () {
+    expect(lines(GameSlices(d).slices), lines(_before));
   });
 
-  test('the female Jesse\'s overlays are those of femaleSlices', () {
-    expect(lines(declaredOptionSlices(d)), lines(femaleSlices(gameSlices)));
+  test("each episode's female Jesse is its slice with --jesse=female", () {
+    expect(lines(GameSlices(d).options), [
+      for (final s in _before)
+        if (s.args.first.startsWith('--episode='))
+          '${s.season} ${s.name}_female ${[...s.args, '--jesse=female'].join(' ')}',
+    ]);
+  });
+
+  test('a release makes the play slices, a checkout every one', () {
+    final play = GameSlices(d, purposes: defaultPurposes(release: true));
+    expect(
+      play.slices.map((s) => s.name),
+      isNot(contains('adv_forestTreehouse')),
+    );
+    expect(play.slices, hasLength(13));
+    expect(GameSlices(d).slices, hasLength(15));
+    expect(purposesOf('check', release: true), {SlicePurpose.check});
+    expect(purposesOf(null, release: false), SlicePurpose.values.toSet());
+  });
+
+  test('an overlay of any purpose leads to its slice', () {
+    final play = GameSlices(d, purposes: {SlicePurpose.play});
+    expect(play.ofOverlay('adv_orderHallTreasureRoom201')?.season, 's2');
+    expect(play.ofOverlay('ep203_female')?.args.last, '--jesse=female');
+    expect(play.optionOf('ep203_female'), 'ep203');
+    expect(play.optionOf('ep203'), isNull);
+    expect(play.reusedBy('ep203_female'), 'ep203');
+    expect(play.ofOverlay('ep209'), isNull);
+    expect(play.baseOf('s2'), 'ep201');
   });
 }

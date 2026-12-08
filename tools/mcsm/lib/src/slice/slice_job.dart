@@ -10,6 +10,7 @@ import 'package:mcsm_paths/mcsm_paths.dart'
     show
         GameFile,
         OverlayWriter,
+        gameDeclarations,
         gameFormat,
         listSlashed,
         mcsmPath,
@@ -674,7 +675,7 @@ class SliceRun {
     }.toList()..sort();
     final sliceName = ep == null
         ? _stem(main)
-        : episodeSliceName(episode!, female: jesse == JesseVoice.female);
+        : episodeSliceName(episode!, jesse: jesse.name);
     final dir = '$outRoot/slices/${safeFileName(sliceName)}';
     this.luaCallbacks = luaCallbacks;
     this.meshFamilies = meshFamilies;

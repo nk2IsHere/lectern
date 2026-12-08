@@ -4,8 +4,8 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/commands/game_command.dart';
 import 'package:mcsm_tool/src/commands/game_update_command.dart';
+import 'package:mcsm_tool/src/game/game_declared.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
-import 'package:mcsm_tool/src/game/game_migrate_work.dart';
 import 'package:mcsm_tool/src/game/game_season_balance.dart';
 import 'package:mcsm_tool/src/game/game_update.dart';
 import 'package:test/test.dart';
@@ -13,6 +13,8 @@ import 'package:test/test.dart';
 /// `mcsm game update` over a synthetic game folder of S1 and a checkout
 /// whose slicer changed after the episodes' last step: a reminder, not a
 /// remake.
+final _declared = GameSlices(gameDeclarations());
+
 void main() {
   late Directory tmp;
   late String repo, game, installs;
@@ -77,8 +79,8 @@ void main() {
       made,
     );
     for (final s in [
-      ...gameSlices,
-      ...femaleSlices(gameSlices),
+      ..._declared.slices,
+      ..._declared.options,
     ].where((s) => s.season == 's1')) {
       if (skip.contains(s.name)) continue;
       write(

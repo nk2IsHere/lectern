@@ -48,7 +48,7 @@ void main() {
   void folder() {
     meta('s2', 'format: $gameFormat\ncontents: "c0"\n');
     episode('ep201', 1, 'format: $gameFormat\n$made');
-    episode('ep202', 2, 'format: ${gameFormat - 1}\n');
+    episode('ep202', 2, 'format: ${readsFrom - 1}\n');
     episode('ep203', 3, 'format: $gameFormat\nmigrating: ${gameFormat + 1}\n');
     episode('ep204', 4, 'format: ${gameFormat + 2}\n');
     episode(

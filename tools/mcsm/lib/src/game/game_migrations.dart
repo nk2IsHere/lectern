@@ -152,6 +152,18 @@ const migrations = [
         'asset lists, cooked scene records and preload schedules follow. The '
         'UI reads its textures and font pages from the KTX2 files.',
   ),
+  Migration(
+    from: 4,
+    to: 5,
+    kind: MigrationKind.mark,
+    breaks: false,
+    why:
+        "An overlay's `metadata.yml` loses `slice:`, the arguments of `mcsm "
+        "slice` that made it. The tools find an overlay's slice by its name "
+        'in the declarations of the base game and the mods (`slices.yml`, '
+        '`variants.yml`), and the manifest keeps the arguments as the record '
+        "of the slice's making. No game file changes.",
+  ),
 ];
 
 /// The oldest format whose players read the overlays of [format]: the `to`

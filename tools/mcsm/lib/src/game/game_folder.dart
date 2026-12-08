@@ -149,7 +149,6 @@ Future<Map<String, (int, int)>> buildGameFolder(
           '${e.name}: an episode of $season.',
           dependencies: [season],
           provenance: provenance[e.name] ?? stepsOfResliceRecord(e.dir),
-          slice: manifest.arguments,
           format: format,
           compatible: compatibleWith(format),
         ),

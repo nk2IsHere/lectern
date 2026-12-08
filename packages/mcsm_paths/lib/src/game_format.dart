@@ -5,7 +5,13 @@ import 'slice_files.dart';
 /// each overlay of the game folder records as `format:` in its
 /// `metadata.yml`. A change of their output raises it by one, with a
 /// migration of the tools' registry from the format before.
-const gameFormat = 4;
+const gameFormat = 5;
+
+/// The oldest format whose overlays a reader of [gameFormat] reads as they
+/// are: the steps after it change no file that a reader reads, as a mark
+/// that only rewrites `metadata.yml`. `mcsm game update` still brings such
+/// an overlay to [gameFormat].
+const readsFrom = 4;
 
 /// The first format whose overlays record the content of the overlays
 /// beneath them (`base:` and `contents:`).
@@ -79,11 +85,14 @@ final busyOverlays = <String>{};
 
 /// The fit of the overlay whose `metadata.yml` is [meta] for a reader of
 /// the format [reads]. An overlay of a newer format is readable while its
-/// `compatible:` is at most [reads].
-OverlayFit overlayFit(Map? meta, {int reads = gameFormat}) {
+/// `compatible:` is at most [reads]. An older one is readable from [from],
+/// [readsFrom] for a reader of [gameFormat].
+OverlayFit overlayFit(Map? meta, {int reads = gameFormat, int? from}) {
   if (migratingTo(meta) != null) return OverlayFit.migrating;
   final format = overlayFormat(meta);
-  if (format < reads) return OverlayFit.older;
+  if (format < (from ?? (reads == gameFormat ? readsFrom : reads))) {
+    return OverlayFit.older;
+  }
   if (format > reads && compatibleFormat(meta) > reads) {
     return OverlayFit.newer;
   }

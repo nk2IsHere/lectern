@@ -14,8 +14,9 @@ import 'setup_progress.dart' show ToolLines;
 import 'setup_texts.dart';
 
 /// The overlays of the game folder [game] that `mcsm game update` brings
-/// to this player. Those are an overlay of a format below its own or with a
-/// migration that did not finish ([overlayFit]), one made over other files
+/// to this player. Those are an overlay of a format below its own, which it
+/// may read as it is, or with a migration that did not finish
+/// ([overlayFit]), one made over other files
 /// of its season, as an episode copied from another computer
 /// ([madeOverBeneath]), and on a Mac with Apple's Metal compiler one without
 /// Metal libraries ([metalOf]).
@@ -26,7 +27,8 @@ List<String> overlaysToUpdate(String game) {
     final name = e.path.replaceAll(r'\', '/').split('/').last;
     final meta = SliceOverlays.metadataOf(e.path);
     if (meta == null || name.contains('.')) continue;
-    if (overlayFit(meta) case OverlayFit.older || OverlayFit.migrating) {
+    if (overlayFormat(meta) < gameFormat ||
+        overlayFit(meta) == OverlayFit.migrating) {
       out.add(name);
     } else if (!madeOverBeneath(game, name, meta) ||
         (metalOf(meta) == false && metalCompilerFound())) {

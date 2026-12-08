@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import '../game/game_declared.dart';
 import '../game/game_foreign.dart';
 import '../game/game_jobs.dart';
 import '../game/game_metadata.dart';
@@ -17,7 +18,7 @@ import '../game/game_remake.dart';
 import '../game/game_season_balance.dart';
 import '../game/game_update.dart';
 import '../game/install_lookup.dart';
-import 'game_command.dart' show gameSlices, seasonInstalls;
+import 'game_command.dart' show addInstallOptions, seasonIds, seasonInstalls;
 import 'stdin_watch.dart';
 
 /// `update [--check] [--season=…] [--slice=…]`: the game folder brought up
@@ -41,7 +42,8 @@ class GameUpdateCommand extends Command<int> {
             'Only migrate the overlays below the format and cook their '
             'stale records: no season or episode is made.',
       )
-      ..addOption('season', allowed: ['s1', 's2'])
+      ..addOption('season', allowed: seasonIds())
+      ..addOption('purpose', allowed: purposeOption, help: purposeHelp)
       ..addOption(
         'slice',
         help: 'Only these episodes, separated by commas (`ep101,ep102`).',
@@ -100,14 +102,6 @@ class GameUpdateCommand extends Command<int> {
       )
       ..addOption('out', help: 'The game folder (default: converted/game).')
       ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
-      ..addOption('s1', help: "Season One's install folder.")
-      ..addOption('s2', help: "Season Two's install folder.")
-      ..addOption(
-        'installs',
-        help:
-            r'A folder with the installs as s1/ and s2/, in place of '
-            r'$MCSM_INSTALLS.',
-      )
       ..addOption(
         'jobs',
         help:
@@ -115,6 +109,7 @@ class GameUpdateCommand extends Command<int> {
             'process of its own (default: one per processor but one, as '
             'many as the free memory holds). A season follows its episodes.',
       );
+    addInstallOptions(argParser);
   }
   final StringSink out;
   final Slicer runSlicer;
@@ -212,6 +207,15 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('game: $e');
       return 1;
     }
+    // The declared slices: those of the purposes to make, and every one to
+    // look up an overlay's.
+    final declared = GameSlices(
+      gameDeclarations(),
+      purposes: purposesOf(
+        argResults!['purpose'] as String?,
+        release: release != null,
+      ),
+    );
     // `--slice=ep101,ep102` limits the update to those slices.
     final only = (argResults!['slice'] as String?)?.split(',').toSet();
     final into = argResults!['into'] as String?;
@@ -225,7 +229,7 @@ class GameUpdateCommand extends Command<int> {
         switch (argResults!['season'] as String?) {
           final String season => {
             season,
-            for (final s in [...gameSlices, ...femaleSlices(gameSlices)])
+            for (final s in [...declared.slices, ...declared.options])
               if (s.season == season) s.name,
           },
           null => null,
@@ -236,18 +240,18 @@ class GameUpdateCommand extends Command<int> {
       }
     }
     final seasons = [
-      for (final season in ['s1', 's2'])
+      for (final season in declared.seasons)
         if ((argResults!['season'] == null ||
                 argResults!['season'] == season) &&
             installs.containsKey(season))
           season,
     ];
     final female = argResults!['female'] as bool
-        ? femaleSlices(gameSlices)
+        ? declared.options
         : const <GameSlice>[];
     // The slices a season is made from, without the female overlays.
     List<GameSlice> seasonSlices(String season) => [
-      for (final s in gameSlices)
+      for (final s in declared.slices)
         if (s.season == season && (only == null || only.contains(s.name))) s,
     ];
     // Each episode is followed by its female overlay, so an episode's two
@@ -256,7 +260,7 @@ class GameUpdateCommand extends Command<int> {
       for (final s in seasonSlices(season)) ...[
         s,
         for (final f in female)
-          if (f.name == '${s.name}_female') f,
+          if (declared.optionOf(f.name) == s.name) f,
       ],
       for (final f in female)
         if (f.season == season && only != null && only.contains(f.name)) f,
@@ -329,7 +333,11 @@ class GameUpdateCommand extends Command<int> {
       // A new season is made from its first episode, which makes it
       // playable, then takes its other episodes one by one.
       if (fresh.contains(season)) {
-        final first = seasonSlices(season).firstOrNull;
+        final first =
+            seasonSlices(
+              season,
+            ).where((s) => s.name == declared.baseOf(season)).firstOrNull ??
+            seasonSlices(season).firstOrNull;
         missing.addAll([
           for (final s in slicesOf(season))
             if (s != first) s,
@@ -433,7 +441,7 @@ class GameUpdateCommand extends Command<int> {
     // own season alone: the other season may have no folder yet while its
     // first episode is made, which the run would take as its own to make.
     final seasonOfSlice = {
-      for (final s in [...gameSlices, ...femaleSlices(gameSlices)])
+      for (final s in [...declared.slices, ...declared.options])
         s.name: s.season,
     };
     List<String> child(
@@ -581,10 +589,7 @@ class GameUpdateCommand extends Command<int> {
         failed++;
         continue;
       }
-      final s = [
-        ...gameSlices,
-        ...femaleSlices(gameSlices),
-      ].where((s) => s.name == n).firstOrNull;
+      final s = declared.ofOverlay(n);
       if (s == null) {
         out.writeln('$n: not an overlay that the tools make; as it was');
         failed++;
@@ -665,7 +670,7 @@ class GameUpdateCommand extends Command<int> {
         ToolWork(
           game: game,
           installs: installs,
-          slices: gameSlices,
+          sliceOf: declared.ofOverlay,
           runSlicer: runSlicer,
           out: out,
           progress: progress,
@@ -698,10 +703,8 @@ class GameUpdateCommand extends Command<int> {
         ? [
             if (pooled) ...fresh,
             for (final s in missing)
-              if (!s.name.endsWith('_female') ||
-                  !missingNames.contains(
-                    s.name.substring(0, s.name.length - '_female'.length),
-                  ))
+              if (declared.optionOf(s.name) case final of
+                  when of == null || !missingNames.contains(of))
                 s.name,
           ]
         : const <String>[];
@@ -713,7 +716,13 @@ class GameUpdateCommand extends Command<int> {
       // The overlays that each run makes, which the count of steps follows.
       final overlays = {
         for (final n in made)
-          n: fresh.contains(n) || !missingNames.contains('${n}_female') ? 1 : 2,
+          n: fresh.contains(n)
+              ? 1
+              : 1 +
+                    declared
+                        .optionsOf(n)
+                        .where((o) => missingNames.contains(o.name))
+                        .length,
       };
       final runsLeft = <String, int>{};
       for (final n in made) {
@@ -765,12 +774,11 @@ class GameUpdateCommand extends Command<int> {
     final oneByOne = made.length > 1 || pooled ? const <GameSlice>[] : missing;
     for (final (i, s) in oneByOne.indexed) {
       step++;
-      // The textures that its season's first episode and, for a female
-      // overlay, its episode made at this commit are taken as they are.
-      final first = gameSlices.firstWhere((x) => x.season == s.season).name;
-      final male = s.name.endsWith('_female')
-          ? s.name.substring(0, s.name.length - '_female'.length)
-          : null;
+      // The textures that its season's base slice and, for an option's
+      // overlay, the overlay that the option reuses made at this commit are
+      // taken as they are.
+      final first = declared.baseOf(s.season);
+      final male = declared.reusedBy(s.name);
       if (!await remakeEpisode(
         s,
         game: game,

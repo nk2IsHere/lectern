@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_migrate.dart';
-import 'package:mcsm_tool/src/game/game_migrate_work.dart';
 import 'package:mcsm_tool/src/game/game_migrations.dart';
 import 'package:mcsm_tool/src/game/game_update.dart';
 import 'package:mcsm_tool/src/slice/slice_records_fold.dart';
@@ -137,6 +136,30 @@ void main() {
       expect(compatibleWith(4), 4);
     },
   );
+
+  test("format 5's step is a mark that players of format 4 read past, and "
+      'its metadata write drops slice:', () {
+    for (final season in ['s1', 's2']) {
+      expect(planText(planFor('ep', 4, season)!), 'mark');
+    }
+    expect(compatibleWith(5), 4);
+    // The players of this format read the overlays of format 4 as they are.
+    expect(overlayFit(const {'format': 4}), OverlayFit.readable);
+    expect(overlayFit(const {'format': 3}), OverlayFit.older);
+    final dir = Directory.systemTemp.createTempSync('mark5');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/metadata.yml').writeAsStringSync(
+      '# ep101: an episode of s1.\n'
+      'dependencies: [s1]\n'
+      'slice: ["--episode=Minecraft101","--views"]\n'
+      'format: 4\ncompatible: 4\n',
+    );
+    writeMigrationState(dir.path, format: 5);
+    final meta = overlayMetadata(dir.path)!;
+    expect(meta.containsKey('slice'), isFalse);
+    expect((meta['format'], meta['compatible']), (5, 4));
+    expect(SliceOverlays.dependenciesOf(meta), ['s1']);
+  });
 
   test("the registry's cook version is prismarine's", () {
     expect(
@@ -444,32 +467,5 @@ void main() {
   test("the game folder's manifest leaves the slicer's format out", () {
     final t = trimManifest({'season': 's1', 'format': 1, 'converter': 'x'});
     expect(t.manifest, {'season': 's1'});
-  });
-
-  test("a female overlay takes its episode's slice with the other Jesse", () {
-    const slices = [
-      (season: 's1', name: 'ep101', args: ['--episode=Minecraft101']),
-    ];
-    expect(sliceOfOverlay('ep101', slices)!.args, ['--episode=Minecraft101']);
-    final f = sliceOfOverlay('ep101_female', slices)!;
-    expect((f.season, f.name), ('s1', 'ep101_female'));
-    expect(f.args, ['--episode=Minecraft101', '--jesse=female']);
-    expect(sliceOfOverlay('ep109', slices), isNull);
-  });
-
-  test("each whole episode has a female overlay, a scene's slice none", () {
-    const slices = [
-      (season: 's1', name: 'ep101', args: ['--episode=Minecraft101']),
-      (
-        season: 's1',
-        name: 'adv_forestTreehouse',
-        args: ['adv_forestTreehouse.scene', '--episode=Minecraft101'],
-      ),
-      (season: 's2', name: 'ep201', args: ['--episode=Minecraft201']),
-    ];
-    expect(
-      [for (final s in femaleSlices(slices)) s.name],
-      ['ep101_female', 'ep201_female'],
-    );
   });
 }

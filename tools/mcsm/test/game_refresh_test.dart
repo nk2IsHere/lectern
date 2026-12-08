@@ -7,6 +7,7 @@ import 'package:mcsm_tool/src/game/game_migrate.dart';
 import 'package:mcsm_tool/src/game/game_migrate_work.dart';
 import 'package:mcsm_tool/src/game/game_migrations.dart';
 import 'package:mcsm_tool/src/game/game_remake.dart';
+import 'package:mcsm_tool/src/game/game_update.dart' show GameSlice;
 import 'package:test/test.dart';
 
 /// A refresh of parts of an episode over a copy of only the folders that the
@@ -73,7 +74,7 @@ void main() {
       's1': '${tmp.path}/installs/s1',
       's2': '${tmp.path}/installs/s2',
     },
-    slices: const [],
+    sliceOf: _ep1,
     runSlicer: slicer(calls),
     out: StringBuffer(),
     progress: (_) {},
@@ -91,14 +92,9 @@ void main() {
     };
   }
 
-  test('the tools record the slicer\'s arguments of an episode', () async {
+  test("an episode's metadata keeps no slicer arguments", () async {
     final game = await folder('files');
-    final meta = overlayMetadata('$game/ep1');
-    expect(sliceArgumentsOf(meta), ['--episode=Mep1', '--views']);
-    expect(sliceOfOverlay('ep1', const [], meta: meta)!.args, [
-      '--episode=Mep1',
-      '--views',
-    ]);
+    expect(overlayMetadata('$game/ep1')!.containsKey('slice'), isFalse);
     // The game folder's manifest leaves them out.
     expect(
       sliceGameFile('$game/ep1', 'manifest.json')!.readAsString(),
@@ -143,7 +139,7 @@ void main() {
       }
       final meta = overlayMetadata(ep);
       expect(provenanceOf(meta).last.step, contains('refreshed textures'));
-      expect(sliceArgumentsOf(meta), ['--episode=Mep1', '--views']);
+      expect(meta!.containsKey('slice'), isFalse);
       expect(Directory('${tmp.path}/$form/staging/copy').listSync(), isEmpty);
     }
     expect(views['packed'], views['files']);
@@ -199,9 +195,7 @@ void main() {
         's1': '${tmp.path}/installs/s1',
         's2': '${tmp.path}/installs/s2',
       },
-      slices: const [
-        (season: 's1', name: 'ep1', args: ['--episode=Mep1', '--views']),
-      ],
+      sliceOf: _ep1,
       runSlicer: (args) async {
         calls.add(args);
         Directory(
@@ -242,7 +236,7 @@ void main() {
     final w = ToolWork(
       game: game,
       installs: const {},
-      slices: const [],
+      sliceOf: _ep1,
       runSlicer: (_) async => 0,
       out: out,
       progress: (_) {},
@@ -271,7 +265,7 @@ void main() {
     await ToolWork(
       game: game,
       installs: const {},
-      slices: const [],
+      sliceOf: _ep1,
       runSlicer: (_) async => 0,
       out: again,
       progress: (_) {},
@@ -281,3 +275,14 @@ void main() {
     expect(File('$season/s1.zip').lastModifiedSync(), stamp);
   });
 }
+
+/// The slices of the test's game folder: `ep1` and its female Jesse's.
+GameSlice? _ep1(String name) => switch (name) {
+  'ep1' => (season: 's1', name: 'ep1', args: ['--episode=Mep1', '--views']),
+  'ep1_female' => (
+    season: 's1',
+    name: 'ep1_female',
+    args: ['--episode=Mep1', '--views', '--jesse=female'],
+  ),
+  _ => null,
+};

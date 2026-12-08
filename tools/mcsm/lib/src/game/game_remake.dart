@@ -253,7 +253,6 @@ Future<void> mergeEpisode(
       dependencies: SliceOverlays.dependenciesOf(meta),
       provenance: [...provenanceOf(meta), step],
       hold: meta['hold'] as String?,
-      slice: manifest?.arguments ?? sliceArgumentsOf(meta),
       // A new slice records the format that made it. A refreshed copy of
       // the episode records none and keeps the episode's.
       format: manifest?.format ?? overlayFormat(meta),

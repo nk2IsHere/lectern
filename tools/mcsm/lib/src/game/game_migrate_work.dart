@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-import 'game_metadata.dart';
+import 'game_declared.dart' show GameSlices;
 import 'game_migrate.dart';
 import 'game_migrations.dart';
 import 'game_pack.dart';
@@ -14,44 +14,6 @@ import 'game_rewrite.dart' as game_rewrite;
 import 'game_season_balance.dart';
 import 'game_update.dart';
 
-/// The slice of the overlay [name] of the game folder with its season and
-/// the arguments of `mcsm slice`: those its `metadata.yml` [meta] records
-/// under `slice:`, else those of [slices]. A female overlay
-/// (`<episode>_female`) without them is its episode's with `--jesse=female`.
-/// Null for an overlay of neither.
-GameSlice? sliceOfOverlay(String name, List<GameSlice> slices, {Map? meta}) {
-  final season = SliceOverlays.dependenciesOf(
-    meta,
-  ).where((d) => d == 's1' || d == 's2').firstOrNull;
-  if ((season, sliceArgumentsOf(meta)) case (final s?, final args?)) {
-    return (season: s, name: name, args: args);
-  }
-  for (final s in slices) {
-    if (s.name == name) return s;
-  }
-  const female = '_female';
-  if (!name.endsWith(female)) return null;
-  final base = sliceOfOverlay(
-    name.substring(0, name.length - female.length),
-    slices,
-  );
-  if (base == null) return null;
-  return (
-    season: base.season,
-    name: name,
-    args: [...base.args, '--jesse=female'],
-  );
-}
-
-/// The female Jesse's overlays of the whole episodes of [slices]
-/// (`ep101_female` beside `ep101`), not of a scene's slice such as the
-/// treehouse's.
-List<GameSlice> femaleSlices(List<GameSlice> slices) => [
-  for (final s in slices)
-    if (s.args.isNotEmpty && s.args.first.startsWith('--episode='))
-      sliceOfOverlay('${s.name}_female', slices)!,
-];
-
 /// [MigrationWork] with `mcsm slice` and `mcsm cook` through [runSlicer] on
 /// the game folder [game], the installs in [installs] and staging in
 /// [staging].
@@ -59,7 +21,7 @@ final class ToolWork implements MigrationWork {
   ToolWork({
     required this.game,
     required this.installs,
-    required this.slices,
+    required this.sliceOf,
     required this.runSlicer,
     required this.out,
     required this.progress,
@@ -71,19 +33,22 @@ final class ToolWork implements MigrationWork {
 
   /// Each season's install by its season (`s1`, `s2`).
   final Map<String, String> installs;
-  final List<GameSlice> slices;
+
+  /// The slice of an overlay of the game folder with the arguments of
+  /// `mcsm slice`, from the declarations ([GameSlices.ofOverlay]).
+  final GameSlice? Function(String overlay) sliceOf;
   final Slicer runSlicer;
   final StringSink out;
   final void Function(String) progress;
   final String? commit;
 
   GameSlice? _slice(String name) {
-    final s = sliceOfOverlay(
-      name,
-      slices,
-      meta: overlayMetadata('$game/$name'),
-    );
-    if (s == null) out.writeln('$name: no slice arguments known for it');
+    final s = sliceOf(name);
+    if (s == null) {
+      out.writeln(
+        '$name: no declaration gives this overlay. It is left as it is.',
+      );
+    }
     return s;
   }
 

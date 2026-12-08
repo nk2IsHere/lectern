@@ -131,11 +131,25 @@ EpisodeScenes? episodeScenes(
   return EpisodeScenes(main ?? scenes.first, scenes, dialogs, chainScenes);
 }
 
-/// An episode slice's directory name: `ep<number>` from the set's trailing
-/// digits (Minecraft101 → ep101), else the set's name. A slice for the
-/// female Jesse has `_female` after it, the name of its overlay in the game
-/// folder (`ep101_female`).
-String episodeSliceName(String set, {bool female = false}) {
-  final m = RegExp(r'(\d+)$').firstMatch(set);
-  return '${m == null ? set : 'ep${m[1]}'}${female ? '_female' : ''}';
+/// An episode slice's directory name, the name of its overlay in the game
+/// folder: the declared episode slice of the set [set], such as `ep101` for
+/// `Minecraft101`, else the set's name, then for a [jesse] that is not the
+/// default the overlay of the option that makes it, such as `ep101_female`.
+String episodeSliceName(String set, {String jesse = 'male'}) {
+  final d = gameDeclarations();
+  final slice = d.slices
+      .where(
+        (s) => s.isEpisode && s.episode!.toLowerCase() == set.toLowerCase(),
+      )
+      .firstOrNull;
+  final name = slice?.name ?? set;
+  final option = d.options
+      .where(
+        (o) =>
+            !o.isDefault &&
+            o.jesse == jesse &&
+            (slice == null || slice.choices.contains(o.choice)),
+      )
+      .firstOrNull;
+  return option == null ? name : option.overlayOf(name);
 }

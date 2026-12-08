@@ -40,7 +40,8 @@ abstract interface class MigrationWork {
   Future<void> balance(String season);
 }
 
-const _seasons = ['s1', 's2'];
+/// The declared seasons in their order.
+List<String> get _seasons => [for (final p in gameProfiles()) p.season];
 
 /// The seasons and episodes of [game] in the order migrations run, each
 /// season after its episodes. An episode is an overlay with its
@@ -129,7 +130,6 @@ void writeMigrationState(
       dependencies: SliceOverlays.dependenciesOf(meta),
       provenance: [...provenanceOf(meta), ?step],
       hold: meta['hold'] as String?,
-      slice: sliceArgumentsOf(meta),
       format: format,
       compatible: compatible ?? compatibleOf(meta),
       migrating: migrating,

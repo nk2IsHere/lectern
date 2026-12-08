@@ -5,78 +5,43 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../game/game_balance.dart';
+import '../game/game_declared.dart';
 import '../game/game_folder.dart';
 import '../game/game_metadata.dart';
-import '../game/game_migrate_work.dart' show femaleSlices;
 import '../game/game_read_check.dart';
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
 import '../game/install_lookup.dart';
+import 'game_declarations_command.dart';
 import 'game_import_command.dart';
 import 'game_migrations_command.dart';
 import 'game_mods_command.dart';
 import 'game_pack_command.dart';
 import 'game_update_command.dart';
 
-/// The UI and logic scenes the treehouse slice adds (as its reslice records
-/// name them).
-const _treehouseUi = [
-  'logic', 'ui_overlay', 'ui_dialog', 'ui_inventory', 'ui_subtitle', //
-  'ui_reticle', 'ui_menuPause', 'ui_bgMusic_menuPause', 'ui_header',
-  'ui_headerBig', 'ui_listButton', 'ui_listButtonBig', 'ui_listSlider',
-  'ui_listSliderBig', 'ui_listToggle', 'ui_listToggleBig', 'ui_popup',
-  'ui_popupBig', 'ui_popupButton', 'ui_popupButtonBig', 'ui_tooltipDisplay',
-  'ui_notification', 'ui_struggle', 'ui_action',
-];
+/// The declared slices of the game folder: every purpose's, for the
+/// commands that make or compare the slices a checkout has.
+GameSlices declaredSlices() => GameSlices(gameDeclarations());
 
-/// The same for the treasure room.
-const _treasureRoomUi = [
-  'logic', 'ui_overlay', 'ui_dialog', 'ui_inventory', 'ui_subtitle', //
-  'ui_reticle', 'ui_fryingPan', 'audio', 'ui_quicktimeEvent',
-  'ui_notification',
-];
+/// The ids of the declared seasons, the values of a `--season` option.
+List<String> seasonIds() => [for (final p in gameProfiles()) p.season];
 
-String _scenes(List<String> names) =>
-    '--add-scenes=${[for (final n in names) '$n.scene'].join(',')}';
-
-/// Every slice of the game tree: the eight episodes and five of the two
-/// seasons, and the two scene slices the checks use.
-final List<GameSlice> gameSlices = [
-  for (var e = 1; e <= 8; e++)
-    (
-      season: 's1',
-      name: 'ep10$e',
-      args: ['--episode=Minecraft10$e', '--views'],
-    ),
-  (
-    season: 's1',
-    name: 'adv_forestTreehouse',
-    args: [
-      'adv_forestTreehouse.scene',
-      '--episode=Minecraft101',
-      _scenes(_treehouseUi),
-      '--views',
-    ],
-  ),
-  for (var e = 1; e <= 5; e++)
-    (
-      season: 's2',
-      name: 'ep20$e',
-      args: ['--episode=Minecraft20$e', '--views'],
-    ),
-  (
-    season: 's2',
-    name: 'adv_orderHallTreasureRoom201',
-    args: [
-      'adv_orderHallTreasureRoom201.scene',
-      _scenes(_treasureRoomUi),
-      '--views',
-    ],
-  ),
-];
+/// Adds to [parser] an option of each declared season's install folder,
+/// such as `--s1`, and `--installs`.
+void addInstallOptions(ArgParser parser) {
+  for (final p in gameProfiles()) {
+    parser.addOption(p.season, help: "${p.label}'s install folder.");
+  }
+  parser.addOption(
+    'installs',
+    help:
+        'A folder with the installs in folders of the season ids, such as '
+        r's1/, in place of $MCSM_INSTALLS.',
+  );
+}
 
 /// `mcsm game <command>` (build, check, remake, copy, take, tidy, balance,
-/// update, mods, pack, unpack, mark, migrations, import): the one game folder
+/// update, mods, pack, unpack, mark, migrations, import, declarations): the one game folder
 /// (`converted/game/`, its seasons, episodes and mods side by side as
 /// overlays; the one-game-folder spec in docs/superpowers/specs).
 class GameCommand extends Command<int> {
@@ -95,6 +60,7 @@ class GameCommand extends Command<int> {
     addSubcommand(GameMarkCommand(out));
     addSubcommand(GameMigrationsCommand(out));
     addSubcommand(GameImportCommand(out));
+    addSubcommand(GameDeclarationsCommand(out));
   }
   @override
   final name = 'game';
@@ -109,7 +75,7 @@ class GameCommand extends Command<int> {
 class _Build extends Command<int> {
   _Build(this.out) {
     argParser
-      ..addOption('season', allowed: ['s1', 's2'])
+      ..addOption('season', allowed: seasonIds())
       ..addOption('out', help: 'The game folder (default: converted/game).');
   }
   final StringSink out;
@@ -122,7 +88,7 @@ class _Build extends Command<int> {
   Future<int> run() async {
     final game = (argResults!['out'] as String?) ?? gameDir();
     final only = argResults!['season'] as String?;
-    for (final season in ['s1', 's2']) {
+    for (final season in seasonIds()) {
       if (only != null && season != only) continue;
       if (Directory('$game/$season').existsSync()) {
         out.writeln('$game/$season exists; remove it first');
@@ -139,7 +105,7 @@ class _Build extends Command<int> {
 class _CheckFolder extends Command<int> {
   _CheckFolder(this.out) {
     argParser
-      ..addOption('season', allowed: ['s1', 's2'])
+      ..addOption('season', allowed: seasonIds())
       ..addOption('slice', help: 'Only this slice.')
       ..addOption('out', help: 'The game folder (default: converted/game).')
       ..addFlag(
@@ -186,21 +152,26 @@ class _CheckFolder extends Command<int> {
   }
 }
 
-/// The slices of [season] (both when null) in their old place, one folder
-/// each (`converted/<season>/slices/<name>`), with an entry in [gameSlices]
-/// or the female Jesse's slice of one (`ep101_female`): what `build` makes
-/// the game folder from and `check` compares it with.
-List<GameSource> _liveSlices(String? season, {bool female = false}) => [
-  for (final s in gameSlices)
-    if (season == null || s.season == season)
-      for (final name in [s.name, if (female) '${s.name}_female'])
-        if (Directory('${convertedSlicesDir(s.season)}/$name').existsSync())
-          (
-            season: s.season,
-            name: name,
-            dir: '${convertedSlicesDir(s.season)}/$name',
-          ),
-];
+/// The slices of [season] (every season's when null) in their old place,
+/// one folder each (`converted/<season>/slices/<name>`), declared or the
+/// overlay of a declared slice's option ([female]): what `build` makes the
+/// game folder from and `check` compares it with.
+List<GameSource> _liveSlices(String? season, {bool female = false}) {
+  final declared = declaredSlices();
+  return [
+    for (final s in declared.slices)
+      if (season == null || s.season == season)
+        for (final x in [s, if (female) ...declared.optionsOf(s.name)])
+          if (Directory(
+            '${convertedSlicesDir(x.season)}/${x.name}',
+          ).existsSync())
+            (
+              season: x.season,
+              name: x.name,
+              dir: '${convertedSlicesDir(x.season)}/${x.name}',
+            ),
+  ];
+}
 
 /// `remake [--check] [--season=…] [--slice=…]`: remakes the game folder's
 /// stale episodes from the installs (the player-as-app spec in
@@ -220,7 +191,7 @@ class _Remake extends Command<int> {
             'Take a remake that changes files the episode has (else only one '
             'that adds to it).',
       )
-      ..addOption('season', allowed: ['s1', 's2'])
+      ..addOption('season', allowed: seasonIds())
       ..addOption('slice', help: 'Only this episode (`ep101`, …).')
       ..addOption(
         'into',
@@ -229,15 +200,11 @@ class _Remake extends Command<int> {
             'The form of a remade episode: archive packs it, folder writes '
             'files. By default it keeps its form.',
       )
-      ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
-      ..addOption('s1', help: "Season One's install folder.")
-      ..addOption('s2', help: "Season Two's install folder.")
       ..addOption(
-        'installs',
-        help:
-            r'A folder with the installs as s1/ and s2/, in place of '
-            r'$MCSM_INSTALLS.',
+        'repo',
+        help: 'The mcsm checkout (default: found from here).',
       );
+    addInstallOptions(argParser);
   }
   final StringSink out;
 
@@ -266,13 +233,13 @@ class _Remake extends Command<int> {
     final season = argResults!['season'] as String?;
     final only = argResults!['slice'] as String?;
     final todo = <GameSlice>[];
-    final female = femaleSlices(gameSlices);
-    for (final s in [...gameSlices, ...female]) {
+    final declared = declaredSlices();
+    for (final s in [...declared.slices, ...declared.options]) {
       if (season != null && s.season != season) continue;
       if (only != null && s.name != only) continue;
       if (!installs.containsKey(s.season)) continue;
-      // A missing female overlay is made by `mcsm game update`.
-      if (s.name.endsWith('_female') &&
+      // A missing overlay of an option is made by `mcsm game update`.
+      if (declared.optionOf(s.name) != null &&
           !Directory('${gameDir()}/${s.name}').existsSync()) {
         continue;
       }
@@ -500,7 +467,7 @@ List<String> _folders(Object? only) => [
 ];
 
 /// Each season's install for a `game` command by [findSeasonInstalls], its
-/// options `--s1`, `--s2` and `--installs` first and the setup's
+/// options of [addInstallOptions] first and the setup's
 /// `settings.json` of the data folder, with a line in [out] of the place
 /// each came from. Without a checkout [repo] (a release) the installs
 /// beside a checkout are not looked for.
@@ -514,8 +481,8 @@ Future<Map<String, String>> seasonInstalls(
     if (args['installs'] case final String i) 'MCSM_INSTALLS': i,
   };
   final found = await findSeasonInstalls(
-    const ['s1', 's2'],
-    flags: {'s1': args['s1'] as String?, 's2': args['s2'] as String?},
+    seasonIds(),
+    flags: {for (final id in seasonIds()) id: args[id] as String?},
     env: env,
     settings: mcsmPath('settings.json'),
     repo: repo,

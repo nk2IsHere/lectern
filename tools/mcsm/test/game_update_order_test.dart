@@ -4,11 +4,11 @@ library;
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
-import 'package:mcsm_paths/mcsm_paths.dart' show gameFormat;
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations, gameFormat;
 import 'package:mcsm_tool/src/commands/game_command.dart';
 import 'package:mcsm_tool/src/commands/game_update_command.dart';
+import 'package:mcsm_tool/src/game/game_declared.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
-import 'package:mcsm_tool/src/game/game_migrate_work.dart';
 import 'package:mcsm_tool/src/game/game_season_balance.dart';
 import 'package:mcsm_tool/src/game/game_update.dart' show cookedNames;
 import 'package:test/test.dart';
@@ -16,6 +16,8 @@ import 'package:test/test.dart';
 /// The runs of a first conversion of both seasons with several runs at
 /// once, through a stand-in for the runs of the tool: S2's first episode
 /// takes long, S1's runs are short.
+final _declared = GameSlices(gameDeclarations());
+
 void main() {
   late Directory tmp;
   late String game, installs, templates, log;
@@ -51,7 +53,7 @@ void main() {
       );
       write('$season.season', season, made);
     }
-    for (final s in [...gameSlices, ...femaleSlices(gameSlices)]) {
+    for (final s in [..._declared.slices, ..._declared.options]) {
       write('${s.name}.season', s.season, made);
       write(
         '${s.name}/metadata.yml',
@@ -147,12 +149,12 @@ echo "end \$run" >> \$log
     // The first episodes go first.
     expect(runs.take(2).toSet(), {'start s1 0', 'start s2 0'}, reason: out);
     final laterOne = [
-      for (final s in gameSlices)
+      for (final s in _declared.slices)
         if (s.season == 's1' && s.name != 'ep101') s.name,
       'ep101_female',
     ];
     final laterTwo = [
-      for (final s in gameSlices)
+      for (final s in _declared.slices)
         if (s.season == 's2' && s.name != 'ep201') s.name,
       'ep201_female',
     ];

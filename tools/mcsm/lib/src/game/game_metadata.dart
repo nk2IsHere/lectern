@@ -52,13 +52,6 @@ List<MadeStep> stepsOfResliceRecord(String slice) {
   ];
 }
 
-/// The arguments of `mcsm slice` after the install that a `metadata.yml`
-/// records under `slice:`, or null without them.
-List<String>? sliceArgumentsOf(Map? meta) => switch (meta?['slice']) {
-  final List l => [for (final a in l) '$a'],
-  _ => null,
-};
-
 /// The `compatible:` that a `metadata.yml` records, or null without one.
 int? compatibleOf(Map? meta) => switch (meta?['compatible']) {
   final int f => f,
@@ -66,8 +59,8 @@ int? compatibleOf(Map? meta) => switch (meta?['compatible']) {
 };
 
 /// The text of a `metadata.yml`: what the overlay is ([about], a comment),
-/// what it depends on ([dependencies], nearest first), the arguments of
-/// `mcsm slice` that make it ([slice]), the [format] of its files, the
+/// what it depends on ([dependencies], nearest first), the [format] of its
+/// files, the
 /// oldest format whose players read them ([compatible]), the format an
 /// unfinished migration takes it to ([migrating]), a season's wait for its
 /// balance ([unbalanced]), the content id of the files that its dependents
@@ -79,7 +72,6 @@ String metadataText(
   List<String> dependencies = const [],
   List<MadeStep> provenance = const [],
   String? hold,
-  List<String>? slice,
   int? format,
   int? compatible,
   int? migrating,
@@ -98,14 +90,6 @@ String metadataText(
     b
       ..writeln('# What it sits on, nearest first.')
       ..writeln('dependencies: [${dependencies.join(', ')}]');
-  }
-  if (slice != null) {
-    b
-      ..writeln(
-        '# The arguments of mcsm slice after the install that make it '
-        '(written by the tools).',
-      )
-      ..writeln('slice: ${jsonEncode(slice)}');
   }
   if (format != null) {
     b
@@ -370,7 +354,6 @@ void rewriteMetadata(
         dependencies: SliceOverlays.dependenciesOf(meta),
         provenance: provenanceOf(meta),
         hold: meta['hold'] as String?,
-        slice: sliceArgumentsOf(meta),
         format: meta.containsKey('format') ? overlayFormat(meta) : null,
         compatible: compatibleOf(meta),
         migrating: migratingTo(meta),
