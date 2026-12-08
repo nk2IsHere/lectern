@@ -107,7 +107,7 @@ void main() {
     File('${mod.path}/slices.yml').writeAsStringSync('''
 - name: ep301
   season: s3
-  purpose: play
+  scope: play
   episode: Story301
 ''');
     useDeclarations(

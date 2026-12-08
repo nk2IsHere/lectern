@@ -19,7 +19,7 @@ import 'game_mods_command.dart';
 import 'game_pack_command.dart';
 import 'game_update_command.dart';
 
-/// The declared slices of the game folder: every purpose's, for the
+/// The declared slices of the game folder: every scope's, for the
 /// commands that make or compare the slices a checkout has.
 GameSlices declaredSlices() => GameSlices(gameDeclarations());
 

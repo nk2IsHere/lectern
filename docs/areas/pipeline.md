@@ -585,7 +585,7 @@ season's install of the same places without the options and without the checks.
   `jesse`. A migration or a remake of an overlay that no declaration gives leaves it as it is. Format 5's mark removes
   the `slice:` that older tools wrote into `metadata.yml`; the players of format 5 read the overlays of format 4 as
   they are (`readsFrom`). `mcsm game update` makes the play slices from a release and the play and check slices from a
-  checkout, and `--purpose=play|check|all` sets it either way. `mcsm game declarations` prints the merged
+  checkout, and `--scope=play|check|all` sets it either way. `mcsm game declarations` prints the merged
   declarations.
 - A test pins prismarine's `cookVersion` to the registry's `formatCookVersion`: a pin that changes the cook's format
   needs a recook migration.

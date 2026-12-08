@@ -43,7 +43,7 @@ class GameUpdateCommand extends Command<int> {
             'stale records: no season or episode is made.',
       )
       ..addOption('season', allowed: seasonIds())
-      ..addOption('purpose', allowed: purposeOption, help: purposeHelp)
+      ..addOption('scope', allowed: scopeOption, help: scopeHelp)
       ..addOption(
         'slice',
         help: 'Only these episodes, separated by commas (`ep101,ep102`).',
@@ -208,12 +208,12 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('game: $e');
       return 1;
     }
-    // The declared slices: those of the purposes to make, and every one to
+    // The declared slices: those of the scopes to make, and every one to
     // look up an overlay's.
     final declared = GameSlices(
       gameDeclarations(),
-      purposes: purposesOf(
-        argResults!['purpose'] as String?,
+      scopes: scopesOf(
+        argResults!['scope'] as String?,
         release: release != null,
       ),
     );

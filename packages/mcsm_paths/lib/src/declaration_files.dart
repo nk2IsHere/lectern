@@ -75,13 +75,13 @@ const declarationSubjects = {
     'slices.yml',
     key: ['name'],
     fields: {
-      'name': _text, 'season': _text, 'purpose': _text, 'label': _text, //
+      'name': _text, 'season': _text, 'scope': _text, 'label': _text, //
       'episode': _text, 'scene': _text, 'with_scenes': _texts,
       'choices': _texts, 'start': _text, 'start_script': _text,
       'choice_logs': _texts,
       'replaces': _text, 'removed': _flag,
     },
-    required: {'name', 'season', 'purpose'},
+    required: {'name', 'season', 'scope'},
   ),
   'variants.yml': DeclarationSubject(
     'variants.yml',

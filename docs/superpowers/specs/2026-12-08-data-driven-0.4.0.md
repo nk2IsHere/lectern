@@ -123,13 +123,13 @@ season's number in the player's code, parsed from the id today (C5), becomes its
 ```yaml
 - name: ep101
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft101
   choices: [jesse]
 # ep102 to ep108, then the check slice
 - name: adv_forestTreehouse
   season: s1
-  purpose: check
+  scope: check
   label: Forest Treehouse
   scene: adv_forestTreehouse
   episode: Minecraft101
@@ -142,7 +142,7 @@ season's number in the player's code, parsed from the id today (C5), becomes its
 | --- | --- |
 | `name` | The overlay's folder in the game folder. Unique across the seasons, the slices and the options' overlays. Required. |
 | `season` | The season whose install the slice reads and whose overlay it lies on. Required. |
-| `purpose` | `play`: a release makes it and the episode select shows it. `check`: development and gate runs make it, the menus show it with Enable Developer Options alone. Required. |
+| `scope` | `play`: a release makes it and the episode select shows it. `check`: development and gate runs make it, the menus show it with Enable Developer Options alone. Required. |
 | `label` | The name in the menus of a slice that is not an episode. The episodes take their titles from the game's texts. |
 | `episode` | The episode set that the slice boots with. Alone it makes the whole episode. |
 | `scene` | The one scene that the slice is made from, without `.scene`. |
@@ -255,7 +255,7 @@ In each file, in that order:
 The reader refuses, with a message that gives the file, the record and the case: a `*.yml` file at a mod's root other
 than `metadata.yml` and the subjects above, a record without its key, a field the subject does not know, a value of
 the wrong form (a nested map, a list where a scalar belongs), and after the merge a missing required field, a slice
-of an unknown season, purpose or choice, a slice with neither `episode` nor `scene`, a season whose `base` is not one
+of an unknown season, scope or choice, a slice with neither `episode` nor `scene`, a season whose `base` is not one
 of its slices, a choice without exactly one default, an option without `overlay` that is not the default, a `reuses`
 of no option of its choice, `removed` or `replaces` of nothing, and two overlays of one name.
 
@@ -269,11 +269,11 @@ declaration files at a mod's root are not game files: the mod's layer does not r
 | --- | --- | --- |
 | Season tables | `GameProfile.s1`, `.s2`, `GameId`; `GameSeason.s1`, `.s2`; `SliceSeason.s1`, `.s2` | Built from the season records at start; `bySeason`, `byName` and `of` look up the declared seasons; each package's preset by `engine` |
 | Tool, game commands | `gameSlices`, `femaleSlices`, `['s1', 's2']`, `--s1`, `--s2` | The declared slices and options' overlays; `--season` takes the declared ids and each season gets an install option of its id |
-| Tool, purposes | Every slice in every run | From a release the play slices; from a checkout play and check; `--purpose=play|check|all` sets it either way |
+| Tool, scopes | Every slice in every run | From a release the play slices; from a checkout play and check; `--scope=play|check|all` sets it either way |
 | Tool, migrations and remakes | `slice:` of `metadata.yml`, else `gameSlices` | The overlay's name leads to its declaration: a slice or an option's overlay of one. An overlay without one is listed and left as it is |
 | Slicer | `SliceSeason`'s lists, `episodeSliceName`'s `_female` | The season's records; the name from the declaration |
 | Install detection | `GameProfile`'s exe and archive prefix, `minecraft*.app`, `s1/`, `s2/`, `MCSM_S1`, `MCSM_S2` | `exe`, `archives`, `mac_app`, the declared ids, `MCSM_<ID>` |
-| Catalog | `isEpisode` by the name's form, `male` by default, numbers from digits, labels from scene names | Purpose, number, label and option of the overlay's declaration; check slices and undeclared overlays shown with Enable Developer Options alone |
+| Catalog | `isEpisode` by the name's form, `male` by default, numbers from digits, labels from scene names | Scope, number, label and option of the overlay's declaration; check slices and undeclared overlays shown with Enable Developer Options alone |
 | Episode menu and More Options | "Season One", "with the female Jesse", "Female Jesse is not converted" | Season and option labels |
 | Settings, Game | One "Female Jesse" row | One row per optional option, with its label |
 | Setup | `episodeCountOf`, the season loops, `SetupSeasons`, the Ready checks, the Male and Female Jesse rows, `--no-female` | The declared seasons in their order, a row and a progress part per option, the options to make as the tool's `--options`, by default the default and the `made_by_default` ones |

@@ -78,19 +78,19 @@ void main() {
   });
 
   test('a release makes the play slices, a checkout every one', () {
-    final play = GameSlices(d, purposes: defaultPurposes(release: true));
+    final play = GameSlices(d, scopes: defaultScopes(release: true));
     expect(
       play.slices.map((s) => s.name),
       isNot(contains('adv_forestTreehouse')),
     );
     expect(play.slices, hasLength(13));
     expect(GameSlices(d).slices, hasLength(15));
-    expect(purposesOf('check', release: true), {SlicePurpose.check});
-    expect(purposesOf(null, release: false), SlicePurpose.values.toSet());
+    expect(scopesOf('check', release: true), {SliceScope.check});
+    expect(scopesOf(null, release: false), SliceScope.values.toSet());
   });
 
-  test('an overlay of any purpose leads to its slice', () {
-    final play = GameSlices(d, purposes: {SlicePurpose.play});
+  test('an overlay of any scope leads to its slice', () {
+    final play = GameSlices(d, scopes: {SliceScope.play});
     expect(play.ofOverlay('adv_orderHallTreasureRoom201')?.season, 's2');
     expect(play.ofOverlay('ep203_female')?.args.last, '--option=female');
     expect(play.optionOf('ep203_female'), 'ep203');

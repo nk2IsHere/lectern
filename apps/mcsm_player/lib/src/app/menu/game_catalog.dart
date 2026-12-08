@@ -76,15 +76,15 @@ final class CatalogEntry {
   ({DeclaredSlice slice, DeclaredOption? option})? get declared =>
       _declaredOf(name);
 
-  /// The purpose of the overlay's slice, or null for an overlay that no
+  /// The scope of the overlay's slice, or null for an overlay that no
   /// declaration gives.
-  SlicePurpose? get purpose => declared?.slice.purpose;
+  SliceScope? get scope => declared?.slice.scope;
 
   /// The menus show the play slices, and with Enable Developer Options
   /// [developer] the check slices and the overlays that no declaration
   /// gives, too.
   bool shownWith({required bool developer}) =>
-      developer || purpose == SlicePurpose.play;
+      developer || scope == SliceScope.play;
 
   /// The episode's number within its season, the place of its slice among
   /// the season's declared episodes. A scene slice takes the number of the

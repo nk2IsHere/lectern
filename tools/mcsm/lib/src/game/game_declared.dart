@@ -18,38 +18,38 @@ List<String> sliceArguments(DeclaredSlice slice, [DeclaredOption? option]) => [
   if (option != null && !option.isDefault) '--option=${option.option}',
 ];
 
-/// The purposes that the tool makes by default: the play slices from a
+/// The scopes that the tool makes by default: the play slices from a
 /// release, the play and check slices from a checkout.
-Set<SlicePurpose> defaultPurposes({required bool release}) =>
-    release ? {SlicePurpose.play} : SlicePurpose.values.toSet();
+Set<SliceScope> defaultScopes({required bool release}) =>
+    release ? {SliceScope.play} : SliceScope.values.toSet();
 
-/// The purposes of the option `--purpose` ([purposeOption]), or
-/// [defaultPurposes] without it.
-Set<SlicePurpose> purposesOf(String? option, {required bool release}) =>
+/// The scopes of the option `--scope` ([scopeOption]), or
+/// [defaultScopes] without it.
+Set<SliceScope> scopesOf(String? option, {required bool release}) =>
     switch (option) {
-      null => defaultPurposes(release: release),
-      'all' => SlicePurpose.values.toSet(),
-      final p => {SlicePurpose.values.byName(p)},
+      null => defaultScopes(release: release),
+      'all' => SliceScope.values.toSet(),
+      final p => {SliceScope.values.byName(p)},
     };
 
-/// The values of the option `--purpose`.
-const purposeOption = ['play', 'check', 'all'];
+/// The values of the option `--scope`.
+const scopeOption = ['play', 'check', 'all'];
 
-/// The help of the option `--purpose`.
-const purposeHelp =
+/// The help of the option `--scope`.
+const scopeHelp =
     'The slices to make: play, check or all. By default the play slices '
     'from a release and all from a checkout.';
 
 /// The slices of the game folder that the declarations [declarations] give,
-/// those of [purposes] to make and every one to look up, each with the
+/// those of [scopes] to make and every one to look up, each with the
 /// arguments of `mcsm slice`.
 final class GameSlices {
   GameSlices(
     this.declarations, {
-    Set<SlicePurpose> purposes = const {SlicePurpose.play, SlicePurpose.check},
+    Set<SliceScope> scopes = const {SliceScope.play, SliceScope.check},
   }) : slices = [
          for (final s in declarations.slices)
-           if (purposes.contains(s.purpose))
+           if (scopes.contains(s.scope))
              (season: s.season, name: s.name, args: sliceArguments(s)),
        ] {
     for (final s in declarations.slices) {
@@ -82,7 +82,7 @@ final class GameSlices {
   /// The declarations of the game's seasons and slices with the mods'.
   final Declarations declarations;
 
-  /// The slices of the purposes in their order, each as its default
+  /// The slices of the scopes in their order, each as its default
   /// option's overlay.
   final List<GameSlice> slices;
 
@@ -99,7 +99,7 @@ final class GameSlices {
   /// The slice that the season [season] is made from.
   String baseOf(String season) => declarations.season(season)!.base;
 
-  /// The slice or option's overlay [name] of any purpose, or null when no
+  /// The slice or option's overlay [name] of any scope, or null when no
   /// declaration gives it.
   GameSlice? ofOverlay(String name) => _byName[name]?.slice;
 

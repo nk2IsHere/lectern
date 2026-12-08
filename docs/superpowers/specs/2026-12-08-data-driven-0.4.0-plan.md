@@ -21,11 +21,11 @@ game update --check` on a clone of the live folder. Part 1 comes first. Parts 2 
    slicer reads.
 3. **The tool on the declarations.** `gameSlices` and `femaleSlices` go; build, check, remake, update and the
    migrations take the declared slices and options; `--season` and the install options from the ids;
-   `--purpose`; `episodeSliceName` from the declarations; the mark step that removes `slice:`; `mcsm game mods
+   `--scope`; `episodeSliceName` from the declarations; the mark step that removes `slice:`; `mcsm game mods
    --check` reads the declarations; the mod's layer does not read its declaration files. `game_update.dart`'s run
    order is agreed with the slice-first work first. Tests: update's plans over the base and over a mod with an extra
    slice and option; the mark step on both forms of an overlay.
-4. **The catalog and the menus.** Purpose, number, label and option of each overlay from the declarations; check
+4. **The catalog and the menus.** Scope, number, label and option of each overlay from the declarations; check
    slices and undeclared overlays behind Enable Developer Options; More Options' Jesse row and Settings, Game's
    option rows; the season labels; the session's start values and script from the slice. Tests: the catalog over a
    folder with both check overlays, with and without the developer options; the menus' screenshots at full size,

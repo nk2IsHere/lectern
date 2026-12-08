@@ -1,5 +1,5 @@
 // The catalog and the menus' words from the declarations of the base game:
-// purpose, number and label of each overlay, the seasons' labels and the
+// scope, number and label of each overlay, the seasons' labels and the
 // overlays that the menus show without Enable Developer Options.
 import 'dart:convert';
 import 'dart:io';
@@ -28,7 +28,7 @@ void main() {
     );
   }
 
-  test('purpose, number and label come from the declarations', () {
+  test('scope, number and label come from the declarations', () {
     File('${root.path}/s2/metadata.yml')
       ..createSync(recursive: true)
       ..writeAsStringSync('# s2.\nformat: $gameFormat\n');
@@ -44,11 +44,11 @@ void main() {
     final byName = {for (final e in list) e.name: e};
     final ep = byName['ep203']!, room = byName['adv_orderHallTreasureRoom201']!;
     final mine = byName['my_scene']!;
-    expect((ep.isEpisode, ep.number, ep.purpose), (true, 3, SlicePurpose.play));
-    expect((room.isEpisode, room.purpose), (false, SlicePurpose.check));
+    expect((ep.isEpisode, ep.number, ep.scope), (true, 3, SliceScope.play));
+    expect((room.isEpisode, room.scope), (false, SliceScope.check));
     expect(room.sceneWords, 'Order Hall Treasure Room');
     expect(room.number, 1);
-    expect((mine.purpose, mine.number, mine.sceneWords), (null, 2, 'My Scene'));
+    expect((mine.scope, mine.number, mine.sceneWords), (null, 2, 'My Scene'));
     expect(
       [for (final e in list) e.shownWith(developer: false)],
       [true, false, false],

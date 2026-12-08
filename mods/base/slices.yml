@@ -7,7 +7,7 @@
   season: s1
   # play: a release makes it and the episode select shows it. check: development and gate runs make it and the menus
   # show it with Enable Developer Options alone.
-  purpose: play
+  scope: play
   # The episode set that the slice boots with.
   episode: Minecraft101
   # The choices whose options apply to the slice.
@@ -17,48 +17,48 @@
   choice_logs: ['generatedLog101{A,B}.estore']
 - name: ep102
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft102
   choices: [jesse]
   choice_logs: ['generatedLog102{A,B}.estore']
 - name: ep103
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft103
   choices: [jesse]
   choice_logs: ['generatedLog103{A,B}.estore']
 - name: ep104
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft104
   choices: [jesse]
   choice_logs: ['generatedLog104{A,B}.estore']
 - name: ep105
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft105
   choices: [jesse]
   choice_logs: ['generatedLog105{A,B}.estore']
 - name: ep106
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft106
   choices: [jesse]
   choice_logs: ['generatedLog106{A,B}.estore']
 - name: ep107
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft107
   choices: [jesse]
   choice_logs: ['generatedLog107{A,B}.estore']
 - name: ep108
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft108
   choices: [jesse]
 - name: adv_forestTreehouse
   season: s1
-  purpose: check
+  scope: check
   # The name in the menus of a slice that is not an episode.
   label: Forest Treehouse
   # The one scene that the slice is made from.
@@ -95,37 +95,37 @@
   start_script: ForestTreehouse.lua
 - name: ep201
   season: s2
-  purpose: play
+  scope: play
   episode: Minecraft201
   choices: [jesse]
   # [SRC SaveLoad.lua]
   choice_logs: ['generatedLog201{A,B}.estore']
 - name: ep202
   season: s2
-  purpose: play
+  scope: play
   episode: Minecraft202
   choices: [jesse]
   choice_logs: ['generatedLog202{A,B}.estore']
 - name: ep203
   season: s2
-  purpose: play
+  scope: play
   episode: Minecraft203
   choices: [jesse]
   choice_logs: ['generatedLog203{A,B}.estore']
 - name: ep204
   season: s2
-  purpose: play
+  scope: play
   episode: Minecraft204
   choices: [jesse]
   choice_logs: ['generatedLog204{A,B}.estore']
 - name: ep205
   season: s2
-  purpose: play
+  scope: play
   episode: Minecraft205
   choices: [jesse]
 - name: adv_orderHallTreasureRoom201
   season: s2
-  purpose: check
+  scope: check
   label: Order Hall Treasure Room
   scene: adv_orderHallTreasureRoom201
   with_scenes:

@@ -34,8 +34,8 @@ void main() {
       );
       expect(d.episodesOf('s1'), hasLength(8));
       expect(d.episodesOf('s2'), hasLength(5));
-      expect(d.slice('adv_forestTreehouse')!.purpose, SlicePurpose.check);
-      expect(d.slice('ep203')!.purpose, SlicePurpose.play);
+      expect(d.slice('adv_forestTreehouse')!.scope, SliceScope.check);
+      expect(d.slice('ep203')!.scope, SliceScope.play);
     });
 
     test('the Jesse choice', () {
@@ -118,10 +118,10 @@ void main() {
 - name: ep108
   removed: true
 - name: adv_forestTreehouse
-  purpose: play
+  scope: play
 - name: tour
   season: s1
-  purpose: play
+  scope: play
   scene: adv_forestTreehouse
   choices: [jesse, voice]
 ''',
@@ -145,10 +145,7 @@ void main() {
       expect(d.slice('ep108'), isNull);
       expect(d.episodesOf('s1'), hasLength(7));
       final tree = d.slice('adv_forestTreehouse')!;
-      expect(
-        (tree.purpose, tree.label),
-        (SlicePurpose.play, 'Forest Treehouse'),
-      );
+      expect((tree.scope, tree.label), (SliceScope.play, 'Forest Treehouse'));
       expect(d.slices.last.name, 'tour');
       expect(
         [for (final o in d.optionOverlays(d.slices.last)) o.overlay],
@@ -162,7 +159,7 @@ void main() {
 - name: ep101_remade
   replaces: ep101
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft101
   with_scenes: [extra]
 ''',
@@ -190,7 +187,7 @@ void main() {
         'slices.yml': '''
 - name: ep301
   season: s3
-  purpose: play
+  scope: play
   episode: Story301
 ''',
       });
@@ -205,12 +202,12 @@ void main() {
         'slices.yml': '''
 - name: x
   season: s1
-  purpose: play
+  scope: play
   episode: Minecraft101
   args: [--views]
 - name: y
   season: s1
-  purpose: play
+  scope: play
   with_scenes: logic
 ''',
       });
@@ -227,10 +224,10 @@ void main() {
         'slices.yml': '''
 - name: a
   season: s9
-  purpose: show
+  scope: show
 - name: ep101_female
   season: s1
-  purpose: check
+  scope: check
   scene: x
 - name: nothing
   removed: true
@@ -240,7 +237,7 @@ void main() {
       final p = problems([base, m]).join('\n');
       expect(p, contains('removes name nothing'));
       expect(p, contains('the season s9'));
-      expect(p, contains('the purpose show'));
+      expect(p, contains('the scope show'));
       expect(p, contains('neither an episode nor a scene'));
       expect(p, contains('ep101_female of slice ep101_female is also'));
       expect(p, contains('the base ep101, which is not a slice of the season'));

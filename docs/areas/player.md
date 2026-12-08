@@ -599,7 +599,7 @@ its standard input.
 
 The main menu reads the game folder's seasons from the overlays' manifests (`game_catalog.dart`): each season's episodes
 in order, then the scenes sliced on their own (S1's treehouse, S2's treasure room). An overlay's season, its episode
-number, the label of a scene slice and its purpose come from the declarations of the base game and the mods
+number, the label of a scene slice and its scope come from the declarations of the base game and the mods
 ([design](../superpowers/specs/2026-12-08-data-driven-0.4.0.md)). The menus show the play slices, and the check slices
 and the overlays that no declaration gives only with Enable Developer Options. A scene slice with a declared start
 script boots into it after the values of its start in `starts.yml`. It does not play an overlay, or an

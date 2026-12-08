@@ -28,7 +28,7 @@ String seasonExe(int s) => _season(s).exe;
 /// The episode slices of season [s] that the setup makes, in their order.
 List<String> seasonEpisodes(int s) => [
   for (final e in _d.episodesOf(seasonIdOf(s)))
-    if (e.purpose == SlicePurpose.play) e.name,
+    if (e.scope == SliceScope.play) e.name,
 ];
 
 /// The episodes of season [s].
@@ -45,7 +45,7 @@ List<String> plannedEpisodes(List<int> seasons) => [
 List<DeclaredOption> setupOptions() {
   final choices = {
     for (final s in _d.slices)
-      if (s.isEpisode && s.purpose == SlicePurpose.play) ...s.choices,
+      if (s.isEpisode && s.scope == SliceScope.play) ...s.choices,
   };
   return [
     for (final o in _d.options)

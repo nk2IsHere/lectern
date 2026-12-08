@@ -70,15 +70,15 @@ final class DeclaredBuild {
   final String season, sha256, store, version;
 }
 
-/// The purpose of a slice: played, or made for the checks alone.
-enum SlicePurpose { play, check }
+/// The scope of a slice: played, or made for the checks alone.
+enum SliceScope { play, check }
 
 /// A slice of the game folder (`slices.yml`).
 final class DeclaredSlice {
   DeclaredSlice.of(Map<String, Object?> m)
     : name = m['name']! as String,
       season = m['season']! as String,
-      purposeText = m['purpose']! as String,
+      scopeText = m['scope']! as String,
       label = m['label'] as String?,
       episode = m['episode'] as String?,
       scene = m['scene'] as String?,
@@ -90,8 +90,8 @@ final class DeclaredSlice {
 
   final String name, season;
 
-  /// The purpose as declared, `play` or `check`.
-  final String purposeText;
+  /// The scope as declared, `play` or `check`.
+  final String scopeText;
   final String? label;
 
   /// The episode set it boots with and the one scene it is made from,
@@ -112,8 +112,8 @@ final class DeclaredSlice {
   /// for the episodes that a playthrough skipped.
   final List<String> choiceLogs;
 
-  SlicePurpose? get purpose =>
-      SlicePurpose.values.where((p) => p.name == purposeText).firstOrNull;
+  SliceScope? get scope =>
+      SliceScope.values.where((p) => p.name == scopeText).firstOrNull;
 
   /// A whole episode: an episode set and no scene of its own.
   bool get isEpisode => episode != null && scene == null;
@@ -258,12 +258,12 @@ void checkDeclarations(
         'file declares.',
       );
     }
-    if (s.purpose == null) {
+    if (s.scope == null) {
       bad(
         f,
         s.name,
-        'name ${s.name} has the purpose ${s.purposeText}. A '
-        'purpose is play or check.',
+        'name ${s.name} has the scope ${s.scopeText}. A '
+        'scope is play or check.',
       );
     }
     if (s.episode == null && s.scene == null) {
@@ -329,16 +329,28 @@ void checkDeclarations(
   for (final e in d.effects) {
     final key = '${e.choice}|${e.option}|${e.season}';
     if (!d.optionsOf(e.choice).any((o) => o.option == e.option)) {
-      bad('variants.yml', key, 'option ${e.option} of ${e.choice} in '
-          '${e.season} has no record without a season.');
+      bad(
+        'variants.yml',
+        key,
+        'option ${e.option} of ${e.choice} in '
+            '${e.season} has no record without a season.',
+      );
     }
     if (!seasons.contains(e.season)) {
-      bad('variants.yml', key, 'option ${e.option} of ${e.choice} is of the '
-          'season ${e.season}, which no file declares.');
+      bad(
+        'variants.yml',
+        key,
+        'option ${e.option} of ${e.choice} is of the '
+            'season ${e.season}, which no file declares.',
+      );
     }
     if (e.values.isNotEmpty && e.property == null) {
-      bad('variants.yml', key, 'option ${e.option} of ${e.choice} in '
-          '${e.season} has values and no property.');
+      bad(
+        'variants.yml',
+        key,
+        'option ${e.option} of ${e.choice} in '
+            '${e.season} has values and no property.',
+      );
     }
   }
   for (final c in choices) {
