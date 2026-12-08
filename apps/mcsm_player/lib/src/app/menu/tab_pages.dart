@@ -14,6 +14,7 @@ import 'debug_scenes.dart';
 import 'episode_pages.dart';
 import 'game_menu.dart';
 import 'jesse_choice.dart';
+import 'menu_look.dart';
 import 'save_delete.dart';
 
 UiSettingsPage _page(
@@ -132,8 +133,9 @@ List<UiSetting> _markRows(GameMenuState m, int season, List<MenuMark> marks) {
           '',
           _sharesNote,
         ].join('\n'),
-        // S1 has no art of its own per episode.
-        example: e == null || season == 1
+        // A season without display art has no art of its own per episode.
+        example:
+            e == null || !(MenuLook.ofSeason(season)?.displayCards ?? false)
             ? null
             : (_) => UiImage(
                 episodeBackdrop(e, artJesse(m, e.season)),
@@ -293,6 +295,7 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
 }
 
 /// What the About page's rows of `about_text` are, by line.
+// game-name: a note on a line of S2's own about_text
 const _aboutNotes = {1: 'The Telltale Tool version that Season Two reports.'};
 
 /// The player's description, the same in each place that shows one.

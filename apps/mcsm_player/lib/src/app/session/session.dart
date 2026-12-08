@@ -32,6 +32,7 @@ import '../../sim/sim_host.dart';
 import '../debug/fast_forward.dart';
 import '../developer_options.dart';
 import '../launch/args.dart';
+import '../menu/menu_look.dart' show MenuLook;
 import 'build_isolate.dart';
 import 'plan_maker.dart';
 import 'render_host.dart';
@@ -197,15 +198,20 @@ class Session {
 
   // alloc-cold: once per session.
   void _loadUiKit() {
-    final dir = seasonOverlayOf(view.slice.root, 's2');
+    final kit = MenuLook.kit.id;
+    final dir = seasonOverlayOf(view.slice.root, kit);
     if (dir == null) return;
-    // The images in S1's texts (a notification's mouse button) are S1's.
-    final s1 = seasonOverlayOf(view.slice.root, 's1');
+    // The images in the other seasons' texts, such as a notification's
+    // mouse button in S1's, are their own.
+    final others = [
+      for (final s in gameDeclarations().seasons)
+        if (s.id != kit) ?seasonOverlayOf(view.slice.root, s.id),
+    ];
     _uiKitLoad =
         UiAssets.load(
           dir,
           // The UI mod holds the pads' glyphs that S2 lacks.
-          fallbacks: [...SliceOverlays.of(dir).mods, ?s1],
+          fallbacks: [...SliceOverlays.of(dir).mods, ...others],
           textures: [
             ...UiSkin.textures,
             ...uiPadGlyphTextures,

@@ -284,14 +284,15 @@ class GameMenuState extends State<GameMenu> {
   void setJesse(int season, int choice) =>
       setState(() => _jesse[season] = choice);
 
-  /// The Season One playthrough whose choices a new game of S2's first
-  /// episode imports, its save slot, null for Start Now's premade save.
-  /// Until chosen, S1's current playthrough.
+  /// The followed season's playthrough whose choices a new game of the
+  /// following season's first episode imports, its save slot, null for
+  /// Start Now's premade save. Until chosen, that season's current
+  /// playthrough.
   String? get importSlot => _importChosen
       ? _importSlot
-      : (seasons[1]?.saves.isEmpty ?? true)
+      : (seasons[importedSeason]?.saves.isEmpty ?? true)
       ? null
-      : currentSlot(this, 1);
+      : currentSlot(this, importedSeason!);
   String? _importSlot;
   bool _importChosen = false;
 
@@ -414,7 +415,9 @@ class GameMenuState extends State<GameMenu> {
               if (k.slot != slot) k,
           ];
         }
-        if (season == 1 && _importSlot == slot) _importChosen = false;
+        if (season == importedSeason && _importSlot == slot) {
+          _importChosen = false;
+        }
       }
     });
     Future<void> run() async {

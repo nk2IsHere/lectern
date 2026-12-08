@@ -23,7 +23,9 @@ String? seasonStore(String? saves, String slice) {
   seedSeasonStore(
     own,
     from: saves!,
-    episodeSetPrefix: 'Minecraft${season[1]}0',
+    episodeSets: [
+      for (final e in gameDeclarations().episodesOf(season)) ?e.episode,
+    ],
   );
   return own;
 }
@@ -38,21 +40,20 @@ String? seasonStoreOf(String? saves, String season) {
 
 /// Makes the season's store [dir] from the shared store [from] once, when
 /// [dir] does not exist and [from]'s autosave names one of the season's
-/// episode sets ([episodeSetPrefix]): the save slots and event logs played
+/// episode sets ([episodeSets]): the save slots and event logs played
 /// before the stores were split go on in the season's own store. Its prefs
 /// come along without their DLC map, which held the other season's
 /// entries; the season's DLCStatus.lua makes its own again at the boot.
 void seedSeasonStore(
   String dir, {
   required String from,
-  required String episodeSetPrefix,
+  required List<String> episodeSets,
 }) {
   if (Directory(dir).existsSync()) return;
   final autosave = File('$from/bundles/_saveslot1_autosave.bundle.json');
-  if (!autosave.existsSync() ||
-      !autosave.readAsStringSync().contains(episodeSetPrefix)) {
-    return;
-  }
+  if (!autosave.existsSync()) return;
+  final text = autosave.readAsStringSync();
+  if (!episodeSets.any(text.contains)) return;
   for (final sub in ['bundles', 'estores']) {
     final src = Directory('$from/$sub');
     if (!src.existsSync()) continue;

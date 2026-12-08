@@ -193,21 +193,37 @@ int slotNumber(String slot) =>
 
 int bySlot(String a, String b) => slotNumber(a) - slotNumber(b);
 
-/// The `choices` of a new game of S2's first episode that imports Season
-/// One's playthrough [slot] of its store, `import:<n>:<store>`, as S2's
-/// save file creator imports a local save. Null without such a
-/// playthrough, for Start Now's premade save.
+/// The number of the season whose playthroughs a new game of [season]'s
+/// first episode continues, as the season's `follows` gives it, or null.
+int? followedSeason(int season) {
+  final d = gameDeclarations();
+  final n = d.seasonNumber(d.seasonAt(season)?.follows ?? '');
+  return n == 0 ? null : n;
+}
+
+/// The season that a later season follows, whose playthroughs the menu
+/// offers to a new game of that later season, or null.
+int? get importedSeason => [
+  for (var n = 1; n <= gameDeclarations().seasons.length; n++)
+    ?followedSeason(n),
+].firstOrNull;
+
+/// The `choices` of a new game of a following season's first episode that
+/// imports the playthrough [slot] of the followed season's store,
+/// `import:<n>:<store>`, as S2's save file creator imports a local save.
+/// Null without such a playthrough, for Start Now's premade save.
 String? importChoices(GameMenuState m, String? slot) {
-  final store = m.widget.stores[1];
+  final store = m.widget.stores[importedSeason];
   if (store == null || slot == null) return null;
   return 'import:${slotNumber(slot)}:$store';
 }
 
-/// S1's playthroughs a new game of S2 can take its choices from, those
-/// with a save, by slot.
-List<String> seasonOneSlots(GameMenuState m) =>
-    {for (final s in m.seasons[1]?.saves ?? const <MenuSave>[]) s.slot}.toList()
-      ..sort(bySlot);
+/// The followed season's playthroughs that a new game of the following
+/// season can take its choices from, those with a save, by slot.
+List<String> importSlots(GameMenuState m) => {
+  for (final s in m.seasons[importedSeason]?.saves ?? const <MenuSave>[])
+    s.slot,
+}.toList()..sort(bySlot);
 
 /// The save slot [slot] of [season] is a playthrough the store holds: it
 /// has saves or a Jesse of its own.
@@ -226,9 +242,10 @@ Map<String, Object?> newGameStart(
   CatalogEntry e,
   String slot,
 ) {
-  final importsSeasonOne =
-      e.season == 2 && e.number == 1 && m.widget.catalog.containsKey(1);
-  final import = importsSeasonOne ? importChoices(m, m.importSlot) : null;
+  final from = followedSeason(e.season);
+  final imports =
+      from != null && e.number == 1 && m.widget.catalog.containsKey(from);
+  final import = imports ? importChoices(m, m.importSlot) : null;
   return {
     'kind': 'episode',
     'slot': slot,
@@ -247,9 +264,10 @@ Map<String, Object?> newGameStart(
 const choiceModes = ['save', 'random', 'A', 'B'];
 const choiceLabels = ['Mine', 'Random', 'Set A', 'Set B'];
 
-/// The Season One playthroughs a new game of S2's first episode can import,
-/// then null for Start Now's premade save.
-List<String?> importOptions(GameMenuState m) => [...seasonOneSlots(m), null];
+/// The followed season's playthroughs that a new game of the following
+/// season's first episode can import, then null for Start Now's premade
+/// save.
+List<String?> importOptions(GameMenuState m) => [...importSlots(m), null];
 
 /// The episode select of every card in story order.
 MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
@@ -462,7 +480,8 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
         );
   final locked = problem != null;
   String playthrough(String slot) => 'Playthrough ${slotNumber(slot)}';
-  final imports = e.season == 2 && e.number == 1 ? seasonOneSlots(m) : null;
+  final followed = followedSeason(e.season);
+  final imports = followed != null && e.number == 1 ? importSlots(m) : null;
   return (
     page: UiMenuPage(
       id: id,
@@ -526,7 +545,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
         if (imports != null)
           UiMenuButton(
             'import',
-            'Season One Choices: ${switch (m.importSlot) {
+            '${seasonTitle(followed ?? 0)} Choices: ${switch (m.importSlot) {
               final s? => playthrough(s),
               null => 'Start Now',
             }}',

@@ -152,7 +152,8 @@ final class ImportProgress implements ToolLines {
   String? stopped;
 
   @override
-  String get first => plan.overlays.firstOrNull?.name ?? 'ep101';
+  String get first =>
+      plan.overlays.firstOrNull?.name ?? gameDeclarations().seasons.first.base;
 
   static final _started = RegExp(r'^progress: import \d+/\d+ (\S+)$');
   static final _step = RegExp(

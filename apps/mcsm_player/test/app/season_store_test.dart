@@ -37,7 +37,11 @@ void main() {
         },
       }),
     );
-    seedSeasonStore(to, from: from, episodeSetPrefix: 'Minecraft20');
+    seedSeasonStore(
+      to,
+      from: from,
+      episodeSets: const ['Minecraft201', 'Minecraft202'],
+    );
     expect(
       File('$to/bundles/_saveslot1_autosave.bundle.json').existsSync(),
       isTrue,
@@ -52,7 +56,11 @@ void main() {
     expect(keys, ['0011223344556677']);
     // Once: an existing store is left alone.
     File('$to/store.json').writeAsStringSync('mine');
-    seedSeasonStore(to, from: from, episodeSetPrefix: 'Minecraft20');
+    seedSeasonStore(
+      to,
+      from: from,
+      episodeSets: const ['Minecraft201', 'Minecraft202'],
+    );
     expect(File('$to/store.json').readAsStringSync(), 'mine');
   });
 
@@ -62,7 +70,11 @@ void main() {
     File(
       '$from/bundles/_saveslot1_autosave.bundle.json',
     ).writeAsStringSync('{"set": "Minecraft104"}');
-    seedSeasonStore(to, from: from, episodeSetPrefix: 'Minecraft20');
+    seedSeasonStore(
+      to,
+      from: from,
+      episodeSets: const ['Minecraft201', 'Minecraft202'],
+    );
     expect(Directory(to).existsSync(), isFalse);
   });
 }

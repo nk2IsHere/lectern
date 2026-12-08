@@ -192,7 +192,11 @@ class _Remake extends Command<int> {
             'that adds to it).',
       )
       ..addOption('season', allowed: seasonIds())
-      ..addOption('slice', help: 'Only this episode (`ep101`, …).')
+      ..addOption(
+        'slice',
+        help:
+            'Only this episode (`${gameDeclarations().slices.first.name}`, …).',
+      )
       ..addOption(
         'into',
         allowed: ['archive', 'folder'],

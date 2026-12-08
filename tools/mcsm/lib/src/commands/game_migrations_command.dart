@@ -35,7 +35,7 @@ class GameMigrationsCommand extends Command<int> {
       out.writeln(
         '${m.from} to ${m.to}: ${m.kind.name}'
         '${names.isEmpty ? '' : ' (${names.join(', ')})'}, '
-        '${(m.seasons.toList()..sort()).join(' ')}: ${m.why}',
+        '${(m.seasonIds.toList()..sort()).join(' ')}: ${m.why}',
       );
     }
     return 0;

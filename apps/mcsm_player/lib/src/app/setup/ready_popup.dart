@@ -10,11 +10,15 @@ import 'setup_texts.dart';
 String firstEpisodes(List<int> seasons) =>
     [for (final s in seasons) '${seasonName(s)}, Episode 1'].join(' and ');
 
+/// The names of [seasons] in their order, joined by and.
+String _seasonNames(List<int> seasons) =>
+    (seasons.toList()..sort()).map(seasonName).join(' and ');
+
 /// The message of the popup over the setup for the first episodes of
 /// [seasons].
 String readyMessage(List<int> seasons) {
   final ready = seasons.length > 1
-      ? 'The first episodes of Season One and Season Two are'
+      ? 'The first episodes of ${_seasonNames(seasons)} are'
       : '${firstEpisodes(seasons)} is';
   return '$ready ready to play. The conversion goes on while you play. The '
       'main menu shows how far it is.';
@@ -45,7 +49,7 @@ Widget setupReadyPopup(
 ({String header, String message}) menuReadyText(List<int> seasons) => (
   header: 'Ready to Play',
   message: seasons.length > 1
-      ? 'The first episodes of Season One and Season Two are ready to play.'
+      ? 'The first episodes of ${_seasonNames(seasons)} are ready to play.'
       : '${firstEpisodes(seasons)} is ready to play. The rest of '
             '${seasonName(seasons.single)} follows while you play.',
 );

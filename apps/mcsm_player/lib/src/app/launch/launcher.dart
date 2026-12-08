@@ -153,6 +153,7 @@ class Launcher extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 4),
                 child: Text(
+                  // game-name: the graphics options of S2's own Options menu
                   'These options apply to Season Two and override the '
                   'game\'s own Options menu. Default keeps the value of the '
                   'game\'s options, or the original game\'s default.',

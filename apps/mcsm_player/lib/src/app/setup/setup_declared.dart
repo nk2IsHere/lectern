@@ -104,6 +104,9 @@ String setupOverlay(String episode, String? option) =>
   );
 }
 
+/// The traced exe whose rules season [s] runs on.
+TracedExe seasonEngine(int s) => TracedExe.of(_season(s).engine);
+
 /// The traced exe of season [s] builds its shaders while it reads the
 /// game files.
 bool buildsShaders(int s) => _season(s).engine == TracedExe.minecraft2.file;

@@ -205,6 +205,7 @@ const padActions = [
     'rs',
     'Right Stick Press',
     UiInput.pad(9),
+    // game-name: the game's own content that the action serves
     'Calls Reuben in the wilderness of Season One.',
   ),
   GameAction(

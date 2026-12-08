@@ -246,8 +246,8 @@ record takes its season's mean per episode, as the setup does now.
 
 ### The main menu's look in the UI mod
 
-Each season's folder of the UI mod gets a `menu.yml` beside its `menu_texts.yml`. A declared season with the file has
-a look. The UI mod reads it (`UiMenuLook`), not the declarations' reader, and a mod with a `menu.yml` of a season sets
+Each season's folder of the UI mod gets a `menu.yml` beside its `menu_texts.yml`. Each declared season has a look,
+plain without the file. The UI mod reads it (`UiMenuLook`), not the declarations' reader, and a mod with a `menu.yml` of a season sets
 the fields it gives over the UI mod's. An unknown field or a value of the wrong form is refused.
 
 | Field | Meaning | S1 | S2 |
@@ -330,3 +330,17 @@ declaration files at a mod's root are not game files: the mod's layer does not r
   The game's own Lua still reads "Episode Count" from `ui_episode_info.prop` at run time.
 - `rfw` screens for mods and settings rows that a mod adds come with the mod screens' own design.
 - kJesseOutfits (L3) stays a pattern of `extra_roots` and is not read from PlayerChoice.lua's constants.
+
+## Open items
+
+`dart tools/lint/lint.dart game_names` passes over the code. These names stay in code for now:
+
+- The developer tools in `packages/mcsm_game/tool/`, `apps/mcsm_player/tool/`, `packages/fmod_bank/tool/` and
+  `tools/profiler/` give slices in their help, defaults and fixed routes (`tools/lint/game_names.yaml`).
+- Lines marked `// game-name:`: the About note on a line of S2's `about_text`, the pad action that calls Reuben in S1,
+  the launcher's note that its graphics options apply to S2's Options menu, the exe of `unnamed_types.dart` in
+  `meta_file.dart`, the seasons of the past migration steps and a shader temporary's prefix.
+- Counts that the lint does not see: the carousel's five key art pictures and the menu's eight episode text nodes
+  (`menuArt`, `menuTextNodes`), S2's episodes with a picture per Jesse (`_jesseArt`), the credits' file numbers
+  `season * 100 + episode` and the code names that `code_shape`'s season-name rule counts, such as
+  `MetaTypeRegistry.s1`.

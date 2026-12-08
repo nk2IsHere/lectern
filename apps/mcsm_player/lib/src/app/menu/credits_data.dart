@@ -13,6 +13,8 @@ import 'dart:ui' show Color;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import '../setup/setup_declared.dart' show seasonEngine, seasonIdOf;
+
 /// The CRC64 symbols of the start nodes' names, as the flows keep them
 /// where the symbol table lacks the name [LOCAL ui_credits105.flow].
 const _textTitle = '8fdd19feb34f22e6';
@@ -47,7 +49,7 @@ const _chainStyle = UiTextStyle(
 /// The credits of [season]'s episodes in story order, each labelled by
 /// [label]. An episode without its dialog or texts is left out.
 List<UiCredits> seasonCredits(int season, String Function(int) label) {
-  final dir = '${gameDir()}/s$season';
+  final dir = '${gameDir()}/${seasonIdOf(season)}';
   final out = <UiCredits>[];
   for (var e = 1; e <= 9; e++) {
     final ep = season * 100 + e;
@@ -62,7 +64,11 @@ List<UiCredits> seasonCredits(int season, String Function(int) label) {
         jsonDecode(flow.readAsString()) as Map,
         landbTexts(jsonDecode(landb.readAsString()) as Map),
       );
-      out.add(season == 1 ? _seasonOne(d, label(e)) : _seasonTwo(d, label(e)));
+      out.add(
+        seasonEngine(season) == TracedExe.gameApp
+            ? _seasonOne(d, label(e))
+            : _seasonTwo(d, label(e)),
+      );
     } on Object {
       continue;
     }

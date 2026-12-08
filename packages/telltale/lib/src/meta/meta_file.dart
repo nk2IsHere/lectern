@@ -27,10 +27,12 @@ class MetaFile {
   /// Why GameApp.exe can't load this file: a class in its table the exe has
   /// no description for (unnamed_types.dart); null when it can.
   String? get exeLoadFailure {
+    // game-name: the exe of the table [LOCAL unnamed_types.dart]
+    const exe = 'GameApp.exe';
     for (final c in header.classes) {
       if (!_reg.exeKnows(c.typeCrc)) {
         return 'class ${_reg.typeNameOf(c.typeCrc) ?? hex64(c.typeCrc)} '
-            'is unknown to GameApp.exe';
+            'is unknown to $exe';
       }
     }
     return null;

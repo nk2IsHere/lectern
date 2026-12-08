@@ -6,10 +6,12 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_game/mcsm_game.dart' show UserStore;
+import 'package:mcsm_paths/mcsm_paths.dart' show TracedExe;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../session/save_preview.dart' show previewFresh;
 import '../setup/game_tab.dart' show setupMenuPage;
+import '../setup/setup_declared.dart' show seasonEngine;
 import '../setup/setup_screen.dart' show setupPageOf;
 import '../update/update_rows.dart' show newVersionLine;
 import '../update/updater.dart' show updateCheckOn;
@@ -72,7 +74,7 @@ List<String> menuTextNodes(int season) => [
     'label_episode$i',
     'episodes_panelTitleEpisode$i',
     'episodes_descriptionEpisode$i',
-    if (season == 1) 'epi_title$i',
+    if (seasonEngine(season) == TracedExe.gameApp) 'epi_title$i',
   ],
 ];
 

@@ -1,5 +1,5 @@
-// The main menu's looks, one for each declared season with a `menu.yml` in
-// its folder of the UI mod or of a mod over it.
+// The main menu's looks, one for each declared season, from the `menu.yml`
+// of its folder in the UI mod and in the mods over it.
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -43,13 +43,12 @@ final class MenuLook {
     }
     final all = [
       for (final s in d.seasons)
-        if (dirs.any((x) => File('$x/${s.id}/${UiMenuLook.file}').existsSync()))
-          MenuLook._(
-            s.id,
-            s.label,
-            d.seasonNumber(s.id),
-            UiMenuLook.read(dirs, s.id),
-          ),
+        MenuLook._(
+          s.id,
+          s.label,
+          d.seasonNumber(s.id),
+          UiMenuLook.read(dirs, s.id),
+        ),
     ];
     return [...all.where((l) => l.ui.kit), ...all.where((l) => !l.ui.kit)];
   }
@@ -73,18 +72,14 @@ final class MenuLook {
   static MenuLook fromId(Object? id) =>
       values.where((l) => l.id == id).firstOrNull ?? kit;
 
-  /// The look of the season numbered [season], or null for a season
-  /// without one.
+  /// The look of the season numbered [season], or null for a season that
+  /// no declaration gives.
   static MenuLook? ofSeason(int season) =>
       values.where((l) => l.number == season).firstOrNull;
 
-  /// The season's numbers, the kit's season first, then the other declared
+  /// The seasons' numbers, the kit's season first, then the other declared
   /// seasons in their order.
-  static List<int> get seasons => [
-    for (final l in values) l.number,
-    for (var n = 1; n <= gameDeclarations().seasons.length; n++)
-      if (!values.any((l) => l.number == n)) n,
-  ];
+  static List<int> get seasons => [for (final l in values) l.number];
 
   /// The episodes of the season show the season's own display art.
   bool get displayCards => ui.cards == UiMenuCards.display;

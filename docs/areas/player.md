@@ -672,8 +672,8 @@ low-memory notification) or, on Linux and Windows, less than 2.5 GB is available
 limit; macOS's warning level opens it. Otherwise the still key art stays and the log says why (`menu backdrop: the still
 key art stays (…)`).
 
-The menu has the look of a season (`menu/menu_look.dart`), one for each declared season whose folder of the UI mod
-holds a `menu.yml`, such as `mods/ui/s1/menu.yml`. A mod's `menu.yml` of the season sets the fields it gives over
+The menu has the look of a season (`menu/menu_look.dart`), one for each declared season, whose fields the
+`menu.yml` of its folder in the UI mod gives, such as `mods/ui/s1/menu.yml`. A mod's `menu.yml` of the season sets the fields it gives over
 the UI mod's, and an unknown field is refused. The fields are the panel titles' heading `colour`, the stand-in fonts
 `font`, `font_small` and `font_large`, the episode `cards` (`made` for our episode art with the fallbacks `card` and
 `backdrop`, `display` for the season's display art), the main page's `still`, the menu `music`, the UI `sounds`'

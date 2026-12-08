@@ -43,7 +43,7 @@ const refreshFolders = {
 
 /// One step of the game folder's format from [from] to [to], with its
 /// [kind], the [cook] steps, the [parts] and the [rewriters] it names, the
-/// [seasons] whose overlays it touches and a sentence that says what changed
+/// [seasons] whose overlays it touches, every season's for none, and a sentence that says what changed
 /// ([why]). A refresh or a recook may also name rewriters. A remake names
 /// those its seasons run, which are balanced and not remade.
 /// [breaks] is false when a player of the format [from] still reads the
@@ -57,7 +57,7 @@ final class Migration {
     this.cook = const [],
     this.parts = const [],
     this.rewriters = const [],
-    this.seasons = const {'s1', 's2'},
+    this.seasons,
     this.breaks = true,
   });
 
@@ -67,7 +67,11 @@ final class Migration {
   final List<String> cook;
   final List<String> parts;
   final List<String> rewriters;
-  final Set<String> seasons;
+  final Set<String>? seasons;
+
+  /// The ids of the seasons whose overlays the step touches.
+  Set<String> get seasonIds =>
+      seasons ?? {for (final s in gameDeclarations().seasons) s.id};
   final bool breaks;
 
   Map<String, Object?> toJson() => {
@@ -78,7 +82,7 @@ final class Migration {
     if (cook.isNotEmpty) 'cook': cook,
     if (parts.isNotEmpty) 'parts': parts,
     if (rewriters.isNotEmpty) 'rewriters': rewriters,
-    'seasons': seasons.toList()..sort(),
+    'seasons': seasonIds.toList()..sort(),
     'why': why,
   };
 }
@@ -100,7 +104,7 @@ const migrations = [
     kind: MigrationKind.refresh,
     parts: ['materials', 'shaders'],
     cook: ['programs'],
-    seasons: {'s2'},
+    seasons: {'s2'}, // game-name: a past step of this season's overlays
     why:
         'Materials carry their glTF fields: the values functions of the fields '
         'that agents override, the vertex functions of the materials that '
@@ -117,7 +121,7 @@ const migrations = [
     to: 2,
     kind: MigrationKind.remake,
     rewriters: ['dropTextureSidecars'],
-    seasons: {'s1'},
+    seasons: {'s1'}, // game-name: a past step of this season's overlays
     why:
         "S1's episodes are made again whole. Materials carry their glTF "
         "fields from S1's material classification and S1's programs are the "
@@ -228,7 +232,10 @@ MigrationPlan? planFor(
   if (format > current) throw NewerFormat(overlay, format, current);
   final steps = [
     for (final m in registry)
-      if (m.from >= format && m.to <= current && m.seasons.contains(season)) m,
+      if (m.from >= format &&
+          m.to <= current &&
+          (m.seasons?.contains(season) ?? true))
+        m,
   ];
   final remake =
       format < below || steps.any((m) => m.kind == MigrationKind.remake);
@@ -294,7 +301,9 @@ List<String> registryProblems({
         last != null &&
         last.from == m.from &&
         last.to == m.to &&
-        last.seasons.intersection(m.seasons).isEmpty;
+        last.seasons != null &&
+        m.seasons != null &&
+        last.seasons!.intersection(m.seasons!).isEmpty;
     if (m.from != at && !shares) out.add('$name: follows format $at');
     last = m;
     if (m.to != m.from + 1) out.add('$name: not one format');

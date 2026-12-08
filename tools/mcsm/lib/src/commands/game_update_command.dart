@@ -46,15 +46,16 @@ class GameUpdateCommand extends Command<int> {
       ..addOption('scope', allowed: scopeOption, help: scopeHelp)
       ..addOption(
         'slice',
-        help: 'Only these episodes, separated by commas (`ep101,ep102`).',
+        help:
+            'Only these episodes, separated by commas '
+            '(`${gameDeclarations().slices.take(2).map((s) => s.name).join(',')}`).',
       )
       ..addOption(
         'options',
         help:
             'The options whose overlays to make beside each episode where '
-            'missing, by their ids separated by commas, such as female for '
-            '`ep101_female`. By default the options that the declarations '
-            'make by default.',
+            'missing, by their ids separated by commas, such as $_example. '
+            'By default the options that the declarations make by default.',
       )
       ..addOption(
         'into',
@@ -842,4 +843,12 @@ class GameUpdateCommand extends Command<int> {
           '--short=8',
           'HEAD',
         ])).stdout.toString().trim();
+}
+
+/// An option and its overlay of the first slice, for the help.
+String get _example {
+  final d = gameDeclarations();
+  final slice = d.slices.first;
+  final o = d.optionOverlays(slice).firstOrNull;
+  return o == null ? 'an option' : '${o.option.option} for `${o.overlay}`';
 }

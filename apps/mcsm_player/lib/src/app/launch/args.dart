@@ -506,12 +506,14 @@ class PlayerArgs {
     }
     // Without --slice a recorded route plays on the slice its header names
     // (resolveSlice finds an old layout's path and an overlay of another
-    // computer in this game folder), and anything else on episode 1, as a
+    // computer in this game folder), and anything else on the first season's base, as a
     // plain `prismarine run` in the repository starts it.
     final String slice;
     try {
       slice = resolveSlice(
-        opts['slice'] ?? _routeSlice(opts['route']) ?? convertedSlice('ep101'),
+        opts['slice'] ??
+            _routeSlice(opts['route']) ??
+            convertedSlice(gameDeclarations().seasons.first.base),
         note: note,
       );
     } on StateError {

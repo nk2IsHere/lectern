@@ -237,7 +237,8 @@ final class SetupController extends ChangeNotifier {
     for (final o in only?.split(',') ?? const <String>[]) {
       if (!plannedEpisodes(declaredSeasons()).contains(o)) {
         throw StateError(
-          'MCSM_SETUP_ONLY takes episodes such as ep101,ep102, not $o',
+          'MCSM_SETUP_ONLY takes episodes such as '
+          '${plannedEpisodes(declaredSeasons()).take(2).join(',')}, not $o',
         );
       }
     }

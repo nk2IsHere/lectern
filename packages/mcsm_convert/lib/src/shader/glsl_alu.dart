@@ -441,6 +441,7 @@ mixin GlslAlu on GlslEmitter {
         'u',
       );
     });
+    // game-name: a shader temporary's prefix, not a season
     final t1 = _tempsFor(d1, 'u', 's1', () {
       final l = lanesOf(d1);
       return _select(

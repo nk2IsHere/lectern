@@ -1,4 +1,5 @@
 import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 
 import '../slice/slice_job.dart';
 import '../util.dart';
@@ -16,7 +17,7 @@ class SliceCommand extends Command<int> {
       ..addOption(
         'episode',
         help:
-            'Episode resource set to mount (e.g. Minecraft101). Default: the episode holding the scene; none for menu scenes. '
+            'Episode resource set to mount (e.g. ${gameDeclarations().slices.first.episode ?? ""}). Default: the episode holding the scene; none for menu scenes. '
             'Without <scene>: the whole episode (every 3D scene of its "Script to Scene Map", its UI and logic scenes) into slices/ep<number>/.',
       )
       ..addOption(
