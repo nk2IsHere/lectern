@@ -405,6 +405,16 @@ season's install of the same places without the options and without the checks.
   season's or the episode's archive. A loose file goes to `<path>.balance-part` and is renamed over its path. A balance
   after a stop deletes the `.balance-part` files and `.pack` archives that the stop left and goes on from the files as
   they stand.
+- A tool writes a file again beside its path and puts it over the path with `replaceFile` (`mcsm_paths`). It swaps a
+  folder with `renameFolder`. Windows does not rename a file over one that a handle holds open and does not rename a
+  folder while a file in it is open. Where Windows refuses the plain rename of a file, `replaceFile` renames it with
+  POSIX semantics: a reader that holds the old file keeps reading it, as on macOS and Linux. That needs a volume with
+  POSIX renames, such as NTFS, and handles that share delete access, as the archive library's handles do. A tool
+  closes its own handles first: a pack writes both archives to `<zip>.pack` and reads them back, then closes the old
+  archives and its layers' openings of them (`PackedLayer.closeArchive`) and only then puts the new ones in place.
+  `renameFolder` closes the layers' archives in the folder first (`PackedLayer.closeFolder`) and a cook's worker
+  isolate closes the archives that it opened when its pool closes. A rename that Windows refuses for a moment, as
+  during a virus scan of the new file, is tried again for two seconds.
 - A mod may be outside the game folder: a file `<name>.yml` in the game folder points to its folder (`path:`, relative
   to the repository of the running code or absolute; `enabled: false` turns it off there; a missing folder adds
   nothing). The repository's mods are in `mods/` and hold only our own files. `mcsm game mods [--check]` writes their
@@ -724,6 +734,18 @@ season's install of the same places without the options and without the checks.
   into a season marks it (`mcsm game balance --season=<season>` balances one by hand). Not checked: a balance on an SSD
   or on the Mac, a stop of the balance in the setup with a player that plays the season, and the times with the S2 runs
   going on beside S1's balance.
+- Replaces on Windows (`$MCSM_DATA/evidence/win-030/`): Lectern 0.3.0 and 0.2.5 stopped every first conversion on
+  Windows after Ep101 at the fold of `cooking programs`, as the pack renamed `cooked.zip.pack` over a `cooked.zip` that
+  it and the cook's layer held open. On the Windows PC with the fix, an update of S1 with Ep101 to Ep103 and both
+  Jesses, stopped after Ep101's female overlay and continued with `--jobs=4`, then its balance and `mcsm game check
+  --files` (94,907 files, none damaged) ran through. An update of Ep104 with both Jesses stopped while the programs'
+  fold wrote its archive left the old one whole, and the next update made both, its female overlay taking 2,298 of its
+  2,318 textures from Ep104, balanced S1 again and read 128,458 files, none damaged. A probe there showed Dart's rename
+  refused over an archive that the archive library holds, the POSIX rename taking it with the old reader still reading
+  the old file and a folder rename refused while a file in it is open. Not checked: a volume without POSIX renames
+  (FAT32, exFAT), S2's conversion, remakes, imports and migrations on Windows, which swap folders and fail after two
+  seconds when another process, such as a running player, holds an archive in the folder, and a reader outside the
+  archive library that holds a game file without shared delete access.
 - The live folder's `cooked/symbols.json` files predate the scripts' literals read from their bytecode: they differ
   from a new cook only in the case of a few names (`root`/`Root` in ep102, ep104, ep105 and ep107; `button`, `name`,
   `c` in each S2 overlay, from the old regex's quote pairing). Only the debug panel, the census and the episode check

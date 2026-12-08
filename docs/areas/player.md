@@ -391,6 +391,11 @@ closes, which happens when the player quits or crashes; a watch on an isolate of
 in the slicer's long synchronous steps. Every line of the tool goes to `logs/setup-<date>.log` of the data folder, which
 Show Log opens in the system's viewer.
 
+On Windows a process that ends leaves the processes that it started running. The tool therefore puts itself in a job
+object of its own at its start (`ProcessJob` in `mcsm_setup`), whose processes end once the tool ends: the runs that
+`--jobs` and a balance start and the shader compiler `impellerc`. The setup holds the tool in a job of its own too and
+Pause and Stop end that whole job.
+
 The tool's `progress:` lines move each overlay through its four steps (`ToolProgress` in `setup_progress.dart`).
 `slicing` reads the game files, `cooking` converts the story and scenes, `cooking programs`, the cook's `progress: cook
 <slice> graphics <done>/<all>` before each scene and `cooking schedule` prepare the graphics, `putting in place`,
@@ -1428,6 +1433,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- The tool's process tree on Windows (`$MCSM_DATA/evidence/win-030/`): on the Windows PC an update whose top process
+  was ended alone left none of its runs behind, in a run with a child run and in one stopped during a fold, and the
+  unit tests end a child's `ping` with its job. Without a job a `ping` outlived its ended parent there. Not checked:
+  Pause and Stop in Lectern itself, Lectern quitting or crashing during S2's `impellerc` compiles, and Windows on ARM.
 - The menu's files of both installs (about 0.6 GB in the data folder while neither season is in the game folder) are
   not counted in the setup's Space Needed, and the Main Menu row of the Conversion tab gives no count while they are
   made.
