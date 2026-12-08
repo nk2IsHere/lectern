@@ -1,5 +1,17 @@
 part of 'session.dart';
 
+/// The prologue's exit state that a scene slice's start writes, as agent,
+/// property and value.
+const sliceEntryValues = [
+  ('logic_script', 'Script - Current', 'TheEnd'),
+  ('logic_script', 'Script - Previous', 'TheEnd'),
+  ('logic_game', 'bEnteredTheEnd', true),
+  ('logic_game', 'logic_genderSFX', 1),
+  ('logic_saveload', 'Auto Save', false),
+  ('logic_saveload', 'Checkpoint Dialog File', 'env_theEnd.dlog'),
+  ('logic_saveload', 'Checkpoint Dialog Node', 'cs_orderOfTheStone'),
+];
+
 extension GameSessionBoot on GameSession {
   /// Runs [src] on the main state (a main pcall).
   void runMain(String src) => lua.sm.pcallMain(
@@ -265,15 +277,7 @@ extension GameSessionBoot on GameSession {
     _seedMenuState(
       season.need(season.firstEpisodeSet, 'the first episode set'),
     );
-    for (final (agent, key, value) in const [
-      ('logic_script', 'Script - Current', 'TheEnd'),
-      ('logic_script', 'Script - Previous', 'TheEnd'),
-      ('logic_game', 'bEnteredTheEnd', true),
-      ('logic_game', 'logic_genderSFX', 1),
-      ('logic_saveload', 'Auto Save', false),
-      ('logic_saveload', 'Checkpoint Dialog File', 'env_theEnd.dlog'),
-      ('logic_saveload', 'Checkpoint Dialog Node', 'cs_orderOfTheStone'),
-    ]) {
+    for (final (agent, key, value) in sliceEntryValues) {
       write(agentProps(agent), key, value);
     }
     loadScript(script, loaded: false);
