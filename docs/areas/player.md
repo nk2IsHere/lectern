@@ -383,13 +383,13 @@ first episode that makes it, and `<overlay>: made at <commit>` ends an overlay. 
 `progress: 2/28 ep102 graphics 3/90`, its other lines as they are and its `game:` lines under its name, such as `ep102:
 up to date at <commit>`. Every overlay with a step line is in work until its `made at` line, and `<overlay>: the slice
 or its cook failed` stops it. Lines of a migration and the records cooked after the making move no made overlay. Each
-step's part of an overlay (`stepStart`) follows S1's overlays in the first conversion that the tests replay: slicing
-60 % of it, the story 6 %, the graphics 20 % and saving 14 %. S2's slicing took 82 % of its overlays, the story 2 %, the
-graphics 9 % and saving 7 %. The time since an overlay's slicing covers S2's larger share. A step that starts above an
-overlay's own share drops its time left at once. No step checks an overlay after it is made, and the panel
-lists no check. The tests read real runs of the tool in `test/app/setup/tool_lines/`: the owner's first conversion of
-2026-12-07, the workstation's first conversion of 2026-12-08, the lines that `runEach` forwards from children that print
-a single run's lines, and a migration of S2 alone and several at once.
+step's part of an overlay (`stepStart`) starts below its share in the first conversion that the tests replay: the story
+at 50 %, the graphics at 57 % and saving at 89 %. In that conversion the slicing took 59 % of S1's overlays and 85 % of
+S2's, the story 8 % and 2 %, the graphics 22 % and 8 % and saving 11 % and 5 %. The time since an overlay's slicing
+covers the rest. A step that starts above an overlay's own share drops its time left at once. No step checks an overlay
+after it is made, and the panel lists no check. The tests read real runs of the tool in `test/app/setup/tool_lines/`:
+the owner's first conversion of 2026-12-07, the workstation's first conversion of 2026-12-08, the lines that `runEach`
+forwards from children that print a single run's lines, and a migration of S2 alone and several at once.
 
 An episode's row stands for its own overlay and, with female Jesse, its female Jesse's overlay. Its value is the
 overlay in work with its percent, such as Converting 40 % or Male Jesse done, female 30 %, and Male Jesse done, female
@@ -410,7 +410,7 @@ then until the tool's `<season>: balanced` or its end the season's overlays are 
 the season, the backdrop of that season closes and the main menu loads its look again after the balance. The balance
 writes the archives that the audio engine maps by path and place (`mapSoundRange`), and a session that read them
 during it would play wrong sound. The balance's lines move its part (`balanceStepStart`): `reading` from 0, `placing`
-from 43 %, `archives <done>/<all>` from 64 % to 68 %, `checking` from 68 % and `records` and `packing` from 79 %, the
+from 31 %, `archives <done>/<all>` from 52 % to 65 %, `checking` from 65 % and `records` and `packing` from 76 %, the
 mean of both seasons' balances in the workstation's first conversion. A season whose episodes are made shows
 one row with the balance's state in place of its episodes: Waiting, Waits for Play while its episode plays, Balancing
 with its percent, Paused, or Stopped with Continue, then Ready to play. Before that its list ends with a Balance row.
@@ -436,36 +436,35 @@ check. It takes episodes only, such as `ep101,ep102`, and refuses another overla
 Both estimates follow the order of `mcsm game update` (`setup_estimate.dart`, `runsOf`): the new seasons' first
 episodes, side by side with more than one Parallel Task and both loose stagings at once, then one run of the tool per
 episode, which makes the episode's overlay and then its female Jesse's, as many runs at once as Parallel Tasks gives,
-and each season's balance once its overlays are made. The times come from a first conversion of both seasons for both
+and each season's balance once its overlays are made. The figures come from a first conversion of both seasons for both
 Jesses with 4 Parallel Tasks on the workstation (a Ryzen 7 5800X of 16 threads, its data on a hard disk that no other
-job used), with the tool of 2026-12-08 and its balances, its log replayed in
-`test/app/setup/tool_lines/workstation_conversion.log` (`$MCSM_DATA/evidence/calibrate-030/`). The sizes come from
-the first conversion of 2026-12-07, from one S2 episode made alone while its staging was measured every 2 seconds, and
-from balances of copies of that conversion on the same disk, their size read every 3 seconds
-(`$MCSM_DATA/evidence/first-balance/`).
+job used) with the tool of 2026-12-08 and its KTX2 textures. Its log is replayed in
+`test/app/setup/tool_lines/workstation_conversion.log`. `$MCSM_DATA/evidence/calibrate-030/ktx2/` has the disk's
+use every 5 seconds, the game and staging folders' sizes every 15 seconds and each overlay's size at each season's
+`ready to balance` and `balanced` lines.
 
 | Figure | S1 | S2 | Source |
 |---|---|---|---|
-| Made overlays before the balance, male Jesse with the season and its extra scene (`overlayBytes`) | 11.6 GB | 16.4 GB | the overlays' archives |
-| Made overlays before the balance, female Jesse | 11.0 GB | 15.1 GB | the overlays' archives |
-| The season after its balance, male Jesse with the season and its extra scene (`balancedBytes`) | 9.1 GB | 11.7 GB | the balance with the male Jesse alone |
-| The season after its balance, what the female Jesse's overlays add | 3.5 GB | 2.1 GB | the balance with both Jesses less the one with the male Jesse |
-| Most bytes beside the folder during the balance (`balanceBytes`) | 5.9 GB | 9.6 GB | the folder's size every 3 seconds, the same for either |
-| Staging of one run beside its made overlay (`stagingBytes`) | 2.3 GB | 4.7 GB | Ep202 made alone held 4.45 GB for its 3.13 GB overlay, scaled to each season's largest overlay (1.61 and 3.29 GB) |
-| Loose staging of a new season's first episode (`buildBytes`) | 3.3 GB | 11.2 GB | the uncompressed size of the season's and the episode's archives |
-| Minutes of the first episode, side by side with the other season's (`firstMinutes`) | 4.5 | 13.0 | from its first slicing line to its `made at` |
-| Minutes of a male Jesse's overlay in one of the runs (`overlayMinutes`) | 5.2 | 27.6 | the mean of the other episodes, from each overlay's first slicing line to its `made at` |
-| Minutes of a female Jesse's overlay in one of the runs | 4.8 | 19.3 | the same |
-| Minutes of the balance with both Jesses (`balanceMinutes`) | 24.3 | 17.1 | from its `balancing` line to its `balanced` line, S1's beside S2's runs |
-| Minutes of the balance with the male Jesse | 16.6 | 7.2 | the earlier balances of the male Jesse alone, scaled by the change of the balance with both |
+| Made overlays before the balance, male Jesse with the season and its extra scene (`overlayBytes`) | 10.5 GB | 12.0 GB | the overlays' files at the `ready to balance` line |
+| Made overlays before the balance, female Jesse | 9.9 GB | 10.9 GB | the same |
+| The season after its balance, male Jesse with the season and its extra scene (`balancedBytes`) | 8.7 GB | 8.5 GB | an earlier balance with the male Jesse alone, scaled by the male part's change |
+| The season after its balance, what the female Jesse's overlays add | 3.2 GB | 1.8 GB | the overlays' files at the `balanced` line less the male Jesse's |
+| Most bytes beside the folder during the balance (`balanceBytes`) | 5.2 GB | 6.2 GB | the game folder's size every 15 seconds, the same for either |
+| Staging of one run beside its made overlay (`stagingBytes`) | 2.1 GB | 3.3 GB | Ep202 made alone held 4.45 GB for its 3.13 GB overlay, scaled to each season's largest overlay (1.46 and 2.31 GB) |
+| Loose staging of a new season's first episode (`buildBytes`) | 3.0 GB | 10.1 GB | S2's staging after Ep101 was made; S1's earlier figure scaled by S2's change |
+| Minutes of the first episode, side by side with the other season's (`firstMinutes`) | 4.8 | 12.1 | from its first slicing line to its `made at` |
+| Minutes of a male Jesse's overlay in one of the runs (`overlayMinutes`) | 4.4 | 30.0 | the mean of the other episodes, from each overlay's first slicing line to its `made at` |
+| Minutes of a female Jesse's overlay in one of the runs | 4.0 | 16.2 | the same |
+| Minutes of the balance with both Jesses (`balanceMinutes`) | 27.9 | 13.9 | from its `balancing` line to its `balanced` line, S1's beside S2's runs |
+| Minutes of the balance with the male Jesse | 19.0 | 5.8 | earlier balances of the male Jesse alone, scaled by the change of the balance with both |
 
-The same conversion took 112.5 minutes: 95.4 to the last overlay and 17.1 for S2's balance after it. S1's first episode
-could be played after 4.5 minutes and S2's after 13.0, S1's last overlay was made after 33.5 minutes and S1 was balanced
-after 57.8. The balanced game folder holds 12.3 GB for S1 and 13.5 GB for S2, within 3 % of the sizes in the table. Of
-S1's balance the reading took 9.7 minutes, the placing 5.6, the archives 1.1, the check 1.7 and the records cooked again
-6.2. S2's took 7.7, 3.4, 0.5, 2.5 and 2.9. The peak of a balance is the season's new archive written beside its old one
-and the copies that Ep101 and Ep201 keep. The S2 overlays made beside S1's balance took 30 to 49 minutes and those made
-after it 7 to 19, as the balance and four S2 slices shared the hard disk, which was busy 77 % of that time.
+The conversion took 102.3 minutes: 88.4 to the last overlay and 13.9 for S2's balance after it. S1's first episode
+could be played after 4.8 minutes and S2's after 12.1. S1's last overlay was made after 29.9 minutes and S1 was
+balanced after 57.8. The balanced game folder holds 11.9 GB for S1 and 10.3 GB for S2. Of S1's balance the reading took
+7.2 minutes, the placing 7.7, the archives 4.8, the check 1.6 and the records cooked again 6.5. S2's took 5.1, 1.8,
+1.3, 2.2 and 3.4. The peak of a balance is the season's new archive written beside its old one and the copies that
+Ep101 and Ep201 keep. The S2 overlays made beside S1's balance took 30 to 49 minutes and those made after it 7 to 15, as
+the balance and four S2 slices shared the hard disk, which was busy 85 % of that time (open items).
 
 Space Needed is the chosen seasons and Jesses after their balance. Space While Converting is the most that the rest of
 the conversion uses (`spaceNeed`), 2.5 GB for the shader cache, the menu's sounds and a reserve included. The runs use
@@ -477,9 +476,9 @@ done. An overlay made over other files of its season counts as one to make: the 
 shows the step "Saving to the game folder" and its Metal libraries "Preparing the graphics". The figure is the most that
 it can take: a rebase takes far less than a make. The check before each overlay and before each balance takes the same
 figure less the bytes in the staging folder (`work/game/` of the data folder), as the runs in work already hold them.
-For the workstation's choices it gives 75.4 GB. The disk of that conversion held at most 76.1 GB more than before it, at
-its end: the tool keeps each archive that a balance replaced open until it ends, 50 GB after both balances (open
-items). The game folder and the staging folder held at most 52.7 GB, during S2's balance.
+For the workstation's choices it gives 59 GB. The game folder and the staging folder of that conversion held at most
+40.1 GB, during S2's balance. The disk held up to 70.0 GB more than before it, at its end: the tool keeps each archive
+that a balance replaced open until it ends (open items).
 
 Time Left places the runs that are left on the tasks, each on the task that is free first, after the new seasons' first
 episodes. An overlay takes its minutes of the table times this computer's pace. An overlay in work has left the larger
@@ -488,11 +487,11 @@ season's balance starts when its last run ends, or after the balance before it, 
 With one task the balances follow the runs. The pace is the minutes that the overlays made from their slicing took over
 their minutes of the table, started at 1 with the weight of one S2 overlay. An overlay in work that has taken longer
 than its minutes at the pace counts as made at that moment, which raises the pace while a slow overlay runs and not at
-once when it is made. The pace is kept in `setup.json` for a Continue. The replay of the workstation's run shows 111
-minutes at the start against 112.5 real ones. Until S1 is balanced it stays within 30 % and 8 minutes of the real time
-left. After that it stays up to 26 minutes high while the S2 overlays made beside S1's balance run, within 30 % and 20
-minutes. No reading is more than a minute above the one before or more than 8 minutes below it. Before any overlay is
-made the start shows 149 minutes for 3 tasks as on a Mac by default and 341 for one task.
+once when it is made. The pace is kept in `setup.json` for a Continue. The replay of the workstation's run shows 101
+minutes at the start against 102.3 real ones. Until S1 is ready to balance it stays within 30 % of the real time left.
+While the S2 overlays made beside S1's balance run and after them it stays up to 24 minutes over that. No reading is
+more than a minute above the one before or more than 8 minutes below it. Before any overlay is made the start shows 139
+minutes for 3 tasks as on a Mac by default and 323 for one task.
 
 ### The checks of the made folder
 
@@ -1381,27 +1380,27 @@ Each folder is under `$MCSM_DATA/evidence/`.
   displays offer no HDR; X11; several monitors.
 - The tool keeps each archive that a balance replaced open until it ends: `PackedLayer.forget` drops the layer
   without closing its `Archive`, whose file then holds its space after the balance deletes it. The workstation's first
-  conversion held 17 to 27 GB of deleted archives through S2's runs and 50 GB at its end, which put the disk's peak at
-  76.1 GB beside a folder of 52.7 GB.
+  conversion held about 48 GB of deleted archives at its end, which put the disk's peak at 70.0 GB beside a game folder
+  and staging of at most 40.1 GB.
 - A season's balance runs on the main isolate of `game update`, beside the runs of the next season. While its reading
-  and its records run, the tool forwards no line of its runs and starts no new run: in the workstation's first
-  conversion two of the four tasks waited from 33.5 to 39.5 minutes and the S2 runs printed nothing from 39.5 to 57.8
-  minutes. The S2 overlays made beside S1's balance took 30 to 49 minutes and those after it 7 to 19, with the hard disk
-  busy 77 % of that time.
+  and its records run, the tool forwards no line of its runs and starts no new run. In the workstation's first
+  conversion the S2 runs printed nothing from 43.5 to 57.8 minutes, Ep203's `made at` and its female overlay's start
+  waited for S1's `balanced` line. The S2 overlays made beside S1's balance took 30 to 49 minutes against 7 to 15 after
+  it, with the hard disk busy 85 % of that time.
 - The balance step of the setup (`ToolProgress.balances`, `SetupController._readyToBalance`), checked by tests of the
   tool's lines, the answer on the standard input, the space check before a balance, the rows and the busy season's
   cards, by pictures of its states (`$MCSM_DATA/evidence/first-balance/setup-shots/`) and by balances of copies of the
   workstation's first conversion through the tool with `--ask-to-balance`. Not run: a conversion in the player through
   its balances, a balance that waits while an episode of its season plays, the backdrop's closing and the look loaded
   again after a balance, and the episode select's grey cards in a running menu.
-- The space and time estimates (`setup_estimate.dart`, `$MCSM_DATA/evidence/calibrate-030/`), checked by the replay
-  of the workstation's first conversion of 2026-12-08 with 4 Parallel Tasks and its balances and by tests of the space
-  rule and the check before an overlay. Not checked: the sizes and times of a whole conversion on the Mac, estimated
-  from single episodes made alone; another count of Parallel Tasks against real times, as every measured overlay ran
-  beside three others; the balances of the male Jesse alone with this tool, scaled from earlier ones; the staging of an
-  S1 run and of a new season's loose first episode, taken from the archives' sizes and not sampled; the staging of the
-  data folder on another disk than a game folder chosen elsewhere, which the check does not see; the treehouse and the
-  treasure room, which the time leaves out (2.0 and 6.3 minutes of a run on the workstation); renders of Game Folder's
+- The space and time estimates (`setup_estimate.dart`, `$MCSM_DATA/evidence/calibrate-030/`), checked by the replay of
+  the workstation's first conversion of 2026-12-08 with KTX2 textures, 4 Parallel Tasks and its balances and by tests of
+  the space rule and the check before an overlay. Not checked: the sizes and times of a whole conversion on the Mac,
+  estimated from single episodes made alone; another count of Parallel Tasks against real times, as every measured
+  overlay ran beside three others; the balances of the male Jesse alone with this tool, scaled from earlier ones; S1's
+  loose first episode, scaled from S2's; the staging of one run, scaled from Ep202 made alone; the staging of the data
+  folder on another disk than a game folder chosen elsewhere, which the check does not see; the treehouse and the
+  treasure room, which the time leaves out (1.8 and 5.0 minutes of a run on the workstation); renders of Game Folder's
   rows and Time Left's new texts.
 - `game_menu_data_test` fails on a computer whose S2 store holds no playthrough of Ep202, as on Windows. Ep107's and
   Ep108's cards are black in that test.
