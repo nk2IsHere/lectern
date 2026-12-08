@@ -336,6 +336,8 @@ class UiSettingsPage {
     this.focus,
     this.external = false,
     this.acting,
+    this.own = const {},
+    this.onOwnFocus,
     int? marked,
   }) : marked = marked ?? tab;
 
@@ -348,6 +350,14 @@ class UiSettingsPage {
   final String? focus;
   final bool external;
   final UiActingInputs? acting;
+
+  /// The rows of an external page that are the player's. They take the
+  /// pointer themselves.
+  final Set<String> own;
+
+  /// Receives the id of the player's row under the pointer, and null as the
+  /// pointer leaves it.
+  final ValueChanged<String?>? onOwnFocus;
 
   UiSettingsTab? get shown => tab >= 0 && tab < tabs.length ? tabs[tab] : home;
 }

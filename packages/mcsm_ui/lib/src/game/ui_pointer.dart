@@ -7,6 +7,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
+import 'ui_player_rows.dart' show UiPlayerRows;
+
 /// Gives the cursor at [p], in shares of the view of [view] pixels from its
 /// top left, as the game must receive it for the open [screen], or null to
 /// leave it.
@@ -66,9 +68,10 @@ Offset? pointerByRects(Iterable<(Rect, Rect)> pairs, Offset p) {
 }
 
 /// A key of the UI's own that a screen in play may take before the game:
-/// the previous or next tab (Q and E, a pad's shoulder buttons). Up, down
-/// and press go to the pause menu's Developer entry.
-enum UiKey { tabLeft, tabRight, up, down, press }
+/// the previous or next tab (Q and E, a pad's shoulder buttons). Up, down,
+/// press, left and right go to the pause menu's Developer entry and to the
+/// player's rows of the settings pages ([UiPlayerRows]).
+enum UiKey { tabLeft, tabRight, up, down, press, left, right }
 
 /// The pause menu's Developer entry, which opens the player's developer
 /// tools. The player sets [shown] and [open]. The menu's screen sets

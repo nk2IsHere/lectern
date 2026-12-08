@@ -669,7 +669,15 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                           focusNode: widget.page.external ? null : _node(r.id),
                           link: _links.putIfAbsent(r.id, LayerLink.new),
                           open: _open == r.id,
+                          own: widget.page.own.contains(r.id),
+                          onLeave: () => widget.page.onOwnFocus?.call(null),
                           onSelected: () {
+                            if (widget.page.external) {
+                              if (_focus != r.id) {
+                                UiTheme.of(context).sounds.play(UiSound.select);
+                              }
+                              return widget.page.onOwnFocus?.call(r.id);
+                            }
                             // A row the pointer moved to is in view. A scroll
                             // there would move the list under it.
                             if (!UiControl.focusedByPointer) _reveal(i, px);

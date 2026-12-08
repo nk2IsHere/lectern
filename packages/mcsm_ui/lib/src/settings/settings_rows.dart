@@ -13,6 +13,74 @@ import 'settings_controls.dart';
 import 'settings_data.dart';
 import 'settings_screen.dart' show UiSettingsLayout;
 
+/// Changes the value of [s] by [step], as the left and right keys do, with
+/// the sounds of [sounds]. A disabled row, a value at its end and a row
+/// without a value answer with the locked sound.
+void uiStepSetting(UiSetting s, int step, UiSounds sounds) {
+  if (!s.enabled) return sounds.play(UiSound.locked);
+  switch (s) {
+    case UiSettingCheck():
+      sounds.play(UiSound.select);
+      s.onChanged(!s.value);
+    case UiSettingChoice():
+      var to = s.index + step;
+      while (to >= 0 && to < s.values.length && !s.valueEnabled(to)) {
+        to += step.sign;
+      }
+      if (step == 0 || to < 0 || to >= s.values.length) {
+        return sounds.play(UiSound.locked);
+      }
+      sounds.play(UiSound.select);
+      s.onChanged(to);
+    case UiSettingSlider():
+      uiSetSlider(s, s.value + step * s.step, sounds);
+    case UiSettingCycle():
+      sounds.play(UiSound.select);
+      s.onStep(step);
+    case UiSettingBinding() ||
+        UiSettingButton() ||
+        UiSettingHeading() ||
+        UiSettingInfo():
+      sounds.play(UiSound.locked);
+  }
+}
+
+/// Sets the slider [s] to [v] rounded to its step, with the sounds of
+/// [sounds]. A value past an end answers with the locked sound.
+void uiSetSlider(UiSetting s, double v, UiSounds sounds) {
+  if (s is! UiSettingSlider) return;
+  final c = ((v / s.step).round() * s.step).clamp(0.0, 1.0);
+  if ((c - s.value).abs() < 1e-9) {
+    if (v < 0 || v > 1) sounds.play(UiSound.locked);
+    return;
+  }
+  if (UiSliderPace.due()) {
+    sounds.play(c > s.value ? UiSound.sliderUp : UiSound.sliderDown);
+  }
+  s.onChanged(c);
+}
+
+/// Presses the enabled row [s] as a press of the keys does: a check
+/// toggles, a choice and a cycle step on and a button runs.
+void uiPressSetting(UiSetting s) {
+  if (!s.enabled) return;
+  switch (s) {
+    case UiSettingCheck():
+      s.onChanged(!s.value);
+    case UiSettingChoice():
+      s.onChanged((s.index + 1) % s.values.length);
+    case UiSettingCycle():
+      s.onStep(1);
+    case UiSettingButton():
+      s.onPressed();
+    case UiSettingSlider() ||
+        UiSettingBinding() ||
+        UiSettingHeading() ||
+        UiSettingInfo():
+      break;
+  }
+}
+
 /// The row of [setting]. The mouse over it or the keys give it the focus,
 /// which calls [onSelected]; left and right change its value, a press
 /// toggles, steps, opens its dropdown ([onOpen]) or presses its button. A
@@ -20,7 +88,9 @@ import 'settings_screen.dart' show UiSettingsLayout;
 /// the dropdown's list under the row's box while [open]. A binding row's
 /// left and right move the focused [slot] ([onSlot]), a press or a click on
 /// a slot waits for its new input ([onCapture]) and [capturing] is the slot
-/// that waits, or -1.
+/// that waits, or -1. An [own] row of an [external] page takes the pointer
+/// itself. The pointer over it calls [onSelected] and [onLeave] as it
+/// leaves.
 class UiSettingRow extends StatelessWidget {
   const UiSettingRow(
     this.setting, {
@@ -38,6 +108,8 @@ class UiSettingRow extends StatelessWidget {
     this.onSlot,
     this.onCapture,
     this.onReset,
+    this.own = false,
+    this.onLeave,
   });
 
   final FocusNode? focusNode;
@@ -57,6 +129,9 @@ class UiSettingRow extends StatelessWidget {
   /// takes no input, the game receiving the pointer and the keys.
   final bool external, selected;
 
+  final bool own;
+  final VoidCallback? onLeave;
+
   void _sound(BuildContext context, UiSound s) =>
       UiTheme.of(context).sounds.play(s);
 
@@ -64,70 +139,27 @@ class UiSettingRow extends StatelessWidget {
   /// its end with the locked sound.
   void _adjust(BuildContext context, int step) {
     final s = setting;
-    if (!s.enabled) return _sound(context, UiSound.locked);
-    switch (s) {
-      case UiSettingCheck():
-        _sound(context, UiSound.select);
-        s.onChanged(!s.value);
-      case UiSettingChoice():
-        var to = s.index + step;
-        while (to >= 0 && to < s.values.length && !s.valueEnabled(to)) {
-          to += step.sign;
-        }
-        if (step == 0 || to < 0 || to >= s.values.length) {
-          return _sound(context, UiSound.locked);
-        }
-        _sound(context, UiSound.select);
-        s.onChanged(to);
-      case UiSettingSlider():
-        _setSlider(context, s, s.value + step * s.step);
-      case UiSettingCycle():
-        _sound(context, UiSound.select);
-        s.onStep(step);
-      case UiSettingBinding():
-        final to = slot + step;
-        if (to < 0 || to >= s.slots.length) {
-          return _sound(context, UiSound.locked);
-        }
-        _sound(context, UiSound.select);
-        onSlot?.call(to);
-      case UiSettingButton() || UiSettingHeading() || UiSettingInfo():
-        _sound(context, UiSound.locked);
+    if (s is! UiSettingBinding || !s.enabled) {
+      return uiStepSetting(s, step, UiTheme.of(context).sounds);
     }
-  }
-
-  void _setSlider(BuildContext context, UiSettingSlider s, double v) {
-    final c = ((v / s.step).round() * s.step).clamp(0.0, 1.0);
-    if ((c - s.value).abs() < 1e-9) {
-      if (v < 0 || v > 1) _sound(context, UiSound.locked);
-      return;
+    final to = slot + step;
+    if (to < 0 || to >= s.slots.length) {
+      return _sound(context, UiSound.locked);
     }
-    if (UiSliderPace.due()) {
-      _sound(context, c > s.value ? UiSound.sliderUp : UiSound.sliderDown);
-    }
-    s.onChanged(c);
+    _sound(context, UiSound.select);
+    onSlot?.call(to);
   }
 
   void _press() {
     final s = setting;
     if (!s.enabled) return;
     switch (s) {
-      case UiSettingCheck():
-        s.onChanged(!s.value);
       case UiSettingChoice() when s.dropdown:
         onOpen();
-      case UiSettingChoice():
-        s.onChanged((s.index + 1) % s.values.length);
-      case UiSettingSlider():
-        break;
-      case UiSettingCycle():
-        s.onStep(1);
-      case UiSettingButton():
-        s.onPressed();
       case UiSettingBinding():
         onCapture?.call(slot);
-      case UiSettingHeading() || UiSettingInfo():
-        break;
+      default:
+        uiPressSetting(s);
     }
   }
 
@@ -137,6 +169,13 @@ class UiSettingRow extends StatelessWidget {
     if (s is UiSettingHeading) return _heading(context);
     if (external) {
       final look = _look(context, selected, false);
+      if (own) {
+        return MouseRegion(
+          onEnter: (_) => onSelected(),
+          onExit: (_) => onLeave?.call(),
+          child: look,
+        );
+      }
       return s is UiSettingCycle && s.ownClicks
           ? look
           : IgnorePointer(child: look);
@@ -344,7 +383,7 @@ class UiSettingRow extends StatelessWidget {
               selected: selected,
               enabled: s.enabled,
               width: UiSettingsLayout.sliderWidth,
-              onSet: (v) => _setSlider(context, s, v),
+              onSet: (v) => uiSetSlider(s, v, UiTheme.of(context).sounds),
             ),
             // A longer value than the room shrinks to fit it.
             SizedBox(
