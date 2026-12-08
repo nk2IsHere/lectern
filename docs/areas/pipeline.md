@@ -577,8 +577,12 @@ season's install of the same places without the options and without the checks.
   it as they are. Any other overlay is rebased from its source: one in a game folder that holds its season from its
   own view there, which needs no record and so also takes overlays of format 2; a single overlay from its record,
   found in this folder. An overlay that this folder has stays unless `--replace`, one of a newer format and one whose
-  files are found nowhere are left out, and on a Mac with the compiler the overlays taken in get their Metal libraries.
-  An overlay copied by hand is rebuilt by the next update.
+  files are found nowhere are left out, and on a Mac with the compiler each overlay taken in gets its Metal libraries
+  before the next one starts. It takes a folder's overlays by name and prints `progress: import <i>/<n> <overlay>`, then
+  `progress: <overlay> copying` or `rebuilding` (and `<season> copying` before a season that comes in whole), and ends
+  each overlay with `<overlay>: taken in`, `kept` or `left out`; `--stop-with-stdin` ends it when its standard input
+  closes, as the player's Import Episodes row runs it ([player](player.md) "The import of episodes"). An overlay copied
+  by hand is rebuilt by the next update.
 - An overlay copied from a computer before format 3 carries no record: its migration takes it as made over the season
   beside it. `mcsm game import` from its whole game folder takes it in right.
 

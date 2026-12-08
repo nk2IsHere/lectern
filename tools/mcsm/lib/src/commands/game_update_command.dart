@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -19,6 +18,7 @@ import '../game/game_season_balance.dart';
 import '../game/game_update.dart';
 import '../game/install_lookup.dart';
 import 'game_command.dart' show gameSlices, seasonInstalls;
+import 'stdin_watch.dart';
 
 /// `update [--check] [--season=…] [--slice=…]`: the game folder brought up
 /// to date from the installs, the player's `game` step: a season without a
@@ -136,7 +136,7 @@ class GameUpdateCommand extends Command<int> {
     final stop = argResults!['stop-with-stdin'] as bool;
     final lines = ReceivePort();
     final reader = stop || argResults!['ask-to-balance'] as bool
-        ? await Isolate.spawn(_readStdin, (lines.sendPort, stop))
+        ? await Isolate.spawn(readStdin, (lines.sendPort, stop))
         : null;
     lines.listen((l) {
       if (l is! String) {
@@ -755,20 +755,4 @@ class GameUpdateCommand extends Command<int> {
     );
     return failed == 0 ? 0 : 1;
   }
-}
-
-/// Sends each line of the standard input to the first of [args] and null
-/// once it closes. With the second of [args] it ends the process then.
-void _readStdin((SendPort, bool) args) {
-  final (to, stop) = args;
-  stdin
-      .transform(utf8.decoder)
-      .transform(const LineSplitter())
-      .listen(
-        to.send,
-        onDone: () {
-          if (stop) exit(1);
-          to.send(null);
-        },
-      );
 }

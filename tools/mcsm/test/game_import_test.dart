@@ -85,4 +85,66 @@ void main() {
     expect(run.taken, ['ep2']);
     expect(await checkGameEpisode(c, source('ep2')), isEmpty);
   });
+
+  test('each overlay has its step lines and ends taken in, kept or left '
+      'out', () async {
+    final b = '${tmp.path}/b';
+    await buildGameFolder(b, [source('ep1')]);
+    final lines = <String>[];
+    final out = _Lines(lines);
+    await importOverlays(
+      b,
+      [a],
+      out: out,
+      progress: (w) => lines.add('progress: $w'),
+      taken: (n) async => lines.add('hook $n'),
+    );
+    expect(lines.where((l) => !l.contains('rebased over')), [
+      'progress: import 1/3 ep1',
+      'ep1: this game folder has it; kept (--replace takes it)',
+      'progress: import 2/3 ep2',
+      'progress: ep2 rebuilding',
+      'hook ep2',
+      'ep2: taken in',
+      'progress: import 3/3 ep3',
+      'progress: ep3 rebuilding',
+      'hook ep3',
+      'ep3: taken in',
+    ]);
+    final c = '${tmp.path}/c';
+    lines.clear();
+    await importOverlays(
+      c,
+      ['$a/ep1'],
+      out: out,
+      progress: (w) => lines.add('progress: $w'),
+    );
+    expect(lines, [
+      'progress: import 1/1 ep1',
+      'progress: s1 copying',
+      's1: copied whole',
+      'progress: ep1 copying',
+      'ep1: copied whole over s1',
+      'ep1: taken in',
+    ]);
+  });
+}
+
+/// A sink of whole lines into a list.
+final class _Lines implements StringSink {
+  _Lines(this.lines);
+  final List<String> lines;
+
+  @override
+  void writeln([Object? o = '']) => lines.add('$o');
+
+  @override
+  void write(Object? o) => lines.add('$o');
+
+  @override
+  void writeAll(Iterable<Object?> objects, [String separator = '']) =>
+      lines.add(objects.join(separator));
+
+  @override
+  void writeCharCode(int charCode) => lines.add(String.fromCharCode(charCode));
 }

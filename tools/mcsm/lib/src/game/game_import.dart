@@ -23,7 +23,10 @@ typedef ImportRun = ({
 
 /// Takes the overlays of [from] (game folders or overlay folders) into the
 /// game folder [game]. An overlay of the same name stays unless [replace].
-/// [progress] gets `import <i>/<n> <name>` for each.
+/// [progress] gets `import <i>/<n> <name>` for each, then `<name> copying`
+/// or `<name> rebuilding`, and `<season> copying` before a season that
+/// comes in whole. [taken] runs after each overlay that is put in place,
+/// before its line `<name>: taken in`.
 Future<ImportRun> importOverlays(
   String game,
   List<String> from, {
@@ -31,6 +34,7 @@ Future<ImportRun> importOverlays(
   String? commit,
   required StringSink out,
   void Function(String)? progress,
+  Future<void> Function(String name)? taken,
 }) async {
   Directory(game).createSync(recursive: true);
   for (final n in recoverSwaps(game)) {
@@ -42,7 +46,10 @@ Future<ImportRun> importOverlays(
       work.add((baseNameOf(f), f, folderOf(f)));
       continue;
     }
-    for (final d in listSlashed(Directory(f)).whereType<Directory>()) {
+    // By name, an episode's overlay before its female Jesse's.
+    final dirs = listSlashed(Directory(f)).whereType<Directory>().toList()
+      ..sort((x, y) => x.path.compareTo(y.path));
+    for (final d in dirs) {
       final name = baseNameOf(d.path);
       if (name.contains('.') || !SliceOverlays.playable(d.path)) continue;
       work.add((name, d.path, f));
@@ -56,7 +63,13 @@ Future<ImportRun> importOverlays(
       out.writeln('$name: copied');
     }
   }
-  final taken = <String>[], kept = <String>[], left = <String>[];
+  final took = <String>[], kept = <String>[], left = <String>[];
+  Future<void> done(String name) async {
+    await taken?.call(name);
+    out.writeln('$name: taken in');
+    took.add(name);
+  }
+
   // The seasons copied whole, each to the folder that it came from.
   final copied = <String, String>{};
   for (final (i, (name, src, home)) in work.indexed) {
@@ -92,34 +105,40 @@ Future<ImportRun> importOverlays(
       continue;
     }
     for (final d in missing) {
+      progress?.call('$d copying');
       _copyOverlay('$home/$d', game, d);
       copied[d] = home;
       out.writeln('$d: copied whole');
     }
     if (deps.isNotEmpty && deps.every((d) => copied[d] == home)) {
+      progress?.call('$name copying');
       _copyOverlay(src, game, name);
       out.writeln('$name: copied whole over ${deps.join(', ')}');
-      taken.add(name);
+      await done(name);
       continue;
     }
+    progress?.call('$name rebuilding');
+    var rebuilt = false;
     try {
-      if (rebuildForeign(
+      rebuilt = rebuildForeign(
         game,
         name,
         src: src,
         sources: [home],
         commit: commit,
         out: out,
-      )) {
-        taken.add(name);
-        continue;
-      }
+      );
+      if (!rebuilt) out.writeln('$name: left out');
     } on Object catch (e) {
       out.writeln('$name: the import stopped ($e); left out');
     }
-    left.add(name);
+    if (rebuilt) {
+      await done(name);
+    } else {
+      left.add(name);
+    }
   }
-  return (taken: taken, kept: kept, left: left);
+  return (taken: took, kept: kept, left: left);
 }
 
 /// Copies the overlay folder [src] into [game] as [name]. It goes into
