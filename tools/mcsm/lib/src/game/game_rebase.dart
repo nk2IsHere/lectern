@@ -173,10 +173,18 @@ int placeRebased(
     if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
   }
   Directory(next).createSync(recursive: true);
+  // The cooked records hold what the same view makes. They take the time of
+  // the rebase, as the season beneath may be newer than their cook
+  // (staleRecords).
+  final now = DateTime.now();
+  final records = {for (final r in cookedRecords) r.toLowerCase()};
   if (PackedLayer.packedAt(src)) {
     writeOverlayArchives(next, name: name, [
       for (final p in inNeedOrder(kept, episodeOrder(src)))
-        (p, EntrySource.of(view[p]!)),
+        if (records.contains(p.toLowerCase()))
+          (p, EntryBytes(view[p]!.bytes(), now.millisecondsSinceEpoch ~/ 1000))
+        else
+          (p, EntrySource.of(view[p]!)),
     ]);
   } else {
     final dirs = <String>{};
@@ -184,7 +192,10 @@ int placeRebased(
       final to = '$next/$p';
       final dir = to.substring(0, to.lastIndexOf('/'));
       if (dirs.add(dir)) Directory(dir).createSync(recursive: true);
-      placeGameFile(view[p]!, to);
+      // A record gets a file of its own, as a hard link shares its time.
+      final record = records.contains(p.toLowerCase());
+      placeGameFile(view[p]!, to, writable: record);
+      if (record) File(to).setLastModifiedSync(now);
     }
   }
   final first = File(
