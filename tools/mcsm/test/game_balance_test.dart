@@ -7,6 +7,7 @@ import 'package:mcsm_tool/src/game/game_folder.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_migrate.dart';
 import 'package:mcsm_tool/src/game/game_season_balance.dart';
+import 'package:mcsm_tool/src/game/game_update.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -349,6 +350,70 @@ void main() {
         'chore',
         reason: e,
       );
+    }
+  });
+
+  test('the records of an episode that reads the same bytes at the same '
+      'paths stay current, and a respelled path is listed', () async {
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      write('slices/$e/manifest.json', '{"slice": "$e"}');
+      write('slices/$e/json/a.chore.json', 'old');
+    }
+    write('slices/ep1/json/ui_quickTimeEvent.chore.json', 'chore');
+    for (final e in ['ep2', 'ep3']) {
+      write('slices/$e/json/ui_quicktimeEvent.chore.json', 'chore');
+    }
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      for (final e in ['ep1', 'ep2', 'ep3'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ]);
+    // ep1 and ep2 remade after ep3's records were cooked, and each episode's
+    // own copy of the chore in its own spelling.
+    for (final e in ['ep1', 'ep2']) {
+      write('game/$e/json/a.chore.json', 'new');
+    }
+    for (final e in ['ep2', 'ep3']) {
+      write('game/$e/json/ui_quicktimeEvent.chore.json', 'chore');
+    }
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      for (final k in cookedNames) {
+        write(
+          'game/$e/cooked/$k.json',
+          k == 'schedule' ? '{"files": [], "scenes": {}}' : '{}',
+        );
+      }
+    }
+    final made = DateTime.utc(2026), remade = DateTime.utc(2026, 3);
+    for (final f in Directory(game).listSync(recursive: true)) {
+      if (f is! File) continue;
+      final rel = f.path.substring(game.length + 1);
+      f.setLastModifiedSync(switch (rel) {
+        'ep1/json/a.chore.json' || 'ep2/json/a.chore.json' => remade,
+        _ when rel.startsWith('ep3/cooked/') => DateTime.utc(2026, 2),
+        _ when rel.contains('/cooked/') => DateTime.utc(2026, 4),
+        _ => made,
+      });
+    }
+    for (final o in ['s1', 'ep1', 'ep2', 'ep3']) {
+      packOverlay('$game/$o');
+    }
+    final newest = seasonNewest(game, 's1');
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      expect(staleRecords('$game/$e', newest), isEmpty, reason: e);
+    }
+    final b = await balanceSeason(game, 's1');
+    expect(b.moved, 1);
+    expect(b.respelled, {'ep2', 'ep3'});
+    expect(
+      overlayGameFile('$game/s1', 'json/a.chore.json')!.readAsString(),
+      'new',
+    );
+    // The season's new file has the time of its newest record before.
+    expect(overlayGameFile('$game/s1', 'json/a.chore.json')!.modified, made);
+    expect(seasonNewest(game, 's1'), newest);
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      expect(staleRecords('$game/$e', newest), isEmpty, reason: e);
     }
   });
 }

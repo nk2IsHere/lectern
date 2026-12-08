@@ -7,7 +7,8 @@
 // episode and the season keeps the old one; this moves them back. Every
 // episode reads the same bytes before and after. A packed overlay gets its
 // new files in its archive, copied from the archive that held them with
-// their packed bytes, and a folder overlay gets them as loose files.
+// their packed bytes, and a folder overlay gets them as loose files. The plan
+// knows each file by its size and CRC-32 (game_balance_ids.dart).
 
 import 'dart:io';
 import 'dart:isolate';
@@ -15,22 +16,30 @@ import 'dart:math';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'game_balance_ids.dart';
 import 'game_base.dart';
 import 'game_files.dart';
 import 'game_folder.dart';
 import 'game_jobs.dart' show defaultJobs;
 import 'game_pack.dart';
 import 'game_remake.dart' show placeGameFile;
+import 'game_update.dart' show newestUnder;
 
 /// What [balanceSeason] did: the units whose season version changed, the
-/// episodes' copies it removed and those it made, and their bytes.
+/// episodes' copies it removed and those it made, their bytes, and the
+/// episodes that read a path in another spelling than before.
 typedef Balance = ({
   int moved,
   int removed,
   int added,
   int removedBytes,
   int addedBytes,
+  Set<String> respelled,
 });
+
+/// The folders of a season whose newest file the cooked records of its
+/// episodes are compared with (`seasonNewest`).
+const recordFolders = ['json', 'flows', 'scripts'];
 
 /// The overlays of [game] that playable episodes sit on.
 List<String> gameSeasons(String game) => {
@@ -111,8 +120,52 @@ Future<Balance> balanceSeason(
     for (final ps in seasonUnits.values)
       for (final p in ps) '$root/$p',
   }.toList();
-  final hashes = await hashGameFiles([for (final f in files) at[f]!]);
-  final hashOf = {for (var i = 0; i < files.length; i++) files[i]: hashes[i]};
+  // The episodes' and the season's archives are written again below while
+  // the plan's files are still read from the archives before.
+  final held = holdArchives(at.values);
+  try {
+    return await _balance(
+      game,
+      season,
+      eps,
+      at,
+      views,
+      contested,
+      seasonUnits,
+      files,
+      dryRun: dryRun,
+      log: log,
+      progress: progress,
+    );
+  } finally {
+    for (final a in held) {
+      a.close();
+    }
+  }
+}
+
+Future<Balance> _balance(
+  String game,
+  String season,
+  List<String> eps,
+  Map<String, GameFile> at,
+  Map<String, Map<String, Map<String, bool>>> views,
+  Set<String> contested,
+  Map<String, List<String>> seasonUnits,
+  List<String> files, {
+  required bool dryRun,
+  void Function(String)? log,
+  void Function(String)? progress,
+}) async {
+  final root = '$game/$season';
+  final (ids, compared) = await fileIdentities([for (final f in files) at[f]!]);
+  if (compared > 0) {
+    log?.call(
+      '$season: $compared files of the same size and CRC compared byte for '
+      'byte',
+    );
+  }
+  final hashOf = {for (var i = 0; i < files.length; i++) files[i]: ids[i]};
   String keyOf(Map<String, String> pathToFile) => ([
     for (final MapEntry(key: p, value: f) in pathToFile.entries)
       '${p.toLowerCase()}\t${hashOf[f]}',
@@ -215,13 +268,30 @@ Future<Balance> balanceSeason(
     seasonDrops: {for (final p in seasonDrops) p.toLowerCase()},
     episodeDrops: episodeDrops,
   );
+  var respelled = const <String>{};
   if (!dryRun) {
     progress?.call('$season balancing placing');
+    // The files that the season takes into its records, flows and scripts
+    // get the time of its newest such file before: its episodes read the
+    // same bytes, and their cooked records stay as current as they were.
+    final newest = newestUnder(root, recordFolders) ~/ 1000;
+    final times = <String, int>{
+      for (final MapEntry(key: p, value: f) in take.entries)
+        if (newest > 0 &&
+            recordFolders.contains(p.split('/').first.toLowerCase()) &&
+            f.modified.millisecondsSinceEpoch ~/ 1000 > newest)
+          p.toLowerCase(): newest,
+    };
     await _write(game, {
       for (final MapEntry(key: o, value: files) in keep.entries)
         o: (add: files, remove: const {}),
     }, log: log);
-    await _write(game, {root: (add: take, remove: seasonDrops)}, log: log);
+    await _write(
+      game,
+      {root: (add: take, remove: seasonDrops)},
+      times: times,
+      log: log,
+    );
     await _write(
       game,
       {
@@ -234,7 +304,7 @@ Future<Balance> balanceSeason(
       },
     );
     progress?.call('$season balancing checking');
-    await _check(game, root, eps, views, contested, hashOf);
+    respelled = _check(game, root, eps, views, contested, hashOf, at);
     progress?.call('$season balancing records');
     writeSeasonRecords(root, log: log);
   }
@@ -244,6 +314,7 @@ Future<Balance> balanceSeason(
     added: added,
     removedBytes: removedBytes,
     addedBytes: addedBytes,
+    respelled: respelled,
   );
 }
 
@@ -299,30 +370,40 @@ void _verifyPlan(
 const _part = '.balance-part';
 
 /// Places each of [files] at its path, a file there before replaced, on
-/// several isolates. A packed file is read through its archive's handle,
-/// which this isolate holds open. Each file is written beside its path and
-/// renamed over it. A stop leaves either version whole and a reader finds a
-/// file at the path throughout.
-Future<void> _place(List<(GameFile, String)> files) async {
+/// several isolates, with its time in seconds since 1970 where it has one.
+/// A packed file is read through its archive's handle, which this isolate
+/// holds open. Each file is written beside its path and renamed over it. A
+/// stop leaves either version whole and a reader finds a file at the path
+/// throughout.
+Future<void> _place(List<(GameFile, String, int?)> files) async {
   if (files.isEmpty) return;
   final dirs = {
-    for (final (_, to) in files) to.substring(0, to.lastIndexOf('/')),
+    for (final (_, to, _) in files) to.substring(0, to.lastIndexOf('/')),
   };
   for (final d in dirs) {
     Directory(d).createSync(recursive: true);
   }
   final n = defaultJobs().clamp(1, files.length);
   final parts = [
-    for (final run in diskRuns([for (final (f, _) in files) f], n))
+    for (final run in diskRuns([for (final (f, _, _) in files) f], n))
       [for (final i in run) files[i]],
   ];
   await Future.wait([
     for (final part in parts)
       Isolate.run(() {
-        for (final (from, to) in part) {
+        for (final (from, to, time) in part) {
           final made = '$to$_part';
           if (File(made).existsSync()) File(made).deleteSync();
-          placeGameFile(from, made);
+          if (time == null) {
+            placeGameFile(from, made);
+          } else {
+            // A copy, as a link would retime the file it shares.
+            File(made)
+              ..writeAsBytesSync(from.bytes())
+              ..setLastModifiedSync(
+                DateTime.fromMillisecondsSinceEpoch(time * 1000, isUtc: true),
+              );
+          }
           File(made).renameSync(to);
         }
       }),
@@ -333,12 +414,14 @@ Future<void> _place(List<(GameFile, String)> files) async {
 /// the paths of its `remove` out of it. A packed overlay gets them in its
 /// archives, written again with each entry read back, its added files
 /// copied with their packed bytes. A folder overlay gets them as loose
-/// files. The overlays are written side by side, each archive on an
-/// isolate of its own, their orders of first need read first. [done] gets
-/// the count of overlays written and of all.
+/// files. An added file whose lower-cased path [times] holds gets that time
+/// in seconds since 1970. The overlays are written side by side, each
+/// archive on an isolate of its own, their orders of first need read first.
+/// [done] gets the count of overlays written and of all.
 Future<void> _write(
   String game,
   Map<String, ({Map<String, GameFile> add, Set<String> remove})> work, {
+  Map<String, int> times = const {},
   void Function(String)? log,
   void Function(int done, int all)? done,
 }) async {
@@ -355,7 +438,8 @@ Future<void> _write(
       if (File('$dir/$p') case final f when f.existsSync()) f.deleteSync();
     }
     await _place([
-      for (final MapEntry(key: p, value: f) in w.add.entries) (f, '$dir/$p'),
+      for (final MapEntry(key: p, value: f) in w.add.entries)
+        (f, '$dir/$p', times[p.toLowerCase()]),
     ]);
     SliceOverlays.forget(dir);
   }
@@ -373,6 +457,7 @@ Future<void> _write(
         order: order,
         add: add,
         remove: remove,
+        times: times,
         reorder: false,
       );
       SliceOverlays.forget(dir);
@@ -415,18 +500,23 @@ List<String> _seasonFiles(String root, String u, Map<String, GameFile> at) {
 }
 
 /// Every episode reads each contested unit's files with the bytes it read
-/// before; a difference is a fault of this tool and stops it. The files are
-/// hashed on several isolates.
-Future<void> _check(
+/// before. A difference is a fault of this tool and stops it. Each file
+/// that an episode reads now has the size and CRC of the one it read
+/// before in its archive's index. The new archives' entries were read back
+/// against the files that they came from as they were written, and a file
+/// whose size and CRC alone could not tell it apart is hashed again.
+/// Returns the episodes that read a path
+/// in another spelling than before.
+Set<String> _check(
   String game,
   String root,
   List<String> eps,
   Map<String, Map<String, Map<String, bool>>> views,
   Set<String> contested,
-  Map<String, String> hashOf,
-) async {
-  final reads = <(String, String, String?)>[];
-  final files = <GameFile>[];
+  Map<String, String> idOf,
+  Map<String, GameFile> at,
+) {
+  final respelled = <String>{};
   for (final e in eps) {
     SliceOverlays.forget('$game/$e');
     for (final u in contested) {
@@ -434,19 +524,18 @@ Future<void> _check(
       if (ps == null) continue;
       for (final MapEntry(key: p, value: own) in ps.entries) {
         final now = sliceGameFile('$game/$e', p);
-        if (now == null) {
-          throw StateError('balance changed what $e reads at $p');
-        }
-        reads.add((e, p, hashOf[own ? '$game/$e/$p' : '$root/$p']));
-        files.add(now);
+        final was = own ? '$game/$e/$p' : '$root/$p';
+        final before = idOf[was]!;
+        final same =
+            now != null &&
+            (before.contains(comparedMark)
+                    ? comparedId(now)
+                    : '${now.length}:${crcOf(now)}') ==
+                before;
+        if (!same) throw StateError('balance changed what $e reads at $p');
+        if (spellingOf(now, p) != spellingOf(at[was]!, p)) respelled.add(e);
       }
     }
   }
-  final hashes = await hashGameFiles(files);
-  for (var i = 0; i < reads.length; i++) {
-    final (e, p, before) = reads[i];
-    if (hashes[i] != before) {
-      throw StateError('balance changed what $e reads at $p');
-    }
-  }
+  return respelled;
 }

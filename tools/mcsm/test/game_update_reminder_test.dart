@@ -307,7 +307,15 @@ void main() {
       final (c, text) = await update(args);
       expect((c, text.contains('to be balanced')), (0, false), reason: '$args');
     }
-    final (made, text) = await update(const []);
+    // With several runs the balance has a run of the tool of its own.
+    GameUpdateCommand.command = [
+      Platform.resolvedExecutable,
+      'run',
+      'bin/mcsm.dart',
+    ];
+    addTearDown(() => GameUpdateCommand.command = null);
+    final (made, text) = await update(const ['--jobs=2']);
+    expect(text, contains('progress: 0/1 s1 balancing reading'));
     expect(text, contains('s1: 0 units to the season'));
     expect(text, contains('s1: balanced\n'));
     expect(text, contains('game: up to date'));

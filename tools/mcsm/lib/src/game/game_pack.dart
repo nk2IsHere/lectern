@@ -139,6 +139,7 @@ Future<int> packOverlayApart(
   List<String> order = const [],
   Set<String> remove = const {},
   Map<String, GameFile> add = const {},
+  Map<String, int> times = const {},
   bool reorder = true,
 }) => Isolate.run(
   () => packOverlay(
@@ -146,6 +147,7 @@ Future<int> packOverlayApart(
     order: order,
     remove: remove,
     add: add,
+    times: times,
     reorder: reorder,
     check: true,
   ),

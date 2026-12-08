@@ -79,6 +79,13 @@ class GameUpdateCommand extends Command<int> {
             'plays.',
       )
       ..addFlag(
+        'balance-only',
+        hide: true,
+        help:
+            'Only balance the season of --season without asking, as the run '
+            'of a balance that an update with several runs starts.',
+      )
+      ..addFlag(
         'new-season',
         hide: true,
         help:
@@ -118,6 +125,10 @@ class GameUpdateCommand extends Command<int> {
   /// The folder that holds each new season's staging, which tests replace.
   /// Null takes `work/game/` of the data folder.
   static String? staging;
+
+  /// The command line of the runs that this update starts, which tests
+  /// replace. Null starts this tool again.
+  static List<String>? command;
 
   @override
   final name = 'update';
@@ -181,6 +192,18 @@ class GameUpdateCommand extends Command<int> {
         (release == null ? mcsmRepo() : null);
     if (repo == null && release == null) {
       throw UsageException('not in the mcsm repository or a release', usage);
+    }
+    if (argResults!['balance-only'] as bool) {
+      final season = argResults!['season'] as String?;
+      if (season == null) {
+        throw UsageException('--balance-only needs --season', usage);
+      }
+      return balanceRun(
+        (argResults!['out'] as String?) ?? gameDir(),
+        season,
+        commit: await _commit(repo, release),
+        out: out,
+      );
     }
     final Map<String, String> installs;
     try {
@@ -392,15 +415,7 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('game: current');
       return 0;
     }
-    final commit = repo == null
-        ? release!.commit
-        : (await Process.run('git', [
-            '-C',
-            repo,
-            'rev-parse',
-            '--short=8',
-            'HEAD',
-          ])).stdout.toString().trim();
+    final commit = await _commit(repo, release);
     var step = 0, failed = 0;
     void progress(String what) => out.writeln('progress: $step/$todo $what');
     final jobs =
@@ -468,14 +483,27 @@ class GameUpdateCommand extends Command<int> {
             await _told(season);
           }
           progress('$season balancing');
-          await balanceMarked(
-            game,
-            season,
-            commit: commit,
-            out: out,
-            progress: progress,
-            records: () => cookSeason(season),
-          );
+          // With several runs at once the balance has a run of its own, so
+          // this process goes on starting runs and passing their lines.
+          if (jobs > 1) {
+            final ok = await balanceApart(
+              game,
+              season,
+              args: [if (repo != null) '--repo=$repo'],
+              out: out,
+              progress: progress,
+              command: command,
+            );
+            if (!ok) failed++;
+          } else {
+            await balanceMarked(
+              game,
+              season,
+              commit: commit,
+              out: out,
+              progress: progress,
+            );
+          }
         } on Object catch (e) {
           out.writeln(
             '$season: the balance stopped ($e); it runs again at the next '
@@ -515,6 +543,7 @@ class GameUpdateCommand extends Command<int> {
         jobs: fresh.length,
         out: out,
         progress: progress,
+        command: command,
         environment: {'MCSM_SHADER_JOBS': half, 'MCSM_THREADS': half},
       );
       step += fresh.length;
@@ -587,6 +616,7 @@ class GameUpdateCommand extends Command<int> {
           jobs: jobs,
           out: out,
           progress: progress,
+          command: command,
           environment: shares,
         );
         // The children put the episodes in place anew: what this process
@@ -623,6 +653,7 @@ class GameUpdateCommand extends Command<int> {
           jobs: jobs,
           out: out,
           progress: progress,
+          command: command,
           environment: shares,
         );
         for (final n in both) {
@@ -688,6 +719,7 @@ class GameUpdateCommand extends Command<int> {
         jobs: jobs,
         out: out,
         progress: progress,
+        command: command,
         environment: shares,
         onEnd: (n, ok) {
           final season = seasonOf[n]!;
@@ -755,4 +787,17 @@ class GameUpdateCommand extends Command<int> {
     );
     return failed == 0 ? 0 : 1;
   }
+
+  /// The commit that the update's steps record: a release's own or the
+  /// checkout's.
+  static Future<String> _commit(String? repo, McsmRelease? release) async =>
+      repo == null
+      ? release!.commit
+      : (await Process.run('git', [
+          '-C',
+          repo,
+          'rev-parse',
+          '--short=8',
+          'HEAD',
+        ])).stdout.toString().trim();
 }

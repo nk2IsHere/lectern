@@ -50,6 +50,14 @@ final class EntryBytes extends EntrySource {
   final int time;
 }
 
+/// The bytes of the game file [file] with [time] in seconds since 1970 in
+/// place of its own, read when the archive is written.
+final class EntryRetimed extends EntrySource {
+  const EntryRetimed(this.file, this.time);
+  final GameFile file;
+  final int time;
+}
+
 /// [paths] in the order of [order], then the rest by path. Each path comes
 /// once. Paths compare without case and keep the spelling of [paths].
 List<String> inNeedOrder(Iterable<String> paths, List<String> order) {
@@ -108,7 +116,11 @@ void _writeArchive(
   // A checked archive is written beside [zip] and replaces it only after
   // its read-back.
   final out = check ? '$zip.pack' : zip;
-  final w = ArchiveWriter(out, level: level, ordered: true);
+  // A queued writer holds only a few entries' bytes at a time. An ordered
+  // writer would hold every retimed entry's bytes until its end.
+  final w = part.any((e) => e.$2 is EntryRetimed)
+      ? ArchiveWriter(out, level: level, queued: true)
+      : ArchiveWriter(out, level: level, ordered: true);
   try {
     for (final (rel, source) in part) {
       switch (source) {
@@ -118,6 +130,8 @@ void _writeArchive(
           w.addFile(rel, path, store: store(rel));
         case EntryBytes(:final bytes, :final time):
           w.addBytes(rel, bytes, time: time, store: store(rel));
+        case EntryRetimed(:final file, :final time):
+          w.addBytes(rel, file.bytes(), time: time, store: store(rel));
       }
     }
     w.finish();
@@ -137,21 +151,22 @@ void _writeArchive(
 
 // alloc-cold: a tool's pack of one overlay.
 /// Packs the overlay folder [dir] into `<name>.zip` and its `cooked/`
-/// folder into `cooked.zip`, a folder overlay whole. A packed overlay's
-/// loose files and the files of [add] by path, entries of other archives or
-/// files on disk, replace the entries at their paths, the paths in [remove]
-/// are left out and every other entry is copied with its packed bytes, as
-/// an entry of [add] is. An archive whose entries all stay as they are, in
-/// the same order, is not written again, and without [reorder] in any
-/// order. The entries come in the order of [order], then by path. With
-/// [check] every entry of a written archive is read back and compared with
-/// its source. The folded loose files are deleted after the archives are in
-/// place. Returns the count of entries.
+/// folder into `cooked.zip`, a folder overlay whole. Its loose files and the
+/// files of [add] by path replace the entries at their paths, the paths in
+/// [remove] are left out and every other entry, as an entry of [add], is
+/// copied with its packed bytes. An entry of [add] whose lower-cased path
+/// [times] holds is compressed again with that time in seconds since 1970.
+/// An archive whose entries stay as they are, in the same order or without
+/// [reorder] in any order, is not written again. The entries come in the
+/// order of [order], then by path. With [check] each entry of a written
+/// archive is read back against its source. The folded loose files are
+/// deleted after the archives are in place. Returns the count of entries.
 int packOverlay(
   String dir, {
   List<String> order = const [],
   Set<String> remove = const {},
   Map<String, GameFile> add = const {},
+  Map<String, int> times = const {},
   int level = 9,
   bool check = false,
   bool reorder = true,
@@ -201,7 +216,12 @@ int packOverlay(
       }
     }
     for (final MapEntry(:key, :value) in add.entries) {
-      sources[key.toLowerCase()] = (key, EntrySource.of(value));
+      final low = key.toLowerCase();
+      final t = times[low];
+      sources[low] = (
+        key,
+        t == null ? EntrySource.of(value) : EntryRetimed(value, t),
+      );
     }
     final keys = inNeedOrder(sources.keys, order);
     final parts = [
@@ -268,6 +288,7 @@ void _check(String zip, List<(String, EntrySource)> part) {
       final want = switch (part[i].$2) {
         EntryFile(:final path) => File(path).readAsBytesSync(),
         EntryBytes(:final bytes) => bytes,
+        EntryRetimed(:final file) => file.bytes(),
         EntryCopy(:final archive, :final entry) => archive.read(entry),
       };
       if (!sameBytes(got, want)) {
