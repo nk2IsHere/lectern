@@ -64,15 +64,25 @@ void main() {
     });
 
     test('the start keeps the YAML types of its values', () {
-      final values = d.startOf('prologue end');
-      expect(values, hasLength(7));
+      final records = d.startOf('prologue end');
       expect(
-        [for (final v in values) v.value],
+        [for (final r in records) r.agent],
+        ['logic_script', 'logic_game', 'logic_saveload'],
+      );
+      expect(
+        [for (final r in records) ...r.values.values],
         [
-          'TheEnd', 'TheEnd', true, 1, false, 'env_theEnd.dlog', //
+          'TheEnd', 'TheEnd', true, false, 'env_theEnd.dlog', //
           'cs_orderOfTheStone',
         ],
       );
+      expect(d.effectOf('jesse', 'male', 's1')!.startAgent, 'logic_game');
+      expect(d.effectOf('jesse', 'male', 's1')!.startValues, {
+        'logic_genderSFX': 1,
+      });
+      expect(d.effectOf('jesse', 'female', 's1')!.startValues, {
+        'logic_genderSFX': 0,
+      });
     });
   });
 
@@ -273,6 +283,32 @@ void main() {
       expect(p[0], contains('slice.yml: no declarations of this name'));
       expect(p[1], contains('the field args'));
       expect(p[2], contains('with_scenes is not a list of texts'));
+    });
+
+    test('a mod sets one value of a start by its name', () {
+      final m = mod('m', {
+        'starts.yml': '''
+- start: prologue end
+  agent: logic_saveload
+  values: {Auto Save: true}
+- start: prologue end
+  agent: logic_script
+  removed: true
+''',
+      });
+      final records = Declarations.fromFolders([
+        base,
+        m,
+      ]).startOf('prologue end');
+      expect(
+        [for (final r in records) r.agent],
+        ['logic_game', 'logic_saveload'],
+      );
+      expect(records.last.values, {
+        'Auto Save': true,
+        'Checkpoint Dialog File': 'env_theEnd.dlog',
+        'Checkpoint Dialog Node': 'cs_orderOfTheStone',
+      });
     });
 
     test("variants.yml's records are of a variant, an option or an option "

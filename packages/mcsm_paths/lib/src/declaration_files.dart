@@ -5,7 +5,18 @@ import 'package:yaml/yaml.dart';
 import 'read_text.dart';
 
 /// The form of a field's value in a declaration.
-enum FieldForm { text, flag, whole, number, texts, wholes, scalar }
+enum FieldForm {
+  text,
+  flag,
+  whole,
+  number,
+  texts,
+  wholes,
+  scalar,
+
+  /// A map of names to texts, numbers or flags.
+  named,
+}
 
 /// One subject of the declarations: its file, the fields of a record that
 /// form its key, every field it knows with its form and the fields that a
@@ -92,17 +103,18 @@ const declarationSubjects = {
       'default': _flag, 'optional': _flag, 'made_by_default': _flag,
       'overlay': _text, 'reuses': _text, 'sets': _texts, 'property': _text,
       'values': FieldForm.wholes, 'new_game': _whole, 'removed': _flag,
+      'start_agent': _text, 'start_values': FieldForm.named,
     },
     required: {'variant'},
   ),
   'starts.yml': DeclarationSubject(
     'starts.yml',
-    key: ['start', 'agent', 'key'],
+    key: ['start', 'agent'],
     fields: {
-      'start': _text, 'agent': _text, 'key': _text, //
-      'value': FieldForm.scalar, 'removed': _flag,
+      'start': _text, 'agent': _text, 'values': FieldForm.named, //
+      'removed': _flag,
     },
-    required: {'start', 'agent', 'key', 'value'},
+    required: {'start', 'agent', 'values'},
   ),
   'estimates.yml': DeclarationSubject(
     'estimates.yml',
@@ -225,6 +237,7 @@ const _formWords = {
   FieldForm.texts: 'a list of texts',
   FieldForm.wholes: 'a list of whole numbers',
   FieldForm.scalar: 'a text, a number or true or false',
+  FieldForm.named: 'a map of names to texts, numbers or true or false',
 };
 
 /// [v] in the form [form], or null when it has another.
@@ -239,5 +252,11 @@ Object? _value(Object? v, FieldForm form) => switch (form) {
   FieldForm.wholes when v is List && v.every((e) => e is int) =>
     List<int>.unmodifiable(v.cast<int>()),
   FieldForm.scalar when v is String || v is num || v is bool => v,
+  FieldForm.named
+      when v is Map &&
+          v.values.every((e) => e is String || e is num || e is bool) =>
+    Map<String, Object>.unmodifiable({
+      for (final MapEntry(:key, :value) in v.entries) '$key': value as Object,
+    }),
   _ => null,
 };

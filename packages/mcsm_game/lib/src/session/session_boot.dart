@@ -268,8 +268,8 @@ extension GameSessionBoot on GameSession {
       season.need(season.firstEpisodeSet, 'the first episode set'),
     );
     final start = sliceStart();
-    for (final v in start.values) {
-      write(agentProps(v.agent), v.key, v.value);
+    for (final (agent, key, value) in start.values) {
+      write(agentProps(agent), key, value);
     }
     loadScript(
       script ??
@@ -287,16 +287,36 @@ extension GameSessionBoot on GameSession {
   /// values of its `start` in `starts.yml` and its `start_script`, those of
   /// the first slice that declares a start script where its own declares
   /// none.
-  ({List<DeclaredStart> values, String? script}) sliceStart() {
+  /// Each value is written into its agent's property in the order given:
+  /// the start's records, then the start values of the option of each
+  /// variant that the slice is made with, its own option or the variant's
+  /// default.
+  ({List<(String, String, Object)> values, String? script}) sliceStart() {
     final d = gameDeclarations();
-    final own = d.overlayOf(baseNameOf(slice.root))?.slice;
-    final from = own?.startScript != null
-        ? own
+    final own = d.overlayOf(baseNameOf(slice.root));
+    final from = own?.slice.startScript != null
+        ? own!.slice
         : d.slices.where((s) => s.startScript != null).firstOrNull;
-    return (
-      values: from?.start == null ? const [] : d.startOf(from!.start!),
-      script: from?.startScript,
-    );
+    if (from?.start == null) {
+      return (values: const [], script: from?.startScript);
+    }
+    final values = <(String, String, Object)>[
+      for (final r in d.startOf(from!.start!))
+        for (final MapEntry(:key, :value) in r.values.entries)
+          (r.agent, key, value),
+    ];
+    for (final v in d.variants) {
+      final option = own?.option?.variant == v
+          ? own!.option!.option
+          : d.defaultOf(v).option;
+      final e = d.effectOf(v, option, season.name);
+      if (e?.startAgent case final agent?) {
+        for (final MapEntry(:key, :value) in e!.startValues.entries) {
+          values.add((agent, key, value));
+        }
+      }
+    }
+    return (values: values, script: from.startScript);
   }
 
   /// What the menu leaves before an episode starts: the current subproject

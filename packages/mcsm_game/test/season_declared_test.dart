@@ -74,15 +74,23 @@ void main() {
     final tree = d.slice('adv_forestTreehouse')!;
     expect(tree.startScript, 'ForestTreehouse.lua');
     expect(
-      [for (final v in d.startOf(tree.start!)) (v.agent, v.key, v.value)],
+      [
+        for (final r in d.startOf(tree.start!))
+          for (final MapEntry(:key, :value) in r.values.entries)
+            (r.agent, key, value),
+        // The default option's start values, the male Jesse's.
+        for (final MapEntry(:key, :value)
+            in d.effectOf('jesse', 'male', 's1')!.startValues.entries)
+          ('logic_game', key, value),
+      ],
       const [
         ('logic_script', 'Script - Current', 'TheEnd'),
         ('logic_script', 'Script - Previous', 'TheEnd'),
         ('logic_game', 'bEnteredTheEnd', true),
-        ('logic_game', 'logic_genderSFX', 1),
         ('logic_saveload', 'Auto Save', false),
         ('logic_saveload', 'Checkpoint Dialog File', 'env_theEnd.dlog'),
         ('logic_saveload', 'Checkpoint Dialog Node', 'cs_orderOfTheStone'),
+        ('logic_game', 'logic_genderSFX', 1),
       ],
     );
   });

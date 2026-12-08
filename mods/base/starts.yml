@@ -1,31 +1,14 @@
-# The values that a scene slice's start writes before its script, each into a property of a logic agent, converted to
-# the type of the property where the agent has it. "prologue end" is the state that Ep101's prologue leaves before the
-# treehouse: the scripts at TheEnd, the save slot's checkpoint at the end of env_theEnd.dlog and no auto save.
+# The values that a scene slice's start writes before its script, one record per start and logic agent, each value
+# into a property of the agent, converted to the type of the property where the agent has it. A mod sets one value by
+# its name in values. "prologue end" is the state that Ep101's prologue leaves before the treehouse: the scripts at
+# TheEnd, the save slot's checkpoint at the end of env_theEnd.dlog and no auto save. The option of each variant that
+# the slice is made with adds its start values (variants.yml).
 - start: prologue end
   agent: logic_script
-  key: Script - Current
-  value: TheEnd
-- start: prologue end
-  agent: logic_script
-  key: Script - Previous
-  value: TheEnd
+  values: {Script - Current: TheEnd, Script - Previous: TheEnd}
 - start: prologue end
   agent: logic_game
-  key: bEnteredTheEnd
-  value: true
-- start: prologue end
-  agent: logic_game
-  key: logic_genderSFX
-  value: 1
+  values: {bEnteredTheEnd: true}
 - start: prologue end
   agent: logic_saveload
-  key: Auto Save
-  value: false
-- start: prologue end
-  agent: logic_saveload
-  key: Checkpoint Dialog File
-  value: env_theEnd.dlog
-- start: prologue end
-  agent: logic_saveload
-  key: Checkpoint Dialog Node
-  value: cs_orderOfTheStone
+  values: {Auto Save: false, Checkpoint Dialog File: env_theEnd.dlog, Checkpoint Dialog Node: cs_orderOfTheStone}

@@ -36,11 +36,18 @@
   values: [4, 5, 6]
   # The value that a new game takes without a pick, the male Jesse's first look.
   new_game: 4
+  # The values that a scene slice's start writes for the option, as PlayerChoice.lua's OnLogicReady leaves them:
+  # logic_genderSFX 1 for the male Jesse, 0 for the female, which the voice events' crossfades read
+  # [LOCAL PlayerChoice.lua, formats/telltale/sound-runtime.md].
+  start_agent: logic_game
+  start_values: {logic_genderSFX: 1}
 - variant: jesse
   option: female
   season: s1
   # The female Jesse is the base data and enables no set of her own.
   values: [1, 2, 3]
+  start_agent: logic_game
+  start_values: {logic_genderSFX: 0}
 - variant: jesse
   option: male
   season: s2

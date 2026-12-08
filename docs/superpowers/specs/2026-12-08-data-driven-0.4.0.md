@@ -49,7 +49,7 @@ the draft has them.
 | `builds.yml` | a build of a season's exe that the slicer is traced on | `season`, `sha256` |
 | `slices.yml` | a slice: an episode, a scene, a check | `name` |
 | `variants.yml` | a variant that changes the slices that list it, one of its options, or what an option does in a season | the given ones of `variant`, `option`, `season` |
-| `starts.yml` | one value that a scene slice's start writes | `start`, `agent`, `key` |
+| `starts.yml` | the values that a scene slice's start writes into one agent | `start`, `agent` |
 | `estimates.yml` | the setup's measured costs | the given ones of `season`, `slice`, `variant`, `option` |
 | `settings_rows.yml` | a row of the player's options on a game's settings page in play | `season`, `page`, `option` |
 | `<ui mod>/<season>/menu.yml` | the main menu's look of a season | the file itself |
@@ -207,6 +207,7 @@ same fields and no new keys.
 | `sets` | season | The resource sets that the option enables in an episode of the season, `{number}` its "Episode - Number" [SRC PlayerChoice.lua]. |
 | `values` | season | The values of the variant's `property` that the option stands for, in the order of the character select's looks [SRC PlayerChoice.lua, Menu_CharacterSelect.lua]. |
 | `new_game` | season | The value of `property` that a new game takes without a pick, on the default option. |
+| `start_agent`, `start_values` | season | The agent and the values that a scene slice's start writes for the option in the season, after the start's own. |
 
 A slice takes, for every declared variant, the option that the tool gives with `--option` or else the variant's
 default, and the slicer enables that option's sets of the slice's season; the slice's manifest records the options in
@@ -221,11 +222,16 @@ exe's, so no part of them stays in the engine presets.
 # The prologue's exit state, which the treehouse's start writes before its script [SRC ForestTreehouse.lua].
 - start: prologue end
   agent: logic_script
-  key: Script - Current
-  value: TheEnd
+  values: {Script - Current: TheEnd, Script - Previous: TheEnd}
 ```
 
-The seven values of `seedSliceEntry` become seven records. A value keeps its YAML type: text, `true`, `1`.
+A record holds the values that a start writes into one logic agent, known by `start` and `agent`. The merge goes one
+level into `values`: a mod's record sets the values it names and keeps the others, and `removed: true` drops the
+whole record. A value keeps its YAML type: text, `true`, `1`. A value that depends on the option that the scene slice
+is made for is not part of the start: the option's record of the season gives it as `start_agent` and `start_values`
+(`variants.yml`), such as `logic_genderSFX`, 1 for the male Jesse and 0 for the female, as PlayerChoice.lua's
+OnLogicReady sets it [LOCAL PlayerChoice.lua]. The start writes its records in their order, then the start values of
+the option of each variant that the slice is made with.
 
 ### Estimates
 

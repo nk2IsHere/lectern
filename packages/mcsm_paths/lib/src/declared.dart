@@ -163,7 +163,10 @@ final class DeclaredEffect {
       sets = _texts(m['sets']),
       property = m['property'] as String?,
       values = m['values'] as List<int>? ?? const [],
-      newGame = m['new_game'] as int?;
+      newGame = m['new_game'] as int?,
+      startAgent = m['start_agent'] as String?,
+      startValues =
+          (m['start_values'] as Map?)?.cast<String, Object>() ?? const {};
 
   final String variant, option, season;
 
@@ -179,6 +182,11 @@ final class DeclaredEffect {
   /// The value of [property] that a new game takes without a pick.
   final int? newGame;
 
+  /// The agent that a scene slice's start of the option writes
+  /// [startValues] into, after the start's own values.
+  final String? startAgent;
+  final Map<String, Object> startValues;
+
   /// The sets of the episode numbered [number], those with the number left
   /// out when it is null.
   List<String> setsOf(int? number) => expandNamePatterns(
@@ -192,12 +200,12 @@ final class DeclaredStart {
   DeclaredStart.of(Map<String, Object?> m)
     : start = m['start']! as String,
       agent = m['agent']! as String,
-      key = m['key']! as String,
-      value = m['value']!;
-  final String start, agent, key;
+      values = (m['values']! as Map).cast<String, Object>();
+  final String start, agent;
 
-  /// A text, a number or a flag, as the YAML gives it.
-  final Object value;
+  /// The values by the agent's property, each a text, a number or a flag
+  /// as the YAML gives it.
+  final Map<String, Object> values;
 }
 
 /// The setup's measured costs of a season, a slice or an option, or of the
@@ -353,6 +361,14 @@ void checkDeclarations(
         key,
         'option ${e.option} of ${e.variant} is of the '
             'season ${e.season}, which no file declares.',
+      );
+    }
+    if (e.startValues.isNotEmpty && e.startAgent == null) {
+      bad(
+        'variants.yml',
+        key,
+        'option ${e.option} of ${e.variant} in ${e.season} has start values '
+            'and no start_agent.',
       );
     }
     if (e.values.isNotEmpty && e.property == null) {

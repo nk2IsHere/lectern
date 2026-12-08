@@ -230,7 +230,15 @@ final class Declarations {
       if (at < 0) {
         into.add(_Record(file.path, {...record}));
       } else {
-        into[at] = _Record(file.path, {...into[at].fields, ...record});
+        // A map of values takes the names it gives over the earlier ones.
+        final had = into[at].fields;
+        into[at] = _Record(file.path, {
+          ...had,
+          for (final MapEntry(:key, :value) in record.entries)
+            key: value is Map && had[key] is Map
+                ? {...had[key]! as Map, ...value}
+                : value,
+        });
       }
     }
   }
@@ -350,7 +358,13 @@ enum _VariantKind {
     'overlay',
     'reuses',
   }, "an option's record without a season"),
-  season({'sets', 'values', 'new_game'}, "an option's record with a season");
+  season({
+    'sets',
+    'values',
+    'new_game',
+    'start_agent',
+    'start_values',
+  }, "an option's record with a season");
 
   const _VariantKind(this.fields, this.record);
   final Set<String> fields;
