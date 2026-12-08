@@ -324,7 +324,7 @@ extension GameSessionBoot on GameSession {
     if (!resources.bundles.containsKey(slot)) {
       final meta = runtime.props.detached('bundle:$slot/metadata_slot.prop');
       final d = gameDeclarations();
-      for (final c in d.choices) {
+      for (final c in d.variants) {
         final e = d.effectOf(c, d.defaultOf(c).option, season.name);
         if ((e?.property, e?.newGame) case (final p?, final v?)) {
           meta.setLocal(symbolOfLua(p), 'float', v.toDouble());

@@ -38,7 +38,7 @@ void main() {
       expect(d.slice('ep203')!.scope, SliceScope.play);
     });
 
-    test('the Jesse choice', () {
+    test('the Jesse variant', () {
       final options = d.optionsOf('jesse');
       expect(
         [for (final o in options) o.label],
@@ -55,6 +55,12 @@ void main() {
         (female.optional, female.madeByDefault, female.reuses),
         (true, true, 'male'),
       );
+      // The variant's record gives the property of every season's record.
+      for (final season in ['s1', 's2']) {
+        for (final o in ['male', 'female']) {
+          expect(d.effectOf('jesse', o, season)!.property, 'Player Choice');
+        }
+      }
     });
 
     test('the start keeps the YAML types of its values', () {
@@ -177,16 +183,16 @@ void main() {
   variants: [jesse, voice]
 ''',
         'variants.yml': '''
-- choice: voice
+- variant: voice
   option: en
   label: English voices
   default: true
-- choice: voice
+- variant: voice
   option: es
   label: Spanish voices
   optional: true
   overlay: '{slice}_es'
-- choice: voice
+- variant: voice
   option: es
   season: s1
   sets: ['Spanish{number}']
@@ -269,6 +275,33 @@ void main() {
       expect(p[2], contains('with_scenes is not a list of texts'));
     });
 
+    test("variants.yml's records are of a variant, an option or an option "
+        'in a season', () {
+      final m = mod('m', {
+        'variants.yml': """
+- variant: jesse
+  label: Jesse
+- variant: jesse
+  option: male
+  season: s1
+  property: Look
+- variant: jesse
+  season: s1
+- variant: voice
+  option: en
+  label: English
+  default: true
+  overlay: '{slice}_en'
+  sets: [x]
+""",
+      });
+      final p = problems([base, m]).join('\n');
+      expect(p, contains("variant jesse has label, which an option's record"));
+      expect(p, contains("has property, which a variant's record gives"));
+      expect(p, contains('has a season and no option'));
+      expect(p, contains("has sets, which an option's record with a season"));
+    });
+
     test('broken references are refused after the merge', () {
       final m = mod('m', {
         'seasons.yml': '- id: s2\n  base: ep101\n',
@@ -283,7 +316,7 @@ void main() {
 - name: nothing
   removed: true
 ''',
-        'variants.yml': '- choice: jesse\n  option: male\n  default: false\n',
+        'variants.yml': '- variant: jesse\n  option: male\n  default: false\n',
       });
       final p = problems([base, m]).join('\n');
       expect(p, contains('removes name nothing'));
@@ -292,7 +325,7 @@ void main() {
       expect(p, contains('neither an episode nor a scene'));
       expect(p, contains('ep101_female of slice ep101_female is also'));
       expect(p, contains('the base ep101, which is not a slice of the season'));
-      expect(p, contains('the choice jesse has 0 default options'));
+      expect(p, contains('the variant jesse has 0 default options'));
       expect(p, contains('option male of jesse has no overlay'));
     });
 

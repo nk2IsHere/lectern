@@ -17,20 +17,20 @@ String otherSeasonsText(int season) => [
     if (s != season) seasonName(s),
 ].join(' and ');
 
-/// The word that every option label of [choice] ends in, Jesse for Male
-/// Jesse and Female Jesse, else the choice's id.
-String choiceNoun(String choice) {
+/// The word that every option label of [variant] ends in, Jesse for Male
+/// Jesse and Female Jesse, else the variant's id.
+String variantNoun(String variant) {
   final last = {
-    for (final o in gameDeclarations().optionsOf(choice))
+    for (final o in gameDeclarations().optionsOf(variant))
       o.label.split(' ').last,
   };
-  return last.length == 1 ? last.single : choice;
+  return last.length == 1 ? last.single : variant;
 }
 
 /// The overlays of every option of [options] beside the episodes' own in
 /// words, "both Jesses" for the female Jesse beside the male.
 String everyOptionText(List<DeclaredOption> options) {
-  final noun = choiceNoun(options.first.choice);
+  final noun = variantNoun(options.first.variant);
   return options.length == 1 ? 'both ${noun}s' : 'all ${noun}s';
 }
 
@@ -164,7 +164,7 @@ const seasonsText =
 /// The text of the row of the option [o], whose overlays add [bytes].
 String optionText(DeclaredOption o, int bytes) =>
     'Also converts the episodes for ${optionWords(o)}, so you can play as '
-    'any ${choiceNoun(o.choice)}. Adds about ${gb(bytes)}, and the conversion '
+    'any ${variantNoun(o.variant)}. Adds about ${gb(bytes)}, and the conversion '
     'takes up to twice as long. You can remove them later in Settings, Game.';
 
 String tasksText(int auto, int cores, int memoryGb) =>

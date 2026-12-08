@@ -10,7 +10,7 @@
   scope: play
   # The episode set that the slice boots with.
   episode: Minecraft101
-  # The choices of variants.yml whose options make an overlay of the slice beside its own.
+  # The variants of variants.yml whose options make an overlay of the slice beside its own.
   variants: [jesse]
   # The shipped choice logs of the episode, Set A and Set B of its Generated Choices, which a later episode of the season
   # reads for an episode that the playthrough skipped [SRC ChoiceStats.lua, Menu_EpisodeSelect.lua].

@@ -38,7 +38,7 @@ class GameDeclarationsCommand extends Command<int> {
     }
     for (final o in d.options) {
       out.writeln(
-        'option ${o.choice} ${o.option}: ${o.label}'
+        'option ${o.variant} ${o.option}: ${o.label}'
         '${o.isDefault ? ', default' : ''}',
       );
     }

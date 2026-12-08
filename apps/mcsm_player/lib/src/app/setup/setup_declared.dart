@@ -40,16 +40,16 @@ List<String> plannedEpisodes(List<int> seasons) => [
 ];
 
 /// The options that make an overlay of each episode beside the episode's
-/// own: the options that are not the default of the choices that the
+/// own: the options that are not the default of the variants that the
 /// seasons' episodes list, in their order.
 List<DeclaredOption> setupOptions() {
-  final choices = {
+  final variants = {
     for (final s in _d.slices)
       if (s.isEpisode && s.scope == SliceScope.play) ...s.variants,
   };
   return [
     for (final o in _d.options)
-      if (!o.isDefault && choices.contains(o.choice)) o,
+      if (!o.isDefault && variants.contains(o.variant)) o,
   ];
 }
 
@@ -64,10 +64,10 @@ Set<String> defaultSetupOptions() => {
     if (!o.optional || o.madeByDefault) o.option,
 };
 
-/// The default option of [o]'s choice, whose overlay is the episode's own.
-DeclaredOption baseOf(DeclaredOption o) => _d.defaultOf(o.choice);
+/// The default option of [o]'s variant, whose overlay is the episode's own.
+DeclaredOption baseOf(DeclaredOption o) => _d.defaultOf(o.variant);
 
-/// The default option of the setup's first option's choice, whose overlay
+/// The default option of the setup's first option's variant, whose overlay
 /// is each episode's own, or null without options.
 DeclaredOption? baseOption() => setupOptions().map(baseOf).firstOrNull;
 

@@ -1,4 +1,4 @@
-# base: the base game's declarations, the seasons, the traced builds, the slices, the options of the Jesse choice, the
+# base: the base game's declarations, the seasons, the traced builds, the slices, the options of the Jesse variant, the
 # values of the scene slices' starts and the setup's estimates, one file per subject. The tool and the player read them
 # under every other mod's (the design of game content from data in docs/superpowers/specs). It holds no game data and
 # lies on top of no overlay.

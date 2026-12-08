@@ -116,7 +116,7 @@ final class GameSlices {
     final of = e?.of, reuses = e?.option?.reuses;
     if (of == null || reuses == null) return null;
     final o = declarations
-        .optionsOf(e!.option!.choice)
+        .optionsOf(e!.option!.variant)
         .firstWhere((o) => o.option == reuses);
     return o.overlayOf(of);
   }

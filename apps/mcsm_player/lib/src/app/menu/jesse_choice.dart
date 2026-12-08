@@ -49,7 +49,7 @@ String jesseVoice(int season, int choice) => _of(season, choice).option;
 String jesseLabel(int season, int choice) {
   final e = _of(season, choice);
   final label = gameDeclarations()
-      .optionsOf(e.choice)
+      .optionsOf(e.variant)
       .firstWhere((o) => o.option == e.option)
       .label
       .split(' ')

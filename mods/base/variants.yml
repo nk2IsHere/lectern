@@ -1,16 +1,21 @@
-# The options of the choices that change a slice, each option making an overlay of every slice that lists its choice.
-# A record without a season gives the option's name and its place in the menus and the setup. A record with a season
-# gives what the option does in that season: the resource sets that it enables in an episode and the values of the save
-# slot's property that it stands for. A slice of an option takes the option's effects, and the default option's of every
-# other choice.
-- # The choice and its option.
-  choice: jesse
+# The variants that change a slice and their options, each option making an overlay of every slice that lists its
+# variant. A record of a variant alone gives what its options share. A record of an option gives its name and its place
+# in the menus and the setup. A record of an option and a season gives what the option does in that season: the
+# resource sets that it enables in an episode and the values of the variant's property that it stands for. A slice of
+# an option takes the option's effects, and the default option's of every other variant.
+- # The variant.
+  variant: jesse
+  # The save slot's property that holds the Jesse, whose values the options' season records give
+  # [SRC PlayerChoice.lua, Menu_CharacterSelect.lua].
+  property: Player Choice
+- # The variant and its option.
+  variant: jesse
   option: male
   # The option's name in the menus and the setup.
   label: Male Jesse
-  # The option whose overlay is the slice itself, which a slice of another option of the choice replaces.
+  # The option whose overlay is the slice itself, which a slice of another option of the variant replaces.
   default: true
-- choice: jesse
+- variant: jesse
   option: female
   label: Female Jesse
   # The player chooses whether it is made, in the setup and in Settings, Game. The setup makes it unless the player
@@ -21,35 +26,31 @@
   overlay: '{slice}_female'
   # The option whose overlay of the same slice gives this one its textures where they are the same.
   reuses: male
-- choice: jesse
+- variant: jesse
   option: male
   season: s1
   # The resource sets that PlayerChoice.lua enables for the male Jesse, {number} the episode's "Episode - Number".
   sets: [JesseMale, 'JesseMale{number}', 'JesseMaleChores{number}']
-  # The save slot's property that holds the Jesse and the values of the male Jesse's looks in the character select,
-  # after the female Jesse's [SRC PlayerChoice.lua, Menu_CharacterSelect.lua].
-  property: Player Choice
+  # The values of the property for the male Jesse's looks in the character select, after the female Jesse's
+  # [SRC PlayerChoice.lua, Menu_CharacterSelect.lua].
   values: [4, 5, 6]
   # The value that a new game takes without a pick, the male Jesse's first look.
   new_game: 4
-- choice: jesse
+- variant: jesse
   option: female
   season: s1
   # The female Jesse is the base data and enables no set of her own.
-  property: Player Choice
   values: [1, 2, 3]
-- choice: jesse
+- variant: jesse
   option: male
   season: s2
   # PlayerChoice_Set also enables JesseMaleChores{number}, which S2 registers no set for, and the exe's reconfigure
   # skips it.
   sets: [JesseMale, 'JesseMale{number}']
   # A choice above kChoicesPerGender, six, is male [SRC PlayerChoice.lua].
-  property: Player Choice
   values: [7, 8, 9, 10, 11, 12]
   new_game: 7
-- choice: jesse
+- variant: jesse
   option: female
   season: s2
-  property: Player Choice
   values: [1, 2, 3, 4, 5, 6]

@@ -3,7 +3,7 @@
 # option holds that option's overlays of the season, a record with a season alone the season's own costs and a record
 # with neither those of the whole conversion. A play slice without a record of its own takes its season's mean.
 - season: s1
-  choice: jesse
+  variant: jesse
   option: male
   # The bytes of the option's made overlays before the season's balance. The male Jesse's hold the season's own
   # folder and its extra scene.
@@ -20,7 +20,7 @@
   # again included. The male Jesse's are the earlier balances of the male Jesse alone scaled by the same change.
   balance_minutes: 12.7
 - season: s1
-  choice: jesse
+  variant: jesse
   option: female
   overlay_bytes: 9950000000
   balanced_bytes: 3210000000
@@ -28,7 +28,7 @@
   overlay_minutes: 4.1
   balance_minutes: 18.6
 - season: s2
-  choice: jesse
+  variant: jesse
   option: male
   overlay_bytes: 11980000000
   balanced_bytes: 8480000000
@@ -36,7 +36,7 @@
   overlay_minutes: 21.2
   balance_minutes: 3.2
 - season: s2
-  choice: jesse
+  variant: jesse
   option: female
   overlay_bytes: 10850000000
   balanced_bytes: 1830000000

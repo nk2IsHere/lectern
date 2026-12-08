@@ -7,8 +7,8 @@ import 'slashed.dart';
 import 'slice_files.dart';
 
 /// The game's content as the base game and the mods declare it: seasons,
-/// traced builds, slices, the options of the variant choices, the values of
-/// the slices' starts, the setup's estimates and the player's rows on the
+/// traced builds, slices, the options of the variants, the values of the
+/// slices' starts, the setup's estimates and the player's rows on the
 /// game's settings pages in play (the design of game content from data in
 /// docs/superpowers/specs).
 ///
@@ -34,7 +34,8 @@ final class Declarations {
   /// The slices in the order of play and of making.
   final List<DeclaredSlice> slices;
 
-  /// The options of every choice, the options of one choice in their order.
+  /// The options of every variant, the options of one variant in their
+  /// order.
   final List<DeclaredOption> options;
 
   /// What each option does in each season.
@@ -124,23 +125,28 @@ final class Declarations {
         }
       }
     }
-    // An option's record gives its label and its place in the menus, a
-    // season's record of it what it does in that season.
-    const ofSeason = {'sets', 'property', 'values', 'new_game'};
+    // A variant's record gives what its options share, an option's record
+    // its label and its place in the menus, and a season's record of an
+    // option what the option does in that season.
     for (final r in merged['variants.yml']!) {
-      final seasonal = r.fields['season'] != null;
+      final kind = _variantKind(r.fields);
       final what = declarationSubjects['variants.yml']!.describe(r.fields);
-      if (!seasonal && r.fields['label'] == null) {
+      if (kind == null) {
+        problems.add('${r.path}: $what has a season and no option.');
+        continue;
+      }
+      if (kind == _VariantKind.option && r.fields['label'] == null) {
         problems.add('${r.path}: $what has no label.');
       }
       for (final k in r.fields.keys) {
-        if (seasonal != ofSeason.contains(k) &&
-            !const {'choice', 'option', 'season'}.contains(k)) {
-          problems.add(
-            '${r.path}: $what has $k, which '
-            '${seasonal ? 'the option\'s record without a season' : 'a record with a season'} '
-            'gives.',
-          );
+        if (const {'variant', 'option', 'season', 'removed'}.contains(k)) {
+          continue;
+        }
+        final owner = _VariantKind.values.firstWhere(
+          (v) => v.fields.contains(k),
+        );
+        if (owner != kind) {
+          problems.add('${r.path}: $what has $k, which ${owner.record} gives.');
         }
       }
     }
@@ -157,11 +163,18 @@ final class Declarations {
       [for (final m in of('slices.yml')) DeclaredSlice.of(m)],
       [
         for (final m in of('variants.yml'))
-          if (m['season'] == null) DeclaredOption.of(m),
+          if (_variantKind(m) == _VariantKind.option) DeclaredOption.of(m),
       ],
       [
         for (final m in of('variants.yml'))
-          if (m['season'] != null) DeclaredEffect.of(m),
+          if (_variantKind(m) == _VariantKind.season)
+            DeclaredEffect.of({
+              for (final v in of('variants.yml'))
+                if (_variantKind(v) == _VariantKind.variant &&
+                    v['variant'] == m['variant'])
+                  ...v,
+              ...m,
+            }),
       ],
       [for (final m in of('starts.yml')) DeclaredStart.of(m)],
       [for (final m in of('estimates.yml')) DeclaredEstimate.of(m)],
@@ -230,15 +243,15 @@ final class Declarations {
   DeclaredSlice? slice(String name) =>
       slices.where((s) => s.name == name).firstOrNull;
 
-  /// The options of the choice [choice] in their order.
-  List<DeclaredOption> optionsOf(String choice) => [
+  /// The options of the variant [variant] in their order.
+  List<DeclaredOption> optionsOf(String variant) => [
     for (final o in options)
-      if (o.choice == choice) o,
+      if (o.variant == variant) o,
   ];
 
-  /// The default option of [choice].
-  DeclaredOption defaultOf(String choice) =>
-      optionsOf(choice).firstWhere((o) => o.isDefault);
+  /// The default option of [variant].
+  DeclaredOption defaultOf(String variant) =>
+      optionsOf(variant).firstWhere((o) => o.isDefault);
 
   /// The slices of the season [season] in their order.
   List<DeclaredSlice> slicesOf(String season) => [
@@ -253,17 +266,19 @@ final class Declarations {
       if (s.isEpisode) s,
   ];
 
-  /// What the option [option] of [choice] does in [season], or null.
-  DeclaredEffect? effectOf(String choice, String option, String season) =>
+  /// What the option [option] of [variant] does in [season], or null.
+  DeclaredEffect? effectOf(String variant, String option, String season) =>
       effects
           .where(
             (e) =>
-                e.choice == choice && e.option == option && e.season == season,
+                e.variant == variant &&
+                e.option == option &&
+                e.season == season,
           )
           .firstOrNull;
 
-  /// The choices in the order of their first option.
-  List<String> get choices => {for (final o in options) o.choice}.toList();
+  /// The variants in the order of their first option.
+  List<String> get variants => {for (final o in options) o.variant}.toList();
 
   /// The traced builds of [season].
   List<DeclaredBuild> buildsOf(String season) => [
@@ -312,7 +327,7 @@ final class Declarations {
     return i < 0 ? null : i + 1;
   }
 
-  /// The overlays of [slice] for each option of its choices that is not the
+  /// The overlays of [slice] for each option of its variants that is not the
   /// default, with the option, in the order of the options.
   List<({String overlay, DeclaredOption option})> optionOverlays(
     DeclaredSlice slice,
@@ -322,6 +337,35 @@ final class Declarations {
         if (!o.isDefault) (overlay: o.overlayOf(slice.name), option: o),
   ];
 }
+
+/// The kinds of the records of `variants.yml`, by the key fields they give,
+/// with the fields of each.
+enum _VariantKind {
+  variant({'property'}, "a variant's record"),
+  option({
+    'label',
+    'default',
+    'optional',
+    'made_by_default',
+    'overlay',
+    'reuses',
+  }, "an option's record without a season"),
+  season({'sets', 'values', 'new_game'}, "an option's record with a season");
+
+  const _VariantKind(this.fields, this.record);
+  final Set<String> fields;
+  final String record;
+}
+
+/// The kind of the record [m] of `variants.yml`, or null for a season
+/// without an option.
+_VariantKind? _variantKind(Map<String, Object?> m) =>
+    switch ((m['option'] != null, m['season'] != null)) {
+      (false, false) => _VariantKind.variant,
+      (true, false) => _VariantKind.option,
+      (true, true) => _VariantKind.season,
+      (false, true) => null,
+    };
 
 /// One record in the merge, with the file that set it last.
 final class _Record {

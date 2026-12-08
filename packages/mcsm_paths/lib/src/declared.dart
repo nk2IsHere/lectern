@@ -99,7 +99,7 @@ final class DeclaredSlice {
   /// The scenes it adds, without `.scene`.
   final List<String> withScenes;
 
-  /// The choices of `variants.yml` whose options make an overlay of it.
+  /// The variants of `variants.yml` whose options make an overlay of it.
   final List<String> variants;
 
   /// The start whose values its boot writes and the script it boots into.
@@ -117,11 +117,11 @@ final class DeclaredSlice {
   bool get isEpisode => episode != null && scene == null;
 }
 
-/// One option of a choice that changes the slices that list the choice
+/// One option of a variant that changes the slices that list the variant
 /// (`variants.yml`).
 final class DeclaredOption {
   DeclaredOption.of(Map<String, Object?> m)
-    : choice = m['choice']! as String,
+    : variant = m['variant']! as String,
       option = m['option']! as String,
       label = m['label']! as String,
       isDefault = m['default'] as bool? ?? false,
@@ -130,7 +130,7 @@ final class DeclaredOption {
       overlay = m['overlay'] as String?,
       reuses = m['reuses'] as String?;
 
-  final String choice, option, label;
+  final String variant, option, label;
 
   /// Its overlay is the slice itself.
   final bool isDefault;
@@ -151,13 +151,13 @@ final class DeclaredOption {
       : expandNamePattern(overlay!, values: {'slice': slice}).single;
 }
 
-/// What an option of a choice does in a season (`variants.yml` with a
+/// What an option of a variant does in a season (`variants.yml` with a
 /// `season:`): the resource sets that it enables in an episode, and the
 /// property of the save slot whose values it stands for, such as the looks
 /// of a Jesse in `Player Choice`.
 final class DeclaredEffect {
   DeclaredEffect.of(Map<String, Object?> m)
-    : choice = m['choice']! as String,
+    : variant = m['variant']! as String,
       option = m['option']! as String,
       season = m['season']! as String,
       sets = _texts(m['sets']),
@@ -165,7 +165,7 @@ final class DeclaredEffect {
       values = m['values'] as List<int>? ?? const [],
       newGame = m['new_game'] as int?;
 
-  final String choice, option, season;
+  final String variant, option, season;
 
   /// Name patterns of resource sets: `{number}` is the episode's number.
   final List<String> sets;
@@ -206,7 +206,7 @@ final class DeclaredEstimate {
   DeclaredEstimate.of(Map<String, Object?> m)
     : season = m['season'] as String?,
       slice = m['slice'] as String?,
-      choice = m['choice'] as String?,
+      variant = m['variant'] as String?,
       option = m['option'] as String?,
       overlayBytes = m['overlay_bytes'] as int?,
       balancedBytes = m['balanced_bytes'] as int?,
@@ -217,7 +217,7 @@ final class DeclaredEstimate {
       overlayMinutes = m['overlay_minutes'] as double?,
       balanceMinutes = m['balance_minutes'] as double?,
       firstMinutes = m['first_minutes'] as double?;
-  final String? season, slice, choice, option;
+  final String? season, slice, variant, option;
   final int? overlayBytes, balancedBytes, balanceBytes, stagingBytes;
   final int? buildBytes, spareBytes;
   final double? overlayMinutes, balanceMinutes, firstMinutes;
@@ -249,7 +249,7 @@ void checkDeclarations(
   void bad(String file, String key, String what) =>
       problems.add('${fileOf(file, key)}: $what');
   final seasons = {for (final s in d.seasons) s.id};
-  final choices = {for (final o in d.options) o.choice};
+  final variants = {for (final o in d.options) o.variant};
   final overlays = <String, String>{for (final s in seasons) s: 'season $s'};
   void overlay(String name, String file, String key, String of) {
     if (overlays[name] case final other?) {
@@ -281,11 +281,11 @@ void checkDeclarations(
       bad(f, s.name, 'name ${s.name} has neither an episode nor a scene.');
     }
     for (final c in s.variants) {
-      if (!choices.contains(c)) {
+      if (!variants.contains(c)) {
         bad(
           f,
           s.name,
-          'name ${s.name} lists the choice $c, which no file '
+          'name ${s.name} lists the variant $c, which no file '
           'declares.',
         );
       }
@@ -338,12 +338,12 @@ void checkDeclarations(
     }
   }
   for (final e in d.effects) {
-    final key = '${e.choice}|${e.option}|${e.season}';
-    if (!d.optionsOf(e.choice).any((o) => o.option == e.option)) {
+    final key = '${e.variant}|${e.option}|${e.season}';
+    if (!d.optionsOf(e.variant).any((o) => o.option == e.option)) {
       bad(
         'variants.yml',
         key,
-        'option ${e.option} of ${e.choice} in '
+        'option ${e.option} of ${e.variant} in '
             '${e.season} has no record without a season.',
       );
     }
@@ -351,7 +351,7 @@ void checkDeclarations(
       bad(
         'variants.yml',
         key,
-        'option ${e.option} of ${e.choice} is of the '
+        'option ${e.option} of ${e.variant} is of the '
             'season ${e.season}, which no file declares.',
       );
     }
@@ -359,7 +359,7 @@ void checkDeclarations(
       bad(
         'variants.yml',
         key,
-        'option ${e.option} of ${e.choice} in '
+        'option ${e.option} of ${e.variant} in '
             '${e.season} has values and no property.',
       );
     }
@@ -374,15 +374,15 @@ void checkDeclarations(
       );
     }
   }
-  for (final c in choices) {
+  for (final c in variants) {
     final options = d.optionsOf(c);
     final defaults = options.where((o) => o.isDefault).length;
     if (defaults != 1) {
       bad(
         'variants.yml',
         '$c|${options.first.option}|',
-        'the choice $c has '
-            '$defaults default options. A choice has one.',
+        'the variant $c has '
+            '$defaults default options. A variant has one.',
       );
     }
     for (final o in options) {

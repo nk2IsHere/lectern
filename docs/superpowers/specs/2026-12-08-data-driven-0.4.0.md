@@ -1,6 +1,6 @@
 # Game content from data: the design for 0.4.0
 
-Lectern holds much of the game's content in code: the slices it makes, the Jesse choice, the seasons and their traced
+Lectern holds much of the game's content in code: the slices it makes, the Jesse variant, the seasons and their traced
 tables, the menu's look, the setup's estimates. The [audit](2026-12-08-data-driven-audit.md) lists 105 such places
 (T1 to G4 below are its rows). This design moves them into declarations that the base game ships and mods extend, with
 the owner's decisions of 2026-12-08 folded in. It merges the audit's design and the slice declaration draft of
@@ -48,9 +48,9 @@ the draft has them.
 | `seasons.yml` | a season that Lectern plays | `id` |
 | `builds.yml` | a build of a season's exe that the slicer is traced on | `season`, `sha256` |
 | `slices.yml` | a slice: an episode, a scene, a check | `name` |
-| `variants.yml` | one option of a choice that changes the slices that list the choice | `choice`, `option` |
+| `variants.yml` | a variant that changes the slices that list it, one of its options, or what an option does in a season | the given ones of `variant`, `option`, `season` |
 | `starts.yml` | one value that a scene slice's start writes | `start`, `agent`, `key` |
-| `estimates.yml` | the setup's measured costs | the given ones of `season`, `slice`, `choice`, `option` |
+| `estimates.yml` | the setup's measured costs | the given ones of `season`, `slice`, `variant`, `option` |
 | `settings_rows.yml` | a row of the player's options on a game's settings page in play | `season`, `page`, `option` |
 | `<ui mod>/<season>/menu.yml` | the main menu's look of a season | the file itself |
 
@@ -144,7 +144,7 @@ Menu_Main.lua.
 | `episode` | The episode set that the slice boots with. Alone it makes the whole episode. |
 | `scene` | The one scene that the slice is made from, without `.scene`. |
 | `with_scenes` | The scenes that the slice adds to its own, without `.scene`, such as the UI and logic scenes that the episode's Lua adds at run time. |
-| `variants` | The choices of `variants.yml` whose options make an overlay of the slice. |
+| `variants` | The variants of `variants.yml` whose options make an overlay of the slice. |
 | `choice_logs` | The episode's shipped choice logs, Set A and Set B of its Generated Choices, which a later episode of the season reads for an episode that the playthrough skipped [SRC ChoiceStats.lua, Menu_EpisodeSelect.lua]. |
 | `start`, `start_script` | The values of `starts.yml` under this start and the script that a scene slice boots into (S7). |
 | `replaces` | The slice that this record takes the place of, whole. |
@@ -161,50 +161,54 @@ The tool maps the fields to the slicer's arguments in today's order: `<scene>.sc
 ### Variants
 
 ```yaml
-- choice: jesse
+- variant: jesse
+  property: Player Choice
+- variant: jesse
   option: male
   label: Male Jesse
   default: true
-- choice: jesse
+- variant: jesse
   option: female
   label: Female Jesse
   optional: true
   made_by_default: true
   overlay: '{slice}_female'
   reuses: male
-- choice: jesse
+- variant: jesse
   option: male
   season: s1
   sets: [JesseMale, 'JesseMale{number}', 'JesseMaleChores{number}']
-  property: Player Choice
   values: [4, 5, 6]
   new_game: 4
-- choice: jesse
+- variant: jesse
   option: female
   season: s1
-  property: Player Choice
   values: [1, 2, 3]
 ```
 
-A record without a season gives an option of a choice and its place in the menus and the setup. A record with a
-season gives what the option does in that season. Jesse is the base game's one choice. A mod adds a choice, such as a
-voice language that enables other sets, with records of the same fields and no new keys.
+The file holds flat records of three kinds, each known by the key fields it gives. A record of a variant alone
+(`variant`) gives what every option of the variant shares. A record of an option (`variant`, `option`) gives the
+option and its place in the menus and the setup. A record of an option in a season (`variant`, `option`, `season`)
+gives what the option does in that season, so a mod adds a season with records of this kind alone. A field belongs to
+one kind, and a record that gives a field of another kind, or a season without an option, is refused. Jesse is the
+base game's one variant. A mod adds a variant, such as a voice language that enables other sets, with records of the
+same fields and no new keys.
 
-| Field | Meaning |
-| --- | --- |
-| `choice`, `option` | The choice and its option. Required. |
-| `label` | The option's name in the UI. Required without a season. |
-| `default` | True on exactly one option of each choice. Its overlay is the slice itself. |
-| `optional` | The player chooses whether it is made: the setup's checkbox and the row of Settings, Game. An option that is neither default nor optional is always made. |
-| `made_by_default` | An optional option that the setup makes unless the player turns it off. |
-| `overlay` | The option's overlay, `{slice}` standing for the slice's name. Required on an option that is not the default. |
-| `reuses` | The option of the same choice whose overlay of the same slice gives this one its textures where they are the same. |
-| `season` | The season of an effect record. |
-| `sets` | The resource sets that the option enables in an episode of the season, `{number}` its "Episode - Number" [SRC PlayerChoice.lua]. |
-| `property`, `values` | The save slot's property that the option stands for values of, and those values in the order of the character select's looks [SRC PlayerChoice.lua, Menu_CharacterSelect.lua]. |
-| `new_game` | The value of `property` that a new game takes without a pick, on the default option. |
+| Field | Kind | Meaning |
+| --- | --- | --- |
+| `variant`, `option`, `season` | key | The variant, its option and the season of the record. `variant` is required. |
+| `property` | variant | The save slot's property that the options stand for values of [SRC PlayerChoice.lua]. |
+| `label` | option | The option's name in the UI. Required. |
+| `default` | option | True on exactly one option of each variant. Its overlay is the slice itself. |
+| `optional` | option | The player chooses whether it is made: the setup's checkbox and the row of Settings, Game. An option that is neither default nor optional is always made. |
+| `made_by_default` | option | An optional option that the setup makes unless the player turns it off. |
+| `overlay` | option | The option's overlay, `{slice}` standing for the slice's name. Required on an option that is not the default. |
+| `reuses` | option | The option of the same variant whose overlay of the same slice gives this one its textures where they are the same. |
+| `sets` | season | The resource sets that the option enables in an episode of the season, `{number}` its "Episode - Number" [SRC PlayerChoice.lua]. |
+| `values` | season | The values of the variant's `property` that the option stands for, in the order of the character select's looks [SRC PlayerChoice.lua, Menu_CharacterSelect.lua]. |
+| `new_game` | season | The value of `property` that a new game takes without a pick, on the default option. |
 
-A slice takes, for every declared choice, the option that the tool gives with `--option` or else the choice's
+A slice takes, for every declared variant, the option that the tool gives with `--option` or else the variant's
 default, and the slicer enables that option's sets of the slice's season; the slice's manifest records the options in
 its profile. The session's new game sets each default option's `new_game` value. The menus' character select takes
 its looks from `values`, their labels from the option's label and the look carried from S1 into S2 from the same place
@@ -227,7 +231,7 @@ The seven values of `seedSliceEntry` become seven records. A value keeps its YAM
 
 ```yaml
 - season: s1
-  choice: jesse
+  variant: jesse
   option: male
   overlay_bytes: 10520000000
   balanced_bytes: 8680000000
@@ -302,9 +306,9 @@ In each file, in that order:
 The reader refuses, with a message that gives the file, the record and the case: a `*.yml` file at a mod's root other
 than `metadata.yml` and the subjects above, a record without its key, a field the subject does not know, a value of
 the wrong form (a nested map, a list where a scalar belongs), and after the merge a missing required field, a slice
-of an unknown season, scope or choice, a slice with neither `episode` nor `scene`, a season whose `base` is not one
-of its slices, a choice without exactly one default, an option without `overlay` that is not the default, a `reuses`
-of no option of its choice, `removed` or `replaces` of nothing, and two overlays of one name.
+of an unknown season, scope or variant, a slice with neither `episode` nor `scene`, a season whose `base` is not one
+of its slices, a variant without exactly one default, an option without `overlay` that is not the default, a `reuses`
+of no option of its variant, `removed` or `replaces` of nothing, and two overlays of one name.
 
 The reader is a library of `mcsm_paths`, which the tool, the player and the setup's packages use: `Declarations.read`
 returns the merged records, typed. `mcsm game mods --check` reads every mod's declarations the same way. The

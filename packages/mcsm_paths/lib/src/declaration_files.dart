@@ -86,14 +86,14 @@ const declarationSubjects = {
   ),
   'variants.yml': DeclarationSubject(
     'variants.yml',
-    key: ['choice', 'option', 'season'],
+    key: ['variant', 'option', 'season'],
     fields: {
-      'choice': _text, 'option': _text, 'season': _text, 'label': _text, //
+      'variant': _text, 'option': _text, 'season': _text, 'label': _text, //
       'default': _flag, 'optional': _flag, 'made_by_default': _flag,
       'overlay': _text, 'reuses': _text, 'sets': _texts, 'property': _text,
       'values': FieldForm.wholes, 'new_game': _whole, 'removed': _flag,
     },
-    required: {'choice', 'option'},
+    required: {'variant'},
   ),
   'starts.yml': DeclarationSubject(
     'starts.yml',
@@ -106,9 +106,9 @@ const declarationSubjects = {
   ),
   'estimates.yml': DeclarationSubject(
     'estimates.yml',
-    key: ['season', 'slice', 'choice', 'option'],
+    key: ['season', 'slice', 'variant', 'option'],
     fields: {
-      'season': _text, 'slice': _text, 'choice': _text, 'option': _text, //
+      'season': _text, 'slice': _text, 'variant': _text, 'option': _text, //
       'overlay_bytes': _whole, 'balanced_bytes': _whole,
       'balance_bytes': _whole, 'staging_bytes': _whole, 'build_bytes': _whole,
       'spare_bytes': _whole, 'overlay_minutes': _number,

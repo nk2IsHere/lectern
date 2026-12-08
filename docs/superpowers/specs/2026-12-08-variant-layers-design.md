@@ -1,9 +1,9 @@
 # Variant layers: the design
 
-Each option of an episode's choices becomes an equal layer over a shared base overlay. `ep101`, the base, holds what
-every option of the slice's choices shares, and `ep101_male` and `ep101_female` lie on it and hold only what is their
+Each option of an episode's variants becomes an equal layer over a shared base overlay. `ep101`, the base, holds what
+every option of the slice's variants shares, and `ep101_male` and `ep101_female` lie on it and hold only what is their
 own. The default option is then no longer the slice itself, which makes the variants of the
-[data-driven design](2026-12-08-data-driven-0.4.0.md) generic: a mod's choice adds layers in the same form. Slicing
+[data-driven design](2026-12-08-data-driven-0.4.0.md) generic: a mod's variant adds layers in the same form. Slicing
 stays per option. The owner's decisions are at the end; the order of work is in the last section.
 
 ## Layout

@@ -2,12 +2,12 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:telltale/telltale.dart';
 
-/// The option of each declared choice that a slice takes, by choice: the
-/// option of [chosen] by its id, else the choice's default.
+/// The option of each declared variant that a slice takes, by variant: the
+/// option of [chosen] by its id, else the variant's default.
 Map<String, String> sliceOptionsOf(Set<String> chosen) {
   final d = gameDeclarations();
   return {
-    for (final c in d.choices)
+    for (final c in d.variants)
       c: d
           .optionsOf(c)
           .firstWhere(
