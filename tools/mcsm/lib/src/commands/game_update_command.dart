@@ -194,9 +194,21 @@ class GameUpdateCommand extends Command<int> {
     final into = argResults!['into'] as String?;
     final game = (argResults!['out'] as String?) ?? gameDir();
     final check = argResults!['check'] as bool;
-    // An overlay whose swap a stop left half done is put back first.
-    if (!check) {
-      for (final n in recoverSwaps(game, only: only)) {
+    // An overlay whose swap a stop left half done is put back first. A run
+    // of one season or of some slices, which may run beside others, looks
+    // at its own overlays alone, and a run of a new season at none.
+    final mine =
+        only ??
+        switch (argResults!['season'] as String?) {
+          final String season => {
+            season,
+            for (final s in [...gameSlices, ...femaleSlices(gameSlices)])
+              if (s.season == season) s.name,
+          },
+          null => null,
+        };
+    if (!check && !(argResults!['new-season'] as bool)) {
+      for (final n in recoverSwaps(game, only: mine)) {
         out.writeln('$n: put back after a stopped swap');
       }
     }
