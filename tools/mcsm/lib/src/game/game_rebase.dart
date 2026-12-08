@@ -63,7 +63,8 @@ typedef RebaseView = ({Map<String, GameFile> files, List<String> missing});
 /// it, as a game folder of another computer. Otherwise its record (`cooked/base.json`) gives each with its CRC-32
 /// and size, found beneath [target] first, then at the same path in the
 /// other overlays of [game] and of [sources] (game folders or overlay
-/// folders). Null when [src] is in [game] and has no record.
+/// folders). Null when [src] is in [game] and has no record or one
+/// without a file.
 RebaseView? rebaseView(
   String src,
   String target,
@@ -81,7 +82,9 @@ RebaseView? rebaseView(
     return (files: files, missing: const []);
   }
   final record = readBaseRecord(src);
-  if (record == null) return null;
+  // An episode reads part of its view from its season. A record without a
+  // file is not one that a whole view wrote.
+  if (record == null || record.files.isEmpty) return null;
   final beneath = [
     for (final d in deps)
       for (final b in [d, ...overlaysBeneath(game, d)]) '$game/$b',
