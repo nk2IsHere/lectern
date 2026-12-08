@@ -22,6 +22,10 @@ import 'setup_texts.dart' show shortPath;
 import 'setup_update.dart';
 import 'tool_path.dart';
 
+/// The bytes under [dir], read on a worker isolate. The worker's closure
+/// holds [dir] alone, as an isolate cannot take the controller's process.
+Future<int> _stagedBytes(String dir) => Isolate.run(() => folderBytes(dir));
+
 /// Finds the installs of both seasons and checks each, on a worker isolate.
 /// Each season takes its first usable install, else its first found.
 Future<Map<int, SetupInstall>> searchInstalls({String? checkout}) =>
@@ -313,7 +317,7 @@ final class SetupController extends ChangeNotifier {
         jobs: _state.jobs,
         balances: p.balances,
       ),
-      staged: () => Isolate.run(() => folderBytes(staging)),
+      staged: () => _stagedBytes(staging),
       readyToBalance: _readyToBalance,
       environment: {'MCSM_DATA': mcsmPath(''), 'MCSM_SHADER_JOBS': '${s.jobs}'},
     );
