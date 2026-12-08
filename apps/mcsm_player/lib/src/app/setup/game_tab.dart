@@ -23,7 +23,8 @@ final _pendingOf = Expando<List<String>>();
 const setupMenuPage = 'setup';
 
 /// The rows of the tab Game over the game folder's [catalog]. [open] shows
-/// the Game Setup's tab of that index.
+/// the Game Setup's tab of that index. [pending] holds the overlays to
+/// update, by default those of the game folder ([overlaysToUpdate]).
 UiSettingsTab gameTab(
   Map<int, List<CatalogEntry>> catalog, {
   required void Function(int tab) open,
@@ -33,6 +34,7 @@ UiSettingsTab gameTab(
   bool checkOn = true,
   void Function(bool on)? onCheckOn,
   void Function()? quit,
+  List<String>? pending,
 }) {
   final episodes = [
     for (final l in catalog.values)
@@ -67,7 +69,7 @@ UiSettingsTab gameTab(
                 'there.',
     ),
     gameFolderRow(
-      pending: _pendingOf[catalog] ??= overlaysToUpdate(gameDir()),
+      pending: pending ?? (_pendingOf[catalog] ??= overlaysToUpdate(gameDir())),
       update: setup.update,
       running: setup.updating,
       onUpdate: () => unawaited(setup.updateGameFolder()),

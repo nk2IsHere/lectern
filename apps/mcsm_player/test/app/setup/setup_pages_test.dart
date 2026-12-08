@@ -263,6 +263,8 @@ void main() {
       const <int, List<CatalogEntry>>{},
       open: opened.add,
       setup: SetupController(state: const SetupState()),
+      // A game folder with nothing to update, whatever the data folder holds.
+      pending: const [],
     );
     expect(
       [for (final r in tab.rows) r.id],
