@@ -137,17 +137,16 @@ void _writeArchive(
 
 // alloc-cold: a tool's pack of one overlay.
 /// Packs the overlay folder [dir] into `<name>.zip` and its `cooked/`
-/// folder into `cooked.zip`. A folder overlay is packed whole. A packed
-/// overlay's loose files replace the archives' entries at their paths, the
-/// paths in [remove] are left out and every other entry is copied with its
-/// packed bytes. The files of [add] by path, entries of other archives or
-/// files on disk, replace the entries and loose files at their paths, an
-/// entry copied with its packed bytes. An archive whose entries all stay as they are, in the same
-/// order, is not written again, and without [reorder] in any order. The
-/// entries come in the order of [order], then by path. With [check] every
-/// entry of a written archive is read back and compared with its source.
-/// The folded loose files are deleted after the archives are in place.
-/// Returns the count of entries.
+/// folder into `cooked.zip`, a folder overlay whole. A packed overlay's
+/// loose files and the files of [add] by path, entries of other archives or
+/// files on disk, replace the entries at their paths, the paths in [remove]
+/// are left out and every other entry is copied with its packed bytes, as
+/// an entry of [add] is. An archive whose entries all stay as they are, in
+/// the same order, is not written again, and without [reorder] in any
+/// order. The entries come in the order of [order], then by path. With
+/// [check] every entry of a written archive is read back and compared with
+/// its source. The folded loose files are deleted after the archives are in
+/// place. Returns the count of entries.
 int packOverlay(
   String dir, {
   List<String> order = const [],

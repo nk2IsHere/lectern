@@ -19,19 +19,16 @@ import '../game/install_lookup.dart';
 import 'game_command.dart' show gameSlices, seasonInstalls;
 
 /// `update [--check] [--season=…] [--slice=…]`: the game folder brought up
-/// to date from the installs, the player's `game` step (its
-/// prismarine.yaml): a season without a folder made whole, each overlay
-/// below the tools' format migrated (`game_migrations.dart`) and each
-/// episode's cooked records (agents, symbols, branches) cooked again where
-/// missing or older than its records. A folder made here gets its pointers
-/// to the mods of the repository or the release (`mcsm game mods`) before
-/// its first season. An existing folder gets them only from that command.
-/// Each episode's female overlay (`ep101_female`) is made where missing,
-/// unless `--no-female`. An episode whose slicer code changed since its
-/// last step is not made again: the update prints a reminder to register a
-/// migration. A season that the run made episodes into is balanced once
-/// they are all made (`game_season_balance.dart`). `--check` exits 0 only
-/// when nothing is to do.
+/// to date from the installs, the player's `game` step: a season without a
+/// folder made whole, each overlay below the tools' format migrated and
+/// each episode's cooked records cooked again where missing or older than
+/// its records. A folder made here gets its pointers to the mods before its
+/// first season. Each episode's female overlay (`ep101_female`) is made
+/// where missing, unless `--no-female`. An episode whose slicer code
+/// changed since its last step is not made again: the update prints a
+/// reminder to register a migration. A season that the run made episodes
+/// into is balanced once they are all made (`game_season_balance.dart`).
+/// `--check` exits 0 only when nothing is to do.
 class GameUpdateCommand extends Command<int> {
   GameUpdateCommand(this.out, this.runSlicer) {
     argParser
