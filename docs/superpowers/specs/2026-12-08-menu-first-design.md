@@ -85,3 +85,13 @@ the textures. `game update`'s order and the setup's estimates stay as they are.
 - The menu's existing data tests and D1 show the menu unchanged once the seasons exist.
 - An unattended run from an empty data folder on the Mac with both installs takes pictures of the main page, the
   episode select and Settings before any episode is made, in both looks, and the log gives the time the menu showed.
+
+## Results
+
+On the Mac, `mcsm setup ui --audio --menu` with the menu's textures made S2's folder in about 12 s (447 MB, 389 MB of it
+the sound banks) and S1's in about 6.5 s (146 MB, 123 MB of sounds); the records of the texts take about 2 s and 20 to
+35 MB of each. The texts, saves and prefs read from each folder equal those read from the season's first episode of the
+live game folder for every node the menu reads, and the kit of each look loads the same textures and fonts from the
+folders as from the converted seasons (`menu_files_data_test.dart`). From an empty data folder with both installs the
+main menu showed in its full look 16.1 s after the start in S2's look and 17.2 s in S1's, two seconds of it the
+unattended presses. The menu's data tests on the live game folder and D1 are unchanged.
