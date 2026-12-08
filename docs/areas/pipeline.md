@@ -479,23 +479,33 @@ season's install of the same places without the options and without the checks.
   with both seasons current.
 - The update balances each season that it made episodes into. It writes `unbalanced: true` into the season's
   `metadata.yml` before the first of them is made and balances the season once every overlay of it that the run makes
-  is made, the female ones included. Its stale cooked records are cooked first. The balance packs the season's new
-  versions into its archive and a step of the season's `provenance:` takes the place of the mark. With several runs at
-  once a season whose runs ended is balanced while the next season's runs go on. The balances run one after another:
-  in a first conversion S1 is balanced beside S2's runs and S2 last. A stop leaves the mark and the next update
-  balances the season again from the files as they stand. `--check` lists a marked season as to be balanced. A run of
-  some slices (`--slice`), of the migrations alone or with `--no-balance` leaves the mark for a later run, and the
-  runs that `--jobs` starts get `--no-balance`. With `--ask-to-balance` the update prints `<season>: ready to
-  balance` and waits for the line `balance <season>` on its standard input. The player's setup gives it once no
-  episode of the season plays. A balance prints `progress: <n>/<m> <season> balancing <step>` for its steps
-  `reading`, `placing`, `archives <done>/<all>`, `checking` and `packing`, then `<season>: balanced`.
+  is made, the female ones included. The balance packs the season's new versions into its archive and a step of the
+  season's `provenance:` takes the place of the mark. With several runs at once a season whose runs ended is balanced
+  while the next season's runs go on, in a run of the tool of its own (`--balance-only`, `balanceApart`): the update
+  goes on starting runs and passing their lines meanwhile and it reads the season and its episodes again once the
+  balance ends. The balances run one after another: in a first conversion S1 is balanced beside S2's runs and S2 last.
+  A stop leaves the mark and the next update balances the season again from the files as they stand. `--check` lists
+  a marked season as to be balanced. A run of some slices (`--slice`), of the migrations alone or with `--no-balance`
+  leaves the mark for a later run and the runs that `--jobs` starts get `--no-balance`. With `--ask-to-balance` the
+  update prints `<season>: ready to balance` and waits for the line `balance <season>` on its standard input. The
+  player's setup gives it once no episode of the season plays. A balance prints `progress: <n>/<m> <season>
+  balancing <step>` for its steps `reading`, `placing`, `archives <done>/<all>`, `checking`, `packing` and `records`,
+  then `<season>: balanced`.
+- The balance's run cooks the records again of each episode of the season whose records read as older than the
+  season's files after the balance, as the update did before.
 - `mcsm game balance` balances a season: a remake puts what it changed into its own episode and once most of a
   season's episodes hold a new version, the season takes it back and only the episodes that differ keep their own.
   An episode that reads only some files of a unit from the season, as S1's treehouse reads some pages of a font, keeps
   those files whole when the season takes another version. Every episode reads the same bytes before and after: the
-  tool checks its plan before it writes and each moved file after. A packed overlay takes its new files into its
-  archive, copied from the archive that held them with their packed bytes, and a folder overlay takes them as loose
-  files. The files are read and hashed in their order on disk, each worker a run of neighbours.
+  tool checks its plan before it writes and each moved file after. The plan knows each file by its size and CRC-32,
+  as the content ids and base records do, which a packed overlay's archive gives from its index without a read
+  (`game_balance_ids.dart`). Files of one size and CRC whose packed forms differ, or of which one is a loose file, are
+  hashed whole in their order on disk and get their SHA-256 as part of their identity. After the writes each path
+  that an episode reads from a moved unit is looked up again and must give a file of the same size and CRC, a hashed
+  one the same SHA-256: every entry of a written archive was read back against its source before it replaced the
+  archive. A packed overlay takes its new files into its archive, copied from the archive that held them with their
+  packed bytes. A folder overlay takes them as loose files. The balance keeps the archives that it reads open
+  until its end, as it reads an episode's files after that episode's archive was written again.
 - A `hold:` in an overlay's `metadata.yml` says why its remakes wait and the update and the migrations skip them (S2's:
   capture comparisons first).
 
@@ -701,9 +711,11 @@ season's install of the same places without the options and without the checks.
   archives step, after the season's archive was replaced and two episodes' archives were written again: every overlay
   read the same bytes as before at every path, and the next update balanced both seasons from there. The 36 records
   differ in the case of names alone, such as `meshes/obj_TNTsuper.glb` for `obj_TNTSuper.glb`: an episode that drops its
-  copy reads the season's spelling of the path, and the records are cooked again from it. The records' cook takes 8.7 of
-  S1's 21.4 minutes and 5.2 of S2's 26.2, as a season that takes files made after an episode's records makes them read
-  as stale; a freshness of the records against the files that the episode reads would spare it. Folders that 0.2.4 and
+  copy reads the season's spelling of the path and the records are cooked again from it. The records cooked in
+  staging can also differ from a cook of the episode's view in the folder beyond spelling (Ep105's symbols and schedule
+  in the timed first conversion, `$MCSM_DATA/evidence/speedbalance/`): a balance that kept the records of the episodes
+  whose moved paths kept their bytes and spelling left 7 of S1's episodes with other records than the tool before,
+  and the balance cooks them again by their times as before. Folders that 0.2.4 and
   earlier converted are not balanced: no `unbalanced: true` marks their seasons, and only a run that makes an episode
   into a season marks it (`mcsm game balance --season=<season>` balances one by hand). Not checked: a balance on an SSD
   or on the Mac, a stop of the balance in the setup with a player that plays the season, and the times with the S2 runs

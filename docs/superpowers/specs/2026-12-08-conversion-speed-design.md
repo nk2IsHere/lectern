@@ -146,6 +146,9 @@ its estimates, H the game folder's form.
 | Its CPU time | | 537 min, 4.8 threads busy on average, the disk busy 63 % |
 | Ep102 and Ep202 on the workstation, slice and cook, alone, after that conversion | | 190 s and 578 s |
 | A first conversion on the Mac, 3 tasks, KTX2, estimated from the single episodes | | about 82 min to the last overlay, 88 to 96 min with the balances |
+| The workstation's first conversion with each balance in a run of its own, quiet disk, to the last overlay | 88.4 min | 77.6 min |
+| The same with both balances | 102.3 min | 85.2 min |
+| Its balances of S1 and of S2 | 27.9 and 13.9 min | 18.6 and 7.6 min |
 
 On the Mac, a disk without platters, an overlay takes a third to two fifths of its time before. The workstation's
 first conversion (`$MCSM_DATA/evidence/slicespeed/workstation/`) did not gain. Its staging and game folder are on the
@@ -206,15 +209,108 @@ holds the same shader bundles and every file the same but three lists of names (
 `ui_quickTimeEvent_promptFail`). The balanced season holds those chores with the spelling of another episode. The
 treehouse differs from the shared folder in `cooked/symbols.json`, which was not traced.
 
+## The balance in the update
+
+The second first conversion with KTX2 textures took 102.3 minutes, 13.9 of them S2's balance after the last overlay.
+Two faults of `game update` and the balance's own work held it back.
+
+- S1's balance ran on the update's main isolate. Its reading and its records ran synchronously and for 14 minutes the
+  update passed on no line of S2's runs and started no run. The S2 overlays made beside it took 30 to 49 minutes and
+  those after it 7 to 15.
+- `PackedLayer.forget` dropped a layer without closing its archives. Every archive that a balance or another rewrite
+  replaced kept its space until the tool ended: about 48 GB at the end of that conversion.
+- S1's balance took 27.9 minutes: 7.2 reading and hashing every file of the contested units, 7.7 writing the season's
+  archive, 4.8 the episodes' archives, 1.6 hashing every file that the episodes read again and 6.5 cooking every
+  episode's records again, as the files that the season took from later episodes made the records read as stale.
+
+The changes:
+
+- With several runs at once a balance has a run of the tool of its own (`game update --balance-only`, `balanceApart`),
+  started as the runs of `--jobs` are. The update keeps the `--ask-to-balance` handshake, the order of the balances
+  and the season's `unbalanced:` mark and it reads the season and its episodes again once the run ends. A run that
+  fails without its own line gets the line `<season>: the balance stopped (…)` from the update. With one task the
+  balance stays in the update's process.
+- `PackedLayer.forget` closes each archive that this isolate's layers opened and whose file was replaced or deleted
+  since, of the forgotten folder and of folders that no layer reads, such as a remake's staged slice. An archive whose
+  file stays is kept open for the next layer of its folder, as a session may still read its files. The balance opens
+  its own handle of every archive that it reads and closes them at its end.
+- The plan knows each file by its size and CRC-32 from its archive's index, as the content ids and the base records
+  do. Files of the same size and CRC whose packed forms (method, packed size) differ, or of which one is a loose
+  file, are hashed whole and carry their SHA-256 in their identity. The plan is otherwise the one before: a collision
+  of CRC-32 and size between two versions of one path, both packed the same way, is the remaining risk, the same as
+  the content ids and the texture reuse take.
+- The listing of a season's folder for the units in it ran once for each unit, which made the reading quadratic in
+  the units of a folder such as `animations/`. Each folder is listed once.
+- The check after the writes looks each path that an episode reads from a contested unit up again and compares its
+  size and CRC with the index before. Every entry of each written archive was read back against its source before it
+  replaced the archive, the `.pack` and its rename as before.
+- The records are cooked again as before: each episode whose records read as older than the season's files.
+- A run's scan of the game folder (`migrationTargets`, the season's order of first need, the overlays that apply on
+  top) skips the folders whose name holds a dot. A run that started while another put `ep106_female.next` in place
+  ended with that folder's `cooked.zip` gone and its overlay was not made.
+
+### Results of the balance
+
+One first conversion ran on the workstation's quiet disk with the tool of `b776348b`, as the setup runs it: both
+seasons, both Jesses, `--jobs=4`, each `ready to balance` answered at once, its data in
+`$MCSM_DATA/evidence/speedbalance/full/`. It took 85.2 minutes against the 102.3 of the run before and 106 of 0.2.4.
+
+| Step | Before | After |
+| --- | --- | --- |
+| S1's and S2's first playable episode | 4.8 and 12.1 min | 4.8 and 12.6 min |
+| S1's last overlay | 29.9 min | 30.6 min |
+| S1 balanced | 57.8 min | 49.2 min |
+| The last overlay | 88.4 min | 77.6 min |
+| The end, S2 balanced | 102.3 min | 85.2 min |
+| S1's balance: reading, placing, archives, check, records | 7.2, 7.7, 4.8, 1.6, 6.5 min | 0.2, 9.8, 3.2, 0.1, 5.3 min |
+| S2's balance: the same | 5.1, 1.8, 1.3, 2.2, 3.4 min | 0.1, 2.5, 0.8, 0.1, 4.0 min |
+| The S2 overlays made beside S1's balance and after it | 30 to 49 and 7 to 15 min | 23 to 31 and 7 to 12 min |
+| The game and staging folders at most | 40.1 GB | 40.1 GB |
+| The disk at most and at the end, more than before the run | 70.0 and about 48 GB over the folder | 61.2 and 22.3 GB for a folder of 21.7 GB |
+
+The S2 runs went on through S1's balance: their lines came every few seconds and Ep203 was made at 53.8 minutes, where
+before it waited for S1's `balanced` line at 57.8. The S2 overlays beside the balance still took twice the time of
+those after it, as the season's new archive of 5.3 GB was written and read back on the same disk. The reading of S1's
+balance took 15 seconds: the dry run of S1 took 469 s with the tool before and 22 s with this one, 9 of them the views,
+and both planned 94,842 units to the season, 473,600 episodes' copies fewer (32.84 GB) and 2,191 more. No group of files
+of the same size and CRC was packed in two ways and no file was hashed. The balanced folder read whole (`mcsm game
+check --files`): 465,346 files of 75.4 GB, none damaged, in 169 s.
+
+That tool cooked again only the records of the episodes that were stale before the balance or read a path of a moved
+unit in another spelling after it: 11 of S1's 17 and 9 of S2's 11. It gave the files that the season took into its
+records the season's time before. Its folder was compared with a copy of the same overlays whose S1 the tool before
+balanced, each view hashed path by path (`tool/game_same.dart`). The season's 176,770 paths and the 614,880 of its 17
+overlays' views were the same with the same spelling, but `cooked/symbols.json` and `cooked/schedule.json` of 7 of its
+episodes. A cook of Ep105 and of its female overlay again from the balanced folder gave the records of the tool before
+for Ep105, which the new tool had kept as its staging cook made them. For the female overlay it gave this tool's
+records, which the tool before had cooked in its long-lived main process. The records cooked in staging can differ
+from a cook of the episode's view in the folder, and a check of each moved path's bytes and spelling does not see it.
+The records are now cooked again by their times as before, and the season takes its files with their own times. That
+costs the cooks of the 6 S1 and 2 S2 episodes that the run skipped and spares the new compression of 5.8 GB of S1's
+records in the season's archive. Neither was timed in a whole conversion.
+
+A season made with the tool as it is now from Ep101 to Ep103 with both Jesses, 6 overlays, was balanced by the tool
+before (`game balance` and then the stale records cooked by `game update --migrations-only`) and by this one (`game
+update --balance-only`), each on a copy: every view and the season's own files were the same path by path, the records
+included, in 138 s and 98 s (`$MCSM_DATA/evidence/speedbalance/subset/`). A balance of a third copy stopped in its
+archives step left every episode's view with the same bytes at every path, read whole without damage. Four chores of
+Ep102 and Ep103 and their female overlays read with the season's spelling (`skM1_idle_Lukas…` for `skM1_idle_lukas…`)
+and the stopped writes left `.pack` and `.pack.new` files beside four archives. The update run again deleted them,
+finished the balance and gave the folder of the balance without a stop, path by path.
+
+The disk held 22.3 GB more than before the run at its end, for a folder of 21.7 GB, where the run before kept about
+48 GB of replaced archives open. From 45 to 68 minutes it held up to 26 GB more than the folders: each S2 run that had
+started before S1's balance had read S1's overlays in its plan and kept their archives open until it ended. A run of the
+update now closes every archive of its plan before its work (`SliceOverlays.forgetAll`), which this run did not have.
+
 ## Open
 
-- `game update` keeps each archive that a balance replaced open until it ends (`PackedLayer.forget` drops the layer
-  without closing its `Archive`). The disk of the first measured conversion held 50 GB of deleted archives at its end
-  and peaked at 76.1 GB beside a folder of 52.7 GB, the second's 70.0 GB beside 40.1 GB.
-- A season's balance runs on the main isolate of `game update`. While S1's balance read and cooked, the tool forwarded
-  no line of S2's runs for 14 to 18 minutes and started no run in that time, with tasks idle. On the hard disk the
-  balance also made the S2 overlays beside it two to three times slower. A balance on an isolate of its own, or after
-  the last run on a disk with platters, would take that time back.
+- The season's new archive is the most of a balance: 9.8 of S1's 18.6 minutes beside S2's runs, read back against
+  its sources. The records cooked again took 5.3 and 4.0 minutes. A freshness of the records against the inputs of
+  their cook (its listings and their order included) would spare the cooks whose output stays.
+- The records that `game update` cooks in staging can differ from a cook of the episode's view in the folder (Ep105's
+  symbols and schedule). The balance's cook brings them to the folder's view, but an episode whose records stay newer
+  than its season's files keeps the staging cook, as S2's last episodes in each measured conversion.
 - The workstation's disk with platters bounds a conversion there while other work writes to it. The next steps for it
   are one fold of `cooked.zip` per made overlay (G) and a new season's first episode made packed in place of loose,
   which `game update`'s build would take raw. The slicer's thread as the one reader of the textures and the meshes

@@ -32,7 +32,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## Next (in order)
 
 - The owner tries 0.2.3 on a fresh computer per OS. Not yet checked in a real player: the volumes by ear (the setup's sliders, the menu at a low Music Volume, no moment of full volume when S1's menu scene starts) and macOS Fullscreen by hand (Settings, Display; Control-Command-F; the green button) ([player](../areas/player.md) open items).
-- `game update`'s balances: the archives that a balance replaced stay open until the tool ends. A balance on the main isolate holds back the next season's runs ([player](../areas/player.md) open items).
+- `game update`'s balance runs in a run of its own, plans from the archives' indexes and closes replaced archives: a first conversion on the workstation took 85.2 minutes (0.2.4: 106). Left: a timed run with the plan's archives closed ([player](../areas/player.md) open items).
 - One corpus run of the engine work, the workstation's shared game folder and corpus data at format 2.
 - The setup's space figures for parallel conversions ([player](../areas/player.md) open items).
 - The synchronous reads of game files in the asset paths, an audit after the shader work ([perf](../areas/perf.md) open items).
