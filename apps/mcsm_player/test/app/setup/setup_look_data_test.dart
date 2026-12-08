@@ -27,7 +27,7 @@ void main() {
       if (install != null) {
         final made = (await tester.runAsync(() async {
           final r = await checkInstall(install);
-          return makeSetupLook(r, dir: dir);
+          return makeMenuFiles(r, root: dir);
         }));
         expect(made, isNull);
       }
@@ -41,7 +41,7 @@ void main() {
               ),
             ))
             .load();
-        return loadSetupLook(dir: dir, mods: mods);
+        return loadSetupLook(dir: setupLookDir(dir) ?? '$dir/none', mods: mods);
       }))!;
       switch (name) {
         case 's2':

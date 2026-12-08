@@ -258,12 +258,17 @@ const pauseText =
 
 /// The menu's sounds row's text while they convert and once they are done.
 String soundsText(int season, {required bool done}) => done
-    ? 'The music and sounds of the menus are converted from '
-          '${seasonName(season)}. The game uses them when its seasons are '
-          'converted.'
-    : 'Converting the music and sounds of the menus from '
-          '${seasonName(season)}, so the setup sounds like the game. The '
-          'episodes start after them.';
+    ? 'The pictures, texts, music and sounds of the main menu are converted '
+          'from your games. The main menu opens with them while the episodes '
+          'convert.'
+    : 'Converting the pictures, texts, music and sounds of the main menu '
+          'from ${seasonName(season)}, so the setup looks and sounds like the '
+          'game.';
+
+/// The Play row's description while no episode is converted yet.
+const menuEarlyText =
+    'The main menu opens while the conversion goes on. It lists every '
+    'episode, and each one can be played once it is converted.';
 
 /// The names of an overlay's steps, in their order.
 const stepNames = {

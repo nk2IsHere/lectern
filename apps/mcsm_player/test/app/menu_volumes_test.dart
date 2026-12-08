@@ -58,11 +58,11 @@ void _savePrefs(String dir, Map<String, double> volumes, {DateTime? at}) {
 
 /// A setup look of S2 with its sound files in place.
 String _setupLook() {
-  final dir = '${_tmp.path}/setup/ui';
+  final dir = '${_tmp.path}/setup/ui/s2';
   Directory('$dir/audio').createSync(recursive: true);
-  File(
-    '$dir/ui.json',
-  ).writeAsStringSync('{"season": "s2", "textures": "ktx2"}');
+  File('$dir/ui.json').writeAsStringSync(
+    '{"season": "s2", "textures": "ktx2", "menu": $menuFilesVersion}',
+  );
   File('$dir/audio/events.json').writeAsStringSync('{}');
   return dir;
 }

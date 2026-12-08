@@ -19,21 +19,41 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('mcsm_setup_look'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  test("the look's season comes from its ui.json", () {
+  test("the menu's files' season comes from their ui.json", () {
     expect(setupLookSeason(tmp.path), isNull);
-    File(
-      '${tmp.path}/ui.json',
-    ).writeAsStringSync('{"season": "s2", "textures": "ktx2"}');
+    File('${tmp.path}/ui.json').writeAsStringSync(
+      '{"season": "s2", "textures": "ktx2", "menu": $menuFilesVersion}',
+    );
     expect(setupLookSeason(tmp.path), 2);
+    File('${tmp.path}/ui.json').writeAsStringSync(
+      '{"season": "s1", "textures": "ktx2", "menu": $menuFilesVersion}',
+    );
+    expect(setupLookSeason(tmp.path), 1);
+    // A look of an older player holds no menu's records, or its textures
+    // as PNGs.
     File(
       '${tmp.path}/ui.json',
     ).writeAsStringSync('{"season": "s1", "textures": "ktx2"}');
-    expect(setupLookSeason(tmp.path), 1);
-    // A look of an older player holds its textures as PNGs.
+    expect(setupLookSeason(tmp.path), isNull);
     File('${tmp.path}/ui.json').writeAsStringSync('{"season": "s1"}');
     expect(setupLookSeason(tmp.path), isNull);
     File('${tmp.path}/ui.json').writeAsStringSync('{');
     expect(setupLookSeason(tmp.path), isNull);
+  });
+
+  test("the setup's look is S2's menu's files when made, else S1's", () {
+    void made(int season) => File('${setupMenuDir(season, tmp.path)}/ui.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        '{"season": "s$season", "textures": "ktx2", "menu": $menuFilesVersion}',
+      );
+    expect(setupLookDir(tmp.path), isNull);
+    made(1);
+    expect(madeMenuSeasons(tmp.path), {1});
+    expect(setupLookDir(tmp.path), setupMenuDir(1, tmp.path));
+    made(2);
+    expect(madeMenuSeasons(tmp.path), {1, 2});
+    expect(setupLookDir(tmp.path), setupMenuDir(2, tmp.path));
   });
 
   test('the look comes from a usable S2, else a usable S1', () {
@@ -52,46 +72,54 @@ void main() {
     expect(seasonOneFont('default'), 'mojangBitmap_medium');
   });
 
-  test(
-    'the tool runs once per install with the textures or the fonts',
-    () async {
-      final log = File('${tmp.path}/args.txt');
-      final tool = File('${tmp.path}/mcsm')
-        ..writeAsStringSync(
-          '#!/bin/sh\n'
-          'echo "\$@" >> ${log.path}\n'
-          'out=\$(echo "\$@" | sed -n "s/.*--out=\\([^ ]*\\).*/\\1/p")\n'
-          'mkdir -p "\$out"\n'
-          'printf \'{"season": "s%s", "from": "%s", "textures": "ktx2"}\' '
-          '"\$(echo "\$3" | tail -c 2)" "\$3" > "\$out/ui.json"\n',
-        );
-      await Process.run('chmod', ['+x', tool.path]);
-      final out = '${tmp.path}/ui';
-      final s2 = _report('/games/s2', GameProfile.s2, CheckState.passed);
-      expect(await makeSetupLook(s2, dir: out, tool: tool.path), isNull);
-      expect(await makeSetupLook(s2, dir: out, tool: tool.path), isNull);
-      // A look that an older player made holds PNGs and is made again.
-      File(
-        '$out/ui.json',
-      ).writeAsStringSync('{"season": "s2", "from": "/games/s2"}');
-      expect(await makeSetupLook(s2, dir: out, tool: tool.path), isNull);
-      final s1 = _report('/games/s1', GameProfile.s1, CheckState.passed);
-      expect(await makeSetupLook(s1, dir: out, tool: tool.path), isNull);
-      final runs = log.readAsLinesSync();
-      expect(runs, hasLength(3));
-      expect(runs[0], startsWith('setup ui /games/s2 --out=$out --textures='));
-      expect(runs[0], contains(setupBackdrop));
-      expect(runs[1], runs[0]);
-      expect(
-        runs[2],
-        'setup ui /games/s1 --out=$out --fonts=${seasonOneFonts.join(',')} '
-        '--audio',
+  test("the tool runs once per install into its season's folder, with the "
+      "menu's textures, its sounds and its records", () async {
+    final log = File('${tmp.path}/args.txt');
+    final tool = File('${tmp.path}/mcsm')
+      ..writeAsStringSync(
+        '#!/bin/sh\n'
+        'echo "\$@" >> ${log.path}\n'
+        'out=\$(echo "\$@" | sed -n "s/.*--out=\\([^ ]*\\).*/\\1/p")\n'
+        'mkdir -p "\$out"\n'
+        'printf \'{"season": "s%s", "from": "%s", "textures": "ktx2", '
+        '"menu": $menuFilesVersion}\' '
+        '"\$(echo "\$3" | tail -c 2)" "\$3" > "\$out/ui.json"\n',
       );
-      expect(runs[0], endsWith(' --audio'));
-      expect(setupLookSeason(out), 1);
-    },
-    skip: Platform.isWindows,
-  );
+    await Process.run('chmod', ['+x', tool.path]);
+    final root = '${tmp.path}/ui';
+    // The look of an older player, one season's files in the folder.
+    File('$root/audio/events.json').createSync(recursive: true);
+    File('$root/ui.json').writeAsStringSync('{"season": "s2"}');
+    final s2 = _report('/games/s2', GameProfile.s2, CheckState.passed);
+    expect(await makeMenuFiles(s2, root: root, tool: tool.path), isNull);
+    expect(File('$root/ui.json').existsSync(), isFalse);
+    expect(Directory('$root/audio').existsSync(), isFalse);
+    expect(await makeMenuFiles(s2, root: root, tool: tool.path), isNull);
+    // Menu's files without the records of this player are made again.
+    File('$root/s2/ui.json').writeAsStringSync(
+      '{"season": "s2", "from": "/games/s2", '
+      '"textures": "ktx2"}',
+    );
+    expect(await makeMenuFiles(s2, root: root, tool: tool.path), isNull);
+    final s1 = _report('/games/s1', GameProfile.s1, CheckState.passed);
+    expect(await makeMenuFiles(s1, root: root, tool: tool.path), isNull);
+    final runs = log.readAsLinesSync();
+    expect(runs, hasLength(3));
+    expect(
+      runs[0],
+      startsWith('setup ui /games/s2 --out=$root/s2 --textures='),
+    );
+    expect(runs[0], contains(setupBackdrop));
+    expect(runs[0], contains('ui_menu_title'));
+    expect(runs[0], endsWith(' --audio --menu'));
+    expect(runs[1], runs[0]);
+    expect(runs[2], startsWith('setup ui /games/s1 --out=$root/s1 '));
+    expect(
+      runs[2],
+      endsWith(' --fonts=${seasonOneFonts.join(',')} --audio --menu'),
+    );
+    expect(madeMenuSeasons(root), {1, 2});
+  }, skip: Platform.isWindows);
 
   test('a failed tool gives its last lines', () async {
     final tool = File('${tmp.path}/mcsm')
@@ -99,24 +127,31 @@ void main() {
     await Process.run('chmod', ['+x', tool.path]);
     final s2 = _report('/games/s2', GameProfile.s2, CheckState.passed);
     expect(
-      await makeSetupLook(s2, dir: '${tmp.path}/ui', tool: tool.path),
+      await makeMenuFiles(s2, root: '${tmp.path}/ui', tool: tool.path),
       'one\ntwo',
     );
   }, skip: Platform.isWindows);
 
-  test("the setup's sounds go once the game folder holds their season", () {
-    final ui = Directory('${tmp.path}/ui/audio')..createSync(recursive: true);
-    File(
-      '${tmp.path}/ui/ui.json',
-    ).writeAsStringSync('{"season": "s2", "textures": "ktx2"}');
+  test("a season's menu's files go once the game folder holds its first "
+      'episode', () {
+    final root = '${tmp.path}/ui';
+    for (final s in const [1, 2]) {
+      File(
+        '${setupMenuDir(s, root)}/audio/events.json',
+      ).createSync(recursive: true);
+    }
     final game = '${tmp.path}/game';
-    expect(pruneSetupSounds(dir: '${tmp.path}/ui', game: game), isFalse);
-    File('$game/s1/metadata.yml').createSync(recursive: true);
-    expect(pruneSetupSounds(dir: '${tmp.path}/ui', game: game), isFalse);
+    expect(pruneMenuFiles(root: root, game: game), isEmpty);
     File('$game/s2/metadata.yml').createSync(recursive: true);
-    expect(pruneSetupSounds(dir: '${tmp.path}/ui', game: game), isTrue);
-    expect(ui.existsSync(), isFalse);
-    expect(setupLookSeason('${tmp.path}/ui'), 2);
+    File('$game/ep201/metadata.yml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('dependencies: [s2]\n');
+    File('$game/ep201/manifest.json').writeAsStringSync(
+      '{"season": "s2", "profile": {"episodeSet": "Minecraft201"}}',
+    );
+    expect(pruneMenuFiles(root: root, game: game), [2]);
+    expect(Directory(setupMenuDir(2, root)).existsSync(), isFalse);
+    expect(Directory(setupMenuDir(1, root)).existsSync(), isTrue);
   });
 
   test("the tool is the release's, then the checkout's", () {

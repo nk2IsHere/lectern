@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
-import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind, UiPadButtons;
 import 'package:prismarine_pad/prismarine_pad.dart' hide PadState;
 
 import 'bindings.dart';
@@ -281,4 +281,21 @@ class PadFeed {
     if (p == _last) return null;
     return _last = p;
   }
+}
+
+/// The menus' buttons of [r]: the d-pad or the left stick past half way to
+/// move, A to accept, B to go back and the shoulders for the tabs.
+UiPadButtons menuPadButtons(PadReading r) {
+  final (x, y) = r.leftStick;
+  return UiPadButtons(
+    up: r.pressed(PadButton.dpadUp) || y > 0.5,
+    down: r.pressed(PadButton.dpadDown) || y < -0.5,
+    left: r.pressed(PadButton.dpadLeft) || x < -0.5,
+    right: r.pressed(PadButton.dpadRight) || x > 0.5,
+    accept: r.pressed(PadButton.a),
+    back: r.pressed(PadButton.b),
+    tabLeft: r.pressed(PadButton.leftShoulder),
+    tabRight: r.pressed(PadButton.rightShoulder),
+    raw: padButtonsOf(r),
+  );
 }

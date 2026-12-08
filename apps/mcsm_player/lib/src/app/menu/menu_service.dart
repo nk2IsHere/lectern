@@ -149,16 +149,18 @@ const prefKeys = [
 ];
 
 /// Reads [nodes] of the menus' texts, the saves and the prefs of the
-/// season whose episode [slice] is, with [store] read-only. A save of an
-/// episode set in [otherSeasons] is left out. A store made from the one that
-/// both seasons shared holds the other season's saves. Runs on a worker
-/// isolate.
+/// season whose episode or menu's files [slice] is, with [store] read-only.
+/// A save of an episode set in [otherSeasons] is left out. A store made
+/// from the one that both seasons shared holds the other season's saves.
+/// The texts of the UI mod [mod] of the season stand in for a slice without
+/// mods on top, such as the menu's files. Runs on a worker isolate.
 Future<MenuSeasonData> readMenuSeason(
   String slice,
   String? store,
   List<String> nodes, {
   Set<String> otherSeasons = const {},
-}) => Isolate.run(() => _read(slice, store, nodes, otherSeasons));
+  String? mod,
+}) => Isolate.run(() => _read(slice, store, nodes, otherSeasons, mod));
 
 /// Sets [prefs], a bool or a number by key, in [store]'s prefs of the
 /// season whose episode [slice] is, as the season's Options menu sets them
@@ -290,6 +292,7 @@ MenuSeasonData _read(
   String? store,
   List<String> nodes,
   Set<String> otherSeasons,
+  String? mod,
 ) {
   final g = _session(slice, store);
   final slots = store == null ? const <String>[] : storeSlots(store);
@@ -437,7 +440,11 @@ MenuSeasonData _read(
     }
   }
   // The mod's texts stand in where the season has no node of that name.
-  for (final e in UiMenuTexts.of(slice).entries) {
+  var modTexts = UiMenuTexts.of(slice);
+  if (modTexts.isEmpty && mod != null) {
+    modTexts = UiMenuTexts.of('$mod/${g.slice.season}');
+  }
+  for (final e in modTexts.entries) {
     texts.putIfAbsent(e.key, () => e.value);
   }
   return MenuSeasonData(

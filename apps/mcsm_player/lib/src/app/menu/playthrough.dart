@@ -5,13 +5,23 @@
 import 'dart:io';
 
 import '../launch/season_store.dart';
+import '../setup/setup_look.dart' show setupMenuDir;
 import 'game_catalog.dart';
 import 'game_menu.dart';
 import 'jesse_choice.dart';
 import 'menu_service.dart';
 
-/// Each season's user store for the menu, from the run's saves folder.
-Map<int, String?> menuStores(String? saves, Map<int, List<CatalogEntry>> c) => {
+/// Each season's user store for the menu, from the run's saves folder, of
+/// the seasons of [c] and of [early], whose menu's files in [menu] stand in
+/// for their first episode.
+Map<int, String?> menuStores(
+  String? saves,
+  Map<int, List<CatalogEntry>> c, {
+  Set<int> early = const {},
+  String? menu,
+}) => {
+  for (final season in early)
+    season: seasonStore(saves, setupMenuDir(season, menu)),
   for (final MapEntry(key: season, value: list) in c.entries)
     if (list.firstOrNull case final first?)
       season: seasonStore(saves, first.path),

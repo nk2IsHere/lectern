@@ -16,6 +16,7 @@ import 'setup_conversion.dart';
 import 'setup_data.dart';
 import 'setup_estimate.dart';
 import 'setup_import.dart';
+import 'setup_look.dart' show madeMenuSeasons;
 import 'setup_progress.dart';
 import 'setup_texts.dart' show shortPath;
 import 'setup_update.dart';
@@ -178,6 +179,29 @@ final class SetupController extends ChangeNotifier {
   void soundsMade() => state = _state.copyWith(
     conversion: _conversion(sounds: ConvertState.done),
   );
+
+  /// The seasons whose menu's files are made in the data folder, as read
+  /// at the first ask and after [menuFilesMade].
+  late Set<int> menuFiles = madeMenuSeasons();
+
+  /// Reads the seasons whose menu's files are made again.
+  void menuFilesMade() {
+    menuFiles = madeMenuSeasons();
+    notifyListeners();
+  }
+
+  /// The seasons of a conversion that has begun and not finished whose
+  /// menu's files are made. The main menu shows them before their first
+  /// episode is converted.
+  // alloc-cold: the menus' pages and the player's choice of a screen.
+  Set<int> get earlySeasons {
+    final c = _state.conversion;
+    if (!c.started || c.finished) return const {};
+    return {
+      for (final e in c.episodes)
+        if (menuFiles.contains(e.season)) e.season,
+    };
+  }
 
   ToolProgress? _progress;
   ConversionRun? _run;

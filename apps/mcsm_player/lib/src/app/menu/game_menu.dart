@@ -28,6 +28,7 @@ import '../platform/bindings.dart' show InputBindings;
 import '../platform/window_mode.dart' show WindowModes;
 import '../setup/game_tab.dart' show setupMenuPage;
 import '../setup/setup_controller.dart';
+import '../setup/setup_look.dart' show setupMenuDir;
 import '../update/updater.dart';
 import 'choice_record.dart';
 import 'conversion_status.dart';
@@ -36,6 +37,7 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'jesse_choice.dart';
 import 'licences.dart';
+import 'menu_kit.dart' show uiModDir;
 import 'menu_look.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
@@ -187,8 +189,13 @@ class GameMenu extends StatefulWidget {
 
 class GameMenuState extends State<GameMenu> {
   /// The still picture of the main page in the menu's look.
-  String get stillArt =>
-      menuStillArt(menuLookOf(widget.catalog, widget.options.menuLook));
+  String get stillArt => menuStillArt(
+    menuLookOf(
+      widget.catalog,
+      widget.options.menuLook,
+      early: setup.earlySeasons,
+    ),
+  );
 
   /// The pages open, the top one shown.
   final pages = <String>['main'];
@@ -324,27 +331,41 @@ class GameMenuState extends State<GameMenu> {
       return scheduleMicrotask(_windowed);
     }
     var reads = 0;
+    final all = _readSources().length;
     void read() {
-      if (++reads < widget.catalog.length || !mounted) return;
+      if (++reads < all || !mounted) return;
       _windowed();
       _settleVolumes();
       widget.onBackdropSeason?.call(latestSave(this)?.$1.season ?? 2);
-      if (seasons.length == widget.catalog.length) unawaited(_press());
+      if (seasons.length == all) unawaited(_press());
     }
 
-    for (final season in widget.catalog.keys) {
+    for (final season in _readSources().keys) {
       _readSeason(season).then((_) => read(), onError: (Object _) => read());
     }
   }
+
+  /// The folder that each season's texts, saves and prefs are read from:
+  /// its first episode, else the menu's files of a season that the menu
+  /// shows before its first episode.
+  Map<int, String> _readSources() => {
+    for (final s in setup.earlySeasons) s: setupMenuDir(s),
+    for (final MapEntry(key: s, value: l) in widget.catalog.entries)
+      if (l.firstOrNull case final first?) s: first.path,
+  };
+
+  /// The folder that each season's data was read from.
+  final _readFrom = <int, String>{};
 
   /// Reads [season]'s texts, saves and prefs, then its record of choices.
   /// Completes once the first are read.
   Future<void> _readSeason(int season) async {
     final list = widget.catalog[season] ?? const <CatalogEntry>[];
-    final first = list.firstOrNull;
-    if (first == null) return;
+    final from = _readSources()[season];
+    if (from == null) return;
+    _readFrom[season] = from;
     final d = await readMenuSeason(
-      first.path,
+      from,
       widget.stores[season],
       menuTextNodes(season),
       otherSeasons: {
@@ -352,6 +373,7 @@ class GameMenuState extends State<GameMenu> {
           if (s != season)
             for (final e in l) e.episodeSet.toLowerCase(),
       },
+      mod: uiModDir(),
     );
     if (!mounted) return;
     setState(() => seasons[season] = d);
@@ -372,8 +394,8 @@ class GameMenuState extends State<GameMenu> {
   /// after the deletion.
   void deleteSaves(int season, String slot, {String? bundle}) {
     final store = widget.stores[season];
-    final first = widget.catalog[season]?.firstOrNull;
-    if (store == null || first == null) return;
+    final from = _readSources()[season];
+    if (store == null || from == null) return;
     // A preview under way would write the deleted save's picture.
     widget.previews?.drop();
     setState(() {
@@ -392,7 +414,7 @@ class GameMenuState extends State<GameMenu> {
     });
     Future<void> run() async {
       try {
-        await deleteMenuSaves(first.path, store, slot: slot, save: bundle);
+        await deleteMenuSaves(from, store, slot: slot, save: bundle);
       } on Object catch (e) {
         // ignore: avoid_print
         print(
@@ -494,11 +516,10 @@ class GameMenuState extends State<GameMenu> {
   void _flush() {
     if (_pending.isEmpty) return;
     final changes = Map<String, Object>.of(_pending);
-    for (final MapEntry(key: season, value: list) in widget.catalog.entries) {
+    for (final MapEntry(key: season, value: from) in _readSources().entries) {
       final store = widget.stores[season];
-      final first = list.firstOrNull;
-      if (store == null || first == null) continue;
-      unawaited(writeMenuPrefs(first.path, store, changes).catchError((_) {}));
+      if (store == null) continue;
+      unawaited(writeMenuPrefs(from, store, changes).catchError((_) {}));
       final d = seasons[season];
       if (d != null) d.prefs.addAll(changes);
     }
@@ -522,9 +543,14 @@ class GameMenuState extends State<GameMenu> {
   @override
   void didUpdateWidget(GameMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A season's first episode that became playable joins the catalog.
+    // A season's first episode that became playable joins the catalog. Its
+    // texts, saves and prefs are read from it, and those of a season that
+    // the menu showed from its menu's files are read again.
     if (oldWidget.catalog != widget.catalog) {
       WidgetsBinding.instance.addPostFrameCallback((_) => announceReady(this));
+      for (final MapEntry(key: season, value: from) in _readSources().entries) {
+        if (_readFrom[season] != from) unawaited(_readSeason(season));
+      }
     }
   }
 

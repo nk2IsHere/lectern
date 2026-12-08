@@ -145,6 +145,57 @@ void main() {
       expect(_open.single.musicStarts, 0);
     });
 
+    test("before S1's first episode the menu's files of its install give "
+        "S1's look its sounds with S1's music", () async {
+      final menu = '${root.path}/menu';
+      File('$menu/s1/audio/events.json').createSync(recursive: true);
+      final setup = _setup(seasonOne: true);
+      await setup.resume();
+      final k = await loadMenuKit(
+        look: MenuLook.seasonOne,
+        game: '${root.path}/game',
+        own: '${root.path}/none',
+        menu: menu,
+        keep: setup,
+      );
+      await _settle();
+      expect(k.root, '$menu/s1');
+      expect(k.audio, same(setup));
+      expect(_opened.single.musicStarts, 1);
+      // With the season's first episode the kit reads the season, and the
+      // sounds of the menu's files, which play S1's music, close.
+      folder();
+      final then = await loadMenuKit(
+        look: MenuLook.seasonOne,
+        game: root.path,
+        own: '${root.path}/none',
+        menu: menu,
+        keep: setup,
+      );
+      await _settle();
+      expect(then.root, '${root.path}/s1');
+      expect(then.audio, isNot(same(setup)));
+      expect(_open.single.musicStarts, 0);
+    });
+
+    test("before S2's first episode the menu's files of its install give the "
+        'kit and the sounds, which play on', () async {
+      final menu = '${root.path}/menu';
+      File('$menu/s2/audio/events.json').createSync(recursive: true);
+      final setup = MenuAudio('$menu/s2', owner: 'the setup');
+      await setup.resume();
+      final k = await loadMenuKit(
+        game: '${root.path}/game',
+        own: '${root.path}/none',
+        menu: menu,
+        keep: setup,
+      );
+      await _settle();
+      expect(k.root, '$menu/s2');
+      expect(k.audio, same(setup));
+      expect(_opened.single.musicStarts, 1);
+    });
+
     test("a player without sound closes the setup's output", () async {
       folder();
       final setup = _setup();
@@ -170,7 +221,7 @@ void main() {
         await gates[n++].future;
         final audio = keep ?? MenuAudio('ep201');
         unawaited(audio.resume());
-        return (kit: UiKit.empty(), audio: audio);
+        return (kit: UiKit.empty(), audio: audio, root: 's2');
       });
     }
 

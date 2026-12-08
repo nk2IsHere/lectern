@@ -16,7 +16,6 @@ import 'episode_art.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
-import 'menu_pages.dart' show keyArt;
 
 /// The conversion that the main page shows, one that runs, paused or
 /// stopped. Null without one or once it is finished.
@@ -329,11 +328,7 @@ List<(CatalogEntry, UiCarouselCard)> pendingCards(GameMenuState m) {
       : converting
       ? 'CONVERTING ${percentText(p.male.progress)}'
       : 'WAITING';
-  // Before Season Two is in the game folder, its first key art comes from
-  // the setup's look.
-  final art = m.widget.catalog.containsKey(2)
-      ? displayArt(p.number)
-      : keyArt(1);
+  final art = displayArt(p.number);
   return (
     e,
     UiCarouselCard(

@@ -193,6 +193,7 @@ UiSettingsTab _display(GameMenuState m) {
       m.widget.catalog,
       m.widget.options.menuLook,
       (l) => m.widget.options.onMenuLook?.call(l),
+      early: m.setup.earlySeasons,
     ),
     ...UiSettingsExtensions.rowsOf('display', MenuOptions(m)),
   ]);

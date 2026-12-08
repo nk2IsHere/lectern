@@ -8,7 +8,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, FlagOp, GameSession, InputReplay;
@@ -18,12 +17,10 @@ import 'package:mcsm_ui/mcsm_ui.dart'
         UiActiveInput,
         UiActiveInputScope,
         UiLoadingScreen,
-        UiPadButtons,
         UiPadNavigator,
         UiSettingsExtensions,
         UiTheme;
-import 'package:prismarine_pad/prismarine_pad.dart'
-    show HostPads, PadButton, PadDevice;
+import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;
 
 import 'brightness.dart' show brightnessSet;
 import 'debug/debug_state.dart';
@@ -41,17 +38,19 @@ import 'menu/menu_backdrop.dart';
 import 'menu/menu_kit.dart';
 import 'menu/menu_kit_slot.dart';
 import 'menu/menu_look.dart';
+import 'menu/menu_shot.dart';
 import 'menu/menu_volumes.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
 import 'platform/active_input.dart';
 import 'platform/bindings.dart';
-import 'platform/input_map.dart' show padButtonsOf;
+import 'platform/input_map.dart' show menuPadButtons;
 import 'realtime/frame_log.dart';
 import 'realtime/realtime_mode.dart';
 import 'run_trace.dart' show memoryNow;
 import 'session/session.dart';
 import 'setup/setup_controller.dart' show SetupController, overlaysRead;
+import 'setup/setup_look.dart' show pruneMenuFiles;
 import 'setup/setup_screen.dart' show FirstRunSetup;
 
 class PlayerHost extends StatefulWidget {
@@ -87,21 +86,7 @@ class _PlayerHostState extends State<PlayerHost> {
     if (!_menu || pads == null || _covered) return;
     final r = pads.read();
     ActiveInputWatch.shared.pad(r, pads);
-    final (x, y) = r.leftStick;
-    _padNav.update(
-      UiPadButtons(
-        up: r.pressed(PadButton.dpadUp) || y > 0.5,
-        down: r.pressed(PadButton.dpadDown) || y < -0.5,
-        left: r.pressed(PadButton.dpadLeft) || x < -0.5,
-        right: r.pressed(PadButton.dpadRight) || x > 0.5,
-        accept: r.pressed(PadButton.a),
-        back: r.pressed(PadButton.b),
-        tabLeft: r.pressed(PadButton.leftShoulder),
-        tabRight: r.pressed(PadButton.rightShoulder),
-        raw: padButtonsOf(r),
-      ),
-      const Duration(milliseconds: 16),
-    );
+    _padNav.update(menuPadButtons(r), const Duration(milliseconds: 16));
   }
 
   /// The main menu's live 3D backdrop.
@@ -352,7 +337,7 @@ class _PlayerHostState extends State<PlayerHost> {
       // A game folder without an episode, or a conversion that did not
       // finish, opens the setup in place of the main menu.
       _firstRun ??= SetupController.shared.journal.unfinished;
-      if (!_playable) _firstRun = true;
+      if (!_menuShows) _firstRun = true;
       _cover();
     });
     _padTimer ??= Timer.periodic(
@@ -519,6 +504,12 @@ class _PlayerHostState extends State<PlayerHost> {
     });
     if (a.menu) {
       _menu = true;
+      // A season that the game folder holds reads its own files, which its
+      // menu's files of the install held a copy of.
+      if (pruneMenuFiles() case final gone when gone.isNotEmpty) {
+        _log("setup: the menu's files of seasons $gone are deleted");
+        SetupController.shared.menuFilesMade();
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) => _showMenu());
       return;
     }
@@ -688,12 +679,17 @@ class _PlayerHostState extends State<PlayerHost> {
     _busy = busy;
     if (busy != null && _backdrop.season == busy) unawaited(_backdrop.close());
     if (busy == null && ended && _kits.kit != null) return _applyLook();
-    // A second season that became playable can change the look.
+    // A second season that became playable can change the look, and the
+    // first episode of the look's season replaces its menu's files.
     final shown = _kits.kit != null && !(_firstRun ?? false);
-    if (_playable && shown && _look != was) _applyLook();
+    if (_menuShows && shown && _look != was) {
+      _applyLook();
+    } else if (_menuShows && shown && _kits.root != _kitRoot) {
+      _loadKit(_openLookBackdrop, keep: _kits.audio);
+    }
     // A game folder with nothing to play, such as a new place that
     // Settings, Game chose, keeps the player in the setup until its Play.
-    if (_playable || (_firstRun ?? false)) return;
+    if (_menuShows || (_firstRun ?? false)) return;
     unawaited(_backdrop.close());
     _kits.drop();
     setState(() => _firstRun = true);
@@ -701,8 +697,25 @@ class _PlayerHostState extends State<PlayerHost> {
 
   int? _busy;
 
-  /// The game folder holds an episode to play.
-  bool get _playable => _catalog.values.any((l) => l.any((e) => e.isEpisode));
+  /// The game folder holds an episode to play, or a conversion has begun
+  /// whose menu's files of a season are made.
+  bool get _menuShows =>
+      _catalog.values.any((l) => l.any((e) => e.isEpisode)) ||
+      SetupController.shared.earlySeasons.isNotEmpty;
+
+  /// The folder that the kit of the look takes its fonts from now.
+  String get _kitRoot => menuKitRoot(_look, _catalog);
+
+  /// Opens the backdrop of the look's season while the menu shows.
+  void _openLookBackdrop() {
+    final one = _look == MenuLook.seasonOne;
+    final entry = _catalog[one ? 1 : 2]
+        ?.where((e) => e.isEpisode && e.problem == null)
+        .firstOrNull;
+    if (entry != null && _menu) {
+      unawaited(_backdrop.open(widget.args, entry, audio: one));
+    }
+  }
 
   /// The main menu's steps of `--menu-press`: those after the first
   /// start's `play` when the setup ran first.
@@ -719,8 +732,11 @@ class _PlayerHostState extends State<PlayerHost> {
   bool? _firstRun;
 
   /// The menu's look as the game folder and the player's choice give it.
-  MenuLook get _look =>
-      menuLookOf(_catalog, MenuLook.fromId(_settings.menuLook));
+  MenuLook get _look => menuLookOf(
+    _catalog,
+    MenuLook.fromId(_settings.menuLook),
+    early: SetupController.shared.earlySeasons,
+  );
 
   /// Keeps the look [l] and applies it at once: the kit, its sounds and
   /// the backdrop of the look's season.
@@ -735,15 +751,7 @@ class _PlayerHostState extends State<PlayerHost> {
   /// Loads the kit and the sounds of [_look] and opens its backdrop.
   void _applyLook() {
     _kits.pause();
-    _loadKit(() {
-      final one = _look == MenuLook.seasonOne;
-      final entry = _catalog[one ? 1 : 2]
-          ?.where((e) => e.isEpisode && e.problem == null)
-          .firstOrNull;
-      if (entry != null && _menu) {
-        unawaited(_backdrop.open(widget.args, entry, audio: one));
-      }
-    });
+    _loadKit(_openLookBackdrop);
   }
 
   /// The menu's kit and its one audio output.
@@ -754,6 +762,10 @@ class _PlayerHostState extends State<PlayerHost> {
       muted: widget.args.audioMuted,
       look: look,
       keep: keep,
+      pending: [
+        for (final e in SetupController.shared.state.conversion.episodes)
+          e.overlay,
+      ],
     ),
   );
 
@@ -833,7 +845,11 @@ class _PlayerHostState extends State<PlayerHost> {
               ? null
               : (n) => _menuShot(_afterSetup ? 100 + n : n),
           catalog: _catalog,
-          stores: menuStores(saves, _catalog),
+          stores: menuStores(
+            saves,
+            _catalog,
+            early: SetupController.shared.earlySeasons,
+          ),
           options: _options,
           backdrop: _backdrop.view(),
           backdropShown: _backdrop.shown,
@@ -870,29 +886,13 @@ class _PlayerHostState extends State<PlayerHost> {
   );
 
   /// Takes the menu's picture as `<n>.png` under the run's menu folder, at
-  /// the window's device pixels. Returns once the picture is taken, while
-  /// its file is written after.
-  // alloc-cold: an unattended check's few pictures of the menu.
-  Future<void> _menuShot(int n) async {
-    final boundary =
-        _menuKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null) return;
-    // At the window's own pixels, as the screen shows the menu.
-    final image = await boundary.toImage(
-      pixelRatio: View.of(context).devicePixelRatio,
-    );
-    unawaited(_writeShot(image, File('$_menuShots/$n.png')));
-  }
-
-  // alloc-cold: an unattended check's few pictures of the menu.
-  Future<void> _writeShot(ui.Image image, File out) async {
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    if (bytes == null) return;
-    await out.parent.create(recursive: true);
-    await out.writeAsBytes(bytes.buffer.asUint8List());
-    _log('menu shot: ${out.path}');
-  }
+  /// the window's device pixels, as the screen shows the menu.
+  Future<void> _menuShot(int n) => takeMenuShot(
+    _menuKey,
+    View.of(context).devicePixelRatio,
+    File('$_menuShots/$n.png'),
+    _log,
+  );
 
   @override
   Widget build(BuildContext context) {

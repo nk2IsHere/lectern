@@ -7,12 +7,14 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import '../menu/game_catalog.dart' show readCatalog;
 import '../menu/menu_kit.dart' show MenuAudio;
 import '../menu/menu_volumes.dart';
 import 'ready_popup.dart';
 import 'setup_controller.dart';
 import 'setup_look.dart';
 import 'setup_pages.dart';
+import 'setup_texts.dart' show seasonName;
 
 /// The setup's page of [c] with the actions that change [c]. [onPlay]
 /// leaves the setup for the main menu, [onBack] leaves the setup, and
@@ -253,22 +255,43 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
     });
   }
 
-  /// Makes the setup's look from the install it comes from, unless the
-  /// look already comes from it, then loads it.
+  /// Makes the menu's files of each usable install whose season the game
+  /// folder does not hold, side by side, unless they come from that install
+  /// already. The setup's look comes from [setupLookSource]'s and loads once
+  /// they are made.
   Future<void> _makeLook() async {
     final reports = [
       for (final i in _c.state.installs.values)
-        if (i.report case final InstallReport r) r,
+        if (i.report case final InstallReport r when r.usable) r,
     ];
     final source = setupLookSource(reports);
     if (source == null) return;
-    final failed = await makeSetupLook(source);
-    if (failed != null) {
-      widget.log?.call('setup: the look was not made ($failed)');
-      return;
+    final held = readCatalog();
+    Future<void> make(InstallReport r) async {
+      final season = r.season?.season == 's2' ? 2 : 1;
+      if (r != source && (held[season]?.any((e) => e.isEpisode) ?? false)) {
+        return;
+      }
+      final failed = await makeMenuFiles(r);
+      if (failed != null) {
+        widget.log?.call(
+          "setup: the menu's files of ${seasonName(season)} were not made "
+          '($failed)',
+        );
+      }
+      _c.menuFilesMade();
     }
-    _c.soundsMade();
-    await _loadLook();
+
+    final others = Future.wait([
+      for (final r in reports)
+        if (r != source) make(r),
+    ]);
+    await make(source);
+    if (setupLookSeason() != null) {
+      _c.soundsMade();
+      await _loadLook();
+    }
+    await others;
   }
 
   @override
@@ -280,7 +303,10 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
       child: setupView(
         setupPageOf(
           _c,
-          onPlay: _c.state.conversion.playable.isEmpty ? null : _play,
+          onPlay:
+              _c.state.conversion.playable.isEmpty && _c.earlySeasons.isEmpty
+              ? null
+              : _play,
           volumes: volumeRows(
             value: (v) => _volumes[v],
             onChanged: _volumes.keep,

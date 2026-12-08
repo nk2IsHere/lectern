@@ -29,18 +29,22 @@ String? _has(String stem, {String? game, String? own}) =>
     ? stem
     : null;
 
-/// The made pictures of the catalog's episodes, for the kit to load ahead,
-/// of the game folder [game] and the player's own UI mod [own] as
-/// [menuMods] takes them.
+/// The made pictures of the catalog's episodes and of the [pending]
+/// overlays of a conversion, for the kit to load ahead, of the game folder
+/// [game] and the player's own UI mod [own] as [menuMods] takes them.
 List<String> madeArtOf(
   Map<int, List<CatalogEntry>> catalog, {
   String? game,
   String? own,
+  List<String> pending = const [],
 }) => [
-  for (final list in catalog.values)
-    for (final e in list)
-      if (e.isEpisode) ...[
-        ?_has('episode_art_${e.name}', game: game, own: own),
-        ?_has('episode_art_${e.name}_card', game: game, own: own),
-      ],
+  for (final name in {
+    for (final list in catalog.values)
+      for (final e in list)
+        if (e.isEpisode) e.name,
+    ...pending,
+  }) ...[
+    ?_has('episode_art_$name', game: game, own: own),
+    ?_has('episode_art_${name}_card', game: game, own: own),
+  ],
 ];

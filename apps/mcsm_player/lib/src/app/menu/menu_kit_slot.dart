@@ -10,11 +10,7 @@ import 'menu_look.dart';
 /// Loads the kit and the sounds of a look, such as [loadMenuKit] with the
 /// player's arguments. [keep] is the setup's sounds, which the menu takes
 /// over when they fit the look.
-typedef MenuKitLoad =
-    Future<({UiKit kit, MenuAudio? audio})> Function(
-      MenuLook look,
-      MenuAudio? keep,
-    );
+typedef MenuKitLoad = Future<MenuKit> Function(MenuLook look, MenuAudio? keep);
 
 /// The main menu's kit and its sounds. At most one load counts at a time
 /// and at most one [MenuAudio] plays: the sounds that a later load
@@ -26,6 +22,10 @@ final class MenuKitSlot {
 
   /// The kit of the last load, or null before it ends.
   UiKit? kit;
+
+  /// The folder that the kit of the last load took its fonts from
+  /// ([menuKitRoot]).
+  String? root;
 
   /// The sounds of the last load.
   MenuAudio? get audio => _audio;
@@ -54,6 +54,7 @@ final class MenuKitSlot {
     }
     _loading = null;
     kit = k.kit;
+    root = k.root;
     final old = _audio;
     _audio = k.audio;
     if (!identical(old, k.audio)) unawaited(old?.pause());
@@ -74,6 +75,7 @@ final class MenuKitSlot {
     _audio = null;
     _loading = null;
     kit = null;
+    root = null;
   }
 
   /// Closes the sounds at once and ends a load that runs.

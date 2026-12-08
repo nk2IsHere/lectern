@@ -381,7 +381,7 @@ List<UiSetting> conversionRows(
     if (c.running) _now(c, female: female),
     UiSettingInfo(
       'sounds',
-      'Menu Sounds',
+      'Main Menu',
       value: switch (c.sounds) {
         ConvertState.done => 'Done',
         ConvertState.converting =>
@@ -452,15 +452,18 @@ List<UiSetting> conversionRows(
             ),
     );
   }
-  // The first start's way to the main menu once a first episode plays.
-  if (a.onPlay case final play? when c.playable.isNotEmpty && !c.finished) {
+  // The first start's way to the main menu once a first episode plays or
+  // the menu's files of a season in work are made.
+  if (a.onPlay case final play? when !c.finished) {
     rows.add(
       UiSettingButton(
         'play',
         'Play',
         action: 'Main Menu',
         onPressed: play,
-        description: readyMessage(c.playable),
+        description: c.playable.isEmpty
+            ? menuEarlyText
+            : readyMessage(c.playable),
       ),
     );
   }

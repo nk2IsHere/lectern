@@ -20,13 +20,25 @@ enum MenuLook {
       values.where((l) => l.id == id).firstOrNull ?? seasonTwo;
 }
 
-bool _hasEpisodes(Map<int, List<CatalogEntry>> catalog, int season) =>
-    catalog[season]?.any((e) => e.isEpisode) ?? false;
+/// The menu shows [season]: [catalog] holds an episode of it, or [early]
+/// holds it, the seasons of a conversion whose menu's files are made.
+bool menuShows(
+  Map<int, List<CatalogEntry>> catalog,
+  int season, {
+  Set<int> early = const {},
+}) =>
+    early.contains(season) ||
+    (catalog[season]?.any((e) => e.isEpisode) ?? false);
 
-/// The look the menu takes: the one season's when the game folder holds
-/// episodes of one season only, else [chosen].
-MenuLook menuLookOf(Map<int, List<CatalogEntry>> catalog, MenuLook chosen) {
-  final one = _hasEpisodes(catalog, 1), two = _hasEpisodes(catalog, 2);
+/// The look the menu takes: the one season's when the menu shows one
+/// season only ([menuShows]), else [chosen].
+MenuLook menuLookOf(
+  Map<int, List<CatalogEntry>> catalog,
+  MenuLook chosen, {
+  Set<int> early = const {},
+}) {
+  final one = menuShows(catalog, 1, early: early);
+  final two = menuShows(catalog, 2, early: early);
   if (one && !two) return MenuLook.seasonOne;
   if (two && !one) return MenuLook.seasonTwo;
   return chosen;
@@ -46,14 +58,16 @@ String seasonOneFont(String name) => name.contains('Small')
     : 'mojangBitmap_medium';
 
 /// The row of Settings, Display that picks the look, a dropdown. With
-/// episodes of one season only it shows that season and takes no pick.
+/// one season shown it shows that season and takes no pick.
 UiSettingChoice menuLookRow(
   Map<int, List<CatalogEntry>> catalog,
   MenuLook chosen,
-  void Function(MenuLook) onChanged,
-) {
-  final one = _hasEpisodes(catalog, 1), two = _hasEpisodes(catalog, 2);
-  final shown = menuLookOf(catalog, chosen);
+  void Function(MenuLook) onChanged, {
+  Set<int> early = const {},
+}) {
+  final one = menuShows(catalog, 1, early: early);
+  final two = menuShows(catalog, 2, early: early);
+  final shown = menuLookOf(catalog, chosen, early: early);
   final fixed = !(one && two);
   final other = shown == MenuLook.seasonOne
       ? MenuLook.seasonTwo
