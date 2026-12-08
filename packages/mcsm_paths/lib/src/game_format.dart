@@ -5,7 +5,7 @@ import 'slice_files.dart';
 /// each overlay of the game folder records as `format:` in its
 /// `metadata.yml`. A change of their output raises it by one, with a
 /// migration of the tools' registry from the format before.
-const gameFormat = 3;
+const gameFormat = 4;
 
 /// The first format whose overlays record the content of the overlays
 /// beneath them (`base:` and `contents:`).

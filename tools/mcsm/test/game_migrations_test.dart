@@ -98,11 +98,11 @@ void main() {
   test("format 2's step refreshes S2's materials and shaders and recooks "
       "its programs, remakes S1's episodes and drops S1's texture "
       'descriptions in its season', () {
-    final s2 = planFor('ep', 1, 's2')!;
+    final s2 = planFor('ep', 1, 's2', current: 2)!;
     expect(planText(s2), 'refresh (materials, shaders); recook (programs)');
     expect(s2.remake, isFalse);
-    expect(planText(planFor('ep', 1, 's1')!), 'remake');
-    final season = planFor('s1', 1, 's1', isSeason: true)!;
+    expect(planText(planFor('ep', 1, 's1', current: 2)!), 'remake');
+    final season = planFor('s1', 1, 's1', isSeason: true, current: 2)!;
     expect(season.remake, isTrue);
     expect(season.rewriters, ['dropTextureSidecars']);
     expect(planText(season), 'remake; rewrite (dropTextureSidecars)');
@@ -116,6 +116,27 @@ void main() {
     // the values functions.
     expect(compatibleWith(2), 2);
   });
+
+  test(
+    "format 4's step rewrites every overlay of both seasons for the "
+    'textures as KTX2 files alone, which players of format 3 do not read',
+    () {
+      for (final season in ['s1', 's2']) {
+        expect(planText(planFor('ep', 3, season)!), 'rewrite (ktx2Images)');
+        expect(
+          planText(planFor(season, 3, season, isSeason: true)!),
+          'rewrite (ktx2Images)',
+        );
+      }
+      // An S1 season of format 1 is balanced over remade episodes, then
+      // rewritten by both.
+      expect(
+        planText(planFor('s1', 1, 's1', isSeason: true)!),
+        'remake; rewrite (dropTextureSidecars, ktx2Images)',
+      );
+      expect(compatibleWith(4), 4);
+    },
+  );
 
   test("the registry's cook version is prismarine's", () {
     expect(

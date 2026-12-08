@@ -140,6 +140,18 @@ const migrations = [
         'The migration writes the records as the folder stands and changes no '
         'game file.',
   ),
+  Migration(
+    from: 3,
+    to: 4,
+    kind: MigrationKind.rewrite,
+    rewriters: ['ktx2Images'],
+    why:
+        'A converted texture is its KTX2 file alone. The PNGs of every level '
+        "and layer and the fonts' pages as PNGs go, the glTF files name each "
+        "texture's KTX2 file with `mimeType: image/ktx2`, and the episodes' "
+        'asset lists, cooked scene records and preload schedules follow. The '
+        'UI reads its textures and font pages from the KTX2 files.',
+  ),
 ];
 
 /// The oldest format whose players read the overlays of [format]: the `to`

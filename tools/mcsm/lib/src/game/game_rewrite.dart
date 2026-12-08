@@ -8,6 +8,8 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'game_rewrite_ktx2.dart';
+
 /// A rewriter changes the overlay at the folder `dir` in place and returns
 /// the count of files it changed or removed. A packed overlay's archive is
 /// written again with its entries in the given `order` of first need, then
@@ -17,6 +19,7 @@ typedef Rewriter = int Function(String dir, List<String> order);
 /// The rewriters that migrations can name, by name.
 const rewriters = <String, Rewriter>{
   'dropTextureSidecars': dropTextureSidecars,
+  'ktx2Images': ktx2Images,
 };
 
 // alloc-cold: once per overlay of a migration.
