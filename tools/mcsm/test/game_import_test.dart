@@ -18,7 +18,7 @@ void main() {
       void write(String rel, String text) => (File(
         '${tmp.path}/slices/$e/$rel',
       )..parent.createSync(recursive: true)).writeAsStringSync(text);
-      write('manifest.json', '{"slice": "$e", "format": 3}');
+      write('manifest.json', '{"slice": "$e", "format": $gameFormat}');
       write('animations/clip.glb', clip);
       write('textures/t.png', 'same');
     }

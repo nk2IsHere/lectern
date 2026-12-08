@@ -7,6 +7,7 @@ import 'package:mcsm_tool/src/game/game_folder.dart';
 import 'package:mcsm_tool/src/game/game_foreign.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_migrate.dart';
+import 'package:mcsm_tool/src/game/game_migrations.dart' show migrations;
 import 'package:mcsm_tool/src/game/game_pack.dart';
 import 'package:mcsm_tool/src/game/game_rebase.dart';
 import 'package:test/test.dart';
@@ -25,7 +26,7 @@ void main() {
   )..parent.createSync(recursive: true)).writeAsStringSync(text);
 
   void slice(String e, String clip) {
-    write('slices/$e/manifest.json', '{"slice": "$e", "format": 3}');
+    write('slices/$e/manifest.json', '{"slice": "$e", "format": $gameFormat}');
     write('slices/$e/animations/clip.glb', clip);
     write('slices/$e/animations/clip.json', '$clip sidecar');
     write('slices/$e/textures/t.png', 'same');
@@ -191,7 +192,7 @@ void main() {
       f.writeAsStringSync(
         f
             .readAsStringSync()
-            .replaceAll('format: 3', 'format: 2')
+            .replaceAll('format: $gameFormat', 'format: 2')
             .replaceAll(RegExp(r'contents: .*\n'), '')
             .replaceAll(RegExp(r'base: .*\n'), ''),
       );
@@ -203,12 +204,26 @@ void main() {
       for (final p in slicePaths('$b/$e'))
         if (p != baseRecordFile) '$p ${reads(b, e, p)}',
     ].join('\n');
+    // ep2 as an episode of format 3, which records what it was made over.
+    final ep2 = File('$b/ep2/metadata.yml');
+    ep2.writeAsStringSync(
+      ep2
+          .readAsStringSync()
+          .replaceAll('format: $gameFormat', 'format: $baseRecordFormat')
+          .replaceAll('compatible: $gameFormat', 'compatible: 2'),
+    );
     final before = view('ep1');
+    // The steps up to format 3, the marks that write the records.
     final run = await runMigrations(
       b,
       _NoWork(),
       out: StringBuffer(),
       progress: (_) {},
+      registry: [
+        for (final m in migrations)
+          if (m.to <= baseRecordFormat) m,
+      ],
+      current: baseRecordFormat,
     );
     expect(run.done, 2);
     expect(view('ep1'), before);
