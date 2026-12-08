@@ -195,10 +195,16 @@ final class ToolWork implements MigrationWork {
   }
 
   /// Balances [season] and then packs the new versions that it took into
-  /// its archive, where they replace the versions of the format before.
+  /// its archive, where they replace the versions of the format before. An
+  /// episode that reads a path in another spelling after it gets its
+  /// records cooked again.
   @override
   Future<void> balance(String season) async {
     progress('$season balancing');
-    await balanceAndPack(game, season, out: out, progress: progress);
+    final b = await balanceAndPack(game, season, out: out, progress: progress);
+    for (final e in b.respelled.toList()..sort()) {
+      progress('$e cooking ${cookedNames.join(', ')}');
+      cookRecords('$game/$e', cookedNames);
+    }
   }
 }
