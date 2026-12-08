@@ -60,7 +60,8 @@ replays.
   focus, the OS cursor, mouse look) and `prismarine_debug` (the frame history, the review, the profiler, the F1 panel's
   shell), described in prismarine's `docs/areas/`.
 - Runners: `macos/` (Swift), `linux/` (GTK) and `windows/` (Win32); see [engine](engine.md). The macOS runner holds
-  focus, cursor and mouse look on the channels `mcsm/window` and `mcsm/cursor` and the class `McsmMouseLook`.
+  focus, cursor and mouse look on the channels `mcsm/window` and `mcsm/cursor` and the class `McsmMouseLook`. The Linux
+  runner answers `wayland` on `mcsm/cursor` with the Wayland display and the window's surface for mouse look.
 - `apps/mcsm_player/tool/`: the asset steps' builders (`build_*.dart`, `workspace.dart`), `d1_check.dart`
   ([testing](testing.md)), `episode_art/`, `pad_glyphs/`, `make_icon.py`, the trace scripts `switches.py`,
   `holdsplit.py` and `gc_frames.py` ([perf](perf.md)), `linux/Dockerfile` and `routes/`.
@@ -1286,7 +1287,7 @@ pointer, such as the pause menu, puts the game's cursor under that pointer whate
 (`cursorUnderPointer`). A hidden cursor keeps its place when the pointer comes back into the render area only while the
 game re-centres it every frame (`keepsCursorOnReentry`). A cursor that the game hides and leaves alone, as in S1's
 cutscenes, goes under the pointer, as the exe's GetCursorPos reads it. The Linux runner's warps do nothing under
-Wayland, which lets no client move the pointer. The window has focus while the app is
+Wayland, which lets no client move the pointer, and work under X11. The window has focus while the app is
 resumed and its window is the key window (`WindowFocus`): on macOS a panel of another process (Spotlight, a screenshot's
 overlay) takes the key window while the app stays active and the runner reports it on `mcsm/window`. The cursor follows
 the pointer's travel since the game's last read in whole device pixels, the remainder carried, as the exe's GetCursorPos
@@ -1303,6 +1304,16 @@ events are posted as usual and routes record what the game read. The hold lets g
 without a re-centre, the game pauses, a debug panel opens, focus is lost or the window resigns key. Unattended runs keep
 the warps. Warping every frame instead fights the hand and at 100 to 120 frames a second the reads overshoot and swing
 back ([spec](../superpowers/specs/2026-11-20-mouse-look-capture-design.md)).
+
+Mouse-look on Linux under Wayland takes the same hold and the same cursor arithmetic. The runner answers `wayland` on
+`mcsm/cursor` with the addresses of GDK's `wl_display` and of the toplevel's `wl_surface`, asked at the start of play
+and at each change of the window's size. `WaylandMouseLookHost` (`prismarine_loop`) locks the pointer on that surface
+with `zwp_pointer_constraints_v1` and sums the motion of `zwp_relative_pointer_v1`, both through libwayland-client on
+an event queue of its own that the UI isolate dispatches at each read. The lock is active while the pointer is over the
+window and the window has focus. The pointer stays where it was and shows again there when the hold lets go. The hold
+lets go in the same cases as on macOS, among them the pause menu, a choice that shows the cursor and the loss of focus.
+The game's warps re-centre the pointer every frame on Windows and under X11 or Xwayland, where the runner answers null.
+Unattended runs keep the warps on every platform.
 
 ### Pads
 
@@ -1435,6 +1446,12 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The episode select's card clicks: the first click on a card selects it on the Mac, with every episode converted and
   with only Ep101 and Ep201. Not checked: the owner's case on Windows, where the first click showed Ep101's card, and a
   click while a conversion runs.
+- Mouse-look on Linux under Wayland (`mouse_look_wayland_test.dart` and `wayland_lock_wire_test.dart` of
+  `prismarine_loop`): the host's hold and let-go with a fake wire and the protocol tables are checked on the Mac. Not
+  checked: the binds, the lock and its release against mutter on the workstation, the camera of S2's free walk turning
+  without end in Windowed, Borderless and Fullscreen with a real mouse, the pointer free in the pause menu and on the
+  desktop after Alt+Tab, X11 and Xwayland with the warps and a mouse unplugged while held. On macOS the hold is checked
+  by the owner's runs in Windowed only and on Windows the warps are not checked with a mouse in any mode.
 - The main menu while a conversion runs (`$MCSM_DATA/evidence/menu-converting/`): `menu_converting_data_test` loads the
   kit from clones of S1's season and Ep101 with no pointer to the UI mod and draws the brightness calibration with S1's
   title, the main page, Settings and Settings, Game with a conversion that runs and one that paused, at 1920 by 1080 in
