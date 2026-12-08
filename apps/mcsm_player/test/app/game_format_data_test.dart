@@ -18,9 +18,10 @@ import 'package:mcsm_player/src/app/menu/menu_service.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-/// The episode select over the game folder's seasons with Ep201, Ep202 and
-/// Ep203 in the three states that the player does not play: a migration
-/// left unfinished, an older format and a newer one.
+/// The episode select over the game folder's seasons with Ep201 to Ep204 in
+/// the four states that the player does not play: a migration left
+/// unfinished, an older format, a newer one and an episode converted on
+/// another computer.
 void main() {
   final live = readCatalog();
   final ready = live[1]?.isNotEmpty == true && live[2]?.isNotEmpty == true;
@@ -29,6 +30,7 @@ void main() {
     'ep201': (fit: OverlayFit.migrating, overlay: 'ep201'),
     'ep202': (fit: OverlayFit.older, overlay: 'ep202'),
     'ep203': (fit: OverlayFit.newer, overlay: 's2'),
+    'ep204': (fit: OverlayFit.foreign, overlay: 'ep204'),
   };
 
   Map<int, List<CatalogEntry>> catalog() => {
