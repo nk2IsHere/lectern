@@ -204,6 +204,7 @@ extension _TtShadowKeep on LookPasses {
     );
     final depth = _depthRoles.of(set.params, _slots.frame);
     _frameBlocks[depth.role.block] = depth.bytes;
+    _slots.markSteady(depth.bytes);
     if (!identical(m.setDraw, set.draw) ||
         !identical(m.info, info) ||
         !identical(m.depth, depth) ||

@@ -67,6 +67,7 @@ part 'look_render_textures.dart';
 part 'look_screen_overlays.dart';
 part 'look_shadow_keep.dart';
 part 'look_shadow_plan.dart';
+part 'look_steady.dart';
 part 'look_text_plan.dart';
 part 'look_textures.dart';
 part 'look_views.dart';
@@ -233,6 +234,7 @@ class LookPasses extends PassSet {
   final _shadowInfoRoles = <String, FrameRole>{},
       _prepassRoles = <String, FrameRole>{};
   final _depthRoles = _DepthRoles();
+  final _steady = _SteadyParams();
   final _zeroInfos = <int, Uint8List>{};
   final _goboTextures = <String, FileTexture>{};
   final _shadowScratch = _ShadowScratch();
@@ -748,6 +750,8 @@ class LookPasses extends PassSet {
         (rows == null
             ? st.rows == null
             : st.rows != null && _sameBits(st.rows!, rows))) {
+      // Last frame's bytes, unless this frame wrote them.
+      if (st.written != _slots.frame) _slots.markSteady(last);
       return last;
     }
     if (palette.length > maxJoints) {
@@ -800,6 +804,7 @@ class LookPasses extends PassSet {
       }
     }
     st.binds = inverseBinds;
+    st.written = _slots.frame;
     return st.bytes = st.views[st.turn];
   }
 
@@ -967,6 +972,9 @@ final class _JointState {
   List<Matrix4>? binds;
   Uint8List? bytes;
   int turn = 0;
+
+  /// The frame of the slots that last wrote [bytes].
+  int written = -1;
 
   /// The palette's JointInfo role, named once.
   FrameRole? role;

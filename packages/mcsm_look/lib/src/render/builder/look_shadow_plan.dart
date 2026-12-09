@@ -218,7 +218,7 @@ extension _TtShadowPlan on LookPasses {
           if (receivesFor(s.look, gobos[i], s.group)) goboMask |= 1 << i;
         }
         final p = s.params;
-        _put4(
+        _putParams4(
           p,
           (s.shadowAt + 3) * 4,
           shadowColor.x,
@@ -231,7 +231,7 @@ extension _TtShadowPlan on LookPasses {
         final intensity = s.tt.receiveShadowIntensity >= 0
             ? s.tt.receiveShadowIntensity
             : s.look.receiveShadowIntensity;
-        _put4(
+        _putParams4(
           p,
           s.shadowAt * 4,
           drawn ? 1 : 0,
@@ -239,8 +239,15 @@ extension _TtShadowPlan on LookPasses {
           lead.intensity,
           s.look.receiveShadowsDoublesided ? 1 : 0,
         );
-        _put4(p, (s.shadowAt + 1) * 4, towardX, towardY, towardZ, intensity);
-        _put4(
+        _putParams4(
+          p,
+          (s.shadowAt + 1) * 4,
+          towardX,
+          towardY,
+          towardZ,
+          intensity,
+        );
+        _putParams4(
           p,
           (s.shadowAt + 2) * 4,
           20 / w,
@@ -565,6 +572,8 @@ extension _TtShadowPlan on LookPasses {
   ) {
     final depth = _depthRoles.of(set.params, _slots.frame);
     _frameBlocks[depth.role.block] = depth.bytes;
+    // A value's bytes never change.
+    _slots.markSteady(depth.bytes);
     final m = _occlusionMemos[set.draw];
     if (m != null &&
         identical(m.depth, depth) &&

@@ -11,7 +11,7 @@
 /// state before the first tick at or past game time t. `--cursor` draws the
 /// game's cursor at cursor 0, which `--lua` moves with `CursorSetPos`.
 /// `--build-from=<f>` builds every frame from f to t as the player's build
-/// isolate does (`--codec`: with the plan codec's encode and decode), after
+/// isolate does (`--codec`: through the plan codec, digests of read-back plans), after
 /// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
 /// time a frame (`dart --verbose_gc`: its collections are the builder's
 /// allocation); `--out` writes the last plan. `--at=<t>,…` with `--digests`
@@ -242,19 +242,32 @@ Future<void> lookRoutePlan(List<String> args) async {
         () => build(dt),
       );
     }
+    // In a --codec stretch: the digest of the plan read back, as the
+    // player's runner gets it.
+    double? due;
     if (digests && nextAt < ats.length && t >= ats[nextAt]) {
-      final p = build(dt);
-      if (p != null) {
-        stdout.writeln('digest t=${ats[nextAt]} ${planDigest(p)}');
-        if (census) stdout.writeln(drawCensus(p));
+      if (codec && from != null && t >= from - warm) {
+        due = ats[nextAt];
+      } else {
+        final p = build(dt);
+        if (p != null) {
+          stdout.writeln('digest t=${ats[nextAt]} ${planDigest(p)}');
+          if (census) stdout.writeln(drawCensus(p));
+        }
       }
       nextAt++;
     }
+    void digestOf(FramePlan? p) {
+      if (due != null && p != null) {
+        stdout.writeln('digest t=$due ${planDigest(p)}');
+      }
+    }
+
     if (from == null || t < from - warm) continue;
     if (t < from) {
       // Untimed: the builder (and a JIT) warmed up on the frames before.
       final p = build(dt);
-      if (codec) reader.read(writer.write(p, const []));
+      if (codec) digestOf(reader.read(writer.write(p, const [])).$1);
       continue;
     }
     // The timed stretch's start, for a --verbose_gc log's window.
@@ -283,6 +296,7 @@ Future<void> lookRoutePlan(List<String> args) async {
       decodeSw.stop();
       // The plan as the player's runner gets it.
       last = p;
+      digestOf(p);
     }
   }
   check?.summary();

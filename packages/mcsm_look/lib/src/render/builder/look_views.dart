@@ -39,6 +39,7 @@ extension _TtViews on LookPasses {
       slots: _slots,
     );
     _frameBlocks = c.frameBlocks;
+    _steady.clear();
     final targets = c.targets;
     final passes = c.passes;
     // At a render scale under 100 % the 3D scenes (the shown one and the
@@ -136,6 +137,7 @@ extension _TtViews on LookPasses {
     // The skinned draws' vertices, before any pass reads them.
     if (_skinDispatch() case final d?) passes.insert(0, d);
     _keepDraws(passes, _frameBlocks);
+    _markSteadyParams();
     return _context.plan;
   }
 

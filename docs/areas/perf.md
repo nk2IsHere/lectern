@@ -158,6 +158,12 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   and texture arrays as one instanced draw (a bucket). The occlusion and caster draws bind their TtDepthParams by
   value: one frame role for every set with the same 24 floats (`_DepthRoles`, emptied at a frame's start once it
   holds 4,096 values). The casters of a shadow map share one FrameInfo role per source block (`_casterInfo`).
+- S1's builder keeps an agent's draws while its look, textures and sets hold: a still agent's while it stays in place
+  (with no translucent draw, whatever its view depth), a skinned agent's whatever its pose, with its bounds, lighting,
+  joints and caster box this frame's. It marks the role bytes that hold last frame's (`FrameSlots.markSteady`): the
+  depth roles' values, joint blocks not written this frame, a still agent's object blocks and a kept set's
+  MaterialParams that its lighting and the shadow pass's compare-and-set writes left alone (`_SteadyParams`). The plan
+  writer sends those by id without hashing them.
 
 ### Loads off the frame
 
@@ -876,8 +882,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   starts from a snapshot, `--switch-warm[=shared]` lists a scene shown anew before its first plan as the switch's hold
   does, `--list-ahead=<scene> [--list-budget=…]` lists a scene as a prediction does in budgeted steps and
   `--read-hidden` reads the hidden agents as a hold does.
-- `route_plan --digests` prints each `--at` time's plan as a hash of what `--out` writes (`--codec`: the plan read back
-  through the codec): a change that keeps plans byte-identical is checked at many times in one replay.
+- `route_plan --digests` prints each `--at` time's plan as a hash of what `--out` writes: a change that keeps plans
+  byte-identical is checked at many times in one replay. S1 with `--codec --build-from=<t>` digests that stretch's
+  plans as read back through the codec, which checks the steady marks: a capture and D1 build their plans inline and
+  never write them.
 - The builder headless with a CPU profile of a route's stretch: `route_plan --clock=<file>` writes each frame's game time
   for `dart tools/profiler/profiler.dart profile <ws> <file> <out> w:<t0>:<t1>` (run the tool with
   `--observe --no-pause-isolates-on-exit`, or the VM waits at exit for a debugger). Shares within one profile compare;

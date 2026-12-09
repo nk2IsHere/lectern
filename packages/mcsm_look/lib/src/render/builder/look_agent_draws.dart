@@ -221,9 +221,12 @@ extension _TtAgentDraws on LookPasses {
       for (final x in d.params) {
         final st = x.state;
         _frameBlocks[st.paramsRole.block] = st.paramsBytes;
+        if (sameLit) _steadyCandidate(st.params, st.paramsBytes);
         final prim = st.prim!;
         if (!posed) {
+          // A still agent's object block holds last frame's bytes.
           _frameBlocks[st.objectRole.block] = st.objectBytes;
+          _slots.markSteady(st.objectBytes);
         } else if (prim.palette case final palette?) {
           _skinnedJoints(a, palette, prim.inverseBinds);
           _skinnedInfoOf(camera);
