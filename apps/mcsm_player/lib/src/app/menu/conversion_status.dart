@@ -8,7 +8,6 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../setup/ready_popup.dart';
 import '../setup/setup_data.dart';
-import '../setup/setup_declared.dart' show setupOverlay;
 import '../setup/setup_pages.dart'
     show setupPassed, setupTabIds, setupWaiting, setupWarning;
 import '../setup/setup_progress.dart' show stepStart;
