@@ -13,7 +13,9 @@ import 'package:test/test.dart';
 Set<String>? _openFiles() {
   if (Platform.isLinux) {
     return {
-      for (final l in Directory('/proc/self/fd').listSync())
+      // A listing that follows links gives the descriptor of a file as a
+      // File and not as a Link.
+      for (final l in Directory('/proc/self/fd').listSync(followLinks: false))
         if (l is Link) _resolved(l),
     }.whereType<String>().toSet();
   }
