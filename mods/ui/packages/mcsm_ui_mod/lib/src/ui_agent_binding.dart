@@ -228,7 +228,7 @@ final class UiAgentReader {
     if (mesh != _lastMesh) {
       _lastMesh = mesh;
       _textures = _textureKeys = _colorKeys = _drawn = null;
-      _runtimeKeys = null;
+      _runtimeKeys = _ownLegacy = null;
       _legacy = null;
       _legacyRead = false;
       _colors = null;
@@ -315,10 +315,24 @@ final class UiAgentReader {
     final last = _drawn ??= List<String?>.filled(names.length, null);
     final o = s.textureOverridesOf(agent);
     final runtime = _runtimeKeys;
+    // alloc: an agent's material keys, made at its first read
+    final legacy = _ownLegacy ??= _legacyKeysOf(s, names);
     for (var i = 0; i < names.length; i++) {
       var t = o == null
           ? names[i]
           : (o.hidden(names[i]) ? '' : o.textureFor(names[i]));
+      // S1's material keys of the texture win over a shader override, as
+      // in the renderer's agent textures: "ui_crafting_cursor - Texture" is
+      // the held item's picture that Crafting.lua puts on the crafting
+      // cursor [LOCAL S1 Crafting.lua SetCursorFromItem].
+      if (legacy.isNotEmpty && t.isNotEmpty) {
+        final props = s.propsOf(agent);
+        if (props.get(legacy[2 * i + 1])?.value == false) {
+          t = '';
+        } else if (_swapOf(props.get(legacy[2 * i])?.value) case final f?) {
+          t = _stemCached(f, names[i]);
+        }
+      }
       // A chore that keys the material's runtime diffuse texture (S2's
       // slider handle, selected) draws that texture. One that keys its
       // visibility off hides it (S2's reticle cursor shows one of its three
@@ -373,6 +387,33 @@ final class UiAgentReader {
     if (t1 != _texture) m.set(screen, item, 'texture', _texture = t1);
     if (t2 != _texture2) m.set(screen, item, 'texture2', _texture2 = t2);
   }
+
+  /// The keys of S1's material properties `<texture> - Texture` and
+  /// `<texture> - Visible` of each texture instance, two a texture; empty
+  /// for S2, whose materials have runtime properties instead
+  /// ([UiLegacyMaterials] reads those of the mesh's other textures).
+  List<int>? _ownLegacy;
+
+  // alloc-cold: once per agent and mesh.
+  static List<int> _legacyKeysOf(GameSession s, List<String> names) =>
+      s.materialRuntime != null
+      ? const []
+      : [
+          for (final n in names) ...[
+            // alloc: a key's name, made at an agent's first read
+            symbolOfLua('$n - Texture'),
+            // alloc: a key's name, made at an agent's first read
+            symbolOfLua('$n - Visible'),
+          ],
+        ];
+
+  /// The texture file that a `<texture> - Texture` value names, null for
+  /// none.
+  static String? _swapOf(Object? v) => switch (v) {
+    {'file': final String f} when f.isNotEmpty => f,
+    final String f when f.isNotEmpty => f,
+    _ => null,
+  };
 
   /// The keys of the runtime properties that set each texture instance's
   /// material texture, that show its material and that set its colour,
