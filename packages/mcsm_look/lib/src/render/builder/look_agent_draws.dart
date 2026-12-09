@@ -661,30 +661,6 @@ extension _TtSetDraws on LookPasses {
     return bySet[mesh] = _SetState('$_view $agent $mesh', floats);
   }
 
-  /// [a]'s JointInfo for [palette] by its role, this frame's bytes kept for
-  /// skin once and given to the plan only for a draw that binds the block
-  /// ([_SkinOnceDraws._skinnedOnce]).
-  Uint8List _skinnedJoints(
-    SceneAgent a,
-    List<String> palette,
-    List<Matrix4>? inverseBinds,
-  ) {
-    final bytes = _jointBytes(
-      a,
-      palette,
-      a.joints?.call(palette),
-      inverseBinds,
-    );
-    final st = _jointStates[a.name]![palette]!;
-    // alloc: once per agent palette
-    final role = st.role ??= FrameRole(
-      // alloc: once per agent palette
-      'S1 JointInfo ${a.name} ${_paletteIds[palette] ??= _paletteIds.length}',
-    );
-    _jointRoles[role.block] = bytes;
-    return role.block;
-  }
-
   /// The view's skinned FrameInfo role, made once a view and frame.
   Uint8List _skinnedInfoOf(MirroredCamera camera) {
     final had = _skinnedInfo;

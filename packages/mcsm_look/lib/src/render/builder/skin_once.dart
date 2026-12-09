@@ -18,9 +18,10 @@ const _skinSourceFloats = 26, _skinOutFloats = 10;
 
 /// The batch's places, tables and rewritten draws, kept by the builder.
 final class _SkinOnce {
-  /// Each primitive's vertices once, by its mesh name: (base, count), in
-  /// floats and vertices; null for one whose vertices were not found.
-  final sources = <String, (int, int)?>{};
+  /// Each primitive's vertices once, by its mesh name: (base, count, span),
+  /// in floats, vertices and joints; null for one whose vertices were not
+  /// found.
+  final sources = <String, (int, int, int)?>{};
 
   /// Their vertices, each primitive's once (skin_batch.dart).
   final vertices = SkinSources();
@@ -60,8 +61,9 @@ final class _SkinPlace {
   /// In floats.
   final int at;
 
-  /// (base, count): the source's floats and vertices.
-  final (int, int) source;
+  /// (base, count, span): the source's floats, vertices and the joints its
+  /// vertices index.
+  final (int, int, int) source;
   bool inFrame = false;
 }
 
@@ -167,15 +169,23 @@ extension _SkinOnceDraws on LookPasses {
   }
 
   /// [d], which binds its JointInfo [joints] itself: the plan gets the
-  /// block's bytes this frame.
+  /// block's bytes this frame at the skinned body's size.
   DrawPlan _bindsJoints(DrawPlan d, Uint8List joints) {
-    if (_jointRoles[joints] case final bytes?) _frameBlocks[joints] = bytes;
+    if (_jointRoles[joints] case final st?) {
+      _frameBlocks[joints] = _paddedJoints(st);
+    }
     return d;
   }
 
   /// The bytes of the JointInfo block [joints] this frame.
   Uint8List _jointsOf(Uint8List joints) =>
-      _jointRoles[joints] ?? _blockBytes(joints);
+      _jointRoles[joints]?.bytes ?? _blockBytes(joints);
+
+  /// The texels of [p]'s joints in the table: its palette's, or more when
+  /// its vertices index joints past the palette, which then read zeros as
+  /// in the skinned body's block.
+  int _jointTexels(_SkinPlace p) =>
+      math.max(_jointsOf(p.joints).length >> 4, p.source.$3 * 4);
 
   // alloc-cold: once per skinned draw object
   /// [d]'s unskinned form at its (joints, mesh)'s place, kept; null when
@@ -262,8 +272,8 @@ extension _SkinOnceDraws on LookPasses {
 
   // alloc-cold: a skinned primitive's first draw.
   /// [mesh]'s vertices (`rigs/<rig>#k`, the rig's k-th primitive in mesh
-  /// then primitive order) added to the sources once: (base, count).
-  (int, int)? _skinSource(String mesh) {
+  /// then primitive order) added to the sources once: (base, count, span).
+  (int, int, int)? _skinSource(String mesh) {
     final hash = mesh.lastIndexOf('#');
     if (hash < 0) return null;
     final k = int.tryParse(mesh.substring(hash + 1));
@@ -283,7 +293,16 @@ extension _SkinOnceDraws on LookPasses {
     final at = b.vertices.add(
       v.vertices.buffer.asUint8List(v.vertices.offsetInBytes, floats * 4),
     );
-    return (at >> 2, v.vertexCount);
+    var span = 0;
+    for (var i = 0; i < v.vertexCount; i++) {
+      for (var j = 18; j < 22; j++) {
+        span = math.max(
+          span,
+          v.vertices[i * _skinSourceFloats + j].toInt() + 1,
+        );
+      }
+    }
+    return (at >> 2, v.vertexCount, span);
   }
 
   /// The frame's dispatch, or null when no draw skinned once: each
@@ -295,7 +314,7 @@ extension _SkinOnceDraws on LookPasses {
     if (n == 0) return null;
     var texels = 0;
     for (var i = 0; i < n; i++) {
-      texels += _jointsOf(b.frame[i].joints).length ~/ 16;
+      texels += _jointTexels(b.frame[i]);
     }
     b.joints.next(texels * 16);
     b.meshes.next(n * 32);
@@ -304,16 +323,20 @@ extension _SkinOnceDraws on LookPasses {
     var texel = 0;
     for (var i = 0; i < n; i++) {
       final p = b.frame[i]..inFrame = false;
-      final (base, count) = p.source;
+      final (base, count, _) = p.source;
       final bytes = _jointsOf(p.joints);
+      final span = _jointTexels(p);
       jointTable.setRange(texel * 16, texel * 16 + bytes.length, bytes);
+      if (span * 16 > bytes.length) {
+        jointTable.fillRange(texel * 16 + bytes.length, (texel + span) * 16, 0);
+      }
       meshTable
         ..[i * 8] = base
         ..[i * 8 + 1] = p.at
         ..[i * 8 + 2] = count
         ..[i * 8 + 3] = texel
         ..[i * 8 + 4] = groups.add(i, count);
-      texel += bytes.length ~/ 16;
+      texel += span;
     }
     b.frame.clear();
     _context.buffer(_skinOut, b.outFloats * 4);

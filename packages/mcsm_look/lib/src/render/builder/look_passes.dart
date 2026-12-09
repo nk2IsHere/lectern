@@ -58,6 +58,7 @@ part 'look_agent_draws.dart';
 part 'look_agent_sets.dart';
 part 'look_duplicates.dart';
 part 'look_glb.dart';
+part 'look_joints.dart';
 part 'look_kept.dart';
 part 'look_outline_plan.dart';
 part 'look_particle_plan.dart';
@@ -235,7 +236,7 @@ class LookPasses extends PassSet {
       _prepassRoles = <String, FrameRole>{};
   final _depthRoles = _DepthRoles();
   final _steady = _SteadyParams();
-  final _jointRoles = KeptMap<Uint8List, Uint8List>.identity();
+  final _jointRoles = KeptMap<Uint8List, _JointState>.identity();
   final _zeroInfos = <int, Uint8List>{};
   final _goboTextures = <String, FileTexture>{};
   final _shadowScratch = _ShadowScratch();
@@ -692,7 +693,7 @@ class LookPasses extends PassSet {
   /// A skinned draw's vertex stage (tt_skinned_body.glsl): its FrameInfo
   /// (an identity model matrix: the joints carry the placement) and its
   /// JointInfo block, a frame role per agent and palette, so the draw keeps
-  /// while its joints move ([_jointBytes]).
+  /// while its joints move ([_TtJoints._skinnedJoints]).
   StageResources _skinnedResources(
     SceneAgent a,
     List<String> palette,
@@ -700,12 +701,7 @@ class LookPasses extends PassSet {
     MirroredCamera camera,
     Uint8List materialParams,
   ) {
-    final rows = a.joints?.call(palette);
-    final ids = _paletteIds[palette] ??= _paletteIds.length;
-    final joints = _role(
-      'S1 JointInfo ${a.name} $ids',
-      _jointBytes(a, palette, rows, inverseBinds),
-    );
+    final joints = _skinnedJoints(a, palette, inverseBinds);
     final info = Float32List(44)
       ..setAll(0, Matrix4.identity().storage)
       ..setAll(16, camera.transform.storage)
@@ -725,96 +721,11 @@ class LookPasses extends PassSet {
   /// A number per palette list, for its joint role's name.
   final _paletteIds = HashMap<List<String>, int>.identity();
 
-  /// tt_skinned_body.glsl's JointInfo size: the slices' largest palette is
-  /// 143 joints.
-  static const maxJoints = 192;
-
   static double _f32(double x) => (Float32List(1)..[0] = x)[0];
-
-  /// [a]'s JointInfo bytes for [palette]: per joint its world × posed
-  /// joint (root space) × the rig's inverse bind, mirrored into the shaders'
-  /// frame (the look's joint nodes' `globalTransform × inverseBind`), 16
-  /// floats column by column. Last frame's bytes while the agent's world,
-  /// joint rows and binds are the same.
-  Uint8List _jointBytes(
-    SceneAgent a,
-    List<String> palette,
-    Float32List? rows,
-    List<Matrix4>? inverseBinds,
-  ) {
-    final st = (_jointStates[a.name] ??= HashMap.identity())[palette] ??=
-        _JointState();
-    final last = st.bytes;
-    if (last != null &&
-        identical(st.binds, inverseBinds) &&
-        _sameBits(st.world, a.world) &&
-        (rows == null
-            ? st.rows == null
-            : st.rows != null && _sameBits(st.rows!, rows))) {
-      // Last frame's bytes, unless this frame wrote them.
-      if (st.written != _slots.frame) _slots.markSteady(last);
-      return last;
-    }
-    if (palette.length > maxJoints) {
-      throw StateError(
-        '${a.name}: a palette of ${palette.length} joints '
-        '(JointInfo holds $maxJoints)',
-      );
-    }
-    // The next block of the ring, written in place: a plan holds a block
-    // until the third plan after it, as the runner keeps three frames in
-    // flight (FrameSlots' role rings).
-    st.turn = (st.turn + 1) % 3;
-    final texels = st.ring[st.turn];
-    final posed = _jointPosed, joint = _jointScratch;
-    for (var k = 0; k < palette.length; k++) {
-      posed.setIdentity();
-      if (rows != null) {
-        for (var r = 0; r < 3; r++) {
-          for (var c = 0; c < 4; c++) {
-            posed.setEntry(r, c, rows[k * 12 + r * 4 + c]);
-          }
-        }
-      }
-      final bind = inverseBinds != null && k < inverseBinds.length
-          ? inverseBinds[k]
-          : _jointIdentity;
-      // w · posed · bind, multiplied in that order as Matrix4's `*` does.
-      joint.storage.setAll(0, a.world);
-      joint
-        ..multiply(posed)
-        ..multiply(bind);
-      // F·M·F (MirroredCamera.mirrored): row 2 and column 2 negated.
-      final e = joint.storage;
-      for (var i = 0; i < 16; i++) {
-        final r = i % 4, c = i ~/ 4;
-        texels[k * 16 + i] =
-            (r == 2 ? -1.0 : 1.0) * (c == 2 ? -1.0 : 1.0) * e[i];
-      }
-    }
-    st.world.setAll(0, a.world);
-    if (rows == null) {
-      st.rows = null;
-    } else {
-      final kept = st.rows;
-      if (kept == null || kept.length != rows.length) {
-        // alloc: once per agent palette and joint count
-        st.rows = Float32List.fromList(rows);
-      } else {
-        kept.setAll(0, rows);
-      }
-    }
-    st.binds = inverseBinds;
-    st.written = _slots.frame;
-    return st.bytes = st.views[st.turn];
-  }
 
   /// Each agent's JointInfo state by palette (identity), with what made
   /// its current bytes.
   final _jointStates = HashMap<String, HashMap<List<String>, _JointState>>();
-
-  static final _jointPosed = Matrix4.zero(), _jointScratch = Matrix4.zero();
-  static final _jointIdentity = Matrix4.identity();
 
   /// One palette list per node: the frame source keeps rows and joint
   /// indices per palette list, by identity (a list a call grew its tables
@@ -956,29 +867,6 @@ class LookPasses extends PassSet {
     w[1] * s.x + w[5] * s.y + w[9] * s.z + w[13],
     w[2] * s.x + w[6] * s.y + w[10] * s.z + w[14],
   );
-}
-
-/// An agent palette's JointInfo blocks, three in turn, and what made the
-/// current one.
-final class _JointState {
-  // alloc: once per agent palette, the blocks of its ring
-  final ring = [
-    Float32List(LookPasses.maxJoints * 16),
-    Float32List(LookPasses.maxJoints * 16),
-    Float32List(LookPasses.maxJoints * 16),
-  ];
-  late final views = [for (final r in ring) r.buffer.asUint8List()];
-  final world = Float32List(16);
-  Float32List? rows;
-  List<Matrix4>? binds;
-  Uint8List? bytes;
-  int turn = 0;
-
-  /// The frame of the slots that last wrote [bytes].
-  int written = -1;
-
-  /// The palette's JointInfo role, named once.
-  FrameRole? role;
 }
 
 /// The alpha list's order: the lower sort key first.
