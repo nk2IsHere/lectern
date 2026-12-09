@@ -737,9 +737,10 @@ scene's time and shoots layer frames at 7680 by 4320, the route's window (`--sho
 transparent what the shown scene does not draw, draws an agent whose `Render Color Write` is false as depth only and
 magnifies the material textures by their nearest texel, which keeps each texel of the blocky textures sharp. The picture
 is the set without the characters, darkened and pulled toward the scene's hue, a light outline of the characters'
-silhouette, the characters sharpened, the props in front of them and a vignette, cropped to put the characters right of
-the page's text and filtered down with Lanczos. The composition takes about 7 GB of memory. `--oxipng` compresses the
-pictures losslessly.
+silhouette, the characters with more colour and contrast, the props in front of them and a vignette, cropped to put the
+characters right of the page's text and taken down to the page's size by the average of each pixel's area, which adds no
+ringing. Nothing in the chain sharpens. The composition takes about 7 GB of memory. `--oxipng` compresses the pictures
+losslessly.
 
 #### Playthroughs, saves and Jesse
 
@@ -1587,9 +1588,12 @@ Each folder is under `$MCSM_DATA/evidence/`.
   Pause and Stop in Lectern itself, Lectern quitting or crashing during S2's `impellerc` compiles, and Windows on ARM.
 - S1's episode art at 3840 by 2160 (`$MCSM_DATA/evidence/s1art-040/`): checked beside the art at 1920 by 1080 on a face
   and a block edge of each episode, and in the player on the Mac at 3840 by 2096 in the episode select and More Options.
-  The frozen moment of each episode holds slightly other poses and faces than the earlier art, such as Jesse's mouth in
-  Ep106. The menu's footprint with the backdrop off was 1624 MB against 1441 MB with the earlier art, one run each. Not
-  checked: Windows and Linux, a display scale of 1.25 or 1.5, and a view over 3840 by 2160.
+  Crops of the eyebrows, eyes, mouths and dark block edges show no light halo along dark edges and no fringe along the
+  line. The frozen moment of each episode holds slightly other poses and faces than the earlier art, such as Jesse's
+  mouth in Ep106. Two renders of today's player at the same route times give the same moment. The earlier art came from
+  the player of 2026-12-01 over slices that the game folder no longer holds. The menu's footprint with the backdrop off
+  was 1594 MB against 1441 MB with the earlier art, one run each. Not checked: Windows and Linux, a display scale of 1.25
+  or 1.5, and a view over 3840 by 2160.
 - S1's episode art is 3840 by 2160 and its cards 640 by 360, which a view over 3840 by 2160 pixels draws enlarged. S2's
   display art is the exe's own at its own size and draws enlarged over the whole view.
 - The menu's files of both installs (about 0.6 GB in the data folder while neither season is in the game folder) are

@@ -24,7 +24,7 @@ Y = np.array([0.2126, 0.7152, 0.0722], np.float32)
 # bright scene is darkened, edge the vignette's edges against the middle and
 # char_vignette the share of the vignette the characters take.
 LOOK = dict(ratio=2.2, gain_min=0.65, edge=0.5, mono=0.3, tint=0.12, sat=1.12, contrast=1.12,
-            sharpen=0.7, rim=0.15, line_s=0.55, line_v=1.0, line_luma=0.6, char_vignette=0.35)
+            rim=0.15, line_s=0.55, line_v=1.0, line_luma=0.6, char_vignette=0.35)
 
 # The coverage of a character's layer at its silhouette's edge.
 EDGE = 0.5
@@ -143,12 +143,13 @@ def grade_set(env, whole_m, vis_m, chars, line):
 
 
 def grade_chars(chars, env, vis, whole_m, vis_m, line):
-    """Returns the characters sharpened, with more colour and contrast, and a
-    faint rim light inside the silhouette where the scene behind is bright.
+    """Returns the characters with more colour and contrast and a faint rim
+    light inside the silhouette where the scene behind is bright. The frames
+    are sharp, and a sharpening would ring along the texels' dark edges.
     """
     s = chars.shape[0] / 1080
     mean = float((chars @ Y)[vis_m].mean())
-    ch = chars + LOOK['sharpen'] * (chars - ndimage.gaussian_filter(chars, (1.2 * s, 1.2 * s, 0)))
+    ch = chars
     l = ch @ Y
     ch = l[..., None] + (ch - l[..., None]) * LOOK['sat']
     ch = (ch - mean) * LOOK['contrast'] + mean
@@ -193,6 +194,11 @@ def frame(whole, vis, override=None):
     return round(x), round(y), round(cw), round(ch)
 
 
+# The filter that takes the frame's crop down to the page's and the card's
+# size.
+RESIZE = Image.BOX
+
+
 def _vignette(h, w, strength):
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     r = np.hypot((xx / w - 0.5) * 2, (yy / h - 0.5) * 2) / np.sqrt(2)
@@ -219,13 +225,13 @@ def vignette_strength(img):
 
 
 def _resize(a, crop, size):
-    """Returns the [crop] of [a] (colour or coverage) at [size], filtered
-    with Lanczos and clipped to its range.
+    """Returns the [crop] of [a] (colour or coverage) at [size], each pixel
+    the average of the area it covers, which adds no ringing along edges.
     """
     x, y, cw, ch = crop
     a = a[y:y + ch, x:x + cw]
     if a.ndim == 2:
-        return np.clip(np.asarray(Image.fromarray(a.astype(np.float32), mode='F').resize(size, Image.LANCZOS)), 0, 1)
+        return np.clip(np.asarray(Image.fromarray(a.astype(np.float32), mode='F').resize(size, RESIZE)), 0, 1)
     return np.stack([_resize(a[..., k], (0, 0, cw, ch), size) for k in range(a.shape[2])], -1)
 
 
