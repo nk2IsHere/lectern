@@ -382,8 +382,12 @@ main menu. A conversion's record read at a start
 (`restore`) marks its playable seasons as told.
 
 Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and a row of each optional
-option of `mods/base/variants.yml` with its label, Female Jesse for the base game, each
-opening the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). While a conversion
+option of `mods/base/variants.yml` with its label, Female Jesse for the base game. Installed Games and Game Folder open
+the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). An option's row offers Add
+while the catalog holds none of its episodes and Remove once it holds some, with the option's size from
+`estimates.yml`. Add converts the chosen seasons with the option (`--options`) and opens the Conversion tab, or opens
+the setup's choices when a season has no checked install. Remove asks first, then runs `mcsm game update
+--remove-options=<option>`, which deletes the option's layers alone. While a conversion
 runs, Game Folder shows Converting with its percent, and a conversion that paused or stopped gives it a Continue button.
 Both open the Conversion tab. `--menu-press` drives the first start's setup too. Once the search is done it takes a step
 a second (a tab's id, `search`, `start`, `pause`, `continue`, `wait:<ms>`) with a picture before each step and after the

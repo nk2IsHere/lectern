@@ -476,7 +476,9 @@ season's install of the same places without the options and without the checks.
   `made at` line beside Ep201. A staged slice whose cook finished gets
   `<slice>.made.ok` beside it with its install, its arguments and its form. A make that stopped takes it without
   slicing it again. `--migrations-only` migrates and cooks the stale records and makes no season or episode, as the
-  player's Update Game Folder runs it. `--slice=ep101,ep102` limits the update to those slices. Each overlay below the
+  player's Update Game Folder runs it. A season with a folder is planned without its install: its marks, rewrites,
+  splits and cooks run, and a step that slices again or a missing episode prints that the season's install is not
+  found and counts as not made. `--slice=ep101,ep102` limits the update to those slices. Each overlay below the
   tools' format is migrated (below), an episode of a made season without its folder is made as `remake` makes it and
   each episode's cooked records (agents, symbols, branches, schedule) are cooked again where missing or older than the
   files they come from (its manifest, asset list, records, flows, scripts, its mods, its season's).
