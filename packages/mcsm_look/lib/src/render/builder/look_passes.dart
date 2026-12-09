@@ -232,7 +232,7 @@ class LookPasses extends PassSet {
   final _occlusionMemos = Expando<_OcclusionMemo>();
   final _shadowInfoRoles = <String, FrameRole>{},
       _prepassRoles = <String, FrameRole>{};
-  int _occlusionRoles = 0;
+  final _depthRoles = _DepthRoles();
   final _zeroInfos = <int, Uint8List>{};
   final _goboTextures = <String, FileTexture>{};
   final _shadowScratch = _ShadowScratch();

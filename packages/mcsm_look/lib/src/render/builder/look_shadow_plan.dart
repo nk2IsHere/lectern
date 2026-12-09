@@ -548,8 +548,11 @@ extension _TtShadowPlan on LookPasses {
 
   /// [set]'s occlusion draw: a receiver's reads [info], [atlas] and the
   /// projector map [gobo]; another's (null maps) zero rows and placeholders.
-  /// Last frame's draw of [set] while its inputs are the same objects and
-  /// its depth parameters the same values.
+  /// Its TtDepthParams are the frame role of their values, one for all sets
+  /// with the same values ([_DepthRoles]). The runner draws consecutive draws
+  /// with the same blocks as one instanced draw. Last frame's draw of [set]
+  /// while its inputs are the same objects and its depth parameters the same
+  /// values.
   DrawPlan _occlusionDraw(
     _ShadowSet set,
     Uint8List info,
@@ -557,27 +560,23 @@ extension _TtShadowPlan on LookPasses {
     TextureRef? gobo,
     Uint8List prepass,
   ) {
+    final depth = _depthRoles.of(set.params);
+    _frameBlocks[depth.role.block] = depth.bytes;
     final m = _occlusionMemos[set.draw];
     if (m != null &&
+        identical(m.depth, depth) &&
         identical(m.info, info) &&
         identical(m.atlas, atlas) &&
         identical(m.gobo, gobo) &&
         identical(m.prepass, prepass) &&
         m.width == width &&
         m.height == height) {
-      // Its depth parameters this frame, by its role.
-      _depthParamsInto(set.params, m.depth);
-      _frameBlocks[m.role.block] = m.depthBytes;
       return m.draw;
     }
     // alloc: a set whose occlusion draw changed
-    final depth = _depthParamsInto(set.params, Float32List(24));
-    // alloc: a set whose occlusion draw changed
-    final role = FrameRole('S1 TtDepthParams ${_occlusionRoles++}');
     final memo = _OcclusionMemo(
-      _occlusionDrawOf(set, role.block, info, atlas, gobo, prepass),
+      _occlusionDrawOf(set, depth.role.block, info, atlas, gobo, prepass),
       depth,
-      role,
       info,
       atlas,
       gobo,
@@ -586,7 +585,6 @@ extension _TtShadowPlan on LookPasses {
       height,
     );
     _occlusionMemos[set.draw] = memo;
-    _frameBlocks[role.block] = memo.depthBytes;
     return memo.draw;
   }
 
@@ -787,7 +785,6 @@ final class _OcclusionMemo {
   _OcclusionMemo(
     this.draw,
     this.depth,
-    this.role,
     this.info,
     this.atlas,
     this.gobo,
@@ -796,13 +793,61 @@ final class _OcclusionMemo {
     this.height,
   );
   final DrawPlan draw;
-
-  /// Its TtDepthParams, rewritten each frame and bound by [role].
-  final Float32List depth;
-  // alloc: once per memo
-  late final Uint8List depthBytes = depth.buffer.asUint8List();
-  final FrameRole role;
+  final _DepthRole depth;
   final Uint8List info, prepass;
   final TextureRef? atlas, gobo;
   final int width, height;
+}
+
+/// A TtDepthParams value and the frame role that binds it.
+final class _DepthRole {
+  _DepthRole(this.values, this.role) : bytes = values.buffer.asUint8List();
+  final Float32List values;
+  final Uint8List bytes;
+  final FrameRole role;
+}
+
+/// The occlusion draws' TtDepthParams roles by value. A value keeps its role
+/// while the table holds it. The table is emptied when it reaches
+/// [_limit] values, and the draws then take new roles.
+final class _DepthRoles {
+  static const _limit = 4096;
+  final _byValue = HashMap<Float32List, _DepthRole>(
+    equals: _sameBits,
+    hashCode: _hashBits,
+  );
+  final _scratch = Float32List(24);
+  int _made = 0;
+
+  /// The role of the TtDepthParams of a set's MaterialParams [params].
+  _DepthRole of(Float32List params) {
+    final key = _TtShadowPlan._depthParamsInto(params, _scratch);
+    final had = _byValue[key];
+    if (had != null) return had;
+    if (_byValue.length >= _limit) _byValue.clear();
+    // alloc: a depth parameter value that no set had
+    final values = Float32List.fromList(key);
+    // alloc: a depth parameter value that no set had
+    final made = _DepthRole(values, FrameRole('S1 TtDepthParams ${_made++}'));
+    _byValue[values] = made;
+    return made;
+  }
+
+  /// The same bits, a sign of zero included.
+  static bool _sameBits(Float32List a, Float32List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i], y = b[i];
+      if (x != y || x.isNegative != y.isNegative) return false;
+    }
+    return true;
+  }
+
+  static int _hashBits(Float32List a) {
+    var h = a.length;
+    for (var i = 0; i < a.length; i++) {
+      h = (h * 31 + a[i].hashCode) & 0x3fffffff;
+    }
+    return h;
+  }
 }
