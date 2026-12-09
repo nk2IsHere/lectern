@@ -40,6 +40,7 @@ extension _TtViews on LookPasses {
     );
     _frameBlocks = c.frameBlocks;
     _steady.clear();
+    _jointRoles.clear();
     final targets = c.targets;
     final passes = c.passes;
     // At a render scale under 100 % the 3D scenes (the shown one and the

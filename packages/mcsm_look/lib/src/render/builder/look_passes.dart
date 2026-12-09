@@ -235,6 +235,7 @@ class LookPasses extends PassSet {
       _prepassRoles = <String, FrameRole>{};
   final _depthRoles = _DepthRoles();
   final _steady = _SteadyParams();
+  final _jointRoles = KeptMap<Uint8List, Uint8List>.identity();
   final _zeroInfos = <int, Uint8List>{};
   final _goboTextures = <String, FileTexture>{};
   final _shadowScratch = _ShadowScratch();

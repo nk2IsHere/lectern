@@ -142,20 +142,22 @@ final _identityObject = LookPasses._objectBlock(Matrix4.identity());
 extension _SkinOnceDraws on LookPasses {
   /// [d] skinned once a frame where it skins in its vertex stage, else [d].
   DrawPlan _skinnedOnce(DrawPlan d) {
-    if (!skinOnce) return d;
     final joints = d.vertexResources.blocks['JointInfo'];
+    if (joints == null) return d;
     final g = d.geometry;
-    if (joints == null ||
+    if (!skinOnce ||
         g is! DrawMeshGeometry ||
         !LookPrograms.skinned(d.vertex)) {
-      return d;
+      return _bindsJoints(d, joints);
     }
     final skinned = d.vertexResources.blocks['FrameInfo'];
-    if (skinned == null || _blockBytes(skinned).length < 176) return d;
+    if (skinned == null || _blockBytes(skinned).length < 176) {
+      return _bindsJoints(d, joints);
+    }
     final b = _skins;
     final frameInfo = _unskinnedInfo(skinned);
     final draw = b.unskinned[d] ?? _skinDraw(d, joints, g, frameInfo);
-    if (draw == null) return d;
+    if (draw == null) return _bindsJoints(d, joints);
     final place = draw.place;
     if (!place.inFrame) {
       place.inFrame = true;
@@ -163,6 +165,17 @@ extension _SkinOnceDraws on LookPasses {
     }
     return draw.plan;
   }
+
+  /// [d], which binds its JointInfo [joints] itself: the plan gets the
+  /// block's bytes this frame.
+  DrawPlan _bindsJoints(DrawPlan d, Uint8List joints) {
+    if (_jointRoles[joints] case final bytes?) _frameBlocks[joints] = bytes;
+    return d;
+  }
+
+  /// The bytes of the JointInfo block [joints] this frame.
+  Uint8List _jointsOf(Uint8List joints) =>
+      _jointRoles[joints] ?? _blockBytes(joints);
 
   // alloc-cold: once per skinned draw object
   /// [d]'s unskinned form at its (joints, mesh)'s place, kept; null when
@@ -282,7 +295,7 @@ extension _SkinOnceDraws on LookPasses {
     if (n == 0) return null;
     var texels = 0;
     for (var i = 0; i < n; i++) {
-      texels += _blockBytes(b.frame[i].joints).length ~/ 16;
+      texels += _jointsOf(b.frame[i].joints).length ~/ 16;
     }
     b.joints.next(texels * 16);
     b.meshes.next(n * 32);
@@ -292,7 +305,7 @@ extension _SkinOnceDraws on LookPasses {
     for (var i = 0; i < n; i++) {
       final p = b.frame[i]..inFrame = false;
       final (base, count) = p.source;
-      final bytes = _blockBytes(p.joints);
+      final bytes = _jointsOf(p.joints);
       jointTable.setRange(texel * 16, texel * 16 + bytes.length, bytes);
       meshTable
         ..[i * 8] = base
