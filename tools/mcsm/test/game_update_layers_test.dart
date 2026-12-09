@@ -82,7 +82,19 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  Future<(int, String)> update(List<String> args) async {
+  /// Writes [format] as the `format:` of the overlay [dir].
+  void rewriteFormat(String dir, int format) {
+    final f = File('$dir/metadata.yml');
+    f.writeAsStringSync(
+      f.readAsStringSync().replaceFirst(
+        RegExp(r'^format: \d+$', multiLine: true),
+        'format: $format',
+      ),
+    );
+    SliceOverlays.forgetAll();
+  }
+
+  Future<(int, String)> update(List<String> args, {String? from}) async {
     final out = StringBuffer();
     final code =
         await (CommandRunner<int>(
@@ -92,7 +104,7 @@ void main() {
           'game',
           'update',
           '--out=$game',
-          '--installs=$installs',
+          '--installs=${from ?? installs}',
           '--season=s1',
           '--slice=ep101',
           '--jobs=1',
@@ -135,6 +147,36 @@ void main() {
     final (again, text) = await update(['--check']);
     expect(text, contains('game: current'));
     expect(again, 0);
+  });
+
+  test('without an install the migration still splits, and a step that '
+      'slices again names the install to choose', () async {
+    final none = Directory('${tmp.path}/none')..createSync();
+    final male = viewSums('$game/ep101');
+    final (check, plan) = await update(['--check'], from: none.path);
+    expect(plan, contains('ep101: format 5 to 6, split'));
+    expect(plan, isNot(contains('game: current')));
+    expect(check, 1);
+    final (code, out) = await update(['--migrations-only'], from: none.path);
+    expect(out, contains('ep101: split into its base and ep101_male, '));
+    expect(code, 0, reason: out);
+    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
+    // A remake needs the install.
+    rewriteFormat('$game/ep101_male', 1);
+    final (again, text) = await update(['--check'], from: none.path);
+    expect(
+      text,
+      contains(
+        'ep101_male: format 1 to 6 slices it again, and the install of '
+        'Season One is not found. Choose it in Settings, Game, Installed '
+        'Games, or pass --s1=<folder>',
+      ),
+    );
+    expect(text, isNot(contains('game: current')));
+    expect(again, 1);
+    final (made, after) = await update(const [], from: none.path);
+    expect(after, contains('game: 1 not made'));
+    expect(made, 1);
   });
 
   test('a missing option folds the episode, and the run splits it again '
