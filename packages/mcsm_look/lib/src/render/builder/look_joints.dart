@@ -15,8 +15,7 @@ extension _TtJoints on LookPasses {
   ) {
     // alloc: once per agent
     final byPalette = _jointStates[a.name] ??= HashMap.identity();
-    // alloc: once per agent palette
-    final st = byPalette[palette] ??= _JointState(palette.length);
+    final st = byPalette[palette] ?? _newJointState(byPalette, palette);
     _jointBytes(st, a, a.joints?.call(palette), inverseBinds);
     // alloc: once per agent palette
     final role = st.role ??= FrameRole(
@@ -25,6 +24,28 @@ extension _TtJoints on LookPasses {
     );
     _jointRoles[role.block] = st;
     return role.block;
+  }
+
+  // alloc-cold: once per agent palette
+  /// Returns a new state for [palette] in [byPalette], in the group of the
+  /// agent's states whose palettes hold the same joints.
+  _JointState _newJointState(
+    HashMap<List<String>, _JointState> byPalette,
+    List<String> palette,
+  ) {
+    _JointGroup? group;
+    for (final other in byPalette.values) {
+      if (_samePalette(other.palette, palette)) group = other.group;
+    }
+    return byPalette[palette] = _JointState(palette, group ?? _JointGroup());
+  }
+
+  static bool _samePalette(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Writes [st]'s bytes for [a]: per joint of the palette its world × posed
@@ -59,13 +80,30 @@ extension _TtJoints on LookPasses {
     // until the third plan after it, as the runner keeps three frames in
     // flight (FrameSlots' role rings).
     st.turn = (st.turn + 1) % 3;
-    _TtJointMath.write(
-      st.ring[st.turn],
-      st.joints,
-      a.world,
-      rows,
-      inverseBinds,
-    );
+    // A state of the group written this frame from the same rows, binds and
+    // world holds these bytes.
+    final g = st.group, frame = _slots.frame;
+    final from = g.written;
+    if (from != null &&
+        g.frame == frame &&
+        identical(g.rows, rows) &&
+        identical(g.binds, inverseBinds) &&
+        LookPasses._sameBits(from.world, a.world)) {
+      st.ring[st.turn].setAll(0, from.ring[from.turn]);
+    } else {
+      _TtJointMath.write(
+        st.ring[st.turn],
+        st.joints,
+        a.world,
+        rows,
+        inverseBinds,
+      );
+      g
+        ..written = st
+        ..frame = frame
+        ..rows = rows
+        ..binds = inverseBinds;
+    }
     st.world.setAll(0, a.world);
     if (rows == null) {
       st.rows = null;
@@ -213,16 +251,21 @@ abstract final class _TtJointMath {
 /// An agent palette's JointInfo blocks, three in turn, and what made the
 /// current one.
 final class _JointState {
-  _JointState(this.joints)
-    // alloc: once per agent palette, the blocks of its ring
-    : ring = [
-        Float32List(joints * 16),
-        Float32List(joints * 16),
-        Float32List(joints * 16),
+  _JointState(this.palette, this.group)
+    : joints = palette.length,
+      // alloc: once per agent palette, the blocks of its ring
+      ring = [
+        Float32List(palette.length * 16),
+        Float32List(palette.length * 16),
+        Float32List(palette.length * 16),
       ];
+
+  final List<String> palette;
 
   /// The palette's joints.
   final int joints;
+
+  final _JointGroup group;
 
   final List<Float32List> ring;
   late final views = [for (final r in ring) r.buffer.asUint8List()];
@@ -253,4 +296,14 @@ final class _JointState {
     Uint8List(_maxJoints * 64),
     Uint8List(_maxJoints * 64),
   ];
+}
+
+/// The JointInfo states of one agent whose palettes hold the same joints,
+/// and the one that last computed its bytes, in the slots' [frame], from
+/// the joint [rows] and [binds] given.
+final class _JointGroup {
+  _JointState? written;
+  int frame = -1;
+  Float32List? rows;
+  List<Matrix4>? binds;
 }

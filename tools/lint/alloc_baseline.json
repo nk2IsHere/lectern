@@ -22,20 +22,20 @@
       "sdk": 10
     },
     "packages/mcsm_game": {
-      "new": 474,
+      "new": 472,
       "literal": 590,
       "string": 379,
       "closure": 525,
-      "box": 183,
+      "box": 182,
       "iterate": 239,
       "async": 5,
       "dynamic": 2,
       "sdk": 77
     },
     "packages/mcsm_look": {
-      "new": 944,
+      "new": 937,
       "literal": 844,
-      "string": 196,
+      "string": 195,
       "closure": 208,
       "box": 137,
       "iterate": 169,
