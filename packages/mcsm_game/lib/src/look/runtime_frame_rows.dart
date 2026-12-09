@@ -15,6 +15,7 @@ final class _AgentSkin {
   String? skeletonName;
   final indices = HashMap<List<String>, Int32List>.identity();
   Float32List table = Float32List(0);
+  Int32List tableBits = Int32List(0);
   Int32List stamps = Int32List(0);
   List<Matrix4?> rests = const [];
   Uint8List restRead = Uint8List(0);
@@ -24,6 +25,7 @@ final class _AgentSkin {
   Object? posedSkeleton;
   final posedIndices = HashMap<List<String>, Int32List>.identity();
   Float32List posed = Float32List(0);
+  Int32List posedBits = Int32List(0);
   Int32List posedStamps = Int32List(0);
 
   /// Each palette's rows as last given ([RuntimeFrameSource._skin], and
@@ -32,6 +34,31 @@ final class _AgentSkin {
   /// frame to frame.
   final skinRows = HashMap<List<String>, _KeptRows>.identity();
   final jointRows = HashMap<List<String>, _KeptRows>.identity();
+
+  // alloc-cold: a skeleton change
+  /// Starts the skinning table over for [poser]'s skeleton [name].
+  void tableFor(JointPoser poser, String name) {
+    final n = poser.jointCount;
+    skeleton = poser.skeleton;
+    skeletonName = name;
+    indices.clear();
+    table = Float32List(n * 12);
+    tableBits = Int32List.view(table.buffer);
+    stamps = Int32List(n);
+    rests = List.filled(n, null);
+    restRead = Uint8List(n);
+  }
+
+  // alloc-cold: a skeleton change
+  /// Starts the posed table over for [poser]'s skeleton.
+  void posedFor(JointPoser poser) {
+    final n = poser.jointCount;
+    posedSkeleton = poser.skeleton;
+    posedIndices.clear();
+    posed = Float32List(n * 12);
+    posedBits = Int32List.view(posed.buffer);
+    posedStamps = Int32List(n);
+  }
 }
 
 /// A palette's rows as last given, and the agent frame they are of: the
@@ -60,6 +87,50 @@ final class _KeptRows {
   }
 }
 
+/// The frame source's scratch rows by joint count and its palette lists
+/// by joints.
+final class _RowTables {
+  final _scratch = <Float32List?>[];
+
+  /// The bits of each [scratch] list, by joint count.
+  // alloc: once per frame source
+  final bits = <Int32List?>[];
+
+  /// Each palette list's [_FrameSkins._samePalette].
+  final paletteOf = HashMap<List<String>, List<String>>.identity();
+  final _byJoints = HashMap<List<String>, List<String>>(
+    equals: RuntimeFrameSource._sameStems,
+    hashCode: Object.hashAll,
+  );
+
+  /// A palette's rows while they are made, by joint count. Each joint's rows
+  /// are written whole.
+  Float32List scratch(int joints) =>
+      (joints < _scratch.length ? _scratch[joints] : null) ??
+      _newScratch(joints);
+
+  // alloc-cold: a palette length first seen
+  Float32List _newScratch(int joints) {
+    if (joints >= _scratch.length) {
+      _scratch.length = joints + 1;
+      bits.length = joints + 1;
+    }
+    final made = Float32List(joints * 12);
+    bits[joints] = Int32List.view(made.buffer);
+    return _scratch[joints] = made;
+  }
+
+  // alloc-cold: a palette list seen for the first time
+  List<String> newPalette(List<String> palette) =>
+      paletteOf[palette] = _byJoints[palette] ??= palette;
+
+  // alloc-cold: once per scene close
+  void forgetPalettes() {
+    paletteOf.clear();
+    _byJoints.clear();
+  }
+}
+
 /// What an agent's keys give its frame values, as of its keys' version:
 /// its meshes (and the mesh keys' values they were read from), visibility,
 /// camera facing and the agent it shares a skeleton with.
@@ -79,15 +150,16 @@ extension _FrameSkins on RuntimeFrameSource {
   /// pose); identity rows for a joint the skeleton lacks.
   Float32List _skin(String agent, String skeleton, List<String> palette) {
     final s = _skinAt(agent);
-    final kept = s.skinRows[palette] ??= _KeptRows();
+    final same = _samePalette(palette);
+    final kept = s.skinRows[same] ??= _KeptRows();
     if (kept.frame == s.frame) return kept.rows;
     return kept.take(
       s.frame,
-      _skinInto(agent, skeleton, palette, _rowsScratch(palette.length)),
+      _skinInto(agent, skeleton, same, _rows.scratch(same.length)),
     );
   }
 
-  /// [_skin]'s rows written into [out] (zeros).
+  /// [_skin]'s rows written into [out], a scratch of [_RowTables.scratch].
   Float32List _skinInto(
     String agent,
     String skeleton,
@@ -101,23 +173,12 @@ extension _FrameSkins on RuntimeFrameSource {
     final poser = s.poser;
     if (poser == null) {
       for (var k = 0; k < palette.length; k++) {
-        out
-          ..[k * 12] = 1
-          ..[k * 12 + 5] = 1
-          ..[k * 12 + 10] = 1;
+        _identityRows(out, k);
       }
       return out;
     }
     if (!identical(s.skeleton, poser.skeleton) || s.skeletonName != skeleton) {
-      final n = poser.jointCount;
-      s
-        ..skeleton = poser.skeleton
-        ..skeletonName = skeleton
-        ..indices.clear()
-        ..table = Float32List(n * 12)
-        ..stamps = Int32List(n)
-        ..rests = List.filled(n, null)
-        ..restRead = Uint8List(n);
+      s.tableFor(poser, skeleton);
     }
     // Each palette's joint indices, found once (its names may be Symbols).
     final idx = s.indices[palette] ??= Int32List.fromList([
@@ -127,10 +188,7 @@ extension _FrameSkins on RuntimeFrameSource {
     for (var k = 0; k < idx.length; k++) {
       final i = idx[k];
       if (i < 0) {
-        out
-          ..[k * 12] = 1
-          ..[k * 12 + 5] = 1
-          ..[k * 12 + 10] = 1;
+        _identityRows(out, k);
         continue;
       }
       if (stamps[i] != s.frame) {
@@ -160,7 +218,7 @@ extension _FrameSkins on RuntimeFrameSource {
           }
         }
       }
-      out.setRange(k * 12, k * 12 + 12, table, i * 12);
+      _copyRows(out, k, s.tableBits, i);
     }
     return out;
   }
@@ -187,25 +245,26 @@ extension _FrameSkins on RuntimeFrameSource {
   /// as [_skin]'s are.
   Float32List _joints(String agent, List<String> palette) {
     final s = _skinAt(agent);
-    final kept = s.jointRows[palette] ??= _KeptRows();
+    final same = _samePalette(palette);
+    final kept = s.jointRows[same] ??= _KeptRows();
     if (kept.frame == s.frame) return kept.rows;
     return kept.take(
       s.frame,
-      _jointsInto(agent, palette, _rowsScratch(palette.length)),
+      _jointsInto(agent, same, _rows.scratch(same.length)),
     );
   }
 
-  /// [_joints]' rows written into [out] (zeros).
+  /// The one list of [palette]'s joints that the agents' tables are kept
+  /// by. The meshes of one skin each bring a list of their own.
+  List<String> _samePalette(List<String> palette) =>
+      _rows.paletteOf[palette] ?? _rows.newPalette(palette);
+
+  /// [_joints]' rows written into [out], a scratch of [_RowTables.scratch].
   Float32List _jointsInto(String agent, List<String> palette, Float32List out) {
     final s = _skinAt(agent);
     final poser = s.poser;
     if (poser != null && !identical(s.posedSkeleton, poser.skeleton)) {
-      final n = poser.jointCount;
-      s
-        ..posedSkeleton = poser.skeleton
-        ..posedIndices.clear()
-        ..posed = Float32List(n * 12)
-        ..posedStamps = Int32List(n);
+      s.posedFor(poser);
     }
     final idx = poser == null
         ? null
@@ -215,10 +274,7 @@ extension _FrameSkins on RuntimeFrameSource {
     for (var k = 0; k < palette.length; k++) {
       final i = idx?[k] ?? -1;
       if (i < 0) {
-        out
-          ..[k * 12] = 1
-          ..[k * 12 + 5] = 1
-          ..[k * 12 + 10] = 1;
+        _identityRows(out, k);
         continue;
       }
       final table = s.posed;
@@ -233,9 +289,26 @@ extension _FrameSkins on RuntimeFrameSource {
           }
         }
       }
-      out.setRange(k * 12, k * 12 + 12, table, i * 12);
+      _copyRows(out, k, s.posedBits, i);
     }
     return out;
+  }
+
+  /// Writes the identity's three rows as joint [k] of [out].
+  static void _identityRows(Float32List out, int k) {
+    final o = k * 12;
+    for (var c = 0; c < 12; c++) {
+      out[o + c] = c == 0 || c == 5 || c == 10 ? 1.0 : 0.0;
+    }
+  }
+
+  /// Copies joint [i]'s rows of a table's bits [from] as joint [k] of
+  /// [out], bit for bit.
+  void _copyRows(Float32List out, int k, Int32List from, int i) {
+    final to = _rows.bits[out.length ~/ 12]!;
+    for (var c = 0; c < 12; c++) {
+      to[k * 12 + c] = from[i * 12 + c];
+    }
   }
 }
 

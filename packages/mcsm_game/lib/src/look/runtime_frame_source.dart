@@ -197,6 +197,7 @@ class RuntimeFrameSource
     _keyed.removeWhere((name, _) => gone(name));
     _keyFns.removeWhere((name, _) => gone(name));
     _skins.removeWhere((name, _) => gone(name));
+    _rows.forgetPalettes();
     _agents = null;
     for (final ui in _uiSources.values) {
       ui.forgetAgents(left);
@@ -767,11 +768,8 @@ class RuntimeFrameSource
   /// A joint's posed matrix while its rows are copied out.
   final _jointScratch = Matrix4.zero();
 
-  /// A palette's rows while they are made, zeroed, by joint count.
-  Float32List _rowsScratch(int joints) =>
-      (_rowScratch[joints] ??= Float32List(joints * 12))
-        ..fillRange(0, joints * 12, 0);
-  final _rowScratch = <int, Float32List>{};
+  /// The scratch rows and the palette lists of [_skin] and [_joints].
+  final _rows = _RowTables();
 }
 
 /// A scene entry's agent from frame to frame ([RuntimeFrameSource._update]
