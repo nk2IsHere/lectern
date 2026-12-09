@@ -407,6 +407,13 @@ staged Ep103, the second took Ep102 and Ep103 from staging, and the folder was t
 read whole without damage (`$MCSM_DATA/evidence/slicefirst/`, the workstation's `agents/slicefirst/runs/`). Before the
 take wrote the old records again, the same stops left Ep103 with another `symbols.json` and `schedule.json`.
 
+With the episodes split into a base and its layers (format 6), S1's Ep101 and Ep102 with both Jesses and 3 tasks on the
+Mac's SSD made the same folder by the stages as by the tool without them at each of its 69,091 paths, the bases and the
+layers included. A run stopped by closing its input at Ep102's `staged at` line and continued split Ep101, deleted
+Ep101's female overlay's unfinished slice and took the staged Ep102. The continue was killed 3 s into putting Ep102 in
+place, and the next one took Ep102 from staging again, without slicing it. Both folders were the same as the tool's
+without stages at every path and read whole without damage (`$MCSM_DATA/evidence/slicefirst/mac-proof-format6.tar.gz`).
+
 ## Open
 
 - The season's new archive is the most of a balance: 9.8 of S1's 18.6 minutes beside S2's runs, read back against
