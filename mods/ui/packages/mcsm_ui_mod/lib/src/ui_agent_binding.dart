@@ -398,6 +398,7 @@ final class UiAgentReader {
   static List<String> _keysOf(String prefix, List<String> names) {
     // alloc: the occurrences by name, once per agent and mesh
     final seen = <String, int>{};
+    // alloc: the keys, once per agent and mesh
     return [
       for (final n in names)
         switch (seen[n] = (seen[n] ?? -1) + 1) {

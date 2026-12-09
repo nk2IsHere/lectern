@@ -50,10 +50,9 @@ final class UiLegacyMaterials {
         keys.add(symbolOfLua('$t - $p'));
       }
     }
+    if (textures.isEmpty) return null;
     // alloc: an agent's materials, made when its mesh is first read
-    return textures.isEmpty
-        ? null
-        : UiLegacyMaterials._(textures, keys, overrides: true);
+    return UiLegacyMaterials._(textures, keys, overrides: true);
   }
 
   /// The moves and scales of the diffuse textures of the S2 mesh [stem]
@@ -183,7 +182,7 @@ final class UiLegacyMaterials {
   String? _overrideOf(TextureOverrides o, int i) {
     final own = _textures[i];
     final to = o.textureFor(own);
-    if (identical(to, own) || to.toLowerCase() == own.toLowerCase()) {
+    if (identical(to, own)) {
       return _swapped[i] == null ? null : own;
     }
     return to;
