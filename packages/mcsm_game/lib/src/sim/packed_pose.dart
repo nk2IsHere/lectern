@@ -122,6 +122,19 @@ final class PackedPose extends MapBase<String, JointValue>
   }
 
   @override
+  Object? get layout => _keys;
+
+  @override
+  int? slotOf(String name) => _k._index[name];
+
+  @override
+  void readSlot(int slot, Quaternion q, Vector3 t) {
+    final o = slot * 7, d = data;
+    q.setValues(d[o], d[o + 1], d[o + 2], d[o + 3]);
+    t.setValues(d[o + 4], d[o + 5], d[o + 6]);
+  }
+
+  @override
   JointValue? operator [](Object? key) {
     if (key is! String) return null;
     final i = _k._index[key];
