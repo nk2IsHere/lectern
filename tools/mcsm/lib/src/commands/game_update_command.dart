@@ -17,8 +17,11 @@ import '../game/game_mods.dart';
 import '../game/game_rebase.dart';
 import '../game/game_remake.dart';
 import '../game/game_season_balance.dart';
+import '../game/game_stage.dart';
 import '../game/game_update.dart';
+import '../game/game_update_runs.dart';
 import '../game/install_lookup.dart';
+import '../game/run_priority.dart';
 import 'game_command.dart' show seasonInstalls;
 import 'game_update_options.dart';
 import 'stdin_watch.dart';
@@ -56,6 +59,13 @@ class GameUpdateCommand extends Command<int> {
   /// The command line of the runs that this update starts, which tests
   /// replace. Null starts this tool again.
   static List<String>? command;
+
+  /// The priority of the stages beside a new season's first episode, which
+  /// tests replace.
+  static RunPriority priority = RunPriority.system;
+
+  String _staging(String season) =>
+      seasonStaging(season, root: GameUpdateCommand.staging);
 
   @override
   final name = 'update';
@@ -162,6 +172,23 @@ class GameUpdateCommand extends Command<int> {
     final into = argResults!['into'] as String?;
     final game = (argResults!['out'] as String?) ?? gameDir();
     final check = argResults!['check'] as bool;
+    if (argResults!['stage'] as bool) {
+      final s = declared.slices.where((s) => only?.contains(s.name) ?? false);
+      if (s.length != 1) {
+        throw UsageException('--stage needs one episode in --slice', usage);
+      }
+      return stageEpisode(
+        s.single,
+        game: game,
+        installs: installs,
+        commit: await _commit(repo, release),
+        staging: _staging(s.single.season),
+        runSlicer: runSlicer,
+        out: out,
+        progress: (what) => out.writeln('progress: 0/1 $what'),
+        intoArchive: into == null ? null : into == 'archive',
+      );
+    }
     // An overlay whose swap a stop left half done is put back first. A run
     // of one season or of some slices, which may run beside others, looks
     // at its own overlays alone, and a run of a new season at none.
@@ -613,7 +640,7 @@ class GameUpdateCommand extends Command<int> {
         out: out,
         progress: progress,
         intoArchive: into != 'folder',
-        staging: staging == null ? null : '$staging/$season',
+        staging: _staging(season),
       );
       if (!built) failed++;
     }
@@ -740,6 +767,55 @@ class GameUpdateCommand extends Command<int> {
       step += migrate.length;
       failed += run.failed;
     }
+    // The slices that a stopped update left in staging. A complete one that
+    // this commit made for a make to come is taken, any other is deleted. A
+    // run of some slices looks at theirs alone, and a run of the migrations
+    // alone leaves them for the make.
+    final missingNames = {for (final s in missing) s.name};
+    final staged = <String>{};
+    if (makes) {
+      final keep = {
+        if (pooled)
+          for (final season in fresh)
+            if (seasonSlices(
+                  season,
+                ).where((s) => s.name == declared.baseOf(season)).firstOrNull
+                case final f?)
+              f.name: stagedRecord(
+                f,
+                installs: installs,
+                intoArchive: false,
+                commit: commit,
+              ),
+        for (final s in missing)
+          s.name: stagedRecord(
+            s,
+            installs: installs,
+            intoArchive: remakeForm(
+              '$game/${s.name}',
+              into == null ? null : into == 'archive',
+            ),
+            commit: commit,
+          ),
+      };
+      for (final n in sweepSeasons(
+        seasons,
+        _staging,
+        keep,
+        among: mine == null
+            ? null
+            : {
+                ...mine,
+                for (final n in mine)
+                  for (final o in declared.optionsOf(n)) o.name,
+              },
+        out: out,
+      )) {
+        if (!missingNames.contains(n)) continue;
+        staged.add(n);
+        progress('$n staged');
+      }
+    }
     // A missing episode, of a new season or of an old one, holds what
     // differs from its season. The season is marked before the first of
     // them is made and balanced once they are all made. A season that a run
@@ -748,27 +824,26 @@ class GameUpdateCommand extends Command<int> {
       if (!pooled || !fresh.contains(season)) markUnbalanced(game, season);
     }
     // Side by side, each episode is made in a run of its own with its
-    // options' overlays after it, as the run of an episode alone makes them. A new
-    // season's run comes first and its episodes' runs start once it is made,
-    // whatever the other season's runs do.
-    final missingNames = {for (final s in missing) s.name};
-    final made = jobs > 1 && (pooled || missing.length > 1)
-        ? [
-            if (pooled) ...fresh,
-            for (final s in missing)
-              if (declared.optionOf(s.name) case final of
-                  when of == null || !missingNames.contains(of))
-                s.name,
-          ]
-        : const <String>[];
-    if (made.length > 1 || pooled) {
+    // options' overlays after it, as the run of an episode alone makes them.
+    // A new season's run comes first. Its episodes are put in place once it
+    // is made, whatever the other season's runs do, and a task that waits
+    // for it meanwhile stages the slice of one of them
+    // (game_update_runs.dart).
+    final episodeRuns = [
+      for (final s in missing)
+        if (declared.optionOf(s.name) case final of
+            when of == null || !missingNames.contains(of))
+          s.name,
+    ];
+    final apart = jobs > 1 && (pooled || episodeRuns.length > 1);
+    if (apart) {
       final seasonOf = {
         for (final s in missing) s.name: s.season,
         for (final season in fresh) season: season,
       };
       // The overlays that each run makes, which the count of steps follows.
       final overlays = {
-        for (final n in made)
+        for (final n in [if (pooled) ...fresh, ...episodeRuns])
           n: fresh.contains(n)
               ? 1
               : 1 +
@@ -778,7 +853,7 @@ class GameUpdateCommand extends Command<int> {
                         .length,
       };
       final runsLeft = <String, int>{};
-      for (final n in made) {
+      for (final n in overlays.keys) {
         runsLeft.update(seasonOf[n]!, (k) => k + 1, ifAbsent: () => 1);
       }
       final lostSeasons = <String>{};
@@ -786,30 +861,37 @@ class GameUpdateCommand extends Command<int> {
       // as it starts beside the other new season's alone.
       final seasonShare =
           '${(Platform.numberOfProcessors ~/ fresh.length.clamp(1, 2)).clamp(1, 64)}';
-      final lost = await runEach(
-        made,
-        (n) => fresh.contains(n) && pooled
-            ? [...child(n, migrationsOnly: false, season: true), '--new-season']
-            : child(n, migrationsOnly: false),
+      final lost = await runUpdate(
+        seasons: pooled ? fresh : const [],
+        episodes: episodeRuns,
+        seasonOf: (n) => seasonOf[n]!,
+        stageable: (n) =>
+            declared.optionOf(n) == null && fresh.contains(seasonOf[n]),
+        staged: staged,
         jobs: jobs,
-        out: out,
-        progress: progress,
-        command: command,
-        environmentOf: (n) => fresh.contains(n) && pooled
+        argsOf: (n, kind) => switch (kind) {
+          UpdateRun.season => [
+            ...child(n, migrationsOnly: false, season: true),
+            '--new-season',
+          ],
+          UpdateRun.episode => child(n, migrationsOnly: false),
+          UpdateRun.stage => [...child(n, migrationsOnly: false), '--stage'],
+        },
+        environmentOf: (n, kind) => kind == UpdateRun.season
             ? {'MCSM_SHADER_JOBS': seasonShare, 'MCSM_THREADS': seasonShare}
             : shares,
-        after: {
-          if (pooled)
-            for (final n in made)
-              if (!fresh.contains(n) && fresh.contains(seasonOf[n]))
-                n: seasonOf[n]!,
-        },
-        onEnd: (n, ok) {
+        out: out,
+        progress: progress,
+        priority: priority,
+        command: command,
+        onEnd: (n, kind, ok) {
+          // A staged slice waits for its episode's run.
+          if (kind == UpdateRun.stage) return;
           step += overlays[n]!;
           final season = seasonOf[n]!;
           if (!ok) lostSeasons.add(season);
           runsLeft[season] = runsLeft[season]! - 1;
-          // A new season's episodes start once it is marked.
+          // A new season's episodes are put in place once it is marked.
           if (ok && n == season && runsLeft[season]! > 0) {
             SliceOverlays.forget('$game/$season');
             markUnbalanced(game, season);
@@ -824,7 +906,7 @@ class GameUpdateCommand extends Command<int> {
       }
       failed += lost.length;
     }
-    final oneByOne = made.length > 1 || pooled ? const <GameSlice>[] : missing;
+    final oneByOne = apart ? const <GameSlice>[] : missing;
     for (final (i, s) in oneByOne.indexed) {
       step++;
       // The textures that its season's base slice and, for an option's
@@ -846,6 +928,7 @@ class GameUpdateCommand extends Command<int> {
           if (first != s.name) '$game/$first',
           if (male != null && male != first) '$game/$male',
         ],
+        staging: _staging(s.season),
       )) {
         failed++;
       }

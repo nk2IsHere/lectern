@@ -2,214 +2,172 @@
 library;
 
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:args/command_runner.dart';
-import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations, gameFormat;
-import 'package:mcsm_tool/src/commands/game_command.dart';
-import 'package:mcsm_tool/src/commands/game_update_command.dart';
-import 'package:mcsm_tool/src/game/game_declared.dart';
-import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_season_balance.dart';
-import 'package:mcsm_tool/src/game/game_update.dart' show cookedNames;
-import 'package:telltale/testing.dart';
+import 'package:mcsm_tool/src/game/run_priority.dart';
 import 'package:test/test.dart';
+
+import 'game_update_stand_in.dart';
 
 /// The runs of a first conversion of both seasons with several runs at
 /// once, through a stand-in for the runs of the tool: S2's first episode
 /// takes long, S1's runs are short.
-final _declared = GameSlices(gameDeclarations());
-
 void main() {
   late Directory tmp;
-  late String game, installs, templates, log;
+  late StandIn t;
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('game_update_order');
-    game = '${tmp.path}/game';
-    installs = '${tmp.path}/installs';
-    templates = '${tmp.path}/templates';
-    log = '${tmp.path}/runs.log';
-    for (final (season, exe, prefix) in [
-      ('s1', 'GameApp.exe', 'MCSM_'),
-      ('s2', 'Minecraft2.exe', 'MC2_'),
-    ]) {
-      Directory('$installs/$season/Archives').createSync(recursive: true);
-      File('$installs/$season/$exe').writeAsBytesSync(const [0x4D, 0x5A]);
-      File(
-        '$installs/$season/Archives/${prefix}pc_Boot_data.ttarch2',
-      ).writeAsBytesSync(wrapNctt(buildTta4({'a.txt': Uint8List(1)})));
-    }
-    // Each overlay as a run makes it, its cooked records newer than its
-    // files.
-    void write(String rel, String text, DateTime time) =>
-        (File('$templates/$rel')..parent.createSync(recursive: true))
-          ..writeAsStringSync(text)
-          ..setLastModifiedSync(time);
-    final made = DateTime(2026), cooked = DateTime(2026, 2);
-    for (final season in const ['s1', 's2']) {
-      write(
-        '$season/metadata.yml',
-        metadataText('$season.', format: gameFormat),
-        made,
-      );
-      write('$season.season', season, made);
-    }
-    for (final s in [..._declared.slices, ..._declared.options]) {
-      write('${s.name}.season', s.season, made);
-      write(
-        '${s.name}/metadata.yml',
-        metadataText(
-          '${s.name}.',
-          dependencies: [s.season],
-          provenance: const [(at: 'abc12345', step: 'made')],
-          format: gameFormat,
-        ),
-        made,
-      );
-      write('${s.name}/manifest.json', '{}', made);
-      for (final k in cookedNames) {
-        write('${s.name}/cooked/$k.json', '{}', cooked);
-      }
-    }
+    // S2's first episode outlasts S1's runs and its balance.
+    t = StandIn(tmp.path, slowSeason: '8');
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  /// The stand-in tool. A run notes its start and end in the log with the
-  /// season's mark at its start. A new season's run makes the season and its
-  /// first episode, S2's after [slowDelay] seconds. An episode's run makes the
-  /// episode and its female overlay. A balance notes itself.
-  List<String> standIn({String slowDelay = '1.5', bool firstFails = false}) {
-    final script = File('${tmp.path}/tool.sh')
-      ..writeAsStringSync('''
-game=$game; t=$templates; log=$log
-name=""; season=""; balance=""
-for a in "\$@"; do
-  case "\$a" in
-    --slice=*) name=\${a#--slice=} ;;
-    --season=*) season=\${a#--season=} ;;
-    --balance-only) balance=1 ;;
-  esac
-done
-if [ -n "\$balance" ]; then
-  echo "balance \$season" >> \$log
-  echo "progress: 0/1 \$season balancing reading"
-  echo "\$season: balanced"
-  exit 0
-fi
-run=\${name:-\$season}
-of=\$(cat \$t/\$run.season)
-# A run of an episode names its own season and no other.
-if [ -n "\$name" ] && [ "\$season" != "\$of" ]; then echo "season \$run \$season" >> \$log; fi
-if grep -q 'unbalanced: true' \$game/\$of/metadata.yml 2>/dev/null; then mark=1; else mark=0; fi
-echo "start \$run \$mark" >> \$log
-echo "progress: 0/1 \$run slicing"
-make() { mkdir -p \$game; cp -Rp \$t/\$1 \$game/; }
-if [ -z "\$name" ]; then
-  [ "\$season" = s2 ] && sleep $slowDelay || sleep 0.1
-  ${firstFails ? 'if [ "\$season" = s1 ]; then echo "end s1" >> \$log; exit 1; fi' : ''}
-  make \$season
-  [ "\$season" = s1 ] && make ep101_male || make ep201_male
-else
-  sleep 0.1
-  make \$name
-  base=\${name%_male}
-  [ "\$base" != "\$name" ] && [ -d \$t/\${base}_female ] && make \${base}_female
-fi
-echo "end \$run" >> \$log
-''');
-    return ['sh', script.path];
-  }
+  List<String> later(String season, String first) => [
+    for (final s in standInSlices.slices)
+      if (s.season == season && s.name != first) s.name,
+  ];
 
-  Future<(int, String)> update(List<String> cmd) async {
-    GameUpdateCommand.command = cmd;
-    addTearDown(() => GameUpdateCommand.command = null);
-    final out = StringBuffer();
-    final code =
-        await (CommandRunner<int>(
-          'mcsm',
-          '',
-        )..addCommand(GameCommand(out, (a) async => 1))).run([
-          'game',
-          'update',
-          '--out=$game',
-          '--repo=${tmp.path}',
-          '--installs=$installs',
-          '--jobs=4',
-        ]);
-    return (code!, '$out');
-  }
-
-  List<String> lines() => File(log).readAsLinesSync();
-  int at(String line) => lines().indexWhere((l) => l.startsWith(line));
-
-  test("each season's later runs start once its own first episode is made, "
-      'and each season is balanced once its runs end', () async {
-    final (code, out) = await update(standIn());
+  test('the first episodes go first, every task works from the start and '
+      'each episode is put in place once its season is made', () async {
+    final (code, out) = await t.update();
     expect(code, 0, reason: out);
-    final runs = lines();
+    final runs = t.lines();
     expect(runs.where((l) => l.startsWith('season ')), isEmpty);
-    // The first episodes go first.
-    expect(runs.take(2).toSet(), {'start s1 0', 'start s2 0'}, reason: out);
-    final laterOne = [
-      for (final s in _declared.slices)
-        if (s.season == 's1' && s.name != 'ep101_male') s.name,
-      'ep101_female',
+    // The first episodes go first, and the two other tasks stage S1's
+    // next episodes beside them.
+    // The runs start at once and note their start in any order.
+    final starts = [
+      for (final l in runs)
+        if (l.startsWith('start ') || l.startsWith('stage-start ')) l,
     ];
-    final laterTwo = [
-      for (final s in _declared.slices)
-        if (s.season == 's2' && s.name != 'ep201_male') s.name,
-      'ep201_female',
-    ];
-    for (final n in laterOne) {
-      // After S1 is made and marked, and S2's first episode does not hold
-      // it back.
-      expect(at('start $n'), greaterThan(at('end s1')), reason: n);
-      expect(runs[at('start $n')], 'start $n 1', reason: n);
+    expect(starts.take(4).toSet(), {
+      'start s1 0 0',
+      'start s2 0 0',
+      'stage-start ep102_male',
+      'stage-start ep103_male',
+    });
+    // An episode is put in place after its season is made and marked. A
+    // staged one takes its slice.
+    for (final n in [...later('s1', 'ep101_male'), 'ep101_female']) {
+      expect(t.at('start $n'), greaterThan(t.at('end s1')), reason: n);
+      expect(runs[t.at('start $n')], startsWith('start $n 1'), reason: n);
     }
-    expect(
-      at('start ep102_male'),
-      lessThan(at('end s2')),
-      reason: runs.join('\n'),
-    );
-    for (final n in laterTwo) {
-      expect(at('start $n'), greaterThan(at('end s2')), reason: n);
+    expect(runs, contains('start ep102_male 1 1'));
+    expect(runs, contains('start ep103_male 1 1'));
+    expect(t.at('start ep102_male'), lessThan(t.at('end s2')), reason: '$runs');
+    for (final n in [...later('s2', 'ep201_male'), 'ep201_female']) {
+      expect(t.at('start $n'), greaterThan(t.at('end s2')), reason: n);
     }
     // S1's balance comes beside S2's runs, once S1's runs ended.
-    final endsOne = [for (final n in laterOne) at('end $n')];
-    expect(
-      at('balance s1'),
-      greaterThan(endsOne.reduce((a, b) => a > b ? a : b)),
-    );
-    expect(at('balance s1'), lessThan(at('end s2')), reason: runs.join('\n'));
-    final endsTwo = [for (final n in laterTwo) at('end $n')];
-    expect(
-      at('balance s2'),
-      greaterThan(endsTwo.reduce((a, b) => a > b ? a : b)),
-    );
-    // At most four runs at once.
-    var running = 0, most = 0;
-    for (final l in runs) {
-      if (l.startsWith('start ')) running++;
-      if (l.startsWith('end ')) running--;
+    int last(List<String> names) =>
+        names.map((n) => t.at('end $n')).reduce((a, b) => a > b ? a : b);
+    expect(t.at('balance s1'), greaterThan(last(later('s1', 'ep101_male'))));
+    expect(t.at('balance s1'), lessThan(t.at('end s2')), reason: '$runs');
+    expect(t.at('balance s2'), greaterThan(last(later('s2', 'ep201_male'))));
+    expect(out, contains('game: up to date'));
+    expect(isUnbalanced(t.game, 's1'), isFalse);
+    expect(Directory('${t.staging}/s1/slices').listSync(), isEmpty);
+  });
+
+  test('the stages that run or wait number at most the tasks that the new '
+      "seasons' runs leave, and no more than four runs go at once", () async {
+    final (code, out) = await t.update();
+    expect(code, 0, reason: out);
+    var running = 0, most = 0, seasons = 0, stages = 0;
+    final waiting = <String>{}, made = <String>{};
+    for (final l in t.lines()) {
+      final w = l.split(' ');
+      final name = w.length > 1 ? w[1] : '';
+      switch (w.first) {
+        case 'start':
+          running++;
+          if (name.startsWith('s')) seasons++;
+          waiting.remove(name);
+        case 'end':
+          running--;
+          if (name.startsWith('s')) {
+            seasons--;
+            made.add(name);
+          }
+        case 'stage-start':
+          running++;
+          stages++;
+        case 'stage-end':
+          running--;
+          stages--;
+          waiting.add(name);
+      }
       if (running > most) most = running;
+      final held = waiting.where((e) => !made.contains('s${e[2]}')).length;
+      expect(stages + held, lessThanOrEqualTo(4 - seasons), reason: l);
     }
     expect(most, lessThanOrEqualTo(4));
-    expect(out, contains('game: up to date'));
+  });
+
+  test('a stage beside a new season runs at a lower priority until its own '
+      'season is made', () async {
+    // S1's stages outlast S1's first episode, and S2's outlast nothing.
+    final s = StandIn('${tmp.path}/slow', slowSeason: '8', slowStage: '1.5');
+    final (code, out) = await s.update(priority: _Recorded(s.log));
+    expect(code, 0, reason: out);
+    final runs = s.lines();
+    final pids = {
+      for (final l in runs.where((l) => l.startsWith('stage-pid ')))
+        l.split(' ')[2]: l.split(' ')[1],
+    };
+    final lowered = [
+      for (final l in runs.where((l) => l.startsWith('lower ')))
+        pids[l.split(' ')[1]],
+    ];
+    expect(
+      lowered,
+      containsAll(['ep102_male', 'ep103_male']),
+      reason: runs.join('\n'),
+    );
+    expect(lowered.length, pids.length);
+    for (final l in runs.where((l) => l.startsWith('raise '))) {
+      final e = pids[l.split(' ')[1]]!;
+      final made = s.at('end s${e[2]}');
+      expect(runs.indexOf(l), greaterThan(made), reason: l);
+      if (e.startsWith('ep1')) {
+        expect(runs.indexOf(l), lessThan(s.at('end s2')), reason: l);
+      }
+    }
+    expect(
+      runs
+          .where((l) => l.startsWith('raise '))
+          .map((l) => pids[l.split(' ')[1]]),
+      containsAll(['ep102_male', 'ep103_male']),
+    );
   });
 
   test('a new season whose first episode fails makes none of its runs, and '
       "the other season's go on", () async {
-    final (code, out) = await update(
-      standIn(slowDelay: '0.2', firstFails: true),
-    );
+    final f = StandIn('${tmp.path}/fails', slowSeason: '0.2', firstFails: true);
+    final (code, out) = await f.update();
     expect(code, 1);
-    final runs = lines();
-    expect(runs.where((l) => l.startsWith('start ep1')), isEmpty);
+    final runs = f.lines();
+    expect(runs.where((l) => RegExp(r'^start ep1').hasMatch(l)), isEmpty);
     expect(out, contains('ep102_male: not made, as s1 was not made'));
     expect(runs, contains('end ep205_male'));
     expect(runs, contains('balance s2'));
     expect(runs, isNot(contains('balance s1')));
-    expect(isUnbalanced(game, 's1'), isFalse);
+    expect(isUnbalanced(f.game, 's1'), isFalse);
   });
+}
+
+/// Notes each lowering and raising of a run's priority in the stand-in's
+/// log.
+final class _Recorded implements RunPriority {
+  _Recorded(this.log);
+  final String log;
+  @override
+  List<String> get prefix => const [];
+  @override
+  Future<void> lower(int pid) async =>
+      File(log).writeAsStringSync('lower $pid\n', mode: FileMode.append);
+  @override
+  Future<void> raise(int pid) async =>
+      File(log).writeAsStringSync('raise $pid\n', mode: FileMode.append);
 }

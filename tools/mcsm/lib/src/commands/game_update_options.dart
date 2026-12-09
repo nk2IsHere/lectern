@@ -68,6 +68,14 @@ void addUpdateOptions(ArgParser p) {
           'Only make the new season of --season from its first episode, as '
           "a run beside the other season's that the update starts.",
     )
+    ..addFlag(
+      'stage',
+      hide: true,
+      help:
+          'Only slice and cook the episode of --slice into staging, as a run '
+          "beside its new season's first episode that the update starts. A "
+          'later run takes the staged slice.',
+    )
     ..addOption(
       'remove-options',
       help:

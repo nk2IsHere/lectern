@@ -82,18 +82,6 @@ Future<Set<String>> runEach(
     return null;
   }
 
-  void forward(String name, String line) {
-    if (line.startsWith('progress: ')) {
-      final rest = line.substring('progress: '.length);
-      final space = rest.indexOf(' ');
-      progress(space < 0 ? rest : rest.substring(space + 1));
-    } else if (line.startsWith('game: ')) {
-      out.writeln('$name: ${line.substring('game: '.length)}');
-    } else {
-      out.writeln(line);
-    }
-  }
-
   Future<void> worker() async {
     while (queue.isNotEmpty) {
       final name = next();
@@ -110,26 +98,13 @@ Future<Set<String>> runEach(
         continue;
       }
       running++;
-      final Process p;
-      try {
-        p = await Process.start(cmd.first, [
-          ...cmd.skip(1),
-          ...argsOf(name),
-        ], environment: environmentOf?.call(name) ?? environment);
-      } on ProcessException catch (e) {
-        out.writeln('$name: could not start the tool ($e)');
-        running--;
-        ended(name, false);
-        continue;
-      }
-      Future<void> lines(Stream<List<int>> s) => s
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .forEach((l) => forward(name, l));
-      final read = Future.wait([lines(p.stdout), lines(p.stderr)]);
-      final code = await p.exitCode;
-      await read;
-      await p.stdin.close();
+      final code = await runTool(
+        name,
+        [...cmd, ...argsOf(name)],
+        environment: environmentOf?.call(name) ?? environment,
+        out: out,
+        progress: progress,
+      );
       running--;
       ended(name, code == 0);
     }
@@ -138,4 +113,50 @@ Future<Set<String>> runEach(
   final n = jobs.clamp(1, names.isEmpty ? 1 : names.length);
   await Future.wait([for (var i = 0; i < n; i++) worker()]);
   return failed;
+}
+
+/// Starts [line], a command line of this tool, for the run [name] and
+/// passes its lines as [runEach] describes. [started] gets the process once
+/// it runs. Returns the run's exit code, or null when it did not start.
+Future<int?> runTool(
+  String name,
+  List<String> line, {
+  required StringSink out,
+  required void Function(String) progress,
+  Map<String, String> environment = const {},
+  void Function(Process p)? started,
+}) async {
+  final Process p;
+  try {
+    p = await Process.start(
+      line.first,
+      line.skip(1).toList(),
+      environment: environment,
+    );
+  } on ProcessException catch (e) {
+    out.writeln('$name: could not start the tool ($e)');
+    return null;
+  }
+  started?.call(p);
+  void forward(String l) {
+    if (l.startsWith('progress: ')) {
+      final rest = l.substring('progress: '.length);
+      final space = rest.indexOf(' ');
+      progress(space < 0 ? rest : rest.substring(space + 1));
+    } else if (l.startsWith('game: ')) {
+      out.writeln('$name: ${l.substring('game: '.length)}');
+    } else {
+      out.writeln(l);
+    }
+  }
+
+  Future<void> lines(Stream<List<int>> s) => s
+      .transform(utf8.decoder)
+      .transform(const LineSplitter())
+      .forEach(forward);
+  final read = Future.wait([lines(p.stdout), lines(p.stderr)]);
+  final code = await p.exitCode;
+  await read;
+  await p.stdin.close();
+  return code;
 }

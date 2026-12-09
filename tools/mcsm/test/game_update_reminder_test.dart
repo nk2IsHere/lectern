@@ -47,6 +47,10 @@ void main() {
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('game_update_reminder');
+    // The update deletes what it does not take of the staging, which must
+    // not be the data folder's.
+    GameUpdateCommand.staging = '${tmp.path}/staging';
+    addTearDown(() => GameUpdateCommand.staging = null);
     repo = '${tmp.path}/repo';
     game = '${tmp.path}/game';
     installs = '${tmp.path}/installs';

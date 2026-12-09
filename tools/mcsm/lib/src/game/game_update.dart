@@ -14,7 +14,6 @@ import '../cook/cook_branches.dart';
 import '../cook/cook_into.dart';
 import '../cook/cook_schedule.dart';
 import '../cook/cook_symbols.dart';
-import '../slice/slice_reuse.dart' show textureListPath;
 import 'game_folder.dart';
 import 'game_metadata.dart';
 import 'game_pack.dart';
@@ -33,7 +32,8 @@ const cookedNames = ['agents', 'symbols', 'branches', 'schedule'];
 /// [s] sliced whole from its season's install in [installs] into [staging], its records cooked,
 /// then its scenes and programs, packed with [intoArchive] or a folder;
 /// the slice's folder, or null when a step failed. A slice staged before
-/// whose [madeOk] matches is taken as it is. The records go first: a scene's cook lists `cooked/agents.json`
+/// whose [madeOk] holds its [stagedRecord] is taken as it is. The records
+/// go first. A scene's cook lists `cooked/agents.json`
 /// among its inputs, so a scene cooked before the records is stale at the
 /// next cook and its stamp differs from an episode cooked again. The
 /// schedule goes last, as it reads the scenes' cooked inputs.
@@ -48,22 +48,18 @@ Future<String?> makeSlice(
   List<String> reuse = const [],
 }) async {
   final made = '$staging/slices/${s.name}';
-  // A staged slice whose cook finished is taken again by a resumed make of
-  // the same install, arguments and form.
   final ok = File('$made.$madeOk');
-  final record = [
-    installs[s.season]!,
-    ...s.args,
-    intoArchive ? 'archive' : 'folder',
-  ].join('\n');
-  if (ok.existsSync() &&
-      Directory(made).existsSync() &&
-      ok.readAsStringSync() == record) {
+  final record = stagedRecord(
+    s,
+    installs: installs,
+    intoArchive: intoArchive,
+    commit: commit,
+  );
+  if (stagedOk(staging, s.name) == record) {
     progress('${s.name} taking the staged slice');
     return made;
   }
-  if (Directory(made).existsSync()) Directory(made).deleteSync(recursive: true);
-  if (ok.existsSync()) ok.deleteSync();
+  dropStaged(staging, s.name);
   progress('${s.name} slicing');
   if (await runSlicer([
         'slice',
@@ -97,15 +93,72 @@ Future<String?> makeSlice(
   }
   progress('${s.name} cooking schedule');
   if (await runSlicer(['cook', made, '--schedule']) != 0) return null;
+  // The mark comes after the slice's files are on the disk. A power loss
+  // must not leave a mark over files that were never written.
+  if (intoArchive) syncFiles(made);
   ok
     ..parent.createSync(recursive: true)
-    ..writeAsStringSync(record);
+    ..writeAsStringSync(record, flush: true);
   return made;
 }
 
 /// The ending of the file beside a staged slice that marks its cook as
-/// finished ([makeSlice]), such as `ep101.made.ok`.
+/// finished ([makeSlice]), such as `ep101.made.ok`. It holds the slice's
+/// [stagedRecord].
 const madeOk = 'made.ok';
+
+/// The text of [madeOk] for [s] sliced from [installs] in its form
+/// [intoArchive] by the tool at [commit]. A staged slice is taken only with
+/// the same text.
+String stagedRecord(
+  GameSlice s, {
+  required Map<String, String> installs,
+  required bool intoArchive,
+  String? commit,
+}) => [
+  installs[s.season]!,
+  ...s.args,
+  intoArchive ? 'archive' : 'folder',
+  'commit ${commit ?? ''}',
+].join('\n');
+
+/// The text of the [madeOk] of the slice [name] in [staging] when its
+/// folder is there, else null.
+String? stagedOk(String staging, String name) {
+  final ok = File('$staging/slices/$name.$madeOk');
+  if (!ok.existsSync() || !Directory('$staging/slices/$name').existsSync()) {
+    return null;
+  }
+  try {
+    return ok.readAsStringSync();
+  } on FileSystemException {
+    return null;
+  }
+}
+
+/// Deletes the staged slice [name] of [staging], its [madeOk] first. A stop
+/// within the deletion leaves a folder without its mark, which no make
+/// takes.
+void dropStaged(String staging, String name) {
+  final ok = File('$staging/slices/$name.$madeOk');
+  if (ok.existsSync()) ok.deleteSync();
+  final dir = Directory('$staging/slices/$name');
+  if (dir.existsSync()) dir.deleteSync(recursive: true);
+}
+
+/// Writes each file under [dir] through to the disk.
+void syncFiles(String dir) {
+  if (!Directory(dir).existsSync()) return;
+  for (final f in Directory(dir).listSync(recursive: true)) {
+    if (f is! File) continue;
+    final r = f.openSync(mode: FileMode.append);
+    try {
+      r.flushSync();
+    } finally {
+      r.closeSync();
+    }
+  }
+}
 
 /// Why remakes of [episode] are held: the `hold:` of its `metadata.yml` or
 /// of an overlay it depends on (a person's note, such as S2's remakes
@@ -234,12 +287,11 @@ Future<bool> remakeEpisode(
   required void Function(String) progress,
   bool? intoArchive,
   List<String> reuse = const [],
+  String? staging,
 }) async {
   final episode = '$game/${s.name}';
-  final packed =
-      intoArchive ??
-      (!Directory(episode).existsSync() || PackedLayer.packedAt(episode));
-  final staging = mcsmPath('work/game/${s.season}');
+  final packed = remakeForm(episode, intoArchive);
+  staging ??= seasonStaging(s.season);
   final made = await makeSlice(
     s,
     installs: installs,
@@ -284,11 +336,48 @@ Future<bool> remakeEpisode(
     madeStep(s, commit, 'made whole by mcsm game'),
     intoArchive: packed,
   );
-  Directory(made).deleteSync(recursive: true);
-  if (File('$made.$madeOk') case final f when f.existsSync()) f.deleteSync();
+  restampRecords(episode, seasonNewest(game, s.season));
+  dropStaged(staging, s.name);
   out.writeln('${s.name}: made at $commit');
   return true;
 }
+
+/// Writes the cooked records of [episode] that are older than
+/// [beneathNewest] again with their own bytes. A slice staged before its
+/// season was made has records cooked from its own files, which hold the
+/// episode's whole view. The season's later times must not make them read
+/// as stale, as a cook of the view in the folder can give other records.
+void restampRecords(String episode, int beneathNewest) {
+  final old = [
+    for (final k in cookedNames)
+      if (overlayGameFile(episode, 'cooked/$k.json') case final f?
+          when f.modified.millisecondsSinceEpoch < beneathNewest)
+        (k, f.bytes()),
+  ];
+  if (old.isEmpty) return;
+  for (final (k, bytes) in old) {
+    final made = File('$episode/cooked/$k.json.$pid.new')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
+    made.renameSync('$episode/cooked/$k.json');
+  }
+  if (PackedLayer.packedAt(episode)) foldCook(episode, const {});
+  SliceOverlays.forget(episode);
+}
+
+/// Returns whether a remake of [episode] is packed. That is [intoArchive]
+/// when given, else the episode's own form. A new episode, or one whose
+/// making stopped before it held files, is packed.
+bool remakeForm(String episode, bool? intoArchive) =>
+    intoArchive ??
+    (!Directory(episode).existsSync() ||
+        ownFiles(episode).isEmpty ||
+        PackedLayer.packedAt(episode));
+
+/// The staging folder of [season]'s slices, `work/game/<season>` of the
+/// data folder or of [root].
+String seasonStaging(String season, {String? root}) =>
+    root == null ? mcsmPath('work/game/$season') : '$root/$season';
 
 /// [season]'s folder of [game] made whole from its install in [installs]: each of
 /// [slices] sliced and cooked into staging as a folder, then the folder
@@ -307,7 +396,7 @@ Future<bool> buildSeason(
   bool intoArchive = true,
   String? staging,
 }) async {
-  staging ??= mcsmPath('work/game/$season');
+  staging ??= seasonStaging(season);
   final sources = <GameSource>[];
   for (final s in slices) {
     final made = await makeSlice(
@@ -342,18 +431,10 @@ Future<bool> buildSeason(
     }
   }
   // The slices' texture lists stay for the season's later slices of this
-  // commit (slice_reuse.dart).
-  final lists = {
-    for (final s in slices)
-      if (File(textureListPath('$staging/slices', s.name)) case final f
-          when f.existsSync())
-        f.path: f.readAsBytesSync(),
-  };
-  Directory(staging).deleteSync(recursive: true);
-  for (final MapEntry(key: path, value: bytes) in lists.entries) {
-    File(path)
-      ..parent.createSync(recursive: true)
-      ..writeAsBytesSync(bytes);
+  // commit (slice_reuse.dart). The slices that later episodes staged beside
+  // this one stay for their own runs.
+  for (final s in slices) {
+    dropStaged(staging, s.name);
   }
   for (final s in slices) {
     out.writeln('${s.name}: made at $commit');

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
+import 'package:mcsm_tool/src/game/game_stage.dart';
 import 'package:mcsm_tool/src/game/game_update.dart';
 import 'package:test/test.dart';
 
@@ -104,10 +105,14 @@ void main() {
   test('a staged slice whose cook finished is taken again', () async {
     final calls = <List<String>>[];
     final lines = <String>[];
-    Future<String?> make(Map<String, String> installs) => makeSlice(
+    Future<String?> make(
+      Map<String, String> installs, {
+      String commit = 'abc',
+    }) => makeSlice(
       (season: 's1', name: 'ep1', args: const ['--episode=1']),
       installs: installs,
       staging: '${tmp.path}/staging',
+      commit: commit,
       runSlicer: (args) async {
         calls.add(args);
         if (args.first == 'slice') {
@@ -130,5 +135,53 @@ void main() {
     // Another install makes it again.
     expect(await make({'s1': '${tmp.path}/other'}), made);
     expect(calls.first.take(2), ['slice', '${tmp.path}/other']);
+    // So does another commit of the tool.
+    calls.clear();
+    expect(await make({'s1': '${tmp.path}/other'}, commit: 'def'), made);
+    expect(calls.first.first, 'slice');
+  });
+
+  test('a staged slice without its mark is deleted, its mark first', () {
+    final staging = '${tmp.path}/staging';
+    final s = (season: 's1', name: 'ep1', args: const ['--episode=1']);
+    final installs = {'s1': '${tmp.path}/installs/s1'};
+    final record = stagedRecord(
+      s,
+      installs: installs,
+      intoArchive: true,
+      commit: 'abc',
+    );
+    for (final n in ['ep1', 'ep2', 'ep3']) {
+      Directory('$staging/slices/$n').createSync(recursive: true);
+    }
+    File('$staging/slices/ep1.$madeOk').writeAsStringSync(record);
+    File('$staging/slices/ep3.$madeOk').writeAsStringSync('half');
+    // A mark whose folder is gone, as a stop within a deletion leaves.
+    File('$staging/slices/ep4.$madeOk').writeAsStringSync(record);
+    final swept = sweepStaging(staging, {'ep1': record, 'ep3': record});
+    expect(swept.kept, ['ep1']);
+    expect(swept.dropped, ['ep2', 'ep3', 'ep4']);
+    expect(
+      Directory('$staging/slices').listSync().map((e) => baseNameOf(e.path)),
+      unorderedEquals(['ep1', 'ep1.$madeOk']),
+    );
+  });
+
+  test('records older than the season are written again with their bytes', () {
+    final ep = '${tmp.path}/game/ep1';
+    final old = DateTime(2026), season = DateTime(2026, 2);
+    for (final k in cookedNames) {
+      File('$ep/cooked/$k.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"$k": 1}')
+        ..setLastModifiedSync(old);
+    }
+    restampRecords(ep, season.millisecondsSinceEpoch);
+    for (final k in cookedNames) {
+      final f = File('$ep/cooked/$k.json');
+      expect(f.readAsStringSync(), '{"$k": 1}');
+      expect(f.lastModifiedSync().isAfter(season), isTrue);
+    }
+    expect(Directory('$ep/cooked').listSync().length, cookedNames.length);
   });
 }
