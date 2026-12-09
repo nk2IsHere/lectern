@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart' show FrameCallback;
+import 'package:flutter/scheduler.dart' show FrameCallback, SchedulerBinding;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:prismarine_debug/prismarine_debug.dart';
@@ -148,6 +148,20 @@ final class ReviewShots {
   void _arrived(int i, ui.Image? image) {
     _images[i] = image;
     _done[i] = true;
+    if (!_draining) {
+      _draining = true;
+      // alloc: Flutter's entry for the callback, one a kept frame.
+      SchedulerBinding.instance.scheduleFrameCallback(_drainFrame);
+    }
+  }
+
+  /// The pictures go into the ring at the start of a frame, where their GPU
+  /// work does not delay the next frame's start.
+  bool _draining = false;
+  late final FrameCallback _drainFrame = _drain;
+
+  void _drain(Duration _) {
+    _draining = false;
     while (_count > 0 && _done[_head]) {
       final meta = _metas[_head]!;
       final shot = _images[_head];
@@ -177,12 +191,16 @@ final class ReviewShots {
       if (works && history.painted(meta)) {
         // alloc: the GPU's handle of the picture, one a kept frame.
         final shot = gpu.Texture.fromImage(gpu.gpuContext, image);
-        // The ring makes its frames in the format of the first image that it
-        // receives, which can't be the window's extended range format. The
-        // opaque picture then covers the black frame whole.
-        history
-          ..add(_black, meta)
-          ..paintedLayer(shot);
+        if (history.length < history.capacity) {
+          // The ring makes each frame in the format of the first image that
+          // it receives there, which can't be the window's extended range
+          // format. The opaque picture then covers the black frame whole.
+          history
+            ..add(_black, meta)
+            ..paintedLayer(shot);
+        } else {
+          history.add(shot, meta);
+        }
       }
     } on Exception catch (e) {
       works = false;
