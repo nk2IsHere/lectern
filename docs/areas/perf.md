@@ -154,6 +154,10 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
 - S1's builder keeps its frame state the same way: JointInfo blocks in rings of three bound through a frame role
   (`tt_skinned_body.glsl`), kept draws compared at their places, the shadow passes filled from kept state, full-screen
   draws through `ScreenDrawKeep` and the lighting solve reusing last frame's lighting for objects whose lights hold.
+- S1's pulled passes keep the plan's order, and the runner draws each run of consecutive draws with the same blocks
+  and texture arrays as one instanced draw (a bucket). The occlusion and caster draws bind their TtDepthParams by
+  value: one frame role for every set with the same 24 floats (`_DepthRoles`, emptied at a frame's start once it
+  holds 4,096 values). The casters of a shadow map share one FrameInfo role per source block (`_casterInfo`).
 
 ### Loads off the frame
 
@@ -450,6 +454,22 @@ creation).
 Ep101's route to 240 s (2026-11-13, M2 Pro at 120 Hz): frame gap p50 8.35 ms, p95 11.0 ms, 52 gaps over 20 ms in 7,200
 frames. The build isolate's p95 (11.3 ms) and the UI's untimed time (p95 7.3 ms) hold the rest of the tail. S1's
 allocation fell after this run (above); its tail is not measured again.
+
+Ep101's two heaviest early moments on the workstation (RTX 4060 Ti, a headless GNOME Shell at 3840 × 2160, 60 Hz and
+scale 1.25, the window full screen, corpus route `ep101-A` replayed in real time, load 0.7 to 3.6; 2026-12-09,
+`$MCSM_DATA/evidence/roses`). The montage's flower picking (567.9–573.5 s of the route) draws ~2,170 flower blocks in
+the occlusion and main passes, ~4,400 draws a frame. The Town Fair's sign-up (682–722 s) draws a crowd's ~1,250
+casters into the shadow maps.
+
+| Moment | Build | Frames/s | Over 33 ms | UI record p50, ms | Occlusion buckets |
+|---|---|---|---|---|---|
+| Montage | before | 28.6, 30.1 | 76, 58 of 168 | 25.2–28.2 | 2,169 |
+| Montage | shared depth roles | 50.4, 51.1 | 0 of 168 | 14.4–14.9 | 495 |
+| Town Fair | before | 51.3, 50.8 | 62, 92 of 1,200 | 9.0–18.4 | |
+| Town Fair | shared depth roles | 54.0, 54.3 | 21, 26 of 1,200 | 6.6–13.0 | |
+
+The GPU's own time stays at about 2–3 ms. On the Mac (M2 Pro at 120 Hz, 1920 × 1080) the montage's record went from
+19 to 11 ms and its frame gap p50 from 21.5 to 13.1 ms.
 
 ### Memory
 
@@ -955,6 +975,13 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- S1's montage of Ep101 still records ~15 ms a frame on the RTX's UI isolate (frames over 20 ms: 34–44 of 168). Its
+  ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
+  Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
+  full every frame: S1's MaterialParams is a frame role, which makes its rows not keepable, and the montage's particles
+  and water are new draws every frame. Next: a prepare in prismarine that reuses the rows of the draws that stayed,
+  and texture arrays that hold the flowers of one scene together. The Town Fair's shadow-map buckets after the change
+  are not traced.
 - Ep205's switch holds on the RTX with the one shader set (`fix-shaders-next`, the plan's E3): no switch of the
   owner's run loads a mesh, texture or pipeline in its frame, and with the quiet that starts at the switch's frame
   (`RenderHost.switchAsked`) the tower office holds equal to or shorter than on main: 633 ms against 666 to 683 in two
