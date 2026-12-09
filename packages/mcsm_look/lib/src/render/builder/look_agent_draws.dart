@@ -182,7 +182,8 @@ extension _TtAgentDraws on LookPasses {
     if (d != null &&
         memo!.inView == inView &&
         memo.level == level &&
-        memo.q == q &&
+        // The view depth orders only the translucent draws.
+        (memo.q == q || d.translucent.isEmpty) &&
         identical(memo.scene, frame.scene) &&
         memo.exposure == exposure &&
         memo.plane == plane &&
