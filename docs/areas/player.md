@@ -1585,6 +1585,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
   was ended alone left none of its runs behind, in a run with a child run and in one stopped during a fold, and the
   unit tests end a child's `ping` with its job. Without a job a `ping` outlived its ended parent there. Not checked:
   Pause and Stop in Lectern itself, Lectern quitting or crashing during S2's `impellerc` compiles, and Windows on ARM.
+- S1's episode art at 3840 by 2160 (`$MCSM_DATA/evidence/s1art-040/`): checked beside the art at 1920 by 1080 on a face
+  and a block edge of each episode, and in the player on the Mac at 3840 by 2096 in the episode select and More Options.
+  The frozen moment of each episode holds slightly other poses and faces than the earlier art, such as Jesse's mouth in
+  Ep106. The menu's footprint with the backdrop off was 1624 MB against 1441 MB with the earlier art, one run each. Not
+  checked: Windows and Linux, a display scale of 1.25 or 1.5, and a view over 3840 by 2160.
 - S1's episode art is 3840 by 2160 and its cards 640 by 360, which a view over 3840 by 2160 pixels draws enlarged. S2's
   display art is the exe's own at its own size and draws enlarged over the whole view.
 - The menu's files of both installs (about 0.6 GB in the data folder while neither season is in the game folder) are
