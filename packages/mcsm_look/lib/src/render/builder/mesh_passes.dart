@@ -5,7 +5,6 @@ import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../../frame/key_values.dart' show keySymName;
 import '../../frame/scene_look.dart' show namesAgent;
-import '../constant_block.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
@@ -37,7 +36,12 @@ final _planes = Expando<List<double>>('s2 camera planes');
 /// [ORACLE2 ep204 Admin Cabin, cam_nav_cabin excludes
 /// obj_cabinWindowsAdminCabinB: no draw of its 36 indices]
 bool cameraExcludes(BuildFrame f, SceneAgent a) {
-  final v = f.cameraState.keys('Exclude Agents');
+  // The camera's key once a frame: the draws of a pass each ask.
+  if (!identical(f, _excludeFrame)) {
+    _excludeFrame = f;
+    _excludeKey = f.cameraState.keys('Exclude Agents');
+  }
+  final v = _excludeKey;
   if (v is! List || v.isEmpty) return false;
   final agents = f.source.agents;
   if (!identical(v, _excludeSet) || agents.length != _excludeCount) {
@@ -57,6 +61,8 @@ bool cameraExcludes(BuildFrame f, SceneAgent a) {
   return _excludeNames.contains(a.name);
 }
 
+BuildFrame? _excludeFrame;
+Object? _excludeKey;
 Object? _excludeSet;
 var _excludeCount = -1;
 Set<String> _excludeNames = const {};
@@ -187,7 +193,7 @@ void addAlphaMeshDepth(BuildFrame f) {
   for (var i = 0; i < draws.length; i++) {
     final d = draws[i];
     if (d.afterPost ||
-        !keyBool(d.agent.keys, 'Force Write Linear Depth', false) ||
+        !d.forcesLinearDepth ||
         !meshDrawInCameraView(d, planes) ||
         cameraExcludes(f, d.agent)) {
       continue;

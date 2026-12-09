@@ -165,6 +165,17 @@ class _AgentKeys {
       0x8000;
   late final bool isStatic = _read('Render Static') == true;
 
+  /// `Force Write Linear Depth` (addAlphaMeshDepth), read as a value.
+  bool get forceLinearDepth => _forceLinearDepth ??= _readForceLinearDepth();
+  bool? _forceLinearDepth;
+
+  bool _readForceLinearDepth() {
+    _values++;
+    final v = _read('Force Write Linear Depth') == true;
+    _values--;
+    return v;
+  }
+
   /// BufferObject's key inputs (the world matrices are the frame's).
   /// Its object block's inputs, read in a value scope.
   ObjectInputs get objectInputs {
@@ -335,6 +346,7 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
     .._objectInputs = null
     .._swapsOf = null
     .._frameState = null
+    .._forceLinearDepth = null
     .._hidden.clear();
   return true;
 }

@@ -250,6 +250,9 @@ class MeshDraw {
   /// The agent's key-derived values (_AgentKeys), set by [_collect].
   late final _AgentKeys _agent;
 
+  /// Its agent's `Force Write Linear Depth`, read once while its keys hold.
+  bool get forcesLinearDepth => _agent.forceLinearDepth;
+
   /// The draw's name in plans and warnings.
   late final String label = '${agent.name}/$stem#${batch.startIndex}';
 
