@@ -177,7 +177,8 @@ class PlayerApp extends StatefulWidget {
   /// screenshot at the frame that reaches each.
   final List<double> shotAt;
 
-  /// The shots' pixels per logical pixel, the window's own when null.
+  /// The shots' pixels per logical pixel, the window's own when null and
+  /// the replayed route's window across the 3D view when 0.
   final double? shotScale;
 
   /// An unattended run (`--background=on`): when the OS stops sending frames
@@ -457,6 +458,9 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// The shots of [PlayerApp.shotAt] taken.
   int _shots = 0;
+
+  /// The last shot's encoding and writing, which the next shot waits for.
+  Future<void> _shotWritten = Future.value();
 
   late final _savePreviews = SavePreviewShots(log: widget.log);
 

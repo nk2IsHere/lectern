@@ -16,7 +16,12 @@ const maxLod = 15.99609375;
 /// point. Material textures filter at 16× anisotropy and lightmaps at 1×
 /// at the oracle's texture settings. [ORACLE2 ep201 Treasure Room Intro]
 /// (formats/telltale/visual/textures.md "sampler state")
-SamplerState textureSampler(int state, {int anisotropy = 16}) {
+/// [nearestUp] magnifies by the nearest texel.
+SamplerState textureSampler(
+  int state, {
+  int anisotropy = 16,
+  bool nearestUp = false,
+}) {
   String wrap(int v) => switch (v) {
     0 => 'clamp',
     2 => 'border',
@@ -25,7 +30,7 @@ SamplerState textureSampler(int state, {int anisotropy = 16}) {
   final filtered = state & 0x100 != 0;
   return SamplerState(
     minLinear: filtered,
-    magLinear: filtered,
+    magLinear: filtered && !nearestUp,
     mipLinear: filtered,
     address: [wrap(state & 0xf), wrap(state >> 4 & 0xf), 'clamp'],
     anisotropy: filtered ? anisotropy : 1,

@@ -49,16 +49,46 @@ extension _PlayerDebugActions on _PlayerAppState {
     final boundary =
         _sceneKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (dir == null || boundary == null) return;
-    final image = await boundary.toImage(
-      pixelRatio: widget.shotScale ?? MediaQuery.devicePixelRatioOf(context),
-    );
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    if (bytes == null) return;
     final out = File('${dir.path}/shots/${time.toStringAsFixed(3)}.png');
-    await out.parent.create(recursive: true);
-    await out.writeAsBytes(bytes.buffer.asUint8List());
-    widget.log?.call('shot: ${out.path}');
+    // The picture is taken of this frame at once. Its encoding waits for
+    // the last shot's, which keeps one large shot in memory at a time.
+    final taken = boundary.toImage(pixelRatio: _shotRatio(boundary.size));
+    // A failure before the wait ends is caught after it.
+    taken.ignore();
+    final before = _shotWritten;
+    Future<void> write() async {
+      await before;
+      try {
+        final image = await taken;
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        if (bytes == null) {
+          widget.log?.call('shot: ${out.path} not written: no PNG bytes');
+          return;
+        }
+        await out.parent.create(recursive: true);
+        await out.writeAsBytes(bytes.buffer.asUint8List());
+        widget.log?.call('shot: ${out.path}');
+      } on Exception catch (e) {
+        widget.log?.call('shot: ${out.path} not written: $e');
+      }
+    }
+
+    await (_shotWritten = write());
+  }
+
+  /// The shots' pixels per logical pixel of a scene [size] across. A
+  /// replayed route's frame renders at its recorded window, which a ratio
+  /// of 0 takes whole.
+  double _shotRatio(Size size) {
+    final display = MediaQuery.devicePixelRatioOf(context);
+    final s = widget.shotScale;
+    if (s == null) return display;
+    if (s > 0) return s;
+    final v = widget.session.view;
+    final w = v.routeScreenWidth, h = v.routeScreenHeight;
+    if (w <= 0 || h <= 0) return display;
+    return w / _screen(size).width;
   }
 
   /// Logs that [tool] has no run folder in this session.

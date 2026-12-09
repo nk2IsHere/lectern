@@ -45,7 +45,8 @@ extension _PlayerTick on _PlayerAppState {
           WidgetsBinding.instance.addPostFrameCallback((_) => f(next));
         }
       }
-      // A bounded run (--until) closes its window when done.
+      // A bounded run (--until) closes its window when done, once its shots
+      // are written.
       if (until != null) {
         _trace?.close(s.runtime.log);
         final p = widget.debug.profiler;
@@ -53,6 +54,7 @@ extension _PlayerTick on _PlayerAppState {
           s.close(),
           if (p != null) p.close(),
           _frames.stop(),
+          _shotWritten,
         ]).whenComplete(() => exit(0));
       }
     }

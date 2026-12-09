@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
@@ -886,7 +887,13 @@ bool _swapHidden(T3Material m, TextureSwaps swaps) {
   final info = f.builder.assets.texture(stem);
   return (
     FileTexture(stem, srgb: info?.srgb ?? false),
-    textureSampler(info?.samplerState ?? 0x11, anisotropy: aniso),
+    // The menu art's render magnifies the blocky textures by their nearest
+    // texel, which keeps each texel sharp at the art's size.
+    textureSampler(
+      info?.samplerState ?? 0x11,
+      anisotropy: aniso,
+      nearestUp: SliceIndex.artRender,
+    ),
   );
 }
 

@@ -6,6 +6,7 @@ import 'dart:typed_data' show Int64List;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
@@ -951,10 +952,17 @@ class RenderHost {
       img,
       ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
       viewport,
-      ui.Paint()..filterQuality = ui.FilterQuality.low,
+      ui.Paint()..filterQuality = _drawQuality,
     );
     return fresh;
   }
+
+  // A shot of a menu art's render with --shot-scale=frame takes the frame's
+  // pixels one to one. Linear sampling would blur them where the viewport
+  // starts between two pixels.
+  static final _drawQuality = SliceIndex.artRender
+      ? ui.FilterQuality.none
+      : ui.FilterQuality.low;
 
   void dispose() {
     _image?.dispose();
