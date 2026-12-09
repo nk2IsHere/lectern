@@ -277,6 +277,9 @@ class _PlayerAppState extends State<PlayerApp>
   /// steps its recorded frames, one a tick, so only a given number paces
   /// it ([_paced]).
   late final _pace = FramePace(enabled: widget.pace != 1, fixed: widget.pace);
+
+  /// The interval of the engine's frames, which paces the steps.
+  final _vsync = VsyncInterval();
   int _paceTicks = 0;
   double _simMs = 0;
 
@@ -298,11 +301,12 @@ class _PlayerAppState extends State<PlayerApp>
     }
   }
 
-  /// [_frameMicros] in seconds, unrounded.
-  static double _frameSeconds() {
+  /// The display's frame interval in seconds, unrounded, 0 where it isn't
+  /// known.
+  static double _displaySeconds() {
     final views = ui.PlatformDispatcher.instance.views;
     final hz = views.isEmpty ? 0.0 : _refreshRate(views.first);
-    return hz >= 24 ? 1 / hz : 1 / 60;
+    return hz >= 24 ? 1 / hz : 0;
   }
 
   /// The frame dt is real elapsed time (the exe's QPC), not the Ticker's
@@ -770,11 +774,10 @@ class _PlayerAppState extends State<PlayerApp>
       setState(() {});
     }
     _frameLog?.tick(now, s.runtime.time, _busy ? 'busy' : 'run');
+    _vsync.add(now.inMicroseconds);
     if (_busy) return;
     if (_paceTicks++ & 127 == 0) {
-      _pace
-        ..intervalUs = _frameMicros()
-        ..intervalSeconds = _frameSeconds();
+      _pace.setInterval(_vsync.intervalSeconds(_displaySeconds()));
     }
     final paced =
         _pace.enabled && (widget.pace != null || s.view.routeScreenWidth == 0);
