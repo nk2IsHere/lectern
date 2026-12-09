@@ -5,12 +5,12 @@ S1 ships no picture per episode. Its episode menu is the 3D scene
 ui_diorama, with each episode's characters posed in a set of their own. For
 each episode this tool runs the player on S1's main menu, walks the diorama
 to the episode as the episode menu does, stops the scene's time and shoots
-layer frames with alpha at the display's pixel ratio. The layers hold the
-set, the characters cut by the props in front of them and the characters
-whole (diorama.LAYERS). It then makes the episode's page picture (1920 by
-1080) and card (640 by 360) in S2's key art look (look.py) and writes them
-into the UI mod's S1 folder, which the main menu reads through the S1
-overlay:
+layer frames with alpha at RENDER, twice the page's size. The art run
+magnifies the textures by their nearest texel. The layers hold the set, the
+characters cut by the props in front of them and the characters whole
+(diorama.LAYERS). It then makes the episode's page picture (3840 by 2160)
+and card (640 by 360) in S2's key art look (look.py) and writes them into
+the UI mod's S1 folder, which the main menu reads through the S1 overlay:
 
     python3 apps/mcsm_player/tool/episode_art/episode_art.py --player=<mcsm_player binary>
 
@@ -20,9 +20,11 @@ each episode, `ep101` to `ep108`. The player runs on the game folder,
 keeps the layer frames there and `--compose` makes the pictures again from
 kept frames without running the player. `--sheet=<png>` also writes every
 page and card on one sheet to look at. Each run is unattended and silent,
-about a minute long, one after another.
+about two minutes long, one after another. A composition takes about 7 GB
+of memory.
 
-Needs Pillow, numpy and scipy.
+Needs Pillow, numpy, scipy and zstandard. `--oxipng` also compresses the
+pictures losslessly with the oxipng module (pip's pyoxipng).
 """
 import argparse
 import os
@@ -50,6 +52,11 @@ FRAMING = {1: {'fov': 1.65}, 4: {'fov': 1.6}, 5: {'fov': 1.3}, 6: {'fov': 1.5}, 
            # Lukas between them.
            3: {'fov': 1.4, 'frame': {'zoom': 1.5, 'x': 0.35, 'y': 0.36}}}
 
+# The frames' size. The automatic crop takes at least half of the frame's
+# width (look.ZOOM_MOST), which leaves at least one frame pixel for each
+# page pixel.
+RENDER = (7680, 4320)
+
 # Seconds after the Hold chore for the camera to come to rest.
 SETTLE = float(os.environ.get('EPISODE_ART_SETTLE', '3'))
 
@@ -75,18 +82,20 @@ def link_game(game, work):
 
 def render(player, slice_dir, n, out, log):
     """Runs the player for episode [n] and copies its layer frames to [out]."""
-    scene = diorama.Diorama(os.path.join(slice_dir, 'scenes', 'ui_diorama.fscene'))
+    scene = diorama.Diorama(slice_dir)
     fov = FRAMING.get(n, {}).get('fov', 1.0)
-    text, shots, until = diorama.route(scene, n, slice_dir, settle=SETTLE, fov_scale=fov)
+    text, shots, until = diorama.route(scene, n, slice_dir, settle=SETTLE, fov_scale=fov, window=RENDER)
     os.makedirs(out, exist_ok=True)
     route = os.path.join(out, 'route.jsonl')
     open(route, 'w').write(text)
     env = dict(os.environ, MCSM_BACKGROUND='1', MCSM_ART_SCENES='ui_diorama.scene')
     times = ','.join('%.2f' % shots[k] for k in diorama.LAYERS)
     cmd = [player, f'--route={route}', '--background=on', '--saves=off', '--audio=mute',
-           f'--shot-at={times}', '--shot-scale=display', f'--until={until:.1f}']
+           f'--shot-at={times}', '--shot-scale=frame', f'--until={until:.1f}']
+    # The player reads the declarations and the UI mod of the checkout that
+    # it runs in.
     with open(log, 'w') as f:
-        subprocess.run(cmd, env=env, stdout=f, stderr=subprocess.STDOUT, timeout=900, check=False)
+        subprocess.run(cmd, env=env, cwd=REPO, stdout=f, stderr=subprocess.STDOUT, timeout=900, check=False)
     run = None
     for line in open(log, errors='replace'):
         if 'run trace: ' in line:
@@ -135,6 +144,7 @@ def main():
     p.add_argument('--compose', action='store_true', help='Makes the pictures from the kept layer frames only.')
     p.add_argument('--out', default=None, help='The art folder. The UI mod\'s mods/ui/s1 by default.')
     p.add_argument('--sheet', default=None, help='Also writes every page and card on one sheet to this file.')
+    p.add_argument('--oxipng', action='store_true', help='Compresses the pictures with the oxipng module.')
     a = p.parse_args()
     game = a.game or game_dir()
     out = os.path.join(a.out or os.path.join(REPO, 'mods', 'ui', 's1'), 'textures')
@@ -154,8 +164,8 @@ def main():
             render(a.player, slice_dir, n, frames, os.path.join(work, f'ep{100 + n}.log'))
         page, card, _, fact = compose(frames, n)
         stem = os.path.join(out, f'episode_art_ep{100 + n}')
-        look.save(page, stem + '.png')
-        look.save(card, stem + '_card.png')
+        look.save(page, stem + '.png', a.oxipng)
+        look.save(card, stem + '_card.png', a.oxipng)
         made.append((stem + '.png', stem + '_card.png'))
         print(f'Ep{n}: {stem}.png, line {fact["line"]}, crop {fact["crop"]} of {fact["frame"]}', flush=True)
     if a.sheet:

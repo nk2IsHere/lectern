@@ -6,6 +6,9 @@ set under `…Env` [SRC ui_diorama.scene]. The episode menu walks from one set
 to the next with the scene's transition chores [SRC Menu_EpisodeSelect.lua].
 """
 import json
+import os
+import struct
+import zipfile
 
 # The layer frames of a run in the order the route shows them, all of one
 # still moment. They are everything, everything again a second later to show
@@ -27,18 +30,43 @@ START = 8.0
 # The frame's game time.
 STEP = 0.033333
 
-# Seconds each layer shows and the time into it of its shot. The replay runs
-# ahead of real time and may tick several frames at once, and the picture
-# lags its tick by a frame or two.
-LAYER_TIME = 1.0
-SHOT_AT = 0.6
+# Seconds each layer shows and the time into it of its shot. The replay may
+# tick several frames at once, and the picture of a frame at the art's size
+# lags its tick by more than a second.
+LAYER_TIME = 4.0
+SHOT_AT = 3.0
+
+
+def _archived(archive, name):
+    """Returns the bytes of [name] in the zip [archive]. The game folder's
+    archives compress with zstd (method 93), which the zstandard module
+    reads where zipfile does not.
+    """
+    with zipfile.ZipFile(archive) as z:
+        info = z.getinfo(name)
+        if info.compress_type != 93:
+            return z.read(name)
+    import zstandard
+    with open(archive, 'rb') as f:
+        f.seek(info.header_offset)
+        head = f.read(30)
+        f.seek(info.header_offset + 30 + struct.unpack('<H', head[26:28])[0] + struct.unpack('<H', head[28:30])[0])
+        data = f.read(info.compress_size)
+    return zstandard.ZstdDecompressor().decompress(data, max_output_size=info.file_size)
 
 
 class Diorama:
-    """The scene's agents by name, with their tree."""
+    """The scene's agents by name, with their tree, from the episode overlay
+    [slice_dir]: its folder or its archive `<name>.zip`.
+    """
 
-    def __init__(self, fscene):
-        nodes = json.load(open(fscene))['nodes']
+    def __init__(self, slice_dir):
+        path = os.path.join(slice_dir, 'scenes', 'ui_diorama.fscene')
+        if os.path.exists(path):
+            nodes = json.load(open(path))['nodes']
+        else:
+            archive = os.path.join(slice_dir, os.path.basename(os.path.realpath(slice_dir)) + '.zip')
+            nodes = json.loads(_archived(archive, 'scenes/ui_diorama.fscene'))['nodes']
         self.children = {}
         self.parent = {}
         names = {k: v['name'] for k, v in nodes.items()}
@@ -118,13 +146,14 @@ def _dof(on):
     return f'{cams} AgentSetProperty("{SCENE}", "FX DOF Enabled", {flag})'
 
 
-def route(diorama, n, slice_dir, settle=3.0, fov_scale=1.0):
+def route(diorama, n, slice_dir, settle=3.0, fov_scale=1.0, window=(1920, 1080)):
     """Returns the route of episode [n] and its shot times by layer.
 
     The route boots S1's main menu, opens the diorama, walks the episode
     menu's transitions to the episode, plays its Show and Hold chores and
     waits [settle] seconds for the camera to come to rest. Then it shows the
-    layers one after another. [fov_scale] widens the camera's view.
+    layers one after another. [fov_scale] widens the camera's view. The
+    frames render at the size of [window].
     """
     at = lambda t: f'GetTotalTime() >= {t:.3f}'
     steps = [(f'SceneIsActive("ui_diorama.scene") and {at(START)}',
@@ -162,8 +191,8 @@ def route(diorama, n, slice_dir, settle=3.0, fov_scale=1.0):
         shots[name] = t + SHOT_AT
     head = {'mcsmRoute': 1, 'slice': slice_dir, 'seed': 1,
             'start': {'kind': 'menu', 'drive': [{'at': a, 'do': d} for a, d in steps]},
-            't0': 0.0, 'frame0': 0, 'window': [1920, 1080]}
-    # A shot at twice the size is written seconds of real time after its
+            't0': 0.0, 'frame0': 0, 'window': list(window)}
+    # A shot at the art's size is written seconds of real time after its
     # frame. The run goes on long enough for the last one.
     until = t + 90.0
     lines = [json.dumps(head)] + ['{"dt": %s, "focus": true}' % STEP] * int((until + 2) / STEP)

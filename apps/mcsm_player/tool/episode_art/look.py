@@ -41,6 +41,17 @@ MIDDLE = 0.7
 RIGHT = 0.97
 FOOT = 0.97
 
+# The most the automatic framing zooms in, as the frame's size over the
+# crop's.
+ZOOM_MOST = 2104 / 1080
+
+# The page's and the card's sizes, the line's width and the reach of the
+# props in front over it in their pixels, and the fineness of the line's
+# grid. The card's line is thicker for its size, so it reads as S2's line
+# does on the page.
+PAGE = ((3840, 2160), 3.0, 2.0, 2)
+CARD = ((640, 360), 2.0, 0.5, 4)
+
 
 def view_box(path):
     """Returns the box of a layer frame's 3D view, without the window's bars
@@ -154,10 +165,9 @@ def frame(whole, vis, override=None):
 
     The crop is the smallest 16 by 9 one that holds the characters between
     LEFT and RIGHT across, their middle at MIDDLE or right of it, and from
-    HEAD_ROOM down to FOOT, inside the frame
-    and not smaller than 1080 lines' worth. [override] sets the zoom and the
-    middle (`zoom`, `x`, `y`, the middle as shares of the frame) where the
-    automatic choice reads badly.
+    HEAD_ROOM down to FOOT, inside the frame and zoomed in at most ZOOM_MOST
+    times. [override] sets the zoom and the middle (`zoom`, `x`, `y`, the
+    middle as shares of the frame) where the automatic choice reads badly.
     """
     h, w = vis.shape
     cols = np.where(vis.sum(0) > 0)[0]
@@ -165,7 +175,7 @@ def frame(whole, vis, override=None):
     left, right = np.percentile(cols, [0.5, 99.5])
     top, bottom = rows[0], np.where(vis.any(1))[0][-1]
     cw = max((right - left) / (RIGHT - LEFT), (bottom - top) / (FOOT - HEAD_ROOM) * 16 / 9)
-    zoom = min(max(w / cw, 1.0), max(1.0, h / 1080))
+    zoom = min(max(w / cw, 1.0), ZOOM_MOST)
     if override and 'zoom' in override:
         zoom = override['zoom']
     cw = w / zoom
@@ -257,9 +267,10 @@ def outline(whole, vis, crop, size, width, fine=4):
     return out
 
 
-def picture(g, crop, size, width, s_out):
+def picture(g, crop, size, width, s_out, fine):
     """Returns the art at [size] from the [crop] of the graded layers [g],
-    with its vignette and its line drawn [width] pixels wide.
+    with its vignette and its line drawn [width] pixels wide on a grid [fine]
+    times as fine.
     """
     env = _resize(g['env'], crop, size)
     vis = _resize(g['vis'], crop, size)
@@ -269,7 +280,7 @@ def picture(g, crop, size, width, s_out):
     v = _vignette(h, w, vignette_strength(_over(chars / np.maximum(vis, 1e-3)[..., None], vis, env)))
     env = env * v[..., None]
     chars = chars * (1 - LOOK['char_vignette'] * (1 - v))[..., None]
-    line = outline(g['whole'], g['vis'], crop, size, width)
+    line = outline(g['whole'], g['vis'], crop, size, width, fine)
     # The props in front cover the line next to them, never a visible
     # character.
     reach = max(1, round(width + s_out))
@@ -280,14 +291,19 @@ def picture(g, crop, size, width, s_out):
     return np.clip(_over(env, cover, out), 0, 1)
 
 
-def save(a, path):
+def save(a, path, oxipng=False):
+    """Writes the picture [a] as an 8-bit PNG, with [oxipng] compressed
+    losslessly by the oxipng module at its strongest level.
+    """
     Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, optimize=True)
+    if oxipng:
+        import oxipng as o
+        o.optimize(path, level=6, strip=o.StripChunks.safe())
 
 
 def make(L, override=None):
-    """Returns the page (1920 by 1080), the card (640 by 360) and facts of
-    the layer frames [L]. The card's line is 2 pixels at its own size, so it
-    reads as S2's line does on the page.
+    """Returns the page (PAGE), the card (CARD) and facts of the layer
+    frames [L].
     """
     env, chars, whole, vis, front = layers(L)
     whole_m, vis_m = whole > EDGE, vis > EDGE
@@ -295,8 +311,8 @@ def make(L, override=None):
     g = dict(env=grade_set(env, whole_m, vis_m, chars, line), chars=grade_chars(chars, env, vis, whole_m, vis_m, line),
              whole=whole, vis=vis, front=front, line=line)
     crop = frame(whole_m, vis_m, override)
-    page = picture(g, crop, (1920, 1080), 1.5, 1.0)
-    card = picture(g, crop, (640, 360), 2.0, 0.5)
+    page = picture(g, crop, *PAGE)
+    card = picture(g, crop, *CARD)
     facts = {'line': '#%02X%02X%02X' % tuple(int(c * 255 + 0.5) for c in line),
              'crop': crop, 'frame': [vis.shape[1], vis.shape[0]]}
     return page, card, (whole, vis, front), facts

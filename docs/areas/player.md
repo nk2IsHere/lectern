@@ -278,8 +278,8 @@ bad command line exits with code 64.
 | `--background=on\|off` | An unattended run. `MCSM_BACKGROUND=1` turns it on and `--background=off` overrides that. |
 | `--window=<w>x<h>` | An unattended window's size in points, 480x270 by default and 1920x1080 with `--shot-at`. The runners read it. |
 | `--dump-at=<t>` | Writes an F12-like dump with state and route but no screenshot at the frame that reaches t. Its `state.json` holds each extension's state under its id, the UI mod's model under `ui`. |
-| `--shot-at=<t>,…` | Writes the F12 dump with its screenshot of the 3D view and the UI layer at the first t and the screenshot of the frame that reaches each t as `shots/<time>.png` under the run. |
-| `--shot-scale=<n>\|display` | The shots' pixels per logical pixel, 1 by default. `display` takes the window's own pixel ratio, which gives the 3D view at the size it renders. |
+| `--shot-at=<t>,…` | Writes the F12 dump with its screenshot of the 3D view and the UI layer at the first t and the screenshot of the frame that reaches each t as `shots/<time>.png` under the run. The shots are encoded one after another and a run with `--until` ends once they are written. |
+| `--shot-scale=<n>\|display\|frame` | The shots' pixels per logical pixel, 1 by default. `display` takes the window's own pixel ratio, which gives the 3D view at the size it renders in a live run. `frame` gives it at the size of a replayed route's window, which the frame renders at. |
 | `--record-frames=<t>[:<s>],…` | Starts the F6 recorder at each game time, for 2 s by default. |
 | `--history=<s>`, `--review-at=<t>[:save]` | The F7 review's seconds (3) and a review opened at t that with `:save` saves the frame 10 back. |
 | `--catch=on`, `--profile=<dir>` | The glitch catcher and the profiler ("Debug tools" below). |
@@ -728,15 +728,18 @@ would begin the season's first playthrough opens the episode's More Options with
 ask a new player for Jesse.
 
 S1 has no picture per episode. `apps/mcsm_player/tool/episode_art/episode_art.py` makes S1's cards and key art from S1's
-episode menu scene `ui_diorama` in S2's key art look, into `mods/ui/s1/textures/` (`episode_art_ep10<n>.png` at 1920 by
-1080, `…_card.png` at 640 by 360), which the menu's kit reads through the S1 overlay. Without them S1 shows S2's Season
-One art (`ui_seasonPass_seasonOne*`). The tool runs the player on S1's main menu with
-`MCSM_ART_SCENES=ui_diorama.scene`, walks the diorama to each episode as S1's episode menu does, widens the camera's
-view where the characters need room (`Field of View Scale`), stops the scene's time and shoots layer frames at the
-display's pixel ratio (`--shot-scale=display`). An art run leaves transparent what the shown scene does not draw and
-draws an agent whose `Render Color Write` is false as depth only. The picture is the set without the characters,
-darkened and pulled toward the scene's hue, a light outline of the characters' silhouette, the characters sharpened, the
-props in front of them and a vignette, cropped to put the characters right of the page's text.
+episode menu scene `ui_diorama` in S2's key art look, into `mods/ui/s1/textures/` (`episode_art_ep10<n>.png` at 3840 by
+2160, `…_card.png` at 640 by 360), which the menu's kit reads through the S1 overlay. A 4K view at a pixel ratio of 2
+draws the page and the card at these sizes. Without them S1 shows S2's Season One art (`ui_seasonPass_seasonOne*`). The
+tool runs the player on S1's main menu with `MCSM_ART_SCENES=ui_diorama.scene`, walks the diorama to each episode as
+S1's episode menu does, widens the camera's view where the characters need room (`Field of View Scale`), stops the
+scene's time and shoots layer frames at 7680 by 4320, the route's window (`--shot-scale=frame`). An art run leaves
+transparent what the shown scene does not draw, draws an agent whose `Render Color Write` is false as depth only and
+magnifies the material textures by their nearest texel, which keeps each texel of the blocky textures sharp. The picture
+is the set without the characters, darkened and pulled toward the scene's hue, a light outline of the characters'
+silhouette, the characters sharpened, the props in front of them and a vignette, cropped to put the characters right of
+the page's text and filtered down with Lanczos. The composition takes about 7 GB of memory. `--oxipng` compresses the
+pictures losslessly.
 
 #### Playthroughs, saves and Jesse
 
@@ -1384,6 +1387,8 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - `delete/`, `saves/`: deletions and save previews on copies of the owner's stores. A preview came 1.0 s after Ep101's
   checkpoint with each sample at most 0.26 ms on the UI thread.
 - `art/v3/`: S1's episode art at 1920 and 2560 by 1048.
+- `s1art-040/`: S1's episode art at 3840 by 2160 beside the art at 1920 by 1080, crops of faces and block edges at the
+  owner's zoom, and the episode select and its page in a real player.
 - `owner-menu-2026-11-30/`, `owner-menu-notes-2026-11-30/`, `menu/`, `mux2/` to `mux6/`, `strip/`: the main menu's notes
   of 2026-11-30 and their fixes, the remapping, the pointer, the credits, Your Choices against the owner's stores, the
   margins and the volumes. A D1 capture with Volume Master 0.5 set by the menu's slider is exactly half of D1's audio.
@@ -1580,7 +1585,7 @@ Each folder is under `$MCSM_DATA/evidence/`.
   was ended alone left none of its runs behind, in a run with a child run and in one stopped during a fold, and the
   unit tests end a child's `ping` with its job. Without a job a `ping` outlived its ended parent there. Not checked:
   Pause and Stop in Lectern itself, Lectern quitting or crashing during S2's `impellerc` compiles, and Windows on ARM.
-- S1's episode art is 1920 by 1080 and its cards 640 by 360, which a window over 1920 by 1080 pixels draws enlarged. S2's
+- S1's episode art is 3840 by 2160 and its cards 640 by 360, which a view over 3840 by 2160 pixels draws enlarged. S2's
   display art is the exe's own at its own size and draws enlarged over the whole view.
 - The menu's files of both installs (about 0.6 GB in the data folder while neither season is in the game folder) are
   not counted in the setup's Space Needed, and the Main Menu row of the Conversion tab gives no count while they are
