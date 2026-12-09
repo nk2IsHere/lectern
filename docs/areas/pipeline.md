@@ -374,18 +374,20 @@ season's install of the same places without the options and without the checks.
   are the slicer's per-agent walk over the episode's `json/scene` records with the prop chain from `json/prop`, read
   back by `metaFromJson`. The player's slice index reads the agents from the cooked file and an edit of a prop or
   scene record reaches them once cooked again (`mcsm cook <episode> --agents`).
-- An episode sliced for the other Jesse is an overlay of its own beside the episode, `ep<n>_female` beside `ep<n>`,
-  with its own boot and `dependencies: [<season>]` and holds what differs from its season. `mcsm game update` makes
-  each episode's female overlay where it is missing (after its season, for a new season) and keeps it current as it
-  keeps the episode; `--options` gives the options whose overlays it makes, by default those that the declarations make
-  by default, and `mcsm game remake` remakes the ones the folder has. The overlay
-  and its arguments are the female option's of `mods/base/variants.yml`. A remake
-  makes it as it makes an episode: `mcsm slice <install> --episode=<set> --jesse=female --views` into staging (the
-  slice is `slices/ep<n>_female/`), its records, programs and schedule cooked in the slice, then put in place as a new
-  packed overlay whose `metadata.yml` starts on its season. By hand that is a `metadata.yml` and `mcsm game take <slice>
-  --episode=ep<n>_female --into=archive`. An S2 slice made off a Mac takes its `shaders/` from a Mac's `mcsm slice …
-  --jesse=female --only=shaders`. The player's catalog keeps it as the episode's overlay of that Jesse
-  ([player](player.md)).
+- An episode with options is a base and a layer per option ([variant
+  layers](../superpowers/specs/2026-12-08-variant-layers-design.md)): `ep<n>` holds the files that every option reads
+  with the same bytes and lies on its season, and `ep<n>_male` and `ep<n>_female` lie on it with their own boots and
+  the files that differ. The base is not playable: `--slice=ep<n>` is refused with the layers to play. The layers'
+  names and arguments are the options' of `mods/base/variants.yml`. `mcsm game update` makes each episode's missing
+  layers (after its season, for a new season); `--options` gives the options whose layers it makes, by default those
+  that the declarations make by default, and `--remove-options` deletes an optional option's layers alone. An option
+  is sliced as an episode is: `mcsm slice <install> --episode=<set> --option=female --views` into staging (the slice
+  is `slices/ep<n>_female/`), its records, programs and schedule cooked in the slice, then put in place as a packed
+  overlay whole on its season. The update writes episodes folded, each layer whole on the season, and splits them at
+  the end of its run (`game_episode_layers.dart`, `splitLayers`); an update that writes a split episode folds it back
+  first (`foldLayers`). Format 6's step splits the folders made before layers with no slicing and moves the `slice`
+  of the runs' routes and debug saves to the layers. On a clone of the Mac's folder the split takes S1's episodes
+  from 6.1 GB to 3.4 GB and S2's from 3.9 GB to 2.1 GB, every option's view the same path by path.
 - Most of a female overlay is its cooked cache (the scenes' pools, texture arrays and programs) and the chore records
   whose localization flags differ from the male sets' copies (Ep101: 2,665), with Jesse's clips (Ep101: 1,634) and the
   lines the female voice speaks (Ep101: 813). Every episode's female overlay was made on the Mac (scripts and logs in
@@ -396,10 +398,10 @@ season's install of the same places without the options and without the checks.
   speed](../superpowers/specs/2026-12-08-conversion-speed-design.md), [KTX2 alone](../superpowers/specs/2026-12-08-ktx2-only-design.md)).
   The PNGs took a fifth of Ep102's slice and a quarter to three tenths of Ep202's, and more than half of Ep202's
   slicer CPU time (818 to 825 s of user time against 363 to 364 s).
-- `mcsm game build` makes the seasons from the male slices alone. `mcsm game balance` counts the female overlays
-  among the season's episodes like any other: with S1's eight in a copy of the live folder, a dry run moves 1,043
-  units to the season (1.05 GB of the episodes' copies fewer, 0.06 GB more), against 310 units (0.50 GB fewer) without
-  them.
+- `mcsm game build` makes the seasons from the male slices alone. `mcsm game balance` reads folded episodes and
+  counts the female layers among the season's episodes like any other: with S1's eight in a copy of the live folder,
+  a dry run moves 1,043 units to the season (1.05 GB of the episodes' copies fewer, 0.06 GB more), against 310 units
+  (0.50 GB fewer) without them.
 - A balance leaves a folder that plays as before at every point. Its writes go in an order after each of which every
   episode reads the same bytes: the episodes that keep the season's version take their own copy, then the season takes
   the new versions, then the episodes drop the copies that the season now holds. An archive that it writes again goes
