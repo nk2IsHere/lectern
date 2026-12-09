@@ -13,10 +13,15 @@ import 'package:prismarine_archive/prismarine_archive.dart' show Archive;
 
 import 'game_base.dart';
 import 'game_metadata.dart';
+import 'game_update.dart' show cookedNames;
 
 /// The files that each layer keeps of its own, whatever their bytes: the
 /// boot and the asset list that make it playable.
 const layerFiles = {'manifest.json', 'assets.json'};
+
+/// The episode's cooked records, whose copy in the base is the newest of
+/// the options'.
+final _newestCopy = {for (final k in cookedNames) 'cooked/$k.json'};
 
 /// The records of an overlay that a split writes again: its description
 /// and its base record.
@@ -55,7 +60,15 @@ SplitPlan planSplit(String game, List<SplitOption> options) {
         !layerFiles.contains(p) &&
         held.every((h) => sumOf(h.$2.$2) == first);
     if (shared) {
-      base[held.first.$2.$1] = held.first.$2.$2;
+      // The copy whose time keeps every option's records as current as
+      // they were: a cooked record the newest, anything that a record is
+      // made from the oldest (staleRecords).
+      final newest = _newestCopy.contains(p);
+      final pick = held.reduce((a, b) {
+        final (ta, tb) = (a.$2.$2.modified, b.$2.$2.modified);
+        return (newest ? tb.isAfter(ta) : tb.isBefore(ta)) ? b : a;
+      });
+      base[pick.$2.$1] = pick.$2.$2;
     } else {
       for (final (o, (rel, f)) in held) {
         layers[o]![rel] = f;
@@ -116,33 +129,25 @@ SplitPlan splitLayers(
       );
     });
   }
+  // The base takes its copies from every option's archive: each option's
+  // overlay is written again only after the base.
   for (final o in options) {
+    if (o.from != base) continue;
     final from = '$game/${o.from}';
-    final meta = overlayMetadata(from) ?? const {};
     final record = File('$from/$baseRecordFile');
     final kept = record.existsSync() ? record.readAsBytesSync() : null;
-    if (o.from == base) {
-      _putBeside(game, o.layer, (dir) {
-        writeOverlayArchives(
-          dir,
-          sources(plan.layers[o.option]!),
-          name: o.layer,
-        );
-        _writeMeta(
-          dir,
-          o.layer,
-          '${o.layer}: the ${o.option} layer of $base.',
-          meta,
-          [base],
-          step,
-        );
-        if (kept != null) _put('$dir/$baseRecordFile', kept);
-      });
-    } else {
-      final layer = '$game/${o.layer}';
-      writeOverlayArchives(layer, sources(plan.layers[o.option]!));
-      _writeMeta(layer, o.layer, null, meta, [base], step);
-    }
+    _putBeside(game, o.layer, (dir) {
+      writeOverlayArchives(dir, sources(plan.layers[o.option]!), name: o.layer);
+      _writeMeta(
+        dir,
+        o.layer,
+        '${o.layer}: the ${o.option} layer of $base.',
+        overlayMetadata(from) ?? const {},
+        [base],
+        step,
+      );
+      if (kept != null) _put('$dir/$baseRecordFile', kept);
+    });
   }
   if (inBase) {
     writeOverlayArchives('$game/$base', sources(plan.base));
@@ -157,6 +162,13 @@ SplitPlan splitLayers(
       step,
       options: made,
     );
+  }
+  for (final o in options) {
+    if (o.from == base) continue;
+    final layer = '$game/${o.layer}';
+    final meta = overlayMetadata(layer) ?? const {};
+    writeOverlayArchives(layer, sources(plan.layers[o.option]!));
+    _writeMeta(layer, o.layer, null, meta, [base], step);
   }
   SliceOverlays.forgetAll();
   for (final o in options) {

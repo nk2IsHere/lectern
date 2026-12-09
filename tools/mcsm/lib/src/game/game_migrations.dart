@@ -180,10 +180,11 @@ const migrations = [
     why:
         'Each episode with options is a base, which keeps the episode\'s '
         'name and holds the files that every option reads with the same '
-        'bytes, and a layer per option over it, such as `ep101_male` and '
-        '`ep101_female`. The base is not playable. The update splits each '
+        'bytes, and a layer per option over it, which the option\'s '
+        '`overlay` gives. The base is not playable. The update splits each '
         'episode at its end from the overlays as they stand, with no '
-        'slicing.',
+        'slicing, and moves the runs\' records of a base to its default '
+        'layer.',
   ),
 ];
 

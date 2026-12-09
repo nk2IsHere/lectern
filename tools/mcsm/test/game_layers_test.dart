@@ -147,6 +147,46 @@ void main() {
     expect(Directory('$game/.ep101.split').existsSync(), isFalse);
   });
 
+  test("the base takes a shared record's newest copy and a shared input's "
+      'oldest', () {
+    final old = DateTime(2026), late = DateTime(2026, 6);
+    for (final (name, time) in [('ep102', old), ('ep102_female', late)]) {
+      for (final rel in ['json/a.json', 'cooked/agents.json']) {
+        (File('$game/$name/$rel')..parent.createSync(recursive: true))
+          ..writeAsStringSync('the same')
+          ..setLastModifiedSync(time);
+      }
+      write('$name/metadata.yml', '# $name.\ndependencies: [s1]\nformat: 5\n');
+      packOverlay('$game/$name');
+    }
+    final plan = planSplit(game, [
+      (option: 'male', from: 'ep102', layer: 'ep102_male'),
+      (option: 'female', from: 'ep102_female', layer: 'ep102_female'),
+    ]);
+    DateTime at(String o, String rel) => overlayGameFile(o, rel)!.modified;
+    expect(
+      plan.base['json/a.json']!.modified,
+      at('$game/ep102', 'json/a.json'),
+    );
+    expect(
+      plan.base['cooked/agents.json']!.modified,
+      at('$game/ep102_female', 'cooked/agents.json'),
+    );
+    expect(
+      at('$game/ep102', 'json/a.json'),
+      isNot(at('$game/ep102_female', 'json/a.json')),
+    );
+    // The base copies the female Jesse's record before her overlay is
+    // written again as her layer.
+    final want = at('$game/ep102_female', 'cooked/agents.json');
+    splitLayers(game, 'ep102', [
+      (option: 'male', from: 'ep102', layer: 'ep102_male'),
+      (option: 'female', from: 'ep102_female', layer: 'ep102_female'),
+    ], step: step);
+    expect(at('$game/ep102', 'cooked/agents.json'), want);
+    expect(overlayGameFile('$game/ep102_female', 'cooked/agents.json'), isNull);
+  });
+
   test('a view that changed is told path by path', () {
     expect(
       viewDifferences(
