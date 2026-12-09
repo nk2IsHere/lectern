@@ -163,7 +163,8 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   joints and caster box this frame's. It marks the role bytes that hold last frame's (`FrameSlots.markSteady`): the
   depth roles' values, joint blocks not written this frame, a still agent's object blocks and a kept set's
   MaterialParams that its lighting and the shadow pass's compare-and-set writes left alone (`_SteadyParams`). The plan
-  writer sends those by id without hashing them.
+  writer sends those by id without hashing them. A skinned set's JointInfo bytes reach the plan only for a draw that
+  binds the block; skin once reads them from the frame's joint map (`_jointRoles`).
 
 ### Loads off the frame
 
