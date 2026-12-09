@@ -560,7 +560,7 @@ extension _TtShadowPlan on LookPasses {
     TextureRef? gobo,
     Uint8List prepass,
   ) {
-    final depth = _depthRoles.of(set.params);
+    final depth = _depthRoles.of(set.params, _slots.frame);
     _frameBlocks[depth.role.block] = depth.bytes;
     final m = _occlusionMemos[set.draw];
     if (m != null &&
@@ -807,9 +807,10 @@ final class _DepthRole {
   final FrameRole role;
 }
 
-/// The occlusion draws' TtDepthParams roles by value. A value keeps its role
-/// while the table holds it. The table is emptied when it reaches
-/// [_limit] values, and the draws then take new roles.
+/// The shadow draws' TtDepthParams roles by value. A value keeps its role
+/// while the table holds it. A frame that starts with [_limit] values or more
+/// empties the table, and its draws take new values with the role names
+/// counted from 0 again.
 final class _DepthRoles {
   static const _limit = 4096;
   final _byValue = HashMap<Float32List, _DepthRole>(
@@ -817,14 +818,21 @@ final class _DepthRoles {
     hashCode: _hashBits,
   );
   final _scratch = Float32List(24);
-  int _made = 0;
+  int _made = 0, _frame = -1;
 
-  /// The role of the TtDepthParams of a set's MaterialParams [params].
-  _DepthRole of(Float32List params) {
+  /// The role of the TtDepthParams of a set's MaterialParams [params] in
+  /// the slots' [frame].
+  _DepthRole of(Float32List params, int frame) {
+    if (frame != _frame) {
+      _frame = frame;
+      if (_byValue.length >= _limit) {
+        _byValue.clear();
+        _made = 0;
+      }
+    }
     final key = _TtShadowPlan._depthParamsInto(params, _scratch);
     final had = _byValue[key];
     if (had != null) return had;
-    if (_byValue.length >= _limit) _byValue.clear();
     // alloc: a depth parameter value that no set had
     final values = Float32List.fromList(key);
     // alloc: a depth parameter value that no set had

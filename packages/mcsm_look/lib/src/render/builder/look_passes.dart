@@ -240,6 +240,7 @@ class LookPasses extends PassSet {
   /// Each set's caster draws by the set's params (its set state's), then
   /// the view and the map (look_shadow_keep.dart).
   final _casterMemos = Expando<Map<String, List<_CasterMemo?>>>();
+  final _casterInfos = <String, HashMap<Uint8List, List<_CasterInfo?>>>{};
   int _casterRoles = 0;
 
   /// The frame's draws kept from frame to frame (look_kept.dart), by place:

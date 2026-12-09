@@ -85,18 +85,26 @@ final class _FilterMemo {
   String? target;
 }
 
-/// A set's caster draw into one map tile, kept while the set's draw and the
-/// tile hold; its FrameInfo (the light's camera) and TtDepthParams written
-/// in place and bound by role.
+/// A set's caster draw into one map tile, kept while the set's draw, the
+/// tile and its roles hold.
 final class _CasterMemo {
-  _CasterMemo(this.info, this.infoRole, this.depthRole);
-  final Float32List info;
-  late final Uint8List infoBytes = info.buffer.asUint8List();
-  final depth = Float32List(24);
-  late final Uint8List depthBytes = depth.buffer.asUint8List();
-  final FrameRole infoRole, depthRole;
   DrawPlan? draw, setDraw;
+  _CasterInfo? info;
+  _DepthRole? depth;
   int tx = -1, ty = -1;
+}
+
+/// A map's FrameInfo for the casters whose own FrameInfo is one block: that
+/// block's bytes with the light's camera in place of the view's, written once
+/// a frame and bound by [role]. The casters of a map share it.
+final class _CasterInfo {
+  _CasterInfo(this.info, this.role);
+  final Float32List info;
+  late final Uint8List bytes = info.buffer.asUint8List();
+  final FrameRole role;
+
+  /// The frame of the slots that last wrote [info].
+  int frame = -1;
 }
 
 extension _TtShadowKeep on LookPasses {
@@ -164,8 +172,11 @@ extension _TtShadowKeep on LookPasses {
   }
 
   /// [set]'s caster draw into map [i]'s tile ([tx], [ty]) seen from [vp]
-  /// and [eye]: last frame's while the set's draw and the tile hold, its
-  /// camera and depth parameters this frame's by its roles.
+  /// and [eye]: last frame's while the set's draw, the tile and its roles
+  /// hold. Its FrameInfo is the map's ([_casterInfo]) and its TtDepthParams
+  /// the role of their values ([_DepthRoles]), which the casters with the same
+  /// values share. The runner draws consecutive draws with the same blocks as
+  /// one instanced draw.
   DrawPlan _casterDraw(
     _ShadowSet set,
     int i,
@@ -175,7 +186,7 @@ extension _TtShadowKeep on LookPasses {
     Vector3 eye,
   ) {
     // By the set's params (its set state's, kept while the set is), then
-    // the view and the map: a set's roles are made once.
+    // the view and the map.
     final byView = _casterMemos[set.params] ??= {};
     // alloc: once per set and view
     final list = byView[_view] ??= [];
@@ -183,47 +194,77 @@ extension _TtShadowKeep on LookPasses {
       // alloc: once per set, view and map index
       list.add(null);
     }
-    final from = set.draw.vertexResources;
-    final block = from.blocks['FrameInfo']!;
-    final bytes = _frameBlocks[block] ?? block;
-    var m = list[i];
-    if (m == null || m.info.length * 4 != bytes.length) {
-      m = list[i] = _newCasterMemo(bytes.length ~/ 4);
-    }
-    // This frame's FrameInfo: the set's own with the camera members
-    // replaced (unskinned: from float 0, skinned: after the model matrix).
-    final info = m.info, at = info.length == 44 ? 16 : 0;
-    m.infoBytes.setRange(0, bytes.length, bytes);
-    info
-      ..setRange(at, at + 16, vp.storage)
-      ..[at + 16] = eye.x
-      ..[at + 17] = eye.y
-      ..[at + 18] = eye.z;
-    _frameBlocks[m.infoRole.block] = m.infoBytes;
-    _TtShadowPlan._depthParamsInto(set.params, m.depth);
-    _frameBlocks[m.depthRole.block] = m.depthBytes;
-    if (!identical(m.setDraw, set.draw) || m.tx != tx || m.ty != ty) {
+    // alloc: once per set, view and map index
+    final m = list[i] ??= _CasterMemo();
+    final info = _casterInfo(
+      set.draw.vertexResources.blocks['FrameInfo']!,
+      i,
+      vp,
+      eye,
+    );
+    final depth = _depthRoles.of(set.params, _slots.frame);
+    _frameBlocks[depth.role.block] = depth.bytes;
+    if (!identical(m.setDraw, set.draw) ||
+        !identical(m.info, info) ||
+        !identical(m.depth, depth) ||
+        m.tx != tx ||
+        m.ty != ty) {
       m
         ..setDraw = set.draw
+        ..info = info
+        ..depth = depth
         ..tx = tx
         ..ty = ty
-        ..draw = _casterDrawOf(set, tx, ty, m);
+        ..draw = _casterDrawOf(set, tx, ty, info.role, depth.role);
     }
     return m.draw!;
   }
 
-  // alloc-cold: once per set, view and map index.
-  _CasterMemo _newCasterMemo(int floats) {
-    final n = _casterRoles++;
-    return _CasterMemo(
-      Float32List(floats),
-      FrameRole('S1 caster FrameInfo $n'),
-      FrameRole('S1 caster TtDepthParams $n'),
-    );
+  /// Map [i]'s FrameInfo for the casters whose own FrameInfo is [block],
+  /// written the first time a frame asks: the block's bytes with the
+  /// camera members replaced by [vp] and [eye] (unskinned: from float 0,
+  /// skinned: after the model matrix).
+  _CasterInfo _casterInfo(Uint8List block, int i, Matrix4 vp, Vector3 eye) {
+    final bytes = _frameBlocks[block] ?? block;
+    // alloc: once per view and FrameInfo block
+    final list = (_casterInfos[_view] ??= HashMap.identity())[block] ??= [];
+    while (list.length <= i) {
+      // alloc: once per view, block and map index
+      list.add(null);
+    }
+    var c = list[i];
+    if (c == null || c.info.length * 4 != bytes.length) {
+      c = list[i] = _newCasterInfo(bytes.length ~/ 4);
+    }
+    final frame = _slots.frame;
+    if (c.frame != frame) {
+      c.frame = frame;
+      final info = c.info, at = info.length == 44 ? 16 : 0;
+      c.bytes.setRange(0, bytes.length, bytes);
+      info
+        ..setRange(at, at + 16, vp.storage)
+        ..[at + 16] = eye.x
+        ..[at + 17] = eye.y
+        ..[at + 18] = eye.z;
+    }
+    _frameBlocks[c.role.block] = c.bytes;
+    return c;
   }
 
+  // alloc-cold: once per view, FrameInfo block and map index.
+  _CasterInfo _newCasterInfo(int floats) => _CasterInfo(
+    Float32List(floats),
+    FrameRole('S1 caster FrameInfo ${_casterRoles++}'),
+  );
+
   // alloc-cold: a set whose caster draw changed.
-  DrawPlan _casterDrawOf(_ShadowSet set, int tx, int ty, _CasterMemo m) {
+  DrawPlan _casterDrawOf(
+    _ShadowSet set,
+    int tx,
+    int ty,
+    FrameRole info,
+    FrameRole depth,
+  ) {
     const tile = _TtShadowPlan._tile;
     final r = set.draw.vertexResources;
     return DrawPlan(
@@ -245,12 +286,12 @@ extension _TtShadowKeep on LookPasses {
         1,
       ],
       vertexResources: StageResources(
-        blocks: {...r.blocks, 'FrameInfo': m.infoRole.block},
+        blocks: {...r.blocks, 'FrameInfo': info.block},
         textures: r.textures,
         samplers: r.samplers,
       ),
       pixelResources: StageResources(
-        blocks: {'TtDepthParams': m.depthRole.block},
+        blocks: {'TtDepthParams': depth.block},
         textures: {
           'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,
         },
