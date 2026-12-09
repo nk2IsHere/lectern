@@ -4,22 +4,35 @@ import 'package:prismarine_render/prismarine_render.dart' show LoadTally;
 
 /// A cut's or scene switch's hold in wall time: from its request (the
 /// game's RenderDelay hold after a camera cut, or a new scene on screen) to
-/// the first picture of a plan asked for after it, and from the last
-/// picture before it (what the player saw frozen). While a hold is open it
-/// sums the frame's sections (the sim's, the hosts', the renderer's) and
-/// marks the runner's loads ([LoadTally]), so a slow one names what it
-/// waited for. The run trace takes each finished hold ([finished]); one
-/// over [slowMs] is logged too.
+/// the first frame shown of a plan asked for after it, and from the last
+/// frame shown before it (what the player saw frozen). A frame shows at its
+/// picture's first paint, or at once when its plan draws no picture, as
+/// while a pause menu hides the scene. The time that the window is off
+/// screen is not a hold's ([away]). While a hold is open it sums the frame's
+/// sections (the sim's, the hosts', the renderer's) and marks the runner's
+/// loads ([LoadTally]), so a slow one names what it waited for. The run
+/// trace takes each finished hold ([finished]); one over [slowMs] is logged
+/// too. [clockUs] replaces the wall clock in tests.
 final class SwitchClock {
-  SwitchClock(this._log);
+  SwitchClock(this._log, {int Function()? clockUs})
+    : _clockUs = clockUs ?? _wallUs();
 
   final void Function(String) _log;
-  final _clock = Stopwatch()..start();
+  final int Function() _clockUs;
+
+  static int Function() _wallUs() {
+    final clock = Stopwatch()..start();
+    return () => clock.elapsedMicroseconds;
+  }
 
   /// Holds at least this long (ms) are logged.
   static const slowMs = 250;
 
-  int get nowUs => _clock.elapsedMicroseconds;
+  int get nowUs => _clockUs();
+
+  /// The start of the window's time off screen, or -1 while it is on screen,
+  /// and the part of the open hold spent off screen.
+  int _awayFromUs = -1, _awayUs = 0;
 
   /// The last new picture's first paint.
   int _paintedUs = 0;
@@ -65,9 +78,29 @@ final class SwitchClock {
     _fromUs = fromUs ?? nowUs;
     _frozenFromUs = _paintedUs;
     _ticks = 0;
+    _awayUs = 0;
     _sums.fillRange(0, _names.length, 0);
     _tally = tally;
     _mark = tally?.mark();
+  }
+
+  /// Notes that the window went off screen ([off] true: minimised, hidden
+  /// or the app suspended) or came back.
+  void away(bool off) {
+    final now = nowUs;
+    if (off) {
+      if (_awayFromUs < 0) _awayFromUs = now;
+      return;
+    }
+    _addAway(now);
+    _awayFromUs = -1;
+  }
+
+  /// Adds the time off screen until [now] that falls inside the open hold.
+  void _addAway(int now) {
+    if (!pending || _awayFromUs < 0) return;
+    final from = _awayFromUs > _fromUs ? _awayFromUs : _fromUs;
+    if (now > from) _awayUs += now - from;
   }
 
   /// One tick of the open hold.
@@ -95,8 +128,8 @@ final class SwitchClock {
     return _slots[name] = _names.length - 1;
   }
 
-  /// A new picture painted, of the plan [seq] (or a later one); [t] the
-  /// game time now.
+  /// A frame shown of the plan [seq] (or a later one); [t] the game time
+  /// now.
   void painted(int seq, double t) {
     final now = nowUs;
     if (pending && seq >= _target) _finish(now, t);
@@ -105,9 +138,12 @@ final class SwitchClock {
 
   // alloc: once per cut or switch
   void _finish(int now, double t) {
+    _addAway(now);
     pending = false;
-    final ms = (now - _fromUs) / 1000;
-    final frozen = _frozenFromUs == 0 ? ms : (now - _frozenFromUs) / 1000;
+    final ms = (now - _fromUs - _awayUs) / 1000;
+    final frozen = _frozenFromUs == 0
+        ? ms
+        : (now - _frozenFromUs - _awayUs) / 1000;
     final top = <(String, double)>[
       for (var i = 0; i < _names.length; i++)
         if (_sums[i] >= 1) (_names[i], _sums[i]),
@@ -127,6 +163,7 @@ final class SwitchClock {
       'frozen': r(frozen),
       'held': double.parse((t - _t).toStringAsFixed(4)),
       'ticks': _ticks,
+      if (_awayUs > 0) 'away': r(_awayUs / 1000),
       'sections': {for (final (k, v) in top.take(12)) k: r(v)},
       'loads': loads,
     });
@@ -134,7 +171,7 @@ final class SwitchClock {
     _log(
       'slow switch: ${_kind == 'cut' ? 'cut' : 'scene switch'} at '
       '${_t.toStringAsFixed(3)} s in $_scene: ${ms.toStringAsFixed(0)} ms to '
-      'its picture (${frozen.toStringAsFixed(0)} ms frozen, $_ticks ticks, '
+      'its first frame (${frozen.toStringAsFixed(0)} ms frozen, $_ticks ticks, '
       'game held ${(t - _t).toStringAsFixed(2)} s); '
       '${[for (final (k, v) in top.take(8)) '$k ${v.toStringAsFixed(0)}'].join(', ')}; '
       'loads $loads',

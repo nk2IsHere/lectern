@@ -585,11 +585,17 @@ class _PlayerAppState extends State<PlayerApp>
     s.sim.post(FocusOp(_windowFocused || s.sim.scripted));
   }
 
-  /// The input gate follows the window's focus.
+  /// The input gate follows the window's focus. A window off screen owes
+  /// no pictures and holds no switch.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_focus.lifecycle(state)) _focusChanged();
+    _offScreen =
+        state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    widget.session.switches.away(_offScreen);
   }
+
+  bool _offScreen = false;
 
   /// Windows' engine reports its view's focus (the key window on macOS is
   /// the runner's "mcsm/window").
@@ -868,8 +874,13 @@ class _PlayerAppState extends State<PlayerApp>
     if (paced &&
         _pace.end(
           _clock.elapsedMicroseconds,
-          // A paused frame or one without a renderer owes no picture.
-          presented: s.presenting && gameDt > 0 && r != null,
+          // A paused frame, one off screen and one without a renderer or a
+          // picture of its plan (a pause menu over the hidden scene) owe none.
+          presented:
+              s.presenting &&
+              gameDt > 0 &&
+              !_offScreen &&
+              !(r?.noPictures ?? true),
           shown: r?.shown ?? 0,
           simMs: _simMs,
           uiMs: tickMs - s.awaitedMs + (r?.lastRecordMs ?? 0),

@@ -159,7 +159,9 @@ class RenderHost {
   int shown = 0;
 
   /// Plans asked for so far, the newest one done on the GPU, and a call
-  /// with it at each new picture's first paint (SwitchClock).
+  /// with a plan's number when its frame first shows (SwitchClock): at its
+  /// picture's first paint, or at once for a plan that draws no picture
+  /// while none is on its way.
   int asked = 0, _doneSeq = 0;
   void Function(int seq)? onPainted;
 
@@ -434,16 +436,19 @@ class RenderHost {
     await run.whenComplete(() => _onGpu.remove(run));
   }
 
-  /// Whether the last plan run drew no picture.
+  /// Whether the last plan run drew no picture, as every plan does while a
+  /// pause menu hides the scene. Such frames owe no picture.
+  bool get noPictures => _noPictures;
   bool _noPictures = false;
 
   /// Shows the UI model of the frame of [seq], whose plan draws no picture,
   /// when no picture is on its way. The screen keeps the last picture. Every
-  /// plan while S1's pause menu shows is one of these.
+  /// plan while a pause menu shows is one of these.
   void _noPicture(int seq) {
     _noPictures = true;
     if (_onGpu.isEmpty && _waiting == null) {
       view.showFrame(_frameOfSeq[seq & 15]);
+      onPainted?.call(seq);
     }
   }
 
@@ -572,6 +577,10 @@ class RenderHost {
   /// Records [b]'s plan and submits it, its potential draws made ready
   /// first; null when it has none.
   Future<void>? _record(BuiltPlan b, int seq) {
+    final plan = b.plan;
+    // A plan without a picture records nothing: the runner's times below are
+    // still the last recorded frame's.
+    if (plan == null) return null;
     if (onTiming case final t?) {
       // The last finished frame's command recording and GPU time.
       t('count.render.records', 1);
@@ -591,8 +600,6 @@ class RenderHost {
       t('count.render.dispatches', runner.lastDispatches.toDouble());
       t('count.render.retained', runner.lastRetained.toDouble());
     }
-    final plan = b.plan;
-    if (plan == null) return null;
     _noPictures = false;
     // This frame takes the preparing instead.
     _prepare(b);
