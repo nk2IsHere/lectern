@@ -231,7 +231,7 @@ void main() {
         name: 'main_$id',
         look: look,
         state: parallel(),
-        held: {'ep101', 'ep201'},
+        held: {'ep101_male', 'ep201_male'},
         steps: (m, shot) async {
           expect(text('Converting the Game'), findsOneWidget);
           expect(text('Ready to play'), findsNWidgets(2));
@@ -278,7 +278,7 @@ void main() {
       name: 'main_first',
       look: MenuLook.fromId('s2'),
       state: first,
-      held: {'ep101'},
+      held: {'ep101_male'},
       steps: (m, shot) async {
         expect(text('23 min'), findsOneWidget);
         await shot('panel');
@@ -314,7 +314,7 @@ void main() {
         name: 'episodes_$id',
         look: look,
         state: parallel(),
-        held: {'ep101', 'ep201'},
+        held: {'ep101_male', 'ep201_male'},
         steps: (m, shot) async {
           m.open('episodes');
           await tester.pump();
@@ -325,22 +325,22 @@ void main() {
           expect(
             [for (final c in cards) c.id],
             [
-              for (var n = 1; n <= 8; n++) 'ep10$n',
-              for (var n = 1; n <= 5; n++) 'ep20$n',
+              for (var n = 1; n <= 8; n++) 'ep10${n}_male',
+              for (var n = 1; n <= 5; n++) 'ep20${n}_male',
             ],
           );
           for (final c in cards) {
-            final ready = c.id == 'ep101' || c.id == 'ep201';
+            final ready = c.id == 'ep101_male' || c.id == 'ep201_male';
             expect(c.unavailable, !ready, reason: c.id);
             if (!ready) expect(c.noteWarns, isFalse);
           }
-          expect(cards[carousel.index].id, 'ep101');
+          expect(cards[carousel.index].id, 'ep101_male');
           await shot('ep101_ready');
           // Story order: S1's eight episodes, then S2's.
           for (final (steps, card) in [
-            (1, 'ep102'),
-            (1, 'ep103'),
-            (7, 'ep202'),
+            (1, 'ep102_male'),
+            (1, 'ep103_male'),
+            (7, 'ep202_male'),
           ]) {
             for (var i = 0; i < steps; i++) {
               await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -368,7 +368,7 @@ void main() {
       name: 'click_in_work',
       look: MenuLook.fromId('s2'),
       state: parallel(),
-      held: {'ep101', 'ep201'},
+      held: {'ep101_male', 'ep201_male'},
       steps: (m, shot) async {
         m.open('episodes');
         await tester.pump(const Duration(milliseconds: 400));
@@ -389,18 +389,18 @@ void main() {
         // A click on the next card, whose episode is in work and has no
         // button, selects that card at once, also after the tool's next
         // lines.
-        await click('ep101');
-        expect(selected(), 'ep101');
-        await click('ep102');
-        expect(selected(), 'ep102');
+        await click('ep101_male');
+        expect(selected(), 'ep101_male');
+        await click('ep102_male');
+        expect(selected(), 'ep102_male');
         SetupController.shared.state = parallel();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(selected(), 'ep102');
-        await shot('ep102');
-        await click('ep101');
+        expect(selected(), 'ep102_male');
+        await shot('ep102_male');
+        await click('ep101_male');
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pump(const Duration(milliseconds: 400));
-        expect(selected(), 'ep102');
+        expect(selected(), 'ep102_male');
         await mouse.removePointer();
       },
     );

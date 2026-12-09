@@ -8,6 +8,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../setup/ready_popup.dart';
 import '../setup/setup_data.dart';
+import '../setup/setup_declared.dart' show setupOverlay;
 import '../setup/setup_pages.dart'
     show setupPassed, setupTabIds, setupWaiting, setupWarning;
 import '../setup/setup_progress.dart' show stepStart;
@@ -275,6 +276,9 @@ void announceReady(GameMenuState m) {
   );
   if (seasons.isEmpty) return;
   final first = seasons.first;
+  final episode = m.widget.catalog[first]
+      ?.where((e) => e.isEpisode && e.number == 1)
+      .firstOrNull;
   final t = menuReadyText(seasons);
   m.showPopup((
     header: t.header,
@@ -283,7 +287,7 @@ void announceReady(GameMenuState m) {
       UiPopupButton('Episodes', () {
         m.back();
         m.focusOf['main'] = 'episodes';
-        m.focusOf['episodes'] = 'ep${first}01';
+        if (episode != null) m.focusOf['episodes'] = episode.name;
         m.open('episodes');
       }),
       UiPopupButton('OK', m.back),
@@ -300,9 +304,10 @@ List<(CatalogEntry, UiCarouselCard)> pendingCards(GameMenuState m) {
     for (final l in m.widget.catalog.values)
       for (final e in l) e.name,
   };
+  // An episode plays and shows by its default layer, such as `ep101_male`.
   return [
     for (final p in c.episodes)
-      if (!held.contains(p.overlay)) _pendingCard(m, c, p),
+      if (!held.contains(setupOverlay(p.overlay, null))) _pendingCard(m, c, p),
   ];
 }
 
@@ -312,7 +317,7 @@ List<(CatalogEntry, UiCarouselCard)> pendingCards(GameMenuState m) {
   SetupEpisode p,
 ) {
   final e = CatalogEntry(
-    name: p.overlay,
+    name: setupOverlay(p.overlay, null),
     path: '',
     season: p.season,
     episodeSet: 'Episode${p.number.toString().padLeft(2, '0')}',
@@ -333,7 +338,7 @@ List<(CatalogEntry, UiCarouselCard)> pendingCards(GameMenuState m) {
   return (
     e,
     UiCarouselCard(
-      id: p.overlay,
+      id: e.name,
       label: label,
       image: episodeCard(e, jesse, number: p.number),
       tag: season,
