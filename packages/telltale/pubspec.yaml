@@ -13,10 +13,10 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua
-      ref: 77f107a340505a59fd6656795e6c62ce653e8a7f
+      ref: 86cd6276c3a123139e756fb1d7664996f02f9f87
   prismarine_lua_native:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
-      ref: 77f107a340505a59fd6656795e6c62ce653e8a7f
+      ref: 86cd6276c3a123139e756fb1d7664996f02f9f87
   test: ^1.33.0
