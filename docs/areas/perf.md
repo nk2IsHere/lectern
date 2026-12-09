@@ -293,6 +293,11 @@ What a scene had goes with it, on every isolate, as the exe lets a closed scene'
 - The runner lets go of a device buffer's GPU memory when it drops the buffer (flutter_gpu G17,
   `DeviceBuffer.prismarineRelease`). A buffer carries no external size: without the release its memory would stay
   until a collection finalized it.
+- A closed session lets go of its renderer with its GPU memory. The renderers' frame ends run from one persistent frame
+  callback (`FrameEnds`), which a renderer leaves at its close. Flutter keeps every persistent frame callback for the
+  life of the app. With a callback of its own each renderer stayed with all its loads after its close: every episode
+  that the main menu started and every open of the menu's live backdrop added a whole renderer, about 1.1 GB of
+  Flutter GPU memory for Ep201's Beacon Town.
 - A pulled draw takes a mesh cooked into several scenes from its own scene's cooked data (the scene being made ready,
   else the one shown; `Pulled.batch`).
 - A moving shadowed light reuses one set of buffers: Enlighten's duster passes are keyed by system, scene and light,
@@ -469,6 +474,20 @@ allocation fell after this run (above); its tail is not measured again.
   fix. On the Mac (main alone, 16 GB in swap, loads 12 to 65) the same cases stayed level after their warm-up as well:
   Beacon Town with the option off at a footprint of 3,724–3,789 MB from minute 2 to 11 and the menu at 3,769–3,814 MB.
   The frame times did not differ beyond the load's noise.
+- A run that leaves the episode for the main menu and starts it again keeps one renderer, where it kept every one before
+  (`FrameEnds` in "Memory over an episode"). Pairs of release builds on the workstation's RTX (2026-12-09, fix-leak
+  against the fix, `$MCSM_DATA/evidence/leak2`) ran 15 minutes each with `MCSM_MENU_RUNS=4`: the main menu with its live
+  backdrop, Ep201's Beacon Town from the shipped debug menu for 56 s of game time, then the pause menu's Main Menu and
+  OK. A second player beside each converted the game in its setup, at loads 13 to 56. Before, three cycles ran in the 15
+  minutes. Flutter GPU's memory in the three episodes was 1,067, 2,105 and 3,263 MB and 3,408 MB in the menu after the
+  third. Its render targets were 284, 570, 857 and 1,139 MB. The GPU memory that nvidia-smi gives at the returns to the
+  menu was 1,636, 2,668 and 3,674 MB. After, four cycles ran. Flutter GPU's memory was 1,069 to 1,147 MB in every
+  episode and 1 MB in the menu before the backdrop's picture. nvidia-smi gave 1,449 to 1,558 MB. The Dart old space
+  after a collection stays at 285 to 470 MB in both. The process's anonymous memory still grows by about 0.4 GB a cycle
+  in both, from 2.6 to 4.1 GB in the fourth episode after the fix ("Open items"). In the second player after the fix,
+  Ep101's Town Fair from the shipped debug menu while its own setup converted the game (the S1 menu's backdrop first, 8
+  minutes of play at loads 29 to 40) holds Flutter GPU at 1,615 MB and its RSS at 3,278 to 3,604 MB. Its anonymous
+  memory rose from 2.3 to 2.9 GB in the first 4 minutes and stayed at 2.82 to 2.87 GB in the last 3.
 - The owner's Ep205 route (run 20261122-122038) replayed whole on the Mac (2026-12-02, under a memory cap of 12 GB,
   "Overlays packed into archives"): the footprint's median 4.76–4.96 GB and its peak 7.26–7.84.
 - The same route on main 3fbdf85e's fixes (mcsm11, two runs, swap in use at every start; `$MCSM_DATA/evidence/memab`):
@@ -1012,9 +1031,11 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   given back.
 - A replay holds its whole route decoded (`InputReplay`, ~100 MB per hour of route); a live run does not.
 - The owner's growth on Windows with 0.3.0 (the main menu at 10.3 GB and 0.8 MB/s, free walk at 3 to 13 MB/s and frames
-  down to 16 fps) is not reproduced: the Mac and the workstation's Linux keep every case of "Memory" above level after
-  the warm-up on main already. Not measured: Windows itself, sessions of hours, an episode left for the main menu and
-  started again several times in one process, and a run whose Enlighten duster results change every frame.
+  down to 16 fps) matches a renderer kept per session and per open of the menu's backdrop ("Memory"): a conversion
+  beside the menu opens the backdrop again when a season's first episode arrives, the look changes or a balance ends.
+  Not measured: Windows itself, sessions of hours, the backdrop opened again by a conversion's balance and look change,
+  and a run whose Enlighten duster results change every frame. The anonymous memory that still grows by about 0.4 GB a
+  cycle of menu, episode and Main Menu is not traced: the Dart heap does not hold it.
 - Pipelines are one per shader pair and mesh (~2,700–4,200 after Ep203's first maze's release): keyed by vertex layout
   instead, far fewer would do.
 - On a 16 GB Mac in deep swap the cut and switch holds of a long session are paging, not loads: the owner's Ep205
