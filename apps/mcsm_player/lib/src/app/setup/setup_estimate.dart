@@ -1,18 +1,21 @@
 // The setup's estimates of the most space that a conversion needs and of
 // the time that it has left. Both follow the order of `mcsm game update`
-// (`GameUpdateCommand`, `runEach`). One run of the tool makes a new
+// (`GameUpdateCommand`, `runUpdate`). One run of the tool makes a new
 // season from its first episode, and one run per episode makes the
 // episode's overlay and then the overlays of its options, such as the
-// female Jesse's. With one Parallel Task
-// the new seasons come first and then the episodes. With more, as many runs
-// go at once as the Parallel Tasks: the new seasons' runs first, and each
-// season's other runs as soon as its own first episode is made.
-// A season is balanced once its overlays are made, beside the runs of the
-// other season. The balances run one after another.
+// female Jesse's. With one Parallel Task the new seasons come first and
+// then the episodes. With more, as many runs go at once as the Parallel
+// Tasks. The new seasons' runs go first, and
+// each season's other runs put their overlays in place once its own first
+// episode is made. A task that waits for a new season meanwhile stages the
+// slice of one of its episodes, as many as the tasks that the new seasons
+// leave. A season is balanced once its overlays are made, beside the runs
+// of the other season. The balances run one after another.
 import 'dart:io';
 import 'dart:math';
 
 import 'setup_data.dart';
+import 'setup_progress.dart' show stepStart;
 
 /// The bytes of [season]'s overlays before its balance and after it, with
 /// the overlays of [options] beside the episodes' own, from the measured
@@ -45,10 +48,12 @@ int episodeBytesOf(int season, [String? option]) =>
 
 /// One run of `mcsm game update` in the conversion's order, a new season's
 /// first episode made alone or the overlays of an episode that are not made
-/// yet, each with its minutes of [overlayMinutesOf].
+/// yet, each with its minutes of [overlayMinutesOf]. A run whose first part
+/// is the episode's own overlay has [own].
 typedef ConvertRun = ({
   int season,
   bool first,
+  bool own,
   List<({SetupPart part, double base})> parts,
 });
 
@@ -66,6 +71,7 @@ List<ConvertRun> runsOf(List<SetupEpisode> episodes) {
         (
           season: e.season,
           first: true,
+          own: true,
           parts: [
             (part: e.base, base: overlayMinutesOf(e.season, first: true)),
           ],
@@ -80,7 +86,12 @@ List<ConvertRun> runsOf(List<SetupEpisode> episodes) {
         if (!p.isDone) (part: p, base: overlayMinutesOf(e.season, option: o)),
     ];
     if (parts.isNotEmpty) {
-      rest.add((season: e.season, first: false, parts: parts));
+      rest.add((
+        season: e.season,
+        first: false,
+        own: !e.base.isDone,
+        parts: parts,
+      ));
     }
   }
   return [...builds, ...rest];
@@ -145,19 +156,40 @@ int spaceNeed(
   }
   if (jobs > 1) {
     build = max(build, before + together - made);
+    // The slices staged beside the first episodes, as many as the tasks that
+    // they leave, the largest first.
+    int largest(Iterable<ConvertRun> rs, int n) {
+      final bytes = [for (final r in rs) seasonEstimate(r.season).stagingBytes!]
+        ..sort((a, b) => b.compareTo(a));
+      return bytes.take(max(0, n)).fold(0, (a, b) => a + b);
+    }
+
+    bool stages(ConvertRun r) => !r.first && r.own && firsts.contains(r.season);
+    build = max(
+      build,
+      before +
+          together +
+          largest(runs.where(stages), jobs - firsts.length) -
+          made,
+    );
+    // A new season's first episode beside the other season's runs once that
+    // season is made, and beside its own episodes' stages.
     for (final season in firsts) {
       final others = made - _seasonMade(episodes, season);
       final first = episodeBytesOf(season);
       for (final other in firsts) {
         if (other == season) continue;
-        final beside = runs.where((r) => r.season == other && !r.first);
+        final beside = runs.where(
+          (r) =>
+              !r.first &&
+              (r.season == other || (r.season == season && stages(r))),
+        );
         build = max(
           build,
           others +
               first +
               seasonEstimate(season).buildBytes! +
-              min(jobs - 1, beside.length) *
-                  seasonEstimate(other).stagingBytes! -
+              largest(beside, jobs - 1) -
               made,
         );
       }
@@ -298,6 +330,8 @@ Duration? estimateLeft(
   double left(SetupPart p, double base) {
     if (p.isDone) return 0;
     final whole = f * base;
+    // A staged slice has its putting in place left.
+    if (p.state == ConvertState.waiting) return whole * (1 - p.progress);
     if (p.state != ConvertState.converting) return whole;
     var part = p.progress;
     if (p.begun case final b?) {
@@ -321,37 +355,65 @@ Duration? estimateLeft(
       if (balanceLeft(season) > 0) season,
   ];
   if (runs.isEmpty && balances.isEmpty) return null;
+  final firsts = {
+    for (final r in runs)
+      if (r.first) r.season,
+  };
   // The minutes from now to the end of each season's last run, and to the
   // end of each new season's first episode, which its other runs wait for.
   final seasonEnd = <int, double>{}, ready = <int, double>{};
   void ends(int season, double at) =>
       seasonEnd[season] = max(seasonEnd[season] ?? 0, at);
   final tasks = <double>[];
-  final waiting = <({int season, bool first, double m})>[];
+  final waiting = <_Run>[];
+  // The share of an overlay's minutes that its slice and cook take, which a
+  // stage beside a new season does.
+  final stage = stepStart[ConvertStep.saved]!;
   for (final r in runs) {
     final m = r.parts.fold(0.0, (a, p) => a + left(p.part, p.base));
-    if (jobs > 1 &&
-        r.parts.any((p) => p.part.state == ConvertState.converting)) {
+    final own = r.parts.first;
+    final staged =
+        r.own &&
+        own.part.state == ConvertState.waiting &&
+        own.part.progress > 0;
+    final inWork = r.parts.any((p) => p.part.state == ConvertState.converting);
+    if (jobs > 1 && inWork && !r.first && firsts.contains(r.season)) {
+      // A stage in work: its task ends with the slice, and the rest waits.
+      final take = (1 - stage) * f * own.base;
+      final slice = max(0.0, left(own.part, own.base) - take);
+      tasks.add(slice);
+      waiting.add(_Run(r.season, false, m - slice, 0, stagedAt: slice));
+    } else if (jobs > 1 && inWork) {
       tasks.add(m);
       ends(r.season, m);
       if (r.first) ready[r.season] = m;
     } else {
-      waiting.add((season: r.season, first: r.first, m: m));
+      waiting.add(
+        _Run(
+          r.season,
+          r.first,
+          m,
+          r.own && !r.first ? stage * f * own.base : 0,
+          stagedAt: staged ? 0 : null,
+        ),
+      );
     }
   }
-  final firsts = {
-    for (final r in runs)
-      if (r.first) r.season,
-  };
   while (tasks.length < max(jobs, 1)) {
     tasks.add(0);
   }
-  // A free task takes the first waiting run that can start then, else the
-  // one that can start first. A season's runs wait for its first episode.
-  double readyAt(({int season, bool first, double m}) w) =>
-      w.first || !firsts.contains(w.season)
-      ? 0
-      : ready[w.season] ?? double.infinity;
+  // A free task takes the first waiting run that can start then. Else it
+  // stages the slice of a new season's episode while the stages left room,
+  // else it takes the run that can start first. A season's runs wait for
+  // its first episode and a staged one for its stage too.
+  double readyAt(_Run w) => max(
+    w.first || !firsts.contains(w.season)
+        ? 0
+        : ready[w.season] ?? double.infinity,
+    w.stagedAt ?? 0,
+  );
+  bool lateAt(int season, double t) =>
+      firsts.contains(season) && (ready[season] ?? double.infinity) > t;
   while (waiting.isNotEmpty) {
     var i = 0;
     for (var k = 1; k < tasks.length; k++) {
@@ -359,6 +421,27 @@ Duration? estimateLeft(
     }
     final free = tasks[i];
     var pick = waiting.indexWhere((w) => readyAt(w) <= free);
+    if (pick < 0 && jobs > 1) {
+      final building = firsts.where((s) => lateAt(s, free)).length;
+      final held = waiting
+          .where((w) => w.stagedAt != null && lateAt(w.season, free))
+          .length;
+      final s = waiting.indexWhere(
+        (w) => w.slice > 0 && w.stagedAt == null && lateAt(w.season, free),
+      );
+      if (s >= 0 && held < jobs - building) {
+        final w = waiting[s];
+        tasks[i] = free + w.slice;
+        waiting[s] = _Run(
+          w.season,
+          false,
+          w.m - w.slice,
+          0,
+          stagedAt: tasks[i],
+        );
+        continue;
+      }
+    }
     if (pick < 0) {
       pick = 0;
       for (var k = 1; k < waiting.length; k++) {
@@ -381,4 +464,16 @@ Duration? estimateLeft(
   }
   final minutes = jobs <= 1 ? runsEnd + chain : max(runsEnd, chain);
   return Duration(seconds: (minutes * 60).round());
+}
+
+/// A run of the tool that waits for a task in [estimateLeft], with its
+/// minutes left [m], the minutes of a stage of its slice [slice], 0 for a
+/// run that does not stage, and the time that its stage ends, null before
+/// its stage.
+final class _Run {
+  _Run(this.season, this.first, this.m, this.slice, {this.stagedAt});
+  final int season;
+  final bool first;
+  final double m, slice;
+  final double? stagedAt;
 }

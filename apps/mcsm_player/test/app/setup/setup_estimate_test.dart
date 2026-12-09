@@ -195,32 +195,39 @@ void main() {
       );
     });
 
-    test("each season's runs start once its own first episode is made", () {
+    test("each season's runs stage beside its first episode and are put in "
+        'place once it is made', () {
       SetupConversion c(List<String> overlays) => SetupConversion(
         episodes: [
           for (final e in episodesOf(const [1, 2]))
             if (overlays.contains(e.overlay)) e,
         ],
       );
-      double minutes(SetupConversion c) =>
-          estimateLeft(c, 1, DateTime(2026), jobs: 4)!.inSeconds / 60;
+      double minutes(SetupConversion c, {int jobs = 4}) =>
+          estimateLeft(c, 1, DateTime(2026), jobs: jobs)!.inSeconds / 60;
       final s1 = optionEstimate(1).overlayMinutes!;
       final s2 = optionEstimate(2).overlayMinutes!;
-      // Ep102 goes beside Ep201 once Ep101 is made.
+      final first1 = seasonEstimate(1).firstMinutes!;
+      final first2 = seasonEstimate(2).firstMinutes!;
+      final stage = stepStart[ConvertStep.saved]!;
+      // Ep102 is staged beside Ep101 and put in place once Ep101 is made.
+      expect(minutes(c(['ep101', 'ep102', 'ep201'])), closeTo(first2, 0.02));
       expect(
-        minutes(c(['ep101', 'ep102', 'ep201'])),
-        closeTo(
-          max(
-            seasonEstimate(2).firstMinutes!,
-            seasonEstimate(1).firstMinutes! + s1,
-          ),
-          0.02,
-        ),
+        minutes(c(['ep101', 'ep102'])),
+        closeTo(max(first1, stage * s1) + (1 - stage) * s1, 0.02),
       );
-      // Ep202 waits for Ep201.
+      // Ep202 is staged beside Ep201, which it outlasts.
+      expect(minutes(c(['ep101', 'ep201', 'ep202'])), closeTo(s2, 0.02));
+      // Two tasks leave none for a stage beside both first episodes. The
+      // task of S1's first episode stages it once that is made.
       expect(
-        minutes(c(['ep101', 'ep201', 'ep202'])),
-        closeTo(seasonEstimate(2).firstMinutes! + s2, 0.02),
+        minutes(c(['ep101', 'ep201', 'ep202']), jobs: 2),
+        closeTo(first1 + s2, 0.02),
+      );
+      // Three tasks stage one slice. The other waits for a task.
+      expect(
+        minutes(c(['ep101', 'ep201', 'ep202', 'ep203']), jobs: 3),
+        closeTo(first1 + s2, 0.02),
       );
       // One task makes them one after the other.
       expect(
@@ -237,6 +244,44 @@ void main() {
           0.02,
         ),
       );
+    });
+
+    test('a staged slice has its putting in place left', () {
+      final p = ToolProgress(
+        plannedEpisodes(const [2]),
+        now: () => DateTime(2026),
+      )..take('progress: 0/5 ep202_male staged');
+      final e = p.episodes['ep202']!;
+      expect(e.base.state, ConvertState.waiting);
+      expect(e.base.progress, stepStart[ConvertStep.saved]);
+      expect(p.working, isEmpty);
+      final c = SetupConversion(
+        episodes: [
+          const SetupEpisode('ep201', base: SetupPart.made),
+          e,
+        ],
+      );
+      expect(
+        estimateLeft(c, 1, DateTime(2026), jobs: 4)!.inSeconds / 60,
+        closeTo(
+          (1 - stepStart[ConvertStep.saved]!) *
+              optionEstimate(2).overlayMinutes!,
+          0.02,
+        ),
+      );
+    });
+
+    test('the stages beside a first episode hold their staging', () {
+      final eps = [
+        for (final e in episodesOf(const [2]))
+          if (e.number <= 2) e,
+      ];
+      final one = episodeBytesOf(2);
+      final build = seasonEstimate(2).buildBytes!;
+      final staging = seasonEstimate(2).stagingBytes!;
+      expect(spaceOf(eps, jobs: 4).staging, one + build + staging - 2 * one);
+      // With one task nothing is staged beside it.
+      expect(spaceOf(eps, jobs: 1).staging, max(build - one, staging));
     });
 
     test('a continued conversion has only what is not made', () {

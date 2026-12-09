@@ -55,9 +55,9 @@ abstract interface class ToolLines {
 /// such as its female Jesse's. A run of several overlays at once
 /// (`tools/mcsm/lib/src/game/game_jobs.dart`) forwards each child's lines
 /// with the parent's count. Every overlay with a step line since its
-/// start is in work until its `made at` line. Each season of [balances] is
-/// balanced once its episodes are made, from its `balancing` line to its
-/// `balanced` line.
+/// start is in work until its `made at` line, or waits once it is staged.
+/// Each season of [balances] is balanced once its episodes are made, from
+/// its `balancing` line to its `balanced` line.
 final class ToolProgress implements ToolLines {
   ToolProgress(
     List<String> episodes, {
@@ -240,6 +240,20 @@ final class ToolProgress implements ToolLines {
     final m = _progress.firstMatch(line);
     if (m == null) return false;
     final what = m[2]!;
+    // A slice staged beside its new season waits for the season, with its
+    // putting in place left. Its time since its slicing holds the wait and
+    // stays out of the pace.
+    if (what == 'staged') {
+      return _set(
+        m[1]!,
+        (p) => p.isDone
+            ? p
+            : SetupPart(
+                step: ConvertStep.saved,
+                progress: stepStart[ConvertStep.saved]!,
+              ),
+      );
+    }
     final step = switch (what) {
       'slicing' => ConvertStep.read,
       'cooking' => ConvertStep.story,
