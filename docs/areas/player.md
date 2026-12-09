@@ -1588,6 +1588,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
   length of S2's verbs, S1's verbs beside S1's shipped frames and the materials' runtime Diffuse Color on S2's other UI
   meshes outside D1.
 - Ep204's inventory, free build and crafting and Ep202's at 262.3 s in a run or a capture (headless traces only).
+- The crafting screens' pictures against the exes: S1's cursor in the owner's Ep101 run at 1044.5 and 1051.7 s
+  (`$MCSM_DATA/evidence/crafting-040/`), both recipe pages and S1's confirm prompt from the bindings in headless
+  sessions only, drawn by `play_trace_render_test.dart`; no run opened a recipe page or showed S1's confirm prompt.
+- A picked choice's place in a route whose start falls between a set's show and its pick: the set is the screens'
+  memory, which such a replay starts without.
 - A snapshot restored mid-show of a notification, an S1 cell's selected frame by the mouse and a count above one on an
   S1 cell.
 - S2's screens with meshes of S2's own vertex streams other than the inventory and the verbs, in real time.
