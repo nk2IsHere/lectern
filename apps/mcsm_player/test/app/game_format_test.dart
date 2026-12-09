@@ -268,10 +268,7 @@ void main() {
     expect(starts, isNotEmpty);
     expect(starts.every((b) => b.locked), isTrue);
     expect(starts.first.info!.body, contains('did not finish'));
-    state.start(
-      ep203,
-      newGameStart(state, ep203, 'saveslot1.bundle'),
-    );
+    state.start(ep203, newGameStart(state, ep203, 'saveslot1.bundle'));
     state.start(
       catalog[2]!.first,
       newGameStart(state, catalog[2]!.first, 'saveslot1.bundle'),
