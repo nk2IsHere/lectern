@@ -253,14 +253,47 @@ echo "end \$run" >> \$log
     iso.kill(priority: Isolate.immediate);
     await exit.first.timeout(const Duration(seconds: 10));
     exit.close();
-    // The runs end with the tool that started them.
-    if (Directory(pids).existsSync()) {
-      for (final f in Directory(pids).listSync()) {
-        Process.killPid(int.parse(baseName(f.path)), ProcessSignal.sigkill);
-        f.deleteSync();
+    // The runs end with the tool that started them. A run that started just
+    // before the stop notes its process a moment later, so the sweep goes on
+    // until a second passes without one.
+    var quiet = 0;
+    while (quiet < 10) {
+      final left = Directory(pids).existsSync()
+          ? Directory(pids).listSync()
+          : const <FileSystemEntity>[];
+      for (final f in left) {
+        _killTree(int.parse(baseName(f.path)));
+        // A run that ended by itself meanwhile deleted its own file.
+        if (f.existsSync()) f.deleteSync();
       }
+      quiet = left.isEmpty ? quiet + 1 : 0;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     return seen;
+  }
+
+  /// Kills [pid] and the commands that it started, such as a `cp` that
+  /// would go on writing after the stop.
+  static void _killTree(int pid) {
+    final rows =
+        (Process.runSync('ps', ['-A', '-o', 'pid=,ppid=']).stdout as String)
+            .split('\n')
+            .map((l) => l.trim().split(RegExp(r'\s+')))
+            .where((r) => r.length == 2)
+            .map((r) => (int.parse(r[0]), int.parse(r[1])))
+            .toList();
+    final tree = {pid};
+    var grew = true;
+    while (grew) {
+      grew = false;
+      for (final (p, parent) in rows) {
+        if (tree.contains(parent) && tree.add(p)) grew = true;
+      }
+    }
+    Process.killPid(pid, ProcessSignal.sigkill);
+    for (final p in tree) {
+      Process.killPid(p, ProcessSignal.sigkill);
+    }
   }
 
   static Future<void> _run((String, String, bool) args) async {
