@@ -801,9 +801,10 @@ final class _OcclusionMemo {
 
 /// A TtDepthParams value and the frame role that binds it.
 final class _DepthRole {
-  _DepthRole(this.values, this.role) : bytes = values.buffer.asUint8List();
+  _DepthRole(this.values, this.role);
   final Float32List values;
-  final Uint8List bytes;
+  // alloc: once per depth parameter value
+  late final Uint8List bytes = values.buffer.asUint8List();
   final FrameRole role;
 }
 
