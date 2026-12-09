@@ -265,6 +265,7 @@ void main() {
         const <int, List<CatalogEntry>>{},
         open: opened.add,
         setup: SetupController(state: const SetupState()),
+        confirm: (_, _, _) => opened.add(-2),
         // A game folder with nothing to update, whatever the data folder holds.
         pending: const [],
         pickFolders: () async {
@@ -283,6 +284,38 @@ void main() {
       expect(opened, [0, 3, -1, 1]);
     },
   );
+
+  test("Settings' Game tab asks before it removes the female Jesse's "
+      'episodes', () {
+    final asked = <String>[];
+    void Function()? ok;
+    final tab = gameTab(
+      {
+        1: [
+          CatalogEntry(
+            name: 'ep101_male',
+            path: '/g/ep101_male',
+            season: 1,
+            episodeSet: 'Minecraft101',
+            scene: 'adv_x.scene',
+            overlays: const {'female': '/g/ep101_female'},
+          ),
+        ],
+      },
+      open: (_) {},
+      setup: SetupController(state: const SetupState()),
+      confirm: (header, message, yes) {
+        asked.add('$header: $message');
+        ok = yes;
+      },
+      pending: const [],
+    );
+    final row = tab.rows.whereType<UiSettingButton>().last;
+    expect((row.id, row.action), ('female', 'Remove'));
+    row.onPressed();
+    expect(asked.single, startsWith('Remove Female Jesse: Lectern deletes'));
+    expect(ok, isNotNull);
+  });
 
   for (final (w, h) in const [(1280.0, 720.0), (1920.0, 1048.0)]) {
     for (final MapEntry(key: name, value: (state, tab)) in _states.entries) {

@@ -106,6 +106,29 @@ void main() {
     expect(gameFolderIn('/data/'), '/data/converted/game');
   });
 
+  test("the Game tab's Add and Remove of the female Jesse pass her option", () {
+    final male = found.copyWith(options: const {});
+    // Add converts the chosen seasons with her option.
+    expect(
+      conversionArgs(male.copyWith(options: {'female'}), '/g'),
+      contains('--options=female'),
+    );
+    // Remove deletes her layers alone and keeps the other options.
+    expect(removeOptionArgs(found, '/g', 'female'), [
+      'game',
+      'update',
+      '--out=/g',
+      '--stop-with-stdin',
+      '--migrations-only',
+      '--options=',
+      '--remove-options=female',
+    ]);
+    expect(
+      removeOptionArgs(found.copyWith(tasks: 3), '/g', 'female').last,
+      '--jobs=3',
+    );
+  });
+
   test('the lines move each episode through its steps', () async {
     final p = ToolProgress(
       plannedEpisodes(const [1]),

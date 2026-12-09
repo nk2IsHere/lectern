@@ -34,6 +34,20 @@ List<String> conversionArgs(SetupState s, String game) {
   ];
 }
 
+/// The arguments of `mcsm` that delete the layers of the optional option
+/// [option] from the game folder [game] and keep [s]'s other chosen options.
+List<String> removeOptionArgs(SetupState s, String game, String option) => [
+  'game',
+  'update',
+  '--out=$game',
+  '--stop-with-stdin',
+  '--migrations-only',
+  '--options=${[for (final o in setupOptions())
+    if (o.option != option && s.chosenOptions.contains(o.option)) o.option].join(',')}',
+  '--remove-options=$option',
+  if (s.tasks != 0) '--jobs=${s.tasks}',
+];
+
 /// The game folder in the place [folder] that the setup chose.
 String gameFolderIn(String folder) {
   final f = folder.endsWith('/')

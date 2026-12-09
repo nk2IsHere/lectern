@@ -154,6 +154,7 @@ void main() {
             readCatalog(),
             open: (_) {},
             setup: SetupController(state: const SetupState()),
+            confirm: (_, _, _) {},
           ),
         ],
       ),

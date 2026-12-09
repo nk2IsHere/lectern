@@ -69,6 +69,7 @@ UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
       m.widget.catalog,
       open: m.openSetup,
       setup: m.setup,
+      confirm: m.confirm,
       updater: m.updater,
       checkOn: updateCheckOn(m.widget.options.renderPrefs),
       onCheckOn: (on) =>

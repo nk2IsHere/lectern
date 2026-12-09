@@ -450,6 +450,49 @@ final class SetupController extends ChangeNotifier {
     folderChanged.value++;
   }
 
+  /// Makes the overlays of the optional option [option] beside each
+  /// episode by a conversion of the chosen seasons ([convert]) with the
+  /// tool at [tool]. Returns false without a run when no season is chosen
+  /// or a chosen season has no checked install: the setup's page of the
+  /// choices then starts the conversion.
+  bool addOption(String option, {String? tool}) {
+    if (toolRunning) return false;
+    setOption(option, true);
+    final s = _state;
+    if (s.chosen.isEmpty ||
+        !s.chosen.every((c) => s.installs[c]?.report != null)) {
+      return false;
+    }
+    unawaited(convert(tool: tool));
+    return true;
+  }
+
+  /// Deletes the layers of the optional option [option] from each episode
+  /// with `mcsm game update --remove-options` ([removeOptionArgs]) and the
+  /// `mcsm` tool at [tool]. The episodes' bases and default layers stay as
+  /// they are. Returns once the tool has ended.
+  // alloc-cold: a removal's start.
+  Future<void> removeOption(String option, {String? tool}) async {
+    if (toolRunning) return;
+    setOption(option, false);
+    final game = gameDir();
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    final run = _run = ConversionRun(
+      progress: update = UpdateProgress(const []),
+      tool: tool ?? mcsmToolPath() ?? 'mcsm',
+      args: removeOptionArgs(_state, game, option),
+      game: game,
+      log: File(mcsmPath('logs/setup-$date.log')),
+      onChange: notifyListeners,
+      environment: {'MCSM_DATA': mcsmPath('')},
+    );
+    notifyListeners();
+    await run.run();
+    forgetGameFolder();
+    notifyListeners();
+    folderChanged.value++;
+  }
+
   /// The import of episodes in work or last run, null before one.
   ImportProgress? imports;
 

@@ -3,7 +3,6 @@
 // another computer and a row of each optional option's episodes, such as the
 // female Jesse's.
 import 'dart:async';
-import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
@@ -33,6 +32,8 @@ UiSettingsTab gameTab(
   Map<int, List<CatalogEntry>> catalog, {
   required void Function(int tab) open,
   required SetupController setup,
+  required void Function(String header, String message, void Function() ok)
+  confirm,
   String? home,
   Updater? updater,
   bool checkOn = true,
@@ -106,14 +107,18 @@ UiSettingsTab gameTab(
                 'done.',
     ),
     for (final o in optional)
-      if (episodes.any(
-        (e) => Directory('${gameDir()}/${o.overlayOf(e.name)}').existsSync(),
-      ))
+      if (episodes.any((e) => e.holds(o.option)))
         UiSettingButton(
           o.option,
           o.label,
           action: 'Remove',
-          onPressed: () => open(1),
+          onPressed: () => confirm(
+            'Remove ${o.label}',
+            'Lectern deletes the episodes for ${optionWords(o)} and frees '
+                'about ${gb(bytesOf(o))}. The other episodes stay as they '
+                'are.',
+            () => unawaited(setup.removeOption(o.option)),
+          ),
           description:
               'Removes the episodes for ${optionWords(o)} and frees about '
               '${gb(bytesOf(o))}.',
@@ -123,7 +128,7 @@ UiSettingsTab gameTab(
           o.option,
           o.label,
           action: 'Add',
-          onPressed: () => open(1),
+          onPressed: () => open(setup.addOption(o.option) ? 2 : 1),
           description: optionText(o, bytesOf(o)),
         ),
   ]);
