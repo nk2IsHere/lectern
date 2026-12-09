@@ -166,7 +166,14 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   writer sends those by id without hashing them. An agent palette's JointInfo blocks hold the palette's joints only,
   and skin once packs those into its joint table from the frame's joint map (`_jointRoles`). A draw that binds the
   block itself gets a kept copy at the skinned body's 192 joints, made again only when the joints change
-  (`_paddedJoints`). The joint products are unrolled in Matrix4's order and rounding (`_TtJointMath`).
+  (`_paddedJoints`). The joint products are unrolled in Matrix4's order and rounding (`_TtJointMath`). The meshes of
+  one skin each bring a palette list of their own: the frame source keeps an agent's rows by the palette's joints
+  (`_samePalette`), and an agent's palettes with the same joints compute their products once a frame and copy them
+  (`_JointGroup`), each keeping its own blocks and role. Each draw object keeps one record of its skin once blocks,
+  its unskinned form and its row ids (`_DrawOnce`). Skin once's sources are marked rewritten in the frame that they
+  grow into a new view and steady after, which the plan writer honours for any block of a plan.
+- The runner binds a pulled bucket's stages from inputs found once per draw and stage (`_PulledInputs`), as it binds
+  a recorded draw's.
 - Packed poses are read by slot: each joint poser keeps a table of the skeleton's joints' slots per pose layout
   (`JointPoser._slotsOf`), with no lookup of a joint's name per joint of a chain.
 
@@ -481,6 +488,11 @@ casters into the shadow maps.
 
 The GPU's own time stays at about 2–3 ms. On the Mac (M2 Pro at 120 Hz, 1920 × 1080) the montage's record went from
 19 to 11 ms and its frame gap p50 from 21.5 to 13.1 ms.
+
+The Town Fair's builder headless (`route_plan --codec`, 688–700 s, M2 Pro, two rounds back to back at loads 10 to 11,
+2026-12-10): the build went from 7.8 and 9.4 ms a frame to 6.4 and 7.2 and the encode from 2.9 and 3.1 to 1.0 with
+the shared palette rows and products, the skin once records, the marked skin sources and the caster memos kept on
+the shadow sets.
 
 ### Memory
 
@@ -1037,6 +1049,12 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   the workstation's agent folder `linuxcpu/engine-vsync/`. Not checked: its unit test `VsyncOnPeriodGrid`, since no
   machine keeps a Linux unit-test out dir; the TV at 119.88 Hz with variable refresh; a move between monitors; X11; the
   pacer's `VsyncInterval` in a real run on any platform (unit tests only).
+- The Town Fair's frame after the build work (perf samples of every thread at 120 Hz on the workstation, loads 20 to
+  36): the build isolate's agent draws are 44 % of its samples, the caster boxes 11 % (the joint chains of the caster
+  palette most of it), the shadow passes 19 % and the plan writer 11 %; map lookups by agent name and block are 12 %
+  spread over many callers. The UI isolate's pulled record and prepare are 35 % of its samples, the engine's Vulkan
+  binds and driver about a third of that. Not measured: the real-time frame on the workstation, whose load stayed at
+  20 to 36 through every run.
 - On the workstation the player's own Dart work costs about twice the Mac's at the same moment with the same work. At
   the Town Fair (690–712 s, about 1,800 draws and 9,700 plan ints on both) the UI record took 6.8 ms p50 on the M2 Pro
   at 1080p and 13–21 ms on the 5800X at 4K, by the machine's load. No thread runs niced or `SCHED_BATCH` while the
