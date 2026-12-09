@@ -303,6 +303,110 @@ The disk held 22.3 GB more than before the run at its end, for a folder of 21.7 
 started before S1's balance had read S1's overlays in its plan and kept their archives open until it ended. A run of the
 update now closes every archive of its plan before its work (`SliceOverlays.forgetAll`), which this run did not have.
 
+## Stages beside the first episodes
+
+With 4 tasks a first conversion of 0.3.0 started Ep101 and Ep201 alone, and two tasks idled until Ep101 was made after
+4.8 minutes, the S2 side until Ep201 after 12.6. An overlay holds what differs from its season and the season is made
+from its first episode, but of an overlay's steps only the putting in place reads the season. The slicing took 59 % of
+an S1 overlay and 85 % of an S2 overlay, the slice and the cook together 89 % of both (`stepStart`).
+
+### The order
+
+`game update` with several tasks (`runUpdate` in `game_update_runs.dart`) starts the new seasons' runs first, each with
+its share of the processors as before. A task that is free then takes, in this order, a staged episode whose season is
+made, an episode whose season is made and, while a new season's run goes on, the stage of a new season's episode
+(`game update --stage --slice=<episode>`). A stage slices and cooks the episode's own overlay into staging, as the
+episode's run would, and ends. The episode's run takes the staged slice once its season is made and marked unbalanced,
+puts it in place and makes its female overlay, which takes its textures from the episode in place as before. A stage
+takes no textures from other overlays: its season's first episode may be in work, and the textures that it would take
+are the same bytes either way.
+
+A stage that starts beside a new season's run runs at a lower priority. macOS starts it with the utility class of
+service (`taskpolicy -c utility`), priority 20 in place of 31 and the utility disk tier, for its whole run. The
+background band (`taskpolicy -b`, priority 4, the efficiency cores alone and the background disk tier) was tried first:
+on the Mac the stage of Ep102 did nearly nothing beside Ep101 and needed as long as a fresh run once its season was
+made. Linux starts it under `nice -n 10` and `ionice -c 2 -n 7`, which it keeps, as Linux lets a process without
+privileges only lower its priority. Windows sets its priority class to BelowNormal and back through PowerShell once
+its season is made or no new season's run goes on.
+
+A stage cooks its records before its season is made. Once a stop made the season again after a stage, the stage's
+records were older than the season's files, and the update cooked Ep103's records again from its view in the folder,
+which gave other `symbols.json` and `schedule.json` (the difference of the two cooks above). The records are cooked
+from the slice's own files, which hold the episode's whole view, and a take writes records older than the season again
+with their own bytes.
+
+### The space
+
+The stages that run or wait for their season number at most the tasks less the new seasons' runs that go on: with 4
+tasks two beside both first episodes and three beside the last one. The setup's estimate (`spaceOf`) adds that many
+stagings, the largest first, to the first episodes' loose stagings and overlays. With both seasons the overlays that are
+made later hold more, and the peak stays where it was. An S2 conversion of Ep201 and Ep202 alone with 4 tasks needs one
+staging of 3.3 GB more.
+
+### A stop at any point
+
+The player's setup ends the tool when it quits, and a crash, a kill or a power loss ends it anywhere. Each state that a
+stop can leave and what the next update, a Continue, does with it:
+
+| Stopped | Staging and folder | The next update |
+| --- | --- | --- |
+| In a new season's run | The first episode's loose slice in `work/game/<season>/slices/`, with `made.ok` once its cook finished; the season in the folder in part or whole, as in 0.3.0 | As 0.3.0: a season without its `metadata.yml` is made again and takes a complete staged slice of this commit |
+| In a stage, before its mark | The slice's folder without `<slice>.made.ok`; the game folder untouched | Deletes the folder (`its staged slice deleted, as no make takes it`) and stages or makes the episode again |
+| Between stages, slices waiting | Slices with their mark; the game folder untouched | Prints `progress: <slice> staged` for each, takes each once its season is made and stages no slice again |
+| In a take | `<episode>/metadata.yml` alone, or `<episode>.next` beside it, the staged slice and its mark kept | Puts back or deletes `.next` (`recoverSwaps`), makes the episode again as missing and takes the staged slice |
+| After a take, before its staging went | The overlay in place, the staged slice and its mark | Deletes the staged slice, as no make takes it |
+| In a balance | As 0.3.0 | As 0.3.0: the season's mark stays and the balance runs again |
+
+A staged slice's mark holds the install, the slice's arguments, its form and the tool's commit, and it is written once
+the slice's files are flushed to the disk. A make takes a staged slice only when its mark holds the same text: another
+commit, install or form slices it again. The mark is deleted before its folder, and a stop within a deletion leaves a
+folder without a mark, which the next update deletes. A season made by the first episode's run deletes its own slice
+alone, so the stages beside it stay. The scans of the game folder skip the folders whose name holds a dot as before, the
+player offers an overlay only once it is made, and the setup shows a staged slice as waiting at 89 %, its pace taken
+from the overlays made from their slicing alone.
+
+### The gain
+
+The setup's measured minutes of the workstation's conversion of 0.3.0 (Ep101 4.8 and Ep201 12.6 minutes side by side, an
+S1 overlay 4.6 and 4.1 minutes, an S2 overlay 21.2 and 14.1 for each Jesse) placed in both orders on 4 tasks, without
+the disk's contention and the balance's, give Ep102 and Ep103 playable at 5.3 minutes in place of 9.4, S2's later
+episodes 1 to 4 minutes sooner and the last overlay at 67.5 minutes in place of 70.7. No full conversion was timed with
+the stages.
+
+Two A/B pairs ran on the Mac's SSD with the tools built ahead of time, the tool of 0.3.0 against the stages with the
+utility class, each making S1's Ep101 to Ep103 and S2's Ep201 and Ep202 for both Jesses with 3 tasks. The second pair
+ran the stages first. Other work loaded the Mac throughout, at a load between 12 and 145
+(`$MCSM_DATA/evidence/slicefirst/mac-ssd-ab.tar.gz`). The seconds to each overlay's `made at` line:
+
+| | 0.3.0, first | Stages, first | Stages, second | 0.3.0, second |
+| --- | --- | --- | --- | --- |
+| Ep101 | 197 | 245 | 168 | 218 |
+| Ep102 | 381 | 269 | 213 | 363 |
+| Ep103 | 528 | 490 | 386 | 463 |
+| Ep201 | 1156 | 826 | 690 | 769 |
+| Ep202 | 1879 | 1414 | 1589 | 1398 |
+| The end | 2290 | 1890 | 2109 | 1730 |
+
+Ep101 ties within the noise of the load, and Ep201, Ep102 and Ep103 come sooner in both pairs. Ep202 and the end moved
+with the load, once for the stages and once against them. The stages stay.
+
+On the workstation's hard disk alone, with the mq-deadline scheduler, the same subset with 4 tasks made Ep101 at 745 s
+in place of 577 s and Ep201 at 2076 s in place of 1617 s, and Ep102 and Ep103 at 810 and 786 s in place of 892 and 843
+s, with the end at 3062 s in place of 3243 s. mq-deadline does not order the disk by `ionice`, and the stages beside the
+first episodes share the disk with them. A conversion on a hard disk under Linux makes its first episodes later with the
+stages.
+
+### The proof
+
+Both pairs' folders and the stop runs were compared with the tool of 0.3.0's folder path by path (`tool/game_same.dart`)
+and read whole (`mcsm game check --files`). The subset's folder made by the stages was the same as 0.3.0's at each of
+its 226,729 paths, on the Mac and on the workstation, and read whole without damage. On the workstation a run with the
+stages was stopped by closing its input at its first `staged at` line, continued, killed 3 s into the take of a staged
+slice and continued again: the first continue deleted the unfinished slices of Ep101, Ep102 and Ep201 and took the
+staged Ep103, the second took Ep102 and Ep103 from staging, and the folder was the same as 0.3.0's at every path and
+read whole without damage (`$MCSM_DATA/evidence/slicefirst/`, the workstation's `agents/slicefirst/runs/`). Before the
+take wrote the old records again, the same stops left Ep103 with another `symbols.json` and `schedule.json`.
+
 ## Open
 
 - The season's new archive is the most of a balance: 9.8 of S1's 18.6 minutes beside S2's runs, read back against

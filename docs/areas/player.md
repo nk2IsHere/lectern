@@ -414,30 +414,31 @@ The tool's `progress:` lines move each overlay through its four steps (`ToolProg
 <slice> graphics <done>/<all>` before each scene and `cooking schedule` prepare the graphics, `putting in place`,
 `packing` and `taking the staged slice` save the overlay. A season's `putting in place` and `packing` belong to the
 first episode that makes it, and `<overlay>: made at <commit>` ends an overlay. A run of several overlays at once
-(`--jobs`, `runEach` in `game_jobs.dart`) forwards each child's `progress:` lines with the parent's count, such as
+(`--jobs`, `runTool` in `game_jobs.dart`) forwards each child's `progress:` lines with the parent's count, such as
 `progress: 2/28 ep102 graphics 3/90`, its other lines as they are and its `game:` lines under its name, such as `ep102:
 up to date at <commit>`. Every overlay with a step line is in work until its `made at` line, and `<overlay>: the slice
-or its cook failed` stops it. Lines of a migration and the records cooked after the making move no made overlay. Each
-step's part of an overlay (`stepStart`) starts below its share in the first conversion that the tests replay: the story
-at 50 %, the graphics at 57 % and saving at 89 %. In that conversion the slicing took 59 % of S1's overlays and 85 % of
-S2's, the story 8 % and 2 %, the graphics 22 % and 8 % and saving 11 % and 5 %. The time since an overlay's slicing
-covers the rest. A step that starts above an overlay's own share drops its time left at once. No step checks an overlay
-after it is made, and the panel lists no check. The tests read real runs of the tool in `test/app/setup/tool_lines/`:
-the owner's first conversion of 2026-12-07, the workstation's first conversion of 2026-12-08, the lines that `runEach`
-forwards from children that print a single run's lines, and a migration of S2 alone and several at once.
+or its cook failed` stops it. `progress: <overlay> staged` puts an overlay whose slice waits in staging for its season
+back to Waiting at the start of saving, 89 %. Its time from its slicing holds the wait and stays out of the pace. Lines
+of a migration and the records cooked after the making move no made overlay. Each step's part of an overlay
+(`stepStart`) starts below its share in the first conversion that the tests replay: the story at 50 %, the graphics at
+57 % and saving at 89 %. In that conversion the slicing took 59 % of S1's overlays and 85 % of S2's, the story 8 % and 2
+%, the graphics 22 % and 8 % and saving 11 % and 5 %. The time since an overlay's slicing covers the rest. A step that
+starts above an overlay's own share drops its time left at once. No step checks an overlay after it is made, and the
+panel lists no check. The tests read real runs of the tool in `test/app/setup/tool_lines/`: the owner's first conversion
+of 2026-12-07, the workstation's first conversion of 2026-12-08, the lines that `runEach` forwards from children that
+print a single run's lines, and a migration of S2 alone and several at once.
 
-An episode's row stands for its own overlay and, with female Jesse, its female Jesse's overlay. Its value is the
-overlay in work with its percent, such as Converting 40 % or Male Jesse done, female 30 %, and Male Jesse done, female
-waiting between the two: a new season's female overlays come after its first episode. The panel lists
-each Jesse, then the steps of the one in work with the percent of a counted step or the time of one without a count.
-The episode can be played once its own overlay is made. The tool starts the new seasons' first episodes before any other
-overlay, and each season's other overlays once its own first episode is made: in the workstation's first conversion
-Ep101 and Ep201 started at once and Ep101 was made after 4.8 minutes and Ep201 after 12.1, and S1's next runs start at
-Ep101's `made at` line. Converting Now, below Time Left while the tool runs, lists
-every overlay in work with its percent, or its time in a step without a count such as an S2 episode's slicing, which
-prints nothing for up to an hour. Its text gives the step and the time spent in it for a single overlay. Progress
-shows a part begun as at least 1 % and gives the episodes made for each Jesse. Time Left is described below. The page
-reads the time every 20 seconds while the tool runs.
+An episode's row stands for its own overlay and, with female Jesse, its female Jesse's overlay. Its value is the overlay
+in work with its percent, such as Converting 40 % or Male Jesse done, female 30 %, and Male Jesse done, female waiting
+between the two: a new season's female overlays come after its first episode. The panel lists each Jesse, then the steps
+of the one in work with the percent of a counted step or the time of one without a count. The episode can be played once
+its own overlay is made. The tool starts the new seasons' first episodes before any other overlay: in the workstation's
+first conversion Ep101 and Ep201 started at once and Ep101 was made after 4.8 minutes and Ep201 after 12.1. The tasks
+that they leave stage the next episodes' slices beside them, which wait as 89 % and are saved once their season is made.
+Converting Now, below Time Left while the tool runs, lists every overlay in work with its percent, or its time in a step
+without a count such as an S2 episode's slicing, which prints nothing for up to an hour. Its text gives the step and the
+time spent in it for a single overlay. Progress shows a part begun as at least 1 % and gives the episodes made for each
+Jesse. Time Left is described below. The page reads the time every 20 seconds while the tool runs.
 
 Each season's balance is a step of the conversion (`ToolProgress.balances`, pipeline's "The game tools"). Convert the
 Game passes `--ask-to-balance`. Once a season's overlays are made, the tool prints `<season>: ready to balance`. The
@@ -473,17 +474,17 @@ check. It takes episodes only, such as `ep101,ep102`, and refuses another overla
 
 Both estimates follow the order of `mcsm game update` (`setup_estimate.dart`, `runsOf`): the new seasons' first
 episodes, then one run of the tool per episode, which makes the episode's overlay and then its options' overlays, such
-as its female Jesse's, and each
-season's balance once its overlays are made. With more than one Parallel Task the first episodes go side by side with
-both loose stagings at once, and each season's other runs start once its own first episode is made, beside the other
-season's first episode and its staging. The figures come from a first conversion of both seasons for both
-Jesses with 4 Parallel Tasks on the workstation (a Ryzen 7 5800X of 16 threads, its data on a hard disk that no other
-job used) with the tool of 2026-12-08, its KTX2 textures and each balance in a run of its own. Its log is replayed in
-`test/app/setup/tool_lines/workstation_conversion.log`. `$MCSM_DATA/evidence/speedbalance/full/` has the disk's
-use every 5 seconds, the game and staging folders' sizes every 15 seconds and each overlay's size at each season's
-`ready to balance` and `balanced` lines. The figures are records of `mods/base/estimates.yml`, a season's with its
-option for an option's overlays (`optionEstimate`) and without one for its own figures (`seasonEstimate`); the setup
-takes the seasons, their episodes and the options from the declarations (`setup_declared.dart`).
+as its female Jesse's, and each season's balance once its overlays are made. With more than one Parallel Task the first
+episodes go side by side with both loose stagings at once. Each task that they leave stages an episode of a new season,
+its slicing, story and graphics, 89 % of its overlay's minutes, and the episode's run saves it once its season is made.
+The figures come from a first conversion of both seasons for both Jesses with 4 Parallel Tasks on the workstation (a
+Ryzen 7 5800X of 16 threads, its data on a hard disk that no other job used) with the tool of 2026-12-08, its KTX2
+textures and each balance in a run of its own. Its log is replayed in
+`test/app/setup/tool_lines/workstation_conversion.log`. `$MCSM_DATA/evidence/speedbalance/full/` has the disk's use
+every 5 seconds, the game and staging folders' sizes every 15 seconds and each overlay's size at each season's `ready to
+balance` and `balanced` lines. The figures are records of `mods/base/estimates.yml`, a season's with its option for an
+option's overlays (`optionEstimate`) and without one for its own figures (`seasonEstimate`); the setup takes the
+seasons, their episodes and the options from the declarations (`setup_declared.dart`).
 
 | Figure | S1 | S2 | Source |
 |---|---|---|---|
@@ -514,32 +515,38 @@ after it took 7 to 12.
 Space Needed is the chosen seasons and Jesses after their balance. Space While Converting is the most that the rest of
 the conversion uses (`spaceNeed`), 2.5 GB for the shader cache, the menu's sounds and a reserve included. The runs use
 the overlays still to make with the larger of the staging of as many runs as Parallel Tasks, the largest first, and a
-new season's loose staging beside the first episodes made before it. A season's balance uses the overlays made before
-it with its own peak beside them, less what the balances before it saved, and the staging of the runs that go on
-beside it. Before a conversion it counts every overlay and balance and once it has begun, only the ones that are not
-done. An overlay made over other files of its season counts as one to make: the run rebuilds it, its `rebuilding` line
-shows the step "Saving to the game folder" and its Metal libraries "Preparing the graphics". The figure is the most that
-it can take: a rebase takes far less than a make. The check before each overlay and before each balance takes the same
-figure less the bytes in the staging folder (`work/game/` of the data folder), as the runs in work already hold them.
-For the workstation's choices it gives 59 GB. The game folder and the staging folder of that conversion held at most
-40.1 GB, during S2's balance. At the end the disk held 22.3 GB more than before it for a folder of 21.7 GB. From 45 to
-68 minutes it held up to 26 GB more than the folders, 61.2 GB more than before it: the S2 runs that had started before
-S1's balance kept S1's replaced archives open until they ended. A run of the tool now closes the archives of its plan
-before its work, which no timed conversion has run with yet (open items).
+new season's loose staging beside the first episodes made before it. Beside the first episodes it adds the staging of as
+many staged episodes as the tasks that the first episodes leave, the largest first, which no full conversion reaches:
+with both seasons the overlays made later hold more. An S2 conversion of Ep201 and Ep202 alone with 4 tasks needs 3.3 GB
+more than before. A season's balance uses the overlays made before it with its own peak beside them, less what the
+balances before it saved, and the staging of the runs that go on beside it. Before a conversion it counts every overlay
+and balance and once it has begun, only the ones that are not done. An overlay made over other files of its season
+counts as one to make: the run rebuilds it, its `rebuilding` line shows the step "Saving to the game folder" and its
+Metal libraries "Preparing the graphics". The figure is the most that it can take: a rebase takes far less than a make.
+The check before each overlay and before each balance takes the same figure less the bytes in the staging folder
+(`work/game/` of the data folder), as the runs in work already hold them. For the workstation's choices it gives 59 GB.
+The game folder and the staging folder of that conversion held at most 40.1 GB, during S2's balance. At the end the disk
+held 22.3 GB more than before it for a folder of 21.7 GB. From 45 to 68 minutes it held up to 26 GB more than the
+folders, 61.2 GB more than before it: the S2 runs that had started before S1's balance kept S1's replaced archives open
+until they ended. A run of the tool now closes the archives of its plan before its work, which no timed conversion has
+run with yet (open items).
 
 Time Left places the runs that are left on the tasks in the tool's order: the task that is free first takes the first
-run that can start then, a season's runs once its first episode is made. An overlay takes its minutes of the table times this computer's pace. An overlay in work has left the larger
-part of its steps and of its time since its slicing, at most 95 % of it. A slow step counts down and then holds. A
-season's balance starts when its last run ends, or after the balance before it, and runs beside the next season's runs.
-With one task the balances follow the runs. The pace is the minutes that the overlays made from their slicing took over
-their minutes of the table, started at 1 with the weight of one S2 overlay. An overlay in work that has taken longer
-than its minutes at the pace counts as made at that moment, which raises the pace while a slow overlay runs and not at
-once when it is made. The pace is kept in `setup.json` for a Continue. The replay of the workstation's run shows 78
-minutes at the start against 85.2 real ones, as that run started S1's later episodes after Ep201 and the estimate
-follows the order that starts them after Ep101. Until S1 is balanced it stays within 30 % of the real time left. While the
-S2 overlays made beside S1's balance run and after them it stays up to 16 minutes over that. No reading is more than a
-minute above the one before or more than 8 minutes below it. Before any overlay is made, a conversion of both seasons for both Jesses
-shows 108 minutes for 3 tasks as on a Mac by default (112 in the order before) and 264 for one task.
+run that can start then, a season's runs once its first episode is made. A task that finds none stages an episode of a
+new season while the stages left room, 89 % of its own overlay's minutes, and the episode's run takes the rest once its
+season is made. A staged overlay has its last 11 % left. An overlay takes its minutes of the table times this computer's
+pace. An overlay in work has left the larger part of its steps and of its time since its slicing, at most 95 % of it. A
+slow step counts down and then holds. A season's balance starts when its last run ends, or after the balance before it,
+and runs beside the next season's runs. With one task the balances follow the runs. The pace is the minutes that the
+overlays made from their slicing took over their minutes of the table, started at 1 with the weight of one S2 overlay.
+An overlay in work that has taken longer than its minutes at the pace counts as made at that moment, which raises the
+pace while a slow overlay runs and not at once when it is made. The pace is kept in `setup.json` for a Continue. The
+replay of the workstation's run shows 78 minutes at the start against 85.2 real ones, as that run started S1's later
+episodes after Ep201 and the estimate follows the order that starts them after Ep101. Until S1 is balanced it stays
+within 30 % of the real time left. While the S2 overlays made beside S1's balance run and after them it stays up to 16
+minutes over that. No reading is more than a minute above the one before or more than 8 minutes below it. Before any
+overlay is made, a conversion of both seasons for both Jesses shows 108 minutes for 3 tasks as on a Mac by default (112
+in the order before) and 264 for one task.
 
 ### The checks of the made folder
 

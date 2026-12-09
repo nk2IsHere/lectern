@@ -466,22 +466,37 @@ season's install of the same places without the options and without the checks.
 - `mcsm game update [--check] [--into=archive|folder]` brings the folder up to date from the installs ("Finding the
   installs" above; the player's `game` step). A season without a folder is made from its first episode: that episode
   sliced and cooked into staging, then `build`, then the season and the episode packed unless `--into=folder`, which
-  makes the season playable. A season's other episodes follow as `remake` makes a missing episode, each female
-  overlay right after its episode, each holding what differs from the season. With more than one run at once (`--jobs`)
-  every overlay is made in a run of the tool of its own from one queue (`runEach`): each new season's run
-  (`--new-season`, with the processors that the new seasons share) first, then a run per episode with its female
-  overlay. A free run takes the first run of the queue that can start: a new season's other runs wait for the season's
-  own run and start once it is made and marked unbalanced, whatever the other season's runs do. A season whose run
-  failed makes none of its other runs. In a first conversion of both seasons S1's later episodes start at Ep101's
-  `made at` line beside Ep201. A staged slice whose cook finished gets
-  `<slice>.made.ok` beside it with its install, its arguments and its form. A make that stopped takes it without
-  slicing it again. `--migrations-only` migrates and cooks the stale records and makes no season or episode, as the
-  player's Update Game Folder runs it. A season with a folder is planned without its install: its marks, rewrites,
-  splits and cooks run, and a step that slices again or a missing episode prints that the season's install is not
-  found and counts as not made. `--slice=ep101,ep102` limits the update to those slices. Each overlay below the
-  tools' format is migrated (below), an episode of a made season without its folder is made as `remake` makes it and
-  each episode's cooked records (agents, symbols, branches, schedule) are cooked again where missing or older than the
-  files they come from (its manifest, asset list, records, flows, scripts, its mods, its season's).
+  makes the season playable. A season's other episodes follow as `remake` makes a missing episode, the overlays of its
+  options right after it, each holding what differs from the season. With more than one run at once (`--jobs`) every
+  overlay is made in a run of the tool of its own (`runUpdate` in `game_update_runs.dart`): each new season's run
+  (`--new-season`, with the processors that the new seasons share) first, then a run per episode with its options'
+  overlays. Only putting an overlay in place needs its season, while its slice and cook read the install alone. A free
+  task takes a staged episode whose season is made, then an episode whose season is made, in the order of the seasons.
+  Else it stages an episode of a new season (`--stage`): its own overlay sliced and cooked into staging, whole as the
+  runs make it before the update splits it, at a lower priority: the utility class of service on macOS (`taskpolicy -c
+  utility`), `nice -n 10` with `ionice -c 2 -n 7` on Linux and the priority class BelowNormal on Windows, which Windows
+  raises again once its season is made. The stages that run or wait number at most the tasks less the new seasons' runs
+  that go on, which bounds the staging beside the first episodes. The episode's own run takes the staged slice once its
+  season is made and marked unbalanced, puts it in place folded and then makes its options' overlays, and the end of the
+  update splits it as any other. A stage takes no textures from other overlays, which may be in work. A stage that
+  failed leaves the episode to its own run, and a season whose run failed makes none of its other runs. In a first
+  conversion of both seasons with 4 tasks Ep102 and Ep103 are staged beside Ep101 and Ep201 and put in place once Ep101
+  is made. A staged slice whose cook finished gets `<slice>.made.ok` beside it with its install, its arguments, its form
+  and the tool's commit, written once the slice's files are on the disk. A make takes a staged slice only with the same
+  text. A take writes the records of a slice that was staged before its season again with their own bytes, so that the
+  update does not cook them again from the episode's view in the folder, which can give other records. The mark is
+  deleted before its folder, and a folder without its mark is not taken. An update that makes overlays deletes each
+  staged slice of its seasons that no make of this commit takes, a run of some slices only its own, and prints
+  `progress: <slice> staged` for each that it takes. A stop at any point leaves either a complete slice with its mark,
+  which the next update takes, or one without a mark, which it deletes. The game folder does not hold a half-made
+  overlay at any point (`game_update_stop_test.dart`). `--migrations-only` migrates and cooks the stale records and
+  makes no season or episode, as the player's Update Game Folder runs it. A season with a folder is planned without its
+  install: its marks, rewrites, splits and cooks run, and a step that slices again or a missing episode prints that the
+  season's install is not found and counts as not made. `--slice=ep101,ep102` limits the update to those slices. Each
+  overlay below the tools' format is migrated (below), an episode of a made season without its folder is made as
+  `remake` makes it and each episode's cooked records (agents, symbols, branches, schedule) are cooked again where
+  missing or older than the files they come from (its manifest, asset list, records, flows, scripts, its mods, its
+  season's).
 - A first conversion by `mcsm game update` makes each season from its first episode, and every other overlay, each
   female one included, holds what differs from that episode until the season's balance. A first conversion of both
   seasons for both Jesses on the workstation made 54.1 GB of archives: S1 11.6 GB with its season and the treehouse and
@@ -715,6 +730,14 @@ season's install of the same places without the options and without the checks.
 
 ## Open items
 
+- The stages beside the first episodes (`game update --stage`): the order, the bound on the stagings, a stop at each
+  boundary of the steps (the stand-in tests) and a quit and a kill of a real run on the workstation, its folder the same
+  as 0.3.0's at every path, are checked. Two A/B pairs on the Mac's SSD gave Ep101 within the load's noise and Ep201,
+  Ep102 and Ep103 sooner (the conversion speed spec, "Stages beside the first episodes"). Not checked: a full timed
+  conversion with the stages, a conversion on Windows, where the stage's BelowNormal class leaves its disk at normal
+  priority, the setup's screens with a staged episode in the app (its parser and estimates are tested), and a power
+  loss after a staged slice's mark (its files are flushed first). On a hard disk under Linux with the mq-deadline
+  scheduler the stages make the first episodes later, and the tool does not fall back to 0.3.0's order there.
 - Overlays from another computer (`$MCSM_DATA/evidence/overlayimport/`, workstation `agents/overlayimport/proof`). On
   copies of the shared S1, P1 (balanced, migrated to format 3) and P2 (made from Ep101 and Ep102 alone at this
   commit): P1's Ep102 copied by hand over P2's season read 832 paths with other bytes than a fresh make and lacked
