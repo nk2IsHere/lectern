@@ -17,7 +17,7 @@ void main() {
   registerUiMod();
   final game = gameDir();
   const route = 'test/fixtures/ep101_a_route.jsonl.gz';
-  const episode = 'ep101';
+  const episode = 'ep101_male';
   final repo = mcsmRepo();
   final skip = !Directory('$game/$episode').existsSync()
       ? 'no Ep101 in $game'
@@ -29,7 +29,7 @@ void main() {
   setUpAll(() {
     if (skip != false) return;
     modded = Directory.systemTemp.createTempSync('ui_mod_subtitle_timer_game');
-    for (final name in [episode, 's1', 's2']) {
+    for (final name in [episode, 'ep101', 's1', 's2']) {
       Link('${modded.path}/$name').createSync('$game/$name');
     }
     File('${modded.path}/ui.yml').writeAsStringSync('path: $repo/mods/ui\n');

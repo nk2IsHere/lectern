@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// Petra's left brow joint (AG_BrowLeft) on skM1_petra.
 const _browLeft = 'bac69b30b7c577b6';

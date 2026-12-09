@@ -40,8 +40,8 @@ void main() {
       return g..bootEpisode(g.bootEpisodeSet, choices: 'A');
     }
 
-    final plain = start('${plainGame(game, addTearDown).path}/ep201');
-    final withUi = start('${modded.path}/ep201');
+    final plain = start('${plainGame(game, addTearDown).path}/ep201_male');
+    final withUi = start('${modded.path}/ep201_male');
     expect(plain.prismUi, isNull);
     expect(withUi.prismUi, isNotNull);
 

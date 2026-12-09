@@ -75,22 +75,28 @@ void main() {
 
   group('args', () {
     test('--history and --review-at', () {
-      final d = PlayerArgs.parse(['--slice=/d/slices/ep102']);
+      final d = PlayerArgs.parse(['--slice=/d/slices/ep102_male']);
       expect(d.historySeconds, 3);
       expect(d.reviewAt, isNull);
       final a = PlayerArgs.parse([
-        '--slice=/d/slices/ep102',
+        '--slice=/d/slices/ep102_male',
         '--history=5',
         '--review-at=12.5:save',
       ]);
       expect(a.historySeconds, 5);
       expect(a.reviewAt, (at: 12.5, save: true));
       expect(
-        PlayerArgs.parse(['--slice=/d/slices/ep102', '--review-at=4']).reviewAt,
+        PlayerArgs.parse([
+          '--slice=/d/slices/ep102_male',
+          '--review-at=4',
+        ]).reviewAt,
         (at: 4.0, save: false),
       );
       expect(
-        () => PlayerArgs.parse(['--slice=/d/slices/ep102', '--review-at=4:x']),
+        () => PlayerArgs.parse([
+          '--slice=/d/slices/ep102_male',
+          '--review-at=4:x',
+        ]),
         throwsA(isA<UsageError>()),
       );
     });

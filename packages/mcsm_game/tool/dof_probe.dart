@@ -43,7 +43,7 @@ void main(List<String> args) {
   final slice =
       _opt(args, 'slice') ??
       (replay?.start?['slice'] as String?) ??
-      convertedSlice('ep101');
+      convertedSlice('ep101_male');
   var now = 0.0;
   late final GameSession g;
   g = GameSession(

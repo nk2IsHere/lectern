@@ -64,7 +64,7 @@ Future<void> main(List<String> args) async {
   final header = jsonDecode(File(pos.first).readAsLinesSync().first) as Map;
   final slice =
       _opt(args, 'slice') ??
-      (header['slice'] as String? ?? convertedSlice('ep201'));
+      (header['slice'] as String? ?? convertedSlice('ep201_male'));
   final from = double.tryParse(_opt(args, 'from') ?? '') ?? 0;
   final until = double.tryParse(_opt(args, 'until') ?? '') ?? double.infinity;
   final kinds = _opt(args, 'kinds')?.split(',').toSet();

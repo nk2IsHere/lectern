@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 final _slice =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// Save/load spec R1–R2 on the episode slice: a new game's checkpoints reach
 /// the disk through S1's own Save calls, and a new process continues from

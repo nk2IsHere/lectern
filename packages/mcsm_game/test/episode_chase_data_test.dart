@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// The chase scenes play on S1's own logic with the group's route
 /// (apps/mcsm_player/tool/routes/ep101_chase.json) and the autopilot —

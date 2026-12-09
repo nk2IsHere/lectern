@@ -9,10 +9,10 @@ import 'package:test/test.dart';
 
 final _slice =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 final _rowlessSlice =
     Platform.environment['MCSM_EP203_SLICE'] ??
-    convertedSlice('ep203', season: 's2');
+    convertedSlice('ep203_male', season: 's2');
 
 /// The shipped debug menu (DebugMenu.lua, Episode_Init's buttons): listed
 /// from the game's own Lua, and a button pressed as DebugMenu_OnPressButton

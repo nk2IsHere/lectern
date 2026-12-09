@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// Wilderness `cs_zombieDeathBlow2_1` keys the terrain meshes down for its
 /// shot with transient absoluteNode values (flags 0x4100100): the Mover's

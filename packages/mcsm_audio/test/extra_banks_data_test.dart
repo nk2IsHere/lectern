@@ -62,7 +62,7 @@ double _level(SliceAudio audio, String path) {
 
 void main() {
   final s2 = seasonOverlayOf(slicePath, 's2');
-  final otherEpisode = convertedSlice('ep201');
+  final otherEpisode = convertedSlice('ep201_male');
   final skip = s2 == null || !SliceOverlays.playable(otherEpisode)
       ? 'no S2 overlay beside $slicePath'
       : false;

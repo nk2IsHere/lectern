@@ -16,7 +16,7 @@ import 'package:test/test.dart';
 void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
-      convertedSlice('ep201', season: 's2');
+      convertedSlice('ep201_male', season: 's2');
   final skip =
       (overlayGameFile(slice, 'scenes/adv_beaconTownOutskirts.fscene') != null)
       ? false

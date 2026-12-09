@@ -19,7 +19,7 @@ import 'package:vector_math/vector_math.dart';
 /// relative mover.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// [v] in the frame of the camera [q] at [c] (Telltale frame; the view looks
 /// along +Z): q* · (v − c) · q.

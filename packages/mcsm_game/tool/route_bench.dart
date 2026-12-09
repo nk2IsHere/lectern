@@ -151,7 +151,7 @@ Future<void> main(List<String> args) async {
   final from = double.parse(_opt(args, 'from') ?? '0');
   final until = double.parse(_opt(args, 'until') ?? '1e9');
   final replay = routePath == 'seed' ? null : InputReplay.file(routePath);
-  final slice = _opt(args, 'slice') ?? convertedSlice('ep101');
+  final slice = _opt(args, 'slice') ?? convertedSlice('ep101_male');
   final fp = switch (_opt(args, 'fingerprint')) {
     final String p => File(p).openWrite(),
     _ => null,

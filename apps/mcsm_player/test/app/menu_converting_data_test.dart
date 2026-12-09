@@ -32,6 +32,7 @@ void main() {
   final ready = [
     's1',
     'ep101',
+    'ep101_male',
   ].every((o) => File('$source/$o/${SliceOverlays.metadataFile}').existsSync());
   final own = '${Directory.current.path}/../../mods/ui';
   late Directory tmp;
@@ -42,7 +43,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('menu_converting');
     game = '${tmp.path}/game';
     Directory(game).createSync();
-    for (final o in ['s1', 'ep101']) {
+    for (final o in ['s1', 'ep101', 'ep101_male']) {
       // APFS clones on macOS, plain copies elsewhere.
       final r = Process.runSync('cp', [
         if (Platform.isMacOS) '-c',

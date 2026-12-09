@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 
 final _ep104 =
     Platform.environment['MCSM_EP104_SLICE'] ??
-    convertedSlice('ep104', season: 's1');
+    convertedSlice('ep104_male', season: 's1');
 
 /// The Ep103 → Ep104 choice hand-over (docs/formats/lua-and-resdesc.md
 /// "Episode boot"): Ep104's persistent.prop reads "Episode 103 - Chose

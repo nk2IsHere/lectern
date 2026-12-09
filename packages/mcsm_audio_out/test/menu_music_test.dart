@@ -10,7 +10,7 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-final slice = convertedSlice('ep201', season: 's2');
+final slice = convertedSlice('ep201_male', season: 's2');
 const music = 'event:/Music/Menu/MUS_MakeIt_105_Main';
 
 void main() {

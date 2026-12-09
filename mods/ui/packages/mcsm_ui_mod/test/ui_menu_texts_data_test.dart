@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 /// An S1 episode's stack finds the mod's S1 menu texts: a description of
 /// each of S1's eight episodes under S2's node names.
 void main() {
-  final slice = convertedSlice('ep101');
+  final slice = convertedSlice('ep101_male');
   final repo = mcsmRepo();
   final skip = !Directory(slice).existsSync()
       ? 'no converted ep101'

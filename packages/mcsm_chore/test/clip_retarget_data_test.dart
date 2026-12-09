@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 void main() {
   final path =
       Platform.environment['MCSM_SLICE_S2'] ??
-      convertedSlice('ep203', season: 's2');
+      convertedSlice('ep203_male', season: 's2');
   final skip = sliceGameFile(path, 'manifest.json') != null
       ? false
       : 'no slice at $path';

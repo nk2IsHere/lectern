@@ -69,7 +69,7 @@ void main() {
       ),
     );
     final state = tester.state<GameMenuState>(find.byType(GameMenu));
-    state.open('episode:ep101');
+    state.open('episode:ep101_male');
     await tester.pump();
     // E switches to the next tab.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyE);

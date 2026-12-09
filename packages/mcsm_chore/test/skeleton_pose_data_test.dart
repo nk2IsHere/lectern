@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 /// Ep101's overlay in the game folder, or `$MCSM_EP101_SLICE`.
 final ep101 =
-    Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101');
+    Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101_male');
 
 void main() {
   final skip = sliceGameFile(ep101, 'manifest.json') != null

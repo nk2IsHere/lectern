@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 /// bone's S and R from the .skl.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 void main() {
   final hasSlice = sliceGameFile(ep101, 'manifest.json') != null;

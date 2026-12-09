@@ -260,7 +260,7 @@ Future<void> main(List<String> args) async {
     exit(2);
   }
   final replay = InputReplay.file(pos.first);
-  final slice = _opt(args, 'slice') ?? convertedSlice('ep101');
+  final slice = _opt(args, 'slice') ?? convertedSlice('ep101_male');
   final dumps = [
     for (final d in pos.skip(1))
       (

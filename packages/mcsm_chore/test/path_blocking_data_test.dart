@@ -11,7 +11,7 @@ import 'package:test/test.dart';
 /// folder (`$MCSM_EP101_SLICE`, as skeleton_pose_data_test). Expected values
 /// from an independent Python reference.
 final ep101 =
-    Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101');
+    Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101_male');
 
 void main() {
   final skip = sliceGameFile(ep101, 'manifest.json') != null

@@ -35,10 +35,15 @@ class McsmCorpus extends Corpus {
 
   @override
   String sliceOf(CorpusRun r) {
-    if (r.episode case final e?) return _episode('ep$e');
+    if (r.episode case final e?) return _layer('ep$e');
     final h = jsonDecode(readRoute(routeOf(r)).split('\n').first) as Map;
-    return _episode('${h['slice']}'.split('/').last);
+    return _layer('${h['slice']}'.split('/').last);
   }
+
+  /// The slice [name] of the corpus's runs and routes, an episode's base as
+  /// its default layer, which the runs play.
+  String _layer(String name) =>
+      _episode(gameDeclarations().playableNamed(name));
 
   /// The slice's identity (its manifest's size and modification time).
   @override

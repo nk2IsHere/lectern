@@ -34,7 +34,7 @@ void main() {
     if (skip != false) return;
     // A game folder of links to the live overlays and a pointer to the mod.
     modded = Directory.systemTemp.createTempSync('ui_mod_game');
-    for (final name in [episode, 'ep201', 's2']) {
+    for (final name in [episode, 'ep201', 'ep201_male', 's2']) {
       Link('${modded.path}/$name').createSync('$game/$name');
     }
     File('${modded.path}/ui.yml').writeAsStringSync('path: $repo/mods/ui\n');
@@ -173,7 +173,7 @@ void main() {
   }, skip: skip);
 
   test('the pause menu mirrors every widget its menu clones', () {
-    final g = GameSession('${modded.path}/ep201', timeSeed: fixedTimeSeed);
+    final g = GameSession('${modded.path}/ep201_male', timeSeed: fixedTimeSeed);
     bootStart(g, {'kind': 'episode'});
     for (var i = 0; i < 60; i++) {
       g.tick(1 / 30);

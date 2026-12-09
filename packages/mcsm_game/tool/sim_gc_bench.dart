@@ -68,7 +68,7 @@ typedef _Job = (SendPort, String, double, double, bool, String?);
 Future<void> _sim(_Job job) async {
   final (out, routePath, from, until, stats, sliceArg) = job;
   final replay = InputReplay.file(routePath);
-  final slice = sliceArg ?? convertedSlice('ep101');
+  final slice = sliceArg ?? convertedSlice('ep101_male');
   late final GameSession g;
   g = GameSession(
     slice,

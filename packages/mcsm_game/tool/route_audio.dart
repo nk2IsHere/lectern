@@ -66,7 +66,7 @@ Future<void> main(List<String> args) async {
   final until = double.parse(_opt(args, 'until') ?? '1e9');
   final outPath = _opt(args, 'out') ?? 'audio_session.jsonl';
   final replay = InputReplay.file(routePath);
-  final slice = _opt(args, 'slice') ?? convertedSlice('ep101');
+  final slice = _opt(args, 'slice') ?? convertedSlice('ep101_male');
   late final GameSession g;
   g = GameSession(
     slice,

@@ -14,7 +14,7 @@ import 'package:vector_math/vector_math.dart';
 /// The converted Ep101 episode slice (dev data on the external drive).
 final episodePath =
     Platform.environment['MCSM_EPISODE_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// A GLB's node names.
 List<String> _glbNodes(GameFile f) {

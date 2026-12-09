@@ -22,7 +22,11 @@ void main() {
   Map<String, Set<int>> pauseInputs(String episode, String season) {
     final modded = Directory.systemTemp.createTempSync('ui_menu_inputs');
     addTearDown(() => modded.deleteSync(recursive: true));
-    for (final name in [episode, season]) {
+    for (final name in {
+      episode,
+      ?gameDeclarations().overlayOf(episode)?.slice.name,
+      season,
+    }) {
       Link('${modded.path}/$name').createSync('$game/$name');
     }
     File('${modded.path}/ui.yml').writeAsStringSync('path: $repo/mods/ui\n');
@@ -54,20 +58,20 @@ void main() {
       : null;
 
   test("S1's pause menu takes the click and A to press, no key", () {
-    final i = pauseInputs('ep101', 's1');
+    final i = pauseInputs('ep101_male', 's1');
     print('S1 pause menu inputs: $i');
     expect(i['press'], containsAll([0x330, 0x200]));
     expect(i['press'], isNot(contains(0x0d)));
     expect(i['press']!.where((c) => c < 0x100), isEmpty);
     expect(i['back'], containsAll([0x1b, 0x201]));
     expect(i['sides'], containsAll([0x25, 0x27, 0x20e, 0x20f]));
-  }, skip: skipOf('ep101'));
+  }, skip: skipOf('ep101_male'));
 
   test("S2's pause menu takes Enter, Space, the click and A to press", () {
-    final i = pauseInputs('ep201', 's2');
+    final i = pauseInputs('ep201_male', 's2');
     print('S2 pause menu inputs: $i');
     expect(i['press'], containsAll([0x0d, 0x20, 0x330, 0x200]));
     expect(i['back'], containsAll([0x1b, 0x201]));
     expect(i['sides'], containsAll([0x25, 0x27, 0x20e, 0x20f]));
-  }, skip: skipOf('ep201'));
+  }, skip: skipOf('ep201_male'));
 }

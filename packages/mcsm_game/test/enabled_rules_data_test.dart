@@ -11,7 +11,7 @@ import 'package:test/test.dart';
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// Agents' keys for the rules (every named agent exists, logic_game is the
 /// Game Logic set).

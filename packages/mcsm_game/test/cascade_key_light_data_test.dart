@@ -22,7 +22,7 @@ void main() {
   // the spire's whole interior.
   final ep202 =
       Platform.environment['MCSM_S2_EP202_SLICE'] ??
-      convertedSlice('ep202', season: 's2');
+      convertedSlice('ep202_male', season: 's2');
   test(
     'the forest\'s cascades draw the moon key\'s casters',
     () {

@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 void main() {
   final episode =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
-      convertedSlice('ep201', season: 's2');
+      convertedSlice('ep201_male', season: 's2');
   final skip = !SliceOverlays.playable(episode)
       ? 'no Ep201 slice at $episode'
       : false;
@@ -41,7 +41,7 @@ void main() {
   // "BeaconTownDamaged"): the scene that script opens is read ahead too.
   final ep202 =
       Platform.environment['MCSM_S2_EP202_SLICE'] ??
-      convertedSlice('ep202', season: 's2');
+      convertedSlice('ep202_male', season: 's2');
   test(
     'a dialog script node names the next scene',
     () {

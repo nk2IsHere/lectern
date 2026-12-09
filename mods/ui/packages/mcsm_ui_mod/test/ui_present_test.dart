@@ -18,7 +18,7 @@ import 'plain_game.dart';
 void main() {
   registerUiMod();
   final game = gameDir();
-  const episode = 'ep203';
+  const episode = 'ep203_male';
   final repo = mcsmRepo();
   final skip = !Directory('$game/$episode').existsSync()
       ? 'no $episode in $game'
@@ -31,7 +31,7 @@ void main() {
     if (skip != false) return;
     // A game folder of links to the live overlays and a pointer to the mod.
     modded = Directory.systemTemp.createTempSync('ui_present_game');
-    for (final name in [episode, 's2']) {
+    for (final name in [episode, 'ep203', 's2']) {
       Link('${modded.path}/$name').createSync('$game/$name');
     }
     File('${modded.path}/ui.yml').writeAsStringSync('path: $repo/mods/ui\n');

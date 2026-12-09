@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 final _ep102 =
     Platform.environment['MCSM_EP102_SLICE'] ??
-    convertedSlice('ep102', season: 's1');
+    convertedSlice('ep102_male', season: 's1');
 
 /// Footsteps2 against the exe (see formats/telltale/sound-runtime.md,
 /// "Footsteps (Footsteps2)"): the Magnus courtyard opening entered from the

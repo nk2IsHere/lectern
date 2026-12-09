@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 /// to its own main menu (the pause menu's Main Menu); any other run goes on
 /// into the slice's menu as before.
 void main() {
-  final slice = convertedSlice('ep101');
+  final slice = convertedSlice('ep101_male');
   final skip =
       (overlayGameFile(slice, 'manifest.json') != null) ||
           (overlayGameFile(slice, 'metadata.yml') != null)

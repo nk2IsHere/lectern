@@ -17,7 +17,7 @@ void main() {
   final oracle =
       Platform.environment['MCSM_LUA52F'] ?? mcsmPath('tools/lua52f');
   final ep101 =
-      Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101');
+      Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101_male');
   final manifest = overlayGameFile(ep101, 'manifest.json');
   final skip = !File('$oracle/lua52f').existsSync()
       ? 'no oracle at $oracle'

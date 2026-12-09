@@ -20,7 +20,7 @@ void main() {
   // port drew them through it as a pale sliver.
   final ep202 =
       Platform.environment['MCSM_S2_EP202_SLICE'] ??
-      convertedSlice('ep202', season: 's2');
+      convertedSlice('ep202_male', season: 's2');
   test(
     'the spire\'s 3D Alpha meshes draw their depth before their colour',
     () {

@@ -115,7 +115,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
-    for (final (name, season) in [('ep201', 2), ('ep101', 1)]) {
+    for (final (name, season) in [('ep201_male', 2), ('ep101_male', 1)]) {
       state.open('episode:$name');
       await tester.pump(const Duration(milliseconds: 400));
       final more = buildMenuPage(state, state.pages.last).settings!;
@@ -187,11 +187,13 @@ void main() {
     state.open('episodes');
     await tester.pump(const Duration(milliseconds: 400));
     final carousel = tester.state<UiCarouselState>(find.byType(UiCarousel));
-    final card = carousel.widget.page.cards.firstWhere((c) => c.id == 'ep201');
+    final card = carousel.widget.page.cards.firstWhere(
+      (c) => c.id == 'ep201_male',
+    );
     card.action!.onPressed!();
     await tester.pump(const Duration(milliseconds: 400));
     expect(started, isEmpty);
-    expect(state.pages.last, 'episode:ep201');
+    expect(state.pages.last, 'episode:ep201_male');
     expect(buildMenuPage(state, state.pages.last).settings!.focus, 'jesse');
     expect(tester.takeException(), isNull);
     // The episode select's timers end.
@@ -212,16 +214,19 @@ void main() {
       );
     }
 
-    overlay('ep101', 'adv_forest.scene', 'male');
+    overlay('ep101_male', 'adv_forest.scene', 'male');
     overlay('ep101_female', 'adv_forest.scene', 'female');
     overlay('adv_forestTreehouse', 'adv_forestTreehouse.scene', 'male');
     final list = readCatalog(root.path)[1]!;
-    expect([for (final e in list) e.name], ['ep101', 'adv_forestTreehouse']);
+    expect(
+      [for (final e in list) e.name],
+      ['ep101_male', 'adv_forestTreehouse'],
+    );
     final ep101 = list.first;
     expect(ep101.holds('female'), isTrue);
     expect(list.last.holds('female'), isFalse);
     final female = ep101.withJesse('female');
-    expect(female.name, 'ep101');
+    expect(female.name, 'ep101_male');
     expect(female.path, '${slashed(root.path)}/ep101_female');
     expect(female.withJesse('male').path, ep101.path);
     expect(ep101.plays('${slashed(root.path)}/ep101_female'), isTrue);
@@ -250,7 +255,7 @@ void main() {
       ),
     };
     final (state, started) = await pumpMenu(tester, seasons);
-    state.open('episode:ep201');
+    state.open('episode:ep201_male');
     await tester.pump(const Duration(milliseconds: 400));
     final rows = buildMenuPage(state, state.pages.last).settings!.shown!.rows;
     expect([for (final r in rows) r.id].take(4), [
@@ -262,7 +267,7 @@ void main() {
     // Continue's panel shows the playthrough's Jesse, Female 3. Without
     // Ep201's female overlay the playthrough's rows take no start, and the
     // focus starts on the new playthrough's row with the default Jesse.
-    final ep201 = catalog[2]!.firstWhere((e) => e.name == 'ep201');
+    final ep201 = catalog[2]!.firstWhere((e) => e.name == 'ep201_male');
     expect(
       showsImage(jessePortrait(2, ep201.holds('female') ? 3 : defaultJesse(2))),
       isTrue,

@@ -19,7 +19,7 @@ void main() {
   // and yellow planes over it.
   final ep204 =
       Platform.environment['MCSM_S2_EP204_SLICE'] ??
-      convertedSlice('ep204', season: 's2');
+      convertedSlice('ep204_male', season: 's2');
   test(
     "the cabin's nav camera leaves its excluded panes out of its view",
     () {

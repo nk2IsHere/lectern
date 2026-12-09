@@ -3,7 +3,12 @@ part of 'check.dart';
 extension _Reslice on EpisodeCheck {
   Future<void> _reslice() async {
     // --- slice ---
-    slice = opt('slice') ?? convertedSlice('ep$number', season: season);
+    slice =
+        opt('slice') ??
+        convertedSlice(
+          gameDeclarations().playableNamed('ep$number'),
+          season: season,
+        );
     if (opt('reslice') case final String root) {
       say('slicing $set into $root …');
       final sw = Stopwatch()..start();

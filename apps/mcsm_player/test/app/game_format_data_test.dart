@@ -27,10 +27,10 @@ void main() {
   final ready = live[1]?.isNotEmpty == true && live[2]?.isNotEmpty == true;
 
   const states = {
-    'ep201': (fit: OverlayFit.migrating, overlay: 'ep201'),
-    'ep202': (fit: OverlayFit.older, overlay: 'ep202'),
-    'ep203': (fit: OverlayFit.newer, overlay: 's2'),
-    'ep204': (fit: OverlayFit.foreign, overlay: 'ep204'),
+    'ep201_male': (fit: OverlayFit.migrating, overlay: 'ep201'),
+    'ep202_male': (fit: OverlayFit.older, overlay: 'ep202_male'),
+    'ep203_male': (fit: OverlayFit.newer, overlay: 's2'),
+    'ep204_male': (fit: OverlayFit.foreign, overlay: 'ep204_male'),
   };
 
   Map<int, List<CatalogEntry>> catalog() => {

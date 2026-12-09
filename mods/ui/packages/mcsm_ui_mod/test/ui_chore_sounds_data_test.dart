@@ -57,6 +57,6 @@ void main() {
   }, skip: skip);
 
   test('an S2 slice has no chore sounds', () {
-    expect(UiChoreSounds.of(convertedSlice('ep201')).sounds, isEmpty);
+    expect(UiChoreSounds.of(convertedSlice('ep201_male')).sounds, isEmpty);
   }, skip: skip);
 }

@@ -14,7 +14,7 @@ import 'support/fake_host.dart';
 /// The converted Ep101 slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final ep101Path =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 Map<String, FlowDoc>? _flows() {
   if (!sliceHasFolder(ep101Path, 'flows')) return null;

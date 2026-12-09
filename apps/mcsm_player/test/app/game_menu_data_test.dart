@@ -33,11 +33,11 @@ void main() {
   test('the catalog lists each season\'s episodes in order, then its '
       'scenes', () {
     final s1 = catalog[1]!.map((e) => e.name).toList();
-    expect(s1.first, 'ep101');
-    expect(s1.indexOf('ep102'), greaterThan(s1.indexOf('ep101')));
+    expect(s1.first, 'ep101_male');
+    expect(s1.indexOf('ep102_male'), greaterThan(s1.indexOf('ep101_male')));
     expect(s1.last, 'adv_forestTreehouse');
-    expect(catalog[2]!.first.name, 'ep201');
-    expect(episodeOf(catalog, 'Minecraft202')?.name, 'ep202');
+    expect(catalog[2]!.first.name, 'ep201_male');
+    expect(episodeOf(catalog, 'Minecraft202')?.name, 'ep202_male');
   }, skip: !ready);
 
   test(
@@ -192,10 +192,10 @@ void main() {
     await shot('menu_episodes');
     final carousel = tester.state<UiCarouselState>(find.byType(UiCarousel));
     final cards = [for (final c in carousel.widget.page.cards) c.id];
-    expect(cards.first, 'ep101');
-    expect(cards.indexOf('ep201'), cards.indexOf('ep108') + 1);
+    expect(cards.first, 'ep101_male');
+    expect(cards.indexOf('ep201_male'), cards.indexOf('ep108_male') + 1);
     expect(cards, isNot(contains('adv_forestTreehouse')));
-    expect(cards.last, 'ep205');
+    expect(cards.last, 'ep205_male');
     // The arrow buttons at the row's ends: the left one takes no click at
     // the first card, the right one moves the selection a card.
     final arrows = find.byType(UiStripArrow);
@@ -214,19 +214,19 @@ void main() {
     await key0(LogicalKeyboardKey.arrowLeft);
     // Right moves the selection along the cards and Enter goes up to the
     // card's button.
-    for (var i = 0; i < cards.indexOf('ep202'); i++) {
+    for (var i = 0; i < cards.indexOf('ep202_male'); i++) {
       await key0(LogicalKeyboardKey.arrowRight);
     }
-    expect(cards[carousel.index], 'ep202');
+    expect(cards[carousel.index], 'ep202_male');
     await shot('menu_episodes_ep202');
     await key0(LogicalKeyboardKey.enter);
     await key0(LogicalKeyboardKey.enter);
-    expect(started.single, startsWith('ep202 '));
+    expect(started.single, startsWith('ep202_male '));
     started.clear();
     // More Options: a Continue for each playthrough with a save of the
     // episode, then the first New Game, which asks first in a playthrough
     // with saves. Cancel has the focus.
-    state.open('episode:ep202');
+    state.open('episode:ep202_male');
     await tester.pump();
     await shot('menu_episode202');
     final continues = {
@@ -247,14 +247,20 @@ void main() {
       await key0(LogicalKeyboardKey.arrowDown);
       await key0(LogicalKeyboardKey.enter);
     }
-    final start = jsonDecode(started.single.substring(6)) as Map;
-    expect(started.single, startsWith('ep202 '));
+    final start =
+        jsonDecode(started.single.substring('ep202_male '.length)) as Map;
+    expect(started.single, startsWith('ep202_male '));
     expect(start['kind'], 'episode');
     expect(start['slot'], matches(RegExp(r'^saveslot\d+\.bundle$')));
     expect(start['choices'], 'save');
     await key0(LogicalKeyboardKey.escape);
     await key0(LogicalKeyboardKey.escape);
-    for (final p in ['episode:ep201', 'saves', 'settings:diagram', 'choices']) {
+    for (final p in [
+      'episode:ep201_male',
+      'saves',
+      'settings:diagram',
+      'choices',
+    ]) {
       state.open(p);
       await tester.pump();
       await shot('menu_${p.replaceAll(':', '_')}');
@@ -289,7 +295,7 @@ void main() {
     expect(state.pages.last, under);
     // More Options of S2's first episode picks Season One's playthrough to
     // import in a choice row whose value shows beside its label.
-    state.open('episode:ep201');
+    state.open('episode:ep201_male');
     await tester.pump(const Duration(milliseconds: 300));
     await shot('menu_episode_ep201_import');
     final more = buildMenuPage(state, state.pages.last).settings!;

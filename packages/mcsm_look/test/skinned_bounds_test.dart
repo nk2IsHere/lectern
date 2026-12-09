@@ -137,7 +137,7 @@ void main() {
     },
   );
 
-  final ep101 = convertedSlice('ep101');
+  final ep101 = convertedSlice('ep101_male');
   test('every skinned mesh of the ep101 rigs has bounds (weights sum to 1, one '
       'skin per mesh)', () {
     var meshes = 0;

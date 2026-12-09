@@ -13,7 +13,7 @@ import 'package:test/test.dart';
 void main() {
   final ep204 =
       Platform.environment['MCSM_S2_EP204_SLICE'] ??
-      convertedSlice('ep204', season: 's2');
+      convertedSlice('ep204_male', season: 's2');
   test(
     "the Admin's change of rig reads its brightness through "
     "material_fx_adminTransition's runtime name",

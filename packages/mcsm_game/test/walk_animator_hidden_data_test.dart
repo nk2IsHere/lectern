@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 final _slice =
     Platform.environment['MCSM_EP105_SLICE'] ??
-    convertedSlice('ep105', season: 's1');
+    convertedSlice('ep105_male', season: 's1');
 
 /// Playing: active (a hidden agent's layers stay registered, stopped).
 bool _plays(GameSession g, String chore) => g.runtime.engine.playing.any(

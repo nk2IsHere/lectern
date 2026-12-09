@@ -22,7 +22,11 @@ void main() {
   GameSession session(String episode, String season) {
     final modded = Directory.systemTemp.createTempSync('ui_menu_escape');
     addTearDown(() => modded.deleteSync(recursive: true));
-    for (final name in [episode, season]) {
+    for (final name in {
+      episode,
+      ?gameDeclarations().overlayOf(episode)?.slice.name,
+      season,
+    }) {
       Link('${modded.path}/$name').createSync('$game/$name');
     }
     File('${modded.path}/ui.yml').writeAsStringSync('path: $repo/mods/ui\n');
@@ -69,7 +73,7 @@ void main() {
       : null;
 
   test("Escape goes back one page of S1's pause menu", () {
-    final g = session('ep101', 's1');
+    final g = session('ep101_male', 's1');
     expect(page(g), '');
     escape(g, 120);
     expect(page(g), 'ui_menuPause');
@@ -87,10 +91,10 @@ void main() {
     expect(page(g), 'ui_menuPause');
     escape(g, 120);
     expect(page(g), '');
-  }, skip: skipOf('ep101'));
+  }, skip: skipOf('ep101_male'));
 
   test("Escape goes back one page of S2's pause menu", () {
-    final g = session('ep201', 's2');
+    final g = session('ep201_male', 's2');
     expect(page(g), '');
     escape(g, 120);
     expect(page(g), 'ui_menuPause');
@@ -108,7 +112,7 @@ void main() {
     expect(page(g), 'ui_menuPause');
     escape(g, 120);
     expect(page(g), '');
-  }, skip: skipOf('ep201'));
+  }, skip: skipOf('ep201_male'));
 }
 
 void ticks(GameSession g, int frames) {

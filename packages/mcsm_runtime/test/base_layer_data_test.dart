@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// Every animation-valued WalkAnimator base layer in Ep101 (the animals'
 /// and monsters' idles and faces: pigs, chickens, chicks, sheep, squids,

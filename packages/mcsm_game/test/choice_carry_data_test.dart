@@ -10,10 +10,10 @@ import 'package:test/test.dart';
 
 final _ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 final _ep102 =
     Platform.environment['MCSM_EP102_SLICE'] ??
-    convertedSlice('ep102', season: 's1');
+    convertedSlice('ep102_male', season: 's1');
 
 /// The Ep101 → Ep102 choice hand-over (docs/formats/engine-api.md "Event
 /// logs"): the save slot's event log is recorded during play and kept in

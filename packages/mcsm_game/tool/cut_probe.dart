@@ -53,7 +53,7 @@ Future<void> main(List<String> args) async {
       (double.parse(w.split(':')[0]), double.parse(w.split(':')[1])),
   ];
   final until = windows.map((w) => w.$2).reduce((a, b) => a > b ? a : b);
-  final slice = _opt(args, 'slice') ?? convertedSlice('ep102');
+  final slice = _opt(args, 'slice') ?? convertedSlice('ep102_male');
   GameSession open() {
     late final GameSession g;
     g = GameSession(

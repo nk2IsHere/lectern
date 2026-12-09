@@ -22,7 +22,7 @@ import 'package:test/test.dart';
 void main() {
   final slice =
       Platform.environment['MCSM_S2_ENL_SLICE'] ??
-      convertedSlice('ep201', season: 's2');
+      convertedSlice('ep201_male', season: 's2');
   final oracle =
       jsonDecode(
             File('test/fixtures/s2_enlighten_oracle.json').readAsStringSync(),

@@ -13,7 +13,7 @@ import 'package:mcsm_player/src/app/debug/saves.dart';
 
 final _slice =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    convertedSlice('ep101', season: 's1');
+    convertedSlice('ep101_male', season: 's1');
 
 /// A run continued from a checkpoint on disk, saved
 /// mid-way (its route to that moment), loads back from its store snapshot
