@@ -19,7 +19,7 @@ import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 /// the material is hidden, and `mu.`, `mv.`, `su.` and `sv.<texture>` hold
 /// its moves and scales. A value that no chore has set is not written.
 final class UiLegacyMaterials {
-  UiLegacyMaterials._(this._textures, this._keys)
+  UiLegacyMaterials._(this._textures, this._keys, {this.overrides = false})
     // alloc: an agent's kept values, made when its mesh is first read
     : _values = Float64List(_textures.length * 4),
       // alloc: an agent's kept textures, made when its mesh is first read
@@ -51,7 +51,9 @@ final class UiLegacyMaterials {
       }
     }
     // alloc: an agent's materials, made when its mesh is first read
-    return textures.isEmpty ? null : UiLegacyMaterials._(textures, keys);
+    return textures.isEmpty
+        ? null
+        : UiLegacyMaterials._(textures, keys, overrides: true);
   }
 
   /// The moves and scales of the diffuse textures of the S2 mesh [stem]
@@ -98,6 +100,10 @@ final class UiLegacyMaterials {
     'Scale V',
   ];
 
+  /// Whether shader overrides swap the textures, as S1's do; S2's agent
+  /// binding reads them with its materials' runtime textures.
+  final bool overrides;
+
   final List<String> _textures;
   final List<int> _keys;
   final Float64List _values;
@@ -113,14 +119,21 @@ final class UiLegacyMaterials {
     String item,
   ) {
     final props = s.propsOf(agent);
+    final o = overrides ? s.textureOverridesOf(agent) : null;
     for (var i = 0; i < _textures.length; i++) {
       final k = 6 * i;
-      // A material shown again without a swapped texture draws its own.
+      // A material shown again without a swapped texture draws its own. A
+      // shader override draws where no key swaps the texture, as in the
+      // renderer's agent textures: S1's crafting confirm prompt shows the
+      // recipe's item with ShaderOverrideTexture [LOCAL S1 Crafting.lua
+      // UpdateCraftableItem].
       final t = props.get(_keys[k + 1])?.value == false
           ? ''
           : switch (props.get(_keys[k])?.value) {
               {'file': final String f} => _stemOf(i, f),
               final String f when f.isNotEmpty => _stemOf(i, f),
+              _ when o != null && o.hidden(_textures[i]) => '',
+              _ when o != null => _overrideOf(o, i),
               _ => _swapped[i] == null ? null : _textures[i],
             };
       if (t != null && t != _swapped[i]) {
@@ -163,6 +176,17 @@ final class UiLegacyMaterials {
       }.toList();
     }
     return const [];
+  }
+
+  /// The texture that the shader overrides [o] give material [i], its own
+  /// while none does, or null while none did.
+  String? _overrideOf(TextureOverrides o, int i) {
+    final own = _textures[i];
+    final to = o.textureFor(own);
+    if (identical(to, own) || to.toLowerCase() == own.toLowerCase()) {
+      return _swapped[i] == null ? null : own;
+    }
+    return to;
   }
 
   /// The stem of the texture file [f] that material [i] is swapped to,

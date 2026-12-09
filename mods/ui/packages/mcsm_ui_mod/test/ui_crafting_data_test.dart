@@ -11,7 +11,8 @@ import 'package:test/test.dart';
 /// S1's crafting cursor carries the held item's picture: Crafting.lua sets
 /// it with the cursor's material key "ui_crafting_cursor - Texture" [LOCAL
 /// S1 Crafting.lua SetCursorFromItem], the texture of the cursor's own
-/// mesh, and the screen draws the texture that the item's key gives. S2's
+/// mesh, and the screen draws the texture that the item's key gives. S1's
+/// confirm prompt shows the recipe's item through a shader override. S2's
 /// recipe page shows each item of a recipe on its holder's own material,
 /// nine materials of one texture [LOCAL S2 Crafting.lua
 /// Crafting_SetRecipeIndex].
@@ -72,6 +73,27 @@ void main() {
       tick();
       expect(key(), item.replaceAll('.d3dtx', ''));
     }
+  }, skip: skip);
+
+  test("the confirm prompt's icon is the recipe's item", () {
+    final (g, tick) = start('ep101_male');
+    // Crafting.lua puts the item on the icon with a shader override
+    // [LOCAL S1 Crafting.lua UpdateCraftableItem].
+    g.lua.sm.doString('''
+      local confirm = AgentFind("ui_crafting_promptConfirm")
+      AgentHide(confirm, false)
+      ShaderOverrideTexture(confirm, "ui_crafting_promptIcon",
+        "ui_icon_swordStone.d3dtx")
+    ''');
+    tick();
+    expect(
+      g.prismUi!.model.get(
+        'crafting',
+        'ui_crafting_promptConfirm',
+        'tex.ui_crafting_promptIcon',
+      ),
+      'ui_icon_swordStone',
+    );
   }, skip: skip);
 
   test("the recipe page's holders draw each its own item", () {
