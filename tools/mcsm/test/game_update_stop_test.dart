@@ -51,9 +51,13 @@ void main() {
   test('a slice staged by a stop is taken by the next update', () async {
     final t = StandIn('${tmp.path}/taken');
     expect(await t.stopAt('stage-end ep103_male'), isTrue);
+    // A slice that its take put in place before the stop keeps its mark, and
+    // the next update deletes it, as no make takes it.
     final staged = [
       for (final e in ['ep102_male', 'ep103_male'])
-        if (File('${t.staging}/s1/slices/$e.made.ok').existsSync()) e,
+        if (File('${t.staging}/s1/slices/$e.made.ok').existsSync() &&
+            !File('${t.game}/$e/manifest.json').existsSync())
+          e,
     ];
     expect(staged, contains('ep103_male'));
     final before = t.lines().length;
