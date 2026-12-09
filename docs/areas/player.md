@@ -1286,8 +1286,8 @@ hidden cursor keeps its offset from the pointer and a visible one goes under it.
 pointer, such as the pause menu, puts the game's cursor under that pointer whatever the warps and the game's hidden flag
 (`cursorUnderPointer`). A hidden cursor keeps its place when the pointer comes back into the render area only while the
 game re-centres it every frame (`keepsCursorOnReentry`). A cursor that the game hides and leaves alone, as in S1's
-cutscenes, goes under the pointer, as the exe's GetCursorPos reads it. The Linux runner's warps do nothing under
-Wayland, which lets no client move the pointer, and work under X11. The window has focus while the app is
+cutscenes, goes under the pointer, as the exe's GetCursorPos reads it. The Linux runner's warps work under X11 and do
+nothing under Wayland, which lets no client move the pointer. The window has focus while the app is
 resumed and its window is the key window (`WindowFocus`): on macOS a panel of another process (Spotlight, a screenshot's
 overlay) takes the key window while the app stays active and the runner reports it on `mcsm/window`. The cursor follows
 the pointer's travel since the game's last read in whole device pixels, the remainder carried, as the exe's GetCursorPos
@@ -1309,11 +1309,13 @@ Mouse-look on Linux under Wayland takes the same hold and the same cursor arithm
 `mcsm/cursor` with the addresses of GDK's `wl_display` and of the toplevel's `wl_surface`, asked at the start of play
 and at each change of the window's size. `WaylandMouseLookHost` (`prismarine_loop`) locks the pointer on that surface
 with `zwp_pointer_constraints_v1` and sums the motion of `zwp_relative_pointer_v1`, both through libwayland-client on
-an event queue of its own that the UI isolate dispatches at each read. The lock is active while the pointer is over the
-window and the window has focus. The pointer stays where it was and shows again there when the hold lets go. The hold
-lets go in the same cases as on macOS, among them the pause menu, a choice that shows the cursor and the loss of focus.
-The game's warps re-centre the pointer every frame on Windows and under X11 or Xwayland, where the runner answers null.
-Unattended runs keep the warps on every platform.
+an event queue of its own that the UI isolate dispatches at each read. The compositor activates the lock while the
+pointer is over the window and the window has the keyboard focus. The pointer stays where it was and shows again there
+when the hold lets go. The hold lets go in the same cases as on macOS, among them the pause menu, a choice that shows
+the cursor and the focus moving to another window. GNOME Shell's overview takes the keyboard focus but leaves the
+window active: the player keeps its hold while Mutter suspends the lock as long as the overview shows and activates
+it again when it closes. The game's warps re-centre the pointer every frame on Windows and under X11 or Xwayland,
+where the runner answers null. Unattended runs keep the warps on every platform.
 
 ### Pads
 
@@ -1396,6 +1398,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
   `s2-controls-before-after.png` show the game's diagram over the row and its panel before and scaled under the row
   after, `s1-controls-sizes.png` and `s2-controls-sizes.png` the page at 100 % and 125 % in small and large windows,
   `ws2/` the real-input runs' frames and routes and `ws/scripts/` the workstation's scripts (`play.sh`, `drive.py`).
+- `pointerlock/`: mouse look on the Linux workstation in a headless GNOME Shell 50 on the RTX 4060 Ti, with the input
+  of Mutter's remote desktop (`scripts/`: `look.sh` runs a player in the Shell, `drive.py` sends the input, `wl.py`,
+  `reads.py` and `summary.py` read the Wayland messages, the route and the trace). `s2-turn-before-after.png` shows
+  Ep201's free walk in Beacon Town under the same relative motion with the build before the fix and with the fix,
+  `s2-full-sheet1.png`, `s2-full-sheet2.png`, `s2-win-sheet.png` and `s1-full-sheet.png` the turns, the pause menu,
+  the resume and the focus in Beacon Town and in Ep101's treehouse. `runs/<run>-summary.txt` lists each run's lock,
+  focus and relative motion in the Wayland messages and the game's reads per turn.
 - `mousesens/`: Settings, Controls with Mouse Sensitivity at 100 % and 200 % and the Audio tab's sliders beside it, in
   both looks at 1920 by 1080 (`shots/`, `mouse_sensitivity_data_test.dart`) and unattended Ep201 runs on the Mac at
   50 %, 100 % and 200 % (`ep201.tar.gz` with its scripts, `reticle_50_100_200.png`, `reticle_later.png`). A move of 200
@@ -1406,8 +1415,8 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 - Mouse Sensitivity (`$MCSM_DATA/evidence/mousesens/`): checked in unit tests of the held pointer's cursor and the warps'
   travel, in the Controls tab of both looks and in unattended Ep201 runs on the Mac, which take the warps. Not checked:
-  a real mouse on the Mac's held pointer, Windows, Linux under X11 and Wayland's pointer lock, S1's free walk and a
-  camera that pans while the reticle is in the screen's gutter.
+  a real mouse on the Mac's held pointer, Windows, Linux at other settings than 100 %, S1's free walk and a camera
+  that pans while the reticle is in the screen's gutter.
 - The player's rows in the settings in play (`$MCSM_DATA/evidence/playrows/`, `menu_player_rows_test.dart`,
   `declarations_test.dart`): checked in widget tests of the focus order, the keys, the pointer map and the rows' places
   at device pixel ratios of 1.25 and 1.5, and on the Linux workstation in a headless GNOME Shell. There Ep201 and Ep101
@@ -1435,8 +1444,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
   settings pages below Settings, the Exit Game popup, the popup of unsaved settings, a real pad's B and Start, and
   Escape pressed while a page changes, which the module ignores.
 - The game's cursor under the platform's pointer (`$MCSM_DATA/evidence/pausepointer/`): checked on the Mac with
-  unattended runs that play as a focused window. Not checked: a real Linux window under Wayland with a real mouse and
-  its fractional scale, Windows, a pause menu opened from S2's mouse-look and S2's pause menu.
+  unattended runs that play as a focused window. On the Linux workstation under Wayland a click on S2's Resume Game in
+  a pause menu opened from mouse-look resumed the game (`$MCSM_DATA/evidence/pointerlock/`). Not checked: a real mouse
+  on Linux, a fractional display scale there and Windows.
 - The pause menu's settings in play (`$MCSM_DATA/evidence/pausesettings/`): checked on the Mac with `MCSM_PLAY_PRESS`
   at 1920 by 1048 and 1512 by 982 points at a pixel ratio of 2, and with the player's own pixel maths forced to 1.25,
   in S1's and S2's Audio pages, Gameplay, Graphics, Advanced Display and Crowd Play. The sliders show the prefs in both
@@ -1446,12 +1456,20 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The episode select's card clicks: the first click on a card selects it on the Mac, with every episode converted and
   with only Ep101 and Ep201. Not checked: the owner's case on Windows, where the first click showed Ep101's card, and a
   click while a conversion runs.
-- Mouse-look on Linux under Wayland (`mouse_look_wayland_test.dart` and `wayland_lock_wire_test.dart` of
-  `prismarine_loop`): the host's hold and let-go with a fake wire and the protocol tables are checked on the Mac. Not
-  checked: the binds, the lock and its release against mutter on the workstation, the camera of S2's free walk turning
-  without end in Windowed, Borderless and Fullscreen with a real mouse, the pointer free in the pause menu and on the
-  desktop after Alt+Tab, X11 and Xwayland with the warps and a mouse unplugged while held. On macOS the hold is checked
-  by the owner's runs in Windowed only and on Windows the warps are not checked with a mouse in any mode.
+- Mouse-look on Linux under Wayland (`$MCSM_DATA/evidence/pointerlock/`, `mouse_look_wayland_test.dart` and
+  `wayland_lock_wire_test.dart` of `prismarine_loop`): checked on the workstation in a headless GNOME Shell 50 with
+  the input of Mutter's remote desktop, in Ep201's free walk in Beacon Town in Fullscreen and in a 1280 by 720 window
+  and in Ep101's treehouse in Fullscreen. Every turn of relative motion reached the game whole, 6,000 px in one run
+  against the screen's 1,920, while the pointer stayed where the lock took it. The lock let go on the pause menu and on
+  the focus moving to another window. In the pause menu the pointer moved and clicked Resume Game. The hold took the
+  lock again on the resume and on the focus coming back. The build before the fix read the first turn up to the screen's edge and
+  nothing after it. On X11, in a rootful Xwayland of the same Shell, the runner answered null and the build with the
+  fix took the same warps and reads as the build before it, each turn of 1,200 px reaching the game as 280 to 500 px
+  of a 1280 by 720 window in both. Not checked: a real mouse on real hardware, an X11 session without Xwayland, the
+  loss of the turns under Xwayland's warps, KDE's KWin and the wlroots compositors such as Sway and Hyprland, the
+  Vulkan swapchain's Wayland subsurface (the headless Shell presents through the copy path), a fractional display
+  scale, Borderless, the resume in a window, Alt+Tab and a mouse unplugged while held. On macOS the hold is checked by
+  the owner's runs in Windowed only and on Windows the warps are not checked with a mouse in any mode.
 - The main menu while a conversion runs (`$MCSM_DATA/evidence/menu-converting/`): `menu_converting_data_test` loads the
   kit from clones of S1's season and Ep101 with no pointer to the UI mod and draws the brightness calibration with S1's
   title, the main page, Settings and Settings, Game with a conversion that runs and one that paused, at 1920 by 1080 in
