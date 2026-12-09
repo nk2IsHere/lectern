@@ -730,6 +730,9 @@ season's install of the same places without the options and without the checks.
 
 ## Open items
 
+- `startOverlay` writes an episode's `metadata.yml` before `mergeEpisode` runs, so a merge that fails leaves an episode
+  folder without its `manifest.json`, and the update's last `cookSeason` then stops on the null check in `cookAgents`
+  where it should name the episode. Found from the stand-in's Linux failure (2026-12-09); no run has gone through it.
 - The stages beside the first episodes (`game update --stage`): the order, the bound on the stagings, a stop at each
   boundary of the steps (the stand-in tests) and a quit and a kill of a real run on the workstation, its folder the same
   as 0.3.0's at every path, are checked. Two A/B pairs on the Mac's SSD gave Ep101 within the load's noise and Ep201,
