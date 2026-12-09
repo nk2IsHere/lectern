@@ -163,8 +163,12 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   joints and caster box this frame's. It marks the role bytes that hold last frame's (`FrameSlots.markSteady`): the
   depth roles' values, joint blocks not written this frame, a still agent's object blocks and a kept set's
   MaterialParams that its lighting and the shadow pass's compare-and-set writes left alone (`_SteadyParams`). The plan
-  writer sends those by id without hashing them. A skinned set's JointInfo bytes reach the plan only for a draw that
-  binds the block; skin once reads them from the frame's joint map (`_jointRoles`).
+  writer sends those by id without hashing them. An agent palette's JointInfo blocks hold the palette's joints only,
+  and skin once packs those into its joint table from the frame's joint map (`_jointRoles`). A draw that binds the
+  block itself gets a kept copy at the skinned body's 192 joints, made again only when the joints change
+  (`_paddedJoints`). The joint products are unrolled in Matrix4's order and rounding (`_TtJointMath`).
+- Packed poses are read by slot: each joint poser keeps a table of the skeleton's joints' slots per pose layout
+  (`JointPoser._slotsOf`), with no lookup of a joint's name per joint of a chain.
 
 ### Loads off the frame
 
