@@ -188,7 +188,7 @@ if [ -z "\$name" ]; then
   ${firstFails ? 'if [ "\$season" = s1 ]; then echo "end s1" >> \$log; exit 1; fi' : ''}
   mkdir -p \$game; cp -Rp \$t/\$season \$game/
   [ "\$season" = s1 ] && first=ep101_male || first=ep201_male
-  mkdir -p \$game/\$first; cp -Rp \$t/\$first/ \$game/\$first/
+  cp -Rp \$t/\$first \$game/
 else
   staged \$name || stage \$name
   put \$name
