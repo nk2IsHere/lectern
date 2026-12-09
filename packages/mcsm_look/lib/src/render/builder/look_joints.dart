@@ -109,11 +109,11 @@ extension _TtJoints on LookPasses {
 /// and the rig's inverse binds.
 abstract final class _TtJointMath {
   static final _wp = Float32List(16);
-  static final _joint = Float32List(16);
 
-  /// Writes [joints] joints into [out], 16 floats each: `w · posed · bind`
-  /// as two Matrix4 products, each rounded to floats as Matrix4's storage
-  /// keeps them, then row 2 and column 2 negated (MirroredCamera.mirrored).
+  /// Writes [joints] joints into [out], 16 floats each. Each is `w · posed ·
+  /// bind` as two Matrix4 products, each rounded to floats as Matrix4's
+  /// storage keeps them, then row 2 and column 2 negated
+  /// (MirroredCamera.mirrored).
   /// A missing row is the identity, as is a missing bind.
   static void write(
     Float32List out,
@@ -122,41 +122,87 @@ abstract final class _TtJointMath {
     Float32List? rows,
     List<Matrix4>? inverseBinds,
   ) {
-    final wp = _wp, j = _joint;
+    // The world's entries in locals once, wRC at row R and column C.
+    final w00 = w[0], w10 = w[1], w20 = w[2], w30 = w[3];
+    final w01 = w[4], w11 = w[5], w21 = w[6], w31 = w[7];
+    final w02 = w[8], w12 = w[9], w22 = w[10], w32 = w[11];
+    final w03 = w[12], w13 = w[13], w23 = w[14], w33 = w[15];
+    final wp = _wp;
     final binds = inverseBinds?.length ?? 0;
     for (var k = 0; k < joints; k++) {
-      // w · posed: posed's rows 0–2 from the row block, row 3 (0, 0, 0, 1).
-      for (var c = 0; c < 4; c++) {
-        final double p0, p1, p2;
-        if (rows == null) {
-          p0 = c == 0 ? 1.0 : 0.0;
-          p1 = c == 1 ? 1.0 : 0.0;
-          p2 = c == 2 ? 1.0 : 0.0;
-        } else {
-          p0 = rows[k * 12 + c];
-          p1 = rows[k * 12 + 4 + c];
-          p2 = rows[k * 12 + 8 + c];
-        }
-        final p3 = c == 3 ? 1.0 : 0.0;
-        for (var r = 0; r < 4; r++) {
-          wp[c * 4 + r] =
-              w[r] * p0 + w[4 + r] * p1 + w[8 + r] * p2 + w[12 + r] * p3;
-        }
+      // The first three rows of posed, pRC at row R and column C. Its last
+      // row is (0, 0, 0, 1).
+      double p00 = 1.0,
+          p01 = 0.0,
+          p02 = 0.0,
+          p03 = 0.0,
+          p10 = 0.0,
+          p11 = 1.0,
+          p12 = 0.0,
+          p13 = 0.0,
+          p20 = 0.0,
+          p21 = 0.0,
+          p22 = 1.0,
+          p23 = 0.0;
+      if (rows != null) {
+        final o = k * 12;
+        p00 = rows[o + 0];
+        p01 = rows[o + 1];
+        p02 = rows[o + 2];
+        p03 = rows[o + 3];
+        p10 = rows[o + 4];
+        p11 = rows[o + 5];
+        p12 = rows[o + 6];
+        p13 = rows[o + 7];
+        p20 = rows[o + 8];
+        p21 = rows[o + 9];
+        p22 = rows[o + 10];
+        p23 = rows[o + 11];
       }
+      // w · posed, rounded to floats as Matrix4's storage keeps it.
+      wp[0] = w00 * p00 + w01 * p10 + w02 * p20 + w03 * 0.0;
+      wp[1] = w10 * p00 + w11 * p10 + w12 * p20 + w13 * 0.0;
+      wp[2] = w20 * p00 + w21 * p10 + w22 * p20 + w23 * 0.0;
+      wp[3] = w30 * p00 + w31 * p10 + w32 * p20 + w33 * 0.0;
+      wp[4] = w00 * p01 + w01 * p11 + w02 * p21 + w03 * 0.0;
+      wp[5] = w10 * p01 + w11 * p11 + w12 * p21 + w13 * 0.0;
+      wp[6] = w20 * p01 + w21 * p11 + w22 * p21 + w23 * 0.0;
+      wp[7] = w30 * p01 + w31 * p11 + w32 * p21 + w33 * 0.0;
+      wp[8] = w00 * p02 + w01 * p12 + w02 * p22 + w03 * 0.0;
+      wp[9] = w10 * p02 + w11 * p12 + w12 * p22 + w13 * 0.0;
+      wp[10] = w20 * p02 + w21 * p12 + w22 * p22 + w23 * 0.0;
+      wp[11] = w30 * p02 + w31 * p12 + w32 * p22 + w33 * 0.0;
+      wp[12] = w00 * p03 + w01 * p13 + w02 * p23 + w03 * 1.0;
+      wp[13] = w10 * p03 + w11 * p13 + w12 * p23 + w13 * 1.0;
+      wp[14] = w20 * p03 + w21 * p13 + w22 * p23 + w23 * 1.0;
+      wp[15] = w30 * p03 + w31 * p13 + w32 * p23 + w33 * 1.0;
+      final q00 = wp[0], q10 = wp[1], q20 = wp[2], q30 = wp[3];
+      final q01 = wp[4], q11 = wp[5], q21 = wp[6], q31 = wp[7];
+      final q02 = wp[8], q12 = wp[9], q22 = wp[10], q32 = wp[11];
+      final q03 = wp[12], q13 = wp[13], q23 = wp[14], q33 = wp[15];
       final b = k < binds ? inverseBinds![k].storage : _identity;
-      for (var c = 0; c < 4; c++) {
-        final n0 = b[c * 4], n1 = b[c * 4 + 1];
-        final n2 = b[c * 4 + 2], n3 = b[c * 4 + 3];
-        for (var r = 0; r < 4; r++) {
-          j[c * 4 + r] =
-              wp[r] * n0 + wp[4 + r] * n1 + wp[8 + r] * n2 + wp[12 + r] * n3;
-        }
-      }
       final o = k * 16;
-      for (var i = 0; i < 16; i++) {
-        final r = i & 3, c = i >> 2;
-        out[o + i] = (r == 2) != (c == 2) ? -1.0 * j[i] : j[i];
-      }
+      // Times the bind, then row 2 and column 2 negated.
+      final b00 = b[0], b10 = b[1], b20 = b[2], b30 = b[3];
+      out[o + 0] = q00 * b00 + q01 * b10 + q02 * b20 + q03 * b30;
+      out[o + 1] = q10 * b00 + q11 * b10 + q12 * b20 + q13 * b30;
+      out[o + 2] = -1.0 * (q20 * b00 + q21 * b10 + q22 * b20 + q23 * b30);
+      out[o + 3] = q30 * b00 + q31 * b10 + q32 * b20 + q33 * b30;
+      final b01 = b[4], b11 = b[5], b21 = b[6], b31 = b[7];
+      out[o + 4] = q00 * b01 + q01 * b11 + q02 * b21 + q03 * b31;
+      out[o + 5] = q10 * b01 + q11 * b11 + q12 * b21 + q13 * b31;
+      out[o + 6] = -1.0 * (q20 * b01 + q21 * b11 + q22 * b21 + q23 * b31);
+      out[o + 7] = q30 * b01 + q31 * b11 + q32 * b21 + q33 * b31;
+      final b02 = b[8], b12 = b[9], b22 = b[10], b32 = b[11];
+      out[o + 8] = -1.0 * (q00 * b02 + q01 * b12 + q02 * b22 + q03 * b32);
+      out[o + 9] = -1.0 * (q10 * b02 + q11 * b12 + q12 * b22 + q13 * b32);
+      out[o + 10] = q20 * b02 + q21 * b12 + q22 * b22 + q23 * b32;
+      out[o + 11] = -1.0 * (q30 * b02 + q31 * b12 + q32 * b22 + q33 * b32);
+      final b03 = b[12], b13 = b[13], b23 = b[14], b33 = b[15];
+      out[o + 12] = q00 * b03 + q01 * b13 + q02 * b23 + q03 * b33;
+      out[o + 13] = q10 * b03 + q11 * b13 + q12 * b23 + q13 * b33;
+      out[o + 14] = -1.0 * (q20 * b03 + q21 * b13 + q22 * b23 + q23 * b33);
+      out[o + 15] = q30 * b03 + q31 * b13 + q32 * b23 + q33 * b33;
     }
   }
 
