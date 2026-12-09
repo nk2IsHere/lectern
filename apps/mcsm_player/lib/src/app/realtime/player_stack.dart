@@ -34,7 +34,7 @@ extension _PlayerStack on _PlayerAppState {
             Positioned.fill(
               // The scene repaints every frame; its own layer keeps the rest
               // (the F1 panel) from repainting with it.
-              child: RepaintBoundary(
+              child: ShotBoundary(
                 key: _sceneKey,
                 child: Stack(
                   fit: StackFit.expand,
@@ -79,14 +79,17 @@ extension _PlayerStack on _PlayerAppState {
                                 (_) => _recordShot(),
                               );
                             }
-                            // A new frame for the review's history: not a repeat
-                            // (paced, held), nor while paused or reviewing.
+                            // A new frame for the review's history, not while
+                            // paused or reviewing: a new 3D picture, or a new
+                            // game frame over a held one, such as the pause
+                            // menu's, when the ring takes the UI's screens.
                             final keep =
                                 _history.enabled &&
-                                !paced &&
-                                s.presenting &&
                                 !widget.debug.paused &&
-                                !_reviewing;
+                                !_reviewing &&
+                                (!paced && s.presenting ||
+                                    _reviewShots.works &&
+                                        s.view.frame != _reviewShots.lastFrame);
                             final meta = keep
                                 ? HistoryMeta(
                                     frame: s.view.frame,
@@ -96,7 +99,13 @@ extension _PlayerStack on _PlayerAppState {
                                     render: _renderFacts(s),
                                   )
                                 : null;
-                            if (_history.painted(meta)) {
+                            if (meta != null &&
+                                _reviewShots.works &&
+                                !_history.frozen) {
+                              // The window's picture of this frame, once the
+                              // UI's screens are painted over it.
+                              _reviewShots.keep(meta);
+                            } else if (_history.painted(meta)) {
                               _history.add(s.renderer?.runner.presented, meta!);
                             }
                           },
@@ -205,6 +214,46 @@ extension _PlayerStack on _PlayerAppState {
     _frames.layer('shot', picture.toImageSync(w, h));
     picture.dispose();
     full.dispose();
+  }
+
+  /// Pauses the game and opens the review over the kept frames once the
+  /// frames shown before it are in the ring.
+  void _openReview({bool autoSave = false}) {
+    if (_reviewing || _reviewOpening) return;
+    if (!_keeps) return _noRecord('review');
+    if (!_history.enabled) {
+      widget.log?.call('review: no frames kept (--history=0?)');
+      return;
+    }
+    _reviewOpening = true;
+    _reviewWasPaused = widget.debug.paused;
+    _setPaused(true);
+    _letGo();
+    _reviewShots.settled().then((_) {
+      _reviewOpening = false;
+      if (!mounted) return;
+      if (_history.length == 0) {
+        widget.log?.call('review: no frames kept (--history=0?)');
+        if (!_reviewWasPaused) _setPaused(false);
+        return;
+      }
+      _history.frozen = true;
+      _osCursor.reviewing = true;
+      _panelSet(() {
+        _reviewing = true;
+        _reviewSaves = autoSave;
+        _reviewOpenedAt = widget.session.runtime.time;
+      });
+    });
+  }
+
+  void _closeReview() {
+    if (!_reviewing) return;
+    _history.frozen = false;
+    _osCursor.reviewing = false;
+    _panelSet(() => _reviewing = false);
+    if (!_reviewWasPaused) _setPaused(false);
+    _gameFocus.requestFocus();
   }
 
   Widget _gameArea(Session s, Widget scene) {

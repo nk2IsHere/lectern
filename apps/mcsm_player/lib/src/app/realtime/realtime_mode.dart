@@ -50,6 +50,7 @@ import '../debug/game_info.dart';
 import '../debug/issue_replay.dart';
 import '../debug/play_press_script.dart';
 import '../debug/profiling.dart' show closeProfiler;
+import '../debug/review_shots.dart';
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/scene_copy.dart';
 import '../debug/ui_key_script.dart';
@@ -440,6 +441,14 @@ class _PlayerAppState extends State<PlayerApp>
     copy: SceneCopy(),
   )..onFrameDone = _catcher?.frameDone;
 
+  /// The ring's frames as the window shows them, with the UI's screens.
+  late final _reviewShots = ReviewShots(
+    _history,
+    boundary: () => _sceneKey.currentContext?.findRenderObject(),
+    screen: _screen,
+    log: widget.log,
+  );
+
   /// `--catch=on`: what the macOS window shows, read each frame.
   WindowSurfaceReader? _windowReader;
 
@@ -451,7 +460,7 @@ class _PlayerAppState extends State<PlayerApp>
     (true, final d?) => GlitchCatcher('${d.path}/caught', log: widget.log),
     _ => null,
   };
-  bool _reviewing = false;
+  bool _reviewing = false, _reviewOpening = false;
   final _dev = _DeveloperMenu();
   bool _reviewSaves = false;
   bool _reviewWasPaused = false;
@@ -467,35 +476,6 @@ class _PlayerAppState extends State<PlayerApp>
   Future<void> _shotWritten = Future.value();
 
   late final _savePreviews = SavePreviewShots(log: widget.log);
-
-  /// Pauses the game and opens the review over the kept frames.
-  void _openReview({bool autoSave = false}) {
-    if (_reviewing) return;
-    if (!_keeps) return _noRecord('review');
-    if (!_history.enabled || _history.length == 0) {
-      widget.log?.call('review: no frames kept (--history=0?)');
-      return;
-    }
-    _reviewWasPaused = widget.debug.paused;
-    _setPaused(true);
-    _history.frozen = true;
-    _letGo();
-    _osCursor.reviewing = true;
-    setState(() {
-      _reviewing = true;
-      _reviewSaves = autoSave;
-      _reviewOpenedAt = widget.session.runtime.time;
-    });
-  }
-
-  void _closeReview() {
-    if (!_reviewing) return;
-    _history.frozen = false;
-    _osCursor.reviewing = false;
-    setState(() => _reviewing = false);
-    if (!_reviewWasPaused) _setPaused(false);
-    _gameFocus.requestFocus();
-  }
 
   @override
   void initState() {
@@ -920,6 +900,7 @@ class _PlayerAppState extends State<PlayerApp>
       UiActiveInput.bound.value = UiBoundInputs.none;
     }
     _savePreviews.dispose();
+    _reviewShots.close();
     _letGo();
     _osCursor.dispose();
     _watchdog?.cancel();
