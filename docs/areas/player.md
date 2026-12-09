@@ -1258,7 +1258,11 @@ next episode. The other tools write into the run's folder ([dumps](../formats/po
 - F6: the next 2 s or so of painted frames as the window shows them, cut to the game's screen (`<n>.shot.png`), with
   `frames.jsonl` (camera, lights, look objects, shadows) in `frames/<n>/`.
 - F7: the review of the last 3 s of shown frames (a GPU ring), to scrub, mark with point, arrow, pen or box, add a note
-  and save an issue with re-render commands.
+  and save an issue with re-render commands. Each frame is the window's picture cut to the game's screen at 640 by 360:
+  the 3D view with the overlay, the UI's screens, the cursor and the developer page, as a dump's screenshot holds them
+  (`debug/review_shots.dart`). Flutter rasterizes the picture after the frame and the ring receives it a frame or two
+  later, in the order of showing. The ring keeps a frame for each new 3D picture and, over a held picture such as the
+  pause menu's, for each new game frame. The review opens once the frames shown before the key are in the ring.
 - `--catch=on`: reads back every frame and the window's own surface and flags bright one-frame patches into
   `<run>/caught/`.
 - `--profile=<dir>`: per-frame sections, loads, gaps and loop lag ([perf](perf.md)).
@@ -1381,6 +1385,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
   the shipped scene (Ep101 A at 135, 536.5 to 556 and 1018 s, the treasure room at 34.3 s, Ep202 at 192.1 to 452 s). The
   struggle meter's pixels are within a pixel of the shipped frame's at 540 and 553 s.
 - `dev-pause/`, `menu-hints/`, `menu-shades/`: the Developer entry and page, the hint line and the shades.
+- `f7ui/`: the F7 review's saved frames with `--review-at=<t>:save` at subtitles, the first choice and the pause menu of
+  Ep101 and Ep201 on the Mac (`bin/reviews.sh`, `review/`, `sbs/final_six.png`) and at Ep101's choice and Ep201's
+  subtitles on the workstation's RTX (`rtx/`). `sbs/<case>_main_fix.png` holds main's frame beside the fix's: main's
+  frames have no UI and stop once the pause menu holds the picture. `stats.txt` holds the timing pairs.
 - `pausepointer/`: the pause menu's pointer over Ep101's opening cutscene on the Mac with `MCSM_PLAY_PRESS` (`run.sh`,
   `route.py`): before the fix the game's cursor stayed at (0, 0) under every move and the click picked nothing, after it
   the hover selects Settings and then Main Menu and the clicks pick Main Menu and its popup's OK.
@@ -1436,6 +1444,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
+  seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
+  live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its
+  frames.
 - Mouse Sensitivity (`$MCSM_DATA/evidence/mousesens/`): checked in unit tests of the held pointer's cursor and the warps'
   travel, in the Controls tab of both looks and in unattended Ep201 runs on the Mac, which take the warps. Not checked:
   a real mouse on the Mac's held pointer, Windows, Linux at other settings than 100 %, S1's free walk and a camera

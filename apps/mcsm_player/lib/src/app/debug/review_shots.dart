@@ -1,4 +1,4 @@
-// The review's frames as the window shows them: the 3D view with the
+// The review's frames as the window shows them, the 3D view with the
 // overlay, the UI's screens and the cursor over it.
 import 'dart:async';
 import 'dart:typed_data';

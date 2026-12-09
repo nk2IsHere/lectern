@@ -79,10 +79,11 @@ extension _PlayerStack on _PlayerAppState {
                                 (_) => _recordShot(),
                               );
                             }
-                            // A new frame for the review's history, not while
-                            // paused or reviewing: a new 3D picture, or a new
-                            // game frame over a held one, such as the pause
-                            // menu's, when the ring takes the UI's screens.
+                            // The review's history keeps a new 3D picture, or
+                            // a new game frame over a held picture such as the
+                            // pause menu's when the ring takes the UI's
+                            // screens. It keeps nothing while paused or
+                            // reviewing.
                             final keep =
                                 _history.enabled &&
                                 !widget.debug.paused &&

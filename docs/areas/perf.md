@@ -481,6 +481,17 @@ The GPU's own time stays at about 2–3 ms. On the Mac (M2 Pro at 120 Hz, 1920 �
   from 1,893 to 1,577 MB and the run folder from 0.8 MB a minute to none. The review's ring held about 316 MB of GPU
   memory. The frame times did not differ beyond the noise of the load (Rival Town's display ticks 8.4, 14.4 and 17.9 ms
   at p50, p90 and p99 against 8.4, 14.7 and 18.5). The GPU time of a frame is not measured in a release build.
+- The review's ring keeps the window's picture with the UI's screens ([player](player.md) "Debug tools"). The ring
+  stays at 640 × 360 in 8 bits a channel, about 316 MB. A picture in flight, at most 8 of them, holds about 0.9 MB until
+  the ring receives it at the start of the next frame. Each kept frame allocates the picture's handles in Flutter and its
+  texture's handle, beside the `HistoryMeta` that it allocated before. Pairs of release builds, main against the fix,
+  30 s at S1's first choice in Ep101 (112–142 s) and at S2's in Ep201 (92–122 s) with the subtitles and the choice on
+  screen (2026-12-09, `$MCSM_DATA/evidence/f7ui`, `bin/pair.sh` and `bin/stats.py`): on the Mac at a 1800 × 1037 point
+  window and loads 7 to 22, four rounds, the tick gaps were 8.3–8.5 ms at p50 and 9.3–13.3 ms at p90 on both sides and
+  the frames' build, raster and start after the vsync did not move beyond the noise. On the workstation's RTX at
+  3840 × 2160 and 60 Hz under a headless GNOME Shell, four rounds, the ticks were 16.7 ms at p50 on both sides and at
+  p90 in the rounds without a stretch of slow ticks. Such stretches came in both builds on both machines while other
+  players and the oracle ran beside them.
 - A run's record grows by its route alone, which the run now writes into its file and does not keep ([player](player.md)
   "Recordings and replays"). Pairs of release builds on the workstation's RTX under a headless GNOME Shell (2026-12-08,
   main 492f33fd against the fix, each pair side by side at loads 15 to 30, `$MCSM_DATA/evidence/leak`), the anonymous
