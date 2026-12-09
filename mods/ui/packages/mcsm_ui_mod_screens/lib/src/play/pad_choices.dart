@@ -47,16 +47,18 @@ List<bool> padChoicesShown(UiScreenContext c) => [
 ];
 
 /// The console layout's choices of [c], [shown] by button, at the mouse
-/// layout's places with their pad glyphs. [button] and [selected] are S2's
-/// button pictures, [over] the button picture's size over its box.
+/// layout's places of [placed]'s buttons ([shown] without it) with their pad
+/// glyphs. [button] and [selected] are S2's button pictures, [over] the
+/// button picture's size over its box.
 Iterable<Widget> padChoices(
   UiScreenContext c,
   List<bool> shown, {
+  List<bool>? placed,
   required UiSlice button,
   required UiSlice selected,
   required Size over,
 }) sync* {
-  final places = lookChoicesFor(shown);
+  final places = lookChoicesFor(placed ?? shown);
   final u = c.units;
   // S2 moves the dialog's parent up over the subtitles and down without a
   // timer [LOCAL S2 DialogChoices.lua SetParentPosition]. The console

@@ -63,14 +63,20 @@ final dialogPointerMap = lookPointerMap(
   _buttons,
   lookChoicesFor,
   moved: lookChoicesLevel,
+  set: _mouseSet,
 );
+
+/// The mouse and console layouts' choice sets, whose places a picked choice
+/// keeps.
+final _mouseSet = ChoiceSet(), _padSet = ChoiceSet();
 
 /// The widget of the screen `dialog`.
 Widget dialogScreen(UiScreenContext c) {
   final children = <Widget>[];
   final shown = [for (final b in _buttons) BoundAgent(c, b).shown];
-  final s1 = inLookPlaces(c) || lookChoicesLevel(shown);
-  final places = lookChoicesFor(shown);
+  final set = _mouseSet.of(c.screen, shown);
+  final s1 = inLookPlaces(c) || lookChoicesLevel(set);
+  final places = lookChoicesFor(set);
   for (var i = 0; i < _buttons.length; i++) {
     final b = BoundAgent(c, _buttons[i]);
     if (!b.shown) continue;
@@ -104,11 +110,13 @@ Widget dialogScreen(UiScreenContext c) {
       );
   }
   final pads = padChoicesShown(c);
+  final padSet = _padSet.of(c.screen, pads);
   if (pads.contains(true)) {
     children.addAll(
       padChoices(
         c,
         pads,
+        placed: padSet,
         button: DialogPieces.button,
         selected: DialogPieces.buttonSelected,
         over: DialogPieces.buttonOverBox,

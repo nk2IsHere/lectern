@@ -251,6 +251,62 @@ void main() {
     expect(glyphs(), unorderedEquals(['pad_ps_circle', 'pad_ps_square']));
   });
 
+  testWidgets('a picked choice of two keeps its place while the other '
+      'fades out', (tester) async {
+    // Two choices on buttons 2 and 3, as both games map them; picking the
+    // first fades button 3 out and holds button 2 for its press [LOCAL S1
+    // and S2 ui_dialog_mouseUnpress.chore, ui_dialog_mousePress.chore].
+    for (final (season, prefix, texts) in [
+      ('s1', 'ui_dialog_mouse', ['Come on!', 'Stay here!']),
+      ('', 'ui_dialog_mouse', ['Run!', 'Stay close.']),
+      ('s1', 'ui_dialog_controller', ['Go!', 'Wait.']),
+    ]) {
+      final model = UiModel()..open('dialog');
+      if (season.isNotEmpty) model.set('dialog', 'scene', 'season', season);
+      for (final (i, text) in [(2, texts[0]), (3, texts[1])]) {
+        // S2's show chore leaves two choices on two rows.
+        final x = i == 2 ? 2.53 : -2.5, y = i == 2 ? -2.46 : -3.25;
+        _item(model, 'dialog', '$prefix$i', {
+          'visible': true,
+          'alpha': 1,
+          'x': x,
+          'y': y,
+          'bx': x,
+          'by': y,
+          'w': 4.7,
+          'h': 0.7,
+          'color': 0xFFDFDFDF,
+          'text': text,
+        });
+      }
+      final ui = UiReplica()..apply(model.takeDelta()!);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xFF000000),
+          builder: (_, _) =>
+              UiActiveInputScope(child: _layer(ui, UiKit.empty())),
+        ),
+      );
+      final before = tester.getCenter(_uiText(texts[0]));
+      // Side by side in the lower row.
+      final other = tester.getCenter(_uiText(texts[1]));
+      expect(before.dy, closeTo(other.dy, 1), reason: '$season $prefix');
+      expect(before.dx, greaterThan(other.dx), reason: '$season $prefix');
+      model.set('dialog', '${prefix}3', 'alpha', 0.0);
+      ui.apply(model.takeDelta()!);
+      await tester.pump();
+      expect(_uiText(texts[1]), findsNothing);
+      final after = tester.getCenter(_uiText(texts[0]));
+      expect(after.dx, closeTo(before.dx, 1), reason: '$season $prefix');
+      expect(after.dy, closeTo(before.dy, 1), reason: '$season $prefix');
+      // A new set after the choices close takes its own places.
+      model.set('dialog', '${prefix}2', 'shown', false);
+      ui.apply(model.takeDelta()!);
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets("S1's verb draws as S2's verb with its preset's icon", (
     tester,
   ) async {

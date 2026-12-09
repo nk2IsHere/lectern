@@ -48,6 +48,35 @@ List<LookPlace> lookChoicesFor(List<bool> shown) {
   return lookChoices;
 }
 
+/// The buttons of a choice set whose places its choices keep, by screen:
+/// the buttons that showed while no other did. A picked choice's press
+/// holds it for 1.5 s while the unpress fades the others out in 0.2 s,
+/// each button where the scene placed it [LOCAL S1 and S2
+/// ui_dialog_mouseUnpress.chore, ui_dialog_mousePress.chore], so the
+/// picked one keeps the set's place. A button outside the set, or none
+/// shown, starts a new set. A screen is known by its name: each delta of
+/// the model brings a new [UiScreen].
+final class ChoiceSet {
+  final _sets = <String, int>{};
+
+  /// [shown] by button, or the set's buttons while [shown] are some of
+  /// them.
+  List<bool> of(UiScreen screen, List<bool> shown) {
+    var now = 0;
+    for (var i = 0; i < shown.length; i++) {
+      if (shown[i]) now |= 1 << i;
+    }
+    final set = _sets[screen.name] ?? 0;
+    if (now == 0 || now & ~set != 0) {
+      _sets[screen.name] = now;
+      return shown;
+    }
+    if (now == set) return shown;
+    // alloc: once a frame while a picked choice plays
+    return [for (var i = 0; i < shown.length; i++) set & 1 << i != 0];
+  }
+}
+
 /// Whether [shown] are two choices, which a scene of either season draws
 /// side by side at [lookChoicesFor]'s places.
 bool lookChoicesLevel(List<bool> shown) =>
@@ -88,14 +117,17 @@ Rect _shares(Rect r, Size view) => Rect.fromLTRB(
 
 /// A pointer map ([UiPointerMap]) of a screen whose hidden buttons
 /// [buttons] draw at the places that [places] gives for the buttons that
-/// show: a scene of S1, or one of S2 while [moved] holds for them.
+/// show, or for [set]'s buttons: a scene of S1, or one of S2 while [moved]
+/// holds for them.
 UiPointerMap lookPointerMap(
   List<String> buttons,
   List<LookPlace> Function(List<bool> shown) places, {
   bool Function(List<bool> shown)? moved,
+  ChoiceSet? set,
 }) => (UiScreen screen, Size view, Offset p) {
   final c = UiScreenContext(screen, (_) {}, units: UiUnits(Offset.zero & view));
-  final shown = [for (final b in buttons) BoundAgent(c, b).shown];
+  var shown = [for (final b in buttons) BoundAgent(c, b).shown];
+  if (set != null) shown = set.of(screen, shown);
   if (!inLookPlaces(c) && !(moved?.call(shown) ?? false)) return null;
   final placed = places(shown);
   final pairs = <(Rect, Rect)>[];

@@ -1033,7 +1033,9 @@ through each scene's camera. They take no input: the game's own hit tests on the
 screens draw the buttons. The dialog choices draw S2's buttons with S2's bitmap font. S1's choices take the places of
 S2's two rows: two choices, which both games give the second and third buttons, side by side in the lower row and three
 with the lone one in the lower row's middle, as S2's odd show chore places it. S2's two choices on its second and third
-buttons draw the same way, while two on its third and fourth buttons are already level in its lower row. The timer bar
+buttons draw the same way, while two on its third and fourth buttons are already level in its lower row. The places
+are those of the set of choices that showed together: once one is picked the others fade out and it holds for its press
+where it was (`ChoiceSet`), until no choice shows. The timer bar
 is cut to the share of the chore left, in the colour that its chore keys from green to red. The subtitles draw the shown
 part of the line on its Text Background box. S1's notifications draw as S2's bar at S2's place, 78 pixels high at 1080
 lines as the shipped S2 bar. S1's data has no notification sound (no sound track in its notification chores, no emitter,
