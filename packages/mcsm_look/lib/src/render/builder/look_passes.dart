@@ -133,17 +133,20 @@ class LookPasses extends PassSet {
     final pass = _slots.slotPass(name, colors, depth);
     // A skinned draw's form skinned once a frame (skin_once.dart).
     final once = _onceDraws..clear();
-    for (final d in draws) {
-      once.add(_skinnedOnce(d));
-    }
     if (!_rowPasses.contains(name) &&
         !name.startsWith('main ') &&
         !name.startsWith('rtt ')) {
+      for (final d in draws) {
+        once.add(_skinnedOnce(d, _onceOf(d)));
+      }
       return pass..draws.addAll(once);
     }
     final ids = _rowIds..clear();
-    for (final d in once) {
-      ids.add(_rowIdOf[d] ??= _nextRowId++);
+    for (final d in draws) {
+      final o = _onceOf(d);
+      final r = _skinnedOnce(d, o);
+      once.add(r);
+      ids.add(_rowIdOf(r, o));
     }
     return pass..rows = keptRowSet(name, ids, once);
   }
@@ -161,7 +164,6 @@ class LookPasses extends PassSet {
   };
   final _rowIds = <int>[];
   final _onceDraws = <DrawPlan>[];
-  final _rowIdOf = Expando<int>('S1 row ids');
   var _nextRowId = 0;
 
   /// The target [name] of the scenes being built as a texture, one object

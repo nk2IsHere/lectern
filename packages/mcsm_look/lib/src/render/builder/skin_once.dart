@@ -31,9 +31,8 @@ final class _SkinOnce {
   final places = <(Uint8List, String), _SkinPlace>{};
   int outFloats = 0;
 
-  /// The skinned draw's unskinned form and place, made once per draw
-  /// object.
-  final unskinned = Expando<_SkinDraw>('S1 draws skinned once');
+  /// What each draw object is to skin once ([_DrawOnce]).
+  final drawOnce = Expando<_DrawOnce>('S1 draws skinned once');
 
   /// Each skinned FrameInfo block's unskinned twin.
   final twins = Expando<_FrameInfoTwin>('S1 skin once FrameInfo');
@@ -103,11 +102,27 @@ final class _SkinRing {
       _views[_turn] = _bytes[_turn].buffer.asUint8List(0, bytes);
 }
 
-/// A skinned draw's unskinned form and its place.
+/// A skinned draw's unskinned form and its place, with the form's row id
+/// once a row pass drew it.
 final class _SkinDraw {
   _SkinDraw(this.plan, this.place);
   final DrawPlan plan;
   final _SkinPlace place;
+  int rowId = -1;
+}
+
+/// A draw object's blocks that skin once reads, found once: its JointInfo
+/// [joints] (null for a draw that binds none) and, for a draw that skins
+/// once while [skinOnce] holds, its skinned FrameInfo [skinned] and mesh
+/// geometry. Also its unskinned form once made, and the draw's row id once
+/// a row pass drew it as it is.
+final class _DrawOnce {
+  _DrawOnce(this.skinOnce, this.joints, this.skinned, this.geometry);
+  final bool skinOnce;
+  final Uint8List? joints, skinned;
+  final DrawMeshGeometry? geometry;
+  _SkinDraw? draw;
+  int rowId = -1;
 }
 
 /// A skinned FrameInfo's unskinned form (flutter_scene_unskinned_body.glsl's
@@ -142,23 +157,59 @@ final class _FrameInfoTwin {
 final _identityObject = LookPasses._objectBlock(Matrix4.identity());
 
 extension _SkinOnceDraws on LookPasses {
-  /// [d] skinned once a frame where it skins in its vertex stage, else [d].
-  DrawPlan _skinnedOnce(DrawPlan d) {
+  /// [d]'s blocks for skin once ([_DrawOnce]), found once per draw object
+  /// and setting of [skinOnce].
+  _DrawOnce _onceOf(DrawPlan d) {
+    final o = _skins.drawOnce[d];
+    return o != null && o.skinOnce == skinOnce ? o : _newDrawOnce(d);
+  }
+
+  // alloc-cold: a draw object's first pass
+  _DrawOnce _newDrawOnce(DrawPlan d) {
     final joints = d.vertexResources.blocks['JointInfo'];
-    if (joints == null) return d;
     final g = d.geometry;
-    if (!skinOnce ||
-        g is! DrawMeshGeometry ||
-        !LookPrograms.skinned(d.vertex)) {
-      return _bindsJoints(d, joints);
+    final once =
+        joints != null &&
+        skinOnce &&
+        g is DrawMeshGeometry &&
+        LookPrograms.skinned(d.vertex);
+    final made = _DrawOnce(
+      skinOnce,
+      joints,
+      once ? d.vertexResources.blocks['FrameInfo'] : null,
+      once ? g : null,
+    );
+    final had = _skins.drawOnce[d];
+    if (had != null) {
+      made
+        ..draw = had.draw
+        ..rowId = had.rowId;
     }
-    final skinned = d.vertexResources.blocks['FrameInfo'];
+    return _skins.drawOnce[d] = made;
+  }
+
+  /// The row id of [r], [d] skinned once or [d] itself with [d]'s blocks
+  /// [o], given in the order of the rows' first draws.
+  int _rowIdOf(DrawPlan r, _DrawOnce o) {
+    final draw = o.draw;
+    if (draw != null && identical(draw.plan, r)) {
+      return draw.rowId < 0 ? draw.rowId = _nextRowId++ : draw.rowId;
+    }
+    return o.rowId < 0 ? o.rowId = _nextRowId++ : o.rowId;
+  }
+
+  /// [d] skinned once a frame where it skins in its vertex stage, else [d].
+  /// [o] holds [d]'s blocks.
+  DrawPlan _skinnedOnce(DrawPlan d, _DrawOnce o) {
+    final joints = o.joints;
+    if (joints == null) return d;
+    final skinned = o.skinned;
     if (skinned == null || _blockBytes(skinned).length < 176) {
       return _bindsJoints(d, joints);
     }
     final b = _skins;
     final frameInfo = _unskinnedInfo(skinned);
-    final draw = b.unskinned[d] ?? _skinDraw(d, joints, g, frameInfo);
+    final draw = o.draw ??= _skinDraw(d, joints, o.geometry!, frameInfo);
     if (draw == null) return _bindsJoints(d, joints);
     final place = draw.place;
     if (!place.inFrame) {
@@ -237,7 +288,7 @@ extension _SkinOnceDraws on LookPasses {
       ),
       pixelResources: d.pixelResources,
     );
-    return b.unskinned[d] = _SkinDraw(plan, place);
+    return _SkinDraw(plan, place);
   }
 
   /// [skinned]'s twin (_FrameInfoTwin), its bytes this frame's.
