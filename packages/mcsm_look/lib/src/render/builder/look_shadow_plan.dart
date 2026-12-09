@@ -43,7 +43,10 @@ class _ShadowSet {
 class _ShadowAgent {
   _ShadowAgent(this.look, this.corners, this.groups);
   final AgentLook look;
-  final List<Vector3>? corners;
+
+  /// Its box corners this frame: a skinned agent's kept caster takes its
+  /// pose's each frame.
+  List<Vector3>? corners;
   final Set<String> groups;
   final sets = <_ShadowSet>[];
 

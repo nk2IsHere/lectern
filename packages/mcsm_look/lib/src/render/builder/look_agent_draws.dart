@@ -51,6 +51,15 @@ extension _TtAgentDraws on LookPasses {
         identical(memo.textures, a.textures) &&
         identical(memo.sets, kept.sets) &&
         _sameWorld(memo.world, a.world);
+    // A skinned agent whose look, textures and sets are last frame's keeps
+    // its draws, whatever its pose: they bind its joints by role. Its
+    // bounds, lighting, joints and caster box are this frame's.
+    final posed =
+        memo != null &&
+        a.bones != null &&
+        identical(memo.look, look) &&
+        identical(memo.textures, a.textures) &&
+        identical(memo.sets, kept.sets);
     // The draws, then their objects' bounds (one per light group and
     // family, as LookBinding groups them) and lighting.
     final sets = kept.sets;
@@ -178,7 +187,7 @@ extension _TtAgentDraws on LookPasses {
     }
     final sameLit =
         memo != null && _TtAgentKeep._sameLit(memo.lit, lit, litCount);
-    final d = still ? memo.draws : null;
+    final d = still || posed ? memo.draws : null;
     if (d != null &&
         memo!.inView == inView &&
         memo.level == level &&
@@ -202,11 +211,28 @@ extension _TtAgentDraws on LookPasses {
         }
         memo.lit = _TtAgentKeep._litCopy(lit, litCount);
       }
-      // The kept draws bind their blocks by role: this frame's bytes.
+      // A posed agent's caster box first, as a new caster reads the pose
+      // before its sets' joints.
+      if (posed) {
+        d.caster.corners = _agentCorners(a, frame, scale, meshBounds, binds);
+      }
+      // The kept draws bind their blocks by role: this frame's bytes, in
+      // the order of the sets as a new draw binds them.
       for (final x in d.params) {
         final st = x.state;
         _frameBlocks[st.paramsRole.block] = st.paramsBytes;
-        _frameBlocks[st.objectRole.block] = st.objectBytes;
+        final prim = st.prim!;
+        if (!posed) {
+          _frameBlocks[st.objectRole.block] = st.objectBytes;
+        } else if (prim.palette case final palette?) {
+          _skinnedJoints(a, palette, prim.inverseBinds);
+          _skinnedInfoOf(camera);
+        } else {
+          // A posed agent's unskinned set follows its world (a camera-facing
+          // set keeps no draws).
+          LookPasses._objectBlockInto(st.object, objectMatrix);
+          _frameBlocks[st.objectRole.block] = st.objectBytes;
+        }
       }
       for (var i = 0; i < d.rtts.length; i++) {
         _wantRenderTexture(d.rtts[i]);
@@ -223,12 +249,7 @@ extension _TtAgentDraws on LookPasses {
     final rtts = <_RenderTexture>[];
     final caster = _ShadowAgent(
       look,
-      _casterCorners(a, scale, [
-        for (final m
-            in ((frame.entry(a.name)?.json['meshes'] as List?) ?? const [])
-                .cast<Map>())
-          if (m['mesh'] case final String name) ?meshBounds[name],
-      ], binds),
+      _agentCorners(a, frame, scale, meshBounds, binds),
       {for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture)},
     );
     // An outline hull's vertex stage (its own params bytes): S1Object (a
@@ -510,7 +531,6 @@ extension _TtAgentDraws on LookPasses {
       glowSets.add(_GlowSet(d, true, prim.doubleSided, 0, null));
     }
     if (caster.sets.isNotEmpty) shadowAgents.add(caster);
-    if (a.bones != null) return;
     // Its draws stand for next frame while nothing they read moves: not
     // with a camera-facing palette set or an outline hull (both follow the
     // camera).
@@ -548,6 +568,21 @@ extension _TtAgentDraws on LookPasses {
 }
 
 extension _TtAgentKeep on LookPasses {
+  /// [a]'s caster box corners this frame from its entry's meshes
+  /// ([_casterCorners]).
+  List<Vector3>? _agentCorners(
+    SceneAgent a,
+    LookFrame frame,
+    Vector3 scale,
+    Map<String, MeshBounds> meshBounds,
+    Map<String, Matrix4>? binds,
+  ) => _casterCorners(a, scale, [
+    for (final m
+        in ((frame.entry(a.name)?.json['meshes'] as List?) ?? const [])
+            .cast<Map>())
+      if (m['mesh'] case final String name) ?meshBounds[name],
+  ], binds);
+
   /// The agent memos of [frame] in the view being built, by agent name.
   Map<String, _AgentMemo> _agentMemosOf(LookFrame frame) {
     // alloc: once per view and frame
