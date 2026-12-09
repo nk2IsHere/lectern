@@ -486,7 +486,7 @@ takes the seasons, their episodes and the options from the declarations (`setup_
 | Made overlays before the balance, male Jesse with the season and its extra scene (`overlayBytes`) | 10.5 GB | 12.0 GB | the overlays' files at the `ready to balance` line |
 | Made overlays before the balance, female Jesse | 9.9 GB | 10.9 GB | the same |
 | The season after its balance, male Jesse with the season and its extra scene (`balancedBytes`) | 8.7 GB | 8.5 GB | an earlier balance with the male Jesse alone, scaled by the male part's change |
-| The season after its balance, what the female Jesse's overlays add | 3.2 GB | 1.8 GB | the overlays' files at the `balanced` line less the male Jesse's |
+| The season after its balance and split, what the female Jesse's layers add | 0.44 GB | 0.25 GB | her layers' files on the Mac's folder split into bases and layers |
 | Most bytes beside the folder during the balance (`balanceBytes`) | 5.2 GB | 6.6 GB | the game folder's size every 15 seconds, the same for either |
 | Staging of one run beside its made overlay (`stagingBytes`) | 2.1 GB | 3.3 GB | Ep202 made alone held 4.45 GB for its 3.13 GB overlay, scaled to each season's largest overlay (1.46 and 2.31 GB) |
 | Loose staging of a new season's first episode (`buildBytes`) | 3.0 GB | 10.1 GB | S2's staging after Ep101 was made; S1's earlier figure scaled by S2's change |
@@ -761,10 +761,11 @@ the start's `jesse` with the season's own `PlayerChoice_Set` before the episode,
 ([runtime](runtime.md)). A playthrough keeps the Jesse of its slot (`Player Choice` of `metadata_slot.prop`). Both games
 ask for Jesse once per playthrough: S1's Play when the slot has no Player Choice, S2's save file creator before Start
 Now or Import. S1's Jesse does not carry over in the game; the menu's run from S1's last episode into S2's first takes
-S1's Jesse with the same look number. An episode plays the overlay of the playthrough's Jesse: the other Jesse is an
-overlay of its own, `ep<n>_female` beside `ep<n>` ([pipeline](pipeline.md) "The game folder",
-[resdesc](../formats/telltale/resdesc.md) "Episode boot"), kept by the catalog as the episode's overlay of that Jesse
-(`CatalogEntry.overlays`). The next episode, the next season and a replay keep it and the next episode plays the male
+S1's Jesse with the same look number. An episode plays the layer of the playthrough's Jesse, `ep<n>_male` or
+`ep<n>_female` over the episode's base `ep<n>` ([pipeline](pipeline.md) "The game folder",
+[resdesc](../formats/telltale/resdesc.md) "Episode boot"). The catalog lists the layers, the male Jesse's as the
+entry and the female Jesse's as the entry's overlay of that Jesse (`CatalogEntry.overlays`), and does not list a base,
+which holds no boot. The next episode, the next season and a replay keep it and the next episode plays the male
 overlay where the folder lacks the female one. A Jesse without an overlay for the episode is disabled in the dropdown
 with the reason ("Female Jesse is not converted for this episode.").
 

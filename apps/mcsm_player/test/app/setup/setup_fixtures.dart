@@ -245,12 +245,12 @@ SetupState ownerFirst() => converted(
 SetupState parallel() => converted(
   takeAll([
     ...toolLines('first_conversion'),
-    'progress: 2/28 ep201 cooking',
+    'progress: 2/28 ep201_male cooking',
     'progress: 2/28 s2 putting in place',
-    'ep201: made at 5fdaac36',
+    'ep201_male: made at 5fdaac36',
     ...linesUntil(
       'first_conversion_parallel',
-      'progress: 2/28 ep102 graphics 2/95',
+      'progress: 2/28 ep102_male graphics 2/95',
     ),
   ]),
   at: lineTime.add(const Duration(minutes: 2)),
@@ -293,7 +293,7 @@ ToolProgress balanced(Iterable<String> made, Iterable<String> lines) {
   );
   for (final e in made) {
     p
-      ..take('$e: made at 5fdaac36')
+      ..take('${setupOverlay(e, null)}: made at 5fdaac36')
       ..take('${e}_female: made at 5fdaac36');
   }
   for (final l in lines) {
@@ -311,8 +311,8 @@ SetupState balancingOne() => converted(
   balanced(
     [..._oneNames, 'ep201'],
     [
-      'progress: 18/28 ep202 slicing',
-      'progress: 18/28 ep203 graphics 30/98',
+      'progress: 18/28 ep202_male slicing',
+      'progress: 18/28 ep203_male graphics 30/98',
       'progress: 18/28 ep204_female cooking',
       's1: ready to balance',
       'progress: 18/28 s1 balancing',
@@ -328,7 +328,7 @@ SetupState balancingOne() => converted(
 SetupState holdingOne() => converted(
   balanced(
     [..._oneNames, 'ep201'],
-    ['progress: 18/28 ep202 slicing', 's1: ready to balance'],
+    ['progress: 18/28 ep202_male slicing', 's1: ready to balance'],
   ),
   at: lineTime.add(const Duration(minutes: 3)),
   spent: const Duration(minutes: 38),

@@ -47,12 +47,16 @@ void main() {
   /// Ep204 newer and not readable, Ep205 newer and still readable.
   void folder() {
     meta('s2', 'format: $gameFormat\ncontents: "c0"\n');
-    episode('ep201', 1, 'format: $gameFormat\n$made');
-    episode('ep202', 2, 'format: ${readsFrom - 1}\n');
-    episode('ep203', 3, 'format: $gameFormat\nmigrating: ${gameFormat + 1}\n');
-    episode('ep204', 4, 'format: ${gameFormat + 2}\n');
+    episode('ep201_male', 1, 'format: $gameFormat\n$made');
+    episode('ep202_male', 2, 'format: ${readsFrom - 1}\n');
     episode(
-      'ep205',
+      'ep203_male',
+      3,
+      'format: $gameFormat\nmigrating: ${gameFormat + 1}\n',
+    );
+    episode('ep204_male', 4, 'format: ${gameFormat + 2}\n');
+    episode(
+      'ep205_male',
       5,
       'format: ${gameFormat + 2}\ncompatible: $gameFormat\n$made',
     );
@@ -70,14 +74,17 @@ void main() {
         for (final d in root.listSync().whereType<Directory>()) {
           packOverlay(d.path);
         }
-        expect(File('${root.path}/ep201/manifest.json').existsSync(), isFalse);
+        expect(
+          File('${root.path}/ep201_male/manifest.json').existsSync(),
+          isFalse,
+        );
       }
       expect(problems(readCatalog(root.path)), {
-        'ep201': null,
-        'ep202': (fit: OverlayFit.older, overlay: 'ep202'),
-        'ep203': (fit: OverlayFit.migrating, overlay: 'ep203'),
-        'ep204': (fit: OverlayFit.newer, overlay: 'ep204'),
-        'ep205': null,
+        'ep201_male': null,
+        'ep202_male': (fit: OverlayFit.older, overlay: 'ep202_male'),
+        'ep203_male': (fit: OverlayFit.migrating, overlay: 'ep203_male'),
+        'ep204_male': (fit: OverlayFit.newer, overlay: 'ep204_male'),
+        'ep205_male': null,
       });
     });
   }
@@ -90,7 +97,7 @@ void main() {
     final real = root.resolveSymbolicLinksSync();
     final windows = readCatalog(real.replaceAll('/', r'\'));
     expect(problems(windows), problems(readCatalog(real)));
-    expect(windows[2]!.first.path, '${slashed(real)}/ep201');
+    expect(windows[2]!.first.path, '${slashed(real)}/ep201_male');
   });
 
   test('S2\'s display art is the Jesse\'s own where the season has one', () {
@@ -104,26 +111,29 @@ void main() {
     folder();
     meta('s2', 'format: $gameFormat\nmigrating: ${gameFormat + 1}\n');
     final p = problems(readCatalog(root.path));
-    expect(p['ep201'], (fit: OverlayFit.migrating, overlay: 's2'));
+    expect(p['ep201_male'], (fit: OverlayFit.migrating, overlay: 's2'));
     // The episode's own state comes first.
-    expect(p['ep202'], (fit: OverlayFit.older, overlay: 'ep202'));
+    expect(p['ep202_male'], (fit: OverlayFit.older, overlay: 'ep202_male'));
   });
 
   test('an episode made over other files of its season is foreign', () {
     folder();
-    episode('ep201', 1, 'format: $gameFormat\nbase: {s2: "c1"}\n');
-    episode('ep205', 5, 'format: $gameFormat\n');
+    episode('ep201_male', 1, 'format: $gameFormat\nbase: {s2: "c1"}\n');
+    episode('ep205_male', 5, 'format: $gameFormat\n');
     final p = problems(readCatalog(root.path));
-    expect(p['ep201'], (fit: OverlayFit.foreign, overlay: 'ep201'));
-    expect(p['ep205'], (fit: OverlayFit.foreign, overlay: 'ep205'));
+    expect(p['ep201_male'], (fit: OverlayFit.foreign, overlay: 'ep201_male'));
+    expect(p['ep205_male'], (fit: OverlayFit.foreign, overlay: 'ep205_male'));
     expect(
-      problemNote(p['ep201']!, 'ep201', 'Episode 1'),
+      problemNote(p['ep201_male']!, 'ep201_male', 'Episode 1'),
       'Episode 1 was converted on another computer.\n'
       'Open Settings, Game and choose Update Game Folder.',
     );
     // An episode below the format of the records is not foreign.
-    episode('ep201', 1, 'format: ${baseRecordFormat - 1}\n');
-    expect(problems(readCatalog(root.path))['ep201']?.fit, OverlayFit.older);
+    episode('ep201_male', 1, 'format: ${baseRecordFormat - 1}\n');
+    expect(
+      problems(readCatalog(root.path))['ep201_male']?.fit,
+      OverlayFit.older,
+    );
   });
 
   test('a season that the setup balances is busy for its episodes', () {
@@ -131,25 +141,25 @@ void main() {
     busyOverlays.add('s2');
     addTearDown(busyOverlays.clear);
     final p = problems(readCatalog(root.path));
-    expect(p['ep201'], (fit: OverlayFit.busy, overlay: 's2'));
+    expect(p['ep201_male'], (fit: OverlayFit.busy, overlay: 's2'));
     expect(
-      problemNote(p['ep201']!, 'ep201', 'Episode 1'),
+      problemNote(p['ep201_male']!, 'ep201_male', 'Episode 1'),
       'Lectern is balancing the files of ${overlayWords('s2')}.\n'
       'You can play it again when that is done. The setup shows how far it '
       'is.',
     );
     busyOverlays.clear();
-    expect(problems(readCatalog(root.path))['ep201'], isNull);
+    expect(problems(readCatalog(root.path))['ep201_male'], isNull);
   });
 
   test('an episode that an import takes in is busy until it is in', () {
     folder();
-    busyOverlays.add('ep201');
+    busyOverlays.add('ep201_male');
     addTearDown(busyOverlays.clear);
     final p = problems(readCatalog(root.path));
-    expect(p['ep201'], (fit: OverlayFit.busy, overlay: 'ep201'));
+    expect(p['ep201_male'], (fit: OverlayFit.busy, overlay: 'ep201_male'));
     expect(
-      problemNote(p['ep201']!, 'ep201', 'Episode 1'),
+      problemNote(p['ep201_male']!, 'ep201_male', 'Episode 1'),
       'Lectern is importing Episode 1.\n'
       'You can play it when that is done. Settings, Game shows how far it '
       'is.',
@@ -157,9 +167,9 @@ void main() {
   });
 
   test('an overlay without metadata.yml is a slice of its own', () {
-    episode('ep201', 1, '');
-    File('${root.path}/ep201/metadata.yml').deleteSync();
-    expect(problems(readCatalog(root.path)), {'ep201': null});
+    episode('ep201_male', 1, '');
+    File('${root.path}/ep201_male/metadata.yml').deleteSync();
+    expect(problems(readCatalog(root.path)), {'ep201_male': null});
   });
 
   test('the other Jesse\'s overlay carries its own state', () {
@@ -218,11 +228,11 @@ void main() {
     final cards = {
       for (final c in buildMenuPage(state, 'episodes').carousel!.cards) c.id: c,
     };
-    expect(cards['ep201']!.action, isNotNull);
-    expect(cards['ep201']!.note, isEmpty);
+    expect(cards['ep201_male']!.action, isNotNull);
+    expect(cards['ep201_male']!.note, isEmpty);
     // A card without an action shows its picture in grey.
-    expect(cards['ep201']!.unavailable, isFalse);
-    expect(cards['ep203']!.unavailable, isTrue);
+    expect(cards['ep201_male']!.unavailable, isFalse);
+    expect(cards['ep203_male']!.unavailable, isTrue);
     // The hints leave out Select while such a card is selected. The main
     // page's hints fade out first.
     await tester.pump(const Duration(seconds: 1));
@@ -231,18 +241,18 @@ void main() {
         h.label,
     ];
     expect(hints(), contains('Select'));
-    state.selectCard('episodes', 'ep203');
+    state.selectCard('episodes', 'ep203_male');
     await tester.pump();
     expect(hints(), isNot(contains('Select')));
     expect(hints(), containsAll(['Episodes', 'More Options', 'Back']));
-    state.selectCard('episodes', 'ep201');
+    state.selectCard('episodes', 'ep201_male');
     await tester.pump();
     expect(hints(), contains('Select'));
-    expect(cards['ep205']!.action, isNotNull);
+    expect(cards['ep205_male']!.action, isNotNull);
     for (final (name, first, fix) in [
-      ('ep202', 'was converted by an older version', 'Update Game Folder'),
-      ('ep203', 'did not finish', 'Update Game Folder'),
-      ('ep204', 'was converted by a newer version', 'Update Lectern'),
+      ('ep202_male', 'was converted by an older version', 'Update Game Folder'),
+      ('ep203_male', 'did not finish', 'Update Game Folder'),
+      ('ep204_male', 'was converted by a newer version', 'Update Lectern'),
     ]) {
       expect(cards[name]!.action, isNull, reason: name);
       expect(cards[name]!.note, contains(first), reason: name);
@@ -250,20 +260,23 @@ void main() {
     }
     // More Options of Ep203 shows the reason in its panel and locks its
     // starts. A start the menu is asked for anyway does not reach the game.
-    final ep203 = catalog[2]!.firstWhere((e) => e.name == 'ep203');
-    final page = episodePage(state, 'ep203', const []).page;
+    final ep203 = catalog[2]!.firstWhere((e) => e.name == 'ep203_male');
+    final page = episodePage(state, 'ep203_male', const []).page;
     final starts = page.items.whereType<UiMenuButton>().where(
       (b) => b.id.startsWith('new') || b.id.startsWith('continue'),
     );
     expect(starts, isNotEmpty);
     expect(starts.every((b) => b.locked), isTrue);
     expect(starts.first.info!.body, contains('did not finish'));
-    state.start(ep203, newGameStart(state, ep203, 'saveslot1.bundle'));
+    state.start(
+      ep203,
+      newGameStart(state, ep203, 'saveslot1.bundle'),
+    );
     state.start(
       catalog[2]!.first,
       newGameStart(state, catalog[2]!.first, 'saveslot1.bundle'),
     );
-    expect(started, ['ep201']);
+    expect(started, ['ep201_male']);
     await tester.pump(const Duration(seconds: 2));
   });
 }

@@ -327,6 +327,13 @@ final class Declarations {
       ? slice.name
       : defaultOf(slice.variants.first).overlayOf(slice.name);
 
+  /// The overlay that plays the slice [name] with its default options, or
+  /// [name] for a name that no slice has.
+  String playableNamed(String name) => switch (slice(name)) {
+    final s? => playableOf(s),
+    null => name,
+  };
+
   /// The layers of the slice whose base is [name], the default option's
   /// first, or empty for any other name.
   List<String> layersOfBase(String name) => [

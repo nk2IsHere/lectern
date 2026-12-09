@@ -59,6 +59,25 @@ void main() {
     expect(notes, isEmpty);
   });
 
+  test("an episode's base is refused with the layers to play", () {
+    File('$data/converted/game/ep102/metadata.yml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('dependencies: [s1]\noptions: [male, female]\n');
+    expect(
+      () => resolve('ep102', []),
+      throwsA(
+        isA<NotPlayable>().having(
+          (e) => e.message,
+          'message',
+          'ep102 is the base of an episode, which does not play alone. Play '
+              'one of its layers: ep102_male or ep102_female.',
+        ),
+      ),
+    );
+    expect(() => resolve('ep103', []), throwsA(isA<NotPlayable>()));
+    expect(resolve('ep102_male', []), 'ep102_male');
+  });
+
   test('a folder that exists stays as it is', () {
     final notes = <String>[];
     final here = '$data/converted/s1/slices/adv_forestTreehouse';

@@ -76,9 +76,10 @@ DeclaredOption? baseOption() => setupOptions().map(baseOf).firstOrNull;
 String optionWords(DeclaredOption o) =>
     '${o.label[0].toLowerCase()}${o.label.substring(1)}';
 
-/// The episode and the option of the overlay [name], such as `ep101` and
-/// `female` for `ep101_female`, the option null for an episode's own. Null
-/// for an overlay that is no declared slice's.
+/// The episode and the option of the layer [name], such as `ep101` and
+/// `female` for `ep101_female`, the option null for the default option's
+/// layer `ep101_male`. Null for an episode's base and an overlay that is no
+/// declared slice's.
 ({String episode, String? option})? setupOverlayOf(String name) =>
     switch (_d.overlayOf(name)) {
       (:final slice, :final option) => (
@@ -88,15 +89,16 @@ String optionWords(DeclaredOption o) =>
       null => null,
     };
 
-/// The overlay of the episode [episode] for the option [option], the
-/// episode's own for null.
-String setupOverlay(String episode, String? option) =>
-    option == null ? episode : setupOption(option).overlayOf(episode);
+/// The layer of the episode [episode] for the option [option], its default
+/// option's for null.
+String setupOverlay(String episode, String? option) => option == null
+    ? _d.playableNamed(episode)
+    : setupOption(option).overlayOf(episode);
 
-/// The season and the number of the episode overlay [name] or of its
-/// option's overlay, (0, 0) for one that no declaration gives.
+/// The season and the number of the episode [name] or of one of its
+/// layers, (0, 0) for one that no declaration gives.
 ({int season, int number}) episodePlace(String name) {
-  final slice = _d.overlayOf(name)?.slice;
+  final slice = _d.overlayOf(name)?.slice ?? _d.slice(name);
   if (slice == null) return (season: 0, number: 0);
   return (
     season: seasonOfId(slice.season),

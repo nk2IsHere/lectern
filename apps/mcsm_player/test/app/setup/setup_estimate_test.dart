@@ -147,7 +147,7 @@ void main() {
       final p = ToolProgress(
         plannedEpisodes(const [2]),
         now: () => DateTime(2026),
-      )..take('progress: 1/5 ep201 slicing');
+      )..take('progress: 1/5 ep201_male slicing');
       Duration at(int m) => estimateLeft(
         SetupConversion(episodes: p.episodes.values.toList()),
         null,

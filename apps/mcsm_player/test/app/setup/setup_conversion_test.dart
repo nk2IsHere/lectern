@@ -11,15 +11,15 @@ import 'setup_fixtures.dart';
 
 /// The lines of a tool that makes Ep101 and its female Jesse, then Ep102.
 const _good = [
-  'progress: 1/4 ep101 slicing',
-  'progress: 1/4 ep101 cooking',
-  'progress: 1/4 ep101 cooking programs',
-  'progress: cook ep101 graphics 2968/4829',
-  'progress: 1/4 ep101 putting in place',
-  'ep101: made at abcd1234',
+  'progress: 1/4 ep101_male slicing',
+  'progress: 1/4 ep101_male cooking',
+  'progress: 1/4 ep101_male cooking programs',
+  'progress: cook ep101_male graphics 2968/4829',
+  'progress: 1/4 ep101_male putting in place',
+  'ep101_male: made at abcd1234',
   'progress: 2/4 ep101_female slicing',
   'ep101_female: made at abcd1234',
-  'progress: 3/4 ep102 slicing',
+  'progress: 3/4 ep102_male slicing',
 ];
 
 void main() {
@@ -135,7 +135,7 @@ void main() {
     p.take(_good[7]);
     expect(p.episodes['ep101']!.state, ConvertState.done);
     p.take(_good[8]);
-    expect(p.current, 'ep102');
+    expect(p.current, 'ep102_male');
     final r = run(tool([..._good, 'game: up to date at abcd1234']));
     await r.run();
     expect(r.progress.finished, isTrue);
@@ -148,14 +148,14 @@ void main() {
     );
     expect(
       File('${tmp.path}/logs/setup.log').readAsStringSync(),
-      contains('ep101: made at'),
+      contains('ep101_male: made at'),
     );
   });
 
   test('a full disk stops with the space to free', () async {
     final r = run(
       tool([
-        'progress: 1/4 ep103 slicing',
+        'progress: 1/4 ep103_male slicing',
         'FileSystemException: Cannot write file, path = x '
             '(OS Error: No space left on device, errno = 28)',
       ], code: 255),
@@ -172,7 +172,7 @@ void main() {
   });
 
   test('a tool killed for memory says so', () async {
-    final r = run(tool(['progress: 1/4 ep102 slicing'], code: 137));
+    final r = run(tool(['progress: 1/4 ep102_male slicing'], code: 137));
     await r.run();
     expect(
       r.stopped,
@@ -203,7 +203,7 @@ void main() {
   test('a missing impellerc says which part did not start', () async {
     final r = run(
       tool([
-        'progress: 1/4 ep101 cooking programs',
+        'progress: 1/4 ep101_male cooking programs',
         'cook: impellerc not found; set PRISMARINE_IMPELLERC or run '
             'prismarine build once',
       ], code: 1),
@@ -219,7 +219,7 @@ void main() {
   test('a crash it does not know shows its error, never a stack frame', () async {
     final r = run(
       tool([
-        'progress: 1/4 ep101 graphics 2/90',
+        'progress: 1/4 ep101_male graphics 2/90',
         'Unhandled exception:',
         'Bad state: the shader cook of ep101 failed',
         for (var i = 0; i < 19; i++)
@@ -234,7 +234,7 @@ void main() {
     );
     final quiet = run(
       tool([
-        'progress: 1/4 ep102 slicing',
+        'progress: 1/4 ep102_male slicing',
         '#18      main (file:///Users/runner/work/lectern/mcsm.dart:10)',
         'game: 1 not made',
       ], code: 1),
@@ -255,13 +255,13 @@ void main() {
   test('Pause ends the tool when the next step starts', () async {
     final r = run(
       tool([
-        'progress: 1/4 ep101 slicing',
-        'progress: 1/4 ep101 cooking',
-        'progress: 1/4 ep101 cooking programs',
+        'progress: 1/4 ep101_male slicing',
+        'progress: 1/4 ep101_male cooking',
+        'progress: 1/4 ep101_male cooking programs',
         'game: up to date at x',
       ], sleep: 0.5),
       onLine: (r) {
-        if (r.progress.current == 'ep101' && !r.paused) r.pause();
+        if (r.progress.current == 'ep101_male' && !r.paused) r.pause();
       },
     );
     await r.run().timeout(const Duration(seconds: 10));
@@ -273,8 +273,8 @@ void main() {
   test('an episode without the space it needs stops before it', () async {
     final r = run(
       tool([
-        'progress: 1/4 ep101 slicing',
-        'progress: 1/4 ep101 cooking',
+        'progress: 1/4 ep101_male slicing',
+        'progress: 1/4 ep101_male cooking',
       ], sleep: 1),
       free: 2000000000,
     );
@@ -330,7 +330,7 @@ void main() {
     // Season One for both Jesses with 2 tasks.
     final s = found.copyWith(seasons: SetupSeasons.only(1), tasks: 2);
     final peak = setupSpace(s).peak;
-    final lines = ['progress: 1/4 ep101 slicing', 'game: up to date at x'];
+    final lines = ['progress: 1/4 ep101_male slicing', 'game: up to date at x'];
     final short = run(tool(lines), free: peak - 1, jobs: 2);
     await short.run().timeout(const Duration(seconds: 10));
     expect(short.stopped, contains('the rest of the conversion needs'));
@@ -339,7 +339,7 @@ void main() {
     expect(enough.stopped, isNull);
     // A continued conversion counts what is left, less what is staged.
     final later = run(
-      tool(['progress: 3/4 ep103 slicing', 'game: up to date at x']),
+      tool(['progress: 3/4 ep103_male slicing', 'game: up to date at x']),
       free: peak ~/ 2,
       jobs: 2,
       staged: peak,

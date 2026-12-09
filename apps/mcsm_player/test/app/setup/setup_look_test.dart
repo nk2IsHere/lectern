@@ -155,10 +155,10 @@ void main() {
     final game = '${tmp.path}/game';
     expect(pruneMenuFiles(root: root, game: game), isEmpty);
     File('$game/s2/metadata.yml').createSync(recursive: true);
-    File('$game/ep201/metadata.yml')
+    File('$game/ep201_male/metadata.yml')
       ..createSync(recursive: true)
       ..writeAsStringSync('dependencies: [s2]\n');
-    File('$game/ep201/manifest.json').writeAsStringSync(
+    File('$game/ep201_male/manifest.json').writeAsStringSync(
       '{"season": "s2", "profile": {"episodeSet": "Minecraft201"}}',
     );
     expect(pruneMenuFiles(root: root, game: game), [2]);

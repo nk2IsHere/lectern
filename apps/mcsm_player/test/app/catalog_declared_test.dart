@@ -32,7 +32,7 @@ void main() {
     File('${root.path}/s2/metadata.yml')
       ..createSync(recursive: true)
       ..writeAsStringSync('# s2.\nformat: $gameFormat\n');
-    overlay('ep203', 's2', 'Minecraft203');
+    overlay('ep203_male', 's2', 'Minecraft203');
     overlay(
       'adv_orderHallTreasureRoom201',
       's2',
@@ -42,7 +42,8 @@ void main() {
     overlay('my_scene', 's2', 'Minecraft202', scene: 'adv_myScene.scene');
     final list = readCatalog(root.path)[2]!;
     final byName = {for (final e in list) e.name: e};
-    final ep = byName['ep203']!, room = byName['adv_orderHallTreasureRoom201']!;
+    final ep = byName['ep203_male']!,
+        room = byName['adv_orderHallTreasureRoom201']!;
     final mine = byName['my_scene']!;
     expect((ep.isEpisode, ep.number, ep.scope), (true, 3, SliceScope.play));
     expect((room.isEpisode, room.scope), (false, SliceScope.check));
@@ -61,6 +62,7 @@ void main() {
     expect(seasonTitle(2), 'Season Two');
     expect(overlayWords('s2'), 'Season Two');
     expect(overlayWords('ep105'), 'Season One, Episode 5');
+    expect(overlayWords('ep105_male'), 'Season One, Episode 5');
     expect(
       overlayWords('ep201_female'),
       'Season Two, Episode 1 with the female Jesse',

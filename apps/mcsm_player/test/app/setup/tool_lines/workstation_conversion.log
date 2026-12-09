@@ -1,106 +1,106 @@
-@0 progress: 0/28 ep101 slicing
-@0 progress: 0/28 ep201 slicing
-@168 progress: 0/28 ep101 cooking
-@183 progress: 0/28 ep101 cooking programs
-@189 progress: 0/28 ep101 graphics 0/90
-@199 progress: 0/28 ep101 graphics 10/90
-@201 progress: 0/28 ep101 graphics 20/90
-@201 progress: 0/28 ep101 graphics 30/90
-@201 progress: 0/28 ep101 graphics 40/90
-@201 progress: 0/28 ep101 graphics 50/90
-@201 progress: 0/28 ep101 graphics 60/90
-@201 progress: 0/28 ep101 graphics 70/90
-@202 progress: 0/28 ep101 graphics 80/90
-@203 progress: 0/28 ep101 cooking schedule
+@0 progress: 0/28 ep101_male slicing
+@0 progress: 0/28 ep201_male slicing
+@168 progress: 0/28 ep101_male cooking
+@183 progress: 0/28 ep101_male cooking programs
+@189 progress: 0/28 ep101_male graphics 0/90
+@199 progress: 0/28 ep101_male graphics 10/90
+@201 progress: 0/28 ep101_male graphics 20/90
+@201 progress: 0/28 ep101_male graphics 30/90
+@201 progress: 0/28 ep101_male graphics 40/90
+@201 progress: 0/28 ep101_male graphics 50/90
+@201 progress: 0/28 ep101_male graphics 60/90
+@201 progress: 0/28 ep101_male graphics 70/90
+@202 progress: 0/28 ep101_male graphics 80/90
+@203 progress: 0/28 ep101_male cooking schedule
 @205 progress: 0/28 s1 putting in place
 @237 progress: 0/28 s1 packing
-@274 progress: 0/28 ep101 packing
-@291 ep101: made at b776348b
+@274 progress: 0/28 ep101_male packing
+@291 ep101_male: made at b776348b
 @291 s1: up to date at b776348b
-@501 progress: 0/28 ep201 cooking
-@525 progress: 0/28 ep201 cooking programs
-@633 progress: 0/28 ep201 graphics 0/100
-@633 progress: 0/28 ep201 graphics 10/100
-@635 progress: 0/28 ep201 graphics 20/100
-@635 progress: 0/28 ep201 graphics 30/100
-@635 progress: 0/28 ep201 graphics 40/100
-@635 progress: 0/28 ep201 graphics 50/100
-@635 progress: 0/28 ep201 graphics 60/100
-@635 progress: 0/28 ep201 graphics 70/100
-@635 progress: 0/28 ep201 graphics 80/100
-@635 progress: 0/28 ep201 graphics 90/100
-@637 progress: 0/28 ep201 cooking schedule
+@501 progress: 0/28 ep201_male cooking
+@525 progress: 0/28 ep201_male cooking programs
+@633 progress: 0/28 ep201_male graphics 0/100
+@633 progress: 0/28 ep201_male graphics 10/100
+@635 progress: 0/28 ep201_male graphics 20/100
+@635 progress: 0/28 ep201_male graphics 30/100
+@635 progress: 0/28 ep201_male graphics 40/100
+@635 progress: 0/28 ep201_male graphics 50/100
+@635 progress: 0/28 ep201_male graphics 60/100
+@635 progress: 0/28 ep201_male graphics 70/100
+@635 progress: 0/28 ep201_male graphics 80/100
+@635 progress: 0/28 ep201_male graphics 90/100
+@637 progress: 0/28 ep201_male cooking schedule
 @640 progress: 0/28 s2 putting in place
 @695 progress: 0/28 s2 packing
-@745 progress: 0/28 ep201 packing
-@757 ep201: made at b776348b
+@745 progress: 0/28 ep201_male packing
+@757 ep201_male: made at b776348b
 @757 s2: up to date at b776348b
-@758 progress: 2/28 ep102 slicing
-@758 progress: 2/28 ep104 slicing
-@758 progress: 2/28 ep103 slicing
+@758 progress: 2/28 ep102_male slicing
+@758 progress: 2/28 ep104_male slicing
+@758 progress: 2/28 ep103_male slicing
 @758 progress: 2/28 ep101_female slicing
-@904 progress: 2/28 ep103 cooking
+@904 progress: 2/28 ep103_male cooking
 @906 progress: 2/28 ep101_female cooking
-@916 progress: 2/28 ep102 cooking
-@917 progress: 2/28 ep104 cooking
-@919 progress: 2/28 ep103 cooking programs
+@916 progress: 2/28 ep102_male cooking
+@917 progress: 2/28 ep104_male cooking
+@919 progress: 2/28 ep103_male cooking programs
 @924 progress: 2/28 ep101_female cooking programs
 @929 progress: 2/28 ep101_female graphics 0/90
-@929 progress: 2/28 ep103 graphics 0/90
-@933 progress: 2/28 ep102 cooking programs
-@937 progress: 2/28 ep103 graphics 10/90
-@939 progress: 2/28 ep104 cooking programs
-@941 progress: 2/28 ep103 graphics 20/90
-@941 progress: 2/28 ep103 graphics 30/90
-@941 progress: 2/28 ep102 graphics 0/93
+@929 progress: 2/28 ep103_male graphics 0/90
+@933 progress: 2/28 ep102_male cooking programs
+@937 progress: 2/28 ep103_male graphics 10/90
+@939 progress: 2/28 ep104_male cooking programs
+@941 progress: 2/28 ep103_male graphics 20/90
+@941 progress: 2/28 ep103_male graphics 30/90
+@941 progress: 2/28 ep102_male graphics 0/93
 @942 progress: 2/28 ep101_female graphics 10/90
-@944 progress: 2/28 ep103 graphics 40/90
-@944 progress: 2/28 ep103 graphics 50/90
-@944 progress: 2/28 ep103 graphics 60/90
-@944 progress: 2/28 ep103 graphics 70/90
-@944 progress: 2/28 ep103 graphics 80/90
-@944 progress: 2/28 ep104 graphics 0/94
+@944 progress: 2/28 ep103_male graphics 40/90
+@944 progress: 2/28 ep103_male graphics 50/90
+@944 progress: 2/28 ep103_male graphics 60/90
+@944 progress: 2/28 ep103_male graphics 70/90
+@944 progress: 2/28 ep103_male graphics 80/90
+@944 progress: 2/28 ep104_male graphics 0/94
 @950 progress: 2/28 ep101_female graphics 20/90
 @950 progress: 2/28 ep101_female graphics 30/90
-@952 progress: 2/28 ep102 graphics 10/93
+@952 progress: 2/28 ep102_male graphics 10/93
 @953 progress: 2/28 ep101_female graphics 40/90
 @953 progress: 2/28 ep101_female graphics 50/90
 @954 progress: 2/28 ep101_female graphics 60/90
 @954 progress: 2/28 ep101_female graphics 70/90
 @954 progress: 2/28 ep101_female graphics 80/90
-@958 progress: 2/28 ep103 cooking schedule
-@958 progress: 2/28 ep104 graphics 10/94
-@962 progress: 2/28 ep102 graphics 20/93
-@962 progress: 2/28 ep102 graphics 30/93
-@965 progress: 2/28 ep102 graphics 40/93
-@965 progress: 2/28 ep102 graphics 50/93
-@965 progress: 2/28 ep102 graphics 60/93
-@965 progress: 2/28 ep102 graphics 70/93
-@965 progress: 2/28 ep102 graphics 80/93
-@965 progress: 2/28 ep102 graphics 90/93
-@970 progress: 2/28 ep103 putting in place
-@972 progress: 2/28 ep104 graphics 20/94
-@972 progress: 2/28 ep104 graphics 30/94
+@958 progress: 2/28 ep103_male cooking schedule
+@958 progress: 2/28 ep104_male graphics 10/94
+@962 progress: 2/28 ep102_male graphics 20/93
+@962 progress: 2/28 ep102_male graphics 30/93
+@965 progress: 2/28 ep102_male graphics 40/93
+@965 progress: 2/28 ep102_male graphics 50/93
+@965 progress: 2/28 ep102_male graphics 60/93
+@965 progress: 2/28 ep102_male graphics 70/93
+@965 progress: 2/28 ep102_male graphics 80/93
+@965 progress: 2/28 ep102_male graphics 90/93
+@970 progress: 2/28 ep103_male putting in place
+@972 progress: 2/28 ep104_male graphics 20/94
+@972 progress: 2/28 ep104_male graphics 30/94
 @974 progress: 2/28 ep101_female cooking schedule
-@975 progress: 2/28 ep104 graphics 40/94
-@975 progress: 2/28 ep104 graphics 50/94
-@975 progress: 2/28 ep104 graphics 60/94
-@975 progress: 2/28 ep104 graphics 70/94
-@975 progress: 2/28 ep104 graphics 80/94
-@975 progress: 2/28 ep104 graphics 90/94
-@988 progress: 2/28 ep102 cooking schedule
+@975 progress: 2/28 ep104_male graphics 40/94
+@975 progress: 2/28 ep104_male graphics 50/94
+@975 progress: 2/28 ep104_male graphics 60/94
+@975 progress: 2/28 ep104_male graphics 70/94
+@975 progress: 2/28 ep104_male graphics 80/94
+@975 progress: 2/28 ep104_male graphics 90/94
+@988 progress: 2/28 ep102_male cooking schedule
 @992 progress: 2/28 ep101_female putting in place
-@1002 progress: 2/28 ep104 cooking schedule
-@1010 progress: 2/28 ep102 putting in place
-@1020 progress: 2/28 ep104 putting in place
-@1023 ep103: made at b776348b
+@1002 progress: 2/28 ep104_male cooking schedule
+@1010 progress: 2/28 ep102_male putting in place
+@1020 progress: 2/28 ep104_male putting in place
+@1023 ep103_male: made at b776348b
 @1023 progress: 2/28 ep103_female slicing
 @1036 ep101_female: made at b776348b
 @1036 ep101_female: up to date at b776348b
-@1037 progress: 2/28 ep105 slicing
-@1053 ep104: made at b776348b
+@1037 progress: 2/28 ep105_male slicing
+@1053 ep104_male: made at b776348b
 @1053 progress: 2/28 ep104_female slicing
-@1053 ep102: made at b776348b
+@1053 ep102_male: made at b776348b
 @1053 progress: 2/28 ep102_female slicing
 @1110 progress: 2/28 ep103_female cooking
 @1133 progress: 2/28 ep103_female cooking programs
@@ -119,10 +119,10 @@
 @1215 progress: 2/28 ep104_female cooking
 @1221 progress: 2/28 ep102_female cooking programs
 @1224 ep103_female: made at b776348b
-@1224 ep103: up to date at b776348b
-@1225 progress: 2/28 ep106 slicing
+@1224 ep103_male: up to date at b776348b
+@1225 progress: 2/28 ep106_male slicing
 @1228 progress: 2/28 ep102_female graphics 0/93
-@1236 progress: 2/28 ep105 cooking
+@1236 progress: 2/28 ep105_male cooking
 @1236 progress: 2/28 ep104_female cooking programs
 @1237 progress: 2/28 ep102_female graphics 10/93
 @1241 progress: 2/28 ep104_female graphics 0/94
@@ -135,8 +135,8 @@
 @1250 progress: 2/28 ep102_female graphics 80/93
 @1250 progress: 2/28 ep102_female graphics 90/93
 @1252 progress: 2/28 ep104_female graphics 10/94
-@1258 progress: 2/28 ep105 cooking programs
-@1263 progress: 2/28 ep105 graphics 0/83
+@1258 progress: 2/28 ep105_male cooking programs
+@1263 progress: 2/28 ep105_male graphics 0/83
 @1269 progress: 2/28 ep102_female cooking schedule
 @1269 progress: 2/28 ep104_female graphics 20/94
 @1269 progress: 2/28 ep104_female graphics 30/94
@@ -146,87 +146,87 @@
 @1272 progress: 2/28 ep104_female graphics 70/94
 @1273 progress: 2/28 ep104_female graphics 80/94
 @1273 progress: 2/28 ep104_female graphics 90/94
-@1277 progress: 2/28 ep105 graphics 10/83
-@1277 progress: 2/28 ep105 graphics 20/83
-@1281 progress: 2/28 ep105 graphics 30/83
-@1281 progress: 2/28 ep105 graphics 40/83
-@1281 progress: 2/28 ep105 graphics 50/83
-@1281 progress: 2/28 ep105 graphics 60/83
-@1281 progress: 2/28 ep105 graphics 70/83
-@1281 progress: 2/28 ep105 graphics 80/83
+@1277 progress: 2/28 ep105_male graphics 10/83
+@1277 progress: 2/28 ep105_male graphics 20/83
+@1281 progress: 2/28 ep105_male graphics 30/83
+@1281 progress: 2/28 ep105_male graphics 40/83
+@1281 progress: 2/28 ep105_male graphics 50/83
+@1281 progress: 2/28 ep105_male graphics 60/83
+@1281 progress: 2/28 ep105_male graphics 70/83
+@1281 progress: 2/28 ep105_male graphics 80/83
 @1283 progress: 2/28 ep102_female putting in place
 @1296 progress: 2/28 ep104_female cooking schedule
-@1297 progress: 2/28 ep105 cooking schedule
-@1314 progress: 2/28 ep105 putting in place
+@1297 progress: 2/28 ep105_male cooking schedule
+@1314 progress: 2/28 ep105_male putting in place
 @1318 progress: 2/28 ep104_female putting in place
 @1328 ep102_female: made at b776348b
-@1328 ep102: up to date at b776348b
-@1330 progress: 2/28 ep107 slicing
-@1359 ep105: made at b776348b
+@1328 ep102_male: up to date at b776348b
+@1330 progress: 2/28 ep107_male slicing
+@1359 ep105_male: made at b776348b
 @1359 progress: 2/28 ep105_female slicing
 @1361 ep104_female: made at b776348b
-@1361 ep104: up to date at b776348b
-@1363 progress: 2/28 ep108 slicing
-@1372 progress: 2/28 ep106 cooking
-@1392 progress: 2/28 ep106 cooking programs
-@1395 progress: 2/28 ep106 graphics 0/85
-@1415 progress: 2/28 ep106 graphics 10/85
-@1418 progress: 2/28 ep106 graphics 20/85
-@1423 progress: 2/28 ep106 graphics 30/85
-@1423 progress: 2/28 ep106 graphics 40/85
-@1423 progress: 2/28 ep106 graphics 50/85
-@1423 progress: 2/28 ep106 graphics 60/85
-@1423 progress: 2/28 ep106 graphics 70/85
-@1423 progress: 2/28 ep106 graphics 80/85
-@1444 progress: 2/28 ep106 cooking schedule
-@1461 progress: 2/28 ep106 putting in place
-@1476 ep106: made at b776348b
+@1361 ep104_male: up to date at b776348b
+@1363 progress: 2/28 ep108_male slicing
+@1372 progress: 2/28 ep106_male cooking
+@1392 progress: 2/28 ep106_male cooking programs
+@1395 progress: 2/28 ep106_male graphics 0/85
+@1415 progress: 2/28 ep106_male graphics 10/85
+@1418 progress: 2/28 ep106_male graphics 20/85
+@1423 progress: 2/28 ep106_male graphics 30/85
+@1423 progress: 2/28 ep106_male graphics 40/85
+@1423 progress: 2/28 ep106_male graphics 50/85
+@1423 progress: 2/28 ep106_male graphics 60/85
+@1423 progress: 2/28 ep106_male graphics 70/85
+@1423 progress: 2/28 ep106_male graphics 80/85
+@1444 progress: 2/28 ep106_male cooking schedule
+@1461 progress: 2/28 ep106_male putting in place
+@1476 ep106_male: made at b776348b
 @1476 progress: 2/28 ep106_female slicing
-@1486 progress: 2/28 ep107 cooking
-@1504 progress: 2/28 ep107 cooking programs
-@1508 progress: 2/28 ep107 graphics 0/87
+@1486 progress: 2/28 ep107_male cooking
+@1504 progress: 2/28 ep107_male cooking programs
+@1508 progress: 2/28 ep107_male graphics 0/87
 @1515 progress: 2/28 ep105_female cooking
-@1526 progress: 2/28 ep107 graphics 10/87
-@1526 progress: 2/28 ep107 graphics 20/87
-@1527 progress: 2/28 ep108 cooking
-@1530 progress: 2/28 ep107 graphics 30/87
-@1530 progress: 2/28 ep107 graphics 40/87
-@1530 progress: 2/28 ep107 graphics 50/87
-@1530 progress: 2/28 ep107 graphics 60/87
-@1530 progress: 2/28 ep107 graphics 70/87
-@1531 progress: 2/28 ep107 graphics 80/87
+@1526 progress: 2/28 ep107_male graphics 10/87
+@1526 progress: 2/28 ep107_male graphics 20/87
+@1527 progress: 2/28 ep108_male cooking
+@1530 progress: 2/28 ep107_male graphics 30/87
+@1530 progress: 2/28 ep107_male graphics 40/87
+@1530 progress: 2/28 ep107_male graphics 50/87
+@1530 progress: 2/28 ep107_male graphics 60/87
+@1530 progress: 2/28 ep107_male graphics 70/87
+@1531 progress: 2/28 ep107_male graphics 80/87
 @1541 progress: 2/28 ep105_female cooking programs
 @1546 progress: 2/28 ep105_female graphics 0/83
-@1547 progress: 2/28 ep107 cooking schedule
-@1550 progress: 2/28 ep108 cooking programs
-@1554 progress: 2/28 ep108 graphics 0/89
-@1555 progress: 2/28 ep107 putting in place
+@1547 progress: 2/28 ep107_male cooking schedule
+@1550 progress: 2/28 ep108_male cooking programs
+@1554 progress: 2/28 ep108_male graphics 0/89
+@1555 progress: 2/28 ep107_male putting in place
 @1559 progress: 2/28 ep105_female graphics 10/83
 @1559 progress: 2/28 ep105_female graphics 20/83
 @1562 progress: 2/28 ep105_female graphics 30/83
 @1562 progress: 2/28 ep105_female graphics 40/83
-@1562 progress: 2/28 ep108 graphics 10/89
+@1562 progress: 2/28 ep108_male graphics 10/89
 @1562 progress: 2/28 ep105_female graphics 50/83
 @1563 progress: 2/28 ep105_female graphics 60/83
 @1563 progress: 2/28 ep105_female graphics 70/83
 @1563 progress: 2/28 ep105_female graphics 80/83
-@1567 progress: 2/28 ep108 graphics 20/89
-@1567 progress: 2/28 ep108 graphics 30/89
-@1570 ep107: made at b776348b
+@1567 progress: 2/28 ep108_male graphics 20/89
+@1567 progress: 2/28 ep108_male graphics 30/89
+@1570 ep107_male: made at b776348b
 @1570 progress: 2/28 ep107_female slicing
-@1571 progress: 2/28 ep108 graphics 40/89
-@1571 progress: 2/28 ep108 graphics 50/89
-@1571 progress: 2/28 ep108 graphics 60/89
-@1571 progress: 2/28 ep108 graphics 70/89
-@1571 progress: 2/28 ep108 graphics 80/89
+@1571 progress: 2/28 ep108_male graphics 40/89
+@1571 progress: 2/28 ep108_male graphics 50/89
+@1571 progress: 2/28 ep108_male graphics 60/89
+@1571 progress: 2/28 ep108_male graphics 70/89
+@1571 progress: 2/28 ep108_male graphics 80/89
 @1574 progress: 2/28 ep105_female cooking schedule
 @1585 progress: 2/28 ep105_female putting in place
-@1587 progress: 2/28 ep108 cooking schedule
-@1596 progress: 2/28 ep108 putting in place
+@1587 progress: 2/28 ep108_male cooking schedule
+@1596 progress: 2/28 ep108_male putting in place
 @1614 ep105_female: made at b776348b
-@1614 ep105: up to date at b776348b
+@1614 ep105_male: up to date at b776348b
 @1617 progress: 2/28 adv_forestTreehouse slicing
-@1620 ep108: made at b776348b
+@1620 ep108_male: made at b776348b
 @1620 progress: 2/28 ep108_female slicing
 @1630 progress: 2/28 ep106_female cooking
 @1652 progress: 2/28 ep106_female cooking programs
@@ -261,15 +261,15 @@
 @1718 progress: 2/28 ep107_female graphics 70/87
 @1718 progress: 2/28 ep107_female graphics 80/87
 @1723 ep106_female: made at b776348b
-@1723 ep106: up to date at b776348b
-@1726 progress: 2/28 ep202 slicing
+@1723 ep106_male: up to date at b776348b
+@1726 progress: 2/28 ep202_male slicing
 @1731 progress: 2/28 ep107_female cooking schedule
 @1739 progress: 2/28 ep107_female putting in place
 @1741 progress: 2/28 ep108_female cooking
 @1756 ep107_female: made at b776348b
-@1756 ep107: up to date at b776348b
+@1756 ep107_male: up to date at b776348b
 @1758 progress: 2/28 ep108_female cooking programs
-@1759 progress: 2/28 ep203 slicing
+@1759 progress: 2/28 ep203_male slicing
 @1764 progress: 2/28 ep108_female graphics 0/89
 @1774 progress: 2/28 ep108_female graphics 10/89
 @1780 progress: 2/28 ep108_female graphics 20/89
@@ -282,10 +282,10 @@
 @1800 progress: 2/28 ep108_female cooking schedule
 @1812 progress: 2/28 ep108_female putting in place
 @1833 ep108_female: made at b776348b
-@1833 ep108: up to date at b776348b
+@1833 ep108_male: up to date at b776348b
 @1833 s1: ready to balance
 @1833 progress: 2/28 s1 balancing
-@1836 progress: 2/28 ep204 slicing
+@1836 progress: 2/28 ep204_male slicing
 @1837 progress: 2/28 s1 balancing reading
 @1849 progress: 2/28 s1 balancing placing
 @2435 progress: 2/28 s1 balancing archives 0/16
@@ -308,65 +308,65 @@
 @2624 progress: 2/28 s1 balancing checking
 @2632 progress: 2/28 s1 balancing records
 @2639 progress: 2/28 s1 balancing records
-@2639 progress: 2/28 ep101 cooking agents, symbols, branches, schedule
-@2686 progress: 2/28 ep102 cooking agents, symbols, branches, schedule
+@2639 progress: 2/28 ep101_male cooking agents, symbols, branches, schedule
+@2686 progress: 2/28 ep102_male cooking agents, symbols, branches, schedule
 @2717 progress: 2/28 ep102_female cooking agents, symbols, branches, schedule
-@2740 progress: 2/28 ep103 cooking agents, symbols, branches, schedule
+@2740 progress: 2/28 ep103_male cooking agents, symbols, branches, schedule
 @2765 progress: 2/28 ep103_female cooking agents, symbols, branches, schedule
-@2785 progress: 2/28 ep104 cooking agents, symbols, branches, schedule
-@2806 progress: 2/28 ep204 cooking
+@2785 progress: 2/28 ep104_male cooking agents, symbols, branches, schedule
+@2806 progress: 2/28 ep204_male cooking
 @2817 progress: 2/28 ep104_female cooking agents, symbols, branches, schedule
-@2832 progress: 2/28 ep202 cooking
-@2836 progress: 2/28 ep204 cooking programs
+@2832 progress: 2/28 ep202_male cooking
+@2836 progress: 2/28 ep204_male cooking programs
 @2843 progress: 2/28 ep105_female cooking agents, symbols, branches, schedule
-@2858 progress: 2/28 ep202 cooking programs
+@2858 progress: 2/28 ep202_male cooking programs
 @2867 progress: 2/28 ep106_female cooking agents, symbols, branches, schedule
-@2871 progress: 2/28 ep203 cooking
+@2871 progress: 2/28 ep203_male cooking
 @2893 progress: 2/28 ep107_female cooking agents, symbols, branches, schedule
-@2906 progress: 2/28 ep203 cooking programs
+@2906 progress: 2/28 ep203_male cooking programs
 @2918 progress: 2/28 ep108_female cooking agents, symbols, branches, schedule
 @2950 s1: balanced
-@3040 progress: 2/28 ep204 graphics 0/98
-@3043 progress: 2/28 ep204 graphics 10/98
-@3045 progress: 2/28 ep204 graphics 20/98
-@3045 progress: 2/28 ep204 graphics 30/98
-@3045 progress: 2/28 ep204 graphics 40/98
-@3045 progress: 2/28 ep204 graphics 50/98
-@3046 progress: 2/28 ep204 graphics 60/98
-@3046 progress: 2/28 ep204 graphics 70/98
-@3046 progress: 2/28 ep204 graphics 80/98
-@3046 progress: 2/28 ep204 graphics 90/98
-@3053 progress: 2/28 ep202 graphics 0/99
-@3057 progress: 2/28 ep204 cooking schedule
-@3058 progress: 2/28 ep202 graphics 10/99
-@3058 progress: 2/28 ep202 graphics 20/99
-@3058 progress: 2/28 ep202 graphics 30/99
-@3058 progress: 2/28 ep202 graphics 40/99
-@3058 progress: 2/28 ep202 graphics 50/99
-@3059 progress: 2/28 ep202 graphics 60/99
-@3059 progress: 2/28 ep202 graphics 70/99
-@3059 progress: 2/28 ep202 graphics 80/99
-@3059 progress: 2/28 ep202 graphics 90/99
-@3066 progress: 2/28 ep204 putting in place
-@3069 progress: 2/28 ep203 graphics 0/95
-@3072 progress: 2/28 ep203 graphics 10/95
-@3072 progress: 2/28 ep203 graphics 20/95
-@3072 progress: 2/28 ep203 graphics 30/95
-@3072 progress: 2/28 ep203 graphics 40/95
-@3072 progress: 2/28 ep203 graphics 50/95
-@3072 progress: 2/28 ep203 graphics 60/95
-@3073 progress: 2/28 ep203 graphics 70/95
-@3075 progress: 2/28 ep203 graphics 80/95
-@3075 progress: 2/28 ep203 graphics 90/95
-@3082 progress: 2/28 ep202 cooking schedule
-@3086 progress: 2/28 ep203 cooking schedule
-@3093 progress: 2/28 ep202 putting in place
-@3094 progress: 2/28 ep203 putting in place
-@3229 ep203: made at b776348b
+@3040 progress: 2/28 ep204_male graphics 0/98
+@3043 progress: 2/28 ep204_male graphics 10/98
+@3045 progress: 2/28 ep204_male graphics 20/98
+@3045 progress: 2/28 ep204_male graphics 30/98
+@3045 progress: 2/28 ep204_male graphics 40/98
+@3045 progress: 2/28 ep204_male graphics 50/98
+@3046 progress: 2/28 ep204_male graphics 60/98
+@3046 progress: 2/28 ep204_male graphics 70/98
+@3046 progress: 2/28 ep204_male graphics 80/98
+@3046 progress: 2/28 ep204_male graphics 90/98
+@3053 progress: 2/28 ep202_male graphics 0/99
+@3057 progress: 2/28 ep204_male cooking schedule
+@3058 progress: 2/28 ep202_male graphics 10/99
+@3058 progress: 2/28 ep202_male graphics 20/99
+@3058 progress: 2/28 ep202_male graphics 30/99
+@3058 progress: 2/28 ep202_male graphics 40/99
+@3058 progress: 2/28 ep202_male graphics 50/99
+@3059 progress: 2/28 ep202_male graphics 60/99
+@3059 progress: 2/28 ep202_male graphics 70/99
+@3059 progress: 2/28 ep202_male graphics 80/99
+@3059 progress: 2/28 ep202_male graphics 90/99
+@3066 progress: 2/28 ep204_male putting in place
+@3069 progress: 2/28 ep203_male graphics 0/95
+@3072 progress: 2/28 ep203_male graphics 10/95
+@3072 progress: 2/28 ep203_male graphics 20/95
+@3072 progress: 2/28 ep203_male graphics 30/95
+@3072 progress: 2/28 ep203_male graphics 40/95
+@3072 progress: 2/28 ep203_male graphics 50/95
+@3072 progress: 2/28 ep203_male graphics 60/95
+@3073 progress: 2/28 ep203_male graphics 70/95
+@3075 progress: 2/28 ep203_male graphics 80/95
+@3075 progress: 2/28 ep203_male graphics 90/95
+@3082 progress: 2/28 ep202_male cooking schedule
+@3086 progress: 2/28 ep203_male cooking schedule
+@3093 progress: 2/28 ep202_male putting in place
+@3094 progress: 2/28 ep203_male putting in place
+@3229 ep203_male: made at b776348b
 @3229 progress: 2/28 ep203_female slicing
-@3229 ep204: made at b776348b
+@3229 ep204_male: made at b776348b
 @3229 progress: 2/28 ep204_female slicing
-@3249 ep202: made at b776348b
+@3249 ep202_male: made at b776348b
 @3249 progress: 2/28 ep202_female slicing
 @3258 progress: 2/28 ep201_female cooking
 @3288 progress: 2/28 ep201_female cooking programs
@@ -384,7 +384,7 @@
 @3424 progress: 2/28 ep201_female putting in place
 @3544 ep201_female: made at b776348b
 @3544 ep201_female: up to date at b776348b
-@3547 progress: 2/28 ep205 slicing
+@3547 progress: 2/28 ep205_male slicing
 @3714 progress: 2/28 ep203_female cooking
 @3742 progress: 2/28 ep203_female cooking programs
 @3769 progress: 2/28 ep204_female cooking
@@ -404,7 +404,7 @@
 @3798 progress: 2/28 ep204_female cooking programs
 @3799 progress: 2/28 ep202_female cooking programs
 @3815 ep203_female: made at b776348b
-@3815 ep203: up to date at b776348b
+@3815 ep203_male: up to date at b776348b
 @3818 progress: 2/28 adv_orderHallTreasureRoom201 slicing
 @3835 progress: 2/28 ep202_female graphics 0/99
 @3839 progress: 2/28 ep204_female graphics 0/98
@@ -431,31 +431,31 @@
 @3878 progress: 2/28 ep204_female putting in place
 @3895 progress: 2/28 ep202_female putting in place
 @3937 ep204_female: made at b776348b
-@3937 ep204: up to date at b776348b
+@3937 ep204_male: up to date at b776348b
 @3946 ep202_female: made at b776348b
-@3946 ep202: up to date at b776348b
+@3946 ep202_male: up to date at b776348b
 @3986 progress: 2/28 adv_orderHallTreasureRoom201 cooking
 @3997 progress: 2/28 adv_orderHallTreasureRoom201 cooking programs
-@4000 progress: 2/28 ep205 cooking
-@4029 progress: 2/28 ep205 cooking programs
+@4000 progress: 2/28 ep205_male cooking
+@4029 progress: 2/28 ep205_male cooking programs
 @4090 progress: 2/28 adv_orderHallTreasureRoom201 graphics 0/1
 @4094 progress: 2/28 adv_orderHallTreasureRoom201 cooking schedule
 @4095 progress: 2/28 adv_orderHallTreasureRoom201 putting in place
 @4108 adv_orderHallTreasureRoom201: made at b776348b
 @4108 adv_orderHallTreasureRoom201: up to date at b776348b
-@4187 progress: 2/28 ep205 graphics 0/98
-@4196 progress: 2/28 ep205 graphics 10/98
-@4198 progress: 2/28 ep205 graphics 20/98
-@4198 progress: 2/28 ep205 graphics 30/98
-@4198 progress: 2/28 ep205 graphics 40/98
-@4198 progress: 2/28 ep205 graphics 50/98
-@4198 progress: 2/28 ep205 graphics 60/98
-@4198 progress: 2/28 ep205 graphics 70/98
-@4199 progress: 2/28 ep205 graphics 80/98
-@4199 progress: 2/28 ep205 graphics 90/98
-@4211 progress: 2/28 ep205 cooking schedule
-@4220 progress: 2/28 ep205 putting in place
-@4247 ep205: made at b776348b
+@4187 progress: 2/28 ep205_male graphics 0/98
+@4196 progress: 2/28 ep205_male graphics 10/98
+@4198 progress: 2/28 ep205_male graphics 20/98
+@4198 progress: 2/28 ep205_male graphics 30/98
+@4198 progress: 2/28 ep205_male graphics 40/98
+@4198 progress: 2/28 ep205_male graphics 50/98
+@4198 progress: 2/28 ep205_male graphics 60/98
+@4198 progress: 2/28 ep205_male graphics 70/98
+@4199 progress: 2/28 ep205_male graphics 80/98
+@4199 progress: 2/28 ep205_male graphics 90/98
+@4211 progress: 2/28 ep205_male cooking schedule
+@4220 progress: 2/28 ep205_male putting in place
+@4247 ep205_male: made at b776348b
 @4247 progress: 2/28 ep205_female slicing
 @4550 progress: 2/28 ep205_female cooking
 @4576 progress: 2/28 ep205_female cooking programs
@@ -472,7 +472,7 @@
 @4623 progress: 2/28 ep205_female cooking schedule
 @4631 progress: 2/28 ep205_female putting in place
 @4657 ep205_female: made at b776348b
-@4657 ep205: up to date at b776348b
+@4657 ep205_male: up to date at b776348b
 @4658 s2: ready to balance
 @4658 progress: 28/28 s2 balancing
 @4661 progress: 28/28 s2 balancing reading
@@ -491,14 +491,14 @@
 @4866 progress: 28/28 s2 balancing checking
 @4871 progress: 28/28 s2 balancing records
 @4877 progress: 28/28 s2 balancing records
-@4877 progress: 28/28 ep201 cooking agents, symbols, branches, schedule
-@4908 progress: 28/28 ep202 cooking agents, symbols, branches, schedule
+@4877 progress: 28/28 ep201_male cooking agents, symbols, branches, schedule
+@4908 progress: 28/28 ep202_male cooking agents, symbols, branches, schedule
 @4933 progress: 28/28 ep202_female cooking agents, symbols, branches, schedule
-@4959 progress: 28/28 ep203 cooking agents, symbols, branches, schedule
+@4959 progress: 28/28 ep203_male cooking agents, symbols, branches, schedule
 @4982 progress: 28/28 ep203_female cooking agents, symbols, branches, schedule
-@5006 progress: 28/28 ep204 cooking agents, symbols, branches, schedule
+@5006 progress: 28/28 ep204_male cooking agents, symbols, branches, schedule
 @5030 progress: 28/28 ep204_female cooking agents, symbols, branches, schedule
-@5055 progress: 28/28 ep205 cooking agents, symbols, branches, schedule
+@5055 progress: 28/28 ep205_male cooking agents, symbols, branches, schedule
 @5084 progress: 28/28 ep205_female cooking agents, symbols, branches, schedule
 @5112 s2: balanced
 @5114 game: up to date at b776348b

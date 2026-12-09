@@ -131,7 +131,12 @@ CheckOutcome checkFirstScenes(
 /// episodes', in bytes.
 int seasonSize(String game, int season) {
   var n = 0;
-  for (final o in [seasonIdOf(season), ...episodeOverlays(game, season)]) {
+  // The bases of the episodes hold most of their files.
+  for (final o in {
+    seasonIdOf(season),
+    ...seasonEpisodes(season),
+    ...episodeOverlays(game, season),
+  }) {
     final d = Directory('$game/$o');
     if (!d.existsSync()) continue;
     for (final f in d.listSync(recursive: true).whereType<File>()) {

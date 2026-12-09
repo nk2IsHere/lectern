@@ -102,7 +102,7 @@ void main() {
   });
 
   test('without --slice, episode 1 of the repository', () {
-    expect(PlayerArgs.parse([]).slice, convertedSlice('ep101'));
+    expect(PlayerArgs.parse([]).slice, convertedSlice('ep101_male'));
   });
 
   test('without --slice, a recorded route plays on the slice it names', () {
@@ -122,7 +122,7 @@ void main() {
     final script = File('${dir.path}/route.json')..writeAsStringSync('{}');
     expect(
       PlayerArgs.parse(['--route=${script.path}']).slice,
-      convertedSlice('ep101'),
+      convertedSlice('ep101_male'),
     );
   });
 

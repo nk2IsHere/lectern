@@ -60,8 +60,10 @@ bool metalCompilerFound() => _metalCompiler ??= () {
 }();
 
 /// The episode that the overlay [name] belongs to, such as `ep101` for
-/// `ep101_female`, or null for a season's overlay or a scene's slice.
-String? _episodeOf(String name) => switch (setupOverlayOf(name)?.episode) {
+/// `ep101_female` and for its base `ep101`, or null for a season's overlay
+/// or a scene's slice.
+String? _episodeOf(String name) => switch (setupOverlayOf(name)?.episode ??
+    (gameDeclarations().layersOfBase(name).isEmpty ? null : name)) {
   final e? when gameDeclarations().slice(e)?.isEpisode ?? false => e,
   _ => null,
 };

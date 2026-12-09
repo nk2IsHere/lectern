@@ -110,8 +110,50 @@ String? seasonOverlayOf(String slice, String season) {
 /// a recorded route holds it, becomes the overlay of the same name in the
 /// game folder of [data], or else the old slice folder of that name there,
 /// and [note] receives a line that gives the path in use. Any other path
-/// stays as it is. [data] is [mcsmData] by default.
+/// stays as it is. [data] is [mcsmData] by default. Throws [NotPlayable]
+/// for an episode's base.
 String resolveSlice(
+  String path, {
+  String? data,
+  void Function(String line)? note,
+}) {
+  final slice = _resolveSlice(path, data: data, note: note);
+  _refuseBase(slice);
+  return slice;
+}
+
+/// A slice that does not play alone, such as an episode's base.
+final class NotPlayable implements Exception {
+  NotPlayable(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Throws [NotPlayable] for the base of an episode's layers: a folder that
+/// a split made, or a name that the declarations give layers to and no
+/// folder of the layout before layers holds.
+void _refuseBase(String slice) {
+  final exists = Directory(slice).existsSync();
+  if (exists && !SliceOverlays.isBase(slice)) return;
+  final name = baseNameOf(slice);
+  List<String> layers;
+  try {
+    layers = gameDeclarations().layersOfBase(name);
+  } on Object {
+    layers = const [];
+  }
+  if (!exists && layers.isEmpty) return;
+  final named = layers.length < 2
+      ? layers.join()
+      : '${layers.take(layers.length - 1).join(', ')} or ${layers.last}';
+  throw NotPlayable(
+    '$name is the base of an episode, which does not play alone. Play one '
+    'of its layers${named.isEmpty ? '' : ': $named'}.',
+  );
+}
+
+String _resolveSlice(
   String path, {
   String? data,
   void Function(String line)? note,

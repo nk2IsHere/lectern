@@ -22,7 +22,10 @@ void main() {
   group('a first conversion', () {
     test("the owner's run: Season One made, Season Two's first slicing", () {
       final p = takeAll(
-        linesUntil('first_conversion', 'progress: cook ep101 graphics 45/90'),
+        linesUntil(
+          'first_conversion',
+          'progress: cook ep101_male graphics 45/90',
+        ),
       );
       var ep = p.episodes['ep101']!;
       expect(ep.base.state, ConvertState.converting);
@@ -40,7 +43,7 @@ void main() {
         ),
       );
       expect(ep.options['female']!.state, ConvertState.waiting);
-      expect(p.working, {'ep101'});
+      expect(p.working, {'ep101_male'});
 
       takeAll(
         linesUntil('first_conversion', 'progress: 1/28 s1 packing'),
@@ -57,8 +60,8 @@ void main() {
       final s2 = p.episodes['ep201']!;
       expect(s2.base.state, ConvertState.converting);
       expect(s2.base.step, ConvertStep.read);
-      expect(p.working, {'ep201'});
-      expect(p.current, 'ep201');
+      expect(p.working, {'ep201_male'});
+      expect(p.current, 'ep201_male');
       expect(p.finished, isFalse);
     });
 
@@ -94,7 +97,9 @@ void main() {
 
     test('the time left before an overlay is made', () {
       final first = converted(
-        takeAll(linesUntil('first_conversion', 'progress: 1/28 ep101 slicing')),
+        takeAll(
+          linesUntil('first_conversion', 'progress: 1/28 ep101_male slicing'),
+        ),
         at: lineTime,
         spent: Duration.zero,
       );
@@ -128,7 +133,7 @@ void main() {
     test('the end of a run of several at once, with a failed overlay', () {
       final p = takeAll([
         ...toolLines('first_conversion'),
-        'ep201: made at 5fdaac36',
+        'ep201_male: made at 5fdaac36',
         ...toolLines('first_conversion_parallel'),
       ]);
       expect(p.episodes['ep101']!.state, ConvertState.done);
@@ -158,12 +163,12 @@ void main() {
 
     test('a season without female Jesse has one part an episode', () {
       final p = ToolProgress(const ['ep101', 'ep102']);
-      for (final l in linesUntil('first_conversion', 'ep101: made at')) {
+      for (final l in linesUntil('first_conversion', 'ep101_male: made at')) {
         p.take(l);
       }
       expect(p.episodes['ep101']!.state, ConvertState.done);
       expect(p.episodes['ep101']!.options['female'], isNull);
-      p.take('progress: 2/2 ep102 taking the staged slice');
+      p.take('progress: 2/2 ep102_male taking the staged slice');
       expect(p.episodes['ep102']!.base.step, ConvertStep.saved);
       p.take('game: up to date at 5fdaac36');
       expect(p.finished, isTrue);
@@ -176,9 +181,9 @@ void main() {
     test('the lines of a migration in a conversion move no made episode', () {
       final p =
           ToolProgress(const ['ep201', 'ep202'], options: const ['female'])
-            ..take('ep201: made at 5fdaac36')
+            ..take('ep201_male: made at 5fdaac36')
             ..take('ep201_female: made at 5fdaac36')
-            ..take('ep202: made at 5fdaac36')
+            ..take('ep202_male: made at 5fdaac36')
             ..take('ep202_female: made at 5fdaac36');
       for (final l in toolLines('migration')) {
         if (!l.startsWith('game: ')) p.take(l);

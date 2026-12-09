@@ -513,9 +513,15 @@ class PlayerArgs {
       slice = resolveSlice(
         opts['slice'] ??
             _routeSlice(opts['route']) ??
-            convertedSlice(gameDeclarations().seasons.first.base),
+            convertedSlice(
+              gameDeclarations().playableNamed(
+                gameDeclarations().seasons.first.base,
+              ),
+            ),
         note: note,
       );
+    } on NotPlayable catch (e) {
+      throw UsageError('--slice: ${e.message}');
     } on StateError {
       throw UsageError('--slice is required outside the mcsm repository');
     }

@@ -10,20 +10,20 @@ CatalogEntry _ep(String name, int season) => CatalogEntry(
   name: name,
   path: '/game/$name',
   season: season,
-  episodeSet: 'Minecraft${name.substring(2)}',
+  episodeSet: 'Minecraft${name.substring(2, 5)}',
   scene: 'adv_x.scene',
 );
 
 void main() {
   final both = {
-    1: [_ep('ep101', 1)],
-    2: [_ep('ep201', 2)],
+    1: [_ep('ep101_male', 1)],
+    2: [_ep('ep201_male', 2)],
   };
   final oneOnly = {
-    1: [_ep('ep101', 1)],
+    1: [_ep('ep101_male', 1)],
   };
   final twoOnly = {
-    2: [_ep('ep201', 2)],
+    2: [_ep('ep201_male', 2)],
   };
 
   test("the look is the one season's, else the player's choice", () {

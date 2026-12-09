@@ -71,7 +71,7 @@ void main() {
 
   /// A game folder with S1's first episode and S2's.
   void folder() {
-    for (final (season, name) in [('s1', 'ep101'), ('s2', 'ep201')]) {
+    for (final (season, name) in [('s1', 'ep101_male'), ('s2', 'ep201_male')]) {
       Directory('${root.path}/$season').createSync(recursive: true);
       File('${root.path}/$season/metadata.yml').writeAsStringSync('# $season');
       Directory('${root.path}/$name').createSync(recursive: true);

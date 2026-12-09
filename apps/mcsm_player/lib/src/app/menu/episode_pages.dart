@@ -38,7 +38,14 @@ String seasonTitle(int n) => gameDeclarations().seasonAt(n)?.label ?? '';
 String overlayWords(String name) {
   final d = gameDeclarations();
   if (d.season(name) case final s?) return s.label;
-  if (d.overlayOf(name) case (:final slice, :final option)) {
+  // An episode's base reads as its episode.
+  final of =
+      d.overlayOf(name) ??
+      switch (d.slice(name)) {
+        final s? => (slice: s, option: null),
+        null => null,
+      };
+  if (of case (:final slice, :final option)) {
     final number = d.episodeNumber(slice);
     if (number == null) return name;
     final title = d.season(slice.season)?.label ?? slice.season;

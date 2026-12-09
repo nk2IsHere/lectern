@@ -22,7 +22,7 @@ void main() {
   )..parent.createSync(recursive: true)).writeAsStringSync(text);
 
   /// A season of [episodes] that every fast check passes on.
-  void folder({List<String> episodes = const ['ep101', 'ep102']}) {
+  void folder({List<String> episodes = const ['ep101_male', 'ep102_male']}) {
     write('s1/metadata.yml', 'format: $gameFormat\ncontents: "c0"\n');
     for (final e in episodes) {
       write(
@@ -42,8 +42,12 @@ void main() {
   }
 
   test('a sound folder passes the fast checks', () {
-    folder(episodes: const ['ep101', 'ep101_female', 'ep102']);
-    expect(episodeOverlays(game, 1), ['ep101', 'ep101_female', 'ep102']);
+    folder(episodes: const ['ep101_male', 'ep101_female', 'ep102_male']);
+    expect(episodeOverlays(game, 1), [
+      'ep101_female',
+      'ep101_male',
+      'ep102_male',
+    ]);
     expect(episodeOverlays(game, 2), isEmpty);
     expect(checkSeasonOpens(game, 1).state, CheckState.passed);
     expect(checkCookedCurrent(game).state, CheckState.passed);
@@ -53,18 +57,21 @@ void main() {
 
   test('each fault fails its check with the overlay named', () {
     folder();
-    File('$game/ep102/cooked/branches.json').deleteSync();
-    expect(checkSeasonOpens(game, 1).fault, 'ep102: no cooked/branches.json');
-    write('ep102/cooked/branches.json', '{');
-    expect(checkSeasonOpens(game, 1).fault, startsWith('ep102: '));
+    File('$game/ep102_male/cooked/branches.json').deleteSync();
+    expect(
+      checkSeasonOpens(game, 1).fault,
+      'ep102_male: no cooked/branches.json',
+    );
+    write('ep102_male/cooked/branches.json', '{');
+    expect(checkSeasonOpens(game, 1).fault, startsWith('ep102_male: '));
     expect(checkSeasonOpens(game, 2).fault, 'no episode of season 2');
-    write('ep101/cooked/adv_scene/cooked.json', '{"version": 1}');
+    write('ep101_male/cooked/adv_scene/cooked.json', '{"version": 1}');
     expect(
       checkCookedCurrent(game).fault,
-      'ep101: cooked/adv_scene cooked by version 1',
+      'ep101_male: cooked/adv_scene cooked by version 1',
     );
-    write('ep102/metadata.yml', 'format: 0\ndependencies: [s1]\n');
-    expect(checkFormats(game).fault, 'ep102: older');
+    write('ep102_male/metadata.yml', 'format: 0\ndependencies: [s1]\n');
+    expect(checkFormats(game).fault, 'ep102_male: older');
   });
 
   test('the results come in the order of the Ready tab', () async {

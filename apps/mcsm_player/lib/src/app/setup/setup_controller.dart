@@ -265,7 +265,7 @@ final class SetupController extends ChangeNotifier {
         !madeOverBeneath(game, o, SliceOverlays.metadataOf('$game/$o'));
     for (final e in s.conversion.episodes) {
       if (!e.playable || !p.episodes.containsKey(e.overlay)) continue;
-      if (foreign(e.overlay)) continue;
+      if (foreign(setupOverlay(e.overlay, null))) continue;
       p.episodes[e.overlay] = SetupEpisode(
         e.overlay,
         base: SetupPart.made,
