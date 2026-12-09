@@ -100,6 +100,7 @@ extension _TtJoints on LookPasses {
     final into = ring[st.paddedTurn];
     final from = st.bytes!;
     into.setRange(0, from.length, from);
+    _slots.markRewritten(into);
     st.paddedVersion = st.version;
     return st.padded = into;
   }

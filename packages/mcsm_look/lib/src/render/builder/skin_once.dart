@@ -321,8 +321,10 @@ extension _SkinOnceDraws on LookPasses {
     final groups = b.groups[b.groupTurn = (b.groupTurn + 1) % 3]..clear();
     final jointTable = b.joints.bytes, meshTable = b.meshes.words;
     var texel = 0;
+    var moved = false;
     for (var i = 0; i < n; i++) {
       final p = b.frame[i]..inFrame = false;
+      if (_jointRoles[p.joints]?.written == _slots.frame) moved = true;
       final (base, count, _) = p.source;
       final bytes = _jointsOf(p.joints);
       final span = _jointTexels(p);
@@ -340,7 +342,11 @@ extension _SkinOnceDraws on LookPasses {
     }
     b.frame.clear();
     _context.buffer(_skinOut, b.outFloats * 4);
-    final jointBytes = _context.role(b.jointsRole, b.joints.view(texel * 16));
+    final jointView = b.joints.view(texel * 16);
+    // A table with joints written this frame differs from the last one, and
+    // the plan writer copies it without comparing.
+    if (moved) _slots.markRewritten(jointView);
+    final jointBytes = _context.role(b.jointsRole, jointView);
     final meshBytes = _context.role(b.meshRole, b.meshes.view(n * 32));
     final groupBytes = _context.role(b.groupRole, groups.bytes);
     final group = groups.count, sources = b.vertices.view;
