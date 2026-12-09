@@ -1205,10 +1205,12 @@ frames.
 A real-time run also writes `events.jsonl` every 10 s and `trace.jsonl` (`run_trace.dart`), a line per tick with the
 game time, the wall step clamped at 0.1 s, `clock` (unclamped wall seconds), focus, keys, cursor, Jesse's and the
 camera's place, S2's pictures shown and the next picture's wait. Each cut (the game's RenderDelay hold) and scene switch
-is a `switch` event (`SwitchClock`): `ms` from its request to the first picture of a plan asked for after it, `frozen`
-from the last picture before it, its ticks and game time, the frame sections inside it and the runner's loads by kind
-and asker (`LoadTally`). A hold of 250 ms or more is also logged (`slow switch`) and `apps/mcsm_player/tool/switches.py
-<trace> [min ms]` lists them. Once a second a line carries `mem` in MB: `rss`, `footprint` (prismarine_jobs'
+is a `switch` event (`SwitchClock`): `ms` from its request to the first frame shown of a plan asked for after it,
+`frozen` from the last frame shown before it, its ticks and game time, the frame sections inside it and the runner's
+loads by kind and asker (`LoadTally`). A frame shows at its picture's first paint, or at once when its plan draws no
+picture, as while the pause menu hides the scene. The time that the window is off screen (hidden, minimised or
+suspended) is not in `ms` and `frozen` but in `away`. A hold of 250 ms or more is also logged (`slow switch`) and
+`apps/mcsm_player/tool/switches.py <trace> [min ms]` lists them. Once a second a line carries `mem` in MB: `rss`, `footprint` (prismarine_jobs'
 `processFootprint`: Activity Monitor's figure on macOS, the anonymous resident and swapped memory on Linux, the private
 bytes on Windows), `gpu` (Flutter GPU's textures and buffers) and `pcm` (the decoded-audio cache). The Dart heap needs
 an engine call that the release engine lacks ([perf](perf.md) "Memory over an episode").

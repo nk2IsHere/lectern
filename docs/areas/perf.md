@@ -235,14 +235,19 @@ shorten the opens measured and held more than they saved in a 1.5 GB scope.
 
 ### Frame pacing
 
-`--pace=auto` is the default ([decisions](../memory/decisions.md), [design](../superpowers/specs/2026-11-17-frame-pacing-design.md),
-`FramePace`); `display` and `2`–`4` fix it. The game steps on every n-th display frame, the fastest pace the scene holds
-evenly, decided once a second from late steps, steps without a picture and the stages' times. A step is whole display
-frames long, counted on a grid of frame starts that follows the earliest ticks, which makes game steps even where the
-pictures are. A route's replay is not paced unless `--pace=<n>` forces it. The profile's `pace` is the divisor. Two
-variants were tried and not kept. One held a plan that would be recorded across the next step's frame start until that
-frame's tick had run. The other ran Flutter's frames only on the display frames the game steps on, which showed fewer
-pictures in the lighter scenes. Neither moved the late steps.
+`--pace=auto` is the default ([decisions](../memory/decisions.md),
+[design](../superpowers/specs/2026-11-17-frame-pacing-design.md), `FramePace`); `display` and `2`–`4` fix it. The game
+steps on every n-th display frame, the fastest pace the scene holds evenly, decided once a second from late steps, steps
+without a picture and the stages' times. A step is whole display frames long, counted on a grid of frame starts that
+follows the earliest ticks, which makes game steps even where the pictures are. Steps that owe no picture measure
+nothing: a held frame, a frame whose plan draws no picture, as all do while the pause menu hides the scene, and a frame
+while the window is off screen. The pace tries the faster rate after a few seconds that held, also when the stage times
+do not fit it, with longer waits after failed tries (prismarine's `docs/areas/loop.md`). A pause, a slow stretch or a
+window drag then does not keep a scene at a slower rate once its frames are fast again. `$MCSM_DATA/evidence/pacepause/`
+has runs of Ep201 with a 30 s pause on the Mac. A route's replay is not paced unless `--pace=<n>` forces it. The
+profile's `pace` is the divisor. Two variants were tried and not kept. One held a plan that would be recorded across the
+next step's frame start until that frame's tick had run. The other ran Flutter's frames only on the display frames the
+game steps on, which showed fewer pictures in the lighter scenes. Neither moved the late steps.
 
 ### GC pacing
 
