@@ -8,7 +8,7 @@
 // static BLEND 0 1 2
 #include "bodies/scene/pulled_materials.glsl"
 layout(location = 14) flat in uvec4 vPulledMaterial;
-precision mediump float;
+precision highp float;
 precision highp int;
 #include "bodies/scene/material_varyings.glsl"
 #include "bodies/scene/material_inputs.glsl"

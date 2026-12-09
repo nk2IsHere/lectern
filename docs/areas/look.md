@@ -150,7 +150,11 @@ S2's look is in [s2](s2.md).
     alpha blend) and `mesh/outline_hull`, the toon outline's hull, with SKINNED. The stages of the outlines' sets, the
     linear depth (`depth/view_depth`), the shadow casters (`shadow/caster`), the occlusion (`shadow/occlusion`) and
     the glow mask (`mesh/glow_mask`, `mesh/glow_emissive_mask`, `mesh/glow_emissive_max`) pair with the vertex stage
-    of mesh_four_lights. The post passes draw over `post/screen_ndc.vert`: the glow chain in RGBM (`rgbm_encode`,
+    of mesh_four_lights. The pixel stages of mesh_four_lights, outline_hull and view_depth compute at high precision.
+    At medium precision the RTX 4060 Ti's Vulkan driver computes in 16-bit floats, where the squared distance to a
+    light more than 256 units away overflows and the pixel turns black: Ep101 Wilderness Mine's ravine water and the
+    characters on its bridge drew black on Vulkan and right on Metal, which computes at 32 bits either way
+    (`$MCSM_DATA/evidence/water-040/sbs/`). The post passes draw over `post/screen_ndc.vert`: the glow chain in RGBM (`rgbm_encode`,
     `rgbm_glow_prepare` with OVER for the alpha-path sets' mask, `rgbm_blur`, `rgbm_glow_composite`), the depth of
     field (`dof_half_box`, `dof_blur_taps`, `dof_composite`), SMAA 2.7 (`smaa27_weights`, `smaa27_blend`), FXAA,
     the resolve (`scene_resolve`) and the occlusion's filter (`shadow/occlusion_filter`). The mesh stages draw pulled
