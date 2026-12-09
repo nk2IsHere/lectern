@@ -49,6 +49,10 @@ final class _SkinOnce {
   final groups = [SkinGroups(), SkinGroups(), SkinGroups()];
   int groupTurn = 0;
   final dispatch = SkinDispatch();
+
+  /// The sources' view in the last dispatch. A view's bytes do not change
+  /// once made, as the sources only grow into a new view.
+  Uint8List? lastSources;
 }
 
 /// A (JointInfo block, mesh)'s place in the output, its source and whether
@@ -401,6 +405,12 @@ extension _SkinOnceDraws on LookPasses {
     final meshBytes = _context.role(b.meshRole, b.meshes.view(n * 32));
     final groupBytes = _context.role(b.groupRole, groups.bytes);
     final group = groups.count, sources = b.vertices.view;
+    if (identical(sources, b.lastSources)) {
+      _slots.markSteady(sources);
+    } else {
+      _slots.markRewritten(sources);
+      b.lastSources = sources;
+    }
     return b.dispatch.kept(group, sources) ??
         b.dispatch.keep(
           _skinPlan(group, jointBytes, meshBytes, groupBytes, sources),
