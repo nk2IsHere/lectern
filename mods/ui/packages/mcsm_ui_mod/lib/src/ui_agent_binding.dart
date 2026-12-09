@@ -310,7 +310,7 @@ final class UiAgentReader {
     final names = _textures ??= _texturesOf(s, agent, _lastMesh);
     if (names.isEmpty) return;
     // alloc: an agent's texture keys, made at its first read
-    final keys = _textureKeys ??= [for (final t in names) 'tex.$t'];
+    final keys = _textureKeys ??= _keysOf('tex.', names);
     // alloc: an agent's last textures, made at its first read
     final last = _drawn ??= List<String?>.filled(names.length, null);
     final o = s.textureOverridesOf(agent);
@@ -363,7 +363,7 @@ final class UiAgentReader {
           if (!c.isNaN && c != colors[i]) {
             colors[i] = c;
             // alloc: an agent's colour keys, made at its first read
-            final ck = _colorKeys ??= [for (final n in names) 'col.$n'];
+            final ck = _colorKeys ??= _keysOf('col.', names);
             // alloc: a model value, once per change of the colour
             m.set(screen, item, ck[i], c);
           }
@@ -386,6 +386,27 @@ final class UiAgentReader {
     final t1 = last[0], t2 = names.length > 1 ? last[1] : null;
     if (t1 != _texture) m.set(screen, item, 'texture', _texture = t1);
     if (t2 != _texture2) m.set(screen, item, 'texture2', _texture2 = t2);
+  }
+
+  /// The item keys of [names] after [prefix]: a texture's own name, and
+  /// for the n-th later material that draws the same texture its name and
+  /// `#n`, as [UiMeshPart] keys its parts: S2's recipe page draws its nine
+  /// holders with one texture, and Crafting.lua puts each recipe item on
+  /// its holder's own material [LOCAL S2 Crafting.lua
+  /// Crafting_SetRecipeIndex, ui_crafting_recipe.d3dmesh].
+  // alloc-cold: once per agent and mesh.
+  static List<String> _keysOf(String prefix, List<String> names) {
+    // alloc: the occurrences by name, once per agent and mesh
+    final seen = <String, int>{};
+    return [
+      for (final n in names)
+        switch (seen[n] = (seen[n] ?? -1) + 1) {
+          // alloc: an item key, once per agent and mesh
+          0 => '$prefix$n',
+          // alloc: an item key, once per agent and mesh
+          final k => '$prefix$n#$k',
+        },
+    ];
   }
 
   /// The keys of S1's material properties `<texture> - Texture` and
@@ -467,12 +488,18 @@ final class UiAgentReader {
         own.any((d) => d.$2 != null || d.$3 != null || d.$4 != null)) {
       // alloc: an agent's runtime keys, made at its first read
       final keys = List<int>.filled(names.length * 3, 0);
+      // The n-th name of a texture takes the n-th material that draws it
+      // (S2's recipe holders, nine materials of one texture).
+      // alloc: the materials taken, at an agent's first read
+      final taken = List<bool>.filled(own.length, false);
       for (var i = 0; i < names.length; i++) {
         // alloc: a name in lower case, at an agent's first read
         final lower = names[i].toLowerCase();
-        for (final (t, texture, visible, color) in own) {
+        for (var j = 0; j < own.length; j++) {
+          final (t, texture, visible, color) = own[j];
           // alloc: a name in lower case, at an agent's first read
-          if (t.toLowerCase() != lower) continue;
+          if (taken[j] || t.toLowerCase() != lower) continue;
+          taken[j] = true;
           keys[3 * i] = texture ?? 0;
           keys[3 * i + 1] = visible ?? 0;
           keys[3 * i + 2] = color ?? 0;

@@ -23,13 +23,31 @@ final class UiMeshPart {
     required this.solid,
     required this.faces,
     this.image,
-  }) : textureKey = texture == null ? null : 'tex.$texture',
-       colorKey = texture == null ? null : 'col.$texture',
+    int occurrence = 0,
+  }) : textureKey = _keyOf('tex.', texture, occurrence),
+       lowerName = texture == null
+           ? null
+           : occurrence == 0
+           ? texture.toLowerCase()
+           : '${texture.toLowerCase()}#$occurrence',
+       sharedTextureKey = _keyOf('tex.', texture, 0),
+       colorKey = _keyOf('col.', texture, occurrence),
+       sharedColorKey = _keyOf('col.', texture, 0),
        moveKeys = texture == null
            ? null
            : ['mu.$texture', 'mv.$texture', 'su.$texture', 'sv.$texture'],
        keepsSide = texture == _verbIcon,
        middleX = _middleX(positions, indices);
+
+  /// The item key after [prefix] of the [occurrence]-th material of a mesh
+  /// that draws [texture], the binding's key of that material (the agent
+  /// binding's `_keysOf`).
+  static String? _keyOf(String prefix, String? texture, int occurrence) =>
+      texture == null
+      ? null
+      : occurrence == 0
+      ? '$prefix$texture'
+      : '$prefix$texture#$occurrence';
 
   /// The middle of the x extent of the vertices that [faces] draw.
   static double _middleX(Float32List xy, Uint16List faces) {
@@ -51,13 +69,31 @@ final class UiMeshPart {
   /// [texture].
   final String? image;
 
-  /// The key of an item that gives the texture this part draws with now
-  /// (a `texture` binding), '' while the game hides it.
+  /// The key of an item that gives the texture this part's material draws
+  /// with now (a `texture` binding), '' while the game hides it. A later
+  /// material of the mesh that draws the same texture has a key of its own
+  /// (S2's recipe holders).
   final String? textureKey;
 
+  /// The texture in lower case, and `#n` for the n-th later material that
+  /// draws it, as the screens' texture maps name it ([SceneScreen.textures]).
+  final String? lowerName;
+
+  /// The key of the texture that every material drawing it shares, which
+  /// gives it where the binding keys the texture alone (S1's material
+  /// keys).
+  final String? sharedTextureKey;
+
   /// The key of an item that gives the runtime Diffuse Color of this
-  /// part's material (a `texture` binding).
-  final String? colorKey;
+  /// part's material (a `texture` binding), and the one of its texture.
+  final String? colorKey, sharedColorKey;
+
+  /// The texture that [v], a drawn agent's item, gives this part.
+  Object? textureIn(Map<String, Object?> v) =>
+      v[textureKey] ?? v[sharedTextureKey];
+
+  /// The material's Diffuse Color that [v] gives this part.
+  Object? colorIn(Map<String, Object?> v) => v[colorKey] ?? v[sharedColorKey];
 
   /// The keys of an item that give the moves along u and v and the scales
   /// along u and v of this part's texture coordinates, which S1's chores
@@ -170,11 +206,15 @@ final class _Reader {
         final attrs = prim['attributes'] as Map? ?? const {};
         final String? texture;
         final Float32List? uvs;
+        var occurrence = 0;
         if (material is int) {
           // A material without a texture is a plain colour, unless it only
           // masks (an alpha-tested one with nothing to test).
           if (_masksOnly(material)) continue;
           texture = _textureOf(material);
+          for (var j = 0; j < material && texture != null; j++) {
+            if (_textureOf(j) == texture) occurrence++;
+          }
           uvs = _floats(attrs['TEXCOORD_0'], 2);
         } else {
           // A batch of S2's own vertex streams (the QTE arrow) draws with
@@ -221,6 +261,7 @@ final class _Reader {
             uiMeshFacing(pos, idx),
             solid: pos,
             faces: idx,
+            occurrence: occurrence,
           ),
         );
         for (var i = 0; i < n; i++) {

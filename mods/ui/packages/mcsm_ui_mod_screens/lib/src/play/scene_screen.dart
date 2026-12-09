@@ -49,7 +49,7 @@ class SceneScreen {
   final Map<String, double> rows;
 
   /// The texture of the season's own mesh, by the texture in lower case of
-  /// the S2 mesh part that stands for it. Its chores hide, move and scale
+  /// the S2 mesh part that stands for it ([UiMeshPart.lowerName]). Its chores hide, move and scale
   /// that texture, and the part follows them (S1's QTE prompt's progress
   /// flipbook on S2's prompt).
   final Map<String, String> textures;
@@ -280,7 +280,7 @@ class SceneScreenPainter extends CustomPainter {
     }
     for (final part in mesh.parts) {
       final texture = part.texture;
-      if (onlyOwn && texture != ownTexture && v[part.textureKey] == null) {
+      if (onlyOwn && texture != ownTexture && part.textureIn(v) == null) {
         continue;
       }
       if (texture == null) {
@@ -301,9 +301,9 @@ class SceneScreenPainter extends CustomPainter {
         );
         continue;
       }
-      final alias = shared ? null : spec.textures[PlayAssets.lowerOf(texture)];
+      final alias = shared ? null : spec.textures[part.lowerName];
       final keys = alias == null ? null : _aliasKeys(alias);
-      final now = v[keys?[0] ?? part.textureKey];
+      final now = keys == null ? part.textureIn(v) : v[keys[0]];
       // An empty texture or a texture's visibility key that is off hides
       // the part (S1's inventory cell, "ui_inventory_cellSelected - Visible").
       if (now == '' || now == false) continue;
@@ -321,7 +321,7 @@ class SceneScreenPainter extends CustomPainter {
       // The material's runtime Diffuse Color multiplies the agent's tint
       // (S2's verb pill, white while selected and black after a deselect).
       var pt = t, pa = alpha8;
-      if (v[part.colorKey] case final double c when c != 0xFFFFFFFF) {
+      if (part.colorIn(v) case final double c when c != 0xFFFFFFFF) {
         pt = _times(t, c.toInt());
         pa = (alpha8 * ((c.toInt() >>> 24) / 255)).round();
       }
@@ -381,7 +381,7 @@ class SceneScreenPainter extends CustomPainter {
     for (final part in src.parts) {
       final texture = part.texture;
       if (texture == null || !spec.ownParts.contains(texture)) continue;
-      final now = v[part.textureKey];
+      final now = part.textureIn(v);
       if (now is! String || now.isEmpty) continue;
       final image = own.image(now);
       if (image == null) continue;

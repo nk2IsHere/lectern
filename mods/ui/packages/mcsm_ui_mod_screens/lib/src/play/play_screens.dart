@@ -64,6 +64,13 @@ final lookTextures = {
     'ui_quicktimeevent_promptfacebutton${d.toLowerCase()}inner':
         'ui_action_PromptFacebuttonFacebutton$d',
   },
+  // S1's recipe page has a texture a holder, S2's one texture on nine
+  // materials, and both games' Crafting.lua fill the holders in the same
+  // order, the bottom row first [LOCAL S1 and S2 Crafting.lua
+  // Crafting_SetRecipeIndex, ui_crafting_recipe.d3dmesh].
+  for (var k = 0; k < 9; k++)
+    k == 0 ? 'ui_crafting_recipeholder1' : 'ui_crafting_recipeholder1#$k':
+        'ui_crafting_recipeHolder${k + 1}',
 };
 
 /// The meshes that draw as the session's season has them: S1's panic

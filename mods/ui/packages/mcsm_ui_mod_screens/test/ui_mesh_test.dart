@@ -121,6 +121,38 @@ void main() {
     },
   );
 
+  // S2's recipe page draws its nine holders with one texture, each on a
+  // material of its own that Crafting.lua sets apart.
+  final recipe = overlayGameFile(s2, 'meshes/ui_crafting_recipe.glb');
+  test(
+    "the recipe page's holders take a key a material",
+    skip: recipe != null ? false : 'no S2 season in the game folder',
+    () {
+      final m = UiMesh.parse(recipe!.bytes())!;
+      final holders = [
+        for (final p in m.parts)
+          if (p.texture == 'ui_crafting_recipeHolder1') p,
+      ];
+      expect(
+        [for (final p in holders) p.textureKey],
+        [
+          'tex.ui_crafting_recipeHolder1',
+          for (var k = 1; k < 9; k++) 'tex.ui_crafting_recipeHolder1#$k',
+        ],
+      );
+      // A material's own key, else its texture's.
+      final last = holders.last;
+      expect(last.textureIn({'tex.ui_crafting_recipeHolder1': 'a'}), 'a');
+      expect(
+        last.textureIn({
+          'tex.ui_crafting_recipeHolder1': 'a',
+          'tex.ui_crafting_recipeHolder1#8': '',
+        }),
+        '',
+      );
+    },
+  );
+
   test('bytes of another form are no mesh', () {
     expect(UiMesh.parse(Uint8List(32)), isNull);
   });

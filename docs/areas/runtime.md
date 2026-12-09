@@ -250,7 +250,8 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   v (`material_ui_base - …`; the list buttons' select chores move it to the atlas's selected row), its selection box
   in its own units, rollover, the textures its texture instances draw now with their materials' runtime Diffuse Color
   (an S1 material's `<texture> - Texture` and `<texture> - Visible` keys over a shader override, as the renderer has
-  them: the crafting cursor's held item) and, for a text agent, its text and Text keys and a subtitle's shown part. A handle key (the mesh, the font) gives
+  them: the crafting cursor's held item; the n-th later material of a texture under `tex.<texture>#<n>`, which the
+  mesh's part of that material reads: S2's recipe holders, nine materials of one texture) and, for a text agent, its text and Text keys and a subtitle's shown part. A handle key (the mesh, the font) gives
   its file also where Lua set the property as a file name, as S1 sets the subtitle's font and the struggle's and action
   prompts' meshes.
 - One of kind `chore` reads a chore by its name (playing, time, length), or with a key the share of its length that it
