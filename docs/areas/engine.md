@@ -92,8 +92,8 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
   request the raster thread applies at its next frame. 0037 renders the view at the compositor's fractional scale
   (`wp_viewport`, `wp_fractional_scale_v1`). 0038 presents the subsurface in MAILBOX mode: on mutter's headless monitor
   a FIFO present of a subsurface waited until something else redrew the screen, up to 21 s, while on the TV's HDMI
-  output FIFO did not stall in a 90 s run. The Linux embedder has no vsync of the compositor; the engine's own timer at
-  the monitor's refresh rate paces the frames. The subsurface committed at most 60 frames a second at 60 Hz. The
+  output FIFO did not stall in a 90 s run. The Linux embedder gives the engine no vsync callback. The engine then paces
+  its frames by `VsyncWaiterFallback`, a timer with a fixed interval of 1/60 s, on a 120 Hz monitor too. The
   reasons and numbers are in [perf](perf.md) "Linux on a real display".
 - S2's shader bundles need the engine's own impellerc (the SDK's refuses large uniform blocks and storage resources):
   `prismarine env` exports it as `PRISMARINE_IMPELLERC`, which prismarine_shaders reads.

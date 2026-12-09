@@ -676,7 +676,19 @@ down and GTK draws a window-sized cairo surface on its main thread every frame (
 to 0038 of prismarine4 present every frame on Wayland from the raster thread to a swapchain on a subsurface over the
 view, in SDR or HDR, render the view at the compositor's scale through `wp_viewport` and `wp_fractional_scale_v1` and
 present in MAILBOX mode ([engine](engine.md)). On mutter's headless monitor a FIFO present of a subsurface waited up to
-21 s. The engine paces its frames by its own timer at the monitor's refresh rate.
+21 s.
+
+The GTK embedder gives the engine no vsync callback. The engine then paces its frames by `VsyncWaiterFallback`, a timer
+with a fixed interval of 1/60 s. Each frame snaps to that grid. On the TV at 120 Hz Flutter draws at most 60 frames
+a second. A frame a little over 16.7 ms waits until 33.3 ms. The Windows embedder takes DWM's interval and reaches
+the TV's rate. prismarine's engine patch 0041 gives the Linux embedder a vsync at the refresh rate of the monitor that
+shows the view. On the workstation's headless shell at 3840 × 2160 and 120 Hz, Ep101's first scene (route A, 20–50 s)
+ran at 59.7 frames a second with the engine of prismarine7 and at 114.3 with 0041, with the same stage times. The Town
+Fair (690–712 s) is bound by the UI isolate's record at either rate (13–21 ms p50 by the machine's load). It ran at
+33.9 and 48.4 frames a second with prismarine7 and at 41.0 and 53.2 with 0041, in two back-to-back pairs at loads of 6
+to 10. The pacer and the GC's idle budget count in the interval of the engine's frames, which `VsyncInterval` of
+prismarine_loop measures from their time stamps. The display's refresh rate counts only when the two agree within a
+quarter. The TV reports 119.88 Hz and a headless shell reports no rate.
 
 On the workstation (Ryzen 7 5800X, RTX 4060 Ti, a headless GNOME Shell at 3840 × 2160 and 60 Hz, the window maximized,
 the patched engine; the menu 25–68 s with the live backdrop, whose own rate is 30 pictures a second; Ep201 from a new
@@ -997,6 +1009,18 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   waits on the disk, which on an external disk or the workstation's HDD stalls a scene switch. After the shader work
   (the owner, 2026-12-04): list every synchronous read reachable from the UI isolate or a scene switch, make those
   asynchronous and add a lint against new ones in asset paths; settings files stay synchronous.
+- Engine patch 0041 (prismarine's `fix-linuxcpu`) is not in an engine release. The library built for the check is in
+  the workstation's agent folder `linuxcpu/engine-vsync/`. Not checked: its unit test `VsyncOnPeriodGrid`, since no
+  machine keeps a Linux unit-test out dir; the TV at 119.88 Hz with variable refresh; a move between monitors; X11; the
+  pacer's `VsyncInterval` in a real run on any platform (unit tests only).
+- On the workstation the player's own Dart work costs about twice the Mac's at the same moment with the same work. At
+  the Town Fair (690–712 s, about 1,800 draws and 9,700 plan ints on both) the UI record took 6.8 ms p50 on the M2 Pro
+  at 1080p and 13–21 ms on the 5800X at 4K, by the machine's load. No thread runs niced or `SCHED_BATCH` while the
+  game plays. The run-queue wait of the UI thread stayed under 2 % at a load of 8. The cores ran at 3.6–3.8 GHz.
+  The UI thread ran at 0.85–0.94 instructions a cycle at loads from 6 to 24. Old-space rounds ran back to back on
+  the workstation (3 to 57 in 22 s) against 1 on the Mac. Two Dart workers marked at about 70 % of a core each, but
+  turning the rounds off did not make the stages faster under the same load. Not settled: a quiet pair on the
+  workstation (other agents' players and a Wine oracle ran through every run) and the same headless work on both CPUs.
 - Linux on the owner's TV is not checked with prismarine4: its 120 Hz with variable refresh, the pictures that reach the
   screen (count the subsurface's commits), HDR on and off, MAILBOX against FIFO for judder, the menu and Ep201 against
   the headless numbers at scale 1.25. Not checked either: X11 (the GL path's opaque texture), the arm64 and debug builds
