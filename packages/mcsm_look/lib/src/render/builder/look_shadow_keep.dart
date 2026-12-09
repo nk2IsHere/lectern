@@ -187,7 +187,7 @@ extension _TtShadowKeep on LookPasses {
   ) {
     // By the set's params (its set state's, kept while the set is), then
     // the view and the map.
-    final byView = _casterMemos[set.params] ??= {};
+    final byView = set.memos ??= _casterMemos[set.params] ??= {};
     // alloc: once per set and view
     final list = byView[_view] ??= [];
     while (list.length <= i) {
@@ -196,12 +196,7 @@ extension _TtShadowKeep on LookPasses {
     }
     // alloc: once per set, view and map index
     final m = list[i] ??= _CasterMemo();
-    final info = _casterInfo(
-      set.draw.vertexResources.blocks['FrameInfo']!,
-      i,
-      vp,
-      eye,
-    );
+    final info = _casterInfo(set, i, vp, eye);
     final depth = _depthRoles.of(set.params, _slots.frame);
     _frameBlocks[depth.role.block] = depth.bytes;
     _slots.markSteady(depth.bytes);
@@ -221,14 +216,21 @@ extension _TtShadowKeep on LookPasses {
     return m.draw!;
   }
 
-  /// Map [i]'s FrameInfo for the casters whose own FrameInfo is [block],
+  /// Map [i]'s FrameInfo for the casters whose own FrameInfo is [set]'s,
   /// written the first time a frame asks: the block's bytes with the
   /// camera members replaced by [vp] and [eye] (unskinned: from float 0,
   /// skinned: after the model matrix).
-  _CasterInfo _casterInfo(Uint8List block, int i, Matrix4 vp, Vector3 eye) {
+  _CasterInfo _casterInfo(_ShadowSet set, int i, Matrix4 vp, Vector3 eye) {
+    final block = set.frameInfo;
     final bytes = _frameBlocks[block] ?? block;
-    // alloc: once per view and FrameInfo block
-    final list = (_casterInfos[_view] ??= HashMap.identity())[block] ??= [];
+    var list = set.infos;
+    if (list == null || set.infosView != _view) {
+      // alloc: once per view and FrameInfo block
+      list = (_casterInfos[_view] ??= HashMap.identity())[block] ??= [];
+      set
+        ..infos = list
+        ..infosView = _view;
+    }
     while (list.length <= i) {
       // alloc: once per view, block and map index
       list.add(null);

@@ -34,6 +34,15 @@ class _ShadowSet {
   /// CastShadows (mFlags 0x100): a set without it stays out of every map
   /// (formats/telltale/visual/materials.md "TriangleSet mFlags").
   bool get casts => !hull && tt.flags & 0x100 != 0;
+
+  /// Its draw's FrameInfo block.
+  late final Uint8List frameInfo = draw.vertexResources.blocks['FrameInfo']!;
+
+  /// Its caster memos by view and its FrameInfo's caster blocks of the view
+  /// [infosView], as [_TtShadowKeep._casterDraw] last found them.
+  Map<String, List<_CasterMemo?>>? memos;
+  String? infosView;
+  List<_CasterInfo?>? infos;
 }
 
 /// A visible agent with opaque TtMesh sets: its box corners this frame
