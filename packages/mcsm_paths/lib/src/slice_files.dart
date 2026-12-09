@@ -525,6 +525,19 @@ Map<String, String> _namesOf(String dir) {
   };
 }
 
+// alloc-cold: once per overlay that a reader opens.
+/// The overlay folder [dir] and the base of an episode that it lies on, as
+/// a layer that a split made does, whose files are the layer's own too.
+List<String> ownStack(String dir) {
+  dir = slashed(dir);
+  final game = folderOf(dir);
+  return [
+    dir,
+    for (final d in SliceOverlays.dependenciesOf(SliceOverlays.metadataOf(dir)))
+      if (SliceOverlays.isBase('$game/$d')) '$game/$d',
+  ];
+}
+
 // alloc-cold: a path looked up once.
 /// The file [rel] of the overlay folder [dir] itself, of either form, or
 /// null.

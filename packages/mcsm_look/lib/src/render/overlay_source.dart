@@ -6,9 +6,10 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// The files of the folder [prefix] of the overlay folder [dir] itself, of
 /// either form: a packed overlay's loose files over its archive's entries
-/// (the overlay archives spec in docs/superpowers/specs). A folder that is
-/// no overlay reads as a plain folder. The label is the path the folder has
-/// on disk or would have there.
+/// (the overlay archives spec in docs/superpowers/specs). A layer that a
+/// split made reads its episode's base after its own files ([ownStack]). A
+/// folder that is no overlay reads as a plain folder. The label is the path
+/// the folder has on disk or would have there.
 final class OverlaySource implements FileSource {
   const OverlaySource(this.dir, [this.prefix = '']);
 
@@ -24,9 +25,20 @@ final class OverlaySource implements FileSource {
       ? prefix
       : '$prefix/$rel';
 
+  static final _stacks = <String, List<String>>{};
+
+  /// [dir] and the base that it lies on, read once in this isolate.
+  List<String> get _dirs =>
+      _stacks[dir] ??= ownStack(dir); // alloc: once per overlay
+
   // alloc-cold: a file looked up once by its reader.
   /// The file [rel], or null.
-  GameFile? file(String rel) => overlayGameFile(dir, _p(rel));
+  GameFile? file(String rel) {
+    for (final d in _dirs) {
+      if (overlayGameFile(d, _p(rel)) case final f?) return f;
+    }
+    return null;
+  }
 
   GameFile _need(String rel) =>
       file(rel) ?? (throw StateError('no ${_p(rel)} in $dir'));
@@ -47,20 +59,22 @@ final class OverlaySource implements FileSource {
 
   // alloc-cold: a folder listed once.
   @override
-  List<String> folders(String rel) => [
-    for (final e in overlayEntries(dir, _p(rel)))
-      if (e.file == null) e.rel.substring(e.rel.lastIndexOf('/') + 1),
-  ];
+  List<String> folders(String rel) => {
+    for (final d in _dirs)
+      for (final e in overlayEntries(d, _p(rel)))
+        if (e.file == null) e.rel.substring(e.rel.lastIndexOf('/') + 1),
+  }.toList();
 
   // alloc-cold: a folder listed once.
   @override
   List<String> files(String rel) {
     final from = _p(rel);
     final cut = from.isEmpty ? 0 : from.length + 1;
-    return [
-      for (final e in overlayEntries(dir, from, recursive: true))
-        if (e.file != null) e.rel.substring(cut),
-    ];
+    return {
+      for (final d in _dirs)
+        for (final e in overlayEntries(d, from, recursive: true))
+          if (e.file != null) e.rel.substring(cut),
+    }.toList();
   }
 
   @override

@@ -67,9 +67,14 @@ CheckOutcome checkSeasonOpens(String game, int season) {
 CheckOutcome checkCookedCurrent(String game) {
   for (final season in declaredSeasons()) {
     for (final e in episodeOverlays(game, season)) {
-      for (final c in overlayEntries('$game/$e', 'cooked')) {
+      for (final c in [
+        for (final d in ownStack('$game/$e')) ...overlayEntries(d, 'cooked'),
+      ]) {
         if (c.file != null) continue;
-        final f = overlayGameFile('$game/$e', '${c.rel}/cooked.json');
+        final f = [
+          for (final d in ownStack('$game/$e'))
+            ?overlayGameFile(d, '${c.rel}/cooked.json'),
+        ].firstOrNull;
         if (f == null) continue;
         try {
           final j = jsonDecode(f.readAsString());

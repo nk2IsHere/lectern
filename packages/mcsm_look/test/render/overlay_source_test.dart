@@ -40,6 +40,24 @@ void main() {
     packOverlay(packed);
   });
 
+  test("a layer reads its episode's base after its own files", () {
+    final tmp = Directory.systemTemp.createTempSync('overlay_layer').path;
+    addTearDown(() => Directory(tmp).deleteSync(recursive: true));
+    void write(String rel, String text) => (File(
+      '$tmp/$rel',
+    )..parent.createSync(recursive: true)).writeAsStringSync(text);
+    write('ep/metadata.yml', 'dependencies: [s1]\noptions: [male]\n');
+    write('ep/cooked/Scene/pool_0.glb', 'base pool');
+    write('ep/cooked/Scene/cooked.json', 'base record');
+    write('ep_male/metadata.yml', 'dependencies: [ep]\n');
+    write('ep_male/cooked/Scene/cooked.json', 'own record');
+    final s = OverlaySource('$tmp/ep_male').at('cooked');
+    expect(s.folders(''), ['Scene']);
+    expect(s.files('Scene')..sort(), ['cooked.json', 'pool_0.glb']);
+    expect(utf8.decode(s.read('Scene/cooked.json')), 'own record');
+    expect(utf8.decode(s.read('Scene/pool_0.glb')), 'base pool');
+  });
+
   test('an overlay reads and lists the same in both forms', () async {
     expect(File('$packed/shaders/buffers.glsl').existsSync(), isFalse);
     for (final dir in [folder, packed]) {
