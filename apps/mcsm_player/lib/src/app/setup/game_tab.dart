@@ -28,6 +28,8 @@ const setupMenuPage = 'setup';
 /// The rows of the tab Game over the game folder's [catalog]. [open] shows
 /// the Game Setup's tab of that index. [pending] holds the overlays to
 /// update, by default those of the game folder ([overlaysToUpdate]).
+/// [confirm] asks before a removal. [tool] is the `mcsm` tool that an
+/// option's row runs, by default the player's own.
 UiSettingsTab gameTab(
   Map<int, List<CatalogEntry>> catalog, {
   required void Function(int tab) open,
@@ -41,6 +43,7 @@ UiSettingsTab gameTab(
   void Function()? quit,
   List<String>? pending,
   Future<List<String>> Function()? pickFolders,
+  String? tool,
 }) {
   final episodes = [
     for (final l in catalog.values)
@@ -117,7 +120,7 @@ UiSettingsTab gameTab(
             'Lectern deletes the episodes for ${optionWords(o)} and frees '
                 'about ${gb(bytesOf(o))}. The other episodes stay as they '
                 'are.',
-            () => unawaited(setup.removeOption(o.option)),
+            () => unawaited(setup.removeOption(o.option, tool: tool)),
           ),
           description:
               'Removes the episodes for ${optionWords(o)} and frees about '
@@ -128,7 +131,7 @@ UiSettingsTab gameTab(
           o.option,
           o.label,
           action: 'Add',
-          onPressed: () => open(setup.addOption(o.option) ? 2 : 1),
+          onPressed: () => open(setup.addOption(o.option, tool: tool) ? 2 : 1),
           description: optionText(o, bytesOf(o)),
         ),
   ]);
