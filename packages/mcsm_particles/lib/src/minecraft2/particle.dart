@@ -30,6 +30,9 @@ class Particle {
   /// The 3D rotation path's orientation (NORMAL1).
   final quaternion = Quaternion.identity();
 
+  /// The fill's last rotation of this particle and its cosine and sine.
+  double fillRotation = double.nan, fillCos = 1, fillSin = 0;
+
   /// The larger of the two sizes: the drag's and the depth's radius.
   double get radius => math.max(sizeX, sizeY);
 }
