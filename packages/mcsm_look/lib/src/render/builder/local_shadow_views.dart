@@ -95,25 +95,37 @@ class LocalShadowView {
   bool reaches(WorldSphere s) {
     // In locals, the same arithmetic in the same order (perf: a list, a
     // closure and two records per draw tested).
-    final px = s.x - position[0], py = s.y - position[1];
-    final pz = s.z - position[2];
-    final z = axes[2];
-    final depth = -(px * z[0] + py * z[1] + pz * z[2]);
+    final o = _typed;
+    final px = s.x - o[9], py = s.y - o[10];
+    final pz = s.z - o[11];
+    final depth = -(px * o[6] + py * o[7] + pz * o[8]);
     if (depth + s.r < near || depth - s.r > far) return false;
     if (perspective) {
       final ty = _tanHalf, tx = ty * aspect;
       for (var k = 0; k < 2; k++) {
-        final t = k == 0 ? tx : ty, ax = axes[k];
-        final a = px * ax[0] + py * ax[1] + pz * ax[2];
+        final t = k == 0 ? tx : ty, x = k * 3;
+        final a = px * o[x] + py * o[x + 1] + pz * o[x + 2];
         if ((a.abs() - t * depth) / math.sqrt(1 + t * t) > s.r) return false;
       }
     }
-    for (var i = 0; i < planes.length; i++) {
-      final q = planes[i];
-      if (q[0] * s.x + q[1] * s.y + q[2] * s.z + q[3] < -s.r) return false;
+    for (var i = 12; i < o.length; i += 4) {
+      if (o[i] * s.x + o[i + 1] * s.y + o[i + 2] * s.z + o[i + 3] < -s.r) {
+        return false;
+      }
     }
     return true;
   }
+
+  /// The axes, the position and the clip planes in one typed list, read by
+  /// the tests per caster: x, y and z axes, position, then four values per
+  /// plane.
+  late final Float64List _typed = Float64List.fromList([
+    for (var a = 0; a < 3; a++) ...[axes[a][0], axes[a][1], axes[a][2]],
+    position[0],
+    position[1],
+    position[2],
+    for (final q in planes) ...[q[0], q[1], q[2], q[3]],
+  ]);
 
   /// Whether a box (min, max) through [world] (column-major) reaches inside
   /// the view as the camera views test a render object's box: some corner
@@ -128,8 +140,8 @@ class LocalShadowView {
   /// [reachesBox] for a box whose eight world corners [boxCorners] wrote
   /// into [world] at [at].
   bool reachesCorners(Float64List world, int at) {
-    final c = _boxCorners;
-    final px = position[0], py = position[1], pz = position[2];
+    final c = _boxCorners, o = _typed;
+    final px = o[9], py = o[10], pz = o[11];
     // Each corner in the view's frame: x, y along the axes, depth along -z.
     for (var k = 0; k < 8; k++) {
       final wx = world[at + k * 3];
@@ -140,8 +152,8 @@ class LocalShadowView {
       c[k * 6 + 2] = wz;
       final dx = wx - px, dy = wy - py, dz = wz - pz;
       for (var a = 0; a < 3; a++) {
-        final ax = axes[a];
-        c[k * 6 + 3 + a] = dx * ax[0] + dy * ax[1] + dz * ax[2];
+        c[k * 6 + 3 + a] =
+            dx * o[a * 3] + dy * o[a * 3 + 1] + dz * o[a * 3 + 2];
       }
     }
     final ty = _tanHalf, tx = ty * aspect;
@@ -161,11 +173,15 @@ class LocalShadowView {
       }
       if (!inside) return false;
     }
-    for (var i = 0; i < planes.length; i++) {
-      final q = planes[i];
+    for (var i = 12; i < o.length; i += 4) {
       var inside = false;
       for (var k = 0; k < 48 && !inside; k += 6) {
-        inside = q[0] * c[k] + q[1] * c[k + 1] + q[2] * c[k + 2] + q[3] >= 0;
+        inside =
+            o[i] * c[k] +
+                o[i + 1] * c[k + 1] +
+                o[i + 2] * c[k + 2] +
+                o[i + 3] >=
+            0;
       }
       if (!inside) return false;
     }
