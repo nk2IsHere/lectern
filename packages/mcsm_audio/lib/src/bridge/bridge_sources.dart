@@ -3,10 +3,14 @@ part of 'bridge.dart';
 extension _BridgeSources on AudioBridge {
   void _updateEmitter(_Emitter e, double now) {
     if (!e.snapshot && rt.engine.rules.soundFrame) _madeAgain(e, now);
-    final pre = e.snapshot ? 'Sound Snapshot - ' : 'Sound Event Emitter - ';
+    // The keys as constant strings, whose hashes are kept (perf: four
+    // strings made and hashed per emitter a frame).
+    final snap = e.snapshot;
     final name = _value(
       e.agent,
-      e.snapshot ? '${pre}Snapshot Event' : '${pre}Event Name',
+      snap
+          ? 'Sound Snapshot - Snapshot Event'
+          : 'Sound Event Emitter - Event Name',
     );
     // The same value object stringifies the same (a Symbol map, once per
     // change rather than per frame).
@@ -14,10 +18,18 @@ extension _BridgeSources on AudioBridge {
     e.nameValue = name;
     final play =
         _live(e.agent) &&
-        _bool(e.agent, e.snapshot ? '${pre}Active' : '${pre}Play');
-    final looping = e.snapshot || _bool(e.agent, '${pre}Event is Looping');
+        _bool(
+          e.agent,
+          snap ? 'Sound Snapshot - Active' : 'Sound Event Emitter - Play',
+        );
+    final looping =
+        snap || _bool(e.agent, 'Sound Event Emitter - Event is Looping');
     final volume =
-        _float(e.agent, e.snapshot ? '${pre}Intensity' : '${pre}Volume') ?? 1;
+        _float(
+          e.agent,
+          snap ? 'Sound Snapshot - Intensity' : 'Sound Event Emitter - Volume',
+        ) ??
+        1;
     // Minecraft2.exe asks for every emitter's setup and play as its agent
     // is set up, Play or not, so it takes its turn in the play list there.
     if (rt.engine.rules.soundFrame && !e.snapshot) {
