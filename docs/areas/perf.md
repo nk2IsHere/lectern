@@ -231,7 +231,9 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   value of its agent. The fill writes a particle's first vertex through a float view and copies it to the other three.
   A particle keeps the cosine and sine of the rotation it was last filled with. An emitter that an update left off,
   with nothing alive or spawned, at rest and without turbulence or target, skips its next update while its keys, its
-  asked state and its agent's world bits are the same.
+  asked state and its agent's world bits are the same. Each agent of the source's list keeps its kinds, its emitter's
+  slot and its VFX groups' entries by its place in the list while the list holds the same agents. Each entry keeps its
+  keys under the group and its slot.
 - An agent's BufferObject is marked steady while it holds and rewritten when its ring gives a new block. A kept
   draw's roles (BufferObject, BufferLightCin, the standard and library blocks) are found once a frame per agent or
   draw by the frame caches' generation.
@@ -247,14 +249,20 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   (`AgentWorld.locationVersion`, which a replica's delta without attachment changes leaves as it was), the slice's
   agent epoch and its snapshot reads hold, and makes an unattached agent's world from the local transform that it
   already read. It places a live agent's world matrix apart from its position and rotation, each when first read in a
-  frame: particles and mesh views read the world alone, and an attached agent's frame walks its parents again.
+  frame: particles and mesh views read the world alone, and an attached agent's frame walks its parents again. An
+  agent attached to the root of another agent of the frame takes that agent's world placed in the same frame times its
+  own local transform, while fewer than 13 attached parents are under it and none faces the camera. The agents list
+  is last frame's while the scene's live entries are the same list object.
   An agent keeps the values of a material that one key's change from a double dropped, by that double,
   and takes them back when the key returns to a kept value and every read of the material holds: the flames of
   Ep205's tower office key a flipbook frame of 32 values. God mode keeps each agent's answer of whether it is a combat
   player while the property store's structure clock, the write counts of both player keys, the live agents' version
   and the slice's snapshot reads hold, and reads the clocks again after each player's Lua call. The audio bridge's
   event and snapshot emitters keep their event name, play, looping and volume keys while the agent's property set,
-  its version, its entry and the slice's agent epoch and snapshot reads hold. A snapshot read reads them again.
+  its version, its entry and the slice's agent epoch and snapshot reads hold. A snapshot read reads them again. An
+  emitter keeps its module entry, and its liveness, its agent's creation serial and its scene while the live agents'
+  version and the slice's snapshot reads hold. A channel keeps the names of the event parameters that a module's floats
+  set.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
   of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
   frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md).
@@ -648,6 +656,14 @@ second at loads of 2 to 12): Ep202's damaged town (405–417 s) 6.47 and 3.78 be
 5.1 % of the build isolate at the damaged town and from 4.3 to 2.3 % in Fred Town, the attached agents' frame walk
 from 3.9 to 0.3 %, the emitter updates at the damaged town from 3.0 to 1.4 %; the sim's audio bridge from 10.5 to
 8.5 % and 6.8 to 5.8 %, its key reads from 2.8 to 0.8 % and 1.8 to 0.4 %.
+
+The round after it (the audio bridge's kept emitter entries and liveness, the root attachments placed from the
+parent's world, the particles' kept agent state), perf samples on the RTX in real time against perf-8
+(`$MCSM_DATA/evidence/perf9/profiles.txt`): the attached agents' world walk (`AgentWorld.worldInto`) fell from 3.6 to
+0.2 % of the build isolate at the damaged town, and agent placement from 5.4 to 3.7 % of it and from 4.3 to 2.6 % of
+the sim. The sim's emitter updates fell from 5.2 to 3.7 % there, from 3.7 to 2.3 % in Fred Town and from 5.4 to 1.8 %
+at the cliffs, the whole audio bridge from 8.2 to 7.0 %, 5.6 to 4.1 % and 8.5 to 4.7 %. The particles' kinds lookup
+fell from 0.9 to 0.2 % of the build isolate at the damaged town.
 
 ### S1 in real time
 
@@ -1230,16 +1246,18 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
-- Next in the ranking (perf samples on the RTX at 4K, perf-8 on prismarine9): S2's particle step is still 15 % of the
-  build isolate at the damaged town: the group entries' keys and slots by name (6.4 %, the placements of the
-  emitters' agents 2.8 % in it) and the frame source's per-agent update (4.1 %). The rig shadows' volumes pose every
-  moving member's bones each frame and copy the rig palette's rows (`rigVolume`, 6 % of Fred Town's build isolate,
-  `_copyRows` 1.5 % in it). The sim's audio bridge is 6 to 8.5 %: each emitter's made-again check by its entry's
-  serial (`_madeAgain`, 1.6 %) and its instances' parameters by lower-cased name (`_emitterChanged`, 1.5 %). Its pose
-  delta looks up each agent's sent pose (`AgentWorld._posesTo`, 3 %). The UI isolate's particle draws are new each
-  frame (`FrameRunner._drawWith`, 1.4 to 7.6 %), and its frame is bound by the engine's own recording (`libflutter`
-  30 % of its samples at the cliffs). The S1 builder's agent draws are 48 % of its isolate (caster corners 8 %, joints
-  6 to 9 %).
+- Next in the ranking (perf samples on the RTX at 4K, perf-9 on prismarine9): an agent whose keys' version moves each
+  frame has every key that its draws, materials and emitters read read again and compared (`_AgentKeys._holds` under
+  `_agentKeysIn`, 7 % of the build isolate in Ep205's tower office; `EmitterKeys.readsSame` 1 % at the damaged town),
+  most often for a chore's key that none of them reads. A property set that tells which of its keys changed since a
+  version would let these reads stay kept. S2's particle step is 13 % of the build isolate at the damaged town, the
+  emitters' placement 2.2 % in it. The frame source's per-agent update is 4 % in both isolates there, a third of it
+  each agent set's deep version. The rig shadows' volumes pose every moving member's bones each frame (`rigVolume`, 6
+  to 8 % of Fred Town's build isolate); posing them through the meshes' own palettes, whose rows the draws ask for
+  later, measured no gain and was dropped. The sim's pose delta packs each changed pose into the pose store
+  (`PoseStore.writeAddress` under `AgentWorld._posesTo`, 3 to 5 %). The UI isolate's particle draws are new each frame
+  (`FrameRunner._drawWith`, 1.4 to 7.6 %). The S1 builder's agent draws are 48 % of its isolate (caster corners 8 %,
+  joints 6 to 9 %).
 - S1's montage of Ep101 still records ~15 ms a frame on the RTX's UI isolate (frames over 20 ms: 34–44 of 168). Its
   ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
   Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
