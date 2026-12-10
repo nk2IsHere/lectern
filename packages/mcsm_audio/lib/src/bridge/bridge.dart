@@ -326,7 +326,8 @@ class AudioBridge {
         ..paused = r.boolean()
         ..name = r.strOrNull()
         ..serial = r.intOrNull()
-        ..nameValue = const Object();
+        ..nameValue = const Object()
+        ..keysSet = null;
       r.listInto(e.instances, r.ref<_Channel>);
     }
     final nm = r.uint();

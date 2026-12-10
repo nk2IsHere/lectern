@@ -61,6 +61,17 @@ class _Emitter {
 
   /// Its agent's creation serial when last updated ([AudioBridge.entrySerial]).
   int? serial;
+
+  /// The event name, play, looping and volume keys as last read, kept
+  /// while the agent's property set, its version, its entry and the
+  /// slice's agent epoch and snapshot reads are the ones they were read
+  /// under. A null [keysSet] reads them again.
+  Object? keyName;
+  bool keyPlay = false, keyLooping = false;
+  double? keyVolume;
+  PropSet? keysSet;
+  SliceAgent? keysEntry;
+  int keysVersion = -1, keysEpoch = -1, keysReads = -1;
 }
 
 class _Music {

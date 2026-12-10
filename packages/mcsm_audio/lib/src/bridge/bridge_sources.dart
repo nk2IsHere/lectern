@@ -6,30 +6,15 @@ extension _BridgeSources on AudioBridge {
     // The keys as constant strings, whose hashes are kept (perf: four
     // strings made and hashed per emitter a frame).
     final snap = e.snapshot;
-    final name = _value(
-      e.agent,
-      snap
-          ? 'Sound Snapshot - Snapshot Event'
-          : 'Sound Event Emitter - Event Name',
-    );
+    _readEmitterKeys(e);
+    final name = e.keyName;
     // The same value object stringifies the same (a Symbol map, once per
     // change rather than per frame).
     final sym = identical(name, e.nameValue) ? e.name! : '$name';
     e.nameValue = name;
-    final play =
-        _live(e.agent) &&
-        _bool(
-          e.agent,
-          snap ? 'Sound Snapshot - Active' : 'Sound Event Emitter - Play',
-        );
-    final looping =
-        snap || _bool(e.agent, 'Sound Event Emitter - Event is Looping');
-    final volume =
-        _float(
-          e.agent,
-          snap ? 'Sound Snapshot - Intensity' : 'Sound Event Emitter - Volume',
-        ) ??
-        1;
+    final play = _live(e.agent) && e.keyPlay;
+    final looping = snap || e.keyLooping;
+    final volume = e.keyVolume ?? 1;
     // Minecraft2.exe asks for every emitter's setup and play as its agent
     // is set up, Play or not, so it takes its turn in the play list there.
     if (rt.engine.rules.soundFrame && !e.snapshot) {
@@ -73,6 +58,47 @@ extension _BridgeSources on AudioBridge {
     } else {
       _emitterValues(e, volume, now);
     }
+  }
+
+  /// [e]'s event name, play, looping and volume keys into its fields,
+  /// read again only when a key's answer may have changed.
+  void _readEmitterKeys(_Emitter e) {
+    final reg = _ids[e.agent];
+    final view = reg == null
+        ? rt.properties(e.agent)
+        : rt.properties(reg.$1, entry: reg.$2);
+    final set = view.set, version = set.deepVersion, slice = rt.slice;
+    if (slice.namesCacheable &&
+        identical(set, e.keysSet) &&
+        version == e.keysVersion &&
+        identical(reg?.$2, e.keysEntry) &&
+        slice.agentEpoch == e.keysEpoch &&
+        slice.snapReads == e.keysReads) {
+      return;
+    }
+    final snap = e.snapshot;
+    e
+      ..keyName = _value(
+        e.agent,
+        snap
+            ? 'Sound Snapshot - Snapshot Event'
+            : 'Sound Event Emitter - Event Name',
+      )
+      ..keyPlay = _bool(
+        e.agent,
+        snap ? 'Sound Snapshot - Active' : 'Sound Event Emitter - Play',
+      )
+      ..keyLooping =
+          !snap && _bool(e.agent, 'Sound Event Emitter - Event is Looping')
+      ..keyVolume = _float(
+        e.agent,
+        snap ? 'Sound Snapshot - Intensity' : 'Sound Event Emitter - Volume',
+      )
+      ..keysSet = set
+      ..keysEntry = reg?.$2
+      ..keysVersion = version
+      ..keysEpoch = slice.agentEpoch
+      ..keysReads = slice.snapReads;
   }
 
   /// Minecraft2.exe's emitter module goes with its agent: a scene closed and
