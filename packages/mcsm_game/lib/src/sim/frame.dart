@@ -99,8 +99,9 @@ final class SceneFrame {
   final List<int> runtimeAgents;
 }
 
-/// A live agent: its entry ([SliceAgent.index]) and scene file.
-typedef LiveAgent = ({int entry, String scene});
+/// A live agent: its entry ([SliceAgent.index]), its scene file and the
+/// scene's agent priority, which picks the agent that a name finds.
+typedef LiveAgent = ({int entry, String scene, int priority});
 
 /// One game frame's result for the player.
 final class FrameSnapshot {

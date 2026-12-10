@@ -129,7 +129,15 @@ class FrameExtractor {
   late final _visitAnchors_ = _visitAnchors;
 
   void _visitAnchors(AnchorWriter w) {
-    for (final named in game.scenes.liveAgentsByName) {
+    final scenes = game.scenes;
+    for (final named in scenes.liveAgentsByName) {
+      // A name sends one anchor, the first visited: the agent that the name
+      // finds goes first.
+      if (named.length > 1) {
+        if (scenes.findAgentByKey(named[0].data.key) case final a?) {
+          a.anchorKey = w.visitKey(a.anchorKey, a.name, a.localTransform);
+        }
+      }
       for (var i = 0; i < named.length; i++) {
         final a = named[i];
         a.anchorKey = w.visitKey(a.anchorKey, a.name, a.localTransform);
@@ -357,9 +365,14 @@ class FrameExtractor {
     List<LiveAgent>? live;
     if (game.scenes.liveVersion != _liveVersion) {
       _liveVersion = game.scenes.liveVersion;
+      final prio = game.scenes.agentPriorityOf;
       live = [
         for (final a in game.scenes.liveAgents)
-          (entry: a.data.index, scene: a.scene.name),
+          (
+            entry: a.data.index,
+            scene: a.scene.name,
+            priority: prio == null ? 0 : prio(a.scene),
+          ),
       ];
     }
 

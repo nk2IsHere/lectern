@@ -106,7 +106,7 @@ class GameView {
     }
     runtime.onTouch = (kind, agent, entry) =>
         onInput?.call(TouchOp(kind, agent, entry?.index));
-    slice.liveAgent = (k) => k < _byKey.length ? _byKey[k]?.first.data : null;
+    slice.liveAgent = (k) => k < _found.length ? _found[k]?.data : null;
     slice.liveAgentReportsChanges = true;
   }
 
@@ -231,6 +231,11 @@ class GameView {
 
   /// [_byName]'s lists by agent key.
   final _byKey = <List<ViewAgent>?>[];
+
+  /// The live agent that each agent key finds: the one of the scene with the
+  /// highest agent priority, the first of a tie, as the game's scenes pick.
+  final _found = <ViewAgent?>[];
+  final _foundPriority = <int?>[];
   final _poses = PoseBinder();
   final _byEntry = <int, ViewAgent>{};
   final texts = <int, String>{};
@@ -270,11 +275,22 @@ class GameView {
       _byKey
         ..clear()
         ..length = slice.agentKeyCount;
-      for (final (:entry, :scene) in live) {
+      _found
+        ..clear()
+        ..length = slice.agentKeyCount;
+      _foundPriority
+        ..clear()
+        ..length = slice.agentKeyCount;
+      for (final (:entry, :scene, :priority) in live) {
         final a = ViewAgent(slice.agentAt(entry), scene);
+        final k = a.data.key;
         final l = _byName.putIfAbsent(a.name.toLowerCase(), () => [])..add(a);
-        _byKey[a.data.key] = l;
+        _byKey[k] = l;
         _byEntry[entry] = a;
+        if (_found[k] == null || priority > _foundPriority[k]!) {
+          _found[k] = a;
+          _foundPriority[k] = priority;
+        }
       }
       slice.liveAgentsChanged();
     }
@@ -423,13 +439,10 @@ class GameView {
     ).asTypedList(n);
   }
 
-  /// `Agent::Find`: the first live agent of [name].
-  // Not firstOrNull: it walks by an iterator (perf).
+  /// `Agent::Find`: the live agent of [name] that the game's scenes find.
   ViewAgent? findAgent(String name) {
     final k = slice.agentKey(name);
-    if (k < 0 || k >= _byKey.length) return null;
-    final list = _byKey[k];
-    return list == null || list.isEmpty ? null : list[0];
+    return k < 0 || k >= _found.length ? null : _found[k];
   }
 
   /// The live agents' names (lower-case).
