@@ -192,7 +192,8 @@ S2's look is in [s2](s2.md).
 - An agent's `Render Axis Scale` × `Render Global Scale` scales its meshes about its origin in every pass, a skinned
   agent's through its joints, and its caster box and LightEnv point once each, on a copy of the world that the frame
   source keeps for the frame ([shadows](../formats/telltale/visual/shadows.md) "Type 3"). World Chicken Zombie's
-  chickens draw at 2.2 this way.
+  chickens draw at 2.2 this way. A Text2 agent's text does not take its render scale: Skyland Town's Inn sign
+  (`obj_signInn`, Render Axis Scale 1.8 × 1.75) scales its board and leaves its letters at their Text Scale.
 - The projection is the exe's: vertical FoV·π/240, 16:9 with bars in episodes; menus fill the window's shape.
 - The game's RenderDelay holds presentation: a held frame shows the last drawn and a capture builds the second before
   each shot.
@@ -317,6 +318,8 @@ S2's look is in [s2](s2.md).
 
 ## Open items
 
+- The render scale of the Ep104 cottage basement's signs (`obj_signA` to `obj_signA04`, 0.86 × 0.58) has not been
+  compared with the exe on a frame that shows their text; it follows Skyland Town's Inn sign.
 - The S2 builder takes a draw's switches from the glTF description of its material and its values, texture inputs and
   pass CRCs from the compiled record and the chain, until the folded Mesh effect draws from the description (the one
   shader set design, "The reader"). The description's values functions, which carry the fields that agents override,
