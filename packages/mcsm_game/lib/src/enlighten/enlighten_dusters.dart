@@ -12,6 +12,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
+import '../util/math3d.dart' show Quat, Vec;
 
 final _type = symbolOfLua('EnvLight - Type');
 final _radius = symbolOfLua('EnvLight - Radius');
@@ -95,17 +96,35 @@ class EnlightenDusters {
     for (final a in scene.agents) {
       if (!a.alive) continue;
       final p = s.propsOf(a);
+      final version = p.deepVersion;
+      final had = _watched[a];
+      if (had != null && had.holds(a, p, version)) {
+        if (had.light) _rearm(a.name, had.key);
+        continue;
+      }
       final t = switch (p.get(_type)?.value) {
         {'mVal': final num n} => n.toInt(),
         final num n => n.toInt(),
         _ => null,
       };
-      if (t == null || t > 1) continue; // point 0, spot 1
+      final w = had ?? (_watched[a] = _Watched());
+      w
+        ..props = p
+        ..version = version
+        ..light = t != null && t <= 1; // point 0, spot 1
+      if (!w.light) continue;
       final mobility = p.get(_mobility)?.value;
+      final world = switch (mobility) {
+        {'mVal': 2} || 2 => a.world,
+        _ => null,
+      };
+      w
+        ..hidden = a.hidden
+        ..world = world;
       final key = [
         // A Moveable light's frame: the exe's frame update re-arms the pass
         // (formats/s2/enlighten.md "The duster pass").
-        if (mobility case {'mVal': 2} || 2) a.world,
+        ?world,
         p.get(_radius)?.value,
         p.get(_outer)?.value,
         p.get(_nearClip)?.value,
@@ -116,11 +135,21 @@ class EnlightenDusters {
         p.get(_lod)?.value,
         mobility,
       ].toString();
-      final last = _key[a.name];
-      if (last != null && last != key) _armed.add(a.name);
-      _key[a.name] = key;
+      w.key = key;
+      _rearm(a.name, key);
     }
   }
+
+  /// Arms [light] when its key differs from the last one watched.
+  void _rearm(String light, String key) {
+    final last = _key[light];
+    if (last != null && last != key) _armed.add(light);
+    _key[light] = key;
+  }
+
+  /// What [watch] read last of each agent, kept while its properties, its
+  /// hidden flag and a Moveable light's frame hold.
+  final _watched = Map<GameAgent, _Watched>.identity();
 
   /// After the gather and commit: arms first-gathered lights, takes the
   /// results whose update has come and hands every committed light's
@@ -179,6 +208,7 @@ class EnlightenDusters {
   }
 
   void snapRead(SnapReader r) {
+    _watched.clear();
     frame = r.int_();
     _key.clear();
     for (var n = r.int_(); n > 0; n--) {
@@ -202,4 +232,23 @@ class EnlightenDusters {
           (r.int_(), r.str(), r.int_(), r.bytes()),
       ]);
   }
+}
+
+/// An agent's reads of [EnlightenDusters.watch]: its property set and that
+/// set's deep version, whether it is a point or spot light and, for a
+/// light, its hidden flag and a Moveable light's frame.
+final class _Watched {
+  Object? props;
+  int version = -1;
+  bool light = false;
+  bool hidden = false;
+  (Vec, Quat)? world;
+  String key = '';
+
+  /// Whether [a]'s reads give the key of the last watch again.
+  bool holds(GameAgent a, Object p, int v) =>
+      identical(props, p) &&
+      version == v &&
+      (!light ||
+          (hidden == a.hidden && (world == null || identical(world, a.world))));
 }
