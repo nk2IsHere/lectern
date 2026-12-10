@@ -111,16 +111,27 @@ extension _TtParticlePlan on LookPasses {
   static Uint8List _vertices(ParticleBucket b) {
     final n = b.count * 6;
     final out = Float32List(n * 18);
+    // The colours copied as bits.
+    final bits = out.buffer.asInt32List();
+    final colors = b.colors.buffer.asInt32List(
+      b.colors.offsetInBytes,
+      b.colors.length,
+    );
+    final positions = b.positions, uvs = b.uvs;
     for (var i = 0; i < n; i++) {
       final o = i * 18;
       out
-        ..[o] = b.positions[i * 3]
-        ..[o + 1] = b.positions[i * 3 + 1]
-        ..[o + 2] = -b.positions[i * 3 + 2]
+        ..[o] = positions[i * 3]
+        ..[o + 1] = positions[i * 3 + 1]
+        ..[o + 2] = -positions[i * 3 + 2]
         ..[o + 5] = 1
-        ..[o + 6] = b.uvs[i * 2]
-        ..[o + 7] = b.uvs[i * 2 + 1]
-        ..setRange(o + 10, o + 14, b.colors, i * 4);
+        ..[o + 6] = uvs[i * 2]
+        ..[o + 7] = uvs[i * 2 + 1];
+      bits
+        ..[o + 10] = colors[i * 4]
+        ..[o + 11] = colors[i * 4 + 1]
+        ..[o + 12] = colors[i * 4 + 2]
+        ..[o + 13] = colors[i * 4 + 3];
     }
     return out.buffer.asUint8List();
   }

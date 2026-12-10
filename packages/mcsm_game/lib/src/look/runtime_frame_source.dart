@@ -88,7 +88,6 @@ class RuntimeFrameSource
 
   /// S1's particle emitters, stepped by the session's host; null: none.
   RuntimeParticles? particleEmitters;
-  final _quads = ParticleQuads();
 
   @override
   List<ParticleBucket> particles(ParticleCamera camera) {
@@ -101,7 +100,7 @@ class RuntimeFrameSource
       final own = e.sceneLower;
       if (scene != null && own != null && own != scene) continue;
       if (!p.shown(e)) continue;
-      final q = e.emitter.fill(camera, _quads);
+      final q = e.emitter.fill(camera, e.quads);
       if (q.count == 0) continue;
       final params = e.emitter.params;
       out.add(
@@ -111,9 +110,11 @@ class RuntimeFrameSource
           softDepth: params.softDepthTest,
           streak: params.geometry == ParticleGeometry.streak,
           count: q.count,
-          positions: q.positions.sublist(0, q.count * 18),
-          uvs: q.uvs.sublist(0, q.count * 12),
-          colors: q.colors.sublist(0, q.count * 24),
+          // Views of the emitter's own quads, which hold until its next
+          // fill.
+          positions: Float32List.sublistView(q.positions, 0, q.count * 18),
+          uvs: Float32List.sublistView(q.uvs, 0, q.count * 12),
+          colors: Float32List.sublistView(q.colors, 0, q.count * 24),
         ),
       );
     }

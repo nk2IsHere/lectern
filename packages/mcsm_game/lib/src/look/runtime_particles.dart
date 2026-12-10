@@ -249,6 +249,10 @@ class RuntimeEmitter {
   final ParticleValues values;
   final ParticleEmitter emitter;
 
+  /// Its last fill's quads, kept for the views that the frame's particle
+  /// buckets take of them.
+  final quads = ParticleQuads();
+
   /// The entry's scene lower-cased.
   late final String? sceneLower = entry.scene?.toLowerCase();
 
