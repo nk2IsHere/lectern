@@ -74,19 +74,32 @@ class ParticleCamera {
 /// applied, before the texture).
 class ParticleQuads {
   int count = 0;
-  Float32List positions = Float32List(0), uvs = Float32List(0);
-  Float32List colors = Float32List(0);
+  Float32List positions = _noFloats, uvs = _noFloats, colors = _noFloats;
 
   /// Per quad: age, life and atlas frame (diagnostics and tests).
-  List<double> ages = [], lives = [];
-  List<int> frames = [];
+  List<double> get ages => Float64List.sublistView(_ages, 0, count);
+  List<double> get lives => Float64List.sublistView(_lives, 0, count);
+  List<int> get frames => Int32List.sublistView(_frames, 0, count);
+  Float64List _ages = _noDoubles, _lives = _noDoubles;
+  Int32List _frames = _noInts;
+
+  static final _noFloats = Float32List(0);
+  static final _noDoubles = Float64List(0);
+  static final _noInts = Int32List(0);
 
   void _reserve(int quads) {
-    if (positions.length >= quads * 18) return;
+    if (positions.length < quads * 18) _grow(quads);
+  }
+
+  // alloc-cold: a fill of more quads than any before
+  void _grow(int quads) {
     final n = math.max(quads, positions.length ~/ 18 * 2);
     positions = Float32List(n * 18);
     uvs = Float32List(n * 12);
     colors = Float32List(n * 24);
+    _ages = Float64List(n);
+    _lives = Float64List(n);
+    _frames = Int32List(n);
   }
 }
 
@@ -476,16 +489,48 @@ class ParticleEmitter {
   final _step = Vector3.zero(), _accStep = Vector3.zero();
 
   final _sample = Float32List(12);
+  late final _sampleBits = Int32List.view(_sample.buffer);
+  Int32List _samplesBits = Int32List(0);
+
+  /// The sample of no curves: no offset, the identity 2x2, white.
+  static final _noCurves = Float32List.fromList(const [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+  ]);
 
   // [fill]'s scratch, reused from call to call (perf: it made several
   // vectors per particle and per vertex). Every in-place step is the
   // operator it stands for (vector_math's `a + b` is clone()..add(b),
   // `a * s` clone()..scale(s)), so the values are the same float32s.
-  final _wp = <Vector3>[];
-  final _keys = <double>[];
-  final _depths = <double>[];
-  final _order = <int>[];
+  // Per kept particle: its position (3 floats, as the Vector3 that made it
+  // stored them), its depth, sort key and index.
+  Float32List _wp = Float32List(0);
+  Float64List _keys = Float64List(0), _depths = Float64List(0);
+  Int32List _order = Int32List(0);
+  final _pos = Vector3.zero();
   final _idx = <int>[];
+
+  // alloc-cold: a fill of more particles than any before
+  void _growKept(int n) {
+    _wp = Float32List(n * 3)..setAll(0, _wp);
+    _keys = Float64List(n)..setAll(0, _keys);
+    _depths = Float64List(n)..setAll(0, _depths);
+    _order = Int32List(n)..setAll(0, _order);
+  }
+
+  /// num.clamp(0.0, 1.0): NaN and above 1 give 1, below 0 or -0.0 give 0.
+  static double _unit(double x) =>
+      x < 0 || (x == 0 && x.isNegative) ? 0.0 : (x > 1 || x.isNaN ? 1.0 : x);
 
   // Each kept particle's curve sample (12 floats, as [_sample]), taken once
   // for its position and used again for its quad (perf).
@@ -645,29 +690,34 @@ class ParticleEmitter {
     // Sprites (with or without Face Direction: PARTICLE_FACING alone) pivot
     // the corner; streaks and quads the expanded offset (see the fill below).
     final pivotOnCorner = p.geometry == ParticleGeometry.sprite;
-    final wp = _wp;
-    final keys = _keys..clear();
-    final depths = _depths..clear();
-    final order = _order..clear();
     final curveRows = curves?.animations ?? const <CurveAnimation>[];
     final st = _store, sp = st.position;
+    if (_order.length < st.length) {
+      _growKept(math.max(st.length, _order.length * 2));
+    }
+    final wp = _wp, keys = _keys, depths = _depths, order = _order;
+    final lastRow = curveRows.length - 1;
+    var kept = 0;
     for (var i = 0; i < st.length; i++) {
       if (st.hold[i] > 0) continue;
-      if (wp.length == order.length) wp.add(Vector3.zero());
-      final pos = wp[order.length]
-        ..setValues(sp[i * 3], sp[i * 3 + 1], sp[i * 3 + 2]);
+      final pos = _pos..setValues(sp[i * 3], sp[i * 3 + 1], sp[i * 3 + 2]);
       if (curveRows.isNotEmpty) {
-        curveRows[st.animation[i].clamp(0, curveRows.length - 1)].sample(
+        final row = st.animation[i];
+        curveRows[row < 0 ? 0 : (row > lastRow ? lastRow : row)].sample(
           st.age[i] / st.life[i],
           _sample,
         );
         pos.add(_t..setValues(_sample[0], _sample[1], _sample[2]));
-        final at = order.length * 12;
+        final at = kept * 12;
         if (_samples.length < at + 12) {
           _samples = Float32List(math.max(at + 12, _samples.length * 2))
             ..setAll(0, _samples);
+          _samplesBits = Int32List.view(_samples.buffer);
         }
-        _samples.setRange(at, at + 12, _sample);
+        final from = _sampleBits, to = _samplesBits;
+        for (var c = 0; c < 12; c++) {
+          to[at + c] = from[c];
+        }
       }
       if (p.localSpace) _world.transform3(pos);
       final d =
@@ -677,18 +727,23 @@ class ParticleEmitter {
               .dot(camera.forward);
       // Culled at or inside the near end and at or past the far end.
       if (d <= p.fadeNearEnd || d >= p.fadeFarEnd) continue;
-      order.add(i);
-      depths.add(d);
-      keys.add(switch (p.sort) {
+      wp
+        ..[kept * 3] = pos.x
+        ..[kept * 3 + 1] = pos.y
+        ..[kept * 3 + 2] = pos.z;
+      order[kept] = i;
+      depths[kept] = d;
+      keys[kept] = switch (p.sort) {
         ParticleSort.byDistance => d,
         ParticleSort.youngestFirst => -st.age[i],
         ParticleSort.oldestFirst => st.age[i],
         ParticleSort.none => 0,
-      });
+      };
+      kept++;
     }
     // Sorted descending; stable so None keeps bucket order.
     final idx = _idx..clear();
-    for (var k = 0; k < order.length; k++) {
+    for (var k = 0; k < kept; k++) {
       idx.add(k);
     }
     if (p.sort != ParticleSort.none) {
@@ -697,55 +752,44 @@ class ParticleEmitter {
     out
       .._reserve(idx.length)
       ..count = idx.length;
-    out.ages.clear();
-    out.lives.clear();
-    out.frames.clear();
     final nx = sprite?.columns ?? 1, ny = sprite?.rows ?? 1;
+    // The ints as the arithmetic below converts them, once.
+    final nxD = nx.toDouble(), nyD = ny.toDouble();
     final rotWorld = _world.getRotation();
     final positions = out.positions, uvs = out.uvs, colors = out.colors;
     for (var k = 0; k < idx.length; k++) {
-      final q = order[idx[k]];
-      final pos = wp[idx[k]];
-      final d = depths[idx[k]];
-      if (curveRows.isNotEmpty) {
-        // The sample the first loop took (the same particle, age and life).
-        final at = idx[k] * 12;
-        _sample.setRange(0, 12, _samples, at);
-      } else {
-        _sample
-          ..fillRange(0, 12, 0)
-          ..[4] = 1
-          ..[7] = 1
-          ..fillRange(8, 12, 1);
-      }
-      final o0 = _sample[4], o1 = _sample[5], o2 = _sample[6], o3 = _sample[7];
+      final j = idx[k];
+      final q = order[j];
+      final pos = _pos..setValues(wp[j * 3], wp[j * 3 + 1], wp[j * 3 + 2]);
+      final d = depths[j];
+      // The sample the first loop took (the same particle, age and life),
+      // else the identity's.
+      final sv = curveRows.isNotEmpty ? _samples : _noCurves;
+      final so = curveRows.isNotEmpty ? j * 12 : 0;
+      final o0 = sv[so + 4], o1 = sv[so + 5], o2 = sv[so + 6], o3 = sv[so + 7];
       // Colour: stored × 0.5, clamped as a byte, doubled in the shader, ×
       // the colour curve; alpha × tint, global alpha and the fades.
       final fadeNear = p.fadeNearStart == p.fadeNearEnd
           ? 1.0
-          : ((d - p.fadeNearEnd) / (p.fadeNearStart - p.fadeNearEnd)).clamp(
-              0.0,
-              1.0,
-            );
+          : _unit((d - p.fadeNearEnd) / (p.fadeNearStart - p.fadeNearEnd));
       final fadeFar = p.fadeFarEnd == p.fadeFarStart
           ? 1.0
-          : ((p.fadeFarStart - d) / (p.fadeFarEnd - p.fadeFarStart)).clamp(
-              0.0,
-              1.0,
-            );
+          : _unit((p.fadeFarStart - d) / (p.fadeFarEnd - p.fadeFarStart));
       final cl = st.color;
-      final r = _byte(cl[q * 4] * p.tint.x) * _sample[8];
-      final g = _byte(cl[q * 4 + 1] * p.tint.y) * _sample[9];
-      final b = _byte(cl[q * 4 + 2] * p.tint.z) * _sample[10];
+      final r = _byte(cl[q * 4] * p.tint.x) * sv[so + 8];
+      final g = _byte(cl[q * 4 + 1] * p.tint.y) * sv[so + 9];
+      final b = _byte(cl[q * 4 + 2] * p.tint.z) * sv[so + 10];
       final a =
           _byte(cl[q * 4 + 3] * p.tint.w * p.globalAlpha * fadeNear * fadeFar) *
-          _sample[11];
+          sv[so + 11];
       // Frame: x = fmod(rate·age, count) below count − 0.01.
       final age = st.age[q], frameCount = st.frameCount[q];
-      var x = frameCount <= 0 ? 0.0 : (st.frameRate[q] * age) % frameCount;
-      if (x > frameCount - 0.01) x = frameCount - 0.01;
+      final fc = frameCount.toDouble();
+      var x = frameCount <= 0 ? 0.0 : (st.frameRate[q] * age) % fc;
+      if (x > fc - 0.01) x = fc - 0.01;
       final f = st.frameStart[q] + x.floor();
       final col = f % nx, row = (f ~/ nx) % math.max(ny, 1);
+      final colD = col.toDouble(), rowD = row.toDouble();
       // Axes: angle = geometry rotation (+ the particle's for sprites).
       final angle = p.geometryRotation + (streak ? 0 : st.rotation[q]);
       final c = libm.cos(angle), s = libm.sin(angle);
@@ -834,17 +878,17 @@ class ParticleEmitter {
           ..[at * 3 + 1] = world.y
           ..[at * 3 + 2] = world.z;
         uvs
-          ..[at * 2] = (col + (1 + cx) / 2) / nx
-          ..[at * 2 + 1] = (row + (1 - cy) / 2) / ny;
+          ..[at * 2] = (colD + (1 + cx) / 2) / nxD
+          ..[at * 2 + 1] = (rowD + (1 - cy) / 2) / nyD;
         colors
           ..[at * 4] = r
           ..[at * 4 + 1] = g
           ..[at * 4 + 2] = b
           ..[at * 4 + 3] = a;
       }
-      out.ages.add(age);
-      out.lives.add(st.life[q]);
-      out.frames.add(f);
+      out._ages[k] = age;
+      out._lives[k] = st.life[q];
+      out._frames[k] = f;
     }
     return out;
   }
