@@ -194,13 +194,24 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   a recorded draw's.
 - Packed poses are read by slot: each joint poser keeps a table of the skeleton's joints' slots per pose layout
   (`JointPoser._slotsOf`), with no lookup of a joint's name per joint of a chain.
-- A property set keeps the answers of its parents for the keys that it lacks, null ones included, while its parents'
-  deep version, the store's structure clock and the count of snapshot reads hold (`_InheritedKeys`). A released set
-  walks its parents as before. The sim and both replicas read most keys of an agent from its class sets.
+- A property set keeps the answers of its parents for the keys that it lacks, null ones included, while the store's
+  structure clock and the count of snapshot reads hold (`_InheritedKeys`). A write or removal of a key forgets that
+  key's answer in the set and in every set that inherits the key from it (`PropSet._forget`). A chore that keys an
+  agent's transient set each frame then leaves the agent's other answers kept. A released set walks its parents as
+  before. The sim and both replicas read most keys of an agent from its class sets. The snapshot graph check leaves
+  the answers out as a cache.
 - The Enlighten dusters' watch keeps each agent's reads while its property set's deep version, its hidden flag and a
   Moveable light's frame hold (`EnlightenDusters._watched`). A snapshot's read empties it.
 - A local light's shadow face keeps each caster's face test by the caster's place in the light's casters while the
-  caster, its placement count and its box are last frame's (`ShadowFaceMemo`).
+  caster, its placement count and its box are last frame's (`ShadowFaceMemo`). A moving caster's world box corners
+  are made once a frame for all faces of a light (`CasterCorners`), and the env casters' posed spheres once a frame
+  for every light's reach test.
+- An S2 emitter keeps its keys while every key that they read reads the same value bit for bit
+  (`EmitterKeys.readsSame`). Its bucket's draw program, registers and state then stay kept while a chore keys another
+  value of its agent. The fill writes a particle's first vertex through a float view and copies it to the other three.
+- An agent's BufferObject is marked steady while it holds and rewritten when its ring gives a new block. A kept
+  draw's roles (BufferObject, BufferLightCin, the standard and library blocks) are found once a frame per agent or
+  draw by the frame caches' generation.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
   of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
   frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md).
