@@ -470,7 +470,7 @@ extension _SkinOnceDraws on LookPasses {
     if (identical(sources, b.lastSources)) {
       _slots.markSteady(sources);
     } else {
-      _slots.markRewritten(sources);
+      _slots.markGrown(sources, b.lastSources);
       b.lastSources = sources;
     }
     return b.dispatch.kept(group, sources) ??
