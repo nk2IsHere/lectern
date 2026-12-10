@@ -179,6 +179,12 @@ class GameSession implements SceneHooks {
   LuaContext? _godLua;
   Object? _godFn, _godFn2, _godOff2;
 
+  /// The generation of the agents' god mode answers ([GameAgent.godKind])
+  /// and the clocks it was started at.
+  int _godGen = 0;
+  final _godClocks = Int64List(5)..fillRange(0, 5, -1);
+  KeyClock? _godKey1, _godKey2;
+
   /// With [godMode] on, the "Enable God Mode" pref stays off: the pref makes
   /// Struggle.lua (S2: StruggleQTE.lua) mash every frame and end the
   /// struggle at 95 % without its finishing prompt, so whoever plays a

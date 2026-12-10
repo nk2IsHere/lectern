@@ -31,20 +31,59 @@ extension GameSessionPrefs on GameSession {
       _godFn2 = fns.length > 1 ? fns[1] : null;
       _godOff2 = fns.length > 2 ? fns[2] : null;
     }
+    _godClocksHold();
     for (final scene in scenes.active) {
       for (final a in scene.agents) {
         if (!a.alive) continue;
-        // The props keep their inherited answers (PropSet.get), so these
-        // reads walk no parents while the class keys hold.
-        final props = propsOf(a);
-        final fn = props.has(_godPlayer)
-            ? (godMode ? _godFn : null)
-            : props.has(_godPlayer2)
-            ? (godMode ? _godFn2 : _godOff2)
-            : null;
-        if (fn != null) lua.sm.pcallMain(fn, [a.name]);
+        if (a.godAt != _godGen) {
+          // The props keep their inherited answers (PropSet.get), so these
+          // reads walk no parents while the class keys hold.
+          final props = propsOf(a);
+          a
+            ..godKind = props.has(_godPlayer)
+                ? 1
+                : props.has(_godPlayer2)
+                ? 2
+                : 0
+            ..godAt = _godGen;
+        }
+        final fn = switch (a.godKind) {
+          1 => godMode ? _godFn : null,
+          2 => godMode ? _godFn2 : _godOff2,
+          _ => null,
+        };
+        if (fn == null) continue;
+        lua.sm.pcallMain(fn, [a.name]);
+        _godClocksHold();
       }
     }
+  }
+
+  /// Starts a new generation of the agents' god mode answers unless the
+  /// property store's structure, the writes of both player keys, the live
+  /// agents and the snapshot reads are as the last check found them. An
+  /// agent's answer holds within one generation.
+  void _godClocksHold() {
+    final store = runtime.props;
+    final k1 = _godKey1 ??= store.keyClockOf(_godPlayer);
+    final k2 = _godKey2 ??= store.keyClockOf(_godPlayer2);
+    final c = _godClocks;
+    final struct = store.structClock, live = scenes.liveVersion;
+    final reads = runtime.slice.snapReads;
+    if (c[0] == struct &&
+        c[1] == k1.count &&
+        c[2] == k2.count &&
+        c[3] == live &&
+        c[4] == reads) {
+      return;
+    }
+    c
+      ..[0] = struct
+      ..[1] = k1.count
+      ..[2] = k2.count
+      ..[3] = live
+      ..[4] = reads;
+    _godGen++;
   }
 
   List<Object?> _loadGodChunk() => lua.sm.pcallMain(

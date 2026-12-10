@@ -83,6 +83,11 @@ class GameAgent {
 
   bool alive = true;
 
+  /// The game session's god mode answer for this agent: 1 or 2 for a
+  /// combat player of S1's or S2's prop, 0 for none. It holds while the
+  /// session's generation is [godAt].
+  int godKind = 0, godAt = -1;
+
   /// [selectableBox]'s last answer: the props set, its deep version then,
   /// and the box.
   Object? selectableSet;

@@ -407,6 +407,8 @@ const snapDiffIgnore = [
   'PropertyView._driven', 'TextureOverrides._version',
   'PropertyView._changes', 'ChoreHandle._scheduler', 'ChoreHandle._done',
   'GameAgent.selectableSet', 'GameAgent.selectableVersion',
+  'GameAgent.godKind', 'GameAgent.godAt', 'GameSession._godGen',
+  'GameSession._godClocks', 'GameSession._godKey1', 'GameSession._godKey2',
   'GameAgent.selectableBoxKept', 'GameAgent.placedBox',
   'GameScene.choreCameraOf', 'GameScene.nodeOf', 'GameScene._init',
   'SceneManager.onLiveChanged', 'SceneManager.hooks', 'SceneManager._sceneKeys',
