@@ -539,6 +539,12 @@ to 6), p50 and p90 in ms:
 Headless, the sim's `game.total` p90 fell from 8.9 to 6.2 ms over Ep201's first 200 s, 8.8 to 6.6 over Ep104's first
 450 s, 5.8 to 4.7 over Ep205's first 700 s and 5.2 to 3.5 over Ep103's first 300 s, with the same fingerprints.
 
+The next round (the inherited answers forgotten per key, the shadow casters' corners and spheres, the emitter keys,
+the particle fill, the object blocks', skin batch's and roles' marks) against the round
+above, one back-to-back pair at loads of 3 (2026-12-10), p50 and p90 in ms of the build isolate: Fred Town (1,605 s)
+8.4 and 17.5 before, 8.0 and 16.7 after; the tower office 9.2 and 19.7 before, 8.3 and 16.4 after; the cliffs (805 s)
+9.3 and 13.1 before, 8.9 and 11.8 after.
+
 ### S1 in real time
 
 Ep101's route to 240 s (2026-11-13, M2 Pro at 120 Hz): frame gap p50 8.35 ms, p95 11.0 ms, 52 gaps over 20 ms in 7,200
