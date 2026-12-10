@@ -392,6 +392,7 @@ class GameView {
           ..height = e.height
           ..texels = texels;
       }
+      _maps[i].version = e.version;
     }
     _maps.length = draws.length;
     return _maps;

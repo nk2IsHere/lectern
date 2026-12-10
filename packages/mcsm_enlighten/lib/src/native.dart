@@ -162,6 +162,11 @@ external int wait(ffi.Pointer<ffi.Void> s);
 )
 external int lastFrameNs(ffi.Pointer<ffi.Void> s);
 
+@ffi.Native<ffi.Bool Function(ffi.Pointer<ffi.Void>, ffi.Uint32)>(
+  symbol: 'mcsm_enl_output_same',
+)
+external bool outputSame(ffi.Pointer<ffi.Void> s, int i);
+
 @ffi.Native<
   ffi.Pointer<ffi.Uint8> Function(ffi.Pointer<ffi.Void>, ffi.Uint32, ffi.Uint32)
 >(symbol: 'mcsm_enl_output')

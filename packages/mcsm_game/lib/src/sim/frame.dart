@@ -362,6 +362,7 @@ typedef EnlightenDraw = ({
   int height,
   int address,
   Uint8List? bytes,
+  int version,
 });
 
 /// The renderer's duster pass result for [light] of [scene] in system

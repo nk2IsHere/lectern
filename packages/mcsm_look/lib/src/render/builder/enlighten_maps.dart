@@ -57,7 +57,7 @@ final class _EnlightenMaps {
       if (_copies.length <= i) _grow(i);
       f.context
         ..target(name, spec)
-        ..role(_roleOf(name), _copies[i].give(m.texels, slots));
+        ..role(_roleOf(name), _copies[i].give(m.texels, m.version, slots));
       bySystem[m.system] = _textures[name] ?? _texture(name);
     }
   }
@@ -83,15 +83,26 @@ final class _MapCopies {
   /// come back, and their views with them.
   final _texelWords = HashMap<Uint8List, Int64List?>.identity();
 
+  /// The source's version of the last copy's bytes, −1 for none.
+  int _version = -1;
+
   /// [texels] in the ring: the last copy while it holds the same bytes,
   /// marked steady in [slots], else the next copy written, marked
   /// rewritten. A copy is written again three changes on at the soonest.
-  Uint8List give(Uint8List texels, FrameSlots? slots) {
+  /// The texels of the last copy's [version] are its bytes without a
+  /// compare (EnlightenMap.version).
+  Uint8List give(Uint8List texels, int version, FrameSlots? slots) {
     final last = _blocks[_at];
-    if (last != null && _same(_words[_at]!, last, texels)) {
+    if (last != null &&
+        ((version >= 0 &&
+                version == _version &&
+                last.length == texels.length) ||
+            _same(_words[_at]!, last, texels))) {
+      _version = version;
       slots?.markSteady(last);
       return last;
     }
+    _version = version;
     _at = (_at + 1) % 3;
     var b = _blocks[_at];
     if (b == null || b.length != texels.length) b = _fresh(texels.length);

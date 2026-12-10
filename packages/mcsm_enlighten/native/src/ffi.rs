@@ -356,6 +356,17 @@ pub unsafe extern "C" fn mcsm_enl_output(s: *const Runtime, i: u32, which: u32) 
     })
 }
 
+/// True when system `i`'s last output holds the same bytes as the output
+/// before it. False if out of range.
+///
+/// # Safety
+/// `s` is a live scene.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_output_same(s: *const Runtime, i: u32) -> bool {
+    // SAFETY: live scene.
+    unsafe { &*s }.with(|f| f.scene.state.get(i as usize).is_some_and(|st| st.same))
+}
+
 /// Writes the state a snapshot keeps (Frame::save_state) into `out` if it
 /// has room; returns its length either way.
 ///

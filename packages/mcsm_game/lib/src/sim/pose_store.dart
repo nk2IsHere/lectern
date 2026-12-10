@@ -138,6 +138,9 @@ final class PoseStore {
     return b;
   }
 
+  /// The block that slot [slot] names, 0 for none.
+  int held(String slot) => _slots[slot] ?? 0;
+
   /// Snapshot slot [slot] now names [address] (0: no block) in the
   /// snapshot of [frame]; the block it named before is dropped by it.
   void hold(String slot, int address, int frame) {

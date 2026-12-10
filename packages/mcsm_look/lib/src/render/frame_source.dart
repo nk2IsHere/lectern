@@ -189,6 +189,11 @@ class EnlightenMap {
   String system;
   int width, height;
   Uint8List texels;
+
+  /// A number that the source gives the same texel bytes again under. A map
+  /// with the version of an earlier map holds the same bytes, and −1 says
+  /// nothing about them.
+  int version = -1;
 }
 
 /// The game's prefs as the renderer reads them.

@@ -20,6 +20,8 @@ pub struct SystemState {
     pub outputs: [Vec<u8>; 2],
     /// The buffer the last solve wrote.
     pub cur: usize,
+    /// True when the last solve wrote the same bytes as the solve before it.
+    pub same: bool,
     scratch: Scratch,
 }
 
@@ -75,6 +77,7 @@ impl SystemState {
             bounce: vec![[0.0; 4]; s.iw.clusters()],
             outputs: [vec![0; 2 * w * h * 4], vec![0; 2 * w * h * 4]],
             cur: 1,
+            same: false,
             scratch: Scratch::with_threads(threads),
         }
     }
@@ -230,6 +233,7 @@ impl Scene {
             if solve(&s.core, &list, dirs, params, &mut st.scratch, irr, dir, w).is_ok() {
                 resample_bounce_in(&s.core, irr, 4 * w, params.scale, &mut st.bounce, par);
             }
+            st.same = st.outputs[0] == st.outputs[1];
         };
         let systems = &self.data.systems;
         let state = &mut self.state;
@@ -313,6 +317,7 @@ impl Scene {
         let mut at = 20;
         for (st, ilb) in self.state.iter_mut().zip(self.ilbs.iter_mut()) {
             st.cur = (b[at] & 1) as usize;
+            st.same = false;
             at += 1;
             get_floats(b, &mut at, &mut st.bounce);
             get_floats(b, &mut at, &mut ilb.entries);

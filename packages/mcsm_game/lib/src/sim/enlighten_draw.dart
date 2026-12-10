@@ -50,6 +50,7 @@ class EnlightenDraws {
           height: maps[i].height,
           address: store == null ? 0 : _put(store, i, maps[i], frame),
           bytes: store == null ? maps[i].texels : null,
+          version: maps[i].version,
         ),
     ];
   }
@@ -96,10 +97,26 @@ class EnlightenDraws {
     return ([for (final r in requests) (r.scene, r.light, r.at)], points);
   }
 
-  static int _put(PoseStore store, int i, EnlightenMap m, int frame) {
+  /// Map [i]'s texels in a [store] block that its slot holds: the block it
+  /// holds already while the map's version is the one written into it.
+  int _put(PoseStore store, int i, EnlightenMap m, int frame) {
+    if (_versions.length <= i) _growVersions(i);
+    final held = store.held(_slot(i));
+    if (held != 0 && m.version >= 0 && _versions[i] == m.version) return held;
     final address = store.writeBytes(m.texels);
     store.hold(_slot(i), address, frame);
+    _versions[i] = m.version;
     return address;
+  }
+
+  /// The version of the map written into each slot's block.
+  final _versions = <int>[];
+
+  // alloc-cold: once per system index
+  void _growVersions(int i) {
+    while (_versions.length <= i) {
+      _versions.add(-1);
+    }
   }
 }
 

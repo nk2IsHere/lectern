@@ -363,6 +363,10 @@ class EnlightenScene {
   /// library's buffer, valid until the frame after the next begins.
   Uint8List output(int i) => _views[i][(_frames - 1) & 1];
 
+  /// Whether system [i]'s [output] holds the same bytes as the output of the
+  /// frame before it.
+  bool outputSame(int i) => n.outputSame(_p, i);
+
   /// The state a snapshot keeps (formats/s2/enlighten.md "The per-frame
   /// maths"): each system's bounce, input lighting and last output.
   Uint8List saveState() {

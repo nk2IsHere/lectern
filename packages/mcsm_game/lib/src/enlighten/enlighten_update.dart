@@ -75,7 +75,14 @@ class EnlightenLive {
     for (final s in solver.systems)
       EnlightenMap(_hex16(s.name), s.width, s.height, Uint8List(0)),
   ];
+
+  /// The solver's frame count at the last [EnlightenUpdate.maps], −1 for
+  /// none since the scene's open or a snapshot's restore.
+  int mapsAt = -1;
 }
+
+/// The last version given to an Enlighten map whose bytes changed.
+int _mapVersions = 0;
 
 /// A Symbol as the scene keys write it: 16 lower-case hex digits.
 String _hex16(int v) =>
@@ -234,8 +241,17 @@ class EnlightenUpdate {
     if (l == null) return const [];
     final s = l.solver..wait();
     final out = l.maps;
+    // A map keeps its version while the solver ran no frame since the last
+    // call, or one frame whose output is the bytes of the frame before.
+    final frames = s.frames, at = l.mapsAt;
+    l.mapsAt = frames;
     for (var i = 0; i < out.length; i++) {
-      out[i].texels = s.output(i);
+      final m = out[i]..texels = s.output(i);
+      final same =
+          at >= 0 &&
+          m.version >= 0 &&
+          (frames == at || (frames == at + 1 && s.outputSame(i)));
+      if (!same) m.version = ++_mapVersions;
     }
     return out;
   }
@@ -425,6 +441,7 @@ class EnlightenUpdate {
       } else {
         final l = live.first;
         l.solver.loadState(b);
+        l.mapsAt = -1;
         l.materials.snapRead(r);
         l.dusters.snapRead(r);
         for (final p in l.probes.values) {
