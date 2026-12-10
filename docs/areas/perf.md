@@ -175,12 +175,17 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   grow into a new view and steady after, which the plan writer honours for any block of a plan. Skin once keeps last
   frame's joint, mesh and group tables, marked steady, while its places come in the same order with the same joint
   bytes objects. The frame source's kept joint rows carry a fill number (`rowsFill`): a JointInfo block and a caster
-  box made from the same fill need no comparison of the rows. Such a box is last frame's. An agent's caster skin
-  finds its bones' binds, skinning matrices and palette entries by index. The particles' vertices are marked
-  rewritten.
+  box made from the same fill need no comparison of the rows. A block keeps no copy of rows that have one. Such a
+  box is last frame's. An agent's rows keep their frame while the world's poser reads a packed pose with last
+  frame's floats bit for bit (`_AgentSkin.samePose`): a still agent's joints are not posed again. An agent's caster skin
+  finds its bones' binds, skinning matrices and palette entries by index. A caster draw's memo keeps its skin once
+  record. The particles' vertices are marked rewritten.
+- An object's packed lighting is a list in the lighting keys' order, written into MaterialParams by index. An
+  agent's draws take the render scale that its look read once.
 - S1's particle emitters keep their live particles in a typed list per field (`_ParticleStore`): the update, the
-  simulation and the fill walk them in memory order with the same float32 steps as the vectors had. The frame source
-  checks an emitter's scene before its `Runtime: Visible` key.
+  simulation and the fill walk them in memory order with the same float32 steps as the vectors had. The fill keeps
+  its kept particles in typed scratch and each emitter its own quads, of which the frame's buckets take views. The
+  frame source checks an emitter's scene before its `Runtime: Visible` key.
 - The runner binds a pulled bucket's stages from inputs found once per draw and stage (`_PulledInputs`), as it binds
   a recorded draw's.
 - Packed poses are read by slot: each joint poser keeps a table of the skeleton's joints' slots per pose layout
