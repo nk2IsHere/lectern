@@ -264,7 +264,7 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   if (identical(sources, pool.lastSources)) {
     f.context.slots?.markSteady(sources);
   } else {
-    f.context.slots?.markRewritten(sources);
+    f.context.slots?.markGrown(sources, pool.lastSources);
     pool.lastSources = sources;
   }
   return keep.dispatch.kept(groupCount, sources) ??
