@@ -109,13 +109,12 @@ extension _TtAgentDraws on LookPasses {
           : frame.solve(o, lightEnvPoint: p);
       // Rewritten in place: an object's packed lighting is read within its
       // agent's draws only.
-      lighting[o] = packLightingInto(
-        // alloc: once per object
-        _packedLighting[o] ??= {
-          for (final k in lightingKeys) k: Vector4.zero(),
-        },
-        l,
-      );
+      // alloc: once per object
+      final packed = _packedLighting[o] ??= [
+        for (final _ in lightingKeys) Vector4.zero(),
+      ];
+      packLightingValues(packed, l);
+      lighting[o] = packed;
     }
     // A later stage duplicate's draws a few depth steps back
     // (look_duplicates.dart).
@@ -180,8 +179,8 @@ extension _TtAgentDraws on LookPasses {
     final lit = _litScratch;
     var at = 0;
     for (final l in lighting.values) {
-      for (var ki = 0; ki < lightingKeys.length; ki++) {
-        lit.setRange(at, at + 4, l[lightingKeys[ki]]!.storage);
+      for (var ki = 0; ki < l.length; ki++) {
+        lit.setRange(at, at + 4, l[ki].storage);
         at += 4;
       }
     }
@@ -207,7 +206,7 @@ extension _TtAgentDraws on LookPasses {
       if (!sameLit) {
         for (final x in d.params) {
           x.params.setAll(0, x.base);
-          LookPasses._put(x.params, lighting[x.object]!);
+          LookPasses._putLighting(x.params, lighting[x.object]!);
         }
         memo.lit = _TtAgentKeep._litCopy(lit, litCount);
       }
@@ -352,7 +351,7 @@ extension _TtAgentDraws on LookPasses {
       // draw stays the same object while only they change.
       final st = _setState(a.name, mesh, base.length);
       final params = st.params..setAll(0, base);
-      LookPasses._put(params, lighting[o]!);
+      LookPasses._putLighting(params, lighting[o]!);
       _frameBlocks[st.paramsRole.block] = st.paramsBytes;
       paramsOf.add((
         params: params,

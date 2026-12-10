@@ -54,16 +54,23 @@ Map<String, Vector4> packLightingInto(
   Map<String, Vector4> out,
   ObjectLighting o,
 ) {
-  final px = out['light_px']!..setZero(), py = out['light_py']!..setZero();
-  final pz = out['light_pz']!..setZero();
-  final r = out['light_r']!..setZero(), g = out['light_g']!..setZero();
-  final b = out['light_b']!..setZero();
-  final cc = out['light_cc']!..setZero();
-  final sr = out['light_sr']!..setZero(), sg = out['light_sg']!..setZero();
-  final sb = out['light_sb']!..setZero();
-  final mn = out['light_min']!..setZero(), inv = out['light_inv']!..setZero();
-  final wa = out['light_wa']!..setValues(1, 1, 1, 1);
-  final wb = out['light_wb']!..setZero();
+  packLightingValues([for (final k in lightingKeys) out[k]!], o);
+  return out;
+}
+
+/// [packLightingInto] into [out], the vectors of [lightingKeys] in their
+/// order.
+void packLightingValues(List<Vector4> out, ObjectLighting o) {
+  final px = out[0]..setZero(), py = out[1]..setZero();
+  final pz = out[2]..setZero();
+  final r = out[3]..setZero(), g = out[4]..setZero();
+  final b = out[5]..setZero();
+  final cc = out[6]..setZero();
+  final sr = out[7]..setZero(), sg = out[8]..setZero();
+  final sb = out[9]..setZero();
+  final mn = out[10]..setZero(), inv = out[11]..setZero();
+  final wa = out[12]..setValues(1, 1, 1, 1);
+  final wb = out[13]..setZero();
   for (var i = 0; i < o.slots.length && i < 4; i++) {
     final s = o.slots[i];
     final lane = 3 - i;
@@ -96,19 +103,16 @@ Map<String, Vector4> packLightingInto(
     wb[lane] = w.b;
   }
   for (var k = 0; k < 9; k++) {
-    out[_sh[k]]!.setValues(o.sh[k].x, o.sh[k].y, o.sh[k].z, o.shCc[k]);
+    out[14 + k].setValues(o.sh[k].x, o.sh[k].y, o.sh[k].z, o.shCc[k]);
   }
-  out['sh_min']!.setValues(
+  out[23].setValues(
     o.shMin.x,
     o.shMin.y,
     o.shMin.z,
     o.features & 4 != 0 ? 1 : 0,
   );
-  out['cc_params']!.setValues(o.shMinCc, 0, 0, 0);
-  return out;
+  out[24].setValues(o.shMinCc, 0, 0, 0);
 }
-
-const _sh = ['sh0', 'sh1', 'sh2', 'sh3', 'sh4', 'sh5', 'sh6', 'sh7', 'sh8'];
 
 /// The TtMesh material constants that change only with the agent's or the
 /// scene's keys (BufferMaterial/BufferScene):

@@ -220,7 +220,7 @@ class LookPasses extends PassSet {
 
   /// Each object's packed lighting, rewritten in place each frame
   /// (look_agent_draws.dart).
-  final _packedLighting = Expando<Map<String, Vector4>>();
+  final _packedLighting = Expando<List<Vector4>>();
 
   /// Each set's kept state by view, agent and set (look_agent_draws.dart).
   final _setStates =
@@ -285,6 +285,20 @@ class LookPasses extends PassSet {
     }
   }
 
+  /// [_put] of an object's packed lighting [m], the vectors of
+  /// [lightingKeys] in their order, by their places in MaterialParams.
+  static void _putLighting(Float32List params, List<Vector4> m) {
+    final at = _lightingAt;
+    for (var k = 0; k < m.length; k++) {
+      final i = at[k];
+      if (i >= 0) params.setRange(i * 4, i * 4 + 4, m[k].storage);
+    }
+  }
+
+  static final _lightingAt = Int32List.fromList([
+    for (final k in lightingKeys) _paramAt[k] ?? -1,
+  ]);
+
   /// The mesh draws' pieces that hold from frame to frame, one object each
   /// (allocated once; the kept draws compare them by identity first).
   final _states = <(bool, bool, bool, DrawBlend, bool), DrawState>{};
@@ -323,7 +337,7 @@ class LookPasses extends PassSet {
 
   /// The agent draws' scratch, refilled for each agent (look_agent_draws.dart).
   final _skinnedObjects = KeptSet<LookObject>.identity();
-  final _agentLighting = KeptMap<LookObject, Map<String, Vector4>>.identity();
+  final _agentLighting = KeptMap<LookObject, List<Vector4>>.identity();
   final _agentSolved = KeptMap<LookObject, ObjectLighting>.identity();
   final _castGroups = KeptSet<String>();
   final _cullSphere = Sphere.centerRadius(Vector3.zero(), 0);
