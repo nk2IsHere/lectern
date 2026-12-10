@@ -560,6 +560,26 @@ Ep104's forest cave (413–425 s) and chasm (270–280 s) headless the same way 
 vertex layout, and the chasm's encode from 3.1 and 2.9 ms to 1.5 with the steady checks renewed through kept
 dispatches.
 
+### The sim's chore engine
+
+The headless sim before and after the chore engine's kept lookups, sampler pools and layer clears (`route_bench`
+release bundles, M2 Pro, two rounds back to back at loads 3 to 10, 2026-12-10, p50 / p90 in ms). Ep103's lab (route
+`ep103-A`, 2619–2700 s) holds some sixty Endermen, each with two look-ats on its head. Ep202's damaged Beacon Town
+(play-test route of 2026-11-29, 110–150 s) and Ep204's Fred Town (play-test route of 2026-11-21, 1595–1640 s) are
+crowds.
+
+| Scene | `g.chores` before | after | `g.movers` before | after | `game.total` before | after |
+|---|---|---|---|---|---|---|
+| Ep103 lab | 0.39 / 0.42 | 0.34 / 0.37 | 2.19 / 2.28 | 1.99 / 2.08 | 3.24 / 3.50 | 2.99 / 3.25 |
+| Ep202 damaged town | 0.35 / 0.37 | 0.31 / 0.33 | 0.73 / 0.85 | 0.68 / 0.80 | 1.97 / 2.16 | 1.88 / 2.07 |
+| Ep204 Fred Town | 0.32 / 0.36 | 0.28 / 0.32 | 0.70 / 0.79 | 0.67 / 0.77 | 2.76 / 3.10 | 2.71 / 3.09 |
+
+The poses pass is the lab's `g.movers`. CPU profiles on the workstation (`perf` over AOT `route_bench`) rank what
+remains. In the lab the joint mixes of `JointFrame` take about 40 % of the poses pass, the clip samples 14 % and the
+look-at input 10 %, most of it two joint chains to each head, one under the absolute pose and one under the pose.
+In Fred Town the clip samples take about a quarter of the poses pass. Their cost does not follow their arithmetic,
+since the shortcut for tracks with one key, a quarter of the samples, left their share where it was.
+
 ### Memory
 
 - A session that the main menu starts with Enable Developer Options off keeps no record for diagnosis ([player](player.md)
