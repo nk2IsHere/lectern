@@ -344,7 +344,10 @@ class AgentWorld {
   /// are a [MapAgentNodes]).
   void applyDelta(WorldDelta d) {
     _locationEdits++;
-    _locationVersion++;
+    // A delta without attachment changes leaves the attachments as they were.
+    if (d.locations.isNotEmpty || d.removedLocations.isNotEmpty) {
+      _locationVersion++;
+    }
     d.locations.forEach((k, v) => _location[k] = v);
     for (final k in d.removedLocations) {
       _location.remove(k);
