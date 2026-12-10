@@ -17,22 +17,26 @@ the checks of the design's "Exactness and proof" and a timing pair against main.
    at its start.
 3. **Property keys.** `PropKeys` and the CRC column, `_KeyMap` by property key, `keyOf` and the static keys, the CRC
    at the snapshot, the delta, Lua and the CRC-order walks.
-4. **Scenes and files.** Scene indexes for the per-scene memos, file keys for the slice index's caches of chores,
+4. **Changes per key.** A version per own key in each property set and per property key in the store, moved by every
+   write and removal; the look's agent keys (`_agentKeysIn`, `_AgentKeys._holds`) and the particles' `readsSame` read
+   again only the keys whose versions moved. Proof: the plan digests, the captures and timings of the tower office and
+   the damaged town.
+5. **Scenes and files.** Scene indexes for the per-scene memos, file keys for the slice index's caches of chores,
    props, clips and skeletons.
 
 ## Builder
 
-5. **The replica by key.** `GameView`'s live agents by key, `MapAgentNodes` by agent key, `RuntimeFrameSource`'s agent
+6. **The replica by key.** `GameView`'s live agents by key, `MapAgentNodes` by agent key, `RuntimeFrameSource`'s agent
    lookups and `agentRows` by entry index, the look's agent keys.
-6. **The look builder's names.** `NameIds` in `prismarine_kept`; the mesh draws' and materials' Expandos as fields or
+7. **The look builder's names.** `NameIds` in `prismarine_kept`; the mesh draws' and materials' Expandos as fields or
    lists by id, the particle groups' keys, the audio bridge's parameter names, `symbolOf` out of the frame.
 
 ## Runner
 
-7. **Frame roles.** `FrameRole.id` and the writer's role tables by id (prismarine, with its pin in mcsm).
-8. **The runner's names.** Shader records and uniform entries resolved once per kept draw, a `NameIds` for the rest
+8. **Frame roles.** `FrameRole.id` and the writer's role tables by id (prismarine, with its pin in mcsm).
+9. **The runner's names.** Shader records and uniform entries resolved once per kept draw, a `NameIds` for the rest
    (prismarine, with its pin in mcsm).
 
 ## End
 
-9. **Docs and the full corpus.** perf.md's measurements and runtime.md's lookups; one full corpus after the last step.
+10. **Docs and the full corpus.** perf.md's measurements and runtime.md's lookups; one full corpus after the last step.

@@ -108,6 +108,17 @@ carries CRCs that the replica turns into its own keys. The walks in CRC order so
 the code knows, such as `Text String` or `Scene: Location Info`, gets its property key once in a static field. The
 string memo `keyOf(name)` gives a property key.
 
+### Changes per key
+
+A property set's version moves when any of its keys changes, and a reader that holds values of the set reads every key
+that it holds again and compares it. In Ep205's tower office `_agentKeysIn` and `_AgentKeys._holds` take 7 % of the
+build isolate, and the particles' `readsSame` pays the same way. With dense property keys a set keeps the version at
+which each of its own keys last changed, in a list by the key's place in the set, and a store keeps a version per
+property key for the writes in any set. A reader keeps the version at which it read each key and reads again only the
+keys whose versions moved. A change of a set's parents or a clear of its keys still makes every reader read all its keys
+again, as the structure clock does today. The replica's sets take the same versions from the property delta, which
+lists each changed key. This step comes after the property keys and changes no value that a reader gets.
+
 ### Name ids
 
 `NameIds` in `prismarine_kept` gives each distinct string of one owner a dense id: `idOf(text)` assigns, `find(text)`
