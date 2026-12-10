@@ -22,6 +22,7 @@ class PropSet {
   /// through its parents; only [deepVersion]'s memo no longer hears of
   /// their changes.
   void release() {
+    _released = true;
     for (final p in parents) {
       p._children.remove(this);
     }
@@ -324,9 +325,40 @@ class PropSet {
     // integer, and a map lookup boxed it at every set walked (perf).
     final v = _keys.keyValue(crc);
     if (v != null || parents.isEmpty) return v;
+    // A released set's deep version no longer follows its parents.
+    if (_released) {
+      _epoch++;
+      return _get(crc, _epoch);
+    }
+    // alloc: a set's first lookup of a key it lacks
+    final m = _inherited ??= _InheritedKeys();
+    m.hold(_parentsVersion(), store.structClock, _snapReads);
+    final e = m.find(crc);
+    if (e >= 0) return m.at(e);
     _epoch++;
-    return _get(crc, _epoch);
+    final found = _get(crc, _epoch);
+    m.put(crc, found);
+    return found;
   }
+
+  /// The latest change in any parent or its ancestors.
+  int _parentsVersion() {
+    var v = 0;
+    final ps = parents;
+    for (var i = 0; i < ps.length; i++) {
+      final pv = ps[i].deepVersion;
+      if (pv > v) v = pv;
+    }
+    return v;
+  }
+
+  /// The answers of the parents for keys that this set lacks ([get]).
+  _InheritedKeys? _inherited;
+  bool _released = false;
+
+  /// Counts the snapshot reads of sets and stores, which set versions and
+  /// clocks back.
+  static int _snapReads = 0;
 
   bool has(int crc) => get(crc) != null;
 

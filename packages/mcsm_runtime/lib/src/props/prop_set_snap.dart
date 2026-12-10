@@ -70,6 +70,7 @@ extension PropSetSnap on PropSet {
   }
 
   void snapRead(SnapReader r) {
+    PropSet._snapReads++;
     if (r.boolean()) {
       version = r.int_();
       _deepClean = r.boolean();
