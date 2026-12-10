@@ -359,6 +359,57 @@ void main() {
         }
       }
     });
+
+    // perf (the build isolate's replica): a set keeps its parents' answers
+    // for the keys it lacks, and a write or removal of a key forgets that
+    // key's answer below it. Random parents, writes and reads, each answer
+    // checked against a full walk.
+    test('inherited answers match a full walk', () {
+      final s = PropertyStore();
+      final sets = [for (var i = 0; i < 30; i++) s.named('s$i')];
+      PropValue? walk(PropSet x, int k, Set<PropSet> seen) {
+        if (!seen.add(x)) return null;
+        final own = x.own(k);
+        if (own != null) return own;
+        for (final p in x.parents) {
+          final v = walk(p, k, seen);
+          if (v != null) return v;
+        }
+        return null;
+      }
+
+      var seed = 777;
+      int next(int n) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed % n;
+      }
+
+      const keyPool = [kA, kB, kC, -0x7000000000000000];
+      for (var step = 0; step < 20000; step++) {
+        final i = next(sets.length);
+        final k = keyPool[next(keyPool.length)];
+        switch (next(9)) {
+          case 0 when i > 0 && next(4) == 0:
+            sets[i].addParent(sets[next(i)]);
+          case 1:
+            sets[i].put(k, PropValue('int32', step));
+          case 2:
+            sets[i].removeKey(k);
+          case 3:
+            sets[i].setLocal(k, 'int32', step);
+          case 4:
+            sets[i].create(k, 'int32', step);
+          case 5 when next(20) == 0:
+            sets[i].clearLocal();
+          default:
+            expect(
+              sets[i].get(k),
+              same(walk(sets[i], k, Set.identity())),
+              reason: 'step $step',
+            );
+        }
+      }
+    });
   });
 
   // perf: lookups and versions walk the parents without allocating; a

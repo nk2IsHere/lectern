@@ -56,6 +56,43 @@ void expectSame(PropertyStore a, PropertyStore b, List<int> keys) {
 }
 
 void main() {
+  // perf (the build isolate): the replica's sets keep their parents'
+  // answers for keys they lack while each frame's delta writes and removes
+  // keys; every answer matches the sim's.
+  test('inherited answers on the replica follow each delta', () {
+    final sim = _store()..startTracking();
+    final sets = [for (var i = 0; i < 12; i++) sim.named('agent-runtime:s$i')];
+    for (var i = 1; i < sets.length; i++) {
+      sets[i].addParent(sets[i ~/ 2]);
+    }
+    final replica = _store()..applyDelta(sim.takeDelta());
+    var seed = 99;
+    int next(int n) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed % n;
+    }
+
+    const keys = [kA, kB, kC];
+    for (var frame = 0; frame < 400; frame++) {
+      for (var w = 0; w < 3; w++) {
+        final s = sets[next(sets.length)];
+        final k = keys[next(keys.length)];
+        if (next(3) == 0) {
+          s.removeKey(k);
+        } else {
+          s.setLocal(k, 'int32', frame * 10 + w);
+        }
+      }
+      replica.applyDelta(sim.takeDelta());
+      for (final s in sets) {
+        final r = replica.byStoreKey(s.storeKey!)!;
+        for (final k in keys) {
+          expect(r.get(k)?.value, s.get(k)?.value, reason: 'frame $frame');
+        }
+      }
+    }
+  });
+
   test('an untracked store has no delta', () {
     final s = _store();
     s.named('x').put(kA, const PropValue('int32', 1));

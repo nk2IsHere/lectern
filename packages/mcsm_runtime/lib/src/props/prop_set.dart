@@ -332,24 +332,33 @@ class PropSet {
     }
     // alloc: a set's first lookup of a key it lacks
     final m = _inherited ??= _InheritedKeys();
-    m.hold(_parentsVersion(), store.structClock, _snapReads);
+    m.hold(store.structClock, _snapReads);
     final e = m.find(crc);
-    if (e >= 0) return m.at(e);
+    if (e >= 0 && m.known(e)) return m.at(e);
     _epoch++;
     final found = _get(crc, _epoch);
     m.put(crc, found);
     return found;
   }
 
-  /// The latest change in any parent or its ancestors.
-  int _parentsVersion() {
-    var v = 0;
-    final ps = parents;
-    for (var i = 0; i < ps.length; i++) {
-      final pv = ps[i].deepVersion;
-      if (pv > v) v = pv;
+  /// Forgets the inherited answers for [crc] of this set and of every set
+  /// that inherits [crc] from it, after a write or removal of [crc] here.
+  void _forget(int crc) {
+    _epoch++;
+    _forgetFrom(crc, _epoch);
+  }
+
+  void _forgetFrom(int crc, int epoch) {
+    if (_visit == epoch) return;
+    _visit = epoch;
+    _inherited?.forget(crc);
+    final cs = _children;
+    for (var i = 0; i < cs.length; i++) {
+      final c = cs[i];
+      // A child that holds the key answers it itself, and so do the sets
+      // that inherit it from that child.
+      if (!c._keys.keyHeld(crc)) c._forgetFrom(crc, epoch);
     }
-    return v;
   }
 
   /// The answers of the parents for keys that this set lacks ([get]).

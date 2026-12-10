@@ -194,6 +194,7 @@ class PropertyStore {
   KeyClock keyClockOf(int crc) => _watched.putIfAbsent(crc, KeyClock._);
 
   void _touch(int crc, PropSet set) {
+    set._forget(crc);
     if (_watched.isEmpty) return;
     final c = _watched[crc];
     if (c == null) return;
