@@ -194,6 +194,17 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   a recorded draw's.
 - Packed poses are read by slot: each joint poser keeps a table of the skeleton's joints' slots per pose layout
   (`JointPoser._slotsOf`), with no lookup of a joint's name per joint of a chain.
+- A property set keeps the answers of its parents for the keys that it lacks, null ones included, while its parents'
+  deep version, the store's structure clock and the count of snapshot reads hold (`_InheritedKeys`). A released set
+  walks its parents as before. The sim and both replicas read most keys of an agent from its class sets.
+- The Enlighten dusters' watch keeps each agent's reads while its property set's deep version, its hidden flag and a
+  Moveable light's frame hold (`EnlightenDusters._watched`). A snapshot's read empties it.
+- A local light's shadow face keeps each caster's face test by the caster's place in the light's casters while the
+  caster, its placement count and its box are last frame's (`ShadowFaceMemo`).
+- The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
+  of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
+  frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md).
+  `FrameSlots.roleCopy` marks a role's block steady or rewritten for the plan writer.
 
 ### Loads off the frame
 
@@ -484,6 +495,27 @@ which makes it alternate one and two intervals; the record is ~5.3 ms of the UI 
 Metal's pass begins. The 50 ms gaps are the dialog's preload jobs (`job.run`). The system allocator is 1.4 % of the
 player's busy samples (4.2 % of the main thread's, 40 % of that Metal's own allocations at each render encoder's
 creation).
+
+### The worst scenes on the RTX
+
+A sweep of every episode on the workstation (2026-12-10, RTX 4060 Ti, a headless GNOME Shell at 3840 × 2160 and
+120 Hz, main 614e57f8c, `$MCSM_DATA/evidence/worst`) ran a window of each scene of the corpus's routes A of
+Ep102 to Ep108 and every 120 to 200 s of the owner's S2 routes, from route snapshots written by `route_check`. Every
+scene is bound by the CPU's isolates there, the GPU 9 to 19 % busy. Ranked by the frame gap's p90 at loads of 2 to 8:
+Ep204's cliffs (805 s) and Fred Town (1,605 s), Ep205's tower office (1,605 s), Ep201's recap and Ep202's damaged
+town, with S2's build isolate the longest stage. At loads of 30 the first were S1's Ep104 forest and Farlands, bound
+by S1's build isolate, and Ep103's mansion lab, by its sim.
+
+The tower office's window (1,605 to 1,620 s), main against the kept state above (two back-to-back pairs at loads of 2
+to 6), p50 and p90 in ms:
+
+| | Frame gap | Sim tick | Build | Record |
+|---|---|---|---|---|
+| Before | 15.0–16.1, 28.7–29.8 | 8.3–8.7, 17.0–17.1 | 12.2–12.4, 28.4–30.2 | 6.9, 12.9–14.0 |
+| After | 10.8–11.7, 21.4–21.9 | 6.6–7.1, 11.9–12.9 | 9.9–10.9, 21.7–22.2 | 5.7–5.8, 11.5–11.7 |
+
+Headless, the sim's `game.total` p90 fell from 8.9 to 6.2 ms over Ep201's first 200 s, 8.8 to 6.6 over Ep104's first
+450 s, 5.8 to 4.7 over Ep205's first 700 s and 5.2 to 3.5 over Ep103's first 300 s, with the same fingerprints.
 
 ### S1 in real time
 
