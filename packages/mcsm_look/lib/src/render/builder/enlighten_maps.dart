@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -36,11 +37,10 @@ final class _EnlightenMaps {
   Object? frame;
   final bySystem = <String, TargetTexture>{};
 
-  /// Each map's texels copied in three turns, as the frame's other role
+  /// Each map's texels in a ring of three copies, as the frame's other role
   /// bytes are: a plan the runner records later than the next frame's build
   /// still reads its own frame's solve.
-  final _copies = <List<Uint8List?>>[];
-  int _turn = 0;
+  final _copies = <_MapCopies>[];
 
   void begin(BuildFrame f) {
     frame = f;
@@ -49,36 +49,96 @@ final class _EnlightenMaps {
     if (source is! EnlightenSource) return;
     final maps = (source as EnlightenSource).enlightenMaps;
     if (maps.isEmpty) return;
-    _turn = (_turn + 1) % 3;
+    final slots = f.context.slots;
     for (var i = 0; i < maps.length; i++) {
       final m = maps[i];
       final name = _names.length > i ? _names[i] : _name(i);
       final spec = _specOf(name, m.width, m.height);
+      if (_copies.length <= i) _grow(i);
       f.context
         ..target(name, spec)
-        ..role(_roleOf(name), _copy(i, m.texels));
+        ..role(_roleOf(name), _copies[i].give(m.texels, slots));
       bySystem[m.system] = _textures[name] ?? _texture(name);
     }
-  }
-
-  Uint8List _copy(int i, Uint8List texels) {
-    if (_copies.length <= i) _grow(i);
-    final ring = _copies[i];
-    final b = ring[_turn];
-    if (b != null && b.length == texels.length) return b..setAll(0, texels);
-    return _fresh(ring, texels);
   }
 
   // alloc-cold: a system index's ring, once
   void _grow(int i) {
     while (_copies.length <= i) {
-      _copies.add(List<Uint8List?>.filled(3, null));
+      _copies.add(_MapCopies());
     }
+  }
+}
+
+/// One map's ring of three copies of its texels.
+final class _MapCopies {
+  // alloc-cold: once per system index
+  _MapCopies();
+
+  final _blocks = List<Uint8List?>.filled(3, null);
+  final _words = List<Int64List?>.filled(3, null);
+  int _at = 0;
+
+  /// The words of each texels object given, by the object. The sim's blocks
+  /// come back, and their views with them.
+  final _texelWords = HashMap<Uint8List, Int64List?>.identity();
+
+  /// [texels] in the ring: the last copy while it holds the same bytes,
+  /// marked steady in [slots], else the next copy written, marked
+  /// rewritten. A copy is written again three changes on at the soonest.
+  Uint8List give(Uint8List texels, FrameSlots? slots) {
+    final last = _blocks[_at];
+    if (last != null && _same(_words[_at]!, last, texels)) {
+      slots?.markSteady(last);
+      return last;
+    }
+    _at = (_at + 1) % 3;
+    var b = _blocks[_at];
+    if (b == null || b.length != texels.length) b = _fresh(texels.length);
+    b.setAll(0, texels);
+    slots?.markRewritten(b);
+    return b;
   }
 
   // alloc-cold: a map's copy, once per size and turn
-  Uint8List _fresh(List<Uint8List?> ring, Uint8List texels) =>
-      ring[_turn] = Uint8List.fromList(texels);
+  Uint8List _fresh(int length) {
+    final b = _blocks[_at] = Uint8List(length);
+    _words[_at] = b.buffer.asInt64List(0, length >> 3);
+    return b;
+  }
+
+  bool _same(Int64List words, Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    final w = _wordsOf(b);
+    if (w == null) {
+      for (var i = 0; i < a.length; i++) {
+        if (a[i] != b[i]) return false;
+      }
+      return true;
+    }
+    for (var i = 0; i < w.length; i++) {
+      if (words[i] != w[i]) return false;
+    }
+    for (var i = w.length << 3; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// [b]'s whole words, or null when [b] does not start on a word.
+  Int64List? _wordsOf(Uint8List b) {
+    final had = _texelWords[b];
+    if (had != null || _texelWords.containsKey(b)) return had;
+    return _newWords(b);
+  }
+
+  // alloc-cold: a sim block's texels seen for the first time
+  Int64List? _newWords(Uint8List b) {
+    if (_texelWords.length > 64) _texelWords.clear();
+    return _texelWords[b] = b.offsetInBytes % 8 != 0
+        ? null
+        : b.buffer.asInt64List(b.offsetInBytes, b.length >> 3);
+  }
 }
 
 /// Target names by system index, made once.
