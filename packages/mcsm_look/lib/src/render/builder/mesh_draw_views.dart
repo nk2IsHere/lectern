@@ -125,9 +125,11 @@ bool meshDrawInShadowFaceAt(
       identical(m._boxes[i], d.viewBox)) {
     return m._answers[i] != 0;
   }
+  // The sphere's test comes first. It is the cheaper one and turns most
+  // casters of a face away.
   final inside =
-      v.reachesCorners(corners.of(i, d.viewBox, d.viewWorld), i * 24) &&
-      (d.mesh.flags & 1 != 0 || v.reaches(d.viewSphere));
+      (d.mesh.flags & 1 != 0 || v.reaches(d.viewSphere)) &&
+      v.reachesCorners(corners.of(i, d.viewBox, d.viewWorld), i * 24);
   m._draws[i] = d;
   m._boxes[i] = d.viewBox;
   m._placed[i] = d._placedAt;
