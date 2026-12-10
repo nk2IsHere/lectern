@@ -724,6 +724,7 @@ final class _CasterSkin {
 }
 
 final _casterSkins = <String, _CasterSkin>{};
+final _casterWorld = Matrix4.zero();
 
 /// [agent]'s caster skin for [meshes] and [binds]: last frame's while they
 /// are the same objects.
@@ -773,7 +774,11 @@ List<Vector3>? _casterCorners(
   List<MeshBounds> meshes,
   Map<String, Matrix4>? binds,
 ) {
-  final world = Matrix4.fromFloat32List(a.world)..scaleByVector3(scale);
+  // The frame source keeps the agent's world for the whole frame, so the
+  // scale goes into a copy.
+  final world = _casterWorld
+    ..storage.setAll(0, a.world)
+    ..scaleByVector3(scale);
   if (world.determinant().abs() < 1e-12) return null;
   (Vector3, Vector3)? box;
   if (binds != null) {

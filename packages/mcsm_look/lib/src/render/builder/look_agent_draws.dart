@@ -227,7 +227,7 @@ extension _TtAgentDraws on LookPasses {
           _frameBlocks[st.objectRole.block] = st.objectBytes;
           _slots.markSteady(st.objectBytes);
         } else if (prim.palette case final palette?) {
-          _skinnedJoints(a, palette, prim.inverseBinds);
+          _skinnedJoints(a, scale, palette, prim.inverseBinds);
           _skinnedInfoOf(camera);
         } else {
           // A posed agent's unskinned set follows its world (a camera-facing
@@ -280,6 +280,7 @@ extension _TtAgentDraws on LookPasses {
           ),
           final palette => _skinnedResources(
             a,
+            scale,
             palette,
             prim.inverseBinds,
             camera,
@@ -387,7 +388,7 @@ extension _TtAgentDraws on LookPasses {
         _frameBlocks[st.objectRole.block] = st.objectBytes;
         vertexKey = info;
       } else {
-        vertexKey = _skinnedJoints(a, palette, prim.inverseBinds);
+        vertexKey = _skinnedJoints(a, scale, palette, prim.inverseBinds);
         // Its FrameInfo role, bound this frame whether its draw is kept or
         // made.
         _skinnedInfoOf(camera);

@@ -5,18 +5,27 @@ part of 'look_passes.dart';
 const _maxJoints = 192;
 
 extension _TtJoints on LookPasses {
-  /// [a]'s JointInfo for [palette] by its role. Skin once reads this frame's
-  /// bytes from the frame's joint map, and the plan gets them only for a draw
-  /// that binds the block ([_SkinOnceDraws._skinnedOnce]).
+  /// [a]'s JointInfo for [palette] by its role, placed by its world times
+  /// its render [scale] (formats/telltale/visual/shadows.md "Type 3"). Skin
+  /// once reads this frame's bytes from the frame's joint map, and the plan
+  /// gets them only for a draw that binds the block
+  /// ([_SkinOnceDraws._skinnedOnce]).
   Uint8List _skinnedJoints(
     SceneAgent a,
+    Vector3 scale,
     List<String> palette,
     List<Matrix4>? inverseBinds,
   ) {
     // alloc: once per agent
     final byPalette = _jointStates[a.name] ??= HashMap.identity();
     final st = byPalette[palette] ?? _newJointState(byPalette, palette);
-    _jointBytes(st, a, a.joints?.call(palette), inverseBinds);
+    final world = _jointWorld..setAll(0, a.world);
+    for (var i = 0; i < 4; i++) {
+      world[i] *= scale.x;
+      world[4 + i] *= scale.y;
+      world[8 + i] *= scale.z;
+    }
+    _jointBytes(st, a, world, a.joints?.call(palette), inverseBinds);
     // alloc: once per agent palette
     final role = st.role ??= FrameRole(
       // alloc: once per agent palette
@@ -48,14 +57,15 @@ extension _TtJoints on LookPasses {
     return true;
   }
 
-  /// Writes [st]'s bytes for [a]: per joint of the palette its world × posed
+  /// Writes [st]'s bytes for [a]: per joint of the palette [world] × posed
   /// joint (root space) × the rig's inverse bind, mirrored into the shaders'
   /// frame (the look's joint nodes' `globalTransform × inverseBind`), 16
-  /// floats column by column. The bytes stay last frame's while the agent's
-  /// world, joint rows and binds are the same.
+  /// floats column by column. The bytes stay last frame's while the world,
+  /// joint rows and binds are the same.
   void _jointBytes(
     _JointState st,
     SceneAgent a,
+    Float32List world,
     Float32List? rows,
     List<Matrix4>? inverseBinds,
   ) {
@@ -65,7 +75,7 @@ extension _TtJoints on LookPasses {
     final fill = rows == null ? null : rowsFill[rows];
     if (last != null &&
         identical(st.binds, inverseBinds) &&
-        LookPasses._sameBits(st.world, a.world) &&
+        LookPasses._sameBits(st.world, world) &&
         (rows == null
             ? !st.hadRows
             : st.hadRows &&
@@ -95,13 +105,13 @@ extension _TtJoints on LookPasses {
         g.frame == frame &&
         identical(g.rows, rows) &&
         identical(g.binds, inverseBinds) &&
-        LookPasses._sameBits(from.world, a.world)) {
+        LookPasses._sameBits(from.world, world)) {
       st.ring[st.turn].setAll(0, from.ring[from.turn]);
     } else {
       _TtJointMath.write(
         st.ring[st.turn],
         st.joints,
-        a.world,
+        world,
         rows,
         inverseBinds,
       );
@@ -111,7 +121,7 @@ extension _TtJoints on LookPasses {
         ..rows = rows
         ..binds = inverseBinds;
     }
-    st.world.setAll(0, a.world);
+    st.world.setAll(0, world);
     st.hadRows = rows != null;
     if (rows != null && fill == null) {
       final kept = st.rows;

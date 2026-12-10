@@ -716,12 +716,13 @@ class LookPasses extends PassSet {
   /// while its joints move ([_TtJoints._skinnedJoints]).
   StageResources _skinnedResources(
     SceneAgent a,
+    Vector3 scale,
     List<String> palette,
     List<Matrix4>? inverseBinds,
     MirroredCamera camera,
     Uint8List materialParams,
   ) {
-    final joints = _skinnedJoints(a, palette, inverseBinds);
+    final joints = _skinnedJoints(a, scale, palette, inverseBinds);
     final info = Float32List(44)
       ..setAll(0, Matrix4.identity().storage)
       ..setAll(16, camera.transform.storage)
@@ -752,11 +753,20 @@ class LookPasses extends PassSet {
   /// by an entry per agent a frame).
   static final _nodePalettes = <String, List<String>>{};
 
+  static final _lightEnvWorld = Matrix4.zero();
+
+  /// An agent's world times its render scale, for its joints.
+  final _jointWorld = Float32List(16);
+
   /// [a]'s LightEnv point (Telltale frame): its posed `Render LightEnv
   /// Node` joint through its world and render scale; a skeleton without it
   /// (or none) gives the root.
   static Vector3 _lightEnvPoint(SceneAgent a, AgentLook look, Vector3 scale) {
-    final w = Matrix4.fromFloat32List(a.world)..scaleByVector3(scale);
+    // The frame source keeps the agent's world for the whole frame, so the
+    // scale goes into a copy.
+    final w = _lightEnvWorld
+      ..storage.setAll(0, a.world)
+      ..scaleByVector3(scale);
     final rows = a.joints?.call(
       _nodePalettes[look.lightEnvNode] ??= [look.lightEnvNode],
     );
