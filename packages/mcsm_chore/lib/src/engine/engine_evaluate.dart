@@ -136,13 +136,13 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final Map<String, AgentState> out;
     if (identical(values, _valuesMap) && _posesGen == _valuesGen) {
       out = _posesMap;
-      final keys = _valueKeys;
+      final keys = _valueKeys, sks = _keySkeletons();
       for (var i = 0; i < keys.length; i++) {
-        final a = keys[i], v = values[a]!;
-        out[a] = _skeleton(a) == null
+        final a = keys[i], v = values[a]!, sk = sks[i];
+        out[a] = sk == null
             ? _poseless(v)
             : _posedEarly.remove(a) ??
-                  _finishPose(a, perAgent[a], v, hold: _holds(a));
+                  _finishPose(a, perAgent[a], v, hold: _holds(a, sk), sk: sk);
       }
     } else {
       out = {
@@ -213,13 +213,14 @@ extension ChoreEngineEvaluate on ChoreEngine {
     }
     // By index over the kept keys (perf: no iterator a frame).
     final keys = _valueKeys, byLower = _posedByLower..clear();
+    final sks = _keySkeletons();
     for (var i = 0; i < keys.length; i++) {
-      if (_skeleton(keys[i]) != null) byLower[lowerName(keys[i])] = keys[i];
+      if (sks[i] != null) byLower[lowerName(keys[i])] = keys[i];
     }
     var deepest = 0;
     for (var i = 0; i < keys.length; i++) {
       final a = keys[i];
-      if (_skeleton(a) == null) continue;
+      if (sks[i] == null) continue;
       var depth = 0;
       String? up = parentOf(a);
       // A chain is a few links; the bound stops a loop in bad data.
@@ -252,10 +253,10 @@ extension ChoreEngineEvaluate on ChoreEngine {
 
   /// Whether [agent]'s skeleton holds its nodes this frame ([mixesFirst]),
   /// noted for the render step's [mixHeld]. Only the unique-name path holds.
-  bool _holds(String agent) {
+  bool _holds(String agent, [SkeletonData? sk]) {
     final first = mixesFirst;
     if (first == null || first(agent)) return false;
-    if (_skeleton(agent)?.uniqueNames != true) return false;
+    if ((sk ?? _skeleton(agent))?.uniqueNames != true) return false;
     _held.add(agent);
     return true;
   }
@@ -403,6 +404,27 @@ extension ChoreEngineEvaluate on ChoreEngine {
       }
     }
     return byHost[host] = null;
+  }
+
+  /// [_skeleton] of each of [_valueKeys] by index, made again when the
+  /// keys change or the slice's names may resolve differently.
+  List<SkeletonData?> _keySkeletons() {
+    final s = slice, keys = _valueKeys, out = _keySkeletonList;
+    final epoch = s.namesCacheable ? s.agentEpoch : -1;
+    if (epoch < 0 ||
+        epoch != _keySkeletonEpoch ||
+        s.snapReads != _keySkeletonReads ||
+        _valuesGen != _keySkeletonGen ||
+        out.length != keys.length) {
+      out.length = 0;
+      for (var i = 0; i < keys.length; i++) {
+        out.add(_skeleton(keys[i]));
+      }
+      _keySkeletonEpoch = epoch;
+      _keySkeletonReads = s.snapReads;
+      _keySkeletonGen = _valuesGen;
+    }
+    return out;
   }
 
   /// [ai]'s lookups, made again when the slice's names may resolve

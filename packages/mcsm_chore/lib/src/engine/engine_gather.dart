@@ -71,6 +71,24 @@ extension _ChoreGather on ChoreEngine {
     return layer;
   }
 
+  /// [clip]'s joints bound to [sk] ([Clip.bind]), kept on [b] while its
+  /// clip and skeleton hold.
+  (List<ClipJoint>, List<ClipJoint>) _boundOf(
+    ResourceBinding b,
+    Clip clip,
+    SkeletonData sk,
+  ) {
+    if (identical(b.boundClip, clip) && identical(b.boundSkeleton, sk)) {
+      return b.bound! as (List<ClipJoint>, List<ClipJoint>);
+    }
+    final bound = clip.bind(sk, sk.indexOfFn);
+    b
+      ..bound = bound
+      ..boundClip = clip
+      ..boundSkeleton = sk;
+    return bound;
+  }
+
   /// [b]'s key search hints for its clip's bound joints [pose] and [add].
   /// Each player of a clip keeps its own, as the agents of a crowd play one
   /// clip at different times.
@@ -444,7 +462,7 @@ extension _ChoreGather on ChoreEngine {
           );
         }
         if (_wantJoints && !gm.drop && sk != null) {
-          final (clipPose, clipAdd) = clip.bind(sk, sk.indexOfFn);
+          final (clipPose, clipAdd) = _boundOf(b, clip, sk);
           final weights = gm.weights;
           final t = b.time, pri = rc.priority, am = b.additiveMix;
           final hints = _sampleHints(b, clipPose, clipAdd);

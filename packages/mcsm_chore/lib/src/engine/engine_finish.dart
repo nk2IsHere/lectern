@@ -121,17 +121,18 @@ extension ChoreEngineFinish on ChoreEngine {
   /// ([EngineRules.skeletonsMixWhenDrawn]): joint 0 mixes, as the exe's
   /// root-only update does, unless [holdsRoot], and every other joint keeps
   /// its node as it stands (formats/s2/frame.md "Skeletons mix only for
-  /// drawn agents").
+  /// drawn agents"). [sk] is the agent's skeleton when the caller has it.
   AgentState _finishPose(
     String agent,
     _Layer? layer,
     AgentState v, {
     bool hold = false,
+    SkeletonData? sk,
   }) {
     if (layer == null && identical(v, _current[lowerName(agent)]?.idle)) {
       return v;
     }
-    final sk = _skeleton(agent);
+    sk ??= _skeleton(agent);
     final parts = layer?.parts();
     final Map<String, JointValue> pose, absolute;
     _Current? unique;

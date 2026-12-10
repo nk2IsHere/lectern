@@ -418,6 +418,10 @@ class ChoreEngine {
   /// the rebuild it was made for. Scratch, like the frame's other pools.
   final _valuesMap = <String, AgentState>{};
   final _valueKeys = <String>[];
+
+  /// [_keySkeletons]' table and what it was made for.
+  final _keySkeletonList = <SkeletonData?>[];
+  int _keySkeletonEpoch = -1, _keySkeletonReads = -1, _keySkeletonGen = -1;
   final _valueNames = <String>[];
   final _valueStates = <AgentState?>[];
   int _valuesGen = 0;

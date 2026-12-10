@@ -380,7 +380,7 @@ final class JointFrame {
     final touched = from._touched;
     for (var k = 0; k < from._nTouched; k++) {
       final j = touched[k];
-      final m = mask?[j] ?? 1;
+      final m = mask?[j] ?? 1.0;
       if (m <= 0) continue;
       mix(from, j);
       final am = outerAdditiveMix * additiveMix;

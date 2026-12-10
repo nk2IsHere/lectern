@@ -38,13 +38,15 @@ class _Sampler {
   int _at(double t, int h) {
     final n = times.length;
     if (_sorted && n > 0) {
-      if (t >= times[n - 1]) return n - 1;
-      if (t < times[0]) return -1;
+      // The hinted segment first: its two keys share a cache line, where
+      // the ends are apart from them and from each other.
       if (h >= 0 && h < n - 1 && times[h] <= t) {
         if (t < times[h + 1]) return h;
         // The next segment, where a clip playing on moves to.
         if (h < n - 2 && t < times[h + 2]) return h + 1;
       }
+      if (t >= times[n - 1]) return n - 1;
+      if (t < times[0]) return -1;
     }
     var lo = 0, hi = n - 1, found = -1;
     while (lo <= hi) {

@@ -50,6 +50,10 @@ class ResourceBinding {
   Int32List? sampleHints;
   Object? sampleHintsFor;
 
+  /// Its clip's bound joints for a skeleton, and the clip and skeleton they
+  /// are for. Kept by the engine.
+  Object? bound, boundClip, boundSkeleton;
+
   /// Without a `Time` curve the resource is time-synced: its time is the
   /// chore's eval time, with no clamp or wrap of its own.
   bool get timeSynced => timeCurve == null;
