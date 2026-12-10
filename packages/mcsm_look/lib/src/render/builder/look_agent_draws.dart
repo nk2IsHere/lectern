@@ -205,8 +205,7 @@ extension _TtAgentDraws on LookPasses {
       // constants and the new lighting, in place.
       if (!sameLit) {
         for (final x in d.params) {
-          x.params.setAll(0, x.base);
-          LookPasses._putLighting(x.params, lighting[x.object]!);
+          _putParams(x.state, x.base, lighting[x.object]!);
         }
         memo.lit = _TtAgentKeep._litCopy(lit, litCount);
       }
@@ -351,8 +350,8 @@ extension _TtAgentDraws on LookPasses {
       // and S1Object bytes rewritten in place and bound by role, so its
       // draw stays the same object while only they change.
       final st = _setState(a.name, mesh, base.length);
-      final params = st.params..setAll(0, base);
-      LookPasses._putLighting(params, lighting[o]!);
+      final params = st.params;
+      _putParams(st, base, lighting[o]!);
       _frameBlocks[st.paramsRole.block] = st.paramsBytes;
       paramsOf.add((
         params: params,
@@ -868,6 +867,11 @@ final class _SetState {
   final Float32List params;
   // alloc: once per set and view
   late final Uint8List paramsBytes = params.buffer.asUint8List();
+
+  /// [params]' bits as words. The block's floats are always a whole number
+  /// of vectors of four.
+  // alloc: once per set and view
+  late final Int64List paramsWords = params.buffer.asInt64List();
   // alloc: once per set and view
   final object = Float32List(20);
   // alloc: once per set and view

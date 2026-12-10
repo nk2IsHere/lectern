@@ -11,6 +11,9 @@ final class _SteadyParams {
   /// The blocks that the shadow pass changed this frame.
   final changed = KeptSet<Float32List>.identity();
 
+  /// A block's last bits while [_TtSteady._putParams] writes it.
+  Int64List scratch = Int64List(0);
+
   void clear() {
     floats.clear();
     bytes.clear();
@@ -44,6 +47,33 @@ extension _TtSteady on LookPasses {
         !_sameBits(x3, v[o + 3])) {
       _steady.changed.add(v);
     }
+  }
+
+  /// Writes [base] and the packed lighting [lit] into the MaterialParams of
+  /// [st] and compares their bits with the block's last ones. A block that
+  /// keeps its bits is a steady candidate. A changed block is marked
+  /// rewritten and is not steady this frame.
+  void _putParams(_SetState st, Float32List base, List<Vector4> lit) {
+    final params = st.params, words = st.paramsWords;
+    final n = words.length;
+    final s = _steady;
+    if (s.scratch.length < n) {
+      // alloc: once the scratch is outgrown
+      s.scratch = Int64List(n * 2);
+    }
+    final had = s.scratch..setRange(0, n, words);
+    params.setAll(0, base);
+    LookPasses._putLighting(params, lit);
+    var same = true;
+    for (var i = 0; same && i < n; i++) {
+      same = had[i] == words[i];
+    }
+    if (same) {
+      _steadyCandidate(params, st.paramsBytes);
+      return;
+    }
+    s.changed.add(params);
+    _slots.markRewritten(st.paramsBytes);
   }
 
   /// Marks the frame's candidates that the shadow pass left alone.
