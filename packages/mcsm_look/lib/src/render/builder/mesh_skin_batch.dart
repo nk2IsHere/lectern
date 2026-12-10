@@ -19,6 +19,7 @@ final class _SkinPool {
   final sourceAt = Expando<int>('s2 batch skinning source base');
   final outAt = <String, Map<String, int>>{};
   final sources = SkinSources();
+  Uint8List? lastSources;
   int outBytes = 0;
 
   /// Each batch's tables, dispatch and role, kept from frame to frame: the
@@ -47,6 +48,66 @@ final class _KeptBatch {
   /// built): a new buffer a frame was megabytes of garbage a second.
   Float32List texels = Float32List(0);
   final dispatch = SkinDispatch();
+
+  /// Last frame's meshes, palettes and object blocks by place, the rows
+  /// they gave and the views of the tables given to the roles: a table
+  /// made of the same lists and blocks as last frame's holds the same
+  /// bytes and goes by its view again, marked steady.
+  // alloc: once per batch
+  final draws = <MeshDraw?>[], palettes = <Float32List?>[];
+  // alloc: once per batch
+  final objects = <Uint8List?>[];
+  Uint32List lastRows = Uint32List(0);
+  Uint8List? texelView, rowView, groupView;
+}
+
+/// Whether [keep]'s places [0, n) hold [skinned], [palettes] and [objects]
+/// as last frame, which it then keeps for the next.
+bool _samePlaces(
+  _KeptBatch keep,
+  List<_Skinned> skinned,
+  List<Float32List> palettes,
+  List<Uint8List> objects,
+) {
+  final n = skinned.length;
+  var same = keep.draws.length == n;
+  if (!same) {
+    keep.draws.length = n;
+    keep.palettes.length = n;
+    keep.objects.length = n;
+  }
+  for (var i = 0; i < n; i++) {
+    final d = skinned[i].draw, p = palettes[i], o = objects[i];
+    if (identical(keep.draws[i], d) &&
+        identical(keep.palettes[i], p) &&
+        identical(keep.objects[i], o)) {
+      continue;
+    }
+    same = false;
+    keep.draws[i] = d;
+    keep.palettes[i] = p;
+    keep.objects[i] = o;
+  }
+  return same;
+}
+
+/// [bytes] given to a role as last frame's view [had] when [same], marked
+/// steady, else as a new view marked rewritten.
+Uint8List _markedView(
+  BuildFrame f,
+  Uint8List? had,
+  bool same,
+  TypedData data,
+  int bytes,
+) {
+  final slots = f.context.slots;
+  if (same && had != null && had.length == bytes) {
+    slots?.markSteady(had);
+    return had;
+  }
+  final view = Uint8List.sublistView(data, 0, bytes ~/ data.elementSizeInBytes);
+  slots?.markRewritten(view);
+  return view;
 }
 
 // alloc-cold: once per scene close.
@@ -168,20 +229,44 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
     at += 12;
   }
   f.context.buffer(skinBatchOut, pool.outBytes);
+  // The palettes and object rows hold the same bytes when every place
+  // holds last frame's palette list and object block (each a new object
+  // when its bytes change), the rows and groups when the rows are equal.
+  final samePlaces = _samePlaces(keep, skinned, palettes0, objects);
+  final sameRows = _sameRows(keep, rows, n0 * 12);
+  final groupCount = groups.count;
   final meshes = f.context.role(
     keep.meshRole,
-    Uint8List.sublistView(rows, 0, n0 * 12),
+    keep.rowView = _markedView(f, keep.rowView, sameRows, rows, n0 * 48),
   );
-  final groupCount = groups.count;
   final groupTable = f.context.role(
     keep.groupRole,
-    Uint8List.sublistView(groups.table, 0, groupCount),
+    keep.groupView = _markedView(
+      f,
+      keep.groupView,
+      sameRows,
+      groups.table,
+      groupCount * 4,
+    ),
   );
   final palettes = f.context.role(
     keep.role,
-    Uint8List.sublistView(texels, 0, floats),
+    keep.texelView = _markedView(
+      f,
+      keep.texelView,
+      samePlaces,
+      texels,
+      floats * 4,
+    ),
   );
+  // The source vertices' view is a new object whenever they grow.
   final sources = pool.sources.view;
+  if (identical(sources, pool.lastSources)) {
+    f.context.slots?.markSteady(sources);
+  } else {
+    f.context.slots?.markRewritten(sources);
+    pool.lastSources = sources;
+  }
   return keep.dispatch.kept(groupCount, sources) ??
       keep.dispatch.keep(
         _batchPlan(id, groupCount, palettes, meshes, groupTable, sources),
@@ -214,6 +299,20 @@ DispatchPlan _batchPlan(
     },
   ),
 );
+
+/// Whether [rows]' first [n] words are [keep]'s last, which it then keeps.
+bool _sameRows(_KeptBatch keep, Uint32List rows, int n) {
+  var same = keep.lastRows.length == n;
+  if (!same) keep.lastRows = Uint32List(n);
+  final last = keep.lastRows;
+  for (var i = 0; i < n; i++) {
+    if (last[i] != rows[i]) {
+      same = false;
+      last[i] = rows[i];
+    }
+  }
+  return same;
+}
 
 /// [_finishBatched]'s scratch, kept from frame to frame.
 final _posed = KeptList<_Skinned>();
