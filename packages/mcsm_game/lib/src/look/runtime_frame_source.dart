@@ -634,7 +634,20 @@ class RuntimeFrameSource
   /// [l]'s frame values from entry [a]'s keys (what a new agent per frame
   /// was made with).
   void _update(_LiveAgent l, SliceAgent a) {
-    final view = runtime.properties(a.name);
+    // A name's view holds while its answer does (the runtime keeps every
+    // view it made): last frame's view again without the lookups.
+    final slice = _slice;
+    final cacheable = slice.namesCacheable;
+    var view = l._view;
+    if (view == null ||
+        !cacheable ||
+        l._viewEpoch != slice.agentEpoch ||
+        l._viewReads != slice.snapReads) {
+      view = runtime.properties(a.name);
+      l
+        .._viewEpoch = cacheable ? slice.agentEpoch : -1
+        .._viewReads = slice.snapReads;
+    }
     if (!identical(view, l._view)) {
       l
         .._view = view

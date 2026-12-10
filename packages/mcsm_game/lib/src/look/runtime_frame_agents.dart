@@ -19,6 +19,9 @@ final class _LiveAgent extends SceneAgent {
   /// whether its entry is a Text2 agent ([RuntimeFrameSource._isText]).
   PropertyView? _view;
 
+  /// The slice's agent epoch and snapshot reads that [_view] was found
+  /// under (−1: not kept).
+  int _viewEpoch = -1, _viewReads = -1;
   bool? _isText;
   KeyValue _keys = _noKeys;
 
