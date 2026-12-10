@@ -335,15 +335,22 @@ class RuntimeFrameSource
 
   /// [l]'s world in scratch: an unattached agent's from its [local]
   /// transform, made from the same values as [AgentWorld.worldInto] makes
-  /// it.
-  Float32List _worldOf(_LiveAgent l, JointValue? local) => local != null
-      ? (_worldScratch..setFromTranslationRotationScale(
-              local.translation,
-              local.rotation,
-              _one,
-            ))
-            .storage
-      : runtime.world.worldInto(l.name, _worldScratch).storage;
+  /// it, and an agent attached to the root of another agent of the frame
+  /// from that agent's world ([_attachedWorld]).
+  Float32List _worldOf(_LiveAgent l, JointValue? local) {
+    if (local != null) {
+      l._chain = 0;
+      return (_worldScratch..setFromTranslationRotationScale(
+            local.translation,
+            local.rotation,
+            _one,
+          ))
+          .storage;
+    }
+    if (_attachedWorld(l) case final w?) return w;
+    l._chain = _unknownChain;
+    return runtime.world.worldInto(l.name, _worldScratch).storage;
+  }
 
   void _keepFrame(
     _LiveAgent l,
@@ -385,6 +392,7 @@ class RuntimeFrameSource
       a == b && a.isNegative == b.isNegative;
 
   final _worldScratch = Matrix4.zero();
+  final _parentScratch = Matrix4.zero();
   static final _one = Vector3(1, 1, 1);
 
   /// [l]'s parent as [AgentWorld.parentOf] gives it, kept while the
@@ -400,6 +408,8 @@ class RuntimeFrameSource
     }
     final li = w.parentOf(l.name);
     l
+      .._parentLive = null
+      .._parentLiveRead = false
       .._parent = li
       .._parentAt = w.locationVersion
       .._parentEpoch = slice.agentEpoch
@@ -795,6 +805,7 @@ class RuntimeFrameSource
     }
     final text = l._isText ??= _isText(a, view.set);
     l
+      .._seenAt = _stamp
       ..facing = facing
       .._visible = visible
       .._meshes = meshes

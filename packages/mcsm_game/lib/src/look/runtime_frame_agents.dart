@@ -27,6 +27,21 @@ final class _LiveAgent extends SceneAgent {
   /// version, agent epoch and snapshot reads that it was found under.
   LocationInfo? _parent;
   int _parentAt = -1, _parentEpoch = -1, _parentReads = -1;
+
+  /// The frame's agent that [_parent] attaches this one to, found once per
+  /// [_parent] ([RuntimeFrameSource._attachedWorld]).
+  _LiveAgent? _parentLive;
+  bool _parentLiveRead = false;
+
+  /// The stamp of the last frame that listed this agent, and whether its
+  /// world is being placed.
+  int _seenAt = -1;
+  bool _placing = false;
+
+  /// The attached links under this agent's world as last placed: 0 for an
+  /// unattached agent, [_unknownChain] for a world that the runtime's
+  /// world made.
+  int _chain = _unknownChain;
   bool? _isText;
   KeyValue _keys = _noKeys;
 
@@ -190,3 +205,58 @@ class _PlacedLater extends SceneAgent {
 }
 
 final _noWorld = Float32List(16);
+
+/// [_LiveAgent._chain] of a world that the runtime's world made.
+const _unknownChain = 1 << 20;
+
+/// The longest chain of attached parents whose world an attached agent's
+/// world is made from: [AgentWorld.worldInto] follows 16 parents, and the
+/// frame's worlds agree with it below that.
+const _keptChain = 12;
+
+extension _AttachedWorlds on RuntimeFrameSource {
+  /// The world of [l], attached to the root of another agent of this frame,
+  /// in scratch: the parent's world placed this frame times [l]'s local
+  /// transform, as [AgentWorld.worldInto] makes it. Null when [l] hangs on
+  /// a joint, its parent is not in the frame, faces the camera, is being
+  /// placed or has a world made of a longer chain.
+  Float32List? _attachedWorld(_LiveAgent l) {
+    final li = l._parent;
+    if (li == null || !li.attached) return null;
+    if (li.node != LocationInfo.rootNode && li.node != symbolOf(li.agent)) {
+      return null;
+    }
+    if (!l._parentLiveRead) {
+      l
+        .._parentLiveRead = true
+        .._parentLive = switch (_slice.agent(li.agent)) {
+          final e? => _liveAgents[e],
+          null => null,
+        };
+    }
+    final p = l._parentLive;
+    if (p == null ||
+        p.name != li.agent ||
+        p._seenAt != _stamp ||
+        p.facing ||
+        p._placing) {
+      return null;
+    }
+    l._placing = true;
+    final parent = p.world;
+    l._placing = false;
+    if (p._chain > _keptChain) return null;
+    final v = runtime.world.local(l.name);
+    final out = _worldScratch
+      ..setFromTranslationRotationScale(
+        v.translation,
+        v.rotation,
+        RuntimeFrameSource._one,
+      );
+    final m = _parentScratch..storage.setAll(0, parent);
+    m.multiply(out);
+    out.setFrom(m);
+    l._chain = p._chain + 1;
+    return out.storage;
+  }
+}
