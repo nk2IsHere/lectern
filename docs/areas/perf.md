@@ -206,6 +206,17 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md).
   `FrameSlots.roleCopy` marks a role's block steady or rewritten for the plan writer.
 
+- The chore engine keeps its lookups where it uses them. A chore agent instance keeps its scene agent's live test,
+  skeleton and transient keys while the slice's agent epoch holds (`ChoreAgentInst.lookups`), a clip resource keeps
+  its clip's bound joints and a key search hint for each of its tracks (`ResourceBinding.bound`, `sampleHints`), and
+  the poses pass reads its agents' skeletons from a table by its kept value keys (`_keySkeletons`). The agents of a
+  crowd play one clip at different times, and one hint per track sent most of Fred Town's samples into a binary
+  search.
+- A clip layer's samplers share one float pool, each joint's rotation and then its translation in the order that the
+  bound joints sample them, and a track with one key keeps its sampled value. A pooled layer clears only the lists
+  that hold entries. The slerp from the identity at a weight of 1 takes its shares without `acos` and `sin`, the exact
+  0 and 1 that both of its branches give.
+
 ### Loads off the frame
 
 - Loads run off the frame: worker parses, paced GPU builds, pipeline prewarm at scene switches, precompiled Metal
