@@ -144,7 +144,8 @@ class ParticleEmitter {
   final _prev = Vector3.zero();
   final _agentVelocity = Vector3.zero();
   final _teleport = Vector3.zero();
-  Matrix4 _world = Matrix4.identity();
+  final Matrix4 _world = Matrix4.identity();
+  final _at = Vector3.zero(), _moved = Vector3.zero();
 
   /// The emitter world this update saw (a Local Space bucket's transform).
   Matrix4 get world => _world;
@@ -171,15 +172,24 @@ class ParticleEmitter {
       st.fresh[i] = 0;
       if (hold[i] > 0) hold[i]--;
     }
-    _world = world.clone();
-    final pos = world.getTranslation();
+    _world.setFrom(world);
+    final m = world.storage;
+    final pos = _at..setValues(m[12], m[13], m[14]);
     // The agent's velocity, and a jump past Teleport Threshold carries the
-    // live particles along.
+    // live particles along. In scratch vectors, each step the operator it
+    // stands for (`(pos - prev) / dt` scales by 1 / dt).
     if (_setUp && dt > 0) {
-      _agentVelocity.setFrom((pos - _prev) / dt);
+      _agentVelocity
+        ..setFrom(pos)
+        ..sub(_prev)
+        ..scale(1.0 / dt);
       if (p.teleportThreshold >= 0 &&
           _agentVelocity.length > p.teleportThreshold) {
-        _teleport.add(pos - _prev);
+        _teleport.add(
+          _moved
+            ..setFrom(pos)
+            ..sub(_prev),
+        );
         _agentVelocity.setZero();
       }
     }

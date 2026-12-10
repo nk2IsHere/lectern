@@ -199,6 +199,8 @@ class RuntimeParticles {
     }
   }
 
+  static final _now = Matrix4.zero();
+
   /// The emitter's world for this frame's update: an agent attached to a
   /// bone of another one sits where its parent's root is now, but at last
   /// frame's place relative to that root: the emitter update reads the
@@ -206,7 +208,9 @@ class RuntimeParticles {
   /// nodes (formats/telltale/visual/particles.md "The emitter's world lags
   /// the bones by one frame"). Particles draw with this world too.
   static Matrix4 _emitterWorld(RuntimeEmitter e, AgentWorld world) {
-    final now = world.worldOf(e.agent);
+    // The update copies the world it is given: one scratch serves every
+    // emitter.
+    final now = world.worldInto(e.agent, _now);
     final li = world.parentOf(e.agent);
     // Only a bone moves with the pose; a root attachment's place is the
     // same either way (and stays bit-identical).
