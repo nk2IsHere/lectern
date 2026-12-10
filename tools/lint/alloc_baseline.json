@@ -3,9 +3,9 @@
   "packages": {
     "packages/mcsm_chore": {
       "new": 216,
-      "literal": 207,
+      "literal": 204,
       "string": 96,
-      "closure": 90,
+      "closure": 88,
       "box": 83,
       "iterate": 108,
       "async": 3,
@@ -51,11 +51,11 @@
     },
     "packages/mcsm_runtime": {
       "new": 78,
-      "literal": 74,
+      "literal": 72,
       "string": 22,
       "closure": 35,
       "box": 14,
-      "iterate": 65,
+      "iterate": 63,
       "async": 7,
       "sdk": 3
     }

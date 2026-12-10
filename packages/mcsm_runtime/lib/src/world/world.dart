@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart';
 import 'world_anchors.dart';
 
 part 'joint_poser.dart';
+part 'world_agents.dart';
 
 /// Each agent's node, holding its anchor (the Mover's local transform);
 /// null for an agent no mover or attachment has placed.
@@ -111,9 +112,21 @@ class AgentWorld {
   /// Where the anchors live: one node per agent (the game session backs it
   /// with its agents' nodes, so movers and Lua setters share them).
   final AgentNodes nodes;
-  final _location = <String, LocationInfo?>{};
-  final _poses = <String, Map<String, JointValue>>{};
-  final _absolutePoses = <String, Map<String, JointValue>>{};
+
+  /// Each agent's record by lower-cased name and by the names as spelled.
+  final _byLower = <String, _WorldAgent>{};
+  final _byExact = <String, _WorldAgent>{};
+
+  /// The records with a runtime attachment and those with a pose, each in
+  /// the order in which they got it.
+  final _location = <String, _WorldAgent>{};
+  final _posed = <String, _WorldAgent>{};
+
+  /// The records with a pose and an absolute pose, and those of them that
+  /// the deltas sent.
+  int _poseCount = 0, _absoluteCount = 0;
+  int _sentPoseCount = 0, _sentAbsoluteCount = 0, _sentLocationCount = 0;
+  int _sentSerial = 0;
 
   /// Whether an attachment target exists (default: the slice has it; the
   /// game session answers from its live scenes).
@@ -133,9 +146,9 @@ class AgentWorld {
   /// starts fresh: the replica does.)
   void snapWrite(SnapWriter w) {
     w
-      ..map(_location, w.str, w.ref)
-      ..map(_poses, w.str, w.ref)
-      ..map(_absolutePoses, w.str, w.ref)
+      ..map(_location, w.str, (r) => w.ref(r.location))
+      ..map(_posesOf(false), w.str, w.ref)
+      ..map(_posesOf(true), w.str, w.ref)
       ..map(_movers, w.str, (m) {
         w
           ..str(m.agent)
@@ -153,15 +166,27 @@ class AgentWorld {
   }
 
   void snapRead(SnapReader r) {
-    r.mapInto(_location, r.str, r.ref<LocationInfo?>);
+    _byLower.clear();
+    _byExact.clear();
+    _location.clear();
+    _posed.clear();
+    _poseCount = _absoluteCount = 0;
+    r
+        .map(r.str, r.ref<LocationInfo?>)
+        .forEach((k, v) => _setLocation(_recLower(k), v));
     _locationVersion++;
-    r.mapInto(_poses, r.str, r.ref<Map<String, JointValue>>);
-    r.mapInto(_absolutePoses, r.str, r.ref<Map<String, JointValue>>);
+    r
+        .map(r.str, r.ref<Map<String, JointValue>>)
+        .forEach((k, v) => _setPose(_recLower(k), v));
+    r
+        .map(r.str, r.ref<Map<String, JointValue>>)
+        .forEach((k, v) => _setAbsolute(_recLower(k), v));
     r.mapInto(
       _movers,
       r.str,
       () => _MoverState(r.str(), r.ref<JointValue>(), r.ref<JointValue>()),
     );
+    _movers.forEach((k, m) => _recLower(k).mover = m);
     r.setInto(_scanned, r.str);
     r.mapInto(_scanKeys, r.str, r.strs);
     _viewedRead = r.int_();
@@ -170,17 +195,28 @@ class AgentWorld {
     _scanStampEnd = r.value();
     _locationEdits = r.int_();
     _locationEditsEnd = r.int_();
-    _sentLocation.clear();
-    _sentPoses.clear();
-    _sentAbsolute.clear();
+    _unsend();
     _sentAnchors.clear();
     _anchorWriter.reset();
   }
 
   /// The agent's last pose, or its last absolute pose (without additive
   /// layers): the look-at's stage 2 and stage 0 sources (null: never posed).
-  Map<String, JointValue>? pose(String agent, {bool absolute = false}) =>
-      (absolute ? _absolutePoses : _poses)[lowerName(agent)];
+  Map<String, JointValue>? pose(String agent, {bool absolute = false}) {
+    final r = _rec(agent);
+    return absolute ? r.absolute : r.pose;
+  }
+
+  // alloc-cold: a snapshot
+  /// The poses or the absolute poses by lower-cased name, in their order.
+  Map<String, Map<String, JointValue>> _posesOf(bool absolute) {
+    final out = <String, Map<String, JointValue>>{};
+    for (final r in _posed.values) {
+      final p = absolute ? r.absolute : r.pose;
+      if (p != null) out[r.key] = p;
+    }
+    return out;
+  }
 
   /// The anchor after the last mover (null: never driven).
   JointValue? anchor(String agent) => nodes.anchor(agent);
@@ -206,9 +242,6 @@ class AgentWorld {
   }
 
   // --- Replication ----------------------------------------------------------
-  final _sentLocation = <String, LocationInfo?>{};
-  final _sentPoses = <String, Map<String, JointValue>>{};
-  final _sentAbsolute = <String, Map<String, JointValue>>{};
   final _sentAnchors = <String, JointValue>{};
 
   static Map<String, V?> _diff<V>(
@@ -258,21 +291,28 @@ class AgentWorld {
     // (perf: a MapEntry per attachment and a copy of the keys each frame);
     // the map and list made on the first entry (most frames have none).
     Map<String, LocationInfo?>? locs;
-    final sentLocation = _sentLocation;
-    _location.forEach((key, value) {
-      if (sentLocation.containsKey(key) && sentLocation[key] == value) return;
-      (locs ??= <String, LocationInfo?>{})[key] = value;
-      sentLocation[key] = value;
+    _location.forEach((key, r) {
+      if (r.locationSent && r.sentLocation == r.location) return;
+      (locs ??= <String, LocationInfo?>{})[key] = r.location;
+      if (!r.locationSent) {
+        r
+          ..locationSent = true
+          ..sentLocationAt = _sentSerial++;
+        _sentLocationCount++;
+      }
+      r.sentLocation = r.location;
     });
     // A forgotten attachment: the replica drops it too (the scene's answer
-    // is recomputed there). Every attachment is in the sent map now, so it
-    // holds more only when one was forgotten.
+    // is recomputed there). Every attachment is sent now, so more are sent
+    // only when one was forgotten.
     List<String>? removed;
-    if (sentLocation.length != _location.length) {
-      for (final k in [...sentLocation.keys]) {
-        if (_location.containsKey(k)) continue;
-        sentLocation.remove(k);
-        (removed ??= <String>[]).add(k);
+    if (_sentLocationCount != _location.length) {
+      for (final r in _gone(2)) {
+        r
+          ..locationSent = false
+          ..sentLocation = null;
+        _sentLocationCount--;
+        (removed ??= <String>[]).add(r.key);
       }
     }
     var anchorDelta = const <String, JointValue?>{};
@@ -293,40 +333,17 @@ class AgentWorld {
       anchorDelta = _diff(now, _sentAnchors, _sameValue);
     }
     if (onPose != null) {
-      _posesTo(_poses, _sentPoses, false, onPose);
-      _posesTo(_absolutePoses, _sentAbsolute, true, onPose);
+      _posesTo(false, onPose);
+      _posesTo(true, onPose);
     }
     return WorldDelta(
       locations: locs ?? const {},
-      poses: onPose != null ? const {} : _diff(_poses, _sentPoses, identical),
-      absolutePoses: onPose != null
-          ? const {}
-          : _diff(_absolutePoses, _sentAbsolute, identical),
+      poses: onPose != null ? const {} : _posesDiff(false),
+      absolutePoses: onPose != null ? const {} : _posesDiff(true),
       anchors: anchorDelta,
       removedLocations: removed ?? const [],
       anchorRecords: anchorRecords,
     );
-  }
-
-  /// [_diff] of poses by identity, each change given to [onPose].
-  static void _posesTo(
-    Map<String, Map<String, JointValue>> now,
-    Map<String, Map<String, JointValue>> sent,
-    bool absolute,
-    void Function(String, Map<String, JointValue>?, bool) onPose,
-  ) {
-    now.forEach((key, value) {
-      if (identical(sent[key], value)) return;
-      onPose(key, value, absolute);
-      sent[key] = value;
-    });
-    if (sent.length != now.length) {
-      for (final k in [...sent.keys]) {
-        if (now.containsKey(k)) continue;
-        onPose(k, null, absolute);
-        sent.remove(k);
-      }
-    }
   }
 
   final _anchorWriter = AnchorWriter();
@@ -348,19 +365,12 @@ class AgentWorld {
     if (d.locations.isNotEmpty || d.removedLocations.isNotEmpty) {
       _locationVersion++;
     }
-    d.locations.forEach((k, v) => _location[k] = v);
+    d.locations.forEach((k, v) => _setLocation(_recLower(k), v));
     for (final k in d.removedLocations) {
-      _location.remove(k);
+      _dropLocation(_recLower(k));
     }
-    void poses(
-      Map<String, Map<String, JointValue>?> from,
-      Map<String, Map<String, JointValue>> to,
-    ) {
-      from.forEach((k, v) => v == null ? to.remove(k) : to[k] = v);
-    }
-
-    poses(d.poses, _poses);
-    poses(d.absolutePoses, _absolutePoses);
+    d.poses.forEach(_setPoseOf);
+    d.absolutePoses.forEach(_setAbsoluteOf);
     final n = nodes;
     if (n is MapAgentNodes) {
       d.anchors.forEach(
@@ -383,15 +393,15 @@ class AgentWorld {
     Map<String, Map<String, JointValue>?> poses,
     Map<String, Map<String, JointValue>?> absolutePoses,
   ) {
-    poses.forEach(_setPose);
-    absolutePoses.forEach(_setAbsolute);
+    poses.forEach(_setPoseOf);
+    absolutePoses.forEach(_setAbsoluteOf);
   }
 
-  void _setPose(String k, Map<String, JointValue>? v) =>
-      v == null ? _poses.remove(k) : _poses[k] = v;
+  void _setPoseOf(String k, Map<String, JointValue>? v) =>
+      _setPose(_recLower(k), v);
 
-  void _setAbsolute(String k, Map<String, JointValue>? v) =>
-      v == null ? _absolutePoses.remove(k) : _absolutePoses[k] = v;
+  void _setAbsoluteOf(String k, Map<String, JointValue>? v) =>
+      _setAbsolute(_recLower(k), v);
 
   /// Each agent's pose of the frame (the chore engine's [ChoreEngine.
   /// evaluatePoses], after [update] placed the nodes).
@@ -401,21 +411,21 @@ class AgentWorld {
 
   /// [recordPoses] for one agent's [s].
   void recordPose(String agent, AgentState s) {
-    final key = lowerName(agent);
-    _poses[key] = s.pose;
-    _absolutePoses[key] = s.absolutePose;
+    final r = _rec(agent);
+    _setPose(r, s.pose);
+    _setAbsolute(r, s.absolutePose);
   }
 
   /// The agent was destroyed: its pose and runtime attachment go, so a
   /// same-named agent (another scene's) starts from its own scene data.
   void forget(String agent) {
-    final key = lowerName(agent);
-    _rescan(key);
-    _movers.remove(key);
-    _location.remove(key);
+    final r = _rec(agent);
+    _rescan(r.key);
+    _setMover(r, null);
+    _dropLocation(r);
     _locationVersion++;
-    _poses.remove(key);
-    _absolutePoses.remove(key);
+    _setPose(r, null);
+    _setAbsolute(r, null);
   }
 
   /// A host applied [info] to [agent]'s node itself (its Location Info key
@@ -423,16 +433,16 @@ class AgentWorld {
   /// [update] doesn't apply the same info again over later moves.
 
   void noteLocation(String agent, LocationInfo info) {
-    final key = lowerName(agent);
-    _rescan(key);
-    _location[key] = info;
+    final r = _rec(agent);
+    _rescan(r.key);
+    _setLocation(r, info);
     _locationVersion++;
   }
 
   /// The agent's current attachment (runtime, else the scene's).
   LocationInfo? parentOf(String agent) {
-    final key = lowerName(agent);
-    if (_location.containsKey(key)) return _location[key];
+    final r = _rec(agent);
+    if (r.located) return r.location;
     return _sceneLocation(agent);
   }
 
@@ -489,10 +499,10 @@ class AgentWorld {
     if (movers) {
       // forEach (perf: a MapEntry per agent a frame).
       states.forEach((agent, s) {
-        final key = lowerName(agent);
-        _poses[key] = s.pose;
-        _absolutePoses[key] = s.absolutePose;
-        if (!moverDisabled(agent)) _move(agent, s, dt);
+        final r = _rec(agent);
+        _setPose(r, s.pose);
+        _setAbsolute(r, s.absolutePose);
+        if (!moverDisabled(agent)) _move(r, agent, s, dt);
       });
       // A Mover whose agent left the states still drops its transient mix
       // (the movers copied only when one did: _move changes them).
@@ -506,7 +516,7 @@ class AgentWorld {
       if (left) {
         for (final m in [..._movers.values]) {
           if (!states.containsKey(m.agent) && !moverDisabled(m.agent)) {
-            _move(m.agent, null, dt);
+            _move(_rec(m.agent), m.agent, null, dt);
           }
         }
       }
@@ -545,12 +555,10 @@ class AgentWorld {
       // transform (see formats/telltale/engine-api/properties.md, "Engine
       // key callbacks from agent setup").
       if (li.attached && !agentExists(li.agent)) li = li.detached;
-      final key = lowerName(agent);
-      final was = _location.containsKey(key)
-          ? _location[key]
-          : _sceneLocation(agent);
+      final r = _rec(agent);
+      final was = r.located ? r.location : _sceneLocation(agent);
       if (li == was) return;
-      _location[key] = li;
+      _setLocation(r, li);
       _locationVersion++;
       nodes.setAnchor(
         agent,
@@ -648,13 +656,12 @@ class AgentWorld {
   int get locationVersion => _locationVersion;
   int _locationVersion = 0;
 
-  void _move(String agent, AgentState? s, double dt) {
-    final key = lowerName(agent);
+  void _move(_WorldAgent r, String agent, AgentState? s, double dt) {
     final add = s?.moverAdditive;
     final rel = s?.relative;
     final tr = s?.moverTransient;
     final trAdd = s?.moverTransientAdditive;
-    final held = _movers[key];
+    final held = r.mover;
     if (s?.mover == null &&
         add == null &&
         rel == null &&
@@ -694,15 +701,18 @@ class AgentWorld {
     if (trAdd != null) out = const JointOps().applyAdditive(out, trAdd);
     nodes.setAnchor(agent, out);
     if (identical(out, next)) {
-      _movers.remove(key);
+      _setMover(r, null);
     } else {
       // As the node holds it (the session's nodes round to f32). A value of
       // the state's own is copied: the chore engine refills its states'
       // values in place two frames on.
-      _movers[key] = _MoverState(
-        agent,
-        _kept(next, s),
-        _kept(nodes.anchor(agent) ?? out, s),
+      _setMover(
+        r,
+        _MoverState(
+          agent,
+          _kept(next, s),
+          _kept(nodes.anchor(agent) ?? out, s),
+        ),
       );
     }
   }
@@ -805,7 +815,7 @@ class AgentWorld {
     final stem = slice.agent(agent)?.skeleton;
     final sk = stem == null ? null : slice.skeleton(stem);
     if (sk == null) return null;
-    final p = pose ?? _poses[lowerName(agent)] ?? const {};
+    final p = pose ?? _rec(agent).pose ?? const {};
     // The engine's pose over this skeleton: its values by joint index (the
     // same values its name lookup gives).
     final values = identical(poseSkeleton(p), sk) ? poseValues(p) : null;

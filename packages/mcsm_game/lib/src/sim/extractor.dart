@@ -80,23 +80,23 @@ class FrameExtractor {
   void _onPose(String key, Map<String, JointValue>? value, bool absolute) {
     final packer = _packer!, store = packer.store!, f = game.frame;
     final slot = absolute
-        ? _worldAbsNames[key] ??= 'wa:$key'
-        : _worldSlotNames[key] ??= 'w:$key';
+        ? _worldAbsSlots[key] ??= store.slot('wa:$key')
+        : _worldSlots[key] ??= store.slot('w:$key');
     if (value == null) {
-      store.hold(slot, 0, f);
+      store.holdAt(slot, 0, f);
       _records.add(key, -1, 0, 0, absolute);
       return;
     }
     final skeleton = packer.packToStore(value);
     if (skeleton < 0) {
-      store.hold(slot, 0, f);
+      store.holdAt(slot, 0, f);
       final other = absolute
           ? _otherAbsolute ??= <String, Map<String, JointValue>?>{}
           : _otherPoses ??= <String, Map<String, JointValue>?>{};
       other[key] = packer.pack(value);
       return;
     }
-    store.hold(slot, packer.lastAddress, f);
+    store.holdAt(slot, packer.lastAddress, f);
     _records.add(
       key,
       skeleton,
@@ -186,8 +186,9 @@ class FrameExtractor {
   final _sentMoved = KeptSet<String>();
   final _texts = <int, String>{};
 
-  final _worldSlotNames = <String, String>{},
-      _worldAbsNames = <String, String>{};
+  /// The pose store's slots of the world's poses by lower-cased agent name.
+  final _worldSlots = <String, PoseSlot>{},
+      _worldAbsSlots = <String, PoseSlot>{};
 
   SliceIndex get _slice => game.slice;
   bool get _episode => _slice.isEpisode;

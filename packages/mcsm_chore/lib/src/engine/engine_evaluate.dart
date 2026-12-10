@@ -79,16 +79,19 @@ extension ChoreEngineEvaluate on ChoreEngine {
     // Finished in [_driven]'s order into the kept map: changed in place
     // while its keys come in the same order, else made again in this order
     // (perf: a map of every driven agent each frame).
-    final names = _valueNames, done = _valueStates;
+    final names = _valueNames, done = _valueStates, slots = _valueSlots;
     var n = 0;
     for (final a in _driven) {
-      final s = _finish(a, perAgent[a]);
+      final slot = _slotOf(a);
+      final s = _finish(slot, perAgent[a]);
       if (n < names.length) {
         names[n] = a;
         done[n] = s;
+        slots[n] = slot;
       } else {
         names.add(a);
         done.add(s);
+        slots.add(slot);
       }
       n++;
     }
@@ -136,13 +139,18 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final Map<String, AgentState> out;
     if (identical(values, _valuesMap) && _posesGen == _valuesGen) {
       out = _posesMap;
-      final keys = _valueKeys, sks = _keySkeletons();
+      final keys = _valueKeys, sks = _keySkeletons(), slots = _valueSlots;
       for (var i = 0; i < keys.length; i++) {
         final a = keys[i], v = values[a]!, sk = sks[i];
-        out[a] = sk == null
-            ? _poseless(v)
-            : _posedEarly.remove(a) ??
-                  _finishPose(a, perAgent[a], v, hold: _holds(a, sk), sk: sk);
+        if (sk == null) {
+          out[a] = _poseless(v);
+          continue;
+        }
+        var slot = slots[i];
+        if (slot.name != a) slot = _slotOf(a);
+        out[a] =
+            _posedEarly.remove(a) ??
+            _finishPose(slot, perAgent[a], v, hold: _holds(a, sk), sk: sk);
       }
     } else {
       out = {
@@ -150,7 +158,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
           a: _skeleton(a) == null
               ? _poseless(v)
               : _posedEarly.remove(a) ??
-                    _finishPose(a, perAgent[a], v, hold: _holds(a)),
+                    _finishPose(_slotOf(a), perAgent[a], v, hold: _holds(a)),
       };
       if (identical(values, _valuesMap)) {
         _posesMap = out;
@@ -245,7 +253,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
     for (var i = 0; i < keys.length; i++) {
       final a = keys[i];
       if ((_depth[a] ?? 0) != level || !_parents.contains(a)) continue;
-      final s = _finishPose(a, _perAgent[a], values[a]!, hold: _holds(a));
+      final s = _finishPose(
+        _slotOf(a),
+        _perAgent[a],
+        values[a]!,
+        hold: _holds(a),
+      );
       _posedEarly[a] = s;
       onParentPosed!(a, s);
     }
@@ -386,7 +399,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
             layer.addParts(p, priority: pri);
           }
         }
-        states[agent] = _withMovers(st, agent, layer.parts());
+        states[agent] = _withMovers(st, _slotOf(agent), layer.parts());
       } finally {
         _gateOverride.remove(key);
       }

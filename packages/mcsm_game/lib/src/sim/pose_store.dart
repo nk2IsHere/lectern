@@ -63,6 +63,13 @@ final class _Block {
       _bytes = Pointer<Uint8>.fromAddress(address).asTypedList(capacity * 4);
 }
 
+/// A snapshot slot of a [PoseStore]: the block that its last sent value
+/// names.
+final class PoseSlot {
+  PoseSlot._();
+  int _address = 0;
+}
+
 /// The sim side: blocks, the slots that hold them, and the UI's releases.
 final class PoseStore {
   PoseStore({bool? poison})
@@ -77,8 +84,8 @@ final class PoseStore {
   /// Free blocks by capacity.
   final _free = <int, List<_Block>>{};
 
-  /// Each snapshot slot's last sent block address.
-  final _slots = <String, int>{};
+  /// The snapshot slots by name.
+  final _slots = <String, PoseSlot>{};
 
   /// Blocks dropped from every slot, waiting for the UI's release.
   final _dropped = <_Block>[];
@@ -138,15 +145,25 @@ final class PoseStore {
     return b;
   }
 
+  /// The snapshot slot of [name], made on the first ask.
+  PoseSlot slot(String name) => _slots[name] ?? _newSlot(name);
+
+  // alloc-cold: once per slot name
+  PoseSlot _newSlot(String name) => _slots[name] = PoseSlot._();
+
   /// The block that slot [slot] names, 0 for none.
-  int held(String slot) => _slots[slot] ?? 0;
+  int held(String slot) => _slots[slot]?._address ?? 0;
 
   /// Snapshot slot [slot] now names [address] (0: no block) in the
   /// snapshot of [frame]; the block it named before is dropped by it.
-  void hold(String slot, int address, int frame) {
-    final prev = _slots[slot];
+  void hold(String slot, int address, int frame) =>
+      holdAt(this.slot(slot), address, frame);
+
+  /// [hold] of a slot that [slot] gave.
+  void holdAt(PoseSlot slot, int address, int frame) {
+    final prev = slot._address;
     if (prev == address) return;
-    if (prev != null) {
+    if (prev != 0) {
       final b = _blocks[prev]!;
       if (--b.refs == 0) {
         b.droppedAt = frame;
@@ -156,11 +173,8 @@ final class PoseStore {
         }
       }
     }
-    if (address == 0) {
-      _slots.remove(slot);
-      return;
-    }
-    _slots[slot] = address;
+    slot._address = address;
+    if (address == 0) return;
     final b = _blocks[address]!;
     if (b.refs++ == 0) b.droppedAt = -1;
   }

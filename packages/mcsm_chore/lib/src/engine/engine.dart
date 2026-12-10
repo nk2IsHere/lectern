@@ -35,6 +35,7 @@ part 'engine_gather.dart';
 part 'engine_layers.dart';
 part 'engine_location.dart';
 part 'engine_roots.dart';
+part 'engine_slots.dart';
 part 'engine_snap.dart';
 part 'engine_types.dart';
 
@@ -382,8 +383,9 @@ class ChoreEngine {
           final a = _held[i];
           final v = states[a];
           if (v == null || !inView(a)) continue;
-          _current[lowerName(a)]?.unhold();
-          states[a] = _finishPose(a, _perAgent[a], v);
+          final slot = _slotOf(a);
+          _currentOf(slot)?.unhold();
+          states[a] = _finishPose(slot, _perAgent[a], v);
           heldMixed.add(a);
         }
       } finally {
@@ -424,6 +426,7 @@ class ChoreEngine {
   int _keySkeletonEpoch = -1, _keySkeletonReads = -1, _keySkeletonGen = -1;
   final _valueNames = <String>[];
   final _valueStates = <AgentState?>[];
+  final _valueSlots = <_AgentSlot>[];
   int _valuesGen = 0;
   Map<String, AgentState> _posesMap = {};
   int _posesGen = -1;
@@ -669,9 +672,8 @@ class ChoreEngine {
     final key = lowerName(agent);
     // alloc: once per destroyed agent
     _driven.removeWhere((k) => lowerName(k) == key);
-    _current.remove(lowerName(agent));
-    _last.removeWhere((k, _) => lowerName(k) == lowerName(agent));
-    _keptStates.removeWhere((k, _) => lowerName(k) == lowerName(agent));
+    if (_current.remove(key) != null) _currentGen++;
+    _forgetSlots(key);
     _moverRotation.remove(lowerName(agent));
     _privateHeld.remove(lowerName(agent));
   }
@@ -696,11 +698,15 @@ class ChoreEngine {
     v.moverTransientAdditive,
   );
 
-  /// The latest state with a pose, by agent ([_finishPose]).
-  final _last = <String, AgentState>{};
+  /// Each agent name's slot ([_AgentSlot]), by the name as spelled.
+  final _slots = <String, _AgentSlot>{};
 
-  /// Each agent's two states the values pass writes into ([_stateFor]).
-  final _keptStates = <String, List<AgentState>>{};
+  /// The slots with a latest state with a pose ([_finishPose]), in the order
+  /// in which they got their first.
+  final _lastOrder = <String, _AgentSlot>{};
+
+  /// Moves when [_current] gains or loses an agent.
+  int _currentGen = 0;
 
   /// [finishMain] of the frame's last mix over [base]: the slot of the
   /// blended absolute value, or −1 when it is [base] itself (no main).

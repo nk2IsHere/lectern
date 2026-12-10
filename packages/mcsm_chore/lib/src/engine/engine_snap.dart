@@ -29,7 +29,7 @@ extension ChoreEngineSnap on ChoreEngine {
       ..map(_gateMoverRotation, w.str, (v) => w.value(v.$1))
       ..list(clipLayers, w.ref)
       ..map(_current, w.str, w.ref)
-      ..map(_last, w.str, w.ref)
+      ..map(_lastOrder, w.str, (s) => w.ref(s.last))
       ..map(_heldByAgent, w.str, w.strs)
       ..map(_triggered, w.ref, (v) => w.ints(v.toList()));
   }
@@ -67,7 +67,7 @@ extension ChoreEngineSnap on ChoreEngine {
     );
     r.listInto(clipLayers, r.ref<ClipLayer>);
     r.mapInto(_current, r.str, r.ref<_Current>);
-    r.mapInto(_last, r.str, r.ref<AgentState>);
+    _slotsRead(r.map(r.str, r.ref<AgentState>));
     r.mapInto(_heldByAgent, r.str, () => KeptSet<String>()..addAll(r.strs()));
     r.mapInto(_triggered, r.ref<ResourceBinding>, () => r.ints().toSet());
     _seen.clear();

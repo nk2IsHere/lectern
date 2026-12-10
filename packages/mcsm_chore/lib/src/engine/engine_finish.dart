@@ -1,7 +1,7 @@
 part of 'engine.dart';
 
 extension ChoreEngineFinish on ChoreEngine {
-  /// The private look-at nodes of [agent] onto its posed joints: node
+  /// The private look-at nodes of [slot]'s agent onto its posed joints: node
   /// `<host>:procedural look` sits between the host and its parent with a
   /// zero translation, so the host's local becomes (P·Q, P·T). The absolute
   /// pose (the look-at's stage-0 source, bones only) doesn't see it.
@@ -12,8 +12,8 @@ extension ChoreEngineFinish on ChoreEngine {
   /// Returns the looks after [parts] (null: none), which the caller
   /// composes onto its pose in their order: a callback capturing the pose
   /// gave every agent a context each frame (perf).
-  Map<int, JointValue>? _privateLooks(String agent, _Parts? parts) {
-    final key = lowerName(agent);
+  Map<int, JointValue>? _privateLooks(_AgentSlot slot, _Parts? parts) {
+    final key = slot.lower;
     final posted = parts?.private ?? const {};
     var held = _privateHeld[key];
     // Every node rests until its look-ats post again below (by forEach
@@ -50,25 +50,26 @@ extension ChoreEngineFinish on ChoreEngine {
   /// An agent's values of the frame ([evaluateValues]): its properties
   /// and Mover mixes, with its previous pose (an undriven agent's idle
   /// state as it stands).
-  AgentState _finish(String agent, _Layer? layer) {
+  AgentState _finish(_AgentSlot slot, _Layer? layer) {
+    final agent = slot.name;
     final parts = layer?.parts();
     if (layer == null) {
       _valuesUndriven.add(agent);
       _heldByAgent.remove(agent);
       // Undriven again: every joint holds its current value, so the state
       // is the one the last undriven frame made (nothing wrote since).
-      final c = _current[lowerName(agent)];
-      if (c != null && identical(c._sk, _skeleton(agent)) && c.idle != null) {
+      final c = _currentOf(slot);
+      if (c != null && identical(c._sk, _skeletonOf(slot)) && c.idle != null) {
         return c.idle!;
       }
     }
-    final prev = _last[agent];
+    final prev = slot.last;
     final pose = prev?.pose ?? const <String, JointValue>{};
     final absolute = prev?.absolutePose ?? pose;
     // The state these values go into ([_withMoversOf] picks the same), its
     // own maps refilled on the first value (perf: two maps per agent a
     // frame; nothing keeps a state's maps past its frame).
-    final target = _stateFor(agent);
+    final target = _stateFor(slot);
     Map<String, Object?>? props, transient;
     final mixed = parts?.props;
     if (mixed != null && mixed.isNotEmpty) {
@@ -111,7 +112,7 @@ extension ChoreEngineFinish on ChoreEngine {
       props ?? const {},
       absolute,
       transient ?? const {},
-      agent,
+      slot,
       parts,
     );
   }
@@ -123,16 +124,17 @@ extension ChoreEngineFinish on ChoreEngine {
   /// its node as it stands (formats/s2/frame.md "Skeletons mix only for
   /// drawn agents"). [sk] is the agent's skeleton when the caller has it.
   AgentState _finishPose(
-    String agent,
+    _AgentSlot slot,
     _Layer? layer,
     AgentState v, {
     bool hold = false,
     SkeletonData? sk,
   }) {
-    if (layer == null && identical(v, _current[lowerName(agent)]?.idle)) {
+    final agent = slot.name;
+    if (layer == null && identical(v, _currentOf(slot)?.idle)) {
       return v;
     }
-    sk ??= _skeleton(agent);
+    sk ??= _skeletonOf(slot);
     final parts = layer?.parts();
     final Map<String, JointValue> pose, absolute;
     _Current? unique;
@@ -143,10 +145,7 @@ extension ChoreEngineFinish on ChoreEngine {
       // SklNode::Update: T += (v.T − T)·w from the current value, so a
       // joint no layer covers holds and a partly covered one blends from
       // where it was (see formats/telltale/visual/animation.md, "Blending").
-      final current = unique = _current.putIfAbsent(
-        lowerName(agent),
-        _Current.new,
-      )..bind(sk);
+      final current = unique = _currentFor(slot)..bind(sk);
       final values = current.values;
       final js = parts?.joints;
       final f = _frame;
@@ -157,7 +156,7 @@ extension ChoreEngineFinish on ChoreEngine {
       final posed = current.posedList(n), absolutes = current.absoluteList(n);
       final lastP = current.lastPosed, lastA = current.lastAbsolute;
       final kept = hold && lastP.length == n && lastA.length == n;
-      final meshJoints = _meshJointsOf(agent, sk);
+      final meshJoints = _slotMeshJoints(slot, sk);
       for (var j = 0; j < n; j++) {
         // A joint the run-time skeleton leaves out stands at rest.
         final base = meshJoints != null && !meshJoints[j]
@@ -206,7 +205,7 @@ extension ChoreEngineFinish on ChoreEngine {
         values[j] = keptMain;
       }
       // A held skeleton's nodes keep the look-ats of their last mix.
-      if ((hold ? null : _privateLooks(agent, parts)) case final held?) {
+      if ((hold ? null : _privateLooks(slot, parts)) case final held?) {
         // By forEach through a top-level function (perf: an iterator per
         // agent a frame).
         _lookPosed = posed;
@@ -226,14 +225,11 @@ extension ChoreEngineFinish on ChoreEngine {
       absolute = current.mapOf(sk, absolutes);
     } else {
       // The same by name (a skeleton with repeated joint names).
-      final current = (_current.putIfAbsent(
-        lowerName(agent),
-        _Current.new,
-      )..bind(null)).others;
+      final current = (_currentFor(slot)..bind(null)).others;
       final p0 = <String, JointValue>{}, a0 = <String, JointValue>{};
       final js = parts?.joints;
       final f = _frame;
-      final meshJoints = _meshJointsOf(agent, sk);
+      final meshJoints = _slotMeshJoints(slot, sk);
       for (final (j, joint) in sk.joints.indexed) {
         final base = meshJoints != null && !meshJoints[j]
             ? joint.rest
@@ -262,7 +258,7 @@ extension ChoreEngineFinish on ChoreEngine {
         }
         a0[joint.name] = current[joint.name] = keptMain;
       }
-      if (_privateLooks(agent, parts) case final held?) {
+      if (_privateLooks(slot, parts) case final held?) {
         for (final MapEntry(key: j, value: p) in held.entries) {
           if (!_turns(p) || (meshJoints != null && !meshJoints[j])) continue;
           final name = sk.joints[j].name;
@@ -288,7 +284,7 @@ extension ChoreEngineFinish on ChoreEngine {
     unique?.idle = !hold && layer == null && _valuesUndriven.contains(agent)
         ? state
         : null;
-    _last[agent] = state;
+    _setLast(slot, state);
     return state;
   }
 
@@ -302,13 +298,13 @@ extension ChoreEngineFinish on ChoreEngine {
 
   /// [st] with the movers of [parts] (the Mover's mixers), updating the
   /// agent's mover rotation history.
-  AgentState _withMovers(AgentState st, String agent, _Parts? parts) =>
+  AgentState _withMovers(AgentState st, _AgentSlot slot, _Parts? parts) =>
       _withMoversOf(
         st.pose,
         st.properties,
         st.absolutePose,
         st.transientProperties,
-        agent,
+        slot,
         parts,
       );
 
@@ -319,7 +315,7 @@ extension ChoreEngineFinish on ChoreEngine {
     Map<String, Object?> properties,
     Map<String, JointValue> absolutePose,
     Map<String, Object?> transientProperties,
-    String agent,
+    _AgentSlot slot,
     _Parts? parts,
   ) {
     final m = parts?.mover;
@@ -328,7 +324,7 @@ extension ChoreEngineFinish on ChoreEngine {
     final driven = m != null && m.hasMain;
     if (driven) {
       final q = m.main!.rotation;
-      final key = lowerName(agent);
+      final key = slot.lower;
       final prev = _moverRotation[key];
       final gated = _gateRead.containsKey(key);
       if (gated) _gateMoverRotation[key] ??= (prev,);
@@ -346,7 +342,7 @@ extension ChoreEngineFinish on ChoreEngine {
     }
     // Copied out of the frame's arena into one of the agent's two kept
     // states' own values.
-    final s = _stateFor(agent);
+    final s = _stateFor(slot);
     return s._refill(
       pose,
       properties,
@@ -378,14 +374,11 @@ extension ChoreEngineFinish on ChoreEngine {
   /// one neither its last state nor its idle state holds (perf: a state
   /// per agent a frame). Nothing else keeps a state past its frame (the
   /// player hears movers and order only; snapshots copy).
-  AgentState _stateFor(String agent) {
-    final pair = _keptStates[agent] ??= [_blankState(), _blankState()];
-    final last = _last[agent], idle = _current[lowerName(agent)]?.idle;
-    // By index (perf: an iterator per agent a frame).
-    for (var i = 0; i < 2; i++) {
-      final s = pair[i];
-      if (!identical(s, last) && !identical(s, idle)) return s.._made = _evals;
-    }
+  AgentState _stateFor(_AgentSlot slot) {
+    final a = slot.keptA ??= _blankState(), b = slot.keptB ??= _blankState();
+    final last = slot.last, idle = _currentOf(slot)?.idle;
+    if (!identical(a, last) && !identical(a, idle)) return a.._made = _evals;
+    if (!identical(b, last) && !identical(b, idle)) return b.._made = _evals;
     return _blankState().._made = _evals;
   }
 
