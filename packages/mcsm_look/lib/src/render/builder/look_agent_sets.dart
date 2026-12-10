@@ -32,6 +32,11 @@ final class _AgentSets {
   final meshBounds = <String, MeshBounds>{};
   Map<String, Matrix4>? binds;
 
+  /// The bounds of the meshes of the entry's mesh list [casterMeshesOf],
+  /// for the caster box.
+  List<MeshBounds>? casterMeshes;
+  Object? casterMeshesOf;
+
   /// Whether these sets hold for [a] with [look] and [rig].
   bool holds(SceneAgent a, AgentLook look, String? rig) {
     if (!identical(this.look, look) ||

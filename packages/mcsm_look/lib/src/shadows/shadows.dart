@@ -371,12 +371,24 @@ class MeshBounds {
   Iterable<PaletteSphere> entries,
   Matrix4? Function(String bone) skin,
 ) {
+  final list = entries.toList();
+  return paletteBoxOf(list, [
+    for (final e in list) e.verts > 0 ? skin(e.bone) : null,
+  ]);
+}
+
+/// [paletteBox] with each entry's skinning matrix at its index of [skins].
+(Vector3, Vector3)? paletteBoxOf(
+  List<PaletteSphere> entries,
+  List<Matrix4?> skins,
+) {
   Vector3? mn, mx;
   // Scratch vectors, the same operations as `c - r` and `c + r`.
   final c = _boxC, r = _boxR, lo = _boxLo, hi = _boxHi;
-  for (final e in entries) {
+  for (var i = 0; i < entries.length; i++) {
+    final e = entries[i];
     if (e.verts <= 0) continue;
-    final s = skin(e.bone);
+    final s = skins[i];
     if (s == null) continue;
     s.transformed3(e.center, c);
     r.splat(e.radius);

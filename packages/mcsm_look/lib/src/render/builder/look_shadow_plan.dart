@@ -691,25 +691,28 @@ extension _TtShadowPlan on LookPasses {
 final _casterPalettes = <String, List<String>>{};
 
 /// An agent's caster skin as last set up: its meshes and binds, the bones
-/// with vertices that the binds know, their palette list, a kept matrix per
-/// bone and the palette entries.
+/// with vertices that the binds know, their palette list, the palette
+/// entries, and by bone index its bind and a kept skinning matrix. Each
+/// entry has its bone's kept matrix, or null for a bone that is not one of
+/// [bones].
 final class _CasterSkin {
+  // alloc-cold: an agent whose meshes or rig changed
   _CasterSkin(this.meshes, this.binds, this.bones, this.palette)
-    : skin = {for (final b in bones) b: Matrix4.zero()},
-      entries = [for (final m in meshes) ...m.palettes];
+    : bindOf = [for (final b in bones) binds[b]!],
+      skins = [for (final _ in bones) Matrix4.zero()],
+      entries = [for (final m in meshes) ...m.palettes] {
+    final byBone = {for (final (i, b) in bones.indexed) b: skins[i]};
+    entrySkins = [for (final e in entries) byBone[e.bone]];
+  }
   final List<MeshBounds> meshes;
   final Map<String, Matrix4> binds;
   final List<String> bones, palette;
-  final Map<String, Matrix4> skin;
+  final List<Matrix4> bindOf, skins;
   final List<PaletteSphere> entries;
-  Matrix4? _lookup(String bone) => skin[bone];
-
-  /// [_lookup] torn off once, for paletteBox each frame.
-  late final Matrix4? Function(String) lookup = _lookup;
+  late final List<Matrix4?> entrySkins;
 }
 
 final _casterSkins = <String, _CasterSkin>{};
-final _casterPosed = Matrix4.zero();
 
 /// [agent]'s caster skin for [meshes] and [binds]: last frame's while they
 /// are the same objects.
@@ -767,21 +770,23 @@ List<Vector3>? _casterCorners(
     final bones = c.bones;
     final posed = bones.isEmpty ? null : a.joints?.call(c.palette);
     if (posed != null) {
-      final skin = c.skin;
-      final p = _casterPosed;
+      final skins = c.skins, bindOf = c.bindOf;
       for (var k = 0; k < bones.length; k++) {
-        p.setIdentity();
+        // The posed rows over the identity's last row (setEntry's places),
+        // then p * bind, as Matrix4's `*` multiplies a copy of p.
+        final m = skins[k], e = m.storage, o = k * 12;
         for (var r = 0; r < 3; r++) {
           for (var col = 0; col < 4; col++) {
-            p.setEntry(r, col, posed[k * 12 + r * 4 + col]);
+            e[col * 4 + r] = posed[o + r * 4 + col];
           }
         }
-        // p * bind, as Matrix4's `*` multiplies a copy of p.
-        skin[bones[k]]!
-          ..setFrom(p)
-          ..multiply(binds[bones[k]]!);
+        e[3] = 0;
+        e[7] = 0;
+        e[11] = 0;
+        e[15] = 1;
+        m.multiply(bindOf[k]);
       }
-      box = paletteBox(c.entries, c.lookup);
+      box = paletteBoxOf(c.entries, c.entrySkins);
     }
   }
   if (box == null) {

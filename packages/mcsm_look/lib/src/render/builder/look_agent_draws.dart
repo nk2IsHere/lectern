@@ -214,7 +214,7 @@ extension _TtAgentDraws on LookPasses {
       // A posed agent's caster box first, as a new caster reads the pose
       // before its sets' joints.
       if (posed) {
-        d.caster.corners = _agentCorners(a, frame, scale, meshBounds, binds);
+        d.caster.corners = _agentCorners(a, frame, scale, kept, binds);
       }
       // The kept draws bind their blocks by role: this frame's bytes, in
       // the order of the sets as a new draw binds them.
@@ -252,7 +252,7 @@ extension _TtAgentDraws on LookPasses {
     final rtts = <_RenderTexture>[];
     final caster = _ShadowAgent(
       look,
-      _agentCorners(a, frame, scale, meshBounds, binds),
+      _agentCorners(a, frame, scale, kept, binds),
       {for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture)},
     );
     // An outline hull's vertex stage (its own params bytes): S1Object (a
@@ -572,19 +572,27 @@ extension _TtAgentDraws on LookPasses {
 
 extension _TtAgentKeep on LookPasses {
   /// [a]'s caster box corners this frame from its entry's meshes
-  /// ([_casterCorners]).
+  /// ([_casterCorners]), whose bounds its [sets] keep while the entry's
+  /// mesh list is the same object.
   List<Vector3>? _agentCorners(
     SceneAgent a,
     LookFrame frame,
     Vector3 scale,
-    Map<String, MeshBounds> meshBounds,
+    _AgentSets sets,
     Map<String, Matrix4>? binds,
-  ) => _casterCorners(a, scale, [
-    for (final m
-        in ((frame.entry(a.name)?.json['meshes'] as List?) ?? const [])
-            .cast<Map>())
-      if (m['mesh'] case final String name) ?meshBounds[name],
-  ], binds);
+  ) {
+    final list = frame.entry(a.name)?.json['meshes'] as List?;
+    var meshes = sets.casterMeshes;
+    if (meshes == null || !identical(sets.casterMeshesOf, list)) {
+      sets.casterMeshesOf = list;
+      // alloc: an agent's sets or entry changed
+      meshes = sets.casterMeshes = [
+        for (final m in (list ?? const []).cast<Map>())
+          if (m['mesh'] case final String name) ?sets.meshBounds[name],
+      ];
+    }
+    return _casterCorners(a, scale, meshes, binds);
+  }
 
   /// The agent memos of [frame] in the view being built, by agent name.
   Map<String, _AgentMemo> _agentMemosOf(LookFrame frame) {
