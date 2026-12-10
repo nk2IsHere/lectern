@@ -144,6 +144,17 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   (`RenderHost._ran`). Only plans hold a role's block: a draw that holds the same bytes object directly gets a block of
   its own, since kept passes, rows and dispatches hold their blocks past any plan. A draw's own blocks cross in the
   message: native blocks freed by finalizers lengthened the idle-point collections.
+- The runner keeps the engine's record of each draw of a plan from the codec (kept draws, prismarine's
+  `docs/specs/2026-12-10-retained-rendering-design.md`). A draw that is the same object as in the last frame's pass,
+  whose record bound nothing that changes from frame to frame, is sent again from its record, a run of them in one call
+  into the engine; a pulled bucket while its first draw, place and clusters hold. Roles bind fixed places at the start
+  of the uniform ring's first block of each frame and the buffers that take turns between frames are each pass's frame
+  table. `PRISMARINE_KEPT_DRAWS=check` records every draw and compares it with the record it would have sent. Record
+  ms at the median, off against on: the M2 Pro at S1's fair 4.3 and 4.6 to 3.4 and 3.6, at Ep104's chasm 3.2 and 3.3
+  to 2.8; the RTX 4060 Ti at the fair 9.4 and 9.2 to 8.3 and 7.9, at Ep204's Fred Town 8.1 and 8.2 to 6.2 and 6.7 with
+  its 90th percentile up from 12.6 to 16.9, at the cliffs 9.2 and 8.9 to 9.7 and 9.1 (`data/evidence/ret/`). A
+  replay on Vulkan still makes every binding: engine patch 0044's kept descriptor sets (10 to 25 % slower) and draw
+  records (other frames) are off.
 - S2's runner binds by object, sends a pass only the state and bindings that changed, keeps what it makes for a draw on
   the draw (`DrawPlan.runnerState`, `StageResources.runnerState`) and makes binds and dispatches as leaf calls
   (flutter_gpu G10). Constant blocks go through a CPU copy of the uniform ring written once before submit. A plan's
