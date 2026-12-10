@@ -56,10 +56,6 @@ final class _SkinOnce {
   final lastPlaces = <_SkinPlace>[];
   final lastBytes = <Uint8List>[];
   Uint8List? lastJoints, lastMeshes;
-
-  /// Each place's joint texels in this frame's and the last dispatch's
-  /// tables.
-  var spans = Int32List(0), lastSpans = Int32List(0);
 }
 
 /// A (JointInfo block, mesh)'s place in the output, its source and whether
@@ -411,32 +407,16 @@ extension _SkinOnceDraws on LookPasses {
           identical(_jointsOf(p.joints), b.lastBytes[i]);
     }
     if (same) return _skinDispatchKept();
-    // The places of the last dispatch in the same order with the same joint
-    // texels give the same mesh and group tables. Only the joint table is
-    // written again.
-    var tables = n == b.lastPlaces.length && b.lastMeshes != null;
-    if (b.spans.length < n) _growSpans(b, n);
-    final spans = b.spans, lastSpans = b.lastSpans;
-    var texels = 0;
-    for (var i = 0; i < n; i++) {
-      final p = b.frame[i];
-      final span = spans[i] = _jointTexels(p);
-      texels += span;
-      tables = tables && identical(p, b.lastPlaces[i]) && span == lastSpans[i];
-    }
     b.lastPlaces.clear();
     b.lastBytes.clear();
-    b.joints.next(texels * 16);
-    final jointTable = b.joints.bytes;
-    final SkinGroups groups;
-    Uint32List? meshTable;
-    if (tables) {
-      groups = b.groups[b.groupTurn];
-    } else {
-      b.meshes.next(n * 32);
-      meshTable = b.meshes.words;
-      groups = b.groups[b.groupTurn = (b.groupTurn + 1) % 3]..clear();
+    var texels = 0;
+    for (var i = 0; i < n; i++) {
+      texels += _jointTexels(b.frame[i]);
     }
+    b.joints.next(texels * 16);
+    b.meshes.next(n * 32);
+    final groups = b.groups[b.groupTurn = (b.groupTurn + 1) % 3]..clear();
+    final jointTable = b.joints.bytes, meshTable = b.meshes.words;
     var texel = 0;
     var moved = false;
     for (var i = 0; i < n; i++) {
@@ -446,13 +426,13 @@ extension _SkinOnceDraws on LookPasses {
       final bytes = _jointsOf(p.joints);
       b.lastPlaces.add(p);
       b.lastBytes.add(bytes);
-      final span = spans[i];
+      final span = _jointTexels(p);
       jointTable.setRange(texel * 16, texel * 16 + bytes.length, bytes);
       if (span * 16 > bytes.length) {
         jointTable.fillRange(texel * 16 + bytes.length, (texel + span) * 16, 0);
       }
       meshTable
-        ?..[i * 8] = base
+        ..[i * 8] = base
         ..[i * 8 + 1] = p.at
         ..[i * 8 + 2] = count
         ..[i * 8 + 3] = texel
@@ -465,29 +445,11 @@ extension _SkinOnceDraws on LookPasses {
     // A table with joints written this frame differs from the last one, and
     // the plan writer copies it without comparing.
     if (moved) _slots.markRewritten(jointView);
-    final Uint8List meshView;
-    if (tables) {
-      meshView = b.lastMeshes!;
-      _slots
-        ..markSteady(meshView)
-        ..markSteady(groups.bytes);
-    } else {
-      meshView = b.meshes.view(n * 32);
-      b
-        ..spans = lastSpans
-        ..lastSpans = spans;
-    }
+    final meshView = b.meshes.view(n * 32);
     b
       ..lastJoints = jointView
       ..lastMeshes = meshView;
     return _skinDispatchOf(jointView, meshView, groups);
-  }
-
-  // alloc-cold: more places than any dispatch before
-  static void _growSpans(_SkinOnce b, int n) {
-    b
-      ..spans = Int32List(n * 2)
-      ..lastSpans = (Int32List(n * 2)..setAll(0, b.lastSpans));
   }
 
   /// The dispatch over last frame's tables, marked steady.
