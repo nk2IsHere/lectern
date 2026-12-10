@@ -5,7 +5,7 @@ const engineVersionText = 'v27 - 03/2017';
 /// What `PlatformGetBuildVersion` answers: the player's own version, the
 /// `version:` of apps/mcsm_player/pubspec.yaml. Platform_PC's answer in
 /// the exe is not traced (formats/s2/bindings.md).
-const playerBuildVersion = '0.4.2';
+const playerBuildVersion = '0.4.3';
 
 /// S2's About text (`about_text` of ui_menu) with its version fields filled
 /// as the exe's Menu_About.lua fills them [LOCAL S2 Menu_About.lua].

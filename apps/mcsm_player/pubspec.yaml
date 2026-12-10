@@ -1,7 +1,7 @@
 name: mcsm_player
 description: "The player: plays a converted mcsm slice on prismarine's renderer (capture and real-time modes)."
 publish_to: none
-version: 0.4.2
+version: 0.4.3
 environment:
   sdk: ^3.10.0
 dependencies:
