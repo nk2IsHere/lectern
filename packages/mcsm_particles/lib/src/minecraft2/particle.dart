@@ -173,9 +173,11 @@ class Bucket {
   /// doubles per particle a frame in a list).
   bool boxInto(Float64List b) {
     if (particles.isEmpty) return false;
-    b
-      ..fillRange(0, 3, double.infinity)
-      ..fillRange(3, 6, double.negativeInfinity);
+    // In locals, each step the min or max of the same values in the same
+    // order (perf: six list reads and writes per particle).
+    var x0 = double.infinity, y0 = double.infinity, z0 = double.infinity;
+    var x1 = double.negativeInfinity, y1 = double.negativeInfinity;
+    var z1 = double.negativeInfinity;
     for (var i = 0; i < particles.length; i++) {
       final q = particles[i];
       final k = q.emitter.keys;
@@ -183,11 +185,22 @@ class Bucket {
           (2 * q.radius + k.radiusBias) * k.geometryScale +
           q.emitter.offsetReach +
           k.cameraBias.abs();
-      for (var c = 0; c < 3; c++) {
-        b[c] = math.min(b[c], q.position[c] - r);
-        b[c + 3] = math.max(b[c + 3], q.position[c] + r);
-      }
+      final p = q.position.storage;
+      final px = p[0], py = p[1], pz = p[2];
+      x0 = math.min(x0, px - r);
+      x1 = math.max(x1, px + r);
+      y0 = math.min(y0, py - r);
+      y1 = math.max(y1, py + r);
+      z0 = math.min(z0, pz - r);
+      z1 = math.max(z1, pz + r);
     }
+    b
+      ..[0] = x0
+      ..[1] = y0
+      ..[2] = z0
+      ..[3] = x1
+      ..[4] = y1
+      ..[5] = z1;
     return true;
   }
 }

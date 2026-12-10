@@ -184,6 +184,9 @@ void _grow(int n) {
   _merge = Int32List(n * 2);
 }
 
+/// The rotation of the last particle written and its cosine and sine.
+double _lastR = double.nan, _lastCos = 1, _lastSin = 0;
+
 const _cornerX = [-1.0, 1.0, 1.0, -1.0], _cornerY = [-1.0, -1.0, 1.0, 1.0];
 
 /// A colour channel as the fill packs it.
@@ -234,7 +237,14 @@ void _vertex(
   final sx = s * q.sizeX, sy = s * q.sizeY;
   var r = (k.geometryRotationPP ? q.rotation : 0) + k.geometryRotation;
   if (!layout.facing) r += q.rotation;
-  final c = ucrt.cosf(r), sn = ucrt.sinf(r);
+  // Particles of a bucket often share their rotation: the last one's
+  // sine and cosine again for the same double.
+  if (!(r == _lastR && r.isNegative == _lastR.isNegative)) {
+    _lastR = r;
+    _lastCos = ucrt.cosf(r);
+    _lastSin = ucrt.sinf(r);
+  }
+  final c = _lastCos, sn = _lastSin;
   // The sprite frame: Type Random's fixed frame, else the run's.
   final fixed = q.frameIndex < 0;
   final start = fixed ? ~q.frameIndex : run >> 16;
