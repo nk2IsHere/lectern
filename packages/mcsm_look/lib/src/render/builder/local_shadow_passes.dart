@@ -165,6 +165,13 @@ final class _LocalKeep {
   Object? heldIn;
   // alloc: once per light
   final seen = _Seen();
+
+  /// The map's draws by place as last seen and the role blocks each binds,
+  /// vertex stage first, in its maps' order.
+  // alloc: once per light
+  final drawAt = KeptList<DrawPlan?>();
+  // alloc: once per light
+  final rolesAt = KeptList<List<Uint8List>>();
 }
 
 /// What a light's shadow passes were made of last frame, in order: the
@@ -212,13 +219,20 @@ final class _Seen {
 /// what a plan draws.
 int _stamps = DateTime.now().microsecondsSinceEpoch & 0x3fffffffffff;
 
-/// The walk's state while a draw's blocks are seen ([_seeBlock]: a kept
-/// function for Map.forEach; perf: an iterator per draw's map a frame).
-_Seen? _seeing;
-Map<Uint8List, Uint8List>? _seeingRoles;
+/// The role blocks that [d] binds, vertex stage first, in its maps' order.
+// alloc-cold: a draw seen at a place for the first time
+List<Uint8List> _rolesOf(DrawPlan d) {
+  final out = _roles = <Uint8List>[];
+  d.vertexResources.blocks.forEach(_roleOne);
+  d.pixelResources.blocks.forEach(_roleOne);
+  _roles = const [];
+  return out;
+}
 
-void _seeBlock(String _, Uint8List block) {
-  if (block.isEmpty) _seeing!.add(_seeingRoles![block]);
+List<Uint8List> _roles = const [];
+
+void _roleOne(String _, Uint8List block) {
+  if (block.isEmpty) _roles.add(block);
 }
 
 final _localKeeps = <String, _LocalKeep>{};
@@ -476,16 +490,34 @@ int _lightPasses(
   final slots = c.slots;
   final seen = k.seen..begin();
   final draws = pass.draws;
-  _seeing = seen;
-  _seeingRoles = c.frameBlocks;
+  // A draw at the place of last frame's same draw binds the same role
+  // blocks: their list is kept by place (perf: both block maps walked per
+  // draw a frame).
+  final roleBytes = c.frameBlocks;
+  final drawAt = k.drawAt, rolesAt = k.rolesAt;
+  if (drawAt.length > draws.length) {
+    drawAt.length = draws.length;
+    rolesAt.length = draws.length;
+  }
   for (var i = 0; i < draws.length; i++) {
     final d = draws[i];
     seen.add(d);
-    d.vertexResources.blocks.forEach(_seeBlock);
-    d.pixelResources.blocks.forEach(_seeBlock);
+    List<Uint8List> roles;
+    if (i < drawAt.length) {
+      if (identical(drawAt[i], d)) {
+        roles = rolesAt[i];
+      } else {
+        drawAt[i] = d;
+        roles = rolesAt[i] = _rolesOf(d);
+      }
+    } else {
+      drawAt.add(d);
+      rolesAt.add(roles = _rolesOf(d));
+    }
+    for (var j = 0; j < roles.length; j++) {
+      seen.add(roleBytes[roles[j]]);
+    }
   }
-  _seeing = null;
-  _seeingRoles = null;
   seen
     ..add(shadow)
     ..add(simple)
