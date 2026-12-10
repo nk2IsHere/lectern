@@ -607,6 +607,10 @@ class RuntimeFrameSource
   List<SceneAgent>? _agents;
   double _agentsAt = double.nan;
 
+  /// The entries list that [_agents] holds the agents of: the same list
+  /// object holds the same entries.
+  List<SliceAgent>? _agentsFrom;
+
   @override
   List<SceneAgent> get agents {
     final t = runtime.time;
@@ -615,11 +619,13 @@ class RuntimeFrameSource
     _stamp++;
     final entries = _liveEntries;
     var list = _agents;
-    if (list == null || !_sameAgents(list, entries)) {
+    if (list == null ||
+        !identical(entries, _agentsFrom) && !_sameAgents(list, entries)) {
       list = [
         for (final a in entries) _liveAgents[a] ??= _LiveAgent(this, a.name),
       ];
     }
+    _agentsFrom = entries;
     for (var i = 0; i < entries.length; i++) {
       _update(list[i] as _LiveAgent, entries[i]);
     }
