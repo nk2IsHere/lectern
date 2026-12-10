@@ -132,6 +132,13 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   bytes equal to the last sent. A kept pass with a few draws changed crosses as an edit (`tagRenderEdit`). A byte block
   unused for 4 messages is dropped on both sides. A view of part of a buffer crosses as a copy of its own bytes: a
   port's send copies a view's whole backing store.
+- A skinning batch's sources that grew into a new view are marked grown from last frame's view
+  (`FrameSlots.markGrown`). The codec then sends the shorter view's id and the added bytes, the reader appends them
+  into a buffer with room for half as much again, and the runner writes only the added bytes into the device buffer
+  of the shorter view while it has room. At Ep104's chasm (route ep104-A, 262–282 s, headless with the native blocks)
+  S1's skin once sources grow about every 20 frames: the encode's p99 went from 5.9 to 1.7 ms and its max from 29 to
+  3.2 ms on the M2 Pro, and from 27 to 1.5 ms and 59 to 4.5 ms on the 5800X. The player also left out the port's
+  copy of the whole 47 MB and a new device buffer of that size at each growth.
 - The frame roles' bytes cross in native blocks (`NativePlanBlocks`, `PlanBlockStore`) that the UI reads in place. A
   block is freed once both tables dropped it and the render host has run every plan that could hold it
   (`RenderHost._ran`). Only plans hold a role's block: a draw that holds the same bytes object directly gets a block of
@@ -202,6 +209,13 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   the answers out as a cache.
 - The Enlighten dusters' watch keeps each agent's reads while its property set's deep version, its hidden flag and a
   Moveable light's frame hold (`EnlightenDusters._watched`). A snapshot's read empties it.
+- Each Enlighten map keeps its own ring of three copies. A frame whose texels are the last copy's bytes, compared a
+  word at a time, gives that copy again, marked steady, and the plan writer sends it by id unread. A changed map goes
+  into the next copy, marked rewritten. An Enlighten material makes its albedo and emissive values again only when a
+  colour's channels or intensity changed, bit for bit. Over S2's three worst windows on the RTX (perf samples at
+  loads of 2 to 12), the plan writer's role hashing fell from 6.9 to 3.0 % of the build isolate's samples and the
+  materials from 2.8 to 1.2 % of the sim's. The maps' word compare costs 4 % of the build isolate, read through a
+  typed view's calls; a change flag from the solver or a native compare would remove it.
 - A local light's shadow face keeps each caster's face test by the caster's place in the light's casters while the
   caster, its placement count and its box are last frame's (`ShadowFaceMemo`). A moving caster's world box corners
   are made once a frame for all faces of a light (`CasterCorners`), and the env casters' posed spheres once a frame
