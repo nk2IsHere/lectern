@@ -641,6 +641,8 @@ Uint8List _objectBlock(BuildFrame f, MeshDraw d) {
       identical(st.inputs, inputs) &&
       _sameBits(st.world, a.world) &&
       (prev == null ? !st.hasPrev : st.hasPrev && _sameBits(st.prev, prev))) {
+    // The plan writer sends a block marked steady by id without hashing it.
+    f.context.slots?.markSteady(had);
     return had;
   }
   // Filled in scratch, into the agent's ring (a block of its own when a
@@ -654,6 +656,7 @@ Uint8List _objectBlock(BuildFrame f, MeshDraw d) {
           : st.ring.give(scratch.bytes, frame, overwrite: false)) ??
       Uint8List.fromList(scratch.bytes);
   if (had != null) _cachesOf(f).moved.add(a.name);
+  f.context.slots?.markRewritten(bytes);
   st
     ..inputs = inputs
     ..hasPrev = prev != null
