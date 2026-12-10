@@ -157,7 +157,9 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
 - The sim's side: the chore engine's layers come from a pool, the replicas change their agent-state map in place,
   packed poses read joints into scratch vectors (`PoseReader`), poses cross as records (`PoseRecords`), anchors as flat
   records (`AnchorRecords`), controllers read their scene's time scale from the scene object (`SceneClock`) and the run
-  trace's line is written from kept bytes (`JsonLineWriter`).
+  trace's line is written from kept bytes (`JsonLineWriter`). Each agent keeps the key of its anchor that the anchor
+  writer gave it (`AnchorKey`), with the key's slot and visit stamp, so the anchor visit lower-cases no name and looks
+  up no map while the key holds.
 - S1's builder keeps its frame state the same way: JointInfo blocks in rings of three bound through a frame role
   (`tt_skinned_body.glsl`), kept draws compared at their places, the shadow passes filled from kept state, full-screen
   draws through `ScreenDrawKeep` and the lighting solve reusing last frame's lighting for objects whose lights hold.
@@ -178,11 +180,13 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   one skin each bring a palette list of their own: the frame source keeps an agent's rows by the palette's joints
   (`_samePalette`), and an agent's palettes with the same joints compute their products once a frame and copy them
   (`_JointGroup`), each keeping its own blocks and role. Each draw object keeps one record of its skin once blocks,
-  its unskinned form and its row ids (`_DrawOnce`). Skin once's sources are marked rewritten in the frame that they
-  grow into a new view and steady after, which the plan writer honours for any block of a plan. Skin once keeps last
-  frame's joint, mesh and group tables, marked steady, while its places come in the same order with the same joint
-  bytes objects. The frame source's kept joint rows carry a fill number (`rowsFill`): a JointInfo block and a caster
-  box made from the same fill need no comparison of the rows. A block keeps no copy of rows that have one. Such a
+  its unskinned form and its row ids in its builder slot (`_DrawOnce`, `DrawPlan.builderState`). Skin once's sources
+  are marked rewritten in the frame that they grow into a new view and steady after, which the plan writer honours
+  for any block of a plan. Skin once keeps last frame's joint, mesh and group tables, marked steady, while its places
+  come in the same order with the same joint bytes objects, and its mesh and group tables alone while the places and
+  their joint texels hold. Only the joint table is then written again. The frame source's kept joint rows carry a
+  fill number (`rowsFill`): a JointInfo block and a caster box made from the same fill need no comparison of the
+  rows. A block keeps no copy of rows that have one. Such a
   box is last frame's. An agent's rows keep their frame while the world's poser reads a packed pose with last
   frame's floats bit for bit (`_AgentSkin.samePose`): a still agent's joints are not posed again. An agent's caster skin
   finds its bones' binds, skinning matrices and palette entries by index. A caster draw's memo keeps its skin once
@@ -217,26 +221,30 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   materials from 2.8 to 1.2 % of the sim's. The maps' word compare costs 4 % of the build isolate, read through a
   typed view's calls; a change flag from the solver or a native compare would remove it.
 - A local light's shadow face keeps each caster's face test by the caster's place in the light's casters while the
-  caster, its placement count and its box are last frame's (`ShadowFaceMemo`). A moving caster's world box corners
-  are made once a frame for all faces of a light (`CasterCorners`), and the env casters' posed spheres once a frame
-  for every light's reach test.
+  caster, its placement count and its box are last frame's (`ShadowFaceMemo`). The face test takes the sphere's test
+  before the corners' test. A moving caster's world box corners are made once a frame for all faces of a light
+  (`CasterCorners`), and the env casters' posed spheres once a frame for every light's reach test.
 - An S2 emitter keeps its keys while every key that they read reads the same value bit for bit
   (`EmitterKeys.readsSame`). Its bucket's draw program, registers and state then stay kept while a chore keys another
   value of its agent. The fill writes a particle's first vertex through a float view and copies it to the other three.
+  A particle keeps the cosine and sine of the rotation it was last filled with.
 - An agent's BufferObject is marked steady while it holds and rewritten when its ring gives a new block. A kept
   draw's roles (BufferObject, BufferLightCin, the standard and library blocks) are found once a frame per agent or
   draw by the frame caches' generation.
 - The plan writer hashes a role's bytes once a message: bytes that an earlier role of the message carried go by id. The
   post passes' cameras by target size are marked rewritten in the frame that wrote their ring (`BlockRing.turned`)
   and steady in the frames after, the light environment's blocks the same way by the frame that made them, and a
-  moment shadow's blur block rewritten when it is filled again. S1's MaterialParams are written over a copy of their
-  last bits and compared a word at a time: an unchanged block is a steady candidate, a changed one is marked
-  rewritten.
+  moment shadow's blur block rewritten when it is filled again. S1's MaterialParams keep a copy of their bits before
+  the frame's first write and are compared a word at a time at the frame's end, after the shadow pass wrote its
+  values: an unchanged block is marked steady, a changed one rewritten.
 - S2's gather keeps each agent's draws, their fields as it set them, while the agent object, its keys and their
   refreshes, its texture swaps and their version, its rig, its mesh list and its placement are those they were made
   from (`_Gathered`). The frame source keeps a live agent's parent while the world's runtime attachments
-  (`AgentWorld.locationVersion`), the slice's agent epoch and its snapshot reads hold, and makes an unattached agent's
-  world from the local transform that it already read. God mode keeps each agent's answer of whether it is a combat
+  (`AgentWorld.locationVersion`, which a replica's delta without attachment changes leaves as it was), the slice's
+  agent epoch and its snapshot reads hold, and makes an unattached agent's world from the local transform that it
+  already read. An agent keeps the values of a material that one key's change from a double dropped, by that double,
+  and takes them back when the key returns to a kept value and every read of the material holds: the flames of
+  Ep205's tower office key a flipbook frame of 32 values. God mode keeps each agent's answer of whether it is a combat
   player while the property store's structure clock, the write counts of both player keys, the live agents' version
   and the slice's snapshot reads hold, and reads the clocks again after each player's Lua call.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
@@ -597,6 +605,31 @@ frame): Ep104's chasm (270–280 s) 4.98 and 0.70 before, 4.16 and 0.46 after; E
 3.71 to 4.16 and 0.43 to 0.47 before, 3.66 to 4.39 and 0.30 to 0.37 after over three rounds. The encode fell by a
 quarter in every pair. The office's build stayed within the pairs' noise of 0.2 ms, the gather's kept draws alone
 too (4.32 against 4.14 and 4.33 against 4.49).
+
+A re-sweep of 19 of those windows on prismarine9 (2026-12-10, main 66caba2b1, loads of 2.5 to 13,
+`$MCSM_DATA/evidence/perf7/sweep-p7m.txt`) found every window bound by the CPU, the chasm's GPU time at 2.9 ms at p50.
+By the frame gap's p90: Ep204's cliffs (48.4 ms) and Fred Town (36.6 ms) at loads of 7 to 13, the chasm (35.3),
+Ep202's damaged town at 405 s (26.9), Ep205's tower office (26.9), the Town Fair (25.8) and the lab (25.4). At the
+cliffs and in Fred Town the UI isolate holds the frame (record p50 11.5 to 12.2 ms), the engine's own recording a
+third of its samples. The shares of the build isolate by perf samples are in `rtx-profile-shares.txt` there.
+
+The round after it (S1 skin once's mesh and group tables kept, S1 MaterialParams compared at the frame's end, the
+replicas' attachment version, the particles' kept sines, the flames' kept materials, the meshes' flags, the face
+test's order, the skin once records in the draws' builder slot, the anchor keys and the four-float repack, measured
+with a face's draws kept too), headless on the M2 Pro (`route_plan --codec --native`, 1920 × 1080, two rounds back to
+back at loads of 3 to 6, the build in ms a frame, `pairs-c.txt`): Fred Town (1,600–1,612 s) 6.21 and 5.96 before, 5.07
+and 5.08 after; the tower office 4.09 and 4.56 before, 3.77 and 4.00 after; the lab 5.46 and 5.00 before, 4.79 and
+4.52 after; the chasm 4.33 and 5.07 before, 4.93 and 4.14 after; the cliffs 7.63 and 7.29 before, 7.68 and 7.71 after.
+On the RTX in real time (the build isolate's p50 and p90 in ms, rounds at loads under 8, `rtx-pairs-p7c*.txt`):
+Fred Town from 8.8/18.1 and 6.9/13.6 to 7.9/14.9 and 7.9/12.6, the office from 8.7/19.1 and 9.9/23.4 to 7.9/18.1
+and 8.8/21.9, the cliffs from 8.7/11.5 and 9.0/14.5 to 8.1/10.8 and 8.4/11.7, the damaged town at 405 s from
+10.8/22.9 and 8.3/15.6 to 10.4/21.5 and 7.8/14.6. The chasm and the lab moved within the noise of their sims'
+ticks of 8 to 9 ms. The frame gap stays where the UI isolate holds it. Profiles after the round
+(`rtx-profile-after.txt`): the flames' standard blocks are gone from the samples and their materials fell from 2.4 to
+3.5 % to 1.3 to 1.9 %, the parents' lookups from 1 to 1.9 % to none, `_Kept.again` from 3.8 to 8.1 % to 3.3 to 4.6 %
+and the sim's anchor visit from 3.5 to 4 % to 2.4 %. A local light's face that kept its draws while its casters'
+agent frames held was tried and dropped: in these windows every face has a moving caster. Its draws held in 0.13 %
+of the samples and its record of them cost 0.37 %.
 
 ### S1 in real time
 
@@ -1179,21 +1212,17 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
-- On the RTX 4060 Ti without Resizable BAR the host-visible window is 256 MB and fills to about 240 MB in Ep104's
-  chasm. Every buffer that the runner makes with `createDeviceBufferWithCopy` or as host visible is Impeller's
-  `kHostVisible`. Later ones go to system memory and the GPU reads them over PCIe each frame. The chasm's GPU time
-  is then 30 to 63 ms a frame (our player 96 to 99 % of the SM in `nvidia-smi pmon`) or 12 ms, by the order in which a
-  run made its buffers, in builds with and without the grown blocks. The fix is device-local buffers filled through a
-  staging copy, an engine change. Real-time pairs on that card wait on it.
-- Next in the ranking (perf samples on the RTX, main of 2026-12-10): S2's kept caster draws in the local shadows
-  (`_lightPasses` 10 % of the build isolate over the four S2 windows, its face tests 2 % and `meshDrawPlan` 3 %), the
-  kept draws' role blocks (`_Kept.again` 7 %; the flames of Ep205's tower office make their materials again each frame
-  from an animated key, `_newMaterial` and `_newStandard` 4 %), the particle step (12 %), S1's `_onceOf` Expando per
-  draw of the occlusion and main passes (1 % of S1's build isolate), the sim's anchor visit and pose delta
-  (`AgentWorld.takeDelta` 7 %) and the UI's particle draws made new each frame (`FrameRunner._drawWith` 5 % of S2's UI
-  isolate, `_inlinePacked` 3 %). S1 skin once's group and mesh tables are hashed whole when its places change
-  (40 KB a frame at the chasm, 90 % of them the bytes of the last frame). A set of S1 that receives a shadow does not keep
-  its MaterialParams' bits when it is written again: the shadow pass writes its own values over the base ones.
+- Next in the ranking (perf samples on the RTX at 4K, main of 2026-12-10 on prismarine9): S2's particle step is 11 to
+  18 % of the build isolate over its worst windows, most of it the updates of idle emitters (206 of the damaged
+  town's 231 emitters are off with no particles), each placing its agent and reading its keys each frame. The rig
+  shadows' volumes pose every moving member's bones each frame (`rigVolume`, 6 % of Fred Town's build isolate). The
+  frame source's per-agent update and placement are 3 and 5.6 %, map lookups by agent name spread over many
+  callers. The sim's audio bridge reads four or five keys of every sound emitter by name each frame
+  (`AudioBridge.update`, 7 to 11 % of S2's sim) and its pose delta looks up each agent's sent pose
+  (`AgentWorld._posesTo`, 3 %). The UI isolate's particle draws are new each frame (`FrameRunner._drawWith`, 1.4 to
+  7.6 %), and its frame is bound by the engine's own recording (`libflutter` 30 % of its samples at the cliffs). S1
+  skin once's group and mesh tables are no longer hashed while their places hold; the S1 builder's agent draws are
+  48 % of its isolate (caster corners 8 %, joints 6 to 9 %).
 - S1's montage of Ep101 still records ~15 ms a frame on the RTX's UI isolate (frames over 20 ms: 34–44 of 168). Its
   ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
   Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
