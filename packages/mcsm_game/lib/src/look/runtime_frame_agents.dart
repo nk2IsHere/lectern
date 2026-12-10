@@ -86,7 +86,10 @@ final class _LiveAgent extends SceneAgent {
     final stamp = _source._stamp;
     if (_placedAt == stamp) return;
     _placedAt = stamp;
-    if (!facing) return _source._placeWorld(this);
+    if (!facing) {
+      if (_source._placeWorld(this)) _framedAt = stamp;
+      return;
+    }
     _framedAt = stamp;
     _source._place(this);
   }
@@ -96,7 +99,10 @@ final class _LiveAgent extends SceneAgent {
     final stamp = _source._stamp;
     if (_framedAt == stamp) return;
     _framedAt = stamp;
-    if (!facing) return _source._placeFrame(this);
+    if (!facing) {
+      if (_source._placeFrame(this)) _placedAt = stamp;
+      return;
+    }
     _placedAt = stamp;
     _source._place(this);
   }

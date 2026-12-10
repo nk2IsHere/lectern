@@ -301,18 +301,30 @@ class RuntimeFrameSource
     _keepWorld(l, world ?? _worldOf(l, local));
   }
 
-  /// [l]'s position and rotation alone, as [_place] makes them for an agent
-  /// without `Camera Facing`.
-  void _placeFrame(_LiveAgent l) {
-    _frameInto(l.name, _unattachedLocal(l));
+  /// [l]'s position and rotation, as [_place] makes them for an agent
+  /// without `Camera Facing`; whether its world was placed too, as it is
+  /// for an unattached agent from the same local transform.
+  bool _placeFrame(_LiveAgent l) {
+    final local = _unattachedLocal(l);
+    _frameInto(l.name, local);
     _keepFrame(l, _fx, _fy, _fz, _qx, _qy, _qz, _qw);
+    if (local == null) return false;
+    _keepWorld(l, _worldOf(l, local));
+    return true;
   }
 
-  /// [l]'s world matrix alone, as [_place] makes it for an agent without
-  /// `Camera Facing`. Most readers of a world read nothing else, and an
-  /// attached agent's frame walks its parents again.
-  void _placeWorld(_LiveAgent l) =>
-      _keepWorld(l, _worldOf(l, _unattachedLocal(l)));
+  /// [l]'s world matrix, as [_place] makes it for an agent without `Camera
+  /// Facing`; whether its position and rotation were placed too, as they
+  /// are for an unattached agent. Most readers of a world read nothing
+  /// else, and an attached agent's frame walks its parents again.
+  bool _placeWorld(_LiveAgent l) {
+    final local = _unattachedLocal(l);
+    _keepWorld(l, _worldOf(l, local));
+    if (local == null) return false;
+    _frameInto(l.name, local);
+    _keepFrame(l, _fx, _fy, _fz, _qx, _qy, _qz, _qw);
+    return true;
+  }
 
   /// An unattached agent's local transform, its world alone; null for an
   /// attached agent.
