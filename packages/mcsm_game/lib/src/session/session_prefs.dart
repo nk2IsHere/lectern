@@ -34,26 +34,14 @@ extension GameSessionPrefs on GameSession {
     for (final scene in scenes.active) {
       for (final a in scene.agents) {
         if (!a.alive) continue;
+        // The props keep their inherited answers (PropSet.get), so these
+        // reads walk no parents while the class keys hold.
         final props = propsOf(a);
-        // Which god function the agent takes, looked up again only when
-        // its props or their parents changed (perf: two parent walks per
-        // agent a frame, ~5 % of a scene open's ticks with every new agent).
-        final v = props.deepVersion;
-        if (!identical(a.godSet, props) || a.godAt != v) {
-          a
-            ..godSet = props
-            ..godAt = v
-            ..godKind = props.has(_godPlayer)
-                ? 1
-                : props.has(_godPlayer2)
-                ? 2
-                : 0;
-        }
-        final fn = switch (a.godKind) {
-          1 => godMode ? _godFn : null,
-          2 => godMode ? _godFn2 : _godOff2,
-          _ => null,
-        };
+        final fn = props.has(_godPlayer)
+            ? (godMode ? _godFn : null)
+            : props.has(_godPlayer2)
+            ? (godMode ? _godFn2 : _godOff2)
+            : null;
         if (fn != null) lua.sm.pcallMain(fn, [a.name]);
       }
     }

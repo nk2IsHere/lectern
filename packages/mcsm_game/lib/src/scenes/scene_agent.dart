@@ -81,11 +81,6 @@ class GameAgent {
   /// with a Symbol, hashed every agent of the scene per call).
   late final int nameSymbol = symbolOfLua(name);
 
-  /// Which god-mode function the agent takes (0 none, 1 the player's, 2
-  /// S2's player's), as its props [godSet] read at their [godAt]
-  /// (PropSet.deepVersion); a memo of the session's god mode, not state.
-  int godKind = 0, godAt = -1;
-  Object? godSet;
   bool alive = true;
 
   /// [selectableBox]'s last answer: the props set, its deep version then,
