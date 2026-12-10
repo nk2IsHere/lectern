@@ -30,12 +30,12 @@ extension RuntimeSnap on Runtime {
       })
       ..map(states, w.str, w.ref)
       ..strs(propertyAgentList)
-      ..map(_viewOf, w.ref, w.ref)
+      ..map(_viewOf.map, w.ref, w.ref)
       ..map(_viewByName, w.str, w.ref)
       ..strs(_layered)
-      ..map(_xOf, w.ref, w.ref)
+      ..map(_xOf.map, w.ref, w.ref)
       ..map(_xByName, w.str, w.ref)
-      ..map(_eOf, w.ref, w.ref)
+      ..map(_eOf.map, w.ref, w.ref)
       ..map(_eByName, w.str, w.ref)
       ..boolean(generateLookAtTargets)
       ..map(_setAgents, w.ref, w.strs);
@@ -62,12 +62,15 @@ extension RuntimeSnap on Runtime {
     );
     states = r.map(r.str, r.ref<AgentState>);
     r.listInto(propertyAgentList, r.str);
-    r.mapInto(_viewOf, r.ref<SliceAgent>, r.ref<PropertyView>);
+    r.mapInto(_viewOf.map, r.ref<SliceAgent>, r.ref<PropertyView>);
+    _viewOf.mapRead();
     r.mapInto(_viewByName, r.str, r.ref<PropertyView>);
     r.setInto(_layered, r.str);
-    r.mapInto(_xOf, r.ref<SliceAgent>, r.ref<PropSet>);
+    r.mapInto(_xOf.map, r.ref<SliceAgent>, r.ref<PropSet>);
+    _xOf.mapRead();
     r.mapInto(_xByName, r.str, r.ref<PropSet>);
-    r.mapInto(_eOf, r.ref<SliceAgent>, r.ref<PropSet>);
+    r.mapInto(_eOf.map, r.ref<SliceAgent>, r.ref<PropSet>);
+    _eOf.mapRead();
     r.mapInto(_eByName, r.str, r.ref<PropSet>);
     generateLookAtTargets = r.boolean();
     r.mapInto(_setAgents, r.ref<PropSet>, r.strs);

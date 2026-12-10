@@ -602,7 +602,7 @@ void main() {
     final s1 = rt.slice.agent('A', scene: 's1.scene')!;
     final s2 = rt.slice.agent('A', scene: 's2.scene')!;
     var live = s1;
-    rt.slice.liveAgent = (n) => n == 'a' ? live : null;
+    rt.slice.liveAgent = (k) => k == rt.slice.agentKey('a') ? live : null;
     expect(rt.properties('A')['k'], 1.0);
     rt.properties('A')['k'] = 5.0;
     live = s2;

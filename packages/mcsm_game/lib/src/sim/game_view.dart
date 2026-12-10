@@ -106,7 +106,7 @@ class GameView {
     }
     runtime.onTouch = (kind, agent, entry) =>
         onInput?.call(TouchOp(kind, agent, entry?.index));
-    slice.liveAgent = (n) => _byName[n]?.first.data;
+    slice.liveAgent = (k) => k < _byKey.length ? _byKey[k]?.first.data : null;
     slice.liveAgentReportsChanges = true;
   }
 
@@ -228,6 +228,9 @@ class GameView {
   final savePreviews = <String>[];
 
   final _byName = <String, List<ViewAgent>>{};
+
+  /// [_byName]'s lists by agent key.
+  final _byKey = <List<ViewAgent>?>[];
   final _poses = PoseBinder();
   final _byEntry = <int, ViewAgent>{};
   final texts = <int, String>{};
@@ -253,15 +256,24 @@ class GameView {
       final (id, v) = extensionViews[i];
       v.apply(parts?[id], f.frame);
     }
-    for (final (name, json) in f.runtimeEntries) {
-      slice.addRuntimeAgent(name, json);
+    for (final (name, json, key) in f.runtimeEntries) {
+      final a = slice.addRuntimeAgent(name, json);
+      if (a.key != key) {
+        throw StateError(
+          'The replica gave run-time agent $name the key ${a.key}, the sim $key.',
+        );
+      }
     }
     if (f.liveAgents case final live?) {
       _byName.clear();
       _byEntry.clear();
+      _byKey
+        ..clear()
+        ..length = slice.agentKeyCount;
       for (final (:entry, :scene) in live) {
         final a = ViewAgent(slice.agentAt(entry), scene);
-        _byName.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
+        final l = _byName.putIfAbsent(a.name.toLowerCase(), () => [])..add(a);
+        _byKey[a.data.key] = l;
         _byEntry[entry] = a;
       }
       slice.liveAgentsChanged();
@@ -414,7 +426,9 @@ class GameView {
   /// `Agent::Find`: the first live agent of [name].
   // Not firstOrNull: it walks by an iterator (perf).
   ViewAgent? findAgent(String name) {
-    final list = _byName[name.toLowerCase()];
+    final k = slice.agentKey(name);
+    if (k < 0 || k >= _byKey.length) return null;
+    final list = _byKey[k];
     return list == null || list.isEmpty ? null : list[0];
   }
 

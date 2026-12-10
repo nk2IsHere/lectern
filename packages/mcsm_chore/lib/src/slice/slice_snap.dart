@@ -51,10 +51,10 @@ extension SliceIndexSnap on SliceIndex {
         json,
       );
       _agents[lowerName(name)] = a;
+      _keyEntry(a, first: false);
       (_byScene[lowerName(a.scene ?? '')] ??= {})[lowerName(name)] = a;
       _manifestCount ??= _all.length;
       _all.add(a..index = _all.length);
-      _runtime.add(lowerName(name));
     }
     for (final k in r.strs()) {
       final c = ChoreData.empty(r.str())..length = r.f64();

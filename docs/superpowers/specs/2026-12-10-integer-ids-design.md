@@ -50,7 +50,8 @@ still goes through an identity map of entries.
 - An id decides no order. Every walk keeps the order that it has today, listed under "Iteration order". A list by id
   that indexes an ordered structure holds the same objects as that structure and is used for lookups only.
 - No id is written into a snapshot or a save and no id of a local table crosses an isolate. A reader rebuilds its ids
-  from what it reads. The snapshot bytes stay the same and `snap_diff.dart`'s ignore list does not change.
+  from what it reads. The snapshot bytes stay the same. A list by id that indexes a map of the snapshot goes on
+  `snap_diff.dart`'s ignore list with the other lookup caches.
 - Ids of one space are dense from 0. A list by id grows when a new id comes, which happens at a load or a scene's
   setup and not in a steady frame. The alloc lint keeps per-frame code free of allocation.
 - A step changes the lookup and the storage behind it, not the meaning. A table that groups agents by case-folded name
@@ -87,8 +88,9 @@ run-time entry's key once with the entry and the replica fails loudly when its o
 the snapshot's run-time agents in their order in `allAgents`, which is the order in which a replica built after the
 restore receives them. A message between isolates may then carry an entry index or an agent key in place of a name.
 
-`SliceAgent.runtime` marks an entry that `addRuntimeAgent` made. The extractor's per-frame check reads the field in
-place of `isRuntimeAgent(name)`.
+`SliceIndex.isRuntimeKey(key)` holds whether `addRuntimeAgent` made an agent of the key's name, which is what
+`isRuntimeAgent(name)` answers today for every entry of that name. The extractor's per-frame checks read it by the
+entry's key.
 
 ### Scene indexes and file keys
 
@@ -160,7 +162,7 @@ A snapshot writes names and CRCs as it does today. `SliceIndex.snapRead` gives t
 keys. `SceneManager.snapRead` reads its map of live agents by name and fills its list by key from it. A property set
 reads CRCs and turns each into a property key. The runtime's lists by entry index fill again on the first lookup, as
 the identity maps did. Save files hold no id. Existing snapshot files stay readable and `gameSnapshotVersion` does not
-change.
+change. The object graph check of a restored session leaves the lists by id out, as it leaves out `_xByExact`.
 
 ## Lua
 

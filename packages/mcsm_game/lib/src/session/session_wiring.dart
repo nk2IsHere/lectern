@@ -297,7 +297,7 @@ extension _GameSessionWiring on GameSession {
     scenes.attachInOwnScene = runtime.engine.rules.attachesInOwnScene;
     // Agents are (name, scene): a name resolves to the live
     // agent's own entry first.
-    slice.liveAgent = (n) => scenes.findAgent(n)?.data;
+    slice.liveAgent = (k) => scenes.findAgentByKey(k)?.data;
     // The scenes report each change, so names may be cached per epoch.
     slice.liveAgentReportsChanges = true;
     scenes.onLiveChanged = slice.liveAgentsChanged;

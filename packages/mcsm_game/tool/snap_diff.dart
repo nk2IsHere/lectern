@@ -419,6 +419,9 @@ const snapDiffIgnore = [
   'GameAgent.selectableBoxKept', 'GameAgent.placedBox',
   'GameScene.choreCameraOf', 'GameScene.nodeOf', 'GameScene._init',
   'SceneManager.onLiveChanged', 'SceneManager.hooks', 'SceneManager._sceneKeys',
+  // Lists by id beside the maps a snapshot holds, for lookups only.
+  'SceneManager._byKey', 'SceneManager._byKeyStale', 'ByEntry._at',
+  'ByEntry._stale',
   'LuaContext.api', 'LuaObjects.onBadValue', 'LuaObjects.copyObject',
   'LuaObjects.properties', 'LuaObjects.resourceLoads',
   'LuaObjects.embeddedSet', 'LuaObjects._langText',

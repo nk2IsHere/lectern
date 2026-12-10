@@ -5,9 +5,9 @@ the checks of the design's "Exactness and proof" and a timing pair against main.
 
 ## Sim
 
-1. **Agent keys and the scene manager.** `SliceAgent.key` and `runtime`, `SliceIndex.agentKey`, the live-agent
+1. **Agent keys and the scene manager.** `SliceAgent.key`, `SliceIndex.agentKey` and `isRuntimeKey`, the live-agent
    resolver by key, `SceneManager`'s list by agent key beside its ordered map (`findAgent`, `agentOf`, `findAgentIn`,
-   `attachTarget`, `lastSceneAgent`), `GameScene.isUi`, the extractor's runtime and text checks by field and key, the
+   `attachTarget`), the extractor's runtime and text checks by key, the
    runtime's lists by entry index for its sets and views, the creation rank by key. The frame message's run-time
    entries carry their keys and the replica checks them. Tests: keys of manifest and run-time agents, a snapshot read
    gives the same keys, the replica's keys match.

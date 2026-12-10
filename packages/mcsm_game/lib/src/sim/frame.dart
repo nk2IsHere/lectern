@@ -180,8 +180,9 @@ final class FrameSnapshot {
   final List<LiveAgent>? liveAgents;
 
   /// Agents the game created at run time since the last frame (in order):
-  /// name and manifest-shaped json (`SliceIndex.addRuntimeAgent`).
-  final List<(String, Map<String, Object?>)> runtimeEntries;
+  /// name, manifest-shaped json (`SliceIndex.addRuntimeAgent`) and the
+  /// agent key that the sim gave it.
+  final List<(String, Map<String, Object?>, int)> runtimeEntries;
 
   /// The runtime's property agents added since the last frame (in order).
   final List<String> propertyAgents;

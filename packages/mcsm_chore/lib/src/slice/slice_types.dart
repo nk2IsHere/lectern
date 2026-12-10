@@ -116,6 +116,10 @@ class SliceAgent {
   /// The entry's place in [SliceIndex.allAgents] (a replica of the game's
   /// state names entries by it).
   int index = -1;
+
+  /// The agent key of [name], equal for every entry whose name lower-cases
+  /// to the same string ([SliceIndex.agentKey]).
+  int key = -1;
 }
 
 /// A voice line from the slice's language DBs.

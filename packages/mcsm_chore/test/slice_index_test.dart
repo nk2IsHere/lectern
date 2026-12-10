@@ -253,6 +253,40 @@ void _tests({required bool packed}) {
     expect(again.agent('ui_arrow')!.skeleton, 'ui_quicktimeEvent_arrow');
   });
 
+  test('agent keys: one per case-folded name, new names of run-time agents '
+      'next, the same keys after a snapshot', () {
+    slice();
+    final s = open();
+    final manifest = s.agentKeyCount;
+    final olivia = s.agentKey('Olivia');
+    expect(olivia, s.agentKey('OLIVIA'));
+    expect(olivia, greaterThanOrEqualTo(0));
+    expect(s.agentKey('nobody'), -1);
+    for (final a in s.allAgents) {
+      expect(a.key, s.agentKey(a.name));
+    }
+    // A name asked before its agent exists gets the new key.
+    final late = s.addRuntimeAgent('nobody', {'kind': 'other'});
+    expect(late.key, manifest);
+    expect(s.agentKey('Nobody'), manifest);
+    expect(s.isRuntimeKey(late.key), isTrue);
+    // A run-time agent of a manifest name takes that key and answers it.
+    final again = s.addRuntimeAgent('olivia', {'kind': 'other'});
+    expect(again.key, olivia);
+    expect(s.agentKeyCount, manifest + 1);
+    expect(s.isRuntimeKey(olivia), isTrue);
+    expect(s.agentOfKey(olivia), same(again));
+    final w = SnapWriter(SnapRegistry());
+    s.snapWrite(w);
+    final read = open()..snapRead(SnapReader(SnapRegistry(), w.takeBytes()));
+    expect(read.agentKeyCount, s.agentKeyCount);
+    expect(
+      [for (final a in read.allAgents) a.key],
+      [for (final a in s.allAgents) a.key],
+    );
+    expect(read.isRuntimeKey(olivia), isTrue);
+  });
+
   // Agent names are unique per scene only: ui_header.scene and
   // ui_headerBig.scene both hold "ui_header_reference".
   test(
@@ -522,7 +556,7 @@ void _tests({required bool packed}) {
       expect(s.agent('A', scene: 's2.scene')!.scene, 's2.scene');
       expect(s.agentValue('A', 'k'), 1);
       final s2 = s.allAgents.firstWhere((a) => a.scene == 's2.scene');
-      s.liveAgent = (n) => n == 'a' ? s2 : null;
+      s.liveAgent = (k) => k == s.agentKey('a') ? s2 : null;
       expect(s.agent('A'), same(s2));
       expect(s.agentValue('A', 'k'), 2);
       expect(s.agentValueOf(s.agent('A', scene: 's1.scene')!, 'k'), 1);
@@ -541,7 +575,7 @@ void _tests({required bool packed}) {
       final s = open();
       final e = ChoreEngine(s);
       final s2 = s.allAgents.firstWhere((a) => a.scene == 's2.scene');
-      s.liveAgent = (n) => n == 'a' ? s2 : null;
+      s.liveAgent = (k) => k == s.agentKey('a') ? s2 : null;
       expect(e.live('A', null), isTrue);
       expect(e.live('A', 's2.scene'), isTrue);
       expect(e.live('A', 's1.scene'), isFalse);

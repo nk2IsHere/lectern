@@ -271,11 +271,40 @@ class SceneManager {
 
   Iterable<GameScene> get scenes => _scenes.values;
 
+  /// [_agents]' lists by agent key, for lookups only. The walks keep the
+  /// map's order.
+  final _byKey = <List<GameAgent>?>[];
+  bool _byKeyStale = false;
+
+  /// [a]'s list of live agents of its name, made when new.
+  List<GameAgent> _named(GameAgent a) {
+    final l = _agents.putIfAbsent(a.nameLower, () => []);
+    if (_byKeyStale) _rekey();
+    final k = a.data.key;
+    if (k >= _byKey.length) _byKey.length = slice.agentKeyCount;
+    _byKey[k] = l;
+    return l;
+  }
+
+  List<GameAgent>? _listOf(int key) {
+    if (_byKeyStale) _rekey();
+    return key < _byKey.length ? _byKey[key] : null;
+  }
+
+  // alloc-cold: once after a snapshot read.
+  void _rekey() {
+    _byKeyStale = false;
+    _byKey
+      ..clear()
+      ..length = slice.agentKeyCount;
+    _agents.forEach((name, l) => _byKey[slice.agentKey(name)] = l);
+  }
+
   /// The live agent whose manifest entry is [entry], else null.
   GameAgent? agentOf(SliceAgent entry) {
     // By index (perf: a closure, a filter and its iterators per ask; the
     // extractor asks per text agent a frame).
-    final named = _agents[lowerName(entry.name)];
+    final named = _listOf(entry.key);
     if (named == null) return null;
     for (var i = 0; i < named.length; i++) {
       final a = named[i];
@@ -314,7 +343,13 @@ class SceneManager {
   Iterable<List<GameAgent>> get liveAgentsByName => _agents.values;
 
   GameAgent? findAgent(String name) {
-    final l = _agents[lowerName(name)];
+    final k = slice.agentKey(name);
+    return k < 0 ? null : findAgentByKey(k);
+  }
+
+  /// [findAgent] of a name whose agent key is [key].
+  GameAgent? findAgentByKey(int key) {
+    final l = _listOf(key);
     if (l == null || l.isEmpty) return null;
     final prio = agentPriorityOf;
     if (prio == null || l.length == 1) return l.first;
@@ -338,7 +373,8 @@ class SceneManager {
   /// [attachInOwnScene] and that scene has one, else [findAgent]'s.
   GameAgent? attachTarget(GameAgent a, String name) {
     if (attachInOwnScene) {
-      for (final b in _agents[lowerName(name)] ?? const <GameAgent>[]) {
+      final k = slice.agentKey(name);
+      for (final b in (k < 0 ? null : _listOf(k)) ?? const <GameAgent>[]) {
         if (identical(b.scene, a.scene)) return b;
       }
     }
@@ -349,9 +385,10 @@ class SceneManager {
   /// scene binds there, ChoreInst.scene); null [scene]: [findAgent].
   GameAgent? findAgentIn(String name, String? scene) {
     if (scene == null) return findAgent(name);
-    final s = scene.toLowerCase();
-    for (final a in _agents[lowerName(name)] ?? const <GameAgent>[]) {
-      if (a.scene.name.toLowerCase() == s) return a;
+    final s = lowerName(scene);
+    final k = slice.agentKey(name);
+    for (final a in (k < 0 ? null : _listOf(k)) ?? const <GameAgent>[]) {
+      if (a.scene.nameLower == s) return a;
     }
     return null;
   }
@@ -418,6 +455,7 @@ class SceneManager {
     r.listInto(_asyncRemoves, r.str);
     r.listInto(_removing, r.ref<GameScene>);
     r.mapInto(_agents, r.str, () => r.list(r.ref<GameAgent>));
+    _byKeyStale = true;
     r.listInto(_setupQueue, r.ref<GameAgent>);
     liveVersion = r.int_();
     opens = r.int_();
@@ -478,7 +516,7 @@ class SceneManager {
   GameAgent createAgent(GameScene s, SliceAgent data) {
     final a = GameAgent(data, s);
     s.agents.add(a);
-    if (s.active) _agents.putIfAbsent(a.nameLower, () => []).add(a);
+    if (s.active) _named(a).add(a);
     liveVersion++;
     onLiveChanged?.call();
     hooks.initAgent(a);
@@ -591,7 +629,7 @@ class SceneManager {
     liveVersion++;
     for (final a in created) {
       s.agents.add(a);
-      _agents.putIfAbsent(a.nameLower, () => []).add(a);
+      _named(a).add(a);
       onLiveChanged?.call();
       hooks.initAgent(a);
     }

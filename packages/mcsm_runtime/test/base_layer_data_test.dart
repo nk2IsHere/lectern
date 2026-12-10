@@ -27,7 +27,7 @@ void main() {
       for (final a in rt.slice.allAgents) {
         if (a.kind != 'character') continue;
         // Name-only lookups answer this entry (two scenes can share a name).
-        rt.slice.liveAgent = (n) => n == a.name.toLowerCase() ? a : null;
+        rt.slice.liveAgent = (k) => k == a.key ? a : null;
         for (final k in Runtime.baseLayerKeys) {
           final v = rt.slice.agentValueOf(a, k);
           final anm = Runtime.baseLayerAnim(v);

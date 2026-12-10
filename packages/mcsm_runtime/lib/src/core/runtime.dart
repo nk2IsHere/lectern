@@ -182,7 +182,7 @@ class Runtime {
   }
 
   // Views are never dropped: found once per entry or plain name (perf).
-  final _viewOf = Map<SliceAgent, PropertyView>.identity();
+  final _viewOf = ByEntry<PropertyView>();
   final _viewByName = <String, PropertyView>{};
 
   final _layered = <String>{};
@@ -242,9 +242,9 @@ class Runtime {
     return x;
   }
 
-  final _xOf = Map<SliceAgent, PropSet>.identity();
+  final _xOf = ByEntry<PropSet>();
   final _xByName = <String, PropSet>{};
-  final _eOf = Map<SliceAgent, PropSet>.identity();
+  final _eOf = ByEntry<PropSet>();
   final _eByName = <String, PropSet>{};
 
   /// [agent]'s runtime properties R (`AgentGetRuntimeProperties`, +0xac,

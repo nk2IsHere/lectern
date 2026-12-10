@@ -67,7 +67,7 @@ void main() {
     final s = SliceIndex(fx.path)..jobs = JobPool(workers: 2);
     // The live Axel is the shown scene's.
     final live = s.agent('Axel', scene: 'adv_x.scene');
-    s.liveAgent = (name) => name == 'axel' ? live : null;
+    s.liveAgent = (k) => k == s.agentKey('axel') ? live : null;
     final p = Preloader(s, () => const []);
     final done = <String>[];
     s.onPrefetched = (kind, name, c, priority) {

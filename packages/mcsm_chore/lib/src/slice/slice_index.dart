@@ -16,6 +16,7 @@ import '../model/symbol.dart';
 import 'json_scan.dart';
 import 'mapped_file.dart';
 
+part 'slice_by_entry.dart';
 part 'slice_cache.dart';
 part 'slice_mesh_joints.dart';
 part 'slice_records.dart';
@@ -180,6 +181,7 @@ class SliceIndex {
     // lookups; per scene, each answers its own; every entry stays in
     // [allAgents].
     _agents.putIfAbsent(lowerName(agent.name), () => agent);
+    _keyEntry(agent, first: true);
     (_byScene[lowerName(agent.scene ?? '')] ??= {})[lowerName(agent.name)] =
         agent;
     _all.add(agent..index = _all.length);
@@ -262,14 +264,14 @@ class SliceIndex {
 
   /// The game's live agent for a (lower-case) name, when one is active: a
   /// name lookup then answers that agent's own entry (its scene's).
-  SliceAgent? Function(String lowerName)? get liveAgent => _liveAgent;
-  set liveAgent(SliceAgent? Function(String lowerName)? f) {
+  SliceAgent? Function(int key)? get liveAgent => _liveAgent;
+  set liveAgent(SliceAgent? Function(int key)? f) {
     _liveAgent = f;
     liveAgentReportsChanges = false;
     agentEpoch++;
   }
 
-  SliceAgent? Function(String lowerName)? _liveAgent;
+  SliceAgent? Function(int key)? _liveAgent;
 
   /// Set by [liveAgent]'s owner when it calls [liveAgentsChanged] whenever
   /// its answers may change (the player's game view): name lookups may then
@@ -291,6 +293,58 @@ class SliceIndex {
   bool get namesCacheable => _liveAgent == null || liveAgentReportsChanges;
 
   final _agents = <String, SliceAgent>{};
+
+  /// Each agent key's entry that a lookup by name answers, as [_agents]
+  /// holds it, and whether [addRuntimeAgent] gave the key's name.
+  final _keyEntries = <SliceAgent>[];
+  final _runtimeKeys = <bool>[];
+  final _keyOfLower = <String, int>{};
+  final _keyOfExact = <String, int>{};
+  bool _exactMisses = false;
+
+  /// The number of agent keys.
+  int get agentKeyCount => _keyEntries.length;
+
+  /// The agent key of [name], equal for every name that lower-cases to the
+  /// same string, or -1 when no entry has that name.
+  int agentKey(String name) {
+    final k = _keyOfExact[name];
+    if (k != null) return k;
+    return _agentKeyMiss(name);
+  }
+
+  int _agentKeyMiss(String name) {
+    final k = _keyOfLower[lowerName(name)] ?? -1;
+    if (k < 0) _exactMisses = true;
+    return _keyOfExact[name] = k;
+  }
+
+  /// Gives [a] the key of its name, a new key for a new name. The first
+  /// manifest entry of a name answers lookups by name, a run-time entry
+  /// takes its name's lookups from the entries before it.
+  void _keyEntry(SliceAgent a, {required bool first}) {
+    final lower = lowerName(a.name);
+    final k = _keyOfLower[lower];
+    if (k == null) {
+      a.key = _keyOfLower[lower] = _keyEntries.length;
+      _keyEntries.add(a);
+      _runtimeKeys.add(!first);
+      // A name asked before it had an entry now has a key.
+      if (_exactMisses) {
+        _keyOfExact.clear();
+        _exactMisses = false;
+      }
+      return;
+    }
+    a.key = k;
+    if (!first) {
+      _keyEntries[k] = a;
+      _runtimeKeys[k] = true;
+    }
+  }
+
+  /// Whether [addRuntimeAgent] made an agent whose name has [key].
+  bool isRuntimeKey(int key) => _runtimeKeys[key];
   final _unresolved = <String>{};
   final _exeCannotLoad = <String>{};
 
@@ -462,17 +516,23 @@ class SliceIndex {
   static final _noAgent = SliceAgent('', '', null, const {});
 
   SliceAgent? _agent(String name, String? scene) {
-    final n = lowerName(name);
     if (scene != null) {
-      final s = _byScene[lowerName(scene)]?[n];
+      final s = _byScene[lowerName(scene)]?[lowerName(name)];
       if (s != null) return s;
     }
+    final k = agentKey(name);
+    return k < 0 ? null : agentOfKey(k);
+  }
+
+  /// The entry that a lookup by a name of [key] answers, as [agent] does
+  /// without a scene.
+  SliceAgent? agentOfKey(int key) {
     final resolver = _liveAgent;
-    if (resolver == null) return _agents[n];
-    final live = resolver(n);
+    final first = _keyEntries[key];
+    if (resolver == null) return first;
+    final live = resolver(key);
     if (live != null) return live;
-    final first = _agents[n];
-    return first != null && _isThreeD(first.scene) ? null : first;
+    return _isThreeD(first.scene) ? null : first;
   }
 
   late final Set<String> _threeD = {
@@ -481,8 +541,6 @@ class SliceIndex {
   };
   bool _isThreeD(String? scene) =>
       scene != null && _threeD.contains(lowerName(scene));
-
-  final _runtime = <String>{};
 
   /// An agent the game creates at run time (Lua `AgentCreate`, e.g. the
   /// look-at targets): [json] has the manifest entry's shape (`kind`,
@@ -500,10 +558,10 @@ class SliceIndex {
       {...json, 'name': name},
     );
     _agents[lowerName(name)] = a;
+    _keyEntry(a, first: false);
     (_byScene[lowerName(a.scene ?? '')] ??= {})[lowerName(name)] = a;
     _manifestCount ??= _all.length;
     _all.add(a..index = _all.length);
-    _runtime.add(lowerName(name));
     agentEpoch++;
     return a;
   }
@@ -518,7 +576,10 @@ class SliceIndex {
   Map<SkeletonData, String>? _skeletonKeys;
 
   /// Whether [name] was added by [addRuntimeAgent] (no scene node).
-  bool isRuntimeAgent(String name) => _runtime.contains(lowerName(name));
+  bool isRuntimeAgent(String name) {
+    final k = agentKey(name);
+    return k >= 0 && _runtimeKeys[k];
+  }
 
   SkeletonData? skeleton(String stem) {
     // A hit allocates nothing: the loading closure lives in another method

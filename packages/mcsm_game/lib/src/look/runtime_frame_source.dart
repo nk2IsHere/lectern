@@ -190,9 +190,7 @@ class RuntimeFrameSource
     bool gone(String name) => left.contains(name.toLowerCase());
     final live = _slice.liveAgent;
     _liveAgents.removeWhere(
-      (e, _) =>
-          gone(e.name) ||
-          live != null && !identical(live(e.name.toLowerCase()), e),
+      (e, _) => gone(e.name) || live != null && !identical(live(e.key), e),
     );
     _keyed.removeWhere((name, _) => gone(name));
     _keyFns.removeWhere((name, _) => gone(name));
@@ -693,7 +691,7 @@ class RuntimeFrameSource
     }
     final out = [
       for (final a in entries)
-        if (identical(live(a.name.toLowerCase()), a)) a,
+        if (identical(live(a.key), a)) a,
     ];
     if (cacheable) {
       _live = out;

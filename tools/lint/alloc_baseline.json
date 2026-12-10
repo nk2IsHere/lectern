@@ -22,10 +22,10 @@
       "sdk": 10
     },
     "packages/mcsm_game": {
-      "new": 472,
-      "literal": 590,
-      "string": 379,
-      "closure": 525,
+      "new": 470,
+      "literal": 589,
+      "string": 375,
+      "closure": 524,
       "box": 182,
       "iterate": 239,
       "async": 5,
@@ -33,20 +33,20 @@
       "sdk": 77
     },
     "packages/mcsm_look": {
-      "new": 937,
-      "literal": 844,
-      "string": 195,
+      "new": 932,
+      "literal": 833,
+      "string": 193,
       "closure": 208,
       "box": 137,
-      "iterate": 169,
+      "iterate": 164,
       "sdk": 32
     },
     "packages/mcsm_particles": {
-      "new": 66,
-      "literal": 33,
+      "new": 56,
+      "literal": 30,
       "string": 4,
-      "closure": 9,
-      "box": 48,
+      "closure": 8,
+      "box": 24,
       "iterate": 8
     },
     "packages/mcsm_runtime": {

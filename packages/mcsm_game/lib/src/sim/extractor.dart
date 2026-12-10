@@ -173,7 +173,7 @@ class FrameExtractor {
       final had = f.runtimeAgents;
       var k = 0;
       for (final a in s.agents) {
-        if (!a.alive || !_slice.isRuntimeAgent(a.name)) continue;
+        if (!a.alive || !_slice.isRuntimeKey(a.data.key)) continue;
         if (k >= had.length || had[k] != a.data.index) return true;
         k++;
       }
@@ -264,17 +264,15 @@ class FrameExtractor {
       if (s != null && s.active)
         for (final a in s.agents)
           if (a.alive &&
-              _slice.isRuntimeAgent(a.name) &&
+              _slice.isRuntimeKey(a.data.key) &&
               game.propsOf(a).get(_textString) != null)
             a.data,
     ];
     for (final e in entries) {
       final a = e.scene == null
-          ? game.scenes.findAgent(e.name)
+          ? game.scenes.findAgentByKey(e.key)
           : game.scenes.agentOf(e);
-      if (a == null ||
-          !a.alive ||
-          a.scene.name.toLowerCase().startsWith('ui_') != ui) {
+      if (a == null || !a.alive || a.scene.nameLower.startsWith('ui_') != ui) {
         continue;
       }
       // Read only: the game resolved its shown texts at the end of the tick
@@ -297,11 +295,15 @@ class FrameExtractor {
     final all = _slice.allAgents;
     if (_entriesSent < 0) _entriesSent = _slice.manifestCount;
     // Made only when an entry is new (perf: an empty list a frame).
-    var entries = const <(String, Map<String, Object?>)>[];
+    var entries = const <(String, Map<String, Object?>, int)>[];
     if (_entriesSent < all.length) {
       entries = [
         for (var i = _entriesSent; i < all.length; i++)
-          (_slice.agentAt(i).name, _slice.agentAt(i).json),
+          (
+            _slice.agentAt(i).name,
+            _slice.agentAt(i).json,
+            _slice.agentAt(i).key,
+          ),
       ];
     }
     _entriesSent = all.length;
@@ -317,7 +319,8 @@ class FrameExtractor {
                 renderPriority: s.renderPriority,
                 runtimeAgents: [
                   for (final a in s.agents)
-                    if (a.alive && _slice.isRuntimeAgent(a.name)) a.data.index,
+                    if (a.alive && _slice.isRuntimeKey(a.data.key))
+                      a.data.index,
                 ],
               ),
           ]
