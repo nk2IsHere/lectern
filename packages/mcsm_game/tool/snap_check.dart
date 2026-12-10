@@ -20,6 +20,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'snap_diff.dart';
+import 'src/build_mods.dart';
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {
@@ -130,6 +131,7 @@ String _fingerprint(GameSession g) {
 }
 
 Future<void> main(List<String> args) async {
+  registerBuildMods();
   final routePath = args.firstWhere((a) => !a.startsWith('--'));
   final slice = _opt(args, 'slice')!;
   final at = [

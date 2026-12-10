@@ -13,10 +13,12 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'src/build_mods.dart';
 import 'src/frame_route_plan.dart';
 import 'src/look_route_plan.dart';
 
 Future<void> main(List<String> args) async {
+  registerBuildMods();
   final slice = [
     for (final a in args)
       if (a.startsWith('--slice=')) a.substring(8),

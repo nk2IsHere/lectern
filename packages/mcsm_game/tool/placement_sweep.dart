@@ -7,6 +7,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'placement_sweep/checks.dart';
+import 'src/build_mods.dart';
 
 const _usage = r'''
 Placement sweep: replays a recorded route headless (as route_check does)
@@ -51,6 +52,7 @@ String? _opt(List<String> args, String name) {
 }
 
 Future<void> main(List<String> args) async {
+  registerBuildMods();
   if (args.contains('--help') || args.contains('-h')) {
     stdout.write(_usage);
     exit(0);

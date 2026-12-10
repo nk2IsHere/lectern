@@ -9,6 +9,8 @@ import 'dart:io';
 import 'package:mcsm_audio/mcsm_audio.dart' show registerBridgeSnap;
 import 'package:mcsm_game/mcsm_game.dart';
 
+import 'src/build_mods.dart';
+
 String? _opt(List<String> args, String name) {
   for (final a in args) {
     if (a.startsWith('--$name=')) return a.substring(name.length + 3);
@@ -17,6 +19,7 @@ String? _opt(List<String> args, String name) {
 }
 
 void main(List<String> args) {
+  registerBuildMods();
   final routePath = args.firstWhere((a) => !a.startsWith('--'));
   final slice = _opt(args, 'slice')!;
   final n = int.tryParse(_opt(args, 'n') ?? '') ?? 10;

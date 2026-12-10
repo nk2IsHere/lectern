@@ -21,6 +21,8 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'src/build_mods.dart';
+
 String? _opt(List<String> args, String name) {
   for (final a in args) {
     if (a.startsWith('--$name=')) return a.substring(name.length + 3);
@@ -62,6 +64,7 @@ class _Recorder implements AudioSink {
 }
 
 Future<void> main(List<String> args) async {
+  registerBuildMods();
   final routePath = args.firstWhere((a) => !a.startsWith('--'));
   final until = double.parse(_opt(args, 'until') ?? '1e9');
   final outPath = _opt(args, 'out') ?? 'audio_session.jsonl';

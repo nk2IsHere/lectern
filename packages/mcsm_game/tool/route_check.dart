@@ -8,6 +8,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion;
 
+import 'src/build_mods.dart';
+
 const _usage = r'''
 Route check: replays a recorded route headless (as route_bench does) and,
 at the frame of each given F12 dump, compares the game with the dump's
@@ -241,6 +243,7 @@ String? compareEventLogs(
 }
 
 Future<void> main(List<String> args) async {
+  registerBuildMods();
   if (args.contains('--help') || args.contains('-h')) {
     stdout.write(_usage);
     exit(0);

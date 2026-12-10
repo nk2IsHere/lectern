@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 
 import 'snap_diff.dart';
+import 'src/build_mods.dart';
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {
@@ -18,6 +19,7 @@ String? _opt(List<String> args, String name) {
 }
 
 void main(List<String> args) {
+  registerBuildMods();
   final files = args.where((a) => !a.startsWith('--')).toList();
   final slice = _opt(args, 'slice')!;
   final max = int.tryParse(_opt(args, 'max') ?? '') ?? 60;

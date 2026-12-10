@@ -13,6 +13,8 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'src/build_mods.dart';
+
 String? _opt(List<String> args, String name) {
   for (final a in args) {
     if (a.startsWith('--$name=')) return a.substring(name.length + 3);
@@ -46,6 +48,7 @@ String _q(Quat q) =>
     '${q.x.toStringAsFixed(4)},${q.y.toStringAsFixed(4)},${q.z.toStringAsFixed(4)},${q.w.toStringAsFixed(4)}';
 
 Future<void> main(List<String> args) async {
+  registerBuildMods();
   final pos = args.where((a) => !a.startsWith('--')).toList();
   final replay = InputReplay.file(pos.first);
   final windows = [
