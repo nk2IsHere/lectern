@@ -41,12 +41,18 @@ class _Layer {
     joints = j;
     _use++;
     _liveN = 0;
-    _mover?.clear();
-    _relative?.clear();
-    _transient?.clear();
-    _path?.clear();
-    _private?.clear();
-    _held.clear();
+    // Only lists that hold entries are cleared. A KeptList's clear fills
+    // its old range and costs a call even when it is empty.
+    _empty(_mover);
+    _empty(_relative);
+    _empty(_transient);
+    _empty(_path);
+    if (_private case final p? when p.isNotEmpty) p.clear();
+    _empty(_held);
+  }
+
+  static void _empty(KeptList<Object?>? l) {
+    if (l != null && l.isNotEmpty) l.clear();
   }
 
   /// The property mixers by key, kept across the layer's uses (perf: a map
