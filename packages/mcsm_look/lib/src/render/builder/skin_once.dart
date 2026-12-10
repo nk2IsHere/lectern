@@ -31,9 +31,6 @@ final class _SkinOnce {
   final places = <(Uint8List, String), _SkinPlace>{};
   int outFloats = 0;
 
-  /// What each draw object is to skin once ([_DrawOnce]).
-  final drawOnce = Expando<_DrawOnce>('S1 draws skinned once');
-
   /// Each skinned FrameInfo block's unskinned twin.
   final twins = Expando<_FrameInfoTwin>('S1 skin once FrameInfo');
   int twinCount = 0;
@@ -125,13 +122,22 @@ final class _SkinDraw {
   int rowId = -1;
 }
 
-/// A draw object's blocks that skin once reads, found once: its JointInfo
-/// [joints] (null for a draw that binds none) and, for a draw that skins
-/// once while [skinOnce] holds, its skinned FrameInfo [skinned] and mesh
-/// geometry. Also its unskinned form once made, and the draw's row id once
-/// a row pass drew it as it is.
+/// A draw object's blocks that skin once reads, found once and kept in the
+/// draw's builder slot. They are its JointInfo [joints] (null for a draw
+/// that binds none) and, for a draw that skins once while [skinOnce] holds,
+/// its skinned FrameInfo [skinned] and mesh geometry. Also its unskinned
+/// form once made, and the draw's row id once a row pass drew it as it is.
 final class _DrawOnce {
-  _DrawOnce(this.skinOnce, this.joints, this.skinned, this.geometry);
+  _DrawOnce(
+    this.owner,
+    this.skinOnce,
+    this.joints,
+    this.skinned,
+    this.geometry,
+  );
+
+  /// The skin once state of the builder that made it.
+  final _SkinOnce owner;
   final bool skinOnce;
   final Uint8List? joints, skinned;
   final DrawMeshGeometry? geometry;
@@ -177,8 +183,12 @@ extension _SkinOnceDraws on LookPasses {
   /// [d]'s blocks for skin once ([_DrawOnce]), found once per draw object
   /// and setting of [skinOnce].
   _DrawOnce _onceOf(DrawPlan d) {
-    final o = _skins.drawOnce[d];
-    return o != null && o.skinOnce == skinOnce ? o : _newDrawOnce(d);
+    final o = d.builderState;
+    return o is _DrawOnce &&
+            identical(o.owner, _skins) &&
+            o.skinOnce == skinOnce
+        ? o
+        : _newDrawOnce(d);
   }
 
   /// [_onceOf] of [d] with [kept], the record it gave for [d] before, while
@@ -198,19 +208,21 @@ extension _SkinOnceDraws on LookPasses {
         g is DrawMeshGeometry &&
         LookPrograms.skinned(d.vertex);
     final made = _DrawOnce(
+      _skins,
       skinOnce,
       joints,
       once ? d.vertexResources.blocks['FrameInfo'] : null,
       once ? g : null,
     );
-    final had = _skins.drawOnce[d];
-    if (had != null) {
+    final had = d.builderState;
+    if (had is _DrawOnce && identical(had.owner, _skins)) {
       made
         ..draw = had.draw
         ..rowId = had.rowId;
       had.replaced = true;
     }
-    return _skins.drawOnce[d] = made;
+    d.builderState = made;
+    return made;
   }
 
   /// The row id of [r], [d] skinned once or [d] itself with [d]'s blocks
