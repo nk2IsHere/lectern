@@ -226,6 +226,19 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
 - An agent's BufferObject is marked steady while it holds and rewritten when its ring gives a new block. A kept
   draw's roles (BufferObject, BufferLightCin, the standard and library blocks) are found once a frame per agent or
   draw by the frame caches' generation.
+- The plan writer hashes a role's bytes once a message: bytes that an earlier role of the message carried go by id. The
+  post passes' cameras by target size are marked rewritten in the frame that wrote their ring (`BlockRing.turned`)
+  and steady in the frames after, the light environment's blocks the same way by the frame that made them, and a
+  moment shadow's blur block rewritten when it is filled again. S1's MaterialParams are written over a copy of their
+  last bits and compared a word at a time: an unchanged block is a steady candidate, a changed one is marked
+  rewritten.
+- S2's gather keeps each agent's draws, their fields as it set them, while the agent object, its keys and their
+  refreshes, its texture swaps and their version, its rig, its mesh list and its placement are those they were made
+  from (`_Gathered`). The frame source keeps a live agent's parent while the world's runtime attachments
+  (`AgentWorld.locationVersion`), the slice's agent epoch and its snapshot reads hold, and makes an unattached agent's
+  world from the local transform that it already read. God mode keeps each agent's answer of whether it is a combat
+  player while the property store's structure clock, the write counts of both player keys, the live agents' version
+  and the slice's snapshot reads hold, and reads the clocks again after each player's Lua call.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
   of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
   frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md).
@@ -576,6 +589,14 @@ the particle fill, the object blocks', skin batch's and roles' marks) against th
 above, one back-to-back pair at loads of 3 (2026-12-10), p50 and p90 in ms of the build isolate: Fred Town (1,605 s)
 8.4 and 17.5 before, 8.0 and 16.7 after; the tower office 9.2 and 19.7 before, 8.3 and 16.4 after; the cliffs (805 s)
 9.3 and 13.1 before, 8.9 and 11.8 after.
+
+The round after it (the writer's role hashes once a message, the marked post cameras, light environment blocks and
+S1 MaterialParams, the kept parents, S2's kept gather and god mode's kept answers), headless on the M2 Pro
+(`route_plan --codec --native`, 1920 × 1080, loads of 3 to 7, back-to-back pairs, the build and the encode in ms a
+frame): Ep104's chasm (270–280 s) 4.98 and 0.70 before, 4.16 and 0.46 after; Ep205's tower office (1,600–1,612 s)
+3.71 to 4.16 and 0.43 to 0.47 before, 3.66 to 4.39 and 0.30 to 0.37 after over three rounds. The encode fell by a
+quarter in every pair. The office's build stayed within the pairs' noise of 0.2 ms, the gather's kept draws alone
+too (4.32 against 4.14 and 4.33 against 4.49).
 
 ### S1 in real time
 
@@ -1164,14 +1185,15 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   is then 30 to 63 ms a frame (our player 96 to 99 % of the SM in `nvidia-smi pmon`) or 12 ms, by the order in which a
   run made its buffers, in builds with and without the grown blocks. The fix is device-local buffers filled through a
   staging copy, an engine change. Real-time pairs on that card wait on it.
-- The plan writer hashes the bytes of every role that no builder marks steady or rewritten: at the tower office the
-  DrawKeep's `screen` roles of the post passes (about 170 a frame, 136 KB) and `BufferLightEnvData_High` (12 KB each)
-  are most of them (`PlanWriter._roleNative`, 3.2 % of S2's build isolate). Their makers could mark them.
-- Next in the ranking: S2's kept caster draws in the local shadows (`meshDrawPlan` 9 %, its roles 5 %), the particle
-  step's emitter updates (4.4 %) and placement (`RuntimeFrameSource._place` 4 % of S2's build isolate: name lookups of
-  the world per agent), S1's `_onceOf` Expando per draw of the occlusion and main passes (1.8 %), the sim's anchor
-  visit and pose delta (`AgentWorld.takeDelta` 6.8 %) and the UI's particle draws made new each frame
-  (`FrameRunner._drawWith` 6.2 % of S2's UI isolate, `_inlinePacked` 2.7 %).
+- Next in the ranking (perf samples on the RTX, main of 2026-12-10): S2's kept caster draws in the local shadows
+  (`_lightPasses` 10 % of the build isolate over the four S2 windows, its face tests 2 % and `meshDrawPlan` 3 %), the
+  kept draws' role blocks (`_Kept.again` 7 %; the flames of Ep205's tower office make their materials again each frame
+  from an animated key, `_newMaterial` and `_newStandard` 4 %), the particle step (12 %), S1's `_onceOf` Expando per
+  draw of the occlusion and main passes (1 % of S1's build isolate), the sim's anchor visit and pose delta
+  (`AgentWorld.takeDelta` 7 %) and the UI's particle draws made new each frame (`FrameRunner._drawWith` 5 % of S2's UI
+  isolate, `_inlinePacked` 3 %). S1 skin once's group and mesh tables are hashed whole when its places change
+  (40 KB a frame at the chasm, 90 % of them the bytes of the last frame). A set of S1 that receives a shadow does not keep
+  its MaterialParams' bits when it is written again: the shadow pass writes its own values over the base ones.
 - S1's montage of Ep101 still records ~15 ms a frame on the RTX's UI isolate (frames over 20 ms: 34–44 of 168). Its
   ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
   Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
