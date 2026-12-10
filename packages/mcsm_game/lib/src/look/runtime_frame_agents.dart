@@ -46,7 +46,7 @@ final class _LiveAgent extends SceneAgent {
   TextureSwaps? Function(String name)? _texturesOf;
   TextureSwaps? _swaps;
   int _swapsAt = -1;
-  int _placedAt = -1;
+  int _placedAt = -1, _framedAt = -1;
   List<double> _position = const [], _rotation = const [];
   Float32List _world = _noWorld;
 
@@ -81,21 +81,35 @@ final class _LiveAgent extends SceneAgent {
     return _swaps;
   }
 
+  /// The world matrix of this frame, placed once per stamp.
   void _placed() {
-    if (_placedAt == _source._stamp) return;
-    _placedAt = _source._stamp;
+    final stamp = _source._stamp;
+    if (_placedAt == stamp) return;
+    _placedAt = stamp;
+    if (!facing) return _source._placeWorld(this);
+    _framedAt = stamp;
+    _source._place(this);
+  }
+
+  /// The position and rotation of this frame, placed once per stamp.
+  void _framed() {
+    final stamp = _source._stamp;
+    if (_framedAt == stamp) return;
+    _framedAt = stamp;
+    if (!facing) return _source._placeFrame(this);
+    _placedAt = stamp;
     _source._place(this);
   }
 
   @override
   List<double> get position {
-    _placed();
+    _framed();
     return _position;
   }
 
   @override
   List<double> get rotation {
-    _placed();
+    _framed();
     return _rotation;
   }
 

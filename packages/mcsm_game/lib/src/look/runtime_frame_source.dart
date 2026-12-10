@@ -279,14 +279,10 @@ class RuntimeFrameSource
 
   /// [l]'s placement this frame, as [_placement] makes it: last frame's
   /// lists again while their values hold (a still agent's placement
-  /// allocates nothing; perf).
+  /// allocates nothing; perf). A `Camera Facing` agent's world is made from
+  /// its frame and placed whole here.
   void _place(_LiveAgent l) {
-    final li = _parentOf(l);
-    // An unattached agent's world is its local transform alone, made from
-    // the same values as [AgentWorld.worldInto] makes it.
-    final local = li == null || !li.attached
-        ? runtime.world.local(l.name)
-        : null;
+    final local = _unattachedLocal(l);
     _frameInto(l.name, local);
     final px = _fx, py = _fy, pz = _fz;
     var rx = _qx, ry = _qy, rz = _qz, rw = _qw;
@@ -301,15 +297,53 @@ class RuntimeFrameSource
         ).storage;
       }
     }
-    world ??= local != null
-        ? (_worldScratch..setFromTranslationRotationScale(
-                local.translation,
-                local.rotation,
-                _one,
-              ))
-              .storage
-        : runtime.world.worldInto(l.name, _worldScratch).storage;
-    final pos = l._position, rot = l._rotation, w = l._world;
+    _keepFrame(l, px, py, pz, rx, ry, rz, rw);
+    _keepWorld(l, world ?? _worldOf(l, local));
+  }
+
+  /// [l]'s position and rotation alone, as [_place] makes them for an agent
+  /// without `Camera Facing`.
+  void _placeFrame(_LiveAgent l) {
+    _frameInto(l.name, _unattachedLocal(l));
+    _keepFrame(l, _fx, _fy, _fz, _qx, _qy, _qz, _qw);
+  }
+
+  /// [l]'s world matrix alone, as [_place] makes it for an agent without
+  /// `Camera Facing`. Most readers of a world read nothing else, and an
+  /// attached agent's frame walks its parents again.
+  void _placeWorld(_LiveAgent l) =>
+      _keepWorld(l, _worldOf(l, _unattachedLocal(l)));
+
+  /// An unattached agent's local transform, its world alone; null for an
+  /// attached agent.
+  JointValue? _unattachedLocal(_LiveAgent l) {
+    final li = _parentOf(l);
+    return li == null || !li.attached ? runtime.world.local(l.name) : null;
+  }
+
+  /// [l]'s world in scratch: an unattached agent's from its [local]
+  /// transform, made from the same values as [AgentWorld.worldInto] makes
+  /// it.
+  Float32List _worldOf(_LiveAgent l, JointValue? local) => local != null
+      ? (_worldScratch..setFromTranslationRotationScale(
+              local.translation,
+              local.rotation,
+              _one,
+            ))
+            .storage
+      : runtime.world.worldInto(l.name, _worldScratch).storage;
+
+  void _keepFrame(
+    _LiveAgent l,
+    double px,
+    double py,
+    double pz,
+    double rx,
+    double ry,
+    double rz,
+    double rw,
+  ) {
+    final pos = l._position, rot = l._rotation;
     if (pos.length != 3 ||
         !_same(pos[0], px) ||
         !_same(pos[1], py) ||
@@ -323,6 +357,10 @@ class RuntimeFrameSource
         !_same(rot[3], rw)) {
       l._rotation = [rx, ry, rz, rw];
     }
+  }
+
+  void _keepWorld(_LiveAgent l, Float32List world) {
+    final w = l._world;
     var held = w.length == 16;
     for (var i = 0; held && i < 16; i++) {
       held = _same(w[i], world[i]);
