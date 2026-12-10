@@ -209,7 +209,11 @@ Future<void> lookRoutePlan(List<String> args) async {
 
   final codec = args.contains('--codec');
   final warm = double.tryParse(_opt(args, 'warm') ?? '') ?? 10;
-  final writer = PlanWriter(), reader = PlanReader();
+  // --native: role bytes through native blocks, as the player's build
+  // isolate sends them (released once the next message is read).
+  final native = args.contains('--native') ? NativePlanBlocks() : null;
+  final writer = PlanWriter(sentThroughPort: native != null, store: native),
+      reader = PlanReader();
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
   var builds = 0, draws = 0, kept = 0;
   var lastDraws = HashSet<DrawPlan>.identity();
@@ -223,6 +227,11 @@ Future<void> lookRoutePlan(List<String> args) async {
   ];
   FramePlan? last;
   var nextAt = 0;
+  // --clock=<file>: each frame's game time, for the profiler's windows.
+  final clock = switch (_opt(args, 'clock')) {
+    final String p => File(p).openSync(mode: FileMode.append),
+    null => null,
+  };
   while (g.runtime.time < at) {
     while (luaAt.isNotEmpty && g.runtime.time >= luaAt.first.$1) {
       g.runMain(luaAt.removeAt(0).$2);
@@ -233,6 +242,9 @@ Future<void> lookRoutePlan(List<String> args) async {
     replica?.mirror();
     particles.step(dt);
     final t = g.runtime.time;
+    clock
+      ?..writeStringSync('{"t":$t}\n')
+      ..flushSync();
     if (check != null) {
       final scene = shown();
       check.frame(
@@ -267,7 +279,11 @@ Future<void> lookRoutePlan(List<String> args) async {
     if (t < from) {
       // Untimed: the builder (and a JIT) warmed up on the frames before.
       final p = build(dt);
-      if (codec) digestOf(reader.read(writer.write(p, const [])).$1);
+      if (codec) {
+        final m = writer.write(p, const []);
+        digestOf(reader.read(m).$1);
+        if (native != null) writer.release(m.index - 1);
+      }
       continue;
     }
     // The timed stretch's start, for a --verbose_gc log's window.
@@ -294,6 +310,7 @@ Future<void> lookRoutePlan(List<String> args) async {
       decodeSw.start();
       p = reader.read(m).$1;
       decodeSw.stop();
+      if (native != null) writer.release(m.index - 1);
       // The plan as the player's runner gets it.
       last = p;
       digestOf(p);
