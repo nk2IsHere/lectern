@@ -353,4 +353,33 @@ void main() {
       expect(p.x, inInclusiveRange(1 - 1e-3, 11.001));
     }
   });
+
+  test('keys hold while every key they read reads the same', () {
+    final m = <String, Object?>{
+      'Emitter - Max Particles': 40,
+      'Emitter - Global Alpha': 0.0,
+      'Emitter - Local Position': Vector3(1, 2, 3),
+      'Emitter - Properties': {'file': 'smoke.particle'},
+      'Render Material Time': 0.25,
+    };
+    final keys = _keys(m);
+    Object? read(String k) => m[k];
+    expect(keys.readsSame(read), isTrue);
+    // A key the emitter does not read.
+    m['Render Material Time'] = 0.5;
+    expect(keys.readsSame(read), isTrue);
+    m['Emitter - Global Alpha'] = -0.0;
+    expect(keys.readsSame(read), isFalse);
+    m['Emitter - Global Alpha'] = 0.0;
+    (m['Emitter - Local Position']! as Vector3).x = 5;
+    expect(keys.readsSame(read), isFalse);
+    m['Emitter - Local Position'] = Vector3(1, 2, 3);
+    m['Emitter - Properties'] = {'file': 'fire.particle'};
+    expect(keys.readsSame(read), isFalse);
+    m['Emitter - Properties'] = {'file': 'smoke.particle'};
+    m['Emitter - Max Particles'] = 40.0;
+    expect(keys.readsSame(read), isFalse);
+    m['Emitter - Max Particles'] = 40;
+    expect(keys.readsSame(read), isTrue);
+  });
 }

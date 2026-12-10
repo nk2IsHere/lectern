@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
@@ -47,11 +48,36 @@ const groupOverrides = [
 /// through [value] (the agent's or the VFX entry's keys) with the 181-key
 /// module's defaults.
 class EmitterKeys {
-  EmitterKeys(this._value) {
+  EmitterKeys(this._source) {
     _load();
   }
 
-  final Object? Function(String key) _value;
+  Object? Function(String key) _source;
+
+  /// Each key read so far and a copy of the value it gave.
+  // alloc: once per emitter's keys
+  final _readKeys = <String>[];
+  // alloc: once per emitter's keys
+  final _readValues = <Object?>[];
+
+  Object? _value(String key) {
+    final v = _source(key);
+    _readKeys.add(key);
+    _readValues.add(keyReadCopy(v));
+    return v;
+  }
+
+  /// Returns true when [value] gives every key that these keys read the
+  /// value it gave them, bit for bit. These keys then read through [value]
+  /// from now on and hold what keys made from [value] would hold.
+  bool readsSame(Object? Function(String key) value) {
+    final keys = _readKeys, values = _readValues;
+    for (var i = 0; i < keys.length; i++) {
+      if (!sameKeyRead(values[i], value(keys[i]))) return false;
+    }
+    _source = value;
+    return true;
+  }
 
   late bool enabled, killOnDisable, preRoll, localSpace, inheritRotation;
   late bool randomizeInitial, interpolate, rotationRandomDir, faceDirection;
@@ -448,3 +474,89 @@ bool _same(Object? a, Object? b) {
   }
   return a == b;
 }
+
+// alloc-cold: once per key that a new emitter's keys read.
+/// A copy of a key's value [v] that [sameKeyRead] compares with a later
+/// value. A value of another kind compares as changed.
+Object? keyReadCopy(Object? v) => switch (v) {
+  null || bool() || String() || num() => v,
+  final Quaternion q => _KeyFloats(0, [q.x, q.y, q.z, q.w]),
+  final Vector4 x => _KeyFloats(1, [x.x, x.y, x.z, x.w]),
+  final Vector3 x => _KeyFloats(2, [x.x, x.y, x.z]),
+  final Vector2 x => _KeyFloats(3, [x.x, x.y]),
+  final List<Object?> l => [for (final e in l) keyReadCopy(e)],
+  final Map<Object?, Object?> m => _KeyMap(
+    [...m.keys],
+    [for (final k in m.keys) keyReadCopy(m[k])],
+  ),
+  _ => _changed,
+};
+
+/// Whether [v] is the value that [copy] ([keyReadCopy]) was made from:
+/// numbers of the same type and bits, the same strings and bools, vectors
+/// of the same type and floats, lists and maps of such values.
+bool sameKeyRead(Object? copy, Object? v) => switch (copy) {
+  null => v == null,
+  final bool b => v is bool && v == b,
+  final String x => v is String && v == x,
+  final int i => v is int && v == i,
+  final double d => v is double && v == d && v.isNegative == d.isNegative,
+  final _KeyFloats f => f.same(v),
+  final List<Object?> l => v is List<Object?> && _sameList(l, v),
+  final _KeyMap m => v is Map<Object?, Object?> && m.same(v),
+  _ => false,
+};
+
+bool _sameList(List<Object?> copy, List<Object?> v) {
+  if (copy.length != v.length) return false;
+  for (var i = 0; i < copy.length; i++) {
+    if (!sameKeyRead(copy[i], v[i])) return false;
+  }
+  return true;
+}
+
+/// A map value's keys and the copies of their values.
+final class _KeyMap {
+  const _KeyMap(this.keys, this.values);
+  final List<Object?> keys, values;
+
+  bool same(Map<Object?, Object?> v) {
+    if (keys.length != v.length) return false;
+    for (var i = 0; i < keys.length; i++) {
+      final k = keys[i];
+      if (!v.containsKey(k) || !sameKeyRead(values[i], v[k])) return false;
+    }
+    return true;
+  }
+}
+
+/// A vector value's kind and floats.
+final class _KeyFloats {
+  const _KeyFloats(this.kind, this.floats);
+  final int kind;
+  final List<double> floats;
+
+  bool same(Object? v) {
+    final Float32List f;
+    if (v is Quaternion && kind == 0) {
+      f = v.storage;
+    } else if (v is Vector4 && kind == 1) {
+      f = v.storage;
+    } else if (v is Vector3 && kind == 2) {
+      f = v.storage;
+    } else if (v is Vector2 && kind == 3) {
+      f = v.storage;
+    } else {
+      return false;
+    }
+    if (f.length != floats.length) return false;
+    for (var i = 0; i < floats.length; i++) {
+      final a = floats[i], b = f[i];
+      if (a != b || a.isNegative != b.isNegative) return false;
+    }
+    return true;
+  }
+}
+
+/// A value that compares as changed.
+final _changed = Object();

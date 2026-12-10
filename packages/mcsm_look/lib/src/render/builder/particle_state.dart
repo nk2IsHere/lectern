@@ -306,16 +306,25 @@ class FrameParticles {
         !(identical(slot.keysSet, a.keysSet) &&
             version != null &&
             version == slot.version)) {
-      final keys = EmitterKeys(value);
-      if (keys.properties != slot.emitter.keys.properties ||
-          keys.sprite != slot.emitter.keys.sprite) {
-        slots.remove(name);
-        slot = null;
+      // The keys again while every key they read reads the same: a chore
+      // that keys another value of the agent leaves them, and the draws
+      // kept by them, as they were.
+      if (version != null &&
+          identical(slot.keysSet, a.keysSet) &&
+          slot.emitter.keys.readsSame(value)) {
+        slot.version = version;
       } else {
-        slot
-          ..emitter.keys = keys
-          ..keysSet = a.keysSet
-          ..version = version;
+        final keys = EmitterKeys(value);
+        if (keys.properties != slot.emitter.keys.properties ||
+            keys.sprite != slot.emitter.keys.sprite) {
+          slots.remove(name);
+          slot = null;
+        } else {
+          slot
+            ..emitter.keys = keys
+            ..keysSet = a.keysSet
+            ..version = version;
+        }
       }
     }
     if (slot == null) {
