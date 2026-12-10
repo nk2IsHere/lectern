@@ -579,11 +579,11 @@ extension _TtShadowPlan on LookPasses {
     TextureRef? gobo,
     Uint8List prepass,
   ) {
-    final depth = _depthRoles.of(set.params, _slots.frame);
+    final m = _occlusionMemos[set.draw];
+    final depth = _depthRoles.of(set.params, _slots.frame, m?.depth);
     _frameBlocks[depth.role.block] = depth.bytes;
     // A value's bytes never change.
     _slots.markSteady(depth.bytes);
-    final m = _occlusionMemos[set.draw];
     if (m != null &&
         identical(m.depth, depth) &&
         identical(m.info, info) &&
@@ -834,10 +834,12 @@ final class _OcclusionMemo {
   final int width, height;
 }
 
-/// A TtDepthParams value and the frame role that binds it.
+/// A TtDepthParams value and the frame role that binds it, in the table of
+/// [_DepthRoles] that it was made in.
 final class _DepthRole {
-  _DepthRole(this.values, this.role);
+  _DepthRole(this.values, this.role, this.table);
   final Float32List values;
+  final int table;
   // alloc: once per depth parameter value
   late final Uint8List bytes = values.buffer.asUint8List();
   final FrameRole role;
@@ -854,17 +856,24 @@ final class _DepthRoles {
     hashCode: _hashBits,
   );
   final _scratch = Float32List(24);
-  int _made = 0, _frame = -1;
+  int _made = 0, _frame = -1, _table = 0;
 
   /// The role of the TtDepthParams of a set's MaterialParams [params] in
-  /// the slots' [frame].
-  _DepthRole of(Float32List params, int frame) {
+  /// the slots' [frame]: [before], the role that the set took before, while
+  /// the table holds it and the values are the same.
+  _DepthRole of(Float32List params, int frame, [_DepthRole? before]) {
     if (frame != _frame) {
       _frame = frame;
       if (_byValue.length >= _limit) {
         _byValue.clear();
         _made = 0;
+        _table++;
       }
+    }
+    if (before != null &&
+        before.table == _table &&
+        _sameDepth(before.values, params)) {
+      return before;
     }
     final key = _TtShadowPlan._depthParamsInto(params, _scratch);
     final had = _byValue[key];
@@ -872,9 +881,25 @@ final class _DepthRoles {
     // alloc: a depth parameter value that no set had
     final values = Float32List.fromList(key);
     // alloc: a depth parameter value that no set had
-    final made = _DepthRole(values, FrameRole('S1 TtDepthParams ${_made++}'));
+    final role = FrameRole('S1 TtDepthParams ${_made++}');
+    // alloc: a depth parameter value that no set had
+    final made = _DepthRole(values, role, _table);
     _byValue[values] = made;
     return made;
+  }
+
+  /// Whether [values] hold the TtDepthParams of [params] bit for bit, as
+  /// [_sameBits] compares them.
+  static bool _sameDepth(Float32List values, Float32List params) {
+    const members = _TtShadowPlan._depthMembers;
+    for (var i = 0; i < members.length; i++) {
+      final at = members[i] * 4;
+      for (var k = 0; k < 4; k++) {
+        final x = values[i * 4 + k], y = params[at + k];
+        if (x != y || x.isNegative != y.isNegative) return false;
+      }
+    }
+    return true;
   }
 
   /// The same bits, a sign of zero included.

@@ -197,7 +197,7 @@ extension _TtShadowKeep on LookPasses {
     // alloc: once per set, view and map index
     final m = list[i] ??= _CasterMemo();
     final info = _casterInfo(set, i, vp, eye);
-    final depth = _depthRoles.of(set.params, _slots.frame);
+    final depth = _depthRoles.of(set.params, _slots.frame, m.depth);
     _frameBlocks[depth.role.block] = depth.bytes;
     _slots.markSteady(depth.bytes);
     if (!identical(m.setDraw, set.draw) ||
