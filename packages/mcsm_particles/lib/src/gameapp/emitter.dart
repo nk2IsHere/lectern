@@ -9,6 +9,7 @@ import '../merge_sort.dart';
 import 'params.dart';
 import 'rng.dart';
 
+part 'particle_fill.dart';
 part 'particle_store.dart';
 
 /// One live particle of a bucket (`ParticleBucketImpl` vertex state).
@@ -69,12 +70,19 @@ class ParticleCamera {
 }
 
 /// A fill's quads in draw order: six vertices each (two triangles over the
-/// corners (−,−) (+,−) (+,+), (−,−) (+,+) (−,+) in (cx, cy)), Telltale-frame
-/// positions, atlas UVs and the vertex colour (× 2 and the colour curve
-/// applied, before the texture).
+/// corners (−,−) (+,−) (+,+), (−,−) (+,+) (−,+) in (cx, cy)) in the meshes'
+/// 72-byte vertex layout: the position with z negated (the renderer's
+/// frame), the normal (0, 0, 1), the atlas UV, a second UV of zeros, the
+/// vertex colour (× 2 and the colour curve applied, before the texture) and
+/// a tangent of zeros.
 class ParticleQuads {
   int count = 0;
-  Float32List positions = _noFloats, uvs = _noFloats, colors = _noFloats;
+
+  /// [stride] floats per vertex, six vertices per quad.
+  Float32List vertices = _noFloats;
+
+  /// The floats of one vertex.
+  static const stride = 18;
 
   /// Per quad: age, life and atlas frame (diagnostics and tests).
   List<double> get ages => Float64List.sublistView(_ages, 0, count);
@@ -83,20 +91,40 @@ class ParticleQuads {
   Float64List _ages = _noDoubles, _lives = _noDoubles;
   Int32List _frames = _noInts;
 
+  // alloc-cold: tests and diagnostics
+  /// Each vertex's position in the Telltale frame, three floats each.
+  Float32List get positions => Float32List.fromList([
+    for (var i = 0; i < count * 6; i++)
+      for (var c = 0; c < 3; c++)
+        c == 2 ? -vertices[i * stride + 2] : vertices[i * stride + c],
+  ]);
+
+  // alloc-cold: tests and diagnostics
+  /// Each vertex's atlas UV, two floats each.
+  Float32List get uvs => Float32List.fromList([
+    for (var i = 0; i < count * 6; i++) ...[
+      vertices[i * stride + 6],
+      vertices[i * stride + 7],
+    ],
+  ]);
+
   static final _noFloats = Float32List(0);
   static final _noDoubles = Float64List(0);
   static final _noInts = Int32List(0);
 
   void _reserve(int quads) {
-    if (positions.length < quads * 18) _grow(quads);
+    if (vertices.length < quads * 6 * stride) _grow(quads);
   }
 
   // alloc-cold: a fill of more quads than any before
   void _grow(int quads) {
-    final n = math.max(quads, positions.length ~/ 18 * 2);
-    positions = Float32List(n * 18);
-    uvs = Float32List(n * 12);
-    colors = Float32List(n * 24);
+    final n = math.max(quads, vertices.length ~/ (6 * stride) * 2);
+    vertices = Float32List(n * 6 * stride);
+    // The normal's z. The fill writes the position, UV and colour of every
+    // vertex it uses, and the other fields stay zero.
+    for (var i = 5; i < vertices.length; i += stride) {
+      vertices[i] = 1;
+    }
     _ages = Float64List(n);
     _lives = Float64List(n);
     _frames = Int32List(n);
@@ -498,10 +526,6 @@ class ParticleEmitter {
 
   final _step = Vector3.zero(), _accStep = Vector3.zero();
 
-  final _sample = Float32List(12);
-  late final _sampleBits = Int32List.view(_sample.buffer);
-  Int32List _samplesBits = Int32List(0);
-
   /// The sample of no curves: no offset, the identity 2x2, white.
   static final _noCurves = Float32List.fromList(const [
     0,
@@ -542,10 +566,14 @@ class ParticleEmitter {
   static double _unit(double x) =>
       x < 0 || (x == 0 && x.isNegative) ? 0.0 : (x > 1 || x.isNaN ? 1.0 : x);
 
-  // Each kept particle's curve sample (12 floats, as [_sample]), taken once
-  // for its position and used again for its quad (perf).
+  // Each kept particle's curve sample (12 floats), taken once for its
+  // position and used again for its quad (perf).
   Float32List _samples = Float32List(0);
-  final _t = Vector3.zero(), _w = Vector3.zero(), _vel = Vector3.zero();
+  final _t = Vector3.zero(), _vel = Vector3.zero();
+  // The float32 rounding of the corner sums.
+  final _round = Float32List(2);
+  // The angle of the last quad and its cosine and sine.
+  double _angle = double.nan, _cos = 1, _sin = 0;
   final _dir = Vector3.zero(), _toCam = Vector3.zero();
   final _side = Vector3.zero(), _axisY = Vector3.zero();
 
@@ -686,222 +714,6 @@ class ParticleEmitter {
   }
 
   static final _boundsCorner = Vector3.zero();
-
-  /// The vertex fill for [camera]: sorted, faded and expanded quads.
-  ParticleQuads fill(ParticleCamera camera, [ParticleQuads? into]) {
-    final out = into ?? ParticleQuads();
-    final p = params;
-    if (p.geometry == ParticleGeometry.quad) {
-      unsupported.add('quad geometry (rotation 3D; drawn as sprites)');
-    }
-    if (p.cameraAngleAlpha != 0) unsupported.add('camera angle alpha');
-    if (p.animationSmooth) unsupported.add('smooth sprite animation');
-    final streak = p.geometry == ParticleGeometry.streak || p.faceDirection;
-    // Sprites (with or without Face Direction: PARTICLE_FACING alone) pivot
-    // the corner; streaks and quads the expanded offset (see the fill below).
-    final pivotOnCorner = p.geometry == ParticleGeometry.sprite;
-    final curveRows = curves?.animations ?? const <CurveAnimation>[];
-    final st = _store, sp = st.position;
-    if (_order.length < st.length) {
-      _growKept(math.max(st.length, _order.length * 2));
-    }
-    final wp = _wp, keys = _keys, depths = _depths, order = _order;
-    final lastRow = curveRows.length - 1;
-    var kept = 0;
-    for (var i = 0; i < st.length; i++) {
-      if (st.hold[i] > 0) continue;
-      final pos = _pos..setValues(sp[i * 3], sp[i * 3 + 1], sp[i * 3 + 2]);
-      if (curveRows.isNotEmpty) {
-        final row = st.animation[i];
-        curveRows[row < 0 ? 0 : (row > lastRow ? lastRow : row)].sample(
-          st.age[i] / st.life[i],
-          _sample,
-        );
-        pos.add(_t..setValues(_sample[0], _sample[1], _sample[2]));
-        final at = kept * 12;
-        if (_samples.length < at + 12) {
-          _samples = Float32List(math.max(at + 12, _samples.length * 2))
-            ..setAll(0, _samples);
-          _samplesBits = Int32List.view(_samples.buffer);
-        }
-        final from = _sampleBits, to = _samplesBits;
-        for (var c = 0; c < 12; c++) {
-          to[at + c] = from[c];
-        }
-      }
-      if (p.localSpace) _world.transform3(pos);
-      final d =
-          (_t
-                ..setFrom(pos)
-                ..sub(camera.position))
-              .dot(camera.forward);
-      // Culled at or inside the near end and at or past the far end.
-      if (d <= p.fadeNearEnd || d >= p.fadeFarEnd) continue;
-      wp
-        ..[kept * 3] = pos.x
-        ..[kept * 3 + 1] = pos.y
-        ..[kept * 3 + 2] = pos.z;
-      order[kept] = i;
-      depths[kept] = d;
-      keys[kept] = switch (p.sort) {
-        ParticleSort.byDistance => d,
-        ParticleSort.youngestFirst => -st.age[i],
-        ParticleSort.oldestFirst => st.age[i],
-        ParticleSort.none => 0,
-      };
-      kept++;
-    }
-    // Sorted descending; stable so None keeps bucket order.
-    final idx = _idx..clear();
-    for (var k = 0; k < kept; k++) {
-      idx.add(k);
-    }
-    if (p.sort != ParticleSort.none) {
-      mergeSort(idx, compare: (a, b) => keys[b].compareTo(keys[a]));
-    }
-    out
-      .._reserve(idx.length)
-      ..count = idx.length;
-    final nx = sprite?.columns ?? 1, ny = sprite?.rows ?? 1;
-    // The ints as the arithmetic below converts them, once.
-    final nxD = nx.toDouble(), nyD = ny.toDouble();
-    final rotWorld = _world.getRotation();
-    final positions = out.positions, uvs = out.uvs, colors = out.colors;
-    for (var k = 0; k < idx.length; k++) {
-      final j = idx[k];
-      final q = order[j];
-      final pos = _pos..setValues(wp[j * 3], wp[j * 3 + 1], wp[j * 3 + 2]);
-      final d = depths[j];
-      // The sample the first loop took (the same particle, age and life),
-      // else the identity's.
-      final sv = curveRows.isNotEmpty ? _samples : _noCurves;
-      final so = curveRows.isNotEmpty ? j * 12 : 0;
-      final o0 = sv[so + 4], o1 = sv[so + 5], o2 = sv[so + 6], o3 = sv[so + 7];
-      // Colour: stored × 0.5, clamped as a byte, doubled in the shader, ×
-      // the colour curve; alpha × tint, global alpha and the fades.
-      final fadeNear = p.fadeNearStart == p.fadeNearEnd
-          ? 1.0
-          : _unit((d - p.fadeNearEnd) / (p.fadeNearStart - p.fadeNearEnd));
-      final fadeFar = p.fadeFarEnd == p.fadeFarStart
-          ? 1.0
-          : _unit((p.fadeFarStart - d) / (p.fadeFarEnd - p.fadeFarStart));
-      final cl = st.color;
-      final r = _byte(cl[q * 4] * p.tint.x) * sv[so + 8];
-      final g = _byte(cl[q * 4 + 1] * p.tint.y) * sv[so + 9];
-      final b = _byte(cl[q * 4 + 2] * p.tint.z) * sv[so + 10];
-      final a =
-          _byte(cl[q * 4 + 3] * p.tint.w * p.globalAlpha * fadeNear * fadeFar) *
-          sv[so + 11];
-      // Frame: x = fmod(rate·age, count) below count − 0.01.
-      final age = st.age[q], frameCount = st.frameCount[q];
-      final fc = frameCount.toDouble();
-      var x = frameCount <= 0 ? 0.0 : (st.frameRate[q] * age) % fc;
-      if (x > fc - 0.01) x = fc - 0.01;
-      final f = st.frameStart[q] + x.floor();
-      final col = f % nx, row = (f ~/ nx) % math.max(ny, 1);
-      final colD = col.toDouble(), rowD = row.toDouble();
-      // Axes: angle = geometry rotation (+ the particle's for sprites).
-      final angle = p.geometryRotation + (streak ? 0 : st.rotation[q]);
-      final c = libm.cos(angle), s = libm.sin(angle);
-      final sx = st.size[q * 2], sy = st.size[q * 2 + 1];
-      final double v11, v12, v13, v14;
-      if (streak) {
-        v11 = c * sx;
-        v12 = s * sy;
-        v13 = s * sx;
-        v14 = -c * sy;
-      } else {
-        v11 = c * sx;
-        v12 = -s * sy;
-        v13 = s * sx;
-        v14 = c * sy;
-      }
-      Vector3 axisX, axisY;
-      var stretch = 1.0;
-      if (streak) {
-        final vel = _vel
-          ..setValues(
-            st.velocity[q * 3],
-            st.velocity[q * 3 + 1],
-            st.velocity[q * 3 + 2],
-          );
-        if (p.localSpace) rotWorld.transform(vel);
-        final dir = vel.length2 > 0
-            ? (_dir
-                ..setFrom(vel)
-                ..normalize())
-            : (_dir..setFrom(camera.up));
-        final toCam = _toCam
-          ..setFrom(camera.position)
-          ..sub(pos)
-          ..normalize();
-        final side = dir.crossInto(toCam, _side);
-        axisX = dir;
-        axisY = side.length2 > 0
-            ? (_axisY
-                ..setFrom(side)
-                ..normalize())
-            : (_axisY..setFrom(camera.right));
-        stretch = 1 + vel.length * p.scaleBySpeed;
-      } else {
-        axisX = camera.right;
-        axisY = camera.up;
-      }
-      for (var v = 0; v < 6; v++) {
-        var cx = _cornerX[v], cy = _cornerY[v];
-        // The pivot (c31.zw): a sprite's shader moves the corner itself
-        // (c + |c|·pivot, i.e. the quad shifted by pivot half-sizes in its
-        // own rotated frame: vs 3455/3488/3586/3602 `mad r2, |r2.xxyy|,
-        // c31.zzww, r2.xxyy` on v4), the streak's and the quad's (FACING_3D,
-        // ROTATION_3D: vs 3504/3618/3682/3762) the offset after the axes and
-        // the orientation sample ((X, Y) += |X, Y|·pivot). Ep106's fireflies
-        // (Pivot X 5, Rotation Speed 800) drew as triangles with the second
-        // rule.
-        if (pivotOnCorner) {
-          cx += cx.abs() * p.pivotX;
-          cy += cy.abs() * p.pivotY;
-        }
-        final aa = cx * v11 + cy * v13;
-        final bb = cx * v12 + cy * v14;
-        var xx = aa * o0 + bb * o2;
-        var yy = aa * o1 + bb * o3;
-        if (!pivotOnCorner) {
-          xx += xx.abs() * p.pivotX;
-          yy += yy.abs() * p.pivotY;
-        }
-        final at = (k * 6 + v);
-        // pos + axisX·(xx·stretch) + axisY·yy, step by step.
-        final world = _w
-          ..setFrom(pos)
-          ..add(
-            _t
-              ..setFrom(axisX)
-              ..scale(xx * stretch),
-          )
-          ..add(
-            _t
-              ..setFrom(axisY)
-              ..scale(yy),
-          );
-        positions
-          ..[at * 3] = world.x
-          ..[at * 3 + 1] = world.y
-          ..[at * 3 + 2] = world.z;
-        uvs
-          ..[at * 2] = (colD + (1 + cx) / 2) / nxD
-          ..[at * 2 + 1] = (rowD + (1 - cy) / 2) / nyD;
-        colors
-          ..[at * 4] = r
-          ..[at * 4 + 1] = g
-          ..[at * 4 + 2] = b
-          ..[at * 4 + 3] = a;
-      }
-      out._ages[k] = age;
-      out._lives[k] = st.life[q];
-      out._frames[k] = f;
-    }
-    return out;
-  }
 
   static const _cornerX = [-1.0, 1.0, 1.0, -1.0, 1.0, -1.0];
   static const _cornerY = [-1.0, -1.0, 1.0, -1.0, 1.0, 1.0];

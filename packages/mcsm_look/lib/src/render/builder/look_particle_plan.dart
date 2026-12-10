@@ -98,41 +98,12 @@ extension _TtParticlePlan on LookPasses {
     );
   }
 
-  /// [_vertices] of [b], marked rewritten: they are new bytes each frame,
-  /// which the plan writer then copies without hashing them.
+  /// A copy of [b]'s vertices, marked rewritten: they are new bytes each
+  /// frame, which the plan writer then copies without hashing them.
   Uint8List _newVertices(ParticleBucket b) {
-    final v = _vertices(b);
+    // alloc: the vertices of one frame
+    final v = Uint8List.fromList(b.vertices);
     _slots.markRewritten(v);
     return v;
-  }
-
-  /// [b]'s quads in the meshes' 72-byte layout (position, normal, two UV
-  /// sets, colour, tangent), positions mirrored into flutter_scene's frame.
-  static Uint8List _vertices(ParticleBucket b) {
-    final n = b.count * 6;
-    final out = Float32List(n * 18);
-    // The colours copied as bits.
-    final bits = out.buffer.asInt32List();
-    final colors = b.colors.buffer.asInt32List(
-      b.colors.offsetInBytes,
-      b.colors.length,
-    );
-    final positions = b.positions, uvs = b.uvs;
-    for (var i = 0; i < n; i++) {
-      final o = i * 18;
-      out
-        ..[o] = positions[i * 3]
-        ..[o + 1] = positions[i * 3 + 1]
-        ..[o + 2] = -positions[i * 3 + 2]
-        ..[o + 5] = 1
-        ..[o + 6] = uvs[i * 2]
-        ..[o + 7] = uvs[i * 2 + 1];
-      bits
-        ..[o + 10] = colors[i * 4]
-        ..[o + 11] = colors[i * 4 + 1]
-        ..[o + 12] = colors[i * 4 + 2]
-        ..[o + 13] = colors[i * 4 + 3];
-    }
-    return out.buffer.asUint8List();
   }
 }

@@ -29,14 +29,23 @@ class CurveAnimation {
     return r;
   }();
 
-  /// The 12 floats at normalised life [t] (0–1), linear between samples.
-  void sample(double t, Float32List out) {
-    final x = t.clamp(0.0, 1.0) * (_count - 1);
-    final k = x.floor().clamp(0, _count - 2);
+  /// The 12 floats at normalised life [t] (0–1), linear between samples,
+  /// into [out] from [at].
+  void sample(double t, Float32List out, [int at = 0]) {
+    // t.clamp(0.0, 1.0) in num.clamp's order: NaN and above 1 give 1, below
+    // 0 and -0.0 give 0.
+    final u = t < 0 || (t == 0 && t.isNegative)
+        ? 0.0
+        : (t > 1 || t.isNaN ? 1.0 : t);
+    final x = u * (_count - 1);
+    var k = x.floor();
+    if (k > _count - 2) k = _count - 2;
     final f = x - k;
+    final s = samples;
+    final a0 = k * 12, b0 = a0 + 12;
     for (var i = 0; i < 12; i++) {
-      final a = samples[k * 12 + i], b = samples[(k + 1) * 12 + i];
-      out[i] = a + (b - a) * f;
+      final a = s[a0 + i], b = s[b0 + i];
+      out[at + i] = a + (b - a) * f;
     }
   }
 }

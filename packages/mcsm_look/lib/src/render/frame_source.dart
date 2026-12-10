@@ -199,8 +199,8 @@ abstract interface class ParticleSource {
   List<ParticleBucket> particles(ParticleCamera camera);
 }
 
-/// One emitter's bucket this frame: its quads (six vertices each, the
-/// Telltale frame) and how it draws: [texture] the atlas file in the slice's
+/// One emitter's bucket this frame: its quads (six vertices each, in the
+/// meshes' 72-byte vertex layout with z negated) and how it draws: [texture] the atlas file in the slice's
 /// `textures/` (null: white), [additive] (blend modes 5 Add and 8 AlphaAdd),
 /// [softDepth] (`Emitter - Soft Depth Test`), [streak] (drawn after the
 /// sprite buckets).
@@ -211,14 +211,14 @@ class ParticleBucket {
     required this.softDepth,
     required this.streak,
     required this.count,
-    required this.positions,
-    required this.uvs,
-    required this.colors,
+    required this.vertices,
   });
   final String? texture;
   final bool additive, softDepth, streak;
   final int count;
-  final Float32List positions, uvs, colors;
+
+  /// The bytes of the [count] quads' vertices.
+  final Uint8List vertices;
 }
 
 abstract interface class GamePrefs {

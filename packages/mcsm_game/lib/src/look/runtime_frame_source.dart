@@ -110,11 +110,8 @@ class RuntimeFrameSource
           softDepth: params.softDepthTest,
           streak: params.geometry == ParticleGeometry.streak,
           count: q.count,
-          // Views of the emitter's own quads, which hold until its next
-          // fill.
-          positions: Float32List.sublistView(q.positions, 0, q.count * 18),
-          uvs: Float32List.sublistView(q.uvs, 0, q.count * 12),
-          colors: Float32List.sublistView(q.colors, 0, q.count * 24),
+          // The emitter's own quads, which hold until its next fill.
+          vertices: Uint8List.sublistView(q.vertices, 0, q.count * 108),
         ),
       );
     }
