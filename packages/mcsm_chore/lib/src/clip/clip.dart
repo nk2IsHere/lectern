@@ -13,45 +13,73 @@ import 'mirror.dart';
 
 part 'clip_retarget.dart';
 
-/// One glTF sampler: key times and flat values (3 or 4 per key).
+/// One glTF sampler: key times and flat values (3 or 4 per key), [n] key
+/// times from [t0] and their values from [v0] in [data]. A clip's samplers
+/// share one [data] in the order the bound joints sample them.
 class _Sampler {
-  _Sampler(this.times, this.values, this.width, this.step)
-    : _sorted = _ordered(times);
-  final Float32List times, values;
+  _Sampler(this.data, this.t0, this.n, this.v0, this.width, this.step)
+    : _sorted = _ordered(data, t0, n);
+
+  // alloc-cold: a clip's retarget
+  /// A sampler over its own copy of [times] and [values].
+  factory _Sampler.lists(
+    Float32List times,
+    Float32List values,
+    int width,
+    bool step,
+  ) => _Sampler(
+    Float32List(times.length + values.length)
+      ..setAll(0, times)
+      ..setAll(times.length, values),
+    0,
+    times.length,
+    times.length,
+    width,
+    step,
+  );
+
+  final Float32List data;
+  final int t0, n, v0;
   final int width;
   final bool step;
+
+  // alloc-cold: a clip's retarget
+  Float32List get times => Float32List.sublistView(data, t0, t0 + n);
+  // alloc-cold: a clip's retarget
+  Float32List get values => Float32List.sublistView(data, v0, v0 + n * width);
 
   /// The key times never decrease (and none is NaN): past the ends and the
   /// segment of the last call then answer [_at] without its search (perf).
   final bool _sorted;
   int _hint = 0;
 
-  static bool _ordered(Float32List t) {
-    for (var k = 0; k < t.length; k++) {
-      if (t[k].isNaN || (k > 0 && !(t[k - 1] <= t[k]))) return false;
+  static bool _ordered(Float32List d, int t0, int n) {
+    for (var k = t0; k < t0 + n; k++) {
+      if (d[k].isNaN || (k > t0 && !(d[k - 1] <= d[k]))) return false;
     }
     return true;
   }
 
   /// Index of the last key with time ≤ [t] (−1 before the first), from
   /// the search hint [h] (any index gives the same answer).
+  @pragma('vm:prefer-inline')
   int _at(double t, int h) {
-    final n = times.length;
+    final n = this.n, d = data, t0 = this.t0;
     if (_sorted && n > 0) {
       // The hinted segment first: its two keys share a cache line, where
       // the ends are apart from them and from each other.
-      if (h >= 0 && h < n - 1 && times[h] <= t) {
-        if (t < times[h + 1]) return h;
+      if (h >= 0 && h < n - 1 && d[t0 + h] <= t) {
+        if (t < d[t0 + h + 1]) return h;
         // The next segment, where a clip playing on moves to.
-        if (h < n - 2 && t < times[h + 2]) return h + 1;
+        if (h < n - 2 && t < d[t0 + h + 2]) return h + 1;
       }
-      if (t >= times[n - 1]) return n - 1;
-      if (t < times[0]) return -1;
+      if (t >= d[t0 + n - 1]) return n - 1;
+      if (t < d[t0]) return -1;
     }
     var lo = 0, hi = n - 1, found = -1;
     while (lo <= hi) {
       final mid = (lo + hi) >> 1;
-      if (times[mid] <= t) {
+      if (d[t0 + mid] <= t) {
         found = mid;
         lo = mid + 1;
       } else {
@@ -67,28 +95,37 @@ class _Sampler {
   int _a = 0, _b = 0;
   double _f = 0;
 
-  /// [hints] holds a search hint per track of one player of the clip (a
-  /// chore resource), at [k]. Without it the sampler's own hint serves
-  /// every player.
-  void _span(double t, [Int32List? hints, int k = 0]) {
-    final int i;
+  /// [_at] with the hint of one player of the clip at [k] of [hints] (a
+  /// chore resource's, a hint per track), kept up. Without [hints] the
+  /// sampler's own hint serves every player.
+  @pragma('vm:prefer-inline')
+  int _key(double t, Int32List? hints, int k) {
     if (hints == null) {
-      i = _at(t, _hint);
+      final i = _at(t, _hint);
       if (i >= 0) _hint = i;
-    } else {
-      i = _at(t, hints[k]);
-      if (i >= 0) hints[k] = i;
+      return i;
     }
+    final i = _at(t, hints[k]);
+    if (i >= 0) hints[k] = i;
+    return i;
+  }
+
+  /// The span at [t] into [_a], [_b] and [_f].
+  @pragma('vm:prefer-inline')
+  void _span(double t, [Int32List? hints, int k = 0]) {
+    final i = _key(t, hints, k);
+    final v0 = this.v0;
     if (i < 0) {
-      _a = _b = 0;
+      _a = _b = v0;
       _f = 0;
-    } else if (i >= times.length - 1 || step) {
-      _a = _b = i * width;
+    } else if (i >= n - 1 || step) {
+      _a = _b = v0 + i * width;
       _f = 0;
     } else {
-      _a = i * width;
-      _b = (i + 1) * width;
-      _f = (t - times[i]) / (times[i + 1] - times[i]);
+      final d = data, k = t0 + i;
+      _a = v0 + i * width;
+      _b = v0 + (i + 1) * width;
+      _f = (t - d[k]) / (d[k + 1] - d[k]);
     }
   }
 
@@ -97,7 +134,7 @@ class _Sampler {
   /// [vec3] into [out].
   Vector3 vec3Into(Vector3 out, double t) {
     _span(t);
-    final a = _a, b = _b, f = _f, v = values;
+    final a = _a, b = _b, f = _f, v = data;
     return out..setValues(
       v[a] + (v[b] - v[a]) * f,
       v[a + 1] + (v[b + 1] - v[a + 1]) * f,
@@ -112,7 +149,7 @@ class _Sampler {
   /// [quat] into [out].
   Quaternion quatInto(Quaternion out, double t) {
     _span(t);
-    final a = _a, b = _b, f = _f, v = values;
+    final a = _a, b = _b, f = _f, v = data;
     final a0 = v[a], a1 = v[a + 1], a2 = v[a + 2], a3 = v[a + 3];
     final b0 = v[b], b1 = v[b + 1], b2 = v[b + 2], b3 = v[b + 3];
     final dot = a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
@@ -127,10 +164,49 @@ class _Sampler {
       ..normalize();
   }
 
+  /// The value of a track with one key, which every time samples alike,
+  /// made by the first sample at its key.
+  Float32List? _one;
+
+  Float32List _oneValue() {
+    // alloc: once per one-key track
+    final c = Float32List(width);
+    if (width == 4) {
+      _quatAt(c, 0, data[t0], null, 0);
+    } else {
+      _vec3At(c, 0, data[t0], null, 0);
+    }
+    return _one = c;
+  }
+
   /// [vec3Into] into [out][o..o+2] (a [JointFrame] slot's translation).
   void vec3At(Float32List out, int o, double t, [Int32List? hints, int k = 0]) {
-    _span(t, hints, k);
-    final a = _a, b = _b, f = _f, v = values;
+    if (n == 1) {
+      final c = _one ?? _oneValue();
+      out[o + 2] = c[2];
+      out[o + 1] = c[1];
+      out[o] = c[0];
+      return;
+    }
+    _vec3At(out, o, t, hints, k);
+  }
+
+  void _vec3At(Float32List out, int o, double t, Int32List? hints, int k) {
+    final i = _key(t, hints, k), v = data;
+    // [_span]'s span in locals.
+    final int a, b;
+    final double f;
+    if (i < 0) {
+      a = b = v0;
+      f = 0.0;
+    } else if (i >= n - 1 || step) {
+      a = b = v0 + i * width;
+      f = 0.0;
+    } else {
+      a = v0 + i * width;
+      b = a + width;
+      f = (t - v[t0 + i]) / (v[t0 + i + 1] - v[t0 + i]);
+    }
     // Vector3.setValues stores z, y, x.
     out[o + 2] = v[a + 2] + (v[b + 2] - v[a + 2]) * f;
     out[o + 1] = v[a + 1] + (v[b + 1] - v[a + 1]) * f;
@@ -140,8 +216,33 @@ class _Sampler {
   /// [quatInto] into [out][o..o+3] (a [JointFrame] slot's rotation): the
   /// same values stored, then Quaternion.normalize on them.
   void quatAt(Float32List out, int o, double t, [Int32List? hints, int k = 0]) {
-    _span(t, hints, k);
-    final a = _a, b = _b, f = _f, v = values;
+    if (n == 1) {
+      final c = _one ?? _oneValue();
+      out[o] = c[0];
+      out[o + 1] = c[1];
+      out[o + 2] = c[2];
+      out[o + 3] = c[3];
+      return;
+    }
+    _quatAt(out, o, t, hints, k);
+  }
+
+  void _quatAt(Float32List out, int o, double t, Int32List? hints, int k) {
+    final i = _key(t, hints, k), v = data;
+    // [_span]'s span in locals.
+    final int a, b;
+    final double f;
+    if (i < 0) {
+      a = b = v0;
+      f = 0.0;
+    } else if (i >= n - 1 || step) {
+      a = b = v0 + i * width;
+      f = 0.0;
+    } else {
+      a = v0 + i * width;
+      b = a + width;
+      f = (t - v[t0 + i]) / (v[t0 + i + 1] - v[t0 + i]);
+    }
     final a0 = v[a], a1 = v[a + 1], a2 = v[a + 2], a3 = v[a + 3];
     final b0 = v[b], b1 = v[b + 1], b2 = v[b + 2], b3 = v[b + 3];
     final dot = a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
@@ -171,11 +272,16 @@ class JointTrack {
 /// node in the clip and its joint in the skeleton, resolved once per clip
 /// and skeleton ([Clip.bind]; perf: no name lookups per frame).
 class ClipJoint {
-  ClipJoint._(this.name, this.track, this.node, this.joint, this.mirrors);
+  ClipJoint._(this.name, this.track, this.node, this.joint, this.mirrors)
+    : _rotation = track._rotation,
+      _translation = track._translation;
 
   /// The joint's name (the layer's key).
   final String name;
   final JointTrack track;
+
+  /// [track]'s samplers, read without the track.
+  final _Sampler? _rotation, _translation;
 
   /// The clip node (its rest value) and the skeleton joint.
   final int node, joint;
@@ -368,8 +474,7 @@ class Clip {
   ]) {
     final s = f.slot();
     final v = f.v, o = s * 8;
-    final track = j.track;
-    if (track._rotation case final r?) {
+    if (j._rotation case final r?) {
       r.quatAt(v, o, t, hints, k);
     } else if (additive) {
       v[o] = 0;
@@ -383,7 +488,7 @@ class Clip {
       v[o + 2] = q[2];
       v[o + 3] = q[3];
     }
-    if (track._translation case final tr?) {
+    if (j._translation case final tr?) {
       tr.vec3At(v, o + 4, t, hints, k + 1);
     } else if (additive) {
       v[o + 4] = 0;
@@ -503,6 +608,72 @@ class Clip {
     return (properties, movers);
   }
 
+  // alloc-cold: a clip's load
+  /// Puts the tracks of clip layer [a], a glTF animation, into [into] by
+  /// joint name. The layer's samplers share one pool, each joint's rotation
+  /// and then its translation in the order of the layer's joints, which is
+  /// the order of a clip's bound joints. [floats] gives an accessor's first
+  /// float in [buffer] and its float count.
+  static void _layerTracks(
+    Map a,
+    (int, int) Function(int accessor) floats,
+    ByteBuffer buffer,
+    List<String> joints,
+    Map<String, JointTrack> into,
+    String name,
+  ) {
+    final samplers = (a['samplers'] as List).cast<Map>();
+    // Each joint's input and output floats and its STEP flag, by node.
+    final t = <int, ((int, int), (int, int), bool)>{};
+    final r = <int, ((int, int), (int, int), bool)>{};
+    for (final c in (a['channels'] as List).cast<Map>()) {
+      final target = c['target'] as Map;
+      final s = samplers[c['sampler'] as int];
+      final interp = s['interpolation'] as String? ?? 'LINEAR';
+      if (interp != 'LINEAR' && interp != 'STEP') {
+        throw FormatException('$interp sampler', name);
+      }
+      final spec = (
+        floats(s['input'] as int),
+        floats(s['output'] as int),
+        interp == 'STEP',
+      );
+      switch (target['path']) {
+        case 'translation':
+          t[target['node'] as int] = spec;
+        case 'rotation':
+          r[target['node'] as int] = spec;
+      }
+    }
+    final nodes = {...t.keys, ...r.keys};
+    var size = 0;
+    for (final n in nodes) {
+      for (final spec in [r[n], t[n]]) {
+        if (spec != null) size += spec.$1.$2 + spec.$2.$2;
+      }
+    }
+    final pool = Float32List(size);
+    var at = 0;
+    int copy((int, int) range) {
+      final (from, count) = range;
+      pool.setAll(at, buffer.asFloat32List(from, count));
+      at += count;
+      return count;
+    }
+
+    _Sampler? place(((int, int), (int, int), bool)? spec, int width) {
+      if (spec == null) return null;
+      final t0 = at, n = copy(spec.$1), v0 = at;
+      copy(spec.$2);
+      return _Sampler(pool, t0, n, v0, width, spec.$3);
+    }
+
+    for (final n in nodes) {
+      final rot = place(r[n], 4);
+      into[joints[n]] = JointTrack._(place(t[n], 3), rot);
+    }
+  }
+
   factory Clip.parse(
     Uint8List glb, {
     required String name,
@@ -546,7 +717,8 @@ class Clip {
         : Uint8List(0);
     final views = (viewsJson as List? ?? const []).cast<Map>();
     final accessors = (accessorsJson as List? ?? const []).cast<Map>();
-    Float32List floats(int a) {
+    // Accessor [a]'s first float in the binary and its float count.
+    (int, int) floats(int a) {
       final acc = accessors[a];
       if (acc['componentType'] != 5126) {
         throw FormatException('accessor $a is not FLOAT', name);
@@ -559,10 +731,7 @@ class Clip {
       if (width == null) throw FormatException('accessor $a type', name);
       final off =
           (view['byteOffset'] as int? ?? 0) + (acc['byteOffset'] as int? ?? 0);
-      final n = (acc['count'] as int) * width;
-      return Float32List.fromList(
-        bin.buffer.asFloat32List(bin.offsetInBytes + off, n),
-      );
+      return (bin.offsetInBytes + off, (acc['count'] as int) * width);
     }
 
     final joints = <String>[];
@@ -583,32 +752,7 @@ class Clip {
       (ex['additive'] == true ? additiveBoneValues : boneValues).addAll(
         (ex['boneValues'] as List? ?? const []).cast(),
       );
-      final samplers = (a['samplers'] as List).cast<Map>();
-      final t = <int, _Sampler>{}, r = <int, _Sampler>{};
-      for (final c in (a['channels'] as List).cast<Map>()) {
-        final target = c['target'] as Map;
-        final s = samplers[c['sampler'] as int];
-        final interp = s['interpolation'] as String? ?? 'LINEAR';
-        if (interp != 'LINEAR' && interp != 'STEP') {
-          throw FormatException('$interp sampler', name);
-        }
-        final rot = target['path'] == 'rotation';
-        final sampler = _Sampler(
-          floats(s['input'] as int),
-          floats(s['output'] as int),
-          rot ? 4 : 3,
-          interp == 'STEP',
-        );
-        switch (target['path']) {
-          case 'translation':
-            t[target['node'] as int] = sampler;
-          case 'rotation':
-            r[target['node'] as int] = sampler;
-        }
-      }
-      for (final n in {...t.keys, ...r.keys}) {
-        into[joints[n]] = JointTrack._(t[n], r[n]);
-      }
+      _layerTracks(a, floats, bin.buffer, joints, into, name);
     }
     final ex = _ClipExtras();
     if (extrasAt >= 0) ex.read(scan, extrasAt);

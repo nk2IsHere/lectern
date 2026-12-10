@@ -109,21 +109,21 @@ Clip retargetClip(
     pose[joint] = JointTrack._(
       t == null
           ? null
-          : _Sampler(
+          : _Sampler.lists(
               t.times,
               carry(t.values, joint, source._index[joint]!, k),
               3,
               t.step,
             ),
-      r == null ? null : _Sampler(r.times, r.values, 4, r.step),
+      r == null ? null : _Sampler.lists(r.times, r.values, 4, r.step),
     );
   }
   for (final MapEntry(key: joint, value: track) in source.additive.entries) {
     if (!index.containsKey(joint)) continue;
     final t = track._translation, r = track._rotation;
     additive[joint] = JointTrack._(
-      t == null ? null : _Sampler(t.times, t.values, 3, t.step),
-      r == null ? null : _Sampler(r.times, r.values, 4, r.step),
+      t == null ? null : _Sampler.lists(t.times, t.values, 3, t.step),
+      r == null ? null : _Sampler.lists(r.times, r.values, 4, r.step),
     );
   }
   return Clip._(
