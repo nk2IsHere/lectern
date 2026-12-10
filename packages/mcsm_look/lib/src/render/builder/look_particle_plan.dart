@@ -49,7 +49,7 @@ extension _TtParticlePlan on LookPasses {
             spriteDraw(
               label: 'particles ${b.texture}',
               geometry: InlineGeometry(
-                _vertices(b),
+                _newVertices(b),
                 72,
                 meshVertexSprites,
                 b.count * 6,
@@ -96,6 +96,14 @@ extension _TtParticlePlan on LookPasses {
       mipLinear: linear && mips,
       address: [wrap('wrapU'), wrap('wrapV'), 'wrap'],
     );
+  }
+
+  /// [_vertices] of [b], marked rewritten: they are new bytes each frame,
+  /// which the plan writer then copies without hashing them.
+  Uint8List _newVertices(ParticleBucket b) {
+    final v = _vertices(b);
+    _slots.markRewritten(v);
+    return v;
   }
 
   /// [b]'s quads in the meshes' 72-byte layout (position, normal, two UV

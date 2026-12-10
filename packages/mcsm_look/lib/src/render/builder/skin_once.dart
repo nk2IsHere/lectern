@@ -53,6 +53,12 @@ final class _SkinOnce {
   /// The sources' view in the last dispatch. A view's bytes do not change
   /// once made, as the sources only grow into a new view.
   Uint8List? lastSources;
+
+  /// The last dispatch's places, each one's joint bytes and its joint and
+  /// mesh tables.
+  final lastPlaces = <_SkinPlace>[];
+  final lastBytes = <Uint8List>[];
+  Uint8List? lastJoints, lastMeshes;
 }
 
 /// A (JointInfo block, mesh)'s place in the output, its source and whether
@@ -367,6 +373,19 @@ extension _SkinOnceDraws on LookPasses {
     final b = _skins;
     final n = b.frame.length;
     if (n == 0) return null;
+    // The places of the last dispatch in the same order, each with the same
+    // joint bytes object, make the same tables. A block of a plan does not
+    // change once a plan holds it.
+    var same = n == b.lastPlaces.length && b.lastJoints != null;
+    for (var i = 0; same && i < n; i++) {
+      final p = b.frame[i];
+      same =
+          identical(p, b.lastPlaces[i]) &&
+          identical(_jointsOf(p.joints), b.lastBytes[i]);
+    }
+    if (same) return _skinDispatchKept();
+    b.lastPlaces.clear();
+    b.lastBytes.clear();
     var texels = 0;
     for (var i = 0; i < n; i++) {
       texels += _jointTexels(b.frame[i]);
@@ -382,6 +401,8 @@ extension _SkinOnceDraws on LookPasses {
       if (_jointRoles[p.joints]?.written == _slots.frame) moved = true;
       final (base, count, _) = p.source;
       final bytes = _jointsOf(p.joints);
+      b.lastPlaces.add(p);
+      b.lastBytes.add(bytes);
       final span = _jointTexels(p);
       jointTable.setRange(texel * 16, texel * 16 + bytes.length, bytes);
       if (span * 16 > bytes.length) {
@@ -401,8 +422,38 @@ extension _SkinOnceDraws on LookPasses {
     // A table with joints written this frame differs from the last one, and
     // the plan writer copies it without comparing.
     if (moved) _slots.markRewritten(jointView);
+    final meshView = b.meshes.view(n * 32);
+    b
+      ..lastJoints = jointView
+      ..lastMeshes = meshView;
+    return _skinDispatchOf(jointView, meshView, groups);
+  }
+
+  /// The dispatch over last frame's tables, marked steady.
+  DispatchPlan _skinDispatchKept() {
+    final b = _skins;
+    for (var i = 0; i < b.frame.length; i++) {
+      b.frame[i].inFrame = false;
+    }
+    b.frame.clear();
+    _context.buffer(_skinOut, b.outFloats * 4);
+    final groups = b.groups[b.groupTurn];
+    _slots
+      ..markSteady(b.lastJoints!)
+      ..markSteady(b.lastMeshes!)
+      ..markSteady(groups.bytes);
+    return _skinDispatchOf(b.lastJoints!, b.lastMeshes!, groups);
+  }
+
+  /// The dispatch over these tables, with the sources marked.
+  DispatchPlan _skinDispatchOf(
+    Uint8List jointView,
+    Uint8List meshView,
+    SkinGroups groups,
+  ) {
+    final b = _skins;
     final jointBytes = _context.role(b.jointsRole, jointView);
-    final meshBytes = _context.role(b.meshRole, b.meshes.view(n * 32));
+    final meshBytes = _context.role(b.meshRole, meshView);
     final groupBytes = _context.role(b.groupRole, groups.bytes);
     final group = groups.count, sources = b.vertices.view;
     if (identical(sources, b.lastSources)) {
