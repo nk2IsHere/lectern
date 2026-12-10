@@ -82,9 +82,13 @@ final class _KeptRows {
     final next = _spare.length == made.length
         ? (_spare..setAll(0, made))
         : Float32List.fromList(made);
+    rowsFill[next] = ++_fills;
     _spare = rows;
     return rows = next;
   }
+
+  /// The fills given so far, over all kept rows ([rowsFill]).
+  static int _fills = 0;
 }
 
 /// The frame source's scratch rows by joint count and its palette lists

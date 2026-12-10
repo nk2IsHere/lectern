@@ -60,12 +60,16 @@ extension _TtJoints on LookPasses {
     List<Matrix4>? inverseBinds,
   ) {
     final last = st.bytes;
+    final fill = rows == null ? null : rowsFill[rows];
     if (last != null &&
         identical(st.binds, inverseBinds) &&
         LookPasses._sameBits(st.world, a.world) &&
         (rows == null
             ? st.rows == null
-            : st.rows != null && LookPasses._sameBits(st.rows!, rows))) {
+            : st.rows != null &&
+                  ((fill != null && fill == st.rowsFill) ||
+                      LookPasses._sameBits(st.rows!, rows)))) {
+      st.rowsFill = fill;
       // Last frame's bytes, unless this frame wrote them.
       if (st.written != _slots.frame) _slots.markSteady(last);
       return;
@@ -116,6 +120,7 @@ extension _TtJoints on LookPasses {
         kept.setAll(0, rows);
       }
     }
+    st.rowsFill = fill;
     st.binds = inverseBinds;
     st.written = _slots.frame;
     st.version++;
@@ -271,6 +276,9 @@ final class _JointState {
   late final views = [for (final r in ring) r.buffer.asUint8List()];
   final world = Float32List(16);
   Float32List? rows;
+
+  /// The [rowsFill] of the rows that [rows] holds a copy of.
+  int? rowsFill;
   List<Matrix4>? binds;
   Uint8List? bytes;
   int turn = 0;

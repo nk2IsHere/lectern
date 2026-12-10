@@ -710,6 +710,11 @@ final class _CasterSkin {
   final List<Matrix4> bindOf, skins;
   final List<PaletteSphere> entries;
   late final List<Matrix4?> entrySkins;
+
+  /// The box of the posed rows of [rowsFill] ([rowsFill] of the frame
+  /// source), with [skins] as they made it.
+  (Vector3, Vector3)? box;
+  int? rowsFill;
 }
 
 final _casterSkins = <String, _CasterSkin>{};
@@ -769,7 +774,10 @@ List<Vector3>? _casterCorners(
     final c = _casterSkinFor(a.name, meshes, binds);
     final bones = c.bones;
     final posed = bones.isEmpty ? null : a.joints?.call(c.palette);
-    if (posed != null) {
+    final fill = posed == null ? null : rowsFill[posed];
+    if (posed != null && fill != null && fill == c.rowsFill) {
+      box = c.box;
+    } else if (posed != null) {
       final skins = c.skins, bindOf = c.bindOf;
       for (var k = 0; k < bones.length; k++) {
         // The posed rows over the identity's last row (setEntry's places),
@@ -786,7 +794,8 @@ List<Vector3>? _casterCorners(
         e[15] = 1;
         m.multiply(bindOf[k]);
       }
-      box = paletteBoxOf(c.entries, c.entrySkins);
+      box = c.box = paletteBoxOf(c.entries, c.entrySkins);
+      c.rowsFill = fill;
     }
   }
   if (box == null) {

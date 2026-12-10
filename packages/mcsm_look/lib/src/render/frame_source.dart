@@ -4,6 +4,12 @@ import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 
 import 'constant_block.dart';
 
+/// The fill of a rows list that [SceneAgent.bones] or [SceneAgent.joints]
+/// gave, when its source counts them: a number that the source sets each
+/// time it writes the list, unique over all lists. Two equal fills are the
+/// same rows.
+final rowsFill = Expando<int>('rows fill');
+
 /// One agent of the frame's scenes as S2's renderer reads it: its keys
 /// (render, material, light and post properties), world transform,
 /// visibility and the meshes it draws.
