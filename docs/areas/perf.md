@@ -183,8 +183,7 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   its unskinned form and its row ids in its builder slot (`_DrawOnce`, `DrawPlan.builderState`). Skin once's sources
   are marked rewritten in the frame that they grow into a new view and steady after, which the plan writer honours
   for any block of a plan. Skin once keeps last frame's joint, mesh and group tables, marked steady, while its places
-  come in the same order with the same joint bytes objects, and its mesh and group tables alone while the places and
-  their joint texels hold. Only the joint table is then written again. The frame source's kept joint rows carry a
+  come in the same order with the same joint bytes objects. The frame source's kept joint rows carry a
   fill number (`rowsFill`): a JointInfo block and a caster box made from the same fill need no comparison of the
   rows. A block keeps no copy of rows that have one. Such a
   box is last frame's. An agent's rows keep their frame while the world's poser reads a packed pose with last
@@ -613,7 +612,7 @@ Ep202's damaged town at 405 s (26.9), Ep205's tower office (26.9), the Town Fair
 cliffs and in Fred Town the UI isolate holds the frame (record p50 11.5 to 12.2 ms), the engine's own recording a
 third of its samples. The shares of the build isolate by perf samples are in `rtx-profile-shares.txt` there.
 
-The round after it (S1 skin once's mesh and group tables kept, S1 MaterialParams compared at the frame's end, the
+The round after it (S1 skin once's mesh and group tables kept, which is undone below, S1 MaterialParams compared at the frame's end, the
 replicas' attachment version, the particles' kept sines, the flames' kept materials, the meshes' flags, the face
 test's order, the skin once records in the draws' builder slot, the anchor keys and the four-float repack, measured
 with a face's draws kept too), headless on the M2 Pro (`route_plan --codec --native`, 1920 × 1080, two rounds back to
@@ -1220,9 +1219,15 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   callers. The sim's audio bridge reads four or five keys of every sound emitter by name each frame
   (`AudioBridge.update`, 7 to 11 % of S2's sim) and its pose delta looks up each agent's sent pose
   (`AgentWorld._posesTo`, 3 %). The UI isolate's particle draws are new each frame (`FrameRunner._drawWith`, 1.4 to
-  7.6 %), and its frame is bound by the engine's own recording (`libflutter` 30 % of its samples at the cliffs). S1
-  skin once's group and mesh tables are no longer hashed while their places hold; the S1 builder's agent draws are
-  48 % of its isolate (caster corners 8 %, joints 6 to 9 %).
+  7.6 %), and its frame is bound by the engine's own recording (`libflutter` 30 % of its samples at the cliffs). The
+  S1 builder's agent draws are 48 % of its isolate (caster corners 8 %, joints 6 to 9 %).
+- S1 skin once writes its mesh and group tables whole in every frame that its joint bytes change (40 KB a frame at
+  Ep104's chasm, 90 % of it last frame's bytes). Keeping them while the places and their joint texels hold changed
+  S1's pictures in Linux captures on the RTX (D1 in 9 of 24 frames, the faces). The runner serves a role block that
+  is the same bytes object as in its last run from its inline buffers by identity (`_frameInline`, then `_inline`),
+  and the skin ring's view of a slot is the same object each time the ring comes back to it, so the buffer holds the
+  bytes of an earlier turn. Keeping the tables needs a new bytes object for a rewritten table, or a runner that
+  takes the bytes of a role block again when they change under the same object.
 - S1's montage of Ep101 still records ~15 ms a frame on the RTX's UI isolate (frames over 20 ms: 34–44 of 168). Its
   ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
   Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
