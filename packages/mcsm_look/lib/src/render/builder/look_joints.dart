@@ -60,16 +60,19 @@ extension _TtJoints on LookPasses {
     List<Matrix4>? inverseBinds,
   ) {
     final last = st.bytes;
+    // Rows with a fill number are the same rows as long as the number is;
+    // rows without one are compared with their copy.
     final fill = rows == null ? null : rowsFill[rows];
     if (last != null &&
         identical(st.binds, inverseBinds) &&
         LookPasses._sameBits(st.world, a.world) &&
         (rows == null
-            ? st.rows == null
-            : st.rows != null &&
-                  ((fill != null && fill == st.rowsFill) ||
-                      LookPasses._sameBits(st.rows!, rows)))) {
-      st.rowsFill = fill;
+            ? !st.hadRows
+            : st.hadRows &&
+                  (fill != null
+                      ? fill == st.rowsFill
+                      : st.rowsFill == null &&
+                            LookPasses._sameBits(st.rows!, rows)))) {
       // Last frame's bytes, unless this frame wrote them.
       if (st.written != _slots.frame) _slots.markSteady(last);
       return;
@@ -109,9 +112,8 @@ extension _TtJoints on LookPasses {
         ..binds = inverseBinds;
     }
     st.world.setAll(0, a.world);
-    if (rows == null) {
-      st.rows = null;
-    } else {
+    st.hadRows = rows != null;
+    if (rows != null && fill == null) {
       final kept = st.rows;
       if (kept == null || kept.length != rows.length) {
         // alloc: once per agent palette and joint count
@@ -275,10 +277,12 @@ final class _JointState {
   final List<Float32List> ring;
   late final views = [for (final r in ring) r.buffer.asUint8List()];
   final world = Float32List(16);
-  Float32List? rows;
 
-  /// The [rowsFill] of the rows that [rows] holds a copy of.
+  /// Whether the bytes were made from rows. Rows with a [rowsFill] keep
+  /// their number, rows without one a copy in [rows].
+  bool hadRows = false;
   int? rowsFill;
+  Float32List? rows;
   List<Matrix4>? binds;
   Uint8List? bytes;
   int turn = 0;
