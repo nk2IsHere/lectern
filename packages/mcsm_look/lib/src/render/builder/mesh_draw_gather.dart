@@ -38,6 +38,14 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
         .._placedView = _copyOf(keys._placedView, viewWorld)
         .._placed += 1;
     }
+    final plain = identical(viewWorld, a.world);
+    final g = keys._gathers[shadow ? 1 : 0];
+    if (g.holds(a, keys, every, rig, union, plain)) {
+      out.addAll(g.draws);
+      if (g.warnings.isNotEmpty) f.context.warnings.addAll(g.warnings);
+      continue;
+    }
+    g.begin(a, keys, every, rig, union, plain);
     final meshes = a.meshes;
     for (var si = 0; si < meshes.length; si++) {
       final stem = meshes[si];
@@ -52,6 +60,7 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
         final b = batches[bi];
         if (b.warning case final w?) {
           f.context.warnings.add(w);
+          g.warnings.add(w);
           continue;
         }
         if (a.textures case final swaps?
@@ -90,14 +99,78 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
                 : placeSphere(d._viewSphere, mb.spheres[b.index], viewWorld)
             .._placedAt = keys._placed;
         }
-        d.viewWorld = identical(viewWorld, a.world)
-            ? viewWorld
-            : keys._placedView!;
+        d.viewWorld = plain ? viewWorld : keys._placedView!;
         out.add(d);
+        g.draws.add(d);
       }
     }
   }
   return out;
+}
+
+/// An agent's draws as the gather last made them and what they were made
+/// from. They are the agent's draws again, their fields as they were set,
+/// while the agent object, its keys, texture swaps, rig, mesh list and
+/// placement are the same objects and counts.
+final class _Gathered {
+  final draws = KeptList<MeshDraw>();
+  final warnings = KeptList<String>();
+  bool _valid = false, _every = false, _plain = false;
+  SceneAgent? _agent;
+  Object? _swaps, _rig, _union, _unionOf, _world, _view;
+  int _swapsVersion = -1, _placed = -1, _refreshes = -1;
+
+  bool holds(
+    SceneAgent a,
+    _AgentKeys keys,
+    bool every,
+    CinRig? rig,
+    List<double>? union,
+    bool plain,
+  ) {
+    if (!_valid ||
+        !identical(_agent, a) ||
+        _every != every ||
+        _plain != plain ||
+        _placed != keys._placed ||
+        _refreshes != keys._refreshes ||
+        !identical(_rig, rig) ||
+        !identical(_union, union) ||
+        !identical(_unionOf, keys._unionOf) ||
+        !identical(_world, a.world) ||
+        !identical(_view, keys._placedView)) {
+      return false;
+    }
+    final swaps = a.textures;
+    return identical(_swaps, swaps) &&
+        (swaps == null || swaps.version == _swapsVersion);
+  }
+
+  void begin(
+    SceneAgent a,
+    _AgentKeys keys,
+    bool every,
+    CinRig? rig,
+    List<double>? union,
+    bool plain,
+  ) {
+    draws.clear();
+    warnings.clear();
+    final swaps = a.textures;
+    _valid = true;
+    _agent = a;
+    _every = every;
+    _plain = plain;
+    _placed = keys._placed;
+    _refreshes = keys._refreshes;
+    _rig = rig;
+    _union = union;
+    _unionOf = keys._unionOf;
+    _world = a.world;
+    _view = keys._placedView;
+    _swaps = swaps;
+    _swapsVersion = swaps?.version ?? -1;
+  }
 }
 
 final _viewScratch = Float32List(16);

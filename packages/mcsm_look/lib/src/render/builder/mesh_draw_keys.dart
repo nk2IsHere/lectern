@@ -17,6 +17,12 @@ class _AgentKeys {
   List<String>? _unionOf;
   List<double>? _union;
 
+  /// The gather's draws of the agent as last made, of its default and its
+  /// shadow batches, and the count of refreshes they were made after.
+  // alloc: with the agent's keys
+  final _gathers = [_Gathered(), _Gathered()];
+  int _refreshes = 0;
+
   _AgentKeys(this._a);
 
   /// The agent as of the frame that last found these keys holding.
@@ -353,7 +359,8 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
     .._swapsOf = null
     .._frameState = null
     .._forceLinearDepth = null
-    .._hidden.clear();
+    .._hidden.clear()
+    .._refreshes += 1;
   return true;
 }
 
