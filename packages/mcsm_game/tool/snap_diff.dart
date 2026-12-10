@@ -390,6 +390,14 @@ const snapDiffIgnore = [
   'ChoreEngine._ended', 'ChoreEngine._indexOrders',
   'ChoreInst._loader', 'ChoreInst._sceneAgent', 'ChoreInst._knownMissing',
   'ChoreInst._ruleTest',
+  // The chore engine's lookups by agent and by clip resource, made again
+  // when the slice's agent epoch or snapshot reads change, and its key
+  // search hints, which give the same keys from any start.
+  'ChoreEngine._keySkeletonList', 'ChoreEngine._keySkeletonEpoch',
+  'ChoreEngine._keySkeletonReads', 'ChoreEngine._keySkeletonGen',
+  'ChoreAgentInst.lookups', 'ResourceBinding.sampleHints',
+  'ResourceBinding.sampleHintsFor', 'ResourceBinding.bound',
+  'ResourceBinding.boundClip', 'ResourceBinding.boundSkeleton',
   // A manifest entry's JSON is the slice's data, decoded lazily: a copied
   // scene's entries share sub-lists with the original's depending on which
   // was decoded first. Values the game holds from it are named by origin.
