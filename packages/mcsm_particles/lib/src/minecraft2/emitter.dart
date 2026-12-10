@@ -111,6 +111,8 @@ class Emitter {
   /// is dropped when Inherit Agent Rotation is off).
   void update(double dt, Matrix4 agentWorld) {
     final k = keys;
+    if (_stillIdle(k, agentWorld)) return;
+    _idleKeys = null;
     spawned.clear();
     teleport.setZero();
     // The emitter world: the agent's translation, its rotation when
@@ -178,6 +180,7 @@ class Emitter {
     _updateTurbulence(dtS);
     if (!_enabled) {
       _preRolled = false;
+      _noteIdle(k, agentWorld);
       return;
     }
     final max = maxCount;
@@ -245,6 +248,45 @@ class Emitter {
     if (automatic) _acc = math.min(_acc, max.toDouble());
     _spawnLoop(step, max);
     if (spawned.isNotEmpty) _prevWorld.setFrom(world);
+  }
+
+  /// The keys of the last [update] when it left the emitter idle: off,
+  /// with nothing alive or spawned, at rest, without turbulence or target.
+  /// Null otherwise.
+  EmitterKeys? _idleKeys;
+
+  /// The agent world of the last idle [update].
+  final _idleAgent = Matrix4.zero();
+
+  void _noteIdle(EmitterKeys k, Matrix4 agentWorld) {
+    if (live != 0 ||
+        k.turbForce != 0 ||
+        target != null ||
+        velocity.x != 0 ||
+        velocity.y != 0 ||
+        velocity.z != 0) {
+      return;
+    }
+    _idleKeys = k;
+    _idleAgent.setFrom(agentWorld);
+  }
+
+  /// Whether an [update] under [k] and [agentWorld] would leave every value
+  /// as the last idle update left it. The world and its velocity come out
+  /// the same, nothing spawns and the asked state does not change.
+  bool _stillIdle(EmitterKeys k, Matrix4 agentWorld) {
+    if (!identical(_idleKeys, k) ||
+        live != 0 ||
+        target != null ||
+        requestedEnabled != _requested) {
+      return false;
+    }
+    final a = agentWorld.storage, b = _idleAgent.storage;
+    for (var i = 0; i < 16; i++) {
+      final x = a[i], y = b[i];
+      if (x != y || x.isNegative != y.isNegative) return false;
+    }
+    return true;
   }
 
   /// MaxCount: round(Max · count scale · Max Particles Scale) ·
