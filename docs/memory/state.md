@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-12-09)
+# State (2026-12-10)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -12,38 +12,36 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - The whole game plays: S1's eight episodes and S2's five, each from a new game to the main menu, each compared with its exe scene by scene ([episodes](../areas/episodes.md), [s2](../areas/s2.md)). The game's UI is Flutter in S2's look through `mods/ui/`; HDR output is `mods/hdr/`.
 - Production grade is reached. The player is Lectern, with a setup in the player, release bundles for macOS, Windows and Linux, an updater, and game folder migrations ([goals](goals.md)). Every release since 0.2.0 is built by `release.yml` for macOS, Linux and Windows on x64 and arm64; 0.2.0 and newer find the next release themselves.
-- The latest release is **0.4.0** (tag at main 11587e0e8, published 2026-12-09, game folder format 6):
-  - Game content from data: `mods/base/` (seasons, builds, slices, variants, starts, estimates, settings rows) and the UI mod's `menu.yml`, merged over mods; the `game_names` lint refuses season and episode literals in code.
-  - Variant layers: an episode is a base (`ep101`, not playable) and a layer per option (`ep101_male`, `ep101_female`), about 55 % of the space; format 6's split migrates without installs.
-  - Stages that use idle tasks from minute one, crash-safe staging.
-  - The renderer leak on every return to the menu, the bounded run records.
-  - Mouse Sensitivity, in the menu and in play.
-  - Wayland pointer lock.
-  - S1's episode art at 3840 by 2160.
-  - The episode card click while an episode converts.
-  - The Windows file replace and process tree.
-- 0.3.0 (2026-12-08, format 4): KTX2 only, overlay fingerprints and Import Episodes, the menu before the first episode, play as soon as a first episode is ready. Folders converted before 0.2.5 stay unbalanced (the owner, 2026-12-08).
+- The latest release is **0.4.3** (tag 5df2c2af4, published 2026-12-10, game folder format 6):
+  - Engine prismarine9: static vertex, index and uniform data in GPU-only memory, uploaded through staging copies. Without Resizable BAR the host-visible heap is 256 MB, and S2's scenes overflowed it into system memory (Ep104's chasm about 20 fps before, 65 after, on an RTX 4060).
+  - The overnight speed rounds on the slowest scenes, and the render scale that changed the world in place.
+- 0.4.2 (2026-12-10): prismarine8, where Linux follows the monitor's refresh rate; crafting previews, choice rows and water. 0.4.1 (2026-12-09): the pacer after the pause menu, S1's draw batching.
+- 0.4.0 (2026-12-09, format 6): game content from data (`mods/base/`, the `game_names` lint), variant layers (`ep101` base with `ep101_male` and `ep101_female`), stages from minute one, the renderer leak on every return to the menu.
 
 ## Live data
 
 - `main` is pushed to origin (github.com/nk2IsHere/lectern, public) after every gate.
 - The game folder `$MCSM_DATA/converted/game/` holds every episode of both seasons, each split into its base and its male and female layers, packed into `<overlay>.zip` and `cooked.zip`, at **format 6** (migrated once on 2026-12-09, about 16 GB).
 - D1 reference: `$MCSM_DATA/reference/d1/5b29b26c/`.
-- Regression corpus: baseline 46a98b3b (2026-12-01). The check of main 888294d9 on 2026-12-09 gave 32 of 32 runs the same. The workstation's corpus folder was synced from the format-6 Mac folder; its runs note slices changed since the baseline, so a rebaseline is due. The workstation's `shared/game` is still at format 2.
-- Engine release: prismarine7 (`engine-deb287481e3c-prismarine7`, [engine](../areas/engine.md)). The prismarine pin is 8a89c1c.
-- CI: `.github/workflows/release.yml` (bundles for all five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml` on every push to `main`. `release.json` is signed outside CI (`private/release/release-json.sh --fetch --upload`) from the main checkout at the tag. A tag's message is the notes, tagged with `--cleanup=verbatim` ([player](../areas/player.md) "Making a release"); the notes are in `$MCSM_DATA/release/<version>-notes.md`. The Mac gate does not run the Linux `test` job: check `gh run list` after a landing.
+- Regression corpus: baseline 46a98b3b (2026-12-01). The checks of 888294d9 (0.4.0) and 66caba2b (0.4.3) gave 32 of 32 runs the same. The runs note slices changed since the baseline, so a rebaseline is due. The workstation's `shared/game` is still at format 2.
+- Engine release: prismarine9 (`engine-deb287481e3c-prismarine9`, [engine](../areas/engine.md)). The prismarine pin is 7072492.
+- CI: `.github/workflows/release.yml` (bundles for all five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml` on every push to `main`. `release.json` is signed outside CI (`private/release/release-json.sh --repo=<worktree> --fetch --upload`) from a worktree detached at the tag, never from a checkout past it. A draft's download links answer 404, so check its assets through the API before publishing. A tag's message is the notes, tagged with `--cleanup=verbatim` ([player](../areas/player.md) "Making a release"); the notes are in `$MCSM_DATA/release/<version>-notes.md`. The Mac gate does not run the Linux `test` job: check `gh run list` after a landing.
 
 ## In flight
 
-- Nothing.
+The owner's order for speed (2026-12-10): no more rounds of profiling and fixing; the structure changes, each spec first ([perf](../areas/perf.md)).
+
+- Integer ids: our own dense indices for names in the sim, the builder and the runner; Telltale's symbols and CRCs only at the edges; the order of anything that changes results kept. Spec `docs/superpowers/specs/2026-12-10-integer-ids-design.md`.
+- The UI thread's recording cost, and what the engine needs for retained rendering (recorded command buffers submitted again, only changed bindings updated) and then GPU-driven drawing.
 
 ## Next (in order)
 
-- The owner tries 0.4.0 on Windows: memory stays flat through menu and episode cycles, an S2 conversion, Pause and Stop in the setup, the selection at a display scale of 125 %. Not checked anywhere: a real gamepad on the in-play rows, the in-play rows on the Mac and Windows.
+- Retained rendering, then GPU-driven drawing, after integer ids.
+- The owner tries prismarine9 on Windows, AMD, Intel and arm64 hardware; only the Mac and the RTX 4060 on Linux are checked.
 - The process memory that still grows about 0.4 GB per menu and episode cycle outside the Dart heap ([perf](../areas/perf.md) open items).
+- Ep201's snapshots do not round-trip byte for byte on main (300 frames after a read still match).
 - `cookSeason` crashes on an episode folder without a manifest, which a failed `mergeEpisode` can leave ([pipeline](../areas/pipeline.md) open items).
 - Rebaseline the corpus on the format-6 folder; migrate the workstation's `shared/game`.
-- The synchronous reads of game files in the asset paths, an audit after the shader work ([perf](../areas/perf.md) open items).
 
 ## Open for the owner
 
