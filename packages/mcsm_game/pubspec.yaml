@@ -14,22 +14,22 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   prismarine_math:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   prismarine_kept:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_kept
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   prismarine_frame:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   mcsm_chore:
     path: ../mcsm_chore
   mcsm_enlighten:
@@ -40,7 +40,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   mcsm_lua:
     path: ../mcsm_lua
   mcsm_look:
@@ -55,17 +55,17 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_replay
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   prismarine_ui:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   vector_math: ^2.1.4
 dev_dependencies:
   # The build-time mods that the tools register (tool/src/build_mods.dart).
@@ -77,6 +77,6 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
+      ref: bc3954f5a5afabf4c69dc772e70e09963b1b508c
   lints: ^6.1.0
   test: ^1.33.0
