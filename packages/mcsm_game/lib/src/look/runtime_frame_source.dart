@@ -96,10 +96,10 @@ class RuntimeFrameSource
     final out = <ParticleBucket>[];
     final scene = this.scene?.toLowerCase();
     for (final e in p.emitters) {
-      if (!p.shown(e)) continue;
       // An episode's emitter draws in its own scene's frame only.
-      final own = e.entry.scene?.toLowerCase();
+      final own = e.sceneLower;
       if (scene != null && own != null && own != scene) continue;
+      if (!p.shown(e)) continue;
       final q = e.emitter.fill(camera, _quads);
       if (q.count == 0) continue;
       final params = e.emitter.params;

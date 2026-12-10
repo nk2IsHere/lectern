@@ -152,7 +152,8 @@ void main() {
     final p = e.particles.first;
     final y0 = p.position.y;
     _run(e, 0.2);
-    expect(p.position.y, y0);
+    // The particles are copies: the first one read again.
+    expect(e.particles.first.position.y, y0);
     // Spawned 5 cm below the emitter (local −Z is world down) plus the
     // AddParticles vel·age0 term (≤ one frame at 1 m/s).
     expect(y0, inInclusiveRange(18 - 0.05, 18 - 0.05 + 1 / 60 + 1e-6));
@@ -169,7 +170,9 @@ void main() {
     final size = p.maxSize;
     _run(e, 0.05, dt: 1 / 600);
     final expected = v0 * math.exp(0.1 * 0.05 / size);
-    expect(p.velocity.length, closeTo(expected, expected * 1e-3));
+    final q = e.particles.first;
+    expect(q.maxSize, size);
+    expect(q.velocity.length, closeTo(expected, expected * 1e-3));
   });
 
   test('a disabled emitter stops spawning; its particles live on', () {

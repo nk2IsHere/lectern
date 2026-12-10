@@ -245,6 +245,9 @@ class RuntimeEmitter {
   final ParticleValues values;
   final ParticleEmitter emitter;
 
+  /// The entry's scene lower-cased.
+  late final String? sceneLower = entry.scene?.toLowerCase();
+
   // The agent relative to its attachment parent's root last frame; null
   // unless attached to a bone.
   Matrix4? _relative;

@@ -9,6 +9,8 @@ import '../merge_sort.dart';
 import 'params.dart';
 import 'rng.dart';
 
+part 'particle_store.dart';
+
 /// One live particle of a bucket (`ParticleBucketImpl` vertex state).
 class Particle {
   Particle({
@@ -105,7 +107,16 @@ class ParticleEmitter {
   final SpriteDef? sprite;
   final ParticleRng _rng;
 
-  final particles = <Particle>[];
+  final _store = _ParticleStore();
+
+  /// The live particles.
+  int get particleCount => _store.length;
+
+  // alloc-cold: tests and diagnostics
+  /// A copy of each live particle.
+  List<Particle> get particles => [
+    for (var i = 0; i < _store.length; i++) _store.at(i),
+  ];
 
   /// Particles spawned so far.
   int spawned = 0;
@@ -142,9 +153,10 @@ class ParticleEmitter {
     // burst (Spawn Burst Duration 0) first shows two frames after its spawn,
     // for an untraced reason (see formats/telltale/visual/particles.md,
     // "Spawn frame: when a new particle is first drawn").
-    for (final q in particles) {
-      q.fresh = false;
-      if (q.hold > 0) q.hold--;
+    final st = _store, hold = st.hold;
+    for (var i = 0; i < st.length; i++) {
+      st.fresh[i] = 0;
+      if (hold[i] > 0) hold[i]--;
     }
     _world = world.clone();
     final pos = world.getTranslation();
@@ -259,7 +271,7 @@ class ParticleEmitter {
     position.add(velocity * age0 + g * (0.5 * age0 * age0 * p.speedWeight));
     velocity.add(g * age0);
     rotation += rotationSpeed * age0;
-    particles.add(
+    _store.add(
       Particle(
         position: position,
         velocity: velocity,
@@ -410,37 +422,52 @@ class ParticleEmitter {
     // is a float32 vector of v·k, then added): the same values without three
     // vectors per particle per frame. The acceleration step is the
     // same vector for every particle.
-    final step = _step, acc = _accStep..setFrom(p.acceleration);
+    final step = _step.storage, acc = _accStep..setFrom(p.acceleration);
     acc.scale(s);
+    final a = acc.storage, tp = _teleport.storage;
+    final st = _store;
+    final age = st.age, life = st.life;
+    final pos = st.position, vel = st.velocity;
     // Every live particle, this frame's new ones too: the bucket simulation
     // runs after the emitter update and before the fill, so a particle is
     // drawn one step older than AddParticles left it
     // [ORACLE ep105 SkylandTownDestroyed amb_timerSurviveFirstBlaze_1].
-    for (var i = 0; i < particles.length;) {
-      final q = particles[i];
-      q.age += s * p.lifeUpdate;
-      if (_kill) q.age = q.life;
-      if (q.age >= q.life) {
-        // Swap with the last.
-        particles[i] = particles.last;
-        particles.removeLast();
+    for (var i = 0; i < st.length;) {
+      age[i] += s * p.lifeUpdate;
+      if (_kill) age[i] = life[i];
+      if (age[i] >= life[i]) {
+        st.removeSwap(i);
         continue;
       }
-      if (!p.localSpace) q.position.add(_teleport);
-      q.position.add(
-        step
-          ..setFrom(q.velocity)
-          ..scale(s * p.speedWeight),
-      );
-      q.velocity.add(acc);
-      if (dragK != 0 && q.maxSize > 0) {
-        q.velocity.add(
-          step
-            ..setFrom(q.velocity)
-            ..scale(-(dragK / q.maxSize) * s),
-        );
+      final o = i * 3;
+      if (!p.localSpace) {
+        pos[o] = pos[o] + tp[0];
+        pos[o + 1] = pos[o + 1] + tp[1];
+        pos[o + 2] = pos[o + 2] + tp[2];
       }
-      q.rotation += q.rotationSpeed * s;
+      // Vector3's setFrom, scale and add: each product rounds to a float32
+      // in the scratch before the sum.
+      final k = s * p.speedWeight;
+      step[0] = vel[o] * k;
+      step[1] = vel[o + 1] * k;
+      step[2] = vel[o + 2] * k;
+      pos[o] = pos[o] + step[0];
+      pos[o + 1] = pos[o + 1] + step[1];
+      pos[o + 2] = pos[o + 2] + step[2];
+      vel[o] = vel[o] + a[0];
+      vel[o + 1] = vel[o + 1] + a[1];
+      vel[o + 2] = vel[o + 2] + a[2];
+      final maxSize = st.maxSize[i];
+      if (dragK != 0 && maxSize > 0) {
+        final d = -(dragK / maxSize) * s;
+        step[0] = vel[o] * d;
+        step[1] = vel[o + 1] * d;
+        step[2] = vel[o + 2] * d;
+        vel[o] = vel[o] + step[0];
+        vel[o + 1] = vel[o + 1] + step[1];
+        vel[o + 2] = vel[o + 2] + step[2];
+      }
+      st.rotation[i] += st.rotationSpeed[i] * s;
       i++;
     }
     _teleport.setZero();
@@ -470,8 +497,13 @@ class ParticleEmitter {
   /// The instance colour as the fill stores it: × 0.5 into a UBYTE4N
   /// (truncated), doubled back by the vertex shader
   /// [ORACLE ep104 cs_jesseKillsWitherStorm_1].
-  static double _byte(double v) =>
-      (v * 0.5).clamp(0.0, 1.0) * 255 ~/ 1 / 255 * 2;
+  /// The clamp keeps num.clamp's order: NaN and above 1 give 1, below 0 or
+  /// -0.0 give 0.
+  static double _byte(double v) {
+    final h = v * 0.5;
+    final c = h < 0 ? 0.0 : (h > 1 || h.isNaN ? 1.0 : h);
+    return (c * 255).truncate() / 255 * 2;
+  }
 
   /// A world box (Telltale frame: min x, y, z, max x, y, z) that holds every
   /// vertex [fill] can make now, or null when there is no particle. Cheap
@@ -481,7 +513,8 @@ class ParticleEmitter {
   /// streak's stretch), with a margin. A camera whose view misses it gets
   /// no pixel from the fill (perf: [fill] can be skipped).
   Float64List? bounds() {
-    if (particles.isEmpty) return null;
+    final st = _store;
+    if (st.length == 0) return null;
     final p = params;
     final rows = curves?.animations ?? const <CurveAnimation>[];
     var x0 = double.infinity, y0 = double.infinity, z0 = double.infinity;
@@ -489,18 +522,27 @@ class ParticleEmitter {
         y1 = double.negativeInfinity,
         z1 = double.negativeInfinity;
     var size = 0.0, speed = 0.0;
-    for (final q in particles) {
-      if (q.hold > 0) continue;
-      final v = q.position;
-      if (v.x < x0) x0 = v.x;
-      if (v.y < y0) y0 = v.y;
-      if (v.z < z0) z0 = v.z;
-      if (v.x > x1) x1 = v.x;
-      if (v.y > y1) y1 = v.y;
-      if (v.z > z1) z1 = v.z;
-      final sz = math.max(q.size.x.abs(), q.size.y.abs());
+    final v = _boundsCorner;
+    for (var i = 0; i < st.length; i++) {
+      if (st.hold[i] > 0) continue;
+      final x = st.position[i * 3],
+          y = st.position[i * 3 + 1],
+          z = st.position[i * 3 + 2];
+      if (x < x0) x0 = x;
+      if (y < y0) y0 = y;
+      if (z < z0) z0 = z;
+      if (x > x1) x1 = x;
+      if (y > y1) y1 = y;
+      if (z > z1) z1 = z;
+      final sz = math.max(st.size[i * 2].abs(), st.size[i * 2 + 1].abs());
       if (sz > size) size = sz;
-      final l = q.velocity.length;
+      final l =
+          (v..setValues(
+                st.velocity[i * 3],
+                st.velocity[i * 3 + 1],
+                st.velocity[i * 3 + 2],
+              ))
+              .length;
       if (l > speed) speed = l;
     }
     // The curves' position offsets (channels 0-2) and 2x2 (channels 4-7).
@@ -608,14 +650,15 @@ class ParticleEmitter {
     final depths = _depths..clear();
     final order = _order..clear();
     final curveRows = curves?.animations ?? const <CurveAnimation>[];
-    for (var i = 0; i < particles.length; i++) {
-      final q = particles[i];
-      if (q.hold > 0) continue;
+    final st = _store, sp = st.position;
+    for (var i = 0; i < st.length; i++) {
+      if (st.hold[i] > 0) continue;
       if (wp.length == order.length) wp.add(Vector3.zero());
-      final pos = wp[order.length]..setFrom(q.position);
+      final pos = wp[order.length]
+        ..setValues(sp[i * 3], sp[i * 3 + 1], sp[i * 3 + 2]);
       if (curveRows.isNotEmpty) {
-        curveRows[q.animation.clamp(0, curveRows.length - 1)].sample(
-          q.age / q.life,
+        curveRows[st.animation[i].clamp(0, curveRows.length - 1)].sample(
+          st.age[i] / st.life[i],
           _sample,
         );
         pos.add(_t..setValues(_sample[0], _sample[1], _sample[2]));
@@ -638,8 +681,8 @@ class ParticleEmitter {
       depths.add(d);
       keys.add(switch (p.sort) {
         ParticleSort.byDistance => d,
-        ParticleSort.youngestFirst => -q.age,
-        ParticleSort.oldestFirst => q.age,
+        ParticleSort.youngestFirst => -st.age[i],
+        ParticleSort.oldestFirst => st.age[i],
         ParticleSort.none => 0,
       });
     }
@@ -661,7 +704,7 @@ class ParticleEmitter {
     final rotWorld = _world.getRotation();
     final positions = out.positions, uvs = out.uvs, colors = out.colors;
     for (var k = 0; k < idx.length; k++) {
-      final q = particles[order[idx[k]]];
+      final q = order[idx[k]];
       final pos = wp[idx[k]];
       final d = depths[idx[k]];
       if (curveRows.isNotEmpty) {
@@ -690,21 +733,23 @@ class ParticleEmitter {
               0.0,
               1.0,
             );
-      final r = _byte(q.color.x * p.tint.x) * _sample[8];
-      final g = _byte(q.color.y * p.tint.y) * _sample[9];
-      final b = _byte(q.color.z * p.tint.z) * _sample[10];
+      final cl = st.color;
+      final r = _byte(cl[q * 4] * p.tint.x) * _sample[8];
+      final g = _byte(cl[q * 4 + 1] * p.tint.y) * _sample[9];
+      final b = _byte(cl[q * 4 + 2] * p.tint.z) * _sample[10];
       final a =
-          _byte(q.color.w * p.tint.w * p.globalAlpha * fadeNear * fadeFar) *
+          _byte(cl[q * 4 + 3] * p.tint.w * p.globalAlpha * fadeNear * fadeFar) *
           _sample[11];
       // Frame: x = fmod(rate·age, count) below count − 0.01.
-      var x = q.frameCount <= 0 ? 0.0 : (q.frameRate * q.age) % q.frameCount;
-      if (x > q.frameCount - 0.01) x = q.frameCount - 0.01;
-      final f = q.frameStart + x.floor();
+      final age = st.age[q], frameCount = st.frameCount[q];
+      var x = frameCount <= 0 ? 0.0 : (st.frameRate[q] * age) % frameCount;
+      if (x > frameCount - 0.01) x = frameCount - 0.01;
+      final f = st.frameStart[q] + x.floor();
       final col = f % nx, row = (f ~/ nx) % math.max(ny, 1);
       // Axes: angle = geometry rotation (+ the particle's for sprites).
-      final angle = p.geometryRotation + (streak ? 0 : q.rotation);
+      final angle = p.geometryRotation + (streak ? 0 : st.rotation[q]);
       final c = libm.cos(angle), s = libm.sin(angle);
-      final sx = q.size.x, sy = q.size.y;
+      final sx = st.size[q * 2], sy = st.size[q * 2 + 1];
       final double v11, v12, v13, v14;
       if (streak) {
         v11 = c * sx;
@@ -720,7 +765,12 @@ class ParticleEmitter {
       Vector3 axisX, axisY;
       var stretch = 1.0;
       if (streak) {
-        final vel = _vel..setFrom(q.velocity);
+        final vel = _vel
+          ..setValues(
+            st.velocity[q * 3],
+            st.velocity[q * 3 + 1],
+            st.velocity[q * 3 + 2],
+          );
         if (p.localSpace) rotWorld.transform(vel);
         final dir = vel.length2 > 0
             ? (_dir
@@ -792,8 +842,8 @@ class ParticleEmitter {
           ..[at * 4 + 2] = b
           ..[at * 4 + 3] = a;
       }
-      out.ages.add(q.age);
-      out.lives.add(q.life);
+      out.ages.add(age);
+      out.lives.add(st.life[q]);
       out.frames.add(f);
     }
     return out;
