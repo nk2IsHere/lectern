@@ -151,6 +151,11 @@ class MeshDraw {
   /// [viewSphere] were placed at.
   int _placedAt = -1;
 
+  /// The standard and library blocks this draw gave its roles in the
+  /// frame caches of generation [_standardRoleGen] and [_libraryRoleGen].
+  int _standardRoleGen = 0, _libraryRoleGen = 0;
+  Uint8List? _standardRole, _libraryRole;
+
   MeshBatch get batch => mesh.batches[batchIndex];
   MaterialSlot get slot => material.slots[0]!;
 
@@ -529,6 +534,9 @@ class _FrameCaches {
   BuildFrame? owner;
   int frame = -1;
 
+  /// A number of these caches' frame that no other frame of any caches has.
+  int gen = ++_cacheGens;
+
   final objects = KeptMap<String, Uint8List>();
 
   /// The agents whose BufferObject was made anew this frame over one they
@@ -574,6 +582,7 @@ class _FrameCaches {
       (_cinRows[rig] ??= KeptMap<List<double>, Uint8List>.identity())..clear();
 
   void reset() {
+    gen = ++_cacheGens;
     objects.clear();
     moved.clear();
     objectRoles.clear();
@@ -596,6 +605,8 @@ final class _LightRoles {
   final roles = <String, FrameRole>{};
   final blocks = <String, Uint8List>{};
 }
+
+int _cacheGens = 0;
 
 _FrameCaches _cachesOf(BuildFrame f) =>
     (f.meshCaches ??= _keptCaches(f)) as _FrameCaches;

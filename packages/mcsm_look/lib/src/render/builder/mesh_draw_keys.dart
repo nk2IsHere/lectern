@@ -243,6 +243,12 @@ class _AgentKeys {
   /// BufferInstance per mesh stem.
   final instances = <String, Uint8List>{};
 
+  /// The BufferObject and BufferLightCin blocks the agent's draws gave
+  /// their roles in the frame caches of generation [_objectRoleGen] and
+  /// [_cinRoleGen].
+  int _objectRoleGen = 0, _cinRoleGen = 0;
+  Uint8List? _objectRole, _cinRole;
+
   /// The agent's rows by pass slot (agentRows).
   final _rows = <String, _AgentRows?>{};
 

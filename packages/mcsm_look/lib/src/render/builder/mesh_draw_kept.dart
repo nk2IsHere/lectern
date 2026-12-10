@@ -128,22 +128,30 @@ bool _sameRotations(List<List<double>?> a, List<List<double>?> b) {
 }
 
 /// [_cinBlock] by role (`BufferLightCin <agent>`), for the kept draws.
-Uint8List _cinRoleOf(BuildFrame f, MeshDraw d) =>
-    _cachesOf(f).cinRoles[d.agent.name] ??= f.context.role(
-      _cinRoles[d.agent.name] ??= FrameRole('BufferLightCin ${d.agent.name}'),
-      _cinBlock(f, d),
-    );
+Uint8List _cinRoleOf(BuildFrame f, MeshDraw d) {
+  final c = _cachesOf(f), k = d._agent;
+  if (k._cinRoleGen == c.gen) return k._cinRole!;
+  k._cinRoleGen = c.gen;
+  return k._cinRole = c.cinRoles[d.agent.name] ??= f.context.role(
+    _cinRoles[d.agent.name] ??= FrameRole('BufferLightCin ${d.agent.name}'),
+    _cinBlock(f, d),
+  );
+}
 
 final _cinRoles = <String, FrameRole>{};
 
 /// BufferObject of [d]'s agent by role (`BufferObject <agent>`), for the
 /// kept draws of an agent that moves: its draws stay the same objects while
 /// their block changes each frame.
-Uint8List _objectRoleOf(BuildFrame f, MeshDraw d) =>
-    _cachesOf(f).objectRoles[d.agent.name] ??= f.context.role(
-      _objectRoles[d.agent.name] ??= FrameRole('BufferObject ${d.agent.name}'),
-      drawObjectBlock(f, d),
-    );
+Uint8List _objectRoleOf(BuildFrame f, MeshDraw d) {
+  final c = _cachesOf(f), k = d._agent;
+  if (k._objectRoleGen == c.gen) return k._objectRole!;
+  k._objectRoleGen = c.gen;
+  return k._objectRole = c.objectRoles[d.agent.name] ??= f.context.role(
+    _objectRoles[d.agent.name] ??= FrameRole('BufferObject ${d.agent.name}'),
+    drawObjectBlock(f, d),
+  );
+}
 
 final _objectRoles = <String, FrameRole>{};
 

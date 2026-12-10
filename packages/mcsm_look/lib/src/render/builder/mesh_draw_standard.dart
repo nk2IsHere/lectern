@@ -272,6 +272,13 @@ Uint8List _newLibraryBlock(BuildFrame f, _AgentKeys k, MeshDraw d) {
 /// [drawLibraryBlock] by role (`BufferMaterialLibrary <agent> <material>`),
 /// for the kept draws of a material whose values animate.
 Uint8List _libraryRoleOf(BuildFrame f, MeshDraw d) {
+  final gen = _cachesOf(f).gen;
+  if (d._libraryRoleGen == gen) return d._libraryRole!;
+  d._libraryRoleGen = gen;
+  return d._libraryRole = _newLibraryRole(f, d);
+}
+
+Uint8List _newLibraryRole(BuildFrame f, MeshDraw d) {
   // alloc: a role once per material and agent
   final role = (_libraryRoles[d.material] ??= {})[d.agent.name] ??= FrameRole(
     // alloc: the role's name once per material and agent
@@ -395,6 +402,13 @@ List<Float32List?>? _moved(LookMaterial look, Object? Function(String) read) {
 /// [drawStandard] by role (`BufferMaterialStandard <agent> <material>`), for
 /// the kept draws of a material whose values animate.
 Uint8List _standardRoleOf(BuildFrame f, MeshDraw d) {
+  final gen = _cachesOf(f).gen;
+  if (d._standardRoleGen == gen) return d._standardRole!;
+  d._standardRoleGen = gen;
+  return d._standardRole = _newStandardRole(f, d);
+}
+
+Uint8List _newStandardRole(BuildFrame f, MeshDraw d) {
   // alloc: a role once per material and agent
   final role = (_standardRoles[d.material] ??= {})[d.agent.name] ??= FrameRole(
     // alloc: the role's name once per material and agent
