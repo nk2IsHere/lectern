@@ -393,6 +393,13 @@ class JointOps extends MixOps<JointValue> {
   /// joint).
   static void slerpScales(double rw, double w) {
     final k = slerpScale;
+    // At w = 1 both branches give exactly 0 and 1. The second branch sees a
+    // θ in (0, π/2], where sin(0·θ)/sin θ is +0 and sin θ/sin θ is 1.
+    if (w == 1.0) {
+      k[0] = 0.0;
+      k[1] = 1.0;
+      return;
+    }
     if (!(1 - rw > 1e-6)) {
       k[0] = 1 - w;
       k[1] = w;
