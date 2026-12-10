@@ -132,7 +132,7 @@ class FrameExtractor {
     for (final named in game.scenes.liveAgentsByName) {
       for (var i = 0; i < named.length; i++) {
         final a = named[i];
-        w.visitValues(a.name, a.localTransform);
+        a.anchorKey = w.visitKey(a.anchorKey, a.name, a.localTransform);
       }
     }
   }

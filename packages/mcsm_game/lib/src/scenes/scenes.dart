@@ -3,7 +3,7 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle;
+import 'package:mcsm_runtime/mcsm_runtime.dart' show AnchorKey, ChoreHandle;
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 

@@ -88,6 +88,10 @@ class GameAgent {
   /// session's generation is [godAt].
   int godKind = 0, godAt = -1;
 
+  /// The key of the agent's anchor that the extractor's anchor visit gave
+  /// it ([AnchorWriter.visitKey]).
+  AnchorKey? anchorKey;
+
   /// [selectableBox]'s last answer: the props set, its deep version then,
   /// and the box.
   Object? selectableSet;
