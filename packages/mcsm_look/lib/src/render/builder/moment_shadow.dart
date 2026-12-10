@@ -64,6 +64,7 @@ final class KeptMomentShadow {
         resolution: side,
       ),
     );
+    f.context.slots?.markRewritten(block.bytes);
     return _bytes = block.bytes;
   }
 

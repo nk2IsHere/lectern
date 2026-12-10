@@ -118,6 +118,11 @@ class PostDraws {
     if (context.slots case final slots?) {
       final ring = (_cameraRings[frame.source] ??= {})[key] ??= BlockRing();
       if (ring.give(b.bytes, slots.frame, overwrite: false) case final bytes?) {
+        if (ring.turned == slots.frame) {
+          slots.markRewritten(bytes);
+        } else {
+          slots.markSteady(bytes);
+        }
         return bytes;
       }
     }

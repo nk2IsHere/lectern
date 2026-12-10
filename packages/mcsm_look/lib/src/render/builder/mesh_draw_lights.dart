@@ -18,8 +18,9 @@ Map<String, Uint8List> _newLightBlocks(BuildFrame f, int group, int variant) {
   // blocks and a map per group a frame, each view's).
   final kept = (_keptLights[f.source] ??= {})[group * 8 + variant] ??=
       _KeptLights();
-  final env = kept.env = _keptCopy(
-    kept.env,
+  final slots = f.context.slots;
+  final env = kept.env.give(
+    slots,
     lightEnvBuffer(
       m[6]!,
       f.lights,
@@ -30,8 +31,8 @@ Map<String, Uint8List> _newLightBlocks(BuildFrame f, int group, int variant) {
       scratch: true,
     ),
   );
-  final ambient = kept.ambient = _keptCopy(
-    kept.ambient,
+  final ambient = kept.ambient.give(
+    slots,
     lightAmbientBuffer(m[19]!, f.lights, group, scratch: true),
   );
   // Made once a frame (it reads no group or variant), and last
@@ -53,7 +54,7 @@ Map<String, Uint8List> _newLightBlocks(BuildFrame f, int group, int variant) {
 
 /// A view's light blocks for one group and variant as last made.
 final class _KeptLights {
-  Uint8List? env, ambient;
+  final env = _KeptBlock(), ambient = _KeptBlock();
   Map<String, Uint8List>? blocks;
 }
 
@@ -88,7 +89,34 @@ Uint8List _envDataHigh(BuildFrame f) {
   }
   // Kept per view (its source): the 3D view's and each UI view's differ,
   // and one slot for all copied every view each frame (perf).
-  return _keptEnvHigh[f.source] = _keptCopy(_keptEnvHigh[f.source], bytes);
+  // alloc: once per view
+  final kept = _keptEnvHigh[f.source] ??= _KeptBlock();
+  return kept.give(f.context.slots, bytes);
 }
 
-final _keptEnvHigh = Expando<Uint8List>('kept env data high');
+final _keptEnvHigh = Expando<_KeptBlock>('kept env data high');
+
+/// A block kept while its bytes hold, made anew when they change. It is
+/// marked steady in a frame after the one that made it and rewritten in
+/// the frame that made it.
+final class _KeptBlock {
+  Uint8List? _bytes;
+  int _made = -1;
+
+  /// [scratch]'s bytes as the kept block.
+  Uint8List give(FrameSlots? slots, Uint8List scratch) {
+    final had = _bytes;
+    final bytes = _keptCopy(had, scratch);
+    final frame = slots?.frame ?? -1;
+    if (!identical(bytes, had)) {
+      _bytes = bytes;
+      _made = frame;
+    }
+    if (_made == frame) {
+      slots?.markRewritten(bytes);
+    } else {
+      slots?.markSteady(bytes);
+    }
+    return bytes;
+  }
+}
