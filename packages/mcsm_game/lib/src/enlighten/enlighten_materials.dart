@@ -12,6 +12,7 @@ import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 import 'package:prismarine_snap/prismarine_snap.dart';
 import '../lua/objects.dart' show symbolOfLua;
 
@@ -52,6 +53,10 @@ class _Material {
 
   /// The values last queued: albedo rgb, emissive rgb, transparency.
   final last = Float32List(7);
+
+  /// The inputs of the albedo and emissive values in [last]: each colour's
+  /// channels in float32 and its intensity. NaN until the values are made.
+  final inputs = Float64List(8)..fillRange(0, 8, double.nan);
 }
 
 class _Agent {
@@ -156,17 +161,15 @@ class EnlightenMaterials {
       final ag = _byName[a.data.name];
       if (ag == null || !a.alive || !drawn(a)) continue;
       final props = s.propsOf(a);
-      Object? value(_Key k) =>
-          (k.runtime != 0 ? props.get(k.runtime)?.value : null) ?? k.value;
       for (final m in ag.materials) {
-        final ac = value(m.keys[0]), ec = value(m.keys[2]);
-        final ai = f32(_num(value(m.keys[1]), 1));
-        final ei = f32(_num(value(m.keys[3]), 0));
-        for (var i = 0; i < 3; i++) {
-          v[i] = f32(ucrt.powf(f32(_channel(ac, i)), _gamma) * ai);
-          v[3 + i] = f32(ucrt.powf(f32(_channel(ec, i)), _gamma) * ei);
-        }
-        v[6] = f32(_num(value(m.keys[4]), 0));
+        final ac = _value(props, m.keys[0]), ec = _value(props, m.keys[2]);
+        final ai = f32(_num(_value(props, m.keys[1]), 1));
+        final ei = f32(_num(_value(props, m.keys[3]), 0));
+        // A colour whose channels and intensity are the last ones gives the
+        // values made from them again, without its three powf calls.
+        _colour(m, v, 0, ac, ai);
+        _colour(m, v, 3, ec, ei);
+        v[6] = f32(_num(_value(props, m.keys[4]), 0));
         bool moved(int from, int to) {
           for (var i = from; i < to; i++) {
             if (v[i] != m.last[i]) return true;
@@ -189,6 +192,46 @@ class EnlightenMaterials {
       ag.drawn = true;
     }
   }
+
+  static Object? _value(PropSet props, _Key k) =>
+      (k.runtime != 0 ? props.get(k.runtime)?.value : null) ?? k.value;
+
+  /// Writes the values of colour [c] at intensity [intensity] into [v] at
+  /// [at]: [m]'s last values while their inputs hold.
+  static void _colour(
+    _Material m,
+    Float32List v,
+    int at,
+    Object? c,
+    double intensity,
+  ) {
+    final inputs = m.inputs, o = at == 0 ? 0 : 4;
+    final c0 = f32(_channel(c, 0)), c1 = f32(_channel(c, 1));
+    final c2 = f32(_channel(c, 2));
+    if (_same(inputs[o], c0) &&
+        _same(inputs[o + 1], c1) &&
+        _same(inputs[o + 2], c2) &&
+        _same(inputs[o + 3], intensity)) {
+      v
+        ..[at] = m.last[at]
+        ..[at + 1] = m.last[at + 1]
+        ..[at + 2] = m.last[at + 2];
+      return;
+    }
+    inputs
+      ..[o] = c0
+      ..[o + 1] = c1
+      ..[o + 2] = c2
+      ..[o + 3] = intensity;
+    v
+      ..[at] = f32(ucrt.powf(c0, _gamma) * intensity)
+      ..[at + 1] = f32(ucrt.powf(c1, _gamma) * intensity)
+      ..[at + 2] = f32(ucrt.powf(c2, _gamma) * intensity);
+  }
+
+  /// The same double, bit for bit apart from NaN, which never matches.
+  static bool _same(double a, double b) =>
+      a == b && a.isNegative == b.isNegative;
 
   void snapWrite(SnapWriter w) {
     w.int_(_agents.length);
@@ -217,6 +260,7 @@ class EnlightenMaterials {
       a.drawn = r.boolean();
       for (final m in a.materials) {
         m.last.setAll(0, r.doubles());
+        m.inputs.fillRange(0, 8, double.nan);
       }
     }
     _n = 0;
