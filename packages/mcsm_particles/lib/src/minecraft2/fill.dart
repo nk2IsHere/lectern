@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:vector_math/vector_math.dart';
 
-import '../merge_sort.dart';
 import 'keys.dart';
 import 'particle.dart';
 
@@ -88,11 +87,7 @@ class FillView {
 }) {
   final ps = bucket.particles;
   final n = ps.length;
-  if (_depths.length < n) {
-    _depths = Float64List(n * 2);
-    _keys = Float64List(n * 2);
-    _order = Int32List(n * 2);
-  }
+  if (_depths.length < n) _grow(n);
   final depths = _depths, keys = _keys, order = _order;
   final vp = view.position.storage, vf = view.forward.storage;
   var m = 0;
@@ -119,27 +114,75 @@ class FillView {
     order[m++] = i;
   }
   final sortMode = ps.isEmpty ? 1 : ps.first.emitter.keys.sort;
-  final idx = List<int>.generate(m, _self);
-  if (sortMode != 1) {
-    // Descending by the key: by distance draws far first.
-    mergeSort(idx, compare: (a, b) => keys[b].compareTo(keys[a]));
+  final idx = _idx;
+  for (var i = 0; i < m; i++) {
+    idx[i] = i;
   }
+  // Descending by the key: by distance draws far first.
+  if (sortMode != 1) _sortDescending(idx, _merge, keys, 0, m);
   final stride = layout.stride;
-  final out = ByteData(idx.length * 4 * stride);
+  final bytes = Uint8List(m * 4 * stride);
+  final floats = bytes.buffer.asFloat32List();
   var at = 0;
-  for (var j = 0; j < idx.length; j++) {
+  for (var j = 0; j < m; j++) {
     final pi = order[idx[j]];
     final q = ps[pi];
-    _vertex(out, at, stride, layout, q, depths[pi], view, run(q), gain);
+    _vertex(
+      bytes,
+      floats,
+      at,
+      stride,
+      layout,
+      q,
+      depths[pi],
+      view,
+      run(q),
+      gain,
+    );
     at += 4 * stride;
   }
-  return (out.buffer.asUint8List(), idx.length);
+  return (bytes, m);
 }
 
-int _self(int i) => i;
+/// Sorts [idx] from [lo] to [hi] by [keys] at each index, largest first,
+/// keeping the order of equal keys, with [tmp] as scratch.
+void _sortDescending(
+  Int32List idx,
+  Int32List tmp,
+  Float64List keys,
+  int lo,
+  int hi,
+) {
+  if (hi - lo < 2) return;
+  final mid = (lo + hi) >> 1;
+  _sortDescending(idx, tmp, keys, lo, mid);
+  _sortDescending(idx, tmp, keys, mid, hi);
+  var i = lo, j = mid, k = lo;
+  while (i < mid && j < hi) {
+    tmp[k++] = keys[idx[i]].compareTo(keys[idx[j]]) < 0 ? idx[j++] : idx[i++];
+  }
+  while (i < mid) {
+    tmp[k++] = idx[i++];
+  }
+  while (j < hi) {
+    tmp[k++] = idx[j++];
+  }
+  for (var x = lo; x < hi; x++) {
+    idx[x] = tmp[x];
+  }
+}
 
 var _depths = Float64List(0), _keys = Float64List(0);
-var _order = Int32List(0);
+var _order = Int32List(0), _idx = Int32List(0), _merge = Int32List(0);
+
+// alloc-cold: a bucket with more particles than any before.
+void _grow(int n) {
+  _depths = Float64List(n * 2);
+  _keys = Float64List(n * 2);
+  _order = Int32List(n * 2);
+  _idx = Int32List(n * 2);
+  _merge = Int32List(n * 2);
+}
 
 const _cornerX = [-1.0, 1.0, 1.0, -1.0], _cornerY = [-1.0, -1.0, 1.0, 1.0];
 
@@ -153,16 +196,11 @@ double _wide(double v, int byte) {
   return r > 1 ? r : byte / 255;
 }
 
-void _f4(ByteData out, int off, double x, double y, double z, double w) {
-  out
-    ..setFloat32(off, x, Endian.little)
-    ..setFloat32(off + 4, y, Endian.little)
-    ..setFloat32(off + 8, z, Endian.little)
-    ..setFloat32(off + 12, w, Endian.little);
-}
-
+/// Writes particle [q] as four vertices at byte [at] of [bytes], whose
+/// floats [floats] views. The vertices differ only in their corner.
 void _vertex(
-  ByteData out,
+  Uint8List bytes,
+  Float32List floats,
   int at,
   int stride,
   ParticleLayout layout,
@@ -209,44 +247,63 @@ void _vertex(
   final tint = k.tint, gi = k.globalIntensity;
   final c0 = _byte(q.r * (gi * tint.x)), c1 = _byte(q.g * (gi * tint.y));
   final c2 = _byte(q.b * (gi * tint.z)), c3 = _byte((fade * q.a) * tint.w);
-  for (var v = 0; v < 4; v++) {
-    final o = at + v * stride;
-    _f4(out, o, px, py, pz, k.colorCorrection);
-    _f4(out, o + 16, sx * c, -(sy * sn), sx * sn, sy * c);
-    _f4(out, o + 32, q.age / q.life, q.animRow, z, w);
-    out
-      ..setUint8(o + 48, c0)
-      ..setUint8(o + 49, c1)
-      ..setUint8(o + 50, c2)
-      ..setUint8(o + 51, c3);
-    var p = o + 52;
-    if (layout.facing) {
-      final vel = q.velocity;
-      _f4(out, p, vel.x, vel.y, vel.z, 0);
-      p += 16;
-    }
-    if (layout.rotation3d) {
-      final qq = q.quaternion;
-      _f4(out, p, qq.x, qq.y, qq.z, qq.w);
-      p += 16;
-    }
-    if (layout.lighting) {
-      out.setFloat32(p, k.lightingContribution, Endian.little);
-      p += 4;
-    }
-    out
-      ..setFloat32(p, _cornerX[v], Endian.little)
-      ..setFloat32(p + 4, _cornerY[v], Endian.little);
-    if (layout.wideColour) {
-      _f4(
-        out,
-        p + 8,
-        _wide(q.r * (gi * tint.x), c0) * gain,
-        _wide(q.g * (gi * tint.y), c1) * gain,
-        _wide(q.b * (gi * tint.z), c2) * gain,
-        c3 / 255,
-      );
-    }
+  final o = at >> 2;
+  floats
+    ..[o] = px
+    ..[o + 1] = py
+    ..[o + 2] = pz
+    ..[o + 3] = k.colorCorrection
+    ..[o + 4] = sx * c
+    ..[o + 5] = -(sy * sn)
+    ..[o + 6] = sx * sn
+    ..[o + 7] = sy * c
+    ..[o + 8] = q.age / q.life
+    ..[o + 9] = q.animRow
+    ..[o + 10] = z
+    ..[o + 11] = w;
+  bytes
+    ..[at + 48] = c0
+    ..[at + 49] = c1
+    ..[at + 50] = c2
+    ..[at + 51] = c3;
+  var p = o + 13;
+  if (layout.facing) {
+    final vel = q.velocity.storage;
+    floats
+      ..[p] = vel[0]
+      ..[p + 1] = vel[1]
+      ..[p + 2] = vel[2]
+      ..[p + 3] = 0;
+    p += 4;
+  }
+  if (layout.rotation3d) {
+    final qq = q.quaternion.storage;
+    floats
+      ..[p] = qq[0]
+      ..[p + 1] = qq[1]
+      ..[p + 2] = qq[2]
+      ..[p + 3] = qq[3];
+    p += 4;
+  }
+  if (layout.lighting) floats[p++] = k.lightingContribution;
+  final corner = p - o;
+  floats
+    ..[p] = _cornerX[0]
+    ..[p + 1] = _cornerY[0];
+  if (layout.wideColour) {
+    floats
+      ..[p + 2] = _wide(q.r * (gi * tint.x), c0) * gain
+      ..[p + 3] = _wide(q.g * (gi * tint.y), c1) * gain
+      ..[p + 4] = _wide(q.b * (gi * tint.z), c2) * gain
+      ..[p + 5] = c3 / 255;
+  }
+  for (var v = 1; v < 4; v++) {
+    final b = at + v * stride;
+    bytes.setRange(b, b + stride, bytes, at);
+    final fc = (b >> 2) + corner;
+    floats
+      ..[fc] = _cornerX[v]
+      ..[fc + 1] = _cornerY[v];
   }
 }
 
