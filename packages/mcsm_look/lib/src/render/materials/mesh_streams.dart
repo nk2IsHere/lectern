@@ -254,7 +254,7 @@ class MeshStreams {
 
   /// T3MeshData's flags; bit 0 marks a deformable (skinned) mesh, every
   /// mesh with bones in Ep201 and none without.
-  int get flags => (header['flags'] as int?) ?? 0;
+  late final int flags = (header['flags'] as int?) ?? 0;
 
   /// Texture coordinate set → (scale x, scale y, offset x, offset y).
   late final Map<int, List<double>> uvTransforms = {
