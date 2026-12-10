@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -98,6 +99,51 @@ class EmitterSlot {
   int? version;
   int seen = 0;
   late Bucket bucket;
+
+  /// Taken out of [FrameParticles.slots]: a kept reference to it is stale.
+  bool removed = false;
+}
+
+/// What the frame's particles keep with one agent of the source's list:
+/// its kinds as read under its keys' version and set, the slot of its own
+/// emitter, and the entries of its VFX groups.
+final class _AgentParticles {
+  _AgentParticles(this.agent);
+  final SceneAgent agent;
+  bool kindsRead = false;
+  int kindsVersion = 0;
+  Object? kindsSet;
+  (bool, Object?, bool, Object?) kinds = (false, null, false, null);
+  EmitterSlot? slot;
+
+  /// The `VFX Properties` list that [own] was made from.
+  Object? ownList;
+  List<_GroupEntry> own = const [];
+
+  /// The `VFX Group Properties` list that [nested] was made from.
+  Object? nestedList;
+  List<_NestedGroup> nested = const [];
+}
+
+/// A group the agent's group owns: its file, the name of its entries and
+/// the entries of the `VFX Properties` list [list].
+final class _NestedGroup {
+  _NestedGroup(this.file, this.name);
+  final String file, name;
+  Object? list;
+  List<_GroupEntry> entries = const [];
+}
+
+/// One entry of a VFX group's `VFX Properties`: its id and file, its keys
+/// under the group as read under the agent's keys' version and set, and
+/// its emitter's slot.
+final class _GroupEntry {
+  _GroupEntry(this.id, this.file);
+  final String id, file;
+  KeyValue? keys;
+  int version = 0;
+  Object? keysSet;
+  EmitterSlot? slot;
 }
 
 /// The frame's particle emitters and buckets, kept from frame to frame in
@@ -137,35 +183,52 @@ class FrameParticles {
     final group = source.propKeys('module_vfx_group.prop');
     _groups.clear();
     final agents = _agents = source.agents;
+    final states = _statesOf(agents);
     for (var i = 0; i < agents.length; i++) {
       final a = agents[i];
-      if (!_kinds(a).$3) continue;
+      if (!_kinds(states[i]).$3) continue;
       final world = Matrix4.fromFloat32List(Float32List.fromList(a.world));
       for (final g in affectorGroups(a.keys)) {
         addAffector(_groups.putIfAbsent(g, ParticleGroup.new), a.keys, world);
       }
     }
     for (var i = 0; i < agents.length; i++) {
-      final a = agents[i];
-      final (emitter, list, _, nested) = _kinds(a);
-      if (emitter) _update(a.name, a, a.keys, dt);
+      final a = agents[i], st = states[i];
+      final (emitter, list, _, nested) = _kinds(st);
+      if (emitter) st.slot = _update(a.name, a, a.keys, dt, kept: st.slot);
       if (group == null) continue;
-      _groupEntries(source, a, a.name, list, a.keys, group, dt, own: true);
+      if (list is List) {
+        if (!identical(st.ownList, list)) {
+          st
+            ..ownList = list
+            ..own = _entriesOf(a.name, list);
+        }
+        _groupEntries(source, a, st.own, a.keys, group, dt, own: true);
+      }
       // `VFX Group Properties`: groups the agent's group owns, each with its
       // own entries, the owner's set keys (its Trigger Enable among them)
       // pushed onto theirs.
       if (nested is! List) continue;
-      for (final (i, file) in _handles(nested).indexed) {
-        final inner = source.propKeys(file);
+      if (!identical(st.nestedList, nested)) {
+        st
+          ..nestedList = nested
+          ..nested = _nestedOf(a.name, nested);
+      }
+      for (final g in st.nested) {
+        final inner = source.propKeys(g.file);
         if (inner == null) continue;
-        final keys = nestedGroupKeys(inner, a.keys, group);
-        final name = '${a.name}#g$i/$file';
+        final list = inner('VFX Properties');
+        if (list is! List) continue;
+        if (!identical(g.list, list)) {
+          g
+            ..list = list
+            ..entries = _entriesOf(g.name, list);
+        }
         _groupEntries(
           source,
           a,
-          name,
-          inner('VFX Properties'),
-          keys,
+          g.entries,
+          nestedGroupKeys(inner, a.keys, group),
           group,
           dt,
           own: false,
@@ -181,6 +244,7 @@ class FrameParticles {
     for (var i = 0; i < gone.length; i++) {
       final s = gone[i];
       slots.remove(s.name);
+      s.removed = true;
       s.bucket.particles.removeWhere((q) => identical(q.emitter, s.emitter));
       s.bucket.emitters.remove(s.emitter);
     }
@@ -193,66 +257,89 @@ class FrameParticles {
     }
   }
 
-  /// The emitters of a VFX group's `VFX Properties` [list] on agent [a],
-  /// under the group's keys [keys] (formats/s2/particles.md "VFX groups");
-  /// [own]: the agent's own group's, not a group it owns.
+  /// Each agent's kept state, by its place in [agents]: last frame's states
+  /// again while they hold the same agents in the same order, else found
+  /// by agent.
+  List<_AgentParticles> _statesOf(List<SceneAgent> agents) {
+    final kept = _states;
+    var same = kept.length == agents.length;
+    for (var i = 0; same && i < kept.length; i++) {
+      same = identical(kept[i].agent, agents[i]);
+    }
+    if (same) return kept;
+    return _newStates(agents);
+  }
+
+  // alloc-cold: a new list of the frame's agents
+  List<_AgentParticles> _newStates(List<SceneAgent> agents) {
+    final had = HashMap<SceneAgent, _AgentParticles>.identity();
+    for (final st in _states) {
+      had[st.agent] = st;
+    }
+    return _states = [for (final a in agents) had[a] ?? _AgentParticles(a)];
+  }
+
+  List<_AgentParticles> _states = const [];
+
+  /// The emitters of a VFX group's `VFX Properties` [entries] on agent
+  /// [a], under the group's keys [keys] (formats/s2/particles.md "VFX
+  /// groups"); [own]: the agent's own group's, not a group it owns.
   void _groupEntries(
     FrameSource source,
     SceneAgent a,
-    String name,
-    Object? list,
+    List<_GroupEntry> entries,
     KeyValue keys,
     KeyValue defaults,
     double dt, {
     required bool own,
   }) {
-    if (list is! List) return;
-    // The entries' ids and files, made again only when the list is another
-    // (perf: a list, an iterator, a record and an id string per entry a
-    // frame).
-    final ids = _idsOf(name, list);
-    for (var i = 0; i < ids.length; i += 2) {
-      final id = ids[i], file = ids[i + 1];
+    for (var i = 0; i < entries.length; i++) {
+      final e = entries[i];
       // The entry's keys under the group read again only when the agent's
       // keys may have changed: the entry and the module defaults are the
       // slice's props, and the group's keys are the agent's (or, nested,
       // made from them); reading every override key per entry and frame
       // was much of the step.
       final v = a.keysVersion;
-      final had = _groupKeysOf[id];
-      if (v != null &&
-          had != null &&
-          had.$1 == v &&
-          identical(had.$2, a.keysSet)) {
-        _update(id, a, had.$3, dt, hiddenWithAgent: own);
-        continue;
+      var groupKeys = e.keys;
+      if (v == null ||
+          groupKeys == null ||
+          e.version != v ||
+          !identical(e.keysSet, a.keysSet)) {
+        final entry = source.propKeys(e.file);
+        if (entry == null) continue;
+        groupKeys = groupKeysOf(entry, keys, defaults);
+        if (v != null) {
+          e
+            ..keys = groupKeys
+            ..version = v
+            ..keysSet = a.keysSet;
+        }
       }
-      final entry = source.propKeys(file);
-      if (entry == null) continue;
-      final groupKeys = groupKeysOf(entry, keys, defaults);
-      if (v != null) _groupKeysOf[id] = (v, a.keysSet, groupKeys);
-      _update(id, a, groupKeys, dt, hiddenWithAgent: own);
+      e.slot = _update(
+        e.id,
+        a,
+        groupKeys,
+        dt,
+        hiddenWithAgent: own,
+        kept: e.slot,
+      );
     }
   }
 
-  /// [name]'s entries of [list]: id, file, id, file…, kept while the list
-  /// is the same object.
-  List<String> _idsOf(String name, List<Object?> list) {
-    final had = _entryIds[name];
-    if (had != null && identical(had.$1, list)) return had.$2;
-    final handles = _handles(list);
-    final ids = <String>[
-      for (final (i, file) in handles.indexed) ...['$name#$i/$file', file],
-    ];
-    _entryIds[name] = (list, ids);
-    return ids;
-  }
+  // alloc-cold: a group's list made again
+  /// [name]'s entries of [list], each with its id and file.
+  static List<_GroupEntry> _entriesOf(String name, List<Object?> list) => [
+    for (final (i, file) in _handles(list).indexed)
+      _GroupEntry('$name#$i/$file', file),
+  ];
 
-  final _entryIds = <String, (List<Object?>, List<String>)>{};
-
-  /// Each group entry's keys ([groupKeysOf]) with the keys version and set
-  /// of the agent they were read under.
-  final _groupKeysOf = <String, (int, Object?, KeyValue)>{};
+  // alloc-cold: an agent's owned groups made again
+  /// The groups that agent [name]'s `VFX Group Properties` [list] holds.
+  static List<_NestedGroup> _nestedOf(String name, List<Object?> list) => [
+    for (final (i, file) in _handles(list).indexed)
+      _NestedGroup(file, '$name#g$i/$file'),
+  ];
 
   static List<String> _handles(List<Object?> list) => [
     for (final h in list)
@@ -263,22 +350,25 @@ class FrameParticles {
       },
   ];
 
-  /// Per agent whether it is an emitter, its `VFX Properties`, whether it
-  /// is a particle affector and its `VFX Group Properties`, read again only
+  /// Whether the agent is an emitter, its `VFX Properties`, whether it is a
+  /// particle affector and its `VFX Group Properties`, read again only
   /// when its keys may have changed: the frame's every agent is asked, and
   /// few are any (a key read per agent per frame was most of the step).
-  final _kindsOf = <String, (int, Object?, (bool, Object?, bool, Object?))>{};
-
-  (bool, Object?, bool, Object?) _kinds(SceneAgent a) {
+  (bool, Object?, bool, Object?) _kinds(_AgentParticles st) {
+    final a = st.agent;
     final v = a.keysVersion;
     if (v == null) return _read(a);
-    final had = _kindsOf[a.name];
-    if (had != null && had.$1 == v && identical(had.$2, a.keysSet)) {
-      return had.$3;
+    if (st.kindsRead &&
+        st.kindsVersion == v &&
+        identical(st.kindsSet, a.keysSet)) {
+      return st.kinds;
     }
-    final kinds = _read(a);
-    _kindsOf[a.name] = (v, a.keysSet, kinds);
-    return kinds;
+    st
+      ..kindsRead = true
+      ..kindsVersion = v
+      ..kindsSet = a.keysSet
+      ..kinds = _read(a);
+    return st.kinds;
   }
 
   static (bool, Object?, bool, Object?) _read(SceneAgent a) => (
@@ -293,14 +383,17 @@ class FrameParticles {
   /// This frame's particle groups by symbol, with their affectors.
   final _groups = <String, ParticleGroup>{};
 
-  void _update(
+  /// Updates emitter [name] of agent [a] under [value]; its slot, which
+  /// [kept] is while it stays in [slots].
+  EmitterSlot _update(
     String name,
     SceneAgent a,
     KeyValue value,
     double dt, {
     bool hiddenWithAgent = false,
+    EmitterSlot? kept,
   }) {
-    var slot = slots[name];
+    var slot = kept != null && !kept.removed ? kept : slots[name];
     final version = a.keysVersion;
     if (slot != null &&
         !(identical(slot.keysSet, a.keysSet) &&
@@ -317,7 +410,7 @@ class FrameParticles {
         final keys = EmitterKeys(value);
         if (keys.properties != slot.emitter.keys.properties ||
             keys.sprite != slot.emitter.keys.sprite) {
-          slots.remove(name);
+          slots.remove(name)?.removed = true;
           slot = null;
         } else {
           slot
@@ -372,6 +465,7 @@ class FrameParticles {
     // and a matrix per emitter a frame).
     _world.storage.setAll(0, a.world);
     e.update(dt, _world);
+    return slot;
   }
 
   /// The emitter agent a `Spawn Volume Agent` value names: by its symbol
