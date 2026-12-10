@@ -121,19 +121,20 @@ class LocalShadowView {
   /// view's four sides and every clip plane. [formats/s2/frame.md "Which
   /// batches draw"] [INF that a shadow face tests so]
   bool reachesBox(List<double> box, Float32List world) {
-    final w = scratchFloats(world);
+    boxCorners(box, world, _worldCorners, 0);
+    return reachesCorners(_worldCorners, 0);
+  }
+
+  /// [reachesBox] for a box whose eight world corners [boxCorners] wrote
+  /// into [world] at [at].
+  bool reachesCorners(Float64List world, int at) {
     final c = _boxCorners;
-    final x0 = box[0], y0 = box[1], z0 = box[2];
-    final x1 = box[3], y1 = box[4], z1 = box[5];
     final px = position[0], py = position[1], pz = position[2];
     // Each corner in the view's frame: x, y along the axes, depth along -z.
     for (var k = 0; k < 8; k++) {
-      final x = k & 1 != 0 ? x1 : x0;
-      final y = k & 2 != 0 ? y1 : y0;
-      final z = k & 4 != 0 ? z1 : z0;
-      final wx = x * w[0] + y * w[4] + z * w[8] + w[12];
-      final wy = x * w[1] + y * w[5] + z * w[9] + w[13];
-      final wz = x * w[2] + y * w[6] + z * w[10] + w[14];
+      final wx = world[at + k * 3];
+      final wy = world[at + k * 3 + 1];
+      final wz = world[at + k * 3 + 2];
       c[k * 6] = wx;
       c[k * 6 + 1] = wy;
       c[k * 6 + 2] = wz;
@@ -179,6 +180,52 @@ class LocalShadowView {
 /// [LocalShadowView.reachesBox]'s corners: world x, y, z, then view x, y, z
 /// (perf: kept, not a list per test).
 final _boxCorners = Float64List(48);
+final _worldCorners = Float64List(24);
+
+/// Writes the eight corners of [box] (min, max) through [world]
+/// (column-major) into [out] at [at], x, y and z per corner.
+void boxCorners(List<double> box, Float32List world, Float64List out, int at) {
+  final w = scratchFloats(world);
+  final x0 = box[0], y0 = box[1], z0 = box[2];
+  final x1 = box[3], y1 = box[4], z1 = box[5];
+  for (var k = 0; k < 8; k++) {
+    final x = k & 1 != 0 ? x1 : x0;
+    final y = k & 2 != 0 ? y1 : y0;
+    final z = k & 4 != 0 ? z1 : z0;
+    out
+      ..[at + k * 3] = x * w[0] + y * w[4] + z * w[8] + w[12]
+      ..[at + k * 3 + 1] = x * w[1] + y * w[5] + z * w[9] + w[13]
+      ..[at + k * 3 + 2] = x * w[2] + y * w[6] + z * w[10] + w[14];
+  }
+}
+
+/// The world corners of a light's casters' boxes ([boxCorners]), each made
+/// once a frame for all of the light's views.
+final class CasterCorners {
+  var _xyz = Float64List(0);
+  var _made = Uint8List(0);
+
+  /// Starts a frame of [count] casters.
+  void begin(int count) {
+    if (_made.length < count) _grow(count);
+    _made.fillRange(0, count, 0);
+  }
+
+  // alloc-cold: more casters for a light than any frame before.
+  void _grow(int count) {
+    _xyz = Float64List(count * 48);
+    _made = Uint8List(count * 2);
+  }
+
+  /// The corners of caster [i], whose box is [box] through [world].
+  Float64List of(int i, List<double> box, Float32List world) {
+    if (_made[i] == 0) {
+      _made[i] = 1;
+      boxCorners(box, world, _xyz, i * 24);
+    }
+    return _xyz;
+  }
+}
 
 /// The tetrahedral faces' tilt (the axis 27.37° off the horizontal) and
 /// fields of view: 145.98° and 128.05°, the exe's settings.

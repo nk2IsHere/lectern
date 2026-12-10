@@ -128,6 +128,9 @@ final class _LocalKeep {
   // alloc: once per light
   final faces = <ShadowFaceMemo>[];
 
+  /// The world corners of its casters' boxes this frame.
+  final corners = CasterCorners();
+
   /// What the light and its cell gave, with the shader index's tables.
   EnvLight? light;
   int lightVersion = -1;
@@ -306,22 +309,52 @@ List<MeshDraw> localCasters(BuildFrame f, EnvLight l) =>
 // light name while they hold (perf: a list per light a frame).
 List<MeshDraw> _newLocalCasters(BuildFrame f, EnvLight l) {
   final env = _envCasters[f] ??= _envOf(f);
+  final draws = env.draws, spheres = env.spheres;
   final out = _gathered..clear();
   final p = l.position, radius = l.radius;
-  for (var i = 0; i < env.length; i++) {
-    final d = env[i];
-    if (d.groupMask & l.groups != 0 && _reaches(d, p, radius)) out.add(d);
+  for (var i = 0; i < draws.length; i++) {
+    final d = draws[i];
+    if (d.groupMask & l.groups == 0) continue;
+    final dx = spheres[i * 4] - p[0];
+    final dy = spheres[i * 4 + 1] - p[1];
+    final dz = spheres[i * 4 + 2] - p[2];
+    final r = spheres[i * 4 + 3] + radius;
+    if (dx * dx + dy * dy + dz * dz <= r * r) out.add(d);
   }
   return _keptCasters[l.name] = keptCopyOf(_keptCasters[l.name], out);
 }
 
-List<MeshDraw> _envOf(BuildFrame f) {
+/// The frame's draws that cast env-light shadows, in frame order, with
+/// each one's sphere as posed (meshDrawPosedSphere: x, y, z, radius).
+final class _EnvCasters {
+  List<MeshDraw> draws = const [];
+  var spheres = Float64List(0);
+
+  // alloc-cold: more casters than any frame before.
+  void _grow(int count) => spheres = Float64List(count * 8);
+}
+
+_EnvCasters _envOf(BuildFrame f) {
   final out = _gathered..clear();
   final draws = meshDraws(f);
   for (var i = 0; i < draws.length; i++) {
     if (draws[i].castsEnvShadow) out.add(draws[i]);
   }
-  return _keptEnv = keptCopyOf(_keptEnv, out);
+  // alloc: once per builder memory
+  final env =
+      (f.memory.passMemo['env casters'] ??= _EnvCasters()) as _EnvCasters;
+  final kept = env.draws = _keptEnv = keptCopyOf(_keptEnv, out);
+  if (env.spheres.length < kept.length * 4) env._grow(kept.length);
+  final spheres = env.spheres;
+  for (var i = 0; i < kept.length; i++) {
+    final s = meshDrawPosedSphere(kept[i]);
+    spheres
+      ..[i * 4] = s.x
+      ..[i * 4 + 1] = s.y
+      ..[i * 4 + 2] = s.z
+      ..[i * 4 + 3] = s.r;
+  }
+  return env;
 }
 
 final _gathered = KeptList<MeshDraw>();
@@ -332,16 +365,9 @@ final _lightCasters = Expando<Map<EnvLight, List<MeshDraw>>>(
   'local casters by light',
 );
 
-/// The frame's draws that cast env-light shadows, in frame order: every
-/// light's casters come from them (a scan of every draw per light was).
-final _envCasters = Expando<List<MeshDraw>>('s2 env-shadow casters');
-
-bool _reaches(MeshDraw d, List<double> p, double radius) {
-  final s = meshDrawPosedSphere(d);
-  final dx = s.x - p[0], dy = s.y - p[1], dz = s.z - p[2];
-  final r = s.r + radius;
-  return dx * dx + dy * dy + dz * dz <= r * r;
-}
+/// The frame's env-shadow casters: every light's casters come from them
+/// (a scan of every draw per light was).
+final _envCasters = Expando<_EnvCasters>('s2 env-shadow casters');
 
 /// The light's passes; returns the stamp of what they make, a new one
 /// unless everything they are made of is last frame's (0 without slots).
@@ -369,6 +395,7 @@ int _lightPasses(
   );
   final members = f.index.members[0]!;
   var skinned = false;
+  final corners = k.corners..begin(casters.length);
   for (var i = 0; i < views.length; i++) {
     final v = views[i];
     if (k.slots.length == i) {
@@ -395,7 +422,7 @@ int _lightPasses(
     final memo = k.faces[i]..begin(v, casters.length);
     for (var n = 0; n < casters.length; n++) {
       final d = casters[n];
-      if (!meshDrawInShadowFaceAt(d, v, memo, n)) continue;
+      if (!meshDrawInShadowFaceAt(d, v, memo, n, corners)) continue;
       // A skinned caster's vertices are the frame's, whatever its draw.
       if (d.skinned) skinned = true;
       final draw = meshDrawPlan(

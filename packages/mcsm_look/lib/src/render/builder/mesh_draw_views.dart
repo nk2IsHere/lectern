@@ -110,12 +110,14 @@ final class ShadowFaceMemo {
 
 /// [meshDrawInShadowFace] for the caster [d] at place [i] of the list that
 /// [m] began for the face [v]: last frame's answer while the caster at that
-/// place is [d] with the same placement and box.
+/// place is [d] with the same placement and box. [corners] holds the world
+/// corners of the light's casters.
 bool meshDrawInShadowFaceAt(
   MeshDraw d,
   LocalShadowView v,
   ShadowFaceMemo m,
   int i,
+  CasterCorners corners,
 ) {
   if (!d._agent.cull) return true;
   if (identical(m._draws[i], d) &&
@@ -124,7 +126,7 @@ bool meshDrawInShadowFaceAt(
     return m._answers[i] != 0;
   }
   final inside =
-      v.reachesBox(d.viewBox, d.viewWorld) &&
+      v.reachesCorners(corners.of(i, d.viewBox, d.viewWorld), i * 24) &&
       (d.mesh.flags & 1 != 0 || v.reaches(d.viewSphere));
   m._draws[i] = d;
   m._boxes[i] = d.viewBox;
