@@ -32,7 +32,7 @@ extension _TtAgentDraws on LookPasses {
     // only. Play keeps drawing its colour.
     final colorWrite = look.renderColorWrite || !SliceIndex.artRender;
     final world = MirroredCamera.mirrored(a.world);
-    final scale = renderScale(frame.valueOf, a.name);
+    final scale = look.renderScaleValue;
     final objectMatrix = scale.x == 1 && scale.y == 1 && scale.z == 1
         ? world
         : world * Matrix4.diagonal3(scale);

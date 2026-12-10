@@ -91,8 +91,7 @@ class AgentLook {
   final _uvMatrix = <String, TextureMatrix>{};
 
   /// [renderScale] on this look's keys (Render Axis Scale × Render Global
-  /// Scale), read once per look: the shadow pass asks for it for every
-  /// caster every frame. Not to be changed in place.
+  /// Scale), read once per look. Not to be changed in place.
   late final Vector3 renderScaleValue = renderScale(_v, agent);
 
   final _uvEpochs = <String, int>{};
