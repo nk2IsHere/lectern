@@ -409,6 +409,9 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - The property delta carries each changed set's keys, with the ones inserted since the last delta last, in the set's
   order and the replica moves them to its end to keep the game's key order (a key removed and set again in a frame).
 - The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
+- Agents are found by agent key, the slice's dense number of a case-folded agent name
+  ([integer ids](../superpowers/specs/2026-12-10-integer-ids-design.md)). Every isolate gives the manifest's names the
+  same keys and the frame message carries the key of each run-time entry, which the replica checks.
 - Captures are byte-identical between inline and isolate.
 
 ### Seasons
