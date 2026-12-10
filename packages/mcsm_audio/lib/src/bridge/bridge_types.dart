@@ -12,6 +12,13 @@ class _Channel {
   double? volume;
   final params = <String, double>{};
 
+  /// The names of the event's parameters that a module's floats set with
+  /// the skipped keys [paramsSkip] and the exact skip rule [paramsExact]
+  /// ([AudioBridge._agentParams]).
+  Set<String>? paramsSkip;
+  bool paramsExact = false;
+  List<String> paramNames = const [];
+
   /// The 3D attributes last sent (relative direction and distance).
   double azimuth = 0;
   double cone = 0;
@@ -50,6 +57,10 @@ class _Watch {
 class _Emitter {
   _Emitter(this.agent, {required this.snapshot});
   final String agent;
+
+  /// Its agent's name and manifest entry ([AudioBridge._ids]), set once
+  /// the bridge has read every entry.
+  (String, SliceAgent)? reg;
   final bool snapshot;
   bool first = true, play = false, looping = false;
 
@@ -72,6 +83,15 @@ class _Emitter {
   PropSet? keysSet;
   SliceAgent? keysEntry;
   int keysVersion = -1, keysEpoch = -1, keysReads = -1;
+
+  /// Whether its agent is live, the agent's creation serial and its scene
+  /// as last asked, kept while the live agents' version and the slice's
+  /// snapshot reads are [liveAt] and [liveReads]. A [liveAt] of −1 asks
+  /// again.
+  bool live = false;
+  int? liveSerial;
+  String? liveScene;
+  int liveAt = -1, liveReads = -1;
 }
 
 class _Music {

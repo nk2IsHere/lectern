@@ -267,7 +267,7 @@ class SceneManager {
   final _sceneKeys = <String, String>{};
 
   /// The scene whose file is exactly [file] (case-insensitive).
-  GameScene? sceneExact(String file) => _scenes[file.toLowerCase()];
+  GameScene? sceneExact(String file) => _scenes[lowerName(file)];
 
   Iterable<GameScene> get scenes => _scenes.values;
 

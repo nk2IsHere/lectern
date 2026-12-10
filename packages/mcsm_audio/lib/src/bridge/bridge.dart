@@ -91,6 +91,9 @@ class AudioBridge {
         _listeners.add(id);
       }
     }
+    for (final e in _emitters) {
+      e.reg = _ids[e.agent];
+    }
   }
 
   /// Module id → (agent name, its manifest entry).
@@ -130,27 +133,27 @@ class AudioBridge {
   /// emitter starts over (formats/s2/sound-frame.md, "An emitter's agent
   /// made again"). Null: an emitter follows its entry's liveness alone.
   final int? Function(SliceAgent entry)? entrySerial;
-  bool _live(String agent) {
-    final reg = _ids[agent];
+  bool _live(String agent) => _liveOf(agent, _ids[agent]);
+
+  /// [_live] of module [agent] with its entry [reg].
+  bool _liveOf(String agent, (String, SliceAgent)? reg) {
     if (reg != null && entryLive != null) return entryLive!(reg.$2);
     return agentLive?.call(reg?.$1 ?? agent) ?? true;
   }
 
   /// [agent]'s scene: a tagged module entry's own, else the host's.
-  String? _sceneOf(String agent) {
-    final reg = _ids[agent];
-    return reg?.$2.scene ?? scenes?.sceneOf(reg?.$1 ?? agent);
-  }
+  String? _sceneOf(String agent) => _sceneOfReg(agent, _ids[agent]);
+
+  /// [_sceneOf] of module [agent] with its entry [reg].
+  String? _sceneOfReg(String agent, (String, SliceAgent)? reg) =>
+      reg?.$2.scene ?? scenes?.sceneOf(reg?.$1 ?? agent);
 
   /// Null: every module plays (no scene pausing).
   final AudioScenes? scenes;
 
-  /// The time scale of [agent]'s scene (1 when unknown).
-  double _sceneScale(String agent) {
-    final sc = scenes;
-    final s = _sceneOf(agent);
-    return s == null ? 1 : sc!.timeScale(s);
-  }
+  /// The time scale of [scene] (1 when unknown).
+  double _timeScale(String? scene) =>
+      scene == null ? 1 : scenes!.timeScale(scene);
 
   /// The music and ambience managers' rule (see the formats' "Pause"): a track
   /// pauses while its scene's time scale is exactly 0, and with
@@ -327,7 +330,8 @@ class AudioBridge {
         ..name = r.strOrNull()
         ..serial = r.intOrNull()
         ..nameValue = const Object()
-        ..keysSet = null;
+        ..keysSet = null
+        ..liveAt = -1;
       r.listInto(e.instances, r.ref<_Channel>);
     }
     final nm = r.uint();

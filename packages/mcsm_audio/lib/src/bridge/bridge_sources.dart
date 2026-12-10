@@ -2,6 +2,7 @@ part of 'bridge.dart';
 
 extension _BridgeSources on AudioBridge {
   void _updateEmitter(_Emitter e, double now) {
+    _readLive(e);
     if (!e.snapshot && rt.engine.rules.soundFrame) _madeAgain(e, now);
     // The keys as constant strings, whose hashes are kept (perf: four
     // strings made and hashed per emitter a frame).
@@ -12,13 +13,13 @@ extension _BridgeSources on AudioBridge {
     // change rather than per frame).
     final sym = identical(name, e.nameValue) ? e.name! : '$name';
     e.nameValue = name;
-    final play = _live(e.agent) && e.keyPlay;
+    final play = e.live && e.keyPlay;
     final looping = snap || e.keyLooping;
     final volume = e.keyVolume ?? 1;
     // Minecraft2.exe asks for every emitter's setup and play as its agent
     // is set up, Play or not, so it takes its turn in the play list there.
     if (rt.engine.rules.soundFrame && !e.snapshot) {
-      _frame.setUp(e, _live(e.agent));
+      _frame.setUp(e, e.live);
     }
     final dirty3 = e.first || sym != e.name;
     final dirty2 = dirty3 || play != e.play || looping != e.looping;
@@ -41,7 +42,7 @@ extension _BridgeSources on AudioBridge {
     // The instance controller is bound to the agent's scene: its channels
     // pause below time scale 0.01; snapshots never pause (see
     // formats/telltale/sound-runtime.md, "Pause").
-    final paused = _sceneScale(e.agent) < 0.01;
+    final paused = _timeScale(e.liveScene) < 0.01;
     if (paused != e.paused) {
       e.paused = paused;
       for (final ch in e.instances) {
@@ -53,7 +54,7 @@ extension _BridgeSources on AudioBridge {
       // at its turn (formats/s2/sound-frame.md, "The module play lists").
       if (_emitterChanged(e, volume)) _frame.request(e);
       for (final ch in e.instances) {
-        _spatial(ch, _ids[e.agent]?.$1 ?? e.agent, now);
+        _spatial(ch, e.reg?.$1 ?? e.agent, now);
       }
     } else {
       _emitterValues(e, volume, now);
@@ -63,7 +64,7 @@ extension _BridgeSources on AudioBridge {
   /// [e]'s event name, play, looping and volume keys into its fields,
   /// read again only when a key's answer may have changed.
   void _readEmitterKeys(_Emitter e) {
-    final reg = _ids[e.agent];
+    final reg = e.reg;
     final view = reg == null
         ? rt.properties(e.agent)
         : rt.properties(reg.$1, entry: reg.$2);
@@ -101,14 +102,30 @@ extension _BridgeSources on AudioBridge {
       ..keysReads = slice.snapReads;
   }
 
+  /// [e]'s liveness, its agent's creation serial and its scene into its
+  /// fields, asked again only when the live agents' version or the slice's
+  /// snapshot reads change: an entry's live agent and the agent a name
+  /// finds change only with the live agents.
+  void _readLive(_Emitter e) {
+    final at = rt.liveVersion?.call(), reads = rt.slice.snapReads;
+    final reg = e.reg;
+    final kept = at != null && reg != null && entryLive != null;
+    if (kept && at == e.liveAt && reads == e.liveReads) return;
+    e
+      ..live = _liveOf(e.agent, reg)
+      ..liveSerial = reg == null ? null : entrySerial?.call(reg.$2)
+      ..liveScene = _sceneOfReg(e.agent, reg)
+      ..liveAt = kept ? at : -1
+      ..liveReads = reads;
+  }
+
   /// Minecraft2.exe's emitter module goes with its agent: a scene closed and
   /// opened in one frame stops the old agent's instances and drops its
   /// waiting request, and the new agent's module asks for its setup at the
   /// play list's tail, as a first one does (formats/s2/sound-frame.md, "An
   /// emitter's agent made again").
   void _madeAgain(_Emitter e, double now) {
-    final reg = _ids[e.agent];
-    final serial = reg == null ? null : entrySerial?.call(reg.$2);
+    final serial = e.liveSerial;
     final was = e.serial;
     if (serial == was) return;
     e.serial = serial;
@@ -186,7 +203,7 @@ extension _BridgeSources on AudioBridge {
         sink.command(channelVolume(ch.id, vol), at: now);
       }
       _agentParams(ch, e.agent, _emitterKeys, now);
-      _spatial(ch, _ids[e.agent]?.$1 ?? e.agent, now);
+      _spatial(ch, e.reg?.$1 ?? e.agent, now);
     }
   }
 
@@ -211,21 +228,41 @@ extension _BridgeSources on AudioBridge {
     double now, {
     bool dry = false,
   }) {
+    final names = _paramNames(ch, skip);
+    for (var i = 0; i < names.length; i++) {
+      final name = names[i];
+      final v = _float(agent, name);
+      if (v == null) continue;
+      if (dry) {
+        if (ch.params[name] != v) return true;
+      } else {
+        _send(ch, name, v, now);
+      }
+    }
+    return false;
+  }
+
+  /// The game-controlled parameters of [ch]'s event that [_agentParams]
+  /// reads with [skip], in the event's order, kept on the channel.
+  List<String> _paramNames(_Channel ch, Set<String> skip) {
     final exact = rt.engine.rules.exactParameterSkip;
+    if (identical(ch.paramsSkip, skip) && ch.paramsExact == exact) {
+      return ch.paramNames;
+    }
+    // alloc: once per channel and skip set
+    final names = <String>[];
     for (final p in ch.def.parameters) {
       if (p.kind != ParameterKind.game) continue;
       final n = p.name.toLowerCase();
       if (AudioBridge._reserved.contains(n) && n != 'stop trigger') continue;
       if (skip.any((s) => exact ? n == s : n.endsWith(s))) continue;
-      final v = _float(agent, p.name);
-      if (v == null) continue;
-      if (dry) {
-        if (ch.params[p.name] != v) return true;
-      } else {
-        _send(ch, p.name, v, now);
-      }
+      names.add(p.name);
     }
-    return false;
+    ch
+      ..paramsSkip = skip
+      ..paramsExact = exact
+      ..paramNames = names;
+    return names;
   }
 
   /// A track the manager lets go (a new desired event, or its scene gone with
