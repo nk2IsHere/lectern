@@ -202,6 +202,9 @@ void boxCorners(List<double> box, Float32List world, Float64List out, int at) {
 /// The world corners of a light's casters' boxes ([boxCorners]), each made
 /// once a frame for all of the light's views.
 final class CasterCorners {
+  // alloc-cold: once per light.
+  CasterCorners();
+
   var _xyz = Float64List(0);
   var _made = Uint8List(0);
 

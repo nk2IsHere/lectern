@@ -129,6 +129,7 @@ final class _LocalKeep {
   final faces = <ShadowFaceMemo>[];
 
   /// The world corners of its casters' boxes this frame.
+  // alloc: once per light
   final corners = CasterCorners();
 
   /// What the light and its cell gave, with the shader index's tables.
@@ -327,6 +328,9 @@ List<MeshDraw> _newLocalCasters(BuildFrame f, EnvLight l) {
 /// The frame's draws that cast env-light shadows, in frame order, with
 /// each one's sphere as posed (meshDrawPosedSphere: x, y, z, radius).
 final class _EnvCasters {
+  // alloc-cold: once per builder memory.
+  _EnvCasters();
+
   List<MeshDraw> draws = const [];
   var spheres = Float64List(0);
 
@@ -340,8 +344,8 @@ _EnvCasters _envOf(BuildFrame f) {
   for (var i = 0; i < draws.length; i++) {
     if (draws[i].castsEnvShadow) out.add(draws[i]);
   }
-  // alloc: once per builder memory
   final env =
+      // alloc: once per builder memory
       (f.memory.passMemo['env casters'] ??= _EnvCasters()) as _EnvCasters;
   final kept = env.draws = _keptEnv = keptCopyOf(_keptEnv, out);
   if (env.spheres.length < kept.length * 4) env._grow(kept.length);
