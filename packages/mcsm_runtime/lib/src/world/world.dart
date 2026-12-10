@@ -154,6 +154,7 @@ class AgentWorld {
 
   void snapRead(SnapReader r) {
     r.mapInto(_location, r.str, r.ref<LocationInfo?>);
+    _locationVersion++;
     r.mapInto(_poses, r.str, r.ref<Map<String, JointValue>>);
     r.mapInto(_absolutePoses, r.str, r.ref<Map<String, JointValue>>);
     r.mapInto(
@@ -343,6 +344,7 @@ class AgentWorld {
   /// are a [MapAgentNodes]).
   void applyDelta(WorldDelta d) {
     _locationEdits++;
+    _locationVersion++;
     d.locations.forEach((k, v) => _location[k] = v);
     for (final k in d.removedLocations) {
       _location.remove(k);
@@ -408,6 +410,7 @@ class AgentWorld {
     _rescan(key);
     _movers.remove(key);
     _location.remove(key);
+    _locationVersion++;
     _poses.remove(key);
     _absolutePoses.remove(key);
   }
@@ -420,6 +423,7 @@ class AgentWorld {
     final key = lowerName(agent);
     _rescan(key);
     _location[key] = info;
+    _locationVersion++;
   }
 
   /// The agent's current attachment (runtime, else the scene's).
@@ -544,6 +548,7 @@ class AgentWorld {
           : _sceneLocation(agent);
       if (li == was) return;
       _location[key] = li;
+      _locationVersion++;
       nodes.setAnchor(
         agent,
         JointValue(
@@ -634,6 +639,11 @@ class AgentWorld {
 
   Object? _scanStampEnd;
   int _locationEdits = 0, _locationEditsEnd = -1;
+
+  /// Counts the changes of the runtime attachments, which [parentOf] reads
+  /// first.
+  int get locationVersion => _locationVersion;
+  int _locationVersion = 0;
 
   void _move(String agent, AgentState? s, double dt) {
     final key = lowerName(agent);

@@ -22,6 +22,11 @@ final class _LiveAgent extends SceneAgent {
   /// The slice's agent epoch and snapshot reads that [_view] was found
   /// under (−1: not kept).
   int _viewEpoch = -1, _viewReads = -1;
+
+  /// The agent's parent ([RuntimeFrameSource._parentOf]) and the attachment
+  /// version, agent epoch and snapshot reads that it was found under.
+  LocationInfo? _parent;
+  int _parentAt = -1, _parentEpoch = -1, _parentReads = -1;
   bool? _isText;
   KeyValue _keys = _noKeys;
 

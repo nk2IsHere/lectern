@@ -281,7 +281,13 @@ class RuntimeFrameSource
   /// lists again while their values hold (a still agent's placement
   /// allocates nothing; perf).
   void _place(_LiveAgent l) {
-    _frameInto(l.name);
+    final li = _parentOf(l);
+    // An unattached agent's world is its local transform alone, made from
+    // the same values as [AgentWorld.worldInto] makes it.
+    final local = li == null || !li.attached
+        ? runtime.world.local(l.name)
+        : null;
+    _frameInto(l.name, local);
     final px = _fx, py = _fy, pz = _fz;
     var rx = _qx, ry = _qy, rz = _qz, rw = _qw;
     Float32List? world;
@@ -295,7 +301,14 @@ class RuntimeFrameSource
         ).storage;
       }
     }
-    world ??= runtime.world.worldInto(l.name, _worldScratch).storage;
+    world ??= local != null
+        ? (_worldScratch..setFromTranslationRotationScale(
+                local.translation,
+                local.rotation,
+                _one,
+              ))
+              .storage
+        : runtime.world.worldInto(l.name, _worldScratch).storage;
     final pos = l._position, rot = l._rotation, w = l._world;
     if (pos.length != 3 ||
         !_same(pos[0], px) ||
@@ -322,6 +335,27 @@ class RuntimeFrameSource
       a == b && a.isNegative == b.isNegative;
 
   final _worldScratch = Matrix4.zero();
+  static final _one = Vector3(1, 1, 1);
+
+  /// [l]'s parent as [AgentWorld.parentOf] gives it, kept while the
+  /// runtime attachments, the slice's agent epoch and its snapshot reads
+  /// are those it was found under.
+  LocationInfo? _parentOf(_LiveAgent l) {
+    final slice = _slice, w = runtime.world;
+    if (slice.namesCacheable &&
+        l._parentAt == w.locationVersion &&
+        l._parentEpoch == slice.agentEpoch &&
+        l._parentReads == slice.snapReads) {
+      return l._parent;
+    }
+    final li = w.parentOf(l.name);
+    l
+      .._parent = li
+      .._parentAt = w.locationVersion
+      .._parentEpoch = slice.agentEpoch
+      .._parentReads = slice.snapReads;
+    return li;
+  }
 
   /// A `Camera Facing` agent's world rotation (type 0, the only one ep201
   /// uses: the hint dots): the shown camera's world rotation times 180°
@@ -336,13 +370,11 @@ class RuntimeFrameSource
   }
 
   /// [_frame] of [agent] into [_fx]…[_qw]: an unattached agent's from its
-  /// local transform without the objects [_frame] makes (perf: most agents
-  /// placed a frame are unattached).
-  void _frameInto(String agent) {
-    final li = runtime.world.parentOf(agent);
-    if (li == null || !li.attached) {
-      final j = runtime.world.local(agent);
-      final t = j.translation, r = j.rotation;
+  /// local transform [local] without the objects [_frame] makes (perf: most
+  /// agents placed a frame are unattached).
+  void _frameInto(String agent, JointValue? local) {
+    if (local != null) {
+      final t = local.translation, r = local.rotation;
       _fx = t.x;
       _fy = t.y;
       _fz = t.z;

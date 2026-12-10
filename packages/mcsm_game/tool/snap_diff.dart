@@ -349,7 +349,7 @@ const snapDiffIgnore = [
   'AgentWorld._sentAbsolute', 'AgentWorld._sentAnchors',
   'AgentWorld._anchorStamp', 'AgentWorld._anchorGen',
   'AgentWorld._anchorScratch', 'AgentWorld._parents', 'AgentWorld._posers',
-  'AgentWorld._jointScratch',
+  'AgentWorld._jointScratch', 'AgentWorld._locationVersion',
   'GameAgent._posView', 'GameAgent._rotView', 'GameAgent._pos',
   'GameAgent._rot', 'GameAgent._anchor',
   'GameAgent._world', 'GameAgent._worldAt', 'GameAgent._worldValued',
