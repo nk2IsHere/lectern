@@ -706,8 +706,6 @@ class ChoreEngine {
     return f.lerp(f.load(base), f.main, f.coverage);
   }
 
-  final _transientKeysOf = Expando<Set<String>>('transient keys');
-
   static final _maskIdentity = JointValue.identity();
 
   final _animatedOf = Expando<Map<SkeletonData, List<bool>>>('animated joints');

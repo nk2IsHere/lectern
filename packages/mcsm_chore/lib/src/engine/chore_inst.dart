@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../mix/location_info.dart';
@@ -41,6 +43,12 @@ class ResourceBinding {
 
   /// For a Procedural_LookAt resource: its axis chores and solver state.
   LookAtAxes? lookAt;
+
+  /// The key search hints of its clip's tracks for this player, two per
+  /// bound joint, and the bound joint list they are for. Kept by the
+  /// engine.
+  Int32List? sampleHints;
+  Object? sampleHintsFor;
 
   /// Without a `Time` curve the resource is time-synced: its time is the
   /// chore's eval time, with no clamp or wrap of its own.
@@ -103,6 +111,10 @@ class ChoreAgentInst {
   /// The engine's pose-mixer order for these bindings (its `_PoseOrder`:
   /// history, so a snapshot carries it); null until the first mix.
   Object? poseOrder;
+
+  /// The engine's lookups of [sceneAgent] in the slice, kept while the
+  /// slice's names resolve the same. Null until the first evaluation.
+  Object? lookups;
 }
 
 /// A playing chore: its controller, agent instances and remap.

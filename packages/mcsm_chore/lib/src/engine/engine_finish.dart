@@ -409,8 +409,11 @@ extension ChoreEngineFinish on ChoreEngine {
   /// the non-skeletal pref; 0x400000 under mFlags & 1) are left out. Fixed
   /// per instance (see formats/telltale/engine-api/properties.md, "Every
   /// transient value of a playing chore holds its E key").
-  Set<String> _transientKeys(ChoreAgentInst ai) =>
-      _transientKeysOf[ai] ??= _newTransientKeys(ai);
+  Set<String> _transientKeys(ChoreAgentInst ai) {
+    // alloc: once per chore agent instance
+    final l = (ai.lookups ??= _Lookups()) as _Lookups;
+    return l.transientKeys ??= _newTransientKeys(ai);
+  }
 
   // The miss path apart, as [_newAnimatedJoints].
   Set<String> _newTransientKeys(ChoreAgentInst ai) {

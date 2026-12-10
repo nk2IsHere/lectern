@@ -72,6 +72,7 @@ extension SliceIndexSnap on SliceIndex {
         ..markEdited();
     }
     agentEpoch = r.int_();
+    snapReads++;
     _byExactEpoch = -1;
     _byExact.clear();
     warm = r.boolean();

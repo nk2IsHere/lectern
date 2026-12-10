@@ -46,8 +46,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final perAgent = _perAgent..clear();
     for (final r in _roots) {
       for (final ai in r.agents) {
-        if (!live(ai.sceneAgent, r.scene)) continue;
-        final sk = _skeleton(ai.sceneAgent);
+        if (!_liveAi(ai, r.scene)) continue;
+        final sk = _skeletonAi(ai);
         final parts = _gather(ai, sk).parts();
         // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
         // the agent's Mover mixer +0x70 under the chore controller, so the
@@ -170,9 +170,9 @@ extension ChoreEngineEvaluate on ChoreEngine {
     for (final r in _roots) {
       for (final ai in r.agents) {
         if (level >= 0 && (_depth[ai.sceneAgent] ?? 0) != level) continue;
-        if (!live(ai.sceneAgent, r.scene)) continue;
+        if (!_liveAi(ai, r.scene)) continue;
 
-        final sk = _skeleton(ai.sceneAgent);
+        final sk = _skeletonAi(ai);
         // A skeleton-less agent has no pose (its prop clips and blocking are
         // values): nothing to gather (perf).
         if (sk == null) continue;
@@ -405,6 +405,59 @@ extension ChoreEngineEvaluate on ChoreEngine {
     return byHost[host] = null;
   }
 
+  /// [ai]'s lookups, made again when the slice's names may resolve
+  /// differently ([SliceIndex.agentEpoch]).
+  _Lookups _lookups(ChoreAgentInst ai) {
+    final s = slice;
+    // alloc: once per chore agent instance
+    final l = (ai.lookups ??= _Lookups()) as _Lookups;
+    final epoch = s.namesCacheable ? s.agentEpoch : -1;
+    if (epoch < 0 || l.epoch != epoch || l.reads != s.snapReads) {
+      l
+        ..epoch = epoch
+        ..reads = s.snapReads
+        ..stemMade = false
+        ..skeletonMade = false
+        ..liveMade = false;
+    }
+    return l;
+  }
+
+  /// [live] of [ai]'s scene agent in [scene], kept in its lookups.
+  bool _liveAi(ChoreAgentInst ai, String? scene) {
+    final l = _lookups(ai);
+    if (!l.liveMade || !identical(l.liveScene, scene)) {
+      l
+        ..live = live(ai.sceneAgent, scene)
+        ..liveScene = scene
+        ..liveMade = true;
+    }
+    return l.live;
+  }
+
+  /// The skeleton stem of [ai]'s scene agent, kept in its lookups.
+  String? _stemAi(ChoreAgentInst ai) {
+    final l = _lookups(ai);
+    if (!l.stemMade) {
+      l
+        ..stem = slice.agent(ai.sceneAgent)?.skeleton
+        ..stemMade = true;
+    }
+    return l.stem;
+  }
+
+  /// [_skeleton] of [ai]'s scene agent, kept in its lookups.
+  SkeletonData? _skeletonAi(ChoreAgentInst ai) {
+    final l = _lookups(ai);
+    if (!l.skeletonMade) {
+      final stem = _stemAi(ai);
+      l
+        ..skeleton = stem == null ? null : slice.skeleton(stem)
+        ..skeletonMade = true;
+    }
+    return l.skeleton;
+  }
+
   SkeletonData? _skeleton(String agent) {
     final stem = slice.agent(agent)?.skeleton;
     return stem == null ? null : slice.skeleton(stem);
@@ -414,4 +467,17 @@ extension ChoreEngineEvaluate on ChoreEngine {
     if (c.name != c.crc) _names[c.crc] = c.name;
     return c.crc;
   }
+}
+
+/// A chore agent instance's lookups of its scene agent (ChoreAgentInst
+/// .lookups), each made on its first ask in an epoch.
+final class _Lookups {
+  int epoch = -1, reads = 0;
+  bool liveMade = false, stemMade = false, skeletonMade = false;
+  bool live = false;
+  String? liveScene, stem;
+  SkeletonData? skeleton;
+
+  /// The engine's _transientKeys, made once whatever the epoch.
+  Set<String>? transientKeys;
 }

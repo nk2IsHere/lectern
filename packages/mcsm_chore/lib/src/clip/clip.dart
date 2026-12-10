@@ -33,14 +33,18 @@ class _Sampler {
     return true;
   }
 
-  /// Index of the last key with time ≤ [t] (−1 before the first).
-  int _at(double t) {
+  /// Index of the last key with time ≤ [t] (−1 before the first), from
+  /// the search hint [h] (any index gives the same answer).
+  int _at(double t, int h) {
     final n = times.length;
     if (_sorted && n > 0) {
       if (t >= times[n - 1]) return n - 1;
       if (t < times[0]) return -1;
-      final h = _hint;
-      if (h < n - 1 && times[h] <= t && t < times[h + 1]) return h;
+      if (h >= 0 && h < n - 1 && times[h] <= t) {
+        if (t < times[h + 1]) return h;
+        // The next segment, where a clip playing on moves to.
+        if (h < n - 2 && t < times[h + 2]) return h + 1;
+      }
     }
     var lo = 0, hi = n - 1, found = -1;
     while (lo <= hi) {
@@ -52,7 +56,6 @@ class _Sampler {
         hi = mid - 1;
       }
     }
-    if (found >= 0) _hint = found;
     return found;
   }
 
@@ -62,8 +65,18 @@ class _Sampler {
   int _a = 0, _b = 0;
   double _f = 0;
 
-  void _span(double t) {
-    final i = _at(t);
+  /// [hints] holds a search hint per track of one player of the clip (a
+  /// chore resource), at [k]. Without it the sampler's own hint serves
+  /// every player.
+  void _span(double t, [Int32List? hints, int k = 0]) {
+    final int i;
+    if (hints == null) {
+      i = _at(t, _hint);
+      if (i >= 0) _hint = i;
+    } else {
+      i = _at(t, hints[k]);
+      if (i >= 0) hints[k] = i;
+    }
     if (i < 0) {
       _a = _b = 0;
       _f = 0;
@@ -113,8 +126,8 @@ class _Sampler {
   }
 
   /// [vec3Into] into [out][o..o+2] (a [JointFrame] slot's translation).
-  void vec3At(Float32List out, int o, double t) {
-    _span(t);
+  void vec3At(Float32List out, int o, double t, [Int32List? hints, int k = 0]) {
+    _span(t, hints, k);
     final a = _a, b = _b, f = _f, v = values;
     // Vector3.setValues stores z, y, x.
     out[o + 2] = v[a + 2] + (v[b + 2] - v[a + 2]) * f;
@@ -124,8 +137,8 @@ class _Sampler {
 
   /// [quatInto] into [out][o..o+3] (a [JointFrame] slot's rotation): the
   /// same values stored, then Quaternion.normalize on them.
-  void quatAt(Float32List out, int o, double t) {
-    _span(t);
+  void quatAt(Float32List out, int o, double t, [Int32List? hints, int k = 0]) {
+    _span(t, hints, k);
     final a = _a, b = _b, f = _f, v = values;
     final a0 = v[a], a1 = v[a + 1], a2 = v[a + 2], a3 = v[a + 3];
     final b0 = v[b], b1 = v[b + 1], b2 = v[b + 2], b3 = v[b + 3];
@@ -341,12 +354,21 @@ class Clip {
 
   /// [sampleJoint] into a new slot of [f] (perf: the chore engine's joint
   /// values are struct-of-arrays); the same float32 bits.
-  int sampleJointSlot(ClipJoint j, double t, bool additive, JointFrame f) {
+  /// [hints] holds the search hints of one player of the clip, the
+  /// rotation's at [k] and the translation's at k + 1.
+  int sampleJointSlot(
+    ClipJoint j,
+    double t,
+    bool additive,
+    JointFrame f, [
+    Int32List? hints,
+    int k = 0,
+  ]) {
     final s = f.slot();
     final v = f.v, o = s * 8;
     final track = j.track;
     if (track._rotation case final r?) {
-      r.quatAt(v, o, t);
+      r.quatAt(v, o, t, hints, k);
     } else if (additive) {
       v[o] = 0;
       v[o + 1] = 0;
@@ -360,7 +382,7 @@ class Clip {
       v[o + 3] = q[3];
     }
     if (track._translation case final tr?) {
-      tr.vec3At(v, o + 4, t);
+      tr.vec3At(v, o + 4, t, hints, k + 1);
     } else if (additive) {
       v[o + 4] = 0;
       v[o + 5] = 0;

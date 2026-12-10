@@ -283,6 +283,10 @@ class SliceIndex {
   /// [liveAgent]'s answers may have changed.
   void liveAgentsChanged() => agentEpoch++;
 
+  /// The snapshots read into the slice. A read sets [agentEpoch] back to
+  /// the snapshot's.
+  int snapReads = 0;
+
   /// Whether [agent]'s answer for a name holds while [agentEpoch] does.
   bool get namesCacheable => _liveAgent == null || liveAgentReportsChanges;
 

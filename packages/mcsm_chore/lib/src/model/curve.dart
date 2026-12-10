@@ -97,7 +97,14 @@ extension FloatCurve on Curve<double> {
       if (t >= times[n - 1]) return values[n - 1];
       if (t < times[0]) return values[0];
       final h = _hint;
-      if (h < n - 1 && times[h] <= t && t < times[h + 1]) i = h;
+      if (h < n - 1 && times[h] <= t) {
+        if (t < times[h + 1]) {
+          i = h;
+        } else if (h < n - 2 && t < times[h + 2]) {
+          // The next segment, where a chore playing on moves to.
+          i = _hint = h + 1;
+        }
+      }
     }
     if (i < 0) {
       var lo = 0, hi = n - 1;

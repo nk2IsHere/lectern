@@ -3,7 +3,7 @@ part of 'engine.dart';
 extension _ChoreGather on ChoreEngine {
   _Layer _gather(ChoreAgentInst ai, SkeletonData? sk, {JointValue? frame}) {
     final layer = _layer(sk);
-    final stem = slice.agent(ai.sceneAgent)?.skeleton;
+    final stem = _stemAi(ai);
     // Kind-4 values of the resource (and nested mixes) are dropped on
     // mFlags & 1 of the resource or of the receiving chore agent (see
     // formats/telltale/chore-values.md, "Clip movers and targeted blocking").
@@ -69,6 +69,21 @@ extension _ChoreGather on ChoreEngine {
         }
     }
     return layer;
+  }
+
+  /// [b]'s key search hints for its clip's bound joints [pose] and [add].
+  /// Each player of a clip keeps its own, as the agents of a crowd play one
+  /// clip at different times.
+  Int32List _sampleHints(
+    ResourceBinding b,
+    List<ClipJoint> pose,
+    List<ClipJoint> add,
+  ) {
+    final h = b.sampleHints;
+    if (h != null && identical(b.sampleHintsFor, pose)) return h;
+    b.sampleHintsFor = pose;
+    // alloc: once per binding and bound clip
+    return b.sampleHints = Int32List(2 * (pose.length + add.length));
   }
 
   /// [ai]'s bindings in resource order.
@@ -432,9 +447,11 @@ extension _ChoreGather on ChoreEngine {
           final (clipPose, clipAdd) = clip.bind(sk, sk.indexOfFn);
           final weights = gm.weights;
           final t = b.time, pri = rc.priority, am = b.additiveMix;
+          final hints = _sampleHints(b, clipPose, clipAdd);
           for (var k = 0; k < 2; k++) {
             final additive = k == 1;
             final cjs = additive ? clipAdd : clipPose;
+            final h0 = additive ? 2 * clipPose.length : 0;
             for (var i = 0; i < cjs.length; i++) {
               final cj = cjs[i];
               var j = cj.joint;
@@ -456,7 +473,14 @@ extension _ChoreGather on ChoreEngine {
               } else {
                 final mw = weights?[j] ?? 1.0;
                 if (mw <= 0) continue;
-                slot = clip.sampleJointSlot(cj, t, additive, f);
+                slot = clip.sampleJointSlot(
+                  cj,
+                  t,
+                  additive,
+                  f,
+                  hints,
+                  h0 + 2 * i,
+                );
               }
               final ew = w * (weights?[j] ?? 1.0);
               f.addEntry(jl, j, slot, pri, ew, am, additive, ew);
