@@ -184,8 +184,12 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   agent's draws take the render scale that its look read once.
 - S1's particle emitters keep their live particles in a typed list per field (`_ParticleStore`): the update, the
   simulation and the fill walk them in memory order with the same float32 steps as the vectors had. The fill keeps
-  its kept particles in typed scratch and each emitter its own quads, of which the frame's buckets take views. The
-  frame source checks an emitter's scene before its `Runtime: Visible` key.
+  its kept particles in typed scratch and writes each emitter's quads in the meshes' 72-byte vertex layout, of which
+  the frame's buckets take views and the plan copies them whole. It works out the four corners of a quad and copies
+  two of them into its fifth and sixth vertices. The frame source checks an emitter's scene before its
+  `Runtime: Visible` key.
+- The plan writer renews the check of a steady block at each reference to a kept draw or dispatch that binds it. A
+  new dispatch over S1's skin once sources, 47 MB at Ep104's chasm, then sends them by id without hashing them.
 - The runner binds a pulled bucket's stages from inputs found once per draw and stage (`_PulledInputs`), as it binds
   a recorded draw's.
 - Packed poses are read by slot: each joint poser keeps a table of the skeleton's joints' slots per pose layout
@@ -507,6 +511,11 @@ The Town Fair's builder headless (`route_plan --codec`, 688–700 s, M2 Pro, two
 2026-12-10): the build went from 7.8 and 9.4 ms a frame to 6.4 and 7.2 and the encode from 2.9 and 3.1 to 1.0 with
 the shared palette rows and products, the skin once records, the marked skin sources and the caster memos kept on
 the shadow sets.
+
+Ep104's forest cave (413–425 s) and chasm (270–280 s) headless the same way (two rounds back to back at loads 4 to
+12, 2026-12-10): the cave's build went from 4.4 and 4.2 ms a frame to 3.6 and 3.9 with the particle fill in the
+vertex layout, and the chasm's encode from 3.1 and 2.9 ms to 1.5 with the steady checks renewed through kept
+dispatches.
 
 ### Memory
 
@@ -1208,3 +1217,8 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   the builder taking the sim's snapshot directly without the UI's forward copy, the runner's per-pass objects (Flutter
   GPU's `RenderPass` and its vertex-view list, the pulled buckets' views), the sim's vector math and Lua values.
 - Retained or indirect command encoding for static items, if per-draw encode remains the UI's largest cost.
+- S1's skin once sources only grow, and each growth is a new view that crosses whole. Ep104's chasm adds a skinned
+  mesh every 3 to 50 frames, and each addition sends the sources again, 47 MB copied twice on the build isolate and
+  uploaded into a new device buffer by the runner. On the workstation's player (RTX 4060 Ti, load 5) the chasm's
+  encode is 1.4 ms at p50 and 36 ms at p95. A growth sent as its new tail, which the reader and the runner append to
+  the buffer that they hold, removes it with the same plans.
