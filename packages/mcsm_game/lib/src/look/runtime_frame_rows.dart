@@ -28,6 +28,38 @@ final class _AgentSkin {
   Int32List posedBits = Int32List(0);
   Int32List posedStamps = Int32List(0);
 
+  /// The packed pose that [frame]'s rows were made from: its skeleton, its
+  /// joint names and a copy of its floats.
+  Object? poseSkeleton;
+  PoseKeys? poseKeys;
+  Float32List pose = _noPose;
+  int poseFloats = -1;
+
+  /// Whether [p], the packed pose of [poser], holds the pose that [frame]'s
+  /// rows were made from, bit for bit; else keeps a copy of it.
+  bool samePose(JointPoser poser, PackedPose p) {
+    final n = p.floats, d = p.data;
+    var same =
+        n == poseFloats &&
+        identical(poser.skeleton, poseSkeleton) &&
+        identical(p.poseKeys, poseKeys);
+    for (var i = 0; same && i < n; i++) {
+      final x = d[i], y = pose[i];
+      same = x == y && x.isNegative == y.isNegative;
+    }
+    if (same) return true;
+    // alloc: a pose larger than the copy
+    if (pose.length < n) pose = Float32List(n);
+    pose.setRange(0, n, d);
+    poseFloats = n;
+    poseSkeleton = poser.skeleton;
+    poseKeys = p.poseKeys;
+    return false;
+  }
+
+  /// Forgets the pose: the next frame's rows are made anew.
+  void forgetPose() => poseFloats = -1;
+
   /// Each palette's rows as last given ([RuntimeFrameSource._skin], and
   /// [RuntimeFrameSource._joints]'s): a frame's meshes and passes ask for
   /// the same palette several times, and a still agent's rows hold from
@@ -60,6 +92,8 @@ final class _AgentSkin {
     posedStamps = Int32List(n);
   }
 }
+
+final _noPose = Float32List(0);
 
 /// A palette's rows as last given, and the agent frame they are of: the
 /// same list again while they hold bit for bit, else the other of two
@@ -228,16 +262,25 @@ extension _FrameSkins on RuntimeFrameSource {
   }
 
   /// [agent]'s joint state for the runtime's time: a new frame (the world
-  /// moved) takes a fresh poser and drops the chain products.
+  /// moved) takes a fresh poser and drops the chain products. The same
+  /// poser over a packed pose that holds the last frame's floats keeps the
+  /// frame, and with it the rows made in it.
   _AgentSkin _skinAt(String agent) {
     final s = _skins[agent] ??= _AgentSkin();
     final time = runtime.time;
     if (s.at != time) {
+      s.at = time;
+      final poser = runtime.world.jointPoser(agent);
+      final pose = poser?.pose;
+      if (poser != null && pose is PackedPose) {
+        if (s.samePose(poser, pose) && identical(poser, s.poser)) return s;
+      } else {
+        s.forgetPose();
+      }
       s
-        ..at = time
         ..frame += 1
         ..prefixes.clear()
-        ..poser = runtime.world.jointPoser(agent);
+        ..poser = poser;
     }
     return s;
   }

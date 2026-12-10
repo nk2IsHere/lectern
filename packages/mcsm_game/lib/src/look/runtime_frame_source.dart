@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
+import '../sim/packed_pose.dart' show PackedPose, PoseKeys;
 import '../util/math3d.dart';
 import 'runtime_particles.dart';
 import 'sliced_mesh_stem.dart';

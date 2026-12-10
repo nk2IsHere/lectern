@@ -21,6 +21,9 @@ final class JointPoser {
   /// The skeleton the joints' indices ([indexOf]) are of.
   Object get skeleton => _sk;
 
+  /// The pose it reads.
+  Map<String, JointValue> get pose => _pose;
+
   /// How many joints the skeleton has.
   int get jointCount => _sk.joints.length;
 
