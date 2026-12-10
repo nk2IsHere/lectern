@@ -412,6 +412,9 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - Agents are found by agent key, the slice's dense number of a case-folded agent name
   ([integer ids](../superpowers/specs/2026-12-10-integer-ids-design.md)). Every isolate gives the manifest's names the
   same keys and the frame message carries the key of each run-time entry, which the replica checks.
+- The chore engine keeps each agent name's latest and kept states, its current joint values and its skeleton lookups
+  in one slot per spelling of the name. The world keeps each agent's poses, runtime attachment, Mover state and what
+  the last delta sent of them in one record per lower-cased name. The snapshots and the deltas keep their order.
 - Captures are byte-identical between inline and isolate.
 
 ### Seasons
