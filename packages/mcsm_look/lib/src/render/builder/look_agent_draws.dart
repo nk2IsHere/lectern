@@ -872,6 +872,13 @@ final class _SetState {
   /// of vectors of four.
   // alloc: once per set and view
   late final Int64List paramsWords = params.buffer.asInt64List();
+
+  /// [paramsWords] before this frame's first write.
+  // alloc: once per set and view
+  Int64List? lastWords;
+
+  /// The frame of [lastWords].
+  int writtenIn = -1;
   // alloc: once per set and view
   final object = Float32List(20);
   // alloc: once per set and view

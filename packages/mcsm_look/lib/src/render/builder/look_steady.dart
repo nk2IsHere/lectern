@@ -11,13 +11,15 @@ final class _SteadyParams {
   /// The blocks that the shadow pass changed this frame.
   final changed = KeptSet<Float32List>.identity();
 
-  /// A block's last bits while [_TtSteady._putParams] writes it.
-  Int64List scratch = Int64List(0);
+  /// The sets whose blocks [_TtSteady._putParams] wrote this frame. Each
+  /// one's bits before the write are in its [_SetState.lastWords].
+  final written = KeptList<_SetState>();
 
   void clear() {
     floats.clear();
     bytes.clear();
     changed.clear();
+    written.clear();
   }
 }
 
@@ -50,37 +52,40 @@ extension _TtSteady on LookPasses {
   }
 
   /// Writes [base] and the packed lighting [lit] into the MaterialParams of
-  /// [st] and compares their bits with the block's last ones. A block that
-  /// keeps its bits is a steady candidate. A changed block is marked
-  /// rewritten and is not steady this frame.
+  /// [st] and keeps the block's last bits. The frame's end compares them
+  /// with the block's final bits, after the shadow pass wrote its values.
   void _putParams(_SetState st, Float32List base, List<Vector4> lit) {
-    final params = st.params, words = st.paramsWords;
-    final n = words.length;
-    final s = _steady;
-    if (s.scratch.length < n) {
-      // alloc: once the scratch is outgrown
-      s.scratch = Int64List(n * 2);
+    final words = st.paramsWords;
+    if (st.writtenIn != _slots.frame) {
+      st.writtenIn = _slots.frame;
+      // alloc: once per set and view
+      (st.lastWords ??= Int64List(words.length)).setAll(0, words);
+      _steady.written.add(st);
     }
-    final had = s.scratch..setRange(0, n, words);
-    params.setAll(0, base);
-    LookPasses._putLighting(params, lit);
-    var same = true;
-    for (var i = 0; same && i < n; i++) {
-      same = had[i] == words[i];
-    }
-    if (same) {
-      _steadyCandidate(params, st.paramsBytes);
-      return;
-    }
-    s.changed.add(params);
-    _slots.markRewritten(st.paramsBytes);
+    st.params.setAll(0, base);
+    LookPasses._putLighting(st.params, lit);
   }
 
   /// Marks the frame's candidates that the shadow pass left alone.
+  /// A written block that ends with its last bits is steady too. Any other
+  /// written block is marked rewritten.
   void _markSteadyParams() {
     final s = _steady;
     for (var i = 0; i < s.floats.length; i++) {
       if (!s.changed.contains(s.floats[i])) _slots.markSteady(s.bytes[i]);
+    }
+    for (var i = 0; i < s.written.length; i++) {
+      final st = s.written[i];
+      final words = st.paramsWords, last = st.lastWords!;
+      var same = true;
+      for (var j = 0; same && j < words.length; j++) {
+        same = last[j] == words[j];
+      }
+      if (same) {
+        _slots.markSteady(st.paramsBytes);
+      } else {
+        _slots.markRewritten(st.paramsBytes);
+      }
     }
     s.clear();
   }
