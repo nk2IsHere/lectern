@@ -228,6 +228,12 @@ class _AgentKeys {
   /// draws bind their blocks by role (mesh_draw_kept.dart).
   final animatedMaterials = KeptSet<T3Material>.identity();
 
+  /// Each material's values as [_refresh] dropped them when one key changed
+  /// from a double, by that double. A flipbook's key, such as the frame of
+  /// a fire block's flames, returns to each of its values.
+  // alloc: with the agent's keys, once per material that animates
+  final _dropped = Map<T3Material, _Dropped>.identity();
+
   /// [materialTextures] under texture swaps, while the swaps are the same
   /// object at the same version.
   Map<T3Material, Map<String, (TextureRef, SamplerState?)>> swappedTextures(
@@ -337,6 +343,13 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
       break;
     }
   }
+  // With one key that changed from a double to a double, each dropped
+  // material is kept by the old value. One kept by the new value comes back
+  // while all of its reads hold.
+  final one = changed.length == 1 ? changed[0] : null;
+  final from = one == null ? null : k._reads[one];
+  final to = one == null ? null : a.keys(one);
+  final byValue = from is double && to is double;
   for (var i = 0; i < changed.length; i++) {
     k._reads[changed[i]] = snapRead(a.keys(changed[i]));
   }
@@ -346,12 +359,22 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
   k.materialReads.forEach(_dropIfRead);
   for (var i = 0; i < dropped.length; i++) {
     final m = dropped[i];
-    k.materialReads.remove(m);
-    k.materials.remove(m);
-    k.standards.remove(m);
-    k.libraries.remove(m);
-    k.materialTextures.remove(m);
+    final reads = k.materialReads.remove(m);
+    final buffers = k.materials.remove(m);
+    final standard = k.standards.remove(m);
+    final library = k.libraries.remove(m);
+    final textures = k.materialTextures.remove(m);
     k.animatedMaterials.add(m);
+    if (!byValue || reads == null || buffers == null) continue;
+    // alloc: once per material that animates
+    final kept = k._dropped[m] ??= _Dropped();
+    if (kept.off) continue;
+    _keepDropped(kept, from, reads, buffers, standard, library, textures);
+    final back = kept.values[to];
+    if (back != null && agentReadsHold(back.$1, a)) {
+      kept.hits++;
+      _takeBack(k, m, back);
+    }
   }
   dropped.clear();
   k
@@ -362,6 +385,65 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
     .._hidden.clear()
     .._refreshes += 1;
   return true;
+}
+
+/// A material's reads, buffers, standard block, library rows and textures.
+typedef _MaterialValues = (
+  Map<String, Object?>,
+  MaterialBuffers,
+  Uint8List?,
+  Uint8List?,
+  Map<String, (TextureRef, SamplerState?)>?,
+);
+
+/// A material's values kept by the value of its key ([_AgentKeys._dropped]),
+/// with the count of those taken back since the last 64 were kept. A
+/// material none of whose 64 values came back keeps no more.
+final class _Dropped {
+  // alloc: once per material that animates
+  final values = <double, _MaterialValues>{};
+  int hits = 0;
+  bool off = false;
+}
+
+void _keepDropped(
+  _Dropped kept,
+  double at,
+  Map<String, Object?> reads,
+  MaterialBuffers buffers,
+  Uint8List? standard,
+  Uint8List? library,
+  Map<String, (TextureRef, SamplerState?)>? textures,
+) {
+  final values = kept.values;
+  final had = values[at];
+  // The values taken back at this key's value and dropped again.
+  if (had != null &&
+      identical(had.$1, reads) &&
+      identical(had.$2, buffers) &&
+      identical(had.$3, standard) &&
+      identical(had.$4, library) &&
+      identical(had.$5, textures)) {
+    return;
+  }
+  if (had == null && values.length >= 64) {
+    values.clear();
+    if (kept.hits == 0) {
+      kept.off = true;
+      return;
+    }
+    kept.hits = 0;
+  }
+  // alloc: once per material and value of its key
+  values[at] = (reads, buffers, standard, library, textures);
+}
+
+void _takeBack(_AgentKeys k, T3Material m, _MaterialValues v) {
+  k.materialReads[m] = v.$1;
+  k.materials[m] = v.$2;
+  if (v.$3 case final b?) k.standards[m] = b;
+  if (v.$4 case final b?) k.libraries[m] = b;
+  if (v.$5 case final t?) k.materialTextures[m] = t;
 }
 
 _AgentKeys? _refreshKeys;
