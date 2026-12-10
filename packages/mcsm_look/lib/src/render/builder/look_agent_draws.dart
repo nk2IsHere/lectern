@@ -580,7 +580,7 @@ extension _TtAgentKeep on LookPasses {
     _AgentSets sets,
     Map<String, Matrix4>? binds,
   ) {
-    final list = frame.entry(a.name)?.json['meshes'] as List?;
+    final list = sets.entry?.json['meshes'] as List?;
     var meshes = sets.casterMeshes;
     if (meshes == null || !identical(sets.casterMeshesOf, list)) {
       sets.casterMeshesOf = list;

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
+import 'package:mcsm_chore/mcsm_chore.dart' show SliceAgent, SliceIndex;
 import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_assets/prismarine_assets.dart'

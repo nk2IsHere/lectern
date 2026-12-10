@@ -32,6 +32,9 @@ final class _AgentSets {
   final meshBounds = <String, MeshBounds>{};
   Map<String, Matrix4>? binds;
 
+  /// The agent's manifest entry in the frame that last asked for these sets.
+  SliceAgent? entry;
+
   /// The bounds of the meshes of the entry's mesh list [casterMeshesOf],
   /// for the caster box.
   List<MeshBounds>? casterMeshes;
@@ -88,8 +91,8 @@ extension _TtAgentSets on LookPasses {
     // alloc: once per scene
     final byName = _agentSetsBy[frame] ??= {};
     final had = byName[a.name];
-    if (had != null && had.holds(a, look, rig)) return had;
-    return byName[a.name] = _makeSets(a, look, frame, rig);
+    if (had != null && had.holds(a, look, rig)) return had..entry = entry;
+    return byName[a.name] = _makeSets(a, look, frame, rig)..entry = entry;
   }
 
   // alloc-cold: an agent whose sets changed
