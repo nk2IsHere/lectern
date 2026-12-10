@@ -216,6 +216,8 @@ Future<void> lookRoutePlan(List<String> args) async {
       reader = PlanReader();
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
   var builds = 0, draws = 0, kept = 0;
+  // Each timed frame's encode, in µs, for its spread.
+  final encodes = <int>[];
   var lastDraws = HashSet<DrawPlan>.identity();
   final luaAt = [
     for (final a in args)
@@ -304,9 +306,11 @@ Future<void> lookRoutePlan(List<String> args) async {
     }
     lastDraws = now;
     if (codec) {
+      final e0 = encodeSw.elapsedMicroseconds;
       encodeSw.start();
       final m = writer.write(p, const []);
       encodeSw.stop();
+      encodes.add(encodeSw.elapsedMicroseconds - e0);
       decodeSw.start();
       p = reader.read(m).$1;
       decodeSw.stop();
@@ -327,6 +331,17 @@ Future<void> lookRoutePlan(List<String> args) async {
       ', ${draws ~/ (builds == 0 ? 1 : builds)} draws a frame, '
       '${kept ~/ (builds == 0 ? 1 : builds)} kept',
     );
+    if (encodes.isNotEmpty) {
+      encodes.sort();
+      String at(double q) =>
+          (encodes[((encodes.length - 1) * q).round()] / 1000).toStringAsFixed(
+            2,
+          );
+      stdout.writeln(
+        'encode ms: p50 ${at(0.5)}, p95 ${at(0.95)}, p99 ${at(0.99)}, '
+        'max ${at(1)}',
+      );
+    }
     if (out == null) return;
   }
   if (out == null) return;
