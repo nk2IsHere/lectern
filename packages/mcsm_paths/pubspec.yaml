@@ -10,7 +10,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_archive
-      ref: fa64de78027f4b71810a93029b3be18df33c1fdf
+      ref: b7804e231aebb80951e7ecbaaebb238d4286298f
   telltale:
     path: ../telltale
   yaml: ^3.1.2
