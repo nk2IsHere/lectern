@@ -189,6 +189,10 @@ S2's look is in [s2](s2.md).
   vector_math's `rotated`.
 - The light composer is S1's own Lua in the game session, not a Dart copy.
 - LightEnv samples at the agent's `Render LightEnv Node` joint ("head" by default); lightmapped sets get no LightEnv.
+- An agent's `Render Axis Scale` × `Render Global Scale` scales its meshes about its origin in every pass, a skinned
+  agent's through its joints, and its caster box and LightEnv point once each, on a copy of the world that the frame
+  source keeps for the frame ([shadows](../formats/telltale/visual/shadows.md) "Type 3"). World Chicken Zombie's
+  chickens draw at 2.2 this way.
 - The projection is the exe's: vertical FoV·π/240, 16:9 with bars in episodes; menus fill the window's shape.
 - The game's RenderDelay holds presentation: a held frame shows the last drawn and a capture builds the second before
   each shot.
