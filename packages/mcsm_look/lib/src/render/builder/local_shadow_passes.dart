@@ -124,6 +124,10 @@ final class _LocalKeep {
   final blocks = <Map<String, Uint8List>>[];
   final viewports = <List<double>>[];
 
+  /// Per view: its casters' last answers of the face test.
+  // alloc: once per light
+  final faces = <ShadowFaceMemo>[];
+
   /// What the light and its cell gave, with the shader index's tables.
   EnvLight? light;
   int lightVersion = -1;
@@ -386,8 +390,12 @@ int _lightPasses(
       viewport = k.viewports[i] = List.unmodifiable([...vp, 0.0, 1.0]);
     }
     final blocks = k.blocks[i], slot = k.slots[i];
-    for (final d in casters) {
-      if (!meshDrawInShadowFace(d, v)) continue;
+    // alloc: a light's first frame with this view
+    if (k.faces.length == i) k.faces.add(ShadowFaceMemo());
+    final memo = k.faces[i]..begin(v, casters.length);
+    for (var n = 0; n < casters.length; n++) {
+      final d = casters[n];
+      if (!meshDrawInShadowFaceAt(d, v, memo, n)) continue;
       // A skinned caster's vertices are the frame's, whatever its draw.
       if (d.skinned) skinned = true;
       final draw = meshDrawPlan(

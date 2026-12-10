@@ -75,6 +75,64 @@ bool meshDrawInShadowFace(MeshDraw d, LocalShadowView v) =>
     v.reachesBox(d.viewBox, d.viewWorld) &&
         (d.mesh.flags & 1 != 0 || v.reaches(d.viewSphere));
 
+/// The answers of [meshDrawInShadowFace] for one shadow face over the frames,
+/// by the place of each caster in the face's list.
+final class ShadowFaceMemo {
+  // alloc-cold: once per light's view.
+  ShadowFaceMemo();
+
+  LocalShadowView? _view;
+  var _draws = List<MeshDraw?>.filled(0, null);
+  var _boxes = List<List<double>?>.filled(0, null);
+  var _placed = Int32List(0);
+  var _answers = Uint8List(0);
+
+  /// Starts a frame of [count] casters tested against [view].
+  void begin(LocalShadowView view, int count) {
+    if (!identical(view, _view)) {
+      _view = view;
+      _draws.fillRange(0, _draws.length, null);
+    }
+    if (_draws.length < count) _grow(count);
+  }
+
+  // alloc-cold: more casters in a face than any frame before.
+  void _grow(int count) {
+    final n = count * 2;
+    _draws = List<MeshDraw?>.filled(n, null)
+      ..setRange(0, _draws.length, _draws);
+    _boxes = List<List<double>?>.filled(n, null)
+      ..setRange(0, _boxes.length, _boxes);
+    _placed = Int32List(n)..setRange(0, _placed.length, _placed);
+    _answers = Uint8List(n)..setRange(0, _answers.length, _answers);
+  }
+}
+
+/// [meshDrawInShadowFace] for the caster [d] at place [i] of the list that
+/// [m] began for the face [v]: last frame's answer while the caster at that
+/// place is [d] with the same placement and box.
+bool meshDrawInShadowFaceAt(
+  MeshDraw d,
+  LocalShadowView v,
+  ShadowFaceMemo m,
+  int i,
+) {
+  if (!d._agent.cull) return true;
+  if (identical(m._draws[i], d) &&
+      m._placed[i] == d._placedAt &&
+      identical(m._boxes[i], d.viewBox)) {
+    return m._answers[i] != 0;
+  }
+  final inside =
+      v.reachesBox(d.viewBox, d.viewWorld) &&
+      (d.mesh.flags & 1 != 0 || v.reaches(d.viewSphere));
+  m._draws[i] = d;
+  m._boxes[i] = d.viewBox;
+  m._placed[i] = d._placedAt;
+  m._answers[i] = inside ? 1 : 0;
+  return inside;
+}
+
 /// Where [d] can be as posed: a deformable mesh's the sphere around its
 /// agent's posed box ([MeshDraw.viewBox] through [MeshDraw.viewWorld]),
 /// else its batch's sphere as the camera's view places it. Written into a
