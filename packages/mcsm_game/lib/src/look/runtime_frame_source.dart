@@ -697,7 +697,7 @@ class RuntimeFrameSource
         .._bones = skeleton == null ? null : _bonesOf(posed, skeleton)
         .._joints = skeleton == null ? null : _jointsOf(posed);
     }
-    final text = _isText(a, view.set);
+    final text = l._isText ??= _isText(a, view.set);
     l
       ..facing = facing
       .._visible = visible
@@ -786,8 +786,10 @@ final class _LiveAgent extends SceneAgent {
       );
   final RuntimeFrameSource _source;
 
-  /// The view [_keys] reads (made again when the name's view changes).
+  /// The view [_keys] reads (made again when the name's view changes), and
+  /// whether its entry is a Text2 agent ([RuntimeFrameSource._isText]).
   PropertyView? _view;
+  bool? _isText;
   KeyValue _keys = _noKeys;
 
   /// Drawn camera facing (`Camera Facing`).
