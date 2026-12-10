@@ -157,7 +157,8 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
 - S1's pulled passes keep the plan's order, and the runner draws each run of consecutive draws with the same blocks
   and texture arrays as one instanced draw (a bucket). The occlusion and caster draws bind their TtDepthParams by
   value: one frame role for every set with the same 24 floats (`_DepthRoles`, emptied at a frame's start once it
-  holds 4,096 values). The casters of a shadow map share one FrameInfo role per source block (`_casterInfo`).
+  holds 4,096 values). A set takes the role it took before while the table holds it and its 24 floats are the same
+  bits, without hashing them. The casters of a shadow map share one FrameInfo role per source block (`_casterInfo`).
 - S1's builder keeps an agent's draws while its look, textures and sets hold: a still agent's while it stays in place
   (with no translucent draw, whatever its view depth), a skinned agent's whatever its pose, with its bounds, lighting,
   joints and caster box this frame's. It marks the role bytes that hold last frame's (`FrameSlots.markSteady`): the
@@ -171,7 +172,15 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   (`_samePalette`), and an agent's palettes with the same joints compute their products once a frame and copy them
   (`_JointGroup`), each keeping its own blocks and role. Each draw object keeps one record of its skin once blocks,
   its unskinned form and its row ids (`_DrawOnce`). Skin once's sources are marked rewritten in the frame that they
-  grow into a new view and steady after, which the plan writer honours for any block of a plan.
+  grow into a new view and steady after, which the plan writer honours for any block of a plan. Skin once keeps last
+  frame's joint, mesh and group tables, marked steady, while its places come in the same order with the same joint
+  bytes objects. The frame source's kept joint rows carry a fill number (`rowsFill`): a JointInfo block and a caster
+  box made from the same fill need no comparison of the rows. Such a box is last frame's. An agent's caster skin
+  finds its bones' binds, skinning matrices and palette entries by index. The particles' vertices are marked
+  rewritten.
+- S1's particle emitters keep their live particles in a typed list per field (`_ParticleStore`): the update, the
+  simulation and the fill walk them in memory order with the same float32 steps as the vectors had. The frame source
+  checks an emitter's scene before its `Runtime: Visible` key.
 - The runner binds a pulled bucket's stages from inputs found once per draw and stage (`_PulledInputs`), as it binds
   a recorded draw's.
 - Packed poses are read by slot: each joint poser keeps a table of the skeleton's joints' slots per pose layout
