@@ -534,13 +534,31 @@ creation).
 
 ### The worst scenes on the RTX
 
-A sweep of every episode on the workstation (2026-12-10, RTX 4060 Ti, a headless GNOME Shell at 3840 × 2160 and
-120 Hz, main 614e57f8c, `$MCSM_DATA/evidence/worst`) ran a window of each scene of the corpus's routes A of
-Ep102 to Ep108 and every 120 to 200 s of the owner's S2 routes, from route snapshots written by `route_check`. Every
-scene is bound by the CPU's isolates there, the GPU 9 to 19 % busy. Ranked by the frame gap's p90 at loads of 2 to 8:
-Ep204's cliffs (805 s) and Fred Town (1,605 s), Ep205's tower office (1,605 s), Ep201's recap and Ep202's damaged
-town, with S2's build isolate the longest stage. At loads of 30 the first were S1's Ep104 forest and Farlands, bound
-by S1's build isolate, and Ep103's mansion lab, by its sim.
+A sweep of 39 windows of 12 s on the workstation (2026-12-10, RTX 4060 Ti, a headless GNOME Shell at 3840 × 2160 and
+120 Hz, main 6b8fc3bef, loads of 1.5 to 3.8, `$MCSM_DATA/evidence/perf5/sweep-p5m.txt`) ranked the windows of earlier
+sweeps and the scenes of Ep106 to Ep108 and Ep202's wonderland and rebuilt town by the frame gap's p90. Ep104's chasm
+(260 s, 60.7 ms) and Sören's valley (90 s, 28.1 ms) were held by the GPU (below). Every other window is bound by the CPU,
+the build isolate's p90 the longest stage, then the UI's record: Ep204's cliffs (805 s, 31.2 ms) and Fred Town
+(1,605 s, 26.1 ms), Ep103's lab (2,619 s, 25.4 ms), Ep205's tower office (1,605 s, 22.3 ms), Ep101's Town Fair
+(688 s, 21.2 ms) and Ep107's town construct (4,618 s, 20.2 ms). The rest of Ep106 to Ep108 and Ep202's wonderland and
+rebuilt town stay at 8.3 to 18.3 ms.
+
+perf profiles of those windows (10 s each, `$MCSM_DATA/evidence/perf5/scripts/prof5.py`, which gives a function's
+callers and callees and the map lookups by their first own caller) rank S2's build isolate as the local shadows
+(30 %, `_lightPasses` 19 %, in it `meshDrawPlan` on kept caster draws 9 %), the particles (about 20 %: the step 11.5 %,
+the fill 6.5 %), the plan writer (9.5 %, its role hashing 3.8 %) and the Enlighten maps' word compare (5.6 %). Map
+lookups are a quarter of the samples by their leaf, spread over more than 40 callers with none over 2.3 %. S1's build
+isolate is the agents' draws (44 %: the caster corners 8 %, the joints 8 %, the joint posing in both 7 %), the writer
+(13 %) and the shadow plan (11 %). The sim is the chore gather (17 %), the frame extract (10 %), the audio bridge (8 %),
+the Enlighten update (5 %) and the view test (5 %).
+
+The round after it (the Enlighten maps' versions, the particle fill's sine and box, the audio bridge's key strings,
+the shadow stamps' role lists, the frame source's kept views) against main, two back-to-back pairs on the RTX at loads
+of 2.3 to 5.5 (`$MCSM_DATA/evidence/perf5/pairs-p5a.txt`), the build isolate's p50 and p90 in ms: the cliffs from 11.1
+and 16.7, 10.3 and 14.5 to 8.1 and 12.0, 8.8 and 11.2; the Town Fair from 11.5 and 21.3, 8.7 and 18.4 to 8.2 and 18.2,
+6.9 and 13.6, its sim tick from 5.7 and 10.2 to 4.8 and 6.8 in the second pair; the lab from 9.8 and 26.1 to 8.2 and
+25.7; the tower office and Fred Town within the noise of their GPU waits. The real-time pairs vary with the
+host-visible memory placement on this card (below); the headless times are steadier.
 
 The tower office's window (1,605 to 1,620 s), main against the kept state above (two back-to-back pairs at loads of 2
 to 6), p50 and p90 in ms:
@@ -1140,6 +1158,20 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- On the RTX 4060 Ti without Resizable BAR the host-visible window is 256 MB and fills to about 240 MB in Ep104's
+  chasm. Every buffer that the runner makes with `createDeviceBufferWithCopy` or as host visible is Impeller's
+  `kHostVisible`. Later ones go to system memory and the GPU reads them over PCIe each frame. The chasm's GPU time
+  is then 30 to 63 ms a frame (our player 96 to 99 % of the SM in `nvidia-smi pmon`) or 12 ms, by the order in which a
+  run made its buffers, in builds with and without the grown blocks. The fix is device-local buffers filled through a
+  staging copy, an engine change. Real-time pairs on that card wait on it.
+- The plan writer hashes the bytes of every role that no builder marks steady or rewritten: at the tower office the
+  DrawKeep's `screen` roles of the post passes (about 170 a frame, 136 KB) and `BufferLightEnvData_High` (12 KB each)
+  are most of them (`PlanWriter._roleNative`, 3.2 % of S2's build isolate). Their makers could mark them.
+- Next in the ranking: S2's kept caster draws in the local shadows (`meshDrawPlan` 9 %, its roles 5 %), the particle
+  step's emitter updates (4.4 %) and placement (`RuntimeFrameSource._place` 4 % of S2's build isolate: name lookups of
+  the world per agent), S1's `_onceOf` Expando per draw of the occlusion and main passes (1.8 %), the sim's anchor
+  visit and pose delta (`AgentWorld.takeDelta` 6.8 %) and the UI's particle draws made new each frame
+  (`FrameRunner._drawWith` 6.2 % of S2's UI isolate, `_inlinePacked` 2.7 %).
 - S1's montage of Ep101 still records ~15 ms a frame on the RTX's UI isolate (frames over 20 ms: 34–44 of 168). Its
   ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
   Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
