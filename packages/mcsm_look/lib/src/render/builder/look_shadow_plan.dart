@@ -315,6 +315,7 @@ extension _TtShadowPlan on LookPasses {
     // offset and bias").
     const s = 1022 / 1024;
     final casterDraws = keep.casterDraws..clear();
+    final casterOnces = keep.casterOnces..clear();
     final sample = keep.sample, m = keep.toSample, row = keep.row;
     for (var i = 0; i < count; i++) {
       final map = keep.maps[i];
@@ -352,7 +353,10 @@ extension _TtShadowPlan on LookPasses {
         for (var si = 0; si < sets.length; si++) {
           final set = sets[si];
           if (!set.casts) continue;
-          casterDraws.add(_casterDraw(set, i, tx, ty, toNdc, map.eye));
+          final m = _casterDraw(set, i, tx, ty, toNdc, map.eye);
+          final draw = m.draw!;
+          casterDraws.add(draw);
+          casterOnces.add(m.once = _onceKept(draw, m.once));
         }
       }
     }
@@ -440,7 +444,9 @@ extension _TtShadowPlan on LookPasses {
         atlasName,
         atlasDepth,
       );
-      passes.add(_pass('shadow_maps', colors, depth, casterDraws));
+      passes.add(
+        _pass('shadow_maps', colors, depth, casterDraws, onces: casterOnces),
+      );
     }
     passes
       ..add(

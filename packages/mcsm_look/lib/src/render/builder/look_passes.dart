@@ -128,22 +128,26 @@ class LookPasses extends PassSet {
     String name,
     List<Attachment> colors,
     Attachment? depth,
-    List<DrawPlan> draws,
-  ) {
+    List<DrawPlan> draws, {
+    List<_DrawOnce>? onces,
+  }) {
     final pass = _slots.slotPass(name, colors, depth);
-    // A skinned draw's form skinned once a frame (skin_once.dart).
+    // A skinned draw's form skinned once a frame (skin_once.dart), from its
+    // record at its place in [onces] when given.
     final once = _onceDraws..clear();
     if (!_rowPasses.contains(name) &&
         !name.startsWith('main ') &&
         !name.startsWith('rtt ')) {
-      for (final d in draws) {
-        once.add(_skinnedOnce(d, _onceOf(d)));
+      for (var i = 0; i < draws.length; i++) {
+        final d = draws[i];
+        once.add(_skinnedOnce(d, onces?[i] ?? _onceOf(d)));
       }
       return pass..draws.addAll(once);
     }
     final ids = _rowIds..clear();
-    for (final d in draws) {
-      final o = _onceOf(d);
+    for (var i = 0; i < draws.length; i++) {
+      final d = draws[i];
+      final o = onces?[i] ?? _onceOf(d);
       final r = _skinnedOnce(d, o);
       once.add(r);
       ids.add(_rowIdOf(r, o));

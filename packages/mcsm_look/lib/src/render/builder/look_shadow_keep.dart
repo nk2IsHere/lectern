@@ -21,6 +21,9 @@ final class _ShadowScratch {
   final goboAfter = KeptList<bool>();
   final receiving = KeptSet<_ShadowSet>.identity();
   final casterDraws = KeptList<DrawPlan>();
+
+  /// Each caster draw's skin once record, at its place in [casterDraws].
+  final casterOnces = KeptList<_DrawOnce>();
   final occlusion = KeptList<DrawPlan>();
   final passes = KeptList<PassPlan>();
   final mid = Vector3.zero(), mn = Vector3.zero(), mx = Vector3.zero();
@@ -89,6 +92,9 @@ final class _FilterMemo {
 /// tile and its roles hold.
 final class _CasterMemo {
   DrawPlan? draw, setDraw;
+
+  /// [draw]'s skin once record.
+  _DrawOnce? once;
   _CasterInfo? info;
   _DepthRole? depth;
   int tx = -1, ty = -1;
@@ -171,13 +177,13 @@ extension _TtShadowKeep on LookPasses {
     return (n, '${n}_depth');
   }
 
-  /// [set]'s caster draw into map [i]'s tile ([tx], [ty]) seen from [vp]
-  /// and [eye]: last frame's while the set's draw, the tile and its roles
-  /// hold. Its FrameInfo is the map's ([_casterInfo]) and its TtDepthParams
+  /// The memo of [set]'s caster draw into map [i]'s tile ([tx], [ty]) seen
+  /// from [vp] and [eye]: last frame's draw while the set's draw, the tile
+  /// and its roles hold. Its FrameInfo is the map's ([_casterInfo]) and its TtDepthParams
   /// the role of their values ([_DepthRoles]), which the casters with the same
   /// values share. The runner draws consecutive draws with the same blocks as
   /// one instanced draw.
-  DrawPlan _casterDraw(
+  _CasterMemo _casterDraw(
     _ShadowSet set,
     int i,
     int tx,
@@ -211,9 +217,10 @@ extension _TtShadowKeep on LookPasses {
         ..depth = depth
         ..tx = tx
         ..ty = ty
-        ..draw = _casterDrawOf(set, tx, ty, info.role, depth.role);
+        ..draw = _casterDrawOf(set, tx, ty, info.role, depth.role)
+        ..once = null;
     }
-    return m.draw!;
+    return m;
   }
 
   /// Map [i]'s FrameInfo for the casters whose own FrameInfo is [set]'s,

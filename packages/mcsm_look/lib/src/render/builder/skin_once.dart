@@ -133,6 +133,9 @@ final class _DrawOnce {
   final DrawMeshGeometry? geometry;
   _SkinDraw? draw;
   int rowId = -1;
+
+  /// Set once another record took this one's place for its draw.
+  bool replaced = false;
 }
 
 /// A skinned FrameInfo's unskinned form (flutter_scene_unskinned_body.glsl's
@@ -174,6 +177,13 @@ extension _SkinOnceDraws on LookPasses {
     return o != null && o.skinOnce == skinOnce ? o : _newDrawOnce(d);
   }
 
+  /// [_onceOf] of [d] with [kept], the record it gave for [d] before, while
+  /// that record is still [d]'s.
+  _DrawOnce _onceKept(DrawPlan d, _DrawOnce? kept) =>
+      kept != null && !kept.replaced && kept.skinOnce == skinOnce
+      ? kept
+      : _onceOf(d);
+
   // alloc-cold: a draw object's first pass
   _DrawOnce _newDrawOnce(DrawPlan d) {
     final joints = d.vertexResources.blocks['JointInfo'];
@@ -194,6 +204,7 @@ extension _SkinOnceDraws on LookPasses {
       made
         ..draw = had.draw
         ..rowId = had.rowId;
+      had.replaced = true;
     }
     return _skins.drawOnce[d] = made;
   }
