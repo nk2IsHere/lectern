@@ -99,8 +99,14 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
   `prismarine env` exports it as `PRISMARINE_IMPELLERC`, which prismarine_shaders reads.
 - Limits of S2's additions: a texture view tracks its own subresources' layout on Vulkan, which holds while views rest
   in shader-read between passes; storage buffers and indirect draws are not recorded into draw lists; a 3D texture is no
-  render target and gets no Vulkan mip generation; Metal has no sampler LOD bias; storage-image format support and the
-  vertex attribute divisor are per device; first-instance draws (0012) assume a step rate of one.
+  render target and gets no Vulkan mip generation; Metal has no sampler LOD bias; the vertex attribute divisor is per
+  device; first-instance draws (0012) assume a step rate of one.
+- Optional Vulkan features (patch 0046): on a device without `drawIndirectFirstInstance` the pulled buckets draw from
+  instance 0 and each binds a view of the cluster buffer from its first cluster, which the runner logs once. S2's
+  shadow moments and depth reduction write `rgba16` storage images. Vulkan's capability `StorageImageExtendedFormats`
+  needs no feature, but the format R16G16B16A16_UNORM needs its storage feature, which the RTX 4060 Ti and the UHD 620
+  have. The player refuses a device without it at the start with a line that gives the format. The renderer line of
+  the engine names a missing feature, and `PRISMARINE_VK_FEATURES_OFF` keeps the listed features off for checks.
 
 ### Fetching, building and running
 
@@ -200,7 +206,8 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
 - prismarine's `tools/gpu_smoke` on each engine and platform after an engine change; with `GPU_SMOKE_HDR` it checks
   HDR.
 - Captures byte-identical on the stock, the previous and the new engine (D1 and the capture sets, [testing](testing.md)).
-- On Vulkan the validation layer must stay clean (gpu_smoke, treehouse real time, Ep101 routes).
+- On Vulkan the validation layer must stay clean, with its synchronization validation
+  (`VK_KHRONOS_VALIDATION_VALIDATE_SYNC=true`) too (gpu_smoke, treehouse real time, Ep101 routes, S2's towns).
 - The cross-arch checksums run in the native job of `test.yml` ([testing](testing.md) "CI"). The player builds on
   Windows and Linux only in `release.yml`, for a tag. Check a change on those paths on the workstation or the Windows VM
   by hand.
@@ -233,6 +240,12 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
 - Vulkan's 8-bit colour render targets are mutable-format (for sRGB views); whether that costs a driver its compression
   (the UHD 620's) is not measured.
 - For the next engine batch:
+  - prismarine's patch `0046-vulkan-optional-features-sync.patch` (branch `vkfb`, engine branches `prismarine-vkfb`,
+    built locally on the Mac and the workstation, not released): feature bits 524288 (first-instance indirect draws),
+    1048576 (every storage image extended format as a storage image) and 2097152 (the engine reports the two),
+    Vulkan's storage support per format through `supportsTextureFormat`, `PRISMARINE_VK_FEATURES_OFF`, and the fixes
+    of two synchronization hazards: a write-after-write in `vkCmdBlitImage` of mip generation and a read-after-write
+    at `vkCmdBeginRenderPass` of a colour attachment with `LOAD_OP_LOAD`.
   - prismarine's patches `0043-gpu-kept-draws.patch` (kept draws of every kind with frame tables, feature bit
     262144, flutter_gpu G21) and `0044-vulkan-draw-records.patch` (a kept draw's records on Vulkan, each with a
     descriptor set of its own, drawn from without the bindings), branch `retained-2`. The player's kept draws need
