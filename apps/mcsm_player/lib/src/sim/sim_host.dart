@@ -948,11 +948,16 @@ class SimHost {
   String eventsJson() => game.runtime.log.toJsonLines();
 
   /// The session is going: preloading stops, the capture's audio closes.
+  /// Ends the session's sim. The player closes its renderer and build
+  /// isolate first, since both read the pose store's blocks in place.
   void close() {
     _shadow?.close();
     recorder?.close();
     game.stopPreloading();
     lockstep?.wav?.close();
+    // Native memory that the isolate's end does not free.
+    disposeEnlighten(game);
+    extractor.poseStore?.dispose();
   }
 
   /// The run directory's default root (`<data>/runs`).

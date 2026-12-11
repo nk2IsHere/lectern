@@ -21,7 +21,14 @@ import 'plan_trace.dart';
 /// The UI side of the build isolate (the frame plans built off the UI
 /// isolate, over a replica of the game kept in step with the UI's).
 class BuildIsolate {
-  BuildIsolate._(this._isolate, this._send, this._ports, this._post, this._log);
+  BuildIsolate._(
+    this._isolate,
+    this._send,
+    this._ports,
+    this._post,
+    this._log,
+    this._exited,
+  );
 
   /// Spawns the build isolate over [slice]: its log lines go to [log]; the
   /// ops its replica owes the sim (touches, log lines) and the pose
@@ -35,11 +42,18 @@ class BuildIsolate {
     required PlanKind kind,
   }) async {
     final replies = ReceivePort(), errors = ReceivePort();
+    final exits = ReceivePort();
     final isolate = await Isolate.spawn(
       _main,
       (replies.sendPort, slice, prefs, kind),
       onError: errors.sendPort,
+      onExit: exits.sendPort,
       debugName: 'mcsm plan build',
+    );
+    // A port closed without the exit message gives null.
+    final exited = exits.first.then<Object?>(
+      (m) => m,
+      onError: (Object _) => null,
     );
     final ready = Completer<SendPort>();
     late final BuildIsolate b;
@@ -62,10 +76,20 @@ class BuildIsolate {
       }
     });
     final port = await ready.future;
-    return b = BuildIsolate._(isolate, port, [replies, errors], post, log);
+    return b = BuildIsolate._(
+      isolate,
+      port,
+      [replies, errors, exits],
+      post,
+      log,
+      exited,
+    );
   }
 
   final Isolate _isolate;
+
+  /// Completes when the isolate has ended.
+  final Future<Object?> _exited;
   final SendPort _send;
   final List<ReceivePort> _ports;
   final void Function(InputOp op) _post;
@@ -263,8 +287,15 @@ class BuildIsolate {
   /// (ms), since last taken: profiles.
   double aheadMs = 0;
 
-  void close() {
+  /// Ends the isolate once it has freed its plan blocks. The UI must not read
+  /// a plan of this isolate after the call. An isolate that does not end
+  /// within 5 s is killed with its blocks.
+  Future<void> close() async {
+    if (_closing) return;
+    _closing = true;
     _fail('the build isolate closed');
+    _send.send('close');
+    await _exited.timeout(const Duration(seconds: 5), onTimeout: () => null);
     _isolate.kill();
     for (final p in _ports) {
       p.close();
@@ -273,6 +304,8 @@ class BuildIsolate {
     _held.forEach(_post);
     _held.clear();
   }
+
+  bool _closing = false;
 
   static Future<void> _main(
     (SendPort, String, RenderPrefs, PlanKind) args,
@@ -292,9 +325,8 @@ class BuildIsolate {
       log: (line) => reply.send(('log', line)),
     );
     // Frame roles' bytes in native memory the UI reads in place, freed as
-    // the UI reports its runs ('released'). The isolate is killed at the
-    // session's end, so the blocks still held then (a frame's roles, a few
-    // MB at most) stay until the process ends.
+    // the UI reports its runs ('released') and all at the session's end
+    // ('close').
     final blocks = NativePlanBlocks();
     final writer = PlanWriter(sentThroughPort: true, store: blocks);
     List<InputOp> takeOps() {
@@ -324,6 +356,9 @@ class BuildIsolate {
       final start = trace == null ? 0 : PlanTrace.now;
       var kind = 'other';
       switch (msg) {
+        case 'close':
+          blocks.dispose();
+          Isolate.exit();
         case ('snap', final FrameSnapshot f):
           kind = 'snap';
           view.apply(f);

@@ -29,6 +29,13 @@ EnlightenUpdate enlightenOf(GameSession s) => _updates[s] ?? _newUpdate(s);
 // alloc-cold: once per session
 EnlightenUpdate _newUpdate(GameSession s) => _updates[s] = EnlightenUpdate(s);
 
+/// Ends [s]'s Enlighten solvers and their worker threads, if it has any. The
+/// session must not step again.
+void disposeEnlighten(GameSession s) {
+  _updates[s]?.dispose();
+  _updates[s] = null;
+}
+
 /// A scene with Enlighten data and its solver.
 class EnlightenLive {
   EnlightenLive(this.scene, this.solver, this.materials, this.dusters);
@@ -460,5 +467,11 @@ class EnlightenUpdate {
       l.dispose();
     }
     _live.clear();
+    for (final (_, _, _, _, probes) in _pending.values) {
+      for (final p in probes.values) {
+        p.dispose();
+      }
+    }
+    _pending.clear();
   }
 }

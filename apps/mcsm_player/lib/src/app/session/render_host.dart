@@ -981,12 +981,13 @@ class RenderHost {
     _image = null;
   }
 
-  /// Ends the build isolate, if any (the session closes).
-  void close() {
+  /// Stops the frames and ends the build isolate, if any (the session
+  /// closes). Completes once that isolate has freed its plan blocks.
+  Future<void> close() async {
     _closed = true;
     FrameEnds.remove(_frameEnds);
     ProgramLog.shared?.write();
     _output.close();
-    _remote?.close();
+    await _remote?.close();
   }
 }

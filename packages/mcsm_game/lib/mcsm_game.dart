@@ -21,7 +21,8 @@ export 'src/api/threads.dart';
 export 'src/api/transforms.dart';
 export 'src/api/verb_gaps.dart' show keepVerbGapsPref;
 export 'src/api/versions.dart';
-export 'src/enlighten/enlighten_update.dart' show EnlightenUpdate, enlightenOf;
+export 'src/enlighten/enlighten_update.dart'
+    show EnlightenUpdate, disposeEnlighten, enlightenOf;
 export 'src/ext/extension.dart';
 export 'src/ext/session_extensions.dart';
 export 'src/input/autopilot.dart';

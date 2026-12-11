@@ -713,8 +713,10 @@ class Session {
     } catch (_) {
       // A dead sim: nothing to drain.
     }
+    // The renderer and the build isolate read the sim's pose blocks in
+    // place, so they end before the sim frees them.
+    await renderer?.close();
     await sim.close();
-    renderer?.close();
     uiKit.dispose();
     await output?.dispose();
   }

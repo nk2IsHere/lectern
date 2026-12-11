@@ -212,8 +212,10 @@ void main() {
     for (var i = 0; i < want.length; i++) {
       expect(got[i], want[i], reason: 'frame ${i ~/ 3} system ${i % 3}');
     }
-    enlightenOf(a).dispose();
-    enlightenOf(b).dispose();
+    disposeEnlighten(a);
+    disposeEnlighten(b);
+    // A second call finds nothing to end.
+    disposeEnlighten(b);
   }, skip: skip);
 }
 
