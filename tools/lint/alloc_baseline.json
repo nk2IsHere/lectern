@@ -23,11 +23,11 @@
     },
     "packages/mcsm_game": {
       "new": 470,
-      "literal": 589,
-      "string": 375,
-      "closure": 524,
+      "literal": 588,
+      "string": 367,
+      "closure": 522,
       "box": 182,
-      "iterate": 239,
+      "iterate": 237,
       "async": 5,
       "dynamic": 2,
       "sdk": 77

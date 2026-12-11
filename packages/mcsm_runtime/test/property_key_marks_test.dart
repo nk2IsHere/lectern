@@ -1,7 +1,6 @@
 // The key marks of a property store: a value read at a tick reads the same
 // while its key's mark stays at or below that tick, on the sim's store and
 // on its replica.
-import 'package:mcsm_chore/mcsm_chore.dart' show KeyMarks, PropKeys;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
 
