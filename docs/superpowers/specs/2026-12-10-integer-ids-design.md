@@ -63,9 +63,8 @@ still goes through an identity map of entries.
 |---|---|---|---|---|
 | Entry index (the entity id) | `SliceIndex` | `SliceAgent.index`, the place in `allAgents` (exists today) | the slice index | equal (exists today) |
 | Agent key | `SliceIndex` | each distinct case-folded agent name of the manifest in manifest order, then each new name of `addRuntimeAgent` | the slice index | equal, see below |
-| Scene index | `SliceIndex` | the place of a scene in the manifest's scene list | the slice index | equal |
-| File key | `SliceIndex` | each case-folded file name of the manifest's listing and of `putChore` | the slice index | not sent |
-| Property key | `PropKeys`, one table per isolate | each distinct key CRC on first sight, with its CRC kept in a column | the isolate | not sent |
+| Scene index | `SceneManager` | the place of a scene in the manifest's scene list (`GameScene.index`) | the session | equal |
+| Property key | `PropKeys` of `mcsm_chore`, one table per isolate | each distinct key CRC on first sight, with its CRC kept in a column | the isolate | not sent |
 | Name id | `NameIds` of `prismarine_kept`, one table per owner | each distinct string on first sight | the owner | not sent |
 | Frame role id | `prismarine_frame` | `FrameRole.id`, one per role name in the isolate in the order of making | the isolate | not sent |
 
@@ -94,30 +93,51 @@ entry's key.
 
 ### Scene indexes and file keys
 
-A `GameScene` gets the index of its entry in the scene list. Per-scene memos keyed by lower-cased scene names become
-lists by that index. A scene's flags that code derives from its name each frame, such as a `ui_` scene, become
-fields. File keys number the chores, props, clips and skeletons that the slice index loads by name. Their caches
-become lists by file key. A chore instance holds the keys of its resources from its start.
+A `GameScene` gets its place in the scene manager's list as `index`, which is the place of its entry in the
+manifest's scene list. The extractor keeps each scene's world-text candidates in a list by that index. A scene's flags
+that code derived from its name each frame are fields: `ui` for a `ui_` scene, `nameLower`, and `byName`, the scene
+that `SceneManager.scene` finds by the scene's own name. The scene manager makes all its scenes at its start and
+`byName` does not change.
+
+The file keys of the first draft are left out. The chore engine keeps its clips by skeleton and clip name, and a
+binding keeps its bound joints from frame to frame. A binding of an animation resource holds its clip for its
+skeleton until a scene closes (`ResourceBinding.clip`), and each pass of a frame finds the clip without the two
+lookups by name. The slice index's own caches are asked when a binding first plays and when a lip-sync line is found. A
+lip-sync's clip comes through `SliceIndex.clip`, whose asks count a clip's use for its unloading, and keeps that path.
 
 ### Property keys
 
-`PropKeys` numbers property keys 0 to n in the isolate and keeps each key's CRC in an `Int64List` column. A property
-set keeps its own keys in insertion order, as `_KeyMap` does today, by property key in place of CRC. The key's CRC is
-read only at the edges: Lua passes and receives Symbols, the snapshot writes the CRC of each key, the property delta
-carries CRCs that the replica turns into its own keys. The walks in CRC order sort by the column. A key that
-the code knows, such as `Text String` or `Scene: Location Info`, gets its property key once in a static field. The
-string memo `keyOf(name)` gives a property key.
+`PropKeys` in `mcsm_chore` numbers property keys 0 to n in the isolate in the order of first sight and keeps each key's
+CRC in an `Int64List` column. `PropKeys.of(crc)` numbers a Symbol and `PropKeys.named(name)` a key name or its 16 hex
+digits, through a memo by string. A property set keeps its own keys by CRC in `_KeyMap`, which is open addressing on
+the CRC. A set holds a few dozen of the isolate's thousands of keys. A list by property key per set would be mostly
+empty, and a probe by CRC costs the same as a probe by a dense key. The sets, Lua, the snapshots, the property delta and
+the walks in CRC order keep their CRCs. The property keys number the changes of the next section.
 
 ### Changes per key
 
-A property set's version moves when any of its keys changes, and a reader that holds values of the set reads every key
-that it holds again and compares it. In Ep205's tower office `_agentKeysIn` and `_AgentKeys._holds` take 7 % of the
-build isolate, and the particles' `readsSame` pays the same way. With dense property keys a set keeps the version at
-which each of its own keys last changed, in a list by the key's place in the set, and a store keeps a version per
-property key for the writes in any set. A reader keeps the version at which it read each key and reads again only the
-keys whose versions moved. A change of a set's parents or a clear of its keys still makes every reader read all its keys
-again, as the structure clock does today. The replica's sets take the same versions from the property delta, which
-lists each changed key. This step comes after the property keys and changes no value that a reader gets.
+A property set's version moves when any of its keys changes, and a reader that holds values of the set read every key
+that it held again and compared it. In Ep205's tower office `_agentKeysIn` and `_AgentKeys._holds` took 7 % of the
+build isolate, and the particles' `readsSame` paid the same way.
+
+A store keeps `KeyMarks`: a tick that moves with every write or removal of a key in any of its sets, and per property
+key the tick of its last write or removal in a list by property key. A change that may move every key's value raises a
+floor under all marks: a parent added to a set, a set's keys cleared, a set made whole again by a delta and a snapshot
+read. A container value changed in place marks the keys that hold it. A reader keeps the tick at which its reads last
+held and reads again only the keys marked after it. The marks start at the first reader's call. A store that no
+reader asks, such as the sim's in the player, does not keep them. The replica's store marks the keys of each delta as it
+applies them.
+
+The marks are per store and not per set. An agent's view reads through its props X, which hold no keys of their own,
+and then through the transient, runtime, scene and class sets. A mark per own key of a set would need a walk of that
+chain for each key, which costs as much as the read it saves. A key written in another agent's set makes a reader
+read that key again and compare it, which the reader did for every key before. The marks are caches: they are not in
+the snapshot, and `snap_diff.dart` ignores them.
+
+The readers by key are the mesh draws' agent keys (`KeyReads` in `agent_reads.dart`, behind `_agentKeysIn` and its
+refresh), S1's agent sets, the particles' emitter keys and VFX group entries, and the frame source's mesh and
+visibility keys. `SceneAgent.keyMarks` gives the marks of an agent's keys. A source without marks gives null and its
+readers read every key again.
 
 ### Name ids
 

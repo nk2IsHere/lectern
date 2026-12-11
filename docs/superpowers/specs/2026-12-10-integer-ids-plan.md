@@ -15,14 +15,15 @@ the checks of the design's "Exactness and proof" and a timing pair against main.
    `_current`, `_perAgent`, `_depth`, the gates) by agent key beside the states map; the world's anchors, attachments
    and poses by agent key, the deltas' walks unchanged; `PoseStore` by key. A chore instance resolves its agents' keys
    at its start.
-3. **Property keys.** `PropKeys` and the CRC column, `_KeyMap` by property key, `keyOf` and the static keys, the CRC
-   at the snapshot, the delta, Lua and the CRC-order walks.
-4. **Changes per key.** A version per own key in each property set and per property key in the store, moved by every
-   write and removal; the look's agent keys (`_agentKeysIn`, `_AgentKeys._holds`) and the particles' `readsSame` read
-   again only the keys whose versions moved. Proof: the plan digests, the captures and timings of the tower office and
-   the damaged town.
-5. **Scenes and files.** Scene indexes for the per-scene memos, file keys for the slice index's caches of chores,
-   props, clips and skeletons.
+3. **Property keys.** `PropKeys` and its CRC column, `PropKeys.named` for key names; the sets keep their keys by CRC
+   (design, "Property keys").
+4. **Changes per key.** `KeyMarks` per store, marked by every write and removal and raised by every change of
+   structure and snapshot read; `SceneAgent.keyMarks`; the look's agent keys (`_agentKeysIn`, `_AgentKeys._holds`
+   and its refresh), S1's agent sets, the particles' `readsSame` and VFX group entries and the frame source's mesh
+   keys read again only the keys marked after their tick. Proof: the plan digests, the captures and timings of the
+   tower office and the damaged town. Steps 3 and 4 go into main together.
+5. **Scenes and clips.** `GameScene.index`, `ui` and `byName`; the extractor's text candidates by scene index; an
+   animation binding's clip kept on the binding (design, "Scene indexes and file keys").
 
 ## Builder
 

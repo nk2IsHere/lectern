@@ -408,6 +408,11 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   log tail) and a draw frame; the UI isolate keeps a replica (`GameView`) that the binding and look read.
 - The property delta carries each changed set's keys, with the ones inserted since the last delta last, in the set's
   order and the replica moves them to its end to keep the game's key order (a key removed and set again in a frame).
+- A property store that a reader asks keeps key marks: a tick that moves with each write or removal of a key in any
+  set, and per property key (`PropKeys`, the isolate's dense number of a key's Symbol) the tick of its last change. A
+  parent added, a set cleared or made whole by a delta and a snapshot read raise all marks. The builder's readers of an
+  agent's keys (the mesh draws' agent keys, S1's agent sets, the particles' emitter keys and VFX group entries, the frame
+  source's mesh keys) read again only the keys marked after the tick at which their reads last held.
 - The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
 - Agents are found by agent key, the slice's dense number of a case-folded agent name
   ([integer ids](../superpowers/specs/2026-12-10-integer-ids-design.md)). Every isolate gives the manifest's names the
