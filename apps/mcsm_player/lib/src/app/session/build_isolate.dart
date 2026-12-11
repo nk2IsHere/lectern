@@ -142,6 +142,9 @@ class BuildIsolate {
               ...timings,
               'decode': sw.elapsedMicroseconds / 1000,
               'count.planInts': (message?.intCount ?? 0).toDouble(),
+              'count.plan.newPasses': read?.$1 == null
+                  ? 0
+                  : _reader.newPasses.toDouble(),
               // Plans arrive between the UI's frames, so a profile frame
               // may sum two: this counts them.
               'count.plans': 1,
@@ -389,7 +392,7 @@ class BuildIsolate {
           final sw = Stopwatch()..start();
           try {
             final (draws, done, computes) = maker.warmNext(scene, budget);
-            final m = writer.write(null, draws);
+            final m = writer.writeDraws(draws);
             final ms = sw.elapsedMicroseconds / 1000;
             reply.send(('ahead', id, m, done, computes, ms, null));
           } catch (e, st) {
@@ -408,7 +411,7 @@ class BuildIsolate {
           kind = 'warm';
           try {
             final draws = maker.sceneDraws(scene);
-            reply.send(('warmed', id, writer.write(null, draws), null));
+            reply.send(('warmed', id, writer.writeDraws(draws), null));
           } catch (e, st) {
             reply.send(('warmed', id, null, '$e\n$st'));
           }
