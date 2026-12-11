@@ -300,8 +300,63 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   set.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
   of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
-  frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md).
-  `FrameSlots.roleCopy` marks a role's block steady or rewritten for the plan writer.
+  frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md). A new
+  draw of another pass does not void it, only a cooked scene let go. S2's main pass makes pulled forms for 4 to 7 new
+  draws in every frame, which voided every kept prepare before. `FrameSlots.roleCopy` marks a role's block steady or
+  rewritten for the plan writer.
+- S2's local lights' shadow maps (`localShadow <light>`) draw pulled and unculled
+  ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)). A pulled bucket's key holds only the blocks and
+  textures that its pulled stages declare: the cascades' rows no longer split by `BufferMeshBatch`, 44 buckets at
+  Ep204's cliffs (805 to 817 s) against 6. On the M2 Pro through the measure lock with the record probe of the spec
+  (`$MCSM_DATA/evidence/s2pull2/`), the local shadows at Fred Town (1,605 to 1,617 s) take 216 buckets for about 2,000
+  draws in 12.5 passes, 11.4 of them with their prepare kept. They record in 0.7 to 1.0 ms a frame against 1.4 to 1.8.
+  At the cliffs 920 draws go into 73 buckets, 0.56 to 0.59 ms against 0.88 to 0.94. The first seconds after a scene's
+  first frame, when the draws make their pulled forms, cost about as much as before (1.05 to 1.64 ms against 0.91 to
+  1.47). The record, the frame gap and the GPU's own time at the median/90th percentile, main and the change back to
+  back, two or three rounds at loads of 4 to 13 (the cliffs' second round at 24, left out):
+
+  | Window | Record, main | Record, change | Gap, main | Gap, change | GPU, main | GPU, change |
+  |---|---|---|---|---|---|---|
+  | Fred Town | 4.5/6.7, 4.5/6.6 | 3.8/5.1, 4.0/5.7 | 10.5/16.1, 10.3/16.1 | 9.3/15.0, 12.3/18.8 | 11.2/17.0, 10.6/16.6 | 10.2/15.6, 11.0/16.0 |
+  | Cliffs | 5.1/6.2, 5.0/6.0 | 4.7/5.6, 4.7/5.5 | 13.4/17.8, 13.0/17.7 | 13.1/19.0, 13.0/18.5 | 13.2/17.5, 12.5/15.9 | 12.7/18.4, 12.8/17.7 |
+  | Tower office | 3.5/7.5, 3.4/7.0, 3.4/7.3 | 3.4/7.2, 3.4/7.2, 3.3/6.8 | 9.4/19.0, 9.3/21.4, 9.0/17.6 | 9.3/17.9, 8.9/17.6, 9.4/19.2 | 9.7/20.0, 9.3/19.6, 9.6/20.3 | 9.3/20.6, 9.4/20.8, 9.5/19.4 |
+  | Damaged town | 3.6/9.0, 3.7/8.9 | 4.1/9.3, 3.7/8.9 | 8.4/12.1, 8.4/13.0 | 8.7/14.3, 8.4/13.3 | 8.2/19.1, 8.4/18.6 | 8.7/18.9, 8.4/18.5 |
+  | S1's fair | 2.3/4.9, 2.2/5.1 | 2.3/5.0, 2.3/4.9 | 8.3/12.7, 8.3/12.2 | 8.3/12.6, 8.3/12.4 | 6.2/14.8, 6.2/13.3 | 6.0/14.1, 6.0/13.5 |
+
+  On the trees rebased onto prismarine's pin of prismarine12, two more pairs at loads of 4 to 8: Fred Town's record
+  4.2/8.8 and 3.9/5.7 against 3.4/4.7 and 3.5/4.7 ms, the GPU 9.4/17.5 and 9.4/13.2 against 9.1/12.3 and 9.1/12.5, the
+  gap 8.9/14.5 and 8.5/13.3 against 8.4/12.5 and 8.4/12.6; the cliffs' record 5.0/6.0 and 4.6/5.4 against 4.5/5.4 and
+  4.6/5.5, the GPU 13.0/18.6 and 12.0/17.8 against 12.5/18.0 and 12.2/17.8, the gap 13.4/19.0 and 12.2/17.8 against
+  13.0/18.3 and 12.8/19.0.
+
+  On the RTX 4060 Ti with the published prismarine12 and the rebased trees, the local shadows record in 1.43 to 1.76 ms
+  a frame at Fred Town against 2.55 to 3.40 and in 1.43 at the cliffs against 2.13 (the probe's steady rounds). The
+  workstation's headless shell gave the player no Vulkan swapchain in these runs: its frames went through the copy
+  compositor at a view of 6144 × 3456 and a frame gap of 67 to 117 ms, which inflates every stage. In
+  that state, record and GPU's own time at the median/90th percentile, main against the change, the first round at
+  loads of 2 to 10: Fred Town 7.8/11.6 against 6.7/9.2 and 3.7/6.1 against 4.0/7.2, the cliffs 10.1/13.8 against
+  10.9/15.7 (the sim's tick and the build 20 to 30 % slower in that run too) and 4.2/6.6 against 5.0/7.8, the office
+  7.1/11.4 against 5.9/9.2 and 5.2/9.0 against 3.6/6.7, the damaged town 7.5/11.9 against 7.1/11.1 and 5.2/8.9 against
+  6.0/11.4. The second round ran beside another agent's player on the same GPU: the record 10.7/17.3 against 8.7/13.6
+  at Fred Town, 14.1/22.1 against 13.7/20.2 at the cliffs, 11.0/17.2 against 8.9/14.4 at the office and 6.8/10.8
+  against 6.9/11.0 at the damaged town.
+
+  The office's window draws 2.4 to 4 local shadow passes with 270 to 450 draws and the damaged town's 2 to 4 with 240
+  to 530: 0.2 to 0.5 ms of their record goes to 0.2 to 0.3. The record's 95th percentile of the rounds pooled went from
+  10.0 to 6.9 ms at Fred Town and from 6.7 to 6.1 at the cliffs. At the cliffs the GPU's own 90th percentile of the two
+  quiet rounds pooled is 18.3 ms against 17.1 and higher in each of the three pairs, by 0.9 to 1.8 ms, while main's
+  own rounds differ by 1.6 to 3.6 ms. The median is 12.8 ms either way. The two pairs on the rebased trees below have
+  it level or lower. The frame gap's 90th percentile of the rounds
+  pooled went from 16.2 to 16.8 ms at Fred Town, from 17.8 to 18.7 at the cliffs, from 12.7 to 13.7 at the damaged
+  town and from 19.0 to 18.2 at the office. The replay bench of the cliffs' plan at 810 s and Fred Town's at 1,610 s
+  at 3600 × 2074, which draws every local shadow pass in every frame, gives the GPU's own median/90th percentile of
+  8.61/10.39, 8.32/8.71 and 8.39/8.71 ms against 8.35/8.67, 8.38/8.79 and 8.24/8.61 at the cliffs and 9.23/9.45,
+  9.21/9.63 and 9.94/10.83 against 10.04/10.70, 8.78/9.53 and 9.52/10.63 at Fred Town, at loads of 14 to 31 beside
+  another agent's player. Every target of the replays is byte for byte main's. S1's passes keep no whole prepare at
+  the fair with or without the change. D1 and the captures of Fred Town, the cliffs, the office, the damaged town,
+  Ep104's chasm and S1's fair are main's byte for byte on the M2 Pro and the RTX 4060 Ti. The Khronos validation layer
+  finds no error at Fred Town (964 frames) and the cliffs (678) on the RTX. The check mode of kept draws finds no record
+  that differs in the local shadows on either machine.
 
 - The chore engine keeps its lookups where it uses them. A chore agent instance keeps its scene agent's live test,
   skeleton and transient keys while the slice's agent epoch holds (`ChoreAgentInst.lookups`), a clip resource keeps
@@ -1359,6 +1414,19 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- S2's draws outside the pulled passes ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)). The local
+  lights' shadow maps draw pulled. Left: the cinematic shadows (`cinShadow <n>`, 10 to 31 skinned draws of
+  `depth/prez` a frame, about 0.1 ms of the M2 Pro's record), which need `depth/prez` with `PULLED`; the spec's census
+  saw only the app's `depth/prez` forms there and no library pre-Z form, but no sweep of every S2 episode was run.
+  The cascades' skinned casters (12 to 58 draws, left to their records). One prepare and one cull for a group of
+  local shadow passes: a kept prepare costs about 30 µs a pass, 0.3 to 0.5 ms a frame at Fred Town. Each face as a
+  draw's data in place of a bucket per face. The passes of one draw, the atlas mips (29 to 62 passes, 0.4 to 0.9 ms of
+  the M2 Pro's record), HBAO and post. Not checked for the local shadows: the GPU's own 90th percentile at the cliffs
+  in play beyond five pairs on the M2 Pro (0.9 to 1.8 ms higher in three, level or lower in two, level in the replay
+  bench), the GPU's own time on the RTX with a working Vulkan swapchain at 3840 × 2160, Windows, the tablet's Intel GPU, S2's episodes beyond Ep202, Ep204 and Ep205 in real time and
+  a long session's memory.
+- The check mode of kept draws finds 4 to 8 records a round of the atlas mips (`atlasMip L4 M1`, `L5 M2`) that differ
+  in part 3 at Ep205's tower office (1,602 to 1,620 s) on the M2 Pro, on main as on the change. Not traced.
 - Kept draws with the Vulkan draw records (prismarine's `retained-2`, engine patches 0043 and 0044). Not checked:
   Impeller's unit tests of the patches (no test build on either machine), the Windows and Linux arm64 builds of the
   patches, S1's fair and the cliffs at the 90th percentile beyond two rounds on the RTX next to another agent's jobs.

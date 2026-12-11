@@ -168,7 +168,8 @@ S2's look is in [s2](s2.md).
     `mesh/glow_mask` ([plan](../superpowers/specs/2026-12-03-one-shader-set-plan.md) D1). The pulled passes' culling
     kernels of both seasons are `compute/pulled_cull` and `pulled_cull_cascades`, which `FramePrograms` gives under
     the runner's ids (`FramePrograms.runnerIds`);
-  - `lib/src/render/`: `Assets`, which implements `RenderAssets` and holds the pulled layout `slicePulledLayout`,
+  - `lib/src/render/`: `Assets`, which implements `RenderAssets` and holds the pulled layout `slicePulledLayout`
+    (the G-buffer, the cascades, the main pass and, by the prefix `localShadow `, each local light's shadow map),
     `FramePrograms`, the shared targets and the frame outputs. The runner is prismarine's `prismarine_render` (its
     `docs/areas/render.md`).
 - `prismarine_frame` (prismarine, its `docs/areas/frame.md`) — the frame plan both seasons' builders make, the plan
