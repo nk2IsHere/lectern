@@ -90,8 +90,8 @@ packages:
     dependency: "direct main"
     description:
       path: "third_party/flutter_gpu"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -250,8 +250,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_archive"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -259,8 +259,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/prismarine_assets"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -268,8 +268,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_cargo"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -277,8 +277,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/prismarine_frame"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -286,8 +286,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/prismarine_jobs"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -295,8 +295,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_kept"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -304,8 +304,8 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/prismarine_math"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -313,8 +313,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/prismarine_render"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
@@ -322,8 +322,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_snap"
-      ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
-      resolved-ref: ba71f45d8dcaa096b305db42428a3863cb7d225e
+      ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
+      resolved-ref: "6c494c39716bd03332cfa19e12ceeb00df775cc6"
       url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
