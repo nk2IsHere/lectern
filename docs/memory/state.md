@@ -24,7 +24,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - The game folder `$MCSM_DATA/converted/game/` holds every episode of both seasons, each split into its base and its male and female layers, packed into `<overlay>.zip` and `cooked.zip`, at **format 6** (migrated once on 2026-12-09, about 16 GB).
 - D1 reference: `$MCSM_DATA/reference/d1/5b29b26c/`.
 - Regression corpus: baseline 46a98b3b (2026-12-01). The checks of 888294d9 (0.4.0) and 66caba2b (0.4.3) gave 32 of 32 runs the same. The runs note slices changed since the baseline, so a rebaseline is due. The workstation's `shared/game` is still at format 2.
-- Engine release: prismarine9 (`engine-deb287481e3c-prismarine9`, [engine](../areas/engine.md)). The prismarine pin is 7072492.
+- Engine release: prismarine10 (`engine-deb287481e3c-prismarine10`, prismarine9 with kept draws: patches 0043 and 0044, [engine](../areas/engine.md)). The prismarine pin is ba71f45.
 - CI: `.github/workflows/release.yml` (bundles for all five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml` on every push to `main`. `release.json` is signed outside CI (`private/release/release-json.sh --repo=<worktree> --fetch --upload`) from a worktree detached at the tag, never from a checkout past it. A draft's download links answer 404, so check its assets through the API before publishing. A tag's message is the notes, tagged with `--cleanup=verbatim` ([player](../areas/player.md) "Making a release"); the notes are in `$MCSM_DATA/release/<version>-notes.md`. The Mac gate does not run the Linux `test` job: check `gh run list` after a landing.
 
 ## In flight
