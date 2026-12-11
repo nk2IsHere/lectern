@@ -12,6 +12,12 @@ import 'shader_index.dart';
 /// The render passes of S2 that the runner draws in pulled form.
 const slicePulledPasses = {'gbuffer', 'cascadeShadows', 'main'};
 
+/// The starts of the names of S2's further pulled passes, the shadow map of
+/// each local light (`localShadow <light>`). The runner draws every cluster
+/// of their draws. Each face of a light's map has a camera of its own and the
+/// builder culled each caster against each face.
+const slicePulledPrefixes = ['localShadow '];
+
 /// The programs that the draws and dispatches of a run took. A pulled draw
 /// counts under `cooked` with the cooked programs, every other draw and
 /// dispatch under `own` with the plan's programs. A mesh draw of a pulled
@@ -200,7 +206,10 @@ class CookedChoice {
 
   /// The choice for draw [d] of [pass], null in a pass that is not pulled.
   PulledChoice? of(String pass, DrawPlan d) {
-    if (!slicePulledPasses.contains(pass)) return null;
+    if (!slicePulledPasses.contains(pass) &&
+        !slicePulledPrefixes.any(pass.startsWith)) {
+      return null;
+    }
     return _choices[d] ??= _choose(d);
   }
 

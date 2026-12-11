@@ -183,6 +183,12 @@ void main() {
     );
   });
 
+  test("a local light's shadow pass is pulled by its prefix", () {
+    final d = _draw('MeshLibrary/lit.vert', 'MeshLibrary/lit.frag');
+    expect(choice.of('localShadow light_torch01', d), isNotNull);
+    expect(choice.of('localShadowBlur', d), isNull);
+  });
+
   test('the runner\'s reasons for draws without a pulled form', () {
     String? why(DrawPlan d) => choice.of('gbuffer', d)?.reason;
     const material = 'Sampler_sMaterialInput0';

@@ -634,12 +634,15 @@ const sliceShaders = RunnerShaders(
 /// The names of S2's frames that the pulled passes read (the own-renderer
 /// design, R0): the opaque geometry's G-buffer pass and the key light's
 /// cascades, their rows culled per cascade on the GPU (R0d; the builder
-/// makes them rows only with the pulled G-buffer), the main pass, and the
-/// exe's blocks and material inputs (formats/s2/shaders.md "BufferObject").
+/// makes them rows only with the pulled G-buffer), the main pass, the shadow
+/// map of each local light, and the exe's blocks and material inputs
+/// (formats/s2/shaders.md "BufferObject").
 final slicePulledLayout = PulledLayout(
   objectRow: objectRow,
   instanceRow: instanceRow,
   passes: slicePulledPasses,
+  passPrefixes: slicePulledPrefixes,
+  unculledPrefixes: slicePulledPrefixes,
   cameraBlock: 'BufferCamera',
   objectBlock: 'BufferObject',
   instanceBlock: 'BufferInstance',
