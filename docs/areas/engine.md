@@ -106,7 +106,8 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
   shadow moments and depth reduction write `rgba16` storage images. Vulkan's capability `StorageImageExtendedFormats`
   needs no feature, but the format R16G16B16A16_UNORM needs its storage feature, which the RTX 4060 Ti and the UHD 620
   have. The player refuses a device without it at the start with a line that gives the format. The renderer line of
-  the engine names a missing feature, and `PRISMARINE_VK_FEATURES_OFF` keeps the listed features off for checks.
+  the engine names a missing feature, and `PRISMARINE_VK_FEATURES_OFF` keeps the listed features off for checks
+  (`extendedFormatStorage` also reports the extended formats without storage, which the player then refuses).
 
 ### Fetching, building and running
 
@@ -244,8 +245,8 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
     built locally on the Mac and the workstation, not released): feature bits 524288 (first-instance indirect draws),
     1048576 (every storage image extended format as a storage image) and 2097152 (the engine reports the two),
     Vulkan's storage support per format through `supportsTextureFormat`, `PRISMARINE_VK_FEATURES_OFF`, and the fixes
-    of two synchronization hazards: a write-after-write in `vkCmdBlitImage` of mip generation and a read-after-write
-    at `vkCmdBeginRenderPass` of a colour attachment with `LOAD_OP_LOAD`.
+    of the hazards that the synchronization validation reported: mip generation, render passes that load a colour
+    attachment or follow a copy, copies of a texture into a buffer or another texture.
   - prismarine's patches `0043-gpu-kept-draws.patch` (kept draws of every kind with frame tables, feature bit
     262144, flutter_gpu G21) and `0044-vulkan-draw-records.patch` (a kept draw's records on Vulkan, each with a
     descriptor set of its own, drawn from without the bindings), branch `retained-2`. The player's kept draws need
