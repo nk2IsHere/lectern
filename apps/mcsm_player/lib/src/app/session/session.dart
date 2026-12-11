@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui show Image;
 import 'dart:ui' show Canvas, Rect;
@@ -19,6 +20,7 @@ import 'package:mcsm_ui/mcsm_ui.dart'
         decodeTextureImage,
         uiPadGlyphTextures;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
+import 'package:prismarine_jobs/prismarine_jobs.dart' show returnFreeMemory;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
     show ScreenCopy, gpuBackend, gpuFeatures;
@@ -719,6 +721,8 @@ class Session {
     await sim.close();
     uiKit.dispose();
     await output?.dispose();
+    // The C heap's pages that the session's threads freed, off the UI thread.
+    unawaited(Isolate.run(returnFreeMemory));
   }
 
   /// Draws the UI overlay over the scene in [rect]: with a game session its
