@@ -128,10 +128,26 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   pulled form (the runner drops one without it, with a warning) and binds no `sBufferStartInstance`: the exe's
   per-caster start instances are the one input of the slice's program that the rows replace.
 - The plan codec sends an object that the runner keys its GPU objects on once and refers to it by id after: strings,
-  draws and dispatches sent in two messages in a row, a render pass equal to the last message's at its place, a role's
-  bytes equal to the last sent. A kept pass with a few draws changed crosses as an edit (`tagRenderEdit`). A byte block
-  unused for 4 messages is dropped on both sides. A view of part of a buffer crosses as a copy of its own bytes: a
-  port's send copies a view's whole backing store.
+  draws and dispatches sent in two frames in a row, a render pass equal to the last frame's pass of its name and place
+  among the passes of that name, a role's bytes equal to the last sent. A kept pass with a few draws changed crosses
+  as an edit (`tagRenderEdit`). A byte block unused for 4 messages is dropped on both sides. A view of part of a
+  buffer crosses as a copy of its own bytes: a port's send copies a view's whole backing store.
+- The build isolate writes the chunks of a scene listed ahead of its first frame and a switch's warm-up as messages of
+  draws alone between two frames (`PlanWriter.writeDraws`). A chunk written as a frame made every pass of the next
+  plan cross whole as a new object. Passes found by their place in the plan crossed whole after a local light's shadow
+  pass that came into view. On the M2 Pro the codec sent 71 passes whole a frame for about 1.5 s after Ep204's switch
+  to Fred Town (1,603 to 1,605 s) and 97 in Xara Town while the cliffs were listed (803 to 808 s). With the messages
+  between frames and the passes found by name 0.2 and 0.4 passes a frame cross whole over those windows, those of a
+  scene's first frames and of a light's shadow pass moved to another atlas layer (`count.render.plan.newPasses` of the
+  profile). In those stretches the encode's 90th percentile went from 1.9 and 1.8 ms to 0.4 ms at Fred Town and from
+  1.2 to 0.5 and 0.6 ms in Xara Town. The record's went from 4.9 and 4.7 ms to 3.4 and 3.3 ms at Fred Town and stayed
+  within the rounds' noise in Xara Town (`data/evidence/resend/`). On the RTX 4060 Ti next to a corpus run at loads of
+  13 to 52 the codec sent 25, 11 and 0.3 passes whole a frame at Fred Town (1,602 to 1,620 s) in three runs against
+  0.1 to 0.2. In Xara Town it sent 5 to 18 against 0.2 to 0.4. In the listing at Fred Town (1,603 to 1,609 s) of the
+  pair at like loads the record went from 9.1/11.7 to 6.8/10.3 ms and the encode's 90th percentile from 3.3 to 1.0 ms. In
+  Xara Town (803 to 810 s) the record's 90th percentile went from 18.3, 19.8 and 28.8 to 15.6, 17.6 and 14.8 ms in
+  three rounds. S1's fair sends no pass whole either way. S1's chasm sent 0.8 a frame before, with its record within
+  the rounds' noise.
 - A skinning batch's sources that grew into a new view are marked grown from last frame's view
   (`FrameSlots.markGrown`). The codec then sends the shorter view's id and the added bytes, the reader appends them
   into a buffer with room for half as much again, and the runner writes only the added bytes into the device buffer
@@ -149,8 +165,8 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   whose record bound nothing that changes from frame to frame, is sent again from its record, a run of them in one call
   into the engine; a pulled bucket while its first draw, place and clusters hold. A draw object is drawn without a
   record in its first frame and recorded in its second, at most 64 records a frame more than the last frame sent again.
-  A pass that the codec sends anew under the same name and formats keeps the records of the last frame's pass: at
-  Ep204's Fred Town the codec sends every pass anew for seconds at a time while it keeps the draws. On Vulkan a kept
+  A pass that the codec sends anew under the same name and formats, such as a light's shadow pass moved to another
+  atlas layer, keeps the records of the last frame's pass. On Vulkan a kept
   draw draws from records of its own with a descriptor set each (engine patch 0044); roles bind places in three buffers
   in turn. Record ms off against on, median/90th percentile, two rounds: the M2 Pro at Fred Town 3.7/9.4 and 3.0/10.9
   to 2.9/5.8 and 3.8/5.6, at S1's fair 4.2/10.0 and 3.6/9.2 to 2.9/8.4 and 2.7/8.2, at Ep104's chasm 2.8/5.5 and
@@ -1343,11 +1359,13 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
-- Kept draws with the Vulkan draw records (prismarine's `retained-2`, engine patches 0043 and 0044): mcsm's plan
-  codec sends every pass of Ep204's Fred Town anew for seconds at a time while it keeps the draws, and the runner takes
-  the records over by pass name; why the codec sends the passes anew is not traced. Not checked: Impeller's unit tests
-  of the patches (no test build on either machine), the Windows and Linux arm64 builds of the patches, S1's fair and
-  the cliffs at the 90th percentile beyond two rounds on the RTX next to another agent's jobs.
+- Kept draws with the Vulkan draw records (prismarine's `retained-2`, engine patches 0043 and 0044). Not checked:
+  Impeller's unit tests of the patches (no test build on either machine), the Windows and Linux arm64 builds of the
+  patches, S1's fair and the cliffs at the 90th percentile beyond two rounds on the RTX next to another agent's jobs.
+- The plan codec's messages between frames and passes found by name: not checked are the record ms on the RTX at a
+  quiet load (the pairs ran next to a corpus run at loads of 13 to 52), the windows beyond Fred Town, Xara Town, S1's
+  fair and S1's chasm in real time, and the memory of a long session. The writer keeps a slot per pass name and lets go
+  of a slot's pass after 30 messages without it.
 - Next in the ranking (perf samples on the RTX at 4K, perf-9 on prismarine9): an agent whose keys' version moves each
   frame has every key that its draws, materials and emitters read read again and compared (`_AgentKeys._holds` under
   `_agentKeysIn`, 7 % of the build isolate in Ep205's tower office; `EmitterKeys.readsSame` 1 % at the damaged town),
