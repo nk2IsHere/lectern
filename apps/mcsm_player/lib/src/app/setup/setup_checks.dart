@@ -121,9 +121,13 @@ CheckOutcome checkFirstScenes(
     if (first == null) return _failed('no episode of season $season');
     try {
       final g = GameSession('$game/$first', timeSeed: fixedTimeSeed);
-      g.bootEpisode(g.bootEpisodeSet);
-      for (var t = 0; t < seconds * 30; t++) {
-        g.tick(1 / 30);
+      try {
+        g.bootEpisode(g.bootEpisodeSet);
+        for (var t = 0; t < seconds * 30; t++) {
+          g.tick(1 / 30);
+        }
+      } finally {
+        g.dispose();
       }
     } on Object catch (x) {
       return _failed('$first: $x');

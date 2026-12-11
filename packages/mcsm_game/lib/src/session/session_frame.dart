@@ -73,6 +73,14 @@ extension GameSessionFrame on GameSession {
     preloader = null;
   }
 
+  /// Ends the session: it stops preloading and frees the native memory that
+  /// an isolate's end does not free, its Enlighten solvers with their worker
+  /// threads. The session must not tick again.
+  void dispose() {
+    stopPreloading();
+    disposeEnlighten(this);
+  }
+
   LuaContext _newLua() {
     final ctx = LuaContext(this);
     onNewLua?.call(ctx);

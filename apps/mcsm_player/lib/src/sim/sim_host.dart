@@ -953,10 +953,9 @@ class SimHost {
   void close() {
     _shadow?.close();
     recorder?.close();
-    game.stopPreloading();
+    game.dispose();
     lockstep?.wav?.close();
-    // Native memory that the isolate's end does not free.
-    disposeEnlighten(game);
+    // The pose store's blocks are native memory as well.
     extractor.poseStore?.dispose();
   }
 

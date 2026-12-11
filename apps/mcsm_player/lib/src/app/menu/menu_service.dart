@@ -160,7 +160,15 @@ Future<MenuSeasonData> readMenuSeason(
   List<String> nodes, {
   Set<String> otherSeasons = const {},
   String? mod,
-}) => Isolate.run(() => _read(slice, store, nodes, otherSeasons, mod));
+}) => Isolate.run(() {
+  final g = _session(slice, store);
+  try {
+    return _read(g, slice, store, nodes, otherSeasons, mod);
+  } finally {
+    // The diagrams' ticks open the Enlighten solvers of the menu's scenes.
+    g.dispose();
+  }
+});
 
 /// Sets [prefs], a bool or a number by key, in [store]'s prefs of the
 /// season whose episode [slice] is, as the season's Options menu sets them
@@ -288,13 +296,13 @@ String _utf8(String s) {
 }
 
 MenuSeasonData _read(
+  GameSession g,
   String slice,
   String? store,
   List<String> nodes,
   Set<String> otherSeasons,
   String? mod,
 ) {
-  final g = _session(slice, store);
   final slots = store == null ? const <String>[] : storeSlots(store);
   final menu = g.season.menuTextScript;
   final texts = <String, String>{};
