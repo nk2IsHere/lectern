@@ -717,6 +717,21 @@ look-at input 10 %, most of it two joint chains to each head, one under the abso
 In Fred Town the clip samples take about a quarter of the poses pass. Their cost does not follow their arithmetic,
 since the shortcut for tracks with one key, a quarter of the samples, left their share where it was.
 
+### Dense ids
+
+The first two steps of the [integer ids](../superpowers/specs/2026-12-10-integer-ids-design.md) design, the agent keys
+and the agent slots, against main f726c5136: headless `route_bench` on the M2 Pro through the measure lock, two rounds
+back to back at loads of 2.5 to 18 (2026-12-11, `$MCSM_DATA/evidence/ids/simab-mac-r4.txt`), `game.total` p50 / p90
+in ms.
+
+| Scene | main | agent keys | agent slots |
+|---|---|---|---|
+| Ep202 damaged town (play-test route of 2026-11-29, 400–440 s) | 1.10 / 1.30, 1.11 / 1.33 | 1.05 / 1.23, 1.07 / 1.27 | 0.94 / 1.12, 0.96 / 1.18 |
+| Ep204 cliffs (play-test route of 2026-11-21, 790–830 s) | 3.64 / 3.89, 3.97 / 4.16 | 3.63 / 4.00, 3.94 / 4.11 | 3.63 / 3.91, 3.93 / 4.10 |
+
+The same pairs on the RTX workstation at loads of 2.3 to 5.6 (`simab-ws.txt`) agree on the damaged town and stay within
+their noise in the cliffs, the tower office and Ep104's chasm.
+
 ### Memory
 
 - A session that the main menu starts with Enable Developer Options off keeps no record for diagnosis ([player](player.md)

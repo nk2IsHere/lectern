@@ -415,6 +415,9 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - The chore engine keeps each agent name's latest and kept states, its current joint values and its skeleton lookups
   in one slot per spelling of the name. The world keeps each agent's poses, runtime attachment, Mover state and what
   the last delta sent of them in one record per lower-cased name. The snapshots and the deltas keep their order.
+- The frame message carries each live agent's scene agent priority. A name on the replica finds the agent of the
+  scene with the highest priority, the first of a tie, as on the sim, and the anchor that crosses for a name is that
+  agent's.
 - Captures are byte-identical between inline and isolate.
 
 ### Seasons
