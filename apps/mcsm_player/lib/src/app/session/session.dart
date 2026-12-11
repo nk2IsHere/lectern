@@ -34,6 +34,7 @@ import '../developer_options.dart';
 import '../launch/args.dart';
 import '../menu/menu_look.dart' show MenuLook;
 import 'build_isolate.dart';
+import 'device_check.dart';
 import 'plan_maker.dart';
 import 'render_host.dart';
 import 'scene_host.dart';
@@ -448,6 +449,7 @@ class Session {
         'Vulkan',
       );
     }
+    if (storageFormatProblem() case final problem?) throw StateError(problem);
     final chosen = (
       route: route,
       script: script,
