@@ -15,19 +15,16 @@ in highp vec2 v_texture_coords_1;
 in vec4 v_color;
 in vec4 v_tangent;
 
-uniform texture2DArray emissive_map;
+#include "bodies/pulled_table.glsl"
 uniform sampler s0;
 #define emissive_map_S s0
-uniform texture2DArray diffuse_map;
 uniform sampler s1;
 #define diffuse_map_S s1
 vec4 diffuseTexel(vec2 uv) {
-  float layer = float(pulledMaterials.data[vPulledMaterial.z + 0u][0]);
-  return texture(sampler2DArray(diffuse_map, diffuse_map_S), vec3(uv, layer));
+  return pulledTableTexel(pulledMaterials.data[vPulledMaterial.z + 0u][0], diffuse_map_S, uv);
 }
 vec4 emissiveTexel(vec2 uv) {
-  float layer = float(pulledMaterials.data[vPulledMaterial.z + 0u][2]);
-  return texture(sampler2DArray(emissive_map, emissive_map_S), vec3(uv, layer));
+  return pulledTableTexel(pulledMaterials.data[vPulledMaterial.z + 0u][2], emissive_map_S, uv);
 }
 
 uniform GlowEmissiveInfo {

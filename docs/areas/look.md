@@ -160,7 +160,8 @@ S2's look is in [s2](s2.md).
     the resolve (`scene_resolve`) and the occlusion's filter (`shadow/occlusion_filter`). The mesh stages draw pulled
     only: their vertex stages read the pools and the rows through `bodies/scene/pulled_vertex.glsl` and
     `pulled_rows.glsl` (whose rows a test of `tools/mcsm` keeps equal to the cook's), the material's values from the
-    material table (`bodies/four_lights_params.glsl`, `outline_params.glsl`) and its textures as texture arrays. The
+    material table (`bodies/four_lights_params.glsl`, `outline_params.glsl`) and its textures as texture arrays from
+    the bucket's table of 8 places (`bodies/pulled_table.glsl`, prismarine's `docs/areas/render.md`). The
     bodies over flutter_scene 0.24.3's GLSL are in `bodies/scene/`, the skinned one with the joints in a JointInfo
     block. `LookPrograms` (`look_programs.dart`) gives the builder their forms. Each program's Metal source is the
     one that the cook compiled before the move, but for the two branches that never run in `depth/view_depth` and

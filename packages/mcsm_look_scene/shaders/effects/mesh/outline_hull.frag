@@ -14,12 +14,11 @@ in float v_tt_fog;
 
 #include "bodies/outline_params.glsl"
 
-uniform texture2DArray diffuse_map;
+#include "bodies/pulled_table.glsl"
 uniform sampler s0;
 #define diffuse_map_S s0
 vec4 diffuseTexel(vec2 uv) {
-  float layer = float(pulledMaterials.data[vPulledMaterial.z + 0u][0]);
-  return texture(sampler2DArray(diffuse_map, diffuse_map_S), vec3(uv, layer));
+  return pulledTableTexel(pulledMaterials.data[vPulledMaterial.z + 0u][0], diffuse_map_S, uv);
 }
 uniform texture2D tt_occlusion;
 uniform sampler s1;

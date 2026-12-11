@@ -181,7 +181,9 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   (`tt_skinned_body.glsl`), kept draws compared at their places, the shadow passes filled from kept state, full-screen
   draws through `ScreenDrawKeep` and the lighting solve reusing last frame's lighting for objects whose lights hold.
 - S1's pulled passes keep the plan's order, and the runner draws each run of consecutive draws with the same blocks
-  and texture arrays as one instanced draw (a bucket). The occlusion and caster draws bind their TtDepthParams by
+  as one instanced draw (a bucket), with their texture arrays from the bucket's table of 8 places. With the tables the
+  Town Fair's buckets went from about 880 to 121 a run and the chasm's from 359 to 209 (prismarine's GPU-driven drawing
+  design, `$MCSM_DATA/evidence/gpud/`). The occlusion and caster draws bind their TtDepthParams by
   value: one frame role for every set with the same 24 floats (`_DepthRoles`, emptied at a frame's start once it
   holds 4,096 values). A set takes the role it took before while the table holds it and its 24 floats are the same
   bits, without hashing them. The casters of a shadow map share one FrameInfo role per source block (`_casterInfo`).
@@ -1318,9 +1320,8 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
   Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
   full every frame: S1's MaterialParams is a frame role, which makes its rows not keepable, and the montage's particles
-  and water are new draws every frame. Next: a prepare in prismarine that reuses the rows of the draws that stayed,
-  and texture arrays that hold the flowers of one scene together. The Town Fair's shadow-map buckets after the change
-  are not traced.
+  and water are new draws every frame. Next: a prepare in prismarine that reuses the rows of the draws that stayed.
+  The buckets' tables of 8 places join draws across texture arrays; the montage with them is not measured.
 - Ep205's switch holds on the RTX with the one shader set (`fix-shaders-next`, the plan's E3): no switch of the
   owner's run loads a mesh, texture or pipeline in its frame, and with the quiet that starts at the switch's frame
   (`RenderHost.switchAsked`) the tower office holds equal to or shorter than on main: 633 ms against 666 to 683 in two
