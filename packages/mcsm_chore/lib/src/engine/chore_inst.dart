@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import '../clip/clip.dart' show Clip;
 import '../mix/location_info.dart';
 import '../mix/lookat.dart';
 import '../model/curve.dart';
@@ -53,6 +54,12 @@ class ResourceBinding {
   /// Its clip's bound joints for a skeleton, and the clip and skeleton they
   /// are for. Kept by the engine.
   Object? bound, boundClip, boundSkeleton;
+
+  /// Its animation's clip for the skeleton [clipStem], found at the engine's
+  /// clip epoch [clipAt]. Kept by the engine.
+  Clip? clip;
+  String? clipStem;
+  int clipAt = -1;
 
   /// Without a `Time` curve the resource is time-synced: its time is the
   /// chore's eval time, with no clamp or wrap of its own.

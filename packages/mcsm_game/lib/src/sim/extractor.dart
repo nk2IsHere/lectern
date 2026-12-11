@@ -221,7 +221,7 @@ class FrameExtractor {
     final shown = req.shown;
     if (target != (shown == null ? null : lowerName(shown))) return true;
     for (final s in game.scenes.active) {
-      final key = lowerName(s.name);
+      final key = s.nameLower;
       if (s.hidden || key == target || req.hosts.contains(key)) continue;
       if (isHosted3d(_slice, s.name)) return true;
     }
@@ -242,33 +242,51 @@ class FrameExtractor {
   /// Each scene's world-text candidates: its entries with
   /// `module_text2.prop` (a single-scene slice: every agent, as the player
   /// listed them first).
-  final _textCandidates = <String, List<SliceAgent>>{};
-  List<SliceAgent> _candidates(String scene) =>
-      _textCandidates.putIfAbsent(scene.toLowerCase(), () {
-        final lower = scene.toLowerCase();
-        bool text(SliceAgent a) => (a.json['props'] as List? ?? const []).any(
-          (p) => '$p'.toLowerCase() == 'module_text2.prop',
-        );
-        return [
-          if (_episode)
-            for (final e in _slice.allAgents)
-              if ((e.scene ?? _slice.sceneName ?? '').toLowerCase() == lower &&
-                  text(e))
-                e,
-          if (!_episode)
-            for (final e in _slice.agents)
-              if (text(e)) e,
-        ];
-      });
+  /// The lists by scene index, of scenes asked for by their own name; the
+  /// others by lower-cased name.
+  final _textCandidates = <List<SliceAgent>?>[];
+  final _textCandidatesApart = <String, List<SliceAgent>>{};
+  List<SliceAgent> _candidates(GameScene? scene, String name) {
+    if (scene != null && scene.index >= 0 && name == scene.name) {
+      final by = _textCandidates, i = scene.index;
+      if (i >= by.length) by.length = i + 1;
+      return by[i] ??= _newCandidates(scene.nameLower);
+    }
+    final lower = lowerName(name);
+    return _textCandidatesApart[lower] ??= _newCandidates(lower);
+  }
+
+  // alloc-cold: a scene's first world texts.
+  List<SliceAgent> _newCandidates(String lower) {
+    bool text(SliceAgent a) => (a.json['props'] as List? ?? const []).any(
+      (p) => '$p'.toLowerCase() == 'module_text2.prop',
+    );
+    return [
+      if (_episode)
+        for (final e in _slice.allAgents)
+          if ((e.scene ?? _slice.sceneName ?? '').toLowerCase() == lower &&
+              text(e))
+            e,
+      if (!_episode)
+        for (final e in _slice.agents)
+          if (text(e)) e,
+    ];
+  }
+
+  /// The scene that the scene manager finds by [s]'s name.
+  GameScene? _byName(GameScene s) =>
+      s.index < 0 ? game.scenes.scene(s.name) : s.byName;
 
   static final _textString = symbolOfLua('Text String');
 
   /// The drawn host of [scene] lays out its world texts: each live
   /// candidate's dialog text resolved, its string sent when it changed.
-  void _textsOf(String scene, bool ui, Map<int, String> out) {
-    final s = game.scenes.scene(scene);
+  void _textsOf(GameScene? s, String scene, Map<int, String> out) {
+    final ui = s != null && scene == s.name
+        ? s.ui
+        : lowerName(scene).startsWith('ui_');
     final entries = [
-      ..._candidates(scene),
+      ..._candidates(s, scene),
       // Runtime agents with a "Text String" (cloned menu labels).
       if (s != null && s.active)
         for (final a in s.agents)
@@ -528,28 +546,26 @@ class FrameExtractor {
     final shown = shownName == null ? null : game.scenes.scene(shownName);
     final shownCamera = _view(shown?.camera);
     final cameras = <String, CameraView?>{};
-    final drawn = <String>[];
+    final drawn = <GameScene>[];
     final shownKey = (shownName == null ? null : lowerName(shownName));
     for (final s in game.scenes.active) {
-      final key = lowerName(s.name);
+      final key = s.nameLower;
       if (s.hidden || key == shownKey || !req.hosts.contains(key)) continue;
       final cam = s.camera;
       cameras[key] = _view(cam);
-      if (cam != null) drawn.add(s.name);
+      if (cam != null) drawn.add(s);
     }
     final texts = <int, String>{};
     if (req.texts) {
-      for (final name in drawn) {
-        _textsOf(name, lowerName(name).startsWith('ui_'), texts);
+      for (final s in drawn) {
+        _textsOf(_byName(s), s.name, texts);
       }
-      if (shownName case final sh?) {
-        _textsOf(sh, lowerName(sh).startsWith('ui_'), texts);
-      }
+      if (shownName case final sh?) _textsOf(shown, sh, texts);
     }
     // Texts linked to a subtitle line pace their playback by its time.
     final textLines = <int, double>{};
-    for (final name in [...drawn, ?shownName]) {
-      for (final a in game.scenes.scene(name)?.agents ?? const <GameAgent>[]) {
+    for (final s in [for (final d in drawn) _byName(d), shown]) {
+      for (final a in s?.agents ?? const <GameAgent>[]) {
         if (a.textLine == null || !a.alive) continue;
         textLines[a.data.index] = textLineProgress(a)!;
       }

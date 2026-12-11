@@ -18,20 +18,33 @@ part 'scene_agent.dart';
 /// persists across close and activation (it lives on the cached Scene).
 class GameScene extends SceneClock {
   GameScene(this.name, this.renderPriority, List<SliceAgent> agentData)
-    : _agentData = agentData;
+    : _agentData = agentData,
+      index = -1;
 
   /// [agentData] made by [init] when first read (perf: the scene's manifest
   /// entries decode then; an episode's scenes are all made at the start).
   GameScene.deferred(
     this.name,
     this.renderPriority,
-    List<SliceAgent> Function() init,
-  ) : _init = init;
+    List<SliceAgent> Function() init, {
+    required this.index,
+  }) : _init = init;
 
   final String name;
 
+  /// The scene's place in the slice's scene list, which every isolate reads
+  /// the same; −1 for a scene made apart from a scene manager.
+  final int index;
+
   /// [name] lower-cased (made once).
   late final String nameLower = name.toLowerCase();
+
+  /// A UI scene (`ui_*`).
+  late final bool ui = nameLower.startsWith('ui_');
+
+  /// The scene that [SceneManager.scene] finds by [name], set by the scene
+  /// manager that made this scene.
+  GameScene? byName;
   int renderPriority;
 
   /// The scene agent first, then the AgentInfos in file order.
@@ -204,7 +217,7 @@ class SceneManager {
       ...slice.scenes,
       if (slice.scenes.isEmpty && main != null) (main, null),
     ];
-    for (final (name, prio) in listed) {
+    for (final (index, (name, prio)) in listed.indexed) {
       // The scene's entries are picked now (by their scene, no decode);
       // the transient filter, which reads each entry, waits for the first
       // read of the scene's agents.
@@ -214,9 +227,13 @@ class SceneManager {
               name,
               prio ?? 0,
               () => [for (final a in _agentsOf(name, candidates)) a],
+              index: index,
             )
             ..choreCameraOf = hooks.choreCamera
             ..nodeInto = hooks.posedNodeInto;
+    }
+    for (final s in _scenes.values) {
+      s.byName = scene(s.name);
     }
   }
 

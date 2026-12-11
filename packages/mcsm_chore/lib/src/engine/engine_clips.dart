@@ -10,6 +10,22 @@ extension ChoreEngineClips on ChoreEngine {
     return m[anm] = _loadClip(stem, anm);
   }
 
+  /// [b]'s animation clip for skeleton [stem] ([_clip]), kept on [b] while
+  /// its stem and the slice's scene closes are the same.
+  Clip? _bindingClip(ResourceBinding b, String stem) {
+    if (b.clipAt == _clipsAt &&
+        slice.closeCount == _clipsAt &&
+        b.clipStem == stem) {
+      return b.clip;
+    }
+    final c = _clip(stem, b.resource.file!);
+    b
+      ..clip = c
+      ..clipStem = stem
+      ..clipAt = _clipsAt;
+    return c;
+  }
+
   // alloc-cold: once per (skeleton, clip), then cached by [_clip].
   Clip? _loadClip(String stem, String anm) {
     final c = slice.clip(stem, anm);

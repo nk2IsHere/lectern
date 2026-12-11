@@ -408,6 +408,7 @@ const snapDiffIgnore = [
   'ChoreAgentInst.lookups', 'ResourceBinding.sampleHints',
   'ResourceBinding.sampleHintsFor', 'ResourceBinding.bound',
   'ResourceBinding.boundClip', 'ResourceBinding.boundSkeleton',
+  'ResourceBinding.clip', 'ResourceBinding.clipStem', 'ResourceBinding.clipAt',
   // A manifest entry's JSON is the slice's data, decoded lazily: a copied
   // scene's entries share sub-lists with the original's depending on which
   // was decoded first. Values the game holds from it are named by origin.

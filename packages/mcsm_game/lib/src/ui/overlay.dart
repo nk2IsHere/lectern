@@ -4,6 +4,8 @@
 // decides nothing.
 import 'dart:convert';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
+
 import '../api/rest.dart' show worldToScreen;
 import '../api/selectable.dart' show selectableBox, worldCorners;
 import '../lua/objects.dart' show symbolOfLua;
@@ -161,7 +163,7 @@ OverlayModel overlayOf(GameSession s) {
   final texts = <OverlayText>[];
   final marks = <OverlayMark>[];
   for (final sc in s.scenes.active) {
-    if (sc.hidden || !sc.name.toLowerCase().startsWith('ui_')) continue;
+    if (sc.hidden || !sc.ui) continue;
     // A scene that an extension draws in its place.
     if (s.extensions.replaces(sc.nameLower)) continue;
     final cam = sc.camera;
@@ -238,12 +240,12 @@ OverlayModel overlayOf(GameSession s) {
   final prompts = <OverlayPrompt>[];
   for (final sc in s.scenes.active) {
     if (sc.hidden) continue;
-    final n = sc.name.toLowerCase();
+    final n = sc.nameLower;
     final ui = n == 'ui_struggle.scene' || n == 'ui_action.scene';
     final cam = sc.camera;
     if (cam == null) continue;
     for (final a in sc.agents) {
-      final an = a.name.toLowerCase();
+      final an = lowerName(a.name);
       if (!ui && !an.startsWith('ui_actioninworld_')) continue;
       if (!shown(a) || a.hidden) continue;
       final label = promptLabel(a.name, _meshOf(s, a));

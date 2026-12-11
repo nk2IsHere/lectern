@@ -197,7 +197,7 @@ extension _ChoreGather on ChoreEngine {
     Clip? clip;
     switch (r.kind) {
       case ResourceKind.animation:
-        if (stem != null && r.file != null) clip = _clip(stem, r.file!);
+        if (stem != null && r.file != null) clip = _bindingClip(b, stem);
       case ResourceKind.languageRes:
         if (r.flags & 0x402 != 0 || stem == null) return false;
         final line = slice.line(r.nameCrc);
@@ -257,7 +257,7 @@ extension _ChoreGather on ChoreEngine {
       switch (r.kind) {
         case ResourceKind.animation:
           if (stem != null && r.file != null) {
-            clip = _clip(stem, r.file!);
+            clip = _bindingClip(b, stem);
             if (clip == null) problems.add('no clip ${r.file} for $stem');
           } else if (r.file != null) {
             // A skeleton-less agent's prop clip (sidecar only).
