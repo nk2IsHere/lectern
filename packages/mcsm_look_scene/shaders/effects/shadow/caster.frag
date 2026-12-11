@@ -26,17 +26,7 @@ in vec4 v_tangent;
 
 out vec4 frag_color;
 
-// The members of the material's block that this pass reads, gathered per
-// draw from the material's block by the builder.
-uniform TtDepthParams {
-  vec4 mode;           // z: 1 alpha test, w: 1 vertex colour
-  vec4 lm;             // y: alpha ref, z: vertex alpha
-  vec4 uv_xform;       // xy scale, zw move (the diffuse texture's keys)
-  vec4 shadow;
-  vec4 shadow_light;
-  vec4 shadow_screen;
-}
-material_params;
+#include "bodies/depth_params.glsl"
 
 #include "bodies/pulled_table.glsl"
 uniform sampler s0;
@@ -46,6 +36,7 @@ vec4 diffuseTexel(vec2 uv) {
 }
 
 void main() {
+  PULL_DEPTH_PARAMS();
   // The slope first: derivatives are undefined after a discard.
   float z = gl_FragCoord.z;
   float m = max(abs(dFdx(z)), abs(dFdy(z)));

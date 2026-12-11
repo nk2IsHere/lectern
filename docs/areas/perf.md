@@ -180,13 +180,13 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
 - S1's builder keeps its frame state the same way: JointInfo blocks in rings of three bound through a frame role
   (`tt_skinned_body.glsl`), kept draws compared at their places, the shadow passes filled from kept state, full-screen
   draws through `ScreenDrawKeep` and the lighting solve reusing last frame's lighting for objects whose lights hold.
-- S1's pulled passes keep the plan's order, and the runner draws each run of consecutive draws with the same blocks
-  as one instanced draw (a bucket), with their texture arrays from the bucket's table of 8 places. With the tables the
-  Town Fair's buckets went from about 880 to 121 a run and the chasm's from 359 to 209 (prismarine's GPU-driven drawing
-  design, `$MCSM_DATA/evidence/gpud/`). The occlusion and caster draws bind their TtDepthParams by
-  value: one frame role for every set with the same 24 floats (`_DepthRoles`, emptied at a frame's start once it
-  holds 4,096 values). A set takes the role it took before while the table holds it and its 24 floats are the same
-  bits, without hashing them. The casters of a shadow map share one FrameInfo role per source block (`_casterInfo`).
+- S1's pulled passes keep the plan's order, and the runner draws each run of consecutive draws with the same blocks as
+  one instanced draw (a bucket), with their texture arrays from the bucket's table of 8 places. With the tables the Town
+  Fair's buckets went from about 880 to 121 a run and the chasm's from 359 to 209 (prismarine's GPU-driven drawing
+  design, `$MCSM_DATA/evidence/gpud/`). The occlusion and caster programs read the six members of MaterialParams that
+  they need from the material table (`bodies/depth_params.glsl`): the draws bind the set's MaterialParams, which the
+  material rows hold already, and no block of their own. That took the Town Fair to about 102 buckets a run and the
+  chasm to about 146. The casters of a shadow map share one FrameInfo role per source block (`_casterInfo`).
 - S1's builder keeps an agent's draws while its look, textures and sets hold: a still agent's while it stays in place
   (with no translucent draw, whatever its view depth), a skinned agent's whatever its pose, with its bounds, lighting,
   joints and caster box this frame's. It marks the role bytes that hold last frame's (`FrameSlots.markSteady`): the

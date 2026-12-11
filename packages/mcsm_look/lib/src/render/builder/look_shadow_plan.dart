@@ -80,9 +80,8 @@ extension _TtShadowPlan on LookPasses {
   static const _cameraRow = _maxCasters, _goboRow = _cameraRow + 1;
   static const _lightRow = _goboRow + 2 * _maxGobos;
 
-  // Members of TtMesh's MaterialParams (_params' indices).
-  static const _mode = 0, _lm = 1, _uvXform = 7;
-  static const _shadow = 40, _shadowLight = 41, _shadowScreen = 42;
+  // The shadow member of TtMesh's MaterialParams (_params' indices).
+  static const _shadow = 40;
 
   /// The passes before the main pass; writes the receivers' constants and
   /// occlusion texture into their main draws and the targets into [targets].
@@ -573,11 +572,9 @@ extension _TtShadowPlan on LookPasses {
 
   /// [set]'s occlusion draw: a receiver's reads [info], [atlas] and the
   /// projector map [gobo]; another's (null maps) zero rows and placeholders.
-  /// Its TtDepthParams are the frame role of their values, one for all sets
-  /// with the same values ([_DepthRoles]). The runner draws consecutive draws
-  /// with the same blocks as one instanced draw. Last frame's draw of [set]
-  /// while its inputs are the same objects and its depth parameters the same
-  /// values.
+  /// Its pixel stage reads the members of the set's MaterialParams that it
+  /// needs from the material rows of the pulled pass. Last frame's draw of
+  /// [set] while its inputs are the same objects.
   DrawPlan _occlusionDraw(
     _ShadowSet set,
     Uint8List info,
@@ -586,12 +583,7 @@ extension _TtShadowPlan on LookPasses {
     Uint8List prepass,
   ) {
     final m = _occlusionMemos[set.draw];
-    final depth = _depthRoles.of(set.params, _slots.frame, m?.depth);
-    _frameBlocks[depth.role.block] = depth.bytes;
-    // A value's bytes never change.
-    _slots.markSteady(depth.bytes);
     if (m != null &&
-        identical(m.depth, depth) &&
         identical(m.info, info) &&
         identical(m.atlas, atlas) &&
         identical(m.gobo, gobo) &&
@@ -602,8 +594,7 @@ extension _TtShadowPlan on LookPasses {
     }
     // alloc: a set whose occlusion draw changed
     final memo = _OcclusionMemo(
-      _occlusionDrawOf(set, depth.role.block, info, atlas, gobo, prepass),
-      depth,
+      _occlusionDrawOf(set, info, atlas, gobo, prepass),
       info,
       atlas,
       gobo,
@@ -618,7 +609,6 @@ extension _TtShadowPlan on LookPasses {
   // alloc-cold: a set whose occlusion draw changed.
   DrawPlan _occlusionDrawOf(
     _ShadowSet set,
-    Uint8List depth,
     Uint8List info,
     TextureRef? atlas,
     TextureRef? gobo,
@@ -637,7 +627,7 @@ extension _TtShadowPlan on LookPasses {
     vertexResources: set.draw.vertexResources,
     pixelResources: StageResources(
       blocks: {
-        'TtDepthParams': depth,
+        'MaterialParams': set.draw.pixelResources.blocks['MaterialParams']!,
         'TtShadowInfo': info,
         'TtPrepassInfo': prepass,
       },
@@ -674,24 +664,6 @@ extension _TtShadowPlan on LookPasses {
     mipLinear: false,
     address: ['clamp', 'clamp', 'clamp'],
   );
-
-  /// [_depthParams]' floats written into [out] (24 floats).
-  static Float32List _depthParamsInto(Float32List p, Float32List out) {
-    for (var i = 0; i < _depthMembers.length; i++) {
-      final m = _depthMembers[i];
-      out.setRange(i * 4, i * 4 + 4, p, m * 4);
-    }
-    return out;
-  }
-
-  static const _depthMembers = [
-    _mode,
-    _lm,
-    _uvXform,
-    _shadow,
-    _shadowLight,
-    _shadowScreen,
-  ];
 }
 
 final _casterPalettes = <String, List<String>>{};
@@ -830,7 +802,6 @@ List<Vector3>? _casterCorners(
 final class _OcclusionMemo {
   _OcclusionMemo(
     this.draw,
-    this.depth,
     this.info,
     this.atlas,
     this.gobo,
@@ -839,95 +810,7 @@ final class _OcclusionMemo {
     this.height,
   );
   final DrawPlan draw;
-  final _DepthRole depth;
   final Uint8List info, prepass;
   final TextureRef? atlas, gobo;
   final int width, height;
-}
-
-/// A TtDepthParams value and the frame role that binds it, in the table of
-/// [_DepthRoles] that it was made in.
-final class _DepthRole {
-  _DepthRole(this.values, this.role, this.table);
-  final Float32List values;
-  final int table;
-  // alloc: once per depth parameter value
-  late final Uint8List bytes = values.buffer.asUint8List();
-  final FrameRole role;
-}
-
-/// The shadow draws' TtDepthParams roles by value. A value keeps its role
-/// while the table holds it. A frame that starts with [_limit] values or more
-/// empties the table, and its draws take new values with the role names
-/// counted from 0 again.
-final class _DepthRoles {
-  static const _limit = 4096;
-  final _byValue = HashMap<Float32List, _DepthRole>(
-    equals: _sameBits,
-    hashCode: _hashBits,
-  );
-  final _scratch = Float32List(24);
-  int _made = 0, _frame = -1, _table = 0;
-
-  /// The role of the TtDepthParams of a set's MaterialParams [params] in
-  /// the slots' [frame]: [before], the role that the set took before, while
-  /// the table holds it and the values are the same.
-  _DepthRole of(Float32List params, int frame, [_DepthRole? before]) {
-    if (frame != _frame) {
-      _frame = frame;
-      if (_byValue.length >= _limit) {
-        _byValue.clear();
-        _made = 0;
-        _table++;
-      }
-    }
-    if (before != null &&
-        before.table == _table &&
-        _sameDepth(before.values, params)) {
-      return before;
-    }
-    final key = _TtShadowPlan._depthParamsInto(params, _scratch);
-    final had = _byValue[key];
-    if (had != null) return had;
-    // alloc: a depth parameter value that no set had
-    final values = Float32List.fromList(key);
-    // alloc: a depth parameter value that no set had
-    final role = FrameRole('S1 TtDepthParams ${_made++}');
-    // alloc: a depth parameter value that no set had
-    final made = _DepthRole(values, role, _table);
-    _byValue[values] = made;
-    return made;
-  }
-
-  /// Whether [values] hold the TtDepthParams of [params] bit for bit, as
-  /// [_sameBits] compares them.
-  static bool _sameDepth(Float32List values, Float32List params) {
-    const members = _TtShadowPlan._depthMembers;
-    for (var i = 0; i < members.length; i++) {
-      final at = members[i] * 4;
-      for (var k = 0; k < 4; k++) {
-        final x = values[i * 4 + k], y = params[at + k];
-        if (x != y || x.isNegative != y.isNegative) return false;
-      }
-    }
-    return true;
-  }
-
-  /// The same bits, a sign of zero included.
-  static bool _sameBits(Float32List a, Float32List b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      final x = a[i], y = b[i];
-      if (x != y || x.isNegative != y.isNegative) return false;
-    }
-    return true;
-  }
-
-  static int _hashBits(Float32List a) {
-    var h = a.length;
-    for (var i = 0; i < a.length; i++) {
-      h = (h * 31 + a[i].hashCode) & 0x3fffffff;
-    }
-    return h;
-  }
 }

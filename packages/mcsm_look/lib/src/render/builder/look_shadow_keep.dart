@@ -96,7 +96,6 @@ final class _CasterMemo {
   /// [draw]'s skin once record.
   _DrawOnce? once;
   _CasterInfo? info;
-  _DepthRole? depth;
   int tx = -1, ty = -1;
 }
 
@@ -179,10 +178,9 @@ extension _TtShadowKeep on LookPasses {
 
   /// The memo of [set]'s caster draw into map [i]'s tile ([tx], [ty]) seen
   /// from [vp] and [eye]: last frame's draw while the set's draw, the tile
-  /// and its roles hold. Its FrameInfo is the map's ([_casterInfo]) and its TtDepthParams
-  /// the role of their values ([_DepthRoles]), which the casters with the same
-  /// values share. The runner draws consecutive draws with the same blocks as
-  /// one instanced draw.
+  /// and its roles hold. Its FrameInfo is the map's ([_casterInfo]). Its
+  /// pixel stage reads the members of the set's MaterialParams that it needs
+  /// from the material rows of the pulled pass.
   _CasterMemo _casterDraw(
     _ShadowSet set,
     int i,
@@ -203,21 +201,16 @@ extension _TtShadowKeep on LookPasses {
     // alloc: once per set, view and map index
     final m = list[i] ??= _CasterMemo();
     final info = _casterInfo(set, i, vp, eye);
-    final depth = _depthRoles.of(set.params, _slots.frame, m.depth);
-    _frameBlocks[depth.role.block] = depth.bytes;
-    _slots.markSteady(depth.bytes);
     if (!identical(m.setDraw, set.draw) ||
         !identical(m.info, info) ||
-        !identical(m.depth, depth) ||
         m.tx != tx ||
         m.ty != ty) {
       m
         ..setDraw = set.draw
         ..info = info
-        ..depth = depth
         ..tx = tx
         ..ty = ty
-        ..draw = _casterDrawOf(set, tx, ty, info.role, depth.role)
+        ..draw = _casterDrawOf(set, tx, ty, info.role)
         ..once = null;
     }
     return m;
@@ -268,13 +261,7 @@ extension _TtShadowKeep on LookPasses {
   );
 
   // alloc-cold: a set whose caster draw changed.
-  DrawPlan _casterDrawOf(
-    _ShadowSet set,
-    int tx,
-    int ty,
-    FrameRole info,
-    FrameRole depth,
-  ) {
+  DrawPlan _casterDrawOf(_ShadowSet set, int tx, int ty, FrameRole info) {
     const tile = _TtShadowPlan._tile;
     final r = set.draw.vertexResources;
     return DrawPlan(
@@ -301,7 +288,9 @@ extension _TtShadowKeep on LookPasses {
         samplers: r.samplers,
       ),
       pixelResources: StageResources(
-        blocks: {'TtDepthParams': depth.block},
+        blocks: {
+          'MaterialParams': set.draw.pixelResources.blocks['MaterialParams']!,
+        },
         textures: {
           'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,
         },

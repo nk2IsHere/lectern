@@ -240,7 +240,6 @@ class LookPasses extends PassSet {
   final _occlusionMemos = Expando<_OcclusionMemo>();
   final _shadowInfoRoles = <String, FrameRole>{},
       _prepassRoles = <String, FrameRole>{};
-  final _depthRoles = _DepthRoles();
   final _steady = _SteadyParams();
   final _jointRoles = KeptMap<Uint8List, _JointState>.identity();
   final _zeroInfos = <int, Uint8List>{};

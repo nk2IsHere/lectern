@@ -3,9 +3,10 @@
 // S1's shadow occlusion buffer of the main pass's surfaces (RT10
 // "Occlusion", formats/telltale/visual/shadows.md "The occlusion buffer"), as
 // the G-buffer and the per-caster apply passes leave it, drawn forward per
-// pixel from the render camera before the colour pass. The pass binds
-// TtDepthParams and the diffuse map, and for a receiver the atlas,
-// TtShadowInfo and sRandomLookup, for others stand-ins.
+// pixel from the render camera before the colour pass. The pass reads the
+// material's depth parameters from the material table and binds the diffuse
+// map, and for a receiver the atlas, TtShadowInfo and sRandomLookup, for
+// others stand-ins.
 
 // The exe's layout of the buffer:
 //   r, g = the bytes of the linear depth (view depth / far) packed:
@@ -41,22 +42,7 @@ uniform TtPrepassInfo {
 }
 prepass_info;
 
-// The members of tt_mesh.fmat's parameter block this pass reads, gathered
-// from the material's block per draw (TtShadows, perf plan D).
-uniform TtDepthParams {
-  vec4 mode;           // z: 1 alpha test, w: 1 vertex colour
-  vec4 lm;             // y: alpha ref, z: vertex alpha
-  vec4 uv_xform;       // xy scale, zw move (the diffuse texture's keys)
-  vec4 shadow;         // x: 1 = the buffer is drawn, y: 1 = receives a
-                       // shadow light, 2 = only projectors, z: the first
-                       // light's Light Intensity, w: doublesided
-  vec4 shadow_light;   // xyz: toward the light (Telltale frame)
-  vec4 shadow_screen;  // xy: 20 / screen size, z: tile texels (1024),
-                       // w: the projectors received (bit i = projector i)
-                       // + 256 × the shadow lights received (bit k =
-                       // light k)
-}
-material_params;
+#include "bodies/depth_params.glsl"
 
 #include "bodies/pulled_table.glsl"
 uniform sampler s0;
@@ -203,6 +189,7 @@ bool TtBit(float mask, float bit) {
 }
 
 void main() {
+  PULL_DEPTH_PARAMS();
 
   vec4 d = diffuseTexel(v_texture_coords * material_params.uv_xform.xy +
                                     material_params.uv_xform.zw);
