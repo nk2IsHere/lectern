@@ -27,9 +27,9 @@ uniform texture2D Sampler_sPostOutput0;
 #define LOAD(id) texelFetch(Sampler_sPostOutput0, id, 0)
 #endif
 #if ARRAY
-layout(rgba32f) uniform image2DArray u0;
+layout(rgba16) uniform image2DArray u0;
 #else
-layout(rgba32f) uniform image2D u0;
+layout(rgba16) uniform image2D u0;
 #endif
 
 #include "bodies/evsm.glsl"

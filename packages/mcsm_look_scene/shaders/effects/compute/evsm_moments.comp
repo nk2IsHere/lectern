@@ -21,9 +21,9 @@ uniform texture2DMS Sampler_sPostOutput0;
 uniform texture2DMS Sampler_sPostInput1;
 #endif
 #if ARRAY
-layout(rgba32f) uniform image2DArray u0;
+layout(rgba16) uniform image2DArray u0;
 #else
-layout(rgba32f) uniform image2D u0;
+layout(rgba16) uniform image2D u0;
 #endif
 
 #include "bodies/evsm.glsl"

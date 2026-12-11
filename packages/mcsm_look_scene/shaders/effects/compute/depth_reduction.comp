@@ -16,7 +16,7 @@ uniform texture2D sBufferDepthRange;
 layout(rgba32f) uniform imageBuffer u0;
 #else
 uniform texture2D Sampler_sPostOutput0;
-layout(rgba32f) uniform image2D u0;
+layout(rgba16) uniform image2D u0;
 #endif
 shared uint g0[1024];
 // The scene's depth range, in passes: each 16 × 16 group reduces to one texel of
