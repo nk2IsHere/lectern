@@ -26,15 +26,15 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-The owner's order (2026-12-11):
+The owner's order (2026-12-11); Lectern 0.4.5 ships only when the whole list is done.
 
-- Lectern 0.4.5 on prismarine11, after one corpus check over the changes since 0.4.3 and the corpus rebaseline.
-- Why the frame codec sends every pass anew for seconds at S2's Fred Town (the kept draws then record every draw again); a fix at its source.
+- S2's local lights' shadow maps onto the pulled path, with pulled passes that keep their prepare while other draws are new ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)).
+- prismarine11 and main on the owner's Windows tablet (Intel UHD 620): first-instance draws, the storage image formats, draw records, kept draws. AMD has no machine yet; only the Mac and the RTX 4060 Ti on Linux are checked.
+- The corpus check over the changes since 0.4.3, then its rebaseline (half the workstation's cores).
 
 ## Next (in order)
 
-- prismarine11 and 0.4.5 on the owner's Windows tablet (Intel UHD 620): first-instance draws, the storage image formats, draw records, kept draws. AMD has no machine yet; only the Mac and the RTX 4060 Ti on Linux are checked.
-- S2's draws outside the pulled passes (1,000 to 2,200 a frame against 125 to 155 buckets) onto the pulled, GPU-culled path: a spec first, likely a reslice. The UI thread's record cost outside the engine (draws made new, GC).
+- The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
 - The process memory that still grows about 0.4 GB per menu and episode cycle outside the Dart heap ([perf](../areas/perf.md) open items).
 - Ep201's snapshots do not round-trip byte for byte on main (300 frames after a read still match).
 - `cookSeason` crashes on an episode folder without a manifest, which a failed `mergeEpisode` can leave ([pipeline](../areas/pipeline.md) open items).
