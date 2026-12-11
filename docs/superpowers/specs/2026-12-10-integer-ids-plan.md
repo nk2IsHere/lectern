@@ -34,9 +34,17 @@ the checks of the design's "Exactness and proof" and a timing pair against main.
 
 ## Runner
 
-8. **Frame roles.** `FrameRole.id` and the writer's role tables by id (prismarine, with its pin in mcsm).
-9. **The runner's names.** Shader records and uniform entries resolved once per kept draw, a `NameIds` for the rest
-   (prismarine, with its pin in mcsm).
+8. **Frame roles.** Not built. Profiles of the Town Fair, the chasm, the cliffs and Fred Town on the RTX 4060 Ti on
+   prismarine10 with kept draws ([perf](../../areas/perf.md) "Dense ids") put `FrameRole.of` at 0.4 to 1.4 % of the
+   build isolate and every lookup under the plan writer's roles at 1.1 to 2.5 %, most of them by bytes object, which
+   a role id would not remove. In the runner a role id saves no lookup: a draw binds a role by its empty block, and
+   the role of a block is found through the same identity map as the bytes of the role for the frame.
+9. **The runner's names.** A draw keeps the pulled set for which a run loaded its pulled programs (prismarine, with
+   its pin in mcsm). The retained rendering work already resolves the shader records and uniform entries of a kept
+   draw once in its runner state. The walk of the pulled loads still looked up every draw of a pass whose rows changed
+   by shader id in each frame, 4 to 7 % of the runner's time on the UI thread. The `NameIds` for the rest is left
+   out: a draw made new in a frame holds its names as strings, and the id of a string costs the lookup that it would
+   replace.
 
 ## End
 

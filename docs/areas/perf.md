@@ -770,6 +770,50 @@ Step 5 (the scenes' places and the bindings' clips) leaves the sim's `game.total
 damaged town 0.96 / 1.18 and 0.97 / 1.16 against 0.97 / 1.14 and 0.96 / 1.15, the cliffs 3.62 / 4.25 and 3.62 / 3.94
 against 3.63 / 3.96 and 3.62 / 4.12.
 
+Steps 8 and 9 (the runner and the frame roles) were profiled first, with perf profiles of 10 s on the RTX
+workstation, main acad70bf7 on prismarine10 with kept draws (2026-12-11, `$MCSM_DATA/evidence/ids-runner`,
+`scripts/idfinal.py` and `scripts/idrun.py`). The record columns are shares of the samples of the runner's record on
+the UI thread, the build columns shares of the build isolate. Lookups are the samples whose leaf is a map, set or hash
+frame of the library.
+
+| Scene | record p50 / p90 ms | shader names and roles in the record | lookups of the pulled adds | `FrameRole.of`, build | lookups under the writer's roles, build | pulled program loads, of the runner |
+|---|---|---|---|---|---|---|
+| Ep101 Town Fair (692–712 s) | 4.1 / 8.0 | 1.5 % | 5.3 % | 1.4 % | 2.5 % | 6.9 % |
+| Ep104 chasm (265–277 s) | 3.7 / 6.6 | 0.4 % | 5.9 % | 1.1 % | 1.9 % | 4.7 % |
+| Ep204 cliffs (808–820 s) | 7.5 / 11.0 | 1.0 % | 2.4 % | 0.8 % | 1.1 % | 5.6 % |
+| Ep204 Fred Town (1608–1620 s) | 5.9 / 10.4 | 1.2 % | 2.8 % | 0.4 % | 1.6 % | 4.8 % |
+
+The pulled adds look up blocks by bytes object, which a role id would not remove. Most lookups under the writer's roles
+are by bytes object too. Step 8 is therefore not built. The pulled program loads walked every draw of a pass whose rows
+changed in each frame, outside the record's stopwatch. Step 9 marks a draw with the pulled set whose programs a run
+loaded for it. The walk skips marked draws. Profiles of main c1fd365a3 against the step, one or two rounds a scene at
+loads of 4.5 to 15, the loads' samples in ms a second of the UI thread (`ws/profiles.txt`):
+
+| Scene | main | step 9 |
+|---|---|---|
+| Town Fair | 9.5, 8.1 | 0.9 |
+| chasm (265–300 s) | 9.1 | 3.5 |
+| cliffs | 9.9, 6.3 | 1.1, 1.3 |
+| Fred Town | 6.9, 7.5 | 1.0, 0.8 |
+
+The record and build ms stay within their noise. On the M2 Pro through the measure lock (`mac/macab*.txt`), record and
+build p50 / p90 in ms, main against the step, round by round at loads of 4.3 to 19:
+
+| Scene | record, main | record, step 9 | build, main | build, step 9 |
+|---|---|---|---|---|
+| Town Fair | 2.1 / 4.0, 2.4 / 5.1 | 2.1 / 4.4, 2.0 / 2.9 | 3.6 / 6.8, 3.7 / 7.2 | 3.6 / 7.5, 3.1 / 5.0 |
+| chasm | 1.9 / 3.6, 1.9 / 3.7 | 2.1 / 4.0, 1.9 / 3.6 | 4.7 / 9.3, 4.5 / 8.8 | 5.0 / 9.8, 4.3 / 7.9 |
+| cliffs | 4.4 / 6.2, 4.4 / 6.4, 4.6 / 6.4 | 4.8 / 6.1, 4.4 / 6.2, 4.5 / 6.2 | 5.2 / 8.0, 5.0 / 8.1, 5.9 / 7.9 | 5.9 / 7.9, 5.8 / 8.0, 5.8 / 8.2 |
+| Fred Town | 3.6 / 4.9, 3.6 / 5.2, 3.6 / 5.2, 3.7 / 5.8, 3.8 / 5.8 | 3.8 / 5.5, 3.5 / 5.5, 3.6 / 5.5, 3.6 / 5.4, 3.8 / 5.3 | 5.3 / 7.3, 5.1 / 7.6, 5.0 / 6.9, 5.0 / 8.5, 5.0 / 8.4 | 5.2 / 7.9, 4.8 / 8.0, 5.3 / 7.4, 5.4 / 7.5, 5.4 / 7.6 |
+
+On the RTX the pairs ran beside other jobs of the workstation at loads of 1.3 to 23 (`ws/ab.txt`). The one round at
+loads under 4 gave record p50 / p90 of 3.5 / 6.2 against 2.5 / 5.7 at the Town Fair, 3.2 / 5.5 against 3.0 / 5.6 at
+the chasm and 7.0 / 10.1 against 7.1 / 10.4 at the cliffs. The other rounds moved by up to 40 % in either direction
+with the load. D1 is the reference byte for byte on the M2 Pro. The captures of the four scenes on the M2 Pro and of
+D1, the chasm and cave, the Town Fair, the cliffs and Fred Town on the RTX are main's byte for byte. The check mode of
+the kept draws found no record that differs in the four scenes on the RTX and at the Town Fair and the cliffs on the
+M2 Pro.
+
 ### Memory
 
 - A session that the main menu starts with Enable Developer Options off keeps no record for diagnosis ([player](player.md)
