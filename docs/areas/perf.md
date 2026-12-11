@@ -147,14 +147,20 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
 - The runner keeps the engine's record of each draw of a plan from the codec (kept draws, prismarine's
   `docs/specs/2026-12-10-retained-rendering-design.md`). A draw that is the same object as in the last frame's pass,
   whose record bound nothing that changes from frame to frame, is sent again from its record, a run of them in one call
-  into the engine; a pulled bucket while its first draw, place and clusters hold. Roles bind fixed places at the start
-  of the uniform ring's first block of each frame and the buffers that take turns between frames are each pass's frame
-  table. `PRISMARINE_KEPT_DRAWS=check` records every draw and compares it with the record it would have sent. Record
-  ms at the median, off against on: the M2 Pro at S1's fair 4.3 and 4.6 to 3.4 and 3.6, at Ep104's chasm 3.2 and 3.3
-  to 2.8; the RTX 4060 Ti at the fair 9.4 and 9.2 to 8.3 and 7.9, at Ep204's Fred Town 8.1 and 8.2 to 6.2 and 6.7 with
-  its 90th percentile up from 12.6 to 16.9, at the cliffs 9.2 and 8.9 to 9.7 and 9.1 (`data/evidence/ret/`). A
-  replay on Vulkan still makes every binding: engine patch 0044's kept descriptor sets (10 to 25 % slower) and draw
-  records (other frames) are off.
+  into the engine; a pulled bucket while its first draw, place and clusters hold. A draw object is drawn without a
+  record in its first frame and recorded in its second, at most 64 records a frame more than the last frame sent again.
+  A pass that the codec sends anew under the same name and formats keeps the records of the last frame's pass: at
+  Ep204's Fred Town the codec sends every pass anew for seconds at a time while it keeps the draws. On Vulkan a kept
+  draw draws from records of its own with a descriptor set each (engine patch 0044); roles bind places in three buffers
+  in turn. Record ms off against on, median/90th percentile, two rounds: the M2 Pro at Fred Town 3.7/9.4 and 3.0/10.9
+  to 2.9/5.8 and 3.8/5.6, at S1's fair 4.2/10.0 and 3.6/9.2 to 2.9/8.4 and 2.7/8.2, at Ep104's chasm 2.8/5.5 and
+  2.9/5.7 to 2.3/5.0 and 2.3/4.7, at the cliffs 4.6/6.1 and 4.4/6.3 against 4.8/6.2 and 4.5/6.4; the RTX 4060 Ti at
+  Fred Town 7.6/11.5 and 6.2/11.7 to 5.7/9.2 and 5.6/9.9, at the fair 8.4/15.0 and 8.9/14.5 to 7.7/14.3 and 8.0/13.6,
+  at the chasm 5.9/11.5 and 5.6/10.7 to 4.8/8.8 and 5.0/9.1, at the cliffs 8.4/12.0 and 8.9/11.6 to 7.8/11.5 and
+  8.0/11.7 (`data/evidence/ret2/`). `count.render.kept.sent`, `.recorded`, `.plain` and `count.render.newDraws` of the
+  profile count each frame's kept draws and new draw objects. A session of Ep204 of 28 minutes on the RTX, from 100 s of
+  the route, kept its RSS within 150 MB of the same session with kept draws off at each 100 s of game time (3.3 GB at
+  the start, 4.9 to 5.3 GB at the end); 98 % of its replays drew from draw records.
 - S2's runner binds by object, sends a pass only the state and bindings that changed, keeps what it makes for a draw on
   the draw (`DrawPlan.runnerState`, `StageResources.runnerState`) and makes binds and dispatches as leaf calls
   (flutter_gpu G10). Constant blocks go through a CPU copy of the uniform ring written once before submit. A plan's
@@ -1291,6 +1297,11 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- Kept draws with the Vulkan draw records (prismarine's `retained-2`, engine patches 0043 and 0044): mcsm's plan
+  codec sends every pass of Ep204's Fred Town anew for seconds at a time while it keeps the draws, and the runner takes
+  the records over by pass name; why the codec sends the passes anew is not traced. Not checked: Impeller's unit tests
+  of the patches (no test build on either machine), the Windows and Linux arm64 builds of the patches, S1's fair and
+  the cliffs at the 90th percentile beyond two rounds on the RTX next to another agent's jobs.
 - Next in the ranking (perf samples on the RTX at 4K, perf-9 on prismarine9): an agent whose keys' version moves each
   frame has every key that its draws, materials and emitters read read again and compared (`_AgentKeys._holds` under
   `_agentKeysIn`, 7 % of the build isolate in Ep205's tower office; `EmitterKeys.readsSame` 1 % at the damaged town),
