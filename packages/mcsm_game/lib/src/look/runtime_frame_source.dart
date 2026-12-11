@@ -756,6 +756,16 @@ class RuntimeFrameSource
     // Kept per agent and refilled in place (perf: a record per agent each
     // time its keys moved).
     final memo = _keyed[a.name] ??= _Keyed();
+    final marks = runtime.props.keyMarks;
+    if (memo.read &&
+        memo.version != version &&
+        identical(memo.set, view.set) &&
+        identical(memo.marks, marks) &&
+        _keyedHold(marks, memo.tick)) {
+      memo
+        ..version = version
+        ..tick = marks.tick;
+    }
     if (!memo.read || memo.version != version) {
       // The mesh keys' values as the same objects: the last list again
       // without reading them into a new one (perf: a chore keying any
@@ -776,6 +786,9 @@ class RuntimeFrameSource
       memo
         ..read = true
         ..version = version
+        ..set = view.set
+        ..marks = marks
+        ..tick = marks.tick
         ..visible = keys('Runtime: Visible') != false
         ..facing = keys('Camera Facing') == true
         ..share = switch (keys('Render Share Skeleton With Agent')) {

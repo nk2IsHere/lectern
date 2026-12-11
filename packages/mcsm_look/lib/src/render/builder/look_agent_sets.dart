@@ -8,7 +8,8 @@ part of 'look_passes.dart';
 /// does; perf: a skinned agent's sets were made anew each frame).
 final class _AgentSets {
   // alloc-cold: an agent whose sets changed
-  _AgentSets(this.look, this.textures, this.meshes, this.rig);
+  _AgentSets(SceneAgent a, this.look, this.textures, this.meshes, this.rig)
+    : reads = KeyReads(a);
   final AgentLook look;
   final TextureSwaps? textures;
   int texturesVersion = -1;
@@ -17,7 +18,7 @@ final class _AgentSets {
 
   /// The keys read (the meshes' Visible keys), their values as read; the
   /// agent's keys version and set they were read at, when it has them.
-  final reads = <String, Object?>{};
+  final KeyReads reads;
   int? keysVersion;
   Object? keysSet;
 
@@ -58,7 +59,7 @@ final class _AgentSets {
     if (v != null && v == keysVersion && identical(keysSet, a.keysSet)) {
       return true;
     }
-    if (!agentReadsHold(reads, a)) return false;
+    if (!reads.holds(a)) return false;
     keysVersion = v;
     keysSet = a.keysSet;
     return true;
@@ -103,7 +104,7 @@ extension _TtAgentSets on LookPasses {
     String? rig,
   ) {
     final entry = frame.entry(a.name);
-    final k = _AgentSets(look, a.textures, List.of(a.meshes), rig)
+    final k = _AgentSets(a, look, a.textures, List.of(a.meshes), rig)
       ..texturesVersion = a.textures?.version ?? -1
       ..keysVersion = a.keysVersion
       ..keysSet = a.keysSet;
@@ -124,7 +125,7 @@ extension _TtAgentSets on LookPasses {
     bool shown(String stem) {
       final key = meshVisibleKey(stem);
       final v = a.keys(key);
-      k.reads[key] = snapRead(v);
+      k.reads.put(key, snapRead(v));
       return switch (v) {
         final bool v => v,
         _ => loaded[stem.toLowerCase()] ?? true,

@@ -334,6 +334,7 @@ const snapDiffIgnore = [
   'PropSet._struct', 'PropSet._dirtyList', 'PropSet._dirtyN',
   'PropertyStore._load',
   'PropertyStore._tracking', 'PropertyStore._dirty', 'PropertyStore._byId',
+  'PropertyStore._keyMarks',
   'PropertyStore.onReplicated', 'Footsteps2._nodesValue',
   'ChoreEngine._slots', 'ChoreEngine._valueSlots', 'ChoreEngine._currentGen',
   '_AgentSlot.keptA', '_AgentSlot.keptB', '_AgentSlot.current',

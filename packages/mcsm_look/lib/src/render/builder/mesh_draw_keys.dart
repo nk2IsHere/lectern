@@ -23,20 +23,21 @@ class _AgentKeys {
   final _gathers = [_Gathered(), _Gathered()];
   int _refreshes = 0;
 
-  _AgentKeys(this._a);
+  // alloc: with the agent's keys
+  _AgentKeys(this._a) : _reads = KeyReads(_a);
 
   /// The agent as of the frame that last found these keys holding.
   SceneAgent _a;
 
   /// Every key read through [_read], with its value as read
   /// ([_agentKeysIn] keeps these keys while all of them read the same).
-  final _reads = <String, Object?>{};
+  final KeyReads _reads;
 
   /// The agent's key [k], recorded: everything here, and every draw value
   /// kept with these keys, reads the agent's keys through this.
   Object? _read(String k) {
     final v = _a.keys(k);
-    if (!_reads.containsKey(k)) _reads[k] = snapRead(v);
+    if (!_reads.has(k)) _reads.put(k, snapRead(v));
     if (_values == 0) _structReads.add(k);
     return v;
   }
@@ -49,7 +50,7 @@ class _AgentKeys {
   int _values = 0;
 
   /// Whether agent [a]'s keys read now as every recorded read did.
-  bool _holds(SceneAgent a) => agentReadsHold(_reads, a);
+  bool _holds(SceneAgent a) => _reads.holds(a);
 
   late final Object? rig = _read('Render CinLight Rig');
 
@@ -329,14 +330,10 @@ MaterialBuffers _newMaterial(_AgentKeys k, MeshDraw d) {
 /// [k] unchanged, when a structural read changed.
 bool _refresh(_AgentKeys k, SceneAgent a) {
   final changed = _changed..clear();
-  // By forEach through a top-level function (perf: an iterator per refresh).
-  _refreshKeys = k;
-  _refreshAgent = a;
-  _refreshOk = true;
-  k._reads.forEach(_refreshOne);
-  _refreshKeys = null;
-  _refreshAgent = null;
-  if (!_refreshOk) return false;
+  k._reads.changedOn(a, changed);
+  for (var i = 0; i < changed.length; i++) {
+    if (k._structReads.contains(changed[i])) return false;
+  }
   for (var i = 0; i < changed.length; i++) {
     if (k._classKeys.contains(changed[i])) {
       if (!k._classesHold(a)) return false;
@@ -351,8 +348,9 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
   final to = one == null ? null : a.keys(one);
   final byValue = from is double && to is double;
   for (var i = 0; i < changed.length; i++) {
-    k._reads[changed[i]] = snapRead(a.keys(changed[i]));
+    k._reads.put(changed[i], snapRead(a.keys(changed[i])));
   }
+  k._reads.held(a);
   // The materials that read a changed key, in kept scratch (perf: a
   // removeWhere closure and its context per refresh).
   final dropped = _droppedMaterials..clear();
@@ -446,20 +444,6 @@ void _takeBack(_AgentKeys k, T3Material m, _MaterialValues v) {
   if (v.$5 case final t?) k.materialTextures[m] = t;
 }
 
-_AgentKeys? _refreshKeys;
-SceneAgent? _refreshAgent;
-var _refreshOk = true;
-
-void _refreshOne(String key, Object? snap) {
-  if (!_refreshOk) return;
-  if (sameRead(snap, _refreshAgent!.keys(key))) return;
-  if (_refreshKeys!._structReads.contains(key)) {
-    _refreshOk = false;
-  } else {
-    _changed.add(key);
-  }
-}
-
 void _dropIfRead(T3Material m, Map<String, Object?> reads) {
   for (var i = 0; i < _changed.length; i++) {
     if (reads.containsKey(_changed[i])) {
@@ -488,7 +472,7 @@ void _inherit(_AgentKeys k, _AgentKeys old, SceneAgent a) {
     k.materialReads[m] = reads;
     if (old.materialTextures[m] case final t?) k.materialTextures[m] = t;
     reads.forEach((key, value) {
-      if (!k._reads.containsKey(key)) k._reads[key] = value;
+      if (!k._reads.has(key)) k._reads.put(key, value);
     });
   });
 }

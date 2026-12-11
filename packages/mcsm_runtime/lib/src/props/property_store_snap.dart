@@ -25,6 +25,7 @@ extension PropertyStoreSnap on PropertyStore {
 
   void snapRead(SnapReader r) {
     PropSet._snapReads++;
+    _keyMarks?.markAll();
     _ids = r.int_();
     // Read aside first: a set made while reading finds the fresh one by
     // its key in [_sets].

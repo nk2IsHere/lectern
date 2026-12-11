@@ -79,6 +79,24 @@ class EmitterKeys {
     return true;
   }
 
+  /// The keys read so far, in the order of the reads.
+  List<String> get readKeys => _readKeys;
+
+  /// [readsSame] that skips each read whose entry in [unchanged] is not 0.
+  /// The caller knows those reads give the value they gave.
+  bool readsSameExcept(
+    Object? Function(String key) value,
+    Uint8List unchanged,
+  ) {
+    final keys = _readKeys, values = _readValues;
+    for (var i = 0; i < keys.length; i++) {
+      if (unchanged[i] != 0) continue;
+      if (!sameKeyRead(values[i], value(keys[i]))) return false;
+    }
+    _source = value;
+    return true;
+  }
+
   late bool enabled, killOnDisable, preRoll, localSpace, inheritRotation;
   late bool randomizeInitial, interpolate, rotationRandomDir, faceDirection;
   late bool smooth, softDepth, lowResolution, fog, depthTest, lighting;
@@ -433,6 +451,16 @@ Object? Function(String key) groupKeysOf(
   if (on is bool) over['Emitter - Enabled'] = on;
   return (key) => over.containsKey(key) ? over[key] : entry(key);
 }
+
+/// The key of a VFX group whose value [groupKeysOf] and [nestedGroupKeys]
+/// give in place of emitter key [key], or null for a key that no group key
+/// replaces.
+String? groupKeyOf(String key) => _groupKeyOf[key];
+
+final _groupKeyOf = {
+  for (final k in [...groupOverrides, 'Enabled'])
+    'Emitter - $k': 'Emitters - $k',
+};
 
 /// Each [groupOverrides] key's name on a group and on an emitter, made
 /// once: the step asks for them per emitter entry and frame.

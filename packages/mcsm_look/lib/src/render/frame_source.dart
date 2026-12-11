@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show KeyMarks;
 import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 
 import 'constant_block.dart';
@@ -28,6 +29,7 @@ class SceneAgent {
     this.textLine,
     this.keysVersion,
     this.keysSet,
+    this.keyMarks,
     TextureSwaps? textures,
   }) : _textures = textures;
   final String name;
@@ -43,6 +45,11 @@ class SceneAgent {
   /// can tell: a cache by name holds only while it is the same object, as
   /// another scene may have an agent of the same name and version.
   final Object? keysSet;
+
+  /// The changes of [keys] by key name (PropKeys.named), when the source
+  /// can tell: a key whose mark is at or below a tick reads as it did at
+  /// that tick.
+  final KeyMarks? keyMarks;
 
   /// World position and unit rotation quaternion (x, y, z, w).
   final List<double> position, rotation;

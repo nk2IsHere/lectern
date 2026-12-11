@@ -71,6 +71,7 @@ extension PropSetSnap on PropSet {
 
   void snapRead(SnapReader r) {
     PropSet._snapReads++;
+    store._keyMarks?.markAll();
     if (r.boolean()) {
       version = r.int_();
       _deepClean = r.boolean();

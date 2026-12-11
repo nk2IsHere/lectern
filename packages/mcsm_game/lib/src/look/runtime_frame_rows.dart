@@ -175,11 +175,35 @@ final class _RowTables {
 final class _Keyed {
   bool read = false;
   int version = 0;
+
+  /// The set, the marks and the tick of the keys' last read.
+  Object? set;
+  KeyMarks? marks;
+  int tick = 0;
   Object? listKey, oneKey;
   List<String>? meshes;
   bool visible = true, facing = false;
   String? share;
 }
+
+/// Whether none of the keys that [_update] reads was marked after [tick].
+bool _keyedHold(KeyMarks marks, int tick) {
+  for (var i = 0; i < _keyedIds.length; i++) {
+    if (marks.markOf(_keyedIds[i]) > tick) return false;
+  }
+  return true;
+}
+
+final _keyedIds = [
+  for (final k in [
+    'D3D Mesh List',
+    'D3D Mesh',
+    'Runtime: Visible',
+    'Camera Facing',
+    'Render Share Skeleton With Agent',
+  ])
+    PropKeys.named(k),
+];
 
 /// The frame source's skinning and joint rows (with its tables).
 extension _FrameSkins on RuntimeFrameSource {

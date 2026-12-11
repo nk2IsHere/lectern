@@ -76,6 +76,8 @@ final class _LiveAgent extends SceneAgent {
   @override
   Object? get keysSet => _set;
   @override
+  KeyMarks get keyMarks => _source.runtime.props.keyMarks;
+  @override
   Float32List? Function(List<String> palette)? get bones => _bones;
   @override
   Float32List? Function(List<String> palette)? get joints => _joints;
@@ -156,6 +158,7 @@ final class _LiveAgent extends SceneAgent {
     textLine: _textLine,
     keysVersion: _version,
     keysSet: _set,
+    keyMarks: keyMarks,
     texturesOf: _texturesOf,
   );
 }
@@ -178,6 +181,7 @@ class _PlacedLater extends SceneAgent {
     super.textLine,
     super.keysVersion,
     super.keysSet,
+    super.keyMarks,
     TextureSwaps? Function(String name)? texturesOf,
   }) : _texturesOf = texturesOf,
        super(position: const [], rotation: const [], world: _noWorld);

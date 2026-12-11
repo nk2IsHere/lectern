@@ -4,7 +4,7 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
-    show SliceAgent, lowerName, manifestValueOrigin;
+    show KeyMarks, SliceAgent, lowerName, manifestValueOrigin;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../core/runtime.dart' show manifestAgentKeys;
@@ -97,6 +97,7 @@ class PropertyStore {
         s._keys.clear();
         structClock++;
         sharedStructClock++;
+        _keyMarks?.markAll();
       }
       final tail = c.tail ?? c.keys.length;
       for (final (j, k) in c.keys.indexed) {
@@ -108,6 +109,7 @@ class PropertyStore {
       if (c.parents case final ps?) {
         structClock++;
         sharedStructClock++;
+        _keyMarks?.markAll();
         for (final p in s.parents) {
           p._children.remove(s);
         }
@@ -193,8 +195,14 @@ class PropertyStore {
   /// without a lookup (perf: the look's record of what it read).
   KeyClock keyClockOf(int crc) => _watched.putIfAbsent(crc, KeyClock._);
 
+  /// The changes of the keys by key, kept from the first call on.
+  // alloc: once per store, at its first reader
+  KeyMarks get keyMarks => _keyMarks ??= KeyMarks();
+  KeyMarks? _keyMarks;
+
   void _touch(int crc, PropSet set) {
     set._forget(crc);
+    _keyMarks?.mark(crc);
     if (_watched.isEmpty) return;
     final c = _watched[crc];
     if (c == null) return;

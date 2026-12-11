@@ -1,3 +1,5 @@
+import 'package:mcsm_chore/mcsm_chore.dart' show KeyMarks, PropKeys;
+
 import '../frame_source.dart';
 
 // What a walk over the agents reads of their keys, kept while each read
@@ -27,6 +29,88 @@ bool agentReadsHold(Map<String, Object?> reads, SceneAgent a) {
 
 SceneAgent? _holdAgent;
 var _holdOk = true;
+
+/// The keys that a walk read of one agent, each with its value as read, in
+/// the order of the first reads. With the agent's key marks the reads hold
+/// from a tick, and a check reads again only the keys marked after it.
+final class KeyReads {
+  // alloc: with the reader's kept values
+  KeyReads(SceneAgent a) : _marks = a.keyMarks, _tick = a.keyMarks?.tick ?? 0;
+
+  final _at = <String, int>{};
+  // alloc: with the reader's kept values
+  final _names = <String>[];
+  // alloc: with the reader's kept values
+  final _keys = <int>[];
+  // alloc: with the reader's kept values
+  final _values = <Object?>[];
+  KeyMarks? _marks;
+  int _tick;
+
+  /// Whether [key] was read.
+  bool has(String key) => _at.containsKey(key);
+
+  /// The value [key] gave as [snapRead] keeps it.
+  Object? operator [](String key) => switch (_at[key]) {
+    final i? => _values[i],
+    null => null,
+  };
+
+  /// Records [key]'s value [snap] as [snapRead] keeps it, or replaces the
+  /// value of a key read before.
+  void put(String key, Object? snap) {
+    final i = _at[key];
+    if (i != null) {
+      _values[i] = snap;
+      return;
+    }
+    _at[key] = _names.length;
+    _names.add(key);
+    _keys.add(PropKeys.named(key));
+    _values.add(snap);
+  }
+
+  /// Calls [f] with each key and value in the order of the first reads.
+  void forEach(void Function(String key, Object? snap) f) {
+    for (var i = 0; i < _names.length; i++) {
+      f(_names[i], _values[i]);
+    }
+  }
+
+  /// Whether every key reads on [a] as it did. A true answer moves the
+  /// reads' tick to [a]'s marks.
+  bool holds(SceneAgent a) {
+    final m = a.keyMarks;
+    final since = m != null && identical(m, _marks);
+    final tick = _tick;
+    final names = _names, keys = _keys, values = _values;
+    for (var i = 0; i < names.length; i++) {
+      if (since && m.markOf(keys[i]) <= tick) continue;
+      if (!sameRead(values[i], a.keys(names[i]))) return false;
+    }
+    held(a);
+    return true;
+  }
+
+  /// Adds to [out] each key whose value on [a] differs from its read.
+  void changedOn(SceneAgent a, List<String> out) {
+    final m = a.keyMarks;
+    final since = m != null && identical(m, _marks);
+    final tick = _tick;
+    final names = _names, keys = _keys, values = _values;
+    for (var i = 0; i < names.length; i++) {
+      if (since && m.markOf(keys[i]) <= tick) continue;
+      if (!sameRead(values[i], a.keys(names[i]))) out.add(names[i]);
+    }
+  }
+
+  /// Takes every read as holding on [a] now: the reads' tick moves to
+  /// [a]'s marks.
+  void held(SceneAgent a) {
+    final m = _marks = a.keyMarks;
+    _tick = m?.tick ?? 0;
+  }
+}
 
 void _holdOne(String key, Object? value) {
   if (_holdOk && !sameRead(value, _holdAgent!.keys(key))) _holdOk = false;

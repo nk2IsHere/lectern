@@ -2,7 +2,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
+import 'package:mcsm_chore/mcsm_chore.dart' show KeyMarks, PropKeys, symbolOf;
 import 'package:mcsm_particles/minecraft2.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -102,6 +102,23 @@ class EmitterSlot {
 
   /// Taken out of [FrameParticles.slots]: a kept reference to it is stale.
   bool removed = false;
+
+  /// The marks of the agent's keys and the tick at which the emitter's keys
+  /// last read the same ([KeyMarks]).
+  KeyMarks? _marks;
+  int _tick = 0;
+
+  /// For each read of [_idsOf], the property key that it reads and the
+  /// group key that can replace it (groupKeyOf), −1 for none.
+  Object? _idsOf;
+  // alloc: with the emitter's keys
+  final _ids = <int>[];
+
+  /// Takes the emitter's keys as read now on [a].
+  void _held(SceneAgent a) {
+    final m = _marks = a.keyMarks;
+    _tick = m?.tick ?? 0;
+  }
 }
 
 /// What the frame's particles keep with one agent of the source's list:
@@ -144,7 +161,18 @@ final class _GroupEntry {
   int version = 0;
   Object? keysSet;
   EmitterSlot? slot;
+
+  /// The marks of the agent's keys and the tick at which [keys] was made.
+  KeyMarks? marks;
+  int tick = 0;
 }
+
+/// The property keys of the VFX group keys that groupKeysOf and
+/// nestedGroupKeys read of the agent.
+final _groupKeyIds = [
+  for (final k in [...groupOverrides, 'Enabled'])
+    PropKeys.named('Emitters - $k'),
+];
 
 /// The frame's particle emitters and buckets, kept from frame to frame in
 /// the builder's memory: each emitter agent (module_particleemitter) and
@@ -306,14 +334,24 @@ class FrameParticles {
           groupKeys == null ||
           e.version != v ||
           !identical(e.keysSet, a.keysSet)) {
-        final entry = source.propKeys(e.file);
-        if (entry == null) continue;
-        groupKeys = groupKeysOf(entry, keys, defaults);
-        if (v != null) {
-          e
-            ..keys = groupKeys
-            ..version = v
-            ..keysSet = a.keysSet;
+        if (v != null &&
+            groupKeys != null &&
+            identical(e.keysSet, a.keysSet) &&
+            _groupKeysHold(e, a)) {
+          e.version = v;
+        } else {
+          final entry = source.propKeys(e.file);
+          if (entry == null) continue;
+          groupKeys = groupKeysOf(entry, keys, defaults);
+          if (v != null) {
+            final m = a.keyMarks;
+            e
+              ..keys = groupKeys
+              ..version = v
+              ..keysSet = a.keysSet
+              ..marks = m
+              ..tick = m?.tick ?? 0;
+          }
         }
       }
       e.slot = _update(
@@ -380,6 +418,65 @@ class FrameParticles {
 
   final _gone = KeptList<EmitterSlot>();
 
+  /// Whether [slot]'s emitter keys read the same through [value] on [a].
+  /// With the marks of [a]'s keys, a read whose key and group key are not
+  /// marked after the slot's tick is not read again.
+  bool _readsSame(EmitterSlot slot, SceneAgent a, KeyValue value) {
+    final keys = slot.emitter.keys;
+    final m = a.keyMarks;
+    if (m == null || !identical(m, slot._marks)) {
+      if (!keys.readsSame(value)) return false;
+      slot._held(a);
+      return true;
+    }
+    final names = keys.readKeys, ids = slot._ids;
+    if (!identical(slot._idsOf, keys)) {
+      slot._idsOf = keys;
+      ids.clear();
+    }
+    for (var i = ids.length ~/ 2; i < names.length; i++) {
+      ids
+        ..add(PropKeys.named(names[i]))
+        ..add(switch (groupKeyOf(names[i])) {
+          final g? => PropKeys.named(g),
+          null => -1,
+        });
+    }
+    var unchanged = _unchanged;
+    if (unchanged.length < names.length) {
+      // alloc: an emitter that reads more keys than any before
+      unchanged = _unchanged = Uint8List(names.length * 2);
+    }
+    final tick = slot._tick;
+    for (var i = 0; i < names.length; i++) {
+      final g = ids[2 * i + 1];
+      unchanged[i] =
+          m.markOf(ids[2 * i]) <= tick && (g < 0 || m.markOf(g) <= tick)
+          ? 1
+          : 0;
+    }
+    if (!keys.readsSameExcept(value, unchanged)) return false;
+    slot._tick = m.tick;
+    return true;
+  }
+
+  // alloc: with the frame's particles
+  var _unchanged = Uint8List(256);
+
+  /// Whether no VFX group key of [a] that [e]'s keys read changed since
+  /// they were made. The entry's file and the module defaults are the
+  /// slice's props.
+  static bool _groupKeysHold(_GroupEntry e, SceneAgent a) {
+    final m = a.keyMarks;
+    if (m == null || !identical(m, e.marks)) return false;
+    final tick = e.tick;
+    for (var i = 0; i < _groupKeyIds.length; i++) {
+      if (m.markOf(_groupKeyIds[i]) > tick) return false;
+    }
+    e.tick = m.tick;
+    return true;
+  }
+
   /// This frame's particle groups by symbol, with their affectors.
   final _groups = <String, ParticleGroup>{};
 
@@ -404,7 +501,7 @@ class FrameParticles {
       // kept by them, as they were.
       if (version != null &&
           identical(slot.keysSet, a.keysSet) &&
-          slot.emitter.keys.readsSame(value)) {
+          _readsSame(slot, a, value)) {
         slot.version = version;
       } else {
         final keys = EmitterKeys(value);
@@ -416,7 +513,8 @@ class FrameParticles {
           slot
             ..emitter.keys = keys
             ..keysSet = a.keysSet
-            ..version = version;
+            ..version = version
+            .._held(a);
         }
       }
     }
@@ -431,7 +529,7 @@ class FrameParticles {
         // The exe's clock seed, fixed per emitter so frames repeat.
         clockSeed: int.parse(symbolOf(name).substring(8), radix: 16) | 1,
       );
-      slot = slots[name] = EmitterSlot(name, e, a.keysSet, version);
+      slot = slots[name] = EmitterSlot(name, e, a.keysSet, version).._held(a);
       slot.bucket = buckets.putIfAbsent(
         keys.uniqueBucket ? name : _bucketKey(keys),
         () => Bucket(name, localSpace: keys.localSpace),

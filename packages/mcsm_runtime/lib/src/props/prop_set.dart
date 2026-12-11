@@ -198,6 +198,7 @@ class PropSet {
     for (final (set, crc, top) in owners) {
       _mutated[top] = true;
       if (identical(set._keys.keyValue(crc)?.value, top)) {
+        set.store._keyMarks?.mark(crc);
         set
           ..snapDirty = true
           ..snapKeysFrom = null
@@ -311,6 +312,7 @@ class PropSet {
     p._children.add(this);
     p.snapDirty = true;
     store.structClock++;
+    store._keyMarks?.markAll();
     store._structChanged(this);
     _noteStruct();
     _bump();
@@ -424,6 +426,7 @@ class PropSet {
   void clearLocal() {
     _keys.clear();
     store.structClock++;
+    store._keyMarks?.markAll();
     store._structChanged(this);
     if (store._tracking) _noteAll();
     _bump();
