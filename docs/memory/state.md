@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-12-10)
+# State (2026-12-11)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -12,36 +12,33 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - The whole game plays: S1's eight episodes and S2's five, each from a new game to the main menu, each compared with its exe scene by scene ([episodes](../areas/episodes.md), [s2](../areas/s2.md)). The game's UI is Flutter in S2's look through `mods/ui/`; HDR output is `mods/hdr/`.
 - Production grade is reached. The player is Lectern, with a setup in the player, release bundles for macOS, Windows and Linux, an updater, and game folder migrations ([goals](goals.md)). Every release since 0.2.0 is built by `release.yml` for macOS, Linux and Windows on x64 and arm64; 0.2.0 and newer find the next release themselves.
-- The latest release is **0.4.3** (tag 5df2c2af4, published 2026-12-10, game folder format 6):
-  - Engine prismarine9: static vertex, index and uniform data in GPU-only memory, uploaded through staging copies. Without Resizable BAR the host-visible heap is 256 MB, and S2's scenes overflowed it into system memory (Ep104's chasm about 20 fps before, 65 after, on an RTX 4060).
-  - The overnight speed rounds on the slowest scenes, and the render scale that changed the world in place.
-- 0.4.2 (2026-12-10): prismarine8, where Linux follows the monitor's refresh rate; crafting previews, choice rows and water. 0.4.1 (2026-12-09): the pacer after the pause menu, S1's draw batching.
-- 0.4.0 (2026-12-09, format 6): game content from data (`mods/base/`, the `game_names` lint), variant layers (`ep101` base with `ep101_male` and `ep101_female`), stages from minute one, the renderer leak on every return to the menu.
+- The latest release is **0.4.4** (tag acad70bf7, published 2026-12-11, game folder format 6, engine prismarine10): kept draws (prismarine's retained rendering: the engine sends again the draws of a pass that did not change, from its records on Metal and Vulkan), texture tables for S1's pulled buckets (the Town Fair in about 120 buckets instead of 880), dense ids in the sim (agents, slots, property keys with per-key marks, scenes and clips by index).
+- 0.4.3 (2026-12-10): prismarine9, static data in GPU-only memory. 0.4.2: prismarine8, Linux at the monitor's rate. 0.4.0 (2026-12-09, format 6): game content from data, variant layers.
 
 ## Live data
 
 - `main` is pushed to origin (github.com/nk2IsHere/lectern, public) after every gate.
 - The game folder `$MCSM_DATA/converted/game/` holds every episode of both seasons, each split into its base and its male and female layers, packed into `<overlay>.zip` and `cooked.zip`, at **format 6** (migrated once on 2026-12-09, about 16 GB).
 - D1 reference: `$MCSM_DATA/reference/d1/5b29b26c/`.
-- Regression corpus: baseline 46a98b3b (2026-12-01). The checks of 888294d9 (0.4.0) and 66caba2b (0.4.3) gave 32 of 32 runs the same. The runs note slices changed since the baseline, so a rebaseline is due. The workstation's `shared/game` is still at format 2.
-- Engine release: prismarine10 (`engine-deb287481e3c-prismarine10`, prismarine9 with kept draws: patches 0043 and 0044, [engine](../areas/engine.md)). The prismarine pin is ba71f45.
-- CI: `.github/workflows/release.yml` (bundles for all five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml` on every push to `main`. `release.json` is signed outside CI (`private/release/release-json.sh --repo=<worktree> --fetch --upload`) from a worktree detached at the tag, never from a checkout past it. A draft's download links answer 404, so check its assets through the API before publishing. A tag's message is the notes, tagged with `--cleanup=verbatim` ([player](../areas/player.md) "Making a release"); the notes are in `$MCSM_DATA/release/<version>-notes.md`. The Mac gate does not run the Linux `test` job: check `gh run list` after a landing.
+- Regression corpus: baseline 46a98b3b (2026-12-01); the checks of 0.4.0 and 0.4.3 gave 32 of 32 the same, the dense ids' branches 18 of 18. The runs note slices changed since the baseline, so a rebaseline is due. The corpus takes half of the workstation's cores (`CORPUS_JOBS=8`). The workstation's `shared/game` is still at format 2.
+- Engine release: prismarine11 (`engine-deb287481e3c-prismarine11`, [engine](../areas/engine.md)): prismarine10's kept draws (patches 0043, 0044) and 0045, a Vulkan compute pass's layouts per subresource. The prismarine pin is 0a0d135.
+- CI: `.github/workflows/release.yml` (bundles for all five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml` on every push to `main`. `release.json` is signed outside CI (`private/release/release-json.sh --repo=<worktree> --fetch --upload`) from a worktree detached at the tag, never from a checkout past it. A draft's download links answer 404, so its `release.json` is checked through the API before publishing. A tag's message is the notes, tagged with `--cleanup=verbatim` ([player](../areas/player.md) "Making a release"); the notes are in `$MCSM_DATA/release/<version>-notes.md`. The Mac gate does not run the Linux `test` job: check `gh run list` after a landing.
 
 ## In flight
 
-The owner's order for speed (2026-12-10): no more rounds of profiling and fixing; the structure changes, each spec first ([perf](../areas/perf.md)).
+The owner's order (2026-12-11):
 
-- Integer ids: our own dense indices for names in the sim, the builder and the runner; Telltale's symbols and CRCs only at the edges; the order of anything that changes results kept. Spec `docs/superpowers/specs/2026-12-10-integer-ids-design.md`.
-- The UI thread's recording cost, and what the engine needs for retained rendering (recorded command buffers submitted again, only changed bindings updated) and then GPU-driven drawing.
+- Lectern 0.4.5 on prismarine11, after one corpus check over the changes since 0.4.3 and the corpus rebaseline.
+- Why the frame codec sends every pass anew for seconds at S2's Fred Town (the kept draws then record every draw again); a fix at its source.
 
 ## Next (in order)
 
-- Retained rendering, then GPU-driven drawing, after integer ids.
-- The owner tries prismarine9 on Windows, AMD, Intel and arm64 hardware; only the Mac and the RTX 4060 on Linux are checked.
+- prismarine11 and 0.4.5 on the owner's Windows tablet (Intel UHD 620): first-instance draws, the storage image formats, draw records, kept draws. AMD has no machine yet; only the Mac and the RTX 4060 Ti on Linux are checked.
+- S2's draws outside the pulled passes (1,000 to 2,200 a frame against 125 to 155 buckets) onto the pulled, GPU-culled path: a spec first, likely a reslice. The UI thread's record cost outside the engine (draws made new, GC).
 - The process memory that still grows about 0.4 GB per menu and episode cycle outside the Dart heap ([perf](../areas/perf.md) open items).
 - Ep201's snapshots do not round-trip byte for byte on main (300 frames after a read still match).
 - `cookSeason` crashes on an episode folder without a manifest, which a failed `mergeEpisode` can leave ([pipeline](../areas/pipeline.md) open items).
-- Rebaseline the corpus on the format-6 folder; migrate the workstation's `shared/game`.
+- Migrate the workstation's `shared/game`. The S2 translator declares a float storage image `rgba32f` whatever its view (no warnings seen).
 
 ## Open for the owner
 

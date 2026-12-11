@@ -11,22 +11,22 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: d01236b4b52982e579f10254939aeba6b0c71655
+      ref: 0a0d13506c04e28f05bbe41b6dce67b209574152
   prismarine_kept:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_kept
-      ref: d01236b4b52982e579f10254939aeba6b0c71655
+      ref: 0a0d13506c04e28f05bbe41b6dce67b209574152
   prismarine_jobs:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
-      ref: d01236b4b52982e579f10254939aeba6b0c71655
+      ref: 0a0d13506c04e28f05bbe41b6dce67b209574152
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: d01236b4b52982e579f10254939aeba6b0c71655
+      ref: 0a0d13506c04e28f05bbe41b6dce67b209574152
   vector_math: ^2.1.4
 dev_dependencies:
   lints: ^6.1.0
