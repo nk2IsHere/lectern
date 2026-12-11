@@ -234,10 +234,9 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
   (the UHD 620's) is not measured.
 - For the next engine batch:
   - prismarine's patches `0043-gpu-kept-draws.patch` (kept draws of every kind with frame tables, feature bit
-    262144, flutter_gpu G21) and `0044-vulkan-kept-descriptor-sets.patch` (Vulkan descriptor sets kept across frames
-    by never-reused resource ids and the backend's draw records, both off unless `PRISMARINE_VK_KEPT_SETS=1` and
-    `PRISMARINE_VK_DRAW_RECORDS=1`), branch `retained`. The player's kept draws need 0043. Built locally on the Mac
-    and the workstation (engine branches `prismarine-retained`), not released.
+    262144, flutter_gpu G21) and `0044-vulkan-draw-records.patch` (a kept draw's records on Vulkan, each with a
+    descriptor set of its own, drawn from without the bindings), branch `retained-2`. The player's kept draws need
+    0043. Built locally on the Mac and the workstation (engine branches `prismarine-retained-2`), not released.
   - prismarine's patch `0040-gpu-unused-uniform-blocks.patch` (branch `vkdepth`, not built yet): impellerc marks a
     uniform block that a stage declares and does not read as `mcsm_unused`, Flutter GPU leaves it out of the
     pipeline's descriptor layout and binds it as a no-op, and a Vulkan draw that gives fewer dynamic offsets than its

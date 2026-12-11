@@ -599,6 +599,11 @@ class RenderHost {
       t('count.render.draws', runner.lastDraws.toDouble());
       t('count.render.dispatches', runner.lastDispatches.toDouble());
       t('count.render.retained', runner.lastRetained.toDouble());
+      final kept = runner.lastKeptCounts;
+      t('count.render.kept.sent', kept[0].toDouble());
+      t('count.render.kept.recorded', kept[1].toDouble());
+      t('count.render.kept.plain', kept[2].toDouble());
+      t('count.render.newDraws', runner.lastNewDraws.toDouble());
     }
     _noPictures = false;
     // This frame takes the preparing instead.
