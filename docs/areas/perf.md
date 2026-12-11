@@ -743,6 +743,25 @@ in ms.
 The same pairs on the RTX workstation at loads of 2.3 to 5.6 (`simab-ws.txt`) agree on the damaged town and stay within
 their noise in the cliffs, the tower office and Ep104's chasm.
 
+The key marks of steps 3 and 4 take the builder's rereads of an agent's keys out of the frames in which a chore keys
+values that no draw reads. Headless `route_plan --codec --native` builds on the M2 Pro through the measure lock, two
+rounds back to back at loads of 2.9 to 8.2 (2026-12-11, `bpairs-k2-mac.txt`), ms a frame, main 5078b18ae against the
+marks:
+
+| Scene | main | key marks |
+|---|---|---|
+| Ep205 tower office (1600–1612 s) | 3.35, 3.42 | 3.17, 3.00 |
+| Ep202 damaged town (405–417 s) | 2.35, 2.33 | 2.28, 2.31 |
+
+The same pairs on the RTX workstation, main da72fe445 against steps 3 to 5 beside three replica checks at loads of 4.8
+to 5.9 (`bpairs-ws-k3.txt`), stay within their noise: the tower office 8.03 and 8.32 against 8.61 and 8.19, the
+damaged town 3.98 and 4.09 against 3.51 and 4.14.
+
+Step 5 (the scenes' places and the bindings' clips) leaves the sim's `game.total` within its noise in headless
+`route_bench` pairs as above at loads of 2.5 to 7.2, main da72fe445 against steps 3 to 5 (`simab-k3-mac.txt`): the
+damaged town 0.96 / 1.18 and 0.97 / 1.16 against 0.97 / 1.14 and 0.96 / 1.15, the cliffs 3.62 / 4.25 and 3.62 / 3.94
+against 3.63 / 3.96 and 3.62 / 4.12.
+
 ### Memory
 
 - A session that the main menu starts with Enable Developer Options off keeps no record for diagnosis ([player](player.md)
