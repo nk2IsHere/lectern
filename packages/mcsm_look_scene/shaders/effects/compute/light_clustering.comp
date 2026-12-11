@@ -11,7 +11,7 @@ layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
 #include "bodies/buffer_light_env_data_high.glsl"
 
 uniform textureBuffer sLightEnvDepthParameters;
-layout(r32ui) uniform uimage3D u0;
+layout(rgba32ui) uniform uimage3D u0;
 
 // One thread per 32-pixel froxel: a bitmask of the lights that can reach it.
 // Depth slices are logarithmic. A light is out when the froxel lies wholly
