@@ -20,7 +20,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - `main` is pushed to origin (github.com/nk2IsHere/lectern, public) after every gate.
 - The game folder `$MCSM_DATA/converted/game/` holds every episode of both seasons, each split into its base and its male and female layers, packed into `<overlay>.zip` and `cooked.zip`, at **format 6** (migrated once on 2026-12-09, about 16 GB).
 - D1 reference: `$MCSM_DATA/reference/d1/5b29b26c/`.
-- Regression corpus: baseline 46a98b3b (2026-12-01); the checks of 0.4.0 and 0.4.3 gave 32 of 32 the same, the dense ids' branches 18 of 18. The runs note slices changed since the baseline, so a rebaseline is due. The corpus takes half of the workstation's cores (`CORPUS_JOBS=8`). The workstation's `shared/game` is still at format 2.
+- Regression corpus: baseline ffcb4e60 (2026-12-11, 32 runs on the format-6 folder; the one before, 46a98b3b, is kept in `$MCSM_DATA/corpus/baseline-46a98b3b`). The check of ffcb4e60 against the old baseline gave 32 of 32 the same. The corpus takes half of the workstation's cores (`CORPUS_JOBS=8`). The workstation's `shared/game` is still at format 2.
 - Engine release: prismarine11 (`engine-deb287481e3c-prismarine11`, [engine](../areas/engine.md)): prismarine10's kept draws (patches 0043, 0044) and 0045, a Vulkan compute pass's layouts per subresource. The prismarine pin is 0a0d135.
 - CI: `.github/workflows/release.yml` (bundles for all five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml` on every push to `main`. `release.json` is signed outside CI (`private/release/release-json.sh --repo=<worktree> --fetch --upload`) from a worktree detached at the tag, never from a checkout past it. A draft's download links answer 404, so its `release.json` is checked through the API before publishing. A tag's message is the notes, tagged with `--cleanup=verbatim` ([player](../areas/player.md) "Making a release"); the notes are in `$MCSM_DATA/release/<version>-notes.md`. The Mac gate does not run the Linux `test` job: check `gh run list` after a landing.
 
@@ -30,7 +30,7 @@ The owner's order (2026-12-11); Lectern 0.4.5 ships only when the whole list is 
 
 - S2's local lights' shadow maps onto the pulled path, with pulled passes that keep their prepare while other draws are new ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)).
 - prismarine11 and main on the owner's Windows tablet (Intel UHD 620): first-instance draws, the storage image formats, draw records, kept draws. AMD has no machine yet; only the Mac and the RTX 4060 Ti on Linux are checked.
-- The corpus check over the changes since 0.4.3, then its rebaseline (half the workstation's cores).
+- Patch 0046 (Vulkan's optional features as engine bits with a first-instance fallback and a refusal for a GPU that cannot write the shadow moments' format; five synchronization hazards in Impeller's barriers) for the next engine release, prismarine12.
 
 ## Next (in order)
 
