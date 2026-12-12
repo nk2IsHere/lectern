@@ -283,7 +283,7 @@ UiSettingsTab _graphics(GameMenuState m) {
   // The game's label of its Graphics page is Advanced Display, which reads
   // as a part of Display beside it.
   return UiSettingsTab('graphics', 'Graphics', [
-    for (final g in m.graphics)
+    for (final g in m.graphics) ...[
       UiSettingChoice(
         g.key,
         m.text(_graphicsTexts[g.key]?.$1 ?? '', g.label),
@@ -300,17 +300,22 @@ UiSettingsTab _graphics(GameMenuState m) {
           null => _ownDescriptions[g.key] ?? '',
         },
       ),
-    UiSettingCheck(
-      'antialiasing',
-      'Game Anti-Aliasing',
-      value: _flag(m, 'FX anti-aliasing', true),
-      onChanged: (v) => m.setPref('FX anti-aliasing', v),
-      description:
-          'Smooths the jagged edges of the game\'s 3D picture, with the '
-          'game\'s own anti-aliasing pass. Interface Anti-Aliasing smooths '
-          'the menus and the screens in play. On by default.',
-    ),
-    uiMsaaRow(MenuOptions(m)),
+      // The anti-aliasing rows follow Shadow Edges, the other option of
+      // edges.
+      if (g.key == 'Render - Shadow Edges') ...[
+        UiSettingCheck(
+          'antialiasing',
+          'Game Anti-Aliasing',
+          value: _flag(m, 'FX anti-aliasing', true),
+          onChanged: (v) => m.setPref('FX anti-aliasing', v),
+          description:
+              'Smooths the jagged edges of the game\'s 3D picture, with the '
+              'game\'s own anti-aliasing pass. Interface Anti-Aliasing smooths '
+              'the menus and the screens in play. On by default.',
+        ),
+        uiMsaaRow(MenuOptions(m)),
+      ],
+    ],
   ]);
 }
 

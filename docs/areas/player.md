@@ -854,7 +854,7 @@ Nintendo's face buttons go by position, B at the bottom and A at the right.
 | Controls | The input device, Button Prompts, Mouse Sensitivity, the controls diagram and the remapping ("Controls" below). |
 | Audio | Master and music volume, which scale the mixer's master bus and music bus as the exes apply the prefs ([sound-runtime](../formats/telltale/sound-runtime.md) "The volume prefs"), live in the menu and in an episode; then the audio output. |
 | Display | Subtitles and their size, the window mode, the brightness, the main menu's look and the HDR mod's rows. |
-| Graphics | The graphics options, Game Anti-Aliasing and Interface Anti-Aliasing. |
+| Graphics | The graphics options, with Game Anti-Aliasing and Interface Anti-Aliasing after Shadow Edges. |
 | Gameplay | Invert Y, the reticle's hint dots, Keep Action Selection and Enable Developer Options. |
 
 The tabs hold the items of the game's settings pages with their labels and tooltips (both seasons' Menu_Options.lua) and
