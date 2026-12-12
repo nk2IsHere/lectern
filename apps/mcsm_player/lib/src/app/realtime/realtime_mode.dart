@@ -254,13 +254,9 @@ class _PlayerAppState extends State<PlayerApp>
         : null,
     roundBytes: (widget.gcRounds?.$1 ?? 64) << 20,
     roundLivePercent: widget.gcRounds?.$2 ?? 95,
-    onRound: (moved, freed, ms) {
-      _section('gc.round', ms);
-      widget.log?.call(
-        'old space round: moved ${moved >> 20} MB, gave back '
-        '${freed >> 20} MB, its idle point ${ms.toStringAsFixed(1)} ms',
-      );
-    },
+    // A round comes at every few idle points: its time goes to the profile,
+    // not to the log.
+    onRound: (moved, freed, ms) => _section('gc.round', ms),
     onCompact: (ms, before, after) {
       _section('gc.compact', ms);
       widget.log?.call(

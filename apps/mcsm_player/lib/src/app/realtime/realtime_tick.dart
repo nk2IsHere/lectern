@@ -206,7 +206,8 @@ extension _PlayerTick on _PlayerAppState {
     for (var i = first; i < lines.length; i++) {
       final l = lines[i];
       final kind = '${l['type']}';
-      if (kind == 'sound') continue;
+      // The high-volume kinds stay out of the trace as out of the F3 strip.
+      if (_stripHidden.contains(kind)) continue;
       widget.debug.trace(
         (l['t'] as num?)?.toDouble() ?? 0,
         kind,
