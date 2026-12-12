@@ -11,6 +11,12 @@ import '../theme/ui_assets.dart' show ReadCount;
 import '../theme/ui_theme.dart';
 import 'ui_units.dart';
 
+/// A listenable that a screen's builder fires to repaint the painters of a
+/// widget that it keeps from an earlier build.
+final class UiTick extends ChangeNotifier {
+  void tick() => notifyListeners();
+}
+
 /// Gives NaN, the clock of a host without a game clock.
 double noGameClock() => double.nan;
 
@@ -178,11 +184,11 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
     return [for (final (_, _, name, s) in out) (name, s)];
   }
 
-  /// The widget of each screen as last built, with the screen object that
-  /// it was built from. A replica's screen is a new object after each
-  /// change, and an unchanged screen keeps its widget, which Flutter does
-  /// not build again.
-  final _built = <String, (UiScreen, Widget)>{};
+  /// The widget of each screen as last built, with the screen object and
+  /// its [UiScreen.version] that it was built from. A delta changes a
+  /// replica's screen in place and raises its version. An unchanged screen
+  /// keeps its widget, which Flutter does not build again.
+  final _built = <String, (UiScreen, int, Widget)>{};
   Size _builtSize = Size.zero;
   UiKit? _builtKit;
   UiReplica? _builtUi;
@@ -206,7 +212,9 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
 
   Widget _screen(String name, UiScreen s, UiUnits units, UiKit kit) {
     final had = _built[name];
-    if (had != null && identical(had.$1, s)) return had.$2;
+    if (had != null && identical(had.$1, s) && had.$2 == s.version) {
+      return had.$3;
+    }
     final w = Positioned.fill(
       child: UiScreens.builders[name]!(
         UiScreenContext(
@@ -219,7 +227,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
         ),
       ),
     );
-    _built[name] = (s, w);
+    _built[name] = (s, s.version, w);
     return w;
   }
 

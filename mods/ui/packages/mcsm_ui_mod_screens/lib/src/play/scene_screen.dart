@@ -76,9 +76,12 @@ class SceneScreenPainter extends CustomPainter {
     required this.own,
     this.linearBlend = false,
     super.repaint,
-  });
+  }) : version = screen.version;
 
   final UiScreen screen;
+
+  /// The [UiScreen.version] of [screen] when the painter was made.
+  final int version;
   final SceneScreen spec;
 
   /// Whether the game's renderer blends the screen's scene in linear light
@@ -783,9 +786,10 @@ class SceneScreenPainter extends CustomPainter {
     return vertices;
   }
 
-  /// A replica's screen is a new object after each change.
+  /// A replica's screen changes in place and raises its version.
   @override
-  bool shouldRepaint(SceneScreenPainter old) => !identical(old.screen, screen);
+  bool shouldRepaint(SceneScreenPainter old) =>
+      !identical(old.screen, screen) || old.version != version;
 }
 
 /// A text agent's laid-out text and what it was laid out for.

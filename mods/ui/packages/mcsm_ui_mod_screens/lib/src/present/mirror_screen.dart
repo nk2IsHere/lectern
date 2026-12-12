@@ -43,6 +43,10 @@ typedef MirrorText = Widget? Function(BoundAgent a, String font);
 /// overlay of a scene of S1. [text] may draw a text agent in its own way,
 /// and the meshes of [hide] (stems in lower case) do not draw, nor the
 /// items that [skip] gives true for.
+///
+/// A screen whose meshes alone changed since the last build, such as a
+/// card that a chore fades, keeps the widget of that build, and its
+/// painters paint the values that the screen holds now.
 Widget mirrorScreen(
   UiScreenContext c,
   SceneScreen spec, {
@@ -51,6 +55,14 @@ Widget mirrorScreen(
   bool Function(String item, Map<String, Object?> v)? skip,
 }) {
   final s = c.screen;
+  final built = _built[s] ??= _MirrorBuilt(); // alloc: a screen's first build
+  final shape = _shapeOf(s, built.version, hide, skip);
+  if (built.holds(c, spec, shape)) {
+    built
+      ..version = s.version
+      ..changed.tick();
+    return built.widget!;
+  }
   final s2 = c.season;
   final look = PlayAssets.of(s2 == null ? const [] : [s2]);
   final season = c.text('scene', 'season');
@@ -116,7 +128,7 @@ Widget mirrorScreen(
           painter: _Run(
             painter,
             run,
-            Listenable.merge([look.changed, own.changed]),
+            Listenable.merge([look.changed, own.changed, built.changed]),
           ),
         ),
       ),
@@ -138,11 +150,100 @@ Widget mirrorScreen(
     }
   }
   flush();
-  return UiScale(
+  final w = UiScale(
     px: c.units.screen.height / 1080,
     child: IgnorePointer(child: Stack(children: children)),
   );
+  built.keep(c, spec, shape, w);
+  return w;
 }
+
+/// The widget that [mirrorScreen] built last for a screen of the replica,
+/// with the inputs of that build.
+final class _MirrorBuilt {
+  Widget? widget;
+  int version = -1, items = -1, shape = 0;
+  Rect screen = Rect.zero;
+  String? season;
+  bool linear = false;
+  SceneScreen? spec;
+  Object? post, clock;
+
+  /// Repaints the painters of [widget] with the screen's values now.
+  final changed = UiTick();
+
+  /// Whether [widget] draws [c]'s screen of [shape] as a build would.
+  bool holds(UiScreenContext c, SceneScreen spec, int? shape) =>
+      widget != null &&
+      shape == this.shape &&
+      c.screen.itemsVersion <= version &&
+      c.units.screen == screen &&
+      c.season == season &&
+      c.linearBlend == linear &&
+      identical(c.post, post) &&
+      identical(c.clock, clock) &&
+      _sameSpec(spec, this.spec!);
+
+  void keep(UiScreenContext c, SceneScreen spec, int? shape, Widget w) {
+    widget = w;
+    version = c.screen.version;
+    this.shape = shape ?? 0;
+    screen = c.units.screen;
+    season = c.season;
+    linear = c.linearBlend;
+    this.spec = spec;
+    post = c.post;
+    clock = c.clock;
+  }
+
+  static bool _sameSpec(SceneScreen a, SceneScreen b) =>
+      identical(a, b) ||
+      (a.name == b.name &&
+          identical(a.meshes, b.meshes) &&
+          identical(a.own, b.own) &&
+          a.minLayer == b.minLayer &&
+          a.maxLayer == b.maxLayer &&
+          identical(a.rows, b.rows) &&
+          identical(a.textures, b.textures) &&
+          identical(a.ownParts, b.ownParts));
+}
+
+final _built = Expando<_MirrorBuilt>('mirror build');
+
+/// A hash of what the build of [s] reads besides the meshes' values: the
+/// items drawn, their draw order and mesh and which of them are texts. Null
+/// when an item with a text changed since [since], which the build lays
+/// out.
+int? _shapeOf(
+  UiScreen s,
+  int since,
+  Set<String> hide,
+  bool Function(String item, Map<String, Object?> v)? skip,
+) {
+  var h = 17;
+  for (final MapEntry(:key, :value) in s.items.entries) {
+    final v = value.values;
+    if (key == 'scene' || v['shown'] != true) continue;
+    if (skip != null && skip(key, v)) continue;
+    final isText = v['font'] is String && v['text'] is String;
+    if (isText && value.version > since) return null;
+    final mesh = v['mesh'];
+    final drawn =
+        mesh is String &&
+        (hide.isEmpty ||
+            !hide.contains(PlayAssets.lowerOf(PlayAssets.stemOf(mesh))));
+    h = _mix(h, key.hashCode);
+    h = _mix(h, drawn ? mesh.hashCode : 1);
+    h = _mix(h, isText ? 3 : 2);
+    h = _mix(h, v['priority'].hashCode);
+    h = _mix(h, v['list'].hashCode);
+    h = _mix(h, v['layer'].hashCode);
+    h = _mix(h, v['textList'].hashCode);
+  }
+  return h;
+}
+
+int _mix(int h, int v) => (h * 31 + v) & 0x3fffffffffffffff;
 
 /// A run of mesh agents drawn one after another.
 class _Run extends CustomPainter {

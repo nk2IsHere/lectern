@@ -6,6 +6,7 @@
 // of the verb's preset, the text in S2's font beside the icon.
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_ui/prismarine_ui.dart' show UiScreen;
 
 import '../present/mirror_screen.dart';
 import 'bound_parts.dart';
@@ -85,8 +86,18 @@ const reticleVerbTextures = [
 const _spec = SceneScreen('reticle', own: _ownMeshes);
 const _s2 = SceneScreen('reticle');
 
-/// The widget of the screen `reticle` for a session of S1.
+/// The widget of the screen `reticle` for a session of S1. While the
+/// noun, the verbs and the scene item hold, the widget of the last build
+/// stays and its painter paints the cursor's values that the screen holds
+/// now.
 Widget reticleOfOwnVerbs(UiScreenContext c) {
+  final built = _built[c.screen] ??= _ReticleBuilt(); // alloc: first build
+  if (built.holds(c)) {
+    built
+      ..version = c.screen.version
+      ..changed.tick();
+    return built.widget!;
+  }
   final s2 = c.season;
   final children = <Widget>[];
   if (s2 != null) {
@@ -112,7 +123,7 @@ Widget reticleOfOwnVerbs(UiScreenContext c) {
               look: look,
               own: look,
             ),
-            Listenable.merge([look.changed, own.changed]),
+            Listenable.merge([look.changed, own.changed, built.changed]),
           ),
         ),
       ),
@@ -160,11 +171,58 @@ Widget reticleOfOwnVerbs(UiScreenContext c) {
       ),
     );
   }
-  return UiScale(
+  final w = UiScale(
     px: c.units.screen.height / 1080,
     child: IgnorePointer(child: Stack(children: children)),
   );
+  built.keep(c, w);
+  return w;
 }
+
+/// The widget that [reticleOfOwnVerbs] built last for a screen of the
+/// replica, with the inputs of that build.
+final class _ReticleBuilt {
+  Widget? widget;
+  int version = -1;
+  Rect screen = Rect.zero;
+  String? season;
+  Object? post, clock;
+
+  /// Repaints the painter of [widget] with the screen's values now.
+  final changed = UiTick();
+
+  bool holds(UiScreenContext c) {
+    final s = c.screen;
+    if (widget == null ||
+        s.itemsVersion > version ||
+        c.units.screen != screen ||
+        c.season != season ||
+        !identical(c.post, post) ||
+        !identical(c.clock, clock) ||
+        _changed(s, 'scene') ||
+        _changed(s, 'ui_reticle_textNoun')) {
+      return false;
+    }
+    for (final name in _verbs) {
+      if (_changed(s, name)) return false;
+    }
+    return true;
+  }
+
+  bool _changed(UiScreen s, String item) =>
+      (s.items[item]?.version ?? 0) > version;
+
+  void keep(UiScreenContext c, Widget w) {
+    widget = w;
+    version = c.screen.version;
+    screen = c.units.screen;
+    season = c.season;
+    post = c.post;
+    clock = c.clock;
+  }
+}
+
+final _built = Expando<_ReticleBuilt>('reticle build');
 
 /// The screen direction of S1's verb pill of [name], in view heights per
 /// unit: the agent's x axis, along which S1's pill runs from its button.
@@ -179,9 +237,13 @@ Widget reticleOfOwnVerbs(UiScreenContext c) {
 /// S1's line and cursor as S1 draws them and each verb as S2's.
 class _ReticlePainter extends CustomPainter {
   _ReticlePainter(this.c, this.ownPainter, this.lookPainter, Listenable repaint)
-    : super(repaint: repaint);
+    : version = c.screen.version,
+      super(repaint: repaint);
 
   final UiScreenContext c;
+
+  /// The [UiScreen.version] of the screen when the painter was made.
+  final int version;
   final SceneScreenPainter ownPainter, lookPainter;
 
   /// The values that draw each verb as S2's, kept between frames.
@@ -260,7 +322,8 @@ class _ReticlePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ReticlePainter old) => !identical(old.c.screen, c.screen);
+  bool shouldRepaint(_ReticlePainter old) =>
+      !identical(old.c.screen, c.screen) || old.version != version;
 }
 
 /// The verb's Text Shadow Height in font pixels [LOCAL S2
