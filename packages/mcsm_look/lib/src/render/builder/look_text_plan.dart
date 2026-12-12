@@ -144,6 +144,19 @@ extension _TtTextPlan on LookPasses {
       // The vertices made last frame while the layout, the quads shown and
       // the model are the same.
       final made = memo?.verticesFor(layout, limit, model);
+      // Last frame's draws while their vertices and every other input hold.
+      if (memo != null &&
+          memo.drawsHold(frameInfo, exposure, alphaMul, width, height)) {
+        out.addAll(memo.draws);
+        continue;
+      }
+      final drawn = memo?.startDraws(
+        frameInfo,
+        exposure,
+        alphaMul,
+        width,
+        height,
+      );
       Float32List cached(Object? key, Float32List Function() make) =>
           made == null ? make() : made[key] ??= make();
       if (p.background) {
@@ -167,7 +180,7 @@ extension _TtTextPlan on LookPasses {
           return v;
         });
         final bg = p.backgroundColor;
-        out.add((
+        _addText(out, drawn, (
           layer + 0.45,
           draw(
             '${a.name} box',
@@ -190,7 +203,7 @@ extension _TtTextPlan on LookPasses {
         final texture = FileTexture(
           image == null ? '${_stemOf(fontFile)}_page$pg' : _stemOf(image),
         );
-        out.add((
+        _addText(out, drawn, (
           layer + (shadow ? 0.5 : 0.6),
           draw(
             '${a.name} ${shadow ? 'shadows' : 'glyphs'} ${image ?? 'p$pg'}',
@@ -206,6 +219,15 @@ extension _TtTextPlan on LookPasses {
       }
     }
     return out;
+  }
+
+  static void _addText(
+    List<(double, DrawPlan)> out,
+    List<(double, DrawPlan)>? kept,
+    (double, DrawPlan) d,
+  ) {
+    out.add(d);
+    kept?.add(d);
   }
 
   /// The text's model matrix (layout pixels → the Telltale world): WorldXYZ
@@ -335,6 +357,51 @@ final class _TextMemo {
   final _model = Float32List(16);
   final _vertices = <Object?, Float32List>{};
 
+  /// Whether [verticesFor] kept last frame's vertices.
+  bool _verticesHeld = false;
+
+  /// The draws made with the vertices of [_vertices], with the frame's
+  /// camera block, exposure, alpha and view size that they were made for.
+  final draws = <(double, DrawPlan)>[];
+  Uint8List? _frameInfo;
+  double _exposure = 0, _alpha = 0;
+  int _width = 0, _height = 0;
+  bool _drawsMade = false;
+
+  /// Whether [draws] hold this frame: the vertices are last frame's and the
+  /// other inputs of the draws are the same.
+  bool drawsHold(
+    Uint8List frameInfo,
+    double exposure,
+    double alpha,
+    int width,
+    int height,
+  ) =>
+      _drawsMade &&
+      _verticesHeld &&
+      identical(frameInfo, _frameInfo) &&
+      exposure == _exposure &&
+      alpha == _alpha &&
+      width == _width &&
+      height == _height;
+
+  /// Clears [draws] for the draws made this frame with these inputs.
+  List<(double, DrawPlan)> startDraws(
+    Uint8List frameInfo,
+    double exposure,
+    double alpha,
+    int width,
+    int height,
+  ) {
+    _drawsMade = true;
+    _frameInfo = frameInfo;
+    _exposure = exposure;
+    _alpha = alpha;
+    _width = width;
+    _height = height;
+    return draws..clear();
+  }
+
   TextLayout layout(String text, int page, TextLayout Function() make) {
     // A subtitle's lines come and go: a few texts' layouts are enough.
     if (_layouts.length > 8) _layouts.clear();
@@ -353,6 +420,7 @@ final class _TextMemo {
         identical(layout, _layout) &&
         limit == _limit &&
         LookPasses._sameBits(m, _model);
+    _verticesHeld = same;
     if (!same) {
       _vertices.clear();
       _layout = layout;
