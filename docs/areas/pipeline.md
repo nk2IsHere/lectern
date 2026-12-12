@@ -622,7 +622,8 @@ season's install of the same places without the options and without the checks.
   can read, its own units left out (`game_base.dart`). A packed overlay's id comes from its archives' indexes (0.4 s for
   `s2.zip`, 0.8 s for `s1.zip` on the Mac), a loose file is read for its CRC-32. Packing or unpacking keeps the id, and
   a season made from the same first episode at the same commit and balanced the same way has the same id on every
-  computer: the Mac's live `s1` and the workstation's shared `s1` are both `10790674241cdb1d`.
+  computer: at format 6 the Mac's live `s1` and the workstation's shared `s1` are both `bd27cafaa10312db`, each `s2`
+  `0d29710b73deed4d`.
 - An overlay that depends on others records `base:`, the content id of each overlay beneath it, and
   `cooked/base.json`, each path of its view that it reads from beneath with its CRC-32 and size (Ep203's: 3.2 MB). The
   record is a loose file of a packed overlay until the next pack folds it into `cooked.zip`. An overlay with S2's
