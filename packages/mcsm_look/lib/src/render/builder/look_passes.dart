@@ -171,8 +171,8 @@ class LookPasses extends PassSet {
   final _onceDraws = <DrawPlan>[];
 
   /// The glow mask's and the glow over's draws by the main pass's draw
-  /// (look_glow_keep.dart), and the scratch of a glow block's values and of
-  /// the camera's axis.
+  /// (look_glow_keep.dart). The scratch of a glow block's values and of the
+  /// camera's axis.
   final _glowMasks = Expando<_GlowKept>('glow mask');
 
   /// The particles' sprite blocks, plain and additive, for the exposure in

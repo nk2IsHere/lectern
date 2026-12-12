@@ -357,7 +357,7 @@ final class _TextMemo {
   final _model = Float32List(16);
   final _vertices = <Object?, Float32List>{};
 
-  /// Whether [verticesFor] kept last frame's vertices.
+  /// True when [verticesFor] kept last frame's vertices.
   bool _verticesHeld = false;
 
   /// The draws made with the vertices of [_vertices], with the frame's
@@ -368,8 +368,8 @@ final class _TextMemo {
   int _width = 0, _height = 0;
   bool _drawsMade = false;
 
-  /// Whether [draws] hold this frame: the vertices are last frame's and the
-  /// other inputs of the draws are the same.
+  /// True when [draws] hold this frame, with last frame's vertices and the
+  /// same other inputs.
   bool drawsHold(
     Uint8List frameInfo,
     double exposure,

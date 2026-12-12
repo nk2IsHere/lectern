@@ -45,8 +45,8 @@ typedef MirrorText = Widget? Function(BoundAgent a, String font);
 /// items that [skip] gives true for.
 ///
 /// A screen whose meshes alone changed since the last build, such as a
-/// card that a chore fades, keeps the widget of that build, and its
-/// painters paint the values that the screen holds now.
+/// card that a chore fades, keeps the widget of that build. Its painters
+/// paint the values that the screen holds now.
 Widget mirrorScreen(
   UiScreenContext c,
   SceneScreen spec, {
@@ -172,7 +172,7 @@ final class _MirrorBuilt {
   /// Repaints the painters of [widget] with the screen's values now.
   final changed = UiTick();
 
-  /// Whether [widget] draws [c]'s screen of [shape] as a build would.
+  /// True when [widget] draws [c]'s screen of [shape] as a build would.
   bool holds(UiScreenContext c, SceneScreen spec, int? shape) =>
       widget != null &&
       shape == this.shape &&
@@ -210,10 +210,9 @@ final class _MirrorBuilt {
 
 final _built = Expando<_MirrorBuilt>('mirror build');
 
-/// A hash of what the build of [s] reads besides the meshes' values: the
-/// items drawn, their draw order and mesh and which of them are texts. Null
-/// when an item with a text changed since [since], which the build lays
-/// out.
+/// Returns a hash of the items that the build of [s] draws, with their draw
+/// order, their mesh and the flag of a text. Returns null when an item with
+/// a text changed since [since], which the build lays out.
 int? _shapeOf(
   UiScreen s,
   int since,

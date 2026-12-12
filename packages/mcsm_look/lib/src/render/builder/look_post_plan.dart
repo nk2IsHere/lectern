@@ -891,8 +891,8 @@ extension _TtPostPlan on LookPasses {
     );
   }
 
-  /// SceneGlow's emissive variant's resources for [s]: [info] with its
-  /// term and the diffuse UV keys, the diffuse textures, and for `_glowOver` the opaque linear
+  /// SceneGlow's emissive variant's resources for [s], with [info] that
+  /// holds its term and the diffuse UV keys, the diffuse textures, and for `_glowOver` the opaque linear
   /// depth and its axis.
   StageResources _glowEmissive(
     _GlowSet s,

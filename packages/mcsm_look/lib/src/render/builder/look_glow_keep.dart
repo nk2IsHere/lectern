@@ -28,7 +28,7 @@ final class _GlowKept {
   final Uint32List _bits;
   final Uint32List? _axis;
 
-  /// Whether the draw holds for these inputs. [bits] holds the block's
+  /// True when the draw holds for these inputs. [bits] holds the block's
   /// values and [axis] the camera's axis of a glow over draw.
   bool holds(
     int mode,
@@ -59,17 +59,17 @@ final class _GlowKept {
 }
 
 extension _TtGlowKeep on LookPasses {
-  /// The switches of a glow draw as bits: drawn over the opaque mask, over
-  /// the opaque prepass, double-sided, emissive.
+  /// The switches of a glow draw as bits, in the order over the opaque mask,
+  /// over the opaque prepass, double-sided and emissive.
   static int _modeOf(_GlowSet s, bool over, bool prepass) =>
       (over ? 1 : 0) |
       (prepass ? 2 : 0) |
       (s.doubleSided ? 4 : 0) |
       (s.emissive != null ? 8 : 0);
 
-  /// Writes the values of [s]'s glow block into [_glowValues]: MaskInfo's
-  /// four, or GlowEmissiveInfo's eight with the diffuse UV keys. Returns
-  /// their count.
+  /// Writes the values of [s]'s glow block into [_glowValues], the four of
+  /// MaskInfo or the eight of GlowEmissiveInfo with the diffuse UV keys.
+  /// Returns their count.
   int _glowValuesOf(_GlowSet s) {
     final f = _glowValues;
     final e = s.emissive;
