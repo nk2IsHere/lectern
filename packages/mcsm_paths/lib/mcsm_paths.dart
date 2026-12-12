@@ -21,6 +21,7 @@ import 'src/release.dart';
 import 'src/slashed.dart';
 import 'src/slice_files.dart';
 
+export 'package:prismarine_archive/prismarine_archive.dart' show OwnedBytes;
 export 'package:telltale/telltale.dart' show GameProfile, TracedExe;
 
 export 'src/declaration_files.dart'

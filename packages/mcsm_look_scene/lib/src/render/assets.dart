@@ -222,9 +222,17 @@ class Assets implements RenderAssets {
     if (tag case final t?) _loaded(_textureTag, key, t);
     final sw = Stopwatch()..start();
     final ahead = _takeAhead('textures/$stem.ktx2');
-    final file = ahead != null
-        ? Ktx2.fromBytes(ahead)
-        : _openTexture(stem) ?? (throw StateError('no texture $stem'));
+    // A file read here is freed once it is on the GPU.
+    final read = ahead == null ? _readTexture(stem) : null;
+    try {
+      return _textures[key] = _upload(stem, srgb, ahead ?? read!.bytes, sw);
+    } finally {
+      read?.free();
+    }
+  }
+
+  gpu.Texture _upload(String stem, bool srgb, Uint8List bytes, Stopwatch sw) {
+    final file = Ktx2.fromBytes(bytes);
     final readUs = sw.elapsedMicroseconds;
     final side = file.info;
     final format = pixelFormat(side['rawFormat'] as String, srgb: srgb);
@@ -271,15 +279,19 @@ class Assets implements RenderAssets {
       sw,
       file.byteLength,
     );
-    return _textures[key] = t;
+    return t;
   }
 
   // alloc-cold: a texture's first load.
-  Ktx2? _openTexture(String stem) {
-    final f = files;
-    if (f == null) return Ktx2.open(slice, stem);
+  OwnedBytes _readTexture(String stem) {
     final rel = 'textures/$stem.ktx2';
-    return f.exists(rel) ? Ktx2.fromBytes(f.read(rel)) : null;
+    final f = files;
+    if (f != null) {
+      if (f.exists(rel)) return OwnedBytes.heap(f.read(rel));
+    } else if (sliceGameFile(slice, rel) case final file?) {
+      return file.readOwned();
+    }
+    throw StateError('no texture $stem');
   }
 
   /// Vertex inputs each shader's compiled stage lacks (shader id → GLSL
@@ -457,13 +469,19 @@ class Assets implements RenderAssets {
       final ahead = _takeAhead(rel);
       final f =
           sliceGameFile(slice, rel) ?? (throw StateError('no mesh $stem'));
-      s = MeshStreams.parse(ahead ?? f.bytes());
-      gpu.GpuMemory.tag = 'buffer.mesh';
-      final m = GpuMesh(s, droppedInputs);
-      gpu.GpuMemory.tag = null;
-      // The GPU holds the streams now: the bytes read here go, and a
-      // padded stream (GpuMesh._pad) reads the file again.
-      if (_dropMeshBytes) s.dropBytes(f.bytes);
+      // The GPU holds the streams once they are made: the bytes read here
+      // go, and a padded stream (GpuMesh._pad) reads the file again.
+      final read = ahead == null && _dropMeshBytes ? f.readOwned() : null;
+      final GpuMesh m;
+      try {
+        s = MeshStreams.parse(ahead ?? read?.bytes ?? f.view());
+        gpu.GpuMemory.tag = 'buffer.mesh';
+        m = GpuMesh(s, droppedInputs);
+        gpu.GpuMemory.tag = null;
+        if (_dropMeshBytes) s.dropBytes(f.view);
+      } finally {
+        read?.free();
+      }
       loadMs += sw.elapsedMicroseconds / 1000;
       _slow('mesh $stem', sw, 0);
       return m;

@@ -43,6 +43,20 @@ final class GameFile {
       : File(path).readAsBytesSync();
 
   // alloc-cold: a file read once by its reader.
+  /// Reads the whole file for one use on this isolate. An archive's entry is
+  /// read into native memory, which [OwnedBytes.free] frees once the reader
+  /// is done with it.
+  OwnedBytes readOwned() => packed
+      ? _archive.readOwned(entry)
+      : OwnedBytes.heap(File(path).readAsBytesSync());
+
+  // alloc-cold: a file read once by its reader.
+  /// Reads the whole file for this isolate. An archive's entry is read into
+  /// native memory that is freed with the list.
+  Uint8List view() =>
+      packed ? _archive.read(entry) : File(path).readAsBytesSync();
+
+  // alloc-cold: a file read once by its reader.
   String readAsString() => utf8.decode(bytes());
 
   // alloc-cold: a file read once by its reader.
