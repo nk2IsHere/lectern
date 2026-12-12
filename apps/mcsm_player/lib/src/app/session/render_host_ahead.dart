@@ -205,6 +205,9 @@ extension _Ahead on RenderHost {
       'released after a close: $line in '
       '${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms',
     );
+    // The C heap's pages that the closed scenes' loads freed, off the UI
+    // thread.
+    unawaited(Isolate.run(returnFreeMemory));
   }
 
   // alloc-cold: once per release.

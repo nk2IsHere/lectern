@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' show Timeline;
 import 'dart:io' show Platform;
+import 'dart:isolate' show Isolate;
 import 'dart:math' as math;
 import 'dart:typed_data' show Int64List;
 import 'dart:ui' as ui;
@@ -13,7 +14,7 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart'
-    show MemoryReadings, MemoryRoom, readMemory;
+    show MemoryReadings, MemoryRoom, readMemory, returnFreeMemory;
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
