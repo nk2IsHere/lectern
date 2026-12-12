@@ -16,7 +16,7 @@ import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 /// `mcsm game update --migrations-only` with several runs at once over a
-/// packed S1 folder of format 2, in the layout before layers: `ep101` and
+/// packed S1 folder of format 2 in the layout before layers. `ep101` and
 /// `ep102` hold the male Jesse's files beside their `_female` overlays.
 void main() {
   late Directory tmp;

@@ -147,7 +147,7 @@ final class GameSlices {
   String? baseOfLayer(String name) => _byName[name]?.base;
 
   /// Groups the overlays [names] into runs of `game update --slice` that
-  /// take no overlay of another run: an episode's base and layers go into
+  /// take no overlay of another run. An episode's base and layers go into
   /// one run, any other overlay into a run of its own. A run of a layer
   /// also takes its base. Returns each run's names by its first name, in
   /// the order of [names].
