@@ -58,6 +58,7 @@ part 'look_agent_draws.dart';
 part 'look_agent_sets.dart';
 part 'look_duplicates.dart';
 part 'look_glb.dart';
+part 'look_glow_keep.dart';
 part 'look_joints.dart';
 part 'look_kept.dart';
 part 'look_outline_plan.dart';
@@ -168,6 +169,27 @@ class LookPasses extends PassSet {
   };
   final _rowIds = <int>[];
   final _onceDraws = <DrawPlan>[];
+
+  /// The glow mask's and the glow over's draws by the main pass's draw
+  /// (look_glow_keep.dart), and the scratch of a glow block's values and of
+  /// the camera's axis.
+  final _glowMasks = Expando<_GlowKept>('glow mask');
+
+  /// The particles' sprite blocks, plain and additive, for the exposure in
+  /// [_particleExposure], and their atlas samplers by texture
+  /// (look_particle_plan.dart).
+  final _particleSprites = <Uint8List>[];
+  final _particleExposure = Float64List(1);
+  final _atlasSamplers = <String?, SamplerState>{};
+  final _glowOvers = Expando<_GlowKept>('glow over');
+
+  /// Counts the glow passes built, the stamp of the draws that a pass took.
+  int _glowPass = 0;
+  final _glowValues = Float32List(8);
+  late final _glowBits = Uint32List.view(_glowValues.buffer);
+  late final _glowBits4 = Uint32List.view(_glowValues.buffer, 0, 4);
+  final _glowAxis = Float32List(4);
+  late final _glowAxisBits = Uint32List.view(_glowAxis.buffer);
   var _nextRowId = 0;
 
   /// The target [name] of the scenes being built as a texture, one object

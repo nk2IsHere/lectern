@@ -31,17 +31,27 @@ extension _TtParticlePlan on LookPasses {
     // quads are in the world (an identity object) in the meshes' 72-byte
     // layout; the colour scaled by the exposure, premultiplied, an
     // additive bucket's alpha written as 0.
-    final sprite = frameSpriteBlock(
-      const [1, 1, 1, 1],
-      premultiplied: true,
-      scale: exposure,
-    );
-    final additive = frameSpriteBlock(
-      const [1, 1, 1, 1],
-      premultiplied: true,
-      alphaZero: true,
-      scale: exposure,
-    );
+    if (exposure != _particleExposure[0] || _particleSprites.isEmpty) {
+      _particleExposure[0] = exposure;
+      _particleSprites
+        ..clear()
+        ..add(
+          frameSpriteBlock(
+            const [1, 1, 1, 1],
+            premultiplied: true,
+            scale: exposure,
+          ),
+        )
+        ..add(
+          frameSpriteBlock(
+            const [1, 1, 1, 1],
+            premultiplied: true,
+            alphaZero: true,
+            scale: exposure,
+          ),
+        );
+    }
+    final sprite = _particleSprites[0], additive = _particleSprites[1];
     return [
       for (final streak in const [false, true])
         for (final b in buckets)
@@ -60,7 +70,7 @@ extension _TtParticlePlan on LookPasses {
               texture: b.texture == null
                   ? LookPasses._white
                   : LookPasses._file(b.texture),
-              sampler: _atlasSampler(b.texture),
+              sampler: _atlasSamplers[b.texture] ??= _atlasSampler(b.texture),
               state: const DrawState(
                 cull: 'none',
                 depthWrite: false,
@@ -77,6 +87,7 @@ extension _TtParticlePlan on LookPasses {
     ];
   }
 
+  // alloc-cold: once per particle texture
   /// The atlas's sampling from its T3Texture description (`filter`, `mipCount`,
   /// `wrapU`/`wrapV`; none: point-sampled, repeat), as the exe samples the
   /// particle texture (formats/telltale/visual/particles.md "The atlas

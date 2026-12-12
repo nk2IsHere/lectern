@@ -748,24 +748,15 @@ extension _TtPostPlan on LookPasses {
   /// writing it (the look's mask over the prepass).
   RenderPassPlan _glowMask(List<_GlowSet> sets, bool prepass, bool maxPass) {
     DrawPlan draw(_GlowSet s, bool over) {
+      final mode = _TtGlowKeep._modeOf(s, over, prepass);
+      final kept = _keptGlow(_glowMasks, s, mode, null);
+      if (kept != null) return kept;
       final e = s.emissive;
-      final StageResources pixel;
-      if (e != null) {
-        pixel = _glowEmissive(s, e);
-      } else {
-        final g = s.glow;
-        pixel = StageResources(
-          blocks: {
-            'MaskInfo': Float32List.fromList([
-              g,
-              g,
-              g,
-              g == 0 ? 1 : g,
-            ]).buffer.asUint8List(),
-          },
-        );
-      }
-      return DrawPlan(
+      final block = _glowBlock(_glowValuesOf(s));
+      final pixel = e != null
+          ? _glowEmissive(s, e, block)
+          : StageResources(blocks: {'MaskInfo': block});
+      final plan = DrawPlan(
         label: 'glow mask ${s.draw.label}',
         vertex: s.draw.vertex,
         pixel: e != null
@@ -791,7 +782,15 @@ extension _TtPostPlan on LookPasses {
         vertexResources: s.draw.vertexResources,
         pixelResources: pixel,
       );
+      _keepGlow(
+        _glowMasks,
+        s,
+        _GlowKept(plan, block, mode, width, height, e?.map, null),
+      );
+      return plan;
     }
+
+    _glowPass++;
 
     return _pass(
       'glow_mask',
@@ -833,7 +832,52 @@ extension _TtPostPlan on LookPasses {
         'D32_FLOAT_S8X24_UINT',
       );
     final f = camera.forward;
-    final info = Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List();
+    _glowAxis
+      ..[0] = f.x
+      ..[1] = f.y
+      ..[2] = f.z
+      ..[3] = 0;
+    Uint8List? info;
+    DrawPlan draw(_GlowSet s) {
+      final mode = _TtGlowKeep._modeOf(s, true, false);
+      final kept = _keptGlow(_glowOvers, s, mode, _glowAxisBits);
+      if (kept != null) return kept;
+      // alloc: the camera's axis, made when a glow over draw changes
+      final axis = info ??= Float32List.fromList(
+        _glowAxis,
+      ).buffer.asUint8List();
+      final block = _glowBlock(_glowValuesOf(s));
+      final plan = DrawPlan(
+        label: 'glow over ${s.draw.label}',
+        vertex: s.draw.vertex,
+        pixel: LookPrograms.glowEmissiveMax,
+        geometry: s.draw.geometry,
+        state: DrawState(
+          cull: s.doubleSided ? 'none' : 'back',
+          frontCounterClockwise: true,
+          depthFunc: 'less',
+          blends: const [Blend()],
+        ),
+        viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+        vertexResources: s.draw.vertexResources,
+        pixelResources: _glowEmissive(
+          s,
+          s.emissive!,
+          block,
+          linearDepth: _tex('linear_depth'),
+          maxInfo: axis,
+        ),
+      );
+      _keepGlow(
+        _glowOvers,
+        s,
+        _GlowKept(plan, block, mode, width, height, s.emissive?.map, axis),
+      );
+      return plan;
+    }
+
+    _glowPass++;
+
     return _pass(
       'glow_over',
       [
@@ -842,54 +886,23 @@ extension _TtPostPlan on LookPasses {
       _on(const Attachment('glow_over_depth', clearDepth: 1, clearStencil: 0)),
       [
         for (final s in sets)
-          if (s.over)
-            DrawPlan(
-              label: 'glow over ${s.draw.label}',
-              vertex: s.draw.vertex,
-              pixel: LookPrograms.glowEmissiveMax,
-              geometry: s.draw.geometry,
-              state: DrawState(
-                cull: s.doubleSided ? 'none' : 'back',
-                frontCounterClockwise: true,
-                depthFunc: 'less',
-                blends: const [Blend()],
-              ),
-              viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-              vertexResources: s.draw.vertexResources,
-              pixelResources: _glowEmissive(
-                s,
-                s.emissive!,
-                linearDepth: _tex('linear_depth'),
-                maxInfo: info,
-              ),
-            ),
+          if (s.over) draw(s),
       ],
     );
   }
 
-  /// SceneGlow's emissive variant's resources for [s]: its term, the
-  /// diffuse UV keys and textures, and for `_glowOver` the opaque linear
+  /// SceneGlow's emissive variant's resources for [s]: [info] with its
+  /// term and the diffuse UV keys, the diffuse textures, and for `_glowOver` the opaque linear
   /// depth and its axis.
   StageResources _glowEmissive(
     _GlowSet s,
-    _GlowEmissive e, {
+    _GlowEmissive e,
+    Uint8List info, {
     TextureRef? linearDepth,
     Uint8List? maxInfo,
   }) {
-    final uv = _blockBytes(
-      s.draw.pixelResources.blocks['MaterialParams']!,
-    ).buffer.asFloat32List(7 * 16, 4);
     return StageResources(
-      blocks: {
-        'GlowEmissiveInfo': Float32List.fromList([
-          s.glow,
-          e.scale,
-          e.alpha.toDouble(),
-          0,
-          ...uv,
-        ]).buffer.asUint8List(),
-        'GlowMaxInfo': ?maxInfo,
-      },
+      blocks: {'GlowEmissiveInfo': info, 'GlowMaxInfo': ?maxInfo},
       textures: {
         'emissive_map': e.map,
         'diffuse_map': s.draw.pixelResources.textures['diffuse_map']!,
