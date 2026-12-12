@@ -670,15 +670,19 @@ and skeletons (~0.9 GB of the slice).
 
 ### Allocation
 
-- S2, the Ep201 playtest route's 400–428 s (2026-11-16, release, `gc_frames.py`): ~0.59 MB a frame, 54–60 MB a second;
-  the budget is 0.65 MB a frame. By call site (the profile player, `--once`): the build 0.18, the UI 0.16, the sim ~0.15,
-  the rest the preload jobs'. The site profile sees only isolates alive at its read and the preload pool's one-shot
-  worker isolates are gone by then: their parse garbage is ~0.17–0.2 MB a frame of the total (26 jobs and 2.1 s of
-  worker time in that window, 287 clips and 46 chores preloaded in one burst ahead of a dialog).
-- S1, the treehouse with D1's input script, 20–60 s (2026-11-24/25, release): ~1.01 MB a frame, 310 young collections
-  in 40 s. Headless (`route_plan --build-from=20 --at=40`, `alloc_sites`) the builder makes ~0.68 MB a frame: the
-  agents' draws ~0.39 (the largest the lighting of objects that moved) and the post chain's draws made before they are
-  matched ~0.05. The chore evaluation is ~0.5 of the session's tick.
+- Release players with `--verbose_gc` over five windows (2026-12-12, `data/evidence/alloc46/`), main against the
+  cuts of 0.4.6, MB a frame on the M2 Pro and on the RTX 4060 Ti: Ep201's playtest route at 400–428 s 0.86 → 0.46 and
+  1.00 → 0.75, the treehouse with D1's input at 20–60 s 1.12 → 0.98 and 1.19 → 1.03, Fred Town (Ep204, 1602–1620 s)
+  1.38 → 1.12 and 1.78 → 1.04, the cliffs (Ep204, 802–820 s) 2.69 → 2.36 and 2.28 → 2.38, the Town Fair (Ep101,
+  686–712 s) 2.48 → 2.30 and 2.61 → 2.33. The budget on Ep201's window is 0.65 MB a frame. The cliffs and the fair
+  replay faster than the game's clock and hold a scene switch and its preloads, which vary by about a third from run to
+  run. The rest at the treehouse and the fair is mostly S1's draws that the builder makes anew each frame, read by the
+  codec and set up again by the runner, and the UI's screens that change each frame.
+- The site profile (`alloc_sites`) misses most of a window's allocation: in a debug run of the treehouse the samples
+  add up to about a fifth of what its own `--verbose_gc` log gives. It ranks sites; the release IL decides which are
+  real. The doubles that it reports in the chore engine, the anchors and the joint mixes are not boxed in release.
+- The preload pool's one-shot workers are not sampled. They parse clips into the Dart heap, and `Isolate.exit` hands
+  the clips over without a copy. Native memory cannot go that way.
 - The new generation stays at 64 MB. 256 MB halves the collections but lengthens each (p90 9.5 → 12.5 ms): total pause
   −25 %, the tail unmoved. 16 or 32 MB give shorter, more frequent scavenges and more frames over 20 ms.
 
@@ -1467,6 +1471,14 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- The frame's allocation after the cuts of 0.4.6 ([Allocation](#allocation)). Next by size: S1's draws that the
+  builder makes anew each frame at the fair, which the codec reads as new draws and the runner sets up again (new
+  `DrawPlan`, resource maps, `_PulledDraw` and `_StageInputs` each frame); a UI delta that replaces whole screens and
+  the Flutter build of a screen that changes each frame, such as the mirror and the reticle; a cooked pool inflated by
+  `gzip.decode` in the Dart heap of a worker, then copied (`_CookedSceneGpu`), where a native inflate into freed memory
+  would do. The release attribution of each isolate's share needs a profile engine with the site sampler; none is built
+  now. Not checked: the cuts at quiet loads (the Mac's loads were 17 to 27), S2 episodes beyond Ep201 and Ep204 in real
+  time, Windows, the corpus.
 - S2's draws outside the pulled passes ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)). The local
   lights' shadow maps draw pulled. Left: the cinematic shadows (`cinShadow <n>`, 10 to 31 skinned draws of
   `depth/prez` a frame, about 0.1 ms of the M2 Pro's record), which need `depth/prez` with `PULLED`; the spec's census
