@@ -219,23 +219,24 @@ class EventLogger {
   EventStore? store(String file) {
     final lower = file.toLowerCase();
     if (_stores.containsKey(lower)) return _stores[lower];
+    return _stores[lower] = _sliceStore(lower);
+  }
+
+  /// The shipped store [lower] read from the slice, or null.
+  EventStore? _sliceStore(String lower) {
     final root = sliceRoot;
-    EventStore? s;
-    if (root != null) {
-      final match =
-          sliceGameFile(root, 'estores/$lower.json') ??
-          sliceFiles(
-            root,
-            'estores',
-          ).where((x) => x.baseName.toLowerCase() == '$lower.json').firstOrNull;
-      if (match != null) {
-        s = loadStore(
-          jsonDecode(match.readAsString()) as Map<String, Object?>,
-          origin: 'slice:$lower',
-        );
-      }
-    }
-    return _stores[lower] = s;
+    if (root == null) return null;
+    final match =
+        sliceGameFile(root, 'estores/$lower.json') ??
+        sliceFiles(
+          root,
+          'estores',
+        ).where((x) => x.baseName.toLowerCase() == '$lower.json').firstOrNull;
+    if (match == null) return null;
+    return loadStore(
+      jsonDecode(match.readAsString()) as Map<String, Object?>,
+      origin: 'slice:$lower',
+    );
   }
 
   /// Makes [s] the store named [file] until [forgetStore], such as the
@@ -260,17 +261,9 @@ class EventLogger {
   /// this logger read (a slice store is read again when it wasn't).
   LoggedEvent snapEventAt(String origin, int index) {
     var events = _read[origin];
+    // The stores keep their order, which the next snapshot writes.
     if (events == null && origin.startsWith('slice:')) {
-      final name = origin.substring(6);
-      final had = _stores.containsKey(name);
-      final keep = _stores[name];
-      _stores.remove(name);
-      store(name);
-      if (had) {
-        _stores[name] = keep;
-      } else {
-        _stores.remove(name);
-      }
+      _sliceStore(origin.substring(6));
       events = _read[origin];
     }
     if (events == null || index >= events.length) {
