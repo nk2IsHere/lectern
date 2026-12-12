@@ -1538,9 +1538,11 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   ways), other values than four arenas, Windows with engine patch 0048, a release with 0048, D1 and the captures on
   Windows. Left as they are: the root layer's 4x MSAA colour and depth-stencil of the Vulkan embedders (255 MB at
   3840 × 2160 on NVIDIA, which has no lazily allocated memory; without MSAA the UI's edges would change), the shader
-  bundles that the engine copies (about 85 MB), the decoded-audio cache's 256 MB, an S1 cook that writes the pools of
-  the new form (the live folder's S1 pools still hold every vertex, which the runner leaves off the GPU but still
-  inflates, 454 MB for Town Fair's pool in native memory).
+  bundles that the engine copies (about 85 MB) and the decoded-audio cache's 256 MB. The migration to format 7 cooks
+  S1's pools of the new form ([pipeline](pipeline.md) "Formats and migrations"). On a copy of the Mac's live folder
+  Town Fair's pool went from 454 MB inflated to 21 MB. The player's peak footprint from the fair's load to 712 s
+  of route ep101-A on the M2 Pro went from 3,281 and 3,268 MB to 1,962 and 2,032 MB in two rounds, with the same GPU
+  memory after the load (`data/evidence/recook/`).
 - The frame's allocation after the cuts of 0.4.6 ([Allocation](#allocation)). S1's particles make one draw per
   emitter and frame, 34 a frame at the fair and 6 at the treehouse, since their inline vertices and their count change.
   The reader makes each draw's resource maps again and the runner its setup (`_DrawCache`, `_PulledDraw`,

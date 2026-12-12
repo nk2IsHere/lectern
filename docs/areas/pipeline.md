@@ -289,7 +289,8 @@ season's install of the same places without the options and without the checks.
   (`ktx2LevelRgba8`) with the maps the materials list in `extras.textures`. Each primitive of an S1 GLB has every
   vertex of its mesh. An unskinned primitive's pool takes only the range of vertices that its indices read, while a
   skinned one keeps them all for the frame's skinning (Town Fair's pool: 6.27 million vertices of which 265,000 are
-  read). Pools cooked before keep every vertex, and the runner leaves the unread ones off the GPU.
+  read). Pools cooked before keep every vertex, and the runner leaves the unread ones off the GPU. The migration to
+  format 7 cooks S1's pools again.
 - The meshes of an episode's `assets.json` that no scene lists, the meshes of the agents its Lua makes from a prop (the
   settings menu's legend buttons, the action prompts, the crafting items), go in a set of their own, `cooked/runtime`
   (Ep101: 39 meshes, Ep102: 50, Ep201: 104). A pulled pass finds a mesh in any cooked set. An S1 mesh has no other
@@ -603,6 +604,15 @@ season's install of the same places without the options and without the checks.
   breaks the players of format 3, whose UI reads its textures and font pages from the PNGs. On a clone of the Mac's
   live folder it took 309 s for the 30 overlays with at most 2.5 GB of memory, and the folder went from 26.1 to 22.0
   GB ([design](../superpowers/specs/2026-12-08-ktx2-only-design.md) "Results").
+- The step 6 to 7 cooks S1's scenes and schedules again (`scenes`, `schedule`), which gives S1's pools the read
+  vertex ranges of the cook above. The update folds S1's episodes into their layers, cooks each layer with `mcsm cook
+  --force` and splits the episodes again. S2's overlays and the bases of their layers get the new format alone. A
+  migration of marks folds no episode. The season's records then give each S2 base a record of its own. Players of
+  format 6 read the new pools. Players of format 7 read a folder of format 6 (`readsFrom`). On a copy of the Mac's
+  live folder on the workstation it took 9 min 48 s with 8 processors. S1's pools went from 2.61 to 0.54 GB on disk
+  and from 24.6 to 6.0 GB inflated. Town Fair's went from 52 and 454 MB to 2.7 and 21 MB. The folder went from 17.6 to
+  16.2 GB. Each view kept every file but the pools, the scenes' records and the layers' base records. On disk only the
+  `cooked.zip` archives, the base records and the `metadata.yml` files changed (`data/evidence/recook/`).
 - `--check` lists each plan (`ep101: format 0 to 1, mark`) and `mcsm game migrations [--json]` prints the registry for
   a release's `release.json`. Each migration says whether the players of the format before it still read what it
   makes (`breaks:`, false for a mark). The tools write `compatible:` beside `format:`, the `to` of the last migration
@@ -740,6 +750,12 @@ season's install of the same places without the options and without the checks.
 
 ## Open items
 
+- The migration to format 7 on a real folder: checked on copies of the Mac's live folder with `--jobs=1` on the
+  workstation and through D1, captures, the kept draws' check and the S1 corpus on the Mac. Not checked: `--jobs` above
+  1 on the real folder (the stand-in's test covers it), the player's Update Game Folder running it, Windows and a
+  folder below format 6. `mcsm cook <layer>` of a split episode lists the layer's own scenes and its own
+  `cooked/agents.json` alone. A direct cook of each S1 layer gave the migration's pools and arrays for those scenes
+  byte for byte, but its runtime set and the scenes' records differ. The update folds the episodes before it cooks.
 - A failed put in place is checked through the stand-in's failing run (`game_update_stop_test.dart`), not with a merge of
   the real tools that fails.
 - The stages beside the first episodes (`game update --stage`): the order, the bound on the stagings, a stop at each
