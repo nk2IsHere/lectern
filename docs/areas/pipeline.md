@@ -733,6 +733,12 @@ season's install of the same places without the options and without the checks.
 
 ## Open items
 
+- `--migrations-only` with several runs at once races on a folder whose episodes still have their own layer overlays:
+  each episode and each layer gets a run of its own, and a layer's run also takes its episode's base (`--slice`), so
+  two runs rewrite and pack the same archive. On a copy of the workstation's format-2 folder with `--jobs=4`, 13
+  overlays failed with `ArchiveException: ep101.zip.pack: No such file or directory` and the run still split the
+  episodes; with `--jobs=1` the same copy migrated whole (`$MCSM_DATA/evidence/small/ws-mig-jobs4-failed.log`). The
+  player's Update Game Folder takes the default number of runs.
 - A failed put in place is checked through the stand-in's failing run (`game_update_stop_test.dart`), not with a merge of
   the real tools that fails.
 - The stages beside the first episodes (`game update --stage`): the order, the bound on the stagings, a stop at each
