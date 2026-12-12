@@ -100,7 +100,7 @@ void main() {
         await (CommandRunner<int>(
           'mcsm',
           '',
-        )..addCommand(GameCommand(out, (a) async => 1))).run([
+        )..addCommand(GameCommand(out, _cookOnly))).run([
           'game',
           'update',
           '--out=$game',
@@ -119,7 +119,7 @@ void main() {
     final male = viewSums('$game/ep101');
     final female = viewSums('$game/ep101_female');
     final (check, plan) = await update(['--check']);
-    expect(plan, contains('ep101: format 5 to 6, split'));
+    expect(plan, contains('ep101: format 5 to 7, recook (scenes, schedule)'));
     expect(plan, contains('ep101: to be split into its base and layers'));
     expect(plan, isNot(contains('ep101_male: missing')));
     expect(check, 1);
@@ -142,8 +142,8 @@ void main() {
     expect(code, 0, reason: out);
     expect(SliceOverlays.isBase('$game/ep101'), isTrue);
     expect(SliceOverlays.playable('$game/ep101'), isFalse);
-    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
-    expect(viewDifferences(female, viewSums('$game/ep101_female')), isEmpty);
+    expect(_besidesSchedule(male, viewSums('$game/ep101_male')), isEmpty);
+    expect(_besidesSchedule(female, viewSums('$game/ep101_female')), isEmpty);
     final (again, text) = await update(['--check']);
     expect(text, contains('game: current'));
     expect(again, 0);
@@ -154,20 +154,20 @@ void main() {
     final none = Directory('${tmp.path}/none')..createSync();
     final male = viewSums('$game/ep101');
     final (check, plan) = await update(['--check'], from: none.path);
-    expect(plan, contains('ep101: format 5 to 6, split'));
+    expect(plan, contains('ep101: format 5 to 7, recook (scenes, schedule)'));
     expect(plan, isNot(contains('game: current')));
     expect(check, 1);
     final (code, out) = await update(['--migrations-only'], from: none.path);
     expect(out, contains('ep101: split into its base and ep101_male, '));
     expect(code, 0, reason: out);
-    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
+    expect(_besidesSchedule(male, viewSums('$game/ep101_male')), isEmpty);
     // A remake needs the install.
     rewriteFormat('$game/ep101_male', 1);
     final (again, text) = await update(['--check'], from: none.path);
     expect(
       text,
       contains(
-        'ep101_male: format 1 to 6 slices it again, and the install of '
+        'ep101_male: format 1 to 7 slices it again, and the install of '
         'Season One is not found. Choose it in Settings, Game, Installed '
         'Games, or pass --s1=<folder>',
       ),
@@ -191,7 +191,7 @@ void main() {
     expect(out, contains('ep101: split into its base and ep101_male'));
     expect(code, 1);
     expect(optionsOf(overlayMetadata('$game/ep101')!), ['male']);
-    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
+    expect(_besidesSchedule(male, viewSums('$game/ep101_male')), isEmpty);
   });
 
   test('a removed option loses its layer alone', () async {
@@ -205,7 +205,7 @@ void main() {
     expect(code, 0);
     expect(Directory('$game/ep101_female').existsSync(), isFalse);
     expect(SliceOverlays.isBase('$game/ep101'), isTrue);
-    expect(viewDifferences(male, viewSums('$game/ep101_male')), isEmpty);
+    expect(_besidesSchedule(male, viewSums('$game/ep101_male')), isEmpty);
     final (again, text) = await update(['--check', '--options=']);
     expect(text, contains('game: current'));
     expect(again, 0);
@@ -215,3 +215,17 @@ void main() {
     );
   });
 }
+
+/// The slicer of the test: a cook of an S1 overlay's scenes writes nothing
+/// new and succeeds, any other run fails.
+Future<int> _cookOnly(List<String> args) async => args.first == 'cook' ? 0 : 1;
+
+/// The differences of the views [before] and [after] but the schedule's,
+/// which the migration to format 7 cooks again.
+List<String> _besidesSchedule(
+  Map<String, FileSum> before,
+  Map<String, FileSum> after,
+) => [
+  for (final l in viewDifferences(before, after))
+    if (!l.startsWith('cooked/schedule.json:')) l,
+];

@@ -32,9 +32,17 @@ enum MigrationKind {
 }
 
 /// The cook steps a recook can name, in the order the cook runs them. The
-/// records come first, then the programs with the scenes' pools and arrays,
-/// then the schedule, which reads the scenes' cooks.
-const cookSteps = ['agents', 'symbols', 'branches', 'programs', 'schedule'];
+/// records come first, then the programs and the scenes' pools and arrays,
+/// then the schedule, which reads the scenes' cooks. `scenes` cooks every
+/// scene again, also one whose `cooked.json` reads as fresh.
+const cookSteps = [
+  'agents',
+  'symbols',
+  'branches',
+  'programs',
+  'scenes',
+  'schedule',
+];
 
 /// The parts a refresh can name, each an `--only` of `mcsm slice`, with the
 /// folders of the episode that the part writes. A refresh puts these
@@ -185,6 +193,20 @@ const migrations = [
         'episode at its end from the overlays as they stand, with no '
         'slicing, and moves the runs\' records of a base to its default '
         'layer.',
+  ),
+  Migration(
+    from: 6,
+    to: 7,
+    kind: MigrationKind.recook,
+    cook: ['scenes', 'schedule'],
+    breaks: false,
+    seasons: {'s1'}, // game-name: a step of this season's cooked pools
+    why:
+        "Each unskinned primitive of S1's cooked pools holds the vertices "
+        'from the least to the greatest index that it reads, and not every '
+        "vertex of its glTF mesh. Town Fair's pool goes from 6.27 million "
+        'vertices to 265,000. Players of format 6 read the new pools and '
+        'players of format 7 read the old ones.',
   ),
 ];
 

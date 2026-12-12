@@ -95,7 +95,7 @@ void main() {
         await (CommandRunner<int>(
           'mcsm',
           '',
-        )..addCommand(GameCommand(out, (a) async => 1))).run([
+        )..addCommand(GameCommand(out, _cookOnly))).run([
           'game',
           'update',
           '--out=$game',
@@ -176,7 +176,7 @@ void main() {
         final code = await (CommandRunner<int>(
           'mcsm',
           '',
-        )..addCommand(GameCommand(out, (a) async => 1))).run(args);
+        )..addCommand(GameCommand(out, _cookOnly))).run(args);
         children.writeln(out);
         File(f.path.replaceFirst('.args', '.exit')).writeAsStringSync('$code');
       }
@@ -229,3 +229,7 @@ String _entries(String zip) {
     a.close();
   }
 }
+
+/// The slicer of the test: a cook of an S1 overlay's scenes writes nothing
+/// new and succeeds, any other run fails.
+Future<int> _cookOnly(List<String> args) async => args.first == 'cook' ? 0 : 1;

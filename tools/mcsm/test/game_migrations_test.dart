@@ -121,9 +121,12 @@ void main() {
     'textures as KTX2 files alone, which players of format 3 do not read',
     () {
       for (final season in ['s1', 's2']) {
-        expect(planText(planFor('ep', 3, season)!), 'rewrite (ktx2Images)');
         expect(
-          planText(planFor(season, 3, season, isSeason: true)!),
+          planText(planFor('ep', 3, season, current: 4)!),
+          'rewrite (ktx2Images)',
+        );
+        expect(
+          planText(planFor(season, 3, season, isSeason: true, current: 4)!),
           'rewrite (ktx2Images)',
         );
       }
@@ -161,12 +164,38 @@ void main() {
   test("format 6's step splits the episodes with options, which players of "
       'format 5 do not read', () {
     for (final season in ['s1', 's2']) {
-      expect(planText(planFor('ep', 5, season)!), 'split');
+      expect(planText(planFor('ep', 5, season, current: 6)!), 'split');
     }
     expect(compatibleWith(6), 6);
     expect(overlayFit(const {'format': 6}), OverlayFit.readable);
     expect(overlayFit(const {'format': 5}), OverlayFit.older);
   });
+
+  test(
+    "format 7's step cooks S1's scenes and schedules again, marks S2's overlays and "
+    'breaks no player',
+    () {
+      expect(
+        planText(planFor('ep', 6, 's1', current: 7)!),
+        'recook (scenes, schedule)',
+      );
+      expect(planFor('ep', 6, 's1', current: 7)!.cook, ['scenes', 'schedule']);
+      expect(planText(planFor('ep', 6, 's2', current: 7)!), 'mark');
+      expect(planFor('ep', 6, 's2', current: 7)!.cook, isEmpty);
+      // An S1 episode of format 5 is split at the update's end and recooked.
+      expect(
+        planText(planFor('ep', 5, 's1', current: 7)!),
+        'recook (scenes, schedule)',
+      );
+      expect(compatibleWith(7), 6);
+      // A player of each format reads the other's overlays.
+      expect(overlayFit(const {'format': 6}), OverlayFit.readable);
+      expect(
+        overlayFit(const {'format': 7, 'compatible': 6}, reads: 6),
+        OverlayFit.readable,
+      );
+    },
+  );
 
   test("the registry's cook version is prismarine's", () {
     expect(

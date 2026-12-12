@@ -56,11 +56,19 @@ final class ToolWork implements MigrationWork {
   Future<bool> recook(String dir, List<String> steps) async {
     final records = [
       for (final s in steps)
-        if (s != 'programs' && s != 'schedule') s,
+        if (!const {'programs', 'scenes', 'schedule'}.contains(s)) s,
     ];
     if (records.isNotEmpty) cookRecords(dir, records);
-    if (steps.contains('programs') &&
-        await runSlicer(['cook', dir, '--programs']) != 0) {
+    final programs = steps.contains('programs');
+    final scenes = steps.contains('scenes');
+    if ((programs || scenes) &&
+        await runSlicer([
+              'cook',
+              dir,
+              if (programs) '--programs',
+              if (scenes) '--force',
+            ]) !=
+            0) {
       return false;
     }
     if (steps.contains('schedule')) cookRecords(dir, const ['schedule']);

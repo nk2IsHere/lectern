@@ -5,12 +5,13 @@ import 'slice_files.dart';
 /// each overlay of the game folder records as `format:` in its
 /// `metadata.yml`. A change of their output raises it by one, with a
 /// migration of the tools' registry from the format before.
-const gameFormat = 6;
+const gameFormat = 7;
 
 /// The oldest format whose overlays a reader of [gameFormat] reads as they
-/// are: the steps after it change no file that a reader reads, as a mark
-/// that only rewrites `metadata.yml`. `mcsm game update` still brings such
-/// an overlay to [gameFormat].
+/// are: the steps after it change no file that a reader reads, or only
+/// files that the reader reads in either form, as a mark that rewrites
+/// `metadata.yml` alone or S1's recook of its pools. `mcsm game update`
+/// still brings such an overlay to [gameFormat].
 const readsFrom = 6;
 
 /// The first format whose overlays record the content of the overlays
