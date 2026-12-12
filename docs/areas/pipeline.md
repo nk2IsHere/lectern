@@ -558,8 +558,8 @@ season's install of the same places without the options and without the checks.
   folder's manifest leaves it out), a refreshed copy keeps the episode's format and a season takes the lowest of its
   episodes'.
 - The registry in `tools/mcsm/lib/src/game/game_migrations.dart` lists each step from one format to the next with its
-  kind: a mark (no file changes), a recook (cook steps `agents`, `symbols`, `branches`, `programs`, `schedule` again in
-  place), a rewrite (named rewriters of `game_rewrite.dart` change the overlay's files in place from its own files, with
+  kind: a mark (no file changes), a recook (cook steps `agents`, `symbols`, `branches`, `programs`, `scenes`,
+  `schedule` again in place, `scenes` each scene's pools and arrays as `mcsm cook --force` cooks them), a rewrite (named rewriters of `game_rewrite.dart` change the overlay's files in place from its own files, with
   no install and no slicer run; a packed overlay's archive is written again), a refresh (`mcsm slice --only=<part>` over a copy of the folders that the part writes, `textures/`,
   `shaders/`, the preload records or the materials part's `meshes/`, `rigs/`, `materials/` and `surfaces/`, then taken
   with `--only`) or a remake (sliced and cooked whole). The first step, 0 to 1, is a mark of the folders made before
