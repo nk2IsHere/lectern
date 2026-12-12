@@ -17,17 +17,17 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: d085e97f7e2590c04abdded5627aa507a61a3171
+      ref: 5e8bc1e452cb53cfedd7a719b0ccd2be9ebc7124
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: d085e97f7e2590c04abdded5627aa507a61a3171
+      ref: 5e8bc1e452cb53cfedd7a719b0ccd2be9ebc7124
   prismarine_ui:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: d085e97f7e2590c04abdded5627aa507a61a3171
+      ref: 5e8bc1e452cb53cfedd7a719b0ccd2be9ebc7124
   vector_math: ^2.1.4
   yaml: ^3.1.2
 dev_dependencies:
