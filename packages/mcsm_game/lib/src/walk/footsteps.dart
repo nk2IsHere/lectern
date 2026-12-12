@@ -141,7 +141,11 @@ class Footsteps2 {
   /// The Periodic update: each monitor. False once the agent is gone (the
   /// module goes with it).
   bool update() {
-    if (!agent.alive) return false;
+    if (!agent.alive) {
+      // The agent's link ends with the periodic. A snapshot holds neither.
+      if (identical(agent.footsteps, this)) agent.footsteps = null;
+      return false;
+    }
     _syncFeet();
     if (_feet.isEmpty) return true;
     // Nothing while the frame's dt × the agent's scene time scale
