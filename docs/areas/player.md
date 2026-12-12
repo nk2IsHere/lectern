@@ -821,7 +821,7 @@ Episode" (a debug start) counts for the episode whose overlay holds its dialog a
 option. The game's own Stats rows (`ChoiceStats.lua`) need `choice.prop`, which the game downloads from its server and
 no install holds.
 
-Credits has S2's About page, a tab per season and a tab of licences. About starts with Lectern and the player's own version, its panel the
+Credits has S2's About page, a tab per season, a tab of research and a tab of licences. About starts with Lectern and the player's own version, its panel the
 player's description, in place of S2's Build Version line. Then it shows S2's `about_text` as the About page in play
 fills it (Telltale Engine Version is the exe's `v27 - 03/2017`), then prismarine's
 engine release and the game folder's overlays and mods. A season's tab rolls one episode's credits, picked by the arrows
@@ -829,6 +829,9 @@ at its top as each season's `Menu_Credits.lua` offers them, built as the season'
 (`credits_data.dart`): S1's `ui_credits<n>` dialog's `text_credits` under its `text_title` in Mojang Bitmap and S2's
 `Department Credits Text` chains, each role in yellow over its names, then `text_legal` under `text_episodeTitle` in
 GameplayBodySmall (`Credits.lua`, `PopulateCreditText`). The roll scrolls by itself and stops while the player moves it.
+Research lists the outside research on the formats of Telltale and FMOD and the tools that studied the shipped games,
+each row with its author, the part of the port it helped with and its page (`research.dart`). README.md's
+Acknowledgements lists the same projects, which `research_test.dart` checks.
 Licences lists Flutter's licence registry with the notices of the code that the packages vendor or port
 (`apps/mcsm_player/assets/notices/`).
 

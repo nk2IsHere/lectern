@@ -15,6 +15,7 @@ import 'episode_pages.dart';
 import 'game_menu.dart';
 import 'jesse_choice.dart';
 import 'menu_look.dart';
+import 'research.dart';
 import 'save_delete.dart';
 
 UiSettingsPage _page(
@@ -148,7 +149,8 @@ List<UiSetting> _markRows(GameMenuState m, int season, List<MenuMark> marks) {
 }
 
 /// Credits and Licences: the About page ([aboutRows]), a tab per season with the
-/// roll of its episodes' credits, the last episode's first, and a tab of
+/// roll of its episodes' credits, the last episode's first, a tab of the
+/// outside research and tools behind the port ([researchRows]) and a tab of
 /// the licences of the code the player is built from, a row per package.
 UiSettingsPage creditsPage(GameMenuState m) {
   final about = aboutText(m.text('about_text', ''));
@@ -167,12 +169,32 @@ UiSettingsPage creditsPage(GameMenuState m) {
           const [],
           body: (_) => UiCreditsRoll(c, initial: c.length - 1),
         ),
+    UiSettingsTab('research', 'Research', researchRows()),
     UiSettingsTab('licences', 'Licences', [
       for (final (i, l) in m.licences.indexed)
         UiSettingInfo('l$i', l.package, description: l.text),
     ]),
   ];
   return _page(m, m.text('label_credits', 'Credits'), tabs);
+}
+
+/// The Research tab's rows: a heading and a row per project for the
+/// research on the formats, then for the tools.
+List<UiSetting> researchRows() {
+  UiSetting row(String id, MenuResearch r) => UiSettingInfo(
+    id,
+    r.name,
+    value: r.author,
+    description:
+        '${r.helped}\n\nBy ${r.author.replaceFirst(RegExp('^The '), 'the ')}.'
+        '\n\n${r.url}',
+  );
+  return [
+    const UiSettingHeading('researchFormats', 'Research on the Formats'),
+    for (final (i, r) in researchSources.indexed) row('research$i', r),
+    const UiSettingHeading('researchTools', 'Tools Used to Study the Games'),
+    for (final (i, r) in researchTools.indexed) row('tool$i', r),
+  ];
 }
 
 /// An episode's More Options on the tab screen, its items as rows: a button

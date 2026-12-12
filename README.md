@@ -85,6 +85,47 @@ female Jesse of every episode too, about 0.3 to 0.6 GB each.
 
 The documentation for developers is in [docs/](docs/).
 
+## Acknowledgements
+
+Lectern uses years of work by the people who studied Telltale's games and engine before us. Our notes on the games'
+formats cite their tools and papers. We checked each fact again on the files of the games. Lectern includes none of
+their code. Lectern's tables of Telltale's types are generated from the version database of TelltaleToolKit.
+
+Research on the formats of Telltale and FMOD:
+
+- [ttarchext](https://aluigi.altervista.org/papers.htm#ttarchext) by Luigi Auriemma: the archives, Telltale's variant
+  of Blowfish and the headers of encrypted Lua scripts.
+- [TelltaleToolLib](https://github.com/LucasSaragosa/TelltaleToolLib) by Lucas Saragosa: Blowfish, the MetaStream
+  format, type CRCs, the layouts of textures and meshes and the enums of dialogs.
+- [Telltale Editor](https://github.com/LucasSaragosa/Telltale-Editor) by Lucas Saragosa: Blowfish, the engine's Lua
+  functions and the resource descriptions.
+- [Telltale Tool - Debunked](https://github.com/LucasSaragosa/TelltaleToolPaper), a paper by Lucas Saragosa: the
+  archive cipher and the structure of the engine.
+- [TelltaleToolKit](https://github.com/iMrShadow/TelltaleToolKit) by Ivan Panayotov: the layouts of TTArchive2
+  archives and of their resource entries and the version database of the games' types.
+- [Telltale Lua Scripting Documentation](https://github.com/frostbone25/TelltaleLuaScriptingDocumentation) by David
+  Matos: the list of the engine's Lua functions.
+- [FModBankParser](https://github.com/Masusder/FModBankParser) by Masusder: the records of FMOD banks and their
+  version gates.
+- [Salt](https://github.com/neptuwunium/Salt) by Yretenai: the names of fields in FMOD banks.
+- [vgmstream](https://vgmstream.org) by the vgmstream authors: the layout of FSB5 sound banks and their codec ids.
+
+Tools used to study the shipped games, not part of Lectern:
+
+- [Wine](https://www.winehq.org) by the Wine project authors: runs the shipped games on Linux, where we compare our
+  frames and values with theirs.
+- [DXVK](https://github.com/doitsujin/dxvk) by Philip Rebohle: runs the games' Direct3D 9 and 11 on Vulkan under Wine.
+- [RenderDoc](https://renderdoc.org) by Baldur Karlsson: captures of the games' frames, passes and shaders.
+- [apitrace](https://apitrace.github.io) by Jose Fonseca: traces of the games' Direct3D calls.
+- [unluac](https://sourceforge.net/projects/unluac/) by tehtmi: the reference text for the decompiled views of the
+  games' Lua scripts.
+- [Capstone](https://www.capstone-engine.org) by Nguyen Anh Quynh: disassembly of the games' executables.
+- [Unicorn](https://www.unicorn-engine.org) by Nguyen Anh Quynh and Dang Hoang Vu: emulation of single functions of
+  the executables.
+- [pefile](https://github.com/erocarrera/pefile) by Ero Carrera: reading the sections and tables of the executables.
+
+The app lists the same projects under Credits, Research.
+
 ## License
 
 Lectern is free software under the [GNU General Public License, version 3](LICENSE). The licence covers our code
