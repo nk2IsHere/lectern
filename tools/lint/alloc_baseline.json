@@ -46,7 +46,7 @@
       "literal": 30,
       "string": 4,
       "closure": 8,
-      "box": 24,
+      "box": 23,
       "iterate": 8
     },
     "packages/mcsm_runtime": {
