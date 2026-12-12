@@ -97,7 +97,8 @@ const int kMaxGobos = 8;
 
 // Shadow light k in row 81 + k: texel 0 = toward the light (Telltale frame)
 // and its Light Intensity; texel 1 = (1 for a type-9 light, its Light Shadow
-// Max Distance).
+// Max Distance, 1 for the exe's rotated taps and 0 for the smooth filter,
+// the same for every light).
 const int kLightRow = 81;
 
 // One texel of tt_shadow_info (4 × 96, nearest): texture() at its centre (the
@@ -134,16 +135,39 @@ float TtTapLit(vec2 t, vec4 tileXY, float z) {
   return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
 }
 
-// One map's occlusion: 4 taps rotated by sRandomLookup with the kernel
-// k_i = (−sin(iπ/2)·r, cos(iπ/2)·r)/1024, r = 0.375(i + 1); tileXY = (tile x,
-// tile y, the atlas's columns, rows), intensity = its light's.
+// Returns the lit share of the 3 × 3 texels around t for the smooth filter,
+// two bilinear compares a texel apart in each direction. The weights change
+// with t without steps and take no noise.
+float TtSmoothLit(vec2 t, vec4 tileXY, float z) {
+  float n = material_params.shadow_screen.z;
+  vec2 u = clamp(t, 0.0, 1.0) * n - 1.0;
+  vec2 b = floor(u);
+  vec2 f = u - b;
+  vec3 wx = vec3(1.0 - f.x, 1.0, f.x);
+  vec3 wy = vec3(1.0 - f.y, 1.0, f.y);
+  float lit = 0.0;
+  for (int y = 0; y < 3; y++) {
+    vec3 row = vec3(
+        TtShadowDepth(tileXY, b + vec2(0.0, float(y))) >= z ? 1.0 : 0.0,
+        TtShadowDepth(tileXY, b + vec2(1.0, float(y))) >= z ? 1.0 : 0.0,
+        TtShadowDepth(tileXY, b + vec2(2.0, float(y))) >= z ? 1.0 : 0.0);
+    lit += wy[y] * dot(wx, row);
+  }
+  return lit / 4.0;
+}
+
+// One map's occlusion; tileXY = (tile x, tile y, the atlas's columns, rows),
+// intensity = its light's. The exe's filter takes 4 taps rotated by
+// sRandomLookup with the kernel k_i = (−sin(iπ/2)·r, cos(iπ/2)·r)/1024,
+// r = 0.375(i + 1).
 float TtCasterOcc(int i, vec4 p1, float ndl, float intensity, vec4 rnd,
-                  vec4 tileXY) {
+                  vec4 tileXY, bool exeTaps) {
   vec3 s = vec3(dot(Info(0, i), p1),
                 dot(Info(1, i), p1),
                 dot(Info(2, i), p1));
   // A pixel whose four taps all leave the tile on one axis (the kernel
-  // reaches 1.5/1024) reads only the gutter, which keeps the clear depth 1:
+  // reaches 1.5/1024, the smooth filter 1.5 texels) reads only the gutter,
+  // which keeps the clear depth 1:
   // every tap is lit, and what the caster adds is 0 (at most a rounding
   // residue far below the 8-bit store's half step). Skipped (perf: most
   // pixels are outside most casters' maps).
@@ -152,6 +176,9 @@ float TtCasterOcc(int i, vec4 p1, float ndl, float intensity, vec4 rnd,
     return 0.0;
   }
   float z = clamp(s.z, 0.0, 1.0);
+  if (!exeTaps) {
+    return (1.0 - TtSmoothLit(s.xy, tileXY, z)) * ndl * intensity;
+  }
   float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
               TtTapLit(s.xy + (-0.75 / 1024.0) * rnd.xy, tileXY, z) +
               TtTapLit(s.xy + (-1.125 / 1024.0) * rnd.zw, tileXY, z) +
@@ -188,6 +215,22 @@ bool TtBit(float mask, float bit) {
   return mod(floor((mask + 0.5) / exp2(bit)), 2.0) > 0.5;
 }
 
+// The bytes of the packed linear depth and the view-space normal's x.
+vec3 TtPackedDepthNormal(float depth, vec3 n) {
+  float hi = fract(depth), lo = fract(255.0 * depth);
+  vec3 right = Info(0, kCameraRow).xyz;
+  return vec3(Q8(hi - lo / 255.0), Q8(lo), Q8(dot(n, right)));
+}
+
+// The smooth filter's rgb: the view-space normal's y as 0.5 + 0.5·y, 1 for a
+// pixel that a pass wrote, and the normal's x as the exe stores it. The
+// filter takes the depth from the centre depth's target.
+vec3 TtSmoothNormal(vec3 n) {
+  vec3 right = Info(0, kCameraRow).xyz;
+  vec3 up = Info(3, kCameraRow).xyz;
+  return vec3(Q8(0.5 + 0.5 * dot(n, up)), 1.0, Q8(dot(n, right)));
+}
+
 void main() {
   PULL_DEPTH_PARAMS();
 
@@ -212,6 +255,7 @@ void main() {
   float screenMask = material_params.shadow_screen.w;
   float lights = floor(screenMask / 256.0);
   bool shadowPass = false;
+  bool smoothEdges = Info(1, kLightRow).z < 0.5;
   if (material_params.shadow.y > 0.5 && material_params.shadow.y < 1.5 &&
       casters > 0.5) {
     vec3 nt = TtFrame(n);
@@ -250,12 +294,11 @@ void main() {
       // The apply pass's N·L: the G-buffer's interpolated vertex normal.
       float ndl = clamp(dot(nt, l0.xyz) + material_params.shadow.w, 0.0, 1.0);
       occ = max(occ, TtCasterOcc(i, p1, ndl, l0.w, rnd,
-                                 vec4(tile.xyz, mod(tile.w, 16.0))));
+                                 vec4(tile.xyz, mod(tile.w, 16.0)),
+                                 !smoothEdges));
     }
     if (shadowPass) {
-    float hi = fract(depth), lo = fract(255.0 * depth);
-    vec3 right = Info(0, kCameraRow).xyz;
-    frag_color = vec4(Q8(hi - lo / 255.0), Q8(lo), Q8(dot(n, right)), Q8(occ));
+      frag_color = vec4(smoothEdges ? TtSmoothNormal(n) : TtPackedDepthNormal(depth, n), Q8(occ));
     }
   }
   float mask = mod(screenMask, 256.0);
@@ -295,7 +338,12 @@ void main() {
       // RGB is written ONE/ZERO by every apply pass: the last pass at the
       // pixel wins (a projector before the shadow light in the light list
       // is overwritten by the shadow light's passes); alpha is MAX.
-      if (!(shadowPass && st.z < 0.5)) {
+      // The smooth filter keeps the normal at every receiver for
+      // FX_OcclusionFilter's tap weights, which a projector's rgb would set
+      // to 0.
+      if (smoothEdges) {
+        if (!shadowPass) frag_color.rgb = TtSmoothNormal(n);
+      } else if (!(shadowPass && st.z < 0.5)) {
         frag_color.rg = rg;
         frag_color.b = g;
       }

@@ -19,7 +19,9 @@ uniform sampler s1;
 
 uniform OcclusionFilterInfo {
   // xy: the pass's axis in pixels ((1, 0) or (0, 1)); z: the axis's scale
-  // size·P/(1600·far) (P = P00 or P11): step = min(1, z / centre depth).
+  // size·P/(1600·far) (P = P00 or P11): step = min(1, z / centre depth);
+  // w: 0 for the exe's taps, else the smooth filter's reach along an edge
+  // over the exe's.
   vec4 axis;
   // xy: the target's size in pixels, zw: 1/size
   vec4 size;
@@ -33,6 +35,11 @@ out vec4 frag_color;
 // legacy GLSL targets have no texel fetch).
 vec4 Texel(vec2 p) {
   return texture(sampler2D(occlusion_in, occlusion_in_S), (p + 0.5) * info.size.zw);
+}
+
+// The centre depth (the linear depth as a float) at pixel p.
+float CentreDepth(vec2 p) {
+  return texture(sampler2D(centre_depth, centre_depth_S), (p + 0.5) * info.size.zw).r;
 }
 
 float Q8(float x) { return floor(clamp(x, 0.0, 1.0) * 255.0 + 0.5) / 255.0; }
@@ -71,12 +78,47 @@ void main() {
   float stride = d > 0.0 ? min(1.0, info.axis.z / d) : 1.0;
   float sum = cf.a;
   float weights = 0.0;
-  for (int k = 0; k < 4; k++) {
-    float o = (k == 0 ? -6.0 : k == 1 ? -3.0 : k == 2 ? 3.0 : 6.0) * stride;
-    vec4 t = Bilinear(here + info.axis.xy * o);
-    float w = max(1.0 - 2.0 * abs(cf.b - t.b) - 8000.0 * abs(d - t.g), 0.0);
-    sum += w * t.a;
-    weights += w;
+  if (info.axis.w > 0.0) {
+    // The smooth filter takes 8 taps 1.5 steps apart, each the nearest
+    // texel. The reach is the exe's 6 steps across an edge and up to axis.w
+    // times that along it, which evens out the steps of the map's texels
+    // and keeps the edge's width. The edge's direction comes from the
+    // differences 6 · axis.w pixels apart, about the length of a step of the
+    // map at large sizes.
+    vec2 ax = info.axis.xy;
+    vec2 across = ax.yx;
+    float g = 6.0 * info.axis.w;
+    float gAlong = Texel(here + ax * g).a - Texel(here - ax * g).a;
+    float gAcross = Texel(here + across * g).a - Texel(here - across * g).a;
+    float along = gAcross * gAcross / (gAlong * gAlong + gAcross * gAcross + 1e-4);
+    float spacing = 1.5 * stride * (1.0 + (info.axis.w - 1.0) * along);
+    // A tap counts while its depth lies within 0.5 % of the centre's plane
+    // along the axis, the slope taken on the side without a step, and its
+    // normal's x and y are close to the centre's (rgb of the occlusion pass's
+    // smooth form). Pixels outside the buffer's passes do not count.
+    float dl = d - CentreDepth(here - ax), dr = CentreDepth(here + ax) - d;
+    float slope = abs(dl) < abs(dr) ? dl : dr;
+    float tolerance = 0.005 * d + 1e-9;
+    for (int k = 1; k <= 4; k++) {
+      for (int side = -1; side <= 1; side += 2) {
+        float o = floor(float(side * k) * spacing + 0.5);
+        vec2 p = here + ax * o;
+        vec4 t = Texel(p);
+        float off = abs(CentreDepth(p) - (d + o * slope)) / tolerance;
+        float turn = 2.0 * abs(c.b - t.b) + 4.0 * abs(c.r - t.r);
+        float w = t.g > 0.5 ? max(1.0 - turn - off, 0.0) : 0.0;
+        sum += w * t.a;
+        weights += w;
+      }
+    }
+  } else {
+    for (int k = 0; k < 4; k++) {
+      float o = (k == 0 ? -6.0 : k == 1 ? -3.0 : k == 2 ? 3.0 : 6.0) * stride;
+      vec4 t = Bilinear(here + info.axis.xy * o);
+      float w = max(1.0 - 2.0 * abs(cf.b - t.b) - 8000.0 * abs(d - t.g), 0.0);
+      sum += w * t.a;
+      weights += w;
+    }
   }
   // rgb: the centre's bytes (the vertical pass reads them back).
   frag_color = vec4(Q8(c.r), Q8(c.g), Q8(c.b), Q8(sum / (1.0 + weights)));

@@ -223,6 +223,7 @@ class RenderPrefs {
     this.levelIntensity = 1,
     this.extendedRange = false,
     this.particleGain = 1,
+    this.shadowEdges = shadowEdgesSmooth,
     this.given = const {},
   });
 
@@ -289,6 +290,18 @@ class RenderPrefs {
   /// [particleGain]'s pref.
   static const particleGainKey = 'Render - Particle Gain';
 
+  /// [shadowEdgesKey], the player's own setting: the filter on the edges
+  /// of S1's shadows, [shadowEdgesSmooth] or [shadowEdgesExe].
+  final int shadowEdges;
+
+  /// [shadowEdges]'s pref.
+  static const shadowEdgesKey = 'Render - Shadow Edges';
+
+  /// The [shadowEdges] values. The smooth filter weights the 3 × 3 map
+  /// texels around a pixel and blurs the occlusion along the edges. The exe's
+  /// filter takes 4 taps rotated by a noise texture.
+  static const shadowEdgesSmooth = 0, shadowEdgesExe = 1;
+
   /// A setting the player leaves to the render size ([atHeight]).
   static const auto = -1;
 
@@ -348,6 +361,7 @@ class RenderPrefs {
     levelIntensity: levelIntensity,
     extendedRange: extendedRange,
     particleGain: particleGain,
+    shadowEdges: shadowEdges,
   );
 
   /// The view height from which the AO left to the size works at half of
@@ -424,6 +438,7 @@ class RenderPrefs {
       levelIntensity: f('Render - Level Intensity', 1),
       extendedRange: i(extendedRangeKey, 0) != 0,
       particleGain: f(particleGainKey, 1),
+      shadowEdges: i(shadowEdgesKey, shadowEdgesSmooth),
       given: given,
     );
   }

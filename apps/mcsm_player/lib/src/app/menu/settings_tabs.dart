@@ -272,6 +272,10 @@ const _ownDescriptions = {
       'Draws the game\'s picture at a lower resolution and scales it up to '
       'fill the screen. Menus and text stay sharp. Lower values run faster. '
       'The default is full resolution.',
+  'Render - Shadow Edges':
+      'The edges of the shadows in Season 1. Smooth blends them evenly. '
+      'Original uses the original game\'s filter, which leaves a fine comb and '
+      'small steps along the edges on large screens. The default is Smooth.',
 };
 
 UiSettingsTab _graphics(GameMenuState m) {

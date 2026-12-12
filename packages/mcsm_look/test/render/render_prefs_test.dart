@@ -94,4 +94,14 @@ void main() {
     expect(RenderPrefs.fromPrefs({'Render - Scale': '300'}).scaled(1000), 1000);
     expect(RenderPrefs.fromPrefs({'Render - Scale': '25'}).scaled(40), 16);
   });
+
+  test('the shadow edges are smooth unless the run picks the exe\'s, kept '
+      'through the size defaults', () {
+    const none = RenderPrefs();
+    expect(none.shadowEdges, RenderPrefs.shadowEdgesSmooth);
+    expect(none.atHeight(2061).shadowEdges, RenderPrefs.shadowEdgesSmooth);
+    final exe = RenderPrefs.fromPrefs({RenderPrefs.shadowEdgesKey: '1'});
+    expect(exe.shadowEdges, RenderPrefs.shadowEdgesExe);
+    expect(exe.atHeight(2061).shadowEdges, RenderPrefs.shadowEdgesExe);
+  });
 }

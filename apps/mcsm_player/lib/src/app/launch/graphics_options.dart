@@ -38,6 +38,12 @@ const graphicsOptions = [
     (67, '67 %'),
     (50, '50 %'),
   ]),
+  // The player's own setting (RenderPrefs.shadowEdges): S1's shadow edges
+  // by a smooth filter or by the exe's rotated taps.
+  GraphicsOption('Render - Shadow Edges', 'Shadow Edges', [
+    (null, 'Smooth'),
+    (1, 'Original'),
+  ]),
   GraphicsOption('Render - DOF Quality', 'Depth of Field', [
     (null, 'Default'),
     (0, 'Off'),

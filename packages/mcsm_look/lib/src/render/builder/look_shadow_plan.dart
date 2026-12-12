@@ -359,8 +359,10 @@ extension _TtShadowPlan on LookPasses {
         }
       }
     }
-    // The shadow lights' rows: toward the light and its intensity, and a
-    // type-9 light's Max Distance.
+    // The shadow lights' rows: toward the light and its intensity, a
+    // type-9 light's Max Distance and the edge filter, 1 for the exe's and 0
+    // for the smooth one.
+    final exeTaps = prefs.shadowEdges == RenderPrefs.shadowEdgesExe ? 1 : 0;
     for (var k = 0; k < lights.length; k++) {
       final l = lights[k];
       final r = (_lightRow + k) * 4;
@@ -372,7 +374,14 @@ extension _TtShadowPlan on LookPasses {
         -l.direction.z,
         l.intensity,
       );
-      _put4(rows, (r + 1) * 4, l.type == 9 ? 1 : 0, l.shadowMaxDistance, 0, 0);
+      _put4(
+        rows,
+        (r + 1) * 4,
+        l.type == 9 ? 1 : 0,
+        l.shadowMaxDistance,
+        exeTaps.toDouble(),
+        0,
+      );
     }
     // The render camera's row: screen right, the planar view depth, 1/far
     // and the map count (no screen tiles: z, w 0), screen up.
@@ -447,6 +456,10 @@ extension _TtShadowPlan on LookPasses {
         _pass('shadow_maps', colors, depth, casterDraws, onces: casterOnces),
       );
     }
+    // The smooth filter's reach along an edge grows with the view's height
+    // over 720 lines, the size of the exe's captures. The exe's taps reach
+    // 6 pixels at every size.
+    final reach = exeTaps == 1 ? 0.0 : math.max(1.0, h / 720);
     passes
       ..add(
         _pass(
@@ -465,6 +478,7 @@ extension _TtShadowPlan on LookPasses {
           1,
           0,
           occlusionFilterScale(w, sc.p00, sc.far),
+          reach,
         ),
       )
       ..add(
@@ -476,6 +490,7 @@ extension _TtShadowPlan on LookPasses {
           0,
           1,
           occlusionFilterScale(h, sc.p11, sc.far),
+          reach,
         ),
       );
     return passes;

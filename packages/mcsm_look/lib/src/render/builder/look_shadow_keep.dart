@@ -302,6 +302,8 @@ extension _TtShadowKeep on LookPasses {
   /// One FX_OcclusionFilter pass from [source] into [target] along
   /// ([ax], [ay]), with the centre depth: its draw last frame's while the
   /// view's size holds, its OcclusionFilterInfo this frame's by its role.
+  /// [scale] is the axis's step scale and [reach] the smooth filter's reach
+  /// along an edge over the exe's, 0 for the exe's taps.
   RenderPassPlan _filterPass(
     _ShadowView v,
     String name,
@@ -310,6 +312,7 @@ extension _TtShadowKeep on LookPasses {
     double ax,
     double ay,
     double scale,
+    double reach,
   ) {
     var m = v.filters[name];
     final into = _n(target), from = _tex(source);
@@ -333,7 +336,7 @@ extension _TtShadowKeep on LookPasses {
       ..[0] = ax
       ..[1] = ay
       ..[2] = scale
-      ..[3] = 0
+      ..[3] = reach
       ..[4] = width.toDouble()
       ..[5] = height.toDouble()
       ..[6] = 1 / width
