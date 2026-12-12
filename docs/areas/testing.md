@@ -41,9 +41,7 @@ pick (`tool/d1_pick.json`) and the fixed time seed 1793318400. A reference holds
 `audio.wav`, `route_bench seed --until=40 --fingerprint` of the same scene, the slice's manifest hash and the commit.
 `compare` byte-compares them and gives the pixel share of the frames that differ.
 
-The current reference is `$MCSM_DATA/reference/d1/5b29b26c/`, the build of 5b29b26c on the game folder's treehouse with
-the UI mod live. It differs from the one before it (9dc8a6d6) only in the 21 s frame: 286 pixels of the edges of S1's
-notification icon by up to 16 levels, as menu pictures sample their mipmaps since 5b29b26c. Captures draw the Flutter UI layer and its frames show S2's subtitles, choices, timer bar, notification
+The current reference is `$MCSM_DATA/reference/d1/f8fb838a/`, the build of f8fb838a on the game folder's treehouse with the UI mod live. It differs from the one before it (5b29b26c) only at S1's character shadow edges, in 15 of the 24 frames (0.16 to 0.58 % of the pixels, 1.9 % in the 60 s frame, up to 102 levels), as S1's shadow edges are smooth by default since f8fb838a ([look](look.md)); its events, audio and fingerprint are 5b29b26c's. With the graphics option Shadow Edges at Original, D1 is 5b29b26c byte for byte. Captures draw the Flutter UI layer and its frames show S2's subtitles, choices, timer bar, notification
 and the HUD's fade; S1's choices, timer and notification take S2's layout. In the 21 s frame S1's notification text is
 at S2's rest Text Offset of 0.35. Its audio plays S2's notification sound for S1's tutorial notification from 19.13 s to
 21.86 s; that sound starts aside and leaves the game's events' random picks as they are ([audio](audio.md) "Extra
