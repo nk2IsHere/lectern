@@ -121,7 +121,7 @@ extension _PlayerStack on _PlayerAppState {
                     // the platform's pointer.
                     if (!widget.backdrop)
                       CustomPaint(
-                        foregroundPainter: _dev.open
+                        foregroundPainter: _dev.open || _pause.shown
                             ? null
                             : _CursorPainter(s, _screen),
                         child: Stack(
@@ -141,6 +141,12 @@ extension _PlayerStack on _PlayerAppState {
                       ),
                     // The developer page over the game's screens, in the
                     // boundary that a dump's screenshot and a shot read.
+                    if (_pause.shown && !_dev.open && !widget.backdrop)
+                      LayoutBuilder(
+                        builder: (_, box) => Stack(
+                          children: [_pauseView(s, _screen(box.biggest))],
+                        ),
+                      ),
                     if (_dev.open && !widget.backdrop)
                       LayoutBuilder(
                         builder: (_, box) => Stack(
@@ -263,7 +269,7 @@ extension _PlayerStack on _PlayerAppState {
       autofocus: true,
       onKeyEvent: _key,
       child: MouseRegion(
-        cursor: _uiPointer || _dev.open
+        cursor: _uiPointer || _dev.open || _pause.shown
             ? SystemMouseCursors.basic
             : SystemMouseCursors.none,
         onExit: (_) {
@@ -282,7 +288,10 @@ extension _PlayerStack on _PlayerAppState {
         child: Listener(
           onPointerDown: (e) {
             // A click on the game takes the keyboard back from the panel.
-            if (!_gameFocus.hasFocus) _gameFocus.requestFocus();
+            // The pause menu and the developer page keep it.
+            if (!_gameFocus.hasFocus && !_dev.open && !_pause.shown) {
+              _gameFocus.requestFocus();
+            }
             _pointer(e);
           },
           onPointerUp: _pointer,

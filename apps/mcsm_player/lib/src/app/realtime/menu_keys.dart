@@ -79,7 +79,10 @@ extension _MenuKeys on _PlayerAppState {
         right = r.pressed(PadButton.dpadRight) || x > 0.5;
     final press = r.pressed(PadButton.a);
     final d = _dev;
-    if (d.open) {
+    final start = r.pressed(PadButton.start);
+    if (_pause.shown && !d.open && start && !_pause.start) _pauseStart();
+    _pause.start = start;
+    if (d.open || _pause.shown) {
       d.pad.update(
         UiPadButtons(
           up: up,

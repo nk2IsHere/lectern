@@ -37,6 +37,7 @@ import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart'
     show HostPads, PadButton, PadDevice, PadReading;
+import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent, UiScreen;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart' show ViewCamera;
@@ -56,6 +57,8 @@ import '../debug/scene_copy.dart';
 import '../debug/ui_key_script.dart';
 import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart' show graphicsOptions;
+import '../menu/game_catalog.dart' show CatalogEntry;
+import '../menu/game_menu.dart' show PlayerOptions;
 import '../menu/player_rows.dart' show playerOptionRows;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
@@ -69,6 +72,7 @@ import '../session/save_preview.dart' show SavePreviewShots;
 import '../session/session.dart';
 import 'frame_log.dart';
 import 'gap_stats.dart';
+import 'play_settings.dart';
 
 part 'log_overlay.dart';
 part 'panel_dock.dart';
@@ -80,6 +84,7 @@ part 'realtime_tick.dart';
 part 'scene_painter.dart';
 part 'developer_page.dart';
 part 'menu_keys.dart';
+part 'pause_page.dart';
 
 /// Real-time mode: the game session at wall-clock time in a window, with
 /// player input, the overlay and the latest events as a debug strip.
@@ -112,8 +117,15 @@ class PlayerApp extends StatefulWidget {
     this.pace,
     this.backdrop = false,
     this.onFirstPicture,
+    this.menuSettings,
   });
   final Session session;
+
+  /// The player's options and the game folder's episodes for Settings in
+  /// the pause menu, or null for a run without Settings in play.
+  final ({PlayerOptions options, Map<int, List<CatalogEntry>> catalog})
+  Function()?
+  menuSettings;
 
   /// `--gc=paced`: no idle-time collections ([GcPacing]).
   final bool gcPaced;
@@ -458,6 +470,7 @@ class _PlayerAppState extends State<PlayerApp>
   };
   bool _reviewing = false, _reviewOpening = false;
   final _dev = _DeveloperMenu();
+  final _pause = _PauseMenu();
   bool _reviewSaves = false;
   bool _reviewWasPaused = false;
   double _reviewOpenedAt = 0;
@@ -648,13 +661,13 @@ class _PlayerAppState extends State<PlayerApp>
   bool _uiPointer = false;
 
   void _showOsCursor() =>
-      _osCursor.over = _overGame && !_uiPointer && !_dev.open;
+      _osCursor.over = _overGame && !_uiPointer && !_dev.open && !_pause.shown;
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (_debugKey(e, game: true)) return KeyEventResult.handled;
     // The review and the developer page have the keyboard. Nothing reaches
     // the game meanwhile.
-    if (_reviewing || _dev.open) return KeyEventResult.handled;
+    if (_reviewing || _dev.open || _pause.shown) return KeyEventResult.handled;
     final sim = widget.session.sim;
     if (speedKeyOf(e.logicalKey, panelOpen: _panel) case final v?) {
       if (widget.session.developerKeys && e is KeyDownEvent) {
@@ -831,6 +844,7 @@ class _PlayerAppState extends State<PlayerApp>
     _traceTick(s, prof, wall: wall, dt: dt, audible: audible);
     final camera = s.apply();
     _pointerOfScreens(s);
+    if (!widget.backdrop) _watchPause(s);
     if (_frameLog case final f?) {
       var shown = 0;
       for (final (_, u) in s.view.shownUis) {
@@ -896,6 +910,7 @@ class _PlayerAppState extends State<PlayerApp>
       UiActiveInput.bound.value = UiBoundInputs.none;
     }
     _savePreviews.dispose();
+    _pause.dispose();
     _reviewShots.close();
     _letGo();
     _osCursor.dispose();

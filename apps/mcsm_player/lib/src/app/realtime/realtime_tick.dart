@@ -86,6 +86,7 @@ extension _PlayerTick on _PlayerAppState {
       var fed = _padFeed.update(r);
       if (UiDeveloperEntry.shown ||
           _dev.open ||
+          _pause.shown ||
           UiPlayerRows.declared.isNotEmpty) {
         // The Developer entry, its page and the player's rows of the
         // settings take their buttons first.

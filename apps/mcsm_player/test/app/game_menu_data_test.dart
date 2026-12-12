@@ -291,7 +291,13 @@ void main() {
     await key0(LogicalKeyboardKey.arrowUp);
     await key0(LogicalKeyboardKey.enter);
     expect(state.pref('Enable Subtitles'), false);
+    // Back with changes asks, and Apply keeps them and goes back.
     await key0(LogicalKeyboardKey.escape);
+    expect(state.pages.last, 'settings');
+    expect(state.settingsChanges.count, 2);
+    await key0(LogicalKeyboardKey.enter);
+    expect(state.settingsChanges.count, 0);
+    expect(state.pref('Enable Subtitles'), false);
     expect(state.pages.last, under);
     // More Options of S2's first episode picks Season One's playthrough to
     // import in a choice row whose value shows beside its label.

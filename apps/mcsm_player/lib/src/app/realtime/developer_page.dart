@@ -45,7 +45,8 @@ extension _DeveloperPage on _PlayerAppState {
       UiDeveloperEntry.pageOpen = false;
     });
     _showOsCursor();
-    _gameFocus.requestFocus();
+    // The pause menu under the page takes the keys back itself.
+    if (!_pause.shown) _gameFocus.requestFocus();
   }
 
   /// Answers an event of the Developer entry, which the game never

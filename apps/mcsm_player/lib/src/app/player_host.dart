@@ -990,6 +990,10 @@ class _PlayerHostState extends State<PlayerHost> {
               ),
               onLauncher: _backToLauncher,
               onFinished: _finished,
+              // A capture takes no input and shows no Settings.
+              menuSettings: widget.args.capture == null
+                  ? () => (options: _options, catalog: _catalog)
+                  : null,
             ),
     );
   }

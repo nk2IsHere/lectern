@@ -160,6 +160,28 @@ extension _PlayPresses on _PlayerAppState {
           _ => (PhysicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowRight),
         };
         final t = Duration(microseconds: _clock.elapsedMicroseconds);
+        // The pause menu and the developer page take keys through the
+        // focus, as a real key reaches them.
+        if (_pause.shown || _dev.open) {
+          for (final e in <KeyEvent>[
+            KeyDownEvent(
+              physicalKey: physical,
+              logicalKey: logical,
+              timeStamp: t,
+            ),
+            KeyUpEvent(
+              physicalKey: physical,
+              logicalKey: logical,
+              timeStamp: t,
+            ),
+          ]) {
+            HardwareKeyboard.instance.handleKeyEvent(e);
+            ServicesBinding.instance.keyEventManager.keyMessageHandler?.call(
+              KeyMessage([e], null),
+            );
+          }
+          return;
+        }
         _key(
           _gameFocus,
           KeyDownEvent(
