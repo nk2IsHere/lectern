@@ -574,8 +574,12 @@ season's install of the same places without the options and without the checks.
   plan's rewriters before its balance, also when its episodes' plan is a remake. `mcsm game update` runs the plans before its
   remakes (`game_migrate.dart`, the work in `game_migrate_work.dart`). Each overlay gets `migrating: <format>` first,
   then its work, then its new `format:` and a provenance step at the tools' commit, which ends the reminder of the
-  slicer's commits before it. Episodes go before their season and a season is balanced after a refresh or a remake of
-  its episodes and waits while one of them failed or is held. The balance moves each unit's version that most of the
+  slicer's commits before it. With several runs at once (`--jobs`) the episodes migrate in runs of the tool of their
+  own and an episode's base, such as `ep101`, goes into one run with its layers or with the `_female` overlay of the
+  layout before layers (`GameSlices.runsApart`). A run of a layer also takes its base. Two runs that took the same
+  overlay would rewrite and pack its archive at once. The runs that make missing overlays are grouped the same way. A
+  folder migrated with `--jobs=4` holds the same files as one migrated with `--jobs=1` (`game_update_jobs_test.dart`).
+  Episodes go before their season and a season is balanced after a refresh or a remake of its episodes and waits while one of them failed or is held. The balance moves each unit's version that most of the
   season's episodes hold into the season, a refresh's new versions among them. A packed season's archive is then
   written again with them. The season holds the new format and an episode only what differs. A migration limited
   with `--slice` to some episodes leaves their season out: each of them then keeps every file its refresh wrote. A
@@ -733,12 +737,6 @@ season's install of the same places without the options and without the checks.
 
 ## Open items
 
-- `--migrations-only` with several runs at once races on a folder whose episodes still have their own layer overlays:
-  each episode and each layer gets a run of its own, and a layer's run also takes its episode's base (`--slice`), so
-  two runs rewrite and pack the same archive. On a copy of the workstation's format-2 folder with `--jobs=4`, 13
-  overlays failed with `ArchiveException: ep101.zip.pack: No such file or directory` and the run still split the
-  episodes; with `--jobs=1` the same copy migrated whole (`$MCSM_DATA/evidence/small/ws-mig-jobs4-failed.log`). The
-  player's Update Game Folder takes the default number of runs.
 - A failed put in place is checked through the stand-in's failing run (`game_update_stop_test.dart`), not with a merge of
   the real tools that fails.
 - The stages beside the first episodes (`game update --stage`): the order, the bound on the stagings, a stop at each
