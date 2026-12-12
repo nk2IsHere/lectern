@@ -100,7 +100,14 @@ output.
 - A file that a frame's loads read once and hand on, a texture or a mesh for the GPU or a chore's JSON for its parse,
   is read from its archive into native memory and freed after that use (`GameFile.readOwned`). `GameFile.bytes`
   copies the whole file into the Dart heap. A native list does not leave its isolate through `Isolate.exit`: a list
-  returned so read zeros in a JIT test once the worker had ended.
+  returned so read zeros in a JIT test once the worker had ended. A gzip file, such as a cooked scene's pool, is
+  inflated by the archive library into native memory on one of its threads (`gunzipOwnedAsync`) and freed after its
+  upload.
+- A UI delta carries the items and keys that changed (prismarine's `docs/areas/ui.md`). The replica changes in place.
+  A screen's widget holds while the versions of the screen and of the items that its build read hold. A mirror screen
+  whose meshes alone changed, such as a card that a chore fades, and S1's reticle that follows the cursor while its
+  noun and verbs hold keep their widget and repaint their painters with the values that the screen holds now
+  (`UiTick`).
 - `int.toDouble()` on an int that the compile does not know as a small integer is a call that allocates a double in
   release code (the S2 particles' sprite frame). `count + 0.0` converts in place.
 - Matrix products for blocks go through the typed cores (`matrixMultiplyInto`, `matrixInverseInto`). A value made of
@@ -254,6 +261,13 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   frame's floats bit for bit (`_AgentSkin.samePose`): a still agent's joints are not posed again. An agent's caster skin
   finds its bones' binds, skinning matrices and palette entries by index. A caster draw's memo keeps its skin once
   record. The particles' vertices are marked rewritten.
+- S1's glow mask and glow over keep each draw with the main pass's draw that it draws again (`_GlowKept`), while that
+  draw is the same object and the values of the draw's block, its switches, the view's size, the emissive map and the
+  camera's axis hold. A pass holds a draw object once: the second glow set of one main draw in a pass, such as the
+  lava of Ep101's fair stage, keeps a draw of its own. A text agent keeps its draws while its vertices are last
+  frame's and the frame's camera block, exposure, text alpha and view size hold (`_TextMemo.draws`). The particles
+  keep their sprite blocks for the exposure and each atlas's sampler. A particle draw is new in each frame: its
+  vertices and their count change, and the plan's inline geometry carries both.
 - An object's packed lighting is a list in the lighting keys' order, written into MaterialParams by index. An
   agent's draws take the render scale that its look read once.
 - S1's particle emitters keep their live particles in a typed list per field (`_ParticleStore`): the update, the
@@ -686,8 +700,19 @@ and skeletons (~0.9 GB of the slice).
   1.38 → 1.12 and 1.78 → 1.04, the cliffs (Ep204, 802–820 s) 2.69 → 2.36 and 2.28 → 2.38, the Town Fair (Ep101,
   686–712 s) 2.48 → 2.30 and 2.61 → 2.33. The budget on Ep201's window is 0.65 MB a frame. The cliffs and the fair
   replay faster than the game's clock and hold a scene switch and its preloads, which vary by about a third from run to
-  run. The rest at the treehouse and the fair is mostly S1's draws that the builder makes anew each frame, read by the
-  codec and set up again by the runner, and the UI's screens that change each frame.
+  run.
+- The same runs over three windows (2026-12-12, `data/evidence/alloc46b/`), main f0cace6cf against S1's kept glow and
+  text draws, the UI deltas of the changed items and the cooked pools inflated in native memory, back to back, MB a
+  frame and young collections on the M2 Pro: the treehouse 0.96 → 0.85 (306 → 261), the fair 2.31 → 2.05 (122 → 105),
+  Ep201's window 0.66 → 0.60 (87 → 67); on the RTX 4060 Ti the treehouse 1.04 → 0.93 (318 → 277) and the fair 2.33 →
+  2.06 (125 → 111). New draws a frame went from 10.8 to 6.3 at the treehouse and from 57 to 46 at the fair, where 34
+  of them are the particles'. The UI's deltas carry 66, 242 and 169 bytes a frame in those
+  windows (`count.ui.bytes`), mostly the subtitle's reveal and the dialog's timer, which change in each frame of a
+  voiced line and of a timed choice. The two cooked pools of Ep101's fair stage (17 MB packed, 150 MB inflated, 22 MB
+  of streams kept after the compaction), read ahead headless through a worker that inflated them with `gzip.decode`,
+  took 65 to 69 young collections, grew the old space by 137 MB and held up to 134 MB of external memory. Inflated by
+  the archive library and compacted from its memory they took at most one collection and 14 MB of old space, the
+  kept streams.
 - The site profile (`alloc_sites`) misses most of a window's allocation: in a debug run of the treehouse the samples
   add up to about a fifth of what its own `--verbose_gc` log gives. It ranks sites; the release IL decides which are
   real. The doubles that it reports in the chore engine, the anchors and the joint mixes are not boxed in release.
@@ -1356,7 +1381,7 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   pictures a second are these over the wall time) and `count.render.planInts`, `render.record` (split into `.setup`,
   `.render`, `.compute`; it runs in a microtask and also shows in `loop.untimed`), `render.recordLoad`,
   `render.pipelines`, `render.prepare` and `count.render.draws`/`dispatches`. The runner's values are the previous
-  frame's.
+  frame's. `count.ui.bytes` gives the bytes of the UI model's deltas that the view applied since the last frame.
 - A scene's background warm-up shows as `render.aheadList` (the build isolate's listing and encoding since the last
   frame) and `s2.aheadPrepare` (the UI's) and the log gives each warm-up's draws and time (`s2 ahead <scene> ready`);
   the sim's wait for a scene add's reads shows as `load.adds`.
@@ -1515,15 +1540,14 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   3840 × 2160 on NVIDIA, which has no lazily allocated memory; without MSAA the UI's edges would change), the shader
   bundles that the engine copies (about 85 MB), the decoded-audio cache's 256 MB, an S1 cook that writes the pools of
   the new form (the live folder's S1 pools still hold every vertex, which the runner leaves off the GPU but still
-  inflates, 454 MB for Town Fair's pool on a worker).
-- The frame's allocation after the cuts of 0.4.6 ([Allocation](#allocation)). Next by size: S1's draws that the
-  builder makes anew each frame at the fair, which the codec reads as new draws and the runner sets up again (new
-  `DrawPlan`, resource maps, `_PulledDraw` and `_StageInputs` each frame); a UI delta that replaces whole screens and
-  the Flutter build of a screen that changes each frame, such as the mirror and the reticle; a cooked pool inflated by
-  `gzip.decode` in the Dart heap of a worker, then copied (`_CookedSceneGpu`), where a native inflate into freed memory
-  would do. The release attribution of each isolate's share needs a profile engine with the site sampler; none is built
-  now. Not checked: the cuts at quiet loads (the Mac's loads were 17 to 27), S2 episodes beyond Ep201 and Ep204 in real
-  time, Windows, the corpus.
+  inflates, 454 MB for Town Fair's pool in native memory).
+- The frame's allocation after the cuts of 0.4.6 ([Allocation](#allocation)). S1's particles make one draw per
+  emitter and frame, 34 a frame at the fair and 6 at the treehouse, since their inline vertices and their count change.
+  The reader makes each draw's resource maps again and the runner its setup (`_DrawCache`, `_PulledDraw`,
+  `_StageInputs`). Resources that cross by id when the builder gives the same object, as states and blends do, would
+  keep both. The fair's water and lava draws are new every two to eight frames. The release attribution of each
+  isolate's share needs a profile engine with the site sampler; none is built now. Not checked: the cuts at quiet
+  loads, S2 episodes beyond Ep201 and Ep204 in real time, Windows, the corpus.
 - S2's draws outside the pulled passes ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)). The local
   lights' shadow maps draw pulled. Left: the cinematic shadows (`cinShadow <n>`, 10 to 31 skinned draws of
   `depth/prez` a frame, about 0.1 ms of the M2 Pro's record), which need `depth/prez` with `PULLED`; the spec's census
