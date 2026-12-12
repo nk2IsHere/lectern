@@ -14,7 +14,9 @@ import '../theme/ui_focus.dart';
 import '../theme/ui_scroll.dart';
 import '../theme/ui_sounds.dart';
 import '../theme/ui_theme.dart';
+import '../widgets/legend_popup.dart' show UiPopup, UiPopupButton;
 import 'settings_bars.dart';
+import 'settings_changes.dart';
 import 'settings_controls.dart' show UiMetrics;
 import 'settings_data.dart';
 import 'settings_hints.dart';
@@ -100,6 +102,9 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
   String? _focus;
   String? _open;
 
+  /// The popup that asks before the page goes back with changes shows.
+  bool _asking = false;
+
   /// The value that the open dropdown focuses, which the panel's example
   /// shows.
   int? _peek;
@@ -172,6 +177,7 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     if (!widget.page.external &&
         widget.page.tab == _lastTab &&
         _focus != null &&
+        !UiSettingsBarIds.all.contains(_focus) &&
         !(_tab?.rows.any((r) => r.id == _focus) ?? true)) {
       // The focused row went, such as a deleted save. The row now at its
       // place takes the focus.
@@ -357,8 +363,36 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
       setState(() => _open = null);
       return;
     }
+    if ((widget.page.changes?.count ?? 0) > 0) {
+      setState(() => _asking = true);
+      return;
+    }
     widget.page.onBack();
   }
+
+  /// Answers the popup that asks before the page goes back. A true [keep]
+  /// applies the changes, false restores them and null stays on the page.
+  void _answerLeave(bool? keep) {
+    final changes = widget.page.changes;
+    setState(() => _asking = false);
+    if (keep == null || changes == null) return _focusLater();
+    keep ? changes.apply() : changes.restore();
+    widget.page.onBack();
+  }
+
+  Widget _leavePopup(UiSettingsChanges c) => FocusScope(
+    autofocus: true,
+    child: UiPopup(
+      header: c.header,
+      message: c.message,
+      buttons: [
+        UiPopupButton(c.applyLabel, () => _answerLeave(true)),
+        UiPopupButton(c.restoreLabel, () => _answerLeave(false)),
+      ],
+      onBack: () => _answerLeave(null),
+      backLabel: 'Stay',
+    ),
+  );
 
   /// Scrolls row [i] into the list's room.
   void _reveal(int i, double px) {
@@ -385,17 +419,70 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     );
   }
 
+  /// The page shows the bar of Restore and Apply.
+  bool get _bar =>
+      widget.page.changes != null &&
+      _tab?.body == null &&
+      !widget.page.external;
+
+  /// Moves the focus between the list and the bar in [d]. Down from the
+  /// last row goes to Restore, Up from the bar to the last row and Left and
+  /// Right along the bar. Returns false for a move that the list makes
+  /// itself.
+  bool _barMove(TraversalDirection d) {
+    final changes = widget.page.changes;
+    if (!_bar || changes == null) return false;
+    final rows = (_tab?.rows ?? const <UiSetting>[]).where((r) => r.enabled);
+    final last = rows.lastOrNull?.id;
+    const bar = UiSettingsBarIds.all;
+    if (bar.contains(_focus)) {
+      final to = switch (d) {
+        TraversalDirection.up => last,
+        TraversalDirection.left => bar.first,
+        TraversalDirection.right => bar.last,
+        TraversalDirection.down => _focus,
+      };
+      if (to != null && to != _focus) _focusOn(to);
+      return true;
+    }
+    if (d != TraversalDirection.down || _focus != last || changes.count == 0) {
+      return false;
+    }
+    _focusOn(bar.first);
+    return true;
+  }
+
+  void _focusOn(String id) {
+    setState(() => _focus = id);
+    _node(id).requestFocus();
+    final i = _tab?.rows.indexWhere((r) => r.id == id) ?? -1;
+    if (i >= 0) _reveal(i, UiScale.of(context));
+  }
+
+  /// Gives the focus back to the list's last row once the bar's buttons
+  /// take no press.
+  void _barDone() {
+    if (!UiSettingsBarIds.all.contains(_focus)) return;
+    final last = _tab?.rows.where((r) => r.enabled).lastOrNull?.id;
+    if (last != null) _focusOn(last);
+  }
+
+  /// The focused row, or the panel's row of the bar's focused button.
+  UiSetting? get _focused {
+    final changes = widget.page.changes;
+    if (_bar && changes != null && UiSettingsBarIds.all.contains(_focus)) {
+      return uiSettingsBarRow(_focus!, changes);
+    }
+    return _tab?.rows
+        .where((r) => r.id == _focus && r is! UiSettingHeading)
+        .firstOrNull;
+  }
+
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
-    final page = widget.page;
-    final tab = _tab;
-    final rows = tab?.rows ?? const <UiSetting>[];
-    final focused = rows
-        .where((r) => r.id == _focus && r is! UiSettingHeading)
-        .firstOrNull;
-    const l = UiSettingsLayout.left;
-    final capture = _capture;
+    final changes = widget.page.changes;
+    final focused = _focused;
     return UiInputScope(
       onBack: _back,
       child: Focus(
@@ -404,6 +491,14 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
         onKeyEvent: _captureKey,
         child: Actions(
           actions: {
+            DirectionalFocusIntent: CallbackAction<DirectionalFocusIntent>(
+              onInvoke: (i) {
+                if (!_barMove(i.direction)) {
+                  primaryFocus?.focusInDirection(i.direction);
+                }
+                return null;
+              },
+            ),
             UiTabIntent: CallbackAction<UiTabIntent>(
               onInvoke: (i) {
                 _step(i.step);
@@ -419,191 +514,197 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
           },
           child: Stack(
             children: [
-              // A shade under the breadcrumb, the tabs and the list keeps
-              // their text readable over a bright backdrop. It fades out
-              // towards the panel.
-              if (!page.external)
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width:
-                      (UiSettingsLayout.scrollbarLeftIn(
-                            UiScale.widthOf(context),
-                          ) +
-                          _shadeTail) *
-                      px,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: UiShade.dim(
-                            const Color(0xC0000000),
-                            hold: 0.45,
-                          ),
-                          stops: UiShade.dimStops(hold: 0.45),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              // A tab without rows keeps the keys on the screen. A child that
-              // is not positioned would size the stack to itself, and the
-              // stack clips the page to that size under loose constraints.
-              if (!page.external &&
-                  tab?.body == null &&
-                  !rows.any((r) => r.enabled))
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  child: Focus(
-                    focusNode: _empty,
-                    autofocus: true,
-                    child: const SizedBox.shrink(),
-                  ),
-                ),
-              UiAt(
-                left: UiSettingsLayout.crumbLeft,
-                top: UiSettingsLayout.crumbTop,
-                child: UiBreadcrumb(
-                  page.path,
-                  external: page.external,
-                  onBack: () {
-                    UiTheme.of(context).sounds.play(UiSound.back);
-                    page.onBack();
-                  },
-                ),
-              ),
-              UiAt(
-                left: UiSettingsLayout.tabsLeft,
-                top: UiSettingsLayout.tabsTop,
-                child: UiTabBar(
-                  labels: [for (final t in page.tabs) t.label],
-                  index: page.marked,
-                  onTab: (i) {
-                    if (i == page.marked) return;
-                    UiTheme.of(context).sounds.play(UiSound.select);
-                    page.onTab(i);
-                  },
-                  onStep: _step,
-                ),
-              ),
-              // A tab's body spans the list and the panel.
-              Positioned(
-                left: l * px,
-                top: UiSettingsLayout.listTop * px,
-                width: tab?.body == null
-                    ? UiSettingsLayout.listWidthIn(UiScale.widthOf(context)) *
-                          px
-                    : (UiScale.widthOf(context) - 2 * l) * px,
-                height:
-                    (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
-                    px,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 160),
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.topLeft,
-                    children: [...previous, ?current],
-                  ),
-                  transitionBuilder: (child, a) {
-                    final current = child.key == ValueKey(tab?.id);
-                    if (page.external) {
-                      return FadeTransition(opacity: a, child: child);
-                    }
-                    final slide =
-                        Tween(
-                          begin: Offset(0.04 * _direction, 0),
-                          end: Offset.zero,
-                        ).animate(
-                          CurvedAnimation(parent: a, curve: Curves.easeOut),
-                        );
-                    // The tab going out keeps its place in the tree, which
-                    // keeps its state while it fades.
-                    return IgnorePointer(
-                      ignoring: !current,
-                      child: ExcludeFocus(
-                        excluding: !current,
-                        child: FadeTransition(
-                          opacity: a,
-                          child: SlideTransition(
-                            position: current
-                                ? slide
-                                : const AlwaysStoppedAnimation(Offset.zero),
-                            child: child,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                  child: KeyedSubtree(
-                    key: ValueKey(tab?.id),
-                    child: tab?.body?.call(context) ?? _list(rows, px),
-                  ),
-                ),
-              ),
-              if (tab?.body == null)
-                Positioned(
-                  left:
-                      UiSettingsLayout.scrollbarLeftIn(
-                        UiScale.widthOf(context),
-                      ) *
-                      px,
-                  top: UiSettingsLayout.listTop * px,
-                  width: UiSettingsLayout.scrollbarWidth * px,
-                  height:
-                      (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
-                      px,
-                  child: UiScrollbar(_scroll, metrics: _metrics),
-                ),
-              // A page of the game's without rows, such as its controls
-              // diagram, keeps the room for its own picture. The panel keeps
-              // its right margin in a view wider than 16:9.
-              if (tab?.body == null &&
-                  page.panel &&
-                  (!page.external || rows.isNotEmpty))
-                Positioned(
-                  right: UiSpace.margin * px,
-                  top: UiSettingsLayout.listTop * px,
-                  width:
-                      UiSettingsLayout.panelWidthIn(UiScale.widthOf(context)) *
-                      px,
-                  height:
-                      (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
-                      px,
-                  child: ExcludeFocus(
-                    child: UiSettingPanel(
-                      focused,
-                      key: const ValueKey('panel'),
-                      capturing: capture != null && capture.row == focused?.id,
-                      note: _note?.row == focused?.id ? _note?.result : null,
-                      peek: _open != null && _open == focused?.id
-                          ? _peek
-                          : null,
-                    ),
-                  ),
-                ),
-              if (widget.hints)
-                UiHintLine(
-                  _acting(uiSettingsHints(focused, tabs: page.tabs.length > 1)),
-                ),
-              if (rows.where((r) => r.id == _open).firstOrNull
-                  case final UiSettingChoice c?)
-                ..._dropdown(c, px),
-              // A slot that waits takes the next mouse button, which a pad
-              // row answers by cancelling.
-              if (capture != null)
-                Positioned.fill(
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (e) => (_binding(capture.row)?.pad ?? true)
-                        ? _cancelCapture()
-                        : _bind(UiInput.mouse(e.buttons & -e.buttons)),
-                  ),
-                ),
+              ExcludeFocus(excluding: _asking, child: _body(context, px)),
+              if (_asking && changes != null) _leavePopup(changes),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _body(BuildContext context, double px) {
+    final page = widget.page;
+    final tab = _tab;
+    final rows = tab?.rows ?? const <UiSetting>[];
+    final changes = page.changes;
+    final focused = _focused;
+    const l = UiSettingsLayout.left;
+    final capture = _capture;
+    return Stack(
+      children: [
+        // A shade under the breadcrumb, the tabs and the list keeps
+        // their text readable over a bright backdrop. It fades out
+        // towards the panel.
+        if (!page.external)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width:
+                (UiSettingsLayout.scrollbarLeftIn(UiScale.widthOf(context)) +
+                    _shadeTail) *
+                px,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: UiShade.dim(const Color(0xC0000000), hold: 0.45),
+                    stops: UiShade.dimStops(hold: 0.45),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        // A tab without rows keeps the keys on the screen. A child that
+        // is not positioned would size the stack to itself, and the
+        // stack clips the page to that size under loose constraints.
+        if (!page.external && tab?.body == null && !rows.any((r) => r.enabled))
+          Positioned(
+            left: 0,
+            top: 0,
+            child: Focus(
+              focusNode: _empty,
+              autofocus: true,
+              child: const SizedBox.shrink(),
+            ),
+          ),
+        UiAt(
+          left: UiSettingsLayout.crumbLeft,
+          top: UiSettingsLayout.crumbTop,
+          child: UiBreadcrumb(
+            page.path,
+            external: page.external,
+            onBack: () {
+              UiTheme.of(context).sounds.play(UiSound.back);
+              _back();
+            },
+          ),
+        ),
+        UiAt(
+          left: UiSettingsLayout.tabsLeft,
+          top: UiSettingsLayout.tabsTop,
+          child: UiTabBar(
+            labels: [for (final t in page.tabs) t.label],
+            index: page.marked,
+            onTab: (i) {
+              if (i == page.marked) return;
+              UiTheme.of(context).sounds.play(UiSound.select);
+              page.onTab(i);
+            },
+            onStep: _step,
+          ),
+        ),
+        // A tab's body spans the list and the panel.
+        Positioned(
+          left: l * px,
+          top: UiSettingsLayout.listTop * px,
+          width: tab?.body == null
+              ? UiSettingsLayout.listWidthIn(UiScale.widthOf(context)) * px
+              : (UiScale.widthOf(context) - 2 * l) * px,
+          height: (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 160),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topLeft,
+              children: [...previous, ?current],
+            ),
+            transitionBuilder: (child, a) {
+              final current = child.key == ValueKey(tab?.id);
+              if (page.external) {
+                return FadeTransition(opacity: a, child: child);
+              }
+              final slide = Tween(
+                begin: Offset(0.04 * _direction, 0),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(parent: a, curve: Curves.easeOut));
+              // The tab going out keeps its place in the tree, which
+              // keeps its state while it fades.
+              return IgnorePointer(
+                ignoring: !current,
+                child: ExcludeFocus(
+                  excluding: !current,
+                  child: FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: current
+                          ? slide
+                          : const AlwaysStoppedAnimation(Offset.zero),
+                      child: child,
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: KeyedSubtree(
+              key: ValueKey(tab?.id),
+              child: tab?.body?.call(context) ?? _list(rows, px),
+            ),
+          ),
+        ),
+        if (tab?.body == null)
+          Positioned(
+            left:
+                UiSettingsLayout.scrollbarLeftIn(UiScale.widthOf(context)) * px,
+            top: UiSettingsLayout.listTop * px,
+            width: UiSettingsLayout.scrollbarWidth * px,
+            height:
+                (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
+            child: UiScrollbar(_scroll, metrics: _metrics),
+          ),
+        // A page of the game's without rows, such as its controls
+        // diagram, keeps the room for its own picture. The panel keeps
+        // its right margin in a view wider than 16:9.
+        if (tab?.body == null &&
+            page.panel &&
+            (!page.external || rows.isNotEmpty))
+          Positioned(
+            right: UiSpace.margin * px,
+            top: UiSettingsLayout.listTop * px,
+            width: UiSettingsLayout.panelWidthIn(UiScale.widthOf(context)) * px,
+            height:
+                (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
+            child: ExcludeFocus(
+              child: UiSettingPanel(
+                focused,
+                key: const ValueKey('panel'),
+                capturing: capture != null && capture.row == focused?.id,
+                note: _note?.row == focused?.id ? _note?.result : null,
+                peek: _open != null && _open == focused?.id ? _peek : null,
+              ),
+            ),
+          ),
+        if (_bar && changes != null)
+          ListenableBuilder(
+            listenable: changes,
+            builder: (_, _) => UiSettingsBar(
+              changes: changes,
+              nodeOf: _node,
+              onDone: _barDone,
+              onFocus: (id) {
+                if (_focus != id) setState(() => _focus = id);
+              },
+            ),
+          ),
+        if (widget.hints && !_asking)
+          UiHintLine(
+            _acting(uiSettingsHints(focused, tabs: page.tabs.length > 1)),
+          ),
+        if (rows.where((r) => r.id == _open).firstOrNull
+            case final UiSettingChoice c?)
+          ..._dropdown(c, px),
+        // A slot that waits takes the next mouse button, which a pad
+        // row answers by cancelling.
+        if (capture != null)
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) => (_binding(capture.row)?.pad ?? true)
+                  ? _cancelCapture()
+                  : _bind(UiInput.mouse(e.buttons & -e.buttons)),
+            ),
+          ),
+      ],
     );
   }
 

@@ -1,10 +1,11 @@
 // The settings screen as plain data: the breadcrumb, the tabs, each tab's
 // rows and the text and example of the panel beside them. The main menu
-// fills it from the seasons' prefs and the player's options, the pause
-// menu's mirror from the game's own settings pages.
+// and the pause menu in play fill it from the seasons' prefs and the
+// player's options.
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
+import 'settings_changes.dart' show UiSettingsChanges;
 import 'settings_hints.dart' show UiActingInputs;
 
 /// One row of a settings tab with its [label], the [description] that the
@@ -39,6 +40,7 @@ final class UiSettingCheck extends UiSetting {
     super.label, {
     required this.value,
     required this.onChanged,
+    this.defaultValue,
     super.description,
     super.disabled,
     super.example,
@@ -46,6 +48,10 @@ final class UiSettingCheck extends UiSetting {
 
   final bool value;
   final ValueChanged<bool> onChanged;
+
+  /// The value that Reset to Defaults sets, or null for a row that it
+  /// leaves.
+  final bool? defaultValue;
 }
 
 /// A setting of a few [values], drawn as segments up to [segmentsUpTo]
@@ -63,9 +69,14 @@ final class UiSettingChoice extends UiSetting {
     this.valueExample,
     this.valueDisabled,
     this.alwaysDropdown = false,
+    this.defaultIndex,
   });
 
   static const segmentsUpTo = 3;
+
+  /// The index that Reset to Defaults sets, or null for a row that it
+  /// leaves.
+  final int? defaultIndex;
 
   /// Draws the values as a dropdown whatever their number and length.
   final bool alwaysDropdown;
@@ -106,6 +117,7 @@ final class UiSettingSlider extends UiSetting {
     required this.onChanged,
     this.step = 0.1,
     this.text,
+    this.defaultValue,
     super.description,
     super.disabled,
     super.example,
@@ -113,6 +125,10 @@ final class UiSettingSlider extends UiSetting {
 
   final double value;
   final double step;
+
+  /// The value that Reset to Defaults sets, or null for a row that it
+  /// leaves.
+  final double? defaultValue;
   final String? text;
   final ValueChanged<double> onChanged;
 }
@@ -339,6 +355,7 @@ class UiSettingsPage {
     this.own = const {},
     this.onOwnFocus,
     this.panel = true,
+    this.changes,
     int? marked,
   }) : marked = marked ?? tab;
 
@@ -363,6 +380,11 @@ class UiSettingsPage {
   /// Shows the panel of the focused row. A game's page whose own picture
   /// takes the panel's room, such as the controls diagram, has none.
   final bool panel;
+
+  /// The changes since the page opened or since the last Apply. The page
+  /// shows Restore and Apply in a bar at the bottom left and asks before it
+  /// goes back with changes. Null shows no bar.
+  final UiSettingsChanges? changes;
 
   UiSettingsTab? get shown => tab >= 0 && tab < tabs.length ? tabs[tab] : home;
 }

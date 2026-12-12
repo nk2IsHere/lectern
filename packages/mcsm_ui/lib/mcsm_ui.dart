@@ -20,6 +20,7 @@ export 'src/menu/side_menu.dart';
 export 'src/menu/strip_arrow.dart';
 export 'src/settings/settings_bars.dart';
 export 'src/settings/settings_binding.dart';
+export 'src/settings/settings_changes.dart';
 export 'src/settings/settings_controls.dart';
 export 'src/settings/settings_data.dart';
 export 'src/settings/settings_extensions.dart';
