@@ -9,12 +9,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: 5e8bc1e452cb53cfedd7a719b0ccd2be9ebc7124
+      ref: 7cf4436957398ed3f6d6d23e7afd99eec8d3828e
   prismarine_math:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: 5e8bc1e452cb53cfedd7a719b0ccd2be9ebc7124
+      ref: 7cf4436957398ed3f6d6d23e7afd99eec8d3828e
   mcsm_flow:
     path: ../mcsm_flow
   scene: 0.4.1
