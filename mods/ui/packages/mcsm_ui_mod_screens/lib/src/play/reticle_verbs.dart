@@ -209,8 +209,10 @@ final class _ReticleBuilt {
     return true;
   }
 
-  bool _changed(UiScreen s, String item) =>
-      (s.items[item]?.version ?? 0) > version;
+  bool _changed(UiScreen s, String item) {
+    final i = s.items[item];
+    return i != null && i.version > version;
+  }
 
   void keep(UiScreenContext c, Widget w) {
     widget = w;

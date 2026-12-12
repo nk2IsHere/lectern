@@ -173,8 +173,9 @@ final class _MirrorBuilt {
   final changed = UiTick();
 
   /// True when [widget] draws [c]'s screen of [shape] as a build would.
-  bool holds(UiScreenContext c, SceneScreen spec, int? shape) =>
+  bool holds(UiScreenContext c, SceneScreen spec, int shape) =>
       widget != null &&
+      shape >= 0 &&
       shape == this.shape &&
       c.screen.itemsVersion <= version &&
       c.units.screen == screen &&
@@ -184,10 +185,10 @@ final class _MirrorBuilt {
       identical(c.clock, clock) &&
       _sameSpec(spec, this.spec!);
 
-  void keep(UiScreenContext c, SceneScreen spec, int? shape, Widget w) {
+  void keep(UiScreenContext c, SceneScreen spec, int shape, Widget w) {
     widget = w;
     version = c.screen.version;
-    this.shape = shape ?? 0;
+    this.shape = shape;
     screen = c.units.screen;
     season = c.season;
     linear = c.linearBlend;
@@ -211,9 +212,9 @@ final class _MirrorBuilt {
 final _built = Expando<_MirrorBuilt>('mirror build');
 
 /// Returns a hash of the items that the build of [s] draws, with their draw
-/// order, their mesh and the flag of a text. Returns null when an item with
-/// a text changed since [since], which the build lays out.
-int? _shapeOf(
+/// order, their mesh and the flag of a text, 0 or more. Returns -1 when an
+/// item with a text changed since [since], which the build lays out.
+int _shapeOf(
   UiScreen s,
   int since,
   Set<String> hide,
@@ -225,7 +226,7 @@ int? _shapeOf(
     if (key == 'scene' || v['shown'] != true) continue;
     if (skip != null && skip(key, v)) continue;
     final isText = v['font'] is String && v['text'] is String;
-    if (isText && value.version > since) return null;
+    if (isText && value.version > since) return -1;
     final mesh = v['mesh'];
     final drawn =
         mesh is String &&
