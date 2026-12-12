@@ -33,8 +33,23 @@ const _icons = {
 };
 
 /// The meshes of S1's reticle that keep S1's shape and size: the cross and
-/// the line from it to the verbs.
-const _ownMeshes = {'ui_reticle_cursordefault', 'ui_reticle_expand'};
+/// the line from it to the verbs, and the action cursor with its ring and
+/// trigger prompt, which S1's scene picks show in place of the cross.
+const _ownMeshes = {
+  'ui_reticle_cursordefault',
+  'ui_reticle_expand',
+  'ui_reticle_cursoraction',
+  'ui_reticle_expandaction',
+  'ui_reticle_actiontriggerright',
+};
+
+/// S1's action reticle in the order that the mirror binding reads its
+/// scene, drawn while shown.
+const _actionAgents = [
+  'ui_reticle_actionTriggerRight',
+  'ui_reticle_expandAction',
+  'ui_reticle_cursorAction',
+];
 
 /// The mesh of S2's verb pill and icon, the verb text's font and scale,
 /// the text's start from the icon along the pill and its middle above the
@@ -277,6 +292,9 @@ class _ReticlePainter extends CustomPainter {
       lookPainter.drawAgent(canvas, size, look);
     }
     _drawOwn(canvas, size, 'ui_reticle_cursorDefault');
+    for (var i = 0; i < _actionAgents.length; i++) {
+      _drawOwn(canvas, size, _actionAgents[i]);
+    }
   }
 
   void _drawOwn(Canvas canvas, Size size, String name) {
