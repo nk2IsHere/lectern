@@ -1541,7 +1541,7 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   bundles that the engine copies (about 85 MB) and the decoded-audio cache's 256 MB. The migration to format 7 cooks
   S1's pools of the new form ([pipeline](pipeline.md) "Formats and migrations"). On a copy of the Mac's live folder
   Town Fair's pool went from 454 MB inflated to 21 MB. The player's peak footprint from the fair's load to 712 s
-  of route ep101-A on the M2 Pro went from 3,281 and 3,268 MB to 1,962 and 2,032 MB in two rounds, with the same GPU
+  of route ep101-A on the M2 Pro went from 2,876 and 2,921 MB to 1,897 and 1,905 MB in two rounds, with the same GPU
   memory after the load (`data/evidence/recook/`).
 - The frame's allocation after the cuts of 0.4.6 ([Allocation](#allocation)). S1's particles make one draw per
   emitter and frame, 34 a frame at the fair and 6 at the treehouse, since their inline vertices and their count change.
