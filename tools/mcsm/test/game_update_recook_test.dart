@@ -71,7 +71,7 @@ void main() {
   /// Without it the files stay as they are.
   Future<int> cook(List<String> args) async {
     cooks.add(args);
-    if (args case ['cook', final String dir, ...] when !fixed) return 0;
+    if (args case ['cook', _, ...] when !fixed) return 0;
     if (args case ['cook', final String dir, ...]) {
       final name = baseNameOf(dir);
       Directory('$dir/cooked/adv_fair').createSync(recursive: true);
