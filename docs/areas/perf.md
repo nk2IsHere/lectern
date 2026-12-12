@@ -551,6 +551,16 @@ What a scene had goes with it, on every isolate, as the exe lets a closed scene'
   opens Enlighten solvers too, and dispose them on their worker isolates. Last, a worker isolate gives the free pages of
   the C heap back to the OS (prismarine's `returnFreeMemory`). glibc keeps the pages that the arenas of the session's
   threads freed until that call.
+- The C heap: on Linux the runner limits glibc to four arenas at its start (`MALLOC_ARENA_MAX` or `GLIBC_TUNABLES` set
+  the limit instead). glibc made an arena for each thread that met a busy one, up to eight a core, and each arena kept
+  the pages that its allocations freed. Each release after a scene's close gives the free pages back on a worker
+  isolate (`returnFreeMemory`), as the close of a session does.
+- An S1 pulled pool goes to the GPU without the vertices that no batch reads (prismarine's `compactPoolParts`). Each
+  primitive of an S1 GLB has every vertex of its mesh, and Town Fair's pool held 6.27 million vertices of which
+  265,000 are read. The cook writes only the read range of an unskinned primitive ([pipeline](pipeline.md)).
+- An Enlighten solver reads its scene's probe mesh at the first probe lookup ([s2](s2.md)). The archives keep their
+  own table of entries and not the zip crate's central directory, and a read of a part of a zstd entry decodes with a
+  context that goes after the read (prismarine's `docs/areas/archive.md`).
 - A pulled draw takes a mesh cooked into several scenes from its own scene's cooked data (the scene being made ready,
   else the one shown; `Pulled.batch`).
 - A moving shadowed light reuses one set of buffers: Enlighten's duster passes are keyed by system, scene and light,
@@ -925,6 +935,29 @@ M2 Pro.
 
 ### Memory
 
+- The steady memory's cuts of 2026-12-12 (`$MCSM_DATA/evidence/mem46`, `scripts/` and `scripts/ws/`), main against the
+  branch with every cut, release builds with `--diagnostics=off`, at the snapshots of the measurement's windows. On the
+  M2 Pro (a 1280 × 720 point window, loads 3 to 20): the treehouse's footprint from 1,295 to 1,068 MB and Town Fair's
+  from 3,190 to 2,412 MB, the pulled pools from 141 to 23 MB and from 713 to 64 MB. A pair under the measure lock (loads
+  4 to 10) gave Town Fair's footprint from 3,578 to 2,294 MB at the snapshot and a median from 2,663 to 2,260 MB, Ep201's
+  Beacon Town from 3,887 to 3,821 MB and a median from 3,817 to 3,745 MB. The live C heap went from 740 to 599 MB at
+  Beacon Town, from 1,100 to 787 MB at Ep204's cliffs and from 1,000 to 703 MB in Fred Town. The S2 footprints move with
+  the Dart old space at the snapshot, 1.4 to 1.8 GB, which differs by up to 155 MB between runs of one build. The frame
+  gaps of the pair did not move beyond its noise: Town Fair 8.33, 8.80 and 16.4 ms at p50, p90 and p99 against 8.33,
+  8.79 and 15.5, Beacon Town 8.35, 12.3 and 20.7 against 8.36, 12.7 and 21.2. On the workstation's RTX 4060 Ti at 3840 × 2160 under a headless GNOME Shell: the pulled pools as on
+  the Mac. At Beacon Town the resident memory went from 3,470 to 2,762 MB at the snapshot and its median from 3,303 to
+  2,678 MB, glibc's arenas from 83 to 4 and from 1,364 to 702 MB with 148 MB free against 681, and the frame gaps did
+  not move beyond the load's noise (11.2, 18.7 and 33.7 ms at p50, p90 and p99 against 11.4, 19.7 and 30.8). At Town
+  Fair the anonymous memory's median went from 1,777 to 1,605 MB. Engine patch 0048 took the treehouse's Vulkan memory
+  from 1,445 to 1,364 MB. The F7 review's ring (about 330 MB of render targets)
+  exists only with diagnostics. The measurement before took it for targets.
+- The GPU memory outside Flutter GPU's tally on the RTX (a measuring Vulkan layer, `scripts/ws/memtally`): at the
+  treehouse the process's Vulkan allocations held 1,445 MB, of which the tally covered 1,042 MB. The rest is the
+  embedder's backing stores (145 MB, 113 MB of them at the sizes before the view's resize, which patch 0048 frees),
+  Impeller's host buffers (about 90 MB) and, at Ep201, the 4x MSAA colour and depth-stencil of the root layer (255 MB
+  at 3840 × 2160, as NVIDIA's driver has no lazily allocated memory). nvidia-smi gave about 650 MB more than the Vulkan allocations
+  at 3840 × 2160 and 150 MB more at 1600 × 900: the driver's own memory, the swapchain's images and GTK's GL context.
+  The process made 93 Vulkan pipelines at the treehouse and 259 at Ep201.
 - A session that the main menu starts with Enable Developer Options off keeps no record for diagnosis ([player](player.md)
   "Recordings and replays"). One pair of release builds on the Mac (2026-12-08, 90 s from the shipped debug menu's start
   at a 1280 × 720 point window, `$MCSM_DATA/evidence/devoff`), before against after: Ep201's Rival Town at loads 3.7 and
