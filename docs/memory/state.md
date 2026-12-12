@@ -12,7 +12,8 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - The whole game plays: S1's eight episodes and S2's five, each from a new game to the main menu, each compared with its exe scene by scene ([episodes](../areas/episodes.md), [s2](../areas/s2.md)). The game's UI is Flutter in S2's look through `mods/ui/`; HDR output is `mods/hdr/`.
 - Production grade is reached. The player is Lectern, with a setup in the player, release bundles for macOS, Windows and Linux, an updater, and game folder migrations ([goals](goals.md)). Every release since 0.2.0 is built by `release.yml` for macOS, Linux and Windows on x64 and arm64; 0.2.0 and newer find the next release themselves.
-- The latest release is **0.4.4** (tag acad70bf7, published 2026-12-11, game folder format 6, engine prismarine10): kept draws (prismarine's retained rendering: the engine sends again the draws of a pass that did not change, from its records on Metal and Vulkan), texture tables for S1's pulled buckets (the Town Fair in about 120 buckets instead of 880), dense ids in the sim (agents, slots, property keys with per-key marks, scenes and clips by index).
+- The latest release is **0.4.5** (tag de959ebd0, published 2026-12-12, game folder format 6, engine prismarine13): memory flat across menu and episode cycles (sessions free their Enlighten solvers, poses and plan blocks; free pages given back; Vulkan command pools trimmed), S2's local lights' shadow maps on the pulled path, passes no longer sent whole after a scene switch, kept draws that replay only current bindings (a stale pose for skinned characters, visible since 0.4.4), Vulkan conformance (compute layouts, storage formats, five synchronization hazards, optional features with a fallback and a refusal), snapshots that round-trip byte for byte, the migrations' parallel runs.
+- 0.4.4 (2026-12-11, prismarine10): kept draws, texture tables for S1's pulled buckets, dense ids in the sim.
 - 0.4.3 (2026-12-10): prismarine9, static data in GPU-only memory. 0.4.2: prismarine8, Linux at the monitor's rate. 0.4.0 (2026-12-09, format 6): game content from data, variant layers.
 
 ## Live data
@@ -26,18 +27,15 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-The owner's order (2026-12-11); Lectern 0.4.5 ships only when the whole list is done.
-
-- S2's local lights' shadow maps onto the pulled path, with pulled passes that keep their prepare while other draws are new ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)).
-- prismarine11 and main on the owner's Windows tablet (Intel UHD 620): first-instance draws, the storage image formats, draw records, kept draws. AMD has no machine yet; only the Mac and the RTX 4060 Ti on Linux are checked.
+- What makes up the player's steady memory (2.7 to 4 GB) and the allocation of a frame now: a measurement on the Mac and the RTX, after the owner found the steady memory too high (2026-12-12).
+- The owner tries 0.4.5 on Windows.
 
 ## Next (in order)
 
+- Cut the steady memory and the frame's allocation by the measurement's ranking.
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
-- The process memory that still grows about 0.4 GB per menu and episode cycle outside the Dart heap ([perf](../areas/perf.md) open items).
-- Ep201's snapshots do not round-trip byte for byte on main (300 frames after a read still match).
-- `cookSeason` crashes on an episode folder without a manifest, which a failed `mergeEpisode` can leave ([pipeline](../areas/pipeline.md) open items).
-- Migrate the workstation's `shared/game`. The S2 translator declares a float storage image `rgba32f` whatever its view (no warnings seen).
+- A closed session's shader shards stay registered in the engine (about 5 MB a cycle on the RTX, under 1 MB on the Mac): an engine patch ([perf](../areas/perf.md) open items).
+- AMD graphics are unchecked; the migrations' parallel runs are unchecked on a real folder below format 6.
 
 ## Open for the owner
 
