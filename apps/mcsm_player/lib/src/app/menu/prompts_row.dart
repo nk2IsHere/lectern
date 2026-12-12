@@ -87,6 +87,7 @@ UiSettingChoice promptsRow(PlayerOptions o) => UiSettingChoice(
     UiPadStyle.playStation => 2,
     UiPadStyle.nintendo => 3,
   },
+  defaultIndex: 0,
   onChanged: (i) => o.onPrompts?.call(i == 0 ? null : UiPadStyle.values[i - 1]),
   description:
       'The button symbols that the game shows for a controller. Auto '

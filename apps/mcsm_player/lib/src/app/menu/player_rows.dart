@@ -24,6 +24,7 @@ UiSettingSlider mouseSensitivityRow(UiOptions o) {
     value: mouseSensitivityShare(p),
     step: mouseSensitivityStep,
     text: '$p %',
+    defaultValue: mouseSensitivityShare(100),
     onChanged: (x) {
       final v = mouseSensitivityValue(x);
       o.setPref(mouseSensitivityKey, v == '100' ? null : v);

@@ -44,7 +44,7 @@ import 'menu_service.dart';
 import 'menu_volumes.dart';
 import 'playthrough.dart' show nextFreeSlot;
 import 'save_preview_render.dart' show SavePreviewRenderer;
-import 'settings_tabs.dart' show MenuOptions, brightnessPage;
+import 'settings_tabs.dart' show MenuOptions, SettingsHost, brightnessPage;
 import 'window_mode_row.dart';
 
 part 'menu_pointer_presses.dart';
@@ -116,6 +116,30 @@ final class PlayerOptions {
   /// keeps and applies.
   final MenuLook? menuLook;
   final void Function(MenuLook)? onMenuLook;
+
+  /// These options with the render options [prefs], which [onPref] sets,
+  /// such as a running episode's own.
+  PlayerOptions withRenderPrefs(
+    Map<String, String> prefs,
+    void Function(String key, String? value) onPref,
+  ) => PlayerOptions(
+    inputDevice: inputDevice,
+    pads: pads,
+    padInUse: padInUse,
+    renderPrefs: prefs,
+    onInputDevice: onInputDevice,
+    prompts: prompts,
+    onPrompts: onPrompts,
+    onRenderPref: onPref,
+    bindings: bindings,
+    onBindings: onBindings,
+    audio: audio,
+    audioDevices: audioDevices,
+    audioOpened: audioOpened,
+    onAudio: onAudio,
+    menuLook: menuLook,
+    onMenuLook: onMenuLook,
+  );
 }
 
 class GameMenu extends StatefulWidget {
@@ -187,8 +211,21 @@ class GameMenu extends StatefulWidget {
   State<GameMenu> createState() => GameMenuState();
 }
 
-class GameMenuState extends State<GameMenu> {
+class GameMenuState extends State<GameMenu> implements SettingsHost {
+  @override
+  PlayerOptions get options => widget.options;
+
+  @override
+  Map<int, List<CatalogEntry>> get catalog => widget.catalog;
+
+  @override
+  Set<int> get earlySeasons => setup.earlySeasons;
+
+  @override
+  final settingsChanges = UiSettingsChanges();
+
   /// The still picture of the main page in the menu's look.
+  @override
   String get stillArt => menuStillArt(
     menuLookOf(
       widget.catalog,
@@ -505,16 +542,19 @@ class GameMenuState extends State<GameMenu> {
 
   /// The text of [node] in the seasons' own texts (S2's first), else
   /// [fallback].
+  @override
   String text(String node, String fallback) =>
       seasons[2]?.texts[node] ?? seasons[1]?.texts[node] ?? fallback;
 
   /// The pref [key], from the seasons' stores (S2's first) unless changed
   /// here.
+  @override
   Object? pref(String key) =>
       _pending[key] ?? seasons[2]?.prefs[key] ?? seasons[1]?.prefs[key];
 
   /// Sets the game's pref [key] in every season's store, as its Options
   /// menu sets it. The writes wait for the changes to stop for a moment.
+  @override
   void setPref(String key, Object value) {
     setState(() => _pending[key] = value);
     _write?.cancel();
@@ -533,6 +573,7 @@ class GameMenuState extends State<GameMenu> {
     }
   }
 
+  @override
   void open(String page) => setState(() {
     pages.add(page);
   });
@@ -579,6 +620,7 @@ class GameMenuState extends State<GameMenu> {
     open(setupMenuPage);
   }
 
+  @override
   void back() {
     if (popup != null) {
       setState(() => popup = null);

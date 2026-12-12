@@ -36,6 +36,7 @@ UiSettingChoice uiMsaaRow(UiOptions o, {int? deviceCounts}) {
     'Interface Anti-Aliasing',
     values: [for (final c in uiMsaaCounts) uiMsaaLabel(c)],
     index: uiMsaaCounts.indexOf(n),
+    defaultIndex: uiMsaaCounts.indexOf(uiMsaaDefault),
     onChanged: (i) {
       final c = uiMsaaCounts[i];
       o.setPref(uiMsaaKey, c == uiMsaaDefault ? null : '$c');

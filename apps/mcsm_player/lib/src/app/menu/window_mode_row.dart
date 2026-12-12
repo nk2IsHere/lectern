@@ -19,6 +19,7 @@ UiSettingChoice windowModeRow(WindowModes modes) => UiSettingChoice(
   'Window Mode',
   values: [for (final m in WindowMode.values) m.label],
   index: WindowMode.values.indexOf(modes.mode),
+  defaultIndex: WindowMode.values.indexOf(WindowMode.windowed),
   onChanged: (i) => unawaited(modes.set(WindowMode.values[i])),
   description: windowModeDescription(),
   disabled: modes.active

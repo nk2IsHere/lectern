@@ -3,7 +3,7 @@
 // Menu_Controls, Menu_AudioDisplay (S1's Menu_AV), Menu_Gameplay,
 // Menu_Graphics] with the player's own options, the input device and the
 // graphics options. The game's prefs are written as its Options menus
-// write them (GameMenuState.setPref).
+// write them (SettingsHost.setPref).
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_game/mcsm_game.dart' show keepVerbGapsPref;
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -11,12 +11,15 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import '../brightness.dart';
 import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
+import '../launch/graphics_options.dart' show graphicsOptions;
+import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/bindings.dart';
 import '../platform/ui_msaa.dart';
 import '../platform/window_mode.dart' show WindowModes;
 import '../setup/game_tab.dart';
 import '../update/updater.dart' show updateCheckKey, updateCheckOn;
 import 'audio_rows.dart';
+import 'game_catalog.dart' show CatalogEntry;
 import 'game_menu.dart';
 import 'menu_look.dart';
 import 'menu_volumes.dart';
@@ -53,18 +56,78 @@ const settingsTabIds = [
   'game',
 ];
 
+/// What the tabs of Settings read and set, in the main menu and in play.
+abstract interface class SettingsHost {
+  /// The text of the game's [node], else [fallback].
+  String text(String node, String fallback);
+
+  /// The game's pref [key].
+  Object? pref(String key);
+
+  /// Sets the game's pref [key] as its Options menu sets it.
+  void setPref(String key, Object value);
+
+  /// The player's own options.
+  PlayerOptions get options;
+
+  /// The game folder's episodes by season, for the main menu's look.
+  Map<int, List<CatalogEntry>> get catalog;
+
+  /// The seasons whose main menu shows from their menu's files.
+  Set<int> get earlySeasons;
+
+  /// The still picture of the main page, for the brightness's example.
+  String get stillArt;
+
+  /// The changes since Settings opened or since the last Apply.
+  UiSettingsChanges get settingsChanges;
+
+  void open(String page);
+  void back();
+}
+
+/// The tabs that Settings shows in the main menu and in play, in their
+/// order, each with Reset to Defaults and its changes kept for Restore.
+List<UiSettingsTab> settingsTabs(SettingsHost m) {
+  final c = m.settingsChanges
+    ..header = m.text('popup_settingsconfirm_header', 'Apply Changes')
+    ..applyLabel = m.text('label_apply', 'Apply')
+    ..restoreLabel = m.text('label_restore', 'Restore');
+  final b = m.options.bindings;
+  return [
+    c.track(
+      _controls(m),
+      kept: [
+        UiKeptValue(
+          'bindings',
+          'Key Bindings',
+          owns: (id) =>
+              id == 'resetBindings' ||
+              id.startsWith('key:') ||
+              id.startsWith('pad:') ||
+              id.startsWith('dev:'),
+          capture: () => InputBindings.fromJson(b.toJson()),
+          put: (v) => m.options.onBindings(v as InputBindings),
+          reset: () => m.options.onBindings(InputBindings.defaults()),
+        ),
+      ],
+    ),
+    c.track(_audio(m)),
+    c.track(_display(m)),
+    c.track(_graphics(m)),
+    c.track(_gameplay(m)),
+  ];
+}
+
 /// The settings screen of [m] with the tab [m.settingsTab] shown.
 UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
   path: [
     m.text('label_mainmenu', 'Main Menu'),
     m.text('label_settings', 'Settings'),
   ],
+  changes: m.settingsChanges,
   tabs: [
-    _controls(m),
-    _audio(m),
-    _display(m),
-    _graphics(m),
-    _gameplay(m),
+    ...settingsTabs(m),
     gameTab(
       m.widget.catalog,
       open: m.openSetup,
@@ -84,11 +147,11 @@ UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
 
 double _num(Object? v, double fallback) => v is num ? v.toDouble() : fallback;
 
-bool _flag(GameMenuState m, String key, bool fallback) =>
+bool _flag(SettingsHost m, String key, bool fallback) =>
     m.pref(key) is bool ? m.pref(key)! as bool : fallback;
 
 UiSettingCheck _check(
-  GameMenuState m,
+  SettingsHost m,
   String id,
   String label,
   String key,
@@ -98,13 +161,16 @@ UiSettingCheck _check(
   id,
   label,
   value: _flag(m, key, fallback),
+  defaultValue: fallback,
   onChanged: (v) => m.setPref(key, v),
   description: tooltip.isEmpty ? '' : m.text(tooltip, ''),
 );
 
-UiSettingsTab _controls(GameMenuState m) {
-  final inputs = m.inputs;
-  final index = inputs.indexWhere((e) => e.$1 == m.input);
+UiSettingsTab _controls(SettingsHost m) {
+  final o = m.options;
+  final inputs = inputChoices(o.inputDevice, o.pads);
+  final input = selectedInput(o.inputDevice, o.pads);
+  final index = inputs.indexWhere((e) => e.$1 == input);
   return UiSettingsTab('controls', m.text('label_controls', 'Controls'), [
     UiSettingChoice(
       'input',
@@ -114,13 +180,19 @@ UiSettingsTab _controls(GameMenuState m) {
           device.kind == InputKind.auto ? 'Auto' : label,
       ],
       index: index < 0 ? 0 : index,
-      onChanged: (i) => m.widget.options.onInputDevice(inputs[i].$1),
+      defaultIndex: switch (inputs.indexWhere(
+        (e) => e.$1.kind == InputKind.auto,
+      )) {
+        final i when i >= 0 => i,
+        _ => null,
+      },
+      onChanged: (i) => o.onInputDevice(inputs[i].$1),
       description:
           'The device that you play with. The game shows its button '
           'prompts for it. Auto uses a controller while one is connected '
           'and the keyboard and mouse otherwise.',
     ),
-    promptsRow(m.widget.options),
+    promptsRow(o),
     mouseSensitivityRow(MenuOptions(m)),
     // The controls diagram of S2's Controls page [SRC Menu_Controls.lua].
     UiSettingButton(
@@ -136,19 +208,19 @@ UiSettingsTab _controls(GameMenuState m) {
 
 /// The rows of the game's volume prefs of [m], as Settings, Audio and the
 /// Game Setup's Conversion tab show them.
-List<UiSetting> menuVolumeRows(GameMenuState m) => volumeRows(
+List<UiSetting> menuVolumeRows(SettingsHost m) => volumeRows(
   value: (v) => _num(m.pref(v.pref), 1),
   onChanged: (v, x) => m.setPref(v.pref, x),
   text: m.text,
 );
 
-UiSettingsTab _audio(GameMenuState m) => UiSettingsTab('audio', 'Audio', [
+UiSettingsTab _audio(SettingsHost m) => UiSettingsTab('audio', 'Audio', [
   ...menuVolumeRows(m),
-  if (m.widget.options.onAudio case final on?)
+  if (m.options.onAudio case final on?)
     ...audioOutputRows(
-      choice: m.widget.options.audio,
-      devices: m.widget.options.audioDevices,
-      opened: m.widget.options.audioOpened,
+      choice: m.options.audio,
+      devices: m.options.audioDevices,
+      opened: m.options.audioOpened,
       onChanged: on,
     ),
 ]);
@@ -157,7 +229,7 @@ UiSettingsTab _audio(GameMenuState m) => UiSettingsTab('audio', 'Audio', [
 /// 1}, small, medium, large].
 const _sizes = [0.0, 0.5, 1.0];
 
-UiSettingsTab _display(GameMenuState m) {
+UiSettingsTab _display(SettingsHost m) {
   final size = _num(m.pref('Subtitle Size'), 0);
   var sizeIndex = 0;
   for (var i = 1; i < _sizes.length; i++) {
@@ -184,6 +256,8 @@ UiSettingsTab _display(GameMenuState m) {
         m.text('label_large', 'Large'),
       ],
       index: sizeIndex,
+      // The game's default size is 0 [LOCAL S1 and S2 Assets.lua].
+      defaultIndex: 0,
       onChanged: (i) => m.setPref('Subtitle Size', _sizes[i]),
       description: m.text('tooltip_subtitleSize', ''),
       disabled: on ? null : 'Turn on Subtitles to change their size.',
@@ -192,16 +266,16 @@ UiSettingsTab _display(GameMenuState m) {
     windowModeRow(WindowModes.shared),
     ...brightnessRows(m),
     menuLookRow(
-      m.widget.catalog,
-      m.widget.options.menuLook ?? MenuLook.kit,
-      (l) => m.widget.options.onMenuLook?.call(l),
-      early: m.setup.earlySeasons,
+      m.catalog,
+      m.options.menuLook ?? MenuLook.kit,
+      (l) => m.options.onMenuLook?.call(l),
+      early: m.earlySeasons,
     ),
     ...UiSettingsExtensions.rowsOf('display', MenuOptions(m)),
   ]);
 }
 
-UiSettingsTab _gameplay(GameMenuState m) =>
+UiSettingsTab _gameplay(SettingsHost m) =>
     UiSettingsTab('gameplay', m.text('label_gameplay', 'Gameplay'), [
       _check(
         m,
@@ -219,6 +293,8 @@ UiSettingsTab _gameplay(GameMenuState m) =>
           m.text('label_minimal', 'Minimal'),
         ],
         index: m.pref('Enable Reticle Hint Dots') == false ? 1 : 0,
+        // Standard, the dots on [LOCAL S1 and S2 Assets.lua].
+        defaultIndex: 0,
         onChanged: (i) => m.setPref('Enable Reticle Hint Dots', i == 0),
         description: m.text('tooltip_displayStyle', ''),
       ),
@@ -230,6 +306,7 @@ UiSettingsTab _gameplay(GameMenuState m) =>
           final bool b => b,
           _ => false,
         },
+        defaultValue: false,
         onChanged: (v) => m.setPref(keepVerbGapsPref, v ? 1 : 0),
         description:
             'Some objects show several actions in a column, such as Swan Dive '
@@ -241,9 +318,8 @@ UiSettingsTab _gameplay(GameMenuState m) =>
       UiSettingCheck(
         'developer',
         'Enable Developer Options',
-        value: developerOptionsOn(m.widget.options.renderPrefs),
-        onChanged: (v) =>
-            m.widget.options.onRenderPref(developerKey, v ? '1' : null),
+        value: developerOptionsOn(m.options.renderPrefs),
+        onChanged: (v) => m.options.onRenderPref(developerKey, v ? '1' : null),
         description:
             'Adds tools for testing the game: a Developer page in the pause '
             'menu, a Debug tab in each episode\'s More Options and debug keys '
@@ -278,12 +354,12 @@ const _ownDescriptions = {
       'small steps along the edges on large screens. The default is Smooth.',
 };
 
-UiSettingsTab _graphics(GameMenuState m) {
-  final o = m.widget.options;
+UiSettingsTab _graphics(SettingsHost m) {
+  final o = m.options;
   // The game's label of its Graphics page is Advanced Display, which reads
   // as a part of Display beside it.
   return UiSettingsTab('graphics', 'Graphics', [
-    for (final g in m.graphics) ...[
+    for (final g in graphicsOptions) ...[
       UiSettingChoice(
         g.key,
         m.text(_graphicsTexts[g.key]?.$1 ?? '', g.label),
@@ -293,6 +369,10 @@ UiSettingsTab _graphics(GameMenuState m) {
         )) {
           final i when i >= 0 => i,
           _ => 0,
+        },
+        defaultIndex: switch (g.choices.indexWhere((c) => c.$1 == null)) {
+          final i when i >= 0 => i,
+          _ => null,
         },
         onChanged: (i) => o.onRenderPref(g.key, g.choices[i].$1?.toString()),
         description: switch (_graphicsTexts[g.key]) {
@@ -365,8 +445,8 @@ class _SubtitleExample extends StatelessWidget {
 
 /// The player's brightness and its calibration, for both seasons: S2's own
 /// Adjust Brightness is locked on a PC and S1 has none there.
-List<UiSetting> brightnessRows(GameMenuState m) {
-  final o = m.widget.options;
+List<UiSetting> brightnessRows(SettingsHost m) {
+  final o = m.options;
   final v = brightnessOf(o.renderPrefs);
   const what =
       'The brightness of the game\'s picture. Menus and text keep their '
@@ -380,7 +460,11 @@ List<UiSetting> brightnessRows(GameMenuState m) {
       value: v,
       step: 0.05,
       text: brightnessValue(v),
-      onChanged: (x) => o.onRenderPref(brightnessKey, brightnessValue(x)),
+      defaultValue: 0.5,
+      onChanged: (x) => o.onRenderPref(
+        brightnessKey,
+        brightnessValue(x) == '100' ? null : brightnessValue(x),
+      ),
       description: what,
       example: example,
     ),
@@ -405,14 +489,14 @@ const brightnessPage = 'settings:brightness';
 class MenuOptions implements UiOptions {
   MenuOptions(this._m);
 
-  final GameMenuState _m;
+  final SettingsHost _m;
 
   @override
-  Map<String, String> get prefs => _m.widget.options.renderPrefs;
+  Map<String, String> get prefs => _m.options.renderPrefs;
 
   @override
   void setPref(String key, String? value) =>
-      _m.widget.options.onRenderPref(key, value);
+      _m.options.onRenderPref(key, value);
 
   @override
   void open(String page) => _m.open(page);
@@ -426,8 +510,8 @@ class MenuOptions implements UiOptions {
 /// the game's pad buttons with the physical button bound to it and, with
 /// the developer options on, each developer tool with its two keys. The
 /// panel's example is the overview of the focused row's group.
-List<UiSetting> bindingRows(GameMenuState m) {
-  final o = m.widget.options;
+List<UiSetting> bindingRows(SettingsHost m) {
+  final o = m.options;
   final b = o.bindings;
   final developer = developerOptionsOn(o.renderPrefs);
   UiBindResult answer(UiBindResult r) {

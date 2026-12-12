@@ -188,6 +188,8 @@ List<UiSetting> volumeRows({
         id,
         t(label, name),
         value: value(v),
+        // The game's own defaults [LOCAL S1 and S2 _project.lua].
+        defaultValue: 1,
         onChanged: (x) => onChanged(v, x),
         description: t(tooltip, about),
       ),

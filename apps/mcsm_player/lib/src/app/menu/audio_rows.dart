@@ -83,6 +83,7 @@ List<UiSetting> audioOutputRows({
     'Output Device',
     values: values,
     index: !own ? 0 : (missing ? values.length - 1 : at + 1),
+    defaultIndex: 0,
     onChanged: (i) {
       if (i == 0) return onChanged(choice.withDefault());
       if (i <= devices.length) onChanged(choice.withDevice(devices[i - 1]));
@@ -112,6 +113,7 @@ List<UiSetting> audioOutputRows({
       for (final c in layouts) layoutName(c),
     ],
     index: fi < 0 ? 0 : fi,
+    defaultIndex: 0,
     onChanged: (i) => onChanged(choice.withChannels(formats[i])),
     description: format == null
         ? _formatText
@@ -128,6 +130,7 @@ List<UiSetting> audioOutputRows({
         'output_upmix',
         'Upmix',
         value: choice.upmix,
+        defaultValue: false,
         onChanged: (v) => onChanged(choice.withUpmix(v)),
         description: _upmixText,
       ),
