@@ -26,17 +26,17 @@ void main() {
     '$game/$rel',
   )..parent.createSync(recursive: true)).writeAsStringSync(text);
 
-  void episode(String name, Map<String, String> files) {
+  void episode(String name, Map<String, String> files, {String season = 's1'}) {
     write(
       '$name/metadata.yml',
       metadataText(
-        '$name: an episode of s1.',
-        dependencies: const ['s1'],
+        '$name: an episode of $season.',
+        dependencies: [season],
         provenance: const [(at: 'abc12345', step: 'made')],
         format: 5,
       ),
     );
-    write('$name/manifest.json', '{"slice": "$name", "season": "s1"}');
+    write('$name/manifest.json', '{"slice": "$name", "season": "$season"}');
     write('$name/assets.json', '[]');
     for (final k in ['agents', 'symbols', 'branches']) {
       write('$name/cooked/$k.json', '{}');
@@ -129,7 +129,10 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  Future<(int, String)> update(List<String> args) async {
+  Future<(int, String)> update(
+    List<String> args, {
+    String season = 's1',
+  }) async {
     final out = StringBuffer();
     final code =
         await (CommandRunner<int>(
@@ -140,7 +143,7 @@ void main() {
           'update',
           '--out=$game',
           '--installs=$installs',
-          '--season=s1',
+          '--season=$season',
           '--jobs=1',
           ...args,
         ]);
@@ -222,6 +225,59 @@ void main() {
     }
     expect(overlayFormat(overlayMetadata('$game/s1')), 7);
     final (again, after) = await update(['--check', '--migrations-only']);
+    expect(after, contains('game: current'));
+    expect(again, 0);
+  });
+
+  test("format 7 marks S2's split episodes, their base too, and folds "
+      'nothing', () async {
+    write('s2/metadata.yml', metadataText('s2.', format: 5));
+    write('s2/textures/season.png', 'season');
+    packOverlay('$game/s2');
+    for (final (name, jesse) in [
+      ('ep201', 'male'),
+      ('ep201_female', 'female'),
+    ]) {
+      episode(name, {
+        'textures/shared.png': 'both',
+        'textures/differs.png': jesse,
+      }, season: 's2');
+    }
+    SliceOverlays.forgetAll();
+    writeBaseRecord('$game/ep201');
+    writeBaseRecord('$game/ep201_female');
+    final (split, text) = await update(['--migrations-only'], season: 's2');
+    expect(split, 0, reason: text);
+    expect(SliceOverlays.isBase('$game/ep201'), isTrue);
+    rewriteFormats(6);
+    cooks.clear();
+    final archives = {
+      for (final f in Directory(game).listSync(recursive: true))
+        if (f is File && f.path.endsWith('.zip') && f.path.contains('/ep201'))
+          f.path: f.readAsBytesSync(),
+    };
+    final (check, plan) = await update([
+      '--check',
+      '--migrations-only',
+    ], season: 's2');
+    for (final o in ['ep201', 'ep201_male', 'ep201_female']) {
+      expect(plan, contains('$o: format 6 to 7, mark'));
+    }
+    expect(check, 1);
+    final (code, out) = await update(['--migrations-only'], season: 's2');
+    expect(code, 0, reason: out);
+    expect(out, isNot(contains('folded')));
+    expect(cooks, isEmpty);
+    for (final o in ['s2', 'ep201', 'ep201_male', 'ep201_female']) {
+      expect(overlayFormat(overlayMetadata('$game/$o')), 7, reason: o);
+    }
+    for (final MapEntry(:key, :value) in archives.entries) {
+      expect(File(key).readAsBytesSync(), value, reason: key);
+    }
+    final (again, after) = await update([
+      '--check',
+      '--migrations-only',
+    ], season: 's2');
     expect(after, contains('game: current'));
     expect(again, 0);
   });

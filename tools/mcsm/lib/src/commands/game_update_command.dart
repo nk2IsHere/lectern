@@ -479,9 +479,15 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('$n: removed');
     }
     // A run that writes a season's episodes folds their bases back into
-    // their layers first and plans again on the folded episodes.
+    // their layers first and plans again on the folded episodes. A mark
+    // rewrites each overlay's metadata.yml alone and folds nothing.
     final writes = {
-      for (final (t, _) in migrate) t.season,
+      for (final (t, plan) in migrate)
+        if (plan.remake ||
+            plan.parts.isNotEmpty ||
+            plan.rewriters.isNotEmpty ||
+            plan.cook.isNotEmpty)
+          t.season,
       for (final s in missing) s.season,
       ...unbalanced,
     };
