@@ -517,6 +517,14 @@ What a scene had goes with it, on every isolate, as the exe lets a closed scene'
   life of the app. With a callback of its own each renderer stayed with all its loads after its close: every episode
   that the main menu started and every open of the menu's live backdrop added a whole renderer, about 1.1 GB of
   Flutter GPU memory for Ep201's Beacon Town.
+- A closed session frees the native memory of its isolates, which the end of an isolate does not free. The renderer
+  closes first and waits until the build isolate has freed its plan blocks and ended. Then the sim ends its session
+  (`GameSession.dispose`), which ends the Enlighten solvers of the open scenes with their three worker threads each,
+  and frees the pose store's blocks. The renderer and the build isolate read those blocks in place and must end
+  before them. The main menu's read of a season and the setup's check of an episode tick their sessions, which
+  opens Enlighten solvers too, and dispose them on their worker isolates. Last, a worker isolate gives the free pages of
+  the C heap back to the OS (prismarine's `returnFreeMemory`). glibc keeps the pages that the arenas of the session's
+  threads freed until that call.
 - A pulled draw takes a mesh cooked into several scenes from its own scene's cooked data (the scene being made ready,
   else the one shown; `Pulled.batch`).
 - A moving shadowed light reuses one set of buffers: Enlighten's duster passes are keyed by system, scene and light,
@@ -933,11 +941,30 @@ M2 Pro.
   third. Its render targets were 284, 570, 857 and 1,139 MB. The GPU memory that nvidia-smi gives at the returns to the
   menu was 1,636, 2,668 and 3,674 MB. After, four cycles ran. Flutter GPU's memory was 1,069 to 1,147 MB in every
   episode and 1 MB in the menu before the backdrop's picture. nvidia-smi gave 1,449 to 1,558 MB. The Dart old space
-  after a collection stays at 285 to 470 MB in both. The process's anonymous memory still grows by about 0.4 GB a cycle
-  in both, from 2.6 to 4.1 GB in the fourth episode after the fix ("Open items"). In the second player after the fix,
+  after a collection stays at 285 to 470 MB in both. The process's anonymous memory still grew by about 0.4 GB a cycle
+  in both, from 2.6 to 4.1 GB in the fourth episode after the fix (the next item). In the second player after the fix,
   Ep101's Town Fair from the shipped debug menu while its own setup converted the game (the S1 menu's backdrop first, 8
   minutes of play at loads 29 to 40) holds Flutter GPU at 1,615 MB and its RSS at 3,278 to 3,604 MB. Its anonymous
   memory rose from 2.3 to 2.9 GB in the first 4 minutes and stayed at 2.82 to 2.87 GB in the last 3.
+- A closed session frees the native memory of its isolates ("Memory over an episode"). Before the fix each session
+  left the Enlighten solvers of its open scenes with three threads each, the pose store's blocks and the build
+  isolate's plan blocks, and each open of the main menu left the solvers of the seven scenes that its read of S2's
+  diagrams ticked. Release builds of f59fb51ec against the fix on 629adf0e3 (2026-12-12, `$MCSM_DATA/evidence/leak3`,
+  `scripts/` and `ws/`) ran unattended cycles with `MCSM_MENU_RUNS`: the main menu for 40 s, the shipped debug menu's
+  Ep201 Beacon Town or Ep101 Town Fair, the pause menu at 50 s of game time, then Main Menu and OK. On the M2 Pro
+  (Metal, a 1280 × 720 window, the backdrop off, 18 to 21 GB of swap in use, loads 4 to 19) `heap` and `vmmap` ran 30 s
+  after each return to the menu. Over ten cycles of Ep201 the C heap grew from 922 to 2,641 MB before and stayed at
+  670 to 690 MB after, the threads from 94 to 515 against 30 to 31 and the footprint from 4.1 to 5.8 GB against 3.6
+  to 4.1 GB. Over six cycles of Ep101 the C heap grew from 639 to 1,162 MB against 468 to 473 MB and the threads from
+  73 to 199 against 31 to 33. On the workstation's RTX 4060 Ti (Vulkan, a headless GNOME Shell at 1920 × 1080, the
+  backdrop on, loads 3 to 7) the anonymous memory of ten cycles of Ep201 grew from 3,578 to 9,286 MB before and from
+  3,226 to 3,896 MB after. glibc's `mallinfo2` at the sessions' ends gave live allocations that level off at 860 to
+  890 MB while the free memory of the arenas grew by 200 MB a cycle, which `malloc_trim` gives back. A sampling
+  profile of the rest pointed at the driver's memory for the command buffers of `Texture.overwrite`, which Impeller's
+  recycled command pools kept, about 40 MB a cycle (prismarine's engine patch 0047). Captures of D1 and of Beacon
+  Town's free walk (route `ep201-btW`, 105 to 125 s) are main's byte for byte on both machines, D1 is the reference
+  and the Khronos validation layer with its synchronization checks reported no error or hazard in three cycles on the
+  RTX.
 - The owner's Ep205 route (run 20261122-122038) replayed whole on the Mac (2026-12-02, under a memory cap of 12 GB,
   "Overlays packed into archives"): the footprint's median 4.76–4.96 GB and its peak 7.26–7.84.
 - The same route on main 3fbdf85e's fixes (mcsm11, two runs, swap in use at every start; `$MCSM_DATA/evidence/memab`):
@@ -1427,6 +1454,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   a long session's memory.
 - The check mode of kept draws finds 4 to 8 records a round of the atlas mips (`atlasMip L4 M1`, `L5 M2`) that differ
   in part 3 at Ep205's tower office (1,602 to 1,620 s) on the M2 Pro, on main as on the change. Not traced.
+- The check mode of kept draws finds about half of the records that it compares differing in part 3, the vertex
+  buffers, in a real-time replay of Ep201's Beacon Town free walk (route `ep201-btW` of `$MCSM_DATA/evidence/leak3`, 92
+  to 125 s): 59,600 of 124,101 on the M2 Pro and 62,759 of 127,162 on the RTX on main 629adf0e3, the skinned meshes
+  of Jesse, Jack, the miners and the parrot among them. The cliffs (Ep204, 802 to 820 s) give none. Not traced.
 - Kept draws with the Vulkan draw records (prismarine's `retained-2`, engine patches 0043 and 0044). Not checked:
   Impeller's unit tests of the patches (no test build on either machine), the Windows and Linux arm64 builds of the
   patches, S1's fair and the cliffs at the 90th percentile beyond two rounds on the RTX next to another agent's jobs.
@@ -1554,8 +1585,15 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   down to 16 fps) matches a renderer kept per session and per open of the menu's backdrop ("Memory"): a conversion
   beside the menu opens the backdrop again when a season's first episode arrives, the look changes or a balance ends.
   Not measured: Windows itself, sessions of hours, the backdrop opened again by a conversion's balance and look change,
-  and a run whose Enlighten duster results change every frame. The anonymous memory that still grows by about 0.4 GB a
-  cycle of menu, episode and Main Menu is not traced: the Dart heap does not hold it.
+  and a run whose Enlighten duster results change every frame.
+- The shader shards that a closed session loaded stay registered in Impeller's shader library, each with a Metal library
+  or a Vulkan shader module, and so do the pipelines made from them in Impeller's pipeline library. Each cycle of the
+  main menu and Ep201 adds 46 Metal libraries and about 16 render pipelines on the Mac, which hold less than 1 MB, and
+  about 5 MB of the driver's memory for shader modules on the RTX. An engine patch could unregister a released shard's
+  functions and drop their pipelines once the GPU has finished the session's last frame. Engine patch 0047, which
+  frees the command buffers of Impeller's recycled Vulkan command pools, is in no engine release yet. Until it is,
+  the RTX keeps about 40 MB of the driver's memory a cycle. Not measured: Windows, where a session's end calls the
+  UCRT's `_heapmin`, and S1 on the RTX.
 - Pipelines are one per shader pair and mesh (~2,700–4,200 after Ep203's first maze's release): keyed by vertex layout
   instead, far fewer would do.
 - On a 16 GB Mac in deep swap the cut and switch holds of a long session are paging, not loads: the owner's Ep205
