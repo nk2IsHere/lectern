@@ -166,7 +166,23 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   into the engine; a pulled bucket while its first draw, place and clusters hold. A draw object is drawn without a
   record in its first frame and recorded in its second, at most 64 records a frame more than the last frame sent again.
   A pass that the codec sends anew under the same name and formats, such as a light's shadow pass moved to another
-  atlas layer, keeps the records of the last frame's pass. On Vulkan a kept
+  atlas layer, keeps the records of the last frame's pass. A record is sent again only while the runner keeps the
+  inline buffers that it binds, which it lets go of after 8 runs unbound. The atlas mips of a local light's layer at
+  Ep205's tower office (`atlasMip L4 M1` to `L5 M4`) are retained for 70 to 170 runs at a time. The check mode found
+  their records with a vertex buffer that the runner had let go, 4 to 12 a run of 18 s on main
+  (`data/evidence/atlas/`). The records still held the buffer with the same bytes. A plan buffer gets a place in the
+  frame table once a recorded draw binds it and keeps it while the table's 512 places last. With a place for each plan
+  buffer at its first use, the 250 places of Ep201's Beacon Town free walk (route `ep201-btW`, 92 to 125 s) were taken
+  in the first 7 runs. The skinning output had none. The records of the skinned draws then bound the output of the
+  frame that recorded them: the check mode found about half of the compared records different. The captures with kept
+  draws showed the parrot's wings at 100 s and a character's folded arms at 120 s in the pose of an earlier frame
+  against those with kept draws off (`data/evidence/atlas/sbs/`). With both rules the check mode finds no record that
+  differs at Beacon Town, the office, Fred Town, the cliffs, the damaged town, Ep104's chasm, S1's fair, D1 and
+  windows of Ep201 and Ep203 on the M2 Pro and the RTX 4060 Ti. The captures with kept draws at Beacon Town are those
+  with kept draws off. Record ms median/90th percentile, main against the change, two rounds each on the M2 Pro:
+  the office 3.1/6.1 and 3.1/6.7 against 3.1/6.3 and 2.9/6.2, Beacon Town 3.1/12.1 and 3.3/9.9 against 2.9/13.4 and
+  2.9/13.3. Beacon Town's 90th percentile comes from its stretch of 107 to 116 s, at 14 to 16 ms in three of the
+  rounds and 10 to 11 ms in main's second. On Vulkan a kept
   draw draws from records of its own with a descriptor set each (engine patch 0044); roles bind places in three buffers
   in turn. Record ms off against on, median/90th percentile, two rounds: the M2 Pro at Fred Town 3.7/9.4 and 3.0/10.9
   to 2.9/5.8 and 3.8/5.6, at S1's fair 4.2/10.0 and 3.6/9.2 to 2.9/8.4 and 2.7/8.2, at Ep104's chasm 2.8/5.5 and
@@ -1452,12 +1468,6 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   in play beyond five pairs on the M2 Pro (0.9 to 1.8 ms higher in three, level or lower in two, level in the replay
   bench), the GPU's own time on the RTX with a working Vulkan swapchain at 3840 × 2160, Windows, the tablet's Intel GPU, S2's episodes beyond Ep202, Ep204 and Ep205 in real time and
   a long session's memory.
-- The check mode of kept draws finds 4 to 8 records a round of the atlas mips (`atlasMip L4 M1`, `L5 M2`) that differ
-  in part 3 at Ep205's tower office (1,602 to 1,620 s) on the M2 Pro, on main as on the change. Not traced.
-- The check mode of kept draws finds about half of the records that it compares differing in part 3, the vertex
-  buffers, in a real-time replay of Ep201's Beacon Town free walk (route `ep201-btW` of `$MCSM_DATA/evidence/leak3`, 92
-  to 125 s): 59,600 of 124,101 on the M2 Pro and 62,759 of 127,162 on the RTX on main 629adf0e3, the skinned meshes
-  of Jesse, Jack, the miners and the parrot among them. The cliffs (Ep204, 802 to 820 s) give none. Not traced.
 - Kept draws with the Vulkan draw records (prismarine's `retained-2`, engine patches 0043 and 0044). Not checked:
   Impeller's unit tests of the patches (no test build on either machine), the Windows and Linux arm64 builds of the
   patches, S1's fair and the cliffs at the 90th percentile beyond two rounds on the RTX next to another agent's jobs.
