@@ -65,6 +65,7 @@ class EnlightenScene {
   static EnlightenScene? open(GameFile manifest, {int threads = 2}) {
     final List<EnlightenSystemInfo> systems;
     final files = <String, Uint8List>{};
+    GameFile? mesh;
     try {
       final bytes = manifest.bytes();
       files['manifest.json'] = bytes;
@@ -81,6 +82,9 @@ class EnlightenScene {
       for (final rel in _listed(m)) {
         final f = manifest.sibling(rel);
         if (f != null) files[rel] = f.bytes();
+      }
+      if ((m['probeMesh'] as Map?)?['file'] case final String f) {
+        mesh = manifest.sibling(f);
       }
     } on Object {
       return null;
@@ -105,7 +109,7 @@ class EnlightenScene {
       n.free(p);
       return null;
     }
-    return EnlightenScene._(p, systems);
+    return EnlightenScene._(p, systems).._probeMesh = mesh;
   }
 
   /// The paths of the files [manifest] lists, as it gives them.
@@ -121,7 +125,6 @@ class EnlightenScene {
     final basis = manifest['basis'] as Map?;
     if (basis?['solve'] case final String f) yield f;
     if (basis?['probe'] case final String f) yield f;
-    if ((manifest['probeMesh'] as Map?)?['file'] case final String f) yield f;
   }
 
   static int _hex64(String h) =>
@@ -330,11 +333,33 @@ class EnlightenScene {
   /// changed. False when the scene has no probe mesh.
   bool probeLocate(EnlightenProbeLookup lookup, double x, double y, double z) {
     wait();
+    if (_probeMesh != null) _readProbeMesh();
     lookup._point
       ..[0] = x
       ..[1] = y
       ..[2] = z;
     return n.probeLocate(_p, lookup._p, lookup._pointP);
+  }
+
+  /// The scene's probe mesh file until its first lookup reads it. A scene
+  /// that the game opens and never shows does not read it.
+  GameFile? _probeMesh;
+
+  // alloc-cold: a scene's first probe lookup.
+  void _readProbeMesh() {
+    final f = _probeMesh!;
+    _probeMesh = null;
+    final Uint8List b;
+    try {
+      b = f.bytes();
+    } on Object {
+      return;
+    }
+    using((a) {
+      final d = a<ffi.Uint8>(b.isEmpty ? 1 : b.length)
+        ..asTypedList(b.length).setAll(0, b);
+      n.probeMesh(_p, d, b.length);
+    });
   }
 
   /// Probe set [i]'s SH for [lookup] from the last frame's probes (12

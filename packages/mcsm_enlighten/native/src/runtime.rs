@@ -374,6 +374,15 @@ impl Runtime {
         Self::of(SliceScene::load_with(files)?, threads)
     }
 
+    /// Opens a scene read through `files` without its probe mesh, which
+    /// [`Runtime::with`] sets later.
+    pub fn open_without_probe_mesh(
+        files: &dyn Fn(&str) -> crate::enl::Result<Vec<u8>>,
+        threads: usize,
+    ) -> crate::enl::Result<Runtime> {
+        Self::of(SliceScene::load_without_probe_mesh(files)?, threads)
+    }
+
     fn of(s: SliceScene, threads: usize) -> crate::enl::Result<Runtime> {
         let mut sc = Scene::with_threads(s.data, s.dirs, threads).with_probes(s.sh);
         sc.probe_mesh = s.probe_mesh;

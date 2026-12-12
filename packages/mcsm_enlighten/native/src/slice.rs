@@ -55,6 +55,16 @@ impl SliceScene {
     /// scene's directory. The paths are `manifest.json` and the files it
     /// lists.
     pub fn load_with(files: &dyn Fn(&str) -> Result<Vec<u8>>) -> Result<SliceScene> {
+        Self::load_parts(files, true)
+    }
+
+    /// Loads a scene from `files` as [`SliceScene::load_with`] does, without
+    /// its probe mesh, which `files` need not give.
+    pub fn load_without_probe_mesh(files: &dyn Fn(&str) -> Result<Vec<u8>>) -> Result<SliceScene> {
+        Self::load_parts(files, false)
+    }
+
+    fn load_parts(files: &dyn Fn(&str) -> Result<Vec<u8>>, mesh: bool) -> Result<SliceScene> {
         let text = files("manifest.json")?;
         let m: Value = serde_json::from_slice(&text).map_err(|e| err(e.to_string()))?;
         let sig = &m["signature"];
@@ -93,11 +103,11 @@ impl SliceScene {
         let sh = ShTable::from_bytes(&read(files, &basis["probe"], "probe basis")?)
             .ok_or_else(|| err("probe basis"))?;
         let probe_mesh = match m["probeMesh"]["file"].as_str() {
-            Some(f) => Some(
+            Some(f) if mesh => Some(
                 ProbeMesh::from_bytes(&read(files, &m["probeMesh"]["file"], "probe mesh")?)
                     .ok_or_else(|| err(format!("probe mesh {f}")))?,
             ),
-            None => None,
+            _ => None,
         };
         Ok(SliceScene {
             probe_mesh,

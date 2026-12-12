@@ -124,6 +124,15 @@ external ffi.Pointer<ffi.Float> probeOutput(
 );
 
 @ffi.Native<
+  ffi.Bool Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint8>, ffi.Size)
+>(symbol: 'mcsm_enl_probe_mesh')
+external bool probeMesh(
+  ffi.Pointer<ffi.Void> s,
+  ffi.Pointer<ffi.Uint8> data,
+  int length,
+);
+
+@ffi.Native<
   ffi.Bool Function(
     ffi.Pointer<ffi.Void>,
     ffi.Pointer<ffi.Uint8>,

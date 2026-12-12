@@ -54,7 +54,10 @@ pub unsafe extern "C" fn mcsm_enl_open_files(
             .map(|b| b.to_vec())
             .ok_or_else(|| crate::enl::EnlError(format!("{rel}: not given")))
     };
-    match Runtime::open_with(&read, threads.max(1) as usize) {
+    // The probe mesh, the largest part of a scene, is set at the scene's
+    // first probe lookup (mcsm_enl_probe_mesh): a scene opened hidden that
+    // the game does not show holds none.
+    match Runtime::open_without_probe_mesh(&read, threads.max(1) as usize) {
         Ok(r) => Box::into_raw(Box::new(r)),
         Err(_) => std::ptr::null_mut(),
     }
@@ -276,6 +279,29 @@ pub unsafe extern "C" fn mcsm_enl_probe_locate(
         Some(m) => l.update(m, [p[0], p[1], p[2]]),
         None => false,
     })
+}
+
+/// Sets the scene's probe mesh from the bytes of its `probe_mesh.bin`; false
+/// when they do not hold one.
+///
+/// # Safety
+/// `s` is a live scene; `data` points to `len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_enl_probe_mesh(
+    s: *const Runtime,
+    data: *const u8,
+    len: usize,
+) -> bool {
+    if data.is_null() {
+        return false;
+    }
+    // SAFETY: live scene and `len` readable bytes.
+    let (s, b) = unsafe { (&*s, std::slice::from_raw_parts(data, len)) };
+    let Some(m) = crate::probe_mesh::ProbeMesh::from_bytes(b) else {
+        return false;
+    };
+    s.with(|f| f.scene.probe_mesh = Some(m));
+    true
 }
 
 /// The interpolated SH (12 floats) of probe set `i` for lookup `l`, from the
