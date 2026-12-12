@@ -107,7 +107,7 @@ void main() {
       luaRestoreCounters(lua);
       GameAgent.nextSerial = serial;
       expect(
-        deepDiff(a, b, rules: DiffRules(snapDiffIgnore)),
+        deepDiff(a, b, rules: snapDiffRules),
         isEmpty,
         reason: 'restored at $t',
       );

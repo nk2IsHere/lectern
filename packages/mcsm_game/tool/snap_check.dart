@@ -284,7 +284,7 @@ Future<void> main(List<String> args) async {
         stdout.writeln('re-snapshot: same bytes');
       }
       if (diff) {
-        final d = deepDiff(a, b, rules: DiffRules(snapDiffIgnore), max: max);
+        final d = deepDiff(a, b, rules: snapDiffRules, max: max);
         if (d.isEmpty) {
           stdout.writeln('diff: same');
         } else {

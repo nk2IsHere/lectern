@@ -46,7 +46,7 @@ void main(List<String> args) {
   }
 
   final a = read(files[0]), b = read(files[1]);
-  final d = deepDiff(a, b, rules: DiffRules(snapDiffIgnore), max: max);
+  final d = deepDiff(a, b, rules: snapDiffRules, max: max);
   stdout.writeln(d.isEmpty ? 'same' : '${d.length} differences');
   for (final l in d) {
     stdout.writeln('  $l');

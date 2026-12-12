@@ -379,6 +379,12 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   its package's `src/snapshot.dart`) on `prismarine_snap`.
 - Slice-owned values are written by origin and found again in the reader's slice; one Lua state is held and a
   snapshot that reaches a closed state fails.
+- A set's container value that holds the value of an embedded PropertySet's set, itself or within, is written whole
+  without origins, and the set with its keys. The weak table of the embedded sets then finds the same value in the
+  reader, as the charLightComposer agents' sets of S2 need (`PropertyStore.snapWritesValue`).
+- A restored session keeps what its snapshot holds where a fresh one makes defaults: a material's runtime set keeps
+  the values that Lua gave it, and the read of a shipped event store for an event's origin leaves the order of the
+  logger's stores as the snapshot wrote it.
 - The file is `runs/<stamp>/snapshots/<frames>.snap`: a JSON header (frames, game time, route hash, reason) and a zlib
   body; it belongs to a route when the hash of the route's header and first frames matches.
 - A real-time run's snapshots come from `apps/mcsm_shadow`, a separate process replaying the recording
@@ -486,11 +492,20 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   goes on from a snapshot, `--fp=<file>` writes the corpus fingerprint, `--lua=<t>:<chunk>` presses a hidden button
   at a time (the stats' Continue).
 - `snap_check.dart <route> --at=… --diff --then=300`, `snap_compare.dart` and `test/snapshot_data_test.dart` show
-  missed snapshot state; bump `gameSnapshotVersion` when the format changes.
+  missed snapshot state; bump `gameSnapshotVersion` when the format changes. The differ's rules are in
+  `tool/snap_diff.dart`: the fields that a restored session makes again (`snapDiffIgnore`), the values that are never
+  changed in place, compared without identity (`snapDiffByValue`), and the sets that only answer membership, compared
+  in any order (`snapDiffUnordered`). A new cache of the sim goes into the first list. At Ep201's recap and treasure
+  room (60, 150 and 300 s of run 20261129-193704), S1's chasm (Ep104 route A, 270 s), Ep202's damaged town (410 s)
+  and Ep205's tower office (1,605 s) a snapshot re-snapshots to the same bytes, diffs the same and plays 300 frames
+  the same.
 - `route_bench --mirror=<n>` checks the replica against the game every n frames.
 
 ## Open items
 
+- `snap_check --diff` is clean at the six windows that the tools' entry of `snap_check.dart` gives; other episodes
+  and windows were not run. No route was found that sets up an agent after a read with a material whose runtime set Lua had changed,
+  so that restore is checked by reading alone.
 - The season read once (one engine plan A1), not checked in a running player: the main menu's texts through
   `GameSeason.menuTextScript` and a cook of a live S1 episode through `sliceSeasonName`; the unit tests cover both.
 - Untraced or inferred rules are marked `[INF]` in the formats docs; each is an open item there.

@@ -12,19 +12,45 @@ import 'dart:typed_data';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 /// Fields left out of the comparison: `Class.field` (the declaring class),
-/// or `Class.*` for a whole class.
+/// or `Class.*` for a whole class. [byValue] lists the classes and the
+/// `Class.field` values that are compared without identity, with their
+/// elements. [unordered] lists the `Class.field` sets that are compared
+/// without their order.
 class DiffRules {
-  DiffRules(Iterable<String> ignore) : _ignore = ignore.toSet();
-  final Set<String> _ignore;
+  DiffRules(
+    Iterable<String> ignore, {
+    Iterable<String> byValue = const [],
+    Iterable<String> unordered = const [],
+  }) : _ignore = ignore.toSet(),
+       _byValue = byValue.toSet(),
+       _unordered = unordered.toSet();
+  final Set<String> _ignore, _byValue, _unordered;
 
   bool skips(String cls, String field) =>
       _ignore.contains('$cls.$field') || _ignore.contains('$cls.*');
+
+  bool _valueField(String cls, String field) =>
+      _byValue.contains('$cls.$field');
+
+  bool _valueClass(Object x) => _byValue.contains('${x.runtimeType}');
+
+  bool _unorderedField(String cls, String field) =>
+      _unordered.contains('$cls.$field');
 }
 
+/// The rules of a snapshot's check: [snapDiffIgnore], [snapDiffByValue]
+/// and [snapDiffUnordered].
+final snapDiffRules = DiffRules(
+  snapDiffIgnore,
+  byValue: snapDiffByValue,
+  unordered: snapDiffUnordered,
+);
+
 class _Pair {
-  _Pair(this.a, this.b, this.path);
+  _Pair(this.a, this.b, this.path, this.value);
   final Object a, b;
   final String path;
+  final bool value;
 }
 
 /// The differences between [a] and [b], at most [max].
@@ -50,7 +76,7 @@ List<String> deepDiff(
   bool prim(Object? x) =>
       x == null || x is num || x is bool || x is String || x is Type;
 
-  void pair(Object? x, Object? y, String path) {
+  void pair(Object? x, Object? y, String path, {bool value = false}) {
     if (out.length >= max) return;
     if (prim(x) || prim(y)) {
       if (x is double && y is double) {
@@ -70,10 +96,19 @@ List<String> deepDiff(
         report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
         return;
       }
-      queue.add(_Pair(x, y!, path));
+      queue.add(_Pair(x, y!, path, value));
       return;
     }
-    final m = map[x!];
+    if (x == null || y == null) return;
+    if (value || skip._valueClass(x)) {
+      if (x.runtimeType != y.runtimeType) {
+        report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
+        return;
+      }
+      queue.add(_Pair(x, y, path, true));
+      return;
+    }
+    final m = map[x];
     if (m != null) {
       if (!identical(m, y)) {
         report(
@@ -83,7 +118,7 @@ List<String> deepDiff(
       }
       return;
     }
-    if (back.containsKey(y!)) {
+    if (back.containsKey(y)) {
       report('$path: identity (two objects here, one there)');
       return;
     }
@@ -100,7 +135,7 @@ List<String> deepDiff(
       report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
       return;
     }
-    queue.add(_Pair(x, y, path));
+    queue.add(_Pair(x, y, path, false));
   }
 
   final weak = <(SnapWeakMap, SnapWeakMap, String)>[];
@@ -113,7 +148,7 @@ List<String> deepDiff(
         report('(stopped after $limitObjects objects)');
         break;
       }
-      final x = p.a, y = p.b, path = p.path;
+      final x = p.a, y = p.b, path = p.path, value = p.value;
       switch (x) {
         case final TypedData t:
           final u = t.buffer.asUint8List(t.offsetInBytes, t.lengthInBytes);
@@ -136,7 +171,7 @@ List<String> deepDiff(
           }
           final n = l.length < l2.length ? l.length : l2.length;
           for (var i = 0; i < n; i++) {
-            pair(l[i], l2[i], '$path[$i]');
+            pair(l[i], l2[i], '$path[$i]', value: value);
           }
         case final Map mm:
           final m2 = y as Map;
@@ -147,8 +182,8 @@ List<String> deepDiff(
           final n = k1.length < k2.length ? k1.length : k2.length;
           for (var i = 0; i < n; i++) {
             final ks = _keyName(k1[i]);
-            pair(k1[i], k2[i], '$path.key<$ks>');
-            pair(mm[k1[i]], m2[k2[i]], '$path{$ks}');
+            pair(k1[i], k2[i], '$path.key<$ks>', value: value);
+            pair(mm[k1[i]], m2[k2[i]], '$path{$ks}', value: value);
           }
         case final Set s:
           final s1 = s.toList(), s2 = (y as Set).toList();
@@ -157,7 +192,7 @@ List<String> deepDiff(
           }
           final n = s1.length < s2.length ? s1.length : s2.length;
           for (var i = 0; i < n; i++) {
-            pair(s1[i], s2[i], '$path<$i>');
+            pair(s1[i], s2[i], '$path<$i>', value: value);
           }
         case Expando _:
           break;
@@ -175,7 +210,7 @@ List<String> deepDiff(
         case Record _:
           final xs = _recordFields(x), ys = _recordFields(y);
           for (var i = 0; i < xs.length && i < ys.length; i++) {
-            pair(xs[i], ys[i], '$path.\$${i + 1}');
+            pair(xs[i], ys[i], '$path.\$${i + 1}', value: value);
           }
         case SnapWeakMap _:
           weak.add((x, y as SnapWeakMap, path));
@@ -208,7 +243,25 @@ List<String> deepDiff(
                 }
                 continue;
               }
-              pair(vx, vy, '$path.$name');
+              if (skip._unorderedField(cls, name) &&
+                  vx is Iterable &&
+                  vy is Iterable) {
+                final ux = [for (final e in vx) '$e']..sort();
+                final uy = [for (final e in vy) '$e']..sort();
+                if (ux.join('\n') != uy.join('\n')) {
+                  report(
+                    '$path.$name: ${ux.length} elements vs ${uy.length}, '
+                    'in any order',
+                  );
+                }
+                continue;
+              }
+              pair(
+                vx,
+                vy,
+                '$path.$name',
+                value: value || skip._valueField(cls, name),
+              );
             }
             cm = cm.superclass;
           }
@@ -228,7 +281,10 @@ List<String> deepDiff(
     for (final (k, v) in ex) {
       final k2 = map[k]!;
       if (!ey.containsKey(k2)) {
-        report('$path: entry of ${k.runtimeType} missing');
+        report(
+          '$path: entry of ${k.runtimeType} missing (key first at '
+          '${firstPath[k]})',
+        );
         continue;
       }
       pair(v, ey[k2], '$path[${k.runtimeType}]');
@@ -456,4 +512,46 @@ const snapDiffIgnore = [
   // Chore data (its key values reach agent states and sets as they are;
   // they are never changed in place).
   'ChoreData.*', 'ResourceData.*', 'Control.*', 'AgentData.*',
+  // The cut that ends the shown scene and the let-go clock time the loads
+  // ahead and the release of clips, not what the game does.
+  'SceneEndCut._cut', 'SceneEndCut.file', 'SceneEndCut._loadsOnEnd',
+  'GameSession._loosenedAt',
+  // Made at their first use after a restore from the slice and the
+  // restored state: the material runtime's caches (its sets are the
+  // store's), the language list, the engine's hooks into the session's
+  // render step and S2's god mode functions.
+  'GameSession._materialRuntime', 'Localization.languages',
+  'ChoreEngine.mixesFirst', 'ChoreEngine.attachedParent',
+  'ChoreEngine.onParentPosed', 'GameSession._godFn2', 'GameSession._godOff2',
+  // The render step's view test: everything but the agents in view and
+  // mixed is made again from those and the agents as they are.
+  'DrawnAgents._source', 'DrawnAgents._skeletons',
+  'DrawnAgents._skeletonsStale', 'DrawnAgents._otherSkeletons',
+  'DrawnAgents._bounds', 'DrawnAgents._byName', 'DrawnAgents._unions',
+  'DrawnAgents._unionOf',
+  // The poses pass's scratch, and the engine's clip lookups by the slice's
+  // closes.
+  'ChoreEngine._depth', 'ChoreEngine._parents', 'ChoreEngine._posedEarly',
+  'ChoreEngine._posedByLower', 'ChoreEngine._held', 'ChoreEngine._clipsAt',
+  '_Current.heldPosed', '_Current.heldAbsolute',
+  // Read only while a chore is built. A chore that moves no agent is marked
+  // again after a restore while it plays (StyleSystem.markMoverless).
+  'ChoreInst._nestedMasterCuts', 'ChoreInst._dropsMovers',
+  // A released set answers the same values. The flag only keeps it out of
+  // its parents' child lists.
+  'PropSet._released',
+  // The UI model's changes toward its replica, which starts whole.
+  'UiModel._replacedChanged', 'UiModel._dirty', 'UiModel._reset',
 ];
+
+/// The classes and fields whose values are never changed in place, which
+/// are compared without identity.
+const snapDiffByValue = [
+  'Quat',
+  'CorrPoint',
+  'BlendGraphInst._w',
+  'BlendGraphInst._prevW',
+];
+
+/// The sets that only answer membership: a snapshot writes them sorted.
+const snapDiffUnordered = ['DrawnAgents.inView', 'DrawnAgents.mixed'];
