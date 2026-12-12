@@ -951,7 +951,9 @@ M2 Pro.
   Fair the anonymous memory's median went from 1,777 to 1,605 MB, at the cliffs from 3,277 to 2,679 MB (glibc's free
   memory from 693 to 254 MB) and at the treehouse from 1,293 to 1,047 MB, where nvidia-smi's median went from 2,090
   to 1,720 MB. Engine patch 0048 took the treehouse's Vulkan memory
-  from 1,445 to 1,364 MB. The F7 review's ring (about 330 MB of render targets)
+  from 1,445 to 1,364 MB. With 0048 and the release of replaced targets (prismarine's `render.md`) Town Fair's render
+  targets went from 756 to 448 MB at the snapshot and nvidia-smi's median from 1,920 to 1,389 MB: the targets of the
+  view's sizes before its resize had waited for a mark-sweep. The F7 review's ring (about 330 MB of render targets)
   exists only with diagnostics. The measurement before took it for targets.
 - The GPU memory outside Flutter GPU's tally on the RTX (a measuring Vulkan layer, `scripts/ws/memtally`): at the
   treehouse the process's Vulkan allocations held 1,445 MB, of which the tally covered 1,042 MB. The rest is the
