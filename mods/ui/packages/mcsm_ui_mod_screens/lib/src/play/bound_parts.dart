@@ -134,20 +134,23 @@ Widget pictureAt(Rect rect, ui.Image? image, {double alpha = 1}) =>
 /// first part of it shows, as the game reveals a subtitle. An agent with a
 /// selection box anchors its text to the box's middle, top or bottom by its
 /// vertical alignment, as both exes place a text (text.md "Placement").
-/// A [textScale] sizes the text in place of its Text Scale. The text fades
-/// by its Text Alpha Multiply and its colour's alpha alone. Render Constant
-/// Alpha and the material's alpha fade the agent's mesh
-/// (formats/telltale/visual/text.md "Visibility").
+/// [textScale] and [color] stand in for its Text Scale and Text Color, and
+/// [lift] moves it that many units along the agent's y axis. The text fades
+/// by its Text Alpha Multiply and its colour's alpha alone, the agent's
+/// mesh by Render Constant Alpha and its material's (text.md "Visibility").
 Widget boundText(
   BoundAgent a, {
   String font = 'GameplayBodySmall',
   int maxLines = 0,
   bool reveal = false,
+  Color? color,
   Color shadow = const Color(0xCC000000),
   double shadowHeight = 2,
   bool background = true,
   double? textScale,
+  double lift = 0,
 }) {
+  final ink = color ?? a.color;
   final view = a.c.units.screen.size;
   var text = a.text;
   if (reveal) text = text.substring(0, revealedLength(a));
@@ -168,7 +171,7 @@ Widget boundText(
     _ => UiAlign.center,
   };
   final valign = a.n('valign', 2).toInt();
-  final at = _textAnchor(a, valign);
+  final at = _textAnchor(a, valign, lift);
   // The text's box has its width about the anchor by the horizontal
   // alignment and its lines about the anchor by the vertical one.
   final w = width > 0 ? width * px : view.width;
@@ -193,7 +196,7 @@ Widget boundText(
         opacity: blendAlpha(
           a.c.linearBlend,
           a.n('textAlpha', 1),
-          a.color.toARGB32(),
+          ink.toARGB32(),
         ),
         child: UiScale(
           px: px,
@@ -201,7 +204,7 @@ Widget boundText(
             text,
             style: UiTextStyle(
               font: font,
-              color: a.color,
+              color: ink,
               shadowColor: shadow,
               shadowHeight: shadowHeight,
               background: background ? _background(a) : const Color(0x00000000),
@@ -226,11 +229,12 @@ Widget boundText(
 /// (formats/telltale/visual/text.md "Placement"). The glyphs do not turn
 /// or mirror with the agent. S2's verb label, its agent turned half round
 /// about y, is right of its icon and 0.03 units above its middle.
-Offset _textAnchor(BoundAgent a, int valign) {
+Offset _textAnchor(BoundAgent a, int valign, double lift) {
   final half = (a.n('by1') - a.n('by0')) / 2;
   final ox = a.n('ox');
   final oy =
       a.n('oy') +
+      lift +
       (a.n('by0') + a.n('by1')) / 2 +
       switch (valign) {
         1 => half,

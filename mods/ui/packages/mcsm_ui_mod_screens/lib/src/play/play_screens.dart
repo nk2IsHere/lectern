@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import '../notification_screen.dart' show notificationTextures;
 import '../present/mirror_screen.dart';
+import 'bound_parts.dart';
 import 'dialog_box_screen.dart';
 import 'dialog_screen.dart';
 import 'hud_screen.dart';
@@ -126,4 +127,21 @@ final Map<String, UiScreenBuilder> playScreens = {
 /// A play screen draws as a mirror: its meshes in S2's look and its texts
 /// (the death screen's title) in S2's bitmap fonts.
 Widget _playScreen(UiScreenContext c, SceneScreen screen) =>
-    mirrorScreen(c, screen);
+    mirrorScreen(c, screen, text: _recipeTitle);
+
+/// S1's recipe title draws as S2's on S2's page: black with a white shadow
+/// 2 pixels high, 2.15 units above the page's node where S1's sits 1.05
+/// above S1's. S1's white title without a shadow suits S1's own page and
+/// is lost on S2's parchment, over the top of S2's grid [LOCAL S1
+/// ui_crafting.scene, ui_crafting_recipeHeader; S2 ui_crafting.scene,
+/// ui_crafting_recipeHeader.prop, ui_text.prop].
+Widget? _recipeTitle(BoundAgent a, String font) =>
+    a.name == 'ui_crafting_recipeHeader' && a.c.text('scene', 'season') == 's1'
+    ? boundText(
+        a,
+        font: font,
+        color: const Color(0xFF000000),
+        shadow: const Color(0xFFFFFFFF),
+        lift: 2.15 - 1.05,
+      )
+    : null;
