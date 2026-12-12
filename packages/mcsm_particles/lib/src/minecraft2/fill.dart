@@ -159,7 +159,7 @@ void _sortDescending(
   _sortDescending(idx, tmp, keys, mid, hi);
   var i = lo, j = mid, k = lo;
   while (i < mid && j < hi) {
-    tmp[k++] = keys[idx[i]].compareTo(keys[idx[j]]) < 0 ? idx[j++] : idx[i++];
+    tmp[k++] = _below(keys[idx[i]], keys[idx[j]]) ? idx[j++] : idx[i++];
   }
   while (i < mid) {
     tmp[k++] = idx[i++];
@@ -170,6 +170,16 @@ void _sortDescending(
   for (var x = lo; x < hi; x++) {
     idx[x] = tmp[x];
   }
+}
+
+/// Whether `a.compareTo(b) < 0`, without the boxes of the call: -0.0 is
+/// below 0.0 and NaN above every other double.
+@pragma('vm:prefer-inline')
+bool _below(double a, double b) {
+  if (a < b) return true;
+  if (a > b) return false;
+  if (a == b) return a == 0 && a.isNegative && !b.isNegative;
+  return !a.isNaN;
 }
 
 var _depths = Float64List(0), _keys = Float64List(0);
@@ -184,8 +194,9 @@ void _grow(int n) {
   _merge = Int32List(n * 2);
 }
 
-/// The rotation of the last particle written and its cosine and sine.
-double _lastR = double.nan, _lastCos = 1, _lastSin = 0;
+/// The rotation of the last particle written and its cosine and sine, in a
+/// typed list. A top-level double boxes each value written to it.
+final _last = Float64List(3)..[0] = double.nan;
 
 const _cornerX = [-1.0, 1.0, 1.0, -1.0], _cornerY = [-1.0, -1.0, 1.0, 1.0];
 
@@ -235,7 +246,7 @@ void _vertex(
   }
   final s = k.geometryScale;
   final sx = s * q.sizeX, sy = s * q.sizeY;
-  var r = (k.geometryRotationPP ? q.rotation : 0) + k.geometryRotation;
+  var r = (k.geometryRotationPP ? q.rotation : 0.0) + k.geometryRotation;
   if (!layout.facing) r += q.rotation;
   // A particle keeps its rotation from frame to frame unless it spins. The
   // particles of a bucket often share their rotation too. Its own or the
@@ -245,13 +256,15 @@ void _vertex(
     c = q.fillCos;
     sn = q.fillSin;
   } else {
-    if (!(r == _lastR && r.isNegative == _lastR.isNegative)) {
-      _lastR = r;
-      _lastCos = ucrt.cosf(r);
-      _lastSin = ucrt.sinf(r);
+    final last = _last;
+    final lastR = last[0];
+    if (!(r == lastR && r.isNegative == lastR.isNegative)) {
+      last[0] = r;
+      last[1] = ucrt.cosf(r);
+      last[2] = ucrt.sinf(r);
     }
-    c = _lastCos;
-    sn = _lastSin;
+    c = last[1];
+    sn = last[2];
     q
       ..fillRotation = r
       ..fillCos = c
