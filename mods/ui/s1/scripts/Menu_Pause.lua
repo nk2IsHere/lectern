@@ -43,8 +43,21 @@ function Menu_Pause(player)
   end
   PrismUI.Set(kScreen, "texts", "label_exitgame", Menu_Text("label_exitgame"))
   PublishPrefs()
+  -- The length of the hide chore in seconds, which the player's menu fades out over [LOCAL S1
+  -- ui_menuPause_hide.chore].
+  PrismUI.Set(kScreen, "menu", "fade", 1.0)
   PrismUI.Open(kScreen)
   ChorePlayAndWait("ui_menuPause_show.chore")
+end
+
+-- The game's Menu_Pause_Main hides the current Lua menu with Menu_Hide(), which fails while no Lua menu is pushed
+-- [LOCAL Menu.lua and MenuStack.lua Menu_Hide]. With no menu there is nothing to hide.
+local GameMenuHide = Menu_Hide
+function Menu_Hide(menu, ...)
+  if menu == nil and Menu_GetCurrentMenu() == nil then
+    return
+  end
+  return GameMenuHide(menu, ...)
 end
 
 local GameMenuClose = Menu_Close

@@ -95,6 +95,19 @@ void main() {
       expect(inMenu(g), isFalse);
     }, skip: skipOf(episode));
 
+    test("$season's Main Menu and Exit Game end the episode", () {
+      final g = session(episode, season)..endAtMainMenu = true;
+      escape(g, 120);
+      send(g, 'menu', 'mainMenu');
+      ticks(g, 120);
+      expect(g.sliceEnded, isNotNull);
+      final q = session(episode, season);
+      escape(q, 120);
+      send(q, 'menu', 'exit');
+      ticks(q, 30);
+      expect(q.sliceEnded, GameSession.sliceEndQuit);
+    }, skip: skipOf(episode));
+
     test("$season's Escape still closes the menu by the game's own path", () {
       final g = session(episode, season);
       escape(g, 120);
