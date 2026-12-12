@@ -533,5 +533,6 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   ([presentation](../formats/telltale/presentation.md)). The port's stand-ins for the network state
   (`MenuUtils_PlatformIsConnectedToInternet` and Menu_Stats' online checks) take another branch; a fix moves logic and
   the corpus.
+- `PathAgentFacePos` as a level FacePoint ([walking](../formats/telltale/engine-api/walking.md) "Pathing"), not checked against the exe at Ep101 Backstage after `use_axel_1` (the oracle was not run there): the port keeps a pitch of about 2° after the roll goes, which falls under 1° as Jesse turns, by the traced rule.
 - The main menu's key art (`ui_keyArt`, a 3D scene with characters, lights and bokeh in both seasons) stays with the
   renderer when an episode's own main menu opens it.

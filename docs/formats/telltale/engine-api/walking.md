@@ -38,7 +38,7 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - It faces the agent by slerp with `min(dt · Turn Dampen 12.5, 1)`.
 - The path controller has length 1.0, is not a contribution, loops, and runs at priority −549 after `WalkAnimatorUsePrioritiesVer2`, which Project.lua calls at boot.
 - Arrival is seen the frame after `dist ≥ length` and Kills the controller; the waiter resumes inside the Periodic step.
-- `PathAgentFacePos` is instant.
+- `PathAgentFacePos` is instant: a level FacePoint ([combat](combat.md) "Facing and turning"), which replaces the rotation, so a roll a chore's blocking left on the player goes at DirectControl.lua's first face (Ep101 Backstage `use_axel_1` ends with Jesse rolled 12°). [EXE 0x725c60]
 - An agent's PathMover is made by the first PathAgent call that needs one (get-or-create) and updates in the Periodic step. [EXE 0x7256e0]
 - `PathTo` (0x9c83d0) builds the path on the agent's walk boxes and plays a looping path controller; the PathMover's Update (0x9c7bc0, a Periodic) advances along it at the walk clip's speed and places and faces the agent absolutely at the path's point (0x9c7410); arrival kills the controller, releasing its waiters. [EXE 0x9c83d0, 0x9c7bc0, 0x9c7410]
 
