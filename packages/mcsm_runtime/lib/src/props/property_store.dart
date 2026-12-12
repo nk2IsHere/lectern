@@ -131,6 +131,12 @@ class PropertyStore {
   /// A replica set made from a delta (the runtime marks agent sets layered).
   void Function(PropSet set)? onReplicated;
 
+  /// True for a container value that holds, itself or within, a container
+  /// that another object is keyed by, such as the set of an embedded
+  /// PropertySet value. A snapshot writes such a value whole with the keys
+  /// of its set.
+  bool Function(Object value)? snapWritesValue;
+
   /// Bumped by every [flush] (`WaitForCallbacks`).
   int counter = 0;
 

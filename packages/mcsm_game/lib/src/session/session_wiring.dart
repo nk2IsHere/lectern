@@ -12,6 +12,7 @@ extension _GameSessionWiring on GameSession {
       ..camera.logChanges = false;
     // The season's exe's engine rules.
     runtime.engine.rules = season.engineRules;
+    runtime.props.snapWritesValue = _holdsEmbeddedValue;
     // Attachment targets are the live scenes' agents (AgentDuplicate's too).
     runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
     // Names resolve to the live agents ([SliceIndex.liveAgent]): the world's
@@ -306,6 +307,16 @@ extension _GameSessionWiring on GameSession {
     // sets' children): a snapshot's reader makes the same.
     runtime.props.snapMarkBase();
   }
+
+  /// True for [v] when it or a container in it is the value of an embedded
+  /// set ([GameSession.embeddedSets]).
+  bool _holdsEmbeddedValue(Object v) => switch (v) {
+    final Map<Object?, Object?> m =>
+      embeddedSets[m] != null ||
+          m.values.any((e) => e != null && _holdsEmbeddedValue(e)),
+    final List<Object?> l => l.any((e) => e != null && _holdsEmbeddedValue(e)),
+    _ => false,
+  };
 }
 
 /// The T3 material reads of a scene ahead of its add.

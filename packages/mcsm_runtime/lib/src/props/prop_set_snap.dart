@@ -33,7 +33,7 @@ extension PropSetSnap on PropSet {
     w
       ..ref(from)
       ..boolean(named);
-    if (!named) w.map(_keys, w.int_, w.ref);
+    if (!named) w.map(_keys, w.int_, (v) => _writeValue(w, v));
     w.list(parents, w.ref);
     w.ref(_writeTarget);
     w.int_(version);
@@ -52,10 +52,23 @@ extension PropSetSnap on PropSet {
     w.value(snapOrigin != null);
   }
 
+  /// Writes [v]. A container that holds the key of another object's weak
+  /// entry ([PropertyStore.snapWritesValue]) is written whole, without
+  /// origins, which gives each container in it an id.
+  void _writeValue(SnapWriter w, PropValue v) {
+    final x = v.value;
+    if ((x is Map || x is List) && (store.snapWritesValue?.call(x!) ?? false)) {
+      w.noOrigins(() => w.ref(v));
+    } else {
+      w.ref(v);
+    }
+  }
+
   bool _keysOwnedBy(SliceAgent a) {
     for (final v in _keys.values) {
       final x = v.value;
       if (x is! List && x is! Map) continue;
+      if (store.snapWritesValue?.call(x!) ?? false) return false;
       if (manifestValueOrigin(x!) case (
         final owner,
         _,
