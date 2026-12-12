@@ -1508,6 +1508,14 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- The steady memory after the cuts of 0.4.6 ([Memory](#memory)). Not checked: a pair of the glibc arena limit at quiet
+  loads on the RTX (other agents' players ran beside every run; the frame gaps of Beacon Town and the cliffs moved both
+  ways), other values than four arenas, Windows with engine patch 0048, a release with 0048, D1 and the captures on
+  Windows. Left as they are: the root layer's 4x MSAA colour and depth-stencil of the Vulkan embedders (255 MB at
+  3840 × 2160 on NVIDIA, which has no lazily allocated memory; without MSAA the UI's edges would change), the shader
+  bundles that the engine copies (about 85 MB), the decoded-audio cache's 256 MB, an S1 cook that writes the pools of
+  the new form (the live folder's S1 pools still hold every vertex, which the runner leaves off the GPU but still
+  inflates, 454 MB for Town Fair's pool on a worker).
 - The frame's allocation after the cuts of 0.4.6 ([Allocation](#allocation)). Next by size: S1's draws that the
   builder makes anew each frame at the fair, which the codec reads as new draws and the runner sets up again (new
   `DrawPlan`, resource maps, `_PulledDraw` and `_StageInputs` each frame); a UI delta that replaces whole screens and
