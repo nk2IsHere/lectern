@@ -214,7 +214,7 @@ impellerc's own output for our translations, swapped in for the exe's shaders on
 - Skinned vertices arrive in the world, position as TEXCOORD7 and normal and tangent as they are.
 - A material may move its vertices, by sine waves over vertex colour or a constant offset; those shaders take depth before the offset.
 
-## Storage images [LOCAL research/2026-12-12/uav/scan_uavs.dart]
+## Storage images [LOCAL research/2026-12-12/uav/scan_uavs.dart, scan_cooked.dart]
 
 - Only compute shaders declare typed UAVs: no vertex, pixel or geometry shader of the five packs has one. The float
   ones have the return type FLOAT in every component, whatever format the exe binds to them. They are a 2D texture in
