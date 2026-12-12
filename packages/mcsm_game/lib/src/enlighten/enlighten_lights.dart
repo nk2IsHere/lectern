@@ -160,11 +160,9 @@ int gatherEnlightenLights(
     if (!(f32(f32(f32(c1 * _lg) + f32(c0 * _lr)) + f32(c2 * _lb)) > 0)) {
       continue;
     }
-    // ((intensity × colour^2.2) × dimmer) × Enlighten intensity, each
-    // product rounded to float32, as the exe's light conversion multiplies.
-    double lit(double ch) =>
-        f32(f32(f32(inten * ucrt.powf(f32(ch), _gamma)) * dimmer) * enl);
-    final r = lit(c0), g = lit(c1), b = lit(c2);
+    final r = _lit(c0, inten, dimmer, enl);
+    final g = _lit(c1, inten, dimmer, enl);
+    final b = _lit(c2, inten, dimmer, enl);
     final (pos, rot) = _frame(
       a,
       p.get(_localPos)?.value,
@@ -224,6 +222,11 @@ int gatherEnlightenLights(
   }
   return n;
 }
+
+/// ((intensity × colour^2.2) × dimmer) × Enlighten intensity, each product
+/// rounded to float32, as the exe's light conversion multiplies.
+double _lit(double ch, double inten, double dimmer, double enl) =>
+    f32(f32(f32(inten * ucrt.powf(f32(ch), _gamma)) * dimmer) * enl);
 
 /// A spot angle as the light's setters store it: the property's degrees
 /// clamped to [0.1, 179], in radians (formats/s2/enlighten.md "Light
