@@ -542,6 +542,8 @@ const snapDiffIgnore = [
   'PropSet._released',
   // The UI model's changes toward its replica, which starts whole.
   'UiModel._replacedChanged', 'UiModel._dirty', 'UiModel._reset',
+  'UiScreen._changed', 'UiScreen._removed', 'UiScreen._queued',
+  'UiItem._keys', 'UiItem._whole', 'UiItem._queued', 'UiItem._name',
 ];
 
 /// The classes and fields whose values are never changed in place, which
