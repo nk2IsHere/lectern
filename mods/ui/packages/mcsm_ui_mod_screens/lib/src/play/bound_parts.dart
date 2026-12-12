@@ -16,6 +16,14 @@ import 'package:prismarine_ui/prismarine_ui.dart' show UiScreen;
 /// (formats/telltale/engine-api/dialog.md).
 const viewUnits = 10.795;
 
+/// The characters of [a]'s text that its reveal shows: the share of the line
+/// played times the Playback Speed, as the game's draw shows its quads
+/// (formats/telltale/visual/text.md "Playback").
+int revealedLength(BoundAgent a) {
+  final r = (a.n('reveal', 1) * a.n('speed', 5)).clamp(0.0, 1.0);
+  return (a.text.length * r).truncate();
+}
+
 /// One bound agent of a screen.
 extension type const BoundAgent._((UiScreenContext, String) _a) {
   BoundAgent(UiScreenContext c, String name) : this._((c, name));
@@ -142,12 +150,7 @@ Widget boundText(
 }) {
   final view = a.c.units.screen.size;
   var text = a.text;
-  if (reveal) {
-    // The share of the line played times the Playback Speed, as the game's
-    // draw shows its quads (formats/telltale/visual/text.md "Playback").
-    final r = (a.n('reveal', 1) * a.n('speed', 5)).clamp(0.0, 1.0);
-    text = text.substring(0, (text.length * r).truncate());
-  }
+  if (reveal) text = text.substring(0, revealedLength(a));
   // Screen pixels per pixel of the text's reference screen (1080 lines, or
   // 600 for the crafting table's Create), at the text's scale and depth
   // (formats/s2/frame.md, a Screen text).
