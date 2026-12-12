@@ -854,7 +854,7 @@ Nintendo's face buttons go by position, B at the bottom and A at the right.
 | Controls | The input device, Button Prompts, Mouse Sensitivity, the controls diagram and the remapping ("Controls" below). |
 | Audio | Master and music volume, which scale the mixer's master bus and music bus as the exes apply the prefs ([sound-runtime](../formats/telltale/sound-runtime.md) "The volume prefs"), live in the menu and in an episode; then the audio output. |
 | Display | Subtitles and their size, the window mode, the brightness, the main menu's look and the HDR mod's rows. |
-| Graphics | The graphics options and anti-aliasing. |
+| Graphics | The graphics options, Game Anti-Aliasing and Interface Anti-Aliasing. |
 | Gameplay | Invert Y, the reticle's hint dots, Keep Action Selection and Enable Developer Options. |
 
 The tabs hold the items of the game's settings pages with their labels and tooltips (both seasons' Menu_Options.lua) and
@@ -1306,6 +1306,20 @@ whatever the setting of its player. The slider goes from 25 % to 400 % on a loga
 root of 2, with 100 % in the middle. It is kept as `Player - Mouse Sensitivity` in percent in the render options of
 `launcher.json`. At 100 % the option is removed and the turn is the exe's bit for bit. A change applies from the next
 read of the cursor.
+
+Game Anti-Aliasing in Graphics is the game's `FX anti-aliasing` pref with the player's own label and description. It
+smooths the edges of the 3D picture. The game's own Graphics page in play keeps the game's label, Anti-Aliasing.
+
+Interface Anti-Aliasing in Graphics is the player's own option (`platform/ui_msaa.dart`): the MSAA sample count of the
+root layer, the layer of Flutter that holds the menus, the screens in play and the game's picture. Its values are Off,
+2x, 4x and 8x with 4x by default. It is kept as `Player - Interface MSAA` in the render options of `launcher.json` and
+removed at 4x. The Graphics pages in play show it too, in both seasons. `UiMsaaSetting`, a settings extension, gives
+the count to the engine at the start and after each change through flutter_gpu's `prismarineRootSampleCount` (engine
+patch 0049). The next frame draws at the new count without a restart. A count that the graphics card lacks takes no
+pick in the list, such as 8x on an Apple M2 Pro. A saved choice of it draws at the highest count that the card has.
+Most of the menu's pictures and text are textures. The count changes only the edges of shapes, a few hundred pixels of
+the Graphics page at 3840 x 2096 between Off and 4x. On an RTX 4060 Ti at 3840 x 2160 the layer's samples take about
+30 MB of graphics memory at Off, 130 MB at 2x, 255 MB at 4x and 510 MB at 8x.
 
 The game's cursor is the pointer in the 16:9 render area. A move by Lua (CursorSetPos) makes the runner warp the OS
 pointer there while the window has focus and the F1 panel is closed, as the exe's SetCursorPos does; without a warp a

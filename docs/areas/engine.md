@@ -101,6 +101,10 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
   in shader-read between passes; storage buffers and indirect draws are not recorded into draw lists; a 3D texture is no
   render target and gets no Vulkan mip generation; Metal has no sampler LOD bias; the vertex attribute divisor is per
   device; first-instance draws (0012) assume a step rate of one.
+- The root layer's sample count (patch 0049, flutter_gpu G24): the Metal and Vulkan backing stores of the embedder draw
+  the root layer at the count that `prismarineRootSampleCount` sets, 1, 2, 4 or 8 and 4 by default, up to the highest
+  count of the device. The player's Interface Anti-Aliasing sets it ([player](player.md)). The M2 Pro has 1, 2 and 4
+  and the RTX 4060 Ti all four.
 - Optional Vulkan features (patch 0046): on a device without `drawIndirectFirstInstance` the pulled buckets draw from
   instance 0 and each binds a view of the cluster buffer from its first cluster, which the runner logs once. S2's
   shadow moments and depth reduction write `rgba16` storage images. Vulkan's capability `StorageImageExtendedFormats`
@@ -241,6 +245,9 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
 - Vulkan's 8-bit colour render targets are mutable-format (for sRGB views); whether that costs a driver its compression
   (the UHD 620's) is not measured.
 - For the next engine batch:
+  - prismarine's patch `0049-embedder-root-sample-count.patch` (branch `msaa`, engine branches `prismarine-msaa` on
+    the Mac and the workstation, built locally, not released): the root layer's sample count above. The player sets
+    it through flutter_gpu G24 and on an engine without the patch the layer stays at 4x.
   - prismarine's patch `0046-vulkan-optional-features-sync.patch` (branch `vkfb`, engine branches `prismarine-vkfb`,
     built locally on the Mac and the workstation, not released): feature bits 524288 (first-instance indirect draws),
     1048576 (every storage image extended format as a storage image) and 2097152 (the engine reports the two),
