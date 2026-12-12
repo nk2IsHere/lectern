@@ -703,18 +703,23 @@ class ChoreData {
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
   /// naming it.
   static ChoreData load(GameFile f) {
-    final Uint8List bytes;
+    final OwnedBytes bytes;
     try {
-      bytes = f.bytes();
+      // Freed once parsed: the chore keeps none of the file's bytes.
+      bytes = f.readOwned();
     } on Object {
       throw FormatException('$f: missing chore JSON');
     }
     try {
-      return ChoreData.fromJson(jsonFromBytes(bytes) as Map<String, Object?>);
+      return ChoreData.fromJson(
+        jsonFromBytes(bytes.bytes) as Map<String, Object?>,
+      );
     } on FormatException catch (e) {
       throw FormatException('$f: ${e.message}');
     } on Object catch (e) {
       throw FormatException('$f: malformed chore ($e)');
+    } finally {
+      bytes.free();
     }
   }
 

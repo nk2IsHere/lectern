@@ -563,12 +563,20 @@ class Clip {
       return Clip.parse(
         f.bytes(),
         name: stem,
-        sidecar: side == null
-            ? null
-            : jsonFromBytes(side.bytes()) as Map<String, Object?>,
+        sidecar: side == null ? null : _json(side),
       );
     } on Object catch (e) {
       throw FormatException('$f: bad clip ($e)');
+    }
+  }
+
+  /// The JSON object of the file [f], read and freed.
+  static Map<String, Object?> _json(GameFile f) {
+    final b = f.readOwned();
+    try {
+      return jsonFromBytes(b.bytes) as Map<String, Object?>;
+    } finally {
+      b.free();
     }
   }
 
