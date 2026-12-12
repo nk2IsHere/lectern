@@ -232,12 +232,14 @@ opened. Both keep the player's own settings in `$MCSM_DATA/launcher.json`: the i
 bindings, the brightness, the developer option, the audio output, the graphics options and the window mode.
 
 S2's graphics options (`launch/graphics_options.dart`) are the game's own prefs that S2's Options menu sets too (ambient
-occlusion, depth of field, bokeh) and two of the player's own: "Render - HBAO Work Size", the ambient occlusion at full
-or half size and "Render - Scale", the 3D view worked out at 100, 85, 75, 67 or 50 % of its size in both seasons. The
-renderer reads `prefs.prop` from the replicas each frame. The menu's or the launcher's choices and `--render-pref` go
-over the prefs for the run. The F1 panel writes the game's prefs, which a route keeps as host changes and a change shows
-from the next frame. A default left unset is the exe's or follows the view's size (`RenderPrefs.atHeight`): the ambient
-occlusion is worked out at half size from 1,800 lines up ([perf](perf.md)).
+occlusion, depth of field, bokeh) and three of the player's own: "Render - HBAO Work Size", the ambient occlusion at
+full or half size, "Render - Scale", the 3D view worked out at 100, 85, 75, 67 or 50 % of its size in both seasons, and
+"Render - Shadow Edges", S1's shadow edges by the smooth filter (Smooth, the default) or by the exe's rotated taps
+(Original, 1) ([look](look.md) "Passes"). The renderer reads `prefs.prop` from the replicas each frame. The menu's or
+the launcher's choices and `--render-pref` go over the prefs for the run. The F1 panel writes the game's prefs, which a
+route keeps as host changes and a change shows from the next frame. A default left unset is the exe's or follows the
+view's size (`RenderPrefs.atHeight`): the ambient occlusion is worked out at half size from 1,800 lines up
+([perf](perf.md)).
 
 ### Command-line options
 

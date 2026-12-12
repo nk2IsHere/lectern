@@ -222,6 +222,19 @@ S2's look is in [s2](s2.md).
 - Shadows: every type-3 and type-9 light, up to 12, draws per-caster 1024² orthographic maps into a shared atlas.
   Receivers read a screen-space occlusion buffer filtered by S1's FX_OcclusionFilter and casters write a slope bias.
   Agents out of the view draw nothing but still cast.
+- Shadow edges are smooth by default, a choice of look over the exe's. The occlusion pass weights each map's
+  compares of the 3 × 3 texels around a pixel by two bilinear compares a texel apart (`TtSmoothLit` in
+  `shadow/occlusion`), without the exe's 4 taps rotated by `random_lookup`. Its rgb then holds the view-space normal's
+  y and x at every receiver, also under a projector that follows the shadow light, such as the Town Fair's
+  `light_ShadowEntrance_GOBO` on the characters. In the exe the projector's rgb sets FX_OcclusionFilter's tap weights
+  to 0 there, and the noise and the map's texel steps stay unfiltered
+  ([shadows](../formats/telltale/visual/shadows.md) "Type 5"). FX_OcclusionFilter takes 8 nearest taps 1.5 steps
+  apart. Across an edge they reach the exe's 6 steps, along it up to the view's height over 720 lines times that, by
+  the direction of the occlusion's differences that far apart. A tap counts while its depth in the centre depth's
+  target lies within 0.5 % of the centre's plane and its normal is close to the centre's, which keeps a hair strand's
+  lit underside out of the forehead's shadow below it. At 3766 × 2061 the map's texels are about 8 pixels wide on
+  Jesse's face at the Town Fair and their steps along the edge about 19 pixels long. The graphics option
+  "Render - Shadow Edges" at 1 (Original) draws the exe's taps and filter.
 - Glow is S1's glow pass on unclamped HDR whenever FX Bloom Intensity > 0; toon outlines draw from converted hull
   primitives. SceneGlow's mask blends with MAX ([post](../formats/telltale/visual/post.md)), which the GPU API lacks:
   the mask's alpha-path sets draw in their own pass (`glow_over`), where each fragment in front of the opaque linear
@@ -330,12 +343,14 @@ S2's look is in [s2](s2.md).
 - S1's texel edge reads: S2's programs, which sample without the texture table, and the S1 draws outside the
   pulled passes were not swept for coordinates that stay on a texel edge. The edge read was checked at the Town Fair
   and in D1 on the M2 Pro and the RTX 4060 Ti, not in other episodes or on Windows.
-- The owner's note "local shadows have uneven edges" (Ep101 Town Fair, 1113.01 s, Jesse's forehead and shirt under
-  the local lights' shadows): 0.4.3 and 0.4.5 draw the frame byte for byte alike on the RTX 4060 Ti, Metal draws the
-  same edges, and a capture 1600 pixels wide shows them too. The exe's apply pass samples `random_lookup` with POINT
-  and WRAP and the shadow atlas with LINEAR, as the port does ([ORACLE ep101 adv_forestTreehouse, apitrace]). An exe
-  frame of this shot (`cs_meetLukas`, the branch after "Your beacon wasn't too shabby") is not compared yet
-  (`$MCSM_DATA/evidence/zfight/sbs/shadow_edge_mark*.png`).
+- The smooth shadow edges were checked at the Town Fair (the owner's frame at 1113.01 s and 692–708 s) and in D1 on the
+  M2 Pro, not in the other episodes. At 3766 × 2061 the edge on Jesse's forehead goes from 13 to 17 pixels wide (10–90
+  %) and the edge's deviation from a straight line from 1.8 to 0.4 pixels, at 1600 × 876 from 5 to 10 pixels and from
+  0.75 to 0.19 (`$MCSM_DATA/evidence/shsmooth/`). Slanted faces that shadow themselves, such as the shirts at the Town
+  Fair at 708 s, show soft diagonal stripes where the exe shows grain; a receiver-plane depth on the compares removed
+  the stripes but also the head's shadow on Jesse's chest in D1's 60 s frame and is not in. The RTX 4060 Ti was
+  checked on an earlier step of the filter, the kept-draws check and the validation layer not on the last one. An exe
+  frame of this shot is not compared.
 - The render scale of the Ep104 cottage basement's signs (`obj_signA` to `obj_signA04`, 0.86 × 0.58) has not been
   compared with the exe on a frame that shows their text; it follows Skyland Town's Inn sign.
 - The S2 builder takes a draw's switches from the glTF description of its material and its values, texture inputs and
