@@ -860,24 +860,32 @@ class GpuMesh implements RenderMesh {
     _ => 4,
   };
 
+  /// The padded stream of the last [_pad], kept for the next. The GPU
+  /// copies it as the buffer is made.
+  static Float32List _padded4 = Float32List(0);
+
   gpu.DeviceBuffer _pad(MeshAttribute m) {
     final (stride, bytes) = streams.vertexBuffer(m.buffer);
     final bd = ByteData.sublistView(bytes);
     final n = m.format == 'f32x2' ? 2 : 3;
-    final out = Float32List(streams.vertexCount * 4);
+    final count = streams.vertexCount * 4;
+    if (_padded4.length < count) {
+      // alloc: a padded stream longer than any before
+      _padded4 = Float32List(count);
+    }
+    final out = _padded4;
     for (var v = 0; v < streams.vertexCount; v++) {
-      for (var k = 0; k < n; k++) {
-        out[v * 4 + k] = bd.getFloat32(
-          v * stride + m.offset + 4 * k,
-          Endian.little,
-        );
+      for (var k = 0; k < 3; k++) {
+        out[v * 4 + k] = k < n
+            ? bd.getFloat32(v * stride + m.offset + 4 * k, Endian.little)
+            : 0;
       }
       out[v * 4 + 3] = 1;
     }
     streams.dropBytes();
     gpu.GpuMemory.tag = 'buffer.mesh';
     final b = gpu.gpuContext.createDeviceBufferWithCopy(
-      ByteData.sublistView(out),
+      ByteData.sublistView(out, 0, count),
     );
     gpu.GpuMemory.tag = null;
     return b;
