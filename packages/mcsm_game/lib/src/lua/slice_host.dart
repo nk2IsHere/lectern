@@ -72,7 +72,9 @@ class SliceLuaHost implements LuaHost {
   Uint8List? readResource(String name) {
     final n = name.replaceAll('\\', '/').split('/').last.toLowerCase();
     final f = _index[n] ?? (n.endsWith('.lua') ? _index['${n}c'] : null);
-    return f?.bytes();
+    // A native list that the collector frees: the readers copy what they
+    // keep.
+    return f?.view();
   }
 
   @override
