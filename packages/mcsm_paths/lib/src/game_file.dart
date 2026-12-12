@@ -52,7 +52,9 @@ final class GameFile {
 
   // alloc-cold: a file read once by its reader.
   /// Reads the whole file for this isolate. An archive's entry is read into
-  /// native memory that is freed with the list.
+  /// native memory that is freed with the list or when the isolate ends. The
+  /// list does not leave the isolate through `Isolate.exit`, which keeps the
+  /// object but not its memory.
   Uint8List view() =>
       packed ? _archive.read(entry) : File(path).readAsBytesSync();
 
