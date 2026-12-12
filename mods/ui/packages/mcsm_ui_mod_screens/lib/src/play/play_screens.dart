@@ -136,6 +136,7 @@ Widget _playScreen(UiScreenContext c, SceneScreen screen) =>
 /// ui_crafting.scene, ui_crafting_recipeHeader; S2 ui_crafting.scene,
 /// ui_crafting_recipeHeader.prop, ui_text.prop].
 Widget? _recipeTitle(BoundAgent a, String font) =>
+    // game-name: only S1's title has the white, shadowless style traced above.
     a.name == 'ui_crafting_recipeHeader' && a.c.text('scene', 'season') == 's1'
     ? boundText(
         a,
