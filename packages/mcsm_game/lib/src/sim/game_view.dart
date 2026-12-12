@@ -252,6 +252,10 @@ class GameView {
   /// its particle emitters on it).
   void Function(FrameSnapshot f)? onApplied;
 
+  /// The bytes of the extensions' frame parts applied since the profile
+  /// last read them, such as the UI model's deltas.
+  int extensionBytes = 0;
+
   /// Brings the replica to [f]'s frame.
   void apply(FrameSnapshot f) {
     onApply?.call(f);
@@ -259,7 +263,9 @@ class GameView {
     final parts = f.extensions;
     for (var i = 0; i < extensionViews.length; i++) {
       final (id, v) = extensionViews[i];
-      v.apply(parts?[id], f.frame);
+      final part = parts?[id];
+      if (part != null) extensionBytes += part.length;
+      v.apply(part, f.frame);
     }
     for (final (name, json, key) in f.runtimeEntries) {
       final a = slice.addRuntimeAgent(name, json);

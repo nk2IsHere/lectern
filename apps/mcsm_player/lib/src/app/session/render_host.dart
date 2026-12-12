@@ -605,6 +605,8 @@ class RenderHost {
       t('count.render.kept.recorded', kept[1].toDouble());
       t('count.render.kept.plain', kept[2].toDouble());
       t('count.render.newDraws', runner.lastNewDraws.toDouble());
+      t('count.ui.bytes', view.extensionBytes + 0.0);
+      view.extensionBytes = 0;
     }
     _noPictures = false;
     // This frame takes the preparing instead.
