@@ -286,7 +286,10 @@ season's install of the same places without the options and without the checks.
 - The cook writes S1's pulled data into `cooked/` ([spec](../superpowers/specs/2026-11-24-s1-cook.md)): each scene's
   pools in `cooked/<scene>`, with every primitive packed as S1's look packs it (`fsceneVertices` of `mcsm_look`) and
   keyed as its runner keys it (`<stem>#k`, `rigs/<rig>#k`) and its arrays of RGBA8 texels decoded from the KTX2 files
-  (`ktx2LevelRgba8`) with the maps the materials list in `extras.textures`.
+  (`ktx2LevelRgba8`) with the maps the materials list in `extras.textures`. Each primitive of an S1 GLB has every
+  vertex of its mesh. An unskinned primitive's pool takes only the range of vertices that its indices read, while a
+  skinned one keeps them all for the frame's skinning (Town Fair's pool: 6.27 million vertices of which 265,000 are
+  read). Pools cooked before keep every vertex, and the runner leaves the unread ones off the GPU.
 - The meshes of an episode's `assets.json` that no scene lists, the meshes of the agents its Lua makes from a prop (the
   settings menu's legend buttons, the action prompts, the crafting items), go in a set of their own, `cooked/runtime`
   (Ep101: 39 meshes, Ep102: 50, Ep201: 104). A pulled pass finds a mesh in any cooked set. An S1 mesh has no other
