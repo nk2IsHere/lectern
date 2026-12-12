@@ -12,6 +12,7 @@ import '../brightness.dart';
 import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
+import '../platform/ui_msaa.dart';
 import '../platform/window_mode.dart' show WindowModes;
 import '../setup/game_tab.dart';
 import '../update/updater.dart' show updateCheckKey, updateCheckOn;
@@ -37,7 +38,6 @@ const settingsTextNodes = [
   'tooltip_subtitleSize',
   'tooltip_invertY',
   'tooltip_displayStyle',
-  'tooltip_antialiasing',
   'tooltip_hbaoQuality',
   'tooltip_dofQuality',
   'tooltip_bokehQuality',
@@ -300,14 +300,17 @@ UiSettingsTab _graphics(GameMenuState m) {
           null => _ownDescriptions[g.key] ?? '',
         },
       ),
-    _check(
-      m,
+    UiSettingCheck(
       'antialiasing',
-      m.text('label_antialiasing', 'Anti-Aliasing'),
-      'FX anti-aliasing',
-      true,
-      tooltip: 'tooltip_antialiasing',
+      'Game Anti-Aliasing',
+      value: _flag(m, 'FX anti-aliasing', true),
+      onChanged: (v) => m.setPref('FX anti-aliasing', v),
+      description:
+          'Smooths the jagged edges of the game\'s 3D picture, with the '
+          'game\'s own anti-aliasing pass. Interface Anti-Aliasing smooths '
+          'the menus and the screens in play. On by default.',
     ),
+    uiMsaaRow(MenuOptions(m)),
   ]);
 }
 

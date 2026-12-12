@@ -10,6 +10,7 @@ import 'package:mcsm_paths/mcsm_paths.dart'
         gameDeclarations,
         gameDir,
         mcsmPath;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiSettingsExtensions;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart' show onGpuSubmit;
 
@@ -17,6 +18,7 @@ import 'src/app/capture_mode.dart';
 import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/launch/launcher_settings.dart';
+import 'src/app/platform/ui_msaa.dart';
 import 'src/app/platform/window_mode.dart';
 import 'src/app/player_host.dart';
 import 'src/app/update/updater.dart';
@@ -52,6 +54,7 @@ final RandomAccessFile? _logFile = () {
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
   registerBuildMods(screens: true);
+  UiSettingsExtensions.register(UiMsaaSetting(log: log));
   // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
   if (_opt(argv, 'plan-replay') case final dir?) {

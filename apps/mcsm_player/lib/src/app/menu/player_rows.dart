@@ -6,11 +6,13 @@
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../platform/mouse_sensitivity.dart';
+import '../platform/ui_msaa.dart';
 
 /// The rows of the player's options by their ids, built over the player's
 /// options that they read and set.
 final Map<String, UiSetting Function(UiOptions o)> playerOptionRows = {
   'mouseSensitivity': mouseSensitivityRow,
+  'uiMsaa': uiMsaaRow,
 };
 
 /// The player's mouse sensitivity for the camera and the reticle in play.

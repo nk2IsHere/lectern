@@ -55,7 +55,6 @@ List<String> menuTextNodes(int season) => [
     'label_displayStyle',
     'label_standard',
     'label_minimal',
-    'label_antialiasing',
     'label_exit',
     'label_quit',
     'legend_previousMenu',

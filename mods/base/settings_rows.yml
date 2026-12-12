@@ -11,3 +11,10 @@
 - season: s2
   page: ui_menuControls
   option: mouseSensitivity
+# Interface Anti-Aliasing on each season's Graphics page, after the game's own rows.
+- season: s1
+  page: ui_menuGraphics
+  option: uiMsaa
+- season: s2
+  page: ui_menuSettingsGraphics
+  option: uiMsaa
