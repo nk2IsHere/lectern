@@ -178,6 +178,51 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
     return [for (final (_, _, name, s) in out) (name, s)];
   }
 
+  /// The widget of each screen as last built, with the screen object that
+  /// it was built from. A replica's screen is a new object after each
+  /// change, and an unchanged screen keeps its widget, which Flutter does
+  /// not build again.
+  final _built = <String, (UiScreen, Widget)>{};
+  Size _builtSize = Size.zero;
+  UiKit? _builtKit;
+  UiReplica? _builtUi;
+  bool _builtLinear = false;
+
+  /// Drops the widgets built for another view size, kit, replica or blend.
+  /// The callbacks of a new [UiLayer] of the same replica act the same.
+  void _keepBuilt(Size size, UiKit kit) {
+    if (size == _builtSize &&
+        identical(kit, _builtKit) &&
+        identical(widget.ui, _builtUi) &&
+        widget.linearBlend == _builtLinear) {
+      return;
+    }
+    _built.clear();
+    _builtSize = size;
+    _builtKit = kit;
+    _builtUi = widget.ui;
+    _builtLinear = widget.linearBlend;
+  }
+
+  Widget _screen(String name, UiScreen s, UiUnits units, UiKit kit) {
+    final had = _built[name];
+    if (had != null && identical(had.$1, s)) return had.$2;
+    final w = Positioned.fill(
+      child: UiScreens.builders[name]!(
+        UiScreenContext(
+          s,
+          widget.post,
+          units: units,
+          season: kit.assets.root,
+          linearBlend: widget.linearBlend,
+          clock: widget.clock,
+        ),
+      ),
+    );
+    _built[name] = (s, w);
+    return w;
+  }
+
   @override
   Widget build(BuildContext context) {
     _seen = widget.ui.version;
@@ -196,22 +241,12 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
                   child: UiView(
                     child: LayoutBuilder(
                       builder: (context, view) {
+                        _keepBuilt(view.biggest, kit);
                         final units = UiUnits(Offset.zero & view.biggest);
                         return Stack(
                           children: [
                             for (final (name, s) in _ordered())
-                              Positioned.fill(
-                                child: UiScreens.builders[name]!(
-                                  UiScreenContext(
-                                    s,
-                                    widget.post,
-                                    units: units,
-                                    season: kit.assets.root,
-                                    linearBlend: widget.linearBlend,
-                                    clock: widget.clock,
-                                  ),
-                                ),
-                              ),
+                              _screen(name, s, units, kit),
                           ],
                         );
                       },
