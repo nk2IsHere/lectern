@@ -38,7 +38,7 @@ class DiffRules {
       _unordered.contains('$cls.$field');
 }
 
-/// The rules of a snapshot's check: [snapDiffIgnore], [snapDiffByValue]
+/// The rules of a snapshot's check, from [snapDiffIgnore], [snapDiffByValue]
 /// and [snapDiffUnordered].
 final snapDiffRules = DiffRules(
   snapDiffIgnore,
@@ -553,5 +553,5 @@ const snapDiffByValue = [
   'BlendGraphInst._prevW',
 ];
 
-/// The sets that only answer membership: a snapshot writes them sorted.
+/// The sets that only answer membership. A snapshot writes them sorted.
 const snapDiffUnordered = ['DrawnAgents.inView', 'DrawnAgents.mixed'];
