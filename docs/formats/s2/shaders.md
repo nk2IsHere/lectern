@@ -214,6 +214,22 @@ impellerc's own output for our translations, swapped in for the exe's shaders on
 - Skinned vertices arrive in the world, position as TEXCOORD7 and normal and tangent as they are.
 - A material may move its vertices, by sine waves over vertex colour or a constant offset; those shaders take depth before the offset.
 
+## Storage images [LOCAL research/2026-12-12/uav/scan_uavs.dart]
+
+- Only compute shaders declare typed UAVs: no vertex, pixel or geometry shader of the five packs has one. The float
+  ones have the return type FLOAT in every component, whatever format the exe binds to them. They are a 2D texture in
+  `CS_DepthReduction_Pass0` and `_PassN`, `CS_ComputeTest` and the EVSM blurs (`CS_EnvLightMakeEVSM_Blur0` to
+  `Blur4`), a 2D array texture in `Blur0` and the vertical blurs, and a typed buffer in `CS_DepthReduction_PassFinal`,
+  `CS_LightDepthParameters` and `CS_ShadowCascades_Auto` and `_Manual`. The others are UINT: buffers of the Bokeh
+  sprites, the caster culling, the line generation, the indirect draws and the cascades, and the 3D texture of the
+  light clustering. The exe binds the moment array as R16G16B16A16_UNORM and the depth range of `PassFinal` as
+  R32G32B32A32_FLOAT ([frame](frame.md)).
+- The translator declares every float storage image `rgba32f`, which is wrong for a UNORM view such as the moment
+  array's. No translated program that the port draws with declares a storage image: an episode's cooked libraries hold
+  only the vertex and pixel programs of the mesh and depth passes, 1,288 to 1,652 programs for each of Ep201 to Ep205,
+  none with a storage image. The port runs its own compute shaders for these passes, which declare `rgba16` for the
+  UNORM views.
+
 ## What the compute passes do [LOCAL dump_effects.dart]
 
 - Cascades (CS_ShadowCascades_Auto, one thread per cascade): the depth reduction's range, clamped by BufferShadow row 33, splits on `lambda * log + (1 - lambda) * uniform`, lambda in row 31's `w` and the count in row 32's `w`.
