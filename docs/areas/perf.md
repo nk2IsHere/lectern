@@ -948,7 +948,9 @@ M2 Pro.
   the Mac. At Beacon Town the resident memory went from 3,470 to 2,762 MB at the snapshot and its median from 3,303 to
   2,678 MB, glibc's arenas from 83 to 4 and from 1,364 to 702 MB with 148 MB free against 681, and the frame gaps did
   not move beyond the load's noise (11.2, 18.7 and 33.7 ms at p50, p90 and p99 against 11.4, 19.7 and 30.8). At Town
-  Fair the anonymous memory's median went from 1,777 to 1,605 MB. Engine patch 0048 took the treehouse's Vulkan memory
+  Fair the anonymous memory's median went from 1,777 to 1,605 MB, at the cliffs from 3,277 to 2,679 MB (glibc's free
+  memory from 693 to 254 MB) and at the treehouse from 1,293 to 1,047 MB, where nvidia-smi's median went from 2,090
+  to 1,720 MB. Engine patch 0048 took the treehouse's Vulkan memory
   from 1,445 to 1,364 MB. The F7 review's ring (about 330 MB of render targets)
   exists only with diagnostics. The measurement before took it for targets.
 - The GPU memory outside Flutter GPU's tally on the RTX (a measuring Vulkan layer, `scripts/ws/memtally`): at the
