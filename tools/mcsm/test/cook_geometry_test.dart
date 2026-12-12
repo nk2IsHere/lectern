@@ -131,4 +131,57 @@ void main() {
       [0, 2, 1],
     );
   });
+
+  // Each primitive of an S1 GLB has the vertices of the whole mesh; its
+  // pool takes only the range that its indices read.
+  test('S1: a primitive keeps the vertex range that it reads', () {
+    final dir = Directory.systemTemp.createTempSync('cook');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final b = GltfBuilder();
+    final pos = b.addFloatAccessor(
+      Float32List.fromList([for (var i = 0; i < 18; i++) i.toDouble()]),
+      'VEC3',
+    );
+    final nrm = b.addFloatAccessor(
+      Float32List.fromList([
+        for (var i = 0; i < 6; i++) ...[0, 1, 0],
+      ]),
+      'VEC3',
+    );
+    final a = b.addIndexAccessor(Uint16List.fromList([0, 1, 2]));
+    final c = b.addIndexAccessor(Uint16List.fromList([3, 4, 5]));
+    b.addMesh('m', [
+      {
+        'attributes': {'POSITION': pos, 'NORMAL': nrm},
+        'indices': a,
+      },
+      {
+        'attributes': {'POSITION': pos, 'NORMAL': nrm},
+        'indices': c,
+      },
+    ]);
+    File('${dir.path}/a.glb').writeAsBytesSync(b.toGlb());
+    final r = cookGeometry(
+      {'a': (file: GameFile.file('${dir.path}/a.glb'), mesh: null, name: 'a')},
+      dir.path,
+      [],
+      fscene: true,
+    );
+    expect(r.pools.single.vertexCount, 6);
+    expect(
+      [r.meshes['a#0']!.single.baseVertex, r.meshes['a#1']!.single.baseVertex],
+      [0, 3],
+    );
+    final pool = readGlb(
+      gzip.decode(File('${dir.path}/${r.pools.single.file}').readAsBytesSync())
+          as Uint8List,
+    );
+    final doc = GltfDocument(pool.json, [pool.bin]);
+    final prim =
+        ((pool.json['meshes']! as List).single as Map)['primitives'] as List;
+    final attrs = prim.single['attributes'] as Map;
+    // The second primitive's first vertex is the mesh's fourth.
+    expect(doc.floats(attrs['POSITION'] as int).sublist(9, 12), [9, 10, -11]);
+    expect(doc.uints(prim.single['indices'] as int).sublist(3, 6), [0, 2, 1]);
+  });
 }

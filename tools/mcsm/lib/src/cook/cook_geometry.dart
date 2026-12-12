@@ -166,9 +166,10 @@ const _fsceneStreams = [
 /// the 32-bit indices.
 CookedBatch _addFscene(
   GeometryPools pools,
-  FsceneVertices v,
+  FsceneVertices whole,
   Map<String, Object?> p,
 ) {
+  final v = _readRange(whole);
   final floats = v.skinned ? 26 : 18;
   final vertexBytes = v.vertices.buffer.asUint8List(
     v.vertices.offsetInBytes,
@@ -227,6 +228,33 @@ CookedBatch _addFscene(
     // No sphere: S1's builder culls its draws, and the culling stage reads
     // S2's object row to place a sphere, which S1's rows are not.
     sphere: const [0, 0, 0, -1],
+  );
+}
+
+/// The vertices of [v] from its least to its greatest index, with the
+/// indices from the first of them. Each primitive of a GLB has every vertex
+/// of its mesh and reads a range of them. A skinned primitive keeps them all,
+/// since the frame's skinning writes each of its vertices (skin_once.dart)
+/// and its draws read that output at the index.
+FsceneVertices _readRange(FsceneVertices v) {
+  if (v.skinned || v.indices.isEmpty) return v;
+  var lo = v.indices[0], hi = lo;
+  for (final i in v.indices) {
+    if (i < lo) lo = i;
+    if (i > hi) hi = i;
+  }
+  if (lo == 0 && hi == v.vertexCount - 1) return v;
+  const floats = 18;
+  return (
+    vertices: Float32List.sublistView(
+      v.vertices,
+      lo * floats,
+      (hi + 1) * floats,
+    ),
+    vertexCount: hi + 1 - lo,
+    indices: Uint32List.fromList([for (final i in v.indices) i - lo]),
+    indices32Bit: v.indices32Bit,
+    skinned: false,
   );
 }
 
