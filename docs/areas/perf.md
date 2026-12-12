@@ -93,6 +93,16 @@ output.
   set's tables and the collection grows again from empty. Per-frame scratch is a field of its owner from
   `prismarine_kept` (`KeptMap`, `KeptSet`, `KeptList`: insertion-ordered, `clear()` keeps the storage) or a typed list
   refilled by index. A list gathered each frame and kept while it holds the same objects is `keptCopyOf`'s.
+- No `BytesBuilder(copy: false)` for bytes written one at a time: its `addByte` makes a list of one byte per byte. A
+  writer that runs each frame writes into a buffer that it keeps.
+- `double.compareTo` boxes both doubles in a sort's comparison. A top-level or static `double` boxes each value written
+  to it; doubles kept between calls go in a typed list.
+- A file that a frame's loads read once and hand on, a texture or a mesh for the GPU or a chore's JSON for its parse,
+  is read from its archive into native memory and freed after that use (`GameFile.readOwned`). `GameFile.bytes`
+  copies the whole file into the Dart heap. A native list does not leave its isolate through `Isolate.exit`: a list
+  returned so read zeros in a JIT test once the worker had ended.
+- `int.toDouble()` on an int that the compile does not know as a small integer is a call that allocates a double in
+  release code (the S2 particles' sprite frame). `count + 0.0` converts in place.
 - Matrix products for blocks go through the typed cores (`matrixMultiplyInto`, `matrixInverseInto`). A value made of
   immutable parts, such as an agent's world, is returned again while its inputs are the same objects.
 
