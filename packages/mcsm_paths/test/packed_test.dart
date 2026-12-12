@@ -425,8 +425,8 @@ void main() {
     );
     if (Platform.isLinux) {
       final open = [
-        for (final l in Directory('/proc/self/fd').listSync().whereType<Link>())
-          _target(l),
+        for (final l in Directory('/proc/self/fd').listSync(followLinks: false))
+          if (l is Link) _target(l),
       ];
       expect(open, isNot(contains(endsWith('changed.zip (deleted)'))));
     }
