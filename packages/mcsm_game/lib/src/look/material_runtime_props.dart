@@ -400,7 +400,11 @@ class MaterialRuntimeProps {
   /// parameter has in the material's chain; null without runtime keys.
   PropSet? _build(_MaterialRuntime m) {
     if (!m.hasRuntime) return null;
-    final set = runtime.props.named('material-runtime:${m.name}');
+    final name = 'material-runtime:${m.name}';
+    // A restored session has the set from its snapshot, with the values
+    // that Lua gave it since its build.
+    if (runtime.props.namedOrNull(name) case final restored?) return restored;
+    final set = runtime.props.named(name);
     for (final (runtimeName, v) in m.values) {
       set.put(
         PropertyStore.parseKey(runtimeName),

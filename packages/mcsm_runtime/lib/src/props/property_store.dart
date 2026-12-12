@@ -306,6 +306,9 @@ class PropertyStore {
     () => PropSet._(this, name.toLowerCase(), 'runtime:${name.toLowerCase()}'),
   )!;
 
+  /// The named runtime set [name] once [named] has made it, else null.
+  PropSet? namedOrNull(String name) => _sets['runtime:${name.toLowerCase()}'];
+
   /// An agent's own set (created on demand; the session fills it).
   PropSet agent(String name) {
     final key = 'agent:${name.toLowerCase()}';
