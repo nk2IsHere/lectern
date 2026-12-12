@@ -146,6 +146,20 @@ final class GameSlices {
   /// `ep101_male`, or null.
   String? baseOfLayer(String name) => _byName[name]?.base;
 
+  /// Groups the overlays [names] into runs of `game update --slice` that
+  /// take no overlay of another run: an episode's base and layers go into
+  /// one run, any other overlay into a run of its own. A run of a layer
+  /// also takes its base. Returns each run's names by its first name, in
+  /// the order of [names].
+  Map<String, List<String>> runsApart(Iterable<String> names) {
+    final byEpisode = <String, List<String>>{};
+    for (final n in names) {
+      final o = overlayNamed(n);
+      (byEpisode[baseOfLayer(o) ?? o] ??= []).add(n);
+    }
+    return {for (final g in byEpisode.values) g.first: g};
+  }
+
   /// The id of the option whose overlay [name] is, such as `female` for
   /// `ep101_female`, or null for a slice's own overlay.
   String? optionIdOf(String name) => _byName[name]?.option?.option;

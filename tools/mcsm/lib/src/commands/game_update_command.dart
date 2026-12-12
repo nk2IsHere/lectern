@@ -141,7 +141,7 @@ class GameUpdateCommand extends Command<int> {
       return balanceRun(
         (argResults!['out'] as String?) ?? gameDir(),
         season,
-        commit: await _commit(repo, release),
+        commit: await updateCommit(repo, release),
         out: out,
       );
     }
@@ -181,7 +181,7 @@ class GameUpdateCommand extends Command<int> {
         s.single,
         game: game,
         installs: installs,
-        commit: await _commit(repo, release),
+        commit: await updateCommit(repo, release),
         staging: _staging(s.single.season),
         runSlicer: runSlicer,
         out: out,
@@ -499,7 +499,7 @@ class GameUpdateCommand extends Command<int> {
     // on for many minutes. An archive that a balance replaces meanwhile keeps
     // its space while this process holds it open.
     SliceOverlays.forgetAll();
-    final commit = await _commit(repo, release);
+    final commit = await updateCommit(repo, release);
     var step = 0, failed = 0;
     void progress(String what) => out.writeln('progress: $step/$todo $what');
     final jobs =
@@ -508,14 +508,11 @@ class GameUpdateCommand extends Command<int> {
     // processors, as the children run side by side.
     final share = '${(Platform.numberOfProcessors ~/ jobs).clamp(1, 64)}';
     final shares = {'MCSM_SHADER_JOBS': share, 'MCSM_THREADS': share};
-    // A child run of one overlay ([runEach]) reads the same folder,
-    // installs and checkout as this one. A run of an episode looks at its
-    // own season alone: the other season may have no folder yet while its
-    // first episode is made, which the run would take as its own to make.
-    final seasonOfSlice = {
-      for (final s in [...declared.slices, ...declared.options])
-        s.name: s.season,
-    };
+    // A child run of an overlay ([runEach]), or of the overlays of one
+    // episode ([GameSlices.runsApart]), reads the same folder, installs and
+    // checkout as this one. A run of an episode looks at its own season
+    // alone: the other season may have no folder yet while its first
+    // episode is made, which the run would take as its own to make.
     List<String> child(
       String name, {
       required bool migrationsOnly,
@@ -526,7 +523,9 @@ class GameUpdateCommand extends Command<int> {
       if (migrationsOnly) ...['--migrations-only', '--options='],
       season ? '--season=$name' : '--slice=$name',
       if (!season)
-        if (seasonOfSlice[name] case final of?) '--season=$of',
+        if (declared.ofOverlay(declared.overlayNamed(name.split(',').first))
+            case final s?)
+          '--season=${s.season}',
       '--out=$game',
       if (repo != null) '--repo=$repo',
       for (final MapEntry(:key, :value) in installs.entries) '--$key=$value',
@@ -691,16 +690,20 @@ class GameUpdateCommand extends Command<int> {
           for (final (t, p) in migrate)
             if (!t.isSeason && !(p.remake && holdOf(t.dir) != null)) (t, p),
       ];
-      if (apart.length > 1) {
-        final lost = await runEach(
-          [for (final (t, _) in apart) t.name],
-          (n) => child(n, migrationsOnly: true),
-          jobs: jobs,
-          out: out,
-          progress: progress,
-          command: command,
-          environment: shares,
-        );
+      final runs = declared.runsApart([for (final (t, _) in apart) t.name]);
+      if (runs.length > 1) {
+        final lost = {
+          for (final n in await runEach(
+            runs.keys.toList(),
+            (n) => child(runs[n]!.join(','), migrationsOnly: true),
+            jobs: jobs,
+            out: out,
+            progress: progress,
+            command: command,
+            environment: shares,
+          ))
+            ...runs[n]!,
+        };
         // The children put the episodes in place anew: what this process
         // read of them before is stale, and a season's balance reads them.
         for (final (t, _) in apart) {
@@ -831,12 +834,13 @@ class GameUpdateCommand extends Command<int> {
     // is made, whatever the other season's runs do, and a task that waits
     // for it meanwhile stages the slice of one of them
     // (game_update_runs.dart).
-    final episodeRuns = [
+    final runOf = declared.runsApart([
       for (final s in missing)
         if (declared.optionOf(s.name) case final of
             when of == null || !missingNames.contains(of))
           s.name,
-    ];
+    ]);
+    final episodeRuns = runOf.keys.toList();
     final apart = jobs > 1 && (pooled || episodeRuns.length > 1);
     if (apart) {
       final seasonOf = {
@@ -848,11 +852,13 @@ class GameUpdateCommand extends Command<int> {
         for (final n in [if (pooled) ...fresh, ...episodeRuns])
           n: fresh.contains(n)
               ? 1
-              : 1 +
-                    declared
-                        .optionsOf(n)
-                        .where((o) => missingNames.contains(o.name))
-                        .length,
+              : [
+                  for (final m in runOf[n]!) ...[
+                    m,
+                    for (final o in declared.optionsOf(m))
+                      if (missingNames.contains(o.name)) o.name,
+                  ],
+                ].length,
       };
       final runsLeft = <String, int>{};
       for (final n in overlays.keys) {
@@ -876,7 +882,10 @@ class GameUpdateCommand extends Command<int> {
             ...child(n, migrationsOnly: false, season: true),
             '--new-season',
           ],
-          UpdateRun.episode => child(n, migrationsOnly: false),
+          UpdateRun.episode => child(
+            runOf[n]!.join(','),
+            migrationsOnly: false,
+          ),
           UpdateRun.stage => [...child(n, migrationsOnly: false), '--stage'],
         },
         environmentOf: (n, kind) => kind == UpdateRun.season
@@ -976,17 +985,4 @@ class GameUpdateCommand extends Command<int> {
     );
     return failed == 0 ? 0 : 1;
   }
-
-  /// The commit that the update's steps record, a release's own or the
-  /// checkout's.
-  static Future<String> _commit(String? repo, McsmRelease? release) async =>
-      repo == null
-      ? release!.commit
-      : (await Process.run('git', [
-          '-C',
-          repo,
-          'rev-parse',
-          '--short=8',
-          'HEAD',
-        ])).stdout.toString().trim();
 }

@@ -496,3 +496,16 @@ void recordStep(String episode, MadeStep step) {
     ),
   );
 }
+
+/// The commit that the steps of `game update` record, the [release]'s own
+/// without a checkout, else the checkout [repo]'s.
+Future<String> updateCommit(String? repo, McsmRelease? release) async =>
+    repo == null
+    ? release!.commit
+    : (await Process.run('git', [
+        '-C',
+        repo,
+        'rev-parse',
+        '--short=8',
+        'HEAD',
+      ])).stdout.toString().trim();
