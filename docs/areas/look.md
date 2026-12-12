@@ -327,6 +327,15 @@ S2's look is in [s2](s2.md).
 
 ## Open items
 
+- S1's texel edge reads: S2's programs, which sample without the texture table, and the S1 draws outside the
+  pulled passes were not swept for coordinates that stay on a texel edge. The edge read was checked at the Town Fair
+  and in D1 on the M2 Pro and the RTX 4060 Ti, not in other episodes or on Windows.
+- The owner's note "local shadows have uneven edges" (Ep101 Town Fair, 1113.01 s, Jesse's forehead and shirt under
+  the local lights' shadows): 0.4.3 and 0.4.5 draw the frame byte for byte alike on the RTX 4060 Ti, Metal draws the
+  same edges, and a capture 1600 pixels wide shows them too. The exe's apply pass samples `random_lookup` with POINT
+  and WRAP and the shadow atlas with LINEAR, as the port does ([ORACLE ep101 adv_forestTreehouse, apitrace]). An exe
+  frame of this shot (`cs_meetLukas`, the branch after "Your beacon wasn't too shabby") is not compared yet
+  (`$MCSM_DATA/evidence/zfight/sbs/shadow_edge_mark*.png`).
 - The render scale of the Ep104 cottage basement's signs (`obj_signA` to `obj_signA04`, 0.86 × 0.58) has not been
   compared with the exe on a frame that shows their text; it follows Skyland Town's Inn sign.
 - The S2 builder takes a draw's switches from the glTF description of its material and its values, texture inputs and

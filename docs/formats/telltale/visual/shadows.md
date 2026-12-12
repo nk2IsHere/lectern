@@ -90,6 +90,8 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
   - a = occ.
 - occ is 4 taps rotated by `random_lookup.d3dtx` (at screen × 20/size), with the kernel kᵢ = (−sin(iπ/2), cos(iπ/2))·0.375(i+1)/1024.
 - Each tap is a bilinear 2×2 hardware compare (D24X8 with a linear sampler).
+- The apply pass samples `random_lookup.d3dtx` (64 × 64) with POINT filters and WRAP addressing and the map with
+  LINEAR filters and CLAMP addressing. [ORACLE ep101 adv_forestTreehouse, apitrace of the debug start's first choice]
 - occ is × `sat(N·L + doublesided)` × Light Intensity.
 - Casters combine by MAX (BLENDOPALPHA MAX).
 - The rotation leaves per-pixel noise on slanted faces where the PCF reach (the bilinear 2×2 plus the 1-texel sampling shift) spans about 2.5 texels against a small bias (the Wilderness light's 0.015 at 28° above the horizon), and FX_OcclusionFilter blurs it away.
