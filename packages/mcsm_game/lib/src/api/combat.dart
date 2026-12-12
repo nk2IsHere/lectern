@@ -56,6 +56,16 @@ void facePoint(GameAgent a, Vec target) {
   );
 }
 
+/// PathAgentFacePos and PathAgentFaceAgent: [target] (world) into [a]'s
+/// frame with its local y zeroed, back to world, then [facePoint]. The look
+/// stays in a's own plane but its roll goes, so a lean a chore's blocking
+/// left (Ep101 Backstage `use_axel_1`: 12°) straightens on the first face.
+void facePointLevel(GameAgent a, Vec target) {
+  final (ap, aq) = a.world;
+  final l = aq.conj.rotate(target - ap);
+  facePoint(a, aq.rotate(Vec(l.x, 0, l.z)) + ap);
+}
+
 // --- The physics movers (constructor, MoveTo, Update) ---
 
 /// One agent's physics object: an ObjData on its node and a Periodic (see
@@ -401,16 +411,13 @@ void bindCombatApi(LuaContext ctx) {
     return 0;
   });
 
-  // PathAgentFaceAgent(a, target): target's world position in
-  // a's frame, its local y zeroed, back to world, then FacePoint — a level
-  // look in a's own plane. Nothing unless both agents exist.
+  // PathAgentFaceAgent(a, target): a level look at target's world position
+  // in a's own plane. Nothing unless both agents exist.
   b('PathAgentFaceAgent', (L) {
     final a = ctx.toAgent(L.arg(1)), t = ctx.toAgent(L.arg(2));
     L.setTop(0);
     if (a == null || t == null) return 0;
-    final (ap, aq) = a.world;
-    final l = aq.conj.rotate(t.world.$1 - ap);
-    facePoint(a, aq.rotate(Vec(l.x, 0, l.z)) + ap);
+    facePointLevel(a, t.world.$1);
     return 0;
   });
 

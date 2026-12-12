@@ -1,7 +1,6 @@
 // Walk boxes and pathing (see formats/telltale/engine-api/walking.md).
 
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:prismarine_math/libm.dart' as libm;
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
@@ -11,6 +10,7 @@ import '../util/math3d.dart';
 import '../walk/path_mover.dart';
 import '../walk/walk_boxes.dart';
 import 'chores.dart' show waitOnController;
+import 'combat.dart' show facePointLevel;
 import 'math.dart' show luaToVec;
 import 'selectable.dart' show selectableBox;
 
@@ -205,16 +205,13 @@ void bindPathingApi(LuaContext ctx) {
     }
     return 0;
   });
-  // PathAgentFacePos: instantly, in the agent's horizontal plane.
+  // PathAgentFacePos: instantly, a level look in the agent's own plane
+  // (formats/telltale/engine-api/combat.md "Facing and turning").
   b('PathAgentFacePos', (L) {
     final a = ctx.toAgent(L.arg(1));
     final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
     L.setTop(0);
-    if (a == null) return 0;
-    final (p, q) = a.world;
-    final l = q.conj.rotate(pos - p);
-    if (l.x == 0 && l.z == 0) return 0;
-    setWorld(a, p, q * yawQuat(libm.atan2(l.x, l.z)));
+    if (a != null) facePointLevel(a, pos);
     return 0;
   });
   // PathAgentGetUsePosition(a, target).

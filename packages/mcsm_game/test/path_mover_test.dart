@@ -128,6 +128,20 @@ void main() {
     },
   );
 
+  // A use chore's blocking can leave the walker leaning (Ep101 Backstage
+  // use_axel_1 ends with Jesse rolled 12°); PathAgentFacePos is a level
+  // FacePoint in his own plane, so DirectControl's first face drops the roll
+  // (formats/telltale/engine-api/combat.md "Facing and turning").
+  test('PathAgentFacePos replaces a leaning rotation: roll goes, yaw kept', () {
+    f.run('''
+      AgentSetPos("Hero", Vector(0, 0, 0)); AgentSetRot("Hero", Vector(0, 90, 12))
+      PathAgentFacePos("Hero", Vector(5, 0, 0))
+      local r = AgentGetRot("Hero")
+      rec(math.floor(r.x * 1000 + 0.5), math.floor(r.y + 0.5), math.floor(r.z * 1000 + 0.5))
+    ''');
+    expect(f.out, ['0 90 0']);
+  });
+
   // S2's PathMover updates before the script step but writes its place into
   // a value of its own, which reaches the node at the Movers: the frame's
   // Lua reads where the walker stood after the last frame, the post-update
