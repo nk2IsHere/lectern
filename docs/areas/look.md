@@ -161,7 +161,12 @@ S2's look is in [s2](s2.md).
     only: their vertex stages read the pools and the rows through `bodies/scene/pulled_vertex.glsl` and
     `pulled_rows.glsl` (whose rows a test of `tools/mcsm` keeps equal to the cook's), the material's values from the
     material table (`bodies/four_lights_params.glsl`, `outline_params.glsl`) and its textures as texture arrays from
-    the bucket's table of 8 places (`bodies/pulled_table.glsl`, prismarine's `docs/areas/render.md`). The
+    the bucket's table of 8 places (`bodies/pulled_table.glsl`, prismarine's `docs/areas/render.md`). A texture
+    coordinate that does not change across a pixel's quad and lies within 1/1024 texel of a texel edge is read on the
+    edge. Vulkan's perspective interpolation put such a coordinate a few ulps to either side: Ivor's open mouth
+    (`skM1_ivor_mouthO`) maps its lower lip to v = 83/128 at every vertex, and its nearest samples took texel rows 82
+    and 83 from pixel to pixel on the RTX 4060 Ti at Ep101's Town Fair (825.27 s), a speckle that looked like z-fighting,
+    where Metal took row 83 throughout (`$MCSM_DATA/evidence/zfight/`). The
     bodies over flutter_scene 0.24.3's GLSL are in `bodies/scene/`, the skinned one with the joints in a JointInfo
     block. `LookPrograms` (`look_programs.dart`) gives the builder their forms. Each program's Metal source is the
     one that the cook compiled before the move, but for the two branches that never run in `depth/view_depth` and
