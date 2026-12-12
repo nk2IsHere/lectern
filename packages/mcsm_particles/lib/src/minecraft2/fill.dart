@@ -274,10 +274,13 @@ void _vertex(
   final fixed = q.frameIndex < 0;
   final start = fixed ? ~q.frameIndex : run >> 16;
   final count = fixed ? 1 : run & 0xffff;
-  final t = ucrt.fmodf(q.age * q.frameRate, count.toDouble());
+  // The sum converts in place, where the release compile made
+  // count.toDouble() a call that allocates a double.
+  final countD = count + 0.0;
+  final t = ucrt.fmodf(q.age * q.frameRate, countD);
   final f = t - (count - 0.01) >= 0 ? count - 0.01 : t;
   final z = f + start;
-  final w = ucrt.fmodf(f.floorToDouble() + 1, count.toDouble()) + start;
+  final w = ucrt.fmodf(f.floorToDouble() + 1, countD) + start;
   final fade = _fade(k, d);
   final tint = k.tint, gi = k.globalIntensity;
   final c0 = _byte(q.r * (gi * tint.x)), c1 = _byte(q.g * (gi * tint.y));
