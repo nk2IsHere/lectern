@@ -67,6 +67,7 @@ const _notices = {
   'stb_vorbis': 'stb_vorbis',
   'flutter_scene shaders': 'flutter_scene',
   'Monocraft': 'monocraft',
+  'TelltaleToolKit version database': 'telltaletoolkit',
 };
 
 Stream<LicenseEntry> _vendoredNotices() async* {
