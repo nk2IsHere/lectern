@@ -44,10 +44,10 @@ abstract interface class MigrationWork {
 List<String> get _seasons => [for (final p in gameProfiles()) p.season];
 
 /// The seasons and episodes of [game] in the order migrations run, each
-/// season after its episodes. An episode is an overlay with its
-/// own boot that depends on a season, or the base of an episode's layers. Mods carry no format. A folder whose
-/// name holds a dot, such as `ep202.next` of another run's swap, is not an
-/// overlay.
+/// season after its episodes. An episode is an overlay with its own boot
+/// that depends on a season, or the base of an episode's layers. Mods carry
+/// no format. A folder whose name holds a dot, such as `ep202.next` of
+/// another run's swap, is not an overlay.
 List<MigrationTarget> migrationTargets(String game) {
   final dir = Directory(game);
   if (!dir.existsSync()) return const [];
@@ -75,7 +75,7 @@ List<MigrationTarget> migrationTargets(String game) {
           ...SliceOverlays.dependenciesOf(SliceOverlays.metadataOf('$game/$d')),
     ].where(_seasons.contains).firstOrNull;
     // A base holds no manifest of its own. A run that writes its season's
-    // episodes folds it into its layers first, and a mark marks it.
+    // episodes folds it into its layers first. A mark marks it.
     if (season == null ||
         (overlayGameFile(at, 'manifest.json') == null &&
             !SliceOverlays.isBase(at))) {
