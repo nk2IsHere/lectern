@@ -390,10 +390,7 @@ class GameUpdateCommand extends Command<int> {
         if (pending.contains(s.name)) continue;
         final dir = '$game/${s.name}';
         final meta = overlayMetadata(dir);
-        // A making stopped between the episode's metadata.yml and its put in
-        // place leaves the metadata alone: the episode is made again.
-        final unmade =
-            meta != null && lastMade(meta) == null && ownFiles(dir).isEmpty;
+        final unmade = unmadeEpisode(dir);
         final why = unmade ? const ['missing'] : await episodeStale(dir, repo);
         if (why.isEmpty) continue;
         if (meta == null || unmade) {
@@ -431,8 +428,9 @@ class GameUpdateCommand extends Command<int> {
     Map<String, List<String>> records() => {
       for (final season in newest.keys)
         for (final s in slicesOf(season))
-          // A missing episode's records come with its making.
-          if (Directory('$game/${s.name}').existsSync())
+          // A missing or unmade episode's records come with its making.
+          if (Directory('$game/${s.name}').existsSync() &&
+              uncooked('$game/${s.name}', s.name) == null)
             if (staleRecords('$game/${s.name}', newest[season]!) case final r
                 when r.isNotEmpty)
               s.name: r,
@@ -544,6 +542,10 @@ class GameUpdateCommand extends Command<int> {
       for (final s in slicesOf(season)) {
         final episode = '$game/${s.name}';
         if (!Directory(episode).existsSync()) continue;
+        if (uncooked(episode, s.name) case final why?) {
+          out.writeln(why);
+          continue;
+        }
         final r = staleRecords(episode, beneath);
         if (r.isEmpty) continue;
         progress('${s.name} cooking ${r.join(', ')}');

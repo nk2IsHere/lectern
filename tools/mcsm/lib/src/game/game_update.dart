@@ -243,6 +243,24 @@ List<String> staleRecords(String episode, int beneathNewest) {
   ];
 }
 
+/// True for the overlay [episode] when its making stopped between its
+/// `metadata.yml` and its put in place, as a failed [mergeEpisode] leaves
+/// it. The next update makes it again.
+bool unmadeEpisode(String episode) {
+  final meta = overlayMetadata(episode);
+  return meta != null && lastMade(meta) == null && ownFiles(episode).isEmpty;
+}
+
+/// The line that says why the records of [episode], whose overlay is
+/// [name], are not cooked, or null when its manifest is found.
+String? uncooked(String episode, String name) {
+  if (overlayGameFile(episode, 'manifest.json') != null) return null;
+  return unmadeEpisode(episode)
+      ? '$name: not made, the next update makes it'
+      : '$name: no manifest.json, its records are not cooked; make it again '
+            'with `mcsm game remake $name`';
+}
+
 /// The newest of the files the cooked records of [season]'s episodes read
 /// from the season's folder.
 int seasonNewest(String game, String season) =>

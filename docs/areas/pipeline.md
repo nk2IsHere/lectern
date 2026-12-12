@@ -489,7 +489,9 @@ season's install of the same places without the options and without the checks.
   staged slice of its seasons that no make of this commit takes, a run of some slices only its own, and prints
   `progress: <slice> staged` for each that it takes. A stop at any point leaves either a complete slice with its mark,
   which the next update takes, or one without a mark, which it deletes. The game folder does not hold a half-made
-  overlay at any point (`game_update_stop_test.dart`). `--migrations-only` migrates and cooks the stale records and
+  overlay at any point (`game_update_stop_test.dart`). A put in place that fails after its `metadata.yml` leaves the
+  episode's folder with that file alone: the update cooks no record of it, prints `<episode>: not made, the next update
+  makes it` and the next update makes it again. `--migrations-only` migrates and cooks the stale records and
   makes no season or episode, as the player's Update Game Folder runs it. A season with a folder is planned without its
   install: its marks, rewrites, splits and cooks run, and a step that slices again or a missing episode prints that the
   season's install is not found and counts as not made. `--slice=ep101,ep102` limits the update to those slices. Each
@@ -730,9 +732,8 @@ season's install of the same places without the options and without the checks.
 
 ## Open items
 
-- `startOverlay` writes an episode's `metadata.yml` before `mergeEpisode` runs, so a merge that fails leaves an episode
-  folder without its `manifest.json`, and the update's last `cookSeason` then stops on the null check in `cookAgents`
-  where it should name the episode. Found from the stand-in's Linux failure (2026-12-09); no run has gone through it.
+- A failed put in place is checked through the stand-in's failing run (`game_update_stop_test.dart`), not with a merge of
+  the real tools that fails.
 - The stages beside the first episodes (`game update --stage`): the order, the bound on the stagings, a stop at each
   boundary of the steps (the stand-in tests) and a quit and a kill of a real run on the workstation, its folder the same
   as 0.3.0's at every path, are checked. Two A/B pairs on the Mac's SSD gave Ep101 within the load's noise and Ep201,
