@@ -29,6 +29,7 @@ final class StandIn {
     this.slowSeason = '4',
     this.firstFails = false,
     this.slowStage = '0',
+    this.failsPut = '',
   }) {
     for (final (season, exe, prefix) in [
       ('s1', 'GameApp.exe', 'MCSM_'),
@@ -54,6 +55,10 @@ final class StandIn {
 
   /// The seconds that a stage takes beyond its slice.
   final String slowStage;
+
+  /// The episode whose put in place fails after its metadata.yml, as a
+  /// failed mergeEpisode leaves it.
+  final String failsPut;
 
   String get game => '$root/game';
   String get installs => '$root/installs';
@@ -165,6 +170,7 @@ staged() { [ -f \$slices/\$1.made.ok ] && [ "\$(cat \$slices/\$1.made.ok)" = "\$
 put() {
   mkdir -p \$game/\$1; [ -f \$game/\$1/metadata.yml ] || cp \$t/\$1.start.yml \$game/\$1/metadata.yml
   echo "mid \$1" >> \$log
+  [ "\$1" = "$failsPut" ] && { echo "put \$1 failed" >> \$log; exit 1; }
   sleep 0.1
   rm -rf \$game/\$1.next; mkdir -p \$game/\$1.next
   cp -Rp \$t/\$1/manifest.json \$t/\$1/cooked \$game/\$1.next/
@@ -301,7 +307,9 @@ echo "end \$run" >> \$log
     await StandIn._(root, slow, fails).update();
   }
 
-  StandIn._(this.root, this.slowSeason, this.firstFails) : slowStage = '0';
+  StandIn._(this.root, this.slowSeason, this.firstFails)
+    : slowStage = '0',
+      failsPut = '';
 
   static String baseName(String p) => p.substring(p.lastIndexOf('/') + 1);
 

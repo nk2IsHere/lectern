@@ -48,6 +48,19 @@ void main() {
     });
   }
 
+  test('an episode whose put in place failed is left to the next update, '
+      'which makes it', () async {
+    final t = StandIn('${tmp.path}/failed_put', failsPut: 'ep103_male');
+    final (code, out) = await t.update();
+    expect(code, 1, reason: out);
+    expect(t.lines(), contains('put ep103_male failed'));
+    expect(File('${t.game}/ep103_male/manifest.json').existsSync(), isFalse);
+    expect(out, contains('ep103_male: not made, the next update makes it'));
+    final (again, outAgain) = await StandIn('${tmp.path}/failed_put').update();
+    expect(again, 0, reason: outAgain);
+    expect(differ(t.files(), whole), isEmpty, reason: outAgain);
+  });
+
   test('a slice staged by a stop is taken by the next update', () async {
     final t = StandIn('${tmp.path}/taken');
     expect(await t.stopAt('stage-end ep103_male'), isTrue);
