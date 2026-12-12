@@ -87,7 +87,8 @@ void main() {
   });
 
   group('the player\'s rows on the settings pages in play', () {
-    test('Mouse Sensitivity on Controls in both seasons', () {
+    test('Mouse Sensitivity on Controls and Interface Anti-Aliasing on '
+        'Graphics in both seasons', () {
       final d = Declarations.read(root: repo);
       for (final season in ['s1', 's2']) {
         expect(
@@ -95,7 +96,14 @@ void main() {
             for (final r in d.settingsRowsOf(season))
               (r.page, r.option, r.after),
           ],
-          [('ui_menuControls', 'mouseSensitivity', null)],
+          [
+            ('ui_menuControls', 'mouseSensitivity', null),
+            (
+              season == 's1' ? 'ui_menuGraphics' : 'ui_menuSettingsGraphics',
+              'uiMsaa',
+              null,
+            ),
+          ],
           reason: season,
         );
       }
@@ -116,10 +124,14 @@ void main() {
   after: master
 ''');
       final d = Declarations.fromFolders([base, t]);
-      expect(d.settingsRowsOf('s1'), isEmpty);
+      expect([for (final r in d.settingsRowsOf('s1')) r.option], ['uiMsaa']);
       expect(
         [for (final r in d.settingsRowsOf('s2')) (r.page, r.after)],
-        [('ui_menuControls', null), ('ui_menuSettingsAudioDisplay', 'master')],
+        [
+          ('ui_menuControls', null),
+          ('ui_menuSettingsGraphics', null),
+          ('ui_menuSettingsAudioDisplay', 'master'),
+        ],
       );
       File(
         '$t/settings_rows.yml',
