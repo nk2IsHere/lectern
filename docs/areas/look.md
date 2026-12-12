@@ -166,7 +166,9 @@ S2's look is in [s2](s2.md).
     edge. Vulkan's perspective interpolation put such a coordinate a few ulps to either side: Ivor's open mouth
     (`skM1_ivor_mouthO`) maps its lower lip to v = 83/128 at every vertex, and its nearest samples took texel rows 82
     and 83 from pixel to pixel on the RTX 4060 Ti at Ep101's Town Fair (825.27 s), a speckle that looked like z-fighting,
-    where Metal took row 83 throughout (`$MCSM_DATA/evidence/zfight/`). The
+    where Metal took row 83 throughout (`$MCSM_DATA/evidence/zfight/`). 132 of the base season's rigs have 4,253
+    triangles with a coordinate of this kind, most of them in the O and Scared mouths, Jesse's among them
+    (`sweep_s1_rigs.txt` there). The
     bodies over flutter_scene 0.24.3's GLSL are in `bodies/scene/`, the skinned one with the joints in a JointInfo
     block. `LookPrograms` (`look_programs.dart`) gives the builder their forms. Each program's Metal source is the
     one that the cook compiled before the move, but for the two branches that never run in `depth/view_depth` and
