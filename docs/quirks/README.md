@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-192 entries.
+193 entries.
 
 ## ep101
 
@@ -29,6 +29,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep102-magnus-interior-reported-bugs](Q-ep102-magnus-interior-reported-bugs.md) | faithful | Ep102 adv_magnusInterior | Defects in Magnus's interior reported from play as the original game's |
 | [Q-ep102-medallion-held-frame-pop](Q-ep102-medallion-held-frame-pop.md) | faithful | Ep102 adv_magnusInterior, the trap and Magnus talk (cs_triggerTrap_*, cs_Enter_2/8, cs_magnusStory_3) | The Order medallion jumps to Magnus's other side for one held, undrawn frame at chore switches |
 | [Q-ep102-narrator-voice-fallback](Q-ep102-narrator-voice-fallback.md) | faithful | Ep102 adv_nextTimeOnMC102, Narrator lines | The Next Time On narrator lines play as low-level FMOD channels, not Studio events |
+| [Q-ep102-olivia-repeater-line-no-lipsync](Q-ep102-olivia-repeater-line-no-lipsync.md) | faithful | Ep102 adv_ellieCourtyard, env_ellieCourtyard_cs_calvin_19, line 367176410 | Olivia's line "Guess we'll need to get another repeater" has no lip sync |
 
 ## ep104
 
