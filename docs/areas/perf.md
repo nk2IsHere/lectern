@@ -493,24 +493,34 @@ shorten the opens measured and held more than they saved in a 1.5 GB scope.
 [design](../superpowers/specs/2026-11-17-frame-pacing-design.md), `FramePace`); `display` and `2`–`4` fix it. The game
 steps on every n-th display frame, the fastest pace the scene holds evenly, decided once a second from late steps, steps
 without a picture and the stages' times. A rate holds while at most one step in 30 comes late and nine in ten get a
-picture, and the pace tries the faster rate early only when every stage, the GPU too, leaves 15 % of its interval free.
-Ep102's courtyard at 4K on the owner's RTX at 120 Hz (dump 10 of 2026-12-13) had one step in ten late at 120, which
-shook every pan and Jesse's moves; the old rule held 120 up to one in four late and took the GPU's 8 ms as fitting 8.33
-ms. `$MCSM_DATA/evidence/pace2/scripts/pace_sim.py` replays the old and the new rule: the courtyard settles at an even 60,
-Ep101 on the M2 Pro stays at 120 for 95 % of the time. The Frame Rate Limit in Settings, Graphics (Auto, Display Rate,
-60, 30; `frame_rate_limit.dart`) fixes the divisor as `--pace` does, by rate: the whole share of the display's rate
-nearest to the limit, from the next step, also in play; `--pace` wins over it. A step is whole display frames long, counted on a grid of frame starts that
-follows the earliest ticks, which makes game steps even where the pictures are. Steps that owe no picture measure
-nothing: a held frame, a frame whose plan draws no picture, as all do while the pause menu hides the scene, and a frame
-while the window is off screen. Without that headroom the pace tries the faster rate after eight seconds that held at the
-earliest, with longer waits after failed tries (prismarine's `docs/areas/loop.md`). A pause, a slow stretch or a
-window drag then does not keep a scene at a slower rate once its frames are fast again. The interval of the display
-frames comes from the frames' time stamps (prismarine's `VsyncInterval`): a frame that starts off the display's grid
-after a long frame does not change it. `$MCSM_DATA/evidence/pacepause/`
-has runs of Ep201 with a 30 s pause on the Mac. A route's replay is not paced unless `--pace=<n>` forces it. The
-profile's `pace` is the divisor. Two variants were tried and not kept. One held a plan that would be recorded across the
-next step's frame start until that frame's tick had run. The other ran Flutter's frames only on the display frames the
-game steps on, which showed fewer pictures in the lighter scenes. Neither moved the late steps.
+picture over the second and its last four seconds, or while it comes late no more often than the next slower rate did
+(one step in 60 more at most); the pace tries the faster rate early only when every stage, the GPU too, leaves 15 % of
+its interval free, and the slowest rate tries past single late steps (prismarine's `docs/areas/loop.md`). Ep102's
+courtyard at 4K on the owner's RTX at 120 Hz (dump 10 of 2026-12-13) had one step in ten late at 120, which shook every
+pan and Jesse's moves; the old rule held 120 up to one in four late and took the GPU's 8 ms as fitting 8.33 ms. In
+0.4.10 the same courtyard fell from 40 to 30 after one burst and held 30 for 14 minutes (run 2026-12-13 21:10): any late
+step in a second at 30 reset the wait for a try, while 30 came late more often than 40, one step in 13 at 30 against one
+in 110 at 40. On the RTX the late steps follow long GPU frames at every rate (at 30: 4 % after 10–12 ms of GPU, 9 %
+after 14–16, 17 % after 18–20) and are whole display frames that the UI's tick misses with its own work under 1 ms. The
+trace's steps without a new picture are a cut's held steps, which owe none: the RTX profiles show as many pictures as
+recorded plans. prismarine's `frame_pace_rates_test.dart` replays the courtyard's late steps per second by rate: from
+the quarter rate 0.4.10's pace spends 11 % of 600 s at 40, 0.4.11's 90 %; one step in five late at 120 still goes down
+within two seconds (`$MCSM_DATA/evidence/pace0411`). `$MCSM_DATA/evidence/pace2/scripts/pace_sim.py` replays the rule
+before 0.4.10's: the courtyard settles at an even 60, Ep101 on the M2 Pro stays at 120 for 95 % of the time. The Frame
+Rate Limit in Settings, Graphics (Auto, Display Rate, 60, 30; `frame_rate_limit.dart`) fixes the divisor as `--pace`
+does, by rate: the whole share of the display's rate nearest to the limit, from the next step, also in play; `--pace`
+wins over it. A step is whole display frames long, counted on a grid of frame starts that follows the earliest ticks,
+which makes game steps even where the pictures are. Steps that owe no picture measure nothing: a held frame, a frame
+whose plan draws no picture, as all do while the pause menu hides the scene, and a frame while the window is off screen.
+Without that headroom the pace tries the faster rate after eight seconds that held at the earliest, with longer waits
+after failed tries (prismarine's `docs/areas/loop.md`). A pause, a slow stretch or a window drag then does not keep a
+scene at a slower rate once its frames are fast again. The interval of the display frames comes from the frames' time
+stamps (prismarine's `VsyncInterval`): a frame that starts off the display's grid after a long frame does not change it.
+`$MCSM_DATA/evidence/pacepause/` has runs of Ep201 with a 30 s pause on the Mac. A route's replay is not paced unless
+`--pace=<n>` forces it. The profile's `pace` is the divisor. Two variants were tried and not kept. One held a plan that
+would be recorded across the next step's frame start until that frame's tick had run. The other ran Flutter's frames
+only on the display frames the game steps on, which showed fewer pictures in the lighter scenes. Neither moved the late
+steps.
 
 ### GC pacing
 
@@ -1578,6 +1588,13 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   - Input latency: in both modes, film the screen and the keyboard at 240 frames a second over ten presses of the key
     that opens the pause menu, or read PresentMon's time until a present is displayed. FIFO should add 0 to 8.3 ms at
     120 Hz and more only when the GPU runs past the refresh.
+- The pace of 0.4.11 in the courtyard on the owner's RTX, not run there (the workstation's GPU was in use): a live run of
+  `$MCSM_DATA/evidence/pace0411/routes/courtyard-live.jsonl` with `--profile` should hold 40 for most seconds after its
+  first windows. On the M2 Pro at 1920 × 1080 under load 5 to 18 the courtyard's GPU took 22 to 35 ms and both 0.4.10
+  and 0.4.11 held 30 (98 % and 96 % of 180 s, one and three one-second tries of 40; `runs/base1`, `runs/fix1`). Not
+  traced: why a step comes a display frame late after a long GPU frame while its tick's own work is under 1 ms. The
+  engine's frame timings on the RTX show the raster thread over 8.3 ms in 16 % of frames (FIFO) and 13 % (MAILBOX);
+  an `MCSM_FRAME_LOG` run there would show whether the UI's frame waits for the raster thread.
   - The run log gives `swapchain: FIFO, 3 images` for the default and `swapchain: MAILBOX, …` for the comparison.
 - The steady memory after the cuts of 0.4.6 ([Memory](#memory)). Not checked: a pair of the glibc arena limit at quiet
   loads on the RTX (other agents' players ran beside every run; the frame gaps of Beacon Town and the cliffs moved both
