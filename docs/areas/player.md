@@ -1037,7 +1037,10 @@ PrismUI".
 
 The layer shows the model of the frame whose picture is painted (`GameView.shownUis`). Each display frame takes the
 newest finished picture at its start (`RenderHost.latch`) and brings the shown model up to that picture's frame, which
-changes a fade or a screen with the 3D view in the frame that paints it, not two to four frames before. The screens get
+changes a fade or a screen with the 3D view in the frame that paints it, not two to four frames before. It then gives
+the runner the presentation copy that it paints (`FrameRunner.showing`). The engine's raster thread draws a display
+frame while the next one builds. A frame recorded meanwhile does not write that copy, or the screen would show a later
+picture and then an earlier one, as in Ep102's courtyard when the GPU is the bound. The screens get
 that frame's game clock (`UiScreenContext.clock`). While the plans draw no picture, as while S1's pause menu shows, the
 newest frame shows as its plan is asked and the menus answer input in the tick's own frame. The layer holds a change
 back at most 16 changes and 8 frames. The plan makers draw `GameView.drawn`, the active scenes without those that the UI

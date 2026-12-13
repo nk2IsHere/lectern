@@ -293,8 +293,7 @@ class RenderHost {
   /// Whether at most one plan is recorded per UI frame, the newest
   /// ([paceToFrames]): real time; not in captures, which await each plan in
   /// turn.
-  bool _paced = false;
-  bool _closed = false;
+  bool _paced = false, _closed = false;
 
   /// The recording time the plans recorded since the UI's last frame
   /// ended took (each as the runner's last record took: what a record of
@@ -495,15 +494,19 @@ class RenderHost {
 
   bool _takeNewest() {
     final t = runner.presented;
-    if (t == null || identical(t, _shown)) return false;
-    if (_trace) _log('paint ${Timeline.now} copy ${identityHashCode(t)}');
-    shown++;
-    onPainted?.call(_doneSeq);
-    view.showFrame(doneFrame);
-    _image?.dispose();
-    _image = t.asImage();
-    _shown = t;
-    return _taken = true;
+    final fresh = t != null && !identical(t, _shown);
+    if (fresh) {
+      if (_trace) _log('paint ${Timeline.now} copy ${identityHashCode(t)}');
+      shown++;
+      onPainted?.call(_doneSeq);
+      view.showFrame(doneFrame);
+      _image?.dispose();
+      _image = t.asImage();
+      _shown = t;
+      _taken = true;
+    }
+    runner.showing(_shown); // The raster thread reads it after this frame.
+    return fresh;
   }
 
   final _rendererWarned = <String>{};
