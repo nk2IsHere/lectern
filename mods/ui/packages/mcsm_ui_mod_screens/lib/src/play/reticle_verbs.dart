@@ -22,6 +22,17 @@ const _verbs = [
   'ui_reticle_icon4',
 ];
 
+/// S1's face buttons, the parent of each verb button at its place, which
+/// S1's Reticle.lua shows with each verb and gives its mesh on a pad, where
+/// the mouse takes the mesh away [LOCAL S1 Reticle.lua,
+/// kDefaultReticleAgentNames, setupVerbIcons, OnSetInputMode].
+const _faceButtons = [
+  'ui_reticle_expandDefaultFacebutton1',
+  'ui_reticle_expandDefaultFacebutton2',
+  'ui_reticle_expandDefaultFacebutton3',
+  'ui_reticle_expandDefaultFacebutton4',
+];
+
 /// The S2 icon of an S1 verb preset, the hand for the rest
 /// [LOCAL S2 ReticleVerb.lua, the verb presets].
 const _icons = {
@@ -58,6 +69,11 @@ const _verbMesh = 'ui_reticle_icon.d3dmesh';
 const _verbPill = 'ui_reticle_verbBackingRight';
 const _verbFont = 'GameplayBodyMedium';
 const _verbScale = 0.85, _verbTextAt = 0.75, _verbTextUp = 0.03;
+
+/// S2's face button, the parent of S2's verb at the verb's place, its
+/// button beside the verb's icon [LOCAL S2 ui_reticle.scene,
+/// ui_reticle_expandDefaultFacebutton.d3dmesh].
+const _faceMesh = 'ui_reticle_expandDefaultFacebutton.d3dmesh';
 
 /// The texture keys of S2's verb mesh's pill and icon.
 const _pillKey = 'tex.$_verbPill', _iconKey = 'tex.ui_icon_default';
@@ -289,6 +305,22 @@ class _ReticlePainter extends CustomPainter {
         ..[_iconKey] = icon
         ..[_pillKey] = ''
         ..remove('tint');
+      lookPainter.drawAgent(canvas, size, look);
+      // On a pad, the verb's face button as S2's beside the icon. The
+      // prompt art gives it the look of the pad in use.
+      final f = s.items[_faceButtons[i]]?.values;
+      if (f == null || f['shown'] != true || f['mesh'] is! String) continue;
+      if ((f['mesh']! as String).isEmpty) continue;
+      look
+        ..remove(_iconKey)
+        ..remove(_pillKey)
+        ..['mesh'] = _faceMesh
+        ..['texture'] = f['texture']
+        ..['alpha'] = f['alpha']
+        ..['matAlpha'] = f['matAlpha'];
+      for (final MapEntry(:key, :value) in f.entries) {
+        if (key.startsWith('tex.')) look[key] = value;
+      }
       lookPainter.drawAgent(canvas, size, look);
     }
     _drawOwn(canvas, size, 'ui_reticle_cursorDefault');

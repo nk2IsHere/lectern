@@ -11,6 +11,10 @@ import 'dart:typed_data';
 /// icon 0.15 units towards the pill [LOCAL Ep202 shipped frames at
 /// 157.98 s, 393.9 s and 682.4 s].
 const _verbIcon = 'ui_icon_default';
+
+/// The textures of the reticle's face buttons, which keep their side as the
+/// verb's icon does.
+const _faceButton = 'ui_reticle_expanddefaultfacebutton';
 const _verbIconNearer = -0.15;
 
 /// One textured part of a [UiMesh].
@@ -36,7 +40,9 @@ final class UiMeshPart {
        moveKeys = texture == null
            ? null
            : ['mu.$texture', 'mv.$texture', 'su.$texture', 'sv.$texture'],
-       keepsSide = texture == _verbIcon,
+       keepsSide =
+           texture == _verbIcon ||
+           (texture?.toLowerCase().startsWith(_faceButton) ?? false),
        middleX = _middleX(positions, indices);
 
   /// The item key after [prefix] of the [occurrence]-th material of a mesh

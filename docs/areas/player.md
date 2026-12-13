@@ -1112,6 +1112,9 @@ are tinted by the UI material's colour and light intensity and texts draw in S2'
 Pexico as S2's Gameplay fonts) at the agent's place, sized by its depth and its reference screen's height and wrapped at
 Text Width × 100. The screen `menu` mirrors the menus' scenes the same way with S1's menu meshes as S2's and each legend
 text as S2's legend buttons and the screen `reticle` mirrors `ui_reticle`.
+S1's reticle (`reticle_verbs.dart`) draws each verb as S2's verb at S1's verb button and, on a pad, S2's face button
+of that verb beside its icon, from S1's `ui_reticle_expandDefaultFacebutton1` to `4`, which S1's `Reticle.lua` shows
+with the verbs and gives their mesh only in pad mode. The flat picture of the button follows the pad's style.
 
 S1's popups (`UI_Popup.lua`) and both seasons' dialog boxes (`DialogBox.lua`) draw in one popup look
 (`popup_look.dart`) at S2's dialog box's place. S2's brightness popup and `UI_PopupWindow` popups draw mirrored.
@@ -1597,6 +1600,12 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- S1's verbs' face buttons on a pad (`$MCSM_DATA/evidence/padverbs/`): drawn since the fix, checked by
+  `reticle_pad_test.dart` (on S2's packed overlay with `MCSM_DATA` set; it skips without one) and a render of the
+  owner's Treehouse dump's reticle items. Not checked: a running Lectern with a pad, the button's size and place beside
+  S2's own reticle on a pad or the exe, the PlayStation and Nintendo flat pictures of these buttons (the render showed
+  the Xbox letters in every style; the test's data folder may lack the UI mod's pad glyphs), and the owner's two QTE
+  notes of that run (the struggle's cross drawn dark, an Xbox B on a QTE with a PlayStation pad).
 - The new playthrough after a playthrough's saves were deleted (`$MCSM_DATA/evidence/jesse3/`): on the owner's Windows
   store of 0.4.7, Female 3 picked after the only save of Playthrough 1 was deleted started that slot with its Male 1 and
   the male layer. The last save's deletion now deletes the playthrough, and a slot left with a Jesse and no saves some
