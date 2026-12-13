@@ -16,12 +16,14 @@ String modArtPath(String stem) => 'textures/$stem.png';
 /// converted KTX2 file, else the PNG of a mod's own art. Null when it holds
 /// neither.
 GameFile? overlayTextureFile(String dir, String stem) =>
-    overlayGameFile(dir, texturePath(stem)) ?? overlayGameFile(dir, modArtPath(stem));
+    overlayGameFile(dir, texturePath(stem)) ??
+    overlayGameFile(dir, modArtPath(stem));
 
 /// The picture of the texture [stem] in the overlays that [slice] reads, as
 /// [overlayTextureFile] finds it.
 GameFile? sliceTextureFile(String slice, String stem) =>
-    sliceGameFile(slice, texturePath(stem)) ?? sliceGameFile(slice, modArtPath(stem));
+    sliceGameFile(slice, texturePath(stem)) ??
+    sliceGameFile(slice, modArtPath(stem));
 
 /// Whether [f] is a converted texture's KTX2 file, not a mod's PNG.
 bool isKtx2Texture(GameFile f) => f.baseName.toLowerCase().endsWith('.ktx2');
