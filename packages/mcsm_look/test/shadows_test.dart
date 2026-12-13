@@ -147,6 +147,47 @@ void boundsTests() {
     expect(c[7], Vector3(1, 2, 0)); // c0 − c7 is the local XY diagonal
   });
 
+  test('view test: a skinned agent posed out of its bind-pose sphere is in '
+      'the view by its posed palette box', () {
+    // A camera at the origin that looks down -z in the mirrored frame, which
+    // sees Telltale's +z.
+    final frustum = Frustum.matrix(
+      makePerspectiveMatrix(radians(60), 1, 0.25, 1000),
+    );
+    // A title letter bound at x 20, out of the view, with its bind sphere.
+    final entries = [PaletteSphere('aa', Vector3(20, 0, 10), 1, 100)];
+    final bindSphere = Sphere.centerRadius(Vector3(20, 0, -10), 1 * 1.1 * 1.5);
+    expect(frustum.intersectsWithSphere(bindSphere), isFalse);
+    final scratch = Sphere.centerRadius(Vector3.zero(), 0);
+    bool posedIn(Matrix4 skin) {
+      final box = paletteBoxOf(entries, [skin])!;
+      return posedBoxInView(
+        frustum,
+        box.$1,
+        box.$2,
+        Matrix4.identity(),
+        scratch,
+      );
+    }
+
+    // In its bind pose it stays out. Its pose carries it to the view's
+    // middle, out of the bind sphere.
+    expect(posedIn(Matrix4.identity()), isFalse);
+    expect(posedIn(Matrix4.translation(Vector3(-20, 0, 0))), isTrue);
+    // The agent's world places the posed box.
+    final box = paletteBoxOf(entries, [Matrix4.identity()])!;
+    expect(
+      posedBoxInView(
+        frustum,
+        box.$1,
+        box.$2,
+        Matrix4.translation(Vector3(-20, 0, 0)),
+        scratch,
+      ),
+      isTrue,
+    );
+  });
+
   test('render scale: Render Axis Scale × Render '
       'Global Scale, each defaulting to 1', () {
     Object? v(String agent, String key) => switch ((agent, key)) {

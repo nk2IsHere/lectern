@@ -409,6 +409,32 @@ class MeshBounds {
   return mn == null || mx == null ? null : (mn, mx);
 }
 
+/// Whether a skinned agent's posed box [mn] to [mx] in its root space,
+/// placed by [toWorld] in the Telltale frame, meets [frustum] in the
+/// mirrored frame. The test takes the box's bounding sphere grown by half,
+/// as the bind-pose test grows a skinned sphere. Palette spheres do not
+/// hold every posed vertex (formats/telltale/visual/shadows.md "View
+/// culling"). [scratch] receives the sphere.
+bool posedBoxInView(
+  Frustum frustum,
+  Vector3 mn,
+  Vector3 mx,
+  Matrix4 toWorld,
+  Sphere scratch,
+) {
+  final c = scratch.center
+    ..setValues(
+      (mn.x + mx.x) * 0.5,
+      (mn.y + mx.y) * 0.5,
+      (mn.z + mx.z) * 0.5,
+    );
+  toWorld.transform3(c);
+  c.z = -c.z;
+  scratch.radius =
+      0.5 * mn.distanceTo(mx) * toWorld.getMaxScaleOnAxis() * 1.5 + 0.01;
+  return frustum.intersectsWithSphere(scratch);
+}
+
 final _boxC = Vector3.zero(),
     _boxR = Vector3.zero(),
     _boxLo = Vector3.zero(),

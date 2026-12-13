@@ -750,52 +750,19 @@ _CasterSkin _casterSkinFor(
 }
 
 /// [a]'s box corners this frame as the look's AgentBounds takes them: for a
-/// skinned agent every bone-palette sphere with vertices through its bone's
-/// skinning (posed root-space joint × inverse bind), hidden meshes
-/// included; else (or with no sphere resolving) the union of its meshes'
-/// stored boxes; then the 8 corners through the agent's world × render
-/// scale (formats/telltale/visual/shadows.md "View culling").
+/// skinned agent its posed box ([_posedBox]); else (or with no sphere
+/// resolving) the union of its meshes' stored boxes; then the 8 corners
+/// through the agent's world × render scale
+/// (formats/telltale/visual/shadows.md "View culling").
 List<Vector3>? _casterCorners(
   SceneAgent a,
   Vector3 scale,
   List<MeshBounds> meshes,
   Map<String, Matrix4>? binds,
 ) {
-  // The frame source keeps the agent's world for the whole frame, so the
-  // scale goes into a copy.
-  final world = _casterWorld
-    ..storage.setAll(0, a.world)
-    ..scaleByVector3(scale);
+  final world = _scaledWorld(a, scale);
   if (world.determinant().abs() < 1e-12) return null;
-  (Vector3, Vector3)? box;
-  if (binds != null) {
-    final c = _casterSkinFor(a.name, meshes, binds);
-    final bones = c.bones;
-    final posed = bones.isEmpty ? null : a.joints?.call(c.palette);
-    final fill = posed == null ? null : rowsFill[posed];
-    if (posed != null && fill != null && fill == c.rowsFill) {
-      box = c.box;
-    } else if (posed != null) {
-      final skins = c.skins, bindOf = c.bindOf;
-      for (var k = 0; k < bones.length; k++) {
-        // The posed rows over the identity's last row (setEntry's places),
-        // then p * bind, as Matrix4's `*` multiplies a copy of p.
-        final m = skins[k], e = m.storage, o = k * 12;
-        for (var r = 0; r < 3; r++) {
-          for (var col = 0; col < 4; col++) {
-            e[col * 4 + r] = posed[o + r * 4 + col];
-          }
-        }
-        e[3] = 0;
-        e[7] = 0;
-        e[11] = 0;
-        e[15] = 1;
-        m.multiply(bindOf[k]);
-      }
-      box = c.box = paletteBoxOf(c.entries, c.entrySkins);
-      c.rowsFill = fill;
-    }
-  }
+  var box = binds == null ? null : _posedBox(a, meshes, binds);
   if (box == null) {
     Vector3? mn, mx;
     for (final m in meshes) {
@@ -811,6 +778,47 @@ List<Vector3>? _casterCorners(
     box = (mn, mx);
   }
   return exeCorners(box.$1, box.$2, world);
+}
+
+/// [a]'s world × render [scale] in a kept matrix that the next call
+/// overwrites.
+Matrix4 _scaledWorld(SceneAgent a, Vector3 scale) => _casterWorld
+  ..storage.setAll(0, a.world)
+  ..scaleByVector3(scale);
+
+/// [a]'s posed box in its root space: every bone-palette sphere with
+/// vertices through its bone's skinning (posed root-space joint × inverse
+/// bind), hidden meshes included; null when no sphere resolves. Kept while
+/// the frame source's joint rows have the same fill.
+(Vector3, Vector3)? _posedBox(
+  SceneAgent a,
+  List<MeshBounds> meshes,
+  Map<String, Matrix4> binds,
+) {
+  final c = _casterSkinFor(a.name, meshes, binds);
+  final bones = c.bones;
+  final posed = bones.isEmpty ? null : a.joints?.call(c.palette);
+  if (posed == null) return null;
+  final fill = rowsFill[posed];
+  if (fill != null && fill == c.rowsFill) return c.box;
+  final skins = c.skins, bindOf = c.bindOf;
+  for (var k = 0; k < bones.length; k++) {
+    // The posed rows over the identity's last row (setEntry's places),
+    // then p * bind, as Matrix4's `*` multiplies a copy of p.
+    final m = skins[k], e = m.storage, o = k * 12;
+    for (var r = 0; r < 3; r++) {
+      for (var col = 0; col < 4; col++) {
+        e[col * 4 + r] = posed[o + r * 4 + col];
+      }
+    }
+    e[3] = 0;
+    e[7] = 0;
+    e[11] = 0;
+    e[15] = 1;
+    m.multiply(bindOf[k]);
+  }
+  c.rowsFill = fill;
+  return c.box = paletteBoxOf(c.entries, c.entrySkins);
 }
 
 /// A set's occlusion draw as last made, with what made it.

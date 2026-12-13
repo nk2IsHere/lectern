@@ -222,6 +222,13 @@ S2's look is in [s2](s2.md).
 - Shadows: every type-3 and type-9 light, up to 12, draws per-caster 1024² orthographic maps into a shared atlas.
   Receivers read a screen-space occlusion buffer filtered by S1's FX_OcclusionFilter and casters write a slope bias.
   Agents out of the view draw nothing but still cast.
+- The view test keeps an agent while one of its material spheres meets the view. They are placed by its world at the
+  bind pose and grown by 1.1 × 1.5 for a skinned mesh. Two tests over the exe's keep more agents in the view
+  ([shadows](../formats/telltale/visual/shadows.md) "The view test is the unposed mesh box without the render
+  scale"). A render-scaled agent is in the view when a sphere scaled with it meets the view. Ep102's title
+  (`obj_logoMinecraftSM`, Render Global Scale 3) was dropped while half of it was in the frame at 253.3–253.5 s and
+  then popped in. A skinned agent is in the view when the sphere around its posed palette box, the box of its shadow
+  casters, grown by half, meets the view.
 - Shadow edges are smooth by default, a choice of look over the exe's. The occlusion pass weights each map's
   compares of the 3 × 3 texels around a pixel by two bilinear compares a texel apart (`TtSmoothLit` in
   `shadow/occlusion`), without the exe's 4 taps rotated by `random_lookup`. Its rgb then holds the view-space normal's

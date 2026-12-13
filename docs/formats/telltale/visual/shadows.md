@@ -133,6 +133,7 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
 - World Chicken Zombie's chickens have Render Global Scale 2.2. [LOCAL]
   `Chicken38` placed under the camera at y −0.3 with scale 2.2 or 6 draws nothing, and at y 0.13 it fills the frame.
   In `auto_acted_4` it passes the camera at 13.326 s and is not drawn.
+- The port keeps such agents in the view by scaled spheres and posed boxes ([look](../../../areas/look.md) "Passes").
 
 ### Equal-depth surfaces
 

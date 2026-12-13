@@ -141,6 +141,30 @@ extension _TtAgentDraws on LookPasses {
           break;
         }
       }
+      // A render-scaled agent is in the view when a set's sphere, scaled
+      // with the agent, meets it. The exe tests the unscaled box and drops
+      // Ep102's scaled title while half of it is in the frame
+      // (formats/telltale/visual/shadows.md "The view test is the unposed
+      // mesh box without the render scale"). The port draws it.
+      if (!inView && (scale.x != 1 || scale.y != 1 || scale.z != 1)) {
+        inView = _scaledSetsInView(a, sets, scale, kept.rig != null, sphere);
+      }
+      // A skinned agent out of its bind-pose spheres is in the view when its
+      // posed box is. A pose can carry a mesh far from its bind pose, and the
+      // exe culls by the unposed box (formats/telltale/visual/shadows.md "The
+      // view test is the unposed mesh box"). The port draws it.
+      if (!inView && binds != null) {
+        final box = _posedBox(a, _casterMeshes(kept), binds);
+        inView =
+            box != null &&
+            posedBoxInView(
+              _frustum,
+              box.$1,
+              box.$2,
+              _scaledWorld(a, scale),
+              sphere,
+            );
+      }
     }
     if (!inView && !_castsAny(look, sets)) {
       if (a.bones == null && !still) {
@@ -579,18 +603,50 @@ extension _TtAgentKeep on LookPasses {
     Vector3 scale,
     _AgentSets sets,
     Map<String, Matrix4>? binds,
+  ) => _casterCorners(a, scale, _casterMeshes(sets), binds);
+
+  /// Whether a sphere of [sets], scaled by the agent's render [scale] about
+  /// its origin and placed by its world, meets the view. A skinned set's
+  /// sphere grows as the bind-pose test grows it.
+  bool _scaledSetsInView(
+    SceneAgent a,
+    List<(String, TtMaterial, int, LookObject, _Prim)> sets,
+    Vector3 scale,
+    bool skinned,
+    Sphere sphere,
   ) {
-    final list = sets.entry?.json['meshes'] as List?;
-    var meshes = sets.casterMeshes;
-    if (meshes == null || !identical(sets.casterMeshesOf, list)) {
-      sets.casterMeshesOf = list;
-      // alloc: an agent's sets or entry changed
-      meshes = sets.casterMeshes = [
-        for (final m in (list ?? const []).cast<Map>())
-          if (m['mesh'] case final String name) ?sets.meshBounds[name],
-      ];
+    final w = a.world;
+    final grow =
+        math.max(scale.x.abs(), math.max(scale.y.abs(), scale.z.abs())) *
+        (skinned ? 1.1 * 1.5 : 1.0);
+    for (var i = 0; i < sets.length; i++) {
+      final tt = sets[i].$2;
+      final s = tt.sphereCenter;
+      final x = s.x * scale.x, y = s.y * scale.y, z = s.z * scale.z;
+      sphere
+        ..center.setValues(
+          w[0] * x + w[4] * y + w[8] * z + w[12],
+          w[1] * x + w[5] * y + w[9] * z + w[13],
+          -(w[2] * x + w[6] * y + w[10] * z + w[14]),
+        )
+        ..radius = tt.sphereRadius * grow + 0.01;
+      if (_frustum.intersectsWithSphere(sphere)) return true;
     }
-    return _casterCorners(a, scale, meshes, binds);
+    return false;
+  }
+
+  /// The bounds of the meshes of [sets]' entry, kept while the entry's mesh
+  /// list is the same object.
+  List<MeshBounds> _casterMeshes(_AgentSets sets) {
+    final list = sets.entry?.json['meshes'] as List?;
+    final meshes = sets.casterMeshes;
+    if (meshes != null && identical(sets.casterMeshesOf, list)) return meshes;
+    sets.casterMeshesOf = list;
+    // alloc: an agent's sets or entry changed
+    return sets.casterMeshes = [
+      for (final m in (list ?? const []).cast<Map>())
+        if (m['mesh'] case final String name) ?sets.meshBounds[name],
+    ];
   }
 
   /// The agent memos of [frame] in the view being built, by agent name.
