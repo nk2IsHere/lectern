@@ -1,7 +1,9 @@
-// MCSM_PLAY_PRESS: the mouse and keys of a window pressed at game times in
-// play, for unattended checks of the pointer over the screens of play, such
-// as the pause menu.
+// MCSM_PLAY_PRESS: the mouse, keys and pad of a window pressed at game
+// times in play, for unattended checks of the pointer over the screens of
+// play, such as the pause menu, and of the pad's prompts.
 import 'dart:io';
+
+import 'play_pad.dart';
 
 /// One step of `MCSM_PLAY_PRESS`.
 sealed class PlayPress {
@@ -45,6 +47,15 @@ final class PlayDevice extends PlayPress {
   final bool pad;
 }
 
+/// Holds the input [input] of the pad of `MCSM_PLAY_PAD` for [seconds]:
+/// a button by [PlayPad.buttonOf]'s names, a trigger, or a stick pushed to
+/// ([x], [y]).
+final class PlayPadPress extends PlayPress {
+  const PlayPadPress(this.input, this.seconds, {this.x = 0, this.y = 0});
+  final String input;
+  final double seconds, x, y;
+}
+
 /// The steps of `MCSM_PLAY_PRESS` in the form
 /// `10:key:escape,12:move:300:400,13:click`, a game time in seconds and a
 /// step joined by commas.
@@ -74,8 +85,23 @@ final class PlayPressScript {
       ['key', final k] when _keys.contains(k) => PlayKey(k),
       ['device', 'pad'] => const PlayDevice(pad: true),
       ['device', 'keys'] => const PlayDevice(pad: false),
+      ['pad', final b] => _pad(b, 0.12),
+      ['pad', final b, final s] => _pad(b, double.parse(s)),
+      ['pad', final st, final x, final y, final s]
+          when st == 'lstick' || st == 'rstick' =>
+        PlayPadPress(
+          st,
+          double.parse(s),
+          x: double.parse(x),
+          y: double.parse(y),
+        ),
       _ => throw FormatException('MCSM_PLAY_PRESS: no step $part'),
     };
+  }
+
+  static PlayPadPress _pad(String input, double seconds) {
+    if (!PlayPad.axes.contains(input)) PlayPad.buttonOf(input);
+    return PlayPadPress(input, seconds);
   }
 
   static const _keys = {'escape', 'enter', 'up', 'down', 'left', 'right'};

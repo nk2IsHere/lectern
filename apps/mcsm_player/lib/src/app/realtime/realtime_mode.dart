@@ -49,6 +49,7 @@ import '../debug/fast_forward.dart';
 import '../debug/frame_recorder.dart';
 import '../debug/game_info.dart';
 import '../debug/issue_replay.dart';
+import '../debug/play_pad.dart';
 import '../debug/play_press_script.dart';
 import '../debug/profiling.dart' show closeProfiler;
 import '../debug/review_shots.dart';

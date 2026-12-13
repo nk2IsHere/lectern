@@ -32,6 +32,15 @@ extension _PlayPresses on _PlayerAppState {
       UiActiveInput.use(pad: pad);
       return;
     }
+    if (step case PlayPadPress(
+      :final input,
+      :final seconds,
+      :final x,
+      :final y,
+    )) {
+      PlayPad.shared?.press(input, seconds, x: x, y: y);
+      return;
+    }
     final box = _sceneKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || _size == Size.zero) return;
     final binding = GestureBinding.instance;
@@ -142,7 +151,7 @@ extension _PlayPresses on _PlayerAppState {
             ),
           );
         });
-      case PlayDevice():
+      case PlayDevice() || PlayPadPress():
         break;
       case PlayKey(:final name):
         final (physical, logical) = switch (name) {
@@ -219,4 +228,5 @@ String _playStepText(PlayPress step) => switch (step) {
   PlayRelease() => 'release',
   PlayKey(:final name) => 'key $name',
   PlayDevice(:final pad) => pad ? 'device pad' : 'device keys',
+  PlayPadPress(:final input, :final seconds) => 'pad $input $seconds',
 };
