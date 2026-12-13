@@ -207,7 +207,7 @@ class SimHost {
         // Real time preloads on worker isolates; captures
         // keep the synchronous loads.
         preload: a.capture == null,
-      );
+      )..debugMenuAllowed = a.developerOptions;
     }
 
     var game = make();
@@ -502,6 +502,7 @@ class SimHost {
         : ops;
     final flags = applyInput(game, live);
     if (flags['autopilot'] case final v?) autopilotLive = v;
+    if (flags['debugMenu'] case final v?) game.debugMenuAllowed = v;
     // A restart along this run's recording plays live from its target.
     if (flags['routeEnd'] == true) route = null;
   }

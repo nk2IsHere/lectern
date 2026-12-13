@@ -288,8 +288,7 @@ class Session {
   /// Whether the debug keys act (F1, F3, F5, F6, F7, F12, P, [ and the
   /// speed keys): in a run the main menu started, while the player's
   /// developer option is on; always in a developer's run.
-  bool get developerKeys =>
-      !_args.menu || developerOptionsOn(_args.renderPrefs);
+  bool get developerKeys => _args.developerOptions;
 
   /// A graphics option's value for the F1 panel ("Render - …"): the run's
   /// own choice, else the player's in the game's prefs; null: its default.
@@ -336,6 +335,7 @@ class Session {
     }
     _args.renderPrefs = p;
     renderer?.setPrefs(p);
+    if (key == developerKey) sim.post(FlagOp('debugMenu', developerKeys));
     onRenderPrefs?.call(p);
   }
 

@@ -97,6 +97,10 @@ class PlayerArgs {
   /// `--diagnostics=on|off`, null when the command line does not give it.
   final bool? diagnosticsAsked;
 
+  /// True when the developer tools are on: always in a developer's run, in
+  /// a run that the main menu started while Enable Developer Options is on.
+  bool get developerOptions => !menu || developerOptionsOn(renderPrefs);
+
   /// True when the run keeps its record for diagnosis. The record is the run
   /// folder with its trace, events and route, the snapshot shadow, the F7
   /// review's frame history and the frame gaps of the end report. A

@@ -163,6 +163,11 @@ class GameSession implements SceneHooks {
   /// replays).
   final UserStore? store;
 
+  /// False keeps the shipped debug menu (`ui_debug`) from opening. The
+  /// player clears it in a run of the main menu without its developer
+  /// options. The UI mod's DebugMenu.lua reads it through PrismUI.
+  bool debugMenuAllowed = true;
+
   /// A debug god mode (the player's toggle, not the exe's): the game's own
   /// switches, set each frame before the scripts run and recorded per frame.
   /// - The "Enable God Mode" pref: Struggle.lua and StruggleQTE.lua mash

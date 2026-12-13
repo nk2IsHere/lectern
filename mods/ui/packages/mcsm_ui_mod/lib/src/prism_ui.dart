@@ -101,6 +101,10 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
     model.close(str(L, 1));
     return 0;
   });
+  fn('DebugMenuAllowed', (L) {
+    L.push(ctx.session.debugMenuAllowed);
+    return 1;
+  });
   fn('IsOpen', (L) {
     L.push(model.isOpen(str(L, 1)));
     return 1;
