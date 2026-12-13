@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -122,5 +123,67 @@ void main() {
     );
     await tester.pump();
     expect((backs, v.on, c.count), (2, true, 0));
+  });
+
+  testWidgets('a pad answers the popup, and a still pointer keeps no focus', (
+    tester,
+  ) async {
+    final c = UiSettingsChanges(), v = _Values();
+    var backs = 0;
+    late StateSetter set;
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (_, _) => UiActiveInputScope(
+          child: UiTheme(
+            kit: UiKit.empty(),
+            child: UiView(
+              child: StatefulBuilder(
+                builder: (context, s) {
+                  set = s;
+                  return UiSettingsScreen(
+                    UiSettingsPage(
+                      path: const ['Main Menu', 'Settings'],
+                      tabs: [v.tab(c)],
+                      tab: 0,
+                      onTab: (_) {},
+                      onBack: () => backs++,
+                      changes: c,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    set(() => (v.tab(c).rows[0] as UiSettingCheck).onChanged(false));
+    await tester.pump();
+    final pad = UiPadNavigator();
+    Future<void> press(UiPadButtons b) async {
+      pad.update(b, const Duration(milliseconds: 16));
+      await tester.pump();
+      pad.update(const UiPadButtons(), const Duration(milliseconds: 16));
+      await tester.pump();
+    }
+
+    await press(const UiPadButtons(back: true));
+    expect(find.byType(UiPopup), findsOneWidget);
+    await press(const UiPadButtons(down: true));
+    // The pointer at rest over Apply, as a hover without travel.
+    final apply = tester.getCenter(
+      find.byWidgetPredicate((w) => w is UiText && w.text == 'Apply').last,
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: apply);
+    await tester.pump();
+    await mouse.moveTo(apply);
+    await tester.pump();
+    await press(const UiPadButtons(accept: true));
+    expect((backs, v.on, c.count), (1, true, 0));
+    expect(find.byType(UiPopup), findsNothing);
+    await mouse.removePointer();
   });
 }

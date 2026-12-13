@@ -340,9 +340,11 @@ class _UiControlState extends State<UiControl> {
   }
 
   /// Gives the control the focus when the pointer moves over it. A list
-  /// that scrolls under a still pointer moves no focus.
-  void _pointerMoved(PointerHoverEvent _) {
+  /// that scrolls under a still pointer moves no focus. A hover without
+  /// travel gives no focus either.
+  void _pointerMoved(PointerHoverEvent e) {
     if (!widget.hoverFocus || !widget.enabled || _node.hasFocus) return;
+    if (e.delta == Offset.zero) return;
     UiControl._byPointer = true;
     _node.requestFocus();
     // The focus changes in the next focus update, after this event.
