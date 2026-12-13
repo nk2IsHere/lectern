@@ -467,8 +467,13 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
       if (s.project.toLowerCase() == e.episodeSet.toLowerCase()) s,
   ]..sort((a, b) => a.date.compareTo(b.date));
   // The season's playthroughs, one save slot each, then the next free slot
-  // for a new one.
-  final slots = {for (final s in all) s.slot}.toList()..sort(bySlot);
+  // for a new one. A slot with a Jesse and no saves, such as one whose
+  // saves were all deleted, is a playthrough too: a new game there keeps its
+  // Jesse, so the new playthrough takes the slot after it.
+  final slots = {
+    for (final s in all) s.slot,
+    ...?m.seasons[e.season]?.jesse.keys,
+  }.toList()..sort(bySlot);
   final fresh =
       'saveslot${slots.isEmpty ? 1 : slotNumber(slots.last) + 1}.bundle';
   final label = stripMarkup(episodeTitles(m, e).$1);

@@ -78,6 +78,16 @@ void main() {
       expect(jesseTexture(g, texture, seconds: 130), 'skM1_jesseB.d3dtx');
     }, skip: !ready);
 
+    // The menu's New Game with Female 3 boots her layer with choice 3.
+    final female = '${gameDir()}/ep101_female';
+    test('a new game with female Jesse 3 (choice 3) on her layer', () {
+      final g = GameSession(female, log: (_) {}, timeSeed: fixedTimeSeed);
+      g.bootEpisode(g.bootEpisodeSet, jesse: 3);
+      expect(slotChoice(g), '3');
+      expect(jesseTexture(g, texture, seconds: 130), 'skM1_jesseB.d3dtx');
+      expect(g.runtime.properties('logic_game')['logic_genderSFX'], 0.0);
+    }, skip: overlayGameFile(female, 'manifest.json') == null);
+
     test('a new game without a pick keeps the default male Jesse 1', () {
       final g = GameSession(slice, log: (_) {}, timeSeed: fixedTimeSeed);
       g.bootEpisode(g.bootEpisodeSet);

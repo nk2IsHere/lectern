@@ -80,6 +80,7 @@ void main() {
             ),
             onStart: (s) => started.add({
               'entry': s.entry.name,
+              'path': s.entry.path,
               ...jsonDecode(jsonEncode(s.start)) as Map,
             }),
             onExit: () {},
@@ -287,6 +288,41 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(started.single['slot'], slot);
     expect(started.single.containsKey('jesse'), isFalse);
+    expect(tester.takeException(), isNull);
+  }, skip: !ready);
+
+  testWidgets('a slot with a Jesse and no saves keeps its Jesse, and New '
+      'Game takes the next slot with the picked Jesse', (tester) async {
+    // The owner's S1 store after deleting the only save of Playthrough 1:
+    // the slot keeps Player Choice 4 (Male 1) and has no saves
+    // (data/evidence/jesse3). Female 3 picked in More Options went to that
+    // slot without its `jesse`, which played the male layer.
+    final read0 = await read(tester);
+    const slot = 'saveslot1.bundle';
+    final s1 = read0[1]!;
+    final seasons = {
+      ...read0,
+      1: MenuSeasonData(
+        texts: s1.texts,
+        saves: const [],
+        prefs: s1.prefs,
+        jesse: const {slot: 4},
+      ),
+    };
+    final (state, started) = await pumpMenu(tester, seasons);
+    state.setJesse(1, 3);
+    state.open('episode:ep101_male');
+    await tester.pump(const Duration(milliseconds: 400));
+    final rows = buildMenuPage(state, state.pages.last).settings!.shown!.rows;
+    expect([for (final r in rows) r.id].take(3), ['new:$slot', 'new', 'jesse']);
+    (rows[1] as UiSettingButton).onPressed();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(started.single['slot'], 'saveslot2.bundle');
+    expect(started.single['jesse'], 3);
+    final ep101 = catalog[1]!.firstWhere((e) => e.name == 'ep101_male');
+    if (ep101.holds('female')) {
+      expect(started.single['path'], ep101.withJesse('female').path);
+    }
     expect(tester.takeException(), isNull);
   }, skip: !ready);
 }

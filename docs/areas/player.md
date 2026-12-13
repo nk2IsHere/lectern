@@ -756,7 +756,9 @@ losslessly.
 #### Playthroughs, saves and Jesse
 
 The legend's More Options, which Down from the cards or a pad's top button opens as in S2's `Menu_Episodes.lua`, lists
-the episode's playthroughs: the store's save slots (`saveslot<n>.bundle`, each with its own saves and event log). It
+the episode's playthroughs: the store's save slots (`saveslot<n>.bundle`, each with its own saves and event log), among
+them a slot with a Player Choice and no saves, such as one whose saves were all deleted, which keeps its Jesse, so that a
+new playthrough takes the slot after it with the Jesse picked. It
 offers Continue for each playthrough with a save of the episode, New Game in each playthrough, New Game in a new
 playthrough, the new playthrough's Jesse and, for a later episode, the earlier episodes' choices: Mine (the
 playthrough's event log), Random, Set A or Set B. The run's start carries its `slot`. A Debug tab, shown while the
@@ -1586,6 +1588,12 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- The new playthrough beside a slot that has a Jesse and no saves (`$MCSM_DATA/evidence/jesse3/`): on the owner's
+  Windows store of 0.4.7, Female 3 picked after the only save of Playthrough 1 was deleted started that slot with its
+  Male 1 and the male layer. Checked by the menu's test on that store's shape (New Game takes `saveslot2.bundle` with
+  `jesse` 3 and `ep101_female`) and by a boot of `ep101_female` with choice 3 (Player Choice 3, `skM1_jesseB`,
+  `logic_genderSFX` 0). Not checked: the pick in a running Lectern on Windows or the Mac, and the episode card's Start,
+  which still starts such a slot with its own Jesse without asking.
 - The tool's process tree on Windows (`$MCSM_DATA/evidence/win-030/`): on the Windows PC an update whose top process
   was ended alone left none of its runs behind, in a run with a child run and in one stopped during a fold, and the
   unit tests end a child's `ping` with its job. Without a job a `ping` outlived its ended parent there. Not checked:
