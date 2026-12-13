@@ -25,7 +25,8 @@ UiInput _k(LogicalKeyboardKey k) => UiInput.key(k.keyId);
 
 /// The game's input that each flat picture shows and its kind, by the
 /// picture's stem in lower case [LOCAL S1 and S2 textures of the reticle,
-/// the death screen, the press-and-hold prompt and the notifications].
+/// the death screen, the press-and-hold prompt, the notifications and S1's
+/// weapon HUD].
 final _flats = <String, (UiInput, _Flat)>{
   for (final (i, d) in const ['down', 'right', 'left', 'up'].indexed) ...{
     'ui_reticle_expanddefaultfacebutton$d': (UiInput.pad(i), _Flat.disc),
@@ -33,6 +34,12 @@ final _flats = <String, (UiInput, _Flat)>{
     'ui_notification_facebutton$d': (UiInput.pad(i), _Flat.disc),
   },
   'ui_death_facebuttondown': (const UiInput.pad(0), _Flat.disc),
+  // S1's weapon HUD on a pad: A uses the weapon in hand, shown with one
+  // weapon too, and Y swaps to the second [LOCAL S1 CombatPlayer.lua
+  // updateWeaponUI, ui_combat_weaponSwapController and
+  // ui_combat_weaponSwapController2 textures].
+  'ui_combat_weaponswapcontroller': (const UiInput.pad(0), _Flat.disc),
+  'ui_combat_weaponswapcontroller2': (const UiInput.pad(3), _Flat.disc),
   'ui_pressandhold_actionprompt': (const UiInput.pad(0), _Flat.ring),
   'ui_notification_controllershoulderbuttonleft': (
     const UiInput.pad(4),
