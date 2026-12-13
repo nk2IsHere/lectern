@@ -4,6 +4,12 @@ part of 'realtime_mode.dart';
 // the pads, the run trace, the automatic recorder and review, and the event
 // lines for the panel. The tick itself, which awaits the sim and calls
 // setState, stays in the state.
+
+/// The agents last hidden from the renderer by [_PlayerTick._worldDrawn],
+/// and that renderer.
+Set<String>? _worldHidden;
+Object? _worldHiddenBy;
+
 extension _PlayerTick on _PlayerAppState {
   /// A finished or bounded run: its numbers in the log, once; a bounded
   /// run (`--until`) then closes.
@@ -60,7 +66,18 @@ extension _PlayerTick on _PlayerAppState {
     }
   }
 
+  /// Hides from the renderer the agents of 3D scenes that the screens of
+  /// play draw in its place ([UiAssets.worldDrawn]), from its next plan.
+  void _worldDrawn(Session s) {
+    final drawn = UiAssets.worldDrawn.value, r = s.renderer;
+    if (identical(drawn, _worldHidden) && identical(r, _worldHiddenBy)) return;
+    _worldHidden = drawn;
+    _worldHiddenBy = r;
+    r?.setHostHidden(drawn);
+  }
+
   void _readPads(Session s) {
+    _worldDrawn(s);
     // The pad as it is now; the engine's own poll reads it at the frame's
     // input step (docs/formats/engine-api.md "Game pads").
     if (widget.pads case final pads?) {

@@ -127,4 +127,8 @@ class LookPlanMaker implements PlanMaker {
   // Of the run's render settings S1's frame takes the render scale.
   @override
   set prefs(RenderPrefs prefs) => builder.prefs = prefs;
+
+  @override
+  set hostHidden(Set<String> agents) =>
+      source.hostHidden = agents.isEmpty ? null : agents.contains;
 }

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show UiAssets;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'bound_parts.dart' show blendAlpha;
@@ -61,6 +62,7 @@ class SceneScreen {
 
 /// One drawn agent: its item's values and its draw order.
 final class _Drawn {
+  String name = '';
   Map<String, Object?> values = const {};
   double layer = 0;
   int order = 0;
@@ -121,6 +123,7 @@ class SceneScreenPainter extends CustomPainter {
       if (_pool.length <= order) _pool.add(_Drawn()); // alloc: a new most
       _drawn.add(
         _pool[order]
+          ..name = key
           ..values = value.values
           ..layer = l
           ..order = order++,
@@ -133,9 +136,13 @@ class SceneScreenPainter extends CustomPainter {
           ? a.layer.compareTo(b.layer)
           : a.order.compareTo(b.order),
     );
+    _world.clear();
     for (final d in _drawn) {
-      drawAgent(canvas, size, d.values);
+      if (drawAgent(canvas, size, d.values) && d.values['world'] == true) {
+        _world.add(d.name);
+      }
     }
+    _publishWorld();
     // Texts draw over the scene's meshes, as the renderer's text pass does.
     for (final d in _drawn) {
       final v = d.values;
@@ -148,20 +155,32 @@ class SceneScreenPainter extends CustomPainter {
     }
   }
 
-  /// Draws one agent's item [v] of the screen over [size].
-  void drawAgent(Canvas canvas, Size size, Map<String, Object?> v) {
+  /// The items of agents of 3D scenes (`world`) drawn this frame.
+  final _world = <String>{};
+
+  /// Gives [UiAssets.worldDrawn] this frame's [_world] when it changed.
+  void _publishWorld() {
+    final had = UiAssets.worldDrawn.value;
+    if (had.length == _world.length && had.containsAll(_world)) return;
+    UiAssets.worldDrawn.value = {..._world}; // alloc: a change of the agents
+  }
+
+  /// Draws one agent's item [v] of the screen over [size]. Returns whether
+  /// it drew. An item of an agent of a 3D scene (`world`) draws only in a
+  /// look other than the game's, which the renderer draws otherwise.
+  bool drawAgent(Canvas canvas, Size size, Map<String, Object?> v) {
     final x = v['x'], y = v['y'], sx = v['sx'], sy = v['sy'];
     final meshName = v['mesh'];
     if (x is! double || y is! double || sx is! double || sy is! double) {
-      return;
+      return false;
     }
     final alpha = v['alpha'], matAlpha = v['matAlpha'];
     final a =
         ((alpha is double ? alpha : 1.0) *
                 (matAlpha is double ? matAlpha : 1.0))
             .clamp(0.0, 1.0);
-    if (a <= 0) return;
-    if (meshName is! String) return;
+    if (a <= 0) return false;
+    if (meshName is! String) return false;
     final stem = PlayAssets.stemOf(meshName);
     final lower = PlayAssets.lowerOf(stem);
     final ownMesh = spec.own.contains(lower);
@@ -173,20 +192,22 @@ class SceneScreenPainter extends CustomPainter {
     var assets = look;
     var fit = 1.0;
     if (mesh == null) {
-      if (shared || !look.missing(lookStem)) return;
+      if (shared || !look.missing(lookStem)) return false;
       mesh = own.mesh(stem);
       assets = own;
-      if (mesh == null) return;
+      if (mesh == null) return false;
     } else if (!shared) {
       // A mesh of S2 that stands for one of the session's season takes
       // that mesh's height.
       final src = own.mesh(stem);
-      if (src == null) return;
+      if (src == null) return false;
       fit = mesh.width > 0 ? src.width / mesh.width : 1;
     }
-    if (identical(assets, look)) {
-      mesh = _art.mesh(PlayAssets.lowerOf(lookStem), mesh) ?? mesh;
-    }
+    final art = identical(assets, look)
+        ? _art.mesh(PlayAssets.lowerOf(lookStem), mesh)
+        : null;
+    if (art == null && v['world'] == true) return false;
+    mesh = art ?? mesh;
     final h = size.height;
     canvas
       ..save()
@@ -253,7 +274,7 @@ class SceneScreenPainter extends CustomPainter {
     if (meter) {
       _meter(canvas, mesh, assets, v, fill, alpha8, turned, own: ownMesh);
       canvas.restore();
-      return;
+      return true;
     }
     if (mesh.parts.isEmpty) {
       // S2's QTE arrows are skinned 3D arrows; a flat block arrow along the
@@ -262,7 +283,7 @@ class SceneScreenPainter extends CustomPainter {
         _blockArrow(canvas, mesh, assets.image('ui_quicktimeEvent_arrow'));
       }
       canvas.restore();
-      return;
+      return true;
     }
     final row = spec.rows[lower] ?? 0.0;
     // A mesh of several textures whose agent draws only one of them (S2's
@@ -367,6 +388,7 @@ class SceneScreenPainter extends CustomPainter {
       }
     }
     canvas.restore();
+    return true;
   }
 
   /// Draws the parts of the season's own mesh [src] that [spec] keeps

@@ -65,6 +65,10 @@ class FramePlanMaker implements PlanMaker {
   @override
   set prefs(RenderPrefs prefs) => builder.prefs = prefs;
 
+  @override
+  set hostHidden(Set<String> agents) =>
+      source.hostHidden = agents.isEmpty ? null : agents.contains;
+
   /// The replica's current frame with a game step of [step] (a skipped
   /// frame's carried in), sized to a [window] of that many pixels when
   /// known (real time), else its back buffer shaped for a window of

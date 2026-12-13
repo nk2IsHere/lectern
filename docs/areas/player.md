@@ -1112,6 +1112,10 @@ triggers and buttons and the keys as the cells of their shapes on the base's bod
 button the mouse's prompt. Each part keeps the texture name of the game's part of the same role, which the game's chores
 show, hide and move. The flat pictures of a button (the reticle's verb buttons, the death screen's retry, the
 notifications' pictures, `UiAssets.swap`) and the menus' hint lines (`UiHintGlyph`) draw the glyph of the bound input.
+The in-world prompts of a QTE, S1's `ui_actionInWorld_<button>_icon` and S2's `ui_quicktimeEventInWorld` prompts and
+struggle buttons, are agents of the 3D scene, which the renderer draws in the game's look. In another look the screen
+`qte` draws them through the scene's camera over the picture (items with `world`) and the renderer leaves them out
+from its next plan (`UiAssets.worldDrawn`, `RuntimeFrameSource.hostHidden`), as for Ep102's levers in Ellie's interior.
 
 #### Presentation, menu and reticle screens
 

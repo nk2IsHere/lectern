@@ -69,6 +69,7 @@ import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
 import '../platform/window_mode.dart' show WindowModes;
 import '../run_trace.dart';
+import '../session/render_host.dart' show RenderHostHidden;
 import '../session/save_preview.dart' show SavePreviewShots;
 import '../session/session.dart';
 import 'frame_log.dart';

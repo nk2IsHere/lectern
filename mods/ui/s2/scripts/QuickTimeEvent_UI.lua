@@ -45,3 +45,21 @@ local kMeter = "ui_quicktimeEvent_struggleMashProgressFill"
 PrismUI.Bind(kScreen, kMeter, "fill1", "chore", "ui_quicktimeevent_strugglemashprogressfill.chore")
 PrismUI.Bind(kScreen, kMeter, "fill2", "chore", "ui_quicktimeevent_strugglemashprogressfillkeyboard.chore")
 PrismUI.Bind(kScreen, kMeter, "fill3", "chore", "ui_quicktimeevent_strugglemashprogressfilltouch.chore")
+
+-- The in-world prompts ("QTE - UI Enable In-World", MultiQTE.lua and StruggleQTE.lua's ui_quicktimeEventInWorld agents
+-- in the 3D scene): the renderer draws them in the game's look, and the screen draws them in the look of the pad or
+-- key that the player bound, in the renderer's place.
+local function WorldAgent(name)
+  Agent(name)
+  PrismUI.Set(kScreen, name, "world", true)
+end
+for i = 1, #kDirections do
+  WorldAgent("ui_quicktimeEventInWorld_prompt" .. kDirections[i])
+end
+WorldAgent("ui_quicktimeEventInWorld_promptTriggerLeft")
+WorldAgent("ui_quicktimeEventInWorld_promptTriggerRight")
+for i = 1, 5 do
+  WorldAgent("ui_quicktimeEventInWorld_multiPrompt" .. i)
+end
+WorldAgent("ui_quicktimeEventInworld_struggleMash")
+WorldAgent("ui_quicktimeEventInworld_struggleMashFinish")

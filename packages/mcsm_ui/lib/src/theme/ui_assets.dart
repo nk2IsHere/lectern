@@ -115,6 +115,11 @@ final class UiAssets {
   /// their pictures out again on each.
   static final swapped = ValueNotifier(0);
 
+  /// The agents of 3D scenes that the screens of play draw in the
+  /// renderer's place, by name: the in-world prompts in the look of the
+  /// input that the player bound. The player hides them from the renderer.
+  static final worldDrawn = ValueNotifier<Set<String>>(const {});
+
   /// The texture [name], loaded on first use. Completes with null when the
   /// overlay lacks it.
   Future<ui.Image?> loadImage(String name) {

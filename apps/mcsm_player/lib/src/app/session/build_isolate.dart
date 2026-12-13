@@ -231,6 +231,11 @@ class BuildIsolate {
   /// them over the game's prefs from its next frame).
   void setPrefs(Map<String, String> prefs) => _send.send(('prefs', prefs));
 
+  /// The agents that the screens of play draw in the renderer's place
+  /// (PlanMaker.hostHidden).
+  void setHostHidden(Set<String> agents) =>
+      _send.send(('hidden', agents.toList()));
+
   /// Drops [scene]'s listing ahead of its open (FramePlanMaker.forgetAhead):
   /// its loads were given back, so a later prediction lists it anew.
   void forgetAhead(String scene) => _send.send(('forgetAhead', scene));
@@ -369,6 +374,8 @@ class BuildIsolate {
           writer.release(message);
         case ('prefs', final Map<String, String> p):
           maker.prefs = RenderPrefs.fromPrefs(p);
+        case ('hidden', final List<String> agents):
+          maker.hostHidden = agents.toSet();
         case ('forgetAhead', final String scene):
           maker.forgetAhead(scene);
         case ('seen', final String scene):

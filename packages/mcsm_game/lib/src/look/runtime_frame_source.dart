@@ -43,6 +43,10 @@ class RuntimeFrameSource
   });
   final Runtime runtime;
 
+  /// The agents that the player's screens draw in the renderer's place, by
+  /// name. Null draws every agent that the game shows.
+  bool Function(String agent)? hostHidden;
+
   @override
   SliceIndex get lookSlice => runtime.slice;
 
@@ -824,7 +828,7 @@ class RuntimeFrameSource
     l
       .._seenAt = _stamp
       ..facing = facing
-      .._visible = visible
+      .._visible = visible && !(hostHidden?.call(a.name) ?? false)
       .._meshes = meshes
       .._version = version
       .._set = view.set

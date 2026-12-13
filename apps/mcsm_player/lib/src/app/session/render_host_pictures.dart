@@ -14,6 +14,16 @@ final class _Waiting {
   int arrivedUs = 0;
 }
 
+/// The agents that the screens of play draw in the renderer's place.
+extension RenderHostHidden on RenderHost {
+  /// Draws none of [agents] from the next plan on (PlanMaker.hostHidden).
+  // alloc-cold: a change of the screens' agents
+  void setHostHidden(Set<String> agents) {
+    _remote?.setHostHidden(agents);
+    _maker?.hostHidden = agents;
+  }
+}
+
 extension _Window on RenderHost {
   /// Keeps [_window] while its size holds (a new record only on a change).
   void _setWindow(int width, int height) {

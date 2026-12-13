@@ -58,6 +58,11 @@ abstract interface class PlanMaker {
 
   /// The run's own render settings anew.
   set prefs(RenderPrefs prefs);
+
+  /// The agents that the screens of play draw in the renderer's place
+  /// (RuntimeFrameSource.hostHidden), such as the in-world QTE prompts in
+  /// a pad's style other than Xbox's.
+  set hostHidden(Set<String> agents);
 }
 
 /// The builder a slice's graphics data asks for, chosen once per slice.
