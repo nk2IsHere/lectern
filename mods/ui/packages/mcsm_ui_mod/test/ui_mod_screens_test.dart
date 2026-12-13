@@ -171,32 +171,4 @@ void main() {
       );
     }
   }, skip: skip);
-
-  test('the pause menu mirrors every widget its menu clones', () {
-    final g = GameSession('${modded.path}/ep201_male', timeSeed: fixedTimeSeed);
-    bootStart(g, {'kind': 'episode'});
-    for (var i = 0; i < 60; i++) {
-      g.tick(1 / 30);
-    }
-    // The pause menu opens as the game's pause key opens it, on a thread of
-    // its own: it waits for frames.
-    g.runMain('ThreadStart(Menu_Open)');
-    for (var i = 0; i < 120; i++) {
-      g.tick(1 / 30);
-      g.prismUi!.update(g);
-    }
-    final m = g.prismUi!.model;
-    expect(m.replaced, contains('ui_menupause.scene'));
-    expect(m.replaced, contains('ui_listbutton.scene'));
-    final items = m.screens['menu']!.items;
-    final labels = [
-      for (final MapEntry(:key, :value) in items.entries)
-        if (key.endsWith('_label') && value.values['shown'] == true)
-          value.values['text'],
-    ];
-    print('pause menu: $labels');
-    expect(labels.length, greaterThanOrEqualTo(3));
-    expect(labels, everyElement(isA<String>()));
-    expect(m.get('menu', 'ui_menuPause_background', 'shown'), isTrue);
-  }, skip: skip);
 }

@@ -15,17 +15,6 @@ final class _DeveloperMenu {
   /// A pad's buttons move the page's focus while it shows.
   final pad = UiPadNavigator();
 
-  /// The pad's buttons of the menus of the last read, for their presses.
-  bool down = false, up = false, left = false, right = false, press = false;
-
-  void held(bool up, bool down, bool left, bool right, bool press) {
-    this.up = up;
-    this.down = down;
-    this.left = left;
-    this.right = right;
-    this.press = press;
-  }
-
   /// The pad as it is and as the game received it last.
   PadState base = PadState.idle, posted = PadState.idle;
 }
@@ -34,7 +23,6 @@ extension _DeveloperPage on _PlayerAppState {
   void _openDeveloper() {
     _panelSet(() {
       _dev.open = true;
-      UiDeveloperEntry.pageOpen = true;
     });
     _showOsCursor();
   }
@@ -42,25 +30,10 @@ extension _DeveloperPage on _PlayerAppState {
   void _closeDeveloper() {
     _panelSet(() {
       _dev.open = false;
-      UiDeveloperEntry.pageOpen = false;
     });
     _showOsCursor();
     // The pause menu under the page takes the keys back itself.
     if (!_pause.shown) _gameFocus.requestFocus();
-  }
-
-  /// Answers an event of the Developer entry, which the game never
-  /// receives. Returns true.
-  bool _developerEvent(String action) {
-    switch (action) {
-      case 'focus':
-        UiDeveloperEntry.focused = true;
-      case 'blur':
-        UiDeveloperEntry.focused = false;
-      case 'open':
-        _openDeveloper();
-    }
-    return true;
   }
 
   /// Resumes the game from its pause menu by its own way back, Escape.
@@ -83,7 +56,10 @@ extension _DeveloperPage on _PlayerAppState {
         child: UiView(
           child: UiSettingsScreen(
             UiSettingsPage(
-              path: [UiDeveloperEntry.header, UiDeveloperEntry.label],
+              path: [
+                _pause.host?.text('header_pause', 'Paused') ?? 'Paused',
+                'Developer',
+              ],
               tabs: [_runTab(s), _skipTab(), _savesTab(), _graphicsTab(s)],
               tab: _dev.tab,
               onTab: (i) => _panelSet(() => _dev.tab = i),

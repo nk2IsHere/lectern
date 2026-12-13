@@ -7,8 +7,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
-import 'ui_player_rows.dart' show UiPlayerRows;
-
 /// Gives the cursor at [p], in shares of the view of [view] pixels from its
 /// top left, as the game must receive it for the open [screen], or null to
 /// leave it.
@@ -68,37 +66,9 @@ Offset? pointerByRects(Iterable<(Rect, Rect)> pairs, Offset p) {
 }
 
 /// A key of the UI's own that a screen in play may take before the game:
-/// the previous or next tab (Q and E, a pad's shoulder buttons). Up, down,
-/// press, left and right go to the pause menu's Developer entry and to the
-/// player's rows of the settings pages ([UiPlayerRows]).
+/// the previous or next tab (Q and E, a pad's shoulder buttons), up, down,
+/// press, left and right.
 enum UiKey { tabLeft, tabRight, up, down, press, left, right }
-
-/// The pause menu's Developer entry, which opens the player's developer
-/// tools. The player sets [shown] and [open]. The menu's screen sets
-/// [focused] while the entry has the focus. Events of the screen `menu`
-/// with the item [item] are the player's and do not reach the game.
-abstract final class UiDeveloperEntry {
-  static const item = 'developer';
-
-  /// The entry's label.
-  static const label = 'Developer';
-
-  /// The pause menu's header as the game shows it, which the menu's screen
-  /// sets.
-  static String header = 'Paused';
-
-  /// The developer options are on and the pause menu shows the entry.
-  static bool shown = false;
-
-  /// The entry has the focus of the keys, a pad and the pointer.
-  static bool focused = false;
-
-  /// The player's developer page shows over the pause menu.
-  static bool pageOpen = false;
-
-  /// Opens the developer page.
-  static VoidCallback? open;
-}
 
 /// Gives the input that the open [screen] sends for [key], or null to leave
 /// the key to the game.

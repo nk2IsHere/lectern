@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/launch/graphics_options.dart';
 import 'package:mcsm_player/src/app/launch/launcher_settings.dart';
-import 'package:mcsm_player/src/app/menu/player_rows.dart';
 import 'package:mcsm_player/src/app/platform/ui_msaa.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show UiOptions;
 
@@ -65,10 +64,6 @@ void main() {
     for (final i in [0, 1, 2]) {
       expect(row.valueDisabled!(i), isNull);
     }
-  });
-
-  test('the settings pages in play can show the row', () {
-    expect(playerOptionRows['uiMsaa'], isNotNull);
   });
 
   test('Settings, Graphics has Shadow Edges, which the anti-aliasing rows '

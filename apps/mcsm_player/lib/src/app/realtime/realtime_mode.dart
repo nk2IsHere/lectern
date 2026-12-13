@@ -59,7 +59,6 @@ import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart' show graphicsOptions;
 import '../menu/game_catalog.dart' show CatalogEntry;
 import '../menu/game_menu.dart' show PlayerOptions;
-import '../menu/player_rows.dart' show playerOptionRows;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/input_map.dart';
@@ -494,7 +493,6 @@ class _PlayerAppState extends State<PlayerApp>
     widget.session.runtime.log.window = EventLog.realTimeWindow;
     // The prompts show the inputs that the run applies.
     if (widget.bindings case final b?) UiActiveInput.bound.value = b.shown;
-    if (!widget.backdrop) _bindPlayerRows();
     _ticker = createTicker(_tick)..start();
     if (_catcher case final c?) {
       WindowSurfaceReader.start(c.windowFrame).then((r) {
@@ -902,10 +900,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
-    if (!widget.backdrop) {
-      WindowModes.shared.watchGame(null);
-      _unbindPlayerRows();
-    }
+    if (!widget.backdrop) WindowModes.shared.watchGame(null);
     if (widget.bindings != null) {
       UiActiveInput.bound.value = UiBoundInputs.none;
     }

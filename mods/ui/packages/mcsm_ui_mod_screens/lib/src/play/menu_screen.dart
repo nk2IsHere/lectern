@@ -1,16 +1,15 @@
-// The menus inside an episode in S2's look: the pause menu and the
-// settings it opens, the controls diagram, the brightness popup and the
-// popups of the menu framework, each the mirror of its hidden UI scene.
-// The game's menus clone their widgets from template scenes into these
-// scenes, so the mirror holds every widget a menu adds. The pause and
-// settings menus draw in the layout of menu_layout.dart. The cursor's
-// clicks and the keys reach the hidden buttons.
+// The game's menus inside an episode in S2's look: the controls diagram,
+// the brightness popup and the popups of the menu framework, each the
+// mirror of its hidden UI scene. The game's menus clone their widgets from
+// template scenes into these scenes, so the mirror holds every widget a
+// menu adds. The cursor's clicks and the keys reach the hidden buttons. The
+// pause menu is the player's own.
 import 'package:flutter/widgets.dart';
 
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_ui/prismarine_ui.dart' show UiScreen;
 import '../present/mirror_screen.dart';
 import 'bound_parts.dart';
-import 'menu_layout.dart';
 import 'play_assets.dart';
 import 'popup_look.dart';
 import 'scene_screen.dart';
@@ -74,121 +73,32 @@ const _menu = SceneScreen('menu');
 /// The screen draws S2's legend button in their place.
 const _legendMeshes = {'ui_legendbutton', 'ui_legendbuttonbig'};
 
-/// The widget of the screen `menu`: the pause and settings menus in the
-/// menus' layout over the dimmed game. The rest of its scenes (the
-/// controls diagram, the popups) draw mirrored over them.
+/// The widget of the screen `menu`: its scenes mirrored with the popup
+/// that shows over them.
 Widget menuScreen(UiScreenContext c) {
-  final layout = MenuLayout.of(c);
-  // Between two pages no page shows its header: the menu's own agents wait
-  // for the next page, and the popups draw.
-  final up = layout == null ? menuUp(c) : null;
-  // Between two pages of a tab switch the page before stays.
-  final kept = up != null ? MenuLayout.keptPage : null;
   final popup = menuPopupOf(c);
-  final pageSkip =
-      layout?.skip ?? (_, v) => v['priority'] == up || isMenuBackdrop(v);
-  // The pause menu's black foreground, which the game's show and hide
-  // chores fade over the whole view, draws as the shade's fade instead.
-  bool skip(String name, Map<String, Object?> v) =>
-      name == _foreground || pageSkip(name, v);
   final mirror = mirrorScreen(
     c,
     c.text('scene', 'season').isEmpty ? _menu : _menuMapped,
     text: _legendText,
     hide: _legendMeshes,
-    skip: popup == null
-        ? skip
-        : (name, v) => isMenuPopupItem(name) || skip(name, v),
+    skip: popup == null ? null : (name, _) => isMenuPopupItem(name),
   );
-  // The Developer entry has the focus only on the pause menu and a player's
-  // row only on its page.
-  if (layout == null || !layout.pause) UiDeveloperEntry.focused = false;
-  if (UiPlayerRows.focused?.page case final p? when layout?.page.prefix != p) {
-    UiPlayerRows.focused = null;
-  }
-  if (layout == null && up == null && popup == null) {
-    // The menu closed: a switch on its way ends with it.
-    MenuLayout.endSwitch();
-    return mirror;
-  }
-  // The menu fades in on top of the game, snappily, where the game's own
-  // show chore fades its black foreground out over the whole view (the
-  // owner's note): the game stays in view under the shade. The fade plays
-  // once as the menu opens; pages that follow keep this widget.
-  return TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 120),
-    curve: Curves.easeOut,
-    builder: (_, t, child) => Opacity(opacity: t, child: child),
-    child: Stack(
-      children: [
-        if (layout != null)
-          const Positioned.fill(child: IgnorePointer(child: menuShade))
-        else if (up != null)
-          // Between two pages and while the menu closes the shade fades out
-          // as the game's foreground fades in, over the hide chore's 0.5 s
-          // in S2 and 1 s in S1 [LOCAL S1 and S2 ui_menuPause_hide.chore].
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: 1 - _foregroundAlpha(c),
-                child: menuShade,
-              ),
-            ),
-          ),
-        if (layout != null)
-          Positioned.fill(
-            child: UiView(
-              child: !layout.pause
-                  ? _settings(c, layout)
-                  : UiDeveloperEntry.pageOpen
-                  ? const SizedBox.shrink()
-                  : layout.pauseList(),
-            ),
-          )
-        else if (kept != null)
-          Positioned.fill(child: UiView(child: UiSettingsScreen(kept))),
-        Positioned.fill(
-          child: switch (layout?.pictureScale) {
-            final s? when s != 1 => Transform.scale(
-              scale: s,
-              alignment: MenuLayout.pictureAnchor,
-              child: mirror,
-            ),
-            _ => mirror,
-          },
-        ),
-        if (popup != null) Positioned.fill(child: popup.build()),
-      ],
-    ),
+  if (popup == null) return mirror;
+  return Stack(
+    children: [
+      Positioned.fill(child: mirror),
+      Positioned.fill(child: popup.build()),
+    ],
   );
 }
 
-/// The settings page of [layout], drawn again on each change of the
-/// player's rows.
-Widget _settings(UiScreenContext c, MenuLayout layout) {
-  final seen = UiPlayerRows.changed.value;
-  return ListenableBuilder(
-    listenable: UiPlayerRows.changed,
-    builder: (_, _) => UiSettingsScreen(
-      (UiPlayerRows.changed.value == seen ? layout : MenuLayout.of(c) ?? layout)
-          .settings(),
-    ),
-  );
-}
-
-/// The pause menu's black foreground [LOCAL S1 and S2 Menu_Pause.lua,
-/// ui_menuPause_show.chore, ui_menuPause_hide.chore].
-const _foreground = 'ui_menuPause_fillForeground';
-
-/// The foreground's alpha while it shows, else 0.
-double _foregroundAlpha(UiScreenContext c) {
-  final v = c.screen.items[_foreground]?.values;
-  if (v == null || v['shown'] != true) return 0;
-  return switch (v['alpha']) {
-    final double a => a.clamp(0.0, 1.0),
-    _ => 0,
-  };
+/// The pointer map of the screen `menu`: a popup's drawn buttons take the
+/// cursor into its hidden ones.
+Offset? menuPointerMap(UiScreen screen, Size view, Offset p) {
+  final c = UiScreenContext(screen, (_) {}, units: UiUnits(Offset.zero & view));
+  if (menuPopupOf(c) case final popup?) return pointerByRects(popup.pairs(), p);
+  return null;
 }
 
 /// An icon of the game's text markup, `<ui_legend_backIcon.d3dtx:-15>`.

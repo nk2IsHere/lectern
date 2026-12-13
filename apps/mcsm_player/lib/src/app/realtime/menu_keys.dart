@@ -1,9 +1,7 @@
 part of 'realtime_mode.dart';
 
 // The UI's own keys in play ([UiKeyMaps]), which a screen of the UI takes
-// before the game: Q and E switch the settings' tabs, and the game's keys of
-// the menus move the focus to the pause menu's Developer entry and the
-// player's rows of the settings pages ([UiPlayerRows]) and change those rows.
+// before the game, and a pad on the pause menu and the developer page.
 
 extension _MenuKeys on _PlayerAppState {
   /// Posts the key event [e] to a screen of the UI that takes it. Returns
@@ -36,16 +34,6 @@ extension _MenuKeys on _PlayerAppState {
     if (hit == null) return false;
     final (_, e) = hit;
     _frameLog?.note('ui key ${key.name}');
-    if (e.item == UiDeveloperEntry.item) return _developerEvent(e.action);
-    if (e.item == UiPlayerRows.item) {
-      final took = UiPlayerRows.answer(
-        e.action,
-        e.value is String ? e.value! as String : null,
-        s.uiKit.value.sounds,
-      );
-      widget.log?.call('player row: ${e.action} ${e.value ?? ''}');
-      return took;
-    }
     s.sim.post(ExtensionOp(hit.$1, e));
     return true;
   }
@@ -67,59 +55,29 @@ extension _MenuKeys on _PlayerAppState {
     };
   }
 
-  /// The pad of the frame for the Developer entry and its page and the
-  /// player's rows of the settings pages. Returns the state that the game
-  /// receives. It is idle while the page shows and lacks the buttons that
-  /// the entry or a row took.
-  PadState _menuPad(PadReading r, PadState p) {
+  /// The pad of the frame for the pause menu and the developer page, which
+  /// take its buttons. Returns the idle state that the game receives
+  /// meanwhile. A pad's Start answers the pause menu as [_pauseStart].
+  PadState _menuPad(PadReading r) {
     final (x, y) = r.leftStick;
-    final up = r.pressed(PadButton.dpadUp) || y > 0.5,
-        down = r.pressed(PadButton.dpadDown) || y < -0.5,
-        left = r.pressed(PadButton.dpadLeft) || x < -0.5,
-        right = r.pressed(PadButton.dpadRight) || x > 0.5;
-    final press = r.pressed(PadButton.a);
     final d = _dev;
     final start = r.pressed(PadButton.start);
     if (_pause.shown && !d.open && start && !_pause.start) _pauseStart();
     _pause.start = start;
-    if (d.open || _pause.shown) {
-      d.pad.update(
-        UiPadButtons(
-          up: up,
-          down: down,
-          left: left,
-          right: right,
-          accept: press,
-          back: r.pressed(PadButton.b),
-          tabLeft: r.pressed(PadButton.leftShoulder),
-          tabRight: r.pressed(PadButton.rightShoulder),
-          raw: padButtonsOf(r),
-        ),
-        const Duration(milliseconds: 16),
-      );
-      d.held(up, down, left, right, press);
-      return PadState.idle;
-    }
-    var took = false;
-    if (up && !d.up) took |= _postUiKey(UiKey.up);
-    if (down && !d.down) took |= _postUiKey(UiKey.down);
-    if (left && !d.left) took |= _postUiKey(UiKey.left);
-    if (right && !d.right) took |= _postUiKey(UiKey.right);
-    if (press && !d.press) took |= _postUiKey(UiKey.press);
-    d.held(up, down, left, right, press);
-    if (!took && !UiDeveloperEntry.focused && UiPlayerRows.focused == null) {
-      return p;
-    }
-    // The game keeps its selection under the entry or the row.
-    return PadState(
-      buttons: p.buttons & ~1,
-      lx: PadState.axisCentre,
-      ly: PadState.axisCentre,
-      pov: PadState.povCentred,
-      rx: p.rx,
-      ry: p.ry,
-      z: p.z,
-      xbox: p.xbox,
+    d.pad.update(
+      UiPadButtons(
+        up: r.pressed(PadButton.dpadUp) || y > 0.5,
+        down: r.pressed(PadButton.dpadDown) || y < -0.5,
+        left: r.pressed(PadButton.dpadLeft) || x < -0.5,
+        right: r.pressed(PadButton.dpadRight) || x > 0.5,
+        accept: r.pressed(PadButton.a),
+        back: r.pressed(PadButton.b),
+        tabLeft: r.pressed(PadButton.leftShoulder),
+        tabRight: r.pressed(PadButton.rightShoulder),
+        raw: padButtonsOf(r),
+      ),
+      const Duration(milliseconds: 16),
     );
+    return PadState.idle;
   }
 }

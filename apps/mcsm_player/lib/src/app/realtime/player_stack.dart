@@ -4,26 +4,6 @@ part of 'realtime_mode.dart';
 // game area that takes input, and the stack with the speed badge and the
 // review over the game.
 extension _PlayerStack on _PlayerAppState {
-  /// Gives the game's settings pages in play the player's rows that the
-  /// declarations give the session's season (`settings_rows.yml`) over the
-  /// session's options.
-  void _bindPlayerRows() {
-    final s = widget.session;
-    final season = sliceSeasonName(s.view.slice.root);
-    UiPlayerRows.declared = [
-      for (final d in gameDeclarations().settingsRowsOf(season))
-        UiPlayerRow(page: d.page, option: d.option, after: d.after),
-    ];
-    final options = _SessionOptions(s);
-    UiPlayerRows.rowOf = (option) => playerOptionRows[option]?.call(options);
-  }
-
-  void _unbindPlayerRows() {
-    UiPlayerRows.declared = const [];
-    UiPlayerRows.rowOf = (_) => null;
-    UiPlayerRows.focused = null;
-  }
-
   Widget _sceneLayer(Session s) {
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -314,9 +294,6 @@ extension _PlayerStack on _PlayerAppState {
   }
 
   Widget _playerStack(Widget game) {
-    final s = widget.session;
-    UiDeveloperEntry.shown = s.developerKeys;
-    UiDeveloperEntry.open = _openDeveloper;
     return Stack(
       children: [
         Positioned.fill(child: game),
@@ -358,29 +335,4 @@ extension _PlayerStack on _PlayerAppState {
       ],
     );
   }
-}
-
-/// The player's options of a session, which the player's rows of the game's
-/// settings pages read and set. A change applies from the next frame. The
-/// launcher keeps it in a run of its own ([Session.onRenderPrefs]).
-final class _SessionOptions implements UiOptions {
-  _SessionOptions(this._session);
-
-  final Session _session;
-
-  @override
-  Map<String, String> get prefs => _session.renderPrefs;
-
-  @override
-  void setPref(String key, String? value) {
-    _session.setRenderPref(key, value);
-    UiSettingsExtensions.optionsChanged(_session.renderPrefs);
-    UiPlayerRows.notify();
-  }
-
-  @override
-  void open(String page) {}
-
-  @override
-  void back() {}
 }

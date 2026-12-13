@@ -467,63 +467,6 @@ void main() {
       ]),
     );
   });
-
-  testWidgets('the pause menu draws its buttons in the menus\' layout', (
-    tester,
-  ) async {
-    final kit = await _kit(tester);
-    final model = UiModel()..open('menu');
-    _item(model, 'menu', 'ui_menuPause_header', {
-      'visible': true,
-      'x': 0,
-      'y': 2.6,
-      'text': 'Paused',
-      'font': 'MenuDisplaySmall.font',
-    });
-    for (final (n, y, label) in [
-      (2, 1.2, 'Resume Game'),
-      (3, 0.2, 'Settings'),
-      (4, -0.8, 'Main Menu'),
-    ]) {
-      _item(model, 'menu', 'ui_menuPause_b${n}_button', {
-        'visible': true,
-        'x': 0,
-        'y': y,
-        'w': 6.7,
-        'h': 0.8,
-        'uvV': n == 3 ? 0.25 : 0.0,
-      });
-      _item(model, 'menu', 'ui_menuPause_b${n}_label', {
-        'visible': true,
-        'x': -2.5,
-        'y': y,
-        'align': 1,
-        'text': label,
-        'font': 'GameplayDisplaySmall.font',
-      });
-    }
-    final ui = UiReplica()..apply(model.takeDelta()!);
-    await shoot(tester, kit, 'pause', _layer(ui, kit));
-    final texts = [
-      for (final t in tester.widgetList<UiText>(find.byType(UiText))) t.text,
-    ];
-    // The page's header, its buttons and the hint line's keys.
-    expect(texts, [
-      'Paused',
-      'Resume Game',
-      'Settings',
-      'Main Menu',
-      'Enter',
-      'Select',
-      'Esc',
-      'Back',
-    ]);
-    // The game's selection draws as the list button's selected state.
-    final looks = tester.widgetList<UiListButtonLook>(
-      find.byType(UiListButtonLook),
-    );
-    expect([for (final l in looks) l.selected], [false, true, false]);
-  });
 }
 
 void legendTests() {

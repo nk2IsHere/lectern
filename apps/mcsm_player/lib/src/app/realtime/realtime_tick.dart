@@ -84,14 +84,15 @@ extension _PlayerTick on _PlayerAppState {
       _padLeft = left;
       _padRight = right;
       var fed = _padFeed.update(r);
-      if (UiDeveloperEntry.shown ||
-          _dev.open ||
-          _pause.shown ||
-          UiPlayerRows.declared.isNotEmpty) {
-        // The Developer entry, its page and the player's rows of the
-        // settings take their buttons first.
-        final q = _menuPad(r, _dev.base = fed ?? _dev.base);
+      if (fed != null) _dev.base = fed;
+      if (_dev.open || _pause.shown) {
+        // The pause menu and the developer page take the pad, and the game
+        // receives it idle meanwhile.
+        final q = _menuPad(r);
         fed = q == _dev.posted ? null : q;
+      } else if (_dev.posted != _dev.base) {
+        // The pad as it is once they close.
+        fed = _dev.base;
       }
       if (fed case final p?) {
         _dev.posted = p;
