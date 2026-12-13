@@ -423,11 +423,7 @@ bool posedBoxInView(
   Sphere scratch,
 ) {
   final c = scratch.center
-    ..setValues(
-      (mn.x + mx.x) * 0.5,
-      (mn.y + mx.y) * 0.5,
-      (mn.z + mx.z) * 0.5,
-    );
+    ..setValues((mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5, (mn.z + mx.z) * 0.5);
   toWorld.transform3(c);
   c.z = -c.z;
   scratch.radius =
