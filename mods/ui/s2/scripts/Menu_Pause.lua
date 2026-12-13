@@ -7,7 +7,14 @@ local PrismUI = ...
 
 local kScreen = "pause"
 
+-- The pause menu's scene and the templates its menus clone from stay loaded and hidden, drawn by no one.
 PrismUI.Replace("ui_menuPause.scene")
+PrismUI.Replace("ui_listButton.scene")
+PrismUI.Replace("ui_listButtonBig.scene")
+PrismUI.Replace("ui_listToggle.scene")
+PrismUI.Replace("ui_listToggleBig.scene")
+PrismUI.Replace("ui_listSlider.scene")
+PrismUI.Replace("ui_listSliderBig.scene")
 
 -- The texts that the player's menu shows, read when the menu opens as the game's menu reads its labels.
 local kTexts = {
