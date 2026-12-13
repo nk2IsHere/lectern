@@ -60,22 +60,16 @@ game popup. `Menu_ClearStack` runs on an empty stack, which Phase 2 checks first
 
 ## The player side
 
-The screen `pause` is drawn by the UI mod's screens package (`mcsm_ui_mod_screens`, `lib/src/play/pause_screen.dart`)
-with the kit's own widgets: the list buttons of the main menu (`UiListButtonLook` at today's place, 135 and 190
-reference pixels), the popups (`UiPopup`) and the settings screen (`UiSettingsScreen`). The player gives the screen
-what the mod cannot know through one registry in `mcsm_ui`, `UiPauseHost`.
+The player draws the menu while the screen `pause` is open (`apps/mcsm_player/lib/src/app/realtime/pause_page.dart`), as
+it draws the developer page, with the kit's own widgets: the main menu's list buttons at today's place (135 and 190
+reference pixels), the popups (`UiPopup`) and the settings screen (`UiSettingsScreen`). The screen `pause` of the UI
+model carries the season's texts of the list and the popups and the game's prefs, which the module file reads when the
+menu opens; the UI mod's screens package draws nothing for it.
 
-- `settings`: builds the `UiSettingsPage` of Settings in play, path "Paused / Settings".
-- `developer`: opens today's developer page. The list shows Developer with Enable Developer Options.
-- `texts`: the season's own texts of the list and the popups (`header_pause`, `label_resumegame`, `label_settings`,
-  `label_mainmenu`, `label_exitgame`, `popup_mainmenu_*`, `popup_quit_*`, `popup_settingsconfirm_*`, `label_apply`,
-  `label_restore`), read from the session as the main menu reads them.
-
-`settings_tabs.dart` builds its tabs over an interface, `SettingsSource`, in place of `GameMenuState`. The main menu's
-source writes the prefs into every season's store, as `GameMenuState.setPref` does today. The source in play
-(`play_settings.dart`) writes a game pref with the `pref` op above and the other seasons' stores as the main menu does.
-It writes a player option through the launcher's options, as today's rows in play do. A row whose change does not take
-effect in a running episode says so in its description; Phase 2 checks each row in play.
+`settings_tabs.dart` builds its tabs over an interface, `SettingsHost`, in place of `GameMenuState`. The main menu's
+host writes the prefs into every season's store, as `GameMenuState.setPref` does. The host in play
+(`realtime/play_settings.dart`) sets a game pref with the `pref` input above and saves with `save`. It sets a player
+option on the running session, which the launcher keeps, as the rows in play did.
 
 ### Input
 
@@ -123,10 +117,11 @@ The popup takes the game's own nodes: `popup_settingsconfirm_header`, `popup_set
 changed your settings. Save these changes?" in S1), `label_apply` and `label_restore`. S2's message speaks of the
 resolution only. S2's Settings therefore takes S1's message. The main menu takes the message of its look's season.
 
-While the set holds changes, the foot of the panel shows a line such as "2 settings changed" and the buttons Restore
-and Apply, inside the panel's frame at the inset of its texts (mockups 4, 5 and 7). Down from the last row focuses
-Restore, Left and Right move between the two and Up goes back to the last row. The pointer focuses them as it does a
-row. While one of them has the focus, the panel lists the changes, as "Subtitle Size: Medium to Large" (mockup 5).
+Restore and Apply are a bar at the bottom left, level with the hint line, greyed while nothing changed. Each tab ends
+with the row Reset to Defaults, which sets the tab's rows that have a default to it; its changes count as changes that
+Restore undoes. Down from the last row goes to Restore while there are changes, Left and Right move along the bar and
+Up goes back to the last row. The pointer focuses the buttons as it does a row. While one of them has the focus, the
+panel lists the changes, as "Subtitle Size: Medium to Large" (mockups 13 and 14 in `data/evidence/pausemenu/`).
 
 The exe asks on leaving whenever a setting waits for Apply in S1 and only for a new resolution in S2
 ([pause-menu](../../formats/telltale/pause-menu.md) "Apply and Restore"). Our rule is S1's rule for every setting in
@@ -178,11 +173,11 @@ open and close the menu with Escape only; their fingerprints are expected unchan
 
 1. `SettingsSource`: `settings_tabs.dart` over an interface, the main menu's source over `GameMenuState`. No change of
    behaviour; the settings tests pass.
-2. `SettingsChanges` with the panel's foot and the leave popup in `UiSettingsScreen`, wired in the main menu. Tests in
-   `settings_test.dart` for keys, a pad and the pointer on Restore and Apply and for the popup's three answers.
+2. `UiSettingsChanges` with the bar, Reset to Defaults and the leave popup in `UiSettingsScreen`, wired in the main
+   menu. Tests in `settings_changes_test.dart` for Restore, Apply, Reset and the popup's answers.
 3. The game side: both module files, `PrismUI.OnInput("pause", …)` and a Lua test in `pause_test.dart` that opens the
    menu, sets a pref, saves, resumes during S1's show chore and returns to the main menu.
-4. The screen `pause`, `UiPauseHost` and the source in play. The owner's moment of `owner-1212-dump4-1` (S1, Settings,
+4. The pause page of the player and the settings host in play. The owner's moment of `owner-1212-dump4-1` (S1, Settings,
    Audio, the pointer over Music Volume) is checked on a fresh run at the same scene, since the old route's presses
    were made on the old menu.
 5. The removals of "What goes" and the docs: `player.md` ("Presentation, menu and reticle screens", "Settings"),
@@ -191,14 +186,8 @@ open and close the menu with Escape only; their fingerprints are expected unchan
    Apply, Restore, the leave popup's three answers, Main Menu, Exit Game and Developer. Then the gate and D1; the
    corpus once, at the end of 0.4.7's changes.
 
-## Open questions for the owner
+## The owner's answers
 
-1. Apply and Restore with changes saved at once and undone by Restore, as above, or changes held unsaved until Apply,
-   as the exes do. The first keeps today's writes; the second loses the shown values in a crash.
-2. The popup on leaving Settings after any change, in both seasons (S1's rule), or only after a change of the window
-   (S2's rule of a resolution), with every other change applied without a question.
-3. The place of Apply and Restore at the foot of the panel (mockups 4, 5 and 7). A pad reaches them by Down from the
-   last row; a pad's View button for Restore is possible as a second way.
-4. Restore of a tab to its defaults, beside Restore of the changes. Controls already has Reset to Defaults for the key
-   bindings. Not in this round unless wanted.
-5. Main Menu Look in Settings in play. It changes only the main menu; the spec keeps it for one source of rows.
+The owner kept the defaults above (2026-12-13): changes saved at once with Restore undoing them, the popup after any
+change in both seasons and Main Menu Look in Settings in play. Apply and Restore moved out of the panel to the bar, and
+each tab got Reset to Defaults as its last row, apart from Restore and Apply.

@@ -43,16 +43,14 @@ replays.
   isolate that makes sessions (the UI isolate, the sim isolate, the build isolate and the menu's worker sessions) and
   their screens with the UI layer. A build-time mod's Dart is in `mods/<name>/packages/`, a path dependency of the
   player.
-- `mods/ui/packages/mcsm_ui_mod_screens`: the UI mod's screens. `lib/src/play/` holds the screens of play, the in-play
-  menus' layout (`menu_page.dart`, `menu_layout.dart`, `menu_player_rows.dart`, `menu_screen.dart`, `popup_look.dart`)
-  and the prompts
-  (`prompt_*.dart`); `lib/src/present/` the presentation screen. `mods/ui/packages/mcsm_ui_mod` is the mod's part of the
+- `mods/ui/packages/mcsm_ui_mod_screens`: the UI mod's screens. `lib/src/play/` holds the screens of play, the game's
+  menus in play (`menu_screen.dart`, `popup_look.dart`) and the prompts (`prompt_*.dart`); `lib/src/present/` the
+  presentation screen. `mods/ui/packages/mcsm_ui_mod` is the mod's part of the
   game ([runtime](runtime.md) "Extensions").
 - `packages/mcsm_ui`: the game's UI in Flutter in S2's look. `lib/src/theme/` is the theme kit (S2's textures, bitmap
   fonts and sounds read at run time, nine-slices, the game's Text2 layout, focus and pad input), `lib/src/widgets/` the
   list widgets, header, legend and popup, `lib/src/menu/` the menu screens fed from plain data, `lib/src/settings/` the
-  settings screen and `lib/src/game/` the UI layer (`UiLayer`, `UiScreens`, `UiPointerMaps`, `UiKeyMaps`,
-  `UiPlayerRows`).
+  settings screen and `lib/src/game/` the UI layer (`UiLayer`, `UiScreens`, `UiPointerMaps`, `UiKeyMaps`).
 - `apps/mcsm_shadow`: the snapshot shadow process ([runtime](runtime.md)), built into
   `apps/mcsm_player/build/snapshot-shadow` by the asset step `shadow`. `packages/mcsm_slice_scene`: the shared slice
   loader.
@@ -844,6 +842,17 @@ and description, over the main menu's key art dimmed. A line at the bottom right
 is S2's: its list button's stone, one focus look (a grey fill and the yellow frame), its slider and its stats tab
 backing, with Minecraft's pixel checkbox and scrollbar.
 
+A change takes effect and is saved at once. Restore and Apply are at the bottom left, level with the hint line
+(`settings_changes.dart`). Restore sets back every setting changed since Settings opened or since the last Apply, on
+every tab. Apply keeps the changes. Both are greyed while nothing changed. Back from Settings with changes asks
+with the game's popup, Apply Changes, whose Apply and Restore answer as the buttons do and whose Escape stays on the
+page ([pause-menu](../formats/telltale/pause-menu.md) "Apply and Restore"; the exes ask only for S1's toggles and S2's
+resolution). Each tab ends with the row Reset to Defaults, which sets the tab's rows that have a default to it, counted
+as changes that Restore undoes. The defaults are the game's own for its prefs, such as both volumes at 10 and Subtitle
+Size Small [LOCAL S1 and S2 _project.lua, Assets.lua]. A player's option has the player's default. Down from the
+last row goes to Restore while there are changes. The panel then lists them, such as "Subtitle Size: Small to Large".
+The key bindings count as one setting.
+
 Every glyph of the menus, in the main menu and in play, follows the device that the player touched last
 (`UiActiveInput`): a pad's press or a stick past half its travel shows a pad's glyphs and a key, a click, the wheel or a
 mouse move shows the keys. A pad's glyphs are Xbox, PlayStation or Nintendo (`UiPadStyle`), picked by Button Prompts in
@@ -1100,82 +1109,31 @@ Pexico as S2's Gameplay fonts) at the agent's place, sized by its depth and its 
 Text Width × 100. The screen `menu` mirrors the menus' scenes the same way with S1's menu meshes as S2's and each legend
 text as S2's legend buttons and the screen `reticle` mirrors `ui_reticle`.
 
-The pause and settings menus in play draw in the menus' layout (`menu_page.dart`, `menu_layout.dart`) over the game
-darkened, in place of the dirt and S1's vignette. The page is found by its header agent (`<page>_header`, S1's
-`<page>_header_header`) and its rows by the agents that the Menu_* framework clones (`<page>_<widget>_button`, `_label`,
-`_value`, `_arrowLeft`, `_arrowRight`, `_background`, `_handle`), in their order down the screen, selected and locked by
-the list button texture's row (`uvV`). S1's slider rows have no button. Their label is the item that the game selects
-and its select chore colours it (1, 1, 0.6), which the layout reads as the selection. A slider's value is its handle's
-place along its bar, which `Slider:Update` sets right after `Clone`. The game's black foreground fill
-(`ui_menuPause_fillForeground`), which both exes fade over the whole view (from black in 1 s in S1 and 0.5 s in S2 as
-the menu opens, to black in the same time as it closes), is not drawn, which keeps the game in view; the game still
-takes no menu input while that chore plays. While the menu closes the shade fades out as that fill fades in, and the
-game shows again when the hide chore ends, 0.85 s after Escape in S2 on the Mac with the list's own hide in the first
-0.25 s. These times are the game's chores in game time, which follows the wall clock while a frame takes under 0.1 s, the
-clamp of its dt, as at 30 fps. The settings page and its pages draw as the main menu's settings screen
-(`UiSettingsScreen` with `external`), with the game's tooltip in the panel. S1's popups (`UI_Popup.lua`) and both
-seasons' dialog boxes (`DialogBox.lua`) draw in one popup look (`popup_look.dart`) at S2's dialog box's place and the
-game's Main Menu popup grows up from its buttons with the shipped padding (`legend_popup.dart`). S2's brightness popup
-and `UI_PopupWindow` popups draw mirrored. The pause menu's Exit Game ends in the game's `EngineQuit` (`sliceEnded` =
-`EngineQuit`) and the player closes the session and quits.
+S1's popups (`UI_Popup.lua`) and both seasons' dialog boxes (`DialogBox.lua`) draw in one popup look
+(`popup_look.dart`) at S2's dialog box's place. S2's brightness popup and `UI_PopupWindow` popups draw mirrored.
 
-The game owns the focus and the values: its keys move its hidden selection, which the layout draws and the pointer map
-sends the game's cursor into the hidden agent under a drawn row, arrow, bar or breadcrumb. S1's bar has no height in its
-extents, and a drawn bar sends the cursor along the hidden bar at its handle's height, where the game's press takes the
-handle. A tab (a click, Q and E or a pad's shoulder buttons through `UiKeyMaps`, which the player asks before the game
-receives the key) posts `[menu, <tab>, tab, <globals>]`: the page's way back and the tab's button command
-(`Options_ExitSettings|Menu_Gameplay`), which the module file `Menu_Pause.lua` of each season calls in order. The game's
-menus wait whole frames between their pages and while a switch is on its way the player steps three of the game's frames
-a display frame (`UiHurry`). The layout keeps the page as it showed until the next page shows its rows; from the tab key
-to the next page's rows takes 0.23 to 0.48 s on the Mac (`$MCSM_DATA/evidence/inplay-tabs/switch_times.txt`). The game's
-Resolution (a `ListSlider` over the display's resolutions with its own `DisplayValue`) draws as a box with chevrons and
-the whole value; its chevrons post `[menu, <row>, step, <slider agent>:<±1>]`, which `Menu_Pause.lua` answers with the
-widget's `Increment`.
+The pause menu in play is the player's own in both seasons ([pause menu
+design](../superpowers/specs/2026-12-13-flutter-pause-menu-design.md); the game's menu is traced in
+[pause-menu](../formats/telltale/pause-menu.md)). Escape or a pad's Start runs the game's `UI_OnButtonMenu` and
+`Menu_Open`, which pause the game, hide the paused scenes, start S1's pause music and play the menu's chores as
+shipped. The UI mod's module file `Menu_Pause.lua` of each season replaces only the builder of the list,
+`Menu_Pause`. It reads the game's texts of the menu and its prefs into the screen `pause` and opens it in place of the
+game's Lua menu. A game folder without the UI mod shows the game's own menu.
 
-The hint line of the pause and settings menus in play names only the inputs that act there. `Menu_Pause.lua` binds the
-codes that the game's active input maps give to the handlers of the press, the way back and the step of a value
-(PrismUI's `inputs` binding into the item `inputs` of the screen `menu`) and `menu_inputs.dart` turns them into the
-hints' inputs (`UiActingInputs`). S1's `WidgetInputHandler.imap` presses the selected button with the left click and a
-pad's A and binds no key to it, while S2's binds Enter and Space too [LOCAL S1 and S2 WidgetInputHandler.imap,
-WidgetInputHandler.lua]. S1's pause menu therefore shows the left click for Select on the keys and S2's shows Enter.
-Escape and B go back in both seasons and Q and E are the player's own tab keys. A press or a way back whose own key does
-not act shows the first acting input of that device in its place and a hint without one does not show. The Developer
-entry is the player's own and takes Enter while it has the focus. A session whose menu module ran before the binding
-existed, such as a snapshot of an older build, keeps the hints' own inputs.
+While the screen `pause` is open the player draws the menu over the dimmed game (`realtime/pause_page.dart`) and takes
+the keys, a pad and the pointer; the game receives none of them. The list holds Resume Game, Settings, Main Menu, Exit
+Game and, with Enable Developer Options, Developer, at the main menu's place in the main menu's list buttons. The
+pointer over a button focuses it. Escape, Backspace and B resume the game from the list and go back a page elsewhere.
+A pad's Start goes back a page in Settings and resumes from the list. Main Menu and Exit Game ask with the game's
+popups and run `Menu_Pause_Main` and `EngineQuit`. Resume Game runs `Menu_Pause_Close` and the menu fades out over the
+game's hide chore, 1.0 s in S1 and 0.6 s in S2. A Resume Game while S1's show chore of 1.0 s still plays closes the
+menu once it is open. These presses are inputs of the UI mod's screen, which routes record and replays give back.
 
-The settings pages in play also show rows of the player's own options beside the game's rows. The base declares them
-in `mods/base/settings_rows.yml` and mods change them as any declaration
-([design](../superpowers/specs/2026-12-08-data-driven-0.4.0.md) "Settings rows"). A record gives the season, the page by the prefix of its agents, such as `ui_menuControls`, the id
-of one of the player's options in `menu/player_rows.dart` (`playerOptionRows`) and the game's row that the row follows,
-which is the page's last row without it. When play starts the player takes the rows of the session's season. Each row
-is built by the same function as in the main menu's Settings, over the session's options, so both show one value. A
-change applies from the next frame and the launcher keeps it in a run of its own. Both seasons put Mouse Sensitivity on
-Controls, a page that has only the game's controls diagram.
-
-A player's row draws with the game's row widgets at its place down the list (`menu_player_rows.dart`). The game keeps
-its hidden selection while the player's row has the focus. Down on the game's row before a player's row gives that row
-the focus and Up gives the focus back. Down on a player's row before a game's row passes the key on to the game, which
-moves its selection to the next row. On a page without the game's rows the first player's row has the focus, and the
-game's own picture there, the controls diagram, scales down about the list's bottom to make room above it, to 0.83 under
-one row. That page shows no panel, which would cover the diagram. Left and
-right change the value and press presses the row: the arrows, the d-pad and the left stick, Enter, Space and A. The game
-receives none of these keys while the player's row has the focus, while Escape and B go back as on the game's rows. The
-pointer over a player's row gives it the focus, and its own bar, box or check take the click and the drag. The game's
-cursor goes to a strip under the hidden rows meanwhile, where the game picks nothing. The hint line takes its inputs
-from the game's maps as on the game's rows.
-
-Escape goes back one page of the pause menu in both seasons, as a pad's B does. This is a deliberate change from the
-exes. S1's exe closes the whole pause menu on Escape from every page and popup. S2's exe closes it from every page and
-ignores Escape on a popup [LOCAL S1 UI.lua, S2 Menu_Pause.lua, DialogBox.lua]. Each season's `Menu_Pause.lua` module
-file wraps the game's Escape handler (S1's `UI_OnButtonMenu`, S2's `Menu_InputOverride`) and runs the B command of the
-top page's legend: `Options_ExitSettings` on Settings and `Menu_Pop` on its pages. Escape on a confirmation popup of
-the pause menu, such as Main Menu or Exit Game, closes only the popup as its Cancel does. The popup of unsaved settings
-ignores Escape as in the game. Its Cancel is Restore, which drops the changes. Escape on the pause list closes the menu
-as before and in play it opens the menu. A pad's Start keeps the exes' rule. In S2 the game's `UI_OnButtonMenu` turns
-its own input map off and on, which ends the walk of an Escape over the maps
-([input](../formats/telltale/engine-api/input.md), "Dispatch"). After a popup the widget map comes after the UI map
-and the exe drops the first Escape on the pause list. The module file skips that handler for Escape in the pause menu
-and the first Escape closes the menu.
+Settings in play is the main menu's Settings with the path "Paused / Settings" and the same tabs and rows
+(`settings_tabs.dart` over `SettingsHost`, `realtime/play_settings.dart`), without the Game tab and the rows that open
+pages of the main menu (the controls diagram and Brightness Setup). A game's pref takes its value at once in the
+running episode, as the game's immediate settings write it. The game saves its prefs 0.6 s after the last change.
+A player's option applies to the running episode at once and the launcher keeps it.
 
 `mods/ui/packages/mcsm_ui_mod_screens/test/play_trace_render_test.dart` renders the screens of a `ui_trace` or
 `ui_scenes --trace` line at given times to PNG files (`PLAY_TRACE`, `PLAY_AT`, `PLAY_OUT`, `PLAY_LOOK`), for
@@ -1240,9 +1198,7 @@ a debug save, F6 the frame recorder, F7 the review, F12 a dump, P holds the game
 are fixed and act only while the panel is open. A key that types a character stays with a panel's field that has the
 keyboard. A run without the player's bindings has the defaults.
 
-The pause menu's Developer entry (`UiDeveloperEntry`) is a list button under the game's buttons. Down from the game's
-last button focuses it and a press opens the page, through the screen's key map before the game receives the key; the
-pointer over it focuses it. The page (`realtime/developer_page.dart`), Paused / Developer, has four tabs:
+The pause menu's Developer button opens the developer page. The page (`realtime/developer_page.dart`), Paused / Developer, has four tabs:
 
 - Run: Hold the Game, Step, Speed from 0.1× to 8×, Autopilot, God Mode, the restart's route, Restart Episode and, in a
   developer's run, the Developer Launcher.
@@ -1373,8 +1329,8 @@ and pads on Windows need a run on the desktop.
 
 - `flutter test` in the app, in `packages/mcsm_ui` and in `mods/ui/packages/mcsm_ui_mod_screens` and the integration
   test `integration_test/realtime_isolate_test.dart` on a desktop target. The menus' tests include `settings_test.dart`,
-  `pointer_scroll_test.dart`, `row_actions_test.dart` and `credits_roll_test.dart` (mcsm_ui), `menu_layout_test.dart`
-  and `prompt_art_test.dart` (the mod's screens), the app's `audio_output_test.dart`, `bindings_test.dart`,
+  `pointer_scroll_test.dart`, `row_actions_test.dart`, `settings_changes_test.dart` and `credits_roll_test.dart`
+  (mcsm_ui), `prompt_art_test.dart` (the mod's screens), `ui_pause_data_test.dart` (the mod), the app's `audio_output_test.dart`, `bindings_test.dart`,
   `credits_data_test.dart`, `game_menu_data_test.dart`, `menu_delete_data_test.dart`, `save_delete_data_test.dart` and
   `debug/frame_recorder_test.dart` and mcsm_audio_out's `player_volume_test.dart` and `menu_music_test.dart`.
 - The D1 reference and the capture sets ([testing](testing.md)). Real-time checks with recorded frames run one player at
@@ -1471,16 +1427,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
   travel, in the Controls tab of both looks and in unattended Ep201 runs on the Mac, which take the warps. Not checked:
   a real mouse on the Mac's held pointer, Windows, Linux at other settings than 100 %, S1's free walk and a camera
   that pans while the reticle is in the screen's gutter.
-- The player's rows in the settings in play (`$MCSM_DATA/evidence/playrows/`, `menu_player_rows_test.dart`,
-  `declarations_test.dart`): checked in widget tests of the focus order, the keys, the pointer map and the rows' places
-  at device pixel ratios of 1.25 and 1.5, and on the Linux workstation in a headless GNOME Shell. There Ep201 and Ep101
-  took a real keyboard and mouse through Mutter's remote desktop at display scales of 1 and 1.25: Escape, the clicks to
-  Controls, the arrows on the row, Up and Down staying, a click and a drag on its bar, Q and E, a game's row under the
-  pointer on Audio/Display and Escape back to Settings. `MCSM_PLAY_PRESS` did the same in both seasons in windows from
-  1280 by 720 to 2560 by 1440. Not checked: the Mac (the runs were moved to the workstation to keep the Mac's lock for
-  the landing gate), Windows, a real pad, a row after a game's row in a running game (widget tests only), the turn in
-  free walk right after a change in play (unit tests of the cursor's scale only) and the main menu's Controls tab
-  showing a value changed in play in the same run.
+- The pause menu in play and Settings' Restore, Apply and Reset to Defaults (`$MCSM_DATA/evidence/pausemenu/`): the
+  data test in both seasons (open, a pref, Resume Game during S1's show chore, Main Menu, Exit Game, Escape by the
+  game's path) and unattended runs on the Mac with `MCSM_PLAY_PRESS` in Ep101 and Ep201 at 1920 by 1080: the list,
+  Settings by Enter, a tab by a click, the pointer over Music Volume (the row the owner could not hover), a change by
+  the keys, Back with the Apply Changes popup and Apply, Restore by a click, the Main Menu popup and its cancel, and
+  Resume Game. Not checked: a pad (shared with the developer page's pad routing, not driven here), Windows and Linux,
+  other window sizes and the main menu's Settings in a real run.
 - The main menu before the first episode (`$MCSM_DATA/evidence/menufirst/`, `menu_files_data_test.dart`): checked on the
   Mac from an empty data folder with both installs, in S2's look and S1's, the main page, the episode select and
   Settings at 1920 by 1016, with a stand-in for `mcsm game update` that prints the first lines of a first conversion,

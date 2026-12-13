@@ -306,18 +306,19 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   sound that plays across a snapshot is not started again on its restore.
 - The dialog boxes (`DialogBox.lua` of each season) and the HUD (`UI.lua`: the overlay's fade, the paused text, S2's
   menu button) are bound the same way.
-- The menus inside an episode are mirrors into the screen `menu`: both seasons' pause menu and the settings it opens
-  (`Menu_Pause.lua`), the controls diagram (`Menu_Controls.lua`), S2's brightness popup (`Menu_Gamma.lua`) and the menu
-  framework's popups (S1's `UI_Popup.lua`, `UI_Splash.lua` and rewind popup `Menu_Rewind.lua`, S2's
-  `UI_PopupWindow.lua` and `UI_Splash.lua`). The game's menus clone every widget from template scenes
-  (`ui_listButton`, `ui_listToggle`, `ui_listSlider`, `ui_header`, `ui_tooltipDisplay`, `ui_popupButton`,
-  `ui_popupSplashButton`) into the menu's own scene. Each module file replaces the menu's scene and its templates and
+- The game's menus inside an episode are mirrors into the screen `menu`: the controls diagram (`Menu_Controls.lua`),
+  S2's brightness popup (`Menu_Gamma.lua`) and the menu framework's popups (S1's `UI_Popup.lua`, `UI_Splash.lua` and
+  rewind popup `Menu_Rewind.lua`, S2's `UI_PopupWindow.lua` and `UI_Splash.lua`). The game's menus clone every widget
+  from template scenes into the menu's own scene. Each module file replaces the menu's scene and its templates and
   binds the menu's scene with kind `mirror`. The cursor's clicks and the keys reach the hidden buttons through the
   screen's pointer map ([player](player.md) "The UI layer").
-- The one Lua of a menu module file that runs after its load is `Menu_Pause.lua`'s input function of the screen `menu`,
-  on a tab of the settings: it calls the globals the input gives, the page's way back and then the tab's button
-  command (`Menu_*` and `Options_ExitSettings` only) and stops when the way back opens the game's confirm popup; it
-  makes no Lua object itself.
+- The pause menu is the player's own. Each season's `Menu_Pause.lua` module file replaces the game's builder of the
+  list, `Menu_Pause`, which `Menu_Open` calls: it reads the menu's texts (`Menu_Text`) and the game's prefs into the
+  screen `pause`, sets the hide chore's length and opens the screen. It plays the show chore as the shipped builder
+  does. Its input function runs `Menu_Pause_Close` (repeated over the frames of S1's show chore until the menu is
+  open), `Menu_Pause_Main`, `EngineQuit`, a pref's write and `SavePrefs`. It wraps `Menu_Close` to close the screen and
+  `Menu_Hide` to do nothing without a Lua menu, which `Menu_Pause_Main` calls ([player](player.md) "Presentation,
+  menu and reticle screens").
 - The reticle (`Reticle.lua` of each season) mirrors `ui_reticle` into the screen `reticle`: a verb's label fades out
   by its text alpha as the scene fades it. S1's module file wraps `ReticleVerbs_GetAvailableVerbs` to note each
   button's preset under the item `verbs`; the wrapper returns the shipped table and makes no Lua object. The hint dots
@@ -365,8 +366,9 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - `corpus.dart replay`, which runs the extensions' `afterTick` after every tick, gives the same fingerprint (events,
   dialog lines, sounds, poses, the shown agents) with the mod as without it for Ep101 A to 600 and 900 s, Ep102 B to
   900 s, the treasure room's reference route of branch 1 to its end (186 s), Ep202's dump route to 159 s (the
-  reticle) and routes that open both pause menus, their settings lists, S1's Audio/Video and S2's Audio/Display page,
-  both controls diagrams, both Main Menu popups and S2's brightness button.
+  reticle) and, before the pause menu was the player's own, routes that open both pause menus, their settings lists,
+  S1's Audio/Video and S2's Audio/Display page, both controls diagrams, both Main Menu popups and S2's brightness
+  button.
 - `ui_scenes --fp` gives the same fingerprint for Ep203's recap (60 s), Ep202's end of episode with the stats' Continue
   at 8 s (40 s) and Ep101's next time on (60 s).
 - Snapshots taken and read mid-screen restore the screens' items of the straight runs: mid-choice in the treasure room,
