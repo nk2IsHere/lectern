@@ -1605,12 +1605,14 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
-- S1's weapon HUD in Ep102's ghast fight (`$MCSM_DATA/evidence/owner-dumps-1213/dump-6/`): after two presses of Y (the
-  route has two, at 187.9 s and 188.9 s, so the game got each once) the front slot showed the bow and the back slot
-  nothing, and Jesse held no sword until the cutscene's end showed `obj_swordStone_Jesse` at 196.5 s. By
-  `CombatPlayer.lua` the second swap gives the sword back and its swap chore moves `ui_combat_weaponIcon2` (then the
-  sword) to the front. Not traced yet: the icons' textures and the weapons' visibility after the second swap in a replay
-  of that route.
+- S1's weapon HUD in Ep102's ghast fight (`$MCSM_DATA/evidence/owner-dumps-1213/dump-6/`): the HUD's second icon drew
+  the bow whatever `CombatPlayer.lua` set, because the key `ui_combat_weaponIcon2 - Texture` that `ui_combat.scene` gives
+  beat the Lua's `ShaderOverrideAllTextures`. The binding now draws whichever of the two was set last
+  (`ui_agent_binding.dart` `_readTextures`). A replay of the owner's route (`route_check`, matching the dump's state at
+  198.95 s) shows the game right throughout: the stone sword and the fishing pole, each Y press swapped once, the sword
+  shown again at 189.06 s. Checked by the UI mod's tests (the crafting cursor's material key still wins when Lua sets it
+  at run time). Not checked: a test of the new rule itself, other S1 agents whose scene key Lua overrides, the sword's
+  place on screen at 196.3 s, a running Lectern and the exe's HUD.
 - S1's verbs' face buttons and the PlayStation prompts (`$MCSM_DATA/evidence/padverbs/`): the verbs draw their
   buttons, and the play screens read the UI mod's PNG glyphs and stones again, which the KTX2-only readers had dropped
   (every flat prompt kept the Xbox letter and the 3D prompts lost their symbol's stone). Checked by
