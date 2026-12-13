@@ -63,16 +63,65 @@ UiModel _reticle({required bool pad}) {
   return m;
 }
 
+/// The button's place in a 1280 by 720 view: between the verb's icon and
+/// its pill, right of the verb's place.
+const _w = 1280, _x0 = 700, _x1 = 740, _y0 = 315, _y1 = 345;
+
+/// The texels of the button's place in [px].
+Iterable<int> _place(Uint8List px) sync* {
+  for (var y = _y0; y < _y1; y++) {
+    for (var x = _x0; x < _x1; x++) {
+      yield (y * _w + x) * 4;
+    }
+  }
+}
+
+/// The most saturated colour of the picture [px], as 0xRRGGBB.
+int _colourOf(Uint8List px) {
+  var best = 0, spread = -1;
+  for (var i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 250) continue;
+    final r = px[i], g = px[i + 1], b = px[i + 2];
+    final hi = [r, g, b].reduce((a, c) => a > c ? a : c);
+    final lo = [r, g, b].reduce((a, c) => a < c ? a : c);
+    if (hi - lo > spread) {
+      spread = hi - lo;
+      best = r << 16 | g << 8 | b;
+    }
+  }
+  return best;
+}
+
+/// The texels of [px] at the button's place within 40 of [colour] in each
+/// channel.
+int _near(Uint8List px, int colour) => _place(px).where((i) {
+  for (var c = 0; c < 3; c++) {
+    final want = (colour >> (16 - 8 * c)) & 0xFF;
+    if ((px[i + c] - want).abs() > 40) return false;
+  }
+  return true;
+}).length;
+
 void main() {
   registerUiModScreens();
-  testWidgets("S1's verb shows its face button on a pad", (tester) async {
+  tearDown(() {
+    UiActiveInput.prompts = null;
+    UiActiveInput.use(pad: false);
+  });
+  testWidgets("S1's verb shows its face button on a pad, in the pad's "
+      'style', (tester) async {
     final root = _seasonTwo();
     if (root == null) {
       markTestSkipped('no S2 season in the data folder');
       return;
     }
     final kit = await loadKit(tester, root);
-    Future<Uint8List> render({required bool pad}) async {
+    Future<Uint8List> render({
+      required bool pad,
+      UiPadStyle style = UiPadStyle.xbox,
+    }) async {
+      UiActiveInput.prompts = style;
+      UiActiveInput.use(pad: pad);
       final replica = UiReplica()..apply(_reticle(pad: pad).takeDelta()!);
       final key = GlobalKey();
       Widget page() => RepaintBoundary(
@@ -84,9 +133,10 @@ void main() {
           post: (_) {},
         ),
       );
-      await shoot(tester, kit, pad ? 'reticle_pad' : 'reticle_mouse', page());
-      // The meshes and textures load outside the fake clock.
-      for (var i = 0; i < 10; i++) {
+      await shoot(tester, kit, 'reticle', page());
+      // The meshes, the textures and the pictures of the pad's style load
+      // outside the fake clock.
+      for (var i = 0; i < 15; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
@@ -104,17 +154,25 @@ void main() {
     }
 
     final mouse = await render(pad: false);
-    final pad = await render(pad: true);
-    // The button draws between the icon and the pill, right of the verb's
-    // place: some texels there change.
-    const w = 1280, x0 = 700, x1 = 740, y0 = 315, y1 = 345;
-    var changed = 0;
-    for (var y = y0; y < y1; y++) {
-      for (var x = x0; x < x1; x++) {
-        final i = (y * w + x) * 4;
-        if (mouse[i] != pad[i] || mouse[i + 1] != pad[i + 1]) changed++;
-      }
-    }
-    expect(changed, greaterThan(40));
+    final xbox = await render(pad: true);
+    final playStation = await render(pad: true, style: UiPadStyle.playStation);
+    // The button draws at its place.
+    final changed = _place(
+      mouse,
+    ).where((i) => mouse[i] != xbox[i] || mouse[i + 1] != xbox[i + 1]);
+    expect(changed.length, greaterThan(40));
+    // A PlayStation pad's triangle shows in its glyph's colour, where the
+    // Xbox Y shows none of it.
+    final triangle = (await tester.runAsync(() async {
+      final png = File(
+        '../../s2/textures/pad_ps_triangle.png',
+      ).readAsBytesSync();
+      final frame = await (await ui.instantiateImageCodec(png)).getNextFrame();
+      final b = await frame.image.toByteData();
+      return b!.buffer.asUint8List();
+    }))!;
+    final colour = _colourOf(triangle);
+    expect(_near(playStation, colour), greaterThan(4));
+    expect(_near(xbox, colour), 0);
   });
 }

@@ -136,8 +136,14 @@ final class PlayAssets {
   }
 
   Future<void> _readImage(String stem) async {
-    final f = _find(texturePath(stem));
-    _images[stem] = f == null ? null : await decodeTextureImage(f);
+    // A converted texture is a KTX2 file; the UI mod's own art (the pads'
+    // glyphs and the prompts' stones) is a PNG.
+    final f = _find(texturePath(stem)) ?? _find('textures/$stem.png');
+    // A texture that no root holds answers after the paint that asked for
+    // it, which [changed] would otherwise mark during that paint.
+    _images[stem] = f == null
+        ? await Future<ui.Image?>.value()
+        : await decodeTextureImage(f);
     changed.value++;
   }
 
