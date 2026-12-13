@@ -24,6 +24,9 @@ Specs live in `docs/superpowers/specs/`.
   Our own stats and cross-play servers are a possible later mod.
 - **S1's episode art (2026-12-01, the owner).** S1's episodes show pictures that `apps/mcsm_player/tool/episode_art/` renders in layers from S1's episode menu scene, `ui_diorama`, and grades in S2's key art look: dark surroundings in the scene's hue, bright sharp characters, a vignette, a smooth line of 1.5 pixels at 1080 lines (2 pixels on the 640 by 360 cards) outside the characters and their mobs in a light colour of each scene's hue, props in front drawn over the characters and the line, no parallax. The pictures are ours and are in git in the UI mod, `mods/ui/s1/textures/`.
   The characters stand right of the page's title and text with head room for a 2560 by 1048 window.
+- **The shipped debug menu only with developer options (2026-12-13, the owner).** In a run of the main menu, the
+  pad's Back, F1 and the other ways into S1's `ui_debug` do nothing unless Enable Developer Options is on. A player
+  jumped from Town Fair to Next Time On with it and lost the episode's choices.
 - **Male Jesse by default.** Slices mount the male-Jesse sets unless `--jesse` says otherwise; the shipped debug menu's default is female.
 - **S2 roadmap (2026-11-02, [s2](../areas/s2.md)).** Enlighten's runtime GI is reimplemented from Minecraft2.exe, not baked.
   S1 → S2 choices follow both exe paths: Continue imports our own S1 save store, New uses the shipped `generatedLog20x` presets.

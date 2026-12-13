@@ -1202,7 +1202,11 @@ buffers by owner (`GpuMemory.tag`) and the sim's chores, clips and agents.
 
 Gameplay's Enable Developer Options (`Player - Developer Options`, off by default; `developer_options.dart`) shows the
 pause menu's Developer entry, the Debug tab of More Options and the Developer group of the remapping and lets the debug
-keys act in a run that the main menu started. A developer's run (`--slice`, `--launcher`, a replay or a capture) has
+keys act in a run that the main menu started. Without them the shipped debug menu does not open: the UI mod's
+`DebugMenu.lua` module file wraps the global `DebugMenu_ToggleButtons`, which the pad's Back, F1 and every other way
+into `ui_debug` call, and returns unless `PrismUI.DebugMenuAllowed()` is true or the menu is already open. The sim
+session's `debugMenuAllowed` follows the option at the session's open and when it changes in play. S2's menu never
+opens, as its install lacks the DebugMenu resource set that `IsDebugBuild()` asks for. A developer's run (`--slice`, `--launcher`, a replay or a capture) has
 them always. The option takes effect at once for the keys, the pause menu's entry, the frame graph and the tracer. The
 run folder, the route and the review's frames start with the next session after it is turned on, such as a restart or
 the next episode. F5, F6, F7 and F12 in a session without them log that the session keeps no run folder. The debug keys are bindings (`developerActions` in `platform/bindings.dart`): F1 the panel, F3 the log, F5
@@ -1541,6 +1545,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The developer page's tabs and actions in a running player, the page and the entry by the mouse and a pad, a rebound
   debug key in play, F1, F3 and F7 with the developer option off and on, S1's pause menu with the entry and Keep Action
   Selection read by an episode that the menu started.
+- The shipped debug menu kept closed without the developer option: checked in `ui_debug_menu_data_test.dart` on the
+  sessions of Ep101 and Ep201 with the UI mod. Not checked: a running player, a real pad's Back, the option turned on
+  and off from the pause menu in play (the sim's `debugMenu` flag), a route replayed with the option off (the route
+  does not record it) and Windows and Linux.
 - A menu-started session without its record for diagnosis, beyond the tests and the measured pair: F5, F6, F7 and F12
   after the developer option is turned on in play, the frame graph and the tracer from that moment, a restart from the
   developer page into a session with the record, Windows and Linux.
