@@ -12,6 +12,9 @@ final class _DeveloperMenu {
   /// The route a restart replays, as the F1 panel's route choice.
   String? route;
 
+  /// The Skip tab shows the slice's animations below the game points.
+  bool animations = false;
+
   /// A pad's buttons move the page's focus while it shows.
   final pad = UiPadNavigator();
 
@@ -60,7 +63,7 @@ extension _DeveloperPage on _PlayerAppState {
                 _pause.host?.text('header_pause', 'Paused') ?? 'Paused',
                 'Developer',
               ],
-              tabs: [_runTab(s), _skipTab(), _savesTab(), _graphicsTab(s)],
+              tabs: [_runTab(s), _skipTab(s), _savesTab(), _graphicsTab(s)],
               tab: _dev.tab,
               onTab: (i) => _panelSet(() => _dev.tab = i),
               onBack: _closeDeveloper,
@@ -185,49 +188,50 @@ extension _DeveloperPage on _PlayerAppState {
     ]);
   }
 
-  /// The slice's cutscene and environment chores under their scenes'
-  /// headings, as the F1 panel ranks them first.
-  UiSettingsTab _skipTab() {
-    final rows = <UiSetting>[_routeRow('skipRoute')];
-    final groups = <String, List<String>>{};
-    for (final c in _chores) {
-      final cut = c.indexOf('_cs_');
-      if (cut > 0) {
-        (groups[c.substring(0, cut)] ??= []).add(c);
-      } else if (c.startsWith('env_')) {
-        (groups['Environment'] ??= []).add(c);
-      }
-    }
-    final scenes = groups.keys.toList()..sort();
-    for (final scene in scenes) {
-      rows.add(UiSettingHeading('scene:$scene', scene));
-      for (final c in groups[scene]!..sort()) {
-        final at = c.indexOf('_cs_');
-        rows.add(
-          UiSettingButton(
-            'chore:$c',
-            at > 0 ? c.substring(at + 1) : c,
-            action: '',
-            onPressed: () {
-              _closeDeveloper();
-              _resumeGame();
-              _skip('chore:$c');
-            },
-            description:
-                '$c\n\nPlays the game fast from now until this animation '
-                'starts. Restart At starts the episode again and plays it '
-                'fast up to this animation with the input chosen in Route.',
-            actions: [
-              UiRowAction('Restart At', () {
-                _closeDeveloper();
-                _restart('chore:$c', _route);
-              }),
-            ],
-          ),
-        );
-      }
-    }
-    return UiSettingsTab('skip', 'Skip', rows);
+  /// The episode's game points, then the slice's cutscene and environment
+  /// chores under their scenes' headings.
+  UiSettingsTab _skipTab(Session s) {
+    final slice = s.view.slice.root;
+    return UiSettingsTab(
+      'skip',
+      'Skip',
+      skipRows(
+        points: gamePointsOf(slice, () {
+          if (mounted) _panelSet(() {});
+        }, log: widget.log),
+        chores: _chores,
+        animationsOpen: _dev.animations,
+        onAnimations: () => _panelSet(() => _dev.animations = !_dev.animations),
+        newPlaythrough: s.menuRun,
+        onPoint: (d) {
+          final cb = widget.onRestart;
+          if (cb == null) return;
+          _closeDeveloper();
+          _panelSet(() => _busyStatus = 'Starting ${d.text}…');
+          cb(null, (
+            replay: null,
+            script: null,
+            start: gamePointStart(
+              d,
+              slice: slice,
+              saves: s.saves,
+              newPlaythrough: s.menuRun,
+            ),
+            fallback: null,
+          ));
+        },
+        route: _routeRow('skipRoute'),
+        onSkip: (c) {
+          _closeDeveloper();
+          _resumeGame();
+          _skip('chore:$c');
+        },
+        onRestartAt: (c) {
+          _closeDeveloper();
+          _restart('chore:$c', _route);
+        },
+      ),
+    );
   }
 
   UiSettingsTab _savesTab() => UiSettingsTab('saves', 'Saves', [

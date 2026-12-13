@@ -21,7 +21,7 @@ UiSettingsTab debugScenesTab(GameMenuState m, CatalogEntry e) {
   final entries = m.debugMenus[e.path];
   final path = e.path;
   if (entries == null && _reading.add(path)) {
-    _read(path).then(
+    readDebugMenu(path).then(
       (d) {
         _reading.remove(path);
         if (m.mounted) m.setDebugMenu(path, d);
@@ -38,7 +38,7 @@ UiSettingsTab debugScenesTab(GameMenuState m, CatalogEntry e) {
     else if (entries.isEmpty)
       const UiSettingHeading('debug:none', 'This episode has no debug menu')
     else
-      for (final (i, d) in _ordered(entries).indexed)
+      for (final (i, d) in debugMenuOrder(entries).indexed)
         if (d.script case final script?)
           UiSettingButton(
             'debug:$i',
@@ -62,10 +62,11 @@ UiSettingsTab debugScenesTab(GameMenuState m, CatalogEntry e) {
 
 /// Reads the debug menu of the slice [path] on a worker isolate. The
 /// closure that the isolate receives holds the path alone.
-Future<List<DebugMenuEntry>> _read(String path) =>
+Future<List<DebugMenuEntry>> readDebugMenu(String path) =>
     Isolate.run(() => launcherData(path, null).debugMenu);
 
 /// [entries] in the debug menu's reading order, down each column from the
 /// left one.
-List<DebugMenuEntry> _ordered(List<DebugMenuEntry> entries) => [...entries]
-  ..sort((a, b) => a.column != b.column ? a.column - b.column : a.row - b.row);
+List<DebugMenuEntry> debugMenuOrder(List<DebugMenuEntry> entries) => [
+  ...entries,
+]..sort((a, b) => a.column != b.column ? a.column - b.column : a.row - b.row);

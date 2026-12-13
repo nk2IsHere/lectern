@@ -72,6 +72,7 @@ import '../session/session.dart';
 import 'frame_log.dart';
 import 'gap_stats.dart';
 import 'play_settings.dart';
+import 'skip_rows.dart';
 
 part 'log_overlay.dart';
 part 'panel_dock.dart';

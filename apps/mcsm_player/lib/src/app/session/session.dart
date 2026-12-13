@@ -277,6 +277,9 @@ class Session {
   /// The main menu started the run.
   bool get menuRun => _args.menu;
 
+  /// The player's store of game saves (`--saves`), null for none.
+  String? get saves => _args.saves;
+
   /// True when the session keeps its record for diagnosis
   /// ([PlayerArgs.diagnostics]), as the run's options were at its open. The
   /// sim decided its route recording at the same moment.

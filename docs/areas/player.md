@@ -1206,8 +1206,11 @@ The pause menu's Developer button opens the developer page. The page (`realtime/
 
 - Run: Hold the Game, Step, Speed from 0.1× to 8×, Autopilot, God Mode, the restart's route, Restart Episode and, in a
   developer's run, the Developer Launcher.
-- Skip: the slice's cutscene and environment chores under their scenes. A press resumes the game and runs it fast to the
-  chore; Restart At starts again along the route.
+- Skip: the episode's game points first, the buttons of its shipped debug menu in the menu's order (`skip_rows.dart`,
+  read on a worker isolate when the page first opens). A press starts the episode again at that point as the launcher
+  starts the button, in a new playthrough in a run of the main menu. The Cutscenes and Environments row below them shows
+  the slice's cutscene and environment chores under their scenes, and an episode without a debug menu shows them at
+  once. A press on a chore resumes the game and runs it fast to the chore; Restart At starts again along the route.
 - Saves: Save Here, Last Checkpoint, the debug saves and the game saves.
 - Graphics: Render Quality and S2's graphics options.
 
