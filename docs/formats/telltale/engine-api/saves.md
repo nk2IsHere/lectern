@@ -108,6 +108,7 @@ The render-skip counter, the script helpers around resources, symbols and animat
   - the saved script is pending with `loaded` true. [EXE 0x55f1c1]
 - The scripts detect the reload themselves: Game.lua's `mbLoadedGame` is "Script - Current" (restored logic) equal to the running script, and `Game_StartScene` then runs `SaveLoad_RestoreCheckpoint()` (the checkpoint dialog node).
 - Agent setup applies the records before its flush (0x4eed25 → 0x55c170): each pending record whose agent lives (last first) is written as the agent's runtime "Scene: Location Info" and dropped; the flush's Location Info callback moves the node. [EXE 0x4eed25]
+- The record stays in R when the scene closes, and chore movers that move the agent later leave R as it is, so the agent comes back at the record's place each time its scene opens again (Ep102's courtyard bridge after a Continue, [Q-ep102-bridge-after-continue](../../../quirks/Q-ep102-bridge-after-continue.md)). [EXE 0x4eed25, 0x497100] [ORACLE ep102 Ellie Courtyard checkpoint load]
 - Agent init keeps a kept "Runtime: Visible": 0x4ec500 writes Start Visibility into the runtime set only when the key is missing (0x4ec54c), so loaded and revisited agents keep their visibility. [EXE 0x4ec500, 0x4ec54c]
 - `NewGame(script)` = `ResetGame(script, the enabled bootable sets)`.
 - The load's restore of the location records and the saved runtime sets (each replacing its live set's own keys through the meta copy) is at 0x55ee1e–0x55f1b8. [EXE 0x55ee1e–0x55f1b8]

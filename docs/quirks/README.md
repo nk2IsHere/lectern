@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-193 entries.
+195 entries.
 
 ## ep101
 
@@ -26,10 +26,12 @@ Residual differences found only by frame comparison go to [known-differences](..
 |---|---|---|---|
 | [Q-ep102-amulet-clips-passage-wall](Q-ep102-amulet-clips-passage-wall.md) | faithful | Ep102 adv_sorenInterior, cs_beginChoredMovement_16 at 1.42 s | The amulet clips through the passage wall |
 | [Q-ep102-announcer-glasses-texture](Q-ep102-announcer-glasses-texture.md) | enhancement | Ep102, the announcer's glasses | The announcer's glasses use the grey DXT1 lens texture of the PC data |
+| [Q-ep102-bridge-after-continue](Q-ep102-bridge-after-continue.md) | faithful | Ep102 adv_ellieCourtyard (Witherstorm), env_ellieCourtyard_witherstorm_cs_theBridgeTooFar_1 7.1–9.7 s | After a Continue from the courtyard's first checkpoint, one bridge piece stays sunk and Jesse jumps onto water |
 | [Q-ep102-magnus-interior-reported-bugs](Q-ep102-magnus-interior-reported-bugs.md) | faithful | Ep102 adv_magnusInterior | Defects in Magnus's interior reported from play as the original game's |
 | [Q-ep102-medallion-held-frame-pop](Q-ep102-medallion-held-frame-pop.md) | faithful | Ep102 adv_magnusInterior, the trap and Magnus talk (cs_triggerTrap_*, cs_Enter_2/8, cs_magnusStory_3) | The Order medallion jumps to Magnus's other side for one held, undrawn frame at chore switches |
 | [Q-ep102-narrator-voice-fallback](Q-ep102-narrator-voice-fallback.md) | faithful | Ep102 adv_nextTimeOnMC102, Narrator lines | The Next Time On narrator lines play as low-level FMOD channels, not Studio events |
 | [Q-ep102-olivia-repeater-line-no-lipsync](Q-ep102-olivia-repeater-line-no-lipsync.md) | faithful | Ep102 adv_ellieCourtyard, env_ellieCourtyard_cs_calvin_19, line 367176410 | Olivia's line "Guess we'll need to get another repeater" has no lip sync |
+| [Q-ep102-reuben-idle-mover-pull](Q-ep102-reuben-idle-mover-pull.md) | faithful | Ep102 adv_ellieCourtyard (Witherstorm), env_ellieCourtyard_witherstorm_cs_Enter_1 15.53–15.73 s | Reuben jumps 5 m toward the camera and back as two jump clips cross-fade over his courtyard idle |
 
 ## ep104
 

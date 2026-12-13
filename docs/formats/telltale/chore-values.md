@@ -129,6 +129,8 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - An additive entry alone still pulls the anchor to the identity: with only the scene's camera idle (`adv_everywhere_camDriftMoCap`, `cam_cutscene_driftMocap_add.anm`, contribution 0.23) left on `cam_cutsceneChore` after `cs_getSword_9` ends, the camera goes from (13.82, 4.70, −76.32) to within 0.1 m of the origin in 27 frames, keeping 0.77 of its distance each frame (10.6416, 3.6164, −58.7689 the first). [ORACLE2 ep201 Rival Town Treasure Room - Sneak, `data/evidence/camidle/exe_tr2`]
   The port does the same to 0.2 m (10.658, 3.623, −58.880 the first), behind the fade's black. [LOCAL ep201 tr2, tr3]
 - The Mover blends its anchor toward the absolute mix by its weight with a translation lerp and a shortest-arc rotation slerp, `Quaternion::Slerp` (0x675b10). [EXE 0x675b10]
+- Each chore's mover mix enters the +0x70 mixer at that chore's output weight, the largest of its priority groups' weights (0x9ed610), and the groups combine bottom-up by their weight over it (0x9ed2d0). [EXE 0x9ed610, 0x9ed2d0]
+  So while two clips of one chore cross-fade at different priorities with neither at weight 1, the rest of the weight goes to the chores below, a WalkAnimator idle's blocking `absoluteNode` among them: Reuben in Ep102's Witherstorm `cs_Enter_1` ([Q-ep102-reuben-idle-mover-pull](../../quirks/Q-ep102-reuben-idle-mover-pull.md)). [ORACLE ep102 Ellie Witherstorm cs_Enter_1]
 
 ### Transient movers [EXE 0x7da840, 0x7da99a–0x7da9b4, 0x7daf10, 0x7daad0]
 
