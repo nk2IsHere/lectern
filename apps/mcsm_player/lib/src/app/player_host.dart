@@ -25,7 +25,6 @@ import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;
 import 'brightness.dart' show brightnessSet;
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
-import 'debug/play_pad.dart';
 import 'debug/profiling.dart';
 import 'debug/saves.dart';
 import 'launch/args.dart';
@@ -68,15 +67,10 @@ class _PlayerHostState extends State<PlayerHost> {
   final debug = DebugState();
 
   /// The host's game pads, kept across sessions: read unless `--pad=off`
-  /// or the input mode is keyboard and mouse. A run's own pad
-  /// (`MCSM_PLAY_PAD`) is read in their place, an unattended run's too,
-  /// but not in a replay, which plays the route's pad.
+  /// or the input mode is keyboard and mouse ([ActiveInputWatch.padsOf]).
   HostPads? _hostPads;
-  HostPads? get _pads => PlayPad.shared != null && widget.args.route == null
-      ? PlayPad.shared
-      : widget.args.readPads
-      ? (_hostPads ??= HostPads())
-      : null;
+  HostPads? get _pads => ActiveInputWatch.shared.padsOf(widget.args, _host);
+  HostPads _host() => _hostPads ??= HostPads();
 
   /// Redraws the launcher each second, so its controller list follows pads
   /// connecting and going away.
@@ -464,9 +458,6 @@ class _PlayerHostState extends State<PlayerHost> {
     SetupController.shared.inUse = () =>
         _session == null ? const {} : overlaysRead(widget.args.slice);
     final a = widget.args;
-    // A run's own pad gives its maker's glyphs also where the host's pads
-    // are not read, as in a replay.
-    if (PlayPad.shared case final p?) ActiveInputWatch.shared.plug(p.device);
     // The launcher's saved Input choice, for launcher runs only (scripted,
     // captured and unattended runs keep the command line's, Auto by
     // default, so a saved choice never changes them).
@@ -639,7 +630,7 @@ class _PlayerHostState extends State<PlayerHost> {
     inputDevice: widget.args.inputDevice,
     pads: [
       if (_pads != null || widget.args.pad)
-        ...(PlayPad.shared ?? (_hostPads ??= HostPads())).devices(),
+        ...(_hostPads ??= HostPads()).devices(),
       ...ActiveInputWatch.shared.fakePads,
     ],
     padInUse: ActiveInputWatch.shared.padName,
@@ -921,7 +912,7 @@ class _PlayerHostState extends State<PlayerHost> {
               inputDevice: widget.args.inputDevice,
               pads: _pads == null && !widget.args.pad
                   ? const []
-                  : (PlayPad.shared ?? (_hostPads ??= HostPads())).devices(),
+                  : (_hostPads ??= HostPads()).devices(),
               onInputDevice: (d) => setState(() {
                 widget.args.inputDevice = d;
                 _settings.inputDevice = d;

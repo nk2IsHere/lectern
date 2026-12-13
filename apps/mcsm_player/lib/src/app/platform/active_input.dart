@@ -7,6 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_pad/prismarine_pad.dart';
 
+import '../debug/play_pad.dart';
+import '../launch/args.dart' show PlayerArgs;
+
 /// Sets [UiActiveInput] from the pad's readings and from the keyboard's
 /// and the mouse's events. A pad counts once a button is pressed or a stick
 /// or trigger passes [push]. It counts again only after all of them are
@@ -47,6 +50,22 @@ final class ActiveInputWatch {
   void unplug(String name) {
     fakePads.removeWhere((d) => d.name == name);
     if (fakePads.isNotEmpty) _styleOf(fakePads.last.name, fakePads);
+  }
+
+  bool _ownPlugged = false;
+
+  /// The pads that the run of [args] reads: its own pad (`MCSM_PLAY_PAD`),
+  /// also in an unattended run, else [host]'s pads when it reads the host's.
+  /// A replay plays its route's pad and reads none. The run's own pad gives
+  /// its maker's glyphs from the first call on, in a replay too.
+  HostPads? padsOf(PlayerArgs args, HostPads Function() host) {
+    final own = PlayPad.shared;
+    if (own != null && !_ownPlugged) {
+      _ownPlugged = true;
+      plug(own.device);
+    }
+    if (own != null) return args.route != null ? null : own;
+    return args.readPads ? host() : null;
   }
 
   /// Starts to watch the keyboard and the mouse.
