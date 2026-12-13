@@ -37,7 +37,7 @@ x86-64), Linux (x64, arm64) and Windows (x64, arm64); arm64 Linux and Windows ar
 
 ### The patched engine
 
-The release in use is prismarine14 (`engine-deb287481e3c-prismarine14`: prismarine13 with 0048, the Linux and Windows embedders let go of free backing-store images, and 0049, the root layer's sample count chosen at run time, [state](../memory/state.md) "Live data"), a release and a debug archive for each of the six targets. Flutter's own engine is refused by the player. Each Flutter
+The release in use is prismarine15 (`engine-deb287481e3c-prismarine15`: prismarine14 with 0050, the Vulkan swapchain of a Windows view presents FIFO with three images, [state](../memory/state.md) "Live data"), a release and a debug archive for each of the six targets. Flutter's own engine is refused by the player. Each Flutter
 upgrade needs the patches applied again and a rebuild; patch author lines are neutral. prismarine's
 `third_party/flutter_engine/README.md` lists every patch.
 
