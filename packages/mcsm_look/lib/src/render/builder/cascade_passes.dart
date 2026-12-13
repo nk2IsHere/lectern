@@ -30,6 +30,9 @@ const _cascadeSide = 1024;
 /// blurs' dispatch arguments (8 dispatches × 3 uints per cascade).
 const _cascades = 'shadowCascades', _blurArgs = 'cascadeBlurArgs';
 
+/// The cascades' header row of a frame without cascades.
+final _noCascades = Uint8List(16);
+
 /// The key light's shadow cascades (formats/s2/lighting.md "The key light's
 /// cascades"): CS_ShadowCascades_Auto (or _Manual) fits the cascades to the
 /// view's depth range on the GPU, CS_CullShadowCasters gives each caster batch its
@@ -40,7 +43,12 @@ const _cascades = 'shadowCascades', _blurArgs = 'cascadeBlurArgs';
 void addCascades(BuildFrame f) {
   final cells = shadowCells(f);
   final key = cells.keyLight;
-  if (key == null || cells.cascades.isEmpty) return;
+  if (key == null || cells.cascades.isEmpty) {
+    // A draw kept from a frame with cascades still binds their buffer,
+    // which no key light reads here. The runner fails a frame without it.
+    f.context.buffer(_cascades, 16, initial: _noCascades);
+    return;
+  }
   _cascadeSet(f, key, cells.keyDirection!, cells.cascades);
 }
 
