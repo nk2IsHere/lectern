@@ -22,3 +22,4 @@ The reported run has the courtyard idle from the first visit of the courtyard.
 
 **Patch idea.**
 Normalise a chore's mover mix by its summed group weights when no group reaches 1, or key turnL90JumpDownOneBlock's contribution to 1 at 15.531 s.
+The owner wants this patched once porting is done (2026-12-13).

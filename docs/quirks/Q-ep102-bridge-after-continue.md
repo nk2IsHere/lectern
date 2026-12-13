@@ -23,3 +23,4 @@ Wine oracle, "Ellie Courtyard": the checkpoint written 3 s in, loaded, `cs_Enter
 
 **Patch idea.**
 Drop location records whose agent a playing chore holds at the save, or key C in the Witherstorm courtyard's entry chore as A, B and D are.
+The owner wants this patched once porting is done (2026-12-13).
