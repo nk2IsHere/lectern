@@ -51,13 +51,31 @@ List<UiRowAction> saveActions(
   ),
 ];
 
-/// Asks before the deletion of [season]'s save [s], shown as [name].
-void confirmDeleteSave(GameMenuState m, int season, MenuSave s, String name) =>
-    m.confirm(
-      m.text('popup_delete_header', 'Delete'),
-      _deleteMessage(m, name),
-      () => m.deleteSaves(season, s.slot, bundle: s.bundle),
-    );
+/// [s] is the only save of its playthrough in [season].
+bool isLastSave(GameMenuState m, int season, MenuSave s) =>
+    !(m.seasons[season]?.saves.any(
+          (x) => x.slot == s.slot && x.bundle != s.bundle,
+        ) ??
+        false);
+
+/// Asks before the deletion of [season]'s save [s], shown as [name]. The
+/// last save of a playthrough takes the playthrough with it, its Jesse and
+/// its record of choices, which frees the slot: the next new game there
+/// asks for Jesse again.
+void confirmDeleteSave(GameMenuState m, int season, MenuSave s, String name) {
+  final last = isLastSave(m, season, s);
+  m.confirm(
+    m.text('popup_delete_header', 'Delete'),
+    last
+        ? '${_deleteMessage(m, name)}\n'
+              'It is the last save of ${playthroughName(s.slot)}, so this '
+              'also deletes the playthrough and the record of its choices.'
+        : _deleteMessage(m, name),
+    () => last
+        ? m.deleteSaves(season, s.slot)
+        : m.deleteSaves(season, s.slot, bundle: s.bundle),
+  );
+}
 
 /// Asks before the deletion of [season]'s playthrough [slot] with all its
 /// saves and its record of choices.

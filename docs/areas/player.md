@@ -799,7 +799,9 @@ one save at a time, about 10 s a save on the Mac. A render starts once its row h
 replaces it, leaving Save Files stops it and it does not start where the backdrop would not open for memory.
 
 Save Files and More Options delete saves and playthroughs (`save_delete.dart`): Delete or a pad's Y deletes the save,
-Shift with Delete or a pad's X its playthrough, or the panel's buttons. Each asks first with the game's
+Shift with Delete or a pad's X its playthrough, or the panel's buttons. The last save of a playthrough takes the
+playthrough with it, its Jesse and its record of choices, so that the next new game takes the empty slot and asks for
+Jesse; its question says so. Each asks first with the game's
 `popup_delete_header` and `popup_delete_message`, Cancel first and focused as the game's `UI_Confirm` orders them. OK
 runs the season's own `SaveLoad_Delete(save, slot)` or `SaveLoad_DeleteSlot(slot)` with `EventLog_Delete` in a session
 over the store that is thrown away, on a worker isolate, then removes the deleted resources' files and their entries in
@@ -1588,12 +1590,15 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
-- The new playthrough beside a slot that has a Jesse and no saves (`$MCSM_DATA/evidence/jesse3/`): on the owner's
-  Windows store of 0.4.7, Female 3 picked after the only save of Playthrough 1 was deleted started that slot with its
-  Male 1 and the male layer. Checked by the menu's test on that store's shape (New Game takes `saveslot2.bundle` with
-  `jesse` 3 and `ep101_female`) and by a boot of `ep101_female` with choice 3 (Player Choice 3, `skM1_jesseB`,
-  `logic_genderSFX` 0). Not checked: the pick in a running Lectern on Windows or the Mac, and the episode card's Start,
-  which still starts such a slot with its own Jesse without asking.
+- The new playthrough after a playthrough's saves were deleted (`$MCSM_DATA/evidence/jesse3/`): on the owner's Windows
+  store of 0.4.7, Female 3 picked after the only save of Playthrough 1 was deleted started that slot with its Male 1 and
+  the male layer. The last save's deletion now deletes the playthrough, and a slot left with a Jesse and no saves some
+  other way is listed as a playthrough. Checked by the menu's tests (`menu_last_save_data_test.dart` on a copy of the
+  Mac's S1 store: saves with others left keep the Jesse, the last one frees the slot and New Game starts it with `jesse`
+  3 and `ep101_female`; `jesse_choice_data_test.dart` on a slot with a Jesse and no saves) and by a boot of
+  `ep101_female` with choice 3 (Player Choice 3, `skM1_jesseB`, `logic_genderSFX` 0). A slot's Player Choice that is
+  none of its season's looks, such as 7 in the Mac's S1 store, is no Jesse of that season in the menu; it threw in
+  More Options before. Not checked: any of it in a running Lectern on Windows or the Mac, and S2's last save.
 - The tool's process tree on Windows (`$MCSM_DATA/evidence/win-030/`): on the Windows PC an update whose top process
   was ended alone left none of its runs behind, in a run with a child run and in one stopped during a fold, and the
   unit tests end a child's `ping` with its job. Without a job a `ping` outlived its ended parent there. Not checked:
