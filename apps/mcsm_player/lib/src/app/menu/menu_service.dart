@@ -9,6 +9,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show UiMenuTexts, UiSceneMirror;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 import '../../mods.dart';
@@ -392,6 +393,14 @@ MenuSeasonData _read(
   final choices = <MenuChoice>[];
   final finished = <String, Set<int>>{};
   final jesse = <String, int>{};
+  // A slot's Player Choice that is none of the season's looks, such as an
+  // S2 value in a store that both seasons once shared, is no Jesse of this
+  // season: the menu would find no option for it.
+  final looks = <int>{
+    for (final e in gameDeclarations().effects)
+      if (e.season == g.season.name && e.property == 'Player Choice')
+        ...e.values,
+  };
   var hasChoiceData = false;
   for (final line in (r.isEmpty ? '' : _utf8(r.first)).split('\n')) {
     final f = line.split('\t');
@@ -427,7 +436,10 @@ MenuSeasonData _read(
             int.tryParse(RegExp(r'(\d)$').firstMatch(ep)?[1] ?? '');
         if (n != null) (finished[slot] ??= {}).add(n);
       case ['j', final slot, final choice]:
-        if (num.tryParse(choice) case final n?) jesse[slot] = n.toInt();
+        if (num.tryParse(choice)?.toInt() case final n?
+            when looks.contains(n)) {
+          jesse[slot] = n;
+        }
       case ['c', final slot, final ep, final c, final o, final pc, final img]:
         choices.add(
           MenuChoice(
