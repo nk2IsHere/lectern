@@ -57,13 +57,12 @@ extension _MenuKeys on _PlayerAppState {
 
   /// The pad of the frame for the pause menu and the developer page, which
   /// take its buttons. Returns the idle state that the game receives
-  /// meanwhile. A pad's Start answers the pause menu as [_pauseStart].
-  PadState _menuPad(PadReading r) {
+  /// meanwhile. A press of Start, [startDown], answers the pause menu as
+  /// [_pauseStart].
+  PadState _menuPad(PadReading r, {required bool startDown}) {
     final (x, y) = r.leftStick;
     final d = _dev;
-    final start = r.pressed(PadButton.start);
-    if (_pause.shown && !d.open && start && !_pause.start) _pauseStart();
-    _pause.start = start;
+    if (_pause.shown && !d.open && startDown) _pauseStart();
     d.pad.update(
       UiPadButtons(
         up: r.pressed(PadButton.dpadUp) || y > 0.5,

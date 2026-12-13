@@ -85,10 +85,15 @@ extension _PlayerTick on _PlayerAppState {
       _padRight = right;
       var fed = _padFeed.update(r);
       if (fed != null) _dev.base = fed;
+      // Start is followed in every frame: the press that opens the pause
+      // menu comes before the menu shows, and must not close it again.
+      final start = r.pressed(PadButton.start);
+      final startDown = start && !_pause.start;
+      _pause.start = start;
       if (_dev.open || _pause.shown) {
         // The pause menu and the developer page take the pad, and the game
         // receives it idle meanwhile.
-        final q = _menuPad(r);
+        final q = _menuPad(r, startDown: startDown);
         fed = q == _dev.posted ? null : q;
       } else if (_dev.posted != _dev.base) {
         // The pad as it is once they close.

@@ -23,7 +23,8 @@ final class _PauseMenu {
   /// The popup that shows, `mainMenu` or `exit`.
   String? popup;
 
-  /// A pad's Start of the last read.
+  /// A pad's Start of the last read, followed while the menu is closed
+  /// too.
   bool start = false;
 
   /// The id of the UI mod's extension that has the screen.
