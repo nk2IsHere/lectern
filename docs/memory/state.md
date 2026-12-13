@@ -12,7 +12,8 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - The whole game plays: S1's eight episodes and S2's five, each from a new game to the main menu, each compared with its exe scene by scene ([episodes](../areas/episodes.md), [s2](../areas/s2.md)). The game's UI is Flutter in S2's look through `mods/ui/`; HDR output is `mods/hdr/`.
 - Production grade is reached. The player is Lectern, with a setup in the player, release bundles for macOS, Windows and Linux, an updater, and game folder migrations ([goals](goals.md)). Every release since 0.2.0 is built by `release.yml` for macOS, Linux and Windows on x64 and arm64; 0.2.0 and newer find the next release themselves.
-- The latest release is **0.4.8** (published 2026-12-13, game folder format 7, engine prismarine14), a fix release after the owner's play on Windows with a PlayStation pad: the newest finished frame presented on Vulkan (prismarine's PresentOrder), the pad's own prompts again (the UI mod's PNG glyphs and stones load beside KTX2), S1's verbs show their face buttons, the crafting legend's buttons by pad, Start no longer closes the pause menu it opened, the Jesse picked in More Options plays, a playthrough's last save deleted frees its slot, the Developer page's Skip tab lists the game's own debug points first, an episode's end asks before the next, S1's weapon HUD shows the Lua's icons, the Previously On music stops, and the game's debug menu opens only with developer options.
+- The latest release is **0.4.9** (published 2026-12-13, game folder format 7, engine prismarine14, prismarine pin 85bd76f): the frame pacer measures the display interval on the grid most gaps of a window share (one stray short gap had set the pace, the Redstonia intro's uneven camera), and S1's view test keeps render-scaled agents by their scaled spheres and skinned ones by their posed palette box (Ep102's title popped in half on screen).
+- 0.4.8 (2026-12-13): a fix release after the owner's play on Windows with a PlayStation pad: the newest finished frame presented on Vulkan (prismarine's PresentOrder), the pad's own prompts again (the UI mod's PNG glyphs and stones load beside KTX2), S1's verbs show their face buttons, the crafting legend's buttons by pad, Start no longer closes the pause menu it opened, the Jesse picked in More Options plays, a playthrough's last save deleted frees its slot, the Developer page's Skip tab lists the game's own debug points first, an episode's end asks before the next, S1's weapon HUD shows the Lua's icons, the Previously On music stops, and the game's debug menu opens only with developer options.
 - 0.4.7 (2026-12-13): our pause menu in play with Restore, Apply and Reset to Defaults; the cumulative slowdown of 0.4.6 fixed (one inline-vertex pack a frame); S1's recipe title, action cursor and Jesse's lean.
 - 0.4.6 (2026-12-12, prismarine14, format 7): much less memory and allocation, smooth shadow edges, Interface and Game Anti-Aliasing.
 - 0.4.5 (2026-12-12, prismarine13): flat memory across cycles, S2's local shadows pulled, Vulkan conformance.
@@ -31,12 +32,12 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## In flight
 
 - What makes up the player's steady memory (2.7 to 4 GB) and the allocation of a frame now: a measurement on the Mac and the RTX, after the owner found the steady memory too high (2026-12-12).
-- The owner plays 0.4.8 on Windows with a PlayStation pad.
-- The spec of GPU occlusion culling for 0.4.9 (`docs/superpowers/specs/`).
+- The owner plays 0.4.9 on Windows with a PlayStation pad; a profile of the Redstonia intro and the Nether transition on their RTX at 4K is planned (perf.md open items).
+- The spec of GPU occlusion culling, a draft on the branch `fix-occl`: it expects GPU time only (0.2–1.0 ms of S2's main pass on the M2 Pro) and starts with a census of hidden draws.
 
 ## Next (in order)
 
-- 0.4.9: occlusion culling of hidden draws in the heavy scenes (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
+- Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - Cut the steady memory and the frame's allocation by the measurement's ranking.
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
 - A closed session's shader shards stay registered in the engine (about 5 MB a cycle on the RTX, under 1 MB on the Mac): an engine patch ([perf](../areas/perf.md) open items).
