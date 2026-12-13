@@ -1,5 +1,5 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
