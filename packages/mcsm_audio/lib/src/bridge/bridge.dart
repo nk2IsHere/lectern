@@ -621,7 +621,11 @@ class AudioBridge {
     sink.command(
       ch.snapshot
           ? StopMixState(ch.id)
-          : stopChannel(ch.id, immediate: rt.engine.rules.immediateStops),
+          : stopChannelOf(
+              ch.id,
+              ch.def,
+              immediate: rt.engine.rules.immediateStops,
+            ),
       at: now,
     );
   }

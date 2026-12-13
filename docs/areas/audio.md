@@ -90,7 +90,10 @@ The facts are in [fmod-runtime](../formats/telltale/fmod-runtime.md) "FMOD 1.09 
 - S2's channel stops are FMOD's immediate stop, not through `Stop Trigger` (`EngineRules.immediateStops`, sent as
   `StopChannel.immediate`), as Minecraft2.exe stops every channel ([sound-frame](../formats/s2/sound-frame.md) "Stops
   and start positions"); a one-shot with under 0.5 s left still rings out. S1's stops keep `Stop Trigger` or the
-  fade-out.
+  fade-out. An event that loops and whose `Stop Trigger` drives nothing gets the fade-out in place of the parameter
+  [INF] (`stopsByTrigger` in `sound_rules.dart`). No loop region, transition, automation curve or parameter sheet of
+  such an event reads the parameter. In S1 these are `mus_PreviouslyOn` and `mus_nextTimeOn`, which otherwise loop on
+  into the episode.
 - An immediate stop ends a paused instance at once with its nested snapshots, as FMOD does, while a fade-out stop waits
   for the resume ([fmod-runtime](../formats/telltale/fmod-runtime.md) "Paused instances"). A checkpoint reload from the
   death screen stops the paused mix events, which keeps them from filling the 64 snapshot slots.
@@ -187,6 +190,11 @@ A jump about to fall in a streamed sound gets a stream tap prefetched at its des
 
 ## Open items
 
+- The fade-out stop of a looping event whose `Stop Trigger` drives nothing is inferred, not checked against the exe.
+  The check runs Ep102's Previously On in the Wine oracle with `$MCSM_DATA/evidence/carry102/prevon.txt` and reads the
+  FMOD calls on `mus_PreviouslyOn`'s instance after the Nether transition starts `mus_minecart5section` (about 66.4 s
+  on that route). The rule holds if the exe stops the instance or it ends there. S2 has 10 such looping events
+  (`MUS_Prismarine_100_Colossus_A`, `MUS_Blackhole_ABC`, …), all stopped at once by S2's immediate stops.
 - Blends between 0 and 1 of the 3D parameters, discrete stereo in 3D and the emitter record's agent field are inferred
   [INF].
 - Stream reads still take the stream's mutex, shared only with its feeder.

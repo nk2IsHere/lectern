@@ -107,8 +107,8 @@ void writeAudioCommand(SnapWriter w, AudioCommand c) {
       w
         ..uint(2)
         ..f64(volume);
-    case StopEvent(:final fade) when isChannelStop(c):
-      w.uint(fade ? 3 : 10);
+    case StopEvent(:final fade, :final viaParameter) when isChannelStop(c):
+      w.uint(!fade ? 10 : (viaParameter == null ? 11 : 3));
     case SetPaused(:final paused):
       w
         ..uint(4)
@@ -158,6 +158,7 @@ AudioCommand readAudioCommand(SnapReader r) {
     8 => SetMixStateParameter(id, r.str(), r.f64()),
     9 => StopMixState(id),
     10 => stopChannel(id, immediate: true),
+    11 => stopChannel(id, trigger: false),
     final k => throw SnapError('audio command kind $k'),
   };
 }

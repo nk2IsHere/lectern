@@ -97,6 +97,12 @@ void main() {
         ..int_(12)
         ..uint(10),
     ),
+    (
+      stopChannel(13, trigger: false),
+      (w) => w
+        ..int_(13)
+        ..uint(11),
+    ),
   ];
 
   test('every held command form writes its tag and values', () {
@@ -127,5 +133,16 @@ void main() {
       commandToJson(const StartEvent(8, 'event:/a')),
     );
     expect(channel, isA<StartEvent>().having((s) => s.aside, 'aside', isFalse));
+  });
+
+  test('a session log line keeps a stop without Stop Trigger apart', () {
+    final c = commandFromJson(commandToJson(stopChannel(9, trigger: false)));
+    expect(
+      c,
+      isA<StopEvent>()
+          .having((s) => s.fade, 'fade', isTrue)
+          .having((s) => s.viaParameter, 'viaParameter', isNull)
+          .having((s) => s.keepTail, 'keepTail', channelTail),
+    );
   });
 }

@@ -277,6 +277,61 @@ void main() {
       expect(e.instance(2), isNotNull);
     });
 
+    test('a looping event whose Stop Trigger drives nothing stops on the '
+        'Telltale stop; one whose loop reads it and a one-shot only get '
+        'the parameter (mus_PreviouslyOn, Ep102)', () {
+      Map<String, Object?> looping(String path, {String? condition}) => event(
+        path,
+        outputPath: 'bus:/',
+        placements: [
+          placed(single('r', frames: 48000), start: 0, length: 48000),
+        ],
+        parameters: [parameter('Stop Trigger')],
+        transitions: [
+          transition(
+            kind: 'loop',
+            start: 0,
+            end: 48000,
+            destination: 0,
+            parameter: condition,
+            maximum: 0.5,
+          ),
+        ],
+      );
+      final e = teng([
+        looping('event:/Music/mus_PreviouslyOn'),
+        looping('event:/loopDriven', condition: 'Stop Trigger'),
+        oneShot(
+          'event:/sting',
+          480000,
+          parameters: [parameter('Stop Trigger')],
+        ),
+      ]);
+      for (final (id, path) in [
+        (1, 'event:/Music/mus_PreviouslyOn'),
+        (2, 'event:/loopDriven'),
+        (3, 'event:/sting'),
+      ]) {
+        e.apply(StartEvent(id, path));
+      }
+      e.render(1024);
+      expect(
+        [
+          for (final id in [1, 2, 3]) stopsByTrigger(e.instance(id)!.def),
+        ],
+        [false, true, true],
+      );
+      for (final id in [1, 2, 3]) {
+        e.apply(stopChannelOf(id, e.instance(id)!.def));
+      }
+      e.render(4096);
+      expect(e.instance(1), isNull);
+      for (final id in [2, 3]) {
+        expect(e.instance(id)!.parameter('Stop Trigger'), 1);
+        expect(e.instance(id)!.isDone, isFalse);
+      }
+    });
+
     test('a voice (dialog channel) measures time left on its sound, not the '
         'timeline: > 0.5 s left stops it, < 0.5 s rings out '
         '(EventDialogChannel overrides length/position)', () {

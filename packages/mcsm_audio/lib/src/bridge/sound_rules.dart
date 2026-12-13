@@ -38,23 +38,78 @@ StartEvent startChannel(
 SetVolume channelVolume(int id, double volume) =>
     SetVolume(id, volume, keepTail: channelTail);
 
-/// Telltale's `StopChannel` (see formats/telltale/sound-runtime.md, "Chore
-/// end or kill"): a one-shot with less than 0.5 s left rings out; else
-/// `Stop Trigger` = 1 when the event has it (no stop); else stop with
-/// fade-out. [immediate] stops it at once instead, never through `Stop
-/// Trigger`, as Minecraft2.exe does (formats/s2/sound-frame.md "Stops and
-/// start positions").
-StopEvent stopChannel(int id, {bool immediate = false}) => StopEvent(
-  id,
-  fade: !immediate,
-  viaParameter: immediate ? null : stopTrigger,
-  keepTail: channelTail,
-);
+/// Telltale's `StopChannel` (formats/telltale/sound-runtime.md "Chore end
+/// or kill"). A one-shot with less than 0.5 s left rings out. Else the stop
+/// sets `Stop Trigger` to 1 when the event has it and [trigger] is true, else
+/// it stops with fade-out. [immediate] stops it at once and never through
+/// `Stop Trigger`, as Minecraft2.exe does (formats/s2/sound-frame.md "Stops
+/// and start positions").
+StopEvent stopChannel(int id, {bool immediate = false, bool trigger = true}) =>
+    StopEvent(
+      id,
+      fade: !immediate,
+      viaParameter: immediate || !trigger ? null : stopTrigger,
+      keepTail: channelTail,
+    );
 
 /// [c] is a channel stop of [stopChannel].
 bool isChannelStop(StopEvent c) =>
     c.keepTail == channelTail &&
-    (c.fade ? c.viaParameter == stopTrigger : c.viaParameter == null);
+    (c.viaParameter == null || (c.fade && c.viaParameter == stopTrigger));
+
+/// The bridge's stop of a channel of [d]. An event that loops and whose
+/// `Stop Trigger` drives nothing gets the fade-out stop in place of the
+/// parameter. [INF] from S1's `mus_PreviouslyOn` (Ep102 to Ep108), which
+/// loops without reading the `Stop Trigger` it declares while the exe ends
+/// it. The oracle check is pending (areas/audio.md, open items).
+StopEvent stopChannelOf(int id, EventDef d, {bool immediate = false}) =>
+    stopChannel(id, immediate: immediate, trigger: stopsByTrigger(d));
+
+final _stopsByTrigger = Expando<bool>();
+
+/// A channel stop of [d] sets its `Stop Trigger` when it has one. False
+/// for an event that loops and has a `Stop Trigger` that drives nothing.
+bool stopsByTrigger(EventDef d) => _stopsByTrigger[d] ??=
+    d.oneShot ||
+    !d.parameters.any((p) => p.name.toLowerCase() == 'stop trigger') ||
+    drivesParameter(d, stopTrigger);
+
+/// A transition's condition, an automation curve or a parameter sheet of
+/// [d] reads its parameter [name]. The parameters of nested events are
+/// their own and are not searched.
+bool drivesParameter(EventDef d, String name) {
+  final key = name.toLowerCase();
+  final p = d.parameters.where((p) => p.name.toLowerCase() == key).firstOrNull;
+  if (p == null) return false;
+  if (p.instruments.isNotEmpty) return true;
+  if (d.timeline.transitions.any((t) => t.conditionParameter == p.guid)) {
+    return true;
+  }
+  bool reads(PropertyDef? q) =>
+      q != null &&
+      q.automation.any(
+        (a) =>
+            !a.onTimeline &&
+            (a.parameterGuid == p.guid ||
+                a.parameterName?.toLowerCase() == key),
+      );
+  bool instrument(InstrumentDef i) =>
+      i.properties.any(reads) || i.entries.any((e) => instrument(e.$2));
+  final strips = [?d.inputBus, d.masterTrack, ...d.tracks, ...d.returns];
+  final mix = d.mixState;
+  return strips.any(
+        (s) =>
+            s.properties.any(reads) ||
+            s.effects.any((e) => e.properties.any(reads)),
+      ) ||
+      d.timeline.placements.any((pl) => instrument(pl.instrument)) ||
+      d.parameters.any(
+        (q) => q.instruments.any((s) => instrument(s.instrument)),
+      ) ||
+      (mix != null &&
+          (reads(mix.intensityProperty) ||
+              mix.entries.any((e) => reads(e.automation))));
+}
 
 /// The event's user property `IgnorePlayerOrigin` is set: Telltale plays it
 /// at its own position, not moved by the listener's player origin (see
