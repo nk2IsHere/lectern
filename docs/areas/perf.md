@@ -497,7 +497,9 @@ follows the earliest ticks, which makes game steps even where the pictures are. 
 nothing: a held frame, a frame whose plan draws no picture, as all do while the pause menu hides the scene, and a frame
 while the window is off screen. The pace tries the faster rate after a few seconds that held, also when the stage times
 do not fit it, with longer waits after failed tries (prismarine's `docs/areas/loop.md`). A pause, a slow stretch or a
-window drag then does not keep a scene at a slower rate once its frames are fast again. `$MCSM_DATA/evidence/pacepause/`
+window drag then does not keep a scene at a slower rate once its frames are fast again. The interval of the display
+frames comes from the frames' time stamps (prismarine's `VsyncInterval`): a frame that starts off the display's grid
+after a long frame does not change it. `$MCSM_DATA/evidence/pacepause/`
 has runs of Ep201 with a 30 s pause on the Mac. A route's replay is not paced unless `--pace=<n>` forces it. The
 profile's `pace` is the divisor. Two variants were tried and not kept. One held a plan that would be recorded across the
 next step's frame start until that frame's tick had run. The other ran Flutter's frames only on the display frames the
@@ -1533,6 +1535,28 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- Ep102's Redstonia intro (`adv_ellieCourtyard`) on the owner's RTX 4060 Ti under Windows at 3840 × 2071 and 120 Hz
+  (0.4.8, `$MCSM_DATA/evidence/owner-dumps-1213/dump-8`). The route's steps show two causes. The first was the pacer's
+  interval: a single frame off the display's grid made it 2.08, 2.27 or 6.23 ms for a window of 120 frames, which gave
+  steps off the grid and a divisor that fell from 4 to 1 on the way back. The intro then stepped 8.3, 16.7, 25 and 33
+  ms in a row. prismarine's `VsyncInterval` no longer takes such an interval. On the M2 Pro at 120 Hz, in live runs of
+  the Nether transition at 236–300 s, the steps off the display's grid went from 187 of 3,650 to 0 of 3,640 and the
+  divisor no longer jumped between 2 and 4 (`$MCSM_DATA/evidence/redprof`, `live*`). The second cause is the frame's
+  own cost on that machine, which the Mac does not show: the owner's steps before the courtyard were at every fourth
+  display frame with two in five late (over 33 ms) and in the intro at every second frame with two in five late. The
+  courtyard on the M2 Pro at 1920 × 1080 (route `anim102/probe`, 246–330 s, load 4 to 8) holds 120 frames a second:
+  the UI's record p50 2.2 ms and p90 4.5 ms (main pass 0.9 ms, occlusion 0.4, shadow maps 0.4), untimed p90 7 ms, the
+  build 4 to 5 ms, the sim's tick 3.6 ms and the GPU's own time p50 7.5 ms and p90 12 ms, with 600 to 935 draws. About
+  65 draws of the main pass are new every frame, 0.4 ms of the record. Their source is not traced. S1's particles make
+  one new draw per emitter and frame (below). The Nether transition is held by the Mac's GPU: 15 ms p50 at 1080p with
+  245 draws and CPU stages under 2 ms. Next: the frame graph's groups and `--profile` of 0.4.9 on the owner's machine
+  over the intro and the Nether transition. They separate the GPU at 4K, the UI's record under Vulkan and the idle
+  collections in "unaccounted". The run folder's `trace.jsonl` of that session gives the wall clock of each tick,
+  which the dump does not hold. The Windows embedder starts frames on a timer grid of DWM's refresh interval counted
+  from the engine's start (`FlutterWindowsEngine::OnVsync`), not at the display's vblank. A change of that interval,
+  as DWM may report on a display with variable refresh, moves the grid. Not checked: the pacer's fix under Windows and
+  on a display with variable refresh, the Windows frame time stamps that make a gap of 2.08 ms, the GPU's own time per
+  pass at 4K on any machine.
 - The steady memory after the cuts of 0.4.6 ([Memory](#memory)). Not checked: a pair of the glibc arena limit at quiet
   loads on the RTX (other agents' players ran beside every run; the frame gaps of Beacon Town and the cliffs moved both
   ways), other values than four arenas, Windows with engine patch 0048, a release with 0048, D1 and the captures on
