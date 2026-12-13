@@ -61,6 +61,7 @@ import '../menu/game_catalog.dart' show CatalogEntry;
 import '../menu/game_menu.dart' show PlayerOptions;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
+import '../platform/frame_rate_limit.dart';
 import '../platform/input_map.dart';
 import '../platform/mouse_sensitivity.dart';
 import '../platform/pointer_travel.dart';
@@ -766,6 +767,13 @@ class _PlayerAppState extends State<PlayerApp>
     if (_busy) return;
     if (_paceTicks++ & 127 == 0) {
       _pace.setInterval(_vsync.intervalSeconds(_displaySeconds()));
+    }
+    // The player's frame rate limit, from the next step; `--pace` wins.
+    if (widget.pace == null) {
+      _pace.fixed = frameRateDivisor(
+        FrameRateLimitSetting.limit,
+        1 / _pace.intervalSeconds,
+      );
     }
     final paced =
         _pace.enabled && (widget.pace != null || s.view.routeScreenWidth == 0);

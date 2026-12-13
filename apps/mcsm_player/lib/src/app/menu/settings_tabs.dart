@@ -14,6 +14,7 @@ import '../launch/args.dart' show InputKind;
 import '../launch/graphics_options.dart' show graphicsOptions;
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/bindings.dart';
+import '../platform/frame_rate_limit.dart';
 import '../platform/ui_msaa.dart';
 import '../platform/window_mode.dart' show WindowModes;
 import '../setup/game_tab.dart';
@@ -396,6 +397,7 @@ UiSettingsTab _graphics(SettingsHost m) {
         uiMsaaRow(MenuOptions(m)),
       ],
     ],
+    frameRateLimitRow(MenuOptions(m)),
   ]);
 }
 

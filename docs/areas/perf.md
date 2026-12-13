@@ -492,11 +492,18 @@ shorten the opens measured and held more than they saved in a 1.5 GB scope.
 `--pace=auto` is the default ([decisions](../memory/decisions.md),
 [design](../superpowers/specs/2026-11-17-frame-pacing-design.md), `FramePace`); `display` and `2`–`4` fix it. The game
 steps on every n-th display frame, the fastest pace the scene holds evenly, decided once a second from late steps, steps
-without a picture and the stages' times. A step is whole display frames long, counted on a grid of frame starts that
+without a picture and the stages' times. A rate holds while at most one step in 30 comes late and nine in ten get a
+picture, and the pace tries the faster rate early only when every stage, the GPU too, leaves 15 % of its interval free.
+Ep102's courtyard at 4K on the owner's RTX at 120 Hz (dump 10 of 2026-12-13) had one step in ten late at 120, which
+shook every pan and Jesse's moves; the old rule held 120 up to one in four late and took the GPU's 8 ms as fitting 8.33
+ms. `$MCSM_DATA/evidence/pace2/scripts/pace_sim.py` replays the old and the new rule: the courtyard settles at an even 60,
+Ep101 on the M2 Pro stays at 120 for 95 % of the time. The Frame Rate Limit in Settings, Graphics (Auto, Display Rate,
+60, 30; `frame_rate_limit.dart`) fixes the divisor as `--pace` does, by rate: the whole share of the display's rate
+nearest to the limit, from the next step, also in play; `--pace` wins over it. A step is whole display frames long, counted on a grid of frame starts that
 follows the earliest ticks, which makes game steps even where the pictures are. Steps that owe no picture measure
 nothing: a held frame, a frame whose plan draws no picture, as all do while the pause menu hides the scene, and a frame
-while the window is off screen. The pace tries the faster rate after a few seconds that held, also when the stage times
-do not fit it, with longer waits after failed tries (prismarine's `docs/areas/loop.md`). A pause, a slow stretch or a
+while the window is off screen. Without that headroom the pace tries the faster rate after eight seconds that held at the
+earliest, with longer waits after failed tries (prismarine's `docs/areas/loop.md`). A pause, a slow stretch or a
 window drag then does not keep a scene at a slower rate once its frames are fast again. The interval of the display
 frames comes from the frames' time stamps (prismarine's `VsyncInterval`): a frame that starts off the display's grid
 after a long frame does not change it. `$MCSM_DATA/evidence/pacepause/`
