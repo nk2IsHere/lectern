@@ -1600,12 +1600,15 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
-- S1's verbs' face buttons on a pad (`$MCSM_DATA/evidence/padverbs/`): drawn since the fix, checked by
-  `reticle_pad_test.dart` (on S2's packed overlay with `MCSM_DATA` set; it skips without one) and a render of the
-  owner's Treehouse dump's reticle items. Not checked: a running Lectern with a pad, the button's size and place beside
-  S2's own reticle on a pad or the exe, the PlayStation and Nintendo flat pictures of these buttons (the render showed
-  the Xbox letters in every style; the test's data folder may lack the UI mod's pad glyphs), and the owner's two QTE
-  notes of that run (the struggle's cross drawn dark, an Xbox B on a QTE with a PlayStation pad).
+- S1's verbs' face buttons and the PlayStation prompts (`$MCSM_DATA/evidence/padverbs/`): the verbs draw their
+  buttons, and the play screens read the UI mod's PNG glyphs and stones again, which the KTX2-only readers had dropped
+  (every flat prompt kept the Xbox letter and the 3D prompts lost their symbol's stone). Checked by
+  `reticle_pad_test.dart` (the PlayStation triangle's colour on a verb; it needs S2's overlay through `MCSM_DATA` and
+  skips without one) and by renders of the owner's Treehouse dumps: the verbs with A, X and Y as Xbox and as
+  PlayStation symbols, the struggle's cross in its blue stone. The button is S2's mesh at S2's size, 0.32 units
+  beside the icon's 0.72. Not checked: a running Lectern with a pad, the exe's pad reticle, and the QTE of the second
+  dump at its own moment (its prompt had gone when the dump was taken; an S1 right prompt draws the PlayStation
+  circle in a render).
 - The new playthrough after a playthrough's saves were deleted (`$MCSM_DATA/evidence/jesse3/`): on the owner's Windows
   store of 0.4.7, Female 3 picked after the only save of Playthrough 1 was deleted started that slot with its Male 1 and
   the male layer. The last save's deletion now deletes the playthrough, and a slot left with a Jesse and no saves some
