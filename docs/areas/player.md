@@ -1208,7 +1208,7 @@ The pause menu's Developer button opens the developer page. The page (`realtime/
   developer's run, the Developer Launcher.
 - Skip: the episode's game points first, the buttons of its shipped debug menu in the menu's order (`skip_rows.dart`,
   read on a worker isolate when the page first opens). A press starts the episode again at that point as the launcher
-  starts the button, in a new playthrough in a run of the main menu. The Cutscenes and Environments row below them shows
+  starts the button, in a new playthrough in a run of the main menu. The By Scene row under Animations below them shows
   the slice's cutscene and environment chores under their scenes, and an episode without a debug menu shows them at
   once. A press on a chore resumes the game and runs it fast to the chore; Restart At starts again along the route.
 - Saves: Save Here, Last Checkpoint, the debug saves and the game saves.
@@ -1526,6 +1526,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
   prompt, the aiming trigger, the notifications' pictures, S1's dialog box and the game's Main Menu popup.
 - The Shift prompt with a remapped Run key, labels longer than five letters and S1's own green pictures beside the
   shipped frames.
+- The Skip tab's game points (`$MCSM_DATA/evidence/devjump/`): checked in a widget test of the tab's order and in
+  unattended Ep201 runs on the Mac, where Start on Beacon Town - Freewalk started the episode again in BeaconTown's
+  free walk. Not checked: S1's episodes, a game point started in a run of the main menu, which plays in a new
+  playthrough while the run's end still goes on in the slot that the menu started, a pad and Windows and Linux.
 - The developer page's tabs and actions in a running player, the page and the entry by the mouse and a pad, a rebound
   debug key in play, F1, F3 and F7 with the developer option off and on, S1's pause menu with the entry and Keep Action
   Selection read by an episode that the menu started.

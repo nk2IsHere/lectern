@@ -103,7 +103,7 @@ void main() {
       'Beacon Town',
       'Beacon Town - Freewalk',
       'Animations',
-      'Cutscenes and Environments',
+      'By Scene',
     ];
     for (var i = 1; i < order.length; i++) {
       expect(
@@ -124,10 +124,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(h.open, isTrue);
     expect(_text('Hide'), findsWidgets);
-    expect(
-      _top(tester, 'Route'),
-      greaterThan(_top(tester, 'Cutscenes and Environments')),
-    );
+    expect(_top(tester, 'Route'), greaterThan(_top(tester, 'By Scene')));
     expect(_top(tester, 'cs_intro'), greaterThan(_top(tester, 'Route')));
     expect(_text('env_beaconTown_birds'), findsOneWidget);
     // A chore that is neither a cutscene nor an environment stays out.
@@ -140,7 +137,7 @@ void main() {
   ) async {
     await _pump(tester, const []);
     expect(_text('Game Points'), findsNothing);
-    expect(_text('Cutscenes and Environments'), findsNothing);
+    expect(_text('By Scene'), findsNothing);
     expect(_top(tester, 'cs_intro'), greaterThan(_top(tester, 'Route')));
     expect(tester.takeException(), isNull);
   });

@@ -109,7 +109,7 @@ List<UiSetting> skipRows({
     const UiSettingHeading('animationsHeading', 'Animations'),
     UiSettingButton(
       'animations',
-      'Cutscenes and Environments',
+      'By Scene',
       action: animationsOpen ? 'Hide' : 'Show',
       onPressed: onAnimations,
       description:
