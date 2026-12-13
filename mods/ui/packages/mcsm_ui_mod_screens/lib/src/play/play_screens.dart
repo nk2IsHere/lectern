@@ -12,6 +12,7 @@ import 'dialog_box_screen.dart';
 import 'dialog_screen.dart';
 import 'hud_screen.dart';
 import 'menu_screen.dart';
+import 'prompt_art.dart';
 import 'reticle_verbs.dart';
 import 'scene_screen.dart';
 
@@ -125,9 +126,14 @@ final Map<String, UiScreenBuilder> playScreens = {
 };
 
 /// A play screen draws as a mirror: its meshes in S2's look and its texts
-/// (the death screen's title) in S2's bitmap fonts.
-Widget _playScreen(UiScreenContext c, SceneScreen screen) =>
-    mirrorScreen(c, screen, text: _recipeTitle);
+/// (the death screen's title) in S2's bitmap fonts. Its texts' button
+/// pictures (S1's crafting legend) take the pad's style from the prompt
+/// art of its overlay, as the notifications' do, also before any of its
+/// meshes drew.
+Widget _playScreen(UiScreenContext c, SceneScreen screen) {
+  PromptArt.use(c);
+  return mirrorScreen(c, screen, text: _recipeTitle);
+}
 
 /// S1's recipe title draws as S2's on S2's page: black with a white shadow
 /// 2 pixels high, 2.15 units above the page's node where S1's sits 1.05
