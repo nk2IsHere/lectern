@@ -40,6 +40,7 @@ import 'menu/menu_kit_slot.dart';
 import 'menu/menu_look.dart';
 import 'menu/menu_shot.dart';
 import 'menu/menu_volumes.dart';
+import 'menu/next_episode_popup.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
 import 'platform/active_input.dart';
@@ -381,9 +382,8 @@ class _PlayerHostState extends State<PlayerHost> {
     _open(null, start: {...s.start, 'mainMenu': true}, none: true);
   }
 
-  /// Opens the next episode when a menu-started slice ended by the game
-  /// starting one the game folder holds (the menu's Episode Select), else
-  /// the menu.
+  /// Shows the menu when a menu-started slice ends, and offers the next
+  /// episode in a popup when the game starts one the game folder holds.
   Future<void> _finished(String next) async {
     // The game's Exit Game (EngineQuit): the session closes, then the app,
     // as the main menu's Exit Game quits.
@@ -411,32 +411,30 @@ class _PlayerHostState extends State<PlayerHost> {
       '${entry == null ? 'back to the main menu' : 'starting ${entry.name}'}',
     );
     final slot = _menuRun?.start['slot'] as String? ?? 'saveslot1.bundle';
-    if (entry == null) {
-      final old = _session;
-      setState(() => _session = null);
-      await old?.close();
-      final run = _menuRun;
-      final across = run == null
-          ? null
-          : await nextSeasonStart(
-              _catalog,
-              menuStores(widget.args.saves, _catalog),
-              run.entry,
-              slot,
-            );
-      if (across != null && mounted) {
-        _log('end of the season: starting ${across.entry.name}');
-        return _menuStart(across);
-      }
-      _showMenu();
-      return;
+    final old = _session;
+    setState(() => _session = null);
+    await old?.close();
+    // The earlier episodes' choices are the slot's event log, as it ended.
+    MenuStart? offer = entry == null
+        ? null
+        : (
+            entry: entry,
+            start: {'kind': 'episode', 'choices': 'save', 'slot': slot},
+          );
+    final run = _menuRun;
+    if (offer == null && run != null) {
+      offer = await nextSeasonStart(
+        _catalog,
+        menuStores(widget.args.saves, _catalog),
+        run.entry,
+        slot,
+      );
     }
-    // The earlier episodes' choices are the slot's own event log, which the
-    // ended episode wrote.
-    _menuStart((
-      entry: entry,
-      start: {'kind': 'episode', 'choices': 'save', 'slot': slot},
-    ));
+    if (!mounted) return;
+    _showMenu();
+    if (offer != null) {
+      offerNextEpisode(_gameMenu, offer, () => mounted && _session == null);
+    }
   }
 
   void _log(String m) {
@@ -845,6 +843,7 @@ class _PlayerHostState extends State<PlayerHost> {
       child: UiTheme(
         kit: kit,
         child: GameMenu(
+          key: _gameMenu,
           presses: _menuPresses,
           // After the first start's setup, its pictures keep their numbers.
           onShot: widget.args.menuPress.isEmpty
@@ -875,6 +874,7 @@ class _PlayerHostState extends State<PlayerHost> {
   }
 
   final _menuKey = GlobalKey();
+  final _gameMenu = GlobalKey<GameMenuState>();
 
   /// The platform draws no scrollbars. The menus draw their own.
   static final _noScrollbars = const MaterialScrollBehavior().copyWith(

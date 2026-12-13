@@ -787,6 +787,11 @@ which holds no boot. The next episode, the next season and a replay keep it and 
 overlay where the folder lacks the female one. A Jesse without an overlay for the episode is disabled in the dropdown
 with the reason ("Female Jesse is not converted for this episode.").
 
+At the end of an episode started from the menu, the menu shows and its popup Episode Complete names the next episode,
+or S2's first after S1's last, with Next Episode and Main Menu (`next_episode_popup.dart`). Next Episode starts it as
+the end of the episode gave it, in the same slot with its choices, or S2's new playthrough that imports S1's. The exes
+go on to the main menu; the popup lets the player stop between episodes (the owner, 2026-12-13).
+
 Save Files has a tab per season and lists each slot's saves (`SaveLoad_GetSaves` and each save's metadata) under a
 heading per playthrough, newest first, with the save's preview in the panel; a press loads it. A season's list leaves
 out the saves of an episode of the other season: S2's store, made from the store that both seasons once shared, holds
