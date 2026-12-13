@@ -160,6 +160,12 @@ final class UiAgentReader {
   List<String>? _textures, _textureKeys, _colorKeys;
   List<String?>? _drawn;
 
+  /// Each texture's material key as last read, whether a shader override
+  /// came after it, and the overrides' version then.
+  List<Object?>? _legacySeen;
+  List<bool>? _overrideWins;
+  int _overridesSeen = -1;
+
   /// The colour each texture's material drew with last.
   Float64List? _colors;
 
@@ -229,6 +235,8 @@ final class UiAgentReader {
       _lastMesh = mesh;
       _textures = _textureKeys = _colorKeys = _drawn = null;
       _runtimeKeys = _ownLegacy = null;
+      _legacySeen = _overrideWins = null;
+      _overridesSeen = -1;
       _legacy = null;
       _legacyRead = false;
       _colors = null;
@@ -321,15 +329,19 @@ final class UiAgentReader {
       var t = o == null
           ? names[i]
           : (o.hidden(names[i]) ? '' : o.textureFor(names[i]));
-      // S1's material keys of the texture win over a shader override, as
-      // in the renderer's agent textures: "ui_crafting_cursor - Texture" is
-      // the held item's picture that Crafting.lua puts on the crafting
-      // cursor [LOCAL S1 Crafting.lua SetCursorFromItem].
+      // S1's material keys of the texture and a shader override: the one
+      // set last draws. "ui_crafting_cursor - Texture" is the held item's
+      // picture that Crafting.lua puts on the crafting cursor [LOCAL S1
+      // Crafting.lua SetCursorFromItem], where S1's weapon HUD keeps its
+      // scene's "ui_combat_weaponIcon2 - Texture" (the bow) and
+      // CombatPlayer.lua shows each weapon by ShaderOverrideAllTextures
+      // [LOCAL S1 ui_combat.scene, CombatPlayer.lua setUIIcons].
       if (legacy.isNotEmpty && t.isNotEmpty) {
         final props = s.propsOf(agent);
+        final f = _swapOf(props.get(legacy[2 * i])?.value);
         if (props.get(legacy[2 * i + 1])?.value == false) {
           t = '';
-        } else if (_swapOf(props.get(legacy[2 * i])?.value) case final f?) {
+        } else if (f != null && !_overriddenLast(o, i, names, f)) {
           t = _stemCached(f, names[i]);
         }
       }
@@ -428,6 +440,34 @@ final class UiAgentReader {
             symbolOfLua('$n - Visible'),
           ],
         ];
+
+  static const _unseen = Object();
+
+  /// Whether the shader override of texture [i] came after its material
+  /// key, which names the file [key]: an override made since the last read wins, a key that
+  /// changed since then wins, and at the first read an override of the
+  /// texture wins over the key its scene gave.
+  bool _overriddenLast(
+    TextureOverrides? o,
+    int i,
+    List<String> names,
+    String key,
+  ) {
+    if (o == null) return false;
+    // alloc: an agent's keys as read, made at its first read
+    final seen = _legacySeen ??= List<Object?>.filled(names.length, _unseen);
+    // alloc: an agent's flags, made at its first read
+    final wins = _overrideWins ??= List<bool>.filled(names.length, false);
+    if (o.version != _overridesSeen) {
+      for (var j = 0; j < names.length; j++) {
+        wins[j] = o.hidden(names[j]) || o.textureFor(names[j]) != names[j];
+      }
+      _overridesSeen = o.version;
+    }
+    if (!identical(seen[i], _unseen) && key != seen[i]) wins[i] = false;
+    seen[i] = key;
+    return wins[i];
+  }
 
   /// The texture file that a `<texture> - Texture` value names, null for
   /// none.
