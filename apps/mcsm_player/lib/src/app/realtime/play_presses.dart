@@ -176,9 +176,16 @@ extension _PlayPresses on _PlayerAppState {
             ),
           ]) {
             HardwareKeyboard.instance.handleKeyEvent(e);
-            ServicesBinding.instance.keyEventManager.keyMessageHandler?.call(
-              KeyMessage([e], null),
-            );
+            // The focused node and then its ancestors, as the focus manager
+            // hands a key on until one handles it.
+            final focused = primaryFocus;
+            for (final n in [?focused, ...?focused?.ancestors]) {
+              final r = n.onKeyEvent?.call(n, e);
+              if (r == KeyEventResult.handled ||
+                  r == KeyEventResult.skipRemainingHandlers) {
+                break;
+              }
+            }
           }
           return;
         }

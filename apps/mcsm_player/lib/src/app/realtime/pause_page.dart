@@ -241,20 +241,22 @@ extension _PausePage on _PlayerAppState {
                 ),
               ),
             ),
-          UiHintLine([
-            UiHint(
-              'Select',
-              keys: [UiInput.key(LogicalKeyboardKey.enter.keyId)],
-              pad: const [UiInput.pad(0)],
-              role: UiHintRole.press,
-            ),
-            UiHint(
-              h.text('label_resumegame', 'Resume Game'),
-              keys: [UiInput.key(LogicalKeyboardKey.escape.keyId)],
-              pad: const [UiInput.pad(1)],
-              role: UiHintRole.back,
-            ),
-          ]),
+          // A popup shows its own hint line.
+          if (p.popup == null)
+            UiHintLine([
+              UiHint(
+                'Select',
+                keys: [UiInput.key(LogicalKeyboardKey.enter.keyId)],
+                pad: const [UiInput.pad(0)],
+                role: UiHintRole.press,
+              ),
+              UiHint(
+                h.text('label_resumegame', 'Resume Game'),
+                keys: [UiInput.key(LogicalKeyboardKey.escape.keyId)],
+                pad: const [UiInput.pad(1)],
+                role: UiHintRole.back,
+              ),
+            ]),
         ],
       ),
     );
