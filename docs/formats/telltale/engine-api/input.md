@@ -171,6 +171,12 @@ What the engine does with a pad; how a host reads the pad is outside the exe.
 - Anything else is supported only for 0x400–0x402 with a pad, and for 0x310.
 - So `Input_HasLeftStick()` means a pad was found.
 - With no pad it answers 1024 false, 512 false, 0x310 true, 0x300 true, 65 false. [ORACLE harness]
+- Minecraft2.exe asks the platform about each pad code as well (vtable +0x158 of `Platform_PC`): 0x208 and 0x209, the
+  triggers as buttons, are supported only when the enumeration took a pad by the name "Logitech", and every other pad
+  code with any pad found. [EXE2 0x1404bcf90, 0x14029fa60, 0x14029fced]
+  An Xbox pad's triggers therefore stay on the shared lZ axis (0x402), and S2's Input.lua activates its TriggerInput map,
+  which turns that axis into 520 and 521 [LOCAL S2 Input.lua Init, TriggerInput.imap].
+  S1's Input.lua activates TriggerInput on every PC without asking. [LOCAL S1 Input.lua]
 
 ### Pad mode [LOCAL Input.lua, GameDialog.lua, Struggle.lua]
 

@@ -373,11 +373,19 @@ void bindRestApi(LuaContext ctx) {
   // InputPlatformSupportsEvent: a code the PC remap posts (its
   // target bitset) is supported, the pad's buttons only with a pad found
   // and touch gestures never; outside the set the sticks and the trigger go
-  // with the pad, and the mouse move is always supported.
+  // with the pad, and the mouse move is always supported. Minecraft2.exe
+  // answers the trigger codes for a Logitech pad only, which leaves S2's
+  // Input.lua to turn the trigger axis into them.
   b('InputPlatformSupportsEvent', (L) {
     final c = (L.toNumber(1) ?? 0).truncate();
     L.setTop(0);
-    L.push(platformSupportsEvent(c, hasJoystick: s.controls.padPoll.found));
+    L.push(
+      platformSupportsEvent(
+        c,
+        hasJoystick: s.controls.padPoll.found,
+        triggerButtons: !s.season.triggerCodesNeedButtons,
+      ),
+    );
     return 1;
   });
   constant('InputPCMouseButtonsAreSwapped', false);

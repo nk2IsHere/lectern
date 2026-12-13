@@ -107,6 +107,26 @@ void main() {
     expect(f.out, ['true true true true']);
   });
 
+  test('the trigger codes as buttons follow the exe of the season', () {
+    connect();
+    f.run(
+      'rec(InputPlatformSupportsEvent(0x208), InputPlatformSupportsEvent(0x209))',
+    );
+    expect(f.out, ['true true']);
+    expect(GameExe.gameApp.triggerCodesNeedButtons, isFalse);
+    expect(GameExe.minecraft2.triggerCodesNeedButtons, isTrue);
+    for (final c in [0x208, 0x209]) {
+      expect(
+        platformSupportsEvent(c, hasJoystick: true, triggerButtons: false),
+        isFalse,
+      );
+    }
+    expect(
+      platformSupportsEvent(0x20d, hasJoystick: true, triggerButtons: false),
+      isTrue,
+    );
+  });
+
   test('A posts button 0 then Confirm; B button 1 then Cancel; Back and '
       'Start swap codes', () {
     connect();

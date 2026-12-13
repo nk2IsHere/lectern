@@ -82,9 +82,15 @@ final remapTargets = {for (final l in platformRemap.values) ...l};
 /// `InputPlatformSupportsEvent`: a remap target is supported —
 /// the pad's buttons 0x200–0x20f only with a pad found, touch gestures
 /// 0x500–0x519 never; any other code only if it is a stick or the trigger
-/// (with a pad) or the mouse move.
-bool platformSupportsEvent(int c, {required bool hasJoystick}) {
+/// (with a pad) or the mouse move. [triggerButtons] false answers the
+/// trigger codes 0x208 and 0x209 as unsupported.
+bool platformSupportsEvent(
+  int c, {
+  required bool hasJoystick,
+  bool triggerButtons = true,
+}) {
   if (c < 0x1000 && remapTargets.contains(c)) {
+    if (c == 0x208 || c == 0x209) return hasJoystick && triggerButtons;
     if (c >= 0x200 && c <= 0x20f) return hasJoystick;
     if (c >= 0x500 && c <= 0x519) return false;
     return true;

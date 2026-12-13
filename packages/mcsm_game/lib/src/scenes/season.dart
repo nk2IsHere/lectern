@@ -20,6 +20,7 @@ enum GameExe {
     engineRules: EngineRules.minecraft2,
     markupFonts: true,
     linearUiBlend: true,
+    triggerCodesNeedButtons: true,
   );
 
   const GameExe(
@@ -28,6 +29,7 @@ enum GameExe {
     required this.engineRules,
     this.markupFonts = false,
     this.linearUiBlend = false,
+    this.triggerCodesNeedButtons = false,
   });
 
   /// The exe's file name, as a season's `engine` gives it.
@@ -50,6 +52,12 @@ enum GameExe {
   /// fill of alpha a darkens less than a blend of display values does
   /// (formats/s2/frame.md). GameApp.exe's renderer blends display values.
   final bool linearUiBlend;
+
+  /// `InputPlatformSupportsEvent` answers the trigger codes 0x208 and 0x209
+  /// only for a pad that reports its triggers as buttons, a Logitech pad.
+  /// The pad of the port is an XUSB pad, whose triggers share one axis
+  /// (formats/telltale/engine-api/input.md, "InputPlatformSupportsEvent").
+  final bool triggerCodesNeedButtons;
 
   /// The traced exe of the file name [file]. Throws an [ArgumentError] that
   /// gives the known ones otherwise.
@@ -85,6 +93,7 @@ class GameSeason {
   EngineRules get engineRules => exe.engineRules;
   bool get markupFonts => exe.markupFonts;
   bool get linearUiBlend => exe.linearUiBlend;
+  bool get triggerCodesNeedButtons => exe.triggerCodesNeedButtons;
 
   /// The episode set a slice without one boots: the season's first episode.
   final String? firstEpisodeSet;
