@@ -194,6 +194,24 @@ void main() {
   test('before any event there is no cursor', () {
     expect(PointerTravel().cursor(area, 1), isNull);
   });
+
+  test('the move that answers a warp is no mouse move, a later one is', () {
+    final e = WarpEcho()
+      ..warped(100, 50)
+      ..warped(104, 50);
+    // The OS answers both warps of two frames late, then the hand moves.
+    expect(e.take(100.4, 50), isTrue);
+    expect(e.take(104, 49.6), isTrue);
+    expect(e.take(104, 50), isFalse);
+    expect(e.take(130, 70), isFalse);
+    // A real move between two warps leaves the second one waiting.
+    e
+      ..warped(10, 10)
+      ..warped(20, 20);
+    expect(e.take(15, 15), isFalse);
+    expect(e.take(20, 20), isTrue);
+    expect(e.take(10, 10), isFalse);
+  });
 }
 
 Matcher closeTo2(double x, double y) => predicate<(double, double)>(

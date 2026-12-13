@@ -89,6 +89,7 @@ extension _PlayerInput on _PlayerAppState {
       // The Windows and Linux runners can't say when the pointer jumped:
       // events count from the target from now on.
       _travel.warped(id, tx: at.dx, ty: at.dy);
+      _warpEcho.warped(at.dx, at.dy);
       return;
     }
     // The macOS runner answers with when the pointer jumped and from where
@@ -321,6 +322,12 @@ extension _PlayerInput on _PlayerAppState {
     return _postCursor(t, map: true);
   }
 
+  /// Whether [e] moves the mouse for the game: a move or a hover that is
+  /// not the OS's answer to a warp of the player's ([WarpEcho]).
+  bool _movesGame(PointerEvent e) =>
+      (e is PointerMoveEvent || e is PointerHoverEvent) &&
+      !_warpEcho.take(e.localPosition.dx, e.localPosition.dy);
+
   void _pointer(PointerEvent e) {
     // The developer page takes the pointer. The game's menu under it
     // receives none.
@@ -338,9 +345,7 @@ extension _PlayerInput on _PlayerAppState {
     }
     if (at == null) return;
     final (x, y) = at;
-    if (e is PointerMoveEvent || e is PointerHoverEvent) {
-      sim.post(PostOp(0x310, 0, x: x, y: y));
-    }
+    if (_movesGame(e)) sim.post(PostOp(0x310, 0, x: x, y: y));
     if (e is PointerScrollEvent) {
       final code = wheelCode(e.scrollDelta.dy);
       if (code != null) {
@@ -383,9 +388,7 @@ extension _PlayerInput on _PlayerAppState {
     }
     if (at == null) return;
     final (x, y) = at;
-    if (e is PointerMoveEvent || e is PointerHoverEvent) {
-      sim.post(PostOp(0x310, 0, x: x, y: y));
-    }
+    if (_movesGame(e)) sim.post(PostOp(0x310, 0, x: x, y: y));
     if (e is PointerScrollEvent) {
       final code = wheelCode(e.scrollDelta.dy);
       if (code != null) sim.post(PostOp(code, 1, x: x, y: y, pick: true));

@@ -1315,7 +1315,10 @@ overlay) takes the key window while the app stays active and the runner reports 
 the pointer's travel since the game's last read in whole device pixels, the remainder carried, as the exe's GetCursorPos
 after its re-centring ([quirk](../quirks/Q-input-s2-reticle-pointer-speed.md)). The macOS runner answers each warp with
 the time that it jumped and the place that it left, which places an event stamped before the warp (`PointerTravel`); on
-Windows and Linux events count from the warp's target.
+Windows and Linux events count from the warp's target. Windows and X11 answer a warp with a pointer move to its target,
+and the game receives no mouse move for that answer (`WarpEcho`), as macOS sends none. Such a move switched S2's
+Input.lua to cursor mode each time the right stick moved the build cursor in Ep201's build mode, which hid the pad's
+legend once the stick stopped.
 
 Mouse-look on macOS (S2's free walk, stations and peeks, where ReticleController hides the cursor and re-centres it
 every frame) warps nothing. The runner holds the pointer where the game set it

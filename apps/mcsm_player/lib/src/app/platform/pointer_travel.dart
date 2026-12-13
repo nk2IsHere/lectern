@@ -188,3 +188,36 @@ class PointerTravel {
     );
   }
 }
+
+/// The pointer moves that the player's own warps make the OS send. Windows
+/// and X11 send a move to each warp's target, which carries no travel of
+/// the hand, and macOS sends none. The game receives none of them as a
+/// mouse move, which would take S2's pad mode away each time the game moves
+/// its cursor by a stick, as in Ep201's build mode.
+class WarpEcho {
+  /// The warps' targets that wait for their move, the oldest first.
+  final _targets = <(double, double)>[];
+
+  /// The warps of a few frames can wait at once while the OS lags behind.
+  static const _kept = 4;
+
+  /// The host pointer was warped to ([x], [y]) in view points.
+  void warped(double x, double y) {
+    if (_targets.length == _kept) _targets.removeAt(0);
+    _targets.add((x, y)); // alloc: a warp, at most once a frame
+  }
+
+  /// Whether a move to ([x], [y]) is the move of a waiting warp, within
+  /// [tolerance] view points. The match and the warps before it stop
+  /// waiting.
+  bool take(double x, double y, {double tolerance = 1}) {
+    for (var i = _targets.length - 1; i >= 0; i--) {
+      final (tx, ty) = _targets[i];
+      if ((x - tx).abs() <= tolerance && (y - ty).abs() <= tolerance) {
+        _targets.removeRange(0, i + 1);
+        return true;
+      }
+    }
+    return false;
+  }
+}

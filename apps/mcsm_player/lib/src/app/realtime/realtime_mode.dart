@@ -631,6 +631,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// The game's cursor from the pointer's travel across the warps.
   final _travel = PointerTravel();
+  final _warpEcho = WarpEcho();
 
   /// Mouse-look on macOS and on a Wayland display of Linux: the pointer
   /// held, the game's cursor from the mouse's own movement (no host
