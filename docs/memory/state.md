@@ -12,7 +12,9 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - The whole game plays: S1's eight episodes and S2's five, each from a new game to the main menu, each compared with its exe scene by scene ([episodes](../areas/episodes.md), [s2](../areas/s2.md)). The game's UI is Flutter in S2's look through `mods/ui/`; HDR output is `mods/hdr/`.
 - Production grade is reached. The player is Lectern, with a setup in the player, release bundles for macOS, Windows and Linux, an updater, and game folder migrations ([goals](goals.md)). Every release since 0.2.0 is built by `release.yml` for macOS, Linux and Windows on x64 and arm64; 0.2.0 and newer find the next release themselves.
-- The latest release is **0.4.6** (tag 4ac9c733e, published 2026-12-12, game folder format 7, engine prismarine14): much less memory (S1's pools of their read vertex ranges, recooked by the update to format 7; glibc's arenas on Linux; targets and backing stores let go at once; Enlighten's probe meshes read at first use), less allocation a frame (native reads, UI deltas of changed items, kept S1 glows and texts), smooth shadow edges with the option Shadow Edges, the Interface Anti-Aliasing setting and Game Anti-Aliasing, the texel-edge mouths on Vulkan.
+- The latest release is **0.4.8** (published 2026-12-13, game folder format 7, engine prismarine14), a fix release after the owner's play on Windows with a PlayStation pad: the newest finished frame presented on Vulkan (prismarine's PresentOrder), the pad's own prompts again (the UI mod's PNG glyphs and stones load beside KTX2), S1's verbs show their face buttons, the crafting legend's buttons by pad, Start no longer closes the pause menu it opened, the Jesse picked in More Options plays, a playthrough's last save deleted frees its slot, the Developer page's Skip tab lists the game's own debug points first, an episode's end asks before the next, S1's weapon HUD shows the Lua's icons, the Previously On music stops, and the game's debug menu opens only with developer options.
+- 0.4.7 (2026-12-13): our pause menu in play with Restore, Apply and Reset to Defaults; the cumulative slowdown of 0.4.6 fixed (one inline-vertex pack a frame); S1's recipe title, action cursor and Jesse's lean.
+- 0.4.6 (2026-12-12, prismarine14, format 7): much less memory and allocation, smooth shadow edges, Interface and Game Anti-Aliasing.
 - 0.4.5 (2026-12-12, prismarine13): flat memory across cycles, S2's local shadows pulled, Vulkan conformance.
 - 0.4.4 (2026-12-11, prismarine10): kept draws, texture tables for S1's pulled buckets, dense ids in the sim.
 - 0.4.3 (2026-12-10): prismarine9, static data in GPU-only memory. 0.4.2: prismarine8, Linux at the monitor's rate. 0.4.0 (2026-12-09, format 6): game content from data, variant layers.
@@ -21,7 +23,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - `main` is pushed to origin (github.com/nk2IsHere/lectern, public) after every gate.
 - The game folder `$MCSM_DATA/converted/game/` holds every episode of both seasons, each split into its base and its male and female layers, packed into `<overlay>.zip` and `cooked.zip`, at **format 7** (migrated from 6 on 2026-12-12: S1's scenes and schedules cooked again with the pools of their read vertex ranges, S1's cooked archives 3.04 → 1.56 GB, about 15 GB in all).
-- D1 reference: `$MCSM_DATA/reference/d1/5b29b26c/`.
+- D1 reference: `$MCSM_DATA/reference/d1/f8fb838a/` (smooth shadow edges).
 - Regression corpus: baseline ffcb4e60 (2026-12-11, 32 runs on the format-6 folder; the one before, 46a98b3b, is kept in `$MCSM_DATA/corpus/baseline-46a98b3b`). The check of ffcb4e60 against the old baseline gave 32 of 32 the same. The corpus takes half of the workstation's cores (`CORPUS_JOBS=8`). The workstation's `shared/game` is still at format 2.
 - Engine release: prismarine14 (`engine-deb287481e3c-prismarine14`, [engine](../areas/engine.md)): prismarine10's kept draws (patches 0043, 0044), 0045 (a Vulkan compute pass's layouts per subresource), 0046 (Vulkan's optional features as engine bits, five synchronization hazards), 0047 (Vulkan's recycled command pools trimmed), 0048 (the Linux and Windows embedders let go of free backing-store images) and 0049 (the root layer's sample count chosen at run time, the Interface Anti-Aliasing setting). A GPU that cannot write R16G16B16A16_UNORM storage images is refused at start (the owner, 2026-12-11). The prismarine pin is 47efd0b.
 - CI: `.github/workflows/release.yml` (bundles for all five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml` on every push to `main`. `release.json` is signed outside CI (`private/release/release-json.sh --repo=<worktree> --fetch --upload`) from a worktree detached at the tag, never from a checkout past it. A draft's download links answer 404, so its `release.json` is checked through the API before publishing. A tag's message is the notes, tagged with `--cleanup=verbatim` ([player](../areas/player.md) "Making a release"); the notes are in `$MCSM_DATA/release/<version>-notes.md`. The Mac gate does not run the Linux `test` job: check `gh run list` after a landing.
@@ -29,10 +31,12 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## In flight
 
 - What makes up the player's steady memory (2.7 to 4 GB) and the allocation of a frame now: a measurement on the Mac and the RTX, after the owner found the steady memory too high (2026-12-12).
-- The owner tries 0.4.5 on Windows.
+- The owner plays 0.4.8 on Windows with a PlayStation pad.
+- The spec of GPU occlusion culling for 0.4.9 (`docs/superpowers/specs/`).
 
 ## Next (in order)
 
+- 0.4.9: occlusion culling of hidden draws in the heavy scenes (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - Cut the steady memory and the frame's allocation by the measurement's ranking.
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
 - A closed session's shader shards stay registered in the engine (about 5 MB a cycle on the RTX, under 1 MB on the Mac): an engine patch ([perf](../areas/perf.md) open items).
