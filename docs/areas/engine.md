@@ -92,9 +92,24 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
   request the raster thread applies at its next frame. 0037 renders the view at the compositor's fractional scale
   (`wp_viewport`, `wp_fractional_scale_v1`). 0038 presents the subsurface in MAILBOX mode: on mutter's headless monitor
   a FIFO present of a subsurface waited until something else redrew the screen, up to 21 s, while on the TV's HDMI
-  output FIFO did not stall in a 90 s run. The Linux embedder gives the engine no vsync callback. The engine then paces
-  its frames by `VsyncWaiterFallback`, a timer with a fixed interval of 1/60 s, on a 120 Hz monitor too. The
-  reasons and numbers are in [perf](perf.md) "Linux on a real display".
+  output FIFO did not stall in a 90 s run. Patch 0041 (prismarine8) gives the engine a vsync at the monitor's refresh
+  rate, which paces the subsurface at one frame a refresh. The reasons and numbers are in [perf](perf.md) "Linux on a
+  real display".
+- Windows presentation (patch 0050, for prismarine15, the owner's decision of 2026-12-13): the Vulkan swapchain of a
+  Windows view presents in FIFO mode with three images while the player paces its steps on whole display frames.
+  Before, it took FIFO only while DWM composition was off, which Windows 10 and 11 do not allow. It presented in
+  MAILBOX mode: a picture showed at the first refresh after its GPU work ended and a newer one replaced it. On the
+  owner's RTX 4060 Ti at 4K and 120 Hz a frame took about 8 ms of the GPU against a refresh of 8.33 ms. The show times
+  then drifted against the game times of the steps and the camera shook over Ep102's Redstonia courtyard
+  ([perf](perf.md) "Open items"). FIFO shows each picture once and in order. It holds the raster thread back when two
+  pictures wait. A picture presented behind a waiting one shows one refresh later than in MAILBOX mode, 8.3 ms at 120
+  Hz. The queue stays empty while frames finish within a refresh. With two images the raster thread would wait for
+  every refresh before its copy and the GPU would idle until the next frame. `PRISMARINE_VK_PRESENT=mailbox` gives the
+  old mode for comparisons. The engine logs `swapchain: FIFO, 3 images` when the mode or count changes. The Linux
+  subsurface keeps MAILBOX mode. Not checked: a Windows build of the patch (the Mac checked only the syntax of the
+  shared swapchain file), any run on Windows, the image count and the present path (composed or independent flip)
+  that the RTX's driver gives, whether `vkQueuePresentKHR` blocks in FIFO mode while it holds the queue mutex that
+  Flutter GPU's submits take.
 - S2's shader bundles need the engine's own impellerc (the SDK's refuses large uniform blocks and storage resources):
   `prismarine env` exports it as `PRISMARINE_IMPELLERC`, which prismarine_shaders reads.
 - Limits of S2's additions: a texture view tracks its own subresources' layout on Vulkan, which holds while views rest

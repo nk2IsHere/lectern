@@ -1564,6 +1564,21 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   as DWM may report on a display with variable refresh, moves the grid. Not checked: the pacer's fix under Windows and
   on a display with variable refresh, the Windows frame time stamps that make a gap of 2.08 ms, the GPU's own time per
   pass at 4K on any machine.
+- The present mode on Windows for the courtyard's shake. The owner's live run of 0.4.9 in MAILBOX mode
+  (`$MCSM_DATA/evidence/owner-dumps-1213/dump-10`, the camera shaking over the whole segment) took 634 steps of 8.3 ms,
+  609 of 16.7 ms and 95 of 25 ms in 18.4 s. Engine patch 0050 of prismarine15 presents in FIFO mode
+  ([engine](engine.md)). The A/B runs on the owner's RTX before the release that takes prismarine15, on one build, in
+  back-to-back pairs with the load noted.
+  - Shake: play from the dump's save (`_saveslot1_checkpoint2` of ep102_male) through the courtyard's pans twice, once
+    with `PRISMARINE_VK_PRESENT=mailbox` and once without. Take a dump at the same pan each time. Compare what the
+    owner sees, the steps of each dump's `route.jsonl` and a PresentMon capture of each run with its present mode and
+    the time between display changes. FIFO should hold the steps on one divisor with few longer steps. A replay of
+    `dump-10/route.jsonl` from `--start-at=t:11.875` in both modes checks the show times alone, since a replay keeps
+    the recorded steps.
+  - Input latency: in both modes, film the screen and the keyboard at 240 frames a second over ten presses of the key
+    that opens the pause menu, or read PresentMon's time until a present is displayed. FIFO should add 0 to 8.3 ms at
+    120 Hz and more only when the GPU runs past the refresh.
+  - The run log gives `swapchain: FIFO, 3 images` for the default and `swapchain: MAILBOX, …` for the comparison.
 - The steady memory after the cuts of 0.4.6 ([Memory](#memory)). Not checked: a pair of the glibc arena limit at quiet
   loads on the RTX (other agents' players ran beside every run; the frame gaps of Beacon Town and the cliffs moved both
   ways), other values than four arenas, Windows with engine patch 0048, a release with 0048, D1 and the captures on
