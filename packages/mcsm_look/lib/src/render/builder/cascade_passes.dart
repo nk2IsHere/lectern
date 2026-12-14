@@ -11,6 +11,7 @@ import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
 import '../lighting/light_env_model.dart';
 import '../materials/program_choice.dart';
+import 'cascade_cull_batch.dart';
 import 'effect_passes.dart';
 import 'evsm_kernels.dart';
 import 'frame_targets.dart';
@@ -68,9 +69,6 @@ final _fitAutoKernel = programFormId('compute/shadow_cascades.comp', const []),
       ('MANUAL', 1),
     ]);
 
-/// CS_CullShadowCasters as the app's kernel.
-const _cullKernel = 'compute/cull_shadow_casters.comp';
-
 /// The compute shaders a scene's frames pick by its keys for their
 /// dispatches (the cascades' fit), for the runner to make ready before its
 /// first frame (SceneWarm): every other compute program a frame dispatches
@@ -127,74 +125,7 @@ void _cascadeSet(
   // (_cascadeRows) and only the skinned ones are culled and dispatched for
   // here (shadowScene keeps those alone then).
   final casters = scene.cascadeCasters;
-  const shader = _cullKernel;
-  final kept = f.memory.passMemo['cascadeCull'] ??= <_KeptCull?>[];
-  kept as List<_KeptCull?>;
-  for (var ci = 0; ci < casters.length; ci++) {
-    final cs = casters[ci], k = cs.slot;
-    final first = cs.draws.first;
-    final object = drawObjectBlock(f, first);
-    final objectVersion = drawObjectVersion(f, first);
-    final bounds = meshBounds(cs);
-    while (kept.length <= k) {
-      kept.add(null);
-    }
-    // A caster set of the same agent, mesh batches and BufferObject in the
-    // same place as last frame dispatches the same: its dispatch is kept,
-    // so the plan codec and the runner take it as before.
-    final had = kept[k];
-    final same =
-        had != null &&
-        identical(had.bounds, bounds) &&
-        identical(had.plan.shader, shader) &&
-        had.count == cs.draws.length &&
-        had.agent == first.agent.name;
-    // A set whose BufferObject moved binds it by its slot's role from then
-    // on, so its dispatch stays the same object while the agent moves
-    // (perf: a moving agent's casters' culls were new each frame).
-    if (same && (had.roles || had.objectVersion == objectVersion)) {
-      if (had.roles) c.role(_cullRole(k), object);
-      c
-        ..buffer(had.args, had.count * 20)
-        ..buffer(had.start, had.count * 4)
-        ..passes.add(had.plan);
-      continue;
-    }
-    final roles = same;
-    final args = 'casterArgs$k', start = 'casterStart$k';
-    c
-      ..buffer(args, cs.draws.length * 20)
-      ..buffer(start, cs.draws.length * 4)
-      ..dispatchOf(
-        'cascadeCull ${first.agent.name}',
-        shader,
-        [cs.draws.length, 1, 1],
-        StageResources(
-          blocks: {
-            'BufferObject': roles ? c.role(_cullRole(k), object) : object,
-          },
-          textures: {
-            'sBufferIndirectArgs': cascadesTex,
-            'sBufferMeshBounds': BufferTexture(bounds, 'R32G32B32A32_UINT'),
-          },
-          storage: {
-            'u0': BufferRef(args, format: 'R32_UINT'),
-            'u1': BufferRef(start, format: 'R32_UINT'),
-          },
-        ),
-        keep: false,
-      );
-    kept[k] = _KeptCull(
-      first.agent.name,
-      objectVersion,
-      bounds,
-      cs.draws.length,
-      args,
-      start,
-      c.passes.last as DispatchPlan,
-      roles: roles,
-    );
-  }
+  cullCasterSets(f, casters, cascadesTex);
   _casterPass(f, casters, count, cascadesTex);
   _blurs(f, layers, cascadesTex);
   for (final layer in layers) {
@@ -382,7 +313,7 @@ void _casterPass(
         passBits: meshShadowCascade,
         textures: _casterTextures(k, cascadesTex),
         viewport: _viewportOf(count),
-        indirect: _casterArgs(k, b),
+        indirect: casterArgsRef(k, b),
         // Kept per place in the set: a mesh listed twice (a mouth) is one
         // draw at two places, which took one keep in turns (perf: two new
         // draws a frame).
@@ -439,19 +370,6 @@ KeyShadow _keyShadowOf(KeyShadow from, int count, List<int> layers) {
 }
 
 KeyShadow? _lastKeyShadow, _lastKeyShadowFrom;
-
-/// Caster [k]'s batch [b]'s indirect arguments, made once.
-BufferRef _casterArgs(int k, int b) {
-  final byBatch = _casterArgRefs[k] ??= [];
-  while (byBatch.length <= b) {
-    byBatch.add(
-      BufferRef('casterArgs$k', offset: byBatch.length * 20, size: 20),
-    );
-  }
-  return byBatch[b];
-}
-
-final _casterArgRefs = <int, List<BufferRef>>{};
 
 /// The unskinned casters as the cascade pass's rows (the own-renderer
 /// design, R0d): every one drawn for every cascade the GPU's culling gives
@@ -551,19 +469,22 @@ final _cIds = KeptList<int>();
 final _cPlans = KeptList<DrawPlan>();
 final _cDrawn = KeptList<MeshDraw>(), _cRun = KeptList<MeshDraw>();
 
-/// Caster set [k]'s textures: the cascades and its start instances, one
-/// map per set for every frame, so its draws can be kept.
+/// Caster set [k]'s textures: the cascades and its start instances at its
+/// place of the cull batch, one map per set and stride for every frame, so
+/// its draws can be kept.
 Map<String, (TextureRef, SamplerState?)> _casterTextures(
   int k,
   TextureRef cascadesTex,
 ) {
+  if (_casterMapsStride != casterStride) {
+    _casterMaps.clear();
+    _casterMapsStride = casterStride;
+  }
   while (_casterMaps.length <= k) {
     _casterMaps.add({
       'sBufferShadowCascades': (cascadesTex, null),
       'sBufferStartInstance': (
-        BufferTextureRef(
-          BufferRef('casterStart${_casterMaps.length}', format: 'R32_UINT'),
-        ),
+        BufferTextureRef(casterStartRef(_casterMaps.length)),
         null,
       ),
     });
@@ -572,6 +493,7 @@ Map<String, (TextureRef, SamplerState?)> _casterTextures(
 }
 
 final _casterMaps = <Map<String, (TextureRef, SamplerState?)>>[];
+var _casterMapsStride = -1;
 
 /// Per cascade, the four moment blurs' horizontal and vertical passes, each
 /// dispatched from the arguments the fit wrote (zero groups but for the
@@ -714,38 +636,3 @@ final class _BlurInputs {
 }
 
 final _blurKept = <int, _BlurInputs>{};
-
-/// A caster set's cull dispatch with what it was made from.
-final class _KeptCull {
-  _KeptCull(
-    this.agent,
-    this.objectVersion,
-    this.bounds,
-    this.count,
-    this.args,
-    this.start,
-    this.plan, {
-    this.roles = false,
-  });
-  final String agent;
-
-  /// Its BufferObject's version ([drawObjectVersion]).
-  final int objectVersion;
-  final Uint8List bounds;
-  final int count;
-  final String args, start;
-  final DispatchPlan plan;
-
-  /// Whether [plan] binds BufferObject by its slot's role.
-  final bool roles;
-}
-
-/// Cull slot [k]'s BufferObject role, made once.
-FrameRole _cullRole(int k) {
-  while (_cullRoles.length <= k) {
-    _cullRoles.add(FrameRole('BufferObject cascadeCull ${_cullRoles.length}'));
-  }
-  return _cullRoles[k];
-}
-
-final _cullRoles = <FrameRole>[];

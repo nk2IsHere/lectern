@@ -1,0 +1,74 @@
+#version 460 core
+#extension GL_EXT_samplerless_texture_functions : require
+// Every skinned caster set's cull of a frame in one dispatch (our own
+// renderer's batched cull): CS_CullShadowCasters' arithmetic per mesh batch
+// (cull_shadow_casters.comp), each batch reading and writing at its set's
+// places in shared buffers:
+// - sCullObjects: each set's world matrix, the first member of its
+//   BufferObject, as three RGBA32F texels;
+// - RawCullBatches: the batch count, three words of padding, then per batch
+//   12 words: its bounding sphere and index range as the set's
+//   sBufferMeshBounds held them (8 words), its set's first object texel, its
+//   place in the arguments and start buffers and a word of padding;
+// - u0 / u1: every set's indirect arguments (5 words a batch) and start
+//   cascades (a word a batch) at the set's places.
+precision highp float;
+precision highp int;
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+uniform textureBuffer sBufferIndirectArgs;
+uniform textureBuffer sCullObjects;
+layout(std430) readonly buffer RawCullBatches { uint d[]; } batches;
+layout(r32ui) uniform uimageBuffer u0;
+layout(r32ui) uniform uimageBuffer u1;
+
+const int CASCADES = 4;
+
+float planeDistance(int row, vec3 at) {
+  vec4 plane = texelFetch(sBufferIndirectArgs, row);
+  return plane.w + fma(plane.z, at.z, fma(plane.y, at.y, plane.x * at.x));
+}
+
+float objectRow(vec4 m, vec3 at) {
+  return fma(at.z, m.z, fma(at.y, m.y, at.x * m.x)) + m.w;
+}
+
+void main() {
+  uint id = gl_GlobalInvocationID.x;
+  if (id >= batches.d[0]) {
+    return;
+  }
+  uint e = 4u + id * 12u;
+  vec3 centre = uintBitsToFloat(uvec3(batches.d[e], batches.d[e + 1u], batches.d[e + 2u]));
+  float radius = uintBitsToFloat(batches.d[e + 3u]);
+  uvec3 range = uvec3(batches.d[e + 4u], batches.d[e + 5u], batches.d[e + 6u]);
+  int object = int(batches.d[e + 8u]);
+  int args = int(batches.d[e + 9u]);
+  int start = int(batches.d[e + 10u]);
+  vec3 at = vec3(
+    objectRow(texelFetch(sCullObjects, object), centre),
+    objectRow(texelFetch(sCullObjects, object + 1), centre),
+    objectRow(texelFetch(sCullObjects, object + 2), centre));
+
+  uint lo = uint(CASCADES), hi = 0u;
+  for (int c = 0; c < CASCADES; c++) {
+    bool inside = true;
+    for (int p = 8; p <= 13 && inside; p++) {
+      inside = planeDistance(c * 13 + p, at) >= -radius;
+    }
+    if (inside) {
+      lo = min(uint(c), lo);
+      hi = max(uint(c), hi);
+    }
+  }
+
+  uint count = hi >= lo ? hi + 1u - lo : 0u;
+  uint indices = count > 0u ? range.y * 3u : 0u;
+  imageStore(u0, args * 5, uvec4(indices));
+  imageStore(u0, args * 5 + 1, uvec4(count));
+  imageStore(u0, args * 5 + 2, uvec4(range.x));
+  imageStore(u0, args * 5 + 3, uvec4(range.z));
+  imageStore(u0, args * 5 + 4, uvec4(0u));
+  imageStore(u1, start, uvec4(lo));
+}
