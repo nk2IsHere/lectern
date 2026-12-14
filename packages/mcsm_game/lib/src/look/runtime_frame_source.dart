@@ -110,6 +110,7 @@ class RuntimeFrameSource
       final params = e.emitter.params;
       out.add(
         ParticleBucket(
+          key: e,
           texture: e.emitter.sprite?.texture,
           additive: e.emitter.blendMode == 5 || e.emitter.blendMode == 8,
           softDepth: params.softDepthTest,

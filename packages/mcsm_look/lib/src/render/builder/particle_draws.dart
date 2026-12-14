@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -12,10 +13,12 @@ import '../materials/program_samplers.dart';
 import '../tables/effect_table.g.dart';
 import 'effect_passes.dart';
 import 'effect_programs.dart';
+import 'frame_context.dart';
 import 'mesh_draws.dart';
 import 'mesh_resources.dart';
 import 'particle_glow.dart';
 import 'particle_state.dart';
+import 'role_pool.dart';
 
 /// A particle bucket's draw in the main pass and its key in the blended
 /// list (below the kind): Render Layer plus Layer Bias, and the depth
@@ -30,17 +33,24 @@ List<ParticleBucketDraw> particleDraws(BuildFrame f) {
   if (ps == null || ps.buckets.isEmpty) return const [];
   final planes = frustumPlanes(Float32List.sublistView(f.camera, 0, 64));
   final out = <ParticleBucketDraw>[];
+  // alloc: once per frame memory
+  final memos = _memosOf[ps] ??= _BucketMemos();
+  memos
+    ..frame += 1
+    ..drawn = 0;
   for (final b in ps.buckets.values) {
     if (b.particles.isEmpty || b.emitters.isEmpty) continue;
-    final d = _draw(f, ps, b, planes);
+    final d = _draw(f, ps, memos, b, planes);
     if (d != null) out.add(d);
   }
+  memos.sweep();
   return out;
 }
 
 ParticleBucketDraw? _draw(
   BuildFrame f,
   FrameParticles ps,
+  _BucketMemos memos,
   Bucket b,
   List<double> planes,
 ) {
@@ -75,6 +85,10 @@ ParticleBucketDraw? _draw(
     wideColour: wide,
   );
   final runs = e.sprite?.animations ?? const <SpriteAnimation>[];
+  final memo =
+      memos.keeps[b] ??
+      // alloc: a bucket's first draw
+      (memos.keeps[b] = _BucketMemo(_bucketRoles.take()));
   final (bytes, count) = fillBucket(
     b,
     layout,
@@ -85,15 +99,18 @@ ParticleBucketDraw? _draw(
         ? runs[p.frameIndex].start * 65536 + runs[p.frameIndex].count
         : 1,
     gain: wide && _glows(k, e) ? f.prefs.particleGain : 1,
+    into: memo.vertices,
   );
   if (count == 0) return null;
+  if (memo.frame != memos.frame) memos.drawn++;
+  memo.frame = memos.frame;
   final file = k.properties == null ? null : ps.file(k.properties!);
   final mode = k.alphaMode == -1 ? (e.sprite?.blendMode ?? 1) : k.alphaMode;
   final alphaTest = const {2, 3, 4, 11, 12, 13, 14}.contains(mode);
   // The program, its registers and the state while the emitter's keys,
   // property file, mode and lighting are the same (perf: the features,
   // registers and state per bucket a frame).
-  final memo = _memos[b] ??= _BucketMemo();
+  var made = memo.prog != null;
   if (!identical(memo.keys, k) ||
       !identical(memo.file, file) ||
       memo.mode != mode ||
@@ -119,31 +136,72 @@ ParticleBucketDraw? _draw(
         for (final (location, input) in particleInputs.indexed)
           location: attrs[input] ?? stream,
       }
-      ..state = _state(mode, k.depthTest, alphaTest);
+      ..state = _state(mode, k.depthTest, alphaTest)
+      ..blocksMade = null
+      ..texturesMade = null;
+    made = false;
   }
-  final prog = memo.prog!;
-  final features = memo.features!;
-  final registers = memo.registers!;
+  final roles = memo.roles;
+  // The vertices, their indices and the bucket's place go by role as this
+  // frame's bytes. The draw then stays the same object while they change.
+  final context = f.context;
+  final vertices = context.role(roles[0], bytes);
+  context.slots?.markRewritten(bytes);
+  final indices = context.role(roles[1], memo.indicesFor(count));
   final blocks = _blocks(f, k, e, lit, b.localSpace, memo);
-  final textures = _textures(f, ps, k, e, file, memo.records!);
+  final textures = _textures(f, ps, k, e, file, memo);
+  final width = context.width, height = context.height;
+  if (made &&
+      identical(memo.blocks, blocks) &&
+      identical(memo.textures, textures) &&
+      memo.stride == layout.stride &&
+      memo.width == width &&
+      memo.height == height) {
+    return (memo.layer, memo.draw!);
+  }
+  memo
+    ..blocks = blocks
+    ..textures = textures
+    ..stride = layout.stride
+    ..width = width
+    ..height = height;
+  final layer = (k.renderLayer + k.layerBias).clamp(-0x8000, 0x7fff) + 0x8000;
+  memo.layer = (layer << 10 | 0x3ff) << 10;
+  memo.draw = _newDraw(context, b, memo, lit, vertices, indices, layout.stride);
+  return (memo.layer, memo.draw!);
+}
+
+// alloc-cold: a bucket's first draw, or one with other keys, blocks,
+// textures or view size.
+DrawPlan _newDraw(
+  FrameContext context,
+  Bucket b,
+  _BucketMemo memo,
+  bool lit,
+  Uint8List vertices,
+  Uint8List indices,
+  int stride,
+) {
+  final prog = memo.prog!;
   StageResources res(
     String stage,
     List<String> blockNames,
     List<String> textureNames,
   ) {
+    final blocks = memo.blocks!, textures = memo.textures!;
     final r = StageResources();
     for (final name in blockNames) {
       if (blocks[name] case final bytes?) {
         r.blocks[name] = bytes;
       } else if (lit || !_litBlocks.contains(name)) {
-        f.context.warnings.add('particles $stage: no $name');
+        context.warnings.add('particles $stage: no $name');
       }
     }
     for (final (slot, name) in textureNames.indexed) {
       final t = textures[name];
       if (t == null) {
-        if (_reads(name, features)) {
-          f.context.warnings.add('particles $stage: no texture $name');
+        if (_reads(name, memo.features!)) {
+          context.warnings.add('particles $stage: no texture $name');
         }
         continue;
       }
@@ -153,28 +211,20 @@ ParticleBucketDraw? _draw(
     return r;
   }
 
-  final layer = (k.renderLayer + k.layerBias).clamp(-0x8000, 0x7fff) + 0x8000;
-  final plan = DrawPlan(
-    label: 'particles ${b.key} ($count)',
+  return DrawPlan(
+    label: 'particles ${b.key}',
     vertex: prog.vertex,
     pixel: prog.pixel,
     constants: prog.constants,
     geometry: InlineGeometry(
-      bytes,
-      layout.stride,
-      registers,
-      count * 6,
-      indices: _indices(count),
+      vertices,
+      stride,
+      memo.registers!,
+      0,
+      indices: indices,
     ),
     state: memo.state!,
-    viewport: [
-      0,
-      0,
-      f.context.width.toDouble(),
-      f.context.height.toDouble(),
-      0,
-      1,
-    ],
+    viewport: [0, 0, memo.width.toDouble(), memo.height.toDouble(), 0, 1],
     vertexResources: res(
       'vertex',
       particleVertexBlocks,
@@ -182,7 +232,6 @@ ParticleBucketDraw? _draw(
     ),
     pixelResources: res('pixel', particlePixelBlocks, particlePixelTextures),
   );
-  return ((layer << 10 | 0x3ff) << 10, plan);
 }
 
 /// Returns true for a bucket of glowing particles that lights its
@@ -193,14 +242,13 @@ bool _glows(EmitterKeys k, Emitter e) {
   return !const {6, 7, 9, 13, 14}.contains(mode) && glowingParticle(k.sprite);
 }
 
-/// The shared quad indices, grown as a draw needs (one object per size
-/// the runner keeps).
-Uint8List _indices(int count) {
+/// The shared quad indices, grown as a draw needs.
+Uint8List _quadsFor(int count) {
   if (count > _quadCount) {
     _quadCount = math.max(count, _quadCount * 2);
     _quads = quadIndices(_quadCount);
   }
-  return Uint8List.sublistView(_quads, 0, count * 12);
+  return _quads;
 }
 
 final _identity = Matrix4.identity().storage;
@@ -335,9 +383,16 @@ bool _reads(String texture, List<String> features) => switch (texture) {
 };
 
 /// What a bucket's draw is made of that holds from frame to frame: its
-/// program, registers and state for its keys, and its three own blocks
-/// while their values hold.
+/// program, registers and state for its keys, its three own blocks while
+/// their values hold, its maps of blocks and textures, its roles and its
+/// draw.
 final class _BucketMemo {
+  _BucketMemo(this.roles);
+
+  /// The roles of its vertices, indices and BufferObject.
+  final List<FrameRole> roles;
+  // alloc: once per bucket
+  final vertices = FillBuffer();
   Object? keys, file;
   int mode = -1;
   bool lit = false, wide = false;
@@ -347,9 +402,66 @@ final class _BucketMemo {
   Map<int, (String, int)>? registers;
   DrawState? state;
   ConstantBlock? particle, object, instance;
+
+  /// The maps of blocks and textures, the inputs of each and the draw made
+  /// with them, with its sort key.
+  Map<String, Uint8List>? blocks, blocksMade;
+  Map<String, Uint8List>? lights;
+  Map<String, (TextureRef, SamplerState?)>? textures, texturesMade;
+  Map<String, (TextureRef, SamplerState?)>? engine;
+  String? stem;
+  DrawPlan? draw;
+  int layer = 0, stride = 0, width = 0, height = 0, frame = -1;
+
+  /// The indices of its last count of quads, a view of the shared ones.
+  Uint8List? _indices;
+  Uint8List? _quadsOf;
+  int _quadsAt = -1;
+
+  Uint8List indicesFor(int count) {
+    final quads = _quadsFor(count);
+    final had = _indices;
+    if (had != null && _quadsAt == count && identical(_quadsOf, quads)) {
+      return had;
+    }
+    _quadsAt = count;
+    _quadsOf = quads;
+    // alloc: a bucket's count of quads that changed
+    return _indices = Uint8List.sublistView(quads, 0, count * 12);
+  }
 }
 
-final _memos = Expando<_BucketMemo>('particle bucket memos');
+/// The roles of a bucket's draw.
+final _bucketRoles = RolePool('particles', const [
+  'vertices',
+  'indices',
+  'BufferObject',
+]);
+
+/// The buckets of a frame's particles with their memos, the count of its
+/// frames and the buckets drawn in the last.
+final class _BucketMemos {
+  // alloc: once per frame memory
+  final keeps = HashMap<Bucket, _BucketMemo>.identity();
+  int frame = 0, drawn = 0;
+
+  /// Lets go of the memos of the buckets that did not draw in this frame and
+  /// gives their roles back.
+  void sweep() {
+    if (keeps.length != drawn) _drop();
+  }
+
+  // alloc-cold: a bucket that stopped drawing.
+  void _drop() {
+    keeps.removeWhere((_, m) {
+      if (m.frame == frame) return false;
+      _bucketRoles.give(m.roles);
+      return true;
+    });
+  }
+}
+
+final _memosOf = Expando<_BucketMemos>('particle bucket memos');
 
 /// [made] (a scratch block just filled) as [had] when it holds the same
 /// bits, else a block of its own (perf: three blocks per bucket a frame).
@@ -397,16 +509,28 @@ Map<String, Uint8List> _blocks(
       ..put4('sLightmapTransform', 0, 0, 1, 1)
       ..put('sAlphaRef', k.alphaRef),
   );
-  return {
-    'BufferCamera': f.camera,
-    'BufferScene': f.scene,
-    'BufferObject': object.bytes,
+  // The camera, the scene, the lights and the bucket's place by role.
+  final objectRole = f.context.role(memo.roles[2], object.bytes);
+  final lights = lit
+      ? drawLightRoles(f, k.envLightGroup.clamp(0, 19), 2)
+      : null;
+  final had = memo.blocksMade;
+  if (had != null &&
+      identical(memo.lights, lights) &&
+      identical(had['BufferParticle'], particle.bytes) &&
+      identical(had['BufferInstance'], instance.bytes) &&
+      (lit || identical(had['BufferLightEnv'], _unlitLightEnv(f)))) {
+    return had;
+  }
+  memo.lights = lights;
+  // alloc-cold: a bucket's blocks with other values
+  return memo.blocksMade = {
+    'BufferCamera': f.cameraRole(),
+    'BufferScene': f.sceneRole(),
+    'BufferObject': objectRole,
     'BufferParticle': particle.bytes,
     'BufferInstance': instance.bytes,
-    if (lit)
-      ...drawLightBlocks(f, k.envLightGroup.clamp(0, 19), 2)
-    else
-      'BufferLightEnv': _unlitLightEnv(f),
+    if (lights != null) ...lights else 'BufferLightEnv': _unlitLightEnv(f),
   };
 }
 
@@ -434,10 +558,23 @@ Map<String, (TextureRef, SamplerState?)> _textures(
   EmitterKeys k,
   Emitter e,
   ParticleFile? file,
-  List<List<int>> records,
+  _BucketMemo memo,
 ) {
-  final out = <String, (TextureRef, SamplerState?)>{...meshEngineTextures(f)};
-  if (e.sprite?.texture case final stem?) {
+  final engine = meshEngineTextures(f);
+  final stem = e.sprite?.texture;
+  final had = memo.texturesMade;
+  if (had != null && identical(memo.engine, engine) && memo.stem == stem) {
+    return had;
+  }
+  memo
+    ..engine = engine
+    ..stem = stem;
+  final records = memo.records!;
+  // alloc-cold: a bucket's textures with other inputs
+  final out = memo.texturesMade = <String, (TextureRef, SamplerState?)>{
+    ...engine,
+  };
+  if (stem != null) {
     final info = f.builder.assets.texture(stem);
     out['Sampler_sDiffuseMap'] = (
       FileTexture(stem, srgb: info?.srgb ?? false),

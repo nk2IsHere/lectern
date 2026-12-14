@@ -73,7 +73,8 @@ class FillView {
 /// four vertices each, the colour faded and packed as the exe's fill does.
 /// [run] gives a particle's sprite run for an animation index as start ×
 /// 65536 + count. A layout's wide colour is multiplied by [gain]. Returns
-/// the vertex bytes and the particle count.
+/// the vertex bytes and the particle count. With [into] the bytes are a view
+/// of its buffer, which the next fill into it writes over.
 ///
 /// In typed scratch and scalars, each step rounded where the vectors'
 /// float32 storage rounded it (perf: per particle a vector, a record and
@@ -84,6 +85,7 @@ class FillView {
   FillView view, {
   required int Function(Particle q) run,
   double gain = 1,
+  FillBuffer? into,
 }) {
   final ps = bucket.particles;
   final n = ps.length;
@@ -121,8 +123,18 @@ class FillView {
   // Descending by the key: by distance draws far first.
   if (sortMode != 1) _sortDescending(idx, _merge, keys, 0, m);
   final stride = layout.stride;
-  final bytes = Uint8List(m * 4 * stride);
-  final floats = bytes.buffer.asFloat32List();
+  final size = m * 4 * stride;
+  final Uint8List bytes;
+  final Float32List floats;
+  if (into == null) {
+    bytes = Uint8List(size);
+    floats = bytes.buffer.asFloat32List();
+  } else {
+    into._reserve(size);
+    bytes = into._bytes;
+    floats = into._floats;
+    bytes.fillRange(0, size, 0);
+  }
   var at = 0;
   for (var j = 0; j < m; j++) {
     final pi = order[idx[j]];
@@ -141,7 +153,27 @@ class FillView {
     );
     at += 4 * stride;
   }
-  return (bytes, m);
+  // alloc: a view of a kept buffer per bucket a frame
+  return (into == null ? bytes : Uint8List.sublistView(bytes, 0, size), m);
+}
+
+/// The vertices of a bucket's fills, kept from frame to frame and grown as a
+/// fill needs more.
+final class FillBuffer {
+  // alloc: once per bucket
+  var _bytes = Uint8List(0);
+  // alloc: once per bucket
+  var _floats = Float32List(0);
+
+  void _reserve(int n) {
+    if (_bytes.length < n) _grow(n);
+  }
+
+  // alloc-cold: a bucket with more particles than in any fill before.
+  void _grow(int n) {
+    _bytes = Uint8List(n + (n >> 1) + 15 & ~15);
+    _floats = _bytes.buffer.asFloat32List();
+  }
 }
 
 /// Sorts [idx] from [lo] to [hi] by [keys] at each index, largest first,

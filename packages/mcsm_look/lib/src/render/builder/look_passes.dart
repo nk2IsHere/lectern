@@ -50,6 +50,7 @@ import 'frame_builder.dart';
 import 'frame_context.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
+import 'role_pool.dart';
 import 'screen_quads.dart';
 import 'sprite_draws.dart';
 import 'ui_cursor.dart' show cursorRect;
@@ -182,6 +183,10 @@ class LookPasses extends PassSet {
   final _particleSprites = <Uint8List>[];
   final _particleExposure = Float64List(1);
   final _atlasSamplers = <String?, SamplerState>{};
+
+  /// Each view's kept particle draws by emitter, by the view's FrameInfo
+  /// role (look_particle_plan.dart).
+  final _particleViews = HashMap<Uint8List, _ParticleView>.identity();
   final _glowOvers = Expando<_GlowKept>('glow over');
 
   /// Counts the glow passes built, the stamp of the draws that a pass took.

@@ -231,6 +231,7 @@ abstract interface class ParticleSource {
 /// sprite buckets).
 class ParticleBucket {
   ParticleBucket({
+    required this.key,
     required this.texture,
     required this.additive,
     required this.softDepth,
@@ -238,6 +239,10 @@ class ParticleBucket {
     required this.count,
     required this.vertices,
   });
+
+  /// The emitter that the bucket draws. Its draw stays the same object from
+  /// frame to frame while only its vertices change.
+  final Object key;
   final String? texture;
   final bool additive, softDepth, streak;
   final int count;

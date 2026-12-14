@@ -52,40 +52,97 @@ extension _TtParticlePlan on LookPasses {
         );
     }
     final sprite = _particleSprites[0], additive = _particleSprites[1];
-    return [
-      for (final streak in const [false, true])
-        for (final b in buckets)
-          if (b.streak == streak)
-            spriteDraw(
-              label: 'particles ${b.texture}',
-              geometry: InlineGeometry(
-                _newVertices(b),
-                72,
-                meshVertexSprites,
-                b.count * 6,
-              ),
-              camera: frameInfo,
-              object: spriteIdentityObject,
-              sprite: b.additive ? additive : sprite,
-              texture: b.texture == null
-                  ? LookPasses._white
-                  : LookPasses._file(b.texture),
-              sampler: _atlasSamplers[b.texture] ??= _atlasSampler(b.texture),
-              state: const DrawState(
-                cull: 'none',
-                depthWrite: false,
-                blends: [
-                  Blend(
-                    enabled: true,
-                    color: ['one', 'invSrcAlpha', 'add'],
-                    alpha: ['one', 'invSrcAlpha', 'add'],
-                  ),
-                ],
-              ),
-              viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-            ),
-    ];
+    // alloc: once per view
+    final view = _particleViews[frameInfo] ??= _ParticleView();
+    view
+      ..frame += 1
+      ..drawn = 0;
+    final out = view.draws..clear();
+    for (final streak in const [false, true]) {
+      for (var i = 0; i < buckets.length; i++) {
+        final b = buckets[i];
+        if (b.streak != streak) continue;
+        out.add(
+          _particleDraw(
+            view,
+            b,
+            frameInfo,
+            b.additive ? additive : sprite,
+            b.texture == null ? LookPasses._white : LookPasses._file(b.texture),
+          ),
+        );
+      }
+    }
+    view.sweep();
+    return out;
   }
+
+  /// The draw of the bucket [b] in [view]: last frame's draw of its emitter
+  /// while its sprite block, texture and the view's size hold. Its vertices
+  /// and their count go by its role as this frame's bytes, marked rewritten.
+  /// The plan writer then copies them without hashing them.
+  DrawPlan _particleDraw(
+    _ParticleView view,
+    ParticleBucket b,
+    Uint8List frameInfo,
+    Uint8List sprite,
+    TextureRef texture,
+  ) {
+    final keep =
+        view.keeps[b.key] ??
+        // alloc: an emitter's first draw in the view
+        (view.keeps[b.key] = _ParticleKeep(_particleRoles.take()));
+    if (keep.frame != view.frame) view.drawn++;
+    keep.frame = view.frame;
+    final vertices = keep.roles[0].block;
+    _frameBlocks[vertices] = b.vertices;
+    _slots.markRewritten(b.vertices);
+    final had = keep.draw;
+    if (had != null &&
+        identical(keep.sprite, sprite) &&
+        identical(keep.texture, texture) &&
+        keep.width == width &&
+        keep.height == height) {
+      return had;
+    }
+    keep
+      ..sprite = sprite
+      ..texture = texture
+      ..width = width
+      ..height = height;
+    return keep.draw = _newParticleDraw(b.texture, vertices, frameInfo, keep);
+  }
+
+  // alloc-cold: an emitter's first draw, or one with another sprite block,
+  // texture or view size.
+  DrawPlan _newParticleDraw(
+    String? atlas,
+    Uint8List vertices,
+    Uint8List frameInfo,
+    _ParticleKeep keep,
+  ) => spriteDraw(
+    label: 'particles $atlas',
+    geometry: InlineGeometry(vertices, 72, meshVertexSprites, 0),
+    camera: frameInfo,
+    object: spriteIdentityObject,
+    sprite: keep.sprite!,
+    texture: keep.texture!,
+    sampler: _atlasSamplers[atlas] ??= _atlasSampler(atlas),
+    state: _particleState,
+    viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+  );
+
+  static const _particleState = DrawState(
+    cull: 'none',
+    depthWrite: false,
+    blends: [
+      Blend(
+        enabled: true,
+        color: ['one', 'invSrcAlpha', 'add'],
+        alpha: ['one', 'invSrcAlpha', 'add'],
+      ),
+    ],
+  );
 
   // alloc-cold: once per particle texture
   /// The atlas's sampling from its T3Texture description (`filter`, `mipCount`,
@@ -108,13 +165,46 @@ extension _TtParticlePlan on LookPasses {
       address: [wrap('wrapU'), wrap('wrapV'), 'wrap'],
     );
   }
+}
 
-  /// A copy of [b]'s vertices, marked rewritten: they are new bytes each
-  /// frame, which the plan writer then copies without hashing them.
-  Uint8List _newVertices(ParticleBucket b) {
-    // alloc: the vertices of one frame
-    final v = Uint8List.fromList(b.vertices);
-    _slots.markRewritten(v);
-    return v;
+/// The roles of a kept particle draw: its vertices.
+final _particleRoles = RolePool('S1 particles', const ['vertices']);
+
+/// One view's kept particle draws by emitter, and the count of its frames.
+final class _ParticleView {
+  // alloc: once per view
+  final keeps = HashMap<Object, _ParticleKeep>.identity();
+
+  /// The draws of the view's last frame, in drawing order.
+  // alloc: once per view
+  final draws = KeptList<DrawPlan>();
+
+  /// The count of the view's frames and the emitters drawn in the last.
+  int frame = 0, drawn = 0;
+
+  /// Lets go of the draws of the emitters that did not draw in this frame
+  /// and gives their roles back.
+  void sweep() {
+    if (keeps.length != drawn) _drop();
   }
+
+  // alloc-cold: an emitter that stopped drawing.
+  void _drop() {
+    keeps.removeWhere((_, k) {
+      if (k.frame == frame) return false;
+      _particleRoles.give(k.roles);
+      return true;
+    });
+  }
+}
+
+/// An emitter's draw with the sprite block, texture and view size that it
+/// was made for, and the frame that drew it last.
+final class _ParticleKeep {
+  _ParticleKeep(this.roles);
+  final List<FrameRole> roles;
+  DrawPlan? draw;
+  Uint8List? sprite;
+  TextureRef? texture;
+  int width = 0, height = 0, frame = -1;
 }
