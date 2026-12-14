@@ -84,19 +84,23 @@ extension GameSessionChores on GameSession {
     if (hit != null && identical(hit.$1, e) && hit.$2 == e.playingVersion) {
       return hit.$3;
     }
-    final scene = s.name.toLowerCase();
+    final on = _playsOnScene(e, s.name.toLowerCase());
+    _choreLayers[s] = (e, e.playingVersion, on);
+    return on;
+  }
+
+  // alloc-cold: a chore started or stopped since the last ask.
+  bool _playsOnScene(ChoreEngine e, String scene) {
     // The chore agent instanced on the scene agent pushes the layer, also
     // when it names another scene: CreateAgents binds an unknown
     // `<name>.scene` to the bottom scene's agent, e.g. Ep102's
     // magnusVillage/magnusCourtyard netherAxel chores played in
     // adv_theNetherTransition, which name `adv_magnusCourtyard.scene`.
-    final on = e.playing.any(
+    return e.playing.any(
       (i) =>
           i.data.hasAgentNamed(scene, maxDepth: 8) ||
           GameSession._bindsAgent(i, scene, 0),
     );
-    _choreLayers[s] = (e, e.playingVersion, on);
-    return on;
   }
 
   /// R's Location Info := R's attachment with the agent's node-local
