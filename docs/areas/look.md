@@ -29,10 +29,11 @@ S2's look is in [s2](s2.md).
     (kept draws, rows, the skinning batch's books, the frame slots) from `prismarine_frame`. S2's pass set is
     `EffectPasses` (`effect_passes*.dart` and the `mesh_*`, `post_*`, `shadow_*` files). S1's is `LookPasses`
     (`look_*.dart`): the agents' draws (`look_agent_draws`; their sets, `look_agent_sets`, kept while what they read
-    holds, through the reads check both seasons share, `agent_reads.dart`), shadows (`look_shadow_plan`,
-    `look_shadow_keep`), post (`look_post_plan`), particles, outlines, texts, render textures, stage duplicates, the
-    UI and other scenes as layers (`look_views`), the draws kept from frame to frame (`look_kept`) and the skinned
-    draws skinned once a frame (`skin_once.dart`).
+    holds, through the reads check both seasons share, `agent_reads.dart`; their kept draws, `look_agent_keep`, and
+    record by number, `look_agent_memo`), shadows (`look_shadow_plan`, `look_shadow_keep`), post (`look_post_plan`),
+    particles, outlines, texts, render textures, stage duplicates, the UI and other scenes as layers (`look_views`),
+    the draws kept from frame to frame (`look_kept`) and the skinned draws skinned once a frame (`skin_once.dart`).
+    `frame/look_reads.dart` keeps an agent's look and the scene's look while the keys they read read the same.
   - `render/materials/`: S2's compiled materials and their buffers (`t3_material.dart`), the program choice by pass
     CRC (`program_choice.dart`), the glTF material reader of both seasons (`look_material.dart`,
     `readLookMaterial`), whose `LookMaterial` `SliceAssets` gives each mesh batch beside its compiled record and

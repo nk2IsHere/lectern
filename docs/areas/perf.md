@@ -360,6 +360,20 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   light-space rectangle while the key light's rotation holds. A rig member's posed volume is kept by its pose version.
   The camera's view test answers an agent's box once for the run of its draws. The main pass keeps last frame's order
   of its opaque draws while the draws and their sort keys hold.
+- S1's builder redoes only the work of agents whose inputs changed
+  ([spec](../superpowers/specs/2026-12-14-s1-change-driven-build-design.md)). An agent's look and the scene's look are
+  kept while every key that they read reads the same (`LookKeyReads`). A key that no write marked since the last check
+  reads as it did. A marked one is read again and compared. Chores key properties of 15 to 22 agents a frame in
+  Ep106's mansion and Ep105's new world, whose looks were read again and whose draws were made again in each frame.
+  The agent memos of a view are found by the agent's number (`AgentMemo`). An agent's sets hold by its versions alone
+  (`_AgentSets.heldBy`), a posed agent's bounds while its world holds bit for bit, an object's lighting without the
+  solve while its light group's stamp, key and slot-0 light hold (`LookFrame.solveHolds`), its packed lighting while
+  its lighting object holds and its last view test while the view's camera stamp, its bounds and its pose hold. The
+  stage duplicate test finds the earlier agents at the same world x through a map. Draws made in view serve an agent
+  out of the view by its opaque casting sets. An agent with outline hulls or camera-facing palette sets keeps its
+  sets' draws. Its palette sets are placed again and its hulls' draws made again each frame. A kept set's block takes
+  its constants'
+  shadow members again when they differ. Its lighting is compared bit for bit.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
   of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
   frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md). A new
@@ -791,9 +805,9 @@ and skeletons (~0.9 GB of the slice).
   --codec --native` at 40 times of the courtyard, the Witherstorm and Beacon Town and at D1's 24 times of the
   treehouse).
 - Left on S1's builder: the solve of an object whose lighting inputs moved (`lightObject`: its candidates, slots,
-  sorts and the result), an agent with a camera-facing palette set or an outline hull (its draws made anew each
-  frame), the per-view lists and light placements of `_scenePasses`, `AgentLook.read` of a look whose keys a chore
-  animates, `FrameSlots.slotPass`'s draw list in prismarine, cleared and grown each frame. On S2's builder the local
+  sorts and the result), an agent's outline hulls (their draws made anew each frame), the per-view lists and light
+  placements of `_scenePasses`, `AgentLook.read` of a look whose read keys a chore animates, `FrameSlots.slotPass`'s
+  draw list in prismarine, cleared and grown each frame. On S2's builder the local
   shadows' camera views and kept frames (`LocalShadowView.camera`, `_KeptLightFrame`), the light-env rows and the
   post plan's resources.
   The plan codec's read and write and the player's build-isolate messages (the timings maps, the ops lists) are the
@@ -1033,6 +1047,56 @@ agent's placement and pose check in the source and the rig volumes of animated r
 (nine times from 429 to 452 s), Ep205's tower office, Ep202's damaged town and Ep204's cliffs (six times each) are
 main's by `route_plan --digests --codec`. The captures of the free walk at eight times with their events and audio and
 D1 are main's on the M2 Pro.
+
+### The change-driven S1 build
+
+The [change-driven S1 build](../superpowers/specs/2026-12-14-s1-change-driven-build-design.md) against main f41b7b30c
+over the census windows: Ep106's mansion interior (route `ep106-A`, 1,093–1,135 s and 2,440–2,482 s), Ep105's new
+world (4,855–4,897 s), Ep107's badlands town (1,052–1,094 s), Ep103's End mansion (2,388–2,430 s) and Ep102's
+Witherstorm escape (route `origperf-wither`, 757–800 s). Each window starts from a snapshot 13 s before it
+(`$MCSM_DATA/evidence/s1cbuild/snaps`). The plans at each second of five windows are main's by `route_plan
+--digests --codec --native`, the mansion's over a replica too. In the escape 8 of 42 plans differ from main's. They
+are the plans of main with the kept blocks' two fixes (the shadow members, the lighting compared bit for bit) byte for
+byte, over a replica too. In the two of them compared (765 and 776 s) they differ in the sign of a zero alone, the
+`sh_min` of the lighting in 104 MaterialParams blocks: main kept a block whose lighting turned a zero's sign.
+
+The headless build on the M2 Pro (`route_plan --codec --native`, 1920 × 1080, every frame built, through the measure
+lock at loads of 6 to 9), main against the change, ms a frame:
+
+| Window | Round | Mean | p50 | p90 | p99 |
+|---|---|---|---|---|---|
+| Mansion 1,093 s | 1 | 3.69 to 2.83 | 3.28 to 2.48 | 4.84 to 3.82 | 9.89 to 7.34 |
+| Mansion 1,093 s | 2 | 2.61 to 2.68 | 2.41 to 2.49 | 3.24 to 3.48 | 5.43 to 6.30 |
+| Mansion 2,440 s | 1 | 3.25 to 2.96 | 2.98 to 2.77 | 4.27 to 4.03 | 7.87 to 6.51 |
+| New world | 1 | 2.02 to 2.27 | 1.92 to 2.09 | 2.67 to 3.27 | 4.61 to 7.52 |
+| New world | 2 | 1.89 to 1.82 | 1.74 to 1.67 | 2.38 to 2.51 | 5.84 to 4.61 |
+| Badlands town | 1 | 2.23 to 1.86 | 2.00 to 1.67 | 2.96 to 2.55 | 6.18 to 4.63 |
+| End mansion | 1 | 1.64 to 1.71 | 1.40 to 1.50 | 2.38 to 2.46 | 4.44 to 4.49 |
+| End mansion | 2 | 1.42 to 1.32 | 1.26 to 1.22 | 1.87 to 1.71 | 3.21 to 2.90 |
+| Escape | 1 | 5.50 to 4.78 | 5.09 to 4.50 | 7.24 to 6.10 | 14.18 to 9.34 |
+
+The rounds differ by up to a third on the same tree. Stopwatches around the builder's stages
+(`$MCSM_DATA/evidence/s1cbuild/survey`) put the agent loop at 2.28 to 1.56 ms a frame in the mansion, 3.95 to 3.24 in
+the escape, 1.81 to 1.10 in the badlands town and 1.03 to 0.69 in the End mansion. The looks read again fell from 18
+to 4 a frame in the mansion and from 22 to 12 in the new world, whose other 10 agents key their texture flipbooks in
+every frame. The frames that made 94 to 135 agents' draws again after the scene's look was read again are gone.
+
+The release player on the M2 Pro in real time at 1920 × 1080 (`render.build`, p50/p90/p99 in ms, loads of 6 to 17):
+
+| Window | Round | Main | Change |
+|---|---|---|---|
+| Mansion 1,093 s | 1 | 23.86/28.51/51.24, 398 plans | 3.63/4.98/9.82, 1,111 plans |
+| Mansion 1,093 s | 2 | 4.61/9.26/12.92 | 4.45/9.38/12.97 |
+| Mansion 1,093 s | 3 | 63.44/78.28/143.65, 161 plans | 6.08/10.64/18.76, 955 plans |
+| Escape | 1 | 5.94/11.59/31.43 | 5.60/10.53/25.94 |
+| Escape | 2 | 5.53/9.74/17.19 | 5.74/10.18/17.74 |
+| Escape | 3 | 6.26/12.13/27.64 | 5.59/10.38/18.74 |
+
+Main built the mansion's plans in 24, 63 and 67 ms of the build's own CPU time at the median in three of its five
+runs (two of them before the rounds, at 67 and 4.7 ms). Its player then showed a new plan in a third to an eighth of
+its frames. The change's three runs built them in 3.6 to 6.1 ms. The cause in main is not traced: a `sample` of the
+release player came back without stacks. The other runs differ within the rounds' noise at the median. The escape's
+99th percentile fell in two of three rounds.
 
 ### The originals on the RTX under Wine
 
@@ -1815,6 +1879,14 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   real-time pairs on the M2 Pro at loads under 4, the replica's deltas giving the frame source the agents that changed
   (the plan's next step) and a replay with packed poses in `route_plan`, whose sim keeps poses as maps and makes every
   posed agent's rows again.
+- The change-driven S1 build (above) leaves the build of each visible agent's kept draws: each set's blocks given to
+  the frame by role, its steady marks and the agent's lists. An agent whose texture flipbook keys move in each frame
+  reads its look again and makes its draws again (10 agents a frame in Ep105's new world): its look could stay with
+  the builder's constants by the look's texture epoch. Also left: the shadow passes' receivers, casters and occlusion
+  draws walked by set each frame, the particles, the UI views, the outline hulls' draws made each frame and a scene's
+  first frames, which read meshes, rigs and fonts in the frame. Not checked: the RTX 4060 Ti and Windows, the census
+  windows other than the mansion and the escape in real time, the player's build by stage (a `sample` of the
+  release player came back without stacks) and Ep108's arena walls, the scene with toon outlines.
 - Beacon Town's free walk under Windows with 0.4.11 and engine prismarine16 (the record section above was measured on
   the workstation's RTX under Linux). Not checked: Windows, the record after prismarine16 on the owner's machine, the
   Mac under load with prismarine16, S1's Town Fair and Ep101 montage with shared frame tables, and engines without
