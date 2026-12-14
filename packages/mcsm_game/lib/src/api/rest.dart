@@ -811,14 +811,14 @@ double cameraFov(GameSession s, GameAgent cam) {
 /// set far 750 to reach its skydome (see formats/telltale/visual/frame.md,
 /// "Clip planes").
 ({double near, double far}) cameraClipPlanes(GameSession s, GameAgent cam) =>
-    (near: cameraNear(s, cam), far: cameraFar(s, cam));
+    (near: cameraNearOf(s, cam), far: cameraFarOf(s, cam));
 
 /// The near plane of [cameraClipPlanes].
-double cameraNear(GameSession s, GameAgent cam) =>
+double cameraNearOf(GameSession s, GameAgent cam) =>
     _clipPlane(s, cam, _nearKey, 0.25);
 
 /// The far plane of [cameraClipPlanes].
-double cameraFar(GameSession s, GameAgent cam) =>
+double cameraFarOf(GameSession s, GameAgent cam) =>
     _clipPlane(s, cam, _farKey, 600);
 
 double _clipPlane(GameSession s, GameAgent cam, int key, double d) {

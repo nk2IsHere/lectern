@@ -6,7 +6,7 @@ import 'dart:io' show Platform;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
-import '../api/rest.dart' show cameraFar, cameraFov, cameraNear;
+import '../api/rest.dart' show cameraFarOf, cameraFov, cameraNearOf;
 import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../lua/objects.dart' show symbolOfLua;
 import '../persist/user_store.dart' show UserStore;
@@ -233,8 +233,8 @@ class FrameExtractor {
     return CameraView(
       cam.name,
       cameraFov(game, cam),
-      near: cameraNear(game, cam),
-      far: cameraFar(game, cam),
+      near: cameraNearOf(game, cam),
+      far: cameraFarOf(game, cam),
     );
   }
 

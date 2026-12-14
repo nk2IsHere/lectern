@@ -445,8 +445,8 @@ class GameSession implements SceneHooks {
       final cam? => CameraView(
         cam.name,
         cameraFov(this, cam),
-        near: cameraNear(this, cam),
-        far: cameraFar(this, cam),
+        near: cameraNearOf(this, cam),
+        far: cameraFarOf(this, cam),
       ),
       null => runtime.camera.current,
     },
