@@ -10,7 +10,7 @@
       "warm": 2,
       "scene": "adv_ellieCourtyard.scene",
       "budgetKB": {
-        "sim": 136,
+        "sim": 90,
         "build": 345,
         "ui": 59
       }
@@ -24,7 +24,7 @@
       "warm": 2,
       "scene": "adv_ellieCourtyard.scene",
       "budgetKB": {
-        "sim": 213,
+        "sim": 146,
         "build": 898,
         "ui": 200
       }
@@ -38,7 +38,7 @@
       "warm": 2,
       "scene": "adv_beaconTown.scene",
       "budgetKB": {
-        "sim": 175,
+        "sim": 117,
         "build": 142,
         "ui": 18
       }
@@ -53,7 +53,7 @@
       "scene": "adv_underneathFredTown.scene",
       "snapshot": "reference/alloc/ep204-fred/window.snap",
       "budgetKB": {
-        "sim": 243,
+        "sim": 195,
         "build": 343,
         "ui": 32
       }
