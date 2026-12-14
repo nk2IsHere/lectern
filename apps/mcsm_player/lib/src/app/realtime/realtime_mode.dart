@@ -268,7 +268,7 @@ class _PlayerAppState extends State<PlayerApp>
     evacuate: widget.gcRounds != null && prismarineEvacuateSupported
         ? prismarineEvacuate
         : null,
-    roundBytes: (widget.gcRounds?.$1 ?? 64) << 20,
+    roundBytes: (widget.gcRounds?.$1 ?? 16) << 20,
     roundLivePercent: widget.gcRounds?.$2 ?? 95,
     // A round comes at every few idle points: its time goes to the profile,
     // not to the log.

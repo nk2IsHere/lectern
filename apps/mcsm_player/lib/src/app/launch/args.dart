@@ -196,7 +196,7 @@ class PlayerArgs {
   /// `switchHold`). Null: never.
   final int? gcCompact;
 
-  /// `--gc-rounds=<MB>:<percent>|off` (default 64:95): on an engine with
+  /// `--gc-rounds=<MB>:<percent>|off` (default 16:95): on an engine with
   /// the evacuation call, the old space is compacted in rounds at the idle
   /// points in place of the switch's hold. Each round moves up to this many
   /// MB out of pages at most this full, once the capacity grew by
@@ -920,7 +920,7 @@ int? _pace(String? v) => switch (v) {
 }
 
 (int, int)? _gcRounds(String? v) {
-  if (v == null) return (64, 95);
+  if (v == null) return (16, 95);
   if (v == 'off') return null;
   final m = RegExp(r'^(\d+):(\d+)$').firstMatch(v);
   final mb = int.tryParse(m?[1] ?? ''), pc = int.tryParse(m?[2] ?? '');
