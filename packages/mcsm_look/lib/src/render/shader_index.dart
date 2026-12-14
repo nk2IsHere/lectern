@@ -272,7 +272,19 @@ class ShaderIndex {
 /// The name of the pixel stage of the program [key]'s first pass as a slice
 /// files it, `<effect>/<crc>.q<quality>.s<static>.d<dynamic>.p0.frag`,
 /// which orders the main pass's draws as the exe's program order does.
-String programPixelName(ProgramKey key) => _pixelNames[key] ??= _pixelName(key);
+String programPixelName(ProgramKey key) =>
+    _pixelNamesOf[key] ?? _pixelNameOf(key);
+
+/// [programPixelName] by key object: draws keep their program keys from
+/// frame to frame, and the map by value hashes every field.
+String _pixelNameOf(ProgramKey key) {
+  // A bound on the key objects kept: new keys come with new draws.
+  if (_pixelNamesOf.length > 8192) _pixelNamesOf.clear();
+  // alloc: a program key object's first name
+  return _pixelNamesOf[key] = _pixelNames[key] ??= _pixelName(key);
+}
+
+final _pixelNamesOf = HashMap<ProgramKey, String>.identity();
 
 // alloc-cold: a name once per program key.
 String _pixelName(ProgramKey key) =>

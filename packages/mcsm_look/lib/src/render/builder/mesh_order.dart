@@ -183,8 +183,45 @@ List<MeshDraw> _mainOrder(
     keys[i] = k & ~(programMask << 22) | rankOf[p] << 22;
   }
   _programNames.clear();
-  return _sortedBy(list, keys);
+  return _mainSorted(list, keys);
 }
+
+/// [_sortedBy] of the main pass's draws: last call's order again while
+/// the draws and their keys are last call's.
+List<MeshDraw> _mainSorted(List<MeshDraw> list, Int64List keys) {
+  final n = list.length;
+  final had = _mainDraws;
+  var same = had.length == n;
+  for (var i = 0; same && i < n; i++) {
+    same = identical(had[i], list[i]) && _mainKeys[i] == keys[i];
+  }
+  if (same) {
+    final out = _sortedOut..clear();
+    for (var k = 0; k < n; k++) {
+      out.add(list[_mainOrderOf[k]]);
+    }
+    return out;
+  }
+  final out = _sortedBy(list, keys);
+  had.clear();
+  if (_mainKeys.length < n) {
+    // alloc: the main pass's draws past the kept tables' length
+    _mainKeys = Int64List(n * 2);
+    // alloc: as above
+    _mainOrderOf = Int32List(n * 2);
+  }
+  for (var i = 0; i < n; i++) {
+    had.add(list[i]);
+    _mainKeys[i] = keys[i];
+    _mainOrderOf[i] = _order[i];
+  }
+  return out;
+}
+
+/// The main pass's last sorted draws, their keys and their order.
+final _mainDraws = KeptList<MeshDraw>();
+var _mainKeys = Int64List(0);
+var _mainOrderOf = Int32List(0);
 
 /// [_mainOrder]'s tables, kept between calls.
 final _programs = KeptMap<String, int>();
