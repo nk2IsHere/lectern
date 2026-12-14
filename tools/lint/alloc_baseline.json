@@ -3,16 +3,16 @@
   "packages": {
     "packages/mcsm_chore": {
       "new": 216,
-      "literal": 204,
-      "string": 96,
-      "closure": 88,
+      "literal": 202,
+      "string": 95,
+      "closure": 87,
       "box": 83,
-      "iterate": 108,
+      "iterate": 105,
       "async": 3,
       "sdk": 22
     },
     "packages/mcsm_flow": {
-      "new": 157,
+      "new": 156,
       "literal": 79,
       "string": 29,
       "closure": 37,
@@ -33,12 +33,12 @@
       "sdk": 77
     },
     "packages/mcsm_look": {
-      "new": 923,
-      "literal": 822,
-      "string": 186,
-      "closure": 208,
+      "new": 907,
+      "literal": 803,
+      "string": 177,
+      "closure": 200,
       "box": 137,
-      "iterate": 164,
+      "iterate": 163,
       "sdk": 32
     },
     "packages/mcsm_particles": {
