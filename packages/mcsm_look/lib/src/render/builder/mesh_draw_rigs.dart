@@ -94,7 +94,7 @@ final class _RigFinder {
     final f = _f!;
     final kept = _keptRigs[f.memory] ??= {};
     final had = kept[rig.name];
-    if (had != null && had.holds(rig, this)) {
+    if (had != null && had.holds(rig, this, f.source.agents)) {
       // The same rig: its lights may have turned since.
       final r = had.rig;
       r.key?.reread();
@@ -105,7 +105,7 @@ final class _RigFinder {
     final found = List<SceneAgent?>.filled(3, null);
     final made = _make(f, rig, found);
     if (made != null && made.stamp != null) {
-      kept[rig.name] = _KeptRig(rig, made, found);
+      kept[rig.name] = _KeptRig(rig, made, found).._list = f.source.agents;
     } else {
       kept.remove(rig.name);
     }
@@ -171,17 +171,23 @@ final class _KeptRig {
   final List<SceneAgent?> lights;
   final List<Object?> stamp;
 
+  /// The agent list that [lights] were last found in.
+  Object? _list;
+
   /// Whether [now] and the light agents its keys name are the agents this
-  /// was made from, their keys unchanged.
-  bool holds(SceneAgent now, _RigFinder finder) {
+  /// was made from, their keys unchanged. The lights are found again only
+  /// in another agent list [list]: the rig's keys hold, and with them the
+  /// names of its lights.
+  bool holds(SceneAgent now, _RigFinder finder, Object list) {
     if (!identical(now, agent) ||
         now.keysVersion == null ||
         !identical(now.keysSet, stamp[0]) ||
         now.keysVersion != stamp[1]) {
       return false;
     }
+    final found = identical(list, _list);
     for (var i = 0; i < 3; i++) {
-      final a = finder.find(now.keys(_lightSlots[i]));
+      final a = found ? lights[i] : finder.find(now.keys(_lightSlots[i]));
       if (!identical(a, lights[i])) return false;
       if (a != null &&
           (a.keysVersion == null ||
@@ -190,6 +196,7 @@ final class _KeptRig {
         return false;
       }
     }
+    _list = list;
     return true;
   }
 }
