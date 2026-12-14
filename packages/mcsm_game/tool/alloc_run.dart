@@ -3,24 +3,19 @@
 /// allocates, as one JSON line. Run the product AOT build of this file
 /// that `alloc_check.dart` makes: a JIT allocates other bytes.
 ///
-/// The sim ticks the game and sends its snapshot and draw answer to the UI.
-/// The UI forwards them to the build isolate and applies them to its
-/// replica. The build isolate applies them to its replica, builds the frame's
-/// plan and sends it through the plan codec. The UI reads the plan. The
-/// three parts run one after another on one isolate, and each send copies
-/// its message as a send between isolates does.
+/// The sim ticks and sends its snapshot and draw answer. The UI forwards
+/// them and applies them to its replica. The build isolate applies them to
+/// its replica, builds the plan and sends it through the plan codec, which
+/// the UI reads. The parts run one after another on one isolate, each send
+/// copying its message as a send between isolates does.
 /// ```
 /// alloc_run --route=<route.jsonl> --slice=<dir> --from=<t> --until=<t>
 ///     [--warm=<s>] [--window=<w>x<h>] [--snapshot=<file>] [--parts]
-///     [--write-snapshot=<file>]
-///     [--plain [--clock=<file>] [--hold=<s>]]
+///     [--write-snapshot=<file>] [--plain [--clock=<file>] [--hold=<s>]]
 /// ```
-/// `--parts` also counts each isolate's steps: the sim's tick and send, the
-/// UI's forward, apply and read and the build isolate's apply, make and
-/// write.
-/// `--plain` runs the window without the counts, for a site profile under
-/// the VM service: `--clock` writes each frame's game time for the
-/// profiler's window and `--hold` waits that many seconds before the exit.
+/// `--parts` also counts each isolate's steps. `--plain` runs the window
+/// without the counts for a site profile, `--clock` writing each frame's
+/// game time and `--hold` waiting that many seconds before the exit.
 library;
 
 import 'dart:async';
