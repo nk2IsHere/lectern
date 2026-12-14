@@ -99,27 +99,44 @@ class ScriptManager {
     ud.payload = t;
     _append(t);
     _byCo[co] = t;
-    final values = _resume(t, args, from: from ?? current?.co ?? vm.mainThread);
-    results?.addAll(values);
+    _resume(t, args, from ?? current?.co ?? vm.mainThread, results);
     return t;
   }
 
-  List<Object?> _resume(ScriptThread t, List<Object?> args, {LuaThread? from}) {
+  /// Resumes [t] with [args] as `LuaThread.resume` does, the values it
+  /// returned or yielded added to [results] and taken off its stack.
+  void _resume(
+    ScriptThread t,
+    List<Object?> args,
+    LuaThread from, [
+    List<Object?>? results,
+  ]) {
     final saved = current;
     current = t;
-    final LuaResume r;
+    final co = t.co;
+    final int status;
     try {
-      r = t.co.resume(args, from: from ?? vm.mainThread);
+      co.checkStack(args.length);
+      for (var i = 0; i < args.length; i++) {
+        co.stack[co.top++] = args[i];
+      }
+      status = co.resumeRaw(from, args.length);
     } finally {
       current = saved;
     }
-    if (!r.ok) {
-      _log('ScriptError: ${_text(r.error)}');
+    if (status != luaOk && status != luaYield) {
+      _log('ScriptError: ${_text(co.stack[--co.top])}');
       _finish(t);
-      return const [];
+      return;
     }
-    if (!r.yielded) _finish(t);
-    return r.values;
+    final n = co.top - (co.ci.func + 1);
+    if (results != null) {
+      for (var i = co.top - n; i < co.top; i++) {
+        results.add(co.stack[i]);
+      }
+    }
+    co.top -= n;
+    if (status != luaYield) _finish(t);
   }
 
   void _finish(ScriptThread t) {
@@ -191,7 +208,7 @@ class ScriptManager {
       }
     }
     if (t.flags & ScriptThread.blocking == 0) {
-      _resume(t, const [], from: vm.mainThread);
+      _resume(t, const [], vm.mainThread);
     }
   }
 
@@ -251,7 +268,7 @@ class ScriptManager {
     t.flags &= ~flag;
     t.detach = null;
     if (t.flags & ScriptThread.blocking == 0) {
-      _resume(t, const [], from: current?.co ?? vm.mainThread);
+      _resume(t, const [], current?.co ?? vm.mainThread);
     }
   }
 
@@ -270,7 +287,7 @@ class ScriptManager {
     if (--t.sleepCount > 0) return;
     t.flags &= ~ScriptThread.sleeping;
     if (!t.finished && t.flags & ScriptThread.blocking == 0) {
-      _resume(t, const [], from: current?.co ?? vm.mainThread);
+      _resume(t, const [], current?.co ?? vm.mainThread);
     }
   }
 
