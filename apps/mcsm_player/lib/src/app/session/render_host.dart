@@ -31,6 +31,7 @@ part 'render_host_output.dart';
 part 'render_host_predict.dart';
 part 'render_host_warm.dart';
 part 'render_host_pictures.dart';
+part 'gpu_parts.dart';
 
 /// The renderer in the player, for either season: each applied frame, the
 /// frame plan its [PlanMaker] builds from the replica (FramePlanMaker's
@@ -590,7 +591,7 @@ class RenderHost {
       t('count.render.records', 1);
       t('render.record', runner.lastRecordMs);
       t('render.gpu', runner.lastGpuMs);
-      t('render.gpuOwn', runner.lastGpuOwnMs);
+      _reportGpu(runner, t);
       // Its first-use work: asset loads and pipeline creation.
       t('render.recordLoad', runner.lastLoadMs);
       t('render.pipelines', runner.lastPipelineMs);
@@ -974,13 +975,6 @@ class RenderHost {
     );
     return fresh;
   }
-
-  // A shot of a menu art's render with --shot-scale=frame takes the frame's
-  // pixels one to one. Linear sampling would blur them where the viewport
-  // starts between two pixels.
-  static final _drawQuality = SliceIndex.artRender
-      ? ui.FilterQuality.none
-      : ui.FilterQuality.low;
 
   void dispose() {
     _image?.dispose();
