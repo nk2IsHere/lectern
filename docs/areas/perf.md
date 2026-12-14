@@ -847,6 +847,27 @@ the sim. The sim's emitter updates fell from 5.2 to 3.7 % there, from 3.7 to 2.3
 at the cliffs, the whole audio bridge from 8.2 to 7.0 %, 5.6 to 4.1 % and 8.5 to 4.7 %. The particles' kinds lookup
 fell from 0.9 to 0.2 % of the build isolate at the damaged town.
 
+### The UI thread's record on the RTX (0.4.11)
+
+The owner's play of 0.4.10 on the RTX 4060 Ti under Windows at 3840 × 2071 (`$MCSM_DATA/evidence/owner-dumps-1213b`,
+their `--profile` runs in `$MCSM_DATA/evidence/cpu0411/rtx`) left Ep201's Beacon Town free walk (430–510 s) held by the
+UI thread: the record took 10.8 ms of a plan of about 2,600 draws, the M2 Pro's about 4 ms, while the sim (6 ms) and
+the build (8 ms) were within 1.3 times the Mac's. GC was 0.4 % of the UI thread. The UI thread ran at 1.34
+instructions a cycle with 21 L1 misses per 1,000 instructions (`perf stat` on the workstation's RTX under Linux, the
+same scene, `worst/runs/c411m-bt`). Perf samples with the engine's unstripped library and the split Dart symbols
+ranked it: the engine's frame table, copied and sorted for each of about 85 passes (about 8 %); draws recorded anew in
+every frame because Beacon Town's per-caster plan buffers (`casterStart<n>`, `casterArgs<n>`) took all 512 places of
+the table (about 250 unsteady binds a frame); the pulled prepare (17 %), with a bucket key record hashed for each draw
+and a walk to each draw's blend list; a scan of size names with string compares (about 6 %); and kept maps cleared at
+their largest size for each of about 600 dispatches (about 4 %). prismarine 125da97 and engine patch 0051 fix these:
+the passes of a run share one frame table of 4,096 places by version, and the Dart walks keep their answers. On the
+workstation's RTX under Linux (back-to-back pairs, `worst/runs/abb*`) the free walk's frame gap went from 12.3 to 8.8
+ms at the median and 16.2 to 14.7 ms at the 90th percentile, the record from 9.2 to 6.3 ms, the UI's untimed work from
+8.8 to 6.0 ms and the build from 12.4 to 7.5 ms. On the M2 Pro the draws recorded anew went from about 150 to 28 a
+frame, and D1 stayed identical. The replays' slowest builds were two plans in one UI frame (`render.buildCpu`, the
+build isolate's own CPU time, 15.4 ms in 15.5). After the round the UI thread's record is still its largest part: the
+NVIDIA driver 14 %, the engine's replay of kept draws and its texel views 7 %, the pulled prepare's copies 8 %.
+
 ### S1 in real time
 
 Ep101's route to 240 s (2026-11-13, M2 Pro at 120 Hz): frame gap p50 8.35 ms, p95 11.0 ms, 52 gaps over 20 ms in 7,200
@@ -1552,28 +1573,18 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
-- Ep102's Redstonia intro (`adv_ellieCourtyard`) on the owner's RTX 4060 Ti under Windows at 3840 × 2071 and 120 Hz
-  (0.4.8, `$MCSM_DATA/evidence/owner-dumps-1213/dump-8`). The route's steps show two causes. The first was the pacer's
-  interval: a single frame off the display's grid made it 2.08, 2.27 or 6.23 ms for a window of 120 frames, which gave
-  steps off the grid and a divisor that fell from 4 to 1 on the way back. The intro then stepped 8.3, 16.7, 25 and 33
-  ms in a row. prismarine's `VsyncInterval` no longer takes such an interval. On the M2 Pro at 120 Hz, in live runs of
-  the Nether transition at 236–300 s, the steps off the display's grid went from 187 of 3,650 to 0 of 3,640 and the
-  divisor no longer jumped between 2 and 4 (`$MCSM_DATA/evidence/redprof`, `live*`). The second cause is the frame's
-  own cost on that machine, which the Mac does not show: the owner's steps before the courtyard were at every fourth
-  display frame with two in five late (over 33 ms) and in the intro at every second frame with two in five late. The
-  courtyard on the M2 Pro at 1920 × 1080 (route `anim102/probe`, 246–330 s, load 4 to 8) holds 120 frames a second:
-  the UI's record p50 2.2 ms and p90 4.5 ms (main pass 0.9 ms, occlusion 0.4, shadow maps 0.4), untimed p90 7 ms, the
-  build 4 to 5 ms, the sim's tick 3.6 ms and the GPU's own time p50 7.5 ms and p90 12 ms, with 600 to 935 draws. About
-  65 draws of the main pass are new every frame, 0.4 ms of the record. Their source is not traced. S1's particles make
-  one new draw per emitter and frame (below). The Nether transition is held by the Mac's GPU: 15 ms p50 at 1080p with
-  245 draws and CPU stages under 2 ms. Next: the frame graph's groups and `--profile` of 0.4.9 on the owner's machine
-  over the intro and the Nether transition. They separate the GPU at 4K, the UI's record under Vulkan and the idle
-  collections in "unaccounted". The run folder's `trace.jsonl` of that session gives the wall clock of each tick,
-  which the dump does not hold. The Windows embedder starts frames on a timer grid of DWM's refresh interval counted
-  from the engine's start (`FlutterWindowsEngine::OnVsync`), not at the display's vblank. A change of that interval,
-  as DWM may report on a display with variable refresh, moves the grid. Not checked: the pacer's fix under Windows and
-  on a display with variable refresh, the Windows frame time stamps that make a gap of 2.08 ms, the GPU's own time per
-  pass at 4K on any machine.
+- Ep102's Redstonia courtyard (`adv_ellieCourtyard`) on the owner's RTX 4060 Ti under Windows at 3840 × 2071 and
+  120 Hz. Its CPU stages are light there (the owner's `--profile` of 0.4.10, `$MCSM_DATA/evidence/cpu0411/rtx`: record 2
+  to 3 ms, build 4 to 5 ms, sim 3 to 4 ms) and its GPU's own time is 12 to 13 ms at the median and 15 to 19 ms at the
+  90th percentile, about 56 pictures a second unpaced. A replay looks faster than play because it leaves pacing off and
+  steps a recorded frame each display frame. The pacer of 0.4.10 held 30 there for 14 minutes; 0.4.11's holds 40 and
+  tries 60 (frame pacing above). Not checked: the courtyard under Windows with 0.4.11, the GPU's own time per pass at
+  4K, and whether the late steps at every rate come from the raster thread lagging behind long GPU frames (trace with
+  `MCSM_FRAME_LOG`).
+- Beacon Town's free walk under Windows with 0.4.11 and engine prismarine16 (the record section above was measured on
+  the workstation's RTX under Linux). Not checked: Windows, the record after prismarine16 on the owner's machine, the
+  Mac under load with prismarine16, S1's Town Fair and Ep101 montage with shared frame tables, and engines without
+  0051 (the runner keeps 512 places there; checked only by the fallback's code path).
 - The present mode on Windows for the courtyard's shake. The owner's live run of 0.4.9 in MAILBOX mode
   (`$MCSM_DATA/evidence/owner-dumps-1213/dump-10`, the camera shaking over the whole segment) took 634 steps of 8.3 ms,
   609 of 16.7 ms and 95 of 25 ms in 18.4 s. Engine patch 0050 of prismarine15 presents in FIFO mode
