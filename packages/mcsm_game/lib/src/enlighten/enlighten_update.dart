@@ -174,6 +174,10 @@ class EnlightenUpdate {
   /// Opens a solver for each newly open scene the slice has Enlighten data
   /// for, as the exe loads `<scene>.enl` with the scene; drops closed ones.
   void _sync() {
+    // The scene manager holds every scene of the slice from its start: once
+    // each has a solver or none, nothing opens or closes until a snapshot's
+    // read or the end.
+    if (_synced) return;
     for (final sc in _live.keys) {
       if (!session.scenes.scenes.contains(sc)) _gone.add(sc);
     }
@@ -203,7 +207,10 @@ class EnlightenUpdate {
         if (restored != null) l.probes.addAll(restored.$5);
       }
     }
+    _synced = true;
   }
+
+  bool _synced = false;
 
   /// The scene's probe file SH set for the light quality level, from the
   /// manifest's `probeMesh` (null: none sliced).
@@ -435,6 +442,7 @@ class EnlightenUpdate {
     disabled = r.boolean();
     textureFlag = r.boolean();
     lightmapsFlag = r.boolean();
+    _synced = false;
     _pending.clear();
     for (var n = r.int_(); n > 0; n--) {
       final name = r.str();
@@ -467,6 +475,7 @@ class EnlightenUpdate {
       l.dispose();
     }
     _live.clear();
+    _synced = false;
     for (final (_, _, _, _, probes) in _pending.values) {
       for (final p in probes.values) {
         p.dispose();

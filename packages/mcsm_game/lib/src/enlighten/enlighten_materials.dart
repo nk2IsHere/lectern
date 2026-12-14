@@ -170,27 +170,28 @@ class EnlightenMaterials {
         _colour(m, v, 0, ac, ai);
         _colour(m, v, 3, ec, ei);
         v[6] = f32(_num(_value(props, m.keys[4]), 0));
-        bool moved(int from, int to) {
-          for (var i = from; i < to; i++) {
-            if (v[i] != m.last[i]) return true;
-          }
-          return false;
-        }
-
         final first = !ag.drawn;
-        if (first || moved(0, 3)) {
+        if (first || _moved(v, m.last, 0, 3)) {
           _add(0, ag.instance, m.id, v[0], v[1], v[2], 1);
         }
-        if (first || moved(3, 6)) {
+        if (first || _moved(v, m.last, 3, 6)) {
           _add(1, ag.instance, m.id, v[3], v[4], v[5], 1);
         }
-        if (first || moved(6, 7)) {
+        if (first || _moved(v, m.last, 6, 7)) {
           _add(2, ag.instance, m.id, v[6], 0, 0, 0);
         }
         m.last.setAll(0, v);
       }
       ag.drawn = true;
     }
+  }
+
+  /// Whether [v] and [last] differ in `[from, to)`.
+  static bool _moved(Float32List v, Float32List last, int from, int to) {
+    for (var i = from; i < to; i++) {
+      if (v[i] != last[i]) return true;
+    }
+    return false;
   }
 
   static Object? _value(PropSet props, _Key k) =>
