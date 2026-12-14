@@ -284,17 +284,24 @@ class FrameExtractor {
     final ui = s != null && scene == s.name
         ? s.ui
         : lowerName(scene).startsWith('ui_');
-    final entries = [
-      ..._candidates(s, scene),
-      // Runtime agents with a "Text String" (cloned menu labels).
-      if (s != null && s.active)
-        for (final a in s.agents)
-          if (a.alive &&
-              _slice.isRuntimeKey(a.data.key) &&
-              game.propsOf(a).get(_textString) != null)
-            a.data,
-    ];
-    for (final e in entries) {
+    // The candidates, then the runtime agents with a "Text String" (cloned
+    // menu labels), all picked before any is read, in kept scratch.
+    final entries = _entriesScratch
+      ..clear()
+      ..addAll(_candidates(s, scene));
+    if (s != null && s.active) {
+      final agents = s.agents;
+      for (var i = 0; i < agents.length; i++) {
+        final a = agents[i];
+        if (a.alive &&
+            _slice.isRuntimeKey(a.data.key) &&
+            game.propsOf(a).get(_textString) != null) {
+          entries.add(a.data);
+        }
+      }
+    }
+    for (var k = 0; k < entries.length; k++) {
+      final e = entries[k];
       final a = e.scene == null
           ? game.scenes.findAgentByKey(e.key)
           : game.scenes.agentOf(e);
@@ -307,6 +314,23 @@ class FrameExtractor {
       final text = game.textOf(a);
       final i = a.data.index;
       if (_texts[i] != text) out[i] = _texts[i] = text;
+    }
+  }
+
+  final _drawnScratch = KeptList<GameScene>();
+  final _entriesScratch = KeptList<SliceAgent>();
+  final _textsScratch = KeptMap<int, String>();
+  final _linesScratch = KeptMap<int, double>();
+
+  /// The playback progress of [s]'s texts linked to a subtitle line into
+  /// [out].
+  static void _linesOf(GameScene? s, Map<int, double> out) {
+    if (s == null) return;
+    final agents = s.agents;
+    for (var i = 0; i < agents.length; i++) {
+      final a = agents[i];
+      if (a.textLine == null || !a.alive) continue;
+      out[a.data.index] = textLineProgress(a)!;
     }
   }
 
@@ -545,37 +569,40 @@ class FrameExtractor {
     final shown = shownName == null ? null : game.scenes.scene(shownName);
     final shownCamera = _view(shown?.camera);
     final cameras = <String, CameraView?>{};
-    final drawn = <GameScene>[];
+    final drawn = _drawnScratch..clear();
     final shownKey = (shownName == null ? null : lowerName(shownName));
-    for (final s in game.scenes.active) {
+    final active = game.scenes.active;
+    for (var i = 0; i < active.length; i++) {
+      final s = active[i];
       final key = s.nameLower;
       if (s.hidden || key == shownKey || !req.hosts.contains(key)) continue;
       final cam = s.camera;
       cameras[key] = _view(cam);
       if (cam != null) drawn.add(s);
     }
-    final texts = <int, String>{};
+    // The changed texts and the lines' progress gathered in kept maps and
+    // sent as maps of their own only when there are some.
+    final texts = _textsScratch..clear();
     if (req.texts) {
-      for (final s in drawn) {
+      for (var i = 0; i < drawn.length; i++) {
+        final s = drawn[i];
         _textsOf(_byName(s), s.name, texts);
       }
       if (shownName case final sh?) _textsOf(shown, sh, texts);
     }
     // Texts linked to a subtitle line pace their playback by its time.
-    final textLines = <int, double>{};
-    for (final s in [for (final d in drawn) _byName(d), shown]) {
-      for (final a in s?.agents ?? const <GameAgent>[]) {
-        if (a.textLine == null || !a.alive) continue;
-        textLines[a.data.index] = textLineProgress(a)!;
-      }
+    final textLines = _linesScratch..clear();
+    for (var i = 0; i < drawn.length; i++) {
+      _linesOf(_byName(drawn[i]), textLines);
     }
+    _linesOf(shown, textLines);
     final (dusters, dusterPoints) = _enlighten.dusters(game, shown);
     return DrawFrame(
       shownCamera: shownCamera,
       shownHidden: shown?.hidden ?? false,
       cameras: cameras,
-      texts: texts,
-      textLines: textLines,
+      texts: texts.isEmpty ? const {} : Map.of(texts),
+      textLines: textLines.isEmpty ? const {} : Map.of(textLines),
       cursor: game.controls.cursor,
       cursorHidden: game.controls.cursorHidden,
       cursorLook: game.controls.cursorLook,
