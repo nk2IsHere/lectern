@@ -148,11 +148,10 @@ extension _TtRenderTextures on LookPasses {
   ) {
     for (final a in source.agents) {
       if (a.meshes.isEmpty) continue;
-      _renderTexturesOn(
-        a,
-        frame.agent(a.name),
-        frame,
-      ).forEach(_listRenderTexture);
+      final on = _renderTexturesOn(a, frame.agent(a.name), frame);
+      for (var i = 0; i < on.length; i++) {
+        _listRenderTexture(on[i]);
+      }
     }
     if (_rttWanted.isEmpty) return const [];
     final out = <PassPlan>[];
@@ -184,12 +183,12 @@ extension _TtRenderTextures on LookPasses {
             ? t.lastCameraLower
             : t.cameraLower;
         if (!shown) continue;
-        double read(String key, double d) =>
-            switch (from == null ? null : frame.valueOf(from, key)) {
-              final num n => n.toDouble(),
-              _ => d,
-            };
-        final aspect = read('Aspect Ratio', 0);
+        final aspect = switch (from == null
+            ? null
+            : frame.valueOf(from, 'Aspect Ratio')) {
+          final num n => n.toDouble(),
+          _ => 0.0,
+        };
         final w = keys.size.clamp(16, 2048);
         final h = math
             .max(w / (aspect > 0 ? aspect : _windowAspect), 1.0)

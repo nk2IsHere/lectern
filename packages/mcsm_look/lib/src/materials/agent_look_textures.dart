@@ -182,32 +182,35 @@ extension AgentLookTextures on AgentLook {
   TextureInstanceKeys textureInstance(String? texture) {
     if (texture == null) return TextureInstanceKeys.none;
     final stem = _stem(texture);
-    return _instance.putIfAbsent(stem, () {
-      final mode = switch (_v(agent, _k(stem, ' - Alpha Mode'))) {
-        {'mVal': final num m} => m.toInt(),
-        final num m => m.toInt(),
-        _ => -1,
-      };
-      final spec = _rgb(_v(agent, _k(stem, ' - Light Color Specular')));
-      return TextureInstanceKeys(
-        alphaMode: mode,
-        alpha: keyNum(_v(agent, _k(stem, ' - Alpha')), 1),
-        alphaRef: keyNum(_v(agent, _k(stem, ' - Alpha Ref')), -1),
-        glow: keyNum(_v(agent, _k(stem, ' - Glow Intensity')), -1),
-        lightIntensity: keyNum(_v(agent, _k(stem, ' - Light Intensity')), 1),
-        lightIntensityDiffuse: keyNum(
-          _v(agent, _k(stem, ' - Light Intensity Diffuse')),
-          1,
-        ),
-        lightIntensitySpecular: keyNum(
-          _v(agent, _k(stem, ' - Light Intensity Specular')),
-          1,
-        ),
-        specularR: spec?.x ?? 1,
-        specularG: spec?.y ?? 1,
-        specularB: spec?.z ?? 1,
-      );
-    });
+    return _instance[stem] ?? (_instance[stem] = _readInstance(stem));
+  }
+
+  // alloc-cold: a texture's keys read anew.
+  TextureInstanceKeys _readInstance(String stem) {
+    final mode = switch (_v(agent, _k(stem, ' - Alpha Mode'))) {
+      {'mVal': final num m} => m.toInt(),
+      final num m => m.toInt(),
+      _ => -1,
+    };
+    final spec = _rgb(_v(agent, _k(stem, ' - Light Color Specular')));
+    return TextureInstanceKeys(
+      alphaMode: mode,
+      alpha: keyNum(_v(agent, _k(stem, ' - Alpha')), 1),
+      alphaRef: keyNum(_v(agent, _k(stem, ' - Alpha Ref')), -1),
+      glow: keyNum(_v(agent, _k(stem, ' - Glow Intensity')), -1),
+      lightIntensity: keyNum(_v(agent, _k(stem, ' - Light Intensity')), 1),
+      lightIntensityDiffuse: keyNum(
+        _v(agent, _k(stem, ' - Light Intensity Diffuse')),
+        1,
+      ),
+      lightIntensitySpecular: keyNum(
+        _v(agent, _k(stem, ' - Light Intensity Specular')),
+        1,
+      ),
+      specularR: spec?.x ?? 1,
+      specularG: spec?.y ?? 1,
+      specularB: spec?.z ?? 1,
+    );
   }
 
   /// A texture instance's render-to-texture keys on this agent, or null
@@ -221,37 +224,42 @@ extension AgentLookTextures on AgentLook {
   TextureRenderKeys? textureRender(String? texture) {
     if (texture == null) return null;
     final stem = _stem(texture);
-    return _render.putIfAbsent(stem, () {
-      String? symbol(Object? v) => switch (keySymName(v)) {
-        final String n when n.isNotEmpty && n != '0000000000000000' => n,
-        _ => null,
-      };
-      final camera = symbol(_v(agent, _k(stem, ' - Render Camera')));
-      final scene = symbol(_v(agent, _k(stem, ' - Render Scene')));
-      final size = keyNum(_v(agent, _k(stem, ' - Render Size')), 512).toInt();
-      final clearColor = switch (_v(agent, _k(stem, ' - Render Clear Color'))) {
-        {
-          'r': final num r,
-          'g': final num g,
-          'b': final num b,
-          'a': final num a,
-        } =>
-          Vector4(r.toDouble(), g.toDouble(), b.toDouble(), a.toDouble()),
-        final v => keyColor(v, Vector4(0, 0, 0, 1)),
-      };
-      if (camera == null &&
-          scene == null &&
-          size == 512 &&
-          clearColor == Vector4(0, 0, 0, 1)) {
-        return null;
-      }
-      return TextureRenderKeys(
-        camera: camera,
-        scene: scene,
-        size: size,
-        clearColor: clearColor,
-      );
-    });
+    final had = _render[stem];
+    if (had != null || _render.containsKey(stem)) return had;
+    return _render[stem] = _readRender(stem);
+  }
+
+  // alloc-cold: a texture's keys read anew.
+  TextureRenderKeys? _readRender(String stem) {
+    String? symbol(Object? v) => switch (keySymName(v)) {
+      final String n when n.isNotEmpty && n != '0000000000000000' => n,
+      _ => null,
+    };
+    final camera = symbol(_v(agent, _k(stem, ' - Render Camera')));
+    final scene = symbol(_v(agent, _k(stem, ' - Render Scene')));
+    final size = keyNum(_v(agent, _k(stem, ' - Render Size')), 512).toInt();
+    final clearColor = switch (_v(agent, _k(stem, ' - Render Clear Color'))) {
+      {
+        'r': final num r,
+        'g': final num g,
+        'b': final num b,
+        'a': final num a,
+      } =>
+        Vector4(r.toDouble(), g.toDouble(), b.toDouble(), a.toDouble()),
+      final v => keyColor(v, Vector4(0, 0, 0, 1)),
+    };
+    if (camera == null &&
+        scene == null &&
+        size == 512 &&
+        clearColor == Vector4(0, 0, 0, 1)) {
+      return null;
+    }
+    return TextureRenderKeys(
+      camera: camera,
+      scene: scene,
+      size: size,
+      clearColor: clearColor,
+    );
   }
 
   /// An emissive (slot-11) texture instance's
@@ -275,21 +283,26 @@ extension AgentLookTextures on AgentLook {
   String? textureKey(String? texture) {
     if (texture == null) return null;
     final stem = _stem(texture);
-    return _swap.putIfAbsent(stem, () {
-      final v = _v(agent, _k(stem, ' - Texture'));
-      final file = switch (v) {
-        final String f => f,
-        {'file': final String f} => f,
-        _ => null,
-      };
-      if (file != null && file.isNotEmpty) {
-        final to = _stem(file);
-        return to.toLowerCase() == stem.toLowerCase() ? null : to;
-      }
-      final over = textureOverrides[stem.toLowerCase()];
-      if (over == null || over.isEmpty) return null;
-      return over.toLowerCase() == stem.toLowerCase() ? null : over;
-    });
+    final had = _swap[stem];
+    if (had != null || _swap.containsKey(stem)) return had;
+    return _swap[stem] = _readSwap(stem);
+  }
+
+  // alloc-cold: a texture's keys read anew.
+  String? _readSwap(String stem) {
+    final v = _v(agent, _k(stem, ' - Texture'));
+    final file = switch (v) {
+      final String f => f,
+      {'file': final String f} => f,
+      _ => null,
+    };
+    if (file != null && file.isNotEmpty) {
+      final to = _stem(file);
+      return to.toLowerCase() == stem.toLowerCase() ? null : to;
+    }
+    final over = textureOverrides[stem.toLowerCase()];
+    if (over == null || over.isEmpty) return null;
+    return over.toLowerCase() == stem.toLowerCase() ? null : over;
   }
 
   /// `Render Texture Overrides` (Map<String, String>, default empty in

@@ -19,206 +19,218 @@ extension _TtTextPlan on LookPasses {
     for (final a in source.agents) {
       final raw = a.text;
       if (raw == null || !a.visible) continue;
-      // The params and layouts while the agent's keys hold; null where the
-      // source can't tell (read every frame then).
-      final v = a.keysVersion;
-      var memo = _textMemos[a.name];
-      if (v == null ||
-          memo == null ||
-          memo.version != v ||
-          !identical(memo.keysSet, a.keysSet)) {
-        memo = v == null
-            ? null
-            : _textMemos[a.name] = _TextMemo(
-                v,
-                a.keysSet,
-                Text2Params.read(a.keys),
-              );
-      }
-      final p = memo?.params ?? Text2Params.read(a.keys);
-      final fontFile = p.fontFile;
-      // Lua strings are bytes: the dialog text is UTF-8.
-      final text = utf8.decode(latin1.encode(raw), allowMalformed: true);
-      final color = p.style.color;
-      final alphaMul = _num(a.keys('Text Alpha Multiply'), 1);
-      // The box draws on empty text when it has a minimum size, whatever the
-      // text alpha (text.md "Draw state").
-      final boxOnly =
-          p.background &&
-          text.isEmpty &&
-          (p.minWidth >= 1e-6 || p.minHeight >= 1e-6);
-      if (fontFile == null ||
-          !(boxOnly ||
-              (text.isNotEmpty &&
-                  (p.background || color.w * alphaMul >= 1e-6)))) {
-        continue;
-      }
-      final screen = p.orientation == 0;
-      if (p.orientation != 2 && !screen) continue;
-      final font = _fontOf(fontFile);
-      if (font == null) continue;
-      final model = _textModel(a, p, camera, screen);
-      if (model == null) continue;
-      final line = a.textLine;
-      final playback = textPlayback(
-        _num(a.keys('Text Percent To Display'), 1),
-        line,
-      );
-      (double, double)? imageSize(String name) {
-        final info = _textureInfo(_stemOf(name));
-        return switch (info) {
-          {'width': final num w, 'height': final num h} => (
-            w.toDouble(),
-            h.toDouble(),
-          ),
-          _ => null,
-        };
-      }
-
-      TextLayout layoutAt(int page) => memo == null
-          ? p.layout(text, font, page: page, imageSize: imageSize)
-          : memo.layout(
-              text,
-              page,
-              () => p.layout(text, font, page: page, imageSize: imageSize),
-            );
-      var layout = layoutAt(0);
-      final page = textPage(layout.pageQuads, playback, linked: line != null);
-      if (page != layout.page) layout = layoutAt(page);
-      final limit = textQuadLimit(
-        layout,
-        playback,
-        _num(a.keys('Text Playback Speed'), 5),
-      );
-      final layer = _num(a.keys('Text Render Layer'), 0);
-      // Back faces culled unless Double Sided (module_text2 default true).
-      final cull = screen || a.keys('Text Double Sided') != false
-          ? 'none'
-          : 'back';
-      // Each through our sprite program (sprite_draws.dart): S1's FrameInfo
-      // begins with the camera transform, our camera rows; the vertices
-      // are in the world already (an identity object), in the meshes'
-      // 72-byte layout; the colour scaled by the exposure, premultiplied.
-      DrawPlan draw(
-        String label,
-        Float32List vertices,
-        int count,
-        List<double> color,
-        TextureRef texture, {
-        bool shadow = false,
-        bool depthTest = true,
-        String cull = 'none',
-      }) => spriteDraw(
-        label: label,
-        geometry: InlineGeometry(
-          vertices.buffer.asUint8List(),
-          72,
-          meshVertexSprites,
-          count,
-        ),
-        camera: frameInfo,
-        object: spriteIdentityObject,
-        sprite: frameSpriteBlock(
-          color,
-          shadow: shadow,
-          premultiplied: true,
-          scale: exposure,
-        ),
-        texture: texture,
-        sampler: _textSampler,
-        state: DrawState(
-          cull: cull,
-          frontCounterClockwise: true,
-          depthTest: depthTest,
-          depthWrite: false,
-          blends: const [
-            Blend(
-              enabled: true,
-              color: ['one', 'invSrcAlpha', 'add'],
-              alpha: ['one', 'invSrcAlpha', 'add'],
-            ),
-          ],
-        ),
-        viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-      );
-      // The vertices made last frame while the layout, the quads shown and
-      // the model are the same.
-      final made = memo?.verticesFor(layout, limit, model);
-      // Last frame's draws while their vertices and every other input hold.
-      if (memo != null &&
-          memo.drawsHold(frameInfo, exposure, alphaMul, width, height)) {
-        out.addAll(memo.draws);
-        continue;
-      }
-      final drawn = memo?.startDraws(
-        frameInfo,
-        exposure,
-        alphaMul,
-        width,
-        height,
-      );
-      Float32List cached(Object? key, Float32List Function() make) =>
-          made == null ? make() : made[key] ??= make();
-      if (p.background) {
-        final box = textBackgroundBox(
-          layout,
-          minWidth: p.minWidth,
-          minHeight: p.minHeight,
-          extrudeX: p.extrudeX,
-          extrudeY: p.extrudeY,
-          hAlign: p.hAlign,
-          vAlign: p.vAlign,
-        );
-        final n = box.indices.length;
-        final v = cached(null, () {
-          final v = Float32List(n * 18);
-          for (var k = 0; k < n; k++) {
-            final i = box.indices[k];
-            _vertex(v, k, model, box.vertices[i * 2], box.vertices[i * 2 + 1]);
-            v.fillRange(k * 18 + 10, k * 18 + 14, 1);
-          }
-          return v;
-        });
-        final bg = p.backgroundColor;
-        _addText(out, drawn, (
-          layer + 0.45,
-          draw(
-            '${a.name} box',
-            v,
-            n,
-            [bg.x, bg.y, bg.z, bg.w],
-            LookPasses._white,
-            depthTest: false,
-          ),
-        ));
-      }
-      final groups = <(int, bool, String?), List<TextQuad>>{};
-      for (final q in layout.quads) {
-        if (q.index >= limit) continue;
-        (groups[(q.page, q.shadow, q.image?.toLowerCase())] ??= []).add(q);
-      }
-      for (final MapEntry(key: (pg, shadow, image), value: quads)
-          in groups.entries) {
-        // A font page's slice texture (`<font>_page<n>`) or an inline image.
-        final texture = FileTexture(
-          image == null ? '${_stemOf(fontFile)}_page$pg' : _stemOf(image),
-        );
-        _addText(out, drawn, (
-          layer + (shadow ? 0.5 : 0.6),
-          draw(
-            '${a.name} ${shadow ? 'shadows' : 'glyphs'} ${image ?? 'p$pg'}',
-            cached((pg, shadow, image), () => _quadVertices(quads, model)),
-            quads.length * 6,
-            [1, 1, 1, alphaMul],
-            texture,
-            shadow: shadow,
-            depthTest: !screen,
-            cull: cull,
-          ),
-        ));
-      }
+      _textAgentDraws(out, a, raw, camera, frameInfo, exposure);
     }
     return out;
+  }
+
+  /// Adds the draws of the text agent [a] with its text [raw] to [out].
+  void _textAgentDraws(
+    List<(double, DrawPlan)> out,
+    SceneAgent a,
+    String raw,
+    MirroredCamera camera,
+    Uint8List frameInfo,
+    double exposure,
+  ) {
+    // The params and layouts while the agent's keys hold; null where the
+    // source can't tell (read every frame then).
+    final v = a.keysVersion;
+    var memo = _textMemos[a.name];
+    if (v == null ||
+        memo == null ||
+        memo.version != v ||
+        !identical(memo.keysSet, a.keysSet)) {
+      memo = v == null
+          ? null
+          : _textMemos[a.name] = _TextMemo(
+              v,
+              a.keysSet,
+              Text2Params.read(a.keys),
+            );
+    }
+    final p = memo?.params ?? Text2Params.read(a.keys);
+    final fontFile = p.fontFile;
+    // Lua strings are bytes: the dialog text is UTF-8.
+    final text = utf8.decode(latin1.encode(raw), allowMalformed: true);
+    final color = p.style.color;
+    final alphaMul = _num(a.keys('Text Alpha Multiply'), 1);
+    // The box draws on empty text when it has a minimum size, whatever the
+    // text alpha (text.md "Draw state").
+    final boxOnly =
+        p.background &&
+        text.isEmpty &&
+        (p.minWidth >= 1e-6 || p.minHeight >= 1e-6);
+    if (fontFile == null ||
+        !(boxOnly ||
+            (text.isNotEmpty &&
+                (p.background || color.w * alphaMul >= 1e-6)))) {
+      return;
+    }
+    final screen = p.orientation == 0;
+    if (p.orientation != 2 && !screen) return;
+    final font = _fontOf(fontFile);
+    if (font == null) return;
+    final model = _textModel(a, p, camera, screen);
+    if (model == null) return;
+    final line = a.textLine;
+    final playback = textPlayback(
+      _num(a.keys('Text Percent To Display'), 1),
+      line,
+    );
+    (double, double)? imageSize(String name) {
+      final info = _textureInfo(_stemOf(name));
+      return switch (info) {
+        {'width': final num w, 'height': final num h} => (
+          w.toDouble(),
+          h.toDouble(),
+        ),
+        _ => null,
+      };
+    }
+
+    TextLayout layoutAt(int page) => memo == null
+        ? p.layout(text, font, page: page, imageSize: imageSize)
+        : memo.layout(
+            text,
+            page,
+            () => p.layout(text, font, page: page, imageSize: imageSize),
+          );
+    var layout = layoutAt(0);
+    final page = textPage(layout.pageQuads, playback, linked: line != null);
+    if (page != layout.page) layout = layoutAt(page);
+    final limit = textQuadLimit(
+      layout,
+      playback,
+      _num(a.keys('Text Playback Speed'), 5),
+    );
+    final layer = _num(a.keys('Text Render Layer'), 0);
+    // Back faces culled unless Double Sided (module_text2 default true).
+    final cull = screen || a.keys('Text Double Sided') != false
+        ? 'none'
+        : 'back';
+    // Each through our sprite program (sprite_draws.dart): S1's FrameInfo
+    // begins with the camera transform, our camera rows; the vertices
+    // are in the world already (an identity object), in the meshes'
+    // 72-byte layout; the colour scaled by the exposure, premultiplied.
+    DrawPlan draw(
+      String label,
+      Float32List vertices,
+      int count,
+      List<double> color,
+      TextureRef texture, {
+      bool shadow = false,
+      bool depthTest = true,
+      String cull = 'none',
+    }) => spriteDraw(
+      label: label,
+      geometry: InlineGeometry(
+        vertices.buffer.asUint8List(),
+        72,
+        meshVertexSprites,
+        count,
+      ),
+      camera: frameInfo,
+      object: spriteIdentityObject,
+      sprite: frameSpriteBlock(
+        color,
+        shadow: shadow,
+        premultiplied: true,
+        scale: exposure,
+      ),
+      texture: texture,
+      sampler: _textSampler,
+      state: DrawState(
+        cull: cull,
+        frontCounterClockwise: true,
+        depthTest: depthTest,
+        depthWrite: false,
+        blends: const [
+          Blend(
+            enabled: true,
+            color: ['one', 'invSrcAlpha', 'add'],
+            alpha: ['one', 'invSrcAlpha', 'add'],
+          ),
+        ],
+      ),
+      viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+    );
+    // The vertices made last frame while the layout, the quads shown and
+    // the model are the same.
+    final made = memo?.verticesFor(layout, limit, model);
+    // Last frame's draws while their vertices and every other input hold.
+    if (memo != null &&
+        memo.drawsHold(frameInfo, exposure, alphaMul, width, height)) {
+      out.addAll(memo.draws);
+      return;
+    }
+    final drawn = memo?.startDraws(
+      frameInfo,
+      exposure,
+      alphaMul,
+      width,
+      height,
+    );
+    Float32List cached(Object? key, Float32List Function() make) =>
+        made == null ? make() : made[key] ??= make();
+    if (p.background) {
+      final box = textBackgroundBox(
+        layout,
+        minWidth: p.minWidth,
+        minHeight: p.minHeight,
+        extrudeX: p.extrudeX,
+        extrudeY: p.extrudeY,
+        hAlign: p.hAlign,
+        vAlign: p.vAlign,
+      );
+      final n = box.indices.length;
+      final v = cached(null, () {
+        final v = Float32List(n * 18);
+        for (var k = 0; k < n; k++) {
+          final i = box.indices[k];
+          _vertex(v, k, model, box.vertices[i * 2], box.vertices[i * 2 + 1]);
+          v.fillRange(k * 18 + 10, k * 18 + 14, 1);
+        }
+        return v;
+      });
+      final bg = p.backgroundColor;
+      _addText(out, drawn, (
+        layer + 0.45,
+        draw(
+          '${a.name} box',
+          v,
+          n,
+          [bg.x, bg.y, bg.z, bg.w],
+          LookPasses._white,
+          depthTest: false,
+        ),
+      ));
+    }
+    final groups = <(int, bool, String?), List<TextQuad>>{};
+    for (final q in layout.quads) {
+      if (q.index >= limit) return;
+      (groups[(q.page, q.shadow, q.image?.toLowerCase())] ??= []).add(q);
+    }
+    for (final MapEntry(key: (pg, shadow, image), value: quads)
+        in groups.entries) {
+      // A font page's slice texture (`<font>_page<n>`) or an inline image.
+      final texture = FileTexture(
+        image == null ? '${_stemOf(fontFile)}_page$pg' : _stemOf(image),
+      );
+      _addText(out, drawn, (
+        layer + (shadow ? 0.5 : 0.6),
+        draw(
+          '${a.name} ${shadow ? 'shadows' : 'glyphs'} ${image ?? 'p$pg'}',
+          cached((pg, shadow, image), () => _quadVertices(quads, model)),
+          quads.length * 6,
+          [1, 1, 1, alphaMul],
+          texture,
+          shadow: shadow,
+          depthTest: !screen,
+          cull: cull,
+        ),
+      ));
+    }
   }
 
   static void _addText(

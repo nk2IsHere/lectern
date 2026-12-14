@@ -743,8 +743,15 @@ class SliceIndex {
   /// A `.prop`'s values by key Symbol (16 hex), its parents merged under its
   /// own keys; null when the slice doesn't have it. Values are the slice's
   /// JSON (a handle is `{$handle, file}`, a range `{min, max}`).
-  Map<String, Object?>? prop(String file) =>
-      _props.putIfAbsent(lowerName(file), () => _prop(file, {}));
+  Map<String, Object?>? prop(String file) {
+    final key = lowerName(file);
+    final p = _props[key];
+    if (p != null || _props.containsKey(key)) return p;
+    return _props[key] = _readProp(file);
+  }
+
+  // alloc-cold: a prop's first read.
+  Map<String, Object?>? _readProp(String file) => _prop(file, {});
 
   /// [agent]'s value for property [key]: the scene's own keys for it, then
   /// its props in order (each with its parents).
@@ -759,8 +766,9 @@ class SliceIndex {
     final sym = symbolOf(key);
     if (keys.containsKey(key)) return keys[key];
     if (keys.containsKey(sym)) return keys[sym];
-    for (final file in (a.json['props'] as List? ?? const []).cast<String>()) {
-      final p = prop(file);
+    final props = a.json['props'] as List? ?? const [];
+    for (var i = 0; i < props.length; i++) {
+      final p = prop(props[i] as String);
       if (p != null && p.containsKey(sym)) return p[sym];
     }
     return null;

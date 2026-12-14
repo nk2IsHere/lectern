@@ -81,15 +81,23 @@ class _SolveKey {
   final List<Vector3>? env;
   final AgentLook look;
 
-  bool same(_SolveKey o) {
-    if (lights != o.lights ||
-        radius != o.radius ||
-        center != o.center ||
-        !identical(look, o.look) ||
-        !identical(previousSlot0, o.previousSlot0)) {
+  /// Whether this key has the inputs given.
+  bool holds(
+    int lights,
+    Vector3 center,
+    double radius,
+    List<Vector3>? env,
+    AgentLook look,
+    TtLight? previousSlot0,
+  ) {
+    if (lights != this.lights ||
+        radius != this.radius ||
+        center != this.center ||
+        !identical(look, this.look) ||
+        !identical(previousSlot0, this.previousSlot0)) {
       return false;
     }
-    final a = env, b = o.env;
+    final a = env, b = this.env;
     if (a == null || b == null) return a == null && b == null;
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -238,11 +246,14 @@ class LookFrame {
   SceneLook scene;
   final _agents = <String, AgentLook>{};
 
-  AgentLook agent(String name) => _agents.putIfAbsent(name, () {
+  AgentLook agent(String name) => _agents[name] ?? _readAgent(name);
+
+  // alloc-cold: an agent's look read anew.
+  AgentLook _readAgent(String name) {
     if (versionOf case final v?) _versions[name] = v(name);
     reads?.begin(name);
-    return AgentLook.read(name, valueOf);
-  });
+    return _agents[name] = AgentLook.read(name, valueOf);
+  }
 
   bool _solveReady = false;
 
@@ -443,7 +454,7 @@ class LookFrame {
   final _lightIndex = Map<TtLight, int>.identity();
   int _sceneVersion2 = 0;
   int _solveFrame = 0;
-  static final _reach = Vector3.zero();
+  static final _reach = Vector3.zero(), _probeStep = Vector3.zero();
 
   // alloc-cold: once per set of groups, kept in [_groupKeyCache]
   /// A light's groups as numbers for the fingerprint: each Symbol's two
@@ -553,7 +564,11 @@ class LookFrame {
       final st = o._probe = _probeStates.putIfAbsent(o.agent, _ProbeState.new);
       final last = st.point;
       if (last == null ||
-          (lightEnvPoint - last).length2 > 0.001 ||
+          (_probeStep
+                    ..setFrom(lightEnvPoint)
+                    ..sub(last))
+                  .length2 >
+              0.001 ||
           st.sh == null) {
         final s = p.sample(lightEnvPoint, start: st.cell);
         st
@@ -580,18 +595,22 @@ class LookFrame {
         agentIntensity: a.lightEnvIntensity,
       );
     }
+    final version = lightingVersion(o);
+    if (_solveReady &&
+        o._cached != null &&
+        o._key!.holds(version, o.center, o.radius, env, a, o.previousSlot0)) {
+      o.reused = true;
+      return o._cached!;
+    }
+    // alloc: an object whose lighting inputs moved
     final key = _SolveKey(
-      lightingVersion(o),
+      version,
       o.center.clone(),
       o.radius,
       env,
       a,
       o.previousSlot0,
     );
-    if (_solveReady && o._cached != null && o._key!.same(key)) {
-      o.reused = true;
-      return o._cached!;
-    }
     final r = lightObject(
       lights: _byGroup[o.group] ??= [
         for (final l in lights)
