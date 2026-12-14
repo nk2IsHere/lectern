@@ -445,9 +445,11 @@ class DlgManager {
   void update() {
     _inUpdate = true;
     try {
-      for (final inst in [..._instances.values]) {
-        choicePass(inst);
+      var n = _copyInstances();
+      for (var i = 0; i < n; i++) {
+        choicePass(_copy[i]!);
       }
+      _copy.fillRange(0, n, null);
       int? last;
       while (true) {
         final id = last == null
@@ -459,17 +461,40 @@ class DlgManager {
         if (inst.paused || inst.finished) continue;
         if (stepInstance(inst, topFlags)) inst.finished = true;
       }
-      for (final inst in [..._instances.values]) {
+      n = _copyInstances();
+      for (var i = 0; i < n; i++) {
+        final inst = _copy[i]!;
         if (inst.finished) _remove(inst);
       }
+      _copy.fillRange(0, n, null);
     } finally {
       _inUpdate = false;
     }
+    if (_deferredStops.isEmpty) return;
     final stops = [..._deferredStops];
     _deferredStops.clear();
     for (final (id, fire) in stops) {
       stop(id, fire: fire);
     }
+  }
+
+  /// [update]'s copy of the instances in key order, kept between frames.
+  List<DlgInstance?> _copy = List<DlgInstance?>.filled(4, null);
+
+  /// Copies the instances into [_copy]. Returns their count.
+  int _copyInstances() {
+    var n = 0;
+    for (
+      var k = _instances.firstKey();
+      k != null;
+      k = _instances.firstKeyAfter(k)
+    ) {
+      if (n == _copy.length) {
+        _copy = List<DlgInstance?>.filled(n * 2, null)..setRange(0, n, _copy);
+      }
+      _copy[n++] = _instances[k];
+    }
+    return n;
   }
 
   /// S2's CancelChoices: [inst]'s registered choices go. The exe then runs

@@ -505,6 +505,7 @@ const snapDiffIgnore = [
   'RuleEngine._warn', 'SubtitleManager._dialogInstance',
   'SubtitleManager.call', 'InputMappers._log', 'InputMappers._files',
   'EventLogger.onStored', 'StyleSystem._guides', 'StyleSystem._walkCopy',
+  'DlgManager._copy',
   'LuaChunk.fromHost', 'LuaProto.constHash', 'GameSession.luaStates',
   'LuaContext.bootObjects', 'LuaObjects.containerMetaObjects',
   'LuaContext.generation',

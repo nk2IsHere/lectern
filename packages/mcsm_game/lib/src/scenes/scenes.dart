@@ -571,20 +571,31 @@ class SceneManager {
 
   /// The scene processor's frame step.
   void process(double dt) {
-    for (final s in active) {
+    final active = this.active;
+    for (var i = 0; i < active.length; i++) {
+      final s = active[i];
       s.time += dt * s.timeScale;
     }
     // Agents of the scenes an async remove took out last frame.
-    for (final s in _removing) {
-      if (!s.active) _destroyAgents(s);
+    if (_removing.isNotEmpty) {
+      for (final s in _removing) {
+        if (!s.active) _destroyAgents(s);
+      }
+      _removing.clear();
     }
-    _removing.clear();
-    // Deferred agent deletions (`Scene_FlushDeferredAgentDeletes`).
-    for (final s in [...active]) {
-      final queued = [...s.destroyQueue];
-      s.destroyQueue.clear();
-      for (final a in queued) {
-        _destroy(a, removeInfo: true);
+    // Deferred agent deletions (`Scene_FlushDeferredAgentDeletes`), walked
+    // over copies only when a scene has one.
+    var deletes = false;
+    for (var i = 0; i < active.length && !deletes; i++) {
+      deletes = active[i].destroyQueue.isNotEmpty;
+    }
+    if (deletes) {
+      for (final s in [...active]) {
+        final queued = [...s.destroyQueue];
+        s.destroyQueue.clear();
+        for (final a in queued) {
+          _destroy(a, removeInfo: true);
+        }
       }
     }
     final open = _open;
