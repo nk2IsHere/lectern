@@ -730,6 +730,30 @@ and skeletons (~0.9 GB of the slice).
 
 ### Allocation
 
+- S1's courtyard and Witherstorm windows of Ep102 against S2's Beacon Town walk and Fred Town, the release player on
+  the M2 Pro with `--verbose_gc`, main 2b45111f2 against branch `fix-s1alloc` (the cuts below), back to back in two
+  rounds at loads 5 to 12 (2026-12-14, `data/evidence/s1alloc/`), MB a frame and young collections. The courtyard
+  intro (route `ep102-court`, 2–21 s) went from 2.52 and 2.62 to 1.52 and 1.88 (83 and 75 to 58 and 55), the
+  Witherstorm escape (route `origperf-wither` from 745 s, 757–800 s) from 2.49 and 2.58 to 1.78 and 2.04 (146 and 135
+  to 83 and 79, idle scavenges 113 to 64). Beacon Town (route `ep201-owner`, 435–490 s) stays at 0.46 and 0.47 (97 and
+  100) and Fred Town (route of 2026-11-21, 1602–1620 s) at 0.87 and 0.76 (37 and 36). The same window of one build
+  varies by about a third from run to run with the scene's loads and the machine's load.
+- The courtyard's allocation by isolate in a profile build with the site sampler (`alloc_sites`, 4–20 s, samples of
+  1.38 of the run's 1.45 MB a frame, before the cuts): the build isolate 0.92, the UI 0.29 and the sim 0.17. The build
+  isolate's share is S1's look builder: each agent's draws 0.37 (temporaries, map walks, closure contexts and the
+  solve's keys), the particles 0.14 (new vertices, draws and resource maps of every emitter each frame), the shadows
+  0.09, the render textures, the text draws and the look values 0.05 each, the plan's send 0.05. The UI's share is the
+  plan reader and the runner for the draws that are new each frame (the particles' and the texts'), about half of it,
+  then the texture loads. Beacon Town's 0.39 MB a frame in the same build is spread evenly, 0.17 on the UI, 0.17 on
+  the sim and 0.15 on the build isolate, no site over 0.006.
+- The cuts: S1's skin once reads a rig's file into native memory once for all of its primitives that a frame first
+  draws (each primitive read and parsed the whole file into the Dart heap, about 0.7 MB a frame where characters first
+  show headless). The builder looks up an agent's look, a prop and a texture's keys without `putIfAbsent` closures,
+  makes the text draws' closures only for agents with text and walks the render textures' lists without a tear-off.
+  The mirrored world, the set and bound centres, the agents by name and a posed agent's caster corners are written
+  into kept storage, the solve compares an object's lighting inputs to its key without making a new one. Float32
+  rounding goes through kept scratch. A texture of an overlay is read into native memory for its upload. Plans stay
+  byte-identical (`route_plan --digests --codec --native` at 40 times of each S1 window).
 - Release players with `--verbose_gc` over five windows (2026-12-12, `data/evidence/alloc46/`), main against the
   cuts of 0.4.6, MB a frame on the M2 Pro and on the RTX 4060 Ti: Ep201's playtest route at 400–428 s 0.86 → 0.46 and
   1.00 → 0.75, the treehouse with D1's input at 20–60 s 1.12 → 0.98 and 1.19 → 1.03, Fred Town (Ep204, 1602–1620 s)
@@ -749,9 +773,9 @@ and skeletons (~0.9 GB of the slice).
   took 65 to 69 young collections, grew the old space by 137 MB and held up to 134 MB of external memory. Inflated by
   the archive library and compacted from its memory they took at most one collection and 14 MB of old space, the
   kept streams.
-- The site profile (`alloc_sites`) misses most of a window's allocation: in a debug run of the treehouse the samples
-  add up to about a fifth of what its own `--verbose_gc` log gives. It ranks sites; the release IL decides which are
-  real. The doubles that it reports in the chore engine, the anchors and the joint mixes are not boxed in release.
+- The site profile (`alloc_sites`) lost most samples with the profile engine's default sample buffer, which a read
+  after the window finds overwritten ("How to check it"). It ranks sites; the release IL decides which are real. The
+  doubles that it reports in the chore engine, the anchors and the joint mixes are not boxed in release.
 - The preload pool's one-shot workers are not sampled. They parse clips into the Dart heap, and `Isolate.exit` hands
   the clips over without a copy. Native memory cannot go that way.
 - The new generation stays at 64 MB. 256 MB halves the collections but lengthens each (p90 9.5 → 12.5 ms): total pause
@@ -1598,14 +1622,21 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 - Allocation by call site, weighted by bytes: the patched Dart VM's `--heap_sample_traces=<bytes>` (prismarine's
   `third_party/flutter_engine/README.md`, `dart/0001`) with `--no-inline-alloc` and
   `dart tools/profiler/profiler.dart alloc_sites <ws> <seconds> [out.json] [--clock=<file> --from=<t> --to=<t>] --once`,
-  then `alloc_flame <out.json>` for a flame graph (prismarine's `docs/areas/profiler.md`). Without `--once` the player
-  loses ~40 % of its samples. Headless: the profile out dir's `dartvm` (`ninja -C out/host_profile_arm64 dartvm`)
-  running a kernel of `route_plan.dart` with `--no-dds --enable-vm-service --profiler --profile_period=1000
-  --sample_buffer_duration=60 --no-inline-alloc --heap_sample_traces=65536` (the project's native libraries preloaded
-  with `DYLD_INSERT_LIBRARIES`, `--clock=<file>` for the window). The player: a profile build on the self-built profile
-  engine with `--extra-gen-snapshot-options=--no-inline-alloc`, the flags through `MCSM_DART_FLAGS`,
-  `--clock=<run>/frames.jsonl`. A profile build is not a release one (its boxed doubles in `Quat.rotate` do not come
-  back in a product AOT test of the same code): measure release effects with `--verbose_gc`.
+  then `alloc_flame <out.json>` for a flame graph (prismarine's `docs/areas/profiler.md`). The report gives each
+  isolate (`main`, `mcsm sim`, `mcsm plan build`) on its own. Headless: the profile out dir's `dartvm` (`ninja -C
+  out/host_profile_arm64 dartvm` after `flutter/tools/gn --runtime-mode=profile --mac-cpu=arm64 --no-lto
+  --prebuilt-dart-sdk --no-enable-unittests`) running a kernel of `route_plan.dart` (`dart compile kernel`) with
+  `--no-dds --enable-vm-service --profiler --profile_period=1000 --sample_buffer_duration=60 --no-inline-alloc
+  --heap_sample_traces=65536`. The project's native libraries come from a `dart build cli` bundle of the same tool and
+  are preloaded with `env DYLD_INSERT_LIBRARIES=…`, since macOS drops the variable on the way through `/usr/bin/timeout`.
+  The player: a profile build (`flutter build macos --profile` with the profile out dir as local engine and host and
+  `--extra-gen-snapshot-options=--no-inline-alloc`), the flags through `MCSM_DART_FLAGS`, among them
+  `--sample-buffer-duration=120` (the engine takes it only with dashes), `--clock=<run>/frames.jsonl` and a run that
+  goes on past the window. The default buffer keeps only the last seconds of samples: a read with `--once` then lost the
+  sim and the build isolate. A read every second kept a tenth of the bytes. With the longer buffer the samples of
+  Ep102's courtyard added up to 1.38 of the 1.45 MB a frame of the run's own `--verbose_gc` log. A profile build is not
+  a release one (its boxed doubles in `Quat.rotate` do not come back in a product AOT test of the same code): measure
+  release effects with `--verbose_gc`.
 - Boxing in AOT code: `gen_snapshot --deterministic --print-flow-graph-optimized --print-flow-graph-filter=<names,
   comma-separated> --snapshot_kind=app-aot-macho-dylib --macho=<out> --macho-object=<out.o> <app.dill>` (the release
   engine's `universal/gen_snapshot_arm64`; the kernel from the mirror's `.dart_tool/flutter_build/<hash>/app.dill`;
@@ -1722,13 +1753,16 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   Town Fair's pool went from 454 MB inflated to 21 MB. The player's peak footprint from the fair's load to 712 s
   of route ep101-A on the M2 Pro went from 2,876 and 2,921 MB to 1,897 and 1,905 MB in two rounds, with the same GPU
   memory after the load (`data/evidence/recook/`).
-- The frame's allocation after the cuts of 0.4.6 ([Allocation](#allocation)). S1's particles make one draw per
-  emitter and frame, 34 a frame at the fair and 6 at the treehouse, since their inline vertices and their count change.
-  The reader makes each draw's resource maps again and the runner its setup (`_DrawCache`, `_PulledDraw`,
-  `_StageInputs`). Resources that cross by id when the builder gives the same object, as states and blends do, would
-  keep both. The fair's water and lava draws are new every two to eight frames. The release attribution of each
-  isolate's share needs a profile engine with the site sampler; none is built now. Not checked: the cuts at quiet
-  loads, S2 episodes beyond Ep201 and Ep204 in real time, Windows, the corpus.
+- The frame's allocation after S1's builder cuts ([Allocation](#allocation)): S1's windows still allocate 1.5 to 2 MB
+  a frame against S2's 0.4 to 0.5. S1's particles make one draw per emitter and frame, since their inline vertices
+  and their count change: the builder copies the vertices twice (`_newVertices` and the port's send), the reader
+  makes each draw's resource maps again and the runner its setup (`_DrawCache`, `_PulledDraw`, `_StageInputs`). An
+  inline geometry whose bytes and vertex count come by frame role, through the native plan blocks as the role blocks
+  do, would keep each bucket's draw and remove all three. A posed agent's bounds (a map of records each frame), the
+  per-frame lists of `_scenePasses` and `_pass` and the look values' reads are the next of the builder's sites. The
+  sim's and the UI's shares in S2 are flat (no site over 0.006 MB a frame): the snapshot's forward copy to the build
+  isolate and the audio bridge's doubles are the largest. Not checked: the RTX, Windows, the corpus, S1 episodes other
+  than Ep102, S2 episodes other than Ep201 and Ep204.
 - S2's draws outside the pulled passes ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)). The local
   lights' shadow maps draw pulled. Left: the cinematic shadows (`cinShadow <n>`, 10 to 31 skinned draws of
   `depth/prez` a frame, about 0.1 ms of the M2 Pro's record), which need `depth/prez` with `PULLED`; the spec's census
