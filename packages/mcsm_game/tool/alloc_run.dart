@@ -3,23 +3,20 @@
 /// allocates, as one JSON line. Run the product AOT build of this file
 /// that `alloc_check.dart` makes: a JIT allocates other bytes.
 ///
-/// The sim ticks and sends its snapshot and draw answer. The UI forwards
-/// them and applies them to its replica. The build isolate applies them to
-/// its replica, builds the plan and sends it through the plan codec, which
-/// the UI reads. The parts run one after another on one isolate, each send
-/// copying its message as a send between isolates does.
+/// The sim ticks and sends its snapshot and draw answer, the UI applies
+/// them, the build isolate applies them and sends its plan through the plan
+/// codec, and the UI reads it. The parts run one after another on one
+/// isolate, each send copying its message.
 /// ```
 /// alloc_run --route=<route.jsonl> --slice=<dir> --from=<t> --until=<t>
 ///     [--warm=<s>] [--window=<w>x<h>] [--snapshot=<file>] [--parts]
-///     [--write-snapshot=<file>] [--plain [--clock=<file>] [--hold=<s>]]
-///     [--phases] [--loads]
+///     [--phases] [--loads] [--write-snapshot=<file>]
+///     [--plain [--clock=<file>] [--hold=<s>]]
 /// ```
-/// `--parts` also counts each isolate's steps. `--phases` counts the sim's
-/// tick by game phase, as `GameSession.onPhase` reports them. `--loads`
-/// writes each file that the sim parses inside the window to stderr, with
-/// the game time, the phase and the milliseconds it took. `--plain` runs the window
-/// without the counts for a site profile, `--clock` writing each frame's
-/// game time and `--hold` waiting that many seconds before the exit.
+/// `--parts` also counts each isolate's steps and `--phases` the sim's game
+/// phases. `--loads` writes each file that the sim parses in the window to
+/// stderr. `--plain` runs without the counts for a site profile, `--clock`
+/// writing each frame's game time, `--hold` waiting before the exit.
 library;
 
 import 'dart:async';
