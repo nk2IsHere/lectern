@@ -67,7 +67,7 @@ final class _AgentMemo {
 
   /// Its stage duplicate level when its draws were made.
   final int level;
-  final int q;
+  int q;
   final SceneLook? scene;
   final double exposure;
   final Vector4? plane;
@@ -80,6 +80,8 @@ final class _AgentMemo {
 typedef _KeptDraws = ({
   List<DrawPlan> out,
   List<(double, DrawPlan)> translucent,
+  // Each translucent draw's set, -1 for a set's depth before it.
+  List<int> translucentSubs,
   List<_GlowSet> glow,
   _ShadowAgent caster,
   List<_SetParams> params,

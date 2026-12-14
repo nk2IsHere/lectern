@@ -246,8 +246,6 @@ extension _TtAgentDraws on LookPasses {
     if (d != null &&
         memo!.inView == inView &&
         memo.level == level &&
-        // The view depth orders only the translucent draws.
-        (memo.q == q || d.translucent.isEmpty) &&
         identical(memo.scene, frame.scene) &&
         memo.exposure == exposure &&
         memo.plane == plane &&
@@ -297,6 +295,18 @@ extension _TtAgentDraws on LookPasses {
       }
       for (var i = 0; i < d.rtts.length; i++) {
         _wantRenderTexture(d.rtts[i]);
+      }
+      if (memo.q != q) {
+        // The view depth moved: the translucent draws' sort keys again, as
+        // orderOf makes them.
+        for (var i = 0; i < d.translucent.length; i++) {
+          final sub = d.translucentSubs[i];
+          final key =
+              look.renderLayer +
+              0.4 * (q * 1024 + math.min(sub < 0 ? 0 : sub, 1023)) / 4194304;
+          d.translucent[i] = (sub < 0 ? key - 2e-9 : key, d.translucent[i].$2);
+        }
+        memo.q = q;
       }
       out.addAll(d.out);
       translucent.addAll(d.translucent);
@@ -350,6 +360,8 @@ extension _TtAgentDraws on LookPasses {
         };
     caster.inView = inView;
     final setPlans = <DrawPlan>[];
+    // Each translucent draw's set, -1 for a set's depth before it.
+    final translucentSubs = <int>[];
     // The alpha sort key of set [sub]: Render Layer, then the agent's view
     // depth, then the set.
     double orderOf(int sub) =>
@@ -531,6 +543,7 @@ extension _TtAgentDraws on LookPasses {
         );
       } else if (inView) {
         translucent.add((orderOf(sub), plan.$1));
+        translucentSubs.add(sub);
         if (look.predrawsDepth(
           tt.flags,
           onAlphaPath: drawsOnAlphaPath(
@@ -543,6 +556,7 @@ extension _TtAgentDraws on LookPasses {
           // Ahead of every colour set of the agent (the exe's sort sub 0
           // against the colour sets' index + 2).
           translucent.add((orderOf(0) - 2e-9, _preDepth(plan.$1, prim)));
+          translucentSubs.add(-1);
         }
       }
       setPlans.add(plan.$1);
@@ -622,6 +636,7 @@ extension _TtAgentDraws on LookPasses {
           : (
               out: out.sublist(out0),
               translucent: translucent.sublist(tr0),
+              translucentSubs: translucentSubs,
               glow: glowSets.sublist(gl0),
               caster: caster,
               params: paramsOf,
