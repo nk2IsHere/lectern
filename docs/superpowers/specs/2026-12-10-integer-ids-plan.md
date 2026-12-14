@@ -28,9 +28,12 @@ the checks of the design's "Exactness and proof" and a timing pair against main.
 ## Builder
 
 6. **The replica by key.** `GameView`'s live agents by key, `MapAgentNodes` by agent key, `RuntimeFrameSource`'s agent
-   lookups and `agentRows` by entry index, the look's agent keys.
+   lookups and `agentRows` by entry index, the look's agent keys. The frame source's and the builder's part goes on in
+   the [change-driven build](2026-12-14-change-driven-build-plan.md): agent numbers of the source and agent memos by
+   number.
 7. **The look builder's names.** `NameIds` in `prismarine_kept`; the mesh draws' and materials' Expandos as fields or
-   lists by id, the particle groups' keys, the audio bridge's parameter names, `symbolOf` out of the frame.
+   lists by id, the particle groups' keys, the audio bridge's parameter names, `symbolOf` out of the frame. The
+   change-driven build takes over the builder's lookups by agent.
 
 ## Runner
 

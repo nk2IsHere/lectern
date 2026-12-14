@@ -338,6 +338,19 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   emitter keeps its module entry, and its liveness, its agent's creation serial and its scene while the live agents'
   version and the slice's snapshot reads hold. A channel keeps the names of the event parameters that a module's floats
   set.
+- S2's frame source numbers its agents (`SceneAgent.id`, a let-go agent's number given again) and gives versions of an
+  agent's world and of its skinning rows (`placeVersion`, `poseVersion`) beside its keys' version
+  ([spec](../superpowers/specs/2026-12-14-change-driven-build-design.md)). An agent's key memo of the source is on the
+  agent object. An unattached agent whose local transform holds bit for bit keeps its world, position and rotation, and
+  an agent attached to another agent's root keeps its world while the parent's world is the same object and its own
+  local transform holds. The builder's agent memos find an agent's entry by its number (`AgentMemo`). The gather adds
+  an agent's draws as last gathered while its place and pose versions, its keys, rig, mesh list and texture swaps
+  hold, and finds each rig once a frame by the rig agent's number. The key light's scene box folds each agent's union
+  of its casting meshes' world boxes, kept by its keys, mesh list and place version. The skinned casters are runs of
+  one agent and mesh kept with the shadow draw list, each run's world box kept by its agent's place version and its
+  light-space rectangle while the key light's rotation holds. A rig member's posed volume is kept by its pose version.
+  The camera's view test answers an agent's box once for the run of its draws, and the main pass keeps last frame's
+  order of its opaque draws while the draws and their sort keys hold.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
   of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
   frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md). A new
