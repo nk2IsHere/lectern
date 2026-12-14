@@ -86,18 +86,30 @@ ShadowSceneBounds _build(BuildFrame f) {
   // alloc: once per frame memory
   final runs = (_runs[f.memory] ??= _CasterRuns())..update(f, draws, keyGroups);
   final picks = runs.picks, starts = runs.starts;
+  final rot = _sameRotation(rect.$1);
   for (var r = 0; r < runs.keys.length; r++) {
     final key = runs.keys[r];
-    final agent = draws[picks[starts[r]]].agent;
-    final reaches = reach[key] ??= _overlaps(
-      _worldBox(
-        boxes[agent.name] ??= {},
-        key.$2,
-        agent.world,
-        runs.boxes[r],
-      ).rect(rect.$1),
-      rect.$2,
-    );
+    var reaches = reach[key];
+    if (reaches == null) {
+      final agent = draws[picks[starts[r]]].agent;
+      // The run's world box while its agent's place holds.
+      final place = agent.placeVersion;
+      var box = runs.worldBoxes[r];
+      if (box == null ||
+          place < 0 ||
+          place != runs.places[r] ||
+          !identical(runs.owners[r], agent)) {
+        box = runs.worldBoxes[r] = _worldBox(
+          boxes[agent.name] ??= {},
+          key.$2,
+          agent.world,
+          runs.boxes[r],
+        );
+        runs.places[r] = place;
+        runs.owners[r] = agent;
+      }
+      reaches = reach[key] = _overlaps(box.rect(rot), rect.$2);
+    }
     if (!reaches) continue;
     final group = _groupOf(groups, key).draws;
     for (var i = starts[r]; i < starts[r + 1]; i++) {
@@ -249,6 +261,15 @@ final class _CasterRuns {
   // alloc: once per frame memory
   final picks = KeptList<int>();
 
+  /// Each run's kept world box, and the agent and its place version that
+  /// it holds for.
+  // alloc: once per frame memory
+  final worldBoxes = KeptList<_WorldBox?>();
+  // alloc: once per frame memory
+  final places = KeptList<int>();
+  // alloc: once per frame memory
+  final owners = KeptList<SceneAgent?>();
+
   /// Makes the runs of [draws] again unless they are those of the same
   /// list, agents, key light groups [keyGroups] and rows setting.
   void update(BuildFrame f, List<MeshDraw> draws, int keyGroups) {
@@ -267,6 +288,9 @@ final class _CasterRuns {
     boxes.clear();
     starts.clear();
     picks.clear();
+    worldBoxes.clear();
+    places.clear();
+    owners.clear();
     SceneAgent? lastAgent;
     String? lastStem;
     final order = _newestFirst(f, draws);
@@ -290,6 +314,9 @@ final class _CasterRuns {
         );
         boxes.add(box);
         starts.add(picks.length);
+        worldBoxes.add(null);
+        places.add(-1);
+        owners.add(null);
       }
       picks.add(order[oi]);
     }
@@ -298,6 +325,17 @@ final class _CasterRuns {
 }
 
 final _runs = Expando<_CasterRuns>('s2 caster runs');
+
+/// Last frame's rotation list again while [rot] holds its values, else
+/// [rot]'s copy: the casters' boxes find a held rotation by identity.
+Float64List _sameRotation(List<double> rot) {
+  final had = _keptRotation;
+  if (had != null && _sameDoubles(had, rot)) return had;
+  // alloc: a key light that turned
+  return _keptRotation = Float64List.fromList(rot);
+}
+
+Float64List? _keptRotation;
 
 /// [groups]' group of [key], last frame's (emptied) when it had one.
 _Group _groupOf(
@@ -433,10 +471,16 @@ class _WorldBox {
   final _rect = Float64List(4);
   Float64List? _corners;
 
+  /// The rotation list that [_rect] was last given for: a list of
+  /// [_sameRotation] holds its values.
+  Object? _rotOf;
+
   /// The corners' x, y rectangle through rotation [rot] ([_boxRect]),
   /// written in place: callers read it at once (perf: a copy of the
   /// rotation and the rectangle per moved box a frame).
   List<double> rect(List<double> rot) {
+    if (identical(rot, _rotOf)) return _rect;
+    _rotOf = rot;
     final had = _rot;
     if (had != null && _sameDoubles(had, rot)) return _rect;
     final r = had != null && had.length == rot.length
@@ -464,7 +508,8 @@ _WorldBox _worldBox(
   final m = had != null && had.world.length == world.length
       ? (had
           ..world.setAll(0, world)
-          .._rot = null)
+          .._rot = null
+          .._rotOf = null)
       : _WorldBox(Float32List.fromList(world), Float64List(6));
   final b = m.box
     ..fillRange(0, 3, double.infinity)
