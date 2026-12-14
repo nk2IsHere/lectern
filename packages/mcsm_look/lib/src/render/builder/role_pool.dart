@@ -5,8 +5,8 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 /// Sets of frame roles for draws that a builder keeps from frame to frame
 /// while their bytes change, such as the vertices of an emitter's
 /// particles. Each set has one role per part, named by [prefix], the number
-/// of the set and the part. A set given back is taken again first, so an
-/// isolate has as many sets as draws held them at once.
+/// of the set and the part. A set given back is taken again first. An
+/// isolate then has as many sets as draws held them at once.
 final class RolePool {
   RolePool(this.prefix, this.parts);
   final String prefix;
