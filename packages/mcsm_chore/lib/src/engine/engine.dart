@@ -436,6 +436,13 @@ class ChoreEngine {
   final _perAgent = KeptMap<String, _Layer>();
   final _clipsScratch = KeptList<ClipLayer>();
 
+  /// A blend layer's running sums by joint, the pass that touched each joint
+  /// last and the joints in the order in which they came.
+  var _blendSums = Float64List(0);
+  var _blendSeen = Int32List(0);
+  final _blendOrder = KeptList<int>();
+  int _blendStamp = 0;
+
   /// With [EngineRules.skeletonsMixWhenDrawn]: whether [agent]'s skeleton
   /// mixes at its first use in the frame (it drew last frame); null mixes
   /// every skeleton. The rest hold their nodes until the render step

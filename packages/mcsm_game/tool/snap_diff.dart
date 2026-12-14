@@ -436,6 +436,8 @@ const snapDiffIgnore = [
   'ChoreEngine._frame',
   'ChoreEngine._layers',
   'ChoreEngine._layersUsed',
+  'ChoreEngine._blendSums', 'ChoreEngine._blendSeen',
+  'ChoreEngine._blendOrder', 'ChoreEngine._blendStamp',
   'ChoreEngine._evals',
   'ChoreEngine._perAgent',
   'ChoreEngine._valuesMap',

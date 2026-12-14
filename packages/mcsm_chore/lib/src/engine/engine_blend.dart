@@ -17,49 +17,72 @@ extension ChoreEngineBlend on ChoreEngine {
     final layer = _layer(sk);
     if (!_wantJoints || sk == null) return (layer.parts(), c.priority);
     final f = _frame, v = f.v, jl = layer.joints;
-    // Per joint: the running sums (qx, qy, qz, qw, tx, ty, tz, Σw).
-    final sums = <int, List<double>>{};
-    for (final (anm, ec) in b) {
+    // Per joint the running sums (qx, qy, qz, qw, tx, ty, tz, Σw) at
+    // 8 × joint, the joints in the order in which they first came.
+    final n = sk.joints.length;
+    if (_blendSums.length < n * 8) {
+      _blendSums = Float64List(n * 8);
+      _blendSeen = Int32List(n);
+    }
+    final acc = _blendSums, seen = _blendSeen, order = _blendOrder..clear();
+    if (++_blendStamp == 0x40000000) {
+      seen.fillRange(0, seen.length, 0);
+      _blendStamp = 1;
+    }
+    final stamp = _blendStamp;
+    for (var e = 0; e < b.length; e++) {
+      final (anm, ec) = b[e];
       final ew = ec.ownContribution;
       if (ec.contribution < 1e-5 || ew <= 0) continue;
       final clip = _clipFor(l.agent, anm);
       if (clip == null) continue;
       final (pose, _) = clip.bind(sk, sk.indexOfFn);
-      for (final cj in pose) {
+      for (var i = 0; i < pose.length; i++) {
+        final cj = pose[i];
         final s = clip.sampleJointSlot(cj, ec.time, false, f), o = s * 8;
-        final acc = sums[cj.joint] ??= List.filled(8, 0);
+        final a = cj.joint * 8;
+        if (seen[cj.joint] != stamp) {
+          seen[cj.joint] = stamp;
+          acc.fillRange(a, a + 8, 0);
+          order.add(cj.joint);
+        }
         // The hemisphere flip against the first entry's rotation.
-        final dot = acc[7] == 0
+        final dot = acc[a + 7] == 0
             ? 1.0
-            : acc[0] * v[o] +
-                  acc[1] * v[o + 1] +
-                  acc[2] * v[o + 2] +
-                  acc[3] * v[o + 3];
+            : acc[a] * v[o] +
+                  acc[a + 1] * v[o + 1] +
+                  acc[a + 2] * v[o + 2] +
+                  acc[a + 3] * v[o + 3];
         final sq = dot < 0 ? -ew : ew;
         for (var k = 0; k < 4; k++) {
-          acc[k] += sq * v[o + k];
+          acc[a + k] += sq * v[o + k];
         }
         for (var k = 4; k < 7; k++) {
-          acc[k] += ew * v[o + k];
+          acc[a + k] += ew * v[o + k];
         }
-        acc[7] += ew;
+        acc[a + 7] += ew;
       }
     }
-    for (final MapEntry(key: j, value: acc) in sums.entries) {
-      final sw = acc[7];
+    for (var i = 0; i < order.length; i++) {
+      final j = order[i], a = j * 8;
+      final sw = acc[a + 7];
       if (sw <= 0) continue;
-      final n = math.sqrt(
-        acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2] + acc[3] * acc[3],
+      final len = math.sqrt(
+        acc[a] * acc[a] +
+            acc[a + 1] * acc[a + 1] +
+            acc[a + 2] * acc[a + 2] +
+            acc[a + 3] * acc[a + 3],
       );
       final s = f.slot(), o = s * 8;
       for (var k = 0; k < 4; k++) {
-        v[o + k] = n > 0 ? acc[k] / n : (k == 3 ? 1 : 0);
+        v[o + k] = len > 0 ? acc[a + k] / len : (k == 3 ? 1 : 0);
       }
       for (var k = 4; k < 7; k++) {
-        v[o + k] = acc[k] / sw;
+        v[o + k] = acc[a + k] / sw;
       }
       f.addEntry(jl, j, s, c.priority, w, 1, false, w);
     }
+    order.clear();
     return (layer.parts(), c.priority);
   }
 }
