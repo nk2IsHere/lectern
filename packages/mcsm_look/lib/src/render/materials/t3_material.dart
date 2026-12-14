@@ -506,8 +506,8 @@ MaterialBuffers materialBuffers(
     if (!kept.made || !_sameParts(kept.parts, parts)) {
       kept
         ..made = true
-        ..parts.setAll(0, parts)
-        ..out.setAll(0, uvTransform(parts));
+        ..parts.setAll(0, parts);
+      uvTransformInto(parts, kept.out);
     }
     final m = kept.out;
     final b = buffers[t.buffer];
