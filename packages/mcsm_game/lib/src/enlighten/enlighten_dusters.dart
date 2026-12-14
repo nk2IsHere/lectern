@@ -126,15 +126,15 @@ class EnlightenDusters {
       final parts = w.parts;
       final same =
           _keep(parts, 0, world) &
-              _keep(parts, 1, p.get(_radius)?.value) &
-              _keep(parts, 2, p.get(_outer)?.value) &
-              _keep(parts, 3, p.get(_nearClip)?.value) &
-              _keep(parts, 4, p.get(_depthBias)?.value) &
-              _keep(parts, 5, p.get(_enabled)?.value) &
-              _keep(parts, 6, p.get(_enabledGroup)?.value) &
-              _keep(parts, 7, a.hidden) &
-              _keep(parts, 8, p.get(_lod)?.value) &
-              _keep(parts, 9, mobility);
+          _keep(parts, 1, p.get(_radius)?.value) &
+          _keep(parts, 2, p.get(_outer)?.value) &
+          _keep(parts, 3, p.get(_nearClip)?.value) &
+          _keep(parts, 4, p.get(_depthBias)?.value) &
+          _keep(parts, 5, p.get(_enabled)?.value) &
+          _keep(parts, 6, p.get(_enabledGroup)?.value) &
+          _keep(parts, 7, a.hidden) &
+          _keep(parts, 8, p.get(_lod)?.value) &
+          _keep(parts, 9, mobility);
       if (!same || w.key.isEmpty) {
         w.key = [
           // A Moveable light's frame: the exe's frame update re-arms the pass
