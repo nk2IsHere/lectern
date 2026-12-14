@@ -20,7 +20,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_render
-      ref: 61cc88f4535af9b07b277eee36149cdd4f34cd3f
+      ref: 3abd0363ccbd8b8608bf28e168b7ee7e29e466d2
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -32,4 +32,4 @@ dependency_overrides:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: third_party/flutter_gpu
-      ref: 61cc88f4535af9b07b277eee36149cdd4f34cd3f
+      ref: 3abd0363ccbd8b8608bf28e168b7ee7e29e466d2

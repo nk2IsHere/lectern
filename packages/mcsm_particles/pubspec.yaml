@@ -11,7 +11,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: 61cc88f4535af9b07b277eee36149cdd4f34cd3f
+      ref: 3abd0363ccbd8b8608bf28e168b7ee7e29e466d2
   vector_math: ^2.1.4
 dev_dependencies:
   mcsm_paths:
