@@ -1,8 +1,8 @@
 #version 460 core
-// The culling of a pulled pass, one thread per instance: an instance whose
-// batch sphere lies outside one of the camera's planes is dropped, a kept
-// one appends its clusters to its bucket. The text of tools/mcsm's
-// pulledCullShader, which a test keeps equal.
+// The culling of a pulled pass, one thread per member in the plan's order: a
+// member's instance whose batch sphere lies outside one of the camera's
+// planes is dropped, a kept one appends its clusters to the member's bucket.
+// A member holds the instance's row, its bucket and its cluster base.
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 struct ObjectRow {
   vec4 sWorldMatrix[3];
@@ -130,6 +130,7 @@ InstanceRow loadInstanceRow(uint row) {
   return r;
 }
 
+layout(std430) readonly buffer RawPulledMembers { uvec4 d[]; } pulledMembers;
 layout(std430) buffer RawPulledArgs { uint d[]; } pulledArgs;
 layout(std430) buffer RawPulledClusters { uint d[]; } pulledClusters;
 layout(std430) readonly buffer RawPulledBuckets { uint d[]; } pulledBuckets;
@@ -139,11 +140,13 @@ uniform BufferPulledCull {
 } cull;
 
 void main() {
-  uint i = gl_GlobalInvocationID.x;
-  if (i >= cull.counts.x) return;
+  uint m = gl_GlobalInvocationID.x;
+  if (m >= cull.counts.x) return;
+  uvec4 member = pulledMembers.d[m];
+  uint i = member.x, bucket = member.y, clusterBase = member.z;
   InstanceRow inst = loadInstanceRow(i);
   vec4 s = inst.sphere;
-  bool ordered = inst.clusterBase != 0xffffffffu;
+  bool ordered = clusterBase != 0xffffffffu;
   bool kept = true;
   if (s.w >= 0.0) {
     ObjectRow obj = loadObjectRow(inst.object);
@@ -158,8 +161,8 @@ void main() {
   }
   if (!kept && !ordered) return;
   uint n = (inst.indexCount + 191u) / 192u;
-  uint at = atomicAdd(pulledArgs.d[inst.bucket * 4u + 1u], n);
-  uint base = pulledBuckets.d[inst.bucket] + (ordered ? inst.clusterBase : at);
+  uint at = atomicAdd(pulledArgs.d[bucket * 4u + 1u], n);
+  uint base = pulledBuckets.d[bucket] + (ordered ? clusterBase : at);
   // Past the last index: a dropped instance's place in an ordered range.
   uint past = kept ? 0u : n;
   for (uint k = 0u; k < n; k++) {

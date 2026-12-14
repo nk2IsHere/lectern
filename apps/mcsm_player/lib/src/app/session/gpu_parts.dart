@@ -28,6 +28,18 @@ void _reportGpu(FrameRunner runner, void Function(String, double) t) {
   }
 }
 
+/// Reports the counts of the last frame's pulled prepares and their time
+/// (FrameRunner.lastPulledCounts).
+void _reportPulled(FrameRunner runner, void Function(String, double) t) {
+  final c = runner.lastPulledCounts;
+  t('count.render.pulled.walks', c[0].toDouble());
+  t('count.render.pulled.walked', c[1].toDouble());
+  t('count.render.pulled.rows', c[2].toDouble());
+  t('count.render.pulled.roles', c[3].toDouble());
+  t('count.render.pulled.bytes', c[4].toDouble());
+  t('render.pulledPrepare', c[5] / 1000);
+}
+
 // A shot of a menu art's render with --shot-scale=frame takes the frame's
 // pixels one to one. Linear sampling would blur them where the viewport
 // starts between two pixels.
