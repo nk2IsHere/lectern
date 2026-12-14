@@ -310,8 +310,8 @@ class RuntimeFrameSource
                 .storage;
       }
     }
-    _keepFrame(l, px, py, pz, rx, ry, rz, rw);
-    _keepWorld(l, world ?? _worldOf(l, local));
+    l._keepFrame(px, py, pz, rx, ry, rz, rw);
+    l._keepWorld(world ?? _worldOf(l, local));
     l._localHeld = false;
     if (world != null) l._attachedHeld = false;
   }
@@ -323,9 +323,9 @@ class RuntimeFrameSource
     final local = _unattachedLocal(l);
     if (local != null && l._holdsLocal(local)) return true;
     _frameInto(l.name, local);
-    _keepFrame(l, _fx, _fy, _fz, _qx, _qy, _qz, _qw);
+    l._keepFrame(_fx, _fy, _fz, _qx, _qy, _qz, _qw);
     if (local == null) return l._localHeld = false;
-    _keepWorld(l, _worldOf(l, local));
+    l._keepWorld(_worldOf(l, local));
     l._keepLocal(local);
     return true;
   }
@@ -337,10 +337,10 @@ class RuntimeFrameSource
   bool _placeWorld(_LiveAgent l) {
     final local = _unattachedLocal(l);
     if (local != null && l._holdsLocal(local)) return true;
-    _keepWorld(l, _worldOf(l, local));
+    l._keepWorld(_worldOf(l, local));
     if (local == null) return l._localHeld = false;
     _frameInto(l.name, local);
-    _keepFrame(l, _fx, _fy, _fz, _qx, _qy, _qz, _qw);
+    l._keepFrame(_fx, _fy, _fz, _qx, _qy, _qz, _qw);
     l._keepLocal(local);
     return true;
   }
@@ -372,52 +372,6 @@ class RuntimeFrameSource
       .._attachedHeld = false;
     return runtime.world.worldInto(l.name, _worldScratch).storage;
   }
-
-  void _keepFrame(
-    _LiveAgent l,
-    double px,
-    double py,
-    double pz,
-    double rx,
-    double ry,
-    double rz,
-    double rw,
-  ) {
-    final pos = l._position, rot = l._rotation;
-    if (pos.length != 3 ||
-        !_same(pos[0], px) ||
-        !_same(pos[1], py) ||
-        !_same(pos[2], pz)) {
-      // alloc: a position that changed
-      l._position = [px, py, pz];
-    }
-    if (rot.length != 4 ||
-        !_same(rot[0], rx) ||
-        !_same(rot[1], ry) ||
-        !_same(rot[2], rz) ||
-        !_same(rot[3], rw)) {
-      // alloc: a rotation that changed
-      l._rotation = [rx, ry, rz, rw];
-    }
-  }
-
-  void _keepWorld(_LiveAgent l, Float32List world) {
-    final w = l._world;
-    var held = w.length == 16;
-    for (var i = 0; held && i < 16; i++) {
-      held = _same(w[i], world[i]);
-    }
-    if (!held) {
-      l
-        // alloc: a world that changed, a new object for its readers' keeps
-        .._world = Float32List.fromList(world)
-        .._placeVersion = ++_versions;
-    }
-  }
-
-  /// The same double, signs of zero included (NaN never: made again).
-  static bool _same(double a, double b) =>
-      a == b && a.isNegative == b.isNegative;
 
   final _worldScratch = Matrix4.zero();
 

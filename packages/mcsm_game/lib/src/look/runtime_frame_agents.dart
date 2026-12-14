@@ -163,6 +163,47 @@ final class _LiveAgent extends SceneAgent {
       ..[6] = r.w;
   }
 
+  void _keepFrame(
+    double px,
+    double py,
+    double pz,
+    double rx,
+    double ry,
+    double rz,
+    double rw,
+  ) {
+    final pos = _position, rot = _rotation;
+    if (pos.length != 3 ||
+        !_bitsSame(pos[0], px) ||
+        !_bitsSame(pos[1], py) ||
+        !_bitsSame(pos[2], pz)) {
+      // alloc: a position that changed
+      _position = [px, py, pz];
+    }
+    if (rot.length != 4 ||
+        !_bitsSame(rot[0], rx) ||
+        !_bitsSame(rot[1], ry) ||
+        !_bitsSame(rot[2], rz) ||
+        !_bitsSame(rot[3], rw)) {
+      // alloc: a rotation that changed
+      _rotation = [rx, ry, rz, rw];
+    }
+  }
+
+  void _keepWorld(Float32List world) {
+    final w = _world;
+    var held = w.length == 16;
+    for (var i = 0; held && i < 16; i++) {
+      held = _bitsSame(w[i], world[i]);
+    }
+    if (!held) {
+      // alloc: a world that changed, a new object for its readers' keeps
+      _world = Float32List.fromList(world);
+      _placeVersion = ++_versions;
+    }
+  }
+
+  /// The same double, signs of zero included (NaN never: made again).
   static bool _bitsSame(double a, double b) =>
       a == b && a.isNegative == b.isNegative;
 
