@@ -229,6 +229,17 @@ class Session {
   /// its own.
   final SimClient sim;
 
+  /// Whether the sim isolate works on a request (never for an inline sim).
+  bool get simBusy => switch (sim) {
+    final IsolateSim s => s.busy,
+    _ => false,
+  };
+
+  /// Called when the sim isolate answered the last request in flight.
+  set onSimIdle(void Function()? f) {
+    if (sim case final IsolateSim s) s.onIdle = f;
+  }
+
   /// The player's view of the game, current as of the last step.
   final GameView view;
 

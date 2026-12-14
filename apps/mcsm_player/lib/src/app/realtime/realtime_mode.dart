@@ -250,6 +250,7 @@ class _PlayerAppState extends State<PlayerApp>
         ? prismarineGcIdle
         : null,
     busy: () => widget.session.renderer?.awaitingRecord ?? false,
+    othersBusy: () => widget.session.simBusy,
     frameMicros: _frameMicros(),
     idleMinBytes: (widget.gcIdle?.$1 ?? 0) << 20,
     idleMaxBytes: (widget.gcIdle?.$2 ?? 0) << 20,
@@ -545,6 +546,7 @@ class _PlayerAppState extends State<PlayerApp>
       s.renderer?.paceToFrames();
     }
     s.renderer?.onRecorded = _gc.idlePoint;
+    s.onSimIdle = _gc.othersIdle;
     s
       ..onSwitchHold = _gc.switchHold
       ..onSceneComing = _gc.premark

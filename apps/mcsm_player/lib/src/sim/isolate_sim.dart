@@ -87,6 +87,7 @@ class IsolateSim implements SimClient {
           log(line);
         case ('reply', final int id, final Object? value):
           sim._pending.remove(id)?.complete(value);
+          if (sim._pending.isEmpty) sim.onIdle?.call();
         case ('progress', final int id, final double t):
           sim._progress[id]?.call(t);
         case ('error', final int id, final String error):
@@ -107,6 +108,14 @@ class IsolateSim implements SimClient {
 
   int _ids = 0;
   final _pending = <int, Completer<Object?>>{};
+
+  /// Whether the sim works on a request. A pipelined frame's tick runs while
+  /// the UI records the frame before, where a collection would stop it
+  /// (GcPacing.othersBusy).
+  bool get busy => _pending.isNotEmpty;
+
+  /// Called when the sim answered the last request in flight.
+  void Function()? onIdle;
   final _progress = <int, void Function(double)>{};
   final _ops = <InputOp>[];
   String? _failed;
