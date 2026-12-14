@@ -5,17 +5,17 @@
 part of 'engine.dart';
 
 extension ChoreEngineBlend on ChoreEngine {
-  /// A blend layer's parts and priority this frame, or null when it adds
+  /// A blend layer's parts this frame, or null when it adds
   /// nothing: per joint the entries' samples averaged by their controllers'
   /// own contributions (rotations summed with the hemisphere flip and
   /// normalised), at the layer controller's own contribution.
-  (_Parts, int)? _blendLayerParts(ClipLayer l, List<(String, Controller)> b) {
+  _Parts? _blendLayerParts(ClipLayer l, List<(String, Controller)> b) {
     final c = l.controller;
     if (c.contribution < 1e-5) return null;
     final w = c.ownContribution;
     final sk = _skeleton(l.agent);
     final layer = _layer(sk);
-    if (!_wantJoints || sk == null) return (layer.parts(), c.priority);
+    if (!_wantJoints || sk == null) return layer.parts();
     final f = _frame, v = f.v, jl = layer.joints;
     // Per joint the running sums (qx, qy, qz, qw, tx, ty, tz, Σw) at
     // 8 × joint, the joints in the order in which they first came.
@@ -83,6 +83,6 @@ extension ChoreEngineBlend on ChoreEngine {
       f.addEntry(jl, j, s, c.priority, w, 1, false, w);
     }
     order.clear();
-    return (layer.parts(), c.priority);
+    return layer.parts();
   }
 }

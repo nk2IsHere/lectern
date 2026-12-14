@@ -69,7 +69,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
     for (var i = 0; i < clips.length; i++) {
       final l = clips[i];
       if (!live(l.agent, l.scene)) continue;
-      if (_clipLayerParts(l) case (final p, final pri)) {
+      if (_clipLayerParts(l) case final p?) {
+        final pri = l.controller.priority;
         (perAgent[l.agent] ??= _layer(
           _skeleton(l.agent),
         )).addParts(p, priority: pri);
@@ -202,7 +203,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
       if (!live(l.agent, l.scene)) continue;
       final sk = _skeleton(l.agent);
       if (sk == null) continue;
-      if (_clipLayerParts(l) case (final p, final pri)) {
+      if (_clipLayerParts(l) case final p?) {
+        final pri = l.controller.priority;
         (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
       }
     }
@@ -287,7 +289,9 @@ extension ChoreEngineEvaluate on ChoreEngine {
 
   /// A clip layer's parts and priority this frame, or null when it adds
   /// nothing.
-  (_Parts, int)? _clipLayerParts(ClipLayer l) {
+  /// A clip layer's parts this frame, at its controller's priority, or null
+  /// when it adds nothing.
+  _Parts? _clipLayerParts(ClipLayer l) {
     if (l.blend case final b?) return _blendLayerParts(l, b);
     final c = l.controller;
     final w = c.contribution;
@@ -345,7 +349,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         }
       }
     }
-    return (layer.parts(), c.priority);
+    return layer.parts();
   }
 
   /// The targeted-blocking gate runs when the Mover pulls its BlockingValue,
@@ -397,7 +401,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
         }
         for (final l in clipLayers) {
           if (l.agent != agent || !live(agent, l.scene)) continue;
-          if (_clipLayerParts(l) case (final p, final pri)) {
+          if (_clipLayerParts(l) case final p?) {
+            final pri = l.controller.priority;
             layer.addParts(p, priority: pri);
           }
         }
