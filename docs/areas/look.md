@@ -217,8 +217,11 @@ S2's look is in [s2](s2.md).
 
 ### Passes
 
-- The occlusion pass is the frame's opaque depth prepass. Its second output is the depth of field's linear depth, and
-  the glow mask draws only the glowing sets over its depth.
+- The occlusion pass is the frame's opaque depth prepass. It draws every set's depth first (`shadow/occlusion_depth`:
+  the alpha test, no colour) and then the sets' surfaces under an equal depth test without depth writes, so the
+  caster loop runs once a pixel. With the depth in draw order it ran for every surface over a pixel: on the RTX at
+  3840 x 2160 the pass took 8.2 ms p50 and 12.0 p90 in the Redstonia escape, 3.4 and 7.8 split. Its second output is
+  the depth of field's linear depth, and the glow mask draws only the glowing sets over its depth.
 - Shadows: every type-3 and type-9 light, up to 12, draws per-caster 1024² orthographic maps into a shared atlas.
   Receivers read a screen-space occlusion buffer filtered by S1's FX_OcclusionFilter and casters write a slope bias.
   Agents out of the view draw nothing but still cast.

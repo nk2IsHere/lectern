@@ -545,7 +545,11 @@ On an engine with the idle call the player collects at its idle point (`--gc-idl
 16:64). After a plan is recorded and submitted (`RenderHost.onRecorded`), or at a frame's end with no plan on its way,
 `GcPacing.idlePoint` gives the VM the time left until the next frame is due (`prismarineGcIdle` →
 `Dart_PrismarineIdle`). A young collection runs when new space holds the minimum and the VM expects it to fit, or holds
-the maximum. A finished old-space mark is finalized there. Flutter GPU's command buffers and passes are detached from
+the maximum. A finished old-space mark is finalized there. While the sim isolate works on a request (the pipelined
+tick of the next frame runs while the UI records this one) the idle point waits and runs when the sim answers, in the
+same frame or not at all (`GcPacing.othersBusy` and `othersIdle`, `IsolateSim.busy` and `onIdle`): a collection stops
+every isolate, and about half of each idle collection's pause showed in that tick (RTX, unpaced: the courtyard's sim
+p99 9.6 → 6.4 ms, Beacon Town's 8.2 → 5.9). Flutter GPU's command buffers and passes are detached from
 their native objects at submit (flutter_gpu G15), which leaves collections no pass to destroy.
 
 The VM's old space keeps the pages that its fragmentation holds: it does not compact on its own while the incremental
