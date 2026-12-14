@@ -902,15 +902,18 @@ means of the groups that changed, in ms:
 | 1, 0.5–1.9 | 5.46/11.30 | 4.16/10.79 | 6.99 | 5.34 | 1.39 to 1.01 | 1.02 to 0.63 | 1.28 to 0.83 |
 | 2, 1.7–2.4 | 5.38/11.83 | 5.37/9.30 | 6.72 | 6.20 | 1.28 to 1.17 | 1.05 to 0.69 | 1.18 to 0.97 |
 
-The change's run of the second round had the sim's tick 20 % slower than main's run. A third round ran beside
-another agent's job at loads of 9 (left out). On the M2 Pro (`$MCSM_DATA/evidence/cbuild/runs`, real time at 1920 ×
-1080 through the measure lock), a `sample` of 25 s of each player counts 6,856 samples in the build for main and
-4,924 for the change at a382237d1: the gather from 1,556 to 1,339, the cascades from 1,159 to 620, the main pass from
-973 to 566, the local shadows from 1,289 to 1,019 and the source's update from 638 to 404. What remains of the gather
-is each agent's placement and pose check in the source and the rig volumes of animated rig members. The plans of the
-free walk (nine times from 429 to 452 s), Ep205's tower office, Ep202's damaged town and Ep204's cliffs (six times
-each) are main's by `route_plan --digests --codec`. The captures of the free walk at eight times with their events and
-audio and D1 are main's on the M2 Pro.
+The change's run of the second round had the sim's tick 20 % slower than main's run. A third round ran beside another
+agent's job at loads of 9 (left out). On the M2 Pro in real time at 1920 × 1080 through the measure lock
+(`$MCSM_DATA/evidence/cbuild/runs/r3-*`, loads of 4 to 13), two pairs back to back gave the build's CPU time at the
+median/90th percentile of 6.50/11.02 and 4.91/9.89 ms for main against 3.65/8.94 and 3.71/8.63 for the change, the means
+of 6.62 and 6.03 against 4.59 and 4.82, the cascades of 1.04 and 0.93 against 0.51 and 0.55 and the main pass of 1.18
+and 1.07 against 0.74 and 0.78. A `sample` of 25 s of each player counts 6,856 samples in the build for main and 4,924
+for the change at a382237d1: the gather from 1,556 to 1,339, the cascades from 1,159 to 620, the main pass from 973 to
+566, the local shadows from 1,289 to 1,019 and the source's update from 638 to 404. What remains of the gather is each
+agent's placement and pose check in the source and the rig volumes of animated rig members. The plans of the free walk
+(nine times from 429 to 452 s), Ep205's tower office, Ep202's damaged town and Ep204's cliffs (six times each) are
+main's by `route_plan --digests --codec`. The captures of the free walk at eight times with their events and audio and
+D1 are main's on the M2 Pro.
 
 ### S1 in real time
 
@@ -1626,10 +1629,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   4K, and whether the late steps at every rate come from the raster thread lagging behind long GPU frames (trace with
   `MCSM_FRAME_LOG`).
 - The change-driven build (above) leaves the build's 90th percentile on the RTX near main's (10.8 against 11.3 ms in the
-  quiet round): its slow frames are those of many moving or posed agents and two plans in one UI frame. Not checked:
-  Windows, S1's scenes (its builder is not changed), real-time pairs on the M2 Pro at quiet loads (the rounds ran at
-  loads of 4 to 13), the replica's deltas giving the frame source the agents that changed (the plan's next step) and a
-  replay with packed poses in `route_plan`, whose sim keeps poses as maps and makes every posed agent's rows again.
+  quiet round): the slow frames are not traced. Not checked: Windows, S1's scenes (its builder is not changed),
+  real-time pairs on the M2 Pro at loads under 4, the replica's deltas giving the frame source the agents that changed
+  (the plan's next step) and a replay with packed poses in `route_plan`, whose sim keeps poses as maps and makes every
+  posed agent's rows again.
 - Beacon Town's free walk under Windows with 0.4.11 and engine prismarine16 (the record section above was measured on
   the workstation's RTX under Linux). Not checked: Windows, the record after prismarine16 on the owner's machine, the
   Mac under load with prismarine16, S1's Town Fair and Ep101 montage with shared frame tables, and engines without
