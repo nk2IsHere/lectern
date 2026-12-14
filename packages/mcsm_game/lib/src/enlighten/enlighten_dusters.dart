@@ -121,23 +121,37 @@ class EnlightenDusters {
       w
         ..hidden = a.hidden
         ..world = world;
-      final key = [
-        // A Moveable light's frame: the exe's frame update re-arms the pass
-        // (formats/s2/enlighten.md "The duster pass").
-        ?world,
-        p.get(_radius)?.value,
-        p.get(_outer)?.value,
-        p.get(_nearClip)?.value,
-        p.get(_depthBias)?.value,
-        p.get(_enabled)?.value,
-        p.get(_enabledGroup)?.value,
-        a.hidden,
-        p.get(_lod)?.value,
-        mobility,
-      ].toString();
-      w.key = key;
-      _rearm(a.name, key);
+      // The key's parts, the same objects as the last key's giving its text
+      // again (values are not changed in place).
+      final parts = w.parts;
+      final same =
+          _keep(parts, 0, world) &
+              _keep(parts, 1, p.get(_radius)?.value) &
+              _keep(parts, 2, p.get(_outer)?.value) &
+              _keep(parts, 3, p.get(_nearClip)?.value) &
+              _keep(parts, 4, p.get(_depthBias)?.value) &
+              _keep(parts, 5, p.get(_enabled)?.value) &
+              _keep(parts, 6, p.get(_enabledGroup)?.value) &
+              _keep(parts, 7, a.hidden) &
+              _keep(parts, 8, p.get(_lod)?.value) &
+              _keep(parts, 9, mobility);
+      if (!same || w.key.isEmpty) {
+        w.key = [
+          // A Moveable light's frame: the exe's frame update re-arms the pass
+          // (formats/s2/enlighten.md "The duster pass").
+          ?world,
+          for (var i = 1; i < parts.length; i++) parts[i],
+        ].toString();
+      }
+      _rearm(a.name, w.key);
     }
+  }
+
+  /// Sets [parts]`[i]` to [v]. Returns whether it held [v] already.
+  static bool _keep(List<Object?> parts, int i, Object? v) {
+    final had = parts[i];
+    parts[i] = v;
+    return identical(had, v);
   }
 
   /// Arms [light] when its key differs from the last one watched.
@@ -244,6 +258,9 @@ final class _Watched {
   bool hidden = false;
   (Vec, Quat)? world;
   String key = '';
+
+  /// The parts that [key] was made of.
+  final parts = List<Object?>.filled(10, null);
 
   /// Whether [a]'s reads give the key of the last watch again.
   bool holds(GameAgent a, Object p, int v) =>
