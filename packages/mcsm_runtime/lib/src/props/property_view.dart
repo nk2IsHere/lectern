@@ -70,7 +70,8 @@ class PropertyView {
     if (before != null && propEquals(after.type, before.value, after.value)) {
       return;
     }
-    _changes.add((key, after.value));
+    // A broadcast stream drops an event that no one listens to.
+    if (_changes.hasListener) _changes.add((key, after.value));
     _onChange(agent, key, after.value);
   }
 
