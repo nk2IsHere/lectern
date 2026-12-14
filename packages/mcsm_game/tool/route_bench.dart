@@ -422,6 +422,7 @@ Future<void> main(List<String> args) async {
       '${k.padRight(18)} p50 ${q(.5).toStringAsFixed(2).padLeft(7)}'
       '  p90 ${q(.9).toStringAsFixed(2).padLeft(7)}'
       '  p95 ${q(.95).toStringAsFixed(2).padLeft(7)}'
+      '  p99 ${q(.99).toStringAsFixed(2).padLeft(7)}'
       '  max ${v.last.toStringAsFixed(2).padLeft(8)}',
     );
   }
