@@ -810,18 +810,24 @@ double cameraFov(GameSession s, GameAgent cam) {
 /// module_camera's as Project.lua sets them (0.25, 600); TownFair's cameras
 /// set far 750 to reach its skydome (see formats/telltale/visual/frame.md,
 /// "Clip planes").
-({double near, double far}) cameraClipPlanes(GameSession s, GameAgent cam) {
-  final p = s.propsOf(cam);
-  double value(String k, double d) {
-    final v = p.get(symbolOfLua(k))?.value;
-    return v is num ? v.toDouble() : d;
-  }
+({double near, double far}) cameraClipPlanes(GameSession s, GameAgent cam) =>
+    (near: cameraNear(s, cam), far: cameraFar(s, cam));
 
-  return (
-    near: value('Clip Plane - Near', 0.25),
-    far: value('Clip Plane - Far', 600),
-  );
+/// The near plane of [cameraClipPlanes].
+double cameraNear(GameSession s, GameAgent cam) =>
+    _clipPlane(s, cam, _nearKey, 0.25);
+
+/// The far plane of [cameraClipPlanes].
+double cameraFar(GameSession s, GameAgent cam) =>
+    _clipPlane(s, cam, _farKey, 600);
+
+double _clipPlane(GameSession s, GameAgent cam, int key, double d) {
+  final v = s.propsOf(cam).get(key)?.value;
+  return v is num ? v.toDouble() : d;
 }
+
+final _nearKey = symbolOfLua('Clip Plane - Near');
+final _farKey = symbolOfLua('Clip Plane - Far');
 
 /// Camera::WorldToScreen: (sx, sy, z), normalized render-area
 /// coordinates and view depth; null without a camera.

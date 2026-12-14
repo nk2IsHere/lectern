@@ -6,7 +6,7 @@ import 'dart:io' show Platform;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
-import '../api/rest.dart' show cameraClipPlanes, cameraFov;
+import '../api/rest.dart' show cameraFar, cameraFov, cameraNear;
 import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../lua/objects.dart' show symbolOfLua;
 import '../persist/user_store.dart' show UserStore;
@@ -230,12 +230,11 @@ class FrameExtractor {
 
   CameraView? _view(GameAgent? cam) {
     if (cam == null) return null;
-    final clip = cameraClipPlanes(game, cam);
     return CameraView(
       cam.name,
       cameraFov(game, cam),
-      near: clip.near,
-      far: clip.far,
+      near: cameraNear(game, cam),
+      far: cameraFar(game, cam),
     );
   }
 
