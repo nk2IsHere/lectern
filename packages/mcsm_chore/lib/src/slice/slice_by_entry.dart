@@ -33,12 +33,16 @@ final class ByEntry<T extends Object> {
   // alloc-cold: once after a snapshot read.
   void _index() {
     _stale = false;
-    _at.clear();
+    var n = 0;
+    for (final a in map.keys) {
+      if (a.index >= n) n = a.index + 1;
+    }
+    _at
+      ..clear()
+      ..length = n;
     map.forEach((a, v) {
       final i = a.index;
-      if (i < 0) return;
-      if (i >= _at.length) _at.length = i + 1;
-      _at[i] = v;
+      if (i >= 0) _at[i] = v;
     });
   }
 }
