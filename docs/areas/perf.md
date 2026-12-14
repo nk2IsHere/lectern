@@ -266,8 +266,17 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   camera's axis hold. A pass holds a draw object once: the second glow set of one main draw in a pass, such as the
   lava of Ep101's fair stage, keeps a draw of its own. A text agent keeps its draws while its vertices are last
   frame's and the frame's camera block, exposure, text alpha and view size hold (`_TextMemo.draws`). The particles
-  keep their sprite blocks for the exposure and each atlas's sampler. A particle draw is new in each frame: its
-  vertices and their count change, and the plan's inline geometry carries both.
+  keep their sprite blocks for the exposure and each atlas's sampler.
+- The particles of both seasons keep their draw from frame to frame
+  ([spec](../superpowers/specs/2026-12-14-kept-inline-draws-design.md)). The draw's inline geometry has its vertices
+  by frame role (prismarine's `InlineGeometry` by role), in S2 its indices too. The draw takes the count of the
+  frame's bytes. S1 keeps a draw per view and emitter while its sprite block, its texture and the view's size hold. S2
+  keeps a draw per bucket while its program keys, its blocks, its textures and the view's size hold, with its
+  BufferObject by role and the camera, the scene and the light groups by the view's roles. The roles come from a pool
+  (`RolePool`) and go back when an emitter or bucket stops drawing. The vertices go into three buffers in turn
+  (`RoleBytes`, `FillBuffer`). A plan keeps a frame's vertices while the next two fills write the others. The plan
+  writer copies them into the native plan blocks without a hash. The runner keeps the draw's setup and packs the
+  frame's vertices into the uniform ring in each run, without a record.
 - An object's packed lighting is a list in the lighting keys' order, written into MaterialParams by index. An
   agent's draws take the render scale that its look read once.
 - S1's particle emitters keep their live particles in a typed list per field (`_ParticleStore`): the update, the
@@ -730,6 +739,20 @@ and skeletons (~0.9 GB of the slice).
 
 ### Allocation
 
+- The particles' kept draws against main 2ba7ab7c6, the release player on the M2 Pro with `--verbose_gc` and
+  `--profile`, back to back in two rounds at loads 4.5 to 11 (2026-12-14, `data/evidence/keptinline/`): MB a frame,
+  young collections, new draw objects a frame (`count.render.newDraws`) and the record ms at the median and the 90th
+  percentile. The courtyard intro (route `ep102-court`, 2–21 s) 2.04 and 2.39 MB against 2.12 and 2.35 (60 and 63
+  collections against 52 and 58), 50 new draws a frame against 4.2, the record 1.69/2.75 and 1.81/2.64 against
+  1.62/2.27 and 1.65/2.38 ms. The Town Fair (route `ep101-A`, 686–712 s) 1.32 and 0.74 MB against 1.20 and 1.19 (56 and
+  36 against 57 and 55), 54 and 60 new draws against 14.7, the record 2.72/3.62 and 2.98/6.66 against 2.46/3.50 and
+  2.51/3.33 ms. Beacon Town (route `ep201-owner`, 435–490 s) 0.46 and 0.45 MB against 0.44 and 0.44 (81 and 105
+  against 84 and 97), 4.6 new draws against 1.8. Fred Town (1602–1620 s) 0.62 and 0.60 MB against 0.65 and 0.51 (27
+  and 26 against 22 and 17), 10.0 new draws against 4.4. The plan's ints a frame went from 5,480 to 3,080 at the
+  courtyard and from 8,040 and 8,920 to 5,600 at the fair. The MB a frame of these windows vary by more than the
+  change from run to run. The builder and the codec headless (`route_plan --codec --native` under JIT with
+  `--verbose_gc`, every frame of the window) allocate 3.02 against 2.88 MB a frame at the courtyard (6–21 s) and 2.35
+  against 2.17 at the fair (690–712 s). The runner's share is not in that count.
 - S1's courtyard and Witherstorm windows of Ep102 against S2's Beacon Town walk and Fred Town, the release player on
   the M2 Pro with `--verbose_gc`, main 2b45111f2 against branch `fix-s1alloc` (the cuts below), back to back in two
   rounds at loads 5 to 12 (2026-12-14, `data/evidence/s1alloc/`), MB a frame and young collections. The courtyard
@@ -1753,16 +1776,20 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   Town Fair's pool went from 454 MB inflated to 21 MB. The player's peak footprint from the fair's load to 712 s
   of route ep101-A on the M2 Pro went from 2,876 and 2,921 MB to 1,897 and 1,905 MB in two rounds, with the same GPU
   memory after the load (`data/evidence/recook/`).
-- The frame's allocation after S1's builder cuts ([Allocation](#allocation)): S1's windows still allocate 1.5 to 2 MB
-  a frame against S2's 0.4 to 0.5. S1's particles make one draw per emitter and frame, since their inline vertices
-  and their count change: the builder copies the vertices twice (`_newVertices` and the port's send), the reader
-  makes each draw's resource maps again and the runner its setup (`_DrawCache`, `_PulledDraw`, `_StageInputs`). An
-  inline geometry whose bytes and vertex count come by frame role, through the native plan blocks as the role blocks
-  do, would keep each bucket's draw and remove all three. A posed agent's bounds (a map of records each frame), the
-  per-frame lists of `_scenePasses` and `_pass` and the look values' reads are the next of the builder's sites. The
-  sim's and the UI's shares in S2 are flat (no site over 0.006 MB a frame): the snapshot's forward copy to the build
-  isolate and the audio bridge's doubles are the largest. Not checked: the RTX, Windows, the corpus, S1 episodes other
-  than Ep102, S2 episodes other than Ep201 and Ep204.
+- The frame's allocation after S1's builder cuts ([Allocation](#allocation)): S1's windows still allocate 1.5 to 2 MB a
+  frame against S2's 0.4 to 0.5. The draws that stay new objects after the particles' kept draws, headless over the same
+  windows: at the courtyard the narrator's linear depth draws (3.8 a frame, `linear depth Narrator…`) and the crowd's
+  skinned draws (about 0.5 a frame in each of the shadow, occlusion and main passes); at the Town Fair the crowd's
+  skinned casters (8 a frame), their occlusion and main draws (5 a frame) and the stage's water (1.4 a frame in three
+  passes), whose flipbook a chore swaps every 2 to 8 frames. A texture bound by frame role would keep the water's draws.
+  No text draw was new in these windows. `DrawKeep`, which keeps the linear depth draws, keeps a draw whose geometry has
+  streams, as a skinned one has, only while the geometry is the same object. The draws by role go without a record: an
+  indirect draw whose arguments and vertices are at places of the frame table would let the engine send them again. A
+  posed agent's bounds (a map of records each frame), the per-frame lists of `_scenePasses` and `_pass` and the look
+  values' reads are the next of the builder's sites. The sim's and the UI's shares in S2 are flat (no site over 0.006 MB
+  a frame): the snapshot's forward copy to the build isolate and the audio bridge's doubles are the largest. Not
+  checked: the RTX, Windows, the corpus, S1 episodes other than Ep101 and Ep102, S2 episodes other than Ep201 and Ep204,
+  the runner's own allocation by site in release and the particles' kept draws in a UI view or a render texture's view.
 - S2's draws outside the pulled passes ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)). The local
   lights' shadow maps draw pulled. Left: the cinematic shadows (`cinShadow <n>`, 10 to 31 skinned draws of
   `depth/prez` a frame, about 0.1 ms of the M2 Pro's record), which need `depth/prez` with `PULLED`; the spec's census
@@ -1790,9 +1817,8 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   each agent set's deep version. The rig shadows' volumes pose every moving member's bones each frame (`rigVolume`, 6
   to 8 % of Fred Town's build isolate); posing them through the meshes' own palettes, whose rows the draws ask for
   later, measured no gain and was dropped. The sim's pose delta packs each changed pose into the pose store
-  (`PoseStore.writeAddress` under `AgentWorld._posesTo`, 3 to 5 %). The UI isolate's particle draws are new each frame
-  (`FrameRunner._drawWith`, 1.4 to 7.6 %). The S1 builder's agent draws are 48 % of its isolate (caster corners 8 %,
-  joints 6 to 9 %).
+  (`PoseStore.writeAddress` under `AgentWorld._posesTo`, 3 to 5 %). The S1 builder's agent draws are 48 % of its
+  isolate (caster corners 8 %, joints 6 to 9 %).
 - S1's montage of Ep101 still records ~15 ms a frame on the RTX's UI isolate (frames over 20 ms: 34–44 of 168). Its
   ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
   Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
