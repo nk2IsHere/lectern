@@ -431,24 +431,27 @@ class GameSession implements SceneHooks {
   /// scene's agents, as the player draws them; the camera director follows
   /// no camera in an episode.
   DrawnAgents? get drawnAgents => runtime.engine.rules.skeletonsMixWhenDrawn
-      ? _drawnAgents ??= DrawnAgents(
-          runtime,
-          slice: slice.root,
-          aspect: () => display.renderAspect,
-          hidden: (name) => scenes.findAgent(name)?.hidden ?? false,
-          camera: () => switch (scenes.bottomScene?.camera) {
-            final cam? => CameraView(
-              cam.name,
-              cameraFov(this, cam),
-              near: cameraClipPlanes(this, cam).near,
-              far: cameraClipPlanes(this, cam).far,
-            ),
-            null => runtime.camera.current,
-          },
-          scene: () => scenes.bottomScene?.name,
-        )
+      ? _drawnAgents ??= _newDrawnAgents()
       : null;
   DrawnAgents? _drawnAgents;
+
+  // alloc-cold: once a session.
+  DrawnAgents _newDrawnAgents() => DrawnAgents(
+    runtime,
+    slice: slice.root,
+    aspect: () => display.renderAspect,
+    hidden: (name) => scenes.findAgent(name)?.hidden ?? false,
+    camera: () => switch (scenes.bottomScene?.camera) {
+      final cam? => CameraView(
+        cam.name,
+        cameraFov(this, cam),
+        near: cameraClipPlanes(this, cam).near,
+        far: cameraClipPlanes(this, cam).far,
+      ),
+      null => runtime.camera.current,
+    },
+    scene: () => scenes.bottomScene?.name,
+  );
 
   /// The material runtime sets agents' meshes give them at setup, for a
   /// slice with T3MaterialData materials (`materials/`).

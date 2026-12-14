@@ -158,6 +158,11 @@ class WalkAnimator {
       return;
     }
     if (chore == null || s.slice.chore(chore) == null) return;
+    _playForwardChore(chore);
+  }
+
+  // alloc-cold: the forward chore changed.
+  void _playForwardChore(String chore) {
     final h = s.runtime.playChore(
       chore,
       priority: walkPriority,
