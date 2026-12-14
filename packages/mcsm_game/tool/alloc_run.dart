@@ -12,10 +12,12 @@
 /// alloc_run --route=<route.jsonl> --slice=<dir> --from=<t> --until=<t>
 ///     [--warm=<s>] [--window=<w>x<h>] [--snapshot=<file>] [--parts]
 ///     [--write-snapshot=<file>] [--plain [--clock=<file>] [--hold=<s>]]
-///     [--phases]
+///     [--phases] [--loads]
 /// ```
 /// `--parts` also counts each isolate's steps. `--phases` counts the sim's
-/// tick by game phase, as `GameSession.onPhase` reports them. `--plain` runs the window
+/// tick by game phase, as `GameSession.onPhase` reports them. `--loads`
+/// writes each file that the sim parses inside the window to stderr, with
+/// the game time, the phase and the milliseconds it took. `--plain` runs the window
 /// without the counts for a site profile, `--clock` writing each frame's
 /// game time and `--hold` waiting that many seconds before the exit.
 library;
@@ -180,6 +182,17 @@ Future<void> main(List<String> args) async {
       if (p.isEmpty) return;
       end(sim, label(phase), next: true);
       phase = p;
+    };
+  }
+
+  // With --loads each parse inside the window is written to stderr.
+  if (args.contains('--loads')) {
+    g.slice.onLoad = (kind, name, ms) {
+      if (!measuring) return;
+      stderr.writeln(
+        'alloc_run: load at ${g.runtime.time.toStringAsFixed(3)} s in '
+        '${g.phase}: $kind $name, ${ms.toStringAsFixed(1)} ms',
+      );
     };
   }
 
