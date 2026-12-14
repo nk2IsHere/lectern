@@ -865,8 +865,15 @@ workstation's RTX under Linux (back-to-back pairs, `worst/runs/abb*`) the free w
 ms at the median and 16.2 to 14.7 ms at the 90th percentile, the record from 9.2 to 6.3 ms, the UI's untimed work from
 8.8 to 6.0 ms and the build from 12.4 to 7.5 ms. On the M2 Pro the draws recorded anew went from about 150 to 28 a
 frame, and D1 stayed identical. The replays' slowest builds were two plans in one UI frame (`render.buildCpu`, the
-build isolate's own CPU time, 15.4 ms in 15.5). After the round the UI thread's record is still its largest part: the
-NVIDIA driver 14 %, the engine's replay of kept draws and its texel views 7 %, the pulled prepare's copies 8 %.
+build isolate's own CPU time, 15.4 ms in 15.5). The key light's skinned caster sets are then culled in one dispatch of
+the app's kernel `compute/cull_shadow_casters_batch.comp` with CS_CullShadowCasters' arithmetic per batch, where the exe
+dispatches once per set (`cascade_cull_batch.dart`): the free walk's compute dispatches went from about 380 to 43 a
+frame, and on the M2 Pro the record's compute part from 1.0 to 0.26 ms and the record from 4.0 to 2.6–2.8 ms at the
+median, with the captures of eight moments, events and audio byte for byte the same on Metal and Vulkan. After the
+round the UI thread's record is still its largest part: the NVIDIA driver 14 %, the engine's replay of kept draws and
+its texel views 7 %, the pulled prepare's copies 8 %. The raster thread makes about four memory allocations, five
+images and 18 image views a frame on Vulkan (a timing layer's counts, `agents/seccb/runs/vkt1` on the workstation),
+about 0.76 ms; not traced to their call sites.
 
 ### S1 in real time
 
