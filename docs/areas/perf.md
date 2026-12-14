@@ -749,8 +749,9 @@ and skeletons (~0.9 GB of the slice).
   2.51/3.33 ms. Beacon Town (route `ep201-owner`, 435–490 s) 0.46 and 0.45 MB against 0.44 and 0.44 (81 and 105
   against 84 and 97), 4.6 new draws against 1.8. Fred Town (1602–1620 s) 0.62 and 0.60 MB against 0.65 and 0.51 (27
   and 26 against 22 and 17), 10.0 new draws against 4.4. The plan's ints a frame went from 5,480 to 3,080 at the
-  courtyard and from 8,040 and 8,920 to 5,600 at the fair. The MB a frame of these windows vary by more than the
-  change from run to run. The builder and the codec headless (`route_plan --codec --native` under JIT with
+  courtyard and from 8,040 and 8,920 to 5,600 at the fair. A third pair with the vertices in three buffers in turn,
+  at loads 9 to 12, gave 54 against 4.4 new draws a frame at the courtyard, 16 with the change at the fair and 4.5
+  against 1.7 at Beacon Town. The MB a frame of these windows vary by more than the change from run to run. The builder and the codec headless (`route_plan --codec --native` under JIT with
   `--verbose_gc`, every frame of the window) allocate 3.02 against 2.88 MB a frame at the courtyard (6–21 s) and 2.35
   against 2.17 at the fair (690–712 s). The runner's share is not in that count.
 - S1's courtyard and Witherstorm windows of Ep102 against S2's Beacon Town walk and Fred Town, the release player on
