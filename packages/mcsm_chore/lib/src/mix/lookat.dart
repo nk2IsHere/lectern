@@ -291,12 +291,23 @@ double _norm(double a, double mn, double mx) {
 /// X = −pitchC, Y = yawC, Z = 0 (degrees → radians by
 /// ±0.0174532924), i.e. qY(yawC)·qX(−pitchC), as `[x, y, z, w]`.
 List<double> lookAtHostRotation(LookAtSolution s) {
+  final q = Float64List(4);
+  lookAtHostRotationInto(s, q);
+  return [for (final v in q) v];
+}
+
+/// [lookAtHostRotation] into [out].
+void lookAtHostRotationInto(LookAtSolution s, Float64List out) {
   final bx = -s.pitchC * 0.0174532924 / 2, hy = s.yawC * 0.0174532924 / 2;
   final sx = libm.sin(bx), cx = libm.cos(bx);
   final sy = libm.sin(hy), cy = libm.cos(hy);
-  final q = [cy * sx, sy * cx, -sy * sx, cy * cx];
-  final n = math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-  return [for (final v in q) v / n];
+  final q0 = cy * sx, q1 = sy * cx, q2 = -sy * sx, q3 = cy * cx;
+  final n = math.sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3);
+  out
+    ..[0] = q0 / n
+    ..[1] = q1 / n
+    ..[2] = q2 / n
+    ..[3] = q3 / n;
 }
 
 /// An axis chore's time for position [x]: (x + 1)/2 of its length.

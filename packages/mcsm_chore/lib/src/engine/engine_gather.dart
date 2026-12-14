@@ -309,21 +309,24 @@ extension _ChoreGather on ChoreEngine {
               sk != null) {
             final j = _hostIndex(sk, spec.hostNode);
             if (j != null) {
-              final q = solved && la.last != null
-                  ? lookAtHostRotation(la.last!)
-                  : const [0.0, 0.0, 0.0, 1.0];
+              // In kept scratch and the evaluation's arena, which the
+              // private mix reads within the pass.
+              final q = _hostQ;
+              if (solved && la.last != null) {
+                lookAtHostRotationInto(la.last!, q);
+              } else {
+                q
+                  ..[0] = 0.0
+                  ..[1] = 0.0
+                  ..[2] = 0.0
+                  ..[3] = 1.0;
+              }
+              final v = freshJoint();
+              v.rotation.setValues(q[0], q[1], q[2], q[3]);
+              v.translation.setValues(0, 0, 0);
               layer
                   .privateAt(j)
-                  .add(
-                    jointEntry(
-                      JointValue(
-                        Quaternion(q[0], q[1], q[2], q[3]),
-                        Vector3.zero(),
-                      ),
-                      priority: rc.priority,
-                      weight: w,
-                    ),
-                  );
+                  .add(jointEntry(v, priority: rc.priority, weight: w));
             }
           }
           // Until a first solution the layer stays out (a target-less
@@ -838,6 +841,9 @@ bool _covers(List<JointLayer> covered, int j) {
   }
   return false;
 }
+
+/// A Rotate Host Node value's rotation ([_ChoreGather._gatherLoop]).
+final _hostQ = Float64List(4);
 
 /// The skeleton pose values' scratch ([_ChoreGather._gatherLoop]).
 final _poseQ = Quaternion(0, 0, 0, 1);
