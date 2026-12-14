@@ -26,6 +26,12 @@ final class _SkinOnce {
   /// Their vertices, each primitive's once (skin_batch.dart).
   final vertices = SkinSources();
 
+  /// The rig file of the last source read and its primitives, for its
+  /// other primitives in the same frame. The frame's dispatch drops them.
+  String? glbName;
+  GltfDocument? glbDoc;
+  List<Map<String, Object?>> glbPrimitives = const [];
+
   /// Each (JointInfo block, mesh)'s place in the output; kept, so its
   /// draws keep their streams.
   final places = <(Uint8List, String), _SkinPlace>{};
@@ -365,18 +371,34 @@ extension _SkinOnceDraws on LookPasses {
     final hash = mesh.lastIndexOf('#');
     if (hash < 0) return null;
     final k = int.tryParse(mesh.substring(hash + 1));
-    final file = sliceGameFile(slice, '${mesh.substring(0, hash)}.glb');
-    if (k == null || file == null) return null;
-    final glb = readGlb(file.bytes());
-    final doc = GltfDocument(glb.json, [glb.bin]);
-    final primitives = [
-      for (final m in ((doc.json['meshes'] as List?) ?? const []).cast<Map>())
-        ...(m['primitives'] as List).cast<Map<String, Object?>>(),
-    ];
+    if (k == null) return null;
+    final b = _skins;
+    final name = mesh.substring(0, hash);
+    if (name != b.glbName) {
+      final file = sliceGameFile(slice, '$name.glb');
+      if (file == null) return null;
+      // readGlb copies the binary chunk, so the file's native bytes are
+      // freed after it.
+      final owned = file.readOwned();
+      final ({Map<String, Object?> json, Uint8List bin}) glb;
+      try {
+        glb = readGlb(owned.bytes);
+      } finally {
+        owned.free();
+      }
+      final doc = b.glbDoc = GltfDocument(glb.json, [glb.bin]);
+      b
+        ..glbName = name
+        ..glbPrimitives = [
+          for (final m
+              in ((doc.json['meshes'] as List?) ?? const []).cast<Map>())
+            ...(m['primitives'] as List).cast<Map<String, Object?>>(),
+        ];
+    }
+    final doc = b.glbDoc!, primitives = b.glbPrimitives;
     if (k >= primitives.length) return null;
     final v = fsceneVertices(doc, primitives[k]);
     if (!v.skinned) return null;
-    final b = _skins;
     final floats = v.vertexCount * _skinSourceFloats;
     final at = b.vertices.add(
       v.vertices.buffer.asUint8List(v.vertices.offsetInBytes, floats * 4),
@@ -397,7 +419,10 @@ extension _SkinOnceDraws on LookPasses {
   /// (joints, mesh) a whole number of 64-thread groups, its joints this
   /// frame's bytes of its JointInfo block.
   DispatchPlan? _skinDispatch() {
-    final b = _skins;
+    final b = _skins
+      ..glbName = null
+      ..glbDoc = null
+      ..glbPrimitives = const [];
     final n = b.frame.length;
     if (n == 0) return null;
     // The places of the last dispatch in the same order, each with the same
