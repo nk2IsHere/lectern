@@ -54,7 +54,7 @@ bool meshDrawInView(MeshDraw d, List<double> planes) =>
 /// batches draw"]
 bool meshDrawInCameraView(MeshDraw d, List<double> planes) =>
     !d._agent.cull ||
-    boxInView(d.viewBox, d.viewWorld, planes) &&
+    _agentBoxInView(d.viewBox, d.viewWorld, d._agent._placed, planes) &&
         (d.mesh.flags & 1 != 0 ||
             sphereInFrustumAt(
               planes,
@@ -63,6 +63,34 @@ bool meshDrawInCameraView(MeshDraw d, List<double> planes) =>
               d.viewSphere.z,
               d.viewSphere.r,
             ));
+
+/// [boxInView] of an agent's box: the answer of the last call again for
+/// the same box, world and planes objects and the same count of the agent's
+/// moves [placed], which an agent's draws share and ask for one after
+/// another. A world written in place moves the count.
+bool _agentBoxInView(
+  List<double> box,
+  Float32List world,
+  int placed,
+  List<double> planes,
+) {
+  if (identical(box, _inViewBox) &&
+      identical(world, _inViewWorld) &&
+      identical(planes, _inViewPlanes) &&
+      placed == _inViewPlaced) {
+    return _inView;
+  }
+  _inViewBox = box;
+  _inViewWorld = world;
+  _inViewPlanes = planes;
+  _inViewPlaced = placed;
+  return _inView = boxInView(box, world, planes);
+}
+
+List<double>? _inViewBox, _inViewPlanes;
+Float32List? _inViewWorld;
+int _inViewPlaced = -1;
+bool _inView = false;
 
 /// [meshDrawInCameraView] for a local light's shadow face [v]: the agent's
 /// render object, its posed box, as a camera's view tests it. A batch's
