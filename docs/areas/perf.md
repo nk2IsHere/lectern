@@ -739,6 +739,30 @@ and skeletons (~0.9 GB of the slice).
 
 ### Allocation
 
+- Each isolate's KB a frame headless (`alloc_run --parts`, product AOT, 2026-12-14, `data/evidence/zeroalloc/`), main
+  0df807f7e against branch `fix-zeroalloc`: the build isolate on Ep102's courtyard (4–14 s) from 571 to 326, on its
+  Witherstorm escape (757–767 s) from 1,342 to 842, on Beacon Town (440–450 s) from 142 to 133 and on Fred Town
+  (1,604–1,614 s from a snapshot) from 364 to 324. The sim stays at 127, 201, 164 and 229, the UI's replica and plan
+  read at 53, 188, 14 and 28. The builder's make is most of the build isolate (309, 800, 121 and 300 after the cuts),
+  the codec's write 7 to 46. The sim's tick is 105 to 180 and its snapshot and send 22 to 49. The UI's plan read
+  holds a one-off large block of 14 MB at the courtyard and 37 MB at the Witherstorm.
+- The cuts: S1's builder writes an agent's bounds again in place while its sets hold and keeps the draws of a rigid
+  agent that moved (the Witherstorm's flying blocks) and of an agent whose view depth moved, with the translucent
+  draws' sort keys made again. A pass's skinned forms and row ids, the skin batch's places and the duplicate test's
+  lists are kept lists. A type-3 light's caster fit and light transform, a light's packed position, falloff and wrap
+  and S2's UV transform are written into kept storage. The trig functions of the exe's CRT return their region beside
+  the value, without a record: 16 bytes a call where it was 59. Plans stay byte-identical (`route_plan --digests
+  --codec --native` at 40 times of the courtyard, the Witherstorm and Beacon Town and at D1's 24 times of the
+  treehouse).
+- Left on S1's builder: the solve of an object whose lighting inputs moved (`lightObject`: its candidates, slots,
+  sorts and the result), an agent with a camera-facing palette set or an outline hull (its draws made anew each
+  frame), the per-view lists and light placements of `_scenePasses`, `AgentLook.read` of a look whose keys a chore
+  animates, `FrameSlots.slotPass`'s draw list in prismarine, cleared and grown each frame. On S2's builder the local
+  shadows' camera views and kept frames (`LocalShadowView.camera`, `_KeptLightFrame`), the light-env rows and the
+  post plan's resources. The sim is spread over the chore engine, Lua and the bindings with no site over 4 KB a frame.
+  The plan codec's read and write and the player's build-isolate messages (the timings maps, the ops lists) are the
+  plan stream's work.
+
 - The particles' kept draws against main 2ba7ab7c6, the release player on the M2 Pro with `--verbose_gc` and
   `--profile`, back to back in two rounds at loads 4.5 to 11 (2026-12-14, `data/evidence/keptinline/`): MB a frame,
   young collections, new draw objects a frame (`count.render.newDraws`) and the record ms at the median and the 90th
@@ -1640,6 +1664,11 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   `dart::Heap::CollectNewSpaceGarbage`. The frame of a collection: the GC log's clock fitted to `frames.jsonl`'s (the
   offset where the long pauses best fall inside long gaps). `--profile` has `gc.idle` (an idle point's collection,
   ms) and `gc.idleBudget` (the time it was given).
+- The bytes a frame of each isolate headless, counted to 256 bytes a part in a product AOT build: `dart run
+  tool/alloc_check.dart` in `mcsm_game` ([testing](testing.md) "Code checks"). `alloc_run --parts` splits each
+  isolate's part into its steps: the sim's tick and send, the UI's forward, apply and read, the build isolate's apply,
+  make and write. `alloc_run --plain` runs a window for `alloc_sites` on the profile engine's `dartvm`, a JIT that
+  boxes doubles that product code keeps unboxed: rank its other classes.
 - Allocation rates come from `--verbose_gc` (headless: `sim_gc_bench.dart` for the sim and its snapshots,
   `route_plan.dart --build-from=<t> [--codec]` for a builder). Dart 3.13's allocation profile reports heap contents, not
   rates.
@@ -1726,6 +1755,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- The builder's allocation cuts of `fix-zeroalloc` are measured headless only. Not checked: a release player pair with
+  `--verbose_gc` on the same windows, the gate's run time of `alloc_check` on a loaded machine and the Fred Town
+  snapshot after a change of the snapshot format (the window then replays from the route's start, about 6 minutes).
 - Ep102's Redstonia courtyard (`adv_ellieCourtyard`) on the owner's RTX 4060 Ti under Windows at 3840 × 2071 and
   120 Hz. Its CPU stages are light there (the owner's `--profile` of 0.4.10, `$MCSM_DATA/evidence/cpu0411/rtx`: record 2
   to 3 ms, build 4 to 5 ms, sim 3 to 4 ms) and its GPU's own time is 12 to 13 ms at the median and 15 to 19 ms at the

@@ -255,6 +255,17 @@ prismarine worktree with `dart tools/pin.dart link` runs the lints of that workt
   frame. Its options are `--list[=<kind>]`, `--summary`, `--why=<file>:<line>` (the calls from a root) and
   `--sdk-unknown`. It is a ratchet on `tools/lint/alloc_baseline.json` per package and kind, takes about 30 s and does
   not see the Flutter packages (the runner, the player).
+- `packages/mcsm_game/tool/alloc_check.dart` checks the bytes a frame that the sim, the build isolate and the UI
+  allocate over fixed windows of both seasons against the budgets in `tool/alloc_budget.json`, in KB a frame per
+  isolate. It builds `tool/alloc_run.dart` as a product AOT bundle, which allocates as the release player does. The
+  bundle replays each window headless with the three isolates' parts of a frame one after another, each send copying its
+  message as a send between isolates does. Each part is counted to 256 bytes: the run empties the new space before the
+  part and fills it after. The room that the part left gives its bytes. Two runs of one build agree within about 2 %,
+  the most where a part outgrows the new space and is counted at its size. The UI's part covers its replica and the
+  plan's read, not its record or Flutter's work. The windows are Ep102's courtyard and Witherstorm escape, Beacon Town
+  and Fred Town (from a snapshot) on routes in `$MCSM_DATA/reference/alloc/`. A window over a budget, a replay that
+  reaches another scene and a failed run exit with 1. `--update` writes the measured bytes with 5 % and 2 KB of margin,
+  `--only=<id>,…` picks windows and `--exe=<bundle's alloc_run>` skips the build.
 - `same_code <base> [<head>] [--each]` proves that a range changes only comments, whitespace and docs in Dart, Rust and
   C-like files by comparing token streams. Layout from `dart format`, `cargo fmt` and `dart fix` for directive order and
   quotes passes; any other change, or a file of another type, fails. Such a landing skips the corpus.
