@@ -72,6 +72,7 @@ bool rigVolume(BuildFrame f, SceneAgent a, Float64List out) {
   // Last made while the agent's pose and mesh list hold.
   final id = a.id, pose = a.poseVersion;
   if (id < 0 || pose < 0) return _rigVolume(f, a, out);
+  // alloc: once per frame memory
   final kept = _kept[f.memory] ??= _KeptVolumes();
   final k = kept.of(id);
   if (k.pose != pose ||
@@ -91,6 +92,7 @@ bool rigVolume(BuildFrame f, SceneAgent a, Float64List out) {
 
 /// An agent's volume ([rigVolume]) and the pose and meshes it is of.
 final class _KeptVolume {
+  // alloc: with the agent's volume
   final box = Float64List(6);
   bool any = false;
   int pose = -1;
@@ -100,6 +102,7 @@ final class _KeptVolume {
 
 /// The agents' kept volumes by agent number.
 final class _KeptVolumes {
+  // alloc: once per frame memory
   final _byId = <_KeptVolume?>[];
 
   _KeptVolume of(int id) {

@@ -766,6 +766,7 @@ class AgentWorld {
           : li.node;
       // `parent * m` (operator * is clone()..multiply: the same floats).
       while (_parents.length <= depth) {
+        // alloc: a longer chain of parents than any before
         _parents.add(Matrix4.zero());
       }
       final parent = worldInto(

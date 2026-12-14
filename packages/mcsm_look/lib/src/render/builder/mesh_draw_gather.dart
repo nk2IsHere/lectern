@@ -11,6 +11,7 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
   final rigs = caches.rigs;
   if (!identical(rigs._f, f)) rigs.begin(f);
   final every = f.everyAgent;
+  // alloc: the slot's first memo
   final memo = f.memory.agentMemo[_meshDrawsSlot] ??= AgentMemo();
   for (final a in agents) {
     if ((!a.visible && !every) || a.meshes.isEmpty) continue;

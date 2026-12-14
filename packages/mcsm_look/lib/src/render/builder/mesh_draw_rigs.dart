@@ -19,7 +19,9 @@ final class _RigFinder {
   /// The frames begun, and per rig agent number the frame its rig was
   /// made or kept in and that rig ([_rigOfAgent]).
   int _frames = 0;
+  // alloc: once per frame caches
   final _rigAt = <int>[];
+  // alloc: once per frame caches
   final _rigMade = <CinRig?>[];
 
   void begin(BuildFrame f) {

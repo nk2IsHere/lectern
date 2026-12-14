@@ -14,10 +14,13 @@ final class AgentMemoEntry {
 /// number ([SceneAgent.id]) once the name's entry was found for that agent
 /// object. An agent without a number is looked up by its name.
 final class AgentMemo {
+  // alloc: once per slot
   final _byName = <String, AgentMemoEntry>{};
 
   /// Per number the agent object whose name's entry [_byId] holds.
+  // alloc: once per slot
   final _ids = <SceneAgent?>[];
+  // alloc: once per slot
   final _byId = <AgentMemoEntry?>[];
 
   /// [a]'s name's entry, or null when it has none.

@@ -296,12 +296,18 @@ class RuntimeFrameSource
     Float32List? world;
     if (l.facing) {
       if (_facingRotation() case final r?) {
-        (rx, ry, rz, rw) = (r.x, r.y, r.z, r.w);
-        world = Matrix4.compose(
-          Vector3(px, py, pz),
-          Quaternion(r.x, r.y, r.z, r.w),
-          Vector3(1, 1, 1),
-        ).storage;
+        rx = r.x;
+        ry = r.y;
+        rz = r.z;
+        rw = r.w;
+        // Matrix4.compose's floats, made in scratch.
+        world =
+            (_facingScratch..setFromTranslationRotationScale(
+                  _facingAt..setValues(px, py, pz),
+                  _facingTurn..setValues(r.x, r.y, r.z, r.w),
+                  _one,
+                ))
+                .storage;
       }
     }
     _keepFrame(l, px, py, pz, rx, ry, rz, rw);
@@ -374,6 +380,7 @@ class RuntimeFrameSource
         !_same(pos[0], px) ||
         !_same(pos[1], py) ||
         !_same(pos[2], pz)) {
+      // alloc: a position that changed
       l._position = [px, py, pz];
     }
     if (rot.length != 4 ||
@@ -381,6 +388,7 @@ class RuntimeFrameSource
         !_same(rot[1], ry) ||
         !_same(rot[2], rz) ||
         !_same(rot[3], rw)) {
+      // alloc: a rotation that changed
       l._rotation = [rx, ry, rz, rw];
     }
   }
@@ -393,6 +401,7 @@ class RuntimeFrameSource
     }
     if (!held) {
       l
+        // alloc: a world that changed, a new object for its readers' keeps
         .._world = Float32List.fromList(world)
         .._placeVersion = ++_versions;
     }
@@ -403,6 +412,15 @@ class RuntimeFrameSource
       a == b && a.isNegative == b.isNegative;
 
   final _worldScratch = Matrix4.zero();
+
+  /// A camera-facing agent's world, position and rotation while they are
+  /// made ([_place]).
+  // alloc: once per frame source
+  final _facingScratch = Matrix4.zero();
+  // alloc: once per frame source
+  final _facingAt = Vector3.zero();
+  // alloc: once per frame source
+  final _facingTurn = Quaternion.identity();
   final _parentScratch = Matrix4.zero();
   static final _one = Vector3(1, 1, 1);
 

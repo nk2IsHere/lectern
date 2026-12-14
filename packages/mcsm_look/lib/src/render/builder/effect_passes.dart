@@ -52,6 +52,7 @@ bool _same(List<double> a, List<double> b) {
 /// source can't tell; [make] must read nothing but [a]'s keys and data
 /// that never change.
 T agentMemo<T>(BuildFrame f, SceneAgent a, String slot, T Function() make) =>
+    // alloc: a slot's first memo
     agentMemoIn(f.memory.agentMemo[slot] ??= AgentMemo(), a, make);
 
 /// One frame being built: the source, the plan context, the camera view
@@ -227,6 +228,7 @@ class BuildFrame {
     final lights = _lightScratch..clear();
     final envs = _envScratch..clear();
     final groups = _groupScratch..clear();
+    // alloc: the slot's first memo
     final kinds = memory.agentMemo['light kinds'] ??= AgentMemo();
     final agents = source.agents;
     for (var i = 0; i < agents.length; i++) {
