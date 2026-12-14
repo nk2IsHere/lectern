@@ -201,6 +201,10 @@ final class ReviewShots {
         } else {
           history.add(shot, meta);
         }
+        // The ring's copy is submitted and keeps the texture it reads. A
+        // texture left to its finalizer is let go inside the pause of a
+        // young collection, one native release a kept frame.
+        shot.prismarineRelease();
       }
     } on Exception catch (e) {
       works = false;
