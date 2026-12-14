@@ -382,7 +382,8 @@ class IsolateSim implements SimClient {
 }
 
 /// The calling thread's CPU time in nanoseconds (macOS
-/// `clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)`), or null elsewhere. With the wall time of the same span it tells
+/// `clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)`, Linux `clock_gettime`
+/// of the same clock), or null elsewhere. With the wall time of the same span it tells
 /// a thread that ran slowly from one that waited (perf: the player's sim).
 int? threadCpuNanos() {
   final f = _threadCpu;
@@ -397,6 +398,24 @@ final int Function()? _threadCpu = () {
             'clock_gettime_nsec_np',
           );
       return () => f(16); // CLOCK_THREAD_CPUTIME_ID
+    }
+    if (Platform.isLinux) {
+      final lib = DynamicLibrary.process();
+      final get = lib
+          .lookupFunction<
+            Int32 Function(Int32, Pointer<Int64>),
+            int Function(int, Pointer<Int64>)
+          >('clock_gettime');
+      // A timespec of two longs, made once for the thread clock's reads.
+      final ts = lib
+          .lookupFunction<
+            Pointer<Int64> Function(IntPtr),
+            Pointer<Int64> Function(int)
+          >('malloc')(16);
+      return () {
+        get(3, ts); // CLOCK_THREAD_CPUTIME_ID
+        return ts[0] * 1000000000 + ts[1];
+      };
     }
   } on Object {
     return null;

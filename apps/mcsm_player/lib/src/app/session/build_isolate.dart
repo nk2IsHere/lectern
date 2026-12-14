@@ -14,6 +14,7 @@ import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 import 'package:prismarine_loop/prismarine_loop.dart';
 
 import '../../mods.dart';
+import '../../sim/isolate_sim.dart' show threadCpuNanos;
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'plan_trace.dart';
@@ -393,9 +394,13 @@ class BuildIsolate {
           raiseThreadQos();
           kind = 'build';
           final sw = Stopwatch()..start();
+          // The build's own CPU time: against render.build, whether the
+          // thread ran slowly or waited off the CPU.
+          final cpu0 = threadCpuNanos();
           try {
             final b = maker.make(step, aspect, window);
             final buildMs = sw.elapsedMicroseconds / 1000;
+            final cpu1 = threadCpuNanos();
             final built = trace == null ? 0 : PlanTrace.now;
             final m = writer.write(b.plan, b.potential);
             final encoded = trace == null ? 0 : PlanTrace.now;
@@ -407,6 +412,8 @@ class BuildIsolate {
               {
                 ...b.timings,
                 'build': buildMs,
+                if (cpu0 != null && cpu1 != null)
+                  'buildCpu': (cpu1 - cpu0) / 1e6,
                 'encode': sw.elapsedMicroseconds / 1000 - buildMs,
               },
               null,
