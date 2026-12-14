@@ -52,13 +52,11 @@ void cullCasterSets(
   c
     ..buffer(casterArgsBuffer, slots * _stride * 20)
     ..buffer(casterStartBuffer, slots * _stride * 4);
-  final keep = f.memory.passMemo['cascadeCull batch'] ??= _CullKeep();
+  final keep = f.memory.passMemo['cascadeCull batch'] ??= _newKeep();
   keep as _CullKeep;
   final words = 4 + batches * 12;
-  if (keep.table.length < words) keep.table = Uint32List(words * 2);
-  if (keep.texels.length < casters.length * 12) {
-    keep.texels = Float32List(casters.length * 24);
-    keep.texelBytes = keep.texels.buffer.asUint8List();
+  if (keep.table.length < words || keep.texels.length < casters.length * 12) {
+    _grow(keep, words, casters.length);
   }
   final table = keep.table, texels = keep.texels;
   final texelBytes = keep.texelBytes;
@@ -115,32 +113,57 @@ void cullCasterSets(
   if (plan == null ||
       plan.groups[0] != groups ||
       !identical(keep.cascadesTex, cascadesTex)) {
-    // alloc: a cull of another size or cascades buffer
-    plan = keep.plan = DispatchPlan(
-      'cascadeCull',
-      cullBatchKernel,
-      [groups, 1, 1],
-      StageResources(
-        textures: {
-          'sBufferIndirectArgs': cascadesTex,
-          'sCullObjects': BufferTexture(objects, 'R32G32B32A32_FLOAT'),
-        },
-        storage: {
-          'RawCullBatches': InlineBuffer(batchTable),
-          'u0': const BufferRef(casterArgsBuffer, format: 'R32_UINT'),
-          'u1': const BufferRef(casterStartBuffer, format: 'R32_UINT'),
-        },
-      ),
-    );
+    plan = keep.plan = _cullPlan(groups, cascadesTex, objects, batchTable);
     keep.cascadesTex = cascadesTex;
   }
   c.passes.add(plan);
 }
 
+// alloc-cold: a scene's first cull
+_CullKeep _newKeep() => _CullKeep();
+
+// alloc-cold: more batches or sets than any frame before
+/// Grows [keep]'s table to twice [words] and its object rows to twice [sets].
+void _grow(_CullKeep keep, int words, int sets) {
+  if (keep.table.length < words) keep.table = Uint32List(words * 2);
+  if (keep.texels.length < sets * 12) {
+    keep.texels = Float32List(sets * 24);
+    keep.texelBytes = keep.texels.buffer.asUint8List();
+  }
+}
+
+// alloc-cold: a cull of another size or cascades buffer
+/// The cull's dispatch of [groups] groups over the roles' [objects] and
+/// [batchTable], with the cascades' planes in [cascadesTex].
+DispatchPlan _cullPlan(
+  int groups,
+  TextureRef cascadesTex,
+  Uint8List objects,
+  Uint8List batchTable,
+) => DispatchPlan(
+  'cascadeCull',
+  cullBatchKernel,
+  [groups, 1, 1],
+  StageResources(
+    textures: {
+      'sBufferIndirectArgs': cascadesTex,
+      'sCullObjects': BufferTexture(objects, 'R32G32B32A32_FLOAT'),
+    },
+    storage: {
+      'RawCullBatches': InlineBuffer(batchTable),
+      'u0': const BufferRef(casterArgsBuffer, format: 'R32_UINT'),
+      'u1': const BufferRef(casterStartBuffer, format: 'R32_UINT'),
+    },
+  ),
+);
+
 /// The batch's tables and dispatch, kept from frame to frame.
 final class _CullKeep {
+  // alloc: once per scene's memory
   Uint32List table = Uint32List(0), lastTable = Uint32List(0);
+  // alloc: once per scene's memory
   Float32List texels = Float32List(0);
+  // alloc: once per scene's memory
   Uint8List texelBytes = Uint8List(0);
   // alloc: once per scene's memory
   final objects = <Uint8List?>[];
@@ -159,6 +182,7 @@ Uint32List _wordsOf(Uint8List bounds) =>
 /// Whether [table]'s first [n] words are [keep]'s last, which it then keeps.
 bool _sameWords(_CullKeep keep, Uint32List table, int n) {
   var same = keep.lastTable.length == n;
+  // alloc: a table of another size
   if (!same) keep.lastTable = Uint32List(n);
   final last = keep.lastTable;
   for (var i = 0; i < n; i++) {
@@ -201,6 +225,7 @@ BufferRef casterArgsRef(int k, int b) {
   final byBatch = _argRefs[k] ??= [];
   while (byBatch.length <= b) {
     byBatch.add(
+      // alloc: once per set, batch and stride
       BufferRef(
         casterArgsBuffer,
         offset: (k * _stride + byBatch.length) * 20,
@@ -219,6 +244,7 @@ BufferRef casterStartRef(int k) {
     _startRefs.clear();
     _refsStride = _stride;
   }
+  // alloc: once per set and stride
   return _startRefs[k] ??= BufferRef(
     casterStartBuffer,
     offset: k * _stride * 4,
