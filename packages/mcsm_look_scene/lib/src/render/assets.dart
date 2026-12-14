@@ -286,7 +286,9 @@ class Assets implements RenderAssets {
   OwnedBytes _readTexture(String stem) {
     final rel = 'textures/$stem.ktx2';
     final f = files;
-    if (f != null) {
+    if (f is OverlaySource) {
+      if (f.file(rel) case final file?) return file.readOwned();
+    } else if (f != null) {
       if (f.exists(rel)) return OwnedBytes.heap(f.read(rel));
     } else if (sliceGameFile(slice, rel) case final file?) {
       return file.readOwned();
