@@ -1,0 +1,42 @@
+{
+  "newSpaceMB": 8,
+  "windows": [
+    {
+      "id": "s1-courtyard",
+      "route": "reference/alloc/ep102-court/route.jsonl",
+      "slice": "ep102_male",
+      "from": 4,
+      "until": 14,
+      "warm": 2,
+      "scene": "adv_ellieCourtyard.scene"
+    },
+    {
+      "id": "s1-witherstorm",
+      "route": "reference/alloc/origperf-wither/route.jsonl",
+      "slice": "ep102_male",
+      "from": 757,
+      "until": 767,
+      "warm": 2,
+      "scene": "adv_ellieCourtyard.scene"
+    },
+    {
+      "id": "s2-beacontown",
+      "route": "reference/alloc/ep201-owner/route.jsonl",
+      "slice": "ep201_female",
+      "from": 440,
+      "until": 450,
+      "warm": 2,
+      "scene": "adv_beaconTown.scene"
+    },
+    {
+      "id": "s2-fredtown",
+      "route": "reference/alloc/ep204-fred/route.jsonl",
+      "slice": "ep204_male",
+      "from": 1604,
+      "until": 1614,
+      "warm": 2,
+      "scene": "adv_underneathFredTown.scene",
+      "snapshot": "reference/alloc/ep204-fred/000100696.snap"
+    }
+  ]
+}
