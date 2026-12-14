@@ -52,30 +52,21 @@ ShadowSceneBounds _build(BuildFrame f) {
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [-double.infinity, -double.infinity, -double.infinity];
   final boxes = _boxes[f.memory] ??= {};
+  final unions = _unions[f.memory] ??= _AgentUnions();
   final agents = f.source.agents;
   for (var ai = 0; ai < agents.length; ai++) {
     final a = agents[ai];
-    // Only the light environment's objects make the box: BeaconTown's sky
-    // dome (its shadow cast off) and beacon beams (their materials' cast
-    // off) stay out, and the exe's box there is the town's. [ORACLE2 ep201
-    // BeaconTown, tag walk2-struggle: BufferShadow's scene box]
-    if (!a.visible || !castsEnvShadow(f, a)) continue;
-    final meshes = a.meshes;
-    for (var mi = 0; mi < meshes.length; mi++) {
-      final stem = meshes[mi];
-      if (meshHidden(f, a, stem)) continue;
-      final mesh = f.builder.assets.streams(stem);
-      final box = mesh?.boundingBox;
-      // Only meshes with shadow batches count (the sky's clouds have none
-      // and stay out of the oracle's scene box). [ORACLE2 A2 capture]
-      if (box == null || !mesh!.hasShadowBatches) continue;
-      final m = _worldBox(boxes[a.name] ??= {}, stem, a.world, box);
-      // The mesh's own union first: taking the last least and the first
-      // greatest corner, as the union of all corners does.
-      for (var i = 0; i < 3; i++) {
-        if (_f(lo[i] - m.box[i]) >= 0) lo[i] = m.box[i];
-        if (_f(hi[i] - m.box[3 + i]) < 0) hi[i] = m.box[3 + i];
-      }
+    if (!a.visible || a.meshes.isEmpty) continue;
+    // Each agent's union of its meshes' boxes, then the agents' unions:
+    // the last least and the first greatest corner within an agent and
+    // across agents, as the union of all corners takes them.
+    final u = unions.of(a);
+    if (!u.holds(a)) _agentUnion(f, a, boxes, u);
+    if (!u.any) continue;
+    final b = u.box;
+    for (var i = 0; i < 3; i++) {
+      if (_f(lo[i] - b[i]) >= 0) lo[i] = b[i];
+      if (_f(hi[i] - b[3 + i]) < 0) hi[i] = b[3 + i];
     }
   }
   if (lo[0] > hi[0]) {
@@ -163,6 +154,92 @@ ShadowSceneBounds _build(BuildFrame f) {
   _casters = keptCopyOf(_casters, casters);
   return ShadowSceneBounds(lo, hi, _casters!);
 }
+
+/// [u] made for [a]: the union of the world boxes of its meshes that make
+/// the scene box, with the versions it holds for.
+void _agentUnion(
+  BuildFrame f,
+  SceneAgent a,
+  Map<String, Map<String, _WorldBox>> boxes,
+  _AgentUnion u,
+) {
+  final b = u.box
+    ..fillRange(0, 3, double.infinity)
+    ..fillRange(3, 6, -double.infinity);
+  u
+    ..any = false
+    ..agent = a
+    ..keysVersion = a.keysVersion ?? -1
+    ..keysSet = a.keysSet
+    ..meshes = a.meshes;
+  // Only the light environment's objects make the box: BeaconTown's sky
+  // dome (its shadow cast off) and beacon beams (their materials' cast
+  // off) stay out, and the exe's box there is the town's. [ORACLE2 ep201
+  // BeaconTown, tag walk2-struggle: BufferShadow's scene box]
+  if (!castsEnvShadow(f, a)) return;
+  final meshes = a.meshes;
+  for (var mi = 0; mi < meshes.length; mi++) {
+    final stem = meshes[mi];
+    if (meshHidden(f, a, stem)) continue;
+    final mesh = f.builder.assets.streams(stem);
+    final box = mesh?.boundingBox;
+    // Only meshes with shadow batches count (the sky's clouds have none
+    // and stay out of the oracle's scene box). [ORACLE2 A2 capture]
+    if (box == null || !mesh!.hasShadowBatches) continue;
+    final m = _worldBox(boxes[a.name] ??= {}, stem, a.world, box);
+    for (var i = 0; i < 3; i++) {
+      if (_f(b[i] - m.box[i]) >= 0) b[i] = m.box[i];
+      if (_f(b[3 + i] - m.box[3 + i]) < 0) b[3 + i] = m.box[3 + i];
+    }
+    u.any = true;
+  }
+  // A union of no mesh holds wherever the agent stands.
+  if (u.any) u.placeVersion = a.placeVersion;
+}
+
+/// An agent's union of its meshes' world boxes in the scene box
+/// ([_agentUnion]) and what it was made under.
+final class _AgentUnion {
+  final box = Float64List(6);
+  bool any = false;
+  SceneAgent? agent;
+  int keysVersion = -1, placeVersion = -1;
+  Object? keysSet, meshes;
+
+  /// Whether [a]'s keys, mesh list and, for a union of meshes, its place
+  /// are those the union was made under; never for an agent whose source
+  /// can't tell.
+  bool holds(SceneAgent a) =>
+      keysVersion >= 0 &&
+      identical(agent, a) &&
+      a.keysVersion == keysVersion &&
+      identical(a.keysSet, keysSet) &&
+      identical(a.meshes, meshes) &&
+      (!any || placeVersion >= 0 && a.placeVersion == placeVersion);
+}
+
+/// The agents' unions by agent number, and one for agents without a
+/// number, made each time.
+final class _AgentUnions {
+  final _byId = <_AgentUnion?>[];
+  final _unnumbered = _AgentUnion();
+
+  _AgentUnion of(SceneAgent a) {
+    final id = a.id;
+    if (id < 0) return _unnumbered..agent = null;
+    if (id >= _byId.length) _grow(id);
+    return _byId[id] ??= _newUnion();
+  }
+
+  // alloc-cold: an agent's first union
+  _AgentUnion _newUnion() => _AgentUnion();
+
+  // alloc-cold: a number past the list's length
+  void _grow(int id) =>
+      _byId.length = id + 1 > _byId.length * 2 ? id + 1 : _byId.length * 2;
+}
+
+final _unions = Expando<_AgentUnions>('s2 scene box unions');
 
 /// [groups]' group of [key], last frame's (emptied) when it had one.
 _Group _groupOf(
