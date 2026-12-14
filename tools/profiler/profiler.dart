@@ -9,6 +9,7 @@ const tools = [
   'heap_diff',
   'heap_owners',
   'heap_report',
+  'heap_young',
   'observe',
   'profile',
 ];
@@ -19,7 +20,7 @@ dart tools/profiler/profiler.dart --path <tool>
 
 Runs <tool> of the prismarine checkout that the package config resolves. The
 arguments go to the tool. The tools are alloc_flame, alloc_sites, heap_diff,
-heap_owners, heap_report, observe and profile. `--path <tool>` prints the path of the
+heap_owners, heap_report, heap_young, observe and profile. `--path <tool>` prints the path of the
 Dart file of the tool for dart compile exe with --packages.
 `dart tools/profiler/profiler.dart <tool> --help` prints the usage of a tool.
 heap_owners gets --ours=mcsm,package:flutter_gpu unless the arguments give
