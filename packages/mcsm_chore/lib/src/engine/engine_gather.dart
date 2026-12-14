@@ -773,19 +773,19 @@ extension _ChoreGather on ChoreEngine {
             final v = vals[i];
             // In kept scratch, loaded into the frame's slot (perf: a
             // quaternion, vectors and a value per bone a frame).
-            var q = _poseQ
+            final q = _poseQ
               ..setValues(
                 v.rotation[0],
                 v.rotation[1],
                 v.rotation[2],
                 v.rotation[3],
               );
-            var ts = _poseT
+            final ts = _poseT
               ..setValues(v.translation[0], v.translation[1], v.translation[2]);
             if (mirror != null) {
-              final m = mirrorStored(JointValue(q, ts));
-              q = m.rotation;
-              ts = m.translation;
+              // mirrorStored in the scratch.
+              q.setValues(q.x, -q.y, -q.z, q.w);
+              ts.setValues(-ts.x, ts.y, ts.z);
             }
             final Vector3 t;
             if (p.additive) {
