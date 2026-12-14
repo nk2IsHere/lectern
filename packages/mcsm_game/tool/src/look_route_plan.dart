@@ -13,11 +13,10 @@
 /// `--build-from=<f>` builds every frame from f to t as the player's build
 /// isolate does (`--codec`: through the plan codec, digests of read-back plans), after
 /// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
-/// time a frame (`dart --verbose_gc`: its collections are the builder's
-/// allocation); `--out` writes the last plan. `--at=<t>,…` with `--digests`
+/// time a frame and its spread (`dart --verbose_gc` logs the builder's
+/// collections); `--out` writes the last plan. `--at=<t>,…` with `--digests`
 /// prints each time's digest, `--draw-census` its draws per pass by kind.
-/// `--replica` builds over a replica of the session fed each frame's
-/// snapshot, as the player's build isolate does with an isolate sim.
+/// `--replica` builds over a replica as the player's build isolate does.
 /// `--snapshot=<file>` starts a `--route` from that snapshot of it.
 library;
 
