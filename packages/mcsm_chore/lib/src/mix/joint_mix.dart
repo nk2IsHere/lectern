@@ -229,8 +229,8 @@ MixParts<JointValue> mixJointParts(
 }
 
 // Scratch for [_mixJointGeneral] (not re-entered: JointOps never mixes).
-final _sortedScratch = <MixEntry<JointValue>>[];
-final _shownValues = <JointValue>[];
+final _sortedScratch = KeptList<MixEntry<JointValue>>();
+final _shownValues = KeptList<JointValue>();
 var _shownWeights = Float64List(16);
 
 /// [_sortedLive] for joints, into a scratch list when it must sort.
@@ -248,7 +248,8 @@ List<MixEntry<JointValue>> _sortedLiveJoints(
   }
   if (ordered) return entries;
   final out = _sortedScratch..clear();
-  for (final e in entries) {
+  for (var k = 0; k < entries.length; k++) {
+    final e = entries[k];
     if (!(e.weight >= 1e-5)) continue;
     var i = out.length;
     out.add(e);

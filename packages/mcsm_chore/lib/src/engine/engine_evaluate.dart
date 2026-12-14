@@ -66,7 +66,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final clips = _clipsScratch
       ..clear()
       ..addAll(clipLayers);
-    for (final l in clips) {
+    for (var i = 0; i < clips.length; i++) {
+      final l = clips[i];
       if (!live(l.agent, l.scene)) continue;
       if (_clipLayerParts(l) case (final p, final pri)) {
         (perAgent[l.agent] ??= _layer(
@@ -195,7 +196,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final clips = _clipsScratch
       ..clear()
       ..addAll(clipLayers);
-    for (final l in clips) {
+    for (var i = 0; i < clips.length; i++) {
+      final l = clips[i];
       if (level >= 0 && (_depth[l.agent] ?? 0) != level) continue;
       if (!live(l.agent, l.scene)) continue;
       final sk = _skeleton(l.agent);

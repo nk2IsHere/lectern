@@ -313,7 +313,7 @@ class ChoreEngine {
   /// them, so it started their due sounds (formats/s2/sound-frame.md,
   /// "A chore removed after the sound frame").
   final removedSincePass = <ChoreInst>[];
-  final _passAdded = <ChoreInst>[];
+  final _passAdded = KeptList<ChoreInst>();
 
   /// Updates every chore's resources, emits voice/sound events and mixes each
   /// agent. Agents driven once stay in the result (at rest when released).
@@ -434,7 +434,7 @@ class ChoreEngine {
   /// An evaluation pass's layers by agent and its copy of [clipLayers]
   /// (cleared each pass, their storage kept; perf).
   final _perAgent = KeptMap<String, _Layer>();
-  final _clipsScratch = <ClipLayer>[];
+  final _clipsScratch = KeptList<ClipLayer>();
 
   /// With [EngineRules.skeletonsMixWhenDrawn]: whether [agent]'s skeleton
   /// mixes at its first use in the frame (it drew last frame); null mixes
@@ -467,7 +467,7 @@ class ChoreEngine {
   final _posedByLower = KeptMap<String, String>();
 
   /// The poses pass's agents [mixesFirst] held (frame scratch).
-  final _held = <String>[];
+  final _held = KeptList<String>();
 
   /// Evaluations so far (AgentState._made).
   int _evals = 0;
@@ -795,7 +795,7 @@ class ChoreEngine {
 
   // _emitEvents' scratch, reused each frame (perf).
   final _seen = <ResourceBinding>{};
-  final _ended = <ResourceBinding>[];
+  final _ended = KeptList<ResourceBinding>();
 
   /// Sound resources' started blocks (indices into `mBlocks`).
   final _triggered = <ResourceBinding, Set<int>>{};

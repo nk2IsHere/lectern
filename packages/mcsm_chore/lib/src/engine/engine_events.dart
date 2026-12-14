@@ -55,7 +55,8 @@ extension _ChoreEvents on ChoreEngine {
     for (final b in _active.keys) {
       if (!seen.contains(b)) ended.add(b);
     }
-    for (final b in ended) {
+    for (var i = 0; i < ended.length; i++) {
+      final b = ended[i];
       _end(b, _active[b]!.$1);
       _active.remove(b);
     }
@@ -63,8 +64,8 @@ extension _ChoreEvents on ChoreEngine {
     for (final b in _triggered.keys) {
       if (!seen.contains(b)) ended.add(b);
     }
-    for (final b in ended) {
-      _stopBlocks(b);
+    for (var i = 0; i < ended.length; i++) {
+      _stopBlocks(ended[i]);
     }
   }
 
