@@ -36,6 +36,39 @@ final class _AgentSets {
   /// The agent's manifest entry in the frame that last asked for these sets.
   SliceAgent? entry;
 
+  /// The agent object, its mesh list and its look's texture epoch that the
+  /// sets last held for. [rigid] is set when the agent had no skeleton then.
+  SceneAgent? agent;
+  List<String>? meshesOf;
+  int lookEpoch = -1;
+  bool rigid = true;
+
+  /// Whether these sets hold for [a] with [look] by the versions alone. The
+  /// agent object, keys, texture swaps, mesh list and look are those that
+  /// they last held for. A false answer says nothing.
+  bool heldBy(SceneAgent a, AgentLook look) {
+    final v = a.keysVersion;
+    final swaps = a.textures;
+    return identical(agent, a) &&
+        identical(this.look, look) &&
+        v != null &&
+        v == keysVersion &&
+        identical(a.keysSet, keysSet) &&
+        identical(meshesOf, a.meshes) &&
+        rigid == (a.bones == null) &&
+        identical(textures, swaps) &&
+        (swaps == null || swaps.version == texturesVersion) &&
+        look.textureEpoch == lookEpoch;
+  }
+
+  /// Takes [a] and [look] as the ones these sets hold for.
+  void heldFor(SceneAgent a, AgentLook look) {
+    agent = a;
+    meshesOf = a.meshes;
+    lookEpoch = look.textureEpoch;
+    rigid = a.bones == null;
+  }
+
   /// The bounds of the meshes of the entry's mesh list [casterMeshesOf],
   /// for the caster box.
   List<MeshBounds>? casterMeshes;
@@ -92,8 +125,14 @@ extension _TtAgentSets on LookPasses {
     // alloc: once per scene
     final byName = _agentSetsBy[frame] ??= {};
     final had = byName[a.name];
-    if (had != null && had.holds(a, look, rig)) return had..entry = entry;
-    return byName[a.name] = _makeSets(a, look, frame, rig)..entry = entry;
+    if (had != null && had.holds(a, look, rig)) {
+      return had
+        ..entry = entry
+        ..heldFor(a, look);
+    }
+    return byName[a.name] = _makeSets(a, look, frame, rig)
+      ..entry = entry
+      ..heldFor(a, look);
   }
 
   // alloc-cold: an agent whose sets changed

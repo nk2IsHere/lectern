@@ -44,6 +44,7 @@ import '../shader_index.dart';
 import '../tables/effect_table.g.dart';
 import '../texture_file.dart';
 import '../texture_texels.dart';
+import 'agent_memo.dart';
 import 'agent_reads.dart';
 import 'effect_programs.dart';
 import 'frame_builder.dart';
@@ -57,6 +58,7 @@ import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
 
 part 'look_agent_draws.dart';
+part 'look_agent_keep.dart';
 part 'look_agent_memo.dart';
 part 'look_agent_sets.dart';
 part 'look_duplicates.dart';
@@ -365,10 +367,21 @@ class LookPasses extends PassSet {
   /// Each agent's sets, bounds and draws as last made, by agent, look frame
   /// and view (look_agent_draws.dart): a scene's render textures draw it from
   /// other cameras in the same frame.
-  final _agentMemos = <String, HashMap<LookFrame, Map<String, _AgentMemo>>>{};
+  final _agentMemos = <String, HashMap<LookFrame, AgentMemo>>{};
+
+  /// The agent memos of the view being built, by agent number.
+  AgentMemo _memos = AgentMemo();
+
+  /// Each view's camera as last built, and the view being built's stamp,
+  /// which moves when its camera moves.
+  final _viewCameras = <String, _ViewCamera>{};
+  int _viewStamp = -1;
 
   /// The agent draws' scratch, refilled for each agent (look_agent_draws.dart).
-  final _skinnedObjects = KeptSet<LookObject>.identity();
+  final _agentLits = KeptList<ObjectLighting>();
+
+  /// The lighting each object's packed lighting was last packed from.
+  final _packedFrom = Expando<ObjectLighting>();
   final _agentLighting = KeptMap<LookObject, List<Vector4>>.identity();
   final _agentSolved = KeptMap<LookObject, ObjectLighting>.identity();
   final _castGroups = KeptSet<String>();
@@ -589,6 +602,9 @@ class LookPasses extends PassSet {
     // The view's frustum (flutter_scene frame) and the lights that cast,
     // for the agents out of view (_agentDraws).
     _frustum = Frustum.matrix(camera.transform);
+    // alloc: once per view
+    _viewStamp = (_viewCameras[label] ??= _ViewCamera()).stampOf(camera);
+    _memos = _agentMemosOf(frame);
     _castLights = [
       ...shadowLights(frame.lights),
       ...mapShadowLights(frame.lights),

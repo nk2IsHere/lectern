@@ -74,6 +74,41 @@ final class _AgentMemo {
   final (int, int) size;
   Float32List lit;
   final _KeptDraws? draws;
+
+  /// The lighting of each object of [bounds] that [lit] was packed from,
+  /// empty when [lit] is not the agent's lighting.
+  // alloc: once per agent memo
+  final litFrom = KeptList<ObjectLighting>();
+
+  /// The agent object, its sets object and its pose version that the bounds,
+  /// lighting and view test were last found under.
+  SceneAgent? agent;
+  _AgentSets? agentSets;
+  int poseVersion = -1;
+
+  /// The view's camera stamp and the agent's exclusion of the last view test
+  /// with its answer.
+  int viewStamp = -1;
+  bool excluded = false, lastInView = false;
+
+  /// Notes the [sets], the view's [stamp], the [pose] version, the
+  /// exclusion [out] and the view test's answer [inView] that this frame
+  /// found [a] under.
+  void found(
+    SceneAgent a,
+    _AgentSets sets,
+    int stamp,
+    int pose, {
+    required bool out,
+    required bool inView,
+  }) {
+    agent = a;
+    agentSets = sets;
+    poseVersion = pose;
+    viewStamp = stamp;
+    excluded = out;
+    lastInView = inView;
+  }
 }
 
 /// An agent's draws as made, kept with what they need each frame.
@@ -83,7 +118,10 @@ typedef _KeptDraws = ({
   // Each translucent draw's set, -1 for a set's depth before it.
   List<int> translucentSubs,
   List<_GlowSet> glow,
+  // The caster, whose first [casterSets] sets are the sets' own. The hulls'
+  // sets follow them.
   _ShadowAgent caster,
+  int casterSets,
   List<_SetParams> params,
   // The render textures its draws sample.
   List<_RenderTexture> rtts,
@@ -98,6 +136,9 @@ typedef _SetParams = ({
   SpecParams spec,
   bool specOn,
   _SetState state,
+  TtMaterial tt,
+  // An opaque set that casts, the one kind an agent out of the view draws.
+  bool castsOut,
 });
 
 /// A set's kept state in a view: its MaterialParams and S1Object bytes,
@@ -138,4 +179,39 @@ final class _SetState {
   Uint8List? vertexKey, viewInfo;
   Map<String, TextureRef>? textures;
   Map<int, SamplerState>? samplers;
+}
+
+/// A view's camera as last built and its stamp, which moves when the
+/// camera's transform, position or forward changes bit for bit.
+final class _ViewCamera {
+  // alloc: once per view
+  final _bits = Float32List(22);
+  int _stamp = -1;
+  static int _stamps = 0;
+
+  /// The stamp of [c], a new one when [c] differs from the last camera.
+  int stampOf(MirroredCamera c) {
+    final b = _bits, m = c.transform.storage;
+    var same = _stamp >= 0;
+    for (var i = 0; i < 16; i++) {
+      same = _put(b, i, m[i]) && same;
+    }
+    final p = c.position, f = c.forward;
+    same = _put(b, 16, p.x) && same;
+    same = _put(b, 17, p.y) && same;
+    same = _put(b, 18, p.z) && same;
+    same = _put(b, 19, f.x) && same;
+    same = _put(b, 20, f.y) && same;
+    same = _put(b, 21, f.z) && same;
+    if (!same) _stamp = ++_stamps;
+    return _stamp;
+  }
+
+  /// Writes [v] at [i]. Returns true when [i] held the same float.
+  static bool _put(Float32List b, int i, double v) {
+    final had = b[i];
+    b[i] = v;
+    final now = b[i];
+    return had == now && had.isNegative == now.isNegative;
+  }
 }

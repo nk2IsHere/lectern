@@ -28,23 +28,30 @@ extension _TtDuplicates on LookPasses {
     var level = 0;
     _DuplicateShape? shape;
     final seen = _duplicatesSeen;
+    // The earlier agents at the same translation x. The x sets most agents
+    // apart.
     final x = a.world[12];
-    for (var i = 0; i < seen.agents.length; i++) {
+    for (var i = seen.firstAt[x] ?? -1; i >= 0; i = seen.next[i]) {
       final b = seen.agents[i];
-      // The translation's x first: it tells most agents apart.
-      if (b.world[12] != x || !LookPasses._sameBits(a.world, b.world)) {
-        continue;
-      }
+      if (!LookPasses._sameBits(a.world, b.world)) continue;
       shape ??= _shapeOf(a, sets, bounds);
       if (_sameShape(shape, _shapeOf(b, seen.sets[i], seen.bounds[i]))) {
         level = math.max(level, seen.levels[i] + 1);
       }
     }
     level = math.min(level, _maxDuplicateLevel);
+    final at = seen.agents.length;
     seen.agents.add(a);
     seen.sets.add(sets);
     seen.bounds.add(bounds);
     seen.levels.add(level);
+    // A NaN x is the same as no other agent's.
+    if (x == x) {
+      seen.next.add(seen.firstAt[x] ?? -1);
+      seen.firstAt[x] = at;
+    } else {
+      seen.next.add(-1);
+    }
     return level;
   }
 
@@ -120,11 +127,18 @@ final class _DuplicatesSeen {
   final bounds = KeptList<_Bounds>();
   final levels = KeptList<int>();
 
+  /// The last agent at each world x. [next] holds each agent's earlier one
+  /// at its x, or −1.
+  final firstAt = KeptMap<double, int>();
+  final next = KeptList<int>();
+
   void clear() {
     agents.clear();
     sets.clear();
     bounds.clear();
     levels.clear();
+    firstAt.clear();
+    next.clear();
   }
 }
 

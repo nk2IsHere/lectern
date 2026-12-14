@@ -165,6 +165,10 @@ extension AgentLookTextures on AgentLook {
     }
   }
 
+  /// Moves with each texture transform or texture instance that the look
+  /// forgot, of any stem.
+  int get textureEpoch => _uvCounter + _instanceCounter;
+
   /// Bumped for [texture]'s stem by [dropTextureInstances]: a reader that
   /// kept its [textureInstance] or [emissiveIntensity] reads it again.
   int textureInstanceEpochOf(String? texture) =>

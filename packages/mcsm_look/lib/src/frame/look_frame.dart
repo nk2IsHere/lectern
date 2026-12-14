@@ -41,6 +41,9 @@ class LookObject {
   int _relVersion = -1;
   ObjectLighting? _cached;
 
+  /// Its group's stamp ([LookFrame.groupStamp]) at the last solve.
+  int _groupStamp = -1;
+
   /// The lighting the last [LookFrame.solve] returned (null before one).
   ObjectLighting? get lighting => _cached;
 
@@ -48,6 +51,14 @@ class LookObject {
   /// (null without LightEnv).
   Vector3? get probePoint => _probe?.point;
   int get probeCell => _probe?.cell ?? 0;
+}
+
+/// A light group's stamp and the versions of the lights it was made from,
+/// −1 for a light outside the group, then the scene's version.
+final class _GroupStamp {
+  int frame = -1, stamp = -1, count = -1;
+  // alloc: once per light group
+  var versions = Int64List(0);
 }
 
 /// A render object's LightEnv sample (formats/telltale/visual/shading.md
@@ -488,6 +499,62 @@ class LookFrame {
     return o._relVersion;
   }
 
+  /// Returns [group]'s stamp in this frame. The stamp moves when a light
+  /// joins or leaves the group, a light of the group changed its print or
+  /// the scene's lighting changed since the last frame that asked.
+  int groupStamp(String group) {
+    // alloc: a light group's first stamp
+    final g = _groupStamps[group] ??= _GroupStamp();
+    if (g.frame == _solveFrame && _solveReady) return g.stamp;
+    g.frame = _solveFrame;
+    final n = lights.length;
+    // alloc: once the group's lights outgrow the record
+    if (g.versions.length < n + 1) g.versions = Int64List(n * 2 + 2);
+    final v = g.versions;
+    var same = g.count == n && _printCount == n;
+    var k = 0;
+    for (var i = 0; i < n; i++) {
+      // A light outside the group counts as −1 at its place.
+      final x = lights[i].groups.contains(group) ? _lightVersions2[i] : -1;
+      if (v[k] != x) {
+        v[k] = x;
+        same = false;
+      }
+      k++;
+    }
+    if (v[k] != _sceneVersion2) {
+      v[k] = _sceneVersion2;
+      same = false;
+    }
+    g.count = n;
+    if (!same || g.stamp < 0) g.stamp = ++_stamps;
+    return g.stamp;
+  }
+
+  final _groupStamps = <String, _GroupStamp>{};
+
+  /// The count that gives every frame's group stamps. An object solved in
+  /// the frames of two scenes takes no other frame's stamp as its own.
+  static int _stamps = 0;
+
+  /// Whether [solve] of [o] this frame would give its last lighting again
+  /// unread, with [look] as the look of [o]'s agent. Its key holds for its
+  /// centre and radius as set, its group's stamp is the one it was solved
+  /// under and its slot-0 light settled. The caller vouches that the LightEnv point
+  /// that [solve] would get is the last one.
+  bool solveHolds(LookObject o, AgentLook look) {
+    final key = o._key;
+    return _solveReady &&
+        _printCount == lights.length &&
+        o._cached != null &&
+        key != null &&
+        identical(key.look, look) &&
+        identical(key.previousSlot0, o.previousSlot0) &&
+        key.radius == o.radius &&
+        key.center == o.center &&
+        o._groupStamp == groupStamp(o.group);
+  }
+
   // Per light (by index in [lights]): its print's version, bumped when its
   // print differs from the last frame's; the scene print's likewise.
   final _lastPrints = <Float64List>[];
@@ -639,6 +706,9 @@ class LookFrame {
       );
     }
     final version = lightingVersion(o);
+    if (_solveReady && _printCount == lights.length) {
+      o._groupStamp = groupStamp(o.group);
+    }
     if (_solveReady &&
         o._cached != null &&
         o._key!.holds(version, o.center, o.radius, env, a, o.previousSlot0)) {
