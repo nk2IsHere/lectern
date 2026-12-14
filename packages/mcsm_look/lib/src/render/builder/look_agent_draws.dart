@@ -277,7 +277,16 @@ extension _TtAgentDraws on LookPasses {
       for (final x in d.params) {
         final st = x.state;
         _frameBlocks[st.paramsRole.block] = st.paramsBytes;
-        if (sameLit) _steadyCandidate(st.params, st.paramsBytes);
+        if (sameLit) {
+          // The shadow members as a new block has them, before the shadow
+          // pass writes this frame's. A set that stopped receiving, or is out
+          // of the view, holds none of an earlier frame's.
+          if (_TtAgentKeep._shadowMembersMade(st.params, x.base)) {
+            _steadyCandidate(st.params, st.paramsBytes);
+          } else {
+            _putParams(st, x.base, lighting[x.object]!);
+          }
+        }
         final prim = st.prim!;
         if (still) {
           // A still agent's object block holds last frame's bytes.
@@ -737,11 +746,23 @@ extension _TtAgentKeep on LookPasses {
     return false;
   }
 
-  /// Whether [kept] holds the first [n] floats of [now].
+  /// Whether [kept] holds the first [n] floats of [now], bit for bit.
   static bool _sameLit(Float32List kept, Float32List now, int n) {
     if (kept.length != n) return false;
     for (var i = 0; i < n; i++) {
-      if (kept[i] != now[i]) return false;
+      final x = kept[i], y = now[i];
+      if (x != y || x.isNegative != y.isNegative) return false;
+    }
+    return true;
+  }
+
+  /// Whether the shadow members of the set block [params] hold the values
+  /// of its constants [base], bit for bit.
+  static bool _shadowMembersMade(Float32List params, Float32List base) {
+    const from = _TtShadowPlan._shadow * 4, to = from + 16;
+    for (var i = from; i < to; i++) {
+      final x = params[i], y = base[i];
+      if (x != y || x.isNegative != y.isNegative) return false;
     }
     return true;
   }
