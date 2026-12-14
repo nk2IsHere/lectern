@@ -69,6 +69,55 @@ final _skinnedShapes = Expando<_RigShape>('rig shape, skinned');
 /// stored box. (formats/s2/lighting.md "Cinematic rig shadows")
 /// [ORACLE2 ep201 recap, tags shpig, mbgroup, recap16, mbjesse]
 bool rigVolume(BuildFrame f, SceneAgent a, Float64List out) {
+  // Last made while the agent's pose and mesh list hold.
+  final id = a.id, pose = a.poseVersion;
+  if (id < 0 || pose < 0) return _rigVolume(f, a, out);
+  final kept = _kept[f.memory] ??= _KeptVolumes();
+  final k = kept.of(id);
+  if (k.pose != pose ||
+      !identical(k.agent, a) ||
+      !identical(k.meshes, a.meshes)) {
+    k
+      ..any = _rigVolume(f, a, k.box)
+      ..pose = pose
+      ..agent = a
+      ..meshes = a.meshes;
+  }
+  for (var i = 0; i < 6; i++) {
+    out[i] = k.box[i];
+  }
+  return k.any;
+}
+
+/// An agent's volume ([rigVolume]) and the pose and meshes it is of.
+final class _KeptVolume {
+  final box = Float64List(6);
+  bool any = false;
+  int pose = -1;
+  SceneAgent? agent;
+  Object? meshes;
+}
+
+/// The agents' kept volumes by agent number.
+final class _KeptVolumes {
+  final _byId = <_KeptVolume?>[];
+
+  _KeptVolume of(int id) {
+    if (id >= _byId.length) _grow(id);
+    return _byId[id] ??= _newVolume();
+  }
+
+  // alloc-cold: an agent's first volume
+  _KeptVolume _newVolume() => _KeptVolume();
+
+  // alloc-cold: a number past the list's length
+  void _grow(int id) =>
+      _byId.length = id + 1 > _byId.length * 2 ? id + 1 : _byId.length * 2;
+}
+
+final _kept = Expando<_KeptVolumes>('rig volumes');
+
+bool _rigVolume(BuildFrame f, SceneAgent a, Float64List out) {
   // By the agent's mesh list (a source keeps it while its meshes hold),
   // not its keys: the shape reads only its meshes and whether it is
   // skinned (perf: made again each frame its keys could not be told
