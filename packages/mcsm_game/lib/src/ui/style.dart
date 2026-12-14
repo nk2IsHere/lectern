@@ -13,6 +13,7 @@ import 'package:mcsm_chore/mcsm_chore.dart'
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart'
     show ChoreHandle, PropSet, RuntimeBaseLayers;
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
@@ -89,21 +90,32 @@ class StyleSystem {
   /// starts or ends its agent's mood cross-fade, and the fading idles take
   /// the resource's Incoming and Outgoing curves.
   void updateTransitions() {
-    for (final t in [...transitions]) {
-      final st = agents[t.agent];
-      if (t.dead || st == null || !t.agent.alive) {
-        transitions.remove(t);
-        continue;
+    // Over a copy that a walk started inside this one stacks above.
+    final c = _walkCopy, base = c.length;
+    c.addAll(transitions);
+    final end = c.length;
+    try {
+      for (var i = base; i < end; i++) {
+        final t = c[i];
+        final st = agents[t.agent];
+        if (t.dead || st == null || !t.agent.alive) {
+          transitions.remove(t);
+          continue;
+        }
+        if (t.muted) continue;
+        final v = t.now();
+        if (v != t.acted) {
+          t.acted = v;
+          st._transitionValue(v, t);
+        }
+        st._transitionCurves(t);
       }
-      if (t.muted) continue;
-      final v = t.now();
-      if (v != t.acted) {
-        t.acted = v;
-        st._transitionValue(v, t);
-      }
-      st._transitionCurves(t);
+    } finally {
+      c.length = base;
     }
   }
+
+  final _walkCopy = KeptList<StyleTransition>();
 
   /// `Style::SetupAgent`.
   void setUpAgent(GameAgent a) {

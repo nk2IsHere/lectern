@@ -219,16 +219,21 @@ class IdleManager {
 
   /// Completes the fade-ins that reached full contribution (their fade
   /// callback runs Activate).
-  void step(double dt) {
-    for (final g in _groups.values) {
-      for (final s in g.values) {
-        for (final h in [...s.fadingIn]) {
-          if (!h.isPlaying) {
-            s.fadingIn.remove(h);
-          } else if (!h.controller.fading) {
-            _activate(s, h);
-          }
-        }
+  void step(double dt) => _groups.forEach(_stepGroup_);
+
+  late final _stepGroup_ = _stepGroup;
+  late final _stepSlot_ = _stepSlot;
+
+  void _stepGroup(String _, Map<int, _Slot> g) => g.forEach(_stepSlot_);
+
+  void _stepSlot(int _, _Slot s) {
+    if (s.fadingIn.isEmpty) return;
+    // Over a copy, as an activation changes the list.
+    for (final h in [...s.fadingIn]) {
+      if (!h.isPlaying) {
+        s.fadingIn.remove(h);
+      } else if (!h.controller.fading) {
+        _activate(s, h);
       }
     }
   }
