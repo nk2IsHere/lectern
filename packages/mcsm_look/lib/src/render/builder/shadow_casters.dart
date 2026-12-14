@@ -52,6 +52,7 @@ ShadowSceneBounds _build(BuildFrame f) {
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [-double.infinity, -double.infinity, -double.infinity];
   final boxes = _boxes[f.memory] ??= {};
+  // alloc: once per frame memory
   final unions = _unions[f.memory] ??= _AgentUnions();
   final agents = f.source.agents;
   for (var ai = 0; ai < agents.length; ai++) {
@@ -80,44 +81,28 @@ ShadowSceneBounds _build(BuildFrame f) {
   // Intro, eids 1624–1650: all fourteen casters in that order]
   final draws = meshDraws(f, shadow: true);
   // A mesh's batches come together: its reach and group are looked up once
-  // per run of the same agent and mesh.
-  SceneAgent? lastAgent;
-  String? lastStem;
-  var lastReach = false;
-  List<MeshDraw>? lastGroup;
-  final order = _newestFirst(f, draws);
-  for (var oi = 0; oi < draws.length; oi++) {
-    final d = draws[order[oi]];
-    if (!d.castsEnvShadow) continue;
-    // A caster's groups must meet those the key light lights (Groups).
-    // [formats/s2/lighting.md "Light groups"]
-    if (d.groupMask & keyGroups == 0) continue;
-    final box = d.mesh.boundingBox;
-    if (box == null) continue;
-    // With rows the unskinned casters are the cascade pass's rows, their
-    // reach tested on the GPU (cascadeRowDraws).
-    if (f.builder.rows && !d.skinned) continue;
-    if (!identical(d.agent, lastAgent) || d.stem != lastStem) {
-      lastAgent = d.agent;
-      lastStem = d.stem;
-      // The key made once per agent and mesh (perf: a record per run).
-      final key = (_keys[d.agent.name] ??= {})[d.stem] ??= (
-        d.agent.name,
-        d.stem,
-      );
-      lastReach = reach[key] ??= _overlaps(
-        _worldBox(
-          boxes[d.agent.name] ??= {},
-          d.stem,
-          d.agent.world,
-          box,
-        ).rect(rect.$1),
-        rect.$2,
-      );
-      lastGroup = lastReach ? _groupOf(groups, key).draws : null;
+  // per run of the same agent and mesh, the runs made again only when the
+  // draws or the key light's groups change.
+  // alloc: once per frame memory
+  final runs = (_runs[f.memory] ??= _CasterRuns())..update(f, draws, keyGroups);
+  final picks = runs.picks, starts = runs.starts;
+  for (var r = 0; r < runs.keys.length; r++) {
+    final key = runs.keys[r];
+    final agent = draws[picks[starts[r]]].agent;
+    final reaches = reach[key] ??= _overlaps(
+      _worldBox(
+        boxes[agent.name] ??= {},
+        key.$2,
+        agent.world,
+        runs.boxes[r],
+      ).rect(rect.$1),
+      rect.$2,
+    );
+    if (!reaches) continue;
+    final group = _groupOf(groups, key).draws;
+    for (var i = starts[r]; i < starts[r + 1]; i++) {
+      group.add(draws[picks[i]]);
     }
-    if (!lastReach) continue;
-    lastGroup!.add(d);
   }
   // Each group's caster kept while it holds the same draws, the list of
   // them too (perf: a list and a caster per group a frame; meshBounds
@@ -163,9 +148,11 @@ void _agentUnion(
   Map<String, Map<String, _WorldBox>> boxes,
   _AgentUnion u,
 ) {
-  final b = u.box
-    ..fillRange(0, 3, double.infinity)
-    ..fillRange(3, 6, -double.infinity);
+  final b = u.box;
+  for (var i = 0; i < 3; i++) {
+    b[i] = double.infinity;
+    b[3 + i] = -double.infinity;
+  }
   u
     ..any = false
     ..agent = a
@@ -200,6 +187,7 @@ void _agentUnion(
 /// An agent's union of its meshes' world boxes in the scene box
 /// ([_agentUnion]) and what it was made under.
 final class _AgentUnion {
+  // alloc: with the agent's union
   final box = Float64List(6);
   bool any = false;
   SceneAgent? agent;
@@ -221,7 +209,9 @@ final class _AgentUnion {
 /// The agents' unions by agent number, and one for agents without a
 /// number, made each time.
 final class _AgentUnions {
+  // alloc: once per frame memory
   final _byId = <_AgentUnion?>[];
+  // alloc: once per frame memory
   final _unnumbered = _AgentUnion();
 
   _AgentUnion of(SceneAgent a) {
@@ -240,6 +230,74 @@ final class _AgentUnions {
 }
 
 final _unions = Expando<_AgentUnions>('s2 scene box unions');
+
+/// The key light's skinned casters of a shadow draw list in the light
+/// environment's order, newest agent first ([_newestFirst]), by runs of one
+/// agent and mesh: each run's key and mesh box, and its draws'
+/// indices from [starts] to the next run's start in [picks].
+final class _CasterRuns {
+  List<MeshDraw>? _draws;
+  Object? _agents;
+  int _groups = -1;
+  bool _rows = false;
+  // alloc: once per frame memory, as the lists below
+  final keys = KeptList<(String, String)>();
+  // alloc: once per frame memory
+  final boxes = KeptList<List<double>>();
+  // alloc: once per frame memory
+  final starts = KeptList<int>();
+  // alloc: once per frame memory
+  final picks = KeptList<int>();
+
+  /// Makes the runs of [draws] again unless they are those of the same
+  /// list, agents, key light groups [keyGroups] and rows setting.
+  void update(BuildFrame f, List<MeshDraw> draws, int keyGroups) {
+    final list = f.source.agents, rows = f.builder.rows;
+    if (identical(_draws, draws) &&
+        identical(_agents, list) &&
+        _groups == keyGroups &&
+        _rows == rows) {
+      return;
+    }
+    _draws = draws;
+    _agents = list;
+    _groups = keyGroups;
+    _rows = rows;
+    keys.clear();
+    boxes.clear();
+    starts.clear();
+    picks.clear();
+    SceneAgent? lastAgent;
+    String? lastStem;
+    final order = _newestFirst(f, draws);
+    for (var oi = 0; oi < draws.length; oi++) {
+      final d = draws[order[oi]];
+      if (!d.castsEnvShadow) continue;
+      // A caster's groups must meet those the key light lights (Groups).
+      // [formats/s2/lighting.md "Light groups"]
+      if (d.groupMask & keyGroups == 0) continue;
+      final box = d.mesh.boundingBox;
+      if (box == null) continue;
+      // With rows the unskinned casters are the cascade pass's rows, their
+      // reach tested on the GPU (cascadeRowDraws).
+      if (rows && !d.skinned) continue;
+      if (!identical(d.agent, lastAgent) || d.stem != lastStem) {
+        lastAgent = d.agent;
+        lastStem = d.stem;
+        // The key made once per agent and mesh (perf: a record per run).
+        keys.add(
+          (_keys[d.agent.name] ??= {})[d.stem] ??= (d.agent.name, d.stem),
+        );
+        boxes.add(box);
+        starts.add(picks.length);
+      }
+      picks.add(order[oi]);
+    }
+    starts.add(picks.length);
+  }
+}
+
+final _runs = Expando<_CasterRuns>('s2 caster runs');
 
 /// [groups]' group of [key], last frame's (emptied) when it had one.
 _Group _groupOf(
