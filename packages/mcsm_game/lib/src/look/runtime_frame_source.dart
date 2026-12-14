@@ -821,11 +821,10 @@ class RuntimeFrameSource
     // extras have no chores of their own.
     var posed = a.name;
     String? skeleton = a.skeleton;
-    if (share != null && share.toLowerCase() != a.name.toLowerCase()) {
-      if (_slice.agent(share) case final s? when s.skeleton != null) {
-        posed = s.name;
-        skeleton = s.skeleton;
-      }
+    if (share != null) {
+      _findShared(memo, share, a);
+      posed = memo.sharePosed!;
+      skeleton = memo.shareSkeleton;
     }
     if (posed != l._posed || skeleton != l._skeleton) {
       l

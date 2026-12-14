@@ -190,6 +190,13 @@ final class _Keyed {
   List<String>? meshes;
   bool visible = true, facing = false;
   String? share;
+
+  /// The agent that [share] named for [shareFor] and its skeleton, found
+  /// under the slice's agent epoch and snapshot reads [shareEpoch] and
+  /// [shareReads].
+  String? shareOf, sharePosed, shareSkeleton;
+  Object? shareFor;
+  int shareEpoch = -1, shareReads = -1;
 }
 
 /// Whether none of the keys that [_update] reads was marked after [tick].

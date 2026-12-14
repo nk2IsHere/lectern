@@ -265,6 +265,35 @@ const _unknownChain = 1 << 20;
 /// frame's worlds agree with it below that.
 const _keptChain = 12;
 
+extension _SharedSkeletons on RuntimeFrameSource {
+  /// Keeps in [memo] the agent whose pose skins entry [a]'s meshes by its
+  /// [share] key and that agent's skeleton, found again only when the
+  /// slice's answer for the name may have changed.
+  void _findShared(_Keyed memo, String share, SliceAgent a) {
+    final slice = _slice;
+    if (identical(memo.shareOf, share) &&
+        identical(memo.shareFor, a) &&
+        slice.namesCacheable &&
+        memo.shareEpoch == slice.agentEpoch &&
+        memo.shareReads == slice.snapReads) {
+      return;
+    }
+    memo
+      ..shareOf = share
+      ..shareFor = a
+      ..shareEpoch = slice.agentEpoch
+      ..shareReads = slice.snapReads
+      ..sharePosed = a.name
+      ..shareSkeleton = a.skeleton;
+    if (share.toLowerCase() == a.name.toLowerCase()) return;
+    if (slice.agent(share) case final s? when s.skeleton != null) {
+      memo
+        ..sharePosed = s.name
+        ..shareSkeleton = s.skeleton;
+    }
+  }
+}
+
 extension _AttachedWorlds on RuntimeFrameSource {
   /// The world of [l], attached to the root of another agent of this frame,
   /// in scratch: the parent's world placed this frame times [l]'s local
