@@ -926,6 +926,46 @@ agent's placement and pose check in the source and the rig volumes of animated r
 main's by `route_plan --digests --codec`. The captures of the free walk at eight times with their events and audio and
 D1 are main's on the M2 Pro.
 
+### The originals on the RTX under Wine
+
+GameApp.exe and Minecraft2.exe ran free in the Wine oracle on the workstation's RTX 4060 Ti under Linux at
+3840 × 2160 (2026-12-14, loads of 0.8 to 2.1, no player beside them, `$MCSM_DATA/evidence/origperf`). Wine 11 and DXVK
+3.1.1 translate their D3D9 and D3D11 calls to Vulkan. The numbers are an upper bound on the originals' cost under
+Windows, not their cost there. The harness's ring of timing marks (`trace`, drained every 50 ms) gave the time between
+Presents and between frame begins. The games presented through a rootful Xwayland at 3840 × 2160 in a headless GNOME
+Shell at 120 Hz. The oracle's own Xvfb copies each picture through the CPU and held S1's main menu at 220 ms a frame at
+this size. `Window Size` and `Windowed` were set in the running game and not saved. S1 ran at Render Quality 7, the
+shipped default (level 0), S2 on the oracle's prefs (Render Quality 9, HBAO preset 5). Ours is app-c411e (main with
+engine prismarine16) replaying the owner's routes through `worst/scripts/run.sh` on the same machine, in a headless GNOME
+Shell at 3840 × 2160 and 120 Hz in FIFO mode. Its frame gap does not go under 8.3 ms.
+
+| Scene | Original, frame p50/p90/p99 ms | fps | GPU load | Ours, frame gap p50/p90/p99 ms | Ours, GPU's own p50/p90/p99 ms | fps | GPU load |
+|---|---|---|---|---|---|---|---|
+| Ep102 courtyard intro, `cs_Enter_94` 2–21 s | 2.83/3.18/3.43 | 349 | 99–100 % | 8.34/14.80/18.67 | 8.61/16.48/21.36 | 105 | 99 % |
+| Ep102 Witherstorm courtyard, from `cs_Enter_1` | 3.13/3.68/4.09 (46 s) | 318 | 99–100 % | 14.80/21.12/27.71 (757–800 s) | 16.84/22.77/37.86 | 71 | 100 % |
+| Ep102 Witherstorm courtyard to the exit | not reached | | | 11.20/18.54/26.10 (757–839 s) | 14.26/21.58/34.78 | 79 | 100 % |
+| Ep201 Beacon Town free walk, vsync as shipped | 8.33/8.52/8.90 | 119 | 80 % | 8.33/10.75/12.88 (435–490 s) | 3.96/9.61/15.32 | 119 | 96 % |
+| Ep201 Beacon Town free walk, vsync off | 6.59/6.90/7.30 | 152 | 99 % | | | | |
+
+S1 has no frame limiter of its own. Its main loop ran tens of thousands of frames a second at the main menu. In a scene its
+render thread presented once per main frame. In a window it presents without vsync (DXVK's IMMEDIATE mode).
+Full screen it asks for vsync (FIFO) and held an even 60.0 fps here, the 59.99 Hz of the mode that Xwayland offers,
+where the same scene ran at 360 fps in a window just before. S2 presents with a sync interval of 1 in a window and full
+screen alike and held 120 fps at 120 Hz. DXVK's `dxgi.syncInterval = 0` took the vsync off for the last row.
+
+S1's courtyard costs the original about 3 ms a frame with its GPU fully busy. Our GPU's own time there is 8.6 ms in the
+intro and 14 to 17 ms with the Witherstorm, three to five times as much. Beacon Town costs the original 6.6 ms a frame
+with its GPU fully busy, more than our GPU's own 4.0 ms at the median. At the 90th percentile ours is held by the build
+(12.0 ms).
+
+Not checked: the originals under Windows, their GPU time per pass and the original's bridge (`cs_theBridgeTooFar`) and
+run out of Redstonia. Without input the exe took the fail branches (`cs_failDescentIntoMadness_1`,
+`cs_failTentacleDodge_1`) and showed "You died" after about 47 s. Its window ends at the tentacle attacks. The
+Witherstorm start is the debug menu's "Ellie Witherstorm" with `2 - Ellie Interior - Escape Started` set first. The
+original's Beacon Town is Jesse standing for 20 s and walking for 18 s after the "Beacon Town - Freewalk" debug start,
+not the owner's route. In a window S1's swap chain is 3840 × 2140 (Wine's caption) for a back buffer of 3840 × 2160. Our
+replays step one recorded frame of the route's dt per display frame, while the originals run at the wall clock.
+
 ### S1 in real time
 
 Ep101's route to 240 s (2026-11-13, M2 Pro at 120 Hz): frame gap p50 8.35 ms, p95 11.0 ms, 52 gaps over 20 ms in 7,200
@@ -1636,7 +1676,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   to 3 ms, build 4 to 5 ms, sim 3 to 4 ms) and its GPU's own time is 12 to 13 ms at the median and 15 to 19 ms at the
   90th percentile, about 56 pictures a second unpaced. A replay looks faster than play because it leaves pacing off and
   steps a recorded frame each display frame. The pacer of 0.4.10 held 30 there for 14 minutes; 0.4.11's holds 40 and
-  tries 60 (frame pacing above). Not checked: the courtyard under Windows with 0.4.11, the GPU's own time per pass at
+  tries 60 (frame pacing above). GameApp.exe draws the same courtyard in about 3 ms a frame under Wine on the
+  workstation's RTX ("The originals on the RTX under Wine" above). Not checked: the courtyard under Windows with
+  0.4.11, the GPU's own time per pass at
   4K, and whether the late steps at every rate come from the raster thread lagging behind long GPU frames (trace with
   `MCSM_FRAME_LOG`).
 - The change-driven build (above) leaves the build's 90th percentile on the RTX near main's (10.8 against 11.3 ms in the
