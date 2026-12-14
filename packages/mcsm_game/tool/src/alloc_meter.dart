@@ -105,7 +105,9 @@ final class AllocMeter {
 }
 
 /// The bytes that one isolate's part of each frame allocates, summed over
-/// the measured frames.
+/// the measured frames. A frame with a part that held a collection of its
+/// own is a burst: its bytes are only known to be over the new space, so it
+/// counts in [bursts] and [maxFrame] and not in the sums or [frames].
 final class PhaseTally {
   PhaseTally(this.name);
 
@@ -115,24 +117,37 @@ final class PhaseTally {
   int oldBytes = 0;
   int maxFrame = 0;
 
-  /// Frames whose part held a collection of its own, counted at the new
-  /// space's size.
+  /// Parts that held a collection of its own.
   int collected = 0;
-  int _frame = 0;
+
+  /// Frames with such a part.
+  int bursts = 0;
+  int _frame = 0, _frameNew = 0, _frameOld = 0;
+  bool _burst = false;
 
   /// Adds one part that [meter] measured.
   void add(AllocMeter meter, int bytes) {
     _frame += bytes + meter.oldBytes;
-    newBytes += bytes;
-    oldBytes += meter.oldBytes;
-    if (meter.collected) collected++;
+    _frameNew += bytes;
+    _frameOld += meter.oldBytes;
+    if (meter.collected) {
+      collected++;
+      _burst = true;
+    }
   }
 
   /// Closes a frame that may hold several parts of this isolate.
   void frameDone() {
-    frames++;
     if (_frame > maxFrame) maxFrame = _frame;
-    _frame = 0;
+    if (_burst) {
+      bursts++;
+    } else {
+      frames++;
+      newBytes += _frameNew;
+      oldBytes += _frameOld;
+    }
+    _frame = _frameNew = _frameOld = 0;
+    _burst = false;
   }
 
   Map<String, Object> toJson() => {
@@ -141,5 +156,6 @@ final class PhaseTally {
     'old': oldBytes,
     'max': maxFrame,
     'collected': collected,
+    'bursts': bursts,
   };
 }

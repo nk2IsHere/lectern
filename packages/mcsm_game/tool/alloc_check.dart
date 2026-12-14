@@ -152,7 +152,7 @@ Future<void> main(List<String> args) async {
         '${limit == null ? '' : ' of $limit'}'
         '${over ? ' OVER' : ''}'
         ' (max ${((t['max']! as int) / 1024).round()}'
-        '${t['collected'] == 0 ? '' : ', ${t['collected']} frames over the new space'})',
+        '${(t['bursts'] ?? 0) == 0 ? '' : ', ${t['bursts']} burst frames over the new space, not in the mean'})',
       );
     }
     stdout.writeln(line);
