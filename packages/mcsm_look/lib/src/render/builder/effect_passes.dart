@@ -14,6 +14,7 @@ import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart';
+import 'agent_memo.dart';
 import 'agent_reads.dart' show meshVisibleKey;
 import 'cascade_passes.dart';
 import 'enlighten_dusters.dart';
@@ -28,6 +29,8 @@ import 'post_passes.dart';
 import 'post_rules.dart';
 import 'shadow_passes.dart';
 import 'slice_assets.dart';
+
+export 'agent_memo.dart';
 
 part 'effect_passes_census.dart';
 part 'effect_passes_forget.dart';
@@ -49,75 +52,7 @@ bool _same(List<double> a, List<double> b) {
 /// source can't tell; [make] must read nothing but [a]'s keys and data
 /// that never change.
 T agentMemo<T>(BuildFrame f, SceneAgent a, String slot, T Function() make) =>
-    agentMemoIn(f.memory.agentMemo[slot] ??= {}, a, make);
-
-/// [agentMemo] in a slot's [memo] (FrameMemory.agentMemo), looked up
-/// once for a walk over every agent.
-T agentMemoIn<T>(
-  Map<String, AgentMemoEntry> memo,
-  SceneAgent a,
-  T Function() make,
-) {
-  final v = a.keysVersion;
-  if (v == null) return make();
-  final had = memo[a.name];
-  if (had != null && had.version == v && identical(had.keysSet, a.keysSet)) {
-    return had.value as T;
-  }
-  final value = make();
-  agentMemoSet(memo, a, v, value);
-  return value;
-}
-
-/// [agentMemoIn]'s kept value for [a] in [memo], or [agentMemoMiss] when it
-/// must be made ([agentMemoPut]): a walk over every agent passes no closure,
-/// which would allocate one (and its context) per agent a frame.
-Object? agentMemoGet(Map<String, AgentMemoEntry> memo, SceneAgent a) {
-  final v = a.keysVersion;
-  if (v == null) return agentMemoMiss;
-  final had = memo[a.name];
-  if (had != null && had.version == v && identical(had.keysSet, a.keysSet)) {
-    return had.value;
-  }
-  return agentMemoMiss;
-}
-
-/// Keeps [value], made for [a] after [agentMemoGet] missed.
-T agentMemoPut<T>(Map<String, AgentMemoEntry> memo, SceneAgent a, T value) {
-  if (a.keysVersion case final v?) agentMemoSet(memo, a, v, value);
-  return value;
-}
-
-/// An agent memo's value for an agent and the keys' version and set it
-/// was made under, changed in place when it is made again (perf: a record
-/// per animated agent and slot a frame).
-final class AgentMemoEntry {
-  AgentMemoEntry(this.version, this.value, this.keysSet);
-  int version;
-  Object? value;
-  Object? keysSet;
-}
-
-/// Keeps [value] for [a] in [memo] under keys' version [v].
-void agentMemoSet(
-  Map<String, AgentMemoEntry> memo,
-  SceneAgent a,
-  int v,
-  Object? value,
-) {
-  final had = memo[a.name];
-  if (had == null) {
-    memo[a.name] = AgentMemoEntry(v, value, a.keysSet);
-  } else {
-    had
-      ..version = v
-      ..value = value
-      ..keysSet = a.keysSet;
-  }
-}
-
-/// [agentMemoGet]'s answer when nothing is kept.
-const agentMemoMiss = Object();
+    agentMemoIn(f.memory.agentMemo[slot] ??= AgentMemo(), a, make);
 
 /// One frame being built: the source, the plan context, the camera view
 /// and blocks every group binds, the render settings and the light
@@ -292,7 +227,7 @@ class BuildFrame {
     final lights = _lightScratch..clear();
     final envs = _envScratch..clear();
     final groups = _groupScratch..clear();
-    final kinds = memory.agentMemo['light kinds'] ??= {};
+    final kinds = memory.agentMemo['light kinds'] ??= AgentMemo();
     final agents = source.agents;
     for (var i = 0; i < agents.length; i++) {
       final a = agents[i];

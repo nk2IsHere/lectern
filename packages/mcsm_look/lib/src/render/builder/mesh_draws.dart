@@ -383,7 +383,7 @@ final _draws = Expando<Map<bool, List<MeshDraw>>>('s2 mesh draws');
 int _nextRowId = 0;
 
 _AgentKeys _agentKeys(BuildFrame f, SceneAgent a) =>
-    _agentKeysIn(f.memory.agentMemo[_meshDrawsSlot] ??= {}, a);
+    _agentKeysIn(f.memory.agentMemo[_meshDrawsSlot] ??= AgentMemo(), a);
 
 const _meshDrawsSlot = 'mesh draws';
 

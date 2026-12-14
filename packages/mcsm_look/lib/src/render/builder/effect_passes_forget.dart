@@ -18,7 +18,7 @@ extension FrameBuilderForget on EffectPasses {
     var n = 0;
     for (final slot in m.agentMemo.values) {
       final before = slot.length;
-      slot.removeWhere((name, _) => gone(name));
+      slot.removeWhere(gone);
       n += before - slot.length;
     }
     m.lights.removeWhere((name, _) => gone(name));

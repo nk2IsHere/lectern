@@ -277,10 +277,10 @@ class _AgentKeys {
 /// read reads the same ([_AgentKeys._holds]): a chore keying a property no
 /// draw reads (most of a beam's or a character's keys each frame) leaves
 /// the agent's draws, materials and kept plans as they were.
-_AgentKeys _agentKeysIn(Map<String, AgentMemoEntry> memo, SceneAgent a) {
+_AgentKeys _agentKeysIn(AgentMemo memo, SceneAgent a) {
   final v = a.keysVersion;
   if (v == null) return _AgentKeys(a);
-  final had = memo[a.name];
+  final had = memo[a];
   if (had != null && identical(had.keysSet, a.keysSet)) {
     final k = had.value as _AgentKeys;
     if (had.version == v) return k;
@@ -294,7 +294,7 @@ _AgentKeys _agentKeysIn(Map<String, AgentMemoEntry> memo, SceneAgent a) {
   if (had != null && identical(had.keysSet, a.keysSet)) {
     _inherit(k, had.value as _AgentKeys, a);
   }
-  agentMemoSet(memo, a, v, k);
+  memo.set(a, v, k);
   return k;
 }
 

@@ -4,7 +4,7 @@ part of 'effect_passes.dart';
 /// (motion vectors, the previous view-projection), the scene's own clock
 /// and each agent's last world matrix (BufferObject's previous world).
 class FrameMemory {
-  FrameMemory({Map<String, Map<String, AgentMemoEntry>>? agentMemo})
+  FrameMemory({Map<String, AgentMemo>? agentMemo})
     : agentMemo = agentMemo ?? {};
   List<double>? prevView;
 
@@ -43,7 +43,7 @@ class FrameMemory {
   /// Values read from an agent's keys, kept from frame to frame while its
   /// keys' version holds (agentMemo), by slot and agent; a warm-up's own
   /// memory may share the frames' (EffectPasses.warmScene's [memos]).
-  final Map<String, Map<String, AgentMemoEntry>> agentMemo;
+  final Map<String, AgentMemo> agentMemo;
 
   /// Each light agent's EnvLight, kept while its keys' version, world
   /// frame and visibility hold.
