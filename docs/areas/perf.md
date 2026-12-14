@@ -919,9 +919,9 @@ and promoted by class) and `heap_young` between two heap snapshots of a profile 
   scavenger's workers waiting for each other at its barriers, a sixth the finalizers of the textures that the review
   ring made from each frame's picture, one Metal release each, which ReviewShots releases at once since 99b0f7ade.
 - Release players on the M2 Pro with `--verbose_gc`, main f41b7b30c against the branch, back to back in three rounds
-  at loads 5 to 12 (2026-12-14, `runs/` and `scripts/table.py` in the evidence folder): the rounds' end alone in the
-  first round, then with 16 MB rounds, the rigs' index and the review's textures. Ep104's chasm (route `ep104-A`,
-  483–525 s): marks 127, 28 and 34 a minute against 0 to 17 once the series after the load ended, finalizes of a
+  at loads 5 to 12 (2026-12-14, `mac-runs.tar.xz` and `table.txt` in the evidence folder): the rounds' end alone in
+  the first round, then with 16 MB rounds, the rigs' index and the review's textures. Ep104's chasm (route
+  `ep104-A`, 483–525 s): marks 127, 28 and 34 a minute against 0 to 17 once the series after the load ended, finalizes of a
   round up to 59 ms with a store-buffer evacuation of 9 to 14 ms after each against 10 to 32 ms and 4 to 22 ms with
   16 MB rounds. Ep204's cliffs (route of run 20261121-214458, 836–878 s): marks 73, 35 and 27 a minute against 3 to
   14, finalizes up to 47, 65 and 163 ms against 20 with 16 MB rounds. Beacon Town (route `ep201-owner`, 425–489 s)
