@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart' show malloc;
 import 'package:mcsm_chore/mcsm_chore.dart' show JointValue;
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 /// Floats per joint: rotation x, y, z, w and translation x, y, z.
 const poseFloatsPerJoint = 7;
@@ -82,13 +83,13 @@ final class PoseStore {
   final _blocks = <int, _Block>{};
 
   /// Free blocks by capacity.
-  final _free = <int, List<_Block>>{};
+  final _free = <int, KeptList<_Block>>{};
 
   /// The snapshot slots by name.
   final _slots = <String, PoseSlot>{};
 
   /// Blocks dropped from every slot, waiting for the UI's release.
-  final _dropped = <_Block>[];
+  final _dropped = KeptList<_Block>();
 
   /// The UI's latest released frame.
   int released = -1;
@@ -251,7 +252,7 @@ final class PoseStore {
       ..droppedAt = -1
       ..idleSince = frame;
     if (poison) b.view.fillRange(0, b.capacity, double.nan);
-    (_free[b.capacity] ??= []).add(b);
+    (_free[b.capacity] ??= KeptList<_Block>()).add(b);
   }
 
   /// Frees every block (the session is over and the UI holds none).
