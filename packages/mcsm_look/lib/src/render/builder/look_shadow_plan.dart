@@ -133,8 +133,8 @@ extension _TtShadowPlan on LookPasses {
           ..scale(0.5);
         final m = keep.map(count++)
           ..k = k
-          ..cascade = -1
-          ..fit = fitCaster(corners, l.direction, l.shadowBias);
+          ..cascade = -1;
+        m.fit = fitCasterInto(corners, l.direction, l.shadowBias, m.casterFit);
         m.casters
           ..clear()
           ..add(c);
@@ -318,7 +318,7 @@ extension _TtShadowPlan on LookPasses {
     final sample = keep.sample, m = keep.toSample, row = keep.row;
     for (var i = 0; i < count; i++) {
       final map = keep.maps[i];
-      final toNdc = lightNdc(map.fit);
+      final toNdc = lightNdcInto(map.fit, keep.toNdc);
       sample
         ..setIdentity()
         ..setRow(0, row..setValues(0.5 * s, 0, 0, 0.5 * s))

@@ -58,6 +58,9 @@ Map<String, Vector4> packLightingInto(
   return out;
 }
 
+// A light's sLightPosition, written in place for each slot.
+final _position = Vector3.zero();
+
 /// [packLightingInto] into [out], the vectors of [lightingKeys] in their
 /// order.
 void packLightingValues(List<Vector4> out, ObjectLighting o) {
@@ -75,7 +78,7 @@ void packLightingValues(List<Vector4> out, ObjectLighting o) {
     final s = o.slots[i];
     final lane = 3 - i;
     final l = s.light;
-    final p = l.bufferPosition;
+    final p = l.bufferPositionInto(_position);
     px[lane] = p.x;
     py[lane] = p.y;
     pz[lane] = p.z;
@@ -95,12 +98,10 @@ void packLightingValues(List<Vector4> out, ObjectLighting o) {
     sr[lane] = fc.x * k;
     sg[lane] = fc.y * k;
     sb[lane] = fc.z * k;
-    final f = l.falloff;
-    mn[lane] = f.minDistance;
-    inv[lane] = f.invDelta;
-    final w = l.wrapAround;
-    wa[lane] = w.a;
-    wb[lane] = w.b;
+    mn[lane] = l.falloffMin;
+    inv[lane] = l.falloffInvDelta;
+    wa[lane] = l.wrapA;
+    wb[lane] = l.wrapB;
   }
   for (var k = 0; k < 9; k++) {
     out[14 + k].setValues(o.sh[k].x, o.sh[k].y, o.sh[k].z, o.shCc[k]);

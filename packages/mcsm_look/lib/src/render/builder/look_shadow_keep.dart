@@ -6,6 +6,9 @@ part of 'look_passes.dart';
 final class _ShadowMap {
   int k = 0, cascade = -1;
   late ShadowFit fit;
+
+  /// The fit of a type-3 light's caster, written each frame.
+  final casterFit = ShadowFit.zero();
   final casters = KeptList<_ShadowAgent>();
   final eye = Vector3.zero();
 }
@@ -32,6 +35,7 @@ final class _ShadowScratch {
   final passes = KeptList<PassPlan>();
   final mid = Vector3.zero(), mn = Vector3.zero(), mx = Vector3.zero();
   final sample = Matrix4.zero(), toSample = Matrix4.zero();
+  final toNdc = Matrix4.zero();
   final row = Vector4.zero();
 
   /// Each projector texture's stem when the slice has its picture, else

@@ -167,27 +167,47 @@ class TtLight {
       (0.30 * color.x + 0.59 * color.y + 0.11 * color.z) * intensity * dimmer;
 
   /// sLightMinDistance / sLightInvDeltaDistance: `att = sat(inv·d + min)²`.
-  ({double minDistance, double invDelta}) get falloff {
-    if (maxDistance <= 0.01) return (minDistance: 0.0, invDelta: 0.0);
-    if (maxDistance - minDistance <= 0.01) {
-      return (minDistance: 256.0, invDelta: -256 / maxDistance);
-    }
-    final r = maxDistance - minDistance;
-    return (minDistance: 1 + minDistance / r, invDelta: -1 / r);
+  ({double minDistance, double invDelta}) get falloff =>
+      (minDistance: falloffMin, invDelta: falloffInvDelta);
+
+  /// sLightMinDistance of [falloff].
+  double get falloffMin {
+    if (maxDistance <= 0.01) return 0.0;
+    if (maxDistance - minDistance <= 0.01) return 256.0;
+    return 1 + minDistance / (maxDistance - minDistance);
+  }
+
+  /// sLightInvDeltaDistance of [falloff].
+  double get falloffInvDelta {
+    if (maxDistance <= 0.01) return 0.0;
+    if (maxDistance - minDistance <= 0.01) return -256 / maxDistance;
+    return -1 / (maxDistance - minDistance);
   }
 
   /// sLightWrapAroundA/B: `diff = sat(N·L·a + b)`; w ≥ −0.999999
   /// (formats/telltale/visual/shading.md "Light Wrap Around is clamped").
-  ({double a, double b}) get wrapAround {
+  ({double a, double b}) get wrapAround => (a: wrapA, b: wrapB);
+
+  /// sLightWrapAroundA of [wrapAround].
+  double get wrapA => 1 / (1 + (wrap < -0.999999 ? -0.999999 : wrap));
+
+  /// sLightWrapAroundB of [wrapAround].
+  double get wrapB {
     final w = wrap < -0.999999 ? -0.999999 : wrap;
-    return (a: 1 / (1 + w), b: w / (1 + w));
+    return w / (1 + w);
   }
 
   /// sLightPosition: types 0, 3, 9 sit at `direction × 1000`
   /// (formats/telltale/visual/shading.md "Light frames").
-  Vector3 get bufferPosition => switch (type) {
-    0 || 3 || 9 => direction * 1000,
-    _ => position.clone(),
+  Vector3 get bufferPosition => bufferPositionInto(Vector3.zero());
+
+  /// Writes [bufferPosition] into [out] and returns [out].
+  Vector3 bufferPositionInto(Vector3 out) => switch (type) {
+    0 || 3 || 9 =>
+      out
+        ..setFrom(direction)
+        ..scale(1000),
+    _ => out..setFrom(position),
   };
 
   @override

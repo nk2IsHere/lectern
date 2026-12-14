@@ -60,11 +60,21 @@ class ShadowFit {
     this.far,
     this.biasDepth,
   );
+
+  /// A fit that [fitCasterInto] writes.
+  ShadowFit.zero()
+    : viewProj = Matrix4.zero(),
+      min = Vector3.zero(),
+      max = Vector3.zero(),
+      texel = Vector3.zero(),
+      near = 0,
+      far = 0,
+      biasDepth = 0;
   final Matrix4 viewProj;
 
   /// The snapped light-view box and the texel sizes it was snapped to.
   final Vector3 min, max, texel;
-  final double near, far, biasDepth;
+  double near, far, biasDepth;
 }
 
 /// The caster map's transform from flutter_scene world (the Telltale frame
@@ -77,43 +87,84 @@ class ShadowFit {
 Matrix4 lightNdc(ShadowFit fit) =>
     fit.viewProj * Matrix4.diagonal3Values(1, 1, -1);
 
+/// Writes [lightNdc] of [fit] into [out] and returns [out].
+Matrix4 lightNdcInto(ShadowFit fit, Matrix4 out) => out
+  ..setFrom(fit.viewProj)
+  ..multiply(_mirror);
+
+final _mirror = Matrix4.diagonal3Values(1, 1, -1);
+
 /// The exe's fit for a caster's 8 world [corners] (Telltale frame, in
 /// [exeCorners]' order), the light's [travel] direction (its
 /// rotation·(0,0,1)) and [bias] (Light Shadow Bias, world units):
 /// eye = C − dir·0.7·|c0 − c7| looking at C; the corners' light-view box,
 /// padded by half a texel and snapped to texels of N = 1022 per axis;
 /// orthographic with near = −max.z, far = −min.z (the view looks down −Z).
-ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
+// alloc-cold: a fit of its own, for checks.
+ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) =>
+    fitCasterInto(corners, travel, bias, ShadowFit.zero());
+
+/// Writes [fitCaster] of [corners], [travel] and [bias] into [out] and
+/// returns [out]. Each step stores its vector as the operators' new vectors
+/// stored it, which keeps every float32 rounding.
+ShadowFit fitCasterInto(
+  List<Vector3> corners,
+  Vector3 travel,
+  double bias,
+  ShadowFit out,
+) {
   const n = 1022.0;
-  final lo = corners.fold(corners.first.clone(), (a, c) {
-    Vector3.min(a, c, a);
-    return a;
-  });
-  final hi = corners.fold(corners.first.clone(), (a, c) {
-    Vector3.max(a, c, a);
-    return a;
-  });
-  final center = (lo + hi) * 0.5;
-  final diag = (corners[0] - corners[7]).length;
-  final f = travel.normalized();
-  final eye = center - f * (0.7 * diag);
+  final lo = _lo..setFrom(corners.first), hi = _hi..setFrom(corners.first);
+  for (var i = 0; i < corners.length; i++) {
+    Vector3.min(lo, corners[i], lo);
+  }
+  for (var i = 0; i < corners.length; i++) {
+    Vector3.max(hi, corners[i], hi);
+  }
+  final center = _center
+    ..setFrom(lo)
+    ..add(hi)
+    ..scale(0.5);
+  final diag =
+      (_diag
+            ..setFrom(corners[0])
+            ..sub(corners[7]))
+          .length;
+  final f = _f
+    ..setFrom(travel)
+    ..normalize();
+  final eye = _eye
+    ..setFrom(center)
+    ..sub(
+      _step
+        ..setFrom(f)
+        ..scale(0.7 * diag),
+    );
   // A right-handed look-at toward C. The exe's up comes from the light's
   // yaw/pitch with roll 0: (0, 1, 0) except straight up or down.
-  final up = f.y.abs() > 0.99 ? Vector3(0, 0, 1) : Vector3(0, 1, 0);
-  final zc = -f;
-  final xc = up.cross(zc)..normalize();
-  final yc = zc.cross(xc);
-  final view = Matrix4.identity()
-    ..setRow(0, Vector4(xc.x, xc.y, xc.z, -xc.dot(eye)))
-    ..setRow(1, Vector4(yc.x, yc.y, yc.z, -yc.dot(eye)))
-    ..setRow(2, Vector4(zc.x, zc.y, zc.z, -zc.dot(eye)));
-  final mn = Vector3.all(double.infinity), mx = Vector3.all(-double.infinity);
-  for (final c in corners) {
-    final v = view.transformed3(c);
+  final up = f.y.abs() > 0.99
+      ? (_up..setValues(0, 0, 1))
+      : (_up..setValues(0, 1, 0));
+  final zc = _zc
+    ..setFrom(f)
+    ..negate();
+  final xc = up.crossInto(zc, _xc)..normalize();
+  final yc = zc.crossInto(xc, _yc);
+  final view = _view
+    ..setIdentity()
+    ..setRow(0, _row..setValues(xc.x, xc.y, xc.z, -xc.dot(eye)))
+    ..setRow(1, _row..setValues(yc.x, yc.y, yc.z, -yc.dot(eye)))
+    ..setRow(2, _row..setValues(zc.x, zc.y, zc.z, -zc.dot(eye)));
+  final mn = out.min
+    ..setValues(double.infinity, double.infinity, double.infinity);
+  final mx = out.max
+    ..setValues(-double.infinity, -double.infinity, -double.infinity);
+  for (var i = 0; i < corners.length; i++) {
+    final v = view.transformed3(corners[i], _v);
     Vector3.min(mn, v, mn);
     Vector3.max(mx, v, mx);
   }
-  final texel = Vector3.zero();
+  final texel = out.texel..setZero();
   for (var a = 0; a < 3; a++) {
     final pad = (mx[a] - mn[a]) / (2 * n);
     mn[a] -= pad;
@@ -126,21 +177,28 @@ ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
   final near = -mx.z, far = -mn.z;
   final sx = 2 / (mx.x - mn.x), sy = 2 / (mx.y - mn.y);
   final sz = 1 / math.max(far - near, 1e-12);
-  final ortho = Matrix4.identity()
-    ..setRow(0, Vector4(sx, 0, 0, -1 - mn.x * sx))
-    ..setRow(1, Vector4(0, sy, 0, -1 - mn.y * sy))
+  final ortho = _ortho
+    ..setIdentity()
+    ..setRow(0, _row..setValues(sx, 0, 0, -1 - mn.x * sx))
+    ..setRow(1, _row..setValues(0, sy, 0, -1 - mn.y * sy))
     // z_ndc = (−v.z − near)/(far − near)
-    ..setRow(2, Vector4(0, 0, -sz, -near * sz));
-  return ShadowFit(
-    ortho * view,
-    mn,
-    mx,
-    texel,
-    near,
-    far,
-    math.max(bias * sz, 0),
-  );
+    ..setRow(2, _row..setValues(0, 0, -sz, -near * sz));
+  out.viewProj
+    ..setFrom(ortho)
+    ..multiply(view);
+  return out
+    ..near = near
+    ..far = far
+    ..biasDepth = math.max(bias * sz, 0);
 }
+
+// The temporaries of [fitCasterInto], written in place.
+final _lo = Vector3.zero(), _hi = Vector3.zero(), _center = Vector3.zero();
+final _diag = Vector3.zero(), _f = Vector3.zero(), _eye = Vector3.zero();
+final _step = Vector3.zero(), _up = Vector3.zero(), _zc = Vector3.zero();
+final _xc = Vector3.zero(), _yc = Vector3.zero(), _v = Vector3.zero();
+final _view = Matrix4.zero(), _ortho = Matrix4.zero();
+final _row = Vector4.zero();
 
 // The view of a light camera at [eye] looking along [f] (a right-handed
 // look-at, as [fitCaster]'s).
