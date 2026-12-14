@@ -18,6 +18,7 @@
 /// prints each time's digest, `--draw-census` its draws per pass by kind.
 /// `--replica` builds over a replica of the session fed each frame's
 /// snapshot, as the player's build isolate does with an isolate sim.
+/// `--snapshot=<file>` starts a `--route` from that snapshot of it.
 library;
 
 import 'dart:collection';
@@ -78,11 +79,29 @@ Future<void> lookRoutePlan(List<String> args) async {
       : GameSession(
           slice,
           time: () => replay.seed + g.clock.floor(),
+          // A route that booted on the owner's store (a Continue) reopens
+          // its snapshot, as the player's replay does.
+          store: replay.start!['store'] is String
+              ? UserStore(replay.start!['store']! as String, writable: false)
+              : null,
           dt: 1 / 60,
           log: (_) {},
         );
   g.scheduler = check?.scheduler;
-  if (replay != null) {
+  // --snapshot=<file>: the replay starts from that snapshot of the route,
+  // as route_bench's does (no boot).
+  final snap = switch (_opt(args, 'snapshot')) {
+    final String p when replay != null =>
+      GameSnapshot.open(p) ?? (throw ArgumentError('$p: not a snapshot')),
+    _ => null,
+  };
+  if (snap != null) {
+    if (replay!.hashAt(snap.frames) != snap.routeHash) {
+      throw ArgumentError('${snap.path} is not a snapshot of this route');
+    }
+    g.readSnapshot(gameSnapRegistry(), snap.body());
+    replay.skipTo(snap.frames);
+  } else if (replay != null) {
     replay.bootWindow(g);
     bootStart(g, replay.start!);
   } else {
@@ -216,8 +235,8 @@ Future<void> lookRoutePlan(List<String> args) async {
       reader = PlanReader();
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
   var builds = 0, draws = 0, kept = 0;
-  // Each timed frame's encode, in µs, for its spread.
-  final encodes = <int>[];
+  // Each timed frame's build and encode, in µs, for their spread.
+  final buildTimes = <int>[], encodes = <int>[];
   var lastDraws = HashSet<DrawPlan>.identity();
   final luaAt = [
     for (final a in args)
@@ -290,9 +309,11 @@ Future<void> lookRoutePlan(List<String> args) async {
     }
     // The timed stretch's start, for a --verbose_gc log's window.
     if (builds == 0) stdout.writeln('build-from: t=${t.toStringAsFixed(3)}');
+    final b0 = buildSw.elapsedMicroseconds;
     buildSw.start();
     var p = last = build(dt);
     buildSw.stop();
+    buildTimes.add(buildSw.elapsedMicroseconds - b0);
     builds++;
     // Draws the builder kept from its last frame (the same objects).
     final now = HashSet<DrawPlan>.identity();
@@ -331,17 +352,19 @@ Future<void> lookRoutePlan(List<String> args) async {
       ', ${draws ~/ (builds == 0 ? 1 : builds)} draws a frame, '
       '${kept ~/ (builds == 0 ? 1 : builds)} kept',
     );
-    if (encodes.isNotEmpty) {
-      encodes.sort();
+    void spread(String what, List<int> us) {
+      if (us.isEmpty) return;
+      us.sort();
       String at(double q) =>
-          (encodes[((encodes.length - 1) * q).round()] / 1000).toStringAsFixed(
-            2,
-          );
+          (us[((us.length - 1) * q).round()] / 1000).toStringAsFixed(2);
       stdout.writeln(
-        'encode ms: p50 ${at(0.5)}, p95 ${at(0.95)}, p99 ${at(0.99)}, '
-        'max ${at(1)}',
+        '$what ms: p50 ${at(0.5)}, p90 ${at(0.9)}, p95 ${at(0.95)}, '
+        'p99 ${at(0.99)}, max ${at(1)}',
       );
     }
+
+    spread('build', buildTimes);
+    spread('encode', encodes);
     if (out == null) return;
   }
   if (out == null) return;
