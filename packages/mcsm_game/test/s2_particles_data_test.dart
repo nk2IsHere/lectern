@@ -88,11 +88,13 @@ void main() {
     expect(d.constants, [0, 0, 0, 0, 0, 0, 0, 1, 0, 0]);
     final g0 = d.geometry as InlineGeometry;
     expect(g0.stride, 60);
-    final n = g0.bytes.length ~/ 240;
+    // The particles' vertices are the frame's bytes of the draw's role.
+    final bytes = g0.byRole ? plan.frameBlocks[g0.bytes]! : g0.bytes;
+    final n = bytes.length ~/ 240;
     expect(n, inInclusiveRange(120, 180), reason: 'the exe drew 153');
-    expect(g0.vertexCount, n * 6);
+    expect(g0.countIn(plan.frameBlocks), n * 6);
     // Four vertices a particle, the same but for the corner.
-    final f = ByteData.sublistView(g0.bytes);
+    final f = ByteData.sublistView(bytes);
     for (var v = 1; v < 4; v++) {
       for (var i = 0; i < 12; i++) {
         expect(f.getFloat32(v * 60 + i * 4), f.getFloat32(i * 4));
