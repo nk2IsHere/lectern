@@ -733,17 +733,33 @@ class SliceAssets {
   static Map<String, Map> _embeddedOf(GameFile f, Map<String, Map> out) =>
       _embeddedOfHead(readGlbHead(f), out);
 
-  /// Adds the embedded material props of a glb's head JSON [gltf] to [out].
+  /// Adds the embedded material props of a glb's head JSON [gltf] to [out],
+  /// each without its compiled material, which [_material] does not read.
   static Map<String, Map> _embeddedOfHead(
     Map<String, Object?> gltf,
     Map<String, Map> out,
   ) {
     for (final m in (gltf['materials'] as List? ?? const []).cast<Map>()) {
       final mat = (m['extras'] as Map?)?['material'] as Map?;
-      final v = (mat?['properties'] as Map?)?['__T3MaterialData__'];
+      final props = mat?['properties'] as Map?;
+      final v = props?['__T3MaterialData__'];
       if (v is! Map) continue;
-      final name = ((v['value'] as Map)['mMaterialName'] as Map)[r'$sym'];
-      out.putIfAbsent(symbolHex(name as String), () => mat!);
+      final name = symbolHex(
+        ((v['value'] as Map)['mMaterialName'] as Map)[r'$sym'] as String,
+      );
+      if (out.containsKey(name)) continue;
+      // alloc: once per embedded material of a mesh or rig. Its compiled
+      // material, about 50 KB parsed, stays out of the index that the sim
+      // keeps for the whole session.
+      out[name] = {
+        for (final MapEntry(:key, :value) in mat!.entries)
+          key: key == 'properties'
+              ? {
+                  for (final p in props!.entries)
+                    if (p.key != '__T3MaterialData__') p.key: p.value,
+                }
+              : value,
+      };
     }
     return out;
   }
