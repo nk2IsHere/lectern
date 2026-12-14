@@ -309,6 +309,25 @@ extension _FrameSkins on RuntimeFrameSource {
     return s;
   }
 
+  /// [l]'s [SceneAgent.poseVersion]: a new one when its bones function, the
+  /// joint state of the agent that poses it or that state's frame changed.
+  int _poseVersionOf(_LiveAgent l) {
+    final bones = l._bones, posed = l._posed;
+    final s = bones == null || posed == null ? null : _skinAt(posed);
+    final frame = s?.frame ?? -1;
+    if (!identical(bones, l._poseBones) ||
+        !identical(s, l._poseSkin) ||
+        frame != l._poseFrame ||
+        l._poseVersion < 0) {
+      l
+        .._poseBones = bones
+        .._poseSkin = s
+        .._poseFrame = frame
+        .._poseVersion = ++_versions;
+    }
+    return l._poseVersion;
+  }
+
   /// [palette]'s posed joints in [agent]'s root space, three rows a joint
   /// (identity for a joint the skeleton lacks): [_skin] without the rest
   /// inverse, for meshes bound by their own inverse bind matrices. Each

@@ -5,7 +5,7 @@ part of 'runtime_frame_source.dart';
 /// agents (cameras, chores, triggers) draw nothing and are never asked, and
 /// the world does not move while a frame is built.
 final class _LiveAgent extends SceneAgent {
-  _LiveAgent(this._source, String name)
+  _LiveAgent(this._source, String name, this.id)
     : super(
         name: name,
         keys: _noKeys,
@@ -14,6 +14,21 @@ final class _LiveAgent extends SceneAgent {
         world: _noWorld,
       );
   final RuntimeFrameSource _source;
+
+  @override
+  final int id;
+
+  /// What its keys gave its frame values ([RuntimeFrameSource._update]), the
+  /// source's entry for its name.
+  _Keyed? _keyed;
+
+  /// Moves with each new world matrix ([RuntimeFrameSource._keepWorld]).
+  int _placeVersion = -1;
+
+  /// The rows' version and what it was given for: the bones function, the
+  /// joint state of the agent that poses this one and that state's frame.
+  int _poseVersion = -1, _poseFrame = -1;
+  Object? _poseBones, _poseSkin;
 
   /// The view [_keys] reads (made again when the name's view changes), and
   /// whether its entry is a Text2 agent ([RuntimeFrameSource._isText]).
@@ -142,6 +157,16 @@ final class _LiveAgent extends SceneAgent {
     return _world;
   }
 
+  @override
+  int get placeVersion {
+    _placed();
+    if (_placeVersion < 0) _placeVersion = ++_versions;
+    return _placeVersion;
+  }
+
+  @override
+  int get poseVersion => _source._poseVersionOf(this);
+
   /// This frame's values in an agent of their own, placed when first asked
   /// for, as the source made agents before they were kept.
   @override
@@ -209,6 +234,28 @@ class _PlacedLater extends SceneAgent {
 }
 
 final _noWorld = Float32List(16);
+
+/// The numbers of the agents of every frame source over one runtime
+/// ([_LiveAgent.id]): a let-go agent's number is given again first.
+final class _AgentNumbers {
+  int _next = 0;
+  final _free = <int>[];
+
+  // alloc-cold: once per new agent object.
+  int take() => _free.isNotEmpty ? _free.removeLast() : _next++;
+
+  // alloc-cold: once per scene close.
+  void give(int id) => _free.add(id);
+
+  static final _ofRuntime = Expando<_AgentNumbers>('agent numbers');
+
+  // alloc-cold: once per frame source.
+  static _AgentNumbers of(Object runtime) =>
+      _ofRuntime[runtime] ??= _AgentNumbers();
+}
+
+/// The source of the versions of [_LiveAgent]: one count over all agents.
+int _versions = 0;
 
 /// [_LiveAgent._chain] of a world that the runtime's world made.
 const _unknownChain = 1 << 20;

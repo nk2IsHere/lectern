@@ -193,9 +193,13 @@ class RuntimeFrameSource
   void forgetAgents(Set<String> left) {
     bool gone(String name) => left.contains(name.toLowerCase());
     final live = _slice.liveAgent;
-    _liveAgents.removeWhere(
-      (e, _) => gone(e.name) || live != null && !identical(live(e.key), e),
-    );
+    _liveAgents.removeWhere((e, l) {
+      if (!gone(e.name) && (live == null || identical(live(e.key), e))) {
+        return false;
+      }
+      _numbers.give(l.id);
+      return true;
+    });
     _keyed.removeWhere((name, _) => gone(name));
     _keyFns.removeWhere((name, _) => gone(name));
     _skins.removeWhere((name, _) => gone(name));
@@ -386,7 +390,11 @@ class RuntimeFrameSource
     for (var i = 0; held && i < 16; i++) {
       held = _same(w[i], world[i]);
     }
-    if (!held) l._world = Float32List.fromList(world);
+    if (!held) {
+      l
+        .._world = Float32List.fromList(world)
+        .._placeVersion = ++_versions;
+    }
   }
 
   /// The same double, signs of zero included (NaN never: made again).
@@ -624,7 +632,8 @@ class RuntimeFrameSource
     if (list == null ||
         !identical(entries, _agentsFrom) && !_sameAgents(list, entries)) {
       list = [
-        for (final a in entries) _liveAgents[a] ??= _LiveAgent(this, a.name),
+        for (final a in entries)
+          _liveAgents[a] ??= _LiveAgent(this, a.name, _numbers.take()),
       ];
     }
     _agentsFrom = entries;
@@ -759,7 +768,7 @@ class RuntimeFrameSource
     // they change.
     // Kept per agent and refilled in place (perf: a record per agent each
     // time its keys moved).
-    final memo = _keyed[a.name] ??= _Keyed();
+    final memo = l._keyed ??= _keyed[a.name] ??= _Keyed();
     final marks = runtime.props.keyMarks;
     if (memo.read &&
         memo.version != version &&
@@ -888,6 +897,9 @@ class RuntimeFrameSource
   static String _stem(String file) => file.endsWith('.d3dmesh')
       ? file.substring(0, file.length - '.d3dmesh'.length)
       : file;
+
+  /// The numbers of this runtime's agents ([_LiveAgent.id]).
+  late final _numbers = _AgentNumbers.of(runtime);
 
   /// Each agent's joint tables ([_skin]).
   final _skins = <String, _AgentSkin>{};
