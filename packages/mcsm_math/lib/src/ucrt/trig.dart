@@ -32,13 +32,17 @@ double _tanPoly(double r) {
   return fma(r2 * r, p / q, r);
 }
 
+// The region of the last reduction, set beside its returned value.
+int _region = 0;
+
 // |x| - n·pi/2 for |x| below the function's threshold: n from
-// fma(2/pi, |x|, 0.5) truncated, pi/2 in two parts.
-(double, int) _reduce(double ax) {
+// fma(2/pi, |x|, 0.5) truncated, pi/2 in two parts. Sets [_region].
+double _reduce(double ax) {
   final n = _cvttsd2si32(fma(_twoByPi, ax, 0.5));
   final nd = n.toDouble();
   final head = fma(-nd, _piby2Hi, ax);
-  return (head - nd * _piby2HiTail, n & 3);
+  _region = n & 3;
+  return head - nd * _piby2HiTail;
 }
 
 /// `sinf`.
@@ -55,7 +59,8 @@ double sinf(double x) {
     }
     return r32(_sinPoly(x));
   }
-  final (r, region) = ax < 16779436.0 ? _reduce(ax) : _reduceBits(ax);
+  final r = ax < 16779436.0 ? _reduce(ax) : _reduceBits(ax);
+  final region = _region;
   var v = region & 1 == 1
       ? fma(_cosPolyTail(r * r), (r * r) * (r * r), fma(r * r, -0.5, 1.0))
       : _sinPoly(r);
@@ -77,13 +82,8 @@ double cosf(double x) {
     }
     return r32(_cosNear(ax));
   }
-  double r;
-  int region;
-  if (ax < 3373259520.0) {
-    (r, region) = _reduce(ax);
-  } else {
-    (r, region) = _reduceBitsPrecise(ax);
-  }
+  final r = ax < 3373259520.0 ? _reduce(ax) : _reduceBitsPrecise(ax);
+  final region = _region;
   var v = region & 1 == 1 ? _sinPoly(r) : _cosNear(r);
   if (((region + 1) >> 1) & 1 == 1) v = _neg(v);
   return r32(v);
@@ -110,7 +110,8 @@ double tanf(double x) {
     }
     return r32(_tanPoly(x));
   }
-  final (r, region) = ax < 3373259264.0 ? _reduce(ax) : _reduceBits(ax);
+  final r = ax < 3373259264.0 ? _reduce(ax) : _reduceBits(ax);
+  final region = _region;
   var v = _tanPoly(r);
   if (region & 1 == 1) v = -1.0 / v;
   if (x < 0) v = _neg(v);
@@ -175,14 +176,16 @@ double tanf(double x) {
   return (r10, r9, r11, sign, region, 0);
 }
 
-// sinf's and tanf's reduction: the head times pi/2.
-(double, int) _reduceBits(double ax) {
+// sinf's and tanf's reduction: the head times pi/2. Sets [_region].
+double _reduceBits(double ax) {
   final (head, _, _, _, region, _) = _reduceCore(ax);
-  return (f64FromBits(head) * 1.5707963267948966, region);
+  _region = region;
+  return f64FromBits(head) * 1.5707963267948966;
 }
 
-// cosf's reduction: head and tail times pi/2 in two-part arithmetic.
-(double, int) _reduceBitsPrecise(double ax) {
+// cosf's reduction: head and tail times pi/2 in two-part arithmetic. Sets
+// [_region].
+double _reduceBitsPrecise(double ax) {
   final (headBits, r9In, r11, sign, region, _) = _reduceCore(ax);
   final head = f64FromBits(headBits);
   var r9 = r9In;
@@ -200,7 +203,8 @@ double tanf(double x) {
   t = fma(hh, p2, t);
   t = fma(hl, p2, t);
   t += fma(head, p3, tail * piby2);
-  return (prod + t, region);
+  _region = region;
+  return prod + t;
 }
 
 // The 128-bit product of two unsigned 64-bit values as (low, high).
