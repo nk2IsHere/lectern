@@ -95,8 +95,9 @@ extension _TtParticlePlan on LookPasses {
     if (keep.frame != view.frame) view.drawn++;
     keep.frame = view.frame;
     final vertices = keep.roles[0].block;
-    _frameBlocks[vertices] = b.vertices;
-    _slots.markRewritten(b.vertices);
+    // The emitter's next fill writes its quads again: a copy goes to the plan.
+    final bytes = _frameBlocks[vertices] = keep.vertices.copy(b.vertices);
+    _slots.markRewritten(bytes);
     final had = keep.draw;
     if (had != null &&
         identical(keep.sprite, sprite) &&
@@ -203,6 +204,8 @@ final class _ParticleView {
 final class _ParticleKeep {
   _ParticleKeep(this.roles);
   final List<FrameRole> roles;
+  // alloc: with the keep, an emitter's first draw in a view
+  final vertices = RoleBytes();
   DrawPlan? draw;
   Uint8List? sprite;
   TextureRef? texture;

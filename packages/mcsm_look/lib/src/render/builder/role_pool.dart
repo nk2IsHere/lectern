@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// Sets of frame roles for draws that a builder keeps from frame to frame
@@ -25,4 +27,27 @@ final class RolePool {
 
   /// Gives back [set] once its draw is gone.
   void give(List<FrameRole> set) => _free.add(set);
+}
+
+/// The bytes that a kept draw gives a role in each frame, copied into three
+/// buffers that take turns and grow as the bytes need. A plan that holds the
+/// bytes of a frame keeps them while two more frames write the others.
+final class RoleBytes {
+  // alloc: once per kept draw
+  final _all = List<Uint8List>.filled(3, _empty);
+  int _at = 0;
+
+  static final _empty = Uint8List(0);
+
+  /// Returns a copy of [bytes] in the next buffer.
+  Uint8List copy(Uint8List bytes) {
+    _at = (_at + 1) % 3;
+    final n = bytes.length;
+    if (_all[_at].length < n) _grow(n);
+    // alloc: a view of a kept buffer a frame
+    return Uint8List.sublistView(_all[_at], 0, n)..setAll(0, bytes);
+  }
+
+  // alloc-cold: more bytes than in any frame before.
+  void _grow(int n) => _all[_at] = Uint8List(n + (n >> 1));
 }

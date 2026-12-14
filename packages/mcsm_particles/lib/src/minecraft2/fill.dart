@@ -74,7 +74,8 @@ class FillView {
 /// [run] gives a particle's sprite run for an animation index as start ×
 /// 65536 + count. A layout's wide colour is multiplied by [gain]. Returns
 /// the vertex bytes and the particle count. With [into] the bytes are a view
-/// of its buffer, which the next fill into it writes over.
+/// of one of its buffers, which the third fill into it after this one writes
+/// over.
 ///
 /// In typed scratch and scalars, each step rounded where the vectors'
 /// float32 storage rounded it (perf: per particle a vector, a record and
@@ -157,22 +158,32 @@ class FillView {
   return (into == null ? bytes : Uint8List.sublistView(bytes, 0, size), m);
 }
 
-/// The vertices of a bucket's fills, kept from frame to frame and grown as a
-/// fill needs more.
+/// The vertices of a bucket's fills in three buffers that take turns, kept
+/// from frame to frame and grown as a fill needs more. A plan that holds the
+/// vertices of a fill keeps them while two more fills go into the others.
 final class FillBuffer {
   // alloc: once per bucket
-  var _bytes = Uint8List(0);
+  final _all = List<Uint8List>.filled(3, _empty);
   // alloc: once per bucket
-  var _floats = Float32List(0);
+  final _allFloats = List<Float32List>.filled(3, _noFloats);
+  int _at = 0;
+  Uint8List _bytes = _empty;
+  Float32List _floats = _noFloats;
+
+  static final _empty = Uint8List(0);
+  static final _noFloats = Float32List(0);
 
   void _reserve(int n) {
-    if (_bytes.length < n) _grow(n);
+    _at = (_at + 1) % 3;
+    if (_all[_at].length < n) _grow(n);
+    _bytes = _all[_at];
+    _floats = _allFloats[_at];
   }
 
   // alloc-cold: a bucket with more particles than in any fill before.
   void _grow(int n) {
-    _bytes = Uint8List(n + (n >> 1) + 15 & ~15);
-    _floats = _bytes.buffer.asFloat32List();
+    final b = _all[_at] = Uint8List(n + (n >> 1) + 15 & ~15);
+    _allFloats[_at] = b.buffer.asFloat32List();
   }
 }
 
