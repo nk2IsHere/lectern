@@ -884,9 +884,16 @@ dispatches once per set (`cascade_cull_batch.dart`): the free walk's compute dis
 frame, and on the M2 Pro the record's compute part from 1.0 to 0.26 ms and the record from 4.0 to 2.6–2.8 ms at the
 median, with the captures of eight moments, events and audio byte for byte the same on Metal and Vulkan. After the
 round the UI thread's record is still its largest part: the NVIDIA driver 14 %, the engine's replay of kept draws and
-its texel views 7 %, the pulled prepare's copies 8 %. The raster thread makes about four memory allocations, five
-images and 18 image views a frame on Vulkan (a timing layer's counts, `agents/seccb/runs/vkt1` on the workstation),
-about 0.76 ms; not traced to their call sites.
+its texel views 7 %, the pulled prepare's copies 8 %. The raster thread made about four memory allocations, five
+images and 18 image views a frame on Vulkan, about 0.76 ms (a timing layer's counts, `agents/seccb/runs/vkt1` on the
+workstation). Two allocations, two images, four views, a framebuffer and a render pass were the root layer's 4x colour
+and depth-stencil at 3840 x 2160, dedicated allocations of 133 MB each, made anew each frame since the Linux and Windows
+embedders ask for a backing store every frame (engine patches 0033 and 0034). The rest was the review's shot of each
+shown frame (`review_shots.dart`), a picture snapshot at 640 x 360 with a 4x colour and depth-stencil of its own. Engine
+patches 0053 and 0054 (prismarine branch `raster`, not released) keep both. In the free walk on the RTX the raster
+thread's Vulkan calls fell from about 950 to 210 µs a frame and its FrameTiming raster time from 0.80 to 0.25 ms at the
+mean, with D1 and the captures byte for byte the same (`agents/raster` on the workstation). The review's resolve
+texture with its mipmaps, nine views, a framebuffer and a render pass a frame remain.
 
 ### The change-driven build
 
