@@ -386,10 +386,9 @@ class PropertyStore {
     }
   }
 
-  /// The callbacks' scratch: the records of a flush's round with their
-  /// keys, and the callbacks of a record as they were when it ran. A flush
-  /// that a callback starts uses the room above its caller's and gives it
-  /// back before it returns.
+  /// The records of a flush's round with their keys, and the callbacks of a
+  /// record as they were when it ran. A flush that a callback starts uses
+  /// the room above its caller's and gives it back before it returns.
   final _cbKeys = KeptList<int>();
   final _cbRecords = KeptList<_Record>();
   final _cbFns = KeptList<Object>();

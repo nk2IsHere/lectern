@@ -167,10 +167,11 @@ Future<void> main(List<String> args) async {
     if (next) meter.begin();
   }
 
-  // --phases: the sim's tick split at each game phase. The stretch before
-  // the first phase is `sim.prelude`.
+  // With --phases the sim's tick is split at each game phase, and the
+  // stretch before the first phase is `sim.prelude`.
   var phase = 'prelude';
-  // The labels made once: a string made inside a stretch would count.
+  // The labels are made before the stretches. A string made inside a
+  // stretch would count.
   final labels = <String, String>{};
   String label(String phase) => labels[phase] ??= 'sim.$phase';
   if (args.contains('--phases')) {

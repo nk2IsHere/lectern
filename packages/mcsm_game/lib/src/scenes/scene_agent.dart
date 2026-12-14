@@ -392,8 +392,7 @@ class GameAgent {
   /// `Node::AttachTo`: out of the old parent's list, at the head of the new
   /// one's.
   void attachTo(GameAgent? p, {int node = 0}) {
-    // Attached again as the newest child leaves the list as it is (perf: a
-    // list of one child shrinks at the removal and grows at the insert).
+    // A child attached again as the newest stays where it is.
     final kids = p?.children;
     if (kids == null ||
         !identical(parent, p) ||

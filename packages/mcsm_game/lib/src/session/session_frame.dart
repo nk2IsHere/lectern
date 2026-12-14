@@ -466,8 +466,8 @@ final _walkersScratch = KeptList<WalkAnimator>();
 final _moversScratch = KeptList<PathMover>();
 final _keyCallbackArgs = List<Object?>.filled(2, null);
 
-/// Copies of the lists and maps that the tick's walks change, by value:
-/// each walk takes the room above the copies of the walks that run it and
+/// Copies of the values of the lists and maps that the tick's walks change.
+/// Each walk takes the room above the copies of the walks that run it and
 /// gives it back at its end.
 final _walkCopy = KeptList<Object?>();
 
