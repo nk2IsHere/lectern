@@ -14,7 +14,8 @@ import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../util/math3d.dart';
 import 'math.dart' show luaToVec;
-import 'rest.dart' show cameraFov, screenFocal, worldToScreen;
+import 'rest.dart'
+    show cameraFov, screenFocal, worldToScreen, worldToScreenInto;
 import 'verb_gaps.dart';
 
 // Key symbols, hashed once (the triggers ask every agent each frame).
@@ -408,14 +409,25 @@ bool _slab(Float64List t, double oi, double di, double l, double h) {
 }
 
 /// Distance from [p] to the segment [a]–[b] in the screen plane.
-double _segmentDistance(Vec p, Vec a, Vec b) {
-  final ex = b.x - a.x, ey = b.y - a.y;
+double _segmentDistanceOf(
+  double px,
+  double py,
+  double ax,
+  double ay,
+  double bx,
+  double by,
+) {
+  final ex = bx - ax, ey = by - ay;
   final len2 = ex * ex + ey * ey;
-  var t = len2 == 0 ? 0.0 : ((p.x - a.x) * ex + (p.y - a.y) * ey) / len2;
+  var t = len2 == 0 ? 0.0 : ((px - ax) * ex + (py - ay) * ey) / len2;
   t = t.clamp(0.0, 1.0);
-  final dx = p.x - (a.x + ex * t), dy = p.y - (a.y + ey * t);
+  final dx = px - (ax + ex * t), dy = py - (ay + ey * t);
   return math.sqrt(dx * dx + dy * dy);
 }
+
+/// AgentDistanceToScreenPos's corners, placed and then projected, and one
+/// corner's projection.
+final _screenCorners = Float64List(24), _screenAt = Float64List(3);
 
 // alloc-setup: binds once; its closures are what the scripts call.
 void bindSelectableApi(LuaContext ctx) {
@@ -499,14 +511,43 @@ void bindSelectableApi(LuaContext ctx) {
       L.push(double.infinity);
       return 1;
     }
-    final pts = [
-      for (final c in worldCorners(a, box)) worldToScreen(s, cam, c)!,
-    ];
+    // A scene camera without a Camera projects no point, which fails the
+    // binding.
+    if (!cam.isCamera) worldToScreen(s, cam, Vec.zero)!;
+    // The corners placed and projected in kept storage.
+    final (p, q) = a.world;
+    final (lo, hi) = box;
+    final pts = _screenCorners, at = _screenAt;
+    for (var n = 0; n < 8; n++) {
+      q.placeInto(
+        p,
+        n & 1 != 0 ? lo.x : hi.x,
+        n & 2 != 0 ? lo.y : hi.y,
+        n & 4 != 0 ? lo.z : hi.z,
+        pts,
+        3 * n,
+      );
+      worldToScreenInto(s, cam, pts[3 * n], pts[3 * n + 1], pts[3 * n + 2], at);
+      pts
+        ..[3 * n] = at[0]
+        ..[3 * n + 1] = at[1];
+    }
     var best = double.infinity;
     for (var i = 0; i < 8; i++) {
-      for (final bit in const [1, 2, 4]) {
+      for (var bit = 1; bit <= 4; bit <<= 1) {
         if (i & bit == 0) {
-          best = math.min(best, _segmentDistance(pos, pts[i], pts[i | bit]));
+          final j = i | bit;
+          best = math.min(
+            best,
+            _segmentDistanceOf(
+              pos.x,
+              pos.y,
+              pts[3 * i],
+              pts[3 * i + 1],
+              pts[3 * j],
+              pts[3 * j + 1],
+            ),
+          );
         }
       }
     }
