@@ -264,7 +264,8 @@ prismarine worktree with `dart tools/pin.dart link` runs the lints of that workt
   (8 MB) is a burst: its bytes are only known to be over that, and whether a load's burst falls inside a window depends
   on timing, so bursts are reported and left out of the mean (one in the escape's sim put it 14 % over its budget).
   Two runs of one build agree within about 2 %. The gate runs the check in its dart chain. The UI's part covers its replica and the
-  plan's read, not its record or Flutter's work. The windows are Ep102's courtyard and Witherstorm escape, Beacon Town
+  plan's read, not its record or Flutter's work. The draw request asks for the overlay model only for a slice whose UI
+  scenes have no assets of their own, as the player's does. The windows are Ep102's courtyard and Witherstorm escape, Beacon Town
   and Fred Town (from a snapshot) on routes in `$MCSM_DATA/reference/alloc/`. A window over a budget, a replay that
   reaches another scene and a failed run exit with 1. `--update` writes the measured bytes with 5 % and 2 KB of margin,
   `--only=<id>,…` picks windows and `--exe=<bundle's alloc_run>` skips the build.

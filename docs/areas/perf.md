@@ -739,6 +739,42 @@ and skeletons (~0.9 GB of the slice).
 
 ### Allocation
 
+- The sim's KB a frame headless (`alloc_check`, product AOT, 2026-12-14, `data/evidence/simalloc/`), main f41b7b30c
+  against branch `fix-simalloc`, both counted by the branch's `alloc_run`: Ep102's courtyard from 121.7 to 83.1, its
+  Witherstorm escape from 187.7 to 136.8, Beacon Town from 151.4 to 109.1 and Fred Town from 198.2 to 182.9 (burst
+  frames left out). The branch's `alloc_run` asks for the overlay model only as the player does, which alone took
+  main's 126.6, 200.4, 164.0 and 208.9 to those numbers. By game phase (`alloc_run --phases`, the mean) the
+  courtyard's EnginePostUpdate went from 40 to 22 and its send from 17 to 14, the Witherstorm's movers and poses from
+  43 to 28, its EnginePostUpdate from 41 to 22 and its send from 22 to 18, Beacon Town's scripts from 32 to 23, its
+  movers from 31 to 17 and its send from 25 to 21, Fred Town's send from 38 to 34, its chores from 32 to 26 and its
+  render from 34 to 28. Fred Town's largest frame went from over 8 MB (the burst) to 7.7 MB. The build isolate and the
+  UI are as they were.
+- The cuts: a property flush takes its dirty records and callbacks into kept scratch that a nested flush stacks above,
+  and a key callback's thread gets its arguments in a kept list. A script thread resumes through `resumeRaw` without a
+  result record and list. AgentAttach computes the new local transform in kept doubles and writes no Location Info
+  equal to the one held (`locationEquals`), the agent keeping its vectors while its numbers hold. An agent's runtime
+  and scene sets are kept by entry. The tick walks its triggers, path movers, NavCams, periodics, walk animators, texts
+  and style transitions over kept copies, the idle groups and the active scenes without iterators. The chore engine's
+  scratch lists, a pose mixer's order, a blend layer's sums (a typed list by joint where each joint had eight boxed
+  numbers in a map), a mirrored bone's reflection and a Rotate Host Node value are kept or come from the arena, and a
+  clip layer returns its parts without a record. A clip's file is read into native memory for its parse. The draw
+  answer gathers its scenes, texts and lines in kept storage, the camera's clip planes are read by keys hashed once,
+  `AgentDistanceToScreenPos` projects its corners into kept storage, an Enlighten light's duster key and the scene
+  sync are made again only on a change, and closures whose contexts were made at every call (the chore camera layer,
+  the drawn agents' view test, a walk animator's forward, a material's change test) are cold methods or static
+  helpers. Fred Town's burst was the entry index that a snapshot's read leaves stale, made again one entry at a time
+  (16 MB at the first lookup). It is now made at its full length. Fingerprints (`route_bench --fingerprint`) of the
+  four windows' routes and D1's are identical to main's and D1's reference, and plans are byte-identical
+  (`route_plan --digests --codec --native` at 40 times of the courtyard, the Witherstorm and Beacon Town and D1's 24).
+- Left in the sim: the game's own Lua (tables, string concatenation, vector userdata from the math and transform
+  bindings, `string.find` captures, a key callback's new thread and its stack) is most of EnginePostUpdate, the
+  flushes and the scripts. The send is new message objects each frame (the property deltas, pose records, the draw
+  answer's maps and Enlighten's probe SH copies); writing them into kept native blocks, as the plan codec does, is the
+  next structural step. The chore engine mixes property values as new lists through `MixOps` (colours, `colorAt`,
+  `MixEntry` and `MixParts` per value). The largest frames are chore and clip parses at a chore's or a dialog line's
+  start: 21 clips at Fred Town's 1,611.7 s (7.7 MB), eight at the Witherstorm's 760.9 s (4.4 MB). `alloc_run` replays
+  without the preload pool, which parses them on worker isolates in the player; a clip let go at a close or the
+  five-minute loosen is parsed again when a collection has freed it, which makes such frames depend on timing.
 - Each isolate's KB a frame headless (`alloc_run --parts`, product AOT, 2026-12-14, `data/evidence/zeroalloc/`), main
   0df807f7e against branch `fix-zeroalloc`: the build isolate on Ep102's courtyard (4–14 s) from 571 to 326, on its
   Witherstorm escape (757–767 s) from 1,342 to 842, on Beacon Town (440–450 s) from 142 to 133 and on Fred Town
@@ -759,7 +795,7 @@ and skeletons (~0.9 GB of the slice).
   frame), the per-view lists and light placements of `_scenePasses`, `AgentLook.read` of a look whose keys a chore
   animates, `FrameSlots.slotPass`'s draw list in prismarine, cleared and grown each frame. On S2's builder the local
   shadows' camera views and kept frames (`LocalShadowView.camera`, `_KeptLightFrame`), the light-env rows and the
-  post plan's resources. The sim is spread over the chore engine, Lua and the bindings with no site over 4 KB a frame.
+  post plan's resources.
   The plan codec's read and write and the player's build-isolate messages (the timings maps, the ops lists) are the
   plan stream's work.
 
@@ -1667,7 +1703,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 - The bytes a frame of each isolate headless, counted to 256 bytes a part in a product AOT build: `dart run
   tool/alloc_check.dart` in `mcsm_game` ([testing](testing.md) "Code checks"). `alloc_run --parts` splits each
   isolate's part into its steps: the sim's tick and send, the UI's forward, apply and read, the build isolate's apply,
-  make and write. `alloc_run --plain` runs a window for `alloc_sites` on the profile engine's `dartvm`, a JIT that
+  make and write. `--phases` splits the sim's tick by game phase (`GameSession.onPhase`), each with its median frame,
+  which leaves out one-off loads, and `--loads` lists the files that the sim parses inside the window with the phase
+  and game time. `alloc_run --plain` runs a window for `alloc_sites` on the profile engine's `dartvm`, a JIT that
   boxes doubles that product code keeps unboxed: rank its other classes.
 - Allocation rates come from `--verbose_gc` (headless: `sim_gc_bench.dart` for the sim and its snapshots,
   `route_plan.dart --build-from=<t> [--codec]` for a builder). Dart 3.13's allocation profile reports heap contents, not
@@ -1755,6 +1793,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- The sim's allocation cuts of `fix-simalloc` are measured headless only. Not checked: a release player pair with
+  `--verbose_gc`, the corpus, episodes other than Ep102, Ep201 and Ep204 and D1's frames (its fingerprint and plan
+  digests were). Main and the branch both fail `route_bench --mirror` on the Witherstorm route at 678.7 s
+  (`obj_chestEllieInteriorA01`'s anchor, local and world in the replica), which is not traced.
 - The builder's allocation cuts of `fix-zeroalloc` are measured headless only. Not checked: a release player pair with
   `--verbose_gc` on the same windows, the gate's run time of `alloc_check` on a loaded machine and the Fred Town
   snapshot after a change of the snapshot format (the window then replays from the route's start, about 6 minutes).
