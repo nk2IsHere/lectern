@@ -9,6 +9,7 @@ import '../lighting/light_keys.dart';
 import '../lighting/lighting.dart';
 import '../lighting/probes.dart';
 import '../materials/agent_look.dart';
+import 'look_reads.dart';
 import 'scene_look.dart';
 
 /// One render object × light group: the exe keeps one light-env state and
@@ -150,6 +151,10 @@ abstract interface class LookSource {
 
   /// [agent]'s property version in [scene]: its sets' latest change.
   int lookVersion(String agent, String? scene);
+
+  /// The key marks of the store that [lookValues] reads, or null when the
+  /// source keeps none.
+  KeyMarks? get lookKeyMarks;
 }
 
 /// [scene]'s look over [source]: its lights, keys and probes, an agent's
@@ -157,11 +162,17 @@ abstract interface class LookSource {
 /// fixed).
 LookFrame lookFrameOf(LookSource source, String? scene) {
   final slice = source.lookSlice;
-  final valueOf = source.lookValues(scene);
-  final peek = SceneLook.read(slice, valueOf, scene: scene);
+  final raw = source.lookValues(scene);
+  final reads = LookKeyReads(raw, () => source.lookKeyMarks, slice);
+  final sceneReads = LookKeyReads(raw, () => source.lookKeyMarks, slice);
+  final valueOf = reads.values;
+  final peek = SceneLook.read(slice, raw, scene: scene);
   return LookFrame(
     slice,
     valueOf,
+    reads: reads,
+    sceneReads: sceneReads,
+    sceneValueOf: sceneReads.values,
     versionOf: (agent) => source.lookVersion(agent, scene),
     sceneName: scene,
     probes: peek.probeFile == null
@@ -178,8 +189,38 @@ class LookFrame {
     this.versionOf,
     this.reads,
     this.sceneName,
-  }) : lights = readLights(slice, valueOf, scene: sceneName),
-       scene = SceneLook.read(slice, valueOf, scene: sceneName);
+    this.sceneReads,
+    ValueOf? sceneValueOf,
+  }) : _sceneValueOf = sceneValueOf ?? valueOf,
+       lights = readLights(slice, valueOf, scene: sceneName),
+       scene = _readScene(
+         slice,
+         sceneValueOf ?? valueOf,
+         sceneReads,
+         sceneName,
+       );
+
+  /// With [versionOf] the scene look is kept while every key it read reads
+  /// the same. Its reads are recorded through [_sceneValueOf].
+  final LookReads? sceneReads;
+  final ValueOf _sceneValueOf;
+
+  /// [scene]'s look read through [v], its reads begun in [reads].
+  // alloc-cold: a scene look read anew.
+  static SceneLook _readScene(
+    SliceIndex slice,
+    ValueOf v,
+    LookReads? reads,
+    String? scene,
+  ) {
+    reads?.begin(sceneAgentOf(slice, scene));
+    return SceneLook.read(slice, v, scene: scene);
+  }
+
+  /// The agent that holds [scene]'s keys, the scene's own or else the
+  /// slice's first scene agent.
+  static String sceneAgentOf(SliceIndex slice, String? scene) =>
+      scene ?? slice.agents.firstWhere((a) => a.kind == 'scene').name;
 
   /// The 3D scene this frame lights (episode slices); null: the main scene.
   final String? sceneName;
@@ -503,12 +544,14 @@ class LookFrame {
     // This frame's own scene agent: an episode slice holds several, and the
     // first one isn't this frame's. Its keys are re-read only when its
     // properties moved (the slice's values are fixed), as the lights' are.
-    final sceneAgent = _sceneAgent ??=
-        sceneName ?? slice.agents.firstWhere((a) => a.kind == 'scene').name;
+    final sceneAgent = _sceneAgent ??= sceneAgentOf(slice, sceneName);
     final sceneVersion = lv?.call(sceneAgent);
     if (sceneVersion == null || sceneVersion != _sceneVersion) {
       _sceneVersion = sceneVersion;
-      scene = SceneLook.read(slice, valueOf, scene: sceneName);
+      if (sceneVersion == null ||
+          sceneReads?.changed(sceneAgent) != LookReadsChange.none) {
+        scene = _readScene(slice, _sceneValueOf, sceneReads, sceneName);
+      }
     }
     // Agents' render keys too (fog override, colours, constant alpha, alpha
     // ref, LightEnv): chores key them. With versions, only the agents whose

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_look/src/frame/look_reads.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -187,6 +188,50 @@ void main() {
     final r = reads;
     frame.agent('B');
     expect(reads, r, reason: 'B is still cached');
+  });
+
+  test('with key reads, refresh keeps a look while the keys it read read '
+      'the same', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    final marks = KeyMarks();
+    double? alpha;
+    Object? other;
+    Object? raw(String agent, String key) => switch ((agent, key)) {
+      ('A', 'Render Constant Alpha') => alpha,
+      ('A', 'Chore Only Key') => other,
+      _ => slice.agentValue(agent, key),
+    };
+    void write(String key) => marks.mark(PropKeys.crcOf(PropKeys.named(key)));
+    final reads = LookKeyReads(raw, () => marks, slice);
+    final versions = <String, int>{'A': 1};
+    final frame = LookFrame(
+      slice,
+      reads.values,
+      reads: reads,
+      versionOf: (a) => versions[a] ?? 0,
+    );
+    final first = frame.agent('A');
+    frame.refresh();
+    // A chore keys a value that the look does not read.
+    versions['A'] = 2;
+    other = 3;
+    write('Chore Only Key');
+    frame.refresh();
+    expect(frame.agent('A'), same(first));
+    // A key that the look read is written with the value it had.
+    versions['A'] = 3;
+    write('Render Constant Alpha');
+    frame.refresh();
+    expect(frame.agent('A'), same(first));
+    // A key that the look read changes.
+    versions['A'] = 4;
+    alpha = 0.5;
+    write('Render Constant Alpha');
+    frame.refresh();
+    final again = frame.agent('A');
+    expect(again, isNot(same(first)));
+    expect(again.vertexAlpha, 0.5);
   });
 
   // perf spec R3 A2: an object's lighting is reused while its inputs hold.

@@ -64,6 +64,9 @@ class RuntimeFrameSource
   }
 
   @override
+  KeyMarks get lookKeyMarks => runtime.props.keyMarks;
+
+  @override
   int lookVersion(String agent, String? scene) => runtime
       .agentSet(
         agent,
