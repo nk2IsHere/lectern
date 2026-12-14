@@ -4,8 +4,8 @@ S2's frame plan is built on the build isolate. After the UI thread's record was 
 build is the longest stage of Ep201's Beacon Town free walk: about 7 ms a plan on the workstation, 8 ms on the owner's
 Windows machine and 4 ms on the M2 Pro. Most of that time goes to work that a frame repeats for agents whose inputs did
 not change. This design makes the builder redo only the work of agents, rigs and lights whose inputs changed. The
-source gives each agent a dense number and versions of its inputs, the builder keeps its results per agent by that
-number together with the versions that they were made under, and a stage that holds for an agent costs a few integer
+source gives each agent a dense number and versions of its inputs. The builder keeps its results per agent by that
+number together with the versions that they were made under. A stage that holds for an agent costs a few integer
 compares. The plans, the frames and the event logs stay byte-identical. Game logic stays in Dart and the isolates share
 no memory. The design extends the kept frame state ([perf](../../areas/perf.md) "Kept frame state") and the dense ids
 ([spec](2026-12-10-integer-ids-design.md)), whose builder steps 6 and 7 it takes over.
@@ -20,13 +20,13 @@ call trees are in `$MCSM_DATA/evidence/cbuild/survey/`.
 |---|---|---|
 | The mesh gather (`meshDraws`, `_gather`) | 22.6 % | the view world of each agent (5.6 %, of which the world's placement 3.0 % and the root joint's rows 2.2 %), the rig finder by Symbol and name (3.3 %), the spheres, the agent key memo by name, the bit compares of the world and view |
 | The local shadows (`addLocalShadows`) | 19.7 % | the rigs' views (9.5 %): each member's volume, its bones skinned and their spheres posed every frame; the rigs' passes (5.2 %), most of it the frame's light list made on first use |
-| The cascades (`addCascades`) | 17.8 % | the shadow scene (11.9 %): a walk over every agent and mesh for the scene box, with the world boxes by name and mesh and a bit compare per mesh, the key memo by name for whether an agent casts, and the caster groups by a record of name and mesh |
+| The cascades (`addCascades`) | 17.8 % | the shadow scene (11.9 %): a walk over every agent and mesh for the scene box, with the world boxes by name and mesh and a bit compare per mesh, the key memo by name for whether an agent casts and the caster groups by a record of name and mesh |
 | The main pass | 12.7 % | the camera cull of every opaque draw (5.3 %), the sort (2.8 %) |
 | The particles' step | 9.3 % | 6.9 % is the frame source's update of every agent, charged to the first caller |
 | The G-buffer | 6.4 % | the skinned rows, the camera cull |
 
 The frame source's update (10.6 % of the build) spends 39 % of its time in one map by agent name (`_keyed`), whose
-string compares are a quarter of it, and 7 % in the property sets' deep versions.
+string compares are a quarter of it. The property sets' deep versions take 7 %.
 
 Counters in the headless builder over 440–452 s of the same route (`route_plan --codec --native`, 871 frames,
 `survey/survey1.log`) give the frame's agents and what changes between frames:
@@ -43,24 +43,24 @@ Counters in the headless builder over 440–452 s of the same route (`route_plan
 | Other agents whose world matrix changed | 18 |
 | Gathers kept as last frame's, of the main and the shadow kind | 145 of 208, 142 of 203 |
 
-The gathers that were not kept were made again because the agent's world or view world changed (123 a frame over both
-kinds) and in one case a frame because its keys were refreshed. About a third of the drawn agents change in a frame,
-and 97 % of all agents do not. Every stage above still visits every agent and most of them through one or more maps by
-name, an Expando or a record key, and compares 16 floats where a version would do.
+The gathers that were not kept had an agent whose world or view world changed (123 a frame over both kinds) and in one
+case a frame keys that were refreshed. About a third of the drawn agents change in a frame. 97 % of all agents do not.
+Every stage above still visits every agent, most of them through one or more maps by name, an Expando or a record key.
+It compares 16 floats where a version would do.
 
-The headless replay runs the sim's own runtime, whose poses are maps and not packed: the source cannot tell a held
+The headless replay runs the sim's own runtime, whose poses are maps and not packed: the source cannot find a held
 pose there and makes the rows of every posed agent again in each frame. The player's replica has packed poses and keeps
 them. Headless timings over-weight the pose work against the player's.
 
 ## Principles
 
 - The frame source gives every agent of its list a dense number, `SceneAgent.id`, 0 to n among the agents that it
-  holds. A number of a forgotten agent may be given again. A source that does not number its agents gives −1, and every
-  stage keeps its present path for such an agent.
+  holds. A number of a forgotten agent may be given again. A source that does not number its agents gives −1. Every stage
+  keeps its present path for such an agent.
 - The source gives versions of an agent's inputs. Each version is a number that changes whenever the input may answer
   differently; it may also change when the input did not. A stage that holds a result made under the same versions
   reuses it unread. A version that moved sends the stage through its present path, which checks its inputs as today.
-- The builder keeps per-agent results in lists by id. An entry holds the agent object it was made for, and an entry of
+- The builder keeps per-agent results in lists by id. An entry holds the agent object it was made for. An entry of
   another object is a miss: an id given again never reaches another agent's result.
 - An id decides no order. Every walk keeps today's order: the source's agent list, an agent's meshes and batches.
 - State that changes what a frame draws, such as the last world of BufferObject, stays as it is. Only caches move to
@@ -79,7 +79,7 @@ them. Headless timings over-weight the pose work against the player's.
 | `poseVersion` | the rows that `bones` and `joints` give may change: the agent's packed pose moved, its poser changed, or the agent whose pose skins it or its skeleton changed | the frame source's joint state (`_AgentSkin.frame`, numbered over all agents) |
 
 Visibility, the mesh list and the texture swaps keep their present form: the mesh list is the same list object while
-the meshes hold, and the swaps have their own version.
+the meshes hold. The swaps have their own version.
 
 The source's own update reads each agent's keys' memo from the agent's object, without the map by name. Its deep
 version stays the property set's.
@@ -100,7 +100,7 @@ keys' version.
 **The shadow scene.** Each agent keeps the union of its shadow-casting meshes' world boxes with the versions it was made
 under: its keys' version and set, its place version, its visibility and its mesh list. The scene box folds the agents'
 unions in the agents' order. The fold takes the last of equal least values and the first of equal greatest values
-within each agent and across agents, as the union of all corners does, and gives the same box. The skinned casters'
+within each agent and across agents, as the union of all corners does. It gives the same box. The skinned casters'
 runs of agent and mesh are kept while the shadow draw list is the same list object, with each run's group on the run,
 and only their reach is tested each frame.
 
@@ -112,8 +112,8 @@ its shadow camera. Its in-view test runs each frame.
 
 ## Data layout
 
-The lists by id hold one object per agent for each stage, and the versions that a stage compares are `int` fields of
-that object, which the compiler keeps unboxed. A stage reads them in the order of the source's list, which is the order
+The lists by id hold one object per agent for each stage. The versions that a stage compares are `int` fields of that
+object, which the compiler keeps unboxed. A stage reads them in the order of the source's list, which is the order
 of the agents' numbers for the agents of a scene opened in one go. A stage whose walk visits every agent, such as the
 shadow scene's fold, keeps its per-agent values in typed lists by id. The draws stay objects: a kept draw list is
 added to the frame's list as a whole.

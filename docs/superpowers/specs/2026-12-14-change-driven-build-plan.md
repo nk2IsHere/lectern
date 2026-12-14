@@ -8,7 +8,7 @@ lint, then a timing pair against main.
 
 1. **The source's own memo and the ids.** `SceneAgent.id`, given by the frame source to each agent object that it makes
    and again after the agent is let go, the numbers shared by every source over one runtime; the source's key memo of
-   an agent on the agent object, and the agent that skins a sharing agent kept in that memo.
+   an agent on the agent object with the agent that skins a sharing agent.
 2. **Place and pose versions.** `SceneAgent.placeVersion` from the source's kept world and `poseVersion` from its
    joint state, with a data test over BeaconTown's free walk. An unattached agent whose local transform holds keeps its
    world and frame without making them again; an agent attached to another agent's root keeps its world while the
@@ -25,9 +25,9 @@ lint, then a timing pair against main.
 
 ## Next
 
-- The source told by the replica's deltas which agents changed (anchors, pose records, key marks), so its update and
-  the stages' walks visit the changed agents only.
-- The rig members' volumes from the joint table without the palette's rows, and the attached lights' frames by their
+- The replica's deltas giving the frame source the agents that changed (anchors, pose records, key marks): its update
+  and the stages' walks then visit the changed agents only.
+- The rig members' volumes from the joint table without the palette's rows. The attached lights' frames by their
   parents' versions.
 - GPU culling of the skinned draws and the rig casters.
 - Measure on the owner's Windows machine.

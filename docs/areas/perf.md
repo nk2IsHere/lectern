@@ -345,12 +345,12 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   an agent attached to another agent's root keeps its world while the parent's world is the same object and its own
   local transform holds. The builder's agent memos find an agent's entry by its number (`AgentMemo`). The gather adds
   an agent's draws as last gathered while its place and pose versions, its keys, rig, mesh list and texture swaps
-  hold, and finds each rig once a frame by the rig agent's number. The key light's scene box folds each agent's union
+  hold. It finds each rig once a frame by the rig agent's number. The key light's scene box folds each agent's union
   of its casting meshes' world boxes, kept by its keys, mesh list and place version. The skinned casters are runs of
   one agent and mesh kept with the shadow draw list, each run's world box kept by its agent's place version and its
   light-space rectangle while the key light's rotation holds. A rig member's posed volume is kept by its pose version.
-  The camera's view test answers an agent's box once for the run of its draws, and the main pass keeps last frame's
-  order of its opaque draws while the draws and their sort keys hold.
+  The camera's view test answers an agent's box once for the run of its draws. The main pass keeps last frame's order
+  of its opaque draws while the draws and their sort keys hold.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
   of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
   frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md). A new
@@ -887,6 +887,30 @@ round the UI thread's record is still its largest part: the NVIDIA driver 14 %, 
 its texel views 7 %, the pulled prepare's copies 8 %. The raster thread makes about four memory allocations, five
 images and 18 image views a frame on Vulkan (a timing layer's counts, `agents/seccb/runs/vkt1` on the workstation),
 about 0.76 ms; not traced to their call sites.
+
+### The change-driven build
+
+The build of Ep201's Beacon Town free walk (the owner's route of 0.4.10, 430–488 s) with the agent numbers and
+versions of the [change-driven build](../superpowers/specs/2026-12-14-change-driven-build-design.md) ("Kept frame
+state"), against main 236cf01d8. The source lists 1,033 agents a frame, 173 of them drawn with 1,902 draws. About 60
+of the drawn agents move or change pose in a frame. On the workstation's RTX 4060 Ti under Linux at 3840 × 2160
+(`worst/runs/cbx*`, `cby*`), the table gives the build's own CPU time at the median/90th percentile, its mean and the
+means of the groups that changed, in ms:
+
+| Round, loads | Build, main | Build, change | Mean, main | Mean, change | Gather | Cascades | Main pass |
+|---|---|---|---|---|---|---|---|
+| 1, 0.5–1.9 | 5.46/11.30 | 4.16/10.79 | 6.99 | 5.34 | 1.39 to 1.01 | 1.02 to 0.63 | 1.28 to 0.83 |
+| 2, 1.7–2.4 | 5.38/11.83 | 5.37/9.30 | 6.72 | 6.20 | 1.28 to 1.17 | 1.05 to 0.69 | 1.18 to 0.97 |
+
+The change's run of the second round had the sim's tick 20 % slower than main's run. A third round ran beside
+another agent's job at loads of 9 (left out). On the M2 Pro (`$MCSM_DATA/evidence/cbuild/runs`, real time at 1920 ×
+1080 through the measure lock), a `sample` of 25 s of each player counts 6,856 samples in the build for main and
+4,924 for the change at a382237d1: the gather from 1,556 to 1,339, the cascades from 1,159 to 620, the main pass from
+973 to 566, the local shadows from 1,289 to 1,019 and the source's update from 638 to 404. What remains of the gather
+is each agent's placement and pose check in the source and the rig volumes of animated rig members. The plans of the
+free walk (nine times from 429 to 452 s), Ep205's tower office, Ep202's damaged town and Ep204's cliffs (six times
+each) are main's by `route_plan --digests --codec`. The captures of the free walk at eight times with their events and
+audio and D1 are main's on the M2 Pro.
 
 ### S1 in real time
 
@@ -1601,6 +1625,11 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   tries 60 (frame pacing above). Not checked: the courtyard under Windows with 0.4.11, the GPU's own time per pass at
   4K, and whether the late steps at every rate come from the raster thread lagging behind long GPU frames (trace with
   `MCSM_FRAME_LOG`).
+- The change-driven build (above) leaves the build's 90th percentile on the RTX near main's (10.8 against 11.3 ms in the
+  quiet round): its slow frames are those of many moving or posed agents and two plans in one UI frame. Not checked:
+  Windows, S1's scenes (its builder is not changed), real-time pairs on the M2 Pro at quiet loads (the rounds ran at
+  loads of 4 to 13), the replica's deltas giving the frame source the agents that changed (the plan's next step) and a
+  replay with packed poses in `route_plan`, whose sim keeps poses as maps and makes every posed agent's rows again.
 - Beacon Town's free walk under Windows with 0.4.11 and engine prismarine16 (the record section above was measured on
   the workstation's RTX under Linux). Not checked: Windows, the record after prismarine16 on the owner's machine, the
   Mac under load with prismarine16, S1's Town Fair and Ep101 montage with shared frame tables, and engines without
