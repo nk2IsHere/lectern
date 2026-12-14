@@ -142,6 +142,11 @@ Future<void> main(List<String> args) async {
       // This replica's releases are the UI's.
       if (op is! ReleaseOp) ops.add(op);
     };
+  // The player asks for the overlay model only for a slice whose UI scenes
+  // have no assets of their own.
+  final uiAssets = uiView.slice.sceneList.any(
+    (s) => s.kind == 'ui' && s.fscene != null,
+  );
   final make = sliceSeasonName(slice) == 's2'
       ? exePassesMaker(buildView, slice, width, height)
       : await lookMaker(buildView, slice, width, height);
@@ -220,6 +225,7 @@ Future<void> main(List<String> args) async {
           if (s.name.toLowerCase().startsWith('ui_') || !s.hidden)
             s.name.toLowerCase(),
       }..remove(shown?.toLowerCase()),
+      overlay: !uiAssets,
     );
     final input = [...ops];
     ops.clear();
