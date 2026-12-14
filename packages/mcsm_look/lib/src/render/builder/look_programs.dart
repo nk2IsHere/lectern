@@ -54,5 +54,6 @@ abstract final class LookPrograms {
   static const smaaBlend = 'post/smaa27_blend.frag';
   static const caster = 'shadow/caster.frag';
   static const occlusion = 'shadow/occlusion.frag';
+  static const occlusionDepth = 'shadow/occlusion_depth.frag';
   static const occlusionFilter = 'shadow/occlusion_filter.frag';
 }

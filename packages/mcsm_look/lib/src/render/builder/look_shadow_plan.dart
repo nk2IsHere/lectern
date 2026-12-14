@@ -432,19 +432,25 @@ extension _TtShadowPlan on LookPasses {
       'S1 PrepassInfo',
       view.prepassBytes,
     );
+    // Every set's depth first, then the surfaces, which test equal: the
+    // caster loop runs once a pixel (occlusion_depth.frag).
     final occlusion = keep.occlusion..clear();
+    final surfaces = keep.occlusionSurfaces..clear();
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
       for (var si = 0; si < c.sets.length; si++) {
         final set = c.sets[si];
         if (set.hull) continue;
-        occlusion.add(
-          receiving.contains(set)
-              ? _occlusionDraw(set, info, atlas, gobo, prepass)
-              : _occlusionDraw(set, zeroInfo, null, null, prepass),
-        );
+        final m = receiving.contains(set)
+            ? _occlusionDraw(set, info, atlas, gobo, prepass)
+            : _occlusionDraw(set, zeroInfo, null, null, prepass);
+        occlusion.add(m.depth);
+        surfaces.add(m.draw);
       }
+    }
+    for (var i = 0; i < surfaces.length; i++) {
+      occlusion.add(surfaces[i]);
     }
     final passes = keep.passes..clear();
     if (count > 0) {
@@ -589,8 +595,8 @@ extension _TtShadowPlan on LookPasses {
   /// projector map [gobo]; another's (null maps) zero rows and placeholders.
   /// Its pixel stage reads the members of the set's MaterialParams that it
   /// needs from the material rows of the pulled pass. Last frame's draw of
-  /// [set] while its inputs are the same objects.
-  DrawPlan _occlusionDraw(
+  /// [set] while its inputs are the same objects, with its depth draw.
+  _OcclusionMemo _occlusionDraw(
     _ShadowSet set,
     Uint8List info,
     TextureRef? atlas,
@@ -605,11 +611,12 @@ extension _TtShadowPlan on LookPasses {
         identical(m.prepass, prepass) &&
         m.width == width &&
         m.height == height) {
-      return m.draw;
+      return m;
     }
     // alloc: a set whose occlusion draw changed
     final memo = _OcclusionMemo(
       _occlusionDrawOf(set, info, atlas, gobo, prepass),
+      _occlusionDepthOf(set),
       info,
       atlas,
       gobo,
@@ -618,7 +625,7 @@ extension _TtShadowPlan on LookPasses {
       height,
     );
     _occlusionMemos[set.draw] = memo;
-    return memo.draw;
+    return memo;
   }
 
   // alloc-cold: a set whose occlusion draw changed.
@@ -636,6 +643,8 @@ extension _TtShadowPlan on LookPasses {
     state: DrawState(
       cull: set.doubleSided ? 'none' : 'back',
       frontCounterClockwise: true,
+      depthWrite: false,
+      depthFunc: 'equal',
       blends: const [Blend(), Blend(), Blend()],
     ),
     viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
@@ -670,6 +679,35 @@ extension _TtShadowPlan on LookPasses {
           mipLinear: false,
         ),
       },
+    ),
+  );
+
+  // alloc-cold: a set whose occlusion draw changed.
+  /// [set]'s depth in the occlusion pass: its alpha test, no colour.
+  DrawPlan _occlusionDepthOf(_ShadowSet set) => DrawPlan(
+    label: 'occlusion depth ${set.draw.label}',
+    vertex: set.draw.vertex,
+    pixel: LookPrograms.occlusionDepth,
+    geometry: set.draw.geometry,
+    state: DrawState(
+      cull: set.doubleSided ? 'none' : 'back',
+      frontCounterClockwise: true,
+      blends: const [
+        Blend(writeMask: 0),
+        Blend(writeMask: 0),
+        Blend(writeMask: 0),
+      ],
+    ),
+    viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+    vertexResources: set.draw.vertexResources,
+    pixelResources: StageResources(
+      blocks: {
+        'MaterialParams': set.draw.pixelResources.blocks['MaterialParams']!,
+      },
+      textures: {
+        'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,
+      },
+      samplers: {0: set.draw.pixelResources.samplers[0]!},
     ),
   );
 
@@ -825,6 +863,7 @@ Matrix4 _scaledWorld(SceneAgent a, Vector3 scale) => _casterWorld
 final class _OcclusionMemo {
   _OcclusionMemo(
     this.draw,
+    this.depth,
     this.info,
     this.atlas,
     this.gobo,
@@ -832,7 +871,7 @@ final class _OcclusionMemo {
     this.width,
     this.height,
   );
-  final DrawPlan draw;
+  final DrawPlan draw, depth;
   final Uint8List info, prepass;
   final TextureRef? atlas, gobo;
   final int width, height;

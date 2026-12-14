@@ -259,6 +259,13 @@ const effectTable = <String, EffectInfo>{
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
     ],
   ),
+  'shadow/occlusion_depth': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'shadow/occlusion_depth.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
+  ),
   'shadow/occlusion_filter': EffectInfo(
     'post/screen_ndc.vert',
     'shadow/occlusion_filter.frag',
