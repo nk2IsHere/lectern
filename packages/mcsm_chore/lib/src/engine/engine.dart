@@ -736,6 +736,10 @@ class ChoreEngine {
 
   final _indexOrders = <List<int>?>[];
 
+  /// [_ChoreGather._poseOrder]'s copy of a mixer's lists while it orders
+  /// them again.
+  final _poseWork = KeptList<int>();
+
   /// A pose order's state for a snapshot ([ChoreAgentInst.poseOrder]).
   static void snapWritePoseOrder(SnapWriter w, Object? o) {
     final po = o as _PoseOrder?;
@@ -759,7 +763,7 @@ class ChoreEngine {
     po.wasMasking.setAll(0, r.list(r.boolean));
     po.active.addAll(r.ints());
     po.inactive.addAll(r.ints());
-    po.order = r.ints();
+    po.order.addAll(r.ints());
     po.dirty = r.boolean();
     return po;
   }

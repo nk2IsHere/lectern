@@ -458,7 +458,7 @@ const snapDiffIgnore = [
   'ChoreEngine.lookAtInput', 'ChoreEngine.locationOf',
   'ChoreEngine.nodeLocalOf', 'ChoreEngine.ruleTest',
   'ChoreEngine.bottomScene', 'ChoreEngine.pathWorld', 'ChoreEngine._seen',
-  'ChoreEngine._ended', 'ChoreEngine._indexOrders',
+  'ChoreEngine._ended', 'ChoreEngine._indexOrders', 'ChoreEngine._poseWork',
   'ChoreInst._loader', 'ChoreInst._sceneAgent', 'ChoreInst._knownMissing',
   'ChoreInst._ruleTest',
   // The chore engine's lookups by agent and by clip resource, made again

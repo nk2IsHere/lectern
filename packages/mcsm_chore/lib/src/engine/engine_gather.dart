@@ -159,10 +159,14 @@ extension _ChoreGather on ChoreEngine {
     }
     if (po.dirty) {
       po.dirty = false;
-      final work = [...po.active, ...po.inactive];
+      final work = _poseWork
+        ..clear()
+        ..addAll(po.active)
+        ..addAll(po.inactive);
       po.active.clear();
       po.inactive.clear();
-      for (final i in work) {
+      for (var wi = 0; wi < work.length; wi++) {
+        final i = work[wi];
         final b = bindings[i];
         if (b.controller.ownContribution < 1e-5) {
           po.inactive.insert(0, i);
@@ -176,11 +180,13 @@ extension _ChoreGather on ChoreEngine {
         }
         po.active.insert(k, i);
       }
-      po.order = [
-        ...po.active,
-        for (var i = 0; i < bindings.length; i++)
-          if (!po.member[i]) i,
-      ];
+      final order = po.order
+        ..clear()
+        ..addAll(po.active);
+      for (var i = 0; i < bindings.length; i++) {
+        if (!po.member[i]) order.add(i);
+      }
+      work.clear();
     }
     return po.order;
   }

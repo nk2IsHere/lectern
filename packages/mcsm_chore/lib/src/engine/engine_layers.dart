@@ -10,8 +10,8 @@ class _PoseOrder {
 
   final List<bool> member;
   final List<bool> wasActive, wasMasking;
-  final active = <int>[], inactive = <int>[];
-  List<int> order = const [];
+  final active = KeptList<int>(), inactive = KeptList<int>();
+  final order = KeptList<int>();
   bool dirty = true;
 }
 
