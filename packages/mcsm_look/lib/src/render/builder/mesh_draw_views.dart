@@ -64,10 +64,10 @@ bool meshDrawInCameraView(MeshDraw d, List<double> planes) =>
               d.viewSphere.r,
             ));
 
-/// [boxInView] of an agent's box: the answer of the last call again for
-/// the same box, world and planes objects and the same count of the agent's
-/// moves [placed], which an agent's draws share and ask for one after
-/// another. A world written in place moves the count.
+/// Returns [boxInView] of an agent's box. The answer of the last call holds
+/// for the same box, world and planes objects and the same count of the
+/// agent's moves [placed], which an agent's draws share and ask for one
+/// after another. A world written in place moves the count.
 bool _agentBoxInView(
   List<double> box,
   Float32List world,

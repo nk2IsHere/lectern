@@ -16,8 +16,8 @@ final class _RigFinder {
   List<SceneAgent>? _listOf;
   final _bySymbol = <String, SceneAgent>{};
 
-  /// The frames begun, and per rig agent number the frame its rig was
-  /// made or kept in and that rig ([_rigOfAgent]).
+  /// The count of frames begun. [_rigAt] holds per rig agent number the
+  /// frame that its rig in [_rigMade] was made or kept in ([_rigOfAgent]).
   int _frames = 0;
   // alloc: once per frame caches
   final _rigAt = <int>[];
@@ -174,10 +174,10 @@ final class _KeptRig {
   /// The agent list that [lights] were last found in.
   Object? _list;
 
-  /// Whether [now] and the light agents its keys name are the agents this
+  /// Whether [now] and the light agents its keys give are the agents this
   /// was made from, their keys unchanged. The lights are found again only
-  /// in another agent list [list]: the rig's keys hold, and with them the
-  /// names of its lights.
+  /// in another agent list [list]. The rig's keys, which give the lights'
+  /// names, hold.
   bool holds(SceneAgent now, _RigFinder finder, Object list) {
     if (!identical(now, agent) ||
         now.keysVersion == null ||

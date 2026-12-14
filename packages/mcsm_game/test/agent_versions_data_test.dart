@@ -10,9 +10,9 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:test/test.dart';
 
 /// The frame source's agent numbers and versions over BeaconTown's free
-/// walk: every agent has its own number, a world that holds bit for bit
-/// keeps its place version and one that moved gets a new one, and an
-/// agent without a skeleton keeps its pose version.
+/// walk. Every agent has its own number. A world that holds bit for bit
+/// keeps its place version and one that moved gets a new one. An agent
+/// without a skeleton keeps its pose version.
 void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??

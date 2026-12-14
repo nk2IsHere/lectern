@@ -20,7 +20,7 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
     final rig = rigs.rigOfKeys(keys);
     final g = keys._gathers[shadow ? 1 : 0];
     // The agent's draws as last gathered while its versions, rig and mesh
-    // list hold: none of their inputs is read again.
+    // list hold, with none of their inputs read again.
     final place = a.placeVersion, pose = a.poseVersion;
     if (place >= 0 && pose >= 0 && g.heldBy(a, keys, every, rig, place, pose)) {
       out.addAll(g.draws);
@@ -132,13 +132,12 @@ final class _Gathered {
   Object? _swaps, _rig, _union, _unionOf, _world, _view, _meshes;
   int _swapsVersion = -1, _placed = -1, _refreshes = -1;
 
-  /// The agent's place and pose versions that the draws hold for (−1:
-  /// none).
+  /// The agent's place and pose versions that the draws hold for, or −1.
   int _placeVersion = -1, _poseVersion = -1;
 
-  /// Whether the draws are [a]'s as last gathered by its versions alone:
-  /// the same agent object, mesh list, rig, texture swaps and refreshes of
-  /// its keys, and its world and rows unchanged by [place] and [pose].
+  /// Whether the draws are [a]'s as last gathered by its versions alone. The
+  /// agent object, mesh list, rig, texture swaps and refreshes of its keys
+  /// are the same, with its world and rows unchanged by [place] and [pose].
   bool heldBy(
     SceneAgent a,
     _AgentKeys keys,

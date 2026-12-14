@@ -10,9 +10,10 @@ final class AgentMemoEntry {
   Object? keysSet;
 }
 
-/// One slot of agent memos: an entry per agent name, found by the agent's
-/// number ([SceneAgent.id]) once the name's entry was found for that agent
-/// object. An agent without a number is looked up by its name.
+/// One slot of agent memos with an entry per agent name. The entry is found
+/// by the agent's number ([SceneAgent.id]) once the name's entry was found
+/// for that agent object. An agent without a number is looked up by its
+/// name.
 final class AgentMemo {
   // alloc: once per slot
   final _byName = <String, AgentMemoEntry>{};

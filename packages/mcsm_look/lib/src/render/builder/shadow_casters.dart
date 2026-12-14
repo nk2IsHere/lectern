@@ -58,9 +58,9 @@ ShadowSceneBounds _build(BuildFrame f) {
   for (var ai = 0; ai < agents.length; ai++) {
     final a = agents[ai];
     if (!a.visible || a.meshes.isEmpty) continue;
-    // Each agent's union of its meshes' boxes, then the agents' unions:
-    // the last least and the first greatest corner within an agent and
-    // across agents, as the union of all corners takes them.
+    // Each agent's union of its meshes' boxes, then the agents' unions. The
+    // last least and the first greatest corner within an agent and across
+    // agents are those that the union of all corners takes.
     final u = unions.of(a);
     if (!u.holds(a)) _agentUnion(f, a, boxes, u);
     if (!u.any) continue;
@@ -152,7 +152,7 @@ ShadowSceneBounds _build(BuildFrame f) {
   return ShadowSceneBounds(lo, hi, _casters!);
 }
 
-/// [u] made for [a]: the union of the world boxes of its meshes that make
+/// Makes [u] for [a], the union of the world boxes of its meshes that make
 /// the scene box, with the versions it holds for.
 void _agentUnion(
   BuildFrame f,
@@ -207,8 +207,8 @@ final class _AgentUnion {
   Object? keysSet, meshes;
 
   /// Whether [a]'s keys, mesh list and, for a union of meshes, its place
-  /// are those the union was made under; never for an agent whose source
-  /// can't tell.
+  /// are those the union was made under. An agent whose source gives no
+  /// keys' version never holds.
   bool holds(SceneAgent a) =>
       keysVersion >= 0 &&
       identical(agent, a) &&
@@ -218,8 +218,8 @@ final class _AgentUnion {
       (!any || placeVersion >= 0 && a.placeVersion == placeVersion);
 }
 
-/// The agents' unions by agent number, and one for agents without a
-/// number, made each time.
+/// The agents' unions by agent number. Agents without a number share one
+/// union, made again each time.
 final class _AgentUnions {
   // alloc: once per frame memory
   final _byId = <_AgentUnion?>[];
@@ -245,8 +245,8 @@ final _unions = Expando<_AgentUnions>('s2 scene box unions');
 
 /// The key light's skinned casters of a shadow draw list in the light
 /// environment's order, newest agent first ([_newestFirst]), by runs of one
-/// agent and mesh: each run's key and mesh box, and its draws'
-/// indices from [starts] to the next run's start in [picks].
+/// agent and mesh. A run has a key, a mesh box and the indices of its draws
+/// in [picks] from its place in [starts] to the next run's.
 final class _CasterRuns {
   List<MeshDraw>? _draws;
   Object? _agents;
@@ -261,8 +261,8 @@ final class _CasterRuns {
   // alloc: once per frame memory
   final picks = KeptList<int>();
 
-  /// Each run's kept world box, and the agent and its place version that
-  /// it holds for.
+  /// Each run's kept world box with the agent and the place version that it
+  /// holds for.
   // alloc: once per frame memory
   final worldBoxes = KeptList<_WorldBox?>();
   // alloc: once per frame memory
@@ -327,7 +327,7 @@ final class _CasterRuns {
 final _runs = Expando<_CasterRuns>('s2 caster runs');
 
 /// Last frame's rotation list again while [rot] holds its values, else
-/// [rot]'s copy: the casters' boxes find a held rotation by identity.
+/// [rot]'s copy. The casters' boxes find a held rotation by identity.
 Float64List _sameRotation(List<double> rot) {
   final had = _keptRotation;
   if (had != null && _sameDoubles(had, rot)) return had;
@@ -471,7 +471,7 @@ class _WorldBox {
   final _rect = Float64List(4);
   Float64List? _corners;
 
-  /// The rotation list that [_rect] was last given for: a list of
+  /// The rotation list that [_rect] was last given for. A list of
   /// [_sameRotation] holds its values.
   Object? _rotOf;
 

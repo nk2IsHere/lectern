@@ -806,8 +806,8 @@ class RuntimeFrameSource
       posed = memo.sharePosed!;
       skeleton = memo.shareSkeleton;
     }
-    // By identity: the names come from the entries and the memo, the same
-    // objects from frame to frame.
+    // By identity. The names are the same objects of the entries and the
+    // memo from frame to frame.
     if (!identical(posed, l._posed) || !identical(skeleton, l._skeleton)) {
       l
         .._posed = posed
@@ -883,8 +883,9 @@ class RuntimeFrameSource
   /// The numbers of this runtime's agents ([_LiveAgent.id]).
   late final _numbers = _AgentNumbers.of(runtime);
 
-  /// Each agent's joint tables ([_skin]), and a count of their lets-go
-  /// that an agent's kept table ([_LiveAgent._poseSkin]) holds for.
+  /// Each agent's joint tables ([_skin]). [_skinGen] counts the times that
+  /// tables were let go, and an agent's kept table ([_LiveAgent._poseSkin])
+  /// holds while the count is the one it was found under.
   final _skins = <String, _AgentSkin>{};
   int _skinGen = 0;
 

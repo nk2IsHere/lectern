@@ -25,8 +25,8 @@ final class _LiveAgent extends SceneAgent {
   /// Moves with each new world matrix ([RuntimeFrameSource._keepWorld]).
   int _placeVersion = -1;
 
-  /// The rows' version and what it was given for: the bones function, the
-  /// joint state of the agent that poses this one and that state's frame.
+  /// The rows' version, given for the bones function, the joint state of
+  /// the agent that poses this one and that state's frame held here.
   int _poseVersion = -1, _poseFrame = -1, _skinGen = -1;
   Object? _poseBones, _poseSkin;
 
@@ -114,13 +114,14 @@ final class _LiveAgent extends SceneAgent {
   }
 
   /// The local transform that an unattached agent's world, position and
-  /// rotation were last made from, and whether they hold for it.
+  /// rotation were last made from. [_localHeld] is set while they hold for
+  /// it.
   // alloc: once per agent object
   final _local = Float64List(7);
   bool _localHeld = false;
 
   /// The parent's world that an attached agent's world was last made from
-  /// with [_local], and whether that world holds for them.
+  /// with [_local]. [_attachedHeld] is set while that world holds for them.
   Float32List? _attachedFrom;
   bool _attachedHeld = false;
 
@@ -203,7 +204,8 @@ final class _LiveAgent extends SceneAgent {
     }
   }
 
-  /// The same double, signs of zero included (NaN never: made again).
+  /// Whether [a] and [b] are the same double with the same sign of zero.
+  /// A NaN is never the same.
   static bool _bitsSame(double a, double b) =>
       a == b && a.isNegative == b.isNegative;
 
@@ -330,7 +332,7 @@ class _PlacedLater extends SceneAgent {
 final _noWorld = Float32List(16);
 
 /// The numbers of the agents of every frame source over one runtime
-/// ([_LiveAgent.id]): a let-go agent's number is given again first.
+/// ([_LiveAgent.id]). The number of a let-go agent is given again first.
 final class _AgentNumbers {
   int _next = 0;
   final _free = <int>[];
@@ -348,7 +350,7 @@ final class _AgentNumbers {
       _ofRuntime[runtime] ??= _AgentNumbers();
 }
 
-/// The source of the versions of [_LiveAgent]: one count over all agents.
+/// The count that gives the versions of every [_LiveAgent].
 int _versions = 0;
 
 /// [_LiveAgent._chain] of a world that the runtime's world made.

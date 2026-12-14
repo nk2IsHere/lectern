@@ -186,8 +186,8 @@ List<MeshDraw> _mainOrder(
   return _mainSorted(list, keys);
 }
 
-/// [_sortedBy] of the main pass's draws: last call's order again while
-/// the draws and their keys are last call's.
+/// Returns [_sortedBy] of the main pass's draws, last call's order again
+/// while the draws and their keys are last call's.
 List<MeshDraw> _mainSorted(List<MeshDraw> list, Int64List keys) {
   final n = list.length;
   final had = _mainDraws;

@@ -54,8 +54,8 @@ class _AgentKeys {
 
   late final Object? rig = _read('Render CinLight Rig');
 
-  /// The agent list [_rigAgent] was found in, and the agent [rig] names
-  /// there (_RigFinder.rigOfKeys).
+  /// The agent that [rig] gives in the agent list [_rigList]
+  /// (_RigFinder.rigOfKeys).
   Object? _rigList;
   SceneAgent? _rigAgent;
 

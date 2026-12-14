@@ -275,10 +275,10 @@ class ShaderIndex {
 String programPixelName(ProgramKey key) =>
     _pixelNamesOf[key] ?? _pixelNameOf(key);
 
-/// [programPixelName] by key object: draws keep their program keys from
-/// frame to frame, and the map by value hashes every field.
+/// Returns [programPixelName] found by the key object. Draws keep their
+/// program keys from frame to frame.
 String _pixelNameOf(ProgramKey key) {
-  // A bound on the key objects kept: new keys come with new draws.
+  // The key objects kept are bounded. New keys come with new draws.
   if (_pixelNamesOf.length > 8192) _pixelNamesOf.clear();
   // alloc: a program key object's first name
   return _pixelNamesOf[key] = _pixelNames[key] ??= _pixelName(key);

@@ -95,17 +95,17 @@ class SceneAgent {
   /// changes them in place gives a copy.
   SceneAgent get frozen => this;
 
-  /// The agent's number among the agents that its source holds, from 0;
+  /// The agent's number among the agents that its source holds, from 0, or
   /// −1 when the source does not number its agents. The number of an agent
   /// that the source let go may be given to another agent.
   int get id => -1;
 
-  /// A number that changes whenever [world] may change; −1 when the source
-  /// can't tell.
+  /// A number that changes whenever [world] may change, or −1 when the
+  /// source cannot know.
   int get placeVersion => -1;
 
   /// A number that changes whenever the rows that [bones] and [joints] give
-  /// may change; −1 when the source can't tell.
+  /// may change, or −1 when the source cannot know.
   int get poseVersion => -1;
 }
 
