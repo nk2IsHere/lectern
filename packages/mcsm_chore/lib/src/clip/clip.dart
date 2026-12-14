@@ -558,15 +558,20 @@ class Clip {
   static Clip load(GameFile f) {
     final base = f.baseName;
     final stem = base.substring(0, base.length - 4);
+    // The file is read into native memory and freed after the parse, which
+    // copies what the clip keeps.
+    final glb = f.readOwned();
     try {
       final side = f.sibling('$stem.json');
       return Clip.parse(
-        f.bytes(),
+        glb.bytes,
         name: stem,
         sidecar: side == null ? null : _json(side),
       );
     } on Object catch (e) {
       throw FormatException('$f: bad clip ($e)');
+    } finally {
+      glb.free();
     }
   }
 
