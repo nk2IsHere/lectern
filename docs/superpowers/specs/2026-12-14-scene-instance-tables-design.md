@@ -1,0 +1,152 @@
+# Scene instance tables
+
+The CPU side of a frame should be a flat graph within 7 ms at 120 frames a second, on the RTX 4060 Ti at 3840 × 2160 and
+on the M2 Pro, with the pacer off. This design moves the objects of a scene into tables that stay on the GPU: instance
+rows, object rows, material rows and the passes that each instance draws in. The build sends the changes of a frame,
+the agents that moved, changed, appeared or left. Each pulled pass draws from the tables through its GPU cull into its
+buckets' indirect draws. Neither the build isolate nor the UI thread walks the unchanged objects of a frame. The
+runner's part is prismarine's instance tables design (`docs/specs/2026-12-14-instance-tables-design.md` of
+prismarine). One draw path serves both seasons.
+
+## Measured costs
+
+Ep201's Beacon Town in the owner's route at 452 s has 2,921 draws in pulled passes a frame: the main pass 1,131, the
+G-buffer 1,079, the key light's cascades 454, the local lights' shadow maps 148 and the cinematic shadows 29. The
+pulled, GPU-culled path turns them into about 510 Vulkan draw calls, 64 render passes and 47 dispatches a frame on the
+RTX 4060 Ti. Minecraft2.exe makes about 2,000 draw calls and 800 dispatches a frame in the same free walk and runs at
+about 150 frames a second at 3840 × 2160. The GPU's count of calls is not the problem. The CPU touches every object in
+every pass in every frame, in Dart and on two isolates. The evidence is in `$MCSM_DATA/evidence/drawcount/`.
+
+A perf profile of main with Dart symbols on the RTX under Linux (`prof-build-bt-mB.txt`, `prof-ui-bt-mB.txt`) ranks
+the work by share of each thread's samples, inclusive:
+
+| Thread | Part | Share |
+|---|---|---|
+| UI | `FrameRunner.run` | 37.0 % |
+| UI | the pulled prepare (`_pulledPrepare`), each pass's rows copied into GPU buffers | 15.6 % |
+| UI | of it the add of each draw (`_pulledAdd`) | 10.3 % |
+| Build | the local lights' shadow maps (`addLocalShadows`) | 20.5 % |
+| Build | the cinematic shadows (`addCinShadows`), most of it the rigs' volumes from posed bones | 15.6 % |
+| Build | the gather of the frame's mesh draws (`meshDraws`, `_gather`) | 15.4 % |
+| Build | the main pass (`addMainPass`), its camera cull and sort | 14.2 % |
+| Build | the draw plans of mesh draws (`meshDrawPlan`), across the passes | 13.7 % |
+| Build | the key light's cascades (`addCascades`) | 12.0 % |
+| Build | the G-buffer (`addGBuffer`) | 10.1 % |
+| Build | hash map lookups, self | 9.0 % |
+
+A census of the whole game on the RTX puts the build at 16 % of all time lost past 8.33 ms, stages in series at 13 % and
+collections at 46 %, largely objects that survive young collections, some of them these per-frame rows. S1's and S2's
+builders are change-driven since 2026-12-14 ([change-driven build](2026-12-14-change-driven-build-design.md)), yet both
+still emit every visible object's draws in every frame. The runner prepared them in every frame as well.
+
+## Principles
+
+- An instance is a draw object of a pulled pass: a mesh batch of an agent with its programs, state and blocks. Its rows
+  stay at places from the frame that it joins its pass to the frame that it leaves it.
+- A frame's work follows its changes: the instances that joined, changed or left, the rows bound by role whose bytes
+  changed and the passes whose members changed. The camera's work, the culls of every view, is on the GPU.
+- The plans, the frames and the event logs stay byte-identical. A step that changes the plan on purpose proves the
+  pictures with captures, the sim in its isolate byte for byte.
+- Each step goes into main alone and is measured alone, the largest measured cost first.
+- Per-frame code allocates nothing.
+
+## Design
+
+### The runner's tables
+
+The prepare of each pulled pass keeps its instance, object and material rows at places, as prismarine's design
+describes. A pass whose draws hold writes only the rows bound by role whose bytes changed, the object rows of the agents
+that moved. A pass whose draws changed is walked at a few words a draw. Only the draws new to it write rows. The
+frame's buffers take only the bytes written since they were filled. The culls, `compute/pulled_cull.comp` and
+`compute/pulled_cull_cascades.comp` of `mcsm_look_scene`, read a pass's members, one per draw in the plan's order with
+its slot, bucket and cluster base. Each cluster holds its instance's slot. The vertex stages of both seasons, the
+app's and the library forms cooked into the slices, read the instance row of a cluster as before. No slice changes.
+
+### Members that hold
+
+A pass whose draws change in every frame is walked in every frame. S2's main pass culls and sorts its opaque draws on the
+CPU. The camera of a free walk moves its visible set in nearly every frame. The G-buffer gives its unskinned opaque
+batches as rows, unculled and in collection order, culled on the GPU. The main pass takes the same rows. Its skinned
+opaque draws and its blended draws stay culled and sorted draws after the rows. The pass's members then change only
+when an agent's draws change. The builder's camera cull and sort of the main pass then cover only the skinned and the
+blended draws. The main pass tests depth for equality against the G-buffer's. Its buckets draw in the order of their
+first draws, which the rows' collection order changes. The step proves the pictures with captures.
+
+### Casters kept per light
+
+A local light's shadow pass draws its casters into each face of its map, each face with a camera of its own. The
+builder tests each caster against each face in every frame (`meshDrawInShadowFaceAt`). A face's caster list depends on
+the light's place and range, the face's camera and the casters' places, meshes and visibility. The builder keeps each
+face's list with the versions that it was made under, the light's place version and the casters' keys, place and pose
+versions of the change-driven build. It makes the list again only when one of them moved. The passes are unculled
+pulled passes already. A later form gives the cull of such a pass a camera per bucket. The GPU then tests each caster
+against its face and the builder lists the light's casters once by its sphere.
+
+### Rig volumes
+
+A cinematic rig's shadow camera comes from its members' posed volumes, which the builder makes from each member's bones
+skinned on the CPU in every frame of an animated character. A member's volume is kept by its pose version. A member that
+animates in every frame poses its bone spheres in every frame. The volume of the posed joint table, read in place
+without the palette's rows, is the next cut. The volume stays on the CPU, as the exe makes the camera from the posed
+bones.
+
+### The scene table in the plan
+
+The builder's gather already keeps each agent's draws by its versions. The scene table gives each agent's instances a
+stable id and the passes that they draw in. The codec sends the instances that joined, changed or left. A pulled pass
+lists its members by instance id. The frame source's changes, from the replica's deltas, give the gather the agents to
+visit. The build then visits the changed agents only, the passes are sent only when their members change and the runner
+walks only the changed members. This is prismarine's third step with the frame source's changes of the change-driven
+build's "Next".
+
+### One table for a frame
+
+The pulled passes of a frame share one set of tables. An agent's object row is written once a frame, not in every pass
+that draws it. A draw object of several passes has one slot.
+
+### S1
+
+S1's builder (`LookPasses`) takes the same steps over its passes: the main pass with the plan's order, `occlusion`,
+`shadow_maps` and the render textures' views. Its pulled passes keep the plan's order. The members' cluster bases keep
+it in each bucket.
+
+## Exactness
+
+- The runner's tables: a member's rows hold the bytes that the frame's rows at its place held before. The cull's threads
+  run in the members' order, the order of the draws before, with the same buckets and cluster bases. Plans are
+  unchanged. D1 and the capture sets are main's byte for byte.
+- The main pass's rows: the plan changes on purpose. The captures of the free walk, the courtyard, Fred Town and the
+  cliffs prove the pictures, with the sim in its isolate.
+- Casters kept per light: the plans are main's by `route_plan --digests --codec`.
+- The scene table in the plan: the plan's form changes. The pictures and the digests of the plans as the runner reads
+  them prove it.
+
+## Measures
+
+Each step is measured on the M2 Pro in real time through the measure lock with release-player pairs, two or three
+rounds, stopping when clear:
+
+- the build ms (`render.buildCpu`) and the record ms (`render.record`) at the median, the 90th and the 99th percentile;
+- the rows sent and prepared a frame: the pulled prepare's walks, draws walked, rows written for new draws, role rows
+  and bytes copied (`count.render.pulled.*`) and its time (`render.pulledPrepare`);
+- the KB a frame of the isolates (`alloc_check`) and the release player's new-space bytes a frame (`gc_frames.py`).
+
+The windows are Beacon Town (route `ep201-owner`, 435–490 s), Fred Town (`perf.md` "The worst scenes on the RTX") and
+an S1 window, the courtyard (route `ep102-court`) or Ep106's mansion (route `ep106-A`, 1,093–1,135 s).
+
+## Steps
+
+1. **The runner's tables.** prismarine's step 1 and the culls that read members. The largest single measured cost, the
+   UI thread's prepare.
+2. **Casters kept per light.** The local lights' shadow maps, the largest part of the build.
+3. **Members that hold.** The main pass's unskinned opaque draws as rows.
+4. **One table for a frame.** prismarine's step 2.
+5. **The scene table in the plan.** prismarine's step 3 with the gather's instances by agent and the frame source's
+   changes.
+6. **Rig volumes** from the posed joint table.
+7. **S1's builder** on steps 3 and 5.
+
+## Results
+
+Step 1 against main 54168cfb5, real-time pairs on the M2 Pro at 1920 × 1080, are below. The evidence is in
+`$MCSM_DATA/evidence/instancetables/`.
