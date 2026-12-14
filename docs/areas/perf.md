@@ -578,11 +578,12 @@ their native objects at submit (flutter_gpu G15), which leaves collections no pa
 The VM's old space keeps the pages that its fragmentation holds: it does not compact on its own while the incremental
 compactor is on. That compactor moves at most a quarter of new space per mark, from pages at most half full. Over
 Ep205's route its capacity grew to 3.4 GB for 1.9 GB live. On an engine with the evacuation call (prismarine4,
-[engine](engine.md)) the player compacts in rounds at idle points (`--gc-rounds=<MB>:<percent>|off`, default 64:95,
+[engine](engine.md)) the player compacts in rounds at idle points (`--gc-rounds=<MB>:<percent>|off`, default 16:95,
 `GcPacing` with `prismarineEvacuate`). Once the old space's capacity grew `--gc-compact` past its size after the last
 rounds, each idle point starts a round when none runs. A round's mark moves up to the given MB out of the pages at most
-the given percent full at its finalize. Rounds follow one another while they give capacity back. A switch's hold
-then compacts nothing and the player starts no early mark.
+the given percent full at its finalize. Rounds follow one another while each gives back at least 16 MB and the old
+space's pages hold at least 64 MB free, its capacity less its use (`GcPacing.roundEndBytes`). A switch's hold then
+compacts nothing and the player starts no early mark.
 
 With `--gc-rounds=off`, or on an engine without the evacuation call, a switch's hold compacts the old space once its
 capacity grew 256 MB past what the last compaction left (`--gc-compact=<MB>|off`, `GcPacing.switchHold` →
@@ -671,7 +672,8 @@ What a scene had goes with it, on every isolate, as the exe lets a closed scene'
   (`PRISMARINE_PCM_BUDGET=<MB>`; the cache's own default is 512 MB). Within a shown scene the mixer lets go of the
   sources that no live sound can play every 30 s, as at a scene change: a bound source holds its entry. Over Ep203 to
   1,200 s, 256 MB with the let-go against 512 MB without gave 40 voice-line waits against 33 (77 against 87 ms in all).
-- Kept by design: the runtime property sets (the save's) and their views, the rigs' material props (~95 MB on the sim),
+- Kept by design: the runtime property sets (the save's) and their views, the rigs' embedded material props without
+  their compiled materials, which the draws read from the slice's records (5.6 MB on Ep201's sim for 923 materials),
   the save bundles (~100 MB), the audio event definitions (~94 MB: each keeps its raw JSON beside the parsed buses),
   the manifest entries decoded so far on each isolate (the sim refers to a value by the entry object that holds it) and
   the renderer's role views. Letting a closed scene's decoded manifest entries go back to bytes saved ~0.1 GB of live
@@ -889,6 +891,46 @@ which makes it alternate one and two intervals; the record is ~5.3 ms of the UI 
 Metal's pass begins. The 50 ms gaps are the dialog's preload jobs (`job.run`). The system allocator is 1.4 % of the
 player's busy samples (4.2 % of the main thread's, 40 % of that Metal's own allocations at each render encoder's
 creation).
+
+The census of the RTX on 2ba7ab7c6 (2026-12-14, 50 windows of 45 s of S1 and S2, `--verbose_gc`, its logs and the
+scripts of the analysis in `$MCSM_DATA/evidence/survivors/`) had 49.8 s of collection pauses in its windows: idle
+scavenges 27.7 s, finalizes 12.0 s, scavenges inside a frame 5.0 s, store-buffer evacuations 3.5 s. A scavenge costs
+about 0.2 ms a MB that survives it there. Its parts, by the GC log, the VM's `--scavenge_census=<n>` (bytes copied
+and promoted by class) and `heap_young` between two heap snapshots of a profile build one second apart (prismarine's
+`docs/areas/profiler.md`):
+
+- 11.1 s of the finalizes and 3.4 s of the evacuations came from the old space's compaction rounds. A finalize's pause
+  follows the pointers into the round's pages that the store buffer holds, about 8 ms a 100 blocks. The buffer that a
+  round leaves forces an evacuation of the whole new space. Rounds went on while each gave anything back. In steady
+  play each gave back a few MB of what the game had just promoted: a mark every half second. A series ends
+  at a round that gives back little since prismarine 6e53aff ("GC pacing"). The size of the old space adds about
+  1.3 ms a GB to a finalize.
+- S1's large survivors, 1.5 MB a frame promoted at Ep104's chasm (483–525 s) on the census's build, were the
+  particles' inline vertex blocks (`_Uint8List`, `InlineGeometry`) that the plan's codec kept for the draws made
+  anew each frame. The particles' kept draws (26fe008c9) took them out: main promotes 0.01 MB a frame there.
+- On main a steady window's survivors are 0.3 to 0.5 MB a scavenge on the M2 Pro: the runner's draws and plan
+  objects, about 2 MB a second at Beacon Town. The large ones come for about ten seconds after a start or a switch:
+  parsed JSON (`_OneByteString`, `_Map`, `_List`, `_Uint32List`) that the game keeps, 10 to 25 MB a scavenge. At
+  Beacon Town these were the rigs' embedded material props of the sim (65 MB in 923 maps with their compiled
+  materials, 5.6 MB without them), the dialog lookahead's clips and chores (16 and 6 MB), material props (6 MB) and
+  the build isolate's mesh heads (6 MB). Each census window starts 3 s after a `--start-at`, whose fast-forward ends
+  in such a load: the first 5 s of the windows had 2.6 times the pause a second of the rest.
+- A sample of Beacon Town's scavenges on the Mac (`sample`): about half copying and roots, a third the parallel
+  scavenger's workers waiting for each other at its barriers, a sixth the finalizers of the textures that the review
+  ring made from each frame's picture, one Metal release each, which ReviewShots releases at once since 99b0f7ade.
+- Release players on the M2 Pro with `--verbose_gc`, main f41b7b30c against the branch, back to back in three rounds
+  at loads 5 to 12 (2026-12-14, `runs/` and `scripts/table.py` in the evidence folder): the rounds' end alone in the
+  first round, then with 16 MB rounds, the rigs' index and the review's textures. Ep104's chasm (route `ep104-A`,
+  483–525 s): marks 127, 28 and 34 a minute against 0 to 17 once the series after the load ended, finalizes of a
+  round up to 59 ms with a store-buffer evacuation of 9 to 14 ms after each against 10 to 32 ms and 4 to 22 ms with
+  16 MB rounds. Ep204's cliffs (route of run 20261121-214458, 836–878 s): marks 73, 35 and 27 a minute against 3 to
+  14, finalizes up to 47, 65 and 163 ms against 20 with 16 MB rounds. Beacon Town (route `ep201-owner`, 425–489 s)
+  ran 1 to 9 marks a minute on main in these runs against 114 in the run with `--scavenge_census`, as the series of
+  rounds went on or ended by chance; in the third round main against the branch: young pauses 2.5, 9.2 and 21.8 ms
+  at p50, p90 and max against 1.7, 4.2 and 12.0, finalizes 4 up to 22 ms against 1 of 2 ms, frame gaps over 16.7 ms
+  99 against 28, the old space 901–1,004 MB against 791–922. The young collections' survivors are 0.3 to 0.6 MB at
+  the median on both sides in all three windows, the promotion 0.5 MB a second at the chasm, 2 at Beacon Town and 16
+  to 18 at the cliffs, whose window starts in a load. The frame gaps of the other windows moved with the Mac's load.
 
 ### The worst scenes on the RTX
 
@@ -1764,6 +1806,12 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   `dart::Heap::CollectNewSpaceGarbage`. The frame of a collection: the GC log's clock fitted to `frames.jsonl`'s (the
   offset where the long pauses best fall inside long gaps). `--profile` has `gc.idle` (an idle point's collection,
   ms) and `gc.idleBudget` (the time it was given).
+- What young collections copy: `MCSM_DART_FLAGS=--verbose_gc,--scavenge_census=<n>` prints after every n of them the
+  MB copied within new space and promoted by class (the engine's `dart/0001`). `dart tools/profiler/profiler.dart
+  heap_young <a> <b>` takes two heap snapshots of one profile run, such as `MCSM_HEAP_SNAPSHOT=<dir>:423,424`. It
+  sums the objects of the later one that the earlier one does not hold by class and by the older object that holds
+  them. `$MCSM_DATA/evidence/survivors/scripts/` fits a run's GC log to its frames by window (`report.py`,
+  `gc_window.py`, `census_classes.py`).
 - The bytes a frame of each isolate headless, counted to 256 bytes a part in a product AOT build: `dart run
   tool/alloc_check.dart` in `mcsm_game` ([testing](testing.md) "Code checks"). `alloc_run --parts` splits each
   isolate's part into its steps: the sim's tick and send, the UI's forward, apply and read, the build isolate's apply,
@@ -1861,6 +1909,22 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   `--verbose_gc`, the corpus, episodes other than Ep102, Ep201 and Ep204 and D1's frames (its fingerprint and plan
   digests were). Main and the branch both fail `route_bench --mirror` on the Witherstorm route at 678.7 s
   (`obj_chestEllieInteriorA01`'s anchor, local and world in the replica), which is not traced.
+- Collections after a start or a switch: for about ten seconds the dialog lookahead's clips and chores, the material
+  props and the build isolate's mesh heads, parsed JSON that the game keeps, make scavenges of 10 to 25 MB of
+  survivors (15 to 40 ms on the M2 Pro). Kept in a compact form, or parsed from native bytes on use, they would not be
+  copied twice ("Collections and the frame graph").
+- The parallel scavenger's workers wait for each other at its barriers, about a third of a steady scavenge on the Mac.
+  The VM gives its tasks to the threads that are stopped at the safepoint, which can be a background job's thread at
+  its lowered priority. A Dart patch could keep the tasks off threads below the caller's priority or take fewer workers
+  when few objects survive. The engine could accept `--scavenger_tasks` in release builds for a test. Not built.
+- A round of compaction leaves its pointers in the store buffer. The VM's next check then evacuates the whole new
+  space (10 to 50 ms on the RTX). A Dart patch could keep the round's limit of the buffer until the next young
+  collection, which keeps only the objects that still point into new space. Not built.
+- A young collection inside a frame at a full new space: the idle point's maximum is the new space's size (64 MB), so
+  the VM collects inside a frame before an idle point sees it full. `--gc-idle=16:48` moved Beacon Town's 10 such
+  collections a window to idle points in one run; its effect on the frames was within the noise of the loaded Mac.
+- Not checked with these changes: the RTX, Windows and Linux, the census again on main and the owner's play from the
+  main menu with Developer Options off, which keeps no review ring.
 - The builder's allocation cuts of `fix-zeroalloc` are measured headless only. Not checked: a release player pair with
   `--verbose_gc` on the same windows, the gate's run time of `alloc_check` on a loaded machine and the Fred Town
   snapshot after a change of the snapshot format (the window then replays from the route's start, about 6 minutes).
