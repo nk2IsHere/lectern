@@ -404,6 +404,10 @@ class PropSet {
     t._bump();
   }
 
+  /// The local value that [setLocal] of [crc] compares a new value with,
+  /// the write target's own.
+  PropValue? localTarget(int crc) => _target(crc)._keys.keyValue(crc);
+
   /// A local write that creates the key with [type] if this set lacks it
   /// (`SetKeyValue<T>(…, create = 1)`); an equal value changes nothing.
   void setLocal(int crc, String type, Object? value) {

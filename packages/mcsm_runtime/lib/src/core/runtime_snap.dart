@@ -74,6 +74,11 @@ extension RuntimeSnap on Runtime {
     r.mapInto(_eByName, r.str, r.ref<PropSet>);
     generateLookAtTargets = r.boolean();
     r.mapInto(_setAgents, r.ref<PropSet>, r.strs);
+    for (final by in [_rOf, _sOf]) {
+      by
+        ..map.clear()
+        ..mapRead();
+    }
     _xByExact.clear();
     _xEpoch = -1;
     _orderKeys = const [];

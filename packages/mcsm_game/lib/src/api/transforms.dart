@@ -5,9 +5,11 @@
 // (GameAgent.world); a node argument (FindNode) reads the bones as posed.
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show LocationInfo;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show locationEquals;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart' show Quaternion;
 
@@ -19,6 +21,22 @@ import '../util/math3d.dart';
 import 'math.dart';
 
 final _location = symbolOfLua('Scene: Location Info');
+
+/// [GameAgent.worldInto] and [GameAgent.nodeFrameInto] of an attach.
+final _attachScratch = Float64List(14);
+final _attachFrame = FrameAcc();
+
+/// The node Symbol of the last attach in 16 hex digits.
+int _hexNode = 0;
+String? _hexNodeText;
+
+String _hexOfNode(int node) {
+  if (_hexNodeText == null || node != _hexNode) {
+    _hexNode = node;
+    _hexNodeText = hex64(node);
+  }
+  return _hexNodeText!;
+}
 
 /// The agent's skeleton node [name] (its name or Symbol, as FindNode
 /// compares joint Symbols) in the agent's space as posed now (joints the
@@ -263,44 +281,84 @@ void bindTransformApi(LuaContext ctx) {
     final rt = s.runtime.agentRuntimeSet(child.name, entry: child.data);
     final cur = s.propsOf(child).get(_location)?.value;
     final stored = cur is Map ? cur['mInitialLocalTransform'] : null;
-    var (pos, quat) = (child.localPos, child.localQuat);
+    final t = child.localTransform;
+    var px = t[0], py = t[1], pz = t[2];
+    var qx = t[3], qy = t[4], qz = t[5], qw = t[6];
     if (keepWorld) {
       // Kept in world space under the new frame: the node's when attached to
       // a node. WeaponRanged.lua attaches a hit arrow to the target's "root"
       // bone, reads its place there back and clamps it; measured against the
       // agent's own frame the arrow would float beside the target under the
       // bone.
-      final (cp, cq) = child.world;
-      final pw = parent?.nodeFrame(node) ?? (Vec.zero, Quat.identity);
-      pos = pw.$2.conj.rotate(cp - pw.$1);
-      quat = pw.$2.conj * cq;
+      final w = _attachScratch, f = _attachFrame;
+      child.worldInto(w, 0);
+      if (parent == null) {
+        f.set(0, 0, 0, 0, 0, 0, 1);
+      } else {
+        parent.nodeFrameInto(node, w, 7);
+        f.set(w[7], w[8], w[9], w[10], w[11], w[12], w[13]);
+      }
+      f
+        ..toLocal(w[0], w[1], w[2])
+        ..toLocalRotation(w[3], w[4], w[5], w[6]);
+      px = f.lx;
+      py = f.ly;
+      pz = f.lz;
+      qx = f.lqx;
+      qy = f.lqy;
+      qz = f.lqz;
+      qw = f.lqw;
     } else if (stored is Map) {
       List<double> l(Object? v) => [
         for (final x in (v as List? ?? const [])) (x as num).toDouble(),
       ];
       final r = l(stored['mRot']), t = l(stored['mTrans']);
-      if (r.length == 4) quat = Quat(r[0], r[1], r[2], r[3]);
-      if (t.length == 3) pos = Vec(t[0], t[1], t[2]);
+      if (r.length == 4) {
+        qx = r[0];
+        qy = r[1];
+        qz = r[2];
+        qw = r[3];
+      }
+      if (t.length == 3) {
+        px = t[0];
+        py = t[1];
+        pz = t[2];
+      }
     }
-    rt.setLocal(_location, 'LocationInfo', {
-      r'$type': 'LocationInfo',
-      'mAttachmentAgent': parent?.name ?? '',
-      'mAttachmentNode': {r'$sym': hex64(node)},
-      'mInitialLocalTransform': {
-        r'$type': 'Transform',
-        'mRot': [quat.x, quat.y, quat.z, quat.w],
-        'mTrans': [pos.x, pos.y, pos.z],
-      },
-    });
+    final agent = parent?.name ?? '';
+    final nodeHex = _hexOfNode(node);
+    // An equal value writes nothing (PropSet.setLocal) and is not made.
+    if (!locationEquals(
+      rt.localTarget(_location)?.value,
+      agent,
+      nodeHex,
+      qx,
+      qy,
+      qz,
+      qw,
+      px,
+      py,
+      pz,
+    )) {
+      rt.setLocal(_location, 'LocationInfo', {
+        r'$type': 'LocationInfo',
+        'mAttachmentAgent': agent,
+        'mAttachmentNode': {r'$sym': nodeHex},
+        'mInitialLocalTransform': {
+          r'$type': 'Transform',
+          'mRot': [qx, qy, qz, qw],
+          'mTrans': [px, py, pz],
+        },
+      });
+    }
     // The Location Info key callback re-parents the node now;
     // the agent props' pending callback runs here too, so a later flush
     // doesn't re-apply this transform over Lua's next moves.
     child
       ..attachTo(parent, node: node)
-      ..localPos = pos
-      ..localQuat = quat;
-    s.runtime.props.flushSet(rt, s.runKeyCallback);
-    s.runtime.props.flushKey(s.propsOf(child), _location, s.runKeyCallback);
+      ..placeLocal(px, py, pz, qx, qy, qz, qw);
+    s.runtime.props.flushSet(rt, s.keyCallbackRunner);
+    s.runtime.props.flushKey(s.propsOf(child), _location, s.keyCallbackRunner);
     // AgentAttach moves the node itself, so the world model (our mirror of
     // the node tree) records the attachment now, also for an
     // agent not set up yet, whose Location Info key has no callback: a

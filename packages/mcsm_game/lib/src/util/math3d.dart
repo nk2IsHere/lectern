@@ -122,8 +122,17 @@ final class FrameAcc {
     qw = _sub(_sub(_sub(_mul(bw, w), _mul(bx, x)), _mul(by, y)), _mul(bz, z));
   }
 
-  /// [toLocal]'s output.
-  double lx = 0, ly = 0, lz = 0;
+  /// [toLocal]'s and [toLocalRotation]'s output.
+  double lx = 0, ly = 0, lz = 0, lqx = 0, lqy = 0, lqz = 0, lqw = 1;
+
+  /// World rotation b in this frame's axes: `q.conj * b`.
+  void toLocalRotation(double bx, double by, double bz, double bw) {
+    final x = -qx, y = -qy, z = -qz, w = qw;
+    lqx = _sub(_add(_add(_mul(bw, x), _mul(bx, w)), _mul(bz, y)), _mul(by, z));
+    lqy = _sub(_add(_add(_mul(bw, y), _mul(by, w)), _mul(z, bx)), _mul(bz, x));
+    lqz = _sub(_add(_add(_mul(bw, z), _mul(bz, w)), _mul(by, x)), _mul(y, bx));
+    lqw = _sub(_sub(_sub(_mul(bw, w), _mul(bx, x)), _mul(by, y)), _mul(bz, z));
+  }
 
   /// World point t in this frame's axes: `q.conj.rotate(t - p)`.
   void toLocal(double tx, double ty, double tz) {

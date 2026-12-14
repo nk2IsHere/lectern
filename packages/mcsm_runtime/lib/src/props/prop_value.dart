@@ -49,6 +49,69 @@ bool _jsonEquals(Object? a, Object? b) {
   return a == b;
 }
 
+/// [propEquals] of [cur] and a `LocationInfo` value of [agent], the node
+/// Symbol [node] in 16 hex digits and the transform's rotation and
+/// translation, without making that value.
+bool locationEquals(
+  Object? cur,
+  String agent,
+  String node,
+  double rx,
+  double ry,
+  double rz,
+  double rw,
+  double tx,
+  double ty,
+  double tz,
+) {
+  if (cur is! Map ||
+      _plainKeys(cur) != 4 ||
+      cur[r'$type'] != 'LocationInfo' ||
+      cur['mAttachmentAgent'] != agent) {
+    return false;
+  }
+  final n = cur['mAttachmentNode'];
+  if (n is! Map || _plainKeys(n) != 1 || n[r'$sym'] != node) return false;
+  final t = cur['mInitialLocalTransform'];
+  if (t is! Map || _plainKeys(t) != 3 || t[r'$type'] != 'Transform') {
+    return false;
+  }
+  final r = t['mRot'], p = t['mTrans'];
+  return r is List &&
+      r.length == 4 &&
+      _numEq(r[0], rx) &&
+      _numEq(r[1], ry) &&
+      _numEq(r[2], rz) &&
+      _numEq(r[3], rw) &&
+      p is List &&
+      p.length == 3 &&
+      _numEq(p[0], tx) &&
+      _numEq(p[1], ty) &&
+      _numEq(p[2], tz);
+}
+
+/// [a] == [b] as [_jsonEquals] compares a list's elements, a double unboxed.
+bool _numEq(Object? a, double b) => a is double ? a == b : a == b;
+
+/// The keys of [m] that are not decorative.
+int _plainKeys(Map m) {
+  final outer = _plainMap, outerN = _plainN;
+  _plainMap = m;
+  _plainN = 0;
+  m.forEach(_countPlain);
+  final n = _plainN;
+  _plainMap = outer;
+  _plainN = outerN;
+  return n;
+}
+
+Map? _plainMap;
+var _plainN = 0;
+
+void _countPlain(Object? k, Object? v) {
+  if (!_decorative(_plainMap!, k)) _plainN++;
+}
+
 bool _decorative(Map m, Object? k) =>
     (k == 'name' && m.containsKey(r'$sym')) ||
     (k == 'file' && m.containsKey(r'$handle'));

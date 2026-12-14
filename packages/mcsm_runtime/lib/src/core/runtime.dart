@@ -249,12 +249,22 @@ class Runtime {
 
   /// [agent]'s runtime properties R (`AgentGetRuntimeProperties`, +0xac,
   /// `"<agent>:<scene>" Runtime Properties`).
-  PropSet agentRuntimeSet(String agent, {SliceAgent? entry}) =>
-      props.named('agent-runtime:${_qualified(agent, entry)}');
+  PropSet agentRuntimeSet(String agent, {SliceAgent? entry}) {
+    final a = entry ?? slice.agent(agent);
+    if (a == null) return props.named('agent-runtime:${_qualified(agent, a)}');
+    return _rOf[a] ??= props.named('agent-runtime:${_qualified(agent, a)}');
+  }
 
   /// [agent]'s scene props S (`AgentGetSceneProperties`, AgentInfo +0x40).
-  PropSet agentSceneSet(String agent, {SliceAgent? entry}) =>
-      props.named('agent-scene:${_qualified(agent, entry)}');
+  PropSet agentSceneSet(String agent, {SliceAgent? entry}) {
+    final a = entry ?? slice.agent(agent);
+    if (a == null) return props.named('agent-scene:${_qualified(agent, a)}');
+    return _sOf[a] ??= props.named('agent-scene:${_qualified(agent, a)}');
+  }
+
+  /// [agentRuntimeSet] and [agentSceneSet] by entry, which a snapshot's read
+  /// empties.
+  final _rOf = ByEntry<PropSet>(), _sOf = ByEntry<PropSet>();
 
   /// [agent]'s transient props E (`AgentGetTransientProperties`, +0x5c).
   PropSet agentTransientSet(String agent, {SliceAgent? entry}) {

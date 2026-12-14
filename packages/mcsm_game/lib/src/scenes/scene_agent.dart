@@ -165,6 +165,33 @@ class GameAgent {
     _anchor = null;
   }
 
+  /// [setLocal], which keeps [localPos], [localQuat] and [anchorValue]
+  /// while the seven numbers hold bit for bit.
+  void placeLocal(
+    double px,
+    double py,
+    double pz,
+    double qx,
+    double qy,
+    double qz,
+    double qw,
+  ) {
+    final t = _tr;
+    if (_bitSame(t[0], px) &&
+        _bitSame(t[1], py) &&
+        _bitSame(t[2], pz) &&
+        _bitSame(t[3], qx) &&
+        _bitSame(t[4], qy) &&
+        _bitSame(t[5], qz) &&
+        _bitSame(t[6], qw)) {
+      return;
+    }
+    setLocal(px, py, pz, qx, qy, qz, qw);
+  }
+
+  static bool _bitSame(double a, double b) =>
+      a == b && a.isNegative == b.isNegative;
+
   /// The node it is attached to: [parent]'s root, or its node [parentNode]
   /// (a Symbol; 0 = the root). Children are newest-first.
   GameAgent? parent;
@@ -365,10 +392,18 @@ class GameAgent {
   /// `Node::AttachTo`: out of the old parent's list, at the head of the new
   /// one's.
   void attachTo(GameAgent? p, {int node = 0}) {
-    parent?.children.remove(this);
+    // Attached again as the newest child leaves the list as it is (perf: a
+    // list of one child shrinks at the removal and grows at the insert).
+    final kids = p?.children;
+    if (kids == null ||
+        !identical(parent, p) ||
+        kids.isEmpty ||
+        !identical(kids[0], this)) {
+      parent?.children.remove(this);
+      kids?.insert(0, this);
+    }
     parent = p;
     parentNode = p == null ? 0 : node;
-    p?.children.insert(0, this);
   }
 
   /// Has a Camera component.
