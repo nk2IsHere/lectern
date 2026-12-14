@@ -490,6 +490,7 @@ class DlgManager {
       k = _instances.firstKeyAfter(k)
     ) {
       if (n == _copy.length) {
+        // alloc: more instances than ever before, kept from then on
         _copy = List<DlgInstance?>.filled(n * 2, null)..setRange(0, n, _copy);
       }
       _copy[n++] = _instances[k];

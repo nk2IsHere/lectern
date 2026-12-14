@@ -21,10 +21,7 @@ String luaString(String s) {
       final had = _bytesOf[s];
       if (had != null) return had;
       if (_bytesOf.length >= 1024) _bytesOf.clear();
-      // alloc: the bytes of a non-ASCII text (dialog lines, names)
-      return _bytesOf[s] = _hasEscapes(s)
-          ? _escapedBytes(s)
-          : latin1.decode(utf8.encode(s));
+      return _bytesOf[s] = _bytesOfText(s);
     }
   }
   return s;
@@ -32,6 +29,10 @@ String luaString(String s) {
 
 /// [luaString]'s answers for non-ASCII texts by the text object.
 final _bytesOf = Map<String, String>.identity();
+
+// alloc-cold: a non-ASCII text's first conversion (dialog lines, names).
+String _bytesOfText(String s) =>
+    _hasEscapes(s) ? _escapedBytes(s) : latin1.decode(utf8.encode(s));
 
 /// A Lua byte string as the text a String key holds ([luaString]'s
 /// inverse): its bytes read as UTF-8, a byte that is not part of a UTF-8

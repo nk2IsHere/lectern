@@ -21,7 +21,9 @@ extension ChoreEngineBlend on ChoreEngine {
     // 8 × joint, the joints in the order in which they first came.
     final n = sk.joints.length;
     if (_blendSums.length < n * 8) {
+      // alloc: a larger skeleton than any before, kept from then on
       _blendSums = Float64List(n * 8);
+      // alloc: a larger skeleton than any before, kept from then on
       _blendSeen = Int32List(n);
     }
     final acc = _blendSums, seen = _blendSeen, order = _blendOrder..clear();
@@ -43,7 +45,9 @@ extension ChoreEngineBlend on ChoreEngine {
         final a = cj.joint * 8;
         if (seen[cj.joint] != stamp) {
           seen[cj.joint] = stamp;
-          acc.fillRange(a, a + 8, 0);
+          for (var k = 0; k < 8; k++) {
+            acc[a + k] = 0;
+          }
           order.add(cj.joint);
         }
         // The hemisphere flip against the first entry's rotation.

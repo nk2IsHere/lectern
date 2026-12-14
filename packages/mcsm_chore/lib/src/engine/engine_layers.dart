@@ -10,7 +10,9 @@ class _PoseOrder {
 
   final List<bool> member;
   final List<bool> wasActive, wasMasking;
+  // alloc: once per chore agent instance
   final active = KeptList<int>(), inactive = KeptList<int>();
+  // alloc: once per chore agent instance
   final order = KeptList<int>();
   bool dirty = true;
 }

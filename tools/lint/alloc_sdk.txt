@@ -29,6 +29,9 @@ ok dart:collection::Queue.get:first
 ok dart:collection::Queue.get:last
 ok dart:collection::SplayTreeMap.[]
 ok dart:collection::SplayTreeMap.containsKey
+ok dart:collection::SplayTreeMap.firstKey
+ok dart:collection::SplayTreeMap.firstKeyAfter
+ok dart:async::StreamController.get:hasListener
 ok dart:core::Comparable.compareTo
 ok dart:core::Duration.get:inMicroseconds
 ok dart:core::Duration.get:inMilliseconds
