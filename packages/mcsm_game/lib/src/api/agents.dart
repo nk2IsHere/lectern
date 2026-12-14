@@ -247,7 +247,7 @@ void bindAgentApi(LuaContext ctx) {
         // alloc: the captured place, once per Lua AgentRestore
         a.localPos = Vec(px.toDouble(), py.toDouble(), pz.toDouble());
       }
-      s.runtime.props.flushTree(rt, s.runKeyCallback);
+      s.runtime.props.flushTree(rt, s.keyCallbackRunner);
     }
     if (mask & 2 != 0) {
       rt.setLocal(_visible, 'bool', a.data.json['startVisible'] != false);

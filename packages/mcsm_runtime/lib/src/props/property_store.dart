@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
     show KeyMarks, SliceAgent, lowerName, manifestValueOrigin;
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../core/runtime.dart' show manifestAgentKeys;
@@ -307,10 +308,11 @@ class PropertyStore {
   }
 
   /// A named runtime set (created on demand).
-  PropSet named(String name) => _sets.putIfAbsent(
-    'runtime:${name.toLowerCase()}',
-    () => PropSet._(this, name.toLowerCase(), 'runtime:${name.toLowerCase()}'),
-  )!;
+  PropSet named(String name) {
+    final lower = name.toLowerCase();
+    final key = 'runtime:$lower';
+    return _sets[key] ??= PropSet._(this, lower, key);
+  }
 
   /// The named runtime set [name] once [named] has made it, else null.
   PropSet? namedOrNull(String name) => _sets['runtime:${name.toLowerCase()}'];
@@ -318,7 +320,7 @@ class PropertyStore {
   /// An agent's own set (created on demand; the session fills it).
   PropSet agent(String name) {
     final key = 'agent:${name.toLowerCase()}';
-    return _sets.putIfAbsent(key, () => PropSet._(this, key, key))!;
+    return _sets[key] ??= PropSet._(this, key, key);
   }
 
   bool hasAgent(String name) => _sets[('agent:${name.toLowerCase()}')] != null;
@@ -364,30 +366,82 @@ class PropertyStore {
       final s = _pending.removeFirst();
       _queued.remove(s);
       for (var round = 0; round < 10; round++) {
-        final dirty = [
-          for (final MapEntry(:key, :value) in s._records.entries)
-            if (value.dirty) (key, value),
-        ];
-        if (dirty.isEmpty) break;
-        for (final (key, r) in dirty) {
-          r.dirty = false;
-          for (final fn in [...r.fns]) {
-            run(s, key, fn);
+        // The round's dirty records, taken before any callback runs.
+        final base = _cbKeys.length;
+        _gatherDirty = true;
+        s._records.forEach(_gather_);
+        final end = _cbKeys.length;
+        if (end == base) break;
+        try {
+          for (var i = base; i < end; i++) {
+            final r = _cbRecords[i];
+            r.dirty = false;
+            _runRecord(s, _cbKeys[i], r, run);
           }
+        } finally {
+          _cbKeys.length = base;
+          _cbRecords.length = base;
         }
       }
+    }
+  }
+
+  /// The callbacks' scratch: the records of a flush's round with their
+  /// keys, and the callbacks of a record as they were when it ran. A flush
+  /// that a callback starts uses the room above its caller's and gives it
+  /// back before it returns.
+  final _cbKeys = KeptList<int>();
+  final _cbRecords = KeptList<_Record>();
+  final _cbFns = KeptList<Object>();
+
+  /// [_gather_] takes only dirty records when set.
+  bool _gatherDirty = false;
+  late final _gather_ = _gather;
+
+  void _gather(int key, _Record r) {
+    if (_gatherDirty && !r.dirty) return;
+    _cbKeys.add(key);
+    _cbRecords.add(r);
+  }
+
+  /// Runs [r]'s callbacks as they are now. A callback that a callback adds
+  /// or removes changes the next run.
+  void _runRecord(
+    PropSet s,
+    int key,
+    _Record r,
+    void Function(PropSet set, int key, Object fn) run,
+  ) {
+    final fns = _cbFns, base = fns.length;
+    fns.addAll(r.fns);
+    final end = fns.length;
+    try {
+      for (var i = base; i < end; i++) {
+        run(s, key, fns[i]);
+      }
+    } finally {
+      fns.length = base;
     }
   }
 
   /// `PropProcessCallbacks(set)`: [s]'s dirty records run now (children
   /// stay queued for the next flush).
   void flushSet(PropSet s, void Function(PropSet set, int key, Object fn) run) {
-    for (final MapEntry(:key, :value) in [...s._records.entries]) {
-      if (!value.dirty) continue;
-      value.dirty = false;
-      for (final fn in [...value.fns]) {
-        run(s, key, fn);
+    // Every record at the call, each run when it is dirty as it comes.
+    final base = _cbKeys.length;
+    _gatherDirty = false;
+    s._records.forEach(_gather_);
+    final end = _cbKeys.length;
+    try {
+      for (var i = base; i < end; i++) {
+        final r = _cbRecords[i];
+        if (!r.dirty) continue;
+        r.dirty = false;
+        _runRecord(s, _cbKeys[i], r, run);
       }
+    } finally {
+      _cbKeys.length = base;
+      _cbRecords.length = base;
     }
   }
 
@@ -420,9 +474,7 @@ class PropertyStore {
     final r = s._records[crc];
     if (r == null || !r.dirty) return;
     r.dirty = false;
-    for (final fn in [...r.fns]) {
-      run(s, crc, fn);
-    }
+    _runRecord(s, crc, r, run);
   }
 
   /// A key Symbol from 16 hex digits.

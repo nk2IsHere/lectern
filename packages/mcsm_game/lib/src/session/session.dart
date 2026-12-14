@@ -416,6 +416,11 @@ class GameSession implements SceneHooks {
   String phase = '';
   void Function(String phase)? onPhase;
 
+  /// [GameSessionFrame.runKeyCallback] as a function value, made once.
+  late final void Function(PropSet set, int key, Object fn) keyCallbackRunner =
+      runKeyCallback;
+  late final int Function(String agent) _creationRank_ = _creationRank;
+
   /// Called at the render step once the world is final: S2's Enlighten
   /// update, which the exe runs in the scene's render build.
   void Function()? onRender;

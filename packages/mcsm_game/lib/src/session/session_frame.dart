@@ -5,19 +5,35 @@ extension GameSessionFrame on GameSession {
   /// telltale/engine-api/frame.md, "The frame").
   void updateTriggers() {
     placeStamp++;
-    for (final t in [...triggers]) {
-      if (t.agent.alive) t.update();
+    final c = _walkCopy, base = c.length;
+    c.addAll(triggers);
+    final end = c.length;
+    try {
+      for (var i = base; i < end; i++) {
+        final t = c[i]! as Trigger;
+        if (t.agent.alive) t.update();
+      }
+    } finally {
+      c.length = base;
     }
   }
 
   /// Every PathMover in creation order; a dead agent's is dropped.
   void _updatePathMovers() {
-    for (final pm in [...pathMovers.values]) {
-      if (!pm.agent.alive) {
-        pathMovers.remove(pm.agent)?.stop();
-        continue;
+    final c = _walkCopy, base = c.length;
+    pathMovers.forEach(_copyValue);
+    final end = c.length;
+    try {
+      for (var i = base; i < end; i++) {
+        final pm = c[i]! as PathMover;
+        if (!pm.agent.alive) {
+          pathMovers.remove(pm.agent)?.stop();
+          continue;
+        }
+        pm.update(dt);
       }
-      pm.update(dt);
+    } finally {
+      c.length = base;
     }
   }
 
@@ -25,20 +41,28 @@ extension GameSessionFrame on GameSession {
   /// scene camera, or "Always Active") updates; an inactive one pauses and,
   /// with "Reset on Activate", snaps when it next updates.
   void updateNavCams() {
-    for (final nc in [...navCams.values]) {
-      final a = nc.agent;
-      if (!a.alive) {
-        navCams.remove(a);
-        continue;
+    final c = _walkCopy, base = c.length;
+    navCams.forEach(_copyValue);
+    final end = c.length;
+    try {
+      for (var i = base; i < end; i++) {
+        final nc = c[i]! as NavCam;
+        final a = nc.agent;
+        if (!a.alive) {
+          navCams.remove(a);
+          continue;
+        }
+        if (!a.isCamera) continue;
+        if (!nc.alwaysActive && a.scene.camera != a) {
+          nc.controller?.pause();
+          if (nc.resetOnActivate) nc.reset = true;
+          continue;
+        }
+        nc.update(dt);
+        nc.reset = false;
       }
-      if (!a.isCamera) continue;
-      if (!nc.alwaysActive && a.scene.camera != a) {
-        nc.controller?.pause();
-        if (nc.resetOnActivate) nc.reset = true;
-        continue;
-      }
-      nc.update(dt);
-      nc.reset = false;
+    } finally {
+      c.length = base;
     }
   }
 
@@ -182,7 +206,7 @@ extension GameSessionFrame on GameSession {
     _step('chores');
     runtime.updateChoreValues();
     _step('apply');
-    runtime.applyChoreProperties(order: _creationRank);
+    runtime.applyChoreProperties(order: _creationRank_);
     _applyChoreTextures();
     _step('flush5');
     flush();
@@ -195,7 +219,7 @@ extension GameSessionFrame on GameSession {
     // Minecraft2.exe") [ORACLE2 Cave Wonders first chored walk]
     // ([EngineRules.cameraCutKeyFlush]).
     if (runtime.engine.rules.cameraCutKeyFlush) {
-      runtime.props.flush(runKeyCallback, count: false);
+      runtime.props.flush(keyCallbackRunner, count: false);
     }
     _step('navcams');
     updateNavCams();
@@ -257,9 +281,7 @@ extension GameSessionFrame on GameSession {
     _step('triggers');
     updateTriggers();
     _step('periodics');
-    for (final p in [...periodics]) {
-      if (!p()) periodics.remove(p);
-    }
+    _runPeriodics();
     // A listed agent's finished physics mover leaves before the next
     // frame's scripts (formats/telltale/engine-api/combat.md, "The moving
     // list and StopMovingAgent").
@@ -275,13 +297,7 @@ extension GameSessionFrame on GameSession {
     if (preloader case final p?) _lookAhead(p);
     runtime.idle.step(dt);
     // WalkAnimator::UpdateAll (step 20).
-    for (final wa in [...walkAnimators.values]) {
-      if (!wa.agent.alive) {
-        walkAnimators.remove(wa.agent)?.dispose();
-        continue;
-      }
-      wa.update(dt);
-    }
+    _updateWalkAnimators();
     _step('postUpdate');
     if (postUpdate) {
       final fn = lua.vm.globals.get('EnginePostUpdate');
@@ -310,16 +326,7 @@ extension GameSessionFrame on GameSession {
     }
     // The layout of drawn texts resolves pending dialog text (the per-frame
     // caller is [INF]): shown agents of shown UI scenes.
-    for (final t in [...texts.values]) {
-      final a = t.agent;
-      if (t.dirty &&
-          a.alive &&
-          !a.hidden &&
-          !a.scene.hidden &&
-          a.scene.active) {
-        t.resolve();
-      }
-    }
+    _resolveTexts();
     render.drawn = !render.held;
     // The overlays' render update, then the main thread's after the frame's
     // render (formats/s2/overlays.md "The manager").
@@ -342,6 +349,59 @@ extension GameSessionFrame on GameSession {
     phase = '';
   }
 
+  void _runPeriodics() {
+    final c = _walkCopy, base = c.length;
+    c.addAll(periodics);
+    final end = c.length;
+    try {
+      for (var i = base; i < end; i++) {
+        final p = c[i]! as bool Function();
+        if (!p()) periodics.remove(p);
+      }
+    } finally {
+      c.length = base;
+    }
+  }
+
+  void _updateWalkAnimators() {
+    final c = _walkCopy, base = c.length;
+    walkAnimators.forEach(_copyValue);
+    final end = c.length;
+    try {
+      for (var i = base; i < end; i++) {
+        final wa = c[i]! as WalkAnimator;
+        if (!wa.agent.alive) {
+          walkAnimators.remove(wa.agent)?.dispose();
+          continue;
+        }
+        wa.update(dt);
+      }
+    } finally {
+      c.length = base;
+    }
+  }
+
+  void _resolveTexts() {
+    final c = _walkCopy, base = c.length;
+    texts.forEach(_copyValue);
+    final end = c.length;
+    try {
+      for (var i = base; i < end; i++) {
+        final t = c[i]! as AgentText;
+        final a = t.agent;
+        if (t.dirty &&
+            a.alive &&
+            !a.hidden &&
+            !a.scene.hidden &&
+            a.scene.active) {
+          t.resolve();
+        }
+      }
+    } finally {
+      c.length = base;
+    }
+  }
+
   /// An agent's creation rank for the chore-value apply (agents that
   /// aren't live go last, in the chores' order: the sort is stable).
   int _creationRank(String agent) =>
@@ -351,7 +411,7 @@ extension GameSessionFrame on GameSession {
   /// with the key Symbol and the value re-read now.
   void flush() {
     _flushCameraLayerAdds();
-    runtime.props.flush(runKeyCallback);
+    runtime.props.flush(keyCallbackRunner);
   }
 
   /// The "Chore" camera layer adds since the last flush
@@ -387,10 +447,15 @@ extension GameSessionFrame on GameSession {
   void runKeyCallback(PropSet set, int key, Object fn) {
     if (fn is EngineKeyCallback) return fn(set, key);
     final v = set.get(key);
-    lua.sm.start(fn, [
-      lua.objects.symbols.push(key),
-      v == null ? null : lua.objects.pushTyped(v.type, v.value),
-    ]);
+    // The start pushes the arguments onto the thread's stack before any Lua
+    // runs, which leaves the list free for a callback that the thread runs.
+    final args = _keyCallbackArgs
+      ..[0] = lua.objects.symbols.push(key)
+      ..[1] = v == null ? null : lua.objects.pushTyped(v.type, v.value);
+    lua.sm.start(fn, args);
+    args
+      ..[0] = null
+      ..[1] = null;
   }
 }
 
@@ -399,6 +464,14 @@ extension GameSessionFrame on GameSession {
 final _animsScratch = KeptList<Controller>();
 final _walkersScratch = KeptList<WalkAnimator>();
 final _moversScratch = KeptList<PathMover>();
+final _keyCallbackArgs = List<Object?>.filled(2, null);
+
+/// Copies of the lists and maps that the tick's walks change, by value:
+/// each walk takes the room above the copies of the walks that run it and
+/// gives it back at its end.
+final _walkCopy = KeptList<Object?>();
+
+void _copyValue(Object? _, Object? value) => _walkCopy.add(value);
 
 void _addWalker(GameAgent _, WalkAnimator wa) {
   if (wa.agent.alive) _walkersScratch.add(wa..syncLoco());
