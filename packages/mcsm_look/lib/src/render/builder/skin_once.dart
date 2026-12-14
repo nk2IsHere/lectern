@@ -42,7 +42,7 @@ final class _SkinOnce {
   int twinCount = 0;
 
   /// This frame's places in first-use order.
-  final frame = <_SkinPlace>[];
+  final frame = KeptList<_SkinPlace>();
   final jointsRole = FrameRole('S1 skin joints');
   final meshRole = FrameRole('S1 skin meshes');
   final groupRole = FrameRole('S1 skin groups');
@@ -59,8 +59,8 @@ final class _SkinOnce {
 
   /// The last dispatch's places, each one's joint bytes and its joint and
   /// mesh tables.
-  final lastPlaces = <_SkinPlace>[];
-  final lastBytes = <Uint8List>[];
+  final lastPlaces = KeptList<_SkinPlace>();
+  final lastBytes = KeptList<Uint8List>();
   Uint8List? lastJoints, lastMeshes;
 
   /// Each place's joint texels in this frame's and the last dispatch's

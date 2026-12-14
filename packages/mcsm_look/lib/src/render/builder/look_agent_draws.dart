@@ -70,6 +70,16 @@ extension _TtAgentDraws on LookPasses {
         identical(memo.look, look) &&
         identical(memo.textures, a.textures) &&
         identical(memo.sets, kept.sets);
+    // A rigid agent that moved with the same look, textures and sets keeps
+    // its draws too. Its object blocks, bounds, lighting and caster box are
+    // this frame's.
+    final moved =
+        memo != null &&
+        !still &&
+        a.bones == null &&
+        identical(memo.look, look) &&
+        identical(memo.textures, a.textures) &&
+        identical(memo.sets, kept.sets);
     // The draws, then their objects' bounds (one per light group and
     // family, as LookBinding groups them) and lighting.
     final sets = kept.sets;
@@ -79,7 +89,13 @@ extension _TtAgentDraws on LookPasses {
     final hulls = kept.hulls, setIndex = kept.setIndex;
     final meshBounds = kept.meshBounds;
     final binds = kept.binds;
-    final bounds = still ? memo.bounds : <LookObject, (Vector3, double)>{};
+    // Last frame's bounds of the same sets are written again in place.
+    final bounds = still
+        ? memo.bounds
+        : memo != null && identical(memo.sets, sets)
+        ? (memo.bounds..reset())
+        // alloc: an agent whose sets changed
+        : _Bounds(sets);
     final skinnedObjects = _skinnedObjects..clear();
     if (!still) {
       for (var i = 0; i < sets.length; i++) {
@@ -88,15 +104,18 @@ extension _TtAgentDraws on LookPasses {
         // the agent's world, merged per group.
         final s = tt.sphereCenter;
         final v = LookPasses._transformInto(a.world, s, _setCenter);
-        final (c, r) = bounds[o] ?? (Vector3.zero(), 0.0);
-        bounds[o] = (c, mergeSphere(c, r, v, tt.sphereRadius));
+        final b = bounds.indexOf(o);
+        final c = bounds.centers[b];
+        bounds.radii[b] = mergeSphere(c, bounds.radii[b], v, tt.sphereRadius);
         if (kept.rig != null) skinnedObjects.add(o);
       }
     }
     final lighting = _agentLighting..clear();
     Vector3? lightEnvPoint;
     final solved = _agentSolved..clear();
-    for (final MapEntry(key: o, value: (c, r)) in bounds.entries) {
+    for (var b = 0; b < bounds.objects.length; b++) {
+      final o = bounds.objects[b], c = bounds.centers[b];
+      final r = bounds.radii[b];
       // 1.1f for a render object with a skinned mesh (LookBinding._bound,
       // formats/telltale/visual/shading.md "The 1.1 radius factor").
       o
@@ -140,8 +159,9 @@ extension _TtAgentDraws on LookPasses {
     var inView = false;
     if (!excluded) {
       final sphere = _cullSphere;
-      for (final o in bounds.keys) {
-        final (c, r) = bounds[o]!;
+      for (var b = 0; b < bounds.objects.length; b++) {
+        final o = bounds.objects[b], c = bounds.centers[b];
+        final r = bounds.radii[b];
         final grow = skinnedObjects.contains(o) ? 1.5 : 1.0;
         sphere
           ..center.setValues(c.x, c.y, -c.z)
@@ -195,10 +215,10 @@ extension _TtAgentDraws on LookPasses {
     // The agent's view depth for the alpha sort: its bounds' centre (the
     // look's agent mid point), along the camera's forward, over 0–200.
     final toMid = _toMid;
-    if (bounds.isEmpty) {
+    if (bounds.objects.isEmpty) {
       toMid.setValues(a.position[0], a.position[1], -a.position[2]);
     } else {
-      final mid = bounds.values.first.$1;
+      final mid = bounds.centers[0];
       toMid.setValues(mid.x, mid.y, -mid.z);
     }
     final depth = (toMid..sub(camera.position))
@@ -220,7 +240,9 @@ extension _TtAgentDraws on LookPasses {
     }
     final sameLit =
         memo != null && _TtAgentKeep._sameLit(memo.lit, lit, litCount);
-    final d = still || posed ? memo.draws : null;
+    final d = still || posed || (moved && _TtAgentKeep._rigid(memo.draws))
+        ? memo.draws
+        : null;
     if (d != null &&
         memo!.inView == inView &&
         memo.level == level &&
@@ -242,7 +264,7 @@ extension _TtAgentDraws on LookPasses {
       }
       // A posed agent's caster box first, as a new caster reads the pose
       // before its sets' joints.
-      if (posed) {
+      if (posed || moved) {
         d.caster.corners = _agentCorners(
           a,
           frame,
@@ -259,7 +281,7 @@ extension _TtAgentDraws on LookPasses {
         _frameBlocks[st.paramsRole.block] = st.paramsBytes;
         if (sameLit) _steadyCandidate(st.params, st.paramsBytes);
         final prim = st.prim!;
-        if (!posed) {
+        if (still) {
           // A still agent's object block holds last frame's bytes.
           _frameBlocks[st.objectRole.block] = st.objectBytes;
           _slots.markSteady(st.objectBytes);
@@ -267,8 +289,8 @@ extension _TtAgentDraws on LookPasses {
           _skinnedJoints(a, scale, palette, prim.inverseBinds);
           _skinnedInfoOf(camera);
         } else {
-          // A posed agent's unskinned set follows its world (a camera-facing
-          // set keeps no draws).
+          // A posed agent's unskinned set and a moved agent's sets follow
+          // its world (a camera-facing set keeps no draws).
           LookPasses._objectBlockInto(st.object, objectMatrix);
           _frameBlocks[st.objectRole.block] = st.objectBytes;
         }
@@ -281,6 +303,8 @@ extension _TtAgentDraws on LookPasses {
       glowSets.addAll(d.glow);
       d.caster.inView = inView;
       if (d.caster.sets.isNotEmpty) shadowAgents.add(d.caster);
+      // Its sets and bounds now hold for this place.
+      if (moved) memo.world.setAll(0, a.world);
       return;
     }
     final out0 = out.length, tr0 = translucent.length, gl0 = glowSets.length;
@@ -608,6 +632,15 @@ extension _TtAgentDraws on LookPasses {
 }
 
 extension _TtAgentKeep on LookPasses {
+  /// Whether [draws] are kept draws whose sets all draw unskinned.
+  static bool _rigid(_KeptDraws? draws) {
+    if (draws == null) return false;
+    for (var i = 0; i < draws.params.length; i++) {
+      if (draws.params[i].state.prim!.palette != null) return false;
+    }
+    return true;
+  }
+
   /// [a]'s caster box corners this frame from its entry's meshes
   /// ([_casterCorners]), whose bounds its [sets] keep while the entry's
   /// mesh list is the same object.
@@ -860,107 +893,4 @@ extension _TtPreDepth on LookPasses {
     vertexResources: colour.vertexResources,
     pixelResources: colour.pixelResources,
   );
-}
-
-/// An agent's sets and bounds as made under [look], [textures] and [world],
-/// and its draws as made under the rest (the lighting [lit] as packed).
-final class _AgentMemo {
-  _AgentMemo(
-    this.look,
-    this.textures,
-    this.world,
-    this.sets,
-    this.hulls,
-    this.setIndex,
-    this.bounds,
-    this.meshBounds, {
-    this.inView = false,
-    this.level = 0,
-    this.q = 0,
-    this.scene,
-    this.exposure = 0,
-    this.plane,
-    this.size = (0, 0),
-    Float32List? lit,
-    this.draws,
-  }) : lit = lit ?? Float32List(0);
-  final AgentLook look;
-  final TextureSwaps? textures;
-  final Float32List world;
-  final List<(String, TtMaterial, int, LookObject, _Prim)> sets;
-  final List<(String, TtMaterial, _Prim, String)> hulls;
-  final Map<String, int> setIndex;
-  final Map<LookObject, (Vector3, double)> bounds;
-  final Map<String, MeshBounds> meshBounds;
-  final bool inView;
-
-  /// Its stage duplicate level when its draws were made.
-  final int level;
-  final int q;
-  final SceneLook? scene;
-  final double exposure;
-  final Vector4? plane;
-  final (int, int) size;
-  Float32List lit;
-  final ({
-    List<DrawPlan> out,
-    List<(double, DrawPlan)> translucent,
-    List<_GlowSet> glow,
-    _ShadowAgent caster,
-    List<_SetParams> params,
-    // The render textures its draws sample.
-    List<_RenderTexture> rtts,
-  })?
-  draws;
-}
-
-/// A set's MaterialParams as made: its constants block ([base]) and its
-/// object's lighting, and the specular state they were made under.
-typedef _SetParams = ({
-  Float32List params,
-  Float32List base,
-  LookObject object,
-  SpecParams spec,
-  bool specOn,
-  _SetState state,
-});
-
-/// A set's kept state in a view: its MaterialParams and S1Object bytes,
-/// rewritten in place each frame and bound by their roles, and its draw
-/// with what the draw was made from. A set's draw stays the same object
-/// while those hold (the one builder's spec: S1's agent draws kept).
-final class _SetState {
-  // alloc-cold: once per set and view, its buffers and roles
-  _SetState(String key, int floats)
-    : params = Float32List(floats),
-      paramsRole = FrameRole('S1 MaterialParams $key'),
-      objectRole = FrameRole('S1 S1Object $key');
-  final Float32List params;
-  // alloc: once per set and view
-  late final Uint8List paramsBytes = params.buffer.asUint8List();
-
-  /// [params]' bits as words. The block's floats are always a whole number
-  /// of vectors of four.
-  // alloc: once per set and view
-  late final Int64List paramsWords = params.buffer.asInt64List();
-
-  /// [paramsWords] before this frame's first write.
-  // alloc: once per set and view
-  Int64List? lastWords;
-
-  /// The frame of [lastWords].
-  int writtenIn = -1;
-  // alloc: once per set and view
-  final object = Float32List(20);
-  // alloc: once per set and view
-  late final Uint8List objectBytes = object.buffer.asUint8List();
-  final FrameRole paramsRole, objectRole;
-  DrawPlan? draw;
-  String? vs, ps;
-  _Prim? prim;
-  DrawState? drawState;
-  List<double>? viewport;
-  Uint8List? vertexKey, viewInfo;
-  Map<String, TextureRef>? textures;
-  Map<int, SamplerState>? samplers;
 }

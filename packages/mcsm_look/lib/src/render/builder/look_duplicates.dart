@@ -22,9 +22,9 @@ extension _TtDuplicates on LookPasses {
   int _duplicateLevel(
     SceneAgent a,
     List<(String, TtMaterial, int, LookObject, _Prim)> sets,
-    Map<LookObject, (Vector3, double)> bounds,
+    _Bounds bounds,
   ) {
-    if (a.bones != null || bounds.isEmpty) return 0;
+    if (a.bones != null || bounds.objects.isEmpty) return 0;
     var level = 0;
     _DuplicateShape? shape;
     final seen = _duplicatesSeen;
@@ -52,20 +52,19 @@ extension _TtDuplicates on LookPasses {
   _DuplicateShape _shapeOf(
     SceneAgent a,
     List<(String, TtMaterial, int, LookObject, _Prim)> sets,
-    Map<LookObject, (Vector3, double)> bounds,
+    _Bounds bounds,
   ) => _duplicateShapes[sets] ??= _newShape(a, sets, bounds);
 
   // alloc-cold: once per agent's sets, and only for agents in one place
   static _DuplicateShape _newShape(
     SceneAgent a,
     List<(String, TtMaterial, int, LookObject, _Prim)> sets,
-    Map<LookObject, (Vector3, double)> bounds,
+    _Bounds bounds,
   ) {
-    final (c0, r0) = bounds.values.first;
-    final c = c0.clone();
-    var r = r0;
-    for (final (oc, or) in bounds.values.skip(1)) {
-      r = mergeSphere(c, r, oc, or);
+    final c = bounds.centers[0].clone();
+    var r = bounds.radii[0];
+    for (var i = 1; i < bounds.objects.length; i++) {
+      r = mergeSphere(c, r, bounds.centers[i], bounds.radii[i]);
     }
     return _DuplicateShape(
       c,
@@ -116,10 +115,10 @@ const int _maxDuplicateLevel = 4;
 /// The rigid agents drawn so far in the view being built, with their sets,
 /// bounds and duplicate levels (lists kept from view to view).
 final class _DuplicatesSeen {
-  final agents = <SceneAgent>[];
-  final sets = <List<(String, TtMaterial, int, LookObject, _Prim)>>[];
-  final bounds = <Map<LookObject, (Vector3, double)>>[];
-  final levels = <int>[];
+  final agents = KeptList<SceneAgent>();
+  final sets = KeptList<List<(String, TtMaterial, int, LookObject, _Prim)>>();
+  final bounds = KeptList<_Bounds>();
+  final levels = KeptList<int>();
 
   void clear() {
     agents.clear();

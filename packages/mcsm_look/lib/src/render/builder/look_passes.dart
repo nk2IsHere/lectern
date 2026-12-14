@@ -57,6 +57,7 @@ import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
 
 part 'look_agent_draws.dart';
+part 'look_agent_memo.dart';
 part 'look_agent_sets.dart';
 part 'look_duplicates.dart';
 part 'look_glb.dart';
@@ -169,8 +170,8 @@ class LookPasses extends PassSet {
     'glow_mask',
     'glow_over',
   };
-  final _rowIds = <int>[];
-  final _onceDraws = <DrawPlan>[];
+  final _rowIds = KeptList<int>();
+  final _onceDraws = KeptList<DrawPlan>();
 
   /// The glow mask's and the glow over's draws by the main pass's draw
   /// (look_glow_keep.dart). The scratch of a glow block's values and of the
