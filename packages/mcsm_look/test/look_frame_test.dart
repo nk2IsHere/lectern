@@ -274,6 +274,45 @@ void main() {
     expect(o.reused, isFalse);
   });
 
+  test('solveHolds answers as the solve reuses its lighting: a light of the '
+      'group or the object that moved, not a light of another group', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    final frame = LookFrame(slice, slice.agentValue);
+    final key = frame.lights.firstWhere((l) => l.name == 'key')
+      ..position = Vector3(1, 0, 0);
+    final other = frame.lights.firstWhere((l) => l.name == 'other');
+    final look = frame.agent('A');
+    final o = LookObject('A', 'aaaaaaaaaaaaaaaa', lightmapped: false)
+      ..center = Vector3(0, 0, 0);
+    // The first solve, then the frame that settles slot 0.
+    for (var i = 0; i < 2; i++) {
+      frame.beginSolve();
+      frame.solve(o);
+    }
+    frame.beginSolve();
+    expect(frame.solveHolds(o, look), isTrue);
+    final held = frame.solve(o);
+    expect(o.reused, isTrue);
+    // A light of another group moved.
+    other.position = Vector3(5, 5, 5);
+    frame.beginSolve();
+    expect(frame.solveHolds(o, look), isTrue);
+    expect(frame.solve(o), same(held));
+    // A light of the group changed.
+    key.dimmer = 0.5;
+    frame.beginSolve();
+    expect(frame.solveHolds(o, look), isFalse);
+    frame.solve(o);
+    frame.beginSolve();
+    expect(frame.solveHolds(o, look), isTrue);
+    frame.solve(o);
+    // The object moved.
+    o.center = Vector3(0, 0.5, 0);
+    frame.beginSolve();
+    expect(frame.solveHolds(o, look), isFalse);
+  });
+
   // Review C1/I1: reuse must equal a fresh solve every frame — slot-0
   // hysteresis (×10 for last frame's slot 0) and light groups included.
   test('cached lighting equals a fresh solve each frame while the object '
