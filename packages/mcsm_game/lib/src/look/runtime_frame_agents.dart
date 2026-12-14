@@ -113,6 +113,43 @@ final class _LiveAgent extends SceneAgent {
     return _swaps;
   }
 
+  /// The local transform that an unattached agent's world, position and
+  /// rotation were last made from, and whether they hold for it.
+  // alloc: once per agent object
+  final _local = Float64List(7);
+  bool _localHeld = false;
+
+  /// Whether this unattached agent's world, position and rotation were made
+  /// from [local]'s values, bit for bit.
+  bool _holdsLocal(JointValue local) {
+    if (!_localHeld) return false;
+    final t = local.translation, r = local.rotation, k = _local;
+    return _bitsSame(k[0], t.x) &&
+        _bitsSame(k[1], t.y) &&
+        _bitsSame(k[2], t.z) &&
+        _bitsSame(k[3], r.x) &&
+        _bitsSame(k[4], r.y) &&
+        _bitsSame(k[5], r.z) &&
+        _bitsSame(k[6], r.w);
+  }
+
+  /// Keeps [local]'s values as those of this agent's world and frame.
+  void _keepLocal(JointValue local) {
+    final t = local.translation, r = local.rotation;
+    _local
+      ..[0] = t.x
+      ..[1] = t.y
+      ..[2] = t.z
+      ..[3] = r.x
+      ..[4] = r.y
+      ..[5] = r.z
+      ..[6] = r.w;
+    _localHeld = true;
+  }
+
+  static bool _bitsSame(double a, double b) =>
+      a == b && a.isNegative == b.isNegative;
+
   /// The world matrix of this frame, placed once per stamp.
   void _placed() {
     final stamp = _source._stamp;

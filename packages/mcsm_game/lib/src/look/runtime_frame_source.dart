@@ -312,6 +312,7 @@ class RuntimeFrameSource
     }
     _keepFrame(l, px, py, pz, rx, ry, rz, rw);
     _keepWorld(l, world ?? _worldOf(l, local));
+    l._localHeld = false;
   }
 
   /// [l]'s position and rotation, as [_place] makes them for an agent
@@ -319,10 +320,12 @@ class RuntimeFrameSource
   /// for an unattached agent from the same local transform.
   bool _placeFrame(_LiveAgent l) {
     final local = _unattachedLocal(l);
+    if (local != null && l._holdsLocal(local)) return true;
     _frameInto(l.name, local);
     _keepFrame(l, _fx, _fy, _fz, _qx, _qy, _qz, _qw);
-    if (local == null) return false;
+    if (local == null) return l._localHeld = false;
     _keepWorld(l, _worldOf(l, local));
+    l._keepLocal(local);
     return true;
   }
 
@@ -332,10 +335,12 @@ class RuntimeFrameSource
   /// else, and an attached agent's frame walks its parents again.
   bool _placeWorld(_LiveAgent l) {
     final local = _unattachedLocal(l);
+    if (local != null && l._holdsLocal(local)) return true;
     _keepWorld(l, _worldOf(l, local));
-    if (local == null) return false;
+    if (local == null) return l._localHeld = false;
     _frameInto(l.name, local);
     _keepFrame(l, _fx, _fy, _fz, _qx, _qy, _qz, _qw);
+    l._keepLocal(local);
     return true;
   }
 
