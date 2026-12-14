@@ -34,9 +34,9 @@
     },
     "packages/mcsm_look": {
       "new": 885,
-      "literal": 794,
+      "literal": 793,
       "string": 173,
-      "closure": 197,
+      "closure": 195,
       "box": 137,
       "iterate": 155,
       "sdk": 32
