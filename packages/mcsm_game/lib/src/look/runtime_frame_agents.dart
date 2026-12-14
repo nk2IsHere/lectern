@@ -119,10 +119,21 @@ final class _LiveAgent extends SceneAgent {
   final _local = Float64List(7);
   bool _localHeld = false;
 
+  /// The parent's world that an attached agent's world was last made from
+  /// with [_local], and whether that world holds for them.
+  Float32List? _attachedFrom;
+  bool _attachedHeld = false;
+
+  /// Whether the parent of [_parent] is attached to by its root
+  /// ([RuntimeFrameSource._attachedWorld]).
+  bool _parentRoot = false;
+
   /// Whether this unattached agent's world, position and rotation were made
   /// from [local]'s values, bit for bit.
-  bool _holdsLocal(JointValue local) {
-    if (!_localHeld) return false;
+  bool _holdsLocal(JointValue local) => _localHeld && _sameLocal(local);
+
+  /// Whether [_local] holds [local]'s values, bit for bit.
+  bool _sameLocal(JointValue local) {
     final t = local.translation, r = local.rotation, k = _local;
     return _bitsSame(k[0], t.x) &&
         _bitsSame(k[1], t.y) &&
@@ -135,6 +146,12 @@ final class _LiveAgent extends SceneAgent {
 
   /// Keeps [local]'s values as those of this agent's world and frame.
   void _keepLocal(JointValue local) {
+    _setLocal(local);
+    _localHeld = true;
+    _attachedHeld = false;
+  }
+
+  void _setLocal(JointValue local) {
     final t = local.translation, r = local.rotation;
     _local
       ..[0] = t.x
@@ -144,7 +161,6 @@ final class _LiveAgent extends SceneAgent {
       ..[4] = r.y
       ..[5] = r.z
       ..[6] = r.w;
-    _localHeld = true;
   }
 
   static bool _bitsSame(double a, double b) =>
@@ -340,17 +356,17 @@ extension _AttachedWorlds on RuntimeFrameSource {
   Float32List? _attachedWorld(_LiveAgent l) {
     final li = l._parent;
     if (li == null || !li.attached) return null;
-    if (li.node != LocationInfo.rootNode && li.node != symbolOf(li.agent)) {
-      return null;
-    }
     if (!l._parentLiveRead) {
       l
         .._parentLiveRead = true
+        .._parentRoot =
+            li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)
         .._parentLive = switch (_slice.agent(li.agent)) {
           final e? => _liveAgents[e],
           null => null,
         };
     }
+    if (!l._parentRoot) return null;
     final p = l._parentLive;
     if (p == null ||
         p.name != li.agent ||
@@ -364,6 +380,14 @@ extension _AttachedWorlds on RuntimeFrameSource {
     l._placing = false;
     if (p._chain > _keptChain) return null;
     final v = runtime.world.local(l.name);
+    // The world last made here while the parent's world is the same object
+    // and the local transform holds bit for bit.
+    if (l._attachedHeld &&
+        identical(parent, l._attachedFrom) &&
+        l._sameLocal(v)) {
+      l._chain = p._chain + 1;
+      return l._world;
+    }
     final out = _worldScratch
       ..setFromTranslationRotationScale(
         v.translation,
@@ -373,7 +397,11 @@ extension _AttachedWorlds on RuntimeFrameSource {
     final m = _parentScratch..storage.setAll(0, parent);
     m.multiply(out);
     out.setFrom(m);
-    l._chain = p._chain + 1;
+    l
+      .._chain = p._chain + 1
+      .._attachedFrom = parent
+      .._attachedHeld = true
+      .._setLocal(v);
     return out.storage;
   }
 }

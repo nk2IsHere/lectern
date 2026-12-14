@@ -313,6 +313,7 @@ class RuntimeFrameSource
     _keepFrame(l, px, py, pz, rx, ry, rz, rw);
     _keepWorld(l, world ?? _worldOf(l, local));
     l._localHeld = false;
+    if (world != null) l._attachedHeld = false;
   }
 
   /// [l]'s position and rotation, as [_place] makes them for an agent
@@ -366,7 +367,9 @@ class RuntimeFrameSource
           .storage;
     }
     if (_attachedWorld(l) case final w?) return w;
-    l._chain = _unknownChain;
+    l
+      .._chain = _unknownChain
+      .._attachedHeld = false;
     return runtime.world.worldInto(l.name, _worldScratch).storage;
   }
 
@@ -849,7 +852,9 @@ class RuntimeFrameSource
       posed = memo.sharePosed!;
       skeleton = memo.shareSkeleton;
     }
-    if (posed != l._posed || skeleton != l._skeleton) {
+    // By identity: the names come from the entries and the memo, the same
+    // objects from frame to frame.
+    if (!identical(posed, l._posed) || !identical(skeleton, l._skeleton)) {
       l
         .._posed = posed
         .._skeleton = skeleton
