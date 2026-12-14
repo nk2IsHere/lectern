@@ -382,6 +382,9 @@ int cAtoi(String s) {
 /// tables and typed values (`PushTypedValue`, `LuaToTypedValue`; see
 /// formats/telltale/engine-api/frame.md, "Objects in Lua").
 class LuaObjects {
+  /// [typedValue]'s answer for a value that converts to nothing.
+  static const Object notTyped = _NotTyped();
+
   LuaObjects(this.vm, {String Function(int id)? langText})
     : _langText = langText ?? ((id) => '$id') {
     symbols = SymbolType(vm);
@@ -787,7 +790,12 @@ class LuaObjects {
   /// Lua → engine, converted to the key's existing [type]; `(false, null)`
   /// writes nothing.
   (bool, Object?) toTyped(String type, Object? lua) {
-    const fail = (false, null);
+    final v = typedValue(type, lua);
+    return identical(v, notTyped) ? (false, null) : (true, v);
+  }
+
+  /// [toTyped]'s value, or [notTyped] where it gives `(false, null)`.
+  Object? typedValue(String type, Object? lua) {
     final isInt = const {
       'int32',
       'uint32',
@@ -801,9 +809,10 @@ class LuaObjects {
     final isFloat = type == 'float' || type == 'double';
     switch (lua) {
       case final double n:
-        if (isFloat) return (true, f32(n));
-        if (isInt) return (true, numberToInt(n, vm.profile));
-        if (type == 'String') return (true, numberToString(n, vm.profile));
+        // alloc: a float key's value, a number as the property holds it
+        if (isFloat) return f32(n);
+        if (isInt) return numberToInt(n, vm.profile);
+        if (type == 'String') return numberToString(n, vm.profile);
         // An enum (EnumBase) takes a number as its value, as it reads as
         // one: S2's Options menu writes its toggles' numbers into the
         // prefs' EnumHBAOPreset and EnumDOFQualityLevel keys (formats/
@@ -815,36 +824,30 @@ class LuaObjects {
             'mVal': numberToInt(n, vm.profile),
             'Baseclass_EnumBase': null,
           };
-          // alloc: the answer, as every typed write's
-          return (true, v);
+          return v;
         }
-        return fail;
+        return notTyped;
       case final bool b:
-        return type == 'bool' ? (true, b) : fail;
+        return type == 'bool' ? b : notTyped;
       case final String s:
-        if (isInt) return (true, cAtoi(s));
-        if (isFloat) return (true, f32(cAtof(s)));
+        if (isInt) return cAtoi(s);
+        // alloc: a float key's value, a number as the property holds it
+        if (isFloat) return f32(cAtof(s));
         if (type == 'bool') {
-          return (
-            true,
-            const {'true', '1', 'True', 'TRUE', 't', 'T'}.contains(s),
-          );
+          return const {'true', '1', 'True', 'TRUE', 't', 'T'}.contains(s);
         }
-        if (type == 'String') return (true, luaText(s));
-        if (type == 'Symbol') return (true, {r'$sym': hex64(symbolOfLua(s))});
+        if (type == 'String') return luaText(s);
+        if (type == 'Symbol') return {r'$sym': hex64(symbolOfLua(s))};
         if (type == 'Vector3' || type == 'Vector2') {
           final parts = s.split(',');
           final n = type == 'Vector3' ? 3 : 2;
-          return (
-            true,
-            [
-              for (var i = 0; i < n; i++)
-                i < parts.length ? f32(cAtof(parts[i])) : 0.0,
-            ],
-          );
+          return [
+            for (var i = 0; i < n; i++)
+              i < parts.length ? f32(cAtof(parts[i])) : 0.0,
+          ];
         }
         if (type.startsWith('Handle<')) {
-          return (true, {r'$handle': hex64(symbolOfLua(s)), 'file': s});
+          return {r'$handle': hex64(symbolOfLua(s)), 'file': s};
         }
         // AnimOrChore FromString (formats "AnimOrChore"): both
         // handles cleared, then the name's extension picks the slot — a
@@ -856,87 +859,78 @@ class LuaObjects {
           const none = {r'$handle': '0000000000000000'};
           Object slot(bool on) =>
               on ? {r'$handle': hex64(symbolOfLua(s)), 'file': s} : none;
-          return (
-            true,
-            {
-              r'$type': 'AnimOrChore',
-              'mhAnim': slot(lower.endsWith('.anm')),
-              'mhChore': slot(lower.endsWith('.chore')),
-            },
-          );
+          return {
+            r'$type': 'AnimOrChore',
+            'mhAnim': slot(lower.endsWith('.anm')),
+            'mhChore': slot(lower.endsWith('.chore')),
+          };
         }
         // A ScriptEnum takes any string as its value, listed or not
         // (formats/telltale/engine-api/frame.md, "Typed values") [ORACLE2
         // ep201 Beacon Town - Freewalk: ScriptEnum:BlendTypes].
         if (type.startsWith('ScriptEnum:')) {
-          return (true, {r'$type': type, 'mCurValue': luaText(s)});
+          return {r'$type': type, 'mCurValue': luaText(s)};
         }
         // An enum by its value name (FromString).
         final from0 = enumNamesFrom0[type];
         if (from0 != null || enumNames.containsKey(type)) {
           final i = (from0 ?? enumNames[type]!).indexOf(s);
           return i < 0
-              ? fail
-              : (
-                  true,
-                  {
-                    r'$type': type,
-                    'mVal': from0 != null ? i : i + 1,
-                    'Baseclass_EnumBase': null,
-                  },
-                );
+              ? notTyped
+              : {
+                  r'$type': type,
+                  'mVal': from0 != null ? i : i + 1,
+                  'Baseclass_EnumBase': null,
+                };
         }
-        return fail;
+        return notTyped;
       case final LuaUserdata u:
         final v = vectors.of(u);
         if (v != null) {
           return type == 'Vector3'
-              ? (true, [v[0].toDouble(), v[1].toDouble(), v[2].toDouble()])
-              : fail;
+              ? [v[0].toDouble(), v[1].toDouble(), v[2].toDouble()]
+              : notTyped;
         }
         if (u.payload is SymbolValue) {
           return type == 'Symbol'
-              ? (true, {r'$sym': hex64((u.payload as SymbolValue).crc)})
-              : fail;
+              ? {r'$sym': hex64((u.payload as SymbolValue).crc)}
+              : notTyped;
         }
-        return fail;
+        return notTyped;
       case final LuaTable t:
         final h = handleOf(t);
         if (h != null) {
           if (type.startsWith('Handle<')) {
-            return (true, {r'$handle': hex64(h.crc), 'file': ?h.file});
+            return {r'$handle': hex64(h.crc), 'file': ?h.file};
           }
           if (type == 'AnimOrChore') {
             final anim = h.ext == 'anm';
             Object handle(bool on) => on
                 ? {r'$handle': hex64(h.crc), 'file': ?h.file}
                 : {r'$handle': '0000000000000000'};
-            return (
-              true,
-              {
-                r'$type': 'AnimOrChore',
-                'mhAnim': handle(anim),
-                'mhChore': handle(!anim),
-              },
-            );
+            return {
+              r'$type': 'AnimOrChore',
+              'mhAnim': handle(anim),
+              'mhChore': handle(!anim),
+            };
           }
-          return fail;
+          return notTyped;
         }
         double g(String k) => f32(_tonumber(t.get(k)));
         switch (type) {
           case 'Vector3':
-            return (true, [g('x'), g('y'), g('z')]);
+            return [g('x'), g('y'), g('z')];
           case 'Vector2':
-            return (true, [g('x'), g('y')]);
+            return [g('x'), g('y')];
           case 'Color':
-            return (true, [g('r'), g('g'), g('b'), g('a')]);
+            return [g('r'), g('g'), g('b'), g('a')];
         }
         if (type.startsWith('TRange')) {
-          return (true, {r'$type': type, 'min': g('min'), 'max': g('max')});
+          return {r'$type': type, 'min': g('min'), 'max': g('max')};
         }
-        return fail;
+        return notTyped;
       default:
-        return fail;
+        return notTyped;
     }
   }
 }
@@ -975,3 +969,7 @@ double _tonumber(Object? v) => switch (v) {
   final String s => stringToNumber(s) ?? 0,
   _ => 0,
 };
+
+final class _NotTyped {
+  const _NotTyped();
+}

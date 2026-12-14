@@ -267,8 +267,8 @@ class LuaContext {
   void writeProp(PropSet set, int key, Object? value) {
     final cur = set.get(key);
     if (cur == null || value == null) return;
-    final (ok, v) = objects.toTyped(cur.type, value);
-    if (ok) set.set(key, v);
+    final v = objects.typedValue(cur.type, value);
+    if (!identical(v, LuaObjects.notTyped)) set.set(key, v);
   }
 
   /// The agent's runtime props handle (`AgentGetRuntimeProperties`).

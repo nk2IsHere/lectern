@@ -2,8 +2,8 @@
   "about": "alloc ratchet: per-package counts of allocation places in per-frame code may not grow. Lower it with `dart tools/lint/alloc.dart --update-baseline`.",
   "packages": {
     "packages/mcsm_chore": {
-      "new": 214,
-      "literal": 193,
+      "new": 211,
+      "literal": 191,
       "string": 94,
       "closure": 87,
       "box": 83,
@@ -23,7 +23,7 @@
     },
     "packages/mcsm_game": {
       "new": 464,
-      "literal": 568,
+      "literal": 548,
       "string": 366,
       "closure": 506,
       "box": 182,
