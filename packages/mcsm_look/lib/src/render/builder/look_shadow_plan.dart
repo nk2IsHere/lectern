@@ -796,8 +796,9 @@ List<Vector3>? _casterCorners(
   SceneAgent a,
   Vector3 scale,
   List<MeshBounds> meshes,
-  Map<String, Matrix4>? binds,
-) {
+  Map<String, Matrix4>? binds, [
+  List<Vector3>? into,
+]) {
   final world = _scaledWorld(a, scale);
   if (world.determinant().abs() < 1e-12) return null;
   var box = binds == null ? null : _posedBox(a, meshes, binds);
@@ -815,7 +816,9 @@ List<Vector3>? _casterCorners(
     if (mn == null || mx == null) return null;
     box = (mn, mx);
   }
-  return exeCorners(box.$1, box.$2, world);
+  return into != null && into.length == 8
+      ? exeCornersInto(box.$1, box.$2, world, into)
+      : exeCorners(box.$1, box.$2, world);
 }
 
 /// [a]'s world × render [scale] in a kept matrix that the next call

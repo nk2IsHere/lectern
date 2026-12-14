@@ -5,10 +5,20 @@ part of 'look_passes.dart';
 /// pass's draws, its shadow caster and its glow sets.
 extension _TtAgentDraws on LookPasses {
   /// Whether worlds [a] and [b] hold the same values.
-  static bool _sameWorld(List<double> a, List<double> b) {
+  static bool _sameWorld(Float32List a, Float32List b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
       if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Whether each set of [params] turns its specular on or off as before
+  /// under this agent's lighting.
+  bool _specularHolds(List<_SetParams> params) {
+    for (var i = 0; i < params.length; i++) {
+      final x = params[i];
+      if (specularOn(x.spec, _agentSolved[x.object]!) != x.specOn) return false;
     }
     return true;
   }
@@ -31,7 +41,7 @@ extension _TtAgentDraws on LookPasses {
     // An art render draws an agent without Render Color Write as depth
     // only. Play keeps drawing its colour.
     final colorWrite = look.renderColorWrite || !SliceIndex.artRender;
-    final world = MirroredCamera.mirrored(a.world);
+    final world = MirroredCamera.mirroredInto(a.world, _agentWorld);
     final scale = look.renderScaleValue;
     final objectMatrix = scale.x == 1 && scale.y == 1 && scale.z == 1
         ? world
@@ -77,7 +87,7 @@ extension _TtAgentDraws on LookPasses {
         // Its bound (LookBinding._bound): the material's sphere through
         // the agent's world, merged per group.
         final s = tt.sphereCenter;
-        final v = LookPasses._transform(a.world, s);
+        final v = LookPasses._transformInto(a.world, s, _setCenter);
         final (c, r) = bounds[o] ?? (Vector3.zero(), 0.0);
         bounds[o] = (c, mergeSphere(c, r, v, tt.sphereRadius));
         if (kept.rig != null) skinnedObjects.add(o);
@@ -90,7 +100,7 @@ extension _TtAgentDraws on LookPasses {
       // 1.1f for a render object with a skinned mesh (LookBinding._bound,
       // formats/telltale/visual/shading.md "The 1.1 radius factor").
       o
-        ..center = c.clone()
+        ..center.setFrom(c)
         ..radius = skinnedObjects.contains(o)
             ? LookPasses._f32(LookPasses._f32(r) * LookPasses._f32(1.1))
             : r;
@@ -172,7 +182,7 @@ extension _TtAgentDraws on LookPasses {
         memos[a.name] = _AgentMemo(
           look,
           a.textures,
-          List.of(a.world),
+          Float32List.fromList(a.world),
           sets,
           hulls,
           setIndex,
@@ -221,10 +231,7 @@ extension _TtAgentDraws on LookPasses {
         memo.plane == plane &&
         memo.size.$1 == width &&
         memo.size.$2 == height &&
-        (sameLit ||
-            d.params.every(
-              (x) => specularOn(x.spec, solved[x.object]!) == x.specOn,
-            ))) {
+        (sameLit || _specularHolds(d.params))) {
       // The lighting moved alone: each set's block again from its
       // constants and the new lighting, in place.
       if (!sameLit) {
@@ -236,7 +243,14 @@ extension _TtAgentDraws on LookPasses {
       // A posed agent's caster box first, as a new caster reads the pose
       // before its sets' joints.
       if (posed) {
-        d.caster.corners = _agentCorners(a, frame, scale, kept, binds);
+        d.caster.corners = _agentCorners(
+          a,
+          frame,
+          scale,
+          kept,
+          binds,
+          d.caster.corners,
+        );
       }
       // The kept draws bind their blocks by role: this frame's bytes, in
       // the order of the sets as a new draw binds them.
@@ -565,7 +579,7 @@ extension _TtAgentDraws on LookPasses {
     memos[a.name] = _AgentMemo(
       look,
       a.textures,
-      List.of(a.world),
+      Float32List.fromList(a.world),
       sets,
       hulls,
       setIndex,
@@ -602,8 +616,9 @@ extension _TtAgentKeep on LookPasses {
     LookFrame frame,
     Vector3 scale,
     _AgentSets sets,
-    Map<String, Matrix4>? binds,
-  ) => _casterCorners(a, scale, _casterMeshes(sets), binds);
+    Map<String, Matrix4>? binds, [
+    List<Vector3>? into,
+  ]) => _casterCorners(a, scale, _casterMeshes(sets), binds, into);
 
   /// Whether a sphere of [sets], scaled by the agent's render [scale] about
   /// its origin and placed by its world, meets the view. A skinned set's
@@ -871,7 +886,7 @@ final class _AgentMemo {
   }) : lit = lit ?? Float32List(0);
   final AgentLook look;
   final TextureSwaps? textures;
-  final List<double> world;
+  final Float32List world;
   final List<(String, TtMaterial, int, LookObject, _Prim)> sets;
   final List<(String, TtMaterial, _Prim, String)> hulls;
   final Map<String, int> setIndex;

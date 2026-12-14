@@ -94,7 +94,13 @@ Float32List goboTextureMatrix(GoboTextureKeys k) {
   return Float32List.fromList(f);
 }
 
-double _f32(double x) => (Float32List(1)..[0] = x)[0];
+final _f32Scratch = Float32List(1);
+
+@pragma('vm:prefer-inline')
+double _f32(double x) {
+  _f32Scratch[0] = x;
+  return _f32Scratch[0];
+}
 
 /// Gobo Color's blend from `Light Spot Alpha Mode` (no alpha test): 5, 8,
 /// 11, 12 SRCALPHA/ONE; 6, 13, 14 DESTCOLOR/ZERO; 7 ZERO/INVSRCCOLOR; 1

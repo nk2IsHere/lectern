@@ -440,13 +440,25 @@ final _boxC = Vector3.zero(),
 /// c1 (mnx, mny, mxz), c2 (mnx, mxy, mxz), c3 (mnx, mxy, mnz), c4..c7 the
 /// same with mxx), through [toWorld]. [fitCaster]'s eye distance uses
 /// |c0 − c7|: the local XY diagonal.
-List<Vector3> exeCorners(Vector3 mn, Vector3 mx, Matrix4 toWorld) => [
-  for (final x in [mn.x, mx.x])
-    for (final (y, z) in [
-      (mn.y, mn.z),
-      (mn.y, mx.z),
-      (mx.y, mx.z),
-      (mx.y, mn.z),
-    ])
-      toWorld.transformed3(Vector3(x, y, z)),
-];
+List<Vector3> exeCorners(Vector3 mn, Vector3 mx, Matrix4 toWorld) =>
+    exeCornersInto(mn, mx, toWorld, [
+      for (var i = 0; i < 8; i++) Vector3.zero(),
+    ]);
+
+/// Writes [exeCorners] into the 8 vectors of [out] and returns [out].
+List<Vector3> exeCornersInto(
+  Vector3 mn,
+  Vector3 mx,
+  Matrix4 toWorld,
+  List<Vector3> out,
+) {
+  for (var i = 0; i < 8; i++) {
+    final x = i < 4 ? mn.x : mx.x;
+    final yz = i & 3;
+    toWorld.transform3(
+      out[i]
+        ..setValues(x, yz < 2 ? mn.y : mx.y, yz == 0 || yz == 3 ? mn.z : mx.z),
+    );
+  }
+  return out;
+}

@@ -85,15 +85,19 @@ class MirroredCamera {
   final double fovDegrees, near, far;
 
   /// A Telltale-frame matrix in the mirrored frame: F·M·F.
-  static Matrix4 mirrored(Float32List world) {
-    final m = Matrix4.zero();
+  static Matrix4 mirrored(Float32List world) =>
+      mirroredInto(world, Matrix4.zero());
+
+  /// Writes [world] in the mirrored frame into [out] and returns [out].
+  static Matrix4 mirroredInto(Float32List world, Matrix4 out) {
+    final m = out.storage;
     for (var i = 0; i < 16; i++) {
       // Column c, row r: (F M F)[r][c] = f_r · M[r][c] · f_c.
       final r = i % 4, c = i ~/ 4;
       final s = (r == 2 ? -1.0 : 1.0) * (c == 2 ? -1.0 : 1.0);
-      m.storage[i] = s * world[i];
+      m[i] = s * world[i];
     }
-    return m;
+    return out;
   }
 
   static Vector3 _mirror(Vector3 v) => v..z = -v.z;

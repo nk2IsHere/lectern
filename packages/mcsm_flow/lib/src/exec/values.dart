@@ -16,7 +16,13 @@ const _ints = {
 bool isNumericType(String type) =>
     _ints.containsKey(type) || type == 'float' || type == 'double';
 
-double f32(double v) => (Float32List(1)..[0] = v)[0];
+final _f32Scratch = Float32List(1);
+
+@pragma('vm:prefer-inline')
+double f32(double v) {
+  _f32Scratch[0] = v;
+  return _f32Scratch[0];
+}
 
 int _wrap(String type, int v) {
   final (bits, signed) = _ints[type]!;

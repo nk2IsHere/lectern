@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show SliceAgent, SliceIndex;
+import 'package:mcsm_chore/mcsm_chore.dart'
+    show SliceAgent, SliceIndex, lowerName;
 import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_assets/prismarine_assets.dart'
@@ -515,10 +516,13 @@ class LookPasses extends PassSet {
     }
     final aaRun = rtt == null && _aaStep(frame.scene);
     _view = label;
-    final agents = {for (final a in source.agents) a.name.toLowerCase(): a};
+    final agents = _agentsByName..clear();
+    for (final a in source.agents) {
+      agents[lowerName(a.name)] = a;
+    }
     // The lights take their agents' placement (LookBinding.update).
     for (final l in rtt == null ? frame.lights : const <TtLight>[]) {
-      final a = agents[l.name.toLowerCase()];
+      final a = agents[lowerName(l.name)];
       if (a == null) continue;
       final q = Quaternion(
         a.rotation[0],
@@ -538,7 +542,7 @@ class LookPasses extends PassSet {
     if (rtt != null) {
       camera = _rttCamera(rtt, frame, agents);
     } else {
-      final camAgent = agents[cam.agent.toLowerCase()];
+      final camAgent = agents[lowerName(cam.agent)];
       camera = MirroredCamera(
         camAgent?.rotation ?? cam.rotation,
         camAgent?.position ?? cam.position,
@@ -763,7 +767,22 @@ class LookPasses extends PassSet {
   /// A number per palette list, for its joint role's name.
   final _paletteIds = HashMap<List<String>, int>.identity();
 
-  static double _f32(double x) => (Float32List(1)..[0] = x)[0];
+  static final _f32Scratch = Float32List(1);
+
+  /// The frame's agents by lower-case name.
+  final _agentsByName = KeptMap<String, SceneAgent>();
+
+  /// The world of the agent that [_TtAgentDraws._agentDraws] draws.
+  final _agentWorld = Matrix4.zero();
+
+  /// A set's sphere centre in the world of that agent.
+  final _setCenter = Vector3.zero();
+
+  @pragma('vm:prefer-inline')
+  static double _f32(double x) {
+    _f32Scratch[0] = x;
+    return _f32Scratch[0];
+  }
 
   /// Each agent's JointInfo state by palette (identity), with what made
   /// its current bytes.
@@ -913,11 +932,13 @@ class LookPasses extends PassSet {
     return b.buffer.asUint8List();
   }
 
-  static Vector3 _transform(Float32List w, Vector3 s) => Vector3(
-    w[0] * s.x + w[4] * s.y + w[8] * s.z + w[12],
-    w[1] * s.x + w[5] * s.y + w[9] * s.z + w[13],
-    w[2] * s.x + w[6] * s.y + w[10] * s.z + w[14],
-  );
+  /// Writes [s] through the world [w] into [out] and returns [out].
+  static Vector3 _transformInto(Float32List w, Vector3 s, Vector3 out) =>
+      out..setValues(
+        w[0] * s.x + w[4] * s.y + w[8] * s.z + w[12],
+        w[1] * s.x + w[5] * s.y + w[9] * s.z + w[13],
+        w[2] * s.x + w[6] * s.y + w[10] * s.z + w[14],
+      );
 }
 
 /// The alpha list's order: the lower sort key first.
