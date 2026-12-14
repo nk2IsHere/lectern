@@ -12,8 +12,10 @@
 /// alloc_run --route=<route.jsonl> --slice=<dir> --from=<t> --until=<t>
 ///     [--warm=<s>] [--window=<w>x<h>] [--snapshot=<file>] [--parts]
 ///     [--write-snapshot=<file>] [--plain [--clock=<file>] [--hold=<s>]]
+///     [--phases]
 /// ```
-/// `--parts` also counts each isolate's steps. `--plain` runs the window
+/// `--parts` also counts each isolate's steps. `--phases` counts the sim's
+/// tick by game phase, as `GameSession.onPhase` reports them. `--plain` runs the window
 /// without the counts for a site profile, `--clock` writing each frame's
 /// game time and `--hold` waiting that many seconds before the exit.
 library;
@@ -153,7 +155,7 @@ Future<void> main(List<String> args) async {
       ui = PhaseTally('ui'),
       build = PhaseTally('build');
   // --parts: each isolate's part also split into its steps.
-  final parts = args.contains('--parts') ? <String, PhaseTally>{} : null;
+  var parts = args.contains('--parts') ? <String, PhaseTally>{} : null;
   var measuring = false;
   // Ends the stretch of [isolate]'s step [step], and begins the next one
   // when [next].
@@ -163,6 +165,21 @@ Future<void> main(List<String> args) async {
     isolate.add(meter, bytes);
     parts?.putIfAbsent(step, () => PhaseTally(step)).add(meter, bytes);
     if (next) meter.begin();
+  }
+
+  // --phases: the sim's tick split at each game phase. The stretch before
+  // the first phase is `sim.prelude`.
+  var phase = 'prelude';
+  // The labels made once: a string made inside a stretch would count.
+  final labels = <String, String>{};
+  String label(String phase) => labels[phase] ??= 'sim.$phase';
+  if (args.contains('--phases')) {
+    parts ??= <String, PhaseTally>{};
+    g.onPhase = (p) {
+      if (p.isEmpty) return;
+      end(sim, label(phase), next: true);
+      phase = p;
+    };
   }
 
   int? released;
@@ -198,8 +215,11 @@ Future<void> main(List<String> args) async {
     applyInput(g, input);
     final dt = replay.beforeTick(g);
     if (dt == null) break;
+    phase = 'prelude';
     g.tick(dt);
-    if (parts != null) end(sim, 'sim.tick', next: true);
+    if (parts != null) {
+      end(sim, g.onPhase == null ? 'sim.tick' : label(phase), next: true);
+    }
     post.send((extractor.extract(), extractor.extractDraw(req)));
     end(sim, 'sim.send');
     await inbox.moveNext();

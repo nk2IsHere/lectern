@@ -125,6 +125,9 @@ final class PhaseTally {
   int _frame = 0, _frameNew = 0, _frameOld = 0;
   bool _burst = false;
 
+  /// Each closed frame's bytes, for the median.
+  final _frames = <int>[];
+
   /// Adds one part that [meter] measured.
   void add(AllocMeter meter, int bytes) {
     _frame += bytes + meter.oldBytes;
@@ -145,9 +148,18 @@ final class PhaseTally {
       frames++;
       newBytes += _frameNew;
       oldBytes += _frameOld;
+      _frames.add(_frame);
     }
     _frame = _frameNew = _frameOld = 0;
     _burst = false;
+  }
+
+  /// The bytes of the median frame that counts, which leaves out one-off
+  /// loads.
+  int get median {
+    if (_frames.isEmpty) return 0;
+    final sorted = [..._frames]..sort();
+    return sorted[sorted.length ~/ 2];
   }
 
   Map<String, Object> toJson() => {
@@ -155,6 +167,7 @@ final class PhaseTally {
     'new': newBytes,
     'old': oldBytes,
     'max': maxFrame,
+    'median': median,
     'collected': collected,
     'bursts': bursts,
   };
