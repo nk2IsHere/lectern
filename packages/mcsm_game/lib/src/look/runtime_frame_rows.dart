@@ -6,6 +6,12 @@ part of 'runtime_frame_source.dart';
 /// per joint of its skeleton the rows of posed · rest⁻¹ (made in [frame]
 /// when its stamp is [frame]) and its rest inverse, read once.
 final class _AgentSkin {
+  _AgentSkin(this.agent);
+
+  /// The agent whose joints these are, as [RuntimeFrameSource._skins] has
+  /// its name.
+  final String agent;
+
   /// NaN until the first frame (a nullable double boxed each write; perf).
   double at = double.nan;
   int frame = 0;
@@ -289,12 +295,15 @@ extension _FrameSkins on RuntimeFrameSource {
   /// moved) takes a fresh poser and drops the chain products. The same
   /// poser over a packed pose that holds the last frame's floats keeps the
   /// frame, and with it the rows made in it.
-  _AgentSkin _skinAt(String agent) {
-    final s = _skins[agent] ??= _AgentSkin();
+  _AgentSkin _skinAt(String agent) =>
+      _skinNow(_skins[agent] ??= _AgentSkin(agent));
+
+  /// [s] as of the runtime's time ([_skinAt]).
+  _AgentSkin _skinNow(_AgentSkin s) {
     final time = runtime.time;
     if (s.at != time) {
       s.at = time;
-      final poser = runtime.world.jointPoser(agent);
+      final poser = runtime.world.jointPoser(s.agent);
       final pose = poser?.pose;
       if (poser != null && pose is PackedPose) {
         if (s.samePose(poser, pose) && identical(poser, s.poser)) return s;
@@ -313,7 +322,16 @@ extension _FrameSkins on RuntimeFrameSource {
   /// joint state of the agent that poses it or that state's frame changed.
   int _poseVersionOf(_LiveAgent l) {
     final bones = l._bones, posed = l._posed;
-    final s = bones == null || posed == null ? null : _skinAt(posed);
+    final _AgentSkin? s;
+    if (bones == null || posed == null) {
+      s = null;
+    } else if (l._poseSkin case final _AgentSkin had
+        when l._skinGen == _skinGen && identical(had.agent, posed)) {
+      s = _skinNow(had);
+    } else {
+      s = _skinAt(posed);
+      l._skinGen = _skinGen;
+    }
     final frame = s?.frame ?? -1;
     if (!identical(bones, l._poseBones) ||
         !identical(s, l._poseSkin) ||

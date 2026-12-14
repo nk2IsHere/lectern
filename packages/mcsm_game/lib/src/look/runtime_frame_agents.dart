@@ -27,7 +27,7 @@ final class _LiveAgent extends SceneAgent {
 
   /// The rows' version and what it was given for: the bones function, the
   /// joint state of the agent that poses this one and that state's frame.
-  int _poseVersion = -1, _poseFrame = -1;
+  int _poseVersion = -1, _poseFrame = -1, _skinGen = -1;
   Object? _poseBones, _poseSkin;
 
   /// The view [_keys] reads (made again when the name's view changes), and

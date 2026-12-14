@@ -16,9 +16,16 @@ final class _RigFinder {
   List<SceneAgent>? _listOf;
   final _bySymbol = <String, SceneAgent>{};
 
+  /// The frames begun, and per rig agent number the frame its rig was
+  /// made or kept in and that rig ([_rigOfAgent]).
+  int _frames = 0;
+  final _rigAt = <int>[];
+  final _rigMade = <CinRig?>[];
+
   void begin(BuildFrame f) {
     _f = f;
     _cache.clear();
+    _frames++;
   }
 
   Map<String, SceneAgent> _agents() {
@@ -40,12 +47,41 @@ final class _RigFinder {
   };
 
   /// The rig the Symbol [v] names, made or kept once a frame per rig.
-  CinRig? rigOf(Object? v) {
-    final rig = find(v);
+  CinRig? rigOf(Object? v) => _rigOfAgent(find(v));
+
+  /// The rig of [k]'s agent ([rigOf] of its `Render CinLight Rig`), its rig
+  /// agent found again only when the source gives another agent list.
+  CinRig? rigOfKeys(_AgentKeys k) {
+    final list = _f!.source.agents;
+    if (!identical(k._rigList, list)) {
+      k
+        .._rigList = list
+        .._rigAgent = find(k.rig);
+    }
+    return _rigOfAgent(k._rigAgent);
+  }
+
+  CinRig? _rigOfAgent(SceneAgent? rig) {
     if (rig == null || !rig.visible) return null;
-    final had = _cache[rig.name];
-    if (had != null || _cache.containsKey(rig.name)) return had;
-    return _cache[rig.name] = _keptOrMake(rig);
+    final id = rig.id;
+    if (id < 0) {
+      final had = _cache[rig.name];
+      if (had != null || _cache.containsKey(rig.name)) return had;
+      return _cache[rig.name] = _keptOrMake(rig);
+    }
+    if (id < _rigAt.length && _rigAt[id] == _frames) return _rigMade[id];
+    if (id >= _rigAt.length) _grow(id);
+    final made = _keptOrMake(rig);
+    _rigAt[id] = _frames;
+    _rigMade[id] = made;
+    return made;
+  }
+
+  // alloc-cold: a rig agent's number past the lists' length
+  void _grow(int id) {
+    final n = id + 1 > _rigAt.length * 2 ? id + 1 : _rigAt.length * 2;
+    _rigAt.addAll(List.filled(n - _rigAt.length, -1));
+    _rigMade.length = n;
   }
 
   // Last frame's rig again while the rig and its lights are the same

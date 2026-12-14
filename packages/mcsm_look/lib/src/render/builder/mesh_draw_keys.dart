@@ -54,6 +54,11 @@ class _AgentKeys {
 
   late final Object? rig = _read('Render CinLight Rig');
 
+  /// The agent list [_rigAgent] was found in, and the agent [rig] names
+  /// there (_RigFinder.rigOfKeys).
+  Object? _rigList;
+  SceneAgent? _rigAgent;
+
   /// `Render Scene Enlighten Data` (MeshSceneEnlightenData): the system its
   /// meshes sample (16 hex digits; null without the key, or for Symbol 0)
   /// and whether it is probe-lit (mFlags bit 0), which takes its light from

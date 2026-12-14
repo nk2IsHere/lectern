@@ -203,6 +203,7 @@ class RuntimeFrameSource
     _keyed.removeWhere((name, _) => gone(name));
     _keyFns.removeWhere((name, _) => gone(name));
     _skins.removeWhere((name, _) => gone(name));
+    _skinGen++;
     _rows.forgetPalettes();
     _agents = null;
     for (final ui in _uiSources.values) {
@@ -901,8 +902,10 @@ class RuntimeFrameSource
   /// The numbers of this runtime's agents ([_LiveAgent.id]).
   late final _numbers = _AgentNumbers.of(runtime);
 
-  /// Each agent's joint tables ([_skin]).
+  /// Each agent's joint tables ([_skin]), and a count of their lets-go
+  /// that an agent's kept table ([_LiveAgent._poseSkin]) holds for.
   final _skins = <String, _AgentSkin>{};
+  int _skinGen = 0;
 
   /// A joint's posed matrix while its rows are copied out.
   final _jointScratch = Matrix4.zero();

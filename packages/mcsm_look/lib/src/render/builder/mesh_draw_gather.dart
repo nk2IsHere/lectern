@@ -16,7 +16,16 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
     if ((!a.visible && !every) || a.meshes.isEmpty) continue;
     final keys = _agentKeysIn(memo, a);
     keys.materialCasts ??= _materialCasts(assets, a, keys);
-    final rig = rigs.rigOf(keys.rig);
+    final rig = rigs.rigOfKeys(keys);
+    final g = keys._gathers[shadow ? 1 : 0];
+    // The agent's draws as last gathered while its versions, rig and mesh
+    // list hold: none of their inputs is read again.
+    final place = a.placeVersion, pose = a.poseVersion;
+    if (place >= 0 && pose >= 0 && g.heldBy(a, keys, every, rig, place, pose)) {
+      out.addAll(g.draws);
+      if (g.warnings.isNotEmpty) f.context.warnings.addAll(g.warnings);
+      continue;
+    }
     final byStem = keys._batches[shadow ? 1 : 0];
     // Into scratch: the draws take the agent's kept copy below.
     final viewWorld = viewWorldOf(a, _viewScratch);
@@ -39,13 +48,15 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
         .._placed += 1;
     }
     final plain = identical(viewWorld, a.world);
-    final g = keys._gathers[shadow ? 1 : 0];
     if (g.holds(a, keys, every, rig, union, plain)) {
+      g.versions(place, pose);
       out.addAll(g.draws);
       if (g.warnings.isNotEmpty) f.context.warnings.addAll(g.warnings);
       continue;
     }
-    g.begin(a, keys, every, rig, union, plain);
+    g
+      ..begin(a, keys, every, rig, union, plain)
+      ..versions(place, pose);
     final meshes = a.meshes;
     for (var si = 0; si < meshes.length; si++) {
       final stem = meshes[si];
@@ -117,8 +128,46 @@ final class _Gathered {
   final warnings = KeptList<String>();
   bool _valid = false, _every = false, _plain = false;
   SceneAgent? _agent;
-  Object? _swaps, _rig, _union, _unionOf, _world, _view;
+  Object? _swaps, _rig, _union, _unionOf, _world, _view, _meshes;
   int _swapsVersion = -1, _placed = -1, _refreshes = -1;
+
+  /// The agent's place and pose versions that the draws hold for (−1:
+  /// none).
+  int _placeVersion = -1, _poseVersion = -1;
+
+  /// Whether the draws are [a]'s as last gathered by its versions alone:
+  /// the same agent object, mesh list, rig, texture swaps and refreshes of
+  /// its keys, and its world and rows unchanged by [place] and [pose].
+  bool heldBy(
+    SceneAgent a,
+    _AgentKeys keys,
+    bool every,
+    CinRig? rig,
+    int place,
+    int pose,
+  ) {
+    if (!_valid ||
+        _placeVersion != place ||
+        _poseVersion != pose ||
+        !identical(_agent, a) ||
+        _every != every ||
+        _refreshes != keys._refreshes ||
+        !identical(_rig, rig) ||
+        !identical(_meshes, a.meshes) ||
+        !identical(_unionOf, keys._unionOf)) {
+      return false;
+    }
+    final swaps = a.textures;
+    return identical(_swaps, swaps) &&
+        (swaps == null || swaps.version == _swapsVersion);
+  }
+
+  /// Keeps [place] and [pose] as the versions the draws hold for.
+  void versions(int place, int pose) {
+    _placeVersion = place;
+    _poseVersion = pose;
+    _meshes = _agent?.meshes;
+  }
 
   bool holds(
     SceneAgent a,
