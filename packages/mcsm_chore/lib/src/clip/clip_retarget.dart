@@ -129,18 +129,20 @@ Clip retargetClip(
   return Clip._(
     source.name,
     source.length,
-    names,
-    [
-      for (final v in rest)
-        JointValue(Quaternion.copy(v.rotation), Vector3.copy(v.translation)),
-    ],
+    _ClipTables(
+      names,
+      [
+        for (final v in rest)
+          JointValue(Quaternion.copy(v.rotation), Vector3.copy(v.translation)),
+      ],
+      [for (final r in rules) r.$1],
+      [for (final r in rules) Quaternion(r.$2, r.$3, r.$4, r.$5)],
+      [for (final a in animScale) Vector3.copy(a)],
+    ),
     pose,
     additive,
     source.properties,
     source.movers,
-    [for (final r in rules) r.$1],
-    [for (final r in rules) Quaternion(r.$2, r.$3, r.$4, r.$5)],
-    boneAnimScale: [for (final a in animScale) Vector3.copy(a)],
     nonHomogeneous: source.nonHomogeneous,
     boneValues: source.boneValues,
     additiveBoneValues: source.additiveBoneValues,

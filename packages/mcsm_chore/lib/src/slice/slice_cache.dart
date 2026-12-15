@@ -108,6 +108,7 @@ extension SliceIndexCache on SliceIndex {
               );
               return;
             }
+            if (r is Clip) r.settle();
             cache[key] = r;
             final bytes = _bytes(file);
             _unused[id] = bytes;

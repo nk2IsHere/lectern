@@ -1,6 +1,8 @@
+import 'dart:ffi';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart' show malloc;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
@@ -11,7 +13,9 @@ import '../slice/json_scan.dart';
 import 'joint_frame.dart';
 import 'mirror.dart';
 
+part 'clip_pools.dart';
 part 'clip_retarget.dart';
+part 'clip_tables.dart';
 
 /// One glTF sampler: key times and flat values (3 or 4 per key), [n] key
 /// times from [t0] and their values from [v0] in [data]. A clip's samplers
@@ -38,7 +42,8 @@ class _Sampler {
     step,
   );
 
-  final Float32List data;
+  /// The keys' pool, moved once into native memory ([Clip.settle]).
+  Float32List data;
   final int t0, n, v0;
   final int width;
   final bool step;
@@ -298,31 +303,41 @@ class Clip {
   Clip._(
     this.name,
     this.length,
-    this.joints,
-    this._rest,
+    _ClipTables tables,
     this.pose,
     this.additive,
     this.properties,
-    this.movers,
-    this.boneScale,
-    this.boneRotationAdjust, {
-    this.boneAnimScale = const [],
+    this.movers, {
     this.nonHomogeneous = const {},
     this.boneValues = const {},
     this.additiveBoneValues = const {},
     this.unboundBones = const {},
-  }) : _index = {for (final (i, j) in joints.indexed) j: i};
+  }) : _tables = tables.shared();
 
   final String name;
   final double length;
 
+  /// The skeleton tables, shared with the clips of this isolate that have
+  /// equal ones.
+  _ClipTables _tables;
+
   /// Joint names in node order (the skeleton's order).
-  final List<String> joints;
-  final List<JointValue> _rest;
+  List<String> get joints => _tables.joints;
+  List<JointValue> get _rest => _tables.rest;
 
   /// The nodes' rest values, in [joints]' order.
-  List<JointValue> get rest => _rest;
-  final Map<String, int> _index;
+  List<JointValue> get rest => _tables.rest;
+  Map<String, int> get _index => _tables.index;
+
+  // alloc-cold: once per clip that a worker parsed.
+  /// Shares the skeleton tables with this isolate's clips that have equal
+  /// ones and moves the key pools into native memory, for a clip that
+  /// another isolate parsed. The values stay the same.
+  void settle() {
+    _tables = _tables.shared();
+    _movePools(pose);
+    _movePools(additive);
+  }
 
   /// The pose layer (local space) and the additive layer (stored space).
   final Map<String, JointTrack> pose, additive;
@@ -339,11 +354,11 @@ class Clip {
   /// Kind-4 (mover) values from the sidecar: `absoluteNode` and the like,
   /// routed to the agent's Mover.
   final List<Control> movers;
-  final List<double> boneScale;
-  final List<Quaternion> boneRotationAdjust;
+  List<double> get boneScale => _tables.boneScale;
+  List<Quaternion> get boneRotationAdjust => _tables.boneRotationAdjust;
 
   /// Per joint, `mAnimTranslationScale` (A: a non-homogeneous bone's T scale).
-  final List<Vector3> boneAnimScale;
+  List<Vector3> get boneAnimScale => _tables.boneAnimScale;
 
   /// Pose-layer joints the converter composed with A, not S and R (a value
   /// without flag 0x200): `nonHomogeneous` in the layer's extras.
@@ -365,12 +380,10 @@ class Clip {
   /// The ops that carry this clip's stored-space additive deltas onto a local
   /// pose at joint [j].
   /// Made once per joint (immutable; perf: one per mirrored sample).
-  JointOps jointOps(int j) => _jointOps[j] ??= JointOps(
+  JointOps jointOps(int j) => _tables.jointOps[j] ??= JointOps(
     scale: j < boneScale.length ? boneScale[j] : 1,
     adjust: j < boneRotationAdjust.length ? boneRotationAdjust[j] : null,
   );
-
-  final _jointOps = <int, JointOps>{};
 
   /// Whether a mirrored resource mirrors [joint]'s value in the pose (or
   /// [additive]) layer: skeletal (SPV/CSPK) values do, kind-3 ones don't.
@@ -555,7 +568,9 @@ class Clip {
 
   /// Loads the clip [f] (a `.glb`) and the `.json` sidecar beside it, if
   /// any. A missing or malformed clip is a [FormatException] with the file.
-  static Clip load(GameFile f) {
+  /// [native] keeps the key pools in native memory, which this isolate
+  /// frees with them. A clip for another isolate keeps them in the heap.
+  static Clip load(GameFile f, {bool native = false}) {
     final base = f.baseName;
     final stem = base.substring(0, base.length - 4);
     // The file is read into native memory and freed after the parse, which
@@ -566,6 +581,7 @@ class Clip {
       return Clip.parse(
         glb.bytes,
         name: stem,
+        native: native,
         sidecar: side == null ? null : _json(side),
       );
     } on Object catch (e) {
@@ -593,14 +609,11 @@ class Clip {
     return Clip._(
       name,
       (sidecar['length'] as num?)?.toDouble() ?? 0,
-      const [],
-      const [],
+      _ClipTables.empty,
       const {},
       const {},
       properties,
       movers,
-      const [],
-      const [],
     );
   }
 
@@ -634,6 +647,7 @@ class Clip {
     List<String> joints,
     Map<String, JointTrack> into,
     String name,
+    bool native,
   ) {
     final samplers = (a['samplers'] as List).cast<Map>();
     // Each joint's input and output floats and its STEP flag, by node.
@@ -665,7 +679,7 @@ class Clip {
         if (spec != null) size += spec.$1.$2 + spec.$2.$2;
       }
     }
-    final pool = Float32List(size);
+    final pool = native ? _nativeFloats(size) : Float32List(size);
     var at = 0;
     int copy((int, int) range) {
       final (from, count) = range;
@@ -691,6 +705,7 @@ class Clip {
     Uint8List glb, {
     required String name,
     Map<String, Object?>? sidecar,
+    bool native = false,
   }) {
     final d = ByteData.sublistView(glb);
     if (glb.length < 20 || d.getUint32(0, Endian.little) != 0x46546C67) {
@@ -765,7 +780,7 @@ class Clip {
       (ex['additive'] == true ? additiveBoneValues : boneValues).addAll(
         (ex['boneValues'] as List? ?? const []).cast(),
       );
-      _layerTracks(a, floats, bin.buffer, joints, into, name);
+      _layerTracks(a, floats, bin.buffer, joints, into, name, native);
     }
     final ex = _ClipExtras();
     if (extrasAt >= 0) ex.read(scan, extrasAt);
@@ -773,15 +788,17 @@ class Clip {
     return Clip._(
       name,
       ex.length ?? (sidecar?['length'] as num?)?.toDouble() ?? 0,
-      joints,
-      rest,
+      _ClipTables(
+        joints,
+        rest,
+        ex.boneScale,
+        ex.boneRotationAdjust,
+        ex.boneAnimScale,
+      ),
       pose,
       additive,
       properties,
       movers,
-      ex.boneScale,
-      ex.boneRotationAdjust,
-      boneAnimScale: ex.boneAnimScale,
       nonHomogeneous: nonHomogeneous,
       boneValues: boneValues,
       additiveBoneValues: additiveBoneValues,

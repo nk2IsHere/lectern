@@ -659,7 +659,9 @@ class SliceIndex {
   Clip? _parseClip(String stem, String anm, String key) =>
       _timed('clip', key, () {
         final f = _find('animations/$stem', '${_stem(anm)}.glb');
-        return f == null ? _retargetedClip(stem, anm) : Clip.load(f);
+        return f == null
+            ? _retargetedClip(stem, anm)
+            : Clip.load(f, native: true);
       });
 
   // alloc-cold: once per (clip, skeleton) the slice lacks, then cached.
@@ -707,7 +709,7 @@ class SliceIndex {
       [for (final j in sk.joints) j.animTranslationScale],
     );
     if (missing > 0) retargetGaps['$stem/${lowerName(anm)}'] = missing;
-    return out;
+    return out..settle();
   }
 
   List<String>? _clipDirs;
