@@ -62,9 +62,10 @@ final class SimStore {
   bool sizeByNeed = true;
 
   /// The sizes that the next store doubles, set by a write that found no
-  /// room.
+  /// room, and a store made again smaller after the live names fell to a
+  /// quarter of its entities.
   bool _growCapacity = false, _growJoints = false, _growAbs = false;
-  bool _growMeshes = false;
+  bool _growMeshes = false, _shrink = false;
 
   /// Every entity is written whole in the next frame.
   bool _full = true;
@@ -165,7 +166,8 @@ final class SimStore {
     }
   }
 
-  bool get _growing => _growCapacity || _growJoints || _growAbs || _growMeshes;
+  bool get _growing =>
+      _growCapacity || _growJoints || _growAbs || _growMeshes || _shrink;
 
   /// The table changes since the last call, or null when none.
   StoreTables? takeTables() {
@@ -223,9 +225,10 @@ final class SimStore {
   }
 
   // alloc-cold: a store made at the first frame and when one is full
-  /// Makes the store with room for twice the live names and their poses,
-  /// or twice the sizes that ran out. Entities start anew and every one is
-  /// written whole.
+  /// Makes the store with room for half as much again as the live names
+  /// and their poses need, and twice a size that ran out. Each slot copies
+  /// the whole store, so it is no larger than that. Entities start anew and
+  /// every one is written whole.
   void _make() {
     final world = game.runtime.world;
     var names = 1, joints = 0, abs = 0;
@@ -238,19 +241,17 @@ final class SimStore {
     }
     if (!sizeByNeed) names = joints = abs = 0;
     int room(int now, int need, int least, bool grow) {
-      var n = least;
-      while (n < 2 * need) {
-        n *= 2;
-      }
-      if (n < now) n = now;
-      return grow ? n * 2 : n;
+      var n = (need + (need >> 1) + 255) & ~255;
+      if (n < least) n = least;
+      if (grow && n < now * 2) n = now * 2;
+      return n;
     }
 
     _capacity = room(_capacity, names, leastCapacity, _growCapacity);
     _joints = room(_joints, joints, leastJoints, _growJoints);
     _absJoints = room(_absJoints, abs, leastJoints, _growAbs);
     _meshes = room(_meshes, 0, leastMeshes, _growMeshes);
-    _growCapacity = _growJoints = _growAbs = _growMeshes = false;
+    _growCapacity = _growJoints = _growAbs = _growMeshes = _shrink = false;
     close();
     final w = _w = FrameWriter.create(
       simSchema,
@@ -295,9 +296,20 @@ final class SimStore {
   // alloc-cold: the live agents change at scene adds and removes
   /// Brings the entities in step with the live names. A new name spawns
   /// one, and a name gone despawns its own. Returns false when the store has
-  /// no room for a new name.
+  /// no room for a new name or holds four times the live names.
   bool _sync(FrameWriter w, SimTables t) {
     final scenes = game.scenes, slice = game.slice;
+    final capacity = w.layout.capacity;
+    if (!_full && sizeByNeed && capacity > leastCapacity) {
+      var names = 0;
+      for (final named in scenes.liveAgentsByName) {
+        if (named.isNotEmpty) names++;
+      }
+      if (names * 4 < capacity) {
+        _shrink = true;
+        return false;
+      }
+    }
     _liveVersion = scenes.liveVersion;
     _liveChanged = true;
     final gen = ++_gen;

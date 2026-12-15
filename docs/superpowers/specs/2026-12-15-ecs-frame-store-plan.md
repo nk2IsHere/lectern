@@ -26,8 +26,9 @@ on the workstation.
 ## Part 3: the sim's writes
 
 1. `SimStore` in `mcsm_game/lib/src/ecs/`, owned by `FrameExtractor`. It makes the store at the first frame with
-   room for twice the live names and the joints of their poses, and again at twice the size when a spawn or a pose
-   would not fit. Readers attach to each new store.
+   room for half as much again as the live names and the joints of their poses need, again at twice the size when a
+   spawn or a pose would not fit, and again smaller when a scene change leaves fewer than a quarter of its entities
+   live. Readers attach to each new store.
 2. At the end of `extract`, after the world's delta: `begin`, the entities in step with the live names when the live
    agents changed, the anchors of every entity, the worlds of the attached and of those whose anchor or parent moved,
    the poses that the delta sent, the keys of the entities whose property sets moved while one of the read keys was

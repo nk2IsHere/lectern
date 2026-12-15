@@ -246,11 +246,20 @@ extension _Writes on SimStore {
     final c = game.runtime.camera.current;
     if (!_full && identical(c, _camera)) return;
     _camera = c;
-    t.camera
-      ..setAgent(0, c == null ? 0 : _str(c.agent))
-      ..setFov(0, c?.fovDegrees ?? 0)
-      ..setNear(0, c?.near ?? 0)
-      ..setFar(0, c?.far ?? 0);
+    final cam = t.camera;
+    if (c == null) {
+      cam
+        ..setAgent(0, 0)
+        ..setFov(0, 0)
+        ..setNear(0, 0)
+        ..setFar(0, 0);
+      return;
+    }
+    cam
+      ..setAgent(0, _str(c.agent))
+      ..setFov(0, c.fovDegrees)
+      ..setNear(0, c.near)
+      ..setFar(0, c.far);
   }
 }
 
