@@ -35,10 +35,15 @@ final class AgentMemo {
     return e;
   }
 
+  /// The entries that took the value of an agent of another property set
+  /// than the one before, such as two agents of one name in two views.
+  int replaced = 0;
+
   /// Keeps [value] for [a] under keys' version [v], in [a]'s name's entry.
   void set(SceneAgent a, int v, Object? value) {
     final had = this[a];
     if (had != null) {
+      if (!identical(had.keysSet, a.keysSet)) replaced++;
       had
         ..version = v
         ..value = value

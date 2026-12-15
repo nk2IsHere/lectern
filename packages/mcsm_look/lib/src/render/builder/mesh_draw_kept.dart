@@ -597,3 +597,95 @@ bool _sameTextures(
   }
   return true;
 }
+
+/// The inputs that every agent's frame reads ([_agentFrame]) as a view's
+/// last frame had them.
+final class _FrameWide {
+  int gen = -1;
+  bool holds = false, noLights = false, hbao = false;
+  Object? memory, cinShadow, engine;
+  int width = -1, height = -1;
+  // alloc: once per source
+  final keyOf = Int32List(keyLightGroups);
+  // alloc: once per source
+  final cinShadows = KeptMap<String, TextureRef>();
+  // alloc: once per source
+  final systems = KeptList<String>();
+}
+
+final _frameWide = Expando<_FrameWide>('frame-wide inputs');
+
+/// Returns true when the inputs that every agent's frame reads hold from
+/// the view's last frame. They are the key lights of the light groups, the
+/// rigs' shadow maps, the engine textures, HBAO, the view's size and the
+/// Enlighten systems. The first ask of a frame compares them, at the first
+/// pass that keeps its agents' rows ([passRows]).
+bool frameWideHolds(BuildFrame f) {
+  // alloc: once per source
+  final w = _frameWide[f.source] ??= _FrameWide();
+  final c = _cachesOf(f);
+  if (w.gen == c.gen) return w.holds;
+  w.gen = c.gen;
+  var holds = identical(w.memory, f.memory);
+  w.memory = f.memory;
+  final lights = f.lights;
+  final none = lights.records.isEmpty && lights.keyLights.isEmpty;
+  if (none != w.noLights) holds = false;
+  w.noLights = none;
+  final keyOf = lights.keyOf[0];
+  for (var g = 0; g < keyLightGroups; g++) {
+    if (keyOf[g] != w.keyOf[g]) holds = false;
+    w.keyOf[g] = keyOf[g];
+  }
+  if (!identical(f.cinShadow, w.cinShadow)) holds = false;
+  w.cinShadow = f.cinShadow;
+  final cin = f.cinShadows;
+  if (cin.length != w.cinShadows.length) holds = false;
+  _cinWith = w.cinShadows;
+  _cinSame = true;
+  cin.forEach(_cinOne);
+  _cinWith = null;
+  if (!_cinSame) {
+    holds = false;
+    _cinWith = w.cinShadows..clear();
+    cin.forEach(_cinCopy);
+    _cinWith = null;
+  }
+  final engine = meshEngineTextures(f);
+  if (!identical(engine, w.engine)) holds = false;
+  w.engine = engine;
+  final hbao = hbaoOn(f);
+  if (hbao != w.hbao) holds = false;
+  w.hbao = hbao;
+  if (f.context.width != w.width || f.context.height != w.height) {
+    holds = false;
+  }
+  w
+    ..width = f.context.width
+    ..height = f.context.height;
+  final s = f.source;
+  final maps = s is EnlightenSource
+      ? (s as EnlightenSource).enlightenMaps
+      : const <EnlightenMap>[];
+  var same = maps.length == w.systems.length;
+  for (var i = 0; same && i < maps.length; i++) {
+    same = maps[i].system == w.systems[i];
+  }
+  if (!same) {
+    holds = false;
+    w.systems.clear();
+    for (var i = 0; i < maps.length; i++) {
+      w.systems.add(maps[i].system);
+    }
+  }
+  return w.holds = holds;
+}
+
+KeptMap<String, TextureRef>? _cinWith;
+var _cinSame = true;
+
+void _cinOne(String name, TextureRef t) {
+  if (_cinSame && !identical(_cinWith![name], t)) _cinSame = false;
+}
+
+void _cinCopy(String name, TextureRef t) => _cinWith![name] = t;

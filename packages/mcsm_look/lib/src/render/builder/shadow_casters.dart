@@ -609,9 +609,14 @@ final _rects = Expando<(List<double>, List<double>)>('s2 caster reach');
 /// order, their reach left to the GPU's culling.
 List<MeshDraw> cascadeRowDraws(BuildFrame f) {
   final keyGroups = _shadowKey(f)?.groups ?? 0xff;
+  final all = meshDraws(f, shadow: true);
+  // Last frame's while the shadow batches and the key light's groups hold.
+  if (identical(all, _rowsFrom) && keyGroups == _rowsGroups) return _rowDraws;
+  _rowsFrom = all;
+  _rowsGroups = keyGroups;
+  cascadeRowsVersion++;
   // In kept scratch, by index (perf: a list grown from empty a frame).
   final out = _rowDraws..clear();
-  final all = meshDraws(f, shadow: true);
   for (var i = 0; i < all.length; i++) {
     final d = all[i];
     if (!d.skinned &&
@@ -625,6 +630,11 @@ List<MeshDraw> cascadeRowDraws(BuildFrame f) {
 }
 
 final _rowDraws = KeptList<MeshDraw>();
+List<MeshDraw>? _rowsFrom;
+int _rowsGroups = -1;
+
+/// Moves with each change of [cascadeRowDraws]'s list.
+int cascadeRowsVersion = 0;
 
 /// The key light the cascades are drawn for: the first key light with a
 /// shadow (shadowCells), whose groups and rotation pick its casters. Ep202's

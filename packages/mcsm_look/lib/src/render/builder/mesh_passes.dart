@@ -36,13 +36,8 @@ final _planes = Expando<List<double>>('s2 camera planes');
 /// [ORACLE2 ep204 Admin Cabin, cam_nav_cabin excludes
 /// obj_cabinWindowsAdminCabinB: no draw of its 36 indices]
 bool cameraExcludes(BuildFrame f, SceneAgent a) {
-  // The camera's key once a frame: the draws of a pass each ask.
-  if (!identical(f, _excludeFrame)) {
-    _excludeFrame = f;
-    _excludeKey = f.cameraState.keys('Exclude Agents');
-  }
-  final v = _excludeKey;
-  if (v is! List || v.isEmpty) return false;
+  final v = _excludesOf(f);
+  if (v is! List) return false;
   final agents = f.source.agents;
   if (!identical(v, _excludeSet) || agents.length != _excludeCount) {
     // alloc: once per camera's set (the agents it names, resolved once)
@@ -59,6 +54,17 @@ bool cameraExcludes(BuildFrame f, SceneAgent a) {
     _excludeNames = names;
   }
   return _excludeNames.contains(a.name);
+}
+
+/// The camera's `Exclude Agents` of frame [f], read once a frame, or null
+/// when it excludes none.
+Object? _excludesOf(BuildFrame f) {
+  if (!identical(f, _excludeFrame)) {
+    _excludeFrame = f;
+    _excludeKey = f.cameraState.keys('Exclude Agents');
+  }
+  final v = _excludeKey;
+  return v is List && v.isNotEmpty ? v : null;
 }
 
 BuildFrame? _excludeFrame;
@@ -135,35 +141,87 @@ void addGBuffer(BuildFrame f) {
   // Rows: every unskinned opaque batch, unculled and in collection order;
   // the skinned ones (their streams the frame's skinning output) and those
   // of agents that turn culling off stay culled and ordered draws.
-  // Gathered in kept lists, the pass's copied once at their length
-  // (agentRows copies a run it keeps; perf: a list per agent run and the
-  // row lists grown from empty each frame).
-  final ids = _gIds..clear(), rows = _gRows..clear();
-  final records = _gRecords..clear();
-  // Each agent's row draws together (meshDraws comes in agent runs), for
-  // agentRows to keep as a whole.
-  final run = _gRun..clear();
-  void flush() {
-    if (run.isEmpty) return;
-    agentRows(f, run, 'gbuffer', plan, ids, rows);
-    run.clear();
-  }
-
-  for (final d in meshDraws(f)) {
-    if (d.translucent || d.afterPost || cameraExcludes(f, d.agent)) continue;
-    if (d.skinned || !d.viewCulled) {
-      if (meshDrawInCameraView(d, _cameraPlanes(f))) records.add(d);
-      continue;
-    }
-    if (run.isNotEmpty && !identical(run.first.agent, d.agent)) flush();
-    run.add(d);
-  }
-  flush();
+  final c = _classesOf(f);
+  final rows = passRows(f, 'gbuffer', c.rows, c.version, 0, plan);
+  final records = _inCamera(f, c.records);
   for (final d in sortOpaque(f, records)) {
     if (plan(d) case final draw?) pass.draws.add(draw);
   }
-  pass.rows = keptRowSet('gbuffer', ids, rows);
+  pass.rows = rows.changed || rows.set == null
+      ? rows.set = keptRowSet('gbuffer', rows.ids, rows.plans)
+      : rows.set;
   addAlphaMeshDepth(f);
+}
+
+/// The draws of [draws] in the camera's view, in scratch.
+List<MeshDraw> _inCamera(BuildFrame f, List<MeshDraw> draws) {
+  final out = _gRecords..clear();
+  final planes = _cameraPlanes(f);
+  for (var i = 0; i < draws.length; i++) {
+    final d = draws[i];
+    if (meshDrawInCameraView(d, planes)) out.add(d);
+  }
+  return out;
+}
+
+/// The frame's mesh draws by what the G-buffer and the main pass do with
+/// them, kept while the draw list and the agents that the camera excludes
+/// hold. [version] moves with each change.
+final class _DrawClasses {
+  List<MeshDraw>? from;
+  Object? exclude;
+  int excludeCount = -1, version = 0;
+
+  /// The unskinned opaque draws of agents that cull, the rows of both
+  /// passes, in agent runs.
+  // alloc: once per source
+  final rows = KeptList<MeshDraw>();
+
+  /// The other opaque draws and the blended ones, which each frame culls
+  /// and sorts.
+  // alloc: once per source
+  final records = KeptList<MeshDraw>();
+  // alloc: once per source
+  final blended = KeptList<MeshDraw>();
+}
+
+final _classes = Expando<_DrawClasses>('s2 draw classes');
+
+/// The classes of [f]'s mesh draws ([_DrawClasses]), made again when they
+/// changed.
+_DrawClasses _classesOf(BuildFrame f) {
+  final draws = meshDraws(f);
+  // alloc: once per source
+  final c = _classes[f.source] ??= _DrawClasses();
+  final exclude = _excludesOf(f);
+  final count = exclude == null ? -1 : f.source.agents.length;
+  if (identical(draws, c.from) &&
+      identical(exclude, c.exclude) &&
+      count == c.excludeCount) {
+    return c;
+  }
+  c
+    ..from = draws
+    ..exclude = exclude
+    ..excludeCount = count
+    ..version += 1;
+  c.rows.clear();
+  c.records.clear();
+  c.blended.clear();
+  for (var i = 0; i < draws.length; i++) {
+    final d = draws[i];
+    if (d.afterPost || exclude != null && cameraExcludes(f, d.agent)) {
+      continue;
+    }
+    if (d.translucent) {
+      c.blended.add(d);
+    } else if (d.skinned || !d.viewCulled) {
+      c.records.add(d);
+    } else {
+      c.rows.add(d);
+    }
+  }
+  return c;
 }
 
 /// The alpha meshes' linear depth (FX_NewDepthOfFieldPrepareAndMerge's
@@ -215,11 +273,9 @@ void addAlphaMeshDepth(BuildFrame f) {
   }
 }
 
-final _gIds = KeptList<int>();
 final _blended = KeptList<MeshDraw>();
 final _mainColors = <String, List<Attachment>>{};
-final _gRows = KeptList<DrawPlan>();
-final _gRun = KeptList<MeshDraw>(), _gRecords = KeptList<MeshDraw>();
+final _gRecords = KeptList<MeshDraw>();
 
 /// The main pass (Mesh programs, material pass type 0): the opaque batches
 /// lit with an equal depth test against the G-buffer's depth, then the
@@ -238,14 +294,24 @@ void addMainPass(BuildFrame f) {
   );
   // In scratch: the sort copies it (perf: a list a frame).
   final blended = _blended..clear();
-  final all = meshDraws(f), planes = _cameraPlanes(f);
-  for (var i = 0; i < all.length; i++) {
-    final d = all[i];
-    if (d.translucent &&
-        !d.afterPost &&
-        meshDrawInCameraView(d, planes) &&
-        !cameraExcludes(f, d.agent)) {
-      blended.add(d);
+  final planes = _cameraPlanes(f);
+  final classes = f.builder.rows ? _classesOf(f) : null;
+  if (classes != null) {
+    final all = classes.blended;
+    for (var i = 0; i < all.length; i++) {
+      final d = all[i];
+      if (meshDrawInCameraView(d, planes)) blended.add(d);
+    }
+  } else {
+    final all = meshDraws(f);
+    for (var i = 0; i < all.length; i++) {
+      final d = all[i];
+      if (d.translucent &&
+          !d.afterPost &&
+          meshDrawInCameraView(d, planes) &&
+          !cameraExcludes(f, d.agent)) {
+        blended.add(d);
+      }
     }
   }
   final particles = particleDraws(f);
@@ -254,8 +320,8 @@ void addMainPass(BuildFrame f) {
         final k? => programPixelName(k),
         null => '',
       };
-  if (f.builder.rows) {
-    _mainRows(f, pass, program);
+  if (classes != null) {
+    _mainRows(f, pass, program, classes);
   } else {
     for (final d in sortMain(f, _opaque(f), program)) {
       final draw = meshDrawPlan(f, d, passType: 0, keep: 'main');
@@ -277,13 +343,7 @@ void addMainPass(BuildFrame f) {
   // Next frame's sPrevWorldMatrix: this frame's world of every drawn agent,
   // kept after its draws as the exe's render object keeps it
   // (formats/s2/shaders.md "BufferObject").
-  SceneAgent? last;
-  for (final d in meshDraws(f)) {
-    // Once per agent: its draws come together.
-    if (identical(d.agent, last)) continue;
-    last = d.agent;
-    f.memory.keepWorld(d.agent);
-  }
+  keepDrawnWorlds(f);
 }
 
 /// The main pass's opaque draws with rows. Every unskinned opaque batch is a
@@ -295,34 +355,20 @@ void _mainRows(
   BuildFrame f,
   RenderPassPlan pass,
   String Function(MeshDraw) program,
+  _DrawClasses classes,
 ) {
   _mainFrame = f;
-  final ids = _mIds..clear(), rows = _mRows..clear();
-  final drawn = _mDrawn..clear(), records = _mRecords..clear();
-  // Each agent's row draws together (meshDraws comes in agent runs), for
-  // agentRows to keep as a whole.
-  final run = _mRun..clear();
-  final draws = meshDraws(f), planes = _cameraPlanes(f);
-  for (var i = 0; i < draws.length; i++) {
-    final d = draws[i];
-    if (d.translucent || d.afterPost || cameraExcludes(f, d.agent)) continue;
-    if (d.skinned || !d.viewCulled) {
-      if (meshDrawInCameraView(d, planes)) records.add(d);
-      continue;
-    }
-    if (run.isNotEmpty && !identical(run.first.agent, d.agent)) {
-      agentRows(f, run, 'main', _mainPlan, ids, rows, drawn);
-      run.clear();
-    }
-    run.add(d);
+  final rows = passRows(f, 'main', classes.rows, classes.version, 0, _mainPlan);
+  final records = _inCamera(f, classes.records);
+  if (rows.changed || rows.set == null) {
+    _mainRowOrder(f, rows.ids, rows.plans, rows.drawn, program);
   }
-  if (run.isNotEmpty) agentRows(f, run, 'main', _mainPlan, ids, rows, drawn);
-  run.clear();
-  _mainRowOrder(f, ids, rows, drawn, program);
   for (final d in sortMain(f, records, program)) {
     if (_mainPlan(d) case final draw?) pass.draws.add(draw);
   }
-  pass.rows = keptRowSet('main', _mOrderedIds, _mOrderedRows);
+  pass.rows = rows.changed || rows.set == null
+      ? rows.set = keptRowSet('main', _mOrderedIds, _mOrderedRows)
+      : rows.set;
   _mainFrame = null;
 }
 
@@ -366,12 +412,10 @@ void _mainRowOrder(
   }
 }
 
-final _mIds = KeptList<int>(), _mLastIds = KeptList<int>();
+final _mLastIds = KeptList<int>();
 final _mOrderedIds = KeptList<int>();
-final _mRows = KeptList<DrawPlan>(), _mLastRows = KeptList<DrawPlan>();
+final _mLastRows = KeptList<DrawPlan>();
 final _mOrderedRows = KeptList<DrawPlan>();
-final _mDrawn = KeptList<MeshDraw>(), _mRecords = KeptList<MeshDraw>();
-final _mRun = KeptList<MeshDraw>();
 final _mAt = KeptMap<MeshDraw, int>.identity();
 
 /// `Render 3D Alpha`'s depth pre-draw of [d] (MeshDraw.predrawsDepth):

@@ -20,7 +20,7 @@ class _AgentKeys {
   /// The gather's draws of the agent as last made, of its default and its
   /// shadow batches, and the count of refreshes they were made after.
   // alloc: with the agent's keys
-  final _gathers = [_Gathered(), _Gathered()];
+  late final _gathers = [_Gathered(this), _Gathered(this)];
   int _refreshes = 0;
 
   // alloc: with the agent's keys

@@ -402,38 +402,28 @@ void _cascadeRows(
         viewport: viewport,
         keep: keep,
       );
-  // Gathered in kept lists, the pass's copied once at their length.
-  final ids = _cIds..clear(), plans = _cPlans..clear();
-  final drawn = _cDrawn..clear();
   // Each agent's casters together, kept per agent (agentRows). The
   // skinned casters stay the exe's per-caster form: as rows their maps
   // differed from it (Jesse's close-up at 410 s of the playtest route, 13 %
   // of the picture), not yet traced.
   const keep = 'cascadeRows';
   final draws = cascadeRowDraws(f);
-  final made = plan(keep);
-  final run = _cRun..clear();
-  // By index, each agent's run flushed in place (perf: a list and a record
-  // per frame, an iterator and a closure).
-  for (var i = 0; i < draws.length; i++) {
-    final d = draws[i];
-    if (run.isNotEmpty && !identical(run.first.agent, d.agent)) {
-      agentRows(f, run, keep, made, ids, plans, drawn);
-      run.clear();
-    }
-    run.add(d);
-  }
-  if (run.isNotEmpty) agentRows(f, run, keep, made, ids, plans, drawn);
-  // Into scratch, kept by value (keptRowSet).
+  final rows = passRows(f, keep, draws, cascadeRowsVersion, 1, plan(keep));
+  final ids = rows.ids, plans = rows.plans, drawn = rows.drawn;
+  // Into scratch, kept by value (keptRowSet), made again when the rows
+  // changed.
   final n = drawn.length * 10;
   var bounds = _cBounds;
-  if (bounds.length != n) bounds = _cBounds = Float32List(n);
-  for (var i = 0; i < drawn.length; i++) {
-    final m = drawn[i].mesh;
-    // The exe's caster test takes the mesh's sphere, none as zeros
-    // (meshBounds).
-    bounds.setAll(i * 10, m.boundingSphere ?? const [0.0, 0.0, 0.0, 0.0]);
-    bounds.setAll(i * 10 + 4, m.boundingBox!);
+  if (bounds.length != n || rows.changed || !identical(_cBoundsOf, rows)) {
+    _cBoundsOf = rows;
+    if (bounds.length != n) bounds = _cBounds = Float32List(n);
+    for (var i = 0; i < drawn.length; i++) {
+      final m = drawn[i].mesh;
+      // The exe's caster test takes the mesh's sphere, none as zeros
+      // (meshBounds).
+      bounds.setAll(i * 10, m.boundingSphere ?? const [0.0, 0.0, 0.0, 0.0]);
+      bounds.setAll(i * 10 + 4, m.boundingBox!);
+    }
   }
   final (rot, rect) = casterReach(f);
   var params = _cParams;
@@ -462,12 +452,9 @@ void _cascadeRows(
 }
 
 var _cBounds = Float32List(0), _cParams = Float32List(0);
+PassRows? _cBoundsOf;
 
 final _rowTextures = <TextureRef, Map<String, (TextureRef, SamplerState?)>>{};
-
-final _cIds = KeptList<int>();
-final _cPlans = KeptList<DrawPlan>();
-final _cDrawn = KeptList<MeshDraw>(), _cRun = KeptList<MeshDraw>();
 
 /// Caster set [k]'s textures: the cascades and its start instances at its
 /// place of the cull batch, one map per set and stride for every frame, so

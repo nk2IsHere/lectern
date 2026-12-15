@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:io' show Platform, stderr;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -38,6 +39,7 @@ import 'slice_assets.dart';
 
 part 'mesh_draw_blend.dart';
 part 'mesh_draw_casts.dart';
+part 'mesh_draw_changes.dart';
 part 'mesh_draw_enlighten.dart';
 part 'mesh_draw_gather.dart';
 part 'mesh_draw_kept.dart';
@@ -408,11 +410,7 @@ bool meshHidden(BuildFrame f, SceneAgent a, String stem) =>
 /// while its `Mesh <stem> - Visible` is not false; a frame of
 /// [BuildFrame.everyAgent] takes them all.
 List<MeshDraw> meshDraws(BuildFrame f, {bool shadow = false}) =>
-    (_draws[f] ??= {})[shadow] ??= _keptDraws(
-      f,
-      (shadow ? 1 : 0) | (f.everyAgent ? 2 : 0),
-      _gather(f, f.source.agents, shadow),
-    );
+    (_draws[f] ??= {})[shadow] ??= _gatherKept(f, shadow);
 
 /// [meshDraws] of [agents] only (a scene's warm-up lists a few agents at
 /// a time).
