@@ -375,11 +375,11 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   its constants'
   shadow members again when they differ. Its lighting is compared bit for bit.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
-  of first use for its depth stores. A pulled pass that is the same object at the same version and rows as in the two
-  frames before keeps its whole prepare and reads again only the bytes of its roles (prismarine's render.md). A new
-  draw of another pass does not void it, only a cooked scene let go. S2's main pass makes pulled forms for 4 to 7 new
-  draws in every frame, which voided every kept prepare before. `FrameSlots.roleCopy` marks a role's block steady or
-  rewritten for the plan writer.
+  of first use for its depth stores. A pulled pass keeps the rows of its draws at places from frame to frame
+  (prismarine's render.md, the [scene instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md)).
+  A pass whose draws hold writes only the role rows whose bytes changed. A pass whose draws changed is walked. Only
+  its new draws write rows. A cooked scene let go makes every pass give its draws their places anew.
+  `FrameSlots.roleCopy` marks a role's block steady or rewritten for the plan writer.
 - S2's local lights' shadow maps (`localShadow <light>`) draw pulled and unculled
   ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)). A pulled bucket's key holds only the blocks and
   textures that its pulled stages declare: the cascades' rows no longer split by `BufferMeshBatch`, 44 buckets at
@@ -1139,6 +1139,33 @@ runs (two of them before the rounds, at 67 and 4.7 ms). Its player then showed a
 its frames. The change's three runs built them in 3.6 to 6.1 ms. The cause in main is not traced: a `sample` of the
 release player came back without stacks. The other runs differ within the rounds' noise at the median. The escape's
 99th percentile fell in two of three rounds.
+### The pulled passes' kept rows
+
+Each pulled pass keeps the rows of its draws at places from frame to frame (step 1 of the [scene instance
+tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md)). Before it, Beacon Town's G-buffer added its
+793 rows again in every frame, as a role's changed length voided its whole prepare. The main pass added its draws again
+in 62 % of its prepares. Every frame copied every table whole into the frame's buffers. S1's courtyard added the
+rows of its occlusion, shadow map and main passes in every frame, since its material blocks are roles. With kept rows, a
+frame of the free walk at the median walks no pass, writes no row of a new draw and 12 role rows and copies 11 KB.
+Release-player pairs on the M2 Pro at 1920 × 1080 with the pacer off (`$MCSM_DATA/evidence/instancetables/runs`) give
+the record ms at the median/90th/99th percentile:
+
+| Window | Main | Kept rows | Loads |
+|---|---|---|---|
+| Beacon Town (`ep201-owner`, 435–490 s), round 2 | 3.38/5.24/9.21 | 2.79/4.68/8.87 | 7.5–13.5 |
+| Beacon Town, round 3 | 3.17/5.14/8.98 | 2.76/4.75/8.52 | 7.8–10.3 |
+| Fred Town (1,602–1,620 s) | 3.47/5.04/9.81 | 3.03/4.21/6.46 | 7.5–11.2 |
+| Ep102's courtyard (`ep102-court`, 2–21 s), round 1 | 1.56/2.78/6.88 | 1.09/1.85/3.72 | 6.4–10.7 |
+| Ep102's courtyard, round 2 | 1.64/2.35/5.02 | 1.07/1.83/4.88 | 7.5–10.7 |
+
+A pass's prepare went from 0.138/0.493 to 0.029/0.055 ms at the median/90th percentile in Beacon Town
+(`PRISMARINE_PULLED_STATS`), from 0.028/0.191 to 0.017/0.045 ms at Fred Town and from 0.225/0.350 to 0.046/0.231 ms in
+the courtyard. A frame's prepares take 0.13/0.53/1.4 ms in Beacon Town (`render.pulledPrepare`). The player's new space a
+frame went from 0.52 to 0.45 MB in Beacon Town, 0.61 to 0.34 MB at Fred Town and stayed at 2.15 MB in the courtyard. The
+build isolate is unchanged. A first round in Beacon Town ran its main player beside a Time Machine backup at a load of 40
+and is left out. The captures of Beacon Town at eight times with the sim in its isolate, of Fred Town at five, of the
+courtyard at four inline and in the isolate with their events and audio are main's byte for byte on the M2 Pro, as is
+D1. The check mode of kept draws compared 1.93 million records over the free walk and found none that differs.
 
 ### The originals on the RTX under Wine
 
@@ -1905,6 +1932,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
+  under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
+  instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.
 - The sim's allocation cuts of `fix-simalloc` are measured headless only. Not checked: a release player pair with
   `--verbose_gc`, the corpus, episodes other than Ep102, Ep201 and Ep204 and D1's frames (its fingerprint and plan
   digests were). Main and the branch both fail `route_bench --mirror` on the Witherstorm route at 678.7 s
@@ -2033,9 +2063,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 - S1's montage of Ep101 still records ~15 ms a frame on the RTX's UI isolate (frames over 20 ms: 34–44 of 168). Its
   ~1,000 buckets break at every change of texture array between consecutive flower blocks: a bucket costs about 8 µs on
   Vulkan, where every draw writes a descriptor set. The runner's pulled prepare (~3.6 ms a pass at ~2,170 rows) runs in
-  full every frame: S1's MaterialParams is a frame role, which makes its rows not keepable, and the montage's particles
-  and water are new draws every frame. Next: a prepare in prismarine that reuses the rows of the draws that stayed.
-  The buckets' tables of 8 places join draws across texture arrays; the montage with them is not measured.
+  full every frame: S1's MaterialParams is a frame role, which made its rows not keepable. The montage's particles and
+  water are new draws every frame. The pulled passes' kept rows write only the rows of new draws and the role
+  rows. The montage with them and with the buckets' tables of 8 places is not measured.
 - Ep205's switch holds on the RTX with the one shader set (`fix-shaders-next`, the plan's E3): no switch of the
   owner's run loads a mesh, texture or pipeline in its frame, and with the quiet that starts at the switch's frame
   (`RenderHost.switchAsked`) the tower office holds equal to or shorter than on main: 633 ms against 666 to 683 in two

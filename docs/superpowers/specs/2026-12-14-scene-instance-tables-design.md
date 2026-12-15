@@ -148,5 +148,22 @@ an S1 window, the courtyard (route `ep102-court`) or Ep106's mansion (route `ep1
 
 ## Results
 
-Step 1 against main 54168cfb5, real-time pairs on the M2 Pro at 1920 × 1080, are below. The evidence is in
+Step 1 against main 54168cfb5 in release-player pairs on the M2 Pro at 1920 × 1080 with the pacer off, at loads of 6 to
+14. The figures are the record ms at the median/90th/99th percentile and the rows of a frame. The evidence is in
 `$MCSM_DATA/evidence/instancetables/`.
+
+| Window | Main | Step 1 | Rows a frame with step 1, median (mean) |
+|---|---|---|---|
+| Beacon Town, two rounds | 3.38/5.24/9.21, 3.17/5.14/8.98 | 2.79/4.68/8.87, 2.76/4.75/8.52 | 0 (265) draws walked, 0 (2.7) new rows, 12 (14) role rows, 11 (20) KB copied |
+| Fred Town | 3.47/5.04/9.81 | 3.03/4.21/6.46 | 0 (198) walked, 0 (4.7) new, 18 (20) role rows, 15 (20) KB |
+| Ep102's courtyard, two rounds | 1.56/2.78/6.88, 1.64/2.35/5.02 | 1.09/1.85/3.72, 1.07/1.83/4.88 | 172 (178) walked, 1 (14) new, 4 (37) role rows, 51 (111) KB |
+
+Main added about 430 rows and draws in each prepare of a pass in Beacon Town and copied every table whole into each
+frame's buffers. A pass's prepare went from 0.138/0.493 to 0.029/0.055 ms at the median/90th percentile there. The
+prepares of a frame take 0.13/0.53/1.4 ms with step 1. The player's new space a frame went from 0.52 to 0.45 MB in Beacon
+Town and from 0.61 to 0.34 MB at Fred Town. The build isolate is unchanged. The captures of Beacon Town, Fred Town and the
+courtyard with their events and audio and D1 are main's byte for byte.
+
+What remains of the record at Beacon Town is the passes' draws and their kept records, the engine and the stencil
+copy's walk of each pulled pass's draws. The build isolate's 4 to 9 ms at the median/90th percentile is untouched by
+step 1 and is the target of steps 2, 3 and 5.
