@@ -344,6 +344,8 @@ final class _DrawInputs {
 /// again (the own-renderer design, R0c).
 final class _AgentFrame {
   _AgentFrame(
+    this.keys,
+    this.refreshes,
     this.world,
     this.lastWorld,
     this.lightBits,
@@ -357,6 +359,10 @@ final class _AgentFrame {
     this.enlighten,
     this.probe,
   );
+
+  /// The agent's keys and their count of refreshes that it was made under.
+  final Object keys;
+  final int refreshes;
   final Float32List world;
   final Float32List? lastWorld;
   final int lightBits;
@@ -414,6 +420,8 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
           prev.probe == probe
       ? prev
       : _AgentFrame(
+          k,
+          k._refreshes,
           Float32List.fromList(world),
           last == null ? null : Float32List.fromList(last),
           bits,
@@ -434,8 +442,10 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
 }
 
 /// Whether two frames of an agent hold the same values but for its world and
-/// last world.
+/// last world, under the same keys and refreshes.
 bool _samePlaceFree(_AgentFrame a, _AgentFrame b) =>
+    identical(a.keys, b.keys) &&
+    a.refreshes == b.refreshes &&
     a.lightBits == b.lightBits &&
     a.rig == b.rig &&
     identical(a.cin, b.cin) &&
