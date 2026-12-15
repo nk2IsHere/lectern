@@ -35,6 +35,11 @@ final class AgentMemo {
     return e;
   }
 
+  /// The gathers of draws over this memo that keep no state for the next
+  /// frame, such as a warm-up's. Such a gather may change the kept draws of
+  /// the agents whose entries it shares.
+  int unkeptGathers = 0;
+
   /// The entries that took the value of an agent of another property set
   /// than the one before, such as two agents of one name in two views.
   int replaced = 0;

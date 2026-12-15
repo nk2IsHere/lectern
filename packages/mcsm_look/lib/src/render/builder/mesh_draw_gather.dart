@@ -19,7 +19,7 @@ List<MeshDraw> _gather(
   // alloc: the slot's first memo
   final memo = f.memory.agentMemo[_meshDrawsSlot] ??= AgentMemo();
   if (st == null) {
-    _otherGathers++;
+    memo.unkeptGathers++;
   } else {
     st.begin(f, memo);
   }
@@ -281,10 +281,6 @@ final _viewScratch = Float32List(16);
 
 /// [meshDrawsOf]'s draws while gathered.
 final _gathered = KeptList<MeshDraw>();
-
-/// The gathers of frames other than a drawn view's so far. Such a gather
-/// may change the kept draws of the agents that it shares keys with.
-int _otherGathers = 0;
 
 /// [now] copied into [into] (made when null or of another length).
 Float32List _copyOf(Float32List? into, Float32List now) =>

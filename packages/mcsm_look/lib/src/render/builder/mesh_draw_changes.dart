@@ -48,7 +48,7 @@ final class _GatherState {
     visited.clear();
     this.memo = memo;
     memory = f.memory;
-    others = _otherGathers;
+    others = memo.unkeptGathers;
     final s = f.source;
     agents = s.agents;
     walk = s is ChangedAgents ? (s as ChangedAgents).walks : -1;
@@ -132,7 +132,7 @@ List<MeshDraw>? _gatherChanges(
       !identical(agents, st.agents) ||
       !identical(memo, st.memo) ||
       !identical(f.memory, st.memory) ||
-      st.others != _otherGathers ||
+      st.others != memo.unkeptGathers ||
       st.replaced != memo.replaced) {
     return null;
   }
@@ -264,7 +264,7 @@ int changeChecks = 0, changeMisses = 0;
 /// [list] and reports a difference. Returns the full gather's list.
 List<MeshDraw> _checkGather(BuildFrame f, bool shadow, List<MeshDraw> list) {
   final full = _gather(f, f.source.agents, shadow).toList();
-  _otherGathers--;
+  f.memory.agentMemo[_meshDrawsSlot]!.unkeptGathers--;
   changeChecks++;
   var same = full.length == list.length;
   for (var i = 0; same && i < full.length; i++) {
