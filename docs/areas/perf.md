@@ -56,18 +56,21 @@ and to structural causes. This page holds the latest measurement of each kind wi
     falls back to the nice and I/O calls.
   - A niced process (the land gate, unattended runs) keeps its threads where they are: a lowered thread there starved
     behind other niced jobs.
-- Per-frame structures have one writer. The sim gives the UI a snapshot each frame (packed float32 poses, deltas).
-  It also writes the sim's frame store, columns in native memory that the build isolate reads in place
-  (`prismarine_ecs`; the [ECS frame store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): each live
-  agent name's placement, anchor, poses, visibility, look keys and order and the session's camera, beside the
-  snapshot. The build isolate keeps each slot that arrives and binds the slot of each snapshot that it applies
-  ([step 3](../superpowers/specs/2026-12-15-ecs-frame-store-step3-plan.md)). Its replica's world reads the anchors and
-  the world poses from the store, and the frame source reads the worlds of attached agents and its five look keys
-  there. The UI forwards no anchor or pose records to it, and the store's change logs give the agents that changed.
-  The UI's replica and an inline sim's view apply every record as before. `MCSM_ECS=off` turns the writes and these
-  reads off. With `MCSM_ECS_CHECK=1` the build isolate compares each snapshot's slot with its replica, without the
-  anchors and the poses that the replica reads from the slot, and fails at the first difference. The snapshot's apply
-  on the build isolate is `render.snapApply` in a profile.
+- Per-frame structures have one writer. The sim gives the UI a snapshot each frame (deltas) and writes the sim's frame
+  store, columns in native memory that the other isolates read in place (`prismarine_ecs`; the [ECS frame
+  store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): each live agent name's placement, anchor, poses,
+  visibility, look keys and order, the session's camera and the skeletons' joint names. With the store the snapshot
+  carries no anchor or pose records, no chore states and no camera
+  ([step 4](../superpowers/specs/2026-12-15-ecs-frame-store-step4-plan.md)). Every view keeps the slots that arrive
+  and binds the slot of each snapshot that it applies, an inline sim's view through a reader on the sim's isolate.
+  The build isolate's replica and a view that builds plans read the anchors, the world poses, the worlds of attached
+  agents, the frame source's five look keys and the camera from the store, find its entities by agent key and mark the
+  agents that its change logs hold by entity. The UI's view with the plans built on the build isolate reads the camera
+  and the drawn camera's world there and keeps no poses, chore states or attachments. Both replicas still apply the
+  live agents, the attachments and the property delta. `MCSM_ECS=off` turns the store off and the records on. With
+  `MCSM_ECS_CHECK=1` the build isolate compares each snapshot's slot with its replica, without the anchors and the poses
+  that the replica reads from the slot and fails at the first difference. The snapshot's apply on the build isolate
+  is `render.snapApply` in a profile.
 - The player's sim runs at about half the IPC of headless. The cause is the other threads' cache and memory traffic and
   the group's scavenges, not waiting or the clock.
 
@@ -230,12 +233,11 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
 - In real time the UI records the newest plan that arrived and no more in a frame than a 60 Hz frame's recording budget
   (`RenderHost.paceToFrames`; `MCSM_RENDER_PACE=off` records every plan). Every frame is still built and captures await
   each plan.
-- The sim's side: the chore engine's layers come from a pool, the replicas change their agent-state map in place,
-  packed poses read joints into scratch vectors (`PoseReader`), poses cross as records (`PoseRecords`), anchors as flat
-  records (`AnchorRecords`), controllers read their scene's time scale from the scene object (`SceneClock`) and the run
-  trace's line is written from kept bytes (`JsonLineWriter`). Each agent keeps the key of its anchor that the anchor
-  writer gave it (`AnchorKey`), with the key's slot and visit stamp, so the anchor visit lower-cases no name and looks
-  up no map while the key holds.
+- The sim's side: the chore engine's layers come from a pool, packed poses read joints into scratch vectors
+  (`PoseReader`), poses and anchors go into the sim's frame store, controllers read their scene's time scale from the
+  scene object (`SceneClock`) and the run trace's line is written from kept bytes (`JsonLineWriter`). With
+  `MCSM_ECS=off` poses cross as records (`PoseRecords`) and anchors as flat records (`AnchorRecords`). The anchor visit
+  then lower-cases no name and looks up no map while the agent's key of its anchor (`AnchorKey`) holds.
 - S1's builder keeps its frame state the same way: JointInfo blocks in rings of three bound through a frame role
   (`tt_skinned_body.glsl`), kept draws compared at their places, the shadow passes filled from kept state, full-screen
   draws through `ScreenDrawKeep` and the lighting solve reusing last frame's lighting for objects whose lights hold.
@@ -1615,6 +1617,29 @@ D1, the chasm and cave, the Town Fair, the cliffs and Fred Town on the RTX are m
 the kept draws found no record that differs in the four scenes on the RTX and at the Town Fair and the cliffs on the
 M2 Pro.
 
+### The sim's frame store
+
+Step 4 of the [ECS frame store](../superpowers/specs/2026-12-15-ecs-frame-store-step4-plan.md) against main 975d16128,
+which is before step 3: the release player on the RTX workstation in Beacon Town's free walk (route ep201-owner,
+435–490 s, `--pace=display`), two rounds back to back at loads of 9 to 26 (2026-12-15, `$MCSM_DATA/evidence/ecs4/`),
+p50 / p90 / p99 in ms.
+
+| Measure | main, round 1 | branch, round 1 | main, round 2 | branch, round 2 |
+|---|---|---|---|---|
+| The UI's apply of the snapshot (`view.apply`) | 0.10 / 0.12 / 0.16 | 0.06 / 0.07 / 0.10 | 0.11 / 0.17 / 0.28 | 0.06 / 0.09 / 0.14 |
+| The UI's record (`render.record`) | 3.31 / 4.84 / 8.41 | 3.20 / 4.58 / 8.50 | 3.66 / 5.27 / 10.04 | 3.42 / 5.75 / 9.62 |
+| The frame gap (`gap`) | 8.36 / 15.02 / 18.16 | 8.34 / 14.46 / 17.80 | 9.17 / 16.66 / 23.88 | 8.48 / 16.67 / 25.08 |
+| The sim's extraction (`sim.extract`) | 1.76 / 2.22 / 2.90 | 1.45 / 1.83 / 2.45 | 1.80 / 2.93 / 3.92 | 1.68 / 2.50 / 3.29 |
+| The build's CPU (`render.buildCpu`) | 5.63 / 7.84 / 12.45 | 5.05 / 7.30 / 10.90 | 5.97 / 7.68 / 12.42 | 5.45 / 8.97 / 11.69 |
+
+The build isolate's apply (`render.snapApply`) is 0.08 / 0.10 / 0.16 and 0.08 / 0.12 / 0.20 on the branch. The record
+and the gap stay within the rounds' noise. `alloc_check`'s KB a frame, main against the branch: the Witherstorm escape
+sim 112.9 to 108.6, build 407.0 to 406.0, UI 52.0 to 49.0, Beacon Town sim 109.4 to 105.7, build 130.6 to 130.2, UI
+14.1 to 11.5. Its courtyard and Fred Town windows fail on both trees in the agents' data copy (a route that starts in
+another scene, a missing save bundle). Plans by digest over Beacon Town, Fred Town and the courtyard, captures of D1,
+Beacon Town, Fred Town and the courtyard (frames, events and audio) and `route_bench` fingerprints with a mirror of the
+three routes are main's.
+
 ### Memory
 
 - The steady memory's cuts of 2026-12-12 (`$MCSM_DATA/evidence/mem46`, `scripts/` and `scripts/ws/`), main against the
@@ -2247,6 +2272,15 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   isolate waits for its first slot, at most a second. A checked store has poisoned the slots before the latest one, so
   a checked run can miss the first slot of a new store. Not checked: the build ms in real time, `alloc_check`, a
   checked real-time run, S1 episodes other than Ep102's courtyard, Windows and the M2 Pro, and the corpus.
+- The sim's frame store (steps 2 to 4 of the [ECS frame
+  store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): the replicas still apply the live agents, the
+  attachments and the property delta, which the [step 4
+  plan](../superpowers/specs/2026-12-15-ecs-frame-store-step4-plan.md) leaves for later with its reasons. A pose that is
+  not over a skeleton still comes as a map, as the store holds no joint names for it. After a new store the build
+  isolate and the UI wait for its first slot, at most a second. A checked store has poisoned the slots before the latest
+  one. A checked run can then miss the first slot of a new store. Not checked: a checked real-time run, `MCSM_ECS=off`
+  and `--plan-build=inline` with the sim on its isolate in the player, `route_bench --ecs-check`, Fred Town's real-time
+  ms, S1 episodes other than Ep102's courtyard and D1, Windows, the M2 Pro and the corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.

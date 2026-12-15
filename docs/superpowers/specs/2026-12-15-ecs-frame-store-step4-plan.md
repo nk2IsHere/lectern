@@ -1,10 +1,10 @@
 # ECS frame store in mcsm: step 4 plan
 
 The steps of the [design](2026-12-15-ecs-frame-store-design.md). This plan covers its step 4: the UI isolate reads the
-sim's store, the sim stops packing what the store holds, the build replica's remaining parts move to the store, and the
-readers find entities and mark changes by number. Each part lands alone with plans and captures identical. Quick unit
-tests and `dart analyze` run on the Mac. Builds, player runs, digests, captures, `alloc_check` and timings run on the
-workstation.
+sim's store, the sim stops packing what the store holds, the build replica's remaining parts move to the store and the
+readers find entities and mark changes by number. Each part is landed alone with plans and captures identical. Quick
+unit tests and `dart analyze` run on the Mac. Builds, player runs, digests, captures, `alloc_check` and timings run on
+the workstation.
 
 ## The replicas' reads
 
@@ -25,7 +25,7 @@ change rarely or carry strings that the store's tables would only copy (the desi
 
 1. `GameView` takes what its isolate reads: a view for the UI with a build isolate (`GameView.ui`) reads the camera
    and the drawn camera's world from the store and applies no anchor or pose records, poses, skeletons, chore states
-   or attachments, and marks no changes. It keeps the property delta, the live agents and the run-time entries. The
+   or attachments and marks no changes. It keeps the property delta, the live agents and the run-time entries. The
    property delta goes with the build replica's in part 3.
 2. The session makes that view with a `SimStoreReader` when the sim runs on its own isolate and plans are built on the
    build isolate. It waits for the slot of a store attached with a snapshot before it applies the snapshot, at most a
@@ -52,26 +52,26 @@ change rarely or carry strings that the store's tables would only copy (the desi
 
 ## Part 3: the build replica's remaining parts
 
-1. The skeletons' joint names go with the store's tables (`StoreTables.skeletons`), again with each new store, and the
+1. The skeletons' joint names go with the store's tables (`StoreTables.skeletons`), again with each new store. The
    reader keeps them per store. The store numbers the skeletons of its poses itself. The snapshot's `skeletons` are
    empty with the store on.
 2. The attachments and the live agents stay messages in this step. They change at scene changes and attachment events
-   only, and the replica applies them then, which costs no work in a steady frame. Moving the attachments needs a
-   component of their own: `Placement` holds the node as two hex words, which loses a node that is not 16 hex digits, and its
-   version moves with every world written, where the frame source's walk needs a version that moves only with an
-   attachment. The live agents need every live entry of a name, where the store holds the entry that the name finds.
+   only. The replica applies them then, which costs no work in a steady frame. Moving the attachments needs a component
+   of their own. `Placement` holds the node as two hex words, which loses a node that is not 16 hex digits. Its version
+   moves with every world written, where the frame source's walk needs a version that moves only with an attachment.
+   The live agents need every live entry of a name, where the store holds the entry that the name finds.
 3. The property delta stays with the replica in this step. The build reads the keys of each agent through its look
-   (`LookKeyReads`, the builder's key reads), and the store would need these keys from the build and a pool of typed
+   (`LookKeyReads`, the builder's key reads). The store would need these keys from the build and a pool of typed
    values per entity that the sim writes. In step 2's `alloc_run --parts` of Beacon Town the build's apply allocated
    about 4.6 KB a frame and the plan's make about 114 KB.
-4. A pose that is not over a skeleton still goes as a map. Lua makes such poses, and the store holds no joint names for
+4. A pose that is not over a skeleton still goes as a map. Lua makes such poses. The store holds no joint names for
    them.
 5. Checks: digests of Beacon Town's window, the store data test.
 
 ## Part 4: entities by agent key and changes by entity
 
 1. The store's tables carry the agent key of each entity spawned. `SimStoreReader` keeps an entity per agent key in a
-   typed list, and `idOfKey` replaces the lookups by lower-cased name. The frame source finds an agent's entity by the
+   typed list. `idOfKey` replaces the lookups by lower-cased name. The frame source finds an agent's entity by the
    key of its entry.
 2. `SnapshotChanges` keeps the entities that the slot's change logs hold, as numbers, beside the names that the
    property sets give. The frame source keeps its agents by entity and marks them without a name.
