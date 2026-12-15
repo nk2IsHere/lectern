@@ -14,9 +14,10 @@ import 'store_tables.dart';
 
 part 'sim_store_writes.dart';
 
-/// The sim's frame store: what the build isolate reads of each live agent,
-/// written after each frame's extraction and published to its readers. One
-/// entity per live agent name, entity 0 the session.
+/// The sim's frame store. It holds what the build isolate reads of each live
+/// agent, written after each frame's extraction and published to its
+/// readers. Each live agent name has one entity, and entity 0 is the
+/// session.
 ///
 /// A frame calls [notePose] for each pose that the world's delta sent, then
 /// [write], then sends [lastFrame] and [takeTables] with its snapshot.
@@ -70,7 +71,7 @@ final class SimStore {
   /// The entity of each agent key, -1 for none.
   var _idOfKey = Int32List(0);
 
-  /// Per entity: the agent that its name finds, its lower-cased name, its
+  /// The agent that each entity's name finds, its lower-cased name, its
   /// agent key, its property set and that set's deep version when its keys
   /// were last read.
   var _agentOf = <GameAgent?>[];
@@ -79,9 +80,9 @@ final class SimStore {
   var _setOf = <PropSet?>[];
   var _deep = Int64List(0);
 
-  /// Per entity: the stamp of the last walk over the live names that found
-  /// it, a mark for an entity whose agent is new this frame, and the stamp
-  /// of the last frame that found a chore moving it.
+  /// For each entity the stamp of the last walk over the live names that
+  /// found it, a mark for an entity whose agent is new this frame, and the
+  /// stamp of the last frame that found a chore moving it.
   var _seen = Int32List(0);
   var _fresh = Uint8List(0);
   var _movedAt = Int32List(0);
@@ -92,7 +93,7 @@ final class SimStore {
   final _posed = KeptList<String>();
   var _posedAbsolute = Uint8List(64);
 
-  /// The string table: ids from 1, and the strings added since the last
+  /// The string table with ids from 1, and the strings added since the last
   /// [takeTables].
   final _strings = <String, int>{};
   final _newStrings = <String>[];
@@ -284,9 +285,9 @@ final class SimStore {
   }
 
   // alloc-cold: the live agents change at scene adds and removes
-  /// Brings the entities in step with the live names: a new name spawns
-  /// one, a name gone despawns its own. Returns false when the store has no
-  /// room for a new name.
+  /// Brings the entities in step with the live names. A new name spawns
+  /// one, and a name gone despawns its own. Returns false when the store has
+  /// no room for a new name.
   bool _sync(FrameWriter w, SimTables t) {
     final scenes = game.scenes, slice = game.slice;
     _liveVersion = scenes.liveVersion;

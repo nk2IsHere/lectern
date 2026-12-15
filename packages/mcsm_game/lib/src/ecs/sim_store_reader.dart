@@ -30,8 +30,8 @@ final class SimStoreReader {
   /// The entity of the lower-cased agent name [name], or -1.
   int idOf(String name) => _idOf[name] ?? -1;
 
-  /// Applies a frame's table changes: a new store, then the entities
-  /// despawned and spawned, then the strings added.
+  /// Applies a frame's table changes. A new store comes first, then the
+  /// entities despawned and spawned, then the strings added.
   void apply(StoreTables? t) {
     if (t == null) return;
     if (t.descriptor case final d?) _attach(d);

@@ -37,9 +37,9 @@ extension _Writes on SimStore {
     for (var id = 1; id < hw; id++) {
       if (w.isAlive(id)) _place(t, id, parents);
     }
-    // Every entity's poses in a frame written whole and a new entity's,
-    // from the world. The delta sent a new entity's poses in an earlier
-    // frame.
+    // Every entity's poses in a frame written whole and a new entity's come
+    // from the world. A new entity's poses may have crossed in the delta of
+    // an earlier frame.
     for (var id = 1; id < hw; id++) {
       if (!w.isAlive(id) || (!_full && _fresh[id] == 0)) continue;
       final name = _nameOf[id]!;
@@ -63,9 +63,10 @@ extension _Writes on SimStore {
     return true;
   }
 
-  /// [id]'s anchor, its parent when the attachments may have changed, its
-  /// moved flag and its world: an attached agent's each frame, as its
-  /// parent may move, an unattached one's when its anchor or parent moved.
+  /// Writes [id]'s anchor, its parent when the attachments may have
+  /// changed, its moved flag and its world. An attached agent's world is
+  /// written each frame, as its parent may move, and an unattached one's
+  /// when its anchor or its parent moved.
   void _place(SimTables t, int id, bool parents) {
     final a = _agentOf[id]!;
     final tr = a.localTransform;
@@ -81,7 +82,7 @@ extension _Writes on SimStore {
     if (placement.attached(id)) {
       game.runtime.world.worldInto(_nameOf[id]!, m);
     } else if (moved || parentMoved || _full || _fresh[id] != 0) {
-      // AgentWorld.worldInto of an unattached agent: its anchor composed
+      // AgentWorld.worldInto of an unattached agent is its anchor composed
       // through float32 values, as the anchor's JointValue holds them.
       _turn.setValues(tr[3], tr[4], tr[5], tr[6]);
       _at.setValues(tr[0], tr[1], tr[2]);
@@ -184,10 +185,10 @@ extension _Writes on SimStore {
   List<JointValue> _otherValues(Map<String, JointValue> pose) =>
       pose.values.toList(growable: false);
 
-  /// Reads the keys of each entity whose property set may have moved them:
-  /// every entity in a frame written whole and a new one, else, when one
-  /// of the keys was written since the last read, each entity whose set
-  /// moved. Returns false when a mesh list found no room.
+  /// Reads the keys of each entity whose property set may have moved them.
+  /// These are every entity in a frame written whole and a new one, else,
+  /// when one of the keys was written since the last read, each entity
+  /// whose set moved. Returns false when a mesh list found no room.
   bool _writeLooks(FrameWriter w, SimTables t, int hw) {
     final marks = game.runtime.props.keyMarks;
     var written = _full;
@@ -232,8 +233,8 @@ extension _Writes on SimStore {
     return true;
   }
 
-  /// A mesh key's value, its two forms that the frame source reads kept
-  /// apart: a handle's file is twice its string id plus one, a plain string
+  /// A mesh key's value with the two forms that the frame source reads kept
+  /// apart. A handle's file is twice its string id plus one, a plain string
   /// twice its id, anything else 0.
   int _meshId(Object? v) => switch (v) {
     {'file': final String f} => _str(f) << 1 | 1,

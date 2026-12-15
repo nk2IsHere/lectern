@@ -539,8 +539,8 @@ class FrameExtractor {
       packer.endFrame();
     }
 
-    // The frame store after the world's delta, before the property delta:
-    // nothing between them writes the game.
+    // The frame store after the world's delta and before the property
+    // delta. Nothing between them writes the game.
     final sim = simStore?..write();
     return FrameSnapshot(
       time: rt.time,

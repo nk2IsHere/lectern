@@ -1,5 +1,5 @@
-# The sim's frame store. One entity per live agent name, the lower-cased name
-# that the world keeps its records by. Entity 0 is the session.
+# The sim's frame store. Each live agent name has one entity, by the
+# lower-cased name of the world's records. Entity 0 is the session.
 # dart run prismarine_ecs:gen lib/src/ecs/sim.yaml lib/src/ecs/sim.g.dart
 name: sim
 components:

@@ -16,8 +16,8 @@ final class SimStoreCheck {
 
   final SimStoreReader store;
 
-  /// Whether the replica gets the chore states, which give the moved flag.
-  /// The build isolate's replica gets none.
+  /// True when the replica gets the chore states, which give the moved
+  /// flag. The build isolate's replica gets none.
   final bool states;
 
   /// Frames compared, frames that the sim wrote no slot for, frames whose
@@ -197,7 +197,7 @@ final class _Compare {
   }
 
   /// The keys of a property set that the replica has made. A set that no
-  /// read made is left out: the build has not read it.
+  /// read made is left out, as the build has not read it.
   String? _look(int id, PropSet? x) {
     if (x == null) return null;
     looks++;
@@ -281,7 +281,7 @@ final _u32 = Uint32List.view(_f32.buffer);
 final _f64 = Float64List(2);
 final _i64 = Int64List.view(_f64.buffer);
 
-/// Whether [a] and [b] have the same bits as float32 values.
+/// True when [a] and [b] have the same bits as float32 values.
 bool _sameF32(double a, double b) {
   _f32
     ..[0] = a
