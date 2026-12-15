@@ -54,7 +54,7 @@ The sim writes the components at the end of its tick, through the generated sett
 (`SimStore`, owned by `FrameExtractor`). It writes after the world's delta and before the property delta, where
 nothing writes the game, and only what may have changed: every anchor, the parents when the attachments or the live
 agents changed, the world of each attached agent and of each agent whose anchor or parent moved, the poses that the
-delta sent, and the keys of the agents whose property set moved in a frame that wrote one of them. A store has four
+delta sent, and the keys of the agents whose property set moved in a frame that wrote one of them. A store has six
 slots and room for twice the live names and the joints of their poses. A spawn or a pose that finds no room makes it
 again at twice the size that ran out, and its readers attach to the new store. A frame that finds every slot held
 writes nothing and the next frame writes every entity whole. `MCSM_ECS=off` turns the writes off. The build isolate

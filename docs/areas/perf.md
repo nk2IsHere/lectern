@@ -2201,8 +2201,8 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   isolate to hold the slot of the frame it builds until the build has run, since the pipelined sim publishes the next
   slot before the UI asks for the plan. The names of a pose that is not over a skeleton are not in the store.
   `LookState` holds the frame source's agent keys, not the keys that each look and the builder record. Not checked:
-  S1 episodes other than Ep102's courtyard, a scene switch in a checked real-time run, a store made again in real
-  time, Windows and the M2 Pro, and the corpus.
+  S1 episodes other than Ep102's courtyard, a scene switch in a checked real-time run, Windows and the M2 Pro, and
+  the corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.

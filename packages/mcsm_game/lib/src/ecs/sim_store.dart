@@ -40,8 +40,14 @@ final class SimStore {
   /// none.
   int lastFrame = 0;
 
-  /// Frames that found every slot held and wrote nothing.
-  int skipped = 0;
+  /// Frames written, and frames that found every slot held and wrote
+  /// nothing.
+  int written = 0, skipped = 0;
+
+  /// The counts as a log line.
+  String get census =>
+      'sim store: $written frames written, $skipped without a free slot, '
+      '$stores stores, $_capacity entities, $_joints joint records';
 
   /// Stores made so far.
   int stores = 0;
@@ -146,6 +152,7 @@ final class SimStore {
       final ok = _syncIfChanged(w, t) && _writeFrame(w, t);
       w.publish();
       if (ok) {
+        written++;
         lastFrame = _frame;
         _full = false;
         _liveChanged = false;
@@ -252,7 +259,7 @@ final class SimStore {
         'Pose.absJoints': _absJoints,
         'LookState.meshList': _meshes,
       },
-      slots: 4,
+      slots: 6,
       checked: checked,
     );
     _t = SimTables(w);

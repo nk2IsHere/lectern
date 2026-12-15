@@ -952,6 +952,7 @@ class SimHost {
   /// Ends the session's sim. The player closes its renderer and build
   /// isolate first, since both read the pose store's blocks in place.
   void close() {
+    if (extractor.simStore case final s?) _log(s.census);
     _shadow?.close();
     recorder?.close();
     game.dispose();
