@@ -73,6 +73,7 @@ export 'src/render/texture_file.dart';
 export 'src/render/texture_texels.dart';
 export 'src/render/tonemap_curve.dart';
 export 'src/shadows/gobo.dart';
+export 'src/shadows/occlusion_cells.dart';
 export 'src/shadows/occlusion_filter.dart';
 export 'src/shadows/shadow_tiles.dart';
 export 'src/shadows/shadows.dart';

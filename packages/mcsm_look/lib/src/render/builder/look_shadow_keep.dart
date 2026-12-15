@@ -70,9 +70,30 @@ final class _ShadowScratch {
 /// (the plan codec sends a role's bytes again when they change), and its
 /// occlusion pass's attachments while their targets hold.
 final class _ShadowView {
-  _ShadowView(this.rows);
+  // alloc-cold: once per view
+  _ShadowView(this.rows, String view)
+    // alloc: once per view
+    : cellTarget = 'occlusion_cells $view',
+      // alloc: once per view
+      cellRole = FrameRole('S1 OcclusionCells $view');
   final Float32List rows;
   late final Uint8List rowsBytes = rows.buffer.asUint8List();
+
+  /// The maps listed per cell of each light's plane, built each frame. The
+  /// cells' target has one row of texels per light. It is filled from the
+  /// bytes of [cellRole], which a ring of three blocks gives the plan.
+  // alloc: once per view
+  final cells = OcclusionCells(_TtShadowPlan._maxLights);
+  final String cellTarget;
+  final FrameRole cellRole;
+  // alloc: once per view
+  late final cellTexture = TargetTexture(cellTarget);
+  // alloc: once per view
+  final cellRing = BlockRing();
+  // alloc: once per view
+  final cellBytes = <Uint8List?>[];
+  // alloc: once per view
+  final cellSpecs = <TargetSpec?>[];
   final prepass = Float32List(4);
   late final Uint8List prepassBytes = prepass.buffer.asUint8List();
   List<Attachment>? colors;
@@ -152,7 +173,32 @@ extension _TtShadowKeep on LookPasses {
   /// The view's shadow blocks, made the first time.
   _ShadowView _shadowView(int rows) =>
       // alloc: once per view
-      _shadowScratch.views[_view] ??= _ShadowView(Float32List(rows));
+      _shadowScratch.views[_view] ??= _ShadowView(Float32List(rows), _view);
+
+  /// Declares [v]'s target of the cells of its first [lights] lights,
+  /// filled with this frame's cells.
+  void _cellTarget(_ShadowView v, Map<String, TargetSpec> targets, int lights) {
+    final n = math.max(lights, 1);
+    while (v.cellBytes.length <= n) {
+      // alloc: once per light count
+      v.cellBytes.add(null);
+      v.cellSpecs.add(null);
+    }
+    final words = v.cells.words;
+    // alloc: once per light count
+    final bytes = v.cellBytes[n] ??= words.buffer.asUint8List(
+      0,
+      n * OcclusionCells.cells * 8,
+    );
+    _frameBlocks[v.cellRole.block] = v.cellRing.give(bytes, _slots.frame)!;
+    // alloc: once per light count
+    targets[v.cellTarget] = v.cellSpecs[n] ??= TargetSpec(
+      OcclusionCells.cells ~/ 2,
+      n,
+      'R32G32B32A32_UINT',
+      initial: v.cellRole.block,
+    );
+  }
 
   /// A projector texture's stem (Spot Texture without `.d3dtx`) when the
   /// slice has its picture, else null.

@@ -32,6 +32,7 @@ import '../../post/depth_of_field.dart';
 import '../../post/glow.dart';
 import '../../post/post_color.dart';
 import '../../shadows/gobo.dart';
+import '../../shadows/occlusion_cells.dart';
 import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
 import '../../text/text2_params.dart';

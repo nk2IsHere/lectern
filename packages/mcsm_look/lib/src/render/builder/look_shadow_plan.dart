@@ -361,7 +361,8 @@ extension _TtShadowPlan on LookPasses {
     }
     // The shadow lights' rows: toward the light and its intensity, a
     // type-9 light's Max Distance, the edge filter (1 for the exe's and 0
-    // for the smooth one) and the number of the light's maps.
+    // for the smooth one) and the number of the light's maps. The cells
+    // below write the rows of the light's grid.
     final exeTaps = prefs.shadowEdges == RenderPrefs.shadowEdgesExe ? 1 : 0;
     for (var k = 0; k < lights.length; k++) {
       final l = lights[k];
@@ -403,6 +404,19 @@ extension _TtShadowPlan on LookPasses {
     _put4(rows, _cameraRow * 16 + 4, d.x, d.y, d.z, d.w);
     _put4(rows, _cameraRow * 16 + 8, 1 / sc.far, count.toDouble(), 0, 0);
     _put4(rows, _cameraRow * 16 + 12, u.x, u.y, u.z, -u.dot(sc.eye));
+    // Each light's maps listed per cell of its plane. Every visible point
+    // lies within far · (1 + 1 / P00 + 1 / P11) of the eye, no nearer than
+    // the far plane's corners.
+    final corner = sc.far * (1 + 1 / sc.p00.abs() + 1 / sc.p11.abs());
+    final lit = view.cells.build(
+      rows,
+      count,
+      _lightRow,
+      2 / _tile,
+      sc.eye,
+      corner > 0 ? 1.01 * corner : double.infinity,
+    );
+    _cellTarget(view, targets, lit);
     // By role (one a view), its bytes written in place: a set's occlusion
     // draw holds while the rows change.
     final info = _viewRole(_shadowInfoRoles, 'S1 ShadowInfo', view.rowsBytes);
@@ -447,8 +461,8 @@ extension _TtShadowPlan on LookPasses {
         final set = c.sets[si];
         if (set.hull) continue;
         final m = receiving.contains(set)
-            ? _occlusionDraw(set, info, atlas, gobo, prepass)
-            : _occlusionDraw(set, zeroInfo, null, null, prepass);
+            ? _occlusionDraw(set, info, atlas, gobo, prepass, view.cellTexture)
+            : _occlusionDraw(set, zeroInfo, null, null, prepass, null);
         occlusion.add(m.depth);
         surfaces.add(m.draw);
       }
@@ -595,8 +609,9 @@ extension _TtShadowPlan on LookPasses {
     return role.block;
   }
 
-  /// [set]'s occlusion draw: a receiver's reads [info], [atlas] and the
-  /// projector map [gobo]; another's (null maps) zero rows and placeholders.
+  /// [set]'s occlusion draw: a receiver's reads [info], [atlas], the
+  /// projector map [gobo] and the maps' [cells]; another's (null maps) zero
+  /// rows and placeholders.
   /// Its pixel stage reads the members of the set's MaterialParams that it
   /// needs from the material rows of the pulled pass. Last frame's draw of
   /// [set] while its inputs are the same objects, with its depth draw.
@@ -606,6 +621,7 @@ extension _TtShadowPlan on LookPasses {
     TextureRef? atlas,
     TextureRef? gobo,
     Uint8List prepass,
+    TextureRef? cells,
   ) {
     final m = _occlusionMemos[set.draw];
     if (m != null &&
@@ -613,18 +629,20 @@ extension _TtShadowPlan on LookPasses {
         identical(m.atlas, atlas) &&
         identical(m.gobo, gobo) &&
         identical(m.prepass, prepass) &&
+        identical(m.cells, cells) &&
         m.width == width &&
         m.height == height) {
       return m;
     }
     // alloc: a set whose occlusion draw changed
     final memo = _OcclusionMemo(
-      _occlusionDrawOf(set, info, atlas, gobo, prepass),
+      _occlusionDrawOf(set, info, atlas, gobo, prepass, cells),
       _occlusionDepthOf(set),
       info,
       atlas,
       gobo,
       prepass,
+      cells,
       width,
       height,
     );
@@ -639,6 +657,7 @@ extension _TtShadowPlan on LookPasses {
     TextureRef? atlas,
     TextureRef? gobo,
     Uint8List prepass,
+    TextureRef? cells,
   ) => DrawPlan(
     label: 'occlusion ${set.draw.label}',
     vertex: set.draw.vertex,
@@ -667,6 +686,7 @@ extension _TtShadowPlan on LookPasses {
             : LookPasses._black,
         'tt_gobo_map': gobo ?? LookPasses._white,
         'tt_shadow_tiles': LookPasses._black,
+        'tt_occlusion_cells': ?cells,
       },
       samplers: {
         0: set.draw.pixelResources.samplers[0]!,
@@ -875,11 +895,12 @@ final class _OcclusionMemo {
     this.atlas,
     this.gobo,
     this.prepass,
+    this.cells,
     this.width,
     this.height,
   );
   final DrawPlan draw, depth;
   final Uint8List info, prepass;
-  final TextureRef? atlas, gobo;
+  final TextureRef? atlas, gobo, cells;
   final int width, height;
 }

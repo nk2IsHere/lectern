@@ -1,4 +1,5 @@
 #version 460 core
+#extension GL_EXT_samplerless_texture_functions : require
 // vertex mesh/mesh_four_lights.vert
 // S1's shadow occlusion buffer of the main pass's surfaces (RT10
 // "Occlusion", formats/telltale/visual/shadows.md "The occlusion buffer"), as
@@ -76,6 +77,11 @@ uniform sampler s3;
 uniform texture2D tt_shadow_tiles;
 uniform sampler s4;
 #define tt_shadow_tiles_S s4
+// Each shadow light's maps listed per cell of a grid in its plane
+// (occlusion_cells.dart). Row k holds light k. Cell c is in texel c / 2, its two
+// words in xy for an even c and in zw for an odd one. Bit i is set for map i.
+uniform utexture2D tt_occlusion_cells;
+const int kCellSide = 32;
 
 // Map i (i < kMaxCasters) in row i: texels 0..2 = the sample matrix rows
 // u, v, z; texel 3 = (tile x, tile y, the atlas's columns, its rows + 16 ×
@@ -98,7 +104,8 @@ const int kMaxGobos = 8;
 // Shadow light k in row 81 + k: texel 0 = toward the light (Telltale frame)
 // and its Light Intensity; texel 1 = (1 for a type-9 light, its Light Shadow
 // Max Distance, 1 for the exe's rotated taps and 0 for the smooth filter,
-// the same for every light, the number of its maps).
+// the same for every light, the number of its maps). Texels 2 and 3 hold the
+// rows that take a point to its column and row of the light's cells.
 const int kLightRow = 81;
 const int kMaxLights = 12;
 
@@ -235,6 +242,19 @@ bool TtTileCovers(int i, vec4 p1, float viewDepth) {
   return u >= r.x && u <= r.z && v >= r.y && v <= r.w && viewDepth >= z.x;
 }
 
+// The maps of light [k] that its cell at [p1] lists, bit i for map i. A
+// point outside the light's grid is outside each of its maps.
+uvec2 TtCellMaps(int k, vec4 p1) {
+  vec2 c = vec2(dot(Info(2, kLightRow + k), p1), dot(Info(3, kLightRow + k), p1));
+  float n = float(kCellSide);
+  if (!(c.x >= 0.0 && c.y >= 0.0 && c.x < n && c.y < n)) {
+    return uvec2(0u);
+  }
+  int cell = int(c.y) * kCellSide + int(c.x);
+  uvec4 t = texelFetch(tt_occlusion_cells, ivec2(cell / 2, k), 0);
+  return (cell & 1) == 0 ? t.xy : t.zw;
+}
+
 // Bit [bit] of [mask] (both whole numbers in floats). The half keeps the
 // quotient off an integer: Metal's exp2 is not exact (exp2(1) a hair over 2
 // made bit 1 of 2 read 0).
@@ -290,13 +310,49 @@ void main() {
     vec4 rnd = texture(sampler2D(random_lookup, random_lookup_S), gl_FragCoord.xy * material_params.shadow_screen.xy) *
                    2.0 - 1.0;
     float occ = 0.0;
-    // Without screen tiles a map's apply pass reaches every receiver of its
-    // light within the light's reach. The pass then runs where one light
-    // that the material receives has a map. A map whose taps all leave its
-    // tile adds 0 (TtCasterOcc) and is left before its other reads, as most
-    // pixels are outside most maps.
     bool tiles = cam.z > 0.0;
-    if (!tiles) {
+    if (tiles) {
+      for (int i = 0; i < kMaxCasters; i++) {
+        if (float(i) >= casters) {
+          break;
+        }
+        vec4 tile = Info(3, i);
+        float light = mod(floor(tile.w / 16.0), 16.0);
+        // The apply passes of the lights the material receives (the
+        // per-light stencil bit).
+        if (!TtBit(lights, light)) {
+          continue;
+        }
+        int row = kLightRow + int(light);
+        vec4 l0 = Info(0, row);
+        vec4 l1 = Info(1, row);
+        // A type-9 light's passes reach only pixels nearer than its Max
+        // Distance (the stencil quad at that depth); each of its cascades
+        // covers every such pixel (the depth bounds it sets go to the map
+        // pass, not the apply: apitrace, Wine oracle).
+        if (l1.x > 0.5 && viewDepth > l1.y) {
+          continue;
+        }
+        // Only where one of the map's tile quads lies (a pixel no quad of
+        // the light reaches keeps the buffer's clear values, as a
+        // non-receiver).
+        if (!TtTileCovers(i, p1, viewDepth)) {
+          continue;
+        }
+        // The light's pass writes this pixel's rgb (ONE/ZERO).
+        shadowPass = true;
+        // The apply pass's N·L: the G-buffer's interpolated vertex normal.
+        float ndl = clamp(dot(nt, l0.xyz) + material_params.shadow.w, 0.0, 1.0);
+        occ = max(occ, TtCasterOcc(i, p1, ndl, l0.w, rnd,
+                                   vec4(tile.xyz, mod(tile.w, 16.0)),
+                                   !smoothEdges));
+      }
+    } else {
+      // Without screen tiles a map's apply pass reaches every receiver of
+      // its light within the light's reach. The pass then runs where one
+      // light that the material receives has a map. Of the light's maps the
+      // pixel walks those that its cell lists, as the others add 0
+      // (TtCasterOcc).
       for (int k = 0; k < kMaxLights; k++) {
         vec4 l1 = Info(1, kLightRow + k);
         if (l1.w < 0.5 || !TtBit(lights, float(k))) {
@@ -306,51 +362,24 @@ void main() {
           continue;
         }
         shadowPass = true;
-        break;
-      }
-    }
-    float reach = 2.0 / material_params.shadow_screen.z;
-    for (int i = 0; i < kMaxCasters; i++) {
-      if (float(i) >= casters) {
-        break;
-      }
-      if (!tiles) {
-        float sx = dot(Info(0, i), p1);
-        float sy = dot(Info(1, i), p1);
-        if (sx < -reach || sx > 1.0 + reach || sy < -reach ||
-            sy > 1.0 + reach) {
-          continue;
+        vec4 l0 = Info(0, kLightRow + k);
+        float ndl = clamp(dot(nt, l0.xyz) + material_params.shadow.w, 0.0, 1.0);
+        uvec2 maps = TtCellMaps(k, p1);
+        while (maps.x != 0u || maps.y != 0u) {
+          int i;
+          if (maps.x != 0u) {
+            i = findLSB(maps.x);
+            maps.x &= maps.x - 1u;
+          } else {
+            i = 32 + findLSB(maps.y);
+            maps.y &= maps.y - 1u;
+          }
+          vec4 tile = Info(3, i);
+          occ = max(occ, TtCasterOcc(i, p1, ndl, l0.w, rnd,
+                                     vec4(tile.xyz, mod(tile.w, 16.0)),
+                                     !smoothEdges));
         }
       }
-      vec4 tile = Info(3, i);
-      float light = mod(floor(tile.w / 16.0), 16.0);
-      // The apply passes of the lights the material receives (the per-light
-      // stencil bit).
-      if (!TtBit(lights, light)) {
-        continue;
-      }
-      int row = kLightRow + int(light);
-      vec4 l0 = Info(0, row);
-      vec4 l1 = Info(1, row);
-      // A type-9 light's passes reach only pixels nearer than its Max
-      // Distance (the stencil quad at that depth); each of its cascades
-      // covers every such pixel (the depth bounds it sets go to the map
-      // pass, not the apply: apitrace, Wine oracle).
-      if (l1.x > 0.5 && viewDepth > l1.y) {
-        continue;
-      }
-      // Only where one of the map's tile quads lies (a pixel no quad of the
-      // light reaches keeps the buffer's clear values, as a non-receiver).
-      if (!TtTileCovers(i, p1, viewDepth)) {
-        continue;
-      }
-      // The light's pass writes this pixel's rgb (ONE/ZERO).
-      shadowPass = true;
-      // The apply pass's N·L: the G-buffer's interpolated vertex normal.
-      float ndl = clamp(dot(nt, l0.xyz) + material_params.shadow.w, 0.0, 1.0);
-      occ = max(occ, TtCasterOcc(i, p1, ndl, l0.w, rnd,
-                                 vec4(tile.xyz, mod(tile.w, 16.0)),
-                                 !smoothEdges));
     }
     if (shadowPass) {
       frag_color = vec4(smoothEdges ? TtSmoothNormal(n) : TtPackedDepthNormal(depth, n), Q8(occ));
