@@ -25,8 +25,8 @@ the work by share of each thread's samples, inclusive:
 | UI | `FrameRunner.run` | 37.0 % |
 | UI | the pulled prepare (`_pulledPrepare`), each pass's rows copied into GPU buffers | 15.6 % |
 | UI | of it the add of each draw (`_pulledAdd`) | 10.3 % |
-| Build | the local lights' shadow maps (`addLocalShadows`) | 20.5 % |
-| Build | the cinematic shadows (`addCinShadows`), most of it the rigs' volumes from posed bones | 15.6 % |
+| Build | the local lights' shadow maps (`addLocalShadows`), with the cinematic shadows that it starts | 20.5 % |
+| Build | of it the cinematic shadows (`addCinShadows`), most of it the rigs' volumes from posed bones | 15.6 % |
 | Build | the gather of the frame's mesh draws (`meshDraws`, `_gather`) | 15.4 % |
 | Build | the main pass (`addMainPass`), its camera cull and sort | 14.2 % |
 | Build | the draw plans of mesh draws (`meshDrawPlan`), across the passes | 13.7 % |
@@ -64,23 +64,46 @@ app's and the library forms cooked into the slices, read the instance row of a c
 
 ### Members that hold
 
-A pass whose draws change in every frame is walked in every frame. S2's main pass culls and sorts its opaque draws on the
-CPU. The camera of a free walk moves its visible set in nearly every frame. The G-buffer gives its unskinned opaque
-batches as rows, unculled and in collection order, culled on the GPU. The main pass takes the same rows. Its skinned
-opaque draws and its blended draws stay culled and sorted draws after the rows. The pass's members then change only
-when an agent's draws change. The builder's camera cull and sort of the main pass then cover only the skinned and the
-blended draws. The main pass tests depth for equality against the G-buffer's. Its buckets draw in the order of their
-first draws, which the rows' collection order changes. The step proves the pictures with captures.
+A pass whose draws change in every frame is walked in every frame. S2's main pass culled and sorted its opaque draws on
+the CPU. The camera of a free walk moves its visible set in nearly every frame. The G-buffer gives its unskinned opaque
+batches as rows, unculled and in collection order, culled on the GPU. The main pass gives the same batches as rows of
+its own draws, unculled and culled on the GPU. Its skinned opaque draws, the draws of agents that turn culling off and
+its blended draws stay culled and sorted draws after the rows. The pass's members then change only when an agent's draws
+change. The builder's camera cull and sort of the main pass cover only those draws.
+
+The main pass tests depth for equality against the G-buffer's. Of two coincident surfaces the one drawn last wins. Its
+buckets draw in the order of their first draws. The rows keep the pass's opaque order, the kind, Render Layer, program
+and material of `sortMain` over all rows. They are sorted again only when the rows change. Two buckets of coincident
+surfaces then draw in the order of their programs, as the sea temple's door needs it: the slot's glowOn mesh draws over
+the coincident glowOff. A skinned draw of a bucket key that no row has draws after the rows. The step proves the
+pictures with captures.
+
+`agentRows` registers the roles of an agent's rows once per set of roles. A row that binds a role per material, an
+animated material's blocks or a standard or library block by role, registers its own, as the main pass's draws bind
+them.
 
 ### Casters kept per light
 
 A local light's shadow pass draws its casters into each face of its map, each face with a camera of its own. The
-builder tests each caster against each face in every frame (`meshDrawInShadowFaceAt`). A face's caster list depends on
-the light's place and range, the face's camera and the casters' places, meshes and visibility. The builder keeps each
-face's list with the versions that it was made under, the light's place version and the casters' keys, place and pose
-versions of the change-driven build. It makes the list again only when one of them moved. The passes are unculled
-pulled passes already. A later form gives the cull of such a pass a camera per bucket. The GPU then tests each caster
-against its face and the builder lists the light's casters once by its sphere.
+builder tested each caster against each face in every frame (`meshDrawInShadowFaceAt`). A face's caster list depends on
+the light's place and range, the face's camera and the casters' places, meshes and visibility. The builder keeps them
+in `local_shadow_casters.dart`:
+
+- The frame's env casters keep the sphere, placement, box, light groups and culling of each caster. Only a caster whose
+  placement or values changed is placed again. The frame lists the places of those that changed.
+- Each light keeps the casters that reach it by place in the frame's list. While the light and the frame's list hold,
+  only the casters that changed are tested again. The light's list is made again only when one of them came or went. The
+  light keeps the places in its list of the casters that moved.
+- Each face keeps its draws with the kept draw of each. While its light's list holds, the face tests only the moved
+  casters (`shadowFaceTouched`). A face that none of them was in or is in now draws last frame's draws again with their
+  roles, each checked against its agent's frame, skinning and texture swaps (`shadowFaceAgain`). Otherwise the face
+  tests its casters as before.
+- Each view's camera block is made once per light and cell.
+
+A face that a moving caster is in, such as a torch's face at Fred Town with people walking by, still tests its
+casters and plans its draws in every frame. The passes are unculled pulled passes already. A later form gives the
+cull of such a pass a camera per bucket. The GPU then tests each caster against its face and the builder lists the
+light's casters once by its sphere.
 
 ### Rig volumes
 
@@ -138,7 +161,8 @@ an S1 window, the courtyard (route `ep102-court`) or Ep106's mansion (route `ep1
 
 1. **The runner's tables.** prismarine's step 1 and the culls that read members. The largest single measured cost, the
    UI thread's prepare.
-2. **Casters kept per light.** The local lights' shadow maps, the largest part of the build.
+2. **Casters kept per light.** The local lights' shadow maps, 5 % of the build in Beacon Town and about a fifth of it
+   at Fred Town.
 3. **Members that hold.** The main pass's unskinned opaque draws as rows.
 4. **One table for a frame.** prismarine's step 2.
 5. **The scene table in the plan.** prismarine's step 3 with the gather's instances by agent and the frame source's
@@ -167,3 +191,20 @@ courtyard with their events and audio and D1 are main's byte for byte.
 What remains of the record at Beacon Town is the passes' draws and their kept records, the engine and the stencil
 copy's walk of each pulled pass's draws. The build isolate's 4 to 9 ms at the median/90th percentile is untouched by
 step 1 and is the target of steps 2, 3 and 5.
+
+Steps 2 and 3 in release-player rounds of step 1, step 2 and step 3 back to back on the M2 Pro at 1920 × 1080 with the
+pacer off, at loads of 4 to 14 (`perf.md` "The local lights' casters and the main pass's rows"). Step 2 takes 0.09 to
+0.16 ms off the 90th percentile of the local shadows' group, which holds the cinematic shadows. Its median stays within
+the rounds' drift. In Beacon Town two lights cast, while at Fred Town most lights have moving casters in every frame.
+Step 3 takes the main pass's 90th percentile in Beacon Town from 1.6 to 1.0 ms and the build's 99th percentile from 12.4
+to 11.1 ms. The build stays at 3.8/8.4/11.1 ms in Beacon Town and 4.7/6.0/11.2 ms at Fred Town. The plans of four
+windows are step 1's with step 2. The captures of four windows and D1 are step 2's with step 3.
+
+The main pass's rows cover every unskinned opaque batch of the scene. Their upkeep in each frame follows the scene and
+not the view. At Fred Town, with about 217 opaque draws on screen, a headless replay builds 0.4 ms slower at the median
+with step 3 than with step 2, which step 2b's faces win back. The release rounds there show neither.
+
+The build's remaining work is the gather of the frame's draws, the main pass's rows of the agents off screen, the
+cinematic shadows' rig volumes and member draws, the key light's cascades, the UI views' clustering in the post passes,
+the particles' buckets and the faces with a moving caster, each of whose casters is tested and planned in every frame.
+Steps 5 and 6 and the GPU's cull per face are their cuts.

@@ -1167,6 +1167,69 @@ and is left out. The captures of Beacon Town at eight times with the sim in its 
 courtyard at four inline and in the isolate with their events and audio are main's byte for byte on the M2 Pro, as is
 D1. The check mode of kept draws compared 1.93 million records over the free walk and found none that differs.
 
+### The local lights' casters and the main pass's rows
+
+Steps 2 and 3 of the [scene instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) cut the
+build isolate's work per frame. A local light keeps its casters and each face's draws while its casters hold. The main
+pass gives its unskinned opaque batches as rows in its opaque order. A headless CPU profile of the build (`route_plan`
+under the VM service, `$MCSM_DATA/evidence/instancetables2/prof`) puts the local lights' passes, caster lists and atlas
+cells at about 5 % of the build in Beacon Town (443–455 s), where two lights cast. They are about a fifth of the build
+at Fred Town (1,604–1,614 s), where about ten lights draw 1,660 casters a frame. The cinematic shadows that
+`addLocalShadows` starts are another 15 % in Beacon Town, most of it the rigs' volumes. The main pass was 19 % of the
+build in Beacon Town, most of it the kept draws' roles given again and the sort of its opaque draws.
+
+Release-player rounds on the M2 Pro at 1920 × 1080 with the pacer off, base (step 1), step 2 and step 3 back to back
+(`$MCSM_DATA/evidence/instancetables2/runs`), give the build ms (`render.buildCpu`) and the groups of the steps at the
+median/90th/99th percentile:
+
+| Window, round, loads | Build: base, step 2, step 3 | Local shadows | Main pass |
+|---|---|---|---|
+| Beacon Town (`ep201-owner`, 435–490 s), round 1, 8–35 | 4.31/9.59/13.42, 5.75/9.68/14.84, 3.84/8.18/11.62 | 0.96/2.18, 1.19/2.09, 0.87/1.90 | 0.50/1.80, 0.72/1.97, 0.34/1.05 |
+| Beacon Town, round 2, 6–14 | 3.78/8.66/12.21, 3.80/8.76/12.35, 3.77/8.37/11.11 | 0.86/2.02, 0.82/1.88, 0.82/1.86 | 0.41/1.59, 0.44/1.64, 0.37/1.01 |
+| Fred Town (1,602–1,620 s), round 1, 4–7 | 4.43/6.28/10.90, 5.04/6.35/8.87, 4.91/6.17/10.22 | 1.80/2.97, 2.12/2.81, 2.02/2.71 | 0.96/1.36, 1.03/1.31, 0.99/1.30 |
+| Fred Town, round 2, 6–10 | 5.00/6.57/11.16, 5.07/6.43/11.02, 4.69/6.03/11.15 | 2.09/2.90, 2.03/2.77, 1.86/2.62 | 1.01/1.35, 1.05/1.32, 0.93/1.21 |
+| Ep102's courtyard (`ep102-court`, 2–21 s), 5–7 | 2.94/5.52/7.14, 2.96/5.53/6.86, 3.02/5.60/6.93 | | |
+
+The second commit of step 2, faces that test only the moved casters, against step 3 in the same way:
+
+| Window, round, loads | Build: step 3, step 2b | Local shadows | Main pass |
+|---|---|---|---|
+| Fred Town, round 3, 8–55 | 5.10/6.80/8.93, 5.01/6.33/10.28 | 2.13/3.00, 2.07/2.79 | 1.00/1.33, 1.00/1.27 |
+| Fred Town, round 4, 6–14 | 4.78/6.24/9.67, 5.17/6.36/11.61 | 1.91/2.68, 2.12/2.77 | 0.96/1.26, 0.99/1.26 |
+| Beacon Town, round 3, 5–9 | 4.18/6.61/11.92, 3.78/7.95/11.35 | 0.92/1.46, 0.83/1.78 | 0.39/1.05, 0.36/1.02 |
+
+The local shadows group holds the cinematic shadows too. The runs of a round drift with the machine: in Beacon Town's
+first round and Fred Town's first, the gather that neither step changes took 23 to 28 % longer in the later runs. Step 2
+takes 0.09 to 0.16 ms off the local shadows' 90th percentile and leaves their median within the rounds' drift. At Fred
+Town every light had a moving caster in every frame. With step 2 alone no face was drawn again there. With step 2b a
+face draws its last frame's draws again when no moved caster was or is in it, but most of Fred Town's faces have one and
+still test their casters and plan their draws in every frame (`$MCSM_DATA/evidence/instancetables2/prof/fred-s4`). The
+rounds of step 2b stay within the drift of their runs. Step 3 takes the main pass's 90th percentile in Beacon Town from
+1.6 to 1.0 ms and the build's 99th percentile from 12.4 to 11.1 ms in the second round. At Fred Town the main pass is
+mostly the particles' buckets. S1's courtyard is unchanged, as neither step touches its builder. The record stays within
+the rounds' noise: in Beacon Town's second round 2.28/4.67/7.59, 2.37/4.68/7.66 and 2.44/4.82/7.98 ms, at Fred Town's
+2.65/3.83/7.90, 2.77/3.90/8.25 and 2.67/3.60/6.67. The main pass's rows are unculled on the CPU: the runner's draws a
+frame at the median went from 1,630 to 2,205 in Beacon Town and from 2,475 to 2,639 at Fred Town. The runner's rows
+bound by role went from 18 to 28 a frame at Fred Town (14.5 to 22 KB copied). The GPU's own time holds, with 8 to 11 %
+of Beacon Town's frames over 16 ms in every run.
+
+Headless builds of every frame (`route_plan --slow=0`, JIT, one at a time under the measure lock,
+`$MCSM_DATA/evidence/instancetables2/hl-1.txt` and `hl.txt`) give the build ms at the median/90th/99th percentile. In
+Beacon Town (440–470 s) step 1, step 2 and step 3 take 2.9/3.6/4.9, 2.9/3.7/5.2 and 2.7/3.3/5.0. At Fred Town
+(1,602–1,620 s) they take 4.7/5.7/6.8, 4.5/5.4/6.5 and 4.9/6.2/7.7. In a second series step 2, step 3 and step 2b take
+4.5/5.5/6.5, 4.9/6.1/7.4 and 4.5/5.4/7.7. About 217 of Fred Town's opaque draws are on screen. The main pass's rows
+cover every unskinned opaque batch of the scene. Their upkeep in each frame, each agent's check and its roles given
+again, follows the scene and not the view. The main pass took 1 ms or more in 170 of 961 frames with step 3 and in 98
+with step 2. The release rounds at Fred Town do not show it.
+
+The plans of the free walk (30 times from 441 s), Fred Town (30 from 1,603 s), the cliffs and the office (20 each) are
+step 1's with step 2 and step 3's with step 2b by `route_plan --digests --codec --native --rows`. Step 3 changes the
+main pass's plan: its captures of Beacon Town at eight times, Fred Town at five and the cliffs and the office at four,
+with the sim in its isolate and their events and audio, are step 2's byte for byte on the M2 Pro, as is D1. The check
+mode of kept draws compared 2.23 million records over the free walk with step 3 and found none that differs. The build
+isolate's KB a frame (`alloc_check`) went from 133.0 to 132.6, 132.5 and 132.4 in Beacon Town and from 324.0 to 316.6,
+318.8 and 318.9 at Fred Town with steps 2, 3 and 2b.
+
 ### The originals on the RTX under Wine
 
 GameApp.exe and Minecraft2.exe ran free in the Wine oracle on the workstation's RTX 4060 Ti under Linux at
@@ -1961,6 +2024,11 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   each frame. GameApp.exe's mixes of hidden and off-screen agents' skeletons are not traced, and Sky City has 10 hidden
   characters among its 58 posed skeletons. Not checked: a real-time pair on the player, the RTX, D1's frames, events
   and audio (8 GB of disk free), the corpus and the snapshot bytes before and after.
+  under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage.
+- The local lights' kept casters and the main pass's rows (steps 2 and 3 of the [scene instance
+  tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md)) are measured on the M2 Pro only. Not
+  checked: the RTX 4060 Ti under Linux and Windows, the Vulkan validation layer, the corpus and windows other than
+  Beacon Town, Fred Town, the cliffs and the office. Steps 4 to 7 are not built.
 - The sim's allocation cuts of `fix-simalloc` are measured headless only. Not checked: a release player pair with
   `--verbose_gc`, the corpus, episodes other than Ep102, Ep201 and Ep204 and D1's frames (its fingerprint and plan
   digests were). Main and the branch both fail `route_bench --mirror` on the Witherstorm route at 678.7 s

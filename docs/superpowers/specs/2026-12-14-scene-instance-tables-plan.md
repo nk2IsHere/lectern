@@ -13,13 +13,20 @@ alone with a timing pair against main.
    `count.render.pulled.*` and `render.pulledPrepare`. Proof: D1, captures of Beacon Town with the sim in its isolate,
    of Fred Town and of the courtyard against main, the allocation lint, the packages' tests and `flutter analyze` of
    the player.
+2. **Casters kept per light.** mcsm branch `fix-instancetables2`: `local_shadow_casters.dart` (the env casters' spheres
+   by placement, each light's casters from the casters that changed and the places of the moved ones),
+   `shadowFaceTouched`, `shadowFaceAgain` and the face's draws in `mesh_draw_views.dart`, the camera blocks in
+   `local_shadow_passes.dart` and the set of live agents in `shadow_cells.dart`. Its second commit, the faces that test
+   only the moved casters, goes after step 3. Proof: `route_plan --digests --codec --native --rows` of the free walk,
+   Fred Town, the cliffs and the office against step 1. The second commit's proof is the same against step 3.
+3. **Members that hold.** `addMainPass` gives its unskinned opaque draws as rows in its opaque order (`_mainRows`,
+   `_mainRowOrder` in `mesh_passes.dart`) and `agentRows` registers the roles per material of every row. Proof:
+   captures of the free walk, Fred Town, the cliffs and the office with the sim in its isolate against step 2, the
+   check mode of kept draws, D1, the allocation lint and check, the packages' tests and `flutter analyze` of the
+   player.
 
 ## Next
 
-2. **Casters kept per light.** `local_shadow_passes.dart` keeps each face's caster list with the light's place version
-   and the casters' versions. Proof: `route_plan --digests --codec` of the free walk, Fred Town and the cliffs.
-3. **Members that hold.** `addMainPass` gives its unskinned opaque draws as rows (the G-buffer's `agentRows`). Proof:
-   captures of the free walk, Fred Town, the cliffs and the office with the sim in its isolate.
 4. **One table for a frame.** prismarine's step 2.
 5. **The scene table in the plan.** prismarine's step 3, the gather's instances by agent and the frame source's changes.
 6. **Rig volumes** from the posed joint table.
