@@ -223,6 +223,19 @@ S2's look is in [s2](s2.md).
   caster loop runs once a pixel. With the depth in draw order it ran for every surface over a pixel: on the RTX at
   3840 x 2160 the pass took 8.2 ms p50 and 12.0 p90 in the Redstonia escape, 3.4 and 7.8 split. Its second output is
   the depth of field's linear depth, and the glow mask draws only the glowing sets over its depth.
+- The caster loop of a pixel leaves a map whose taps all leave its tile before it reads the map's light, reach and
+  tiles, as such a map adds 0 to the occlusion. The occlusion buffer's write at a receiver then comes from a loop over
+  the lights that it receives, with each light's number of maps in the light's row of `TtShadowInfo`. The smooth
+  filter reads the 3 × 3 texels of a map that lie inside its tile as four gathers of 2 × 2 texels. On the M2 Pro at
+  3024 × 1890 the escape's occlusion pass went from 9.1 to 5.3 ms p50 with the early exit.
+- The main pass draws over the occlusion pass's depth (`look_prepass_main.dart`). Its opaque sets draw a twin that
+  tests equal and writes no depth, which shades one surface a pixel. The outline hulls, the blended sets and the
+  particles keep their own states over that depth. The glow mask draws before the main pass, as the main pass then
+  writes that depth where hulls and blended sets draw. A frame whose main draws are not the occlusion pass's sets and
+  hulls in their order, or whose set draws with another depth or blend state, keeps the main pass's own depth. On the
+  M2 Pro at 3024 × 1890 the escape's main pass went from 6.4 to 5.0 ms p50.
+- The full-screen passes after the main pass clear the target that their draw writes whole. The M2 Pro showed no
+  change in their times.
 - Shadows: every type-3 and type-9 light, up to 12, draws per-caster 1024² orthographic maps into a shared atlas.
   Receivers read a screen-space occlusion buffer filtered by S1's FX_OcclusionFilter and casters write a slope bias.
   Agents out of the view draw nothing but still cast.

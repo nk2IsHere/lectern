@@ -1414,6 +1414,57 @@ Ep104's forest cave (413–425 s) and chasm (270–280 s) headless the same way 
 vertex layout, and the chasm's encode from 3.1 and 2.9 ms to 1.5 with the steady checks renewed through kept
 dispatches.
 
+### S1's GPU passes
+
+S1's frame is held by the GPU on the M2 Pro. Each pass's GPU time comes from a Metal System Trace attached to a
+real-time run, with its encoders labelled from the runner's pass log (2026-12-15,
+`$MCSM_DATA/evidence/macgpu/scripts`). `trace.sh` runs the player with `PRISMARINE_RENDER_PASS_LOG` and attaches
+`xctrace` for 5 s. `modal.py` labels the encoders of the most common frame, with a pulled pass's culling dispatch in
+the compute encoder before it. `table.py` puts runs side by side. The Witherstorm escape (route `origperf-wither`,
+765–775 s) at 3024 × 1890, the 3D view of the 14-inch display's full screen below its notch, `--pace=display`, frame
+GPU time as the union of its encoders, p50 and p90 in ms:
+
+| Pass | main | equal main | and the occlusion's early exit |
+|---|---|---|---|
+| Frame | 21.8 / 25.9 | 20.2 / 24.4 | 17.2 / 19.5 |
+| occlusion | 10.4 / 12.9 | 9.1 / 13.0 | 5.3 / 7.3 |
+| main | 6.4 / 7.9 | 5.0 / 6.3 | 5.1 / 5.9 |
+| shadow_maps | 1.45 / 1.74 | 1.50 / 1.87 | 1.56 / 1.99 |
+| occlusion_filter_h and _v | 1.70 / 2.28 | 1.75 / 2.38 | 1.78 / 2.42 |
+| post (resolve, glow, depth of field, post colour, SMAA), p50 | 4.1 | 4.0 | 4.0 |
+
+The occlusion pass without its caster loop (the map count at 0) took 1.5 ms and its depth draws alone 0.83 ms: the
+loop over the maps was 8.7 ms of the 10.2. The post passes cost 0.2 to 0.4 ms each at this size, 13 of them over the
+full view. Clearing their targets in place of loading them changed none of them. Ep102's courtyard (route
+`ep102-court`, 15–20 s) on main: 15.4 ms (p90 17.2), the occlusion pass 6.9, the main pass 4.1, the shadow maps 0.9,
+the filters 1.5, the post passes 3.2.
+
+On the RTX 4060 Ti (Vulkan, a headless GNOME Shell at 3840 × 2160, the window full screen, `--pace=display`, loads 1.3
+to 2.3, two rounds, `MCSM_GPU_PARTS` with S1's passes, `$MCSM_DATA/evidence/macgpu/rtx/`) the frame's GPU time in ms,
+p50 / p90 / p99:
+
+| Window | main | equal main and early exit | and the gathers |
+|---|---|---|---|
+| Witherstorm escape, 750–805 s | 9.73 / 12.85 / 19.95, 9.28 / 12.65 / 18.01 | 6.83 / 10.65 / 21.02 | 6.58 / 9.68 / 13.29, 6.54 / 9.57 / 13.63 |
+| Courtyard, 2–21 s | 6.35 / 8.29 / 10.07, 6.13 / 7.92 / 8.93 | 5.01 / 5.89 / 6.38 | 4.97 / 6.04 / 6.12, 4.96 / 6.03 / 6.14 |
+
+In the escape the occlusion pass with its filters went from 3.2–3.8 ms p50 (7.8 p90) to 2.3 (4.9–6.3) and the main
+pass with the glow mask and the resolve from 2.5–2.6 (4.8–5.8) to 1.2 (2.9–3.7). The escape's shots from 760 s draw
+1,500 to 3,000 draws and up to 56 caster maps (an atlas of 8 × 7 tiles); their frames take 6.5 to 7.7 ms at the
+median, the occlusion pass 2 to 3 of it. Its slowest frames are one part of 6 to 27 ms, the start, the shadow maps,
+SMAA's edges or the depth of field's prepare, beside parts of their usual size: no pass's work explains them.
+
+`MCSM_GPU_PARTS` times a part from the completion of one command buffer to the next as the UI isolate sees them. On
+Metal the completions reach the isolate late and in bunches: most parts read 0 and one part a frame takes the frame's
+time, so the parts do not rank the passes there. On Vulkan a part's time moves into the parts after it at times (the
+base's main pass read 0.12 ms and the glow mask after it 2.2 ms): a group of neighbouring parts is the reliable figure
+(`$MCSM_DATA/evidence/macgpu/rtx/scripts/mg-groups.py`). Nsight Systems' Vulkan trace hung the player at its start.
+
+The branch's captures on the RTX are byte-identical with main's: D1's 24 times of the treehouse (from game7's
+`ep101_male`), five of the courtyard and five of the escape at 1920 × 1080 (`mg-caps.sh`, `mg-capcmp.sh`). On the Mac
+D1 and the captures of the courtyard and the escape were byte-identical with the equal main pass and the cleared
+targets.
+
 ### The sim's chore engine
 
 The headless sim before and after the chore engine's kept lookups, sampler pools and layer clears (`route_bench`
@@ -2132,6 +2183,14 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- S1's GPU passes ("S1's GPU passes" above): the escape's frames on the RTX at 3840 × 2160 stay over 7.5 ms at p90
+  (9.6) and p99 (13.3). On the M2 Pro at 3024 × 1890 they take 17.2 ms at p50. Left in order: a list of maps per screen tile
+  for the occlusion pass's caster loop, which runs over up to 56 maps at every pixel of the escape; one pass for the
+  resolve, the glow's composite, the depth of field's composite and FX_PostColor, of the 13 full-view post passes; the
+  occlusion filters (0.9 ms on the M2 Pro, 0.5 on the RTX); a GPU time per pass from the engine (timestamp queries),
+  as `MCSM_GPU_PARTS` cannot rank passes on Metal and the slowest frames on the RTX are single parts of 6 to 27 ms.
+  Not checked: D1 against its reference and the Mac's captures after the early exit and the gathers, the gathers on
+  Metal, S2's windows and 1080p on the Mac, the Vulkan validation layer, Windows and the corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.
