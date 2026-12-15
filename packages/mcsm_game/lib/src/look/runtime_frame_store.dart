@@ -1,7 +1,8 @@
 part of 'runtime_frame_source.dart';
 
-/// What a frame source over a replica that reads the sim's store reads of
-/// it directly: the worlds of attached agents and the keys of [_Keyed].
+/// The reads of a frame source over a replica that reads the sim's store,
+/// which take the worlds of attached agents and the keys of [_Keyed] from
+/// the bound slot.
 extension _StoreReads on RuntimeFrameSource {
   /// [l]'s entity, live in the bound slot of [s], or -1.
   int _entityOf(_LiveAgent l, SimStoreReader s) {
@@ -35,9 +36,9 @@ extension _StoreReads on RuntimeFrameSource {
   }
 
   /// Fills [memo] with [l]'s keys from its entity's `Visibility` and
-  /// `LookState` of the bound slot, when they changed since the slot that
-  /// it last read them from. Returns false when the name has no live entity
-  /// there, and [memo] then reads the replica's keys.
+  /// `LookState` of the bound slot, when their versions moved past the slot
+  /// of its last read. Returns false when the name has no live entity there,
+  /// and [memo] then reads the replica's keys.
   bool _storeKeys(_LiveAgent l, SliceAgent a, _Keyed memo) {
     final s = _store!;
     final id = _entityOf(l, s);
@@ -91,8 +92,9 @@ extension _StoreReads on RuntimeFrameSource {
     return true;
   }
 
-  /// The mesh stem of a mesh key's value [m] in the store's form: a handle's
-  /// file, or a plain string that has the form of a file. Null for none.
+  /// The mesh stem of a mesh key's value [m] in the store's form, which is a
+  /// handle's file or a plain string that has the form of a file. Null for
+  /// none.
   String? _meshStem(int m, SimStoreReader s) {
     if (m == 0) return null;
     final c = _stemCache, stems = c.stems;

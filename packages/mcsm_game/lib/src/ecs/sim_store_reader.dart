@@ -26,8 +26,8 @@ final class SimStoreReader {
   /// An entity found by name holds while it is the same.
   int serial = 0;
 
-  /// Frames bound, and frames whose slot was not there to bind: the sim
-  /// wrote none or it had not arrived.
+  /// Frames bound, and frames without a slot to bind. The sim wrote none
+  /// for such a frame or its slot had not arrived.
   int bound = 0, missed = 0;
 
   /// Whether the slot bound last was copied from the slot bound before it.
@@ -104,9 +104,9 @@ final class SimStoreReader {
     return true;
   }
 
-  /// Binds the slot of store frame [frame]. Returns false when there is no
-  /// such slot: the frame is 0, as the sim wrote none, or its slot has not
-  /// arrived. The slot bound before then stays bound.
+  /// Binds the slot of store frame [frame]. Returns false when [frame] is 0,
+  /// as the sim wrote no slot then, or when its slot has not arrived. The
+  /// slot bound before then stays bound.
   bool bind(int frame) {
     final r = _reader;
     if (r == null || frame == 0) {

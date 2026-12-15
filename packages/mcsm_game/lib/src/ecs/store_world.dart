@@ -33,9 +33,9 @@ final class StoreWorld {
   final _poses = <StorePose?>[];
   int _posesOf = -1;
 
-  /// Applies the store's part of a snapshot: its table changes, then the
-  /// slot of its frame. Returns false when the snapshot has no slot, and
-  /// the slot bound before stays bound.
+  /// Applies the table changes of a snapshot, then binds the slot of its
+  /// frame. Returns false when the snapshot has no slot, and the slot bound
+  /// before stays bound.
   bool bind(StoreTables? tables, int frame) {
     store.apply(tables);
     final r = store.reader;
@@ -90,8 +90,9 @@ final class StoreWorld {
     }
   }
 
-  /// The world pose of [agent] in the bound slot: a [StorePose] over a
-  /// skeleton, the snapshot's map of a pose that is not over one, or null.
+  /// The world pose of [agent] in the bound slot. It is a [StorePose] over a
+  /// skeleton or the snapshot's map of a pose that is not over one, and null
+  /// without a pose.
   Map<String, JointValue>? poseOf(String agent) {
     final id = store.liveIdOf(agent);
     if (id < 0) return null;
@@ -135,9 +136,9 @@ final class StoreWorld {
   }
 }
 
-/// The anchors of a replica world from the sim's store: each live name's
-/// `Anchor` in the bound slot, read in place or into a value kept per
-/// entity. A replica sets no anchors.
+/// The anchors of a replica world from the sim's store. The anchor of a live
+/// name is its entity's `Anchor` in the bound slot, read in place or into a
+/// value kept per entity. A replica sets no anchors.
 final class StoreNodes implements AgentNodesInPlace {
   StoreNodes(this.store);
 
@@ -186,9 +187,9 @@ Never _readOnly(String agent) => throw StateError(
   'Only the sim moves agents.',
 );
 
-/// One entity's world pose in the bound slot of the sim's store: per joint
-/// in its skeleton's order the rotation x, y, z, w and the translation x, y,
-/// z, read where they are asked for. Read-only. Each read of a joint as a
+/// One entity's world pose in the bound slot of the sim's store, read where
+/// it is asked for. Each joint in its skeleton's order holds the rotation x,
+/// y, z, w and the translation x, y, z. Read-only. Each read of a joint as a
 /// value makes a new [JointValue].
 final class StorePose extends MapBase<String, JointValue>
     implements PoseReader {

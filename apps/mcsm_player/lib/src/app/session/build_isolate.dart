@@ -522,8 +522,9 @@ String _missedLine(FrameSnapshot f, SimStoreReader s) =>
 /// the sim's frame store unless `MCSM_ECS=off`.
 final _storeMode = Platform.environment['MCSM_ECS'] != 'off';
 
-/// [f]'s world delta as the build isolate's replica reads it: with the
-/// store, the attachments and the poses that are not over a skeleton.
+/// [f]'s world delta as the build isolate's replica reads it. With the
+/// store it holds the attachments and the poses that are not over a
+/// skeleton.
 WorldDelta _slimWorld(WorldDelta w) {
   if (!_storeMode) return w;
   if (w.locations.isEmpty && w.removedLocations.isEmpty && w.poses.isEmpty) {
