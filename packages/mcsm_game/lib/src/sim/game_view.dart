@@ -1,8 +1,9 @@
 // The player side of the boundary (perf plan C2): a replica of what the
-// player reads of the game, kept current by each FrameSnapshot. Its runtime
-// is a replica Runtime over the player's own SliceIndex: properties, agent
-// states, placement and the event log; the rest (scenes, cameras, texts,
-// cursor, overlay) is the snapshot's.
+// player reads of the game, kept current by each FrameSnapshot and the sim's
+// frame store. Its runtime is a replica Runtime over the player's own
+// SliceIndex: properties, placement and the event log, with the anchors, the
+// poses and the camera read from the store when the sim writes one; the rest
+// (scenes, cameras, texts, cursor, overlay) is the snapshot's.
 import 'dart:ffi';
 import 'dart:typed_data';
 
