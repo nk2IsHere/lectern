@@ -135,9 +135,76 @@ bool _rigVolume(BuildFrame f, SceneAgent a, Float64List out) {
     any = true;
   }
   if (s.bones.isEmpty) return any;
+  if (a.skinTable case final t?) {
+    final places = t.posePalette(s.palette);
+    return _poseInPlace(s, places, places == null ? null : t.rows, out, any);
+  }
   final skin = a.bones!(s.palette);
   if (skin == null) return any;
   return poseBoneSpheres(s.bones, s.spheres, skin, out, any: any);
+}
+
+/// [poseBoneSpheres] with each bone's rows read in [table] at its joint's
+/// place in [places]. A joint without a place and every joint of an agent
+/// without a pose, whose [places] is null, take the identity's rows.
+bool _poseInPlace(
+  _RigShape s,
+  Int32List? places,
+  Float32List? table,
+  Float64List out,
+  bool any,
+) {
+  final bones = s.bones, c = s.spheres;
+  for (var e = 0; e < bones.length; e++) {
+    final p = places == null ? -1 : places[bones[e]];
+    final rows = p < 0 ? _identityRows : table!;
+    final m = p < 0 ? 0 : p * 12;
+    _poseOne(
+      rows,
+      m,
+      c[e * 4],
+      c[e * 4 + 1],
+      c[e * 4 + 2],
+      c[e * 4 + 3],
+      out,
+      any,
+    );
+    any = true;
+  }
+  return any;
+}
+
+final _identityRows = Float32List(12)
+  ..[0] = 1
+  ..[5] = 1
+  ..[10] = 1;
+
+/// Unions into [out] the box ± [r] of the sphere centre [x], [y], [z] moved
+/// through the three rows at [m] of [skin]. [out] is taken as empty unless
+/// [any].
+void _poseOne(
+  Float32List skin,
+  int m,
+  double x,
+  double y,
+  double z,
+  double r,
+  Float64List out,
+  bool any,
+) {
+  for (var i = 0; i < 3; i++) {
+    final row = m + i * 4;
+    final p = _f(
+      _f(
+            _f(_f(x * skin[row]) + _f(y * skin[row + 1])) +
+                _f(z * skin[row + 2]),
+          ) +
+          skin[row + 3],
+    );
+    final lo = _f(p - r), hi = _f(p + r);
+    if (!any || lo < out[i]) out[i] = lo;
+    if (!any || hi > out[3 + i]) out[3 + i] = hi;
+  }
 }
 
 /// Unions into [out] (min x, y, z, max x, y, z; taken as empty unless
@@ -155,21 +222,16 @@ bool poseBoneSpheres(
   final c = spheres;
   for (var e = 0; e < bones.length; e++) {
     final m = bones[e] * 12;
-    final x = c[e * 4], y = c[e * 4 + 1], z = c[e * 4 + 2];
-    final r = c[e * 4 + 3];
-    for (var i = 0; i < 3; i++) {
-      final row = m + i * 4;
-      final p = _f(
-        _f(
-              _f(_f(x * skin[row]) + _f(y * skin[row + 1])) +
-                  _f(z * skin[row + 2]),
-            ) +
-            skin[row + 3],
-      );
-      final lo = _f(p - r), hi = _f(p + r);
-      if (!any || lo < out[i]) out[i] = lo;
-      if (!any || hi > out[3 + i]) out[3 + i] = hi;
-    }
+    _poseOne(
+      skin,
+      m,
+      c[e * 4],
+      c[e * 4 + 1],
+      c[e * 4 + 2],
+      c[e * 4 + 3],
+      out,
+      any,
+    );
     any = true;
   }
   return any;

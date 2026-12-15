@@ -107,6 +107,23 @@ class SceneAgent {
   /// A number that changes whenever the rows that [bones] and [joints] give
   /// may change, or −1 when the source cannot know.
   int get poseVersion => -1;
+
+  /// The rows of [bones] in place in the agent's table by joint, or null
+  /// when the source keeps no such table.
+  SkinTable? get skinTable => null;
+}
+
+/// The skinning rows of an agent's skeleton by joint, the rows that
+/// [SceneAgent.bones] copies in a palette's order.
+abstract interface class SkinTable {
+  /// Makes the rows of [palette]'s joints as posed now. Returns the place of
+  /// each joint in [rows], −1 for a joint that the skeleton lacks, or null
+  /// for an agent without a pose, whose rows are the identity's.
+  Int32List? posePalette(List<String> palette);
+
+  /// The rows by place, three rows of four floats a joint, as
+  /// [posePalette] last made them. The table is refilled at the next pose.
+  Float32List get rows;
 }
 
 /// One agent's texture instances as the game left them: the texture each

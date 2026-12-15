@@ -259,44 +259,74 @@ extension _FrameSkins on RuntimeFrameSource {
     final idx = s.indices[palette] ??= Int32List.fromList([
       for (final j in palette) poser.indexOf(j) ?? -1,
     ]);
-    final table = s.table, stamps = s.stamps;
+    final stamps = s.stamps;
     for (var k = 0; k < idx.length; k++) {
       final i = idx[k];
       if (i < 0) {
         _identityRows(out, k);
         continue;
       }
-      if (stamps[i] != s.frame) {
-        stamps[i] = s.frame;
-        if (s.restRead[i] == 0) {
-          s.restRead[i] = 1;
-          s.rests[i] = switch (runtime.world.jointLocal(
-            agent,
-            palette[k],
-            pose: const {},
-          )) {
-            final rest? => Matrix4.inverted(rest),
-            null => null,
-          };
-        }
-        final inverse = s.rests[i];
-        // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
-        // product `*` makes, without its copy and argument dispatch.
-        final m = inverse == null
-            ? (_jointScratch..setIdentity())
-            : (poser.localAt(i, prefixes: s.prefixes, into: _jointScratch)
-                ..multiply(inverse));
-        final e = m.storage;
-        for (var r = 0; r < 3; r++) {
-          for (var c = 0; c < 4; c++) {
-            table[i * 12 + r * 4 + c] = e[c * 4 + r];
-          }
-        }
-      }
+      if (stamps[i] != s.frame) _skinRow(s, poser, palette[k], i);
       _copyRows(out, k, s.tableBits, i);
     }
     return out;
   }
+
+  /// Makes the rows of posed · rest⁻¹ of joint [i], named [joint], in [s]'s
+  /// table for its frame.
+  void _skinRow(_AgentSkin s, JointPoser poser, String joint, int i) {
+    s.stamps[i] = s.frame;
+    if (s.restRead[i] == 0) {
+      s.restRead[i] = 1;
+      s.rests[i] = switch (runtime.world.jointLocal(
+        s.agent,
+        joint,
+        pose: const {},
+      )) {
+        final rest? => Matrix4.inverted(rest),
+        null => null,
+      };
+    }
+    final inverse = s.rests[i];
+    // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
+    // product `*` makes, without its copy and argument dispatch.
+    final m = inverse == null
+        ? (_jointScratch..setIdentity())
+        : (poser.localAt(i, prefixes: s.prefixes, into: _jointScratch)
+            ..multiply(inverse));
+    final e = m.storage, table = s.table;
+    for (var r = 0; r < 3; r++) {
+      for (var c = 0; c < 4; c++) {
+        table[i * 12 + r * 4 + c] = e[c * 4 + r];
+      }
+    }
+  }
+
+  /// Makes the rows of [palette]'s joints in [l]'s table for this frame, as
+  /// [_skin] makes them before its copy. Returns the places of the joints in
+  /// the table, −1 for a joint that the skeleton lacks, or null for an agent
+  /// without a pose.
+  Int32List? _posePalette(_LiveAgent l, List<String> palette) {
+    _poseVersionOf(l);
+    final s = l._poseSkin! as _AgentSkin;
+    final poser = s.poser;
+    if (poser == null) return null;
+    final skeleton = l._skeleton!;
+    if (!identical(s.skeleton, poser.skeleton) || s.skeletonName != skeleton) {
+      s.tableFor(poser, skeleton);
+    }
+    final idx = s.indices[palette] ??= _indicesOf(poser, palette);
+    final stamps = s.stamps;
+    for (var k = 0; k < idx.length; k++) {
+      final i = idx[k];
+      if (i >= 0 && stamps[i] != s.frame) _skinRow(s, poser, palette[k], i);
+    }
+    return idx;
+  }
+
+  // alloc-cold: a palette's first rows for a skeleton
+  static Int32List _indicesOf(JointPoser poser, List<String> palette) =>
+      Int32List.fromList([for (final j in palette) poser.indexOf(j) ?? -1]);
 
   /// [agent]'s joint state for the runtime's time: a new frame (the world
   /// moved) takes a fresh poser and drops the chain products. The same

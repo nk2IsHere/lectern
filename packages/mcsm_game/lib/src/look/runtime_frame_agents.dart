@@ -4,7 +4,7 @@ part of 'runtime_frame_source.dart';
 /// sets its frame values), placed when its frame is first asked for: most
 /// agents (cameras, chores, triggers) draw nothing and are never asked, and
 /// the world does not move while a frame is built.
-final class _LiveAgent extends SceneAgent {
+final class _LiveAgent extends SceneAgent implements SkinTable {
   _LiveAgent(this._source, String name, this.id)
     : super(
         name: name,
@@ -262,6 +262,16 @@ final class _LiveAgent extends SceneAgent {
 
   @override
   int get poseVersion => _source._poseVersionOf(this);
+
+  @override
+  SkinTable? get skinTable => _bones == null ? null : this;
+
+  @override
+  Int32List? posePalette(List<String> palette) =>
+      _source._posePalette(this, palette);
+
+  @override
+  Float32List get rows => (_poseSkin! as _AgentSkin).table;
 
   /// This frame's values in an agent of their own, placed when first asked
   /// for, as the source made agents before they were kept.
