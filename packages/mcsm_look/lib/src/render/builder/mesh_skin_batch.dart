@@ -191,8 +191,8 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   for (var i = 0; i < all.length; i++) {
     final s = all[i];
     final d = s.draw, a = d.agent;
-    // The rows in place in the agent's skin table, where it has one, and
-    // the pose they are of.
+    // A palette is read in place in its agent's skin table where the agent
+    // has one, with the pose version that it is of.
     if (a.skinTable case final t?) {
       final places = t.posePalette(d.mesh.bones);
       skinned.add(s);
@@ -383,7 +383,8 @@ final _identityRows = Float32List(12)
   ..[5] = 1
   ..[10] = 1;
 
-/// The places of an agent without a pose, every joint the identity's.
+/// The places of an agent without a pose. Every joint takes the
+/// identity's rows.
 final _noPose = Int32List(0);
 
 /// [_finishBatched]'s scratch, kept from frame to frame.

@@ -311,8 +311,8 @@ final _identityRows = Float32List(12)
 Float32List viewWorldOf(SceneAgent a, [Float32List? into]) {
   final bones = a.bones;
   if (bones == null) return a.world;
-  // The root joint's rows in place in the agent's skin table, where it has
-  // one, else copied out by its bones function.
+  // The root joint's rows are read in place in the agent's skin table where
+  // it has one, else copied out by its bones function.
   final Float32List r;
   var o = 0;
   if (a.skinTable case final t?) {

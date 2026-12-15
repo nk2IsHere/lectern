@@ -17,6 +17,34 @@ SceneAgent _agent(Float32List world, Float32List? root) => SceneAgent(
   bones: root == null ? null : (_) => root,
 );
 
+/// An agent at [world] whose bones' rows are read in place in [rows], its
+/// root joint at [place] (null: no pose).
+final class _TabledAgent extends SceneAgent implements SkinTable {
+  _TabledAgent(Float32List world, this.rows, this.place)
+    : super(
+        name: 'Nell',
+        keys: _noKeys,
+        position: const [0, 0, 0],
+        rotation: const [0, 0, 0, 1],
+        world: world,
+        bones: _noRows,
+      );
+
+  @override
+  final Float32List rows;
+  final int? place;
+
+  @override
+  SkinTable get skinTable => this;
+
+  @override
+  Int32List? posePalette(List<String> palette) =>
+      place == null ? null : Int32List.fromList([place!]);
+}
+
+Object? _noKeys(String key) => null;
+Float32List? _noRows(List<String> palette) => null;
+
 void main() {
   // The agent stands at (−24.8, 2.04, 12.7); its root joint, posed seated
   // at Nell's stall, lies 0.69 m below its rest place (rest y 0.769, posed
@@ -67,6 +95,23 @@ void main() {
       0.25,
     ]);
     expect(assets.unionBox(['head', 'missing']), isNull);
+  });
+
+  test('a skin table gives the root joint its rows in place', () {
+    final table = Float32List(48)..setRange(36, 48, seated);
+    expect(
+      viewWorldOf(_TabledAgent(world, table, 3)),
+      viewWorldOf(_agent(world, seated)),
+    );
+    // An agent without a pose takes the identity's rows.
+    final identity = Float32List(12)
+      ..[0] = 1
+      ..[5] = 1
+      ..[10] = 1;
+    expect(
+      viewWorldOf(_TabledAgent(world, table, null)),
+      viewWorldOf(_agent(world, identity)),
+    );
   });
 
   test('an agent without a skeleton is culled at its world', () {
