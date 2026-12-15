@@ -60,9 +60,14 @@ and to structural causes. This page holds the latest measurement of each kind wi
   It also writes the sim's frame store, columns in native memory that the build isolate reads in place
   (`prismarine_ecs`; the [ECS frame store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): each live
   agent name's placement, anchor, poses, visibility, look keys and order and the session's camera, beside the
-  snapshot. The build isolate holds the newest slot and reads nothing of it yet. `MCSM_ECS=off` turns the writes off.
-  With `MCSM_ECS_CHECK=1` the build isolate compares each snapshot's slot with its replica and fails at the first
-  difference.
+  snapshot. The build isolate keeps each slot that arrives and binds the slot of each snapshot that it applies
+  ([step 3](../superpowers/specs/2026-12-15-ecs-frame-store-step3-plan.md)). Its replica's world reads the anchors and
+  the world poses from the store, and the frame source reads the worlds of attached agents and its five look keys
+  there. The UI forwards no anchor or pose records to it, and the store's change logs give the agents that changed.
+  The UI's replica and an inline sim's view apply every record as before. `MCSM_ECS=off` turns the writes and these
+  reads off. With `MCSM_ECS_CHECK=1` the build isolate compares each snapshot's slot with its replica, without the
+  anchors and the poses that the replica reads from the slot, and fails at the first difference. The snapshot's apply
+  on the build isolate is `render.snapApply` in a profile.
 - The player's sim runs at about half the IPC of headless. The cause is the other threads' cache and memory traffic and
   the group's scavenges, not waiting or the clock.
 
@@ -2233,6 +2238,15 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   each of about 0.13 ms on the RTX, with the targets' 8-bit rounding done in the shader. Not checked: the cells on
   Metal and the M2 Pro (the build translates the shader to Metal), D1 against its reference, S2's windows, the Vulkan
   validation layer, Windows and the corpus.
+- The sim's frame store (steps 2 and 3 of the [ECS frame
+  store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): the build isolate reads the anchors, the world
+  poses, the worlds of attached agents and the frame source's five look keys from it. Its replica still applies the
+  live agents, the attachments, the skeletons' joint names and the property delta, and the UI's replica and an inline
+  sim's view apply every record (step 4). A pose that is not over a skeleton still comes as a map, as the store holds
+  no joint names for it. The frame source finds an entity by the agent's lower-cased name. After a new store the build
+  isolate waits for its first slot, at most a second. A checked store has poisoned the slots before the latest one, so
+  a checked run can miss the first slot of a new store. Not checked: the build ms in real time, `alloc_check`, a
+  checked real-time run, S1 episodes other than Ep102's courtyard, Windows and the M2 Pro, and the corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.
