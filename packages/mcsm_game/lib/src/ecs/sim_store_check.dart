@@ -12,9 +12,13 @@ import 'sim_store_reader.dart';
 /// same frames fed. It counts the frames it compared and those whose slot
 /// had not arrived.
 final class SimStoreCheck {
-  SimStoreCheck(this.store);
+  SimStoreCheck(this.store, {this.states = true});
 
   final SimStoreReader store;
+
+  /// Whether the replica gets the chore states, which give the moved flag.
+  /// The build isolate's replica gets none.
+  final bool states;
 
   /// Frames compared, frames that the sim wrote no slot for, frames whose
   /// slot had not arrived, and over all frames the entities compared and
@@ -41,7 +45,7 @@ final class SimStoreCheck {
       return null;
     }
     compared++;
-    final c = _Compare(store, t, view, storeFrame);
+    final c = _Compare(store, t, view, storeFrame, states);
     final d = c.names() ?? c.camera();
     entities += c.entities;
     looks += c.looks;
@@ -51,12 +55,13 @@ final class SimStoreCheck {
 
 /// One frame's comparison.
 final class _Compare {
-  _Compare(this.s, this.t, this.view, this.frame);
+  _Compare(this.s, this.t, this.view, this.frame, this.states);
 
   final SimStoreReader s;
   final SimTables t;
   final GameView view;
   final int frame;
+  final bool states;
   String agent = '';
   int entities = 0, looks = 0;
 
@@ -136,7 +141,7 @@ final class _Compare {
     if (node.length == 16 ? hex != node : p.nodeHi(id) != 0) {
       return _diff('Placement.node', hex, node);
     }
-    if (p.moved(id) != moved) {
+    if (states && p.moved(id) != moved) {
       return _diff('Placement.moved', p.moved(id), moved);
     }
     final m = world.worldInto(name, _scratch).storage;

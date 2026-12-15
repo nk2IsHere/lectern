@@ -40,7 +40,9 @@ log and the agents' placement are bit-identical along the route.
 GameView (a replica log, as across isolates) and checks it against the
 game every n frames (mirrorDiff), exiting 1 at the first difference;
 mirror.versions times the player's per-frame version check (every
-property agent's set and deepVersion on the replica).
+property agent's set and deepVersion on the replica). --ecs-check with
+--mirror compares each frame's slot of the sim's frame store with the
+replica (SimStoreCheck), exiting 1 at the first difference.
 BENCH_FRAMES=<path> writes one {"t": …} line per frame, so
 tools/profiler can attach (dart --observe) and window on game time;
 MCSM_BENCH_TAGS=1 runs each game phase under a UserTag of its name, so a
@@ -216,6 +218,9 @@ Future<void> main(List<String> args) async {
       ..onInput = (op) => applyInput(g, [op]);
   }
   var mirrorChecks = 0;
+  final ecs = view != null && args.contains('--ecs-check')
+      ? SimStoreCheck(SimStoreReader())
+      : null;
   final frames = <(double, Map<String, double>)>[];
   final sink = switch (Platform.environment['BENCH_FRAMES']) {
     final String p => File(p).openWrite(),
@@ -304,8 +309,20 @@ Future<void> main(List<String> args) async {
       final m0 = sw.elapsedMicroseconds;
       final snap = extractor!.extract();
       final m1 = sw.elapsedMicroseconds;
+      ecs?.store.apply(snap.store);
       view.apply(snap);
       view.applyDraw(extractor.extractDraw(DrawRequest(g.slice.sceneName, {})));
+      if (ecs != null) {
+        // The slot arrives as a port message.
+        final r = ecs.store;
+        for (var k = 0; k < 100 && r.reader?.frame != snap.storeFrame; k++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        if (ecs.check(view, snap.storeFrame) case final d?) {
+          stderr.writeln('$d at t=${g.runtime.time}');
+          exit(1);
+        }
+      }
       cur['mirror.extract'] = (m1 - m0) / 1000;
       final m2 = sw.elapsedMicroseconds;
       cur['mirror.apply'] = (m2 - m1) / 1000;
@@ -401,6 +418,7 @@ Future<void> main(List<String> args) async {
     ' states ${g.runtime.states.length},'
     ' property agents ${g.runtime.propertyAgents.length}'
     '${view == null ? '' : ', mirror checks $mirrorChecks: no difference'}'
+    '${ecs == null ? '' : '; ${ecs.census}'}'
     '${switch (extractor?.poseStore) {
       final s? => ', pose blocks ${s.blocks} (${s.freeBlocks} free)',
       _ => '',

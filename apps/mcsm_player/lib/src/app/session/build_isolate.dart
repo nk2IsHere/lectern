@@ -360,7 +360,7 @@ class BuildIsolate {
     // difference.
     final store = SimStoreReader();
     final check = Platform.environment['MCSM_ECS_CHECK'] == '1'
-        ? SimStoreCheck(store)
+        ? SimStoreCheck(store, states: false)
         : null;
     final mem = MemLog('build');
     final trace = PlanTrace.open();
