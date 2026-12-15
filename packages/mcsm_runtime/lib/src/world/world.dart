@@ -287,8 +287,8 @@ class AgentWorld {
   }
 
   /// What changed since the last delta: attachments, poses (by identity:
-  /// each frame's are new maps) and [anchors] (every agent's current anchor
-  /// by name, null without one; compared by value).
+  /// each frame's are new maps) and, with [sendsAnchors], [anchors] (every
+  /// agent's current anchor by name, null without one; compared by value).
   ///
   /// [visitAnchors] instead of [anchors]: calls its argument with each
   /// agent's name and anchor values (translation x, y, z; rotation x, y, z,
@@ -298,9 +298,6 @@ class AgentWorld {
   /// [onPose]: each changed pose (null: dropped) given to it instead of the
   /// delta's maps (perf: the game's packer writes them as records; the maps
   /// were made each frame only to be emptied).
-  ///
-  /// Without [sendsAnchors] the delta holds no anchors, for a replica that
-  /// reads them elsewhere.
   WorldDelta takeDelta({
     Map<String, JointValue?> anchors = const {},
     void Function(AnchorVisit visit)? visitAnchors,
