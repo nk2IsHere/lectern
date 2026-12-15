@@ -18,7 +18,7 @@ SceneAgent _agent(Float32List world, Float32List? root) => SceneAgent(
 );
 
 /// An agent at [world] whose bones' rows are read in place in [rows], its
-/// root joint at [place] (null: no pose).
+/// root joint at [place]. A null place is an agent without a pose.
 final class _TabledAgent extends SceneAgent implements SkinTable {
   _TabledAgent(Float32List world, this.rows, this.place)
     : super(
