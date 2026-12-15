@@ -4,6 +4,7 @@
 // there and sends it back through the plan codec, so the UI isolate only
 // records it (docs/areas/perf.md "The process model").
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -354,6 +355,13 @@ class BuildIsolate {
       return out ?? const [];
     }
 
+    // The sim's frame store, held slot by slot. A checked build compares
+    // each snapshot's slot with the replica and fails at the first
+    // difference.
+    final store = SimStoreReader();
+    final check = Platform.environment['MCSM_ECS_CHECK'] == '1'
+        ? SimStoreCheck(store)
+        : null;
     final mem = MemLog('build');
     final trace = PlanTrace.open();
     final port = ReceivePort();
@@ -363,11 +371,21 @@ class BuildIsolate {
       var kind = 'other';
       switch (msg) {
         case 'close':
+          if (check != null) reply.send(('log', check.census));
+          store.close();
           blocks.dispose();
           Isolate.exit();
         case ('snap', final FrameSnapshot f):
           kind = 'snap';
+          store.apply(f.store);
           view.apply(f);
+          if (check != null && f.storeFrame > 0) {
+            if (check.check(view, f.storeFrame) case final d?) {
+              reply.send(('log', d));
+              throw StateError(d);
+            }
+            if (check.compared % 600 == 1) reply.send(('log', check.census));
+          }
           reply.send(('applied', f.frame, takeOps()));
         case ('draw', final DrawFrame d):
           view.applyDraw(d);
@@ -502,4 +520,6 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   textures: f.textures,
   cursorSets: f.cursorSets,
   extensions: f.extensions,
+  storeFrame: f.storeFrame,
+  store: f.store,
 );

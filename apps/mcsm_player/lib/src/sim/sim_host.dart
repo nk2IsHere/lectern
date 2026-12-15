@@ -957,7 +957,9 @@ class SimHost {
     game.dispose();
     lockstep?.wav?.close();
     // The pose store's blocks are native memory as well.
-    extractor.poseStore?.dispose();
+    extractor
+      ..poseStore?.dispose()
+      ..close();
   }
 
   /// The run directory's default root (`<data>/runs`).
