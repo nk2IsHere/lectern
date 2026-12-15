@@ -198,11 +198,14 @@ extension SliceIndexCache on SliceIndex {
   /// this index).
   static List<Map<String, Object?>> Function() _decodeJob(
     List<Uint8List> entries,
-  ) =>
-      () => [
-        for (final e in entries)
-          jsonDecode(utf8.decode(e)) as Map<String, Object?>,
-      ];
+  ) => () {
+    final strings = <String, String>{};
+    return [
+      for (final e in entries)
+        internJson(jsonDecode(utf8.decode(e)), strings)!
+            as Map<String, Object?>,
+    ];
+  };
 
   /// [agentValueOf] of each of [agents] for each of [keys], computed on a
   /// worker from the manifest entries and the prop files (perf: what a

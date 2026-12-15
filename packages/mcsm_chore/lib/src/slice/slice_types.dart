@@ -62,9 +62,13 @@ class SliceAgent {
 
   /// The manifest entry (meshes, transform, props, keys).
   Map<String, Object?> get json => _json ??= _noteOrigins(
-    _scan!.decode(_start, _end)! as Map<String, Object?>,
+    internJson(_scan!.decode(_start, _end), _strings)! as Map<String, Object?>,
   );
   Map<String, Object?>? _json;
+
+  /// The keys and strings of the entries that this isolate decoded, one of
+  /// each: most repeat in every entry.
+  static final _strings = <String, String>{};
 
   /// Records where [json]'s key values come from ([manifestValueOrigin]),
   /// containers inside them too (by their path from the value).

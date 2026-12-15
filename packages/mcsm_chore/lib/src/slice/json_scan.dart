@@ -263,3 +263,39 @@ final class JsonScan {
 Object? jsonFromBytes(Uint8List bytes) => _utf8Json.convert(bytes);
 
 final _utf8Json = const Utf8Decoder().fuse(const JsonDecoder());
+
+// alloc-cold: a decode.
+/// [v], a decoded JSON value, with the keys of its maps and its strings of
+/// up to 64 characters taken from [strings], which keeps the first of each
+/// while it holds fewer than [limit]. Maps are made anew in their order,
+/// lists are changed in place. The values stay the same.
+Object? internJson(
+  Object? v,
+  Map<String, String> strings, {
+  int limit = 1 << 15,
+}) {
+  String one(String s) {
+    final had = strings[s];
+    if (had != null) return had;
+    if (strings.length < limit) strings[s] = s;
+    return s;
+  }
+
+  Object? walk(Object? v) {
+    if (v is Map<String, dynamic>) {
+      final out = <String, dynamic>{};
+      v.forEach((k, x) => out[one(k)] = walk(x));
+      return out;
+    }
+    if (v is List<dynamic>) {
+      for (var i = 0; i < v.length; i++) {
+        v[i] = walk(v[i]);
+      }
+      return v;
+    }
+    if (v is String && v.length <= 64) return one(v);
+    return v;
+  }
+
+  return walk(v);
+}
