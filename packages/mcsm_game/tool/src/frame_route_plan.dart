@@ -1,22 +1,22 @@
 /// Replays a recorded route headless (as route_lua does) and at each given
-/// game time builds S2's frame plan as the player builds it, then prints
-/// its passes with their draws' labels (`--draws=<substring>`,
-/// `--passes=<substring>` filter) and the frame's warnings, building every
-/// frame from a second before each time on. `--out=<dir>` writes the last
-/// time's plan (`plan.json`, `blob/`) for plan_check or `--plan-replay`;
-/// `--digests` prints a hash of that for each time (a `digest` line).
-/// `--build-from=<t>` builds every frame from t on and prints the builds'
-/// CPU time a frame (`--codec`: with the plan codec's encode and decode),
-/// after `--warm=<s>` seconds of frames built untimed (default 10);
-/// `--census=<file>` writes every shader they draw or dispatch,
-/// `--refusals=<file>` the draws that no effect draws, in the frames and in
-/// each scene's listing as it opens; `--clock=<file>` each frame's time;
-/// `--window=<w>x<h>` sizes the frame; `--forget` lets closed scenes go.
+/// game time builds S2's frame plan as the player builds it, then prints its
+/// passes with their draws' labels (`--draws=<text>`, `--passes=<text>`
+/// filter) and the frame's warnings, building every frame from a second before
+/// each time on. `--out=<dir>` writes the last time's plan (`plan.json`,
+/// `blob/`) for plan_check or `--plan-replay` and `--digests` prints a hash of
+/// that for each time (a `digest` line). `--build-from=<t>` builds every frame
+/// from t on and prints the builds' CPU time a frame (`--codec`: with the plan
+/// codec's encode and decode), after `--warm=<s>` seconds of frames built
+/// untimed (default 10); `--census=<file>` writes every shader they draw or
+/// dispatch, `--refusals=<file>` the draws that no effect draws, in the frames
+/// and in each scene's listing as it opens; `--clock=<file>` each frame's time;
+/// `--window=<w>x<h>` sizes the frame; `--forget` lets closed scenes go;
+/// `--replica` builds over a replica of the session, as the player does.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
 ///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--render-pref=<k>=<v> …]
-///     [--build-from=<t> [--codec] …] [--forget] [--digests]
+///     [--build-from=<t> [--codec] …] [--forget] [--digests] [--replica]
 /// ```
 library;
 
@@ -32,6 +32,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'draw_census.dart';
+import 'look_replica.dart';
 import 'plan_digest.dart';
 import 'schedule_check.dart';
 
@@ -137,37 +138,44 @@ void frameRoutePlan(List<String> args) {
       (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
   ];
   String? shownName() => firstDrawn3dScene(g.runtime.slice, active());
-  final source = RuntimeFrameSource(
-    g.runtime,
-    // The shown scene's camera, as the player's draw answers give it.
-    cameraView: () => switch (shownName()) {
-      final n? => view(n),
-      null => null,
-    },
-    uiScenes: () => uiSceneViews(g.runtime.slice, active(), view),
-    textOf: (name) => switch (g.scenes.findAgent(name)) {
-      final a? => g.textOf(a),
-      null => null,
-    },
-    texturesOf: (name) => switch (g.scenes.findAgent(name)) {
-      final a? => g.textureOverridesOf(a),
-      null => null,
-    },
-    screenQuadsOf: () => g.screenOverlays.quads,
-    // The shown scene's Enlighten maps, probe SH and duster passes.
-    enlightenOf: () => switch (g.scenes.scene(shownName() ?? '')) {
-      final sc? => enlightenOf(g).maps(sc),
-      null => const [],
-    },
-    probeShOf: (name) => switch (g.scenes.scene(shownName() ?? '')) {
-      final sc? => enlightenOf(g).probeSH(sc, name),
-      null => null,
-    },
-    dustersOf: () => switch (g.scenes.scene(shownName() ?? '')) {
-      final sc? => enlightenOf(g).dusterRequests(sc),
-      null => const [],
-    },
-  );
+  // --replica: the plans built over a replica of the session fed each
+  // frame's snapshot and draw answer, as the player's build isolate builds
+  // them over its packed poses.
+  final replica = args.contains('--replica') ? LookReplica(g) : null;
+  String? sceneOf() => replica == null ? shownName() : replica.view.bottomScene;
+  final source =
+      replica?.frameSource() ??
+      RuntimeFrameSource(
+        g.runtime,
+        // The shown scene's camera, as the player's draw answers give it.
+        cameraView: () => switch (shownName()) {
+          final n? => view(n),
+          null => null,
+        },
+        uiScenes: () => uiSceneViews(g.runtime.slice, active(), view),
+        textOf: (name) => switch (g.scenes.findAgent(name)) {
+          final a? => g.textOf(a),
+          null => null,
+        },
+        texturesOf: (name) => switch (g.scenes.findAgent(name)) {
+          final a? => g.textureOverridesOf(a),
+          null => null,
+        },
+        screenQuadsOf: () => g.screenOverlays.quads,
+        // The shown scene's Enlighten maps, probe SH and duster passes.
+        enlightenOf: () => switch (g.scenes.scene(shownName() ?? '')) {
+          final sc? => enlightenOf(g).maps(sc),
+          null => const [],
+        },
+        probeShOf: (name) => switch (g.scenes.scene(shownName() ?? '')) {
+          final sc? => enlightenOf(g).probeSH(sc, name),
+          null => null,
+        },
+        dustersOf: () => switch (g.scenes.scene(shownName() ?? '')) {
+          final sc? => enlightenOf(g).dusterRequests(sc),
+          null => const [],
+        },
+      );
   // --build-from=<t>: plans built from t on instead of a second before
   // each time, and their CPU time printed (with --codec, sent through the
   // plan codec as the player's build isolate does): the player's frames
@@ -313,6 +321,7 @@ void frameRoutePlan(List<String> args) {
       final dt = replay.beforeTick(g);
       if (dt == null) g.controls.focused = true;
       g.tick(dt ?? 1 / 30);
+      replica?.mirror();
       source.step = dt ?? 1 / 30;
       if (warmBuilder != null) warmActive();
       if (check != null) {
@@ -330,7 +339,7 @@ void frameRoutePlan(List<String> args) {
       if (from != null && g.clock < from && g.clock >= from - warm) {
         // Untimed: the builder (and a JIT) warmed up on the frames before.
         forget?.check();
-        plan = builder.build(source..scene = shownName());
+        plan = builder.build(source..scene = sceneOf());
         if (codec) {
           plan = reader.read(writer.write(plan, builder.potentialDraws)).$1;
         }
@@ -378,7 +387,7 @@ void frameRoutePlan(List<String> args) {
         final at = buildSw.elapsedMicroseconds;
         forget?.check();
         buildSw.start();
-        plan = builder.build(source..scene = shownName());
+        plan = builder.build(source..scene = sceneOf());
         buildSw.stop();
         final ms = (buildSw.elapsedMicroseconds - at) / 1000;
         if (slowMs != null && ms > slowMs) {
@@ -464,7 +473,7 @@ void frameRoutePlan(List<String> args) {
         }
       } else {
         // The particles run every frame, drawn or not.
-        builder.advanceParticles(source..scene = shownName());
+        builder.advanceParticles(source..scene = sceneOf());
       }
     }
     stdout.writeln(

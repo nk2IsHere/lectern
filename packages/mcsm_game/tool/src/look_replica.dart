@@ -4,7 +4,8 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView, SliceIndex;
 /// A replica of a headless session as the player's build isolate holds it
 /// with an isolate sim: a [GameView] fed each frame's snapshot and draw
 /// answer, its log a replica of the sim's. S1's plans built over it
-/// ([source]) read what the player's build isolate reads.
+/// ([source]) and S2's ([frameSource]) read what the player's build isolate
+/// reads.
 class LookReplica {
   LookReplica(this.game)
     : _extractor = FrameExtractor(game, shareLog: false),
@@ -69,5 +70,35 @@ class LookReplica {
       null => null,
     },
     screenQuadsOf: () => view.screenQuads,
+  );
+
+  /// The frame source over the replica, as the player's S2 plan maker
+  /// makes it, without the player's cursor.
+  RuntimeFrameSource frameSource() => RuntimeFrameSource(
+    view.runtime,
+    cameraView: () => view.shownHidden ? null : view.shownCamera,
+    uiScenes: () => uiSceneViews(view.slice, [
+      for (final s in view.drawn)
+        (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+    ], cameraOf),
+    textOf: (name) => switch (view.findAgent(name)) {
+      final a? => view.resolveText(a),
+      null => null,
+    },
+    lineOf: (name) => switch (view.findAgent(name)) {
+      final a? => view.textLineOf(a),
+      null => null,
+    },
+    texturesOf: (name) => switch (view.findAgent(name)) {
+      final a? => view.textureOverridesOf(a),
+      null => null,
+    },
+    screenQuadsOf: () => view.screenQuads,
+    enlightenOf: () => view.enlightenMaps,
+    dustersOf: () => view.dusterRequests,
+    probeShOf: (name) => switch (view.findAgent(name)) {
+      final a? => view.probeSH[a.data.index],
+      null => null,
+    },
   );
 }
