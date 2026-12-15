@@ -418,6 +418,7 @@ const snapDiffIgnore = [
   '_WorldAgent.sentLocationAt',
   'AgentWorld._anchorStamp', 'AgentWorld._anchorGen',
   'AgentWorld._anchorScratch', 'AgentWorld._parents', 'AgentWorld._posers',
+  'AgentWorld._worldPosers', 'AgentWorld._localQ', 'AgentWorld._localT',
   'AgentWorld._jointScratch', 'AgentWorld._locationVersion',
   'GameAgent._posView', 'GameAgent._rotView', 'GameAgent._pos',
   'GameAgent._rot', 'GameAgent._anchor',
