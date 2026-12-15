@@ -29,8 +29,10 @@ quick lints.
   code_shape`. The lints are `privacy_check`, `check_links`, `docs_index`, `code_shape`, `same_code`, `analyze` and
   `alloc`; their code and tests are prismarine's, described in its `docs/areas/lints.md`. `game_names` is this
   repository's own, in `tools/lint/game_names.dart`.
-- The gate scripts are the coordinator's: `land-gate.sh`, `land-gate-corpus.sh` and `corpus-same.sh` run from the
-  coordinator's directory under `data/work/`, copies of the versioned ones in the private repo (`private/gate/`).
+- The gate scripts are the coordinator's, versioned in the private repo (`private/gate/`) and run from the
+  coordinator's directory under `data/work/`. `pregate-ws.sh`, `gate-d1-ws.sh` and `prism-gate-ws.sh` send a commit
+  to the Linux workstation and receive the verdict. `ws/gate.sh` and `ws/prism-gate.sh` run the gates there.
+  `land-gate.sh`, `land-gate-corpus.sh` and `corpus-same.sh` are the gate of the Mac.
 
 ## How it works
 
@@ -47,6 +49,11 @@ at S2's rest Text Offset of 0.35. Its audio plays S2's notification sound for S1
 21.86 s; that sound starts aside and leaves the game's events' random picks as they are ([audio](audio.md) "Extra
 banks"). D1 runs from the gated tree, as the player reads a mod pointer's path against the repository of its working
 directory.
+
+The landing gate runs D1 on the Linux workstation and compares it with a Vulkan reference made there by the Linux
+release build on its RTX, `d1-vk/22dcd21a` of 22dcd21a. Its frames are Vulkan's and differ from the Metal reference's,
+while its events, audio and fingerprint are the same bytes. A change of the workstation's graphics driver can move its
+pixels: the reference of `main` is then made again and checked against the old one.
 
 D1 was accepted against public footage: 19 of 22 frames register at s = 1.000 ± 0.005 with the chore-aligned offset
 (`private/archive/research/2026-10-11/sp3f/accept.py … auto`) and the three others are footage artefacts, checked
@@ -200,22 +207,33 @@ and lines and no line that contradicts the party or an earlier choice. A fixed d
 
 ### The landing gate
 
-The coordinator cherry-picks the branch onto `main` in the landing worktree and runs the gate with an idle mirror's
-name. The gate (`land-gate-corpus.sh <mirror name>`, for every landing) refuses a tree with nothing beyond `main` and
-runs the code checks below, under a minute, the first failure ending the gate. Three chains then run side by side: the
-Dart suites (mcsm_audio, mcsm_chore, mcsm_runtime, mcsm_look and mcsm_game by default; `GATE_DART` replaces the list);
-the regression corpus on the workstation; and the app chain (clippy, the mixer crate's `cargo test`, the build mirror's
-sync, `mcsm_audio_out`'s tests, the Flutter packages' analysis, the player's tests, a release build, the real-time
-isolate integration test and `mcsm_look_scene`'s tests). A chain stops at its first failure and the others start no new
-step. The chains' logs follow one another in the output and `GATE OK` comes only when all three passed, about 7 minutes
-without the corpus and about 20 with it.
+The coordinator cherry-picks the branch onto `main` in the landing worktree and gates it on the Linux workstation. The
+Mac pushes the commit and syncs the gate's copy of the data there (the game folder, `$MCSM_DATA/reference`, the save
+stores, the reference Lua build and the corpus's runs and baseline), then waits for the verdict. On `GATE OK` and an
+identical D1 it fast-forwards `main` and pushes. A landing builds, tests and runs no player on the Mac.
+
+The gate (`gate-d1-ws.sh <branch> <tag>` on the Mac, after `pregate-ws.sh <branch>` for the quick checks) refuses a
+tree with nothing beyond `main` and runs the code checks below, under two minutes, the first failure ending the gate.
+Three chains then run side by side: the Dart suites (mcsm_audio, mcsm_chore, mcsm_runtime, mcsm_look, mcsm_game and
+mcsm_ui_mod by default; `GATE_DART` replaces the list) and `alloc_check`; the corpus chain; and the app chain (clippy,
+the mixer crate's `cargo test`, `mcsm_audio_out`'s tests, the Flutter packages' analysis, the player's tests, a Linux
+release build, the real-time isolate integration test, the tests of `mcsm_look_scene`, `mcsm_ui` and the mods'
+packages and the check of the player's committed lock). A chain stops at its first failure and the others start no
+new step. The chains' logs follow one another in the output and `GATE OK` comes only when all three passed, about 19 minutes
+after the start without the corpus (the dart chain with `alloc_check` is the longest). D1 of the release build then
+runs in under a minute and compares with the Vulkan reference byte for byte ("The D1 reference").
+
+Builds and tests run in a container of the image of `apps/mcsm_player/tool/linux/Dockerfile` with rustfmt, clippy and
+make added, with a memory cap. The integration test runs as a debug build on the patched engine. It and D1 run their
+players on the workstation's RTX, each under a headless GNOME Shell of its own. The whole run holds the workstation's
+RTX timing lock, which the agents' timed runs take too.
 
 The corpus runs unless the landing provably cannot change it (`corpus-same.sh`): the corpus tool compiled at `main` and
 at the landing's head gives the same tree-shaken AOT kernel (both commits compile at one path, in 3 s each) and no
 changed file is one that the compiler does not see (native code that the sim loads, pubspecs, build hooks, scripts). A
 renderer-only or player-only landing skips the corpus with that proof in the log; `CORPUS=always` runs it regardless.
-`land-gate.sh` alone runs no corpus and warns when the proof fails. A branch whose corpus run diverges on purpose lists
-it in its expected note.
+The gate runs the corpus only with `CORPUS=on` or `always` and otherwise warns when the proof fails. A branch whose
+corpus run diverges on purpose lists it in its expected note.
 
 ### Code checks
 
@@ -377,3 +395,8 @@ sent to a new agent.
   to 2,097 s (three times, in Navigate).
 - The statue's last 11 blocks, at the back row and the top, show no face that the builder reaches within the orbit
   camera's limits.
+- The workstation's gate has not run the corpus itself (`CORPUS=on` or `always`) there yet; it runs `corpus-same.sh` in
+  every gate.
+- alloc_check's routes in `$MCSM_DATA/reference/alloc` give their save stores by the Mac's absolute data path. The
+  workstation's gate mounts its copy of the data at that path in its containers. A route that gave its store relative to
+  the data folder would need no such mount.
