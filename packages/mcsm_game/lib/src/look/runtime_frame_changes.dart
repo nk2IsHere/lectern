@@ -191,6 +191,14 @@ extension _ChangeWalks on RuntimeFrameSource {
     return true;
   }
 
+  /// Whether [l]'s pose is the pose object [had] that it was made from and
+  /// is no packed pose. A walk of every agent gives such a pose a new
+  /// version in each frame, whose rows are the same.
+  static bool _heldUnpacked(Object? had, _LiveAgent l) {
+    final now = (l._poseSkin as _AgentSkin?)?.poser?.pose;
+    return had is! PackedPose && identical(had, now);
+  }
+
   // alloc-cold: MCSM_CHANGE_CHECK runs only
   /// Makes every agent's values of [list] again after a walk of the changed
   /// agents and reports each value that the walk left otherwise.
@@ -212,6 +220,7 @@ extension _ChangeWalks on RuntimeFrameSource {
             l._placedAt >= l._changedAt ? l._placeVersion : null,
             l._framedAt >= l._changedAt ? (l._position, l._rotation) : null,
             l._poseAt >= l._changedAt ? l._poseVersion : null,
+            (l._poseSkin as _AgentSkin?)?.poser?.pose,
           ),
     ];
     for (final a in list) {
@@ -231,6 +240,7 @@ extension _ChangeWalks on RuntimeFrameSource {
           place,
           frame,
           pose,
+          posedBy,
         )
         in kept) {
       w.checks++;
@@ -247,7 +257,8 @@ extension _ChangeWalks on RuntimeFrameSource {
             (!identical(frame.$1, l.position) ||
                 !identical(frame.$2, l.rotation)))
           'position',
-        if (pose != null && pose != l.poseVersion) 'pose',
+        if (pose != null && pose != l.poseVersion && !_heldUnpacked(posedBy, l))
+          'pose',
       ];
       // An agent whose values held keeps the walk that made them.
       if (why.isEmpty) {
