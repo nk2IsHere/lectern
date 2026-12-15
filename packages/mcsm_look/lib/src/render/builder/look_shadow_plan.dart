@@ -360,12 +360,16 @@ extension _TtShadowPlan on LookPasses {
       }
     }
     // The shadow lights' rows: toward the light and its intensity, a
-    // type-9 light's Max Distance and the edge filter, 1 for the exe's and 0
-    // for the smooth one.
+    // type-9 light's Max Distance, the edge filter (1 for the exe's and 0
+    // for the smooth one) and the number of the light's maps.
     final exeTaps = prefs.shadowEdges == RenderPrefs.shadowEdgesExe ? 1 : 0;
     for (var k = 0; k < lights.length; k++) {
       final l = lights[k];
       final r = (_lightRow + k) * 4;
+      var maps = 0;
+      for (var i = 0; i < count; i++) {
+        if (keep.maps[i].k == k) maps++;
+      }
       _put4(
         rows,
         r * 4,
@@ -380,7 +384,7 @@ extension _TtShadowPlan on LookPasses {
         l.type == 9 ? 1 : 0,
         l.shadowMaxDistance,
         exeTaps.toDouble(),
-        0,
+        maps.toDouble(),
       );
     }
     // The render camera's row: screen right, the planar view depth, 1/far

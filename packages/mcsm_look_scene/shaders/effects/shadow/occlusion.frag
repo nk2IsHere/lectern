@@ -98,8 +98,9 @@ const int kMaxGobos = 8;
 // Shadow light k in row 81 + k: texel 0 = toward the light (Telltale frame)
 // and its Light Intensity; texel 1 = (1 for a type-9 light, its Light Shadow
 // Max Distance, 1 for the exe's rotated taps and 0 for the smooth filter,
-// the same for every light).
+// the same for every light, the number of its maps).
 const int kLightRow = 81;
+const int kMaxLights = 12;
 
 // One texel of tt_shadow_info (4 × 96, nearest): texture() at its centre (the
 // bundle's legacy GLSL targets have no texel fetch).
@@ -263,9 +264,37 @@ void main() {
     vec4 rnd = texture(sampler2D(random_lookup, random_lookup_S), gl_FragCoord.xy * material_params.shadow_screen.xy) *
                    2.0 - 1.0;
     float occ = 0.0;
+    // Without screen tiles a map's apply pass reaches every receiver of its
+    // light within the light's reach. The pass then runs where one light
+    // that the material receives has a map. A map whose taps all leave its
+    // tile adds 0 (TtCasterOcc) and is left before its other reads, as most
+    // pixels are outside most maps.
+    bool tiles = cam.z > 0.0;
+    if (!tiles) {
+      for (int k = 0; k < kMaxLights; k++) {
+        vec4 l1 = Info(1, kLightRow + k);
+        if (l1.w < 0.5 || !TtBit(lights, float(k))) {
+          continue;
+        }
+        if (l1.x > 0.5 && viewDepth > l1.y) {
+          continue;
+        }
+        shadowPass = true;
+        break;
+      }
+    }
+    float reach = 2.0 / material_params.shadow_screen.z;
     for (int i = 0; i < kMaxCasters; i++) {
       if (float(i) >= casters) {
         break;
+      }
+      if (!tiles) {
+        float sx = dot(Info(0, i), p1);
+        float sy = dot(Info(1, i), p1);
+        if (sx < -reach || sx > 1.0 + reach || sy < -reach ||
+            sy > 1.0 + reach) {
+          continue;
+        }
       }
       vec4 tile = Info(3, i);
       float light = mod(floor(tile.w / 16.0), 16.0);
