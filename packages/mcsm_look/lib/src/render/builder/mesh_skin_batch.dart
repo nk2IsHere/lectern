@@ -56,17 +56,23 @@ final class _KeptBatch {
   // alloc: once per batch
   final draws = <MeshDraw?>[], palettes = <Float32List?>[];
   // alloc: once per batch
+  final places = <Int32List?>[], poses = <int?>[];
+  // alloc: once per batch
   final objects = <Uint8List?>[];
   Uint32List lastRows = Uint32List(0);
   Uint8List? texelView, rowView, groupView;
 }
 
 /// Whether [keep]'s places [0, n) hold [skinned], [palettes] and [objects]
-/// as last frame, which it then keeps for the next.
+/// as last frame, which it then keeps for the next. A palette read in its
+/// agent's skin table at [places] holds while the table and the agent's
+/// pose version in [poses] do.
 bool _samePlaces(
   _KeptBatch keep,
   List<_Skinned> skinned,
   List<Float32List> palettes,
+  List<Int32List?> places,
+  List<int> poses,
   List<Uint8List> objects,
 ) {
   final n = skinned.length;
@@ -74,18 +80,25 @@ bool _samePlaces(
   if (!same) {
     keep.draws.length = n;
     keep.palettes.length = n;
+    keep.places.length = n;
+    keep.poses.length = n;
     keep.objects.length = n;
   }
   for (var i = 0; i < n; i++) {
     final d = skinned[i].draw, p = palettes[i], o = objects[i];
+    final at = places[i], pose = poses[i];
     if (identical(keep.draws[i], d) &&
         identical(keep.palettes[i], p) &&
+        identical(keep.places[i], at) &&
+        keep.poses[i] == pose &&
         identical(keep.objects[i], o)) {
       continue;
     }
     same = false;
     keep.draws[i] = d;
     keep.palettes[i] = p;
+    keep.places[i] = at;
+    keep.poses[i] = pose;
     keep.objects[i] = o;
   }
   return same;
@@ -172,18 +185,33 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   // when they differ from the kept ones (perf: a record per mesh, the
   // tables, a groups list and a view per mesh a frame).
   final skinned = _posed..clear(), palettes0 = _palettes..clear();
+  final places0 = _places..clear(), poses0 = _poses..clear();
   final objects = _objects..clear();
   var floats = 0;
   for (var i = 0; i < all.length; i++) {
     final s = all[i];
-    final d = s.draw;
-    final palette = d.agent.bones?.call(d.mesh.bones);
+    final d = s.draw, a = d.agent;
+    // The rows in place in the agent's skin table, where it has one, and
+    // the pose they are of.
+    if (a.skinTable case final t?) {
+      final places = t.posePalette(d.mesh.bones);
+      skinned.add(s);
+      palettes0.add(places == null ? _identityRows : t.rows);
+      places0.add(places ?? _noPose);
+      poses0.add(a.poseVersion);
+      objects.add(drawObjectBlock(f, d));
+      floats += d.mesh.bones.length * 12 + 12;
+      continue;
+    }
+    final palette = a.bones?.call(d.mesh.bones);
     if (palette == null) {
-      f.context.warnings.add('${d.agent.name}/${d.stem}: no skeleton pose');
+      f.context.warnings.add('${a.name}/${d.stem}: no skeleton pose');
       continue;
     }
     skinned.add(s);
     palettes0.add(palette);
+    places0.add(null);
+    poses0.add(-1);
     objects.add(drawObjectBlock(f, d));
     floats += palette.length + 12;
   }
@@ -201,11 +229,17 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   final groups = keep.groups..clear();
   var at = 0;
   for (var i = 0; i < n0; i++) {
-    final s = skinned[i], palette = palettes0[i];
+    final s = skinned[i], palette = palettes0[i], places = places0[i];
     final d = s.draw;
     final n = d.mesh.vertexCount;
     final (srcStride, _) = d.mesh.vertexBuffer(0);
-    texels.setAll(at, palette);
+    final start = at;
+    if (places == null) {
+      texels.setAll(at, palette);
+      at += palette.length;
+    } else {
+      at = _putRows(texels, at, d.mesh.bones.length, places, palette);
+    }
     rows
       ..[i * 12] = _batchSource(pool, d) >> 2
       ..[i * 12 + 1] = s.base >> 2
@@ -213,9 +247,8 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
       ..[i * 12 + 3] = s.normals
       ..[i * 12 + 4] = srcStride
       ..[i * 12 + 5] = s.stride
-      ..[i * 12 + 6] = at >> 2
+      ..[i * 12 + 6] = start >> 2
       ..[i * 12 + 8] = groups.add(i, n);
-    at += palette.length;
   }
   final objectFloats = _objectFloats, objectBytes = _objectBytes;
   for (var i = 0; i < n0; i++) {
@@ -232,7 +265,14 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   // The palettes and object rows hold the same bytes when every place
   // holds last frame's palette list and object block (each a new object
   // when its bytes change), the rows and groups when the rows are equal.
-  final samePlaces = _samePlaces(keep, skinned, palettes0, objects);
+  final samePlaces = _samePlaces(
+    keep,
+    skinned,
+    palettes0,
+    places0,
+    poses0,
+    objects,
+  );
   final sameRows = _sameRows(keep, rows, n0 * 12);
   final groupCount = groups.count;
   final meshes = f.context.role(
@@ -314,9 +354,43 @@ bool _sameRows(_KeptBatch keep, Uint32List rows, int n) {
   return same;
 }
 
+/// Writes the rows of [joints] joints at [at] of [texels], each joint's
+/// three rows from [table] at its place in [places], the identity's for a
+/// joint without a place or for every joint when [places] is empty.
+/// Returns the float after them.
+int _putRows(
+  Float32List texels,
+  int at,
+  int joints,
+  Int32List places,
+  Float32List table,
+) {
+  for (var k = 0; k < joints; k++) {
+    final p = places.isEmpty ? -1 : places[k];
+    final o = at + k * 12;
+    if (p < 0) {
+      texels.setRange(o, o + 12, _identityRows);
+    } else {
+      texels.setRange(o, o + 12, table, p * 12);
+    }
+  }
+  return at + joints * 12;
+}
+
+/// The rows of a joint without a place in its skeleton.
+final _identityRows = Float32List(12)
+  ..[0] = 1
+  ..[5] = 1
+  ..[10] = 1;
+
+/// The places of an agent without a pose, every joint the identity's.
+final _noPose = Int32List(0);
+
 /// [_finishBatched]'s scratch, kept from frame to frame.
 final _posed = KeptList<_Skinned>();
 final _palettes = KeptList<Float32List>();
+final _places = KeptList<Int32List?>();
+final _poses = KeptList<int>();
 final _objects = KeptList<Uint8List>();
 final _objectBytes = Uint8List(48);
 final _objectFloats = Float32List.view(_objectBytes.buffer);
