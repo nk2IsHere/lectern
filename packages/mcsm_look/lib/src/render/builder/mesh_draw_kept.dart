@@ -433,6 +433,30 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
   return now;
 }
 
+/// Whether two frames of an agent hold the same values but for its world and
+/// last world.
+bool _samePlaceFree(_AgentFrame a, _AgentFrame b) =>
+    a.lightBits == b.lightBits &&
+    a.rig == b.rig &&
+    identical(a.cin, b.cin) &&
+    identical(a.firstRig, b.firstRig) &&
+    identical(a.engine, b.engine) &&
+    a.hbao == b.hbao &&
+    a.width == b.width &&
+    a.height == b.height &&
+    identical(a.enlighten, b.enlighten) &&
+    a.probe == b.probe;
+
+/// Whether [had], the agent frame that a kept draw was made or checked
+/// under, holds for [d] in [f]. A draw that binds its agent's BufferObject
+/// by role or binds none ([placeFree]) holds while only the agent's world
+/// and last world change.
+bool _frameHolds(_AgentFrame? had, bool placeFree, BuildFrame f, MeshDraw d) {
+  if (had == null) return false;
+  final now = _agentFrame(f, d);
+  return identical(had, now) || placeFree && _samePlaceFree(had, now);
+}
+
 /// A draw kept in a pass slot with what it was made from: its inputs, its
 /// BufferObject (null: its shaders bind none), the roles it binds and
 /// whether it registered its mesh's skinning.

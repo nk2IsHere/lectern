@@ -12,8 +12,13 @@ final class _AgentRows {
     this.plans,
     this.rowDraws,
     this.registers,
+    this.placeFree,
   );
   final _AgentFrame frame;
+
+  /// Whether every row's draw binds its agent's BufferObject by role or
+  /// binds none. Such rows hold while the agent moves.
+  final bool placeFree;
   final List<MeshDraw> draws;
 
   /// Each row's draw (a draw whose plan is null makes no row).
@@ -45,7 +50,7 @@ void agentRows(
   final had = keys._rows[keep];
   if (had != null &&
       first.agent.textures == null &&
-      identical(had.frame, _agentFrame(f, first)) &&
+      _frameHolds(had.frame, had.placeFree, f, first) &&
       _sameDraws(had.draws, draws) &&
       _skinHolds(f, had.registers)) {
     for (final (k, d) in had.registers) {
@@ -59,7 +64,7 @@ void agentRows(
   final rowIds = <int>[], plans = <DrawPlan>[], drawn = <MeshDraw>[];
   final registers = <(_Kept, MeshDraw)>[];
   final sets = <int>{};
-  var keepable = first.agent.textures == null;
+  var keepable = first.agent.textures == null, placeFree = true;
   for (final d in draws) {
     final p = plan(d);
     if (p == null) continue;
@@ -71,6 +76,7 @@ void agentRows(
       keepable = false;
       continue;
     }
+    if (k.objectVersion >= 0) placeFree = false;
     // What again() registers: the roles and the light blocks' variant (by
     // lightmap), once per set. A skinned row and a row that binds a role per
     // material register their own, as the skinning is per mesh and those
@@ -88,6 +94,7 @@ void agentRows(
           plans,
           drawn,
           registers,
+          placeFree,
         )
       : null;
   ids.addAll(rowIds);

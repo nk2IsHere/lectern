@@ -204,8 +204,7 @@ bool? shadowFaceAgain(
     final d = draws[j], k = kept[j];
     if (k == null ||
         k.passBits != passBits ||
-        k.agentFrame == null ||
-        !identical(k.agentFrame, _agentFrame(f, d)) ||
+        !_frameHolds(k.agentFrame, k.objectVersion < 0, f, d) ||
         !k.skinHolds(f, d) ||
         !k.sameSwaps(d.agent.textures)) {
       return null;

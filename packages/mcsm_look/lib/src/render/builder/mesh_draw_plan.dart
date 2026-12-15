@@ -45,8 +45,7 @@ DrawPlan? meshDrawPlan(
       had.skinHolds(f, d) &&
       had.sameSwaps(d.agent.textures) &&
       had.passBits == passBits &&
-      had.agentFrame != null &&
-      identical(had.agentFrame, _agentFrame(f, d)) &&
+      _frameHolds(had.agentFrame, had.objectVersion < 0, f, d) &&
       had.inputs.sameArgs(
         passType,
         blocks,

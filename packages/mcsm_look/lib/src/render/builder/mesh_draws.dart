@@ -644,8 +644,7 @@ ProgramChoice? drawProgram(
       d.agent.textures == null &&
       had.passBits == passBits &&
       had.inputs.passType == passType &&
-      had.agentFrame != null &&
-      identical(had.agentFrame, _agentFrame(f, d))) {
+      _frameHolds(had.agentFrame, had.objectVersion < 0, f, d)) {
     return had.inputs.choice;
   }
   final staticRequest = _staticRequest(f, d);
