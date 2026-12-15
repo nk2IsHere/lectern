@@ -210,9 +210,11 @@ PassRows passRows(
     .._from = draws
     .._version = version;
   if (kept) {
+    changeCounts[2]++;
     _keptRuns(f, p, keep, draws, kind, plan);
     if (changeCheck) _checkRuns(f, p, keep, draws, plan);
   } else {
+    changeCounts[3]++;
     _allRuns(f, p, keep, draws, plan);
   }
   return p;

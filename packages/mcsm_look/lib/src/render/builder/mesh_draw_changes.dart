@@ -103,8 +103,10 @@ List<MeshDraw> _gatherKept(BuildFrame f, bool shadow) {
   // alloc: once per source and slot
   final st = states[slot] ??= _GatherState();
   if (_gatherChanges(f, st, shadow, slot) case final list?) {
+    changeCounts[0]++;
     return changeCheck ? _checkGather(f, shadow, list) : list;
   }
+  changeCounts[1]++;
   st.list = _keptDraws(f, slot, _gather(f, f.source.agents, shadow, st));
   st.replaced = st.memo!.replaced;
   return st.list;
@@ -258,6 +260,11 @@ final changeCheck = Platform.environment['MCSM_CHANGE_CHECK'] == '1';
 
 /// The compares of the change check and the lists that differed.
 int changeChecks = 0, changeMisses = 0;
+
+/// The drawn views' gathers of the changed agents and of every agent, and
+/// the passes' rows made by their changed runs and by every run, so far.
+// alloc: once
+final changeCounts = List<int>.filled(4, 0);
 
 // alloc-cold: MCSM_CHANGE_CHECK runs only
 /// Gathers every agent of [f] after a gather of the changed agents gave
