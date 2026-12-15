@@ -460,6 +460,15 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   any one of its shaders, which made shards of 200 slower in warm-cache loads. A shader's first use still compiles its
   pipeline state.
 - An S2 slice's scene hosts keep only the agents' nodes (`SceneHost.drawn`).
+- The parsed data that the game keeps has compact forms. Each value reads the same as the plain decode's. The clips
+  of one skeleton share their skeleton tables within an isolate and keep their key pools in native memory; a clip that a
+  worker parsed moves its pools there when it arrives (`Clip.settle`). A curve keeps its keys in flat typed lists and a
+  float control's values and floats are one curve. A chore file is decoded one resource at a time. The agent entries of
+  an isolate share their keys and short strings. A material prop keeps its compiled material as JSON text. A mesh's
+  material prop is read when a mesh first asks for it. A sound bank keeps each event's record as the text of its file. A
+  mesh's whole glb, read for its vertices, is native memory. An isolate's first look into an episode's dependencies
+  reads the episode's asset list (Ep201's `assets.json`, 6.9 MB) for its outputs alone, walking the JSON in place. Each
+  job of a worker pool runs on an isolate of its own and reads the list again.
 
 S2's renderer makes a scene ready before its first frame, as the exe loads it ([s2/exe](../formats/s2/exe.md)
 "Background loads", "The recap at the wall clock"). A scene added in the background is listed on the build isolate for
@@ -931,6 +940,43 @@ and promoted by class) and `heap_young` between two heap snapshots of a profile 
   99 against 28, the old space 901–1,004 MB against 791–922. The young collections' survivors are 0.3 to 0.6 MB at
   the median on both sides in all three windows, the promotion 0.5 MB a second at the chasm, 2 at Beacon Town and 16
   to 18 at the cliffs, whose window starts in a load. The frame gaps of the other windows moved with the Mac's load.
+- The compact forms of the kept data ("Loads off the frame"; 2026-12-15, `$MCSM_DATA/evidence/compactjson/`). Samples of
+  Ep201 parsed alone and summed from heap snapshots: 300 clips held 15.5 MB of the Dart heap in 175,000 objects and
+  hold 2.4 MB in 29,000; 300 chores 28.7 and 16.4 MB; 1,000 agent entries 15.3 and 9.9 MB; the sim's sound banks
+  with their prefetch, read at a session's start, 171 and 65 MB (3.1 and 1.0 million objects). The heads that the scene
+  preload reads on workers for the sim's material runtime (Beacon Town: ~2,400 meshes), which wait decoded until the
+  agents' setup takes them, are cut to what that setup reads: Ep201's 8,492 heads as JSON from 224 to 61 MB. A
+  headless replay of Beacon Town's sim (425–440 s, preloading in real time) kept 16.8 MB of young objects on main, 12
+  MB of them clips and 2.5 MB chores.
+- Release players on the M2 Pro with `--verbose_gc` and `--snapshots=read`, main ebc213028 in two rounds against the
+  branch at loads 4 to 10, over the 15 s of wall time after the start or the switch. Young pauses p50/p90/max and
+  their sum in ms, MB promoted and the young collections' largest survivors in MB:
+
+  | Window | main, first round | main, second round | branch |
+  |---|---|---|---|
+  | Beacon Town's start (`ep201-owner`, 425 s) | 11.5/24.7/43.8, 1,365; 1,948; 61 | 10.8/22.9/40.2, 1,322; 1,930; 76 | 4.5/9.5/24.0, 590; 760; 32 |
+  | Ep101's switch to the forest stage (`ep101-A`, 604 s) | 1.5/9.6/36.2, 368; 404; 33 | 1.4/8.6/25.0, 298; 298; 38 | 1.2/4.7/10.8, 220; 225; 22 |
+  | Fred Town's start (`ep204-fred`, 1,602 s) | 8.9/37.1/64.8, 1,133; 1,388; 67 | 9.9/26.4/47.3, 1,036; 1,376; 54 | 5.2/17.4/40.2, 673; 687; 51 |
+
+  Without the walked asset lists (two rounds, the second with the cut heads) Ep101's switch came out as above and the
+  starts did not move beyond the noise of the loaded Mac. The starts promote their JSON in the first nine seconds,
+  of which old space keeps little: a mark gives back 200 to 800 MB each time. By the census (`--scavenge_census=1`)
+  of Beacon Town's window it is parsed JSON that survives two young collections, on main strings 0.86 GB, lists 0.47
+  GB, maps 0.19 GB and their index lists 0.20 GB, about the same with the cut heads. A headless replay of the same
+  window with the sim alone (one run each, `--verbose_gc`) summed young pauses of 1,742 ms on main, 515 ms without the
+  cut heads and 288 ms with them. It promoted 1,100, 759 and 442 MB. Its workers ran 40, 27 and 16 jobs of mesh
+  heads there, a count that moves with the replay's timing.
+- A macOS `sample` of the player in the first 8 s after Beacon Town's start, its Dart frames symbolized by `atos` from
+  the App framework's dSYM (`scripts/sample_run.sh` in the evidence folder), placed a third of the JSON decoding in
+  `SliceOverlays`' asset list: every worker job decoded the 6.9 MB list whole for its first file of a dependency, some
+  50 MB of maps and strings that the job held until it ended. The rest: the UI's mesh heads for the GPU
+  (`Assets._makeMesh`), the material descriptions (`SliceMaterials.withLooks`), the sim's mesh bounds
+  (`DrawnAgents._boundsOf`), a checkout's run trace (`RunTrace.tick`, the fast-forward's event log) and the particle
+  files. With the asset lists walked, the headless window of Beacon Town's sim summed 21 ms of young pauses in 31
+  collections, the longest 2.2 ms. It promoted 16 MB: its preload's worker jobs were done before the window. By the
+  census of the player's window, the branch with the walked lists promoted 750 MB against 1,943 MB on main, its strings
+  0.29 GB against 0.86 GB. The young collections' largest survivors were 31 MB against 64 MB. One young collection of
+  that run took 569 ms and promoted 12 MB, on a Mac that paged under the load of other runs.
 
 ### The worst scenes on the RTX
 
@@ -1911,6 +1957,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   over the budget). The budget on
   the Ep201 playtest route's 400–428 s is 0.65 MB a frame. The `alloc` lint finds allocations in the code
   ([testing](testing.md) "Code checks").
+- A real-time run of a checkout starts the snapshot shadow, which replays the route on an isolate of the same group
+  and adds its collections to the run's. A run that measures collections passes `--snapshots=read` or `off`, as a
+  release runs.
 - The GC in a release player: `MCSM_DART_FLAGS=--verbose_gc` logs every collection (its pause in ms, the fifth column) on
   stderr and `--new-gen=<MB>` sets the new generation's size (default 64). Setting `FLUTTER_ENGINE_SWITCHES` yourself
   makes the runner skip its own flags, the 64 MB new generation among them. The work inside a pause: macOS
@@ -2033,10 +2082,17 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   `--verbose_gc`, the corpus, episodes other than Ep102, Ep201 and Ep204 and D1's frames (its fingerprint and plan
   digests were). Main and the branch both fail `route_bench --mirror` on the Witherstorm route at 678.7 s
   (`obj_chestEllieInteriorA01`'s anchor, local and world in the replica), which is not traced.
-- Collections after a start or a switch: for about ten seconds the dialog lookahead's clips and chores, the material
-  props and the build isolate's mesh heads, parsed JSON that the game keeps, make scavenges of 10 to 25 MB of
-  survivors (15 to 40 ms on the M2 Pro). Kept in a compact form, or parsed from native bytes on use, they would not be
-  copied twice ("Collections and the frame graph").
+- Collections after a start or a switch ("Collections and the frame graph"): the starts of Beacon Town and Fred Town
+  still promote 0.7 GB of JSON that dies after two young collections in their first nine seconds, where main promotes
+  1.4 to 1.9 GB. Left of the sampled decoding: the UI's mesh heads for the GPU, which `MeshStreams.parse` decodes whole
+  for a small header, the material descriptions (`SliceMaterials.withLooks`), the sim's mesh bounds
+  (`DrawnAgents._boundsOf`) and the particle files. A worker pool that starts an isolate for each job reads the slice's
+  overlays and its caches again in each one. Not built: a compact form of the agent entries' value origins (an Expando
+  entry and a path list per container of a decoded entry), of the chore resources' property maps and of the clips'
+  samplers. Not checked: the RTX 4060 Ti, Windows and Linux, the corpus, a start from the main menu's save, the build
+  and UI isolates' own heaps (a profile build's heap snapshots), episodes other than Ep101, Ep201 and Ep204, the menu's
+  sound prefetch with the banks' text records, the final branch against main within one round (its runs came in a third
+  round) and the cut heads under route_bench's fingerprints, which replay without the preload's workers.
 - The parallel scavenger's workers wait for each other at its barriers, about a third of a steady scavenge on the Mac.
   The VM gives its tasks to the threads that are stopped at the safepoint, which can be a background job's thread at
   its lowered priority. A Dart patch could keep the tasks off threads below the caller's priority or take fewer workers
