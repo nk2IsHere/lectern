@@ -635,8 +635,10 @@ class SliceAssets {
   /// is the prop's own keys, then its parents. [LOCAL
   /// skM1_axel201_body.d3dmesh, skM1_axel201_skM1_axel201_clothes_M.prop]
   SliceMaterial? _propMaterial(String handle) {
-    for (final (prop, record, look) in _materialProps) {
-      if (symbolConcat('0' * 16, prop) != handle) continue;
+    for (final prop in _propsByHandle[handle] ?? const <String>[]) {
+      final compiled = _propCompiled.putIfAbsent(prop, () => _compiledOf(prop));
+      if (compiled == null) continue;
+      final (record, look) = compiled;
       var material = record;
       // Its base materials' runtime names under its own, as an embedded
       // instance takes them: the Admin's change of rig whitens through
@@ -663,14 +665,30 @@ class SliceAssets {
     return null;
   }
 
-  /// Every material prop's compiled material.
-  late final List<(String, Map<String, Object?>, LookMaterial?)>
-  _materialProps = [
-    for (final name in _sliceMaterials.propFiles())
-      if (name.endsWith('.prop'))
-        for (final (:record, :look) in _sliceMaterials.withLooks(name))
-          if (record['key'] == '__T3MaterialData__') (name, record, look),
-  ];
+  /// The material props by the handle a mesh names them by, in the order
+  /// of the slice's listing.
+  late final Map<String, List<String>> _propsByHandle = () {
+    final out = <String, List<String>>{};
+    for (final name in _sliceMaterials.propFiles()) {
+      if (name.endsWith('.prop')) {
+        (out[symbolConcat('0' * 16, name)] ??= []).add(name);
+      }
+    }
+    return out;
+  }();
+
+  /// The compiled material of each material prop read so far, null for a
+  /// prop without one.
+  final _propCompiled = <String, (Map<String, Object?>, LookMaterial?)?>{};
+
+  // alloc-cold: a material prop's first read.
+  /// Material prop [prop]'s first compiled material with its look.
+  (Map<String, Object?>, LookMaterial?)? _compiledOf(String prop) {
+    for (final (:record, :look) in _sliceMaterials.withLooks(prop)) {
+      if (record['key'] == '__T3MaterialData__') return (record, look);
+    }
+    return null;
+  }
 
   late final _sliceMaterials = SliceMaterials(dir);
 
