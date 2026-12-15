@@ -37,9 +37,14 @@ void main() {
       ]);
       final host = SimHost.open(a, log: (_) {});
       final sim = InlineSim(host);
-      final view = GameView(SliceIndex(_slice), log: sim.sharedLog)
-        ..onInput = sim.post
-        ..liveText = host.liveText;
+      final view =
+          GameView(
+              SliceIndex(_slice),
+              log: sim.sharedLog,
+              store: SimStoreReader(),
+            )
+            ..onInput = sim.post
+            ..liveText = host.liveText;
       view.apply(sim.snapshot());
       sim.startAudio(null);
       for (var i = 0; i < 1200; i++) {

@@ -1,8 +1,8 @@
 // Headless model of the player's sim isolate for GC work (perf): replays a
 // route with the game on a spawned isolate that sends each frame's
 // FrameSnapshot and DrawFrame to the main isolate, which applies them to a
-// GameView, as IsolateSim and the player's replica do (without the look and
-// the paint). Run under `dart --verbose_gc` (or `--observe` with
+// GameView, as IsolateSim and the player's UI view do with the plans built
+// on the build isolate (without the look and the paint). Run under `dart --verbose_gc` (or `--observe` with
 // tools/profiler) to see the snapshot's share of allocation and survival.
 //
 //   dart run tool/sim_gc_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
@@ -151,11 +151,16 @@ Future<void> main(List<String> args) async {
   await for (final m in port) {
     switch (m) {
       case ('root', final String root, final SendPort a):
-        view = GameView(SliceIndex(root));
+        view = GameView(
+          SliceIndex(root),
+          store: simStoreOn ? SimStoreReader() : null,
+          plans: false,
+        );
         ack = a;
       case ('frame', final FrameSnapshot s, final DrawFrame d, final bool on):
+        if (view!.slotArrival(s) case final w?) await w;
         final t0 = sw.elapsedMicroseconds;
-        view!
+        view
           ..apply(s)
           ..applyDraw(d);
         if (on) {
@@ -169,7 +174,7 @@ Future<void> main(List<String> args) async {
   }
   stdout.writeln(
     'view: $frames frames, apply ${(applyUs / frames / 1000).toStringAsFixed(3)} ms/frame, '
-    'states ${view?.runtime.states.length}',
+    'property sets ${view?.runtime.props.sets.length}',
   );
   // Done: exit explicitly, so worker isolates, pools or open ports (the
   // preloader's job pool, a VM service) can't keep the process alive.

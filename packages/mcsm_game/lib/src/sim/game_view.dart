@@ -161,6 +161,7 @@ class GameView {
     return s.arrival(f.storeFrame, const Duration(seconds: 1));
   }
 
+  // alloc-cold: a snapshot applied outside the frames' steps
   /// Applies [f] once the slot of its store frame has arrived
   /// ([slotArrival]).
   Future<void> applyArrived(FrameSnapshot f) async {

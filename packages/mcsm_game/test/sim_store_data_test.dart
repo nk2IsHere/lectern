@@ -35,7 +35,8 @@ Future<SimStoreCheck> _check(
   int luaAt = 0,
   bool small = false,
 }) async {
-  final x = FrameExtractor(g, shareLog: true, frameStore: true);
+  // The first replica gets every record, as without the store.
+  final x = FrameExtractor(g, shareLog: true, frameStore: true, records: true);
   if (small) {
     x.simStore!
       ..leastCapacity = 2

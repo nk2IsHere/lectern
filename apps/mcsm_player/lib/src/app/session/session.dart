@@ -486,14 +486,13 @@ class Session {
             onError: (m) => crashed = m,
           )
         : InlineSim(SimHost.open(a, log: log, start: chosen));
-    // A sim on its own isolate writes its frame store, which this isolate
-    // reads. With the plans built on the build isolate, the view keeps only
-    // what this isolate reads.
+    // The view reads the sim's frame store. With the plans built on the
+    // build isolate, it keeps only what this isolate reads.
     final remoteBuild = !sim.inline && a.planBuild == 'isolate';
     final view = GameView(
       SliceIndex(a.slice),
       log: sim.sharedLog,
-      store: !sim.inline && simStoreOn ? SimStoreReader() : null,
+      store: simStoreOn ? SimStoreReader() : null,
       plans: !remoteBuild,
     )..onInput = sim.post;
     if (sim case InlineSim(:final host)) view.liveText = host.liveText;

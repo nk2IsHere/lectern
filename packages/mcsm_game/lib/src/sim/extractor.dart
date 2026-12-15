@@ -35,6 +35,7 @@ class FrameExtractor {
     bool packPoses = true,
     bool? poseStore,
     bool? frameStore,
+    bool? records,
   }) : _packer = packPoses
            ? PosePacker(
                store:
@@ -53,6 +54,7 @@ class FrameExtractor {
         checked: Platform.environment['MCSM_ECS_CHECK'] == '1',
       );
     }
+    this.records = records ?? simStore == null;
     game.runtime.props.startTracking();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));
     game.onGameSaved = (bundle) {
@@ -72,6 +74,12 @@ class FrameExtractor {
   /// The frame store that each frame's extraction writes, null with
   /// `MCSM_ECS=off` or without packed poses.
   SimStore? simStore;
+
+  /// True when the snapshots carry what the store holds besides it: the
+  /// anchor and pose records, the chore states and the camera. A replica
+  /// without the store reads them. By default only an extractor without a
+  /// store sends them.
+  late final bool records;
 
   /// Ends the frame store.
   void close() => simStore?.close();
@@ -126,6 +134,19 @@ class FrameExtractor {
   }
 
   late final _onPose_ = _onPose;
+
+  /// A changed pose from the world for the store alone. A pose that is not
+  /// over a skeleton also goes in the snapshot, as the store holds no joint
+  /// names for it. A replica over the store reads no absolute pose.
+  void _storePose(String key, Map<String, JointValue>? value, bool absolute) {
+    simStore!.notePose(key, absolute);
+    if (value == null || absolute || poseSkeleton(value) != null) return;
+    // alloc: a frame that sends a pose not over a skeleton
+    final other = _otherPoses ??= <String, Map<String, JointValue>?>{};
+    other[key] = _packer!.pack(value);
+  }
+
+  late final _storePose_ = _storePose;
 
   // [extract]'s walk over the states: whether their order changed and whose
   // movers started or stopped.
@@ -400,10 +421,11 @@ class FrameExtractor {
     // every changed state, sent and copied again, each frame).
     // Walked through a tear-off made once, the walk's state in fields
     // (perf: a closure and its context a frame).
-    _orderChanged = rt.states.length != _order.length;
+    final records = this.records;
+    _orderChanged = records && rt.states.length != _order.length;
     _orderAt = 0;
     _moved = null;
-    rt.states.forEach(_stateOne_);
+    if (records) rt.states.forEach(_stateOne_);
     final orderChanged = _orderChanged;
     var moved = _moved;
     _moved = null;
@@ -497,29 +519,45 @@ class FrameExtractor {
     // the changed ones as values.
     final packer = _packer;
     final store = packer?.store;
-    // With the store, poses go into it and out as records as the world
+    // With the pose store, poses go into it and out as records as the world
     // finds them changed (perf: per animated agent a pose object, a record
     // and map entries, copied by every send on the way to the builder).
-    if (store != null) {
+    // Without records the frame store alone holds the anchors and the poses.
+    if (store != null || !records) {
       _records.begin();
       _otherPoses = _otherAbsolute = null;
     }
     var world = rt.world.takeDelta(
-      anchorsInto: _visitAnchors_,
-      onPose: store != null ? _onPose_ : null,
+      anchorsInto: records ? _visitAnchors_ : null,
+      sendsAnchors: records,
+      onPose: !records
+          ? _storePose_
+          : store != null
+          ? _onPose_
+          : null,
     );
-    List<(int, List<String>)> skeletons = const [];
     if (packer != null) {
-      if (store != null) {
-        final records = _records.take(store, game.frame);
-        if (records != null || _otherPoses != null || _otherAbsolute != null) {
+      if (!records) {
+        if (_otherPoses case final other?) {
+          // alloc: a frame that sends a pose not over a skeleton
+          world = WorldDelta(
+            locations: world.locations,
+            poses: other,
+            removedLocations: world.removedLocations,
+          );
+        }
+      } else if (store != null) {
+        final poseRecords = _records.take(store, game.frame);
+        if (poseRecords != null ||
+            _otherPoses != null ||
+            _otherAbsolute != null) {
           world = WorldDelta(
             locations: world.locations,
             poses: _otherPoses ?? const {},
             absolutePoses: _otherAbsolute ?? const {},
             anchors: world.anchors,
             removedLocations: world.removedLocations,
-            poseRecords: records,
+            poseRecords: poseRecords,
             anchorRecords: world.anchorRecords,
           );
         }
@@ -535,13 +573,17 @@ class FrameExtractor {
           world.absolutePoses.forEach(_noteAbsolute_);
         }
       }
-      skeletons = packer.takeNewSkeletons();
-      packer.endFrame();
     }
 
     // The frame store after the world's delta and before the property
-    // delta. Nothing between them writes the game.
+    // delta. Nothing between them writes the game. Its poses number the
+    // skeletons that they meet first.
     final sim = simStore?..write();
+    List<(int, List<String>)> skeletons = const [];
+    if (packer != null) {
+      skeletons = packer.takeNewSkeletons();
+      packer.endFrame();
+    }
     return FrameSnapshot(
       time: rt.time,
       frame: game.frame,
@@ -561,7 +603,7 @@ class FrameExtractor {
       upcoming: upcoming,
       scheduled: scheduled,
       sceneEndsIn: game.sceneEnd.endsIn,
-      cameraCurrent: rt.camera.current,
+      cameraCurrent: records ? rt.camera.current : null,
       rendered: game.render.drawn,
       sliceEnded: game.sliceEnded,
       focused: game.controls.focused,

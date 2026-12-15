@@ -2,9 +2,10 @@
 library;
 
 // The sim/UI boundary (perf plan C2): a GameView fed each frame's snapshot
-// answers what the player reads exactly as the live game does — every
-// property set, the agent states, the placement, the scenes, cameras, live
-// agents and texts — along the treehouse opening and an episode start.
+// and the sim's frame store answers what the player reads exactly as the
+// live game does — every property set, the placement and the poses, the
+// scenes, cameras, live agents and texts — along the treehouse opening and
+// an episode start.
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -51,6 +52,7 @@ void _mirror(
   final v = GameView(
     SliceIndex(g.slice.root),
     log: shareLog ? g.runtime.log : null,
+    store: x.simStore == null ? null : SimStoreReader(),
   );
   // One isolate: the view's touches and log lines reach the game at once.
   v.onInput = (op) => applyInput(g, [op]);

@@ -33,7 +33,10 @@ void main() {
       "LogicSet('1 - Jump To Beacontown Freewalk', true)",
     );
     final extractor = FrameExtractor(g);
-    final view = GameView(SliceIndex(g.slice.root));
+    final view = GameView(
+      SliceIndex(g.slice.root),
+      store: extractor.simStore == null ? null : SimStoreReader(),
+    );
     view.onInput = (op) => applyInput(g, [op]);
     RuntimeFrameSource source(SnapshotChanges? changes) => RuntimeFrameSource(
       view.runtime,

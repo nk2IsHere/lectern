@@ -68,12 +68,12 @@ void main() {
         kind: PlanKind.exePasses,
       );
       addTearDown(build.close);
-      final view = GameView(SliceIndex(_slice))
+      final view = GameView(SliceIndex(_slice), store: SimStoreReader())
         ..onApply = build.forward
         ..onApplyDraw = build.forwardDraw
         ..onInput = (op) => op is ReleaseOp ? build.release(op) : sim.post(op);
       final here = FramePlanMaker(view, ShaderIndex.load(_slice)!);
-      view.apply(await sim.snapshot());
+      await view.applyArrived(await sim.snapshot());
       sim.startAudio(null);
       var compared = 0;
       for (var i = 0; i < 900; i++) {
@@ -81,9 +81,8 @@ void main() {
           1 / 60,
           DrawRequest(view.slice.sceneName, const {}),
         );
-        view
-          ..apply(f.core)
-          ..applyDraw(f.draw!);
+        await view.applyArrived(f.core);
+        view.applyDraw(f.draw!);
         // Both build every frame, as the player does: each keeps the last
         // frame's view and worlds and the scene clock.
         final remote = build.build(f.dt, 16 / 9);

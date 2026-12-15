@@ -170,13 +170,15 @@ final class FrameSnapshot {
 
   /// The agents with chore states: every name in order when the order
   /// changed (null: as last frame), and the agents a chore's mover started
-  /// or stopped moving (true: moved; null: none). The player reads only
-  /// these of the states (its binding places a moved agent from the
-  /// world); poses go with [world], properties with [props].
+  /// or stopped moving (true: moved; null: none). Poses go with [world],
+  /// properties with [props]. Both are null with the sim's frame store,
+  /// whose `Placement.moved` holds the moved flags.
   final List<String>? stateOrder;
   final Map<String, bool>? moved;
 
-  /// Placement changes (attachments, poses, anchors).
+  /// Placement changes (attachments, poses, anchors). With the sim's frame
+  /// store it holds only the attachments and the poses that are not over a
+  /// skeleton.
   final WorldDelta world;
 
   /// Skeletons the packed poses ([PackedPose]) name for the first time: id
@@ -215,6 +217,7 @@ final class FrameSnapshot {
   /// ends, or -1. Not game state.
   final double sceneEndsIn;
 
+  /// The session's camera, null with the sim's frame store, which holds it.
   final CameraView? cameraCurrent;
   final bool rendered;
   final String? sliceEnded;

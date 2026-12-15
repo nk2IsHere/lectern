@@ -298,12 +298,16 @@ class AgentWorld {
   /// [onPose]: each changed pose (null: dropped) given to it instead of the
   /// delta's maps (perf: the game's packer writes them as records; the maps
   /// were made each frame only to be emptied).
+  ///
+  /// Without [sendsAnchors] the delta holds no anchors, for a replica that
+  /// reads them elsewhere.
   WorldDelta takeDelta({
     Map<String, JointValue?> anchors = const {},
     void Function(AnchorVisit visit)? visitAnchors,
     void Function(AnchorWriter writer)? anchorsInto,
     void Function(String agent, Map<String, JointValue>? pose, bool absolute)?
     onPose,
+    bool sendsAnchors = true,
   }) {
     // forEach, and the removed keys looked for only when there are any
     // (perf: a MapEntry per attachment and a copy of the keys each frame);
@@ -335,7 +339,7 @@ class AgentWorld {
     }
     var anchorDelta = const <String, JointValue?>{};
     AnchorRecords? anchorRecords;
-    if (anchorsInto != null || visitAnchors != null) {
+    if (sendsAnchors && (anchorsInto != null || visitAnchors != null)) {
       // As records (world_anchors.dart); with [anchorsInto] the writer is
       // handed over (a visit through a function of seven doubles boxed
       // each; perf).
@@ -343,7 +347,7 @@ class AgentWorld {
       anchorsInto?.call(_anchorWriter);
       visitAnchors?.call(_anchorWriter.visit);
       anchorRecords = _anchorWriter.take();
-    } else {
+    } else if (sendsAnchors) {
       final now = <String, JointValue>{
         for (final MapEntry(:key, :value) in anchors.entries)
           if (value != null) lowerName(key): value,

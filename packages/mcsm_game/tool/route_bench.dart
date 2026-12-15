@@ -37,12 +37,14 @@ event-log line and, every 5 s of game time, every live agent's world
 transform: two builds' files are equal iff the chore outputs, the event
 log and the agents' placement are bit-identical along the route.
 --mirror=<n> feeds each frame's FrameSnapshot into a
-GameView (a replica log, as across isolates) and checks it against the
-game every n frames (mirrorDiff), exiting 1 at the first difference;
-mirror.versions times the player's per-frame version check (every
-property agent's set and deepVersion on the replica). --ecs-check with
---mirror compares each frame's slot of the sim's frame store with the
-replica (SimStoreCheck), exiting 1 at the first difference.
+GameView over the sim's frame store (a replica log, as across isolates)
+and checks it against the game every n frames (mirrorDiff), exiting 1 at
+the first difference; mirror.versions times the player's per-frame
+version check (every property agent's set and deepVersion on the
+replica). --ecs-check with --mirror feeds a replica every record of the
+store's anchors, poses, chore states and camera instead and compares each
+frame's slot of the store with it (SimStoreCheck), exiting 1 at the first
+difference.
 BENCH_FRAMES=<path> writes one {"t": …} line per frame, so
 tools/profiler can attach (dart --observe) and window on game time;
 MCSM_BENCH_TAGS=1 runs each game phase under a UserTag of its name, so a
@@ -213,9 +215,12 @@ Future<void> main(List<String> args) async {
   FrameExtractor? extractor;
   GameView? view;
   if (mirrorEvery != null) {
-    extractor = FrameExtractor(g);
-    view = GameView(SliceIndex(g.slice.root))
-      ..onInput = (op) => applyInput(g, [op]);
+    final records = args.contains('--ecs-check');
+    final x = extractor = FrameExtractor(g, records: records ? true : null);
+    view = GameView(
+      SliceIndex(g.slice.root),
+      store: records || x.simStore == null ? null : SimStoreReader(),
+    )..onInput = (op) => applyInput(g, [op]);
   }
   var mirrorChecks = 0;
   final ecs = view != null && args.contains('--ecs-check')

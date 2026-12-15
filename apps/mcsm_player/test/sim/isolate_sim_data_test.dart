@@ -37,24 +37,31 @@ void main() {
       final logs = <String>[];
       final sim = await IsolateSim.spawn(a, log: logs.add);
       addTearDown(sim.close);
-      final view = GameView(SliceIndex(_slice))..onInput = sim.post;
-      view.apply(await sim.snapshot());
+      // The UI's view with the plans built on the build isolate.
+      final view = GameView(
+        SliceIndex(_slice),
+        store: SimStoreReader(),
+        plans: false,
+      )..onInput = sim.post;
+      addTearDown(() => view.store?.close());
+      await view.applyArrived(await sim.snapshot());
       sim
         ..startAudio(null)
         ..post(const FocusOp(true));
       final req = DrawRequest(view.slice.sceneName, const {});
       for (var i = 0; i < 300; i++) {
         final f = await sim.frame(1 / 60, req, trace: i == 299);
-        view
-          ..apply(f.core)
-          ..applyDraw(f.draw!);
+        await view.applyArrived(f.core);
+        view.applyDraw(f.draw!);
         if (i == 299) expect(f.after!.trace?['gate'], isTrue);
         // The player's reads make views in the sim too (touches, next frame).
         if (view.shownCamera case final c?) view.runtime.properties(c.agent);
       }
       expect(view.runtime.time, closeTo(5, 1e-6));
       expect(view.shownCamera, isNotNull);
-      expect(view.runtime.states, isNotEmpty);
+      // The camera and the camera agent's world come from the store.
+      expect(view.runtime.camera.current, isNotNull);
+      expect(view.store!.missed, 0);
       expect(view.runtime.props.sets.length, greaterThan(100));
       // The replica log holds the sim's lines (tails).
       expect(
@@ -76,7 +83,7 @@ void main() {
         onProgress: progress.add,
       );
       expect(r.reached, isTrue);
-      view.apply(await sim.snapshot());
+      await view.applyArrived(await sim.snapshot());
       expect(view.runtime.time, greaterThanOrEqualTo(12 - 1e-9));
       expect(await sim.eventsJson(), contains('chore_start'));
     },

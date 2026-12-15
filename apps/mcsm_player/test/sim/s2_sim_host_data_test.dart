@@ -66,9 +66,14 @@ void main() {
       expect(game.season.luaProfile, LuaProfile.minecraft2);
       expect(game.runtime.engine.rules, same(EngineRules.minecraft2));
       final sim = InlineSim(host);
-      final view = GameView(SliceIndex(_slice), log: sim.sharedLog)
-        ..onInput = sim.post
-        ..liveText = host.liveText;
+      final view =
+          GameView(
+              SliceIndex(_slice),
+              log: sim.sharedLog,
+              store: SimStoreReader(),
+            )
+            ..onInput = sim.post
+            ..liveText = host.liveText;
       view.apply(sim.snapshot());
       sim.startAudio(null);
       var frames = 0, shown = 0;

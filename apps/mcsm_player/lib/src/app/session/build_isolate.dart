@@ -9,7 +9,7 @@ import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex, WorldDelta;
+import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 import 'package:prismarine_loop/prismarine_loop.dart';
@@ -321,9 +321,9 @@ class BuildIsolate {
     registerBuildMods();
     final ops = <InputOp>[];
     // The replica reads the anchors and the poses from the sim's frame
-    // store, which the snapshots no longer carry here ([_slim]).
+    // store unless `MCSM_ECS=off`.
     final view =
-        GameView(SliceIndex(slice), store: _storeMode ? SimStoreReader() : null)
+        GameView(SliceIndex(slice), store: simStoreOn ? SimStoreReader() : null)
           ..onInput = (op) {
             // This replica's releases are the UI's (BuildIsolate.release).
             if (op is! ReleaseOp) ops.add(op);
@@ -518,31 +518,10 @@ String _missedLine(FrameSnapshot f, SimStoreReader s) =>
     '(store frame ${f.storeFrame}), ${s.missed} so far; the plan reads the '
     'slot of store frame ${s.reader?.frame ?? 0}';
 
-/// The build isolate's replica reads the anchors and the world poses from
-/// the sim's frame store unless `MCSM_ECS=off`.
-final _storeMode = simStoreOn;
-
-/// [f]'s world delta as the build isolate's replica reads it. With the
-/// store it holds the attachments and the poses that are not over a
-/// skeleton.
-WorldDelta _slimWorld(WorldDelta w) {
-  if (!_storeMode) return w;
-  if (w.locations.isEmpty && w.removedLocations.isEmpty && w.poses.isEmpty) {
-    return const WorldDelta();
-  }
-  // alloc: a frame whose attachments or other poses changed
-  return WorldDelta(
-    locations: w.locations,
-    removedLocations: w.removedLocations,
-    poses: w.poses,
-  );
-}
-
 /// [f] without what the builder's replica never reads: the event log's
-/// tail, the game's phases, the sim's timings, the agents' chore states
-/// and, with the store, the anchors and the poses (the builder reads
-/// properties from the property delta; perf: the states were most of each
-/// forward's copy).
+/// tail, the game's phases, the sim's timings and the agents' chore states
+/// (the builder reads properties from the property delta; perf: the states
+/// were most of each forward's copy).
 FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   time: f.time,
   frame: f.frame,
@@ -550,7 +529,7 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   dt: f.dt,
   props: f.props,
   stateOrder: null,
-  world: _slimWorld(f.world),
+  world: f.world,
   skeletons: f.skeletons,
   scenes: f.scenes,
   liveAgents: f.liveAgents,

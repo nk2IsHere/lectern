@@ -33,6 +33,8 @@ bool _sameState(AgentState? a, AgentState b) {
 /// property agents, scenes, every live agent's lookup, anchor, local
 /// transform, attachment, pose and world transform, and with [stores] every
 /// named property set's parents and own keys. At most [limit] are listed.
+/// A view over the sim's store gets no chore states and keeps no absolute
+/// poses, which are left out.
 List<String> mirrorDiff(
   GameSession g,
   GameView v, {
@@ -47,11 +49,14 @@ List<String> mirrorDiff(
   final rt = g.runtime, vr = v.runtime;
   check(vr.time == rt.time, 'time ${vr.time} vs ${rt.time}');
   check(v.frame == g.frame, 'frame ${v.frame} vs ${g.frame}');
+  final fromStore = v.store != null;
   final sk = rt.states.keys.toList(), vk = vr.states.keys.toList();
-  check('$sk' == '$vk', 'state order');
+  check(fromStore || '$sk' == '$vk', 'state order');
   for (final MapEntry(:key, :value) in rt.states.entries) {
-    check(_sameState(vr.states[key], value), 'state $key');
-    for (final absolute in const [false, true]) {
+    check(fromStore || _sameState(vr.states[key], value), 'state $key');
+    // The store holds the poses of live names only.
+    if (fromStore && v.store!.liveIdOf(key) < 0) continue;
+    for (final absolute in fromStore ? const [false] : const [false, true]) {
       check(
         _pose(vr.world.pose(key, absolute: absolute) ?? const {}) ==
             _pose(rt.world.pose(key, absolute: absolute) ?? const {}),
