@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:yaml/yaml.dart';
 
 import '../mcsm_paths.dart' show mcsmRoot;
+import 'asset_outputs.dart';
 import 'declaration_files.dart' show declarationSubjects;
 import 'game_file.dart';
 import 'game_format.dart' show baseRecordFile;
@@ -348,15 +349,15 @@ final class _EpisodeView {
   static _EpisodeView? read(String slice) {
     // An episode of the game folder lists its assets in assets.json; a
     // slice's manifest holds them (its last keys).
-    final List assets;
     final listed = overlayGameFile(slice, 'assets.json');
+    // Each isolate reads the list, a worker for each of its jobs: its
+    // outputs alone are made, not the list's several MB of JSON.
     if (listed != null) {
-      assets = jsonDecode(listed.readAsString()) as List;
-    } else {
-      final f = overlayGameFile(slice, 'manifest.json');
-      if (f == null) return null;
-      assets = _tail(f.bytes())['assets'] as List? ?? const [];
+      return _EpisodeView(_PathSet(assetOutputs(listed.view())));
     }
+    final f = overlayGameFile(slice, 'manifest.json');
+    if (f == null) return null;
+    final assets = _tail(f.bytes())['assets'] as List? ?? const [];
     return _EpisodeView(
       _PathSet([
         for (final a in assets.cast<Map>())
