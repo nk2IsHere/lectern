@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing, ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
+import '../ecs/store_tables.dart';
 import '../input/input.dart';
 import '../input/pad.dart';
 import '../scenes/scenes.dart' show GameAgent;
@@ -140,7 +141,16 @@ final class FrameSnapshot {
     this.phases = const [],
     this.timings = const [],
     this.extensions,
+    this.storeFrame = 0,
+    this.store,
   });
+
+  /// The frame of the sim store's slot that holds this frame, 0 when the
+  /// sim wrote none.
+  final int storeFrame;
+
+  /// The sim store's table changes, null when none.
+  final StoreTables? store;
 
   /// The extensions' parts of the frame by id, or null when none changed
   /// (GameExtensionState.takeFrame).

@@ -21,6 +21,11 @@ export 'src/api/threads.dart';
 export 'src/api/transforms.dart';
 export 'src/api/verb_gaps.dart' show keepVerbGapsPref;
 export 'src/api/versions.dart';
+export 'src/ecs/sim.g.dart';
+export 'src/ecs/sim_store.dart';
+export 'src/ecs/sim_store_check.dart';
+export 'src/ecs/sim_store_reader.dart';
+export 'src/ecs/store_tables.dart';
 export 'src/enlighten/enlighten_update.dart'
     show EnlightenUpdate, disposeEnlighten, enlightenOf;
 export 'src/ext/extension.dart';

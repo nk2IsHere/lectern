@@ -7,6 +7,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../api/rest.dart' show cameraFarOf, cameraFov, cameraNearOf;
+import '../ecs/sim_store.dart';
 import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../lua/objects.dart' show symbolOfLua;
 import '../persist/user_store.dart' show UserStore;
@@ -33,6 +34,7 @@ class FrameExtractor {
     this.shareLog = false,
     bool packPoses = true,
     bool? poseStore,
+    bool? frameStore,
   }) : _packer = packPoses
            ? PosePacker(
                store:
@@ -42,6 +44,15 @@ class FrameExtractor {
                    : null,
              )
            : null {
+    final packer = _packer;
+    if (packer != null &&
+        (frameStore ?? Platform.environment['MCSM_ECS'] != 'off')) {
+      simStore = SimStore(
+        game,
+        packer,
+        checked: Platform.environment['MCSM_ECS_CHECK'] == '1',
+      );
+    }
     game.runtime.props.startTracking();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));
     game.onGameSaved = (bundle) {
@@ -57,6 +68,13 @@ class FrameExtractor {
   /// The snapshot's poses' blocks (null: poses as lists of their own, or
   /// the engine's maps).
   PoseStore? get poseStore => _packer?.store;
+
+  /// The frame store that each frame's extraction writes, null with
+  /// `MCSM_ECS=off` or without packed poses.
+  SimStore? simStore;
+
+  /// Ends the frame store.
+  void close() => simStore?.close();
 
   final GameSession game;
 
@@ -79,6 +97,7 @@ class FrameExtractor {
   /// records; a pose not over a skeleton into this frame's other poses.
   void _onPose(String key, Map<String, JointValue>? value, bool absolute) {
     final packer = _packer!, store = packer.store!, f = game.frame;
+    simStore?.notePose(key, absolute);
     final slot = absolute
         ? _worldAbsSlots[key] ??= store.slot('wa:$key')
         : _worldSlots[key] ??= store.slot('w:$key');
@@ -511,11 +530,18 @@ class FrameExtractor {
         if (world.absolutePoses.isNotEmpty) {
           world.absolutePoses.updateAll(_packOne_);
         }
+        if (simStore != null) {
+          world.poses.forEach(_notePose_);
+          world.absolutePoses.forEach(_noteAbsolute_);
+        }
       }
       skeletons = packer.takeNewSkeletons();
       packer.endFrame();
     }
 
+    // The frame store after the world's delta, before the property delta:
+    // nothing between them writes the game.
+    final sim = simStore?..write();
     return FrameSnapshot(
       time: rt.time,
       frame: game.frame,
@@ -551,8 +577,14 @@ class FrameExtractor {
       phases: phases,
       timings: timings,
       extensions: (game.extensions..afterTick(game)).takeFrame(),
+      storeFrame: sim?.lastFrame ?? 0,
+      store: sim?.takeTables(),
     );
   }
+
+  void _notePose(String key, Object? _) => simStore!.notePose(key, false);
+  void _noteAbsolute(String key, Object? _) => simStore!.notePose(key, true);
+  late final _notePose_ = _notePose, _noteAbsolute_ = _noteAbsolute;
 
   /// What the player draws, for the hosts it has ([req]): the cameras of
   /// the shown scene and of each other drawn scene (unhidden, with a host:

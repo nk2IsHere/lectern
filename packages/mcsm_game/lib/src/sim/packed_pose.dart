@@ -238,6 +238,9 @@ final class PosePacker {
 
   int lastAddress = 0, lastFloats = 0;
 
+  /// The id of [sk] when a pose over it was packed, else -1.
+  int idOf(SkeletonData sk) => _ids[sk] ?? -1;
+
   int _register(SkeletonData sk) {
     final id = _ids.length;
     _new.add((id, sk.names));
