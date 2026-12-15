@@ -616,7 +616,14 @@ class SliceAssets {
 
   /// The runtime names of the material data prop [file] inherits (its
   /// `__T3MaterialData__`, found through its parents).
-  Map<String, String> _baseRuntime(String file) {
+  Map<String, String> _baseRuntime(String file) =>
+      _baseRuntimes[file] ??= _readBaseRuntime(file);
+
+  // alloc: once per slice's assets
+  final _baseRuntimes = <String, Map<String, String>>{};
+
+  // alloc-cold: a material prop's first read.
+  Map<String, String> _readBaseRuntime(String file) {
     final data = _propValue(file, _key('__T3MaterialData__'));
     if (data is! Map) return const {};
     return {
