@@ -717,8 +717,15 @@ class AgentWorld {
     Map<String, JointValue>? pose,
     int depth = 0,
   }) {
-    final v = local(agent);
-    out.setFromTranslationRotationScale(v.translation, v.rotation, _one);
+    // The anchor is read in place where the nodes allow it. It holds the
+    // same float32 values as the anchor's JointValue, which a moved anchor
+    // makes anew.
+    if (_anchorInto(agent, _localQ, _localT)) {
+      out.setFromTranslationRotationScale(_localT, _localQ, _one);
+    } else {
+      final v = sceneLocal(agent);
+      out.setFromTranslationRotationScale(v.translation, v.rotation, _one);
+    }
     final li = parentOf(agent);
     if (li != null && li.attached && depth < 16) {
       final bone =
@@ -745,9 +752,12 @@ class AgentWorld {
     return j == null ? out : (out..multiply(j));
   }
 
-  /// [worldInto]'s parent matrices by depth, and its joint matrix.
+  /// [worldInto]'s parent matrices by depth, its joint matrix and the
+  /// parts of an agent's local transform.
   final _parents = <Matrix4>[];
   final _jointScratch = Matrix4.zero();
+  final _localQ = Quaternion.identity();
+  final _localT = Vector3.zero();
   static final _one = Vector3(1, 1, 1);
 
   /// [agent]'s skeleton joint [joint] (a name or its Symbol) in the agent's
@@ -784,25 +794,29 @@ class AgentWorld {
     // The poser holds only these references: the last one made for the
     // agent again while they are the same objects (perf: a poser and a
     // record per ask, several asks per agent a frame).
-    final had = _posers[agent];
+    final posers = pose == null ? _worldPosers : _posers;
+    final had = posers[agent];
     if (had != null &&
         identical(had._sk, sk) &&
         identical(had._pose, p) &&
         identical(had._byIndex, values)) {
       return had;
     }
-    // The world's pose moved: its poser refilled (perf: one per animated
-    // agent a frame); a caller's pose gets its own, never a world poser.
-    if (pose == null && had != null && had._world) {
+    // A world's pose that moved refills its poser, which spares a poser per
+    // animated agent a frame. A caller's pose gets a poser of its own, kept apart
+    // from the world's. Asks of both kinds for one agent in a frame would
+    // otherwise make a new poser at each turn.
+    if (pose == null && had != null) {
       return had
         .._sk = sk
         .._pose = p
         .._byIndex = values;
     }
-    return _posers[agent] = JointPoser._(sk, p, values).._world = pose == null;
+    return posers[agent] = JointPoser._(sk, p, values);
   }
 
-  final _posers = <String, JointPoser>{};
+  /// The posers of the world's poses and of callers' poses, by agent.
+  final _worldPosers = <String, JointPoser>{}, _posers = <String, JointPoser>{};
 
   /// Lerp translation, shortest-arc slerp rotation (`Quaternion::Slerp`).
   static JointValue blend(JointValue a, JointValue b, double w) {

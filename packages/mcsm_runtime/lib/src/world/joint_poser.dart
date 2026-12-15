@@ -8,9 +8,6 @@ final class JointPoser {
   Map<String, JointValue> _pose;
   List<JointValue>? _byIndex;
 
-  /// Made for the world's pose of its agent (refilled as it moves).
-  bool _world = false;
-
   /// Joint [joint] (a name or its Symbol) in the agent's root space; null
   /// without such a joint. [prefixes] as AgentWorld.jointLocal takes them.
   Matrix4? local(String joint, {JointPrefixes? prefixes, Matrix4? into}) {
