@@ -240,17 +240,26 @@ final class SimStore {
       abs += world.pose(n, absolute: true)?.length ?? 0;
     }
     if (!sizeByNeed) names = joints = abs = 0;
-    int room(int now, int need, int least, bool grow) {
+    // A size whose need the walk above does not count keeps what it had.
+    int room(int now, int need, int least, bool grow, {required bool keep}) {
       var n = (need + (need >> 1) + 255) & ~255;
       if (n < least) n = least;
+      if (keep && n < now) n = now;
       if (grow && n < now * 2) n = now * 2;
       return n;
     }
 
-    _capacity = room(_capacity, names, leastCapacity, _growCapacity);
-    _joints = room(_joints, joints, leastJoints, _growJoints);
-    _absJoints = room(_absJoints, abs, leastJoints, _growAbs);
-    _meshes = room(_meshes, 0, leastMeshes, _growMeshes);
+    final keep = !sizeByNeed;
+    _capacity = room(
+      _capacity,
+      names,
+      leastCapacity,
+      _growCapacity,
+      keep: keep,
+    );
+    _joints = room(_joints, joints, leastJoints, _growJoints, keep: keep);
+    _absJoints = room(_absJoints, abs, leastJoints, _growAbs, keep: keep);
+    _meshes = room(_meshes, 0, leastMeshes, _growMeshes, keep: true);
     _growCapacity = _growJoints = _growAbs = _growMeshes = _shrink = false;
     close();
     final w = _w = FrameWriter.create(
