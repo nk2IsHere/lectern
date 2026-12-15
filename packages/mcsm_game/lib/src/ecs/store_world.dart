@@ -64,6 +64,45 @@ final class StoreWorld {
 
   late final _noteOne_ = _noteOne;
 
+  /// Writes the world matrix of [agent] (any spelling) into [out], as the sim
+  /// made it into its entity's `Placement` of the bound slot. Returns false
+  /// when the name has no live entity there.
+  bool worldInto(String agent, Matrix4 out) {
+    final id = store.liveIdOf(agent);
+    if (id < 0) return false;
+    final p = store.tables!.placement, m = out.storage;
+    for (var k = 0; k < 16; k++) {
+      m[k] = p.world(id, k);
+    }
+    return true;
+  }
+
+  /// The session's camera in the bound slot, null without one or without a
+  /// bound slot. The view is made again only when the component changed.
+  CameraView? camera() {
+    final t = store.tables, r = store.reader;
+    if (t == null || r == null || r.slot < 0) return null;
+    final c = t.camera, at = c.version(0);
+    if (_cameraOf == store.attaches && _cameraAt == at) return _camera;
+    _cameraOf = store.attaches;
+    _cameraAt = at;
+    final agent = c.agent(0);
+    return _camera = agent == 0
+        ? null
+        : _newCamera(store.strings[agent], c.fov(0), c.near(0), c.far(0));
+  }
+
+  CameraView? _camera;
+  int _cameraOf = -1, _cameraAt = -1;
+
+  // alloc-cold: a frame whose camera changed
+  static CameraView _newCamera(
+    String agent,
+    double fov,
+    double near,
+    double far,
+  ) => CameraView(agent, fov, near: near, far: far);
+
   /// Adds the agents whose anchor, world or pose the slot bound last changed
   /// to [changes], once, or every agent when the slot was not copied from
   /// the slot bound before it.

@@ -1,8 +1,14 @@
+import 'dart:io' show Platform;
+
 import 'package:mcsm_runtime/mcsm_runtime.dart' show lowerName;
 import 'package:prismarine_ecs/prismarine_ecs.dart';
 
 import 'sim.g.dart';
 import 'store_tables.dart';
+
+/// True unless `MCSM_ECS=off`, which turns the sim's frame store and its
+/// reads off.
+final simStoreOn = Platform.environment['MCSM_ECS'] != 'off';
 
 /// A reader of the sim's frame store on another isolate. It attaches to
 /// each store that a frame's tables start, keeps the names of the entities

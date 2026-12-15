@@ -18,7 +18,7 @@ extension _SessionStep on Session {
     if (next == null) return;
     _next = null;
     final f = await next;
-    view.apply(f.core);
+    await view.applyArrived(f.core);
     // A held frame's bridge is skipped (a fast-forward or close follows;
     // the next update starts what plays then).
     if (f.draw case final d?) view.applyDraw(d);
@@ -69,6 +69,7 @@ extension _SessionStep on Session {
       awaitedMs - (UiWork.paintMicros - painted) / 1000,
     );
     _dt = f.dt;
+    if (view.slotArrival(f.core) case final w?) await w;
     final applySw = Stopwatch()..start();
     view.apply(f.core);
     onTiming?.call('view.apply', applySw.elapsedMicroseconds / 1000);

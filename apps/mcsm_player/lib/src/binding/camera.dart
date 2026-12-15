@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_game/mcsm_game.dart' show GameView;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Vector3;
@@ -33,15 +34,15 @@ class ViewCamera {
   Vector3 get forward => (target - position).normalized();
 }
 
-/// The camera of [view] from the replica's world: the matrix of the camera
+/// The camera of [view] from [game]'s world: the matrix of the camera
 /// agent mirrored into the `.fscene` frame, looking along its local −Z with
 /// +Y up, and the director's FoV × scale as the exe renders it: a vertical
 /// angle of FoV × π/240 between the camera's own clip planes. The renderer
-/// draws from the replica, so this is the drawn camera, for the review's
+/// draws from the same state, so this is the drawn camera, for the review's
 /// and the recorder's facts. Null when the slice has no such agent.
-ViewCamera? worldCamera(Runtime rt, CameraView view) {
-  if (rt.slice.agent(view.agent) == null) return null;
-  mirrorWorld(rt.world.worldInto(view.agent, _cameraWorld));
+ViewCamera? worldCamera(GameView game, CameraView view) {
+  if (game.slice.agent(view.agent) == null) return null;
+  mirrorWorld(game.worldInto(view.agent, _cameraWorld));
   final c = telltaleCamera(_cameraWorld, fieldOfView: view.fovDegrees);
   return ViewCamera(
     position: c.eye,

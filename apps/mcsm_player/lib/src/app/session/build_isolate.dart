@@ -520,7 +520,7 @@ String _missedLine(FrameSnapshot f, SimStoreReader s) =>
 
 /// The build isolate's replica reads the anchors and the world poses from
 /// the sim's frame store unless `MCSM_ECS=off`.
-final _storeMode = Platform.environment['MCSM_ECS'] != 'off';
+final _storeMode = simStoreOn;
 
 /// [f]'s world delta as the build isolate's replica reads it. With the
 /// store it holds the attachments and the poses that are not over a

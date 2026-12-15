@@ -10,6 +10,7 @@ import 'package:mcsm_look/mcsm_look.dart'
     show EnlightenDusterRequest, EnlightenMap, FinalAntiAliasing, ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_ui/prismarine_ui.dart' show UiReplica;
+import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import '../ecs/sim_store_reader.dart';
 import '../ecs/store_world.dart';
@@ -101,13 +102,25 @@ class GameView {
 
   /// [log]: the sim's own event log (one isolate), else a replica log whose
   /// adds are forwarded to the sim as [LogOp]s. With [store] the replica
-  /// reads the anchors and the world poses from the sim's frame store and
-  /// applies no records of them.
-  GameView(SliceIndex slice, {EventLog? log, SimStoreReader? store})
-    : this._(slice, log, store == null ? null : StoreWorld(store));
+  /// reads the anchors, the world poses and the camera from the sim's frame
+  /// store and applies no records of them. A view with a [store] and without
+  /// [plans] serves an isolate that builds no plans. It keeps no poses,
+  /// skeletons, chore states or attachments and marks no changes.
+  GameView(
+    SliceIndex slice, {
+    EventLog? log,
+    SimStoreReader? store,
+    bool plans = true,
+  }) : this._(
+         slice,
+         log,
+         store == null ? null : StoreWorld(store),
+         lean: store != null && !plans,
+       );
 
-  GameView._(this.slice, EventLog? log, this._store)
-    : runtime = Runtime.replica(slice, eventLog: log, nodes: _store?.nodes) {
+  GameView._(this.slice, EventLog? log, this._store, {required bool lean})
+    : _lean = lean,
+      runtime = Runtime.replica(slice, eventLog: log, nodes: _store?.nodes) {
     if (_store case final s?) {
       s.binder = _poses;
       runtime.world.poseOf = s.poseOf_;
@@ -132,6 +145,35 @@ class GameView {
   /// The reader of the sim's frame store, null for a replica that applies
   /// every record.
   SimStoreReader? get store => _store?.store;
+
+  /// True for a view over a store whose isolate builds no plans.
+  final bool _lean;
+
+  /// Returns null when the slot of [f]'s store frame is bound or kept, or
+  /// when the view reads no store. Otherwise applies [f]'s store tables and
+  /// returns a wait for the slot of at most a second. A store attached with
+  /// a snapshot sends its slots after it.
+  Future<bool>? slotArrival(FrameSnapshot f) {
+    final s = _store?.store;
+    if (s == null || f.storeFrame == 0) return null;
+    s.apply(f.store);
+    if (s.has(f.storeFrame)) return null;
+    return s.arrival(f.storeFrame, const Duration(seconds: 1));
+  }
+
+  /// Applies [f] once the slot of its store frame has arrived
+  /// ([slotArrival]).
+  Future<void> applyArrived(FrameSnapshot f) async {
+    if (slotArrival(f) case final w?) await w;
+    apply(f);
+  }
+
+  /// Writes the world matrix of [agent] into [out] and returns it, from the
+  /// sim's store for a live name, else from the replica's world.
+  Matrix4 worldInto(String agent, Matrix4 out) =>
+      _store?.worldInto(agent, out) ?? false
+      ? out
+      : runtime.world.worldInto(agent, out);
 
   /// The replica runtime: properties, states, placement, log, time, camera.
   final Runtime runtime;
@@ -285,14 +327,16 @@ class GameView {
     final changes = this.changes..begin();
     final store = _store;
     store?.bind(f.store, f.storeFrame);
-    if (f.runtimeEntries.isNotEmpty ||
-        f.liveAgents != null ||
-        f.skeletons.isNotEmpty ||
-        f.scenes != null ||
-        f.textures != null ||
-        f.textureVersion != textureOverrideVersion ||
-        f.world.locations.isNotEmpty ||
-        f.world.removedLocations.isNotEmpty) {
+    final lean = _lean;
+    if (!lean &&
+        (f.runtimeEntries.isNotEmpty ||
+            f.liveAgents != null ||
+            f.skeletons.isNotEmpty ||
+            f.scenes != null ||
+            f.textures != null ||
+            f.textureVersion != textureOverrideVersion ||
+            f.world.locations.isNotEmpty ||
+            f.world.removedLocations.isNotEmpty)) {
       changes.every();
     }
     final replacedBefore = scenesReplaced;
@@ -337,6 +381,52 @@ class GameView {
       slice.liveAgentsChanged();
     }
     runtime.applyPropDelta(f.props);
+    if (!lean) _applyWorld(f, store, changes);
+    runtime
+      ..time = f.time
+      ..camera.current = store == null ? f.cameraCurrent : store.camera();
+    if (f.logTail case final tail?) runtime.log.append(tail);
+    frame = f.frame;
+    clock = f.clock;
+    _frameAt[frame & (_ring - 1)] = frame;
+    _clockAt[frame & (_ring - 1)] = clock;
+    rendered = f.rendered;
+    sliceEnded = f.sliceEnded;
+    focused = f.focused;
+    godMode = f.godMode;
+    renderQuality = f.renderQuality;
+    renderQualityPref = f.renderQualityPref;
+    antiAliasing = f.antiAliasing;
+    if (f.scenes case final scenes?) active = scenes;
+    if (f.scenes != null ||
+        parts != null && (replacedBefore || scenesReplaced)) {
+      _setDrawn();
+    }
+    propertyAgents.addAll(f.propertyAgents);
+    visibilityChanged.addAll(f.visibilityChanged);
+    preloadRequests.addAll(f.preloadRequests);
+    upcoming.addAll(f.upcoming);
+    if (f.scheduled.isNotEmpty) scheduled.addAll(f.scheduled);
+    sceneEndsIn = f.sceneEndsIn;
+    cursorSets = f.cursorSets;
+    if (f.savePreviews.isNotEmpty) savePreviews.addAll(f.savePreviews);
+    textureOverrideVersion = f.textureVersion;
+    if (f.textures case final t?) _textures = t;
+    // The replica no longer names what this snapshot replaced: those pose
+    // blocks go back to the sim with the next request (the binding reads
+    // this frame's, which stay held).
+    onInput?.call(ReleaseOp(f.frame));
+    onApplied?.call(f);
+  }
+
+  /// Applies what a view that serves plans keeps of [f] besides its
+  /// properties: the skeletons, the poses or the store's changes, the
+  /// chore states and the attachments.
+  void _applyWorld(
+    FrameSnapshot f,
+    StoreWorld? store,
+    SnapshotChanges changes,
+  ) {
     changes.addSets(runtime, runtime.props.applied);
     if (f.skeletons.isNotEmpty) _poses.addSkeletons(f.skeletons);
     for (final p in f.world.poses.values) {
@@ -381,41 +471,6 @@ class GameView {
       };
     }
     runtime.world.applyDelta(f.world);
-    runtime
-      ..time = f.time
-      ..camera.current = f.cameraCurrent;
-    if (f.logTail case final tail?) runtime.log.append(tail);
-    frame = f.frame;
-    clock = f.clock;
-    _frameAt[frame & (_ring - 1)] = frame;
-    _clockAt[frame & (_ring - 1)] = clock;
-    rendered = f.rendered;
-    sliceEnded = f.sliceEnded;
-    focused = f.focused;
-    godMode = f.godMode;
-    renderQuality = f.renderQuality;
-    renderQualityPref = f.renderQualityPref;
-    antiAliasing = f.antiAliasing;
-    if (f.scenes case final scenes?) active = scenes;
-    if (f.scenes != null ||
-        parts != null && (replacedBefore || scenesReplaced)) {
-      _setDrawn();
-    }
-    propertyAgents.addAll(f.propertyAgents);
-    visibilityChanged.addAll(f.visibilityChanged);
-    preloadRequests.addAll(f.preloadRequests);
-    upcoming.addAll(f.upcoming);
-    if (f.scheduled.isNotEmpty) scheduled.addAll(f.scheduled);
-    sceneEndsIn = f.sceneEndsIn;
-    cursorSets = f.cursorSets;
-    if (f.savePreviews.isNotEmpty) savePreviews.addAll(f.savePreviews);
-    textureOverrideVersion = f.textureVersion;
-    if (f.textures case final t?) _textures = t;
-    // The replica no longer names what this snapshot replaced: those pose
-    // blocks go back to the sim with the next request (the binding reads
-    // this frame's, which stay held).
-    onInput?.call(ReleaseOp(f.frame));
-    onApplied?.call(f);
   }
 
   void _changedKey(String agent, Object? _) => changes.add(lowerName(agent));

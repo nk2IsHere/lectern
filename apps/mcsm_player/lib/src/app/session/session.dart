@@ -414,7 +414,7 @@ class Session {
     await _drain();
     final r = await sim.fastForward(target, onProgress: onProgress);
     // The view catches up with the state it reached.
-    view.apply(await sim.snapshot());
+    await view.applyArrived(await sim.snapshot());
     return r;
   }
 
@@ -486,8 +486,16 @@ class Session {
             onError: (m) => crashed = m,
           )
         : InlineSim(SimHost.open(a, log: log, start: chosen));
-    final view = GameView(SliceIndex(a.slice), log: sim.sharedLog)
-      ..onInput = sim.post;
+    // A sim on its own isolate writes its frame store, which this isolate
+    // reads. With the plans built on the build isolate, the view keeps only
+    // what this isolate reads.
+    final remoteBuild = !sim.inline && a.planBuild == 'isolate';
+    final view = GameView(
+      SliceIndex(a.slice),
+      log: sim.sharedLog,
+      store: !sim.inline && simStoreOn ? SimStoreReader() : null,
+      plans: !remoteBuild,
+    )..onInput = sim.post;
     if (sim case InlineSim(:final host)) view.liveText = host.liveText;
     // The renderer draws the frame with the builder the slice's data asks
     // for ([PlanKind]). Its plans are built on the build isolate, whose
@@ -500,7 +508,7 @@ class Session {
       );
     }
     BuildIsolate? planBuild;
-    if (!sim.inline && a.planBuild == 'isolate') {
+    if (remoteBuild) {
       final b = planBuild = await BuildIsolate.spawn(
         a.slice,
         log: log,
@@ -513,7 +521,7 @@ class Session {
         ..onApplyDraw = b.forwardDraw
         ..onInput = (op) => op is ReleaseOp ? b.release(op) : sim.post(op);
     }
-    view.apply(await sim.snapshot());
+    await view.applyArrived(await sim.snapshot());
     final s = Session._(sim, view, a, log)
       ..pipelined = !sim.inline && a.capture == null
       .._crashed = (() => crashed)
@@ -732,6 +740,7 @@ class Session {
     // The renderer and the build isolate read the sim's pose blocks in
     // place, so they end before the sim frees them.
     await renderer?.close();
+    view.store?.close();
     await sim.close();
     uiKit.dispose();
     await output?.dispose();
@@ -854,7 +863,7 @@ class Session {
     // the drawn camera's facts for the review and the recorder.
     final camView = view.shownCamera;
     final camera =
-        debugCamera ?? (camView == null ? null : worldCamera(rt, camView));
+        debugCamera ?? (camView == null ? null : worldCamera(view, camView));
     // The game's own render skip (RenderDelay, a popped "Chore" camera
     // layer) keeps the previous frame; a host
     // is shown only once applied.

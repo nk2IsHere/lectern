@@ -133,7 +133,13 @@ Future<void> main(List<String> args) async {
   }
 
   final ops = <InputOp>[];
-  final uiView = GameView(SliceIndex(g.slice.root))..onInput = ops.add;
+  // The UI's view reads the store and keeps only what the UI reads, as the
+  // player's does with plans built on the build isolate.
+  final uiView = GameView(
+    SliceIndex(g.slice.root),
+    store: extractor.simStore == null ? null : SimStoreReader(),
+    plans: false,
+  )..onInput = ops.add;
   // The build isolate's replica reads the store, as the player's does.
   final buildView =
       GameView(
