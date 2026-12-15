@@ -17,6 +17,7 @@ import '../materials/t3_material.dart';
 import '../overlay_source.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
+import 'prop_file.dart';
 
 /// A batch's bounding sphere in its mesh's space: T3MeshBatch's stored
 /// mBoundingSphere, which the exe culls a batch by; for slices whose mesh
@@ -83,7 +84,7 @@ class SliceAssets {
 
   final _streams = <String, MeshStreams?>{};
   final _spheres = <String, List<BoundingSphere>>{};
-  final _props = <String, _Prop?>{};
+  final _props = <String, PropFile?>{};
   final _materials = <String, SliceMaterial?>{};
   final _textures = <String, TextureInfo?>{};
 
@@ -778,7 +779,7 @@ class SliceAssets {
   Object? _propValue(String file, String key) {
     final p = _props.putIfAbsent(file, () => _timed(() => _readProp(file)));
     if (p == null) return null;
-    if (p.own.containsKey(key)) return p.own[key];
+    if (p.has(key)) return p[key];
     for (final par in p.parents) {
       final v = _propValue(par, key);
       if (v != null) return v;
@@ -786,35 +787,11 @@ class SliceAssets {
     return null;
   }
 
-  _Prop? _readProp(String file) {
-    final Map<String, Object?> root;
-    if (propRoot?.call(file) case final r?) {
-      root = r;
-    } else {
-      final f = sliceGameFile(dir, 'json/prop/$file.json');
-      if (f == null) return null;
-      root =
-          (jsonDecode(f.readAsString()) as Map)['root'] as Map<String, Object?>;
-    }
-    final own = <String, Object?>{};
-    for (final e in (root['props'] as List).cast<Map>()) {
-      own.putIfAbsent(
-        symbolHex((e['key'] as Map)[r'$sym'] as String),
-        () => e['value'],
-      );
-    }
-    return _Prop(own, [
-      for (final par in (root['parents'] as List? ?? const []).cast<Map>())
-        par['file'] as String,
-    ]);
+  PropFile? _readProp(String file) {
+    if (propRoot?.call(file) case final r?) return PropFile.ofRoot(r);
+    final f = sliceGameFile(dir, 'json/prop/$file.json');
+    return f == null ? null : PropFile.read(f, _key('__T3MaterialData__'));
   }
-}
-
-/// A prop file's own keys (hex) and its parents' files, indexed once.
-class _Prop {
-  _Prop(this.own, this.parents);
-  final Map<String, Object?> own;
-  final List<String> parents;
 }
 
 /// A mesh batch's material as a draw reads it. [look] is its glTF
