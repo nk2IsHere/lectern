@@ -1259,6 +1259,28 @@ look-at input 10 %, most of it two joint chains to each head, one under the abso
 In Fred Town the clip samples take about a quarter of the poses pass. Their cost does not follow their arithmetic,
 since the shortcut for tracks with one key, a quarter of the samples, left their share where it was.
 
+### The sim's movers phase in Sky City
+
+The movers phase is the skeleton poses more than `Mover::UpdateAll`
+([design](../superpowers/specs/2026-12-15-sim-movers-design.md), `$MCSM_DATA/evidence/movers`). In Ep105's Sky City
+town (route `ep105-A`, 2374–2417 s) an AOT `route_bench` sampled with macOS `sample` gives the poses pass 61 % of the
+tick, the values pass 20 %, the Lua 8 % and `AgentWorld.update` under 2 %. The poses pass samples about 7,800 clip
+joints a frame for 58 skeletons, 2,900 of them for the look-at axis chores of the characters' eyes chores. Only about
+a tenth of the samples keep their inputs from one frame to the next. Sky City's 66 look-ats a frame have 66
+targets. The arithmetic of the mixes stays. The bindings' pose plans take out the walk's record casts and mask
+lookups. The Mover computes in kept values. Headless `route_bench` on the M2 Pro through the measure lock, base
+36bca03f1 against the branch, two rounds back to back at loads of 9 to 10 (the first branch run in Sky City at 32),
+p50 / p95 / p99 in ms:
+
+| Window | `g.movers` base | branch | `game.total` base | branch |
+|---|---|---|---|---|
+| Sky City | 2.16 / 2.96 / 3.66, 2.05 / 2.99 / 3.68 | 1.77 / 2.12 / 2.45, 2.07 / 2.74 / 3.26 | 3.35 / 4.87 / 6.03, 3.17 / 5.30 / 12.05 | 2.85 / 3.71 / 4.78, 3.36 / 4.62 / 5.65 |
+| Witherstorm escape (757–800 s) | 1.49 / 1.97 / 2.40, 1.48 / 2.01 / 2.52 | 1.25 / 1.69 / 1.88, 1.30 / 1.76 / 3.15 | 2.54 / 3.77 / 6.62, 2.54 / 3.84 / 5.66 | 2.20 / 3.24 / 5.25, 2.37 / 3.87 / 6.71 |
+
+`Mover::UpdateAll` fell from 17.2 KB a frame to the meter's floor in Sky City (`alloc_run --phases` with the phase
+split), the sim's median from 157 to 140 KB. The fingerprints of Sky City, the escape, Ep201's Beacon Town and Ep204's
+Fred Town and D1's fingerprint are the base's.
+
 ### Dense ids
 
 The first two steps of the [integer ids](../superpowers/specs/2026-12-10-integer-ids-design.md) design, the agent keys
@@ -1935,6 +1957,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.
+- The sim's movers phase in crowd scenes (above): the skeleton mixes stay most of the tick. S1 mixes every skeleton
+  each frame. GameApp.exe's mixes of hidden and off-screen agents' skeletons are not traced, and Sky City has 10 hidden
+  characters among its 58 posed skeletons. Not checked: a real-time pair on the player, the RTX, D1's frames, events
+  and audio (8 GB of disk free), the corpus and the snapshot bytes before and after.
 - The sim's allocation cuts of `fix-simalloc` are measured headless only. Not checked: a release player pair with
   `--verbose_gc`, the corpus, episodes other than Ep102, Ep201 and Ep204 and D1's frames (its fingerprint and plan
   digests were). Main and the branch both fail `route_bench --mirror` on the Witherstorm route at 678.7 s
