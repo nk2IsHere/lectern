@@ -679,6 +679,7 @@ class SliceAssets {
 
   /// The compiled material of each material prop read so far, null for a
   /// prop without one.
+  // alloc: once per slice's assets
   final _propCompiled = <String, (Map<String, Object?>, LookMaterial?)?>{};
 
   // alloc-cold: a material prop's first read.

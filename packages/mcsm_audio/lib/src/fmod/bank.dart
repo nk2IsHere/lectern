@@ -44,11 +44,11 @@ class EventBank {
          problem: problem,
        );
 
+  // alloc-cold: a bank's load.
   /// Loads `<dir>/events.json`, and the bank's format version from
   /// `<dir>/bank.json` when there is one. The bank's [name] is its
   /// folder's by default. Each event is decoded on its own, and its record
   /// stays the file's text ([jsonByPath]).
-  // alloc-cold: a bank's load.
   factory EventBank.load(
     String dir, {
     String? name,

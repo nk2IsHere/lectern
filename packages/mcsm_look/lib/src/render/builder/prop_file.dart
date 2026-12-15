@@ -11,8 +11,8 @@ import '../materials/t3_material.dart' show symbolHex;
 final class PropFile {
   PropFile._(this._own, this.parents);
 
-  /// The prop in [f] (`json/prop/<file>.json`), walked in place.
   // alloc-cold: a prop's first read.
+  /// The prop in [f] (`json/prop/<file>.json`), walked in place.
   factory PropFile.read(GameFile f, String rawKey) {
     final scan = JsonScan(f.view());
     final top = scan.skipWs(0);

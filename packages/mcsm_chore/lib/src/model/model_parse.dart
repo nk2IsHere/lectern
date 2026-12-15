@@ -1,10 +1,10 @@
 // The parse of a chore's typed JSON mirror into its model.
 part of 'model.dart';
 
+// alloc-cold: a chore's load.
 /// [ChoreData.fromJson] of the file in [scan], whose resources and agents
 /// are decoded one at a time: the parse holds one resource's JSON, not the
 /// file's.
-// alloc-cold: a chore's load.
 ChoreData _choreOfScan(JsonScan scan) {
   final top = scan.skipWs(0);
   var root = top;
