@@ -1,8 +1,9 @@
 import 'package:prismarine_kept/prismarine_kept.dart';
 
+import '../frame_source.dart';
 import '../lighting/light_env_model.dart';
 import 'effect_passes.dart';
-import 'local_shadow_passes.dart';
+import 'local_shadow_casters.dart';
 import 'shadow_atlas.dart';
 
 /// The key light's cascade sets by `EnvLight - Shadow Quality`: cascade
@@ -33,16 +34,24 @@ final _frames = Expando<ShadowCells>('s2 shadow cells');
 /// (localShadowResolution). [formats/s2/lighting.md]
 ShadowCells shadowCells(BuildFrame f) => _frames[f] ??= _allocate(f);
 
-/// [_allocate]'s set of the frame's agents, and each key light's cascade
-/// cell names (made once, not per frame).
+/// [_allocate]'s set of the names of the frame's agents and the agents that
+/// it holds, and each key light's cascade cell names (made once, not per
+/// frame).
 final _alive = KeptSet<String>();
+final _aliveOf = KeptList<SceneAgent>();
 final _cascadeNames = <String, List<String>>{};
 
 ShadowCells _allocate(BuildFrame f) {
-  final alive = _alive..clear();
+  final alive = _alive;
   final agents = f.source.agents;
-  for (var i = 0; i < agents.length; i++) {
-    alive.add(agents[i].name);
+  // The names again only when the agents are not last frame's objects.
+  if (!_sameAgents(agents)) {
+    alive.clear();
+    _aliveOf.clear();
+    for (var i = 0; i < agents.length; i++) {
+      alive.add(agents[i].name);
+      _aliveOf.add(agents[i]);
+    }
   }
   final atlas = shadowAtlas(f)..beginFrame(alive);
   EnvLight? key;
@@ -90,4 +99,13 @@ ShadowCells _allocate(BuildFrame f) {
     if (atlas.allocate(cell, level) > 0) local.add((l, cell));
   }
   return ShadowCells(key, dir, cascades, local);
+}
+
+bool _sameAgents(List<SceneAgent> agents) {
+  final had = _aliveOf;
+  if (had.length != agents.length) return false;
+  for (var i = 0; i < agents.length; i++) {
+    if (!identical(had[i], agents[i])) return false;
+  }
+  return true;
 }

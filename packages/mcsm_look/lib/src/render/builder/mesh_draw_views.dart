@@ -115,6 +115,18 @@ final class ShadowFaceMemo {
   var _placed = Int32List(0);
   var _answers = Uint8List(0);
 
+  /// The face's draws as last made, with the casters list, blocks and
+  /// viewport that they were made from, the frame count that they hold for,
+  /// each drawn caster with its kept draw and whether one of them is
+  /// skinned.
+  Object? _heldOf, _heldBlocks, _heldViewport;
+  int _heldFrame = -1;
+  bool _heldSkinned = false;
+  // alloc: once per light's view
+  final _heldDraws = KeptList<MeshDraw>();
+  // alloc: once per light's view
+  final _heldKept = KeptList<_Kept?>();
+
   /// Starts a frame of [count] casters tested against [view].
   void begin(LocalShadowView view, int count) {
     if (!identical(view, _view)) {
@@ -122,6 +134,32 @@ final class ShadowFaceMemo {
       _draws.fillRange(0, _draws.length, null);
     }
     if (_draws.length < count) _grow(count);
+  }
+
+  /// Starts the face's draws of frame [frame], made from [casters] with the
+  /// pass slot's [blocks] and [viewport].
+  void holdFrom(
+    List<MeshDraw> casters,
+    Object blocks,
+    Object viewport,
+    int frame,
+  ) {
+    _heldOf = casters;
+    _heldBlocks = blocks;
+    _heldViewport = viewport;
+    _heldFrame = frame;
+    _heldSkinned = false;
+    _heldDraws.clear();
+    _heldKept.clear();
+  }
+
+  /// Adds the caster [d] that drew [plan] in pass slot [keep] to the face's
+  /// draws. A caster without a draw keeps the face from being drawn again.
+  void hold(MeshDraw d, DrawPlan? plan, String keep) {
+    final k = plan == null ? null : d._batches.kept[keep]?[d.batchIndex];
+    _heldDraws.add(d);
+    _heldKept.add(k != null && identical(k.plan, plan) ? k : null);
+    if (d.skinned) _heldSkinned = true;
   }
 
   // alloc-cold: more casters in a face than any frame before.
@@ -134,6 +172,50 @@ final class ShadowFaceMemo {
     _placed = Int32List(n)..setRange(0, _placed.length, _placed);
     _answers = Uint8List(n)..setRange(0, _answers.length, _answers);
   }
+}
+
+/// Adds the draws of face [m] of frame [frame] − 1 to [out] again and gives
+/// [f] the roles that they bind. They hold while the face is [v] with the
+/// same [casters] list, [blocks] and [viewport], none of the casters moved
+/// since and each draw is its batch's kept draw with the pass bits
+/// [passBits] and its agent's frame, skinning and texture swaps unchanged. Returns null
+/// when they do not hold and adds nothing, else whether a caster is
+/// skinned.
+bool? shadowFaceAgain(
+  BuildFrame f,
+  ShadowFaceMemo m,
+  LocalShadowView v,
+  List<MeshDraw> casters,
+  Object blocks,
+  Object viewport,
+  int passBits,
+  int frame,
+  List<DrawPlan> out,
+) {
+  if (!identical(m._view, v) ||
+      !identical(m._heldOf, casters) ||
+      !identical(m._heldBlocks, blocks) ||
+      !identical(m._heldViewport, viewport) ||
+      m._heldFrame != frame - 1) {
+    return null;
+  }
+  final draws = m._heldDraws, kept = m._heldKept;
+  for (var j = 0; j < draws.length; j++) {
+    final d = draws[j], k = kept[j];
+    if (k == null ||
+        k.passBits != passBits ||
+        k.agentFrame == null ||
+        !identical(k.agentFrame, _agentFrame(f, d)) ||
+        !k.skinHolds(f, d) ||
+        !k.sameSwaps(d.agent.textures)) {
+      return null;
+    }
+  }
+  for (var j = 0; j < draws.length; j++) {
+    out.add(kept[j]!.again(f, draws[j]));
+  }
+  m._heldFrame = frame;
+  return m._heldSkinned;
 }
 
 /// [meshDrawInShadowFace] for the caster [d] at place [i] of the list that

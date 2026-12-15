@@ -152,6 +152,9 @@ class MeshDraw {
   /// [viewSphere] were placed at.
   int _placedAt = -1;
 
+  /// The count of its agent's moves that its spheres were placed at.
+  int get placement => _placedAt;
+
   /// The standard and library blocks this draw gave its roles in the
   /// frame caches of generation [_standardRoleGen] and [_libraryRoleGen].
   int _standardRoleGen = 0, _libraryRoleGen = 0;

@@ -12,6 +12,7 @@ import 'cin_shadow_passes.dart';
 import 'effect_passes.dart';
 import 'evsm_kernels.dart';
 import 'frame_targets.dart';
+import 'local_shadow_casters.dart';
 import 'local_shadow_views.dart';
 import 'mesh_draws.dart';
 import 'moment_shadow.dart';
@@ -124,9 +125,15 @@ final class _LocalKeep {
   final blocks = <Map<String, Uint8List>>[];
   final viewports = <List<double>>[];
 
-  /// Per view: its casters' last answers of the face test.
+  /// Per view: its casters' last answers of the face test and its draws.
   // alloc: once per light
   final faces = <ShadowFaceMemo>[];
+
+  /// Per view: its camera block. [camerasMade] is the count of [made] that
+  /// the blocks were made for.
+  // alloc: once per light
+  final cameras = <ConstantBlock>[];
+  int camerasMade = -1;
 
   /// The world corners of its casters' boxes this frame.
   // alloc: once per light
@@ -308,85 +315,6 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
 /// The same double, bit for bit.
 bool _same(double a, double b) => a == b && a.isNegative == b.isNegative;
 
-/// The casters of light [l]: default batches of visible agents casting env
-/// shadows, in a light group the light lights (lightGroupMask meeting
-/// its Groups), whose bounding spheres as posed (meshDrawPosedSphere) reach
-/// the light's sphere;
-/// translucent ones too (the glass block casts). The exe's dynamic map
-/// draws the moving ones (not `Render Static`), its cached map the static
-/// ones. [ORACLE2 ep201 Treasure Room Intro, passes 4, 9, 10: one pedestal
-/// object each] [INF]
-List<MeshDraw> localCasters(BuildFrame f, EnvLight l) =>
-    (_lightCasters[f] ??= {})[l] ??= _newLocalCasters(f, l);
-
-// Once per frame and light: the cells ask whether a light has any, its
-// passes draw them (perf: a list per ask). Gathered in scratch and kept per
-// light name while they hold (perf: a list per light a frame).
-List<MeshDraw> _newLocalCasters(BuildFrame f, EnvLight l) {
-  final env = _envCasters[f] ??= _envOf(f);
-  final draws = env.draws, spheres = env.spheres;
-  final out = _gathered..clear();
-  final p = l.position, radius = l.radius;
-  for (var i = 0; i < draws.length; i++) {
-    final d = draws[i];
-    if (d.groupMask & l.groups == 0) continue;
-    final dx = spheres[i * 4] - p[0];
-    final dy = spheres[i * 4 + 1] - p[1];
-    final dz = spheres[i * 4 + 2] - p[2];
-    final r = spheres[i * 4 + 3] + radius;
-    if (dx * dx + dy * dy + dz * dz <= r * r) out.add(d);
-  }
-  return _keptCasters[l.name] = keptCopyOf(_keptCasters[l.name], out);
-}
-
-/// The frame's draws that cast env-light shadows, in frame order, with
-/// each one's sphere as posed (meshDrawPosedSphere: x, y, z, radius).
-final class _EnvCasters {
-  // alloc-cold: once per builder memory.
-  _EnvCasters();
-
-  List<MeshDraw> draws = const [];
-  var spheres = Float64List(0);
-
-  // alloc-cold: more casters than any frame before.
-  void _grow(int count) => spheres = Float64List(count * 8);
-}
-
-_EnvCasters _envOf(BuildFrame f) {
-  final out = _gathered..clear();
-  final draws = meshDraws(f);
-  for (var i = 0; i < draws.length; i++) {
-    if (draws[i].castsEnvShadow) out.add(draws[i]);
-  }
-  final env =
-      // alloc: once per builder memory
-      (f.memory.passMemo['env casters'] ??= _EnvCasters()) as _EnvCasters;
-  final kept = env.draws = _keptEnv = keptCopyOf(_keptEnv, out);
-  if (env.spheres.length < kept.length * 4) env._grow(kept.length);
-  final spheres = env.spheres;
-  for (var i = 0; i < kept.length; i++) {
-    final s = meshDrawPosedSphere(kept[i]);
-    spheres
-      ..[i * 4] = s.x
-      ..[i * 4 + 1] = s.y
-      ..[i * 4 + 2] = s.z
-      ..[i * 4 + 3] = s.r;
-  }
-  return env;
-}
-
-final _gathered = KeptList<MeshDraw>();
-final _keptCasters = <String, List<MeshDraw>>{};
-List<MeshDraw>? _keptEnv;
-
-final _lightCasters = Expando<Map<EnvLight, List<MeshDraw>>>(
-  'local casters by light',
-);
-
-/// The frame's env-shadow casters: every light's casters come from them
-/// (a scan of every draw per light was).
-final _envCasters = Expando<_EnvCasters>('s2 env-shadow casters');
-
 /// The light's passes; returns the stamp of what they make, a new one
 /// unless everything they are made of is last frame's (0 without slots).
 int _lightPasses(
@@ -414,6 +342,8 @@ int _lightPasses(
   final members = f.index.members[0]!;
   var skinned = false;
   final corners = k.corners..begin(casters.length);
+  final castersHeld = localCastersHeld(f, l);
+  final frame = localCastersFrame(f);
   for (var i = 0; i < views.length; i++) {
     final v = views[i];
     if (k.slots.length == i) {
@@ -424,11 +354,20 @@ int _lightPasses(
       k.blocks.add({'BufferCamera': role.block});
       k.viewports.add(const []);
     }
-    // The view's camera by role, so its casters' draws can be kept; filled
-    // in scratch and copied into the role's ring only when it changed.
-    final camera = ConstantBlock.scratch(members);
-    bufferCameraInto(camera, v.camera(side, side));
-    c.roleFrom(k.roles[i], camera);
+    // The view's camera by role, so its casters' draws can be kept. Its
+    // block is made once per light and cell and copied into the role's ring
+    // only when it changed.
+    if (k.camerasMade != k.made) {
+      k.cameras.clear();
+      k.camerasMade = k.made;
+    }
+    if (k.cameras.length == i) {
+      // alloc: once per light's view and cell
+      final camera = ConstantBlock(members);
+      bufferCameraInto(camera, v.camera(side, side));
+      k.cameras.add(camera);
+    }
+    c.roleFrom(k.roles[i], k.cameras[i]);
     var viewport = k.viewports[i];
     final vp = v.viewport;
     if (viewport.length != vp.length + 2 || !_sameStart(viewport, vp)) {
@@ -437,7 +376,28 @@ int _lightPasses(
     final blocks = k.blocks[i], slot = k.slots[i];
     // alloc: a light's first frame with this view
     if (k.faces.length == i) k.faces.add(ShadowFaceMemo());
-    final memo = k.faces[i]..begin(v, casters.length);
+    final memo = k.faces[i];
+    // The face's draws of the frame before while its casters hold.
+    final again = castersHeld
+        ? shadowFaceAgain(
+            f,
+            memo,
+            v,
+            casters,
+            blocks,
+            viewport,
+            localShadowClipPlanes,
+            frame,
+            pass.draws,
+          )
+        : null;
+    if (again != null) {
+      if (again) skinned = true;
+      continue;
+    }
+    memo
+      ..begin(v, casters.length)
+      ..holdFrom(casters, blocks, viewport, frame);
     for (var n = 0; n < casters.length; n++) {
       final d = casters[n];
       if (!meshDrawInShadowFaceAt(d, v, memo, n, corners)) continue;
@@ -453,6 +413,7 @@ int _lightPasses(
         viewport: viewport,
         keep: slot,
       );
+      memo.hold(d, draw, slot);
       if (draw != null) pass.draws.add(draw);
     }
   }
