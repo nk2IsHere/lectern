@@ -14,7 +14,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: e88b9bcbe427d02e697a49340bbe0fc248f75973
+      ref: 00ab8f6201f33d5e371e12c50b5748757082b03f
   vector_math: ^2.1.4
 dev_dependencies:
   flutter_test:
@@ -23,5 +23,5 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: e88b9bcbe427d02e697a49340bbe0fc248f75973
+      ref: 00ab8f6201f33d5e371e12c50b5748757082b03f
   flutter_lints: ^6.0.0
