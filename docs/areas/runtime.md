@@ -431,6 +431,9 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - The frame message carries each live agent's scene agent priority. A name on the replica finds the agent of the
   scene with the highest priority, the first of a tie, as on the sim, and the anchor that crosses for a name is that
   agent's.
+- The sim writes its frame store at the end of each extraction, after the world's delta and before the property
+  delta (`SimStore`, [perf](perf.md) "The process model"). Its reads make no property view and no property set, and
+  the game's state stays as it was.
 - Captures are byte-identical between inline and isolate.
 
 ### Seasons

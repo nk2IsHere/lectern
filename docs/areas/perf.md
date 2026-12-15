@@ -56,8 +56,13 @@ and to structural causes. This page holds the latest measurement of each kind wi
     falls back to the nice and I/O calls.
   - A niced process (the land gate, unattended runs) keeps its threads where they are: a lowered thread there starved
     behind other niced jobs.
-- Per-frame structures have one writer. The sim gives the UI a snapshot each frame (packed float32 poses, deltas). A
-  zero-copy ring of native slots is the designed next step if the copy matters.
+- Per-frame structures have one writer. The sim gives the UI a snapshot each frame (packed float32 poses, deltas).
+  It also writes the sim's frame store, columns in native memory that the build isolate reads in place
+  (`prismarine_ecs`; the [ECS frame store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): each live
+  agent name's placement, anchor, poses, visibility, look keys and order and the session's camera, beside the
+  snapshot. The build isolate holds the newest slot and reads nothing of it yet. `MCSM_ECS=off` turns the writes off.
+  With `MCSM_ECS_CHECK=1` the build isolate compares each snapshot's slot with its replica and fails at the first
+  difference.
 - The player's sim runs at about half the IPC of headless. The cause is the other threads' cache and memory traffic and
   the group's scavenges, not waiting or the clock.
 
@@ -2191,6 +2196,13 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   as `MCSM_GPU_PARTS` cannot rank passes on Metal and the slowest frames on the RTX are single parts of 6 to 27 ms.
   Not checked: D1 against its reference and the Mac's captures after the early exit and the gathers, the gathers on
   Metal, S2's windows and 1080p on the Mac, the Vulkan validation layer, Windows and the corpus.
+- The sim's frame store (step 2 of the [ECS frame
+  store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): nothing reads it yet. Step 3 needs the build
+  isolate to hold the slot of the frame it builds until the build has run, since the pipelined sim publishes the next
+  slot before the UI asks for the plan. The names of a pose that is not over a skeleton are not in the store.
+  `LookState` holds the frame source's agent keys, not the keys that each look and the builder record. Not checked:
+  S1 episodes other than Ep102's courtyard, a scene switch in a checked real-time run, a store made again in real
+  time, Windows and the M2 Pro, and the corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.

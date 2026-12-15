@@ -44,7 +44,9 @@ on the workstation.
    replica after it applied the snapshot: the live names and their order, the entry, the anchor, the parent, the
    world, the moved flag, both poses, the keys of each agent whose property set the replica has made, and the camera.
    The first difference fails the build with the frame, the agent, the component and the field.
-3. A snapshot whose slot has not arrived, at a reader's attach, is counted and not compared.
+3. A snapshot whose slot has not arrived, at a reader's attach, is counted and not compared. The moved flag is left
+   out on the build isolate, whose replica gets no chore states.
+4. `route_bench --mirror --ecs-check` runs the same comparison headless over a route, with the moved flag.
 
 ## Part 5: checks
 
