@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../clip/clip.dart' show Clip;
@@ -45,15 +43,14 @@ class ResourceBinding {
   /// For a Procedural_LookAt resource: its axis chores and solver state.
   LookAtAxes? lookAt;
 
-  /// The key search hints of its clip's tracks for this player, two per
-  /// bound joint, and the bound joint list they are for. Kept by the
-  /// engine.
-  Int32List? sampleHints;
-  Object? sampleHintsFor;
+  /// Its clip's joints as the poses pass samples them for one skeleton and
+  /// group mask, with this player's key search hints. Kept by the engine.
+  Object? posePlan;
 
-  /// Its clip's bound joints for a skeleton, and the clip and skeleton they
-  /// are for. Kept by the engine.
-  Object? bound, boundClip, boundSkeleton;
+  /// Its group mask over the skeleton [maskSkeleton], once [maskMade]. Kept
+  /// by the engine.
+  Object? mask, maskSkeleton;
+  bool maskMade = false;
 
   /// Its animation's clip for the skeleton [clipStem], found at the engine's
   /// clip epoch [clipAt]. Kept by the engine.

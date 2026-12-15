@@ -71,39 +71,6 @@ extension _ChoreGather on ChoreEngine {
     return layer;
   }
 
-  /// [clip]'s joints bound to [sk] ([Clip.bind]), kept on [b] while its
-  /// clip and skeleton hold.
-  (List<ClipJoint>, List<ClipJoint>) _boundOf(
-    ResourceBinding b,
-    Clip clip,
-    SkeletonData sk,
-  ) {
-    if (identical(b.boundClip, clip) && identical(b.boundSkeleton, sk)) {
-      return b.bound! as (List<ClipJoint>, List<ClipJoint>);
-    }
-    final bound = clip.bind(sk, sk.indexOfFn);
-    b
-      ..bound = bound
-      ..boundClip = clip
-      ..boundSkeleton = sk;
-    return bound;
-  }
-
-  /// [b]'s key search hints for its clip's bound joints [pose] and [add].
-  /// Each player of a clip keeps its own, as the agents of a crowd play one
-  /// clip at different times.
-  Int32List _sampleHints(
-    ResourceBinding b,
-    List<ClipJoint> pose,
-    List<ClipJoint> add,
-  ) {
-    final h = b.sampleHints;
-    if (h != null && identical(b.sampleHintsFor, pose)) return h;
-    b.sampleHintsFor = pose;
-    // alloc: once per binding and bound clip
-    return b.sampleHints = Int32List(2 * (pose.length + add.length));
-  }
-
   /// [ai]'s bindings in resource order.
   List<int> _indexOrder(ChoreAgentInst ai) {
     final n = ai.bindings.length;
@@ -252,7 +219,7 @@ extension _ChoreGather on ChoreEngine {
       final target = _wantValues ? _target(ai, b) : null;
       // A non-additive mover value: T (this resource's), then the outer
       // frame ([_framed]).
-      final gm = _groupMask(r.groupInclude, sk);
+      final gm = _bindingMask(b, sk);
       // Non-skeletal values under a non-empty include are kept when the pref
       // is on or the receiving chore agent has mFlags & 2.
       final dropProps =
@@ -471,74 +438,12 @@ extension _ChoreGather on ChoreEngine {
           );
         }
         if (_wantJoints && !gm.drop && sk != null) {
-          final (clipPose, clipAdd) = _boundOf(b, clip, sk);
-          final weights = gm.weights;
-          final t = b.time, pri = rc.priority, am = b.additiveMix;
-          final hints = _sampleHints(b, clipPose, clipAdd);
-          for (var k = 0; k < 2; k++) {
-            final additive = k == 1;
-            final cjs = additive ? clipAdd : clipPose;
-            final h0 = additive ? 2 * clipPose.length : 0;
-            for (var i = 0; i < cjs.length; i++) {
-              final cj = cjs[i];
-              var j = cj.joint;
-              final int slot;
-              if (mirror != null && cj.mirrors) {
-                j = mirror[j];
-                // −1: no mirror bone in this skeleton, the value is dropped.
-                if (j < 0 || j >= sk.joints.length) continue;
-                final v = clip.sampleMirrored(
-                  cj.name,
-                  sk.joints[j].name,
-                  t,
-                  additive: additive,
-                );
-                if (v == null) continue;
-                final mw = weights?[j] ?? 1.0;
-                if (mw <= 0) continue;
-                slot = f.load(v);
-              } else {
-                final mw = weights?[j] ?? 1.0;
-                if (mw <= 0) continue;
-                slot = clip.sampleJointSlot(
-                  cj,
-                  t,
-                  additive,
-                  f,
-                  hints,
-                  h0 + 2 * i,
-                );
-              }
-              final ew = w * (weights?[j] ?? 1.0);
-              f.addEntry(jl, j, slot, pri, ew, am, additive, ew);
-            }
-          }
-          // A resource whose `additive` curve is above 0 masks the lower
-          // groups' additive layers on every bone its group mask reaches,
-          // not only on the bones its clip animates: w[bone] = bone mask ·
-          // contribution · wParent (see formats/telltale/chore-mixing.md,
-          // "Additive masks") [ORACLE ep105 use_reggie_5]. The bones the
-          // clip lacks get an additive identity entry that only carries the
-          // mask.
-          if (am < 1 - 1e-6 && w >= 1e-5) {
-            final animated = _animatedJoints(clip, sk, clipPose, clipAdd);
-            for (var j = 0; j < sk.joints.length; j++) {
-              if (animated[j]) continue;
-              final mw = weights?[j] ?? 1.0;
-              if (mw <= 0) continue;
-              final ew = w * mw;
-              f.addEntry(
-                jl,
-                j,
-                f.load(ChoreEngine._maskIdentity),
-                pri,
-                ew,
-                am,
-                true,
-                ew,
-              );
-            }
-          }
+          _addPlanEntries(
+            _posePlanOf(b, clip, sk, gm, mirror),
+            b,
+            layer.joints,
+            w,
+          );
         }
         if (_wantValues && !dropProps) {
           final cs = clip.propertyList;

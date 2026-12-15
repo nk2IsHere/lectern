@@ -34,6 +34,7 @@ part 'engine_finish.dart';
 part 'engine_gather.dart';
 part 'engine_layers.dart';
 part 'engine_location.dart';
+part 'engine_pose_plan.dart';
 part 'engine_roots.dart';
 part 'engine_slots.dart';
 part 'engine_snap.dart';

@@ -466,9 +466,9 @@ const snapDiffIgnore = [
   // search hints, which give the same keys from any start.
   'ChoreEngine._keySkeletonList', 'ChoreEngine._keySkeletonEpoch',
   'ChoreEngine._keySkeletonReads', 'ChoreEngine._keySkeletonGen',
-  'ChoreAgentInst.lookups', 'ResourceBinding.sampleHints',
-  'ResourceBinding.sampleHintsFor', 'ResourceBinding.bound',
-  'ResourceBinding.boundClip', 'ResourceBinding.boundSkeleton',
+  'ChoreAgentInst.lookups', 'ResourceBinding.posePlan',
+  'ResourceBinding.mask', 'ResourceBinding.maskSkeleton',
+  'ResourceBinding.maskMade',
   'ResourceBinding.clip', 'ResourceBinding.clipStem', 'ResourceBinding.clipAt',
   // A manifest entry's JSON is the slice's data, decoded lazily: a copied
   // scene's entries share sub-lists with the original's depending on which
