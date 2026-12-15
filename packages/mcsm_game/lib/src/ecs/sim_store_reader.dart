@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show lowerName;
 import 'package:prismarine_ecs/prismarine_ecs.dart';
 
+import '../sim/packed_pose.dart' show PoseBinder;
 import 'sim.g.dart';
 import 'store_tables.dart';
 
@@ -24,6 +25,9 @@ final class SimStoreReader {
 
   /// The string table by id, '' at 0.
   final strings = <String>[''];
+
+  /// The joint names of the skeletons of the store's poses by id.
+  var skeletons = PoseBinder();
 
   /// Stores attached so far.
   int attaches = 0;
@@ -86,6 +90,7 @@ final class SimStoreReader {
       }
       strings.addAll(t.strings);
     }
+    if (t.skeletons.isNotEmpty) skeletons.addSkeletons(t.skeletons);
   }
 
   StoreTables? _applied;
@@ -141,6 +146,7 @@ final class SimStoreReader {
     strings
       ..clear()
       ..add('');
+    skeletons = PoseBinder();
     attaches++;
     serial++;
     continuous = false;

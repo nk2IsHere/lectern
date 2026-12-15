@@ -144,7 +144,7 @@ extension _Writes on SimStore {
       absolute ? _growAbs = true : _growJoints = true;
       return false;
     }
-    final skeleton = sk == null ? -2 : _packer.skeletonId(sk);
+    final skeleton = sk == null ? -2 : _skeletonId(sk);
     if (absolute) {
       p
         ..setAbsSkeleton(id, skeleton)

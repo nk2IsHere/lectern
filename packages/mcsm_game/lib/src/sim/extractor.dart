@@ -50,7 +50,6 @@ class FrameExtractor {
         (frameStore ?? Platform.environment['MCSM_ECS'] != 'off')) {
       simStore = SimStore(
         game,
-        packer,
         checked: Platform.environment['MCSM_ECS_CHECK'] == '1',
       );
     }
@@ -536,6 +535,7 @@ class FrameExtractor {
           ? _onPose_
           : null,
     );
+    List<(int, List<String>)> skeletons = const [];
     if (packer != null) {
       if (!records) {
         if (_otherPoses case final other?) {
@@ -573,17 +573,13 @@ class FrameExtractor {
           world.absolutePoses.forEach(_noteAbsolute_);
         }
       }
-    }
-
-    // The frame store after the world's delta and before the property
-    // delta. Nothing between them writes the game. Its poses number the
-    // skeletons that they meet first.
-    final sim = simStore?..write();
-    List<(int, List<String>)> skeletons = const [];
-    if (packer != null) {
       skeletons = packer.takeNewSkeletons();
       packer.endFrame();
     }
+
+    // The frame store after the world's delta and before the property
+    // delta. Nothing between them writes the game.
+    final sim = simStore?..write();
     return FrameSnapshot(
       time: rt.time,
       frame: game.frame,

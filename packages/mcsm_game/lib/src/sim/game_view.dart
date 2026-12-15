@@ -121,10 +121,7 @@ class GameView {
   GameView._(this.slice, EventLog? log, this._store, {required bool lean})
     : _lean = lean,
       runtime = Runtime.replica(slice, eventLog: log, nodes: _store?.nodes) {
-    if (_store case final s?) {
-      s.binder = _poses;
-      runtime.world.poseOf = s.poseOf_;
-    }
+    if (_store case final s?) runtime.world.poseOf = s.poseOf_;
     if (log == null) {
       runtime.log.forward = (t, type, fields) =>
           onInput?.call(LogOp(t, type, fields));

@@ -11,6 +11,7 @@ final class StoreTables {
     this.names = const [],
     this.firstString = 1,
     this.strings = const [],
+    this.skeletons = const [],
   });
 
   final StoreDescriptor? descriptor;
@@ -27,4 +28,8 @@ final class StoreTables {
   /// [firstString].
   final int firstString;
   final List<String> strings;
+
+  /// The skeletons that the store's poses met, each with its id and joint
+  /// names.
+  final List<(int, List<String>)> skeletons;
 }

@@ -176,8 +176,11 @@ final class _Compare {
       return null;
     }
     if (pose is PackedPose) {
-      if (skeleton != pose.skeleton) {
-        return _diff('$c skeleton', skeleton, pose.skeleton);
+      // The store numbers its skeletons apart from the snapshot's packer.
+      final had = s.skeletons.keysOf(skeleton)?.names;
+      final want = pose.poseKeys?.names;
+      if (had == null || want == null || had.join(',') != want.join(',')) {
+        return _diff('$c skeleton', had, want);
       }
       final d = pose.data, joints = pose.floats ~/ 7;
       if (n != joints) return _diff('$c length', n, joints);

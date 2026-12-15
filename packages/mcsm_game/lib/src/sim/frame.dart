@@ -182,7 +182,8 @@ final class FrameSnapshot {
   final WorldDelta world;
 
   /// Skeletons the packed poses ([PackedPose]) name for the first time: id
-  /// and joint names.
+  /// and joint names. Empty with the sim's frame store, whose tables carry
+  /// the skeletons of its poses.
   final List<(int, List<String>)> skeletons;
 
   /// The active scenes in order, when they changed (null: as last frame).

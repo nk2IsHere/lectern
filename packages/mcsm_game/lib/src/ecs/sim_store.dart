@@ -8,7 +8,6 @@ import 'package:vector_math/vector_math.dart';
 
 import '../scenes/scenes.dart';
 import '../session/session.dart';
-import '../sim/packed_pose.dart';
 import 'sim.g.dart';
 import 'store_tables.dart';
 
@@ -22,10 +21,9 @@ part 'sim_store_writes.dart';
 /// A frame calls [notePose] for each pose that the world's delta sent, then
 /// [write], then sends [lastFrame] and [takeTables] with its snapshot.
 final class SimStore {
-  SimStore(this.game, this._packer, {this.checked = false});
+  SimStore(this.game, {this.checked = false});
 
   final GameSession game;
-  final PosePacker _packer;
 
   /// Makes checked stores, whose slots that no one holds are poisoned.
   final bool checked;
@@ -125,6 +123,12 @@ final class SimStore {
   final _spawned = <int>[];
   final _names = <String>[];
 
+  /// The id of each skeleton that a pose of the store met, for the session,
+  /// and the joint names of the skeletons that the readers of the store do
+  /// not have yet.
+  final _skeletonIds = Map<SkeletonData, int>.identity();
+  final _newSkeletons = <(int, List<String>)>[];
+
   /// Notes that the world's delta sent the pose of [agent] (lower-cased),
   /// its absolute pose with [absolute].
   void notePose(String agent, bool absolute) {
@@ -174,7 +178,8 @@ final class SimStore {
     if (_descriptor == null &&
         _despawned.isEmpty &&
         _spawned.isEmpty &&
-        _newStrings.isEmpty) {
+        _newStrings.isEmpty &&
+        _newSkeletons.isEmpty) {
       return null;
     }
     return _tables();
@@ -189,11 +194,13 @@ final class SimStore {
       names: List.of(_names),
       firstString: _firstNew,
       strings: List.of(_newStrings),
+      skeletons: List.of(_newSkeletons),
     );
     _descriptor = null;
     _despawned.clear();
     _spawned.clear();
     _names.clear();
+    _newSkeletons.clear();
     _firstNew += _newStrings.length;
     _newStrings.clear();
     return out;
@@ -215,6 +222,17 @@ final class SimStore {
     final id = _strings.length + 1;
     _strings[s] = id;
     _newStrings.add(s);
+    return id;
+  }
+
+  /// The id of skeleton [sk], numbered when a pose of the store meets it
+  /// first.
+  int _skeletonId(SkeletonData sk) => _skeletonIds[sk] ?? _addSkeleton(sk);
+
+  // alloc: a skeleton's first pose in the session
+  int _addSkeleton(SkeletonData sk) {
+    final id = _skeletonIds[sk] = _skeletonIds.length;
+    _newSkeletons.add((id, sk.names));
     return id;
   }
 
@@ -292,10 +310,20 @@ final class SimStore {
     _despawned.clear();
     _spawned.clear();
     _names.clear();
+    // The readers of a new store get every skeleton's joint names again.
+    _newSkeletons
+      ..clear()
+      ..addAll(_allSkeletons());
     _strings.clear();
     _newStrings.clear();
     _firstNew = 1;
   }
+
+  // alloc-cold: a store made again
+  Iterable<(int, List<String>)> _allSkeletons() => [
+    for (final MapEntry(:key, :value) in _skeletonIds.entries)
+      (value, key.names),
+  ];
 
   bool _syncIfChanged(FrameWriter w, SimTables t) {
     if (!_full && game.scenes.liveVersion == _liveVersion) return true;

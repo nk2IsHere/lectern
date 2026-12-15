@@ -241,10 +241,6 @@ final class PosePacker {
 
   int lastAddress = 0, lastFloats = 0;
 
-  /// The id of [sk], numbered now when it is new. Its joint names go with
-  /// the next [takeNewSkeletons].
-  int skeletonId(SkeletonData sk) => _ids[sk] ??= _register(sk);
-
   int _register(SkeletonData sk) {
     final id = _ids.length;
     _new.add((id, sk.names));

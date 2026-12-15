@@ -22,9 +22,6 @@ final class StoreWorld {
   /// The replica world's nodes.
   late final nodes = StoreNodes(store);
 
-  /// The joint names of the skeletons by id, which the replica keeps.
-  PoseBinder binder = PoseBinder();
-
   /// The poses that are not over a skeleton by lower-cased name, as the
   /// snapshots send them.
   final _other = <String, Map<String, JointValue>>{};
@@ -155,10 +152,10 @@ final class StoreWorld {
       p
         ..skeleton = skeleton
         ..poseKeys =
-            binder.keysOf(skeleton) ??
+            store.skeletons.keysOf(skeleton) ??
             (throw StateError(
               'The sim store holds a pose of skeleton $skeleton, whose joint '
-              'names no snapshot sent.',
+              'names its tables did not send.',
             ));
     }
     return p;
