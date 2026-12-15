@@ -24,10 +24,31 @@ alone with a timing pair against main.
    captures of the free walk, Fred Town, the cliffs and the office with the sim in its isolate against step 2, the
    check mode of kept draws, D1, the allocation lint and check, the packages' tests and `flutter analyze` of the
    player.
+4. **One table for a frame.** prismarine branch `instancetables3`: `runner_pulled_shared.dart` (`_SharedRows`, the
+   object and material rows and layer words that the pulled passes of a frame share, their role rows written once a
+   run, their frame buffers with the ranges of each pass's prepare), the pass table in `runner_pulled_table.dart` with
+   its instance rows, members and boxes. Proof: D1, captures of Beacon Town, Fred Town and the courtyard with the sim in
+   its isolate against step 3, the check mode of kept draws and prismarine's lints.
+6. **Rig volumes** and the skin tables. mcsm branch `fix-instancetables3`: `SceneAgent.skinTable` and the frame
+   source's `_skinRow` and `_posePalette` (`runtime_frame_rows.dart`), the rig volume in place (`rig_volume.dart`), the
+   view world's root joint (`mesh_draw_views.dart`) and the batched skinning's palettes (`mesh_skin_batch.dart`) read
+   in the table. Proof: `route_plan --digests --codec --native --rows` of the free walk, Fred Town, the cliffs and the
+   office against step 3, the data test of the skin table against the bones rows, D1 and the allocation lint and
+   check. With it a skinned draw keeps its skinning slot (`mesh_skinning.dart`). A moving agent's kept draws that
+   bind its BufferObject by role or none hold while only its world moves under the same keys and refreshes
+   (`_frameHolds` in `mesh_draw_kept.dart`). Proof: the same digests, the check mode of kept draws and D1.
 
 ## Next
 
-4. **One table for a frame.** prismarine's step 2.
-5. **The scene table in the plan.** prismarine's step 3, the gather's instances by agent and the frame source's changes.
-6. **Rig volumes** from the posed joint table.
+5. **The scene table in the plan.** prismarine's step 3, the gather's instances by agent and the frame source's changes,
+   in three parts that each keep the plans byte-identical:
+   - 5a. The replica stamps the agents whose anchors, pose records or property sets a snapshot changed
+     (`GameView.apply`). The frame source lists the frame's changed agents from the stamps. A change of the agent
+     list, the scene or the texture swaps lists every agent. A changed agent lists its attached and skeleton-sharing
+     agents.
+     Proof: `route_plan --replica --digests` of the four windows against step 6 and a check mode in the player that
+     gathers every agent and compares.
+   - 5b. The gather keeps each agent's run of draws and visits the changed agents only. The G-buffer, the main pass and
+     the cascades keep each agent's rows and register the roles that the kept rows bind once a frame by pass.
+   - 5c. prismarine's step 3: the runner walks only the members of the rows that a message changed.
 7. **S1's builder** on steps 3 and 5.

@@ -374,11 +374,15 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   sets' draws. Its palette sets are placed again and its hulls' draws made again each frame. A kept set's block takes
   its constants'
   shadow members again when they differ. Its lighting is compared bit for bit.
+  It reads its bones' rows in place in the frame source's skin table, as the view world's root joint and the batched
+  skinning's palettes do (`SceneAgent.skinTable`). The camera's view test answers an agent's box once for the run of
+  its draws. The main pass keeps last frame's order of its opaque draws while the draws and their sort keys hold.
 - The runner loads a pulled pass's programs once per pass version and rows and keeps each pass's targets in the order
   of first use for its depth stores. A pulled pass keeps the rows of its draws at places from frame to frame
   (prismarine's render.md, the [scene instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md)).
-  A pass whose draws hold writes only the role rows whose bytes changed. A pass whose draws changed is walked. Only
-  its new draws write rows. A cooked scene let go makes every pass give its draws their places anew.
+  The object and material rows are shared by the pulled passes of a frame and written once a frame. A pass whose
+  draws hold writes only the role rows whose bytes changed. A pass whose draws changed is walked. Only its new draws
+  write rows. A cooked scene let go makes every pass give its draws their places anew.
   `FrameSlots.roleCopy` marks a role's block steady or rewritten for the plan writer.
 - S2's local lights' shadow maps (`localShadow <light>`) draw pulled and unculled
   ([spec](../superpowers/specs/2026-12-11-s2-pulled-draws-design.md)). A pulled bucket's key holds only the blocks and
@@ -1276,6 +1280,68 @@ mode of kept draws compared 2.23 million records over the free walk with step 3 
 isolate's KB a frame (`alloc_check`) went from 133.0 to 132.6, 132.5 and 132.4 in Beacon Town and from 324.0 to 316.6,
 318.8 and 318.9 at Fred Town with steps 2, 3 and 2b.
 
+### The skin tables and the shared rows
+
+Steps 6 and 4 of the [scene instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md). A macOS
+`sample` of the release player in Beacon Town with step 3 (`$MCSM_DATA/evidence/instancetables3/runs/samp3-bt-base`)
+ranks the build isolate's work: the local lights' passes with the cinematic shadows 20 % of `EffectPasses.build`, of
+them the rigs' views 10 %, the gather 17 %, the main pass 16 %, the cascades 13 %, the G-buffer 12 %, the batched
+skinning 6 % and the frame source's walk of every agent 4 %. The frame source's skinning rows (`_FrameSkins._skin`) are
+11 % of the build. Half of that is their copy into a palette's order, the compare with the last copy and the lookups by
+name. The rest is the posed joints. Map lookups by an agent's or a mesh's name are 12 % of the build, over the frame
+source's placement, the skinning's places, the property views and the agent caches.
+
+The rig volumes, the view world's root joint and the batched skinning read the rows in place in the frame source's
+skin table by joint (`SceneAgent.skinTable`). A skinned draw keeps its skinning slot. A moving agent's kept draws that
+bind its BufferObject by role hold while only its world moves. The pulled passes of a frame share one set of
+object and material rows (prismarine's `_SharedRows`). Release-player rounds on the M2 Pro at 1920 × 1080 with the
+pacer off (`$MCSM_DATA/evidence/instancetables3/runs`) give the build ms (`render.buildCpu`) at the median/90th/99th
+percentile and the groups of the steps at the median/90th percentile. `sk` is the skin tables in place and `s4` adds
+the shared rows. Their skinning sends a posed agent's palettes again at each new pose, where `fin` compares the rows
+bit for bit as step 3 does:
+
+| Window, round, loads | Build: step 3, sk, s4 | Local shadows | Skinning |
+|---|---|---|---|
+| Beacon Town (`ep201-owner`, 435–490 s), round 1, 5–6 | 3.78/8.30/11.99, 3.73/7.16/12.48, 3.85/8.10/11.65 | 0.80/1.80, 0.77/1.54, 0.85/1.85 | 0.22/0.46, 0.15/0.31, 0.16/0.34 |
+| Beacon Town, round 2, 7–20 | 3.77/7.72/12.14, 3.86/7.76/11.60, 3.63/6.86/12.03 | 0.84/1.73, 0.84/1.68, 0.77/1.52 | 0.22/0.45, 0.17/0.33, 0.15/0.31 |
+| Fred Town (1,602–1,620 s), round 1, 5–10 | 4.77/6.48/11.43, 5.10/6.22/9.52, 5.14/6.46/11.63 | 1.89/2.81, 2.06/2.75, 2.08/2.78 | 0.17/0.23, 0.11/0.16, 0.12/0.18 |
+| Ep102's courtyard (`ep102-court`, 2–21 s), round 1, 6 | 2.93/5.52/7.14, s4 3.17/5.88/7.68 | | |
+
+`fin` adds the skinning slots kept per draw and a moving agent's kept draws to s4, against s4 back to back:
+
+| Window, round, loads | Build: s4, fin | Local shadows | Main pass | G-buffer |
+|---|---|---|---|---|
+| Beacon Town, round 3, 6–18 | 3.47/7.73/10.99, 3.36/7.05/10.11 | 0.70/1.59, 0.70/1.51 | 0.34/1.04, 0.32/0.92 | 0.34/0.93, 0.30/0.79 |
+| Beacon Town, round 4, 3–6 | 3.40/6.53/11.05, 3.39/6.22/10.86 | 0.71/1.42, 0.71/1.38 | 0.31/1.04, 0.31/0.98 | 0.29/0.85, 0.29/0.79 |
+| Fred Town, round 2, 5–9 | 5.08/6.83/10.83, 4.54/5.72/8.53 | 2.01/2.94, 1.79/2.41 | 1.05/1.37, 0.99/1.22 | 0.26/0.39, 0.23/0.33 |
+
+Two later rounds of step 3 against fin in Beacon Town ran with the sim's clock down to 2.6 GHz in a tenth of their
+frames or more and are left out (`runs/r5-*`, `runs/r6-*`).
+
+The skinning's group falls by a third at the 90th percentile with the skin tables. The local lights' group with the
+rigs' views falls by up to 0.3 ms. A moving agent's kept draws take 0.05 to 0.15 ms off the 90th percentile of the main
+pass and of the G-buffer in Beacon Town. At Fred Town, where people walk past the lights, they take 0.5 ms off the
+local lights' group. The build's percentiles move within the drift of the rounds in Beacon Town. At Fred Town fin's round
+gives 4.54/5.72/8.53 ms against s4's 5.08/6.83/10.83. The rounds drift: the base's and s4's Beacon Town percentiles
+are lower in rounds 3 and 4 than in rounds 1 and 2. Headless builds of every frame (`route_plan --slow=0`, JIT, under
+the measure lock, `$MCSM_DATA/evidence/instancetables3/hl.txt`) give Beacon Town 2.90/3.60/4.90 ms with step 3 and
+2.60/3.30/4.40 with sk back to back. A later series at loads of 11 to 13 gives 3.60/4.90/7.10, 3.50/4.70/7.00 and
+3.40/4.80/8.10 for step 3, sk and fin.
+
+The shared rows halve the role rows and the bytes copied in the courtyard, whose material blocks are roles in each of
+its passes: 4 (37) role rows and 50 (110) KB a frame at the median (mean) with step 3, 2 (13) and 23 (61) KB with s4,
+and its pulled prepares from 0.27/0.51/1.99 to 0.24/0.44/1.77 ms. In Beacon Town and Fred Town the role rows fall from
+13 to 9 and from 28 to 13 a frame with the skin tables already. The shared rows leave them as they are. The
+player's new space a frame stays within the rounds' spread, 0.42 to 0.58 MB in Beacon Town, 0.33 to 0.43 MB at Fred
+Town in all but one run and 1.85 to 2.07 MB in the courtyard. `alloc_check` gives the build isolate 132.4 KB a frame in
+Beacon Town and 318.9 KB at Fred Town with step 3 and sk, 130.5 and 314.9 KB with fin.
+
+The plans of the free walk, Fred Town, the cliffs and the office are step 3's with sk and with fin by `route_plan
+--digests --codec --native --rows`. The captures of Beacon Town at eight times, of Fred Town at five and of the
+courtyard at four with the sim in its isolate and their events and audio are step 3's with s4 byte for byte. D1 is the
+reference's with s4 and with fin. The check mode of kept draws compared 2.09 million records with s4 and 2.20 million
+with fin and found none that differs.
+
 ### The originals on the RTX under Wine
 
 GameApp.exe and Minecraft2.exe ran free in the Wine oracle on the workstation's RTX 4060 Ti under Linux at
@@ -2077,7 +2143,13 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 - The local lights' kept casters and the main pass's rows (steps 2 and 3 of the [scene instance
   tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md)) are measured on the M2 Pro only. Not
   checked: the RTX 4060 Ti under Linux and Windows, the Vulkan validation layer, the corpus and windows other than
-  Beacon Town, Fred Town, the cliffs and the office. Steps 4 to 7 are not built.
+  Beacon Town, Fred Town, the cliffs and the office.
+- The skin tables in place, the moving agents' kept draws and the shared rows of the pulled passes (steps 6 and 4 of
+  the [scene instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md)) are measured on the M2
+  Pro only. Not checked: the RTX 4060 Ti under Linux and Windows, the Vulkan validation layer with the shared rows, the
+  corpus, S1's montage, captures with fin and windows other than Beacon Town, Fred Town, the cliffs, the office and the
+  courtyard. `route_plan --replica` builds about nine draws a frame fewer than the sim path in Beacon Town at 441 to
+  450 s, which is not traced. Steps 5 and 7 are not built.
 - The sim's allocation cuts of `fix-simalloc` are measured headless only. Not checked: a release player pair with
   `--verbose_gc`, the corpus, episodes other than Ep102, Ep201 and Ep204 and D1's frames (its fingerprint and plan
   digests were). Main and the branch both fail `route_bench --mirror` on the Witherstorm route at 678.7 s

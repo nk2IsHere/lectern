@@ -108,10 +108,17 @@ light's casters once by its sphere.
 ### Rig volumes
 
 A cinematic rig's shadow camera comes from its members' posed volumes, which the builder makes from each member's bones
-skinned on the CPU in every frame of an animated character. A member's volume is kept by its pose version. A member that
-animates in every frame poses its bone spheres in every frame. The volume of the posed joint table, read in place
-without the palette's rows, is the next cut. The volume stays on the CPU, as the exe makes the camera from the posed
-bones.
+skinned on the CPU in every frame of an animated character. The volume stays on the CPU, as the exe makes the camera
+from the posed bones. A member's volume is kept by its pose version. A member that animates in every frame poses its
+bone spheres in every frame.
+
+The frame source keeps each posed agent's skinning rows in a table by joint, each joint's rows made once a frame on
+first use (`SceneAgent.skinTable`, `_skinRow` in `runtime_frame_rows.dart`). A palette given by `SceneAgent.bones` is a
+copy of the table's rows in the palette's order, compared bit for bit with the last copy. The rig volume reads its
+bones' rows in place in the table at their joints' places. The gather's view world reads the root joint's rows the same
+way. The batched skinning writes each mesh's palette from the table into its texel buffer. A place's palette holds
+while its table, its joints' places and the agent's pose version hold. Each row has the bits of the copy. The plans
+stay byte-identical.
 
 ### The scene table in the plan
 
@@ -122,10 +129,28 @@ visit. The build then visits the changed agents only, the passes are sent only w
 walks only the changed members. This is prismarine's third step with the frame source's changes of the change-driven
 build's "Next".
 
+The parts that exist and the parts that the step needs:
+
+- The codec sends a pass's rows by row id already. It writes the rows whose draw is another object, the ids gone and the
+  order when it changed. A pass whose row lists are last frame's objects (`keptRowSet`) sends none of them.
+- Each pass that makes rows (the G-buffer, the main pass, the cascades) walks every draw of the gather in every frame
+  and calls `agentRows` per agent. An agent whose draws and frame hold costs a few comparisons there, then its kept
+  draws register their frame roles again (`_Kept.again`). A frame's roles are made anew in every plan. An agent that
+  the build does not visit binds no role. The step keeps the roles that a pass's kept rows bind by pass and registers
+  them once a frame. Most of them are frame-wide, the camera, the scene and the light groups.
+- The frame source's own walk sets every agent's frame values in every frame (`RuntimeFrameSource._update`). The
+  placement and the pose versions are made when the gather first asks for them. The replica applies the anchors, the
+  pose records and the property deltas of each frame (`GameView.apply`). Their agents, the agents attached to them, the
+  agents that share a skeleton with them and every agent at a change of the agent list, the scene or the texture swaps
+  are the frame's changed agents. A pose record of an agent whose pose held is a change that the versions then drop.
+- The headless session runs no replica. `route_plan --replica` builds over a replica of the session as the player's
+  build isolate does, which proves the player's path by `--digests`.
+
 ### One table for a frame
 
-The pulled passes of a frame share one set of tables. An agent's object row is written once a frame, not in every pass
-that draws it. A draw object of several passes has one slot.
+The pulled passes of a frame share one set of object and material rows with their layer words (prismarine's
+`_SharedRows`). An agent's object row is written once a frame, not in every pass that draws it. The instance rows,
+members, buckets and culls stay per pass, as each pass makes its own draw objects.
 
 ### S1
 
@@ -204,7 +229,19 @@ The main pass's rows cover every unskinned opaque batch of the scene. Their upke
 not the view. At Fred Town, with about 217 opaque draws on screen, a headless replay builds 0.4 ms slower at the median
 with step 3 than with step 2, which step 2b's faces win back. The release rounds there show neither.
 
-The build's remaining work is the gather of the frame's draws, the main pass's rows of the agents off screen, the
-cinematic shadows' rig volumes and member draws, the key light's cascades, the UI views' clustering in the post passes,
-the particles' buckets and the faces with a moving caster, each of whose casters is tested and planned in every frame.
-Steps 5 and 6 and the GPU's cull per face are their cuts.
+Steps 6 and 4 in release-player rounds on the M2 Pro at 1920 × 1080 with the pacer off (`perf.md` "The skin tables and
+the shared rows"). A macOS `sample` of the release player in Beacon Town with step 3 put the cinematic shadows at 15 %
+of the build with the rigs' views at 10 %. It put the frame source's skinning rows at 11 %, half of it their copies and
+lookups.
+With the rows read in place the skinning's group falls by a third and the local lights' group with the rigs' views by up
+to 0.3 ms at the 90th percentile. A moving agent's kept draws hold while only its world moves, which takes 0.05 to 0.15
+ms off the main pass's and the G-buffer's 90th percentile in Beacon Town and 0.5 ms off the local lights' group at Fred
+Town. The shared rows halve the role rows and bytes copied in the courtyard and leave Beacon Town's and Fred Town's,
+which are instance rows of one pass. The plans of four windows are step 3's, as are the captures of Beacon Town, Fred
+Town and the courtyard and D1.
+
+The build's remaining work is the frame source's walk and placement of every drawn agent, the gather's visit of every
+drawn agent, the main pass's and the G-buffer's upkeep of every agent's rows and the cull and sort of their skinned
+draws, the posed joints of the rigs and the skinning, the key light's cascades and shadow scene, the faces with a moving
+caster and the particles' buckets. Lookups by an agent's or a mesh's name are 12 % of the build. Step 5 and the GPU's
+cull per face are their cuts.
