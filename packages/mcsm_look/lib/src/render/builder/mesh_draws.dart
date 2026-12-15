@@ -284,6 +284,10 @@ class MeshDraw {
   /// The frame [skinEntry] was registered in, and the entry
   /// (mesh_skinning.dart): every pass's draw of a skinned batch asks for it.
   Object? skinFrame, skinEntry;
+
+  /// The skinned meshes of a view's frames and the draw's slot in them, kept
+  /// while the draw's frames are theirs (mesh_skinning.dart).
+  Object? skinSlotOf, skinSlot;
 }
 
 /// `Render 3D Alpha`'s depth pre-draw of [draw] in the main pass's blended

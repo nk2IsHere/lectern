@@ -40,10 +40,13 @@ final class _SkinnedMeshes {
   }
 }
 
-/// An agent's mesh's entry and the frame (epoch) it was made in.
+/// An agent's mesh's entry and the frame (epoch) it was made in, with the
+/// skinning pool and the mesh's place in its output.
 final class _SkinSlot {
   _Skinned? entry;
   int epoch = -1;
+  Object? pool;
+  int base = 0;
 }
 
 final _skinAt = Expando<int>('s2 skinning pass index');
@@ -110,12 +113,21 @@ _Skinned _register(BuildFrame f, MeshDraw d) {
               ((_skinnedOf[f.source] ??= {})[f.memory] ??= _SkinnedMeshes())
                   .begin(f))
           as _SkinnedMeshes;
-  final slot = (all.slots[d.agent.name] ??= {})[d.stem] ??= _SkinSlot();
+  // The draw's slot found by agent and mesh name once for these meshes.
+  final _SkinSlot slot;
+  if (identical(d.skinSlotOf, all)) {
+    slot = d.skinSlot! as _SkinSlot;
+  } else {
+    slot = (all.slots[d.agent.name] ??= {})[d.stem] ??= _SkinSlot();
+    d
+      ..skinSlotOf = all
+      ..skinSlot = slot;
+  }
   final _Skinned s;
   if (slot.epoch == all._epoch) {
     s = slot.entry!;
   } else {
-    s = slot.entry = _newSkinned(f, all, d, slot.entry);
+    s = slot.entry = _newSkinned(f, all, d, slot);
     slot.epoch = all._epoch;
   }
   d
@@ -124,13 +136,15 @@ _Skinned _register(BuildFrame f, MeshDraw d) {
   return s;
 }
 
-/// [d]'s entry this frame: [had] again while it holds the same values.
+/// Returns [d]'s entry this frame, [slot]'s last entry again while it holds
+/// the same values.
 _Skinned _newSkinned(
   BuildFrame f,
   _SkinnedMeshes all,
   MeshDraw d,
-  _Skinned? had,
+  _SkinSlot slot,
 ) {
+  final had = slot.entry;
   // Normal, tangent and the second normal follow the blend indices at
   // fixed source offsets 24, 28 and 32; each present adds 4 bytes out.
   var normals = 0;
@@ -141,7 +155,17 @@ _Skinned _newSkinned(
   }
   final stride = 12 + 4 * normals;
   const buffer = skinBatchOut;
-  final base = _batchOut(f, d, stride);
+  // The mesh's place in the output, found by name once per pool.
+  final pool = _pool(f);
+  final int base;
+  if (identical(slot.pool, pool)) {
+    base = slot.base;
+  } else {
+    base = _batchOut(f, d, stride);
+    slot
+      ..pool = pool
+      ..base = base;
+  }
   final s =
       had != null &&
           identical(had.draw, d) &&
