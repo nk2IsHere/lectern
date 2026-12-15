@@ -146,6 +146,10 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
   /// ([RuntimeFrameSource._attachedWorld]).
   bool _parentRoot = false;
 
+  /// Its entity in the sim store and the reader's serial that it was found
+  /// under ([RuntimeFrameSource._storeWorld]).
+  int _entity = -1, _entityAt = -1;
+
   /// Whether this unattached agent's world, position and rotation were made
   /// from [local]'s values, bit for bit.
   bool _holdsLocal(JointValue local) => _localHeld && _sameLocal(local);

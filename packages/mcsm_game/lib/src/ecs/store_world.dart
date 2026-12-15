@@ -1,0 +1,289 @@
+import 'dart:collection';
+import 'dart:typed_data';
+
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:vector_math/vector_math.dart';
+
+import '../sim/packed_pose.dart';
+import '../sim/snapshot_changes.dart';
+import 'sim.g.dart';
+import 'sim_store_reader.dart';
+import 'store_tables.dart';
+
+/// A replica world's anchors and world poses read from the sim's store, in
+/// place of the records that a replica applies. The anchor of a name is its
+/// entity's `Anchor` in the bound slot, and its pose is a [StorePose] over
+/// its entity's joints.
+final class StoreWorld {
+  StoreWorld(this.store);
+
+  final SimStoreReader store;
+
+  /// The replica world's nodes.
+  late final nodes = StoreNodes(store);
+
+  /// The joint names of the skeletons by id, which the replica keeps.
+  PoseBinder binder = PoseBinder();
+
+  /// The poses that are not over a skeleton by lower-cased name, as the
+  /// snapshots send them.
+  final _other = <String, Map<String, JointValue>>{};
+
+  /// Each entity's pose object, made again for each store.
+  final _poses = <StorePose?>[];
+  int _posesOf = -1;
+
+  /// Applies the store's part of a snapshot: its table changes, then the
+  /// slot of its frame. Returns false when the snapshot has no slot, and
+  /// the slot bound before stays bound.
+  bool bind(StoreTables? tables, int frame) {
+    store.apply(tables);
+    final r = store.reader;
+    final had = r == null || r.slot < 0 ? -1 : r.frame;
+    _fresh = store.bind(frame) && store.reader!.frame != had;
+    return _fresh;
+  }
+
+  /// Set while the slot bound last was not marked yet.
+  bool _fresh = false;
+
+  /// Keeps the poses that are not over a skeleton from a snapshot's maps.
+  void notePoses(Map<String, Map<String, JointValue>?> poses) {
+    if (poses.isEmpty) return;
+    poses.forEach(_noteOne_);
+  }
+
+  void _noteOne(String key, Map<String, JointValue>? pose) {
+    final name = lowerName(key);
+    if (pose == null) {
+      _other.remove(name);
+    } else {
+      _other[name] = pose;
+    }
+  }
+
+  late final _noteOne_ = _noteOne;
+
+  /// Adds the agents whose anchor, world or pose the slot bound last changed
+  /// to [changes], once, or every agent when the slot was not copied from
+  /// the slot bound before it.
+  void mark(SnapshotChanges changes) {
+    final t = store.tables;
+    if (t == null || !_fresh) return;
+    _fresh = false;
+    if (!store.continuous) {
+      changes.every();
+      return;
+    }
+    _markLog(t.anchor.track.log, t.anchor.track.length, changes);
+    _markLog(t.placement.track.log, t.placement.track.length, changes);
+    _markLog(t.pose.track.log, t.pose.track.length, changes);
+  }
+
+  void _markLog(Uint32List log, int n, SnapshotChanges changes) {
+    final names = store.names;
+    for (var i = 0; i < n; i++) {
+      final id = log[i];
+      if (id < names.length) {
+        if (names[id] case final name?) changes.add(name);
+      }
+    }
+  }
+
+  /// The world pose of [agent] in the bound slot: a [StorePose] over a
+  /// skeleton, the snapshot's map of a pose that is not over one, or null.
+  Map<String, JointValue>? poseOf(String agent) {
+    final id = store.liveIdOf(agent);
+    if (id < 0) return null;
+    final t = store.tables!.pose;
+    final skeleton = t.skeleton(id);
+    if (skeleton >= 0) return _poseAt(t, id, skeleton);
+    if (skeleton == -2) return _other[store.names[id]];
+    return null;
+  }
+
+  late final poseOf_ = poseOf;
+
+  StorePose _poseAt(PoseTable t, int id, int skeleton) {
+    if (_posesOf != store.attaches) {
+      _posesOf = store.attaches;
+      _poses.clear();
+    }
+    if (_poses.length <= id) _grow(id);
+    final p = _poses[id] ??= _newPose(t, id);
+    if (p.skeleton != skeleton) {
+      p
+        ..skeleton = skeleton
+        ..poseKeys =
+            binder.keysOf(skeleton) ??
+            (throw StateError(
+              'The sim store holds a pose of skeleton $skeleton, whose joint '
+              'names no snapshot sent.',
+            ));
+    }
+    return p;
+  }
+
+  // alloc-cold: an entity's first pose in a store
+  StorePose _newPose(PoseTable t, int id) => StorePose(t, id);
+
+  // alloc-cold: a higher entity than any before
+  void _grow(int id) {
+    while (_poses.length <= id) {
+      _poses.add(null);
+    }
+  }
+}
+
+/// The anchors of a replica world from the sim's store: each live name's
+/// `Anchor` in the bound slot, read in place or into a value kept per
+/// entity. A replica sets no anchors.
+final class StoreNodes implements AgentNodesInPlace {
+  StoreNodes(this.store);
+
+  final SimStoreReader store;
+  final _values = <JointValue?>[];
+
+  @override
+  JointValue? anchor(String agent) {
+    final id = store.liveIdOf(agent);
+    if (id < 0) return null;
+    while (_values.length <= id) {
+      // alloc: a higher entity than any before
+      _values.add(null);
+    }
+    // alloc: an entity's first anchor read
+    final v = _values[id] ??= JointValue(Quaternion.identity(), Vector3.zero());
+    _read(id, v.rotation, v.translation);
+    return v;
+  }
+
+  @override
+  bool anchorInto(String agent, Quaternion q, Vector3 t) {
+    final id = store.liveIdOf(agent);
+    if (id < 0) return false;
+    _read(id, q, t);
+    return true;
+  }
+
+  void _read(int id, Quaternion q, Vector3 t) {
+    final a = store.tables!.anchor;
+    t.setValues(a.local(id, 0), a.local(id, 1), a.local(id, 2));
+    q.setValues(a.local(id, 3), a.local(id, 4), a.local(id, 5), a.local(id, 6));
+  }
+
+  @override
+  void setAnchor(String agent, JointValue value) => _readOnly(agent);
+
+  @override
+  void setAnchorParts(String agent, Quaternion q, Vector3 t) =>
+      _readOnly(agent);
+}
+
+// alloc-cold: the error of a write into the store's anchors
+Never _readOnly(String agent) => throw StateError(
+  'The replica set the anchor of $agent, which it reads from the sim store. '
+  'Only the sim moves agents.',
+);
+
+/// One entity's world pose in the bound slot of the sim's store: per joint
+/// in its skeleton's order the rotation x, y, z, w and the translation x, y,
+/// z, read where they are asked for. Read-only. Each read of a joint as a
+/// value makes a new [JointValue].
+final class StorePose extends MapBase<String, JointValue>
+    implements PoseReader {
+  StorePose(this._t, this.id);
+
+  final PoseTable _t;
+
+  /// The entity.
+  final int id;
+
+  /// The sim's id of the skeleton and its joint names, one object per
+  /// skeleton.
+  int skeleton = -1;
+  PoseKeys? poseKeys;
+
+  PoseKeys get _k => poseKeys!;
+
+  /// The pool of the bound slot that holds the floats from [offset] on.
+  Float32List get data => _t.jointsData;
+  int get offset => _t.jointsOffset(id);
+
+  /// The floats of the pose, seven a joint.
+  int get floats => _t.jointsLength(id) * 7;
+
+  JointValue _at(int i) {
+    final o = offset + i * 7, d = data;
+    return JointValue(
+      Quaternion(d[o], d[o + 1], d[o + 2], d[o + 3]),
+      Vector3(d[o + 4], d[o + 5], d[o + 6]),
+    );
+  }
+
+  @override
+  bool readJoint(String name, Quaternion q, Vector3 t) {
+    final i = _k.indexOf(name);
+    if (i == null) return false;
+    readSlot(i, q, t);
+    return true;
+  }
+
+  @override
+  Object? get layout => poseKeys;
+
+  @override
+  int? slotOf(String name) => _k.indexOf(name);
+
+  @override
+  void readSlot(int slot, Quaternion q, Vector3 t) {
+    final o = offset + slot * 7, d = data;
+    q.setValues(d[o], d[o + 1], d[o + 2], d[o + 3]);
+    t.setValues(d[o + 4], d[o + 5], d[o + 6]);
+  }
+
+  @override
+  JointValue? operator [](Object? key) {
+    if (key is! String) return null;
+    final i = _k.indexOf(key);
+    return i == null ? null : _at(i);
+  }
+
+  @override
+  bool containsKey(Object? key) => key is String && _k.indexOf(key) != null;
+
+  @override
+  Iterable<String> get keys => _k.names;
+
+  @override
+  int get length => _t.jointsLength(id);
+
+  @override
+  bool get isEmpty => length == 0;
+
+  @override
+  bool get isNotEmpty => length != 0;
+
+  @override
+  Iterable<JointValue> get values => [for (var i = 0; i < length; i++) _at(i)];
+
+  @override
+  void forEach(void Function(String key, JointValue value) action) {
+    final names = _k.names;
+    for (var i = 0; i < length; i++) {
+      action(names[i], _at(i));
+    }
+  }
+
+  @override
+  void operator []=(String key, JointValue value) =>
+      throw UnsupportedError('a pose of the sim store is read-only');
+
+  @override
+  JointValue? remove(Object? key) =>
+      throw UnsupportedError('a pose of the sim store is read-only');
+
+  @override
+  void clear() =>
+      throw UnsupportedError('a pose of the sim store is read-only');
+}

@@ -9,7 +9,7 @@ import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
+import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex, WorldDelta;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 import 'package:prismarine_loop/prismarine_loop.dart';
@@ -320,11 +320,14 @@ class BuildIsolate {
     final (reply, slice, prefs, kind) = args;
     registerBuildMods();
     final ops = <InputOp>[];
-    final view = GameView(SliceIndex(slice))
-      ..onInput = (op) {
-        // This replica's releases are the UI's (BuildIsolate.release).
-        if (op is! ReleaseOp) ops.add(op);
-      };
+    // The replica reads the anchors and the poses from the sim's frame
+    // store, which the snapshots no longer carry here ([_slim]).
+    final view =
+        GameView(SliceIndex(slice), store: _storeMode ? SimStoreReader() : null)
+          ..onInput = (op) {
+            // This replica's releases are the UI's (BuildIsolate.release).
+            if (op is! ReleaseOp) ops.add(op);
+          };
     final maker = await kind.open(
       view,
       slice,
@@ -358,10 +361,14 @@ class BuildIsolate {
     // The sim's frame store, held slot by slot. A checked build compares
     // each snapshot's slot with the replica and fails at the first
     // difference.
-    final store = SimStoreReader();
+    final store = view.store ?? SimStoreReader();
     final check = Platform.environment['MCSM_ECS_CHECK'] == '1'
         ? SimStoreCheck(store, states: false)
         : null;
+    // The snapshots' apply since the last plan, in ms, and the snapshots
+    // whose store slot was not there to read.
+    var applyMs = 0.0;
+    var missed = 0;
     final mem = MemLog('build');
     final trace = PlanTrace.open();
     final port = ReceivePort();
@@ -377,8 +384,22 @@ class BuildIsolate {
           Isolate.exit();
         case ('snap', final FrameSnapshot f):
           kind = 'snap';
+          final sw = Stopwatch()..start();
           store.apply(f.store);
+          // A store attached with this snapshot sends its slots after it.
+          if (view.store != null &&
+              f.storeFrame != 0 &&
+              !store.has(f.storeFrame)) {
+            await store.arrival(f.storeFrame, const Duration(seconds: 1));
+          }
           view.apply(f);
+          applyMs += sw.elapsedMicroseconds / 1000;
+          if (view.store case final s? when s.missed != missed) {
+            missed = s.missed;
+            if (missed == 1 || missed % 600 == 0) {
+              reply.send(('log', _missedLine(f, s)));
+            }
+          }
           if (check != null) {
             if (check.check(view, f.storeFrame) case final d?) {
               reply.send(('log', d));
@@ -433,10 +454,12 @@ class BuildIsolate {
                 if (cpu0 != null && cpu1 != null)
                   'buildCpu': (cpu1 - cpu0) / 1e6,
                 'encode': sw.elapsedMicroseconds / 1000 - buildMs,
+                'snapApply': applyMs,
               },
               null,
             ));
             trace?.build(id, start, built, encoded, PlanTrace.now);
+            applyMs = 0;
           } catch (e, st) {
             reply.send((
               'built',
@@ -489,10 +512,36 @@ class BuildIsolate {
   }
 }
 
+// alloc-cold: a log line of a frame without a store slot
+String _missedLine(FrameSnapshot f, SimStoreReader s) =>
+    'build isolate: no sim store slot for frame ${f.frame} '
+    '(store frame ${f.storeFrame}), ${s.missed} so far; the plan reads the '
+    'slot of store frame ${s.reader?.frame ?? 0}';
+
+/// The build isolate's replica reads the anchors and the world poses from
+/// the sim's frame store unless `MCSM_ECS=off`.
+final _storeMode = Platform.environment['MCSM_ECS'] != 'off';
+
+/// [f]'s world delta as the build isolate's replica reads it: with the
+/// store, the attachments and the poses that are not over a skeleton.
+WorldDelta _slimWorld(WorldDelta w) {
+  if (!_storeMode) return w;
+  if (w.locations.isEmpty && w.removedLocations.isEmpty && w.poses.isEmpty) {
+    return const WorldDelta();
+  }
+  // alloc: a frame whose attachments or other poses changed
+  return WorldDelta(
+    locations: w.locations,
+    removedLocations: w.removedLocations,
+    poses: w.poses,
+  );
+}
+
 /// [f] without what the builder's replica never reads: the event log's
-/// tail, the game's phases, the sim's timings and the agents' chore states
-/// (the builder reads poses from the world's delta, properties from the
-/// property delta; perf: the states were most of each forward's copy).
+/// tail, the game's phases, the sim's timings, the agents' chore states
+/// and, with the store, the anchors and the poses (the builder reads
+/// properties from the property delta; perf: the states were most of each
+/// forward's copy).
 FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   time: f.time,
   frame: f.frame,
@@ -500,7 +549,7 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   dt: f.dt,
   props: f.props,
   stateOrder: null,
-  world: f.world,
+  world: _slimWorld(f.world),
   skeletons: f.skeletons,
   scenes: f.scenes,
   liveAgents: f.liveAgents,

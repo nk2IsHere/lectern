@@ -21,6 +21,9 @@ final class PoseKeys {
   PoseKeys(this.names) : _index = {for (final (i, n) in names.indexed) n: i};
   final List<String> names;
   final Map<String, int> _index;
+
+  /// The index of joint [name], or null when the skeleton lacks it.
+  int? indexOf(String name) => _index[name];
 }
 
 /// A pose of a skeleton with unique joint names, flat: per joint (in the
@@ -274,6 +277,9 @@ final class PoseBinder {
   void bind(Map<String, JointValue>? pose) {
     if (pose is PackedPose && !pose.bound) pose.bind(_keys[pose.skeleton]!);
   }
+
+  /// The joint names of skeleton [id], or null before they arrived.
+  PoseKeys? keysOf(int id) => id >= 0 && id < _keys.length ? _keys[id] : null;
 }
 
 /// A frame's packed poses as they cross ([WorldDelta.poseRecords]): per

@@ -26,6 +26,7 @@ export 'src/ecs/sim_store.dart';
 export 'src/ecs/sim_store_check.dart';
 export 'src/ecs/sim_store_reader.dart';
 export 'src/ecs/store_tables.dart';
+export 'src/ecs/store_world.dart';
 export 'src/enlighten/enlighten_update.dart'
     show EnlightenUpdate, disposeEnlighten, enlightenOf;
 export 'src/ext/extension.dart';

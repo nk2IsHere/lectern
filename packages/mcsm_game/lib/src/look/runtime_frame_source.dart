@@ -8,6 +8,8 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 
+import '../ecs/sim_store_reader.dart';
+import '../ecs/store_world.dart';
 import '../lua/objects.dart' show symbolOfLua;
 import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
 import '../sim/packed_pose.dart' show PackedPose, PoseKeys;
@@ -20,6 +22,7 @@ part 'runtime_frame_agents.dart';
 part 'runtime_frame_changes.dart';
 part 'runtime_frame_scenes.dart';
 part 'runtime_frame_rows.dart';
+part 'runtime_frame_store.dart';
 
 /// The frame source over a [Runtime]: the headless session's (checks) and
 /// the player's replica (the realtime player) read alike, so what the
@@ -402,12 +405,19 @@ class RuntimeFrameSource
           ))
           .storage;
     }
+    if (_store != null && _storeWorld(l)) return _worldScratch.storage;
     if (_attachedWorld(l) case final w?) return w;
     l
       .._chain = _unknownChain
       .._attachedHeld = false;
     return runtime.world.worldInto(l.name, _worldScratch).storage;
   }
+
+  /// The sim store that the replica's world reads, or null.
+  late final SimStoreReader? _store = switch (runtime.world.nodes) {
+    final StoreNodes n => n.store,
+    _ => null,
+  };
 
   final _worldScratch = Matrix4.zero();
 

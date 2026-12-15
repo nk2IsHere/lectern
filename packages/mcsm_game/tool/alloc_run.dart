@@ -134,11 +134,16 @@ Future<void> main(List<String> args) async {
 
   final ops = <InputOp>[];
   final uiView = GameView(SliceIndex(g.slice.root))..onInput = ops.add;
-  final buildView = GameView(SliceIndex(g.slice.root))
-    ..onInput = (op) {
-      // This replica's releases are the UI's.
-      if (op is! ReleaseOp) ops.add(op);
-    };
+  // The build isolate's replica reads the store, as the player's does.
+  final buildView =
+      GameView(
+          SliceIndex(g.slice.root),
+          store: extractor.simStore == null ? null : SimStoreReader(),
+        )
+        ..onInput = (op) {
+          // This replica's releases are the UI's.
+          if (op is! ReleaseOp) ops.add(op);
+        };
   // The player asks for the overlay model only for a slice whose UI scenes
   // have no assets of their own.
   final uiAssets = uiView.slice.sceneList.any(

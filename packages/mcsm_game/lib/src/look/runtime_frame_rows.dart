@@ -63,6 +63,28 @@ final class _AgentSkin {
     return false;
   }
 
+  /// [samePose] of [p], a pose of the sim store's bound slot, read where it
+  /// is in the slot's pool.
+  bool sameStorePose(JointPoser poser, StorePose p) {
+    final n = p.floats, d = p.data, o = p.offset;
+    var same =
+        n == poseFloats &&
+        identical(poser.skeleton, poseSkeleton) &&
+        identical(p.poseKeys, poseKeys);
+    for (var i = 0; same && i < n; i++) {
+      final x = d[o + i], y = pose[i];
+      same = x == y && x.isNegative == y.isNegative;
+    }
+    if (same) return true;
+    // alloc: a pose larger than the copy
+    if (pose.length < n) pose = Float32List(n);
+    pose.setRange(0, n, d, o);
+    poseFloats = n;
+    poseSkeleton = poser.skeleton;
+    poseKeys = p.poseKeys;
+    return false;
+  }
+
   /// Forgets the pose: the next frame's rows are made anew.
   void forgetPose() => poseFloats = -1;
 
@@ -344,6 +366,10 @@ extension _FrameSkins on RuntimeFrameSource {
       final pose = poser?.pose;
       if (poser != null && pose is PackedPose) {
         if (s.samePose(poser, pose) && identical(poser, s.poser)) return s;
+      } else if (poser != null && pose is StorePose) {
+        if (s.sameStorePose(poser, pose) && identical(poser, s.poser)) {
+          return s;
+        }
       } else {
         s.forgetPose();
       }

@@ -11,6 +11,8 @@ import 'package:mcsm_look/mcsm_look.dart'
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_ui/prismarine_ui.dart' show UiReplica;
 
+import '../ecs/sim_store_reader.dart';
+import '../ecs/store_world.dart';
 import '../ext/extension.dart';
 import '../session/session.dart' show CursorLook, TextureOverrides;
 import '../ui/overlay.dart';
@@ -98,9 +100,18 @@ class GameView {
   );
 
   /// [log]: the sim's own event log (one isolate), else a replica log whose
-  /// adds are forwarded to the sim as [LogOp]s.
-  GameView(this.slice, {EventLog? log})
-    : runtime = Runtime.replica(slice, eventLog: log) {
+  /// adds are forwarded to the sim as [LogOp]s. With [store] the replica
+  /// reads the anchors and the world poses from the sim's frame store and
+  /// applies no records of them.
+  GameView(SliceIndex slice, {EventLog? log, SimStoreReader? store})
+    : this._(slice, log, store == null ? null : StoreWorld(store));
+
+  GameView._(this.slice, EventLog? log, this._store)
+    : runtime = Runtime.replica(slice, eventLog: log, nodes: _store?.nodes) {
+    if (_store case final s?) {
+      s.binder = _poses;
+      runtime.world.poseOf = s.poseOf_;
+    }
     if (log == null) {
       runtime.log.forward = (t, type, fields) =>
           onInput?.call(LogOp(t, type, fields));
@@ -113,6 +124,14 @@ class GameView {
 
   /// The player's slice (the same slice on disk as the sim's).
   final SliceIndex slice;
+
+  /// The replica's reads of the sim's frame store, null for a replica that
+  /// applies every record.
+  final StoreWorld? _store;
+
+  /// The reader of the sim's frame store, null for a replica that applies
+  /// every record.
+  SimStoreReader? get store => _store?.store;
 
   /// The replica runtime: properties, states, placement, log, time, camera.
   final Runtime runtime;
@@ -264,6 +283,8 @@ class GameView {
   void apply(FrameSnapshot f) {
     onApply?.call(f);
     final changes = this.changes..begin();
+    final store = _store;
+    store?.bind(f.store, f.storeFrame);
     if (f.runtimeEntries.isNotEmpty ||
         f.liveAgents != null ||
         f.skeletons.isNotEmpty ||
@@ -327,20 +348,26 @@ class GameView {
     f.world.poses.forEach(_changedKey_);
     f.world.absolutePoses.forEach(_changedKey_);
     f.world.anchors.forEach(_changedKey_);
-    if (f.world.anchorRecords case final r?) {
-      for (var i = 0; i < r.keys.length; i++) {
-        changes.add(lowerName(r.keys[i]));
+    if (store != null) {
+      store
+        ..notePoses(f.world.poses)
+        ..mark(changes);
+    } else {
+      if (f.world.anchorRecords case final r?) {
+        for (var i = 0; i < r.keys.length; i++) {
+          changes.add(lowerName(r.keys[i]));
+        }
+        for (var i = 0; i < r.removed.length; i++) {
+          changes.add(lowerName(r.removed[i]));
+        }
       }
-      for (var i = 0; i < r.removed.length; i++) {
-        changes.add(lowerName(r.removed[i]));
-      }
-    }
-    // The packed poses as records: this replica's kept pose objects moved.
-    if (f.world.poseRecords case final PoseRecords r) {
-      _records.read(r, _poses);
-      runtime.world.applyPoses(_records.poses, _records.absolutePoses);
-      for (var i = 0; i < r.agents.length; i++) {
-        changes.add(lowerName(r.agents[i]));
+      // The packed poses as records: this replica's kept pose objects moved.
+      if (f.world.poseRecords case final PoseRecords r) {
+        _records.read(r, _poses);
+        runtime.world.applyPoses(_records.poses, _records.absolutePoses);
+        for (var i = 0; i < r.agents.length; i++) {
+          changes.add(lowerName(r.agents[i]));
+        }
       }
     }
     if (f.moved != null || f.stateOrder != null) {

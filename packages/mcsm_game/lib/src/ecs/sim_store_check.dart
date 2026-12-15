@@ -34,18 +34,22 @@ final class SimStoreCheck {
   /// Compares the slot of store frame [storeFrame] with [view], which has
   /// applied the snapshot of that frame. Returns the first difference as a
   /// line with the frame, the agent, the component and the field, or null.
+  /// A view that reads the anchors and the poses from [store] leaves them
+  /// out of the comparison.
   String? check(GameView view, int storeFrame) {
     if (storeFrame == 0) {
       unwritten++;
       return null;
     }
+    final fromStore = identical(view.store, store);
+    if (!fromStore) store.bind(storeFrame);
     final r = store.reader, t = store.tables;
     if (r == null || t == null || r.slot < 0 || r.frame != storeFrame) {
       late++;
       return null;
     }
     compared++;
-    final c = _Compare(store, t, view, storeFrame, states);
+    final c = _Compare(store, t, view, storeFrame, states, fromStore);
     final d = c.names() ?? c.camera();
     entities += c.entities;
     looks += c.looks;
@@ -55,13 +59,16 @@ final class SimStoreCheck {
 
 /// One frame's comparison.
 final class _Compare {
-  _Compare(this.s, this.t, this.view, this.frame, this.states);
+  _Compare(this.s, this.t, this.view, this.frame, this.states, this.fromStore);
 
   final SimStoreReader s;
   final SimTables t;
   final GameView view;
   final int frame;
   final bool states;
+
+  /// The view reads the anchors and the poses from the store.
+  final bool fromStore;
   String agent = '';
   int entities = 0, looks = 0;
 
@@ -90,10 +97,12 @@ final class _Compare {
       entities++;
       final d =
           _visibility(id, name) ??
-          _anchor(id, world.anchor(name)) ??
+          (fromStore ? null : _anchor(id, world.anchor(name))) ??
           _placement(id, name, world, moved.contains(name)) ??
-          _pose(id, world.pose(name), false) ??
-          _pose(id, world.pose(name, absolute: true), true) ??
+          (fromStore ? null : _pose(id, world.pose(name), false)) ??
+          (fromStore
+              ? null
+              : _pose(id, world.pose(name, absolute: true), true)) ??
           _look(id, view.runtime.madeAgentSet(name));
       if (d != null) return d;
     }

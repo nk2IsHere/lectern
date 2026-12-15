@@ -216,9 +216,14 @@ class AgentWorld {
   /// The agent's last pose, or its last absolute pose (without additive
   /// layers): the look-at's stage 2 and stage 0 sources (null: never posed).
   Map<String, JointValue>? pose(String agent, {bool absolute = false}) {
+    if (!absolute && poseOf != null) return poseOf!(agent);
     final r = _rec(agent);
     return absolute ? r.absolute : r.pose;
   }
+
+  /// The world pose of [pose] and [jointPoser] for a replica whose poses are
+  /// in a frame store. Null reads the poses that the deltas set.
+  Map<String, JointValue>? Function(String agent)? poseOf;
 
   // alloc-cold: a snapshot
   /// The poses or the absolute poses by lower-cased name, in their order.
@@ -787,7 +792,10 @@ class AgentWorld {
     final stem = slice.agent(agent)?.skeleton;
     final sk = stem == null ? null : slice.skeleton(stem);
     if (sk == null) return null;
-    final p = pose ?? _rec(agent).pose ?? const {};
+    final p =
+        pose ??
+        (poseOf == null ? _rec(agent).pose : poseOf!(agent)) ??
+        const {};
     // The engine's pose over this skeleton: its values by joint index (the
     // same values its name lookup gives).
     final values = identical(poseSkeleton(p), sk) ? poseValues(p) : null;

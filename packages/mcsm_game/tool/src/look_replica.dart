@@ -7,9 +7,16 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView, SliceIndex;
 /// ([source]) and S2's ([frameSource]) read what the player's build isolate
 /// reads.
 class LookReplica {
-  LookReplica(this.game)
-    : _extractor = FrameExtractor(game, shareLog: false),
-      view = GameView(SliceIndex(game.slice.root)) {
+  LookReplica(GameSession game)
+    : this._(game, FrameExtractor(game, shareLog: false));
+
+  /// The replica reads the anchors and the poses from the sim's frame store
+  /// when the extractor writes one, as the build isolate does.
+  LookReplica._(this.game, this._extractor)
+    : view = GameView(
+        SliceIndex(game.slice.root),
+        store: _extractor.simStore == null ? null : SimStoreReader(),
+      ) {
     // One isolate: the replica's touches and log lines reach the game at
     // once.
     view.onInput = (op) => applyInput(game, [op]);
