@@ -296,8 +296,14 @@ WorldSphere _placeWorld(WorldSphere out, WorldSphere s, Float32List world) {
     ..r = s.r * scale;
 }
 
-/// The `root` joint (its Symbol).
-const _rootJoint = '632fd7a5765ba466';
+/// The `root` joint (its Symbol) as a palette.
+const _rootPalette = ['632fd7a5765ba466'];
+
+/// The rows of a joint that the skeleton lacks.
+final _identityRows = Float32List(12)
+  ..[0] = 1
+  ..[5] = 1
+  ..[10] = 1;
 
 /// [a]'s world matrix after its root joint's skinning matrix (one 3 × 4
 /// palette entry), or its world when it has no skeleton; written into
@@ -305,8 +311,24 @@ const _rootJoint = '632fd7a5765ba466';
 Float32List viewWorldOf(SceneAgent a, [Float32List? into]) {
   final bones = a.bones;
   if (bones == null) return a.world;
-  final r = bones(const [_rootJoint]);
-  if (r == null || r.length < 12) return a.world;
+  // The root joint's rows in place in the agent's skin table, where it has
+  // one, else copied out by its bones function.
+  final Float32List r;
+  var o = 0;
+  if (a.skinTable case final t?) {
+    final places = t.posePalette(_rootPalette);
+    final p = places == null ? -1 : places[0];
+    if (p < 0) {
+      r = _identityRows;
+    } else {
+      r = t.rows;
+      o = p * 12;
+    }
+  } else {
+    final rows = bones(_rootPalette);
+    if (rows == null || rows.length < 12) return a.world;
+    r = rows;
+  }
   final w = a.world;
   final out = into ?? Float32List(16);
   // out = W · S, S's rows r0..r2 and (0, 0, 0, 1); storage column-major.
@@ -314,7 +336,7 @@ Float32List viewWorldOf(SceneAgent a, [Float32List? into]) {
     for (var row = 0; row < 4; row++) {
       var v = 0.0;
       for (var k = 0; k < 3; k++) {
-        v += w[k * 4 + row] * r[k * 4 + col];
+        v += w[k * 4 + row] * r[o + k * 4 + col];
       }
       if (col == 3) v += w[12 + row];
       out[col * 4 + row] = v;
