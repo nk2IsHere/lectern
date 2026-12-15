@@ -496,6 +496,7 @@ void frameRoutePlan(List<String> args) {
           'source: ${source.changeCounts}; gathers of changed agents '
           '${changeCounts[0]}, of every agent ${changeCounts[1]}; rows of '
           'changed runs ${changeCounts[2]}, of every run ${changeCounts[3]}; '
+          'agents visited ${changeCounts[4]}, changed ${changeCounts[5]}; '
           'change checks $changeChecks, $changeMisses differ',
         );
       }

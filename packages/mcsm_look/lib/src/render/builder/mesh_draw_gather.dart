@@ -52,13 +52,13 @@ _Gathered? _visit(
   keys.materialCasts ??= _materialCasts(assets, a, keys);
   final rig = rigs.rigOfKeys(keys);
   final g = keys._gathers[shadow ? 1 : 0].._changed = false;
-  if (st != null) g._visitedAt = st.build;
   // The agent's draws as last gathered while its versions, rig and mesh
   // list hold, with none of their inputs read again.
   final place = a.placeVersion, pose = a.poseVersion;
   if (place >= 0 && pose >= 0 && g.heldBy(a, keys, every, rig, place, pose)) {
     return g;
   }
+  if (st != null) g._visitedAt = st.build;
   final byStem = keys._batches[shadow ? 1 : 0];
   // Into scratch: the draws take the agent's kept copy below.
   final viewWorld = viewWorldOf(a, _viewScratch);
@@ -166,9 +166,10 @@ final class _Gathered {
   var _prev = KeptList<MeshDraw>();
   bool _changed = false;
 
-  /// The build of the drawn view's gather that last visited the agent
-  /// ([_GatherState.build]).
-  int _visitedAt = -1;
+  /// The build of the drawn view's gather that last found the agent's
+  /// versions, keys, rig or mesh list changed ([_GatherState.build]), and
+  /// the build that last reported its warnings.
+  int _visitedAt = -1, _warnedAt = -1;
 
   bool _valid = false, _every = false, _plain = false;
   SceneAgent? _agent;

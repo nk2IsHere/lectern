@@ -163,7 +163,12 @@ List<MeshDraw>? _gatherChanges(
       if (at >= 0) reshaped = true;
       continue;
     }
-    visited.add(g);
+    // An agent whose versions held keeps its rows and its last world.
+    changeCounts[4]++;
+    if (g._visitedAt == st.build) {
+      changeCounts[5]++;
+      visited.add(g);
+    }
     if (id < 0 || at < 0 || !identical(st.runs[at], g) || g._changed) {
       reshaped = true;
     }
@@ -171,7 +176,8 @@ List<MeshDraw>? _gatherChanges(
     if (g._rig case final CinRig r when !st.rigs.contains(r)) {
       reshaped = true;
     }
-    if (g.warnings.isNotEmpty) {
+    if (g.warnings.isNotEmpty && g._warnedAt != st.build) {
+      g._warnedAt = st.build;
       f.context.warnings.addAll(g.warnings);
       if (!st.warned.contains(g)) reshaped = true;
     }
@@ -185,7 +191,7 @@ List<MeshDraw>? _gatherChanges(
   final warned = st.warned;
   for (var i = 0; i < warned.length; i++) {
     final g = warned[i];
-    if (g._visitedAt != st.build) f.context.warnings.addAll(g.warnings);
+    if (g._warnedAt != st.build) f.context.warnings.addAll(g.warnings);
   }
   return st.list;
 }
@@ -209,7 +215,7 @@ List<MeshDraw>? _regather(
     final g = _agentKeysIn(memo, a)._gathers[shadow ? 1 : 0];
     if (!g._valid || !identical(g._agent, a) || g._every) return null;
     out.addAll(g.draws);
-    if (g.warnings.isNotEmpty && g._visitedAt != st.build) {
+    if (g.warnings.isNotEmpty && g._warnedAt != st.build) {
       f.context.warnings.addAll(g.warnings);
     }
     final id = a.id;
@@ -261,10 +267,12 @@ final changeCheck = Platform.environment['MCSM_CHANGE_CHECK'] == '1';
 /// The compares of the change check and the lists that differed.
 int changeChecks = 0, changeMisses = 0;
 
-/// The drawn views' gathers of the changed agents and of every agent, and
-/// the passes' rows made by their changed runs and by every run, so far.
+/// The drawn views' gathers of the changed agents and of every agent, the
+/// passes' rows made by their changed runs and by every run, the agents
+/// that the gathers of the changed agents visited and those of them whose
+/// versions changed, so far.
 // alloc: once
-final changeCounts = List<int>.filled(4, 0);
+final changeCounts = List<int>.filled(6, 0);
 
 // alloc-cold: MCSM_CHANGE_CHECK runs only
 /// Gathers every agent of [f] after a gather of the changed agents gave
