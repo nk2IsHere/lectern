@@ -208,15 +208,15 @@ void bindRestApi(LuaContext ctx) {
     final ctl = res?.controls.values
         .where((c) => c.name == prop || c.crc.toLowerCase() == propSym)
         .firstOrNull;
-    final keys = ctl?.values.keys ?? const [];
-    if (keys.isEmpty) {
+    final keys = ctl?.values;
+    if (keys == null || keys.isEmpty) {
       L.push(null);
       return 1;
     }
     final t = LuaTable();
     var i = 1;
-    for (final k in keys) {
-      final v = switch (k.value) {
+    for (var k = 0; k < keys.length; k++) {
+      final v = switch (keys.valueAt(k)) {
         // [INF] the bool MetaOperation 0x17 text (the Lua compares
         // "True"/"False").
         final bool b => b ? 'True' : 'False',
@@ -230,8 +230,8 @@ void bindRestApi(LuaContext ctx) {
         final o => '$o',
       };
       if (v == null) continue;
-      t.setInt(i++, k.time);
-      t.setInt(i++, k.tangent.toDouble());
+      t.setInt(i++, keys.timeAt(k));
+      t.setInt(i++, keys.tangentAt(k).toDouble());
       t.setInt(i++, luaString(v));
     }
     L.push(t);

@@ -99,25 +99,26 @@ class StyleTransition {
   /// no transition names, starts at its key [ORACLE2 ep201 Treasure Room
   /// Intro]. [INF: the rule fits every transition of the four branches]
   String target(String named) {
-    final keys = idles?.keys ?? const [];
+    final keys = idles;
     final t = binding.time;
     String? next;
-    for (final k in keys) {
-      if (k.time > t) {
-        next = '${k.value}';
+    for (var i = 0; keys != null && i < keys.length; i++) {
+      if (keys.timeAt(i) > t) {
+        next = '${keys.valueAt(i)}';
         break;
       }
     }
     if (next == null) return named;
     // This transition's key is the last one at or before the time.
     final start = '${next.toLowerCase()}:start transition';
-    final marks = names?.keys ?? const [];
+    final marks = names;
+    if (marks == null) return named;
     var from = 0;
     for (var i = 0; i < marks.length; i++) {
-      if (marks[i].time <= t) from = i;
+      if (marks.timeAt(i) <= t) from = i;
     }
     for (var i = from; i < marks.length; i++) {
-      if ('${marks[i].value}'.toLowerCase() == start) return next;
+      if ('${marks.valueAt(i)}'.toLowerCase() == start) return next;
     }
     return named;
   }

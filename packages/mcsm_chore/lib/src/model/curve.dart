@@ -10,33 +10,118 @@ class Key<T> {
 }
 
 /// A `KeyframedValue<T>` curve (see formats/telltale/chore-values.md,
-/// "Keyframed values").
+/// "Keyframed values"). The keys are kept in flat lists. One [Float64List]
+/// holds their times and, when every value is a double, their values after
+/// the times. Read the keys by index ([timeAt], [valueAt], [tangentAt]).
 class Curve<T> {
-  Curve(List<Key<T>> keys) : keys = List.unmodifiable(keys);
-  final List<Key<T>> keys;
+  // alloc-cold: a curve's load.
+  factory Curve(List<Key<T>> keys) {
+    final n = keys.length;
+    final typed = keys.every((k) => k.value is double);
+    final data = Float64List(typed ? 2 * n : n);
+    final tangent = n == 0 ? 0 : keys[0].tangent;
+    // A tangent mode that Lua gave may be outside a byte.
+    final List<int>? tangents = keys.every((k) => k.tangent == tangent)
+        ? null
+        : keys.every((k) => k.tangent >= -128 && k.tangent < 128)
+        ? Int8List(n)
+        : Int64List(n);
+    for (var i = 0; i < n; i++) {
+      final k = keys[i];
+      data[i] = k.time;
+      tangents?[i] = k.tangent;
+      if (typed) data[n + i] = k.value as double;
+    }
+    return Curve._(
+      data,
+      n,
+      tangents,
+      tangent,
+      typed ? null : List<T>.generate(n, (i) => keys[i].value, growable: false),
+      _ordered(data, n),
+    );
+  }
 
-  // A float curve's keys as flat lists, made at its first evaluation
-  // ([FloatCurve.evalFloat]; perf: no Key objects or boxed values per read).
-  Float64List? _times, _values;
-  Int8List? _tangents;
+  Curve._(
+    this._data,
+    this._n,
+    this._tangents,
+    this._tangent,
+    this._objects,
+    this._sorted,
+  );
+
+  /// The times, then the values when [_objects] is null.
+  final Float64List _data;
+  final int _n;
+
+  /// The tangent modes, null when every key has [_tangent].
+  final List<int>? _tangents;
+  final int _tangent;
+  final List<T>? _objects;
 
   /// The key times never decrease (and none is NaN).
-  bool _sorted = false;
+  final bool _sorted;
 
   /// The segment the last evaluation found.
   int _hint = 0;
 
-  bool get isEmpty => keys.isEmpty;
+  static bool _ordered(Float64List times, int n) {
+    for (var k = 0; k < n; k++) {
+      if (times[k].isNaN || (k > 0 && !(times[k - 1] <= times[k]))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // alloc-cold: a control's load.
+  /// This curve as a `Curve<double>` over the same keys when every value is
+  /// a double, else null.
+  Curve<double>? asDoubles() {
+    if (this is Curve<double>) return this as Curve<double>;
+    return _objects != null
+        ? null
+        : Curve<double>._(_data, _n, _tangents, _tangent, null, _sorted);
+  }
+
+  /// The number of keys.
+  int get length => _n;
+
+  bool get isEmpty => _n == 0;
+
+  /// Key [i]'s time.
+  double timeAt(int i) => _data[i];
+
+  /// Key [i]'s value.
+  T valueAt(int i) {
+    final o = _objects;
+    return o != null ? o[i] : _data[_n + i] as T;
+  }
+
+  /// Key [i]'s tangent mode.
+  int tangentAt(int i) {
+    final t = _tangents;
+    return t == null ? _tangent : t[i];
+  }
+
+  // alloc-cold: a curve's keys for an edit or a tool.
+  /// The keys as [Key] objects, made anew at each call.
+  List<Key<T>> get keys => List.unmodifiable([
+    for (var i = 0; i < length; i++)
+      Key<T>(timeAt(i), valueAt(i), tangentAt(i)),
+  ]);
 
   /// Index of the last key with time ≤ [t]; −1 before the first key. With equal
   /// times, the later key.
   int indexAt(double t) => _at(t);
 
   int _at(double t) {
-    var lo = 0, hi = keys.length - 1, found = -1;
+    final times = _data;
+    var lo = 0, hi = _n - 1, found = -1;
     while (lo <= hi) {
       final mid = (lo + hi) >> 1;
-      if (keys[mid].time <= t) {
+      if (times[mid] <= t) {
         found = mid;
         lo = mid + 1;
       } else {
@@ -51,25 +136,11 @@ class Curve<T> {
   /// contributes nothing): check [isEmpty] first.
   T step(double t) {
     final i = _at(t);
-    return keys[i < 0 ? 0 : i].value;
+    return valueAt(i < 0 ? 0 : i);
   }
 }
 
 extension FloatCurve on Curve<double> {
-  Float64List _flatten() {
-    final times = _times = Float64List.fromList([for (final k in keys) k.time]);
-    _values = Float64List.fromList([for (final k in keys) k.value]);
-    _tangents = Int8List.fromList([for (final k in keys) k.tangent]);
-    var sorted = true;
-    for (var k = 0; k < times.length; k++) {
-      if (times[k].isNaN || (k > 0 && !(times[k - 1] <= times[k]))) {
-        sorted = false;
-      }
-    }
-    _sorted = sorted;
-    return times;
-  }
-
   /// Evaluates a float curve. The value holds before the first and after the last
   /// key. Inside a segment it's Catmull-Rom with one control point per side:
   /// - smooth (3): the neighbouring key's value (the segment's own end value at
@@ -83,10 +154,9 @@ extension FloatCurve on Curve<double> {
   /// empty `Time` holds its resource at t = 0 and an empty `contribution`
   /// mutes it (see formats/telltale/chore.md, "Runtime basics").
   double evalFloat(double t) {
-    final times = _times ?? _flatten();
-    final values = _values!;
-    final tangents = _tangents!;
-    final n = times.length;
+    final d = _data;
+    final tangents = _tangents;
+    final n = _n;
     if (n == 0) return 0;
     // [_at]: the last key with time ≤ t, −1 before the first. On keys in
     // time order, past the ends and the segment of the last call are the
@@ -94,13 +164,13 @@ extension FloatCurve on Curve<double> {
     // Time/contribution/additive curves every frame); NaN takes the search.
     var i = -1;
     if (_sorted) {
-      if (t >= times[n - 1]) return values[n - 1];
-      if (t < times[0]) return values[0];
+      if (t >= d[n - 1]) return d[2 * n - 1];
+      if (t < d[0]) return d[n];
       final h = _hint;
-      if (h < n - 1 && times[h] <= t) {
-        if (t < times[h + 1]) {
+      if (h < n - 1 && d[h] <= t) {
+        if (t < d[h + 1]) {
           i = h;
-        } else if (h < n - 2 && t < times[h + 2]) {
+        } else if (h < n - 2 && t < d[h + 2]) {
           // The next segment, where a chore playing on moves to.
           i = _hint = h + 1;
         }
@@ -110,35 +180,38 @@ extension FloatCurve on Curve<double> {
       var lo = 0, hi = n - 1;
       while (lo <= hi) {
         final mid = (lo + hi) >> 1;
-        if (times[mid] <= t) {
+        if (d[mid] <= t) {
           i = mid;
           lo = mid + 1;
         } else {
           hi = mid - 1;
         }
       }
-      if (i < 0) return values[0];
-      if (i >= n - 1) return values[n - 1];
+      if (i < 0) return d[n];
+      if (i >= n - 1) return d[2 * n - 1];
       _hint = i;
     }
-    final t0 = times[i], t1 = times[i + 1];
+    final t0 = d[i], t1 = d[i + 1];
     final span = t1 - t0;
-    final v0 = values[i], v1 = values[i + 1];
+    final v0 = d[n + i], v1 = d[n + i + 1];
     // A key's 1/(next − time) is 0 when the gap is at most 1e-4 s (computed
     // at load), so such a segment holds the earlier key until the next one
     // (see formats/telltale/chore-values.md, "Key gaps of at most 1e-4 s
     // hold") [ORACLE ep104 getOnHorse_20].
     if (span <= keyGapEpsilon) return v0;
-    final tan0 = tangents[i];
+    // A float curve's tangent modes count as bytes.
+    final tan0 = (tangents == null ? _tangent : tangents[i]).toSigned(8);
     if (tan0 == 1) return v0;
     final s = (t - t0) / span;
     final p0 = switch (tan0) {
-      3 => i > 0 ? values[i - 1] : v0,
+      3 => i > 0 ? d[n + i - 1] : v0,
       4 => v1,
       _ => 2 * v0 - v1,
     };
-    final p3 = switch (tangents[i + 1]) {
-      3 => i + 2 < n ? values[i + 2] : v1,
+    final p3 = switch ((tangents == null ? _tangent : tangents[i + 1]).toSigned(
+      8,
+    )) {
+      3 => i + 2 < n ? d[n + i + 2] : v1,
       4 => v0,
       _ => 2 * v1 - v0,
     };

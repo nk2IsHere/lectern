@@ -204,7 +204,7 @@ extension _BridgeChores on AudioBridge {
     double curve(String name, double empty) {
       for (final MapEntry(:key, :value) in r.controls.entries) {
         if (lowerName(key) != lowerName(name)) continue;
-        if (value.values.keys.isEmpty) return empty;
+        if (value.values.isEmpty) return empty;
         return value.floats?.evalFloat(t) ?? empty;
       }
       return empty;
@@ -241,7 +241,7 @@ extension _BridgeChores on AudioBridge {
       if (value.floats == null) continue;
       final p = AudioBridge._param(ch.def, key, crc: value.crc);
       if (p == null) continue;
-      final v = value.values.keys.isEmpty ? 1.0 : value.floats!.evalFloat(t);
+      final v = value.values.isEmpty ? 1.0 : value.floats!.evalFloat(t);
       _send(ch, p.name, v, now);
     }
     for (final (prop, from) in [

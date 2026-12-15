@@ -9,6 +9,8 @@ import '../slice/json_scan.dart';
 import 'curve.dart';
 import 'symbol.dart';
 
+part 'model_parse.dart';
+
 /// Handle type CRCs of chore resources (see formats/telltale/chore.md,
 /// "Resource kinds").
 abstract final class TypeCrc {
@@ -49,14 +51,57 @@ class Trs {
 /// One value of a resource's control animation, e.g. `Time`, `contribution`,
 /// `Active Camera`.
 class Control {
-  Control(this.name, this.type, this.values, {String? crc, this.flags = 0})
-    : crc = crc ?? name,
-      floats = type == 'float'
-          ? Curve([
-              for (final k in values.keys)
-                Key(k.time, (k.value as num).toDouble(), k.tangent),
-            ])
-          : null;
+  // alloc-cold: a control's load.
+  /// A `float` control whose values are all doubles keeps one curve as
+  /// [values] and [floats].
+  factory Control(
+    String name,
+    String type,
+    Curve<Object?> values, {
+    String? crc,
+    int flags = 0,
+  }) {
+    final doubles = type == 'float' ? values.asDoubles() : null;
+    final floats = type == 'float'
+        ? doubles ??
+              Curve([
+                for (var i = 0; i < values.length; i++)
+                  Key(
+                    values.timeAt(i),
+                    (values.valueAt(i) as num).toDouble(),
+                    values.tangentAt(i),
+                  ),
+              ])
+        : null;
+    return Control._(
+      _intern(name),
+      _intern(type),
+      doubles ?? values,
+      floats,
+      crc: crc == null ? null : _intern(crc),
+      flags: flags,
+    );
+  }
+
+  Control._(
+    this.name,
+    this.type,
+    this.values,
+    this.floats, {
+    String? crc,
+    this.flags = 0,
+  }) : crc = crc ?? name;
+
+  /// [s], or an equal string kept before: the names and types of controls
+  /// repeat in every resource.
+  static String _intern(String s) {
+    final had = _strings[s];
+    if (had != null) return had;
+    if (_strings.length < 8192) _strings[s] = s;
+    return s;
+  }
+
+  static final _strings = <String, String>{};
 
   /// From a mirrored `KeyframedValue<T>` object.
   factory Control.fromKeyframed(Map<String, Object?> v) {
@@ -111,9 +156,9 @@ class Control {
       : [
           for (var c = 0; c < 3; c++)
             Curve([
-              for (final k in values.keys)
-                if (k.value case final Trs v)
-                  Key(k.time, v.translation[c], k.tangent),
+              for (var i = 0; i < values.length; i++)
+                if (values.valueAt(i) case final Trs v)
+                  Key(values.timeAt(i), v.translation[c], values.tangentAt(i)),
             ]),
         ];
 
@@ -131,9 +176,13 @@ class Control {
       : [
           for (var c = 0; c < _channels(type); c++)
             Curve([
-              for (final k in values.keys)
-                if (k.value case final List<double> v)
-                  Key(k.time, c < v.length ? v[c] : 0.0, k.tangent),
+              for (var i = 0; i < values.length; i++)
+                if (values.valueAt(i) case final List<double> v)
+                  Key(
+                    values.timeAt(i),
+                    c < v.length ? v[c] : 0.0,
+                    values.tangentAt(i),
+                  ),
             ]),
         ];
 
@@ -159,22 +208,20 @@ class Control {
   /// "`KeyframedValue<Transform>`").
   Trs? transformAt(double t) {
     final tc = _translation;
-    if (tc == null || values.isEmpty) return null;
-    final keys = values.keys;
-    List<double> rot(int k) => (keys[k].value as Trs).rotation;
+    final keys = values;
+    if (tc == null || keys.isEmpty) return null;
+    List<double> rot(int k) => (keys.valueAt(k) as Trs).rotation;
     final translation = [for (final c in tc) c.evalFloat(t)];
     final lo = values.indexAt(t);
     if (lo < 0) return Trs(rot(0), translation);
     if (lo >= keys.length - 1) return Trs(rot(lo), translation);
     final hi = lo + 1;
-    final span = keys[hi].time - keys[lo].time;
+    final span = keys.timeAt(hi) - keys.timeAt(lo);
     // A gap of at most 1e-4 s holds the earlier key (its 1/(next − time) is
     // taken as 0, as for floats).
-    final u = (span <= keyGapEpsilon ? 0.0 : (t - keys[lo].time) / span).clamp(
-      0.0,
-      1.0,
-    );
-    final lm = keys[lo].tangent, hm = keys[hi].tangent;
+    final u = (span <= keyGapEpsilon ? 0.0 : (t - keys.timeAt(lo)) / span)
+        .clamp(0.0, 1.0);
+    final lm = keys.tangentAt(lo), hm = keys.tangentAt(hi);
     if (lm == 2 && (hm == 1 || hm == 2)) {
       return Trs(qslerp(rot(lo), rot(hi), u), translation);
     }
@@ -197,33 +244,31 @@ class Control {
   /// null (perf: a Trs, its lists and boxed doubles per value a frame).
   bool transformInto(double t, Float64List out) {
     final tc = _translation;
-    if (tc == null || values.isEmpty) return false;
-    final keys = values.keys;
+    final keys = values;
+    if (tc == null || keys.isEmpty) return false;
     for (var c = 0; c < 3; c++) {
       out[4 + c] = tc[c].evalFloat(t);
     }
-    final lo = values.indexAt(t);
-    if (lo < 0) return _rotInto(keys[0], out, 0);
-    if (lo >= keys.length - 1) return _rotInto(keys[lo], out, 0);
+    final lo = keys.indexAt(t);
+    if (lo < 0) return _rotInto(keys.valueAt(0), out, 0);
+    if (lo >= keys.length - 1) return _rotInto(keys.valueAt(lo), out, 0);
     final hi = lo + 1;
-    final span = keys[hi].time - keys[lo].time;
-    final u = (span <= keyGapEpsilon ? 0.0 : (t - keys[lo].time) / span).clamp(
-      0.0,
-      1.0,
-    );
-    final lm = keys[lo].tangent, hm = keys[hi].tangent;
-    final a = (keys[lo].value as Trs).rotation;
-    final b = (keys[hi].value as Trs).rotation;
+    final span = keys.timeAt(hi) - keys.timeAt(lo);
+    final u = (span <= keyGapEpsilon ? 0.0 : (t - keys.timeAt(lo)) / span)
+        .clamp(0.0, 1.0);
+    final lm = keys.tangentAt(lo), hm = keys.tangentAt(hi);
+    final a = (keys.valueAt(lo) as Trs).rotation;
+    final b = (keys.valueAt(hi) as Trs).rotation;
     if (lm == 2 && (hm == 1 || hm == 2)) {
       qslerpInto(a, b, u, out, 0);
       return true;
     }
-    if (lm == 1) return _rotInto(keys[lo], out, 0);
+    if (lm == 1) return _rotInto(keys.valueAt(lo), out, 0);
     final q = _quatScratch;
     if (lm == 4) {
       _copy4(b, q, 0);
     } else if (lm == 3) {
-      _copy4((keys[lo > 0 ? lo - 1 : lo].value as Trs).rotation, q, 0);
+      _copy4((keys.valueAt(lo > 0 ? lo - 1 : lo) as Trs).rotation, q, 0);
     } else {
       qslerpInto(b, a, 2, q, 0);
     }
@@ -231,7 +276,7 @@ class Control {
       _copy4(a, q, 4);
     } else if (hm == 3) {
       _copy4(
-        (keys[hi + 1 < keys.length ? hi + 1 : hi].value as Trs).rotation,
+        (keys.valueAt(hi + 1 < keys.length ? hi + 1 : hi) as Trs).rotation,
         q,
         4,
       );
@@ -242,8 +287,8 @@ class Control {
     return true;
   }
 
-  static bool _rotInto(Key<Object?> k, Float64List out, int at) {
-    _copy4((k.value as Trs).rotation, out, at);
+  static bool _rotInto(Object? trs, Float64List out, int at) {
+    _copy4((trs as Trs).rotation, out, at);
     return true;
   }
 
@@ -270,8 +315,12 @@ class Control {
           name,
           'Transform',
           Curve([
-            for (final k in values.keys)
-              Key(k.time, _locationTrs(k.value), k.tangent),
+            for (var i = 0; i < values.length; i++)
+              Key(
+                values.timeAt(i),
+                _locationTrs(values.valueAt(i)),
+                values.tangentAt(i),
+              ),
           ]),
         );
 
@@ -288,11 +337,11 @@ class Control {
   /// steps [ORACLE ep102 ForestTile env_forestTile_cs_Enter_60].
   Object? locationAt(double t) {
     final lc = _locationTransforms;
-    final keys = values.keys;
+    final keys = values;
     if (lc == null || keys.isEmpty) return values.step(t);
     final lo = values.indexAt(t);
     if (lo < 0 || lo >= keys.length - 1) return values.step(t);
-    final a = keys[lo].value, b = keys[lo + 1].value;
+    final a = keys.valueAt(lo), b = keys.valueAt(lo + 1);
     if (a is! Map || b is! Map) return values.step(t);
     if (a['mAttachmentAgent'] != b['mAttachmentAgent'] ||
         _nodeOf(a) != _nodeOf(b)) {
@@ -404,7 +453,8 @@ class ResourceData {
   /// SkeletonPoseValue 0 (see formats/telltale/chore.md, "Chore length").
   /// (Values the mirror keys by name collapse to one.)
   Iterable<double> get valueMaxTimes sync* {
-    double last(Control c) => c.values.isEmpty ? 0 : c.values.keys.last.time;
+    double last(Control c) =>
+        c.values.isEmpty ? 0 : c.values.timeAt(c.values.length - 1);
     for (final c in controls.values) {
       yield last(c);
     }
@@ -752,175 +802,4 @@ class ChoreData {
       ],
     );
   }
-}
-
-/// [rule] (a `Rule`'s typed mirror) unless it is empty as the exe tests it:
-/// its conditions and actions both deep-empty (no items in the group or
-/// any nested group). Null for an empty rule or a non-Rule value.
-Map<String, Object?>? nonEmptyRule(Object? rule) {
-  if (rule is! Map<String, Object?> || rule[r'$type'] != 'Rule') return null;
-  bool deepEmpty(Object? g) {
-    if (g is! Map) return true;
-    final items = (g['mItems'] as Map?)?[r'$map'] as List? ?? const [];
-    if (items.isNotEmpty) return false;
-    return (g['mLogicGroups'] as List? ?? const []).every(deepEmpty);
-  }
-
-  return deepEmpty(rule['mConditions']) && deepEmpty(rule['mActions'])
-      ? null
-      : rule;
-}
-
-String _symName(Object? s) {
-  if (s is! Map) return '$s';
-  return (s['name'] as String?) ?? s[r'$sym'] as String;
-}
-
-Object? _value(String type, Object? v) {
-  if (type == 'float') return (v as num).toDouble();
-  if (type == 'Color' && v is List && v.length >= 4) {
-    return [for (final c in v.take(4)) (c as num).toDouble()];
-  }
-  if ((type == 'Vector2' || type == 'Vector3' || type == 'Vector4') &&
-      v is List &&
-      v.every((c) => c is num)) {
-    return [for (final c in v) (c as num).toDouble()];
-  }
-  if (type == 'Transform' && v is Map) {
-    return Trs(_doubles(v['mRot']), _doubles(v['mTrans']));
-  }
-  if (type.startsWith('Handle<') && v is Map) {
-    if (v[r'$handle'] == '0000000000000000') return null;
-    return (v['file'] as String?) ?? v[r'$handle'];
-  }
-  if (type == 'Symbol') return _symName(v);
-  if (type == 'unsigned__int64' && v is Map) return v[r'$u64'];
-  if (type.startsWith('SoundEventName<') && v is Map) {
-    final base = v['Baseclass_SoundEventNameBase'] as Map;
-    return (base['mEventGuid'] as Map)[r'$sym'];
-  }
-  return v;
-}
-
-ResourceKind _kind(String? typeCrc, bool agentResource, int flags) {
-  if (agentResource) {
-    return flags & 0x10 != 0
-        ? ResourceKind.blocking
-        : flags & 0x800 != 0
-        ? ResourceKind.pathBlocking
-        : ResourceKind.agentProperties;
-  }
-  return switch (typeCrc) {
-    TypeCrc.animation => ResourceKind.animation,
-    TypeCrc.chore => ResourceKind.chore,
-    TypeCrc.languageRes => ResourceKind.languageRes,
-    TypeCrc.soundEvent => ResourceKind.soundEvent,
-    TypeCrc.soundSnapshot => ResourceKind.soundSnapshot,
-    TypeCrc.lookAt => ResourceKind.lookAt,
-    _ => ResourceKind.other,
-  };
-}
-
-ResourceData _resource(Map<String, Object?> r) {
-  final name = r['mResName'] as Map;
-  final handle = (r['mhObject'] as Map?) ?? const {};
-  final flags = r['mFlags'] as int;
-  final agentResource = r['mbIsAgentResource'] as bool;
-  final typeCrc = handle['typeCrc'] as String?;
-  final controls = <String, Control>{};
-  final anim = r['mControlAnimation'] as Map?;
-  final values = ((anim?[r'$extra'] as Map?)?['values'] as List?) ?? const [];
-  Control? targeted;
-  final poses = <SkeletonPoseControl>[];
-  final paths = <PathBlockingControl>[];
-  for (final v in values.cast<Map<String, Object?>>()) {
-    if (v[r'$type'] == 'SkeletonPoseValue') {
-      poses.add(SkeletonPoseControl.fromJson(v));
-      continue;
-    }
-    if (v[r'$type'] == 'CompressedPathBlockingValue') {
-      paths.add(PathBlockingControl.fromJson(v));
-      continue;
-    }
-    // A class over a keyframed base that no descriptor names (telltale
-    // unnamed_types.dart: Ep107 portalNetwork_16's kind-7 absoluteNode over
-    // a KeyframedValue<Transform>, with two extra u64 tracks): its base is
-    // the control; the extra tracks hold no samples.
-    final keyed = '${v[r'$type']}'.startsWith('KeyframedValue<')
-        ? v
-        : v.entries
-                      .where(
-                        (e) => e.key.startsWith('Baseclass_KeyframedValue<'),
-                      )
-                      .map((e) => e.value)
-                      .firstOrNull
-                  as Map<String, Object?>? ??
-              v;
-    final c = Control.fromKeyframed(keyed);
-    if (c.kind == 7 && c.name == 'absoluteNode') {
-      targeted = c;
-      continue;
-    }
-    // A T3Texture resource's values all carry the texture's name, one per
-    // kind (0x10–0x1f: Move U/V, Scale, Texture, Visible, …).
-    final k = c.kind;
-    controls[k >= 0x10 && k <= 0x1f ? '${c.name}#$k' : c.name] = c;
-  }
-  final props = <String, Object?>{};
-  final ps = r['mResourceProperties'] as Map?;
-  for (final p
-      in ((ps?['props'] as List?) ?? const []).cast<Map<String, Object?>>()) {
-    final v = p['value'];
-    props[_symName(p['key'])] = v is Map && v.containsKey(r'$map')
-        ? {for (final e in (v[r'$map'] as List).cast<List>()) '${e[0]}': e[1]}
-        : v;
-  }
-  final groups =
-      (r['mResourceGroupInclude'] as Map?)?[r'$map'] as List? ?? const [];
-  final extra = r[r'$extra'] as Map<String, Object?>?;
-  final embeddedRoot = extra?['embedded'];
-  return ResourceData(
-    blocks: [
-      for (final b in (r['mBlocks'] as List? ?? const []).cast<Map>())
-        (
-          (b['mStartTime'] as num).toDouble(),
-          (b['mEndTime'] as num).toDouble(),
-        ),
-    ],
-    nameCrc: name[r'$sym'] as String,
-    name: name['name'] as String?,
-    file: handle['file'] as String?,
-    handleCrc: (handle[r'$handle'] as String?) ?? '0000000000000000',
-    typeCrc: typeCrc,
-    kind: _kind(typeCrc, agentResource, flags),
-    resLength: (r['mResLength'] as num).toDouble(),
-    priority: r['mPriority'] as int,
-    flags: flags,
-    enabled: r['mbEnabled'] as bool,
-    embedded: r['mbEmbedded'] as bool,
-    embeddedChore:
-        embeddedRoot is Map<String, Object?> &&
-            embeddedRoot[r'$type'] == 'Chore'
-        ? ChoreData.fromJson(embeddedRoot)
-        : null,
-    groupInclude: {
-      for (final g in groups.cast<List>()) '${g[0]}': (g[1] as num).toDouble(),
-    },
-    controls: controls,
-    poses: poses,
-    paths: paths,
-    properties: props,
-    targetedBlocking: targeted,
-    propertyParents: [
-      for (final p in ((ps?['parents'] as List?) ?? const []).cast<Map>())
-        if (p['file'] case final String f when f.isNotEmpty) f,
-    ],
-    targetingNames:
-        switch (props['Chore Resource- Targeted Blocking Agent Names'] ??
-        props['a0cdef2c704c1f56']) {
-          final Map<String, Object?> v when v.containsKey('mSamples') =>
-            Control.fromKeyframed(v),
-          _ => null,
-        },
-  );
 }

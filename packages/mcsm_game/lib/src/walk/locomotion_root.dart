@@ -29,21 +29,20 @@ final _absoluteNode = symbolOf('absoluteNode');
 /// key); zero before the first key, past the last and on a stepped key.
 (Vec, Quat) _derivative(Control c, double t) {
   const zero = (Vec.zero, Quat.identity);
-  final keys = c.values.keys;
+  final keys = c.values;
   final n = keys.length;
-  if (n < 2 || t < keys.first.time || t > keys.last.time) return zero;
+  if (n < 2 || t < keys.timeAt(0) || t > keys.timeAt(n - 1)) return zero;
   var l = 0;
-  while (l + 2 < n && keys[l + 1].time <= t) {
+  while (l + 2 < n && keys.timeAt(l + 1) <= t) {
     l++;
   }
-  final kl = keys[l], kr = keys[l + 1];
-  if (kl.tangent == 1) return zero;
-  final a = kl.value, b = kr.value;
+  if (keys.tangentAt(l) == 1) return zero;
+  final a = keys.valueAt(l), b = keys.valueAt(l + 1);
   if (a is! Trs || b is! Trs) return zero;
-  final span = kr.time - kl.time;
+  final span = keys.timeAt(l + 1) - keys.timeAt(l);
   if (span <= 0) return zero;
   final recip = f32(1 / span);
-  final s = f32((t - kl.time) * recip);
+  final s = f32((t - keys.timeAt(l)) * recip);
   Quat q(List<double> r) => Quat(r[0], r[1], r[2], r[3]);
   Vec v(List<double> t) => Vec(t[0], t[1], t[2]);
   final ql = q(a.rotation);

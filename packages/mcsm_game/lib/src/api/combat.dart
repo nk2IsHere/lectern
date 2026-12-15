@@ -603,15 +603,16 @@ void bindCombatApi(LuaContext ctx) {
       ];
       for (final c in values) {
         final t = LuaTable();
-        for (final k in c.values.keys) {
-          final v = k.value;
+        final keys = c.values;
+        for (var i = 0; i < keys.length; i++) {
+          final v = keys.valueAt(i);
           if (v is! Trs) continue;
           List<double> pad(List<double> l, int n) => [
             for (var i = 0; i < n; i++) i < l.length ? l[i] : 0.0,
           ];
           for (final x in [
-            f32(k.time),
-            k.tangent.toDouble(),
+            f32(keys.timeAt(i)),
+            keys.tangentAt(i).toDouble(),
             ...pad(v.translation, 3).map((x) => f32(x)),
             ...pad(v.rotation, 4).map((x) => f32(x)),
           ]) {
