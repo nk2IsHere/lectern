@@ -232,7 +232,7 @@ final class SimStore {
   /// first.
   int _skeletonId(SkeletonData sk) => _skeletonIds[sk] ?? _addSkeleton(sk);
 
-  // alloc: a skeleton's first pose in the session
+  // alloc-cold: a skeleton's first pose in the session
   int _addSkeleton(SkeletonData sk) {
     final id = _skeletonIds[sk] = _skeletonIds.length;
     _newSkeletons.add((id, sk.names));
