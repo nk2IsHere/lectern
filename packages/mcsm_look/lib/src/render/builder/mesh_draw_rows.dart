@@ -1,8 +1,9 @@
 part of 'mesh_draws.dart';
 
 /// One agent's rows in a pass slot as last made ([agentRows]): the frame
-/// they were made under, its draws, their row ids and plans, and one kept
-/// draw per distinct set of roles to register again.
+/// they were made under, its draws, their row ids and plans, and the kept
+/// draws to register again, one per distinct set of roles and each that
+/// binds a role per material.
 final class _AgentRows {
   _AgentRows(
     this.frame,
@@ -25,10 +26,11 @@ final class _AgentRows {
 /// The rows of [draws] (one agent's, in their order) in pass slot [keep],
 /// added to [ids] and [out]: last frame's plans again while the agent's
 /// frame is last frame's (the same [_AgentFrame]) and its draws are the
-/// same, their roles registered once per distinct set (the own-renderer
-/// design, R0c: an agent that holds costs a few comparisons, none of its
-/// batches visited); else each draw's [plan], which must be the pass's
-/// kept draw in [keep] for the agent's rows to be kept.
+/// same, their roles registered once per distinct set and the roles per
+/// material of each row that binds one (the own-renderer design, R0c: an
+/// agent that holds costs a few comparisons, none of its batches visited);
+/// else each draw's [plan], which must be the pass's kept draw in [keep]
+/// for the agent's rows to be kept.
 void agentRows(
   BuildFrame f,
   List<MeshDraw> draws,
@@ -70,10 +72,12 @@ void agentRows(
       continue;
     }
     // What again() registers: the roles and the light blocks' variant (by
-    // lightmap), once per set; the skinning is per mesh, so every skinned
-    // row registers its own.
+    // lightmap), once per set. The skinning is per mesh and the material
+    // roles are per material, so every row with one registers its own.
     final set = k.roles | (d.lightmap != null ? 1 << 20 : 0);
-    if (k.skinned || sets.add(set)) registers.add((k, d));
+    if (k.skinned || k.roles & _perMaterialRoles != 0 || sets.add(set)) {
+      registers.add((k, d));
+    }
   }
   keys._rows[keep] = keepable
       ? _AgentRows(
@@ -89,6 +93,10 @@ void agentRows(
   out.addAll(plans);
   rowDraws?.addAll(drawn);
 }
+
+/// The roles that a draw binds per material.
+const _perMaterialRoles =
+    _materialBaseRole | _materialMainRole | _standardRole | _libraryRole;
 
 /// Whether every skinned draw in [registers] reads its mesh's place in this
 /// frame's skinning ([_Kept.skinHolds]).

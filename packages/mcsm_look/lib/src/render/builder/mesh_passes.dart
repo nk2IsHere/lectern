@@ -254,9 +254,13 @@ void addMainPass(BuildFrame f) {
         final k? => programPixelName(k),
         null => '',
       };
-  for (final d in sortMain(f, _opaque(f), program)) {
-    final draw = meshDrawPlan(f, d, passType: 0, keep: 'main');
-    if (draw != null) pass.draws.add(draw);
+  if (f.builder.rows) {
+    _mainRows(f, pass, program);
+  } else {
+    for (final d in sortMain(f, _opaque(f), program)) {
+      final draw = meshDrawPlan(f, d, passType: 0, keep: 'main');
+      if (draw != null) pass.draws.add(draw);
+    }
   }
   // The blended list: meshes and particle buckets sorted together.
   final translucent = particles.isEmpty
@@ -281,6 +285,94 @@ void addMainPass(BuildFrame f) {
     f.memory.keepWorld(d.agent);
   }
 }
+
+/// The main pass's opaque draws with rows. Every unskinned opaque batch is a
+/// row, unculled and in the pass's opaque order ([sortMain] over all rows),
+/// which is sorted again only when the rows are not last frame's. The
+/// skinned batches and those of agents that turn culling off stay culled
+/// and ordered draws.
+void _mainRows(
+  BuildFrame f,
+  RenderPassPlan pass,
+  String Function(MeshDraw) program,
+) {
+  _mainFrame = f;
+  final ids = _mIds..clear(), rows = _mRows..clear();
+  final drawn = _mDrawn..clear(), records = _mRecords..clear();
+  // Each agent's row draws together (meshDraws comes in agent runs), for
+  // agentRows to keep as a whole.
+  final run = _mRun..clear();
+  final draws = meshDraws(f), planes = _cameraPlanes(f);
+  for (var i = 0; i < draws.length; i++) {
+    final d = draws[i];
+    if (d.translucent || d.afterPost || cameraExcludes(f, d.agent)) continue;
+    if (d.skinned || !d.viewCulled) {
+      if (meshDrawInCameraView(d, planes)) records.add(d);
+      continue;
+    }
+    if (run.isNotEmpty && !identical(run.first.agent, d.agent)) {
+      agentRows(f, run, 'main', _mainPlan, ids, rows, drawn);
+      run.clear();
+    }
+    run.add(d);
+  }
+  if (run.isNotEmpty) agentRows(f, run, 'main', _mainPlan, ids, rows, drawn);
+  run.clear();
+  _mainRowOrder(f, ids, rows, drawn, program);
+  for (final d in sortMain(f, records, program)) {
+    if (_mainPlan(d) case final draw?) pass.draws.add(draw);
+  }
+  pass.rows = keptRowSet('main', _mOrderedIds, _mOrderedRows);
+  _mainFrame = null;
+}
+
+BuildFrame? _mainFrame;
+
+DrawPlan? _mainPlan(MeshDraw d) =>
+    meshDrawPlan(_mainFrame!, d, passType: 0, keep: 'main');
+
+/// Fills [_mOrderedIds] and [_mOrderedRows] with the rows [ids] and [rows]
+/// of the draws [drawn] in the main pass's opaque order. The order of last
+/// frame holds while the rows are last frame's.
+void _mainRowOrder(
+  BuildFrame f,
+  List<int> ids,
+  List<DrawPlan> rows,
+  List<MeshDraw> drawn,
+  String Function(MeshDraw) program,
+) {
+  final lastIds = _mLastIds, lastRows = _mLastRows;
+  var same = lastIds.length == ids.length;
+  for (var i = 0; same && i < ids.length; i++) {
+    same = lastIds[i] == ids[i] && identical(lastRows[i], rows[i]);
+  }
+  if (same) return;
+  lastIds
+    ..clear()
+    ..addAll(ids);
+  lastRows
+    ..clear()
+    ..addAll(rows);
+  final at = _mAt..clear();
+  for (var i = 0; i < drawn.length; i++) {
+    at[drawn[i]] = i;
+  }
+  final orderedIds = _mOrderedIds..clear();
+  final orderedRows = _mOrderedRows..clear();
+  for (final d in sortMain(f, drawn, program)) {
+    final i = at[d]!;
+    orderedIds.add(ids[i]);
+    orderedRows.add(rows[i]);
+  }
+}
+
+final _mIds = KeptList<int>(), _mLastIds = KeptList<int>();
+final _mOrderedIds = KeptList<int>();
+final _mRows = KeptList<DrawPlan>(), _mLastRows = KeptList<DrawPlan>();
+final _mOrderedRows = KeptList<DrawPlan>();
+final _mDrawn = KeptList<MeshDraw>(), _mRecords = KeptList<MeshDraw>();
+final _mRun = KeptList<MeshDraw>();
+final _mAt = KeptMap<MeshDraw, int>.identity();
 
 /// `Render 3D Alpha`'s depth pre-draw of [d] (MeshDraw.predrawsDepth):
 /// material pass type 1 (ScenePreZ), depth only; with [needs], what the
