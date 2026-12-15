@@ -21,7 +21,8 @@ import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
-import 'package:vector_math/vector_math.dart' show Matrix3, Matrix4, Quaternion;
+import 'package:vector_math/vector_math.dart'
+    show Matrix3, Matrix4, Quaternion, Vector3;
 
 import '../api/agents.dart';
 import '../api/boot.dart';

@@ -21,8 +21,9 @@ final class _WorldAgent {
   LocationInfo? location;
   bool located = false;
 
-  /// The Mover's own state, as [AgentWorld._movers] holds it.
-  _MoverState? mover;
+  /// The Mover's own state, as [AgentWorld._movers] holds it, and the state
+  /// that the Mover writes in place.
+  _MoverState? mover, keptMover;
 
   /// The values the last delta sent, null when it sent none, and the
   /// serials of their first sends, which give the order of removals.

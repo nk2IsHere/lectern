@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
@@ -9,12 +10,24 @@ import 'world_anchors.dart';
 
 part 'joint_poser.dart';
 part 'world_agents.dart';
+part 'world_movers.dart';
 
 /// Each agent's node, holding its anchor (the Mover's local transform);
 /// null for an agent no mover or attachment has placed.
 abstract interface class AgentNodes {
   JointValue? anchor(String agent);
   void setAnchor(String agent, JointValue value);
+}
+
+/// [AgentNodes] that read and write an anchor's seven numbers without a
+/// value of their own.
+abstract interface class AgentNodesInPlace implements AgentNodes {
+  /// The anchor into [q] and [t]; false when the agent has none.
+  bool anchorInto(String agent, Quaternion q, Vector3 t);
+
+  /// [setAnchor] of rotation [q] and translation [t], which the caller may
+  /// change after the call.
+  void setAnchorParts(String agent, Quaternion q, Vector3 t);
 }
 
 /// Anchors in a map, by lower-cased agent name.
@@ -497,23 +510,17 @@ class AgentWorld {
     bool movers = true,
   }) {
     if (movers) {
-      // forEach (perf: a MapEntry per agent a frame).
-      states.forEach((agent, s) {
-        final r = _rec(agent);
-        _setPose(r, s.pose);
-        _setAbsolute(r, s.absolutePose);
-        if (!moverDisabled(agent)) _move(r, agent, s, dt);
-      });
+      // forEach through tear-offs made once, the frame's values in fields
+      // (perf: a MapEntry per agent, a closure and an iterator a frame).
+      _frameDt = dt;
+      _frameStates = states;
+      states.forEach(_moveState);
       // A Mover whose agent left the states still drops its transient mix
       // (the movers copied only when one did: _move changes them).
-      var left = false;
-      for (final m in _movers.values) {
-        if (!states.containsKey(m.agent)) {
-          left = true;
-          break;
-        }
-      }
-      if (left) {
+      _anyLeft = false;
+      _movers.forEach(_noteLeft);
+      _frameStates = const {};
+      if (_anyLeft) {
         for (final m in [..._movers.values]) {
           if (!states.containsKey(m.agent) && !moverDisabled(m.agent)) {
             _move(_rec(m.agent), m.agent, null, dt);
@@ -546,39 +553,15 @@ class AgentWorld {
         _rescan(lowerName(a));
       }
     }
-    void scan(String agent) {
-      (_scanKeys[lowerName(agent)] ??= []).add(agent);
-      var li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
-      if (li == null) return;
-      // An attachment agent that doesn't exist: no node is found and the
-      // key callback detaches the node to the scene root with the info's
-      // transform (see formats/telltale/engine-api/properties.md, "Engine
-      // key callbacks from agent setup").
-      if (li.attached && !agentExists(li.agent)) li = li.detached;
-      final r = _rec(agent);
-      final was = r.located ? r.location : _sceneLocation(agent);
-      if (li == was) return;
-      _setLocation(r, li);
-      _locationVersion++;
-      nodes.setAnchor(
-        agent,
-        JointValue(
-          Quaternion(
-            li.rotation[0],
-            li.rotation[1],
-            li.rotation[2],
-            li.rotation[3],
-          ),
-          Vector3(li.translation[0], li.translation[1], li.translation[2]),
-        ),
-      );
-    }
-
+    _scanProps = props;
     // The agents as they are now: a read can make a view, which the next
     // frame scans. (Rescans asked from here on wait for the next call, as a
     // pass over the whole list would only meet them then.)
-    final rescanned = [..._rescanned];
-    _rescanned.clear();
+    final rescanned = _rescannedNow..clear();
+    if (_rescanned.isNotEmpty) {
+      _rescanned.forEach(_keepRescanned);
+      _rescanned.clear();
+    }
     // The list's length now: views a scan below makes wait for the next call.
     final viewedLength = propertyAgents is List<String>
         ? propertyAgents.length
@@ -586,9 +569,7 @@ class AgentWorld {
     final viewedNow = propertyAgents is List<String>
         ? null
         : propertyAgents.toList(growable: false);
-    for (final agent in states.keys) {
-      if (scanned.add(agent)) scan(agent);
-    }
+    states.forEach(_scanState);
     if (propertyAgents is List<String>) {
       // An append-only list (Runtime.propertyAgentList): since the last
       // full pass every entry before [_viewedRead] is in [scanned] unless a
@@ -602,19 +583,20 @@ class AgentWorld {
         _viewedRead = 0;
         _viewedNames.clear();
       } else {
-        for (final agent in rescanned) {
-          if (_viewedNames.contains(agent) && scanned.add(agent)) scan(agent);
+        for (var i = 0; i < rescanned.length; i++) {
+          final agent = rescanned[i];
+          if (_viewedNames.contains(agent) && scanned.add(agent)) _scan(agent);
         }
       }
       for (var i = _viewedRead; i < n; i++) {
         final agent = viewed[i];
         _viewedNames.add(agent);
-        if (scanned.add(agent)) scan(agent);
+        if (scanned.add(agent)) _scan(agent);
       }
       _viewedRead = n;
     } else {
       for (final agent in viewedNow!) {
-        if (scanned.add(agent)) scan(agent);
+        if (scanned.add(agent)) _scan(agent);
       }
     }
     // Reads can make sets (a new view) and so move the clocks: the next
@@ -622,6 +604,65 @@ class AgentWorld {
     final end = scanStamp?.call();
     _scanStampEnd = end == stamp ? end : null;
     _locationEditsEnd = _locationEdits;
+  }
+
+  // The values of [update]'s walks, which its tear-offs read (perf: a
+  // closure and an iterator for each walk a frame).
+  double _frameDt = 0;
+  Map<String, AgentState> _frameStates = const {};
+  bool _anyLeft = false;
+  PropertyRead _scanProps = _noProps;
+  final _rescannedNow = KeptList<String>();
+  late final _moveState = _moveStateOf;
+  late final _noteLeft = _noteLeftOf;
+  late final _scanState = _scanStateOf;
+  late final _keepRescanned = _rescannedNow.add;
+
+  static Object? _noProps(String agent, String key) => null;
+
+  void _moveStateOf(String agent, AgentState s) {
+    final r = _rec(agent);
+    _setPose(r, s.pose);
+    _setAbsolute(r, s.absolutePose);
+    if (!moverDisabled(agent)) _move(r, agent, s, _frameDt);
+  }
+
+  void _noteLeftOf(String _, _MoverState m) {
+    if (!_anyLeft && !_frameStates.containsKey(m.agent)) _anyLeft = true;
+  }
+
+  void _scanStateOf(String agent, AgentState _) {
+    if (_scanned.add(agent)) _scan(agent);
+  }
+
+  /// The attachment scan of one agent: its `Scene: Location Info` against
+  /// the attachment it has.
+  void _scan(String agent) {
+    (_scanKeys[lowerName(agent)] ??= []).add(agent);
+    var li = LocationInfo.parse(_scanProps(agent, 'Scene: Location Info'));
+    if (li == null) return;
+    // An attachment agent that doesn't exist: no node is found and the
+    // key callback detaches the node to the scene root with the info's
+    // transform (see formats/telltale/engine-api/properties.md, "Engine
+    // key callbacks from agent setup").
+    if (li.attached && !agentExists(li.agent)) li = li.detached;
+    final r = _rec(agent);
+    final was = r.located ? r.location : _sceneLocation(agent);
+    if (li == was) return;
+    _setLocation(r, li);
+    _locationVersion++;
+    nodes.setAnchor(
+      agent,
+      JointValue(
+        Quaternion(
+          li.rotation[0],
+          li.rotation[1],
+          li.rotation[2],
+          li.rotation[3],
+        ),
+        Vector3(li.translation[0], li.translation[1], li.translation[2]),
+      ),
+    );
   }
 
   /// The agents the attachment scan has read since its last full pass.
@@ -655,86 +696,6 @@ class AgentWorld {
   /// first.
   int get locationVersion => _locationVersion;
   int _locationVersion = 0;
-
-  void _move(_WorldAgent r, String agent, AgentState? s, double dt) {
-    final add = s?.moverAdditive;
-    final rel = s?.relative;
-    final tr = s?.moverTransient;
-    final trAdd = s?.moverTransientAdditive;
-    final held = r.mover;
-    if (s?.mover == null &&
-        add == null &&
-        rel == null &&
-        tr == null &&
-        trAdd == null &&
-        held == null) {
-      return;
-    }
-    final node = local(agent);
-    // Step 2: the anchor is re-based on the node when something else moved
-    // it since the Mover last wrote it (exact rotation, |Δt|² ≥ 1e-8).
-    var next = held != null && _same(node, held.written) ? held.anchor : node;
-    // Step 1: anchor.t += node.q · lerp(0, rel.t, w) · dtS, the velocity's
-    // rotation dropped; dtS = frame dt × scene time scale.
-    if (rel != null && dt > 0) {
-      final dtS = dt * timeScaleOf(agent);
-      if (dtS != 0 && s!.relativeWeight > 0) {
-        final d = JointOps.rotate(
-          node.rotation,
-          rel.translation * (s.relativeWeight * dtS),
-        );
-        next = JointValue(next.rotation, next.translation + d);
-      }
-    }
-    // Step 3: the absolute mix (+0x70) and its additive part, persisted.
-    if (s?.mover case final m?) {
-      final w = s!.moverWeight;
-      next = w >= 0.99999 ? m : blend(next, m, w);
-    }
-    if (add != null) next = const JointOps().applyAdditive(next, add);
-    // Step 4: the transient mix (+0x74) on top, this frame only.
-    var out = next;
-    if (tr != null) {
-      final w = s!.moverTransientWeight;
-      out = w >= 0.99999 ? tr : blend(next, tr, w);
-    }
-    if (trAdd != null) out = const JointOps().applyAdditive(out, trAdd);
-    nodes.setAnchor(agent, out);
-    if (identical(out, next)) {
-      _setMover(r, null);
-    } else {
-      // As the node holds it (the session's nodes round to f32). A value of
-      // the state's own is copied: the chore engine refills its states'
-      // values in place two frames on.
-      _setMover(
-        r,
-        _MoverState(
-          agent,
-          _kept(next, s),
-          _kept(nodes.anchor(agent) ?? out, s),
-        ),
-      );
-    }
-  }
-
-  /// [v], or a copy when it is one of [s]'s mover values.
-  static JointValue _kept(JointValue v, AgentState? s) =>
-      s != null &&
-          (identical(v, s.mover) ||
-              identical(v, s.moverAdditive) ||
-              identical(v, s.relative) ||
-              identical(v, s.moverTransient) ||
-              identical(v, s.moverTransientAdditive))
-      ? JointValue(Quaternion.copy(v.rotation), Vector3.copy(v.translation))
-      : v;
-
-  /// Mover+0x10 against the node (the Mover's step 2): rotations exactly,
-  /// translations within |Δt|² < 1e-8.
-  static bool _same(JointValue a, JointValue b) {
-    final p = a.rotation, q = b.rotation;
-    if (p.x != q.x || p.y != q.y || p.z != q.z || p.w != q.w) return false;
-    return (a.translation - b.translation).length2 < 1e-8;
-  }
 
   /// The world transform of [agent]'s root, or of its [joint] (a name or its
   /// Symbol) under [pose] (default: the last pose; joints it lacks are at
@@ -869,11 +830,4 @@ class AgentWorld {
       a.translation + (b.translation - a.translation) * w,
     );
   }
-}
-
-/// A Mover's anchor (Mover+0x50) and last written transform (Mover+0x10).
-class _MoverState {
-  _MoverState(this.agent, this.anchor, this.written);
-  final String agent;
-  final JointValue anchor, written;
 }

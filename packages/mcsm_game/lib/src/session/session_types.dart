@@ -41,7 +41,7 @@ class _SessionSlice extends SliceIndex {
 
 /// The runtime world's anchors are the session's agent nodes (the exe's one
 /// node per agent): chore movers write them, Lua's setters move them.
-class _SessionNodes implements AgentNodes {
+class _SessionNodes implements AgentNodesInPlace {
   _SessionNodes(this.s);
   final GameSession s;
 
@@ -60,10 +60,24 @@ class _SessionNodes implements AgentNodes {
   }
 
   @override
-  void setAnchor(String agent, JointValue v) {
+  bool anchorInto(String agent, Quaternion q, Vector3 t) {
+    final a = _live(agent);
+    if (a == null) return false;
+    // The values of [GameAgent.anchorValue].
+    final at = a.localTransform;
+    q.setValues(at[3], at[4], at[5], at[6]);
+    t.setValues(at[0], at[1], at[2]);
+    return true;
+  }
+
+  @override
+  void setAnchor(String agent, JointValue v) =>
+      setAnchorParts(agent, v.rotation, v.translation);
+
+  @override
+  void setAnchorParts(String agent, Quaternion r, Vector3 t) {
     final a = _live(agent);
     if (a == null) return;
-    final t = v.translation, r = v.rotation;
     final px = f32(t.x), py = f32(t.y), pz = f32(t.z);
     final qx = f32(r.x), qy = f32(r.y), qz = f32(r.z), qw = f32(r.w);
     // The same values as the agent holds: its lists kept (perf: two lists

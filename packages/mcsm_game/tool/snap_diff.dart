@@ -470,6 +470,14 @@ const snapDiffIgnore = [
   'ResourceBinding.mask', 'ResourceBinding.maskSkeleton',
   'ResourceBinding.maskMade',
   'ResourceBinding.clip', 'ResourceBinding.clipStem', 'ResourceBinding.clipAt',
+  // The world's walks' frame values, tear-offs and the Movers' kept states,
+  // and the runtime's callbacks of the world's scan and its last stamp,
+  // which a restore makes again.
+  '_WorldAgent.keptMover', 'AgentWorld._frameDt', 'AgentWorld._frameStates',
+  'AgentWorld._anyLeft', 'AgentWorld._scanProps', 'AgentWorld._rescannedNow',
+  'AgentWorld._moveState', 'AgentWorld._noteLeft', 'AgentWorld._scanState',
+  'AgentWorld._keepRescanned', 'Runtime._lastStamp', 'Runtime._propertyRead',
+  'Runtime._scanStampFn', 'Runtime._locationWrittenFn',
   // A manifest entry's JSON is the slice's data, decoded lazily: a copied
   // scene's entries share sub-lists with the original's depending on which
   // was decoded first. Values the game holds from it are named by origin.

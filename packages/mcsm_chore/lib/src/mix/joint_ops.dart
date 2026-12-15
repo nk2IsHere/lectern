@@ -279,6 +279,9 @@ class JointOps extends MixOps<JointValue> {
       _mulInto(Quaternion(0, 0, 0, 0), a, b);
 
   /// [mul] into [out] ([out] must be neither [a] nor [b]).
+  static Quaternion mulInto(Quaternion out, Quaternion a, Quaternion b) =>
+      _mulInto(out, a, b);
+
   static Quaternion _mulInto(Quaternion out, Quaternion a, Quaternion b) =>
       out..setValues(
         a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,

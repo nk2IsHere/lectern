@@ -57,11 +57,11 @@ extension RuntimeWorld on Runtime {
     }
     world.update(
       moving,
-      (a, k) => properties(a)[k],
+      _propertyRead,
       propertyAgents: propertyAgentList,
       dt: dt,
-      scanStamp: _scanStamp,
-      written: _locationWritten,
+      scanStamp: _scanStampFn,
+      written: _locationWrittenFn,
     );
   }
 
@@ -72,10 +72,10 @@ extension RuntimeWorld on Runtime {
   void finishWorld() {
     world.update(
       states,
-      (a, k) => properties(a)[k],
+      _propertyRead,
       propertyAgents: propertyAgentList,
-      scanStamp: _scanStamp,
-      written: _locationWritten,
+      scanStamp: _scanStampFn,
+      written: _locationWrittenFn,
       movers: false,
     );
     camera.update();

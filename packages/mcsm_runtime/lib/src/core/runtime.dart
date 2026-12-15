@@ -570,16 +570,36 @@ class Runtime {
     props.keyClock(_locationKey);
     // The structure changes that can move other sets' values; one on a set
     // nothing inherits from rescans that set's agents (_locationWritten).
-    return (props.sharedStructClock, live);
+    // The last stamp again while it holds (perf: a record a call).
+    final struct = props.sharedStructClock;
+    final had = _lastStamp;
+    if (had != null && had.$1 == struct && had.$2 == live) return had;
+    return _lastStamp = (struct, live);
   }
+
+  (int, int)? _lastStamp;
 
   /// The agents whose view's set saw a Location Info write (in it or a set
   /// it inherits from), or whose set's parents or keys changed wholesale
   /// while nothing inherited from it, since the last call.
-  Iterable<String> _locationWritten() => [
-    for (final s in props.takeWritten(_locationKey)) ...?_setAgents[s],
-    for (final s in props.takeStructLeaves()) ...?_setAgents[s],
-  ];
+  Iterable<String> _locationWritten() {
+    final written = props.takeWritten(_locationKey);
+    final leaves = props.takeStructLeaves();
+    if (written.isEmpty && leaves.isEmpty) return const [];
+    // alloc: a frame in which a Location Info was written
+    return [
+      for (final s in written) ...?_setAgents[s],
+      for (final s in leaves) ...?_setAgents[s],
+    ];
+  }
+
+  // The world's reads and scan callbacks as tear-offs made once (perf: three
+  // closures a call of the world's update, two calls a frame).
+  late final PropertyRead _propertyRead = _propertyOf;
+  late final Object? Function() _scanStampFn = _scanStamp;
+  late final Iterable<String> Function() _locationWrittenFn = _locationWritten;
+
+  Object? _propertyOf(String agent, String key) => properties(agent)[key];
 
   /// The agents whose property views read each set.
   final _setAgents = Map<PropSet, List<String>>.identity();

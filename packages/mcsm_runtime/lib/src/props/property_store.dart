@@ -226,8 +226,8 @@ class PropertyStore {
   /// value may have changed); then forgets them.
   Set<PropSet> takeWritten(int crc) {
     final written = _watchedSets.remove(crc);
+    if (written == null) return const {};
     final out = Set<PropSet>.identity();
-    if (written == null) return out;
     void walk(PropSet s) {
       if (!out.add(s)) return;
       for (final c in s._children) {
