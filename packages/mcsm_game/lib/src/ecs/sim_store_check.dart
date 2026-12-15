@@ -16,20 +16,25 @@ final class SimStoreCheck {
 
   final SimStoreReader store;
 
-  /// Frames compared, frames whose slot had not arrived, and over all
-  /// frames the entities compared and those of them whose property keys
-  /// were compared.
-  int compared = 0, late = 0, entities = 0, looks = 0;
+  /// Frames compared, frames that the sim wrote no slot for, frames whose
+  /// slot had not arrived, and over all frames the entities compared and
+  /// those of them whose property keys were compared.
+  int compared = 0, unwritten = 0, late = 0, entities = 0, looks = 0;
 
   /// The counts as a log line.
   String get census =>
-      'ecs check: $compared frames compared, $late without their slot, '
-      '$entities entities, $looks with their keys, ${store.attaches} stores';
+      'ecs check: $compared frames compared, $unwritten without a slot, '
+      '$late before their slot, $entities entities, $looks with their keys, '
+      '${store.attaches} stores';
 
   /// Compares the slot of store frame [storeFrame] with [view], which has
   /// applied the snapshot of that frame. Returns the first difference as a
   /// line with the frame, the agent, the component and the field, or null.
   String? check(GameView view, int storeFrame) {
+    if (storeFrame == 0) {
+      unwritten++;
+      return null;
+    }
     final r = store.reader, t = store.tables;
     if (r == null || t == null || r.slot < 0 || r.frame != storeFrame) {
       late++;

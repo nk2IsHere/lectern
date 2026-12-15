@@ -379,7 +379,7 @@ class BuildIsolate {
           kind = 'snap';
           store.apply(f.store);
           view.apply(f);
-          if (check != null && f.storeFrame > 0) {
+          if (check != null) {
             if (check.check(view, f.storeFrame) case final d?) {
               reply.send(('log', d));
               throw StateError(d);
