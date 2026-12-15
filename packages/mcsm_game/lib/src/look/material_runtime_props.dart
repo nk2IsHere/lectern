@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -343,37 +344,77 @@ class MaterialRuntimeProps {
   ) =>
       () => [
         for (final stem in stems)
-          () {
-            final f = sliceGameFile(root, 'meshes/$stem.glb');
-            if (f == null) return null;
-            final json = readGlbHead(f);
-            return <String, Object?>{
-              'meshes': [
-                for (final m
-                    in (json['meshes'] as List? ?? const []).cast<Map>())
-                  if ((m['name'] as String? ?? '').endsWith(' streams'))
-                    {
-                      'name': m['name'],
-                      'extras': {
-                        'materials': (m['extras'] as Map)['materials'],
-                      },
-                    },
-              ],
-              'materials': ?json['materials'],
-              // The glTF descriptions' texture infos index these.
-              'textures': ?json['textures'],
-              'images': ?json['images'],
-              // Its bone list, as SliceIndex.meshJoints reads it.
-              'bones': [
-                for (final m
-                    in (json['meshes'] as List? ?? const []).cast<Map>())
-                  for (final b
-                      in ((m['extras'] as Map?)?['bones'] as List?) ?? const [])
-                    if (b is String) b,
-              ],
-            };
-          }(),
+          switch (sliceGameFile(root, 'meshes/$stem.glb')) {
+            final f? => cutHead(f),
+            null => null,
+          },
       ];
+
+  // alloc-cold: a worker's read of mesh heads.
+  /// Mesh glb [f]'s head cut to what the material reads of this class take:
+  /// the streams mesh's name and materials, each glTF material's compiled
+  /// record (its `MCSM_telltale_material` extension) and embedded material
+  /// props (`extras.material`), and the bone list under `bones`. Of an
+  /// embedded compiled material (`__T3MaterialData__`) only its name is
+  /// kept. The materials' looks, which these reads do not take, are left
+  /// out, and a read of the cut head finds no look. The head is walked in
+  /// place and only these members are decoded.
+  static Map<String, Object?> cutHead(GameFile f) {
+    final top = f.range(0, 20);
+    final n = ByteData.sublistView(top).getUint32(12, Endian.little);
+    final scan = JsonScan(f.range(20, n));
+    Object? meshes, materials;
+    scan.members(scan.skipWs(0), (key, s, e) {
+      switch (key) {
+        case 'meshes':
+          meshes = scan.decode(s, e);
+        case 'materials':
+          materials = scan.decode(s, e);
+      }
+    });
+    final ms = (meshes as List? ?? const []).cast<Map>();
+    final mats = materials;
+    return <String, Object?>{
+      'meshes': [
+        for (final m in ms)
+          if ((m['name'] as String? ?? '').endsWith(' streams'))
+            {
+              'name': m['name'],
+              'extras': {'materials': (m['extras'] as Map)['materials']},
+            },
+      ],
+      if (mats is List) 'materials': [for (final m in mats) _cutMaterial(m)],
+      // Its bone list, as SliceIndex.meshJoints reads it.
+      'bones': [
+        for (final m in ms)
+          for (final b
+              in ((m['extras'] as Map?)?['bones'] as List?) ?? const [])
+            if (b is String) b,
+      ],
+    };
+  }
+
+  /// [cutHead]'s glTF material [m].
+  static Object? _cutMaterial(Object? m) {
+    if (m is! Map) return m;
+    final record = (m['extensions'] as Map?)?[materialExtension];
+    final embedded = (m['extras'] as Map?)?['material'];
+    final props = embedded is Map ? embedded['properties'] : null;
+    if (props is Map) {
+      final data = props['__T3MaterialData__'];
+      if (data is Map && data['value'] is Map) {
+        props['__T3MaterialData__'] = <String, Object?>{
+          'value': <String, Object?>{
+            'mMaterialName': (data['value'] as Map)['mMaterialName'],
+          },
+        };
+      }
+    }
+    return <String, Object?>{
+      if (record != null) 'extensions': {materialExtension: record},
+      if (embedded != null) 'extras': {'material': embedded},
+    };
+  }
 
   // alloc-cold: an agent's setup, not a steady frame
   /// Adds the runtime sets of [entry]'s meshes to [props], in mesh then
