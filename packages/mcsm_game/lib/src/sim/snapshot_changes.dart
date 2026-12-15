@@ -1,0 +1,75 @@
+import 'package:mcsm_runtime/mcsm_runtime.dart'
+    show PropSet, Runtime, lowerName;
+import 'package:prismarine_kept/prismarine_kept.dart';
+
+/// The agents that each snapshot applied to a replica changed, by
+/// lower-cased name. These are the agents whose anchors, poses or property
+/// sets it changed. A snapshot that changed the live agents, the scenes, the
+/// attachments, the skeletons or the texture swaps changes every agent.
+final class SnapshotChanges {
+  /// The count of snapshots applied.
+  int get serial => _serial;
+  int _serial = 0;
+
+  /// The serial of the last snapshot that changed every agent.
+  int _everyAt = 0;
+
+  /// The names of the last [_ring] snapshots by serial.
+  static const _ring = 8;
+  final _names = [for (var i = 0; i < _ring; i++) KeptList<String>()];
+
+  /// Starts the changes of the next snapshot.
+  void begin() {
+    _serial++;
+    _names[_serial & (_ring - 1)].clear();
+  }
+
+  /// Notes that the current snapshot changed the agent of lower-cased
+  /// [name].
+  void add(String name) => _names[_serial & (_ring - 1)].add(name);
+
+  /// Notes that the current snapshot changed every agent.
+  void every() => _everyAt = _serial;
+
+  /// Returns true when the names of every snapshot after serial [since] are
+  /// kept and none of those snapshots changed every agent.
+  bool knownSince(int since) =>
+      since >= _everyAt && since <= _serial && _serial - since <= _ring;
+
+  /// The names that snapshot [serial] changed, while [knownSince] holds.
+  List<String> namesOf(int serial) => _names[serial & (_ring - 1)];
+
+  /// Notes the agents of [sets] and of the sets that inherit from them, the
+  /// property sets of [runtime] that the current snapshot changed. More
+  /// than [_setWalk] sets reached change every agent.
+  void addSets(Runtime runtime, List<PropSet> sets) {
+    if (sets.isEmpty) return;
+    final seen = _seen..clear();
+    final stack = _stack..clear();
+    for (var i = 0; i < sets.length; i++) {
+      if (seen.add(sets[i])) stack.add(sets[i]);
+    }
+    while (stack.isNotEmpty) {
+      final s = stack.removeLast();
+      if (runtime.agentsOfSet(s) case final names?) {
+        for (var i = 0; i < names.length; i++) {
+          add(lowerName(names[i]));
+        }
+      }
+      final children = s.children;
+      for (var i = 0; i < children.length; i++) {
+        if (seen.add(children[i])) stack.add(children[i]);
+      }
+      if (seen.length > _setWalk) {
+        every();
+        break;
+      }
+    }
+    seen.clear();
+    stack.clear();
+  }
+
+  static const _setWalk = 4096;
+  final _seen = KeptSet<PropSet>.identity();
+  final _stack = KeptList<PropSet>();
+}

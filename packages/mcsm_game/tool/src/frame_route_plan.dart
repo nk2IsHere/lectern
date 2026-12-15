@@ -491,6 +491,7 @@ void frameRoutePlan(List<String> args) {
         '${codec ? ', encode ${ms(encodeSw)}, decode ${ms(decodeSw)}' : ''}'
         ', ${draws ~/ builds} draws a frame, ${kept ~/ builds} kept',
       );
+      if (replica != null) stdout.writeln('source: ${source.changeCounts}');
       if (codec) {
         stdout.writeln(
           'messages a frame: ${sent[0] ~/ builds} ints, '

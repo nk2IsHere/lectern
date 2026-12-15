@@ -604,6 +604,9 @@ class Runtime {
   /// The agents whose property views read each set.
   final _setAgents = Map<PropSet, List<String>>.identity();
 
+  /// The agents whose property views read [set], or null for none.
+  List<String>? agentsOfSet(PropSet set) => _setAgents[set];
+
   late final int _locationKey = () {
     final k = keyOf('Scene: Location Info');
     props.watchKey(k);

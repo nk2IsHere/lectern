@@ -68,6 +68,7 @@ export 'src/sim/mirror_check.dart';
 export 'src/sim/packed_pose.dart';
 export 'src/sim/plan_blocks.dart';
 export 'src/sim/pose_store.dart';
+export 'src/sim/snapshot_changes.dart';
 export 'src/ui/overlay.dart';
 export 'src/ui/render_area.dart';
 export 'src/ui/screen_overlays.dart';

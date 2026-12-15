@@ -111,6 +111,23 @@ class SceneAgent {
   /// The rows of [bones] in place in the agent's table by joint, or null
   /// when the source keeps no such table.
   SkinTable? get skinTable => null;
+
+  /// The walk of [FrameSource.agents] that last made this agent's values,
+  /// for a source that is a [ChangedAgents], else −1.
+  int get madeAt => -1;
+}
+
+/// A frame source whose walk of its agents makes again only the values of
+/// the agents that changed. The others keep last walk's values.
+abstract interface class ChangedAgents {
+  /// The count of walks of [FrameSource.agents] so far.
+  int get walks;
+
+  /// Adds to [out] the agents whose values a walk after walk [since] made,
+  /// some of them more than once. Returns false and adds none when a walk
+  /// after [since] made every agent's values or the walks are no longer
+  /// kept.
+  bool changedSince(int since, List<SceneAgent> out);
 }
 
 /// The skinning rows of an agent's skeleton by joint, the rows that

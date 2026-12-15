@@ -56,6 +56,7 @@ class LookReplica {
   /// it.
   RuntimeFrameSource source() => RuntimeFrameSource(
     view.runtime,
+    changes: view.changes,
     cameraView: () => view.shownHidden ? null : view.shownCamera,
     textOf: (name) => switch (view.findAgent(name)) {
       final a? => view.resolveText(a),
@@ -76,6 +77,7 @@ class LookReplica {
   /// makes it, without the player's cursor.
   RuntimeFrameSource frameSource() => RuntimeFrameSource(
     view.runtime,
+    changes: view.changes,
     cameraView: () => view.shownHidden ? null : view.shownCamera,
     uiScenes: () => uiSceneViews(view.slice, [
       for (final s in view.drawn)

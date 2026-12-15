@@ -39,6 +39,7 @@ class LookPlanMaker implements PlanMaker {
     );
     final source = RuntimeFrameSource(
       view.runtime,
+      changes: view.changes,
       // A hidden shown scene (the pause menu's SceneHide) draws no 3D view.
       cameraView: () => view.shownHidden ? null : view.shownCamera,
       // The texts as the game resolved them, and their lines' playback.

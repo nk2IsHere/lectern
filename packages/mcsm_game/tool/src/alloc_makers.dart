@@ -19,6 +19,7 @@ AllocBuild exePassesMaker(GameView view, String slice, int width, int height) {
     ..fitWindow(width, height);
   final source = RuntimeFrameSource(
     view.runtime,
+    changes: view.changes,
     cameraView: () => view.shownHidden ? null : view.shownCamera,
     uiScenes: () => uiSceneViews(view.slice, [
       for (final s in view.drawn)
@@ -75,6 +76,7 @@ Future<AllocBuild> lookMaker(
   };
   final source = RuntimeFrameSource(
     view.runtime,
+    changes: view.changes,
     cameraView: () => view.shownHidden ? null : view.shownCamera,
     textOf: (name) => switch (view.findAgent(name)) {
       final a? => view.resolveText(a),

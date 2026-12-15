@@ -1,21 +1,25 @@
 import 'dart:collection';
+import 'dart:io' show Platform, stderr;
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_particles/gameapp.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Quaternion, Vector3;
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
 import '../sim/packed_pose.dart' show PackedPose, PoseKeys;
+import '../sim/snapshot_changes.dart';
 import '../util/math3d.dart';
 import 'runtime_particles.dart';
 import 'sliced_mesh_stem.dart';
 
 part 'runtime_frame_agents.dart';
-part 'runtime_frame_rows.dart';
+part 'runtime_frame_changes.dart';
 part 'runtime_frame_scenes.dart';
+part 'runtime_frame_rows.dart';
 
 /// The frame source over a [Runtime]: the headless session's (checks) and
 /// the player's replica (the realtime player) read alike, so what the
@@ -26,7 +30,8 @@ class RuntimeFrameSource
         UiViews,
         ParticleSource,
         EnlightenSource,
-        LookSource {
+        LookSource,
+        ChangedAgents {
   RuntimeFrameSource(
     this.runtime, {
     required this.cameraView,
@@ -41,8 +46,32 @@ class RuntimeFrameSource
     this.enlightenOf,
     this.probeShOf,
     this.dustersOf,
+    this.changes,
   });
   final Runtime runtime;
+
+  /// The agents that the replica's snapshots changed, or null for a runtime
+  /// that is no replica. Without them each walk makes every agent's values.
+  final SnapshotChanges? changes;
+  // alloc: once per frame source
+  final _walk = _ChangeWalk();
+
+  @override
+  int get walks => _stamp;
+
+  @override
+  bool changedSince(int since, List<SceneAgent> out) =>
+      _changedSince(since, out);
+
+  /// The walks of the changed agents and of every agent, the agents made
+  /// and the checks of MCSM_CHANGE_CHECK with the values that they found
+  /// kept where a walk of every agent made them otherwise.
+  String get changeCounts {
+    final w = _walk;
+    return '${w.changeWalks} walks of changed agents making '
+        '${w.madeAgents} agents, ${w.everyWalks} walks of every agent, '
+        '${w.checks} checks, ${w.misses} kept values';
+  }
 
   /// The agents that the player's screens draw in the renderer's place, by
   /// name. Null draws every agent that the game shows.
@@ -162,6 +191,7 @@ class RuntimeFrameSource
           cameraView: () => null,
           scene: file,
           textOf: textOf,
+          changes: changes,
         ))
         ..cameraView = (() => cam)
         ..step = step
@@ -211,6 +241,7 @@ class RuntimeFrameSource
     _skinGen++;
     _rows.forgetPalettes();
     _agents = null;
+    _walk.stale = true;
     for (final ui in _uiSources.values) {
       ui.forgetAgents(left);
     }
@@ -619,12 +650,18 @@ class RuntimeFrameSource
         !identical(entries, _agentsFrom) && !_sameAgents(list, entries)) {
       list = [
         for (final a in entries)
-          _liveAgents[a] ??= _LiveAgent(this, a.name, _numbers.take()),
+          _liveAgents[a] ??= _LiveAgent(this, a, a.name, _numbers.take()),
       ];
+      _listGen++;
     }
     _agentsFrom = entries;
-    for (var i = 0; i < entries.length; i++) {
-      _update(list[i] as _LiveAgent, entries[i]);
+    if (_walkChanges(list)) {
+      if (_checkChanges) _checkWalk(list);
+    } else {
+      for (var i = 0; i < entries.length; i++) {
+        _update(list[i] as _LiveAgent, entries[i]);
+      }
+      _walkedAll(list);
     }
     return _agents = list;
   }
@@ -652,9 +689,12 @@ class RuntimeFrameSource
   /// was a large share of a frame's allocation (perf).
   final _liveAgents = Map<SliceAgent, _LiveAgent>.identity();
 
-  /// Moves with each frame [agents] makes: an agent's placement and texture
-  /// swaps are read again once per stamp.
+  /// Moves with each walk of [agents]. An agent's placement and texture
+  /// swaps are read again once after each walk that made its values.
   int _stamp = 0;
+
+  /// Moves with each new agent list of [agents].
+  int _listGen = 0;
 
   /// This view's scene's entries: the slice's entries filtered by scene,
   /// again only when the scene or the entries change (run-time agents are
@@ -822,7 +862,8 @@ class RuntimeFrameSource
     }
     final text = l._isText ??= _isText(a, view.set);
     l
-      .._seenAt = _stamp
+      .._changedAt = _stamp
+      .._listedIn = _listGen
       ..facing = facing
       .._visible = visible && !(hostHidden?.call(a.name) ?? false)
       .._meshes = meshes

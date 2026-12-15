@@ -359,6 +359,8 @@ extension _FrameSkins on RuntimeFrameSource {
   /// function, the joint state of the agent that poses it or that state's
   /// frame changed.
   int _poseVersionOf(_LiveAgent l) {
+    if (l._poseAt >= l._changedAt) return l._poseVersion;
+    l._poseAt = _stamp;
     final bones = l._bones, posed = l._posed;
     final _AgentSkin? s;
     if (bones == null || posed == null) {

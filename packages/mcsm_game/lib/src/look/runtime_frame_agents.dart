@@ -5,7 +5,7 @@ part of 'runtime_frame_source.dart';
 /// agents (cameras, chores, triggers) draw nothing and are never asked, and
 /// the world does not move while a frame is built.
 final class _LiveAgent extends SceneAgent implements SkinTable {
-  _LiveAgent(this._source, String name, this.id)
+  _LiveAgent(this._source, this._entry, String name, this.id)
     : super(
         name: name,
         keys: _noKeys,
@@ -14,9 +14,25 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
         world: _noWorld,
       );
   final RuntimeFrameSource _source;
+  final SliceAgent _entry;
 
   @override
   final int id;
+
+  /// The walk that last made its frame values ([RuntimeFrameSource._update]).
+  /// Its placement, pose version and texture swaps hold while they were
+  /// made at or after it.
+  int _changedAt = 0;
+  int _poseAt = -1;
+
+  /// The walk that last marked it changed. The next agents of the same
+  /// lower-cased name, of the same parent and posed by the same agent in the
+  /// source's indexes follow (runtime_frame_changes.dart).
+  int _markAt = -1;
+  _LiveAgent? _nextSameName, _nextChild, _nextSharer;
+
+  @override
+  int get madeAt => _changedAt;
 
   /// What its keys gave its frame values ([RuntimeFrameSource._update]), the
   /// source's entry for its name.
@@ -48,9 +64,10 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
   _LiveAgent? _parentLive;
   bool _parentLiveRead = false;
 
-  /// The stamp of the last frame that listed this agent, and whether its
-  /// world is being placed.
-  int _seenAt = -1;
+  /// The list of the source that last listed this agent
+  /// ([RuntimeFrameSource._listGen]). [_placing] is set while its world is
+  /// being placed.
+  int _listedIn = -1;
   bool _placing = false;
 
   /// The attached links under this agent's world as last placed: 0 for an
@@ -106,7 +123,7 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
   /// name.
   @override
   TextureSwaps? get textures {
-    if (_swapsAt != _source._stamp) {
+    if (_swapsAt < _changedAt) {
       _swapsAt = _source._stamp;
       _swaps = _texturesOf?.call(name);
     }
@@ -209,10 +226,10 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
   static bool _bitsSame(double a, double b) =>
       a == b && a.isNegative == b.isNegative;
 
-  /// The world matrix of this frame, placed once per stamp.
+  /// The world matrix of this frame, placed once after each change.
   void _placed() {
     final stamp = _source._stamp;
-    if (_placedAt == stamp) return;
+    if (_placedAt >= _changedAt) return;
     _placedAt = stamp;
     if (!facing) {
       if (_source._placeWorld(this)) _framedAt = stamp;
@@ -222,10 +239,10 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
     _source._place(this);
   }
 
-  /// The position and rotation of this frame, placed once per stamp.
+  /// The position and rotation of this frame, placed once after each change.
   void _framed() {
     final stamp = _source._stamp;
-    if (_framedAt == stamp) return;
+    if (_framedAt >= _changedAt) return;
     _framedAt = stamp;
     if (!facing) {
       if (_source._placeFrame(this)) _placedAt = stamp;
@@ -423,7 +440,7 @@ extension _AttachedWorlds on RuntimeFrameSource {
     final p = l._parentLive;
     if (p == null ||
         p.name != li.agent ||
-        p._seenAt != _stamp ||
+        p._listedIn != _listGen ||
         p.facing ||
         p._placing) {
       return null;

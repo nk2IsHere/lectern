@@ -77,7 +77,7 @@ class PropertyStore {
   /// take the delta's keys, parents, write target and flags. Each changed
   /// set's version moves.
   void applyDelta(PropDelta delta) {
-    final sets = <PropSet>[];
+    final sets = _applied = <PropSet>[];
     for (final c in delta.sets) {
       var s = _byId[c.id];
       if (s == null) {
@@ -128,6 +128,10 @@ class PropertyStore {
       s._bump();
     }
   }
+
+  /// The sets that the last [applyDelta] changed, in the delta's order.
+  List<PropSet> get applied => _applied;
+  List<PropSet> _applied = const [];
 
   /// A replica set made from a delta (the runtime marks agent sets layered).
   void Function(PropSet set)? onReplicated;

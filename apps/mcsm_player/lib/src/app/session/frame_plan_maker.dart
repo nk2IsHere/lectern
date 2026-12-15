@@ -23,6 +23,7 @@ class FramePlanMaker implements PlanMaker {
         ..rows = slicePulledSource(File(index.dir).parent.path) != null,
       source = RuntimeFrameSource(
         view.runtime,
+        changes: view.changes,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D
         // view: the frame is its UI scenes alone.
         cameraView: () => view.shownHidden ? null : view.shownCamera,

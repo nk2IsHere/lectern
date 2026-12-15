@@ -16,6 +16,7 @@ import '../session/session.dart' show CursorLook, TextureOverrides;
 import '../ui/overlay.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
+import 'snapshot_changes.dart';
 
 /// A live agent of the game, as the player knows it.
 final class ViewAgent {
@@ -248,6 +249,9 @@ class GameView {
   void Function(FrameSnapshot f)? onApply;
   void Function(DrawFrame d)? onApplyDraw;
 
+  /// The agents that each applied snapshot changed.
+  final changes = SnapshotChanges();
+
   /// Hear each snapshot once this replica applied it (S1's plan maker steps
   /// its particle emitters on it).
   void Function(FrameSnapshot f)? onApplied;
@@ -259,6 +263,17 @@ class GameView {
   /// Brings the replica to [f]'s frame.
   void apply(FrameSnapshot f) {
     onApply?.call(f);
+    final changes = this.changes..begin();
+    if (f.runtimeEntries.isNotEmpty ||
+        f.liveAgents != null ||
+        f.skeletons.isNotEmpty ||
+        f.scenes != null ||
+        f.textures != null ||
+        f.textureVersion != textureOverrideVersion ||
+        f.world.locations.isNotEmpty ||
+        f.world.removedLocations.isNotEmpty) {
+      changes.every();
+    }
     final replacedBefore = scenesReplaced;
     final parts = f.extensions;
     for (var i = 0; i < extensionViews.length; i++) {
@@ -301,6 +316,7 @@ class GameView {
       slice.liveAgentsChanged();
     }
     runtime.applyPropDelta(f.props);
+    changes.addSets(runtime, runtime.props.applied);
     if (f.skeletons.isNotEmpty) _poses.addSkeletons(f.skeletons);
     for (final p in f.world.poses.values) {
       _poses.bind(p);
@@ -308,10 +324,24 @@ class GameView {
     for (final p in f.world.absolutePoses.values) {
       _poses.bind(p);
     }
+    f.world.poses.forEach(_changedKey_);
+    f.world.absolutePoses.forEach(_changedKey_);
+    f.world.anchors.forEach(_changedKey_);
+    if (f.world.anchorRecords case final r?) {
+      for (var i = 0; i < r.keys.length; i++) {
+        changes.add(lowerName(r.keys[i]));
+      }
+      for (var i = 0; i < r.removed.length; i++) {
+        changes.add(lowerName(r.removed[i]));
+      }
+    }
     // The packed poses as records: this replica's kept pose objects moved.
     if (f.world.poseRecords case final PoseRecords r) {
       _records.read(r, _poses);
       runtime.world.applyPoses(_records.poses, _records.absolutePoses);
+      for (var i = 0; i < r.agents.length; i++) {
+        changes.add(lowerName(r.agents[i]));
+      }
     }
     if (f.moved != null || f.stateOrder != null) {
       f.moved?.forEach((agent, m) {
@@ -360,6 +390,9 @@ class GameView {
     onInput?.call(ReleaseOp(f.frame));
     onApplied?.call(f);
   }
+
+  void _changedKey(String agent, Object? _) => changes.add(lowerName(agent));
+  late final _changedKey_ = _changedKey;
 
   /// Takes the game's answers for drawing this frame.
   void applyDraw(DrawFrame d) {

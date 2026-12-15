@@ -305,6 +305,9 @@ class PropSet {
   final _children = <PropSet>[];
   final _records = <int, _Record>{};
 
+  /// The sets whose parent lists hold this set.
+  List<PropSet> get children => _children;
+
   /// Adds [p] at the end of the parent list.
   void addParent(PropSet p) {
     if (identical(p, this) || parents.contains(p)) return;
