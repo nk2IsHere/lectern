@@ -69,6 +69,7 @@ part 'look_kept.dart';
 part 'look_outline_plan.dart';
 part 'look_particle_plan.dart';
 part 'look_post_plan.dart';
+part 'look_prepass_main.dart';
 part 'look_programs.dart';
 part 'look_render_textures.dart';
 part 'look_screen_overlays.dart';
@@ -640,19 +641,24 @@ class LookPasses extends PassSet {
     }
     targets
       ..[_n('hdr')] ??= TargetSpec(width, height, 'R16G16B16A16_FLOAT')
-      ..[_n('depth')] ??= TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT')
-      ..[_n('scene_depth')] ??= TargetSpec(
-        width,
-        height,
-        'D32_FLOAT_S8X24_UINT',
-      );
+      ..[_n('depth')] ??= TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT');
     if (rtt == null) {
       targets[_n(output)] ??= TargetSpec(width, height, _outputFormat);
     }
     final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
-    // The occlusion pass draws the opaque depth prepass (into `depth`, which
-    // the main pass leaves for the glow mask).
+    // The occlusion pass draws the opaque depth prepass into `depth`, which
+    // the main pass draws over (look_prepass_main.dart).
     final prepass = shadows.any((p) => p.name == 'occlusion');
+    final opaque = prepass && !SliceIndex.artRender
+        ? _overPrepass(draws, shadowAgents)
+        : null;
+    if (opaque == null) {
+      targets[_n('scene_depth')] ??= TargetSpec(
+        width,
+        height,
+        'D32_FLOAT_S8X24_UINT',
+      );
+    }
     // The alpha list sorted as both seasons' render lists are
     // (msvc_sort.dart, as S2's mesh_order.dart sorts): equal keys end in the
     // order MSVC's std::sort leaves them (formats/telltale/visual/
@@ -675,15 +681,22 @@ class LookPasses extends PassSet {
                   : const [0, 0, 0, 1]),
         ),
       ],
-      _on(const Attachment('scene_depth', clearDepth: 1, clearStencil: 0)),
+      opaque != null
+          ? _on(const Attachment('depth'))
+          : _on(
+              const Attachment('scene_depth', clearDepth: 1, clearStencil: 0),
+            ),
       [
         // An art render draws the depth-only sets first, which hide what
         // is behind them.
         if (SliceIndex.artRender)
           for (final d in draws)
             if (_depthOnly(d)) d,
-        for (final d in draws)
-          if (!SliceIndex.artRender || !_depthOnly(d)) d,
+        if (opaque != null)
+          ...opaque
+        else
+          for (final d in draws)
+            if (!SliceIndex.artRender || !_depthOnly(d)) d,
         // Back to front by the look's sort key (Render Layer, then the
         // agent's view depth, then the set), sorted above.
         for (final (_, d) in translucent) d,
@@ -711,6 +724,7 @@ class LookPasses extends PassSet {
         prepass: prepass,
       ),
     ];
+    if (opaque != null) _TtPrepassMain._maskBeforeMain(passes, main);
     // The scene's render textures before its own view, as the exe renders
     // them (materials.md "Render").
     final textures = _renderTexturePasses(source, frame, targets);
