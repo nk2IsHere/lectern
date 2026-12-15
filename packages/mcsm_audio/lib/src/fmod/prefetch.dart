@@ -1,7 +1,6 @@
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'bank.dart';
-import 'fmod_model.dart';
 
 /// The folder in which the native mixer, the decoded-audio cache and the
 /// decoders find [slice]'s voice lines as `<folder>/<file>`: the nearest
@@ -24,8 +23,8 @@ class AudioPrefetch {
     required this.want,
   }) {
     for (final b in banks) {
-      for (final MapEntry(:key, :value) in b.jsonByPath.entries) {
-        _events.putIfAbsent(key, () => (b, value));
+      for (final key in b.jsonByPath.keys) {
+        _events.putIfAbsent(key, () => b);
       }
     }
   }
@@ -37,7 +36,8 @@ class AudioPrefetch {
   /// Asks for a file (an absolute path) to be decoded.
   final void Function(String path) want;
 
-  final _events = <String, (EventBank, Json)>{};
+  /// The bank that holds each event, the first of [banks] in order.
+  final _events = <String, EventBank>{};
   final _files = <String, List<String>>{};
 
   /// Paths asked for since the last [sceneChanged] (each is asked once per
@@ -71,9 +71,9 @@ class AudioPrefetch {
   void sceneChanged() => _asked.clear();
 
   List<String> _waveforms(String path) {
-    final hit = _events[path];
-    final dir = hit?.$1.dir;
-    if (hit == null || dir == null) return const [];
+    final bank = _events[path];
+    final dir = bank?.dir;
+    if (bank == null || dir == null) return const [];
     final out = <String>{};
     void walk(Object? o) {
       if (o is Map) {
@@ -90,7 +90,7 @@ class AudioPrefetch {
       }
     }
 
-    walk(hit.$2);
+    walk(bank.jsonByPath[path]);
     return out.toList();
   }
 }

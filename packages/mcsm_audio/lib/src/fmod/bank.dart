@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show JsonScan, jsonFromBytes;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio/prismarine_audio.dart';
 
@@ -9,33 +11,44 @@ import 'fmod_model.dart';
 /// One bank's `events.json` (fmod_bank `resolveEvents`) as the engine's
 /// model, with its directory for waveform files.
 class EventBank {
-  EventBank.fromJson(
+  factory EventBank.fromJson(
     Json json, {
+    required String name,
+    String? dir,
+    int formatVersion = 0x3F,
+    void Function(String message)? problem,
+  }) {
+    final bank = EventBank._(
+      (json['mixer'] as Map?)?.cast<String, Object?>(),
+      name: name,
+      dir: dir,
+      formatVersion: formatVersion,
+      problem: problem,
+    );
+    for (final e in (json['events'] as List? ?? const []).cast<Map>()) {
+      bank._add(e.cast<String, Object?>(), null);
+    }
+    return bank;
+  }
+
+  EventBank._(
+    this.mixer, {
     required this.name,
     this.dir,
     this.formatVersion = 0x3F,
     void Function(String message)? problem,
-  }) : mixer = (json['mixer'] as Map?)?.cast<String, Object?>(),
-       fmod = FmodModel(
+  }) : fmod = FmodModel(
          bank: name,
          dir: dir,
          v109: formatVersion >= fmod109Version,
          problem: problem,
-       ) {
-    for (final e in (json['events'] as List? ?? const []).cast<Map>()) {
-      final j = e.cast<String, Object?>();
-      final d = fmod.event(j);
-      byGuid[d.guid] = d;
-      if (d.path != null) {
-        byPath[d.path!] = d;
-        jsonByPath[d.path!] = j;
-      }
-    }
-  }
+       );
 
   /// Loads `<dir>/events.json`, and the bank's format version from
   /// `<dir>/bank.json` when there is one. The bank's [name] is its
-  /// folder's by default.
+  /// folder's by default. Each event is decoded on its own, and its record
+  /// stays the file's text ([jsonByPath]).
+  // alloc-cold: a bank's load.
   factory EventBank.load(
     String dir, {
     String? name,
@@ -44,14 +57,40 @@ class EventBank {
     final events =
         diskGameFile('$dir/events.json') ??
         (throw FileSystemException('no bank', '$dir/events.json'));
-    final json = jsonDecode(events.readAsString()) as Json;
-    return EventBank.fromJson(
-      json,
+    final text = events.bytes();
+    final scan = JsonScan(text);
+    Object? mixer;
+    var at = -1;
+    scan.members(scan.skipWs(0), (key, s, e) {
+      if (key == 'mixer') mixer = scan.decode(s, e);
+      if (key == 'events') at = scan.isNull(s) ? -1 : s;
+    });
+    final bank = EventBank._(
+      (mixer as Map?)?.cast<String, Object?>(),
       name: name ?? dir.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).last,
       dir: dir,
       formatVersion: formatVersionOf(dir),
       problem: problem,
     );
+    if (at >= 0) {
+      scan.elements(at, (s, e) {
+        bank._add(
+          (scan.decode(s, e)! as Map).cast<String, Object?>(),
+          Uint8List.sublistView(text, s, e),
+        );
+      });
+    }
+    return bank;
+  }
+
+  /// Adds event record [j], whose JSON text is [text] when it has one.
+  void _add(Json j, Uint8List? text) {
+    final d = fmod.event(j);
+    byGuid[d.guid] = d;
+    if (d.path != null) {
+      byPath[d.path!] = d;
+      jsonByPath._put(d.path!, text ?? j);
+    }
   }
 
   /// The format version of the bank in [dir], from its `bank.json`, or
@@ -82,9 +121,41 @@ class EventBank {
   final byGuid = <String, EventDef>{};
 
   /// The records of the events by path, as exported.
-  final jsonByPath = <String, Json>{};
+  final jsonByPath = EventRecords._();
 
   bool get fmod109 => formatVersion >= fmod109Version;
+}
+
+/// A bank's event records by path, in the bank's order. A record that the
+/// bank's file holds is kept as its JSON text and decoded anew at each read.
+final class EventRecords {
+  EventRecords._();
+
+  /// Each path's record, a decoded one or its text.
+  final _by = <String, Object>{};
+
+  void _put(String path, Object record) => _by[path] = record;
+
+  // alloc-cold: a read of a record.
+  static Json _record(Object r) => r is Uint8List
+      ? (jsonFromBytes(r)! as Map).cast<String, Object?>()
+      : r as Json;
+
+  /// [path]'s record, or null.
+  Json? operator [](String path) => switch (_by[path]) {
+    final r? => _record(r),
+    null => null,
+  };
+
+  /// Sets [path]'s record.
+  void operator []=(String path, Json record) => _by[path] = record;
+
+  bool containsKey(String path) => _by.containsKey(path);
+
+  Iterable<String> get keys => _by.keys;
+
+  /// The records, each decoded as it is reached.
+  Iterable<Json> get values => _by.values.map(_record);
 }
 
 /// The events of [banks] by path. FMOD keeps the first loaded bank's
