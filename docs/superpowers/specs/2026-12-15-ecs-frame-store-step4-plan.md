@@ -52,19 +52,21 @@ change rarely or carry strings that the store's tables would only copy (the desi
 
 ## Part 3: the build replica's remaining parts
 
-1. The skeletons' joint names go with the store's tables (`StoreTables.skeletons`) and the reader keeps them. The
-   snapshot's `skeletons` go with the store on.
-2. The attachments: a separate component `Parent` (the parent's entity, the node and the attached flag), whose version
-   moves only when an attachment changes. The replica's `parentOf` of a live name reads it. The attachment version
-   (`AgentWorld.locationVersion`) of a replica over a store moves with the component's log. The world delta's
-   attachments are not forwarded to the build isolate.
-3. The live agents: the snapshot's `liveAgents` change only at scene changes, which the frame source walks whole. They
-   stay a message until the readers find agents by entity (part 4) and a reader can answer `isLive` of an entry that a
-   name does not find.
-4. The property delta: the build reads the keys of each agent through its look (`LookKeyReads`, the builder's key
-   reads). These keys go to the sim as a list, once per look made, and the sim writes their values into a pool of
-   typed values per entity. Until then the build replica keeps applying the property delta.
-5. Checks: digests of Beacon Town's and the courtyard's windows, the store data test.
+1. The skeletons' joint names go with the store's tables (`StoreTables.skeletons`), again with each new store, and the
+   reader keeps them per store. The store numbers the skeletons of its poses itself. The snapshot's `skeletons` are
+   empty with the store on.
+2. The attachments and the live agents stay messages in this step. They change at scene changes and attachment events
+   only, and the replica applies them then, which costs no work in a steady frame. Moving the attachments needs a
+   component of their own: `Placement` holds the node as two hex words, which loses a node that is not 16 hex digits, and its
+   version moves with every world written, where the frame source's walk needs a version that moves only with an
+   attachment. The live agents need every live entry of a name, where the store holds the entry that the name finds.
+3. The property delta stays with the replica in this step. The build reads the keys of each agent through its look
+   (`LookKeyReads`, the builder's key reads), and the store would need these keys from the build and a pool of typed
+   values per entity that the sim writes. In step 2's `alloc_run --parts` of Beacon Town the build's apply allocated
+   about 4.6 KB a frame and the plan's make about 114 KB.
+4. A pose that is not over a skeleton still goes as a map. Lua makes such poses, and the store holds no joint names for
+   them.
+5. Checks: digests of Beacon Town's window, the store data test.
 
 ## Part 4: entities by agent key and changes by entity
 
