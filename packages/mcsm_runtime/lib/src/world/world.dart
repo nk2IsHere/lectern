@@ -225,6 +225,11 @@ class AgentWorld {
   /// in a frame store. Null reads the poses that the deltas set.
   Map<String, JointValue>? Function(String agent)? poseOf;
 
+  /// Receives each pose that an agent's record takes in place of another
+  /// object, with the agent's lower-cased name, null for none. The game's
+  /// frame store writes it.
+  void Function(String key, Map<String, JointValue>? pose)? onPose;
+
   // alloc-cold: a snapshot
   /// The poses or the absolute poses by lower-cased name, in their order.
   Map<String, Map<String, JointValue>> _posesOf(bool absolute) {
@@ -286,18 +291,15 @@ class AgentWorld {
     return out ?? <String, V?>{};
   }
 
-  /// What changed since the last delta: attachments, poses (by identity:
-  /// each frame's are new maps) and, with [sendsAnchors], [anchors] (every
-  /// agent's current anchor by name, null without one; compared by value).
-  ///
-  /// [visitAnchors] instead of [anchors]: calls its argument with each
-  /// agent's name and anchor values (translation x, y, z; rotation x, y, z,
-  /// w), and only changed anchors become values (perf: the same delta
-  /// without a JointValue and two map entries per agent per frame).
-  ///
-  /// [onPose]: each changed pose (null: dropped) given to it instead of the
-  /// delta's maps (perf: the game's packer writes them as records; the maps
-  /// were made each frame only to be emptied).
+  /// Returns the attachments, the poses and, with [sendsAnchors], the
+  /// anchors that changed since the last delta. A pose changed when it is
+  /// another object. [anchors] holds every agent's anchor by name, null for
+  /// none, compared by value. [visitAnchors] and [anchorsInto] instead visit
+  /// each agent's anchor, translation x, y, z then rotation x, y, z, w. Only
+  /// the changed anchors become values then. [onPose] receives each changed
+  /// pose in place of the delta's maps, null for a pose that is gone.
+  /// [sendsPoses] false leaves the poses out, for a reader that gets them
+  /// through [AgentWorld.onPose].
   WorldDelta takeDelta({
     Map<String, JointValue?> anchors = const {},
     void Function(AnchorVisit visit)? visitAnchors,
@@ -305,13 +307,18 @@ class AgentWorld {
     void Function(String agent, Map<String, JointValue>? pose, bool absolute)?
     onPose,
     bool sendsAnchors = true,
+    bool sendsPoses = true,
   }) {
     // forEach, and the removed keys looked for only when there are any
     // (perf: a MapEntry per attachment and a copy of the keys each frame);
     // the map and list made on the first entry (most frames have none).
     Map<String, LocationInfo?>? locs;
     _location.forEach((key, r) {
-      if (r.locationSent && r.sentLocation == r.location) return;
+      if (r.locationSent &&
+          (identical(r.sentLocation, r.location) ||
+              r.sentLocation == r.location)) {
+        return;
+      }
       (locs ??= <String, LocationInfo?>{})[key] = r.location;
       if (!r.locationSent) {
         r
@@ -351,14 +358,15 @@ class AgentWorld {
       };
       anchorDelta = _diff(now, _sentAnchors, _sameValue);
     }
-    if (onPose != null) {
+    if (onPose != null && sendsPoses) {
       _posesTo(false, onPose);
       _posesTo(true, onPose);
     }
+    final maps = onPose == null && sendsPoses;
     return WorldDelta(
       locations: locs ?? const {},
-      poses: onPose != null ? const {} : _posesDiff(false),
-      absolutePoses: onPose != null ? const {} : _posesDiff(true),
+      poses: maps ? _posesDiff(false) : const {},
+      absolutePoses: maps ? _posesDiff(true) : const {},
       anchors: anchorDelta,
       removedLocations: removed ?? const [],
       anchorRecords: anchorRecords,

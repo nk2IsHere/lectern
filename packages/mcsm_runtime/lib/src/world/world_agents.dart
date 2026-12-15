@@ -48,9 +48,11 @@ extension _WorldAgents on AgentWorld {
   _WorldAgent _newRecLower(String key) => _byLower[key] = _WorldAgent(key);
 
   void _setPose(_WorldAgent r, Map<String, JointValue>? v) {
-    if ((r.pose == null) != (v == null)) _poseCount += v == null ? -1 : 1;
+    final had = r.pose;
+    if ((had == null) != (v == null)) _poseCount += v == null ? -1 : 1;
     r.pose = v;
     _posedNow(r);
+    if (!identical(had, v)) onPose?.call(r.key, v);
   }
 
   void _setAbsolute(_WorldAgent r, Map<String, JointValue>? v) {
