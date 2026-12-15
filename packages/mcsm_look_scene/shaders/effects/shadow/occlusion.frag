@@ -138,7 +138,11 @@ float TtTapLit(vec2 t, vec4 tileXY, float z) {
 
 // Returns the lit share of the 3 × 3 texels around t for the smooth filter,
 // two bilinear compares a texel apart in each direction. The weights change
-// with t without steps and take no noise.
+// with t without steps and take no noise. Texels inside the tile come from
+// four gathers of 2 × 2 texels at the corners of texels b + (1, 1), b + (3, 1),
+// b + (1, 3) and b + (3, 3) (a gather's x, y, z, w are texels (0, 1), (1, 1),
+// (1, 0) and (0, 0) of its 2 × 2), texels at the tile's edge from fetches
+// that clamp them to the tile.
 float TtSmoothLit(vec2 t, vec4 tileXY, float z) {
   float n = material_params.shadow_screen.z;
   vec2 u = clamp(t, 0.0, 1.0) * n - 1.0;
@@ -147,6 +151,28 @@ float TtSmoothLit(vec2 t, vec4 tileXY, float z) {
   vec3 wx = vec3(1.0 - f.x, 1.0, f.x);
   vec3 wy = vec3(1.0 - f.y, 1.0, f.y);
   float lit = 0.0;
+  if (b.x >= 0.0 && b.y >= 0.0 && b.x + 2.0 <= n - 1.0 &&
+      b.y + 2.0 <= n - 1.0) {
+    vec2 at = (tileXY.xy + (b + 1.0) / n) / tileXY.zw;
+    vec2 stride = (2.0 / n) / tileXY.zw;
+    vec4 g00 = textureGather(sampler2D(tt_shadow_atlas, tt_shadow_atlas_S), at);
+    vec4 g10 = textureGather(sampler2D(tt_shadow_atlas, tt_shadow_atlas_S),
+                             at + vec2(stride.x, 0.0));
+    vec4 g01 = textureGather(sampler2D(tt_shadow_atlas, tt_shadow_atlas_S),
+                             at + vec2(0.0, stride.y));
+    vec4 g11 = textureGather(sampler2D(tt_shadow_atlas, tt_shadow_atlas_S),
+                             at + stride);
+    vec3 r0 = vec3(g00.w >= z ? 1.0 : 0.0, g00.z >= z ? 1.0 : 0.0,
+                   g10.w >= z ? 1.0 : 0.0);
+    vec3 r1 = vec3(g00.x >= z ? 1.0 : 0.0, g00.y >= z ? 1.0 : 0.0,
+                   g10.x >= z ? 1.0 : 0.0);
+    vec3 r2 = vec3(g01.w >= z ? 1.0 : 0.0, g01.z >= z ? 1.0 : 0.0,
+                   g11.w >= z ? 1.0 : 0.0);
+    lit += wy[0] * dot(wx, r0);
+    lit += wy[1] * dot(wx, r1);
+    lit += wy[2] * dot(wx, r2);
+    return lit / 4.0;
+  }
   for (int y = 0; y < 3; y++) {
     vec3 row = vec3(
         TtShadowDepth(tileXY, b + vec2(0.0, float(y))) >= z ? 1.0 : 0.0,
