@@ -20,84 +20,226 @@ final _lookMarks = [
     PropKeys.named(k),
 ];
 
-/// The pool of a mesh list among the schema's pools.
-const _meshListPool = 2;
+/// The pools of the joints and of a mesh list among the schema's pools.
+const _jointsPool = 0, _meshListPool = 1;
 
 extension _Writes on SimStore {
-  /// Writes every entity's components of this frame. Returns false when a
+  /// Writes what the frame's writes in place left. These are the whole of
+  /// each entity in a frame written whole and of each new entity, the noted
+  /// poses, the parents when the attachments may have changed, the moved
+  /// flags, the worlds, the look keys and the camera. Returns false when a
   /// pose or a mesh list found no room in its pool.
   bool _writeFrame(FrameWriter w, SimTables t) {
     final world = game.runtime.world;
+    final full = _full;
     final parents =
-        _full || _liveChanged || world.locationVersion != _locationVersion;
+        full || _liveChanged || world.locationVersion != _locationVersion;
     _locationVersion = world.locationVersion;
-    _movedStamp++;
-    game.runtime.states.forEach(_noteMoved_);
     final hw = w.highWater;
-    for (var id = 1; id < hw; id++) {
-      if (w.isAlive(id)) _place(t, id, parents);
-    }
-    // Every entity's poses in a frame written whole and a new entity's come
-    // from the world. A new entity's poses may have crossed in the delta of
-    // an earlier frame.
-    for (var id = 1; id < hw; id++) {
-      if (!w.isAlive(id) || (!_full && _fresh[id] == 0)) continue;
-      final name = _nameOf[id]!;
-      if (!_writePose(w, t, id, world.pose(name), false) ||
-          !_writePose(w, t, id, world.pose(name, absolute: true), true)) {
-        return false;
+    if (full) {
+      for (var id = 1; id < hw; id++) {
+        if (w.isAlive(id)) anchorMoved(id, _agentOf[id]!.localTransform);
+      }
+    } else {
+      for (var i = 0; i < _freshIds.length; i++) {
+        final id = _freshIds[i];
+        if (w.isAlive(id)) anchorMoved(id, _agentOf[id]!.localTransform);
       }
     }
-    if (!_full) {
-      for (var i = 0; i < _posed.length; i++) {
-        final name = _posed[i];
-        final id = _idOfName(name);
-        if (id <= 0 || _fresh[id] != 0) continue;
-        final absolute = _posedAbsolute[i] != 0;
-        final pose = world.pose(name, absolute: absolute);
-        if (!_writePose(w, t, id, pose, absolute)) return false;
+    // Every entity's pose in a frame written whole, a new entity's and each
+    // noted one's come from the world, before the worlds that hang from
+    // them. A new entity's pose may have changed in an earlier frame.
+    if (full) {
+      for (var id = 1; id < hw; id++) {
+        if (!w.isAlive(id)) continue;
+        if (!_writePose(w, t, id, world.pose(_nameOf[id]!))) return false;
+      }
+    } else {
+      for (var i = 0; i < _freshIds.length; i++) {
+        final id = _freshIds[i];
+        if (!w.isAlive(id)) continue;
+        if (!_writePose(w, t, id, world.pose(_nameOf[id]!))) return false;
+      }
+      for (var i = 0; i < _posedIds.length; i++) {
+        final id = _posedIds[i];
+        if (!w.isAlive(id) || _fresh[id] != 0) continue;
+        if (!_writePose(w, t, id, world.pose(_nameOf[id]!))) return false;
       }
     }
+    if (parents) _parents(w, t, hw);
+    _writeMoved(w, t, hw, full);
+    _writeWorlds(w, t, hw, full, parents);
     if (!_writeLooks(w, t, hw)) return false;
     _writeCamera(t);
     return true;
   }
 
-  /// Writes [id]'s anchor, its parent when the attachments may have
-  /// changed, its moved flag and its world. An attached agent's world is
-  /// written each frame, as its parent may move, and an unattached one's
-  /// when its anchor or its parent moved.
-  void _place(SimTables t, int id, bool parents) {
-    final a = _agentOf[id]!;
-    final tr = a.localTransform;
-    final anchor = t.anchor, placement = t.placement;
-    for (var k = 0; k < 7; k++) {
-      anchor.setLocal(id, k, tr[k]);
+  /// Writes each entity's parent. Lists the attached entities with parents
+  /// before their children and lists the entities whose parent changed.
+  void _parents(FrameWriter w, SimTables t, int hw) {
+    final p = t.placement;
+    final attached = _attached..clear();
+    _reparented.clear();
+    for (var id = 1; id < hw; id++) {
+      if (!w.isAlive(id)) continue;
+      if (_parent(p, id)) _reparented.add(id);
+      if (p.attached(id)) attached.add(id);
     }
-    final moved = anchor.version(id) == _frame;
-    var parentMoved = false;
-    if (parents) parentMoved = _parent(placement, id);
-    placement.setMoved(id, _movedAt[id] == _movedStamp);
-    final m = _world;
-    if (placement.attached(id)) {
-      game.runtime.world.worldInto(_nameOf[id]!, m);
-    } else if (moved || parentMoved || _full || _fresh[id] != 0) {
-      // AgentWorld.worldInto of an unattached agent is its anchor composed
-      // through float32 values, as the anchor's JointValue holds them.
-      _turn.setValues(tr[3], tr[4], tr[5], tr[6]);
-      _at.setValues(tr[0], tr[1], tr[2]);
-      m.setFromTranslationRotationScale(_at, _turn, SimStore._one);
-    } else {
-      return;
+    // The count of attached entities up each chain, which a loop or a
+    // chain that AgentWorld.worldInto cuts leaves at _deepChain.
+    for (var i = 0; i < attached.length; i++) {
+      final id = attached[i];
+      var depth = 1;
+      var up = p.parent(id);
+      while (up > 0 && depth < _deepChain && p.attached(up)) {
+        depth++;
+        up = p.parent(up);
+      }
+      _depth[id] = depth;
     }
-    placement.writeWorld(id, m.storage);
+    // Insertion by depth keeps the order of the ids within a depth.
+    for (var i = 1; i < attached.length; i++) {
+      final id = attached[i], d = _depth[id];
+      var j = i - 1;
+      while (j >= 0 && _depth[attached[j]] > d) {
+        attached[j + 1] = attached[j];
+        j--;
+      }
+      attached[j + 1] = id;
+    }
   }
 
-  /// [id]'s parent as [AgentWorld.parentOf] gives it. Returns true when it
-  /// changed.
+  /// Writes the moved flags. A flag is set for an entity that a chore moves
+  /// in this frame and cleared for one that it moved in the frame before
+  /// and moves no more. A frame written whole writes every flag.
+  void _writeMoved(FrameWriter w, SimTables t, int hw, bool full) {
+    final stamp = ++_movedStamp;
+    final now = _movedNow..clear();
+    game.runtime.states.forEach(_noteMoved_);
+    final p = t.placement;
+    if (full) {
+      for (var id = 1; id < hw; id++) {
+        if (w.isAlive(id)) p.setMoved(id, _movedAt[id] == stamp);
+      }
+    } else {
+      for (var i = 0; i < now.length; i++) {
+        if (w.isAlive(now[i])) p.setMoved(now[i], true);
+      }
+      final before = _movedBefore;
+      for (var i = 0; i < before.length; i++) {
+        final id = before[i];
+        if (_movedAt[id] != stamp && w.isAlive(id)) p.setMoved(id, false);
+      }
+    }
+    _movedNow = _movedBefore;
+    _movedBefore = now;
+  }
+
+  /// Writes the worlds of the unattached entities whose anchor changed, of
+  /// those whose parent changed or which are new, then of the attached ones
+  /// whose world may have moved, parents first. Every world is written in a
+  /// frame written whole.
+  void _writeWorlds(FrameWriter w, SimTables t, int hw, bool full, bool all) {
+    final p = t.placement;
+    if (full) {
+      for (var id = 1; id < hw; id++) {
+        if (w.isAlive(id)) _composeWorld(p, id);
+      }
+    } else {
+      final log = t.anchor.track;
+      for (var i = 0; i < log.length; i++) {
+        final id = log.log[i];
+        if (w.isAlive(id)) _composeWorld(p, id);
+      }
+      for (var i = 0; i < _reparented.length; i++) {
+        if (w.isAlive(_reparented[i])) _composeWorld(p, _reparented[i]);
+      }
+      for (var i = 0; i < _freshIds.length; i++) {
+        if (w.isAlive(_freshIds[i])) _composeWorld(p, _freshIds[i]);
+      }
+    }
+    final anchor = t.anchor, pose = t.pose, f = _frame;
+    for (var i = 0; i < _attached.length; i++) {
+      final id = _attached[i];
+      if (!w.isAlive(id)) continue;
+      final up = p.parent(id);
+      if (up <= 0 || _depth[id] >= _deepChain) {
+        game.runtime.world.worldInto(_nameOf[id]!, _world);
+        _putWorld(p, id);
+        continue;
+      }
+      // The world is the parent's world, times its joint under its pose
+      // when the attachment names one, times the anchor. It moves only
+      // with one of them.
+      final bone = _boneOf[id];
+      if (!all &&
+          anchor.version(id) != f &&
+          _worldAt[up] != f &&
+          (bone == null || pose.version(up) != f)) {
+        continue;
+      }
+      _attachedWorld(p, id, up, bone);
+    }
+  }
+
+  /// Makes the world of attached entity [id] from the world of its parent
+  /// [up] that this frame wrote. The products are those of
+  /// AgentWorld.worldInto, the parent's world times its joint [bone] times
+  /// the entity's anchor.
+  void _attachedWorld(PlacementTable p, int id, int up, String? bone) {
+    final pm = _parentWorld, ps = pm.storage;
+    for (var k = 0; k < 16; k++) {
+      ps[k] = p.world(up, k);
+    }
+    final world = game.runtime.world;
+    if (bone != null) {
+      final j = world.jointLocal(_nameOf[up]!, bone, into: _jointScratch);
+      if (j != null) pm.multiply(j);
+    }
+    final tr = _agentOf[id]!.localTransform;
+    _turn.setValues(tr[3], tr[4], tr[5], tr[6]);
+    _at.setValues(tr[0], tr[1], tr[2]);
+    _world.setFromTranslationRotationScale(_at, _turn, SimStore._one);
+    pm.multiply(_world);
+    _world.setFrom(pm);
+    _putWorld(p, id);
+  }
+
+  /// Writes the world of unattached entity [id] from its anchor.
+  void _composeWorld(PlacementTable p, int id) {
+    if (p.attached(id)) return;
+    // AgentWorld.worldInto of an unattached agent is its anchor composed
+    // through float32 values, as the anchor's JointValue holds them.
+    final tr = _agentOf[id]!.localTransform;
+    _turn.setValues(tr[3], tr[4], tr[5], tr[6]);
+    _at.setValues(tr[0], tr[1], tr[2]);
+    _world.setFromTranslationRotationScale(_at, _turn, SimStore._one);
+    _putWorld(p, id);
+  }
+
+  /// Writes [_world] as [id]'s world and stamps the frame when it changed.
+  void _putWorld(PlacementTable p, int id) {
+    final m = _world.storage;
+    for (var k = 0; k < 16; k++) {
+      if (!_sameBits(p.world(id, k), m[k])) {
+        p.writeWorld(id, m);
+        _worldAt[id] = _frame;
+        return;
+      }
+    }
+  }
+
+  /// [id]'s parent as [AgentWorld.parentOf] gives it and the joint of the
+  /// parent that it hangs from. Returns true when the parent changed.
   bool _parent(PlacementTable p, int id) {
     final li = game.runtime.world.parentOf(_nameOf[id]!);
     final attached = li != null && li.attached;
+    _boneOf[id] =
+        !attached ||
+            li.node == LocationInfo.rootNode ||
+            li.node == symbolOf(li.agent)
+        ? null
+        : li.node;
     final parent = attached ? _idOfName(li.agent) : -1;
     final hi = attached ? _hexWord(li.node, 0) : 0;
     final lo = attached ? _hexWord(li.node, 8) : 0;
@@ -118,67 +260,68 @@ extension _Writes on SimStore {
   void _noteMoved(String agent, AgentState s) {
     if (s.mover == null && s.moverAdditive == null) return;
     final id = _idOfName(agent);
-    if (id > 0) _movedAt[id] = _movedStamp;
+    if (id <= 0 || _movedAt[id] == _movedStamp) return;
+    _movedAt[id] = _movedStamp;
+    _movedNow.add(id);
   }
 
-  /// Writes [pose] of [id] into its joints, or its absolute joints with
-  /// [absolute]. Returns false when the pool has no room for it.
+  /// Writes [pose] of [id] into its joints. Returns false when the pool has
+  /// no room for it.
   bool _writePose(
     FrameWriter w,
     SimTables t,
     int id,
     Map<String, JointValue>? pose,
-    bool absolute,
   ) {
     final p = t.pose;
-    final pool = absolute ? 1 : 0;
     if (pose == null) {
-      absolute ? p.setAbsSkeleton(id, -1) : p.setSkeleton(id, -1);
-      absolute ? p.resizeAbsJoints(id, 0) : p.resizeJoints(id, 0);
+      p
+        ..setSkeleton(id, -1)
+        ..resizeJoints(id, 0);
       return true;
     }
     final sk = poseSkeleton(pose);
     final values = sk == null ? _otherValues(pose) : poseValues(pose)!;
     final n = values.length;
-    if (!w.fitsPool(pool, id, n)) {
-      absolute ? _growAbs = true : _growJoints = true;
+    if (!w.fitsPool(_jointsPool, id, n)) {
+      _growJoints = true;
       return false;
     }
-    final skeleton = sk == null ? -2 : _skeletonId(sk);
-    if (absolute) {
-      p
-        ..setAbsSkeleton(id, skeleton)
-        ..resizeAbsJoints(id, n);
-      for (var i = 0; i < n; i++) {
-        final q = values[i].rotation.storage;
-        final v = values[i].translation.storage;
-        p
-          ..setAbsJoints(id, i, 0, q[0])
-          ..setAbsJoints(id, i, 1, q[1])
-          ..setAbsJoints(id, i, 2, q[2])
-          ..setAbsJoints(id, i, 3, q[3])
-          ..setAbsJoints(id, i, 4, v[0])
-          ..setAbsJoints(id, i, 5, v[1])
-          ..setAbsJoints(id, i, 6, v[2]);
-      }
-    } else {
-      p
-        ..setSkeleton(id, skeleton)
-        ..resizeJoints(id, n);
-      for (var i = 0; i < n; i++) {
-        final q = values[i].rotation.storage;
-        final v = values[i].translation.storage;
-        p
-          ..setJoints(id, i, 0, q[0])
-          ..setJoints(id, i, 1, q[1])
-          ..setJoints(id, i, 2, q[2])
-          ..setJoints(id, i, 3, q[3])
-          ..setJoints(id, i, 4, v[0])
-          ..setJoints(id, i, 5, v[1])
-          ..setJoints(id, i, 6, v[2]);
-      }
+    p.setSkeleton(id, sk == null ? -2 : _skeletonId(sk));
+    final flat = _flatOf(n);
+    for (var i = 0, o = 0; i < n; i++, o += 7) {
+      final q = values[i].rotation.storage, v = values[i].translation.storage;
+      flat
+        ..[o] = q[0]
+        ..[o + 1] = q[1]
+        ..[o + 2] = q[2]
+        ..[o + 3] = q[3]
+        ..[o + 4] = v[0]
+        ..[o + 5] = v[1]
+        ..[o + 6] = v[2];
     }
+    p.writeJoints(id, flat);
     return true;
+  }
+
+  /// A kept list of the floats of [n] joints.
+  Float32List _flatOf(int n) {
+    if (n < _flatViews.length) {
+      if (_flatViews[n] case final v?) return v;
+    }
+    return _newFlat(n);
+  }
+
+  // alloc-cold: a pose of a length that no pose had before
+  Float32List _newFlat(int n) {
+    if (_flat.length < n * 7) {
+      _flat = Float32List(n * 7 * 2);
+      _flatViews.clear();
+    }
+    while (_flatViews.length <= n) {
+      _flatViews.add(null);
+    }
+    return _flatViews[n] = Float32List.sublistView(_flat, 0, n * 7);
   }
 
   // alloc-cold: a pose not over a skeleton, which Lua or a test makes
@@ -262,6 +405,14 @@ extension _Writes on SimStore {
       ..setFar(0, c.far);
   }
 }
+
+/// The count of attachments up a chain from which the world of an attached
+/// entity is made by AgentWorld.worldInto itself, which stops at 16.
+const _deepChain = 15;
+
+/// Whether two floats of float32 values have the same bits.
+bool _sameBits(double a, double b) =>
+    a == b && (a != 0 || a.isNegative == b.isNegative);
 
 /// The 32-bit word of eight hex digits of [s] from [at], 0 for a string
 /// too short.

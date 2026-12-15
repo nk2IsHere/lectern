@@ -98,12 +98,11 @@ class FrameExtractor {
       v == null ? null : _packer!.pack(v);
   late final _packOne_ = _packOne;
 
-  /// A changed pose from the world ([AgentWorld.takeDelta]'s onPose): into
-  /// the store, its slot holding the block for this frame, and into the
-  /// records; a pose not over a skeleton into this frame's other poses.
+  /// Writes a changed pose from the world's delta into the records and into
+  /// the pose store, whose slot holds the block for this frame. A pose not
+  /// over a skeleton goes into this frame's other poses.
   void _onPose(String key, Map<String, JointValue>? value, bool absolute) {
     final packer = _packer!, store = packer.store!, f = game.frame;
-    simStore?.notePose(key, absolute);
     final slot = absolute
         ? _worldAbsSlots[key] ??= store.slot('wa:$key')
         : _worldSlots[key] ??= store.slot('w:$key');
@@ -133,18 +132,23 @@ class FrameExtractor {
 
   late final _onPose_ = _onPose;
 
-  /// A changed pose from the world for the store alone. A pose that is not
-  /// over a skeleton also goes in the snapshot, as the store holds no joint
-  /// names for it. A replica over the store reads no absolute pose.
-  void _storePose(String key, Map<String, JointValue>? value, bool absolute) {
-    simStore!.notePose(key, absolute);
-    if (value == null || absolute || poseSkeleton(value) != null) return;
-    // alloc: a frame that sends a pose not over a skeleton
-    final other = _otherPoses ??= <String, Map<String, JointValue>?>{};
-    other[key] = _packer!.pack(value);
+  /// The world poses not over a skeleton that changed since the last
+  /// frame, packed for the snapshot, as the store holds no joint names for
+  /// them. Null when none.
+  Map<String, Map<String, JointValue>?>? _storeOtherPoses() {
+    final noted = simStore!.otherPoses;
+    if (noted.isEmpty) return null;
+    Map<String, Map<String, JointValue>?>? other;
+    final world = game.runtime.world;
+    for (var i = 0; i < noted.length; i++) {
+      final pose = world.pose(noted[i]);
+      if (pose == null || poseSkeleton(pose) != null) continue;
+      // alloc: a frame that sends a pose not over a skeleton
+      (other ??= {})[noted[i]] = _packer!.pack(pose);
+    }
+    noted.clear();
+    return other;
   }
-
-  late final _storePose_ = _storePose;
 
   // [extract]'s walk over the states: whether their order changed and whose
   // movers started or stopped.
@@ -528,16 +532,15 @@ class FrameExtractor {
     var world = rt.world.takeDelta(
       anchorsInto: records ? _visitAnchors_ : null,
       sendsAnchors: records,
-      onPose: !records
-          ? _storePose_
-          : store != null
-          ? _onPose_
-          : null,
+      sendsPoses: records,
+      onPose: records && store != null ? _onPose_ : null,
     );
+    // The records carry every pose, the ones not over a skeleton too.
+    if (records) simStore?.otherPoses.clear();
     List<(int, List<String>)> skeletons = const [];
     if (packer != null) {
       if (!records) {
-        if (_otherPoses case final other?) {
+        if (_storeOtherPoses() case final other?) {
           // alloc: a frame that sends a pose not over a skeleton
           world = WorldDelta(
             locations: world.locations,
@@ -566,10 +569,6 @@ class FrameExtractor {
         if (world.poses.isNotEmpty) world.poses.updateAll(_packOne_);
         if (world.absolutePoses.isNotEmpty) {
           world.absolutePoses.updateAll(_packOne_);
-        }
-        if (simStore != null) {
-          world.poses.forEach(_notePose_);
-          world.absolutePoses.forEach(_noteAbsolute_);
         }
       }
       skeletons = packer.takeNewSkeletons();
@@ -618,10 +617,6 @@ class FrameExtractor {
       store: sim?.takeTables(),
     );
   }
-
-  void _notePose(String key, Object? _) => simStore!.notePose(key, false);
-  void _noteAbsolute(String key, Object? _) => simStore!.notePose(key, true);
-  late final _notePose_ = _notePose, _noteAbsolute_ = _noteAbsolute;
 
   /// What the player draws, for the hosts it has ([req]): the cameras of
   /// the shown scene and of each other drawn scene (unhidden, with a host:

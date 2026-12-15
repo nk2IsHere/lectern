@@ -14,14 +14,17 @@ import 'store_tables.dart';
 part 'sim_store_writes.dart';
 
 /// The sim's frame store. It holds what the build isolate reads of each live
-/// agent, written after each frame's extraction and published to its
-/// readers. Each live agent name has one entity, and entity 0 is the
-/// session.
+/// agent. Each live agent name has one entity. Entity 0 is the session.
 ///
-/// A frame calls [notePose] for each pose that the world's delta sent, then
-/// [write], then sends [lastFrame] and [takeTables] with its snapshot.
-final class SimStore {
-  SimStore(this.game, {this.checked = false});
+/// The slot of a frame is begun when the slot before it is published. While
+/// the frame ticks, an agent's moves write its `Anchor` in place and the
+/// world's poses note their entities. [write] then writes the noted poses
+/// and the rest of the frame and publishes the slot. The frame sends
+/// [lastFrame] and [takeTables] with its snapshot.
+final class SimStore implements AnchorSink {
+  SimStore(this.game, {this.checked = false}) {
+    game.runtime.world.onPose = _poseSet;
+  }
 
   final GameSession game;
 
@@ -50,7 +53,7 @@ final class SimStore {
   /// Stores made so far.
   int stores = 0;
 
-  int _capacity = 0, _joints = 0, _absJoints = 0, _meshes = 0;
+  int _capacity = 0, _joints = 0, _meshes = 0;
 
   /// The least entities and pool records of a store made.
   int leastCapacity = 64, leastJoints = 1024, leastMeshes = 256;
@@ -62,11 +65,15 @@ final class SimStore {
   /// The sizes that the next store doubles, set by a write that found no
   /// room, and a store made again smaller after the live names fell to a
   /// quarter of its entities.
-  bool _growCapacity = false, _growJoints = false, _growAbs = false;
+  bool _growCapacity = false, _growJoints = false;
   bool _growMeshes = false, _shrink = false;
 
   /// Every entity is written whole in the next frame.
   bool _full = true;
+
+  /// True while the slot of the coming frame is begun. The writes in place
+  /// go into it. Without it they are dropped and the frame is written whole.
+  bool _open = false;
 
   /// The live agents' and the attachments' versions that the entities were
   /// last brought in step with.
@@ -93,10 +100,33 @@ final class SimStore {
   var _movedAt = Int32List(0);
   int _gen = 0, _movedStamp = 0;
 
-  /// The poses that the world's delta sent this frame, by lower-cased name,
-  /// with 1 for an absolute pose in [_posedAbsolute].
-  final _posed = KeptList<String>();
-  var _posedAbsolute = Uint8List(64);
+  /// The entities whose agent is new this frame, the attached entities, the
+  /// entities whose parent changed this frame and those that a chore moved
+  /// in this frame and in the frame before.
+  final _freshIds = KeptList<int>();
+  final _attached = KeptList<int>();
+  final _reparented = KeptList<int>();
+  var _movedNow = KeptList<int>(), _movedBefore = KeptList<int>();
+
+  /// The lower-cased names whose world pose not over a skeleton changed
+  /// since the snapshot before.
+  final _otherNoted = KeptList<String>();
+
+  /// The entities whose world pose took another object since the last
+  /// write, each once.
+  final _posedIds = KeptList<int>();
+  var _posed = Uint8List(0);
+
+  /// A pose's floats while they are written and a view of each length.
+  var _flat = Float32List(0);
+  final _flatViews = <Float32List?>[];
+
+  /// For each attached entity the count of attachments up its chain and
+  /// the joint of its parent that it hangs from, null for the parent's
+  /// root. For each entity the frame of the last change of its world.
+  var _depth = Int32List(0);
+  var _boneOf = <String?>[];
+  var _worldAt = Int32List(0);
 
   /// The string table with ids from 1, and the strings added since the last
   /// [takeTables].
@@ -104,8 +134,11 @@ final class SimStore {
   final _newStrings = <String>[];
   int _firstNew = 1;
 
-  /// A world matrix while it is made, and the anchor's parts it is made of.
+  /// A world matrix while it is made, the anchor's parts that it is made of
+  /// and a parent's world and joint.
   final _world = Matrix4.zero();
+  final _parentWorld = Matrix4.zero();
+  final _jointScratch = Matrix4.zero();
   final _turn = Quaternion.identity();
   final _at = Vector3.zero();
   static final _one = Vector3(1, 1, 1);
@@ -129,49 +162,80 @@ final class SimStore {
   final _skeletonIds = Map<SkeletonData, int>.identity();
   final _newSkeletons = <(int, List<String>)>[];
 
-  /// Notes that the world's delta sent the pose of [agent] (lower-cased),
-  /// its absolute pose with [absolute].
-  void notePose(String agent, bool absolute) {
-    final n = _posed.length;
-    if (n == _posedAbsolute.length) {
-      // alloc: more poses in a frame than in any frame before
-      _posedAbsolute = Uint8List(n * 2)..setRange(0, n, _posedAbsolute);
+  @override
+  void anchorMoved(int entity, Float64List transform) {
+    if (!_open) return;
+    final a = _t!.anchor;
+    for (var k = 0; k < 7; k++) {
+      a.setLocal(entity, k, transform[k]);
     }
-    _posedAbsolute[n] = absolute ? 1 : 0;
-    _posed.add(agent);
   }
 
-  /// Writes the frame into a new slot and publishes it. A frame that finds
-  /// every slot held writes nothing, and the next one writes every entity.
+  /// Notes the entity of a world pose that [AgentWorld.onPose] gives. Its
+  /// joints are written at [write], from the pose as the frame ends. The
+  /// render step's late mix of a held skeleton refills the lists of the
+  /// pose that the poses pass recorded, which stays the same object.
+  void _poseSet(String key, Map<String, JointValue>? pose) {
+    if (pose != null && poseSkeleton(pose) == null) _otherNoted.add(key);
+    final id = _idOfName(key);
+    if (id <= 0 || _posed[id] != 0) return;
+    _posed[id] = 1;
+    _posedIds.add(id);
+  }
+
+  /// The lower-cased names whose world pose not over a skeleton changed
+  /// since the last call. The caller reads them and clears the list.
+  KeptList<String> get otherPoses => _otherNoted;
+
+  /// Writes the rest of the frame into its slot, publishes it and begins the
+  /// slot of the next frame. A frame that finds every slot held writes
+  /// nothing. The next frame then writes every entity.
   void write() {
     for (var attempt = 0; ; attempt++) {
       if (_w == null || _growing) _make();
       final w = _w!, t = _t!;
-      if (!w.begin(++_frame)) {
-        skipped++;
-        lastFrame = 0;
+      if (!_open) {
+        if (!w.begin(++_frame)) {
+          skipped++;
+          lastFrame = 0;
+          _full = true;
+          _clearPosed();
+          return;
+        }
+        // The frame's writes in place found no slot.
+        _open = true;
         _full = true;
-        _posed.clear();
-        return;
       }
       if (w.highWater == 0) t.camera.add(w.spawn());
       final ok = _syncIfChanged(w, t) && _writeFrame(w, t);
       w.publish();
+      _open = false;
       if (ok) {
         written++;
         lastFrame = _frame;
         _full = false;
         _liveChanged = false;
-        _posed.clear();
-        _fresh.fillRange(0, _fresh.length, 0);
+        for (var i = 0; i < _freshIds.length; i++) {
+          _fresh[_freshIds[i]] = 0;
+        }
+        _freshIds.clear();
+        _clearPosed();
+        _open = w.begin(++_frame);
+        if (!_open) _full = true;
         return;
       }
       if (attempt == 40) _noRoom();
     }
   }
 
-  bool get _growing =>
-      _growCapacity || _growJoints || _growAbs || _growMeshes || _shrink;
+  bool get _growing => _growCapacity || _growJoints || _growMeshes || _shrink;
+
+  void _clearPosed() {
+    for (var i = 0; i < _posedIds.length; i++) {
+      _posed[_posedIds[i]] = 0;
+    }
+    _posedIds.clear();
+  }
 
   /// The table changes since the last call, or null when none.
   StoreTables? takeTables() {
@@ -213,6 +277,10 @@ final class SimStore {
     final w = _w;
     _w = null;
     _t = null;
+    _open = false;
+    for (var id = 0; id < _agentOf.length; id++) {
+      _agentOf[id]?.storeEntity = 0;
+    }
     if (w != null) unawaited(w.close().catchError((Object _) {}));
   }
 
@@ -251,15 +319,13 @@ final class SimStore {
   /// every one is written whole.
   void _make() {
     final world = game.runtime.world;
-    var names = 1, joints = 0, abs = 0;
+    var names = 1, joints = 0;
     for (final named in game.scenes.liveAgentsByName) {
       if (named.isEmpty) continue;
       names++;
-      final n = named.first.nameLower;
-      joints += world.pose(n)?.length ?? 0;
-      abs += world.pose(n, absolute: true)?.length ?? 0;
+      joints += world.pose(named.first.nameLower)?.length ?? 0;
     }
-    if (!sizeByNeed) names = joints = abs = 0;
+    if (!sizeByNeed) names = joints = 0;
     // A size whose need the walk above does not count keeps what it had.
     int room(int now, int need, int least, bool grow, {required bool keep}) {
       var n = (need + (need >> 1) + 255) & ~255;
@@ -278,18 +344,13 @@ final class SimStore {
       keep: keep,
     );
     _joints = room(_joints, joints, leastJoints, _growJoints, keep: keep);
-    _absJoints = room(_absJoints, abs, leastJoints, _growAbs, keep: keep);
     _meshes = room(_meshes, 0, leastMeshes, _growMeshes, keep: true);
-    _growCapacity = _growJoints = _growAbs = _growMeshes = _shrink = false;
+    _growCapacity = _growJoints = _growMeshes = _shrink = false;
     close();
     final w = _w = FrameWriter.create(
       simSchema,
       capacity: _capacity,
-      pools: {
-        'Pose.joints': _joints,
-        'Pose.absJoints': _absJoints,
-        'LookState.meshList': _meshes,
-      },
+      pools: {'Pose.joints': _joints, 'LookState.meshList': _meshes},
       slots: 6,
       checked: checked,
     );
@@ -304,6 +365,16 @@ final class SimStore {
     _seen = Int32List(c);
     _fresh = Uint8List(c);
     _movedAt = Int32List(c);
+    _posed = Uint8List(c);
+    _posedIds.clear();
+    _depth = Int32List(c);
+    _boneOf = List.filled(c, null, growable: false);
+    _worldAt = Int32List(c);
+    _freshIds.clear();
+    _attached.clear();
+    _reparented.clear();
+    _movedNow.clear();
+    _movedBefore.clear();
     _idOfKey = Int32List(game.slice.agentKeyCount)
       ..fillRange(0, game.slice.agentKeyCount, -1);
     _full = true;
@@ -381,9 +452,13 @@ final class SimStore {
       _seen[id] = gen;
       t.order.setRank(id, rank++);
       if (!identical(_agentOf[id], found)) {
+        _agentOf[id]?.storeEntity = 0;
         _agentOf[id] = found;
+        found
+          ..storeEntity = id
+          ..anchorSink = this;
         _setOf[id] = game.propsOf(found);
-        _fresh[id] = 1;
+        _markFresh(id);
       }
       t.visibility.setEntry(id, found.data.index);
     }
@@ -391,6 +466,7 @@ final class SimStore {
       if (!w.isAlive(id) || _seen[id] == gen) continue;
       w.despawn(id);
       _idOfKey[_keyOf[id]] = -1;
+      _agentOf[id]?.storeEntity = 0;
       _agentOf[id] = null;
       _nameOf[id] = null;
       _setOf[id] = null;
@@ -408,13 +484,18 @@ final class SimStore {
     t.anchor.add(id);
     t.pose
       ..add(id)
-      ..setSkeleton(id, -1)
-      ..setAbsSkeleton(id, -1);
+      ..setSkeleton(id, -1);
     t.visibility.add(id);
     t.lookState.add(id);
     t.order.add(id);
-    _fresh[id] = 1;
+    _markFresh(id);
     return id;
+  }
+
+  void _markFresh(int id) {
+    if (_fresh[id] != 0) return;
+    _fresh[id] = 1;
+    _freshIds.add(id);
   }
 }
 

@@ -99,10 +99,7 @@ final class _Compare {
           _visibility(id, name) ??
           (fromStore ? null : _anchor(id, world.anchor(name))) ??
           _placement(id, name, world, moved.contains(name)) ??
-          (fromStore ? null : _pose(id, world.pose(name), false)) ??
-          (fromStore
-              ? null
-              : _pose(id, world.pose(name, absolute: true), true)) ??
+          (fromStore ? null : _pose(id, world.pose(name))) ??
           _look(id, view.runtime.madeAgentSet(name));
       if (d != null) return d;
     }
@@ -164,13 +161,12 @@ final class _Compare {
 
   static final _scratch = Matrix4.zero();
 
-  String? _pose(int id, Map<String, JointValue>? pose, bool absolute) {
+  String? _pose(int id, Map<String, JointValue>? pose) {
     final p = t.pose;
-    final c = absolute ? 'Pose.absJoints' : 'Pose.joints';
-    final skeleton = absolute ? p.absSkeleton(id) : p.skeleton(id);
-    final n = absolute ? p.absJointsLength(id) : p.jointsLength(id);
-    double at(int i, int k) =>
-        absolute ? p.absJoints(id, i, k) : p.joints(id, i, k);
+    const c = 'Pose.joints';
+    final skeleton = p.skeleton(id);
+    final n = p.jointsLength(id);
+    double at(int i, int k) => p.joints(id, i, k);
     if (pose == null) {
       if (skeleton != -1 || n != 0) return _diff(c, '$skeleton/$n', 'none');
       return null;

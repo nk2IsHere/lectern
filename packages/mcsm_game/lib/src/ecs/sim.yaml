@@ -17,14 +17,12 @@ components:
   # them.
   Anchor:
     local: f32[7]
-  # A packed pose, its skeleton and per joint rotation x, y, z, w and
+  # A world pose, its skeleton and per joint rotation x, y, z, w and
   # translation x, y, z. The skeleton is -1 without a pose and -2 for a pose
   # not over a skeleton, whose joints are in the order of its map.
   Pose:
     skeleton: i32
     joints: pool f32[7]
-    absSkeleton: i32
-    absJoints: pool f32[7]
   # The entry that the name finds and its Runtime: Visible.
   Visibility:
     entry: i32

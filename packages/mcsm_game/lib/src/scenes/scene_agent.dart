@@ -1,5 +1,12 @@
 part of 'scenes.dart';
 
+/// The writer of the anchors of the sim's frame store. A [GameAgent] with
+/// an entity gives it each new local transform, position x, y, z, then
+/// rotation x, y, z, w.
+abstract interface class AnchorSink {
+  void anchorMoved(int entity, Float64List transform);
+}
+
 /// A live agent: created by its scene's activation, destroyed by its close.
 class GameAgent {
   GameAgent(this.data, this.scene)
@@ -129,6 +136,7 @@ class GameAgent {
     t[2] = v[2];
     _pos = null;
     _anchor = null;
+    _moved();
   }
 
   set rotation(List<double> v) {
@@ -139,6 +147,18 @@ class GameAgent {
     t[6] = v[3];
     _rot = null;
     _anchor = null;
+    _moved();
+  }
+
+  /// The entity of the sim's frame store while the agent's name finds this
+  /// agent, 0 for none. The store that takes its moves.
+  int storeEntity = 0;
+  AnchorSink? anchorSink;
+
+  /// Gives the new local transform to the store. Every write of [_tr] ends
+  /// with it.
+  void _moved() {
+    if (storeEntity != 0) anchorSink!.anchorMoved(storeEntity, _tr);
   }
 
   /// Sets both from numbers ([localPos] and [localQuat] are made when
@@ -163,6 +183,7 @@ class GameAgent {
     _pos = null;
     _rot = null;
     _anchor = null;
+    _moved();
   }
 
   /// [setLocal], which keeps [localPos], [localQuat] and [anchorValue]
@@ -240,6 +261,7 @@ class GameAgent {
       ..[2] = v.z;
     _pos = v;
     _anchor = null;
+    _moved();
   }
 
   set localQuat(Quat q) {
@@ -250,6 +272,7 @@ class GameAgent {
       ..[6] = q.w;
     _rot = q;
     _anchor = null;
+    _moved();
   }
 
   /// The world transform: `P.pos + rotate(P.quat, local)`, `P.quat ⊗ local`.
@@ -436,6 +459,7 @@ class GameAgent {
     _pos = null;
     _rot = null;
     _anchor = null;
+    _moved();
   }
 
   // [n] numbers of [v] into [_tr] at [at]; without a list, zeros and [last]
