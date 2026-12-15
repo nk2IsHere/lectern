@@ -129,6 +129,7 @@ final class SimStore {
   void notePose(String agent, bool absolute) {
     final n = _posed.length;
     if (n == _posedAbsolute.length) {
+      // alloc: more poses in a frame than in any frame before
       _posedAbsolute = Uint8List(n * 2)..setRange(0, n, _posedAbsolute);
     }
     _posedAbsolute[n] = absolute ? 1 : 0;

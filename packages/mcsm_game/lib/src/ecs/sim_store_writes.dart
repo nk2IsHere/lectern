@@ -181,7 +181,7 @@ extension _Writes on SimStore {
     return true;
   }
 
-  // alloc: a pose not over a skeleton, which Lua or a test makes
+  // alloc-cold: a pose not over a skeleton, which Lua or a test makes
   List<JointValue> _otherValues(Map<String, JointValue> pose) =>
       pose.values.toList(growable: false);
 
