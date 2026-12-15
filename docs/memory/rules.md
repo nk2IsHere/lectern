@@ -65,6 +65,13 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Use the oracle only when the question is what the shipped game does and our data and code cannot settle it; an obvious our-side bug needs no exe comparison.
 - Faithful findings from a report get a quirk entry in `docs/quirks/` with their evidence and a patch idea; the port stays faithful by default.
 - Cut jumps (camera or animation snaps at cuts) get a quick data or exe check; deep investigations only when the check points at us.
+- Verification has a budget. While working, run only the narrow check that covers the change or the failure: one
+  test, one window, one capture, one digest time. Run the full verification the brief gives (captures, digests,
+  fingerprints, suites, measurement rounds) once, after the last code change. A failed full pass is debugged with the
+  narrow check and runs once more at most. If the second full pass still fails, hand back with what fails and its
+  first difference; do not loop. A suspected flake gets one repeat of the failing item alone.
+- Measurement follows the same budget: two or three back-to-back pairs, stopped as soon as the direction is clear, and
+  no new rounds after a fix unless the fix is what is measured.
 - Don't regress what works: the D1 reference and route fingerprints stay identical unless a change means to move them, and the report says why.
 - Landings run the land gate (`land-gate.sh`); the regression corpus gate set (`land-gate-corpus.sh`, about an hour) runs at the end of a major behaviour-changing effort (sim, chore engine, runtime, Lua bindings, slicer output), which lists every intended divergence in its expected note.
 - A range that `dart tools/lint/lint.dart same_code` proves comment- or layout-only needs no corpus run.
