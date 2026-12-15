@@ -1,6 +1,69 @@
 // The parse of a chore's typed JSON mirror into its model.
 part of 'model.dart';
 
+/// [ChoreData.fromJson] of the file in [scan], whose resources and agents
+/// are decoded one at a time: the parse holds one resource's JSON, not the
+/// file's.
+// alloc-cold: a chore's load.
+ChoreData _choreOfScan(JsonScan scan) {
+  final top = scan.skipWs(0);
+  var root = top;
+  scan.members(top, (key, s, e) {
+    if (key == 'root') root = scan.isNull(s) ? top : s;
+  });
+  Object? type, name, flags, length;
+  var extra = -1;
+  scan.members(root, (key, s, e) {
+    switch (key) {
+      case r'$type':
+        type = scan.decode(s, e);
+      case 'mName':
+        name = scan.decode(s, e);
+      case 'mFlags':
+        flags = scan.decode(s, e);
+      case 'mLength':
+        length = scan.decode(s, e);
+      case r'$extra':
+        extra = scan.isNull(s) ? -1 : s;
+    }
+  });
+  if (type != 'Chore') throw const FormatException('not a Chore');
+  var resources = -1, agents = -1;
+  if (extra >= 0) {
+    scan.members(extra, (key, s, e) {
+      if (key == 'resources') resources = scan.isNull(s) ? -1 : s;
+      if (key == 'agents') agents = scan.isNull(s) ? -1 : s;
+    });
+  }
+  final rs = <ResourceData>[];
+  if (resources >= 0) {
+    scan.elements(resources, (s, e) {
+      rs.add(_resource(scan.decode(s, e)! as Map<String, Object?>));
+    });
+  }
+  final ags = <AgentData>[];
+  if (agents >= 0) {
+    scan.elements(agents, (s, e) {
+      ags.add(_agent(scan.decode(s, e)! as Map<String, Object?>));
+    });
+  }
+  return ChoreData._(
+    name! as String,
+    flags! as int,
+    (length! as num).toDouble(),
+    rs,
+    ags,
+  );
+}
+
+AgentData _agent(Map<String, Object?> a) => AgentData(
+  a['mAgentName'] as String,
+  (a['mResources'] as List).cast<int>(),
+  Attachment.fromJson(a['mAttachment']),
+  flags: a['mFlags'] as int? ?? 0,
+  enabledRule: nonEmptyRule(a['mAgentEnabledRule']),
+);
+
 /// [rule] (a `Rule`'s typed mirror) unless it is empty as the exe tests it:
 /// its conditions and actions both deep-empty (no items in the group or
 /// any nested group). Null for an empty rule or a non-Rule value.

@@ -761,9 +761,7 @@ class ChoreData {
       throw FormatException('$f: missing chore JSON');
     }
     try {
-      return ChoreData.fromJson(
-        jsonFromBytes(bytes.bytes) as Map<String, Object?>,
-      );
+      return _choreOfScan(JsonScan(bytes.bytes));
     } on FormatException catch (e) {
       throw FormatException('$f: ${e.message}');
     } on Object catch (e) {
@@ -792,13 +790,7 @@ class ChoreData {
         for (final a
             in (extra['agents'] as List? ?? const [])
                 .cast<Map<String, Object?>>())
-          AgentData(
-            a['mAgentName'] as String,
-            (a['mResources'] as List).cast<int>(),
-            Attachment.fromJson(a['mAttachment']),
-            flags: a['mFlags'] as int? ?? 0,
-            enabledRule: nonEmptyRule(a['mAgentEnabledRule']),
-          ),
+          _agent(a),
       ],
     );
   }
