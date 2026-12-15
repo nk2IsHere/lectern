@@ -1470,6 +1470,26 @@ The branch's captures on the RTX are byte-identical with main's: D1's 24 times o
 D1 and the captures of the courtyard and the escape were byte-identical with the equal main pass and the cleared
 targets.
 
+The occlusion pass's cells (look.md "Passes") on the same setup, loads 2.1 to 5.6, two rounds against the gathers'
+build in alternating order (`$MCSM_DATA/evidence/occtiles/`), the frame's GPU time and the group of the occlusion pass
+with its filters in ms, p50 / p90 / p99:
+
+| Window | the gathers | the cells |
+|---|---|---|
+| Escape, frame | 6.72 / 10.92 / 15.39, 6.63 / 10.46 / 14.91 | 5.07 / 9.37 / 13.77, 5.10 / 9.19 / 12.73 |
+| Escape, occlusion and filters | 2.29 / 4.06 / 10.51, 2.27 / 5.17 / 10.07 | 1.17 / 1.51 / 7.85, 1.19 / 1.53 / 6.37 |
+| Courtyard, frame | 4.97 / 5.95 / 7.99, 4.90 / 6.08 / 8.25 | 4.36 / 5.53 / 5.63, 4.33 / 5.53 / 14.92 |
+| Courtyard, occlusion and filters | 1.79 / 2.37 / 2.89, 1.51 / 2.15 / 3.68 | 1.17 / 1.87 / 2.28, 1.16 / 1.48 / 3.93 |
+
+Two builds of the gathers split the escape's caster loop in one run each. Without the loop the group took 0.99 / 1.41 /
+5.20, and with the loop's reach tests but no map's taps 2.11 / 3.68 / 11.32. The walk over all maps was most of the loop
+at the median, the taps of the maps that a pixel lies in the rest at p90. With the cells the group is 0.2 ms over the
+pass without its loop. The courtyard's frames stayed under 7.5 ms at p99 with the cells in three runs of four, an
+earlier round included. The fourth has 17 frames of 12 to 16 ms in 0.3 s at 5.7 s, every part slower at once. The
+escape's frames over 9 ms are single parts of 7 to 13 ms, mostly SMAA's edges, the depth of field's prepare,
+FX_PostColor and the glow's composite, passes of 0.2 to 0.4 ms in the other frames. D1's 24 captures and those of the
+courtyard and the escape are byte-identical with the gathers' build.
+
 ### The sim's chore engine
 
 The headless sim before and after the chore engine's kept lookups, sampler pools and layer clears (`route_bench`
@@ -2203,6 +2223,16 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   `LookState` holds the frame source's agent keys, not the keys that each look and the builder record. Not checked:
   S1 episodes other than Ep102's courtyard, a scene switch in a checked real-time run, Windows and the M2 Pro, and
   the corpus.
+  (9.2 to 9.4) and p99 (12.7 to 13.8) with the occlusion pass's cells. On the M2 Pro at 3024 × 1890 they took 17.2 ms
+  at p50 before the cells. Left in order: the escape's slow frames, single post parts of 7 to 13 ms whose work is 0.2
+  to 0.4 ms, which need a GPU time per pass from the engine (timestamp queries), as `MCSM_GPU_PARTS` cannot rank
+  passes on Metal; the occlusion filters (0.9 ms on the M2 Pro, 0.5 on the RTX). One pass for the resolve, the glow's
+  composite, the depth of field's composite and FX_PostColor cannot keep the frames byte-identical as it stands: the
+  depth of field's prepare reads the glow's composite, and the 8-bit targets between the passes round each step. Two
+  merges remain open, the resolve into the glow's composite and the depth of field's composite with FX_PostColor,
+  each of about 0.13 ms on the RTX, with the targets' 8-bit rounding done in the shader. Not checked: the cells on
+  Metal and the M2 Pro (the build translates the shader to Metal), D1 against its reference, S2's windows, the Vulkan
+  validation layer, Windows and the corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.

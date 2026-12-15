@@ -19,7 +19,8 @@ S2's look is in [s2](s2.md).
     groups, LightEnv probes (`ProbeSet`), specular;
   - `materials/`: material classification, `AgentLook` and its per-texture keys, `packLighting`/`materialParams`,
     surface maps, outline maths;
-  - `shadows/`: shadow fits, cascades, screen tiles, projectors, gobos, the occlusion filter;
+  - `shadows/`: shadow fits, cascades, screen tiles, the occlusion pass's cells, projectors, gobos, the occlusion
+    filter;
   - `post/`: glow, FX_PostColor and its keys, depth of field, anti-aliasing, the extended range;
   - `text/`: Text2 layout (`layoutText`) and its keys;
   - `render/builder/effect_programs.dart` and `render/tables/effect_table.g.dart`: the app's effects with their
@@ -223,11 +224,19 @@ S2's look is in [s2](s2.md).
   caster loop runs once a pixel. With the depth in draw order it ran for every surface over a pixel: on the RTX at
   3840 x 2160 the pass took 8.2 ms p50 and 12.0 p90 in the Redstonia escape, 3.4 and 7.8 split. Its second output is
   the depth of field's linear depth, and the glow mask draws only the glowing sets over its depth.
-- The caster loop of a pixel leaves a map whose taps all leave its tile before it reads the map's light, reach and
-  tiles, as such a map adds 0 to the occlusion. The occlusion buffer's write at a receiver then comes from a loop over
-  the lights that it receives, with each light's number of maps in the light's row of `TtShadowInfo`. The smooth
-  filter reads the 3 × 3 texels of a map that lie inside its tile as four gathers of 2 × 2 texels. On the M2 Pro at
-  3024 × 1890 the escape's occlusion pass went from 9.1 to 5.3 ms p50 with the early exit.
+- A pixel of the occlusion pass walks only the maps that its cell lists (`shadows/occlusion_cells.dart`). Each shadow
+  light has a grid of 32 × 32 cells in its light's plane. A map is orthographic along its light, and the points whose
+  taps reach into its tile form a rectangle in that plane. A cell lists each map whose rectangle it meets inside the
+  ball around the eye that holds every visible point, with margins far over the float32 rounding of the shader's dot
+  products. The maps that a cell leaves out add 0 to the occlusion, which keeps the buffer the same to the bit. The
+  cells reach the pass in a texture of one row per light (`occlusion_cells <view>`, filled from a role through a ring of
+  three blocks), and texels 2 and 3 of the light's row of `TtShadowInfo` hold the rows that take a point to its cell.
+  The occlusion buffer's write at a receiver comes from a loop over the lights that it receives, with each light's
+  number of maps in its row. A map whose taps all leave its tile is left before its tile reads. The smooth filter
+  reads the 3 × 3 texels of a map that lie inside its tile as four gathers of 2 × 2 texels. On the M2 Pro at 3024 ×
+  1890 the escape's occlusion pass went from 9.1 to 5.3 ms p50 with the early exit. On the RTX 4060 Ti at 3840 × 2160
+  the cells took the escape's occlusion pass with its filters from 2.3 to 1.2 ms p50, 0.2 ms over the pass without
+  its caster loop (perf.md "S1's GPU passes").
 - The main pass draws over the occlusion pass's depth (`look_prepass_main.dart`). Its opaque sets draw a twin that
   tests equal and writes no depth, which shades one surface a pixel. The outline hulls, the blended sets and the
   particles keep their own states over that depth. The glow mask draws before the main pass, as the main pass then
