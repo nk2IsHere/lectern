@@ -124,9 +124,8 @@ final class SimStore {
   final _names = <String>[];
   final _keys = <int>[];
 
-  /// The id of each skeleton that a pose of the store met, for the session,
-  /// and the joint names of the skeletons that the readers of the store do
-  /// not have yet.
+  /// The id of each skeleton that a pose of the store met in the session
+  /// and the joint names that the store's readers do not have yet.
   final _skeletonIds = Map<SkeletonData, int>.identity();
   final _newSkeletons = <(int, List<String>)>[];
 

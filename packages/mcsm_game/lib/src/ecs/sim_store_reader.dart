@@ -24,8 +24,8 @@ final class SimStoreReader {
   final names = <String?>[];
   final _idOf = <String, int>{};
 
-  /// The entity of each agent key, -1 for none, and the agent key of each
-  /// entity.
+  /// The entity of each agent key and the agent key of each entity, -1 for
+  /// none.
   var _idOfKey = Int32List(0);
   final _keyOf = <int>[];
 

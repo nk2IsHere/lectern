@@ -74,10 +74,9 @@ class FrameExtractor {
   /// `MCSM_ECS=off` or without packed poses.
   SimStore? simStore;
 
-  /// True when the snapshots carry what the store holds besides it: the
-  /// anchor and pose records, the chore states and the camera. A replica
-  /// without the store reads them. By default only an extractor without a
-  /// store sends them.
+  /// True when the snapshots carry the anchor and pose records, the chore
+  /// states and the camera beside the store. A replica without the store
+  /// reads them. By default only an extractor without a store sends them.
   late final bool records;
 
   /// Ends the frame store.
