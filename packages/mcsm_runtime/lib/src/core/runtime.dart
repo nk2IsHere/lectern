@@ -209,6 +209,13 @@ class Runtime {
   final _xByExact = <String, PropSet>{};
   int _xEpoch = -1;
 
+  /// [agentSet] of [agent] when a read or a view has made it, else null.
+  /// Makes no set and no view.
+  PropSet? madeAgentSet(String agent) {
+    final a = slice.agent(agent);
+    return a != null ? _xOf[a] : _xByName[lowerName(agent)];
+  }
+
   PropSet _agentSet(String agent, SliceAgent? entry) {
     final a = entry ?? slice.agent(agent);
     // Sets are never dropped, so an agent's is found once (perf, episode:
