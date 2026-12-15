@@ -213,6 +213,11 @@ final class _Keyed {
   bool visible = true, facing = false;
   String? share;
 
+  /// The store's attaches, the entity and the store frame of the last read
+  /// from the sim store ([RuntimeFrameSource._storeKeys]), -1 for a read of
+  /// the replica's keys.
+  int storeOf = -1, storeEntity = -1, storeAt = 0;
+
   /// The agent that [share] named for [shareFor] and its skeleton, found
   /// under the slice's agent epoch and snapshot reads [shareEpoch] and
   /// [shareReads].

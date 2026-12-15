@@ -413,6 +413,10 @@ class RuntimeFrameSource
     return runtime.world.worldInto(l.name, _worldScratch).storage;
   }
 
+  /// The mesh stems of the store's mesh values.
+  // alloc: once per frame source
+  final _stemCache = _StemCache();
+
   /// The sim store that the replica's world reads, or null.
   late final SimStoreReader? _store = switch (runtime.world.nodes) {
     final StoreNodes n => n.store,
@@ -806,7 +810,9 @@ class RuntimeFrameSource
     // time its keys moved).
     final memo = l._keyed ??= _keyed[a.name] ??= _Keyed();
     final marks = runtime.props.keyMarks;
-    if (memo.read &&
+    if (_store != null && _storeKeys(l, a, memo)) {
+      // The keys are the store's, read in _storeKeys.
+    } else if (memo.read &&
         memo.version != version &&
         identical(memo.set, view.set) &&
         identical(memo.marks, marks) &&
@@ -815,7 +821,7 @@ class RuntimeFrameSource
         ..version = version
         ..tick = marks.tick;
     }
-    if (!memo.read || memo.version != version) {
+    if (memo.storeOf < 0 && (!memo.read || memo.version != version)) {
       // The mesh keys' values as the same objects: the last list again
       // without reading them into a new one (perf: a chore keying any
       // value moves the version every frame).
