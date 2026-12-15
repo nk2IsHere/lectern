@@ -15,12 +15,15 @@ import 'store_tables.dart';
 /// entity's `Anchor` in the bound slot, and its pose is a [StorePose] over
 /// its entity's joints.
 final class StoreWorld {
-  StoreWorld(this.store);
+  StoreWorld(this.store, this.slice);
 
   final SimStoreReader store;
 
+  /// The replica's slice, whose agent keys find the entities.
+  final SliceIndex slice;
+
   /// The replica world's nodes.
-  late final nodes = StoreNodes(store);
+  late final nodes = StoreNodes(store, slice);
 
   /// The poses that are not over a skeleton by lower-cased name, as the
   /// snapshots send them.
@@ -65,7 +68,7 @@ final class StoreWorld {
   /// made it into its entity's `Placement` of the bound slot. Returns false
   /// when the name has no live entity there.
   bool worldInto(String agent, Matrix4 out) {
-    final id = store.liveIdOf(agent);
+    final id = store.liveIdOfKey(slice.agentKey(agent));
     if (id < 0) return false;
     final p = store.tables!.placement, m = out.storage;
     for (var k = 0; k < 16; k++) {
@@ -117,12 +120,8 @@ final class StoreWorld {
   }
 
   void _markLog(Uint32List log, int n, SnapshotChanges changes) {
-    final names = store.names;
     for (var i = 0; i < n; i++) {
-      final id = log[i];
-      if (id < names.length) {
-        if (names[id] case final name?) changes.add(name);
-      }
+      changes.addEntity(log[i]);
     }
   }
 
@@ -130,7 +129,7 @@ final class StoreWorld {
   /// skeleton or the snapshot's map of a pose that is not over one, and null
   /// without a pose.
   Map<String, JointValue>? poseOf(String agent) {
-    final id = store.liveIdOf(agent);
+    final id = store.liveIdOfKey(slice.agentKey(agent));
     if (id < 0) return null;
     final t = store.tables!.pose;
     final skeleton = t.skeleton(id);
@@ -176,14 +175,17 @@ final class StoreWorld {
 /// name is its entity's `Anchor` in the bound slot, read in place or into a
 /// value kept per entity. A replica sets no anchors.
 final class StoreNodes implements AgentNodesInPlace {
-  StoreNodes(this.store);
+  StoreNodes(this.store, this.slice);
 
   final SimStoreReader store;
+
+  /// The replica's slice, whose agent keys find the entities.
+  final SliceIndex slice;
   final _values = <JointValue?>[];
 
   @override
   JointValue? anchor(String agent) {
-    final id = store.liveIdOf(agent);
+    final id = store.liveIdOfKey(slice.agentKey(agent));
     if (id < 0) return null;
     while (_values.length <= id) {
       // alloc: a higher entity than any before
@@ -197,7 +199,7 @@ final class StoreNodes implements AgentNodesInPlace {
 
   @override
   bool anchorInto(String agent, Quaternion q, Vector3 t) {
-    final id = store.liveIdOf(agent);
+    final id = store.liveIdOfKey(slice.agentKey(agent));
     if (id < 0) return false;
     _read(id, q, t);
     return true;

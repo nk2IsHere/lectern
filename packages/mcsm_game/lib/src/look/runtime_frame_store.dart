@@ -8,7 +8,7 @@ extension _StoreReads on RuntimeFrameSource {
   int _entityOf(_LiveAgent l, SimStoreReader s) {
     if (l._entityAt != s.serial) {
       l
-        .._entity = s.idOf(lowerName(l.name))
+        .._entity = s.idOfKey(l._entry.key)
         .._entityAt = s.serial;
     }
     final id = l._entity, r = s.reader;

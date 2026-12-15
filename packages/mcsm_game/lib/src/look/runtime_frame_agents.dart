@@ -31,6 +31,10 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
   int _markAt = -1;
   _LiveAgent? _nextSameName, _nextChild, _nextSharer;
 
+  /// The first agent attached to an agent of its name and the first posed by
+  /// one, as the last walk of every agent indexed them.
+  _LiveAgent? _children, _sharers;
+
   @override
   int get madeAt => _changedAt;
 

@@ -122,6 +122,7 @@ final class SimStore {
   final _despawned = <int>[];
   final _spawned = <int>[];
   final _names = <String>[];
+  final _keys = <int>[];
 
   /// The id of each skeleton that a pose of the store met, for the session,
   /// and the joint names of the skeletons that the readers of the store do
@@ -192,6 +193,7 @@ final class SimStore {
       despawned: List.of(_despawned),
       spawned: List.of(_spawned),
       names: List.of(_names),
+      keys: List.of(_keys),
       firstString: _firstNew,
       strings: List.of(_newStrings),
       skeletons: List.of(_newSkeletons),
@@ -200,6 +202,7 @@ final class SimStore {
     _despawned.clear();
     _spawned.clear();
     _names.clear();
+    _keys.clear();
     _newSkeletons.clear();
     _firstNew += _newStrings.length;
     _newStrings.clear();
@@ -310,6 +313,7 @@ final class SimStore {
     _despawned.clear();
     _spawned.clear();
     _names.clear();
+    _keys.clear();
     // The readers of a new store get every skeleton's joint names again.
     _newSkeletons
       ..clear()
@@ -373,6 +377,7 @@ final class SimStore {
         _nameOf[id] = first.nameLower;
         _spawned.add(id);
         _names.add(first.nameLower);
+        _keys.add(key);
       }
       _seen[id] = gen;
       t.order.setRank(id, rank++);

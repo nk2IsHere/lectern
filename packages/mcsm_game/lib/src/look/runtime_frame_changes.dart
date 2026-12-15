@@ -9,6 +9,9 @@ final class _ChangeWalk {
   /// values that every agent's frame values read, as that walk read them.
   List<SceneAgent>? list;
   int serial = -1, epoch = -1, reads = -1, locations = -1, skinGen = -1;
+
+  /// The sim store reader's serial at that walk, -1 without a store.
+  int storeSerial = -1;
   bool cacheable = false;
   Object? hidden, marks;
 
@@ -24,6 +27,11 @@ final class _ChangeWalk {
   final children = KeptMap<String, _LiveAgent>();
   // alloc: once per frame source
   final sharers = KeptMap<String, _LiveAgent>();
+
+  /// The first agent of each entity of the sim's store, null for an entity
+  /// without an agent in the list.
+  // alloc: once per frame source
+  final byEntity = KeptList<_LiveAgent?>();
 
   /// The agents whose values change without a snapshot, the text agents and
   /// those that face the camera.
@@ -67,7 +75,8 @@ extension _ChangeWalks on RuntimeFrameSource {
         w.reads != slice.snapReads ||
         w.cacheable != slice.namesCacheable ||
         w.locations != runtime.world.locationVersion ||
-        w.skinGen != _skinGen) {
+        w.skinGen != _skinGen ||
+        w.storeSerial != (_store?.serial ?? -1)) {
       return false;
     }
     final made = w.made[_stamp & (_ChangeWalk.ring - 1)]..clear();
@@ -75,6 +84,10 @@ extension _ChangeWalks on RuntimeFrameSource {
       final names = c.namesOf(s);
       for (var i = 0; i < names.length; i++) {
         _markName(names[i], made);
+      }
+      final ids = c.entitiesOf(s);
+      for (var i = 0; i < ids.length; i++) {
+        _markEntity(ids[i], made);
       }
     }
     for (var i = 0; i < w.always.length; i++) {
@@ -112,11 +125,35 @@ extension _ChangeWalks on RuntimeFrameSource {
     }
   }
 
+  /// Marks the agents of entity [id] of the sim's store and the agents that
+  /// hang from them or that they pose. An entity without an agent in the
+  /// list marks by its name.
+  void _markEntity(int id, List<_LiveAgent> made) {
+    final byEntity = _walk.byEntity;
+    if (id < byEntity.length) {
+      if (byEntity[id] case final first?) {
+        for (_LiveAgent? l = first; l != null; l = l._nextSameName) {
+          _mark(l, made);
+        }
+        return;
+      }
+    }
+    final names = _store!.names;
+    if (id < names.length) {
+      if (names[id] case final name?) _markName(name, made);
+    }
+  }
+
   void _mark(_LiveAgent l, List<_LiveAgent> made) {
     if (l._markAt == _stamp) return;
     l._markAt = _stamp;
     made.add(l);
-    _markDependents(lowerName(l.name), made);
+    for (var c = l._children; c != null; c = c._nextChild) {
+      _mark(c, made);
+    }
+    for (var c = l._sharers; c != null; c = c._nextSharer) {
+      _mark(c, made);
+    }
   }
 
   void _markDependents(String name, List<_LiveAgent> made) {
@@ -164,7 +201,26 @@ extension _ChangeWalks on RuntimeFrameSource {
       }
       if (l.facing || l._isText == true) w.always.add(l);
     }
+    // Each agent's dependents and each entity's first agent, now that the
+    // indexes are whole.
+    final store = _store, byEntity = w.byEntity;
+    byEntity.fillRange(0, byEntity.length, null);
+    for (var i = 0; i < list.length; i++) {
+      final l = list[i] as _LiveAgent;
+      final lower = lowerName(l.name);
+      l
+        .._children = w.children[lower]
+        .._sharers = w.sharers[lower];
+      if (store == null) continue;
+      final id = _entityOf(l, store);
+      if (id < 0) continue;
+      while (byEntity.length <= id) {
+        byEntity.add(null);
+      }
+      byEntity[id] = w.byName[lower];
+    }
     w
+      ..storeSerial = store?.serial ?? -1
       ..list = list
       ..serial = c.serial
       ..hidden = hostHidden

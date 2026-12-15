@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:typed_data';
 
 import 'package:mcsm_runtime/mcsm_runtime.dart' show lowerName;
 import 'package:prismarine_ecs/prismarine_ecs.dart';
@@ -22,6 +23,11 @@ final class SimStoreReader {
   /// The lower-cased agent name of each entity, null for a free id.
   final names = <String?>[];
   final _idOf = <String, int>{};
+
+  /// The entity of each agent key, -1 for none, and the agent key of each
+  /// entity.
+  var _idOfKey = Int32List(0);
+  final _keyOf = <int>[];
 
   /// The string table by id, '' at 0.
   final strings = <String>[''];
@@ -62,6 +68,19 @@ final class SimStoreReader {
     return id >= 0 && r.isAlive(id) ? id : -1;
   }
 
+  /// The entity of the agent key [key], or -1.
+  int idOfKey(int key) =>
+      key >= 0 && key < _idOfKey.length ? _idOfKey[key] : -1;
+
+  /// The entity of the agent key [key] that is live in the bound slot, or
+  /// -1.
+  int liveIdOfKey(int key) {
+    final r = _reader;
+    if (r == null || r.slot < 0) return -1;
+    final id = idOfKey(key);
+    return id >= 0 && r.isAlive(id) ? id : -1;
+  }
+
   /// Applies a frame's table changes once. A new store comes first, then
   /// the entities despawned and spawned, then the strings added.
   void apply(StoreTables? t) {
@@ -70,16 +89,24 @@ final class SimStoreReader {
     if (t.descriptor case final d?) _attach(d);
     if (t.despawned.isNotEmpty || t.spawned.isNotEmpty) serial++;
     for (final id in t.despawned) {
-      if (id < names.length) _idOf.remove(names[id]);
-      if (id < names.length) names[id] = null;
+      if (id >= names.length) continue;
+      _idOf.remove(names[id]);
+      names[id] = null;
+      final key = _keyOf[id];
+      if (key >= 0 && key < _idOfKey.length) _idOfKey[key] = -1;
+      _keyOf[id] = -1;
     }
     for (var i = 0; i < t.spawned.length; i++) {
-      final id = t.spawned[i], name = t.names[i];
+      final id = t.spawned[i], name = t.names[i], key = t.keys[i];
       while (names.length <= id) {
         names.add(null);
+        _keyOf.add(-1);
       }
       names[id] = name;
       _idOf[name] = id;
+      _keyOf[id] = key;
+      if (key >= _idOfKey.length) _growKeys(key);
+      _idOfKey[key] = id;
     }
     if (t.strings.isNotEmpty) {
       if (t.firstString != strings.length) {
@@ -94,6 +121,14 @@ final class SimStoreReader {
   }
 
   StoreTables? _applied;
+
+  // alloc-cold: a higher agent key than any before, at a spawn
+  void _growKeys(int key) {
+    final had = _idOfKey.length, n = key + 1 > had * 2 ? key + 1 : had * 2;
+    _idOfKey = Int32List(n)
+      ..setRange(0, had, _idOfKey)
+      ..fillRange(had, n, -1);
+  }
 
   /// Returns true when the slot of store frame [frame] is bound or kept.
   bool has(int frame) {
@@ -143,6 +178,8 @@ final class SimStoreReader {
     r.listen(_kept, keep: true);
     names.clear();
     _idOf.clear();
+    _keyOf.clear();
+    _idOfKey.fillRange(0, _idOfKey.length, -1);
     strings
       ..clear()
       ..add('');

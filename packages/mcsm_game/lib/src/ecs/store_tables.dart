@@ -9,6 +9,7 @@ final class StoreTables {
     this.despawned = const [],
     this.spawned = const [],
     this.names = const [],
+    this.keys = const [],
     this.firstString = 1,
     this.strings = const [],
     this.skeletons = const [],
@@ -20,9 +21,10 @@ final class StoreTables {
   final List<int> despawned;
 
   /// The entities that the frame spawned, each with its lower-cased agent
-  /// name at the same place in [names].
+  /// name and its agent key at the same place in [names] and [keys].
   final List<int> spawned;
   final List<String> names;
+  final List<int> keys;
 
   /// The strings added to the string table, the first with the id
   /// [firstString].

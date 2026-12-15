@@ -114,7 +114,7 @@ class GameView {
   }) : this._(
          slice,
          log,
-         store == null ? null : StoreWorld(store),
+         store == null ? null : StoreWorld(store, slice),
          lean: store != null && !plans,
        );
 
