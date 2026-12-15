@@ -147,7 +147,8 @@ class SliceAssets {
       if (head == null) return null;
       final json = readGlbJson(head);
       _lastHead = (stem, json);
-      return MeshStreams.parse(head, json: json, rest: () => _timed(f.bytes));
+      // The whole glb is read into native memory, freed with its list.
+      return MeshStreams.parse(head, json: json, rest: () => _timed(f.view));
     } on FormatException {
       return null;
     }
