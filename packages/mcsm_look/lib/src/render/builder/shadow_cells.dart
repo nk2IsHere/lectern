@@ -34,11 +34,12 @@ final _frames = Expando<ShadowCells>('s2 shadow cells');
 /// (localShadowResolution). [formats/s2/lighting.md]
 ShadowCells shadowCells(BuildFrame f) => _frames[f] ??= _allocate(f);
 
-/// [_allocate]'s set of the names of the frame's agents and the agents that
-/// it holds, and each key light's cascade cell names (made once, not per
-/// frame).
+/// [_allocate]'s set of the names of the frame's agents with the agents that
+/// it holds.
 final _alive = KeptSet<String>();
 final _aliveOf = KeptList<SceneAgent>();
+
+/// Each key light's cascade cell names, made once.
 final _cascadeNames = <String, List<String>>{};
 
 ShadowCells _allocate(BuildFrame f) {

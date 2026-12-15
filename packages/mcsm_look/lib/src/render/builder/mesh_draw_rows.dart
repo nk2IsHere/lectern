@@ -1,9 +1,9 @@
 part of 'mesh_draws.dart';
 
-/// One agent's rows in a pass slot as last made ([agentRows]): the frame
-/// they were made under, its draws, their row ids and plans, and the kept
-/// draws to register again, one per distinct set of roles and each that
-/// binds a role per material.
+/// One agent's rows in a pass slot as last made ([agentRows]) with the frame
+/// they were made under, its draws and their row ids and plans. [registers]
+/// holds the kept draws to register again, one per distinct set of roles
+/// and each that binds a role per material.
 final class _AgentRows {
   _AgentRows(
     this.frame,
@@ -72,8 +72,9 @@ void agentRows(
       continue;
     }
     // What again() registers: the roles and the light blocks' variant (by
-    // lightmap), once per set. The skinning is per mesh and the material
-    // roles are per material, so every row with one registers its own.
+    // lightmap), once per set. A skinned row and a row that binds a role per
+    // material register their own, as the skinning is per mesh and those
+    // roles are per material.
     final set = k.roles | (d.lightmap != null ? 1 << 20 : 0);
     if (k.skinned || k.roles & _perMaterialRoles != 0 || sets.add(set)) {
       registers.add((k, d));

@@ -343,7 +343,7 @@ int _lightPasses(
   var skinned = false;
   final corners = k.corners..begin(casters.length);
   final castersHeld = localCastersHeld(f, l);
-  final frame = localCastersFrame(f);
+  final moved = localCastersMoved(f, l), frame = localCastersFrame(f);
   for (var i = 0; i < views.length; i++) {
     final v = views[i];
     if (k.slots.length == i) {
@@ -354,9 +354,9 @@ int _lightPasses(
       k.blocks.add({'BufferCamera': role.block});
       k.viewports.add(const []);
     }
-    // The view's camera by role, so its casters' draws can be kept. Its
-    // block is made once per light and cell and copied into the role's ring
-    // only when it changed.
+    // The view's camera is bound by role. Its casters' draws then stay the
+    // same objects while its bytes change. Its block is made once per light
+    // and cell and copied into the role's ring only when it changed.
     if (k.camerasMade != k.made) {
       k.cameras.clear();
       k.camerasMade = k.made;
@@ -377,8 +377,10 @@ int _lightPasses(
     // alloc: a light's first frame with this view
     if (k.faces.length == i) k.faces.add(ShadowFaceMemo());
     final memo = k.faces[i];
-    // The face's draws of the frame before while its casters hold.
-    final again = castersHeld
+    // The face's draws of the frame before while its light's casters hold
+    // and none that moved was or is in the face.
+    final again =
+        castersHeld && !shadowFaceTouched(casters, moved, v, memo, corners)
         ? shadowFaceAgain(
             f,
             memo,

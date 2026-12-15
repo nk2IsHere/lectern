@@ -218,6 +218,26 @@ bool? shadowFaceAgain(
   return m._heldSkinned;
 }
 
+/// Returns true when one of the casters at the places [moved] of [casters]
+/// was in face [v] in the frame before or is in it now. Each of them is
+/// tested again into [m]. A face whose draws of the frame before
+/// ([shadowFaceAgain]) do not come from [casters] counts as touched.
+bool shadowFaceTouched(
+  List<MeshDraw> casters,
+  List<int> moved,
+  LocalShadowView v,
+  ShadowFaceMemo m,
+  CasterCorners corners,
+) {
+  if (!identical(m._view, v) || !identical(m._heldOf, casters)) return true;
+  for (var j = 0; j < moved.length; j++) {
+    final n = moved[j], d = casters[n];
+    final was = !identical(m._draws[n], d) || m._answers[n] != 0;
+    if (meshDrawInShadowFaceAt(d, v, m, n, corners) || was) return true;
+  }
+  return false;
+}
+
 /// [meshDrawInShadowFace] for the caster [d] at place [i] of the list that
 /// [m] began for the face [v]: last frame's answer while the caster at that
 /// place is [d] with the same placement and box. [corners] holds the world

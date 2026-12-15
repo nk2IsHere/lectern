@@ -17,11 +17,19 @@ import 'mesh_draws.dart';
 List<MeshDraw> localCasters(BuildFrame f, EnvLight l) =>
     (_lightCasters[f] ??= {})[l] ??= _casters(f, l).casters;
 
-/// Whether light [l]'s casters in [f] are those of the frame before, the same
-/// list with none of them moved, culled otherwise or in other light groups.
+/// Returns true when light [l]'s casters in [f] are the list of the frame
+/// before.
 bool localCastersHeld(BuildFrame f, EnvLight l) {
   localCasters(f, l);
   return _envOf(f).lights[l.name]!.held;
+}
+
+/// The places in light [l]'s casters list of [f] of the casters that moved,
+/// were culled otherwise or changed light groups since the frame before, in
+/// the list's order. It holds while [localCastersHeld] does.
+List<int> localCastersMoved(BuildFrame f, EnvLight l) {
+  localCasters(f, l);
+  return _envOf(f).lights[l.name]!.moved;
 }
 
 /// The count of the frames of [f]'s memory whose casters were gathered.
@@ -63,7 +71,8 @@ final class _EnvCasters {
 
 /// A light's casters as last gathered with the light, its place and reach,
 /// the frame that they hold for, the places of the frame's list that reach
-/// the light and whether the list holds since the frame before.
+/// the light with their places in the casters list, whether the list holds
+/// since the frame before and the places in it of the casters that moved.
 final class _LightCasters {
   // alloc-cold: once per light.
   _LightCasters();
@@ -73,8 +82,17 @@ final class _LightCasters {
   double x = 0, y = 0, z = 0, radius = 0;
   List<MeshDraw> envDraws = const [];
   var inside = Uint8List(0);
+  var at = Int32List(0);
   List<MeshDraw> casters = const [];
   bool held = false;
+  // alloc: once per light
+  final moved = KeptList<int>();
+
+  // alloc-cold: more casters in the frame's list than the light had before.
+  void _grow(int count) {
+    inside = Uint8List(count * 2);
+    at = Int32List(count * 2);
+  }
 }
 
 final _lightCasters = Expando<Map<EnvLight, List<MeshDraw>>>(
@@ -153,23 +171,25 @@ _LightCasters _casters(BuildFrame f, EnvLight l) {
       identical(k.envDraws, draws) &&
       k.frame == env.frame - 1) {
     final changed = env.changed, inside = k.inside;
-    var moved = false, flipped = false;
+    final moved = k.moved..clear();
+    var flipped = false;
     for (var j = 0; j < changed.length; j++) {
       final i = changed[j];
       final now = _reaches(env, i, l) ? 1 : 0;
-      if (inside[i] != 0 || now != 0) moved = true;
       if (inside[i] != now) {
         inside[i] = now;
         flipped = true;
+      } else if (now != 0) {
+        moved.add(k.at[i]);
       }
     }
     if (flipped) _list(k, env);
     k
       ..frame = env.frame
-      ..held = !moved;
+      ..held = !flipped;
     return k;
   }
-  if (k.inside.length < draws.length) k.inside = Uint8List(draws.length * 2);
+  if (k.inside.length < draws.length) k._grow(draws.length);
   final inside = k.inside;
   for (var i = 0; i < draws.length; i++) {
     inside[i] = _reaches(env, i, l) ? 1 : 0;
@@ -186,10 +206,12 @@ _LightCasters _casters(BuildFrame f, EnvLight l) {
     ..envDraws = draws
     ..frame = env.frame
     ..held = false;
+  k.moved.clear();
   return k;
 }
 
-/// Whether the caster at place [i] of [env] is in a light group of [l] and
+/// Returns true when the caster at place [i] of [env] is in a light group of
+/// [l] and
 /// its sphere reaches the light's sphere.
 bool _reaches(_EnvCasters env, int i, EnvLight l) {
   if (env.masks[i] & l.groups == 0) return false;
@@ -204,9 +226,11 @@ bool _reaches(_EnvCasters env, int i, EnvLight l) {
 /// Lists [k]'s casters again from its places, in the frame's order.
 void _list(_LightCasters k, _EnvCasters env) {
   final out = _gathered..clear();
-  final draws = env.draws, inside = k.inside;
+  final draws = env.draws, inside = k.inside, at = k.at;
   for (var i = 0; i < draws.length; i++) {
-    if (inside[i] != 0) out.add(draws[i]);
+    if (inside[i] == 0) continue;
+    at[i] = out.length;
+    out.add(draws[i]);
   }
   k.casters = keptCopyOf(k.casters, out);
 }
