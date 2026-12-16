@@ -22,6 +22,7 @@ extension RecordHold on RenderHost {
 
 extension _Records on RenderHost {
   void _arrived(_Waiting w) {
+    _builtSeq = w.seq;
     w.arrivedUs = w.asked.elapsedMicroseconds;
     _report(w.built);
     if (_waiting case final old?) {
@@ -31,6 +32,9 @@ extension _Records on RenderHost {
     }
     _waiting = w;
     if (_mayRecord && !_holding) _recordWaiting();
+    // The plan waits for the step, for room on the GPU or for the frame's
+    // end.
+    if (_waiting != null || _awaitingRoom) onBuilt?.call();
   }
 
   Future<void> _recordWaiting() async {

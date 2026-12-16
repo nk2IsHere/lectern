@@ -82,6 +82,7 @@ part 'panel_dock.dart';
 part 'play_presses.dart';
 part 'player_stack.dart';
 part 'realtime_debug.dart';
+part 'realtime_gc.dart';
 part 'realtime_input.dart';
 part 'realtime_tick.dart';
 part 'scene_painter.dart';
@@ -242,49 +243,8 @@ class _PlayerAppState extends State<PlayerApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
 
-  /// The VM's collections at its normal thresholds only.
-  late final GcPacing _gc = GcPacing(
-    enabled: widget.gcPaced,
-    pressure: () => GpuMemory.totalBytes,
-    collect: widget.gcIdle != null && prismarineGcIdleSupported
-        ? prismarineGcIdle
-        : null,
-    busy: () => widget.session.renderer?.awaitingRecord ?? false,
-    othersBusy: () => widget.session.simBusy,
-    frameMicros: _frameMicros(),
-    idleMinBytes: (widget.gcIdle?.$1 ?? 0) << 20,
-    idleMaxBytes: (widget.gcIdle?.$2 ?? 0) << 20,
-    onIdle: (ran, ms, budgetMs) {
-      _section('gc.idle', ms);
-      _section('gc.idleBudget', budgetMs);
-      if (ran & 4 != 0) _section('count.gc.finalize', 1);
-    },
-    oldSpace: prismarineOldSpaceSupported ? prismarineOldSpace : null,
-    heap: prismarineOldSpaceSupported ? prismarineHeap : null,
-    compactGrowthBytes: switch (widget.gcCompact) {
-      final mb? => mb << 20,
-      null => null,
-    },
-    evacuate: widget.gcRounds != null && prismarineEvacuateSupported
-        ? prismarineEvacuate
-        : null,
-    roundBytes: (widget.gcRounds?.$1 ?? 16) << 20,
-    roundLivePercent: widget.gcRounds?.$2 ?? 95,
-    // A round comes at every few idle points: its time goes to the profile,
-    // not to the log.
-    onRound: (moved, freed, ms) => _section('gc.round', ms),
-    onCompact: (ms, before, after) {
-      _section('gc.compact', ms);
-      widget.log?.call(
-        'old space compacted at a switch: ${ms.toStringAsFixed(0)} ms, '
-        'capacity ${before >> 20} → ${after >> 20} MB, '
-        '${switch (_gc.lastPremarkAge) {
-          final s? => 'marked from ${s.toStringAsFixed(1)} s before',
-          null => 'marked in the hold',
-        }}',
-      );
-    },
-  );
+  /// The VM's collections at their thresholds and at the idle points.
+  late final GcPacing _gc = _newGc();
 
   /// The game's steps against the display's frames. A route's replay
   /// steps its recorded frames, one a tick, so only a given number paces
@@ -545,8 +505,7 @@ class _PlayerAppState extends State<PlayerApp>
     if (Platform.environment['MCSM_RENDER_PACE'] != 'off') {
       s.renderer?.paceToFrames();
     }
-    s.renderer?.onRecorded = _gc.idlePoint;
-    s.onSimIdle = _gc.othersIdle;
+    _wireGc(s);
     s
       ..onSwitchHold = _gc.switchHold
       ..onSceneComing = _gc.premark

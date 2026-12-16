@@ -264,7 +264,10 @@ class RenderHost {
         _pending = built
             .then(
               (b) => _runWhenRoom(b, asked, seq),
-              onError: (Object e) => _once('frame build failed: $e'),
+              onError: (Object e) {
+                _builtSeq = seq;
+                _once('frame build failed: $e');
+              },
             )
             .whenComplete(() => _inFlight--);
         return;
@@ -274,8 +277,10 @@ class RenderHost {
       built.then(
         (b) => _arrived(_Waiting(b, asked, done, seq)),
         onError: (Object e) {
+          _builtSeq = seq;
           _once('frame build failed: $e');
           done.complete();
+          onBuilt?.call();
         },
       );
       return;
@@ -376,11 +381,24 @@ class RenderHost {
   /// Whether a plan is asked for or waits to be recorded.
   bool get awaitingRecord => _inFlight > _onGpu.length;
 
+  /// The number of the newest plan that came back from the build isolate,
+  /// built or failed.
+  int _builtSeq = 0;
+
+  /// Whether the build isolate works on a plan that was asked for.
+  bool get building => _remote != null && _builtSeq < asked;
+
+  /// After a plan comes back from the build isolate and is not recorded at
+  /// once: a step holds it, or it waits for room on the GPU or for the end
+  /// of the frame.
+  void Function()? onBuilt;
+
   /// Runs [b]'s plan once fewer than two frames are on the GPU (plans
   /// arrive in order, and wait in it). [asked] runs from its build
   /// request: profiles split the frame's wait into the plan's
   /// (`render.awaitPlan`) and the GPU's room (`render.awaitRoom`).
   Future<void> _runWhenRoom(BuiltPlan b, Stopwatch asked, int seq) async {
+    _builtSeq = seq;
     final arrived = asked.elapsedMicroseconds;
     while (_onGpu.length >= _gpuFrames) {
       await _onGpu.first;
