@@ -2,6 +2,7 @@
 // slice, its input (script, route, recorder, autopilot) and its audio bridge.
 // The player's UI side reads it only through FrameSnapshot / DrawFrame
 // (mcsm_game's sim boundary); in real time it runs on its own isolate.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -132,7 +133,6 @@ class SimHost {
     SimStart? start,
     bool shareLog = true,
   }) {
-    GameSession.poseWorkers = GameSession.poseWorkersOfEnvironment();
     // Distinct dev-log lines once each (a free-walk ScriptError repeats
     // every frame).
     final seen = <String>{};
@@ -208,6 +208,7 @@ class SimHost {
         // Real time preloads on worker isolates; captures
         // keep the synchronous loads.
         preload: a.capture == null,
+        poseWorkers: GameSession.poseWorkersOfEnvironment(),
       )..debugMenuAllowed = a.developerOptions;
     }
 
@@ -235,6 +236,7 @@ class SimHost {
               'snapshot: ${snap.path} not read ($e); the route from its start',
             );
             game.stopPreloading();
+            unawaited(game.runtime.engine.closePoses());
             game = make();
           }
         }

@@ -160,9 +160,6 @@ Future<void> main(List<String> args) async {
     final String p => File(p).openWrite(),
     _ => null,
   };
-  // The poses mix on MCSM_POSE_WORKERS worker isolates, 4 when it is not
-  // set.
-  GameSession.poseWorkers = GameSession.poseWorkersOfEnvironment();
   late final GameSession g;
   g = GameSession(
     slice,
@@ -180,6 +177,7 @@ Future<void> main(List<String> args) async {
     // --preload: the real-time player's worker-isolate preloading (its
     // scene preloads keep the next scenes open, as in real time).
     preload: args.contains('--preload'),
+    poseWorkers: GameSession.poseWorkersOfEnvironment(),
   );
   // --snapshot=<file>: the replay starts from that snapshot of the route
   // (its fingerprint from there is the straight replay's from that frame on).

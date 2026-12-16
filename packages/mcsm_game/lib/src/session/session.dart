@@ -132,11 +132,8 @@ typedef EngineKeyCallback = void Function(PropSet set, int key);
 
 /// The engine under the game: run a slice from its Lua.
 class GameSession implements SceneHooks {
-  /// The worker isolates that each new session's poses mix on, none for 0.
-  /// The player and the route bench set it from [poseWorkersOfEnvironment].
-  static int poseWorkers = 0;
-
-  /// `MCSM_POSE_WORKERS`, 4 when it is not set.
+  /// `MCSM_POSE_WORKERS`, 4 when it is not set. The player's sim and the
+  /// route bench give it to their sessions as [poseWorkers].
   static int poseWorkersOfEnvironment() =>
       int.tryParse(Platform.environment['MCSM_POSE_WORKERS'] ?? '') ?? 4;
 
@@ -149,6 +146,7 @@ class GameSession implements SceneHooks {
     this.timeSeed,
     bool preload = false,
     this.store,
+    this.poseWorkers = 0,
   }) : assert(time == null || timeSeed == null, 'time or timeSeed, not both'),
        assert(timeSeed != 0, 'time seed 0: the engine RNG sticks at 0'),
        slice = _SessionSlice(resolveSlice(slicePath), log ?? ((_) {})),
@@ -159,6 +157,9 @@ class GameSession implements SceneHooks {
 
   final SliceIndex slice;
   final void Function(String) log;
+
+  /// The worker isolates that the session's poses mix on, none for 0.
+  final int poseWorkers;
 
   /// The season the slice was cut from: what the runtime knows of that
   /// season's exe and menus.
