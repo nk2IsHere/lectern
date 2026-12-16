@@ -24,7 +24,7 @@
     "packages/mcsm_game": {
       "new": 463,
       "literal": 548,
-      "string": 366,
+      "string": 363,
       "closure": 506,
       "box": 182,
       "iterate": 231,
@@ -34,19 +34,19 @@
     },
     "packages/mcsm_look": {
       "new": 878,
-      "literal": 790,
-      "string": 172,
-      "closure": 194,
+      "literal": 768,
+      "string": 168,
+      "closure": 191,
       "box": 137,
-      "iterate": 155,
+      "iterate": 153,
       "sdk": 32
     },
     "packages/mcsm_particles": {
-      "new": 56,
+      "new": 52,
       "literal": 29,
       "string": 4,
-      "closure": 8,
-      "box": 23,
+      "closure": 6,
+      "box": 14,
       "iterate": 8
     },
     "packages/mcsm_runtime": {
