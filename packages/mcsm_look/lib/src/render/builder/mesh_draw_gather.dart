@@ -85,6 +85,15 @@ _Gathered? _visit(
     g.versions(place, pose);
     return g;
   }
+  final placer = _placer..begin(a.world, plain ? null : viewWorld);
+  // An agent that only moved keeps its draws. Their spheres are placed
+  // again.
+  if (g.sameDraws(a, keys, every, rig, union, plain)) {
+    g
+      ..placeAgain(a, keys, placer, plain ? viewWorld : keys._placedView!)
+      ..versions(place, pose);
+    return g;
+  }
   g
     ..begin(a, keys, every, rig, union, plain)
     ..versions(place, pose);
@@ -133,12 +142,7 @@ _Gathered? _visit(
       // The spheres again only when the agent moved since the draw was
       // last placed: most agents stand still.
       if (d._placedAt != keys._placed || had == null) {
-        placeSphere(d.sphere, mb.spheres[b.index], a.world);
-        d
-          ..viewSphere = identical(viewWorld, a.world)
-              ? d.sphere
-              : placeSphere(d._viewSphere, mb.spheres[b.index], viewWorld)
-          .._placedAt = keys._placed;
+        placer.place(d, mb.spheres[b.index], keys._placed);
       }
       d.viewWorld = plain ? viewWorld : keys._placedView!;
       g.draws.add(d);
@@ -213,6 +217,52 @@ final class _Gathered {
     _meshes = _agent?.meshes;
   }
 
+  /// Whether the draws are [a]'s as last gathered whatever its place: what
+  /// [holds] compares but its world, its view world and its count of moves.
+  bool sameDraws(
+    SceneAgent a,
+    _AgentKeys keys,
+    bool every,
+    CinRig? rig,
+    List<double>? union,
+    bool plain,
+  ) {
+    if (!_valid ||
+        !identical(_agent, a) ||
+        _every != every ||
+        _plain != plain ||
+        _refreshes != keys._refreshes ||
+        !identical(_rig, rig) ||
+        !identical(_union, union) ||
+        !identical(_unionOf, keys._unionOf)) {
+      return false;
+    }
+    final swaps = a.textures;
+    return identical(_swaps, swaps) &&
+        (swaps == null || swaps.version == _swapsVersion);
+  }
+
+  /// Places the spheres of the draws again at [a]'s world through [placer]
+  /// and gives them [view] as their view world.
+  void placeAgain(
+    SceneAgent a,
+    _AgentKeys keys,
+    _SpherePlacer placer,
+    Float32List view,
+  ) {
+    final placed = keys._placed;
+    for (var i = 0; i < draws.length; i++) {
+      final d = draws[i];
+      if (d._placedAt != placed) {
+        placer.place(d, d._batches.spheres[d.batchIndex], placed);
+      }
+      d.viewWorld = view;
+    }
+    _placed = placed;
+    _world = a.world;
+    _view = keys._placedView;
+  }
+
   bool holds(
     SceneAgent a,
     _AgentKeys keys,
@@ -279,6 +329,49 @@ final class _Gathered {
 }
 
 final _viewScratch = Float32List(16);
+
+/// Places the draws' spheres of one agent: [placeSphere] with the world's
+/// floats and its largest axis found once for the agent.
+final class _SpherePlacer {
+  // alloc: once
+  final _w = Float32List(16), _v = Float32List(16);
+  double _scale = 0, _viewScale = 0;
+  bool _plain = true;
+
+  /// Starts the placing at [world], and at [view] when the agent's draws
+  /// are viewed through another matrix.
+  void begin(Float32List world, Float32List? view) {
+    _scale = _scaleOf(_w..setRange(0, 16, world));
+    _plain = view == null;
+    if (view != null) _viewScale = _scaleOf(_v..setRange(0, 16, view));
+  }
+
+  /// Places [d]'s spheres of its batch's sphere [s] and marks them placed at
+  /// the agent's move [placed].
+  void place(MeshDraw d, BoundingSphere s, int placed) {
+    _put(d.sphere, s, _w, _scale);
+    d
+      ..viewSphere = _plain ? d.sphere : _put(d._viewSphere, s, _v, _viewScale)
+      .._placedAt = placed;
+  }
+
+  static double _scaleOf(Float32List w) =>
+      math.max(_axis(w, 0), math.max(_axis(w, 1), _axis(w, 2)));
+
+  static WorldSphere _put(
+    WorldSphere out,
+    BoundingSphere s,
+    Float32List w,
+    double scale,
+  ) => out
+    ..x = s.x * w[0] + s.y * w[4] + s.z * w[8] + w[12]
+    ..y = s.x * w[1] + s.y * w[5] + s.z * w[9] + w[13]
+    ..z = s.x * w[2] + s.y * w[6] + s.z * w[10] + w[14]
+    ..r = s.r * scale;
+}
+
+// alloc: once
+final _placer = _SpherePlacer();
 
 /// [meshDrawsOf]'s draws while gathered.
 final _gathered = KeptList<MeshDraw>();
