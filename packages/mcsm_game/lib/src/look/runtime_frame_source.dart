@@ -130,7 +130,7 @@ class RuntimeFrameSource
   /// S1's particle emitters, stepped by the session's host; null: none.
   RuntimeParticles? particleEmitters;
 
-  /// The shown scene that [particles] last drew, and its name lower-cased.
+  /// The shown scene that [particles] last drew and its name lower-cased.
   String? _particleScene, _particleSceneLower;
 
   @override

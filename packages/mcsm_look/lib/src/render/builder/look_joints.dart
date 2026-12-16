@@ -18,7 +18,7 @@ extension _TtJoints on LookPasses {
     List<String> palette,
     List<Matrix4>? inverseBinds,
   ) {
-    // The sets of one agent ask in a row: the last agent's map is found
+    // The sets of one agent ask in a row. The last agent's map is found
     // again without a lookup by name.
     final name = a.name;
     final byPalette = identical(name, _jointAgent)

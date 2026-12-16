@@ -12,7 +12,7 @@ final class _LookSets {
 extension _LookReads on RuntimeFrameSource {
   /// [agent]'s property set as the look of [scene] reads it, the set of the
   /// scene's entry of the agent. A set is found once while the slice's names
-  /// resolve the same, and an entry's set is never made again.
+  /// resolve the same. An entry's set is never made again.
   PropSet _lookSet(String agent, String? scene) {
     final slice = runtime.slice;
     if (!slice.namesCacheable) return _lookSetNow(agent, scene);

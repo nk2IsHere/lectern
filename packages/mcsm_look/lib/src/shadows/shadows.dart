@@ -39,7 +39,8 @@ bool castsFor(
         ? l.groups.contains(a.castGroup)
         : _anyIn(l.groups, agentGroups));
 
-/// Whether a group of [groups] is in [among], in the order of [groups].
+/// Returns true when a group of [groups] is in [among], walked in the order
+/// of [groups].
 bool _anyIn(Set<String> groups, Set<String> among) {
   for (final g in groups) {
     if (among.contains(g)) return true;

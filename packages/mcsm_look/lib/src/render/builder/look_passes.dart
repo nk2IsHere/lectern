@@ -825,7 +825,7 @@ class LookPasses extends PassSet {
   }
 
   /// Each agent's JointInfo state by palette (identity), with what made
-  /// its current bytes, and the agent asked for last with its states.
+  /// its current bytes. The agent asked for last is kept with its states.
   final _jointStates = HashMap<String, HashMap<List<String>, _JointState>>();
   String? _jointAgent;
   HashMap<List<String>, _JointState>? _jointByPalette;

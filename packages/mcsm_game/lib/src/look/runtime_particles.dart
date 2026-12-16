@@ -160,8 +160,8 @@ class RuntimeParticles {
   void Function(String message)? log;
   final _reported = <String>{};
 
-  /// Whether [e]'s agent is alive. After [frameApplied] and [step] it is the
-  /// answer that the step took.
+  /// Returns true when [e]'s agent is alive. After [frameApplied] and [step]
+  /// it is the answer that the step took.
   bool alive(RuntimeEmitter e) => _stepped ? e._alive : _live(e.agent, e.entry);
 
   /// Whether [e] draws this frame: alive and its agent shown (an AgentHide
@@ -181,7 +181,7 @@ class RuntimeParticles {
     return visible;
   }
 
-  /// Whether [step] ran since the host's last [frameApplied].
+  /// True when [step] ran since the host's last [frameApplied].
   bool _stepped = false;
 
   /// Tells the emitters that the host applied a frame of the game. The
@@ -191,7 +191,7 @@ class RuntimeParticles {
     _tracked = true;
   }
 
-  /// Whether the host tells the emitters of its frames ([frameApplied]).
+  /// True once the host tells the emitters of its frames ([frameApplied]).
   bool _tracked = false;
 
   /// The emitter updates and bucket simulations for [dt] seconds.
@@ -304,8 +304,8 @@ class RuntimeEmitter {
   int _turn = 0;
   bool _hasRelative = false;
 
-  // Whether the agent was alive at the last step, and the count of what the
-  // emitter does not model that was reported.
+  // The agent's answer of alive at the last step and the count of the
+  // reported parts that the emitter does not model.
   bool _alive = false;
   int _unsupported = 0;
 
