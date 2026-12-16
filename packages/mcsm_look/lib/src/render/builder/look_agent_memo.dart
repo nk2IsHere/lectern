@@ -182,8 +182,8 @@ final class _SetState {
 }
 
 /// An agent's S1Object block in a view, which the sets without a placement
-/// of their own bind by [role], and the frame of the slots that last gave
-/// it.
+/// of their own bind by [role]. [frame] is the frame of the slots that last
+/// gave it.
 final class _AgentObject {
   // alloc-cold: once per agent and view
   _AgentObject(String key) : role = FrameRole('S1 S1Object $key');

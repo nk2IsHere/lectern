@@ -676,7 +676,7 @@ extension _TtSetDraws on LookPasses {
 
   /// [a]'s S1Object role in this view, which every set of [a] without a
   /// placement of its own binds. Its block is written from [objectMatrix]
-  /// once a frame, and a [still] agent's block holds last frame's bytes.
+  /// once a frame. A [still] agent's block holds last frame's bytes.
   Uint8List _agentObject(
     SceneAgent a,
     Matrix4 objectMatrix, {
@@ -728,9 +728,9 @@ extension _TtSetDraws on LookPasses {
   };
 
   // alloc-cold: a set whose draw changed.
-  /// A set's draw over its kept state's roles: [object] is the unskinned
-  /// stage's S1Object role, and [vertexKey] the unskinned stage's FrameInfo
-  /// or the skinned stage's JointInfo role.
+  /// A set's draw over its kept state's roles. [object] is the unskinned
+  /// stage's S1Object role and [vertexKey] the unskinned stage's FrameInfo or
+  /// the skinned stage's JointInfo role.
   DrawPlan _setDraw(
     String agent,
     String mesh,

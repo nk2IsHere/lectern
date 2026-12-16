@@ -172,8 +172,8 @@ extension _TtTextPlan on LookPasses {
     );
     Float32List cached(Object? key, Float32List Function() make) =>
         made == null ? make() : made[key] ??= make();
-    // The bytes that a draw takes for [v]: a kept text's part's role with
-    // [v] as its bytes this frame.
+    // The bytes that a draw takes for [v]. A kept text's draw takes its
+    // part's role with [v] as its bytes this frame.
     Uint8List vertices(
       Object? key,
       Float32List v, {
@@ -392,8 +392,8 @@ final class _TextMemo {
   final _model = Float32List(16);
   final _vertices = <Object?, Float32List>{};
 
-  /// True when [verticesFor] kept last frame's vertices, and when it kept
-  /// the layout and the quads shown, whatever the model.
+  /// True when [verticesFor] kept last frame's vertices, and true when it
+  /// kept the layout and the quads shown whatever the model.
   bool _verticesHeld = false, _shapeHeld = false;
 
   /// The draws made with the vertices of [_vertices], with the frame's
@@ -436,8 +436,8 @@ final class _TextMemo {
         ..box = box
         ..quads = quads;
 
-  /// Gives each part's vertices for this frame: last frame's while the model
-  /// holds, else made through [model].
+  /// Gives each part's vertices for this frame. They are last frame's while
+  /// the model holds, else made through [model].
   void giveVertices(LookPasses b, Matrix4 model) {
     for (final p in _parts.values) {
       if (_verticesHeld) {
@@ -503,11 +503,11 @@ final class _TextMemo {
   }
 }
 
-/// The roles of a kept text's draws: their vertices.
+/// The roles of a kept text's draws, one for the vertices of each.
 final _textRoles = RolePool('S1 text', const ['vertices']);
 
-/// One draw of a kept text: its vertices by [roles] and the background box or
-/// the quads that they are made from.
+/// One draw of a kept text with its vertices by [roles], made from the
+/// background [box] or the [quads].
 final class _TextPart {
   _TextPart(this.roles);
   final List<FrameRole> roles;

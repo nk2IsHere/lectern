@@ -95,8 +95,8 @@ final class JointPoser {
   }
 
   /// Writes joint [i] in the agent's root space, as [localAt] makes it,
-  /// into [table] at `i * 16` with its parents first, and marks each joint
-  /// made with [stamp] in [stamps]. A joint whose stamp is [stamp] is not
+  /// into [table] at `i * 16` with its parents first. Each joint made is
+  /// marked with [stamp] in [stamps]. A joint whose stamp is [stamp] is not
   /// made again.
   void globalInto(int i, Float32List table, Int32List stamps, int stamp) {
     if (stamps[i] == stamp) return;

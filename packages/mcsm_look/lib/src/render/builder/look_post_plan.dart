@@ -831,8 +831,8 @@ extension _TtPostPlan on LookPasses {
         height,
         'D32_FLOAT_S8X24_UINT',
       );
-    // The camera's axis by its role: a draw kept from frame to frame binds
-    // the axis of this frame.
+    // The camera's axis goes by its role. A draw kept from frame to frame
+    // binds the axis of this frame.
     final f = camera.forward;
     _glowAxis
       ..[0] = f.x

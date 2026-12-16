@@ -103,7 +103,7 @@ final class NativePlanBlocks implements PlanBlockStore {
     malloc.free(p);
     _nLive--;
     // The places after it up to an empty one move back where their probe
-    // passes the freed place, so every probe still finds its block.
+    // passes the freed place. Every probe then still finds its block.
     var hole = i;
     for (var j = (i + 1) & mask; keys[j] != 0; j = (j + 1) & mask) {
       final home = _home(keys[j], keys.length);

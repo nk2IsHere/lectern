@@ -446,7 +446,7 @@ class MeshBounds {
 }
 
 /// [paletteBoxOf] written into [mn] and [mx]. Returns false when no entry
-/// gives a sphere, and [mn] and [mx] are then left as they were.
+/// gives a sphere. [mn] and [mx] are then left as they were.
 bool paletteBoxInto(
   List<PaletteSphere> entries,
   List<Matrix4?> skins,
