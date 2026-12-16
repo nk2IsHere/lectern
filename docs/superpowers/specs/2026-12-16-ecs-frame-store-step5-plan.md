@@ -65,8 +65,9 @@ the store made again larger.
    attached entities are kept in the order of their chains, parents first, and an attached entity is made again only
    when its anchor, its parent's world or, for a joint, its parent's pose changed in the frame. These are the same
    products in the same order as `AgentWorld.worldInto`. A chain whose parent has no entity, and a chain of 15 or more
-   attachments, still goes through `worldInto`. The parents are read again only when the attachments or the live agents
-   changed.
+   attachments, still goes through `worldInto`. `AgentWorld.onLocation` gives the names whose runtime attachment the
+   world recorded or dropped. Only their parents are read again, and every entity's when the live agents changed. In
+   Sky City the walk over every entity's parent at each move of the world's attachment version was 3.9 % of the sim.
 4. The moved flags: the walk over the chore states stays, and only the entities that started or stopped moving are
    written.
 5. The look keys and the camera stay as they are: they are written only after one of their keys was written (0.2 %).
