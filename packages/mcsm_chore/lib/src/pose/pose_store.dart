@@ -59,12 +59,12 @@ final class ChorePoses {
   /// The sizes of the first store, which a scene of many agents doubles.
   int _capacity = 128;
   final _records = <String, int>{
-    'Binding.ops': 4096,
+    'Binding.ops': 8192,
     'Binding.values': 1024,
     'PoseLocal.joints': 8192,
     'PoseAbsolute.joints': 16384,
     'PoseWorld.joints': 16384,
-    'PoseHints.hints': 32768,
+    'PoseHints.hints': 65536,
   };
 
   /// The native memory of the store, its pool and its tables, which the
@@ -241,12 +241,13 @@ final class ChorePoses {
 
   /// Copies the records of [id] into its `Binding` and gives it [run].
   void commit(int id, int run) {
-    final o = opsOf(id), t = tables;
+    final o = opsOf(id);
     _runOps += o.count;
     _fit(_opsPool, id, o.count);
     _fit(_valuesPool, id, o.valueCount);
     _fit(_hintsPool, id, o.hints);
-    final b = t.binding;
+    // The tables after the fits, which may have made the store again.
+    final t = tables, b = t.binding;
     b
       ..setRun(id, run)
       ..resizeOps(id, o.count)

@@ -8,8 +8,6 @@ import 'package:test/test.dart';
 
 import 'support/engine_fixture.dart';
 
-const _agents = 12;
-
 final _bits = ByteData(4);
 List<int> _pose(Map<String, JointValue> p) => [
   for (final v in p.values) ...[
@@ -26,12 +24,22 @@ int _f32(double x) {
 void main() {
   useSliceFixture();
 
-  test('poses on 2 and 4 workers are the poses on one isolate', () async {
+  for (final agents in [12, 300]) {
+    test(
+      'poses on 2 and 4 workers are the poses on one isolate, '
+      '$agents agents',
+      () => _compare(agents),
+    );
+  }
+}
+
+Future<void> _compare(int agents) async {
+  {
     fx
       ..json('manifest.json', {
         'agents': [
           {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
-          for (var i = 0; i < _agents; i++)
+          for (var i = 0; i < agents; i++)
             {'name': 'J$i', 'kind': 'character', 'skeleton': 'skM1_jesse.skl'},
         ],
       })
@@ -54,7 +62,7 @@ void main() {
             anm('face', 200, groups: {'AG_Face': 0.5}),
           ],
           [
-            for (var i = 0; i < _agents; i++) ('J$i', [0, 1, 2]),
+            for (var i = 0; i < agents; i++) ('J$i', [0, 1, 2]),
           ],
         ),
       );
@@ -74,7 +82,7 @@ void main() {
       final want = serial.evaluate();
       for (final e in pooled) {
         final got = e.evaluate();
-        for (var i = 0; i < _agents; i++) {
+        for (var i = 0; i < agents; i++) {
           final a = 'J$i';
           expect(_pose(got[a]!.pose), _pose(want[a]!.pose), reason: '$a $f');
           expect(
@@ -86,13 +94,16 @@ void main() {
       }
       for (final e in [serial, ...pooled]) {
         e.advance(1 / 30);
+        // A pool that starts again over a store made larger.
+        if (e.poses.starting case final f?) await f;
       }
     }
     expect(serial.poses.pooledRuns, 0);
     for (final e in pooled) {
       expect(e.poses.pooledRuns, greaterThan(80));
+      if (agents > 128) expect(e.poses.stores, greaterThan(1));
       await e.closePoses();
     }
     await serial.closePoses();
-  });
+  }
 }
