@@ -230,6 +230,10 @@ class AgentWorld {
   /// frame store writes it.
   void Function(String key, Map<String, JointValue>? pose)? onPose;
 
+  /// Receives the lower-cased name of each agent whose runtime attachment
+  /// was recorded or dropped.
+  void Function(String key)? onLocation;
+
   // alloc-cold: a snapshot
   /// The poses or the absolute poses by lower-cased name, in their order.
   Map<String, Map<String, JointValue>> _posesOf(bool absolute) {

@@ -77,6 +77,7 @@ extension _WorldAgents on AgentWorld {
       ..location = li
       ..located = true;
     _location[r.key] = r;
+    onLocation?.call(r.key);
   }
 
   void _dropLocation(_WorldAgent r) {
@@ -85,6 +86,7 @@ extension _WorldAgents on AgentWorld {
       ..location = null
       ..located = false;
     _location.remove(r.key);
+    onLocation?.call(r.key);
   }
 
   void _setMover(_WorldAgent r, _MoverState? m) {
