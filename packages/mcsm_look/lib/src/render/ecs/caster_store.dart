@@ -11,8 +11,9 @@ export 'build.g.dart' show BuildTables;
 export 'reach_lights.dart' show reachSlots;
 
 /// The worker isolates of the player's build store pools, from
-/// `MCSM_BUILD_WORKERS`. The default is 2. A count of 0 starts none.
-final buildWorkers = _workersSet ?? 2;
+/// `MCSM_BUILD_WORKERS`. The default is 0, which starts none and runs the
+/// reach on the build isolate.
+final buildWorkers = _workersSet ?? 0;
 
 final _workersSet = int.tryParse(
   Platform.environment['MCSM_BUILD_WORKERS'] ?? '',
