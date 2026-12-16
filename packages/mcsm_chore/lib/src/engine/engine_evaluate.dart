@@ -350,7 +350,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         w,
         c.priority,
         1,
-        maskIdentity: false,
+        false,
       );
     }
     final pcs = _wantValues ? clip.propertyList : const <Control>[];

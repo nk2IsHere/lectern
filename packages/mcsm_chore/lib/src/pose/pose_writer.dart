@@ -66,7 +66,10 @@ final class PoseOps {
   void _growValues() =>
       values = Float32List(values.length * 2)..setAll(0, values);
 
-  /// Samples plan [plan] of [joints] joints at [time] into [layer].
+  /// Samples plan [plan] of [joints] joints at [time] into [layer], with the
+  /// identity entries of an additive mask when [maskIdentity] holds.
+  // Keep the parameters positional. AOT passes the doubles of a method with
+  // named parameters boxed, a box per call.
   void sample(
     int layer,
     int plan,
@@ -74,9 +77,9 @@ final class PoseOps {
     double time,
     double weight,
     int priority,
-    double additiveMix, {
-    bool maskIdentity = true,
-  }) {
+    double additiveMix,
+    bool maskIdentity,
+  ) {
     final o = _record(), d = ops;
     d[o] = opSample;
     d[o + 1] = layer.toDouble();

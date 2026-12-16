@@ -347,7 +347,7 @@ extension _ChoreGather on ChoreEngine {
                 w,
                 rc.priority,
                 b.additiveMix,
-                maskIdentity: false,
+                false,
               );
             }
           }
@@ -429,6 +429,7 @@ extension _ChoreGather on ChoreEngine {
             w,
             rc.priority,
             b.additiveMix,
+            true,
           );
         }
         if (_wantValues && !dropProps) {
