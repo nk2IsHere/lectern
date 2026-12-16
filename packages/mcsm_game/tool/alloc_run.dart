@@ -10,13 +10,14 @@
 /// ```
 /// alloc_run --route=<route.jsonl> --slice=<dir> --from=<t> --until=<t>
 ///     [--warm=<s>] [--window=<w>x<h>] [--snapshot=<file>] [--parts]
-///     [--phases] [--loads] [--write-snapshot=<file>]
+///     [--phases] [--groups] [--loads] [--write-snapshot=<file>]
 ///     [--plain [--clock=<file>] [--hold=<s>]]
 /// ```
-/// `--parts` also counts each isolate's steps and `--phases` the sim's game
-/// phases. `--loads` writes each file that the sim parses in the window to
-/// stderr. `--plain` runs without the counts for a site profile, `--clock`
-/// writing each frame's game time, `--hold` waiting before the exit.
+/// `--parts` also counts each isolate's steps, `--phases` the sim's game
+/// phases and `--groups` the S2 build's pass groups. `--loads` writes each
+/// file that the sim parses in the window to stderr. `--plain` runs without
+/// the counts for a site profile, `--clock` writing each frame's game time,
+/// `--hold` waiting before the exit.
 library;
 
 import 'dart:async';
@@ -155,8 +156,16 @@ Future<void> main(List<String> args) async {
   final uiAssets = uiView.slice.sceneList.any(
     (s) => s.kind == 'ui' && s.fscene != null,
   );
+  // With --groups an S2 build is split at each pass group.
+  void Function(String)? onGroup;
   final make = sliceSeasonName(slice) == 's2'
-      ? exePassesMaker(buildView, slice, width, height)
+      ? exePassesMaker(
+          buildView,
+          slice,
+          width,
+          height,
+          onGroup: (g) => onGroup?.call(g),
+        )
       : await lookMaker(buildView, slice, width, height);
   final writer = PlanWriter(sentThroughPort: true, store: NativePlanBlocks());
   final reader = PlanReader();
@@ -196,6 +205,12 @@ Future<void> main(List<String> args) async {
       end(sim, label(phase), next: true);
       phase = p;
     };
+  }
+
+  if (args.contains('--groups')) {
+    parts ??= <String, PhaseTally>{};
+    final names = <String, String>{};
+    onGroup = (g) => end(build, names[g] ??= 'build.$g', next: true);
   }
 
   // With --loads each parse inside the window is written to stderr.

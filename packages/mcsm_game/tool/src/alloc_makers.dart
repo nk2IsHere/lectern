@@ -10,13 +10,21 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 typedef AllocBuild = (FramePlan?, List<DrawPlan>) Function(double step);
 
 /// The S2 plan maker over [view] at a window of [width] × [height].
-AllocBuild exePassesMaker(GameView view, String slice, int width, int height) {
+/// [onGroup] receives the name of each pass group as it ends.
+AllocBuild exePassesMaker(
+  GameView view,
+  String slice,
+  int width,
+  int height, {
+  void Function(String group)? onGroup,
+}) {
   final index = ShaderIndex.load(slice);
   if (index == null) throw StateError('$slice has no effect shaders');
   final passes = EffectPasses(index)
     ..rows = slicePulledSource(File(index.dir).parent.path) != null
     ..assets.warmRigs()
-    ..fitWindow(width, height);
+    ..fitWindow(width, height)
+    ..onGroup = onGroup;
   final source = RuntimeFrameSource(
     view.runtime,
     changes: view.changes,

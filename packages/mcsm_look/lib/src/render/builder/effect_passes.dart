@@ -579,6 +579,18 @@ class EffectPasses extends PassSet {
   /// under `loads` the part of it spent reading the slice.
   final timings = <String, double>{};
 
+  /// Receives the name of each pass group as the group ends, such as
+  /// `main`, for a tool that splits a build's work by group.
+  void Function(String group)? onGroup;
+
+  final _groupClock = Stopwatch();
+
+  void _groupDone(String group) {
+    timings[group] = _groupClock.elapsedMicroseconds / 1000;
+    _groupClock.reset();
+    onGroup?.call(group);
+  }
+
   /// The plan for the source's current frame, or null when no camera shows.
   @override
   FramePlan? build(FrameSource source) {
@@ -592,30 +604,37 @@ class EffectPasses extends PassSet {
     final (f, viewMatrix) = made;
     final context = f.context;
     final loadsBefore = assets.loadMs;
-    final sw = Stopwatch()..start();
-    void group(String name, void Function(BuildFrame) add) {
-      add(f);
-      timings[name] = sw.elapsedMicroseconds / 1000;
-      sw.reset();
-    }
-
+    _groupClock
+      ..reset()
+      ..start();
     // The frame's mesh draws, collected once and shared by the groups.
-    group('collect', (f) {
-      meshDraws(f);
-      meshDraws(f, shadow: true);
-    });
-    group('skinning', addSkinning);
-    group('localShadows', addLocalShadows);
-    group('dusters', addEnlightenDusters);
-    group('gbuffer', addGBuffer);
-    group('depth', addDepthPasses);
-    group('hbao', addHbao);
-    group('cascades', addCascades);
-    group('lightGrid', addLightGrid);
-    group('main', addMainPass);
-    group('post', addPost);
-    group('skinningFinish', finishSkinning);
-    group('potential', (f) => potentialDraws = _potential(f));
+    meshDraws(f);
+    meshDraws(f, shadow: true);
+    _groupDone('collect');
+    addSkinning(f);
+    _groupDone('skinning');
+    addLocalShadows(f);
+    _groupDone('localShadows');
+    addEnlightenDusters(f);
+    _groupDone('dusters');
+    addGBuffer(f);
+    _groupDone('gbuffer');
+    addDepthPasses(f);
+    _groupDone('depth');
+    addHbao(f);
+    _groupDone('hbao');
+    addCascades(f);
+    _groupDone('cascades');
+    addLightGrid(f);
+    _groupDone('lightGrid');
+    addMainPass(f);
+    _groupDone('main');
+    addPost(f);
+    _groupDone('post');
+    finishSkinning(f);
+    _groupDone('skinningFinish');
+    potentialDraws = _potential(f);
+    _groupDone('potential');
     // The groups' share spent reading the slice (first uses).
     timings['loads'] = assets.loadMs - loadsBefore;
     warnings = context.warnings;
