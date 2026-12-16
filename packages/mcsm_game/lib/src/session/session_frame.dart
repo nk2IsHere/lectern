@@ -103,6 +103,7 @@ extension GameSessionFrame on GameSession {
   void dispose() {
     stopPreloading();
     disposeEnlighten(this);
+    unawaited(runtime.engine.closePoses());
   }
 
   LuaContext _newLua() {

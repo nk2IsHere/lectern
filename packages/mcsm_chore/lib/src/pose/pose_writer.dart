@@ -1,0 +1,249 @@
+import 'dart:typed_data';
+
+import 'package:vector_math/vector_math.dart';
+
+import '../mix/mixer.dart' show JointValue;
+import 'pose_assets.dart';
+import 'pose_ops.dart';
+
+/// One agent's records of a frame as the chore engine's control writes them,
+/// kept from frame to frame. The pose store copies them into the agent's
+/// `Binding` before a run.
+final class PoseOps {
+  PoseOps(this.assets);
+
+  /// The asset tables that the records' rows are of.
+  final PoseAssets assets;
+
+  /// The records, [opWords] words each, and their count.
+  var ops = Float64List(opWords * 64);
+  int count = 0;
+
+  /// The literal values, eight floats each, and their count.
+  var values = Float32List(8 * 16);
+  int valueCount = 0;
+
+  /// The layers and hints given out.
+  int layers = 0, hints = 0;
+
+  /// The frame of the pose store that these records are of.
+  int frame = -1;
+
+  /// The records of each finish, in their order.
+  final _finishes = Int32List(8);
+  int _finishCount = 0;
+
+  /// Empties the records for [frame].
+  void reset(int frame) {
+    this.frame = frame;
+    count = valueCount = layers = hints = _finishCount = 0;
+    _lookFirst = _lookCount = 0;
+  }
+
+  /// A new layer.
+  int layer() => layers++;
+
+  @pragma('vm:prefer-inline')
+  int _record() {
+    final at = count * opWords;
+    if (at + opWords > ops.length) _growOps();
+    count++;
+    return at;
+  }
+
+  // alloc: an agent with more records than any before
+  void _growOps() => ops = Float64List(ops.length * 2)..setAll(0, ops);
+
+  @pragma('vm:prefer-inline')
+  int _value() {
+    final at = valueCount * 8;
+    if (at + 8 > values.length) _growValues();
+    valueCount++;
+    return at ~/ 8;
+  }
+
+  // alloc: an agent with more literal values than any before
+  void _growValues() =>
+      values = Float32List(values.length * 2)..setAll(0, values);
+
+  /// Samples plan [plan] of [joints] joints at [time] into [layer].
+  void sample(
+    int layer,
+    int plan,
+    int joints,
+    double time,
+    double weight,
+    int priority,
+    double additiveMix, {
+    bool maskIdentity = true,
+  }) {
+    final o = _record(), d = ops;
+    d[o] = opSample;
+    d[o + 1] = layer.toDouble();
+    d[o + 2] = plan.toDouble();
+    d[o + 3] = time;
+    d[o + 4] = weight;
+    d[o + 5] = priority.toDouble();
+    d[o + 6] = additiveMix;
+    d[o + 7] = (hints * 2 + (maskIdentity ? 0 : 1)).toDouble();
+    hints += 2 * joints;
+  }
+
+  /// Adds rotation [q] and translation [t] to joint [joint] of [layer].
+  void entry(
+    int layer,
+    int joint,
+    Quaternion q,
+    Vector3 t,
+    int priority,
+    double weight,
+    double additiveMix,
+    bool additive,
+    double maskWeight,
+  ) {
+    final v = _put(q.storage, t.storage, 0);
+    final o = _record(), d = ops;
+    d[o] = opEntry;
+    d[o + 1] = layer.toDouble();
+    d[o + 2] = joint.toDouble();
+    d[o + 3] = (v * 2 + (additive ? 1 : 0)).toDouble();
+    d[o + 4] = weight;
+    d[o + 5] = priority.toDouble();
+    d[o + 6] = additiveMix;
+    d[o + 7] = maskWeight;
+  }
+
+  int _put(Float32List q, Float32List t, double last) {
+    final v = _value(), w = values, o = v * 8;
+    w[o] = q[0];
+    w[o + 1] = q[1];
+    w[o + 2] = q[2];
+    w[o + 3] = q[3];
+    w[o + 4] = t[0];
+    w[o + 5] = t[1];
+    w[o + 6] = t[2];
+    w[o + 7] = last;
+    return v;
+  }
+
+  /// Mixes [child] into [parent] at [priority] under the mask of row [mask],
+  /// -1 for none.
+  void merge(
+    int parent,
+    int child,
+    int mask,
+    double additiveMix,
+    int priority,
+    double maskScale,
+  ) {
+    final o = _record(), d = ops;
+    d[o] = opMerge;
+    d[o + 1] = parent.toDouble();
+    d[o + 2] = child.toDouble();
+    d[o + 3] = mask.toDouble();
+    d[o + 4] = additiveMix;
+    d[o + 5] = priority.toDouble();
+    d[o + 6] = maskScale;
+    d[o + 7] = 0;
+  }
+
+  void covered(int child) {
+    final o = _record(), d = ops;
+    d[o] = opCovered;
+    d[o + 1] = child.toDouble();
+    d.fillRange(o + 2, o + opWords, 0);
+  }
+
+  void cover(
+    int layer,
+    int mask,
+    double additiveMix,
+    double weight,
+    int priority,
+  ) {
+    final o = _record(), d = ops;
+    d[o] = opCover;
+    d[o + 1] = layer.toDouble();
+    d[o + 2] = mask.toDouble();
+    d[o + 3] = additiveMix;
+    d[o + 4] = weight;
+    d[o + 5] = priority.toDouble();
+    d[o + 6] = 0;
+    d[o + 7] = 0;
+  }
+
+  void blend(int layer, double weight, int priority) {
+    final o = _record(), d = ops;
+    d[o] = opBlend;
+    d[o + 1] = layer.toDouble();
+    d[o + 2] = 0;
+    d[o + 3] = 0;
+    d[o + 4] = weight;
+    d[o + 5] = priority.toDouble();
+    d[o + 6] = 0;
+    d[o + 7] = 0;
+  }
+
+  void blendEntry(int plan, int joints, double time, double weight) {
+    final o = _record(), d = ops;
+    d[o] = opBlendEntry;
+    d[o + 1] = 0;
+    d[o + 2] = plan.toDouble();
+    d[o + 3] = time;
+    d[o + 4] = weight;
+    d[o + 5] = 0;
+    d[o + 6] = 0;
+    d[o + 7] = (hints * 2).toDouble();
+    hints += 2 * joints;
+  }
+
+  void blendEnd(int layer) {
+    final o = _record(), d = ops;
+    d[o] = opBlendEnd;
+    d[o + 1] = layer.toDouble();
+    d.fillRange(o + 2, o + opWords, 0);
+  }
+
+  /// A private look node's value [p] for host joint [joint], applied by the
+  /// next [finish].
+  void look(int joint, JointValue p) {
+    _lookFirst = _lookCount == 0 ? valueCount : _lookFirst;
+    _put(p.rotation.storage, p.translation.storage, joint.toDouble());
+    _lookCount++;
+  }
+
+  int _lookFirst = 0, _lookCount = 0;
+
+  /// Finishes [layer], -1 for none, into pose range [posed] and absolute
+  /// range [absolute] with the looks since the last finish.
+  void finish(
+    int layer,
+    int posed,
+    int absolute,
+    int lastPosed,
+    int lastAbsolute,
+    int flags,
+    int mesh,
+  ) {
+    final o = _record(), d = ops;
+    d[o] = opFinish;
+    d[o + 1] = layer.toDouble();
+    d[o + 2] = posed.toDouble();
+    d[o + 3] = absolute.toDouble();
+    d[o + 4] = lastPosed.toDouble();
+    d[o + 5] = lastAbsolute.toDouble();
+    d[o + 6] = (flags + 8 * (mesh + 1)).toDouble();
+    d[o + 7] = (_lookFirst * 65536 + _lookCount).toDouble();
+    _lookFirst = _lookCount = 0;
+    if (_finishCount < _finishes.length) _finishes[_finishCount++] = o;
+  }
+
+  /// Marks every finish written so far to be left out of the next run.
+  void skipFinishes() {
+    for (var i = 0; i < _finishCount; i++) {
+      final o = _finishes[i];
+      final f = ops[o + 6].toInt();
+      if (f & finishSkip == 0) ops[o + 6] = (f + finishSkip).toDouble();
+    }
+  }
+}

@@ -1,6 +1,7 @@
 // The game session: a slice, its runtime, the dialog manager, the scenes and
 // the Lua state the game scripts run in, with LoadScript's reset (see
 // formats/telltale/engine-api/frame.md, "Boot and resets").
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -131,6 +132,14 @@ typedef EngineKeyCallback = void Function(PropSet set, int key);
 
 /// The engine under the game: run a slice from its Lua.
 class GameSession implements SceneHooks {
+  /// The worker isolates that each new session's poses mix on, none for 0.
+  /// The player and the route bench set it from [poseWorkersOfEnvironment].
+  static int poseWorkers = 0;
+
+  /// `MCSM_POSE_WORKERS`, 4 when it is not set.
+  static int poseWorkersOfEnvironment() =>
+      int.tryParse(Platform.environment['MCSM_POSE_WORKERS'] ?? '') ?? 4;
+
   GameSession(
     String slicePath, {
     this.onNewLua,

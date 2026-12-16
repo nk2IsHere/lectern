@@ -10,7 +10,6 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_runtime/mcsm_runtime.dart' show PoseReader;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -43,23 +42,6 @@ final class PackedPose extends MapBase<String, JointValue>
   /// boundary as ints; [data] is a view of the block, valid until the UI
   /// releases the frame that replaced this pose.
   PackedPose.at(this.skeleton, this._address, this._floats);
-
-  /// Packs [joints] (an engine pose's values) for skeleton [skeleton].
-  factory PackedPose.of(int skeleton, List<JointValue> joints) {
-    final d = Float32List(joints.length * 7);
-    for (var i = 0, o = 0; i < joints.length; i++, o += 7) {
-      final q = joints[i].rotation.storage, t = joints[i].translation.storage;
-      d
-        ..[o] = q[0]
-        ..[o + 1] = q[1]
-        ..[o + 2] = q[2]
-        ..[o + 3] = q[3]
-        ..[o + 4] = t[0]
-        ..[o + 5] = t[1]
-        ..[o + 6] = t[2];
-    }
-    return PackedPose(skeleton, d);
-  }
 
   final int skeleton;
 
@@ -213,16 +195,22 @@ final class PosePacker {
   // Without poseJoints' record (perf: one per pose a frame).
   Map<String, JointValue> _packOf(Map<String, JointValue> pose) {
     final sk = poseSkeleton(pose);
-    if (sk != null) {
-      return _packed(_ids[sk] ??= _register(sk), poseValues(pose)!);
-    }
+    if (sk != null)
+      return _packed(_ids[sk] ??= _register(sk), pose as PoseView);
     return pose.isEmpty ? const <String, JointValue>{} : pose;
   }
 
-  PackedPose _packed(int skeleton, List<JointValue> joints) {
-    final st = store;
-    if (st == null) return PackedPose.of(skeleton, joints);
-    final (address, floats) = st.write(joints);
+  PackedPose _packed(int skeleton, PoseView pose) {
+    final st = store, n = pose.length * 7;
+    if (st == null) {
+      return PackedPose(
+        skeleton,
+        Float32List.fromList(
+          Float32List.sublistView(pose.data, pose.offset, pose.offset + n),
+        ),
+      );
+    }
+    final (address, floats) = st.write(pose.data, pose.offset, n);
     return PackedPose.at(skeleton, address, floats);
   }
 
@@ -233,9 +221,9 @@ final class PosePacker {
   int packToStore(Map<String, JointValue> pose) {
     final sk = poseSkeleton(pose);
     if (sk == null) return -1;
-    final values = poseValues(pose)!;
-    lastAddress = store!.writeAddress(values);
-    lastFloats = values.length * poseFloatsPerJoint;
+    final view = pose as PoseView;
+    lastFloats = view.length * poseFloatsPerJoint;
+    lastAddress = store!.writeAddress(view.data, view.offset, lastFloats);
     return _ids[sk] ??= _register(sk);
   }
 

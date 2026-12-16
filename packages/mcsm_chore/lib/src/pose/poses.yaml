@@ -1,0 +1,31 @@
+# The chore engine's pose store. Each posed agent has one entity, by its
+# lower-cased name.
+# dart run prismarine_ecs:gen lib/src/pose/poses.yaml lib/src/pose/poses.g.dart
+name: poses
+components:
+  # The records of the agent's mix in this frame, eight words each, and the
+  # literal joint values that they read. The run is the run of the schedule
+  # that mixes the agent. The skeleton is a row of the skeletons' asset
+  # table.
+  Binding:
+    run: u32
+    skeleton: i32
+    ops: pool f64[8]
+    values: pool f32[8]
+  # The joint values that the next frame blends from, one per name slot of
+  # the skeleton: rotation x, y, z, w, translation x, y, z and 1 once
+  # written.
+  PoseLocal:
+    joints: pool f32[8]
+  # The absolute pose and the pose, two ranges of the name slots each.
+  PoseAbsolute:
+    joints: pool f32[7]
+  PoseWorld:
+    joints: pool f32[7]
+  # The key search hints of the sampled tracks.
+  PoseHints:
+    hints: pool i32
+  # The run of the schedule that runs now.
+  PoseRun:
+    single: true
+    run: u32

@@ -9,7 +9,6 @@ import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart' show malloc;
-import 'package:mcsm_chore/mcsm_chore.dart' show JointValue;
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 /// Floats per joint: rotation x, y, z, w and translation x, y, z.
@@ -102,26 +101,15 @@ final class PoseStore {
   int get bytes => _blocks.values.fold(0, (n, b) => n + b.capacity * 4);
   int get freeBlocks => _free.values.fold(0, (n, l) => n + l.length);
 
-  /// [joints]' values in a block of their own: its address and float count.
-  (int address, int floats) write(List<JointValue> joints) =>
-      (writeAddress(joints), joints.length * poseFloatsPerJoint);
+  /// [n] floats of [data] from [at] in a block of their own: its address
+  /// and float count.
+  (int address, int floats) write(Float32List data, int at, int n) =>
+      (writeAddress(data, at, n), n);
 
   /// [write]'s block address alone (perf: a record per pose a frame).
-  int writeAddress(List<JointValue> joints) {
-    final n = joints.length * poseFloatsPerJoint;
+  int writeAddress(Float32List data, int at, int n) {
     final b = _take(n);
-    final d = b.view;
-    for (var i = 0, o = 0; i < joints.length; i++, o += poseFloatsPerJoint) {
-      final q = joints[i].rotation.storage, t = joints[i].translation.storage;
-      d
-        ..[o] = q[0]
-        ..[o + 1] = q[1]
-        ..[o + 2] = q[2]
-        ..[o + 3] = q[3]
-        ..[o + 4] = t[0]
-        ..[o + 5] = t[1]
-        ..[o + 6] = t[2];
-    }
+    b.view.setRange(0, n, data, at);
     return b.address;
   }
 

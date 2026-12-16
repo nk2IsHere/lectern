@@ -10,17 +10,17 @@ import 'package:vector_math/vector_math.dart';
 import '../mix/mixer.dart';
 import '../model/model.dart';
 import '../slice/json_scan.dart';
-import 'joint_frame.dart';
 import 'mirror.dart';
 
 part 'clip_pools.dart';
 part 'clip_retarget.dart';
+part 'clip_samplers.dart';
 part 'clip_tables.dart';
 
 /// One glTF sampler: key times and flat values (3 or 4 per key), [n] key
 /// times from [t0] and their values from [v0] in [data]. A clip's samplers
 /// share one [data] in the order the bound joints sample them.
-class _Sampler {
+class _Sampler implements KeySampler {
   _Sampler(this.data, this.t0, this.n, this.v0, this.width, this.step)
     : _sorted = _ordered(data, t0, n);
 
@@ -43,10 +43,20 @@ class _Sampler {
   );
 
   /// The keys' pool, moved once into native memory ([Clip.settle]).
+  @override
   Float32List data;
+  @override
   final int t0, n, v0;
+  @override
   final int width;
+  @override
   final bool step;
+
+  @override
+  bool get sorted => _sorted;
+
+  @override
+  Float32List get oneValue => _one ?? _oneValue();
 
   // alloc-cold: a clip's retarget
   Float32List get times => Float32List.sublistView(data, t0, t0 + n);
@@ -184,18 +194,6 @@ class _Sampler {
     return _one = c;
   }
 
-  /// [vec3Into] into [out][o..o+2] (a [JointFrame] slot's translation).
-  void vec3At(Float32List out, int o, double t, [Int32List? hints, int k = 0]) {
-    if (n == 1) {
-      final c = _one ?? _oneValue();
-      out[o + 2] = c[2];
-      out[o + 1] = c[1];
-      out[o] = c[0];
-      return;
-    }
-    _vec3At(out, o, t, hints, k);
-  }
-
   void _vec3At(Float32List out, int o, double t, Int32List? hints, int k) {
     final i = _key(t, hints, k), v = data;
     // [_span]'s span in locals.
@@ -216,20 +214,6 @@ class _Sampler {
     out[o + 2] = v[a + 2] + (v[b + 2] - v[a + 2]) * f;
     out[o + 1] = v[a + 1] + (v[b + 1] - v[a + 1]) * f;
     out[o] = v[a] + (v[b] - v[a]) * f;
-  }
-
-  /// [quatInto] into [out][o..o+3] (a [JointFrame] slot's rotation): the
-  /// same values stored, then Quaternion.normalize on them.
-  void quatAt(Float32List out, int o, double t, [Int32List? hints, int k = 0]) {
-    if (n == 1) {
-      final c = _one ?? _oneValue();
-      out[o] = c[0];
-      out[o + 1] = c[1];
-      out[o + 2] = c[2];
-      out[o + 3] = c[3];
-      return;
-    }
-    _quatAt(out, o, t, hints, k);
   }
 
   void _quatAt(Float32List out, int o, double t, Int32List? hints, int k) {
@@ -478,49 +462,6 @@ class Clip {
   /// [sample] for a bound joint ([bind]): the same value, no lookups.
   JointValue sampleJoint(ClipJoint j, double t, {bool additive = false}) =>
       _sample(j.track, j.node, t, additive);
-
-  /// [sampleJoint] into a new slot of [f] (perf: the chore engine's joint
-  /// values are struct-of-arrays); the same float32 bits.
-  /// [hints] holds the search hints of one player of the clip, the
-  /// rotation's at [k] and the translation's at k + 1.
-  int sampleJointSlot(
-    ClipJoint j,
-    double t,
-    bool additive,
-    JointFrame f, [
-    Int32List? hints,
-    int k = 0,
-  ]) {
-    final s = f.slot();
-    final v = f.v, o = s * 8;
-    if (j._rotation case final r?) {
-      r.quatAt(v, o, t, hints, k);
-    } else if (additive) {
-      v[o] = 0;
-      v[o + 1] = 0;
-      v[o + 2] = 0;
-      v[o + 3] = 1;
-    } else {
-      final q = _rest[j.node].rotation.storage;
-      v[o] = q[0];
-      v[o + 1] = q[1];
-      v[o + 2] = q[2];
-      v[o + 3] = q[3];
-    }
-    if (j._translation case final tr?) {
-      tr.vec3At(v, o + 4, t, hints, k + 1);
-    } else if (additive) {
-      v[o + 4] = 0;
-      v[o + 5] = 0;
-      v[o + 6] = 0;
-    } else {
-      final p = _rest[j.node].translation.storage;
-      v[o + 4] = p[0];
-      v[o + 5] = p[1];
-      v[o + 6] = p[2];
-    }
-    return s;
-  }
 
   JointValue _sample(JointTrack track, int i, double t, bool additive) {
     // Into the chore engine's arena while one is active (perf).

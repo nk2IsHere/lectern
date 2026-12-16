@@ -276,7 +276,7 @@ void _engine() {
     expect(s.pose.keys.toList(), plain.keys.toList());
     expect(s.pose.length, plain.length);
     for (final MapEntry(:key, :value) in plain.entries) {
-      expect(identical(s.pose[key], value), isTrue);
+      expect(_bits(s.pose[key]), _bits(value));
       expect(s.pose.containsKey(key), isTrue);
     }
     expect(s.pose['nope'], isNull);

@@ -809,18 +809,12 @@ class AgentWorld {
         pose ??
         (poseOf == null ? _rec(agent).pose : poseOf!(agent)) ??
         const {};
-    // The engine's pose over this skeleton: its values by joint index (the
-    // same values its name lookup gives).
-    final values = identical(poseSkeleton(p), sk) ? poseValues(p) : null;
     // The poser holds only these references: the last one made for the
     // agent again while they are the same objects (perf: a poser and a
     // record per ask, several asks per agent a frame).
     final posers = pose == null ? _worldPosers : _posers;
     final had = posers[agent];
-    if (had != null &&
-        identical(had._sk, sk) &&
-        identical(had._pose, p) &&
-        identical(had._byIndex, values)) {
+    if (had != null && identical(had._sk, sk) && identical(had._pose, p)) {
       return had;
     }
     // A world's pose that moved refills its poser, which spares a poser per
@@ -830,10 +824,9 @@ class AgentWorld {
     if (pose == null && had != null) {
       return had
         .._sk = sk
-        .._pose = p
-        .._byIndex = values;
+        .._pose = p;
     }
-    return posers[agent] = JointPoser._(sk, p, values);
+    return posers[agent] = JointPoser._(sk, p);
   }
 
   /// The posers of the world's poses and of callers' poses, by agent.

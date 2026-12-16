@@ -1,10 +1,11 @@
-// The struct-of-arrays joint mixer (JointFrame) against the object mixer
-// (mixJointParts, JointOps) it replaces in the chore engine: bit for bit.
+// The pose system's joint mixer (PoseMixer) against the object mixer
+// (mixJointParts, JointOps) that the chore engine's look nodes use: bit for
+// bit, with the exact slerp of the engine's evaluation.
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_chore/src/clip/joint_frame.dart';
+import 'package:mcsm_chore/src/pose/pose_mixer.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -31,15 +32,13 @@ List<int> _jv(JointValue v) => [
 ];
 
 void main() {
-  // Both exes' additive weights by the slerp's own formula (the engine sets
-  // the flag around its evaluation) and the axis-angle form.
-  for (final exact in [false, true]) {
-    test('mix matches mixJointParts bit for bit (exact slerp $exact)', () {
-      jointSlerpExact = exact;
-      addTearDown(() => jointSlerpExact = false);
-      mixRounds();
-    });
-  }
+  // Both exes' additive weights by the slerp's own formula, which the engine
+  // sets around its evaluation.
+  test('mix matches mixJointParts bit for bit', () {
+    jointSlerpExact = true;
+    addTearDown(() => jointSlerpExact = false);
+    mixRounds();
+  });
   otherTests();
   exactScaleTests();
 }
@@ -71,12 +70,12 @@ void mixRounds() {
   };
 
   {
-    final f = JointFrame();
+    final f = PoseMixer();
     for (var round = 0; round < 20000; round++) {
-      f.reset();
+      f.begin(4);
       final n = 1 + rnd.nextInt(rnd.nextBool() ? 2 : 7);
       final entries = <MixEntry<JointValue>>[];
-      final layer = f.layer(4);
+      const layer = 0;
       for (var i = 0; i < n; i++) {
         final v = randomValue();
         final w = weight();
@@ -137,9 +136,9 @@ void otherTests() {
   };
 
   test('lerp and applyAdditive match JointOps bit for bit', () {
-    final f = JointFrame();
+    final f = PoseMixer();
     for (var round = 0; round < 20000; round++) {
-      f.reset();
+      f.begin(4);
       final a = randomValue(), b = randomValue();
       final t = rnd.nextInt(5) == 0 ? weight() : r(0, 1);
       expect(
@@ -152,17 +151,19 @@ void otherTests() {
           : (Quaternion(r(-1, 1), r(-1, 1), r(-1, 1), r(-1, 1))..normalize());
       final ops = JointOps(scale: scale, adjust: adjust);
       expect(
-        _jv(f.toValue(f.applyAdditive(f.load(a), f.load(b), scale, adjust))),
+        _jv(f.toValue(f.applyAdditiveOps(f.load(a), f.load(b), scale, adjust))),
         _jv(ops.applyAdditive(a, b)),
       );
     }
   });
 
   test('addMixed adds what addJointEntriesTo adds', () {
-    final f = JointFrame();
+    jointSlerpExact = true;
+    addTearDown(() => jointSlerpExact = false);
+    final f = PoseMixer();
     for (var round = 0; round < 5000; round++) {
-      f.reset();
-      final from = f.layer(3), to = f.layer(3);
+      f.begin(3);
+      const from = 0, to = 1;
       final ref = <MixEntry<JointValue>>[];
       final v = randomValue();
       final w = weight();
@@ -184,16 +185,9 @@ void otherTests() {
           maskScale: ms,
         );
       }
-      f.addMixed(
-        from,
-        to,
-        7,
-        mask: [1, m, 1],
-        outerAdditiveMix: am,
-        maskScale: ms,
-      );
+      f.addMixed(from, to, 7, Float64List.fromList([1, m, 1]), 0, am, ms);
       final got = <int>[];
-      for (var e = to.has(1) ? to.head[1] : -1; e >= 0; e = f.eNext[e]) {
+      for (var e = f.headOf(to, 1); e >= 0; e = f.eNext[e]) {
         got.add(e);
       }
       expect(got.length, ref.length);

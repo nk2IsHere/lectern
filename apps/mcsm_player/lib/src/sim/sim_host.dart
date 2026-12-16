@@ -132,6 +132,7 @@ class SimHost {
     SimStart? start,
     bool shareLog = true,
   }) {
+    GameSession.poseWorkers = GameSession.poseWorkersOfEnvironment();
     // Distinct dev-log lines once each (a free-walk ScriptError repeats
     // every frame).
     final seen = <String>{};

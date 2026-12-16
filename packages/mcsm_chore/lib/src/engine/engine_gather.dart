@@ -199,7 +199,7 @@ extension _ChoreGather on ChoreEngine {
     bool moverDrops,
     List<int> order,
   ) {
-    final f = _frame, jl = layer.joints;
+    final ops = layer.ops;
     // Indexed, and no per-binding closures (perf: each allocated a context
     // and a closure per binding per frame).
     final bindings = ai.bindings;
@@ -335,28 +335,20 @@ extension _ChoreGather on ChoreEngine {
               problems.add('no look-at axis clip $anim for $stem');
               continue;
             }
-            final (acPose, acAdd) = ac.bind(sk, sk.indexOfFn);
-            for (var k = 0; k < 2; k++) {
-              final additive = k == 1;
-              // By index (perf: an iterator per axis and kind a frame).
-              final joints = additive ? acAdd : acPose;
-              for (var ji = 0; ji < joints.length; ji++) {
-                final cj = joints[ji];
-                final j = cj.joint;
-                final mw = gm.weights?[j] ?? 1.0;
-                if (mw <= 0) continue;
-                final ew = w * mw;
-                f.addEntry(
-                  jl,
-                  j,
-                  ac.sampleJointSlot(cj, fr * ac.length, additive, f),
-                  rc.priority,
-                  ew,
-                  b.additiveMix,
-                  additive,
-                  ew,
-                );
-              }
+            // The axis clip's joints at the fraction of its length, under
+            // the resource's mask, at its weight.
+            if (ops != null) {
+              final a = ops.assets, plan = a.plan(ac, sk, gm, null);
+              ops.sample(
+                layer.joints,
+                plan,
+                a.planJoints(plan),
+                fr * ac.length,
+                w,
+                rc.priority,
+                b.additiveMix,
+                maskIdentity: false,
+              );
             }
           }
         case ResourceKind.chore:
@@ -366,8 +358,8 @@ extension _ChoreGather on ChoreEngine {
                 _wantJoints &&
                 sk != null &&
                 !gm.drop &&
-                b.additiveMix < 1 - 1e-6;
-            final covered = masks ? <JointLayer>[] : null;
+                b.additiveMix < 1 - 1e-6 &&
+                ops != null;
             final nAgents = n.agents;
             for (var nk = 0; nk < nAgents.length; nk++) {
               final nai = nAgents[nk];
@@ -376,7 +368,7 @@ extension _ChoreGather on ChoreEngine {
                 sk,
                 frame: ChoreEngine._composeOrNull(frame, target),
               ).parts();
-              covered?.add(parts.joints);
+              if (masks) ops.covered(parts.joints);
               // The nested mixer's entry masks lower additive layers at its
               // resource controller's contribution (the mask scale w): a
               // fading nested chore lets the look-at under it through as it
@@ -403,25 +395,15 @@ extension _ChoreGather on ChoreEngine {
             // cover get an additive identity entry carrying the mask (mask ·
             // controller contribution) [ORACLE ep107 BadlandsTownConstruct
             // struggle_yankHeartSecondTime_3].
-            if (covered != null) {
+            if (masks) {
               final weights = gm.weights;
-              final am = b.additiveMix;
-              for (var j = 0; j < sk!.joints.length; j++) {
-                if (_covers(covered, j)) continue;
-                final mw = weights?[j] ?? 1.0;
-                if (mw < 1e-5) continue;
-                final f = _frame;
-                f.addEntry(
-                  layer.joints,
-                  j,
-                  f.load(ChoreEngine._maskIdentity),
-                  rc.priority,
-                  mw,
-                  am,
-                  true,
-                  mw * w,
-                );
-              }
+              ops.cover(
+                layer.joints,
+                weights == null ? -1 : ops.assets.mask(weights),
+                b.additiveMix,
+                w,
+                rc.priority,
+              );
             }
           }
         default:
@@ -437,12 +419,16 @@ extension _ChoreGather on ChoreEngine {
             'mirrored resource ${r.file ?? r.nameCrc} played unmirrored',
           );
         }
-        if (_wantJoints && !gm.drop && sk != null) {
-          _addPlanEntries(
-            _posePlanOf(b, clip, sk, gm, mirror),
-            b,
+        if (_wantJoints && !gm.drop && sk != null && ops != null) {
+          final plan = _planOf(b, ops.assets, clip, sk, gm, mirror);
+          ops.sample(
             layer.joints,
+            plan,
+            ops.assets.planJoints(plan),
+            b.time,
             w,
+            rc.priority,
+            b.additiveMix,
           );
         }
         if (_wantValues && !dropProps) {
@@ -721,10 +707,11 @@ extension _ChoreGather on ChoreEngine {
               final a = sk.joints[j].animTranslationScale;
               t = _poseS..setValues(ts.x * a.x, ts.y * a.y, ts.z * a.z);
             }
-            f.addEntry(
-              jl,
+            ops?.entry(
+              layer.joints,
               j,
-              f.loadParts(q, t),
+              q,
+              t,
               rc.priority,
               w * mw,
               b.additiveMix,
@@ -736,15 +723,6 @@ extension _ChoreGather on ChoreEngine {
       }
     }
   }
-}
-
-/// Whether a layer of [covered] has joint [j] (a loop: a closure per joint
-/// gave each a context; perf).
-bool _covers(List<JointLayer> covered, int j) {
-  for (var i = 0; i < covered.length; i++) {
-    if (covered[i].has(j)) return true;
-  }
-  return false;
 }
 
 /// A Rotate Host Node value's rotation ([_ChoreGather._gatherLoop]).

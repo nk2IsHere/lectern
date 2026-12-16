@@ -1,17 +1,16 @@
 // The zero-copy pose store: a block comes back only after the UI released
 // the frame that replaced it.
-import 'package:mcsm_chore/mcsm_chore.dart' show JointValue;
+import 'dart:typed_data';
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
-import 'package:vector_math/vector_math.dart';
 
-List<JointValue> _joints(double x, int n) => [
-  for (var i = 0; i < n; i++)
-    JointValue(Quaternion(x, 0, 0, 1), Vector3(i.toDouble(), x, 0)),
-];
+Float32List _joints(double x, int n) => Float32List.fromList([
+  for (var i = 0; i < n; i++) ...[x, 0, 0, 1, i.toDouble(), x, 0],
+]);
 
 PackedPose _pose(PoseStore s, double x, [int n = 3]) {
-  final (a, f) = s.write(_joints(x, n));
+  final (a, f) = s.write(_joints(x, n), 0, n * 7);
   return PackedPose.at(0, a, f);
 }
 

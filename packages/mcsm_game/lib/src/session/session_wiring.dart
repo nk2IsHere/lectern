@@ -12,6 +12,9 @@ extension _GameSessionWiring on GameSession {
       ..camera.logChanges = false;
     // The season's exe's engine rules.
     runtime.engine.rules = season.engineRules;
+    if (GameSession.poseWorkers > 0) {
+      unawaited(runtime.engine.poses.startWorkers(GameSession.poseWorkers));
+    }
     runtime.props.snapWritesValue = _holdsEmbeddedValue;
     // Attachment targets are the live scenes' agents (AgentDuplicate's too).
     runtime.world.agentExists = (a) => scenes.findAgent(a) != null;

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io' show Platform;
-import 'dart:math' as math show sqrt;
 import 'dart:typed_data';
 
 import 'package:prismarine_kept/prismarine_kept.dart';
@@ -9,7 +8,6 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../clip/clip.dart';
-import '../clip/joint_frame.dart';
 import '../clip/mirror.dart';
 import '../clip/quat.dart';
 import '../mix/groups.dart';
@@ -21,6 +19,11 @@ import '../model/curve.dart';
 import '../model/model.dart';
 import '../model/problems.dart';
 import '../model/symbol.dart';
+import '../pose/pose_assets.dart';
+import '../pose/pose_ops.dart';
+import '../pose/pose_store.dart';
+import '../pose/pose_view.dart';
+import '../pose/pose_writer.dart';
 import '../slice/slice_index.dart';
 import 'chore_inst.dart';
 import 'controller.dart';
@@ -338,7 +341,6 @@ class ChoreEngine {
     _evals++;
     _arena.reset();
     _mixPool.reset();
-    _frame.reset();
     _layersUsed = 0;
     return _inArena(() {
       _pass = _Pass.nonJoints;
@@ -385,10 +387,17 @@ class ChoreEngine {
           final v = states[a];
           if (v == null || !inView(a)) continue;
           final slot = _slotOf(a);
-          _currentOf(slot)?.unhold();
+          final c = _currentOf(slot);
+          c?.unhold();
+          // The agent's records run again with its finishes of the poses
+          // pass left out and this one added.
+          if (c != null && c.entity.id >= 0) {
+            poses.opsOf(c.entity.id).skipFinishes();
+          }
           states[a] = _finishPose(slot, _perAgent[a], v);
           heldMixed.add(a);
         }
+        _runFinishes();
       } finally {
         _pass = _Pass.all;
       }
@@ -410,7 +419,7 @@ class ChoreEngine {
   final _mixPool = JointMixPool()
     ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
 
-  /// The frame's agent and clip layers, recycled with [_frame] (perf: a
+  /// The frame's agent and clip layers, recycled at each evaluation (perf: a
   /// layer, its maps and lists per agent a frame): none outlives
   /// [evaluate], and no field keeps one or its parts.
   final _layers = <_Layer>[];
@@ -436,13 +445,6 @@ class ChoreEngine {
   /// (cleared each pass, their storage kept; perf).
   final _perAgent = KeptMap<String, _Layer>();
   final _clipsScratch = KeptList<ClipLayer>();
-
-  /// A blend layer's running sums by joint, the pass that touched each joint
-  /// last and the joints in the order in which they came.
-  var _blendSums = Float64List(0);
-  var _blendSeen = Int32List(0);
-  final _blendOrder = KeptList<int>();
-  int _blendStamp = 0;
 
   /// With [EngineRules.skeletonsMixWhenDrawn]: whether [agent]'s skeleton
   /// mixes at its first use in the frame (it drew last frame); null mixes
@@ -481,10 +483,30 @@ class ChoreEngine {
   int _evals = 0;
   int _layersUsed = 0;
 
-  /// The frame's joint values and mix entries, struct-of-arrays (perf;
-  /// [JointFrame]): recycled at the start of each [evaluate].
-  final _frame = JointFrame()
-    ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
+  /// The agents' poses, their records and the system that mixes them.
+  ChorePoses get poses => _posesOrNull ??= ChorePoses();
+  ChorePoses? _posesOrNull;
+
+  /// Closes the pose store, its workers and its tables. The engine must not
+  /// evaluate after.
+  Future<void> closePoses() async {
+    final p = _posesOrNull;
+    _posesOrNull = null;
+    await p?.close();
+  }
+
+  /// The records of the agent that the poses pass gathers, null in the
+  /// values pass.
+  PoseOps? _poseOps;
+
+  /// The agents whose records the next run mixes, each once.
+  final _pending = KeptList<_Current>();
+
+  /// The parents that [_mixParents] finished, in their order.
+  final _earlyNames = KeptList<String>();
+
+  /// A binding without a group mask.
+  static const _noMask = GroupMask(false, null);
 
   static const _locationInfo = 'Scene: Location Info';
 
@@ -680,7 +702,12 @@ class ChoreEngine {
     final key = lowerName(agent);
     // alloc: once per destroyed agent
     _driven.removeWhere((k) => lowerName(k) == key);
-    if (_current.remove(key) != null) _currentGen++;
+    final gone = _current.remove(key);
+    if (gone != null) {
+      _currentGen++;
+      if (gone.entity.id >= 0) poses.despawn(gone.entity.id);
+      gone.entity.id = -1;
+    }
     _forgetSlots(key);
     _moverRotation.remove(lowerName(agent));
     _privateHeld.remove(lowerName(agent));
@@ -715,18 +742,6 @@ class ChoreEngine {
 
   /// Moves when [_current] gains or loses an agent.
   int _currentGen = 0;
-
-  /// [finishMain] of the frame's last mix over [base]: the slot of the
-  /// blended absolute value, or −1 when it is [base] itself (no main).
-  static int _finishMainSlot(JointFrame f, JointValue base) {
-    if (!f.hasMain) return -1;
-    if (f.coverage >= 1 - 1e-5) return f.main;
-    return f.lerp(f.load(base), f.main, f.coverage);
-  }
-
-  static final _maskIdentity = JointValue.identity();
-
-  final _animatedOf = Expando<Map<SkeletonData, List<bool>>>('animated joints');
 
   final _heldByAgent = <String, Set<String>>{};
 
@@ -830,19 +845,7 @@ final _locationKey = symbolOf('Scene: Location Info');
 /// [ChoreEngine._gather]'s pass: every value, or the frame's two halves.
 enum _Pass { all, nonJoints, joints }
 
-/// A skeleton's per-joint values as a read-only map by joint name, in
-/// joint order (a skeleton with unique names): what a map built joint by
-/// joint holds, without the hashing (perf).
-/// The skeleton and per-joint values (in its joint order) behind [pose], when
-/// the engine made it for a skeleton with unique joint names; null for any
-/// other map. For packing a pose flat (perf: the sim isolate's snapshot).
-(SkeletonData, List<JointValue>)? poseJoints(Map<String, JointValue> pose) =>
-    pose is _JointMap ? (pose._sk, pose._values) : null;
-
-/// [poseJoints]' skeleton alone, without the record (perf).
+/// The skeleton of [pose] when the engine made it over one with unique joint
+/// names, null for any other map. Its floats are the [PoseView]'s.
 SkeletonData? poseSkeleton(Map<String, JointValue> pose) =>
-    pose is _JointMap ? pose._sk : null;
-
-/// [poseJoints]' values alone, without the record (perf).
-List<JointValue>? poseValues(Map<String, JointValue> pose) =>
-    pose is _JointMap ? pose._values : null;
+    pose is PoseView ? pose.skeleton : null;

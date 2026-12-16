@@ -1,29 +1,26 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
-import '../mix/mixer.dart' show JointOps, JointValue, jointSlerpExact;
+import '../mix/mixer.dart' show JointOps, JointValue;
 
-/// One frame's joint values and joint mix entries as struct-of-arrays (perf:
-/// crowd scenes mix about 11,600 joints a frame).
+/// One agent's joint values and joint mix entries as struct-of-arrays, the
+/// scratch of the pose system on one isolate.
 ///
 /// A value is a slot of 8 float32s in [v] (rotation x, y, z, w, translation
-/// x, y, z, one unused), the storage a [JointValue] has, so copies are exact.
-/// An entry is an index into the e* lists (a [MixEntry]'s fields and the next
-/// entry of its joint); a [JointLayer] chains each joint's entries in order.
-/// The kernels are [JointOps]' arithmetic operation for operation, rounding
-/// to float32 where it does, so results are bit-identical. [reset] recycles
-/// everything at the engine's next evaluation.
-final class JointFrame {
-  JointFrame();
-
+/// x, y, z, one unused). An entry is an index into the e* lists. A layer
+/// chains each joint's entries in order. Layers are numbers from 0, each over
+/// the [joints] of the agent's skeleton, and are empty until their first
+/// entry after [begin]. The kernels are [JointOps]' arithmetic operation for
+/// operation with its exact slerp, rounding to float32 where it does, so
+/// results are bit-identical.
+final class PoseMixer {
   /// The value slots, 8 floats each.
   Float32List v = Float32List(8 * 1024);
   int _nv = _first;
 
-  /// Slot 0 always holds the identity (the additive identity).
+  /// Slot 0 always holds the identity.
   static const identity = 0;
 
   // Slot 1: the intermediate of [_w1Twice].
@@ -38,36 +35,35 @@ final class JointFrame {
   Float64List eAddMix = Float64List(1024);
   Uint8List eAdd = Uint8List(1024);
 
-  final _layers = <JointLayer>[];
-  int _nl = 0;
+  /// The joints of each layer.
+  int joints = 0;
 
-  /// Debug: [reset] overwrites the frame's values and entry weights with
-  /// NaN, so a read of a recycled one shows in the output (fingerprints).
-  bool poison = false;
+  /// Per layer and joint its first and last entry, and per layer the joints
+  /// in the order of their first entries.
+  Int32List _head = Int32List(0), _tail = Int32List(0);
+  Int32List _touched = Int32List(0);
+  Int32List _nTouched = Int32List(0), _stamps = Int32List(0);
+  int _stamp = 0;
 
   int get usedValues => _nv;
   int get usedEntries => _ne;
 
-  /// Every slot, entry and layer handed out since the last reset is free.
-  void reset() {
-    if (poison) {
-      this.v.fillRange(_first * 8, _nv * 8, double.nan);
-      eW.fillRange(0, _ne, double.nan);
-      eMaskW.fillRange(0, _ne, double.nan);
-      eAddMix.fillRange(0, _ne, double.nan);
-    }
-    for (var i = 0; i < _nl; i++) {
-      _layers[i]._clear();
-    }
-    _nl = 0;
+  /// Starts an agent with [joints] joints a layer: every slot, entry and
+  /// layer is free.
+  void begin(int joints) {
+    this.joints = joints;
     _nv = _first;
     _ne = 0;
+    if (++_stamp == 0x40000000) {
+      _stamps.fillRange(0, _stamps.length, 0);
+      _stamp = 1;
+    }
     final v = this.v;
     v.fillRange(0, 8, 0);
     v[3] = 1;
   }
 
-  /// A new value slot (its contents undefined).
+  /// A new value slot, its contents undefined.
   @pragma('vm:prefer-inline')
   int slot() {
     final s = _nv;
@@ -76,82 +72,86 @@ final class JointFrame {
     return s;
   }
 
+  // alloc: an agent with more values than any before
   void _growValues() {
-    final n = Float32List(v.length * 2)..setAll(0, v);
-    v = n;
+    v = Float32List(v.length * 2)..setAll(0, v);
   }
 
+  /// A slot holding the seven floats of [src] from [o].
+  @pragma('vm:prefer-inline')
+  int loadFrom(Float32List src, int o) {
+    final s = slot();
+    final v = this.v, d = s * 8;
+    v[d] = src[o];
+    v[d + 1] = src[o + 1];
+    v[d + 2] = src[o + 2];
+    v[d + 3] = src[o + 3];
+    v[d + 4] = src[o + 4];
+    v[d + 5] = src[o + 5];
+    v[d + 6] = src[o + 6];
+    return s;
+  }
+
+  // alloc-cold: tests
   /// A slot holding [j]'s values.
   int load(JointValue j) {
     final s = slot();
     final v = this.v, o = s * 8;
-    final q = j.rotation.storage, t = j.translation.storage;
-    v[o] = q[0];
-    v[o + 1] = q[1];
-    v[o + 2] = q[2];
-    v[o + 3] = q[3];
-    v[o + 4] = t[0];
-    v[o + 5] = t[1];
-    v[o + 6] = t[2];
+    v.setRange(o, o + 4, j.rotation.storage);
+    v.setRange(o + 4, o + 7, j.translation.storage);
     return s;
   }
 
-  /// A slot holding rotation [q] and translation [t] ([load] without the
-  /// value).
-  int loadParts(Quaternion q, Vector3 t) {
-    final s = slot();
-    final v = this.v, o = s * 8;
-    final qs = q.storage, ts = t.storage;
-    v[o] = qs[0];
-    v[o + 1] = qs[1];
-    v[o + 2] = qs[2];
-    v[o + 3] = qs[3];
-    v[o + 4] = ts[0];
-    v[o + 5] = ts[1];
-    v[o + 6] = ts[2];
-    return s;
+  // alloc-cold: tests
+  /// Slot [s] as a new value.
+  JointValue toValue(int s) {
+    final o = s * 8;
+    return JointValue(
+      Quaternion(v[o], v[o + 1], v[o + 2], v[o + 3]),
+      Vector3(v[o + 4], v[o + 5], v[o + 6]),
+    );
   }
-
-  /// Copies slot [s] into [out] (exact); returns [out].
-  JointValue store(int s, JointValue out) {
-    final v = this.v, o = s * 8;
-    final q = out.rotation.storage, t = out.translation.storage;
-    q[0] = v[o];
-    q[1] = v[o + 1];
-    q[2] = v[o + 2];
-    q[3] = v[o + 3];
-    t[0] = v[o + 4];
-    t[1] = v[o + 5];
-    t[2] = v[o + 6];
-    return out;
-  }
-
-  /// Slot [s] as a new owned value.
-  JointValue toValue(int s) =>
-      store(s, JointValue(Quaternion(0, 0, 0, 0), Vector3.zero()));
 
   // --- Layers --------------------------------------------------------------
 
-  /// An empty layer for [n] joints.
-  JointLayer layer(int n) {
-    final JointLayer l;
-    if (_nl < _layers.length) {
-      l = _layers[_nl];
-    } else {
-      l = JointLayer._();
-      _layers.add(l);
-    }
-    _nl++;
-    l._ensure(n);
-    return l;
+  /// Makes layer [l] empty for this agent at its first use.
+  @pragma('vm:prefer-inline')
+  void _open(int l) {
+    if (l >= _stamps.length) _growLayers(l + 1);
+    if (_stamps[l] == _stamp) return;
+    _stamps[l] = _stamp;
+    _nTouched[l] = 0;
+    final n = joints, b = l * n;
+    if (b + n > _head.length) _growJoints(b + n);
+    _head.fillRange(b, b + n, -1);
   }
 
-  /// Appends an entry for joint [j] to [l] ([MixEntry]'s fields).
-  // Named apart from `add`: a method shares its selector's calling
-  // convention, and `add` is called on dynamic receivers elsewhere, which
-  // kept its doubles boxed (a box per entry; perf).
+  // alloc: more layers than any agent before
+  void _growLayers(int n) {
+    final c = math.max(n, _stamps.length * 2);
+    _stamps = Int32List(c)..setRange(0, _stamps.length, _stamps);
+    _nTouched = Int32List(c)..setRange(0, _nTouched.length, _nTouched);
+  }
+
+  // alloc: more layer joints than any agent before
+  void _growJoints(int n) {
+    final c = math.max(n, _head.length * 2);
+    _head = Int32List(c)..setRange(0, _head.length, _head);
+    _tail = Int32List(c)..setRange(0, _tail.length, _tail);
+    _touched = Int32List(c)..setRange(0, _touched.length, _touched);
+  }
+
+  /// Whether joint [j] of layer [l] has entries.
+  @pragma('vm:prefer-inline')
+  bool has(int l, int j) =>
+      l < _stamps.length && _stamps[l] == _stamp && _head[l * joints + j] >= 0;
+
+  /// The first entry of joint [j] of layer [l], -1 for none.
+  int headOf(int l, int j) => has(l, j) ? _head[l * joints + j] : -1;
+
+  /// Appends an entry for joint [j] to layer [l].
   void addEntry(
-    JointLayer l,
+    int l,
     int j,
     int slot,
     int priority,
@@ -160,6 +160,7 @@ final class JointFrame {
     bool additive,
     double maskWeight,
   ) {
+    _open(l);
     final e = _ne;
     if (e == _eCap) _growEntries();
     _ne = e + 1;
@@ -170,18 +171,18 @@ final class JointFrame {
     eAddMix[e] = additiveMix;
     eAdd[e] = additive ? 1 : 0;
     eNext[e] = -1;
-    if (j >= l.n) l._ensure(j + 1);
-    final h = l.head;
-    if (h[j] < 0) {
-      h[j] = e;
-      l.tail[j] = e;
-      l._touch(j);
+    final i = l * joints + j;
+    if (_head[i] < 0) {
+      _head[i] = e;
+      _tail[i] = e;
+      _touched[l * joints + _nTouched[l]++] = j;
     } else {
-      eNext[l.tail[j]] = e;
-      l.tail[j] = e;
+      eNext[_tail[i]] = e;
+      _tail[i] = e;
     }
   }
 
+  // alloc: an agent with more entries than any before
   void _growEntries() {
     final n = _eCap * 2;
     eSlot = Int32List(n)..setAll(0, eSlot);
@@ -205,10 +206,10 @@ final class JointFrame {
   var _shownSlot = Int32List(16);
   var _shownW = Float64List(16);
 
-  /// [mixJointParts] of joint [j]'s entries in [l], into [hasMain], [main],
-  /// [coverage], [hasAdditive], [additive], [additiveMix].
-  void mix(JointLayer l, int j) {
-    final first = j < l.n ? l.head[j] : -1;
+  /// [mixJointParts] of joint [j]'s entries in layer [l], into [hasMain],
+  /// [main], [coverage], [hasAdditive], [additive], [additiveMix].
+  void mix(int l, int j) {
+    final first = headOf(l, j);
     if (first < 0) {
       // No entries: an empty list's general mix.
       _parts(false, 0, 0.0, false, 0, 1.0);
@@ -263,14 +264,17 @@ final class JointFrame {
   }
 
   /// The live entries (weight ≥ 1e-5) of the chain from [first] by priority,
-  /// highest first, ties in insertion order, into [_sorted]; their count.
+  /// highest first, ties in insertion order, into [_sorted]. Returns their
+  /// count.
   int _sortLive(int first) {
     var n = 0;
     final pri = ePri, w = eW;
     for (var e = first; e >= 0; e = eNext[e]) {
-      // (Negated so a NaN weight counts as dead, as the reference's filter.)
+      // Negated so that a NaN weight counts as dead, as the reference's
+      // filter does.
       if (!(w[e] >= 1e-5)) continue;
       if (n == _sorted.length) {
+        // alloc: a joint with more entries than any before
         _sorted = Int32List(n * 2)..setAll(0, _sorted);
       }
       final s = _sorted;
@@ -316,7 +320,9 @@ final class JointFrame {
           ? _w1(eSlot[only], w[only] / sum)
           : _weightedSumOf(start, end, sum);
       if (shownN == _shownSlot.length) {
+        // alloc: a joint with more groups than any before
         _shownSlot = Int32List(shownN * 2)..setAll(0, _shownSlot);
+        // alloc: a joint with more groups than any before
         _shownW = Float64List(shownN * 2)..setAll(0, _shownW);
       }
       _shownSlot[shownN] = value;
@@ -354,39 +360,28 @@ final class JointFrame {
     _parts(shownN > 0, mixed, cov, any, any ? acc : 0, remA);
   }
 
-  /// Mixes each joint of [from] and adds its parts to [to] as entries at
-  /// [priority] (MixParts.addEntriesTo per joint: the main at coverage ×
-  /// mask, the additive delta at mask), masked by [mask] (per joint, null:
-  /// 1), with the outer resource's [outerAdditiveMix]. Joints the mask
-  /// zeroes are not mixed.
+  /// Mixes each joint of layer [from] and adds its parts to layer [to] as
+  /// entries at [priority]: the main at coverage × mask, the additive delta
+  /// at mask. The mask of joint j is [mask] at [maskAt] + j, or 1 without a
+  /// mask. [outerAdditiveMix] is the outer resource's and [maskScale] scales
+  /// the entries' mask weights. Joints that the mask zeroes are not mixed.
   void addMixed(
-    JointLayer from,
-    JointLayer to,
-    int priority, {
-    List<double>? mask,
-    double outerAdditiveMix = 1,
-    double maskScale = 1,
-  }) => addMixedAt(from, to, priority, mask, outerAdditiveMix, maskScale);
-
-  /// [addMixed] with positional parameters (AOT passes named ones boxed).
-  void addMixedAt(
-    JointLayer from,
-    JointLayer to,
+    int from,
+    int to,
     int priority,
-    List<double>? mask,
+    Float64List? mask,
+    int maskAt,
     double outerAdditiveMix,
     double maskScale,
   ) {
-    final touched = from._touched;
-    for (var k = 0; k < from._nTouched; k++) {
-      final j = touched[k];
-      final m = mask?[j] ?? 1.0;
+    if (from >= _stamps.length || _stamps[from] != _stamp) return;
+    final base = from * joints;
+    for (var k = 0; k < _nTouched[from]; k++) {
+      final j = _touched[base + k];
+      final m = mask == null ? 1.0 : mask[maskAt + j];
       if (m <= 0) continue;
       mix(from, j);
       final am = outerAdditiveMix * additiveMix;
-      // The entry's mask weight is mask · ctrl contribution · wParent, so a
-      // fading nested chore masks the additive layers below it only as far
-      // as it covers them [maskScale].
       if (hasMain && coverage * m >= 1e-5) {
         addEntry(to, j, main, priority, coverage * m, am, false, m * maskScale);
       }
@@ -442,12 +437,12 @@ final class JointFrame {
       v[o + 3] = 1;
       return;
     }
-    _normalize(v, o);
+    normalize(v, o);
   }
 
-  /// Quaternion.normalize.
+  /// Quaternion.normalize of the rotation at [o] of [v].
   @pragma('vm:prefer-inline')
-  static void _normalize(Float32List v, int o) {
+  static void normalize(Float32List v, int o) {
     final x = v[o], y = v[o + 1], z = v[o + 2], w = v[o + 3];
     final l = math.sqrt((x * x) + (y * y) + (z * z) + (w * w));
     if (l == 0.0) return;
@@ -519,75 +514,34 @@ final class JointFrame {
     return s;
   }
 
-  /// JointOps._slerpFromIdentityInto: the rotation at [i] → [o].
+  /// JointOps._slerpFromIdentityInto with the exact slerp: the rotation at
+  /// [i] into [o].
   static void _slerpFromIdentity(Float32List v, int o, int i, double w) {
     final qw = v[i + 3];
     final neg = qw < 0;
     final rx = neg ? -v[i] : v[i], ry = neg ? -v[i + 1] : v[i + 1];
     final rz = neg ? -v[i + 2] : v[i + 2], rw = neg ? -qw : qw;
-    if (jointSlerpExact) {
-      // JointOps' zero and vector-less rotations: the identity.
-      if (rx * rx + ry * ry + rz * rz < 1e-20) {
-        v[o] = 0;
-        v[o + 1] = 0;
-        v[o + 2] = 0;
-        v[o + 3] = 1;
-        return;
-      }
-      JointOps.slerpScales(rw, w);
-      final a = JointOps.slerpScale[0], b = JointOps.slerpScale[1];
-      v[o] = rx * b;
-      v[o + 1] = ry * b;
-      v[o + 2] = rz * b;
-      v[o + 3] = a + rw * b;
-      return;
-    }
-    final c = rw.isNaN ? 1.0 : (rw < -1.0 ? -1.0 : (rw > 1.0 ? 1.0 : rw));
-    final angle = 2 * libm.acos(c);
-    final h = 1 - rw * rw;
-    final sinHalf = math.sqrt(h < 0 ? 0.0 : h);
-    if (sinHalf < 1e-7) {
+    // JointOps' zero and vector-less rotations: the identity.
+    if (rx * rx + ry * ry + rz * rz < 1e-20) {
       v[o] = 0;
       v[o + 1] = 0;
       v[o + 2] = 0;
       v[o + 3] = 1;
       return;
     }
-    // The axis as a float32 Vector3 (setValues, then scale(1 / sinHalf)),
-    // then quatAxisAngle.
-    v[o + 2] = rz;
-    v[o + 1] = ry;
-    v[o] = rx;
-    final k = 1.0 / sinHalf;
-    v[o + 2] = v[o + 2] * k;
-    v[o + 1] = v[o + 1] * k;
-    v[o] = v[o] * k;
-    final ax = v[o], ay = v[o + 1], az = v[o + 2];
-    // Vector3.length: z², then y², then x².
-    var len2 = az * az;
-    len2 += ay * ay;
-    len2 += ax * ax;
-    final len = math.sqrt(len2);
-    if (len == 0.0) {
-      v[o] = 0;
-      v[o + 1] = 0;
-      v[o + 2] = 0;
-      v[o + 3] = 0;
-      return;
-    }
-    final radians = angle * w;
-    final halfSin = libm.sin(radians * 0.5) / len;
-    v[o] = ax * halfSin;
-    v[o + 1] = ay * halfSin;
-    v[o + 2] = az * halfSin;
-    v[o + 3] = libm.cos(radians * 0.5);
+    JointOps.slerpScales(rw, w);
+    final a = JointOps.slerpScale[0], b = JointOps.slerpScale[1];
+    v[o] = rx * b;
+    v[o + 1] = ry * b;
+    v[o + 2] = rz * b;
+    v[o + 3] = a + rw * b;
   }
 
   /// JointOps._combineAdd: (acc.q ⊗ d.q, acc.t + d.t).
   int _combineAdd(int acc, int d) {
     final s = slot();
     final v = this.v, o = s * 8, a = acc * 8, b = d * 8;
-    _mul(v, o, a, b);
+    mul(v, o, a, b);
     v[o + 6] = v[a + 6];
     v[o + 5] = v[a + 5];
     v[o + 4] = v[a + 4];
@@ -598,9 +552,9 @@ final class JointFrame {
   }
 
   /// JointOps._mulInto: the Hamilton product of the rotations at [a] and
-  /// [b] into [o] ([o] is neither).
+  /// [b] into [o], which is neither.
   @pragma('vm:prefer-inline')
-  static void _mul(Float32List v, int o, int a, int b) {
+  static void mul(Float32List v, int o, int a, int b) {
     final ax = v[a], ay = v[a + 1], az = v[a + 2], aw = v[a + 3];
     final bx = v[b], by = v[b + 1], bz = v[b + 2], bw = v[b + 3];
     v[o] = aw * bx + ax * bw + ay * bz - az * by;
@@ -620,7 +574,7 @@ final class JointFrame {
     v[o + 1] = ay * (1 - t) + by * g;
     v[o + 2] = az * (1 - t) + bz * g;
     v[o + 3] = aw * (1 - t) + bw * g;
-    _normalize(v, o);
+    normalize(v, o);
     // _d = (b.T − a.T)·t as a float32 Vector3, then a.T + _d.
     for (var k = 6; k >= 4; k--) {
       v[o + k] = v[bo + k];
@@ -631,28 +585,36 @@ final class JointFrame {
     return s;
   }
 
-  // _rotate's scratch: u, t, the cross product, d.
+  // [rotate]'s scratch: u, t, the cross product, d.
   final _r = Float32List(16);
 
-  /// JointOps.applyAdditiveTo with the bone's S [scale] and R [adjust]:
-  /// T' = T + R·(S·(Q·Ta)), Q' = Q ⊗ Qa.
-  int applyAdditive(int base, int acc, double scale, Quaternion? adjust) {
+  /// JointOps.applyAdditiveTo with the bone's S [scale] and, with [adjusts],
+  /// its R ([ax], [ay], [az], [aw]): T' = T + R·(S·(Q·Ta)), Q' = Q ⊗ Qa.
+  int applyAdditive(
+    int base,
+    int acc,
+    double scale,
+    bool adjusts,
+    double ax,
+    double ay,
+    double az,
+    double aw,
+  ) {
     final s = slot();
     final v = this.v, o = s * 8, b = base * 8, a = acc * 8;
     final r = _r;
     // d = rotate(base.q, acc.t)·scale, in r[12..14].
-    _rotate(r, 12, v[b], v[b + 1], v[b + 2], v[b + 3], v, a + 4);
+    rotate(r, 12, v[b], v[b + 1], v[b + 2], v[b + 3], v, a + 4);
     r[14] = r[14] * scale;
     r[13] = r[13] * scale;
     r[12] = r[12] * scale;
-    _mul(v, o, b, a);
-    if (adjust != null) {
-      final q = adjust.storage;
+    mul(v, o, b, a);
+    if (adjusts) {
       // _ad2 = rotate(adjust, d), in r[12..14] (d copied out first).
       r[8] = r[12];
       r[9] = r[13];
       r[10] = r[14];
-      _rotate(r, 12, q[0], q[1], q[2], q[3], r, 8);
+      rotate(r, 12, ax, ay, az, aw, r, 8);
     }
     v[o + 6] = v[b + 6];
     v[o + 5] = v[b + 5];
@@ -663,10 +625,39 @@ final class JointFrame {
     return s;
   }
 
+  /// [JointOps.applyAdditive] with the ops of a bone as a value, for tests.
+  int applyAdditiveOps(int base, int acc, double scale, Quaternion? adjust) =>
+      applyAdditive(
+        base,
+        acc,
+        scale,
+        adjust != null,
+        adjust?.x ?? 0,
+        adjust?.y ?? 0,
+        adjust?.z ?? 0,
+        adjust?.w ?? 1,
+      );
+
+  /// The composition (p.q ⊗ v.q, rotate(p.q, v.t) + p.t) of the value at
+  /// slot [p] onto slot [v] into a new slot, as a private look node turns
+  /// its host.
+  int compose(int p, int vs) {
+    final s = slot();
+    final v = this.v, o = s * 8, a = p * 8, b = vs * 8;
+    mul(v, o, a, b);
+    final r = _r;
+    rotate(r, 12, v[a], v[a + 1], v[a + 2], v[a + 3], v, b + 4);
+    // Vector3's +: a new vector of the sums.
+    v[o + 4] = r[12] + v[a + 4];
+    v[o + 5] = r[13] + v[a + 5];
+    v[o + 6] = r[14] + v[a + 6];
+    return s;
+  }
+
   /// JointOps._rotateInto: q·(vx, vy, vz)·q⁻¹ (the vector at [vi] of [vs])
   /// into [r][o..o+2], each step rounded as Vector3's operators do. Uses
   /// [r][0..7] as scratch.
-  static void _rotate(
+  static void rotate(
     Float32List r,
     int o,
     double qx,
@@ -705,49 +696,5 @@ final class JointFrame {
     r[o + 2] = r[o + 2] + r[6];
     r[o + 1] = r[o + 1] + r[5];
     r[o] = r[o] + r[4];
-  }
-}
-
-/// Per joint, a chain of [JointFrame] entries in insertion order (perf: a
-/// list of MixEntry objects per joint before).
-final class JointLayer {
-  JointLayer._();
-
-  /// Joints covered (indices below this are valid).
-  int n = 0;
-
-  /// Per joint, its first and last entry (−1: none).
-  Int32List head = Int32List(0), tail = Int32List(0);
-
-  Int32List _touched = Int32List(0);
-  int _nTouched = 0;
-
-  /// Whether joint [j] has entries.
-  @pragma('vm:prefer-inline')
-  bool has(int j) => j < n && head[j] >= 0;
-
-  void _ensure(int n) {
-    if (n > head.length) {
-      final h = Int32List(n)..fillRange(0, n, -1);
-      final t = Int32List(n);
-      h.setRange(0, this.n, head);
-      t.setRange(0, this.n, tail);
-      head = h;
-      tail = t;
-      _touched = Int32List(n)..setRange(0, _nTouched, _touched);
-    }
-    if (n > this.n) this.n = n;
-  }
-
-  @pragma('vm:prefer-inline')
-  void _touch(int j) => _touched[_nTouched++] = j;
-
-  /// Back to no entries (head all −1).
-  void _clear() {
-    for (var k = 0; k < _nTouched; k++) {
-      head[_touched[k]] = -1;
-    }
-    _nTouched = 0;
-    n = 0;
   }
 }

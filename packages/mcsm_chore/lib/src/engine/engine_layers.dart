@@ -25,21 +25,22 @@ final _transientKey = <String, String>{};
 final _transientBase = <String, String>{};
 
 class _Layer {
-  /// [joints]: the joint entries, in [frame] (sized to the skeleton the
-  /// joint indices are of).
-  _Layer(this.frame, this.joints);
+  _Layer(this.ops, this.joints);
 
-  final JointFrame frame;
+  /// The records of the agent that the poses pass gathers into this layer,
+  /// null in the values pass.
+  PoseOps? ops;
 
-  /// Per joint index, its entries (struct-of-arrays in [frame]; perf).
-  JointLayer joints;
+  /// The layer's number among the agent's records, -1 in the values pass.
+  int joints;
 
   _Parts? _own;
 
-  /// Emptied for a new frame's use over [j] (the engine's pool, _layer):
-  /// its maps and lists kept, cleared; its property slots kept for the
-  /// next use's same keys.
-  void _reuse(JointLayer j) {
+  /// Emptied for a new frame's use as layer [j] of [ops] (the engine's
+  /// pool, _layer): its maps and lists kept, cleared; its property slots
+  /// kept for the next use's same keys.
+  void _reuse(PoseOps? ops, int j) {
+    this.ops = ops;
     joints = j;
     _use++;
     _liveN = 0;
@@ -362,13 +363,15 @@ class _Layer {
     bool mergePath,
     double maskScale,
   ) {
-    if (!mask.drop) {
-      frame.addMixedAt(
-        p.joints,
+    final ops = this.ops;
+    if (!mask.drop && ops != null && p.joints >= 0) {
+      final w = mask.weights;
+      ops.merge(
         joints,
-        priority,
-        mask.weights,
+        p.joints,
+        w == null ? -1 : ops.assets.mask(w),
         additiveMix,
+        priority,
         maskScale,
       );
     }
@@ -455,7 +458,7 @@ class _Parts {
   _Parts.blank();
 
   void fill(
-    JointLayer joints,
+    int joints,
     List<_PropSlot> props,
     MixParts<JointValue>? mover,
     MixParts<JointValue>? path, [
@@ -474,8 +477,8 @@ class _Parts {
     this.heldSets = heldSets;
   }
 
-  /// The joint entries, not yet mixed ([JointFrame.mix] per joint).
-  late JointLayer joints;
+  /// The layer's number among the agent's records, -1 in the values pass.
+  int joints = -1;
 
   /// The mixed properties, in their first write's order (the layer's live
   /// slots: read their [_PropSlot.mixed] within the frame).
@@ -683,34 +686,46 @@ class _ColorValues extends MixOps<Object?> {
       _map(base, acc, (x, y) => x + y);
 }
 
-/// An agent's current joint values (SklNode's stored values) by name, as
-/// a list over the skeleton it was last finished with plus the names that
-/// skeleton lacks (perf: no map per joint; the same name → value mapping).
+/// An agent's joints as SklNode::Update last stored them, in the pose
+/// store: its entity, whose `PoseLocal` holds the values of the name slots
+/// of the skeleton that it was last finished with, the values of the names
+/// that skeleton lacks, and the views of its two pose ranges of each kind.
 class _Current {
+  // alloc-cold: once per agent
+  _Current() {
+    entity.owner = this;
+    views = [
+      for (var i = 0; i < 4; i++) PoseView(entity, world: i < 2, range: i & 1),
+    ];
+  }
+
+  final entity = PoseEntity();
+
+  /// The pose views: ranges 0 and 1 of the pose, then of the absolute pose.
+  late final List<PoseView> views;
+
+  /// The skeleton with unique names that the values were last bound to,
+  /// null after a skeleton with repeated names.
   SkeletonData? _sk;
 
-  /// The agent's own per-joint values the unique-name path of
-  /// [ChoreEngine._finish] copies each frame's results into (perf: no new
-  /// value per joint per frame): two per joint for the main (absolute)
-  /// value and, made when first needed, two for a posed value that differs
-  /// from it. A frame writes the one of each pair its latest state does not
-  /// hold, so that state stays intact while it is the latest, the only one
-  /// anything keeps (the world, the runtime's states, the replica, [idle]).
-  List<JointValue> mainA = const [], mainB = const [];
-  List<JointValue?> _posedA = const [], _posedB = const [];
+  /// The values of names outside the skeleton of the entity's slots.
+  final others = <String, JointValue>{};
 
-  /// The latest state's posed values by joint (the unique-name path).
-  List<JointValue> lastPosed = const [];
+  /// The latest state's pose and absolute pose views, null after a bind.
+  PoseView? lastPosed, lastAbsolute;
 
-  /// The latest state's absolute values by joint (the unique-name path).
-  List<JointValue> lastAbsolute = const [];
+  /// [lastPosed] and [lastAbsolute] before a held finish this frame: the
+  /// render step's mix of a held skeleton writes the held finish's ranges
+  /// again, so the frame's pose stays in a view that the last frame's state
+  /// does not hold.
+  PoseView? heldPosed, heldAbsolute;
 
-  /// The lists [lastPosed] and [lastAbsolute] were before a held finish
-  /// this frame: the render step's mix of a held skeleton ([unhold]) writes
-  /// the held finish's lists again, so the frame's pose stays in a map the
-  /// last frame's state does not hold (the replica takes a pose when its
-  /// map changes; the last frame's map would leave it the stale pose).
-  List<JointValue> heldPosed = const [], heldAbsolute = const [];
+  /// The state an undriven frame made from these values (null: none, or
+  /// values written since).
+  AgentState? idle;
+
+  /// Set while the entity's records wait for a run.
+  bool pending = false;
 
   /// Before the render step's mix of a skeleton the poses pass held.
   void unhold() {
@@ -718,144 +733,62 @@ class _Current {
     lastAbsolute = heldAbsolute;
   }
 
-  // The two lists of each kind the frames alternate between.
-  List<JointValue> _poseListA = const [], _poseListB = const [];
-  List<JointValue> _absListA = const [], _absListB = const [];
+  /// The pose range that the latest state does not hold.
+  int get posedRange => identical(lastPosed, views[0]) ? 1 : 0;
 
-  /// A list of [n] posed values for this frame: the one of the two that
-  /// [lastPosed] is not (its contents are overwritten).
-  List<JointValue> posedList(int n) {
-    if (_poseListA.length != n) {
-      _poseListA = List<JointValue>.filled(n, _rest0);
-      _poseListB = List<JointValue>.filled(n, _rest0);
+  /// The absolute range that the latest state does not hold.
+  int get absoluteRange => identical(lastAbsolute, views[2]) ? 1 : 0;
+
+  /// The snapshot's values of the slots and the ranges, until the engine
+  /// puts them into its store.
+  List<double>? _snapLocal, _snapAbsolute, _snapWorld;
+  SkeletonData? _snapSlots;
+
+  /// Puts the snapshot's values into a new entity of [store].
+  // alloc-cold: a snapshot
+  void restore(ChorePoses store) {
+    entity
+      ..store = null
+      ..id = -1
+      ..slots = null;
+    store.place(entity);
+    final sk = _snapSlots;
+    if (sk != null) {
+      final slots = entity.slots = store.slotsOf(sk);
+      store.restore(entity.id, slots, _snapLocal!, _snapAbsolute!, _snapWorld!);
     }
-    return identical(lastPosed, _poseListA) ? _poseListB : _poseListA;
+    _snapSlots = null;
+    _snapLocal = _snapAbsolute = _snapWorld = null;
   }
 
-  /// [list]'s map over skeleton [sk], one per kept list (perf: two maps per
-  /// agent a frame; they share the lists' lifetimes).
-  _JointMap mapOf(SkeletonData sk, List<JointValue> list) {
-    for (var i = 0; i < _maps.length; i++) {
-      final m = _maps[i];
-      if (identical(m._values, list) && identical(m._sk, sk)) return m;
+  /// Binds the entity's slots to [sk] when they are another skeleton's:
+  /// the held values of the old slots go to [others] by name and the new
+  /// slots take theirs from it.
+  // alloc-cold: a skeleton bound to an agent
+  void bindSlots(ChorePoses store, SkeletonData sk) {
+    final had = entity.slots;
+    if (had != null && identical(had.skeleton, sk)) return;
+    final id = entity.id;
+    if (had != null) {
+      for (var s = 0; s < had.length; s++) {
+        final v = store.heldValue(id, s);
+        if (v != null) others[had.names[s]] = v;
+      }
     }
-    final m = _JointMap(sk, list);
-    if (_maps.length >= 4) _maps.removeAt(0);
-    _maps.add(m);
-    return m;
+    final slots = entity.slots = store.slotsOf(sk);
+    store.bind(id, slots, others.remove);
   }
 
-  final _maps = <_JointMap>[];
-
-  /// [posedList] for the absolute values ([lastAbsolute]).
-  List<JointValue> absoluteList(int n) {
-    if (_absListA.length != n) {
-      _absListA = List<JointValue>.filled(n, _rest0);
-      _absListB = List<JointValue>.filled(n, _rest0);
-    }
-    return identical(lastAbsolute, _absListA) ? _absListB : _absListA;
-  }
-
-  /// The value of [_posedA]/[_posedB] at joint [j] that [lastPosed] does not
-  /// hold.
-  JointValue posedOut(int j) {
-    final a = _posedA[j] ??= _owned(), b = _posedB[j] ??= _owned();
-    return j < lastPosed.length && identical(lastPosed[j], a) ? b : a;
-  }
-
-  static JointValue _owned() =>
-      JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
-
-  /// Per joint of the bound skeleton; null where never written.
-  List<JointValue?> values = const [];
-
-  /// The values of names outside the bound skeleton.
-  final others = <String, JointValue>{};
-
-  /// The state an undriven frame made from these values (null: none, or
-  /// values written since).
-  AgentState? idle;
-
-  /// Rebinds the list to [sk] (null: every value by name in [others]).
+  /// SklNode values' bind to the skeleton [sk] with unique names, or with
+  /// null to one with repeated names: a new skeleton has no latest views and
+  /// no idle state.
   void bind(SkeletonData? sk) {
     if (identical(sk, _sk)) return;
     idle = null;
-    final old = _sk;
-    if (old != null) {
-      for (var j = 0; j < values.length; j++) {
-        if (values[j] case final v?) others[old.joints[j].name] = v;
-      }
-    }
     _sk = sk;
-    values = sk == null
-        ? const []
-        : [for (final j in sk.joints) others.remove(j.name)];
-    final n = sk?.joints.length ?? 0;
-    mainA = [for (var j = 0; j < n; j++) _owned()];
-    mainB = [for (var j = 0; j < n; j++) _owned()];
-    _posedA = List.filled(n, null);
-    _posedB = List.filled(n, null);
-    lastPosed = const [];
-    lastAbsolute = const [];
+    lastPosed = lastAbsolute = null;
   }
 }
-
-class _JointMap extends MapBase<String, JointValue> {
-  _JointMap(this._sk, this._values);
-  final SkeletonData _sk;
-  final List<JointValue> _values;
-
-  @override
-  JointValue? operator [](Object? key) {
-    if (key is! String) return null;
-    final i = _sk.indexOf(key);
-    return i == null ? null : _values[i];
-  }
-
-  @override
-  bool containsKey(Object? key) => key is String && _sk.indexOf(key) != null;
-
-  @override
-  Iterable<String> get keys => _sk.names;
-
-  @override
-  Iterable<JointValue> get values => _values;
-
-  @override
-  int get length => _values.length;
-
-  @override
-  bool get isEmpty => _values.isEmpty;
-
-  @override
-  bool get isNotEmpty => _values.isNotEmpty;
-
-  @override
-  Iterable<MapEntry<String, JointValue>> get entries => [
-    for (var i = 0; i < _values.length; i++) MapEntry(_sk.names[i], _values[i]),
-  ];
-
-  @override
-  void forEach(void Function(String key, JointValue value) action) {
-    for (var i = 0; i < _values.length; i++) {
-      action(_sk.names[i], _values[i]);
-    }
-  }
-
-  @override
-  void operator []=(String key, JointValue value) =>
-      throw UnsupportedError('a chore pose is read-only');
-
-  @override
-  JointValue? remove(Object? key) =>
-      throw UnsupportedError('a chore pose is read-only');
-
-  @override
-  void clear() => throw UnsupportedError('a chore pose is read-only');
-}
-
-/// A placeholder for list slots written before they are read.
-final _rest0 = JointValue.identity();
 
 /// A clip on an agent played by its own controller.
 class ClipLayer {
@@ -919,46 +852,60 @@ void registerEngineSnap(SnapRegistry reg) {
       make: (r) => _Current(),
       writeNew: (w, o) {},
       write: (w, o) {
+        final store = o.entity.store, id = o.entity.id;
+        final slots = store == null ? null : o.entity.slots;
+        final t = store?.tables;
+        int at(PoseView? v) => v == null ? -1 : o.views.indexOf(v);
         w
           ..ref(o._sk)
-          ..ref(o.mainA)
-          ..ref(o.mainB)
-          ..ref(o._posedA)
-          ..ref(o._posedB)
-          ..ref(o.lastPosed)
-          ..ref(o.lastAbsolute)
-          ..ref(o._poseListA)
-          ..ref(o._poseListB)
-          ..ref(o._absListA)
-          ..ref(o._absListB)
-          ..ref(o.values)
+          ..ref(slots?.skeleton)
+          ..doubles([
+            if (slots != null)
+              for (var i = 0; i < slots.length * 8; i++)
+                t!.poseLocal.joints(id, i >> 3, i & 7),
+          ])
+          ..doubles([
+            if (slots != null)
+              for (var i = 0; i < slots.length * 14; i++)
+                t!.poseAbsolute.joints(id, i ~/ 7, i % 7),
+          ])
+          ..doubles([
+            if (slots != null)
+              for (var i = 0; i < slots.length * 14; i++)
+                t!.poseWorld.joints(id, i ~/ 7, i % 7),
+          ])
+          ..int_(at(o.lastPosed))
+          ..int_(at(o.lastAbsolute))
+          ..int_(at(o.heldPosed))
+          ..int_(at(o.heldAbsolute))
           ..map(o.others, w.str, w.ref)
           ..ref(o.idle);
       },
       read: (r, o) {
         o
           .._sk = r.ref<SkeletonData?>()
-          ..mainA = r.ref<List<JointValue>>()
-          ..mainB = r.ref<List<JointValue>>()
-          .._posedA = r.ref<List<JointValue?>>()
-          .._posedB = r.ref<List<JointValue?>>()
-          ..lastPosed = r.ref<List<JointValue>>()
-          ..lastAbsolute = r.ref<List<JointValue>>()
-          .._poseListA = r.ref<List<JointValue>>()
-          .._poseListB = r.ref<List<JointValue>>()
-          .._absListA = r.ref<List<JointValue>>()
-          .._absListB = r.ref<List<JointValue>>()
-          ..values = r.ref<List<JointValue?>>();
+          .._snapSlots = r.ref<SkeletonData?>()
+          .._snapLocal = r.doubles()
+          .._snapAbsolute = r.doubles()
+          .._snapWorld = r.doubles();
+        PoseView? view(int i) => i < 0 ? null : o.views[i];
+        o
+          ..lastPosed = view(r.int_())
+          ..lastAbsolute = view(r.int_())
+          ..heldPosed = view(r.int_())
+          ..heldAbsolute = view(r.int_());
         r.mapInto(o.others, r.str, r.ref<JointValue>);
         o.idle = r.ref<AgentState?>();
       },
     )
-    ..codec<_JointMap>(
-      'chore.JointMap',
+    ..codec<PoseView>(
+      'chore.PoseView',
       writeNew: (w, o) {
-        w.ref(o._sk);
-        w.ref(o._values);
+        final c = o.entity.owner! as _Current;
+        w
+          ..ref(c)
+          ..int_(c.views.indexOf(o));
       },
-      make: (r) => _JointMap(r.ref<SkeletonData>(), r.ref<List<JointValue>>()),
+      make: (r) => r.ref<_Current>().views[r.int_()],
     );
 }

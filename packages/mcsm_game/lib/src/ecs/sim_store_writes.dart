@@ -310,13 +310,25 @@ extension _Writes on SimStore {
       return true;
     }
     final sk = poseSkeleton(pose);
-    final values = sk == null ? _otherValues(pose) : poseValues(pose)!;
+    if (sk != null) {
+      // The engine's pose: its floats in the chore pose store, copied whole.
+      final view = pose as PoseView, n = view.length;
+      if (!w.fitsPool(_jointsPool, id, n)) {
+        _growJoints = true;
+        return false;
+      }
+      p.setSkeleton(id, _skeletonId(sk));
+      final o = view.offset;
+      p.writeJoints(id, _flatOf(n)..setRange(0, n * 7, view.data, o));
+      return true;
+    }
+    final values = _otherValues(pose);
     final n = values.length;
     if (!w.fitsPool(_jointsPool, id, n)) {
       _growJoints = true;
       return false;
     }
-    p.setSkeleton(id, sk == null ? -2 : _skeletonId(sk));
+    p.setSkeleton(id, -2);
     final flat = _flatOf(n);
     for (var i = 0, o = 0; i < n; i++, o += 7) {
       final q = values[i].rotation.storage, v = values[i].translation.storage;

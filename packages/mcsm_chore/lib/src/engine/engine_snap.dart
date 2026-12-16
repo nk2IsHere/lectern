@@ -66,7 +66,15 @@ extension ChoreEngineSnap on ChoreEngine {
       () => ((r.value() as List?)?.cast<double>().toList(),),
     );
     r.listInto(clipLayers, r.ref<ClipLayer>);
+    for (final c in _current.values) {
+      if (c.entity.id >= 0 && identical(c.entity.store, _posesOrNull)) {
+        poses.despawn(c.entity.id);
+      }
+    }
     r.mapInto(_current, r.str, r.ref<_Current>);
+    for (final c in _current.values) {
+      c.restore(poses);
+    }
     _slotsRead(r.map(r.str, r.ref<AgentState>));
     r.mapInto(_heldByAgent, r.str, () => KeptSet<String>()..addAll(r.strs()));
     r.mapInto(_triggered, r.ref<ResourceBinding>, () => r.ints().toSet());

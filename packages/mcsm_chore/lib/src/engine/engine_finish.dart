@@ -118,6 +118,8 @@ extension ChoreEngineFinish on ChoreEngine {
   }
 
   /// An agent's pose of the frame ([evaluatePoses]) over its values [v].
+  /// Writes the agent's finish into its records, which the next run of the
+  /// pose store mixes, and returns the state over its pose views.
   /// [hold]: the skeleton does not mix this frame
   /// ([EngineRules.skeletonsMixWhenDrawn]): joint 0 mixes, as the exe's
   /// root-only update does, unless [holdsRoot], and every other joint keeps
@@ -141,132 +143,57 @@ extension ChoreEngineFinish on ChoreEngine {
     if (sk == null) {
       pose = <String, JointValue>{};
       absolute = <String, JointValue>{};
-    } else if (sk.uniqueNames) {
+    } else {
       // SklNode::Update: T += (v.T − T)·w from the current value, so a
       // joint no layer covers holds and a partly covered one blends from
       // where it was (see formats/telltale/visual/animation.md, "Blending").
-      final current = unique = _currentFor(slot)..bind(sk);
-      final values = current.values;
-      final js = parts?.joints;
-      final f = _frame;
-      final n = sk.joints.length;
-      // The pose lists too are the agent's own, two of each, the one the
-      // latest state does not hold (as the values below; perf: two new
-      // lists per agent per frame).
-      final posed = current.posedList(n), absolutes = current.absoluteList(n);
-      final lastP = current.lastPosed, lastA = current.lastAbsolute;
-      final kept = hold && lastP.length == n && lastA.length == n;
+      // The pose system mixes the joints. The views of the ranges are the
+      // agent's own, two of each kind, the one that the latest state does
+      // not hold.
+      final current = _currentFor(slot);
+      if (sk.uniqueNames) unique = current;
+      current.bind(sk.uniqueNames ? sk : null);
+      final store = poses;
+      store.place(current.entity);
+      current.bindSlots(store, sk);
+      final ops = store.opsOf(current.entity.id);
       final meshJoints = _slotMeshJoints(slot, sk);
-      for (var j = 0; j < n; j++) {
-        // A joint the run-time skeleton leaves out stands at rest.
-        final base = meshJoints != null && !meshJoints[j]
-            ? sk.joints[j].rest
-            : values[j] ?? sk.joints[j].rest;
-        if (hold && (j > 0 || holdsRoot)) {
-          posed[j] = kept ? lastP[j] : base;
-          absolutes[j] = kept ? lastA[j] : base;
-          continue;
-        }
-        if (js == null ||
-            !js.has(j) ||
-            (meshJoints != null && !meshJoints[j])) {
-          posed[j] = absolutes[j] = values[j] = base;
-          continue;
-        }
-        // The main mix once (finishMain), then the additive part (finishMix
-        // is finishMain plus it). Out of the frame into the agent's own
-        // values (_Current.mainA/B, posedA/B): the one of each pair the
-        // latest state does not hold.
-        f.mix(js, j);
-        final main = ChoreEngine._finishMainSlot(f, base);
-        final keptMain = main < 0
-            ? base
-            : f.store(
-                main,
-                identical(base, current.mainA[j])
-                    ? current.mainB[j]
-                    : current.mainA[j],
-              );
-        if (f.hasAdditive) {
-          final ops = sk.jointOps[j];
-          posed[j] = f.store(
-            f.applyAdditive(
-              main < 0 ? f.load(base) : main,
-              f.additive,
-              ops.scale,
-              ops.adjust,
-            ),
-            current.posedOut(j),
-          );
-        } else {
-          posed[j] = keptMain;
-        }
-        absolutes[j] = keptMain;
-        values[j] = keptMain;
-      }
+      final lastP = current.lastPosed, lastA = current.lastAbsolute;
+      final rp = current.posedRange, ra = current.absoluteRange;
+      final holds = hold && sk.uniqueNames;
       // A held skeleton's nodes keep the look-ats of their last mix.
-      if ((hold ? null : _privateLooks(slot, parts)) case final held?) {
-        // By forEach through a top-level function (perf: an iterator per
-        // agent a frame).
-        _lookPosed = posed;
+      final looks = holds ? null : _privateLooks(slot, parts);
+      if (looks != null) {
+        _lookOps = ops;
         _lookKept = meshJoints;
-        held.forEach(_turnPosed);
-        _lookPosed = _lookKept = null;
+        looks.forEach(_lookRecord);
+        _lookOps = null;
+        _lookKept = null;
       }
-      if (hold) {
+      ops.finish(
+        parts == null || parts.joints < 0 ? -1 : parts.joints,
+        rp,
+        ra,
+        lastP == null ? -1 : lastP.range,
+        lastA == null ? -1 : lastA.range,
+        (holds ? finishHold : 0) | (holds && holdsRoot ? finishHoldsRoot : 0),
+        meshJoints == null ? -1 : store.assets.mesh(meshJoints),
+      );
+      if (!current.pending) {
+        current.pending = true;
+        _pending.add(current);
+      }
+      if (holds) {
         current
-          ..heldPosed = current.lastPosed
-          ..heldAbsolute = current.lastAbsolute;
+          ..heldPosed = lastP
+          ..heldAbsolute = lastA;
       }
+      final posed = current.views[rp], absolutes = current.views[2 + ra];
       current
         ..lastPosed = posed
         ..lastAbsolute = absolutes;
-      pose = current.mapOf(sk, posed);
-      absolute = current.mapOf(sk, absolutes);
-    } else {
-      // The same by name (a skeleton with repeated joint names).
-      final current = (_currentFor(slot)..bind(null)).others;
-      final p0 = <String, JointValue>{}, a0 = <String, JointValue>{};
-      final js = parts?.joints;
-      final f = _frame;
-      final meshJoints = _slotMeshJoints(slot, sk);
-      for (final (j, joint) in sk.joints.indexed) {
-        final base = meshJoints != null && !meshJoints[j]
-            ? joint.rest
-            : current[joint.name] ?? joint.rest;
-        if (js == null ||
-            !js.has(j) ||
-            (meshJoints != null && !meshJoints[j])) {
-          p0[joint.name] = a0[joint.name] = current[joint.name] = base;
-          continue;
-        }
-        f.mix(js, j);
-        final main = ChoreEngine._finishMainSlot(f, base);
-        final keptMain = main < 0 ? base : f.toValue(main);
-        if (f.hasAdditive) {
-          final ops = sk.jointOps[j];
-          p0[joint.name] = f.toValue(
-            f.applyAdditive(
-              main < 0 ? f.load(base) : main,
-              f.additive,
-              ops.scale,
-              ops.adjust,
-            ),
-          );
-        } else {
-          p0[joint.name] = keptMain;
-        }
-        a0[joint.name] = current[joint.name] = keptMain;
-      }
-      if (_privateLooks(slot, parts) case final held?) {
-        for (final MapEntry(key: j, value: p) in held.entries) {
-          if (!_turns(p) || (meshJoints != null && !meshJoints[j])) continue;
-          final name = sk.joints[j].name;
-          if (p0[name] case final v?) p0[name] = ChoreEngine._compose(p, v);
-        }
-      }
-      pose = p0;
-      absolute = a0;
+      pose = posed;
+      absolute = absolutes;
     }
     // Values made by this evaluation are this state's alone (no frame
     // before holds them): the pose goes in place. Another (an idle state
@@ -437,29 +364,6 @@ extension ChoreEngineFinish on ChoreEngine {
   /// for [ai] when its chore plays, by name.
   Set<String> transientKeysOf(ChoreAgentInst ai) => _transientKeys(ai);
 
-  /// Per skeleton joint, whether [clip]'s pose or additive layer (as bound,
-  /// mirrored joints by name) animates it; cached per clip and skeleton.
-  List<bool> _animatedJoints(
-    Clip clip,
-    SkeletonData sk,
-    List<ClipJoint> pose,
-    List<ClipJoint> add,
-  ) => (_animatedOf[clip] ??= {})[sk] ??= _newAnimatedJoints(sk, pose, add);
-
-  // The miss path apart: an inline closure capturing locals gives the
-  // caller a context on every call, hits included (perf).
-  static List<bool> _newAnimatedJoints(
-    SkeletonData sk,
-    List<ClipJoint> pose,
-    List<ClipJoint> add,
-  ) {
-    final out = List<bool>.filled(sk.joints.length, false);
-    for (final cj in [...pose, ...add]) {
-      if (cj.joint >= 0 && cj.joint < out.length) out[cj.joint] = true;
-    }
-    return out;
-  }
-
   /// The agent's registered transient keys with no value this frame, by
   /// name: while a registered key's mixed contribution is 0, the frame's
   /// apply writes R's live value into E, so the E key stays and its removal
@@ -525,19 +429,16 @@ void _restLook(int j, JointValue v) {
 /// (never written: [finishMix] returns it unchanged at most).
 final _lookRest = JointValue.identity();
 
-/// [ChoreEngineFinish._finishPose]'s pose list while its held looks turn
-/// it.
-List<JointValue>? _lookPosed;
+/// The records that [ChoreEngineFinish._finishPose]'s private looks go to
+/// while it writes them.
+PoseOps? _lookOps;
 
-/// The agent's [ChoreEngineFinish._meshJointsOf] while its held looks turn
-/// [_lookPosed]: a joint it leaves out takes no look either.
+/// The agent's [ChoreEngineFinish._meshJointsOf] while its private looks are
+/// written: a joint it leaves out takes no look either.
 List<bool>? _lookKept;
 
-void _turnPosed(int j, JointValue p) {
-  final posed = _lookPosed!;
+void _lookRecord(int j, JointValue p) {
   final kept = _lookKept;
   if (kept != null && !kept[j]) return;
-  if (ChoreEngineFinish._turns(p)) {
-    posed[j] = ChoreEngine._compose(p, posed[j]);
-  }
+  if (ChoreEngineFinish._turns(p)) _lookOps!.look(j, p);
 }

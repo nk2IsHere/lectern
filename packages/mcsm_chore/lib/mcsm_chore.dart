@@ -19,6 +19,8 @@ export 'src/model/model.dart';
 export 'src/model/problems.dart';
 export 'src/model/prop_keys.dart';
 export 'src/model/symbol.dart';
+export 'src/pose/pose_store.dart' show ChorePoses;
+export 'src/pose/pose_view.dart' show PoseReader, PoseView;
 export 'src/slice/json_scan.dart' show JsonScan, internJson, jsonFromBytes;
 export 'src/slice/slice_index.dart';
 export 'src/slice/snapshot.dart';

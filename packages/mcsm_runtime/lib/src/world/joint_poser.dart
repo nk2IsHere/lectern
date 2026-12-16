@@ -3,10 +3,9 @@ part of 'world.dart';
 /// One agent's skeleton under a pose, posing joints in its root space
 /// (AgentWorld.jointLocal).
 final class JointPoser {
-  JointPoser._(this._sk, this._pose, this._byIndex);
+  JointPoser._(this._sk, this._pose);
   SkeletonData _sk;
   Map<String, JointValue> _pose;
-  List<JointValue>? _byIndex;
 
   /// Joint [joint] (a name or its Symbol) in the agent's root space; null
   /// without such a joint. [prefixes] as AgentWorld.jointLocal takes them.
@@ -50,8 +49,8 @@ final class JointPoser {
     // The chain from the root joint, per skeleton and joint (perf).
     final chains = _chains[sk] ??= List.filled(sk.joints.length, null);
     final chain = chains[i] ??= _chain(sk, i);
-    final byIndex = _byIndex, p = _pose;
-    final reader = byIndex == null && p is PoseReader ? p as PoseReader : null;
+    final p = _pose;
+    final reader = p is PoseReader ? p as PoseReader : null;
     final slots = reader == null ? null : _slotsOf(sk, reader);
     // `m = m * compose(...)` per joint, in place with one scratch matrix
     // (the same floats).
@@ -88,8 +87,7 @@ final class JointPoser {
         reader.readJoint(j.name, _readRotation, _readTranslation)) {
       t.setFromTranslationRotationScale(_readTranslation, _readRotation, _one);
     } else {
-      final byIndex = _byIndex;
-      final v = byIndex != null ? byIndex[k] : (_pose[j.name] ?? j.rest);
+      final v = _pose[j.name] ?? j.rest;
       t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
     }
   }
@@ -100,8 +98,8 @@ final class JointPoser {
   /// made again.
   void globalInto(int i, Float32List table, Int32List stamps, int stamp) {
     if (stamps[i] == stamp) return;
-    final byIndex = _byIndex, p = _pose;
-    final reader = byIndex == null && p is PoseReader ? p as PoseReader : null;
+    final p = _pose;
+    final reader = p is PoseReader ? p as PoseReader : null;
     _globalInto(
       i,
       table,
@@ -233,24 +231,4 @@ final class JointPrefixes {
     (_matrices[k] ??= Matrix4.zero()).setFrom(m);
     _stamps[k] = _stamp;
   }
-}
-
-/// A pose whose joints read into the caller's vector_math objects, the
-/// same float32 values its [Map] view gives as a new [JointValue] (perf:
-/// the replica's packed poses made one per joint of every chain walked).
-abstract interface class PoseReader {
-  /// Joint [name]'s rotation and translation into [q] and [t]; false when
-  /// the pose lacks the joint.
-  bool readJoint(String name, Quaternion q, Vector3 t);
-
-  /// One object per order of joints that poses share, or null when the pose
-  /// has none. [slotOf] answers the same for poses of one layout.
-  Object? get layout;
-
-  /// Joint [name]'s slot for [readSlot], or null when the pose lacks it.
-  int? slotOf(String name);
-
-  /// The rotation and translation at [slot] into [q] and [t], the values
-  /// that [readJoint] reads for the joint of that slot.
-  void readSlot(int slot, Quaternion q, Vector3 t);
 }

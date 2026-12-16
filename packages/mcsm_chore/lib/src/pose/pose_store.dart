@@ -1,0 +1,479 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:prismarine_ecs/prismarine_ecs.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart';
+import 'package:vector_math/vector_math.dart';
+
+import '../mix/mixer.dart' show JointValue;
+import '../slice/slice_index.dart' show SkeletonData;
+import 'pose_assets.dart';
+import 'pose_ops.dart';
+import 'pose_system.dart';
+import 'pose_view.dart';
+import 'pose_writer.dart';
+import 'poses.g.dart';
+
+/// The pools of the schema, in its order.
+const _opsPool = 0, _valuesPool = 1, _localPool = 2, _absolutePool = 3;
+const _worldPool = 4, _hintsPool = 5;
+
+/// The chore engine's poses: a store that only its isolate writes, its
+/// asset tables and the schedule of [PoseMix], on a pool of worker isolates
+/// once [startWorkers] has one ready. Each posed agent has one entity.
+///
+/// A frame's slot stays bound from [beginFrame] to the next one, where every
+/// reader of a pose on this isolate reads it. The control writes each agent's
+/// records into its [PoseOps], [commit] copies them into the agent's
+/// `Binding` and [run] mixes the agents of one run.
+final class ChorePoses {
+  // alloc-cold: once per engine
+  ChorePoses() : assets = PoseAssets() {
+    _make(_capacity, _records);
+    _views = assets.views();
+    _gen = assets.generation;
+    _local = PoseMix(tables, _views);
+    _serial = Schedule(_w, [_local]);
+  }
+
+  final PoseAssets assets;
+  late PoseAssetViews _views;
+  int _gen = 0;
+
+  late FrameWriter _w;
+  late PosesTables tables;
+  late PoseMix _local;
+  late Schedule _serial;
+  WorkerPool? _pool;
+  Schedule? _pooled;
+
+  /// The workers that [startWorkers] asked for.
+  int workers = 0;
+
+  /// The start of a pool that is not ready yet, null without one.
+  Future<void>? starting;
+
+  int _capacity = 512;
+  final _records = <String, int>{
+    'Binding.ops': 32768,
+    'Binding.values': 8192,
+    'PoseLocal.joints': 32768,
+    'PoseAbsolute.joints': 65536,
+    'PoseWorld.joints': 65536,
+    'PoseHints.hints': 262144,
+  };
+
+  int _frame = 0, _runs = 0;
+
+  /// Runs so far, on the workers and on this isolate.
+  int pooledRuns = 0, serialRuns = 0;
+
+  /// Stores made so far.
+  int stores = 0;
+
+  final _ops = <PoseOps?>[];
+
+  /// The counts as a log line.
+  String get census =>
+      'pose store: $workers workers, $pooledRuns runs on them, $serialRuns '
+      'on the sim isolate, $stores stores, ${assets.generation} remade '
+      'asset tables';
+
+  /// The pose store's frame, which moves at each [beginFrame].
+  int get frame => _frame;
+
+  // alloc-cold: a store and its tables
+  void _make(int capacity, Map<String, int> records) {
+    _w = FrameWriter.create(
+      posesSchema,
+      capacity: capacity,
+      pools: records,
+      slots: 2,
+    );
+    tables = PosesTables(_w);
+    stores++;
+    _frame++;
+    _w.begin(_frame);
+  }
+
+  /// Publishes the last frame's slot and begins the next one.
+  void beginFrame() {
+    if (assets.generation != _gen) _newAssets();
+    _w.publish();
+    _frame++;
+    _w.begin(_frame);
+  }
+
+  /// A new run number, not 0.
+  int newRun() {
+    _runs = (_runs + 1) & 0x7FFFFFFF;
+    if (_runs == 0) _runs = 1;
+    return _runs;
+  }
+
+  final _slots = Expando<PoseSlots>('pose slots');
+
+  /// The slots of [sk] and its row in the asset tables.
+  PoseSlots slotsOf(SkeletonData sk) =>
+      _slots[sk] ??= PoseSlots(sk, assets.skeleton(sk));
+
+  /// Gives [e] an entity of this store with every component of a posed
+  /// agent when it has none.
+  void place(PoseEntity e) {
+    if (e.id >= 0 && identical(e.store, this)) return;
+    e
+      ..store = this
+      ..id = spawn()
+      ..slots = null;
+  }
+
+  /// A new entity with every component of a posed agent.
+  int spawn() {
+    if (_w.highWater == _capacity && _w.live == _capacity) {
+      _remake(capacity: _capacity * 2);
+    }
+    final id = _w.spawn();
+    final t = tables;
+    t.binding.add(id);
+    t.binding.setSkeleton(id, -1);
+    t.poseLocal.add(id);
+    t.poseAbsolute.add(id);
+    t.poseWorld.add(id);
+    t.poseHints.add(id);
+    while (_ops.length <= id) {
+      // alloc: a higher entity than any before
+      _ops.add(null);
+    }
+    return id;
+  }
+
+  void despawn(int id) {
+    _w.despawn(id);
+    _ops[id]?.reset(-1);
+  }
+
+  /// The records of [id] for this frame, emptied at their first ask in it.
+  PoseOps opsOf(int id) {
+    // alloc: an entity's first records
+    final o = _ops[id] ??= PoseOps(assets);
+    if (o.frame != _frame) o.reset(_frame);
+    return o;
+  }
+
+  /// Gives [id] the name slots of [slots]: the held values of each from
+  /// [held], or unwritten, and two ranges of the pose and the absolute pose.
+  /// Both ranges keep their values where the count of slots stays.
+  // alloc-cold: a skeleton bound to an agent
+  void bind(int id, PoseSlots slots, JointValue? Function(String name) held) {
+    final n = slots.length;
+    _fit(_localPool, id, n);
+    _fit(_absolutePool, id, 2 * n);
+    _fit(_worldPool, id, 2 * n);
+    final t = tables;
+    t.binding.setSkeleton(id, slots.row);
+    t.poseLocal.resizeJoints(id, n);
+    t.poseAbsolute.resizeJoints(id, 2 * n);
+    t.poseWorld.resizeJoints(id, 2 * n);
+    for (var s = 0; s < n; s++) {
+      final v = held(slots.names[s]);
+      for (var k = 0; k < 8; k++) {
+        t.poseLocal.setJoints(id, s, k, _held(v, k));
+      }
+    }
+  }
+
+  /// Writes a snapshot's [local] values of each slot of [id] and both
+  /// ranges of its [absolute] pose and [world] pose.
+  // alloc-cold: a snapshot
+  void restore(
+    int id,
+    PoseSlots slots,
+    List<double> local,
+    List<double> absolute,
+    List<double> world,
+  ) {
+    bind(id, slots, (_) => null);
+    final t = tables;
+    for (var i = 0; i < local.length; i++) {
+      t.poseLocal.setJoints(id, i >> 3, i & 7, local[i]);
+    }
+    for (var i = 0; i < absolute.length; i++) {
+      t.poseAbsolute.setJoints(id, i ~/ 7, i % 7, absolute[i]);
+    }
+    for (var i = 0; i < world.length; i++) {
+      t.poseWorld.setJoints(id, i ~/ 7, i % 7, world[i]);
+    }
+  }
+
+  static double _held(JointValue? v, int k) => v == null
+      ? 0
+      : k < 4
+      ? v.rotation.storage[k]
+      : k < 7
+      ? v.translation.storage[k - 4]
+      : 1;
+
+  /// The held value of name slot [s] of [id], null when never written.
+  // alloc-cold: a skeleton bound to an agent, a snapshot
+  JointValue? heldValue(int id, int s) {
+    final p = tables.poseLocal;
+    if (p.joints(id, s, 7) == 0) return null;
+    return JointValue(
+      Quaternion(
+        p.joints(id, s, 0),
+        p.joints(id, s, 1),
+        p.joints(id, s, 2),
+        p.joints(id, s, 3),
+      ),
+      Vector3(p.joints(id, s, 4), p.joints(id, s, 5), p.joints(id, s, 6)),
+    );
+  }
+
+  /// Copies the records of [id] into its `Binding` and gives it [run].
+  void commit(int id, int run) {
+    final o = opsOf(id), t = tables;
+    _fit(_opsPool, id, o.count);
+    _fit(_valuesPool, id, o.valueCount);
+    _fit(_hintsPool, id, o.hints);
+    final b = t.binding;
+    b
+      ..setRun(id, run)
+      ..resizeOps(id, o.count)
+      ..resizeValues(id, o.valueCount);
+    if (t.poseHints.hintsLength(id) != o.hints) {
+      t.poseHints.resizeHints(id, o.hints);
+    }
+    final k = _w.chunkOf(id), r = _w.rowOf(id);
+    b.view(k);
+    _copy(
+      b,
+      r,
+      b.opsData,
+      b.opsOffsetAt(r),
+      o.ops,
+      o.count * opWords,
+      8,
+      _w.layout.poolData[_opsPool],
+    );
+    _copy(
+      b,
+      r,
+      b.valuesData,
+      b.valuesOffsetAt(r),
+      o.values,
+      o.valueCount * 8,
+      4,
+      _w.layout.poolData[_valuesPool],
+    );
+  }
+
+  /// Copies [n] elements of [bytes] bytes each from [src] into [data] at
+  /// [at] and marks the row and each page that they cover.
+  static void _copy(
+    Table b,
+    int r,
+    List<double> data,
+    int at,
+    List<double> src,
+    int n,
+    int bytes,
+    int poolAt,
+  ) {
+    if (n == 0) return;
+    data.setRange(at, at + n, src);
+    final first = poolAt + at * bytes, last = poolAt + (at + n) * bytes - 1;
+    for (var p = first >> chunkShift; p <= last >> chunkShift; p++) {
+      b.poolChangedRow(r, p == first >> chunkShift ? first : p << chunkShift);
+    }
+  }
+
+  /// Mixes the agents whose run is [run], on the workers when a pool is
+  /// ready.
+  void run(int run) {
+    if (assets.generation != _gen) _newAssets();
+    tables.poseRun.run = run;
+    final pooled = _pooled;
+    if (pooled != null) {
+      pooled.run();
+      pooledRuns++;
+    } else {
+      _serial.run();
+      serialRuns++;
+    }
+  }
+
+  /// Starts a pool of [n] workers, none for 0. Until it is ready the runs
+  /// mix on this isolate.
+  Future<void> startWorkers(int n) {
+    workers = n;
+    return _restart();
+  }
+
+  // alloc-cold: a pool's start
+  Future<void> _restart() {
+    final old = _pool;
+    final retired = assets.takeRetired();
+    _pool = null;
+    _pooled = null;
+    final n = workers;
+    final w = _w;
+    final context = assets.describe();
+    final done = () async {
+      if (old != null) await old.close();
+      for (final t in retired) {
+        t.close();
+      }
+      if (n <= 0) return;
+      final pool = await WorkerPool.spawn(
+        w,
+        workers: n,
+        setup: poseSystems,
+        context: context,
+        onThread: raiseThreadQos,
+      );
+      if (!identical(w, _w) || workers != n || _pool != null) {
+        await pool.close();
+        return;
+      }
+      _pool = pool;
+      final local = pool.systems.first as PoseMix;
+      local.assets = _views;
+      _pooled = Schedule(w, pool.systems, pool: pool);
+    }();
+    final s = starting = done.whenComplete(() {
+      if (identical(starting, done)) starting = null;
+    });
+    return s;
+  }
+
+  // alloc-cold: tables made again
+  void _newAssets() {
+    _gen = assets.generation;
+    _views = assets.views();
+    _local.assets = _views;
+    if (workers > 0) unawaited(_restart());
+  }
+
+  /// Makes the store again when the pool field [pool] has no room for [n]
+  /// records of [id].
+  void _fit(int pool, int id, int n) {
+    if (_w.fitsPool(pool, id, n)) return;
+    final key = _records.keys.elementAt(pool);
+    var size = _records[key]!;
+    while (size < n * 2) {
+      size *= 2;
+    }
+    _remake(pool: key, size: size * 2);
+  }
+
+  // alloc-cold: a store too small
+  void _remake({int? capacity, String? pool, int? size}) {
+    final old = _w, oldT = tables, oldPool = _pool;
+    if (capacity != null) _capacity = capacity;
+    if (pool != null) _records[pool] = size!;
+    final hw = old.highWater;
+    _make(_capacity, _records);
+    final t = tables;
+    for (var id = 0; id < hw; id++) {
+      final got = _w.spawn();
+      assert(got == id);
+      if (!old.isAlive(id)) continue;
+      t.binding.add(id);
+      t.poseLocal.add(id);
+      t.poseAbsolute.add(id);
+      t.poseWorld.add(id);
+      t.poseHints.add(id);
+      t.binding
+        ..setRun(id, oldT.binding.run(id))
+        ..setSkeleton(id, oldT.binding.skeleton(id));
+      _pool64(
+        oldT.binding.opsData,
+        oldT.binding.opsOffset(id),
+        oldT.binding.opsLength(id) * opWords,
+        (l) => t.binding.writeOps(id, l),
+      );
+      _pool32(
+        oldT.binding.valuesData,
+        oldT.binding.valuesOffset(id),
+        oldT.binding.valuesLength(id) * 8,
+        (l) => t.binding.writeValues(id, l),
+      );
+      _pool32(
+        oldT.poseLocal.jointsData,
+        oldT.poseLocal.jointsOffset(id),
+        oldT.poseLocal.jointsLength(id) * 8,
+        (l) => t.poseLocal.writeJoints(id, l),
+      );
+      _pool32(
+        oldT.poseAbsolute.jointsData,
+        oldT.poseAbsolute.jointsOffset(id),
+        oldT.poseAbsolute.jointsLength(id) * 7,
+        (l) => t.poseAbsolute.writeJoints(id, l),
+      );
+      _pool32(
+        oldT.poseWorld.jointsData,
+        oldT.poseWorld.jointsOffset(id),
+        oldT.poseWorld.jointsLength(id) * 7,
+        (l) => t.poseWorld.writeJoints(id, l),
+      );
+      final h = oldT.poseHints;
+      t.poseHints.writeHints(
+        id,
+        Int32List.fromList(
+          Int32List.sublistView(
+            h.hintsData,
+            h.hintsOffset(id),
+            h.hintsOffset(id) + h.hintsLength(id),
+          ),
+        ),
+      );
+    }
+    for (var id = 0; id < hw; id++) {
+      if (!old.isAlive(id)) _w.despawn(id);
+    }
+    t.poseRun.run = oldT.poseRun.run;
+    _local = PoseMix(t, _views);
+    _serial = Schedule(_w, [_local]);
+    _pool = null;
+    _pooled = null;
+    unawaited(() async {
+      await oldPool?.close();
+      await old.close();
+    }());
+    if (workers > 0) unawaited(_restart());
+  }
+
+  static void _pool64(
+    Float64List data,
+    int at,
+    int n,
+    void Function(Float64List) write,
+  ) => write(Float64List.fromList(Float64List.sublistView(data, at, at + n)));
+
+  static void _pool32(
+    Float32List data,
+    int at,
+    int n,
+    void Function(Float32List) write,
+  ) => write(Float32List.fromList(Float32List.sublistView(data, at, at + n)));
+
+  /// Closes the pool, the store and the asset tables.
+  Future<void> close() async {
+    final pool = _pool;
+    _pool = null;
+    _pooled = null;
+    workers = 0;
+    await pool?.close();
+    await _w.close();
+    assets.close();
+  }
+}
+
+/// The pose systems of a pool over [store]. [context] holds the asset
+/// tables' descriptors.
+List<ChunkSystem> poseSystems(FrameStore store, Object? context) => [
+  PoseMix(
+    PosesTables(store),
+    PoseAssetViews.attach((context! as List).cast<AssetDescriptor>()),
+  ),
+];

@@ -19,20 +19,42 @@ extension ChoreEngineEvaluate on ChoreEngine {
   }
 
   /// A layer for an agent of skeleton [sk]: the frame's next pooled one
-  /// (_layers), emptied, over a joint layer of [_frame].
+  /// (_layers), emptied, as a new layer of [_poseOps] in the poses pass.
   _Layer _layer(SkeletonData? sk) {
-    final joints = _frame.layer(sk?.joints.length ?? 0);
+    final ops = _poseOps;
+    final j = ops == null ? -1 : ops.layer();
     final pool = _layers;
     if (_layersUsed < pool.length) {
       return pool[_layersUsed++]
-        .._reuse(joints)
+        .._reuse(ops, j)
         ..transientUnderPersistent = rules.transientUnderPersistent;
     }
-    final l = _Layer(_frame, joints)
+    final l = _Layer(ops, j)
       ..transientUnderPersistent = rules.transientUnderPersistent;
     pool.add(l);
     _layersUsed++;
     return l;
+  }
+
+  /// The records of [agent]'s entity in the pose store for this frame.
+  PoseOps _opsFor(String agent) {
+    final c = _currentFor(_slotOf(agent));
+    poses.place(c.entity);
+    return poses.opsOf(c.entity.id);
+  }
+
+  /// Copies the records of the agents that finished since the last run into
+  /// the pose store and mixes them.
+  void _runFinishes() {
+    final p = _pending;
+    if (p.isEmpty) return;
+    final store = poses, run = store.newRun();
+    for (var i = 0; i < p.length; i++) {
+      store.commit(p[i].entity.id, run);
+      p[i].pending = false;
+    }
+    store.run(run);
+    p.clear();
   }
 
   Map<String, AgentState> _evaluate() {
@@ -126,14 +148,19 @@ extension ChoreEngineEvaluate on ChoreEngine {
 
   /// [evaluatePoses]: the agents' pose mixers, in [_evaluate]'s order.
   Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
+    poses.beginFrame();
     final perAgent = _perAgent..clear();
     _held.clear();
     // Agents others hang from mix first, a depth at a time
     // ([attachedParent]); with none, one gather.
     final levels = _attachDepths(values);
-    for (var level = 0; level <= levels; level++) {
-      _gatherPoses(levels == 0 ? -1 : level);
-      if (level < levels) _mixParents(level, values);
+    try {
+      for (var level = 0; level <= levels; level++) {
+        _gatherPoses(levels == 0 ? -1 : level);
+        if (level < levels) _mixParents(level, values);
+      }
+    } finally {
+      _poseOps = null;
     }
     // The engine's own values map, unchanged in its keys since the poses
     // last took it: the kept poses map changed in place (perf: a map and
@@ -167,6 +194,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         _posesGen = _valuesGen;
       }
     }
+    _runFinishes();
     // Frame scratch: empty between frames (snapshots hold no copy).
     _valuesUndriven.clear();
     return out;
@@ -186,6 +214,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         // A skeleton-less agent has no pose (its prop clips and blocking are
         // values): nothing to gather (perf).
         if (sk == null) continue;
+        _poseOps = _opsFor(ai.sceneAgent);
         final parts = _gather(ai, sk).parts();
         (perAgent[ai.sceneAgent] ??= _layer(
           sk,
@@ -203,11 +232,13 @@ extension ChoreEngineEvaluate on ChoreEngine {
       if (!live(l.agent, l.scene)) continue;
       final sk = _skeleton(l.agent);
       if (sk == null) continue;
+      _poseOps = _opsFor(l.agent);
       if (_clipLayerParts(l) case final p?) {
         final pri = l.controller.priority;
         (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
       }
     }
+    _poseOps = null;
   }
 
   /// Each posed agent's count of posed agents up its attachment chain into
@@ -253,7 +284,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
   /// mixed ahead of the next depth's gather and handed to [onParentPosed];
   /// the pass takes their states from [_posedEarly].
   void _mixParents(int level, Map<String, AgentState> values) {
-    final keys = _valueKeys;
+    final keys = _valueKeys, early = _earlyNames..clear();
     for (var i = 0; i < keys.length; i++) {
       final a = keys[i];
       if ((_depth[a] ?? 0) != level || !_parents.contains(a)) continue;
@@ -264,8 +295,15 @@ extension ChoreEngineEvaluate on ChoreEngine {
         hold: _holds(a),
       );
       _posedEarly[a] = s;
-      onParentPosed!(a, s);
+      early.add(a);
     }
+    // Their poses mix before the next depth gathers, which measures from
+    // them.
+    _runFinishes();
+    for (var i = 0; i < early.length; i++) {
+      onParentPosed!(early[i], _posedEarly[early[i]]!);
+    }
+    early.clear();
   }
 
   /// Whether [agent]'s skeleton holds its nodes this frame ([mixesFirst]),
@@ -300,26 +338,19 @@ extension ChoreEngineEvaluate on ChoreEngine {
     if (clip == null) return null;
     final sk = _skeleton(l.agent);
     final layer = _layer(sk);
-    if (_wantJoints && sk != null) {
-      final (pose, add) = clip.bind(sk, sk.indexOfFn);
-      final f = _frame, jl = layer.joints;
-      for (var k = 0; k < 2; k++) {
-        final additive = k == 1;
-        final cjs = additive ? add : pose;
-        for (var i = 0; i < cjs.length; i++) {
-          final cj = cjs[i];
-          f.addEntry(
-            jl,
-            cj.joint,
-            clip.sampleJointSlot(cj, c.time, additive, f),
-            c.priority,
-            w,
-            1,
-            additive,
-            w,
-          );
-        }
-      }
+    final ops = layer.ops;
+    if (_wantJoints && sk != null && ops != null) {
+      final a = ops.assets, plan = a.plan(clip, sk, ChoreEngine._noMask, null);
+      ops.sample(
+        layer.joints,
+        plan,
+        a.planJoints(plan),
+        c.time,
+        w,
+        c.priority,
+        1,
+        maskIdentity: false,
+      );
     }
     final pcs = _wantValues ? clip.propertyList : const <Control>[];
     for (var pci = 0; pci < pcs.length; pci++) {
