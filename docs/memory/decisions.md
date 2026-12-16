@@ -27,6 +27,12 @@ Specs live in `docs/superpowers/specs/`.
 - **The shipped debug menu only with developer options (2026-12-13, the owner).** In a run of the main menu, the
   pad's Back, F1 and the other ways into S1's `ui_debug` do nothing unless Enable Developer Options is on. A player
   jumped from Town Fair to Next Time On with it and lost the episode's choices.
+- **Frame Delivery (2026-12-16, the owner).** The player shows every finished frame in turn by default (Smooth),
+  two display frames after the game's step at 120 Hz. Low Latency, a choice in Settings, Graphics, shows the newest
+  frame only, one or two display frames after the step, and dropped 6 to 16 % of the frames in tests. A change that
+  adds display or input latency is the owner's decision.
+- **The frame rate target is the RTX (2026-12-16, the owner).** A stable 120 fps at 3840 × 2160 on the RTX 4060 Ti
+  is the target of the performance work. The Mac's frame rate is work for later.
 - **Male Jesse by default.** Slices mount the male-Jesse sets unless `--jesse` says otherwise; the shipped debug menu's default is female.
 - **S2 roadmap (2026-11-02, [s2](../areas/s2.md)).** Enlighten's runtime GI is reimplemented from Minecraft2.exe, not baked.
   S1 → S2 choices follow both exe paths: Continue imports our own S1 save store, New uses the shipped `generatedLog20x` presets.
