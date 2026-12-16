@@ -371,7 +371,14 @@ final class ChorePoses {
     _gen = assets.generation;
     _views = assets.views();
     _local.assets = _views;
-    if (workers > 0) unawaited(_restart());
+    if (workers > 0) {
+      unawaited(_restart());
+      return;
+    }
+    // Without a pool no other isolate reads the old tables.
+    for (final t in assets.takeRetired()) {
+      t.close();
+    }
   }
 
   /// Makes the store again when the pool field [pool] has no room for [n]

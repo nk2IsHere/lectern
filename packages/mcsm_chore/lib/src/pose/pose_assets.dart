@@ -17,24 +17,24 @@ import '../slice/slice_index.dart' show SkeletonData;
 final class PoseAssets {
   // alloc-cold: once per pose store
   PoseAssets({int scale = 1})
-    : skeletons = PoseBook('pose skeletons', _skeletonFields, 256 * scale, {
-        'rest': 16384 * scale,
-        'scale': 16384 * scale,
-        'adjust': 16384 * scale,
-        'hasAdjust': 16384 * scale,
-        'slot': 16384 * scale,
+    : skeletons = PoseBook('pose skeletons', _skeletonFields, 32 * scale, {
+        'rest': 2048 * scale,
+        'scale': 2048 * scale,
+        'adjust': 2048 * scale,
+        'hasAdjust': 2048 * scale,
+        'slot': 2048 * scale,
       }),
-      masks = PoseBook('pose masks', _maskFields, 1024 * scale, {
-        'weight': 65536 * scale,
-        'keep': 65536 * scale,
+      masks = PoseBook('pose masks', _maskFields, 128 * scale, {
+        'weight': 8192 * scale,
+        'keep': 8192 * scale,
       }),
-      plans = PoseBook('pose plans', _planFields, 4096 * scale, {
+      plans = PoseBook('pose plans', _planFields, 512 * scale, {
         for (final f in _planFields)
-          if (f.pool) f.name: 262144 * scale,
+          if (f.pool) f.name: 32768 * scale,
       }),
-      samplers = PoseBook('pose samplers', _samplerFields, 262144 * scale, {}),
-      keyPools = PoseBook('pose key pools', _keyPoolFields, 8192 * scale, {}),
-      mirrors = PoseBook('pose mirrors', _mirrorFields, 4096 * scale, {});
+      samplers = PoseBook('pose samplers', _samplerFields, 32768 * scale, {}),
+      keyPools = PoseBook('pose key pools', _keyPoolFields, 1024 * scale, {}),
+      mirrors = PoseBook('pose mirrors', _mirrorFields, 512 * scale, {});
 
   final PoseBook skeletons, masks, plans, samplers, keyPools, mirrors;
 
@@ -69,7 +69,7 @@ final class PoseAssets {
   }
 
   /// Takes the tables that were made again since the last call. The caller
-  /// frees them with [freeRetired] once no worker reads them.
+  /// closes them once no worker reads them.
   List<AssetTable> takeRetired() {
     final out = <AssetTable>[];
     for (final b in [skeletons, masks, plans, samplers, keyPools, mirrors]) {
