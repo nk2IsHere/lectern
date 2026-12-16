@@ -15,11 +15,17 @@ final class _SteadyParams {
   /// one's bits before the write are in its [_SetState.lastWords].
   final written = KeptList<_SetState>();
 
+  /// The sets whose shadow members alone [_TtSteady._putShadowBase] wrote
+  /// this frame, with their bits before the write in
+  /// [_SetState.lastShadow].
+  final shadowWritten = KeptList<_SetState>();
+
   void clear() {
     floats.clear();
     bytes.clear();
     changed.clear();
     written.clear();
+    shadowWritten.clear();
   }
 }
 
@@ -59,11 +65,31 @@ extension _TtSteady on LookPasses {
     if (st.writtenIn != _slots.frame) {
       st.writtenIn = _slots.frame;
       // alloc: once per set and view
-      (st.lastWords ??= Int64List(words.length)).setAll(0, words);
+      final last = (st.lastWords ??= Int64List(words.length))..setAll(0, words);
+      // The shadow members that _putShadowBase wrote earlier in the frame
+      // had these bits before.
+      if (st.shadowIn == _slots.frame) {
+        last.setAll(_TtShadowPlan._shadow * 2, st.lastShadow!);
+      }
       _steady.written.add(st);
     }
     st.params.setAll(0, base);
     LookPasses._putLighting(st.params, lit);
+  }
+
+  /// Writes the shadow members of [base] into the MaterialParams of [st].
+  /// Its other members must hold the bits that [_putParams] would write.
+  /// Keeps the members' last bits for the frame's end.
+  void _putShadowBase(_SetState st, Float32List base) {
+    final frame = _slots.frame;
+    if (st.writtenIn != frame && st.shadowIn != frame) {
+      st.shadowIn = frame;
+      // alloc: once per set and view that receives
+      (st.lastShadow ??= Int64List(8)).setAll(0, st.shadowWords);
+      _steady.shadowWritten.add(st);
+    }
+    const from = _TtShadowPlan._shadow * 4;
+    st.params.setRange(from, from + 16, base, from);
   }
 
   /// Marks the frame's candidates that the shadow pass left alone.
@@ -79,6 +105,22 @@ extension _TtSteady on LookPasses {
       final words = st.paramsWords, last = st.lastWords!;
       var same = true;
       for (var j = 0; same && j < words.length; j++) {
+        same = last[j] == words[j];
+      }
+      if (same) {
+        _slots.markSteady(st.paramsBytes);
+      } else {
+        _slots.markRewritten(st.paramsBytes);
+      }
+    }
+    final frame = _slots.frame;
+    for (var i = 0; i < s.shadowWritten.length; i++) {
+      final st = s.shadowWritten[i];
+      // A whole write later in the frame compares the whole block above.
+      if (st.writtenIn == frame) continue;
+      final words = st.shadowWords, last = st.lastShadow!;
+      var same = true;
+      for (var j = 0; same && j < 8; j++) {
         same = last[j] == words[j];
       }
       if (same) {

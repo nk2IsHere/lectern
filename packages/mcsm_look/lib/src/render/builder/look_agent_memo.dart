@@ -166,6 +166,17 @@ final class _SetState {
 
   /// The frame of [lastWords].
   int writtenIn = -1;
+
+  /// The words of the shadow members of [params] and their bits before this
+  /// frame's first write of them alone, in the frame [shadowIn].
+  // alloc: once per set and view
+  late final Int64List shadowWords = params.buffer.asInt64List(
+    _TtShadowPlan._shadow * 16,
+    8,
+  );
+  // alloc: once per set and view that receives
+  Int64List? lastShadow;
+  int shadowIn = -1;
   // alloc: once per set and view
   final object = Float32List(20);
   // alloc: once per set and view

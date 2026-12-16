@@ -92,7 +92,9 @@ extension _TtAgentKeep on LookPasses {
         if (_shadowMembersMade(st.params, x.base)) {
           _steadyCandidate(st.params, st.paramsBytes);
         } else {
-          _putParams(st, x.base, _agentLighting[x.object]!);
+          // The constants and the lighting hold last frame's bits. The
+          // shadow members alone go back to the constants' values.
+          _putShadowBase(st, x.base);
         }
       }
       final prim = st.prim!;
