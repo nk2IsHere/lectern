@@ -67,15 +67,26 @@ final class _SkinOnce {
   /// tables.
   var spans = Int32List(0), lastSpans = Int32List(0);
 
+  /// The joint ranges of this frame's table. The places of one JointInfo
+  /// block share a range, the JointInfo blocks in the order of their first
+  /// places. Each range has the texels of the longest span of its places.
+  // alloc: once per builder
+  final rangeOf = KeptMap<Uint8List, int>.identity();
+  // alloc: once per builder
+  final rangeJoints = KeptList<Uint8List>();
+  var placeRanges = Int32List(0),
+      rangeSpans = Int32List(0),
+      rangeTexels = Int32List(0);
+
   /// The count of changes of the tables' layout, the layout that each buffer
-  /// of [joints] was last written in and what its places hold.
+  /// of [joints] was last written in and what its ranges hold.
   int layout = 0;
   final heldLayout = Int32List(3)..fillRange(0, 3, -1);
   final held = [_HeldJoints(), _HeldJoints(), _HeldJoints()];
 }
 
-/// The joint state and its count of writes whose bytes each place of one
-/// buffer of the joint table holds. A place without a joint state holds
+/// The joint state and its count of writes whose bytes each joint range of
+/// one buffer of the joint table holds. A range without a joint state holds
 /// nothing kept.
 final class _HeldJoints {
   // alloc: once per buffer, grown with the places
@@ -83,11 +94,11 @@ final class _HeldJoints {
   var _versions = Int32List(0);
   int length = 0;
 
-  /// The buffer that the places are in.
+  /// The buffer that the ranges are in.
   Uint8List? table;
 
   // alloc-cold: a layout of the tables made again
-  /// Starts over for [n] places of [table], none held.
+  /// Starts over for [n] ranges of [table], none held.
   void reset(int n, Uint8List table) {
     this.table = table;
     if (_states.length < n) {
@@ -99,11 +110,11 @@ final class _HeldJoints {
     length = n;
   }
 
-  /// Returns true when place [i] holds the bytes that [st] wrote last.
+  /// Returns true when range [i] holds the bytes that [st] wrote last.
   bool holds(int i, _JointState? st) =>
       st != null && identical(_states[i], st) && _versions[i] == st.version;
 
-  /// Notes that place [i] holds the bytes of [st] as written last.
+  /// Notes that range [i] holds the bytes of [st] as written last.
   void keep(int i, _JointState? st) {
     _states[i] = st;
     _versions[i] = st?.version ?? 0;
@@ -469,7 +480,8 @@ extension _SkinOnceDraws on LookPasses {
 
   /// The frame's dispatch, or null when no draw skinned once: each
   /// (joints, mesh) a whole number of 64-thread groups, its joints this
-  /// frame's bytes of its JointInfo block.
+  /// frame's bytes of its JointInfo block, which the places of that block
+  /// share in the joint table.
   DispatchPlan? _skinDispatch() {
     final b = _skins
       ..glbName = null
@@ -494,19 +506,39 @@ extension _SkinOnceDraws on LookPasses {
     var tables = n == b.lastPlaces.length && b.lastMeshes != null;
     if (b.spans.length < n) _growSpans(b, n);
     final spans = b.spans, lastSpans = b.lastSpans;
-    var texels = 0;
+    // Each place's joint range, made for the first place of its JointInfo
+    // block and as long as the longest span of its places.
+    final rangeOf = b.rangeOf..clear();
+    final rangeJoints = b.rangeJoints..clear();
+    var ranges = 0;
     for (var i = 0; i < n; i++) {
       final p = b.frame[i];
       final span = spans[i] = _jointTexels(p);
-      texels += span;
       tables = tables && identical(p, b.lastPlaces[i]) && span == lastSpans[i];
+      var r = rangeOf[p.joints];
+      if (r == null) {
+        r = ranges++;
+        if (b.rangeSpans.length < ranges) _growRanges(b, ranges);
+        rangeOf[p.joints] = r;
+        rangeJoints.add(p.joints);
+        b.rangeSpans[r] = span;
+      } else if (span > b.rangeSpans[r]) {
+        b.rangeSpans[r] = span;
+      }
+      b.placeRanges[i] = r;
+    }
+    final rangeSpans = b.rangeSpans, rangeTexels = b.rangeTexels;
+    var texels = 0;
+    for (var r = 0; r < ranges; r++) {
+      rangeTexels[r] = texels;
+      texels += rangeSpans[r];
     }
     b.lastPlaces.clear();
     b.lastBytes.clear();
     b.joints.next(texels * 16);
     final jointTable = b.joints.bytes;
-    // The buffer of this turn holds the places of the last dispatches in the
-    // same layout when the layout held since it was written. A place whose
+    // The buffer of this turn holds the ranges of the last dispatches in the
+    // same layout when the layout held since it was written. A range whose
     // joint state wrote no new bytes since then holds its bytes there.
     if (!tables) b.layout++;
     final turn = b.joints._turn;
@@ -514,9 +546,22 @@ extension _SkinOnceDraws on LookPasses {
     final layoutHeld =
         b.heldLayout[turn] == b.layout &&
         identical(held.table, jointTable) &&
-        held.length >= n;
-    if (!layoutHeld) held.reset(n, jointTable);
+        held.length >= ranges;
+    if (!layoutHeld) held.reset(ranges, jointTable);
     b.heldLayout[turn] = b.layout;
+    var moved = false;
+    for (var r = 0; r < ranges; r++) {
+      final joints = rangeJoints[r];
+      final st = _jointRoles[joints];
+      if (st?.written == _slots.frame) moved = true;
+      if (layoutHeld && held.holds(r, st)) continue;
+      final bytes = _jointsOf(joints);
+      final at = rangeTexels[r] * 16, end = at + rangeSpans[r] * 16;
+      final from = at + bytes.length;
+      jointTable.setRange(at, from, bytes);
+      if (end > from) jointTable.setRange(from, end, _zeros(end - from));
+      held.keep(r, st);
+    }
     final SkinGroups groups;
     Uint32List? meshTable;
     if (tables) {
@@ -526,33 +571,19 @@ extension _SkinOnceDraws on LookPasses {
       meshTable = b.meshes.words;
       groups = b.groups[b.groupTurn = (b.groupTurn + 1) % 3]..clear();
     }
-    var texel = 0;
-    var moved = false;
     for (var i = 0; i < n; i++) {
       final p = b.frame[i]..inFrame = false;
-      final st = _jointRoles[p.joints];
-      if (st?.written == _slots.frame) moved = true;
       final (base, count, _) = p.source;
-      final bytes = _jointsOf(p.joints);
       b.lastPlaces.add(p);
-      b.lastBytes.add(bytes);
-      final span = spans[i];
-      if (!layoutHeld || !held.holds(i, st)) {
-        jointTable.setRange(texel * 16, texel * 16 + bytes.length, bytes);
-        if (span * 16 > bytes.length) {
-          final from = texel * 16 + bytes.length, to = (texel + span) * 16;
-          jointTable.setRange(from, to, _zeros(to - from));
-        }
-        held.keep(i, st);
-      }
+      b.lastBytes.add(_jointsOf(p.joints));
       meshTable
         ?..[i * 8] = base
         ..[i * 8 + 1] = p.at
         ..[i * 8 + 2] = count
-        ..[i * 8 + 3] = texel
+        ..[i * 8 + 3] = rangeTexels[b.placeRanges[i]]
         ..[i * 8 + 4] = groups.add(i, count);
-      texel += span;
     }
+    final texel = texels;
     b.frame.clear();
     _context.buffer(_skinOut, b.outFloats * 4);
     final jointView = b.joints.view(texel * 16);
@@ -581,7 +612,15 @@ extension _SkinOnceDraws on LookPasses {
   static void _growSpans(_SkinOnce b, int n) {
     b
       ..spans = Int32List(n * 2)
-      ..lastSpans = (Int32List(n * 2)..setAll(0, b.lastSpans));
+      ..lastSpans = (Int32List(n * 2)..setAll(0, b.lastSpans))
+      ..placeRanges = Int32List(n * 2);
+  }
+
+  // alloc-cold: more joint ranges than any dispatch before
+  static void _growRanges(_SkinOnce b, int n) {
+    b
+      ..rangeSpans = (Int32List(n * 2)..setAll(0, b.rangeSpans))
+      ..rangeTexels = Int32List(n * 2);
   }
 
   /// The dispatch over last frame's tables, marked steady.
