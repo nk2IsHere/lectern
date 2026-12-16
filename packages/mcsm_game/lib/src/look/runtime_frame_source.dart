@@ -105,6 +105,7 @@ class RuntimeFrameSource
       _lookSet(agent, scene).deepVersion;
 
   /// The property sets that [lookVersion] reads, by scene ([_LookSets]).
+  // alloc: once per frame source
   final _lookSets = <String?, _LookSets>{};
 
   /// The shown scene's Enlighten maps this frame (the session's
