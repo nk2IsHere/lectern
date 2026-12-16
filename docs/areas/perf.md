@@ -1125,6 +1125,52 @@ thread's Vulkan calls fell from about 950 to 210 µs a frame and its FrameTiming
 mean, with D1 and the captures byte for byte the same (`agents/raster` on the workstation). The review's resolve
 texture with its mipmaps, nine views, a framebuffer and a render pass a frame remain.
 
+### The UI thread's record in the escape and in Beacon Town
+
+The record of a plan on the UI thread (`render.record`, prismarine's `FrameRunner.run`), profiled on the workstation's
+RTX 4060 Ti under Linux at 3840 × 2160 with perf at 4 kHz, the split Dart symbols and the engine's unstripped library
+(`worst/runs/rp-*`; `worst/scripts/rec-perf.sh` runs a window and `recprof.py` cuts the UI thread's samples into
+records). A row of the profile sums the records of its frame. 8 to 21 % of the escape's rows and 1 to 20 % of Beacon
+Town's hold two plans whose builds arrived in one UI frame. In Beacon Town those rows made most of the 90th and 99th
+percentiles of a profile at a load of 10.
+
+In S1's Witherstorm escape (`origperf-wither`, 758–806 s) a record of main took 1.95 ms in the fastest half and 9.7 ms
+in the slowest tenth. Two thirds of the growth was the pulled prepare. About one frame in three the shared rows of the
+pulled passes started over: a material row bound by a role that the frame did not give counted as a row that no longer
+fits (83 of 240 runs). Every pass then walked its draws and wrote all their rows again, about 650 rows a frame. S1's
+main and occlusion passes also walked all their draws in most frames, as a few of their draws are made anew in every
+frame: the glow over the Witherstorm's cones with the camera's axis in its block, the water's texture swaps, the sign
+posts' texts, a rig and the smoke. The rest of the tail is the first record of draws new to the runner, about 20 µs a
+draw for its pulled form and bucket key, in bursts of 50 to 450 draws at a cut.
+
+prismarine `record` keeps a role's row when the frame does not give the role and keeps the places of a draw that left a
+pass for 120 walks. It walks a pass in the plan's order from its first changed draw only and takes the unchanged draws
+at its end from the last walk. A pulled pass keeps its stencil writes with the pass. The escape's rows of new draws fell
+from about 610 to 25 a frame and its draws walked from about 1,170 to 975. Two back-to-back pairs of release players
+(`worst/runs/rab<round>-<app>-<scene>`, `--pace=display`) give the record at the median/90th/99th percentile in ms, for
+all rows and for the rows of one record:
+
+| Window, round, loads | Main, all rows | Branch, all rows | Main, one record | Branch, one record |
+|---|---|---|---|---|
+| Escape, 1, 5.7–6.5 | 3.92/7.86/18.21 | 3.45/6.52/15.98 | 3.60/6.22/11.30 | 3.33/5.65/11.59 |
+| Escape, 2, 1.5–2.5 | 3.49/6.22/12.71 | 3.31/5.50/13.29 | 2.96/5.47/12.24 | 2.88/4.81/10.40 |
+| Beacon Town, 1, 1.7–6.0 | 3.10/4.42/7.67 | 2.35/3.11/5.62 | 3.08/4.14/5.97 | 2.35/2.99/4.39 |
+| Beacon Town, 2, 1.5–5.2 | 2.46/3.24/5.94 | 2.77/3.87/6.43 | 2.45/3.19/4.84 | 2.75/3.64/5.33 |
+
+The escape's pulled prepare went from 2.44 and 1.99 to 2.00 and 1.83 ms a frame at the mean. Beacon Town follows the
+machine's load more than the change, whose stencil writes save about 0.1 ms there. In the slowest tenth of the
+escape's records the walks (1.1 ms) and the first pulled forms of new draws (1.4 ms) are what is left of the prepare.
+
+A walk that takes every span of the last walk's draws again, not only the unchanged end, found few spans: a draw new
+to a pass moves the members and buckets after it, which a span keeps by place. The walked draws fell by 8 % more and
+the change was left out. The captures of D1, of Beacon Town at eleven times and of the escape at thirteen times, with
+the sim in its isolate, are main's byte for byte on Vulkan, as are their events.
+
+In Beacon Town (`ep201-owner`, 440–490 s) a record walks a pass in about one frame of ten and writes no rows. Two
+thirds of it is the engine and the driver: Impeller's replay of kept draws (`RenderPass::ReplayOne`,
+`RenderPassVK::Draw`, the descriptor sets) and the NVIDIA driver, 0.6 ms in the fastest half and 1.5 ms in the slowest
+tenth. The Dart part is about 1 ms, spread over the passes, kept draws and dispatches.
+
 ### The change-driven build
 
 The build of Ep201's Beacon Town free walk (the owner's route of 0.4.10, 430–488 s) with the agent numbers and
@@ -2281,6 +2327,16 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   one. A checked run can then miss the first slot of a new store. Not checked: a checked real-time run, `MCSM_ECS=off`
   and `--plan-build=inline` with the sim on its isolate in the player, `route_bench --ecs-check`, Fred Town's real-time
   ms, S1 episodes other than Ep102's courtyard and D1, Windows, the M2 Pro and the corpus.
+- The UI thread's record (above): what is left of the escape's tail is the walk of S1's main and occlusion passes of
+  about 1,000 draws a frame. The first record of a draw new to the runner at a cut takes about 20 µs in
+  `_makePulled`'s string keys and maps. A walk of only the changed draws needs members and buckets that do not move by
+  place. A draw made anew in every frame makes its pass walk: the glow over draws with the camera's axis in their block
+  (`look_post_plan.dart`), the water's texture swaps and the sign posts' texts. Beacon Town's record is mostly the
+  engine's replay of kept draws and the NVIDIA driver. An engine patch that keeps the descriptor sets of a kept record
+  across frames, or replays a kept pass as one secondary command buffer (patch 0052), would cut it. Neither is built.
+  The driver's calls are not counted yet. Rows with two records make the 90th percentile of Beacon Town at times.
+  Not checked: the M2 Pro, Windows, the Vulkan validation layer, the corpus, windows other than the escape and Beacon
+  Town and D1 against its reference (the captures were against main's).
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.
