@@ -176,9 +176,22 @@ final class _SetState {
   _Prim? prim;
   DrawState? drawState;
   List<double>? viewport;
-  Uint8List? vertexKey, viewInfo;
+  Uint8List? vertexKey, objectKey, viewInfo;
   Map<String, TextureRef>? textures;
   Map<int, SamplerState>? samplers;
+}
+
+/// An agent's S1Object block in a view, which the sets without a placement
+/// of their own bind by [role], and the frame of the slots that last gave
+/// it.
+final class _AgentObject {
+  // alloc-cold: once per agent and view
+  _AgentObject(String key) : role = FrameRole('S1 S1Object $key');
+  final object = Float32List(20);
+  // alloc: once per agent and view
+  late final Uint8List bytes = object.buffer.asUint8List();
+  final FrameRole role;
+  int frame = -1;
 }
 
 /// A view's camera as last built and its stamp, which moves when the

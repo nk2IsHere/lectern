@@ -102,18 +102,13 @@ extension _TtAgentKeep on LookPasses {
           LookPasses._paletteSet(lt, world, scale, a.name, frame, camera),
         );
         _frameBlocks[st.objectRole.block] = st.objectBytes;
-      } else if (still) {
-        // A still agent's object block holds last frame's bytes.
-        _frameBlocks[st.objectRole.block] = st.objectBytes;
-        _slots.markSteady(st.objectBytes);
       } else if (prim.palette case final palette?) {
         _skinnedJoints(a, scale, palette, prim.inverseBinds);
         _skinnedInfoOf(camera);
       } else {
-        // A posed agent's unskinned set and a moved agent's sets follow its
-        // world.
-        LookPasses._objectBlockInto(st.object, objectMatrix);
-        _frameBlocks[st.objectRole.block] = st.objectBytes;
+        // A still agent's object block holds last frame's bytes. A posed
+        // agent's unskinned set and a moved agent's sets follow its world.
+        _agentObject(a, objectMatrix, still: still);
       }
     }
     final caster = d.caster..sets.length = d.casterSets;
@@ -190,7 +185,6 @@ extension _TtAgentKeep on LookPasses {
     if (hulls.isEmpty) return;
     // An outline hull's vertex stage (its own params bytes): S1Object (a
     // palette set's own placement) or the skinned stage's joints.
-    Uint8List? plain;
     // alloc: a frame's hulls of an agent with toon outlines
     StageResources vertexOf(_Prim prim, TtMaterial tt, Uint8List params) =>
         switch (prim.palette) {
@@ -207,7 +201,7 @@ extension _TtAgentKeep on LookPasses {
                     camera,
                   ),
                 ),
-                null => plain ??= LookPasses._objectBlock(objectMatrix),
+                null => _agentObject(a, objectMatrix, still: false),
               },
               'MaterialParams': params,
               'FrameInfo': info,

@@ -437,21 +437,21 @@ extension _TtAgentDraws on LookPasses {
       // placement), or the skinned stage's joints.
       final palette = prim.palette;
       final Uint8List vertexKey;
+      final Uint8List? object;
       if (palette == null) {
-        LookPasses._objectBlockInto(st.object, switch (tt.localTransform) {
-          final lt? => LookPasses._paletteSet(
-            lt,
-            world,
-            scale,
-            a.name,
-            frame,
-            camera,
-          ),
-          null => objectMatrix,
-        });
-        _frameBlocks[st.objectRole.block] = st.objectBytes;
+        if (tt.localTransform case final lt?) {
+          LookPasses._objectBlockInto(
+            st.object,
+            LookPasses._paletteSet(lt, world, scale, a.name, frame, camera),
+          );
+          _frameBlocks[st.objectRole.block] = st.objectBytes;
+          object = st.objectRole.block;
+        } else {
+          object = _agentObject(a, objectMatrix, still: false);
+        }
         vertexKey = info;
       } else {
+        object = null;
         vertexKey = _skinnedJoints(a, scale, palette, prim.inverseBinds);
         // Its FrameInfo role, bound this frame whether its draw is kept or
         // made.
@@ -476,6 +476,7 @@ extension _TtAgentDraws on LookPasses {
           identical(st.drawState, drawState) &&
           identical(st.viewport, _viewport) &&
           identical(st.vertexKey, vertexKey) &&
+          identical(st.objectKey, object) &&
           identical(st.viewInfo, viewInfo) &&
           identical(st.textures, textures) &&
           identical(st.samplers, samplers)) {
@@ -489,6 +490,7 @@ extension _TtAgentDraws on LookPasses {
           prim,
           drawState,
           st,
+          object,
           vertexKey,
           viewInfo,
           textures,
@@ -502,6 +504,7 @@ extension _TtAgentDraws on LookPasses {
           ..drawState = drawState
           ..viewport = _viewport
           ..vertexKey = vertexKey
+          ..objectKey = object
           ..viewInfo = viewInfo
           ..textures = textures
           ..samplers = samplers;
@@ -671,6 +674,36 @@ extension _TtSetDraws on LookPasses {
 
   static final _identityStorage = Matrix4.identity().storage;
 
+  /// [a]'s S1Object role in this view, which every set of [a] without a
+  /// placement of its own binds. Its block is written from [objectMatrix]
+  /// once a frame, and a [still] agent's block holds last frame's bytes.
+  Uint8List _agentObject(
+    SceneAgent a,
+    Matrix4 objectMatrix, {
+    required bool still,
+  }) {
+    // alloc: once per view
+    final byAgent = _agentObjects[_view] ??= HashMap();
+    final o = byAgent[a.name] ?? _newAgentObject(byAgent, a.name);
+    final frame = _slots.frame;
+    if (o.frame != frame) {
+      o.frame = frame;
+      if (still) {
+        _slots.markSteady(o.bytes);
+      } else {
+        LookPasses._objectBlockInto(o.object, objectMatrix);
+      }
+      _frameBlocks[o.role.block] = o.bytes;
+    }
+    return o.role.block;
+  }
+
+  // alloc-cold: once per agent and view
+  _AgentObject _newAgentObject(
+    HashMap<String, _AgentObject> byAgent,
+    String agent,
+  ) => byAgent[agent] = _AgentObject('$_view $agent');
+
   // alloc-cold: once per material.
   /// A set's samplers: its diffuse map's address modes, the lightmap's
   /// clamp and the point samplers of its other maps.
@@ -695,8 +728,9 @@ extension _TtSetDraws on LookPasses {
   };
 
   // alloc-cold: a set whose draw changed.
-  /// A set's draw over its kept state's roles: [vertexKey] is the unskinned
-  /// stage's FrameInfo or the skinned stage's JointInfo role.
+  /// A set's draw over its kept state's roles: [object] is the unskinned
+  /// stage's S1Object role, and [vertexKey] the unskinned stage's FrameInfo
+  /// or the skinned stage's JointInfo role.
   DrawPlan _setDraw(
     String agent,
     String mesh,
@@ -705,6 +739,7 @@ extension _TtSetDraws on LookPasses {
     _Prim prim,
     DrawState drawState,
     _SetState st,
+    Uint8List? object,
     Uint8List vertexKey,
     Uint8List viewInfo,
     Map<String, TextureRef> textures,
@@ -720,7 +755,7 @@ extension _TtSetDraws on LookPasses {
     vertexResources: StageResources(
       blocks: skinnedInfo == null
           ? {
-              'S1Object': st.objectRole.block,
+              'S1Object': object!,
               'MaterialParams': st.paramsRole.block,
               'FrameInfo': vertexKey,
             }

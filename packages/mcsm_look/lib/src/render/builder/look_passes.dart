@@ -264,6 +264,9 @@ class LookPasses extends PassSet {
   final _setStates =
       HashMap<String, HashMap<String, HashMap<String, _SetState>>>();
 
+  /// Each agent's S1Object by view and agent (look_agent_draws.dart).
+  final _agentObjects = HashMap<String, HashMap<String, _AgentObject>>();
+
   /// The view's skinned FrameInfo (an identity model matrix and the
   /// camera): one role a view and frame for every skinned set's draw.
   Uint8List? _skinnedInfo;
