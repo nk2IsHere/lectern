@@ -339,6 +339,7 @@ final _viewports = <int, List<double>>{};
 KeepSlot _keepAt(int b) {
   while (_keeps.length <= b) {
     _keeps.add(
+      // alloc: a place in a caster set's first use
       KeepSlot(_keeps.isEmpty ? 'cascades' : 'cascades ${_keeps.length}'),
     );
   }

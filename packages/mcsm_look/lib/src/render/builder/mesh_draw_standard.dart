@@ -279,8 +279,8 @@ Uint8List _libraryRoleOf(BuildFrame f, MeshDraw d) {
 }
 
 Uint8List _newLibraryRole(BuildFrame f, MeshDraw d) {
-  // alloc: a role once per material and agent
   final role = d._libraryFrameRole ??=
+      // alloc: a role once per material and agent
       (_libraryRoles[d.material] ??= {})[d.agent.name] ??= FrameRole(
         // alloc: the role's name once per material and agent
         'BufferMaterialLibrary ${d.agent.name} ${d.label}',
@@ -410,8 +410,8 @@ Uint8List _standardRoleOf(BuildFrame f, MeshDraw d) {
 }
 
 Uint8List _newStandardRole(BuildFrame f, MeshDraw d) {
-  // alloc: a role once per material and agent
   final role = d._standardFrameRole ??=
+      // alloc: a role once per material and agent
       (_standardRoles[d.material] ??= {})[d.agent.name] ??= FrameRole(
         // alloc: the role's name once per material and agent
         'BufferMaterialStandard ${d.agent.name} ${d.label}',

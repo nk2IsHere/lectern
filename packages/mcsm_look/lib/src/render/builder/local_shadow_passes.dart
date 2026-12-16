@@ -349,6 +349,7 @@ int _lightPasses(
     if (k.slots.length == i) {
       final slot = '${k.pass} $i';
       final role = FrameRole('BufferCamera $slot');
+      // alloc: a light's view's first frame
       k.slots.add(KeepSlot(slot));
       k.roles.add(role);
       k.blocks.add({'BufferCamera': role.block});

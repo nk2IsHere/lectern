@@ -86,10 +86,10 @@ final class _HeldJoints {
   /// The buffer that the places are in.
   Uint8List? table;
 
+  // alloc-cold: a layout of the tables made again
   /// Starts over for [n] places of [table], none held.
   void reset(int n, Uint8List table) {
     this.table = table;
-    // alloc-cold: more places than any dispatch before
     if (_states.length < n) {
       _states = List<_JointState?>.filled(n * 2, null);
       _versions = Int32List(n * 2);
@@ -112,7 +112,7 @@ final class _HeldJoints {
 
 /// At least [n] zeros, for the padding of the joint table.
 Uint8List _zeros(int n) {
-  // alloc-cold: a padding longer than any before
+  // alloc: a padding longer than any before
   if (_zeroBytes.length < n) _zeroBytes = Uint8List(n * 2);
   return _zeroBytes;
 }

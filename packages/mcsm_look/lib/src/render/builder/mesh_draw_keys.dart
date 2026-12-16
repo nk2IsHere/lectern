@@ -277,8 +277,8 @@ class _AgentKeys {
   _AgentRows? _rowsIn(KeepSlot s) => s.id < _rows.length ? _rows[s.id] : null;
 
   void _keepRows(KeepSlot s, _AgentRows? rows) {
-    // alloc-cold: a pass slot's first rows of the agent
     while (_rows.length <= s.id) {
+      // alloc: a pass slot's first rows of the agent
       _rows.add(null);
     }
     _rows[s.id] = rows;

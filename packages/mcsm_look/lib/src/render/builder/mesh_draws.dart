@@ -414,6 +414,7 @@ int _nextRowId = 0;
 /// for its draws of a batch, and the number that finds them. One slot per
 /// name. Make it once and keep it.
 final class KeepSlot {
+  // alloc-cold: a pass slot's first use
   factory KeepSlot(String name) =>
       _keepSlots[name] ??= KeepSlot._(name, _keepSlots.length);
   KeepSlot._(this.name, this.id);
