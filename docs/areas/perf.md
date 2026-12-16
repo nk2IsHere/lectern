@@ -58,10 +58,14 @@ and to structural causes. This page holds the latest measurement of each kind wi
     behind other niced jobs.
 - Per-frame structures have one writer. The sim gives the UI a snapshot each frame (deltas) and writes the sim's frame
   store, columns in native memory that the other isolates read in place (`prismarine_ecs`; the [ECS frame
-  store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): each live agent name's placement, anchor, poses,
-  visibility, look keys and order, the session's camera and the skeletons' joint names. With the store the snapshot
-  carries no anchor or pose records, no chore states and no camera
-  ([step 4](../superpowers/specs/2026-12-15-ecs-frame-store-step4-plan.md)). Every view keeps the slots that arrive
+  store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): each live agent name's placement, anchor, world
+  pose, visibility, look keys and order, the session's camera and the skeletons' joint names. With the store the
+  snapshot carries no anchor or pose records, no chore states and no camera
+  ([step 4](../superpowers/specs/2026-12-15-ecs-frame-store-step4-plan.md)). The sim begins the slot of a frame when it
+  publishes the slot before. Every write of an agent's transform writes its anchor there at once, and the world's
+  poses note their entities. The extraction writes the noted poses, the worlds of the agents whose anchor, parent or
+  parent's pose changed, the moved flags and the look keys, then publishes
+  ([step 5](../superpowers/specs/2026-12-16-ecs-frame-store-step5-plan.md)). Every view keeps the slots that arrive
   and binds the slot of each snapshot that it applies, an inline sim's view through a reader on the sim's isolate.
   The build isolate's replica and a view that builds plans read the anchors, the world poses, the worlds of attached
   agents, the frame source's five look keys and the camera from the store, find its entities by agent key and mark the
@@ -2389,13 +2393,6 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   as `MCSM_GPU_PARTS` cannot rank passes on Metal and the slowest frames on the RTX are single parts of 6 to 27 ms.
   Not checked: D1 against its reference and the Mac's captures after the early exit and the gathers, the gathers on
   Metal, S2's windows and 1080p on the Mac, the Vulkan validation layer, Windows and the corpus.
-- The sim's frame store (step 2 of the [ECS frame
-  store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): nothing reads it yet. Step 3 needs the build
-  isolate to hold the slot of the frame it builds until the build has run, since the pipelined sim publishes the next
-  slot before the UI asks for the plan. The names of a pose that is not over a skeleton are not in the store.
-  `LookState` holds the frame source's agent keys, not the keys that each look and the builder record. Not checked:
-  S1 episodes other than Ep102's courtyard, a scene switch in a checked real-time run, Windows and the M2 Pro, and
-  the corpus.
   (9.2 to 9.4) and p99 (12.7 to 13.8) with the occlusion pass's cells. On the M2 Pro at 3024 × 1890 they took 17.2 ms
   at p50 before the cells. Left in order: the escape's slow frames, single post parts of 7 to 13 ms whose work is 0.2
   to 0.4 ms, which need a GPU time per pass from the engine (timestamp queries), as `MCSM_GPU_PARTS` cannot rank
@@ -2406,16 +2403,7 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   each of about 0.13 ms on the RTX, with the targets' 8-bit rounding done in the shader. Not checked: the cells on
   Metal and the M2 Pro (the build translates the shader to Metal), D1 against its reference, S2's windows, the Vulkan
   validation layer, Windows and the corpus.
-- The sim's frame store (steps 2 and 3 of the [ECS frame
-  store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): the build isolate reads the anchors, the world
-  poses, the worlds of attached agents and the frame source's five look keys from it. Its replica still applies the
-  live agents, the attachments, the skeletons' joint names and the property delta, and the UI's replica and an inline
-  sim's view apply every record (step 4). A pose that is not over a skeleton still comes as a map, as the store holds
-  no joint names for it. The frame source finds an entity by the agent's lower-cased name. After a new store the build
-  isolate waits for its first slot, at most a second. A checked store has poisoned the slots before the latest one, so
-  a checked run can miss the first slot of a new store. Not checked: the build ms in real time, `alloc_check`, a
-  checked real-time run, S1 episodes other than Ep102's courtyard, Windows and the M2 Pro, and the corpus.
-- The sim's frame store (steps 2 to 4 of the [ECS frame
+- The sim's frame store (steps 2 to 5 of the [ECS frame
   store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): the replicas still apply the live agents, the
   attachments and the property delta, which the [step 4
   plan](../superpowers/specs/2026-12-15-ecs-frame-store-step4-plan.md) leaves for later with its reasons. A pose that is
@@ -2434,6 +2422,15 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   The driver's calls are not counted yet. Rows with two records make the 90th percentile of Beacon Town at times.
   Not checked: the M2 Pro, Windows, the Vulkan validation layer, the corpus, windows other than the escape and Beacon
   Town and D1 against its reference (the captures were against main's).
+  attachments and the property delta. The [step 5 plan](../superpowers/specs/2026-12-16-ecs-frame-store-step5-plan.md)
+  designs their move into the store and leaves it for later, as it gives no milliseconds. A pose that is not over a
+  skeleton still comes as a map, as the store holds no joint names for it. The poses are written at the extraction, not
+  at the poses pass: the render step's late mix of a held skeleton refills a recorded pose in place. An anchor that
+  moves and comes back within a frame is in `Anchor`'s change log, which the build's change walk visits once more. After
+  a new store the build isolate and the UI wait for its first slot, at most a second. A checked store has poisoned the
+  slots before the latest one. A checked run can then miss the first slot of a new store. Not checked: a checked
+  real-time run, `MCSM_ECS=off` and `--plan-build=inline` with the sim on its isolate in the player, `route_bench
+  --ecs-check`, S1 episodes other than Ep102's courtyard and D1, Windows, the M2 Pro and the corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.
