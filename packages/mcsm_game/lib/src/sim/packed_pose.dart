@@ -195,8 +195,9 @@ final class PosePacker {
   // Without poseJoints' record (perf: one per pose a frame).
   Map<String, JointValue> _packOf(Map<String, JointValue> pose) {
     final sk = poseSkeleton(pose);
-    if (sk != null)
+    if (sk != null) {
       return _packed(_ids[sk] ??= _register(sk), pose as PoseView);
+    }
     return pose.isEmpty ? const <String, JointValue>{} : pose;
   }
 
