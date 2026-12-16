@@ -773,9 +773,11 @@ final class _CasterSkin {
   late final List<Matrix4?> entrySkins;
 
   /// The box of the posed rows of [rowsFill] ([rowsFill] of the frame
-  /// source), with [skins] as they made it.
+  /// source), with [skins] as they made it. It is [corners] or null.
   (Vector3, Vector3)? box;
   int? rowsFill;
+  final mn = Vector3.zero(), mx = Vector3.zero();
+  late final corners = (mn, mx);
 }
 
 final _casterSkins = <String, _CasterSkin>{};
@@ -889,7 +891,9 @@ Matrix4 _scaledWorld(SceneAgent a, Vector3 scale) => _casterWorld
     m.multiply(bindOf[k]);
   }
   c.rowsFill = fill;
-  return c.box = paletteBoxOf(c.entries, c.entrySkins);
+  return c.box = paletteBoxInto(c.entries, c.entrySkins, c.mn, c.mx)
+      ? c.corners
+      : null;
 }
 
 /// A set's occlusion draw as last made, with what made it.

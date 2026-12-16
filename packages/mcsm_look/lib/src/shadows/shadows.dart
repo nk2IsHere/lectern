@@ -440,7 +440,20 @@ class MeshBounds {
   List<PaletteSphere> entries,
   List<Matrix4?> skins,
 ) {
-  Vector3? mn, mx;
+  // alloc: the box's corners of a caller that keeps none
+  final mn = Vector3.zero(), mx = Vector3.zero();
+  return paletteBoxInto(entries, skins, mn, mx) ? (mn, mx) : null;
+}
+
+/// [paletteBoxOf] written into [mn] and [mx]. Returns false when no entry
+/// gives a sphere, and [mn] and [mx] are then left as they were.
+bool paletteBoxInto(
+  List<PaletteSphere> entries,
+  List<Matrix4?> skins,
+  Vector3 mn,
+  Vector3 mx,
+) {
+  var any = false;
   // Scratch vectors, the same operations as `c - r` and `c + r`.
   final c = _boxC, r = _boxR, lo = _boxLo, hi = _boxHi;
   for (var i = 0; i < entries.length; i++) {
@@ -456,15 +469,16 @@ class MeshBounds {
     hi
       ..setFrom(c)
       ..add(r);
-    if (mn == null || mx == null) {
-      mn = lo.clone();
-      mx = hi.clone();
+    if (!any) {
+      mn.setFrom(lo);
+      mx.setFrom(hi);
+      any = true;
     } else {
       Vector3.min(mn, lo, mn);
       Vector3.max(mx, hi, mx);
     }
   }
-  return mn == null || mx == null ? null : (mn, mx);
+  return any;
 }
 
 /// Whether a skinned agent's posed box [mn] to [mx] in its root space,

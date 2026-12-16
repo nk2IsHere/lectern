@@ -57,7 +57,7 @@ extension _TtAgentKeep on LookPasses {
       }
       if (inView) {
         memo
-          ..lit = _litCopy(lit, litCount)
+          ..lit = _litInto(memo.lit, lit, litCount)
           ..litFrom.clear()
           ..litFrom.addAll(_agentLits);
       } else {
@@ -383,4 +383,11 @@ extension _TtAgentKeep on LookPasses {
   // alloc-cold: lighting that moved, kept with its draws.
   static Float32List _litCopy(Float32List lit, int n) =>
       Float32List.fromList(Float32List.sublistView(lit, 0, n));
+
+  /// The first [n] floats of [lit] in [kept] when it has their length, else
+  /// in a copy of their own.
+  static Float32List _litInto(Float32List kept, Float32List lit, int n) {
+    if (kept.length != n || identical(kept, _noLit)) return _litCopy(lit, n);
+    return kept..setRange(0, n, lit);
+  }
 }

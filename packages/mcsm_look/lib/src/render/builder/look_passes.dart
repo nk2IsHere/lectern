@@ -840,7 +840,8 @@ class LookPasses extends PassSet {
 
   /// [a]'s LightEnv point (Telltale frame): its posed `Render LightEnv
   /// Node` joint through its world and render scale; a skeleton without it
-  /// (or none) gives the root.
+  /// (or none) gives the root. The point is a scratch vector that the next
+  /// call writes again.
   static Vector3 _lightEnvPoint(SceneAgent a, AgentLook look, Vector3 scale) {
     // The frame source keeps the agent's world for the whole frame, so the
     // scale goes into a copy.
@@ -848,13 +849,16 @@ class LookPasses extends PassSet {
       ..storage.setAll(0, a.world)
       ..scaleByVector3(scale);
     final rows = a.joints?.call(
+      // alloc: once per LightEnv node
       _nodePalettes[look.lightEnvNode] ??= [look.lightEnvNode],
     );
     final j = rows == null || rows.length < 12
-        ? Vector3.zero()
-        : Vector3(rows[3], rows[7], rows[11]);
-    return w.transformed3(j);
+        ? (_lightEnvJoint..setZero())
+        : (_lightEnvJoint..setValues(rows[3], rows[7], rows[11]));
+    return w.transformed3(j, _lightEnvAt);
   }
+
+  static final _lightEnvJoint = Vector3.zero(), _lightEnvAt = Vector3.zero();
 
   /// A palette set's world matrix (flutter_scene's frame), as the look
   /// places it each frame (LookBinding._placePaletteSets,
