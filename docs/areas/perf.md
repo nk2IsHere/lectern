@@ -118,7 +118,9 @@ a display frame after the step that asked for it: 8 to 12 ms in Beacon Town and 
 and the next plan finished before the next display frame started: 6 % of Beacon Town's plans and 16 % of the courtyard's
 were never painted, nearly all of them plans that finished 8 to 9 ms after their display frame. `takePicture` gives the
 older of two pictures that finished since the last display frame and keeps the newer one for the next. Each picture then
-shows once, two display frames after its step where it was one or two.
+shows once, two display frames after its step where it was one or two. The player's Frame Delivery in Settings, Graphics
+(`frame_delivery.dart`) sets the runner's `pictures`: Smooth, the default, shows each picture in turn and Low Latency
+the newest one, as before.
 
 ### Allocation rules
 
@@ -1345,8 +1347,8 @@ to 393 draws new to the runner, 91 to 440 kept draws recorded again, 750 to 1,70
 and 146 to 390 new rows (`rectail.py`). The other rows over 6 ms hold two records after a stall of the UI thread, the
 older plan's picture shown before the newer one's.
 
-Kept passes (engine patch 0052) against the same build with `PRISMARINE_KEPT_DRAWS=parts` (prismarine `uigpu`), which
-keeps draws and sends no pass as one unit, in pairs back to back at loads of 1.1 to 4: Beacon Town's record took 2.49
+Kept passes (engine patch 0052) against a build of the branch that kept draws and sent no pass as one unit, a switch
+made for the measurement and not kept, in pairs back to back at loads of 1.1 to 4: Beacon Town's record took 2.49
 against 2.33 ms at the median in one pair and 2.16 against 2.39 in the other, the escape's 1.93 against 1.92 and 1.94
 against 1.97, Fred Town's 2.64 against 2.74. Beacon Town's GPU took 0.1 to 0.15 ms more with them in both pairs (4.16
 against 4.01, 4.13 against 4.02). They do not measurably help these windows. The escape's slow `skin once` came in two
