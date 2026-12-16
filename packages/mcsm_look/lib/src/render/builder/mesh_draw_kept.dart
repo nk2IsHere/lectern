@@ -81,20 +81,30 @@ Uint8List _cinBase(
   final kept = f.memory.passMemo['cin bases'] ??=
       HashMap<Object?, _CinBase>.identity();
   kept as Map<Object?, _CinBase>;
-  final rotations = [
-    for (final l in [rig.key, rig.rim, rig.fill]) l?.rotation,
-  ];
   final had = kept[stamp.first];
   if (had != null &&
       _sameStamp(had.stamp, stamp) &&
-      _sameRotations(had.rotations, rotations)) {
+      _sameRotation(had.rotations[0], rig.key?.rotation) &&
+      _sameRotation(had.rotations[1], rig.rim?.rotation) &&
+      _sameRotation(had.rotations[2], rig.fill?.rotation)) {
     return had.bytes;
   }
+  return _newCinBase(kept, members, rig, stamp);
+}
+
+// alloc-cold: a rig or one of its lights changed.
+Uint8List _newCinBase(
+  Map<Object?, _CinBase> kept,
+  Map<String, BufferMember> members,
+  CinRig rig,
+  List<Object?> stamp,
+) {
   final bytes = lightCinBase(members, rig);
   kept[stamp.first] = (
     stamp: stamp,
     rotations: [
-      for (final r in rotations) r == null ? null : [...r],
+      for (final l in [rig.key, rig.rim, rig.fill])
+        if (l?.rotation case final r?) [...r] else null,
     ],
     bytes: bytes,
   );
@@ -115,16 +125,9 @@ bool _sameStamp(List<Object?> a, List<Object?> b) {
   return true;
 }
 
-bool _sameRotations(List<List<double>?> a, List<List<double>?> b) {
-  for (var i = 0; i < a.length; i++) {
-    final x = a[i], y = b[i];
-    if (x == null || y == null) {
-      if (x != y) return false;
-      continue;
-    }
-    if (!_sameDoubles(x, y)) return false;
-  }
-  return true;
+bool _sameRotation(List<double>? x, List<double>? y) {
+  if (x == null || y == null) return x == y;
+  return _sameDoubles(x, y);
 }
 
 /// [_cinBlock] by role (`BufferLightCin <agent>`), for the kept draws.

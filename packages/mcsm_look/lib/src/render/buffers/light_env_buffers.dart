@@ -99,13 +99,10 @@ Uint8List lightEnvDataHigh(
         floatToHalf(ucrt.r32(ucrt.r32(1 / l.radius) * sign)) |
         floatToHalf(l.falloff) << 16;
     final gamma = ucrt.r32(1.1);
-    final c = [
-      for (var i = 0; i < 3; i++) _byte(ucrt.powf(l.colour[i], gamma)),
-    ];
     out[col + s] =
-        c[0] |
-        c[1] << 8 |
-        c[2] << 16 |
+        _byte(ucrt.powf(l.colour[0], gamma)) |
+        _byte(ucrt.powf(l.colour[1], gamma)) << 8 |
+        _byte(ucrt.powf(l.colour[2], gamma)) << 16 |
         _byte(ucrt.r32(l.opacity * l.dimmer)) << 24;
     out[col + s + 1] =
         _byte(l.nprThresholds[0]) |
@@ -189,14 +186,18 @@ void _rows(
   int b1,
   int c1,
 ) {
-  final v = [
-    for (var i = 0; i < 4; i++) x[b0 + i * 4 + c0],
-    for (var i = 0; i < 4; i++) x[b1 + i * 4 + c1],
-  ];
   for (var k = 0; k < 4; k++) {
-    out[at + k] = floatToHalf(v[2 * k]) | floatToHalf(v[2 * k + 1]) << 16;
+    out[at + k] =
+        floatToHalf(_rowValue(x, b0, c0, b1, c1, 2 * k)) |
+        floatToHalf(_rowValue(x, b0, c0, b1, c1, 2 * k + 1)) << 16;
   }
 }
+
+/// The [i]th of the eight values that [_rows] packs: column [c0] of the
+/// matrix at [b0], then column [c1] of the one at [b1].
+@pragma('vm:prefer-inline')
+double _rowValue(List<double> x, int b0, int c0, int b1, int c1, int i) =>
+    i < 4 ? x[b0 + i * 4 + c0] : x[b1 + (i - 4) * 4 + c1];
 
 /// BufferLightEnv for light group [group] in light-env view [view]:
 /// [variant] 1 or 2 with the group's key light and the mask of all listed

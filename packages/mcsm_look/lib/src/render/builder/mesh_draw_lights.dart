@@ -96,17 +96,23 @@ Uint8List _envDataHigh(BuildFrame f) {
 
 final _keptEnvHigh = Expando<_KeptBlock>('kept env data high');
 
-/// A block kept while its bytes hold, made anew when they change. It is
-/// marked steady in a frame after the one that made it and rewritten in
-/// the frame that made it.
+/// A block kept while its bytes hold. A change writes the next block of a
+/// ring with the view's slots, else a new block. It is marked steady in a
+/// frame after the one that wrote it and rewritten in the frame that wrote
+/// it.
 final class _KeptBlock {
   Uint8List? _bytes;
   int _made = -1;
+  final _ring = BlockRing();
 
   /// [scratch]'s bytes as the kept block.
   Uint8List give(FrameSlots? slots, Uint8List scratch) {
     final had = _bytes;
-    final bytes = _keptCopy(had, scratch);
+    final bytes =
+        (slots == null
+            ? null
+            : _ring.give(scratch, slots.frame, overwrite: false)) ??
+        _keptCopy(had, scratch);
     final frame = slots?.frame ?? -1;
     if (!identical(bytes, had)) {
       _bytes = bytes;
