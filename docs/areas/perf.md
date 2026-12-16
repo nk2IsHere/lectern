@@ -1743,6 +1743,16 @@ with the Dart symbols) it fell from 23.5 % to 8.4 % of the sim's samples. On mai
 the sim's samples with the parents still read at each move of the world's attachment version (3.9 %), which the noted
 attachments then took out.
 
+A plan that takes long holds every slot that the sim publishes meanwhile, as the build isolate keeps the slot of each
+snapshot until it applies it. The store now recovers from such a hold. A frame without a free slot keeps what it noted
+and writes no frame whole after it. A reader marks by version across a missing slot. The build knows the changes of 128
+snapshots. Before, S1's Witherstorm escape through the courtyard switch (route origperf-wither from 745 s) stayed
+at about 10 plans in 6 s of 120 to 220 ms each after the switch in 2 of 5 runs of main. Ep105's Sky City (route
+ep105-A to 2417 s) did so in both runs of the branch before the fix, with 1,196 and 1,233 of 1,353 frames without a free
+slot. With the fix Sky City wrote all but 72 frames at a build of 4.3 to 6.9 ms at the median by 6 s of game time. The
+escape recovered in 3 of 3 runs with 91 to 97 of 1,749 frames without a free slot and 126 to 148 plans in each 6 s
+after the switch at 7.2 to 11.0 ms at the median, as main's runs that recover.
+
 `alloc_check`'s KB a frame, main against the branch: the Witherstorm escape sim 108.6 and 110.3, build 406.1 and
 406.1, UI 49.1 and 49.1, Beacon Town sim 105.7 and 105.5, build 130.0 and 130.1, UI 11.5 and 11.5. `alloc_run --parts`
 over the escape's window gives the branch's sim 0.06 MB less in all and a median of 76.0 KB a frame against 76.3. The
@@ -2448,11 +2458,14 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   designs their move into the store and leaves it for later, as it gives no milliseconds. A pose that is not over a
   skeleton still comes as a map, as the store holds no joint names for it. The poses are written at the extraction, not
   at the poses pass: the render step's late mix of a held skeleton refills a recorded pose in place. An anchor that
-  moves and comes back within a frame is in `Anchor`'s change log, which the build's change walk visits once more. After
-  a new store the build isolate and the UI wait for its first slot, at most a second. A checked store has poisoned the
-  slots before the latest one. A checked run can then miss the first slot of a new store. Not checked: a checked
-  real-time run, `MCSM_ECS=off` and `--plan-build=inline` with the sim on its isolate in the player, `route_bench
-  --ecs-check`, S1 episodes other than Ep102's courtyard and D1, Windows, the M2 Pro and the corpus.
+  moves and comes back within a frame is in `Anchor`'s change log, which the build's change walk visits once more. The
+  build isolate's reader still holds the slot of each snapshot that it has not applied. A plan of more than about
+  five frames still makes the sim go without slots, now with no whole write after it. A reader of prismarine_ecs cannot
+  let go of one kept slot without binding it. After a new store the build isolate and the UI wait for its first slot, at
+  most a second. A checked store has poisoned the slots before the latest one. A checked run can then miss the first
+  slot of a new store. Not checked: a checked real-time run, `MCSM_ECS=off` and `--plan-build=inline` with the sim on
+  its isolate in the player, `route_bench --ecs-check`, S1 episodes other than Ep102's courtyard and D1, Windows, the M2
+  Pro and the corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.
