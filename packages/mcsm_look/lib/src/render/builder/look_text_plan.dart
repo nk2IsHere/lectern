@@ -41,6 +41,7 @@ extension _TtTextPlan on LookPasses {
         memo == null ||
         memo.version != v ||
         !identical(memo.keysSet, a.keysSet)) {
+      memo?.giveParts();
       memo = v == null
           ? null
           : _textMemos[a.name] = _TextMemo(
@@ -113,9 +114,10 @@ extension _TtTextPlan on LookPasses {
     // begins with the camera transform, our camera rows; the vertices
     // are in the world already (an identity object), in the meshes'
     // 72-byte layout; the colour scaled by the exposure, premultiplied.
+    // A kept text's vertices go by the role of their part.
     DrawPlan draw(
       String label,
-      Float32List vertices,
+      Uint8List vertices,
       int count,
       List<double> color,
       TextureRef texture, {
@@ -124,12 +126,7 @@ extension _TtTextPlan on LookPasses {
       String cull = 'none',
     }) => spriteDraw(
       label: label,
-      geometry: InlineGeometry(
-        vertices.buffer.asUint8List(),
-        72,
-        meshVertexSprites,
-        count,
-      ),
+      geometry: InlineGeometry(vertices, 72, meshVertexSprites, count),
       camera: frameInfo,
       object: spriteIdentityObject,
       sprite: frameSpriteBlock(
@@ -158,9 +155,11 @@ extension _TtTextPlan on LookPasses {
     // The vertices made last frame while the layout, the quads shown and
     // the model are the same.
     final made = memo?.verticesFor(layout, limit, model);
-    // Last frame's draws while their vertices and every other input hold.
+    // Last frame's draws while every input but the model holds. Their
+    // vertices are made again when the model moved.
     if (memo != null &&
         memo.drawsHold(frameInfo, exposure, alphaMul, width, height)) {
+      memo.giveVertices(this, model);
       out.addAll(memo.draws);
       return;
     }
@@ -173,6 +172,16 @@ extension _TtTextPlan on LookPasses {
     );
     Float32List cached(Object? key, Float32List Function() make) =>
         made == null ? make() : made[key] ??= make();
+    // The bytes that a draw takes for [v]: a kept text's part's role with
+    // [v] as its bytes this frame.
+    Uint8List vertices(
+      Object? key,
+      Float32List v, {
+      ({List<double> vertices, List<int> indices})? box,
+      List<TextQuad>? quads,
+    }) => memo == null
+        ? v.buffer.asUint8List()
+        : memo.part(key, box: box, quads: quads).give(this, v);
     if (p.background) {
       final box = textBackgroundBox(
         layout,
@@ -184,21 +193,13 @@ extension _TtTextPlan on LookPasses {
         vAlign: p.vAlign,
       );
       final n = box.indices.length;
-      final v = cached(null, () {
-        final v = Float32List(n * 18);
-        for (var k = 0; k < n; k++) {
-          final i = box.indices[k];
-          _vertex(v, k, model, box.vertices[i * 2], box.vertices[i * 2 + 1]);
-          v.fillRange(k * 18 + 10, k * 18 + 14, 1);
-        }
-        return v;
-      });
+      final v = cached(null, () => _boxVertices(box, model));
       final bg = p.backgroundColor;
       _addText(out, drawn, (
         layer + 0.45,
         draw(
           '${a.name} box',
-          v,
+          vertices(null, v, box: box),
           n,
           [bg.x, bg.y, bg.z, bg.w],
           LookPasses._white,
@@ -217,11 +218,16 @@ extension _TtTextPlan on LookPasses {
       final texture = FileTexture(
         image == null ? '${_stemOf(fontFile)}_page$pg' : _stemOf(image),
       );
+      final key = (pg, shadow, image);
       _addText(out, drawn, (
         layer + (shadow ? 0.5 : 0.6),
         draw(
           '${a.name} ${shadow ? 'shadows' : 'glyphs'} ${image ?? 'p$pg'}',
-          cached((pg, shadow, image), () => _quadVertices(quads, model)),
+          vertices(
+            key,
+            cached(key, () => _quadVertices(quads, model)),
+            quads: quads,
+          ),
           quads.length * 6,
           [1, 1, 1, alphaMul],
           texture,
@@ -303,6 +309,23 @@ extension _TtTextPlan on LookPasses {
     );
   });
 
+  /// The background [box]'s triangles through [model] in the meshes'
+  /// 72-byte layout, white.
+  static Float32List _boxVertices(
+    ({List<double> vertices, List<int> indices}) box,
+    Matrix4 model,
+  ) {
+    final n = box.indices.length;
+    // alloc: a kept text's box when its model moved
+    final v = Float32List(n * 18);
+    for (var k = 0; k < n; k++) {
+      final i = box.indices[k];
+      _vertex(v, k, model, box.vertices[i * 2], box.vertices[i * 2 + 1]);
+      v.fillRange(k * 18 + 10, k * 18 + 14, 1);
+    }
+    return v;
+  }
+
   /// [quads] as triangles (corner order 0, 2, 1, 2, 0, 3) in the meshes'
   /// 72-byte layout, their colours saturated.
   static Float32List _quadVertices(List<TextQuad> quads, Matrix4 model) {
@@ -369,8 +392,9 @@ final class _TextMemo {
   final _model = Float32List(16);
   final _vertices = <Object?, Float32List>{};
 
-  /// True when [verticesFor] kept last frame's vertices.
-  bool _verticesHeld = false;
+  /// True when [verticesFor] kept last frame's vertices, and when it kept
+  /// the layout and the quads shown, whatever the model.
+  bool _verticesHeld = false, _shapeHeld = false;
 
   /// The draws made with the vertices of [_vertices], with the frame's
   /// camera block, exposure, alpha and view size that they were made for.
@@ -380,8 +404,8 @@ final class _TextMemo {
   int _width = 0, _height = 0;
   bool _drawsMade = false;
 
-  /// True when [draws] hold this frame, with last frame's vertices and the
-  /// same other inputs.
+  /// True when [draws] hold this frame, with the layout and the quads shown
+  /// of last frame and the same other inputs.
   bool drawsHold(
     Uint8List frameInfo,
     double exposure,
@@ -390,12 +414,49 @@ final class _TextMemo {
     int height,
   ) =>
       _drawsMade &&
-      _verticesHeld &&
+      _shapeHeld &&
       identical(frameInfo, _frameInfo) &&
       exposure == _exposure &&
       alpha == _alpha &&
       width == _width &&
       height == _height;
+
+  /// The parts of the draws, each one's vertices by a role, by their keys.
+  final _parts = <Object?, _TextPart>{};
+
+  /// The part of [key], with the [box] or the [quads] that its vertices are
+  /// made from.
+  _TextPart part(
+    Object? key, {
+    ({List<double> vertices, List<int> indices})? box,
+    List<TextQuad>? quads,
+  }) =>
+      // alloc: a part of a kept text's draws
+      (_parts[key] ??= _TextPart(_textRoles.take()))
+        ..box = box
+        ..quads = quads;
+
+  /// Gives each part's vertices for this frame: last frame's while the model
+  /// holds, else made through [model].
+  void giveVertices(LookPasses b, Matrix4 model) {
+    for (final p in _parts.values) {
+      if (_verticesHeld) {
+        p.again(b);
+      } else if (p.box case final box?) {
+        p.give(b, _TtTextPlan._boxVertices(box, model));
+      } else {
+        p.give(b, _TtTextPlan._quadVertices(p.quads!, model));
+      }
+    }
+  }
+
+  /// Gives the parts' roles back.
+  void giveParts() {
+    for (final p in _parts.values) {
+      _textRoles.give(p.roles);
+    }
+    _parts.clear();
+  }
 
   /// Clears [draws] for the draws made this frame with these inputs.
   List<(double, DrawPlan)> startDraws(
@@ -406,6 +467,7 @@ final class _TextMemo {
     int height,
   ) {
     _drawsMade = true;
+    giveParts();
     _frameInfo = frameInfo;
     _exposure = exposure;
     _alpha = alpha;
@@ -428,10 +490,8 @@ final class _TextMemo {
     Matrix4 model,
   ) {
     final m = model.storage;
-    final same =
-        identical(layout, _layout) &&
-        limit == _limit &&
-        LookPasses._sameBits(m, _model);
+    _shapeHeld = identical(layout, _layout) && limit == _limit;
+    final same = _shapeHeld && LookPasses._sameBits(m, _model);
     _verticesHeld = same;
     if (!same) {
       _vertices.clear();
@@ -440,5 +500,35 @@ final class _TextMemo {
       _model.setAll(0, m);
     }
     return _vertices;
+  }
+}
+
+/// The roles of a kept text's draws: their vertices.
+final _textRoles = RolePool('S1 text', const ['vertices']);
+
+/// One draw of a kept text: its vertices by [roles] and the background box or
+/// the quads that they are made from.
+final class _TextPart {
+  _TextPart(this.roles);
+  final List<FrameRole> roles;
+  ({List<double> vertices, List<int> indices})? box;
+  List<TextQuad>? quads;
+  // alloc: once per part
+  final _bytes = RoleBytes();
+  Uint8List? _last;
+
+  /// Gives [v] as the role's bytes this frame. Returns the role's block.
+  Uint8List give(LookPasses b, Float32List v) {
+    final bytes = _last = _bytes.copy(v.buffer.asUint8List());
+    b._frameBlocks[roles[0].block] = bytes;
+    b._slots.markRewritten(bytes);
+    return roles[0].block;
+  }
+
+  /// Gives last frame's bytes again.
+  void again(LookPasses b) {
+    final bytes = _last!;
+    b._frameBlocks[roles[0].block] = bytes;
+    b._slots.markSteady(bytes);
   }
 }
