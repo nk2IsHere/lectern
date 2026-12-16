@@ -142,6 +142,11 @@ final class _LocalKeep {
   /// What the light and its cell gave, with the shader index's tables.
   EnvLight? light;
   int lightVersion = -1;
+
+  /// The light's values that its views and matrices read ([_geometryOf]),
+  /// as they were when they were made.
+  // alloc: once per light
+  final geometry = Float64List(_geometryLength);
   Object? index;
   int layer = -1, level = -1, x = -1, y = -1, side = -1;
   double scale = 0, offsetX = 0, offsetY = 0;
@@ -251,8 +256,7 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
   final x = (cell.offsetX * _atlasSide).round();
   final y = (cell.offsetY * _atlasSide).round();
   final side = cell.side(_atlasSide);
-  if (identical(k.light, l) &&
-      k.lightVersion == l.version &&
+  final sameCell =
       identical(k.index, f.index) &&
       k.layer == cell.layer &&
       k.level == cell.level &&
@@ -261,9 +265,20 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
       k.side == side &&
       _same(k.scale, cell.scale) &&
       _same(k.offsetX, cell.offsetX) &&
-      _same(k.offsetY, cell.offsetY)) {
+      _same(k.offsetY, cell.offsetY);
+  if (sameCell && identical(k.light, l) && k.lightVersion == l.version) {
     return k;
   }
+  // A light made again from keys that changed, such as its intensity, or
+  // moved to where it was, keeps its views and matrices.
+  if (sameCell && k.light != null && _sameGeometry(k.geometry, l)) {
+    k
+      ..light = l
+      ..lightVersion = l.version
+      ..radius = _blurRadius(l, side);
+    return k;
+  }
+  _geometryOf(l, k.geometry);
   k
     ..light = l
     ..lightVersion = l.version
@@ -297,8 +312,13 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
     ..camera = null
     ..cellCamera = null
     ..made += 1;
-  // The blur's radius from the light's softness over its lit area.
-  // [formats/s2/lighting.md]
+  k.radius = _blurRadius(l, side);
+  return k;
+}
+
+/// The blur's radius from the light's softness over its lit area.
+/// [formats/s2/lighting.md]
+double _blurRadius(EnvLight l, int side) {
   final radius = shadowFilterRadius(
     l.shadowSoftness,
     localShadowArea(
@@ -308,8 +328,40 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
     ),
     side.toDouble(),
   );
-  k.radius = radius > 4.5 ? 4.5 : radius;
-  return k;
+  return radius > 4.5 ? 4.5 : radius;
+}
+
+/// The values of a light that its shadow views and matrices read: its type,
+/// position, axes, outer angle, radius and near clip.
+const _geometryLength = 16;
+
+void _geometryOf(EnvLight l, Float64List out) {
+  out[0] = l.type.toDouble();
+  for (var i = 0; i < 3; i++) {
+    out[1 + i] = l.position[i];
+    out[4 + i] = l.axisX[i];
+    out[7 + i] = l.axisY[i];
+    out[10 + i] = l.axisZ[i];
+  }
+  out[13] = l.outerAngle;
+  out[14] = l.radius;
+  out[15] = l.shadowNearClip;
+}
+
+/// Whether [l]'s values are the ones in [had], bit for bit.
+bool _sameGeometry(Float64List had, EnvLight l) {
+  if (had[0] != l.type) return false;
+  for (var i = 0; i < 3; i++) {
+    if (!_same(had[1 + i], l.position[i]) ||
+        !_same(had[4 + i], l.axisX[i]) ||
+        !_same(had[7 + i], l.axisY[i]) ||
+        !_same(had[10 + i], l.axisZ[i])) {
+      return false;
+    }
+  }
+  return _same(had[13], l.outerAngle) &&
+      _same(had[14], l.radius) &&
+      _same(had[15], l.shadowNearClip);
 }
 
 /// The same double, bit for bit.
