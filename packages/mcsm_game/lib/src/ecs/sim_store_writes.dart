@@ -25,8 +25,8 @@ const _jointsPool = 0, _meshListPool = 1;
 
 extension _Writes on SimStore {
   /// Writes what the frame's writes in place left. These are the whole of
-  /// each entity in a frame written whole and of each new entity, the noted
-  /// poses, the parents of the noted attachments or of every entity when
+  /// each entity in a frame written whole and of each new entity, the moves
+  /// noted without a slot, the noted poses, the parents of the noted attachments or of every entity when
   /// the live agents changed, the moved flags, the worlds, the look keys and
   /// the camera. Returns false when a pose or a mesh list found no room in
   /// its pool.
@@ -42,6 +42,10 @@ extension _Writes on SimStore {
     } else {
       for (var i = 0; i < _freshIds.length; i++) {
         final id = _freshIds[i];
+        if (w.isAlive(id)) anchorMoved(id, _agentOf[id]!.localTransform);
+      }
+      for (var i = 0; i < _anchoredIds.length; i++) {
+        final id = _anchoredIds[i];
         if (w.isAlive(id)) anchorMoved(id, _agentOf[id]!.localTransform);
       }
     }

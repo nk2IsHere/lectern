@@ -16,8 +16,11 @@ final class SnapshotChanges {
   /// The serial of the last snapshot that changed every agent.
   int _everyAt = 0;
 
-  /// The names and the entities of the last [_ring] snapshots by serial.
-  static const _ring = 8;
+  /// The names and the entities of the last [_ring] snapshots by serial. A
+  /// build that lags behind the sim applies many snapshots between two
+  /// plans. A lag of more than the ring makes the plan walk every agent,
+  /// which makes the build slower still.
+  static const _ring = 128;
   final _names = [for (var i = 0; i < _ring; i++) KeptList<String>()];
   final _entities = [for (var i = 0; i < _ring; i++) KeptList<int>()];
 

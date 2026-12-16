@@ -50,6 +50,10 @@ final class SimStoreReader {
   /// Its change logs then hold every change since that slot.
   bool continuous = false;
 
+  /// The frame of the slot bound before the one bound last, -1 for none or
+  /// for another store.
+  int boundBefore = -1;
+
   /// The reader of the store, null before the first.
   FrameReader? get reader => _reader;
 
@@ -166,6 +170,7 @@ final class SimStoreReader {
       return false;
     }
     bound++;
+    boundBefore = before;
     continuous = before >= 0 && r.prevFrame == before;
     return true;
   }
@@ -187,6 +192,7 @@ final class SimStoreReader {
     attaches++;
     serial++;
     continuous = false;
+    boundBefore = -1;
   }
 
   static void _kept(int frame) {}

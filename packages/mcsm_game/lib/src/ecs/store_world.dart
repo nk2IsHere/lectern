@@ -104,19 +104,39 @@ final class StoreWorld {
   ) => CameraView(agent, fov, near: near, far: far);
 
   /// Adds the agents whose anchor, world or pose the slot bound last changed
-  /// to [changes], once, or every agent when the slot was not copied from
-  /// the slot bound before it.
+  /// to [changes], once. A slot that was not copied from the slot bound
+  /// before it, as after a slot that did not arrive, gives the agents whose
+  /// components changed after that slot's frame by their versions. Without
+  /// a slot bound before in the same store every agent changed.
   void mark(SnapshotChanges changes) {
     final t = store.tables;
     if (t == null || !_fresh) return;
     _fresh = false;
     if (!store.continuous) {
-      changes.every();
+      final since = store.boundBefore;
+      if (since < 0) {
+        changes.every();
+        return;
+      }
+      _markSince(t, since, changes);
       return;
     }
     _markLog(t.anchor.track.log, t.anchor.track.length, changes);
     _markLog(t.placement.track.log, t.placement.track.length, changes);
     _markLog(t.pose.track.log, t.pose.track.length, changes);
+  }
+
+  void _markSince(SimTables t, int since, SnapshotChanges changes) {
+    final r = store.reader!;
+    final anchor = t.anchor, placement = t.placement, pose = t.pose;
+    for (var id = 1; id < r.highWater; id++) {
+      if (!r.isAlive(id)) continue;
+      if (anchor.version(id) > since ||
+          placement.version(id) > since ||
+          pose.version(id) > since) {
+        changes.addEntity(id);
+      }
+    }
   }
 
   void _markLog(Uint32List log, int n, SnapshotChanges changes) {

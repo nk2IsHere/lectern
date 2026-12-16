@@ -20,7 +20,9 @@ part 'sim_store_writes.dart';
 /// the frame ticks, an agent's moves write its `Anchor` in place and the
 /// world's poses note their entities. [write] then writes the noted poses
 /// and the rest of the frame and publishes the slot. The frame sends
-/// [lastFrame] and [takeTables] with its snapshot.
+/// [lastFrame] and [takeTables] with its snapshot. A frame that finds every
+/// slot held keeps what it noted, its moves included, for the next frame
+/// that finds one.
 final class SimStore implements AnchorSink {
   SimStore(this.game, {this.checked = false}) {
     game.runtime.world
@@ -74,7 +76,7 @@ final class SimStore implements AnchorSink {
   bool _full = true;
 
   /// True while the slot of the coming frame is begun. The writes in place
-  /// go into it. Without it they are dropped and the frame is written whole.
+  /// go into it. Without it the moves are noted.
   bool _open = false;
 
   /// The live agents' version that the entities were last brought in step
@@ -118,6 +120,10 @@ final class SimStore implements AnchorSink {
   /// write, each once.
   final _posedIds = KeptList<int>();
   var _posed = Uint8List(0);
+
+  /// The entities that moved while no slot was begun, each once.
+  final _anchoredIds = KeptList<int>();
+  var _anchored = Uint8List(0);
 
   /// The entities whose runtime attachment was recorded or dropped since
   /// the last write, each once. For each entity the frame of the last change
@@ -176,7 +182,13 @@ final class SimStore implements AnchorSink {
 
   @override
   void anchorMoved(int entity, Float64List transform) {
-    if (!_open) return;
+    if (!_open) {
+      if (_anchored[entity] == 0) {
+        _anchored[entity] = 1;
+        _anchoredIds.add(entity);
+      }
+      return;
+    }
     final a = _t!.anchor;
     for (var k = 0; k < 7; k++) {
       a.setLocal(entity, k, transform[k]);
@@ -219,13 +231,9 @@ final class SimStore implements AnchorSink {
         if (!w.begin(++_frame)) {
           skipped++;
           lastFrame = 0;
-          _full = true;
-          _clearPosed();
           return;
         }
-        // The frame's writes in place found no slot.
         _open = true;
-        _full = true;
       }
       if (w.highWater == 0) t.camera.add(w.spawn());
       final ok = _syncIfChanged(w, t) && _writeFrame(w, t);
@@ -240,9 +248,8 @@ final class SimStore implements AnchorSink {
           _fresh[_freshIds[i]] = 0;
         }
         _freshIds.clear();
-        _clearPosed();
+        _clearNoted();
         _open = w.begin(++_frame);
-        if (!_open) _full = true;
         return;
       }
       if (attempt == 40) _noRoom();
@@ -251,11 +258,15 @@ final class SimStore implements AnchorSink {
 
   bool get _growing => _growCapacity || _growJoints || _growMeshes || _shrink;
 
-  void _clearPosed() {
+  void _clearNoted() {
     for (var i = 0; i < _posedIds.length; i++) {
       _posed[_posedIds[i]] = 0;
     }
     _posedIds.clear();
+    for (var i = 0; i < _anchoredIds.length; i++) {
+      _anchored[_anchoredIds[i]] = 0;
+    }
+    _anchoredIds.clear();
     for (var i = 0; i < _locatedIds.length; i++) {
       _located[_locatedIds[i]] = 0;
     }
@@ -392,6 +403,8 @@ final class SimStore implements AnchorSink {
     _movedAt = Int32List(c);
     _posed = Uint8List(c);
     _posedIds.clear();
+    _anchored = Uint8List(c);
+    _anchoredIds.clear();
     _located = Uint8List(c);
     _locatedIds.clear();
     _reparentAt = Int32List(c);
