@@ -14,7 +14,8 @@ and to structural causes. This page holds the latest measurement of each kind wi
 - Loads and preloads: `prismarine_jobs` (the worker pool and `MemoryRoom`, in prismarine),
   `packages/mcsm_game/lib/src/scenes/preloader.dart` (the dialog lookahead),
   `apps/mcsm_player/lib/src/app/session/scene_hosts.dart` (paced GPU builds), `apps/mcsm_player/lib/src/sim/audio_preload.dart`.
-- GC pacing, frame pacing and the macOS frame limiter: `prismarine_loop` (prismarine, its `docs/areas/loop.md`).
+- GC pacing, frame pacing and the macOS frame limiter: `prismarine_loop` (prismarine, its `docs/areas/loop.md`), the
+  player's idle points in `apps/mcsm_player/lib/src/app/realtime/realtime_gc.dart`.
 - Profiling: `FrameProfiler` and the panel's frame graph (`prismarine_debug`, its `docs/areas/debug.md`), the player's
   `debug/profiling.dart` and `debug/debug_state.dart` (the summary windows, the frame groups). The heap and allocation
   profiler and the VM-service profiler are prismarine's `prismarine_profiler` (its `docs/areas/profiler.md`), run from
@@ -146,6 +147,10 @@ output.
   writer that runs each frame writes into a buffer that it keeps.
 - `double.compareTo` boxes both doubles in a sort's comparison. A top-level or static `double` boxes each value written
   to it; doubles kept between calls go in a typed list.
+- `clamp` on a double is a call that boxes its receiver and returns a boxed `num`. Six of them a particle in S2's
+  vertex fill made 56 KB a frame in Fred Town. Compare in place, with -0.0 giving 0.0 and NaN the upper limit as
+  `clamp` gives them.
+- `toLowerCase` makes a new string on each call. A name lowercased each frame goes through `lowerName`'s memo.
 - A file that a frame's loads read once and hand on, a texture or a mesh for the GPU or a chore's JSON for its parse,
   is read from its archive into native memory and freed after that use (`GameFile.readOwned`). `GameFile.bytes`
   copies the whole file into the Dart heap. A native list does not leave its isolate through `Isolate.exit`: a list
@@ -643,15 +648,17 @@ The engine's idle notification does not reach the VM, which starts an old-space 
 memory is relieved when Flutter GPU's memory grows by 256 MB. Shadow atlases of recent layouts are reused.
 
 On an engine with the idle call the player collects at its idle point (`--gc-idle=<min MB>:<max MB>|off`, default
-16:64). After a plan is recorded and submitted (`RenderHost.onRecorded`), or at a frame's end with no plan on its way,
-`GcPacing.idlePoint` gives the VM the time left until the next frame is due (`prismarineGcIdle` →
-`Dart_PrismarineIdle`). A young collection runs when new space holds the minimum and the VM expects it to fit, or holds
-the maximum. A finished old-space mark is finalized there. While the sim isolate works on a request (the pipelined
-tick of the next frame runs while the UI records this one) the idle point waits and runs when the sim answers, in the
-same frame or not at all (`GcPacing.othersBusy` and `othersIdle`, `IsolateSim.busy` and `onIdle`): a collection stops
-every isolate, and about half of each idle collection's pause showed in that tick (RTX, unpaced: the courtyard's sim
-p99 9.6 → 6.4 ms, Beacon Town's 8.2 → 5.9). Flutter GPU's command buffers and passes are detached from
-their native objects at submit (flutter_gpu G15), which leaves collections no pass to destroy.
+16:48). After a plan is recorded and submitted (`RenderHost.onRecorded`), or at a frame's end with no plan on its way
+and no step in progress, `GcPacing.idlePoint` gives the VM the time left until the next frame is due
+(`prismarineGcIdle` → `Dart_PrismarineIdle`). A young collection runs when new space holds the minimum and the VM
+expects it to fit, or holds the maximum, which stays below the new space's 64 MB: at 64 MB the VM collected inside a
+frame before an idle point saw it full. A finished old-space mark is finalized there. While the sim isolate works on a
+request or the build isolate on a plan, the idle point does not collect. The answer of either one is an idle point of
+its own when the other one is done and no step runs (`realtime_gc.dart`: `GcPacing.othersBusy` over `IsolateSim.busy`
+and `RenderHost.building`, `IsolateSim.onIdle` and `RenderHost.onBuilt`). A collection stops every isolate. About half
+of each idle collection's pause showed in the sim's tick (RTX, unpaced: the courtyard's sim p99 9.6 → 6.4 ms, Beacon
+Town's 8.2 → 5.9). Flutter GPU's command buffers and passes are detached from their native objects at submit
+(flutter_gpu G15), which leaves collections no pass to destroy.
 
 The VM's old space keeps the pages that its fragmentation holds: it does not compact on its own while the incremental
 compactor is on. That compactor moves at most a quarter of new space per mark, from pages at most half full. Over
@@ -833,6 +840,46 @@ and skeletons (~0.9 GB of the slice).
 
 ### Allocation
 
+- Each isolate's KB a frame headless (`alloc_run --parts`, product AOT, 2026-12-16, on the workstation), main 97ac91a11
+  against branch `fix-alloc`. The sim and the build isolate:
+
+  | Window | sim | build isolate |
+  |---|---|---|
+  | Beacon Town (route `ep201-owner`, 440–450 s) | 105.6 → 90.4 | 129.9 → 106.7 |
+  | Fred Town (1,604–1,614 s from its snapshot) | 180.5 → 158.9 | 313.5 → 187.5 |
+  | Ep203's prison (`adv_prisonMushRoom`, route 20261129-110812, 1,575–1,585 s) | 85.1 → 76.3 | 122.4 → 96.0 |
+  | Ep205's twisted tower office (route 20261122-122038, 1,415–1,425 s) | 85.0 → 74.3 | 127.4 → 67.0 |
+  | Ep102's courtyard (4–14 s) | 109.5 → 98.5 | 361.2, S1's |
+  | Ep102's Witherstorm escape (757–767 s) | 108.5 → 106.2 | 396.6, S1's |
+
+  The UI's forward, apply and read stay at 11.6, 25.4, 12.8, 4.8, 71.5 and 49.2, the S1 windows' mostly the plan's
+  read.
+- Fred Town's build on main by pass group (`alloc_run --groups` with marks inside the groups in a scratch build): the
+  main pass 101 (the particles' draws 83, their vertex fill 77 of it), the local shadows 84 (the rigs' shadows 28, the
+  casters' draws 28, the lights' views 15), the collect 37 (the particles' spawns 27), post 27 (the UI views 10, the
+  glow 7) and the light grid 23 (its light blocks 22). Beacon Town's: the main pass 29, post 28, the local shadows 15,
+  the collect 14, the G-buffer 13 and the cascades 10. The sim's largest phases on main are Beacon Town's scripts 23,
+  movers 18, EnginePostUpdate 13 and chores 11. Fred Town's are its movers 40, render 27 and chores 25.
+- The cuts: the S2 fill clamps a particle's colours and fade in place (77 to 21 in Fred Town's fill), a spawn's
+  vectors, colour and animation tables go through kept storage (27 to 20), a changed light block goes into a ring of
+  three kept blocks where it was copied anew, a light made again from changed keys with the same place, axes, angle,
+  radius and near clip keeps its shadow views and matrices, the glow chain keeps its names, attachments, inputs and
+  maps, the UI views' clustering refills kept lists and the pass groups run without closures. In the sim a mover's,
+  a chore binding's and a trigger's name are lowercased through `lowerName`'s memo (about 40 strings a frame in Beacon
+  Town). A mirrored clip's additive joint is an arena value. Plans stay byte-identical (`route_plan --digests
+  --codec --native --rows --replica` at 30 times each of Beacon Town, Ep102's courtyard and Fred Town, the last from a
+  snapshot at 1,588 s) and the fingerprints of the routes of Beacon Town, Fred Town, the courtyard and the Witherstorm
+  escape are main's (`route_bench --fingerprint`).
+- Left in the sim: a script thread that waits a frame yields by a Dart exception in `prismarine_lua`, which allocates
+  lists at each throw (about 25 a frame in Beacon Town), Lua vectors as typed lists (`VectorType.push`), the chore
+  engine's colour mixes as new lists (`_ColorValues`), `PropSetKeys._dirtyDeep`'s list iterators and the anchors'
+  values (`GameAgent.anchorValue`), the last two in the store's and the replicas' code. Left in S2's build: the
+  particles' objects (a `Particle` with its vectors per spawn), the fill's sines and cosines of spinning particles (16
+  bytes a call, 21 KB a frame in Fred Town), skinned draws made anew each frame in the rigs' shadows, the local
+  lights' maps, the G-buffer and the main pass, the UI views' frames (`viewFrame`) and the frame source's UI views
+  (`RuntimeFrameSource.uiViews`: a list, a closure and a name a view a frame). S1's `layerSceneViews` lowercases its
+  scene names each frame. The player's own UI isolate work (the runner's record, the widget rebuild of each frame) is
+  not counted headless and has no allocation profile on Linux.
 - The sim's KB a frame headless (`alloc_check`, product AOT, 2026-12-14, `data/evidence/simalloc/`), main f41b7b30c
   against branch `fix-simalloc`, both counted by the branch's `alloc_run`: Ep102's courtyard from 121.7 to 83.1, its
   Witherstorm escape from 187.7 to 136.8, Beacon Town from 151.4 to 109.1 and Fred Town from 198.2 to 182.9 (burst
@@ -969,6 +1016,30 @@ which makes it alternate one and two intervals; the record is ~5.3 ms of the UI 
 Metal's pass begins. The 50 ms gaps are the dialog's preload jobs (`job.run`). The system allocator is 1.4 % of the
 player's busy samples (4.2 % of the main thread's, 40 % of that Metal's own allocations at each render encoder's
 creation).
+
+The idle points of `realtime_gc.dart` against main 97ac91a11, release players on the RTX 4060 Ti under Linux at
+3840 × 2160 with `--verbose_gc` and `--pace=display`, back to back (2026-12-16, `worst/runs/al-*`,
+`worst/scripts/al-gc.py`, `data/evidence/fixalloc/`). Beacon Town is route `ep201-owner` at 435–490 s and Fred Town
+route 20261121-214458 at 1,600–1,622 s from a snapshot at 1,588 s, whose loads still run in the window. Young
+collections a minute with their pause p50 and max in ms, then the frames over 12.5 ms and the time they lost past
+8.33 ms:
+
+| Round, window | main | branch |
+|---|---|---|
+| 4, Beacon Town, loads 4.4 and 4.7 | 169, 1.8/5.1; 266 frames, 2,154 ms | 125, 1.5/5.1; 39 frames, 255 ms |
+| 5, Beacon Town, loads 2.6 and 3.3 | 176, 1.4/4.6; 28 frames, 178 ms | 169, 1.3/3.2; 23 frames, 152 ms |
+| 4, Fred Town, loads 5.0 and 5.9 | 262, 2.7/14.4; 107 frames, 745 ms | 125, 5.6/12.2; 80 frames, 637 ms |
+| 5, Fred Town, loads 9.2 and 11.2 | 103, 5.1/22.9; 584 frames, 4,395 ms | 129, 4.5/11.9; 191 frames, 1,497 ms |
+
+On main 105 of the 109 idle collections of a Beacon Town run with frame-log notes ran at the sim's answer while the
+step awaited it, 2.8 to 14 ms into their frame. The step's wait held the pause. Each frame with one had a gap of 10 to
+13 ms. The census's first cause counts a collection of 3 ms or more and put these frames of 1.5 to 2.5 ms pauses under
+other causes. With the branch Beacon Town's young collections all run at idle points with 1.7 to 2.2 ms of the frame
+left at the median. 18 to 33 of them in a window run past that time, by 11 to 55 ms in all. With little load the sim's
+answer comes before the step. Main's idle points then did not delay it either (round 5). Round 4's branch ran the
+48 MB maximum by its option on the build before that default. Fred Town's loads fill new space in
+frames that leave no idle point: 8 to 10 of its 22 to 25 young collections a window still run inside a frame, 6 to
+8 ms at the median.
 
 The census of the RTX on 2ba7ab7c6 (2026-12-14, 50 windows of 45 s of S1 and S2, `--verbose_gc`, its logs and the
 scripts of the analysis in `$MCSM_DATA/evidence/survivors/`) had 49.8 s of collection pauses in its windows: idle
@@ -2427,9 +2498,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   tool/alloc_check.dart` in `mcsm_game` ([testing](testing.md) "Code checks"). `alloc_run --parts` splits each
   isolate's part into its steps: the sim's tick and send, the UI's forward, apply and read, the build isolate's apply,
   make and write. `--phases` splits the sim's tick by game phase (`GameSession.onPhase`), each with its median frame,
-  which leaves out one-off loads, and `--loads` lists the files that the sim parses inside the window with the phase
-  and game time. `alloc_run --plain` runs a window for `alloc_sites` on the profile engine's `dartvm`, a JIT that
-  boxes doubles that product code keeps unboxed: rank its other classes.
+  which leaves out one-off loads, `--groups` splits an S2 build by pass group (`EffectPasses.onGroup`) and `--loads`
+  lists the files that the sim parses inside the window with the phase and game time. `alloc_run --plain` runs a
+  window for `alloc_sites` on the profile engine's `dartvm`, a JIT that boxes doubles that product code keeps unboxed:
+  rank its other classes.
 - Allocation rates come from `--verbose_gc` (headless: `sim_gc_bench.dart` for the sim and its snapshots,
   `route_plan.dart --build-from=<t> [--codec]` for a builder). Dart 3.13's allocation profile reports heap contents, not
   rates.
@@ -2610,9 +2682,6 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 - A round of compaction leaves its pointers in the store buffer. The VM's next check then evacuates the whole new
   space (10 to 50 ms on the RTX). A Dart patch could keep the round's limit of the buffer until the next young
   collection, which keeps only the objects that still point into new space. Not built.
-- A young collection inside a frame at a full new space: the idle point's maximum is the new space's size (64 MB), so
-  the VM collects inside a frame before an idle point sees it full. `--gc-idle=16:48` moved Beacon Town's 10 such
-  collections a window to idle points in one run; its effect on the frames was within the noise of the loaded Mac.
 - Not checked with these changes: the RTX, Windows and Linux, the census again on main and the owner's play from the
   main menu with Developer Options off, which keeps no review ring.
 - The builder's allocation cuts of `fix-zeroalloc` are measured headless only. Not checked: a release player pair with
@@ -2901,7 +2970,12 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   sim's snapshot as flat records (the property delta, anchors, the snapshot object and the UI's forward of it), the
   chore engine's property mixes as typed slots (each mixed value a new boxed double or list), Lua vectors as one object,
   the builder taking the sim's snapshot directly without the UI's forward copy, the runner's per-pass objects (Flutter
-  GPU's `RenderPass` and its vertex-view list, the pulled buckets' views), the sim's vector math and Lua values.
+  GPU's `RenderPass` and its vertex-view list, the pulled buckets' views), the sim's vector math and Lua values. A
+  script thread's yield without a Dart exception in `prismarine_lua` (lists at each throw, about 25 a frame in Beacon
+  Town), S2's particles kept in a pool, the fill's sine and cosine without a box and skinned draws kept while only
+  their vertices move ([Allocation](#allocation) "Left in the sim" and "Left in S2's build"). Not checked for the cuts
+  of `fix-alloc`: the M2 Pro, Windows, the corpus, S1 episodes other than Ep102, S2 episodes other than Ep201, Ep203,
+  Ep204 and Ep205 and the player's UI isolate by site.
 - Retained or indirect command encoding for static items, if per-draw encode remains the UI's largest cost.
 - S1's skin once sources only grow, and each growth is a new view that crosses whole. Ep104's chasm adds a skinned
   mesh every 3 to 50 frames, and each addition sends the sources again, 47 MB copied twice on the build isolate and
