@@ -167,8 +167,19 @@ class RuntimeParticles {
   /// Whether [e] draws this frame: alive and its agent shown (an AgentHide
   /// takes a VFX group's particles off the screen [ORACLE ep106 swamp
   /// obj_swordDiamondJesse]).
-  bool shown(RuntimeEmitter e) =>
-      alive(e) && e.values('Runtime: Visible') != false;
+  bool shown(RuntimeEmitter e) {
+    if (!alive(e)) return false;
+    // The step of this frame read the property version of the agent's set,
+    // whose keys are all that the visibility reads.
+    if (_stepped && e._visibleAt == e._paramsVersion) return e._visible;
+    final visible = e.values('Runtime: Visible') != false;
+    if (_stepped) {
+      e
+        .._visible = visible
+        .._visibleAt = e._paramsVersion!;
+    }
+    return visible;
+  }
 
   /// Whether [step] ran since the host's last [frameApplied].
   bool _stepped = false;
@@ -297,6 +308,11 @@ class RuntimeEmitter {
   // emitter does not model that was reported.
   bool _alive = false;
   int _unsupported = 0;
+
+  // The agent's Runtime: Visible as read at the property version
+  // [_visibleAt].
+  bool _visible = false;
+  int _visibleAt = -1;
 
   // The agent's property version its params were read at.
   int? _paramsVersion;
