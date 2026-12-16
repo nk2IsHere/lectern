@@ -365,20 +365,24 @@ class Emitter {
     if (picked == null) return false;
     final d = _cone();
     final l2 = local.length2;
+    // The steps of `local / |local| - d` (or of `-d`), scaled and added to
+    // d, each stored as the vector operators store theirs.
+    final t2 = _sTemp;
     if (l2 >= 1e-20) {
-      final ph = local / math.sqrt(l2);
-      d.setFrom(
-        (ph - d)
-          ..scale(k.dirFromPosition)
-          ..add(d),
-      );
+      t2
+        ..setFrom(local)
+        ..scale(1.0 / math.sqrt(l2))
+        ..sub(d);
     } else {
-      d.setFrom(
-        -d
-          ..scale(k.dirFromPosition)
-          ..add(d),
-      );
+      t2
+        ..setFrom(d)
+        ..negate();
     }
+    d.setFrom(
+      t2
+        ..scale(k.dirFromPosition)
+        ..add(d),
+    );
     final intensity = rng.range(k.intensityMin, k.intensityMax);
     final aLin = k.alphaMin + (k.alphaMax - k.alphaMin) * t;
     final alpha =
@@ -416,20 +420,27 @@ class Emitter {
           ..setFrom(local)
           ..add(_pos);
       } else {
-        q.position.setFrom(m.transformed3(local));
+        m.transform3(q.position..setFrom(local));
       }
-      q.velocity.setFrom(m.rotated3(d)..scale(speed));
+      m.rotate3(q.velocity..setFrom(d));
+      q.velocity.scale(speed);
     }
-    q.velocity.add(velocity * k.inheritVelocity);
+    q.velocity.add(
+      t2
+        ..setFrom(velocity)
+        ..scale(k.inheritVelocity),
+    );
     if (!identical(picked, _noPick)) {
-      q.velocity.add(picked.velocity * k.inheritParticleVelocity);
+      q.velocity.add(
+        t2
+          ..setFrom(picked.velocity)
+          ..scale(k.inheritParticleVelocity),
+      );
     }
     q.velocity.add(turbulence);
     // Property animation: one of the emitter's set (or all).
     final rows = curves?.animations.length ?? 0;
-    final table = _table(k.propertyAnimations, [
-      for (final a in curves?.animations ?? const <CurveAnimation>[]) a.name,
-    ]);
+    final table = _propertyTable();
     final pick = table.isEmpty ? 0 : table[rng.integer(0, table.length - 1)];
     q.animRow = rows <= 0 ? 0.5 : pick / rows + 0.5 / rows;
     _spriteFrame(q, t, life);
@@ -454,7 +465,13 @@ class Emitter {
     }
     // AddParticles' pre-advance: no Particle Group force, so only v·age0;
     // the rotation is not pre-advanced.
-    if (age0 > 1e-6) q.position.add(q.velocity * age0);
+    if (age0 > 1e-6) {
+      q.position.add(
+        t2
+          ..setFrom(q.velocity)
+          ..scale(age0),
+      );
+    }
     spawned.add(q);
     return true;
   }
@@ -525,7 +542,7 @@ class Emitter {
   double _tp = 0;
 
   Matrix4 _lerpWorld(double f) {
-    final out = Matrix4.zero();
+    final out = _sLerped;
     for (var i = 0; i < 16; i++) {
       out.storage[i] =
           _prevWorld.storage[i] +
@@ -539,13 +556,23 @@ class Emitter {
   Vector3 _volume(int max) {
     final k = keys;
     final eff = k.effectScale;
-    final Vector3 size, ctr;
+    final size = _sSize, ctr = _sCentre;
     if (k.volumeSize.length2 == 0 && k.volumeOffset.length2 == 0) {
-      size = (k.extentMax - k.extentMin)..scale(0.5 * eff);
-      ctr = (k.extentMin + k.extentMax)..scale(0.5 * eff);
+      size
+        ..setFrom(k.extentMax)
+        ..sub(k.extentMin)
+        ..scale(0.5 * eff);
+      ctr
+        ..setFrom(k.extentMin)
+        ..add(k.extentMax)
+        ..scale(0.5 * eff);
     } else {
-      size = k.volumeSize * eff;
-      ctr = k.volumeOffset * eff;
+      size
+        ..setFrom(k.volumeSize)
+        ..scale(eff);
+      ctr
+        ..setFrom(k.volumeOffset)
+        ..scale(eff);
     }
     if (k.shape != 2 && k.shape != 3) size.scale(0.5);
     final m = max.toDouble();
@@ -559,16 +586,14 @@ class Emitter {
     );
     _tp = tp;
     final sw = k.sweep, off = k.sweepOffset, rr = k.randomization;
-    double axis(int i, double s, double o) =>
-        rng.range(0, s) * rr[i] + (s * tp) * (1 - rr[i]) + o;
-    final u = Vector3.zero();
+    final u = _sPoint..setZero();
     final th = k.thickness;
     switch (k.shape) {
       case 2 || 3:
-        final ang = axis(0, sw.x * 2 * math.pi, off.x * 2 * math.pi);
+        final ang = _axis(0, sw.x * 2 * math.pi, off.x * 2 * math.pi);
         if (k.shape == 2) {
-          final h = axis(2, sw.z * 2, off.z * 2);
-          final rad = th * ucrt.fmodf(axis(1, sw.y, off.y), 1) + (1 - th);
+          final h = _axis(2, sw.z * 2, off.z * 2);
+          final rad = th * ucrt.fmodf(_axis(1, sw.y, off.y), 1) + (1 - th);
           final p = ucrt.acosf(ucrt.fmodf(h, 2) - 1);
           u.setValues(
             ucrt.sinf(ang) * ucrt.sinf(p),
@@ -581,7 +606,7 @@ class Emitter {
               (rng.range(0, 2 * sw.z) - 1) * rr.z +
               (2 * sw.z * tp - 1) * (1 - rr.z) +
               off.z;
-          final rad = th * ucrt.fmodf(axis(1, sw.y, off.y), 1) + (1 - th);
+          final rad = th * ucrt.fmodf(_axis(1, sw.y, off.y), 1) + (1 - th);
           u.setValues(ucrt.sinf(ang) * rad, ucrt.cosf(ang) * rad, z);
         }
       // Particle, ParticleInterpolate, Bones and BoneBoxes: three plain
@@ -596,7 +621,7 @@ class Emitter {
         u[a] = (1 - th) * s + th * u[a];
       default:
         for (var i = 0; i < 3; i++) {
-          u[i] = (ucrt.fmodf(axis(i, sw[i], off[i]), 1) - 0.5) * 2;
+          u[i] = (ucrt.fmodf(_axis(i, sw[i], off[i]), 1) - 0.5) * 2;
         }
         final a = rng.next() % 3;
         final s =
@@ -617,10 +642,17 @@ class Emitter {
       ..add(ctr);
   }
 
+  /// One axis of the volume point: a random share of [s] and the sweep's
+  /// share by the order fraction, by the axis's randomization, then [o].
+  double _axis(int i, double s, double o) {
+    final rr = keys.randomization;
+    return rng.range(0, s) * rr[i] + (s * _tp) * (1 - rr[i]) + o;
+  }
+
   void _taper(Vector3 u) {
     final tp = keys.taper;
     if (tp.length2 == 0) return;
-    final base = u.clone();
+    final base = _sBase..setFrom(u);
     for (var j = 0; j < 3; j++) {
       final t = tp[j];
       if (t == 0) continue;
@@ -650,29 +682,66 @@ class Emitter {
     final x = ucrt.cosf(phi) * r * sx, y = ucrt.sinf(phi) * r * sy;
     final l2 = x * x + y * y + z * z;
     final il = 1 / (l2 - 1e-20 >= 0 ? math.sqrt(l2) : 1);
-    return Vector3(x * il, y * il, z * il);
+    return _sDirection..setValues(x * il, y * il, z * il);
   }
 
   Vector4 _color(double t) {
-    final cs = keys.colors;
-    if (cs.isEmpty) return Vector4(1, 1, 1, 1);
+    final cs = keys.colors, out = _sColor;
+    if (cs.isEmpty) return out..setValues(1, 1, 1, 1);
     final n = cs.length;
-    Vector4 lerp(double x) {
-      final i = x.floor().clamp(0, n - 1);
-      final j = math.min(i + 1, n - 1);
-      return cs[i] + (cs[j] - cs[i]) * (x - i);
-    }
-
-    if (n == 1) return cs[0].clone();
+    if (n == 1) return out..setFrom(cs[0]);
     final span = (n - 1) - 1e-6;
     return switch (keys.colorType) {
-      2 => lerp(rng.range(0, span)),
-      3 => cs[(rng.range(0, span) + 0.5).floor().clamp(0, n - 1)].clone(),
-      4 when keys.burst > 0 => lerp(span * _burstFrac),
-      4 || 5 => lerp(span * t),
-      _ => cs[0].clone(),
+      2 => _lerpColor(cs, rng.range(0, span)),
+      3 => out..setFrom(cs[(rng.range(0, span) + 0.5).floor().clamp(0, n - 1)]),
+      4 when keys.burst > 0 => _lerpColor(cs, span * _burstFrac),
+      4 || 5 => _lerpColor(cs, span * t),
+      _ => out..setFrom(cs[0]),
     };
   }
+
+  /// The colour at [x] along [cs], `cs[i] + (cs[j] - cs[i]) * (x - i)` with
+  /// each step stored as the vector operators store theirs.
+  static Vector4 _lerpColor(List<Vector4> cs, double x) {
+    final n = cs.length;
+    final i = x.floor().clamp(0, n - 1);
+    final j = math.min(i + 1, n - 1);
+    return _sColor
+      ..setFrom(cs[j])
+      ..sub(cs[i])
+      ..scale(x - i)
+      ..add(cs[i]);
+  }
+
+  /// The indices of the property animations that the keys ask for, made
+  /// again when the keys change.
+  List<int> _propertyTable() {
+    final wanted = keys.propertyAnimations;
+    if (identical(wanted, _propertyWanted)) return _propertyIndices;
+    _propertyWanted = wanted;
+    return _propertyIndices = _table(wanted, [
+      for (final a in curves?.animations ?? const <CurveAnimation>[]) a.name,
+    ]);
+  }
+
+  List<String>? _propertyWanted, _spriteWanted;
+  List<int> _propertyIndices = const [], _spriteIndices = const [];
+
+  /// The indices of the sprite animations that the keys ask for, made again
+  /// when the keys change.
+  List<int> _spriteTable(List<SpriteAnimation> runs) {
+    final wanted = keys.spriteAnimations;
+    if (identical(wanted, _spriteWanted)) return _spriteIndices;
+    _spriteWanted = wanted;
+    return _spriteIndices = _table(wanted, [for (final a in runs) a.name]);
+  }
+
+  /// The spawn's scratch: one spawn at a time uses each.
+  static final _sTemp = Vector3.zero(), _sPoint = Vector3.zero();
+  static final _sSize = Vector3.zero(), _sCentre = Vector3.zero();
+  static final _sBase = Vector3.zero(), _sDirection = Vector3.zero();
+  static final _sColor = Vector4.zero();
+  static final _sLerped = Matrix4.zero();
 
   static List<int> _table(List<String> wanted, List<String> names) {
     if (wanted.isEmpty) return [for (var i = 0; i < names.length; i++) i];
@@ -691,7 +760,7 @@ class Emitter {
       q.frameRate = 1;
       return;
     }
-    final table = _table(k.spriteAnimations, [for (final a in runs) a.name]);
+    final table = _spriteTable(runs);
     final n = table.length;
     final idx = n == 0
         ? -1

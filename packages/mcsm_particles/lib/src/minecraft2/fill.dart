@@ -244,7 +244,17 @@ final _last = Float64List(3)..[0] = double.nan;
 const _cornerX = [-1.0, 1.0, 1.0, -1.0], _cornerY = [-1.0, -1.0, 1.0, 1.0];
 
 /// A colour channel as the fill packs it.
-int _byte(double v) => (ucrt.r32(v).clamp(0.0, 1.0) * 255).truncate();
+@pragma('vm:prefer-inline')
+int _byte(double v) => (_unit(ucrt.r32(v)) * 255).truncate();
+
+/// [v]`.clamp(0.0, 1.0)` without the call, which boxes its receiver and
+/// its result. As in that call, -0.0 gives 0.0 and NaN gives 1.0.
+@pragma('vm:prefer-inline')
+double _unit(double v) => v < 0 || (v == 0 && v.isNegative)
+    ? 0.0
+    : v > 1 || v.isNaN
+    ? 1.0
+    : v;
 
 /// A colour channel of a wide colour. Up to 1 it is the byte's value and
 /// above 1 the channel itself.
@@ -392,14 +402,13 @@ void _vertex(
 /// camera-angle alpha (only when Global Camera Angle Alpha is set; the
 /// port leaves it at 1, as no Ep201 emitter sets it).
 double _fade(EmitterKeys k, double d) {
-  final near =
-      ((d - k.fadeNearEnd) *
-              (1 / math.max(k.fadeNearStart - k.fadeNearEnd, 0.001)))
-          .clamp(0.0, 1.0);
-  final far =
-      ((k.fadeFarStart - d) *
-              (1 / math.max(k.fadeFarEnd - k.fadeFarStart, 0.001)))
-          .clamp(0.0, 1.0);
+  final near = _unit(
+    (d - k.fadeNearEnd) *
+        (1 / math.max(k.fadeNearStart - k.fadeNearEnd, 0.001)),
+  );
+  final far = _unit(
+    (k.fadeFarStart - d) * (1 / math.max(k.fadeFarEnd - k.fadeFarStart, 0.001)),
+  );
   return far * near * k.globalAlpha;
 }
 
