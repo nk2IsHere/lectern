@@ -26,15 +26,14 @@ const _jointsPool = 0, _meshListPool = 1;
 extension _Writes on SimStore {
   /// Writes what the frame's writes in place left. These are the whole of
   /// each entity in a frame written whole and of each new entity, the noted
-  /// poses, the parents when the attachments may have changed, the moved
-  /// flags, the worlds, the look keys and the camera. Returns false when a
-  /// pose or a mesh list found no room in its pool.
+  /// poses, the parents of the noted attachments or of every entity when
+  /// the live agents changed, the moved flags, the worlds, the look keys and
+  /// the camera. Returns false when a pose or a mesh list found no room in
+  /// its pool.
   bool _writeFrame(FrameWriter w, SimTables t) {
     final world = game.runtime.world;
     final full = _full;
-    final parents =
-        full || _liveChanged || world.locationVersion != _locationVersion;
-    _locationVersion = world.locationVersion;
+    final every = full || _liveChanged;
     final hw = w.highWater;
     if (full) {
       for (var id = 1; id < hw; id++) {
@@ -66,29 +65,50 @@ extension _Writes on SimStore {
         if (!_writePose(w, t, id, world.pose(_nameOf[id]!))) return false;
       }
     }
-    if (parents) _parents(w, t, hw);
+    _parents(w, t, hw, every);
     _writeMoved(w, t, hw, full);
-    _writeWorlds(w, t, hw, full, parents);
+    _writeWorlds(w, t, hw, full, every);
     if (!_writeLooks(w, t, hw)) return false;
     _writeCamera(t);
     return true;
   }
 
-  /// Writes each entity's parent. Lists the attached entities with parents
-  /// before their children and lists the entities whose parent changed.
-  void _parents(FrameWriter w, SimTables t, int hw) {
+  /// Writes the parents of the entities whose attachment was noted, or of
+  /// every entity with [every]. Lists the entities whose parent changed and,
+  /// when one did, the attached entities with parents before their
+  /// children.
+  void _parents(FrameWriter w, SimTables t, int hw, bool every) {
     final p = t.placement;
-    final attached = _attached..clear();
     _reparented.clear();
-    for (var id = 1; id < hw; id++) {
-      if (!w.isAlive(id)) continue;
-      if (_parent(p, id)) _reparented.add(id);
-      if (p.attached(id)) attached.add(id);
+    if (every) {
+      for (var id = 1; id < hw; id++) {
+        if (w.isAlive(id)) _reparent(p, id);
+      }
+    } else {
+      for (var i = 0; i < _locatedIds.length; i++) {
+        final id = _locatedIds[i];
+        if (w.isAlive(id)) _reparent(p, id);
+      }
     }
-    // The count of attached entities up each chain, which a loop or a
-    // chain that AgentWorld.worldInto cuts leaves at _deepChain.
-    for (var i = 0; i < attached.length; i++) {
-      final id = attached[i];
+    if (every || _reparented.isNotEmpty) _orderAttached(w, p, hw);
+  }
+
+  void _reparent(PlacementTable p, int id) {
+    if (!_parent(p, id)) return;
+    _reparented.add(id);
+    _reparentAt[id] = _frame;
+  }
+
+  /// Lists the attached entities by the count of attachments up their
+  /// chains, in the order of their ids within a count.
+  void _orderAttached(FrameWriter w, PlacementTable p, int hw) {
+    final attached = _byDepth..clear();
+    final start = _depthStart..fillRange(0, _depthStart.length, 0);
+    for (var id = 1; id < hw; id++) {
+      if (!w.isAlive(id) || !p.attached(id)) continue;
+      attached.add(id);
+      // A loop or a chain that AgentWorld.worldInto cuts stops at
+      // _deepChain.
       var depth = 1;
       var up = p.parent(id);
       while (up > 0 && depth < _deepChain && p.attached(up)) {
@@ -96,16 +116,18 @@ extension _Writes on SimStore {
         up = p.parent(up);
       }
       _depth[id] = depth;
+      start[depth + 1]++;
     }
-    // Insertion by depth keeps the order of the ids within a depth.
-    for (var i = 1; i < attached.length; i++) {
-      final id = attached[i], d = _depth[id];
-      var j = i - 1;
-      while (j >= 0 && _depth[attached[j]] > d) {
-        attached[j + 1] = attached[j];
-        j--;
-      }
-      attached[j + 1] = id;
+    for (var d = 1; d < start.length; d++) {
+      start[d] += start[d - 1];
+    }
+    final out = _attached..clear();
+    for (var i = 0; i < attached.length; i++) {
+      out.add(attached[i]);
+    }
+    for (var i = 0; i < attached.length; i++) {
+      final id = attached[i];
+      out[start[_depth[id]]++] = id;
     }
   }
 
@@ -170,11 +192,12 @@ extension _Writes on SimStore {
       }
       // The world is the parent's world, times its joint under its pose
       // when the attachment names one, times the anchor. It moves only
-      // with one of them.
+      // with one of them or with the attachment.
       final bone = _boneOf[id];
       if (!all &&
           anchor.version(id) != f &&
           _worldAt[up] != f &&
+          _reparentAt[id] != f &&
           (bone == null || pose.version(up) != f)) {
         continue;
       }
@@ -230,16 +253,18 @@ extension _Writes on SimStore {
   }
 
   /// [id]'s parent as [AgentWorld.parentOf] gives it and the joint of the
-  /// parent that it hangs from. Returns true when the parent changed.
+  /// parent that it hangs from. Returns true when either changed.
   bool _parent(PlacementTable p, int id) {
     final li = game.runtime.world.parentOf(_nameOf[id]!);
     final attached = li != null && li.attached;
-    _boneOf[id] =
+    final bone =
         !attached ||
             li.node == LocationInfo.rootNode ||
             li.node == symbolOf(li.agent)
         ? null
         : li.node;
+    final boneChanged = bone != _boneOf[id];
+    _boneOf[id] = bone;
     final parent = attached ? _idOfName(li.agent) : -1;
     final hi = attached ? _hexWord(li.node, 0) : 0;
     final lo = attached ? _hexWord(li.node, 8) : 0;
@@ -247,7 +272,7 @@ extension _Writes on SimStore {
         p.nodeHi(id) == hi &&
         p.nodeLo(id) == lo &&
         p.attached(id) == attached) {
-      return false;
+      return boneChanged;
     }
     p
       ..setParent(id, parent)

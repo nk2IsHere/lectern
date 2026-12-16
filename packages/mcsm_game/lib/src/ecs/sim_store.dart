@@ -23,7 +23,9 @@ part 'sim_store_writes.dart';
 /// [lastFrame] and [takeTables] with its snapshot.
 final class SimStore implements AnchorSink {
   SimStore(this.game, {this.checked = false}) {
-    game.runtime.world.onPose = _poseSet;
+    game.runtime.world
+      ..onPose = _poseSet
+      ..onLocation = _locationSet;
   }
 
   final GameSession game;
@@ -75,9 +77,9 @@ final class SimStore implements AnchorSink {
   /// go into it. Without it they are dropped and the frame is written whole.
   bool _open = false;
 
-  /// The live agents' and the attachments' versions that the entities were
-  /// last brought in step with.
-  int _liveVersion = -1, _locationVersion = -1;
+  /// The live agents' version that the entities were last brought in step
+  /// with.
+  int _liveVersion = -1;
   bool _liveChanged = false;
 
   /// The entity of each agent key, -1 for none.
@@ -117,14 +119,24 @@ final class SimStore implements AnchorSink {
   final _posedIds = KeptList<int>();
   var _posed = Uint8List(0);
 
+  /// The entities whose runtime attachment was recorded or dropped since
+  /// the last write, each once. For each entity the frame of the last change
+  /// of its parent.
+  final _locatedIds = KeptList<int>();
+  var _located = Uint8List(0);
+  var _reparentAt = Int32List(0);
+
   /// A pose's floats while they are written and a view of each length.
   var _flat = Float32List(0);
   final _flatViews = <Float32List?>[];
 
   /// For each attached entity the count of attachments up its chain and
   /// the joint of its parent that it hangs from, null for the parent's
-  /// root. For each entity the frame of the last change of its world.
+  /// root. For each entity the frame of the last change of its world. The
+  /// attached entities by depth while they are ordered.
   var _depth = Int32List(0);
+  final _byDepth = KeptList<int>();
+  final _depthStart = Int32List(_deepChain + 2);
   var _boneOf = <String?>[];
   var _worldAt = Int32List(0);
 
@@ -183,6 +195,15 @@ final class SimStore implements AnchorSink {
     _posedIds.add(id);
   }
 
+  /// Notes the entity of an agent whose runtime attachment changed. Its
+  /// parent is read again at [write].
+  void _locationSet(String key) {
+    final id = _idOfName(key);
+    if (id <= 0 || _located[id] != 0) return;
+    _located[id] = 1;
+    _locatedIds.add(id);
+  }
+
   /// The lower-cased names whose world pose not over a skeleton changed
   /// since the last call. The caller reads them and clears the list.
   KeptList<String> get otherPoses => _otherNoted;
@@ -235,6 +256,10 @@ final class SimStore implements AnchorSink {
       _posed[_posedIds[i]] = 0;
     }
     _posedIds.clear();
+    for (var i = 0; i < _locatedIds.length; i++) {
+      _located[_locatedIds[i]] = 0;
+    }
+    _locatedIds.clear();
   }
 
   /// The table changes since the last call, or null when none.
@@ -367,6 +392,9 @@ final class SimStore implements AnchorSink {
     _movedAt = Int32List(c);
     _posed = Uint8List(c);
     _posedIds.clear();
+    _located = Uint8List(c);
+    _locatedIds.clear();
+    _reparentAt = Int32List(c);
     _depth = Int32List(c);
     _boneOf = List.filled(c, null, growable: false);
     _worldAt = Int32List(c);
