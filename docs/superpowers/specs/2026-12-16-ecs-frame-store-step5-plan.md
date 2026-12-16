@@ -41,6 +41,26 @@ and `PropSet.get` under the frame source) are about 2 % of them, and the apply o
 pass is mostly the clips' samples (`Clip.sampleJointSlot`, 5.4 % of the sim) and the joint mixes, the exe's
 arithmetic. Its walk over the bindings is about 3 %.
 
+## Recovery after a long hold
+
+A plan that takes long, such as the first plan after a scene switch, holds every slot that the sim publishes meanwhile:
+the build isolate keeps the slot of each snapshot until it applies the snapshot. The sim then finds no free slot. On
+main each such frame made the next one write every entity whole, and the plan after the hold spanned more snapshots
+than `SnapshotChanges` knew (8), which made it walk every agent. That plan took long in its turn and held the slots
+again. S1's Witherstorm escape through the courtyard switch never recovered in 2 of 5 runs, and Ep105's Sky City did
+not either on the branch of area 1.
+
+1. A frame that finds no free slot keeps its noted poses and attachments and notes the moves of its agents. The next
+   frame with a slot writes only those: no frame is written whole after a hold.
+2. `SnapshotChanges` keeps the changes of 128 snapshots, about a second at 120 frames a second. A plan after a longer
+   hold walks every agent once.
+3. A reader whose new slot was not copied from the slot bound before it, as after a slot that did not arrive, marks
+   the entities whose `Anchor`, `Placement` or `Pose` changed after that slot's frame by their versions, in place of
+   every agent.
+4. Checks: the store data test with every slot held for 90 frames, whose slots must match the replica and whose marks
+   by version must equal the change logs of the slots between; Sky City and the escape through the switch on the RTX,
+   with the build's ms after the hold.
+
 ## Area 1: the sim's systems write the store
 
 The slot of a frame is begun as soon as the slot before it is published. The sim's systems write into it while the
