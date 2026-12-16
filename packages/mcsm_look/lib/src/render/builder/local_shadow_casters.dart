@@ -68,6 +68,10 @@ final class _EnvCasters {
   /// draw that the list holds more than once has its next place in [next].
   var entities = Int32List(0);
   var next = Int32List(0);
+
+  /// A mark by place of the casters that a frame placed again, cleared as
+  /// they are listed in [changed].
+  var marks = Uint8List(0);
   var placed = Int32List(0);
   var culled = Uint8List(0);
   var boxes = List<List<double>?>.filled(0, null);
@@ -89,6 +93,7 @@ final class _EnvCasters {
     final n = count * 2;
     entities = Int32List(n)..fillRange(0, n, -1);
     next = Int32List(n);
+    marks = Uint8List(n);
     placed = Int32List(n);
     culled = Uint8List(n);
     boxes = List<List<double>?>.filled(n, null);
@@ -237,25 +242,25 @@ void _relist(
 /// and lists the places of those that changed in order.
 void _placeMoved(_EnvCasters env, CasterStore store, List<MeshDraw> moved) {
   final draws = env.draws, placeOf = env.placeOf, changed = env.changed;
-  final next = env.next;
+  final next = env.next, marks = env.marks;
+  var lo = draws.length, hi = -1;
   for (var j = 0; j < moved.length; j++) {
     final d = moved[j];
     final id = d.rowId;
     final i = id < placeOf.length ? placeOf[id] : -1;
     if (i < 0 || i >= draws.length || !identical(draws[i], d)) continue;
     for (var p = i; p >= 0; p = next[p]) {
-      if (_place(env, store, p, d)) changed.add(p);
+      if (!_place(env, store, p, d)) continue;
+      marks[p] = 1;
+      if (p < lo) lo = p;
+      if (p > hi) hi = p;
     }
   }
-  // An insertion sort, as a frame moves a few dozen casters.
-  for (var a = 1; a < changed.length; a++) {
-    final v = changed[a];
-    var b = a - 1;
-    while (b >= 0 && changed[b] > v) {
-      changed[b + 1] = changed[b];
-      b--;
-    }
-    changed[b + 1] = v;
+  // The places in order, from their marks.
+  for (var p = lo; p <= hi; p++) {
+    if (marks[p] == 0) continue;
+    marks[p] = 0;
+    changed.add(p);
   }
 }
 
