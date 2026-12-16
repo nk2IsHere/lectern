@@ -2089,6 +2089,22 @@ it. Main ede314abe in the same window gives the tick 2.77 / 3.60 / 5.52 ms, the 
 the encode 0.24 / 0.35 / 0.97 and the frame gap 8.33 / 8.34 / 11.07 at p50 / p90 / p99 with 115 plans a second. Its
 sim was 0.97 ms off the CPU at p99.
 
+Two rounds of main against the branch with skin once's output in device memory, each pair back to back on the RTX
+under one hold of the lock (`worst/scripts/s1t-final-lock.sh`, runs `s1t-r*`, the branch first in the second round),
+p50 / p90 / p99 in ms, the build over the frames of one plan:
+
+| Window, round, loads main / branch | Tick, main | Tick, branch | Build, main | Build, branch | Record, main | Record, branch | Gap, main | Gap, branch |
+|---|---|---|---|---|---|---|---|---|
+| Mansion (3,745–3,790 s), 1, 9.3–10.1 / 9.6–3.6 | 2.96/3.94/6.08 | 2.94/3.80/5.98 | 2.36/3.23/4.48 | 2.46/3.17/4.44 | 0.93/1.88/4.27 | 0.91/1.76/4.13 | 8.33/8.34/11.95 | 8.33/8.34/11.43 |
+| Mansion, 2, 2.3–7.6 / 13.8–2.3 | 3.39/4.68/9.01 | 2.79/4.12/6.68 | 2.81/3.78/5.65 | 2.20/2.97/4.65 | 1.10/2.28/7.93 | 0.89/1.82/4.36 | 8.33/8.36/16.80 | 8.33/8.34/11.52 |
+| Sky City (2,371–2,416 s), 1, 3.4–2.1 / 2.1–4.1 | 7.23/9.38/14.86 | 6.08/7.82/12.16 | 4.25/5.93/8.44 | 3.63/5.06/7.64 | 1.34/3.75/8.21 | 1.23/3.08/6.96 | 8.34/11.15/20.15 | 8.33/9.52/17.55 |
+| Sky City, 2, 6.4–10.8 / 3.3–6.5 | 7.10/8.88/17.33 | 6.55/7.82/11.71 | 4.19/5.89/10.37 | 4.12/5.19/7.63 | 1.35/3.77/8.72 | 1.28/3.52/9.00 | 8.34/11.38/22.20 | 8.33/9.97/20.06 |
+
+The branch changes no CPU work. The stages move with each run's load. Sky City's tick is its poses pass ("The
+sim's movers phase in Sky City" above). Its builds over 7 ms come at other seconds in each run, with the sim's tick
+slow in the same frames (10.2 against 6.7 ms in the first round's main). The agents' draws make most of those
+builds.
+
 On main the build of one plan stays under 7 ms at p99 in the census's other S1 windows that a run checked, except
 where agents come into view. Ep105's 1,072–1,117 s gives 1.79 / 3.80 / 4.72 ms, with two builds over 7 ms, the first
 plan after the start. Ep101's 2,856–2,901 s under perf gives 2.63 / 3.50 / 4.67 ms, with two builds over 7 ms. Ep106's 1,090–1,135 s under perf gives 3.62 / 4.98 / 8.93 ms. Its 29 builds over 7 ms come at the
@@ -2856,7 +2872,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   workstation's RTX under Linux only. Left: the frames in which agents come into view (Ep106's 1,105 to 1,108 s, up to
   9 ms under perf), whose agents' and shadow draws are made new and whose skin once reads a rig's glb and decodes its
   JSON in the frame for each new primitive. A read of a scene's rigs off the frame, before their agents first draw,
-  would take 1 to 2 ms off some of those frames. The rest grows with the agents in view. Not checked: Windows, the M2
+  would take 1 to 2 ms off some of those frames. The rest grows with the agents in view. Sky City's build of one plan
+  reaches 7.6 to 10.4 ms at p99 in the rounds above, the agents' draws of its posed skeletons, in frames in which the
+  sim's tick is slow too. Not checked: Windows, the M2
   Pro, the Vulkan validation layer, the corpus and the census's S1 windows other than the escape, the courtyard, the
   Town Fair, D1, Ep106's 1,090 and 3,745 s, Ep105's 1,072 s and Ep101's 2,856 s.
 - The change-driven S1 build (above) leaves the build of each visible agent's kept draws: each set's blocks given to
