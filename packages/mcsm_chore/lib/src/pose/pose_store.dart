@@ -233,6 +233,7 @@ final class ChorePoses {
   /// Copies the records of [id] into its `Binding` and gives it [run].
   void commit(int id, int run) {
     final o = opsOf(id), t = tables;
+    _runOps += o.count;
     _fit(_opsPool, id, o.count);
     _fit(_valuesPool, id, o.valueCount);
     _fit(_hintsPool, id, o.hints);
@@ -288,13 +289,20 @@ final class ChorePoses {
     }
   }
 
+  /// The least records of a run that mixes on the workers. A run of fewer
+  /// takes less time on this isolate than the workers' wake.
+  int parallelOps = 256;
+
+  int _runOps = 0;
+
   /// Mixes the agents whose run is [run], on the workers when a pool is
-  /// ready.
+  /// ready and the run has [parallelOps] records or more.
   void run(int run) {
     if (assets.generation != _gen) _newAssets();
     tables.poseRun.run = run;
-    final pooled = _pooled;
-    if (pooled != null) {
+    final pooled = _pooled, ops = _runOps;
+    _runOps = 0;
+    if (pooled != null && ops >= parallelOps) {
       pooled.run();
       pooledRuns++;
     } else {

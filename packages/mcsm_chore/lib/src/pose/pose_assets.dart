@@ -45,6 +45,7 @@ final class PoseAssets {
   final _maskRows = Expando<int>('pose mask row');
   final _meshRows = Expando<int>('pose mesh row');
   final _poolRows = Expando<int>('pose key pool row');
+  final _samplerRows = Expando<int>('pose sampler row');
   final _plansOf = Expando<List<_PlanKey>>('pose plans');
 
   /// The descriptors that [PoseAssetViews.attach] takes on another isolate.
@@ -217,8 +218,8 @@ final class PoseAssets {
       target[o + i] = j < 0 || mw <= 0 ? -1 : j;
       weight[o + i] = mw;
       final r = clip.rotationOf(cj), tr = clip.translationOf(cj);
-      rot[o + i] = r == null ? -1 : _addSampler(r);
-      trans[o + i] = tr == null ? -1 : _addSampler(tr);
+      rot[o + i] = r == null ? -1 : _sampler(r);
+      trans[o + i] = tr == null ? -1 : _sampler(tr);
       _put7(rest, restAt + i * 7, clip.rest[cj.node]);
       mir[o + i] = mirrorRow;
     }
@@ -232,7 +233,10 @@ final class PoseAssets {
     return row;
   }
 
-  // alloc-cold: a plan's first use
+  /// The row of [s], made at its first plan.
+  int _sampler(KeySampler s) => _samplerRows[s] ??= _addSampler(s);
+
+  // alloc-cold: a sampler's first plan
   int _addSampler(KeySampler s) {
     final row = samplers.addRow(const {}, this);
     final t = samplers.table;

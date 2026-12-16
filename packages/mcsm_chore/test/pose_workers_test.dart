@@ -62,6 +62,9 @@ void main() {
     final pooled = [for (var i = 0; i < 2; i++) engine()];
     await pooled[0].poses.startWorkers(2);
     await pooled[1].poses.startWorkers(4);
+    for (final e in pooled) {
+      e.poses.parallelOps = 0;
+    }
     for (final e in [serial, ...pooled]) {
       e
         ..play('c.chore')
