@@ -82,7 +82,6 @@ extension ChoreEngineSnap on ChoreEngine {
       _despawn(c);
     }
     _despawnForgotten();
-    _readCurrents.clear();
     r.mapInto(_current, r.str, r.ref<_Current>);
     _slotsRead(r.map(r.str, r.ref<AgentState>));
     r.mapInto(_heldByAgent, r.str, () => KeptSet<String>()..addAll(r.strs()));

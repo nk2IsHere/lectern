@@ -94,8 +94,15 @@ final class PoseView extends MapBase<String, JointValue> implements PoseReader {
 
   PoseSlots get _s => entity.slots!;
 
+  /// The slots of the entity, null before its first finish or after its
+  /// agent was forgotten. The view is empty then.
+  PoseSlots? get _slots => entity.slots;
+
   /// The skeleton of a pose over one with unique joint names, else null.
-  SkeletonData? get skeleton => _s.unique ? _s.skeleton : null;
+  SkeletonData? get skeleton {
+    final s = _slots;
+    return s != null && s.unique ? s.skeleton : null;
+  }
 
   /// The pool of the bound slot that holds the floats from [offset] on.
   Float32List get data =>
@@ -118,17 +125,17 @@ final class PoseView extends MapBase<String, JointValue> implements PoseReader {
 
   @override
   bool readJoint(String name, Quaternion q, Vector3 t) {
-    final i = _s.slotOf(name);
+    final i = _slots?.slotOf(name);
     if (i == null) return false;
     readSlot(i, q, t);
     return true;
   }
 
   @override
-  Object? get layout => _s;
+  Object? get layout => _slots;
 
   @override
-  int? slotOf(String name) => _s.slotOf(name);
+  int? slotOf(String name) => _slots?.slotOf(name);
 
   @override
   void readSlot(int slot, Quaternion q, Vector3 t) {
@@ -140,18 +147,18 @@ final class PoseView extends MapBase<String, JointValue> implements PoseReader {
   @override
   JointValue? operator [](Object? key) {
     if (key is! String) return null;
-    final i = _s.slotOf(key);
+    final i = _slots?.slotOf(key);
     return i == null ? null : _at(i);
   }
 
   @override
-  bool containsKey(Object? key) => key is String && _s.slotOf(key) != null;
+  bool containsKey(Object? key) => key is String && _slots?.slotOf(key) != null;
 
   @override
-  Iterable<String> get keys => _s.names;
+  Iterable<String> get keys => _slots?.names ?? const [];
 
   @override
-  int get length => _s.length;
+  int get length => _slots?.length ?? 0;
 
   @override
   bool get isEmpty => length == 0;
@@ -164,7 +171,7 @@ final class PoseView extends MapBase<String, JointValue> implements PoseReader {
 
   @override
   void forEach(void Function(String key, JointValue value) action) {
-    final names = _s.names;
+    final names = _slots?.names ?? const <String>[];
     for (var i = 0; i < names.length; i++) {
       action(names[i], _at(i));
     }

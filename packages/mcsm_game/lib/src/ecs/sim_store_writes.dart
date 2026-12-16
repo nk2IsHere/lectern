@@ -309,17 +309,19 @@ extension _Writes on SimStore {
         ..resizeJoints(id, 0);
       return true;
     }
-    final sk = poseSkeleton(pose);
-    if (sk != null) {
+    if (pose is PoseView) {
       // The engine's pose: its floats in the chore pose store, copied whole.
-      final view = pose as PoseView, n = view.length;
+      // A pose over a skeleton with repeated joint names has one value per
+      // name, as a map that is not over a skeleton.
+      final sk = pose.skeleton, n = pose.length;
       if (!w.fitsPool(_jointsPool, id, n)) {
         _growJoints = true;
         return false;
       }
-      p.setSkeleton(id, _skeletonId(sk));
-      final o = view.offset;
-      p.writeJoints(id, _flatOf(n)..setRange(0, n * 7, view.data, o));
+      p.setSkeleton(id, sk == null ? -2 : _skeletonId(sk));
+      final flat = _flatOf(n);
+      if (n > 0) flat.setRange(0, n * 7, pose.data, pose.offset);
+      p.writeJoints(id, flat);
       return true;
     }
     final values = _otherValues(pose);

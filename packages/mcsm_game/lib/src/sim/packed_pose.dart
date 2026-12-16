@@ -198,7 +198,10 @@ final class PosePacker {
     if (sk != null) {
       return _packed(_ids[sk] ??= _register(sk), pose as PoseView);
     }
-    return pose.isEmpty ? const <String, JointValue>{} : pose;
+    if (pose.isEmpty) return const <String, JointValue>{};
+    // A view of the engine's pose store reads the store of this isolate.
+    // alloc: a pose over a skeleton with repeated joint names
+    return pose is PoseView ? Map.of(pose) : pose;
   }
 
   PackedPose _packed(int skeleton, PoseView pose) {
