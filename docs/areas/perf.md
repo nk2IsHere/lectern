@@ -1760,7 +1760,9 @@ host-visible device memory into system memory. The dispatch then wrote the skinn
 frames of that copy. With prismarine `s1tails` the runner makes a plan buffer without initial bytes in device-private
 memory. Three runs of the escape with the change gave skin once 0.10 / 0.12 ms at p90 and p99 and at most 1.7 ms. The frame's
 GPU time at 786 to 806 s was 4.97 / 8.81 / 10.78 and 4.95 / 9.47 / 10.87 ms at p50 / p90 / p99, against 5.66 / 15.53 /
-16.57 in a slow run of main and 4.94 to 5.13 / 9.33 to 10.01 / 10.69 to 10.93 in its other runs.
+16.57 in a slow run of main and 4.94 to 5.13 / 9.33 to 10.01 / 10.69 to 10.93 in its other runs. The captures of D1,
+Beacon Town, the courtyard, the escape and the Town Fair with their events and audio are main's byte for byte on the
+RTX under Vulkan (`sb2-caps.sh`, `sb2-capcmp.sh`).
 
 ### The sim's chore engine
 
