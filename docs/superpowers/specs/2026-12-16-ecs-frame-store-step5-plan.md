@@ -15,7 +15,7 @@ judged by the milliseconds that it takes off the sim's tick and extraction and o
 
 A perf profile of the release player on the RTX workstation, main 422675c85 in Beacon Town's free walk from 445 s
 for 20 s (`perf record` at 999 Hz with the Dart symbols, `$MCSM_DATA/evidence/ecs5/`), gives the sim's isolate 15,002
-samples. In the profiled run the tick was 5.09 ms and the extraction 1.57 ms at the median, so 1 % of the samples is
+samples. In the profiled run the tick was 5.09 ms and the extraction 1.57 ms at the median. 1 % of the samples is
 about 0.07 ms a frame.
 
 | Part of the sim | Share | ms a frame |
@@ -43,10 +43,9 @@ arithmetic. Its walk over the bindings is about 3 %.
 
 ## Area 1: the sim's systems write the store
 
-The slot of a frame is begun as soon as the slot before it is published, so the sim's systems write into it while the
-frame ticks. A frame whose slot could not be begun then drops those writes and is written whole at its extraction, as a
-frame that found every slot held is today. A write in place that finds no room in its pool also drops the rest and has
-the store made again larger.
+The slot of a frame is begun as soon as the slot before it is published. The sim's systems write into it while the
+frame ticks. A frame whose slot could not be begun drops those writes and is written whole at its extraction, as a frame
+that found every slot held was before.
 
 1. Anchors in place. A `GameAgent` holds the entity of its name while the name finds it (`storeEntity`) and gives each
    new local transform to the store (`AnchorSink`): the Mover's write, Lua's setters, the attachment scan and the

@@ -1708,26 +1708,48 @@ M2 Pro.
 
 ### The sim's frame store
 
-Step 4 of the [ECS frame store](../superpowers/specs/2026-12-15-ecs-frame-store-step4-plan.md) against main 975d16128,
-which is before step 3: the release player on the RTX workstation in Beacon Town's free walk (route ep201-owner,
-435–490 s, `--pace=display`), two rounds back to back at loads of 9 to 26 (2026-12-15, `$MCSM_DATA/evidence/ecs4/`),
-p50 / p90 / p99 in ms.
+Step 5 of the [ECS frame store](../superpowers/specs/2026-12-16-ecs-frame-store-step5-plan.md), the store written by
+the sim's systems in place, against main 422675c85, which holds step 4: the release player on the RTX workstation with
+`--pace=display`, two rounds back to back (2026-12-16, `$MCSM_DATA/evidence/ecs5/`), p50 / p90 / p99 in ms. Other
+agents' runs under the timing lock fell between the two runs of some pairs.
+
+Beacon Town's free walk (route ep201-owner, 435–490 s), at loads of 2.8 to 8.9 at the starts:
 
 | Measure | main, round 1 | branch, round 1 | main, round 2 | branch, round 2 |
 |---|---|---|---|---|
-| The UI's apply of the snapshot (`view.apply`) | 0.10 / 0.12 / 0.16 | 0.06 / 0.07 / 0.10 | 0.11 / 0.17 / 0.28 | 0.06 / 0.09 / 0.14 |
-| The UI's record (`render.record`) | 3.31 / 4.84 / 8.41 | 3.20 / 4.58 / 8.50 | 3.66 / 5.27 / 10.04 | 3.42 / 5.75 / 9.62 |
-| The frame gap (`gap`) | 8.36 / 15.02 / 18.16 | 8.34 / 14.46 / 17.80 | 9.17 / 16.66 / 23.88 | 8.48 / 16.67 / 25.08 |
-| The sim's extraction (`sim.extract`) | 1.76 / 2.22 / 2.90 | 1.45 / 1.83 / 2.45 | 1.80 / 2.93 / 3.92 | 1.68 / 2.50 / 3.29 |
-| The build's CPU (`render.buildCpu`) | 5.63 / 7.84 / 12.45 | 5.05 / 7.30 / 10.90 | 5.97 / 7.68 / 12.42 | 5.45 / 8.97 / 11.69 |
+| The sim's extraction (`sim.extract`) | 1.64 / 2.35 / 3.06 | 0.40 / 0.53 / 0.63 | 1.64 / 2.09 / 2.39 | 0.49 / 0.61 / 0.79 |
+| The sim's tick (`sim.tick`) | 5.57 / 7.57 / 9.80 | 4.66 / 5.68 / 7.09 | 5.74 / 6.81 / 8.19 | 5.44 / 6.74 / 8.09 |
+| The build's CPU (`render.buildCpu`) | 5.06 / 7.42 / 11.43 | 4.19 / 5.85 / 11.41 | 5.39 / 7.03 / 10.60 | 4.82 / 6.93 / 12.75 |
+| The UI's record (`render.record`) | 3.18 / 4.90 / 8.44 | 2.84 / 3.95 / 8.86 | 3.32 / 4.61 / 7.79 | 3.08 / 4.62 / 9.21 |
+| The frame gap (`gap`) | 8.34 / 15.62 / 19.98 | 8.33 / 9.83 / 15.27 | 8.36 / 15.16 / 19.43 | 8.34 / 12.74 / 16.78 |
 
-The build isolate's apply (`render.snapApply`) is 0.08 / 0.10 / 0.16 and 0.08 / 0.12 / 0.20 on the branch. The record
-and the gap stay within the rounds' noise. `alloc_check`'s KB a frame, main against the branch: the Witherstorm escape
-sim 112.9 to 108.6, build 407.0 to 406.0, UI 52.0 to 49.0, Beacon Town sim 109.4 to 105.7, build 130.6 to 130.2, UI
-14.1 to 11.5. Its courtyard and Fred Town windows fail on both trees in the agents' data copy (a route that starts in
-another scene, a missing save bundle). Plans by digest over Beacon Town, Fred Town and the courtyard, captures of D1,
-Beacon Town, Fred Town and the courtyard (frames, events and audio) and `route_bench` fingerprints with a mirror of the
-three routes are main's.
+Fred Town (the play-test route of 2026-11-21, 1602–1620 s), at loads of 1.3 to 3.5 at the starts:
+
+| Measure | main, round 1 | branch, round 1 | main, round 2 | branch, round 2 |
+|---|---|---|---|---|
+| The sim's extraction (`sim.extract`) | 1.29 / 1.62 / 1.95 | 0.35 / 0.45 / 0.54 | 0.89 / 1.20 / 1.75 | 0.28 / 0.36 / 0.45 |
+| The sim's tick (`sim.tick`) | 4.96 / 5.87 / 7.23 | 4.43 / 5.25 / 7.46 | 3.45 / 4.33 / 6.57 | 3.48 / 4.33 / 6.14 |
+| The build's CPU (`render.buildCpu`) | 5.95 / 8.22 / 13.21 | 5.24 / 6.45 / 10.61 | 4.51 / 5.74 / 10.38 | 4.65 / 5.76 / 10.34 |
+| The UI's record (`render.record`) | 3.89 / 5.57 / 9.67 | 3.56 / 4.64 / 8.55 | 3.14 / 4.07 / 8.36 | 3.12 / 4.02 / 7.70 |
+| The frame gap (`gap`) | 8.83 / 16.66 / 24.99 | 8.34 / 15.36 / 21.23 | 8.34 / 13.81 / 18.84 | 8.34 / 13.71 / 20.27 |
+
+The extraction falls by 0.6 to 1.2 ms at the median and by 0.8 to 1.8 ms at p90. The tick, the build and the record
+stay within the rounds' noise. Fred Town's second round, the one at the lowest load, has them equal.
+
+The extraction is the store's write. In a perf profile of the release player in Beacon Town (`perf record` at 999 Hz
+with the Dart symbols) it fell from 23.5 % to 8.4 % of the sim's samples. On main the worlds of the attached agents
+(`AgentWorld.worldInto` with its name lookups, 7.5 %) and the copy of both poses into the pool one float at a time
+(6.2 %) were most of it. In Ep105's Sky City (route ep105-A from 2380 s) the extraction fell from 14.9 % to 10.6 % of
+the sim's samples with the parents still read at each move of the world's attachment version (3.9 %), which the noted
+attachments then took out.
+
+`alloc_check`'s KB a frame, main against the branch: the Witherstorm escape sim 108.6 and 110.3, build 406.1 and
+406.1, UI 49.1 and 49.1, Beacon Town sim 105.7 and 105.5, build 130.0 and 130.1, UI 11.5 and 11.5. `alloc_run --parts`
+over the escape's window gives the branch's sim 0.06 MB less in all and a median of 76.0 KB a frame against 76.3. The
+courtyard's and Fred Town's windows fail on both trees in the agents' data copy, as before. Plans by digest over
+Beacon Town, Fred Town and the courtyard, captures of D1, Beacon Town, Fred Town and the courtyard with the sim on its
+isolate (frames, events and audio) and `route_bench` fingerprints with a mirror of the three routes and of route
+ep105-A from its start to Sky City at 2417 s are main's.
 
 ### The build's parts by scene
 
