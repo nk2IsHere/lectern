@@ -296,7 +296,9 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   are marked rewritten in the frame that they grow into a new view and steady after, which the plan writer honours
   for any block of a plan. Skin once keeps last frame's joint, mesh and group tables, marked steady, while its places
   come in the same order with the same joint bytes objects, and its mesh and group tables alone while the places and
-  their joint texels hold. Only the joint table is then written again. The runner binds a role block by its identity
+  their joint texels hold. Only the joint table is then written again into the next buffer of its ring, with only
+  the places whose joint state wrote new bytes since that buffer was written (`_HeldJoints`). The escape has about
+  500 places and 1.8 MB of joints a frame. The runner binds a role block by its identity
   only in a plan from the codec (`FramePlan.fixedBlocks`) and takes the bytes of a builder's role blocks again each
   run, since skin once's ring writes new tables into the same views. The frame source's kept joint rows carry a
   fill number (`rowsFill`): a JointInfo block and a caster box made from the same fill need no comparison of the
@@ -398,8 +400,12 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   an agent attached to another agent's root keeps its world while the parent's world is the same object and its own
   local transform holds. The builder's agent memos find an agent's entry by its number (`AgentMemo`). The gather adds
   an agent's draws as last gathered while its place and pose versions, its keys, rig, mesh list and texture swaps
-  hold. It finds each rig once a frame by the rig agent's number. The key light's scene box folds each agent's union
-  of its casting meshes' world boxes, kept by its keys, mesh list and place version. The skinned casters are runs of
+  hold. It finds each rig once a frame by the rig agent's number. An agent whose place alone moved, such as a
+  walking character or one whose root joint the pose moves, keeps its draw list and has its draws' spheres placed
+  again, with its world's largest axis found once for the agent. A kept draw finds its pass slot's draws and an agent
+  its rows by the slot's number (`KeepSlot`), which each pass makes once. A kept draw finds its agent's object, rig,
+  standard and library roles once. The key light's scene box folds each agent's union of its casting meshes' world
+  boxes, kept by its keys, mesh list and place version. The skinned casters are runs of
   one agent and mesh kept with the shadow draw list, each run's world box kept by its agent's place version and its
   light-space rectangle while the key light's rotation holds. A rig member's posed volume is kept by its pose version.
   The camera's view test answers an agent's box once for the run of its draws. The main pass keeps last frame's order
@@ -413,8 +419,9 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   (`_AgentSets.heldBy`), a posed agent's bounds while its world holds bit for bit, an object's lighting without the
   solve while its light group's stamp, key and slot-0 light hold (`LookFrame.solveHolds`), its packed lighting while
   its lighting object holds and its last view test while the view's camera stamp, its bounds and its pose hold. The
-  stage duplicate test finds the earlier agents at the same world x through a map. Draws made in view serve an agent
-  out of the view by its opaque casting sets. An agent with outline hulls or camera-facing palette sets keeps its
+  stage duplicate test finds the earlier agents at the same world x through a map. An agent's sets keep the light
+  groups of their textures, which the casting lights' test of an agent out of the view reads. Draws made in view serve
+  an agent out of the view by its opaque casting sets. An agent with outline hulls or camera-facing palette sets keeps its
   sets' draws. Its palette sets are placed again and its hulls' draws made again each frame. A kept set's block takes
   its constants'
   shadow members again when they differ. Its lighting is compared bit for bit.
@@ -1718,6 +1725,60 @@ another scene, a missing save bundle). Plans by digest over Beacon Town, Fred To
 Beacon Town, Fred Town and the courtyard (frames, events and audio) and `route_bench` fingerprints with a mirror of the
 three routes are main's.
 
+### The build's parts by scene
+
+Perf samples of the release player with split symbols at 999 Hz over 20 s of each window on the workstation's RTX 4060
+Ti under Linux at 3840 × 2160 rank the build isolate's work on main 422675c85 (`worst/scripts/bc-prof.sh`,
+`dartprof.py`, runs `bcp-m*` and `e5prof-m-bt`). The table gives the build's CPU time at the median/90th/99th
+percentile in ms and the largest parts as shares of the build isolate's samples.
+
+| Window | Build | Parts |
+|---|---|---|
+| Ep201's Beacon Town (445–465 s) | 4.7/6.3/10.4 | rig shadows 16 % (the rigs' volumes 9.7, most of it the posed joints), the gather 15 % (the changed agents' visits 13), the cascades 14 % (the scene box and caster groups 5.5, the skinned casters' draws 4.6), the main pass 10 %, the G-buffer 10 %, the plan writer 6 %, the particles 6 % (the frame source's walk 3.4 of it), the batched skinning 5 % |
+| Ep204's Fred Town (1,603–1,620 s) | 6.5/9.0/14.3 | the local lights' passes 20 % (their kept draws 6.4, the face tests 5.3), the particles' draws 14 % (their vertices' fill 12), rig shadows 13 %, the particles' step 9 %, the gather 8 %, the plan writer 7 % |
+| Ep102's Witherstorm escape (752–772 s) | 8.4/15.3/24.8 | the agents' draws 43 % (the posed boxes of agents out of the view 10, JointInfo 8, the sets' blocks 5), the plan writer 13 % (the role blocks 10, the native copies of rewritten blocks and their frees 8), the shadow passes 11 %, the particles 7 %, the frame source's walk 4 % |
+| Ep102's courtyard (3–21 s) | 6.7/10.6/15.4 | the agents' draws 41 % (JointInfo 8, the posed boxes 7, the cast groups 4), the particles 12 %, the plan writer 9 %, the shadow passes 9 %, the frame source's walk 7 % (of every agent 4.5), the snapshot's apply 7 % |
+
+Some parts follow the changes. In Beacon Town 44 rigs are asked for each frame. Their 42 volumes are posed again
+and 2 rigs draw. The gather visits about 59 agents of each kind. Other parts follow the view or the scene. About 900 kept
+draws are checked each frame (343 skinned cascade casters, 218 main pass draws, 189 G-buffer draws, 129 local shadow
+draws and 38 rig shadow draws). The scene box, the lights and the particles walk every one of the 1,033 agents.
+
+The pass rows of Beacon Town took the path that makes the rows of every agent run again in 43 % of their asks
+(`route_plan --replica` counts). The frame-wide inputs failed in a third of the frames. A rig member that left
+kept the rig shadows' map one entry longer, which made every frame after it compare unequal by its length. With the fix
+and the cuts of the change-driven gather, the kept draws' slots and the new-agent check, the asks of every run fall
+from 3,066 to 657 over the same 2,171 frames.
+
+The release players of main and the branch back to back on the RTX (`worst/bc-rounds.txt`, `--pace=display`), ms
+at the median/90th/99th percentile:
+
+| Window, round, loads | Build, main | Build, branch | Record, main | Record, branch | Gap, main | Gap, branch |
+|---|---|---|---|---|---|---|
+| Beacon Town (435–490 s), 1, 4–6 | 4.17/5.58/9.40 | 3.76/5.11/9.01 | 2.76/3.63/6.71 | 2.88/3.83/7.17 | 8.33/9.64/16.65 | 8.33/9.38/18.05 |
+| Beacon Town, 2, 2–5 | 3.67/4.57/7.82 | 3.16/4.08/5.40 | 2.43/3.10/5.91 | 2.42/3.10/5.60 | 8.33/8.37/13.98 | 8.33/8.35/13.00 |
+| Escape (752–800 s), 1, 2 | 7.03/9.60/16.24 | 6.58/11.29/17.46 | 2.80/5.29/12.21 | 2.80/5.28/12.21 | 8.34/11.96/23.52 | 8.33/11.22/24.11 |
+| Escape, 2, 2 | 6.45/11.59/15.98 | 6.33/11.43/15.47 | 3.12/5.87/11.60 | 3.08/5.63/11.92 | 8.34/11.32/21.95 | 8.34/11.09/20.90 |
+
+The 99th percentile of every frame holds the frames that summed two builds. Over the frames of one plan the escape's
+build went from 6.98/9.12/13.17 to 6.43/8.67/12.97 ms in the first round and from 6.10/8.23/12.43 to 5.92/7.97/13.78
+in the second. None of these escape runs fell into the state of the sim store without free slots below (71 to 206
+frames without one).
+
+In Beacon Town's first round the gather went from 0.72 to 0.48 ms, the G-buffer from 0.49 to 0.30, the main pass from
+0.46 to 0.34 and the new-agent check from 0.04 to 0. The local lights with the rig shadows and the cascades stay at
+1.0 and 0.6 ms. `alloc_check` gives the build 406 KB a frame in the escape and 130 KB in Beacon Town on both trees.
+The plans by digest at 30 times of each window, over a replica, are main's in Beacon Town, Fred Town, the escape and
+the courtyard. With `MCSM_CHANGE_CHECK=1` the rows and gathers of Beacon Town and Fred Town compare 4,657 and 2,492
+times with none that differs. The captures of D1, Beacon Town, Fred Town, the courtyard and the escape with their
+events and audio are main's byte for byte on the RTX under Vulkan.
+
+S1's escape played on from 745 s falls in two of five runs into a state that holds for the rest of the window.
+After the switch to the courtyard at 756.75 s, whose first plan takes 643 ms, the sim's store writes 923 and 1,241
+of 1,749 frames without a free slot (80 to 101 in the other runs) and writes every entity whole after each of them.
+The build then takes 60 to 150 ms a frame at the median, 71 % of it in the byte stores and fills of skin once's
+joint table. The runs of 975d16128 show it as well.
+
 ### Memory
 
 - The steady memory's cuts of 2026-12-12 (`$MCSM_DATA/evidence/mem46`, `scripts/` and `scripts/ws/`), main against the
@@ -2431,11 +2492,19 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   0.4.11, the GPU's own time per pass at
   4K, and whether the late steps at every rate come from the raster thread lagging behind long GPU frames (trace with
   `MCSM_FRAME_LOG`).
-- The change-driven build (above) leaves the build's 90th percentile on the RTX near main's (10.8 against 11.3 ms in the
-  quiet round): the slow frames are not traced. Not checked: Windows, S1's scenes (its builder is not changed),
-  real-time pairs on the M2 Pro at loads under 4, the replica's deltas giving the frame source the agents that changed
-  (the plan's next step) and a replay with packed poses in `route_plan`, whose sim keeps poses as maps and makes every
-  posed agent's rows again.
+- The build's parts ("The build's parts by scene"): what is left in Beacon Town follows the posed agents, the view
+  and the scene more than the changes. The rigs' volumes pose about 42 members a frame for 2 drawn rigs (9 % of the
+  build isolate), whose posed joints the skinning reads too. About 900 kept draws are checked a frame, each with its
+  agent's frame, its skinning place and its roles (meshDrawPlan 13.5 %). A pass that keeps its draw list while the
+  agents' frames and the frame-wide inputs hold would leave only the registrations. The scene box walks every agent
+  and finds the caster groups through maps by agent and mesh (6 %), numbers by run would remove the maps. The lights
+  walk every agent (4 %). The frame source's walk (3 to 7 %) and the snapshot's apply (4 to 7 %) are the replica's,
+  which step 5 of the ECS frame store replaces. In S1's escape the agents' posed boxes and JointInfo pose every
+  animated agent (18 %). The plan writer copies the rewritten role blocks, skin once's 1.8 MB joint table among
+  them, into native blocks and frees them (12 %): the table changed in part could cross as its changed ranges. The
+  escape's state of the sim store without free slots (above) is not traced to its cause. Not checked: Windows, the
+  M2 Pro, the Vulkan validation layer, the corpus, Ep204's cliffs, Ep205's office, S1 scenes other than the escape
+  and the courtyard and a replay with packed poses in `route_plan`, whose sim keeps poses as maps.
 - The change-driven S1 build (above) leaves the build of each visible agent's kept draws: each set's blocks given to
   the frame by role, its steady marks and the agent's lists. An agent whose texture flipbook keys move in each frame
   reads its look again and makes its draws again (10 agents a frame in Ep105's new world): its look could stay with
