@@ -64,8 +64,10 @@ final class _EnvCasters {
   List<MeshDraw>? from;
 
   /// Each caster's entity, placement, box and culling by its place in
-  /// [draws] and the place of each draw by its row id, -1 for none.
+  /// [draws] and the first place of each draw by its row id, -1 for none. A
+  /// draw that the list holds more than once has its next place in [next].
   var entities = Int32List(0);
+  var next = Int32List(0);
   var placed = Int32List(0);
   var culled = Uint8List(0);
   var boxes = List<List<double>?>.filled(0, null);
@@ -86,6 +88,7 @@ final class _EnvCasters {
   void _grow(int count) {
     final n = count * 2;
     entities = Int32List(n)..fillRange(0, n, -1);
+    next = Int32List(n);
     placed = Int32List(n);
     culled = Uint8List(n);
     boxes = List<List<double>?>.filled(n, null);
@@ -209,10 +212,20 @@ void _relist(
       _relist(env, store, const [], kept);
       return;
     }
-    env.entities[i] = e;
+    env
+      ..entities[i] = e
+      ..next[i] = -1;
     final id = kept[i].rowId;
     if (id >= env.placeOf.length) env._growPlaces(id);
-    env.placeOf[id] = i;
+    var p = env.placeOf[id];
+    if (p < 0) {
+      env.placeOf[id] = i;
+    } else {
+      while (env.next[p] >= 0) {
+        p = env.next[p];
+      }
+      env.next[p] = i;
+    }
     env.placed[i] = -1;
     _place(env, store, i, kept[i]);
   }
@@ -224,12 +237,15 @@ void _relist(
 /// and lists the places of those that changed in order.
 void _placeMoved(_EnvCasters env, CasterStore store, List<MeshDraw> moved) {
   final draws = env.draws, placeOf = env.placeOf, changed = env.changed;
+  final next = env.next;
   for (var j = 0; j < moved.length; j++) {
     final d = moved[j];
     final id = d.rowId;
     final i = id < placeOf.length ? placeOf[id] : -1;
     if (i < 0 || i >= draws.length || !identical(draws[i], d)) continue;
-    if (_place(env, store, i, d)) changed.add(i);
+    for (var p = i; p >= 0; p = next[p]) {
+      if (_place(env, store, p, d)) changed.add(p);
+    }
   }
   // An insertion sort, as a frame moves a few dozen casters.
   for (var a = 1; a < changed.length; a++) {
