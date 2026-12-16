@@ -67,8 +67,9 @@ extension _TtAgentKeep on LookPasses {
       }
     }
     // A posed agent's caster box first, as a new caster reads the pose
-    // before its sets' joints.
-    if (posed || moved) {
+    // before its sets' joints. A light's maps take only an agent that a
+    // light casts.
+    if ((posed || moved) && _castsAny(look, kept)) {
       d.caster.corners = _agentCorners(
         a,
         frame,

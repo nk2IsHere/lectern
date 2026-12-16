@@ -212,6 +212,7 @@ extension _TtShadowPlan on LookPasses {
     final towardX = -lead.direction.x,
         towardY = -lead.direction.y,
         towardZ = -lead.direction.z;
+    final occTexture = drawn ? _tex('occ_c') : null;
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
@@ -263,9 +264,14 @@ extension _TtShadowPlan on LookPasses {
           1024,
           goboMask + 256.0 * mask,
         );
-        if (drawn) {
-          s.draw.pixelResources.textures['tt_occlusion'] = _tex('occ_c');
-          s.draw.pixelResources.samplers[s.occlusionSampler] = _nearestClamp;
+        if (occTexture != null) {
+          final r = s.draw.pixelResources;
+          if (!identical(r.textures['tt_occlusion'], occTexture)) {
+            r.textures['tt_occlusion'] = occTexture;
+          }
+          if (!identical(r.samplers[s.occlusionSampler], _nearestClamp)) {
+            r.samplers[s.occlusionSampler] = _nearestClamp;
+          }
         }
       }
     }
