@@ -8,19 +8,25 @@ List<(String, CameraView)> uiSceneViews(
   List<({String name, bool hidden, int renderPriority})> active,
   CameraView? Function(String scene) cameraOf,
 ) {
-  // The slice's scene list kinds them; a slice without kinds names them
-  // `ui_…`.
-  bool ui(String scene) =>
-      scene.toLowerCase().startsWith('ui_') ||
-      slice.sceneList.any(
-        (s) => s.name.toLowerCase() == scene.toLowerCase() && s.kind == 'ui',
-      );
+  final ui = _uiScenes[slice] ??= {};
   return [
     for (final i in sceneDrawOrder(slice, active))
-      if (ui(active[i].name))
+      if (ui[active[i].name] ??= _isUiScene(slice, active[i].name))
         if (cameraOf(active[i].name) case final c?) (active[i].name, c),
   ];
 }
+
+/// Per slice, whether each scene name is a UI scene's.
+final _uiScenes = Expando<Map<String, bool>>('ui scenes');
+
+// alloc-cold: once per scene name.
+/// Whether [scene] is a UI scene of [slice]: the slice's scene list kinds
+/// it so, or a slice without kinds names it `ui_…`.
+bool _isUiScene(SliceIndex slice, String scene) =>
+    scene.toLowerCase().startsWith('ui_') ||
+    slice.sceneList.any(
+      (s) => s.name.toLowerCase() == scene.toLowerCase() && s.kind == 'ui',
+    );
 
 /// S1's scenes drawn over the shown one ([shown]), as the look draws each
 /// as its own layer: the active scenes not hidden that are UI scenes with a
