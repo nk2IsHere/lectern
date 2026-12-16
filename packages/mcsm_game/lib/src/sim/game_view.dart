@@ -474,8 +474,7 @@ class GameView {
     // attachments then changes the agents that it names and those that
     // hang from them, which the frame source finds by name.
     if (store != null &&
-        (f.world.locations.isNotEmpty ||
-            f.world.removedLocations.isNotEmpty)) {
+        (f.world.locations.isNotEmpty || f.world.removedLocations.isNotEmpty)) {
       f.world.locations.forEach(_locatedKey_);
       for (final k in f.world.removedLocations) {
         changes.addLocated(lowerName(k));
