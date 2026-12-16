@@ -9,7 +9,9 @@ extension _TtJoints on LookPasses {
   /// its render [scale] (formats/telltale/visual/shadows.md "Type 3"). Skin
   /// once reads this frame's bytes from the frame's joint map, and the plan
   /// gets them only for a draw that binds the block
-  /// ([_SkinOnceDraws._skinnedOnce]).
+  /// ([_SkinOnceDraws._skinnedOnce]). The palettes of an agent's meshes with
+  /// the same joints and inverse binds share one block, written once a
+  /// frame.
   Uint8List _skinnedJoints(
     SceneAgent a,
     Vector3 scale,
@@ -18,35 +20,51 @@ extension _TtJoints on LookPasses {
   ) {
     // alloc: once per agent
     final byPalette = _jointStates[a.name] ??= HashMap.identity();
-    final st = byPalette[palette] ?? _newJointState(byPalette, palette);
+    final st =
+        byPalette[palette] ?? _newJointState(byPalette, palette, inverseBinds);
+    if (st.seen == _slots.frame && identical(st.seenAgent, a)) {
+      return st.role!.block;
+    }
+    st
+      ..seen = _slots.frame
+      ..seenAgent = a;
     final world = _jointWorld..setAll(0, a.world);
     for (var i = 0; i < 4; i++) {
       world[i] *= scale.x;
       world[4 + i] *= scale.y;
       world[8 + i] *= scale.z;
     }
-    _jointBytes(st, a, world, a.joints?.call(palette), inverseBinds);
+    _jointBytes(st, a, world, a.joints?.call(st.palette), st.makeBinds);
     // alloc: once per agent palette
     final role = st.role ??= FrameRole(
       // alloc: once per agent palette
-      'S1 JointInfo ${a.name} ${_paletteIds[palette] ??= _paletteIds.length}',
+      'S1 JointInfo ${a.name} ${_paletteIds[st.palette] ??= _paletteIds.length}',
     );
     _jointRoles[role.block] = st;
     return role.block;
   }
 
   // alloc-cold: once per agent palette
-  /// Returns a new state for [palette] in [byPalette], in the group of the
-  /// agent's states whose palettes hold the same joints.
+  /// Returns the state for [palette] in [byPalette]. A palette with the
+  /// joints and the inverse [binds] of another palette takes that one's
+  /// state. A palette with its joints alone takes a new state in that one's
+  /// group.
   _JointState _newJointState(
     HashMap<List<String>, _JointState> byPalette,
     List<String> palette,
+    List<Matrix4>? binds,
   ) {
     _JointGroup? group;
     for (final other in byPalette.values) {
-      if (_samePalette(other.palette, palette)) group = other.group;
+      if (!_samePalette(other.palette, palette)) continue;
+      if (identical(other.makeBinds, binds)) return byPalette[palette] = other;
+      group = other.group;
     }
-    return byPalette[palette] = _JointState(palette, group ?? _JointGroup());
+    return byPalette[palette] = _JointState(
+      palette,
+      group ?? _JointGroup(),
+      binds,
+    );
   }
 
   static bool _samePalette(List<String> a, List<String> b) {
@@ -268,7 +286,7 @@ abstract final class _TtJointMath {
 /// An agent palette's JointInfo blocks, three in turn, and what made the
 /// current one.
 final class _JointState {
-  _JointState(this.palette, this.group)
+  _JointState(this.palette, this.group, this.makeBinds)
     : joints = palette.length,
       // alloc: once per agent palette, the blocks of its ring
       ring = [
@@ -283,6 +301,13 @@ final class _JointState {
   final int joints;
 
   final _JointGroup group;
+
+  /// The inverse binds of the palettes that share the state.
+  final List<Matrix4>? makeBinds;
+
+  /// The frame of the slots and the agent that the state was last asked for.
+  int seen = -1;
+  SceneAgent? seenAgent;
 
   final List<Float32List> ring;
   late final views = [for (final r in ring) r.buffer.asUint8List()];
