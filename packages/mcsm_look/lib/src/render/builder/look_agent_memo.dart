@@ -239,3 +239,31 @@ final class _ViewCamera {
     return had == now && had.isNegative == now.isNegative;
   }
 }
+
+extension _TtAgentNames on LookPasses {
+  /// [source]'s agents by lower-case name, made again when its agent list is
+  /// another object. A frame source gives the same list object while it
+  /// holds the same agents.
+  KeptMap<String, SceneAgent> _agentsByName(FrameSource source) {
+    // alloc: once per frame source
+    final names = _namesOf[source] ??= _AgentNames();
+    final list = source.agents;
+    if (identical(list, names.list)) return names.byName;
+    names.byName.clear();
+    for (final a in list) {
+      names.byName[lowerName(a.name)] = a;
+    }
+    names.list = list;
+    return names.byName;
+  }
+}
+
+final _namesOf = Expando<_AgentNames>('agents by name');
+
+/// A frame source's agents by lower-case name and the list they were read
+/// from.
+final class _AgentNames {
+  // alloc: once per frame source
+  final byName = KeptMap<String, SceneAgent>();
+  List<SceneAgent>? list;
+}

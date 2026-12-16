@@ -540,10 +540,7 @@ class LookPasses extends PassSet {
     }
     final aaRun = rtt == null && _aaStep(frame.scene);
     _view = label;
-    final agents = _agentsByName..clear();
-    for (final a in source.agents) {
-      agents[lowerName(a.name)] = a;
-    }
+    final agents = _agentsByName(source);
     // The lights take their agents' placement (LookBinding.update).
     for (final l in rtt == null ? frame.lights : const <TtLight>[]) {
       final a = agents[lowerName(l.name)];
@@ -808,9 +805,6 @@ class LookPasses extends PassSet {
   final _paletteIds = HashMap<List<String>, int>.identity();
 
   static final _f32Scratch = Float32List(1);
-
-  /// The frame's agents by lower-case name.
-  final _agentsByName = KeptMap<String, SceneAgent>();
 
   /// The world of the agent that [_TtAgentDraws._agentDraws] draws.
   final _agentWorld = Matrix4.zero();
