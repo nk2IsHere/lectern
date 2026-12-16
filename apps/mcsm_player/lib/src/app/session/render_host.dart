@@ -334,6 +334,7 @@ class RenderHost {
   /// Whether a record waits for room on the GPU (it takes the newest plan
   /// when room comes).
   bool _awaitingRoom = false;
+  final _roomClock = Stopwatch();
 
   /// The newest plan arrived and not yet recorded.
   _Waiting? _waiting;
@@ -603,7 +604,12 @@ class RenderHost {
     }
     final asked = _trace ? Timeline.now : 0;
     final first = _readyFirst(plan);
-    return (first == null ? _runPlan(plan) : first.then((_) => _runPlan(plan)))
+    final run = first == null
+        ? _runPlan(plan)
+        : first.then((_) => _runPlan(plan));
+    // A run that loads nothing submits before it returns.
+    final submitted = _trace && first == null ? runner.lastSubmitAt : 0;
+    return run
         .then(
           (_) {},
           onError: (Object e, StackTrace st) {
@@ -615,8 +621,9 @@ class RenderHost {
           if (message != null) _ran(message);
           if (_trace) {
             _log(
-              'plan $message asked $asked submit ${runner.lastSubmitAt} done '
-              '${Timeline.now} copy ${identityHashCode(runner.presented)}',
+              'plan $message asked $asked submit $submitted gpu '
+              '${runner.lastDoneAt} done ${Timeline.now} copy '
+              '${identityHashCode(runner.presented)}',
             );
           }
         });

@@ -39,11 +39,16 @@ extension _Records on RenderHost {
 
   Future<void> _recordWaiting() async {
     if (_awaitingRoom || _closed) return;
+    var roomUs = 0;
     if (_onGpu.length >= RenderHost._gpuFrames) {
       _awaitingRoom = true;
+      _roomClock
+        ..reset()
+        ..start();
       while (_onGpu.length >= RenderHost._gpuFrames) {
         await _onGpu.first;
       }
+      roomUs = _roomClock.elapsedMicroseconds;
       _awaitingRoom = false;
     }
     final w = _waiting;
@@ -52,10 +57,13 @@ extension _Records on RenderHost {
     // At least a little, so the frame's first record counts.
     _recordedMs += runner.lastRecordMs > 0.01 ? runner.lastRecordMs : 0.01;
     onTiming?.call('render.awaitPlan', w.arrivedUs / 1000);
-    onTiming?.call(
-      'render.awaitRoom',
-      (w.asked.elapsedMicroseconds - w.arrivedUs) / 1000,
-    );
+    // A plan that arrived while the record waited for room waited less.
+    final sinceUs = w.asked.elapsedMicroseconds - w.arrivedUs;
+    if (roomUs > sinceUs) roomUs = sinceUs;
+    onTiming?.call('render.awaitRoom', roomUs / 1000);
+    onTiming?.call('render.awaitHold', (sinceUs - roomUs) / 1000);
+    if (RenderHost._trace)
+      _log('plan-room ${w.built.message} $roomUs $sinceUs');
     final run = _record(w.built, w.seq);
     if (run == null) {
       w.done.complete();
