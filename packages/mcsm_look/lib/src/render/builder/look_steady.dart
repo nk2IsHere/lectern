@@ -37,9 +37,9 @@ extension _TtSteady on LookPasses {
     _steady.bytes.add(bytes);
   }
 
-  /// [v[o..o+3]] of a set's MaterialParams = a, b, c, d (each stored as the
-  /// list's float), noting a block whose bits changed.
-  void _putParams4(
+  /// Writes [v[o..o+3]] of a set's MaterialParams = a, b, c, d (each stored
+  /// as the list's float). Returns whether their bits changed.
+  static bool _put4Moved(
     Float32List v,
     int o,
     double a,
@@ -49,12 +49,10 @@ extension _TtSteady on LookPasses {
   ) {
     final x0 = v[o], x1 = v[o + 1], x2 = v[o + 2], x3 = v[o + 3];
     _TtShadowPlan._put4(v, o, a, b, c, d);
-    if (!_sameBits(x0, v[o]) ||
+    return !_sameBits(x0, v[o]) ||
         !_sameBits(x1, v[o + 1]) ||
         !_sameBits(x2, v[o + 2]) ||
-        !_sameBits(x3, v[o + 3])) {
-      _steady.changed.add(v);
-    }
+        !_sameBits(x3, v[o + 3]);
   }
 
   /// Writes [base] and the packed lighting [lit] into the MaterialParams of

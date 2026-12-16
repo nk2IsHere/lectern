@@ -37,7 +37,15 @@ bool castsFor(
     (ignoreCastShadow || a.castShadow) &&
     (a.castGroup != null
         ? l.groups.contains(a.castGroup)
-        : l.groups.any(agentGroups.contains));
+        : _anyIn(l.groups, agentGroups));
+
+/// Whether a group of [groups] is in [among], in the order of [groups].
+bool _anyIn(Set<String> groups, Set<String> among) {
+  for (final g in groups) {
+    if (among.contains(g)) return true;
+  }
+  return false;
+}
 
 /// Whether a material of [a] in light group [materialGroup] receives [l]'s
 /// shadows: Receive Shadows (or Decal), and [l] in the

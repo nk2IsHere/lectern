@@ -227,7 +227,7 @@ extension _TtShadowPlan on LookPasses {
           if (receivesFor(s.look, gobos[i], s.group)) goboMask |= 1 << i;
         }
         final p = s.params;
-        _putParams4(
+        final colorMoved = _TtSteady._put4Moved(
           p,
           (s.shadowAt + 3) * 4,
           shadowColor.x,
@@ -235,12 +235,15 @@ extension _TtShadowPlan on LookPasses {
           shadowColor.z,
           0,
         );
-        if (mask == 0 && goboMask == 0) continue;
+        if (mask == 0 && goboMask == 0) {
+          if (colorMoved) _steady.changed.add(p);
+          continue;
+        }
         receiving.add(s);
         final intensity = s.tt.receiveShadowIntensity >= 0
             ? s.tt.receiveShadowIntensity
             : s.look.receiveShadowIntensity;
-        _putParams4(
+        final shadowMoved = _TtSteady._put4Moved(
           p,
           s.shadowAt * 4,
           drawn ? 1 : 0,
@@ -248,7 +251,7 @@ extension _TtShadowPlan on LookPasses {
           lead.intensity,
           s.look.receiveShadowsDoublesided ? 1 : 0,
         );
-        _putParams4(
+        final lightMoved = _TtSteady._put4Moved(
           p,
           (s.shadowAt + 1) * 4,
           towardX,
@@ -256,7 +259,7 @@ extension _TtShadowPlan on LookPasses {
           towardZ,
           intensity,
         );
-        _putParams4(
+        final screenMoved = _TtSteady._put4Moved(
           p,
           (s.shadowAt + 2) * 4,
           20 / w,
@@ -264,6 +267,9 @@ extension _TtShadowPlan on LookPasses {
           1024,
           goboMask + 256.0 * mask,
         );
+        if (colorMoved || shadowMoved || lightMoved || screenMoved) {
+          _steady.changed.add(p);
+        }
         if (occTexture != null) {
           final r = s.draw.pixelResources;
           if (!identical(r.textures['tt_occlusion'], occTexture)) {
