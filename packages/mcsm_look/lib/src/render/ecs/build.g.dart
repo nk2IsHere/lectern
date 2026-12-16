@@ -12,10 +12,11 @@ const buildSchema = Schema('build', [
   ComponentDef('Reach', [
     FieldDef('lights', FieldType.u32, count: 4),
     FieldDef('flips', FieldType.u32, count: 4),
-    FieldDef('at', FieldType.u32),
   ]),
   ComponentDef('Lights', [
     FieldDef('count', FieldType.u32),
+    FieldDef('since', FieldType.u32),
+    FieldDef('dirty', FieldType.u32, count: 4),
     FieldDef('spheres', FieldType.f64, count: 512),
     FieldDef('groups', FieldType.u32, count: 256),
   ], single: true),
@@ -43,7 +44,7 @@ final class CasterTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 14;
+  static const _e = 13;
   static final _slots = RefSlots();
   static var _open = const <CasterTable>[];
   static const sphereStride = 4;
@@ -249,7 +250,7 @@ final class ReachTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 14;
+  static const _e = 13;
   static final _slots = RefSlots();
   static var _open = const <ReachTable>[];
   static const lightsStride = 4;
@@ -257,13 +258,11 @@ final class ReachTable extends Table {
   int _ref = 0;
   int _lights$b = 0;
   int _flips$b = 0;
-  int _at$b = 0;
 
   @override
   void bindView(int e, int k) {
     _lights$b = (k << 12) + archetypeInfo[e + 11];
     _flips$b = (k << 12) + archetypeInfo[e + 12];
-    _at$b = (k << 12) + archetypeInfo[e + 13];
   }
 
   @override
@@ -404,41 +403,6 @@ final class ReachTable extends Table {
       rawU32[i] = v;
     }
   }
-
-  @pragma('vm:prefer-inline')
-  int at(int id) {
-    final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 13]];
-  }
-
-  @pragma('vm:prefer-inline')
-  void setAt(int id, int v) {
-    assert(v >= 0 && v <= 0xFFFFFFFF);
-    final l = locations[id];
-    final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 13];
-    if (c == 0) absent(id);
-    final i = (l & 0xFFFFFFFF) + c;
-    if (rawU32[i] != v) {
-      changedIn(e, l, id);
-      rawU32[i] = v;
-    }
-  }
-
-  int get atBase => _at$b;
-
-  @pragma('vm:prefer-inline')
-  int atAt(int row) => rawU32[_at$b + row];
-
-  @pragma('vm:prefer-inline')
-  void setAtAt(int row, int v) {
-    assert(v >= 0 && v <= 0xFFFFFFFF);
-    final i = _at$b + row;
-    if (rawU32[i] != v) {
-      changedRow(row);
-      rawU32[i] = v;
-    }
-  }
 }
 
 /// One entity's Reach, read and written by field.
@@ -474,12 +438,6 @@ extension type const ReachRef._(int _bits) {
 
   void writeFlips(Uint32List src, [int at = 0]) =>
       _table.writeFlips(id, src, at);
-
-  @pragma('vm:prefer-inline')
-  int get at => _table.at(id);
-
-  @pragma('vm:prefer-inline')
-  set at(int v) => _table.setAt(id, v);
 }
 
 /// The record of Lights in the bound slot of a store.
@@ -487,14 +445,19 @@ final class LightsTable extends SingleTable {
   // alloc-cold: a table is made once per store
   LightsTable(FrameStore store)
     : _count = store.layout.singleFields[index][0] >> 2,
-      _spheres = store.layout.singleFields[index][1] >> 3,
-      _groups = store.layout.singleFields[index][2] >> 2,
+      _since = store.layout.singleFields[index][1] >> 2,
+      _dirty = store.layout.singleFields[index][2] >> 2,
+      _spheres = store.layout.singleFields[index][3] >> 3,
+      _groups = store.layout.singleFields[index][4] >> 2,
       super(store, index);
 
   static const index = 2;
+  static const dirtyStride = 4;
   static const spheresStride = 512;
   static const groupsStride = 256;
   final int _count;
+  final int _since;
+  final int _dirty;
   final int _spheres;
   final int _groups;
 
@@ -505,6 +468,30 @@ final class LightsTable extends SingleTable {
     if (rawU32[_count] != v) {
       changedAt(_count << 2);
       rawU32[_count] = v;
+    }
+  }
+
+  int get since => rawU32[_since];
+
+  set since(int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    if (rawU32[_since] != v) {
+      changedAt(_since << 2);
+      rawU32[_since] = v;
+    }
+  }
+
+  int dirty(int k) {
+    assert(k >= 0 && k < dirtyStride);
+    return rawU32[_dirty + k];
+  }
+
+  void setDirty(int k, int v) {
+    assert(k >= 0 && k < dirtyStride && v >= 0 && v <= 0xFFFFFFFF);
+    final i = _dirty + k;
+    if (rawU32[i] != v) {
+      changedAt(i << 2);
+      rawU32[i] = v;
     }
   }
 

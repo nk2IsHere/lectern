@@ -67,8 +67,12 @@ void main() {
             want,
             reason: 'caster $i, light $j, frame $frame',
           );
-          if (frame > 0 && store.flipped(ids[i], slots[j])) {
-            expect(before[i][j], isNot(want));
+          if (frame > 0) {
+            expect(
+              store.flipped(ids[i], slots[j]),
+              before[i][j] != want,
+              reason: 'the flip of caster $i, light $j, frame $frame',
+            );
           }
           row.add(want);
         }

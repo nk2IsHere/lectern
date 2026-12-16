@@ -9,17 +9,19 @@ components:
     sphere: f64[4]
     groups: u32[2]
   # The local lights of Lights that the caster's sphere reaches, a bit per
-  # slot, the bits that the run of the reach in frame at changed and that
-  # frame.
+  # slot, and the bits that the last run of the reach over the caster
+  # changed.
   Reach:
     lights: u32[4]
     flips: u32[4]
-    at: u32
   # The local lights of the frame by slot: position x, y, z and radius, and
   # the light groups that each lights, the low and the high 32 bits. Slots
-  # from count on are empty.
+  # from count on are empty. dirty holds the slots whose light changed in
+  # the frame, since the frame of the reach's run before.
   Lights:
     single: true
     count: u32
+    since: u32
+    dirty: u32[4]
     spheres: f64[512]
     groups: u32[256]

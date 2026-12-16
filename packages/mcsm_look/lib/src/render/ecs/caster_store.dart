@@ -64,7 +64,7 @@ final class CasterStore {
     t = BuildTables(_w);
     _reach = ReachLights(t);
     _schedule = Schedule(_w, [_reach]);
-    _frame = 0;
+    _frame = _ran = 0;
     _writing = false;
     stores++;
     _slotOf.clear();
@@ -98,7 +98,7 @@ final class CasterStore {
     if (_writing) _w.publish();
     _w.begin(++_frame);
     _writing = true;
-    _lightsAt = t.lights.version;
+    _dirty.fillRange(0, _dirty.length, 0);
   }
 
   /// Whether the last spawn found no room. The caller then writes every
@@ -158,7 +158,11 @@ final class CasterStore {
   final _slotNames = List<String?>.filled(reachSlots, null);
   // alloc: once per store owner
   final _slotFrames = Int32List(reachSlots);
-  int _count = 0, _lightsAt = -1;
+  int _count = 0, _ran = 0;
+
+  /// The slots whose light changed in this frame, a bit per slot.
+  // alloc: once per store owner
+  final _dirty = Uint32List(reachSlots >> 5);
 
   /// The slot of the light [name] in this frame, -1 for a light past the
   /// slots or not given ([setLight]).
@@ -183,16 +187,30 @@ final class CasterStore {
     if (s < 0) return -1;
     _slotFrames[s] = _frame;
     final l = t.lights;
+    final lo = groups & 0xFFFFFFFF, hi = (groups >> 32) & 0xFFFFFFFF;
+    if (s >= _count ||
+        !_sameDouble(l.spheres(4 * s), x) ||
+        !_sameDouble(l.spheres(4 * s + 1), y) ||
+        !_sameDouble(l.spheres(4 * s + 2), z) ||
+        !_sameDouble(l.spheres(4 * s + 3), radius) ||
+        l.groups(2 * s) != lo ||
+        l.groups(2 * s + 1) != hi) {
+      _dirty[s >> 5] |= 1 << (s & 31);
+    }
     l
       ..setSpheres(4 * s, x)
       ..setSpheres(4 * s + 1, y)
       ..setSpheres(4 * s + 2, z)
       ..setSpheres(4 * s + 3, radius)
-      ..setGroups(2 * s, groups & 0xFFFFFFFF)
-      ..setGroups(2 * s + 1, (groups >> 32) & 0xFFFFFFFF);
+      ..setGroups(2 * s, lo)
+      ..setGroups(2 * s + 1, hi);
     if (s >= _count) l.count = _count = s + 1;
     return s;
   }
+
+  /// The same double, bit for bit.
+  static bool _sameDouble(double a, double b) =>
+      a == b && a.isNegative == b.isNegative || a.isNaN && b.isNaN;
 
   /// A slot that no light took in the frame before, given to [name].
   int _freeSlot(String name) {
@@ -206,11 +224,18 @@ final class CasterStore {
     return -1;
   }
 
-  /// Runs the reach over the casters that changed, or over every caster when
-  /// a light changed in this frame.
+  /// Runs the reach over the casters that changed, and over every caster for
+  /// the lights that changed in this frame.
   void run() {
-    if (t.lights.version != _lightsAt) _reach.lastRun = 0;
+    final l = t.lights..since = _ran;
+    var dirty = 0;
+    for (var w = 0; w < _dirty.length; w++) {
+      l.setDirty(w, _dirty[w]);
+      dirty |= _dirty[w];
+    }
+    if (dirty != 0) _reach.lastRun = 0;
     _schedule.run();
+    _ran = _frame;
   }
 
   /// Whether caster [id] reaches the light of [slot].
@@ -218,9 +243,11 @@ final class CasterStore {
       (t.reach.lights(id, slot >> 5) >> (slot & 31)) & 1 != 0;
 
   /// Whether the reach of caster [id] to the light of [slot] changed in this
-  /// frame.
+  /// frame. The flips hold for a caster that changed in this frame and for a
+  /// light that did.
   bool flipped(int id, int slot) =>
-      t.reach.at(id) == _frame &&
+      (t.caster.version(id) == _frame ||
+          (_dirty[slot >> 5] >> (slot & 31)) & 1 != 0) &&
       (t.reach.flips(id, slot >> 5) >> (slot & 31)) & 1 != 0;
 
   /// Caster [id]'s sphere coordinate [k] and its light groups.

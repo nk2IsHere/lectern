@@ -30,10 +30,10 @@ bool reachesSlot(
   return dx * dx + dy * dy + dz * dz <= rr * rr;
 }
 
-/// Tests the sphere of each caster that changed since the last run against
-/// every local light of the store's `Lights` and writes the bits of the
-/// lights that it reaches into its `Reach`, with the bits that changed and
-/// the frame.
+/// Writes into each caster's `Reach` the local lights of the store's
+/// `Lights` that its sphere reaches. A caster that changed since the run
+/// before is tested against every light, any other caster against the
+/// lights that changed alone. The bits that changed go into its flips.
 final class ReachLights extends ChunkSystem {
   // alloc-cold: a system is made once per store and isolate
   ReachLights(this.t)
@@ -50,26 +50,34 @@ final class ReachLights extends ChunkSystem {
     final c = t.caster..view(chunk);
     final out = t.reach..view(chunk);
     final lights = t.lights;
-    final n = lights.count;
-    final frame = c.store.frame;
+    final n = lights.count, before = lights.since;
+    var dirty = 0;
+    for (var w = 0; w < reachSlots >> 5; w++) {
+      dirty |= lights.dirty(w);
+    }
     for (var row = from; row < to; row++) {
-      if (c.versionAt(row) <= since) continue;
+      final changed = c.versionAt(row) > before;
+      if (!changed && dirty == 0) continue;
       final x = c.sphereAt(row, 0), y = c.sphereAt(row, 1);
       final z = c.sphereAt(row, 2), r = c.sphereAt(row, 3);
       final lo = c.groupsAt(row, 0), hi = c.groupsAt(row, 1);
       for (var w = 0; w < reachSlots >> 5; w++) {
-        var bits = 0;
+        final moved = changed ? 0xFFFFFFFF : lights.dirty(w);
+        if (moved == 0) continue;
+        final old = out.lightsAt(row, w);
+        var bits = changed ? 0 : old;
         final end = n < (w + 1) << 5 ? n : (w + 1) << 5;
         for (var s = w << 5; s < end; s++) {
-          if (reachesSlot(lights, s, x, y, z, r, lo, hi)) {
-            bits |= 1 << (s & 31);
-          }
+          final bit = 1 << (s & 31);
+          if (moved & bit == 0) continue;
+          bits = reachesSlot(lights, s, x, y, z, r, lo, hi)
+              ? bits | bit
+              : bits & ~bit;
         }
         out
-          ..setFlipsAt(row, w, bits ^ out.lightsAt(row, w))
+          ..setFlipsAt(row, w, bits ^ old)
           ..setLightsAt(row, w, bits);
       }
-      out.setAtAt(row, frame);
     }
   }
 }
