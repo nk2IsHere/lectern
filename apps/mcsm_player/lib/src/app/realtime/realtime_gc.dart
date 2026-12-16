@@ -9,7 +9,7 @@ extension _RealtimeGc on _PlayerAppState {
         ? prismarineGcIdle
         : null,
     // A frame's end is no idle point while its step awaits the sim's frame.
-    // The step then applies that frame and asks for the next plan, and a
+    // The step then applies that frame and asks for the next plan. A
     // collection there delays both.
     busy: () => _busy || (widget.session.renderer?.awaitingRecord ?? false),
     othersBusy: _othersBusy,
@@ -55,10 +55,11 @@ extension _RealtimeGc on _PlayerAppState {
     return s.simBusy || (s.renderer?.building ?? false);
   }
 
-  /// An idle point that waited runs once the sim and the build isolate are
-  /// both done with their frame.
+  /// The moment that the sim or the build isolate answers is an idle point
+  /// when the other one is done too and no step runs. A step awaits the
+  /// sim's frame. A collection there would delay it.
   void _othersDone() {
-    if (!_othersBusy()) _gc.othersIdle();
+    if (!_busy && !_othersBusy()) _gc.idlePoint();
   }
 
   /// Sets the idle points of [s]: each record of a plan, and the moment that
