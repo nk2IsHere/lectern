@@ -62,6 +62,7 @@ import '../menu/game_catalog.dart' show CatalogEntry;
 import '../menu/game_menu.dart' show PlayerOptions;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
+import '../platform/frame_delivery.dart';
 import '../platform/frame_rate_limit.dart';
 import '../platform/input_map.dart';
 import '../platform/mouse_sensitivity.dart';
@@ -721,8 +722,9 @@ class _PlayerAppState extends State<PlayerApp>
     final s = widget.session;
     // The picture that this display frame paints, taken before the screens
     // over it build (their tickers run after this one), so they show its
-    // frame's UI model in the same frame. A finished picture shows on the
-    // first display frame after it, whichever tick that is.
+    // frame's UI model in the same frame. The player's frame delivery picks
+    // it among the finished pictures.
+    s.renderer?.runner.pictures = FrameDeliverySetting.pictures;
     if (s.presenting && (s.renderer?.latch() ?? false) && mounted) {
       setState(() {});
     }

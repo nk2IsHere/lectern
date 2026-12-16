@@ -466,9 +466,10 @@ class RenderHost {
   double get lastRecordMs => runner.lastRecordMs;
   double get lastGpuOwnMs => runner.lastGpuOwnMs;
 
-  /// Takes the newest finished picture before the screens over it build,
-  /// so they show its frame's UI model in the frame that paints it, and
-  /// returns whether it is new. [paint] then draws the picture taken last.
+  /// Takes a finished picture by the runner's picture choice before the
+  /// screens over it build, so they show its frame's UI model in the frame
+  /// that paints it, and returns whether it is new. [paint] then draws the
+  /// picture taken last.
   bool latch() {
     _latching = true;
     return _takeNewest();
@@ -479,7 +480,7 @@ class RenderHost {
   bool _latching = false, _taken = false;
 
   bool _takeNewest() {
-    // A real-time frame shows each finished picture in turn.
+    // A real-time frame takes the picture of the runner's picture choice.
     final t = _latching ? runner.takePicture() : runner.presented;
     final fresh = t != null && !identical(t, _shown);
     if (fresh) {

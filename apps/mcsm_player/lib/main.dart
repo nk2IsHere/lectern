@@ -18,6 +18,7 @@ import 'src/app/capture_mode.dart';
 import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/launch/launcher_settings.dart';
+import 'src/app/platform/frame_delivery.dart';
 import 'src/app/platform/frame_rate_limit.dart';
 import 'src/app/platform/ui_msaa.dart';
 import 'src/app/platform/window_mode.dart';
@@ -57,6 +58,7 @@ Future<void> main(List<String> argv) async {
   registerBuildMods(screens: true);
   UiSettingsExtensions.register(UiMsaaSetting(log: log));
   UiSettingsExtensions.register(FrameRateLimitSetting());
+  UiSettingsExtensions.register(FrameDeliverySetting());
   // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
   if (_opt(argv, 'plan-replay') case final dir?) {
