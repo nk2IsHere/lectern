@@ -1,5 +1,6 @@
 // Walk boxes and pathing (see formats/telltale/engine-api/walking.md).
 
+import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
