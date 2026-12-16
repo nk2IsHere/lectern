@@ -294,8 +294,11 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   (with no translucent draw, whatever its view depth), a skinned agent's whatever its pose, with its bounds, lighting,
   joints and caster box this frame's. It marks the role bytes that hold last frame's (`FrameSlots.markSteady`): the
   depth roles' values, joint blocks not written this frame, a still agent's object block and a kept set's
-  MaterialParams that its lighting and the shadow pass's compare-and-set writes left alone (`_SteadyParams`). The plan
-  writer sends those by id without hashing them. The sets of an agent without a placement of their own bind one
+  MaterialParams that its lighting and the shadow pass's compare-and-set writes left alone (`_SteadyParams`). A kept
+  receiving set whose constants and lighting hold puts back only its four shadow members before the shadow pass. The
+  frame's end then compares only their eight words (`_putShadowBase`). The plan writer sends the steady bytes by id
+  without hashing them. It finds the ids of a role's block and bytes through one slot of the role (prismarine's
+  `_RoleSlot`). The sets of an agent without a placement of their own bind one
   S1Object role of the agent in the view, written once a frame (`_AgentObject`), and its outline hulls bind it too.
   An agent palette's JointInfo blocks hold the palette's joints only, and skin once packs those into its joint table
   from the frame's joint map (`_jointRoles`). A draw that binds the block itself gets a kept copy at the skinned
@@ -1900,94 +1903,115 @@ joint table. The runs of 975d16128 show it as well.
 ### S1's build
 
 Perf samples of the release player with split symbols at 999 Hz over 20 s of each window on the workstation's RTX 4060
-Ti under Linux at 3840 × 2160 rank the build isolate's work on main 335c17f8c (`worst/scripts/s1b-prof.sh`,
-`s1b-tree.sh` for the call tree, runs `s1bp-m-*`). The table gives the build's CPU time at the median/90th/99th
-percentile in ms over every frame and over the frames of one plan, and the largest parts as shares of the build
-isolate's samples.
+Ti under Linux at 3840 × 2160 rank the build isolate's work on main 24b1fadc2 (`worst/scripts/sb2-prof.sh`,
+`s1b-tree.sh` for the call tree, runs `sb2p-m-*`). The table gives the build's CPU time at the median/90th/99th
+percentile in ms over every frame and over the frames of one plan. The parts are the largest shares of the build
+isolate's samples. The escape's window holds the first plan of the switch to the courtyard at 756.75 s, a build of
+about 640 ms.
 
 | Window | Build | One plan | Parts |
 |---|---|---|---|
-| Ep102's Witherstorm escape (752–772 s) | 7.44/9.81/19.41 | 7.42/9.32/13.35 | the agents' draws 43 % (the kept draws 22: JointInfo 9, the MaterialParams 5, the caster boxes 3; the posed boxes of agents out of the view 7), the plan writer 13 % (the role blocks 10, the native copies of rewritten blocks 4.5), the shadow passes 9.5 %, the frame source's walk 5 %, the particles' draws 4 % and step 4 %, the native frees 4 %, skin once's dispatch 3.5 %, the steady marks 3 % |
-| Ep102's courtyard (3–21 s) | 5.16/10.65/12.35 | 4.96/6.20/8.02 | the agents' draws 39 % (the kept draws 19, the posed boxes 7), the plan writer 9.5 %, the shadow passes 8.6 %, the frame source's walk 8 % (of every agent 5.5), the particles' draws 6.3 % and step 5.9 %, the looks' refresh 3 %, skin once 2.7 % |
-| Ep101's Town Fair (686–706 s) | 6.78/10.51/15.94 | 6.36/8.16/9.48 | the agents' draws 42.5 % (the kept draws 24: JointInfo 10, the MaterialParams 4.6, the caster boxes 4.3; the posed boxes 5.5; the LightEnv points 1.7), the shadow passes 14 %, the plan writer 12 %, skin once 5 %, the particles' draws 4.6 % and step 4.4 %, the steady marks 3 % |
-
-A headless replay of the escape (`route_plan --replica --codec --native`, 757 to 772 s) gives each plan about 1,250
-frame roles, 750 to 820 of them MaterialParams and 200 to 300 S1Object blocks, 150 to 250 native copies of 1.9 MB,
-60 agents posed with 2,500 joints and 646 asks for joint rows. Skin once's 526 places took 478 JointInfo blocks of about
-50 agents, and its joint table held a range of each place's joints, 1.8 MB.
+| Ep102's Witherstorm escape (752–772 s) | 4.73/9.55/12.75 | 4.62/6.81/9.28 | the agents' draws 45 % (the kept draws 18.6: their MaterialParams written whole again 7.2, JointInfo 4.3, the caster boxes 2.5; the posed boxes of agents out of the view 7.3; the lighting solve 2.9), the plan writer 12 % (the roles 9.4: the native copies of rewritten blocks 3.4, the lookups of the roles' ids 3.7), the shadow passes 11 %, the particles 8.7 % (their fill 2.6, the emitters' worlds by name 1.8), the frame source's walk 5 %, the steady marks 3.4 % |
+| Ep102's courtyard (3–21 s) | 5.61/7.34/12.64 | 5.48/6.78/8.66 | the agents' draws 35 % (the kept draws 13.9, the posed boxes 5.5), the particles 14 % (their fill 4.2, the emitters' worlds 3.2), the shadow passes 10.4 %, the frame source's walk 9.2 %, the plan writer 9 %, the looks' versions 3.7 % (the agents' entries by name 1.4) |
+| Ep101's Town Fair (686–706 s) | 3.84/7.33/10.87 | 3.74/5.60/7.35 | the agents' draws 39 % (the kept draws 18.5: their MaterialParams written whole again 6.1, JointInfo 4.6, the caster boxes 3.7; the posed boxes 5.5; the lighting solve 2.5), the shadow passes 17.7 % (the passes' draws 5.0, the caster draws 3.4), the plan writer 12 % (the roles 7.8, the pass rows 2.5), the particles 5.9 % (their fill 3.0), the steady marks 2.9 % |
 
 The cuts, each against the work that it removes:
 
-- The native plan blocks free a block by its address in a table of open addressing. Each free walked every live
-  block.
-- The palettes of an agent's meshes with the same joints and inverse binds share one JointInfo state, written once a
-  frame, and skin once's places of one JointInfo block share one range of its joint table: the escape's table went
-  from 1.8 MB to 160 KB a frame, with 50 ranges for 526 places.
-- The frame source poses a joint from its parent's matrix in a table by joint index and writes a palette's rows into
-  the kept rows' spare list in place. A joint went through the chain prefixes, a copy of a matrix each, and its rows
-  were copied twice.
-- An agent's sets without a placement of their own bind one S1Object role of the agent in place of one role each.
-- A posed agent that no light casts makes no caster box. The shadow pass finds the occlusion target once and sets a
-  receiving set's texture and sampler only when they differ.
-- The posed caster box, an agent's kept lighting and its LightEnv point are written into kept storage.
-- The glow over draws bind the camera's axis by a role and the texts their vertices, which keep both draws while the
-  camera turns or a text's model moves.
+- A kept set that receives a shadow, whose constants and lighting hold last frame's bits, puts back only its four
+  shadow members before the shadow pass. The frame's end compares only their eight words. The set's MaterialParams
+  were written whole in every frame, its 88 words kept and compared, about 800 sets a frame in the escape. The shadow
+  pass marks a receiving set's block changed once for its four members.
+- The plan writer finds the ids of a role's block and bytes through one slot of the role (prismarine `ce3925e`). Each
+  role looked up its block's role, its block's id and its bytes' id, about 1,100 roles a frame in the escape. The
+  messages are the same.
+- The particle emitters take each emitter's answer of alive from the step of the frame that the host applied and keep
+  its Runtime: Visible while its property version holds. Each frame asked every emitter of the episode twice whether
+  its agent lived and read the key of every emitter that drew.
+- The frame source keeps the property set of each agent that a scene's look reads while the slice resolves names the
+  same. Each look's version found the agent's entry in the scene and its set by name again in every frame.
+- The JointInfo states of the agent asked for last are found again without a lookup by its name. The cast test walks
+  a light's groups without a tear-off.
+
+Two profiles of the escape from 760 s, past the switch (`sb2p760-*`), first of the branch without the emitters'
+visibility, the shadow marks and the joint states and then of main, give the build isolate 6.1 ms of samples a plan on
+the branch against 7.6 on main. The MaterialParams written whole went from 0.53 to 0.33 ms a plan, the steady marks from
+0.29 to 0.16, the plan writer from 0.98 to 0.81, the looks' versions from 0.17 to 0.08 and the shadow passes from 0.95
+to 0.76. The frame source's walk, which no cut touched, went from 0.49 to 0.36 ms with the state of the machine between
+the runs.
 
 Skin once copies a rig's binary chunk before it frees the file's native bytes, since `readGlb` gives the chunk as a
-view of them. Main read the primitives' vertices from the freed bytes: in one of five headless replays of the escape a
-reused block gave a joint index of about 65,000 and a 4.2 MB joint table.
+view of them.
 
-The release players of main and the branch back to back on the RTX (`worst/scripts/s1b-rounds.sh`, `s1b-table.py`,
-`--pace=display`, runs `s1b-p2-*` and `s1b-p3-*`), ms at the median/90th/99th percentile, the build over every frame
-and over the frames of one plan. Other agents' jobs held the machine at loads of 5 to 22 through the rounds, and a
-run at the higher load of its pair took up to twice the build of the other. The third rounds ran the branch first.
+A row of a profile sums the builds of every plan that arrived in its UI frame. In the escape on main (760–800 s) 119 of
+1,132 UI frames held two plans, whose builds summed to 10.2 ms at the median against 4.7 ms for one plan. These are not
+plans built twice: each plan is built once from its own frame of the sim, as one step asks it. None was dropped. The
+frame after a frame of two plans shows the second plan's picture. The plan trace (`MCSM_FRAME_LOG`,
+`worst/scripts/sb2-pairs.py`) splits the 127 pairs of plans that arrived in one UI frame over 752–800 s. In 86 of them
+the second ask reached the build isolate before it sent the first plan. It then built the two back to back. In 39 the UI
+frame was long and in 2 the UI read the first plan late. Over 760–800 s the build isolate made 112 plans a second in
+5.5/8.0 ms each with its encode (median/90th percentile). It was busy for two thirds of the time. It started 28 % of its
+builds within 0.6 ms of the last send. The 90th and 99th percentiles of every frame hold the sums. The frames of one
+plan give the build's own time.
+
+The release players of main and the branch back to back on the RTX (`worst/scripts/sb2-rounds.sh`, `sb2-table.py`,
+`--pace=display`, runs `sb2-r-*`, `sb2-r3-*`), ms at the median/90th/99th percentile: the build over every frame of
+the window, over the frames of one plan (in the escape from 760 s, past the switch), the record and the frame gap.
+Other agents' runs took the lock between the runs of a pair at times. The third pair of the escape ran the branch
+first.
 
 | Window, round, loads main/branch | Build, main | Build, branch | One plan, main | One plan, branch | Record, main | Record, branch | Gap, main | Gap, branch |
 |---|---|---|---|---|---|---|---|---|
-| Escape (752–800 s), 1, 13–15/10–11 | 12.46/17.39/32.77 | 5.70/10.08/16.31 | 12.38/14.94/19.81 | 5.08/8.27/10.90 | 5.36/10.25/20.53 | 2.42/5.36/13.39 | 14.35/22.32/40.89 | 8.34/11.65/22.23 |
-| Escape, 2, 8–10/5–6 | 10.33/17.67/24.53 | 6.93/10.09/19.13 | 9.98/13.10/18.07 | 6.88/9.16/12.71 | 4.19/7.94/16.99 | 2.99/5.72/14.92 | 10.10/17.61/32.84 | 8.34/13.18/25.71 |
-| Escape, 3, 7–8/6–7 | 8.57/12.21/20.83 | 6.82/10.27/19.24 | 8.49/11.29/17.27 | 6.69/9.03/13.68 | 3.43/6.65/16.23 | 3.15/5.78/15.59 | 8.46/14.44/29.83 | 8.35/13.76/26.76 |
-| Courtyard (3–21 s), 1, 6/14 | 4.43/5.57/11.32 | 5.61/10.32/12.47 | 4.42/5.41/6.51 | 5.40/6.48/8.33 | 1.29/1.80/3.91 | 2.06/3.86/6.72 | 8.33/8.76/10.52 | 8.34/10.41/15.79 |
-| Courtyard, 2, 22/5–6 | 7.17/11.60/16.31 | 4.38/5.51/11.14 | 7.08/8.06/10.75 | 4.35/5.29/6.47 | 2.20/4.59/10.68 | 1.44/2.16/4.48 | 9.83/16.24/25.01 | 8.33/8.87/11.31 |
-| Courtyard, 3, 3/6 | 3.54/4.10/5.98 | 3.53/4.73/7.65 | 3.54/4.07/5.40 | 3.52/4.68/5.63 | 1.11/1.51/2.91 | 1.21/1.72/3.59 | 8.33/8.34/9.60 | 8.33/8.35/10.32 |
+| Escape (752–800 s), 1, 4.7–5.4/5.8–5.5 | 6.21/11.16/15.63 | 6.56/11.28/20.79 | 5.86/8.05/11.51 | 6.10/9.95/12.51 | 2.75/5.58/12.02 | 3.37/6.53/14.69 | 8.34/10.97/20.10 | 8.55/16.38/39.52 |
+| Escape, 2, 1.9–2.2/1.1–1.4 | 4.77/9.35/13.08 | 4.64/9.62/13.43 | 4.78/7.04/10.29 | 4.64/6.87/9.43 | 1.93/5.13/10.94 | 1.99/5.05/11.40 | 8.33/10.10/17.80 | 8.34/10.21/17.29 |
+| Escape, 3, 1.1–1.5/2.2–1.8 | 4.59/9.52/12.51 | 4.48/9.23/12.86 | 4.59/6.68/9.45 | 4.48/6.53/9.50 | 1.98/5.11/11.31 | 1.92/4.84/10.81 | 8.33/10.21/18.58 | 8.33/9.95/20.73 |
+| Courtyard (3–21 s), 1, 3.1/2.5–3.3 | 2.57/3.26/4.86 | 2.22/2.63/4.04 | 2.57/3.25/4.71 | 2.22/2.61/3.88 | 0.94/1.34/2.60 | 0.89/1.25/2.71 | 8.33/8.34/8.79 | 8.33/8.34/8.49 |
+| Courtyard, 2, 3.7/6.6–6.1 | 2.25/2.84/4.30 | 2.06/2.61/4.28 | 2.24/2.82/4.12 | 2.06/2.60/4.19 | 0.91/1.25/2.37 | 0.89/1.25/2.25 | 8.33/8.34/8.67 | 8.33/8.34/8.38 |
 
-In the third round of the escape, at like loads, the build went from 8.57 to 6.82 ms at the median and from 12.21 to
-10.27 at the 90th percentile, the frames of one plan from 8.49/11.29/17.27 to 6.69/9.03/13.68. The courtyard's build
-holds within the rounds' noise: main's run of the first round and the branch's of the second, at like loads, are within
-0.15 ms of each other, and the third round's medians are the same. A headless
-build of the courtyard (`route_plan --build-from=4 --at=16 --replica --codec --native`, two pairs at loads of 10)
-took 6.11 and 6.65 ms a frame on main against 5.85 and 6.46 on the branch and encoded its plans in 0.62 and 0.68
-against 0.52 and 0.58 ms.
+The branch's run of the escape's first round held a burst of slow frames from 760 to 770 s on every stage, the sim's
+tick at the 90th percentile 11.0 against 6.7 ms, which no change of the branch touches. In the second round, at like
+loads with the sim's tick the same (4.6 ms at the mean), the escape's build of one plan went from 5.25 to 5.08 ms at the
+mean. The courtyard's went from 2.69 to 2.31 and from 2.34 to 2.19 ms.In the third pair the escape's went from 5.02 to
+4.87 ms. The cuts take 0.15 ms off the escape's build of one plan, 3 %, and 0.15 to 0.4 ms off the courtyard's, 6 to 14
+%, within the spread of the rounds at the 90th and 99th percentiles. They are far from the 7 ms at the worst 1 % that
+the escape needs for 120 pictures a second, which the parts below hold.
 
-`alloc_check` gives the build 393.6 KB a frame in the escape against 406.1 on main and 129.9 against 130.1 in Beacon
-Town, the UI 43.0 against 49.1 KB in the escape. Its courtyard and Fred Town windows fail on both trees in the agents'
-data copy, as before.
+`alloc_check` gives the build 384.4 KB a frame in the escape against 393.8 on main and 130.1 against 129.9 in Beacon
+Town, with the sim and the UI as on main. Its courtyard and Fred Town windows fail on both trees as before: the
+courtyard's window starts in Ep102's recap scene and Fred Town's snapshot lacks a store bundle.
 
-The plans by digest at 30 times of each window over a replica are main's in Beacon Town on the branch, and in the
-escape, the courtyard and the Town Fair on the branch before the shared joint ranges. On the branch the S1 plans
-differ in skin once's joint and mesh tables alone: with that dispatch left out of the digest they are main's at every
-time of the three windows. The captures of D1, Beacon Town, the courtyard, the escape and the Town Fair with their
-events and audio are main's byte for byte on the RTX under Vulkan. The tests of mcsm_look, mcsm_game and mcsm_runtime
-pass.
+The plans by digest at 30 times of each window over a replica, through the codec and the native blocks, are main's in
+the escape, the courtyard, the Town Fair and Beacon Town (`worst/scripts/sb2-dig2.sh`). The captures of D1, Beacon
+Town, the courtyard, the escape and the Town Fair with their events and audio are main's byte for byte on the RTX under
+Vulkan (`sb2-caps.sh`, `sb2-capcmp.sh`). The tests of mcsm_look, mcsm_game, mcsm_runtime and prismarine_frame pass.
 
-Left of S1's build, by the escape's profile on the branch:
+Left of S1's build, by the escape's and the courtyard's profiles:
 
-- The plan writer still takes each of about 1,100 frame roles a frame, most of them a kept set's MaterialParams that
-  holds last frame's bytes (7 % of the build). A codec that sends only the roles whose bytes changed, with a role
-  table kept on the reader, would remove most of it.
-- The frame source walks every agent in each frame of the escape and of the courtyard: the world's location version
-  moves in every frame, and the walk of the changed agents gives up (2,512 of 2,515 walks of a headless replay). The
-  names that step 5 of the ECS frame store gives for a changed attachment would narrow the walk to those agents.
-- An agent whose look keys move in every frame reads its look again and makes its sets and constants again: the
-  escape's clouds in every frame, the courtyard's waters, the fair's lava and its hint dots (4 %). Its draws stay
-  the same objects. A look kept by its texture epoch would keep them.
-- The posed boxes of animated agents out of the view (5 %) and the shadow passes' walk of the receiving sets (12 %
-  with the caster and occlusion draws).
-- The particles' fill and step (7 %), where the emitters' worlds are found through the replica's world by name.
-- A water's or the lava's texture swap makes its draws anew in the frame that the texture changes: a texture bound by
-  role would keep them.
-- The build still allocates 394 KB a frame in the escape. A site profile needs the profile engine, and the candidates
-  are the lighting solve's results of each moved object and the lists of `_scenePasses`.
+- The posed boxes of animated agents out of the view (7.3 % of the escape's build, about 0.4 ms). The port tests the
+  posed box where the exe tests the unposed one. A cheaper test that gives the same answer needs a bound of the posed
+  box without the pose, which the joints do not give.
+- The frame source's walk of every agent (5 % of the escape, 9 % of the courtyard, 0.3 to 0.5 ms): the world's location
+  version moves in every frame there. The Town Fair walks its changed agents alone (1.4 %). The names that step 5 of the
+  ECS frame store gives for a changed attachment would narrow the walk to those agents.
+- The MaterialParams of the sets whose lighting moved are written whole and their 88 words compared (5.3 % of the
+  escape's build on the branch, about 0.3 ms): the disco lamps' Light Intensity moves the lighting of the courtyard's
+  agents in most frames. A write of the lighting members alone with a compare of their words would take off a third to a
+  half of it.
+- The emitters' worlds by name (1.8 % of the escape, 3.2 % of the courtyard, about 0.1 to 0.2 ms): the store's
+  entities hold their placement, which a reader of the emitters' entities could take.
+- The plan writer's walk of about 1,100 roles and the native copies of about 200 rewritten blocks a frame (about 0.3 ms
+  in the escape): a role table kept on both sides of the codec, with only the roles whose bytes changed sent, would
+  remove the walk. The builder then would keep its role map from frame to frame.
+- The water's and the lava's texture swaps (`fx_waterStill01 - Texture` in every other frame of the escape): the look
+  of the agent is read again and its sets, constants and draws are made anew, about 2 to 3 % of the build. The UI's
+  record then walks the passes of the new draws. A texture bound by role in prismarine and a look kept by its texture
+  epoch would keep them.
+- The JointInfo bytes of posed agents (4.3 %) and the lighting solve of moved objects (2.9 %) follow the poses and the
+  moves.
+- The build allocates 384 KB a frame in the escape. A trace of the allocations of `alloc_run` under JIT
+  (`worst/scripts/sb2-trace.sh`, counts of objects and not bytes) ranks the lighting solve of moved objects
+  (`lightObject`: its candidate lists, vectors and closures), the lights' placement in each frame (a quaternion and
+  three vectors a light), the post passes' maps and lists, the particles' fill and the LightEnv constants. Bytes by
+  site need the profile engine.
 
 ### Memory
 
@@ -2708,6 +2732,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   state of the sim store without free slots (above) is not traced to its cause. Not checked: Windows, the
   M2 Pro, the Vulkan validation layer, the corpus, Ep204's cliffs, Ep205's office, S1 scenes other than the escape
   and the courtyard and a replay with packed poses in `route_plan`, whose sim keeps poses as maps.
+- S1's build ("S1's build" above): the plan writer's role slots are on prismarine's branch `s1build2` (ce3925e), which
+  a pin of mcsm needs. The second round's cuts are measured on the workstation's RTX under Linux only. Not checked:
+  Windows, the M2 Pro, the Vulkan validation layer, the corpus and S1 windows other than the escape, the courtyard,
+  the Town Fair and D1.
 - The change-driven S1 build (above) leaves the build of each visible agent's kept draws: each set's blocks given to
   the frame by role, its steady marks and the agent's lists. An agent whose texture flipbook keys move in each frame
   reads its look again and makes its draws again (10 agents a frame in Ep105's new world): its look could stay with
