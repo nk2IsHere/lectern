@@ -1,0 +1,25 @@
+# The build's own store. Each env-shadow caster of the drawn view, a draw of
+# its default batches, has one entity.
+# dart run prismarine_ecs:gen lib/src/render/ecs/build.yaml lib/src/render/ecs/build.g.dart
+name: build
+components:
+  # The caster's sphere as posed (x, y, z, radius) and the light groups that
+  # it casts in, the low and the high 32 bits.
+  Caster:
+    sphere: f64[4]
+    groups: u32[2]
+  # The local lights of Lights that the caster's sphere reaches, a bit per
+  # slot, the bits that the run of the reach in frame at changed and that
+  # frame.
+  Reach:
+    lights: u32[4]
+    flips: u32[4]
+    at: u32
+  # The local lights of the frame by slot: position x, y, z and radius, and
+  # the light groups that each lights, the low and the high 32 bits. Slots
+  # from count on are empty.
+  Lights:
+    single: true
+    count: u32
+    spheres: f64[512]
+    groups: u32[256]

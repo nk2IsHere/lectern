@@ -11,10 +11,6 @@ import 'shadow_atlas.dart';
 /// [formats/s2/frame.md]
 const cascadeSets = [(2, 0.3), (3, 0.4), (4, 0.6)];
 
-/// `EnvLight - Shadow Type` of a local light with its own shadow map;
-/// type 3 (the sun strikes) has only its stationary layer.
-const _perLight = 2;
-
 /// The frame's moment-atlas cells: the shadowing key light with its
 /// cascades' cells (each a whole layer) and the local lights given cells.
 class ShadowCells {
@@ -86,7 +82,7 @@ ShadowCells _allocate(BuildFrame f) {
   final local = <(EnvLight, AtlasCell)>[];
   for (final rec in f.lights.records) {
     final l = rec.light;
-    if (l.type > LightType.spot || l.shadowType != _perLight) continue;
+    if (!castsLocalShadow(l)) continue;
     if (localCasters(f, l).isEmpty) continue;
     final level = atlas.levelFor(
       localShadowResolution(

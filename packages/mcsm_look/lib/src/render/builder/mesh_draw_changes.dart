@@ -259,6 +259,27 @@ void keepDrawnWorlds(BuildFrame f) {
   }
 }
 
+/// The draws of the default batches of the agents that the last gather of
+/// [f]'s drawn view visited, which hold every draw whose spheres it placed
+/// or that it made, in scratch until the next call. Returns null when that
+/// gather visited every agent or [f] keeps no gather, as every draw may then
+/// have changed.
+List<MeshDraw>? changedDefaultDraws(BuildFrame f) {
+  final draws = meshDraws(f);
+  final st = f.context.slots == null
+      ? null
+      : _gatherStates[f.source]?[f.everyAgent ? 2 : 0];
+  if (st == null || st.all || !identical(st.list, draws)) return null;
+  final out = _changedDraws..clear();
+  final visited = st.visited;
+  for (var i = 0; i < visited.length; i++) {
+    out.addAll(visited[i].draws);
+  }
+  return out;
+}
+
+final _changedDraws = KeptList<MeshDraw>();
+
 /// MCSM_CHANGE_CHECK=1 makes the draws of every agent again after each
 /// gather of the changed agents and the rows of every run after each pass
 /// that kept its runs. It reports the lists that differ.

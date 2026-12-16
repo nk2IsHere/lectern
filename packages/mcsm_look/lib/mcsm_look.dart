@@ -47,6 +47,7 @@ export 'src/render/builder/particle_draws.dart';
 export 'src/render/builder/particle_state.dart';
 export 'src/render/builder/slice_assets.dart';
 export 'src/render/constant_block.dart';
+export 'src/render/ecs/caster_store.dart' show CasterStore, buildWorkers;
 export 'src/render/exe_matrix.dart';
 export 'src/render/frame_source.dart';
 export 'src/render/lighting/light_env.dart';
