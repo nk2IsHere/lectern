@@ -120,7 +120,7 @@ final class _LocalKeep {
   final String pass, blurH, blurV;
 
   /// Per view: its draws' keep slot, camera role, blocks and viewport.
-  final slots = <String>[];
+  final slots = <KeepSlot>[];
   final roles = <FrameRole>[];
   final blocks = <Map<String, Uint8List>>[];
   final viewports = <List<double>>[];
@@ -349,7 +349,7 @@ int _lightPasses(
     if (k.slots.length == i) {
       final slot = '${k.pass} $i';
       final role = FrameRole('BufferCamera $slot');
-      k.slots.add(slot);
+      k.slots.add(KeepSlot(slot));
       k.roles.add(role);
       k.blocks.add({'BufferCamera': role.block});
       k.viewports.add(const []);

@@ -244,7 +244,7 @@ void _draws(BuildFrame u, int k, String target, String depth) {
     if (!meshDrawInCameraView(d, planes)) continue;
     // Kept per batch (its BufferObject by role once it moves; perf: a UI
     // mesh that moves, scales or fades was a new draw each frame).
-    final draw = meshDrawPlan(u, d, passType: 0, keep: 'ui');
+    final draw = meshDrawPlan(u, d, passType: 0, keep: _uiKeep);
     if (draw == null) continue;
     final (key, _) = meshBlendedKey(u, d);
     _itemsOf(_renderList(d.agent.keys), d.agent.name, stamp)
@@ -349,7 +349,7 @@ void addAfterPostMeshes(BuildFrame f, RenderPassPlan into) {
     // alloc: the planes once a frame, only while a list-6 batch is there.
     planes ??= frustumPlanes(Float32List.sublistView(f.camera, 0, 64).toList());
     if (!meshDrawInCameraView(d, planes)) continue;
-    final draw = meshDrawPlan(f, d, passType: 0, keep: 'afterPost');
+    final draw = meshDrawPlan(f, d, passType: 0, keep: _afterPostKeep);
     if (draw == null) continue;
     keys.add(meshBlendedKey(f, d).$1);
     draws.add(_restated(draw, d));
@@ -428,3 +428,7 @@ DrawPlan _restate(DrawPlan d, DrawState state) => DrawPlan(
   pixelResources: d.pixelResources,
   stencilRef: d.stencilRef,
 );
+
+/// The pass slots of the kept draws of the UI views and of the meshes drawn
+/// after the post effects.
+final _uiKeep = KeepSlot('ui'), _afterPostKeep = KeepSlot('afterPost');

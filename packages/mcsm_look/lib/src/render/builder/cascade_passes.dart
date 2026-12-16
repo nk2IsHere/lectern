@@ -335,15 +335,20 @@ List<double> _viewportOf(int count) => _viewports[count] ??= List.unmodifiable(
 
 final _viewports = <int, List<double>>{};
 
-/// The cascade draws' keep name for place [b] in a caster set, made once.
-String _keepAt(int b) {
+/// The cascade draws' pass slot for place [b] in a caster set, made once.
+KeepSlot _keepAt(int b) {
   while (_keeps.length <= b) {
-    _keeps.add(_keeps.isEmpty ? 'cascades' : 'cascades ${_keeps.length}');
+    _keeps.add(
+      KeepSlot(_keeps.isEmpty ? 'cascades' : 'cascades ${_keeps.length}'),
+    );
   }
   return _keeps[b];
 }
 
-final _keeps = <String>[];
+final _keeps = <KeepSlot>[];
+
+/// The pass slot of the cascade pass's rows.
+final _rowsKeep = KeepSlot('cascadeRows');
 
 /// [from] cut to [count] cascades over [layers]: the last one made while
 /// those hold (perf: four lists and a shadow a frame).
@@ -392,7 +397,7 @@ void _cascadeRows(
     'sBufferStartInstance': textureNotRead,
   };
   final viewport = _viewportOf(count);
-  DrawPlan? Function(MeshDraw) plan(String keep) =>
+  DrawPlan? Function(MeshDraw) plan(KeepSlot keep) =>
       (d) => meshDrawPlan(
         f,
         d,
@@ -406,7 +411,7 @@ void _cascadeRows(
   // skinned casters stay the exe's per-caster form: as rows their maps
   // differed from it (Jesse's close-up at 410 s of the playtest route, 13 %
   // of the picture), not yet traced.
-  const keep = 'cascadeRows';
+  final keep = _rowsKeep;
   final draws = cascadeRowDraws(f);
   final rows = passRows(f, keep, draws, cascadeRowsVersion, 1, plan(keep));
   final ids = rows.ids, plans = rows.plans, drawn = rows.drawn;

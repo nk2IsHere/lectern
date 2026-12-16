@@ -267,8 +267,22 @@ class _AgentKeys {
   int _objectRoleGen = 0, _cinRoleGen = 0;
   Uint8List? _objectRole, _cinRole;
 
-  /// The agent's rows by pass slot (agentRows).
-  final _rows = <String, _AgentRows?>{};
+  /// The agent's BufferObject and BufferLightCin roles, found by its name
+  /// once.
+  FrameRole? _objectFrameRole, _cinFrameRole;
+
+  /// The agent's rows by pass slot number (agentRows).
+  final _rows = <_AgentRows?>[];
+
+  _AgentRows? _rowsIn(KeepSlot s) => s.id < _rows.length ? _rows[s.id] : null;
+
+  void _keepRows(KeepSlot s, _AgentRows? rows) {
+    // alloc-cold: a pass slot's first rows of the agent
+    while (_rows.length <= s.id) {
+      _rows.add(null);
+    }
+    _rows[s.id] = rows;
+  }
 
   /// Each material's blend mode, the mode it takes its passes by and
   /// `Material - Double Sided`.

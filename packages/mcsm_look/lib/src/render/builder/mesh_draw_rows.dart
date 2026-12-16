@@ -39,7 +39,7 @@ final class _AgentRows {
 void agentRows(
   BuildFrame f,
   List<MeshDraw> draws,
-  String keep,
+  KeepSlot keep,
   DrawPlan? Function(MeshDraw) plan,
   List<int> ids,
   List<DrawPlan> out, [
@@ -47,7 +47,7 @@ void agentRows(
 ]) {
   final first = draws.first;
   final keys = first._agent;
-  final had = keys._rows[keep];
+  final had = keys._rowsIn(keep);
   if (had != null &&
       first.agent.textures == null &&
       _frameHolds(had.frame, had.placeFree, f, first) &&
@@ -71,7 +71,7 @@ void agentRows(
     rowIds.add(d.rowId);
     plans.add(p);
     drawn.add(d);
-    final k = d._batches.kept[keep]?[d.batchIndex];
+    final k = d._batches.keptIn(keep)?[d.batchIndex];
     if (k == null || !identical(k.plan, p)) {
       keepable = false;
       continue;
@@ -86,17 +86,20 @@ void agentRows(
       registers.add((k, d));
     }
   }
-  keys._rows[keep] = keepable
-      ? _AgentRows(
-          _agentFrame(f, first),
-          List.of(draws),
-          rowIds,
-          plans,
-          drawn,
-          registers,
-          placeFree,
-        )
-      : null;
+  keys._keepRows(
+    keep,
+    keepable
+        ? _AgentRows(
+            _agentFrame(f, first),
+            List.of(draws),
+            rowIds,
+            plans,
+            drawn,
+            registers,
+            placeFree,
+          )
+        : null,
+  );
   ids.addAll(rowIds);
   out.addAll(plans);
   rowDraws?.addAll(drawn);
@@ -183,7 +186,7 @@ final class PassRows {
 /// pass's kept rows.
 PassRows passRows(
   BuildFrame f,
-  String keep,
+  KeepSlot keep,
   List<MeshDraw> draws,
   int version,
   int kind,
@@ -226,7 +229,7 @@ PassRows passRows(
 void _checkRuns(
   BuildFrame f,
   PassRows p,
-  String keep,
+  KeepSlot keep,
   List<MeshDraw> draws,
   DrawPlan? Function(MeshDraw) plan,
 ) {
@@ -242,19 +245,19 @@ void _checkRuns(
   if (same || ++changeMisses > 40) return;
   final at = _firstDiff(ids, p.ids);
   stderr.writeln(
-    'change check frame ${f.memory.frame}: $keep kept ${ids.length} rows '
+    'change check frame ${f.memory.frame}: ${keep.name} kept ${ids.length} rows '
     'where every run gives ${p.ids.length}, first at $at '
     '(${at < p.ids.length ? p.drawn[at].label : '-'})',
   );
 }
 
-final _passRowsOf = Expando<Map<String, PassRows>>('kept pass rows');
+final _passRowsOf = Expando<Map<KeepSlot, PassRows>>('kept pass rows');
 
 /// Makes [p]'s rows of every run of [draws].
 void _allRuns(
   BuildFrame f,
   PassRows p,
-  String keep,
+  KeepSlot keep,
   List<MeshDraw> draws,
   DrawPlan? Function(MeshDraw) plan,
 ) {
@@ -297,7 +300,7 @@ void _allRuns(
 void _keptRuns(
   BuildFrame f,
   PassRows p,
-  String keep,
+  KeepSlot keep,
   List<MeshDraw> draws,
   int kind,
   DrawPlan? Function(MeshDraw) plan,
@@ -309,7 +312,7 @@ void _keptRuns(
   for (var r = 0; r + 1 < runs.length; r++) {
     final first = draws[runs[r]];
     final keys = first._agent;
-    final had = keys._rows[keep];
+    final had = keys._rowsIn(keep);
     final dirty =
         had == null ||
         keys._gathers[kind]._visitedAt >= since ||

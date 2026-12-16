@@ -155,8 +155,8 @@ final class ShadowFaceMemo {
 
   /// Adds the caster [d] that drew [plan] in pass slot [keep] to the face's
   /// draws. A caster without a draw keeps the face from being drawn again.
-  void hold(MeshDraw d, DrawPlan? plan, String keep) {
-    final k = plan == null ? null : d._batches.kept[keep]?[d.batchIndex];
+  void hold(MeshDraw d, DrawPlan? plan, KeepSlot keep) {
+    final k = plan == null ? null : d._batches.keptIn(keep)?[d.batchIndex];
     _heldDraws.add(d);
     _heldKept.add(k != null && identical(k.plan, plan) ? k : null);
     if (d.skinned) _heldSkinned = true;

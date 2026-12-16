@@ -148,6 +148,9 @@ final class _RigSlot {
       texture = TargetTexture('cinShadow$k');
   final FrameRole role;
   final String pass, target, blurH, blurV;
+
+  /// The pass slot of the members' kept draws.
+  late final keep = KeepSlot(pass);
   final TargetTexture texture;
   late final Map<String, Uint8List> blocks = {'BufferCamera': role.block};
 
@@ -431,7 +434,7 @@ void _rigPasses(BuildFrame f, CinRig rig, List<MeshDraw> draws, _RigSlot s) {
       blocks: s.blocks,
       state: d.doubleSided ? _twoSided : _oneSided,
       viewport: const [0, 0, 504.0, 504.0, 0, 1],
-      keep: s.pass,
+      keep: s.keep,
     );
     if (draw != null) pass.draws.add(draw);
   }

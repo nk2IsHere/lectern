@@ -162,6 +162,10 @@ class MeshDraw {
   int _standardRoleGen = 0, _libraryRoleGen = 0;
   Uint8List? _standardRole, _libraryRole;
 
+  /// The standard and library roles of the draw's agent and material, found
+  /// once.
+  FrameRole? _standardFrameRole, _libraryFrameRole;
+
   MeshBatch get batch => mesh.batches[batchIndex];
   MaterialSlot get slot => material.slots[0]!;
 
@@ -311,9 +315,24 @@ class _MeshBatches {
   final LightmapEntry? lightmap;
   final List<_Batch> batches;
 
-  /// The draws kept from frame to frame, by pass slot and batch index
-  /// (meshDrawPlan's `keep`).
-  final kept = <String, List<_Kept?>>{};
+  /// The draws kept from frame to frame, by pass slot number
+  /// ([KeepSlot.id]) and batch index (meshDrawPlan's `keep`).
+  final _kept = <List<_Kept?>?>[];
+
+  /// The kept draws of pass slot [s], or null when it has none.
+  List<_Kept?>? keptIn(KeepSlot s) => s.id < _kept.length ? _kept[s.id] : null;
+
+  /// The kept draws of pass slot [s], made on its first use.
+  List<_Kept?> keptFor(KeepSlot s) =>
+      keptIn(s) ?? _newKept(s, mesh.batches.length);
+
+  // alloc-cold: a pass slot's first draw of the mesh
+  List<_Kept?> _newKept(KeepSlot s, int batches) {
+    while (_kept.length <= s.id) {
+      _kept.add(null);
+    }
+    return _kept[s.id] = List.filled(batches, null);
+  }
 
   /// The batches' mesh draws, by batch index, kept while the agent's keys
   /// hold (meshDrawsOf).
@@ -390,6 +409,19 @@ bool _mirrored(KeyValue keys) {
 final _draws = Expando<Map<bool, List<MeshDraw>>>('s2 mesh draws');
 
 int _nextRowId = 0;
+
+/// A pass slot of the kept draws (meshDrawPlan's `keep`): the pass's name
+/// for its draws of a batch, and the number that finds them. One slot per
+/// name. Make it once and keep it.
+final class KeepSlot {
+  factory KeepSlot(String name) =>
+      _keepSlots[name] ??= KeepSlot._(name, _keepSlots.length);
+  KeepSlot._(this.name, this.id);
+  final String name;
+  final int id;
+}
+
+final _keepSlots = <String, KeepSlot>{};
 
 _AgentKeys _agentKeys(BuildFrame f, SceneAgent a) =>
     // alloc: the slot's first memo
@@ -636,10 +668,10 @@ ProgramChoice? drawProgram(
   MeshDraw d, {
   required int passType,
   int passBits = 0,
-  String? keep,
+  KeepSlot? keep,
   bool needs = false,
 }) {
-  final had = keep == null ? null : d._batches.kept[keep]?[d.batchIndex];
+  final had = keep == null ? null : d._batches.keptIn(keep)?[d.batchIndex];
   // A kept draw whose agent's frame is last frame's asks as it did
   // (meshDrawPlan's shortcut): its requests are not read again.
   if (had != null &&

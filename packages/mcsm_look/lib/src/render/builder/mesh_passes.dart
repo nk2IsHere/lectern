@@ -122,7 +122,7 @@ void addGBuffer(BuildFrame f) {
     f,
     d,
     passType: 5,
-    keep: 'gbuffer',
+    keep: _gbufferKeep,
     stencil: gBufferStencil,
     stencilRef:
         drawLightBits(f, d.group, rig: d.cinRig) &
@@ -142,7 +142,7 @@ void addGBuffer(BuildFrame f) {
   // the skinned ones (their streams the frame's skinning output) and those
   // of agents that turn culling off stay culled and ordered draws.
   final c = _classesOf(f);
-  final rows = passRows(f, 'gbuffer', c.rows, c.version, 0, plan);
+  final rows = passRows(f, _gbufferKeep, c.rows, c.version, 0, plan);
   final records = _inCamera(f, c.records);
   for (final d in sortOpaque(f, records)) {
     if (plan(d) case final draw?) pass.draws.add(draw);
@@ -186,6 +186,12 @@ final class _DrawClasses {
 }
 
 final _classes = Expando<_DrawClasses>('s2 draw classes');
+
+/// The pass slots of the kept draws of the G-buffer, the main pass, the
+/// main pass's depth pre-draws and the alpha meshes' linear depth.
+final _gbufferKeep = KeepSlot('gbuffer'), _mainKeep = KeepSlot('main');
+final _mainDepthKeep = KeepSlot('mainDepth');
+final _alphaDepthKeep = KeepSlot('alphaMeshDepth');
 
 /// The classes of [f]'s mesh draws ([_DrawClasses]), made again when they
 /// changed.
@@ -266,7 +272,7 @@ void addAlphaMeshDepth(BuildFrame f) {
       _alphaDepth[f] = f.context.target(_alphaDepthTarget, spec);
       pass = f.context.renderPass('alphaMeshDepth', _alphaColors);
     }
-    if (meshDrawPlan(f, d, passType: 7, keep: 'alphaMeshDepth')
+    if (meshDrawPlan(f, d, passType: 7, keep: _alphaDepthKeep)
         case final draw?) {
       pass.draws.add(draw);
     }
@@ -316,7 +322,7 @@ void addMainPass(BuildFrame f) {
   }
   final particles = particleDraws(f);
   String program(MeshDraw d) =>
-      switch (drawProgram(f, d, passType: 0, keep: 'main')?.program?.key) {
+      switch (drawProgram(f, d, passType: 0, keep: _mainKeep)?.program?.key) {
         final k? => programPixelName(k),
         null => '',
       };
@@ -324,7 +330,7 @@ void addMainPass(BuildFrame f) {
     _mainRows(f, pass, program, classes);
   } else {
     for (final d in sortMain(f, _opaque(f), program)) {
-      final draw = meshDrawPlan(f, d, passType: 0, keep: 'main');
+      final draw = meshDrawPlan(f, d, passType: 0, keep: _mainKeep);
       if (draw != null) pass.draws.add(draw);
     }
   }
@@ -334,7 +340,7 @@ void addMainPass(BuildFrame f) {
       : sortBlendedWith(f, blended, particles);
   for (final d in translucent) {
     final draw = switch (d) {
-      MeshDraw() => meshDrawPlan(f, d, passType: 0, keep: 'main'),
+      MeshDraw() => meshDrawPlan(f, d, passType: 0, keep: _mainKeep),
       DepthPreDraw(:final draw) => _depthPreDraw(f, draw),
       _ => d as DrawPlan,
     };
@@ -358,7 +364,14 @@ void _mainRows(
   _DrawClasses classes,
 ) {
   _mainFrame = f;
-  final rows = passRows(f, 'main', classes.rows, classes.version, 0, _mainPlan);
+  final rows = passRows(
+    f,
+    _mainKeep,
+    classes.rows,
+    classes.version,
+    0,
+    _mainPlan,
+  );
   final records = _inCamera(f, classes.records);
   if (rows.changed || rows.set == null) {
     _mainRowOrder(f, rows.ids, rows.plans, rows.drawn, program);
@@ -375,7 +388,7 @@ void _mainRows(
 BuildFrame? _mainFrame;
 
 DrawPlan? _mainPlan(MeshDraw d) =>
-    meshDrawPlan(_mainFrame!, d, passType: 0, keep: 'main');
+    meshDrawPlan(_mainFrame!, d, passType: 0, keep: _mainKeep);
 
 /// Fills [_mOrderedIds] and [_mOrderedRows] with the rows [ids] and [rows]
 /// of the draws [drawn] in the main pass's opaque order. The order of last
@@ -426,7 +439,7 @@ DrawPlan? _depthPreDraw(BuildFrame f, MeshDraw d, {bool needs = false}) =>
       f,
       d,
       passType: 1,
-      keep: needs ? null : 'mainDepth',
+      keep: needs ? null : _mainDepthKeep,
       needs: needs,
       state: depthPreDrawState(
         doubleSided: d.doubleSided,

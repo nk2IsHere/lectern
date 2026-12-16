@@ -12,7 +12,7 @@ const textureNotRead = (BufferTextureRef(BufferRef('')), null);
 /// lightmap) and [blocks] and [textures], which override, with [stencil]
 /// and [stencilRef] its stencil test; null with a warning when the slice
 /// has no program for it.
-/// With a pass slot [keep] (the pass's name for its draws of a batch), the
+/// With a pass slot [keep] (the pass's slot for its draws of a batch), the
 /// draw binds the frame's own blocks by role (FrameRole) and is kept: a
 /// later frame's draw of the batch in the same slot from the same inputs
 /// is the same object (mesh_draw_kept.dart). [needs]: only what the runner
@@ -31,12 +31,10 @@ DrawPlan? meshDrawPlan(
   int instances = 1,
   BufferRef? indirect,
   Map<int, (BufferRef, int, String)> streams = const {},
-  String? keep,
+  KeepSlot? keep,
   bool needs = false,
 }) {
-  final kept = keep == null
-      ? null
-      : d._batches.kept[keep] ??= List.filled(d.mesh.batches.length, null);
+  final kept = keep == null ? null : d._batches.keptFor(keep);
   final had = kept?[d.batchIndex];
   // A kept draw whose agent's frame is last frame's (the same object) and
   // whose pass asks as before is this frame's draw: none of its inputs is
@@ -210,7 +208,7 @@ DrawPlan? _newMeshDrawPlan(
   int instances,
   BufferRef? indirect,
   Map<int, (BufferRef, int, String)> streams,
-  String? keep,
+  KeepSlot? keep,
   bool needs,
   Map<String, (TextureRef, SamplerState?)> engine,
   TextureRef? cin,

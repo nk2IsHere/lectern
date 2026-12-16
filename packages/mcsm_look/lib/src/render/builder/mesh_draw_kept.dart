@@ -133,7 +133,9 @@ Uint8List _cinRoleOf(BuildFrame f, MeshDraw d) {
   if (k._cinRoleGen == c.gen) return k._cinRole!;
   k._cinRoleGen = c.gen;
   return k._cinRole = c.cinRoles[d.agent.name] ??= f.context.role(
-    _cinRoles[d.agent.name] ??= FrameRole('BufferLightCin ${d.agent.name}'),
+    k._cinFrameRole ??= _cinRoles[d.agent.name] ??= FrameRole(
+      'BufferLightCin ${d.agent.name}',
+    ),
     _cinBlock(f, d),
   );
 }
@@ -148,7 +150,9 @@ Uint8List _objectRoleOf(BuildFrame f, MeshDraw d) {
   if (k._objectRoleGen == c.gen) return k._objectRole!;
   k._objectRoleGen = c.gen;
   return k._objectRole = c.objectRoles[d.agent.name] ??= f.context.role(
-    _objectRoles[d.agent.name] ??= FrameRole('BufferObject ${d.agent.name}'),
+    k._objectFrameRole ??= _objectRoles[d.agent.name] ??= FrameRole(
+      'BufferObject ${d.agent.name}',
+    ),
     drawObjectBlock(f, d),
   );
 }
