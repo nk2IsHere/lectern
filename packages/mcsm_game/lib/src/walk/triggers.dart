@@ -3,6 +3,7 @@
 // tests its Selectable box against its target's and calls its Enter/Exit
 // callbacks as new threads when the target comes in or goes out (see
 // formats/telltale/engine-api/walking.md, "Triggers").
+import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
@@ -74,7 +75,7 @@ class Trigger {
       }
       return;
     }
-    final lower = name.toLowerCase();
+    final lower = lowerName(name);
     // By index (perf: a closure, a filter and its iterators each frame).
     final agents = agent.scene.agents;
     GameAgent? t;

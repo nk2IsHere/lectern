@@ -792,7 +792,7 @@ class GameSession implements SceneHooks {
   static bool _bindsAgent(ChoreInst i, String lower, int depth) {
     if (depth >= 8) return false;
     for (final ai in i.agents) {
-      if (ai.sceneAgent.toLowerCase() == lower) return true;
+      if (lowerName(ai.sceneAgent) == lower) return true;
       for (final b in ai.bindings) {
         final n = b.nested;
         if (n != null && _bindsAgent(n, lower, depth + 1)) return true;

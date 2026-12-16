@@ -405,7 +405,13 @@ class Clip {
   }) {
     final v = sample(joint, t, additive: additive);
     if (v == null) return null;
-    if (additive) return mirrorStored(v);
+    if (additive) {
+      // The reflection of mirrorStored into an arena value.
+      final q = v.rotation, vt = v.translation, out = freshJoint();
+      out.rotation.setValues(q.x, -q.y, -q.z, q.w);
+      out.translation.setValues(-vt.x, vt.y, vt.z);
+      return out;
+    }
     final i = _index[joint]!, k = _index[to];
     if (k == null) return null;
     // localToStored, mirrorStored, then storedToLocal, with the same

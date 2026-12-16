@@ -305,7 +305,7 @@ void bindPathingApi(LuaContext ctx) {
   // movers").
   if (ctx.api.takes('AgentEnableMover', tracedIn: GameExe.minecraft2)) {
     s.runtime.world.moverDisabled = (a) =>
-        s.disabledMovers.contains(a.toLowerCase());
+        s.disabledMovers.isNotEmpty && s.disabledMovers.contains(lowerName(a));
   }
   mc2('AgentEnableMover', (L) {
     final a = ctx.toAgent(L.arg(1));

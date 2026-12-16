@@ -84,7 +84,7 @@ extension GameSessionChores on GameSession {
     if (hit != null && identical(hit.$1, e) && hit.$2 == e.playingVersion) {
       return hit.$3;
     }
-    final on = _playsOnScene(e, s.name.toLowerCase());
+    final on = _playsOnScene(e, s.nameLower);
     _choreLayers[s] = (e, e.playingVersion, on);
     return on;
   }
@@ -96,11 +96,13 @@ extension GameSessionChores on GameSession {
     // `<name>.scene` to the bottom scene's agent, e.g. Ep102's
     // magnusVillage/magnusCourtyard netherAxel chores played in
     // adv_theNetherTransition, which name `adv_magnusCourtyard.scene`.
-    return e.playing.any(
-      (i) =>
-          i.data.hasAgentNamed(scene, maxDepth: 8) ||
-          GameSession._bindsAgent(i, scene, 0),
-    );
+    for (final i in e.playing) {
+      if (i.data.hasAgentNamed(scene, maxDepth: 8) ||
+          GameSession._bindsAgent(i, scene, 0)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// R's Location Info := R's attachment with the agent's node-local
