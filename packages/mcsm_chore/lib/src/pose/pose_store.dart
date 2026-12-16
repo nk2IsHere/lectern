@@ -30,6 +30,8 @@ const _worldPool = 4, _hintsPool = 5;
 final class ChorePoses {
   // alloc-cold: once per engine
   ChorePoses() : assets = PoseAssets() {
+    _memory.assets = assets;
+    _finalizer.attach(this, _memory, detach: this);
     _make(_capacity, _records);
     _views = assets.views();
     _gen = assets.generation;
@@ -54,15 +56,21 @@ final class ChorePoses {
   /// The start of a pool that is not ready yet, null without one.
   Future<void>? starting;
 
-  int _capacity = 512;
+  /// The sizes of the first store, which a scene of many agents doubles.
+  int _capacity = 128;
   final _records = <String, int>{
-    'Binding.ops': 32768,
-    'Binding.values': 8192,
-    'PoseLocal.joints': 32768,
-    'PoseAbsolute.joints': 65536,
-    'PoseWorld.joints': 65536,
-    'PoseHints.hints': 262144,
+    'Binding.ops': 4096,
+    'Binding.values': 1024,
+    'PoseLocal.joints': 8192,
+    'PoseAbsolute.joints': 16384,
+    'PoseWorld.joints': 16384,
+    'PoseHints.hints': 32768,
   };
+
+  /// The native memory of the store, its pool and its tables, which the
+  /// finalizer frees when the store is let go without [close].
+  final _memory = _PoseMemory();
+  static final _finalizer = Finalizer<_PoseMemory>((m) => m.free());
 
   int _frame = 0, _runs = 0;
 
@@ -92,6 +100,7 @@ final class ChorePoses {
       slots: 2,
     );
     tables = PosesTables(_w);
+    _memory.writer = _w;
     stores++;
     _frame++;
     _w.begin(_frame);
@@ -345,6 +354,7 @@ final class ChorePoses {
         return;
       }
       _pool = pool;
+      _memory.pool = pool;
       final local = pool.systems.first as PoseMix;
       local.assets = _views;
       _pooled = Schedule(w, pool.systems, pool: pool);
@@ -468,6 +478,7 @@ final class ChorePoses {
 
   /// Closes the pool, the store and the asset tables.
   Future<void> close() async {
+    _finalizer.detach(this);
     final pool = _pool;
     _pool = null;
     _pooled = null;
@@ -475,6 +486,22 @@ final class ChorePoses {
     await pool?.close();
     await _w.close();
     assets.close();
+  }
+}
+
+/// The native memory of a [ChorePoses].
+final class _PoseMemory {
+  FrameWriter? writer;
+  WorkerPool? pool;
+  PoseAssets? assets;
+
+  void free() {
+    final p = pool, w = writer;
+    unawaited(() async {
+      await p?.close();
+      await w?.close();
+    }());
+    assets?.close();
   }
 }
 

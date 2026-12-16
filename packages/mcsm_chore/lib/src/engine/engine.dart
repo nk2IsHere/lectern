@@ -502,6 +502,29 @@ class ChoreEngine {
   /// The agents whose records the next run mixes, each once.
   final _pending = KeptList<_Current>();
 
+  /// The forgotten agents whose entities go at the next poses pass.
+  final _forgotten = <_Current>[];
+
+  /// The agents' joint values that a snapshot read made, in their order.
+  final _readCurrents = <_Current>[];
+
+  /// Despawns the entity of [c] in this engine's pose store.
+  void _despawn(_Current c) {
+    final e = c.entity;
+    if (e.id >= 0 && identical(e.store, _posesOrNull)) poses.despawn(e.id);
+    e
+      ..id = -1
+      ..store = null
+      ..slots = null;
+  }
+
+  void _despawnForgotten() {
+    for (var i = 0; i < _forgotten.length; i++) {
+      _despawn(_forgotten[i]);
+    }
+    _forgotten.clear();
+  }
+
   /// The parents that [_mixParents] finished, in their order.
   final _earlyNames = KeptList<String>();
 
@@ -705,8 +728,9 @@ class ChoreEngine {
     final gone = _current.remove(key);
     if (gone != null) {
       _currentGen++;
-      if (gone.entity.id >= 0) poses.despawn(gone.entity.id);
-      gone.entity.id = -1;
+      // The states of this frame may still read its views. Its entity goes
+      // at the next poses pass.
+      _forgotten.add(gone);
     }
     _forgetSlots(key);
     _moverRotation.remove(lowerName(agent));

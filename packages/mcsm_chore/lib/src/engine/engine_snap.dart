@@ -34,6 +34,18 @@ extension ChoreEngineSnap on ChoreEngine {
       ..map(_triggered, w.ref, (v) => w.ints(v.toList()));
   }
 
+  /// Puts the joint values of the agents that the last [snapRead] read into
+  /// the pose store, once the reader has read every object.
+  // alloc-cold: a snapshot
+  void snapRestored() {
+    final live = HashSet<_Current>.identity()..addAll(_current.values);
+    for (final c in _readCurrents) {
+      c.restore(poses);
+      if (!live.contains(c)) _forgotten.add(c);
+    }
+    _readCurrents.clear();
+  }
+
   void snapRead(SnapReader r) {
     r.listInto(_roots, r.ref<ChoreInst>);
     r.mapInto(_names, r.str, r.str);
@@ -67,14 +79,11 @@ extension ChoreEngineSnap on ChoreEngine {
     );
     r.listInto(clipLayers, r.ref<ClipLayer>);
     for (final c in _current.values) {
-      if (c.entity.id >= 0 && identical(c.entity.store, _posesOrNull)) {
-        poses.despawn(c.entity.id);
-      }
+      _despawn(c);
     }
+    _despawnForgotten();
+    _readCurrents.clear();
     r.mapInto(_current, r.str, r.ref<_Current>);
-    for (final c in _current.values) {
-      c.restore(poses);
-    }
     _slotsRead(r.map(r.str, r.ref<AgentState>));
     r.mapInto(_heldByAgent, r.str, () => KeptSet<String>()..addAll(r.strs()));
     r.mapInto(_triggered, r.ref<ResourceBinding>, () => r.ints().toSet());

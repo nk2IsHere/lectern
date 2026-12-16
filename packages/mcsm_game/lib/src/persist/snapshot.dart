@@ -325,6 +325,7 @@ extension GameSessionSnapshots on GameSession {
       ..env[SliceIndex] = slice
       ..env[GameSession] = this
       ..env[Runtime] = runtime
+      ..env[ChoreEngine] = runtime.engine
       ..env[DlgManager] = dlg
       ..env[FlowDocLookup] = dialogs.byName
       ..env[LuaSnapEnv] = LuaSnapEnv.reader(_luaState(lua));
@@ -353,6 +354,9 @@ extension GameSessionSnapshots on GameSession {
     r.finish();
     snapReadWeak(r);
     r.finish();
+    // The agents' joint values go into the pose store once every object is
+    // read.
+    runtime.engine.snapRestored();
     // The Style's idle chores move nothing again (not a snapshot field).
     style.markMoverless();
     runtime.log.base = r.uint();

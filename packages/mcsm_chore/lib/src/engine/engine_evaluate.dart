@@ -149,6 +149,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
   /// [evaluatePoses]: the agents' pose mixers, in [_evaluate]'s order.
   Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
     poses.beginFrame();
+    if (_forgotten.isNotEmpty) _despawnForgotten();
     final perAgent = _perAgent..clear();
     _held.clear();
     // Agents others hang from mix first, a depth at a time

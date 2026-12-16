@@ -853,7 +853,11 @@ void registerEngineSnap(SnapRegistry reg) {
     )
     ..codec<_Current>(
       'chore.PoseCurrent',
-      make: (r) => _Current(),
+      make: (r) {
+        final c = _Current();
+        (r.env[ChoreEngine] as ChoreEngine?)?._readCurrents.add(c);
+        return c;
+      },
       writeNew: (w, o) {},
       write: (w, o) {
         final store = o.entity.store, id = o.entity.id;
