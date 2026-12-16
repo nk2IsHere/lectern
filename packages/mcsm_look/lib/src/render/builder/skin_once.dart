@@ -66,7 +66,58 @@ final class _SkinOnce {
   /// Each place's joint texels in this frame's and the last dispatch's
   /// tables.
   var spans = Int32List(0), lastSpans = Int32List(0);
+
+  /// The count of changes of the tables' layout, the layout that each buffer
+  /// of [joints] was last written in and what its places hold.
+  int layout = 0;
+  final heldLayout = Int32List(3)..fillRange(0, 3, -1);
+  final held = [_HeldJoints(), _HeldJoints(), _HeldJoints()];
 }
+
+/// The joint state and its count of writes whose bytes each place of one
+/// buffer of the joint table holds. A place without a joint state holds
+/// nothing kept.
+final class _HeldJoints {
+  // alloc: once per buffer, grown with the places
+  var _states = List<_JointState?>.filled(0, null);
+  var _versions = Int32List(0);
+  int length = 0;
+
+  /// The buffer that the places are in.
+  Uint8List? table;
+
+  /// Starts over for [n] places of [table], none held.
+  void reset(int n, Uint8List table) {
+    this.table = table;
+    // alloc-cold: more places than any dispatch before
+    if (_states.length < n) {
+      _states = List<_JointState?>.filled(n * 2, null);
+      _versions = Int32List(n * 2);
+    } else {
+      _states.fillRange(0, _states.length, null);
+    }
+    length = n;
+  }
+
+  /// Whether place [i] holds the bytes of [st] as written last.
+  bool holds(int i, _JointState? st) =>
+      st != null && identical(_states[i], st) && _versions[i] == st.version;
+
+  /// Notes that place [i] holds the bytes of [st] as written last.
+  void keep(int i, _JointState? st) {
+    _states[i] = st;
+    _versions[i] = st?.version ?? 0;
+  }
+}
+
+/// At least [n] zeros, for the padding of the joint table.
+Uint8List _zeros(int n) {
+  // alloc-cold: a padding longer than any before
+  if (_zeroBytes.length < n) _zeroBytes = Uint8List(n * 2);
+  return _zeroBytes;
+}
+
+var _zeroBytes = Uint8List(0);
 
 /// A (JointInfo block, mesh)'s place in the output, its source and whether
 /// this frame's dispatch has it.
@@ -453,6 +504,18 @@ extension _SkinOnceDraws on LookPasses {
     b.lastBytes.clear();
     b.joints.next(texels * 16);
     final jointTable = b.joints.bytes;
+    // The buffer of this turn holds the places of the last dispatches in the
+    // same layout when the layout held since it was written. A place whose
+    // joint state wrote no new bytes since then holds its bytes there.
+    if (!tables) b.layout++;
+    final turn = b.joints._turn;
+    final held = b.held[turn];
+    final layoutHeld =
+        b.heldLayout[turn] == b.layout &&
+        identical(held.table, jointTable) &&
+        held.length >= n;
+    if (!layoutHeld) held.reset(n, jointTable);
+    b.heldLayout[turn] = b.layout;
     final SkinGroups groups;
     Uint32List? meshTable;
     if (tables) {
@@ -466,15 +529,20 @@ extension _SkinOnceDraws on LookPasses {
     var moved = false;
     for (var i = 0; i < n; i++) {
       final p = b.frame[i]..inFrame = false;
-      if (_jointRoles[p.joints]?.written == _slots.frame) moved = true;
+      final st = _jointRoles[p.joints];
+      if (st?.written == _slots.frame) moved = true;
       final (base, count, _) = p.source;
       final bytes = _jointsOf(p.joints);
       b.lastPlaces.add(p);
       b.lastBytes.add(bytes);
       final span = spans[i];
-      jointTable.setRange(texel * 16, texel * 16 + bytes.length, bytes);
-      if (span * 16 > bytes.length) {
-        jointTable.fillRange(texel * 16 + bytes.length, (texel + span) * 16, 0);
+      if (!layoutHeld || !held.holds(i, st)) {
+        jointTable.setRange(texel * 16, texel * 16 + bytes.length, bytes);
+        if (span * 16 > bytes.length) {
+          final from = texel * 16 + bytes.length, to = (texel + span) * 16;
+          jointTable.setRange(from, to, _zeros(to - from));
+        }
+        held.keep(i, st);
       }
       meshTable
         ?..[i * 8] = base
