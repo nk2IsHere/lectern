@@ -385,11 +385,11 @@ class RenderHost {
   /// built or failed.
   int _builtSeq = 0;
 
-  /// Whether the build isolate works on a plan that was asked for.
+  /// True while the build isolate works on a plan that was asked for.
   bool get building => _remote != null && _builtSeq < asked;
 
   /// After a plan comes back from the build isolate and is not recorded at
-  /// once: a step holds it, or it waits for room on the GPU or for the end
+  /// once. A step holds it, or it waits for room on the GPU or for the end
   /// of the frame.
   void Function()? onBuilt;
 

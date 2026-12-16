@@ -642,8 +642,9 @@ class Emitter {
       ..add(ctr);
   }
 
-  /// One axis of the volume point: a random share of [s] and the sweep's
-  /// share by the order fraction, by the axis's randomization, then [o].
+  /// One axis of the volume point. A random share of [s] and the sweep's
+  /// share of it by the order fraction are mixed by the axis's
+  /// randomization, and [o] is added.
   double _axis(int i, double s, double o) {
     final rr = keys.randomization;
     return rng.range(0, s) * rr[i] + (s * _tp) * (1 - rr[i]) + o;
@@ -736,7 +737,7 @@ class Emitter {
     return _spriteIndices = _table(wanted, [for (final a in runs) a.name]);
   }
 
-  /// The spawn's scratch: one spawn at a time uses each.
+  /// The spawn's scratch. One spawn at a time uses each.
   static final _sTemp = Vector3.zero(), _sPoint = Vector3.zero();
   static final _sSize = Vector3.zero(), _sCentre = Vector3.zero();
   static final _sBase = Vector3.zero(), _sDirection = Vector3.zero();

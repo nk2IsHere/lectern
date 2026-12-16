@@ -193,8 +193,9 @@ void _rows(
   }
 }
 
-/// The [i]th of the eight values that [_rows] packs: column [c0] of the
-/// matrix at [b0], then column [c1] of the one at [b1].
+/// The [i]th of the eight values that [_rows] packs. The first four are
+/// column [c0] of the matrix at [b0], the last four column [c1] of the one at
+/// [b1].
 @pragma('vm:prefer-inline')
 double _rowValue(List<double> x, int b0, int c0, int b1, int c1, int i) =>
     i < 4 ? x[b0 + i * 4 + c0] : x[b1 + (i - 4) * 4 + c1];

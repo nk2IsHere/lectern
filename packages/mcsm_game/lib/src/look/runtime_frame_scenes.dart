@@ -16,12 +16,12 @@ List<(String, CameraView)> uiSceneViews(
   ];
 }
 
-/// Per slice, whether each scene name is a UI scene's.
+/// Per slice, the answer of [_isUiScene] for each scene name.
 final _uiScenes = Expando<Map<String, bool>>('ui scenes');
 
 // alloc-cold: once per scene name.
-/// Whether [scene] is a UI scene of [slice]: the slice's scene list kinds
-/// it so, or a slice without kinds names it `ui_…`.
+/// Returns true for a UI scene of [slice]. The slice's scene list gives its
+/// kind, or in a slice without kinds its file starts with `ui_`.
 bool _isUiScene(SliceIndex slice, String scene) =>
     scene.toLowerCase().startsWith('ui_') ||
     slice.sceneList.any(

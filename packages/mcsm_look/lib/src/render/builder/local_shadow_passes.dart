@@ -331,8 +331,8 @@ double _blurRadius(EnvLight l, int side) {
   return radius > 4.5 ? 4.5 : radius;
 }
 
-/// The values of a light that its shadow views and matrices read: its type,
-/// position, axes, outer angle, radius and near clip.
+/// The count of a light's values that its shadow views and matrices read.
+/// They are its type, position, axes, outer angle, radius and near clip.
 const _geometryLength = 16;
 
 void _geometryOf(EnvLight l, Float64List out) {
@@ -348,7 +348,7 @@ void _geometryOf(EnvLight l, Float64List out) {
   out[15] = l.shadowNearClip;
 }
 
-/// Whether [l]'s values are the ones in [had], bit for bit.
+/// Returns true when [l]'s values are the ones in [had], bit for bit.
 bool _sameGeometry(Float64List had, EnvLight l) {
   if (had[0] != l.type) return false;
   for (var i = 0; i < 3; i++) {

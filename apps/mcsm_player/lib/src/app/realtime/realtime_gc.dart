@@ -48,8 +48,8 @@ extension _RealtimeGc on _PlayerAppState {
     },
   );
 
-  /// Whether the sim's tick or the build isolate's plan runs. A collection
-  /// stops both.
+  /// Returns true while the sim's tick or the build isolate's plan runs. A
+  /// collection stops both.
   bool _othersBusy() {
     final s = widget.session;
     return s.simBusy || (s.renderer?.building ?? false);
@@ -62,8 +62,8 @@ extension _RealtimeGc on _PlayerAppState {
     if (!_busy && !_othersBusy()) _gc.idlePoint();
   }
 
-  /// Sets the idle points of [s]: each record of a plan, and the moment that
-  /// the sim or the build isolate answers while the other one is done.
+  /// Sets the idle points of [s]. They are each record of a plan and each
+  /// answer of the sim or the build isolate while the other one is done.
   void _wireGc(Session s) {
     final done = _othersDone;
     s.renderer

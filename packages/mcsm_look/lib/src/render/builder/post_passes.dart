@@ -35,8 +35,9 @@ final _radialColors = [PostDraws.cleared(radialTarget)];
 final _finalColors = [PostDraws.cleared(TargetNames.backbuffer, srgb: true)];
 
 /// The glow chain's names, attachments and inputs, which hold from frame to
-/// frame: the prepare pass at half size, three blur pairs, each pass reading
-/// the one before, and the composite of the blurred levels over the scene.
+/// frame. The chain is the prepare pass at half size, three blur pairs that
+/// each read the pass before and the composite of the blurred levels over
+/// the scene.
 const _glowRows = ['glowH0', 'glowH1', 'glowH2'];
 const _glowColumns = ['glowV0', 'glowV1', 'glowV2'];
 // alloc: once
