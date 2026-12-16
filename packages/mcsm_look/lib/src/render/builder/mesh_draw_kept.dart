@@ -640,11 +640,13 @@ bool frameWideHolds(BuildFrame f) {
   if (!identical(f.cinShadow, w.cinShadow)) holds = false;
   w.cinShadow = f.cinShadow;
   final cin = f.cinShadows;
-  if (cin.length != w.cinShadows.length) holds = false;
   _cinWith = w.cinShadows;
-  _cinSame = true;
+  _cinSame = cin.length == w.cinShadows.length;
   cin.forEach(_cinOne);
   _cinWith = null;
+  // A rig member that left makes the map shorter with every entry the same.
+  // The kept map then takes the frame's, or the frames after would differ
+  // by its length alone.
   if (!_cinSame) {
     holds = false;
     _cinWith = w.cinShadows..clear();
