@@ -852,7 +852,7 @@ void registerEngineSnap(SnapRegistry reg) {
       (a) => (a[0]! as ChoreEngine).stopClipFn(a[1]! as Controller),
     )
     ..codec<_Current>(
-      'chore.Current',
+      'chore.PoseCurrent',
       make: (r) => _Current(),
       writeNew: (w, o) {},
       write: (w, o) {
