@@ -428,12 +428,13 @@ extension _SkinOnceDraws on LookPasses {
     if (name != b.glbName) {
       final file = sliceGameFile(slice, '$name.glb');
       if (file == null) return null;
-      // readGlb copies the binary chunk, so the file's native bytes are
-      // freed after it.
+      // readGlb's binary chunk is a view of the file's native bytes, which
+      // are freed below. A copy of it outlives them.
       final owned = file.readOwned();
       final ({Map<String, Object?> json, Uint8List bin}) glb;
       try {
-        glb = readGlb(owned.bytes);
+        final read = readGlb(owned.bytes);
+        glb = (json: read.json, bin: Uint8List.fromList(read.bin));
       } finally {
         owned.free();
       }
