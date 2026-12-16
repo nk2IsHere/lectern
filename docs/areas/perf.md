@@ -106,10 +106,19 @@ ms.
 | Record (`render.record`) | 3.01 / 3.97 / 8.01 | 2.35 / 2.90 / 8.00 | 3.52 / 5.25 / 9.05 | 3.53 / 5.78 / 9.20 |
 | The sim's wait (`sim.wait`) | 5.71 / 10.46 / 13.02 | 0.07 / 0.08 / 2.91 | 8.29 / 13.13 / 18.67 | 3.41 / 5.15 / 7.73 |
 
-In the second round the hold made pictures faster than the GPU finished them. The UI waited for room on the GPU
-(`render.awaitRoom`) 1.90 / 3.46 / 4.99 ms, and the GPU's own time from the completion callbacks was 4.08 / 8.32 /
-14.96 ms. The callbacks run after the UI's record and overstate the GPU's time (engine patch 0055 gives the real
-completion time).
+In the second round `render.awaitRoom`, then the time from a plan's arrival to its record, was 1.90 / 3.46 / 4.99 ms. It
+was the hold, not the GPU. With the hold apart (`render.awaitHold`) and engine patch 0055's completion times, the free
+walk waited for room on the GPU before 2 of 3,993 records and Fred Town before 3 of 1,157, at loads of about 2.5 ("The
+RTX at 120 Hz" below). The GPU's own time from the completion callbacks, 4.08 / 8.32 / 14.96 ms, held the UI's records
+that ran before the callbacks and summed the two records of a row. A frame's own GPU time is 4.2 / 4.4 / 4.5 ms there.
+
+A real-time frame paints the picture that prismarine's `FrameRunner.takePicture` gives. A plan finishes on the GPU about
+a display frame after the step that asked for it: 8 to 12 ms in Beacon Town and 7.7 to 9.8 ms in Ep102's courtyard at
+120 Hz. A frame that painted the newest picture skipped one whenever a plan finished just after a display frame started
+and the next plan finished before the next display frame started: 6 % of Beacon Town's plans and 16 % of the courtyard's
+were never painted, nearly all of them plans that finished 8 to 9 ms after their display frame. `takePicture` gives the
+older of two pictures that finished since the last display frame and keeps the newer one for the next. Each picture then
+shows once, two display frames after its step where it was one or two.
 
 ### Allocation rules
 
@@ -1298,6 +1307,72 @@ thirds of it is the engine and the driver: Impeller's replay of kept draws (`Ren
 `RenderPassVK::Draw`, the descriptor sets) and the NVIDIA driver, 0.6 ms in the fastest half and 1.5 ms in the slowest
 tenth. The Dart part is about 1 ms, spread over the passes, kept draws and dispatches.
 
+### The RTX at 120 Hz
+
+Main f93c98a3f (prismarine18) on the RTX 4060 Ti under Linux at 3840 × 2160 and 120 Hz, `--pace=display`, loads of 1.2
+to 5.2 (2026-12-16, `worst/runs/ug-*`; the scripts in `$MCSM_DATA/evidence/uigpu/scripts`). The GPU's own time of a
+frame from engine patch 0055's completion times agrees within 0.1 ms with a Vulkan layer's GPU timestamps
+(`agents/postspike/vkts`, `ugvk.py`). A profile row sums the sections of its records: a row of two records read 8.5 ms
+of GPU where each took 4.3. Per record, p50 / p90 / p99 in ms:
+
+| Window | GPU own | Frames over 7.5 ms | Record | Plans not painted |
+|---|---|---|---|---|
+| Beacon Town (`ep201-owner`, 435–490 s) | 4.18 / 4.41 / 4.54 | none | 2.29 / 2.86 / 4.38 | 6 % |
+| Fred Town (`fred204`, 1,600–1,622 s) | 2.44 / 3.34 / 3.90 | none | 2.50 / 3.56 / 5.29 | 10 % |
+| The Witherstorm escape (`origperf-wither`, 752–800 s) | 5.25 / 6.35 / 15.98 | 8 % | 1.96 / 3.63 / 7.58 | 12 % |
+| Ep102's courtyard (`ep102-court`, 3–21 s) | 4.23 / 5.30 / 5.46 | none | 0.90 / 1.22 / 2.23 | 16 % |
+
+The escape's frames over 7.5 ms are at 787–800 s, one frame in five there. Their first compute pass, S1's `skin once`
+with one or two dispatches, takes 10.5 to 11.3 ms on the GPU against 0.1 ms in the other frames. The passes after it
+keep their times. Two of its records took 167 and 631 ms at cuts, with the skin once's grown sources.
+
+The UI thread in Beacon Town (perf at 4 kHz over 25 s with the engine's unstripped library, `uiprof.py`) is busy 419 ms
+a second at 112 pictures a second: the record about 290 ms (its Dart 126, the engine and the NVIDIA driver about 165),
+Flutter's frame 31 (build 9, semantics 9, paint 5, the frame ends' callbacks 5, layout 1), the tick 19, the plan's
+decode 8, idle collections 6, timers 5 and messages 2. 3,938 of 3,993 plans arrive after the step that asked for them
+and were recorded in the message of their arrival, which `loop.untimed` held until a record outside the step and an idle
+collection counted as timed UI work. Flutter's frame, messages, timers and collections inside a frame are left in
+`loop.untimed`. In the escape on the branch (`ug-b4-wither-p`) they are 1.4 to 1.6 ms at the median: the decode of S1's
+larger plans 0.3 ms a frame, the VM's incremental marking and compaction 0.4, Flutter's frame 0.23, collections inside a
+frame 0.16 and the kernel 0.3. The tick's largest own part is the draw request's check of UI scenes, which lower-cases
+the names of every scene of the slice for each active scene (`Session._isUi`, 2.4 ms a second).
+
+Beacon Town's window has 40 to 48 frame gaps over 12.5 ms, most of them in its first 3 s, the end of the start's loads.
+The UI thread is held there by young collections of the start's promotions, records that wait for new draws' loads and
+waits on a mutex in the engine (`std::mutex::lock` in libflutter, 365 waits in 25 s, 1 ms at the median and up to
+4 ms). Between them it waits for the next display frame in `epoll_wait`. A record of one plan over 6 ms is a cut: 178
+to 393 draws new to the runner, 91 to 440 kept draws recorded again, 750 to 1,700 draws walked by the pulled prepares
+and 146 to 390 new rows (`rectail.py`). The other rows over 6 ms hold two records after a stall of the UI thread, the
+older plan's picture shown before the newer one's.
+
+Kept passes (engine patch 0052) against the same build with `PRISMARINE_KEPT_DRAWS=parts` (prismarine `uigpu`), which
+keeps draws and sends no pass as one unit, in pairs back to back at loads of 1.1 to 4: Beacon Town's record took 2.49
+against 2.33 ms at the median in one pair and 2.16 against 2.39 in the other, the escape's 1.93 against 1.92 and 1.94
+against 1.97, Fred Town's 2.64 against 2.74. Beacon Town's GPU took 0.1 to 0.15 ms more with them in both pairs (4.16
+against 4.01, 4.13 against 4.02). They do not measurably help these windows. The escape's slow `skin once` came in two
+of the three runs with kept passes and in neither of the two without them, too few runs to tie it to them.
+
+Main against the branch `fix-uigpu` with `takePicture` and the timed records, two rounds back to back with the order
+turned in the second, at loads of 1.0 to 2.4 (`worst/runs/ug-r<round>-<window>-<build>`, `ug-table.py`). Each cell gives
+main, then the branch, p50 / p90 / p99 in ms. Pictures a second are the pictures painted for the first time
+(`count.render.shown`), where `pipe_table.py` counts the plans recorded. The room column is the branch's own
+`render.awaitRoom`.
+
+| Window, round | Pictures a second | Frame gap | GPU own | Record | `loop.untimed` | Room on the GPU |
+|---|---|---|---|---|---|---|
+| Beacon Town, 1 | 112.2; 118.0 | 8.33 / 8.34 / 12.44; 8.33 / 8.34 / 12.22 | 4.14 / 4.36 / 4.48; 4.14 / 4.38 / 4.50 | 2.15 / 2.75 / 4.33; 2.15 / 2.76 / 4.29 | 1.96 / 2.92 / 7.55; 0.00 / 0.00 / 6.04 | 0.00 / 0.00 / 0.00 |
+| Beacon Town, 2 | 112.0; 118.0 | 8.33 / 8.34 / 12.39; 8.33 / 8.35 / 11.89 | 4.15 / 4.39 / 4.50; 4.14 / 4.38 / 4.50 | 2.17 / 2.73 / 4.11; 2.13 / 2.75 / 4.25 | 1.98 / 2.86 / 7.29; 0.00 / 0.00 / 5.69 | 0.00 / 0.00 / 0.00 |
+| Fred Town, 1 | 98.4; 110.3 | 8.33 / 10.84 / 19.95; 8.33 / 10.48 / 19.59 | 2.60 / 3.36 / 3.72; 2.60 / 3.35 / 3.71 | 2.67 / 3.87 / 6.09; 2.54 / 3.75 / 5.45 | 2.30 / 5.06 / 13.54; 0.00 / 3.55 / 11.73 | 0.00 / 0.00 / 0.00 |
+| Fred Town, 2 | 98.5; 109.9 | 8.33 / 10.72 / 19.43; 8.34 / 10.95 / 18.95 | 2.59 / 3.39 / 3.88; 2.60 / 3.39 / 3.79 | 2.67 / 3.85 / 5.37; 2.68 / 3.93 / 6.32 | 2.27 / 5.02 / 13.20; 0.00 / 3.39 / 11.69 | 0.00 / 0.00 / 0.00 |
+| The escape, 1 | 97.4; 101.1 | 8.33 / 10.12 / 17.34; 8.33 / 10.25 / 19.87 | 4.92 / 5.59 / 6.16; 4.93 / 5.74 / 16.15 | 1.84 / 3.50 / 6.93; 1.92 / 3.77 / 7.72 | 1.74 / 5.01 / 11.96; 1.39 / 4.75 / 12.64 | 0.00 / 0.00 / 2.78 |
+| The escape, 2 | 94.6; 103.3 | 8.33 / 9.98 / 18.76; 8.33 / 10.31 / 20.63 | 4.93 / 5.74 / 15.94; 4.92 / 5.56 / 6.09 | 1.88 / 3.58 / 7.82; 1.93 / 3.60 / 7.43 | 1.71 / 5.03 / 13.12; 1.56 / 4.84 / 11.03 | 0.00 / 0.00 / 0.00 |
+| The courtyard, 1 | 103.2; 119.6 | 8.33 / 8.34 / 8.38; 8.33 / 8.34 / 8.39 | 4.21 / 5.36 / 5.40; 4.24 / 5.37 / 5.43 | 0.85 / 1.17 / 2.20; 0.85 / 1.19 / 2.22 | 0.67 / 1.34 / 3.13; 0.00 / 1.05 / 2.64 | 0.00 / 0.00 / 0.00 |
+| The courtyard, 2 | 101.0; 119.7 | 8.33 / 8.34 / 8.45; 8.33 / 8.34 / 8.39 | 4.22 / 5.36 / 5.41; 4.22 / 5.16 / 5.40 | 0.86 / 1.20 / 2.21; 0.85 / 1.18 / 2.28 | 0.68 / 1.30 / 3.03; 0.00 / 1.14 / 2.67 | 0.00 / 0.00 / 0.00 |
+
+Every window paints more of its pictures: the courtyard 119.6 to 119.7 a second against 101.0 to 103.2. The frame gaps,
+the GPU and the records move within the noise of the pairs. The escape's slow `skin once` came in one run of each build
+and made its only waits for room on the GPU.
+
 ### The change-driven build
 
 The build of Ep201's Beacon Town free walk (the owner's route of 0.4.10, 430–488 s) with the agent numbers and
@@ -2434,18 +2509,22 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   `count.render.plans` (plans arriving in that frame), `count.render.records` (plans recorded), `count.render.dropped`
   (plans a newer one replaced before their record), `count.render.shown` (pictures painted for the first time: the
   pictures a second are these over the wall time) and `count.render.planInts`, `render.record` (split into `.setup`,
-  `.render`, `.compute`; it runs in a microtask and also shows in `loop.untimed`), `render.recordLoad`,
+  `.render`, `.compute`; a record outside the step counts as timed UI work), `render.recordLoad`,
   `render.pipelines`, `render.prepare` and `count.render.draws`/`dispatches`. The runner's values are the previous
   frame's. `count.ui.bytes` gives the bytes of the UI model's deltas that the view applied since the last frame.
 - A scene's background warm-up shows as `render.aheadList` (the build isolate's listing and encoding since the last
   frame) and `s2.aheadPrepare` (the UI's) and the log gives each warm-up's draws and time (`s2 ahead <scene> ready`);
   the sim's wait for a scene add's reads shows as `load.adds`.
-- A frame's wait splits into `render.awaitPlan` (build request to the plan's arrival) and `render.awaitRoom` (arrival to
-  room on the GPU). `render.awaitPlan` sums every plan a hold asked for: the UI asks one a frame while the first is
-  built and the second and third wait behind the first's build and record. `render.gpu` runs from submission to
-  completion and with two frames on the GPU counts the wait behind the frame before; `render.gpuOwn` is the frame's own
-  GPU time (from its submission or the previous frame's completion, whichever is later), which includes the time a
-  submitted frame waits for the GPU to start it.
+- A frame's wait splits into `render.awaitPlan` (build request to the plan's arrival), `render.awaitHold` (arrival to
+  the step that ends the hold) and `render.awaitRoom` (the wait for room on the GPU, with two frames on it).
+  `render.awaitPlan` sums every plan a hold asked for: the UI asks one a frame while the first is built and the second
+  and third wait behind the first's build and record. `MCSM_FRAME_LOG` gives each plan's record start, own submit, the
+  GPU's end of it and its completion callback (`plan <n> asked … submit … gpu … done …`) and the room and the wait of
+  each record (`plan-room <n> <room µs> <arrival to record µs>`). A profile row sums the sections of its records: divide
+  by `count.render.records` for a record's own. `render.gpu` runs from submission to completion and with two frames on
+  the GPU counts the wait behind the frame before; `render.gpuOwn` is the frame's own GPU time (from its submission or
+  the previous frame's completion, whichever is later), which includes the time a submitted frame waits for the GPU to
+  start it.
 - A frame's `gap` is the wall time since the previous frame began: a long tick's sections (`load.host`, `syncHosts`,
   `tick.total`) are in the record before the one with the gap.
 - A fast-forward start (`--start-at`) skips the frames that asked for a scene's background load and a switch to a
@@ -2606,16 +2685,22 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 | no lag and no Flutter frame | the OS or engine stopped frames (window visibility) |
 | `load.*` | a lazy load |
 | sim wait high, game phases high, no load | the sim's own frame, or a CPU-loaded machine |
-| `loop.untimed` high | the UI isolate held outside our timed work: GC pauses, Flutter build/layout (the panel), timers, the OS |
+| `loop.untimed` high | the UI isolate held outside our timed work (the tick, a record outside it, an idle collection): GC pauses inside a frame, Flutter's frame, timers, messages, the OS |
 | gap well above the bars, nothing untimed | idle: display refresh, the GPU or the OS |
 | a gap of 40–150 ms at a route's window resize | every full-size render target made again (~70 targets, ~200 MB); Flutter's frame queues behind our command buffer with the GPU idle; one long frame per resize, not play |
 
 ## Open items
 
-- The frame pipeline ("The frame pipeline" above): the hold is measured only in Beacon Town on the RTX under Linux. The
-  M2 Pro, Windows, S1's windows and a scene switch under the hold are not measured. The UI's frame of the second
-  round waited for room on the GPU after the hold. The GPU time with engine patch 0055 decides whether that frame is
-  held by the GPU or by the presentation.
+- The frame pipeline and `takePicture` ("The frame pipeline" above) are measured on the RTX under Linux only. Not
+  checked: the M2 Pro, Windows with its FIFO swapchain of three images, a scene switch's first pictures, the auto pace
+  with `takePicture` and the latency to the screen, which is a display frame longer where a plan finished within one. A
+  picture could show a display frame after its step again while the build, the record and the GPU stay well inside a
+  frame, at the cost of one skipped picture at the change. `takePicture` keeps one presentation copy more at times.
+- The UI thread waits on a mutex in the engine (`std::mutex::lock` in libflutter) about 15 times a second in Beacon
+  Town, 1 ms at the median and up to 4 ms ("The RTX at 120 Hz" above). Neither frame-pointer nor DWARF stacks reach its
+  caller. A perf of an engine built with frame pointers would show the lock, for an engine patch. Not built.
+- The escape's `skin once` (S1's build): 10.5 to 11.3 ms of GPU in one frame of five at 787–800 s against 0.1 ms ("The
+  RTX at 120 Hz" above), the escape's only frames over 7.5 ms at p99. Not traced to its cause.
 - S1's GPU passes ("S1's GPU passes" above): the escape's frames on the RTX at 3840 × 2160 stay over 7.5 ms at p90
   (9.6) and p99 (13.3). On the M2 Pro at 3024 × 1890 they take 17.2 ms at p50. Left in order: a list of maps per screen tile
   for the occlusion pass's caster loop, which runs over up to 56 maps at every pixel of the escape; one pass for the
