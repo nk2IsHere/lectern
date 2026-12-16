@@ -160,6 +160,9 @@ Future<void> main(List<String> args) async {
     final String p => File(p).openWrite(),
     _ => null,
   };
+  // The poses mix on MCSM_POSE_WORKERS worker isolates, 4 when it is not
+  // set.
+  GameSession.poseWorkers = GameSession.poseWorkersOfEnvironment();
   late final GameSession g;
   g = GameSession(
     slice,
@@ -300,6 +303,10 @@ Future<void> main(List<String> args) async {
         }
       }
     }
+    // A pool of pose workers that starts, at the boot or after its tables
+    // grew, is waited for: a replay that never yields would mix on this
+    // isolate alone.
+    if (g.runtime.engine.poses.starting case final f?) await f;
     cur = {};
     final t0 = sw.elapsedMicroseconds;
     mark = t0;
@@ -424,6 +431,7 @@ Future<void> main(List<String> args) async {
     ' property agents ${g.runtime.propertyAgents.length}'
     '${view == null ? '' : ', mirror checks $mirrorChecks: no difference'}'
     '${ecs == null ? '' : '; ${ecs.census}'}'
+    '; poses: ${g.runtime.engine.poses.census}'
     '${switch (extractor?.poseStore) {
       final s? => ', pose blocks ${s.blocks} (${s.freeBlocks} free)',
       _ => '',
