@@ -34,6 +34,54 @@ final _radialColors = [PostDraws.cleared(radialTarget)];
 // alloc: once
 final _finalColors = [PostDraws.cleared(TargetNames.backbuffer, srgb: true)];
 
+/// The glow chain's names, attachments and inputs, which hold from frame to
+/// frame: the prepare pass at half size, three blur pairs, each pass reading
+/// the one before, and the composite of the blurred levels over the scene.
+const _glowRows = ['glowH0', 'glowH1', 'glowH2'];
+const _glowColumns = ['glowV0', 'glowV1', 'glowV2'];
+// alloc: once
+final _glowPrepareColors = [PostDraws.cleared('glowPrepare')];
+// alloc: once
+final _glowRowColors = [
+  for (final t in _glowRows) [PostDraws.cleared(t)],
+];
+// alloc: once
+final _glowColumnColors = [
+  for (final t in _glowColumns) [PostDraws.cleared(t)],
+];
+// alloc: once
+final _glowRowInputs = [
+  for (final t in ['glowPrepare', ..._glowColumns.take(2)])
+    {'Sampler_sPostInput0': PostDraws.tex(t)},
+];
+// alloc: once
+final _glowColumnInputs = [
+  for (final t in _glowRows) {'Sampler_sPostInput0': PostDraws.tex(t)},
+];
+// alloc: once
+final _glowColors = [PostDraws.cleared('hdrGlow')];
+// alloc: once
+final _glowInputs = {
+  'Sampler_sPostInput0': PostDraws.tex(TargetNames.hdr),
+  'Sampler_sPostInput1': PostDraws.tex('glowPrepare'),
+  for (var k = 0; k < 3; k++)
+    'Sampler_sPostInput${k + 2}': PostDraws.tex(_glowColumns[k]),
+};
+
+/// The glow passes' blocks and the prepare pass's textures, refilled each
+/// frame.
+final class _GlowMaps {
+  final prepareBlocks = <String, Uint8List>{};
+  final prepareTextures = <String, TextureRef>{
+    'Sampler_sPostInput0': PostDraws.tex(TargetNames.hdr),
+  };
+  final blurBlocks = [for (var k = 0; k < 3; k++) <String, Uint8List>{}];
+  final glowBlocks = <String, Uint8List>{};
+}
+
+// alloc: once
+final _glowMaps = _GlowMaps();
+
 /// The final resolve's depth, kept while its target is the same.
 Attachment? _finalDepth;
 // alloc: once
@@ -115,51 +163,51 @@ void addPost(BuildFrame f) {
 
   // Glow: the bright parts at half size, three Gaussian pairs, composited
   // over the scene colour.
-  final prep = d.target('glowPrepare', hw, hh, 'R8G8B8A8_UNORM');
+  d.target('glowPrepare', hw, hh, 'R8G8B8A8_UNORM');
+  final g = _glowMaps;
   d.effect(
     'glowPrepare',
     _glowPrepare,
     'FX_GlowPrepare',
-    colors: [PostDraws.cleared(prep)],
-    blocks: {'BufferCamera': camHalf, 'BufferPost': postHalf},
-    textures: {
-      'Sampler_sPostInput0': PostDraws.tex(TargetNames.hdr),
-      'Sampler_sPostInput1': PostDraws.tex(f.glowMask),
-    },
+    colors: _glowPrepareColors,
+    blocks: g.prepareBlocks
+      ..['BufferCamera'] = camHalf
+      ..['BufferPost'] = postHalf,
+    textures: g.prepareTextures
+      ..['Sampler_sPostInput1'] = PostDraws.tex(f.glowMask),
   );
-  final blurred = <String>[];
-  var from = prep;
+  // The three blur pairs at halving sizes, each pass reading the one before.
   for (var k = 0, gw = hw ~/ 2, gh = hh ~/ 2; k < 3; k++, gw ~/= 2, gh ~/= 2) {
-    final camK = {'BufferCamera': d.camera(gw, gh)};
-    final a = d.target('glowH$k', gw, gh, 'R8G8B8A8_UNORM');
-    final b = d.target('glowV$k', gw, gh, 'R8G8B8A8_UNORM');
-    for (final (pass, src, dst) in [(0, from, a), (1, a, b)]) {
-      d.effect(
-        'glow${pass == 0 ? 'H' : 'V'}$k',
-        pass == 0 ? _gaussianRows : _gaussianColumns,
+    final camK = g.blurBlocks[k]..['BufferCamera'] = d.camera(gw, gh);
+    d.target(_glowRows[k], gw, gh, 'R8G8B8A8_UNORM');
+    d.target(_glowColumns[k], gw, gh, 'R8G8B8A8_UNORM');
+    d
+      ..effect(
+        _glowRows[k],
+        _gaussianRows,
         'FX_GaussianBlur',
-        colors: [PostDraws.cleared(dst)],
+        colors: _glowRowColors[k],
         blocks: camK,
-        textures: {'Sampler_sPostInput0': PostDraws.tex(src)},
+        textures: _glowRowInputs[k],
+      )
+      ..effect(
+        _glowColumns[k],
+        _gaussianColumns,
+        'FX_GaussianBlur',
+        colors: _glowColumnColors[k],
+        blocks: camK,
+        textures: _glowColumnInputs[k],
       );
-    }
-    blurred.add(b);
-    from = b;
   }
   var colour = d.target('hdrGlow', w, h, 'R11G11B10_FLOAT');
   d.effect(
     'glow',
     _glow,
     'FX_Glow',
-    colors: [PostDraws.cleared(colour)],
+    colors: _glowColors,
     depth: sceneDepth,
-    blocks: {'BufferCamera': camFull},
-    textures: {
-      'Sampler_sPostInput0': PostDraws.tex(TargetNames.hdr),
-      'Sampler_sPostInput1': PostDraws.tex(prep),
-      for (var k = 0; k < 3; k++)
-        'Sampler_sPostInput${k + 2}': PostDraws.tex(blurred[k]),
-    },
+    blocks: g.glowBlocks..['BufferCamera'] = camFull,
+    textures: _glowInputs,
   );
 
   if (choice.motionBlur) {
