@@ -44,6 +44,28 @@ void main() {
     expect(store.liveBlocks, 0);
   });
 
+  test('blocks are freed in any order, many at a time', () {
+    final store = NativePlanBlocks(poison: true);
+    final addresses = [
+      for (var i = 0; i < 3000; i++) store.put(Uint8List.fromList([i & 255])),
+    ];
+    expect(store.liveBlocks, 3000);
+    // Every third block dropped at message 1, the others at 2 and 3.
+    for (var i = 0; i < addresses.length; i++) {
+      store.drop(addresses[i], 1 + i % 3);
+    }
+    store.release(1);
+    expect(store.liveBlocks, 2000);
+    store.release(3);
+    expect(store.liveBlocks, 0);
+    final again = store.put(Uint8List(4));
+    expect(store.liveBlocks, 1);
+    store.drop(again, 4);
+    store.release(4);
+    expect(store.liveBlocks, 0);
+    store.dispose();
+  });
+
   test("a draw's block crosses in the message, whatever its size", () {
     // A kept draw holds its block on the reader for as long as the reader
     // keeps it, which no message count bounds: not the store's to free.

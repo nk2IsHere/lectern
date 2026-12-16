@@ -18,8 +18,9 @@ final class NativePlanBlocks implements PlanBlockStore {
   /// released block shows (captures, fingerprints).
   final bool poison;
 
-  /// Blocks not freed yet, and their sizes (for [dispose] and [poison]).
-  var _live = Int64List(256), _liveSize = Int64List(256);
+  /// The blocks not freed yet, their addresses and sizes in a table of open
+  /// addressing. An empty place holds 0.
+  var _keys = Int64List(512), _sizes = Int64List(512);
   int _nLive = 0;
 
   /// Blocks dropped, waiting for the reader's release: address, message.
@@ -33,13 +34,35 @@ final class NativePlanBlocks implements PlanBlockStore {
   int put(Uint8List b) {
     final p = malloc<Uint8>(b.length);
     p.asTypedList(b.length).setAll(0, b);
-    if (_nLive == _live.length) {
-      _live = Int64List(_nLive * 2)..setAll(0, _live);
-      _liveSize = Int64List(_nLive * 2)..setAll(0, _liveSize);
-    }
-    _live[_nLive] = p.address;
-    _liveSize[_nLive++] = b.length;
+    // A table at most half full ends each probe soon at an empty place.
+    if ((_nLive + 1) * 2 > _keys.length) _grow();
+    _insert(p.address, b.length);
+    _nLive++;
     return p.address;
+  }
+
+  /// The first place of [address] in a table of [n] places.
+  static int _home(int address, int n) =>
+      ((address >> 4) * 0x2545F4914F6CDD1D >>> 20) & (n - 1);
+
+  void _insert(int address, int size) {
+    final keys = _keys, mask = keys.length - 1;
+    var i = _home(address, keys.length);
+    while (keys[i] != 0) {
+      i = (i + 1) & mask;
+    }
+    keys[i] = address;
+    _sizes[i] = size;
+  }
+
+  // alloc: the table doubled when half full
+  void _grow() {
+    final keys = _keys, sizes = _sizes;
+    _keys = Int64List(keys.length * 2);
+    _sizes = Int64List(keys.length * 2);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] != 0) _insert(keys[i], sizes[i]);
+    }
   }
 
   @override
@@ -67,24 +90,39 @@ final class NativePlanBlocks implements PlanBlockStore {
   }
 
   void _free(int address) {
-    for (var i = 0; i < _nLive; i++) {
-      if (_live[i] != address) continue;
-      final p = Pointer<Uint8>.fromAddress(address);
-      if (poison) p.asTypedList(_liveSize[i]).fillRange(0, _liveSize[i], 0xff);
-      malloc.free(p);
-      _nLive--;
-      _live[i] = _live[_nLive];
-      _liveSize[i] = _liveSize[_nLive];
-      return;
+    final keys = _keys, mask = keys.length - 1;
+    var i = _home(address, keys.length);
+    while (keys[i] != address) {
+      if (keys[i] == 0) {
+        throw StateError('plan block $address freed twice or never put');
+      }
+      i = (i + 1) & mask;
     }
-    throw StateError('plan block $address freed twice or never put');
+    final p = Pointer<Uint8>.fromAddress(address);
+    if (poison) p.asTypedList(_sizes[i]).fillRange(0, _sizes[i], 0xff);
+    malloc.free(p);
+    _nLive--;
+    // The places after it up to an empty one move back where their probe
+    // passes the freed place, so every probe still finds its block.
+    var hole = i;
+    for (var j = (i + 1) & mask; keys[j] != 0; j = (j + 1) & mask) {
+      final home = _home(keys[j], keys.length);
+      if ((j - home) & mask >= (j - hole) & mask) {
+        keys[hole] = keys[j];
+        _sizes[hole] = _sizes[j];
+        hole = j;
+      }
+    }
+    keys[hole] = 0;
   }
 
   /// Frees every block (the writer is done and the reader holds none).
   void dispose() {
-    for (var i = 0; i < _nLive; i++) {
-      malloc.free(Pointer<Uint8>.fromAddress(_live[i]));
+    final keys = _keys;
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] != 0) malloc.free(Pointer<Uint8>.fromAddress(keys[i]));
     }
+    keys.fillRange(0, keys.length, 0);
     _nLive = _nDropped = 0;
   }
 }
