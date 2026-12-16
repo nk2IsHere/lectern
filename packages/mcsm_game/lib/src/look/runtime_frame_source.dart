@@ -130,12 +130,20 @@ class RuntimeFrameSource
   /// S1's particle emitters, stepped by the session's host; null: none.
   RuntimeParticles? particleEmitters;
 
+  /// The shown scene that [particles] last drew, and its name lower-cased.
+  String? _particleScene, _particleSceneLower;
+
   @override
   List<ParticleBucket> particles(ParticleCamera camera) {
     final p = particleEmitters;
     if (p == null) return const [];
     final out = <ParticleBucket>[];
-    final scene = this.scene?.toLowerCase();
+    final shown = this.scene;
+    if (!identical(shown, _particleScene)) {
+      _particleScene = shown;
+      _particleSceneLower = shown?.toLowerCase();
+    }
+    final scene = _particleSceneLower;
     for (final e in p.emitters) {
       // An episode's emitter draws in its own scene's frame only.
       final own = e.sceneLower;

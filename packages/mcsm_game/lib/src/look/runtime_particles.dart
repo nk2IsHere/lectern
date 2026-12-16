@@ -160,8 +160,9 @@ class RuntimeParticles {
   void Function(String message)? log;
   final _reported = <String>{};
 
-  /// Whether [e]'s agent is alive.
-  bool alive(RuntimeEmitter e) => _live(e.agent, e.entry);
+  /// Whether [e]'s agent is alive. After [frameApplied] and [step] it is the
+  /// answer that the step took.
+  bool alive(RuntimeEmitter e) => _stepped ? e._alive : _live(e.agent, e.entry);
 
   /// Whether [e] draws this frame: alive and its agent shown (an AgentHide
   /// takes a VFX group's particles off the screen [ORACLE ep106 swamp
@@ -169,11 +170,26 @@ class RuntimeParticles {
   bool shown(RuntimeEmitter e) =>
       alive(e) && e.values('Runtime: Visible') != false;
 
+  /// Whether [step] ran since the host's last [frameApplied].
+  bool _stepped = false;
+
+  /// Tells the emitters that the host applied a frame of the game. The
+  /// [step] after it keeps each emitter's answer of [alive] for the frame.
+  void frameApplied() {
+    _stepped = false;
+    _tracked = true;
+  }
+
+  /// Whether the host tells the emitters of its frames ([frameApplied]).
+  bool _tracked = false;
+
   /// The emitter updates and bucket simulations for [dt] seconds.
   void step(double dt) {
     final world = _runtime.world;
+    _stepped = false;
     for (final e in emitters) {
-      if (!alive(e)) continue;
+      final alive = e._alive = _live(e.agent, e.entry);
+      if (!alive) continue;
       // The params are re-read only when the agent's properties moved (the
       // slice's answers never change), and only when a key they read can
       // have changed (perf: chores key other properties of an emitter agent
@@ -191,15 +207,21 @@ class RuntimeParticles {
       e.emitter
         ..update(dt, _emitterWorld(e, world))
         ..simulate(dt);
-      for (final u in e.emitter.unsupported) {
-        if (_reported.add('${e.agent}: $u')) {
-          log?.call('particles: ${e.agent}: $u not modelled');
+      // The set of what the emitter does not model only grows.
+      final unsupported = e.emitter.unsupported;
+      if (unsupported.length != e._unsupported) {
+        e._unsupported = unsupported.length;
+        for (final u in unsupported) {
+          if (_reported.add('${e.agent}: $u')) {
+            log?.call('particles: ${e.agent}: $u not modelled');
+          }
         }
       }
     }
+    _stepped = _tracked;
   }
 
-  static final _now = Matrix4.zero();
+  static final _now = Matrix4.zero(), _parent = Matrix4.zero();
 
   /// The emitter's world for this frame's update: an agent attached to a
   /// bone of another one sits where its parent's root is now, but at last
@@ -218,14 +240,22 @@ class RuntimeParticles {
         !li.attached ||
         li.node == LocationInfo.rootNode ||
         li.node == symbolOf(li.agent)) {
-      e._relative = null;
+      e._hasRelative = false;
       return now;
     }
-    final parent = world.worldOf(li.agent);
-    final relative = Matrix4.inverted(parent)..multiply(now);
-    final last = e._relative;
-    e._relative = relative;
-    return last == null ? now : (parent..multiply(last));
+    final parent = world.worldInto(li.agent, _parent);
+    // The relative of this frame goes into the matrix of the frame before
+    // last, after the world takes last frame's.
+    final had = e._hasRelative;
+    final last = e._relatives[e._turn], next = e._relatives[e._turn ^ 1];
+    if (next.copyInverse(parent) == 0.0) {
+      throw ArgumentError.value(parent, 'other', 'Matrix cannot be inverted');
+    }
+    next.multiply(now);
+    e
+      .._turn ^= 1
+      .._hasRelative = true;
+    return had ? (parent..multiply(last)) : now;
   }
 }
 
@@ -256,9 +286,17 @@ class RuntimeEmitter {
   /// The entry's scene lower-cased.
   late final String? sceneLower = entry.scene?.toLowerCase();
 
-  // The agent relative to its attachment parent's root last frame; null
-  // unless attached to a bone.
-  Matrix4? _relative;
+  // The agent relative to its attachment parent's root in the last two
+  // frames, last frame's at [_turn], held while attached to a bone.
+  // alloc: once per emitter
+  late final _relatives = [Matrix4.zero(), Matrix4.zero()];
+  int _turn = 0;
+  bool _hasRelative = false;
+
+  // Whether the agent was alive at the last step, and the count of what the
+  // emitter does not model that was reported.
+  bool _alive = false;
+  int _unsupported = 0;
 
   // The agent's property version its params were read at.
   int? _paramsVersion;

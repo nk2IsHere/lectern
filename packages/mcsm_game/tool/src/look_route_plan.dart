@@ -260,7 +260,9 @@ Future<void> lookRoutePlan(List<String> args) async {
     final dt = replay?.beforeTick(g) ?? 1 / 60;
     g.tick(dt);
     replica?.mirror();
-    particles.step(dt);
+    particles
+      ..frameApplied()
+      ..step(dt);
     final t = g.runtime.time;
     clock
       ?..writeStringSync('{"t":$t}\n')

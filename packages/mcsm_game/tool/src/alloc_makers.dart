@@ -80,6 +80,7 @@ Future<AllocBuild> lookMaker(
     agents: view.runtime.slice.allAgents,
   );
   view.onApplied = (f) {
+    particles.frameApplied();
     if (f.dt > 0) particles.step(f.dt);
   };
   final source = RuntimeFrameSource(

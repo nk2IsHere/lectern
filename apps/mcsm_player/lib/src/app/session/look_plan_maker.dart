@@ -17,6 +17,7 @@ class LookPlanMaker implements PlanMaker {
     // capture builds only its shots; the same steps keep the same random
     // draws).
     view.onApplied = (f) {
+      _fx.frameApplied();
       if (f.dt > 0) _fx.step(f.dt);
     };
   }
