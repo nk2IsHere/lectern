@@ -366,6 +366,7 @@ Future<void> lookRoutePlan(List<String> args) async {
 
     spread('build', buildTimes);
     spread('encode', encodes);
+    if (replica != null) stdout.writeln('source: ${source.changeCounts}');
     if (out == null) return;
   }
   if (out == null) return;

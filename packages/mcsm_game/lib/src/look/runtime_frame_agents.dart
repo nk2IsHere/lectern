@@ -35,6 +35,10 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
   /// one, as the last walk of every agent indexed them.
   _LiveAgent? _children, _sharers;
 
+  /// The lower-cased name of the agent that it hangs from in those indexes,
+  /// null for none.
+  String? _indexedParent;
+
   @override
   int get madeAt => _changedAt;
 

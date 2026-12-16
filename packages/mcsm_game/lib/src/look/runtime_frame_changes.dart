@@ -74,10 +74,16 @@ extension _ChangeWalks on RuntimeFrameSource {
         w.epoch != slice.agentEpoch ||
         w.reads != slice.snapReads ||
         w.cacheable != slice.namesCacheable ||
-        w.locations != runtime.world.locationVersion ||
+        !_locationsKnown(c) ||
         w.skinGen != _skinGen ||
         w.storeSerial != (_store?.serial ?? -1)) {
       return false;
+    }
+    for (var s = w.serial + 1; s <= c.serial; s++) {
+      final located = c.locatedOf(s);
+      for (var i = 0; i < located.length; i++) {
+        if (!_parentsHeld(located[i])) return false;
+      }
     }
     final made = w.made[_stamp & (_ChangeWalk.ring - 1)]..clear();
     for (var s = w.serial + 1; s <= c.serial; s++) {
@@ -107,8 +113,28 @@ extension _ChangeWalks on RuntimeFrameSource {
     }
     w
       ..serial = c.serial
+      ..locations = runtime.world.locationVersion
       ..changeWalks += 1
       ..madeAgents += made.length;
+    return true;
+  }
+
+  /// Returns true when the world's attachments are those of the last walk
+  /// or every change since is a snapshot's change of named agents
+  /// ([SnapshotChanges.locatedOf]).
+  bool _locationsKnown(SnapshotChanges c) {
+    final now = runtime.world.locationVersion;
+    return now == _walk.locations || now == c.locationsAt;
+  }
+
+  /// Returns true when each agent of lower-cased [name] hangs from the agent
+  /// that the indexes of the last walk of every agent hold for it.
+  bool _parentsHeld(String name) {
+    for (var l = _walk.byName[name]; l != null; l = l._nextSameName) {
+      final li = _parentOf(l);
+      final parent = li != null && li.attached ? lowerName(li.agent) : null;
+      if (parent != l._indexedParent) return false;
+    }
     return true;
   }
 
@@ -185,11 +211,15 @@ extension _ChangeWalks on RuntimeFrameSource {
       final lower = lowerName(l.name);
       l._nextSameName = w.byName[lower];
       w.byName[lower] = l;
-      l._nextChild = null;
+      l
+        .._nextChild = null
+        .._indexedParent = null;
       final li = _parentOf(l);
       if (li != null && li.attached) {
         final p = lowerName(li.agent);
-        l._nextChild = w.children[p];
+        l
+          .._nextChild = w.children[p]
+          .._indexedParent = p;
         w.children[p] = l;
       }
       l._nextSharer = null;
