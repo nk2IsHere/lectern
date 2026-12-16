@@ -320,9 +320,8 @@ class BuildIsolate {
     final (reply, slice, prefs, kind) = args;
     registerBuildMods();
     // The build store's workers run their part of a frame in the frame's role.
-    CasterStore
-      ..workers = buildWorkers
-      ..onWorkerThread = raiseThreadQos;
+    CasterStore.workers = buildWorkers;
+    CasterStore.onWorkerThread = raiseThreadQos;
     final ops = <InputOp>[];
     // The replica reads the anchors and the poses from the sim's frame
     // store unless `MCSM_ECS=off`.
