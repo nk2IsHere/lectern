@@ -569,8 +569,8 @@ class EffectPasses extends PassSet {
   final _seen = <String>{};
 
   /// The drawn view's draw lists whose agents were all seen at the last check
-  /// of [_potential], and the forgets of agents ([forgetAgents]) counted so
-  /// far and at that check.
+  /// of [_potential]. [_seenDrops] counts the forgets of agents
+  /// ([forgetAgents]) and [_seenDropsChecked] holds the count at that check.
   // alloc: once per builder
   final _seenLists = List<List<MeshDraw>?>.filled(2, null);
   int _seenDrops = 0, _seenDropsChecked = -1;

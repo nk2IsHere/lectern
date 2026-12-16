@@ -338,8 +338,9 @@ extension _TtAgentKeep on LookPasses {
     return byFrame[frame] ??= AgentMemo();
   }
 
-  /// Whether any light that casts takes [look]'s agent: one of the groups
-  /// of its sets [kept] in the light's groups ([castsFor]).
+  /// Returns true when a light that casts takes [look]'s agent. One of the
+  /// groups of its sets [kept] is then among the light's groups
+  /// ([castsFor]).
   bool _castsAny(AgentLook look, _AgentSets kept) {
     if (_castLights.isEmpty) return false;
     var groups = kept.castGroups;

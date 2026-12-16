@@ -217,8 +217,9 @@ final class _Gathered {
     _meshes = _agent?.meshes;
   }
 
-  /// Whether the draws are [a]'s as last gathered whatever its place: what
-  /// [holds] compares but its world, its view world and its count of moves.
+  /// Returns true when the draws are [a]'s as last gathered, whatever its
+  /// place. It compares what [holds] compares but the agent's world, its view
+  /// world and its count of moves.
   bool sameDraws(
     SceneAgent a,
     _AgentKeys keys,
@@ -330,16 +331,16 @@ final class _Gathered {
 
 final _viewScratch = Float32List(16);
 
-/// Places the draws' spheres of one agent: [placeSphere] with the world's
-/// floats and its largest axis found once for the agent.
+/// Places the spheres of one agent's draws as [placeSphere] does, with the
+/// world's floats and its largest axis found once for the agent.
 final class _SpherePlacer {
   // alloc: once
   final _w = Float32List(16), _v = Float32List(16);
   double _scale = 0, _viewScale = 0;
   bool _plain = true;
 
-  /// Starts the placing at [world], and at [view] when the agent's draws
-  /// are viewed through another matrix.
+  /// Starts the placing at [world]. [view] is the matrix of the draws' view
+  /// spheres, null when the view spheres are the world spheres.
   void begin(Float32List world, Float32List? view) {
     _scale = _scaleOf(_w..setRange(0, 16, world));
     _plain = view == null;

@@ -99,7 +99,7 @@ final class _HeldJoints {
     length = n;
   }
 
-  /// Whether place [i] holds the bytes of [st] as written last.
+  /// Returns true when place [i] holds the bytes that [st] wrote last.
   bool holds(int i, _JointState? st) =>
       st != null && identical(_states[i], st) && _versions[i] == st.version;
 

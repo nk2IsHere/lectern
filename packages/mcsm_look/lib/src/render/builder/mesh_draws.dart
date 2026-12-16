@@ -410,9 +410,9 @@ final _draws = Expando<Map<bool, List<MeshDraw>>>('s2 mesh draws');
 
 int _nextRowId = 0;
 
-/// A pass slot of the kept draws (meshDrawPlan's `keep`): the pass's name
-/// for its draws of a batch, and the number that finds them. One slot per
-/// name. Make it once and keep it.
+/// A pass slot of the kept draws (meshDrawPlan's `keep`). It holds the
+/// pass's name for its draws of a batch and the number that finds them. Each
+/// name has one slot. Make it once and keep it.
 final class KeepSlot {
   // alloc-cold: a pass slot's first use
   factory KeepSlot(String name) =>
