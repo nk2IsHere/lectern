@@ -223,9 +223,10 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
   copy of the whole 47 MB and a new device buffer of that size at each growth.
 - The frame roles' bytes cross in native blocks (`NativePlanBlocks`, `PlanBlockStore`) that the UI reads in place. A
   block is freed once both tables dropped it and the render host has run every plan that could hold it
-  (`RenderHost._ran`). Only plans hold a role's block: a draw that holds the same bytes object directly gets a block of
-  its own, since kept passes, rows and dispatches hold their blocks past any plan. A draw's own blocks cross in the
-  message: native blocks freed by finalizers lengthened the idle-point collections.
+  (`RenderHost._ran`). The store finds a block to free by its address in a table of open addressing. Only plans hold
+  a role's block: a draw that holds the same bytes object directly gets a block of its own, since kept passes, rows
+  and dispatches hold their blocks past any plan. A draw's own blocks cross in the message: native blocks freed by
+  finalizers lengthened the idle-point collections.
 - The runner keeps the engine's record of each draw of a plan from the codec (kept draws, prismarine's
   `docs/specs/2026-12-10-retained-rendering-design.md`). A draw that is the same object as in the last frame's pass,
   whose record bound nothing that changes from frame to frame, is sent again from its record, a run of them in one call
@@ -287,36 +288,45 @@ byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests
 - S1's builder keeps an agent's draws while its look, textures and sets hold: a still agent's while it stays in place
   (with no translucent draw, whatever its view depth), a skinned agent's whatever its pose, with its bounds, lighting,
   joints and caster box this frame's. It marks the role bytes that hold last frame's (`FrameSlots.markSteady`): the
-  depth roles' values, joint blocks not written this frame, a still agent's object blocks and a kept set's
+  depth roles' values, joint blocks not written this frame, a still agent's object block and a kept set's
   MaterialParams that its lighting and the shadow pass's compare-and-set writes left alone (`_SteadyParams`). The plan
-  writer sends those by id without hashing them. An agent palette's JointInfo blocks hold the palette's joints only,
-  and skin once packs those into its joint table from the frame's joint map (`_jointRoles`). A draw that binds the
-  block itself gets a kept copy at the skinned body's 192 joints, made again only when the joints change
-  (`_paddedJoints`). The joint products are unrolled in Matrix4's order and rounding (`_TtJointMath`). The meshes of
-  one skin each bring a palette list of their own: the frame source keeps an agent's rows by the palette's joints
-  (`_samePalette`), and an agent's palettes with the same joints compute their products once a frame and copy them
-  (`_JointGroup`), each keeping its own blocks and role. Each draw object keeps one record of its skin once blocks,
-  its unskinned form and its row ids in its builder slot (`_DrawOnce`, `DrawPlan.builderState`). Skin once's sources
-  are marked rewritten in the frame that they grow into a new view and steady after, which the plan writer honours
-  for any block of a plan. Skin once keeps last frame's joint, mesh and group tables, marked steady, while its places
-  come in the same order with the same joint bytes objects, and its mesh and group tables alone while the places and
-  their joint texels hold. Only the joint table is then written again into the next buffer of its ring, with only
-  the places whose joint state wrote new bytes since that buffer was written (`_HeldJoints`). The escape has about
-  500 places and 1.8 MB of joints a frame. The runner binds a role block by its identity
-  only in a plan from the codec (`FramePlan.fixedBlocks`) and takes the bytes of a builder's role blocks again each
-  run, since skin once's ring writes new tables into the same views. The frame source's kept joint rows carry a
-  fill number (`rowsFill`): a JointInfo block and a caster box made from the same fill need no comparison of the
-  rows. A block keeps no copy of rows that have one. Such a
-  box is last frame's. An agent's rows keep their frame while the world's poser reads a packed pose with last
-  frame's floats bit for bit (`_AgentSkin.samePose`): a still agent's joints are not posed again. An agent's caster skin
-  finds its bones' binds, skinning matrices and palette entries by index. A caster draw's memo keeps its skin once
-  record. The particles' vertices are marked rewritten.
+  writer sends those by id without hashing them. The sets of an agent without a placement of their own bind one
+  S1Object role of the agent in the view, written once a frame (`_AgentObject`), and its outline hulls bind it too.
+  An agent palette's JointInfo blocks hold the palette's joints only, and skin once packs those into its joint table
+  from the frame's joint map (`_jointRoles`). A draw that binds the block itself gets a kept copy at the skinned
+  body's 192 joints, made again only when the joints change (`_paddedJoints`). The joint products are unrolled in
+  Matrix4's order and rounding (`_TtJointMath`). The meshes of one skin each bring a palette list of their own: the
+  frame source keeps an agent's rows by the palette's joints (`_samePalette`). The palettes of an agent with the same
+  joints and inverse binds share one JointInfo state and role, written once a frame, and palettes with the same
+  joints alone compute their products once a frame and copy them (`_JointGroup`). Each draw object keeps one record
+  of its skin once blocks, its unskinned form and its row ids in its builder slot (`_DrawOnce`,
+  `DrawPlan.builderState`). Skin once's sources are marked rewritten in the frame that they grow into a new view and
+  steady after, which the plan writer honours for any block of a plan. Skin once keeps last frame's joint, mesh and
+  group tables, marked steady, while its places come in the same order with the same joint bytes objects, and its
+  mesh and group tables alone while the places and their joint texels hold. The places of one JointInfo block share
+  one range of the joint table, as long as the longest span of its places, the ranges in the order of their first
+  places. Only the joint table is then written again into the next buffer of its ring, with only the ranges whose
+  joint state wrote new bytes since that buffer was written (`_HeldJoints`). The escape has about 500 places and 50
+  ranges, 160 KB of joints a frame against 1.8 MB with a range per place. The runner binds a role
+  block by its identity only in a plan from the codec (`FramePlan.fixedBlocks`) and takes the bytes of a builder's
+  role blocks again each run, since skin once's ring writes new tables into the same views. The frame source's kept
+  joint rows carry a fill number (`rowsFill`): a JointInfo block and a caster box made from the same fill need no
+  comparison of the rows. A block keeps no copy of rows that have one. Such a box is last frame's, kept in the caster
+  skin's own vectors. An agent's rows keep their frame while the world's poser reads a packed pose with last frame's
+  floats bit for bit (`_AgentSkin.samePose`): a still agent's joints are not posed again. A posed agent's joints are
+  made in a table of the agent's joints by index, each from its parent's matrix in Matrix4's order and rounding
+  (`JointPoser.globalInto`), and a palette's rows are written from it into the kept rows' spare list in place. An
+  agent's caster skin finds its bones' binds, skinning matrices and palette entries by index, and an agent that no
+  light casts makes no caster box. A caster draw's memo keeps its skin once record. The particles' vertices are
+  marked rewritten.
 - S1's glow mask and glow over keep each draw with the main pass's draw that it draws again (`_GlowKept`), while that
-  draw is the same object and the values of the draw's block, its switches, the view's size, the emissive map and the
-  camera's axis hold. A pass holds a draw object once: the second glow set of one main draw in a pass, such as the
-  lava of Ep101's fair stage, keeps a draw of its own. A text agent keeps its draws while its vertices are last
-  frame's and the frame's camera block, exposure, text alpha and view size hold (`_TextMemo.draws`). The particles
-  keep their sprite blocks for the exposure and each atlas's sampler.
+  draw is the same object and the values of the draw's block, its switches, the view's size and the emissive map
+  hold. A glow over draw binds the camera's axis by a frame role. A pass holds a draw object once: the second glow
+  set of one main draw in a pass, such as the lava of Ep101's fair stage, keeps a draw of its own. A text agent keeps
+  its draws while its layout, the quads shown, the frame's camera block, exposure, text alpha and view size hold
+  (`_TextMemo.draws`). Each draw's vertices go by a role of its own (`_TextPart`): made again when the text's model
+  moved, as a sign post of the escape does in 32 of 417 frames of a headless replay, and last frame's bytes, marked
+  steady, while it holds. The particles keep their sprite blocks for the exposure and each atlas's sampler.
 - The particles of both seasons keep their draw from frame to frame
   ([spec](../superpowers/specs/2026-12-14-kept-inline-draws-design.md)). The draw's inline geometry has its vertices
   by frame role (prismarine's `InlineGeometry` by role), in S2 its indices too. The draw takes the count of the
@@ -1816,6 +1826,98 @@ of 1,749 frames without a free slot (80 to 101 in the other runs) and writes eve
 The build then takes 60 to 150 ms a frame at the median, 71 % of it in the byte stores and fills of skin once's
 joint table. The runs of 975d16128 show it as well.
 
+### S1's build
+
+Perf samples of the release player with split symbols at 999 Hz over 20 s of each window on the workstation's RTX 4060
+Ti under Linux at 3840 × 2160 rank the build isolate's work on main 335c17f8c (`worst/scripts/s1b-prof.sh`,
+`s1b-tree.sh` for the call tree, runs `s1bp-m-*`). The table gives the build's CPU time at the median/90th/99th
+percentile in ms over every frame and over the frames of one plan, and the largest parts as shares of the build
+isolate's samples.
+
+| Window | Build | One plan | Parts |
+|---|---|---|---|
+| Ep102's Witherstorm escape (752–772 s) | 7.44/9.81/19.41 | 7.42/9.32/13.35 | the agents' draws 43 % (the kept draws 22: JointInfo 9, the MaterialParams 5, the caster boxes 3; the posed boxes of agents out of the view 7), the plan writer 13 % (the role blocks 10, the native copies of rewritten blocks 4.5), the shadow passes 9.5 %, the frame source's walk 5 %, the particles' draws 4 % and step 4 %, the native frees 4 %, skin once's dispatch 3.5 %, the steady marks 3 % |
+| Ep102's courtyard (3–21 s) | 5.16/10.65/12.35 | 4.96/6.20/8.02 | the agents' draws 39 % (the kept draws 19, the posed boxes 7), the plan writer 9.5 %, the shadow passes 8.6 %, the frame source's walk 8 % (of every agent 5.5), the particles' draws 6.3 % and step 5.9 %, the looks' refresh 3 %, skin once 2.7 % |
+| Ep101's Town Fair (686–706 s) | 6.78/10.51/15.94 | 6.36/8.16/9.48 | the agents' draws 42.5 % (the kept draws 24: JointInfo 10, the MaterialParams 4.6, the caster boxes 4.3; the posed boxes 5.5; the LightEnv points 1.7), the shadow passes 14 %, the plan writer 12 %, skin once 5 %, the particles' draws 4.6 % and step 4.4 %, the steady marks 3 % |
+
+A headless replay of the escape (`route_plan --replica --codec --native`, 757 to 772 s) gives each plan about 1,250
+frame roles, 750 to 820 of them MaterialParams and 200 to 300 S1Object blocks, 150 to 250 native copies of 1.9 MB,
+60 agents posed with 2,500 joints and 646 asks for joint rows. Skin once's 526 places took 478 JointInfo blocks of about
+50 agents, and its joint table held a range of each place's joints, 1.8 MB.
+
+The cuts, each against the work that it removes:
+
+- The native plan blocks free a block by its address in a table of open addressing. Each free walked every live
+  block.
+- The palettes of an agent's meshes with the same joints and inverse binds share one JointInfo state, written once a
+  frame, and skin once's places of one JointInfo block share one range of its joint table: the escape's table went
+  from 1.8 MB to 160 KB a frame, with 50 ranges for 526 places.
+- The frame source poses a joint from its parent's matrix in a table by joint index and writes a palette's rows into
+  the kept rows' spare list in place. A joint went through the chain prefixes, a copy of a matrix each, and its rows
+  were copied twice.
+- An agent's sets without a placement of their own bind one S1Object role of the agent in place of one role each.
+- A posed agent that no light casts makes no caster box. The shadow pass finds the occlusion target once and sets a
+  receiving set's texture and sampler only when they differ.
+- The posed caster box, an agent's kept lighting and its LightEnv point are written into kept storage.
+- The glow over draws bind the camera's axis by a role and the texts their vertices, which keep both draws while the
+  camera turns or a text's model moves.
+
+Skin once copies a rig's binary chunk before it frees the file's native bytes, since `readGlb` gives the chunk as a
+view of them. Main read the primitives' vertices from the freed bytes: in one of five headless replays of the escape a
+reused block gave a joint index of about 65,000 and a 4.2 MB joint table.
+
+The release players of main and the branch back to back on the RTX (`worst/scripts/s1b-rounds.sh`, `s1b-table.py`,
+`--pace=display`, runs `s1b-p2-*` and `s1b-p3-*`), ms at the median/90th/99th percentile, the build over every frame
+and over the frames of one plan. Other agents' jobs held the machine at loads of 5 to 22 through the rounds, and a
+run at the higher load of its pair took up to twice the build of the other. The third rounds ran the branch first.
+
+| Window, round, loads main/branch | Build, main | Build, branch | One plan, main | One plan, branch | Record, main | Record, branch | Gap, main | Gap, branch |
+|---|---|---|---|---|---|---|---|---|
+| Escape (752–800 s), 1, 13–15/10–11 | 12.46/17.39/32.77 | 5.70/10.08/16.31 | 12.38/14.94/19.81 | 5.08/8.27/10.90 | 5.36/10.25/20.53 | 2.42/5.36/13.39 | 14.35/22.32/40.89 | 8.34/11.65/22.23 |
+| Escape, 2, 8–10/5–6 | 10.33/17.67/24.53 | 6.93/10.09/19.13 | 9.98/13.10/18.07 | 6.88/9.16/12.71 | 4.19/7.94/16.99 | 2.99/5.72/14.92 | 10.10/17.61/32.84 | 8.34/13.18/25.71 |
+| Escape, 3, 7–8/6–7 | 8.57/12.21/20.83 | 6.82/10.27/19.24 | 8.49/11.29/17.27 | 6.69/9.03/13.68 | 3.43/6.65/16.23 | 3.15/5.78/15.59 | 8.46/14.44/29.83 | 8.35/13.76/26.76 |
+| Courtyard (3–21 s), 1, 6/14 | 4.43/5.57/11.32 | 5.61/10.32/12.47 | 4.42/5.41/6.51 | 5.40/6.48/8.33 | 1.29/1.80/3.91 | 2.06/3.86/6.72 | 8.33/8.76/10.52 | 8.34/10.41/15.79 |
+| Courtyard, 2, 22/5–6 | 7.17/11.60/16.31 | 4.38/5.51/11.14 | 7.08/8.06/10.75 | 4.35/5.29/6.47 | 2.20/4.59/10.68 | 1.44/2.16/4.48 | 9.83/16.24/25.01 | 8.33/8.87/11.31 |
+| Courtyard, 3, 3/6 | 3.54/4.10/5.98 | 3.53/4.73/7.65 | 3.54/4.07/5.40 | 3.52/4.68/5.63 | 1.11/1.51/2.91 | 1.21/1.72/3.59 | 8.33/8.34/9.60 | 8.33/8.35/10.32 |
+
+In the third round of the escape, at like loads, the build went from 8.57 to 6.82 ms at the median and from 12.21 to
+10.27 at the 90th percentile, the frames of one plan from 8.49/11.29/17.27 to 6.69/9.03/13.68. The courtyard's build
+holds within the rounds' noise: main's run of the first round and the branch's of the second, at like loads, are within
+0.15 ms of each other, and the third round's medians are the same. A headless
+build of the courtyard (`route_plan --build-from=4 --at=16 --replica --codec --native`, two pairs at loads of 10)
+took 6.11 and 6.65 ms a frame on main against 5.85 and 6.46 on the branch and encoded its plans in 0.62 and 0.68
+against 0.52 and 0.58 ms.
+
+`alloc_check` gives the build 393.6 KB a frame in the escape against 406.1 on main and 129.9 against 130.1 in Beacon
+Town, the UI 43.0 against 49.1 KB in the escape. Its courtyard and Fred Town windows fail on both trees in the agents'
+data copy, as before.
+
+The plans by digest at 30 times of each window over a replica are main's in Beacon Town on the branch, and in the
+escape, the courtyard and the Town Fair on the branch before the shared joint ranges. On the branch the S1 plans
+differ in skin once's joint and mesh tables alone: with that dispatch left out of the digest they are main's at every
+time of the three windows. The captures of D1, Beacon Town, the courtyard, the escape and the Town Fair with their
+events and audio are main's byte for byte on the RTX under Vulkan. The tests of mcsm_look, mcsm_game and mcsm_runtime
+pass.
+
+Left of S1's build, by the escape's profile on the branch:
+
+- The plan writer still takes each of about 1,100 frame roles a frame, most of them a kept set's MaterialParams that
+  holds last frame's bytes (7 % of the build). A codec that sends only the roles whose bytes changed, with a role
+  table kept on the reader, would remove most of it.
+- The frame source walks every agent in each frame of the escape and of the courtyard: the world's location version
+  moves in every frame, and the walk of the changed agents gives up (2,512 of 2,515 walks of a headless replay). The
+  names that step 5 of the ECS frame store gives for a changed attachment would narrow the walk to those agents.
+- An agent whose look keys move in every frame reads its look again and makes its sets and constants again: the
+  escape's clouds in every frame, the courtyard's waters, the fair's lava and its hint dots (4 %). Its draws stay
+  the same objects. A look kept by its texture epoch would keep them.
+- The posed boxes of animated agents out of the view (5 %) and the shadow passes' walk of the receiving sets (12 %
+  with the caster and occlusion draws).
+- The particles' fill and step (7 %), where the emitters' worlds are found through the replica's world by name.
+- A water's or the lava's texture swap makes its draws anew in the frame that the texture changes: a texture bound by
+  role would keep them.
+- The build still allocates 394 KB a frame in the escape. A site profile needs the profile engine, and the candidates
+  are the lighting solve's results of each moved object and the lists of `_scenePasses`.
+
 ### Memory
 
 - The steady memory's cuts of 2026-12-12 (`$MCSM_DATA/evidence/mem46`, `scripts/` and `scripts/ws/`), main against the
@@ -2533,10 +2635,8 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   agents' frames and the frame-wide inputs hold would leave only the registrations. The scene box walks every agent
   and finds the caster groups through maps by agent and mesh (6 %), numbers by run would remove the maps. The lights
   walk every agent (4 %). The frame source's walk (3 to 7 %) and the snapshot's apply (4 to 7 %) are the replica's,
-  which step 5 of the ECS frame store replaces. In S1's escape the agents' posed boxes and JointInfo pose every
-  animated agent (18 %). The plan writer copies the rewritten role blocks, skin once's 1.8 MB joint table among
-  them, into native blocks and frees them (12 %): the table changed in part could cross as its changed ranges. The
-  escape's state of the sim store without free slots (above) is not traced to its cause. Not checked: Windows, the
+  which step 5 of the ECS frame store replaces. What is left of S1's build is in "S1's build" above. The escape's
+  state of the sim store without free slots (above) is not traced to its cause. Not checked: Windows, the
   M2 Pro, the Vulkan validation layer, the corpus, Ep204's cliffs, Ep205's office, S1 scenes other than the escape
   and the courtyard and a replay with packed poses in `route_plan`, whose sim keeps poses as maps.
 - The change-driven S1 build (above) leaves the build of each visible agent's kept draws: each set's blocks given to
