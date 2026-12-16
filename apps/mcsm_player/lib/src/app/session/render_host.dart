@@ -32,6 +32,7 @@ part 'render_host_predict.dart';
 part 'render_host_warm.dart';
 part 'render_host_pictures.dart';
 part 'gpu_parts.dart';
+part 'render_host_record.dart';
 
 /// The renderer in the player, for either season: each applied frame, the
 /// frame plan its [PlanMaker] builds from the replica (FramePlanMaker's
@@ -226,6 +227,11 @@ class RenderHost {
   /// keeps three copies of each frame buffer. With the build isolate a
   /// third may be building meanwhile: its plan waits for room on the GPU.
   void frame(double dt) {
+    _ask(dt);
+    releaseRecords();
+  }
+
+  void _ask(double dt) {
     // While the plans draw no picture, the next one most likely draws none
     // either: the screens over the kept picture show this frame at once.
     if (_noPictures && _onGpu.isEmpty && _waiting == null) {
@@ -327,6 +333,9 @@ class RenderHost {
   /// The newest plan arrived and not yet recorded.
   _Waiting? _waiting;
 
+  /// True while a plan that arrives waits for the step's ask (RecordHold).
+  bool _holding = false;
+
   /// Records the newest plan arrived, and no more in a UI frame than its
   /// recording budget allows: a plan that lands when the frame has spent it
   /// waits for the frame's end, and a newer one landing meanwhile replaces
@@ -356,55 +365,8 @@ class RenderHost {
     // After the messages already queued: a newer plan among them replaces
     // the waiting one first.
     Timer.run(() {
-      if (_mayRecord) _recordWaiting();
+      if (_mayRecord && !_holding) _recordWaiting();
     });
-  }
-
-  void _arrived(_Waiting w) {
-    w.arrivedUs = w.asked.elapsedMicroseconds;
-    _report(w.built);
-    if (_waiting case final old?) {
-      onTiming?.call('count.render.dropped', 1);
-      _prepare(old.built);
-      old.done.complete();
-    }
-    _waiting = w;
-    if (_mayRecord) _recordWaiting();
-  }
-
-  Future<void> _recordWaiting() async {
-    if (_awaitingRoom || _closed) return;
-    if (_onGpu.length >= _gpuFrames) {
-      _awaitingRoom = true;
-      while (_onGpu.length >= _gpuFrames) {
-        await _onGpu.first;
-      }
-      _awaitingRoom = false;
-    }
-    final w = _waiting;
-    if (w == null) return;
-    _waiting = null;
-    // At least a little, so the frame's first record counts.
-    _recordedMs += runner.lastRecordMs > 0.01 ? runner.lastRecordMs : 0.01;
-    onTiming?.call('render.awaitPlan', w.arrivedUs / 1000);
-    onTiming?.call(
-      'render.awaitRoom',
-      (w.asked.elapsedMicroseconds - w.arrivedUs) / 1000,
-    );
-    final run = _record(w.built, w.seq);
-    if (run == null) {
-      w.done.complete();
-      _noPicture(w.seq);
-      return;
-    }
-    _onGpu.add(run);
-    unawaited(
-      run.whenComplete(() {
-        _onGpu.remove(run);
-        w.done.complete();
-      }),
-    );
-    onRecorded?.call();
   }
 
   /// After a plan is recorded and submitted: the frame's idle point (the

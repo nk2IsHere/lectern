@@ -901,6 +901,8 @@ class Session {
     sw.reset();
     view.visibilityChanged.clear();
     presenting = shown;
+    // A step that asked for no plan ends the hold here.
+    renderer?.releaseRecords();
     return camera;
   }
 

@@ -60,6 +60,9 @@ extension _SessionStep on Session {
     // reports it as uncaught and the await never ends.
     final next = _next;
     _next = null;
+    // A plan that arrives now is recorded after this step asked for the next
+    // plan (RecordHold).
+    renderer?.holdRecords();
     final f = await (next ?? sim.frame(dt, drawRequest, trace: traceDraw));
     // The UI isolate waited this long for the sim (idle, not its work); a
     // Flutter frame painted meanwhile is its own sections, not the wait.
@@ -78,7 +81,11 @@ extension _SessionStep on Session {
     // The frames that run while the hosts sync would otherwise list the
     // scene that the open predicts on the build isolate, ahead of the
     // switch's first plan.
-    if (f.after == null) renderer?.switchAsked();
+    if (f.after == null) {
+      // A switch's step awaits its hosts and draws before it asks for a plan.
+      renderer?.releaseRecords();
+      renderer?.switchAsked();
+    }
     final held = Stopwatch()..start();
     if (episode) await syncHosts();
     onTiming?.call('syncHosts', held.elapsedMicroseconds / 1000);

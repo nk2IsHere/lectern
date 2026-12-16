@@ -74,6 +74,38 @@ and to structural causes. This page holds the latest measurement of each kind wi
 - The player's sim runs at about half the IPC of headless. The cause is the other threads' cache and memory traffic and
   the group's scavenges, not waiting or the clock.
 
+### The frame pipeline
+
+In paced real time the step of each display frame applies the sim's frame, asks the sim for its next frame and asks
+the build isolate for the plan of the frame. The plan and the sim's next frame arrive at about the same time, about a
+build after the ask. The UI isolate records a plan as soon as it arrives. A plan that arrived before the sim's frame
+was recorded first, and the step that applies the sim's frame and asks for the next plan waited behind that record of
+about 3 ms. The build and the record then ran one after the other, and the sim's wait (`sim.wait`) was mostly that
+record.
+
+While a step awaits the sim's frame, a plan that arrives is held (`RecordHold`). The step asks for the next plan and
+then records the held plan while the next plan builds. A step that asks for no plan ends the hold in `Session.apply`,
+and a scene switch ends it before its hosts load. Captures await each plan in turn and hold nothing.
+
+Beacon Town's free walk on the RTX at 3840 × 2160 (route ep201-owner, 435–490 s, `--pace=display`), main 7033a31a8
+against the hold, two rounds back to back at loads of 3 to 11 (`worst/runs/pipe-r*`, `worst/scripts/pipe_table.py`).
+A plan in series is one asked for within 1.5 ms after the submit of the plan before it. Times are p50 / p90 / p99 in
+ms.
+
+| Measure | main, round 1 | hold, round 1 | main, round 2 | hold, round 2 |
+|---|---|---|---|---|
+| Pictures a second | 101.5 | 116.1 | 86.3 | 107.9 |
+| Plans in series | 79 % | 36 % | 79 % | 19 % |
+| Plan period (ask to ask) | 8.76 / 11.51 / 14.91 | 8.33 / 8.57 / 12.34 | 10.57 / 15.13 / 21.77 | 8.61 / 10.48 / 15.09 |
+| Frame gap (`gap`) | 8.34 / 14.19 / 17.42 | 8.33 / 8.57 / 12.62 | 9.29 / 16.67 / 25.01 | 8.38 / 11.44 / 16.84 |
+| Record (`render.record`) | 3.01 / 3.97 / 8.01 | 2.35 / 2.90 / 8.00 | 3.52 / 5.25 / 9.05 | 3.53 / 5.78 / 9.20 |
+| The sim's wait (`sim.wait`) | 5.71 / 10.46 / 13.02 | 0.07 / 0.08 / 2.91 | 8.29 / 13.13 / 18.67 | 3.41 / 5.15 / 7.73 |
+
+In the second round the hold made pictures faster than the GPU finished them. The UI waited for room on the GPU
+(`render.awaitRoom`) 1.90 / 3.46 / 4.99 ms, and the GPU's own time from the completion callbacks was 4.08 / 8.32 /
+14.96 ms. The callbacks run after the UI's record and overstate the GPU's time (engine patch 0055 gives the real
+completion time).
+
 ### Allocation rules
 
 Per-frame code allocates nothing it can avoid ([decisions](../memory/decisions.md) "Retained frame state"). The `alloc`
@@ -2284,6 +2316,10 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
+- The frame pipeline ("The frame pipeline" above): the hold is measured only in Beacon Town on the RTX under Linux. The
+  M2 Pro, Windows, S1's windows and a scene switch under the hold are not measured. The UI's frame of the second
+  round waited for room on the GPU after the hold. The GPU time with engine patch 0055 decides whether that frame is
+  held by the GPU or by the presentation.
 - S1's GPU passes ("S1's GPU passes" above): the escape's frames on the RTX at 3840 × 2160 stay over 7.5 ms at p90
   (9.6) and p99 (13.3). On the M2 Pro at 3024 × 1890 they take 17.2 ms at p50. Left in order: a list of maps per screen tile
   for the occlusion pass's caster loop, which runs over up to 56 maps at every pixel of the escape; one pass for the
