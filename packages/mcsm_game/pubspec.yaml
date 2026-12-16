@@ -14,27 +14,27 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   prismarine_math:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   prismarine_ecs:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ecs
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   prismarine_kept:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_kept
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   prismarine_frame:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   mcsm_chore:
     path: ../mcsm_chore
   mcsm_enlighten:
@@ -45,7 +45,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   mcsm_lua:
     path: ../mcsm_lua
   mcsm_look:
@@ -60,17 +60,17 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_replay
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   prismarine_ui:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   vector_math: ^2.1.4
 dev_dependencies:
   # The build-time mods that the tools register (tool/src/build_mods.dart).
@@ -82,6 +82,6 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: 46811aad8e983d8f66ff758cecb646ca2763091f
+      ref: f407013e04709f756998b9a553de2b309e26be82
   lints: ^6.1.0
   test: ^1.33.0
