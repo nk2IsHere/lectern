@@ -2,8 +2,9 @@ part of 'look_passes.dart';
 
 /// A draw of the glow mask or the glow over pass kept with the main pass's
 /// draw that it draws again. It is the frame's draw while that draw is the
-/// same object and the values of its block, its switches, the view's size,
-/// the emissive map and the camera's axis are the same.
+/// same object and the values of its block, its switches, the view's size
+/// and the emissive map are the same. A glow over draw binds the camera's
+/// axis by its role.
 final class _GlowKept {
   _GlowKept(
     this.plan,
@@ -12,9 +13,7 @@ final class _GlowKept {
     this.width,
     this.height,
     this.map,
-    Uint8List? axis,
-  ) : _bits = block.buffer.asUint32List(block.offsetInBytes, block.length >> 2),
-      _axis = axis?.buffer.asUint32List(axis.offsetInBytes, axis.length >> 2);
+  ) : _bits = block.buffer.asUint32List(block.offsetInBytes, block.length >> 2);
 
   final DrawPlan plan;
 
@@ -26,28 +25,21 @@ final class _GlowKept {
   final int mode, width, height;
   final TextureRef? map;
   final Uint32List _bits;
-  final Uint32List? _axis;
 
   /// True when the draw holds for these inputs. [bits] holds the block's
-  /// values and [axis] the camera's axis of a glow over draw.
+  /// values.
   bool holds(
     int mode,
     int width,
     int height,
     TextureRef? map,
     Uint32List bits,
-    Uint32List? axis,
-  ) {
-    if (mode != this.mode ||
-        width != this.width ||
-        height != this.height ||
-        !identical(map, this.map) ||
-        !_same(bits, _bits)) {
-      return false;
-    }
-    final a = _axis;
-    return axis == null ? a == null : a != null && _same(axis, a);
-  }
+  ) =>
+      mode == this.mode &&
+      width == this.width &&
+      height == this.height &&
+      identical(map, this.map) &&
+      _same(bits, _bits);
 
   static bool _same(Uint32List now, Uint32List kept) {
     final n = kept.length;
@@ -102,12 +94,7 @@ extension _TtGlowKeep on LookPasses {
 
   /// The kept glow draw of [s] in [kept] for these inputs, the first that
   /// this pass did not take yet, or null.
-  DrawPlan? _keptGlow(
-    Expando<_GlowKept> kept,
-    _GlowSet s,
-    int mode,
-    Uint32List? axis,
-  ) {
+  DrawPlan? _keptGlow(Expando<_GlowKept> kept, _GlowSet s, int mode) {
     var k = kept[s.draw];
     while (k != null && k.used == _glowPass) {
       k = k.next;
@@ -115,7 +102,7 @@ extension _TtGlowKeep on LookPasses {
     if (k == null) return null;
     final n = _glowValuesOf(s);
     final bits = n == 4 ? _glowBits4 : _glowBits;
-    if (!k.holds(mode, width, height, s.emissive?.map, bits, axis)) {
+    if (!k.holds(mode, width, height, s.emissive?.map, bits)) {
       return null;
     }
     k.used = _glowPass;

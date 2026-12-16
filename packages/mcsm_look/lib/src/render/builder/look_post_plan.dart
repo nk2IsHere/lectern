@@ -749,7 +749,7 @@ extension _TtPostPlan on LookPasses {
   RenderPassPlan _glowMask(List<_GlowSet> sets, bool prepass, bool maxPass) {
     DrawPlan draw(_GlowSet s, bool over) {
       final mode = _TtGlowKeep._modeOf(s, over, prepass);
-      final kept = _keptGlow(_glowMasks, s, mode, null);
+      final kept = _keptGlow(_glowMasks, s, mode);
       if (kept != null) return kept;
       final e = s.emissive;
       final block = _glowBlock(_glowValuesOf(s));
@@ -785,7 +785,7 @@ extension _TtPostPlan on LookPasses {
       _keepGlow(
         _glowMasks,
         s,
-        _GlowKept(plan, block, mode, width, height, e?.map, null),
+        _GlowKept(plan, block, mode, width, height, e?.map),
       );
       return plan;
     }
@@ -831,21 +831,22 @@ extension _TtPostPlan on LookPasses {
         height,
         'D32_FLOAT_S8X24_UINT',
       );
+    // The camera's axis by its role: a draw kept from frame to frame binds
+    // the axis of this frame.
     final f = camera.forward;
     _glowAxis
       ..[0] = f.x
       ..[1] = f.y
       ..[2] = f.z
       ..[3] = 0;
-    Uint8List? info;
+    // alloc: once per target tag
+    final axisRole = _glowAxisRoles[_tag] ??= FrameRole(_n('S1 GlowMaxInfo'));
+    _frameBlocks[axisRole.block] = _slots.roleCopy(axisRole, _glowAxisBytes);
+    final axis = axisRole.block;
     DrawPlan draw(_GlowSet s) {
       final mode = _TtGlowKeep._modeOf(s, true, false);
-      final kept = _keptGlow(_glowOvers, s, mode, _glowAxisBits);
+      final kept = _keptGlow(_glowOvers, s, mode);
       if (kept != null) return kept;
-      // alloc: the camera's axis, made when a glow over draw changes
-      final axis = info ??= Float32List.fromList(
-        _glowAxis,
-      ).buffer.asUint8List();
       final block = _glowBlock(_glowValuesOf(s));
       final plan = DrawPlan(
         label: 'glow over ${s.draw.label}',
@@ -871,7 +872,7 @@ extension _TtPostPlan on LookPasses {
       _keepGlow(
         _glowOvers,
         s,
-        _GlowKept(plan, block, mode, width, height, s.emissive?.map, axis),
+        _GlowKept(plan, block, mode, width, height, s.emissive?.map),
       );
       return plan;
     }

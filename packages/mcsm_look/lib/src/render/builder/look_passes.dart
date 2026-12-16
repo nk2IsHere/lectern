@@ -200,7 +200,8 @@ class LookPasses extends PassSet {
   late final _glowBits = Uint32List.view(_glowValues.buffer);
   late final _glowBits4 = Uint32List.view(_glowValues.buffer, 0, 4);
   final _glowAxis = Float32List(4);
-  late final _glowAxisBits = Uint32List.view(_glowAxis.buffer);
+  late final _glowAxisBytes = _glowAxis.buffer.asUint8List();
+  final _glowAxisRoles = <String, FrameRole>{};
   var _nextRowId = 0;
 
   /// The target [name] of the scenes being built as a texture, one object
