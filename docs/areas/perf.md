@@ -118,11 +118,14 @@ byte (`route_plan --digests`).
 - **The build, both seasons.** The frame source numbers its agents and gives each a place version and a pose version
   beside its keys' version. Agent memos are found by number (`AgentMemo`). A look is kept while every key that it read
   reads the same (`LookKeyReads`). An agent keeps its draws while its versions, keys, rig, mesh list and texture swaps
-  hold. An agent whose place alone moved keeps its draw list and places its spheres again.
+  hold. An agent whose place alone moved keeps its draw list and places its spheres again. A change of the world's
+  attachments no longer makes the frame source walk every agent.
 - **S2's builder.** Kept draws bind the frame's blocks by role (`FrameRole`) and return the same draw object per batch
   and pass slot (`mesh_draw_kept.dart`, `KeepSlot`). Frame roles go through rings of three blocks (`FrameSlots.roleCopy`,
   `BlockRing`). Every skinned mesh of a frame skins in one dispatch (`mesh_skin_batch.dart`). A local light keeps its
-  casters and each face's draws while its casters hold (`ShadowFaceMemo`, `CasterCorners`). The key light's scene box
+  casters and each face's draws while its casters hold (`ShadowFaceMemo`, `CasterCorners`). The casters are entities
+  of the build's own store (`build.yaml`) with their posed spheres and light groups, and a chunk system
+  (`ReachLights`) tests the casters that moved and the lights that changed. The key light's scene box
   and the skinned casters are kept per agent by its versions. The main pass keeps last frame's opaque order while its
   draws and sort keys hold.
 - **S1's builder.** An agent keeps its sets and draws while its look, textures and sets hold. It keeps its bounds,
@@ -273,8 +276,10 @@ percent.
 
 A local light keeps its casters and each face's draws while its casters hold. The main pass gives its unskinned
 opaque batches as rows. The local lights' passes, caster lists and atlas cells are about 5 % of the build in Beacon
-Town (two casting lights) and about a fifth at Fred Town (about ten lights, 1,660 casters a frame). They move into
-systems over the store's components in part 4 of the [computation on the store](../superpowers/specs/2026-12-16-ecs-compute-design.md).
+Town (two casting lights) and about a fifth at Fred Town (about ten lights, 1,660 casters a frame). Since part 4 of
+the [computation on the store](../superpowers/specs/2026-12-16-ecs-compute-design.md) the reach of the lights runs as
+a chunk system over the build's store, on the build isolate. The build took as long as before in Beacon Town and the
+escape (2026-12-17, the RTX at loads under 2).
 
 ### S1's GPU passes
 
