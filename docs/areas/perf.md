@@ -1375,6 +1375,11 @@ Every window paints more of its pictures: the courtyard 119.6 to 119.7 a second 
 the GPU and the records move within the noise of the pairs. The escape's slow `skin once` came in one run of each build
 and made its only waits for room on the GPU.
 
+Frame Delivery's two values on the build with the setting, back to back at loads of 1.1 to 1.6 (`worst/runs/ug-r4-*`):
+the courtyard painted 119.7 pictures a second with Smooth and 104.3 with Low Latency, which left 110 of 864 plans
+unpainted. Beacon Town painted 114.3 with Low Latency against 118.0 with Smooth in the rounds above. The pair's Smooth
+run of Beacon Town ran beside another job at a load of 20 and does not count.
+
 ### The change-driven build
 
 The build of Ep201's Beacon Town free walk (the owner's route of 0.4.10, 430–488 s) with the agent numbers and
