@@ -20,6 +20,7 @@ import 'sliced_mesh_stem.dart';
 
 part 'runtime_frame_agents.dart';
 part 'runtime_frame_changes.dart';
+part 'runtime_frame_looks.dart';
 part 'runtime_frame_scenes.dart';
 part 'runtime_frame_rows.dart';
 part 'runtime_frame_store.dart';
@@ -100,12 +101,11 @@ class RuntimeFrameSource
   KeyMarks get lookKeyMarks => runtime.props.keyMarks;
 
   @override
-  int lookVersion(String agent, String? scene) => runtime
-      .agentSet(
-        agent,
-        entry: scene == null ? null : runtime.slice.agent(agent, scene: scene),
-      )
-      .deepVersion;
+  int lookVersion(String agent, String? scene) =>
+      _lookSet(agent, scene).deepVersion;
+
+  /// The property sets that [lookVersion] reads, by scene ([_LookSets]).
+  final _lookSets = <String?, _LookSets>{};
 
   /// The shown scene's Enlighten maps this frame (the session's
   /// EnlightenUpdate.maps headless, the draw answers' in the player).
