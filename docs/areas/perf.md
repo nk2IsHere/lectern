@@ -1752,6 +1752,16 @@ escape's frames over 9 ms are single parts of 7 to 13 ms, mostly SMAA's edges, t
 FX_PostColor and the glow's composite, passes of 0.2 to 0.4 ms in the other frames. D1's 24 captures and those of the
 courtyard and the escape are byte-identical with the gathers' build.
 
+A timestamp layer's GPU times on the RTX (`$MCSM_DATA/evidence/uigpu`) gave skin once 7.5 to 11.3 ms in place of 0.1 ms
+in every third frame of the escape from about 788 s, in 4 of 9 runs on main. At 787.9 s skin once's output, the plan
+buffer `skin:once`, is made again at a larger size for a new place. Main's runner makes the three copies of a plan
+buffer in host-visible memory. In the slow runs one of the three new copies fell outside the card's small window of
+host-visible device memory into system memory. The dispatch then wrote the skinned vertices across the bus in the
+frames of that copy. With prismarine `s1tails` the runner makes a plan buffer without initial bytes in device-private
+memory. Three runs of the escape with the change gave skin once 0.10 / 0.12 ms at p90 and p99 and at most 1.7 ms. The frame's
+GPU time at 786 to 806 s was 4.97 / 8.81 / 10.78 and 4.95 / 9.47 / 10.87 ms at p50 / p90 / p99, against 5.66 / 15.53 /
+16.57 in a slow run of main and 4.94 to 5.13 / 9.33 to 10.01 / 10.69 to 10.93 in its other runs.
+
 ### The sim's chore engine
 
 The headless sim before and after the chore engine's kept lookups, sampler pools and layer clears (`route_bench`
@@ -2065,6 +2075,27 @@ The plans by digest at 30 times of each window over a replica, through the codec
 the escape, the courtyard, the Town Fair and Beacon Town (`worst/scripts/sb2-dig2.sh`). The captures of D1, Beacon
 Town, the courtyard, the escape and the Town Fair with their events and audio are main's byte for byte on the RTX under
 Vulkan (`sb2-caps.sh`, `sb2-capcmp.sh`). The tests of mcsm_look, mcsm_game, mcsm_runtime and prismarine_frame pass.
+
+The census of 2026-12-16 on 97ac91a11 found Ep106's mansion (route `ep106-A`, 3,745–3,790 s) at 25 plans a second
+on the RTX. Each plan took 6 to 10 ms to build and 21 to 33 ms in the plan writer. Of 1,350 frames, 85 had a sim
+tick over 15 ms. A run of that tree under perf and an off-CPU trace (`bpftrace` on the scheduler's switches,
+`worst/scripts/s1t-trace.sh`, run `s1t-tr-m6-106`) repeats it. Skin once's joint table had a range for each place of
+the frame and was rewritten in each frame. The writer copied it into a new malloc block in each plan: 67 % of the build
+isolate's samples, half of them the kernel's faults on the new pages, with `free` another 11 %. The sim's long ticks
+were time off the CPU in whatever phase ran (`sim.tick` 20 to 48 ms against `sim.tickCpu` 4 to 9 ms in `g.postUpdate`,
+`g.apply`, `g.chores` and the others), in the same seconds as the build's own waits. The sim's own `mmap` waited twice
+for 12 ms on the address space's lock there. Main's table with one range for each JointInfo block (1da3d2572) removes
+it. Main ede314abe in the same window gives the tick 2.77 / 3.60 / 5.52 ms, the build of one plan 2.33 / 3.07 / 4.39,
+the encode 0.24 / 0.35 / 0.97 and the frame gap 8.33 / 8.34 / 11.07 at p50 / p90 / p99 with 115 plans a second. Its
+sim was 0.97 ms off the CPU at p99.
+
+On main the build of one plan stays under 7 ms at p99 in the census's other S1 windows that a run checked, except
+where agents come into view. Ep105's 1,072–1,117 s gives 1.79 / 3.80 / 4.72 ms, with two builds over 7 ms, the first
+plan after the start. Ep101's 2,856–2,901 s under perf gives 2.63 / 3.50 / 4.67 ms, with two builds over 7 ms. Ep106's 1,090–1,135 s under perf gives 3.62 / 4.98 / 8.93 ms. Its 29 builds over 7 ms come at the
+window's start and at 1,105 to 1,108 s, as agents come into view: five new draws a frame, the agents' draws 4.0 against
+1.8 ms a build, the shadow passes 2.3 against 0.8 and the kept draws 1.1 against 0.5. Some of them hold 1 to 2 ms of a
+rig read and its JSON decoded in the frame by skin once's first draw of a primitive. The sim's tick doubles in the same
+frames with clips loaded in the frame.
 
 Left of S1's build, by the escape's and the courtyard's profiles:
 
@@ -2693,6 +2724,8 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 | `load.*` | a lazy load |
 | sim wait high, game phases high, no load | the sim's own frame, or a CPU-loaded machine |
 | `loop.untimed` high | the UI isolate held outside our timed work (the tick, a record outside it, an idle collection): GC pauses inside a frame, Flutter's frame, timers, messages, the OS |
+| `sim.tick` far above `sim.tickCpu`, the long phase another in each frame | the sim's thread was off the CPU: a collection of another isolate, the address space's lock while another isolate maps and frees large native blocks, or a loaded machine; an off-CPU trace of the scheduler's switches (`worst/scripts/s1t-trace.sh`) gives the thread's states and kernel stacks |
+| `loop.untimed` high | the UI isolate held outside our timed work: GC pauses, Flutter build/layout (the panel), timers, the OS |
 | gap well above the bars, nothing untimed | idle: display refresh, the GPU or the OS |
 | a gap of 40–150 ms at a route's window resize | every full-size render target made again (~70 targets, ~200 MB); Flutter's frame queues behind our command buffer with the GPU idle; one long frame per resize, not play |
 
@@ -2709,13 +2742,6 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 - The escape's `skin once` (S1's build): 10.5 to 11.3 ms of GPU in one frame of five at 787–800 s against 0.1 ms ("The
   RTX at 120 Hz" above), the escape's only frames over 7.5 ms at p99. Not traced to its cause.
 - S1's GPU passes ("S1's GPU passes" above): the escape's frames on the RTX at 3840 × 2160 stay over 7.5 ms at p90
-  (9.6) and p99 (13.3). On the M2 Pro at 3024 × 1890 they take 17.2 ms at p50. Left in order: a list of maps per screen tile
-  for the occlusion pass's caster loop, which runs over up to 56 maps at every pixel of the escape; one pass for the
-  resolve, the glow's composite, the depth of field's composite and FX_PostColor, of the 13 full-view post passes; the
-  occlusion filters (0.9 ms on the M2 Pro, 0.5 on the RTX); a GPU time per pass from the engine (timestamp queries),
-  as `MCSM_GPU_PARTS` cannot rank passes on Metal and the slowest frames on the RTX are single parts of 6 to 27 ms.
-  Not checked: D1 against its reference and the Mac's captures after the early exit and the gathers, the gathers on
-  Metal, S2's windows and 1080p on the Mac, the Vulkan validation layer, Windows and the corpus.
   (9.2 to 9.4) and p99 (12.7 to 13.8) with the occlusion pass's cells. On the M2 Pro at 3024 × 1890 they took 17.2 ms
   at p50 before the cells. Left in order: the escape's slow frames, single post parts of 7 to 13 ms whose work is 0.2
   to 0.4 ms, which need a GPU time per pass from the engine (timestamp queries), as `MCSM_GPU_PARTS` cannot rank
@@ -2725,7 +2751,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   merges remain open, the resolve into the glow's composite and the depth of field's composite with FX_PostColor,
   each of about 0.13 ms on the RTX, with the targets' 8-bit rounding done in the shader. Not checked: the cells on
   Metal and the M2 Pro (the build translates the shader to Metal), D1 against its reference, S2's windows, the Vulkan
-  validation layer, Windows and the corpus.
+  validation layer, Windows and the corpus. Plan buffers in device-private memory are checked on the RTX under Linux
+  only. Not checked: the M2 Pro, Windows, the Vulkan validation layer and S2's windows, whose skin batch output and
+  cascade arguments are such buffers too.
 - The sim's frame store (steps 2 to 5 of the [ECS frame
   store](../superpowers/specs/2026-12-15-ecs-frame-store-design.md)): the replicas still apply the live agents, the
   attachments and the property delta, which the [step 4
@@ -2824,10 +2852,13 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   state of the sim store without free slots (above) is not traced to its cause. Not checked: Windows, the
   M2 Pro, the Vulkan validation layer, the corpus, Ep204's cliffs, Ep205's office, S1 scenes other than the escape
   and the courtyard and a replay with packed poses in `route_plan`, whose sim keeps poses as maps.
-- S1's build ("S1's build" above): the plan writer's role slots are on prismarine's branch `s1build2` (ce3925e), which
-  a pin of mcsm needs. The second round's cuts are measured on the workstation's RTX under Linux only. Not checked:
-  Windows, the M2 Pro, the Vulkan validation layer, the corpus and S1 windows other than the escape, the courtyard,
-  the Town Fair and D1.
+- S1's build ("S1's build" above): the second round's cuts and the census windows on main are measured on the
+  workstation's RTX under Linux only. Left: the frames in which agents come into view (Ep106's 1,105 to 1,108 s, up to
+  9 ms under perf), whose agents' and shadow draws are made new and whose skin once reads a rig's glb and decodes its
+  JSON in the frame for each new primitive. A read of a scene's rigs off the frame, before their agents first draw,
+  would take 1 to 2 ms off some of those frames. The rest grows with the agents in view. Not checked: Windows, the M2
+  Pro, the Vulkan validation layer, the corpus and the census's S1 windows other than the escape, the courtyard, the
+  Town Fair, D1, Ep106's 1,090 and 3,745 s, Ep105's 1,072 s and Ep101's 2,856 s.
 - The change-driven S1 build (above) leaves the build of each visible agent's kept draws: each set's blocks given to
   the frame by role, its steady marks and the agent's lists. An agent whose texture flipbook keys move in each frame
   reads its look again and makes its draws again (10 agents a frame in Ep105's new world): its look could stay with
