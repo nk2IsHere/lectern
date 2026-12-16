@@ -338,22 +338,27 @@ extension _TtAgentKeep on LookPasses {
     return byFrame[frame] ??= AgentMemo();
   }
 
-  /// Whether any light that casts takes [look]'s agent: one of its sets'
-  /// groups in the light's groups ([castsFor]).
-  bool _castsAny(
-    AgentLook look,
-    List<(String, TtMaterial, int, LookObject, _Prim)> sets,
-  ) {
+  /// Whether any light that casts takes [look]'s agent: one of the groups
+  /// of its sets [kept] in the light's groups ([castsFor]).
+  bool _castsAny(AgentLook look, _AgentSets kept) {
     if (_castLights.isEmpty) return false;
-    final groups = _castGroups..clear();
-    for (var i = 0; i < sets.length; i++) {
-      groups.add(look.groupFor(sets[i].$2.diffuseTexture));
+    var groups = kept.castGroups;
+    if (groups == null || !identical(kept.castGroupsLook, look)) {
+      groups = kept.castGroups = _castGroupsOf(look, kept.sets);
+      kept.castGroupsLook = look;
     }
     for (var i = 0; i < _castLights.length; i++) {
       if (castsFor(look, _castLights[i], groups)) return true;
     }
     return false;
   }
+
+  // alloc-cold: an agent's sets or look made again
+  /// The light groups of the diffuse textures of [sets] under [look].
+  static Set<String> _castGroupsOf(
+    AgentLook look,
+    List<(String, TtMaterial, int, LookObject, _Prim)> sets,
+  ) => {for (final s in sets) look.groupFor(s.$2.diffuseTexture)};
 
   /// Whether [kept] holds the first [n] floats of [now], bit for bit.
   static bool _sameLit(Float32List kept, Float32List now, int n) {

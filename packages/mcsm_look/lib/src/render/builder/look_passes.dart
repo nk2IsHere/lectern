@@ -386,7 +386,6 @@ class LookPasses extends PassSet {
   final _packedFrom = Expando<ObjectLighting>();
   final _agentLighting = KeptMap<LookObject, List<Vector4>>.identity();
   final _agentSolved = KeptMap<LookObject, ObjectLighting>.identity();
-  final _castGroups = KeptSet<String>();
   final _cullSphere = Sphere.centerRadius(Vector3.zero(), 0);
   final _toMid = Vector3.zero();
   var _litScratch = Float32List(256);

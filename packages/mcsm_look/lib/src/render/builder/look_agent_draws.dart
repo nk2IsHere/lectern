@@ -239,7 +239,7 @@ extension _TtAgentDraws on LookPasses {
             );
       }
     }
-    if (!inView && !_castsAny(look, sets)) {
+    if (!inView && !_castsAny(look, kept)) {
       if (a.bones == null && !still) {
         // alloc: an agent whose sets changed
         final m = _AgentMemo(

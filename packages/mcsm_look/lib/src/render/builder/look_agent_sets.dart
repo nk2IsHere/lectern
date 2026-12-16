@@ -24,6 +24,11 @@ final class _AgentSets {
 
   final sets = <(String, TtMaterial, int, LookObject, _Prim)>[];
 
+  /// The light groups of the sets' diffuse textures under [castGroupsLook]
+  /// (LookPasses._castsAny).
+  Set<String>? castGroups;
+  AgentLook? castGroupsLook;
+
   /// Each set's texture instance epoch when its mode was read
   /// (AgentLook.textureInstanceEpochOf: a texture instance's keys read
   /// again with the look kept, its alpha mode among them).
