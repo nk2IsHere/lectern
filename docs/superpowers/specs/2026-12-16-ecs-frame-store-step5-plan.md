@@ -77,39 +77,57 @@ the store made again larger.
 ## Area 2: the replicas go
 
 The profile puts the build's reads of the replicas at about 2 % of the build and their apply at 0.08 ms a frame on each
-isolate. The property delta is under 0.1 % of the sim. This area takes the replicas out for the design's sake more
-than for milliseconds, and its order follows its risk.
+isolate. The property delta is under 0.1 % of the sim. Taking the replicas out gives no milliseconds in Beacon Town or
+Sky City, and this step does not build it. The parts and their design stay here for the step that does, in the order
+of their risk.
 
-1. Attachments. A component `Attachment` per entity: the parent's entity, the node's string id, the attachment's
-   rotation and translation, written by the sim where `AgentWorld` records or drops a runtime attachment and read
-   again when the scan or the live agents change. Its version moves only with an attachment, which the frame source's
-   walk of a chain needs. The snapshot's `WorldDelta.locations` and `removedLocations` go.
+1. Attachments. A component `Attachment` per entity: the parent's name and the node as ids of the string table and the
+   attachment's rotation and translation as doubles, written by the sim where `AgentWorld` records or drops a runtime
+   attachment. Its version moves only with an attachment, which the frame source's walk of a chain needs, and its
+   change log moves the replica's `locationVersion`. The world keeps the attachment of a name for the name's life,
+   live or not, and the replica's `parentOf` reads it for a parent that is not live: such attachments need entities of
+   their own. The snapshot's `WorldDelta.locations` and `removedLocations` go.
 2. Live agents. An entity per live name holds the entry that the name finds. The replicas also need every other live
    entry of a name and its scene's priority: a pool of entries on the name's entity, with the scenes as ids of the
    string table. The snapshot's `liveAgents` goes.
-3. The property delta needs a design of its own. The build reads arbitrary keys of each agent through its look, with
-   values of many types and the sets' parents. Two forms: property sets as entities whose keys are a pool of key
-   Symbols and typed values with a version per set, or a change log of the keys written per set in the store, read
-   into the replica's sets. Both keep a reader's copy of the sets, since the reads walk the parents. The design is
-   written before it is built.
+3. The property delta. The build reads arbitrary keys of each agent through its look and the builder, with values of
+   many types, through the sets' parents, write targets and embedded sets, and marks its agents by the sets' deep
+   versions. Two forms fit the store.
+   - Property sets as entities of a second schema: per set a pool of key Symbols, a pool of typed values (numbers and
+     colours as floats, strings and handles as ids of the string table, containers encoded as bytes), a pool of parent
+     sets, the write target, the flags and a version. The reader walks the parents in the store and decodes a value
+     when it reads it.
+   - A change log: per frame the keys written in each set with their encoded values in a byte pool of the store, which
+     the reader applies to its own sets.
+
+   The first re-implements the property store's reads over the store and decodes a Dart value at each read. The second
+   keeps the reads and the reader's sets as they are and takes the delta out of the message, at the cost of encoding
+   each written value once. The second is the one to build.
 4. The UI's replica reads the camera, the drawn camera's world and the prefs' set. Once 1 to 3 are in the store, the UI
    reads those from it and its replica goes. The build's replica goes last.
 
 ## Area 3: the per-agent data of the movers and the chores
 
-The poses pass is 25.7 % of the sim in Beacon Town, and most of it is the clips' samples and the joint mixes, whose
-arithmetic and order stay the exe's. In Ep105's Sky City (route `ep105-A`, 2374 to 2417 s) the poses pass is about
-60 % of the tick. A profile of Sky City on the RTX after area 1 decides whether the per-agent data of the movers and
-the chores move into components: only a walk whose cost is the layout, such as the bindings' walk or the lookups by
-name, is moved, and only where it measures faster.
+A profile of Ep105's Sky City on main (route `ep105-A` from 2380 s, the release player on the RTX) gives the sim's
+isolate 9,001 samples at a tick of 7.25 ms and an extraction of 1.35 ms at the median. The poses pass is 45.7 % of
+them: the clips' samples 12.5 %, the joint mixes (`JointFrame.mix`) 10.5 %, the copy of each mixed joint into the
+agent's kept joint values (`JointFrame.store`) 5.5 % and the look-ats 3.7 %. The values pass is 18.9 % and the
+extraction 14.9 %. Lookups by name are about 3 %.
+
+The samples and the mixes are the exe's arithmetic. The part that the layout costs is `JointFrame.store`, which writes
+seven floats a joint into two typed lists of each of the agent's joint values, objects spread over the heap, and the
+fill of the store's poses from the same objects. A pose as one flat list of seven floats a joint per agent, written by
+the mix and copied whole into the store, would take most of both: about 0.5 ms in Sky City and under 0.1 ms in Beacon
+Town. It changes the chore engine's pose type, which every reader of a pose uses: the world's joint poser, the
+look-ats, the private look nodes, the snapshot's packer and the held skeletons' lists. This step does not build it.
 
 ## Checks
 
 1. Narrow while working: `route_plan --replica --rows --codec --native --digests` over Beacon Town's window against
    main, the store data test, one capture.
-2. Once at the end, over the areas built: the digests over Beacon Town, Fred Town and the courtyard against main; captures of D1,
-   Beacon Town, Fred Town and the courtyard on the workstation, byte for byte against main, the last three with
-   `--sim=isolate`; `route_bench` fingerprints of those routes and of Sky City; `alloc_check` with the sim's, build's
-   and UI's KB a frame against main; the sim's tick and extraction, the build's CPU, the record and the frame gap in
-   Beacon Town and Fred Town, main against the branch in two back-to-back RTX rounds; the tests of the touched packages,
-   the lints and `flutter analyze` of the player.
+2. Once at the end, over the areas built: the digests over Beacon Town, Fred Town and the courtyard against main;
+   captures of D1, Beacon Town, Fred Town and the courtyard on the workstation, byte for byte against main, the last
+   three with `--sim=isolate`; `route_bench` fingerprints of those routes and of Sky City; `alloc_check` with the sim's,
+   build's and UI's KB a frame against main; the sim's tick and extraction, the build's CPU, the record and the frame
+   gap in Beacon Town and Fred Town, main against the branch in two back-to-back RTX rounds; the tests of the touched
+   packages, the lints and `flutter analyze` of the player.
