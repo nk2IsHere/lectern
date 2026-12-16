@@ -118,8 +118,8 @@ extension ChoreEngineFinish on ChoreEngine {
   }
 
   /// An agent's pose of the frame ([evaluatePoses]) over its values [v].
-  /// Writes the agent's finish into its records, which the next run of the
-  /// pose store mixes, and returns the state over its pose views.
+  /// Writes the agent's finish into its records for the next run of the pose
+  /// store. Returns the state over its pose views.
   /// [hold]: the skeleton does not mix this frame
   /// ([EngineRules.skeletonsMixWhenDrawn]): joint 0 mixes, as the exe's
   /// root-only update does, unless [holdsRoot], and every other joint keeps

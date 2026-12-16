@@ -171,8 +171,8 @@ final class ChorePoses {
   }
 
   /// Gives [id] the name slots of [slots] with the held value of each from
-  /// [held] or none, and two ranges of the pose and the absolute pose. Both
-  /// ranges keep their values where the count of slots stays.
+  /// [held] or none. Gives it two ranges of the pose and two of the absolute
+  /// pose. Both ranges keep their values where the count of slots stays.
   // alloc-cold: a skeleton bound to an agent
   void bind(int id, PoseSlots slots, JointValue? Function(String name) held) {
     final n = slots.length;

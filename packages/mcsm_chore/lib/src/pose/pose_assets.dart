@@ -12,7 +12,7 @@ import '../slice/slice_index.dart' show SkeletonData;
 /// The skeletons, plans, samplers, key pools, masks and mirror constants
 /// that the pose system reads, in asset tables. The sim's isolate adds a row
 /// at the first use of a skeleton, a plan or a mask and does not change it
-/// after. A table that is full is made again at twice its size, and
+/// after. A table that is full is made again at twice its size. Then
 /// [generation] moves.
 final class PoseAssets {
   // alloc-cold: once per pose store
@@ -151,8 +151,8 @@ final class PoseAssets {
 
   /// The row of the plan of [clip] over [sk] under [gm] and [mirror], made at
   /// its first use. Its joints are the clip's bound pose joints and then its
-  /// additive ones, each with the skeleton joint that it writes, -1 for
-  /// none, and its mask weight.
+  /// additive ones. Each has its mask weight and the skeleton joint that it
+  /// writes, -1 for none.
   int plan(Clip clip, SkeletonData sk, GroupMask gm, List<int>? mirror) {
     final keys = _plansOf[clip];
     if (keys != null) {
@@ -507,8 +507,8 @@ const _kAddress = 0, _kLength = 1;
 const _mirrorFields = [FieldDef('c', FieldType.f64, count: mirrorWords)];
 const _rC = 0;
 
-/// The columns of the pose tables on one isolate, for the hot loops, and the
-/// key pools in native memory as views made at their first read.
+/// The columns of the pose tables on one isolate for the hot loops. The key
+/// pools in native memory are views made at their first read.
 final class PoseAssetViews {
   // alloc-cold: once per isolate and generation of the tables
   PoseAssetViews._(List<AssetTable> t)

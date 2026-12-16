@@ -3,8 +3,7 @@
 part of 'engine.dart';
 
 /// The row of an animation binding's plan in the pose store's asset
-/// tables, and the clip, skeleton, group mask and mirror table that it is
-/// of.
+/// tables with the plan's clip, skeleton, group mask and mirror table.
 final class _PlanRef {
   _PlanRef(this.clip, this.skeleton, this.mask, this.mirror, this.row);
 

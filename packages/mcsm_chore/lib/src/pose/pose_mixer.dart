@@ -11,7 +11,7 @@ import '../mix/mixer.dart' show JointOps, JointValue;
 /// A value is a slot of 8 float32s in [v] (rotation x, y, z, w, translation
 /// x, y, z, one unused). An entry is an index into the e* lists. A layer
 /// chains each joint's entries in order. Layers are numbers from 0, each over
-/// the [joints] of the agent's skeleton, and are empty until their first
+/// the [joints] of the agent's skeleton. A layer is empty until its first
 /// entry after [begin]. The kernels are [JointOps]' arithmetic operation for
 /// operation with its exact slerp, rounding to float32 where it does, so
 /// results are bit-identical.
@@ -38,7 +38,7 @@ final class PoseMixer {
   /// The joints of each layer.
   int joints = 0;
 
-  /// Per layer and joint its first and last entry, and per layer the joints
+  /// The first and last entry per layer and joint. The joints of each layer
   /// in the order of their first entries.
   Int32List _head = Int32List(0), _tail = Int32List(0);
   Int32List _touched = Int32List(0);

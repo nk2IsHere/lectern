@@ -20,11 +20,11 @@ final class PoseOps {
   /// The asset tables that the records' rows are of.
   final PoseAssets assets;
 
-  /// The records, [opWords] words each, and their count.
+  /// The records of [opWords] words each and their count.
   var ops = Float64List(opWords * 64);
   int count = 0;
 
-  /// The literal values, eight floats each, and their count.
+  /// The literal values of eight floats each and their count.
   var values = Float32List(8 * 16);
   int valueCount = 0;
 
