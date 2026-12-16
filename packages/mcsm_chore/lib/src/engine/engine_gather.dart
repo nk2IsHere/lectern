@@ -339,7 +339,7 @@ extension _ChoreGather on ChoreEngine {
             // the resource's mask, at its weight.
             if (ops != null) {
               final a = ops.assets, plan = a.plan(ac, sk, gm, null);
-              ops.sample(
+              ops.writeSample(
                 layer.joints,
                 plan,
                 a.planJoints(plan),
@@ -368,7 +368,7 @@ extension _ChoreGather on ChoreEngine {
                 sk,
                 frame: ChoreEngine._composeOrNull(frame, target),
               ).parts();
-              if (masks) ops.covered(parts.joints);
+              if (masks) ops.writeCovered(parts.joints);
               // The nested mixer's entry masks lower additive layers at its
               // resource controller's contribution (the mask scale w): a
               // fading nested chore lets the look-at under it through as it
@@ -397,7 +397,7 @@ extension _ChoreGather on ChoreEngine {
             // struggle_yankHeartSecondTime_3].
             if (masks) {
               final weights = gm.weights;
-              ops.cover(
+              ops.writeCover(
                 layer.joints,
                 weights == null ? -1 : ops.assets.mask(weights),
                 b.additiveMix,
@@ -421,7 +421,7 @@ extension _ChoreGather on ChoreEngine {
         }
         if (_wantJoints && !gm.drop && sk != null && ops != null) {
           final plan = _planOf(b, ops.assets, clip, sk, gm, mirror);
-          ops.sample(
+          ops.writeSample(
             layer.joints,
             plan,
             ops.assets.planJoints(plan),
@@ -708,7 +708,7 @@ extension _ChoreGather on ChoreEngine {
               final a = sk.joints[j].animTranslationScale;
               t = _poseS..setValues(ts.x * a.x, ts.y * a.y, ts.z * a.z);
             }
-            ops?.entry(
+            ops?.writeEntry(
               layer.joints,
               j,
               q,

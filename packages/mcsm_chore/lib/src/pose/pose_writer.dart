@@ -41,7 +41,7 @@ final class PoseOps {
   }
 
   /// A new layer.
-  int layer() => layers++;
+  int newLayer() => layers++;
 
   @pragma('vm:prefer-inline')
   int _record() {
@@ -68,9 +68,10 @@ final class PoseOps {
 
   /// Samples plan [plan] of [joints] joints at [time] into [layer], with the
   /// identity entries of an additive mask when [maskIdentity] holds.
-  // Keep the parameters positional. AOT passes the doubles of a method with
-  // named parameters boxed, a box per call.
-  void sample(
+  // The methods' names are their own and their parameters positional. AOT
+  // passes the doubles of a method boxed when the method has named
+  // parameters or a selector that a dynamic call shares.
+  void writeSample(
     int layer,
     int plan,
     int joints,
@@ -93,7 +94,7 @@ final class PoseOps {
   }
 
   /// Adds rotation [q] and translation [t] to joint [joint] of [layer].
-  void entry(
+  void writeEntry(
     int layer,
     int joint,
     Quaternion q,
@@ -131,7 +132,7 @@ final class PoseOps {
 
   /// Mixes [child] into [parent] at [priority] under the mask of row [mask],
   /// -1 for none.
-  void merge(
+  void writeMerge(
     int parent,
     int child,
     int mask,
@@ -150,14 +151,14 @@ final class PoseOps {
     d[o + 7] = 0;
   }
 
-  void covered(int child) {
+  void writeCovered(int child) {
     final o = _record(), d = ops;
     d[o] = opCovered;
     d[o + 1] = child.toDouble();
     d.fillRange(o + 2, o + opWords, 0);
   }
 
-  void cover(
+  void writeCover(
     int layer,
     int mask,
     double additiveMix,
@@ -175,7 +176,7 @@ final class PoseOps {
     d[o + 7] = 0;
   }
 
-  void blend(int layer, double weight, int priority) {
+  void writeBlend(int layer, double weight, int priority) {
     final o = _record(), d = ops;
     d[o] = opBlend;
     d[o + 1] = layer.toDouble();
@@ -187,7 +188,7 @@ final class PoseOps {
     d[o + 7] = 0;
   }
 
-  void blendEntry(int plan, int joints, double time, double weight) {
+  void writeBlendEntry(int plan, int joints, double time, double weight) {
     final o = _record(), d = ops;
     d[o] = opBlendEntry;
     d[o + 1] = 0;
@@ -200,7 +201,7 @@ final class PoseOps {
     hints += 2 * joints;
   }
 
-  void blendEnd(int layer) {
+  void writeBlendEnd(int layer) {
     final o = _record(), d = ops;
     d[o] = opBlendEnd;
     d[o + 1] = layer.toDouble();
@@ -209,7 +210,7 @@ final class PoseOps {
 
   /// A private look node's value [p] for host joint [joint], applied by the
   /// next [finish].
-  void look(int joint, JointValue p) {
+  void writeLook(int joint, JointValue p) {
     _lookFirst = _lookCount == 0 ? valueCount : _lookFirst;
     _put(p.rotation.storage, p.translation.storage, joint.toDouble());
     _lookCount++;
@@ -218,8 +219,8 @@ final class PoseOps {
   int _lookFirst = 0, _lookCount = 0;
 
   /// Finishes [layer], -1 for none, into pose range [posed] and absolute
-  /// range [absolute] with the looks since the last finish.
-  void finish(
+  /// range [absolute] with the looks since the last [writeFinish].
+  void writeFinish(
     int layer,
     int posed,
     int absolute,

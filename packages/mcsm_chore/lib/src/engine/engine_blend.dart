@@ -18,7 +18,7 @@ extension ChoreEngineBlend on ChoreEngine {
     final ops = layer.ops;
     if (!_wantJoints || sk == null || ops == null) return layer.parts();
     final a = ops.assets;
-    ops.blend(layer.joints, w, c.priority);
+    ops.writeBlend(layer.joints, w, c.priority);
     for (var e = 0; e < b.length; e++) {
       final (anm, ec) = b[e];
       final ew = ec.ownContribution;
@@ -26,9 +26,9 @@ extension ChoreEngineBlend on ChoreEngine {
       final clip = _clipFor(l.agent, anm);
       if (clip == null) continue;
       final plan = a.plan(clip, sk, ChoreEngine._noMask, null);
-      ops.blendEntry(plan, a.planJoints(plan), ec.time, ew);
+      ops.writeBlendEntry(plan, a.planJoints(plan), ec.time, ew);
     }
-    ops.blendEnd(layer.joints);
+    ops.writeBlendEnd(layer.joints);
     return layer.parts();
   }
 }

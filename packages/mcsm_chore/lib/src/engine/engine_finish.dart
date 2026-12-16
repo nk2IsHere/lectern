@@ -170,7 +170,7 @@ extension ChoreEngineFinish on ChoreEngine {
         _lookOps = null;
         _lookKept = null;
       }
-      ops.finish(
+      ops.writeFinish(
         parts == null || parts.joints < 0 ? -1 : parts.joints,
         rp,
         ra,
@@ -440,5 +440,5 @@ List<bool>? _lookKept;
 void _lookRecord(int j, JointValue p) {
   final kept = _lookKept;
   if (kept != null && !kept[j]) return;
-  if (ChoreEngineFinish._turns(p)) _lookOps!.look(j, p);
+  if (ChoreEngineFinish._turns(p)) _lookOps!.writeLook(j, p);
 }

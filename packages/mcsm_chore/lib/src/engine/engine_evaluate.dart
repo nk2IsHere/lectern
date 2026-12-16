@@ -22,7 +22,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
   /// (_layers), emptied, as a new layer of [_poseOps] in the poses pass.
   _Layer _layer(SkeletonData? sk) {
     final ops = _poseOps;
-    final j = ops == null ? -1 : ops.layer();
+    final j = ops == null ? -1 : ops.newLayer();
     final pool = _layers;
     if (_layersUsed < pool.length) {
       return pool[_layersUsed++]
@@ -342,7 +342,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final ops = layer.ops;
     if (_wantJoints && sk != null && ops != null) {
       final a = ops.assets, plan = a.plan(clip, sk, ChoreEngine._noMask, null);
-      ops.sample(
+      ops.writeSample(
         layer.joints,
         plan,
         a.planJoints(plan),

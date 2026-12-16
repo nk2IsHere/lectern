@@ -366,7 +366,7 @@ class _Layer {
     final ops = this.ops;
     if (!mask.drop && ops != null && p.joints >= 0) {
       final w = mask.weights;
-      ops.merge(
+      ops.writeMerge(
         joints,
         p.joints,
         w == null ? -1 : ops.assets.mask(w),
