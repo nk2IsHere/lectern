@@ -56,7 +56,7 @@ class PlayerArgs {
     this.snapshotWriteAsked = false,
     this.prewarm = false,
     this.gcPaced = true,
-    this.gcIdle = (16, 64),
+    this.gcIdle = (16, 48),
     this.gcCompact = 256,
     this.gcRounds = (64, 95),
     this.pace,
@@ -184,10 +184,11 @@ class PlayerArgs {
   /// `--gc=vm` leaves it to the VM's own policy.
   final bool gcPaced;
 
-  /// `--gc-idle=MIN:MAX` (MB, default 16:64; `off`): with `--gc=paced` on
+  /// `--gc-idle=MIN:MAX` (MB, default 16:48; `off`): with `--gc=paced` on
   /// an engine that has it, a young collection at the frame's idle point
   /// once new space holds MIN and the VM expects it to fit the time left,
-  /// or holds MAX (gc_pacing.dart). Null: none.
+  /// or holds MAX (gc_pacing.dart). MAX stays below the new space's 64 MB,
+  /// where the VM collects inside a frame. Null: none.
   final (int, int)? gcIdle;
 
   /// `--gc-compact=<MB>|off` (default 256): on an engine that has it, a
@@ -909,7 +910,7 @@ int? _pace(String? v) => switch (v) {
 };
 
 (int, int)? _gcIdle(String? v) {
-  if (v == null) return (16, 64);
+  if (v == null) return (16, 48);
   if (v == 'off') return null;
   final m = RegExp(r'^(\d+):(\d+)$').firstMatch(v);
   final lo = int.tryParse(m?[1] ?? ''), hi = int.tryParse(m?[2] ?? '');
