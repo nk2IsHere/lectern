@@ -171,23 +171,38 @@ final class JointPoser {
     if (identical(layout, _slotLayout) && identical(sk, _slotSkeleton)) {
       return _slots;
     }
-    return _newSlots(sk, reader, layout);
-  }
-
-  // alloc-cold: a poser's first pose of a skeleton and layout
-  Int32List _newSlots(SkeletonData sk, PoseReader reader, Object layout) {
-    final slots = Int32List(sk.joints.length);
-    for (var k = 0; k < slots.length; k++) {
-      slots[k] = reader.slotOf(sk.joints[k].name) ?? -1;
-    }
+    final kept = _slotsByLayout[layout];
+    final slots = kept != null && identical(kept.$1, sk)
+        ? kept.$2
+        : _newSlots(sk, reader, layout);
     _slotLayout = layout;
     _slotSkeleton = sk;
     return _slots = slots;
   }
 
+  // alloc-cold: a skeleton's first pose of a layout
+  static Int32List _newSlots(
+    SkeletonData sk,
+    PoseReader reader,
+    Object layout,
+  ) {
+    final slots = Int32List(sk.joints.length);
+    for (var k = 0; k < slots.length; k++) {
+      slots[k] = reader.slotOf(sk.joints[k].name) ?? -1;
+    }
+    _slotsByLayout[layout] = (sk, slots);
+    return slots;
+  }
+
   Object? _slotLayout;
   SkeletonData? _slotSkeleton;
   Int32List? _slots;
+
+  /// The slots of the last skeleton that read each pose layout, shared by
+  /// the posers that a caller's pose makes each frame.
+  static final _slotsByLayout = Expando<(SkeletonData, Int32List)>(
+    'joint slots',
+  );
 
   static Int32List _chain(SkeletonData sk, int i) {
     final up = <int>[];
