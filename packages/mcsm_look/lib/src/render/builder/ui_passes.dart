@@ -157,8 +157,9 @@ void addUiViews(
 }) {
   final src = f.source;
   if (src is! UiViews) return;
-  for (final (k, view) in (src as UiViews).uiViews.indexed) {
-    final u = viewFrame(f, view);
+  final views = (src as UiViews).uiViews;
+  for (var k = 0; k < views.length; k++) {
+    final u = viewFrame(f, views[k]);
     if (u == null) continue;
     // A view's skinned meshes (the notification's box, sized by its bones)
     // skin ahead of its passes. [ORACLE2 ep201 new game: the treasure
@@ -177,20 +178,30 @@ void _clustering(BuildFrame u, int k) {
   final c = u.context;
   final grid = c.targets[TargetNames.lightGrid]!;
   final d = PostDraws(u);
+  // The dispatch reads the groups and blocks without keeping them.
+  final groups = _clusterGroups
+    ..[0] = (grid.width + 3) ~/ 4
+    ..[1] = (grid.height + 3) ~/ 4
+    ..[2] = _slices ~/ 4;
+  final blocks = _clusterBlocks
+    ..clear()
+    ..['BufferCamera'] = d.camera(grid.width, grid.height)
+    ..addAll(drawLightBlocks(u, 0, 0));
   d.dispatchEffect(
     (_clusterNames[k] ??= {})[u.cameraState.agent] ??=
         'uiLightClustering $k ${u.cameraState.agent}',
     lightClusteringKernel,
-    [(grid.width + 3) ~/ 4, (grid.height + 3) ~/ 4, _slices ~/ 4],
+    groups,
     uses: lightBlocks,
-    blocks: {
-      'BufferCamera': d.camera(grid.width, grid.height),
-      ...drawLightBlocks(u, 0, 0),
-    },
+    blocks: blocks,
     textures: _clusterTextures,
     storage: _clusterStorage,
   );
 }
+
+// alloc: once
+final _clusterGroups = [0, 0, 0];
+final _clusterBlocks = KeptMap<String, Uint8List>();
 
 // Made once (perf: a name, texture and two maps per view a frame; the
 // dispatch copies what it keeps).
