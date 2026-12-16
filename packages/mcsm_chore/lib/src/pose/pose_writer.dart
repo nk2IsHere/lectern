@@ -6,6 +6,11 @@ import '../mix/mixer.dart' show JointValue;
 import 'pose_assets.dart';
 import 'pose_ops.dart';
 
+/// [x] as a record word. AOT compiles int.toDouble() as a call that boxes
+/// its result in Dart 3.13. A sum with 0.0 converts in registers.
+@pragma('vm:prefer-inline')
+double _word(int x) => x + 0.0;
+
 /// One agent's records of a frame as the chore engine's control writes them,
 /// kept from frame to frame. The pose store copies them into the agent's
 /// `Binding` before a run.
@@ -83,13 +88,13 @@ final class PoseOps {
   ) {
     final o = _record(), d = ops;
     d[o] = opSample;
-    d[o + 1] = layer.toDouble();
-    d[o + 2] = plan.toDouble();
+    d[o + 1] = _word(layer);
+    d[o + 2] = _word(plan);
     d[o + 3] = time;
     d[o + 4] = weight;
-    d[o + 5] = priority.toDouble();
+    d[o + 5] = _word(priority);
     d[o + 6] = additiveMix;
-    d[o + 7] = (hints * 2 + (maskIdentity ? 0 : 1)).toDouble();
+    d[o + 7] = _word(hints * 2 + (maskIdentity ? 0 : 1));
     hints += 2 * joints;
   }
 
@@ -108,11 +113,11 @@ final class PoseOps {
     final v = _put(q.storage, t.storage, 0);
     final o = _record(), d = ops;
     d[o] = opEntry;
-    d[o + 1] = layer.toDouble();
-    d[o + 2] = joint.toDouble();
-    d[o + 3] = (v * 2 + (additive ? 1 : 0)).toDouble();
+    d[o + 1] = _word(layer);
+    d[o + 2] = _word(joint);
+    d[o + 3] = _word(v * 2 + (additive ? 1 : 0));
     d[o + 4] = weight;
-    d[o + 5] = priority.toDouble();
+    d[o + 5] = _word(priority);
     d[o + 6] = additiveMix;
     d[o + 7] = maskWeight;
   }
@@ -142,11 +147,11 @@ final class PoseOps {
   ) {
     final o = _record(), d = ops;
     d[o] = opMerge;
-    d[o + 1] = parent.toDouble();
-    d[o + 2] = child.toDouble();
-    d[o + 3] = mask.toDouble();
+    d[o + 1] = _word(parent);
+    d[o + 2] = _word(child);
+    d[o + 3] = _word(mask);
     d[o + 4] = additiveMix;
-    d[o + 5] = priority.toDouble();
+    d[o + 5] = _word(priority);
     d[o + 6] = maskScale;
     d[o + 7] = 0;
   }
@@ -154,7 +159,7 @@ final class PoseOps {
   void writeCovered(int child) {
     final o = _record(), d = ops;
     d[o] = opCovered;
-    d[o + 1] = child.toDouble();
+    d[o + 1] = _word(child);
     d.fillRange(o + 2, o + opWords, 0);
   }
 
@@ -167,11 +172,11 @@ final class PoseOps {
   ) {
     final o = _record(), d = ops;
     d[o] = opCover;
-    d[o + 1] = layer.toDouble();
-    d[o + 2] = mask.toDouble();
+    d[o + 1] = _word(layer);
+    d[o + 2] = _word(mask);
     d[o + 3] = additiveMix;
     d[o + 4] = weight;
-    d[o + 5] = priority.toDouble();
+    d[o + 5] = _word(priority);
     d[o + 6] = 0;
     d[o + 7] = 0;
   }
@@ -179,11 +184,11 @@ final class PoseOps {
   void writeBlend(int layer, double weight, int priority) {
     final o = _record(), d = ops;
     d[o] = opBlend;
-    d[o + 1] = layer.toDouble();
+    d[o + 1] = _word(layer);
     d[o + 2] = 0;
     d[o + 3] = 0;
     d[o + 4] = weight;
-    d[o + 5] = priority.toDouble();
+    d[o + 5] = _word(priority);
     d[o + 6] = 0;
     d[o + 7] = 0;
   }
@@ -192,19 +197,19 @@ final class PoseOps {
     final o = _record(), d = ops;
     d[o] = opBlendEntry;
     d[o + 1] = 0;
-    d[o + 2] = plan.toDouble();
+    d[o + 2] = _word(plan);
     d[o + 3] = time;
     d[o + 4] = weight;
     d[o + 5] = 0;
     d[o + 6] = 0;
-    d[o + 7] = (hints * 2).toDouble();
+    d[o + 7] = _word(hints * 2);
     hints += 2 * joints;
   }
 
   void writeBlendEnd(int layer) {
     final o = _record(), d = ops;
     d[o] = opBlendEnd;
-    d[o + 1] = layer.toDouble();
+    d[o + 1] = _word(layer);
     d.fillRange(o + 2, o + opWords, 0);
   }
 
@@ -212,7 +217,7 @@ final class PoseOps {
   /// next [finish].
   void writeLook(int joint, JointValue p) {
     _lookFirst = _lookCount == 0 ? valueCount : _lookFirst;
-    _put(p.rotation.storage, p.translation.storage, joint.toDouble());
+    _put(p.rotation.storage, p.translation.storage, _word(joint));
     _lookCount++;
   }
 
@@ -231,13 +236,13 @@ final class PoseOps {
   ) {
     final o = _record(), d = ops;
     d[o] = opFinish;
-    d[o + 1] = layer.toDouble();
-    d[o + 2] = posed.toDouble();
-    d[o + 3] = absolute.toDouble();
-    d[o + 4] = lastPosed.toDouble();
-    d[o + 5] = lastAbsolute.toDouble();
-    d[o + 6] = (flags + 8 * (mesh + 1)).toDouble();
-    d[o + 7] = (_lookFirst * 65536 + _lookCount).toDouble();
+    d[o + 1] = _word(layer);
+    d[o + 2] = _word(posed);
+    d[o + 3] = _word(absolute);
+    d[o + 4] = _word(lastPosed);
+    d[o + 5] = _word(lastAbsolute);
+    d[o + 6] = _word(flags + 8 * (mesh + 1));
+    d[o + 7] = _word(_lookFirst * 65536 + _lookCount);
     _lookFirst = _lookCount = 0;
     if (_finishCount < _finishes.length) _finishes[_finishCount++] = o;
   }
@@ -247,7 +252,7 @@ final class PoseOps {
     for (var i = 0; i < _finishCount; i++) {
       final o = _finishes[i];
       final f = ops[o + 6].toInt();
-      if (f & finishSkip == 0) ops[o + 6] = (f + finishSkip).toDouble();
+      if (f & finishSkip == 0) ops[o + 6] = _word(f + finishSkip);
     }
   }
 }
