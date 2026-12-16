@@ -16,7 +16,11 @@ extension RecordHold on RenderHost {
   void releaseRecords() {
     if (!_holding) return;
     _holding = false;
-    if (_waiting != null && _mayRecord) _recordWaiting();
+    if (_waiting != null && _mayRecord) {
+      _inStep = true;
+      _recordWaiting();
+      _inStep = false;
+    }
   }
 }
 
@@ -64,7 +68,13 @@ extension _Records on RenderHost {
     onTiming?.call('render.awaitHold', (sinceUs - roomUs) / 1000);
     if (RenderHost._trace)
       _log('plan-room ${w.built.message} $roomUs $sinceUs');
+    _recordClock
+      ..reset()
+      ..start();
     final run = _record(w.built, w.seq);
+    // The tick counts a record in the step. One outside it is UI work that
+    // loop.untimed would hold.
+    if (!_inStep) UiWork.add(_recordClock.elapsedMicroseconds / 1000);
     if (run == null) {
       w.done.complete();
       _noPicture(w.seq);

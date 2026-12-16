@@ -17,6 +17,8 @@ extension _RealtimeGc on _PlayerAppState {
     idleMinBytes: (widget.gcIdle?.$1 ?? 0) << 20,
     idleMaxBytes: (widget.gcIdle?.$2 ?? 0) << 20,
     onIdle: (ran, ms, budgetMs) {
+      // A collection at an idle point is UI work that no tick counts.
+      UiWork.add(ms);
       _section('gc.idle', ms);
       _section('gc.idleBudget', budgetMs);
       if (ran & 4 != 0) _section('count.gc.finalize', 1);

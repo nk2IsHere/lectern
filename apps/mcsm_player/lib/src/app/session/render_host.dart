@@ -12,6 +12,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
+import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart'
     show MemoryReadings, MemoryRoom, readMemory, returnFreeMemory;
@@ -334,7 +335,10 @@ class RenderHost {
   /// Whether a record waits for room on the GPU (it takes the newest plan
   /// when room comes).
   bool _awaitingRoom = false;
-  final _roomClock = Stopwatch();
+  final _roomClock = Stopwatch(), _recordClock = Stopwatch();
+
+  /// True while the step records the plan that its hold kept.
+  bool _inStep = false;
 
   /// The newest plan arrived and not yet recorded.
   _Waiting? _waiting;
