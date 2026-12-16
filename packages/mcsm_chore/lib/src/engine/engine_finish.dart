@@ -434,7 +434,7 @@ final _lookRest = JointValue.identity();
 PoseOps? _lookOps;
 
 /// The agent's [ChoreEngineFinish._meshJointsOf] while its private looks are
-/// written: a joint it leaves out takes no look either.
+/// written. A joint that it leaves out takes no look either.
 List<bool>? _lookKept;
 
 void _lookRecord(int j, JointValue p) {

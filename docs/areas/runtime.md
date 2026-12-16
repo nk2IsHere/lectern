@@ -103,6 +103,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   (and the corpus) and are not drawn.
 - Look-at runs from S1's own `GenerateLookAtTargets` through the solver; a target that does not exist at chore play
   does not aim.
+- The chore engine mixes the skeleton poses in a store of its own (`ChorePoses`, the
+  [design](../superpowers/specs/2026-12-16-ecs-compute-design.md) and its part 2 plan). Its walk over the playing chores
+  writes each posed agent's records, which name the clips' plans, the skeletons and the masks by their rows in asset
+  tables, and the chunk system `PoseMix` samples, mixes and finishes them on `MCSM_POSE_WORKERS` worker isolates, 4 by
+  default in the player and in `route_bench` and none in the tests. The workers give the same bytes as the sim's isolate
+  alone. A state's pose and absolute pose are views over two ranges of the agent's entity, the one that the latest
+  state does not hold written each frame. The other readers of the sim's isolate, the world's joint poser and the
+  sim's frame store, read the views in place.
 - The detailed rules, with addresses and oracle evidence, are in [properties](../formats/telltale/engine-api/properties.md)
   "Chore-written values", [chore-values](../formats/telltale/chore-values.md) and
   [chore-mixing](../formats/telltale/chore-mixing.md).
@@ -425,9 +433,10 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - Agents are found by agent key, the slice's dense number of a case-folded agent name
   ([integer ids](../superpowers/specs/2026-12-10-integer-ids-design.md)). Every isolate gives the manifest's names the
   same keys and the frame message carries the key of each run-time entry, which the replica checks.
-- The chore engine keeps each agent name's latest and kept states, its current joint values and its skeleton lookups
-  in one slot per spelling of the name. The world keeps each agent's poses, runtime attachment, Mover state and what
-  the last delta sent of them in one record per lower-cased name. The snapshots and the deltas keep their order.
+- The chore engine keeps each agent name's latest and kept states and its skeleton lookups in one slot per spelling of
+  the name, and its joint values in one entity of its pose store per lower-cased name. The world keeps each agent's
+  poses, runtime attachment, Mover state and what the last delta sent of them in one record per lower-cased name. The
+  snapshots and the deltas keep their order.
 - The frame message carries each live agent's scene agent priority. A name on the replica finds the agent of the
   scene with the highest priority, the first of a tie, as on the sim, and the anchor that crosses for a name is that
   agent's.

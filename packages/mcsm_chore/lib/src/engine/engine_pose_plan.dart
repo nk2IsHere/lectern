@@ -1,4 +1,4 @@
-// The poses pass's per-binding lookups: each animation binding's group mask
+// The poses pass's per-binding lookups, each animation binding's group mask
 // and the row of its clip's plan in the pose store.
 part of 'engine.dart';
 

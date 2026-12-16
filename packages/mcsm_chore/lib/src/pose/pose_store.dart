@@ -18,12 +18,13 @@ import 'poses.g.dart';
 const _opsPool = 0, _valuesPool = 1, _localPool = 2, _absolutePool = 3;
 const _worldPool = 4, _hintsPool = 5;
 
-/// The chore engine's poses: a store that only its isolate writes, its
-/// asset tables and the schedule of [PoseMix], on a pool of worker isolates
-/// once [startWorkers] has one ready. Each posed agent has one entity.
+/// The chore engine's poses. It holds a store that only its isolate writes,
+/// its asset tables and the schedule of [PoseMix], which runs on a pool of
+/// worker isolates once [startWorkers] has one ready. Each posed agent has
+/// one entity.
 ///
-/// A frame's slot stays bound from [beginFrame] to the next one, where every
-/// reader of a pose on this isolate reads it. The control writes each agent's
+/// A frame's slot stays bound from [beginFrame] to the next one. Every
+/// reader of a pose on this isolate reads that slot. The control writes each agent's
 /// records into its [PoseOps], [commit] copies them into the agent's
 /// `Binding` and [run] mixes the agents of one run.
 final class ChorePoses {
@@ -160,9 +161,9 @@ final class ChorePoses {
     return o;
   }
 
-  /// Gives [id] the name slots of [slots]: the held values of each from
-  /// [held], or unwritten, and two ranges of the pose and the absolute pose.
-  /// Both ranges keep their values where the count of slots stays.
+  /// Gives [id] the name slots of [slots] with the held value of each from
+  /// [held] or none, and two ranges of the pose and the absolute pose. Both
+  /// ranges keep their values where the count of slots stays.
   // alloc-cold: a skeleton bound to an agent
   void bind(int id, PoseSlots slots, JointValue? Function(String name) held) {
     final n = slots.length;

@@ -1,6 +1,6 @@
 // The records of an agent's mix in the pose store's Binding.ops pool. Each
-// record has [opWords] float64 words: the op, the layer and six arguments.
-// The words of each op are listed beside it.
+// record has [opWords] float64 words, the op, the layer and six arguments.
+// The doc of each op lists its words by number.
 
 /// The words of one record.
 const opWords = 8;

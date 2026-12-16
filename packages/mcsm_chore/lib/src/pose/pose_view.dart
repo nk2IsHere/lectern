@@ -27,9 +27,9 @@ abstract interface class PoseReader {
   void readSlot(int slot, Quaternion q, Vector3 t);
 }
 
-/// The names of a skeleton's slots in the pose store: one slot per joint
-/// for a skeleton with unique joint names, else one per name in the order of
-/// its first joint.
+/// The names of a skeleton's slots in the pose store. A skeleton with unique
+/// joint names has one slot per joint, any other one slot per name in the
+/// order of its first joint.
 final class PoseSlots {
   // alloc-cold: once per skeleton
   factory PoseSlots(SkeletonData skeleton, int row) {

@@ -11,9 +11,9 @@ import 'poses.g.dart';
 /// The pools of the schema, in its order.
 const _localPool = 2, _absolutePool = 3, _worldPool = 4;
 
-/// Mixes each agent whose `Binding.run` is the schedule's `PoseRun.run`: runs
-/// its records in order into one isolate's [PoseMixer] and writes its
-/// `PoseLocal`, its pose ranges and its hints. It reads only its own rows,
+/// Mixes each agent whose `Binding.run` is the schedule's `PoseRun.run`. It
+/// runs the agent's records in order into one isolate's [PoseMixer] and
+/// writes its `PoseLocal`, its pose ranges and its hints. It reads only its own rows,
 /// the single run and the asset tables.
 final class PoseMix extends ChunkSystem {
   // alloc-cold: once per store and isolate
@@ -186,9 +186,9 @@ final class PoseMix extends ChunkSystem {
     v[o + 6] = 0;
   }
 
-  /// A clip joint's sample at [time] into a new slot: the rotation of the
-  /// sampler [rot] or the rest at [rest], the translation of the sampler
-  /// [trans] or the rest. An additive joint without a track is the
+  /// Samples a clip joint at [time] into a new slot, the rotation by the
+  /// sampler [rot] or else the rest at [rest] and the translation by the
+  /// sampler [trans] or else the rest. An additive joint without a track is the
   /// identity. [h] is the rotation's hint in [hints], -1 for none.
   int _sampleSlot(
     int rot,
@@ -357,9 +357,9 @@ final class PoseMix extends ChunkSystem {
     PoseMixer.normalize(out, o);
   }
 
-  /// [Clip.sampleMirrored]'s transform of the sample in slot [s] by the
-  /// constants of mirror row [mr]: the stored value reflected, then the
-  /// bone rule of the joint that it goes to.
+  /// Transforms the sample in slot [s] as [Clip.sampleMirrored] does, by the
+  /// constants of mirror row [mr]. The stored value is reflected and then
+  /// takes the bone rule of the joint that it goes to.
   void _mirror(int s, int mr) {
     final c = assets.mirror, k = mr * mirrorWords;
     final v = _m.v, o = s * 8;
@@ -424,8 +424,8 @@ final class PoseMix extends ChunkSystem {
   static double _div(double x, double s) => s == 0 ? 0 : x / s;
   final _mr = Float32List(16);
 
-  /// [opCover]: identity entries that carry a nested chore's mask on the
-  /// joints that the noted layers leave out.
+  /// Adds the identity entries of [opCover], which carry a nested chore's
+  /// mask on the joints that the noted layers leave out.
   void _cover(Float64List ops, int o, int n) {
     final a = assets, m = _m;
     final layer = ops[o + 1].toInt(), mask = ops[o + 2].toInt();
@@ -517,9 +517,8 @@ final class PoseMix extends ChunkSystem {
     _nOrder = 0;
   }
 
-  /// [opFinish]: SklNode::Update of each joint from its held value, as the
-  /// engine finished an agent's pose (formats/telltale/visual/animation.md,
-  /// "Blending").
+  /// Runs [opFinish], SklNode::Update of each joint from its held value
+  /// (formats/telltale/visual/animation.md, "Blending").
   void _finish(int r, Float64List ops, int o, int sk, int n) {
     final flags = ops[o + 6].toInt();
     if (flags & finishSkip != 0) return;

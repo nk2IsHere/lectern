@@ -48,8 +48,8 @@ final class PoseMixer {
   int get usedValues => _nv;
   int get usedEntries => _ne;
 
-  /// Starts an agent with [joints] joints a layer: every slot, entry and
-  /// layer is free.
+  /// Starts an agent with [joints] joints a layer. Every slot, entry and
+  /// layer is free after.
   void begin(int joints) {
     this.joints = joints;
     _nv = _first;
@@ -361,8 +361,8 @@ final class PoseMixer {
   }
 
   /// Mixes each joint of layer [from] and adds its parts to layer [to] as
-  /// entries at [priority]: the main at coverage × mask, the additive delta
-  /// at mask. The mask of joint j is [mask] at [maskAt] + j, or 1 without a
+  /// entries at [priority], the main at coverage × mask and the additive
+  /// delta at mask. The mask of joint j is [mask] at [maskAt] + j, or 1 without a
   /// mask. [outerAdditiveMix] is the outer resource's and [maskScale] scales
   /// the entries' mask weights. Joints that the mask zeroes are not mixed.
   void addMixed(
@@ -647,7 +647,7 @@ final class PoseMixer {
     mul(v, o, a, b);
     final r = _r;
     rotate(r, 12, v[a], v[a + 1], v[a + 2], v[a + 3], v, b + 4);
-    // Vector3's +: a new vector of the sums.
+    // Vector3's + makes a new vector of the sums.
     v[o + 4] = r[12] + v[a + 4];
     v[o + 5] = r[13] + v[a + 5];
     v[o + 6] = r[14] + v[a + 6];

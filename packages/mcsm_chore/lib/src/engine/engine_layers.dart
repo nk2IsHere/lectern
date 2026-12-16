@@ -686,10 +686,10 @@ class _ColorValues extends MixOps<Object?> {
       _map(base, acc, (x, y) => x + y);
 }
 
-/// An agent's joints as SklNode::Update last stored them, in the pose
-/// store: its entity, whose `PoseLocal` holds the values of the name slots
-/// of the skeleton that it was last finished with, the values of the names
-/// that skeleton lacks, and the views of its two pose ranges of each kind.
+/// An agent's joints as SklNode::Update last stored them. Its entity's
+/// `PoseLocal` in the pose store holds the values of the name slots of the
+/// skeleton that it was last finished with. It keeps the values of the names
+/// that skeleton lacks and the views of its two pose ranges of each kind.
 class _Current {
   // alloc-cold: once per agent
   _Current() {
@@ -701,7 +701,8 @@ class _Current {
 
   final entity = PoseEntity();
 
-  /// The pose views: ranges 0 and 1 of the pose, then of the absolute pose.
+  /// The pose views, ranges 0 and 1 of the pose and then of the absolute
+  /// pose.
   late final List<PoseView> views;
 
   /// The skeleton with unique names that the values were last bound to,
@@ -714,14 +715,14 @@ class _Current {
   /// The latest state's pose and absolute pose views, null after a bind.
   PoseView? lastPosed, lastAbsolute;
 
-  /// [lastPosed] and [lastAbsolute] before a held finish this frame: the
+  /// [lastPosed] and [lastAbsolute] before a held finish this frame. The
   /// render step's mix of a held skeleton writes the held finish's ranges
   /// again, so the frame's pose stays in a view that the last frame's state
   /// does not hold.
   PoseView? heldPosed, heldAbsolute;
 
-  /// The state an undriven frame made from these values (null: none, or
-  /// values written since).
+  /// The state that an undriven frame made from these values, null for none
+  /// or after values were written.
   AgentState? idle;
 
   /// Set while the entity's records wait for a run.
@@ -761,13 +762,16 @@ class _Current {
     _snapLocal = _snapAbsolute = _snapWorld = null;
   }
 
-  /// Binds the entity's slots to [sk] when they are another skeleton's:
-  /// the held values of the old slots go to [others] by name and the new
-  /// slots take theirs from it.
-  // alloc-cold: a skeleton bound to an agent
+  /// Binds the entity's slots to [sk] when they are another skeleton's. The
+  /// held values of the old slots go to [others] by name and the new slots
+  /// take theirs from it.
   void bindSlots(ChorePoses store, SkeletonData sk) {
     final had = entity.slots;
-    if (had != null && identical(had.skeleton, sk)) return;
+    if (had == null || !identical(had.skeleton, sk)) _rebind(store, sk, had);
+  }
+
+  // alloc-cold: a skeleton bound to an agent
+  void _rebind(ChorePoses store, SkeletonData sk, PoseSlots? had) {
     final id = entity.id;
     if (had != null) {
       for (var s = 0; s < had.length; s++) {
@@ -779,9 +783,9 @@ class _Current {
     store.bind(id, slots, others.remove);
   }
 
-  /// SklNode values' bind to the skeleton [sk] with unique names, or with
-  /// null to one with repeated names: a new skeleton has no latest views and
-  /// no idle state.
+  /// Binds the SklNode values to the skeleton [sk] with unique names, or
+  /// with null to one with repeated names. A new skeleton has no latest views
+  /// and no idle state.
   void bind(SkeletonData? sk) {
     if (identical(sk, _sk)) return;
     idle = null;

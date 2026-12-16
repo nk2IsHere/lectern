@@ -1,7 +1,7 @@
 // The clips' samplers as the pose store's asset tables copy them.
 part of 'clip.dart';
 
-/// One track's keys: [n] key times from [t0] and their values of [width]
+/// One track's keys, [n] key times from [t0] and their values of [width]
 /// floats from [v0] in [data].
 abstract interface class KeySampler {
   Float32List get data;
