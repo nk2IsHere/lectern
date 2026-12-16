@@ -25,6 +25,7 @@ extension FrameBuilderForget on EffectPasses {
     m.objectStates.removeWhere((name, _) => gone(name));
     m._lastWorld.removeWhere((name, _) => gone(name));
     _seen.removeWhere(gone);
+    _seenDrops++;
     forgetSkinPlaces(m, gone);
     return n;
   }

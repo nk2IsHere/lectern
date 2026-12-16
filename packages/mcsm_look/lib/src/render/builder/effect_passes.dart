@@ -568,6 +568,13 @@ class EffectPasses extends PassSet {
   List<DrawPlan> potentialDraws = const [];
   final _seen = <String>{};
 
+  /// The drawn view's draw lists whose agents were all seen at the last check
+  /// of [_potential], and the forgets of agents ([forgetAgents]) counted so
+  /// far and at that check.
+  // alloc: once per builder
+  final _seenLists = List<List<MeshDraw>?>.filled(2, null);
+  int _seenDrops = 0, _seenDropsChecked = -1;
+
   /// The last built frame's CPU time per pass group (ms), for profiles, and
   /// under `loads` the part of it spent reading the slice.
   final timings = <String, double>{};
@@ -829,15 +836,31 @@ class EffectPasses extends PassSet {
   /// [framePotentialDraws] of the agents [f] draws that no frame drew before,
   /// on a frame of its own, so [f]'s plan is untouched.
   List<DrawPlan> _potential(BuildFrame f) {
+    // Kept draw lists whose agents were all seen hold no new agent while
+    // no agent was let go.
+    final lists = f.context.slots == null ? null : _seenLists;
+    final shown = meshDraws(f), shadows = meshDraws(f, shadow: true);
+    if (lists != null &&
+        identical(lists[0], shown) &&
+        identical(lists[1], shadows) &&
+        _seenDrops == _seenDropsChecked) {
+      return const [];
+    }
     // The set made only when an agent is new (perf: a set and two
     // iterators a frame, nearly always empty).
     Set<String>? fresh;
     for (var k = 0; k < 2; k++) {
-      final draws = meshDraws(f, shadow: k == 1);
+      final draws = k == 0 ? shown : shadows;
       for (var i = 0; i < draws.length; i++) {
         final name = draws[i].agent.name;
         if (!_seen.contains(name)) (fresh ??= {}).add(name);
       }
+    }
+    if (lists != null) {
+      lists
+        ..[0] = shown
+        ..[1] = shadows;
+      _seenDropsChecked = _seenDrops;
     }
     if (fresh == null) return const [];
     _seen.addAll(fresh);
