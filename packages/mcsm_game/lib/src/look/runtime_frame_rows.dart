@@ -26,12 +26,12 @@ final class _AgentSkin {
   List<Matrix4?> rests = const [];
   Uint8List restRead = Uint8List(0);
 
-  /// Per joint of its skeleton the posed rows alone ([RuntimeFrameSource
-  /// ._joints]), made in [frame] when its stamp is [frame].
+  /// Per joint of its skeleton its matrix in the agent's root space, 16
+  /// floats ([JointPoser.globalInto]), made in [frame] when its stamp is
+  /// [frame].
   Object? posedSkeleton;
   final posedIndices = HashMap<List<String>, Int32List>.identity();
   Float32List posed = Float32List(0);
-  Int32List posedBits = Int32List(0);
   Int32List posedStamps = Int32List(0);
 
   /// The packed pose that [frame]'s rows were made from: its skeleton, its
@@ -115,8 +115,7 @@ final class _AgentSkin {
     final n = poser.jointCount;
     posedSkeleton = poser.skeleton;
     posedIndices.clear();
-    posed = Float32List(n * 12);
-    posedBits = Int32List.view(posed.buffer);
+    posed = Float32List(n * 16);
     posedStamps = Int32List(n);
   }
 }
@@ -147,6 +146,29 @@ final class _KeptRows {
     rowsFill[next] = ++_fills;
     _spare = rows;
     return rows = next;
+  }
+
+  /// The list that the next rows of [floats] floats are written into in
+  /// place, given to [takeSpare] after.
+  Float32List spare(int floats) {
+    // alloc: a palette's first rows, or rows of another length
+    if (_spare.length != floats) _spare = Float32List(floats);
+    return _spare;
+  }
+
+  /// [take] of the rows that [spare] holds.
+  Float32List takeSpare(int frame) {
+    this.frame = frame;
+    final made = _spare;
+    var same = rows.length == made.length;
+    for (var i = 0; same && i < made.length; i++) {
+      final x = rows[i], y = made[i];
+      same = x == y && x.isNegative == y.isNegative;
+    }
+    if (same) return rows;
+    rowsFill[made] = ++_fills;
+    _spare = rows;
+    return rows = made;
   }
 
   /// The fills given so far, over all kept rows ([rowsFill]).
@@ -427,10 +449,8 @@ extension _FrameSkins on RuntimeFrameSource {
     final same = _samePalette(palette);
     final kept = s.jointRows[same] ??= _KeptRows();
     if (kept.frame == s.frame) return kept.rows;
-    return kept.take(
-      s.frame,
-      _jointsInto(agent, same, _rows.scratch(same.length)),
-    );
+    _jointsInto(s, same, kept.spare(same.length * 12));
+    return kept.takeSpare(s.frame);
   }
 
   /// The one list of [palette]'s joints that the agents' tables are kept
@@ -438,9 +458,9 @@ extension _FrameSkins on RuntimeFrameSource {
   List<String> _samePalette(List<String> palette) =>
       _rows.paletteOf[palette] ?? _rows.newPalette(palette);
 
-  /// [_joints]' rows written into [out], a scratch of [_RowTables.scratch].
-  Float32List _jointsInto(String agent, List<String> palette, Float32List out) {
-    final s = _skinAt(agent);
+  /// [_joints]' rows of [s]'s agent written into [out], each joint's rows
+  /// from its matrix in [s]'s posed table.
+  void _jointsInto(_AgentSkin s, List<String> palette, Float32List out) {
     final poser = s.poser;
     if (poser != null && !identical(s.posedSkeleton, poser.skeleton)) {
       s.posedFor(poser);
@@ -450,27 +470,29 @@ extension _FrameSkins on RuntimeFrameSource {
         : s.posedIndices[palette] ??= Int32List.fromList([
             for (final j in palette) poser.indexOf(j) ?? -1,
           ]);
+    final table = s.posed, stamps = s.posedStamps, frame = s.frame;
     for (var k = 0; k < palette.length; k++) {
       final i = idx?[k] ?? -1;
       if (i < 0) {
         _identityRows(out, k);
         continue;
       }
-      final table = s.posed;
-      if (s.posedStamps[i] != s.frame) {
-        s.posedStamps[i] = s.frame;
-        final e = poser!
-            .localAt(i, prefixes: s.prefixes, into: _jointScratch)
-            .storage;
-        for (var r = 0; r < 3; r++) {
-          for (var c = 0; c < 4; c++) {
-            table[i * 12 + r * 4 + c] = e[c * 4 + r];
-          }
-        }
-      }
-      _copyRows(out, k, s.posedBits, i);
+      poser!.globalInto(i, table, stamps, frame);
+      // The matrix's first three rows, column by column in the table.
+      final o = k * 12, at = i * 16;
+      out[o] = table[at];
+      out[o + 1] = table[at + 4];
+      out[o + 2] = table[at + 8];
+      out[o + 3] = table[at + 12];
+      out[o + 4] = table[at + 1];
+      out[o + 5] = table[at + 5];
+      out[o + 6] = table[at + 9];
+      out[o + 7] = table[at + 13];
+      out[o + 8] = table[at + 2];
+      out[o + 9] = table[at + 6];
+      out[o + 10] = table[at + 10];
+      out[o + 11] = table[at + 14];
     }
-    return out;
   }
 
   /// Writes the identity's three rows as joint [k] of [out].

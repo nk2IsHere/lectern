@@ -69,32 +69,101 @@ final class JointPoser {
     }
     for (var c = from; c < chain.length; c++) {
       final k = chain[c];
-      final j = sk.joints[k];
-      final slot = slots == null ? -1 : slots[k];
-      if (slot >= 0) {
-        reader!.readSlot(slot, _readRotation, _readTranslation);
-        t.setFromTranslationRotationScale(
-          _readTranslation,
-          _readRotation,
-          _one,
-        );
-      } else if (slots == null &&
-          reader != null &&
-          reader.readJoint(j.name, _readRotation, _readTranslation)) {
-        t.setFromTranslationRotationScale(
-          _readTranslation,
-          _readRotation,
-          _one,
-        );
-      } else {
-        final v = byIndex != null ? byIndex[k] : (p[j.name] ?? j.rest);
-        t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
-      }
+      _localInto(k, t, slots, reader);
       m.multiply(t);
       prefixes?.keep(k, m);
     }
     return m;
   }
+
+  /// Writes joint [k]'s own transform under the pose into [t].
+  void _localInto(int k, Matrix4 t, Int32List? slots, PoseReader? reader) {
+    final j = _sk.joints[k];
+    final slot = slots == null ? -1 : slots[k];
+    if (slot >= 0) {
+      reader!.readSlot(slot, _readRotation, _readTranslation);
+      t.setFromTranslationRotationScale(_readTranslation, _readRotation, _one);
+    } else if (slots == null &&
+        reader != null &&
+        reader.readJoint(j.name, _readRotation, _readTranslation)) {
+      t.setFromTranslationRotationScale(_readTranslation, _readRotation, _one);
+    } else {
+      final byIndex = _byIndex;
+      final v = byIndex != null ? byIndex[k] : (_pose[j.name] ?? j.rest);
+      t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
+    }
+  }
+
+  /// Writes joint [i] in the agent's root space, as [localAt] makes it,
+  /// into [table] at `i * 16` with its parents first, and marks each joint
+  /// made with [stamp] in [stamps]. A joint whose stamp is [stamp] is not
+  /// made again.
+  void globalInto(int i, Float32List table, Int32List stamps, int stamp) {
+    if (stamps[i] == stamp) return;
+    final byIndex = _byIndex, p = _pose;
+    final reader = byIndex == null && p is PoseReader ? p as PoseReader : null;
+    _globalInto(
+      i,
+      table,
+      stamps,
+      stamp,
+      reader == null ? null : _slotsOf(_sk, reader),
+      reader,
+    );
+  }
+
+  void _globalInto(
+    int i,
+    Float32List table,
+    Int32List stamps,
+    int stamp,
+    Int32List? slots,
+    PoseReader? reader,
+  ) {
+    if (stamps[i] == stamp) return;
+    final parent = _sk.joints[i].parent;
+    if (parent >= 0) _globalInto(parent, table, stamps, stamp, slots, reader);
+    _localInto(i, _scratch, slots, reader);
+    if (parent < 0) {
+      _product(_identity, 0, table, i * 16);
+    } else {
+      _product(table, parent * 16, table, i * 16);
+    }
+    stamps[i] = stamp;
+  }
+
+  /// Writes the product of the 16 floats of [a] from [at] and [_scratch]
+  /// into [out] from [to], in [Matrix4.multiply]'s order and rounding.
+  static void _product(Float32List a, int at, Float32List out, int to) {
+    final m00 = a[at], m10 = a[at + 1], m20 = a[at + 2], m30 = a[at + 3];
+    final m01 = a[at + 4], m11 = a[at + 5], m21 = a[at + 6], m31 = a[at + 7];
+    final m02 = a[at + 8], m12 = a[at + 9], m22 = a[at + 10], m32 = a[at + 11];
+    final m03 = a[at + 12], m13 = a[at + 13], m23 = a[at + 14];
+    final m33 = a[at + 15];
+    final n = _scratch.storage;
+    final n00 = n[0], n10 = n[1], n20 = n[2], n30 = n[3];
+    final n01 = n[4], n11 = n[5], n21 = n[6], n31 = n[7];
+    final n02 = n[8], n12 = n[9], n22 = n[10], n32 = n[11];
+    final n03 = n[12], n13 = n[13], n23 = n[14], n33 = n[15];
+    out[to] = (m00 * n00) + (m01 * n10) + (m02 * n20) + (m03 * n30);
+    out[to + 4] = (m00 * n01) + (m01 * n11) + (m02 * n21) + (m03 * n31);
+    out[to + 8] = (m00 * n02) + (m01 * n12) + (m02 * n22) + (m03 * n32);
+    out[to + 12] = (m00 * n03) + (m01 * n13) + (m02 * n23) + (m03 * n33);
+    out[to + 1] = (m10 * n00) + (m11 * n10) + (m12 * n20) + (m13 * n30);
+    out[to + 5] = (m10 * n01) + (m11 * n11) + (m12 * n21) + (m13 * n31);
+    out[to + 9] = (m10 * n02) + (m11 * n12) + (m12 * n22) + (m13 * n32);
+    out[to + 13] = (m10 * n03) + (m11 * n13) + (m12 * n23) + (m13 * n33);
+    out[to + 2] = (m20 * n00) + (m21 * n10) + (m22 * n20) + (m23 * n30);
+    out[to + 6] = (m20 * n01) + (m21 * n11) + (m22 * n21) + (m23 * n31);
+    out[to + 10] = (m20 * n02) + (m21 * n12) + (m22 * n22) + (m23 * n32);
+    out[to + 14] = (m20 * n03) + (m21 * n13) + (m22 * n23) + (m23 * n33);
+    out[to + 3] = (m30 * n00) + (m31 * n10) + (m32 * n20) + (m33 * n30);
+    out[to + 7] = (m30 * n01) + (m31 * n11) + (m32 * n21) + (m33 * n31);
+    out[to + 11] = (m30 * n02) + (m31 * n12) + (m32 * n22) + (m33 * n32);
+    out[to + 15] = (m30 * n03) + (m31 * n13) + (m32 * n23) + (m33 * n33);
+  }
+
+  static final _identity = Matrix4.identity().storage;
 
   /// Each skeleton joint's slot in [reader]'s pose (-1 without one), made
   /// once per skeleton and pose layout; null for a reader without a layout.
