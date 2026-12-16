@@ -1,5 +1,5 @@
-// The plans on their way to a picture: a plan waiting for its record and
-// the window the next plans are drawn for.
+// The plans on their way to a picture: a plan waiting for its record, the
+// window the next plans are drawn for and the plan of each finished picture.
 part of 'render_host.dart';
 
 /// A plan arrived from the build isolate with its request's clock, the
@@ -31,5 +31,38 @@ extension _Window on RenderHost {
     if (w != null && w.$1 == width && w.$2 == height) return;
     // alloc: once per render-size change
     _window = (width, height);
+  }
+}
+
+/// The plan number of each presentation copy of the runner, which keeps eight
+/// copies at most. It is the plan whose frame last made the copy the newest
+/// picture.
+final class _CopySeqs {
+  final _copies = List<Object?>.filled(8, null);
+  final _seqs = Int64List(8);
+  int _next = 0;
+
+  /// Notes that the frame of plan [seq] finished with [copy] as the newest
+  /// picture. A copy that another frame made the newest keeps its plan.
+  void note(Object? copy, int seq) {
+    if (copy == null) return;
+    for (var i = 0; i < _copies.length; i++) {
+      if (identical(_copies[i], copy)) {
+        if (seq > _seqs[i]) _seqs[i] = seq;
+        return;
+      }
+    }
+    _copies[_next] = copy;
+    _seqs[_next] = seq;
+    _next = (_next + 1) % _copies.length;
+  }
+
+  /// Returns the plan whose picture is in [copy], or [otherwise] for a copy
+  /// not noted.
+  int seqOf(Object copy, int otherwise) {
+    for (var i = 0; i < _copies.length; i++) {
+      if (identical(_copies[i], copy)) return _seqs[i];
+    }
+    return otherwise;
   }
 }

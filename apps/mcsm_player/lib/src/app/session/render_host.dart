@@ -479,13 +479,15 @@ class RenderHost {
   bool _latching = false, _taken = false;
 
   bool _takeNewest() {
-    final t = runner.presented;
+    // A real-time frame shows each finished picture in turn.
+    final t = _latching ? runner.takePicture() : runner.presented;
     final fresh = t != null && !identical(t, _shown);
     if (fresh) {
       if (_trace) _log('paint ${Timeline.now} copy ${identityHashCode(t)}');
       shown++;
-      onPainted?.call(_doneSeq);
-      view.showFrame(doneFrame);
+      final seq = _copySeqs.seqOf(t, _doneSeq);
+      onPainted?.call(seq);
+      view.showFrame(_frameOfSeq[seq & 15]);
       _image?.dispose();
       _image = t.asImage();
       _shown = t;
@@ -494,6 +496,9 @@ class RenderHost {
     runner.showing(_shown); // The raster thread reads it after this frame.
     return fresh;
   }
+
+  /// The plan of each presentation copy, noted as its frame finishes.
+  final _copySeqs = _CopySeqs();
 
   final _rendererWarned = <String>{};
 
@@ -622,6 +627,7 @@ class RenderHost {
         )
         .whenComplete(() {
           if (seq > _doneSeq) _doneSeq = seq;
+          _copySeqs.note(runner.presented, seq);
           if (message != null) _ran(message);
           if (_trace) {
             _log(
