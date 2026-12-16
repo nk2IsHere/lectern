@@ -1,6 +1,7 @@
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart' show MemoryRoom;
 
 import 'game_cursor.dart';
 import 'plan_maker.dart';
@@ -123,8 +124,21 @@ class LookPlanMaker implements PlanMaker {
   @override
   void markSeen(String scene) {}
 
+  /// Reads the rig files of a switched scene's agents in the switch's hold,
+  /// while memory is not short. The skinning of their first drawn frames
+  /// takes them.
   @override
-  String? readHidden(String scene) => null;
+  String? readHidden(String scene) {
+    final key = scene.toLowerCase();
+    if (!view.active.any((s) => s.name.toLowerCase() == key)) return null;
+    if (!_room.deep) return 'rigs of $scene not read ahead: ${_room.why}';
+    final sw = Stopwatch()..start();
+    final (rigs, bytes) = builder.look.readRigs(view.runtime.slice, scene);
+    return 'rigs of $scene read ahead: $rigs rigs, ${bytes >> 10} KB, '
+        '${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms';
+  }
+
+  final _room = MemoryRoom(minFreeMb: 512);
 
   // Of the run's render settings S1's frame takes the render scale.
   @override

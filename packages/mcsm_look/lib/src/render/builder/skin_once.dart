@@ -32,6 +32,11 @@ final class _SkinOnce {
   GltfDocument? glbDoc;
   List<Map<String, Object?>> glbPrimitives = const [];
 
+  /// The rig files read ahead of their first draws ([LookPasses.readRigs])
+  /// with their primitives, by name, until the next read ahead.
+  // alloc: once per builder
+  final ahead = <String, (GltfDocument, List<Map<String, Object?>>)>{};
+
   /// Each (JointInfo block, mesh)'s place in the output; kept, so its
   /// draws keep their streams.
   final places = <(Uint8List, String), _SkinPlace>{};
@@ -426,6 +431,32 @@ extension _SkinOnceDraws on LookPasses {
     return at;
   }
 
+  // alloc-cold: a rig's first skinned draw, or its read ahead
+  /// The rig file [name] (`rigs/<rig>`) and its primitives in mesh then
+  /// primitive order, or null when the slice lacks it.
+  (GltfDocument, List<Map<String, Object?>>)? _readRig(String name) {
+    final file = sliceGameFile(slice, '$name.glb');
+    if (file == null) return null;
+    // readGlb's binary chunk is a view of the file's native bytes, which
+    // are freed below. A copy of it outlives them.
+    final owned = file.readOwned();
+    final ({Map<String, Object?> json, Uint8List bin}) glb;
+    try {
+      final read = readGlb(owned.bytes);
+      glb = (json: read.json, bin: Uint8List.fromList(read.bin));
+    } finally {
+      owned.free();
+    }
+    final doc = GltfDocument(glb.json, [glb.bin]);
+    return (
+      doc,
+      [
+        for (final m in ((doc.json['meshes'] as List?) ?? const []).cast<Map>())
+          ...(m['primitives'] as List).cast<Map<String, Object?>>(),
+      ],
+    );
+  }
+
   // alloc-cold: a skinned primitive's first draw.
   /// [mesh]'s vertices (`rigs/<rig>#k`, the rig's k-th primitive in mesh
   /// then primitive order) added to the sources once: (base, count, span).
@@ -437,26 +468,12 @@ extension _SkinOnceDraws on LookPasses {
     final b = _skins;
     final name = mesh.substring(0, hash);
     if (name != b.glbName) {
-      final file = sliceGameFile(slice, '$name.glb');
-      if (file == null) return null;
-      // readGlb's binary chunk is a view of the file's native bytes, which
-      // are freed below. A copy of it outlives them.
-      final owned = file.readOwned();
-      final ({Map<String, Object?> json, Uint8List bin}) glb;
-      try {
-        final read = readGlb(owned.bytes);
-        glb = (json: read.json, bin: Uint8List.fromList(read.bin));
-      } finally {
-        owned.free();
-      }
-      final doc = b.glbDoc = GltfDocument(glb.json, [glb.bin]);
+      final glb = b.ahead[name] ?? _readRig(name);
+      if (glb == null) return null;
       b
         ..glbName = name
-        ..glbPrimitives = [
-          for (final m
-              in ((doc.json['meshes'] as List?) ?? const []).cast<Map>())
-            ...(m['primitives'] as List).cast<Map<String, Object?>>(),
-        ];
+        ..glbDoc = glb.$1
+        ..glbPrimitives = glb.$2;
     }
     final doc = b.glbDoc!, primitives = b.glbPrimitives;
     if (k >= primitives.length) return null;
@@ -689,5 +706,36 @@ extension _SkinOnceDraws on LookPasses {
         },
       ),
     );
+  }
+}
+
+/// The reads of a scene's rigs ahead of their first skinned draws.
+extension LookRigs on LookPasses {
+  // alloc-cold: once per scene switch
+  /// Reads the rig files of the agents of [scene] in [slice] that the
+  /// skinning of their first drawn frame reads, and keeps them until the next
+  /// call. An agent without a scene of its own counts. Returns the rigs read
+  /// and their binary bytes.
+  (int, int) readRigs(SliceIndex slice, String scene) {
+    final b = _skins..ahead.clear();
+    final key = scene.toLowerCase();
+    var rigs = 0, bytes = 0;
+    for (final a in slice.allAgents) {
+      final tag = a.scene;
+      if (tag != null && tag.toLowerCase() != key) continue;
+      final rig = switch (a.json['outputs']) {
+        {'rig': final String r} when r.endsWith('.glb') => r,
+        _ => null,
+      };
+      if (rig == null) continue;
+      final name = rig.substring(0, rig.length - 4);
+      if (b.ahead.containsKey(name)) continue;
+      final glb = _readRig(name);
+      if (glb == null) continue;
+      b.ahead[name] = glb;
+      rigs++;
+      bytes += glb.$1.buffers[0].lengthInBytes;
+    }
+    return (rigs, bytes);
   }
 }

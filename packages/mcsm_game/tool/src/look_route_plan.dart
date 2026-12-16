@@ -252,7 +252,20 @@ Future<void> lookRoutePlan(List<String> args) async {
     final String p => File(p).openSync(mode: FileMode.append),
     null => null,
   };
+  // --read-hidden: the rigs of each scene that shows read ahead at its
+  // switch, as the player's hold reads them (LookPlanMaker.readHidden).
+  final readHidden = args.contains('--read-hidden');
+  String? rigsOf;
   while (g.runtime.time < at) {
+    final s = readHidden ? shown() : null;
+    if (s != null && s != rigsOf) {
+      rigsOf = s;
+      final (rigs, bytes) = look.readRigs(g.runtime.slice, s);
+      stdout.writeln(
+        'read-hidden t=${g.runtime.time.toStringAsFixed(4)} $s: $rigs rigs, '
+        '${bytes >> 10} KB',
+      );
+    }
     while (luaAt.isNotEmpty && g.runtime.time >= luaAt.first.$1) {
       g.runMain(luaAt.removeAt(0).$2);
     }
