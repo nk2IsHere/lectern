@@ -18,8 +18,14 @@ extension _TtJoints on LookPasses {
     List<String> palette,
     List<Matrix4>? inverseBinds,
   ) {
-    // alloc: once per agent
-    final byPalette = _jointStates[a.name] ??= HashMap.identity();
+    // The sets of one agent ask in a row: the last agent's map is found
+    // again without a lookup by name.
+    final name = a.name;
+    final byPalette = identical(name, _jointAgent)
+        ? _jointByPalette!
+        // alloc: once per agent
+        : _jointByPalette = _jointStates[name] ??= HashMap.identity();
+    _jointAgent = name;
     final st =
         byPalette[palette] ?? _newJointState(byPalette, palette, inverseBinds);
     if (st.seen == _slots.frame && identical(st.seenAgent, a)) {
