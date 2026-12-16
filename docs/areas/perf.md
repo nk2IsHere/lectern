@@ -1753,13 +1753,14 @@ slot. With the fix Sky City wrote all but 72 frames at a build of 4.3 to 6.9 ms 
 escape recovered in 3 of 3 runs with 91 to 97 of 1,749 frames without a free slot and 126 to 148 plans in each 6 s
 after the switch at 7.2 to 11.0 ms at the median, as main's runs that recover.
 
-`alloc_check`'s KB a frame, main against the branch: the Witherstorm escape sim 108.6 and 110.3, build 406.1 and
-406.1, UI 49.1 and 49.1, Beacon Town sim 105.7 and 105.5, build 130.0 and 130.1, UI 11.5 and 11.5. `alloc_run --parts`
-over the escape's window gives the branch's sim 0.06 MB less in all and a median of 76.0 KB a frame against 76.3. The
-courtyard's and Fred Town's windows fail on both trees in the agents' data copy, as before. Plans by digest over
-Beacon Town, Fred Town and the courtyard, captures of D1, Beacon Town, Fred Town and the courtyard with the sim on its
-isolate (frames, events and audio) and `route_bench` fingerprints with a mirror of the three routes and of route
-ep105-A from its start to Sky City at 2417 s are main's.
+`alloc_check`'s KB a frame, main against the branch with the recovery: the Witherstorm escape sim 108.6 and 109.8,
+build 406.1 and 407.0, UI 49.1 and 49.1, Beacon Town sim 105.7 and 105.5, build 130.0 and 130.0, UI 11.5 and 11.5.
+Main gave the same numbers in two runs. `alloc_run --parts` over the escape's window gave the sim of area 1 alone 0.06
+MB less in all than main's and a median of 76.0 KB a frame against 76.3. The courtyard's and Fred Town's windows fail
+on both trees in the agents' data copy, as before. Plans by digest over Beacon Town, Fred Town and the courtyard,
+captures of D1, Beacon Town, Fred Town and the courtyard with the sim on its isolate (frames, events and audio) and
+`route_bench` fingerprints with a mirror of the three routes and of route ep105-A from its start to Sky City at 2417 s
+are main's.
 
 ### The build's parts by scene
 
@@ -2459,13 +2460,14 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
   skeleton still comes as a map, as the store holds no joint names for it. The poses are written at the extraction, not
   at the poses pass: the render step's late mix of a held skeleton refills a recorded pose in place. An anchor that
   moves and comes back within a frame is in `Anchor`'s change log, which the build's change walk visits once more. The
-  build isolate's reader still holds the slot of each snapshot that it has not applied. A plan of more than about
-  five frames still makes the sim go without slots, now with no whole write after it. A reader of prismarine_ecs cannot
-  let go of one kept slot without binding it. After a new store the build isolate and the UI wait for its first slot, at
-  most a second. A checked store has poisoned the slots before the latest one. A checked run can then miss the first
-  slot of a new store. Not checked: a checked real-time run, `MCSM_ECS=off` and `--plan-build=inline` with the sim on
-  its isolate in the player, `route_bench --ecs-check`, S1 episodes other than Ep102's courtyard and D1, Windows, the M2
-  Pro and the corpus.
+  build isolate's reader still holds the slot of each snapshot that it has not applied. A plan of more than about five
+  frames still makes the sim go without slots, now with no whole write after it. A reader of prismarine_ecs cannot let
+  go of one kept slot without binding it. `alloc_check` gives the escape's sim 1.2 and its build 0.9 KB a frame more
+  than main, which is not traced. After a new store the build isolate and the UI wait for its first slot, at most a
+  second. A checked store has poisoned the slots before the latest one. A checked run can then miss the first slot of a
+  new store. Not checked: a checked real-time run, `MCSM_ECS=off` and `--plan-build=inline` with the sim on its isolate
+  in the player, `route_bench --ecs-check`, S1 episodes other than Ep102's courtyard and D1, Windows, the M2 Pro and the
+  corpus.
 - The pulled passes' kept rows (prismarine `instancetables`) are measured on the M2 Pro only. Not checked: the RTX 4060 Ti
   under Linux and Windows, the Vulkan validation layer, the corpus and S1's montage. The next steps of the [scene
   instance tables](../superpowers/specs/2026-12-14-scene-instance-tables-design.md) are not built.
