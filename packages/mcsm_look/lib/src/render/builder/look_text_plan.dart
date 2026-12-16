@@ -172,16 +172,6 @@ extension _TtTextPlan on LookPasses {
     );
     Float32List cached(Object? key, Float32List Function() make) =>
         made == null ? make() : made[key] ??= make();
-    // The bytes that a draw takes for [v]. A kept text's draw takes its
-    // part's role with [v] as its bytes this frame.
-    Uint8List vertices(
-      Object? key,
-      Float32List v, {
-      ({List<double> vertices, List<int> indices})? box,
-      List<TextQuad>? quads,
-    }) => memo == null
-        ? v.buffer.asUint8List()
-        : memo.part(key, box: box, quads: quads).give(this, v);
     if (p.background) {
       final box = textBackgroundBox(
         layout,
@@ -199,7 +189,7 @@ extension _TtTextPlan on LookPasses {
         layer + 0.45,
         draw(
           '${a.name} box',
-          vertices(null, v, box: box),
+          _textBytes(memo, null, v, box: box),
           n,
           [bg.x, bg.y, bg.z, bg.w],
           LookPasses._white,
@@ -223,7 +213,8 @@ extension _TtTextPlan on LookPasses {
         layer + (shadow ? 0.5 : 0.6),
         draw(
           '${a.name} ${shadow ? 'shadows' : 'glyphs'} ${image ?? 'p$pg'}',
-          vertices(
+          _textBytes(
+            memo,
             key,
             cached(key, () => _quadVertices(quads, model)),
             quads: quads,
@@ -238,6 +229,18 @@ extension _TtTextPlan on LookPasses {
       ));
     }
   }
+
+  /// The bytes that a draw takes for [v]. A kept text's draw takes the role
+  /// of its part in [memo] with [v] as its bytes this frame.
+  Uint8List _textBytes(
+    _TextMemo? memo,
+    Object? key,
+    Float32List v, {
+    ({List<double> vertices, List<int> indices})? box,
+    List<TextQuad>? quads,
+  }) => memo == null
+      ? v.buffer.asUint8List()
+      : memo.part(key, box: box, quads: quads).give(this, v);
 
   static void _addText(
     List<(double, DrawPlan)> out,
@@ -421,8 +424,10 @@ final class _TextMemo {
       width == _width &&
       height == _height;
 
-  /// The parts of the draws, each one's vertices by a role, by their keys.
+  /// The parts of the draws, each one's vertices by a role, by their keys
+  /// and in the order made.
   final _parts = <Object?, _TextPart>{};
+  final _partList = KeptList<_TextPart>();
 
   /// The part of [key], with the [box] or the [quads] that its vertices are
   /// made from.
@@ -430,16 +435,22 @@ final class _TextMemo {
     Object? key, {
     ({List<double> vertices, List<int> indices})? box,
     List<TextQuad>? quads,
-  }) =>
-      // alloc: a part of a kept text's draws
-      (_parts[key] ??= _TextPart(_textRoles.take()))
-        ..box = box
-        ..quads = quads;
+  }) => (_parts[key] ?? _newPart(key))
+    ..box = box
+    ..quads = quads;
+
+  // alloc-cold: a part of a kept text's draws
+  _TextPart _newPart(Object? key) {
+    final made = _parts[key] = _TextPart(_textRoles.take());
+    _partList.add(made);
+    return made;
+  }
 
   /// Gives each part's vertices for this frame. They are last frame's while
   /// the model holds, else made through [model].
   void giveVertices(LookPasses b, Matrix4 model) {
-    for (final p in _parts.values) {
+    for (var i = 0; i < _partList.length; i++) {
+      final p = _partList[i];
       if (_verticesHeld) {
         p.again(b);
       } else if (p.box case final box?) {
@@ -452,10 +463,11 @@ final class _TextMemo {
 
   /// Gives the parts' roles back.
   void giveParts() {
-    for (final p in _parts.values) {
-      _textRoles.give(p.roles);
+    for (var i = 0; i < _partList.length; i++) {
+      _textRoles.give(_partList[i].roles);
     }
     _parts.clear();
+    _partList.clear();
   }
 
   /// Clears [draws] for the draws made this frame with these inputs.
