@@ -66,8 +66,9 @@ extension _Records on RenderHost {
     if (roomUs > sinceUs) roomUs = sinceUs;
     onTiming?.call('render.awaitRoom', roomUs / 1000);
     onTiming?.call('render.awaitHold', (sinceUs - roomUs) / 1000);
-    if (RenderHost._trace)
+    if (RenderHost._trace) {
       _log('plan-room ${w.built.message} $roomUs $sinceUs');
+    }
     _recordClock
       ..reset()
       ..start();
