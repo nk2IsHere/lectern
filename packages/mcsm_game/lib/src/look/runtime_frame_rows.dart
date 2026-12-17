@@ -116,34 +116,36 @@ final class _AgentSkin {
   // alloc: once per agent's joint state
   final storeIndices = HashMap<List<String>, Int32List>.identity();
 
-  /// The view of [storeRows] that [SkinTable.rows] gives, and what it was
-  /// made of.
-  Float32List _skinView = _noPose;
-  Object? _skinViewOf;
-  int _skinViewAt = -1, _skinViewLength = -1;
+  /// The entity's skin rows and joints, copied once per [frame] into lists
+  /// of the agent's own, which the readers read. A reader's loop must meet
+  /// one kind of float list. AOT reads a list that can be of several kinds
+  /// through a call that boxes each float.
+  Float32List _skinCopy = _noPose, _jointsCopy = _noPose;
+  int _skinCopied = -1, _jointsCopied = -1;
 
   /// The skin rows that [SkinTable.rows] gives, the store's runs or [table].
-  Float32List get skinTable {
-    if (!store) return table;
+  Float32List get skinTable => store ? _ownSkin() : table;
+
+  Float32List _ownSkin() {
+    if (_skinCopied == frame) return _skinCopy;
     final n = (storeSkeleton?.joints.length ?? 0) * 12;
-    if (identical(_skinViewOf, storeRows) &&
-        _skinViewAt == storeRowsAt &&
-        _skinViewLength == n) {
-      return _skinView;
-    }
-    return _newSkinView(n);
+    // alloc: an agent's first rows, or rows of a longer skeleton
+    if (_skinCopy.length < n) _skinCopy = Float32List(n);
+    // A typed list's range copies its bytes, bit for bit.
+    _skinCopy.setRange(0, n, storeRows, storeRowsAt);
+    _skinCopied = frame;
+    return _skinCopy;
   }
 
-  // alloc-cold: runs that moved
-  Float32List _newSkinView(int n) {
-    _skinViewOf = storeRows;
-    _skinViewAt = storeRowsAt;
-    _skinViewLength = n;
-    return _skinView = Float32List.sublistView(
-      storeRows,
-      storeRowsAt,
-      storeRowsAt + n,
-    );
+  /// The entity's joints, 16 floats a joint from 0.
+  Float32List ownJoints() {
+    if (_jointsCopied == frame) return _jointsCopy;
+    final n = (storeSkeleton?.joints.length ?? 0) * 16;
+    // alloc: an agent's first joints, or joints of a longer skeleton
+    if (_jointsCopy.length < n) _jointsCopy = Float32List(n);
+    _jointsCopy.setRange(0, n, storeJoints, storeJointsAt);
+    _jointsCopied = frame;
+    return _jointsCopy;
   }
 
   // alloc-cold: a skeleton change
@@ -583,7 +585,9 @@ extension _FrameSkins on RuntimeFrameSource {
     if (j.rowsOf(s.entity, s.storeSkeleton!, true)) {
       _storeRuns(s, j.rows, s.entity);
     }
-    s.skinMade = true;
+    s
+      ..skinMade = true
+      .._skinCopied = -1;
   }
 
   /// [_skinInto]'s rows of [s]'s entity runs written into [out].
@@ -707,7 +711,7 @@ extension _FrameSkins on RuntimeFrameSource {
       s.storeSkeleton!,
       palette,
     );
-    final table = s.storeJoints, base = s.storeJointsAt;
+    final table = s.ownJoints(), base = 0;
     for (var k = 0; k < palette.length; k++) {
       final i = idx[k];
       if (i < 0) {
@@ -759,7 +763,7 @@ extension RuntimeFrameJoints on RuntimeFrameSource {
     if (s.store) {
       final i = JointPoser.indexIn(s.storeSkeleton!, joint);
       if (i == null) return false;
-      final e = s.storeJoints, at = s.storeJointsAt + i * 16;
+      final e = s.ownJoints(), at = i * 16;
       out
         ..[0] = e[at + 12]
         ..[1] = e[at + 13]
