@@ -116,9 +116,10 @@ class ResourceBinding {
 
   /// Moves the controller's values, the chore time and the updated flag into
   /// a new clock entity of [store] whose chore's time is in entity [chore] at
-  /// [depth]. Returns the entity.
-  int bindClock(ChorePoses store, int chore, int depth) {
-    final id = store.spawnClock();
+  /// [depth], a clock of a look-at's axis chore with [axis]. Returns the
+  /// entity.
+  int bindClock(ChorePoses store, int chore, int depth, {bool axis = false}) {
+    final id = store.spawnClock(axis: axis);
     controller.bindClock(store, id);
     final t = store.tables.clock;
     final a = store.assets;

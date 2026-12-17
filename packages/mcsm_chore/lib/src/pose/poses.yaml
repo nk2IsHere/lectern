@@ -70,6 +70,9 @@ components:
   ChoreTimeB:
     t: f64
     run: u32
+  # A clock of a look-at's axis chores, which the poses pass steps after
+  # the look-at's solve.
+  AxisClock: {}
   # The run and the depth of the bindings that the clock step runs.
   ClockRun:
     single: true

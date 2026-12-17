@@ -307,7 +307,7 @@ extension _ChoreGather on ChoreEngine {
             final axis = ax == 0 ? la.x : la.y;
             if (axis == null) continue;
             final (ci, _) = axis;
-            ci.update();
+            _stepAxis(ci);
             final agents = ci.agents;
             for (var ni = 0; ni < agents.length; ni++) {
               layer.addPartsAt(
