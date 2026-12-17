@@ -86,3 +86,49 @@ it. The spawn keeps its random draws in their order. Plans by digest and capture
    copy of `PlanBlockStore.put`.
 
 ## Results
+
+The branch against main 33d283b90 on the workstation (2026-12-17, `worst/dig/pt-*`, `worst/caps/pt-*`,
+`worst/runs/pt-*`). The digests of S1's windows and the first checks ran on the tree 2541fd9a5. The final tree is
+02ab525a3. It adds S2's fill over a copy of its bucket's records, the vertex writer inlined into the fill, the copies of
+records element by element, the rename of `S1ParticleStore` to `EmitterStore` and comments. The rename and the
+comments change no behaviour of S1.
+
+**Plans.** The plans by digest at 30 times of the escape (757 s on), the courtyard (3 s on), the Town Fair (685 s on),
+Beacon Town (441 s on) and Fred Town (1,603 s on), over a replica through the codec and the native blocks, are main's.
+The escape's replica reads the sim's store, which takes S1's emitter worlds from the `Placement` of their entities.
+A first tree differed in the escape from 771.7 s on: a store made again during the frame's updates lost the emitters'
+marks of an update, and those emitters' particles stayed a step behind. The store now keeps the marks, and a test of
+`mcsm_particles` makes a store again during the updates.
+
+**Captures.** The captures of the final tree's player on the RTX under Vulkan are main's byte for byte with their events
+and audio: D1 24 frames, Beacon Town 8, Fred Town 5, the courtyard 4 and the escape 5, the sim in its isolate.
+
+**Allocation.** `alloc_check` over the gate's data mirror passes on both trees. KB a frame of the build on main and on
+2541fd9a5: the courtyard 241.5 and 241.6, the escape 590.0 and 590.0, Beacon Town 106.8 and 105.8, Fred Town 187.5
+and 211.3. The sims and the UIs are main's. `alloc_run --parts` of Fred Town's window put the excess in the build's plan
+making, and trees that ran S2's vertex loop twice put all of it in that loop: main's loop allocates nothing, the
+branch's 27.6 KB a frame. The reads of the store's native lists in the vertex writer boxed their doubles, while the
+bucket step's reads of the same lists do not. With the fill over a copy of the records in lists of its own, Fred Town's
+plan making allocates 160.5 KB a frame against main's 164.6 KB. `alloc_check` of the final tree: the courtyard 241.5,
+the escape 590.0, Beacon Town 105.5 and Fred Town 183.7 KB a frame of the build, the sims and the UIs main's.
+
+**Tests and lints.** On the final tree the tests of mcsm_particles (38), mcsm_look (290) and mcsm_game (520) pass. The alloc and code_shape lints
+pass, and the alloc baseline goes down. The analyze lint and `flutter analyze` of the player report what they report on
+main, in the container's packages that it does not resolve and in the hdr mod.
+
+**Timing.** Release runs of the final tree and of main on the RTX under Vulkan, back to back, each from the route's
+start with `--snapshots=off` (`worst/runs/pt-t-*`, `worst/pt-rounds.txt`). The workstation was busy with other agents'
+tests, builds and a gate, and the loads differ between the two trees of a pair. The build's one-plan CPU in ms at p50,
+p90 and p99, with the load before and after each run:
+
+| Window | Round | Main | Load | Branch | Load |
+|---|---|---|---|---|---|
+| Courtyard | 1 | 2.04 / 3.11 / 4.12 | 4.7–3.5 | 1.83 / 2.34 / 3.38 | 1.9–2.5 |
+| Escape | 1 | 4.02 / 5.30 / 7.75 | 2.3–2.0 | 4.23 / 6.35 / 8.60 | 3.4–4.2 |
+| Fred Town | 1 | 4.86 / 7.38 / 10.28 | 2.9–7.4 | 7.04 / 9.15 / 11.51 | 25.8–12.4 |
+| Escape | 2 | 9.31 / 11.46 / 15.05 | 9.8–20.0 | 7.64 / 9.85 / 13.55 | 11.4–10.7 |
+
+The pairs follow their loads in both directions, and none of them settles the build's cost. The branch's Fred Town run
+had a load of 12 to 26 against main's 3 to 7. Round 2 with perf recorded no samples: the player writes its profile's
+frames at exit, the script waited for them and attached perf to a finished player. The particle groups of the build's
+profile are not measured. Next is a pair in each window on a quiet RTX, with perf attached at a fixed time after start.
