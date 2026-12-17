@@ -58,6 +58,15 @@ const posesSchema = Schema('poses', [
     FieldDef('run', FieldType.u32),
     FieldDef('depth', FieldType.u32),
   ], single: true),
+  ComponentDef('ValueMix', [
+    FieldDef('run', FieldType.u32),
+    FieldDef('ops', FieldType.f64, count: 8, pool: true),
+  ]),
+  ComponentDef('ValueOut', [
+    FieldDef('count', FieldType.u32),
+    FieldDef('out', FieldType.f64, count: 8, pool: true),
+  ]),
+  ComponentDef('ValueRun', [FieldDef('run', FieldType.u32)], single: true),
 ]);
 
 /// The tables of every component of a poses store.
@@ -74,7 +83,10 @@ final class PosesTables {
       clock = ClockTable(store),
       choreTimeA = ChoreTimeATable(store),
       choreTimeB = ChoreTimeBTable(store),
-      clockRun = ClockRunTable(store);
+      clockRun = ClockRunTable(store),
+      valueMix = ValueMixTable(store),
+      valueOut = ValueOutTable(store),
+      valueRun = ValueRunTable(store);
 
   final BindingTable binding;
   final PoseLocalTable poseLocal;
@@ -87,6 +99,9 @@ final class PosesTables {
   final ChoreTimeATable choreTimeA;
   final ChoreTimeBTable choreTimeB;
   final ClockRunTable clockRun;
+  final ValueMixTable valueMix;
+  final ValueOutTable valueOut;
+  final ValueRunTable valueRun;
 }
 
 /// The columns of Binding in the bound slot of a store.
@@ -116,7 +131,7 @@ final class BindingTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <BindingTable>[];
   static const opsStride = 8;
@@ -469,7 +484,7 @@ final class PoseLocalTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <PoseLocalTable>[];
   static const jointsStride = 8;
@@ -629,7 +644,7 @@ final class PoseAbsoluteTable extends Table {
   }
 
   static const index = 2;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <PoseAbsoluteTable>[];
   static const jointsStride = 7;
@@ -789,7 +804,7 @@ final class PoseWorldTable extends Table {
   }
 
   static const index = 3;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <PoseWorldTable>[];
   static const jointsStride = 7;
@@ -948,7 +963,7 @@ final class PoseHintsTable extends Table {
   }
 
   static const index = 4;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <PoseHintsTable>[];
   static const hintsStride = 1;
@@ -1093,7 +1108,7 @@ final class PoseOutTable extends Table {
   }
 
   static const index = 5;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <PoseOutTable>[];
   int _ref = 0;
@@ -1436,7 +1451,7 @@ final class ClockTable extends Table {
   }
 
   static const index = 7;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <ClockTable>[];
   static const curvesStride = 3;
@@ -2003,7 +2018,7 @@ final class ChoreTimeATable extends Table {
   }
 
   static const index = 8;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <ChoreTimeATable>[];
   int _ref = 0;
@@ -2131,7 +2146,7 @@ final class ChoreTimeBTable extends Table {
   }
 
   static const index = 9;
-  static const _e = 50;
+  static const _e = 58;
   static final _slots = RefSlots();
   static var _open = const <ChoreTimeBTable>[];
   int _ref = 0;
@@ -2279,6 +2294,431 @@ final class ClockRunTable extends SingleTable {
     if (rawU32[_depth] != v) {
       changedAt(_depth << 2);
       rawU32[_depth] = v;
+    }
+  }
+}
+
+/// The columns of ValueMix in the bound slot of a store.
+final class ValueMixTable extends Table {
+  // alloc-cold: a table is made once per store
+  factory ValueMixTable(FrameStore store) {
+    final p0 = store.poolViews(6);
+    return ValueMixTable._(store, p0.f64(), p0.i64());
+  }
+
+  // alloc-cold: a table is made once per store
+  ValueMixTable._(FrameStore store, this._ops$s, this._ops$u$s)
+    : _ops = _ops$s.last,
+      _ops$u = _ops$u$s.last,
+      _ops$at = store.layout.poolData[6],
+      super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 11;
+  static const _e = 58;
+  static final _slots = RefSlots();
+  static var _open = const <ValueMixTable>[];
+  static const opsStride = 8;
+  static const _ops$pool = 6;
+  int _ref = 0;
+  final List<Float64List> _ops$s;
+  Float64List _ops;
+  final List<Int64List> _ops$u$s;
+  Int64List _ops$u;
+  final int _ops$at;
+  int _run$b = 0;
+  int _ops$o = 0, _ops$n = 0;
+
+  @override
+  void bindPools(int slot) {
+    _ops = _ops$s[slot];
+    _ops$u = _ops$u$s[slot];
+  }
+
+  @override
+  void bindView(int e, int k) {
+    _run$b = (k << 12) + archetypeInfo[e + 51];
+    _ops$o = (k << 12) + archetypeInfo[e + 52];
+    _ops$n = (k << 12) + archetypeInfo[e + 53];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  ValueMixRef ref(int id) => ValueMixRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  int run(int id) {
+    final l = locations[id];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 51]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setRun(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 51];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawU32[i] != v) {
+      changedIn(e, l, id);
+      rawU32[i] = v;
+    }
+  }
+
+  int get runBase => _run$b;
+
+  @pragma('vm:prefer-inline')
+  int runAt(int row) => rawU32[_run$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setRunAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final i = _run$b + row;
+    if (rawU32[i] != v) {
+      changedRow(row);
+      rawU32[i] = v;
+    }
+  }
+
+  Float64List get opsData => _ops;
+
+  @pragma('vm:prefer-inline')
+  int opsLength(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 53];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int opsOffset(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 52];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  double ops(int id, int i, int k) {
+    assert(i >= 0 && i < opsLength(id) && k >= 0 && k < opsStride);
+    return _ops[opsOffset(id) + i * opsStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setOps(int id, int i, int k, double v) {
+    assert(i >= 0 && k >= 0 && k < opsStride && i < opsLength(id));
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 52];
+    if (c == 0) absent(id);
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i * opsStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (_ops$u[at] != b) {
+      poolChanged(e, l, id, _ops$at + at * 8);
+      _ops$u[at] = b;
+    }
+  }
+
+  void resizeOps(int id, int length) => store.resizePool(_ops$pool, id, length);
+
+  void writeOps(int id, Float64List src) {
+    final n = src.length ~/ opsStride;
+    resizeOps(id, n);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 52];
+    if (c == 0) absent(id);
+    final o = rawU32[(l & 0xFFFFFFFF) + c];
+    for (var j = 0; j < n * opsStride; j++) {
+      final at = o + j;
+      scratchD[0] = src[j];
+      final b = scratchL[0];
+      if (_ops$u[at] != b) {
+        poolChanged(e, l, id, _ops$at + at * 8);
+        _ops$u[at] = b;
+      }
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int opsLengthAt(int row) => rawU32[_ops$n + row];
+
+  @pragma('vm:prefer-inline')
+  int opsOffsetAt(int row) => rawU32[_ops$o + row];
+
+  @pragma('vm:prefer-inline')
+  double opsAt(int row, int i, int k) {
+    assert(i >= 0 && i < opsLengthAt(row) && k >= 0 && k < opsStride);
+    return _ops[rawU32[_ops$o + row] + i * opsStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setOpsAt(int row, int i, int k, double v) {
+    assert(i >= 0 && k >= 0 && k < opsStride && i < opsLengthAt(row));
+    final at = rawU32[_ops$o + row] + i * opsStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (_ops$u[at] != b) {
+      poolChangedRow(row, _ops$at + at * 8);
+      _ops$u[at] = b;
+    }
+  }
+}
+
+/// One entity's ValueMix, read and written by field.
+extension type const ValueMixRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  ValueMixTable get _table => ValueMixTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  int get run => _table.run(id);
+
+  @pragma('vm:prefer-inline')
+  set run(int v) => _table.setRun(id, v);
+
+  int get opsLength => _table.opsLength(id);
+
+  @pragma('vm:prefer-inline')
+  double ops(int i, int k) => _table.ops(id, i, k);
+
+  @pragma('vm:prefer-inline')
+  void setOps(int i, int k, double v) => _table.setOps(id, i, k, v);
+
+  void resizeOps(int length) => _table.resizeOps(id, length);
+
+  void writeOps(Float64List src) => _table.writeOps(id, src);
+}
+
+/// The columns of ValueOut in the bound slot of a store.
+final class ValueOutTable extends Table {
+  // alloc-cold: a table is made once per store
+  factory ValueOutTable(FrameStore store) {
+    final p0 = store.poolViews(7);
+    return ValueOutTable._(store, p0.f64(), p0.i64());
+  }
+
+  // alloc-cold: a table is made once per store
+  ValueOutTable._(FrameStore store, this._out$s, this._out$u$s)
+    : _out = _out$s.last,
+      _out$u = _out$u$s.last,
+      _out$at = store.layout.poolData[7],
+      super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 12;
+  static const _e = 58;
+  static final _slots = RefSlots();
+  static var _open = const <ValueOutTable>[];
+  static const outStride = 8;
+  static const _out$pool = 7;
+  int _ref = 0;
+  final List<Float64List> _out$s;
+  Float64List _out;
+  final List<Int64List> _out$u$s;
+  Int64List _out$u;
+  final int _out$at;
+  int _count$b = 0;
+  int _out$o = 0, _out$n = 0;
+
+  @override
+  void bindPools(int slot) {
+    _out = _out$s[slot];
+    _out$u = _out$u$s[slot];
+  }
+
+  @override
+  void bindView(int e, int k) {
+    _count$b = (k << 12) + archetypeInfo[e + 55];
+    _out$o = (k << 12) + archetypeInfo[e + 56];
+    _out$n = (k << 12) + archetypeInfo[e + 57];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  ValueOutRef ref(int id) => ValueOutRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  int count(int id) {
+    final l = locations[id];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 55]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setCount(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 55];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawU32[i] != v) {
+      changedIn(e, l, id);
+      rawU32[i] = v;
+    }
+  }
+
+  int get countBase => _count$b;
+
+  @pragma('vm:prefer-inline')
+  int countAt(int row) => rawU32[_count$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setCountAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final i = _count$b + row;
+    if (rawU32[i] != v) {
+      changedRow(row);
+      rawU32[i] = v;
+    }
+  }
+
+  Float64List get outData => _out;
+
+  @pragma('vm:prefer-inline')
+  int outLength(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 57];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int outOffset(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 56];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  double out(int id, int i, int k) {
+    assert(i >= 0 && i < outLength(id) && k >= 0 && k < outStride);
+    return _out[outOffset(id) + i * outStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setOut(int id, int i, int k, double v) {
+    assert(i >= 0 && k >= 0 && k < outStride && i < outLength(id));
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 56];
+    if (c == 0) absent(id);
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i * outStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (_out$u[at] != b) {
+      poolChanged(e, l, id, _out$at + at * 8);
+      _out$u[at] = b;
+    }
+  }
+
+  void resizeOut(int id, int length) => store.resizePool(_out$pool, id, length);
+
+  void writeOut(int id, Float64List src) {
+    final n = src.length ~/ outStride;
+    resizeOut(id, n);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 56];
+    if (c == 0) absent(id);
+    final o = rawU32[(l & 0xFFFFFFFF) + c];
+    for (var j = 0; j < n * outStride; j++) {
+      final at = o + j;
+      scratchD[0] = src[j];
+      final b = scratchL[0];
+      if (_out$u[at] != b) {
+        poolChanged(e, l, id, _out$at + at * 8);
+        _out$u[at] = b;
+      }
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int outLengthAt(int row) => rawU32[_out$n + row];
+
+  @pragma('vm:prefer-inline')
+  int outOffsetAt(int row) => rawU32[_out$o + row];
+
+  @pragma('vm:prefer-inline')
+  double outAt(int row, int i, int k) {
+    assert(i >= 0 && i < outLengthAt(row) && k >= 0 && k < outStride);
+    return _out[rawU32[_out$o + row] + i * outStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setOutAt(int row, int i, int k, double v) {
+    assert(i >= 0 && k >= 0 && k < outStride && i < outLengthAt(row));
+    final at = rawU32[_out$o + row] + i * outStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (_out$u[at] != b) {
+      poolChangedRow(row, _out$at + at * 8);
+      _out$u[at] = b;
+    }
+  }
+}
+
+/// One entity's ValueOut, read and written by field.
+extension type const ValueOutRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  ValueOutTable get _table => ValueOutTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  int get count => _table.count(id);
+
+  @pragma('vm:prefer-inline')
+  set count(int v) => _table.setCount(id, v);
+
+  int get outLength => _table.outLength(id);
+
+  @pragma('vm:prefer-inline')
+  double out(int i, int k) => _table.out(id, i, k);
+
+  @pragma('vm:prefer-inline')
+  void setOut(int i, int k, double v) => _table.setOut(id, i, k, v);
+
+  void resizeOut(int length) => _table.resizeOut(id, length);
+
+  void writeOut(Float64List src) => _table.writeOut(id, src);
+}
+
+/// The record of ValueRun in the bound slot of a store.
+final class ValueRunTable extends SingleTable {
+  // alloc-cold: a table is made once per store
+  ValueRunTable(FrameStore store)
+    : _run = store.layout.singleFields[index][0] >> 2,
+      super(store, index);
+
+  static const index = 13;
+  final int _run;
+
+  int get run => rawU32[_run];
+
+  set run(int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    if (rawU32[_run] != v) {
+      changedAt(_run << 2);
+      rawU32[_run] = v;
     }
   }
 }

@@ -15,16 +15,19 @@ import 'pose_target.dart';
 import 'pose_view.dart';
 import 'pose_writer.dart';
 import 'poses.g.dart';
+import 'value_ops.dart';
+import 'value_system.dart';
 
 /// The pools of the schema, in its order.
 const _opsPool = 0, _valuesPool = 1, _localPool = 2, _absolutePool = 3;
-const _worldPool = 4, _hintsPool = 5;
+const _worldPool = 4, _hintsPool = 5, _valueOpsPool = 6, _valueOutPool = 7;
 
 /// The chore engine's store of poses and binding clocks. It holds a store
 /// that only its isolate writes, its asset tables and the schedules of
-/// [PoseMix] and [ClockStep], which run on a pool of worker isolates once
-/// [startWorkers] has one ready. Each posed agent, each bound resource
-/// binding and each bound root chore has one entity.
+/// [PoseMix], [ClockStep] and [ValueMixSystem], which run on a pool of
+/// worker isolates once [startWorkers] has one ready. Each posed agent, each
+/// agent that the values pass drives, each bound resource binding and each
+/// bound root chore has one entity.
 ///
 /// A frame's slot stays bound from [beginFrame] to the next one. Every
 /// reader of a pose on this isolate reads that slot. The control writes each agent's
@@ -49,6 +52,11 @@ final class ChorePoses {
   PoseTarget? _target;
   PoseTargetViews? _targetViews;
   int _targetGen = 0;
+  /// The value mix on this isolate, its schedule and its schedule on the
+  /// pool.
+  late ValueMixSystem _values;
+  late Schedule _valuesSerial;
+  Schedule? _valuesPooled;
 
   final PoseAssets assets;
   late PoseAssetViews _views;
@@ -82,6 +90,8 @@ final class ChorePoses {
     'PoseAbsolute.joints': 16384,
     'PoseWorld.joints': 16384,
     'PoseHints.hints': 65536,
+    'ValueMix.ops': 16384,
+    'ValueOut.out': 4096,
   };
 
   /// The native memory of the store, its pool and its tables, which the
@@ -153,6 +163,65 @@ final class ChorePoses {
     _oddStep = ClockStep(tables, _views, odd: true);
     _evenSerial = Schedule(_w, [_evenStep]);
     _oddSerial = Schedule(_w, [_oddStep]);
+    _values = ValueMixSystem(tables, _views);
+    _valuesSerial = Schedule(_w, [_values]);
+  }
+
+  /// A new entity of an agent's values.
+  int spawnValues() {
+    _room();
+    final id = _w.spawn();
+    tables.valueMix.add(id);
+    tables.valueOut.add(id);
+    return id;
+  }
+
+  /// Copies the value records [o] of entity [id] into its `ValueMix`, gives
+  /// it [run] and room for an output per value record.
+  void commitValues(int id, ValueOps o, int run) {
+    _valueOps += o.count;
+    _fit(_valueOpsPool, id, o.count);
+    _fit(_valueOutPool, id, o.values);
+    final t = tables, v = t.valueMix;
+    v
+      ..setRun(id, run)
+      ..resizeOps(id, o.count);
+    if (t.valueOut.outLength(id) < o.values) {
+      t.valueOut.resizeOut(id, o.values);
+    }
+    final k = _w.chunkOf(id), r = _w.rowOf(id);
+    v.view(k);
+    _copy(
+      v,
+      r,
+      v.opsData,
+      v.opsOffsetAt(r),
+      o.ops,
+      o.count * valueWords,
+      8,
+      _w.layout.poolData[_valueOpsPool],
+    );
+  }
+
+  int _valueOps = 0;
+
+  /// The least value records of a run that mixes on the workers.
+  int parallelValues = 512;
+
+  /// Mixes the values of the agents whose run is [run], on the workers when a
+  /// pool is ready and the run has [parallelValues] records or more.
+  void runValues(int run) {
+    if (assets.generation != _gen) _newAssets();
+    tables.valueRun.run = run;
+    final pooled = _valuesPooled, ops = _valueOps;
+    _valueOps = 0;
+    if (pooled != null && ops >= parallelValues) {
+      pooled.run();
+      pooledRuns++;
+    } else {
+      _valuesSerial.run();
+      serialRuns++;
+    }
   }
 
   /// A new entity that holds a root chore's time.
@@ -485,6 +554,7 @@ final class ChorePoses {
     _pooled = null;
     _evenPooled = null;
     _oddPooled = null;
+    _valuesPooled = null;
     final n = workers;
     final w = _w;
     final gen = assets.generation, targetGen = _targetGen;
@@ -516,11 +586,14 @@ final class ChorePoses {
       local.assets = _views;
       final even = pool.systems[1] as ClockStep;
       final odd = pool.systems[2] as ClockStep;
+      final values = pool.systems[3] as ValueMixSystem;
       even.assets = _views;
       odd.assets = _views;
+      values.assets = _views;
       _pooled = Schedule(w, [local], pool: pool);
       _evenPooled = Schedule(w, [even], pool: pool);
       _oddPooled = Schedule(w, [odd], pool: pool);
+      _valuesPooled = Schedule(w, [values], pool: pool);
     }();
     late final Future<void> s;
     s = starting = done.whenComplete(() {
@@ -546,6 +619,7 @@ final class ChorePoses {
     _local.assets = _views;
     _evenStep.assets = _views;
     _oddStep.assets = _views;
+    _values.assets = _views;
     if (workers > 0) {
       unawaited(_restart());
       return;
@@ -590,6 +664,10 @@ final class ChorePoses {
       final got = _w.spawn();
       assert(got == id);
       if (!old.isAlive(id)) continue;
+      if (oldT.valueMix.has(id)) {
+        _copyValues(oldT, t, id);
+        continue;
+      }
       if (!oldT.binding.has(id)) {
         _copyClock(oldT, t, id);
         continue;
@@ -670,12 +748,34 @@ final class ChorePoses {
     _pooled = null;
     _evenPooled = null;
     _oddPooled = null;
+    _valuesPooled = null;
     unawaited(() async {
       await _settled(prev);
       await oldPool?.close();
       await old.close();
     }());
     if (workers > 0) unawaited(_restart());
+  }
+
+  /// Copies the value records and outputs of [id] from [a] into [b].
+  // alloc-cold: a store too small
+  static void _copyValues(PosesTables a, PosesTables b, int id) {
+    b.valueMix.add(id);
+    b.valueOut.add(id);
+    b.valueMix.setRun(id, a.valueMix.run(id));
+    b.valueOut.setCount(id, a.valueOut.count(id));
+    _pool64(
+      a.valueMix.opsData,
+      a.valueMix.opsOffset(id),
+      a.valueMix.opsLength(id) * valueWords,
+      (l) => b.valueMix.writeOps(id, l),
+    );
+    _pool64(
+      a.valueOut.outData,
+      a.valueOut.outOffset(id),
+      a.valueOut.outLength(id) * valueWords,
+      (l) => b.valueOut.writeOut(id, l),
+    );
   }
 
   /// Copies the clock or the chore time of [id] from [a] into [b].
@@ -735,6 +835,7 @@ final class ChorePoses {
     _pooled = null;
     _evenPooled = null;
     _oddPooled = null;
+    _valuesPooled = null;
     await pool?.close();
     await _w.close();
     assets.close();
@@ -760,6 +861,9 @@ final class _PoseMemory {
 /// The systems of a pool over [store]: [PoseMix] and the even and odd
 /// [ClockStep]. [context] holds the asset tables' descriptors and the
 /// target's addresses.
+/// The systems of a pool over [store]: [PoseMix], the even and odd
+/// [ClockStep] and [ValueMixSystem]. [context] holds the asset tables'
+/// descriptors.
 List<ChunkSystem> poseSystems(FrameStore store, Object? context) {
   final t = PosesTables(store);
   final (assets, target) = context! as (List<Object?>, (List<int>, int)?);
@@ -768,5 +872,6 @@ List<ChunkSystem> poseSystems(FrameStore store, Object? context) {
     PoseMix(t, a, target: PoseTargetViews.attach(target)),
     ClockStep(t, a, odd: false),
     ClockStep(t, a, odd: true),
+    ValueMixSystem(t, a),
   ];
 }

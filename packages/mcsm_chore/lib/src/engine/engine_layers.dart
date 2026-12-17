@@ -17,15 +17,8 @@ class _PoseOrder {
   bool dirty = true;
 }
 
-/// Each key's transient mixer name ([_transientMark] appended), made once
-/// instead of a string per value a frame.
-final _transientKey = <String, String>{};
-
-/// The reverse: a transient mixer name's key.
-final _transientBase = <String, String>{};
-
 class _Layer {
-  _Layer(this.ops, this.joints);
+  _Layer(this.ops, this.joints, this.vops, this.values);
 
   /// The records of the agent that the poses pass gathers into this layer,
   /// null in the values pass.
@@ -34,16 +27,23 @@ class _Layer {
   /// The layer's number among the agent's records, -1 in the values pass.
   int joints;
 
+  /// The value records of the agent that the values pass gathers into this
+  /// layer, null in the poses pass.
+  ValueOps? vops;
+
+  /// The layer's number among the agent's value records, -1 in the poses
+  /// pass.
+  int values;
+
   _Parts? _own;
 
-  /// Emptied for a new frame's use as layer [j] of [ops] (the engine's
-  /// pool, _layer): its maps and lists kept, cleared; its property slots
-  /// kept for the next use's same keys.
-  void _reuse(PoseOps? ops, int j) {
+  /// Emptied for a new frame's use as layer [j] of [ops] and layer [v] of
+  /// [vops] (the engine's pool, _layer): its maps and lists kept, cleared.
+  void _reuse(PoseOps? ops, int j, ValueOps? vops, int v) {
     this.ops = ops;
     joints = j;
-    _use++;
-    _liveN = 0;
+    this.vops = vops;
+    values = v;
     // Only lists that hold entries are cleared. A KeptList's clear fills
     // its old range and costs a call even when it is empty.
     _empty(_mover);
@@ -56,37 +56,6 @@ class _Layer {
 
   static void _empty(KeptList<Object?>? l) {
     if (l != null && l.isNotEmpty) l.clear();
-  }
-
-  /// The property mixers by key, kept across the layer's uses (perf: a map
-  /// cleared each frame dropped its storage, and each key had a new list).
-  Map<String, _PropSlot>? _slots;
-
-  /// This use's live slots in their first write's order (the order a map
-  /// made per frame had), the first [_liveN] of them.
-  final _live = <_PropSlot>[];
-  int _liveN = 0;
-
-  /// The layer's use count ([_PropSlot.use]).
-  int _use = 0;
-
-  /// [key]'s slot, opened for this use: emptied on its first write.
-  _PropSlot _slot(String key) {
-    final slots = _slots ??= {};
-    final s = slots[key] ??= _PropSlot(key);
-    if (s.use != _use) {
-      s
-        ..use = _use
-        ..used = 0
-        ..ops = null;
-      if (_liveN < _live.length) {
-        _live[_liveN] = s;
-      } else {
-        _live.add(s);
-      }
-      _liveN++;
-    }
-    return s;
   }
 
   // The other mixers' entries, made when first written (perf: most layers
@@ -145,73 +114,97 @@ class _Layer {
     return l;
   }
 
+  /// Adds property value [c] of key [key] at time [t] to this layer's
+  /// value records. A value flagged 0x400000 resolves its LocationInfo's
+  /// agent up [resolveIn]'s remap chain.
   void prop(
     String key,
     Control c,
     double t,
     int priority,
     double weight,
-    double additiveMix, {
-    ChoreEngine? engine,
+    double additiveMix,
+    ChoreEngine engine,
     ChoreAgentInst? resolveIn,
-  }) {
+  ) {
+    final o = vops;
+    if (o == null || values < 0) return;
     // The mixers are keyed by flags too (0x180000): transient values mix
     // apart from persistent ones of the same name.
-    if (c.flags & 0x100000 != 0) {
-      key = _transientKey[key] ??= '$key$_transientMark';
+    var slot = c.valueSlot;
+    if (slot < 0) {
+      slot = c.valueSlot = c.flags & 0x100000 != 0
+          ? _mixSlot('$key$_transientMark', key, _useTransient, 0)
+          : _mixSlot(key, key, _usePersistent, 0);
     }
-    final f = c.floats;
-    final s = _slot(key);
-    s.ops ??= f != null
-        ? const _FloatValues()
-        : c.isColor
-        ? const _ColorValues()
-        : c.type.startsWith('Handle<')
-        ? const StepOps<Object?>(topGroup: true)
-        : c.type == 'LocationInfo'
-        ? const LocationOps()
-        : const StepOps<Object?>();
-    s.add(
-      f != null
-          ? f.evalFloat(t)
-          : c.isColor
-          ? c.colorAt(t)
-          : _mapped(
-              engine,
-              resolveIn,
-              c.type == 'LocationInfo' ? c.locationAt(t) : c.values.step(t),
-            ),
+    _write(o, slot, c, t, priority, weight, additiveMix, engine, resolveIn);
+  }
+
+  void _write(
+    ValueOps o,
+    int slot,
+    Control c,
+    double t,
+    int priority,
+    double weight,
+    double additiveMix,
+    ChoreEngine engine,
+    ChoreAgentInst? resolveIn,
+  ) {
+    final kind = _kindOf(c);
+    int source, channels = 0;
+    if (kind == kindFloat) {
+      source = engine._curveRowOf(c);
+    } else if (kind == kindVector) {
+      source = engine._curveRowOf(c);
+      // An empty vector control has no value, which mixes as no channel.
+      channels = c.values.isEmpty ? 0 : c.channelCurves!.length;
+    } else {
+      source = o.object(
+        _mapped(
+          engine,
+          resolveIn,
+          kind == kindLocation ? c.locationAt(t) : c.values.step(t),
+        ),
+      );
+    }
+    o.writeValue(
+      valueHead(kind, channels, c.additive, _mixLocation[slot]),
+      values,
+      slot,
+      source,
+      t,
       priority,
       weight,
       additiveMix,
-      // 0x10000: the value lands in the additive slot (strings never show).
-      c.additive,
-      weight,
     );
   }
 
-  /// A texture-instance value ([_textureMark]): mixed like a property of
-  /// its type, kept apart from the property sets (and from the transient
-  /// split: the render object's mixers have no transient side).
+  /// A texture-instance value: mixed like a property of its type, kept apart
+  /// from the property sets and from the transient split. The render
+  /// object's mixers have no transient side.
   void texture(
     Control c,
     double t,
     int priority,
     double weight,
     double additiveMix,
+    ChoreEngine engine,
   ) {
-    final key = '$_textureMark${c.kind}:${c.crc}';
-    final f = c.floats;
-    final s = _slot(key);
-    s.ops ??= f != null ? const _FloatValues() : const StepOps<Object?>();
-    s.add(
-      f != null ? f.evalFloat(t) : c.values.step(t),
-      priority,
-      weight,
-      additiveMix,
-      c.additive,
-      weight,
-    );
+    final o = vops;
+    if (o == null || values < 0) return;
+    var slot = c.valueSlot;
+    if (slot < 0) {
+      slot = c.valueSlot = _mixSlot(
+        '$_textureMark${c.kind}:${c.crc}',
+        c.crc,
+        _useTexture,
+        c.kind,
+      );
+      // A texture value mixes as a float or as a stepped value.
+      if (c.floats == null) c.valueKind = kindStepped;
+    }
+    _write(o, slot, c, t, priority, weight, additiveMix, engine, null);
     _textureNames[c.crc] = c.name;
   }
 
@@ -231,16 +224,6 @@ class _Layer {
   }
 
   final _mixedPrivate = KeptMap<int, MixParts<JointValue>>();
-
-  /// This use's live slots, each mixed into its [_PropSlot.mixed].
-  List<_PropSlot> _mixProps() {
-    final live = _live;
-    if (live.length != _liveN) live.length = _liveN;
-    for (var i = 0; i < live.length; i++) {
-      live[i].mix();
-    }
-    return live;
-  }
 
   /// A stepped value, its LocationInfo agent resolved up [ai]'s remap
   /// chain when given (0x400000 values).
@@ -314,7 +297,7 @@ class _Layer {
     // map per layer a frame).
     return (_own ??= _Parts.blank())..fill(
       joints,
-      _liveN == 0 ? const [] : _mixProps(),
+      values,
       _mixed(_mover),
       _mixed(_path),
       _mixedVelocity(_relative),
@@ -375,23 +358,15 @@ class _Layer {
         maskScale,
       );
     }
-    if (!dropProps && p.props.isNotEmpty) {
-      final from = p.props;
-      for (var i = 0; i < from.length; i++) {
-        final f = from[i];
-        if (dropLocation && f.key.startsWith(_locationKey)) continue;
-        final to = _slot(f.key);
-        to.ops ??= f.ops;
-        // MixParts.addEntriesTo at mask 1, into the slot's kept entries.
-        final m = f.mixed;
-        final mix = additiveMix * m.additiveMix;
-        if (m.hasMain && m.coverage >= 1e-5) {
-          to.add(m.main, priority, m.coverage, mix, false, maskScale);
-        }
-        if (m.hasAdditive) {
-          to.add(m.additive, priority, 1.0, mix, true, maskScale);
-        }
-      }
+    if (!dropProps && p.values >= 0 && values >= 0) {
+      vops!.writeMerge(
+        values,
+        p.values,
+        priority,
+        additiveMix,
+        maskScale,
+        dropLocation,
+      );
     }
     if (!dropProps && p.heldSets != null) {
       final to = _held;
@@ -459,7 +434,7 @@ class _Parts {
 
   void fill(
     int joints,
-    List<_PropSlot> props,
+    int values,
     MixParts<JointValue>? mover,
     MixParts<JointValue>? path, [
     MixParts<JointValue>? relative,
@@ -468,7 +443,7 @@ class _Parts {
     List<Set<String>>? heldSets,
   ]) {
     this.joints = joints;
-    this.props = props;
+    this.values = values;
     this.mover = mover;
     this.path = path;
     this.relative = relative;
@@ -480,9 +455,9 @@ class _Parts {
   /// The layer's number among the agent's records, -1 in the values pass.
   int joints = -1;
 
-  /// The mixed properties, in their first write's order (the layer's live
-  /// slots: read their [_PropSlot.mixed] within the frame).
-  List<_PropSlot> props = const [];
+  /// The layer's number among the agent's value records, -1 in the poses
+  /// pass.
+  int values = -1;
   MixParts<JointValue>? mover, path, relative, transient;
 
   /// [_Layer.private] mixed, by host joint index.
@@ -490,200 +465,6 @@ class _Parts {
 
   /// [_Layer.heldSets].
   List<Set<String>>? heldSets;
-}
-
-/// One property key's mixer in a [_Layer], kept across its uses: its
-/// entries' objects refilled by index (perf).
-final class _PropSlot {
-  _PropSlot(this.key);
-  final String key;
-
-  /// The first write's ops this use (as a per-frame map's `??=`).
-  MixOps<Object?>? ops;
-
-  /// The [_Layer._use] it was last opened in.
-  int use = -1;
-
-  /// Its entries; the first [used] are this use's.
-  final _entries = <MixEntry<Object?>>[];
-  int used = 0;
-
-  /// [mix]'s output.
-  MixParts<Object?> mixed = MixParts.none();
-
-  void add(
-    Object? value,
-    int priority,
-    double weight,
-    double additiveMix,
-    bool additive,
-    double maskWeight,
-  ) {
-    if (used < _entries.length) {
-      _entries[used++]
-        ..value = value
-        ..priority = priority
-        ..weight = weight
-        ..additiveMix = additiveMix
-        ..additive = additive
-        ..maskWeight = maskWeight;
-      return;
-    }
-    _entries.add(
-      MixEntry<Object?>(
-        value,
-        priority: priority,
-        weight: weight,
-        additiveMix: additiveMix,
-        additive: additive,
-        maskWeight: maskWeight,
-      ),
-    );
-    used++;
-  }
-
-  void mix() {
-    if (_entries.length != used) _entries.length = used;
-    // Into the slot's own parts (made once): its readers take them within
-    // the frame.
-    mixPartsInto = _parts ??= MixParts.none();
-    try {
-      mixed = mixParts(_entries, ops!);
-    } finally {
-      mixPartsInto = null;
-    }
-  }
-
-  MixParts<Object?>? _parts;
-}
-
-/// Float properties through [FloatOps], as Object? values.
-class _FloatValues extends MixOps<Object?> {
-  const _FloatValues();
-  static const _f = FloatOps();
-  @override
-  Object? weightedSum(List<(Object?, double)> items) =>
-      _f.weightedSum([for (final (v, w) in items) ((v as num).toDouble(), w)]);
-
-  // One and two values directly, the fold's arithmetic in its order (perf:
-  // a list of records, its copy and a closure per mixed key a frame).
-  @override
-  Object? weighted1(Object? v, double w) =>
-      _f.weighted1((v as num).toDouble(), w);
-
-  // Both steps unboxed, one value made (perf: the step between boxed).
-  @override
-  Object? weighted1Twice(Object? v, double w1, double w2) =>
-      _f.weighted1(_f.weighted1((v as num).toDouble(), w1), w2);
-
-  // 0.0 + (0.0 + v · 1) · 1 is v for every double but −0.0 (it gives 0.0)
-  // and a NaN: the value's own object then (perf: a boxed double per mixed
-  // key a frame).
-  @override
-  Object? weightedWhole(Object? v) =>
-      v is double && v == v && !(v == 0 && v.isNegative)
-      ? v
-      : weighted1Twice(v, 1.0, 1.0);
-  @override
-  Object? weighted2(Object? a, double wa, Object? b, double wb) =>
-      _f.weighted2((a as num).toDouble(), wa, (b as num).toDouble(), wb);
-  @override
-  Object? lerp(Object? a, Object? b, double t) =>
-      _f.lerp((a as num).toDouble(), (b as num).toDouble(), t);
-  @override
-  Object? get additiveIdentity => 0.0;
-  @override
-  Object? scaleAdditive(Object? delta, double w) =>
-      _f.scaleAdditive((delta as num).toDouble(), w);
-  @override
-  Object? combineAdditive(Object? acc, Object? delta) =>
-      _f.combineAdditive((acc as num).toDouble(), (delta as num).toDouble());
-  @override
-  Object? applyAdditive(Object? base, Object? acc) =>
-      _f.applyAdditive((base as num).toDouble(), (acc as num).toDouble());
-}
-
-/// Vector properties (Color [r, g, b, a], Vector2/3/4): the float rules per
-/// channel.
-class _ColorValues extends MixOps<Object?> {
-  const _ColorValues();
-  static List<double> _c(Object? v) =>
-      v is List ? [for (final x in v) (x as num).toDouble()] : const [];
-  static List<double> _map(
-    Object? a,
-    Object? b,
-    double Function(double, double) f,
-  ) {
-    final x = _c(a), y = _c(b);
-    final n = x.length > y.length ? x.length : y.length;
-    return [
-      for (var i = 0; i < n; i++)
-        f(i < x.length ? x[i] : 0, i < y.length ? y[i] : 0),
-    ];
-  }
-
-  @override
-  Object? weightedSum(List<(Object?, double)> items) {
-    var out = <double>[];
-    for (final (v, w) in items) {
-      final c = _c(v);
-      if (c.length > out.length) {
-        out = [...out, for (var i = out.length; i < c.length; i++) 0.0];
-      }
-      for (var i = 0; i < c.length; i++) {
-        out[i] += c[i] * w;
-      }
-    }
-    return out;
-  }
-
-  // One and two values directly, [weightedSum]'s arithmetic in its order
-  // (perf: a record list, copies of the values and the sum's growth per
-  // mixed key a frame).
-  @override
-  Object? weighted1(Object? v, double w) => [
-    if (v is List)
-      for (var i = 0; i < v.length; i++) 0.0 + (v[i] as num).toDouble() * w,
-  ];
-
-  // Both steps per channel, one list made (perf: the step's list between).
-  @override
-  Object? weighted1Twice(Object? v, double w1, double w2) => [
-    if (v is List)
-      for (var i = 0; i < v.length; i++)
-        0.0 + (0.0 + (v[i] as num).toDouble() * w1) * w2,
-  ];
-
-  @override
-  Object? weighted2(Object? a, double wa, Object? b, double wb) {
-    final la = a is List ? a.length : 0, lb = b is List ? b.length : 0;
-    final out = List<double>.filled(la > lb ? la : lb, 0.0, growable: true);
-    for (var i = 0; i < la; i++) {
-      out[i] += ((a as List)[i] as num).toDouble() * wa;
-    }
-    for (var i = 0; i < lb; i++) {
-      out[i] += ((b as List)[i] as num).toDouble() * wb;
-    }
-    return out;
-  }
-
-  @override
-  Object? lerp(Object? a, Object? b, double t) =>
-      _map(a, b, (x, y) => x + (y - x) * t);
-  // A Color's identity keeps its four channels; other vectors take their
-  // length from the value they meet ([_map] pads with 0).
-  @override
-  Object? get additiveIdentity => const <double>[];
-  @override
-  Object? scaleAdditive(Object? delta, double w) => [
-    for (final x in _c(delta)) x * w,
-  ];
-  @override
-  Object? combineAdditive(Object? acc, Object? delta) =>
-      _map(acc, delta, (x, y) => x + y);
-  @override
-  Object? applyAdditive(Object? base, Object? acc) =>
-      _map(base, acc, (x, y) => x + y);
 }
 
 /// An agent's joints as SklNode::Update last stored them. Its entity's

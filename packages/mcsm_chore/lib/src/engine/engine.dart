@@ -24,6 +24,7 @@ import '../pose/pose_ops.dart';
 import '../pose/pose_store.dart';
 import '../pose/pose_view.dart';
 import '../pose/pose_writer.dart';
+import '../pose/value_ops.dart';
 import '../slice/slice_index.dart';
 import 'chore_inst.dart';
 import 'controller.dart';
@@ -43,6 +44,7 @@ part 'engine_roots.dart';
 part 'engine_slots.dart';
 part 'engine_snap.dart';
 part 'engine_types.dart';
+part 'engine_values.dart';
 
 const _kindMover = 4, _kindProperty = 5;
 
@@ -349,6 +351,8 @@ class ChoreEngine {
         return _evaluate();
       } finally {
         _pass = _Pass.all;
+        _valueOps = null;
+        _valuePending.clear();
       }
     });
   }
@@ -512,6 +516,16 @@ class ChoreEngine {
   /// The records of the agent that the poses pass gathers, null in the
   /// values pass.
   PoseOps? _poseOps;
+
+  /// The value records of the agent that the values pass gathers, null in
+  /// the poses pass.
+  ValueOps? _valueOps;
+
+  /// The agents whose value records this values pass wrote, each once.
+  final _valuePending = KeptList<_AgentSlot>();
+
+  /// The maps of the last [ChoreEngineValues._readValues].
+  Map<String, Object?>? _readProps, _readTransient;
 
   /// The agents whose records the next run mixes, each once.
   final _pending = KeptList<_Current>();

@@ -28,6 +28,12 @@ final class _AgentSlot {
   SkeletonData? skeleton;
   List<bool>? meshJoints;
   bool skeletonMade = false, meshJointsMade = false;
+
+  /// The value records of the name's last values pass, and the entity of
+  /// [valueStore] that mixes them, -1 for none.
+  ValueOps? values;
+  int valueId = -1;
+  ChorePoses? valueStore;
 }
 
 extension ChoreEngineSlots on ChoreEngine {
@@ -117,6 +123,11 @@ extension ChoreEngineSlots on ChoreEngine {
 
   /// The slots after a snapshot read [_lastOrder]'s latest states.
   void _slotsRead(Map<String, AgentState> last) {
+    for (final s in _slots.values) {
+      if (s.valueId >= 0 && identical(s.valueStore, _posesOrNull)) {
+        poses.despawnClock(s.valueId);
+      }
+    }
     _slots.clear();
     _lastOrder.clear();
     _currentGen++;

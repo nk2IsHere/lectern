@@ -23,13 +23,15 @@ extension ChoreEngineEvaluate on ChoreEngine {
   _Layer _layer(SkeletonData? sk) {
     final ops = _poseOps;
     final j = ops == null ? -1 : ops.newLayer();
+    final vops = _valueOps;
+    final v = vops == null ? -1 : vops.newLayer();
     final pool = _layers;
     if (_layersUsed < pool.length) {
       return pool[_layersUsed++]
-        .._reuse(ops, j)
+        .._reuse(ops, j, vops, v)
         ..transientUnderPersistent = rules.transientUnderPersistent;
     }
-    final l = _Layer(ops, j)
+    final l = _Layer(ops, j, vops, v)
       ..transientUnderPersistent = rules.transientUnderPersistent;
     pool.add(l);
     _layersUsed++;
@@ -68,6 +70,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
       for (final ai in r.agents) {
         if (!_liveAi(ai, r.scene)) continue;
         final sk = _skeletonAi(ai);
+        _valueOps = _valueOpsFor(ai.sceneAgent);
         final parts = _gather(ai, sk).parts();
         // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
         // the agent's Mover mixer +0x70 under the chore controller, so the
@@ -89,6 +92,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     for (var i = 0; i < clips.length; i++) {
       final l = clips[i];
       if (!live(l.agent, l.scene)) continue;
+      _valueOps = _valueOpsFor(l.agent);
       if (_clipLayerParts(l) case final p?) {
         final pri = l.controller.priority;
         (perAgent[l.agent] ??= _layer(
@@ -96,6 +100,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
         )).addParts(p, priority: pri);
       }
     }
+    _valueOps = null;
+    _runValues();
     _driven.addAll(perAgent.keys);
     _valuesUndriven.clear();
     // Finished in [_driven]'s order into the kept map: changed in place
@@ -355,7 +361,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     for (var pci = 0; pci < pcs.length; pci++) {
       final pc = pcs[pci];
       if (pc.disabled || pc.kind != _kindProperty) continue;
-      layer.prop(_name(pc), pc, c.time, c.priority, w, 1);
+      layer.prop(_name(pc), pc, c.time, c.priority, w, 1, this, null);
     }
     if (_wantValues && l.mover) {
       final pushes = !ChoreEngine._pausedChain(c);

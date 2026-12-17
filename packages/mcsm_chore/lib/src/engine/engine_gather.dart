@@ -451,10 +451,10 @@ extension _ChoreGather on ChoreEngine {
               rc.priority,
               w,
               b.additiveMix,
+              this,
               // 0x400000: each LocationInfo key's agent name resolves up the
               // remap chain.
-              engine: this,
-              resolveIn: c.flags & 0x400000 != 0 ? ai : null,
+              c.flags & 0x400000 != 0 ? ai : null,
             );
           }
         }
@@ -584,7 +584,7 @@ extension _ChoreGather on ChoreEngine {
           case >= _kindTextureFirst && <= _kindTextureLast:
             // AddAnimation passes them on when the agent has a render
             // object, whatever the resource's flags.
-            layer.texture(c, b.time, rc.priority, w, b.additiveMix);
+            layer.texture(c, b.time, rc.priority, w, b.additiveMix, this);
           case _kindProperty when !dropProps:
             // mFlags & 1 drops 0x400000 values too.
             if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
@@ -601,8 +601,8 @@ extension _ChoreGather on ChoreEngine {
               rc.priority,
               w,
               b.additiveMix,
-              engine: this,
-              resolveIn: c.flags & 0x400000 != 0 ? ai : null,
+              this,
+              c.flags & 0x400000 != 0 ? ai : null,
             );
           default:
         }

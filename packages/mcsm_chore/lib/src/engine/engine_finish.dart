@@ -70,40 +70,12 @@ extension ChoreEngineFinish on ChoreEngine {
     // own maps refilled on the first value (perf: two maps per agent a
     // frame; nothing keeps a state's maps past its frame).
     final target = _stateFor(slot);
-    Map<String, Object?>? props, transient;
-    final mixed = parts?.props;
-    if (mixed != null && mixed.isNotEmpty) {
-      for (var i = 0; i < mixed.length; i++) {
-        final key = mixed[i].key, value = mixed[i].mixed;
-        if (!value.hasMain) continue;
-        if (key.startsWith(_textureMark)) {
-          final colon = key.indexOf(':', _textureMark.length);
-          final crc = key.substring(colon + 1);
-          (textureValues[agent] ??= []).add(
-            TextureValue(
-              _Layer._textureNames[crc] ?? crc,
-              int.parse(key.substring(_textureMark.length, colon)),
-              value.main,
-              value.coverage,
-            ),
-          );
-          continue;
-        }
-        if (key.endsWith(_transientMark)) {
-          final crc = _transientBase[key] ??= key.substring(
-            0,
-            key.length - _transientMark.length,
-          );
-          (transient ??= (target._ownTransient ??= KeptMap())
-                ..clear())[_names[crc] ?? crc] =
-              value.main;
-        } else {
-          (props ??= (target._ownProps ??= KeptMap())
-                ..clear())[_names[key] ?? key] =
-              value.main;
-        }
-      }
+    if (layer == null) {
+      _readProps = _readTransient = null;
+    } else {
+      _readValues(slot, target);
     }
+    final props = _readProps, transient = _readTransient;
     // Registered transient keys with no value this frame (no keys, or no
     // contribution): E keeps R's live value for them ([transientHeldOf]).
     _noteHeld(agent, parts?.heldSets, transient ?? const {});

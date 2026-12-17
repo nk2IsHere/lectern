@@ -192,6 +192,18 @@ class Control {
   /// obj_paintingRabbit Render Axis Scale].
   bool get isColor => _colors != null;
 
+  /// The curves of a vector-valued control's channels, null for any other.
+  List<Curve<double>>? get channelCurves => _colors;
+
+  /// The chore engine's key slot and value kind of this value, -1 before
+  /// its first mix.
+  int valueSlot = -1, valueKind = -1;
+
+  /// The first row of this value's curves in the curves' table of
+  /// [curveOwner], -1 before its first mix there.
+  int curveRow = -1;
+  Object? curveOwner;
+
   /// A vector control at [t] (Color: [r, g, b, a]; Vector3: [x, y, z]), each
   /// channel by the float rules.
   List<double>? colorAt(double t) {
