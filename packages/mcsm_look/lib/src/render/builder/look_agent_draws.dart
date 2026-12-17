@@ -171,11 +171,9 @@ extension _TtAgentDraws on LookPasses {
       // Rewritten in place and only from another lighting. An object's
       // packed lighting is read within its agent's draws only.
       // alloc: once per object
-      final packed = _packedLighting[o] ??= [
-        for (final _ in lightingKeys) Vector4.zero(),
-      ];
+      final packed = _packedLighting[o] ??= Float32List(_litFloats);
       if (!identical(_packedFrom[o], l)) {
-        packLightingValues(packed, l);
+        _packLit(packed, l);
         _packedFrom[o] = l;
       }
       lighting[o] = packed;
@@ -275,17 +273,15 @@ extension _TtAgentDraws on LookPasses {
     // The lighting as packed decides whether last frame's draws hold. The
     // lighting objects of the kept lighting hold it, else it is packed into
     // the builder's scratch and copied only where it is kept.
-    final litCount = lighting.length * lightingKeys.length * 4;
+    final litCount = lighting.length * _litFloats;
     // alloc: once the scratch is outgrown
     if (_litScratch.length < litCount) _litScratch = Float32List(litCount * 2);
     final lit = _litScratch;
     if (!litHeld) {
       var at = 0;
       for (final l in lighting.values) {
-        for (var ki = 0; ki < l.length; ki++) {
-          lit.setRange(at, at + 4, l[ki].storage);
-          at += 4;
-        }
+        lit.setRange(at, at + l.length, l);
+        at += l.length;
       }
     }
     final sameLit =

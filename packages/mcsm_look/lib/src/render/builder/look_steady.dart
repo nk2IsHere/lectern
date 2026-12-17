@@ -29,6 +29,41 @@ final class _SteadyParams {
   }
 }
 
+/// Writes the lighting members [lit] ([_litFloats]) into a TtMesh
+/// MaterialParams block [params].
+void _putLighting(Float32List params, Float32List lit) {
+  params
+    ..setRange(_litFrom * 4, _litGap * 4, lit)
+    ..setRange(
+      (_litGap + 1) * 4,
+      _litTo * 4,
+      lit,
+      (_litGap + 1 - _litFrom) * 4,
+    );
+}
+
+/// Packs [o]'s lighting into [lit], the members of [lightingKeys] at their
+/// places in the block from slot [_litFrom] to [_litTo]. [_litGap] is the one
+/// member between them that is no lighting member.
+void _packLit(Float32List lit, ObjectLighting o) {
+  final m = _litVectors;
+  packLightingValues(m, o);
+  for (var k = 0; k < m.length; k++) {
+    final at = (_lightingAt[k] - _litFrom) * 4;
+    lit.setRange(at, at + 4, m[k].storage);
+  }
+}
+
+final _lightingAt = Int32List.fromList([
+  for (final k in lightingKeys) _paramAt[k]!,
+]);
+final _litFrom = _paramAt['sh0']!, _litGap = _paramAt['color_plane']!;
+final _litTo = _paramAt['light_sb']! + 1;
+
+/// The floats of an object's lighting members ([_packLit]).
+final _litFloats = (_litTo - _litFrom) * 4;
+final _litVectors = [for (final _ in lightingKeys) Vector4.zero()];
+
 extension _TtSteady on LookPasses {
   /// Marks [params], a kept set's MaterialParams that its lighting left as
   /// last frame's, as steady unless the shadow pass changes it this frame.
@@ -58,7 +93,7 @@ extension _TtSteady on LookPasses {
   /// Writes [base] and the packed lighting [lit] into the MaterialParams of
   /// [st] and keeps the block's last bits. The frame's end compares them
   /// with the block's final bits, after the shadow pass wrote its values.
-  void _putParams(_SetState st, Float32List base, List<Vector4> lit) {
+  void _putParams(_SetState st, Float32List base, Float32List lit) {
     final words = st.paramsWords;
     if (st.writtenIn != _slots.frame) {
       st.writtenIn = _slots.frame;
@@ -72,7 +107,7 @@ extension _TtSteady on LookPasses {
       _steady.written.add(st);
     }
     st.params.setAll(0, base);
-    LookPasses._putLighting(st.params, lit);
+    _putLighting(st.params, lit);
   }
 
   /// Writes the shadow members of [base] into the MaterialParams of [st].
