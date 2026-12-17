@@ -43,9 +43,12 @@ void main() {
     final idx = Int32List.fromList([3, -1, 0, 5]);
     // Three binds for four joints. The last joint takes the identity.
     final binds = [random(), random(), random()];
-    final out = Float32List(palette * 16);
+    // Written at a place of a longer list, as into a joint table's range.
+    const outAt = 32;
+    final out = Float32List(outAt + palette * 16);
     JointInfoMath.write(
       out,
+      outAt,
       palette,
       w.storage,
       table,
@@ -65,7 +68,11 @@ void main() {
       }
       final bind = k < binds.length ? binds[k] : Matrix4.identity();
       final want = mirrored((w * posed as Matrix4)..multiply(bind));
-      final got = Float32List.sublistView(out, k * 16, k * 16 + 16);
+      final got = Float32List.sublistView(
+        out,
+        outAt + k * 16,
+        outAt + k * 16 + 16,
+      );
       expect(bits(Float32List.fromList(got)), bits(want), reason: 'joint $k');
     }
   });
@@ -73,7 +80,7 @@ void main() {
   test('without a table every joint is the identity', () {
     final w = random();
     final out = Float32List(32);
-    JointInfoMath.write(out, 2, w.storage, null, 0, null, null);
+    JointInfoMath.write(out, 0, 2, w.storage, null, 0, null, null);
     final want = mirrored(w.clone());
     for (var k = 0; k < 2; k++) {
       final got = Float32List.fromList(

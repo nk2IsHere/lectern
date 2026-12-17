@@ -7,15 +7,17 @@ import 'package:vector_math/vector_math.dart' show Matrix4;
 abstract final class JointInfoMath {
   static final _wp = Float32List(16);
 
-  /// Writes [joints] joints into [out], 16 floats each. Joint k is `w ·
-  /// posed · bind`, where posed is the joint of index `idx[k]` at [at] + 16
-  /// × index in [table] and bind is the k-th 16 floats of [binds], as two
-  /// Matrix4 products, each rounded to floats as Matrix4's storage keeps
-  /// them, then row 2 and column 2 negated (MirroredCamera.mirrored). A
-  /// joint without a table or of index −1 is the identity, as is a missing
-  /// bind. Posed's last row is taken as (0, 0, 0, 1).
+  /// Writes [joints] joints into [out] from float [outAt], 16 floats each.
+  /// Joint k is `w · posed · bind`, where posed is the joint of index
+  /// `idx[k]` at [at] + 16 × index in [table] and bind is the k-th 16 floats
+  /// of [binds], as two Matrix4 products, each rounded to floats as Matrix4's
+  /// storage keeps them, then row 2 and column 2 negated
+  /// (MirroredCamera.mirrored). A joint without a table or of index −1 is the
+  /// identity, as is a missing bind. Posed's last row is taken as (0, 0, 0,
+  /// 1).
   static void write(
     Float32List out,
+    int outAt,
     int joints,
     Float32List w,
     Float32List? table,
@@ -83,7 +85,7 @@ abstract final class JointInfoMath {
       final q03 = wp[12], q13 = wp[13], q23 = wp[14], q33 = wp[15];
       final b = k < bindCount ? binds! : id;
       final c = k < bindCount ? k * 16 : 0;
-      final o = k * 16;
+      final o = outAt + k * 16;
       // Times the bind, then row 2 and column 2 negated.
       final b00 = b[c], b10 = b[c + 1], b20 = b[c + 2], b30 = b[c + 3];
       out[o + 0] = q00 * b00 + q01 * b10 + q02 * b20 + q03 * b30;

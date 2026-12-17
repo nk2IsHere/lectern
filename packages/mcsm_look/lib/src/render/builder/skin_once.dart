@@ -172,6 +172,7 @@ final class _SkinPlace {
 /// keeps three frames in flight (FrameSlots' role rings).
 final class _SkinRing {
   final _bytes = List<Uint8List>.filled(3, Uint8List(0));
+  final _floats = List<Float32List>.filled(3, Float32List(0));
   final _words = List<Uint32List>.filled(3, Uint32List(0));
   final _views = List<Uint8List>.filled(3, Uint8List(0));
   int _turn = 0;
@@ -193,6 +194,9 @@ final class _SkinRing {
 
   Uint8List bytesAt(int turn) => _bytes[turn];
 
+  /// The floats of buffer [turn], a list of their own over the same memory.
+  Float32List floatsAt(int turn) => _floats[turn];
+
   Uint8List get bytes => _bytes[_turn];
   Uint32List get words => _words[_turn];
 
@@ -206,7 +210,8 @@ final class _SkinRing {
 
   // alloc-cold: a buffer of the ring outgrown
   Uint8List _growAt(int turn, int bytes) {
-    final b = _bytes[turn] = Uint8List(bytes * 2);
+    final f = _floats[turn] = Float32List(bytes ~/ 2);
+    final b = _bytes[turn] = f.buffer.asUint8List();
     _words[turn] = b.buffer.asUint32List();
     _views[turn] = Uint8List(0);
     return b;

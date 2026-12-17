@@ -146,8 +146,10 @@ extension _TtCasterBoxes on LookPasses {
     _ShadowAgent caster,
   ) {
     final skin = _casterSkinOf(a.name, meshes, binds);
-    final w = _boxWorld;
-    CasterBoxMath.scaledWorld(w, a.world, scale.x, scale.y, scale.z);
+    // A copy of the world's bytes. Its floats are read from a list of one
+    // kind.
+    final w = _boxWorld..setAll(0, a.world);
+    CasterBoxMath.scaleWorld(w, scale.x, scale.y, scale.z);
     var joints = unplacedBox;
     Float32List? table;
     var at = 0;

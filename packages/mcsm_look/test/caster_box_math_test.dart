@@ -100,8 +100,8 @@ void main() {
     // The corners through the world times a render scale.
     final world = random(), scale = Vector3(1.5, 0.75, 2);
     final scaled = world.clone()..scaleByVector3(scale);
-    final w = Float32List(16);
-    CasterBoxMath.scaledWorld(w, world.storage, scale.x, scale.y, scale.z);
+    final w = Float32List.fromList(world.storage);
+    CasterBoxMath.scaleWorld(w, scale.x, scale.y, scale.z);
     expect(bits(w), bits(scaled.storage));
     expect(CasterBoxMath.places(w), !(scaled.determinant().abs() < 1e-12));
     final corners = Float32List(24);

@@ -137,25 +137,18 @@ abstract final class CasterBoxMath {
     s[o + 11] = (m20 * n03) + (m21 * n13) + (m22 * n23) + (m23 * n33);
   }
 
-  /// Writes the agent's world [w] (16 floats, column-major) times the render
-  /// scale [sx], [sy], [sz] into [out], as `Matrix4.scaleByVector3` scales a
-  /// copy of it.
-  static void scaledWorld(
-    Float32List out,
-    Float32List w,
-    double sx,
-    double sy,
-    double sz,
-  ) {
+  /// Scales the world [w] (16 floats, column-major) by the render scale
+  /// [sx], [sy], [sz] in place, as `Matrix4.scaleByVector3` scales it.
+  static void scaleWorld(Float32List w, double sx, double sy, double sz) {
     for (var i = 0; i < 4; i++) {
-      out[i] = w[i] * sx;
-      out[4 + i] = w[4 + i] * sy;
-      out[8 + i] = w[8 + i] * sz;
-      out[12 + i] = w[12 + i] * 1.0;
+      w[i] = w[i] * sx;
+      w[4 + i] = w[4 + i] * sy;
+      w[8 + i] = w[8 + i] * sz;
+      w[12 + i] = w[12 + i] * 1.0;
     }
   }
 
-  /// Returns true when [w], a world as [scaledWorld] writes it, places a box.
+  /// Returns true when [w], a world as [scaleWorld] scales it, places a box.
   /// It does unless its determinant's magnitude, as `Matrix4.determinant`
   /// computes it, is under 1e-12.
   static bool places(Float32List w) {

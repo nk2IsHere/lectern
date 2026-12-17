@@ -121,7 +121,11 @@ extension _TtJoints on LookPasses {
     // The state's last bytes, unless the next buffer holds them, which the
     // write below replaces.
     final kept = !identical(into, st.floats);
-    JointInfoMath.write(into, st.joints, world, table, at, idx, st.binds);
+    // JointInfoMath writes a list of floats of its own, the buffer's or the
+    // block's. AOT stores a float into a view through a call that boxes it.
+    final out = ranged ? b.joints.floatsAt(turn) : into;
+    final outAt = ranged ? st.rangeAt >> 2 : 0;
+    JointInfoMath.write(out, outAt, st.joints, world, table, at, idx, st.binds);
     // Joints that moved to the same bytes under the same world keep last
     // frame's block.
     if (sameWorld && kept && LookPasses._sameBits(into, st.floats!)) {
@@ -226,9 +230,6 @@ final class _JointState {
   Uint8List? padded;
   int paddedTurn = 0, paddedVersion = -1, paddedFrame = -1;
 
-  // Every float list that JointInfoMath writes is a view of a byte buffer.
-  // AOT stores a float through a call that boxes it where a loop meets more
-  // than one kind of list.
   List<Float32List>? _homes;
   List<Uint8List>? _homeBytes;
   // alloc: once per agent palette
@@ -250,10 +251,11 @@ final class _JointState {
 
   // alloc-cold: once per agent palette that writes a block of its own
   List<Float32List> _makeHomes() {
-    final bytes = _homeBytes = [
-      for (var i = 0; i < 3; i++) Uint8List(joints * 64),
+    final homes = _homes = [
+      for (var i = 0; i < 3; i++) Float32List(joints * 16),
     ];
-    return _homes = [for (final b in bytes) b.buffer.asFloat32List()];
+    _homeBytes = [for (final h in homes) h.buffer.asUint8List()];
+    return homes;
   }
 
   /// The state's range in [table], buffer [turn] of the joint table, under
