@@ -479,8 +479,15 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   meanwhile. A publish that then finds every slot held copies the slot just published into a new store with free
   slots, through the store's own reader of its last slot, and counts a slot wait (`PropertyStore.publishCensus`). A
   store made again closes 8 frames later, while the readers move to the new one. A reader finds a set by its store key and a key
-  in it or its parents (`PropsReader.get`) and reads a record's form, type, version and words. Nothing reads through
+  in it or its parents (`PropsReader.get`) and reads a record's form, type, version and value. Nothing reads through
   it yet.
+- A value of the object form is also bytes in the set's range of the store's bytes pool (`props/prop_bytes.dart`),
+  with their offset and length in the record's first two words: a tag, then the value, a String as UTF-16 code units,
+  a list or a map by its elements and a typed list by its numbers. A value of another class has no bytes. A write
+  encodes the value, and a change in place (`PropSet.noteValueMutated`) encodes it again at the next publish, once
+  per frame. The set's range keeps the bytes of replaced values until they hold half of it, and then its live values
+  are compacted into a range with twice their room. A reader decodes the bytes when it asks for the value
+  (`PropsReader.valueAt`), with `Object?` elements in its lists and maps.
 - The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form with the type
   id and the value words that the form takes, a value of the object form as itself, and the type names and Strings new
   since the last delta (`props/prop_delta.dart`). A replica gives a value back from its words with the same key order,

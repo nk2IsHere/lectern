@@ -34,6 +34,7 @@ final class PropsReader {
   List<Int64List> _crcs = const [];
   List<Int64List> _bits = const [];
   List<Float64List> _floats = const [];
+  List<ByteData> _bytes = const [];
 
   /// The walk that last visited each entity.
   var _visit = Int32List(0);
@@ -93,6 +94,7 @@ final class PropsReader {
     ];
     _bits = r.poolViews(2).i64();
     _floats = r.poolViews(2).f64();
+    _bytes = [for (final v in r.poolViews(8).u8()) ByteData.sublistView(v)];
     this.store = store;
     strings.clear();
     types.clear();
@@ -222,14 +224,16 @@ final class PropsReader {
   double f64At(int rec, int k) => _floats[_reader!.slot][_word(rec) + k];
   int bitsAt(int rec, int k) => _bits[_reader!.slot][_word(rec) + k];
 
-  /// [rec]'s value as the sim's Dart table holds it, null for a value of
-  /// the object form.
-  // alloc: a value given back from its words, at a reader's ask
+  /// [rec]'s value, from its words or for the object form from its bytes.
+  /// A list or a map of the object form comes back with `Object?` elements.
+  // alloc: a value given back from its words or bytes, at a reader's ask
   Object? valueAt(int rec) {
-    final form = formAt(rec);
-    if (form == _formObject) return null;
-    final s = _reader!.slot;
-    return _decodeWords(form, _bits[s], _floats[s], _word(rec), strings);
+    final form = formAt(rec), s = _reader!.slot, at = _word(rec);
+    if (form != _formObject) {
+      return _decodeWords(form, _bits[s], _floats[s], at, strings);
+    }
+    final from = _t!.propBytes.dataOffset(rec >>> 32) + _bits[s][at];
+    return _BytesIn(_bytes[s], from).value();
   }
 
   /// Detaches from the store.

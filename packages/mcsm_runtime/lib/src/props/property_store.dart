@@ -13,6 +13,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../core/runtime.dart' show manifestAgentKeys;
 import 'props.g.dart';
 
+part 'prop_bytes.dart';
 part 'prop_check.dart';
 part 'prop_rows.dart';
 part 'prop_set.dart';

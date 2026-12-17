@@ -3,9 +3,9 @@ part of 'property_store.dart';
 
 extension PropStoreCheck on PropertyStore {
   /// The first named set whose rows differ from its Dart objects, as text,
-  /// or null: a value of a form other than the object form against its
-  /// words, the parents against the parent entities and the write target
-  /// against its entity. A test checks the rows of the bound slot with it.
+  /// or null: a value against its words or its bytes, the parents against
+  /// the parent entities and the write target against its entity. A test
+  /// checks the rows of the bound slot with it.
   String? checkRows() {
     final r = _rows;
     for (final s in _sets.values) {
@@ -15,8 +15,16 @@ extension PropStoreCheck on PropertyStore {
         final v = s._valueAt(i);
         if (v == null) continue;
         final form = r.info[s._inf + i * _infoWords + 3];
-        if (form == _formObject) continue;
         final at = s._wrd + i * _wordsPer;
+        if (form == _formObject) {
+          final from = s._byt + r.wordBits[at];
+          final back = _BytesIn(ByteData.sublistView(r.bytes), from).value();
+          if (!_sameJson(back, v.value)) {
+            return '${s.name}: key ${s._crcAt(i)} has ${v.value}, its bytes '
+                'give $back';
+          }
+          continue;
+        }
         final back = _decodeWords(
           form,
           r.wordBits,
@@ -48,3 +56,28 @@ extension PropStoreCheck on PropertyStore {
     return null;
   }
 }
+
+/// [a] and [b] hold the same values, lists and maps compared by their
+/// elements and a value of another class as null.
+bool _sameJson(Object? a, Object? b) {
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_sameJson(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final MapEntry(:key, :value) in a.entries) {
+      if (!b.containsKey(key) || !_sameJson(value, b[key])) return false;
+    }
+    return true;
+  }
+  if (a == null || b == null) return _plain(a) == _plain(b);
+  return a == b || a is double && b is double && a.isNaN && b.isNaN;
+}
+
+/// [v], or null for a value of a class that has no bytes.
+Object? _plain(Object? v) =>
+    v is bool || v is num || v is String || v is List || v is Map ? v : null;

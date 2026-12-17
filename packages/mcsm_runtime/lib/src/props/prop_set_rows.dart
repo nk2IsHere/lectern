@@ -55,6 +55,7 @@ extension PropSetRows on PropSet {
     _own = r.ownersOf(_e);
     _fx = r.foundSlotsOf(_e);
     _fmask = r.foundSlotCount(_e) - 1;
+    _byt = _bcap == 0 ? 0 : r.bytesOf(_e);
     if (_cap == 0) {
       _idx = r.empty;
       return;
@@ -112,6 +113,7 @@ extension PropSetRows on PropSet {
       final old = r.info[_inf + i * _infoWords + 3];
       final w = _wrd + i * _wordsPer;
       final w0 = r.wordBits[w], w1 = r.wordBits[w + 1];
+      if (old == _formObject) _dropBytes(w);
       final form = _encode(r, w, type, v);
       r.releaseIds(old, w0, w1);
       r.values[_rec + i] = v;
@@ -214,7 +216,9 @@ extension PropSetRows on PropSet {
     final r = _rows, v = r.values[_rec + i];
     if (v == null) return null;
     r.values[_rec + i] = null;
-    r.releaseWords(_wrd + i * _wordsPer, r.info[_inf + i * _infoWords + 3]);
+    final form = r.info[_inf + i * _infoWords + 3];
+    if (form == _formObject) _dropBytes(_wrd + i * _wordsPer);
+    r.releaseWords(_wrd + i * _wordsPer, form);
     r.remove(_e, i, store.clock + 1);
     _live--;
     return v;
@@ -230,6 +234,7 @@ extension PropSetRows on PropSet {
     }
     r.values.fillRange(_rec, _rec + _used, null);
     _used = _live = 0;
+    _bused = _blive = 0;
     r.reserve(_e, _cap, 0, _cap * 2);
     _sync();
   }
@@ -247,10 +252,16 @@ extension PropSetRows on PropSet {
   }
 
   /// [v] of type id [type] into the words at [at]. Its form.
+  /// A value of the object form goes into the set's bytes
+  /// ([PropSetBytes]).
   int _encode(_PropRows r, int at, int type, PropValue v) {
-    if (r.containers[type]) return _formObject;
+    if (r.containers[type]) {
+      _putBytes(at, v.value);
+      return _formObject;
+    }
     final form = _encodeWords(r, at, v.value);
     r.stampWords(_e, at, at + _wordsPer);
+    if (form == _formObject) _putBytes(at, v.value);
     if (_checkWords && form != _formObject) {
       final back = _decodeWords(form, r.wordBits, r.wordFloats, at, r.strings);
       if (!_sameValue(back, v.value)) {

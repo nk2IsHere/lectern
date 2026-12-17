@@ -46,3 +46,9 @@ components:
     crc: pool u32[2]
     owner: pool i32
     hash: pool i32
+  # The encoded values of the set's records of the object form. A record of
+  # the object form holds the offset of its bytes in the range and their
+  # length in its first two words, and the bytes of replaced values stay
+  # until the range is compacted.
+  PropBytes:
+    data: pool u8

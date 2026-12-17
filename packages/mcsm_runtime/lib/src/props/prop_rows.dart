@@ -52,6 +52,7 @@ final class _PropRows {
     'PropFound.crc': 16384,
     'PropFound.owner': 16384,
     'PropFound.hash': 32768,
+    'PropBytes.data': 1 << 18,
   };
 
   /// Moves when the store is made again.
@@ -89,6 +90,40 @@ final class _PropRows {
   Int64List foundCrc = Int64List(0);
   Int32List foundOwner = Int32List(0);
   Int32List foundSlots = Int32List(0);
+
+  /// The bound slot's encoded values of the object form.
+  Uint8List bytes = Uint8List(0);
+
+  /// The sets and keys whose values of the object form changed in place
+  /// since the last publish, which encodes them again once each.
+  final _mutatedSets = <PropSet>[];
+  var _mutatedKeys = Int64List(16);
+
+  /// Notes that [crc]'s value in [s] changed in place. A store that does
+  /// not publish encodes it again now.
+  void noteMutated(PropSet s, int crc) {
+    if (slots <= 2) {
+      s._reencode(crc);
+      return;
+    }
+    final n = _mutatedSets.length;
+    for (var i = 0; i < n; i++) {
+      if (_mutatedKeys[i] == crc && identical(_mutatedSets[i], s)) return;
+    }
+    if (n == _mutatedKeys.length) {
+      // alloc: more values changed in place in a frame than before
+      _mutatedKeys = Int64List(n * 2)..setRange(0, n, _mutatedKeys);
+    }
+    _mutatedKeys[n] = crc;
+    _mutatedSets.add(s);
+  }
+
+  void _encodeMutated() {
+    for (var i = 0; i < _mutatedSets.length; i++) {
+      _mutatedSets[i]._reencode(_mutatedKeys[i]);
+    }
+    _mutatedSets.clear();
+  }
 
   /// The value of each record of the crc pool, by its position.
   List<PropValue?> values = const [];
@@ -186,6 +221,7 @@ final class _PropRows {
   var _indexes = <Int32List>[], _parents = <Int32List>[];
   var _foundCrcs = <Int64List>[], _owners = <Int32List>[];
   var _hashes = <Int32List>[];
+  var _byteViews = <Uint8List>[];
 
   // alloc-cold: the views of a store's slots
   void _makeViews() {
@@ -202,6 +238,7 @@ final class _PropRows {
     _foundCrcs = pairs(5);
     _owners = _w.poolViews(6).i32();
     _hashes = _w.poolViews(7).i32();
+    _byteViews = _w.poolViews(8).u8();
   }
 
   /// Binds the views of the open frame's slot.
@@ -216,6 +253,7 @@ final class _PropRows {
     foundCrc = _foundCrcs[s];
     foundOwner = _owners[s];
     foundSlots = _hashes[s];
+    bytes = _byteViews[s];
   }
 
   /// Publishes the open frame and begins the next one. The writer copies
@@ -232,6 +270,7 @@ final class _PropRows {
       _bind();
       return;
     }
+    _encodeMutated();
     _w.publish();
     published++;
     _memory.closeDue(published);
@@ -284,6 +323,22 @@ final class _PropRows {
   @pragma('vm:prefer-inline')
   void stampHash(int id, int from, int to) =>
       stamped(_t.propFound, 7, 4, id, from, to);
+
+  /// [stamped] for the bytes [from] to [to] of [id].
+  @pragma('vm:prefer-inline')
+  void stampBytes(int id, int from, int to) =>
+      stamped(_t.propBytes, 8, 1, id, from, to);
+
+  /// The first byte of [id]'s encoded values.
+  int bytesOf(int id) => _t.propBytes.dataOffset(id);
+
+  /// Gives [id] a range of [cap] bytes, which keeps the bytes it had. The
+  /// store is made again when the pool has no room.
+  void reserveBytes(int id, int cap) {
+    if (!_t.propBytes.has(id)) _t.propBytes.add(id);
+    if (!_w.fitsPool(8, id, cap)) _remake(bytes: _room('PropBytes.data', cap));
+    _t.propBytes.resizeData(id, cap);
+  }
 
   /// [s]'s id, held once more by a record.
   int stringId(String s) {
@@ -560,6 +615,7 @@ final class _PropRows {
     int? parents,
     int? found,
     int? foundSlots,
+    int? bytes,
     bool fromSelf = false,
   }) {
     final self = _self;
@@ -585,6 +641,7 @@ final class _PropRows {
       _pools['PropFound.owner'] = found;
     }
     if (foundSlots != null) _pools['PropFound.hash'] = foundSlots;
+    if (bytes != null) _pools['PropBytes.data'] = bytes;
     final hw = old.highWater;
     final oldBits = fromSelf ? _selfBits[self!.slot] : wordBits;
     _make();
@@ -602,6 +659,7 @@ final class _PropRows {
       _copyParents(oldT, id);
       _copyFound(oldT, oldFound, id);
       if (oldT.propRecords.has(id)) _copyRecords(oldT, oldValues, oldBits, id);
+      if (oldT.propBytes.has(id)) _copyBytes(oldT, id);
     }
     for (final id in dead) {
       _w.despawn(id);
@@ -653,6 +711,16 @@ final class _PropRows {
     foundSlots.setRange(st, st + slots, o.hashData, s0);
     stampHash(id, st, st + slots);
     found.setRange(to, to + used, oldFound, c0 >> 1);
+  }
+
+  void _copyBytes(PropsTables old, int id) {
+    final o = old.propBytes, n = o.dataLength(id), b0 = o.dataOffset(id);
+    _t.propBytes
+      ..add(id)
+      ..resizeData(id, n);
+    final at = bytesOf(id);
+    bytes.setRange(at, at + n, o.dataData, b0);
+    stampBytes(id, at, at + n);
   }
 
   void _copyRecords(

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
 
@@ -671,5 +673,54 @@ void main() {
     expect(fresh.valueAt(fresh.get(fresh.setOf('runtime:stall9'), 2)), 's9');
     stalled.close();
     fresh.close();
+  });
+
+  test('values of the object form are bytes that a reader decodes', () {
+    final s = PropertyStore();
+    final set = s.named('bytes');
+    final list = <Object?>[1, 'two', 3.5, null, true];
+    set
+      ..setLocal(1, 'DCArray<int>', list)
+      ..setLocal(2, 'LocationInfo', {
+        r'$type': 'LocationInfo',
+        'node': 'root',
+        'pos': [1.0, 2.0, 3.0],
+      })
+      ..setLocal(3, 'Floats', Float32List.fromList([0.5, 1.5]))
+      ..setLocal(4, 'Map<String,int>', {'a': 1, 'b': 2});
+    final reader = PropsReader()..apply(s.takeTables());
+    var frame = s.publish();
+    expect(s.checkRows(), isNull);
+    expect(reader.bind(s.storesMade, frame), isTrue);
+    final e = reader.setOf('runtime:bytes');
+    expect(reader.valueAt(reader.get(e, 1)), [1, 'two', 3.5, null, true]);
+    expect(reader.valueAt(reader.get(e, 2)), {
+      r'$type': 'LocationInfo',
+      'node': 'root',
+      'pos': [1.0, 2.0, 3.0],
+    });
+    expect(reader.valueAt(reader.get(e, 3)), [0.5, 1.5]);
+    // A change in place encodes the value again, and the replaced values
+    // go when the set's bytes are compacted.
+    for (var n = 0; n < 200; n++) {
+      list.add('more $n');
+      PropSet.noteValueMutated(list, added: 'more $n');
+      if (n % 3 == 0) set.setLocal(4, 'Map<String,int>', {'a': n});
+      if (n % 50 == 0) {
+        frame = s.publish();
+        expect(s.checkRows(), isNull);
+        expect(reader.bind(s.storesMade, frame), isTrue);
+        final got = reader.valueAt(reader.get(e, 1))! as List;
+        expect(got.length, list.length);
+        expect(got.last, list.last);
+      }
+    }
+    set.removeKey(2);
+    frame = s.publish();
+    expect(s.checkRows(), isNull);
+    expect(reader.bind(s.storesMade, frame), isTrue);
+    expect(reader.get(e, 2), -1);
+    expect(reader.valueAt(reader.get(e, 4)), {'a': 198});
+    reader.close();
   });
 }

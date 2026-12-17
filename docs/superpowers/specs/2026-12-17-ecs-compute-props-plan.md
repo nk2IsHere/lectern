@@ -130,7 +130,7 @@ store of their own later.
 the whole store, which is about 1 MB at its first size and doubles with each making again. The UI binds the slot of
 each frame that it applies and keeps one more at most. The build keeps two at most of the frames that it has not
 built and binds the one it builds. A third arrival binds the newest and lets the older go, and a frame whose slot
-went reads the newer one. So the readers hold five slots at most, and the writer finds the sixth. A reader on a busy
+went reads the newer one. The readers then hold five slots at most, and the writer finds the sixth. A reader on a busy
 isolate still holds every slot that arrives while it is busy. A `begin` that finds every slot held makes the store
 again from the slot just published, which the store's own reader on the sim holds, and the next frame's tables start
 the new store. `slotWaits` counts those. The sim never waits and never loses a write.
@@ -150,10 +150,11 @@ given again comes with the frame that gives it again, which is later than every 
 which only the sim's Dart table holds. The store gets a pool of their bytes (`PropBytes.data`, u8) with one range per
 set. A record of the object form holds its bytes' offset and length in its first two words. The bytes are a tagged
 form of the typed-mirror JSON value: null, bool, int, double, a String by id, a list and a map with String keys by
-id. A write encodes the value. A change in place (`PropSet.noteValueMutated`) encodes the record again and moves its
-version. A value that outgrows its place goes at the range's end, and the range is compacted when the bytes of
-replaced values are half of it. A reader decodes a value when it asks for it and keeps the decoded value by the
-record's version.
+id. A write encodes the value. A change in place (`PropSet.noteValueMutated`) encodes the record again at the next
+publish, once a frame, at a new offset in the range. A value goes at the range's end, and when the range is full its
+live values are compacted into a range with twice their room. A reader decodes a value when it asks for it. A reader
+that keeps a decoded value keeps it by the record's version and its offset. Strings go as their UTF-16 code units, not
+by id, which keeps the String table's counts to the words.
 
 **Pinning.** A build or UI frame binds the store's frame of the snapshot that it applies, through the reader of the
 store that the frame gives, and holds it until it binds the next one. The look's and the binding's reads of that frame

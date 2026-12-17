@@ -27,6 +27,7 @@ const propsSchema = Schema('props', [
     FieldDef('owner', FieldType.i32, pool: true),
     FieldDef('hash', FieldType.i32, pool: true),
   ]),
+  ComponentDef('PropBytes', [FieldDef('data', FieldType.u8, pool: true)]),
 ]);
 
 /// The tables of every component of a props store.
@@ -37,13 +38,15 @@ final class PropsTables {
       propRecords = PropRecordsTable(store),
       propIndex = PropIndexTable(store),
       propParents = PropParentsTable(store),
-      propFound = PropFoundTable(store);
+      propFound = PropFoundTable(store),
+      propBytes = PropBytesTable(store);
 
   final PropsTable props;
   final PropRecordsTable propRecords;
   final PropIndexTable propIndex;
   final PropParentsTable propParents;
   final PropFoundTable propFound;
+  final PropBytesTable propBytes;
 }
 
 /// The columns of Props in the bound slot of a store.
@@ -55,7 +58,7 @@ final class PropsTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 36;
+  static const _e = 39;
   static final _slots = RefSlots();
   static var _open = const <PropsTable>[];
   int _ref = 0;
@@ -476,7 +479,7 @@ final class PropRecordsTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 36;
+  static const _e = 39;
   static final _slots = RefSlots();
   static var _open = const <PropRecordsTable>[];
   static const crcStride = 2;
@@ -860,7 +863,7 @@ final class PropIndexTable extends Table {
   }
 
   static const index = 2;
-  static const _e = 36;
+  static const _e = 39;
   static final _slots = RefSlots();
   static var _open = const <PropIndexTable>[];
   static const entriesStride = 1;
@@ -1014,7 +1017,7 @@ final class PropParentsTable extends Table {
   }
 
   static const index = 3;
-  static const _e = 36;
+  static const _e = 39;
   static final _slots = RefSlots();
   static var _open = const <PropParentsTable>[];
   static const idsStride = 1;
@@ -1171,7 +1174,7 @@ final class PropFoundTable extends Table {
   }
 
   static const index = 4;
-  static const _e = 36;
+  static const _e = 39;
   static final _slots = RefSlots();
   static var _open = const <PropFoundTable>[];
   static const crcStride = 2;
@@ -1518,4 +1521,154 @@ extension type const PropFoundRef._(int _bits) {
   void resizeHash(int length) => _table.resizeHash(id, length);
 
   void writeHash(Int32List src) => _table.writeHash(id, src);
+}
+
+/// The columns of PropBytes in the bound slot of a store.
+final class PropBytesTable extends Table {
+  // alloc-cold: a table is made once per store
+  factory PropBytesTable(FrameStore store) {
+    final p0 = store.poolViews(8);
+    return PropBytesTable._(store, p0.u8());
+  }
+
+  // alloc-cold: a table is made once per store
+  PropBytesTable._(FrameStore store, this._data$s)
+    : _data = _data$s.last,
+      _data$at = store.layout.poolData[8],
+      super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 5;
+  static const _e = 39;
+  static final _slots = RefSlots();
+  static var _open = const <PropBytesTable>[];
+  static const dataStride = 1;
+  static const _data$pool = 8;
+  int _ref = 0;
+  final List<Uint8List> _data$s;
+  Uint8List _data;
+  final int _data$at;
+  int _data$o = 0, _data$n = 0;
+
+  @override
+  void bindPools(int slot) {
+    _data = _data$s[slot];
+  }
+
+  @override
+  void bindView(int e, int k) {
+    _data$o = (k << 12) + archetypeInfo[e + 37];
+    _data$n = (k << 12) + archetypeInfo[e + 38];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  PropBytesRef ref(int id) => PropBytesRef._(_ref << 20 | id);
+
+  Uint8List get dataData => _data;
+
+  @pragma('vm:prefer-inline')
+  int dataLength(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 38];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int dataOffset(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 37];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int data(int id, int i) {
+    assert(i >= 0 && i < dataLength(id));
+    return _data[dataOffset(id) + i];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setData(int id, int i, int v) {
+    assert(i >= 0 && v >= 0 && v <= 0xFF && i < dataLength(id));
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 37];
+    if (c == 0) absent(id);
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
+    if (_data[at] != v) {
+      poolChanged(e, l, id, _data$at + at * 1);
+      _data[at] = v;
+    }
+  }
+
+  void resizeData(int id, int length) =>
+      store.resizePool(_data$pool, id, length);
+
+  void writeData(int id, Uint8List src) {
+    final n = src.length ~/ dataStride;
+    resizeData(id, n);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 37];
+    if (c == 0) absent(id);
+    final o = rawU32[(l & 0xFFFFFFFF) + c];
+    for (var j = 0; j < n * dataStride; j++) {
+      final at = o + j;
+      if (_data[at] != src[j]) {
+        poolChanged(e, l, id, _data$at + at * 1);
+        _data[at] = src[j];
+      }
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int dataLengthAt(int row) => rawU32[_data$n + row];
+
+  @pragma('vm:prefer-inline')
+  int dataOffsetAt(int row) => rawU32[_data$o + row];
+
+  @pragma('vm:prefer-inline')
+  int dataAt(int row, int i) {
+    assert(i >= 0 && i < dataLengthAt(row));
+    return _data[rawU32[_data$o + row] + i];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDataAt(int row, int i, int v) {
+    assert(i >= 0 && v >= 0 && v <= 0xFF && i < dataLengthAt(row));
+    final at = rawU32[_data$o + row] + i;
+    if (_data[at] != v) {
+      poolChangedRow(row, _data$at + at * 1);
+      _data[at] = v;
+    }
+  }
+}
+
+/// One entity's PropBytes, read and written by field.
+extension type const PropBytesRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  PropBytesTable get _table => PropBytesTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  int get dataLength => _table.dataLength(id);
+
+  @pragma('vm:prefer-inline')
+  int data(int i) => _table.data(id, i);
+
+  @pragma('vm:prefer-inline')
+  void setData(int i, int v) => _table.setData(id, i, v);
+
+  void resizeData(int length) => _table.resizeData(id, length);
+
+  void writeData(Uint8List src) => _table.writeData(id, src);
 }

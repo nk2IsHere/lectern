@@ -101,6 +101,10 @@ class PropSet {
   int _used = 0, _live = 0, _cap = 0;
   int _fnd = 0, _own = 0, _fx = 0, _fmask = 0;
 
+  /// The first of the set's bytes ([PropSetBytes]), the bytes used, their
+  /// room and the bytes of the values that the records hold.
+  int _byt = 0, _bused = 0, _bcap = 0, _blive = 0;
+
   /// The parents in order. The rows hold them as entities as well.
   final parents = <PropSet>[];
 
@@ -235,6 +239,7 @@ class PropSet {
     for (final (set, crc, top) in owners) {
       _mutated[top] = true;
       if (identical(set._ownValue(crc)?.value, top)) {
+        set._rows.noteMutated(set, crc);
         set.store._keyMarks?.mark(crc);
         set
           ..snapDirty = true
