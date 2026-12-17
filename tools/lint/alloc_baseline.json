@@ -36,18 +36,18 @@
       "new": 878,
       "literal": 768,
       "string": 168,
-      "closure": 190,
+      "closure": 188,
       "box": 137,
-      "iterate": 153,
+      "iterate": 151,
       "sdk": 32
     },
     "packages/mcsm_particles": {
-      "new": 52,
-      "literal": 29,
+      "new": 51,
+      "literal": 27,
       "string": 4,
       "closure": 6,
-      "box": 14,
-      "iterate": 8
+      "box": 12,
+      "iterate": 7
     },
     "packages/mcsm_runtime": {
       "new": 67,

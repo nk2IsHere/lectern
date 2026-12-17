@@ -187,6 +187,7 @@ class FrameParticles {
   final slots = <String, EmitterSlot>{};
 
   /// The live particles of the frame's emitters and buckets.
+  // alloc: once, kept with the frame's particles
   final store = ParticleStore();
 
   /// Buckets by key, in the order they were made.

@@ -97,9 +97,9 @@ final class S1ParticleStore {
     _schedule.run();
   }
 
+  // alloc-cold: a store whose entities or pools are full
   /// Makes the store again with room for [capacity] entities and [records]
   /// records per pool. Each entity keeps its id and its records.
-  // alloc-cold: a store whose entities or pools are full
   void _remake(int capacity, int records) {
     final ot = tables.particles, top = _w.highWater;
     final saved = <List<Object>?>[];
