@@ -650,3 +650,43 @@ mcsm_look have no error or warning. The lints `alloc` and `code_shape` pass on t
 
 Not started. The build and the UI read the sim's sets in place only when the property store's own store is published
 to their isolates, which [Publishing the store](#publishing-the-store) designs.
+
+### Publishing the store
+
+The design's steps 1 to 3 are on `fix-props2b` after 2c: the design (11c2551cb), the stamped writes and the frames
+(8c3ead5ed), the tables and the readers (dd95f36cc), the new store when every slot is held (301524135) and the bytes
+of the object form (d6a3bd282). Its step 4, the plan's steps 3 and 4, has not started.
+
+Beside the design:
+
+- The sim's store keeps 2 slots until its tables are first taken, which makes it again with 6. A replica's store never
+  publishes and keeps 2.
+- The store's own reader of its last published slot exists from the 6-slot store on. A publish that finds every slot
+  held copies that slot into a new store.
+- The tables come before the publish in the frame message, and the store's count before the publish. A new store made
+  at the publish starts with the next frame's tables.
+- A change in place is encoded again once a frame, at the publish, not at each change.
+
+#### Checks
+
+mcsm_runtime's tests pass on the Mac. The new tests cover these cases:
+
+- Every write survives 60 published frames. `PropertyStore.checkRows` compares the rows of the bound slot with the Dart
+  objects. A test without the stamp of the words fails at its 9th frame, which shows that the check sees a missing
+  stamp.
+- A reader reads the published frames in place, across a store made again.
+- A reader that holds every slot makes the store again.
+- Values of the object form are bytes that a reader decodes, through changes in place and removals.
+
+`dart analyze` of mcsm_runtime, mcsm_game and mcsm_look has no error or warning. The lints `alloc` and `code_shape`
+pass on the Mac.
+
+#### Not checked
+
+- Every check of the queue. The frame message now carries the property store's frame and tables, the views bind the
+  store's frames, and the sim encodes every value of the object form.
+- Timing: the publish's copy forward (`publishCensus`), the stamps, the bytes' encoding and the readers' binds.
+- The player across isolates: the build's and the UI's readers on their own isolates, a store made again in a session
+  and a busy build isolate that holds every slot. The build isolate waits only for the sim store's slot, so its props
+  reader misses the frame after an attach (`PropsReader.missed`).
+- The memory of six slots of the sim's store, each about the store's size.
