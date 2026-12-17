@@ -79,13 +79,13 @@ root).
 
 ### The value mix: steps 2 and 3
 
-Steps 2 and 3 are built together. Records without the system that mixes them would only move the gather's work.
-They start with the property and texture values. The Mover's mixers follow in the same records.
+Steps 2 and 3 are built together, for the property, texture and Mover values. Records without the system that mixes
+them would only move the gather's work.
 
-**Key slots.** Each mixing key gets an int slot of the engine at its first use: a property's crc, its transient form
-(flag 0x100000) and a texture value's kind and crc. The slot holds the key's name, its kind, whether it is
-`Scene: Location Info` (which `dropLocation` leaves out) and whether it is transient or a texture value. A `Control`
-keeps its slot. The kinds are those of the mixer's ops that the first write of a key picks now:
+**Key slots.** Each mixing key gets an int slot at its first use: a property's crc, its transient form (flag
+0x100000) or a texture value's kind and crc. The slot holds the crc, its use (persistent, transient or texture) and
+whether it is `Scene: Location Info`, which `dropLocation` leaves out. A `Control` keeps its slot, its kind and the
+first row of its curves. The kinds are those of the mixer's ops that the first write of a key picked:
 
 | Kind | Values | Mix |
 |---|---|---|
@@ -94,63 +94,70 @@ keeps its slot. The kinds are those of the mixer's ops that the first write of a
 | stepped, handle | a Dart object that the control samples, by its index in the agent's object table | the system picks the entry, Dart reads the object |
 | location | a `LocationInfo` map, resolved up the remap chain, by its index | the Location Info rule, picked in the system |
 
-**Records.** One entity per driven agent with `ValueMix` (the run and an `ops` pool of eight f64 words) and
-`ValueOut` (an `out` pool and its count). The control writes each agent's records in the gather's order, as the pose
-records are written. The ops are `value` (layer, slot, source, time, priority, weight, additive mix, with the additive
-flag in the op word; the mask weight of a leaf value is its weight), `merge` (a child layer into its parent at a
-priority, outer additive mix and mask scale, with the flag that drops Location Info) and `finish` (the agent's layer
-into `ValueOut`). A binding whose resource drops the agent's properties writes no `merge`.
+**Records.** One entity per driven agent with `ValueMix` (the run, the count of layers, an `ops` pool of eight f64
+words and a `vals` pool of literal joint values) and `ValueOut` (an `out` pool and the count of its key slots). The
+control writes each agent's records in the gather's order, as the pose records are written:
 
-**The system.** `ValueMix` runs over the agents of the run. Per agent it keeps cells of (layer, slot) in each
-layer's first-write order, as `_Layer._slot` keeps its live slots. A `merge` opens the parent's cell for each of the
-child's cells before it adds the child's main and additive parts, as `addPartsAt` does. It mixes each cell as
-`mixParts` does for the cell's kind: the one-entry path, the sort of the live entries by priority, the groups, the
-shown values, the additive part and its mask. The finish writes each cell with a main value: the slot, the coverage
-and the value or the object's index.
+| Op | Words |
+|---|---|
+| `value` | layer, slot, the first curve's row or the object's index, time, priority, weight, additive mix. The op word holds the kind, the channels, the additive flag and the Location Info flag. The mask weight of a leaf value is its weight |
+| `joint` | layer, Mover mixer, the value's record in `vals`, priority, weight, additive mix, with the additive flag |
+| `merge` | parent, child, priority, outer additive mix, mask scale of the key slots, the flags that leave out Location Info, the key slots or the Mover mixers, that send the path mixer into the absolute one and that pick the transient rule |
+| `finish` | the agent's layer, the transient rule |
+
+**The system.** `ValueMixSystem` runs over the agents of the run on the pose store's workers. Per agent it keeps cells
+of (layer, slot) in each layer's first-write order, as `_Layer._slot` kept its live slots. A `merge` opens the
+parent's cell for each of the child's cells before it adds the child's main and additive parts, as `addPartsAt` did.
+It mixes each cell as `mixParts` does for the cell's kind: the one-entry path, the sort of the live entries by
+priority, the groups, the shown values, the additive part and its mask. The Mover mixers are four joints of a
+`PoseMixer`, whose kernels are `mixJointParts`' arithmetic, with the velocity rule of the relative mixer and the
+transient rule of `EngineRules.transientUnderPersistent` at each merge and at the finish. The finish writes each key
+slot with a main value (the slot, the kind, the coverage and the value or the object's index) and then the parts of
+the absolute, relative and transient mixers.
 
 **The boundary to step 4.** `ValueOut` is the per-agent output pool in first-write order. The values pass fills each
 agent's state from it. `AgentState`'s property maps and the snapshot keep their form, and `applyChoreProperties` writes
-every mixed key each frame as now, equality-guarded: a key that Lua changed since the last frame takes the chore's
+every mixed key each frame as before, equality-guarded: a key that Lua changed since the last frame takes the chore's
 value again. "Changed" in step 4 therefore means the keys that the mix gave a value in this frame.
 
-**What goes.** `_PropSlot`, `_FloatValues`, `_ColorValues`, `_Layer.prop`, `_Layer.texture`, the props of `_Parts`
-and their mixes in `addPartsAt` and `_finish`.
+**What went.** `_PropSlot`, `_FloatValues`, `_ColorValues`, the props of `_Parts` and their mixes in `addPartsAt` and
+`_finish`, the layer's mover, path, relative and transient lists with `_mixed`, `_mixedVelocity` and
+`_mixedTransient`. The targeted blocking, the walk paths, the mirror and the outer frame stay in the control, which
+writes their results as literal joint values. A regated agent's records are written again and run alone.
 
-**The Mover's mixers.** The absolute, path, relative and transient mixers become `joint` values of the same records,
-with literal joint values in a pool: the targeted blocking, the walk paths, the mirror and the outer frame stay in
-the control, which writes their results. The system mixes them with `mixJointParts`' arithmetic and the velocity and
-transient rules of `_Layer`, and `_withMoversOf` reads its four parts from `ValueOut`.
+### The look-ats' axis chores: step 6, in part
 
-### The routing on change: step 5
-
-The pose and value records then reference each binding's `Clock` entity in place of its time, weight and additive
-mix. `ClockStep` also writes each binding's contribution, its own times its chore's, and the paused flag of its chain
-into the chore time components, which a root's step writes from its controller. The records of a chore agent instance
-are written again only when its routing changes: the playing list, a binding crossing the 1e-5 contribution or its
-updated flag, the pose order (`_PoseOrder.dirty`), the slice's agent epoch, a look-at's first solution or an agent's
-skeleton. `ClockStep` raises a flag on the chore agent instance's entity when one of its bindings crosses a
-threshold. The walk over the bindings in each frame then becomes a walk over the flagged instances.
-
-### Roots and look-ats: step 6
-
-A `RootClock` per root chore holds the controller's time, length, time scale, scene scale, the fade's fields, its
-flags and its contribution. `RootStep` advances them with `Controller.advance`'s arithmetic and raises end and fade
-flags. Dart walks the roots in their order, runs the callbacks of each flagged one, and advances in Dart the roots that
-a callback plays in the same pass. A look-at's axis chores keep their entities. The solve writes their chore's time
-into `ChoreTimeA`, and a clock step over the axis entities runs after the solves in place of
-`ResourceBinding.update`.
+The clocks of a look-at's axis chores carry an `AxisClock` tag. The solve writes the axis chore's time into its
+entity's `ChoreTimeA` with a run of its own, and an axis clock step, a `ClockStep` over the tagged rows, sets its
+bindings one depth at a time in place of `ChoreInst.update`. The values pass's clock step leaves the tagged rows out.
 
 ### The audio walks
 
-A `SoundWatch` component on the clocks of sound, snapshot and voice bindings holds the blocks' state and the walk's
-order key, which the bind gives in the walk's depth-first order. A system computes each block's start and stop with
-the rules of `_watchBlocks` and the bridge's `_updateChoreSounds` and raises a flag on the rows with events. Dart
-reads the flagged rows, sorts them by the order key and sends the events in the walk's order.
+The clocks of voice, sound and snapshot resources carry a `SoundClock` with their place in the walk over the playing
+chores, which the bind gives in that walk's order: a nested chore's resources before the resource that holds it, and
+the roots in play order, as they are bound. `soundBindings()` queries those rows, keeps the updated ones, sorts them by
+their place and gives their bindings. The engine's `_emitEvents` and the bridge's `_updateChoreSounds` take their
+resources from it in place of a walk over every binding of every playing chore. Their decisions, the block watcher
+and the events stay in Dart. The bridge still walks the chores played since the chore update and those removed since
+the controller pass, which have no clocks.
 
-### The clocks' change logs
+### Not built
 
-Nothing queries the pose store's components by change. A component that a schema marks without a change log writes no
-log entry, which needs a prismarine_ecs schema option.
+- **Step 5, the routing on change.** The poses pass reads the controllers after Lua's key callbacks and the Movers of
+  the frame have run, and `relativeVelocity` updates a chore's bindings in between. Records that last from frame to
+  frame need the binding's contribution, its own times its chore's, and each controller's active and paused flags in
+  the store, which `Controller` keeps in Dart. They also need a change signal for every input of the routing: the
+  playing list, a binding crossing 1e-5, its updated flag, the pose order's crossings, the slice's agent epoch, a
+  look-at's solve and an agent's skeleton. The look-ats and `SkeletonPoseValue`s write values that change in each
+  frame. That is the next part's design: the controllers' flags as rows, a contribution step at the poses pass, and
+  records that name their binding's clock.
+- **Step 6, the roots' time and fades.** The callbacks of the controller pass run inside it: an end resumes a Lua
+  thread, which can kill, pause or set the time of a root later in the pass, and a root played there is advanced in
+  the same pass. A system that advances every root at once would need each controller's version to find the roots that
+  a callback changed, and `Controller.advance` stays for the clip layers. The pass costs a few microseconds.
+- **The clocks' change logs.** prismarine e32283d, at the pin, skips the sort of the change logs of a store without
+  readers, which was the cost that step 1's profile found. What is left is one array store per changed row in the
+  slot's log, which a schema option of prismarine_ecs would leave out.
 
 ## Checks
 
