@@ -435,3 +435,114 @@ as main's tree does there, with the same findings: the flutter packages that the
 - `lint analyze` with every package resolved.
 - The release of a set's entity by the finalizer, which no test reaches, and the store's native memory.
 - A profile of the sim's reads in place, which would show the share of the own-key reads.
+
+
+### Step 2b: the values in the records' words
+
+The branch `fix-props2b` is main 383cd04bc with three commits: the words (4439e84f5), the delta's compact key records
+(4ec5cdfd0) and a snapshot's references to lists and maps (4c5de9c1d). The checks below ran on 4ec5cdfd0 unless a line
+gives another commit. 4c5de9c1d changes only the snapshot's code, the snapshot differ and docs.
+
+`PropRecords` gains `words: pool f64[4]`, and the info gains a fourth word with the value's form. A write puts the value
+into the record's four words when the words give back the same Dart value: a bool, an int, a double, a String's id, a
+Symbol's or a handle's String ids with the decorative name or file second, or a list of two to four ints and doubles of
+element type `double`, `int`, `num` or `dynamic` (`props/prop_words.dart`). Any other value keeps the object form: the
+container types, which the game changes in place, maps of a `$type` (`LocationInfo`, `Transform`, the enums), typed
+lists and lists of other element types. The words pool places its ranges apart from the crc pool, and a set keeps its
+words offset. The store's String table gives a String one id while records hold it and frees the id after. The words
+are the data of record. The Dart table of 2a stays as the sim's read memo, rewritten at each write, until the sim's
+readers read the words. `PropFloats` and `PropObjects` are not made. A transform or a `LocationInfo` keeps the object
+form in the memo.
+
+The replicas' delta is copied from the records (`props/prop_delta.dart`). A key record holds the crc64, the form with
+the type id above it and the value words that the form takes, one to four. A value of the object form goes as the
+`PropValue`. The delta carries the type names and the Strings new since the last delta. A replica gives a value back
+from its words with the same key order, list length and element types. A `List<Object?>` comes back as a
+`List<dynamic>`, which `is` cannot tell apart. The sim makes no object per key.
+
+Snapshot format 16 writes each own key with its crc64 and its form. A bool, an int, a double and a String follow as
+their type name and value. Any other value is a reference, which keeps a list or a map that two keys or a manifest
+share as one object after a restore. `docs/formats/port/snapshot.md` lists the fields. The deep-version memo fields stay
+in the bytes until 2c.
+
+`-DMCSM_PROP_WORDS_CHECK=true` reads every value back from its words at its write and fails on a difference.
+
+#### The extraction
+
+The owner stopped the timing of single parts on the RTX. The coordinator times merged parts in batches. One headless
+split gives the direction: `route_bench` in JIT with the replica in the same process, at a load of about 15, ms at p50
+and p90. Main is main with 2a. The branch is the working tree that became 4439e84f5, with the delta's wide key records.
+
+| Part | Beacon Town, main | Beacon Town, branch | Sky City, main | Sky City, branch |
+|---|---|---|---|---|
+| Extract | 0.55 / 0.72 | 0.60 / 0.78 | 0.85 / 1.02 | 0.82 / 1.01 |
+| The sim store's write | 0.29 / 0.39 | 0.33 / 0.40 | 0.45 / 0.50 | 0.43 / 0.48 |
+| The extensions | 0.16 / 0.24 | 0.15 / 0.23 | 0.28 / 0.39 | 0.26 / 0.39 |
+| The head | 0.05 / 0.07 | 0.07 / 0.10 | 0.06 / 0.07 | 0.07 / 0.08 |
+| `takeDelta` | 0.01 / 0.02 | 0.03 / 0.03 | 0.02 / 0.03 | 0.03 / 0.04 |
+| The world | 0.02 | 0.02 | 0.03 | 0.03 |
+
+The property delta is 0.03 ms of the extraction. The head does not read the properties and moves by 0.01 to 0.02 ms,
+as much as the whole. The differences are within the load's noise.
+
+#### Exactness
+
+- `route_bench` fingerprints are main's byte for byte in all six windows: the courtyard, D1's route, the escape, Beacon
+  Town, Fred Town and Sky City.
+- Plan digests over a replica are main's in Beacon Town, the escape and the courtyard, 30 each.
+- `snap_check`: each snapshot read back writes the same bytes and 30 frames played on from it are the same, in Beacon
+  Town at 100, 440 and 480 s, the escape at 760 and 790 s, the courtyard at 10 and 18 s, Fred Town at 1605 and 1618 s
+  and Sky City at 2380 and 2410 s. Beacon Town's snapshot at 440 s has 16,161,283 bytes against 2a's 16,313,237.
+- `route_bench --mirror=1 --mirror-sets=30` with the words check from each route's start finds no difference over the
+  courtyard (850 checks), D1's route (3,601), the escape (24,081) and Beacon Town (44,578), the counts of 2a's run.
+  Fred Town (106,858) has no difference either. Sky City has no difference up to 2350 s of 2417, where the run
+  reached its time limit at a load of 55.
+- `snap_check` on 4c5de9c1d: the courtyard's snapshots at 10 and 18 s read back write the same bytes and 30 frames
+  played on from them are the same.
+- `snapshot_data_test` on 4c5de9c1d: a restored session keeps the live object graph.
+- Captures were not compared. Main's D1 capture was taken, and the branch's waited for the lock behind gates.
+
+#### Allocation
+
+`alloc_check` of every window over the gate's data mirror, KB a frame of the sim, the build and the UI. Every window is
+within its budget.
+
+| Window | Main 383cd04bc | 4439e84f5 | 4ec5cdfd0 |
+|---|---|---|---|
+| S1's courtyard | 79.4, 241.7, 51.9 | 80.1, 242.3, 52.2 | 79.0, 242.3, 51.6 |
+| The Witherstorm escape | 122.8, 590.7, 178.8 | 124.3, 591.1, 179.1 | 122.5, 591.1, 178.7 |
+| Beacon Town | 89.8, 106.8, 11.5 | 89.2, 107.9, 11.5 | 87.6, 107.8, 10.8 |
+| Fred Town | 159.4, 187.8, 25.3 | | 157.7, 188.8, 25.0 |
+
+On 4ec5cdfd0 the sum of the three is main's or lower in each window. The build is 0.4 to 1.0 KB a frame above main.
+Its replica makes the `PropValue`s of the changed keys from the words, which main's build got from the UI's copy of the
+message. The UI's part, which includes that copy, is the same or lower. The alloc lint finds fewer places in
+mcsm_runtime than main's baseline, which the branch lowers.
+
+Fred Town's window starts from a snapshot in `$MCSM_DATA/reference/alloc/ep204-fred/window.snap`, which has format 15.
+The branch does not read it, and the replay from the route's start runs over the check's 20 minutes. The row above
+is from a format 16 snapshot that 4ec5cdfd0's code wrote at 1602.0 s, replayed from the route's start in the gate's
+container, which has the route's save store. 4c5de9c1d writes lists and maps as references, and its code does not read
+that file. The window's snapshot for the branch's head is still to be written with `alloc_run --write-snapshot` at the
+window's arguments.
+
+#### Tests and lints
+
+On 4ec5cdfd0 the tests of mcsm_chore, mcsm_runtime and mcsm_look pass. mcsm_game gives 645 passed, 12 skipped and
+1 failed: `snapshot_data_test`'s object graph after a restore differed in the words offset, a map that two keys shared
+and a `List<Object?>`. 4c5de9c1d fixes it and the test passes there. The lints `code_shape`, `alloc` and `game_names`
+pass on the workstation. `alloc`, `code_shape` and `privacy_check` pass on the Mac on 4c5de9c1d, and mcsm_runtime's
+tests pass there (101, 6 skipped). `flutter analyze` of the player gives 13 issues on a tree without a player build,
+with warnings for the generated asset folders that such a tree lacks.
+
+#### Not checked in step 2b
+
+- Timing on the RTX, which the owner stopped for single parts.
+- Sky City's mirror past 2350 s.
+- A census of the values by form, with the share of keys that keep the object form.
+- `lint analyze` with every package resolved, and `flutter analyze` on a tree with a player build.
+- On 4c5de9c1d: the whole mcsm_game suite, which stopped at 214 passed with no failure, and `snap_check` of Beacon Town,
+  the escape, Fred Town and Sky City.
+- The player's sim tests. The container lacked the engine for the player's shader hook.
+- Captures on Vulkan against main's, D1's included.
+- Fred Town's window snapshot for 4c5de9c1d and its `alloc_check`.
