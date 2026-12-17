@@ -121,8 +121,9 @@ byte (`route_plan --digests`).
   reads the same (`LookKeyReads`). An agent keeps its draws while its versions, keys, rig, mesh list and texture swaps
   hold. An agent whose place alone moved keeps its draw list and places its spheres again. A change of the world's
   attachments no longer makes the frame source walk every agent. The frame source's joints come from a chunk system
-  over the sim store's poses (`JointWorlds`, `BuildJoints`) for the agents whose pose changed. S1's JointInfo blocks
-  and skin once's table and S2's palettes still copy from those joints.
+  over the sim store's poses (`JointWorlds`, `BuildJoints`) for the agents whose pose changed. S1's JointInfo blocks,
+  caster boxes and LightEnv points read those joints in place in the agent's `JointTable`. Skin once's table and S2's
+  palettes still copy from them.
 - **S2's builder.** Kept draws bind the frame's blocks by role (`FrameRole`) and return the same draw object per batch
   and pass slot (`mesh_draw_kept.dart`, `KeepSlot`). Frame roles go through rings of three blocks (`FrameSlots.roleCopy`,
   `BlockRing`). Every skinned mesh of a frame skins in one dispatch (`mesh_skin_batch.dart`). A local light keeps its
@@ -133,8 +134,8 @@ byte (`route_plan --digests`).
   draws and sort keys hold.
 - **S1's builder.** An agent keeps its sets and draws while its look, textures and sets hold. It keeps its bounds,
   lighting and joints while their inputs hold bit for bit (`_AgentSets.heldBy`, `LookFrame.solveHolds`). A posed agent's joints
-  go into one flat table of joint matrices (`JointPoser.globalInto`). Palettes with the same joints and binds share one
-  JointInfo block (`_JointGroup`). Skin once gives each JointInfo block one range of its joint table and rewrites only
+  go into one flat table of joint matrices (`JointPoser.globalInto`). Each JointInfo block reads its palette's joints by
+  index from that table (`JointInfoMath`). Skin once gives each JointInfo block one range of its joint table and rewrites only
   the ranges whose joints changed (`_HeldJoints`). An agent without a casting light makes no caster box. Glow, text
   and particle draws are kept by role while their inputs hold (`_GlowKept`, `_TextPart`, `_ParticleStore`).
 - **Pulled passes.** The G-buffer's opaque batches, the key light's casters, S2's local lights and S1's main and
