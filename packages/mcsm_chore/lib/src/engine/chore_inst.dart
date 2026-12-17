@@ -121,7 +121,6 @@ class ResourceBinding {
   int bindClock(ChorePoses store, int chore, int depth, {bool axis = false}) {
     final k = resource.kind;
     final id = store.spawnClock(
-      axis: axis,
       sound:
           !axis &&
           (k == ResourceKind.languageRes ||

@@ -18,15 +18,11 @@ const curveTime = 0, curveContribution = 1, curveAdditive = 2;
 /// and write `A`. A binding whose chore's time is not of this run is left
 /// as it is.
 final class ClockStep extends ChunkSystem {
-  /// With [axis] the step runs over the clocks of look-ats' axis chores,
-  /// else over the others.
   // alloc-cold: once per store and isolate
-  ClockStep(this.t, this.assets, {required this.odd, bool axis = false})
+  ClockStep(this.t, this.assets, {required this.odd})
     : super(
         odd ? 'clock step odd' : 'clock step even',
-        axis
-            ? Query(t.clock.store, all: [t.clock, t.axisClock])
-            : Query(t.clock.store, all: [t.clock], none: [t.axisClock]),
+        Query(t.clock.store, all: [t.clock]),
         writes: [t.clock, if (odd) t.choreTimeA else t.choreTimeB],
         readsOthers: [if (odd) t.choreTimeB else t.choreTimeA],
       );

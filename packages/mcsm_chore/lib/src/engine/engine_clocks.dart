@@ -34,7 +34,7 @@ extension ChoreEngineClocks on ChoreEngine {
   /// [depth] and those of its nested chores below, as clocks of a look-at's
   /// axis chore with [axis]. A look-at's axis chores get an entity of their
   /// own that the values pass does not mark. The poses pass steps their
-  /// clocks once the solve has set their time ([_stepAxis]). Returns the
+  /// clocks once the solve has set their time ([_stepRows]). Returns the
   /// deepest depth of a binding, -1 for none.
   int _bindInst(ChoreInst inst, int chore, int depth, {bool axis = false}) {
     var deepest = -1;
@@ -73,21 +73,25 @@ extension ChoreEngineClocks on ChoreEngine {
     return deepest;
   }
 
-  /// Sets the bindings of a look-at's axis chore [axis] from its time, which
-  /// the solve set, as `ChoreInst.update` does: its entity takes the time and
-  /// the axis clock step runs over its bindings one depth at a time. An
-  /// axis chore whose clocks are not bound updates its objects.
-  void _stepAxis(ChoreInst axis) {
-    if (axis.clockEntity < 0) {
-      axis.update();
-      return;
-    }
-    final p = poses, run = p.newClockRun();
-    p.tables.choreTimeA
-      ..setT(axis.clockEntity, axis.controller.time)
-      ..setRun(axis.clockEntity, run);
-    for (var d = 0; d <= axis.clockDepth; d++) {
-      p.runAxisClocks(run, d);
+  /// Sets the bindings of [inst] from its controller's time and those of
+  /// its nested chores from their bindings' times, as `ChoreInst.update`
+  /// does: a bound binding's clock with the clock step's kernel, an unbound
+  /// one by `ResourceBinding.update`. The poses pass sets a look-at's axis
+  /// chores so once the solve has set their time.
+  void _stepRows(ChoreInst inst) {
+    final t = inst.controller.time;
+    final agents = inst.agents;
+    for (var i = 0; i < agents.length; i++) {
+      final bs = agents[i].bindings;
+      for (var k = 0; k < bs.length; k++) {
+        final b = bs[k], id = b.controller.clock;
+        if (id < 0) {
+          b.update(t);
+          continue;
+        }
+        poses.stepClockRow(id, t);
+        if (b.nested case final n?) _stepRows(n);
+      }
     }
   }
 

@@ -70,9 +70,6 @@ components:
   ChoreTimeB:
     t: f64
     run: u32
-  # A clock of a look-at's axis chores, which the poses pass steps after
-  # the look-at's solve.
-  AxisClock: {}
   # A clock of a voice, sound or snapshot resource and its place in the
   # walk over the playing chores: by root in play order, then by agent and
   # resource, each nested chore's resources before the resource that holds

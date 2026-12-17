@@ -744,7 +744,7 @@ class ChoreEngine {
     final key = agent.toLowerCase();
     for (final ai in inst.agents) {
       if (ai.agent.name.toLowerCase() != key) continue;
-      inst.update();
+      _stepRows(inst);
       final rel = _relativeMix(ai, inst.controller);
       if (rel == null || !rel.hasMain) return null;
       final t = rel.main!.translation;
