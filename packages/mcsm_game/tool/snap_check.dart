@@ -7,9 +7,12 @@
 // - with --then=<frames>, both play on along the route and every frame's
 //   chore output, event-log lines and placement are compared.
 //
+// --save=<prefix> writes each snapshot's bytes to <prefix>-<t>.snap, for a
+// comparison of two builds' snapshots byte for byte.
+//
 //   dart run tool/snap_check.dart <route.jsonl> --slice=<dir> --at=<t>,<t>...
 //       [--then=<frames>] [--diff] [--max=<n>] [--from-snapshot=<file>]
-//       [--write-bench=<n>] [--trace] [--stats]
+//       [--write-bench=<n>] [--trace] [--stats] [--save=<prefix>]
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -220,6 +223,11 @@ Future<void> main(List<String> args) async {
           'write warm: min ${ms.first.toStringAsFixed(1)} median '
           '${ms[ms.length ~/ 2].toStringAsFixed(1)} ms',
         );
+      }
+      if (_opt(args, 'save') case final prefix?) {
+        File(
+          '$prefix-${a.runtime.time.toStringAsFixed(3)}.snap',
+        ).writeAsBytesSync(bytes);
       }
       final gz = gzip.encode(bytes);
       if (args.contains('--stats')) {
