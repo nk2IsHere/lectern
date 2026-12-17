@@ -119,7 +119,9 @@ byte (`route_plan --digests`).
   beside its keys' version. Agent memos are found by number (`AgentMemo`). A look is kept while every key that it read
   reads the same (`LookKeyReads`). An agent keeps its draws while its versions, keys, rig, mesh list and texture swaps
   hold. An agent whose place alone moved keeps its draw list and places its spheres again. A change of the world's
-  attachments no longer makes the frame source walk every agent.
+  attachments no longer makes the frame source walk every agent. The frame source's joints come from a chunk system
+  over the sim store's poses (`JointWorlds`, `BuildJoints`) for the agents whose pose changed. S1's JointInfo blocks
+  and skin once's table and S2's palettes still copy from those joints.
 - **S2's builder.** Kept draws bind the frame's blocks by role (`FrameRole`) and return the same draw object per batch
   and pass slot (`mesh_draw_kept.dart`, `KeepSlot`). Frame roles go through rings of three blocks (`FrameSlots.roleCopy`,
   `BlockRing`). Every skinned mesh of a frame skins in one dispatch (`mesh_skin_batch.dart`). A local light keeps its
