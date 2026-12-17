@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:io' show Platform;
 import 'dart:typed_data';
 
+import 'package:prismarine_ecs/prismarine_ecs.dart' show Query;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
@@ -18,11 +19,13 @@ import '../mix/path_blocking.dart';
 import '../model/model.dart';
 import '../model/problems.dart';
 import '../model/symbol.dart';
+import '../pose/clock_system.dart' show clockUpdated;
 import '../pose/pose_assets.dart';
 import '../pose/pose_ops.dart';
 import '../pose/pose_store.dart';
 import '../pose/pose_view.dart';
 import '../pose/pose_writer.dart';
+import '../pose/poses.g.dart' show PosesTables;
 import '../pose/value_ops.dart';
 import '../slice/slice_index.dart';
 import 'chore_inst.dart';
@@ -42,6 +45,7 @@ part 'engine_pose_plan.dart';
 part 'engine_roots.dart';
 part 'engine_slots.dart';
 part 'engine_snap.dart';
+part 'engine_sounds.dart';
 part 'engine_types.dart';
 part 'engine_values.dart';
 
@@ -511,6 +515,18 @@ class ChoreEngine {
 
   /// The bound bindings of each depth.
   final _clockRows = Int32List(ChoreInst.maxDepth + 2);
+
+  /// The binding of each clock entity of the pose store, by its id, and the
+  /// walk order that the next sound clock gets.
+  final _bindingOf = <ResourceBinding?>[];
+  double _soundOrder = 0;
+
+  /// [ChoreEngineSounds.soundBindings]' query, the tables that it is over,
+  /// its sort keys and scratch and its result.
+  Query? _soundQuery;
+  PosesTables? _soundTables;
+  var _soundKeys = Int64List(64), _soundScratch = Int64List(64);
+  final _sounds = KeptList<ResourceBinding>();
 
   /// The records of the agent that the poses pass gathers, null in the
   /// values pass.

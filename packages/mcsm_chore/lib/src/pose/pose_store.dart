@@ -256,12 +256,13 @@ final class ChorePoses {
   }
 
   /// A new entity of a resource binding's clock, of a look-at's axis chore
-  /// with [axis].
-  int spawnClock({bool axis = false}) {
+  /// with [axis], of a voice, sound or snapshot resource with [sound].
+  int spawnClock({bool axis = false, bool sound = false}) {
     _room();
     final id = _w.spawn();
     final t = tables;
     if (axis) t.axisClock.add(id);
+    if (sound) t.soundClock.add(id);
     t.clock.add(id);
     t.choreTimeA.add(id);
     t.choreTimeB.add(id);
@@ -833,6 +834,11 @@ final class ChorePoses {
       ..setRun(id, a.choreTimeA.run(id));
     if (!a.clock.has(id)) return;
     if (a.axisClock.has(id)) b.axisClock.add(id);
+    if (a.soundClock.has(id)) {
+      b.soundClock
+        ..add(id)
+        ..setOrder(id, a.soundClock.order(id));
+    }
     b.clock.add(id);
     b.choreTimeB.add(id);
     b.choreTimeB

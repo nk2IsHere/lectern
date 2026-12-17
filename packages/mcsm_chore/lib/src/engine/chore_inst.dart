@@ -119,7 +119,15 @@ class ResourceBinding {
   /// [depth], a clock of a look-at's axis chore with [axis]. Returns the
   /// entity.
   int bindClock(ChorePoses store, int chore, int depth, {bool axis = false}) {
-    final id = store.spawnClock(axis: axis);
+    final k = resource.kind;
+    final id = store.spawnClock(
+      axis: axis,
+      sound:
+          !axis &&
+          (k == ResourceKind.languageRes ||
+              k == ResourceKind.soundEvent ||
+              k == ResourceKind.soundSnapshot),
+    );
     controller.bindClock(store, id);
     final t = store.tables.clock;
     final a = store.assets;

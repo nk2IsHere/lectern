@@ -40,13 +40,24 @@ extension _BridgeChores on AudioBridge {
       }
     }
 
+    // The playing chores' resources in the walk's order, from their clocks.
+    // The same rules hold there: a nested chore's resources once its own
+    // resource is updated, and each resource once it is updated itself.
+    final bs = rt.engine.soundBindings();
+    for (var i = 0; i < bs.length; i++) {
+      final b = bs[i];
+      if (b.resource.enabled) live[b] = b.agentInst.inst;
+    }
+    // The chores played since the chore update have no clocks yet. They
+    // come last in the playing order.
     for (final root in rt.engine.playing) {
-      walk(root);
+      if (root.clockEntity < 0) walk(root);
     }
     // Minecraft2.exe's sound frame runs right after the controller pass, so
     // a chore removed later in the frame (a Lua kill) still starts its due
     // sounds there; the next frame's pass stops them (formats/s2/
-    // sound-frame.md, "A chore removed after the sound frame").
+    // sound-frame.md, "A chore removed after the sound frame"). Their
+    // clocks have left the store with them.
     final gone = rt.engine.rules.soundFrame
         ? rt.engine.removedSincePass
         : const <ChoreInst>[];

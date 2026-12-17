@@ -422,6 +422,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         final sk = _skeleton(agent);
         // The agent's records again, mixed alone.
         final slot = _slotOf(agent);
+        // alloc: a regated agent's first values
         _valueOps = _valueOpsAgain(slot, slot.values ??= ValueOps());
         final layer = _layer(sk);
         for (final r in _roots) {

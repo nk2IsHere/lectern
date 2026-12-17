@@ -44,12 +44,21 @@ extension ChoreEngineClocks on ChoreEngine {
       for (var k = 0; k < bs.length; k++) {
         final b = bs[k];
         final id = b.bindClock(poses, chore, depth, axis: axis);
+        while (_bindingOf.length <= id) {
+          // alloc: a higher clock entity than any before
+          _bindingOf.add(null);
+        }
+        _bindingOf[id] = b;
         _clockRows[depth]++;
         if (depth > deepest) deepest = depth;
         if (b.nested case final n?) {
           final d = _bindInst(n, id, depth + 1, axis: axis);
           if (d > deepest) deepest = d;
         }
+        // The walk visits a nested chore's resources before the resource
+        // that holds it.
+        final sound = poses.tables.soundClock;
+        if (sound.has(id)) sound.setOrder(id, _soundOrder++);
         if (b.lookAt case final la?) {
           for (var ax = 0; ax < 2; ax++) {
             final a = (ax == 0 ? la.x : la.y)?.$1;
@@ -100,6 +109,7 @@ extension ChoreEngineClocks on ChoreEngine {
       for (var k = 0; k < bs.length; k++) {
         final b = bs[k];
         if (b.controller.clock >= 0) {
+          _bindingOf[b.controller.clock] = null;
           b.unbindClock();
           _clockRows[depth]--;
         }

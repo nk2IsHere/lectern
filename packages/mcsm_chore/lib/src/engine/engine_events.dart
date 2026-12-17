@@ -15,41 +15,38 @@ extension _ChoreEvents on ChoreEngine {
   /// watcher").
   void _emitEvents() {
     final seen = _seen..clear();
-    void walk(ChoreInst root, ChoreInst ci) {
-      // Indexed loops rather than ci.bindings' expand iterator (perf).
-      for (var i = 0; i < ci.agents.length; i++) {
-        final bs = ci.agents[i].bindings;
-        for (var bi = 0; bi < bs.length; bi++) {
-          final b = bs[bi];
-          // A nested chore is watched once its resource in the parent has
-          // been updated (the bridge's rule; see
-          // formats/telltale/sound-runtime.md, "When a chore's sounds first
-          // start").
-          if (b.nested case final n? when b.updated) walk(root, n);
-          final k = b.resource.kind;
-          if (k == ResourceKind.languageRes) {
-            seen.add(b);
-            final on = b.contribution > 0;
-            final prev = _active[b];
-            if (prev != null && !on) {
-              _end(b, prev.$1);
-              _active.remove(b);
-            } else if (on && prev == null) {
-              _start(b, ci, root);
-              _active[b] = (root, b.time);
-            }
-          } else if (k == ResourceKind.soundEvent ||
-              k == ResourceKind.soundSnapshot) {
-            if (!b.resource.enabled) continue;
-            seen.add(b);
-            _watchBlocks(b, ci, root, k == ResourceKind.soundSnapshot);
-          }
+    // The playing chores' voice and sound resources in the walk's order,
+    // from their clocks: a nested chore is watched once its resource in the
+    // parent has been updated (the bridge's rule; see
+    // formats/telltale/sound-runtime.md, "When a chore's sounds first
+    // start").
+    final bs = soundBindings();
+    for (var i = 0; i < bs.length; i++) {
+      final b = bs[i];
+      final ci = b.agentInst.inst;
+      final k = b.resource.kind;
+      if (k == ResourceKind.languageRes) {
+        seen.add(b);
+        final on = b.contribution > 0;
+        final prev = _active[b];
+        if (prev != null && !on) {
+          _end(b, prev.$1);
+          _active.remove(b);
+        } else if (on && prev == null) {
+          final root = ChoreEngine._rootOf(ci);
+          _start(b, ci, root);
+          _active[b] = (root, b.time);
         }
+      } else {
+        if (!b.resource.enabled) continue;
+        seen.add(b);
+        _watchBlocks(
+          b,
+          ci,
+          ChoreEngine._rootOf(ci),
+          k == ResourceKind.soundSnapshot,
+        );
       }
-    }
-
-    for (final r in _roots) {
-      walk(r, r);
     }
     final ended = _ended..clear();
     for (final b in _active.keys) {
