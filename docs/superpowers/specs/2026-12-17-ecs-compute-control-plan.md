@@ -125,11 +125,54 @@ value again. "Changed" in step 4 therefore means the keys that the mix gave a va
 `_mixedTransient`. The targeted blocking, the walk paths, the mirror and the outer frame stay in the control, which
 writes their results as literal joint values. A regated agent's records are written again and run alone.
 
-### The look-ats' axis chores: step 6, in part
+### The value mix's workers
 
-The clocks of a look-at's axis chores carry an `AxisClock` tag. The solve writes the axis chore's time into its
-entity's `ChoreTimeA` with a run of its own, and an axis clock step, a `ClockStep` over the tagged rows, sets its
-bindings one depth at a time in place of `ChoreInst.update`. The values pass's clock step leaves the tagged rows out.
+The value mix goes to the workers when a run has `parallelValueRows` agents or more, 64 by default, and runs on the
+sim's isolate otherwise. `MCSM_VALUE_SWEEP=1` in `route_bench` runs each value mix with a pool ready on the sim's
+isolate and on the workers, in an order that alternates by run, and prints the median times by the run's agents, from
+which the threshold is chosen.
+
+### The routing on change: step 5
+
+The controllers of the bindings keep their active and paused flags in their `Clock` rows, and a root's controller its
+own contribution and flags in its `RootClock` row. A routing step runs over every binding at the poses pass's start,
+on the workers from `parallelClocks` bindings. It writes each binding's `Weight`: its contribution, which is
+`Controller.contribution` computed up the chain of clocks to the root's row, its time and its additive mix. It also
+writes its `Routing` bits: the binding contributes (updated and its contribution not under 1e-5), its own
+contribution is at 1e-5 or more, its additive mix is under 1, and its additive mix is under 1 - 1e-6. These are the
+values that the walk reads, as it would read them at that moment.
+
+The pose records of a sample, a nested chore's merge and a nested chore's cover name their binding's clock in place of
+its time, weight and additive mix, and `PoseMix` reads them from `Weight` when it runs, the render step's mix of held
+skeletons included. An agent's records before its first finish of a frame are kept with the routing version that
+they were written for. The next poses pass keeps them, and its walk leaves the agent out, unless one of these changed:
+
+| Input | Signal |
+|---|---|
+| A binding's routing bits | the change log of `Routing` in the frame, read through `_bindingOf` |
+| A root that plays, binds, unbinds or leaves | the agents of its tree |
+| The clip layers, a forgotten agent, a snapshot read | the routing version |
+| The slice's agent epoch, its snapshot reads, its clip epoch, a controller's priority | the routing version |
+
+An agent whose walk writes values of the frame that no clock holds is walked in each frame: a look-at, which solves
+from the world, a `SkeletonPoseValue`, a clip layer or a blend graph. The records inside a look-at's axis chores are
+literal. `MCSM_ROUTE_CHECK=1` in `route_bench` walks every agent in each frame and compares the records with those that
+the routing would have kept. It prints the count of differences and the first.
+
+### The roots' advance: step 6
+
+A bound root's controller keeps every field that its advance reads and writes in a `RootClock` row: the time, the
+length, the time scale, the own contribution, the fade and the flags. The engine writes the scene's time scale into
+each row before the pass. `RootStep` steps every row with `Controller.advance`'s arithmetic into the row's next
+fields. A step that would run callbacks, the update after the end, the kill of a controller without length or a
+fade's end, sets the row's events instead.
+
+The boundary keeps the exe's order. The pass takes the steps in the order of the roots until a root's step has
+events. That root and every root after it advance in Dart through `Controller.advance`, from the state that the
+callbacks before them left, as an end resumes a Lua thread that can kill, pause or set the time of a later root. A
+pass without callbacks takes every step. The roots played in the pass and the clip layers advance in Dart, as before.
+The clocks of a look-at's axis chores and of `relativeVelocity`'s chore are set row by row with the clock step's
+kernel.
 
 ### The audio walks
 
@@ -143,21 +186,10 @@ the controller pass, which have no clocks.
 
 ### Not built
 
-- **Step 5, the routing on change.** The poses pass reads the controllers after Lua's key callbacks and the Movers of
-  the frame have run, and `relativeVelocity` updates a chore's bindings in between. Records that last from frame to
-  frame need the binding's contribution, its own times its chore's, and each controller's active and paused flags in
-  the store, which `Controller` keeps in Dart. They also need a change signal for every input of the routing: the
-  playing list, a binding crossing 1e-5, its updated flag, the pose order's crossings, the slice's agent epoch, a
-  look-at's solve and an agent's skeleton. The look-ats and `SkeletonPoseValue`s write values that change in each
-  frame. That is the next part's design: the controllers' flags as rows, a contribution step at the poses pass, and
-  records that name their binding's clock.
-- **Step 6, the roots' time and fades.** The callbacks of the controller pass run inside it: an end resumes a Lua
-  thread, which can kill, pause or set the time of a root later in the pass, and a root played there is advanced in
-  the same pass. A system that advances every root at once would need each controller's version to find the roots that
-  a callback changed, and `Controller.advance` stays for the clip layers. The pass costs a few microseconds.
 - **The clocks' change logs.** prismarine e32283d, at the pin, skips the sort of the change logs of a store without
   readers, which was the cost that step 1's profile found. What is left is one array store per changed row in the
-  slot's log, which a schema option of prismarine_ecs would leave out.
+  slot's log, which a schema option of prismarine_ecs would leave out. The routing step's signal is a change log, of
+  `Routing`.
 
 ## Checks
 
@@ -321,10 +353,22 @@ is 0.26 ms under main's at p50 and the movers phase 0.13 ms above it, within the
 37. A pair on 4 workers of the final tree was stopped: its spinning workers slowed the fingerprints of the full pass
 fivefold. The RTX's batch timing decides.
 
+### The value mix's workers, step 5 and the roots
+
+The commits after 7e1da118e: the threshold and the sweep (5cc1d41d2, b083cd67f), the roots' advance (06fec0931),
+step 5 (b09bcd63e, d5410e280) and the routing check (3ae100ac3). The tests of mcsm_chore passed on the Mac up to the
+roots' advance, `root_step_test` with them: it steps 200 controllers that play, loop, pause at their end and fade, in
+float and not, by the root step and by `Controller.advance` and compares every field for 120 steps. Step 5 and the
+routing check were checked with `dart analyze` alone. The sweep in Beacon Town and Sky City was stopped before it
+printed, and the threshold of 64 agents is not measured.
+
 ### Open items
 
-- Step 5, the roots' time and fades and the clocks' change logs, as "Not built" above gives.
-- `relativeVelocity` still runs `ResourceBinding.update` over one chore's rows.
+- The threshold of the value mix's workers needs the sweep. The routing check and the full checks of step 5 and the
+  roots did not run.
+- A kept agent's records are still copied into the store in each frame. An agent with a look-at, a
+  `SkeletonPoseValue`, a clip layer or a blend graph is walked in each frame.
+- `relativeVelocity` still runs `ResourceBinding.update` for bindings without clocks.
 - The audio bridge still walks the chores played since the chore update and those removed since the controller pass.
 - A key slot whose values have different kinds in one layer mixes by the kind of its first write in the system. The
   Dart mixers threw there or turned an int into a float. Nothing counts such slots.
