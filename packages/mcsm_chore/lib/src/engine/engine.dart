@@ -43,6 +43,7 @@ part 'engine_layers.dart';
 part 'engine_location.dart';
 part 'engine_pose_plan.dart';
 part 'engine_roots.dart';
+part 'engine_routing.dart';
 part 'engine_slots.dart';
 part 'engine_snap.dart';
 part 'engine_sounds.dart';
@@ -514,6 +515,9 @@ class ChoreEngine {
   /// The bound bindings of each depth.
   final _clockRows = Int32List(ChoreInst.maxDepth + 2);
 
+  /// The poses pass's routing state.
+  final _route = _PoseRouting();
+
   /// The binding of each clock entity of the pose store, by its id, and the
   /// walk order that the next sound clock gets.
   final _bindingOf = <ResourceBinding?>[];
@@ -659,6 +663,7 @@ class ChoreEngine {
       scene: scene,
     );
     clipLayers.add(l);
+    _route.changes++;
     controller.onRemoved.add(stopClipFn(controller));
     return l;
   }
@@ -676,8 +681,10 @@ class ChoreEngine {
   void Function() stopClipFn(Controller controller) =>
       snapFn(() => stopClip(controller), 'chore.stopClip', [this, controller]);
 
-  void stopClip(Controller controller) =>
-      clipLayers.removeWhere((l) => identical(l.controller, controller));
+  void stopClip(Controller controller) {
+    clipLayers.removeWhere((l) => identical(l.controller, controller));
+    _route.changes++;
+  }
 
   /// [anm]'s clip for [agent]: its skeleton's, or the prop clip of a
   /// skeleton-less agent; null when the slice has none.
@@ -767,6 +774,7 @@ class ChoreEngine {
     // alloc: once per destroyed agent
     _driven.removeWhere((k) => lowerName(k) == key);
     final gone = _current.remove(key);
+    _route.changes++;
     if (gone != null) {
       _currentGen++;
       // The states of this frame may still read its views. Its entity goes

@@ -35,13 +35,6 @@ extension ChoreEngineEvaluate on ChoreEngine {
     return l;
   }
 
-  /// The records of [agent]'s entity in the pose store for this frame.
-  PoseOps _opsFor(String agent) {
-    final c = _currentFor(_slotOf(agent));
-    poses.place(c.entity);
-    return poses.opsOf(c.entity.id);
-  }
-
   /// Copies the records of the agents that finished since the last run into
   /// the pose store and mixes them.
   void _runFinishes() {
@@ -151,6 +144,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
   Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
     poses.beginFrame();
     if (_forgotten.isNotEmpty) _despawnForgotten();
+    _routePoses();
     final perAgent = _perAgent..clear();
     _held.clear();
     // Agents others hang from mix first, a depth at a time
@@ -217,6 +211,8 @@ extension ChoreEngineEvaluate on ChoreEngine {
         // values): nothing to gather (perf).
         if (sk == null) continue;
         _poseOps = _opsFor(ai.sceneAgent);
+        // An agent whose routing holds keeps its records of the last frame.
+        if (_poseOps!.reused) continue;
         final parts = _gather(ai, sk).parts();
         (perAgent[ai.sceneAgent] ??= _layer(
           sk,
@@ -235,6 +231,9 @@ extension ChoreEngineEvaluate on ChoreEngine {
       final sk = _skeleton(l.agent);
       if (sk == null) continue;
       _poseOps = _opsFor(l.agent);
+      if (_poseOps!.reused) continue;
+      // A clip layer's controller is not in the store.
+      _poseOps!.dynamic = true;
       if (_clipLayerParts(l) case final p?) {
         final pri = l.controller.priority;
         (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
@@ -352,6 +351,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         c.priority,
         1,
         false,
+        -1,
       );
     }
     final pcs = _wantValues ? clip.propertyList : const <Control>[];

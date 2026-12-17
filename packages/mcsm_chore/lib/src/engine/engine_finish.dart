@@ -104,7 +104,15 @@ extension ChoreEngineFinish on ChoreEngine {
     SkeletonData? sk,
   }) {
     final agent = slot.name;
-    if (layer == null && identical(v, _currentOf(slot)?.idle)) {
+    final had = _currentOf(slot), e = had?.entity;
+    // An agent whose records of the last frame are kept is driven as one
+    // with a layer.
+    final kept =
+        e != null &&
+        e.id >= 0 &&
+        identical(e.store, _posesOrNull) &&
+        _kept(poses.opsPeek(e.id));
+    if (layer == null && !kept && identical(v, had?.idle)) {
       return v;
     }
     sk ??= _skeletonOf(slot);
@@ -128,6 +136,8 @@ extension ChoreEngineFinish on ChoreEngine {
       store.place(current.entity);
       current.bindSlots(store, sk);
       final ops = store.opsOf(current.entity.id);
+      final joints = parts == null || parts.joints < 0 ? -1 : parts.joints;
+      if (layer != null || kept) ops.noteRouted(_route.version, joints);
       final meshJoints = _slotMeshJoints(slot, sk);
       final lastP = current.lastPosed, lastA = current.lastAbsolute;
       final rp = current.posedRange, ra = current.absoluteRange;
@@ -142,7 +152,7 @@ extension ChoreEngineFinish on ChoreEngine {
         _lookKept = null;
       }
       ops.writeFinish(
-        parts == null || parts.joints < 0 ? -1 : parts.joints,
+        kept ? ops.agentLayer : joints,
         rp,
         ra,
         lastP == null ? -1 : lastP.range,
@@ -183,7 +193,8 @@ extension ChoreEngineFinish on ChoreEngine {
     // after the values mixed) left its values in [v], transient keys
     // included, and the next undriven frame would apply them again (a
     // killed chore's `Runtime: Visible` false would show the agent again).
-    unique?.idle = !hold && layer == null && _valuesUndriven.contains(agent)
+    unique?.idle =
+        !hold && layer == null && !kept && _valuesUndriven.contains(agent)
         ? state
         : null;
     _setLast(slot, state);

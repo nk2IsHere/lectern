@@ -123,6 +123,7 @@ extension ChoreEngineSlots on ChoreEngine {
 
   /// The slots after a snapshot read [_lastOrder]'s latest states.
   void _slotsRead(Map<String, AgentState> last) {
+    _route.changes++;
     for (final s in _slots.values) {
       if (s.valueId >= 0 && identical(s.valueStore, _posesOrNull)) {
         poses.despawnClock(s.valueId);

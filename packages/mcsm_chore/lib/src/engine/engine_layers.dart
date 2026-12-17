@@ -267,10 +267,13 @@ class _Layer {
     additiveMix,
     mergePath,
     maskScale,
+    -1,
   );
 
   /// [addParts] with positional parameters, which the hot callers use: AOT
-  /// passes named parameters boxed, a double per call (perf).
+  /// passes named parameters boxed, a double per call (perf). With [clock],
+  /// the clock entity of the outer resource's binding, the joints' merge
+  /// takes the binding's additive mix and weight from the store.
   void addPartsAt(
     _Parts p,
     int priority,
@@ -281,6 +284,7 @@ class _Layer {
     double additiveMix,
     bool mergePath,
     double maskScale,
+    int clock,
   ) {
     final ops = this.ops;
     if (!mask.drop && ops != null && p.joints >= 0) {
@@ -292,6 +296,7 @@ class _Layer {
         additiveMix,
         priority,
         maskScale,
+        clock,
       );
     }
     if (p.values >= 0 && values >= 0 && !(dropProps && dropMover)) {

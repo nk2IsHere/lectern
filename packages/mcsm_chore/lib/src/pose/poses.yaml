@@ -70,6 +70,21 @@ components:
   ChoreTimeB:
     t: f64
     run: u32
+  # The inputs of a binding's routing in the poses pass, which the routing
+  # step writes there: whether it contributes (updated and its contribution
+  # at 1e-5 or more), whether its own contribution is at 1e-5 or more,
+  # whether its additive mix is under 1 and whether it is under 1 - 1e-6.
+  # A change is the signal that the agent's pose records are written again.
+  Routing:
+    bits: u8
+  # A binding's contribution, its own times its chore's, its time and its
+  # additive mix as the routing step takes them in the poses pass. The
+  # records of the pose mix read them there, also in a later mix of the
+  # frame.
+  Weight:
+    w: f64
+    t: f64
+    a: f64
   # A clock of a voice, sound or snapshot resource and its place in the
   # walk over the playing chores. The walk goes by root in play order, then
   # by agent and resource, each nested chore's resources before the resource

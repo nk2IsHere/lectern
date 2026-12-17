@@ -16,6 +16,7 @@ import 'pose_view.dart';
 import 'pose_writer.dart';
 import 'poses.g.dart';
 import 'root_system.dart';
+import 'routing_system.dart';
 import 'value_ops.dart';
 import 'value_sweep.dart';
 import 'value_system.dart';
@@ -55,6 +56,13 @@ final class ChorePoses {
   PoseTarget? _target;
   PoseTargetViews? _targetViews;
   int _targetGen = 0;
+  /// The routing step on this isolate, its schedules here and on the pool
+  /// and the query of the bindings whose routing changed in the frame.
+  late RoutingStep _routing;
+  late Schedule _routingSerial;
+  Schedule? _routingPooled;
+  late Query _routed;
+
   /// The step of the root chores' controllers and its schedule, on this
   /// isolate.
   late RootStep _rootStep;
@@ -177,7 +185,30 @@ final class ChorePoses {
     _valuesSerial = Schedule(_w, [_values]);
     _rootStep = RootStep(tables);
     _rootSerial = Schedule(_w, [_rootStep]);
+    _routing = RoutingStep(tables);
+    _routingSerial = Schedule(_w, [_routing]);
+    final t = tables;
+    _routed = Query(_w, all: [t.routing], changed: t.routing);
   }
+
+  /// Sets every binding's contribution and routing bits from the clocks as
+  /// they are now, on the workers when a pool is ready and the depths hold
+  /// [parallelClocks] bindings or more.
+  void runRouting(int bindings) {
+    final pooled = _routingPooled;
+    if (pooled != null && bindings >= parallelClocks) {
+      pooled.run();
+      pooledRuns++;
+    } else {
+      _routingSerial.run();
+      serialRuns++;
+    }
+  }
+
+  /// The first clock entity whose routing bits changed in this frame, -1 for
+  /// none. [nextRouted] gives the others.
+  int firstRouted() => _routed.first(since: _w.prevFrame);
+  int nextRouted() => _routed.next();
 
   /// A new entity that holds a root chore's time and its controller.
   int spawnRoot() {
@@ -305,6 +336,8 @@ final class ChorePoses {
     final t = tables;
     if (sound) t.soundClock.add(id);
     t.clock.add(id);
+    t.routing.add(id);
+    t.weight.add(id);
     t.choreTimeA.add(id);
     t.choreTimeB.add(id);
     return id;
@@ -451,11 +484,15 @@ final class ChorePoses {
 
   /// The records of [id] for this frame, emptied at their first ask in it.
   PoseOps opsOf(int id) {
-    // alloc: an entity's first records
-    final o = _ops[id] ??= PoseOps(assets);
+    final o = opsPeek(id);
     if (o.frame != _frame) o.reset(_frame);
     return o;
   }
+
+  /// The records of [id] as they are, of this frame or an earlier one.
+  PoseOps opsPeek(int id) =>
+      // alloc: an entity's first records
+      _ops[id] ??= PoseOps(assets);
 
   /// Gives [id] the name slots of [slots] with the held value of each from
   /// [held] or none. Gives it two ranges of the pose and two of the absolute
@@ -630,6 +667,7 @@ final class ChorePoses {
     _evenPooled = null;
     _oddPooled = null;
     _valuesPooled = null;
+    _routingPooled = null;
     final n = workers;
     final w = _w;
     final gen = assets.generation, targetGen = _targetGen;
@@ -662,6 +700,7 @@ final class ChorePoses {
       final even = pool.systems[1] as ClockStep;
       final odd = pool.systems[2] as ClockStep;
       final values = pool.systems[3] as ValueMixSystem;
+      final routing = pool.systems[4] as RoutingStep;
       even.assets = _views;
       odd.assets = _views;
       values.assets = _views;
@@ -669,6 +708,7 @@ final class ChorePoses {
       _evenPooled = Schedule(w, [even], pool: pool);
       _oddPooled = Schedule(w, [odd], pool: pool);
       _valuesPooled = Schedule(w, [values], pool: pool);
+      _routingPooled = Schedule(w, [routing], pool: pool);
     }();
     late final Future<void> s;
     s = starting = done.whenComplete(() {
@@ -824,6 +864,7 @@ final class ChorePoses {
     _evenPooled = null;
     _oddPooled = null;
     _valuesPooled = null;
+    _routingPooled = null;
     unawaited(() async {
       await _settled(prev);
       await oldPool?.close();
@@ -887,6 +928,16 @@ final class ChorePoses {
       }
     }
     if (!a.clock.has(id)) return;
+    if (a.routing.has(id)) {
+      b.routing
+        ..add(id)
+        ..setBits(id, a.routing.bits(id));
+      b.weight
+        ..add(id)
+        ..setW(id, a.weight.w(id))
+        ..setT(id, a.weight.t(id))
+        ..setA(id, a.weight.a(id));
+    }
     if (a.soundClock.has(id)) {
       b.soundClock
         ..add(id)
@@ -942,6 +993,7 @@ final class ChorePoses {
     _evenPooled = null;
     _oddPooled = null;
     _valuesPooled = null;
+    _routingPooled = null;
     await pool?.close();
     await _w.close();
     assets.close();
@@ -969,8 +1021,8 @@ final class _PoseMemory {
 /// target's addresses.
 /// The systems of a pool over [store]: [PoseMix], the even and odd
 /// The systems of a pool over [store], [PoseMix], the even and odd
-/// [ClockStep] and [ValueMixSystem]. [context] holds the asset tables'
-/// descriptors.
+/// [ClockStep], [ValueMixSystem] and [RoutingStep]. [context] holds the asset
+/// tables' descriptors.
 List<ChunkSystem> poseSystems(FrameStore store, Object? context) {
   final t = PosesTables(store);
   final (assets, target) = context! as (List<Object?>, (List<int>, int)?);
@@ -980,5 +1032,6 @@ List<ChunkSystem> poseSystems(FrameStore store, Object? context) {
     ClockStep(t, a, odd: false),
     ClockStep(t, a, odd: true),
     ValueMixSystem(t, a),
+    RoutingStep(t),
   ];
 }

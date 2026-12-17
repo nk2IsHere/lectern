@@ -20,12 +20,12 @@ double _f32(double v) {
 class Controller with _Rows {
   Controller({
     double length = 0,
-    this.priority = 100,
+    int priority = 100,
     bool looping = false,
     bool endPause = false,
     bool manualTime = false,
     this.parent,
-  }) {
+  }) : _priority = priority {
     _fLength = length;
     _fFlags =
         (looping ? rootLooping : 0) |
@@ -36,7 +36,7 @@ class Controller with _Rows {
 
   /// A controller a snapshot's restore makes: its parent's children list is
   /// restored as it was (this one isn't added to it here).
-  Controller.snapNew(this.parent) : priority = 100;
+  Controller.snapNew(this.parent) : _priority = 100;
 
   /// A snapshot of the controller's state (everything but [parent]).
   void snapWrite(SnapWriter w) {
@@ -108,7 +108,17 @@ class Controller with _Rows {
     _pauseAtFadeEnd = r.boolean();
   }
 
-  int priority;
+  int _priority;
+  int get priority => _priority;
+  set priority(int v) {
+    if (v == _priority) return;
+    _priority = v;
+    priorityVersion++;
+  }
+
+  /// Changes of any controller's priority so far, which the poses pass reads
+  /// as a change of every agent's routing.
+  static int priorityVersion = 0;
 
   /// `ControllerSetSoundVolume`'s own value; default 1.
   double ownSoundVolume = 1;

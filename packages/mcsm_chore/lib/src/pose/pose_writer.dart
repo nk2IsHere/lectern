@@ -34,6 +34,21 @@ final class PoseOps {
   /// The frame of the pose store that these records are of.
   int frame = -1;
 
+  /// The routing version that the records before the finish were written
+  /// for, -1 when the next frame writes them again. The walk of a frame
+  /// that keeps them leaves the agent out and [reused] is set.
+  int routed = -1;
+  bool reused = false;
+
+  /// Set when the walk wrote values of this frame that no clock holds: a
+  /// look-at, a `SkeletonPoseValue`, a clip layer or a blend graph.
+  bool dynamic = false;
+
+  /// The count of the records, values, layers and hints before the frame's
+  /// first finish, the agent's layer and the frame that they were noted in.
+  int routedCount = 0, routedValues = 0, routedLayers = 0, routedHints = 0;
+  int agentLayer = -1, routedFrame = -1;
+
   /// The records of each finish, in their order.
   final _finishes = Int32List(8);
   int _finishCount = 0;
@@ -43,6 +58,36 @@ final class PoseOps {
     this.frame = frame;
     count = valueCount = layers = hints = _finishCount = 0;
     _lookFirst = _lookCount = 0;
+    reused = false;
+    dynamic = false;
+    routed = -1;
+  }
+
+  /// Keeps the records before the last frame's first finish for [frame].
+  void keep(int frame) {
+    this.frame = frame;
+    count = routedCount;
+    valueCount = routedValues;
+    layers = routedLayers;
+    hints = routedHints;
+    _finishCount = 0;
+    _lookFirst = _lookCount = 0;
+    reused = true;
+  }
+
+  /// Notes the records written so far as this frame's routing for version
+  /// [version] over [layer], the agent's layer, once a frame. A dynamic
+  /// agent's records are not kept.
+  void noteRouted(int version, int layer) {
+    if (routedFrame == frame) return;
+    routedFrame = frame;
+    if (reused) return;
+    routedCount = count;
+    routedValues = valueCount;
+    routedLayers = layers;
+    routedHints = hints;
+    agentLayer = layer;
+    routed = dynamic ? -1 : version;
   }
 
   /// A new layer.
@@ -76,6 +121,8 @@ final class PoseOps {
   // The methods' names are their own and their parameters positional. AOT
   // passes the doubles of a method boxed when the method has named
   // parameters or a selector that a dynamic call shares.
+  /// With [clock], a binding's clock entity, the sample takes the
+  /// binding's time, weight and additive mix from the store when it runs.
   void writeSample(
     int layer,
     int plan,
@@ -85,16 +132,17 @@ final class PoseOps {
     int priority,
     double additiveMix,
     bool maskIdentity,
+    int clock,
   ) {
     final o = _record(), d = ops;
     d[o] = opSample;
     d[o + 1] = _word(layer);
     d[o + 2] = _word(plan);
-    d[o + 3] = time;
-    d[o + 4] = weight;
+    d[o + 3] = clock < 0 ? time : _word(clock);
+    d[o + 4] = clock < 0 ? weight : 0;
     d[o + 5] = _word(priority);
-    d[o + 6] = additiveMix;
-    d[o + 7] = _word(hints * 2 + (maskIdentity ? 0 : 1));
+    d[o + 6] = clock < 0 ? additiveMix : 0;
+    d[o + 7] = _word(hints * 4 + (maskIdentity ? 0 : 1) + (clock < 0 ? 0 : 2));
     hints += 2 * joints;
   }
 
@@ -137,6 +185,8 @@ final class PoseOps {
 
   /// Mixes [child] into [parent] at [priority] under the mask of row [mask],
   /// -1 for none.
+  /// With [clock], a binding's clock entity, the merge takes the binding's
+  /// additive mix and weight as [additiveMix] and [maskScale] when it runs.
   void writeMerge(
     int parent,
     int child,
@@ -144,16 +194,17 @@ final class PoseOps {
     double additiveMix,
     int priority,
     double maskScale,
+    int clock,
   ) {
     final o = _record(), d = ops;
     d[o] = opMerge;
     d[o + 1] = _word(parent);
     d[o + 2] = _word(child);
     d[o + 3] = _word(mask);
-    d[o + 4] = additiveMix;
+    d[o + 4] = clock < 0 ? additiveMix : 0;
     d[o + 5] = _word(priority);
-    d[o + 6] = maskScale;
-    d[o + 7] = 0;
+    d[o + 6] = clock < 0 ? maskScale : 0;
+    d[o + 7] = _word(clock + 1);
   }
 
   void writeCovered(int child) {
@@ -163,21 +214,24 @@ final class PoseOps {
     d.fillRange(o + 2, o + opWords, 0);
   }
 
+  /// With [clock], a binding's clock entity, the cover takes the binding's
+  /// additive mix and weight when it runs.
   void writeCover(
     int layer,
     int mask,
     double additiveMix,
     double weight,
     int priority,
+    int clock,
   ) {
     final o = _record(), d = ops;
     d[o] = opCover;
     d[o + 1] = _word(layer);
     d[o + 2] = _word(mask);
-    d[o + 3] = additiveMix;
-    d[o + 4] = weight;
+    d[o + 3] = clock < 0 ? additiveMix : 0;
+    d[o + 4] = clock < 0 ? weight : 0;
     d[o + 5] = _word(priority);
-    d[o + 6] = 0;
+    d[o + 6] = _word(clock + 1);
     d[o + 7] = 0;
   }
 
@@ -202,7 +256,7 @@ final class PoseOps {
     d[o + 4] = weight;
     d[o + 5] = 0;
     d[o + 6] = 0;
-    d[o + 7] = _word(hints * 2);
+    d[o + 7] = _word(hints * 4);
     hints += 2 * joints;
   }
 

@@ -253,6 +253,9 @@ extension _ChoreGather on ChoreEngine {
           final la = b.lookAt;
           // A pose mixer value: solved with the poses (evaluatePoses).
           if (la == null || !_wantJoints) break;
+          // Its solve and axis chores give values of this frame that no
+          // record keeps.
+          ops?.dynamic = true;
           final spec = la.spec ??= LookAtSpec.read(r.properties, [
             for (final p in r.propertyParents) slice.prop(p) ?? const {},
           ]);
@@ -309,6 +312,8 @@ extension _ChoreGather on ChoreEngine {
             final (ci, _) = axis;
             _stepRows(ci);
             final agents = ci.agents;
+            // An axis chore's bindings have no contribution in the store.
+            _axisGathers++;
             for (var ni = 0; ni < agents.length; ni++) {
               layer.addPartsAt(
                 _gather(agents[ni], sk, frame: frame).parts(),
@@ -320,8 +325,10 @@ extension _ChoreGather on ChoreEngine {
                 b.additiveMix,
                 false,
                 w,
+                -1,
               );
             }
+            _axisGathers--;
           }
           // The two axes by index (a list of two records with boxed
           // fractions per look-at a frame; perf).
@@ -348,6 +355,7 @@ extension _ChoreGather on ChoreEngine {
                 rc.priority,
                 b.additiveMix,
                 false,
+                -1,
               );
             }
           }
@@ -387,6 +395,7 @@ extension _ChoreGather on ChoreEngine {
                 b.additiveMix,
                 false,
                 w,
+                _clockOf(b),
               );
             }
             // A nested chore whose `additive` curve is above 0 masks the
@@ -403,6 +412,7 @@ extension _ChoreGather on ChoreEngine {
                 b.additiveMix,
                 w,
                 rc.priority,
+                _clockOf(b),
               );
             }
           }
@@ -430,6 +440,7 @@ extension _ChoreGather on ChoreEngine {
             rc.priority,
             b.additiveMix,
             true,
+            _clockOf(b),
           );
         }
         if (_wantValues && !dropProps) {
@@ -639,6 +650,8 @@ extension _ChoreGather on ChoreEngine {
       // (see formats/telltale/chore-values.md, "Chore `SkeletonPoseValue`").
       if (_wantJoints && sk != null && !gm.drop) {
         final rPoses = r.poses;
+        // Their bone values of this frame are literal records.
+        if (rPoses.isNotEmpty) ops?.dynamic = true;
         for (var qk = 0; qk < rPoses.length; qk++) {
           final p = rPoses[qk];
           if (p.disabled) continue;

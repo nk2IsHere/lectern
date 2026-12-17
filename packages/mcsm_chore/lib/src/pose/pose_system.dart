@@ -36,6 +36,7 @@ final class PoseMix extends ChunkSystem {
           t.poseHints,
           t.poseOut,
         ],
+        readsOthers: [t.weight],
         parallelRows: 4,
       );
 
@@ -94,15 +95,15 @@ final class PoseMix extends ChunkSystem {
       if (op == opSample) {
         _sample(r, ops, o, false);
       } else if (op == opMerge) {
-        final mask = ops[o + 3].toInt();
+        final mask = ops[o + 3].toInt(), clock = ops[o + 7].toInt() - 1;
         m.addMixed(
           ops[o + 2].toInt(),
           ops[o + 1].toInt(),
           ops[o + 5].toInt(),
           mask < 0 ? null : a.maskWeight,
           mask < 0 ? 0 : a.maskWeightAt[mask],
-          ops[o + 4],
-          ops[o + 6],
+          clock < 0 ? ops[o + 4] : t.weight.a(clock),
+          clock < 0 ? ops[o + 6] : t.weight.w(clock),
         );
       } else if (op == opEntry) {
         final v = ops[o + 3].toInt();
@@ -141,16 +142,18 @@ final class PoseMix extends ChunkSystem {
   void _sample(int r, Float64List ops, int o, bool blend) {
     final a = assets, m = _m;
     final plan = ops[o + 2].toInt();
-    final time = ops[o + 3], w = ops[o + 4];
     final hb = ops[o + 7].toInt();
+    final clock = hb & 2 != 0 ? ops[o + 3].toInt() : -1;
+    final time = clock < 0 ? ops[o + 3] : t.weight.t(clock);
+    final w = clock < 0 ? ops[o + 4] : t.weight.w(clock);
     final hints = t.poseHints.hintsData;
-    final hBase = hb >> 1;
+    final hBase = hb >> 2;
     final count = blend ? a.planPoseCount[plan] : a.planCount[plan];
     final hOk = hBase + 2 * count <= t.poseHints.hintsLengthAt(r);
     final h0 = t.poseHints.hintsOffsetAt(r) + hBase;
     final pc = a.planPoseCount[plan], at = a.planAt[plan];
     final layer = ops[o + 1].toInt(), pri = ops[o + 5].toInt();
-    final am = ops[o + 6];
+    final am = clock < 0 ? ops[o + 6] : t.weight.a(clock);
     for (var i = 0; i < count; i++) {
       final j = a.planTarget[at + i];
       if (j < 0) continue;
@@ -441,7 +444,9 @@ final class PoseMix extends ChunkSystem {
   void _cover(Float64List ops, int o, int n) {
     final a = assets, m = _m;
     final layer = ops[o + 1].toInt(), mask = ops[o + 2].toInt();
-    final am = ops[o + 3], w = ops[o + 4];
+    final clock = ops[o + 6].toInt() - 1;
+    final am = clock < 0 ? ops[o + 3] : t.weight.a(clock);
+    final w = clock < 0 ? ops[o + 4] : t.weight.w(clock);
     final pri = ops[o + 5].toInt();
     final at = mask < 0 ? 0 : a.maskWeightAt[mask];
     for (var j = 0; j < n; j++) {
