@@ -53,7 +53,8 @@ final class ChorePoses {
   WorkerPool? _pool;
   Schedule? _pooled;
 
-  /// The clock steps of even and odd depth on this isolate, and on the pool.
+  /// The clock steps of even and odd depth on this isolate and their
+  /// schedules on the pool.
   late ClockStep _evenStep, _oddStep;
   late Schedule _evenSerial, _oddSerial;
   Schedule? _evenPooled, _oddPooled;

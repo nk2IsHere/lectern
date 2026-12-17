@@ -110,9 +110,9 @@ class Controller {
   double _time = 0, _length, _own = 1, _additive = 1;
   bool _looping;
 
-  /// The store and the `Clock` entity that hold the time, length, looping,
-  /// own contribution and additive mix of a resource binding's controller
-  /// once the chore engine binds it, -1 while they are in this object.
+  /// The store and the `Clock` entity of a bound resource binding's
+  /// controller, which hold its time, length, looping, own contribution and
+  /// additive mix. The entity is -1 while this object holds them.
   ChorePoses? clocks;
   int clock = -1;
 

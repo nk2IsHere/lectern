@@ -31,8 +31,8 @@ components:
     run: u32
   # A resource binding's controller, which its chore's time drives through
   # the resource's curves. The chore is the entity that holds the chore's
-  # time. Flags: 1 looping, 2 updated. The curves are rows of the curves'
-  # asset table, -1 for none, with a key search hint each.
+  # time. The flags are 1 for looping and 2 for updated. The curves are rows
+  # of the curves' asset table, -1 for none, with a key search hint each.
   Clock:
     time: f64
     own: f64

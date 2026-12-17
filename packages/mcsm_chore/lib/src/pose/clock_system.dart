@@ -75,7 +75,7 @@ void stepClock(ClockTable c, PoseAssetViews a, int r, double choreTime) {
   if (tc < 0) {
     c.setTimeAt(r, choreTime);
   } else {
-    // SetTimePercent: Time × length through SetTime.
+    // SetTimePercent sets Time × length through SetTime.
     var t = evalCurve(a, tc, choreTime, c, r, curveTime) * c.lengthAt(r);
     if (c.lengthAt(r) == 0) c.setLengthAt(r, t);
     final l = c.lengthAt(r);

@@ -640,7 +640,8 @@ final class PoseAssetViews {
   final Float64List mirror;
 
   /// Per curve the key count, the shared tangent mode, the flags (1 sorted,
-  /// 2 a tangent per key), the times and then the values, and the tangents.
+  /// 2 a tangent per key), the times followed by the values and the tangent
+  /// of each key.
   final Uint32List curveN;
   final Int32List curveTangent;
   final Uint8List curveFlags;
