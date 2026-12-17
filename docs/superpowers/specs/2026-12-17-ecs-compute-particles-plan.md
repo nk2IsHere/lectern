@@ -41,7 +41,7 @@ swap the last record in and an emitter that leaves the frame takes its records o
 the particles that its update spawned in this frame. AddParticles copies them to its bucket's end in the slots' order.
 The Particle spawn shapes read their source bucket's records, which hold none of this frame's spawns yet.
 
-S1's `S1ParticleStore` (`gameapp/particles.yaml`) has one entity for each emitter, as GameApp.exe's port gives each
+S1's `EmitterStore` (`gameapp/particles.yaml`) has one entity for each emitter, as GameApp.exe's port gives each
 emitter its own bucket. Its `Particles` component has `count`, `stepped` and one pool per field: place, velocity,
 colour and size as float32, the largest size, life, age, rotation, rotation speed and frame rate as float64, the
 animation row, the sprite run, the hold and the fresh mark as integers. Every pool of an entity is resized together and

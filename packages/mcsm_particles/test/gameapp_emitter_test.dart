@@ -112,14 +112,14 @@ void main() {
       'the updates', () {
     // Two bursts of 3,000 particles in a store with room for fewer. The
     // spawns make the store again in the middle of the frame's updates.
-    final small = S1ParticleStore(capacity: 2, records: 16);
-    final large = S1ParticleStore(records: 1 << 16);
+    final small = EmitterStore(capacity: 2, records: 16);
+    final large = EmitterStore(records: 1 << 16);
     final burst = <String, Object?>{
       ..._fire,
       'Emitter - Max Particles': 3000,
       'Emitter - Spawn Burst Duration': 0.0,
     };
-    List<double> ages(S1ParticleStore store) {
+    List<double> ages(EmitterStore store) {
       final es = [
         for (var i = 0; i < 2; i++)
           ParticleEmitter(

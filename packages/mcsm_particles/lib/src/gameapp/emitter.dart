@@ -148,14 +148,14 @@ class ParticleEmitter {
     this.curves,
     this.sprite, {
     int seed = 0,
-    S1ParticleStore? store,
+    EmitterStore? store,
   }) : _rng = ParticleRng(seed),
-       store = store ?? S1ParticleStore.shared {
+       store = store ?? EmitterStore.shared {
     id = this.store.spawn(this);
   }
 
   /// The store that holds its particles.
-  final S1ParticleStore store;
+  final EmitterStore store;
 
   /// Its entity in [store].
   late final int id;

@@ -75,14 +75,12 @@ class FillView {
 /// four vertices each, the colour faded and packed as the exe's fill does.
 /// [run] gives the sprite run of a particle's animation index as start ×
 /// 65536 + count. The fill keeps each particle's last rotation with its
-/// cosine and sine in its record. A layout's wide colour is multiplied by [gain]. Returns
-/// the vertex bytes and the particle count. With [into] the bytes are a view
-/// of one of its buffers, which the third fill into it after this one writes
-/// over.
+/// cosine and sine in its record. A layout's wide colour is multiplied by
+/// [gain]. Returns the vertex bytes and the particle count. With [into] the
+/// bytes are a view of one of its buffers, which the third fill into it
+/// after this one writes over.
 ///
-/// In typed scratch and scalars, each step rounded where the vectors'
-/// float32 storage rounded it (perf: per particle a vector, a record and
-/// boxed depth and key, a copy of its place and its colour list).
+/// Each step rounds where the vectors' float32 storage rounded it.
 (Uint8List, int) fillBucket(
   Bucket bucket,
   ParticleLayout layout,

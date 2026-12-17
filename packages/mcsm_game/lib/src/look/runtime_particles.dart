@@ -41,7 +41,7 @@ class RuntimeParticles {
   }) async {
     final read = load ?? _read;
     final emitters = <RuntimeEmitter>[];
-    final store = S1ParticleStore();
+    final store = EmitterStore();
     var vfx = 0;
     Future<RuntimeEmitter> build(
       SliceAgent agent,
@@ -177,7 +177,7 @@ class RuntimeParticles {
   final List<RuntimeEmitter> emitters;
 
   /// The live particles of [emitters].
-  final S1ParticleStore store;
+  final EmitterStore store;
 
   /// The sim's store that holds the emitters' worlds, null for a replica
   /// that applies every record.

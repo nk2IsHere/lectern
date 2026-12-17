@@ -5,15 +5,15 @@ part of 'emitter.dart';
 /// bucket, one pool per field. Only this isolate writes the store and no
 /// reader attaches. It keeps the slot of its first frame bound for its
 /// life.
-final class S1ParticleStore {
+final class EmitterStore {
   // alloc-cold: once per session's particles or test
-  S1ParticleStore({int capacity = 64, int records = 4096}) {
+  EmitterStore({int capacity = 64, int records = 4096}) {
     _finalizer.attach(this, _memory, detach: this);
     _make(capacity, records);
   }
 
   /// The store of the emitters that are made without one.
-  static final shared = S1ParticleStore();
+  static final shared = EmitterStore();
 
   late FrameWriter _w;
   late S1particlesTables tables;
@@ -188,7 +188,7 @@ final class S1ParticleStore {
   }
 }
 
-/// The native memory of an [S1ParticleStore].
+/// The native memory of an [EmitterStore].
 final class _StoreMemory {
   FrameWriter? writer;
 
