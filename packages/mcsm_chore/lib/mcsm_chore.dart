@@ -23,6 +23,7 @@ export 'src/pose/pose_store.dart' show ChorePoses;
 export 'src/pose/pose_target.dart' show PoseTarget;
 export 'src/pose/value_sweep.dart' show ValueSweep;
 export 'src/pose/pose_view.dart' show PoseReader, PoseView;
+export 'src/pose/value_sweep.dart' show ValueSweep;
 export 'src/slice/json_scan.dart' show JsonScan, internJson, jsonFromBytes;
 export 'src/slice/slice_index.dart';
 export 'src/slice/snapshot.dart';
