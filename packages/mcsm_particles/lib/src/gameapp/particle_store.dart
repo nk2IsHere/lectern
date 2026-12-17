@@ -1,101 +1,218 @@
 part of 'emitter.dart';
 
-/// An emitter's live particles, one typed list per field of [Particle]:
-/// particle i is at index i of each list, its vectors at i times their
-/// size. The vectors keep vector_math's float32 storage, so every step on
-/// them rounds as the same step on a [Vector3] does.
-final class _ParticleStore {
-  int length = 0;
-  Float32List position = Float32List(0), velocity = Float32List(0);
-  Float32List color = Float32List(0), size = Float32List(0);
-  Float64List maxSize = Float64List(0), life = Float64List(0);
-  Float64List age = Float64List(0), rotation = Float64List(0);
-  Float64List rotationSpeed = Float64List(0), frameRate = Float64List(0);
-  Int32List animation = Int32List(0), frameStart = Int32List(0);
-  Int32List frameCount = Int32List(0), hold = Int32List(0);
-  Uint8List fresh = Uint8List(0);
-
-  /// Appends [q]'s values.
-  void add(Particle q) {
-    if (length == life.length) _grow(math.max(16, length * 2));
-    final i = length++;
-    position.setRange(i * 3, i * 3 + 3, q.position.storage);
-    velocity.setRange(i * 3, i * 3 + 3, q.velocity.storage);
-    color.setRange(i * 4, i * 4 + 4, q.color.storage);
-    size.setRange(i * 2, i * 2 + 2, q.size.storage);
-    maxSize[i] = q.maxSize;
-    life[i] = q.life;
-    age[i] = q.age;
-    rotation[i] = q.rotation;
-    rotationSpeed[i] = q.rotationSpeed;
-    frameRate[i] = q.frameRate;
-    animation[i] = q.animation;
-    frameStart[i] = q.frameStart;
-    frameCount[i] = q.frameCount;
-    hold[i] = q.hold;
-    fresh[i] = q.fresh ? 1 : 0;
+/// GameApp.exe's live particles in a store of their own (`particles.yaml`).
+/// Each emitter has one entity whose records are the particles of its
+/// bucket, one pool per field. Only this isolate writes the store and no
+/// reader attaches. It keeps the slot of its first frame bound for its
+/// life.
+final class S1ParticleStore {
+  // alloc-cold: once per session's particles or test
+  S1ParticleStore({int capacity = 64, int records = 4096}) {
+    _finalizer.attach(this, _memory, detach: this);
+    _make(capacity, records);
   }
 
-  /// Removes particle [i]: the last one takes its place.
-  void removeSwap(int i) {
-    final last = --length;
-    if (i == last) return;
-    position.setRange(i * 3, i * 3 + 3, position, last * 3);
-    velocity.setRange(i * 3, i * 3 + 3, velocity, last * 3);
-    color.setRange(i * 4, i * 4 + 4, color, last * 4);
-    size.setRange(i * 2, i * 2 + 2, size, last * 2);
-    maxSize[i] = maxSize[last];
-    life[i] = life[last];
-    age[i] = age[last];
-    rotation[i] = rotation[last];
-    rotationSpeed[i] = rotationSpeed[last];
-    frameRate[i] = frameRate[last];
-    animation[i] = animation[last];
-    frameStart[i] = frameStart[last];
-    frameCount[i] = frameCount[last];
-    hold[i] = hold[last];
-    fresh[i] = fresh[last];
+  /// The store of the emitters that are made without one.
+  static final shared = S1ParticleStore();
+
+  late FrameWriter _w;
+  late S1particlesTables tables;
+  late _BucketStep _step;
+  late Schedule _schedule;
+  int _capacity = 0, _records = 0;
+
+  /// Moves each time a range of an entity moves.
+  int moves = 0;
+
+  /// The emitter of each entity, null for a free id.
+  final emitters = <ParticleEmitter?>[];
+
+  final _memory = _StoreMemory();
+  static final _finalizer = Finalizer<_StoreMemory>((m) => m.free());
+
+  // alloc-cold: a store and its tables
+  void _make(int capacity, int records) {
+    _w = FrameWriter.create(
+      s1particlesSchema,
+      capacity: capacity,
+      pools: {
+        for (final f in s1particlesSchema.components[0].fields)
+          if (f.pool) 'Particles.${f.name}': records,
+      },
+      slots: 2,
+    );
+    _w.begin(1);
+    tables = S1particlesTables(_w);
+    _step = _BucketStep(tables, emitters);
+    _schedule = Schedule(_w, [_step]);
+    _memory.writer = _w;
+    _capacity = capacity;
+    _records = records;
+    moves++;
   }
 
-  // alloc-cold: a bucket that outgrew its lists
-  void _grow(int n) {
-    Float32List f32(Float32List a, int k) => Float32List(n * k)..setAll(0, a);
-    Float64List f64(Float64List a) => Float64List(n)..setAll(0, a);
-    Int32List i32(Int32List a) => Int32List(n)..setAll(0, a);
-    position = f32(position, 3);
-    velocity = f32(velocity, 3);
-    color = f32(color, 4);
-    size = f32(size, 2);
-    maxSize = f64(maxSize);
-    life = f64(life);
-    age = f64(age);
-    rotation = f64(rotation);
-    rotationSpeed = f64(rotationSpeed);
-    frameRate = f64(frameRate);
-    animation = i32(animation);
-    frameStart = i32(frameStart);
-    frameCount = i32(frameCount);
-    hold = i32(hold);
-    fresh = Uint8List(n)..setAll(0, fresh);
+  /// A new entity for the particles of [e].
+  int spawn(ParticleEmitter e) {
+    if (_w.highWater == _capacity && _w.live == _capacity) {
+      _remake(_capacity * 2, _records);
+    }
+    final id = _w.spawn();
+    tables.particles.add(id);
+    while (emitters.length <= id) {
+      // alloc: a higher entity than any before
+      emitters.add(null);
+    }
+    emitters[id] = e;
+    return id;
   }
 
-  // alloc-cold: tests and diagnostics
-  /// Particle [i] as a new [Particle].
-  Particle at(int i) =>
-      Particle(
-          position: Vector3.array(position, i * 3),
-          velocity: Vector3.array(velocity, i * 3),
-          color: Vector4.array(color, i * 4),
-          size: Vector2.array(size, i * 2),
-          life: life[i],
-          age: age[i],
-          rotation: rotation[i],
-          rotationSpeed: rotationSpeed[i],
-          animation: animation[i],
-          frameStart: frameStart[i],
-          frameCount: frameCount[i],
-          frameRate: frameRate[i],
-        )
-        ..hold = hold[i]
-        ..fresh = fresh[i] != 0;
+  /// Gives [id] room for [n] records in every pool. Its live records keep
+  /// their values. Moves [moves] when a range moves.
+  void reserve(int id, int n) {
+    final t = tables.particles;
+    final had = t.lifeLength(id);
+    if (n <= had) return;
+    final want = math.max(n, math.max(2 * had, 16));
+    var fits = true;
+    for (var p = 0; p < _pools; p++) {
+      fits = fits && _w.fitsPool(p, id, want);
+    }
+    if (!fits) _remake(_capacity, math.max(2 * _records, _records + want));
+    for (var p = 0; p < _pools; p++) {
+      _w.resizePool(p, id, want);
+    }
+    moves++;
+  }
+
+  static const _pools = 15;
+
+  /// Runs the bucket simulation of every emitter that its update stepped
+  /// in this frame for [dt] seconds, and clears their marks.
+  void simulate(double dt) {
+    _step.dt = dt;
+    _schedule.run();
+  }
+
+  /// Makes the store again with room for [capacity] entities and [records]
+  /// records per pool. Each entity keeps its id and its records.
+  // alloc-cold: a store whose entities or pools are full
+  void _remake(int capacity, int records) {
+    final ot = tables.particles, top = _w.highWater;
+    final saved = <List<Object>?>[];
+    final counts = Int32List(top), lengths = Int32List(top);
+    for (var id = 0; id < top; id++) {
+      if (emitters[id] == null) {
+        saved.add(null);
+        continue;
+      }
+      counts[id] = ot.count(id);
+      lengths[id] = ot.lifeLength(id);
+      final o = ot.lifeOffset(id), n = counts[id];
+      saved.add([
+        for (final (data, k) in _columns(ot))
+          switch (data) {
+            final Float32List l => l.sublist(o * k, (o + n) * k),
+            final Float64List l => l.sublist(o * k, (o + n) * k),
+            final Int32List l => l.sublist(o * k, (o + n) * k),
+            final Uint8List l => l.sublist(o * k, (o + n) * k),
+            _ => throw StateError('pool type'),
+          },
+      ]);
+    }
+    final old = _w;
+    _memory.writer = null;
+    unawaited(old.close());
+    _make(math.max(capacity, top), records);
+    final t = tables.particles;
+    for (var id = 0; id < top; id++) {
+      final got = _w.spawn();
+      assert(got == id);
+      final s = saved[id];
+      if (s == null) continue;
+      t.add(id);
+      for (var p = 0; p < _pools; p++) {
+        _w.resizePool(p, id, lengths[id]);
+      }
+      t.setCount(id, counts[id]);
+      final o = t.lifeOffset(id);
+      for (final (i, (data, k)) in _columns(t).indexed) {
+        switch (data) {
+          case final Float32List l:
+            l.setAll(o * k, s[i] as Float32List);
+          case final Float64List l:
+            l.setAll(o * k, s[i] as Float64List);
+          case final Int32List l:
+            l.setAll(o * k, s[i] as Int32List);
+          case final Uint8List l:
+            l.setAll(o * k, s[i] as Uint8List);
+        }
+      }
+    }
+    for (var id = 0; id < top; id++) {
+      if (saved[id] == null) _w.despawn(id);
+    }
+  }
+
+  // alloc-cold: a store made again
+  static List<(Object, int)> _columns(ParticlesTable t) => [
+    (t.positionData, 3),
+    (t.velocityData, 3),
+    (t.colorData, 4),
+    (t.sizeData, 2),
+    (t.maxSizeData, 1),
+    (t.lifeData, 1),
+    (t.ageData, 1),
+    (t.rotationData, 1),
+    (t.rotationSpeedData, 1),
+    (t.frameRateData, 1),
+    (t.animationData, 1),
+    (t.frameStartData, 1),
+    (t.frameCountData, 1),
+    (t.holdData, 1),
+    (t.freshData, 1),
+  ];
+
+  /// Closes the store.
+  Future<void> close() async {
+    _finalizer.detach(this);
+    _memory.writer = null;
+    await _w.close();
+  }
+}
+
+/// The native memory of an [S1ParticleStore].
+final class _StoreMemory {
+  FrameWriter? writer;
+
+  void free() {
+    final w = writer;
+    if (w != null) unawaited(w.close());
+  }
+}
+
+/// The bucket simulation of each emitter whose update ran in this frame,
+/// over its records. It reads the emitters' values through [emitters] and
+/// runs on the store's isolate.
+final class _BucketStep extends ChunkSystem {
+  // alloc-cold: once per store
+  _BucketStep(this.t, this.emitters)
+    : super(
+        'S1 bucket step',
+        Query(t.particles.store, all: [t.particles]),
+        writes: [t.particles],
+      );
+
+  final S1particlesTables t;
+  final List<ParticleEmitter?> emitters;
+  double dt = 0;
+
+  @override
+  void runChunk(int chunk, int from, int to, int since) {
+    final p = t.particles..view(chunk);
+    for (var r = from; r < to; r++) {
+      if (p.steppedAt(r) == 0) continue;
+      p.setSteppedAt(r, 0);
+      emitters[p.idAt(r)]!._simulate(dt);
+    }
+  }
 }

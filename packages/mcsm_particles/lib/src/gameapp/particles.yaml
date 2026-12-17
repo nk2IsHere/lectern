@@ -1,0 +1,26 @@
+# GameApp.exe's live particles. Each emitter has one entity whose records
+# are the particles of its bucket. A pool's range has room for more records
+# than count, and every pool of an entity has the same range.
+# dart run prismarine_ecs:gen lib/src/gameapp/particles.yaml lib/src/gameapp/particles.g.dart
+name: s1particles
+components:
+  # The live records. Stepped is 1 when the emitter's update ran in this
+  # frame, which the bucket step then runs over.
+  Particles:
+    count: u32
+    stepped: u8
+    position: pool f32[3]
+    velocity: pool f32[3]
+    color: pool f32[4]
+    size: pool f32[2]
+    maxSize: pool f64
+    life: pool f64
+    age: pool f64
+    rotation: pool f64
+    rotationSpeed: pool f64
+    frameRate: pool f64
+    animation: pool i32
+    frameStart: pool i32
+    frameCount: pool i32
+    hold: pool i32
+    fresh: pool u8

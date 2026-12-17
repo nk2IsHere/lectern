@@ -1,18 +1,22 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import '../assets.dart';
 import '../merge_sort.dart';
 import 'params.dart';
+import 'particles.g.dart';
 import 'rng.dart';
 
 part 'particle_fill.dart';
 part 'particle_store.dart';
 
-/// One live particle of a bucket (`ParticleBucketImpl` vertex state).
+/// A copy of one live particle of a bucket (`ParticleBucketImpl` vertex
+/// state).
 class Particle {
   Particle({
     required this.position,
@@ -139,8 +143,22 @@ class ParticleQuads {
 /// with the same render key, which only changes the draw order between
 /// their particles (sorting is per bucket).
 class ParticleEmitter {
-  ParticleEmitter(this.params, this.curves, this.sprite, {int seed = 0})
-    : _rng = ParticleRng(seed);
+  ParticleEmitter(
+    this.params,
+    this.curves,
+    this.sprite, {
+    int seed = 0,
+    S1ParticleStore? store,
+  }) : _rng = ParticleRng(seed),
+       store = store ?? S1ParticleStore.shared {
+    id = this.store.spawn(this);
+  }
+
+  /// The store that holds its particles.
+  final S1ParticleStore store;
+
+  /// Its entity in [store].
+  late final int id;
 
   /// This frame's values (the caller may replace them every frame).
   EmitterParams params;
@@ -148,16 +166,99 @@ class ParticleEmitter {
   final SpriteDef? sprite;
   final ParticleRng _rng;
 
-  final _store = _ParticleStore();
-
   /// The live particles.
-  int get particleCount => _store.length;
+  int get particleCount => store.tables.particles.count(id);
 
   // alloc-cold: tests and diagnostics
   /// A copy of each live particle.
-  List<Particle> get particles => [
-    for (var i = 0; i < _store.length; i++) _store.at(i),
-  ];
+  List<Particle> get particles {
+    _sync();
+    final n = particleCount, o = _o;
+    return [
+      for (var i = o; i < o + n; i++)
+        Particle(
+            position: Vector3.array(_positions, i * 3),
+            velocity: Vector3.array(_velocities, i * 3),
+            color: Vector4.array(_col, i * 4),
+            size: Vector2.array(_size, i * 2),
+            life: _life[i],
+            age: _age[i],
+            rotation: _rot[i],
+            rotationSpeed: _rotSpeed[i],
+            animation: _anim[i],
+            frameStart: _frameStart[i],
+            frameCount: _frameCount[i],
+            frameRate: _rate[i],
+          )
+          ..hold = _hold[i]
+          ..fresh = _fresh[i] != 0,
+    ];
+  }
+
+  /// The pools of [store] and the first record of the entity's range, as
+  /// [_sync] last read them.
+  Float32List _positions = _noF32,
+      _velocities = _noF32,
+      _col = _noF32,
+      _size = _noF32;
+  Float64List _maxSize = _noF64, _life = _noF64, _age = _noF64;
+  Float64List _rot = _noF64, _rotSpeed = _noF64, _rate = _noF64;
+  Int32List _anim = _noI32, _frameStart = _noI32, _frameCount = _noI32;
+  Int32List _hold = _noI32;
+  Uint8List _fresh = _noU8;
+  int _o = 0, _moves = -1;
+
+  static final _noF32 = Float32List(0), _noF64 = Float64List(0);
+  static final _noI32 = Int32List(0), _noU8 = Uint8List(0);
+
+  /// Reads the pools and the range again when a range of the store moved.
+  void _sync() {
+    if (_moves == store.moves) return;
+    final t = store.tables.particles;
+    _moves = store.moves;
+    _positions = t.positionData;
+    _velocities = t.velocityData;
+    _col = t.colorData;
+    _size = t.sizeData;
+    _maxSize = t.maxSizeData;
+    _life = t.lifeData;
+    _age = t.ageData;
+    _rot = t.rotationData;
+    _rotSpeed = t.rotationSpeedData;
+    _rate = t.frameRateData;
+    _anim = t.animationData;
+    _frameStart = t.frameStartData;
+    _frameCount = t.frameCountData;
+    _hold = t.holdData;
+    _fresh = t.freshData;
+    // Every pool of the entity is resized together and has the same range.
+    _o = t.lifeOffset(id);
+    assert(t.positionOffset(id) == _o * 3 && t.colorOffset(id) == _o * 4);
+  }
+
+  /// Takes the particle at record [i] of the range out: the last one takes
+  /// its place.
+  void _removeSwap(int i, int n) {
+    final last = n - 1;
+    store.tables.particles.setCount(id, last);
+    if (i == last) return;
+    final a = _o + i, b = _o + last;
+    _positions.setRange(a * 3, a * 3 + 3, _positions, b * 3);
+    _velocities.setRange(a * 3, a * 3 + 3, _velocities, b * 3);
+    _col.setRange(a * 4, a * 4 + 4, _col, b * 4);
+    _size.setRange(a * 2, a * 2 + 2, _size, b * 2);
+    _maxSize[a] = _maxSize[b];
+    _life[a] = _life[b];
+    _age[a] = _age[b];
+    _rot[a] = _rot[b];
+    _rotSpeed[a] = _rotSpeed[b];
+    _rate[a] = _rate[b];
+    _anim[a] = _anim[b];
+    _frameStart[a] = _frameStart[b];
+    _frameCount[a] = _frameCount[b];
+    _hold[a] = _hold[b];
+    _fresh[a] = _fresh[b];
+  }
 
   /// Particles spawned so far.
   int spawned = 0;
@@ -195,11 +296,14 @@ class ParticleEmitter {
     // burst (Spawn Burst Duration 0) first shows two frames after its spawn,
     // for an untraced reason (see formats/telltale/visual/particles.md,
     // "Spawn frame: when a new particle is first drawn").
-    final st = _store, hold = st.hold;
-    for (var i = 0; i < st.length; i++) {
-      st.fresh[i] = 0;
+    _sync();
+    final hold = _hold, fresh = _fresh, o = _o;
+    final live = particleCount;
+    for (var i = o; i < o + live; i++) {
+      fresh[i] = 0;
       if (hold[i] > 0) hold[i]--;
     }
+    store.tables.particles.setStepped(id, 1);
     _world.setFrom(world);
     final m = world.storage;
     final pos = _at..setValues(m[12], m[13], m[14]);
@@ -322,22 +426,26 @@ class ParticleEmitter {
     position.add(velocity * age0 + g * (0.5 * age0 * age0 * p.speedWeight));
     velocity.add(g * age0);
     rotation += rotationSpeed * age0;
-    _store.add(
-      Particle(
-        position: position,
-        velocity: velocity,
-        color: color,
-        size: size,
-        life: life,
-        age: age0,
-        rotation: rotation,
-        rotationSpeed: rotationSpeed,
-        animation: animation,
-        frameStart: run.start,
-        frameCount: run.count,
-        frameRate: frameRate,
-      )..hold = p.burst >= 0 && p.burst < 1e-6 ? 2 : 0,
-    );
+    final n = particleCount;
+    store.reserve(id, n + 1);
+    _sync();
+    final i = _o + n;
+    _positions.setRange(i * 3, i * 3 + 3, position.storage);
+    _velocities.setRange(i * 3, i * 3 + 3, velocity.storage);
+    _col.setRange(i * 4, i * 4 + 4, color.storage);
+    _size.setRange(i * 2, i * 2 + 2, size.storage);
+    _maxSize[i] = math.max(size.x, size.y);
+    _life[i] = life;
+    _age[i] = age0;
+    _rot[i] = rotation;
+    _rotSpeed[i] = rotationSpeed;
+    _rate[i] = frameRate;
+    _anim[i] = animation;
+    _frameStart[i] = run.start;
+    _frameCount[i] = run.count;
+    _hold[i] = p.burst >= 0 && p.burst < 1e-6 ? 2 : 0;
+    _fresh[i] = 1;
+    store.tables.particles.setCount(id, n + 1);
     spawned++;
   }
 
@@ -466,6 +574,12 @@ class ParticleEmitter {
 
   /// The bucket simulation for [dt] seconds.
   void simulate(double dt) {
+    store.tables.particles.setStepped(id, 0);
+    _simulate(dt);
+  }
+
+  void _simulate(double dt) {
+    _sync();
     final p = params;
     final s = dt * p.timeScale;
     final dragK = p.drag;
@@ -476,18 +590,20 @@ class ParticleEmitter {
     final step = _step.storage, acc = _accStep..setFrom(p.acceleration);
     acc.scale(s);
     final a = acc.storage, tp = _teleport.storage;
-    final st = _store;
-    final age = st.age, life = st.life;
-    final pos = st.position, vel = st.velocity;
+    final age = _age, life = _life;
+    final pos = _positions, vel = _velocities, o0 = _o;
+    var n = particleCount;
     // Every live particle, this frame's new ones too: the bucket simulation
     // runs after the emitter update and before the fill, so a particle is
     // drawn one step older than AddParticles left it
     // [ORACLE ep105 SkylandTownDestroyed amb_timerSurviveFirstBlaze_1].
-    for (var i = 0; i < st.length;) {
+    for (var j = 0; j < n;) {
+      final i = o0 + j;
       age[i] += s * p.lifeUpdate;
       if (_kill) age[i] = life[i];
       if (age[i] >= life[i]) {
-        st.removeSwap(i);
+        _removeSwap(j, n);
+        n--;
         continue;
       }
       final o = i * 3;
@@ -508,7 +624,7 @@ class ParticleEmitter {
       vel[o] = vel[o] + a[0];
       vel[o + 1] = vel[o + 1] + a[1];
       vel[o + 2] = vel[o + 2] + a[2];
-      final maxSize = st.maxSize[i];
+      final maxSize = _maxSize[i];
       if (dragK != 0 && maxSize > 0) {
         final d = -(dragK / maxSize) * s;
         step[0] = vel[o] * d;
@@ -518,8 +634,8 @@ class ParticleEmitter {
         vel[o + 1] = vel[o + 1] + step[1];
         vel[o + 2] = vel[o + 2] + step[2];
       }
-      st.rotation[i] += st.rotationSpeed[i] * s;
-      i++;
+      _rot[i] += _rotSpeed[i] * s;
+      j++;
     }
     _teleport.setZero();
   }
@@ -596,9 +712,10 @@ class ParticleEmitter {
   /// streak's stretch), with a margin. A camera whose view misses it gets
   /// no pixel from the fill (perf: [fill] can be skipped).
   Float64List? bounds() {
-    final st = _store;
-    if (st.length == 0) return null;
-    final p = params;
+    final live = particleCount;
+    if (live == 0) return null;
+    _sync();
+    final p = params, o0 = _o;
     final rows = curves?.animations ?? const <CurveAnimation>[];
     var x0 = double.infinity, y0 = double.infinity, z0 = double.infinity;
     var x1 = double.negativeInfinity,
@@ -606,24 +723,23 @@ class ParticleEmitter {
         z1 = double.negativeInfinity;
     var size = 0.0, speed = 0.0;
     final v = _boundsCorner;
-    for (var i = 0; i < st.length; i++) {
-      if (st.hold[i] > 0) continue;
-      final x = st.position[i * 3],
-          y = st.position[i * 3 + 1],
-          z = st.position[i * 3 + 2];
+    for (var i = o0; i < o0 + live; i++) {
+      if (_hold[i] > 0) continue;
+      final x = _positions[i * 3], y = _positions[i * 3 + 1];
+      final z = _positions[i * 3 + 2];
       if (x < x0) x0 = x;
       if (y < y0) y0 = y;
       if (z < z0) z0 = z;
       if (x > x1) x1 = x;
       if (y > y1) y1 = y;
       if (z > z1) z1 = z;
-      final sz = math.max(st.size[i * 2].abs(), st.size[i * 2 + 1].abs());
+      final sz = math.max(_size[i * 2].abs(), _size[i * 2 + 1].abs());
       if (sz > size) size = sz;
       final l =
           (v..setValues(
-                st.velocity[i * 3],
-                st.velocity[i * 3 + 1],
-                st.velocity[i * 3 + 2],
+                _velocities[i * 3],
+                _velocities[i * 3 + 1],
+                _velocities[i * 3 + 2],
               ))
               .length;
       if (l > speed) speed = l;

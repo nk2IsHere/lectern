@@ -13,7 +13,7 @@ import 'package:vector_math/vector_math.dart';
 /// draws them through flutter_scene; the renderer's frame source fills them
 /// toward its camera.
 class RuntimeParticles {
-  RuntimeParticles._(this._runtime, this._live, this.emitters);
+  RuntimeParticles._(this._runtime, this._live, this.emitters, this.store);
 
   /// Reads every emitter of [agents] (default: the slice's), its curves and
   /// sprite through [load] (a parse of a slice JSON file; default: read and
@@ -30,6 +30,7 @@ class RuntimeParticles {
   }) async {
     final read = load ?? _read;
     final emitters = <RuntimeEmitter>[];
+    final store = S1ParticleStore();
     var vfx = 0;
     Future<RuntimeEmitter> build(
       SliceAgent agent,
@@ -60,7 +61,13 @@ class RuntimeParticles {
           log?.call('particles: $name: no $f in the slice');
         }
       }
-      final emitter = ParticleEmitter(params, curves, sprite, seed: seed);
+      final emitter = ParticleEmitter(
+        params,
+        curves,
+        sprite,
+        seed: seed,
+        store: store,
+      );
       return RuntimeEmitter._(agent.name, name, agent, values, emitter, fx);
     }
 
@@ -124,7 +131,7 @@ class RuntimeParticles {
       'particles: ${emitters.length} emitters'
       '${vfx > 0 ? ' ($vfx from VFX groups)' : ''}',
     );
-    return RuntimeParticles._(rt, live, emitters)..log = log;
+    return RuntimeParticles._(rt, live, emitters, store)..log = log;
   }
 
   static Future<T> _read<T>(
@@ -157,6 +164,9 @@ class RuntimeParticles {
   final Runtime _runtime;
   final bool Function(String agent, SliceAgent entry) _live;
   final List<RuntimeEmitter> emitters;
+
+  /// The live particles of [emitters].
+  final S1ParticleStore store;
   void Function(String message)? log;
   final _reported = <String>{};
 
@@ -194,7 +204,8 @@ class RuntimeParticles {
   /// True once the host tells the emitters of its frames ([frameApplied]).
   bool _tracked = false;
 
-  /// The emitter updates and bucket simulations for [dt] seconds.
+  /// The emitter updates, then the bucket simulations of the updated
+  /// emitters, for [dt] seconds.
   void step(double dt) {
     final world = _runtime.world;
     _stepped = false;
@@ -215,9 +226,7 @@ class RuntimeParticles {
               : vfxParams(fx, e.values.record());
         }
       }
-      e.emitter
-        ..update(dt, _emitterWorld(e, world))
-        ..simulate(dt);
+      e.emitter.update(dt, _emitterWorld(e, world));
       // The set of what the emitter does not model only grows.
       final unsupported = e.emitter.unsupported;
       if (unsupported.length != e._unsupported) {
@@ -229,6 +238,7 @@ class RuntimeParticles {
         }
       }
     }
+    store.simulate(dt);
     _stepped = _tracked;
   }
 

@@ -16,15 +16,16 @@ extension ParticleFill on ParticleEmitter {
     // the corner; streaks and quads the expanded offset (see the fill below).
     final pivotOnCorner = p.geometry == ParticleGeometry.sprite;
     final curveRows = curves?.animations ?? const <CurveAnimation>[];
-    final st = _store, sp = st.position;
-    if (_order.length < st.length) {
-      _growKept(math.max(st.length, _order.length * 2));
+    _sync();
+    final sp = _positions, o0 = _o, live = particleCount;
+    if (_order.length < live) {
+      _growKept(math.max(live, _order.length * 2));
     }
     final wp = _wp, keys = _keys, depths = _depths, order = _order;
     final lastRow = curveRows.length - 1;
     var kept = 0;
-    for (var i = 0; i < st.length; i++) {
-      if (st.hold[i] > 0) continue;
+    for (var i = o0; i < o0 + live; i++) {
+      if (_hold[i] > 0) continue;
       final pos = _pos..setValues(sp[i * 3], sp[i * 3 + 1], sp[i * 3 + 2]);
       if (curveRows.isNotEmpty) {
         // The sample goes to the kept particle's place, which the next kept
@@ -34,9 +35,9 @@ extension ParticleFill on ParticleEmitter {
           _samples = Float32List(math.max(at + 12, _samples.length * 2))
             ..setAll(0, _samples);
         }
-        final row = st.animation[i];
+        final row = _anim[i];
         curveRows[row < 0 ? 0 : (row > lastRow ? lastRow : row)].sample(
-          st.age[i] / st.life[i],
+          _age[i] / _life[i],
           _samples,
           at,
         );
@@ -59,8 +60,8 @@ extension ParticleFill on ParticleEmitter {
       depths[kept] = d;
       keys[kept] = switch (p.sort) {
         ParticleSort.byDistance => d,
-        ParticleSort.youngestFirst => -st.age[i],
-        ParticleSort.oldestFirst => st.age[i],
+        ParticleSort.youngestFirst => -_age[i],
+        ParticleSort.oldestFirst => _age[i],
         ParticleSort.none => 0,
       };
       kept++;
@@ -104,7 +105,7 @@ extension ParticleFill on ParticleEmitter {
           : ParticleEmitter._unit(
               (p.fadeFarStart - d) / (p.fadeFarEnd - p.fadeFarStart),
             );
-      final cl = st.color;
+      final cl = _col;
       final r = ParticleEmitter._byte(cl[q * 4] * p.tint.x) * sv[so + 8];
       final g = ParticleEmitter._byte(cl[q * 4 + 1] * p.tint.y) * sv[so + 9];
       final b = ParticleEmitter._byte(cl[q * 4 + 2] * p.tint.z) * sv[so + 10];
@@ -114,22 +115,22 @@ extension ParticleFill on ParticleEmitter {
           ) *
           sv[so + 11];
       // Frame: x = fmod(rate·age, count) below count − 0.01.
-      final age = st.age[q], frameCount = st.frameCount[q];
+      final age = _age[q], frameCount = _frameCount[q];
       final fc = frameCount.toDouble();
-      var x = frameCount <= 0 ? 0.0 : (st.frameRate[q] * age) % fc;
+      var x = frameCount <= 0 ? 0.0 : (_rate[q] * age) % fc;
       if (x > fc - 0.01) x = fc - 0.01;
-      final f = st.frameStart[q] + x.floor();
+      final f = _frameStart[q] + x.floor();
       final col = f % nx, row = (f ~/ nx) % math.max(ny, 1);
       final colD = col.toDouble(), rowD = row.toDouble();
       // Axes: angle = geometry rotation (+ the particle's for sprites).
-      final angle = p.geometryRotation + (streak ? 0 : st.rotation[q]);
+      final angle = p.geometryRotation + (streak ? 0 : _rot[q]);
       if (!(angle == _angle && angle.isNegative == _angle.isNegative)) {
         _angle = angle;
         _cos = libm.cos(angle);
         _sin = libm.sin(angle);
       }
       final c = _cos, s = _sin;
-      final sx = st.size[q * 2], sy = st.size[q * 2 + 1];
+      final sx = _size[q * 2], sy = _size[q * 2 + 1];
       final double v11, v12, v13, v14;
       if (streak) {
         v11 = c * sx;
@@ -147,9 +148,9 @@ extension ParticleFill on ParticleEmitter {
       if (streak) {
         final vel = _vel
           ..setValues(
-            st.velocity[q * 3],
-            st.velocity[q * 3 + 1],
-            st.velocity[q * 3 + 2],
+            _velocities[q * 3],
+            _velocities[q * 3 + 1],
+            _velocities[q * 3 + 2],
           );
         if (p.localSpace) rotWorld.transform(vel);
         final dir = vel.length2 > 0
@@ -233,7 +234,7 @@ extension ParticleFill on ParticleEmitter {
         vx[o + 13] = a;
       }
       out._ages[k] = age;
-      out._lives[k] = st.life[q];
+      out._lives[k] = _life[q];
       out._frames[k] = f;
     }
     return out;
