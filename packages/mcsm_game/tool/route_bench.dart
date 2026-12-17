@@ -232,6 +232,13 @@ Future<void> main(List<String> args) async {
   final ecs = view != null && args.contains('--ecs-check')
       ? SimStoreCheck(SimStoreReader())
       : null;
+  // With --ext-hash=<file> and the mirror, the file gets a hash of each
+  // extension's part of each frame, the UI mod's screen deltas among them.
+  // Two builds' files compare.
+  final extHash = switch (_opt(args, 'ext-hash')) {
+    final String p => File(p).openWrite(),
+    _ => null,
+  };
   final frames = <(double, Map<String, double>)>[];
   final sink = switch (Platform.environment['BENCH_FRAMES']) {
     final String p => File(p).openWrite(),
@@ -325,9 +332,19 @@ Future<void> main(List<String> args) async {
       final parts = <(String, double)>[];
       final snap = extractor!.extract(timings: parts);
       final m1 = sw.elapsedMicroseconds;
-      // MCSM_EXTRACT_PARTS=1: the extraction's parts.
+      // The extraction's parts with MCSM_EXTRACT_PARTS=1.
       for (final (k, v) in parts) {
         cur[k] = v;
+      }
+      final x = snap.extensions;
+      if (extHash != null && x != null) {
+        for (final id in x.keys.toList()..sort()) {
+          var h = 0x811c9dc5;
+          for (final b in x[id]!) {
+            h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF;
+          }
+          extHash.writeln('${g.runtime.time.toStringAsFixed(4)} $id $h');
+        }
       }
       ecs?.store.apply(snap.store);
       view.apply(snap);
@@ -429,6 +446,7 @@ Future<void> main(List<String> args) async {
   }
   await sink?.close();
   await fp?.close();
+  await extHash?.close();
   if (_traceLook) _lookSummary();
   if (_traceProps != null) _propSummary();
   stdout.writeln(
@@ -439,6 +457,10 @@ Future<void> main(List<String> args) async {
     ' property agents ${g.runtime.propertyAgents.length}'
     '${view == null ? '' : ', mirror checks $mirrorChecks: no difference'}'
     '${ecs == null ? '' : '; ${ecs.census}'}'
+    '${switch (extractor?.simStore) {
+      final s? => '; ${s.census}',
+      _ => '',
+    }}'
     '; poses: ${g.runtime.engine.poses.census}'
     '${switch (extractor?.poseStore) {
       final s? => ', pose blocks ${s.blocks} (${s.freeBlocks} free)',
