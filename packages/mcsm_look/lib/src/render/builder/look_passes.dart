@@ -65,6 +65,7 @@ part 'look_agent_draws.dart';
 part 'look_agent_keep.dart';
 part 'look_agent_memo.dart';
 part 'look_agent_sets.dart';
+part 'look_agent_walk.dart';
 part 'look_caster_boxes.dart';
 part 'look_duplicates.dart';
 part 'look_glb.dart';
@@ -379,13 +380,11 @@ class LookPasses extends PassSet {
   final _viewCameras = <String, _ViewCamera>{};
   int _viewStamp = -1;
 
-  /// The agent draws' scratch, refilled for each agent (look_agent_draws.dart).
-  final _agentLits = KeptList<ObjectLighting>();
+  /// The records of the view's walk of its agents (look_agent_walk.dart).
+  final _walks = _AgentWalks();
 
   /// The lighting each object's packed lighting was last packed from.
   final _packedFrom = Expando<ObjectLighting>();
-  final _agentLighting = KeptMap<LookObject, Float32List>.identity();
-  final _agentSolved = KeptMap<LookObject, ObjectLighting>.identity();
   final _cullSphere = Sphere.centerRadius(Vector3.zero(), 0);
   final _toMid = Vector3.zero();
   var _litScratch = Float32List(256);
@@ -614,11 +613,19 @@ class LookPasses extends PassSet {
     _duplicatesSeen.clear();
     _duplicateInfos.fillRange(0, _duplicateInfos.length, null);
     _beginCasterBoxes();
+    // The view's agents placed, then lit, then drawn, each pass in the view's
+    // order of the agents.
+    final walks = _walks..begin();
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
+      _placeAgent(walks.next(), a, excluded.contains(a.name), frame);
+    }
+    for (var i = 0; i < walks.length; i++) {
+      _solveLights(walks[i], frame);
+    }
+    for (var i = 0; i < walks.length; i++) {
       _agentDraws(
-        a,
-        excluded.contains(a.name),
+        walks[i],
         frame,
         exposure,
         plane,

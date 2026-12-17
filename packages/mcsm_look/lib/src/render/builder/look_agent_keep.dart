@@ -13,12 +13,13 @@ extension _TtAgentKeep on LookPasses {
     return true;
   }
 
-  /// Adds [d], the kept draws of [a], to the frame. Draws made in view give
+  /// Adds [d], the kept draws of [a] with its walk [w], to the frame. Draws made in view give
   /// an agent out of the view the sets that an out-of-view make reaches, the
   /// opaque sets that cast. [sameLit] is true when the lighting packed in
   /// [lit] is the one that the sets' blocks hold. Each frame the palette
   /// sets are placed again and the hulls' draws made again ([_hullDraws]).
   void _keptDraws(
+    _AgentWalk w,
     SceneAgent a,
     AgentLook look,
     LookFrame frame,
@@ -45,7 +46,7 @@ extension _TtAgentKeep on LookPasses {
     required List<_ShadowAgent> shadowAgents,
     required List<_GlowSet> glowSets,
   }) {
-    final lighting = _agentLighting;
+    final lighting = w.lighting;
     // The lighting moved alone. Each set's block takes its constants and
     // the new lighting again in place, out of the view the blocks of the sets
     // that it draws. The next frame in view writes them all.
@@ -59,7 +60,7 @@ extension _TtAgentKeep on LookPasses {
         memo
           ..lit = _litInto(memo.lit, lit, litCount)
           ..litFrom.clear()
-          ..litFrom.addAll(_agentLits);
+          ..litFrom.addAll(w.lits);
       } else {
         memo
           ..lit = _noLit
