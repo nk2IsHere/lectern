@@ -18,16 +18,13 @@ part 'sim_store_writes.dart';
 /// agent. Each live agent name has one entity. Entity 0 is the session.
 ///
 /// The slot of a frame is begun when the slot before it is published. While
-/// the frame ticks, an agent's moves write its `Anchor` in place and the
-/// world's poses note their entities. [write] then writes the noted poses
-/// and the rest of the frame and publishes the slot. The frame sends
-/// [lastFrame] and [takeTables] with its snapshot. A frame that finds every
-/// slot held keeps what it noted, its moves included, for the next frame
-/// that finds one.
-///
-/// The chore engine's pose mix writes each placed pose into the open slot's
-/// `Pose` itself. [write] marks the rows whose bits it changed. A pose gets
-/// its place at its first write here.
+/// the frame ticks, an agent's moves write its `Anchor` in place. The pose
+/// mix writes each placed pose into the slot's `Pose`. The other poses note
+/// their entities. [write] then writes the noted poses, marks the mixed rows
+/// that changed, writes the rest of the frame and publishes the slot. A pose
+/// gets its place at its first write. The frame sends [lastFrame] and
+/// [takeTables] with its snapshot. A frame that finds every slot held keeps
+/// what it noted, its moves included, for the next frame that finds one.
 final class SimStore implements AnchorSink, PoseTarget {
   SimStore(this.game, {this.checked = false}) {
     game.runtime.world
