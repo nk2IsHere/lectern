@@ -20,6 +20,16 @@ const buildSchema = Schema('build', [
     FieldDef('spheres', FieldType.f64, count: 512),
     FieldDef('groups', FieldType.u32, count: 256),
   ], single: true),
+  ComponentDef('BoxPose', [
+    FieldDef('world', FieldType.f32, count: 16),
+    FieldDef('joints', FieldType.f64),
+    FieldDef('skin', FieldType.i32),
+  ]),
+  ComponentDef('CasterBox', [
+    FieldDef('box', FieldType.f32, count: 6),
+    FieldDef('corners', FieldType.f32, count: 24),
+    FieldDef('kinds', FieldType.u8),
+  ]),
 ]);
 
 /// The tables of every component of a build store.
@@ -28,11 +38,15 @@ final class BuildTables {
   BuildTables(FrameStore store)
     : caster = CasterTable(store),
       reach = ReachTable(store),
-      lights = LightsTable(store);
+      lights = LightsTable(store),
+      boxPose = BoxPoseTable(store),
+      casterBox = CasterBoxTable(store);
 
   final CasterTable caster;
   final ReachTable reach;
   final LightsTable lights;
+  final BoxPoseTable boxPose;
+  final CasterBoxTable casterBox;
 }
 
 /// The columns of Caster in the bound slot of a store.
@@ -44,7 +58,7 @@ final class CasterTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 13;
+  static const _e = 21;
   static final _slots = RefSlots();
   static var _open = const <CasterTable>[];
   static const sphereStride = 4;
@@ -250,7 +264,7 @@ final class ReachTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 13;
+  static const _e = 21;
   static final _slots = RefSlots();
   static var _open = const <ReachTable>[];
   static const lightsStride = 4;
@@ -524,4 +538,474 @@ final class LightsTable extends SingleTable {
       rawU32[i] = v;
     }
   }
+}
+
+/// The columns of BoxPose in the bound slot of a store.
+final class BoxPoseTable extends Table {
+  // alloc-cold: a table is made once per store
+  BoxPoseTable(FrameStore store) : super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 3;
+  static const _e = 21;
+  static final _slots = RefSlots();
+  static var _open = const <BoxPoseTable>[];
+  static const worldStride = 16;
+  int _ref = 0;
+  int _world$b = 0;
+  int _joints$b = 0;
+  int _skin$b = 0;
+
+  @override
+  void bindView(int e, int k) {
+    _world$b = (k << 12) + archetypeInfo[e + 14];
+    _joints$b = (k << 11) + archetypeInfo[e + 15];
+    _skin$b = (k << 12) + archetypeInfo[e + 16];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  BoxPoseRef ref(int id) => BoxPoseRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  double world(int id, int k) {
+    assert(k >= 0 && k < worldStride);
+    final l = locations[id];
+    return rawF32[(l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 14] +
+        (l & 0xFFF) * 16 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setWorld(int id, int k, double v) {
+    assert(k >= 0 && k < worldStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 14];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 16 + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedIn(e, l, id);
+      rawU32[i] = b;
+    }
+  }
+
+  void readWorld(int id, Float32List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        (l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 14] +
+        (l & 0xFFF) * 16 +
+        0;
+    out.setRange(at, at + worldStride, rawF32, i);
+  }
+
+  void writeWorld(int id, Float32List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 14];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 16 + 0;
+    for (var k = 0; k < worldStride; k++) {
+      scratchF[0] = src[at + k];
+      final b = scratchU[0];
+      if (rawU32[i + k] != b) {
+        changedIn(e, l, id);
+        rawU32[i + k] = b;
+      }
+    }
+  }
+
+  int get worldBase => _world$b;
+
+  @pragma('vm:prefer-inline')
+  double worldAt(int row, int k) {
+    assert(k >= 0 && k < worldStride);
+    return rawF32[_world$b + row * worldStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setWorldAt(int row, int k, double v) {
+    assert(k >= 0 && k < worldStride);
+    final i = _world$b + row * worldStride + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedRow(row);
+      rawU32[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double joints(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 15] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setJoints(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 15];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get jointsBase => _joints$b;
+
+  @pragma('vm:prefer-inline')
+  double jointsAt(int row) => rawF64[_joints$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setJointsAt(int row, double v) {
+    final i = _joints$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int skin(int id) {
+    final l = locations[id];
+    return rawI32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 16]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setSkin(int id, int v) {
+    assert(v >= -0x80000000 && v <= 0x7FFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 16];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawI32[i] != v) {
+      changedIn(e, l, id);
+      rawI32[i] = v;
+    }
+  }
+
+  int get skinBase => _skin$b;
+
+  @pragma('vm:prefer-inline')
+  int skinAt(int row) => rawI32[_skin$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setSkinAt(int row, int v) {
+    assert(v >= -0x80000000 && v <= 0x7FFFFFFF);
+    final i = _skin$b + row;
+    if (rawI32[i] != v) {
+      changedRow(row);
+      rawI32[i] = v;
+    }
+  }
+}
+
+/// One entity's BoxPose, read and written by field.
+extension type const BoxPoseRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  BoxPoseTable get _table => BoxPoseTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  double world(int k) => _table.world(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setWorld(int k, double v) => _table.setWorld(id, k, v);
+
+  void readWorld(Float32List out, [int at = 0]) =>
+      _table.readWorld(id, out, at);
+
+  void writeWorld(Float32List src, [int at = 0]) =>
+      _table.writeWorld(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  double get joints => _table.joints(id);
+
+  @pragma('vm:prefer-inline')
+  set joints(double v) => _table.setJoints(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get skin => _table.skin(id);
+
+  @pragma('vm:prefer-inline')
+  set skin(int v) => _table.setSkin(id, v);
+}
+
+/// The columns of CasterBox in the bound slot of a store.
+final class CasterBoxTable extends Table {
+  // alloc-cold: a table is made once per store
+  CasterBoxTable(FrameStore store) : super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 4;
+  static const _e = 21;
+  static final _slots = RefSlots();
+  static var _open = const <CasterBoxTable>[];
+  static const boxStride = 6;
+  static const cornersStride = 24;
+  int _ref = 0;
+  int _box$b = 0;
+  int _corners$b = 0;
+  int _kinds$b = 0;
+
+  @override
+  void bindView(int e, int k) {
+    _box$b = (k << 12) + archetypeInfo[e + 18];
+    _corners$b = (k << 12) + archetypeInfo[e + 19];
+    _kinds$b = (k << 14) + archetypeInfo[e + 20];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  CasterBoxRef ref(int id) => CasterBoxRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  double box(int id, int k) {
+    assert(k >= 0 && k < boxStride);
+    final l = locations[id];
+    return rawF32[(l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 18] +
+        (l & 0xFFF) * 6 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setBox(int id, int k, double v) {
+    assert(k >= 0 && k < boxStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 18];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 6 + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedIn(e, l, id);
+      rawU32[i] = b;
+    }
+  }
+
+  void readBox(int id, Float32List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        (l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 18] +
+        (l & 0xFFF) * 6 +
+        0;
+    out.setRange(at, at + boxStride, rawF32, i);
+  }
+
+  void writeBox(int id, Float32List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 18];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 6 + 0;
+    for (var k = 0; k < boxStride; k++) {
+      scratchF[0] = src[at + k];
+      final b = scratchU[0];
+      if (rawU32[i + k] != b) {
+        changedIn(e, l, id);
+        rawU32[i + k] = b;
+      }
+    }
+  }
+
+  int get boxBase => _box$b;
+
+  @pragma('vm:prefer-inline')
+  double boxAt(int row, int k) {
+    assert(k >= 0 && k < boxStride);
+    return rawF32[_box$b + row * boxStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setBoxAt(int row, int k, double v) {
+    assert(k >= 0 && k < boxStride);
+    final i = _box$b + row * boxStride + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedRow(row);
+      rawU32[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double corners(int id, int k) {
+    assert(k >= 0 && k < cornersStride);
+    final l = locations[id];
+    return rawF32[(l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 19] +
+        (l & 0xFFF) * 24 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setCorners(int id, int k, double v) {
+    assert(k >= 0 && k < cornersStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 19];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 24 + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedIn(e, l, id);
+      rawU32[i] = b;
+    }
+  }
+
+  void readCorners(int id, Float32List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        (l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 19] +
+        (l & 0xFFF) * 24 +
+        0;
+    out.setRange(at, at + cornersStride, rawF32, i);
+  }
+
+  void writeCorners(int id, Float32List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 19];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 24 + 0;
+    for (var k = 0; k < cornersStride; k++) {
+      scratchF[0] = src[at + k];
+      final b = scratchU[0];
+      if (rawU32[i + k] != b) {
+        changedIn(e, l, id);
+        rawU32[i + k] = b;
+      }
+    }
+  }
+
+  int get cornersBase => _corners$b;
+
+  @pragma('vm:prefer-inline')
+  double cornersAt(int row, int k) {
+    assert(k >= 0 && k < cornersStride);
+    return rawF32[_corners$b + row * cornersStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setCornersAt(int row, int k, double v) {
+    assert(k >= 0 && k < cornersStride);
+    final i = _corners$b + row * cornersStride + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedRow(row);
+      rawU32[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int kinds(int id) {
+    final l = locations[id];
+    return rawU8[((l & 0xFFFFF000) << 2) +
+        archetypeInfo[(l >>> 32) * _e + 20] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setKinds(int id, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 20];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 2) + c + (l & 0xFFF);
+    if (rawU8[i] != v) {
+      changedIn(e, l, id);
+      rawU8[i] = v;
+    }
+  }
+
+  int get kindsBase => _kinds$b;
+
+  @pragma('vm:prefer-inline')
+  int kindsAt(int row) => rawU8[_kinds$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setKindsAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final i = _kinds$b + row;
+    if (rawU8[i] != v) {
+      changedRow(row);
+      rawU8[i] = v;
+    }
+  }
+}
+
+/// One entity's CasterBox, read and written by field.
+extension type const CasterBoxRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  CasterBoxTable get _table => CasterBoxTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  double box(int k) => _table.box(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setBox(int k, double v) => _table.setBox(id, k, v);
+
+  void readBox(Float32List out, [int at = 0]) => _table.readBox(id, out, at);
+
+  void writeBox(Float32List src, [int at = 0]) => _table.writeBox(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  double corners(int k) => _table.corners(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setCorners(int k, double v) => _table.setCorners(id, k, v);
+
+  void readCorners(Float32List out, [int at = 0]) =>
+      _table.readCorners(id, out, at);
+
+  void writeCorners(Float32List src, [int at = 0]) =>
+      _table.writeCorners(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  int get kinds => _table.kinds(id);
+
+  @pragma('vm:prefer-inline')
+  set kinds(int v) => _table.setKinds(id, v);
 }

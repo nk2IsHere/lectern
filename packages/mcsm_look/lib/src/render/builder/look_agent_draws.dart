@@ -227,7 +227,7 @@ extension _TtAgentDraws on LookPasses {
       // exe culls by the unposed box (formats/telltale/visual/shadows.md "The
       // view test is the unposed mesh box"). The port draws it.
       if (!inView && binds != null) {
-        final box = _posedBox(a, _casterMeshes(kept), binds);
+        final box = _posedBoxOf(a, _casterMeshes(kept), binds);
         inView =
             box != null &&
             posedBoxInView(
@@ -343,12 +343,11 @@ extension _TtAgentDraws on LookPasses {
     final out0 = out.length, tr0 = translucent.length, gl0 = glowSets.length;
     final paramsOf = <_SetParams>[];
     final rtts = <_RenderTexture>[];
-    final caster = _ShadowAgent(
-      look,
-      _agentCorners(a, frame, scale, kept, binds),
-      {for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture)},
-    );
+    final caster = _ShadowAgent(look, null, {
+      for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture),
+    });
     caster.inView = inView;
+    _wantCorners(a, scale, _casterMeshes(kept), binds, caster);
     // Each translucent draw's set, -1 for a set's depth before it.
     final translucentSubs = <int>[];
     // The alpha sort key of set [sub]: Render Layer, then the agent's view

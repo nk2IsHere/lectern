@@ -38,6 +38,7 @@ import '../../shadows/shadows.dart';
 import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
 import '../constant_block.dart' show RenderPrefs;
+import '../ecs/agent_boxes.dart';
 import '../frame_source.dart';
 import '../msvc_sort.dart';
 import '../overlay_source.dart';
@@ -47,6 +48,7 @@ import '../texture_file.dart';
 import '../texture_texels.dart';
 import 'agent_memo.dart';
 import 'agent_reads.dart';
+import 'caster_box_math.dart';
 import 'effect_programs.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
@@ -63,6 +65,7 @@ part 'look_agent_draws.dart';
 part 'look_agent_keep.dart';
 part 'look_agent_memo.dart';
 part 'look_agent_sets.dart';
+part 'look_caster_boxes.dart';
 part 'look_duplicates.dart';
 part 'look_glb.dart';
 part 'look_glow_keep.dart';
@@ -105,6 +108,9 @@ class LookPasses extends PassSet {
 
   /// The skinned draws skinned once a frame (skin_once.dart).
   final _skins = _SkinOnce();
+
+  /// The caster boxes of the views' agents (look_caster_boxes.dart).
+  final _boxes = _CasterBoxes();
 
   /// The view's kept slots: the frame's passes published by comparison with
   /// the last frame's (the one builder's spec, fold 3).
@@ -618,6 +624,7 @@ class LookPasses extends PassSet {
     );
     _duplicatesSeen.clear();
     _duplicateInfos.fillRange(0, _duplicateInfos.length, null);
+    _beginCasterBoxes();
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
       _agentDraws(
@@ -635,6 +642,7 @@ class LookPasses extends PassSet {
         glowSets,
       );
     }
+    _casterBoxes();
     // The 3D scene's texts among the blended draws (by their render layer).
     translucent.addAll(_textDraws(source, camera, frameInfo, exposure));
     final particles = _particleDraws(source, camera, frameInfo, exposure);

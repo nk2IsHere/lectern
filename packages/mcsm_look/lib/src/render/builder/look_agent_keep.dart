@@ -70,14 +70,7 @@ extension _TtAgentKeep on LookPasses {
     // before its sets' joints. A light's maps take only an agent that a
     // light casts.
     if ((posed || moved) && _castsAny(look, kept)) {
-      d.caster.corners = _agentCorners(
-        a,
-        frame,
-        scale,
-        kept,
-        kept.binds,
-        d.caster.corners,
-      );
+      _wantCorners(a, scale, _casterMeshes(kept), kept.binds, d.caster);
     }
     // The kept draws bind their blocks by role: this frame's bytes, in the
     // order of the sets as a new draw binds them.
@@ -270,18 +263,6 @@ extension _TtAgentKeep on LookPasses {
       glowSets.add(_GlowSet(d, true, prim.doubleSided, 0, null));
     }
   }
-
-  /// [a]'s caster box corners this frame from its entry's meshes
-  /// ([_casterCorners]), whose bounds its [sets] keep while the entry's
-  /// mesh list is the same object.
-  List<Vector3>? _agentCorners(
-    SceneAgent a,
-    LookFrame frame,
-    Vector3 scale,
-    _AgentSets sets,
-    Map<String, Matrix4>? binds, [
-    List<Vector3>? into,
-  ]) => _casterCorners(a, scale, _casterMeshes(sets), binds, into);
 
   /// Whether a sphere of [sets], scaled by the agent's render [scale] about
   /// its origin and placed by its world, meets the view. A skinned set's

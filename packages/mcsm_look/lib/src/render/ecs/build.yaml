@@ -1,5 +1,7 @@
-# The build's own store. Each env-shadow caster of the drawn view, a draw of
-# its default batches, has one entity.
+# The build's own stores. Each env-shadow caster of the drawn view, a draw of
+# its default batches, has one entity in the store of the local lights. Each
+# S1 agent of a view whose caster box the shadows read has one in the store
+# of S1's agents.
 # dart run prismarine_ecs:gen lib/src/render/ecs/build.yaml lib/src/render/ecs/build.g.dart
 name: build
 components:
@@ -25,3 +27,18 @@ components:
     dirty: u32[4]
     spheres: f64[512]
     groups: u32[256]
+  # An S1 agent in a view, the inputs of its caster box: its world times its
+  # render scale, the version of its joint table (−1 without a pose) and the
+  # number of its caster skin.
+  BoxPose:
+    world: f32[16]
+    joints: f64
+    skin: i32
+  # An S1 agent's caster box in a view: the box in its root space (min x, y,
+  # z, max x, y, z), its posed palette spheres' box or its meshes' boxes, and
+  # the box's eight corners through its world, x, y and z a corner. Bit 0 of
+  # kinds is set for a posed box and bit 1 for corners.
+  CasterBox:
+    box: f32[6]
+    corners: f32[24]
+    kinds: u8
