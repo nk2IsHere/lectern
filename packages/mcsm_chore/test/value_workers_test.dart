@@ -63,7 +63,7 @@ void main() {
     await pooled[1].poses.startWorkers(4);
     for (final e in pooled) {
       e.poses
-        ..parallelValues = 0
+        ..parallelValueRows = 0
         // The clocks on one isolate, which leaves the value mix's runs on
         // the pool.
         ..parallelClocks = 1 << 30;

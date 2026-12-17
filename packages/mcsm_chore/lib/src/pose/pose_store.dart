@@ -16,6 +16,7 @@ import 'pose_view.dart';
 import 'pose_writer.dart';
 import 'poses.g.dart';
 import 'value_ops.dart';
+import 'value_sweep.dart';
 import 'value_system.dart';
 
 /// The pools of the schema, in its order.
@@ -182,7 +183,7 @@ final class ChorePoses {
   /// Copies the value records [o] of entity [id] into its `ValueMix`, gives
   /// it [run] and room for its outputs.
   void commitValues(int id, ValueOps o, int run) {
-    _valueOps += o.count;
+    _valueRows++;
     _fit(_valueOpsPool, id, o.count);
     _fit(_valueValsPool, id, o.joints);
     _fit(_valueOutPool, id, o.outputs);
@@ -219,19 +220,29 @@ final class ChorePoses {
     );
   }
 
-  int _valueOps = 0;
+  int _valueRows = 0;
 
-  /// The least value records of a run that mixes on the workers.
-  int parallelValues = 512;
+  /// The least agents of a run that mixes its values on the workers. A run
+  /// of fewer takes less time on this isolate than the workers' wake.
+  int parallelValueRows = 64;
+
+  /// With a sweep, each run with a pool ready mixes on this isolate and on
+  /// the workers, and the sweep notes both times.
+  ValueSweep? valueSweep;
 
   /// Mixes the values of the agents whose run is [run], on the workers when a
-  /// pool is ready and the run has [parallelValues] records or more.
+  /// pool is ready and the run has [parallelValueRows] agents or more.
   void runValues(int run) {
     if (assets.generation != _gen) _newAssets();
     tables.valueRun.run = run;
-    final pooled = _valuesPooled, ops = _valueOps;
-    _valueOps = 0;
-    if (pooled != null && ops >= parallelValues) {
+    final pooled = _valuesPooled, rows = _valueRows;
+    _valueRows = 0;
+    final sweep = valueSweep;
+    if (sweep != null && pooled != null) {
+      sweep.time(rows, _valuesSerial.run, pooled.run);
+      return;
+    }
+    if (pooled != null && rows >= parallelValueRows) {
       pooled.run();
       pooledRuns++;
     } else {

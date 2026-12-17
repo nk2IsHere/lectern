@@ -182,6 +182,13 @@ Future<void> main(List<String> args) async {
     preload: args.contains('--preload'),
     poseWorkers: GameSession.poseWorkersOfEnvironment(),
   );
+  // `MCSM_VALUE_SWEEP=1`: each run of the value mix with a pool ready mixes on
+  // the sim's isolate and on the workers, and the end prints both times by
+  // the run's agents.
+  final sweep = Platform.environment['MCSM_VALUE_SWEEP'] == '1'
+      ? ValueSweep()
+      : null;
+  g.runtime.engine.poses.valueSweep = sweep;
   // --snapshot=<file>: the replay starts from that snapshot of the route
   // (its fingerprint from there is the straight replay's from that frame on).
   final snap = switch (_opt(args, 'snapshot')) {
@@ -448,6 +455,7 @@ Future<void> main(List<String> args) async {
   await fp?.close();
   await extHash?.close();
   if (_traceLook) _lookSummary();
+  sweep?.summary().forEach(stdout.writeln);
   if (_traceProps != null) _propSummary();
   stdout.writeln(
     '== route $routePath'
