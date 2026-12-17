@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// The caster box of an S1 agent (formats/telltale/visual/shadows.md "View
-/// culling"): the posed box of its palette spheres in its root space and the
+/// culling"), the posed box of its palette spheres in its root space and the
 /// box's eight corners through its world. These are vector_math's float32
 /// operations of `Matrix4.multiply`, `transform3`, `Vector3.sub`, `add`,
 /// `min` and `max` in the same order.
@@ -12,11 +12,12 @@ abstract final class CasterBoxMath {
 
   /// Writes the posed box into [box] as min x, y, z then max x, y, z. Sphere
   /// e of [spheres] (centre x, y, z and radius, 4 floats each) goes through
-  /// the skin of bone `bones[e]`, none for −1: the bone's posed joint × its
-  /// bind, the 16 floats at 16 × bone of [binds]. Bone k's posed joint is the
-  /// joint of index `idx[k]` at [at] + 16 × index in [table], its last row
-  /// taken as (0, 0, 0, 1), and the identity without a table or for index
-  /// −1. Returns false and leaves [box] as it was when no sphere has a bone.
+  /// the skin of bone `bones[e]`, none for −1. A bone's skin is its posed
+  /// joint × its bind, the 16 floats at 16 × bone of [binds]. Bone k's posed
+  /// joint is the joint of index `idx[k]` at [at] + 16 × index in [table],
+  /// its last row taken as (0, 0, 0, 1), and the identity without a table or
+  /// for index −1. Returns false and leaves [box] as it was when no sphere has
+  /// a bone.
   static bool posedBox(
     Float32List box,
     Float32List spheres,
@@ -154,9 +155,9 @@ abstract final class CasterBoxMath {
     }
   }
 
-  /// Whether [w], a world as [scaledWorld] writes it, places a box: its
-  /// determinant's magnitude, as `Matrix4.determinant` computes it, is not
-  /// under 1e-12.
+  /// Returns true when [w], a world as [scaledWorld] writes it, places a box.
+  /// It does unless its determinant's magnitude, as `Matrix4.determinant`
+  /// computes it, is under 1e-12.
   static bool places(Float32List w) {
     final d01x01 = w[0] * w[5] - w[1] * w[4];
     final d01x02 = w[0] * w[6] - w[2] * w[4];
@@ -177,9 +178,10 @@ abstract final class CasterBoxMath {
   }
 
   /// Writes the eight corners of [box] (min x, y, z, max x, y, z) through
-  /// [w] into [out] from [o], x, y and z a corner, in the exe's order
-  /// (`exeCornersInto`): c0 (mnx, mny, mnz), c1 (mnx, mny, mxz), c2 (mnx,
-  /// mxy, mxz), c3 (mnx, mxy, mnz), then c4 to c7 the same with mxx.
+  /// [w] into [out] from [o], x, y and z a corner, in the exe's order as
+  /// `exeCornersInto` gives it. The corners c0 to c3 are (mnx, mny, mnz),
+  /// (mnx, mny, mxz), (mnx, mxy, mxz) and (mnx, mxy, mnz), and c4 to c7 the
+  /// same with mxx.
   static void corners(Float32List out, int o, Float32List box, Float32List w) {
     for (var i = 0; i < 8; i++) {
       final x = i < 4 ? box[0] : box[3];

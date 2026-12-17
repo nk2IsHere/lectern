@@ -8,9 +8,9 @@ final class _CasterSkinMemo {
   final CasterSkin skin;
 }
 
-/// The caster boxes of a builder's views: the store, the store that the
-/// entities by view and agent name are of, and the entities and casters of
-/// the view being built that asked for them.
+/// The caster boxes of a builder's views. They are the store, the store that
+/// the entities by view and agent name are of, and the entities and casters
+/// of the view being built that asked for them.
 final class _CasterBoxes {
   final store = AgentBoxes();
   int stores = -1;
@@ -19,7 +19,7 @@ final class _CasterBoxes {
   final casters = KeptList<_ShadowAgent>();
 }
 
-/// Each agent's caster skin by name and one palette list per joint set: the
+/// Each agent's caster skin by name and one palette list per joint set. The
 /// frame source keeps joint indices per palette list, by identity.
 final _casterSkins = <String, _CasterSkinMemo>{};
 final _casterPalettes = <String, List<String>>{};
@@ -32,8 +32,8 @@ final _posedMin = Vector3.zero(), _posedMax = Vector3.zero();
 final _posedBox = (_posedMin, _posedMax);
 final _casterWorld = Matrix4.zero();
 
-/// [a]'s caster skin for [meshes] and [binds] (null for an unskinned agent):
-/// last frame's while they are the same objects.
+/// [a]'s caster skin for [meshes] and [binds], null for an unskinned agent.
+/// It is last frame's while they are the same objects.
 CasterSkin _casterSkinOf(
   String agent,
   List<MeshBounds> meshes,
@@ -118,9 +118,9 @@ CasterSkin _newCasterSkin(
 }
 
 /// The caster boxes of S1's agents (formats/telltale/visual/shadows.md "View
-/// culling") as entities of the builder's [AgentBoxes]: a skinned agent's
-/// posed box, else the union of its meshes' stored boxes, through its world
-/// × render scale. A view's walk of its agents asks for the boxes of its
+/// culling") as entities of the builder's [AgentBoxes]. A box is a skinned
+/// agent's posed box, else the union of its meshes' stored boxes, through its
+/// world × render scale. A view's walk of its agents asks for the boxes of its
 /// casters ([_wantCorners]), and [_casterBoxes] makes them before the
 /// shadows read them.
 extension _TtCasterBoxes on LookPasses {
@@ -135,7 +135,7 @@ extension _TtCasterBoxes on LookPasses {
     b.casters.clear();
   }
 
-  /// Asks for [caster]'s corners this frame: [a]'s box from [meshes] and
+  /// Asks for [caster]'s corners this frame, [a]'s box from [meshes] and
   /// [binds] through its world × render [scale]. They are null for a world
   /// that places no box or an agent without one.
   void _wantCorners(

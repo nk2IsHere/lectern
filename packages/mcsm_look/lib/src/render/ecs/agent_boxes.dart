@@ -60,7 +60,7 @@ final class CasterSkin {
   }
 }
 
-/// [BoxPose.joints] of an agent whose box is its meshes' boxes, and of one
+/// [BoxPose.joints] of an agent whose box is its meshes' boxes and of one
 /// whose world places no box.
 const unposedBox = -2.0, unplacedBox = -3.0;
 
@@ -166,7 +166,8 @@ final class AgentBoxes {
   /// Runs [PoseBounds] over the entities whose pose changed.
   void run() => _schedule.run();
 
-  /// Whether entity [id]'s box has corners, which [readCorners] reads.
+  /// Returns true when entity [id]'s box has corners, which [readCorners]
+  /// reads.
   bool hasCorners(int id) => t.casterBox.kinds(id) & 2 != 0;
 
   /// Reads entity [id]'s 24 corner floats into [out].

@@ -27,17 +27,17 @@ components:
     dirty: u32[4]
     spheres: f64[512]
     groups: u32[256]
-  # An S1 agent in a view, the inputs of its caster box: its world times its
-  # render scale, the version of its joint table (−1 without a pose) and the
-  # number of its caster skin.
+  # An S1 agent in a view, the inputs of its caster box. They are its world
+  # times its render scale, the version of its joint table (−1 without a
+  # pose) and the number of its caster skin.
   BoxPose:
     world: f32[16]
     joints: f64
     skin: i32
-  # An S1 agent's caster box in a view: the box in its root space (min x, y,
-  # z, max x, y, z), its posed palette spheres' box or its meshes' boxes, and
-  # the box's eight corners through its world, x, y and z a corner. Bit 0 of
-  # kinds is set for a posed box and bit 1 for corners.
+  # An S1 agent's caster box in a view. The box in its root space (min x, y,
+  # z, max x, y, z) is its posed palette spheres' box or its meshes' boxes.
+  # The corners are the box's eight corners through its world, x, y and z a
+  # corner. Bit 0 of kinds is set for a posed box and bit 1 for corners.
   CasterBox:
     box: f32[6]
     corners: f32[24]
