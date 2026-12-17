@@ -1,4 +1,6 @@
 @Tags(['slicedata'])
+// A gate machine under load took over a minute for one deletion.
+@Timeout.factor(4)
 library;
 
 import 'dart:convert';
@@ -74,7 +76,8 @@ void main() {
     );
     final state = tester.state<GameMenuState>(find.byType(GameMenu));
     Future<void> until(bool Function() done, String what) async {
-      for (var i = 0; i < 240 && !done(); i++) {
+      // Three minutes, as a deletion on a loaded machine took over one.
+      for (var i = 0; i < 720 && !done(); i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 250)),
         );
