@@ -487,8 +487,7 @@ extension _FrameSkins on RuntimeFrameSource {
   _AgentSkin _skinAt(String agent) => _skinNow(_skinOf(agent));
 
   /// [agent]'s joint state, made at its first use.
-  _AgentSkin _skinOf(String agent) =>
-      _skins[agent] ??= _AgentSkin(this, agent);
+  _AgentSkin _skinOf(String agent) => _skins[agent] ??= _AgentSkin(this, agent);
 
   /// [s] as of the runtime's time ([_skinAt]). A frame source over a
   /// replica that reads the sim's store reads the rows of the agent's
