@@ -33,13 +33,15 @@ extension PropSetSnap on PropSet {
     w
       ..ref(from)
       ..boolean(named);
-    // As a map of the keys to the values, the bytes of `w.map`.
+    // Each key with its value by the form of its words.
     if (!named) {
       w.uint(_ownCount);
-      _forEachOwn((k, v) {
-        w.int_(k);
-        _writeValue(w, v);
-      });
+      for (var i = 0; i < _used; i++) {
+        final v = _valueAt(i);
+        if (v == null) continue;
+        w.int_(_crcAt(i));
+        _writeRecord(w, i, v);
+      }
     }
     w.list(parents, w.ref);
     w.ref(_writeTarget);
@@ -57,6 +59,82 @@ extension PropSetSnap on PropSet {
     w.int_(_deepAt);
     w.int_(_deepMemo);
     w.value(snapOrigin != null);
+  }
+
+  /// Writes record [i]'s value [v] as its form and then a value of the
+  /// object form as a reference, any other as its type name and the value
+  /// from the words.
+  void _writeRecord(SnapWriter w, int i, PropValue v) {
+    final r = _rows;
+    final form = r.info[_inf + i * _infoWords + 3];
+    w.uint(form);
+    if (form == _formObject) {
+      _writeValue(w, v);
+      return;
+    }
+    w.str(v.type);
+    final at = _wrd + i * _wordsPer;
+    final bits = r.wordBits, floats = r.wordFloats, strings = r.strings;
+    switch (form & 0xFF) {
+      case _formBool:
+        w.boolean(bits[at] != 0);
+      case _formInt:
+        w.int_(bits[at]);
+      case _formDouble:
+        w.f64(floats[at]);
+      case _formString:
+        w.str(strings[bits[at]]!);
+      case _formSym || _formHandle:
+        w.str(strings[bits[at]]!);
+        if (form & _formNamed != 0) w.str(strings[bits[at + 1]]!);
+      case _formList:
+        final n = form >> 8 & 0xF, ints = form >> 12 & 0xF;
+        for (var k = 0; k < n; k++) {
+          ints & 1 << k != 0 ? w.int_(bits[at + k]) : w.f64(floats[at + k]);
+        }
+    }
+  }
+
+  /// A value that [_writeRecord] wrote.
+  PropValue _readRecord(SnapReader r) {
+    final form = r.uint();
+    if (form == _formObject) return r.ref<PropValue>();
+    final type = r.str();
+    final Object? value;
+    switch (form & 0xFF) {
+      case _formBool:
+        value = r.boolean();
+      case _formInt:
+        value = r.int_();
+      case _formDouble:
+        value = r.f64();
+      case _formString:
+        value = r.str();
+      case _formSym:
+        value = _snapNamed(form, r'$sym', 'name', r);
+      case _formHandle:
+        value = _snapNamed(form, r'$handle', 'file', r);
+      case _formList:
+        final n = form >> 8 & 0xF, ints = form >> 12 & 0xF;
+        final out = _newList(form >> 16 & 0xF);
+        for (var k = 0; k < n; k++) {
+          out.add(ints & 1 << k != 0 ? r.int_() : r.f64());
+        }
+        value = out;
+      default:
+        throw SnapError('$name has a key of form $form');
+    }
+    return PropValue(type, value);
+  }
+
+  Map<String, dynamic> _snapNamed(
+    int form,
+    String key,
+    String second,
+    SnapReader r,
+  ) {
+    final id = r.str();
+    return {key: id, if (form & _formNamed != 0) second: r.str()};
   }
 
   /// Writes [v]. A container that holds the key of another object's weak
@@ -109,11 +187,10 @@ extension PropSetSnap on PropSet {
         _putKey(k, v);
       }
     } else {
-      // The bytes of `r.mapInto`.
       final n = r.uint();
       for (var i = 0; i < n; i++) {
         final k = r.int_();
-        _putKey(k, r.ref<PropValue>());
+        _putKey(k, _readRecord(r));
       }
     }
     // Container values know their owning keys again (an in-place change

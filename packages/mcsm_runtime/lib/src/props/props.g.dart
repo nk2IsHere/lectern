@@ -7,7 +7,8 @@ import 'package:prismarine_ecs/prismarine_ecs.dart';
 const propsSchema = Schema('props', [
   ComponentDef('PropRecords', [
     FieldDef('crc', FieldType.u32, count: 2, pool: true),
-    FieldDef('info', FieldType.u32, count: 3, pool: true),
+    FieldDef('info', FieldType.u32, count: 4, pool: true),
+    FieldDef('words', FieldType.f64, count: 4, pool: true),
   ]),
   ComponentDef('PropIndex', [FieldDef('entries', FieldType.i32, pool: true)]),
 ]);
@@ -27,43 +28,63 @@ final class PropsTables {
 final class PropRecordsTable extends Table {
   // alloc-cold: a table is made once per store
   factory PropRecordsTable(FrameStore store) {
-    final p0 = store.poolViews(0), p1 = store.poolViews(1);
-    return PropRecordsTable._(store, p0.u32(), p1.u32());
+    final p0 = store.poolViews(0),
+        p1 = store.poolViews(1),
+        p2 = store.poolViews(2);
+    return PropRecordsTable._(store, p0.u32(), p1.u32(), p2.f64(), p2.i64());
   }
 
   // alloc-cold: a table is made once per store
-  PropRecordsTable._(FrameStore store, this._crc$s, this._info$s)
-    : _crc = _crc$s.last,
+  PropRecordsTable._(
+    FrameStore store,
+    this._crc$s,
+    this._info$s,
+    this._words$s,
+    this._words$u$s,
+  ) : _crc = _crc$s.last,
       _info = _info$s.last,
+      _words = _words$s.last,
+      _words$u = _words$u$s.last,
       _crc$at = store.layout.poolData[0],
       _info$at = store.layout.poolData[1],
+      _words$at = store.layout.poolData[2],
       super(store, index, entryWords: _e) {
     _ref = _slots.open();
     _open = RefSlots.place(_open, _ref, this);
   }
 
   static const index = 0;
-  static const _e = 15;
+  static const _e = 17;
   static final _slots = RefSlots();
   static var _open = const <PropRecordsTable>[];
   static const crcStride = 2;
   static const _crc$pool = 0;
-  static const infoStride = 3;
+  static const infoStride = 4;
   static const _info$pool = 1;
+  static const wordsStride = 4;
+  static const _words$pool = 2;
   int _ref = 0;
   final List<Uint32List> _crc$s;
   Uint32List _crc;
   final List<Uint32List> _info$s;
   Uint32List _info;
+  final List<Float64List> _words$s;
+  Float64List _words;
+  final List<Int64List> _words$u$s;
+  Int64List _words$u;
   final int _crc$at;
   final int _info$at;
+  final int _words$at;
   int _crc$o = 0, _crc$n = 0;
   int _info$o = 0, _info$n = 0;
+  int _words$o = 0, _words$n = 0;
 
   @override
   void bindPools(int slot) {
     _crc = _crc$s[slot];
     _info = _info$s[slot];
+    _words = _words$s[slot];
+    _words$u = _words$u$s[slot];
   }
 
   @override
@@ -72,6 +93,8 @@ final class PropRecordsTable extends Table {
     _crc$n = (k << 12) + archetypeInfo[e + 9];
     _info$o = (k << 12) + archetypeInfo[e + 10];
     _info$n = (k << 12) + archetypeInfo[e + 11];
+    _words$o = (k << 12) + archetypeInfo[e + 12];
+    _words$n = (k << 12) + archetypeInfo[e + 13];
   }
 
   @override
@@ -263,6 +286,90 @@ final class PropRecordsTable extends Table {
       _info[at] = v;
     }
   }
+
+  Float64List get wordsData => _words;
+
+  @pragma('vm:prefer-inline')
+  int wordsLength(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 13];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int wordsOffset(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 12];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  double words(int id, int i, int k) {
+    assert(i >= 0 && i < wordsLength(id) && k >= 0 && k < wordsStride);
+    return _words[wordsOffset(id) + i * wordsStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setWords(int id, int i, int k, double v) {
+    assert(i >= 0 && k >= 0 && k < wordsStride && i < wordsLength(id));
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 12];
+    if (c == 0) absent(id);
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i * wordsStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (_words$u[at] != b) {
+      poolChanged(e, l, id, _words$at + at * 8);
+      _words$u[at] = b;
+    }
+  }
+
+  void resizeWords(int id, int length) =>
+      store.resizePool(_words$pool, id, length);
+
+  void writeWords(int id, Float64List src) {
+    final n = src.length ~/ wordsStride;
+    resizeWords(id, n);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 12];
+    if (c == 0) absent(id);
+    final o = rawU32[(l & 0xFFFFFFFF) + c];
+    for (var j = 0; j < n * wordsStride; j++) {
+      final at = o + j;
+      scratchD[0] = src[j];
+      final b = scratchL[0];
+      if (_words$u[at] != b) {
+        poolChanged(e, l, id, _words$at + at * 8);
+        _words$u[at] = b;
+      }
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int wordsLengthAt(int row) => rawU32[_words$n + row];
+
+  @pragma('vm:prefer-inline')
+  int wordsOffsetAt(int row) => rawU32[_words$o + row];
+
+  @pragma('vm:prefer-inline')
+  double wordsAt(int row, int i, int k) {
+    assert(i >= 0 && i < wordsLengthAt(row) && k >= 0 && k < wordsStride);
+    return _words[rawU32[_words$o + row] + i * wordsStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setWordsAt(int row, int i, int k, double v) {
+    assert(i >= 0 && k >= 0 && k < wordsStride && i < wordsLengthAt(row));
+    final at = rawU32[_words$o + row] + i * wordsStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (_words$u[at] != b) {
+      poolChangedRow(row, _words$at + at * 8);
+      _words$u[at] = b;
+    }
+  }
 }
 
 /// One entity's PropRecords, read and written by field.
@@ -299,31 +406,43 @@ extension type const PropRecordsRef._(int _bits) {
   void resizeInfo(int length) => _table.resizeInfo(id, length);
 
   void writeInfo(Uint32List src) => _table.writeInfo(id, src);
+
+  int get wordsLength => _table.wordsLength(id);
+
+  @pragma('vm:prefer-inline')
+  double words(int i, int k) => _table.words(id, i, k);
+
+  @pragma('vm:prefer-inline')
+  void setWords(int i, int k, double v) => _table.setWords(id, i, k, v);
+
+  void resizeWords(int length) => _table.resizeWords(id, length);
+
+  void writeWords(Float64List src) => _table.writeWords(id, src);
 }
 
 /// The columns of PropIndex in the bound slot of a store.
 final class PropIndexTable extends Table {
   // alloc-cold: a table is made once per store
   factory PropIndexTable(FrameStore store) {
-    final p0 = store.poolViews(2);
+    final p0 = store.poolViews(3);
     return PropIndexTable._(store, p0.i32());
   }
 
   // alloc-cold: a table is made once per store
   PropIndexTable._(FrameStore store, this._entries$s)
     : _entries = _entries$s.last,
-      _entries$at = store.layout.poolData[2],
+      _entries$at = store.layout.poolData[3],
       super(store, index, entryWords: _e) {
     _ref = _slots.open();
     _open = RefSlots.place(_open, _ref, this);
   }
 
   static const index = 1;
-  static const _e = 15;
+  static const _e = 17;
   static final _slots = RefSlots();
   static var _open = const <PropIndexTable>[];
   static const entriesStride = 1;
-  static const _entries$pool = 2;
+  static const _entries$pool = 3;
   int _ref = 0;
   final List<Int32List> _entries$s;
   Int32List _entries;
@@ -337,8 +456,8 @@ final class PropIndexTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _entries$o = (k << 12) + archetypeInfo[e + 13];
-    _entries$n = (k << 12) + archetypeInfo[e + 14];
+    _entries$o = (k << 12) + archetypeInfo[e + 15];
+    _entries$n = (k << 12) + archetypeInfo[e + 16];
   }
 
   @override
@@ -353,14 +472,14 @@ final class PropIndexTable extends Table {
   @pragma('vm:prefer-inline')
   int entriesLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 14];
+    final c = archetypeInfo[(l >>> 32) * _e + 16];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int entriesOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 13];
+    final c = archetypeInfo[(l >>> 32) * _e + 15];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -377,7 +496,7 @@ final class PropIndexTable extends Table {
     );
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 13];
+    final c = archetypeInfo[e + 15];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_entries[at] != v) {
@@ -394,7 +513,7 @@ final class PropIndexTable extends Table {
     resizeEntries(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 13];
+    final c = archetypeInfo[e + 15];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * entriesStride; j++) {

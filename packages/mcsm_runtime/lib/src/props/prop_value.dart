@@ -171,17 +171,18 @@ String inferPropType(Object? v) => switch (v) {
   _ => 'unknown',
 };
 
-/// One set's changes in a [PropDelta]: whole ([full]: every own key in
-/// order) or its changed [keys] ([values] null: removed); [parents],
-/// [writeTarget] (0: none) and [flags] when they changed (null: unchanged).
+/// One set's changes in a [PropDelta]. A [full] change holds every own key
+/// in order, any other its changed keys. They are [count] of the delta's
+/// key records from [first]. [parents], [writeTarget] (0 for none) and
+/// [flags] are null when they did not change.
 final class PropSetChange {
   const PropSetChange(
     this.id,
     this.storeKey,
     this.name, {
     required this.full,
-    required this.keys,
-    required this.values,
+    required this.first,
+    required this.count,
     this.parents,
     this.writeTarget,
     this.flags,
@@ -191,23 +192,51 @@ final class PropSetChange {
   final String? storeKey;
   final String name;
   final bool full;
-  final List<int> keys;
-  final List<PropValue?> values;
+  final int first, count;
   final List<int>? parents;
   final int? writeTarget;
   final int? flags;
 
-  /// From this index on, [keys] were inserted since the last delta: the
-  /// replica moves each to the end of its order (null: none).
+  /// The keys from this index on were inserted since the last delta. The
+  /// replica moves each to the end of its order. Null when there are none.
   final int? tail;
 }
 
 /// A tracked [PropertyStore]'s changes between two [PropertyStore.takeDelta]
-/// calls.
+/// calls. Each changed key is a record of [_keyWords] words with the
+/// crc64, the form ([_removedForm] for a removed key), the type id and the
+/// value's four words. A value of the object form is the next of [objects]. The
+/// type names from id [typesFrom] on and the Strings of [stringIds] are
+/// new to the replica.
 final class PropDelta {
-  const PropDelta(this.sets);
+  const PropDelta(
+    this.sets, {
+    this.keys = const [],
+    this.objects = const [],
+    this.typesFrom = 0,
+    this.types = const [],
+    this.stringIds = const [],
+    this.strings = const [],
+  });
   final List<PropSetChange> sets;
+  final List<int> keys;
+  final List<PropValue> objects;
+  final int typesFrom;
+  final List<String> types;
+  final List<int> stringIds;
+  final List<String> strings;
+
+  /// [c]'s keys in order.
+  List<int> keysOf(PropSetChange c) => [
+    for (var i = 0; i < c.count; i++) keys[(c.first + i) * _keyWords],
+  ];
 }
+
+/// The words of a key's record in a [PropDelta].
+const _keyWords = 3 + _wordsPer;
+
+/// The form of a removed key in a [PropDelta].
+const _removedForm = -1;
 
 /// One watched key's write counter ([PropertyStore.keyClockOf]).
 final class KeyClock {

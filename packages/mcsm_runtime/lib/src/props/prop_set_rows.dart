@@ -57,6 +57,7 @@ extension PropSetRows on PropSet {
     }
     _rec = r.recordOf(_e);
     _inf = r.infoOf(_e);
+    _wrd = r.wordsOf(_e);
     _idx = r.indexOf(_e);
   }
 
@@ -96,14 +97,21 @@ extension PropSetRows on PropSet {
     }
   }
 
-  /// Sets the own key [crc] to [v], last when the set lacks it.
+  /// Sets the own key [crc] to [v], last when the set lacks it. The
+  /// value goes into the record's words as well.
   void _putKey(int crc, PropValue v) {
     var i = _find(crc);
     final r = _rows;
     final type = r.typeId(v.type), version = store.clock + 1;
     if (i >= 0 && r.values[_rec + i] != null) {
+      // The new value's Strings are held before the old one's go.
+      final old = r.info[_inf + i * _infoWords + 3];
+      final w = _wrd + i * _wordsPer;
+      final w0 = r.wordBits[w], w1 = r.wordBits[w + 1];
+      final form = _encode(r, w, type, v);
+      r.releaseIds(old, w0, w1);
       r.values[_rec + i] = v;
-      r.write(_e, i, crc, type, version, _kindLive);
+      r.write(_e, i, crc, type, version, _kindLive, form);
       return;
     }
     if (_e < 0) {
@@ -119,7 +127,15 @@ extension PropSetRows on PropSet {
     }
     final e = _used++;
     r.resize(_e, _used);
-    r.write(_e, e, crc, type, version, _kindLive);
+    r.write(
+      _e,
+      e,
+      crc,
+      type,
+      version,
+      _kindLive,
+      _encode(r, _wrd + e * _wordsPer, type, v),
+    );
     r.values[_rec + e] = v;
     _live++;
     // A removed record of the same key gives its index slot to the new one.
@@ -147,6 +163,7 @@ extension PropSetRows on PropSet {
     final r = _rows;
     final n = _live < _used ~/ 2 ? _cap : _cap * 2;
     final crcs = Int64List(_live), infos = Uint32List(_live * _infoWords);
+    final words = Int64List(_live * _wordsPer);
     final vals = List<PropValue?>.filled(_live, null);
     var j = 0;
     for (var i = 0; i < _used; i++) {
@@ -157,6 +174,8 @@ extension PropSetRows on PropSet {
       for (var k = 0; k < _infoWords; k++) {
         infos[j * _infoWords + k] = r.info[at + k];
       }
+      final w = _wrd + i * _wordsPer;
+      words.setRange(j * _wordsPer, (j + 1) * _wordsPer, r.wordBits, w);
       vals[j++] = v;
     }
     r.values.fillRange(_rec, _rec + _used, null);
@@ -167,10 +186,19 @@ extension PropSetRows on PropSet {
     _used = j;
     for (var i = 0; i < j; i++) {
       final at = i * _infoWords;
-      r.write(_e, i, crcs[i], infos[at], infos[at + 1], infos[at + 2]);
+      r.write(
+        _e,
+        i,
+        crcs[i],
+        infos[at],
+        infos[at + 1],
+        infos[at + 2],
+        infos[at + 3],
+      );
       r.values[_rec + i] = vals[i];
       _place(crcs[i], i);
     }
+    r.wordBits.setRange(_wrd, _wrd + j * _wordsPer, words);
   }
 
   /// Removes the own key [crc]. Returns its value, null when the set lacked
@@ -181,6 +209,7 @@ extension PropSetRows on PropSet {
     final r = _rows, v = r.values[_rec + i];
     if (v == null) return null;
     r.values[_rec + i] = null;
+    r.releaseWords(_wrd + i * _wordsPer, r.info[_inf + i * _infoWords + 3]);
     r.remove(_e, i, store.clock + 1);
     _live--;
     return v;
@@ -191,9 +220,32 @@ extension PropSetRows on PropSet {
     if (_used == 0) return;
     final r = _rows;
     if (_gen != r.gen) _sync();
+    for (var i = 0; i < _used; i++) {
+      r.releaseWords(_wrd + i * _wordsPer, r.info[_inf + i * _infoWords + 3]);
+    }
     r.values.fillRange(_rec, _rec + _used, null);
     _used = _live = 0;
     r.reserve(_e, _cap, 0, _cap * 2);
     _sync();
   }
+
+  /// [v] of type id [type] into the words at [at]. Its form.
+  int _encode(_PropRows r, int at, int type, PropValue v) {
+    if (r.containers[type]) return _formObject;
+    final form = _encodeWords(r, at, v.value);
+    if (_checkWords && form != _formObject) {
+      final back = _decodeWords(form, r.wordBits, r.wordFloats, at, r.strings);
+      if (!_sameValue(back, v.value)) {
+        throw StateError(
+          'the words of ${v.type} ${v.value} give back $back (form $form)',
+        );
+      }
+    }
+    return form;
+  }
 }
+
+/// With `-DMCSM_PROP_WORDS_CHECK=true` every value written into the words
+/// is read back and compared with the value, which a run of the routes
+/// proves the forms with.
+const _checkWords = bool.fromEnvironment('MCSM_PROP_WORDS_CHECK');

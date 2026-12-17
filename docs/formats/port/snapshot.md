@@ -20,7 +20,7 @@ What a snapshot covers and who takes it when is in [runtime](../../areas/runtime
 | key | value |
 |---|---|
 | `format` | `mcsm.snapshot/1` |
-| `version` | `gameSnapshotVersion`, the body's format version (15) |
+| `version` | `gameSnapshotVersion`, the body's format version (16) |
 | `frames` | route frames played before the snapshot |
 | `time` | the game time (`runtime.time`) |
 | `frame` | the session's frame count |
@@ -56,6 +56,7 @@ In order:
 9. A boolean, then, when true, the host's tail object (the audio bridge) as its own section, read once the reader's host has made it.
 
 - Values the slice holds (a manifest agent's property values, a dialog's rule values) are written by their origin and found again in the reader's own slice data.
+- A property set's own keys (from version 16): their count (uint), then per key in order its crc64 (int), its value's form (uint) and the value. A value of the object form (a container, an embedded set, a map of a `$type` and the rest) is a reference. Any other form has its type name (str) and then by the form a bool, an int, a double, a String, a Symbol's or a handle's String with its decorative name or file when the form says so, or a list of two to four ints and doubles. The form's low byte is the kind; a list holds its length in bits 8 to 11, its ints in bits 12 to 15 and its element type in bits 16 to 19 (`dynamic`, `double`, `num`, `int`); bit 8 of a Symbol or a handle says its second key follows.
 - A Lua object of a state the session has closed may not appear in a snapshot; writing one fails.
 - Bump `gameSnapshotVersion` whenever any codec's bytes change: readers then skip older files instead of misreading them.
 

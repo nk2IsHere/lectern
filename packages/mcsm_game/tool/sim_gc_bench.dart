@@ -56,7 +56,7 @@ void _measure(FrameSnapshot s) {
   _add('locations', s.world.locations.length);
   _add('prop sets', s.props.sets.length);
   for (final c in s.props.sets) {
-    _add('prop keys', c.keys.length);
+    _add('prop keys', c.count);
   }
   _add('log lines', s.logTail?.length ?? 0);
   _add('scenes', s.scenes?.length ?? 0);

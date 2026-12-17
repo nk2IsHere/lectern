@@ -50,13 +50,13 @@
       "iterate": 7
     },
     "packages/mcsm_runtime": {
-      "new": 67,
-      "literal": 64,
+      "new": 65,
+      "literal": 61,
       "string": 21,
-      "closure": 25,
+      "closure": 24,
       "box": 14,
-      "iterate": 53,
-      "async": 7,
+      "iterate": 50,
+      "async": 4,
       "sdk": 3
     }
   }

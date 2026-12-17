@@ -64,7 +64,7 @@ const _oldUiFlag = 4;
 const _extensionsFlag = 8;
 
 /// The format version of a snapshot body.
-const gameSnapshotVersion = 15;
+const gameSnapshotVersion = 16;
 
 /// How many of the event log's last lines a snapshot keeps (a restored
 /// session's log starts with them, so a dump's log tail compares).

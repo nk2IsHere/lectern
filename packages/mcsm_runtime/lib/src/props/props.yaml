@@ -5,13 +5,15 @@ name: props
 components:
   # The set's own keys in insertion order with one record each. A record
   # holds the key's crc64 as its low and high words. Its info holds the type
-  # id, the version of the record's last write or removal and the kind. A
-  # removed key keeps its record with the removed kind until the set's next
-  # compaction. The value of record i is entry i of the store's value table
-  # at the range's offset.
+  # id, the version of the record's last write or removal, the kind and the
+  # value's form. Its words hold the value of a form other than an object.
+  # A removed key keeps its record with the removed kind until the set's
+  # next compaction. The value of record i is entry i of the store's value
+  # table at the range's offset.
   PropRecords:
     crc: pool u32[2]
-    info: pool u32[3]
+    info: pool u32[4]
+    words: pool f64[4]
   # Open addressing over the records. A slot holds the record's index + 1,
   # or 0 when it is empty.
   PropIndex:

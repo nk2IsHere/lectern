@@ -1,6 +1,8 @@
 // The property store's replication: a tracked store's
 // coalesced set/key deltas rebuild an identical store elsewhere (the sim
 // isolate's sets on the UI isolate's replica).
+import 'dart:typed_data';
+
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
 
@@ -166,7 +168,7 @@ void main() {
     }
     final d = sim.takeDelta();
     expect(d.sets, hasLength(1));
-    expect(d.sets.single.keys, [kA]);
+    expect(d.keysOf(d.sets.single), [kA]);
     replica.applyDelta(d);
     expect(replica.byStoreKey('runtime:n')!.get(kA)?.value, 49);
   });
@@ -214,23 +216,15 @@ void main() {
       final Map m => {for (final e in m.entries) e.key: copy(e.value)},
       _ => v,
     };
-    PropDelta copied(PropDelta d) => PropDelta([
-      for (final c in d.sets)
-        PropSetChange(
-          c.id,
-          c.storeKey,
-          c.name,
-          full: c.full,
-          keys: c.keys,
-          values: [
-            for (final v in c.values)
-              v == null ? null : PropValue(v.type, copy(v.value)),
-          ],
-          parents: c.parents,
-          writeTarget: c.writeTarget,
-          flags: c.flags,
-        ),
-    ]);
+    PropDelta copied(PropDelta d) => PropDelta(
+      d.sets,
+      keys: Int64List.fromList(d.keys),
+      objects: [for (final v in d.objects) PropValue(v.type, copy(v.value))],
+      typesFrom: d.typesFrom,
+      types: [...d.types],
+      stringIds: [...d.stringIds],
+      strings: [...d.strings],
+    );
 
     test('a copied replica sees an array grow', () {
       final sim = _store()..startTracking();
@@ -319,5 +313,76 @@ void main() {
     ui.applyDelta(d);
     expect(ui.byStoreKey('runtime:live')!.get(kC)?.value, 2.0);
     expect(ui.byStoreKey('runtime:live')!.get(kA)?.value, 1);
+  });
+
+  // The delta sends a value from its record's words. The replica gets the
+  // same value back with the same element types and key order, and a value
+  // that the words cannot hold goes whole.
+  test('every value form reaches the replica as the same value', () {
+    final sim = _store()..startTracking();
+    final ui = _store()..applyDelta(sim.takeDelta());
+    final values = <(String, Object?)>[
+      ('bool', true),
+      ('int32', 7),
+      ('int64', 1 << 62),
+      ('float', -0.0),
+      ('float', double.nan),
+      ('String', 'text'),
+      ('Symbol', <String, dynamic>{r'$sym': 'abc'}),
+      ('Symbol', <String, dynamic>{r'$sym': 'abc', 'name': 'x'}),
+      ('Symbol', <String, dynamic>{'name': 'x', r'$sym': 'abc'}),
+      ('Handle<>', <String, dynamic>{r'$handle': 'h', 'file': 'f.prop'}),
+      ('Vector3', <double>[1, 2, 3]),
+      ('Vector2', <dynamic>[1, 2.5]),
+      ('Color', <num>[1, 0.5, 0, 1]),
+      ('Vector2', <int>[3, 4]),
+      ('Vector3', Float32List.fromList([1, 2, 3])),
+      ('Polar', <dynamic>[1, 2, 3, 4, 5]),
+      ('Vector3', <Object>[1.0, 2.0, 3.0]),
+      ('DCArray<float>', <double>[1, 2]),
+      ('LocationInfo', <String, dynamic>{r'$type': 'LocationInfo'}),
+    ];
+    final set = sim.named('forms');
+    for (final (i, (type, v)) in values.indexed) {
+      set.put(0x9000 + i, PropValue(type, v));
+    }
+    ui.applyDelta(sim.takeDelta());
+    final got = ui.byStoreKey('runtime:forms')!;
+    for (final (i, (type, v)) in values.indexed) {
+      final r = got.get(0x9000 + i)!;
+      expect(r.type, type);
+      expect(r.value.runtimeType, v.runtimeType, reason: '$type $v');
+      if (v is double) {
+        expect(
+          (r.value! as double).isNegative == v.isNegative &&
+              ((r.value! as double).isNaN == v.isNaN),
+          isTrue,
+        );
+        if (!v.isNaN) expect(r.value, v);
+      } else if (v is Map) {
+        expect((r.value! as Map).keys.toList(), v.keys.toList());
+        expect(r.value, v);
+      } else {
+        expect(r.value, v);
+      }
+    }
+  });
+
+  test('a String id let go and taken again sends the new String', () {
+    final sim = _store()..startTracking();
+    final ui = _store()..applyDelta(sim.takeDelta());
+    final set = sim.named('texts')
+      ..put(kA, const PropValue('String', 'a'))
+      ..put(kB, const PropValue('String', 'b'));
+    ui.applyDelta(sim.takeDelta());
+    set
+      ..put(kA, const PropValue('String', 'c'))
+      ..put(kC, const PropValue('String', 'd'));
+    ui.applyDelta(sim.takeDelta());
+    final got = ui.byStoreKey('runtime:texts')!;
+    expect(
+      [got.get(kA)?.value, got.get(kB)?.value, got.get(kC)?.value],
+      ['c', 'b', 'd'],
+    );
   });
 }

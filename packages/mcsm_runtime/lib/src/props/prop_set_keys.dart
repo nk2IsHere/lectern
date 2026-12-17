@@ -95,64 +95,58 @@ extension PropSetKeys on PropSet {
     _enqueue();
   }
 
-  PropSetChange _change() {
+  /// The set's change for the delta, its keys written into [out].
+  PropSetChange _change(_DeltaOut out) {
     final full = _all || !_sent;
-    final PropSetChange c;
     final parentIds = full || _struct
         ? [for (final p in parents) store._ref(p)]
         : null;
     final target = full || _struct
         ? (_writeTarget == null ? 0 : store._ref(_writeTarget!))
         : null;
+    final first = out.n;
+    int? tail;
     if (full) {
-      c = PropSetChange(
-        id,
-        storeKey,
-        name,
-        full: true,
-        flags: _flags,
-        parents: parentIds,
-        writeTarget: target,
-        keys: [..._ownKeys],
-        values: [..._ownValues],
-      );
+      for (var i = 0; i < _used; i++) {
+        if (_valueAt(i) != null) out.record(this, i);
+      }
     } else {
       final dirtyN = _dirtyN;
       final dirty = _dirtyList ?? _noKeys;
       final inserted = _insertedKeys;
-      // The keys inserted since the last delta and still here go last, in
-      // the set's order: the replica moves them to its end, so a key added
-      // again after a removal keeps the game's position.
-      final List<int> keys;
       if (inserted == null) {
-        keys = Int64List(dirtyN)..setRange(0, dirtyN, dirty);
+        for (var i = 0; i < dirtyN; i++) {
+          out.key(this, dirty[i]);
+        }
       } else {
-        keys = [
-          for (var i = 0; i < dirtyN; i++)
-            if (!inserted.contains(dirty[i]) || !_holds(dirty[i])) dirty[i],
-          for (final k in _ownKeys)
-            if (inserted.contains(k)) k,
-        ];
+        // The keys inserted since the last delta and still here go last, in
+        // the set's order: the replica moves them to its end, so a key added
+        // again after a removal keeps the game's position.
+        for (var i = 0; i < dirtyN; i++) {
+          final k = dirty[i];
+          if (!inserted.contains(k) || !_holds(k)) out.key(this, k);
+        }
+        tail = out.n - first;
+        for (var i = 0; i < _used; i++) {
+          if (_valueAt(i) != null && inserted.contains(_crcAt(i))) {
+            out.record(this, i);
+          }
+        }
       }
-      final values = List<PropValue?>.filled(keys.length, null);
-      for (var i = 0; i < keys.length; i++) {
-        values[i] = _ownValue(keys[i]);
-      }
-      c = PropSetChange(
-        id,
-        storeKey,
-        name,
-        full: false,
-        flags: _struct ? _flags : null,
-        parents: parentIds,
-        writeTarget: target,
-        keys: keys,
-        values: values,
-        tail: inserted == null
-            ? null
-            : keys.length - inserted.where(_holds).length,
-      );
     }
+    // alloc: a set changed in the frame, about 20 a frame
+    final c = PropSetChange(
+      id,
+      storeKey,
+      name,
+      full: full,
+      flags: full || _struct ? _flags : null,
+      parents: parentIds,
+      writeTarget: target,
+      first: first,
+      count: out.n - first,
+      tail: tail,
+    );
     _sent = true;
     _queued = _all = _struct = false;
     _dirtyN = 0;

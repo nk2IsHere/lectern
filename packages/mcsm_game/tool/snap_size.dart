@@ -59,15 +59,15 @@ Future<void> main(List<String> args) async {
     if (sets.length < min) continue;
     var full = 0, fullKeys = 0, entry = 0, entryKeys = 0, keys = 0;
     for (final c in sets) {
-      keys += c.keys.length;
+      keys += c.count;
       if (!c.full) continue;
       full++;
-      fullKeys += c.keys.length;
+      fullKeys += c.count;
       final key = c.storeKey;
       final s = key == null ? null : g.runtime.props.byStoreKey(key);
       if (s?.snapKeysFrom != null) {
         entry++;
-        entryKeys += c.keys.length;
+        entryKeys += c.count;
       }
     }
     final sw = Stopwatch()..start();

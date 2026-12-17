@@ -89,7 +89,7 @@ class PropSet {
   /// [_used] counts the records, [_live] those with a value and [_cap] the
   /// room.
   final _PropRows _rows;
-  int _e = -1, _rec = 0, _inf = 0, _idx, _mask = 0, _gen;
+  int _e = -1, _rec = 0, _inf = 0, _wrd = 0, _idx, _mask = 0, _gen;
   int _used = 0, _live = 0, _cap = 0;
   final parents = <PropSet>[];
 

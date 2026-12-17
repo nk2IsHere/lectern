@@ -19,7 +19,9 @@ part 'prop_set.dart';
 part 'prop_set_rows.dart';
 part 'prop_set_keys.dart';
 part 'prop_set_snap.dart';
+part 'prop_delta.dart';
 part 'prop_value.dart';
+part 'prop_words.dart';
 part 'property_store_snap.dart';
 
 /// Every property set by name, the pending-callback queue and the flush
@@ -45,6 +47,11 @@ class PropertyStore {
   void startTracking() {
     if (_tracking) return;
     _tracking = true;
+    final strings = _rows.strings;
+    _rows.newStrings = [
+      for (var i = 0; i < strings.length; i++)
+        if (strings[i] != null) i,
+    ];
     for (final s in _sets.values) {
       s?._noteAll();
     }
@@ -63,15 +70,22 @@ class PropertyStore {
   /// set once — whole when new or cleared, else its changed keys and, when
   /// they changed, its parents, write target and flags.
   PropDelta takeDelta() {
-    if (!_tracking) return const PropDelta([]);
-    final out = <PropSetChange>[];
+    if (!_tracking || _dirty.isEmpty) return const PropDelta([]);
+    _out.begin();
+    final sets = <PropSetChange>[];
     // References can queue sets the replica hasn't had: the list grows.
     for (var i = 0; i < _dirty.length; i++) {
-      out.add(_dirty[i]._change());
+      sets.add(_dirty[i]._change(_out));
     }
     _dirty.clear();
-    return PropDelta(out);
+    return _delta(sets);
   }
+
+  /// The next delta's key records.
+  final _out = _DeltaOut();
+
+  /// A replica's type names and Strings.
+  final _in = _DeltaIn();
 
   /// A replica's sets by the tracked store's ids.
   final _byId = <int, PropSet>{};
@@ -85,6 +99,15 @@ class PropertyStore {
   /// take the delta's keys, parents, write target and flags. Each changed
   /// set's version moves.
   void applyDelta(PropDelta delta) {
+    if (delta.sets.isEmpty) {
+      _applied = const [];
+      return;
+    }
+    final words = _in..begin(delta);
+    final keys = delta.keys;
+    final bits = keys is Int64List ? keys : Int64List.fromList(keys);
+    final floats = bits.buffer.asFloat64List(bits.offsetInBytes, bits.length);
+    var object = 0;
     final sets = _applied = <PropSet>[];
     for (final c in delta.sets) {
       var s = _byId[c.id];
@@ -108,12 +131,17 @@ class PropertyStore {
         sharedStructClock++;
         _keyMarks?.markAll();
       }
-      final tail = c.tail ?? c.keys.length;
-      for (final (j, k) in c.keys.indexed) {
+      final tail = c.tail ?? c.count;
+      for (var j = 0; j < c.count; j++) {
+        final at = (c.first + j) * _keyWords;
+        final k = bits[at];
         _touch(k, s);
-        final v = c.values[j];
-        if (v == null || j >= tail) s._dropKey(k);
-        if (v != null) s._putKey(k, v);
+        final removed = bits[at + 1] == _removedForm;
+        if (removed || j >= tail) s._dropKey(k);
+        if (removed) continue;
+        final v = words.value(delta, bits, floats, at, object);
+        if (bits[at + 1] == _formObject) object++;
+        s._putKey(k, v);
       }
       if (c.parents case final ps?) {
         structClock++;
