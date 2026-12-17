@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_ecs/prismarine_ecs.dart' show Schedule;
+
 /// The runs of the value mix timed on the engine's isolate and on the
 /// workers, both over the same records, for the choice of the least rows
 /// that go to the workers.
@@ -9,27 +11,12 @@ final class ValueSweep {
   var _serial = Float64List(4096), _pooled = Float64List(4096);
   int count = 0;
 
-  /// Times [serial] and [pooled], in an order that alternates by run, and
-  /// notes them with the run's [rows].
-  void time(int rows, void Function() serial, void Function() pooled) {
-    final sw = _stopwatch;
-    double us(void Function() f) {
-      sw
-        ..reset()
-        ..start();
-      f();
-      sw.stop();
-      return sw.elapsedTicks * 1e6 / sw.frequency;
-    }
-
-    final double s, p;
-    if (count.isEven) {
-      s = us(serial);
-      p = us(pooled);
-    } else {
-      p = us(pooled);
-      s = us(serial);
-    }
+  /// Runs and times [serial] and [pooled], in an order that alternates by
+  /// run, and notes them with the run's [rows].
+  void time(int rows, Schedule serial, Schedule pooled) {
+    final first = count.isEven ? serial : pooled;
+    final a = _run(first), b = _run(count.isEven ? pooled : serial);
+    final s = count.isEven ? a : b, p = count.isEven ? b : a;
     if (count == _rows.length) {
       // alloc: a sweep longer than any before
       _rows = Int32List(count * 2)..setAll(0, _rows);
@@ -42,6 +29,16 @@ final class ValueSweep {
     _serial[count] = s;
     _pooled[count] = p;
     count++;
+  }
+
+  double _run(Schedule s) {
+    final sw = _stopwatch
+      ..reset()
+      ..start();
+    s.run();
+    sw.stop();
+    // alloc: a sweep's timing, which no frame of the game runs
+    return sw.elapsedTicks * 1e6 / sw.frequency;
   }
 
   // alloc-cold: a summary at the end of a run

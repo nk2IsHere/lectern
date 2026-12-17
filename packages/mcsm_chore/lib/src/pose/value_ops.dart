@@ -221,9 +221,8 @@ final class ValueOps {
     d[o] = _word(valueOpFinish);
     d[o + 1] = _word(layer);
     d[o + 2] = _word(transientUnder);
-    // A loop, as fillRange boxes its double.
-    for (var i = o + 3; i < o + valueWords; i++) {
-      d[i] = 0;
+    for (var k = 3; k < valueWords; k++) {
+      d[o + k] = 0;
     }
   }
 

@@ -239,7 +239,7 @@ final class ChorePoses {
     _valueRows = 0;
     final sweep = valueSweep;
     if (sweep != null && pooled != null) {
-      sweep.time(rows, _valuesSerial.run, pooled.run);
+      sweep.time(rows, _valuesSerial, pooled);
       return;
     }
     if (pooled != null && rows >= parallelValueRows) {
