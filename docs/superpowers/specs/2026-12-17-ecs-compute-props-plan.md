@@ -60,7 +60,10 @@ index hashes the crc64.
 
 ## Components
 
-The schema of the sim's store gains these, on an entity per property set:
+The rows are in a store of the property store's own, as the pose store is the chore engine's. The sim's frame store
+exists only where a frame extractor runs. A session without one, such as `route_bench` or a test, still has property
+sets. Its readers attach by the descriptor that the frame message carries. The schema has these, on an entity
+per property set:
 
 | Component | Fields |
 |---|---|
@@ -116,10 +119,18 @@ step that changes the codec bumps it once.
 1. **The census.** Per window (Sky City, Beacon Town, Fred Town): the sets, the keys per set, the value types and the
    writes per frame, which the results give. The keys that the build and the UI read, their types and the container
    values that a reader reads remain. They size the pools and say whether `PropBytes` is needed beyond the mesh lists.
-2. **The sim's sets as rows.** The components above, the `PropSet` methods over them, `PropObjects`, the slots of
-   record and the snapshot's version 16. The replicas still get a delta, now made from the record versions of the
-   frame. `_KeyMap`, `_InheritedKeys` and the set's own fields go. The inherited answers become a per-set pool of
-   found records, dropped at a structure change and at a write of the key, as now.
+2. **The sim's sets as rows**, in three landings. The sim reads about 45,000 values a frame in Beacon Town (the
+   results). A read of a record goes through raw views of the pools at the set's range, without the generated
+   accessors' lookup of the row per field. Each landing is timed against `_KeyMap`'s reads.
+   - 2a. The own keys as records: the crc64, the type id, the version and an index into a Dart table of the values.
+     `_KeyMap` goes. The snapshot's bytes do not change.
+   - 2b. The values in the records' words, `PropFloats` and the string table, with `PropObjects` for the rest and the
+     snapshot's version 16. The Dart table of 2a keeps only `PropObjects`.
+   - 2c. The parents, the write target, the flags and the versions as rows. The inherited answers become a per-set
+     pool of found records, dropped at a structure change and at a write of the key, as now. `_InheritedKeys` and the
+     set's own fields go.
+
+   The replicas still get a delta in step 2, made from the record versions of the frame.
 3. **The build reads in place.** The frame source's property reads, the look's, the particles', the materials', the
    scene keys and the prefs over `PropRows`. `LookState`'s copies of the agent keys go. The build's replica sets and its
    apply of the delta go.
@@ -174,6 +185,52 @@ the replicas' apply decodes now.
 The census found one more fact. `route_bench --mirror=1` stops in Beacon Town at 75.46 s with the replica's pose of
 Lukas and the worlds of `obj_bookOpenable201` and `obj_quill201_lukas` different from the session's. The base fails the
 same way with prismarine at the pin. Main was not run.
+
+### The reads
+
+`route_plan --replica` over Beacon Town's window (440 to 470 s, 2,171 frames built) and Fred Town's (1602 to 1617.5 s,
+813 frames built), with every `PropSet.get` and `own` counted by the store that answered, the value's type and, for one
+read in 97, the first caller outside the property code. The census code was not committed.
+
+| Reader | Reads | A frame | Missing keys | Distinct keys |
+|---|---|---|---|---|
+| The sim, Beacon Town | 101,625,906 | about 46,800 | 5,426,908 | 7,442 |
+| The build's replica, Beacon Town | 1,921,232 | about 885 | 904,179 | 6,041 |
+| The sim, Fred Town | 403,947,714 | about 497,000 | 126,893,507 | 2,827 |
+| The build's replica, Fred Town | 14,557,551 | about 17,900 | 3,003,522 | 3,845 |
+
+The sim reads bools (36.9 million), floats (23.0 million), Strings (16.9 million), `Handle<BlendGraphManager>` (8.0
+million), `AnimOrChore` (4.1 million) and `DCArray<Symbol>` (2.4 million). Three walks over every agent make most of
+them: the input's pick (`pickAt`, about 21 million), a walk over a kept map of agents (about 20 million) and the walk
+animator's keys (about 19 million). Then come Footsteps2, the frame source on the sim, the extraction's texts, the
+camera's field of view, the chore camera and Lua's writes. The build's replica reads floats (689,656), bools, vectors
+and colours. 47 % of its reads find no key. Nearly all of its reads come from the frame source's key reads
+(`RuntimeFrameSource._keysOf`). In Fred Town the sim's update of Enlighten makes most of the reads:
+`gatherEnlightenLights` (about 91 million), `EnlightenMaterials._value` (about 89 million) and `enlightenGroupMask`
+(about 66 million), many of them of keys that no set has. The build's replica reads floats, ints, vectors and bools
+there, 21 % of them missing. The UI's reads were not counted. The counts come from the tool, which builds every frame
+of the window. The counting code slows each read.
+
+The sim's reads set the cost of step 2: a row read slower than `_KeyMap`'s by 10 ns costs about 0.5 ms a frame in
+Beacon Town. The walks over every agent and Enlighten's reads of the lights' and materials' keys are candidates for
+systems over components of their own, such as the pick's selectable flags and the lights' groups.
+
+### The mirror stop
+
+`route_bench --mirror=1` stops in Beacon Town at 75.46 s. It is a real difference between the session and what the sim's
+frame store sends the build and the UI, not a fault of the tool. In the frame from 75.358 to 75.458 s the chore engine
+binds Lukas's skeleton values again (`_Current.bind` with a skeleton other than the last), which forgets the latest
+views (`lastPosed` null). `posedRange` then picks range 0, the range that the previous frame's state holds. The new pose
+is written into that view in place, the world's record keeps the same map object and `AgentWorld._setPose` does not call
+`onPose`. The sim's frame store is not told and keeps the previous frame's pose of Lukas. The book and the quill,
+attached to him, follow it. By the code the next frame writes the other range, which gives the store the pose again. The
+fault came with part 2's pose views. Main has the same `bind`, `posedRange` and `_setPose`. Captures and digests against
+main do not show it. The tool was not run on main.
+
+A fix keeps the range that the latest state holds across a bind. `bind` forgets the held values' source but not the
+view that the state holds. `posedRange` reads the latest state's view. The frame's values should not change, nor the
+fingerprints. The frame store gets the pose in that frame, which changes the build's input there. Captures and digests
+at such frames may then differ from main's. It is not built: the coordinator decides first.
 
 ### The stores' items
 
@@ -257,7 +314,7 @@ recorded samples, but its symbols were deleted before the report and a rebuild d
 ### Not checked
 
 - The property plan's steps 2 to 6. No property set moved into the store.
-- The census of the keys that the build and the UI read.
+- The UI's reads.
 - `lint analyze` and `privacy_check` on the workstation.
 - A second quiet timing round of Beacon Town and Fred Town.
 - A profile of the branch's sim, which would show the share of `ChorePoses.beginFrame`.
