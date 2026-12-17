@@ -37,6 +37,19 @@ void main() {
     'tables are made again before the pool starts end',
     _growing,
   );
+
+  test(
+    'a store closed while its pool starts frees it after the start',
+    () async {
+      final poses = ChorePoses();
+      var started = false;
+      final start = poses.startWorkers(2).then((_) => started = true);
+      await poses.close();
+      expect(started, isTrue);
+      await start;
+      expect(poses.starting, isNull);
+    },
+  );
 }
 
 /// Each of the first 40 frames plays a chore of 64 resources whose group

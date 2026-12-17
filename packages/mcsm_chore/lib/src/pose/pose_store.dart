@@ -419,9 +419,7 @@ final class ChorePoses {
       // A start under way attaches to the tables that this one retires.
       await _settled(prev);
       if (old != null) await old.close();
-      for (final t in retired) {
-        t.close();
-      }
+      _closeAll(retired);
       if (n <= 0) return;
       final pool = await WorkerPool.spawn(
         w,
@@ -477,8 +475,18 @@ final class ChorePoses {
       unawaited(_restart());
       return;
     }
-    // Without a pool no other isolate reads the old tables.
-    for (final t in assets.takeRetired()) {
+    // Without a pool only a start under way reads the old tables. They are
+    // freed once it has ended.
+    final retired = assets.takeRetired(), prev = starting;
+    if (prev == null) {
+      _closeAll(retired);
+      return;
+    }
+    unawaited(_settled(prev).then((_) => _closeAll(retired)));
+  }
+
+  static void _closeAll(List<AssetTable> tables) {
+    for (final t in tables) {
       t.close();
     }
   }
@@ -627,15 +635,18 @@ final class ChorePoses {
     void Function(Float32List) write,
   ) => write(Float32List.fromList(Float32List.sublistView(data, at, at + n)));
 
-  /// Closes the pool, the store and the asset tables.
+  /// Closes the pool, the store and the asset tables once a start under way
+  /// has ended.
   Future<void> close() async {
     _finalizer.detach(this);
+    // A start under way drops its pool when the count of workers changed.
+    workers = 0;
+    await _settled(starting);
     final pool = _pool;
     _pool = null;
     _pooled = null;
     _evenPooled = null;
     _oddPooled = null;
-    workers = 0;
     await pool?.close();
     await _w.close();
     assets.close();
