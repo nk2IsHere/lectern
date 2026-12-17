@@ -2,9 +2,9 @@
 
 A part of the [design](2026-12-16-ecs-compute-design.md) after [part 2](2026-12-16-ecs-compute-part2-plan.md). The
 owner on 2026-12-17: no game data is manipulated outside the ECS store any more. Part 2 moved the numeric poses into
-`PoseMix`. The chore engine's control still walks Dart objects in each frame: the times and weights of every resource
-binding, the values pass (`updateChoreValues`) with its property, Mover and texture values, and the walk of the poses
-pass that writes `PoseMix`'s records. This plan moves that control into components and systems in steps. Each step is
+`PoseMix`. The chore engine's control still walks Dart objects in each frame. It sets the times and weights of every
+resource binding. The values pass (`updateChoreValues`) mixes the property, Mover and texture values. The walk of the
+poses pass writes `PoseMix`'s records. This plan moves that control into components and systems in steps. Each step is
 exact on its own and removes the object walk that its system replaces.
 
 ## The control as components
@@ -17,10 +17,10 @@ The chore engine's control has three layers.
 | A binding's clock | `ResourceBinding` and its manual `Controller`: chore time, time, own contribution, additive mix, length, the updated flag | `Clock` per binding, computed by `ClockStep` |
 | A binding's values | the gather of `_Layer`s: property, Mover, path, texture and joint entries, mixed by priority per agent | records per agent, mixed by a system, in later steps |
 
-A nested chore's controller is the controller of the binding that holds it, so a nested binding's chore time is its
-parent binding's time of the same frame. The bindings run by depth. Bindings of even depth read the chore time in
-`ChoreTimeA` of their chore's entity and write their own time into `ChoreTimeB`; bindings of odd depth read `B` and
-write `A`. A stage then reads no component that it writes, and each depth runs on the workers. Each time carries the
+A nested chore's controller is the controller of the binding that holds it. A nested binding's chore time is
+therefore its parent binding's time of the same frame. The bindings run by depth. Bindings of even depth read the chore
+time in `ChoreTimeA` of their chore's entity and write their own time into `ChoreTimeB`. Bindings of odd depth read `B`
+and write `A`. A stage then reads no component that it writes. Each depth runs on the workers. Each time carries the
 run that wrote it. A binding runs only when its chore's time is of this run, which leaves out the bindings of chores
 that left the playing list.
 
@@ -44,16 +44,17 @@ bind and not changed after.
 the length through `setTime` (which adopts a zero length), the contribution curve, one minus the additive curve. The
 curve kernel is `FloatCurve.evalFloat`'s. The key search hint changes no result.
 
-The binding controllers' time, own contribution, additive mix, length and looping, and the binding's chore time and
-updated flag, read and write their `Clock` row once the engine binds them. A controller is bound when its root plays
-and unbound when its root leaves the playing list, its values copied back. A snapshot writes and reads the same
-fields through the getters, so its bytes do not change. A restored engine binds the restored roots in `snapRestored`
-and lets the rows of the old ones go.
+Once the engine binds them, the accessors of a binding's controller and of the binding itself read and write their
+`Clock` row: the time, own contribution, additive mix, length, looping, chore time and updated flag. A root's tree is
+bound at the first values pass after its play. It is unbound when the root leaves the playing list, with its values
+copied back. A snapshot writes and reads the same fields through the getters. Its bytes do not change. An engine that
+reads a snapshot lets the rows of its old roots go and binds the restored roots at its next values pass.
 
-What stays in Dart: the root controllers' advance with its end callbacks, `ControllerStop` and fades; the look-at axis
-chores, whose time the solve sets in the poses pass; `relativeVelocity`'s update of one chore at once. They use the
-same code over the bound controllers. What goes: the values pass's walk over every root's agents and bindings
-(`ChoreInst.update` per root).
+The root controllers' advance stays in Dart, with its end callbacks, `ControllerStop` and fades. The bindings of a
+look-at's axis chores have rows too, under an entity of their own that the step does not mark. The solve sets their
+chore's time in the poses pass. `ResourceBinding.update` then writes their rows, as `relativeVelocity`'s update of one
+chore does. What goes: the values pass's walk over every root's agents and bindings (`ChoreInst.update` per
+root).
 
 ## Later steps
 
@@ -65,12 +66,12 @@ same code over the bound controllers. What goes: the values pass's walk over eve
    and transient mixers, as `PoseMixer` does for joints. Float and vector values mix in the system. Stepped values pick
    their entry in the system and resolve in Dart.
 4. **The property sets.** `applyChoreProperties` writes each agent's mixed values into its property set in creation
-   order, equality-guarded, and the key callbacks run in that order. The boundary: the system writes each agent's
+   order, equality-guarded. The key callbacks run in that order. The boundary: the system writes each agent's
    changed key slots in first-write order into a per-agent output pool. The apply step walks only agents with
    changes and hands the values to the property sets, which stay Dart objects until the part that moves them.
    The keys' first-write order and the agents' creation order must be kept, as the key callbacks run in that order.
 5. **The poses pass's walk.** The records of `PoseMix` come from the same routing records, written when a binding's
-   clock or its routing changes, and the walk over bindings each frame goes.
+   clock or its routing changes. The walk over bindings in each frame goes.
 6. **Roots and look-ats.** The root controllers' time and fades as a system with end flags that Dart reads for the
    callbacks; the look-at axis chores as bindings of the look-at's row.
 
@@ -82,3 +83,107 @@ escape; captures on the RTX, D1 included; `alloc_check`; tests, lints and `flutt
 and `g.movers` in Sky City, Beacon Town and Fred Town against main on the RTX.
 
 ## Results
+
+Step 1 is built. The branch is measured at e68c46c38 with prismarine b38d792, against main 22a116e03 (the player
+`app-m7`, whose sim code is main's) and the base 479790f58, part 2 with prismarine b38d792.
+
+### Exactness
+
+- `route_bench` fingerprints are main's byte for byte: the courtyard (ep102-court to 20 s), D1's route (the treehouse
+  seed to 60 s), the Witherstorm escape (origperf-wither to 800 s), Beacon Town (ep201-owner to 490 s), Fred Town (route
+  20261121-214458 to 1620 s) and Sky City (ep105-A to 2417 s), with the poses and the clocks on 4 workers.
+- Plan digests over a replica are part 2's, which are main's, in Beacon Town, the escape and the courtyard, 30 each.
+- Captures of the player on Vulkan are main's byte for byte: D1 24 frames, Beacon Town 8, Fred Town 5, the courtyard
+  4, with the same events and audio.
+- `clock_step_test` compares every binding's time, own contribution, additive mix, chore time, length and updated flag
+  with `ChoreInst.update`'s over three depths on one isolate and on 2 workers. A third case has 400 chores outgrow the
+  curves' table while the pool starts again.
+
+The first full pass found D1's route different from main in frames 2 to 4 and 1083 to 1084: the cloud stage stood in
+its rest pose. The clocks' entities fill the pose store, which is then made again in the middle of the poses pass. The
+store moved its frame when it was made again. The records that the agents had gathered before it were then emptied at
+their commit. Those agents mixed nothing in that frame. The store keeps its frame now. Two more faults came out with
+the clocks, which make the store and the asset tables again more often. A pool that started over tables that a later
+start had retired read past their ends. A start now waits for the start before it and drops its pool when the tables
+were made again meanwhile. AOT boxed the double of each call of the controllers' setters, about 2.7 KB a frame. The
+accessors are inlined now.
+
+The base, part 2's player, failed in Sky City's first timing run with the first of these faults: a pose worker read
+past the end of a retired plan table. Part 2 keeps that fault unless 384b1b9df goes onto main with it. The fix of the
+store's frame, e68c46c38, applies to part 2 alone too, wherever a store is made again in the middle of the poses pass.
+
+### Allocation
+
+`alloc_check`, KB a frame of the sim's isolate:
+
+| Window | main | part 2 | branch |
+|---|---|---|---|
+| Witherstorm escape | 107.5 | 105.9 | 106.0 |
+| Beacon Town | 90.2 | 89.8 | 89.8 |
+
+The Fred Town window fails on every tree, as its run finds no store bundle of checkpoint 69. The courtyard window starts
+in another scene. `alloc_run --phases` over the escape gives the sim's phases of the base and the branch within
+21 bytes a frame of each other.
+
+### Tests and lints
+
+The tests of mcsm_chore, mcsm_runtime and the player's sim pass. mcsm_game's pass but for the snapshot test, which
+compares a live session with a restored one field by field: the live session's binding controllers held stale fields
+while their values were in the store. `releaseClocks` takes them back into the objects before the comparison. The test
+passes alone with it (c35340168, after the full pass). The lints `code_shape`, `alloc` and `game_names` pass.
+`privacy_check` finds only the paths that `pin.dart link` wrote into `pubspec.lock`. `lint analyze` on the workstation
+fails as on part 2's tree, on the HDR mod and Flutter packages that its container does not resolve and on the missing
+`cargo-clippy`. `flutter analyze` of the player gives the 7 infos of part 2's tree.
+
+### Timing
+
+The player on the RTX under the timing lock, release builds, each route from its start without snapshots, the poses
+and clocks on 4 workers, ms at p50, p90 and p99 of the window: Sky City 2375 to 2416 s, Beacon Town 435 to 490 s,
+Fred Town 1601 to 1620 s. Load is the machine's load average at the run's start and end. The runs of one round are
+back to back. The first round of Sky City ran beside this branch's test suites. The base's Sky City run of that round
+stopped at the fault above.
+
+| Window | Run | Load | Tick | Movers | Chores |
+|---|---|---|---|---|---|
+| Sky City | main r1 | 8.9, 17.7 | 14.78 / 18.24 / 25.22 | 7.60 / 9.65 / 12.94 | 4.06 / 5.05 / 7.41 |
+| | branch r1 | 6.4, 4.4 | 6.19 / 7.35 / 10.03 | 2.59 / 3.20 / 3.98 | 1.90 / 2.27 / 3.26 |
+| | branch r2 | 1.5, 1.6 | 4.49 / 5.73 / 7.60 | 2.00 / 2.41 / 3.10 | 1.25 / 1.63 / 2.30 |
+| | main r2 | 1.4, 1.7 | 5.74 / 6.61 / 9.04 | 3.17 / 3.65 / 4.82 | 1.37 / 1.59 / 2.37 |
+| | main r3 | 2.2, 2.3 | 5.76 / 6.58 / 9.81 | 3.19 / 3.64 / 4.92 | 1.34 / 1.56 / 2.72 |
+| | branch r3 | 1.6, 1.7 | 4.51 / 5.70 / 8.02 | 1.98 / 2.40 / 3.08 | 1.27 / 1.65 / 2.44 |
+| Beacon Town | main r1 | 4.4, 3.3 | 4.59 / 5.72 / 7.05 | 1.61 / 2.02 / 2.60 | 0.99 / 1.22 / 1.56 |
+| | base r1 | 2.4, 1.8 | 3.45 / 4.12 / 5.07 | 1.05 / 1.27 / 1.52 | 0.76 / 0.87 / 1.08 |
+| | branch r1 | 1.4, 1.7 | 3.52 / 4.15 / 5.11 | 1.13 / 1.32 / 1.60 | 0.76 / 0.86 / 1.03 |
+| | branch r2 | 1.8, 2.5 | 3.56 / 4.26 / 5.14 | 1.14 / 1.37 / 1.66 | 0.77 / 0.89 / 1.09 |
+| | main r2 | 1.5, 1.5 | 3.67 / 4.43 / 5.58 | 1.31 / 1.61 / 2.00 | 0.78 / 0.89 / 1.14 |
+| Fred Town | main r1 | 1.2, 3.0 | 3.50 / 4.62 / 6.42 | 1.15 / 1.42 / 1.82 | 0.73 / 0.97 / 1.35 |
+| | branch r1 | 1.6, 2.9 | 3.29 / 4.08 / 6.14 | 0.90 / 1.08 / 1.39 | 0.74 / 0.92 / 1.22 |
+| | branch r2 | 1.3, 3.6 | 3.30 / 4.13 / 5.53 | 0.90 / 1.12 / 1.40 | 0.76 / 0.97 / 1.25 |
+| | main r2 | 1.9, 2.7 | 3.48 / 4.18 / 5.78 | 1.14 / 1.37 / 1.69 | 0.72 / 0.86 / 1.22 |
+
+On a quiet machine the chores phase stays where main has it: 1.37 and 1.34 ms against 1.25 and 1.27 in Sky City,
+0.78 against 0.77 in Beacon Town, 0.72 and 0.73 against 0.74 and 0.76 in Fred Town. The base's 0.76 ms in Beacon Town
+is the branch's. The step moves the bindings' clocks into the store and onto the workers without a measurable change
+of the values pass, whose time is in the gather and the mixes of the later steps. The tick falls by 1.25 ms in Sky
+City, 0.1 ms in Beacon Town and 0.2 ms in Fred Town, all of it in the movers phase of part 2's poses.
+
+A profile of the branch's sim isolate in Sky City (perf at 999 Hz over 20 s, 5,739 samples) shows where the step's
+time went. The clock step's runs, the hand-off to the workers included, are 2.0 % of the sim's samples. The pose
+store's `beginFrame` is 5.0 %, nearly all of it the sort of the change logs at `publish`: every binding's `Clock`,
+`ChoreTimeA` and `ChoreTimeB` change in every frame, a few thousand ids that no reader of the store asks for. The
+step's saving in the chores phase is paid back there, in the movers phase.
+
+### Open items
+
+- The change logs of the clock components cost about what the step saves. The clock components need no change log,
+  or the pose store no sorted logs, as nothing queries them by change.
+- `ResourceBinding.update` still runs in Dart for the look-at axis chores and `relativeVelocity`, 1.5 % of Sky City's
+  sim with its curves.
+- Two more walks over every binding in each frame remain: the audio bridge's `_updateChoreSounds` (2.0 % of Sky City's
+  sim) and `_emitEvents` (1.4 %). Both watch the blocks and contributions of sound and voice resources and are the
+  next candidates for a system over the clocks.
+- The root controllers' advance, the values pass's gather and mixes, the property sets and the poses pass's walk are
+  steps 2 to 6 of this plan.
+- Curve rows are not reused. A chore that the slice loads again adds its curves again.
+- The full mcsm_game suite did not run again after c35340168. Its snapshot test passes alone.
+- The speed-up by the number of workers was not measured.
