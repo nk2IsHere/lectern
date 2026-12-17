@@ -436,9 +436,13 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   parent added, a set cleared or made whole by a delta and a snapshot read raise all marks. The builder's readers of an
   agent's keys (the mesh draws' agent keys, S1's agent sets, the particles' emitter keys and VFX group entries, the frame
   source's mesh keys) read again only the keys marked after the tick at which their reads last held.
-- A set's own keys are records in a prismarine_ecs store of each property store's own (`props/props.yaml`). Each set
-  that has held a key has an entity with its records in insertion order and an open-addressing index over them. A
-  record holds the crc64 as two words, the type id, the version, the kind and the value's form. A read compares the
+- Each property set is an entity of a prismarine_ecs store of its property store's own (`props/props.yaml`), from its
+  making on. Its row holds its flags, its write target's entity, its version and the memo of its deep version. Its
+  parents are a range of entities in order. The answers of its parents for keys that it lacks are a range of found
+  records, each with the key's crc64 and the entity of the set that holds the key, dropped at a structure change and at
+  a write of the key (`props/prop_set_found.dart`). The set keeps its parents and its write target as Dart objects as
+  well, which keeps them alive while the set lives. At its first key the entity gets its records in insertion order
+  and an open-addressing index over them. A record holds the crc64 as two words, the type id, the version, the kind and the value's form. A read compares the
   crc64 as one int64. A record's four value words hold a bool, an int, a double, a String's id, a Symbol's or a
   handle's String ids or a list of two to four ints and doubles (`props/prop_words.dart`). Containers, maps of a
   `$type`, typed lists and lists of other element types keep the object form. The words are the data of record. The
@@ -446,7 +450,7 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   until they read the words. The store's String table gives each String one id while records hold it and frees the id
   after. A removed key keeps its record without a value until the set's next compaction. The store is made again with
   twice the room when a scene outgrows it. A set that is let go frees its entity and its Strings. The snapshot differ
-  compares a set's own keys and values in order, not their places in the store.
+  compares a set's own keys and values in order and its flags and versions, not their places in the store.
 - The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form with the type
   id and the value words that the form takes, a value of the object form as itself, and the type names and Strings new
   since the last delta (`props/prop_delta.dart`). A replica gives a value back from its words with the same key order,

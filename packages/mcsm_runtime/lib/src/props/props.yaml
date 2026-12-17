@@ -1,15 +1,30 @@
-# The property store's own keys. Each property set that has held a key has one
-# entity.
+# The property store's sets. Each property set has one entity from its
+# making on.
 # dart run prismarine_ecs:gen lib/src/props/props.yaml lib/src/props/props.g.dart
 name: props
 components:
+  # The set's flags, its write target as the target's entity + 1 (0 for
+  # none) and its versions. The stamp is the store's clock at the set's last
+  # change. The memo of the deep version holds while clean is 1, and it was
+  # made at the clock deepClock. The parents' answers hold while the store's
+  # structure clock is foundStruct and its count of snapshot reads is
+  # foundSnaps.
+  Props:
+    flags: u32
+    target: i32
+    stamp: f64
+    deepMemo: f64
+    deepClock: f64
+    clean: u8
+    foundStruct: f64
+    foundSnaps: u32
   # The set's own keys in insertion order with one record each. A record
   # holds the key's crc64 as its low and high words. Its info holds the type
   # id, the version of the record's last write or removal, the kind and the
   # value's form. Its words hold the value of a form other than an object.
   # A removed key keeps its record with the removed kind until the set's
   # next compaction. The value of record i is entry i of the store's value
-  # table at the range's offset.
+  # table at the range's offset. A set gets its records at its first key.
   PropRecords:
     crc: pool u32[2]
     info: pool u32[4]
@@ -18,3 +33,16 @@ components:
   # or 0 when it is empty.
   PropIndex:
     entries: pool i32
+  # The set's parents in order, by entity.
+  PropParents:
+    ids: pool i32
+  # The answers of the set's parents for keys that the set lacks. An answer
+  # holds the key's crc64 as two words and its owner, the entity + 1 of the
+  # set that holds the key, 0 when no parent has it and -1 when the answer
+  # was forgotten. The hash is open addressing over the answers, a slot
+  # holding the answer's index + 1 or 0 when empty. The value of answer i is entry i of
+  # the store's table of found values at the range's offset.
+  PropFound:
+    crc: pool u32[2]
+    owner: pool i32
+    hash: pool i32

@@ -13,6 +13,11 @@ bool _snapByValue(int form) {
 }
 
 extension PropSetSnap on PropSet {
+  /// The flags, the version and the memo of the deep version as the set's
+  /// row holds them, for a comparison of two sessions.
+  (int, int, bool, int, int) get rowState =>
+      (_flags, version, _deepClean, _deepAt, _deepMemo);
+
   /// A snapshot of the set: flags, own keys in order, parents, write
   /// target, version, children, key-callback records, and its memo of the
   /// deep version. (Walk marks and replication state start fresh.)
@@ -176,7 +181,8 @@ extension PropSetSnap on PropSet {
     // marks them for the replica's next delta).
     _forEachOwn((k, v) => _ownContainer(k, v.type, v.value));
     r.listInto(parents, r.ref<PropSet>);
-    _writeTarget = r.ref<PropSet?>();
+    _writeParents();
+    _setTarget(r.ref<PropSet?>());
     version = r.int_();
     final base = r.uint();
     if (_children.length < base) {

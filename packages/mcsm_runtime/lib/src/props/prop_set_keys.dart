@@ -219,7 +219,10 @@ extension PropSetKeys on PropSet {
     if (_visit == epoch) return null;
     _visit = epoch;
     final v = _ownValue(crc);
-    if (v != null) return v;
+    if (v != null) {
+      PropSet._foundIn = this;
+      return v;
+    }
     for (final p in parents) {
       final pv = p._get(crc, epoch);
       if (pv != null) return pv;

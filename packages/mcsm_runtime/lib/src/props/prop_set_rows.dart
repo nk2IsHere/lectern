@@ -51,7 +51,11 @@ extension PropSetRows on PropSet {
   void _sync() {
     final r = _rows;
     _gen = r.gen;
-    if (_e < 0) {
+    _fnd = r.foundOf(_e);
+    _own = r.ownersOf(_e);
+    _fx = r.foundSlotsOf(_e);
+    _fmask = r.foundSlotCount(_e) - 1;
+    if (_cap == 0) {
       _idx = r.empty;
       return;
     }
@@ -114,8 +118,8 @@ extension PropSetRows on PropSet {
       r.write(_e, i, crc, type, version, _kindLive, form);
       return;
     }
-    if (_e < 0) {
-      _e = r.spawn(this, 4);
+    if (_cap == 0) {
+      r.addRecords(_e, 4);
       _cap = 4;
       _mask = 7;
       _sync();
@@ -227,6 +231,17 @@ extension PropSetRows on PropSet {
     _used = _live = 0;
     r.reserve(_e, _cap, 0, _cap * 2);
     _sync();
+  }
+
+  /// Writes [parents] into the rows as entities.
+  void _writeParents() {
+    final r = _rows, n = parents.length;
+    r.resizeParents(_e, n);
+    if (_gen != r.gen) _sync();
+    final at = r.parentsOf(_e), ids = r.parentIds;
+    for (var i = 0; i < n; i++) {
+      ids[at + i] = parents[i]._e;
+    }
   }
 
   /// [v] of type id [type] into the words at [at]. Its form.

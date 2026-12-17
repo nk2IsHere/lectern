@@ -9,6 +9,8 @@ class PropSet {
       _rows = store._rows,
       _idx = store._rows.empty,
       _gen = store._rows.gen {
+    _e = _rows.spawn(this);
+    _sync();
     if (store._tracking) _noteAll();
   }
 
@@ -59,7 +61,10 @@ class PropSet {
     : _local = false,
       _rows = store._rows,
       _idx = store._rows.empty,
-      _gen = store._rows.gen;
+      _gen = store._rows.gen {
+    _e = _rows.spawn(this);
+    _sync();
+  }
 
   final PropertyStore store;
   final String name;
@@ -80,22 +85,30 @@ class PropSet {
     _noteStruct();
   }
 
-  int _flags = 0;
+  int get _flags => _rows._t.props.flags(_e);
+  set _flags(int v) => _rows._t.props.setFlags(_e, v);
 
-  /// The places of the own keys' records in the store of rows
-  /// ([PropSetRows]). [_e] is the set's entity, −1 before its first key.
-  /// [_rec] is its first record, [_inf] the first word of its infos and
-  /// [_idx] and [_mask] its index, as of the store's generation [_gen].
-  /// [_used] counts the records, [_live] those with a value and [_cap] the
-  /// room.
+  /// The set's entity [_e] and the places of its ranges in the store of
+  /// rows ([PropSetRows]). [_rec] is its first record, [_inf] the first word
+  /// of its infos, [_wrd] the first of its words and [_idx] and [_mask] its
+  /// index, as of the store's generation [_gen]. [_used] counts the
+  /// records, [_live] those with a value and [_cap] the room, 0 before the
+  /// first key. [_fnd], [_own] and [_fx] are the first answer, owner and
+  /// slot of the parents' answers ([PropSetFound]), [_fmask] the mask of
+  /// their index.
   final _PropRows _rows;
-  int _e = -1, _rec = 0, _inf = 0, _wrd = 0, _idx, _mask = 0, _gen;
+  int _e = 0, _rec = 0, _inf = 0, _wrd = 0, _idx, _mask = 0, _gen;
   int _used = 0, _live = 0, _cap = 0;
+  int _fnd = 0, _own = 0, _fx = 0, _fmask = 0;
+
+  /// The parents in order. The rows hold them as entities as well.
   final parents = <PropSet>[];
 
   /// [PropertyStore.clock] at this set's last change (own keys written,
   /// put, removed or cleared; a parent added). Reads don't change it.
-  int version = 0;
+  int get version => _rows._t.props.stamp(_e).toInt();
+  set version(int v) => _rows._t.props.setStamp(_e, v.toDouble());
+
   void _bump() {
     snapDirty = true;
     snapKeysFrom = null;
@@ -113,9 +126,12 @@ class PropSet {
     return _deepVersion(_epoch, store.clock);
   }
 
-  bool _deepClean = false;
-  int _deepAt = -1;
-  int _deepMemo = 0;
+  bool get _deepClean => _rows._t.props.clean(_e) != 0;
+  set _deepClean(bool v) => _rows._t.props.setClean(_e, v ? 1 : 0);
+  int get _deepAt => _rows._t.props.deepClock(_e).toInt();
+  set _deepAt(int v) => _rows._t.props.setDeepClock(_e, v.toDouble());
+  int get _deepMemo => _rows._t.props.deepMemo(_e).toInt();
+  set _deepMemo(int v) => _rows._t.props.setDeepMemo(_e, v.toDouble());
   static int _cuts = 0;
 
   // Parent walks mark sets with the walk's epoch instead of collecting them
@@ -128,12 +144,17 @@ class PropSet {
   /// formats/telltale/engine-api/properties.md, "The agent chain").
   PropSet? get writeTarget => _writeTarget;
   set writeTarget(PropSet? t) {
-    _writeTarget = t;
+    _setTarget(t);
     snapDirty = true;
     _noteStruct();
   }
 
+  /// The write target. The rows hold it as its entity + 1 as well.
   PropSet? _writeTarget;
+  void _setTarget(PropSet? t) {
+    _writeTarget = t;
+    _rows._t.props.setTarget(_e, t == null ? 0 : t._e + 1);
+  }
 
   // --- Replication: a tracked store's changes since the last delta,
   // coalesced per set and key. ----------------------------------------------
@@ -328,6 +349,7 @@ class PropSet {
   void addParent(PropSet p) {
     if (identical(p, this) || parents.contains(p)) return;
     parents.add(p);
+    _writeParents();
     p._children.add(this);
     p.snapDirty = true;
     store.structClock++;
@@ -351,16 +373,18 @@ class PropSet {
       _epoch++;
       return _get(crc, _epoch);
     }
-    // alloc: a set's first lookup of a key it lacks
-    final m = _inherited ??= _InheritedKeys();
-    m.hold(store.structClock, _snapReads);
-    final e = m.find(crc);
-    if (e >= 0 && m.known(e)) return m.at(e);
+    _holdFound(store.structClock, _snapReads);
+    final a = _findAnswer(crc);
+    if (a >= 0 && _rows.foundOwner[_own + a] >= 0) return _rows.found[_fnd + a];
     _epoch++;
+    PropSet._foundIn = null;
     final found = _get(crc, _epoch);
-    m.put(crc, found);
+    _putAnswer(crc, a, PropSet._foundIn, found);
     return found;
   }
+
+  /// The set that the last [_get] found its value in.
+  static PropSet? _foundIn;
 
   /// Forgets the inherited answers for [crc] of this set and of every set
   /// that inherits [crc] from it, after a write or removal of [crc] here.
@@ -372,7 +396,7 @@ class PropSet {
   void _forgetFrom(int crc, int epoch) {
     if (_visit == epoch) return;
     _visit = epoch;
-    _inherited?.forget(crc);
+    _forgetAnswer(crc);
     final cs = _children;
     for (var i = 0; i < cs.length; i++) {
       final c = cs[i];
@@ -382,8 +406,6 @@ class PropSet {
     }
   }
 
-  /// The answers of the parents for keys that this set lacks ([get]).
-  _InheritedKeys? _inherited;
   bool _released = false;
 
   /// Counts the snapshot reads of sets and stores, which set versions and

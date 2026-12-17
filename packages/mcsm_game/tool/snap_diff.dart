@@ -9,7 +9,7 @@ import 'dart:collection';
 import 'dart:mirrors';
 import 'dart:typed_data';
 
-import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet, PropSetSnap;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 /// Fields left out of the comparison: `Class.field` (the declaring class),
@@ -395,14 +395,14 @@ const snapDiffIgnore = [
   'GameSession._opening',
   'SliceIndex.*', 'DialogLibrary.*', 'SliceLuaHost.*', 'UserStore.*',
   'PropSet._visit', 'PropSet._keysMemo', 'PropSet._keysAt',
-  'PropSet._inherited',
   'PropSet._keysVisit', 'PropSet._queued', 'PropSet._sent', 'PropSet._all',
   'PropSet._struct', 'PropSet._dirtyList', 'PropSet._dirtyN',
   // The own keys' records are compared by [snapDiffViews]. Their places in
   // the store differ and a restored set has no removed records.
   'PropSet._rows', 'PropSet._e', 'PropSet._rec', 'PropSet._inf',
   'PropSet._wrd', 'PropSet._idx', 'PropSet._mask', 'PropSet._gen',
-  'PropSet._used', 'PropSet._cap', 'PropertyStore._rows',
+  'PropSet._used', 'PropSet._cap', 'PropSet._fnd', 'PropSet._own',
+  'PropSet._fx', 'PropSet._fmask', 'PropertyStore._rows',
   'PropertyStore._load',
   'PropertyStore._tracking', 'PropertyStore._dirty', 'PropertyStore._byId',
   'PropertyStore._out', 'PropertyStore._in',
@@ -591,11 +591,12 @@ const snapDiffByValue = [
 /// The sets that only answer membership. A snapshot writes them sorted.
 const snapDiffUnordered = ['DrawnAgents.inView', 'DrawnAgents.mixed'];
 
-/// A property set's own keys in their order with their values, which are
-/// records of the property store's own store.
+/// A property set's own keys in their order with their values, and its
+/// flags and versions, which are rows of the property store's own store.
 final snapDiffViews = <(String, Object? Function(Object))>[
   (
     'ownKeys',
     (x) => x is PropSet ? {for (final k in x.ownKeys) k: x.own(k)} : null,
   ),
+  ('row', (x) => x is PropSet ? x.rowState : null),
 ];

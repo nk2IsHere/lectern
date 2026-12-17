@@ -508,4 +508,53 @@ void main() {
       expect(s.own(n * 31 + 1), isNull);
     }
   });
+
+  test('the store made again keeps parents, answers, targets and versions', () {
+    // Children that read their parents' keys hold answers. Sets made after
+    // them make the store again for its entities and every pool.
+    final base = store.named('base');
+    for (var i = 0; i < 20; i++) {
+      base.setLocal(i + 1, 'int32', i);
+    }
+    final kids = <PropSet>[];
+    for (var n = 0; n < 300; n++) {
+      final k = store.named('kid$n')
+        ..addParent(base)
+        ..flags = n
+        ..writeTarget = base;
+      for (var i = 0; i < 20; i++) {
+        expect(k.get(i + 1)?.value, i);
+      }
+      expect(k.get(1000 + n), isNull);
+      kids.add(k);
+    }
+    final versions = [for (final k in kids) k.version];
+    final deep = [for (final k in kids) k.deepVersion];
+    for (var n = 0; n < 3000; n++) {
+      final s = store.named('more$n');
+      for (var i = 0; i < n % 13; i++) {
+        s.setLocal(i + 7, 'int32', n);
+      }
+      if (n % 3 == 0) s.addParent(kids[n % kids.length]);
+      s.get(5);
+    }
+    for (var n = 0; n < kids.length; n++) {
+      final k = kids[n];
+      expect(k.flags, n);
+      expect(k.writeTarget, same(base));
+      expect(k.parents, [base]);
+      expect(k.version, versions[n]);
+      expect(k.deepVersion, deep[n]);
+      for (var i = 0; i < 20; i++) {
+        expect(k.get(i + 1)?.value, i);
+      }
+      expect(k.get(1000 + n), isNull);
+    }
+    // A write into the parent reaches every child's answer.
+    base.setLocal(3, 'int32', 99);
+    for (final k in kids) {
+      expect(k.get(3)?.value, 99);
+      expect(k.deepVersion, base.version);
+    }
+  });
 }

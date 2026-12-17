@@ -13,9 +13,9 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../core/runtime.dart' show manifestAgentKeys;
 import 'props.g.dart';
 
-part 'prop_inherited.dart';
 part 'prop_rows.dart';
 part 'prop_set.dart';
+part 'prop_set_found.dart';
 part 'prop_set_rows.dart';
 part 'prop_set_keys.dart';
 part 'prop_set_snap.dart';
@@ -158,12 +158,13 @@ class PropertyStore {
         s.parents
           ..clear()
           ..addAll([for (final id in ps) _byId[id]!]);
+        s._writeParents();
         for (final p in s.parents) {
           p._children.add(s);
         }
       }
       if (c.writeTarget case final t?) {
-        s._writeTarget = t == 0 ? null : _byId[t];
+        s._setTarget(t == 0 ? null : _byId[t]);
       }
       if (c.flags case final f?) s._flags = f;
       s._bump();
