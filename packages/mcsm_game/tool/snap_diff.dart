@@ -401,10 +401,11 @@ const snapDiffIgnore = [
   // The own keys' records are compared by [snapDiffViews]. Their places in
   // the store differ and a restored set has no removed records.
   'PropSet._rows', 'PropSet._e', 'PropSet._rec', 'PropSet._inf',
-  'PropSet._idx', 'PropSet._mask', 'PropSet._gen', 'PropSet._used',
-  'PropSet._cap', 'PropertyStore._rows',
+  'PropSet._wrd', 'PropSet._idx', 'PropSet._mask', 'PropSet._gen',
+  'PropSet._used', 'PropSet._cap', 'PropertyStore._rows',
   'PropertyStore._load',
   'PropertyStore._tracking', 'PropertyStore._dirty', 'PropertyStore._byId',
+  'PropertyStore._out', 'PropertyStore._in',
   'PropertyStore._keyMarks', 'PropertyStore._cbKeys',
   'PropertyStore._cbRecords', 'PropertyStore._cbFns',
   'PropertyStore._gatherDirty', 'PropertyStore._gather_',

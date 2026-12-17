@@ -447,11 +447,12 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   after. A removed key keeps its record without a value until the set's next compaction. The store is made again with
   twice the room when a scene outgrows it. A set that is let go frees its entity and its Strings. The snapshot differ
   compares a set's own keys and values in order, not their places in the store.
-- The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form, the type id and
-  the four words, a value of the object form as itself, and the type names and Strings new since the last delta
-  (`props/prop_delta.dart`). A replica gives a value back from its words with the same element types and key order.
+- The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form with the type
+  id and the value words that the form takes, a value of the object form as itself, and the type names and Strings new
+  since the last delta (`props/prop_delta.dart`). A replica gives a value back from its words with the same key order,
+  list length and element types. A `List<Object?>` comes back as a `List<dynamic>`, which `is` cannot tell apart.
   `-DMCSM_PROP_WORDS_CHECK=true` reads every value back at its write and fails on a difference. A snapshot (format 16)
-  writes each key by its form, a value of the object form as a reference.
+  writes a bool, an int, a double and a String as its value and any other value as a reference.
 - The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
 - Agents are found by agent key, the slice's dense number of a case-folded agent name
   ([integer ids](../superpowers/specs/2026-12-10-integer-ids-design.md)). Every isolate gives the manifest's names the
