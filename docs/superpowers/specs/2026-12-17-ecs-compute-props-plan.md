@@ -106,6 +106,65 @@ order, with visited sets marked by an epoch in a kept list. Its reads are typed 
 `kindAt`) and make no Dart object. A reader keeps the String of each string id once. The look's `ValueOf`, which gives
 JSON-form objects now, gives way to typed reads. Its record of reads holds record positions and versions.
 
+## Publishing the store
+
+The sim's property store publishes its own store to the build and the UI as the sim publishes its frame store. The
+replicas' stores stay unpublished until steps 3 and 4 remove them.
+
+**Frames.** The store keeps one frame open for the sim's writes. The extraction publishes it right after the sim
+store's write and begins the next one at once (`PropertyStore.publish`). Every write of a game frame lands in that
+frame's slot. The frame message carries the store's frame (`propsFrame`) and the store's table changes (`propsTables`).
+
+**Page stamps.** The writer's `begin` copies forward only the pages that a frame stamped. The generated setters stamp
+their pages. The writes in place of the value words, the parents, the answers' owners and their hash stamp theirs
+through one helper (`_PropRows.stamped`), which calls `Table.poolChanged` once for each 16 KB page of the range. It
+also marks the entity's component changed, which the change logs of a reader then hold. A write in place without a
+stamp is a bug: the writer loses it at its next frame in another slot.
+
+**The sim's own memos.** The answers of the parents and the memo of the deep version are the sim's caches, which
+reads write. They stay in the published store and stamp their pages like any write. Their pages are copied forward
+with the rest. A census of the copied bytes (`FrameWriter.copiedBytes`) decides whether they move to an unpublished
+store of their own later.
+
+**Slots.** The store has 6 slots, as the sim store has. Each slot holds the whole store, which is about 1 MB at its
+first size and doubles with each making again. The UI binds the slot of each frame that it applies. The build
+keeps the slots of the frames that it has not built and binds the one it builds, as it does with the sim store. A
+`begin` that finds every slot held leaves no open frame. The sim then waits for a slot before its next tick
+(`waitForSlot`), and `slotWaits` counts those waits. A write outside an open frame throws.
+
+**A store made again.** The making again of the store gives a new writer with new slots. Its descriptor goes in the
+next frame's tables. A reader attaches to the new store when it applies those tables. It keeps its reader of the old
+store until it binds a frame of the new one, which keeps a frame that the build still holds readable. The old writer
+closes once its readers have detached. A frame gives its store as the count of stores made (`propsStore`), and a
+reader binds a frame only in the store of that count.
+
+**Tables for readers.** A frame's tables hold the descriptor of a new store, the sets made since the last frame with
+their entity, store key and name, the entities let go, the type names new since the last frame and the Strings that
+took an id since the last frame with their ids. A reader applies them in frame order. A String id that is freed and
+given again comes with the frame that gives it again, which is later than every slot that still holds the old one.
+
+**The values of the object form.** A container, a map of a `$type`, a typed list and the rest have the object form,
+which only the sim's Dart table holds. The store gets a pool of their bytes (`PropBytes.data`, u8) with one range per
+set. A record of the object form holds its bytes' offset and length in its first two words. The bytes are a tagged
+form of the typed-mirror JSON value: null, bool, int, double, a String by id, a list and a map with String keys by
+id. A write encodes the value. A change in place (`PropSet.noteValueMutated`) encodes the record again and moves its
+version. A value that outgrows its place goes at the range's end, and the range is compacted when the bytes of
+replaced values are half of it. A reader decodes a value when it asks for it and keeps the decoded value by the
+record's version.
+
+**Pinning.** A build or UI frame binds the store's frame of the snapshot that it applies, through the reader of the
+store that the frame gives, and holds it until it binds the next one. The look's and the binding's reads of that frame
+read that slot. A frame whose slot has not arrived waits for it, as the sim store's do (`GameView.slotArrival`).
+
+**Steps.** Each step is exact on its own: the replicas keep their delta until steps 3 and 4.
+
+1. The stamped writes and the frames: the helper, `PropertyStore.publish` at the extraction and the frame's
+   `propsFrame` and `propsStore`. No reader yet.
+2. The tables and the readers: `PropTables` in the frame message, `PropsReader` on the build and the UI, attached and
+   bound by `GameView`, the sim's wait for a slot and the old store's close.
+3. The bytes of the object form, with the readers' decode.
+4. Steps 3 and 4 of the plan read through the readers.
+
 ## Snapshots
 
 A snapshot writes each set from its rows: the flags, the keys in order with their type and value, the parents, the
@@ -586,13 +645,4 @@ mcsm_look have no error or warning. The lints `alloc` and `code_shape` pass on t
 #### Steps 3 and 4
 
 Not started. The build and the UI read the sim's sets in place only when the property store's own store is published
-to their isolates. These parts are not built yet:
-
-- The store's frames and slots. The store now stays in its first frame. Its in-place writes of the words, the parents,
-  the answers' owners and their hash do not stamp their pages. A published store needs both, and a reader on another
-  isolate attaches by a descriptor that the frame message carries.
-- The making again of the store, which a reader must follow to the new store.
-- The values of the object form, which only the sim's Dart table holds now. A reader needs them as bytes in a pool
-  (`PropBytes`) or as a typed form.
-- The reader (`PropRows`): a set by entity, its own index, its parents depth first with visited sets marked by an
-  epoch, and typed reads.
+to their isolates, which [Publishing the store](#publishing-the-store) designs.
