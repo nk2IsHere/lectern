@@ -31,6 +31,75 @@ void main() {
       () => _compare(agents),
     );
   }
+
+  test(
+    'poses on 4 workers are the poses on one isolate while the asset '
+    'tables are made again before the pool starts end',
+    _growing,
+  );
+}
+
+/// Each of the first 40 frames plays a chore of 64 resources whose group
+/// masks are new. Their plan rows make the plan table again three times in
+/// these frames. The pool starts of these growths end only after frame 39.
+/// The frames after it mix on the workers.
+Future<void> _growing() async {
+  const agents = 12, chores = 40, perChore = 64;
+  fx
+    ..json('manifest.json', {
+      'agents': [
+        {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+        for (var i = 0; i < agents; i++)
+          {'name': 'J$i', 'kind': 'character', 'skeleton': 'skM1_jesse.skl'},
+      ],
+    })
+    ..clip('walk', keys: [(0, 0), (1, 1), (2, 0.5), (4, 2)]);
+  for (var c = 0; c < chores; c++) {
+    fx.chore(
+      'c$c.chore',
+      chore(
+        'c$c.chore',
+        0.5,
+        [
+          for (var k = 0; k < perChore; k++)
+            anm('walk', 100 + k, groups: {'AG_Face': (k + 1) / 128}),
+        ],
+        [
+          for (var i = 0; i < agents; i++)
+            ('J$i', [for (var k = 0; k < perChore; k++) k]),
+        ],
+      ),
+    );
+  }
+  final serial = engine(), pooled = engine();
+  await pooled.poses.startWorkers(4);
+  pooled.poses.parallelOps = 0;
+  final gen = pooled.poses.assets.generation;
+  var runs = 0;
+  for (var f = 0; f < chores + 30; f++) {
+    for (final e in [serial, pooled]) {
+      if (f < chores) e.play('c$f.chore');
+      e.advance(1 / 30);
+    }
+    final want = serial.evaluate(), got = pooled.evaluate();
+    for (var i = 0; i < agents; i++) {
+      final a = 'J$i';
+      expect(_pose(got[a]!.pose), _pose(want[a]!.pose), reason: '$a $f');
+      expect(
+        _pose(got[a]!.absolutePose),
+        _pose(want[a]!.absolutePose),
+        reason: '$a $f',
+      );
+    }
+    if (f == chores - 1) {
+      expect(pooled.poses.assets.generation - gen, greaterThanOrEqualTo(3));
+      if (pooled.poses.starting case final s?) await s;
+      runs = pooled.poses.pooledRuns;
+    }
+  }
+  expect(pooled.poses.pooledRuns - runs, greaterThan(10));
+  await pooled.closePoses();
+  await serial.closePoses();
 }
 
 Future<void> _compare(int agents) async {
