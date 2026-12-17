@@ -16,13 +16,18 @@ final class _GroupMasks {
   int stamp = -1;
   static int _stamps = 0;
 
+  /// The most lights that the masks hold a bit for. The lights past them
+  /// have none.
+  static const maxLights = 62;
+
   /// The mask of group [g].
   int of(String g) => _masks[g] ?? 0;
 
   /// Makes the masks of [lights] unless they are the last ones.
   void update(List<TtLight> lights) {
-    var same = lights.length == _lights.length && stamp >= 0;
-    for (var k = 0; same && k < lights.length; k++) {
+    final n = lights.length < maxLights ? lights.length : maxLights;
+    var same = n == _lights.length && stamp >= 0;
+    for (var k = 0; same && k < n; k++) {
       same =
           identical(lights[k], _lights[k]) &&
           identical(lights[k].groups, _groups[k]);
@@ -35,7 +40,7 @@ final class _GroupMasks {
     _masks.clear();
     _lights.clear();
     _groups.clear();
-    for (var k = 0; k < lights.length; k++) {
+    for (var k = 0; k < lights.length && k < maxLights; k++) {
       final l = lights[k];
       _lights.add(l);
       _groups.add(l.groups);

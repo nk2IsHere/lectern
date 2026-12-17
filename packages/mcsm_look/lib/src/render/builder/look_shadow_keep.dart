@@ -19,8 +19,10 @@ final class _ShadowMap {
 final class _ShadowScratch {
   final lights = KeptList<TtLight>();
 
-  /// The groups of [lights] and of [gobos] as bits.
+  /// The groups of [lights], of [gobos] and of the view's lights that cast
+  /// (LookPasses._castLights) as bits.
   final lightMasks = _GroupMasks(), goboMasks = _GroupMasks();
+  final castMasks = _GroupMasks();
   final maps = <_ShadowMap>[];
   final casters = KeptList<_ShadowAgent>();
   final gobos = KeptList<TtLight>();

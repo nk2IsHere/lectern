@@ -600,6 +600,7 @@ class LookPasses extends PassSet {
       ...shadowLights(frame.lights),
       ...mapShadowLights(frame.lights),
     ];
+    _shadowScratch.castMasks.update(_castLights);
     final excluded = _excluded(
       frame.agent(rtt?.view ?? cam.agent).excludeAgents,
       source,

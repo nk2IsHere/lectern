@@ -29,6 +29,11 @@ final class _AgentSets {
   Set<String>? castGroups;
   AgentLook? castGroupsLook;
 
+  /// The bits of the view's lights that cast that [castGroups] cast into,
+  /// of the masks of [castStamp] ([_GroupMasks]).
+  int castBits = 0, castStamp = -1;
+  Set<String>? castBitsOf;
+
   /// Each set's texture instance epoch when its mode was read
   /// (AgentLook.textureInstanceEpochOf: a texture instance's keys read
   /// again with the look kept, its alpha mode among them).

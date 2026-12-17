@@ -320,10 +320,21 @@ extension _TtAgentKeep on LookPasses {
       groups = kept.castGroups = _castGroupsOf(look, kept.sets);
       kept.castGroupsLook = look;
     }
-    for (var i = 0; i < _castLights.length; i++) {
-      if (castsFor(look, _castLights[i], groups)) return true;
+    // A light of the view's lights that cast is a bit of their masks.
+    final masks = _shadowScratch.castMasks;
+    if (_castLights.length > _GroupMasks.maxLights) {
+      for (var i = 0; i < _castLights.length; i++) {
+        if (castsFor(look, _castLights[i], groups)) return true;
+      }
+      return false;
     }
-    return false;
+    if (kept.castStamp != masks.stamp || !identical(kept.castBitsOf, groups)) {
+      kept
+        ..castBits = _TtShadowMasks._castBitsOf(look, groups, masks)
+        ..castStamp = masks.stamp
+        ..castBitsOf = groups;
+    }
+    return kept.castBits != 0;
   }
 
   // alloc-cold: an agent's sets or look made again
