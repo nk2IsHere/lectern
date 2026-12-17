@@ -91,7 +91,8 @@ output.
   parameter or getter and doubles passed through a function-typed callback box each value. Profile after each change
   to a per-agent walk.
 - Flutter GPU's leaf natives take kept native pointers (flutter_gpu G11).
-- crc64 property keys are looked up unboxed (`_KeyMap` on an `Int64List` index).
+- A property set's own keys are records of the property store's own ECS store, read with one int64 compare of the
+  crc64 in the probe.
 - No walk over a map's keys on a per-frame path: a walk makes two iterator objects. Use `forEach` through a tear-off
   made once in a `late final` field.
 - No VM collection is cleared and refilled per frame. Per-frame scratch is a `KeptMap`, `KeptSet` or `KeptList` field of
