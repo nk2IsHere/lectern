@@ -29,7 +29,7 @@ final class BuildJoints {
   final int workers;
   final _k = JointKernel();
 
-  int _capacity = 256, _records = 256 * 80, _used = 0;
+  int _capacity = 256, _records = 64 * 80, _used = 0;
   late AssetTable _table = JointRowViews.create(_capacity, _records);
 
   /// The rows, made again when full.

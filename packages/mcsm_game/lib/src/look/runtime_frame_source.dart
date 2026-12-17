@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:io' show Platform, stderr;
 import 'dart:typed_data';
@@ -963,14 +964,9 @@ class RuntimeFrameSource
   final _skins = <String, _AgentSkin>{};
   int _skinGen = 0;
 
-  /// The binds of the posed skeletons, the kernel that makes the rows of an
-  /// agent here and the joint rows of the sim store's entities, made at
-  /// the first read of a store.
-  // alloc: once per frame source
-  final _jointBinds = JointBinds();
-  // alloc: once per frame source
-  final _jointKernel = JointKernel();
-  BuildJoints? _buildJoints;
+  /// The binds, the kernel and the joint rows of the frame sources over
+  /// [runtime].
+  late final _jointState = _SharedJoints.of(runtime);
 
   /// The scratch rows and the palette lists of [_skin] and [_joints].
   final _rows = _RowTables();

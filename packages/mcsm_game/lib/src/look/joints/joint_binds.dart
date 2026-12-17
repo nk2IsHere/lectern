@@ -57,7 +57,7 @@ final class JointBinds {
 
   /// Moves with each table made.
   int generation = 0;
-  int _rows = 64, _joints = 64 * 160;
+  int _rows = 32, _joints = 32 * 128;
   int _used = 0, _usedJoints = 0;
 
   /// The skeleton and layout of each row, in order.

@@ -102,6 +102,52 @@ final class _AgentSkin {
 
 final _noPose = Float32List(0);
 
+/// The binds of the posed skeletons, the kernel that makes an agent's rows
+/// here and the joint rows of the sim store's entities, one of each for the
+/// frame sources over one runtime.
+final class _SharedJoints {
+  // alloc-cold: once per runtime
+  _SharedJoints() {
+    _finalizer.attach(this, _memory, detach: this);
+  }
+
+  final binds = JointBinds();
+  final kernel = JointKernel();
+
+  /// The joint rows, made at the first read of a store.
+  BuildJoints get build => _build ??= _newBuild();
+  BuildJoints? _build;
+
+  // alloc-cold: once per runtime
+  BuildJoints _newBuild() =>
+      _memory.build = BuildJoints(binds, workers: jointWorkers);
+
+  late final _memory = _JointMemory(binds);
+  static final _finalizer = Finalizer<_JointMemory>((m) => m.free());
+
+  static final _ofRuntime = Expando<_SharedJoints>('joint rows');
+
+  // alloc-cold: once per frame source
+  static _SharedJoints of(Object runtime) =>
+      _ofRuntime[runtime] ??= _SharedJoints();
+}
+
+/// The native memory of a [_SharedJoints], which its finalizer frees.
+final class _JointMemory {
+  _JointMemory(this.binds);
+  final JointBinds binds;
+  BuildJoints? build;
+
+  void free() {
+    final b = build;
+    if (b != null) {
+      unawaited(b.close());
+    } else {
+      binds.close();
+    }
+  }
+}
+
 /// A palette's rows as last given, and the agent frame they are of: the
 /// same list again while they hold bit for bit, else the other of two
 /// lists refilled (perf: a list per changed palette a frame). Rows hold
@@ -347,7 +393,7 @@ extension _FrameSkins on RuntimeFrameSource {
     SkeletonData sk,
     bool again,
   ) {
-    final j = _buildJoints ??= BuildJoints(_jointBinds, workers: jointWorkers);
+    final j = _jointState.build;
     j.update(store);
     final id = store.liveIdOfKey(_slice.agentKey(s.agent));
     if (id < 0 || !j.rowsOf(id, sk, s.skin)) return false;
@@ -420,7 +466,7 @@ extension _FrameSkins on RuntimeFrameSource {
       slots = n;
       layout = JointBinds.byJoint;
     }
-    final b = _jointBinds.rowOf(sk, layout, slotOf);
+    final b = _jointState.binds.rowOf(sk, layout, slotOf);
     var held = false;
     if (compare) {
       final same = s.samePose(data, at, slots * 7);
@@ -436,8 +482,8 @@ extension _FrameSkins on RuntimeFrameSource {
         ..ownJoints = Float32List(n * 16)
         ..ownRows = Float32List(n * 12);
     }
-    _jointKernel.pose(
-      _jointBinds.views,
+    _jointState.kernel.pose(
+      _jointState.binds.views,
       b,
       data,
       at,
