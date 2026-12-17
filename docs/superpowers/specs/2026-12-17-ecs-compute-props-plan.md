@@ -319,3 +319,119 @@ recorded samples, but its symbols were deleted before the report and a rebuild d
 - A second quiet timing round of Beacon Town and Fred Town.
 - A profile of the branch's sim, which would show the share of `ChorePoses.beginFrame`.
 - `route_bench --mirror=1` in Beacon Town on main.
+
+### Step 2a: the own keys as records
+
+The branch `fix-props2a` is main 3f9f41580 with this plan's update and two commits: the records (afc1b9366) and
+`snap_check --save` (5fe310e24). The full pass ran on 799f64f15, which `same_code` proves to differ from them in
+comments and the lowered alloc baseline only.
+
+Each property store has a prismarine_ecs store of its own (`props/props.yaml`). A set gets an entity at its first key.
+Its records are in insertion order in two pools: `PropRecords.crc` holds the crc64 as two u32 words and
+`PropRecords.info` holds the type id, the version of the record's last write or removal and the kind. `PropIndex.entries`
+is the open-addressing index over them. The values are a Dart table beside the pools, by the record's place in the crc
+pool. A read compares the crc64 as one int64 over a view of the crc pool and reads the value in its probe. A set keeps
+the offsets of its ranges with the store's generation. The generation moves when a scene outgrows the store and the
+store is made again with twice the room. A set that is let go frees its entity through a finalizer. The store stays in
+its first frame and is not published. No reader on another isolate reads it in this step.
+
+`_KeyMap` goes with its file. `_InheritedKeys` stays until 2c, in `prop_inherited.dart`. The snapshot writes and reads
+the own keys with the bytes of `w.map` and `r.mapInto`. The snapshot differ compares a set's own keys and values in
+order through a view (`snapDiffViews`) in place of the map's fields. `snap_check --save` writes each snapshot's bytes
+for a comparison of two builds' snapshots byte for byte.
+
+#### The microbench
+
+`benchmark/prop_reads.dart` builds the sets of the census's two windows: their count, the keys of a set between the
+census's percentiles (98,887 and 102,439 keys against the census's 94,897 and 98,424) and the distinct keys. It times
+rounds of 1,000,000 own-key reads, spread over every set or hot over 1,000 sets, with the key found at 95, 70 or 30 %.
+The baseline is `_KeyMap`'s lookup as main has it. The table gives ns a read, the median of 15 rounds, of two runs
+back to back with the first run's number first, AOT on the workstation at a load of 2.
+
+| Reads | Found | Beacon Town, `_KeyMap` | Beacon Town, records | Fred Town, `_KeyMap` | Fred Town, records |
+|---|---|---|---|---|---|
+| Spread | 95 % | 18.82, 22.97 | 20.52, 22.79 | 26.50, 27.94 | 23.30, 24.55 |
+| Spread | 70 % | 20.03, 21.11 | 21.06, 21.27 | 29.77, 59.71 | 22.87, 34.11 |
+| Spread | 30 % | 23.07, 21.92 | 23.56, 20.90 | 34.95, 53.74 | 23.06, 28.79 |
+| Hot | 95 % | 8.86, 9.06 | 8.63, 8.86 | 9.17, 14.36 | 8.00, 12.12 |
+| Hot | 70 % | 11.56, 11.91 | 10.93, 11.20 | 11.87, 11.91 | 10.10, 10.26 |
+| Hot | 30 % | 13.68, 13.76 | 13.11, 12.78 | 12.19, 12.57 | 10.69, 10.88 |
+
+The records are faster in every hot case, by 0.2 to 2.2 ns, and in every spread case of Fred Town. Beacon Town's spread
+reads are within the noise: 1.7 ns slower at 95 % in the first run and 0.2 ns faster in the second. The census's sim
+reads are mostly walks over every agent, which is the hot case. Two earlier forms of the read were slower than
+`_KeyMap` when hot, at a load of 11 in Beacon Town at 95 %: the crc64 compared as two words with a second lookup of the
+value (12.50 against 10.55 ns) and the same with the value read in the probe (11.74 ns). The int64 compare is the form
+kept.
+
+#### Timing
+
+The player on the RTX under the timing lock, release builds, each route from its start without snapshots, the poses
+and clocks on 4 workers, ms at p50, p90 and p99 of the windows of the stores' items. Main is 48df5900c, which is main
+3f9f41580 with this plan's update. The runs of a pair are back to back, with other agents' runs between some of them.
+Load is the machine's load average at the run's start and end.
+
+| Window | Run | Load | Tick | Chores | Movers | UI apply | Build apply | Build |
+|---|---|---|---|---|---|---|---|---|
+| Beacon Town | main, pair 1 | 5.9, 6.9 | 5.11 / 6.20 / 7.42 | 1.18 / 1.44 / 1.71 | 1.54 / 1.93 / 2.22 | 0.06 / 0.07 / 0.10 | 0.08 / 0.15 / 0.20 | 3.99 / 5.68 / 7.45 |
+| | branch, pair 1 | 2.9, 1.7 | 3.39 / 4.02 / 4.89 | 0.75 / 0.85 / 1.02 | 1.02 / 1.21 / 1.46 | 0.05 / 0.06 / 0.07 | 0.06 / 0.07 / 0.12 | 3.07 / 4.19 / 4.98 |
+| | branch, pair 2 | 0.4, 2.4 | 3.32 / 4.46 / 5.75 | 0.74 / 1.01 / 1.33 | 1.01 / 1.33 / 1.73 | 0.05 / 0.07 / 0.08 | 0.06 / 0.08 / 0.16 | 2.96 / 4.53 / 5.54 |
+| | main, pair 2 | 2.1, 1.6 | 3.45 / 4.06 / 5.06 | 0.75 / 0.87 / 1.04 | 1.04 / 1.21 / 1.48 | 0.04 / 0.06 / 0.07 | 0.06 / 0.07 / 0.12 | 3.17 / 4.25 / 5.02 |
+| Fred Town | branch | 1.5, 2.9 | 3.16 / 4.03 / 5.43 | 0.73 / 0.93 / 1.23 | 0.76 / 1.01 / 1.32 | 0.05 / 0.06 / 0.09 | 0.06 / 0.11 / 0.17 | 3.94 / 5.42 / 6.91 |
+| | main | 2.9, 3.3 | 3.17 / 4.24 / 5.78 | 0.74 / 1.00 / 1.32 | 0.82 / 1.05 / 1.48 | 0.04 / 0.06 / 0.08 | 0.06 / 0.10 / 0.16 | 4.17 / 5.22 / 6.61 |
+| Sky City | main | 3.1, 1.9 | 4.36 / 5.77 / 8.29 | 1.27 / 1.81 / 2.58 | 1.84 / 2.27 / 3.12 | 0.05 / 0.06 / 0.11 | 0.11 / 0.16 / 0.45 | 3.29 / 4.48 / 5.99 |
+| | branch | 5.3, 2.0 | 4.40 / 5.20 / 7.64 | 1.24 / 1.52 / 2.38 | 1.89 / 2.24 / 2.93 | 0.05 / 0.07 / 0.11 | 0.11 / 0.14 / 0.39 | 3.24 / 4.25 / 6.79 |
+
+The tick at p50 is the same as main's within 0.13 ms in every pair but Beacon Town's first, where other agents' builds
+loaded main's run. The branch's p90 and p99 are lower than main's in Fred Town and Sky City. In Beacon Town's second
+pair they are higher, in its chores and movers phases too, while the load rose from 0.4 to 2.4 during the run. In the
+first pair the branch's p90 and p99 in Beacon Town, 4.02 and 4.89 ms, are close to main's of the second pair, 4.06 and
+5.06 ms. An earlier pair in Beacon Town at a load of 2, with the crc64 compared as two words, gave 3.39 / 4.03 / 4.98
+against main's 3.44 / 4.00 / 4.93. The step does not touch the UI's apply, the build's apply and the build, which do
+not move.
+
+#### Exactness
+
+- `route_bench` fingerprints are main's byte for byte in all six windows: the courtyard, D1's route, the escape, Beacon
+  Town, Fred Town and Sky City.
+- Plan digests over a replica are main's in Beacon Town, the escape and the courtyard, 30 each.
+- Snapshots of `snap_check --save` are main's byte for byte, 11 of them: Beacon Town at 100, 440 and 480 s, the escape
+  at 760 and 790 s, the courtyard at 10 and 18 s, Fred Town at 1605 and 1618 s and Sky City at 2380 and 2410 s. Each of
+  the 22 restored sessions of both trees writes the same bytes again.
+- `route_bench --mirror=1 --mirror-sets=30` from each route's start, with fix-stalepose's pose fix (681971a7e) and
+  mirror options (725afcdcf) on top of the branch, finds no difference over the courtyard (850 checks), D1's route
+  (3,601), the escape (24,081), Beacon Town past main's stop at 75.46 s (44,578), Fred Town (106,858) and Sky City
+  (72,511).
+- Captures on Vulkan are byte for byte main's of the same hour, with the same events and audio: D1's 24 frames, Beacon
+  Town's 8, Fred Town's 5 and the courtyard's 4. The first capture of Beacon Town differed at 458.00 s in 36 pixels of
+  a 15 × 6 area by 1 of 255 in one channel. Its one repeat is main's.
+
+#### Allocation
+
+`alloc_check` of every window over the gate's data mirror, KB a frame of the sim, the build and the UI. Every window is
+within its budget.
+
+| Window | Main | Branch |
+|---|---|---|
+| S1's courtyard | 79.1, 241.5, 51.7 | 79.4, 241.5, 51.7 |
+| The Witherstorm escape | 123.9, 590.0, 179.1 | 122.8, 590.0, 179.1 |
+| Beacon Town | 89.8, 106.8, 11.5 | 89.8, 106.8, 11.5 |
+| Fred Town | 159.4, 187.7, 25.3 | 159.4, 187.8, 25.3 |
+
+The sim's bytes are 0.3 KB above main's in the courtyard and 1.1 KB below in the escape. The alloc lint finds 7 places
+fewer in mcsm_runtime than main's baseline, which the branch lowers.
+
+#### Tests and lints
+
+The tests of mcsm_chore (380), mcsm_runtime (105, with a test of the store made again for its entities and its pools),
+mcsm_game (643, 12 skipped) and mcsm_look (304) and the player's sim tests (20) pass. The lints `code_shape`, `alloc`
+and `game_names` pass on the workstation and `privacy_check` passes on the Mac. `lint analyze` on the workstation fails
+as main's tree does there, with the same findings: the flutter packages that the container does not resolve and
+`mods/hdr`. `flutter analyze` of the player gives 7 issues, none of them an error or a warning.
+
+#### Not checked in step 2a
+
+- A second pair of Fred Town and Sky City, and a third of Beacon Town on a quiet machine.
+- `lint analyze` with every package resolved.
+- The release of a set's entity by the finalizer, which no test reaches, and the store's native memory.
+- A profile of the sim's reads in place, which would show the share of the own-key reads.
