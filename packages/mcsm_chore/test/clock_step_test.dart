@@ -160,6 +160,70 @@ void main() {
     }
   }
 
+  // Each chore file has curves of its own, so 400 chores make the curves'
+  // table again twice while the pool starts.
+  test('bindings stay ChoreInst.update\'s while the curves outgrow their '
+      'table and the pool starts again', () async {
+    fx.clip('a', x: 1);
+    for (var i = 0; i < 400; i++) {
+      fx.chore(
+        'm$i.chore',
+        chore(
+          'm$i.chore',
+          4 + i / 100,
+          [
+            resource(
+              file: 'a.anm',
+              typeCrc: TypeCrc.animation,
+              resLength: 4,
+              values: [
+                kv('float', 'Time', [sample(0, 0.0, 3), sample(4, 1.0, 3)]),
+                kv('float', 'contribution', [sample(0, 0.5), sample(2, 1.0)]),
+                kv('float', 'additive', [sample(0, 0.0), sample(3, i / 400)]),
+              ],
+            ),
+          ],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    }
+    final e = engine()..poses.parallelClocks = 1;
+    final start = e.poses.startWorkers(2);
+    final slice = SliceIndex(fx.path);
+    final refs = <ChoreInst>[];
+    for (var i = 0; i < 400; i++) {
+      final d = slice.chore('m$i.chore')!;
+      final c = Controller(length: d.length)
+        ..looping = true
+        ..play();
+      refs.add(ChoreInst(d, controller: c, loader: slice.chore));
+      e.play('m$i.chore').looping = true;
+    }
+    for (var f = 0; f < 30; f++) {
+      e.advance(0.07);
+      for (final r in refs) {
+        r.controller.advance(0.07);
+        r.update();
+      }
+      e.evaluateValues();
+      final got = e.playing.toList();
+      for (var i = 0; i < got.length; i++) {
+        expect(
+          stateOf(bindingsOf(got[i]).single),
+          stateOf(bindingsOf(refs[i]).single),
+          reason: 'frame $f chore $i',
+        );
+      }
+      if (f == 10) await start;
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(e.poses.assets.generation, greaterThanOrEqualTo(1));
+    expect(e.poses.pooledRuns, greaterThan(0));
+    await e.closePoses();
+  });
+
   test('bindings of three depths on one isolate are ChoreInst.update\'s', () {
     return compare(workers: 0);
   });
