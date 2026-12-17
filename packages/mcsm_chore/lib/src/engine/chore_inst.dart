@@ -418,8 +418,9 @@ class ChoreInst {
   /// Data problems met while instancing, shared by the whole tree.
   final List<String> problems;
 
-  /// A root's entity of its time in the engine's store and the deepest depth
-  /// of its bindings, -1 while it is not bound. Kept by the engine.
+  /// The entity of a root's or a look-at axis chore's time in the engine's
+  /// store and a root's deepest depth of its bindings, -1 while it is not
+  /// bound. Kept by the engine.
   int clockEntity = -1, clockDepth = -1;
 
   /// Every binding of every agent instance, in agent order.

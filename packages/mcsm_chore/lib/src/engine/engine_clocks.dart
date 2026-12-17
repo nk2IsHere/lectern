@@ -31,8 +31,10 @@ extension ChoreEngineClocks on ChoreEngine {
   }
 
   /// Binds the bindings of [inst], whose time is in entity [chore], at
-  /// [depth] and those of its nested chores below. Returns the deepest depth
-  /// of a binding, -1 for none.
+  /// [depth] and those of its nested chores below. A look-at's axis chores
+  /// get an entity of their own that no step marks. The poses pass updates
+  /// their bindings once the solve has set their time. Returns the deepest
+  /// depth of a binding, -1 for none.
   int _bindInst(ChoreInst inst, int chore, int depth) {
     var deepest = -1;
     final agents = inst.agents;
@@ -46,6 +48,15 @@ extension ChoreEngineClocks on ChoreEngine {
         if (b.nested case final n?) {
           final d = _bindInst(n, id, depth + 1);
           if (d > deepest) deepest = d;
+        }
+        if (b.lookAt case final la?) {
+          for (var ax = 0; ax < 2; ax++) {
+            final axis = (ax == 0 ? la.x : la.y)?.$1;
+            if (axis == null) continue;
+            axis.clockEntity = poses.spawnChore();
+            final d = _bindInst(axis, axis.clockEntity, 0);
+            if (d > deepest) deepest = d;
+          }
         }
       }
     }
@@ -74,6 +85,15 @@ extension ChoreEngineClocks on ChoreEngine {
           _clockRows[depth]--;
         }
         if (b.nested case final n?) _unbindInst(n, depth + 1);
+        if (b.lookAt case final la?) {
+          for (var ax = 0; ax < 2; ax++) {
+            final axis = (ax == 0 ? la.x : la.y)?.$1;
+            if (axis == null || axis.clockEntity < 0) continue;
+            _unbindInst(axis, 0);
+            _posesOrNull?.despawnClock(axis.clockEntity);
+            axis.clockEntity = -1;
+          }
+        }
       }
     }
   }
