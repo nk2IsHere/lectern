@@ -156,8 +156,8 @@ extension ChoreEngineValues on ChoreEngine {
                 ..clear())[_names[crc] ?? crc] =
               value;
         default:
-          (props ??= (target._ownProps ??= KeptMap())..clear())[_names[crc] ??
-                  crc] =
+          (props ??= (target._ownProps ??= KeptMap())
+                ..clear())[_names[crc] ?? crc] =
               value;
       }
     }

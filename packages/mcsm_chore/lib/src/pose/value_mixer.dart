@@ -461,8 +461,7 @@ final class ValueMixer {
         final s = _ew[e] * remA;
         for (var k = 0; k < l; k++) {
           _acc[k] =
-              (k < accN ? _acc[k] : 0.0) +
-              (k < ch ? _ev[4 * e + k] * s : 0.0);
+              (k < accN ? _acc[k] : 0.0) + (k < ch ? _ev[4 * e + k] * s : 0.0);
         }
         accN = l;
         any = true;
