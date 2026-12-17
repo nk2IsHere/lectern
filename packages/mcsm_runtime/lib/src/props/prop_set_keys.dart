@@ -104,7 +104,7 @@ extension PropSetKeys on PropSet {
     final target = full || _struct
         ? (_writeTarget == null ? 0 : store._ref(_writeTarget!))
         : null;
-    final first = out.n;
+    final first = out.n, firstKey = out.keys;
     int? tail;
     if (full) {
       for (var i = 0; i < _used; i++) {
@@ -126,7 +126,7 @@ extension PropSetKeys on PropSet {
           final k = dirty[i];
           if (!inserted.contains(k) || !_holds(k)) out.key(this, k);
         }
-        tail = out.n - first;
+        tail = out.keys - firstKey;
         for (var i = 0; i < _used; i++) {
           if (_valueAt(i) != null && inserted.contains(_crcAt(i))) {
             out.record(this, i);
@@ -144,7 +144,7 @@ extension PropSetKeys on PropSet {
       parents: parentIds,
       writeTarget: target,
       first: first,
-      count: out.n - first,
+      count: out.keys - firstKey,
       tail: tail,
     );
     _sent = true;

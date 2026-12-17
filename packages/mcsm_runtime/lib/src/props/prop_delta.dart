@@ -2,13 +2,13 @@
 part of 'property_store.dart';
 
 /// The key records of the next [PropDelta], kept between deltas. A key's
-/// value is copied from its record's words. A value of the object form
-/// goes as the [PropValue].
+/// value is copied from its record's words, as many as its form takes. A
+/// value of the object form goes as the [PropValue].
 final class _DeltaOut {
-  Int64List _buf = Int64List(64 * _keyWords);
+  Int64List _buf = Int64List(512);
 
-  /// The keys written since the last [take].
-  int n = 0;
+  /// The words and the keys written since the last [take].
+  int n = 0, keys = 0;
   List<PropValue>? objects;
 
   /// The type names below this id were sent.
@@ -16,7 +16,7 @@ final class _DeltaOut {
 
   /// Starts the next delta.
   void begin() {
-    n = 0;
+    n = keys = 0;
     objects = null;
   }
 
@@ -27,34 +27,35 @@ final class _DeltaOut {
       record(set, i);
       return;
     }
-    final at = _room();
-    final b = _buf;
-    b[at] = crc;
-    b[at + 1] = _removedForm;
-    b.fillRange(at + 2, at + _keyWords, 0);
+    final at = _room(2);
+    _buf
+      ..[at] = crc
+      ..[at + 1] = _removedForm;
   }
 
   /// Record [i] of [set], a held one.
   void record(PropSet set, int i) {
     final r = set._rows;
     final inf = set._inf + i * _infoWords, rec = set._rec + i;
-    final form = r.info[inf + 3];
-    final at = _room();
+    final form = r.info[inf + 3], words = _formWords(form);
+    final at = _room(2 + words);
     final b = _buf;
     b[at] = r.crc[rec];
-    b[at + 1] = form;
-    b[at + 2] = r.info[inf];
-    final w = set._wrd + i * _wordsPer;
-    b.setRange(at + 3, at + _keyWords, r.wordBits, w);
-    if (form == _formObject) {
+    b[at + 1] = form | r.info[inf] << 32;
+    if (words > 0) {
+      final w = set._wrd + i * _wordsPer;
+      b.setRange(at + 2, at + 2 + words, r.wordBits, w);
+    } else if (form == _formObject) {
       // alloc: a frame that sends a value of the object form
       (objects ??= []).add(r.values[rec]!);
     }
   }
 
-  int _room() {
-    final at = n++ * _keyWords;
-    if (at + _keyWords > _buf.length) _grow();
+  int _room(int words) {
+    keys++;
+    final at = n;
+    n += words;
+    if (n > _buf.length) _grow();
     return at;
   }
 
@@ -63,11 +64,18 @@ final class _DeltaOut {
 
   /// The key records of the delta.
   Int64List take() {
-    final len = n * _keyWords;
     // alloc: a frame's changed keys, which the replicas get
-    return Int64List(len)..setRange(0, len, _buf);
+    return Int64List(n)..setRange(0, n, _buf);
   }
 }
+
+/// The value words that a value of [form] takes in a key record.
+int _formWords(int form) => switch (form & 0xFF) {
+  _formBool || _formInt || _formDouble || _formString => 1,
+  _formSym || _formHandle => form & _formNamed != 0 ? 2 : 1,
+  _formList => form >> 8 & 0xF,
+  _ => 0,
+};
 
 /// A replica's type names and Strings by the tracked store's ids.
 final class _DeltaIn {
@@ -89,21 +97,22 @@ final class _DeltaIn {
     }
   }
 
-  /// The value of the key record at [at] of [bits] (as doubles [floats]),
-  /// with the object form's from [d].
+  /// The value of the key record at [at] of [bits] (as doubles [floats])
+  /// with the head [head], or [d]'s object [object] for the object form.
   PropValue value(
     PropDelta d,
     Int64List bits,
     Float64List floats,
     int at,
+    int head,
     int object,
   ) {
-    final form = bits[at + 1];
+    final form = head & 0xFFFFFFFF;
     if (form == _formObject) return d.objects[object];
     // alloc: a value given back from its words, at a replica's apply
     return PropValue(
-      types[bits[at + 2]],
-      _decodeWords(form, bits, floats, at + 3, strings),
+      types[head >>> 32],
+      _decodeWords(form, bits, floats, at + 2, strings),
     );
   }
 }

@@ -172,8 +172,8 @@ String inferPropType(Object? v) => switch (v) {
 };
 
 /// One set's changes in a [PropDelta]. A [full] change holds every own key
-/// in order, any other its changed keys. They are [count] of the delta's
-/// key records from [first]. [parents], [writeTarget] (0 for none) and
+/// in order, any other its changed keys. They are [count] key records from
+/// word [first] of the delta's keys. [parents], [writeTarget] (0 for none) and
 /// [flags] are null when they did not change.
 final class PropSetChange {
   const PropSetChange(
@@ -203,9 +203,9 @@ final class PropSetChange {
 }
 
 /// A tracked [PropertyStore]'s changes between two [PropertyStore.takeDelta]
-/// calls. Each changed key is a record of [_keyWords] words with the
-/// crc64, the form ([_removedForm] for a removed key), the type id and the
-/// value's four words. A value of the object form is the next of [objects]. The
+/// calls. Each changed key is a record of the crc64, a word of the form
+/// ([_removedForm] for a removed key) with the type id above it, and the
+/// value words that the form takes ([_formWords]). A value of the object form is the next of [objects]. The
 /// type names from id [typesFrom] on and the Strings of [stringIds] are
 /// new to the replica.
 final class PropDelta {
@@ -227,16 +227,20 @@ final class PropDelta {
   final List<String> strings;
 
   /// [c]'s keys in order.
-  List<int> keysOf(PropSetChange c) => [
-    for (var i = 0; i < c.count; i++) keys[(c.first + i) * _keyWords],
-  ];
+  List<int> keysOf(PropSetChange c) {
+    final out = <int>[];
+    var at = c.first;
+    for (var i = 0; i < c.count; i++) {
+      out.add(keys[at]);
+      final form = keys[at + 1] & 0xFFFFFFFF;
+      at += form == _removedForm ? 2 : 2 + _formWords(form);
+    }
+    return out;
+  }
 }
 
-/// The words of a key's record in a [PropDelta].
-const _keyWords = 3 + _wordsPer;
-
-/// The form of a removed key in a [PropDelta].
-const _removedForm = -1;
+/// The form of a removed key in a [PropDelta], which no value's form is.
+const _removedForm = 0xFFFFFFFF;
 
 /// One watched key's write counter ([PropertyStore.keyClockOf]).
 final class KeyClock {

@@ -109,12 +109,25 @@ int _encodeNamed(_PropRows r, int at, Map v) {
   }
   // The decorative key second, as the map's order gives it back.
   final named = v[second];
-  if (named is! String) return _formObject;
-  // alloc: a Symbol or a handle with its name, a few a frame at most
-  if (v.keys.first == second) return _formObject;
+  if (named is! String || _firstKey(v) == second) return _formObject;
   r.wordBits[at] = r.stringId(id);
   r.wordBits[at + 1] = r.stringId(named);
   return form | _formNamed;
+}
+
+/// The first key of [m], taken through a top-level function without an
+/// iterator.
+Object? _firstKey(Map m) {
+  _first = _noKey;
+  m.forEach(_takeFirst);
+  return _first;
+}
+
+const _noKey = Object();
+Object? _first;
+
+void _takeFirst(Object? k, Object? v) {
+  if (identical(_first, _noKey)) _first = k;
 }
 
 /// The value of [form] in the words at [at] of [bits] and [floats], with
@@ -168,29 +181,29 @@ List<Object?> _decodeList(
   int at,
 ) {
   final n = form >> 8 & 0xF, ints = form >> 12 & 0xF;
-  final out = _newList(form >> 16 & 0xF);
+  final out = _newList(form >> 16 & 0xF, n);
   for (var k = 0; k < n; k++) {
-    out.add(ints & 1 << k != 0 ? bits[at + k] : floats[at + k]);
+    out[k] = ints & 1 << k != 0 ? bits[at + k] : floats[at + k];
   }
   return out;
 }
 
-/// An empty growable list of the element type of a list form's [type],
-/// for a list value given back from its words.
-List<Object?> _newList(int type) {
+/// A growable list of [n] elements of the element type of a list form's
+/// [type], for a list value given back from its words.
+List<Object?> _newList(int type, int n) {
   switch (type) {
     case _listDouble:
       // alloc: a list value given back, at a replica's apply
-      return <double>[];
+      return List<double>.filled(n, 0, growable: true);
     case _listInt:
       // alloc: a list value given back, at a replica's apply
-      return <int>[];
+      return List<int>.filled(n, 0, growable: true);
     case _listNum:
       // alloc: a list value given back, at a replica's apply
-      return <num>[];
+      return List<num>.filled(n, 0, growable: true);
   }
   // alloc: a list value given back, at a replica's apply
-  return <dynamic>[];
+  return List<dynamic>.filled(n, null, growable: true);
 }
 
 /// Whether [a] and [b] are the same value with the same element types,

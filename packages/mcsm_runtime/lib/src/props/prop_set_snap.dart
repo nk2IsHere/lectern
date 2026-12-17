@@ -116,9 +116,9 @@ extension PropSetSnap on PropSet {
         value = _snapNamed(form, r'$handle', 'file', r);
       case _formList:
         final n = form >> 8 & 0xF, ints = form >> 12 & 0xF;
-        final out = _newList(form >> 16 & 0xF);
+        final out = _newList(form >> 16 & 0xF, n);
         for (var k = 0; k < n; k++) {
-          out.add(ints & 1 << k != 0 ? r.int_() : r.f64());
+          out[k] = ints & 1 << k != 0 ? r.int_() : r.f64();
         }
         value = out;
       default:

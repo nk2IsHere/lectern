@@ -132,15 +132,20 @@ class PropertyStore {
         _keyMarks?.markAll();
       }
       final tail = c.tail ?? c.count;
+      var at = c.first;
       for (var j = 0; j < c.count; j++) {
-        final at = (c.first + j) * _keyWords;
-        final k = bits[at];
+        final k = bits[at], head = bits[at + 1];
+        final form = head & 0xFFFFFFFF;
         _touch(k, s);
-        final removed = bits[at + 1] == _removedForm;
+        final removed = form == _removedForm;
         if (removed || j >= tail) s._dropKey(k);
-        if (removed) continue;
-        final v = words.value(delta, bits, floats, at, object);
-        if (bits[at + 1] == _formObject) object++;
+        if (removed) {
+          at += 2;
+          continue;
+        }
+        final v = words.value(delta, bits, floats, at, head, object);
+        if (form == _formObject) object++;
+        at += 2 + _formWords(form);
         s._putKey(k, v);
       }
       if (c.parents case final ps?) {
