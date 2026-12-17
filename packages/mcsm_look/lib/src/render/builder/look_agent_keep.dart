@@ -31,8 +31,6 @@ extension _TtAgentKeep on LookPasses {
     required bool moved,
     required bool inView,
     required bool sameLit,
-    required Float32List lit,
-    required int litCount,
     required int q,
     required Matrix4 world,
     required Matrix4 objectMatrix,
@@ -46,25 +44,20 @@ extension _TtAgentKeep on LookPasses {
     required List<_ShadowAgent> shadowAgents,
     required List<_GlowSet> glowSets,
   }) {
-    final lighting = w.lighting;
     // The lighting moved alone. Each set's block takes its constants and
     // the new lighting again in place, out of the view the blocks of the sets
     // that it draws. The next frame in view writes them all.
     if (!sameLit) {
+      final bounds = w.bounds;
       for (final x in d.params) {
         if (inView || x.castsOut) {
-          _putParams(x.state, x.base, lighting[x.object]!);
+          _putParams(x.state, x.base, bounds.idOf(x.object));
         }
       }
       if (inView) {
-        memo
-          ..lit = _litInto(memo.lit, lit, litCount)
-          ..litFrom.clear()
-          ..litFrom.addAll(w.lits);
+        _holdLit(bounds, w.solved, memo.stamp, copy: true);
       } else {
-        memo
-          ..lit = _noLit
-          ..litFrom.clear();
+        _dropHeldLit(bounds);
       }
     }
     // A posed agent's caster box first, as a new caster reads the pose
@@ -340,16 +333,6 @@ extension _TtAgentKeep on LookPasses {
     List<(String, TtMaterial, int, LookObject, _Prim)> sets,
   ) => {for (final s in sets) look.groupFor(s.$2.diffuseTexture)};
 
-  /// Whether [kept] holds the first [n] floats of [now], bit for bit.
-  static bool _sameLit(Float32List kept, Float32List now, int n) {
-    if (kept.length != n) return false;
-    for (var i = 0; i < n; i++) {
-      final x = kept[i], y = now[i];
-      if (x != y || x.isNegative != y.isNegative) return false;
-    }
-    return true;
-  }
-
   /// Whether the shadow members of the set block [params] hold the values
   /// of its constants [base], bit for bit.
   static bool _shadowMembersMade(Float32List params, Float32List base) {
@@ -359,19 +342,5 @@ extension _TtAgentKeep on LookPasses {
       if (x != y || x.isNegative != y.isNegative) return false;
     }
     return true;
-  }
-
-  /// An empty lighting, which no agent's lighting is the same as.
-  static final _noLit = Float32List(0);
-
-  // alloc-cold: lighting that moved, kept with its draws.
-  static Float32List _litCopy(Float32List lit, int n) =>
-      Float32List.fromList(Float32List.sublistView(lit, 0, n));
-
-  /// The first [n] floats of [lit] in [kept] when it has their length, else
-  /// in a copy of their own.
-  static Float32List _litInto(Float32List kept, Float32List lit, int n) {
-    if (kept.length != n || identical(kept, _noLit)) return _litCopy(lit, n);
-    return kept..setRange(0, n, lit);
   }
 }

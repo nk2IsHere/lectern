@@ -8,15 +8,36 @@ final class _CasterSkinMemo {
   final CasterSkin skin;
 }
 
-/// The caster boxes of a builder's views. They are the store, the store that
-/// the entities by view and agent name are of, and the entities and casters
-/// of the view being built that asked for them.
-final class _CasterBoxes {
+/// The rows of a builder's views in the look store. They are the store, the
+/// store that the entities are of, the agents' entities by view and name and
+/// the objects' by view and object, and the entities and casters of the view
+/// being built that asked for boxes.
+final class _AgentRows {
   final store = AgentBoxes();
   int stores = -1;
   final ids = <String, KeptMap<String, int>>{};
+  final objectIds = <String, KeptMap<LookObject, int>>{};
   final wants = KeptList<int>();
   final casters = KeptList<_ShadowAgent>();
+
+  /// By object entity, the lighting that its [Lit] was packed from, the
+  /// lighting that its [LitHeld] was packed from and the stamp of the memo
+  /// whose kept sets hold it, -1 for none.
+  var litFrom = List<ObjectLighting?>.filled(0, null);
+  var heldFrom = List<ObjectLighting?>.filled(0, null);
+  var heldStamp = Int32List(0);
+
+  // alloc-cold: a store made again
+  /// Starts over for a new store, with no entities.
+  void reset() {
+    stores = store.stores;
+    ids.clear();
+    objectIds.clear();
+    final n = store.capacity;
+    litFrom = List<ObjectLighting?>.filled(n, null);
+    heldFrom = List<ObjectLighting?>.filled(n, null);
+    heldStamp = Int32List(n)..fillRange(0, n, -1);
+  }
 }
 
 /// Each agent's caster skin by name and one palette list per joint set. The
@@ -124,15 +145,29 @@ CasterSkin _newCasterSkin(
 /// casters ([_wantCorners]), and [_casterBoxes] makes them before the
 /// shadows read them.
 extension _TtCasterBoxes on LookPasses {
-  /// Starts the view's asks for caster boxes.
-  void _beginCasterBoxes() {
-    final b = _boxes, store = b.store..beginFrame();
-    if (store.stores != b.stores) {
-      b.stores = store.stores;
-      b.ids.clear();
-    }
+  /// Starts the view's rows of the look store with room for [spawns] new
+  /// entities, and its asks for caster boxes.
+  void _beginRows(int spawns) {
+    final b = _rows, store = b.store..beginFrame(spawns);
+    if (store.stores != b.stores) b.reset();
     b.wants.clear();
     b.casters.clear();
+  }
+
+  /// [o]'s entity in the view's rows.
+  int _objectIdOf(LookObject o) {
+    // alloc: once per view
+    final ids = _rows.objectIds[_view] ??= KeptMap<LookObject, int>.identity();
+    final had = ids[o];
+    if (had != null) return had;
+    final id = _rows.store.spawnObject();
+    if (id < 0) {
+      throw StateError(
+        'look store: no room for the lit objects of view $_view, which has '
+        'room for 7 lit objects an agent.',
+      );
+    }
+    return ids[o] = id;
   }
 
   /// Asks for [caster]'s corners this frame, [a]'s box from [meshes] and
@@ -182,18 +217,18 @@ extension _TtCasterBoxes on LookPasses {
       _cornersInto(caster, kinds, _cornerScratch);
       return;
     }
-    _boxes.store.pose(id, w, skin, joints, table, at, idx);
-    _boxes.wants.add(id);
-    _boxes.casters.add(caster);
+    _rows.store.pose(id, w, skin, joints, table, at, idx);
+    _rows.wants.add(id);
+    _rows.casters.add(caster);
   }
 
   /// [agent]'s entity in the view's store, -1 when the store is full.
   int _boxIdOf(String agent) {
     // alloc: once per view
-    final ids = _boxes.ids[_view] ??= KeptMap<String, int>();
+    final ids = _rows.ids[_view] ??= KeptMap<String, int>();
     final had = ids[agent];
     if (had != null) return had;
-    final id = _boxes.store.spawn();
+    final id = _rows.store.spawn();
     if (id >= 0) ids[agent] = id;
     return id;
   }
@@ -201,7 +236,7 @@ extension _TtCasterBoxes on LookPasses {
   /// Runs [PoseBounds] over the boxes asked for and gives each caster its
   /// corners.
   void _casterBoxes() {
-    final b = _boxes, store = b.store..run();
+    final b = _rows, store = b.store..run();
     final corners = _cornerScratch;
     for (var i = 0; i < b.wants.length; i++) {
       final id = b.wants[i];

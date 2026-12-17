@@ -29,19 +29,6 @@ final class _SteadyParams {
   }
 }
 
-/// Writes the lighting members [lit] ([_litFloats]) into a TtMesh
-/// MaterialParams block [params].
-void _putLighting(Float32List params, Float32List lit) {
-  params
-    ..setRange(_litFrom * 4, _litGap * 4, lit)
-    ..setRange(
-      (_litGap + 1) * 4,
-      _litTo * 4,
-      lit,
-      (_litGap + 1 - _litFrom) * 4,
-    );
-}
-
 /// Packs [o]'s lighting into [lit], the members of [lightingKeys] at their
 /// places in the block from slot [_litFrom] to [_litTo]. [_litGap] is the one
 /// member between them that is no lighting member.
@@ -60,9 +47,14 @@ final _lightingAt = Int32List.fromList([
 final _litFrom = _paramAt['sh0']!, _litGap = _paramAt['color_plane']!;
 final _litTo = _paramAt['light_sb']! + 1;
 
-/// The floats of an object's lighting members ([_packLit]).
+/// The floats of an object's lighting members ([_packLit]), and the first
+/// float of those after [_litGap], the members of a [Lit]'s light.
 final _litFloats = (_litTo - _litFrom) * 4;
+final _litLightAt = (_litGap + 1 - _litFrom) * 4;
 final _litVectors = [for (final _ in lightingKeys) Vector4.zero()];
+
+/// [_TtSteady]'s scratch.
+final _litA = Float32List(_litFloats), _litB = Float32List(_litFloats);
 
 extension _TtSteady on LookPasses {
   /// Marks [params], a kept set's MaterialParams that its lighting left as
@@ -90,10 +82,11 @@ extension _TtSteady on LookPasses {
         !_sameBits(x3, v[o + 3]);
   }
 
-  /// Writes [base] and the packed lighting [lit] into the MaterialParams of
-  /// [st] and keeps the block's last bits. The frame's end compares them
-  /// with the block's final bits, after the shadow pass wrote its values.
-  void _putParams(_SetState st, Float32List base, Float32List lit) {
+  /// WriteParams: writes [base] and the lighting of the object entity [lit]
+  /// ([Lit]) into the MaterialParams of [st] and keeps the block's last
+  /// bits. The frame's end compares them with the block's final bits, after
+  /// the shadow pass wrote its values.
+  void _putParams(_SetState st, Float32List base, int lit) {
     final words = st.paramsWords;
     if (st.writtenIn != _slots.frame) {
       st.writtenIn = _slots.frame;
@@ -106,8 +99,69 @@ extension _TtSteady on LookPasses {
       }
       _steady.written.add(st);
     }
-    st.params.setAll(0, base);
-    _putLighting(st.params, lit);
+    final params = st.params..setAll(0, base);
+    _rows.store.t.lit
+      ..readSh(lit, params, _litFrom * 4)
+      ..readLight(lit, params, (_litGap + 1) * 4);
+  }
+
+  /// Returns true when each object of [bounds] holds in its [LitHeld], for
+  /// the memo of [stamp], the lighting of its [Lit], bit for bit.
+  bool _litRowsHeld(_Bounds bounds, int stamp) {
+    final rows = _rows, t = rows.store.t;
+    final a = _litA, b = _litB;
+    for (var i = 0; i < bounds.ids.length; i++) {
+      final e = bounds.ids[i];
+      if (rows.heldStamp[e] != stamp) return false;
+      t.lit
+        ..readSh(e, a)
+        ..readLight(e, a, _litLightAt);
+      t.litHeld
+        ..readSh(e, b)
+        ..readLight(e, b, _litLightAt);
+      for (var k = 0; k < a.length; k++) {
+        final x = a[k], y = b[k];
+        if (x != y || x.isNegative != y.isNegative) return false;
+      }
+    }
+    return true;
+  }
+
+  /// Notes that the kept sets of the memo of [stamp] hold the lighting
+  /// [solved] of [bounds]' objects. Their [LitHeld] takes their [Lit] when
+  /// [copy] is true and holds it already otherwise.
+  void _holdLit(
+    _Bounds bounds,
+    KeptMap<LookObject, ObjectLighting> solved,
+    int stamp, {
+    required bool copy,
+  }) {
+    final rows = _rows, t = rows.store.t, a = _litA;
+    for (var i = 0; i < bounds.ids.length; i++) {
+      final e = bounds.ids[i];
+      if (copy) {
+        t.lit
+          ..readSh(e, a)
+          ..readLight(e, a, _litLightAt);
+        t.litHeld
+          ..writeSh(e, a)
+          ..writeLight(e, a, _litLightAt);
+      }
+      rows
+        ..heldFrom[e] = solved[bounds.objects[i]]
+        ..heldStamp[e] = stamp;
+    }
+  }
+
+  /// Notes that no memo's kept sets hold the lighting of [bounds]' objects.
+  void _dropHeldLit(_Bounds bounds) {
+    final rows = _rows;
+    for (var i = 0; i < bounds.ids.length; i++) {
+      final e = bounds.ids[i];
+      rows
+        ..heldFrom[e] = null
+        ..heldStamp[e] = -1;
+    }
   }
 
   /// Writes the shadow members of [base] into the MaterialParams of [st].

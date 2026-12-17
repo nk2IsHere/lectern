@@ -110,8 +110,8 @@ class LookPasses extends PassSet {
   /// The skinned draws skinned once a frame (skin_once.dart).
   final _skins = _SkinOnce();
 
-  /// The caster boxes of the views' agents (look_caster_boxes.dart).
-  final _boxes = _CasterBoxes();
+  /// The views' rows in the look store (look_caster_boxes.dart).
+  final _rows = _AgentRows();
 
   /// The view's kept slots: the frame's passes published by comparison with
   /// the last frame's (the one builder's spec, fold 3).
@@ -264,10 +264,6 @@ class LookPasses extends PassSet {
   final _address = <String, List<String>>{};
   final _objects = <String, LookObject>{};
 
-  /// Each object's lighting members of MaterialParams ([_litFloats]),
-  /// rewritten in place when its lighting changes (look_agent_draws.dart).
-  final _packedLighting = Expando<Float32List>();
-
   /// Each set's kept state by view, agent and set (look_agent_draws.dart).
   final _setStates =
       HashMap<String, HashMap<String, HashMap<String, _SetState>>>();
@@ -383,11 +379,8 @@ class LookPasses extends PassSet {
   /// The records of the view's walk of its agents (look_agent_walk.dart).
   final _walks = _AgentWalks();
 
-  /// The lighting each object's packed lighting was last packed from.
-  final _packedFrom = Expando<ObjectLighting>();
   final _cullSphere = Sphere.centerRadius(Vector3.zero(), 0);
   final _toMid = Vector3.zero();
-  var _litScratch = Float32List(256);
 
   /// The label of the view being built (its main pass's).
   String _view = 'main';
@@ -612,7 +605,12 @@ class LookPasses extends PassSet {
     );
     _duplicatesSeen.clear();
     _duplicateInfos.fillRange(0, _duplicateInfos.length, null);
-    _beginCasterBoxes();
+    // Room for an agent's entity and its lit objects, at most 7.
+    var drawn = 0;
+    for (final a in source.agents) {
+      if (a.visible && a.meshes.isNotEmpty) drawn++;
+    }
+    _beginRows(drawn * 8);
     // The view's agents placed, then lit, then drawn, each pass in the view's
     // order of the agents.
     final walks = _walks..begin();

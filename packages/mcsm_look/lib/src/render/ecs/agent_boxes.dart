@@ -65,10 +65,11 @@ final class CasterSkin {
 const unposedBox = -2.0, unplacedBox = -3.0;
 
 /// The S1 agents of a builder's views whose caster boxes the shadows read, as
-/// entities of a build store with their [BoxPose] and [CasterBox]. A view
-/// begins with [beginFrame], writes the poses of its agents ([pose]), runs
-/// [run] and then reads the boxes. An agent's joint table and caster skin are
-/// held by its entity beside the store.
+/// entities of a build store with their [BoxPose] and [CasterBox], and the
+/// lit objects of the views' agents with their [SetBounds], [Lit] and
+/// [LitHeld]. A view begins with [beginFrame], writes the poses of its agents
+/// ([pose]), runs [run] and then reads the boxes. An agent's joint table and
+/// caster skin are held by its entity beside the store.
 final class AgentBoxes {
   // alloc-cold: a store is made once per builder
   AgentBoxes({this.capacity = 1024}) {
@@ -110,13 +111,16 @@ final class AgentBoxes {
     ats = Int32List(capacity);
   }
 
-  /// Ends the open frame and starts the next. A store with less than a
-  /// quarter of its room free is made again at twice its size first, which
-  /// [stores] tells.
-  void beginFrame() {
+  /// Ends the open frame and starts the next, with room for at least
+  /// [spawns] new entities. A store with less than a quarter of its room
+  /// free, or less than that room, is made again at twice its size first,
+  /// which [stores] tells.
+  void beginFrame([int spawns = 0]) {
     if (_writing) _w.publish();
     _writing = false;
-    if (_w.live * 4 > capacity * 3) _grow();
+    while (_w.live * 4 > capacity * 3 || capacity - _w.live < spawns) {
+      _grow();
+    }
     _w.begin(++_frame);
     _writing = true;
   }
@@ -138,6 +142,19 @@ final class AgentBoxes {
     t
       ..boxPose.add(id)
       ..casterBox.add(id);
+    return id;
+  }
+
+  /// Returns a new lit object entity, or -1 when the store is full.
+  int spawnObject() {
+    if (_w.highWater == _w.layout.capacity && _w.live == _w.highWater) {
+      return -1;
+    }
+    final id = _w.spawn();
+    t
+      ..setBounds.add(id)
+      ..lit.add(id)
+      ..litHeld.add(id);
     return id;
   }
 

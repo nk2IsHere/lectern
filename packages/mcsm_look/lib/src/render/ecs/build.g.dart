@@ -30,6 +30,18 @@ const buildSchema = Schema('build', [
     FieldDef('corners', FieldType.f32, count: 24),
     FieldDef('kinds', FieldType.u8),
   ]),
+  ComponentDef('SetBounds', [
+    FieldDef('center', FieldType.f32, count: 3),
+    FieldDef('radius', FieldType.f64),
+  ]),
+  ComponentDef('Lit', [
+    FieldDef('sh', FieldType.f32, count: 44),
+    FieldDef('light', FieldType.f32, count: 56),
+  ]),
+  ComponentDef('LitHeld', [
+    FieldDef('sh', FieldType.f32, count: 44),
+    FieldDef('light', FieldType.f32, count: 56),
+  ]),
 ]);
 
 /// The tables of every component of a build store.
@@ -40,13 +52,19 @@ final class BuildTables {
       reach = ReachTable(store),
       lights = LightsTable(store),
       boxPose = BoxPoseTable(store),
-      casterBox = CasterBoxTable(store);
+      casterBox = CasterBoxTable(store),
+      setBounds = SetBoundsTable(store),
+      lit = LitTable(store),
+      litHeld = LitHeldTable(store);
 
   final CasterTable caster;
   final ReachTable reach;
   final LightsTable lights;
   final BoxPoseTable boxPose;
   final CasterBoxTable casterBox;
+  final SetBoundsTable setBounds;
+  final LitTable lit;
+  final LitHeldTable litHeld;
 }
 
 /// The columns of Caster in the bound slot of a store.
@@ -58,7 +76,7 @@ final class CasterTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 21;
+  static const _e = 30;
   static final _slots = RefSlots();
   static var _open = const <CasterTable>[];
   static const sphereStride = 4;
@@ -264,7 +282,7 @@ final class ReachTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 21;
+  static const _e = 30;
   static final _slots = RefSlots();
   static var _open = const <ReachTable>[];
   static const lightsStride = 4;
@@ -549,7 +567,7 @@ final class BoxPoseTable extends Table {
   }
 
   static const index = 3;
-  static const _e = 21;
+  static const _e = 30;
   static final _slots = RefSlots();
   static var _open = const <BoxPoseTable>[];
   static const worldStride = 16;
@@ -764,7 +782,7 @@ final class CasterBoxTable extends Table {
   }
 
   static const index = 4;
-  static const _e = 21;
+  static const _e = 30;
   static final _slots = RefSlots();
   static var _open = const <CasterBoxTable>[];
   static const boxStride = 6;
@@ -1008,4 +1026,596 @@ extension type const CasterBoxRef._(int _bits) {
 
   @pragma('vm:prefer-inline')
   set kinds(int v) => _table.setKinds(id, v);
+}
+
+/// The columns of SetBounds in the bound slot of a store.
+final class SetBoundsTable extends Table {
+  // alloc-cold: a table is made once per store
+  SetBoundsTable(FrameStore store) : super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 5;
+  static const _e = 30;
+  static final _slots = RefSlots();
+  static var _open = const <SetBoundsTable>[];
+  static const centerStride = 3;
+  int _ref = 0;
+  int _center$b = 0;
+  int _radius$b = 0;
+
+  @override
+  void bindView(int e, int k) {
+    _center$b = (k << 12) + archetypeInfo[e + 22];
+    _radius$b = (k << 11) + archetypeInfo[e + 23];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  SetBoundsRef ref(int id) => SetBoundsRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  double center(int id, int k) {
+    assert(k >= 0 && k < centerStride);
+    final l = locations[id];
+    return rawF32[(l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 22] +
+        (l & 0xFFF) * 3 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setCenter(int id, int k, double v) {
+    assert(k >= 0 && k < centerStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 22];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 3 + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedIn(e, l, id);
+      rawU32[i] = b;
+    }
+  }
+
+  void readCenter(int id, Float32List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        (l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 22] +
+        (l & 0xFFF) * 3 +
+        0;
+    out.setRange(at, at + centerStride, rawF32, i);
+  }
+
+  void writeCenter(int id, Float32List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 22];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 3 + 0;
+    for (var k = 0; k < centerStride; k++) {
+      scratchF[0] = src[at + k];
+      final b = scratchU[0];
+      if (rawU32[i + k] != b) {
+        changedIn(e, l, id);
+        rawU32[i + k] = b;
+      }
+    }
+  }
+
+  int get centerBase => _center$b;
+
+  @pragma('vm:prefer-inline')
+  double centerAt(int row, int k) {
+    assert(k >= 0 && k < centerStride);
+    return rawF32[_center$b + row * centerStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setCenterAt(int row, int k, double v) {
+    assert(k >= 0 && k < centerStride);
+    final i = _center$b + row * centerStride + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedRow(row);
+      rawU32[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double radius(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 23] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setRadius(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 23];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get radiusBase => _radius$b;
+
+  @pragma('vm:prefer-inline')
+  double radiusAt(int row) => rawF64[_radius$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setRadiusAt(int row, double v) {
+    final i = _radius$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+}
+
+/// One entity's SetBounds, read and written by field.
+extension type const SetBoundsRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  SetBoundsTable get _table => SetBoundsTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  double center(int k) => _table.center(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setCenter(int k, double v) => _table.setCenter(id, k, v);
+
+  void readCenter(Float32List out, [int at = 0]) =>
+      _table.readCenter(id, out, at);
+
+  void writeCenter(Float32List src, [int at = 0]) =>
+      _table.writeCenter(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  double get radius => _table.radius(id);
+
+  @pragma('vm:prefer-inline')
+  set radius(double v) => _table.setRadius(id, v);
+}
+
+/// The columns of Lit in the bound slot of a store.
+final class LitTable extends Table {
+  // alloc-cold: a table is made once per store
+  LitTable(FrameStore store) : super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 6;
+  static const _e = 30;
+  static final _slots = RefSlots();
+  static var _open = const <LitTable>[];
+  static const shStride = 44;
+  static const lightStride = 56;
+  int _ref = 0;
+  int _sh$b = 0;
+  int _light$b = 0;
+
+  @override
+  void bindView(int e, int k) {
+    _sh$b = (k << 12) + archetypeInfo[e + 25];
+    _light$b = (k << 12) + archetypeInfo[e + 26];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  LitRef ref(int id) => LitRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  double sh(int id, int k) {
+    assert(k >= 0 && k < shStride);
+    final l = locations[id];
+    return rawF32[(l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 25] +
+        (l & 0xFFF) * 44 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setSh(int id, int k, double v) {
+    assert(k >= 0 && k < shStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 25];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 44 + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedIn(e, l, id);
+      rawU32[i] = b;
+    }
+  }
+
+  void readSh(int id, Float32List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        (l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 25] +
+        (l & 0xFFF) * 44 +
+        0;
+    out.setRange(at, at + shStride, rawF32, i);
+  }
+
+  void writeSh(int id, Float32List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 25];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 44 + 0;
+    for (var k = 0; k < shStride; k++) {
+      scratchF[0] = src[at + k];
+      final b = scratchU[0];
+      if (rawU32[i + k] != b) {
+        changedIn(e, l, id);
+        rawU32[i + k] = b;
+      }
+    }
+  }
+
+  int get shBase => _sh$b;
+
+  @pragma('vm:prefer-inline')
+  double shAt(int row, int k) {
+    assert(k >= 0 && k < shStride);
+    return rawF32[_sh$b + row * shStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setShAt(int row, int k, double v) {
+    assert(k >= 0 && k < shStride);
+    final i = _sh$b + row * shStride + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedRow(row);
+      rawU32[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double light(int id, int k) {
+    assert(k >= 0 && k < lightStride);
+    final l = locations[id];
+    return rawF32[(l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 26] +
+        (l & 0xFFF) * 56 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLight(int id, int k, double v) {
+    assert(k >= 0 && k < lightStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 26];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 56 + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedIn(e, l, id);
+      rawU32[i] = b;
+    }
+  }
+
+  void readLight(int id, Float32List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        (l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 26] +
+        (l & 0xFFF) * 56 +
+        0;
+    out.setRange(at, at + lightStride, rawF32, i);
+  }
+
+  void writeLight(int id, Float32List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 26];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 56 + 0;
+    for (var k = 0; k < lightStride; k++) {
+      scratchF[0] = src[at + k];
+      final b = scratchU[0];
+      if (rawU32[i + k] != b) {
+        changedIn(e, l, id);
+        rawU32[i + k] = b;
+      }
+    }
+  }
+
+  int get lightBase => _light$b;
+
+  @pragma('vm:prefer-inline')
+  double lightAt(int row, int k) {
+    assert(k >= 0 && k < lightStride);
+    return rawF32[_light$b + row * lightStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLightAt(int row, int k, double v) {
+    assert(k >= 0 && k < lightStride);
+    final i = _light$b + row * lightStride + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedRow(row);
+      rawU32[i] = b;
+    }
+  }
+}
+
+/// One entity's Lit, read and written by field.
+extension type const LitRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  LitTable get _table => LitTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  double sh(int k) => _table.sh(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setSh(int k, double v) => _table.setSh(id, k, v);
+
+  void readSh(Float32List out, [int at = 0]) => _table.readSh(id, out, at);
+
+  void writeSh(Float32List src, [int at = 0]) => _table.writeSh(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  double light(int k) => _table.light(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setLight(int k, double v) => _table.setLight(id, k, v);
+
+  void readLight(Float32List out, [int at = 0]) =>
+      _table.readLight(id, out, at);
+
+  void writeLight(Float32List src, [int at = 0]) =>
+      _table.writeLight(id, src, at);
+}
+
+/// The columns of LitHeld in the bound slot of a store.
+final class LitHeldTable extends Table {
+  // alloc-cold: a table is made once per store
+  LitHeldTable(FrameStore store) : super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 7;
+  static const _e = 30;
+  static final _slots = RefSlots();
+  static var _open = const <LitHeldTable>[];
+  static const shStride = 44;
+  static const lightStride = 56;
+  int _ref = 0;
+  int _sh$b = 0;
+  int _light$b = 0;
+
+  @override
+  void bindView(int e, int k) {
+    _sh$b = (k << 12) + archetypeInfo[e + 28];
+    _light$b = (k << 12) + archetypeInfo[e + 29];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  LitHeldRef ref(int id) => LitHeldRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  double sh(int id, int k) {
+    assert(k >= 0 && k < shStride);
+    final l = locations[id];
+    return rawF32[(l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 28] +
+        (l & 0xFFF) * 44 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setSh(int id, int k, double v) {
+    assert(k >= 0 && k < shStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 28];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 44 + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedIn(e, l, id);
+      rawU32[i] = b;
+    }
+  }
+
+  void readSh(int id, Float32List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        (l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 28] +
+        (l & 0xFFF) * 44 +
+        0;
+    out.setRange(at, at + shStride, rawF32, i);
+  }
+
+  void writeSh(int id, Float32List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 28];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 44 + 0;
+    for (var k = 0; k < shStride; k++) {
+      scratchF[0] = src[at + k];
+      final b = scratchU[0];
+      if (rawU32[i + k] != b) {
+        changedIn(e, l, id);
+        rawU32[i + k] = b;
+      }
+    }
+  }
+
+  int get shBase => _sh$b;
+
+  @pragma('vm:prefer-inline')
+  double shAt(int row, int k) {
+    assert(k >= 0 && k < shStride);
+    return rawF32[_sh$b + row * shStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setShAt(int row, int k, double v) {
+    assert(k >= 0 && k < shStride);
+    final i = _sh$b + row * shStride + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedRow(row);
+      rawU32[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double light(int id, int k) {
+    assert(k >= 0 && k < lightStride);
+    final l = locations[id];
+    return rawF32[(l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 29] +
+        (l & 0xFFF) * 56 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLight(int id, int k, double v) {
+    assert(k >= 0 && k < lightStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 29];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 56 + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedIn(e, l, id);
+      rawU32[i] = b;
+    }
+  }
+
+  void readLight(int id, Float32List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        (l & 0xFFFFF000) +
+        archetypeInfo[(l >>> 32) * _e + 29] +
+        (l & 0xFFF) * 56 +
+        0;
+    out.setRange(at, at + lightStride, rawF32, i);
+  }
+
+  void writeLight(int id, Float32List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 29];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFF000) + c + (l & 0xFFF) * 56 + 0;
+    for (var k = 0; k < lightStride; k++) {
+      scratchF[0] = src[at + k];
+      final b = scratchU[0];
+      if (rawU32[i + k] != b) {
+        changedIn(e, l, id);
+        rawU32[i + k] = b;
+      }
+    }
+  }
+
+  int get lightBase => _light$b;
+
+  @pragma('vm:prefer-inline')
+  double lightAt(int row, int k) {
+    assert(k >= 0 && k < lightStride);
+    return rawF32[_light$b + row * lightStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLightAt(int row, int k, double v) {
+    assert(k >= 0 && k < lightStride);
+    final i = _light$b + row * lightStride + k;
+    scratchF[0] = v;
+    final b = scratchU[0];
+    if (rawU32[i] != b) {
+      changedRow(row);
+      rawU32[i] = b;
+    }
+  }
+}
+
+/// One entity's LitHeld, read and written by field.
+extension type const LitHeldRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  LitHeldTable get _table => LitHeldTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  double sh(int k) => _table.sh(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setSh(int k, double v) => _table.setSh(id, k, v);
+
+  void readSh(Float32List out, [int at = 0]) => _table.readSh(id, out, at);
+
+  void writeSh(Float32List src, [int at = 0]) => _table.writeSh(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  double light(int k) => _table.light(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setLight(int k, double v) => _table.setLight(id, k, v);
+
+  void readLight(Float32List out, [int at = 0]) =>
+      _table.readLight(id, out, at);
+
+  void writeLight(Float32List src, [int at = 0]) =>
+      _table.writeLight(id, src, at);
 }

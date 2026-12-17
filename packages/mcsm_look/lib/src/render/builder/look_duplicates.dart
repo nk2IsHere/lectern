@@ -63,15 +63,20 @@ extension _TtDuplicates on LookPasses {
   ) => _duplicateShapes[sets] ??= _newShape(a, sets, bounds);
 
   // alloc-cold: once per agent's sets, and only for agents in one place
-  static _DuplicateShape _newShape(
+  _DuplicateShape _newShape(
     SceneAgent a,
     List<(String, TtMaterial, int, LookObject, _Prim)> sets,
     _Bounds bounds,
   ) {
-    final c = bounds.centers[0].clone();
-    var r = bounds.radii[0];
+    // The objects' spheres in the view's rows ([SetBounds]).
+    final t = _rows.store.t.setBounds, e0 = bounds.ids[0];
+    final c = Vector3(t.center(e0, 0), t.center(e0, 1), t.center(e0, 2));
+    var r = t.radius(e0);
+    final ci = Vector3.zero();
     for (var i = 1; i < bounds.objects.length; i++) {
-      r = mergeSphere(c, r, bounds.centers[i], bounds.radii[i]);
+      final e = bounds.ids[i];
+      ci.setValues(t.center(e, 0), t.center(e, 1), t.center(e, 2));
+      r = mergeSphere(c, r, ci, t.radius(e));
     }
     return _DuplicateShape(
       c,

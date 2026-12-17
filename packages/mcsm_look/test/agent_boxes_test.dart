@@ -51,6 +51,35 @@ void main() {
     expect(got, want);
   });
 
+  test('lit objects keep their bounds and lighting from frame to frame', () {
+    final boxes = AgentBoxes(capacity: 8)..beginFrame();
+    final o = boxes.spawnObject();
+    final lit = Float32List.fromList([for (var i = 0; i < 104; i++) i * 0.5]);
+    boxes.t
+      ..setBounds.setCenter(o, 2, -1.5)
+      ..setBounds.setRadius(o, 2.25)
+      ..lit.writeSh(o, lit)
+      ..lit.writeLight(o, lit, 48);
+    boxes.beginFrame();
+    expect(boxes.t.setBounds.center(o, 2), -1.5);
+    expect(boxes.t.setBounds.radius(o), 2.25);
+    final out = Float32List(136);
+    boxes.t.lit
+      ..readSh(o, out, 32)
+      ..readLight(o, out, 80);
+    expect(out.sublist(32, 76), lit.sublist(0, 44));
+    expect(out.sublist(80, 136), lit.sublist(48, 104));
+  });
+
+  test('a frame that asks for more room than the store has makes it again', () {
+    final boxes = AgentBoxes(capacity: 8)..beginFrame();
+    final stores = boxes.stores;
+    boxes.beginFrame(20);
+    // 16 entities hold less than 20, 32 hold them.
+    expect(boxes.stores, stores + 2);
+    expect(boxes.capacity, 32);
+  });
+
   test('a store that is nearly full is made again at twice the size', () {
     final boxes = AgentBoxes(capacity: 4)..beginFrame();
     for (var i = 0; i < 4; i++) {

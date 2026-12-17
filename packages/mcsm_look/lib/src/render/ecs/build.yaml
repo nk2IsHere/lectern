@@ -1,7 +1,7 @@
 # The build's own stores. Each env-shadow caster of the drawn view, a draw of
 # its default batches, has one entity in the store of the local lights. Each
-# S1 agent of a view whose caster box the shadows read has one in the store
-# of S1's agents.
+# S1 agent of a view whose caster box the shadows read and each lit object of
+# an S1 agent in a view have one in the store of S1's agents.
 # dart run prismarine_ecs:gen lib/src/render/ecs/build.yaml lib/src/render/ecs/build.g.dart
 name: build
 components:
@@ -42,3 +42,19 @@ components:
     box: f32[6]
     corners: f32[24]
     kinds: u8
+  # A lit object of an S1 agent in a view, the sphere of its sets merged
+  # through the agent's world. The radius is the one before the skinned
+  # factor.
+  SetBounds:
+    center: f32[3]
+    radius: f64
+  # The lighting members of a lit object's MaterialParams as this frame's
+  # solve packs them, slots 8 to 18 in sh and 20 to 33 in light.
+  Lit:
+    sh: f32[44]
+    light: f32[56]
+  # The lighting members that the blocks of the agent's kept sets hold, as
+  # Lit holds them.
+  LitHeld:
+    sh: f32[44]
+    light: f32[56]

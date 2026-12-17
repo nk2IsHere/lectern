@@ -1,20 +1,22 @@
 part of 'look_passes.dart';
 
-/// An agent's bounds: one sphere for each object of its sets, in the order
-/// of the sets.
+/// An agent's lit objects, one for each light group and family of its sets
+/// in the order of the sets, and their entities in the view's rows of the
+/// look store ([SetBounds], [Lit] and [LitHeld]).
 final class _Bounds {
   // alloc-cold: once per agent's sets
   _Bounds(List<(String, TtMaterial, int, LookObject, _Prim)> sets)
     : objects = [
         for (final o in {for (final (_, _, _, o, _) in sets) o}) o,
       ] {
-    centers = [for (final _ in objects) Vector3.zero()];
-    radii = Float64List(objects.length);
+    ids = Int32List(objects.length);
   }
 
   final List<LookObject> objects;
-  late final List<Vector3> centers;
-  late final Float64List radii;
+  late final Int32List ids;
+
+  /// The count of stores of the look store that [ids] are of, -1 for none.
+  int store = -1;
 
   /// The place of [o] in [objects].
   int indexOf(LookObject o) {
@@ -24,17 +26,13 @@ final class _Bounds {
     throw StateError('no bound of ${o.runtimeType}');
   }
 
-  /// Sets every sphere back to the merge's start.
-  void reset() {
-    for (var i = 0; i < objects.length; i++) {
-      centers[i].setZero();
-      radii[i] = 0;
-    }
-  }
+  /// The entity of [o].
+  int idOf(LookObject o) => ids[indexOf(o)];
 }
 
 /// An agent's sets and bounds as made under [look], [textures] and [world],
-/// and its draws as made under the rest (the lighting [lit] as packed).
+/// and its draws as made under the rest. The rows of its objects whose
+/// [LitHeld] it holds carry its [stamp].
 final class _AgentMemo {
   _AgentMemo(
     this.look,
@@ -52,9 +50,8 @@ final class _AgentMemo {
     this.exposure = 0,
     this.plane,
     this.size = (0, 0),
-    Float32List? lit,
     this.draws,
-  }) : lit = lit ?? Float32List(0);
+  }) : stamp = ++_stamps;
   final AgentLook look;
   final TextureSwaps? textures;
   final Float32List world;
@@ -72,13 +69,11 @@ final class _AgentMemo {
   final double exposure;
   final Vector4? plane;
   final (int, int) size;
-  Float32List lit;
   final _KeptDraws? draws;
 
-  /// The lighting of each object of [bounds] that [lit] was packed from,
-  /// empty when [lit] is not the agent's lighting.
-  // alloc: once per agent memo
-  final litFrom = KeptList<ObjectLighting>();
+  /// A number of each memo's own.
+  final int stamp;
+  static int _stamps = 0;
 
   /// The agent object, its sets object and its pose version that the bounds,
   /// lighting and view test were last found under.

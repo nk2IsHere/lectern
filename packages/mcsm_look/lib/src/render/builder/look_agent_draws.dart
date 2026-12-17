@@ -62,9 +62,8 @@ extension _TtAgentDraws on LookPasses {
     final binds = kept.binds;
     // Each set's object of a skinned agent takes the skinned factors.
     final skinned = kept.rig != null;
-    final bounds = w.bounds;
-    final lighting = w.lighting, lits = w.lits, solved = w.solved;
-    final litHeld = w.litHeld;
+    final bounds = w.bounds, boundRows = _rows.store.t.setBounds;
+    final solved = w.solved, litHeld = w.litHeld;
     // A later stage duplicate's draws a few depth steps back
     // (look_duplicates.dart).
     final level = _duplicateLevel(a, sets, bounds);
@@ -88,11 +87,15 @@ extension _TtAgentDraws on LookPasses {
     } else if (!excluded) {
       final sphere = _cullSphere;
       for (var b = 0; b < bounds.objects.length; b++) {
-        final c = bounds.centers[b];
-        final r = bounds.radii[b];
+        final e = bounds.ids[b];
+        final r = boundRows.radius(e);
         final grow = skinned ? 1.5 : 1.0;
         sphere
-          ..center.setValues(c.x, c.y, -c.z)
+          ..center.setValues(
+            boundRows.center(e, 0),
+            boundRows.center(e, 1),
+            -boundRows.center(e, 2),
+          )
           ..radius = r * grow + 0.01;
         if (_frustum.intersectsWithSphere(sphere)) {
           inView = true;
@@ -150,37 +153,25 @@ extension _TtAgentDraws on LookPasses {
     if (bounds.objects.isEmpty) {
       toMid.setValues(a.position[0], a.position[1], -a.position[2]);
     } else {
-      final mid = bounds.centers[0];
-      toMid.setValues(mid.x, mid.y, -mid.z);
+      final e = bounds.ids[0];
+      toMid.setValues(
+        boundRows.center(e, 0),
+        boundRows.center(e, 1),
+        -boundRows.center(e, 2),
+      );
     }
     final depth = (toMid..sub(camera.position))
         .dot(camera.forward)
         .clamp(0.0, 200.0);
     final q = ((1 - depth * 0.005) * 4095).floor();
-    // The lighting as packed decides whether last frame's draws hold. The
-    // lighting objects of the kept lighting hold it, else it is packed into
-    // the builder's scratch and copied only where it is kept.
-    final litCount = lighting.length * _litFloats;
-    // alloc: once the scratch is outgrown
-    if (_litScratch.length < litCount) _litScratch = Float32List(litCount * 2);
-    final lit = _litScratch;
-    if (!litHeld) {
-      var at = 0;
-      for (final l in lighting.values) {
-        lit.setRange(at, at + l.length, l);
-        at += l.length;
-      }
-    }
+    // The lighting decides whether last frame's draws hold: the memo's kept
+    // sets hold the lighting objects of this frame, or their [LitHeld] rows
+    // hold the objects' [Lit] rows bit for bit.
     final sameLit =
-        memo != null &&
-        (litHeld || _TtAgentKeep._sameLit(memo.lit, lit, litCount));
+        memo != null && (litHeld || _litRowsHeld(bounds, memo.stamp));
     memo?.found(a, kept, _viewStamp, pose, out: excluded, inView: inView);
     // Equal lighting from other objects makes them the kept ones.
-    if (sameLit && !litHeld) {
-      memo.litFrom
-        ..clear()
-        ..addAll(lits);
-    }
+    if (sameLit && !litHeld) _holdLit(bounds, solved, memo.stamp, copy: false);
     // Each of still, posed and moved holds only with a memo.
     final d = still || posed || (moved && _TtAgentKeep._rigid(memo!.draws))
         ? memo!.draws
@@ -208,8 +199,6 @@ extension _TtAgentDraws on LookPasses {
         moved: moved,
         inView: inView,
         sameLit: sameLit,
-        lit: lit,
-        litCount: litCount,
         q: q,
         world: world,
         objectMatrix: objectMatrix,
@@ -298,7 +287,7 @@ extension _TtAgentDraws on LookPasses {
       // draw stays the same object while only they change.
       final st = _setState(a.name, mesh, base.length);
       final params = st.params;
-      _putParams(st, base, lighting[o]!);
+      _putParams(st, base, bounds.idOf(o));
       _frameBlocks[st.paramsRole.block] = st.paramsBytes;
       paramsOf.add((
         params: params,
@@ -483,7 +472,6 @@ extension _TtAgentDraws on LookPasses {
       exposure: exposure,
       plane: plane.clone(),
       size: (width, height),
-      lit: litHeld ? memo!.lit : _TtAgentKeep._litCopy(lit, litCount),
       draws: (
         out: setOut,
         translucent: setTranslucent,
@@ -496,9 +484,9 @@ extension _TtAgentDraws on LookPasses {
       ),
     );
     _memos.set(a, 0, made);
-    made
-      ..litFrom.addAll(lits)
-      ..found(a, kept, _viewStamp, pose, out: excluded, inView: inView);
+    // Held lighting stays in place. Other lighting is copied.
+    _holdLit(bounds, solved, made.stamp, copy: !litHeld);
+    made.found(a, kept, _viewStamp, pose, out: excluded, inView: inView);
   }
 }
 

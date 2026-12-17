@@ -18,16 +18,16 @@ final class _AgentWalk {
   int pose = -1;
   late _Bounds bounds;
 
-  /// Each object's packed lighting and its lighting as solved, the lightings
-  /// in the order of the bounds' objects, and whether they are the memo's.
-  // alloc: once per walk record
-  final lighting = KeptMap<LookObject, Float32List>.identity();
+  /// Each object's lighting as solved, and whether the lightings are those
+  /// that the memo's kept sets hold.
   // alloc: once per walk record
   final solved = KeptMap<LookObject, ObjectLighting>.identity();
-  // alloc: once per walk record
-  final lits = KeptList<ObjectLighting>();
   bool litHeld = false;
 }
+
+/// [_TtAgentWalk]'s scratch.
+final _boundCenter = Vector3.zero();
+final _litPack = Float32List(_litFloats);
 
 /// The records of a view's walk in the order of its agents, kept from frame
 /// to frame.
@@ -111,26 +111,17 @@ extension _TtAgentWalk on LookPasses {
     // The draws, then their objects' bounds (one per light group and
     // family, as LookBinding groups them) and lighting.
     final sets = kept.sets;
-    // Last frame's bounds of the same sets are written again in place.
+    // Last frame's bounds of the same sets, in their rows.
     final bounds = still || placed
         ? memo.bounds
         : memo != null && identical(memo.sets, sets)
-        ? (memo.bounds..reset())
+        ? memo.bounds
         // alloc: an agent whose sets changed
         : _Bounds(sets);
-    if (!still && !placed) {
-      for (var i = 0; i < sets.length; i++) {
-        final (_, tt, _, o, _) = sets[i];
-        // Its bound (LookBinding._bound): the material's sphere through
-        // the agent's world, merged per group.
-        final s = tt.sphereCenter;
-        final v = LookPasses._transformInto(a.world, s, _setCenter);
-        final b = bounds.indexOf(o);
-        final c = bounds.centers[b];
-        bounds.radii[b] = mergeSphere(c, bounds.radii[b], v, tt.sphereRadius);
-      }
-      if (posed) memo.world.setAll(0, a.world);
-    }
+    // Rows that the store gave again hold no bounds yet.
+    final given = _boundRows(bounds);
+    if (!still && !placed || given) _placeBounds(a, sets, bounds);
+    if (!still && !placed && posed) memo.world.setAll(0, a.world);
     w
       ..agent = a
       ..excluded = excluded
@@ -146,14 +137,58 @@ extension _TtAgentWalk on LookPasses {
       ..bounds = bounds;
   }
 
-  /// Solves the lighting of [w]'s objects (LookFrame.solve) and packs it.
+  /// Gives [bounds]' objects their entities in the view's rows. Returns true
+  /// when they were given anew, for new bounds or a store made again.
+  bool _boundRows(_Bounds bounds) {
+    final stores = _rows.store.stores;
+    if (bounds.store == stores) return false;
+    for (var i = 0; i < bounds.objects.length; i++) {
+      bounds.ids[i] = _objectIdOf(bounds.objects[i]);
+    }
+    bounds.store = stores;
+    return true;
+  }
+
+  /// PlaceBounds: writes the [SetBounds] of [bounds]' objects, each set's
+  /// sphere through [a]'s world merged per object in the order of [sets]
+  /// (LookBinding._bound).
+  void _placeBounds(
+    SceneAgent a,
+    List<(String, TtMaterial, int, LookObject, _Prim)> sets,
+    _Bounds bounds,
+  ) {
+    final t = _rows.store.t.setBounds;
+    for (var b = 0; b < bounds.ids.length; b++) {
+      final e = bounds.ids[b];
+      t
+        ..setCenter(e, 0, 0)
+        ..setCenter(e, 1, 0)
+        ..setCenter(e, 2, 0)
+        ..setRadius(e, 0);
+    }
+    final c = _boundCenter;
+    for (var i = 0; i < sets.length; i++) {
+      final (_, tt, _, o, _) = sets[i];
+      final s = tt.sphereCenter;
+      final v = LookPasses._transformInto(a.world, s, _setCenter);
+      final e = bounds.idOf(o);
+      c.setValues(t.center(e, 0), t.center(e, 1), t.center(e, 2));
+      final r = mergeSphere(c, t.radius(e), v, tt.sphereRadius);
+      t
+        ..setCenter(e, 0, c.x)
+        ..setCenter(e, 1, c.y)
+        ..setCenter(e, 2, c.z)
+        ..setRadius(e, r);
+    }
+  }
+
+  /// SolveLights: solves the lighting of [w]'s objects (LookFrame.solve)
+  /// and packs it into their [Lit] where it changed.
   void _solveLights(_AgentWalk w, LookFrame frame) {
     final a = w.agent, look = w.look, memo = w.memo, bounds = w.bounds;
     final scale = look.renderScaleValue;
     // Each set's object of a skinned agent takes the skinned factors.
     final skinned = w.kept.rig != null;
-    final lighting = w.lighting..clear();
-    final lits = w.lits..clear();
     Vector3? lightEnvPoint;
     final solved = w.solved..clear();
     // The solve's LightEnv point is last frame's while the agent's place and
@@ -161,15 +196,20 @@ extension _TtAgentWalk on LookPasses {
     final pointHeld = w.still || (w.placed && w.poseHeld);
     final envOff =
         frame.probes == null || !frame.scene.lightEnvEnabled || !look.lightEnv;
-    final litFrom = memo?.litFrom;
-    var litHeld = litFrom != null && litFrom.length == bounds.objects.length;
+    final rows = _rows, t = rows.store.t;
+    final stamp = memo?.stamp ?? -1;
+    var litHeld = memo != null;
     for (var b = 0; b < bounds.objects.length; b++) {
-      final o = bounds.objects[b], c = bounds.centers[b];
-      final r = bounds.radii[b];
+      final o = bounds.objects[b], e = bounds.ids[b];
+      final r = t.setBounds.radius(e);
       // 1.1f for a render object with a skinned mesh (LookBinding._bound,
       // formats/telltale/visual/shading.md "The 1.1 radius factor").
       o
-        ..center.setFrom(c)
+        ..center.setValues(
+          t.setBounds.center(e, 0),
+          t.setBounds.center(e, 1),
+          t.setBounds.center(e, 2),
+        )
         ..radius = skinned
             ? LookPasses._f32(LookPasses._f32(r) * LookPasses._f32(1.1))
             : r;
@@ -192,17 +232,19 @@ extension _TtAgentWalk on LookPasses {
             : frame.solve(o, lightEnvPoint: p);
       }
       solved[o] = l;
-      lits.add(l);
-      if (litHeld && !identical(litFrom![b], l)) litHeld = false;
-      // Rewritten in place and only from another lighting. An object's
-      // packed lighting is read within its agent's draws only.
-      // alloc: once per object
-      final packed = _packedLighting[o] ??= Float32List(_litFloats);
-      if (!identical(_packedFrom[o], l)) {
-        _packLit(packed, l);
-        _packedFrom[o] = l;
+      if (litHeld &&
+          !(identical(rows.heldFrom[e], l) && rows.heldStamp[e] == stamp)) {
+        litHeld = false;
       }
-      lighting[o] = packed;
+      // Packed again only from another lighting.
+      if (!identical(rows.litFrom[e], l)) {
+        final pack = _litPack;
+        _packLit(pack, l);
+        t.lit
+          ..writeSh(e, pack)
+          ..writeLight(e, pack, _litLightAt);
+        rows.litFrom[e] = l;
+      }
     }
     w.litHeld = litHeld;
   }
