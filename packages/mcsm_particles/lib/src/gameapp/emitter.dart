@@ -236,8 +236,8 @@ class ParticleEmitter {
     assert(t.positionOffset(id) == _o * 3 && t.colorOffset(id) == _o * 4);
   }
 
-  /// Takes the particle at record [i] of the range out: the last one takes
-  /// its place.
+  /// Takes the particle at record [i] of the range out. The last of the [n]
+  /// records takes its place.
   void _removeSwap(int i, int n) {
     final last = n - 1;
     store.tables.particles.setCount(id, last);

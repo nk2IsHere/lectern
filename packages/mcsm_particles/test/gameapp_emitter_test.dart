@@ -110,9 +110,8 @@ void _run(ParticleEmitter e, double seconds, {double dt = 1 / 60}) {
 void main() {
   test('the store steps every updated emitter when it is made again during '
       'the updates', () {
-    // Two bursts of 3,000 particles in a store with room for fewer: the
-    // second emitter's spawn makes it again in the middle of the frame's
-    // updates.
+    // Two bursts of 3,000 particles in a store with room for fewer. The
+    // spawns make the store again in the middle of the frame's updates.
     final small = S1ParticleStore(capacity: 2, records: 16);
     final large = S1ParticleStore(records: 1 << 16);
     final burst = <String, Object?>{

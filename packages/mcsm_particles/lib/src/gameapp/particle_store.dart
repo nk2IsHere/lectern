@@ -91,7 +91,7 @@ final class S1ParticleStore {
   static const _pools = 15;
 
   /// Runs the bucket simulation of every emitter that its update stepped
-  /// in this frame for [dt] seconds, and clears their marks.
+  /// in this frame for [dt] seconds and clears their marks.
   void simulate(double dt) {
     _step.dt = dt;
     _schedule.run();

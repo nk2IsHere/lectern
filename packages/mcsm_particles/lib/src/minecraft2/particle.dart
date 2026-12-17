@@ -7,7 +7,7 @@ import 'emitter.dart';
 import 'store.dart';
 
 /// One S2 particle's values outside the store. A spawn makes its particle
-/// here before its emitter's records take it, and a record can be read back
+/// here before its emitter's records take it. A record can be read back
 /// into it. Its place and velocity are in the world, or in the emitter's
 /// space with Local Space. Its colour is the colour × 0.5.
 class ParticleRecord {

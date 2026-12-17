@@ -1,6 +1,6 @@
 # GameApp.exe's live particles. Each emitter has one entity whose records
 # are the particles of its bucket. A pool's range has room for more records
-# than count, and every pool of an entity has the same range.
+# than count. Every pool of an entity has the same range.
 # dart run prismarine_ecs:gen lib/src/gameapp/particles.yaml lib/src/gameapp/particles.g.dart
 name: s1particles
 components:
