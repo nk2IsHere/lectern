@@ -279,9 +279,7 @@ class ChoreEngine {
     for (var i = 0; i < _roots.length; i++) {
       roots.add(_roots[i]);
     }
-    for (var i = 0; i < roots.length; i++) {
-      roots[i].controller.advance(dt, f);
-    }
+    _advanceRoots(roots, dt, f);
     roots.clear();
     // Minecraft2.exe's pass walks the controller list as it grows: a chore
     // played from an end callback in this pass (a resumed ChorePlayAndWait

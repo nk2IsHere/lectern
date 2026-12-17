@@ -55,6 +55,22 @@ const posesSchema = Schema('poses', [
     FieldDef('run', FieldType.u32),
   ]),
   ComponentDef('SoundClock', [FieldDef('order', FieldType.f64)]),
+  ComponentDef('RootClock', [
+    FieldDef('time', FieldType.f64),
+    FieldDef('length', FieldType.f64),
+    FieldDef('scale', FieldType.f64),
+    FieldDef('scene', FieldType.f64),
+    FieldDef('own', FieldType.f64),
+    FieldDef('fade', FieldType.f64, count: 5),
+    FieldDef('flags', FieldType.u16),
+    FieldDef('next', FieldType.f64, count: 3),
+    FieldDef('nextFlags', FieldType.u16),
+    FieldDef('events', FieldType.u8),
+  ]),
+  ComponentDef('RootRun', [
+    FieldDef('dt', FieldType.f64),
+    FieldDef('float', FieldType.u32),
+  ], single: true),
   ComponentDef('ClockRun', [
     FieldDef('run', FieldType.u32),
     FieldDef('depth', FieldType.u32),
@@ -87,6 +103,8 @@ final class PosesTables {
       choreTimeA = ChoreTimeATable(store),
       choreTimeB = ChoreTimeBTable(store),
       soundClock = SoundClockTable(store),
+      rootClock = RootClockTable(store),
+      rootRun = RootRunTable(store),
       clockRun = ClockRunTable(store),
       valueMix = ValueMixTable(store),
       valueOut = ValueOutTable(store),
@@ -103,6 +121,8 @@ final class PosesTables {
   final ChoreTimeATable choreTimeA;
   final ChoreTimeBTable choreTimeB;
   final SoundClockTable soundClock;
+  final RootClockTable rootClock;
+  final RootRunTable rootRun;
   final ClockRunTable clockRun;
   final ValueMixTable valueMix;
   final ValueOutTable valueOut;
@@ -136,7 +156,7 @@ final class BindingTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <BindingTable>[];
   static const opsStride = 8;
@@ -489,7 +509,7 @@ final class PoseLocalTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <PoseLocalTable>[];
   static const jointsStride = 8;
@@ -649,7 +669,7 @@ final class PoseAbsoluteTable extends Table {
   }
 
   static const index = 2;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <PoseAbsoluteTable>[];
   static const jointsStride = 7;
@@ -809,7 +829,7 @@ final class PoseWorldTable extends Table {
   }
 
   static const index = 3;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <PoseWorldTable>[];
   static const jointsStride = 7;
@@ -968,7 +988,7 @@ final class PoseHintsTable extends Table {
   }
 
   static const index = 4;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <PoseHintsTable>[];
   static const hintsStride = 1;
@@ -1113,7 +1133,7 @@ final class PoseOutTable extends Table {
   }
 
   static const index = 5;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <PoseOutTable>[];
   int _ref = 0;
@@ -1456,7 +1476,7 @@ final class ClockTable extends Table {
   }
 
   static const index = 7;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <ClockTable>[];
   static const curvesStride = 3;
@@ -2023,7 +2043,7 @@ final class ChoreTimeATable extends Table {
   }
 
   static const index = 8;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <ChoreTimeATable>[];
   int _ref = 0;
@@ -2151,7 +2171,7 @@ final class ChoreTimeBTable extends Table {
   }
 
   static const index = 9;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <ChoreTimeBTable>[];
   int _ref = 0;
@@ -2279,7 +2299,7 @@ final class SoundClockTable extends Table {
   }
 
   static const index = 10;
-  static const _e = 63;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <SoundClockTable>[];
   int _ref = 0;
@@ -2355,6 +2375,620 @@ extension type const SoundClockRef._(int _bits) {
   set order(double v) => _table.setOrder(id, v);
 }
 
+/// The columns of RootClock in the bound slot of a store.
+final class RootClockTable extends Table {
+  // alloc-cold: a table is made once per store
+  RootClockTable(FrameStore store) : super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 11;
+  static const _e = 74;
+  static final _slots = RefSlots();
+  static var _open = const <RootClockTable>[];
+  static const fadeStride = 5;
+  static const nextStride = 3;
+  int _ref = 0;
+  int _time$b = 0;
+  int _length$b = 0;
+  int _scale$b = 0;
+  int _scene$b = 0;
+  int _own$b = 0;
+  int _fade$b = 0;
+  int _flags$b = 0;
+  int _next$b = 0;
+  int _nextFlags$b = 0;
+  int _events$b = 0;
+
+  @override
+  void bindView(int e, int k) {
+    _time$b = (k << 11) + archetypeInfo[e + 53];
+    _length$b = (k << 11) + archetypeInfo[e + 54];
+    _scale$b = (k << 11) + archetypeInfo[e + 55];
+    _scene$b = (k << 11) + archetypeInfo[e + 56];
+    _own$b = (k << 11) + archetypeInfo[e + 57];
+    _fade$b = (k << 11) + archetypeInfo[e + 58];
+    _flags$b = (k << 13) + archetypeInfo[e + 59];
+    _next$b = (k << 11) + archetypeInfo[e + 60];
+    _nextFlags$b = (k << 13) + archetypeInfo[e + 61];
+    _events$b = (k << 14) + archetypeInfo[e + 62];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  RootClockRef ref(int id) => RootClockRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  double time(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 53] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setTime(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 53];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get timeBase => _time$b;
+
+  @pragma('vm:prefer-inline')
+  double timeAt(int row) => rawF64[_time$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setTimeAt(int row, double v) {
+    final i = _time$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double length(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 54] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLength(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 54];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get lengthBase => _length$b;
+
+  @pragma('vm:prefer-inline')
+  double lengthAt(int row) => rawF64[_length$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setLengthAt(int row, double v) {
+    final i = _length$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double scale(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 55] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setScale(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 55];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get scaleBase => _scale$b;
+
+  @pragma('vm:prefer-inline')
+  double scaleAt(int row) => rawF64[_scale$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setScaleAt(int row, double v) {
+    final i = _scale$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double scene(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 56] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setScene(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 56];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get sceneBase => _scene$b;
+
+  @pragma('vm:prefer-inline')
+  double sceneAt(int row) => rawF64[_scene$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setSceneAt(int row, double v) {
+    final i = _scene$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double own(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 57] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setOwn(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 57];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get ownBase => _own$b;
+
+  @pragma('vm:prefer-inline')
+  double ownAt(int row) => rawF64[_own$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setOwnAt(int row, double v) {
+    final i = _own$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double fade(int id, int k) {
+    assert(k >= 0 && k < fadeStride);
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 58] +
+        (l & 0xFFF) * 5 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFade(int id, int k, double v) {
+    assert(k >= 0 && k < fadeStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 58];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 5 + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  void readFade(int id, Float64List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        ((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 58] +
+        (l & 0xFFF) * 5 +
+        0;
+    out.setRange(at, at + fadeStride, rawF64, i);
+  }
+
+  void writeFade(int id, Float64List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 58];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 5 + 0;
+    for (var k = 0; k < fadeStride; k++) {
+      scratchD[0] = src[at + k];
+      final b = scratchL[0];
+      if (rawI64[i + k] != b) {
+        changedIn(e, l, id);
+        rawI64[i + k] = b;
+      }
+    }
+  }
+
+  int get fadeBase => _fade$b;
+
+  @pragma('vm:prefer-inline')
+  double fadeAt(int row, int k) {
+    assert(k >= 0 && k < fadeStride);
+    return rawF64[_fade$b + row * fadeStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFadeAt(int row, int k, double v) {
+    assert(k >= 0 && k < fadeStride);
+    final i = _fade$b + row * fadeStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int flags(int id) {
+    final l = locations[id];
+    return rawU16[((l & 0xFFFFF000) << 1) +
+        archetypeInfo[(l >>> 32) * _e + 59] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFlags(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 59];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 1) + c + (l & 0xFFF);
+    if (rawU16[i] != v) {
+      changedIn(e, l, id);
+      rawU16[i] = v;
+    }
+  }
+
+  int get flagsBase => _flags$b;
+
+  @pragma('vm:prefer-inline')
+  int flagsAt(int row) => rawU16[_flags$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setFlagsAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFF);
+    final i = _flags$b + row;
+    if (rawU16[i] != v) {
+      changedRow(row);
+      rawU16[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double next(int id, int k) {
+    assert(k >= 0 && k < nextStride);
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 60] +
+        (l & 0xFFF) * 3 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setNext(int id, int k, double v) {
+    assert(k >= 0 && k < nextStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 60];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 3 + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  void readNext(int id, Float64List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        ((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 60] +
+        (l & 0xFFF) * 3 +
+        0;
+    out.setRange(at, at + nextStride, rawF64, i);
+  }
+
+  void writeNext(int id, Float64List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 60];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 3 + 0;
+    for (var k = 0; k < nextStride; k++) {
+      scratchD[0] = src[at + k];
+      final b = scratchL[0];
+      if (rawI64[i + k] != b) {
+        changedIn(e, l, id);
+        rawI64[i + k] = b;
+      }
+    }
+  }
+
+  int get nextBase => _next$b;
+
+  @pragma('vm:prefer-inline')
+  double nextAt(int row, int k) {
+    assert(k >= 0 && k < nextStride);
+    return rawF64[_next$b + row * nextStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setNextAt(int row, int k, double v) {
+    assert(k >= 0 && k < nextStride);
+    final i = _next$b + row * nextStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int nextFlags(int id) {
+    final l = locations[id];
+    return rawU16[((l & 0xFFFFF000) << 1) +
+        archetypeInfo[(l >>> 32) * _e + 61] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setNextFlags(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 61];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 1) + c + (l & 0xFFF);
+    if (rawU16[i] != v) {
+      changedIn(e, l, id);
+      rawU16[i] = v;
+    }
+  }
+
+  int get nextFlagsBase => _nextFlags$b;
+
+  @pragma('vm:prefer-inline')
+  int nextFlagsAt(int row) => rawU16[_nextFlags$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setNextFlagsAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFF);
+    final i = _nextFlags$b + row;
+    if (rawU16[i] != v) {
+      changedRow(row);
+      rawU16[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int events(int id) {
+    final l = locations[id];
+    return rawU8[((l & 0xFFFFF000) << 2) +
+        archetypeInfo[(l >>> 32) * _e + 62] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setEvents(int id, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 62];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 2) + c + (l & 0xFFF);
+    if (rawU8[i] != v) {
+      changedIn(e, l, id);
+      rawU8[i] = v;
+    }
+  }
+
+  int get eventsBase => _events$b;
+
+  @pragma('vm:prefer-inline')
+  int eventsAt(int row) => rawU8[_events$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setEventsAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final i = _events$b + row;
+    if (rawU8[i] != v) {
+      changedRow(row);
+      rawU8[i] = v;
+    }
+  }
+}
+
+/// One entity's RootClock, read and written by field.
+extension type const RootClockRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  RootClockTable get _table => RootClockTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  double get time => _table.time(id);
+
+  @pragma('vm:prefer-inline')
+  set time(double v) => _table.setTime(id, v);
+
+  @pragma('vm:prefer-inline')
+  double get length => _table.length(id);
+
+  @pragma('vm:prefer-inline')
+  set length(double v) => _table.setLength(id, v);
+
+  @pragma('vm:prefer-inline')
+  double get scale => _table.scale(id);
+
+  @pragma('vm:prefer-inline')
+  set scale(double v) => _table.setScale(id, v);
+
+  @pragma('vm:prefer-inline')
+  double get scene => _table.scene(id);
+
+  @pragma('vm:prefer-inline')
+  set scene(double v) => _table.setScene(id, v);
+
+  @pragma('vm:prefer-inline')
+  double get own => _table.own(id);
+
+  @pragma('vm:prefer-inline')
+  set own(double v) => _table.setOwn(id, v);
+
+  @pragma('vm:prefer-inline')
+  double fade(int k) => _table.fade(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setFade(int k, double v) => _table.setFade(id, k, v);
+
+  void readFade(Float64List out, [int at = 0]) => _table.readFade(id, out, at);
+
+  void writeFade(Float64List src, [int at = 0]) =>
+      _table.writeFade(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  int get flags => _table.flags(id);
+
+  @pragma('vm:prefer-inline')
+  set flags(int v) => _table.setFlags(id, v);
+
+  @pragma('vm:prefer-inline')
+  double next(int k) => _table.next(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setNext(int k, double v) => _table.setNext(id, k, v);
+
+  void readNext(Float64List out, [int at = 0]) => _table.readNext(id, out, at);
+
+  void writeNext(Float64List src, [int at = 0]) =>
+      _table.writeNext(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  int get nextFlags => _table.nextFlags(id);
+
+  @pragma('vm:prefer-inline')
+  set nextFlags(int v) => _table.setNextFlags(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get events => _table.events(id);
+
+  @pragma('vm:prefer-inline')
+  set events(int v) => _table.setEvents(id, v);
+}
+
+/// The record of RootRun in the bound slot of a store.
+final class RootRunTable extends SingleTable {
+  // alloc-cold: a table is made once per store
+  RootRunTable(FrameStore store)
+    : _dt = store.layout.singleFields[index][0] >> 3,
+      _float = store.layout.singleFields[index][1] >> 2,
+      super(store, index);
+
+  static const index = 12;
+  final int _dt;
+  final int _float;
+
+  double get dt => rawF64[_dt];
+
+  set dt(double v) {
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[_dt] != b) {
+      changedAt(_dt << 3);
+      rawI64[_dt] = b;
+    }
+  }
+
+  int get float => rawU32[_float];
+
+  set float(int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    if (rawU32[_float] != v) {
+      changedAt(_float << 2);
+      rawU32[_float] = v;
+    }
+  }
+}
+
 /// The record of ClockRun in the bound slot of a store.
 final class ClockRunTable extends SingleTable {
   // alloc-cold: a table is made once per store
@@ -2363,7 +2997,7 @@ final class ClockRunTable extends SingleTable {
       _depth = store.layout.singleFields[index][1] >> 2,
       super(store, index);
 
-  static const index = 11;
+  static const index = 13;
   final int _run;
   final int _depth;
 
@@ -2414,8 +3048,8 @@ final class ValueMixTable extends Table {
     _open = RefSlots.place(_open, _ref, this);
   }
 
-  static const index = 12;
-  static const _e = 63;
+  static const index = 14;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <ValueMixTable>[];
   static const opsStride = 8;
@@ -2448,12 +3082,12 @@ final class ValueMixTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _run$b = (k << 12) + archetypeInfo[e + 53];
-    _layers$b = (k << 12) + archetypeInfo[e + 54];
-    _ops$o = (k << 12) + archetypeInfo[e + 55];
-    _ops$n = (k << 12) + archetypeInfo[e + 56];
-    _vals$o = (k << 12) + archetypeInfo[e + 57];
-    _vals$n = (k << 12) + archetypeInfo[e + 58];
+    _run$b = (k << 12) + archetypeInfo[e + 64];
+    _layers$b = (k << 12) + archetypeInfo[e + 65];
+    _ops$o = (k << 12) + archetypeInfo[e + 66];
+    _ops$n = (k << 12) + archetypeInfo[e + 67];
+    _vals$o = (k << 12) + archetypeInfo[e + 68];
+    _vals$n = (k << 12) + archetypeInfo[e + 69];
   }
 
   @override
@@ -2466,7 +3100,7 @@ final class ValueMixTable extends Table {
   @pragma('vm:prefer-inline')
   int run(int id) {
     final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 53]];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 64]];
   }
 
   @pragma('vm:prefer-inline')
@@ -2474,7 +3108,7 @@ final class ValueMixTable extends Table {
     assert(v >= 0 && v <= 0xFFFFFFFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 53];
+    final c = archetypeInfo[e + 64];
     if (c == 0) absent(id);
     final i = (l & 0xFFFFFFFF) + c;
     if (rawU32[i] != v) {
@@ -2501,7 +3135,7 @@ final class ValueMixTable extends Table {
   @pragma('vm:prefer-inline')
   int layers(int id) {
     final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 54]];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 65]];
   }
 
   @pragma('vm:prefer-inline')
@@ -2509,7 +3143,7 @@ final class ValueMixTable extends Table {
     assert(v >= 0 && v <= 0xFFFFFFFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 54];
+    final c = archetypeInfo[e + 65];
     if (c == 0) absent(id);
     final i = (l & 0xFFFFFFFF) + c;
     if (rawU32[i] != v) {
@@ -2538,14 +3172,14 @@ final class ValueMixTable extends Table {
   @pragma('vm:prefer-inline')
   int opsLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 56];
+    final c = archetypeInfo[(l >>> 32) * _e + 67];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int opsOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 55];
+    final c = archetypeInfo[(l >>> 32) * _e + 66];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -2560,7 +3194,7 @@ final class ValueMixTable extends Table {
     assert(i >= 0 && k >= 0 && k < opsStride && i < opsLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 55];
+    final c = archetypeInfo[e + 66];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * opsStride + k;
     scratchD[0] = v;
@@ -2578,7 +3212,7 @@ final class ValueMixTable extends Table {
     resizeOps(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 55];
+    final c = archetypeInfo[e + 66];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * opsStride; j++) {
@@ -2621,14 +3255,14 @@ final class ValueMixTable extends Table {
   @pragma('vm:prefer-inline')
   int valsLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 58];
+    final c = archetypeInfo[(l >>> 32) * _e + 69];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int valsOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 57];
+    final c = archetypeInfo[(l >>> 32) * _e + 68];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -2643,7 +3277,7 @@ final class ValueMixTable extends Table {
     assert(i >= 0 && k >= 0 && k < valsStride && i < valsLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 57];
+    final c = archetypeInfo[e + 68];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * valsStride + k;
     scratchF[0] = v;
@@ -2662,7 +3296,7 @@ final class ValueMixTable extends Table {
     resizeVals(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 57];
+    final c = archetypeInfo[e + 68];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * valsStride; j++) {
@@ -2767,8 +3401,8 @@ final class ValueOutTable extends Table {
     _open = RefSlots.place(_open, _ref, this);
   }
 
-  static const index = 13;
-  static const _e = 63;
+  static const index = 15;
+  static const _e = 74;
   static final _slots = RefSlots();
   static var _open = const <ValueOutTable>[];
   static const outStride = 8;
@@ -2790,9 +3424,9 @@ final class ValueOutTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _count$b = (k << 12) + archetypeInfo[e + 60];
-    _out$o = (k << 12) + archetypeInfo[e + 61];
-    _out$n = (k << 12) + archetypeInfo[e + 62];
+    _count$b = (k << 12) + archetypeInfo[e + 71];
+    _out$o = (k << 12) + archetypeInfo[e + 72];
+    _out$n = (k << 12) + archetypeInfo[e + 73];
   }
 
   @override
@@ -2805,7 +3439,7 @@ final class ValueOutTable extends Table {
   @pragma('vm:prefer-inline')
   int count(int id) {
     final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 60]];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 71]];
   }
 
   @pragma('vm:prefer-inline')
@@ -2813,7 +3447,7 @@ final class ValueOutTable extends Table {
     assert(v >= 0 && v <= 0xFFFFFFFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 60];
+    final c = archetypeInfo[e + 71];
     if (c == 0) absent(id);
     final i = (l & 0xFFFFFFFF) + c;
     if (rawU32[i] != v) {
@@ -2842,14 +3476,14 @@ final class ValueOutTable extends Table {
   @pragma('vm:prefer-inline')
   int outLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 62];
+    final c = archetypeInfo[(l >>> 32) * _e + 73];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int outOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 61];
+    final c = archetypeInfo[(l >>> 32) * _e + 72];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -2864,7 +3498,7 @@ final class ValueOutTable extends Table {
     assert(i >= 0 && k >= 0 && k < outStride && i < outLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 61];
+    final c = archetypeInfo[e + 72];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * outStride + k;
     scratchD[0] = v;
@@ -2882,7 +3516,7 @@ final class ValueOutTable extends Table {
     resizeOut(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 61];
+    final c = archetypeInfo[e + 72];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * outStride; j++) {
@@ -2958,7 +3592,7 @@ final class ValueRunTable extends SingleTable {
     : _run = store.layout.singleFields[index][0] >> 2,
       super(store, index);
 
-  static const index = 14;
+  static const index = 16;
   final int _run;
 
   int get run => rawU32[_run];

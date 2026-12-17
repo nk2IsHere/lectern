@@ -2,8 +2,10 @@ import 'dart:typed_data';
 
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import '../pose/clock_system.dart' show clockLooping;
 import '../pose/pose_store.dart';
+import '../pose/root_system.dart';
+
+part 'controller_rows.dart';
 
 /// One float32 rounding without an allocation (the S2 time step).
 final _f32b = Float32List(1);
@@ -15,27 +17,26 @@ double _f32(double v) {
 /// A playback controller (see formats/telltale/engine-api/scenes.md,
 /// "Controllers"). Chores own a root controller; each resource gets a child
 /// whose time the chore sets ([manualTime]).
-class Controller {
+class Controller with _Rows {
   Controller({
     double length = 0,
     this.priority = 100,
     bool looping = false,
-    this.endPause = false,
-    this.manualTime = false,
+    bool endPause = false,
+    bool manualTime = false,
     this.parent,
-  }) : _length = length,
-       _looping = looping {
+  }) {
+    _fLength = length;
+    _fFlags =
+        (looping ? rootLooping : 0) |
+        (endPause ? rootEndPause : 0) |
+        (manualTime ? rootManualTime : 0);
     parent?.children.add(this);
   }
 
   /// A controller a snapshot's restore makes: its parent's children list is
   /// restored as it was (this one isn't added to it here).
-  Controller.snapNew(this.parent)
-    : _length = 0,
-      priority = 100,
-      _looping = false,
-      endPause = false,
-      manualTime = false;
+  Controller.snapNew(this.parent) : priority = 100;
 
   /// A snapshot of the controller's state (everything but [parent]).
   void snapWrite(SnapWriter w) {
@@ -107,107 +108,7 @@ class Controller {
     _pauseAtFadeEnd = r.boolean();
   }
 
-  double _time = 0, _length, _own = 1, _additive = 1;
-  bool _looping;
-
-  /// The store and the `Clock` entity of a bound resource binding's
-  /// controller, which hold its time, length, looping, own contribution and
-  /// additive mix. The entity is -1 while this object holds them.
-  ChorePoses? clocks;
-  int clock = -1;
-
-  @pragma('vm:prefer-inline')
-  double get time => clock < 0 ? _time : clocks!.tables.clock.time(clock);
-  @pragma('vm:prefer-inline')
-  set time(double v) {
-    if (clock < 0) {
-      _time = v;
-    } else {
-      clocks!.tables.clock.setTime(clock, v);
-    }
-  }
-
-  @pragma('vm:prefer-inline')
-  double get length => clock < 0 ? _length : clocks!.tables.clock.length(clock);
-  @pragma('vm:prefer-inline')
-  set length(double v) {
-    if (clock < 0) {
-      _length = v;
-    } else {
-      clocks!.tables.clock.setLength(clock, v);
-    }
-  }
-
-  @pragma('vm:prefer-inline')
-  bool get looping => clock < 0
-      ? _looping
-      : clocks!.tables.clock.flags(clock) & clockLooping != 0;
-  @pragma('vm:prefer-inline')
-  set looping(bool v) {
-    if (clock < 0) {
-      _looping = v;
-      return;
-    }
-    final t = clocks!.tables.clock, f = t.flags(clock);
-    t.setFlags(clock, v ? f | clockLooping : f & ~clockLooping);
-  }
-
-  /// This controller's own weight; [contribution] multiplies in the parents'.
-  @pragma('vm:prefer-inline')
-  double get ownContribution =>
-      clock < 0 ? _own : clocks!.tables.clock.own(clock);
-  @pragma('vm:prefer-inline')
-  set ownContribution(double v) {
-    if (clock < 0) {
-      _own = v;
-    } else {
-      clocks!.tables.clock.setOwn(clock, v);
-    }
-  }
-
-  /// 1 − `additive(t)`.
-  @pragma('vm:prefer-inline')
-  double get additiveMix =>
-      clock < 0 ? _additive : clocks!.tables.clock.additive(clock);
-  @pragma('vm:prefer-inline')
-  set additiveMix(double v) {
-    if (clock < 0) {
-      _additive = v;
-    } else {
-      clocks!.tables.clock.setAdditive(clock, v);
-    }
-  }
-
-  /// Moves the time, length, looping, own contribution and additive mix into
-  /// entity [id] of [store], where they are read and written from now on.
-  void bindClock(ChorePoses store, int id) {
-    final t = store.tables.clock;
-    t
-      ..setTime(id, _time)
-      ..setLength(id, _length)
-      ..setOwn(id, _own)
-      ..setAdditive(id, _additive);
-    final f = t.flags(id);
-    t.setFlags(id, _looping ? f | clockLooping : f & ~clockLooping);
-    clocks = store;
-    clock = id;
-  }
-
-  /// Takes the values of a bound controller back into this object.
-  void unbindClock() {
-    if (clock < 0) return;
-    _time = time;
-    _length = length;
-    _looping = looping;
-    _own = ownContribution;
-    _additive = additiveMix;
-    clocks = null;
-    clock = -1;
-  }
-
-  double timeScale = 1;
   int priority;
-  bool endPause, manualTime, paused = false;
 
   /// `ControllerSetSoundVolume`'s own value; default 1.
   double ownSoundVolume = 1;
@@ -265,11 +166,6 @@ class Controller {
 
   /// S: the root's bound scene's time scale, 1 when unbound.
   double get sceneScale => root.sceneClock?.timeScale ?? 1;
-
-  bool _active = false, _fresh = false, _ended = false, _finished = false;
-  double _fadeFrom = 1, _fadeTo = 1, _fadeLength = 0, _fadeTime = 0;
-  double _fadeStart = 0;
-  bool _fadeOut = false, _fadeEased = false, _pauseAtFadeEnd = false;
 
   bool get active => _active;
 
@@ -514,7 +410,13 @@ class Controller {
     _finished = true;
   }
 
+  /// Callback lists run so far, which a pass reads to find that callbacks
+  /// ran in it.
+  static int fired = 0;
+
   static void _fire(List<void Function()> fs) {
+    if (fs.isEmpty) return;
+    fired++;
     for (final f in [...fs]) {
       f();
     }

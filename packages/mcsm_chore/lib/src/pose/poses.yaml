@@ -76,6 +76,28 @@ components:
   # that holds it.
   SoundClock:
     order: f64
+  # A root chore's controller as its advance reads and writes it: the time,
+  # the length, the time scale, the scene's time scale that the advance
+  # writes before each step, the own contribution, the fade's start and end
+  # values, length, time and start time, and the flags. The step's result is
+  # in the next fields until Dart takes it: the time, the own contribution,
+  # the fade's time and the flags, and the events that need Dart.
+  RootClock:
+    time: f64
+    length: f64
+    scale: f64
+    scene: f64
+    own: f64
+    fade: f64[5]
+    flags: u16
+    next: f64[3]
+    nextFlags: u16
+    events: u8
+  # The step's time and whether it is in float.
+  RootRun:
+    single: true
+    dt: f64
+    float: u32
   # The run and the depth of the bindings that the clock step runs.
   ClockRun:
     single: true

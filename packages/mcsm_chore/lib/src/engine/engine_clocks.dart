@@ -26,8 +26,9 @@ extension ChoreEngineClocks on ChoreEngine {
   /// Gives [root] and every binding of its tree an entity of the store.
   // alloc-cold: a chore's first frame
   void _bindRoot(ChoreInst root) {
-    root.clockEntity = poses.spawnChore();
-    root.clockDepth = _bindInst(root, root.clockEntity, 0);
+    final id = root.clockEntity = poses.spawnRoot();
+    root.controller.bindRoot(poses, id);
+    root.clockDepth = _bindInst(root, id, 0);
   }
 
   /// Binds the bindings of [inst], whose time is in entity [chore], at
@@ -95,10 +96,44 @@ extension ChoreEngineClocks on ChoreEngine {
     }
   }
 
+  /// One controller pass over [roots] by [dt], in float with [float]. The
+  /// root step advances every bound root's controller in the store. The
+  /// roots take its result in their order until a root's step needs Dart, a
+  /// step whose end, kill or fade's end runs callbacks. That root and every
+  /// root after it advance in Dart from their state, as the callbacks may
+  /// change a later root before its step.
+  void _advanceRoots(List<ChoreInst> roots, double dt, bool float) {
+    final p = _posesOrNull;
+    var bound = false;
+    if (p != null) {
+      final t = p.tables.rootClock;
+      for (var i = 0; i < roots.length; i++) {
+        final c = roots[i].controller, id = c.rootRow;
+        if (id < 0) continue;
+        t.setScene(id, c.sceneScale);
+        bound = true;
+      }
+      if (bound) p.runRoots(dt, float);
+    }
+    final fired = Controller.fired;
+    for (var i = 0; i < roots.length; i++) {
+      final c = roots[i].controller;
+      if (bound &&
+          Controller.fired == fired &&
+          c.rootRow >= 0 &&
+          identical(c.rootStore, p) &&
+          p!.takeRoot(c.rootRow)) {
+        continue;
+      }
+      c.advance(dt, float);
+    }
+  }
+
   /// Takes the values of [root]'s tree back into its objects and lets its
   /// entities go.
   void _unbindRoot(ChoreInst root) {
     if (root.clockEntity < 0) return;
+    root.controller.unbindRoot();
     _unbindInst(root, 0);
     _posesOrNull?.despawnClock(root.clockEntity);
     root

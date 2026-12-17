@@ -15,6 +15,7 @@ import 'pose_target.dart';
 import 'pose_view.dart';
 import 'pose_writer.dart';
 import 'poses.g.dart';
+import 'root_system.dart';
 import 'value_ops.dart';
 import 'value_sweep.dart';
 import 'value_system.dart';
@@ -54,6 +55,11 @@ final class ChorePoses {
   PoseTarget? _target;
   PoseTargetViews? _targetViews;
   int _targetGen = 0;
+  /// The step of the root chores' controllers and its schedule, on this
+  /// isolate.
+  late RootStep _rootStep;
+  late Schedule _rootSerial;
+
   /// The value mix on this isolate, its schedule and its schedule on the
   /// pool.
   late ValueMixSystem _values;
@@ -169,6 +175,38 @@ final class ChorePoses {
     _oddSerial = Schedule(_w, [_oddStep]);
     _values = ValueMixSystem(tables, _views);
     _valuesSerial = Schedule(_w, [_values]);
+    _rootStep = RootStep(tables);
+    _rootSerial = Schedule(_w, [_rootStep]);
+  }
+
+  /// A new entity that holds a root chore's time and its controller.
+  int spawnRoot() {
+    final id = spawnChore();
+    tables.rootClock.add(id);
+    return id;
+  }
+
+  /// Steps every bound root chore's controller by [dt], in float with
+  /// [float], into its row's next fields.
+  void runRoots(double dt, bool float) {
+    tables.rootRun
+      ..dt = dt
+      ..float = float ? 1 : 0;
+    _rootSerial.run();
+    serialRuns++;
+  }
+
+  /// Takes the step of root [id] into its state unless the step needs Dart.
+  /// Returns whether it took it.
+  bool takeRoot(int id) {
+    final c = tables.rootClock;
+    if (c.events(id) != 0) return false;
+    c
+      ..setTime(id, c.next(id, nextTime))
+      ..setOwn(id, c.next(id, nextOwn))
+      ..setFade(id, fadeTime, c.next(id, nextFadeTime))
+      ..setFlags(id, c.nextFlags(id));
+    return true;
   }
 
   /// A new entity of an agent's values.
@@ -830,6 +868,24 @@ final class ChorePoses {
     b.choreTimeA
       ..setT(id, a.choreTimeA.t(id))
       ..setRun(id, a.choreTimeA.run(id));
+    if (a.rootClock.has(id)) {
+      final x = a.rootClock, y = b.rootClock..add(id);
+      y
+        ..setTime(id, x.time(id))
+        ..setLength(id, x.length(id))
+        ..setScale(id, x.scale(id))
+        ..setScene(id, x.scene(id))
+        ..setOwn(id, x.own(id))
+        ..setFlags(id, x.flags(id))
+        ..setNextFlags(id, x.nextFlags(id))
+        ..setEvents(id, x.events(id));
+      for (var k = 0; k < 5; k++) {
+        y.setFade(id, k, x.fade(id, k));
+      }
+      for (var k = 0; k < 3; k++) {
+        y.setNext(id, k, x.next(id, k));
+      }
+    }
     if (!a.clock.has(id)) return;
     if (a.soundClock.has(id)) {
       b.soundClock
