@@ -1,7 +1,7 @@
 part of 'runtime_frame_source.dart';
 
-/// One agent's joints as of the runtime's time [at] ([_skinNow]): its
-/// skeleton and its joints and skin rows in its root space. They are its
+/// One agent's joints as of the runtime's time [at], read by [_skinNow].
+/// They are its skeleton and its joints and skin rows in its root space. They are its
 /// entity's runs of the build's joint rows ([BuildJoints]) or runs of its
 /// own that [JointKernel] made here.
 final class _AgentSkin {
@@ -58,7 +58,7 @@ final class _AgentSkin {
   int poseFloats = -1;
 
   /// Whether [n] floats of [d] from [o] hold the pose that the rows were
-  /// made from, bit for bit; else keeps a copy of them.
+  /// made from, bit for bit. Otherwise keeps a copy of them.
   bool samePose(Float32List d, int o, int n) {
     var same = n == poseFloats;
     for (var i = 0; same && i < n; i++) {
@@ -287,8 +287,8 @@ final _keyedIds = [
 /// The frame source's skinning and joint rows (with its tables).
 extension _FrameSkins on RuntimeFrameSource {
   /// Per palette joint the rows of posed · rest⁻¹, both in the agent's root
-  /// space (the mesh is bound in its skeleton's rest pose); identity rows
-  /// for a joint the skeleton lacks.
+  /// space, as the mesh is bound in its skeleton's rest pose. A joint that
+  /// the skeleton lacks has the identity's rows.
   Float32List _skin(String agent, String skeleton, List<String> palette) {
     final s = _skins[agent] ??= _AgentSkin(agent);
     s.skin = true;

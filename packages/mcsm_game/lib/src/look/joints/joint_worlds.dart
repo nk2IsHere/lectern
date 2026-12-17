@@ -16,9 +16,10 @@ const _fields = [
 ];
 
 /// The columns of the build's joint rows on one isolate, one row per entity
-/// of the sim's store: the row of its bind, -1 for none, the store's
-/// skeleton id that the bind was made for, 1 when it wants skin rows, and
-/// its runs of joints, 16 floats a joint, and of skin rows, 12 a joint.
+/// of the sim's store. Each row has the row of its bind or -1 for none, the
+/// store's skeleton id that the bind was made for, 1 when it wants skin
+/// rows, and its runs of joints, 16 floats a joint, and of skin rows, 12 a
+/// joint.
 final class JointRowViews {
   // alloc-cold: once per table and isolate
   JointRowViews(this.table)

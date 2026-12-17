@@ -27,8 +27,8 @@ final class JointPoser {
   /// without such a joint.
   int? indexOf(String joint) => indexIn(_sk, joint);
 
-  /// Joint [joint]'s (a name or its Symbol) index in [sk]; null without
-  /// such a joint.
+  /// Joint [joint]'s index in [sk], by its name or its Symbol, or null
+  /// without such a joint.
   static int? indexIn(SkeletonData sk, String joint) {
     // Per skeleton and name (the look-at input asks every frame; perf).
     final byName = _jointIndex[sk] ??= {};

@@ -43,7 +43,7 @@ final class JointBindViews {
   final Float32List rest, inverse;
 }
 
-/// The binds of the build's posed skeletons: one row per skeleton and pose
+/// The binds of the build's posed skeletons, one row per skeleton and pose
 /// layout, made at the first pose of that pair and not changed after. A
 /// table that is full is made again at twice its size with the same rows.
 final class JointBinds {
