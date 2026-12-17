@@ -20,7 +20,8 @@ import 'value_system.dart';
 
 /// The pools of the schema, in its order.
 const _opsPool = 0, _valuesPool = 1, _localPool = 2, _absolutePool = 3;
-const _worldPool = 4, _hintsPool = 5, _valueOpsPool = 6, _valueOutPool = 7;
+const _worldPool = 4, _hintsPool = 5, _valueOpsPool = 6, _valueValsPool = 7;
+const _valueOutPool = 8;
 
 /// The chore engine's store of poses and binding clocks. It holds a store
 /// that only its isolate writes, its asset tables and the schedules of
@@ -91,6 +92,7 @@ final class ChorePoses {
     'PoseWorld.joints': 16384,
     'PoseHints.hints': 65536,
     'ValueMix.ops': 16384,
+    'ValueMix.vals': 1024,
     'ValueOut.out': 4096,
   };
 
@@ -177,17 +179,20 @@ final class ChorePoses {
   }
 
   /// Copies the value records [o] of entity [id] into its `ValueMix`, gives
-  /// it [run] and room for an output per value record.
+  /// it [run] and room for its outputs.
   void commitValues(int id, ValueOps o, int run) {
     _valueOps += o.count;
     _fit(_valueOpsPool, id, o.count);
-    _fit(_valueOutPool, id, o.values);
+    _fit(_valueValsPool, id, o.joints);
+    _fit(_valueOutPool, id, o.outputs);
     final t = tables, v = t.valueMix;
     v
       ..setRun(id, run)
-      ..resizeOps(id, o.count);
-    if (t.valueOut.outLength(id) < o.values) {
-      t.valueOut.resizeOut(id, o.values);
+      ..setLayers(id, o.layers)
+      ..resizeOps(id, o.count)
+      ..resizeVals(id, o.joints);
+    if (t.valueOut.outLength(id) < o.outputs) {
+      t.valueOut.resizeOut(id, o.outputs);
     }
     final k = _w.chunkOf(id), r = _w.rowOf(id);
     v.view(k);
@@ -200,6 +205,16 @@ final class ChorePoses {
       o.count * valueWords,
       8,
       _w.layout.poolData[_valueOpsPool],
+    );
+    _copy(
+      v,
+      r,
+      v.valsData,
+      v.valsOffsetAt(r),
+      o.vals,
+      o.joints * 8,
+      4,
+      _w.layout.poolData[_valueValsPool],
     );
   }
 
@@ -762,7 +777,15 @@ final class ChorePoses {
   static void _copyValues(PosesTables a, PosesTables b, int id) {
     b.valueMix.add(id);
     b.valueOut.add(id);
-    b.valueMix.setRun(id, a.valueMix.run(id));
+    b.valueMix
+      ..setRun(id, a.valueMix.run(id))
+      ..setLayers(id, a.valueMix.layers(id));
+    _pool32(
+      a.valueMix.valsData,
+      a.valueMix.valsOffset(id),
+      a.valueMix.valsLength(id) * 8,
+      (l) => b.valueMix.writeVals(id, l),
+    );
     b.valueOut.setCount(id, a.valueOut.count(id));
     _pool64(
       a.valueMix.opsData,

@@ -27,12 +27,9 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final v = vops == null ? -1 : vops.newLayer();
     final pool = _layers;
     if (_layersUsed < pool.length) {
-      return pool[_layersUsed++]
-        .._reuse(ops, j, vops, v)
-        ..transientUnderPersistent = rules.transientUnderPersistent;
+      return pool[_layersUsed++].._reuse(ops, j, vops, v);
     }
-    final l = _Layer(ops, j, vops, v)
-      ..transientUnderPersistent = rules.transientUnderPersistent;
+    final l = _Layer(ops, j, vops, v);
     pool.add(l);
     _layersUsed++;
     return l;
@@ -369,19 +366,18 @@ extension ChoreEngineEvaluate on ChoreEngine {
         if (mc.disabled || mc.kind != _kindMover) continue;
         if (ChoreEngine._isRelativeNode(mc) && !pushes) continue;
         if (mc.transformAt(c.time) case final v?) {
-          (ChoreEngine._isRelativeNode(mc)
-                  ? layer.relative
-                  : ChoreEngine._isTransient(mc)
-                  ? layer.transient
-                  : layer.mover)
-              .add(
-                jointEntry(
-                  ChoreEngine._joint(v),
-                  priority: c.priority,
-                  weight: w,
-                  additive: mc.additive,
-                ),
-              );
+          layer.joint(
+            ChoreEngine._isRelativeNode(mc)
+                ? moverRelative
+                : ChoreEngine._isTransient(mc)
+                ? moverTransient
+                : moverAbsolute,
+            ChoreEngine._joint(v),
+            c.priority,
+            w,
+            1,
+            mc.additive,
+          );
         }
       }
     }
@@ -424,6 +420,9 @@ extension ChoreEngineEvaluate on ChoreEngine {
           }
         }
         final sk = _skeleton(agent);
+        // The agent's records again, mixed alone.
+        final slot = _slotOf(agent);
+        _valueOps = _valueOpsAgain(slot, slot.values ??= ValueOps());
         final layer = _layer(sk);
         for (final r in _roots) {
           for (final ai in r.agents) {
@@ -442,8 +441,11 @@ extension ChoreEngineEvaluate on ChoreEngine {
             layer.addParts(p, priority: pri);
           }
         }
-        states[agent] = _withMovers(st, _slotOf(agent), layer.parts());
+        _valueOps = null;
+        _runValues(layer);
+        states[agent] = _withMovers(st, slot);
       } finally {
+        _valueOps = null;
         _gateOverride.remove(key);
       }
     }

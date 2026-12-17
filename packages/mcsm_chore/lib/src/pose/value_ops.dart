@@ -13,13 +13,41 @@ const valueWords = 8;
 /// 7 additive mix. The weight is also the mask weight.
 const valueOpValue = 1;
 
-/// Mixes each key slot of a child layer into its parent. 1 parent, 2 child,
-/// 3 priority, 4 outer additive mix, 5 mask scale, 6 1 to leave out the
-/// slots of `Scene: Location Info`.
+/// Mixes each key slot and each Mover mixer of a child layer into its
+/// parent. 1 parent, 2 child, 3 priority, 4 outer additive mix, 5 mask scale
+/// of the key slots, 6 the flags [mergeDropLocation], [mergeDropProps],
+/// [mergeDropMover], [valueMergePath].
 const valueOpMerge = 2;
 
-/// Mixes each key slot of a layer into the agent's `ValueOut`. 1 layer.
+/// Mixes each key slot and the Mover mixers of a layer into the agent's
+/// `ValueOut`. 1 layer.
 const valueOpFinish = 3;
+
+/// Adds a literal joint value to a Mover mixer of a layer. 1 layer, 2 the
+/// mixer, 3 the value's record in `ValueMix.vals`, 5 priority, 6 weight,
+/// 7 additive mix. The weight is also the mask weight.
+const valueOpJoint = 4;
+
+/// The merge flags: the slots of `Scene: Location Info` stay out, the key
+/// slots stay out, the Mover mixers stay out, and the child's path mixer
+/// enters the parent's absolute one.
+const mergeDropLocation = 1, mergeDropProps = 2, mergeDropMover = 4;
+const valueMergePath = 8;
+
+/// The flag of a finish or merge whose transient Mover mixer takes the
+/// persistent entries above its own, `EngineRules.transientUnderPersistent`.
+const mergeTransientUnder = 16;
+
+/// The Mover's mixers: absolute (`absoluteNode`, clip movers), path (walk
+/// paths), relative (`relativeNode`) and transient (flag 0x100000).
+const moverAbsolute = 0, moverPath = 1, moverRelative = 2, moverTransient = 3;
+
+/// The output records of the Mover's mixers after the key slots: per
+/// absolute, relative and transient mixer a head (the mixer, the flags
+/// [outMain] and [outAdditive], the coverage) and the main and the additive
+/// value, the rotation x, y, z, w and the translation in words 1 to 7.
+const moverRecords = 9;
+const outMain = 1, outAdditive = 2;
 
 /// The flag of an additive value.
 const valueAdditive = 16;
@@ -57,6 +85,14 @@ final class ValueOps {
   /// The value records among them.
   int values = 0;
 
+  /// The literal joint values of eight floats each and their count.
+  var vals = Float32List(8 * 16);
+  int joints = 0;
+
+  /// The flag of [writeFinish] and [writeMerge] for the rules of the
+  /// transient Mover mixer.
+  int transientUnder = 0;
+
   /// The layers given out.
   int layers = 0;
 
@@ -66,13 +102,14 @@ final class ValueOps {
   /// The evaluation that these records are of.
   int frame = -1;
 
-  /// Set while the agent's records wait for their run.
-  bool pending = false;
+  /// Whether the store has these records.
+  bool committed = false;
 
   /// Empties the records for [frame].
   void reset(int frame) {
     this.frame = frame;
-    count = values = layers = 0;
+    count = values = layers = joints = 0;
+    committed = false;
     if (objects.isNotEmpty) objects.clear();
   }
 
@@ -120,14 +157,51 @@ final class ValueOps {
     values++;
   }
 
-  /// Mixes [child] into [parent] at [priority].
+  /// Adds [v] to Mover mixer [mixer] of [layer].
+  void writeJoint(
+    int layer,
+    int mixer,
+    Float32List q,
+    Float32List t,
+    int priority,
+    double weight,
+    double additiveMix,
+    bool additive,
+  ) {
+    final at = joints * 8;
+    if (at + 8 > vals.length) _growVals();
+    final w = vals;
+    w[at] = q[0];
+    w[at + 1] = q[1];
+    w[at + 2] = q[2];
+    w[at + 3] = q[3];
+    w[at + 4] = t[0];
+    w[at + 5] = t[1];
+    w[at + 6] = t[2];
+    w[at + 7] = 0;
+    final o = _record(), d = ops;
+    d[o] = _word(valueOpJoint | (additive ? valueAdditive : 0));
+    d[o + 1] = _word(layer);
+    d[o + 2] = _word(mixer);
+    d[o + 3] = _word(joints);
+    d[o + 4] = 0;
+    d[o + 5] = _word(priority);
+    d[o + 6] = weight;
+    d[o + 7] = additiveMix;
+    joints++;
+  }
+
+  // alloc: an agent with more joint values than any before
+  void _growVals() => vals = Float32List(vals.length * 2)..setAll(0, vals);
+
+  /// Mixes [child] into [parent] at [priority] with the merge [flags].
   void writeMerge(
     int parent,
     int child,
     int priority,
     double additiveMix,
     double maskScale,
-    bool dropLocation,
+    int flags,
   ) {
     final o = _record(), d = ops;
     d[o] = _word(valueOpMerge);
@@ -136,7 +210,7 @@ final class ValueOps {
     d[o + 3] = _word(priority);
     d[o + 4] = additiveMix;
     d[o + 5] = maskScale;
-    d[o + 6] = dropLocation ? 1.0 : 0.0;
+    d[o + 6] = _word(flags | transientUnder);
     d[o + 7] = 0;
   }
 
@@ -145,6 +219,10 @@ final class ValueOps {
     final o = _record(), d = ops;
     d[o] = _word(valueOpFinish);
     d[o + 1] = _word(layer);
-    d.fillRange(o + 2, o + valueWords, 0);
+    d[o + 2] = _word(transientUnder);
+    d.fillRange(o + 3, o + valueWords, 0);
   }
+
+  /// The output records that the agent's finish writes at most.
+  int get outputs => values + (joints > 0 ? moverRecords : 0);
 }

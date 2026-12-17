@@ -474,21 +474,20 @@ extension _ChoreGather on ChoreEngine {
             if (ChoreEngine._isRelativeNode(c) || r.flags & 0x20000 != 0) {
               if (ChoreEngine._pausedChain(rc)) continue;
               if (c.transformInto(b.time, ChoreEngine._trs)) {
-                layer.relative.add(
-                  jointEntry(
-                    ChoreEngine._jointOf(ChoreEngine._trs),
-                    priority: rc.priority,
-                    weight: w,
-                    additiveMix: b.additiveMix,
-                    additive: c.additive,
-                  ),
+                layer.joint(
+                  moverRelative,
+                  ChoreEngine._jointOf(ChoreEngine._trs),
+                  rc.priority,
+                  w,
+                  b.additiveMix,
+                  c.additive,
                 );
               }
               continue;
             }
             final to = ChoreEngine._isTransient(c)
-                ? layer.transient
-                : layer.mover;
+                ? moverTransient
+                : moverAbsolute;
             if (!c.additive) {
               if (c.transformInto(b.time, ChoreEngine._trs)) {
                 var value = ChoreEngine._compose(
@@ -507,30 +506,29 @@ extension _ChoreGather on ChoreEngine {
                     (target != null || frame != null)) {
                   value = mirrorStored(value);
                 }
-                to.add(
-                  jointEntry(
-                    ChoreEngine._compose(frame, value),
-                    priority: rc.priority,
-                    weight: w,
-                    // In Minecraft2.exe a clip's absolute mover masks the
-                    // lower priorities' additive movers by its resource's
-                    // `additive` curve, as a pose entry masks additive
-                    // layers (EngineRules.moverAdditiveMasks).
-                    additiveMix: rules.moverAdditiveMasks ? b.additiveMix : 1,
-                  ),
+                layer.joint(
+                  to,
+                  ChoreEngine._compose(frame, value),
+                  rc.priority,
+                  w,
+                  // In Minecraft2.exe a clip's absolute mover masks the
+                  // lower priorities' additive movers by its resource's
+                  // `additive` curve, as a pose entry masks additive
+                  // layers (EngineRules.moverAdditiveMasks).
+                  rules.moverAdditiveMasks ? b.additiveMix : 1,
+                  false,
                 );
               }
               continue;
             }
             if (c.transformInto(b.time, ChoreEngine._trs)) {
-              to.add(
-                jointEntry(
-                  ChoreEngine._jointOf(ChoreEngine._trs),
-                  priority: rc.priority,
-                  weight: w,
-                  additiveMix: b.additiveMix,
-                  additive: true,
-                ),
+              layer.joint(
+                to,
+                ChoreEngine._jointOf(ChoreEngine._trs),
+                rc.priority,
+                w,
+                b.additiveMix,
+                true,
               );
             }
           }
@@ -555,30 +553,30 @@ extension _ChoreGather on ChoreEngine {
             if (ChoreEngine._isRelativeNode(c) || r.flags & 0x20000 != 0) {
               if (ChoreEngine._pausedChain(rc)) break;
               if (c.transformInto(b.time, ChoreEngine._trs)) {
-                layer.relative.add(
-                  jointEntry(
-                    ChoreEngine._jointOf(ChoreEngine._trs),
-                    priority: rc.priority,
-                    weight: w,
-                    additiveMix: b.additiveMix,
-                    additive: c.additive,
-                  ),
+                layer.joint(
+                  moverRelative,
+                  ChoreEngine._jointOf(ChoreEngine._trs),
+                  rc.priority,
+                  w,
+                  b.additiveMix,
+                  c.additive,
                 );
               }
               break;
             }
             // Flag 0x100000: the transient mixer +0x74.
             if (c.transformInto(b.time, ChoreEngine._trs)) {
-              (ChoreEngine._isTransient(c) ? layer.transient : layer.mover).add(
-                jointEntry(
-                  ChoreEngine._framed(
-                    frame,
-                    target,
-                    ChoreEngine._jointOf(ChoreEngine._trs),
-                  ),
-                  priority: rc.priority,
-                  weight: w,
+              layer.joint(
+                ChoreEngine._isTransient(c) ? moverTransient : moverAbsolute,
+                ChoreEngine._framed(
+                  frame,
+                  target,
+                  ChoreEngine._jointOf(ChoreEngine._trs),
                 ),
+                rc.priority,
+                w,
+                1,
+                false,
               );
             }
           case >= _kindTextureFirst && <= _kindTextureLast:
@@ -622,8 +620,13 @@ extension _ChoreGather on ChoreEngine {
           if (v == null) continue;
           // Flag 0x100000 routes it to the transient mixer (no S1 walk path
           // has it).
-          (p.flags & 0x100000 != 0 ? layer.transient : layer.path).add(
-            jointEntry(v, priority: rc.priority, weight: w),
+          layer.joint(
+            p.flags & 0x100000 != 0 ? moverTransient : moverPath,
+            v,
+            rc.priority,
+            w,
+            1,
+            false,
           );
         }
       }

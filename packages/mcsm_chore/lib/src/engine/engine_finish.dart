@@ -85,7 +85,6 @@ extension ChoreEngineFinish on ChoreEngine {
       absolute,
       transient ?? const {},
       slot,
-      parts,
     );
   }
 
@@ -199,17 +198,15 @@ extension ChoreEngineFinish on ChoreEngine {
     return a == null ? null : slice.meshJoints(a, sk);
   }
 
-  /// [st] with the movers of [parts] (the Mover's mixers), updating the
-  /// agent's mover rotation history.
-  AgentState _withMovers(AgentState st, _AgentSlot slot, _Parts? parts) =>
-      _withMoversOf(
-        st.pose,
-        st.properties,
-        st.absolutePose,
-        st.transientProperties,
-        slot,
-        parts,
-      );
+  /// [st] with the movers of [slot]'s last value mix (the Mover's mixers),
+  /// updating the agent's mover rotation history.
+  AgentState _withMovers(AgentState st, _AgentSlot slot) => _withMoversOf(
+    st.pose,
+    st.properties,
+    st.absolutePose,
+    st.transientProperties,
+    slot,
+  );
 
   /// [_withMovers] of a state's parts, made once (an intermediate state
   /// per agent a frame was garbage; perf).
@@ -219,55 +216,75 @@ extension ChoreEngineFinish on ChoreEngine {
     Map<String, JointValue> absolutePose,
     Map<String, Object?> transientProperties,
     _AgentSlot slot,
-    _Parts? parts,
   ) {
-    final m = parts?.mover;
-    final rel = parts?.relative;
-    final tr = parts?.transient;
-    final driven = m != null && m.hasMain;
+    final at = _moversAt(slot);
+    final d = at < 0 ? _noMovers : poses.tables.valueOut.outData;
+    // The heads of the absolute, relative and transient mixers' parts, each
+    // with its main and additive value after it.
+    final ma = at < 0 ? 0 : at, ra = ma + 3 * valueWords;
+    final ta = ra + 3 * valueWords;
+    final mf = at < 0 ? 0 : d[ma + 1].toInt();
+    final rf = at < 0 ? 0 : d[ra + 1].toInt();
+    final tf = at < 0 ? 0 : d[ta + 1].toInt();
+    final driven = mf & outMain != 0;
     if (driven) {
-      final q = m.main!.rotation;
+      final q = ma + valueWords + 1;
       final key = slot.lower;
       final prev = _moverRotation[key];
       final gated = _gateRead.containsKey(key);
       if (gated) _gateMoverRotation[key] ??= (prev,);
-      if (prev == null || m.coverage >= 0.99999) {
+      final coverage = d[ma + 2];
+      if (prev == null || coverage >= 0.99999) {
         // Last frame's list again while it holds the same bits: the history
         // lists are replaced, never written (perf: a list of four boxed
         // doubles per driven agent a frame). A gated agent's gets a new
         // one, apart from the gate's (snapshots keep them apart).
-        if (prev == null || gated || !_sameRotation(prev, q)) {
-          _moverRotation[key] = [q.x, q.y, q.z, q.w];
+        if (prev == null || gated || !_sameRotationAt(prev, d, q)) {
+          _moverRotation[key] = [d[q], d[q + 1], d[q + 2], d[q + 3]];
         }
       } else {
-        _moverRotation[key] = qslerp(prev, [q.x, q.y, q.z, q.w], m.coverage);
+        _moverRotation[key] = qslerp(prev, [
+          d[q],
+          d[q + 1],
+          d[q + 2],
+          d[q + 3],
+        ], coverage);
       }
     }
-    // Copied out of the frame's arena into one of the agent's two kept
-    // states' own values.
+    // Copied out of the store into one of the agent's two kept states' own
+    // values.
     final s = _stateFor(slot);
     return s._refill(
       pose,
       properties,
-      driven ? s._ownMover = _into(s._ownMover, m.main!) : null,
-      driven ? m.coverage : 0,
-      m != null && m.hasAdditive
-          ? s._ownMoverAdditive = _into(s._ownMoverAdditive, m.additive!)
+      driven ? s._ownMover = _intoAt(s._ownMover, d, ma + valueWords) : null,
+      driven ? d[ma + 2] : 0,
+      mf & outAdditive != 0
+          ? s._ownMoverAdditive = _intoAt(
+              s._ownMoverAdditive,
+              d,
+              ma + 2 * valueWords,
+            )
           : null,
       absolutePose,
       transientProperties,
-      rel != null && rel.hasMain
-          ? s._ownRelative = _into(s._ownRelative, rel.main!)
+      rf & outMain != 0
+          ? s._ownRelative = _intoAt(s._ownRelative, d, ra + valueWords)
           : null,
-      rel != null && rel.hasMain ? rel.coverage : 0,
-      tr != null && tr.hasMain
-          ? s._ownTransientMover = _into(s._ownTransientMover, tr.main!)
+      rf & outMain != 0 ? d[ra + 2] : 0,
+      tf & outMain != 0
+          ? s._ownTransientMover = _intoAt(
+              s._ownTransientMover,
+              d,
+              ta + valueWords,
+            )
           : null,
-      tr != null && tr.hasMain ? tr.coverage : 0,
-      tr != null && tr.hasAdditive
-          ? s._ownTransientAdditive = _into(
+      tf & outMain != 0 ? d[ta + 2] : 0,
+      tf & outAdditive != 0
+          ? s._ownTransientAdditive = _intoAt(
               s._ownTransientAdditive,
-              tr.additive!,
+              d,
+              ta + 2 * valueWords,
             )
           : null,
     );
@@ -379,22 +396,27 @@ extension ChoreEngineFinish on ChoreEngine {
   }
 }
 
-/// Whether [l] holds [q]'s components bit for bit (a sign of zero counts).
-bool _sameRotation(List<double> l, Quaternion q) =>
-    _sameBits(l[0], q.x) &&
-    _sameBits(l[1], q.y) &&
-    _sameBits(l[2], q.z) &&
-    _sameBits(l[3], q.w);
+/// Whether [l] holds the rotation of [d] from [at] bit for bit (a sign of
+/// zero counts).
+bool _sameRotationAt(List<double> l, Float64List d, int at) =>
+    _sameBits(l[0], d[at]) &&
+    _sameBits(l[1], d[at + 1]) &&
+    _sameBits(l[2], d[at + 2]) &&
+    _sameBits(l[3], d[at + 3]);
 
 bool _sameBits(double a, double b) => a == b && a.isNegative == b.isNegative;
 
-/// [v]'s values in [own] (made the first time): a kept state's own copy.
-JointValue _into(JointValue? own, JointValue v) {
+/// The joint value of an output record of the value mix at [at] in [own]
+/// (made the first time): a kept state's own copy.
+JointValue _intoAt(JointValue? own, Float64List d, int at) {
   final o = own ?? JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
-  o.rotation.setFrom(v.rotation);
-  o.translation.setFrom(v.translation);
+  o.rotation.setValues(d[at + 1], d[at + 2], d[at + 3], d[at + 4]);
+  o.translation.setValues(d[at + 5], d[at + 6], d[at + 7]);
   return o;
 }
+
+/// The outputs of an agent without Mover records.
+final _noMovers = Float64List(0);
 
 void _restLook(int j, JointValue v) {
   v.rotation.setValues(0, 0, 0, 1);

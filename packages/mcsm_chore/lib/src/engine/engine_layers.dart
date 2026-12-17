@@ -46,30 +46,10 @@ class _Layer {
     values = v;
     // Only lists that hold entries are cleared. A KeptList's clear fills
     // its old range and costs a call even when it is empty.
-    _empty(_mover);
-    _empty(_relative);
-    _empty(_transient);
-    _empty(_path);
     if (_private case final p? when p.isNotEmpty) p.clear();
-    _empty(_held);
+    if (_held.isNotEmpty) _held.clear();
   }
 
-  static void _empty(KeptList<Object?>? l) {
-    if (l != null && l.isNotEmpty) l.clear();
-  }
-
-  // The other mixers' entries, made when first written (perf: most layers
-  // have none).
-  // Kept collections (perf: cleared with each reuse, the default ones gave
-  // their storage up and grew again every frame).
-  KeptList<MixEntry<JointValue>>? _mover, _relative, _transient, _path;
-
-  /// EngineRules.transientUnderPersistent, set by the engine's pool.
-  bool transientUnderPersistent = false;
-
-  /// The transient entries with the persistent ones above them, kept.
-  // alloc: once per pooled layer
-  final _masked = KeptList<MixEntry<JointValue>>();
   KeptMap<int, List<MixEntry<JointValue>>>? _private;
 
   /// [private]'s lists by host joint, kept across uses.
@@ -85,17 +65,32 @@ class _Layer {
 
   void addHeld(Set<String> keys) => _held.add(keys);
 
-  List<MixEntry<JointValue>> get mover => _mover ??= KeptList();
-
-  /// The `relativeNode` mixer's entries (the Mover's velocity mixer +0x78).
-  List<MixEntry<JointValue>> get relative => _relative ??= KeptList();
-
-  /// Transient kind-4 entries (flag 0x100000; the Mover's mixer +0x74).
-  List<MixEntry<JointValue>> get transient => _transient ??= KeptList();
-
-  /// The `pathDistanceNode` mixer's entries (walk paths): mixed apart from
-  /// [mover] through nesting, merged into the agent's mover at the top.
-  List<MixEntry<JointValue>> get path => _path ??= KeptList();
+  /// Adds joint value [v] to the Mover's mixer [mixer] of this layer's value
+  /// records: [moverAbsolute] for `absoluteNode` and clip movers,
+  /// [moverRelative] for the velocity mixer +0x78, [moverTransient] for the
+  /// transient mixer +0x74 and [moverPath] for walk paths, which nest apart
+  /// from the absolute mixer and join it at the agent.
+  void joint(
+    int mixer,
+    JointValue v,
+    int priority,
+    double weight,
+    double additiveMix,
+    bool additive,
+  ) {
+    final o = vops;
+    if (o == null || values < 0) return;
+    o.writeJoint(
+      values,
+      mixer,
+      v.rotation.storage,
+      v.translation.storage,
+      priority,
+      weight,
+      additiveMix,
+      additive,
+    );
+  }
 
   /// Rotate Host Node values (Use Private Node) by host joint index: the
   /// private node `<host>:procedural look`, inserted between the host and
@@ -230,62 +225,6 @@ class _Layer {
   static Object? _mapped(ChoreEngine? e, ChoreAgentInst? ai, Object? v) =>
       ai == null ? v : e!._resolveLocation(ai, v);
 
-  static MixParts<JointValue>? _mixed(List<MixEntry<JointValue>>? l) =>
-      l == null || l.isEmpty ? null : mixJointParts(l, const JointOps());
-
-  /// The transient mixer's parts. Under
-  /// [EngineRules.transientUnderPersistent] the persistent entries above
-  /// the transient ones join their walk, so a full-weight blocking track
-  /// leaves a lower clip's transient mover no weight.
-  MixParts<JointValue>? _mixedTransient() {
-    final t = _transient;
-    if (t == null || t.isEmpty) return null;
-    final m = _mover;
-    if (!transientUnderPersistent || m == null || m.isEmpty) return _mixed(t);
-    var top = t[0].priority;
-    for (var i = 1; i < t.length; i++) {
-      if (t[i].priority > top) top = t[i].priority;
-    }
-    var above = false;
-    for (var i = 0; i < m.length && !above; i++) {
-      final e = m[i];
-      above = !e.additive && e.priority > top && e.weight >= 1e-5;
-    }
-    if (!above) return _mixed(t);
-    final l = _masked..clear();
-    for (var i = 0; i < t.length; i++) {
-      l.add(t[i]);
-    }
-    for (var i = 0; i < m.length; i++) {
-      final e = m[i];
-      if (!e.additive && e.priority > top) l.add(e);
-    }
-    return _mixed(l);
-  }
-
-  /// The velocity mixer's parts: the Mover steps by lerp(0, rel.t, w) with
-  /// w the shown group's weight not capped at 1, so a resource contribution
-  /// curve that overshoots (a smooth 0-1-1-0 curve peaks at 1.125) speeds
-  /// the root motion up (formats/telltale/engine-api/walking.md, "The
-  /// Mover's relativeNode").
-  static MixParts<JointValue>? _mixedVelocity(List<MixEntry<JointValue>>? l) {
-    final parts = _mixed(l);
-    if (parts == null || !parts.hasMain) return parts;
-    int? top;
-    var w = 0.0;
-    for (final e in l!) {
-      if (e.additive || !(e.weight >= 1e-5)) continue;
-      if (top == null || e.priority > top) {
-        top = e.priority;
-        w = e.weight;
-      } else if (e.priority == top && e.weight > w) {
-        w = e.weight;
-      }
-    }
-    if (w > 1) parts.coverage = w;
-    return parts;
-  }
-
   /// The layer's mixes; the joints are mixed where the parts are used
   /// ([addParts], [ChoreEngine._finish]).
   _Parts parts() {
@@ -298,10 +237,6 @@ class _Layer {
     return (_own ??= _Parts.blank())..fill(
       joints,
       values,
-      _mixed(_mover),
-      _mixed(_path),
-      _mixedVelocity(_relative),
-      _mixedTransient(),
       private == null || private.isEmpty ? const {} : _mixPrivate(private),
       heldSets,
     );
@@ -358,14 +293,17 @@ class _Layer {
         maskScale,
       );
     }
-    if (!dropProps && p.values >= 0 && values >= 0) {
+    if (p.values >= 0 && values >= 0 && !(dropProps && dropMover)) {
       vops!.writeMerge(
         values,
         p.values,
         priority,
         additiveMix,
         maskScale,
-        dropLocation,
+        (dropLocation ? mergeDropLocation : 0) |
+            (dropProps ? mergeDropProps : 0) |
+            (dropMover ? mergeDropMover : 0) |
+            (mergePath ? valueMergePath : 0),
       );
     }
     if (!dropProps && p.heldSets != null) {
@@ -393,38 +331,6 @@ class _Layer {
         );
       }
     }
-    if (!dropMover && p.mover != null) {
-      addJointEntriesTo(
-        p.mover!,
-        mover,
-        priority: priority,
-        additiveMix: additiveMix,
-      );
-    }
-    if (!dropMover && p.path != null) {
-      addJointEntriesTo(
-        p.path!,
-        mergePath ? mover : path,
-        priority: priority,
-        additiveMix: additiveMix,
-      );
-    }
-    if (!dropMover && p.relative != null) {
-      addJointEntriesTo(
-        p.relative!,
-        relative,
-        priority: priority,
-        additiveMix: additiveMix,
-      );
-    }
-    if (!dropMover && p.transient != null) {
-      addJointEntriesTo(
-        p.transient!,
-        transient,
-        priority: priority,
-        additiveMix: additiveMix,
-      );
-    }
   }
 }
 
@@ -435,19 +341,11 @@ class _Parts {
   void fill(
     int joints,
     int values,
-    MixParts<JointValue>? mover,
-    MixParts<JointValue>? path, [
-    MixParts<JointValue>? relative,
-    MixParts<JointValue>? transient,
-    Map<int, MixParts<JointValue>> private = const {},
+    Map<int, MixParts<JointValue>> private,
     List<Set<String>>? heldSets,
-  ]) {
+  ) {
     this.joints = joints;
     this.values = values;
-    this.mover = mover;
-    this.path = path;
-    this.relative = relative;
-    this.transient = transient;
     this.private = private;
     this.heldSets = heldSets;
   }
@@ -458,7 +356,6 @@ class _Parts {
   /// The layer's number among the agent's value records, -1 in the poses
   /// pass.
   int values = -1;
-  MixParts<JointValue>? mover, path, relative, transient;
 
   /// [_Layer.private] mixed, by host joint index.
   Map<int, MixParts<JointValue>> private = const {};

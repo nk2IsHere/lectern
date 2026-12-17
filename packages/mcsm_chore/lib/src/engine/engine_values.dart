@@ -47,16 +47,35 @@ int _kindOf(Control c) {
 }
 
 extension ChoreEngineValues on ChoreEngine {
+  /// The offset in `ValueOut.out` of the Mover parts of [slot]'s value mix
+  /// in this evaluation, -1 when its records had no joint value.
+  int _moversAt(_AgentSlot slot) {
+    final o = slot.values;
+    if (o == null || o.frame != _evals || o.joints == 0 || !o.committed) {
+      return -1;
+    }
+    final t = poses.tables.valueOut, id = slot.valueId;
+    return t.outOffset(id) + t.count(id) * valueWords;
+  }
+
   /// [agent]'s value records of this evaluation, emptied at the first ask
   /// in it.
   ValueOps _valueOpsFor(String agent) {
     final s = _slotOf(agent);
     // alloc: an agent's first values
     final o = s.values ??= ValueOps();
-    if (o.frame != _evals) {
-      o.reset(_evals);
-      _valuePending.add(s);
-    }
+    if (o.frame != _evals) _valueOpsAgain(s, o);
+    return o;
+  }
+
+  /// Empties [o], the value records of [s], for this evaluation.
+  ValueOps _valueOpsAgain(_AgentSlot s, ValueOps o) {
+    o
+      ..reset(_evals)
+      ..transientUnder = rules.transientUnderPersistent
+          ? mergeTransientUnder
+          : 0;
+    _valuePending.add(s);
     return o;
   }
 
@@ -91,17 +110,20 @@ extension ChoreEngineValues on ChoreEngine {
 
   /// Writes the finish of each agent whose records this evaluation wrote,
   /// copies the records of those with values into the pose store and mixes
-  /// them.
-  void _runValues() {
+  /// them. The finish is of the agent's layer of the values pass, or of
+  /// [only] for every agent when given.
+  void _runValues([_Layer? only]) {
     final pending = _valuePending, perAgent = _perAgent;
     if (pending.isEmpty) return;
     final store = poses, run = store.newRun();
     var any = false;
     for (var i = 0; i < pending.length; i++) {
       final s = pending[i], o = s.values!;
-      final layer = perAgent[s.name];
-      if (o.values == 0 || layer == null || layer.values < 0) {
-        o.values = 0;
+      final layer = only ?? perAgent[s.name];
+      o.committed = false;
+      if ((o.values == 0 && o.joints == 0) ||
+          layer == null ||
+          layer.values < 0) {
         continue;
       }
       o.writeFinish(layer.values);
@@ -111,6 +133,7 @@ extension ChoreEngineValues on ChoreEngine {
           ..valueStore = store;
       }
       store.commitValues(s.valueId, o, run);
+      o.committed = true;
       any = true;
     }
     pending.clear();
@@ -126,7 +149,9 @@ extension ChoreEngineValues on ChoreEngine {
     _readProps = null;
     _readTransient = null;
     final o = slot.values;
-    if (o == null || o.frame != _evals || o.values == 0) return;
+    if (o == null || o.frame != _evals || o.values == 0 || !o.committed) {
+      return;
+    }
     final t = poses.tables.valueOut, id = slot.valueId;
     final n = t.count(id), d = t.outData, o0 = t.outOffset(id);
     Map<String, Object?>? props, transient;

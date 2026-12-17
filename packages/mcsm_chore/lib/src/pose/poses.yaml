@@ -75,11 +75,14 @@ components:
     single: true
     run: u32
     depth: u32
-  # The records of an agent's values in this frame, eight words each, and
-  # the run of the schedule that mixes them.
+  # The records of an agent's values in this frame, eight words each, the
+  # literal joint values that they read, the count of their layers and the
+  # run of the schedule that mixes them.
   ValueMix:
     run: u32
+    layers: u32
     ops: pool f64[8]
+    vals: pool f32[8]
   # The mixed values of the agent's finish in their first write's order,
   # eight words each, and their count.
   ValueOut:
