@@ -521,7 +521,9 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   room (60, 150 and 300 s of run 20261129-193704), S1's chasm (Ep104 route A, 270 s), Ep202's damaged town (410 s)
   and Ep205's tower office (1,605 s) a snapshot re-snapshots to the same bytes, diffs the same and plays 300 frames
   the same.
-- `route_bench --mirror=<n>` checks the replica against the game every n frames.
+- `route_bench --mirror=<n>` checks the replica against the game every n frames. `--mirror-from=<s>` starts the
+  replica at a game time. `--mirror-sets=<k>` compares the property sets at every k-th check only, which makes a check
+  of every frame over a whole route take minutes. A pose that the replica misses for one frame shows as `state pose`.
 
 ## Open items
 
