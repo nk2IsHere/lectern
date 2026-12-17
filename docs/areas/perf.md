@@ -52,9 +52,9 @@ a frame. Every change keeps frames, events and audio byte for byte. The census o
   delta, which both views still apply to their replicas. `MCSM_ECS=off` turns the store off and the records on.
   `MCSM_ECS_CHECK=1` compares each slot with the build isolate's replica and fails at the first difference.
 - The store's systems run in stages of a `Schedule`, over the columns, on a `WorkerPool` of isolates that write their
-  own chunks of the slot under construction (prismarine's `docs/specs/2026-12-16-ecs-workers-design.md`). Moving the
-  sim's poses and the build's gather into such systems is in work
-  ([computation on the store](../superpowers/specs/2026-12-16-ecs-compute-design.md)).
+  own chunks of the slot under construction (prismarine's `docs/specs/2026-12-16-ecs-workers-design.md`). The sim's
+  poses run as such a system ([computation on the store](../superpowers/specs/2026-12-16-ecs-compute-design.md),
+  [part 2](../superpowers/specs/2026-12-16-ecs-compute-part2-plan.md)).
 - The player's sim runs at about half the IPC of headless: the other threads' cache and memory traffic and the group's
   collections, not waiting.
 
@@ -146,9 +146,10 @@ byte (`route_plan --digests`).
 - **The runner.** A draw that is the same object as in the last frame's pass is sent again from its record, a run of
   them in one call (kept draws, engine patches 0043 and 0044; prismarine's retained rendering design). A Vulkan pass
   whose every draw is kept is sent from one secondary command buffer (patch 0052). Binds and dispatches are leaf calls.
-- **The sim.** Clip key pools are in native memory and shared by the clips of a skeleton (`Clip.settle`). A binding
-  keeps its pose plan (`_PosePlan`) and its key search hints. The mixes run over struct-of-arrays joint frames
-  (`JointFrame`). The Mover writes kept values in place. A property set keeps its parents' answers while the store's
+- **The sim.** Clip key pools are in native memory and shared by the clips of a skeleton (`Clip.settle`). The chore
+  engine writes one record per animation binding into the sim's pose store (`ChorePoses`), and a chunk system (`PoseMix`)
+  samples, mixes and finishes each agent's pose on 4 worker isolates, with the skeletons, plans, samplers, masks and
+  mirrors in asset tables. The look-at solve stays in the chore engine. The Mover writes kept values in place. A property set keeps its parents' answers while the store's
   structure holds (`_InheritedKeys`).
 
 ### Loads off the frame
