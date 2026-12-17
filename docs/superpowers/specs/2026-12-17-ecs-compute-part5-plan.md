@@ -42,30 +42,56 @@ boxes about 12 %. Part 3 moved the posing into `JointWorlds` over the sim store.
 - **The caster boxes and LightEnv points** read the joint table by index and keep a box by the table's version.
 - **What goes:** `SceneAgent.joints`, the frame source's `_joints`, its kept joint rows and their spare lists,
   `rowsFill`, `_JointGroup`, and `_TtJointMath` over Matrix4 binds.
-- **Skin once and S2's palettes.** Skin once keeps copying each changed JointInfo block into its range of the joint
-  table, and S2's batch keeps copying the skin rows by places from the entity's run. A system that writes them in place
-  needs the frame's table layout before the draws are made, which the builder finds only at the dispatch. That is the
-  next step of this part, with the draw state below.
 
-### 2. Each agent's draw state as components of the build store
+### 2. Skin once's joint table and S2's palettes in place
 
-On part 4's build store (`build.yaml`), which is on main but not on this part's base:
+- **The held layout.** Skin once lays out its joint table at the dispatch, after the passes: a range per JointInfo
+  block in the order of the blocks' first places, as long as the longest span of its places. The layout of the last
+  dispatch is known before the draws, and it is the frame's layout in every frame whose places are last frame's in the
+  same order with the same spans. A palette state with a range in this held layout writes its JointInfo bytes in place
+  into that range of the buffer that the next dispatch turns to, and the dispatch copies only the ranges that its
+  buffer does not hold yet. The buffer is free: a plan holds a buffer until the third plan after it.
+- **A new layout.** A frame whose places changed lays out again at the dispatch. The states in the table first copy
+  their bytes into blocks of their own, and then the dispatch copies every range as before. A palette without a range,
+  a new one or one of a draw that binds JointInfo itself, writes a block of its own.
+- **One kind of list.** Every float list that JointInfoMath writes is a view of a byte buffer, the table's ranges and
+  the states' own blocks alike. AOT stores a float through a call that boxes it where a loop meets more than one kind.
+- **S2's palettes.** The batch writes each palette's rows from the agent's skin rows by places into its range of the
+  batch's texels. A palette whose draw, rows, places, first texel and pose version are last frame's is not read: the
+  texels hold its rows as last frame wrote them.
+- **Not in this step.** A layout from the components, a range per palette entity that holds while the entity lives,
+  would let a system write every block before the draws. It changes the table's bytes and so every plan's digest, and
+  the step keeps the plans byte for byte.
 
-- **Entities:** each S1 set of a drawn agent and each S2 batch, beside part 4's casters.
-- **Components:** `DrawSet` (the agent's entity, the mesh, palette and material ids), `Lit` (the lighting members of
-  MaterialParams, with the light ids and the solve's inputs), `SetBounds` (the posed sphere and box) and `CasterBox`.
-  A system writes the MaterialParams bytes of the changed sets into the plan's native blocks
-  (`NativePlanBlocks`), the lighting members only when the solve moved.
-- **Systems:** `SolveLights` over the sets whose agent moved or whose lights changed, `PoseBounds` over the sets of
-  the agents whose joints moved, from `BuildJoints`' rows, and `WriteParams` over the changed `Lit` rows. Each runs on
-  the build isolate unless its rows in a frame pass a threshold, as part 4 found workers slower for a few changed
-  rows.
-- **What goes:** `_AgentSets.heldBy`, the sets' Dart lighting memos and caster box memos.
+### 3. Each agent's draw state as components of the build store
 
-### 3. The shadow passes' draw lists from the components
+On part 4's build store (`build.yaml`):
+
+- **Entities:** each S1 agent of a view whose caster box the shadows read, in a store of S1's agents
+  (`AgentBoxes`), and later each S1 set of a drawn agent and each S2 batch, beside part 4's casters.
+- **`BoxPose` and `CasterBox` (built).** The view's walk writes each caster's world times its render scale, the
+  version of its joint table and its caster skin into `BoxPose`. `PoseBounds`, a chunk system over the poses that
+  changed, writes the posed box of the palette spheres, or the union of the meshes' boxes, and its eight corners into
+  `CasterBox` before the shadows read them. `CasterBoxMath` makes them from the joint table by index and the binds as
+  one list of floats, with vector_math's float operations in the same order. The joint tables and caster skins are
+  Dart lists beside the store, which keeps the system on the build isolate. The view test of an agent out of its
+  bind-pose spheres reads the same posed box at once.
+- **`Lit` (layout built).** Each lit object keeps the lighting members of MaterialParams in the block's own layout,
+  packed once when its lighting changes, and a set's block takes them as two ranges.
+- **Not built:** `DrawSet` (the agent's entity, the mesh, palette and material ids) and `SetBounds` need the agent walk
+  split into phases, the sets and their inputs first, then the systems, then the lighting and the draws. `SolveLights`
+  needs the solve of `LookFrame` over components: its lights by group, the slot-0 hysteresis and the LightEnv samples
+  are Dart objects of the frame. `WriteParams` into the plan's native blocks needs the plan writer to give the builder
+  a block of the frame to write in place.
+- **What goes:** the caster skins' Matrix4 skins, `_posedBox` and `_casterCorners`. Still to go:
+  `_AgentSets.heldBy` and the sets' Dart lighting memos.
+
+### 4. The shadow passes' draw lists from the components
 
 The shadow passes read `CasterBox` and the light bits of part 4's `Reach` and keep each face's list by the changed
-rows, in place of the walk of each light's casters.
+rows, in place of the walk of each light's casters. S1's maps read their casters' corners from `CasterBox` now. A
+map's fit and its caster draws can hold while its caster's `CasterBox` row and the light hold. S2's faces of a light
+whose casters list changed are walked again whole. Not built.
 
 ## Part 3's allocation in Beacon Town
 
@@ -85,20 +111,23 @@ b702093fa on `fix-ecsc3-alloc` (part 3 alone) and the copies in this part's `Joi
 
 1. `JointTable`, `JointInfoMath` and the caster boxes and LightEnv points over the table, with a unit test of the
    kernel against vector_math bit for bit. Built.
-2. Skin once's joint table and S2's palettes written in place from the rows, once the layout is known before the draws.
-3. The draw state as components of the build store, after a rebase on part 4.
-4. The shadow passes' draw lists from the components.
+2. Skin once's joint table in place at the held layout and S2's palettes read only when their pose moved. Built.
+3. The draw state as components of the build store: `BoxPose`, `CasterBox` and `PoseBounds` with `CasterBoxMath` and
+   a unit test of it against vector_math bit for bit, and the lighting members in the block's layout. Built. `DrawSet`,
+   `SetBounds`, `SolveLights` and `WriteParams` are not.
+4. The shadow passes' draw lists from the components. Not built.
 5. Checks once at the end: plans by digest in the escape, the courtyard, the Town Fair, Beacon Town, Fred Town and Sky
-   City; captures byte for byte on Vulkan (D1, Beacon Town, the courtyard); `alloc_check`; tests, lints and
-   `flutter analyze`. The build's one-plan CPU in the escape, the courtyard, Beacon Town and Sky City against main on
-   the RTX.
+   City; captures byte for byte on Vulkan (D1, Beacon Town, the courtyard, the escape and Fred Town); `alloc_check`
+   over the gate's data mirror; tests, lints and `flutter analyze`. The coordinator times the build on the RTX.
 
 ## Results
+
+### Step 1
 
 Measured on the workstation, the branch at afae3ddd2 (step 1 and the copies), part 3's head 70dd4ed2a, main 58d166da9
 (part 4 and part 2) and `fix-ecsc3-alloc` b702093fa (part 3 and its fix alone).
 
-### Exactness
+#### Exactness
 
 - Plans by digest over a replica (`route_plan --replica --rows --codec --native --digests`), 30 times in each window,
   are part 3's, which were main's: the courtyard, the Town Fair, the escape, Beacon Town, Fred Town and Sky City.
@@ -110,7 +139,7 @@ Measured on the workstation, the branch at afae3ddd2 (step 1 and the copies), pa
 - `JointInfoMath` against vector_math's `w · posed · bind`, mirrored, bit for bit in a unit test, with joints by index
   after another agent's run, a joint the skeleton lacks, fewer binds than joints and no table.
 
-### Allocation
+#### Allocation
 
 `alloc_check` over the gate's data mirror, KB a frame of the sim, the build and the UI:
 
@@ -125,14 +154,14 @@ Every window is within its budget on the branch and on `fix-ecsc3-alloc`. Part 3
 1.7 and 2.7 KB of the build over main are part 3's head too, which lacks part 4. The alloc lint's counts went down,
 and its baseline is lowered.
 
-### Checks
+#### Checks
 
 The tests of mcsm_runtime, mcsm_game (peak 9,354 MB), mcsm_look and the player's sim tests pass. The lints code_shape,
 alloc and game_names pass. `flutter analyze` of the player gives main's 7 infos. `dart analyze` of mcsm_look and
 mcsm_game on the Mac gives main's one info each. `privacy_check` needs the private repository, which the workstation
 lacks, and the analyze lint's Flutter, clippy and format parts do not run in the container.
 
-### Timing
+#### Timing
 
 The player on the RTX under the timing lock, release builds, each route from its start without snapshots, the build's
 CPU in ms at p50, p90 and p99 on the frames of one plan. Load is the machine's load average at the run's start and
@@ -163,13 +192,74 @@ copies and the posed boxes were about 12 % of the escape's build in part 4's pro
 run was slower in the sim's tick too, 4.24 against 3.32 ms at the median, as the machine's load rose during it. It
 was not repeated.
 
+### Steps 2 and 3
+
+Measured on the workstation, the branch at f1fafde35 against main 0d6e888c7, which has step 1, at loads of 25 to 75
+beside a full gate and three other agents. The pass stopped when the coordinator took the full checks into one queue.
+The fix of the allocation below, c90fbf773, gives main's plans in the escape and passes mcsm_look's tests and the
+lints. The owner then stopped every run on the workstation.
+
+#### Exactness
+
+- Plans by digest over a replica (`route_plan --replica --rows --codec --native --digests`), 30 times in each window,
+  are main's: the courtyard, the Town Fair, the escape, Beacon Town, Fred Town and Sky City. During the work, step 2
+  alone gave main's in the courtyard, the escape and Beacon Town, and the caster boxes in the courtyard and the escape.
+- Captures were not compared. D1's 24 frames of both trees were taken before the pass stopped and deleted with
+  them.
+- `CasterBoxMath` against vector_math's `paletteBoxInto` over `posed × bind`, `exeCornersInto` and the determinant
+  test of the scaled world, bit for bit in a unit test, with spheres of bones out of order, a sphere without a bone, a
+  bone that the skeleton lacks and a zero radius. `PoseBounds` over two agents gives `AgentBoxes.boxOf`'s boxes, keeps
+  an agent whose pose holds and drops the corners of a world of zeros. A store that is nearly full is made again at
+  twice the size.
+
+#### Allocation
+
+`alloc_check` over the gate's data mirror, KB a frame of the sim, the build and the UI:
+
+| Window | Main | f1fafde35 |
+|---|---|---|
+| The courtyard | 79.4, 241.7, 51.9 | 79.4, 379.8 over 345, 51.9 |
+| The escape | 122.9, 590.7, 178.8 | 122.9, 907.9 over 898, 178.8 |
+| Beacon Town | 89.8, 106.8, 11.5 | 89.8, 106.9, 11.5 |
+| Fred Town | 159.4, 187.7, 25.3 | 159.4, 187.6, 25.3 |
+
+S1's build allocated more. JointInfoMath wrote through views of the joint table's bytes and of the palettes' own
+blocks, and the caster box read the agent's world float by float. AOT stores and reads a float of a view, and of a list
+that can be of several kinds, through a call that boxes it. c90fbf773 writes JointInfo into lists of floats of their
+own at an offset and scales a copy of the world. `alloc_check` of c90fbf773 was not run: the queue runs it. The alloc
+lint's counts went down, and its baseline is lowered.
+
+#### Checks
+
+The lints alloc, code_shape and game_names pass on c90fbf773. The tests of mcsm_look pass on c90fbf773, 296 of them
+and 14 skipped. `dart analyze` of mcsm_look gives main's one info. `same_code` proves the comment commit except
+build.yaml, whose generated tables are the same. The tests of mcsm_runtime, mcsm_game and the player's sim, the analyze
+lint and `flutter analyze` did not run.
+
+#### Build CPU, headless
+
+`route_plan --replica --rows --codec --native` without digests, every frame built after 3 s untimed, JIT, main and the
+branch side by side in two containers, in ms a frame:
+
+| Window | Main | f1fafde35 | Load at the start and end |
+|---|---|---|---|
+| The escape, 757 to 787 s, 840 frames | 13.84, p50 12.33, p90 18.59 | 13.53, p50 12.04, p90 17.29 | 31.9, 29.2 |
+| Beacon Town, 441 to 471 s, 2,176 frames | 7.16 | 7.22 | 26.6, 38.0 |
+
+These are rough. The escape's build falls by about 2 % and Beacon Town's is the same within the spread.
+
 ### Open items
 
-- Skin once's joint table and S2's palettes still copy the JointInfo blocks and the skin rows. Writing them in place
-  needs the frame's layout of the tables before the draws are made.
+- `DrawSet`, `SetBounds`, `SolveLights` and `WriteParams` of step 3 and the whole of step 4 are not built. The agent
+  walk's split into phases comes first.
+- `PoseBounds` runs on the build isolate. Its joint tables and caster skins are Dart lists beside the store, and on
+  workers it needs the build's joint rows and the skins as native tables. A caster skin keeps the posed box of the
+  last joints for the view test, a cache by the joint table's version.
+- A frame whose skin once places changed lays out the joint table again and copies every range, as before.
 - The frame source copies each changed entity's joints and skin rows once per pose into lists of the agent's own.
   Native lists in every reader, `_identityRows` and the posed tables included, would let the readers read the rows in
   place.
-- Steps 2 and 3 need part 4's build store and start after the rebase.
-- Captures of Fred Town, the escape and Sky City were not compared. The player with `MCSM_ECS=off` was not run.
-- Beacon Town's timing needs a pair at a steady load.
+- c90fbf773 needs `alloc_check`, the plans of the five other windows and the captures, which the coordinator's queue
+  runs. No capture of this part was compared. The player with `MCSM_ECS=off` was not run.
+- The build's time on the RTX: the coordinator times merged parts. Beacon Town's pair at a steady load of step 1 is
+  still open.
