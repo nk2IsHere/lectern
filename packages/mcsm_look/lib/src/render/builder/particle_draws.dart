@@ -39,7 +39,7 @@ List<ParticleBucketDraw> particleDraws(BuildFrame f) {
     ..frame += 1
     ..drawn = 0;
   for (final b in ps.buckets.values) {
-    if (b.particles.isEmpty || b.emitters.isEmpty) continue;
+    if (b.count == 0 || b.emitters.isEmpty) continue;
     final d = _draw(f, ps, memos, b, planes);
     if (d != null) out.add(d);
   }
@@ -95,9 +95,8 @@ ParticleBucketDraw? _draw(
     FillView(pos, fwd),
     // start × 65536 + count (fillBucket); a fixed frame (Type Random's,
     // a negative index) names no run.
-    run: (p) => p.frameIndex >= 0 && p.frameIndex < runs.length
-        ? runs[p.frameIndex].start * 65536 + runs[p.frameIndex].count
-        : 1,
+    run: (i) =>
+        i >= 0 && i < runs.length ? runs[i].start * 65536 + runs[i].count : 1,
     gain: wide && _glows(k, e) ? f.prefs.particleGain : 1,
     into: memo.vertices,
   );

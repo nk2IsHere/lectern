@@ -8,6 +8,13 @@ import 'package:vector_math/vector_math.dart';
 
 EmitterKeys _keys(Map<String, Object?> m) => EmitterKeys((k) => m[k]);
 
+final _store = ParticleStore();
+
+/// The particles that [e]'s last update spawned.
+List<ParticleRecord> _spawned(Emitter e) => [
+  for (var i = 0; i < e.spawnedCount; i++) e.spawnedAt(i),
+];
+
 void main() {
   test('the generator: xorshift128 from the exe\'s seeding', () {
     final r = Xorshift()..seed(3);
@@ -40,10 +47,11 @@ void main() {
       null,
       null,
       clockSeed: 5,
+      store: _store,
     );
     e.update(1 / 30, Matrix4.identity());
-    expect(e.spawned.length, 40);
-    for (final q in e.spawned) {
+    expect(e.spawnedCount, 40);
+    for (final q in _spawned(e)) {
       expect(q.age, inExclusiveRange(0, q.life));
       // A box spans ± half the size.
       for (var c = 0; c < 3; c++) {
@@ -64,11 +72,12 @@ void main() {
       null,
       null,
       clockSeed: 4,
+      store: _store,
     );
     final turn = Quaternion.axisAngle(Vector3(1, 0, 0), math.pi / 2);
     e.update(1 / 30, Matrix4.compose(Vector3(1, 2, 3), turn, Vector3.all(1)));
-    expect(e.spawned, isNotEmpty);
-    for (final q in e.spawned) {
+    expect(_spawned(e), isNotEmpty);
+    for (final q in _spawned(e)) {
       final r = q.quaternion;
       expect(
         [r.x, r.y, r.z, r.w],
@@ -90,15 +99,17 @@ void main() {
       null,
       null,
       clockSeed: 1,
+      store: _store,
     );
-    final b = Bucket('k', localSpace: false);
-    final q = Particle(e)
+    final b = Bucket(_store, 'k', localSpace: false);
+    final q = ParticleRecord()
       ..sizeX = 1
       ..sizeY = 1
       ..life = 10;
-    b.particles.add(q);
-    b.emitters.add(e);
-    b.simulate(0.5);
+    b
+      ..append(e, q)
+      ..simulate(0.5)
+      ..at(0, q);
     expect(q.velocity.y, -1.0);
     // The position takes the new velocity: −2 · 0.5 · 0.5.
     expect(q.position.y, -0.5);
@@ -110,9 +121,10 @@ void main() {
       null,
       null,
       clockSeed: 1,
+      store: _store,
     );
-    final b = Bucket('k', localSpace: false);
-    final q = Particle(e)
+    final b = Bucket(_store, 'k', localSpace: false);
+    final q = ParticleRecord()
       ..position.setValues(0, 0, 5)
       ..sizeX = 0.2
       ..sizeY = 0.1
@@ -125,7 +137,7 @@ void main() {
       ..g = 0.25
       ..b = 0
       ..a = 0.5;
-    b.particles.add(q);
+    b.append(e, q);
     const layout = ParticleLayout();
     expect(layout.stride, 60);
     expect(const ParticleLayout(lighting: true).stride, 64);
@@ -157,10 +169,11 @@ void main() {
   });
 
   test('a wide colour keeps the byte steps up to 1 and the range above', () {
-    final e = Emitter(_keys({}), null, null, clockSeed: 1);
-    final b = Bucket('k', localSpace: false);
-    b.particles.add(
-      Particle(e)
+    final e = Emitter(_keys({}), null, null, clockSeed: 1, store: _store);
+    final b = Bucket(_store, 'k', localSpace: false);
+    b.append(
+      e,
+      ParticleRecord()
         ..position.setValues(0, 0, 5)
         ..life = 2
         ..r = 1.5
@@ -248,9 +261,15 @@ void main() {
       nestedGroupKeys((k) => nested[k], (k) => owner[k], (k) => defaults[k]),
       (k) => defaults[k],
     );
-    final e = Emitter(EmitterKeys(keys), null, null, clockSeed: 3);
+    final e = Emitter(
+      EmitterKeys(keys),
+      null,
+      null,
+      clockSeed: 3,
+      store: _store,
+    );
     expect(e.keys.trigger, 3);
-    final b = Bucket('k', localSpace: false);
+    final b = Bucket(_store, 'k', localSpace: false);
     void frame() {
       e.update(1 / 30, Matrix4.identity());
       b.add(e);
@@ -258,16 +277,16 @@ void main() {
     }
 
     frame();
-    expect(b.particles, isEmpty, reason: 'off while the block shows');
+    expect(b.count, 0, reason: 'off while the block shows');
     e.agentVisible = false;
     // The 0.05 s burst over its first two frames.
     frame();
     frame();
-    expect(b.particles, hasLength(3), reason: 'the burst at the hide');
+    expect(b.count, 3, reason: 'the burst at the hide');
     for (var i = 0; i < 30; i++) {
       frame();
     }
-    expect(b.particles, isEmpty, reason: 'the burst is not repeated');
+    expect(b.count, 0, reason: 'the burst is not repeated');
   });
 
   // fx_fireworkExplosionTrails (Ep202 Wonderland): Spawn Shape 5 (Particle),
@@ -284,23 +303,27 @@ void main() {
       'Emitter - PP Inherit Particle Velocity': 0.5,
       'Emitter - Pre Roll': true,
     });
-    final trails = Emitter(keys(), null, null, clockSeed: 9);
+    final trails = Emitter(keys(), null, null, clockSeed: 9, store: _store);
     trails.update(1 / 30, Matrix4.identity());
     expect(trails.maxCount, 0);
-    expect(trails.spawned, isEmpty);
-    final source = Emitter(keys(), null, null, clockSeed: 3);
+    expect(trails.spawnedCount, 0);
+    final source = Emitter(keys(), null, null, clockSeed: 3, store: _store);
     final far = Vector3(10, 20, 30), up = Vector3(0, 4, 0);
-    final sources = [
-      for (var i = 0; i < 4; i++)
-        Particle(source)
+    final sources = Bucket(_store, 's', localSpace: false);
+    for (var i = 0; i < 4; i++) {
+      sources.append(
+        source,
+        ParticleRecord()
           ..position.setFrom(far + Vector3(i.toDouble(), 0, 0))
           ..velocity.setFrom(up),
-    ];
-    final fed = Emitter(keys(), null, null, clockSeed: 9)..source = sources;
+      );
+    }
+    final fed = Emitter(keys(), null, null, clockSeed: 9, store: _store)
+      ..source = sources;
     expect(fed.maxCount, 12);
     fed.update(1 / 30, Matrix4.translation(Vector3(1, 2, 3)));
-    expect(fed.spawned, isNotEmpty);
-    for (final q in fed.spawned) {
+    expect(_spawned(fed), isNotEmpty);
+    for (final q in _spawned(fed)) {
       // On a source particle (an unset volume is a point), not at the
       // emitter's own place, before the spawn's pre-advance by its age.
       final d = q.position - q.velocity * q.age - far;
@@ -308,9 +331,10 @@ void main() {
       expect(d.x, inInclusiveRange(-1e-3, 3.001));
       expect(q.velocity.y, closeTo(2, 1e-6));
     }
-    final empty = Emitter(keys(), null, null, clockSeed: 9)..source = [];
+    final empty = Emitter(keys(), null, null, clockSeed: 9, store: _store)
+      ..source = Bucket(_store, 'e', localSpace: false);
     empty.update(1 / 30, Matrix4.identity());
-    expect(empty.spawned, isEmpty);
+    expect(empty.spawnedCount, 0);
   });
 
   // Ep201's guardian beam (fx_guardianBeamSegment: Spawn Shape 4,
@@ -324,11 +348,13 @@ void main() {
       'Emitter - Spawn Volume Randomization': [0.0, 0.0, 0.0],
       'Emitter - Pre Roll': true,
     });
-    final e = Emitter(keys, null, null, clockSeed: 2)
+    final e = Emitter(keys, null, null, clockSeed: 2, store: _store)
       ..target = Vector3(10, 0, 0);
     e.update(1 / 30, Matrix4.identity());
-    expect(e.spawned, isNotEmpty);
-    final xs = [for (final q in e.spawned) (q.position - q.velocity * q.age).x];
+    expect(_spawned(e), isNotEmpty);
+    final xs = [
+      for (final q in _spawned(e)) (q.position - q.velocity * q.age).x,
+    ];
     // An unset volume is a point at the emitter: the places lie on the way.
     for (final x in xs) {
       expect(x, inInclusiveRange(-1e-3, 10.001));
@@ -336,7 +362,7 @@ void main() {
     expect(xs.reduce(math.max), greaterThan(5));
     // A turned emitter (the beam aims its z at the target) keeps its places
     // on the world line to the target: the place is not turned.
-    final aimed = Emitter(keys, null, null, clockSeed: 2)
+    final aimed = Emitter(keys, null, null, clockSeed: 2, store: _store)
       ..target = Vector3(11, 2, 3);
     aimed.update(
       1 / 30,
@@ -346,8 +372,8 @@ void main() {
         Vector3.all(1),
       ),
     );
-    expect(aimed.spawned, isNotEmpty);
-    for (final q in aimed.spawned) {
+    expect(_spawned(aimed), isNotEmpty);
+    for (final q in _spawned(aimed)) {
       final p = q.position - q.velocity * q.age;
       expect((p.y - 2).abs() + (p.z - 3).abs(), lessThan(1e-3));
       expect(p.x, inInclusiveRange(1 - 1e-3, 11.001));

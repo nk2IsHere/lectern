@@ -1,0 +1,20 @@
+# Minecraft2.exe's live particles. Each bucket and each emitter has one
+# entity. A bucket's records are its particles in the order of the exe's
+# bucket. An emitter's records are the particles that its update spawned in
+# this frame.
+# dart run prismarine_ecs:gen lib/src/minecraft2/particles.yaml lib/src/minecraft2/particles.g.dart
+name: s2particles
+components:
+  # The live records and two pools of one record per particle. The range
+  # of a pool has room for more records than count. f holds the place, the
+  # velocity and the 3D rotation's quaternion. d holds the sizes, life,
+  # age, rotation, rotation speed, colour, animation row, bounce, frame
+  # rate, the fill's last rotation with its cosine and sine, the sprite
+  # frame index and the emitter's entity.
+  Particles:
+    count: u32
+    f: pool f32[10]
+    d: pool f64[18]
+  # A bucket, 1 in local for one in its emitter's space.
+  Bucket:
+    local: u8

@@ -3,16 +3,14 @@ import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
-import 'affector.dart';
 import 'emitter.dart';
+import 'store.dart';
 
-/// One S2 particle as a bucket holds it: its emitter (whose keys the
-/// simulation and fill read), place and velocity (world space, or the
-/// emitter's space with Local Space), size, life and age, colour × 0.5,
-/// rotation, its `.particle` animation row and its sprite frame run.
-class Particle {
-  Particle(this.emitter);
-  final Emitter emitter;
+/// One S2 particle's values outside the store. A spawn makes its particle
+/// here before its emitter's records take it, and a record can be read back
+/// into it. Its place and velocity are in the world, or in the emitter's
+/// space with Local Space. Its colour is the colour × 0.5.
+class ParticleRecord {
   final position = Vector3.zero(), velocity = Vector3.zero();
   double sizeX = 0, sizeY = 0, life = 1, age = 0;
   double rotation = 0, rotationSpeed = 0;
@@ -33,132 +31,197 @@ class Particle {
   /// The fill's last rotation of this particle and its cosine and sine.
   double fillRotation = double.nan, fillCos = 1, fillSin = 0;
 
+  /// The entity of its emitter.
+  int emitter = -1;
+
   /// The larger of the two sizes: the drag's and the depth's radius.
   double get radius => math.max(sizeX, sizeY);
+
+  /// Sets every value as a new particle has it.
+  void reset() {
+    position.setZero();
+    velocity.setZero();
+    quaternion.setValues(0, 0, 0, 1);
+    sizeX = 0;
+    sizeY = 0;
+    life = 1;
+    age = 0;
+    rotation = 0;
+    rotationSpeed = 0;
+    r = 0.5;
+    g = 0.5;
+    b = 0.5;
+    a = 0.5;
+    animRow = 0.5;
+    bounce = 1;
+    frameIndex = 0;
+    frameRate = 0;
+    fillRotation = double.nan;
+    fillCos = 1;
+    fillSin = 0;
+  }
+
+  /// Writes the values into the records at [fo] of [f] and [dof] of [d].
+  void writeTo(Float32List f, int fo, Float64List d, int dof) {
+    f
+      ..setRange(fo, fo + 3, position.storage)
+      ..setRange(fo + vX, fo + vX + 3, velocity.storage)
+      ..setRange(fo + qX, fo + qX + 4, quaternion.storage);
+    d
+      ..[dof + dSizeX] = sizeX
+      ..[dof + dSizeY] = sizeY
+      ..[dof + dLife] = life
+      ..[dof + dAge] = age
+      ..[dof + dRotation] = rotation
+      ..[dof + dRotationSpeed] = rotationSpeed
+      ..[dof + dR] = r
+      ..[dof + dG] = g
+      ..[dof + dB] = b
+      ..[dof + dA] = a
+      ..[dof + dAnimRow] = animRow
+      ..[dof + dBounce] = bounce
+      ..[dof + dFrameRate] = frameRate
+      ..[dof + dFillRotation] = fillRotation
+      ..[dof + dFillCos] = fillCos
+      ..[dof + dFillSin] = fillSin
+      ..[dof + dFrameIndex] = frameIndex + 0.0
+      ..[dof + dEmitter] = emitter + 0.0;
+  }
+
+  /// Reads the values from the records at [fo] of [f] and [dof] of [d].
+  void readFrom(Float32List f, int fo, Float64List d, int dof) {
+    position.setValues(f[fo], f[fo + 1], f[fo + 2]);
+    velocity.setValues(f[fo + vX], f[fo + vY], f[fo + vZ]);
+    quaternion.setValues(f[fo + qX], f[fo + qY], f[fo + qZ], f[fo + qW]);
+    sizeX = d[dof + dSizeX];
+    sizeY = d[dof + dSizeY];
+    life = d[dof + dLife];
+    age = d[dof + dAge];
+    rotation = d[dof + dRotation];
+    rotationSpeed = d[dof + dRotationSpeed];
+    r = d[dof + dR];
+    g = d[dof + dG];
+    b = d[dof + dB];
+    a = d[dof + dA];
+    animRow = d[dof + dAnimRow];
+    bounce = d[dof + dBounce];
+    frameRate = d[dof + dFrameRate];
+    fillRotation = d[dof + dFillRotation];
+    fillCos = d[dof + dFillCos];
+    fillSin = d[dof + dFillSin];
+    frameIndex = d[dof + dFrameIndex].toInt();
+    emitter = d[dof + dEmitter].toInt();
+  }
 }
 
 /// A bucket: the particles of the emitters that share one draw (world-space
-/// emitters of one setup, or one emitter of its own), in the order
-/// AddParticles appended them and the simulation's swap-removes left them
-/// (formats/s2/particles.md "Buckets", "The simulation").
+/// emitters of one setup, or one emitter of its own), as the records of its
+/// entity in [store], in the order AddParticles appended them and the
+/// simulation's swap-removes left them (formats/s2/particles.md "Buckets",
+/// "The simulation").
 class Bucket {
-  Bucket(this.key, {required this.localSpace});
+  Bucket(this.store, this.key, {required this.localSpace})
+    : id = store.spawnBucket(local: localSpace);
+
+  final ParticleStore store;
+
+  /// The bucket's entity in [store].
+  final int id;
 
   /// What the exe's bucket key compares (a world-space setup, or the
   /// emitter for a bucket of its own).
   final Object key;
   final bool localSpace;
-  final particles = <Particle>[];
 
   /// The emitters whose particles it holds (each once).
   final emitters = <Emitter>{};
 
+  /// Its live particles.
+  int get count => store.count(id);
+
   /// AddParticles: the update's new particles at the end.
   void add(Emitter e) {
     emitters.add(e);
-    particles.addAll(e.spawned);
-    e.live += e.spawned.length;
+    final n = store.count(e.id);
+    if (n == 0) return;
+    final at = store.count(id);
+    store.reserve(id, at + n);
+    final f = store.f, d = store.d;
+    final fo = store.fAt(id) + at * fWords, dof = store.dAt(id) + at * dWords;
+    final so = store.fAt(e.id), sd = store.dAt(e.id);
+    f.setRange(fo, fo + n * fWords, f, so);
+    d.setRange(dof, dof + n * dWords, d, sd);
+    store.setCount(id, at + n);
+    e.live += n;
   }
 
-  /// The simulation step for a frame of [dt] seconds (the frame step times
-  /// Scene Time Scale), clamped to one second, each particle at its
-  /// emitter's time scale: velocity first, then position, drag, drag by
-  /// speed and rotation; a particle dies at its life.
-  void simulate(double dt) {
-    final jobDt = math.min(dt, 1.0);
-    if (jobDt == 0) return;
-    for (var i = 0; i < particles.length;) {
-      final q = particles[i];
-      final e = q.emitter, k = e.keys;
-      final h = jobDt * e.timeScale;
-      if (e.killPending) q.age = q.life;
-      final lu = k.lifeUpdate;
-      q.age += lu > 0 ? lu * h : h;
-      if (!(q.life > q.age) && (lu > 0 || e.killPending)) {
-        particles[i] = particles.last;
-        particles.removeLast();
-        e.live--;
-        continue;
-      }
-      final v = q.velocity, p = q.position;
-      final planes = e.group?.planes;
-      final hit = planes == null ? _free : _collide(q, planes, h);
-      if (hit == _killed) {
-        particles[i] = particles.last;
-        particles.removeLast();
-        e.live--;
-        continue;
-      }
-      // A particle that collided this step takes no acceleration, and
-      // stops when slower than 0.05.
-      final acc = k.acceleration, f = hit == _hit ? 0.0 : h;
-      v.setValues(acc.x * f + v.x, acc.y * f + v.y, acc.z * f + v.z);
-      if (!localSpace) p.add(e.teleport);
-      if (hit == _hit && v.length < 0.05) v.setZero();
-      final sw = k.speedWeight;
-      p.setValues(
-        sw * (h * v.x) + p.x,
-        sw * (h * v.y) + p.y,
-        sw * (h * v.z) + p.z,
+  /// Appends [q] as a particle of [e].
+  void append(Emitter e, ParticleRecord q) {
+    emitters.add(e);
+    final at = store.count(id);
+    store.reserve(id, at + 1);
+    q
+      ..emitter = e.id
+      ..writeTo(
+        store.f,
+        store.fAt(id) + at * fWords,
+        store.d,
+        store.dAt(id) + at * dWords,
       );
-      final maxSize = q.radius;
-      final d = ((-1 / maxSize) * k.drag) * h;
-      v.setValues(d * v.x + v.x, d * v.y + v.y, d * v.z + v.z);
-      final s2 = v.length2;
-      final s = s2 < 1e-20 ? 1.0 : math.sqrt(s2);
-      final m = ((s * s * 0.615) * (k.dragBySpeed * 0.47)) * maxSize;
-      if (m < s && s > 0 && s.isFinite && s.abs() < 1e30) {
-        final f = m / s;
-        v.setValues(v.x - v.x * f, v.y - v.y * f, v.z - v.z * f);
-      } else {
-        v.setZero();
+    store.setCount(id, at + 1);
+  }
+
+  /// Particle [i] read into [out].
+  ParticleRecord at(int i, [ParticleRecord? out]) => (out ?? ParticleRecord())
+    ..readFrom(
+      store.f,
+      store.fAt(id) + i * fWords,
+      store.d,
+      store.dAt(id) + i * dWords,
+    );
+
+  /// Takes [e] out of [emitters] and its particles out of the records. The
+  /// other particles keep their order.
+  void remove(Emitter e) {
+    emitters.remove(e);
+    final n = store.count(id);
+    final f = store.f, d = store.d;
+    final f0 = store.fAt(id), d0 = store.dAt(id);
+    final who = e.id + 0.0;
+    var kept = 0;
+    for (var i = 0; i < n; i++) {
+      if (d[d0 + i * dWords + dEmitter] == who) continue;
+      if (kept != i) {
+        f.setRange(
+          f0 + kept * fWords,
+          f0 + (kept + 1) * fWords,
+          f,
+          f0 + i * fWords,
+        );
+        d.setRange(
+          d0 + kept * dWords,
+          d0 + (kept + 1) * dWords,
+          d,
+          d0 + i * dWords,
+        );
       }
-      q.rotation = h * q.rotationSpeed + q.rotation;
-      i++;
+      kept++;
     }
+    store.setCount(id, kept);
+  }
+
+  /// The simulation step for a frame of [dt] seconds of this bucket alone
+  /// ([BucketStep]).
+  void simulate(double dt) {
+    if (math.min(dt, 1.0) == 0) return;
+    store.simulateOne(id, dt);
     for (final e in emitters) {
       e.killPending = false;
     }
   }
 
-  /// The collision planes' step for [q] (formats/s2/particles.md
-  /// "Affectors"): the first plane it is on the far side of moves it back
-  /// along its direction (1.01 times the way past, plus 0.001) and
-  /// reflects its velocity scaled by the plane's, its own and the
-  /// emitter's bounce; a particle more than 0.1 past along its direction
-  /// dies, as does one the plane's life drain ages past its life.
-  static int _collide(Particle q, List<CollisionPlane> planes, double h) {
-    final p = q.position, v = q.velocity, k = q.emitter.keys;
-    for (final pl in planes) {
-      final n = pl.normal;
-      final s = n.y * p.y + n.x * p.x + n.z * p.z + pl.d;
-      if (s < 0) continue;
-      final s2 = v.length2;
-      final len = s2 - 1e-20 < 0 ? 1.0 : math.sqrt(s2);
-      final dx = v.x / len, dy = v.y / len, dz = v.z / len;
-      var c = n.y * dy + n.x * dx + n.z * dz;
-      if (c - 1e-6 < 0) c = 1e-6;
-      var t = s / c;
-      if (t > 0.1) return _killed;
-      t = t * 1.01 + 0.001;
-      p.setValues(p.x - t * dx, p.y - t * dy, p.z - t * dz);
-      final b = pl.bounce * q.bounce * k.globalBounce;
-      final r = (v.x * n.x + v.y * n.y + v.z * n.z) * -2;
-      v.setValues(
-        (r * n.x + v.x) * b,
-        (r * n.y + v.y) * b,
-        (r * n.z + v.z) * b,
-      );
-      if (k.lifeUpdate > 0) {
-        q.age += q.life * pl.lifeDrain * h;
-        if (q.age > q.life) return _killed;
-      }
-      return _hit;
-    }
-    return _free;
-  }
-
-  static const _free = 0, _hit = 1, _killed = 2;
+  /// Lets the bucket's entity go.
+  void dispose() => store.despawn(id);
 
   /// The box every vertex can reach (min xyz, max xyz in the bucket's
   /// space): each particle's place widened by its radius, the emitter's
@@ -172,24 +235,25 @@ class Bucket {
     return boxInto(b) ? List.of(b) : null;
   }
 
-  /// [box] into [b] (min xyz, max xyz); false when empty (perf: six boxed
-  /// doubles per particle a frame in a list).
+  /// [box] into [b] (min xyz, max xyz); false when empty.
   bool boxInto(Float64List b) {
-    if (particles.isEmpty) return false;
-    // In locals, each step the min or max of the same values in the same
-    // order (perf: six list reads and writes per particle).
+    final n = store.count(id);
+    if (n == 0) return false;
+    final f = store.f, d = store.d, es = store.emitters;
+    final f0 = store.fAt(id), d0 = store.dAt(id);
     var x0 = double.infinity, y0 = double.infinity, z0 = double.infinity;
     var x1 = double.negativeInfinity, y1 = double.negativeInfinity;
     var z1 = double.negativeInfinity;
-    for (var i = 0; i < particles.length; i++) {
-      final q = particles[i];
-      final k = q.emitter.keys;
+    for (var i = 0; i < n; i++) {
+      final fo = f0 + i * fWords, dof = d0 + i * dWords;
+      final e = es[d[dof + dEmitter].toInt()]!;
+      final k = e.keys;
+      final radius = math.max(d[dof + dSizeX], d[dof + dSizeY]);
       final r =
-          (2 * q.radius + k.radiusBias) * k.geometryScale +
-          q.emitter.offsetReach +
+          (2 * radius + k.radiusBias) * k.geometryScale +
+          e.offsetReach +
           k.cameraBias.abs();
-      final p = q.position.storage;
-      final px = p[0], py = p[1], pz = p[2];
+      final px = f[fo], py = f[fo + 1], pz = f[fo + 2];
       x0 = math.min(x0, px - r);
       x1 = math.max(x1, px + r);
       y0 = math.min(y0, py - r);

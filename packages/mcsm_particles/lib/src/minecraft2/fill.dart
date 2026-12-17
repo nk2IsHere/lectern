@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:vector_math/vector_math.dart';
 
+import 'emitter.dart';
 import 'keys.dart';
 import 'particle.dart';
+import 'store.dart';
 
 /// The vertex layout of a bucket's draw: POSITION, TANGENT, COLOR1 (float4
 /// each), COLOR0 (RGBA8), then NORMAL0 (streaks and Face Direction),
@@ -71,8 +73,9 @@ class FillView {
 /// The fill of one bucket for one view: the particles sorted by the
 /// emitter's Sort Mode, those inside the near and far fade ends written as
 /// four vertices each, the colour faded and packed as the exe's fill does.
-/// [run] gives a particle's sprite run for an animation index as start ×
-/// 65536 + count. A layout's wide colour is multiplied by [gain]. Returns
+/// [run] gives the sprite run of a particle's animation index as start ×
+/// 65536 + count. The fill keeps each particle's last rotation with its
+/// cosine and sine in its record. A layout's wide colour is multiplied by [gain]. Returns
 /// the vertex bytes and the particle count. With [into] the bytes are a view
 /// of one of its buffers, which the third fill into it after this one writes
 /// over.
@@ -84,25 +87,28 @@ class FillView {
   Bucket bucket,
   ParticleLayout layout,
   FillView view, {
-  required int Function(Particle q) run,
+  required int Function(int frameIndex) run,
   double gain = 1,
   FillBuffer? into,
 }) {
-  final ps = bucket.particles;
-  final n = ps.length;
+  final st = bucket.store, fs = st.f, ds = st.d, es = st.emitters;
+  final f0 = st.fAt(bucket.id), d0 = st.dAt(bucket.id);
+  final n = st.count(bucket.id);
   if (_depths.length < n) _grow(n);
   final depths = _depths, keys = _keys, order = _order;
   final vp = view.position.storage, vf = view.forward.storage;
   var m = 0;
   for (var i = 0; i < n; i++) {
-    final q = ps[i], k = q.emitter.keys, p = q.position.storage;
-    // q.position - view.position, then its dot with forward.
-    final rx = ucrt.r32(p[0] - vp[0]);
-    final ry = ucrt.r32(p[1] - vp[1]);
-    final rz = ucrt.r32(p[2] - vp[2]);
-    final d = q.radius + (rx * vf[0] + ry * vf[1] + rz * vf[2]);
+    final fo = f0 + i * fWords, dof = d0 + i * dWords;
+    final e = es[ds[dof + dEmitter].toInt()]!, k = e.keys;
+    // The place less view.position, then its dot with forward.
+    final rx = ucrt.r32(fs[fo] - vp[0]);
+    final ry = ucrt.r32(fs[fo + 1] - vp[1]);
+    final rz = ucrt.r32(fs[fo + 2] - vp[2]);
+    final radius = math.max(ds[dof + dSizeX], ds[dof + dSizeY]);
+    final d = radius + (rx * vf[0] + ry * vf[1] + rz * vf[2]);
     depths[i] = d;
-    if (!q.emitter.visible) continue;
+    if (!e.visible) continue;
     if (!(k.fadeNearEnd < d && d < k.fadeFarEnd)) continue;
     var wa = 0.0, wd = 0.0;
     switch (k.sort) {
@@ -113,10 +119,10 @@ class FillView {
       case 4:
         wa = 1.0;
     }
-    keys[m] = wa * q.age + wd * d;
+    keys[m] = wa * ds[dof + dAge] + wd * d;
     order[m++] = i;
   }
-  final sortMode = ps.isEmpty ? 1 : ps.first.emitter.keys.sort;
+  final sortMode = n == 0 ? 1 : es[ds[d0 + dEmitter].toInt()]!.keys.sort;
   final idx = _idx;
   for (var i = 0; i < m; i++) {
     idx[i] = i;
@@ -139,17 +145,21 @@ class FillView {
   var at = 0;
   for (var j = 0; j < m; j++) {
     final pi = order[idx[j]];
-    final q = ps[pi];
+    final fo = f0 + pi * fWords, dof = d0 + pi * dWords;
     _vertex(
       bytes,
       floats,
       at,
       stride,
       layout,
-      q,
+      fs,
+      fo,
+      ds,
+      dof,
+      es[ds[dof + dEmitter].toInt()]!,
       depths[pi],
       view,
-      run(q),
+      run(ds[dof + dFrameIndex].toInt()),
       gain,
     );
     at += 4 * stride;
@@ -263,23 +273,27 @@ double _wide(double v, int byte) {
   return r > 1 ? r : byte / 255;
 }
 
-/// Writes particle [q] as four vertices at byte [at] of [bytes], whose
-/// floats [floats] views. The vertices differ only in their corner.
+/// Writes the particle of the records at [fo] of [fs] and [dof] of [ds] as
+/// four vertices at byte [at] of [bytes], whose floats [floats] views. The
+/// vertices differ only in their corner.
 void _vertex(
   Uint8List bytes,
   Float32List floats,
   int at,
   int stride,
   ParticleLayout layout,
-  Particle q,
+  Float32List fs,
+  int fo,
+  Float64List ds,
+  int dof,
+  Emitter e,
   double d,
   FillView view,
   int run,
   double gain,
 ) {
-  final k = q.emitter.keys;
-  final ps = q.position.storage;
-  var px = ps[0], py = ps[1], pz = ps[2];
+  final k = e.keys;
+  var px = fs[fo], py = fs[fo + 1], pz = fs[fo + 2];
   if (k.cameraBias != 0) {
     // v = view.position - pos, v scaled by 1/|v| × bias, added to pos, each
     // step stored in float32 as the vectors did.
@@ -298,16 +312,18 @@ void _vertex(
     pz = ucrt.r32(pz + vz);
   }
   final s = k.geometryScale;
-  final sx = s * q.sizeX, sy = s * q.sizeY;
-  var r = (k.geometryRotationPP ? q.rotation : 0.0) + k.geometryRotation;
-  if (!layout.facing) r += q.rotation;
+  final sx = s * ds[dof + dSizeX], sy = s * ds[dof + dSizeY];
+  final rotation = ds[dof + dRotation];
+  var r = (k.geometryRotationPP ? rotation : 0.0) + k.geometryRotation;
+  if (!layout.facing) r += rotation;
   // A particle keeps its rotation from frame to frame unless it spins. The
   // particles of a bucket often share their rotation too. Its own or the
   // last particle's sine and cosine are taken again for the same double.
   final double c, sn;
-  if (r == q.fillRotation && r.isNegative == q.fillRotation.isNegative) {
-    c = q.fillCos;
-    sn = q.fillSin;
+  final had = ds[dof + dFillRotation];
+  if (r == had && r.isNegative == had.isNegative) {
+    c = ds[dof + dFillCos];
+    sn = ds[dof + dFillSin];
   } else {
     final last = _last;
     final lastR = last[0];
@@ -318,26 +334,30 @@ void _vertex(
     }
     c = last[1];
     sn = last[2];
-    q
-      ..fillRotation = r
-      ..fillCos = c
-      ..fillSin = sn;
+    ds
+      ..[dof + dFillRotation] = r
+      ..[dof + dFillCos] = c
+      ..[dof + dFillSin] = sn;
   }
   // The sprite frame: Type Random's fixed frame, else the run's.
-  final fixed = q.frameIndex < 0;
-  final start = fixed ? ~q.frameIndex : run >> 16;
+  final frameIndex = ds[dof + dFrameIndex].toInt();
+  final fixed = frameIndex < 0;
+  final start = fixed ? ~frameIndex : run >> 16;
   final count = fixed ? 1 : run & 0xffff;
   // The sum converts in place, where the release compile made
   // count.toDouble() a call that allocates a double.
   final countD = count + 0.0;
-  final t = ucrt.fmodf(q.age * q.frameRate, countD);
+  final age = ds[dof + dAge];
+  final t = ucrt.fmodf(age * ds[dof + dFrameRate], countD);
   final f = t - (count - 0.01) >= 0 ? count - 0.01 : t;
   final z = f + start;
   final w = ucrt.fmodf(f.floorToDouble() + 1, countD) + start;
   final fade = _fade(k, d);
   final tint = k.tint, gi = k.globalIntensity;
-  final c0 = _byte(q.r * (gi * tint.x)), c1 = _byte(q.g * (gi * tint.y));
-  final c2 = _byte(q.b * (gi * tint.z)), c3 = _byte((fade * q.a) * tint.w);
+  final qr = ds[dof + dR], qg = ds[dof + dG], qb = ds[dof + dB];
+  final c0 = _byte(qr * (gi * tint.x)), c1 = _byte(qg * (gi * tint.y));
+  final c2 = _byte(qb * (gi * tint.z)),
+      c3 = _byte((fade * ds[dof + dA]) * tint.w);
   final o = at >> 2;
   floats
     ..[o] = px
@@ -348,8 +368,8 @@ void _vertex(
     ..[o + 5] = -(sy * sn)
     ..[o + 6] = sx * sn
     ..[o + 7] = sy * c
-    ..[o + 8] = q.age / q.life
-    ..[o + 9] = q.animRow
+    ..[o + 8] = age / ds[dof + dLife]
+    ..[o + 9] = ds[dof + dAnimRow]
     ..[o + 10] = z
     ..[o + 11] = w;
   bytes
@@ -359,21 +379,19 @@ void _vertex(
     ..[at + 51] = c3;
   var p = o + 13;
   if (layout.facing) {
-    final vel = q.velocity.storage;
     floats
-      ..[p] = vel[0]
-      ..[p + 1] = vel[1]
-      ..[p + 2] = vel[2]
+      ..[p] = fs[fo + vX]
+      ..[p + 1] = fs[fo + vY]
+      ..[p + 2] = fs[fo + vZ]
       ..[p + 3] = 0;
     p += 4;
   }
   if (layout.rotation3d) {
-    final qq = q.quaternion.storage;
     floats
-      ..[p] = qq[0]
-      ..[p + 1] = qq[1]
-      ..[p + 2] = qq[2]
-      ..[p + 3] = qq[3];
+      ..[p] = fs[fo + qX]
+      ..[p + 1] = fs[fo + qY]
+      ..[p + 2] = fs[fo + qZ]
+      ..[p + 3] = fs[fo + qW];
     p += 4;
   }
   if (layout.lighting) floats[p++] = k.lightingContribution;
@@ -383,9 +401,9 @@ void _vertex(
     ..[p + 1] = _cornerY[0];
   if (layout.wideColour) {
     floats
-      ..[p + 2] = _wide(q.r * (gi * tint.x), c0) * gain
-      ..[p + 3] = _wide(q.g * (gi * tint.y), c1) * gain
-      ..[p + 4] = _wide(q.b * (gi * tint.z), c2) * gain
+      ..[p + 2] = _wide(qr * (gi * tint.x), c0) * gain
+      ..[p + 3] = _wide(qg * (gi * tint.y), c1) * gain
+      ..[p + 4] = _wide(qb * (gi * tint.z), c2) * gain
       ..[p + 5] = c3 / 255;
   }
   for (var v = 1; v < 4; v++) {

@@ -186,6 +186,9 @@ class FrameParticles {
 
   final slots = <String, EmitterSlot>{};
 
+  /// The live particles of the frame's emitters and buckets.
+  final store = ParticleStore();
+
   /// Buckets by key, in the order they were made.
   final buckets = <Object, Bucket>{};
   int _frame = 0;
@@ -273,16 +276,21 @@ class FrameParticles {
       final s = gone[i];
       slots.remove(s.name);
       s.removed = true;
-      s.bucket.particles.removeWhere((q) => identical(q.emitter, s.emitter));
-      s.bucket.emitters.remove(s.emitter);
+      s.bucket.remove(s.emitter);
+      store.despawn(s.emitter.id);
     }
     for (final s in slots.values) {
       s.bucket.add(s.emitter);
     }
-    buckets.removeWhere((_, b) => b.emitters.isEmpty);
-    for (final b in buckets.values) {
-      b.simulate(dt);
-    }
+    buckets.removeWhere(_dropEmpty);
+    store.simulate(dt);
+  }
+
+  /// Lets [b] go when it holds no emitter.
+  static bool _dropEmpty(Object _, Bucket b) {
+    if (b.emitters.isNotEmpty) return false;
+    b.dispose();
+    return true;
   }
 
   /// Each agent's kept state, by its place in [agents]: last frame's states
@@ -528,11 +536,12 @@ class FrameParticles {
         sp,
         // The exe's clock seed, fixed per emitter so frames repeat.
         clockSeed: int.parse(symbolOf(name).substring(8), radix: 16) | 1,
+        store: store,
       );
       slot = slots[name] = EmitterSlot(name, e, a.keysSet, version).._held(a);
       slot.bucket = buckets.putIfAbsent(
         keys.uniqueBucket ? name : _bucketKey(keys),
-        () => Bucket(name, localSpace: keys.localSpace),
+        () => Bucket(store, name, localSpace: keys.localSpace),
       );
     }
     slot.seen = _frame;
@@ -553,7 +562,6 @@ class FrameParticles {
     e.source = k.shape == 5 || k.shape == 6 || k.maxFrom == 2
         ? slots[k.volumeAgent == null ? a.name : _agentNamed(k.volumeAgent!)]
               ?.bucket
-              .particles
         : null;
     // The ToTarget shape's target, read during the update only (scratch).
     e.target = k.shape == 4 && k.targetAgent != null

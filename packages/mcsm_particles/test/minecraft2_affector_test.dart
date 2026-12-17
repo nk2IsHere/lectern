@@ -24,7 +24,9 @@ void main() {
     return ParticleGroup()..also((g) => addAffector(g, (k) => keys[k], world));
   }
 
-  (Bucket, Particle) drip(ParticleGroup g, double y, double vy) {
+  final store = ParticleStore();
+
+  (Bucket, ParticleRecord) drip(ParticleGroup g, double y, double vy) {
     final e = Emitter(
       EmitterKeys(
         (k) => {
@@ -34,16 +36,15 @@ void main() {
       null,
       null,
       clockSeed: 1,
+      store: store,
     )..group = g;
-    final q = Particle(e)
+    final q = ParticleRecord()
       ..sizeX = 0.15
       ..sizeY = 0.15
       ..life = 2.3;
     q.position.setValues(3, y, 28);
     q.velocity.setValues(0, vy, 0);
-    final b = Bucket('k', localSpace: false)
-      ..particles.add(q)
-      ..emitters.add(e);
+    final b = Bucket(store, 'k', localSpace: false)..append(e, q);
     return (b, q);
   }
 
@@ -55,23 +56,27 @@ void main() {
 
   test('a drip just past the floor is put back on it and stops', () {
     final (b, q) = drip(collider(), 0.05, -3);
-    b.simulate(1 / 30);
+    b
+      ..simulate(1 / 30)
+      ..at(0, q);
     // 0.019 past along its direction: back 0.019 · 1.01 + 0.001 above it,
     // its velocity reflected times bounce 0, no acceleration, no motion.
     expect(q.position.y, closeTo(0.069 + 0.019 * 0.01 + 0.001, 1e-6));
     expect(q.velocity.length, 0);
-    expect(b.particles, [q]);
+    expect(b.count, 1);
   });
 
   test('a drip more than 0.1 past the floor dies', () {
     final (b, _) = drip(collider(), -0.2, -3);
     b.simulate(1 / 30);
-    expect(b.particles, isEmpty);
+    expect(b.count, 0);
   });
 
   test('a drip above the floor falls freely', () {
     final (b, q) = drip(collider(), 1, -3);
-    b.simulate(0.1);
+    b
+      ..simulate(0.1)
+      ..at(0, q);
     expect(q.velocity.y, closeTo(-3.15, 1e-6));
   });
 }

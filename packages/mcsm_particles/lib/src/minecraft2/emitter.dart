@@ -7,6 +7,7 @@ import '../assets.dart';
 import 'affector.dart';
 import 'keys.dart';
 import 'particle.dart';
+import 'store.dart';
 import 'xorshift.dart';
 
 /// One emitter as Minecraft2.exe runs it: enabled by its key callback
@@ -17,7 +18,22 @@ import 'xorshift.dart';
 /// clock; the port seeds a 0 from [clockSeed], fixed per emitter, so frames
 /// repeat.
 class Emitter {
-  Emitter(this.keys, this.curves, this.sprite, {required this.clockSeed});
+  Emitter(
+    this.keys,
+    this.curves,
+    this.sprite, {
+    required this.clockSeed,
+    required this.store,
+  }) {
+    id = store.spawnEmitter(this);
+  }
+
+  /// The store that holds its particles and its spawns.
+  final ParticleStore store;
+
+  /// Its entity in [store], whose records are the particles that its
+  /// update spawned in this frame.
+  late final int id;
 
   /// This frame's keys (the caller replaces them when they change).
   EmitterKeys keys;
@@ -49,7 +65,7 @@ class Emitter {
   /// `Max Particles From` 2 counts: the bucket of `Spawn Volume Agent`'s
   /// emitter, as the frame's emitters set it before the update (null: no
   /// emitter there; formats/s2/particles.md "Particle sources").
-  List<Particle>? source;
+  Bucket? source;
 
   /// `Emitter - Target Agent`'s world place this frame, as the frame's
   /// emitters set it before the update (null: no target).
@@ -101,7 +117,16 @@ class Emitter {
   bool visible = true;
 
   /// The particles spawned this frame, for the bucket's AddParticles.
-  final spawned = <Particle>[];
+  int get spawnedCount => store.count(id);
+
+  /// The spawned particle [i] read into [out].
+  ParticleRecord spawnedAt(int i, [ParticleRecord? out]) =>
+      (out ?? ParticleRecord())..readFrom(
+        store.f,
+        store.fAt(id) + i * fWords,
+        store.d,
+        store.dAt(id) + i * dWords,
+      );
 
   /// Its Particle Group's affectors this frame (null: none).
   ParticleGroup? group;
@@ -113,7 +138,7 @@ class Emitter {
     final k = keys;
     if (_stillIdle(k, agentWorld)) return;
     _idleKeys = null;
-    spawned.clear();
+    if (store.count(id) != 0) store.setCount(id, 0);
     teleport.setZero();
     // The emitter world: the agent's translation, its rotation when
     // inherited, then Local Position and Rotation.
@@ -247,7 +272,7 @@ class Emitter {
     }
     if (automatic) _acc = math.min(_acc, max.toDouble());
     _spawnLoop(step, max);
-    if (spawned.isNotEmpty) _prevWorld.setFrom(world);
+    if (store.count(id) != 0) _prevWorld.setFrom(world);
   }
 
   /// The keys of the last [update] when it left the emitter idle: off,
@@ -294,7 +319,7 @@ class Emitter {
   /// with `Max Particles From` 2 (SpawnVolParticleCount) the source's live
   /// particles stand for Max, none without a source emitter.
   int get maxCount {
-    final count = keys.maxFrom == 2 ? source?.length ?? 0 : keys.maxParticles;
+    final count = keys.maxFrom == 2 ? source?.count ?? 0 : keys.maxParticles;
     return (count * keys.maxScale + 0.5).floor() * (keys.stride + 0.5).floor();
   }
 
@@ -398,7 +423,7 @@ class Emitter {
     final speed =
         rng.range(k.speedMin, k.speedMax) *
         ((1 - eff) * k.inheritParticleVelocity + eff);
-    final q = Particle(this);
+    final q = _q..reset();
     // A source particle's place, into the emitter's frame, joins the volume
     // point [INF: the transform before the emitter's local one taken as
     // the inverse of the emitter's world].
@@ -472,9 +497,28 @@ class Emitter {
           ..scale(age0),
       );
     }
-    spawned.add(q);
+    _push(q);
     return true;
   }
+
+  /// Appends [q] to this frame's spawns.
+  void _push(ParticleRecord q) {
+    final n = store.count(id);
+    store.reserve(id, n + 1);
+    q
+      ..emitter = id
+      ..writeTo(
+        store.f,
+        store.fAt(id) + n * fWords,
+        store.d,
+        store.dAt(id) + n * dWords,
+      );
+    store.setCount(id, n + 1);
+  }
+
+  /// The particle of the spawn under way.
+  // alloc: once per emitter, kept for its spawns
+  final _q = ParticleRecord();
 
   /// A Particle shape's source particle: the source bucket's particle at
   /// round(p · (n − 1)) (shape 5) or the blend of those at floor(p · (n −
@@ -483,7 +527,7 @@ class Emitter {
   /// none (no particles), which fails the spawn. Without a source emitter
   /// the volume point alone (as a box) (formats/s2/particles.md "Particle
   /// sources") [INF: shape 6 blends place, velocity and size linearly]
-  Particle? _pick() {
+  ParticleRecord? _pick() {
     final src = source;
     if (src == null) return _noPick;
     final k = keys, sw = k.sweep.x, rr = k.randomization.x;
@@ -491,19 +535,19 @@ class Emitter {
       rng.range(0, sw) * rr + (sw * _tp) * (1 - rr) + k.sweepOffset.x,
       1,
     );
-    final n = src.length;
+    final n = src.count;
     if (n == 0) return null;
     final x = (n - 1) * p;
     final out = _picked;
     if (k.shape == 5) {
-      _into(out, src[(x + 0.5).floor()]);
+      _into(out, src, (x + 0.5).floor());
       return out;
     }
     final i = x.floor();
     if (i + 1 >= n) return null;
     final fr = x - i, b = _pickedNext;
-    _into(out, src[i]);
-    _into(b, src[i + 1]);
+    _into(out, src, i);
+    _into(b, src, i + 1);
     out
       ..sizeX += (b.sizeX - out.sizeX) * fr
       ..sizeY += (b.sizeY - out.sizeY) * fr;
@@ -514,27 +558,30 @@ class Emitter {
     return out;
   }
 
-  /// [q]'s place and velocity in the world (a local-space bucket's are its
-  /// emitter's) and its size, into [out].
-  static void _into(Particle out, Particle q) {
-    out.position.setFrom(q.position);
-    out.velocity.setFrom(q.velocity);
-    if (q.emitter.keys.localSpace) {
-      q.emitter.world
+  /// The place and velocity of particle [i] of [src] in the world (a
+  /// local-space bucket's are its emitter's) and its size, into [out].
+  static void _into(ParticleRecord out, Bucket src, int i) {
+    final s = src.store, f = s.f, d = s.d;
+    final fo = s.fAt(src.id) + i * fWords, dof = s.dAt(src.id) + i * dWords;
+    out.position.setValues(f[fo], f[fo + 1], f[fo + 2]);
+    out.velocity.setValues(f[fo + vX], f[fo + vY], f[fo + vZ]);
+    final e = s.emitters[d[dof + dEmitter].toInt()]!;
+    if (e.keys.localSpace) {
+      e.world
         ..transform3(out.position)
         ..rotate3(out.velocity);
     }
     out
-      ..sizeX = q.sizeX
-      ..sizeY = q.sizeY;
+      ..sizeX = d[dof + dSizeX]
+      ..sizeY = d[dof + dSizeY];
   }
 
   /// [_pick]'s answer without a source emitter, and its kept answers
   /// (perf: a particle per spawn).
   // alloc: once per emitter, kept for its spawns
-  late final _noPick = Particle(this);
+  late final _noPick = ParticleRecord();
   // alloc: once per emitter, kept for its spawns
-  late final _picked = Particle(this), _pickedNext = Particle(this);
+  late final _picked = ParticleRecord(), _pickedNext = ParticleRecord();
   // alloc: once per emitter, kept
   final _inverse = Matrix4.zero();
 
@@ -752,7 +799,7 @@ class Emitter {
     ];
   }
 
-  void _spriteFrame(Particle q, double t, double life) {
+  void _spriteFrame(ParticleRecord q, double t, double life) {
     final runs = sprite?.animations ?? const <SpriteAnimation>[];
     final k = keys;
     if (k.animationType == 2) {
@@ -780,7 +827,7 @@ class Emitter {
     }
   }
 
-  void _rotation(Particle q, double life) {
+  void _rotation(ParticleRecord q, double life) {
     final k = keys;
     if (k.rotation3d) {
       // The 3D path: three angles, three speeds and three directions into
