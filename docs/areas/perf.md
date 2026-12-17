@@ -149,7 +149,8 @@ byte (`route_plan --digests`).
 - **The sim.** Clip key pools are in native memory and shared by the clips of a skeleton (`Clip.settle`). The chore
   engine writes one record per animation binding into the sim's pose store (`ChorePoses`), and a chunk system (`PoseMix`)
   samples, mixes and finishes each agent's pose on 4 worker isolates, with the skeletons, plans, samplers, masks and
-  mirrors in asset tables. The look-at solve stays in the chore engine. The Mover writes kept values in place. A property set keeps its parents' answers while the store's
+  mirrors in asset tables. The look-at solve stays in the chore engine. Each binding's time, contribution, chore time and length are a `Clock`
+  component of the pose store, advanced by a chunk system (`ClockStep`) once per nesting depth on the pose workers. The Mover writes kept values in place. A property set keeps its parents' answers while the store's
   structure holds (`_InheritedKeys`).
 
 ### Loads off the frame
