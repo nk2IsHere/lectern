@@ -49,11 +49,16 @@ class IsolateSim implements SimClient {
   }) async {
     final replies = ReceivePort(), errors = ReceivePort();
     final exits = ReceivePort();
+    // An uncaught error is the sim's crash, which [errors] reports. The
+    // isolate stays alive after it until [close] kills it. Its frame store
+    // is freed with the isolate, and the build and UI isolates read the
+    // store's slots in place until the session closes them.
     final isolate = await Isolate.spawn(
       _main,
       (replies.sendPort, a, start),
       onError: errors.sendPort,
       onExit: exits.sendPort,
+      errorsAreFatal: false,
       debugName: 'mcsm sim',
     );
     final ready = Completer<(SendPort, bool)>();
@@ -269,6 +274,8 @@ class IsolateSim implements SimClient {
   /// The sim isolate: opens the game, then serves requests in order.
   static Future<void> _main((SendPort, PlayerArgs, SimStart?) args) async {
     final (reply, a, start) = args;
+    // Keeps the isolate alive after a crash ends the request loop.
+    final alive = RawReceivePort();
     registerBuildMods();
     final host = SimHost.open(
       a,
@@ -374,6 +381,7 @@ class IsolateSim implements SimClient {
             host.close();
             reply.send(('reply', id, null));
             port.close();
+            alive.close();
             return;
           default:
             throw StateError('unknown sim request $kind');
@@ -384,7 +392,7 @@ class IsolateSim implements SimClient {
         continue;
       }
       // Outside the try: its request is answered, so an error here ends the
-      // isolate (the player hears it as a sim crash).
+      // request loop (the player hears it as a sim crash).
       afterReply?.call();
     }
   }
