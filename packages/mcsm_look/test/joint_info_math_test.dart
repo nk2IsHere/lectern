@@ -5,9 +5,8 @@ import 'package:mcsm_look/src/render/builder/joint_info_math.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
-/// JointInfo from a joint table in place gives vector_math's `w · posed ·
-/// bind`, mirrored, bit for bit: the products that the builder made from
-/// Matrix4s before.
+/// JointInfoMath gives vector_math's `w · posed · bind`, mirrored, bit for
+/// bit.
 void main() {
   final rnd = math.Random(7);
   Matrix4 random() {
@@ -42,7 +41,7 @@ void main() {
       table.setAll(at + i * 16, joints[i].storage);
     }
     final idx = Int32List.fromList([3, -1, 0, 5]);
-    // Three binds for four joints: the last joint takes the identity.
+    // Three binds for four joints. The last joint takes the identity.
     final binds = [random(), random(), random()];
     final out = Float32List(palette * 16);
     JointInfoMath.write(

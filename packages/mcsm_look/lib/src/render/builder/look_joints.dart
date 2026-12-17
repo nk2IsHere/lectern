@@ -74,11 +74,11 @@ extension _TtJoints on LookPasses {
     return true;
   }
 
-  /// Writes [st]'s bytes for [a]: per joint of the palette [world] × posed
-  /// joint (root space) × the rig's inverse bind, mirrored into the shaders'
-  /// frame (the look's joint nodes' `globalTransform × inverseBind`), 16
-  /// floats column by column, from the agent's [JointTable] in place. The
-  /// bytes stay last frame's while the world and the joints are the same.
+  /// Writes [st]'s bytes for [a] from the agent's [JointTable] in place.
+  /// Each palette joint is [world] × posed joint (root space) × the rig's
+  /// inverse bind, mirrored into the shaders' frame (the look's joint nodes'
+  /// `globalTransform × inverseBind`), 16 floats column by column. The bytes
+  /// stay last frame's while the world and the joints are the same.
   void _jointBytes(_JointState st, SceneAgent a, Float32List world) {
     final t = a.jointTable;
     final idx = t?.poseJoints(st.palette);
@@ -179,8 +179,8 @@ final class _JointState {
   late final views = [for (final r in ring) r.buffer.asUint8List()];
   final world = Float32List(16);
 
-  /// The joint table, its agent's first float and its version that the
-  /// bytes were last made from, null for the identity's joints.
+  /// The joint table, its agent's first float and its version of the last
+  /// bytes, null for the identity's joints.
   Float32List? table;
   int tableAt = 0, tableVersion = -1;
   Uint8List? bytes;

@@ -851,7 +851,7 @@ class LookPasses extends PassSet {
       _nodePalettes[look.lightEnvNode] ??= [look.lightEnvNode],
     );
     // An agent without a skeleton, without a pose or without the joint
-    // takes the root: the identity's origin.
+    // takes the root, the identity's origin.
     final i = idx == null || idx.isEmpty ? -1 : idx[0];
     final e = t?.joints, at = i < 0 ? 0 : t!.jointsAt + i * 16;
     final j = i < 0
