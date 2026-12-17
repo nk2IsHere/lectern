@@ -1,0 +1,72 @@
+# Computation on the ECS store: the frame's extraction
+
+A part of the [design](2026-12-16-ecs-compute-design.md). The owner on 2026-12-17 asked why the extraction still takes
+0.4 ms and more when no state should move. After each tick the sim isolate runs `FrameExtractor.extract`. It writes the
+slot of the sim's frame store (`SimStore.write`), runs the extensions' frame and packs the frame message. The build and
+UI isolates should find everything they read of a frame in the store when the tick ends. This plan times the parts,
+moves the largest ones into the tick's own writes and lists what stays in the message.
+
+## The parts of the extraction
+
+`MCSM_EXTRACT_PARTS=1` times the parts as `x.*` sections of the frame's timings in the player and in `route_bench`. It
+times the port's copy of the message as `sim.send`. The table has main 383cd04bc in the release player on the workstation's
+RTX (`app-exm`, Vulkan, `DN=5`, 4 pose workers, `--snapshots=off`), in ms as p50/p90. Beacon Town is the Ep201 owner
+route from its start until 490 s, with the frames from 435 s. Sky City is the ep105-A route until 2416 s, with the frames
+from 2375 s. The loads are the workstation's one-minute load averages at the run's start and end.
+
+| Part | Beacon Town (load 16→24) | Sky City (load 17→13) | Work |
+|---|---|---|---|
+| sim tick | 10.79 / 14.36 | 9.88 / 12.08 | |
+| sim.extract | 0.662 / 0.889 | 0.614 / 0.724 | the whole extraction |
+| x.poses | 0.165 / 0.198 | 0.167 / 0.192 | copies each changed pose into `Pose.joints`, twice per pose |
+| x.rest | 0.146 / 0.198 | 0.129 / 0.190 | the extensions' `afterTick` and `takeFrame`, the UI mod's bindings and screen deltas |
+| x.publish | 0.083 / 0.116 | 0.103 / 0.118 | `FrameWriter.publish`, the change logs and the port message |
+| x.worlds | 0.081 / 0.095 | 0.081 / 0.103 | the worlds of the attached agents on a joint of a posed parent |
+| x.head | 0.037 / 0.055 | 0.024 / — | the message's lists and the walk of the active scenes' agents |
+| x.begin | 0.036 / 0.043 | 0.029 / — | the copy forward into the next slot |
+| x.moved | 0.034 / 0.043 | 0.030 / — | the walk of every chore state for the moved flags |
+| x.props | 0.012 | 0.012 | the property delta |
+| x.world | 0.012 | 0.008 | the world delta of attachments and poses without a skeleton |
+| x.looks | 0.011 / 0.131 | 0.005 / 0.006 | the look keys of the frame source |
+| sim.send | 0.048 / 0.067 | 0.047 / 0.064 | the port's copy of the message |
+
+The headless numbers of `route_bench` in the JIT agree in order. A probe of the UI mod in Beacon Town counted 179
+bindings and 0.22 ms a frame in the JIT. Of that, 148 agent reads took 0.06 ms, 8 scene mirrors 0.09 ms, 4 chore
+bindings 0.025 ms and 13 property bindings 0.015 ms. Each agent read calls `agentPlace` and about 40 property reads,
+also when nothing changed.
+
+## The moves in order
+
+1. **Poses written in place.** The pose mix writes each world pose into the open slot's `Pose` of the sim store itself,
+   on the pose workers. The sim store gives a pose its place in the joints pool at its first copy. A new component of
+   the pose store, `PoseOut`, keeps the place, the frame of the last write and the frame of the last change. A single
+   `PoseRun` row holds the open slot and its frame. The sim store implements `PoseTarget` with the addresses of the
+   joints pool in each slot. After the tick it marks the `Pose` rows and the pages that the mix changed. The copy of
+   each changed pose goes. A new entity, a frame written whole and a pose that the mix did not write in this frame are
+   copied as before. A new target restarts the pose workers.
+2. **The UI mod's frame.** The UI's agent reads are property reads. The property sets become store rows in the
+   [props plan](2026-12-17-ecs-compute-props-plan.md). Until then the UI isolate cannot read them in place. This step
+   makes the sim's reads change driven. An agent reader keeps the inputs of its last full read. These are the versions
+   of the agent's and its camera's property sets, both worlds, the render size, the scene's priority, the rollover,
+   the texture overrides' version and the text. A reader that finds them unchanged writes nothing and stops. A reader
+   of a skinned joint or of a subtitle reads in full each frame. Both change without a version.
+3. **The scenes' walk.** The extraction compares the active scenes with the last sent ones in each frame, every agent
+   of each scene included. The agents change only with a new `liveVersion`. The walk now runs only then.
+4. **Later, after the property sets.** The binding moves to the UI isolate and reads the agents' rows, the worlds of
+   `Placement` and the camera of the bound slot. `x.rest` then leaves the sim. The screen deltas become changes of the
+   UI isolate's own model.
+5. **Later, the rest.** The moved flags come from the chore engine's mover changes in place of a walk of every state.
+   The worlds of agents attached to a joint come from a system over the `Pose` rows after the mix. The publish and the
+   copy forward belong to prismarine's writer.
+
+## Parts that stay in the message
+
+- The draw answers. A `DrawFrame` answers the player's `DrawRequest`, which the player makes after its host sync.
+- The one-shot commands to the player: the cursor moves, the save previews, the preload requests, the upcoming scenes,
+  the preload schedule and the visibility changes. They are empty in most frames and cost no copy then.
+- The property delta, the world delta of attachments and of poses without a skeleton, the run-time manifest entries and
+  the property agents. The props plan moves the first. The others are rare.
+- The extensions' frames, the UI's screen deltas, until step 4.
+- The event log's lines for a player in another isolate. The frame's timings.
+
+## Results
