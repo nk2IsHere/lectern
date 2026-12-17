@@ -123,7 +123,7 @@ final class BuildJoints {
   bool _bind(int id, SkeletonData sk, int skel) {
     final keys = _store!.skeletons.keysOf(skel);
     if (keys == null) return false;
-    final b = binds.rowOf(sk, keys, keys);
+    final b = binds.rowOf(sk, keys);
     final n = sk.joints.length;
     if (rows.table.lengths(3)[id] < n) {
       if (_used + n > _records) {

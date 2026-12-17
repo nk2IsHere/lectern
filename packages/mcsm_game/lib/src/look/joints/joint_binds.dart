@@ -1,7 +1,7 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
-import 'package:mcsm_runtime/mcsm_runtime.dart' show PoseReader, SkeletonData;
+import 'package:mcsm_runtime/mcsm_runtime.dart' show SkeletonData;
 import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4, Vector3;
 
@@ -60,29 +60,23 @@ final class JointBinds {
   int _rows = 32, _joints = 32 * 128;
   int _used = 0, _usedJoints = 0;
 
-  /// The skeleton and layout of each row, in order.
-  final _pairs = <(SkeletonData, Object?)>[];
-  final _byPair = HashMap<SkeletonData, Map<Object?, int>>.identity();
+  final _byPair = HashMap<SkeletonData, Map<PoseKeys, int>>.identity();
 
   /// The tables that a pool may still read, freed by [takeRetired]'s caller.
   final _retired = <AssetTable>[];
 
-  /// The layout of a pose whose values are by joint, slot k for joint k.
-  static final byJoint = Object();
-
   AssetDescriptor describe() => _t.describe();
 
-  /// Returns the row of [skeleton] under [layout]. [slots] gives the slot of
-  /// each joint by name, a [PoseReader] or [PoseKeys]. A layout of
-  /// [byJoint] has slot k for joint k and one of null no slots.
-  int rowOf(SkeletonData skeleton, Object? layout, Object? slots) {
-    final had = _byPair[skeleton]?[layout];
+  /// Returns the row of [skeleton] under the pose layout [keys], which gives
+  /// the slot of each joint by name.
+  int rowOf(SkeletonData skeleton, PoseKeys keys) {
+    final had = _byPair[skeleton]?[keys];
     if (had != null) return had;
-    return _add(skeleton, layout, slots);
+    return _add(skeleton, keys);
   }
 
   // alloc-cold: a skeleton's first pose of a layout
-  int _add(SkeletonData sk, Object? layout, Object? slotOf) {
+  int _add(SkeletonData sk, PoseKeys keys) {
     final n = sk.joints.length;
     if (_used == _rows || _usedJoints + n > _joints) {
       while (_usedJoints + n > _joints) {
@@ -91,42 +85,25 @@ final class JointBinds {
       if (_used == _rows) _rows *= 2;
       _retired.add(_t);
       _make();
-      for (final (s, l) in List.of(_pairs)) {
-        _fill(s, l, _slotOf(s, l, null));
+      for (var i = 0; i < _skeletons.length; i++) {
+        _fill(_skeletons[i], _slots[i]);
       }
     }
-    final slots = _slotOf(sk, layout, slotOf);
-    final row = _fill(sk, layout, slots);
-    _pairs.add((sk, layout));
-    (_byPair[sk] ??= HashMap.identity())[layout] = row;
+    final slots = Int32List(n);
+    for (var k = 0; k < n; k++) {
+      slots[k] = keys.indexOf(sk.joints[k].name) ?? -1;
+    }
+    final row = _fill(sk, slots);
+    _skeletons.add(sk);
+    _slots.add(slots);
+    (_byPair[sk] ??= HashMap.identity())[keys] = row;
     return row;
   }
 
-  /// The slots of the rows made so far, kept for a table made again.
+  /// The skeleton and the slots of each row made so far, kept for a table
+  /// made again.
+  final _skeletons = <SkeletonData>[];
   final _slots = <Int32List>[];
-
-  // alloc-cold: a skeleton's first pose of a layout
-  Int32List _slotOf(SkeletonData sk, Object? layout, Object? slotOf) {
-    final i = _pairs.indexWhere(
-      (p) => identical(p.$1, sk) && identical(p.$2, layout),
-    );
-    if (i >= 0) return _slots[i];
-    final n = sk.joints.length;
-    final slots = Int32List(n);
-    for (var k = 0; k < n; k++) {
-      final name = sk.joints[k].name;
-      slots[k] = identical(layout, byJoint)
-          ? k
-          : switch (slotOf) {
-                  final PoseReader r => r.slotOf(name),
-                  final PoseKeys keys => keys.indexOf(name),
-                  _ => null,
-                } ??
-                -1;
-    }
-    _slots.add(slots);
-    return slots;
-  }
 
   // alloc-cold: a table made
   void _make() {
@@ -149,7 +126,7 @@ final class JointBinds {
   }
 
   // alloc-cold: a skeleton's first pose of a layout
-  int _fill(SkeletonData sk, Object? layout, Int32List slots) {
+  int _fill(SkeletonData sk, Int32List slots) {
     final row = _used++;
     final n = sk.joints.length;
     _usedJoints += n;

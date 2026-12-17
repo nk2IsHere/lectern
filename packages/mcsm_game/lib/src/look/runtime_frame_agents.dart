@@ -300,7 +300,7 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
       _source._posePalette(this, palette);
 
   @override
-  Float32List get rows => (_poseSkin! as _AgentSkin).skinRows;
+  Float32List get rows => (_poseSkin! as _AgentSkin).skinTable;
 
   /// This frame's values in an agent of their own, placed when first asked
   /// for, as the source made agents before they were kept.

@@ -110,7 +110,7 @@ void main() {
           v.translation.z,
         ]);
       }
-      final b = binds.rowOf(sk, keys, keys);
+      final b = binds.rowOf(sk, keys);
       final joints = Float32List(n * 16 + 16), rows = Float32List(n * 12 + 12);
       kernel.pose(binds.views, b, flat, 0, names.length, joints, 16, rows, 12);
       final (wantJoints, wantRows) = _reference(sk, pose);
@@ -132,7 +132,7 @@ void main() {
       final binds = JointBinds();
       final sk = _skeleton(r, 30);
       final keys = PoseKeys([for (final j in sk.joints) j.name]);
-      final b = binds.rowOf(sk, keys, keys);
+      final b = binds.rowOf(sk, keys);
       final rowsTable = JointRowViews.create(64, 64 * 30);
       final v = JointRowViews(rowsTable);
       w.begin(1);

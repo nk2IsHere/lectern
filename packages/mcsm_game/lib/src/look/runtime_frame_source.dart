@@ -13,12 +13,12 @@ import '../ecs/sim_store_reader.dart';
 import '../ecs/store_world.dart';
 import '../lua/objects.dart' show symbolOfLua;
 import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
-import '../sim/packed_pose.dart' show PackedPose;
+import '../sim/packed_pose.dart' show PackedPose, PoseKeys;
 import '../sim/snapshot_changes.dart';
 import '../util/math3d.dart';
 import 'joints/build_joints.dart';
 import 'joints/joint_binds.dart';
-import 'joints/joint_kernel.dart';
+import 'joints/joint_worlds.dart';
 import 'runtime_particles.dart';
 import 'sliced_mesh_stem.dart';
 
@@ -964,8 +964,10 @@ class RuntimeFrameSource
   final _skins = <String, _AgentSkin>{};
   int _skinGen = 0;
 
-  /// The binds, the kernel and the joint rows of the frame sources over
-  /// [runtime].
+  /// A joint's posed matrix while its rows are copied out.
+  final _jointScratch = Matrix4.zero();
+
+  /// The binds and the joint rows of the frame sources over [runtime].
   late final _jointState = _SharedJoints.of(runtime);
 
   /// The scratch rows and the palette lists of [_skin] and [_joints].

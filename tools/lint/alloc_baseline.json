@@ -22,8 +22,8 @@
       "sdk": 8
     },
     "packages/mcsm_game": {
-      "new": 456,
-      "literal": 546,
+      "new": 463,
+      "literal": 548,
       "string": 363,
       "closure": 506,
       "box": 182,
@@ -50,8 +50,8 @@
       "iterate": 8
     },
     "packages/mcsm_runtime": {
-      "new": 71,
-      "literal": 63,
+      "new": 74,
+      "literal": 64,
       "string": 21,
       "closure": 25,
       "box": 14,
