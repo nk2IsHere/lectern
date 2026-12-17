@@ -102,7 +102,9 @@ final class ChorePoses {
     tables = PosesTables(_w);
     _memory.writer = _w;
     stores++;
-    _frame++;
+    // A store made again keeps the frame, which keeps the records that the
+    // agents wrote in it.
+    if (_frame == 0) _frame = 1;
     _w.begin(_frame);
   }
 
