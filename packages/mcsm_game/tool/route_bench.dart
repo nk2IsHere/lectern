@@ -322,8 +322,13 @@ Future<void> main(List<String> args) async {
     cur['game.total'] = (sw.elapsedMicroseconds - t0) / 1000;
     if (view != null && g.runtime.time >= mirrorFrom) {
       final m0 = sw.elapsedMicroseconds;
-      final snap = extractor!.extract();
+      final parts = <(String, double)>[];
+      final snap = extractor!.extract(timings: parts);
       final m1 = sw.elapsedMicroseconds;
+      // MCSM_EXTRACT_PARTS=1: the extraction's parts.
+      for (final (k, v) in parts) {
+        cur[k] = v;
+      }
       ecs?.store.apply(snap.store);
       view.apply(snap);
       view.applyDraw(extractor.extractDraw(DrawRequest(g.slice.sceneName, {})));

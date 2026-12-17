@@ -124,6 +124,9 @@ class SimHost {
 
   void _time(String section, double ms) => _timings.add((section, ms));
 
+  /// Adds [ms] as [section] to the next frame's timings.
+  void timeSection(String section, double ms) => _time(section, ms);
+
   /// Opens the slice's game as the player's command line [a] says, or as a
   /// restart chose ([start]). [output]: the real-time audio sink (null:
   /// none; a capture renders its own).

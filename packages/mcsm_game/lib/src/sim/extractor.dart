@@ -18,6 +18,7 @@ import '../ui/text2.dart' show textLineProgress;
 import 'enlighten_draw.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
+import 'part_clock.dart';
 import 'pose_store.dart';
 
 /// Builds each frame's [FrameSnapshot] from [game] (whose property store it
@@ -51,7 +52,7 @@ class FrameExtractor {
       simStore = SimStore(
         game,
         checked: Platform.environment['MCSM_ECS_CHECK'] == '1',
-      );
+      )..parts = _parts;
     }
     this.records = records ?? simStore == null;
     game.runtime.props.startTracking();
@@ -83,6 +84,11 @@ class FrameExtractor {
   void close() => simStore?.close();
 
   final GameSession game;
+
+  final _parts = PartClock();
+
+  /// True with `MCSM_EXTRACT_PARTS=1`, which times the extraction's parts.
+  bool get timesParts => _parts.on;
 
   /// The shown scene's Enlighten maps in the draw answers.
   final _enlighten = EnlightenDraws();
@@ -383,6 +389,7 @@ class FrameExtractor {
     List<(String, double)> timings = const [],
   }) {
     final rt = game.runtime;
+    final parts = _parts..start(timings);
     // Run-time entries first: the replica's slice resolves them by name.
     final all = _slice.allAgents;
     if (_entriesSent < 0) _entriesSent = _slice.manifestCount;
@@ -516,6 +523,7 @@ class FrameExtractor {
         // alloc: the frame of a game save, a few per scene
         : [..._savePreviews];
     _savePreviews.clear();
+    parts.lap('x.head');
 
     // Placement: anchors of every live agent (the first of a name), only
     // the changed ones as values.
@@ -535,6 +543,7 @@ class FrameExtractor {
       sendsPoses: records,
       onPose: records && store != null ? _onPose_ : null,
     );
+    parts.lap('x.world');
     // The records carry every pose, the ones not over a skeleton too.
     if (records) simStore?.otherPoses.clear();
     List<(int, List<String>)> skeletons = const [];
@@ -574,16 +583,19 @@ class FrameExtractor {
       skeletons = packer.takeNewSkeletons();
       packer.endFrame();
     }
+    parts.lap('x.other');
 
     // The frame store after the world's delta and before the property
     // delta. Nothing between them writes the game.
     final sim = simStore?..write();
-    return FrameSnapshot(
+    final props = rt.props.takeDelta();
+    parts.lap('x.props');
+    final snapshot = FrameSnapshot(
       time: rt.time,
       frame: game.frame,
       clock: game.clock,
       dt: dt,
-      props: rt.props.takeDelta(),
+      props: props,
       stateOrder: order,
       moved: moved,
       world: world,
@@ -616,6 +628,10 @@ class FrameExtractor {
       storeFrame: sim?.lastFrame ?? 0,
       store: sim?.takeTables(),
     );
+    parts
+      ..lap('x.rest')
+      ..stop();
+    return snapshot;
   }
 
   /// What the player draws, for the hosts it has ([req]): the cameras of

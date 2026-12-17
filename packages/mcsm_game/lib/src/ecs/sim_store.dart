@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart';
 
 import '../scenes/scenes.dart';
 import '../session/session.dart';
+import '../sim/part_clock.dart';
 import 'sim.g.dart';
 import 'store_tables.dart';
 
@@ -34,6 +35,9 @@ final class SimStore implements AnchorSink {
 
   /// Makes checked stores, whose slots that no one holds are poisoned.
   final bool checked;
+
+  /// Times the parts of [write].
+  PartClock parts = PartClock(on: false);
 
   FrameWriter? _w;
   SimTables? _t;
@@ -236,8 +240,10 @@ final class SimStore implements AnchorSink {
         _open = true;
       }
       if (w.highWater == 0) t.camera.add(w.spawn());
+      parts.lap('x.begun');
       final ok = _syncIfChanged(w, t) && _writeFrame(w, t);
       w.publish();
+      parts.lap('x.publish');
       _open = false;
       if (ok) {
         written++;
@@ -250,6 +256,7 @@ final class SimStore implements AnchorSink {
         _freshIds.clear();
         _clearNoted();
         _open = w.begin(++_frame);
+        parts.lap('x.begin');
         return;
       }
       if (attempt == 40) _noRoom();

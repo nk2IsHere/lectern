@@ -288,6 +288,7 @@ class IsolateSim implements SimClient {
     DrawRequest? lastRequest;
     final port = ReceivePort();
     reply.send(('ready', port.sendPort, host.script != null));
+    final sendClock = Stopwatch();
     await for (final msg in port) {
       final (String kind, int id, Object? arg) = msg as (String, int, Object?);
       // Work of this request that may run after its answer is sent.
@@ -386,7 +387,16 @@ class IsolateSim implements SimClient {
           default:
             throw StateError('unknown sim request $kind');
         }
-        reply.send(('reply', id, value));
+        if (kind == 'frame' && host.extractor.timesParts) {
+          // The frame message's copy, in the next frame's timings.
+          sendClock
+            ..reset()
+            ..start();
+          reply.send(('reply', id, value));
+          host.timeSection('sim.send', sendClock.elapsedMicroseconds / 1000);
+        } else {
+          reply.send(('reply', id, value));
+        }
       } catch (e, st) {
         reply.send(('error', id, '$e\n$st'));
         continue;

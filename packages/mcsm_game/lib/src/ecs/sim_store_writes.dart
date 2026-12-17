@@ -35,6 +35,7 @@ extension _Writes on SimStore {
     final full = _full;
     final every = full || _liveChanged;
     final hw = w.highWater;
+    parts.lap('x.sync');
     if (full) {
       for (var id = 1; id < hw; id++) {
         if (w.isAlive(id)) anchorMoved(id, _agentOf[id]!.localTransform);
@@ -49,6 +50,7 @@ extension _Writes on SimStore {
         if (w.isAlive(id)) anchorMoved(id, _agentOf[id]!.localTransform);
       }
     }
+    parts.lap('x.anchors');
     // Every entity's pose in a frame written whole, a new entity's and each
     // noted one's come from the world, before the worlds that hang from
     // them. A new entity's pose may have changed in an earlier frame.
@@ -69,10 +71,15 @@ extension _Writes on SimStore {
         if (!_writePose(w, t, id, world.pose(_nameOf[id]!))) return false;
       }
     }
+    parts.lap('x.poses');
     _parents(w, t, hw, every);
+    parts.lap('x.parents');
     _writeMoved(w, t, hw, full);
+    parts.lap('x.moved');
     _writeWorlds(w, t, hw, full, every);
+    parts.lap('x.worlds');
     if (!_writeLooks(w, t, hw)) return false;
+    parts.lap('x.looks');
     _writeCamera(t);
     return true;
   }
