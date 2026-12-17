@@ -35,18 +35,22 @@ It keeps a copy of the pose's floats and compares it bit for bit in each frame. 
 - **`BuildJoints`** owns the tables, the schedule and the pool. Once per bound slot it gives each changed entity
   its bind on the build isolate and runs the schedule. A table that is full is made again at twice its size, every
   entity is posed again and the pool starts again over the new tables. The pool has `MCSM_JOINT_WORKERS` worker
-  isolates over the build isolate's reader, 0 for none.
+  isolates over the build isolate's reader, 0 for none. The frame sources over one runtime, the shown scene's and each
+  UI scene's, share one bind table, kernel and joint rows.
 - **The frame source** reads the entity's runs. S2's skin table is the skin run and the places are joint indices. S1's
   rows are copied from the joint run per palette. `jointOrigin` reads the joint run's translation. An agent's pose
   version moves with its entity's `Pose` version, its bind and the store.
-- **Without a reader**, in sessions over their own runtime such as tests and tools and with `MCSM_ECS=off`, and for a
-  pose that is not over a skeleton, the frame source runs the kernel per agent on its isolate over the pose's floats.
-  It keeps the copy of the pose as before to find a change.
+- **Without a reader**, in a frame source over a runtime of its own and with `MCSM_ECS=off`, and for a pose that is not
+  over a skeleton, the frame source poses through `JointPoser` as before, lazily per joint over the world's poser.
+  The sim's view test and its Enlighten probe points are such readers. They read poses during the tick, before the
+  store holds them, and the world's other readers refill its poser with the newest pose between their reads. The
+  kernel's rows of the first read in a tick missed those refills: Fred Town's probe SH from 1614.5 s differed in its
+  fourth digit.
 
 ## What goes
 
-`JointPoser.globalInto` and its product, `JointPrefixes` and the prefixes of `localAt` and `World.jointLocal`, the
-build's use of `JointPoser`, and `_AgentSkin`'s posed table, stamps, rests and prefixes with `_skinRow`.
+The posing of the player's build isolate and of a replica through `JointPoser`: their frame source composes no joint
+in Dart. `JointPoser.globalInto`, `JointPrefixes` and `_skinRow` stay for frame sources over a runtime of their own.
 
 ## Not in this part
 
@@ -58,7 +62,7 @@ build's use of `JointPoser`, and `_AgentSkin`'s posed table, stamps, rests and p
 
 1. `JointBinds`, `JointKernel` and a data test that compares the kernel with `JointPoser` and `_skinRow` bit for bit.
 2. `JointRows`, `JointWorlds` and `BuildJoints`, with a test of the system on one isolate and on 2 workers.
-3. The frame source reads the runs. The build's posing paths go.
+3. The frame source over a replica reads the runs.
 4. Checks once at the end: plans by digest in the escape, the courtyard, the Town Fair, Beacon Town, Fred Town and Sky
    City; captures byte for byte on Vulkan, D1 included; `alloc_check`; tests, lints and `flutter analyze`. The build's
    CPU on one-plan frames in the escape, the courtyard, Beacon Town and Sky City against main on the RTX.
