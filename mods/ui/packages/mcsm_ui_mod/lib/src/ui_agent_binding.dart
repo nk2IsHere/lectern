@@ -5,6 +5,7 @@
 // resolved by the tick itself.
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 
@@ -695,8 +696,10 @@ final class UiChoreBinding {
     }
     var playing = false;
     var time = 0.0, length = 0.0;
-    // alloc: the playing chores' iterator, while a chore binding is read
-    for (final inst in s.runtime.engine.playing) {
+    // The engine keeps its playing chores in a list.
+    final list = s.runtime.engine.playing as List<ChoreInst>;
+    for (var i = 0; i < list.length; i++) {
+      final inst = list[i];
       if (!_sameName(inst.data.name, _file)) continue;
       playing = true;
       time = inst.controller.time;
