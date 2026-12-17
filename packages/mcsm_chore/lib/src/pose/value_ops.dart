@@ -28,9 +28,9 @@ const valueOpFinish = 3;
 /// 7 additive mix. The weight is also the mask weight.
 const valueOpJoint = 4;
 
-/// The merge flags: the slots of `Scene: Location Info` stay out, the key
-/// slots stay out, the Mover mixers stay out, and the child's path mixer
-/// enters the parent's absolute one.
+/// The merge flags. The slots of `Scene: Location Info`, the key slots or
+/// the Mover mixers stay out, or the child's path mixer enters the parent's
+/// absolute one.
 const mergeDropLocation = 1, mergeDropProps = 2, mergeDropMover = 4;
 const valueMergePath = 8;
 
@@ -38,14 +38,15 @@ const valueMergePath = 8;
 /// persistent entries above its own, `EngineRules.transientUnderPersistent`.
 const mergeTransientUnder = 16;
 
-/// The Mover's mixers: absolute (`absoluteNode`, clip movers), path (walk
-/// paths), relative (`relativeNode`) and transient (flag 0x100000).
+/// The Mover's mixers, absolute for `absoluteNode` and clip movers, path for
+/// walk paths, relative for `relativeNode` and transient for flag 0x100000.
 const moverAbsolute = 0, moverPath = 1, moverRelative = 2, moverTransient = 3;
 
-/// The output records of the Mover's mixers after the key slots: per
-/// absolute, relative and transient mixer a head (the mixer, the flags
-/// [outMain] and [outAdditive], the coverage) and the main and the additive
-/// value, the rotation x, y, z, w and the translation in words 1 to 7.
+/// The output records of the Mover's mixers after the key slots. Per
+/// absolute, relative and transient mixer a head holds the mixer, the flags
+/// [outMain] and [outAdditive] and the coverage. The main and the additive
+/// value follow it, the rotation x, y, z, w and the translation in words 1
+/// to 7.
 const moverRecords = 9;
 const outMain = 1, outAdditive = 2;
 

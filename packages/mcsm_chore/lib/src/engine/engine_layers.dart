@@ -37,8 +37,9 @@ class _Layer {
 
   _Parts? _own;
 
-  /// Emptied for a new frame's use as layer [j] of [ops] and layer [v] of
-  /// [vops] (the engine's pool, _layer): its maps and lists kept, cleared.
+  /// Empties the layer for a new frame's use as layer [j] of [ops] and
+  /// layer [v] of [vops] in the engine's pool. Its maps and lists keep their
+  /// storage.
   void _reuse(PoseOps? ops, int j, ValueOps? vops, int v) {
     this.ops = ops;
     joints = j;
@@ -66,7 +67,7 @@ class _Layer {
   void addHeld(Set<String> keys) => _held.add(keys);
 
   /// Adds joint value [v] to the Mover's mixer [mixer] of this layer's value
-  /// records: [moverAbsolute] for `absoluteNode` and clip movers,
+  /// records, [moverAbsolute] for `absoluteNode` and clip movers,
   /// [moverRelative] for the velocity mixer +0x78, [moverTransient] for the
   /// transient mixer +0x74 and [moverPath] for walk paths, which nest apart
   /// from the absolute mixer and join it at the agent.
@@ -175,9 +176,9 @@ class _Layer {
     );
   }
 
-  /// A texture-instance value: mixed like a property of its type, kept apart
-  /// from the property sets and from the transient split. The render
-  /// object's mixers have no transient side.
+  /// Adds texture-instance value [c], which mixes like a property of its
+  /// type, apart from the property sets and from the transient split. The
+  /// render object's mixers have no transient side.
   void texture(
     Control c,
     double t,

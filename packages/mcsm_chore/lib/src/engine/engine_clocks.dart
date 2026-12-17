@@ -75,9 +75,9 @@ extension ChoreEngineClocks on ChoreEngine {
 
   /// Sets the bindings of [inst] from its controller's time and those of
   /// its nested chores from their bindings' times, as `ChoreInst.update`
-  /// does: a bound binding's clock with the clock step's kernel, an unbound
-  /// one by `ResourceBinding.update`. The poses pass sets a look-at's axis
-  /// chores so once the solve has set their time.
+  /// does. A bound binding's clock takes the clock step's kernel and an
+  /// unbound one `ResourceBinding.update`. The poses pass sets a look-at's
+  /// axis chores so once the solve has set their time.
   void _stepRows(ChoreInst inst) {
     final t = inst.controller.time;
     final agents = inst.agents;

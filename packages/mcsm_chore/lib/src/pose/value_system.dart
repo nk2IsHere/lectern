@@ -126,9 +126,9 @@ final class ValueMixSystem extends ChunkSystem {
   }
 
   /// Adds the parts of each Mover mixer of [child] to [parent] as a nested
-  /// mixer's output enters its parent's: the main at its coverage and the
-  /// additive part at weight 1, both at [priority], masking by [additiveMix]
-  /// times the part's own. With [valueMergePath] the path mixer enters the
+  /// mixer's output enters its parent's. The main enters at its coverage and
+  /// the additive part at weight 1, both at [priority], masking by
+  /// [additiveMix] times the part's own. With [valueMergePath] the path mixer enters the
   /// absolute one.
   void _mergeMovers(
     int parent,

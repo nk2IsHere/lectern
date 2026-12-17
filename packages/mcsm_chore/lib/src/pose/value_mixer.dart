@@ -7,12 +7,12 @@ import 'value_ops.dart';
 /// One isolate's scratch for the value mix of one agent at a time. A cell is
 /// the mixer of one key slot in one layer. The cells of a layer keep their
 /// first write's order and the entries of a cell their order of addition.
-/// Each cell mixes as the chore engine's mixers do for its kind: `FloatOps`
+/// Each cell mixes as the chore engine's mixers do for its kind, `FloatOps`
 /// for floats and per channel for vectors, the String and Handle mixers for
 /// stepped values and the Location Info mixer.
 final class ValueMixer {
-  // The entries: up to four channels or an object's index, and the fields of
-  // a mixer entry.
+  // The entries, each with up to four channels or an object's index and the
+  // fields of a mixer entry.
   var _ev = Float64List(4 * 64);
   var _en = Int32List(64), _eref = Int32List(64), _epri = Int32List(64);
   var _ew = Float64List(64), _eam = Float64List(64), _emw = Float64List(64);
@@ -486,8 +486,8 @@ final class ValueMixer {
     _shownRef = Int32List(n)..setAll(0, _shownRef);
   }
 
-  /// The String and Handle mixers: per priority group the last kept entry
-  /// at the group's largest weight. A group above 0.99999 stops the walk.
+  /// The String and Handle mixers. Per priority group the last kept entry
+  /// counts at the group's largest weight. A group above 0.99999 stops the walk.
   /// The pick is the highest group whose weight is at least half the
   /// largest, else the lowest group walked. With [top] the highest group
   /// wins at any weight.
@@ -549,8 +549,8 @@ final class ValueMixer {
     _rAm = 1;
   }
 
-  /// The Location Info mixer: the live entries grouped by priority from the
-  /// lowest up. A group's value is its last entry's at the group's largest
+  /// The Location Info mixer. It groups the live entries by priority from
+  /// the lowest up. A group's value is its last entry's at the group's largest
   /// weight. Its masks end the walk once a full group leaves under 1e-5 of
   /// the additive. The result is the last full group walked, else the last
   /// group walked.

@@ -1,12 +1,12 @@
 // The voice and sound resources from their clocks against a walk over the
-// playing chores: the same bindings in the same order.
+// playing chores, which give the same bindings in the same order.
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/engine_fixture.dart';
 
-/// The walk of the engine's events and the audio bridge: by root, agent and
+/// The walk of the engine's events and the audio bridge, by root, agent and
 /// resource, each nested chore's resources first once its own resource is
 /// updated.
 List<ResourceBinding> _walk(ChoreEngine e) {

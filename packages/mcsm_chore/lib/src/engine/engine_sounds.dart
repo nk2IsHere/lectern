@@ -5,8 +5,9 @@ part of 'engine.dart';
 extension ChoreEngineSounds on ChoreEngine {
   /// The bindings of the voice, sound and snapshot resources of the playing
   /// chores whose clocks are bound and updated, in the order of a walk over
-  /// the playing chores: by root in play order, then by agent and resource,
-  /// each nested chore's resources before the resource that holds it. A
+  /// the playing chores. The walk goes by root in play order, then by agent
+  /// and resource, each nested chore's resources before the resource that
+  /// holds it. A
   /// nested chore's resources count once its own resource is updated. The
   /// list is kept until the next call.
   List<ResourceBinding> soundBindings() {

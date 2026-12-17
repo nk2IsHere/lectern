@@ -71,9 +71,9 @@ components:
     t: f64
     run: u32
   # A clock of a voice, sound or snapshot resource and its place in the
-  # walk over the playing chores: by root in play order, then by agent and
-  # resource, each nested chore's resources before the resource that holds
-  # it.
+  # walk over the playing chores. The walk goes by root in play order, then
+  # by agent and resource, each nested chore's resources before the resource
+  # that holds it.
   SoundClock:
     order: f64
   # The run and the depth of the bindings that the clock step runs.

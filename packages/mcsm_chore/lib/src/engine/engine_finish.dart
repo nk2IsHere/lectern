@@ -406,8 +406,8 @@ bool _sameRotationAt(List<double> l, Float64List d, int at) =>
 
 bool _sameBits(double a, double b) => a == b && a.isNegative == b.isNegative;
 
-/// The joint value of an output record of the value mix at [at] in [own]
-/// (made the first time): a kept state's own copy.
+/// The joint value of an output record of the value mix at [at] in [own],
+/// a kept state's own copy, which the first call makes.
 JointValue _intoAt(JointValue? own, Float64List d, int at) {
   final o = own ?? JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
   o.rotation.setValues(d[at + 1], d[at + 2], d[at + 3], d[at + 4]);

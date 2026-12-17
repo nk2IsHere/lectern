@@ -16,10 +16,10 @@ extension _ChoreEvents on ChoreEngine {
   void _emitEvents() {
     final seen = _seen..clear();
     // The playing chores' voice and sound resources in the walk's order,
-    // from their clocks: a nested chore is watched once its resource in the
-    // parent has been updated (the bridge's rule; see
+    // from their clocks. A nested chore is watched once its resource in the
+    // parent has been updated, the bridge's rule of
     // formats/telltale/sound-runtime.md, "When a chore's sounds first
-    // start").
+    // start".
     final bs = soundBindings();
     for (var i = 0; i < bs.length; i++) {
       final b = bs[i];

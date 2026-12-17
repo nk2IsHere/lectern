@@ -901,6 +901,7 @@ final class _PoseMemory {
 /// [ClockStep]. [context] holds the asset tables' descriptors and the
 /// target's addresses.
 /// The systems of a pool over [store]: [PoseMix], the even and odd
+/// The systems of a pool over [store], [PoseMix], the even and odd
 /// [ClockStep] and [ValueMixSystem]. [context] holds the asset tables'
 /// descriptors.
 List<ChunkSystem> poseSystems(FrameStore store, Object? context) {

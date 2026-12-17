@@ -41,8 +41,8 @@ extension _BridgeChores on AudioBridge {
     }
 
     // The playing chores' resources in the walk's order, from their clocks.
-    // The same rules hold there: a nested chore's resources once its own
-    // resource is updated, and each resource once it is updated itself.
+    // The same rules hold there. A nested chore's resources count once its
+    // own resource is updated, and each resource once it is updated itself.
     final bs = rt.engine.soundBindings();
     for (var i = 0; i < bs.length; i++) {
       final b = bs[i];

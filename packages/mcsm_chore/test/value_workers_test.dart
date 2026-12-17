@@ -1,5 +1,5 @@
 // The value mix on worker isolates against the same system on the engine's
-// isolate alone: every agent's property values, frame after frame.
+// isolate alone, every agent's property values frame after frame.
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
@@ -64,7 +64,8 @@ void main() {
     for (final e in pooled) {
       e.poses
         ..parallelValues = 0
-        // The clocks on one isolate: the pooled runs are the value mix.
+        // The clocks on one isolate, which leaves the value mix's runs on
+        // the pool.
         ..parallelClocks = 1 << 30;
     }
     for (final e in [serial, ...pooled]) {

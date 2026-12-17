@@ -2,8 +2,8 @@
 // store, mixed by its value system.
 part of 'engine.dart';
 
-/// The key slots of every engine: a property's crc, its transient form
-/// (flag 0x100000) or a texture value's kind and crc.
+/// The key slots of every engine. A slot is a property's crc, its transient
+/// form with flag 0x100000 or a texture value's kind and crc.
 final _mixSlots = <String, int>{};
 
 /// Per slot the crc of its property or texture value, its use and a texture
@@ -79,8 +79,8 @@ extension ChoreEngineValues on ChoreEngine {
     return o;
   }
 
-  /// The first row of [c]'s curves in the pose store's curves table: its
-  /// float curve or its channels' curves, which are consecutive.
+  /// The first row of [c]'s curves in the pose store's curves table, its
+  /// float curve's or its channels' curves', which are consecutive.
   int _curveRowOf(Control c) {
     final a = poses.assets;
     if (identical(c.curveOwner, a)) return c.curveRow;
@@ -141,8 +141,8 @@ extension ChoreEngineValues on ChoreEngine {
   }
 
   /// Fills the maps of [target], the state of [slot]'s agent, from the
-  /// outputs of its value mix: the persistent values into [_readProps], the
-  /// transient ones into [_readTransient] and the texture values into
+  /// outputs of its value mix. The persistent values go into [_readProps],
+  /// the transient ones into [_readTransient] and the texture values into
   /// [textureValues]. Each map is taken when it gets its first value, and is
   /// null without one.
   void _readValues(_AgentSlot slot, AgentState target) {
