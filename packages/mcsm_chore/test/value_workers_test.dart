@@ -1,6 +1,5 @@
 // The value mix on worker isolates against the same system on the engine's
 // isolate alone: every agent's property values, frame after frame.
-import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
