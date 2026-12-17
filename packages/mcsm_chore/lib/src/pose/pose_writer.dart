@@ -44,6 +44,33 @@ final class PoseOps {
   /// look-at, a `SkeletonPoseValue`, a clip layer or a blend graph.
   bool dynamic = false;
 
+  /// With the routing check, the records that the frame would have kept,
+  /// which its walk's records must equal, and their count. -1 for none.
+  Float64List? checkOps;
+  int checkCount = -1;
+
+  /// Copies the records that [keep] would keep into [checkOps].
+  // alloc-cold: the routing check
+  void holdForCheck() {
+    final n = routedCount * opWords;
+    final c = checkOps;
+    checkOps = c != null && c.length >= n ? c : Float64List(n);
+    checkOps!.setRange(0, n, ops);
+    checkCount = routedCount;
+  }
+
+  /// Whether the records before the finish equal those of [holdForCheck].
+  // alloc-cold: the routing check
+  bool matchesCheck() {
+    final c = checkOps!;
+    if (checkCount != count) return false;
+    for (var i = 0; i < count * opWords; i++) {
+      final a = c[i], b = ops[i];
+      if (a != b && !(a.isNaN && b.isNaN)) return false;
+    }
+    return true;
+  }
+
   /// The count of the records, values, layers and hints before the frame's
   /// first finish, the agent's layer and the frame that they were noted in.
   int routedCount = 0, routedValues = 0, routedLayers = 0, routedHints = 0;

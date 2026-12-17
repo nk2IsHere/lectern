@@ -91,13 +91,29 @@ extension ChoreEngineRouting on ChoreEngine {
     p.place(c.entity);
     final o = p.opsPeek(c.entity.id);
     if (o.frame != p.frame) {
-      if (o.routed >= 0 && o.routed == _route.version) {
+      if (o.routed >= 0 && o.routed == _route.version && !routeCheck) {
         o.keep(p.frame);
       } else {
+        if (routeCheck && o.routed >= 0 && o.routed == _route.version) {
+          o.holdForCheck();
+        }
         o.reset(p.frame);
       }
     }
     return o;
+  }
+
+  /// With [routeCheck], compares the records that [o]'s walk wrote in this
+  /// frame with those that it would have kept and counts a difference in
+  /// [routeMismatches], naming the first in [firstRouteMismatch].
+  void _checkRouted(PoseOps o, String agent) {
+    if (o.checkCount < 0) return;
+    if (!o.matchesCheck()) {
+      routeMismatches++;
+      // alloc: the routing check's first difference
+      firstRouteMismatch ??= '$agent at pose frame ${o.frame}';
+    }
+    o.checkCount = -1;
   }
 
   /// Whether [o], the records of an agent, are this frame's kept ones.

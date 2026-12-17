@@ -519,6 +519,14 @@ class ChoreEngine {
   /// The poses pass's routing state.
   final _route = _PoseRouting();
 
+  /// Walks every agent in each poses pass and compares the records that the
+  /// walk writes with those that the routing would have kept. The
+  /// differences are counted in [routeMismatches], the first named in
+  /// [firstRouteMismatch].
+  bool routeCheck = false;
+  int routeMismatches = 0;
+  String? firstRouteMismatch;
+
   /// The binding of each clock entity of the pose store, by its id, and the
   /// walk order that the next sound clock gets.
   final _bindingOf = <ResourceBinding?>[];

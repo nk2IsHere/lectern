@@ -189,6 +189,10 @@ Future<void> main(List<String> args) async {
       ? ValueSweep()
       : null;
   g.runtime.engine.poses.valueSweep = sweep;
+  // `MCSM_ROUTE_CHECK=1`: the poses pass walks every agent in each frame and
+  // compares its records with those that the routing would have kept.
+  final routeCheck = Platform.environment['MCSM_ROUTE_CHECK'] == '1';
+  g.runtime.engine.routeCheck = routeCheck;
   // --snapshot=<file>: the replay starts from that snapshot of the route
   // (its fingerprint from there is the straight replay's from that frame on).
   final snap = switch (_opt(args, 'snapshot')) {
@@ -456,6 +460,13 @@ Future<void> main(List<String> args) async {
   await extHash?.close();
   if (_traceLook) _lookSummary();
   sweep?.summary().forEach(stdout.writeln);
+  if (routeCheck) {
+    final e = g.runtime.engine;
+    stdout.writeln(
+      'route check: ${e.routeMismatches} differences'
+      '${e.firstRouteMismatch == null ? '' : ', the first ${e.firstRouteMismatch}'}',
+    );
+  }
   if (_traceProps != null) _propSummary();
   stdout.writeln(
     '== route $routePath'

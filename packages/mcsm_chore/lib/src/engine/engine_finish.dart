@@ -137,7 +137,10 @@ extension ChoreEngineFinish on ChoreEngine {
       current.bindSlots(store, sk);
       final ops = store.opsOf(current.entity.id);
       final joints = parts == null || parts.joints < 0 ? -1 : parts.joints;
-      if (layer != null || kept) ops.noteRouted(_route.version, joints);
+      if (layer != null || kept) {
+        if (routeCheck && layer != null) _checkRouted(ops, agent);
+        ops.noteRouted(_route.version, joints);
+      }
       final meshJoints = _slotMeshJoints(slot, sk);
       final lastP = current.lastPosed, lastA = current.lastAbsolute;
       final rp = current.posedRange, ra = current.absoluteRange;
