@@ -187,7 +187,11 @@ final class UiAgentReader {
       _shown = drawn ? 1 : 0;
       m.set(screen, item, 'shown', drawn);
     }
-    if (!drawn) return;
+    if (!drawn) {
+      _held = false;
+      return;
+    }
+    if (_unchanged(s, a)) return;
     for (var c = 1; c <= placeComponents; c++) {
       _num(m, screen, item, _Key.values[c - 1], agentPlace(s, a, c, joint));
     }
@@ -309,6 +313,63 @@ final class UiAgentReader {
       _num(m, screen, item, _Key.bgExY, _number(props.get(_extrudeY)?.value));
     }
     _num(m, screen, item, _Key.bg, colour);
+  }
+
+  /// The inputs of the last full read that [_unchanged] compares. They
+  /// are, in order, the versions of the agent's and its camera's
+  /// properties, the agent's and the camera's places in the world of 7
+  /// numbers each, the render width and height, the scene's priority, the
+  /// rollover, the texture overrides' version and 1 for a camera.
+  // alloc: an agent's kept inputs, made when it is first read
+  final _inputs = Float64List(_inputCount);
+  GameAgent? _inputCamera;
+  TextureOverrides? _inputOverrides;
+
+  /// True while [_inputs] hold the inputs of the last read, which drew.
+  bool _held = false;
+
+  static const _inputCount = 22;
+  static final _now = Float64List(_inputCount);
+
+  /// Returns true when none of the inputs in [_inputs] and not the text
+  /// changed since the last full read. Every value that [read] writes
+  /// comes from them, and that read would write nothing. Keeps the inputs
+  /// of a read that goes on. A skinned joint's pose and a subtitle's
+  /// progress change without a version, and their agents read in full
+  /// each frame.
+  bool _unchanged(GameSession s, GameAgent a) {
+    if (joint.isNotEmpty || a.textLine != null) return false;
+    final cam = peekCamera(a.scene);
+    final o = s.textureOverridesOf(a);
+    final now = _now;
+    now
+      ..[0] = s.propsOf(a).deepVersion.toDouble()
+      ..[1] = cam == null ? -1 : s.propsOf(cam).deepVersion.toDouble()
+      ..[16] = s.display.renderWidth.toDouble()
+      ..[17] = s.display.renderHeight.toDouble()
+      ..[18] = a.scene.renderPriority.toDouble()
+      ..[19] = identical(a, s.controls.rollover) ? 1 : 0
+      ..[20] = o == null ? -1 : o.version.toDouble()
+      ..[21] = cam != null && cam.isCamera ? 1 : 0;
+    a.worldInto(now, 2);
+    if (cam != null) {
+      cam.worldInto(now, 9);
+    } else {
+      now.fillRange(9, 16, 0);
+    }
+    final kept = _inputs;
+    var same =
+        _held && identical(cam, _inputCamera) && identical(o, _inputOverrides);
+    for (var i = 0; same && i < _inputCount; i++) {
+      same = now[i] == kept[i];
+    }
+    if (same && _lastFont != null) same = s.textOf(a) == _rawText;
+    if (same) return true;
+    kept.setAll(0, now);
+    _inputCamera = cam;
+    _inputOverrides = o;
+    _held = true;
+    return false;
   }
 
   /// Writes the texture each texture instance of the agent's meshes draws
