@@ -92,10 +92,10 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
   int? _version;
   Object? _set;
 
-  /// The agent whose pose skins this one and its skeleton, which
-  /// [_bones] and [_joints] were made for.
+  /// The agent whose pose skins this one and its skeleton, which [_bones]
+  /// was made for.
   String? _posed, _skeleton;
-  Float32List? Function(List<String> palette)? _bones, _joints;
+  Float32List? Function(List<String> palette)? _bones;
   String? _text;
   double? _textLine;
   TextureSwaps? Function(String name)? _texturesOf;
@@ -120,7 +120,8 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
   @override
   Float32List? Function(List<String> palette)? get bones => _bones;
   @override
-  Float32List? Function(List<String> palette)? get joints => _joints;
+  JointTable? get jointTable =>
+      _bones == null ? null : _source._skinOf(_posed!);
   @override
   String? get text => _text;
   @override
@@ -313,7 +314,7 @@ final class _LiveAgent extends SceneAgent implements SkinTable {
     visible: _visible,
     meshes: _meshes,
     bones: _bones,
-    joints: _joints,
+    jointsOf: _bones == null ? null : _posed,
     text: _text,
     textLine: _textLine,
     keysVersion: _version,
@@ -336,7 +337,7 @@ class _PlacedLater extends SceneAgent {
     super.visible,
     super.meshes,
     super.bones,
-    super.joints,
+    this.jointsOf,
     super.text,
     super.textLine,
     super.keysVersion,
@@ -346,6 +347,15 @@ class _PlacedLater extends SceneAgent {
   }) : _texturesOf = texturesOf,
        super(position: const [], rotation: const [], world: _noWorld);
   final RuntimeFrameSource _source;
+
+  /// The agent whose pose skins this one, null without a skeleton.
+  final String? jointsOf;
+
+  @override
+  JointTable? get jointTable {
+    final posed = jointsOf;
+    return posed == null ? null : _source._skinOf(posed);
+  }
 
   /// The agent's texture swaps, asked for when a draw first reads them:
   /// most agents of a frame draw nothing, and the lookup is by name.

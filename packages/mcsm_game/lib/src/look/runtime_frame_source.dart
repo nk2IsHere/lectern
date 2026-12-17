@@ -778,12 +778,10 @@ class RuntimeFrameSource
   static KeyValue _keysOf(PropertyView view) =>
       (k) => view[k];
 
-  /// [posed]'s skinning rows and posed joints as an agent gives them (made
-  /// apart, as [_keysOf]).
+  /// [posed]'s skinning rows as an agent gives them (made apart, as
+  /// [_keysOf]).
   Float32List? Function(List<String>) _bonesOf(String posed, String sk) =>
       (palette) => _skin(posed, sk, palette);
-  Float32List? Function(List<String>) _jointsOf(String posed) =>
-      (palette) => _joints(posed, palette);
 
   static bool _sameStems(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
@@ -886,8 +884,7 @@ class RuntimeFrameSource
       l
         .._posed = posed
         .._skeleton = skeleton
-        .._bones = skeleton == null ? null : _bonesOf(posed, skeleton)
-        .._joints = skeleton == null ? null : _jointsOf(posed);
+        .._bones = skeleton == null ? null : _bonesOf(posed, skeleton);
     }
     final text = l._isText ??= _isText(a, view.set);
     l
@@ -970,6 +967,6 @@ class RuntimeFrameSource
   /// The binds and the joint rows of the frame sources over [runtime].
   late final _jointState = _SharedJoints.of(runtime);
 
-  /// The scratch rows and the palette lists of [_skin] and [_joints].
+  /// The scratch rows and the palette lists of [_skin] and [_poseJoints].
   final _rows = _RowTables();
 }

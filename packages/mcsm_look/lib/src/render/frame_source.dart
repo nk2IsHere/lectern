@@ -5,12 +5,6 @@ import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 
 import 'constant_block.dart';
 
-/// The fill of a rows list that [SceneAgent.bones] or [SceneAgent.joints]
-/// gave, when its source counts them: a number that the source sets each
-/// time it writes the list, unique over all lists. Two equal fills are the
-/// same rows.
-final rowsFill = Expando<int>('rows fill');
-
 /// One agent of the frame's scenes as S2's renderer reads it: its keys
 /// (render, material, light and post properties), world transform,
 /// visibility and the meshes it draws.
@@ -24,7 +18,6 @@ class SceneAgent {
     this.visible = true,
     this.meshes = const [],
     this.bones,
-    this.joints,
     this.text,
     this.textLine,
     this.keysVersion,
@@ -71,12 +64,6 @@ class SceneAgent {
   /// rows have changed twice: a reader that keeps them copies them.
   final Float32List? Function(List<String> palette)? bones;
 
-  /// The posed joints of [palette] in the agent's root space, as [bones]
-  /// gives them but without the rest pose's inverse (three rows of each 3 ×
-  /// 4): for meshes that carry their own inverse bind matrices (S1's rigs);
-  /// null for an agent without a skeleton.
-  final Float32List? Function(List<String> palette)? joints;
-
   /// A Text2 agent's string as the game resolved it this frame (its dialog
   /// text or `Text String`); null for an agent without text.
   final String? text;
@@ -104,13 +91,18 @@ class SceneAgent {
   /// source cannot know.
   int get placeVersion => -1;
 
-  /// A number that changes whenever the rows that [bones] and [joints] give
-  /// may change, or −1 when the source cannot know.
+  /// A number that changes whenever the rows that [bones] gives and the
+  /// joints of [jointTable] may change, or −1 when the source cannot know.
   int get poseVersion => -1;
 
   /// The rows of [bones] in place in the agent's table by joint, or null
   /// when the source keeps no such table.
   SkinTable? get skinTable => null;
+
+  /// The posed joints of the agent's skeleton in its root space, without
+  /// the rest pose's inverse, for meshes that carry their own inverse bind
+  /// matrices (S1's rigs); null for an agent without a skeleton.
+  JointTable? get jointTable => null;
 
   /// The walk of [FrameSource.agents] that last made this agent's values,
   /// for a source that is a [ChangedAgents], else −1.
@@ -141,6 +133,26 @@ abstract interface class SkinTable {
   /// The rows by place, three rows of four floats a joint, as
   /// [posePalette] last made them. The table is refilled at the next pose.
   Float32List get rows;
+}
+
+/// The posed joints of an agent's skeleton in its root space, 16 floats a
+/// joint in Matrix4's order, as the build's joint rows hold them. Readers
+/// compute from them in place.
+abstract interface class JointTable {
+  /// Poses [palette]'s joints now. Returns each joint's index in [joints]
+  /// from [jointsAt], −1 for a joint that the skeleton lacks, or null for an
+  /// agent without a pose, whose joints are the identity.
+  Int32List? poseJoints(List<String> palette);
+
+  /// The joints as [poseJoints] last posed them. The table is refilled at
+  /// the next pose.
+  Float32List get joints;
+
+  /// The first float of the agent's joint 0 in [joints].
+  int get jointsAt;
+
+  /// A number that changes whenever the joints may change.
+  int get jointsVersion;
 }
 
 /// One agent's texture instances as the game left them: the texture each

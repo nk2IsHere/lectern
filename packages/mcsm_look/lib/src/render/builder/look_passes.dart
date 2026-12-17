@@ -50,6 +50,7 @@ import 'agent_reads.dart';
 import 'effect_programs.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
+import 'joint_info_math.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
 import 'role_pool.dart';
@@ -844,13 +845,18 @@ class LookPasses extends PassSet {
     final w = _lightEnvWorld
       ..storage.setAll(0, a.world)
       ..scaleByVector3(scale);
-    final rows = a.joints?.call(
+    final t = a.jointTable;
+    final idx = t?.poseJoints(
       // alloc: once per LightEnv node
       _nodePalettes[look.lightEnvNode] ??= [look.lightEnvNode],
     );
-    final j = rows == null || rows.length < 12
+    // An agent without a skeleton, without a pose or without the joint
+    // takes the root: the identity's origin.
+    final i = idx == null || idx.isEmpty ? -1 : idx[0];
+    final e = t?.joints, at = i < 0 ? 0 : t!.jointsAt + i * 16;
+    final j = i < 0
         ? (_lightEnvJoint..setZero())
-        : (_lightEnvJoint..setValues(rows[3], rows[7], rows[11]));
+        : (_lightEnvJoint..setValues(e![at + 12], e[at + 13], e[at + 14]));
     return w.transformed3(j, _lightEnvAt);
   }
 

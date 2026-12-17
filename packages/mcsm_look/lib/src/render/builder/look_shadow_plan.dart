@@ -778,10 +778,11 @@ final class _CasterSkin {
   final List<PaletteSphere> entries;
   late final List<Matrix4?> entrySkins;
 
-  /// The box of the posed rows of [rowsFill] ([rowsFill] of the frame
-  /// source), with [skins] as they made it. It is [corners] or null.
+  /// The box of the joints of [table] at [tableAt] in their version
+  /// [tableVersion], with [skins] as they made it. It is [corners] or null.
   (Vector3, Vector3)? box;
-  int? rowsFill;
+  Float32List? table;
+  int tableAt = 0, tableVersion = -1;
   final mn = Vector3.zero(), mx = Vector3.zero();
   late final corners = (mn, mx);
 }
@@ -868,7 +869,7 @@ Matrix4 _scaledWorld(SceneAgent a, Vector3 scale) => _casterWorld
 /// [a]'s posed box in its root space: every bone-palette sphere with
 /// vertices through its bone's skinning (posed root-space joint × inverse
 /// bind), hidden meshes included; null when no sphere resolves. Kept while
-/// the frame source's joint rows have the same fill.
+/// the agent's joint table holds the same joints.
 (Vector3, Vector3)? _posedBox(
   SceneAgent a,
   List<MeshBounds> meshes,
@@ -876,27 +877,46 @@ Matrix4 _scaledWorld(SceneAgent a, Vector3 scale) => _casterWorld
 ) {
   final c = _casterSkinFor(a.name, meshes, binds);
   final bones = c.bones;
-  final posed = bones.isEmpty ? null : a.joints?.call(c.palette);
-  if (posed == null) return null;
-  final fill = rowsFill[posed];
-  if (fill != null && fill == c.rowsFill) return c.box;
+  final t = bones.isEmpty ? null : a.jointTable;
+  if (t == null) return null;
+  final idx = t.poseJoints(c.palette);
+  // Without a pose every joint is the identity.
+  final table = idx == null ? null : t.joints;
+  final at = idx == null ? 0 : t.jointsAt;
+  final version = idx == null ? -1 : t.jointsVersion;
+  if (c.tableVersion >= 0 &&
+      identical(table, c.table) &&
+      at == c.tableAt &&
+      version == c.tableVersion) {
+    return c.box;
+  }
   final skins = c.skins, bindOf = c.bindOf;
   for (var k = 0; k < bones.length; k++) {
-    // The posed rows over the identity's last row (setEntry's places),
-    // then p * bind, as Matrix4's `*` multiplies a copy of p.
-    final m = skins[k], e = m.storage, o = k * 12;
-    for (var r = 0; r < 3; r++) {
+    // The posed joint's first three rows over the identity's last row
+    // (setEntry's places), then p * bind, as Matrix4's `*` multiplies a
+    // copy of p.
+    final m = skins[k], e = m.storage;
+    final i = idx == null ? -1 : idx[k];
+    if (i < 0) {
+      m.setIdentity();
+    } else {
+      final o = at + i * 16;
       for (var col = 0; col < 4; col++) {
-        e[col * 4 + r] = posed[o + r * 4 + col];
+        for (var r = 0; r < 3; r++) {
+          e[col * 4 + r] = table![o + col * 4 + r];
+        }
       }
+      e[3] = 0;
+      e[7] = 0;
+      e[11] = 0;
+      e[15] = 1;
     }
-    e[3] = 0;
-    e[7] = 0;
-    e[11] = 0;
-    e[15] = 1;
     m.multiply(bindOf[k]);
   }
-  c.rowsFill = fill;
+  c
+    ..table = table
+    ..tableAt = at
+    ..tableVersion = version;
   return c.box = paletteBoxInto(c.entries, c.entrySkins, c.mn, c.mx)
       ? c.corners
       : null;
