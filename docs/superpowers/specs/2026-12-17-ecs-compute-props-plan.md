@@ -546,3 +546,53 @@ with warnings for the generated asset folders that such a tree lacks.
 - The player's sim tests. The container lacked the engine for the player's shader hook.
 - Captures on Vulkan against main's, D1's included.
 - Fred Town's window snapshot for 4c5de9c1d and its `alloc_check`.
+
+### Step 2c: the sets as entities
+
+The branch `fix-props2b` has step 2c in d0ed697eb, on 2b's results commit ebce7cf06.
+
+Each set is an entity of the property store's own store from its making on, not from its first key. `Props` holds the
+flags, the write target's entity + 1, the version and the memo of the deep version: its value, the clock it was made
+at and whether it holds. The versions are f64 fields, exact to 2^53. `PropParents` holds the parents in order as
+entities. `PropFound` holds the answers of the parents for keys that the set lacks: the key's crc64, the entity + 1 of
+the set that holds it (0 for none, −1 for a forgotten answer) and an open-addressing hash over them
+(`props/prop_set_found.dart`). The answers hold while the store's structure clock and its count of snapshot reads are
+the ones in the set's row, and a write or removal of a key forgets that key's answer in the set and in every set that
+inherits it, as `_InheritedKeys` did. Its file goes. The answers' values are a Dart table beside the found pool, as the
+records' values are beside the records.
+
+The set keeps `parents` and its write target as Dart objects as well. They keep the parents and the target alive
+while the set lives, as before, and the sim walks them. The flags, the version and the deep memo have no field on the
+set any more. A set's records still come at its first key. The store is made again with every component when a pool
+or the entities outgrow it. The snapshot's bytes do not change: the set writes the same values from its row. The
+snapshot differ compares the row's flags and versions through a view (`PropSetSnap.rowState`).
+
+#### Checks
+
+The owner's queue runs the checks. Before the owner's stop of all runs, mcsm_runtime's tests passed on the Mac (the
+whole suite before the new test, `property_store_test` with it). The new test makes the store again with 300 children
+that hold answers and checks their parents, answers, write targets, flags, versions and deep versions, and that a
+write in the parent reaches every child's answer. After the stop only `dart analyze` ran: mcsm_runtime, mcsm_game and
+mcsm_look have no error or warning. The lints `alloc` and `code_shape` pass on the Mac.
+
+#### Not checked in step 2c
+
+- Every check of the queue: fingerprints, digests, `snap_check` with the bytes compared with 2b's, the mirror and the
+  suites.
+- Timing. An inherited read now reads the answers' two stamps from the set's row and the answer's owner, where
+  `_InheritedKeys` read Dart fields.
+- The release of a set's entity by the finalizer, which now runs for every set.
+
+#### Steps 3 and 4
+
+Not started. The build and the UI read the sim's sets in place only when the property store's own store is published
+to their isolates. These parts are not built yet:
+
+- The store's frames and slots. The store now stays in its first frame. Its in-place writes of the words, the parents,
+  the answers' owners and their hash do not stamp their pages. A published store needs both, and a reader on another
+  isolate attaches by a descriptor that the frame message carries.
+- The making again of the store, which a reader must follow to the new store.
+- The values of the object form, which only the sim's Dart table holds now. A reader needs them as bytes in a pool
+  (`PropBytes`) or as a typed form.
+- The reader (`PropRows`): a set by entity, its own index, its parents depth first with visited sets marked by an
+  epoch, and typed reads.
