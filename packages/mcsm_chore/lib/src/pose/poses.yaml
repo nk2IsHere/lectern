@@ -25,10 +25,27 @@ components:
   # The key search hints of the sampled tracks.
   PoseHints:
     hints: pool i32
-  # The run of the schedule that runs now.
+  # The place of the agent's pose in the pose pool of the store that the
+  # mix also writes it into. At is its first float or -1 for none. Slots
+  # and skeleton give the name slots and the skeleton row that the place
+  # has room for. Wrote and range are that store's frame and the pose
+  # range of the last write. Moved is the frame of the last write that
+  # changed a bit.
+  PoseOut:
+    at: i32
+    slots: u32
+    skeleton: i32
+    wrote: u32
+    range: u8
+    moved: u32
+  # The run of the schedule that runs now. OutSlot is the slot of the
+  # store that the mix also writes the poses into or -1 for none. OutFrame
+  # is that slot's frame.
   PoseRun:
     single: true
     run: u32
+    outSlot: i32
+    outFrame: u32
   # A resource binding's controller, which its chore's time drives through
   # the resource's curves. The chore is the entity that holds the chore's
   # time. The flags are 1 for looping and 2 for updated. The curves are rows

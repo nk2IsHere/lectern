@@ -11,6 +11,7 @@ import 'clock_system.dart';
 import 'pose_assets.dart';
 import 'pose_ops.dart';
 import 'pose_system.dart';
+import 'pose_target.dart';
 import 'pose_view.dart';
 import 'pose_writer.dart';
 import 'poses.g.dart';
@@ -41,6 +42,13 @@ final class ChorePoses {
     _serial = Schedule(_w, [_local]);
     _clocks();
   }
+
+  /// The store that the mix also writes the placed poses into, null for
+  /// none, its views on this isolate and the count of its changes.
+  PoseTarget? get target => _target;
+  PoseTarget? _target;
+  PoseTargetViews? _targetViews;
+  int _targetGen = 0;
 
   final PoseAssets assets;
   late PoseAssetViews _views;
@@ -82,6 +90,7 @@ final class ChorePoses {
   static final _finalizer = Finalizer<_PoseMemory>((m) => m.free());
 
   int _frame = 0, _runs = 0, _clockRuns = 0;
+  bool _closed = false;
 
   /// Runs so far, on the workers and on this isolate.
   int pooledRuns = 0, serialRuns = 0;
@@ -224,6 +233,9 @@ final class ChorePoses {
     t.poseAbsolute.add(id);
     t.poseWorld.add(id);
     t.poseHints.add(id);
+    t.poseOut
+      ..add(id)
+      ..setAt(id, -1);
     while (_ops.length <= id) {
       // alloc: a higher entity than any before
       _ops.add(null);
@@ -234,6 +246,63 @@ final class ChorePoses {
   void despawn(int id) {
     _w.despawn(id);
     _ops[id]?.reset(-1);
+  }
+
+  /// Sets the store that the mix also writes the placed poses into, null
+  /// for none. Every place is dropped. The pool starts again over the new
+  /// target and the runs mix on this isolate until it is ready.
+  // alloc-cold: a target's store made or ended
+  void setTarget(PoseTarget? target) {
+    if (_closed) return;
+    _target = target;
+    _targetGen++;
+    _targetViews = PoseTargetViews.attach(PoseTargetViews.describe(target));
+    _local.target = _targetViews;
+    final o = tables.poseOut;
+    for (var id = 0; id < _w.highWater; id++) {
+      if (_w.isAlive(id) && o.has(id)) o.setAt(id, -1);
+    }
+    if (workers > 0) unawaited(_restart());
+  }
+
+  /// Gives the pose of [id] a place in the target's pool from float [at],
+  /// with room for [slots] name slots of the skeleton row [skeleton]. -1
+  /// drops the place.
+  void placeOut(int id, int at, int slots, int skeleton) {
+    final o = tables.poseOut;
+    if (!o.has(id)) return;
+    o
+      ..setAt(id, at)
+      ..setSlots(id, slots)
+      ..setSkeleton(id, skeleton);
+  }
+
+  /// True when the mix wrote range [range] of [id]'s pose in its place in
+  /// the target's slot of [frame], with room for [slots] name slots of
+  /// [skeleton].
+  bool wroteOut(int id, int frame, int range, int slots, int skeleton) {
+    final o = tables.poseOut;
+    return id >= 0 &&
+        id < _w.highWater &&
+        _w.isAlive(id) &&
+        o.has(id) &&
+        o.at(id) >= 0 &&
+        o.wrote(id) == frame &&
+        o.range(id) == range &&
+        o.slots(id) == slots &&
+        o.skeleton(id) == skeleton;
+  }
+
+  /// True when the mix changed a bit of [id]'s pose in its place in the
+  /// target's slot of [frame].
+  bool movedOut(int id, int frame) {
+    final o = tables.poseOut;
+    return id >= 0 &&
+        id < _w.highWater &&
+        _w.isAlive(id) &&
+        o.has(id) &&
+        o.at(id) >= 0 &&
+        o.moved(id) == frame;
   }
 
   /// The records of [id] for this frame, emptied at their first ask in it.
@@ -383,7 +452,12 @@ final class ChorePoses {
   /// ready and the run has [parallelOps] records or more.
   void run(int run) {
     if (assets.generation != _gen) _newAssets();
-    tables.poseRun.run = run;
+    final target = _target;
+    final slot = target == null ? -1 : target.openSlot;
+    tables.poseRun
+      ..run = run
+      ..outSlot = slot
+      ..outFrame = slot < 0 ? 0 : target!.openFrame;
     final pooled = _pooled, ops = _runOps;
     _runOps = 0;
     if (pooled != null && ops >= parallelOps) {
@@ -413,8 +487,8 @@ final class ChorePoses {
     _oddPooled = null;
     final n = workers;
     final w = _w;
-    final gen = assets.generation;
-    final context = assets.describe();
+    final gen = assets.generation, targetGen = _targetGen;
+    final context = (assets.describe(), PoseTargetViews.describe(_target));
     final done = () async {
       // A start under way attaches to the tables that this one retires.
       await _settled(prev);
@@ -431,7 +505,8 @@ final class ChorePoses {
       if (!identical(w, _w) ||
           workers != n ||
           _pool != null ||
-          gen != assets.generation) {
+          gen != assets.generation ||
+          targetGen != _targetGen) {
         await pool.close();
         return;
       }
@@ -524,6 +599,15 @@ final class ChorePoses {
       t.poseAbsolute.add(id);
       t.poseWorld.add(id);
       t.poseHints.add(id);
+      final o = oldT.poseOut;
+      t.poseOut
+        ..add(id)
+        ..setAt(id, o.at(id))
+        ..setSlots(id, o.slots(id))
+        ..setSkeleton(id, o.skeleton(id))
+        ..setWrote(id, o.wrote(id))
+        ..setRange(id, o.range(id))
+        ..setMoved(id, o.moved(id));
       t.binding
         ..setRun(id, oldT.binding.run(id))
         ..setSkeleton(id, oldT.binding.skeleton(id));
@@ -572,11 +656,14 @@ final class ChorePoses {
     for (var id = 0; id < hw; id++) {
       if (!old.isAlive(id)) _w.despawn(id);
     }
-    t.poseRun.run = oldT.poseRun.run;
+    t.poseRun
+      ..run = oldT.poseRun.run
+      ..outSlot = oldT.poseRun.outSlot
+      ..outFrame = oldT.poseRun.outFrame;
     t.clockRun
       ..run = oldT.clockRun.run
       ..depth = oldT.clockRun.depth;
-    _local = PoseMix(t, _views);
+    _local = PoseMix(t, _views, target: _targetViews);
     _serial = Schedule(_w, [_local]);
     _clocks();
     _pool = null;
@@ -638,6 +725,7 @@ final class ChorePoses {
   /// Closes the pool, the store and the asset tables once a start under way
   /// has ended.
   Future<void> close() async {
+    _closed = true;
     _finalizer.detach(this);
     // A start under way drops its pool when the count of workers changed.
     workers = 0;
@@ -670,12 +758,14 @@ final class _PoseMemory {
 }
 
 /// The systems of a pool over [store]: [PoseMix] and the even and odd
-/// [ClockStep]. [context] holds the asset tables' descriptors.
+/// [ClockStep]. [context] holds the asset tables' descriptors and the
+/// target's addresses.
 List<ChunkSystem> poseSystems(FrameStore store, Object? context) {
   final t = PosesTables(store);
-  final a = PoseAssetViews.attach((context! as List).cast<AssetDescriptor>());
+  final (assets, target) = context! as (List<Object?>, (List<int>, int)?);
+  final a = PoseAssetViews.attach(assets.cast<AssetDescriptor>());
   return [
-    PoseMix(t, a),
+    PoseMix(t, a, target: PoseTargetViews.attach(target)),
     ClockStep(t, a, odd: false),
     ClockStep(t, a, odd: true),
   ];

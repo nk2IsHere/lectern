@@ -6,6 +6,7 @@ import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'pose_assets.dart';
 import 'pose_mixer.dart';
 import 'pose_ops.dart';
+import 'pose_target.dart';
 import 'poses.g.dart';
 
 /// The pools of the schema, in its order.
@@ -14,10 +15,11 @@ const _localPool = 2, _absolutePool = 3, _worldPool = 4;
 /// Mixes each agent whose `Binding.run` is the schedule's `PoseRun.run`. It
 /// runs the agent's records in order into one isolate's [PoseMixer] and
 /// writes its `PoseLocal`, its pose ranges and its hints. It reads only its own rows,
-/// the single run and the asset tables.
+/// the single run and the asset tables. It writes the pose of each agent
+/// with a place in [target]'s open slot there too.
 final class PoseMix extends ChunkSystem {
   // alloc-cold: once per store and isolate
-  PoseMix(this.t, this.assets)
+  PoseMix(this.t, this.assets, {this.target})
     : _localBits = t.poseLocal.store.poolViews(_localPool).u32(),
       _absoluteBits = t.poseLocal.store.poolViews(_absolutePool).u32(),
       _worldBits = t.poseLocal.store.poolViews(_worldPool).u32(),
@@ -27,7 +29,13 @@ final class PoseMix extends ChunkSystem {
       super(
         'pose mix',
         Query(t.binding.store, all: [t.binding, t.poseLocal]),
-        writes: [t.poseLocal, t.poseAbsolute, t.poseWorld, t.poseHints],
+        writes: [
+          t.poseLocal,
+          t.poseAbsolute,
+          t.poseWorld,
+          t.poseHints,
+          t.poseOut,
+        ],
         parallelRows: 4,
       );
 
@@ -35,6 +43,9 @@ final class PoseMix extends ChunkSystem {
 
   /// The asset tables, set again when they are made again.
   PoseAssetViews assets;
+
+  /// The store that the poses also go into, set again when it changes.
+  PoseTargetViews? target;
 
   final _m = PoseMixer();
 
@@ -62,6 +73,7 @@ final class PoseMix extends ChunkSystem {
     t.poseAbsolute.view(chunk);
     t.poseWorld.view(chunk);
     t.poseHints.view(chunk);
+    t.poseOut.view(chunk);
     final run = t.poseRun.run;
     for (var r = from; r < to; r++) {
       if (b.runAt(r) != run) continue;
@@ -640,15 +652,23 @@ final class PoseMix extends ChunkSystem {
       );
       _put(lt, r, local, _localBits, _localAt, l, keptMain, 8);
     }
-    if (looks & 0xFFFF == 0) return;
-    // The private look nodes onto their hosts' pose, in the control's order.
+    final range = wo + rp * slots * 7;
+    if (looks & 0xFFFF != 0) _looks(r, looks, unique, slotAt, range);
+    _out(r, range, rp, slots, sk);
+  }
+
+  /// Composes the private look nodes onto their hosts' pose, in the
+  /// control's order, into the range of [r]'s pose from [range].
+  void _looks(int r, int looks, bool unique, int slotAt, int range) {
+    final a = assets, m = _m;
+    final wt = t.poseWorld, world = wt.jointsData;
     final values = t.binding.valuesData;
     final v0 = t.binding.valuesOffsetAt(r) + (looks >> 16) * 8;
     for (var k = 0; k < (looks & 0xFFFF); k++) {
       final vo = v0 + k * 8;
       final j = values[vo + 7].toInt();
       final s = unique ? j : a.skSlot[slotAt + j];
-      final w = wo + (rp * slots + s) * 7;
+      final w = range + s * 7;
       final p = m.loadFrom(values, vo);
       _put(
         wt,
@@ -661,6 +681,31 @@ final class PoseMix extends ChunkSystem {
         7,
       );
     }
+  }
+
+  /// Writes [slots] joints of [r]'s pose from [from], which is the pose
+  /// range [range], into the target's open slot at the row's place. A place
+  /// for another skeleton or another count of slots takes no write.
+  void _out(int r, int from, int range, int slots, int sk) {
+    final target = this.target, slot = t.poseRun.outSlot;
+    if (target == null || slot < 0) return;
+    final o = t.poseOut, at = o.atAt(r);
+    if (at < 0 || o.slotsAt(r) != slots || o.skeletonAt(r) != sk) return;
+    final dst = target.bits[slot], src = _worldBits[t.binding.store.slot];
+    final n = slots * 7;
+    if (at + n > dst.length) return;
+    var moved = false;
+    for (var k = 0; k < n; k++) {
+      final b = src[from + k];
+      if (dst[at + k] == b) continue;
+      dst[at + k] = b;
+      moved = true;
+    }
+    final frame = t.poseRun.outFrame;
+    o
+      ..setWroteAt(r, frame)
+      ..setRangeAt(r, range);
+    if (moved) o.setMovedAt(r, frame);
   }
 
   /// Writes slot [s] into [data] at [at], seven floats and with [width] 8 a

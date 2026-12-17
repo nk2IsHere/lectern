@@ -70,6 +70,7 @@ extension _Writes on SimStore {
         if (!w.isAlive(id) || _fresh[id] != 0) continue;
         if (!_writePose(w, t, id, world.pose(_nameOf[id]!))) return false;
       }
+      _markMixed(w, t);
     }
     parts.lap('x.poses');
     _parents(w, t, hw, every);
@@ -310,6 +311,7 @@ extension _Writes on SimStore {
     Map<String, JointValue>? pose,
   ) {
     final p = t.pose;
+    if (pose is! PoseView) _unplace(id);
     if (pose == null) {
       p
         ..setSkeleton(id, -1)
@@ -329,6 +331,8 @@ extension _Writes on SimStore {
       final flat = _flatOf(n);
       if (n > 0) flat.setRange(0, n * 7, pose.data, pose.offset);
       p.writeJoints(id, flat);
+      _place(id, pose, p.jointsOffset(id));
+      copiedPoses++;
       return true;
     }
     final values = _otherValues(pose);
@@ -352,6 +356,100 @@ extension _Writes on SimStore {
     }
     p.writeJoints(id, flat);
     return true;
+  }
+
+  /// True when the pose mix wrote [view], the world pose of [key], into
+  /// the `Pose` of its entity in the open slot in this frame.
+  bool _mixedInPlace(String key, PoseView view) {
+    final e = view.entity, slots = e.slots, poses = _poses;
+    if (!view.world ||
+        slots == null ||
+        poses == null ||
+        !identical(e.store, poses)) {
+      return false;
+    }
+    final c = e.id;
+    if (c < 0 || c >= _simOfChore.length) return false;
+    final id = _simOfChore[c];
+    return id > 0 &&
+        id < _choreOf.length &&
+        _choreOf[id] == c &&
+        _nameOf[id] == key &&
+        poses.wroteOut(c, _frame, view.range, slots.length, slots.row);
+  }
+
+  /// Gives the pose store's entity of [view] a place at float [at] of [id]'s
+  /// `Pose`, where the pose mix writes it from the next run on.
+  void _place(int id, PoseView view, int at) {
+    final e = view.entity, slots = e.slots, poses = _poses;
+    if (slots == null || poses == null || !identical(e.store, poses)) {
+      _unplace(id);
+      return;
+    }
+    final c = e.id;
+    final had = _choreOf[id];
+    if (had != c) {
+      _unplace(id);
+      if (c >= _simOfChore.length) _growChores(c);
+      final other = _simOfChore[c];
+      if (other > 0 && other < _choreOf.length && _choreOf[other] == c) {
+        _choreOf[other] = -1;
+      }
+      _simOfChore[c] = id;
+      _choreOf[id] = c;
+      if (_listed[id] == 0) {
+        _listed[id] = 1;
+        _placedIds.add(id);
+      }
+    }
+    poses.placeOut(c, at, slots.length, slots.row);
+  }
+
+  // alloc-cold: a pose store entity above any placed before
+  void _growChores(int c) {
+    final n = (c + 1) * 2, had = _simOfChore.length;
+    _simOfChore = Int32List(n)..setRange(0, had, _simOfChore);
+  }
+
+  /// Drops the place of [id]'s pose, after which its writes are copies.
+  void _unplace(int id) {
+    if (id >= _choreOf.length) return;
+    final c = _choreOf[id];
+    if (c < 0) return;
+    _choreOf[id] = -1;
+    if (_simOfChore[c] == id) _simOfChore[c] = 0;
+    _poses?.placeOut(c, -1, 0, 0);
+  }
+
+  /// Marks the `Pose` of each placed entity whose bits the pose mix changed
+  /// in the open slot. Marks the pages that its joints cover too. Drops the
+  /// entities without a place from the list.
+  void _markMixed(FrameWriter w, SimTables t) {
+    final poses = _poses;
+    if (poses == null) return;
+    final ids = _placedIds, p = t.pose;
+    final poolAt = w.layout.poolData[_jointsPool];
+    var kept = 0;
+    for (var i = 0; i < ids.length; i++) {
+      final id = ids[i], c = _choreOf[id];
+      if (c < 0 || !w.isAlive(id)) {
+        _listed[id] = 0;
+        continue;
+      }
+      ids[kept++] = id;
+      if (!poses.movedOut(c, _frame)) continue;
+      mixedPoses++;
+      final n = p.jointsLength(id) * 7;
+      if (n == 0) continue;
+      final o = p.jointsOffset(id);
+      final r = w.rowOf(id);
+      p.view(w.chunkOf(id));
+      final first = poolAt + o * 4, last = poolAt + (o + n) * 4 - 1;
+      for (var g = first >> chunkShift; g <= last >> chunkShift; g++) {
+        p.poolChangedRow(r, g == first >> chunkShift ? first : g << chunkShift);
+      }
+    }
+    ids.length = kept;
   }
 
   /// A kept list of the floats of [n] joints.

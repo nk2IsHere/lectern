@@ -24,7 +24,11 @@ part 'sim_store_writes.dart';
 /// [lastFrame] and [takeTables] with its snapshot. A frame that finds every
 /// slot held keeps what it noted, its moves included, for the next frame
 /// that finds one.
-final class SimStore implements AnchorSink {
+///
+/// The chore engine's pose mix writes each placed pose into the open slot's
+/// `Pose` itself. [write] marks the rows whose bits it changed. A pose gets
+/// its place at its first write here.
+final class SimStore implements AnchorSink, PoseTarget {
   SimStore(this.game, {this.checked = false}) {
     game.runtime.world
       ..onPose = _poseSet
@@ -56,7 +60,8 @@ final class SimStore implements AnchorSink {
   /// The counts as a log line.
   String get census =>
       'sim store: $written frames written, $skipped without a free slot, '
-      '$stores stores, $_capacity entities, $_joints joint records';
+      '$stores stores, $_capacity entities, $_joints joint records, '
+      '$mixedPoses poses mixed in place, $copiedPoses copied';
 
   /// Stores made so far.
   int stores = 0;
@@ -179,6 +184,35 @@ final class SimStore implements AnchorSink {
   final _names = <String>[];
   final _keys = <int>[];
 
+  /// The pose store that the store is the target of, the address of the
+  /// pose pool in each slot and its floats.
+  ChorePoses? _poses;
+  var _poolAddresses = const <int>[];
+  int _poolFloats = 0;
+
+  /// For each entity the pose store's entity whose pose has a place in its
+  /// `Pose` or -1 for none. For each such pose store entity its entity
+  /// here. The list of the entities with a place.
+  var _choreOf = Int32List(0);
+  var _simOfChore = Int32List(0);
+  final _placedIds = KeptList<int>();
+  var _listed = Uint8List(0);
+
+  /// Poses that the pose mix changed in place and poses copied here.
+  int mixedPoses = 0, copiedPoses = 0;
+
+  @override
+  List<int> get poolAddresses => _poolAddresses;
+
+  @override
+  int get poolFloats => _poolFloats;
+
+  @override
+  int get openSlot => _open ? _w!.slot : -1;
+
+  @override
+  int get openFrame => _frame;
+
   /// The id of each skeleton that a pose of the store met in the session
   /// and the joint names that the store's readers do not have yet.
   final _skeletonIds = Map<SkeletonData, int>.identity();
@@ -204,6 +238,7 @@ final class SimStore implements AnchorSink {
   /// render step's late mix of a held skeleton refills the lists of the
   /// pose that the poses pass recorded, which stays the same object.
   void _poseSet(String key, Map<String, JointValue>? pose) {
+    if (pose is PoseView && _open && _mixedInPlace(key, pose)) return;
     if (pose != null && poseSkeleton(pose) == null) _otherNoted.add(key);
     final id = _idOfName(key);
     if (id <= 0 || _posed[id] != 0) return;
@@ -317,6 +352,12 @@ final class SimStore implements AnchorSink {
 
   /// Ends the store. Its memory is freed once its readers have detached.
   void close() {
+    if (identical(_poses?.target, this)) _poses!.setTarget(null);
+    _poses = null;
+    _closeWriter();
+  }
+
+  void _closeWriter() {
     final w = _w;
     _w = null;
     _t = null;
@@ -389,7 +430,7 @@ final class SimStore implements AnchorSink {
     _joints = room(_joints, joints, leastJoints, _growJoints, keep: keep);
     _meshes = room(_meshes, 0, leastMeshes, _growMeshes, keep: true);
     _growCapacity = _growJoints = _growMeshes = _shrink = false;
-    close();
+    _closeWriter();
     final w = _w = FrameWriter.create(
       simSchema,
       capacity: _capacity,
@@ -416,6 +457,10 @@ final class SimStore implements AnchorSink {
     _locatedIds.clear();
     _reparentAt = Int32List(c);
     _depth = Int32List(c);
+    _choreOf = Int32List(c)..fillRange(0, c, -1);
+    _simOfChore = Int32List(0);
+    _placedIds.clear();
+    _listed = Uint8List(c);
     _boneOf = List.filled(c, null, growable: false);
     _worldAt = Int32List(c);
     _freshIds.clear();
@@ -428,6 +473,10 @@ final class SimStore implements AnchorSink {
     _full = true;
     _liveVersion = -1;
     _descriptor = w.describe();
+    final poolAt = w.layout.poolData[_jointsPool];
+    _poolAddresses = [for (final a in _descriptor!.addresses) a + poolAt];
+    _poolFloats = w.layout.poolElements[_jointsPool];
+    (_poses = game.runtime.engine.poses).setTarget(this);
     _despawned.clear();
     _spawned.clear();
     _names.clear();
@@ -513,6 +562,7 @@ final class SimStore implements AnchorSink {
     for (var id = 1; id < w.highWater; id++) {
       if (!w.isAlive(id) || _seen[id] == gen) continue;
       w.despawn(id);
+      _unplace(id);
       _idOfKey[_keyOf[id]] = -1;
       _agentOf[id]?.storeEntity = 0;
       _agentOf[id] = null;
