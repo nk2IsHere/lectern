@@ -161,14 +161,15 @@ extension _TtCasterBoxes on LookPasses {
     final had = ids[o];
     if (had != null) return had;
     final id = _rows.store.spawnObject();
-    if (id < 0) {
-      throw StateError(
-        'look store: no room for the lit objects of view $_view, which has '
-        'room for 7 lit objects an agent.',
-      );
-    }
+    if (id < 0) _noRoom(_view);
     return ids[o] = id;
   }
+
+  // alloc-cold: an error
+  static Never _noRoom(String view) => throw StateError(
+    'look store: no room for the lit objects of view $view, which has room '
+    'for 7 lit objects an agent.',
+  );
 
   /// Asks for [caster]'s corners this frame, [a]'s box from [meshes] and
   /// [binds] through its world × render [scale]. They are null for a world
