@@ -1,10 +1,9 @@
 part of 'runtime_frame_source.dart';
 
-/// One agent's joints as of the runtime's time [at] ([_skin]): its joint
-/// poser (World.jointPoser), its posed chain products by joint index
-/// (World.jointLocal's prefixes: an agent's joints share their chains), and
-/// per joint of its skeleton the rows of posed · rest⁻¹ (made in [frame]
-/// when its stamp is [frame]) and its rest inverse, read once.
+/// One agent's joints as of the runtime's time [at] ([_skinNow]): its
+/// skeleton and its joints and skin rows in its root space. They are its
+/// entity's runs of the build's joint rows ([BuildJoints]) or runs of its
+/// own that [JointKernel] made here.
 final class _AgentSkin {
   _AgentSkin(this.agent);
 
@@ -14,63 +13,54 @@ final class _AgentSkin {
 
   /// NaN until the first frame (a nullable double boxed each write; perf).
   double at = double.nan;
+
+  /// Moves with each change of the rows.
   int frame = 0;
-  JointPoser? poser;
-  final prefixes = JointPrefixes();
-  Object? skeleton;
-  String? skeletonName;
+
+  /// The agent's skeleton, null without one.
+  SkeletonData? skeleton;
+
+  /// The joints, 16 floats a joint from [jointsAt], and the skin rows, 12
+  /// floats a joint from [rowsAt].
+  Float32List joints = _noPose, rows = _noPose;
+  int jointsAt = 0, rowsAt = 0;
+
+  /// Set once a reader asked for skin rows, and while [rows] holds them.
+  bool skin = false, skinMade = false;
+
+  /// The pose object that the rows were last made from here, and whether
+  /// its floats are compared with [pose] to find a change.
+  Object? poseObject;
+  bool compared = false;
+
+  /// The store's attaches, the entity, its pose version, its bind and the
+  /// rows table that the rows were last read under, -1 for rows made here.
+  int storeOf = -1, entity = -1, poseAt = -1, bind = -1, rowsOf = -1;
+
+  /// The bind and the runs of the rows made here.
+  int ownBind = -1;
+  Float32List ownJoints = _noPose, ownRows = _noPose;
+
+  /// A pose's values by joint for a pose without floats of its own.
+  Float32List flat = _noPose;
+
+  /// Each palette's joint indices in [skeleton], found once.
   final indices = HashMap<List<String>, Int32List>.identity();
-  Float32List table = Float32List(0);
-  Int32List tableBits = Int32List(0);
-  Int32List stamps = Int32List(0);
-  List<Matrix4?> rests = const [];
-  Uint8List restRead = Uint8List(0);
 
-  /// Per joint of its skeleton its matrix in the agent's root space, 16
-  /// floats ([JointPoser.globalInto]), made in [frame] when its stamp is
-  /// [frame].
-  Object? posedSkeleton;
-  final posedIndices = HashMap<List<String>, Int32List>.identity();
-  Float32List posed = Float32List(0);
-  Int32List posedStamps = Int32List(0);
+  /// The view of [rows] that [SkinTable.rows] gives, and what it was made
+  /// of.
+  Float32List skinView = _noPose;
+  Object? skinViewOf;
+  int skinViewAt = -1, skinViewLength = -1;
 
-  /// The packed pose that [frame]'s rows were made from: its skeleton, its
-  /// joint names and a copy of its floats.
-  Object? poseSkeleton;
-  PoseKeys? poseKeys;
+  /// The copy of the pose's floats that the rows were made from.
   Float32List pose = _noPose;
   int poseFloats = -1;
 
-  /// Whether [p], the packed pose of [poser], holds the pose that [frame]'s
-  /// rows were made from, bit for bit; else keeps a copy of it.
-  bool samePose(JointPoser poser, PackedPose p) {
-    final n = p.floats, d = p.data;
-    var same =
-        n == poseFloats &&
-        identical(poser.skeleton, poseSkeleton) &&
-        identical(p.poseKeys, poseKeys);
-    for (var i = 0; same && i < n; i++) {
-      final x = d[i], y = pose[i];
-      same = x == y && x.isNegative == y.isNegative;
-    }
-    if (same) return true;
-    // alloc: a pose larger than the copy
-    if (pose.length < n) pose = Float32List(n);
-    pose.setRange(0, n, d);
-    poseFloats = n;
-    poseSkeleton = poser.skeleton;
-    poseKeys = p.poseKeys;
-    return false;
-  }
-
-  /// [samePose] of [p], a pose of the sim store's bound slot, read where it
-  /// is in the slot's pool.
-  bool sameStorePose(JointPoser poser, StorePose p) {
-    final n = p.floats, d = p.data, o = p.offset;
-    var same =
-        n == poseFloats &&
-        identical(poser.skeleton, poseSkeleton) &&
-        identical(p.poseKeys, poseKeys);
+  /// Whether [n] floats of [d] from [o] hold the pose that the rows were
+  /// made from, bit for bit; else keeps a copy of them.
+  bool samePose(Float32List d, int o, int n) {
+    var same = n == poseFloats;
     for (var i = 0; same && i < n; i++) {
       final x = d[o + i], y = pose[i];
       same = x == y && x.isNegative == y.isNegative;
@@ -80,44 +70,34 @@ final class _AgentSkin {
     if (pose.length < n) pose = Float32List(n);
     pose.setRange(0, n, d, o);
     poseFloats = n;
-    poseSkeleton = poser.skeleton;
-    poseKeys = p.poseKeys;
     return false;
   }
 
-  /// Forgets the pose: the next frame's rows are made anew.
-  void forgetPose() => poseFloats = -1;
+  /// [rows] from [rowsAt] as a list of the skeleton's skin rows.
+  Float32List get skinRows {
+    final n = (skeleton?.joints.length ?? 0) * 12;
+    if (identical(skinViewOf, rows) &&
+        skinViewAt == rowsAt &&
+        skinViewLength == n) {
+      return skinView;
+    }
+    return _newSkinView(n);
+  }
+
+  // alloc-cold: rows that moved
+  Float32List _newSkinView(int n) {
+    skinViewOf = rows;
+    skinViewAt = rowsAt;
+    skinViewLength = n;
+    return skinView = Float32List.sublistView(rows, rowsAt, rowsAt + n);
+  }
 
   /// Each palette's rows as last given ([RuntimeFrameSource._skin], and
   /// [RuntimeFrameSource._joints]'s): a frame's meshes and passes ask for
   /// the same palette several times, and a still agent's rows hold from
   /// frame to frame.
-  final skinRows = HashMap<List<String>, _KeptRows>.identity();
+  final skinRowsOf = HashMap<List<String>, _KeptRows>.identity();
   final jointRows = HashMap<List<String>, _KeptRows>.identity();
-
-  // alloc-cold: a skeleton change
-  /// Starts the skinning table over for [poser]'s skeleton [name].
-  void tableFor(JointPoser poser, String name) {
-    final n = poser.jointCount;
-    skeleton = poser.skeleton;
-    skeletonName = name;
-    indices.clear();
-    table = Float32List(n * 12);
-    tableBits = Int32List.view(table.buffer);
-    stamps = Int32List(n);
-    rests = List.filled(n, null);
-    restRead = Uint8List(n);
-  }
-
-  // alloc-cold: a skeleton change
-  /// Starts the posed table over for [poser]'s skeleton.
-  void posedFor(JointPoser poser) {
-    final n = poser.jointCount;
-    posedSkeleton = poser.skeleton;
-    posedIndices.clear();
-    posed = Float32List(n * 16);
-    posedStamps = Int32List(n);
-  }
 }
 
 final _noPose = Float32List(0);
@@ -180,10 +160,6 @@ final class _KeptRows {
 final class _RowTables {
   final _scratch = <Float32List?>[];
 
-  /// The bits of each [scratch] list, by joint count.
-  // alloc: once per frame source
-  final bits = <Int32List?>[];
-
   /// Each palette list's [_FrameSkins._samePalette].
   final paletteOf = HashMap<List<String>, List<String>>.identity();
   final _byJoints = HashMap<List<String>, List<String>>(
@@ -199,13 +175,8 @@ final class _RowTables {
 
   // alloc-cold: a palette length first seen
   Float32List _newScratch(int joints) {
-    if (joints >= _scratch.length) {
-      _scratch.length = joints + 1;
-      bits.length = joints + 1;
-    }
-    final made = Float32List(joints * 12);
-    bits[joints] = Int32List.view(made.buffer);
-    return _scratch[joints] = made;
+    if (joints >= _scratch.length) _scratch.length = joints + 1;
+    return _scratch[joints] = Float32List(joints * 12);
   }
 
   // alloc-cold: a palette list seen for the first time
@@ -270,142 +241,249 @@ final _keyedIds = [
 /// The frame source's skinning and joint rows (with its tables).
 extension _FrameSkins on RuntimeFrameSource {
   /// Per palette joint the rows of posed · rest⁻¹, both in the agent's root
-  /// space (World.jointLocal; the mesh is bound in its skeleton's rest
-  /// pose); identity rows for a joint the skeleton lacks.
+  /// space (the mesh is bound in its skeleton's rest pose); identity rows
+  /// for a joint the skeleton lacks.
   Float32List _skin(String agent, String skeleton, List<String> palette) {
-    final s = _skinAt(agent);
+    final s = _skins[agent] ??= _AgentSkin(agent);
+    s.skin = true;
+    _skinNow(s);
     final same = _samePalette(palette);
-    final kept = s.skinRows[same] ??= _KeptRows();
+    final kept = s.skinRowsOf[same] ??= _KeptRows();
     if (kept.frame == s.frame) return kept.rows;
-    return kept.take(
-      s.frame,
-      _skinInto(agent, skeleton, same, _rows.scratch(same.length)),
-    );
+    return kept.take(s.frame, _skinInto(s, same, _rows.scratch(same.length)));
   }
 
-  /// [_skin]'s rows written into [out], a scratch of [_RowTables.scratch].
-  Float32List _skinInto(
-    String agent,
-    String skeleton,
-    List<String> palette,
-    Float32List out,
-  ) {
-    // An agent's meshes share its joints: each joint's rows are made once a
-    // frame (the world holds still while a frame is built), kept by joint
-    // index in the agent's table, stamped with the frame they were made in.
-    final s = _skinAt(agent);
-    final poser = s.poser;
-    if (poser == null) {
+  /// [_skin]'s rows of [s] written into [out], a scratch of
+  /// [_RowTables.scratch].
+  Float32List _skinInto(_AgentSkin s, List<String> palette, Float32List out) {
+    final sk = s.skeleton;
+    if (sk == null) {
       for (var k = 0; k < palette.length; k++) {
         _identityRows(out, k);
       }
       return out;
     }
-    if (!identical(s.skeleton, poser.skeleton) || s.skeletonName != skeleton) {
-      s.tableFor(poser, skeleton);
-    }
-    // Each palette's joint indices, found once (its names may be Symbols).
-    final idx = s.indices[palette] ??= Int32List.fromList([
-      for (final j in palette) poser.indexOf(j) ?? -1,
-    ]);
-    final stamps = s.stamps;
+    final idx = s.indices[palette] ??= _indicesOf(sk, palette);
+    final rows = s.rows, at = s.rowsAt;
     for (var k = 0; k < idx.length; k++) {
       final i = idx[k];
       if (i < 0) {
         _identityRows(out, k);
         continue;
       }
-      if (stamps[i] != s.frame) _skinRow(s, poser, palette[k], i);
-      _copyRows(out, k, s.tableBits, i);
+      // A typed list's range copies its bytes, bit for bit.
+      out.setRange(k * 12, k * 12 + 12, rows, at + i * 12);
     }
     return out;
   }
 
-  /// Makes the rows of posed · rest⁻¹ of joint [i], named [joint], in [s]'s
-  /// table for its frame.
-  void _skinRow(_AgentSkin s, JointPoser poser, String joint, int i) {
-    s.stamps[i] = s.frame;
-    if (s.restRead[i] == 0) {
-      s.restRead[i] = 1;
-      s.rests[i] = switch (runtime.world.jointLocal(
-        s.agent,
-        joint,
-        pose: const {},
-      )) {
-        final rest? => Matrix4.inverted(rest),
-        null => null,
-      };
-    }
-    final inverse = s.rests[i];
-    // posed · rest⁻¹ in place (posed is the world's fresh matrix): the
-    // product `*` makes, without its copy and argument dispatch.
-    final m = inverse == null
-        ? (_jointScratch..setIdentity())
-        : (poser.localAt(i, prefixes: s.prefixes, into: _jointScratch)
-            ..multiply(inverse));
-    final e = m.storage, table = s.table;
-    for (var r = 0; r < 3; r++) {
-      for (var c = 0; c < 4; c++) {
-        table[i * 12 + r * 4 + c] = e[c * 4 + r];
-      }
-    }
-  }
-
-  /// Makes the rows of [palette]'s joints in [l]'s table for this frame, as
-  /// [_skin] makes them before its copy. Returns the places of the joints in
-  /// the table, −1 for a joint that the skeleton lacks, or null for an agent
-  /// without a pose.
+  /// The skin rows of [l]'s posing agent for this frame. Returns the joint
+  /// index of each joint of [palette] in [SkinTable.rows], −1 for a joint
+  /// that the skeleton lacks, or null for an agent without a skeleton.
   Int32List? _posePalette(_LiveAgent l, List<String> palette) {
     _poseVersionOf(l);
     final s = l._poseSkin! as _AgentSkin;
-    final poser = s.poser;
-    if (poser == null) return null;
-    final skeleton = l._skeleton!;
-    if (!identical(s.skeleton, poser.skeleton) || s.skeletonName != skeleton) {
-      s.tableFor(poser, skeleton);
-    }
-    final idx = s.indices[palette] ??= _indicesOf(poser, palette);
-    final stamps = s.stamps;
-    for (var k = 0; k < idx.length; k++) {
-      final i = idx[k];
-      if (i >= 0 && stamps[i] != s.frame) _skinRow(s, poser, palette[k], i);
-    }
-    return idx;
+    s.skin = true;
+    _skinNow(s);
+    final sk = s.skeleton;
+    if (sk == null) return null;
+    return s.indices[palette] ??= _indicesOf(sk, palette);
   }
 
   // alloc-cold: a palette's first rows for a skeleton
-  static Int32List _indicesOf(JointPoser poser, List<String> palette) =>
-      Int32List.fromList([for (final j in palette) poser.indexOf(j) ?? -1]);
+  static Int32List _indicesOf(SkeletonData sk, List<String> palette) =>
+      Int32List.fromList([
+        for (final j in palette) JointPoser.indexIn(sk, j) ?? -1,
+      ]);
 
-  /// [agent]'s joint state for the runtime's time: a new frame (the world
-  /// moved) takes a fresh poser and drops the chain products. The same
-  /// poser over a packed pose that holds the last frame's floats keeps the
-  /// frame, and with it the rows made in it.
+  /// [agent]'s joint state for the runtime's time.
   _AgentSkin _skinAt(String agent) =>
       _skinNow(_skins[agent] ??= _AgentSkin(agent));
 
-  /// [s] as of the runtime's time ([_skinAt]).
+  /// [s] as of the runtime's time. A new time reads its rows again, and
+  /// [_AgentSkin.frame] moves when they changed. Skin rows asked for after
+  /// the rows of a time are made at once.
   _AgentSkin _skinNow(_AgentSkin s) {
     final time = runtime.time;
     if (s.at != time) {
       s.at = time;
-      final poser = runtime.world.jointPoser(s.agent);
-      final pose = poser?.pose;
-      if (poser != null && pose is PackedPose) {
-        if (s.samePose(poser, pose) && identical(poser, s.poser)) return s;
-      } else if (poser != null && pose is StorePose) {
-        if (s.sameStorePose(poser, pose) && identical(poser, s.poser)) {
-          return s;
-        }
-      } else {
-        s.forgetPose();
-      }
-      s
-        ..frame += 1
-        ..prefixes.clear()
-        ..poser = poser;
+      _poseRows(s, false);
+    } else if (s.skin && !s.skinMade) {
+      _poseRows(s, true);
     }
     return s;
+  }
+
+  /// Reads or makes [s]'s rows. [again] makes the skin rows of a pose whose
+  /// rows were read at this time, which keeps [_AgentSkin.frame].
+  void _poseRows(_AgentSkin s, bool again) {
+    final slice = runtime.slice;
+    final stem = slice.agent(s.agent)?.skeleton;
+    final sk = stem == null ? null : slice.skeleton(stem);
+    if (!identical(sk, s.skeleton)) {
+      s
+        ..skeleton = sk
+        ..indices.clear();
+    }
+    if (sk == null) {
+      s
+        ..poseObject = null
+        ..compared = false
+        ..skinMade = s.skin;
+      if (!again) s.frame++;
+      return;
+    }
+    final store = _store;
+    if (store != null && _storeRows(s, store, sk, again)) return;
+    _ownRows(s, sk, again);
+  }
+
+  /// Reads [s]'s rows from its entity's runs of the build's joint rows.
+  /// Returns false when its name has no live entity in the bound slot or
+  /// its pose there is not over a skeleton of the store.
+  bool _storeRows(
+    _AgentSkin s,
+    SimStoreReader store,
+    SkeletonData sk,
+    bool again,
+  ) {
+    final j = _buildJoints ??= BuildJoints(_jointBinds, workers: jointWorkers);
+    j.update(store);
+    final id = store.liveIdOfKey(_slice.agentKey(s.agent));
+    if (id < 0 || !j.rowsOf(id, sk, s.skin)) return false;
+    final v = j.rows, version = store.tables!.pose.version(id);
+    if (!again &&
+        (version != s.poseAt ||
+            id != s.entity ||
+            store.attaches != s.storeOf ||
+            v.bind[id] != s.bind ||
+            j.rowsGeneration != s.rowsOf)) {
+      s
+        ..frame += 1
+        ..poseAt = version
+        ..entity = id
+        ..storeOf = store.attaches
+        ..bind = v.bind[id]
+        ..rowsOf = j.rowsGeneration;
+    }
+    s
+      ..joints = v.joints
+      ..jointsAt = v.jointsAt[id]
+      ..rows = v.rows
+      ..rowsAt = v.rowsAt[id]
+      ..skinMade = s.skin
+      ..poseObject = null
+      ..compared = true;
+    return true;
+  }
+
+  /// Makes [s]'s rows here from the world's pose of its agent over [sk].
+  /// A pose without floats of its own, or none, reads each joint by name
+  /// and the rest value of a joint that it lacks.
+  void _ownRows(_AgentSkin s, SkeletonData sk, bool again) {
+    final pose = runtime.world.pose(s.agent);
+    final n = sk.joints.length;
+    Float32List data;
+    int at, slots;
+    Object? layout;
+    Object? slotOf;
+    var compare = false;
+    if (pose is StorePose && pose.poseKeys != null) {
+      data = pose.data;
+      at = pose.offset;
+      slots = pose.length;
+      layout = pose.poseKeys;
+      slotOf = pose.poseKeys;
+      compare = true;
+    } else if (pose is PackedPose && pose.poseKeys != null) {
+      data = pose.data;
+      at = 0;
+      slots = pose.length;
+      layout = pose.poseKeys;
+      slotOf = pose.poseKeys;
+      compare = true;
+    } else if (pose is PoseView) {
+      layout = pose.layout;
+      if (layout == null) {
+        data = _noPose;
+        at = 0;
+        slots = 0;
+      } else {
+        data = pose.data;
+        at = pose.offset;
+        slots = pose.length;
+        slotOf = pose;
+      }
+    } else {
+      data = _byJoint(s, sk, pose);
+      at = 0;
+      slots = n;
+      layout = JointBinds.byJoint;
+    }
+    final b = _jointBinds.rowOf(sk, layout, slotOf);
+    var held = false;
+    if (compare) {
+      final same = s.samePose(data, at, slots * 7);
+      held = same && s.entity == -1 && b == s.ownBind;
+    } else {
+      s.poseFloats = -1;
+    }
+    if (held && (!s.skin || s.skinMade)) return;
+    if (!held && !again) s.frame++;
+    if (s.ownJoints.length < n * 16) {
+      // alloc: a skeleton larger than the agent's runs
+      s
+        ..ownJoints = Float32List(n * 16)
+        ..ownRows = Float32List(n * 12);
+    }
+    _jointKernel.pose(
+      _jointBinds.views,
+      b,
+      data,
+      at,
+      slots,
+      s.ownJoints,
+      0,
+      s.skin ? s.ownRows : null,
+      0,
+    );
+    s
+      ..joints = s.ownJoints
+      ..jointsAt = 0
+      ..rows = s.ownRows
+      ..rowsAt = 0
+      ..skinMade = s.skin
+      ..poseObject = pose
+      ..compared = compare
+      ..ownBind = b
+      ..entity = -1;
+  }
+
+  /// [pose]'s value of each joint of [sk] by name, or its rest value, 7
+  /// floats a joint in [s]'s kept list.
+  Float32List _byJoint(
+    _AgentSkin s,
+    SkeletonData sk,
+    Map<String, JointValue>? pose,
+  ) {
+    final n = sk.joints.length;
+    // alloc: a skeleton larger than the agent's list
+    if (s.flat.length < n * 7) s.flat = Float32List(n * 7);
+    final f = s.flat;
+    for (var k = 0; k < n; k++) {
+      final j = sk.joints[k];
+      final v = pose?[j.name] ?? j.rest;
+      final q = v.rotation, t = v.translation, o = k * 7;
+      f
+        ..[o] = q.x
+        ..[o + 1] = q.y
+        ..[o + 2] = q.z
+        ..[o + 3] = q.w
+        ..[o + 4] = t.x
+        ..[o + 5] = t.y
+        ..[o + 6] = t.z;
+    }
+    return f;
   }
 
   /// Returns [l]'s [SceneAgent.poseVersion], a new one when its bones
@@ -441,9 +519,7 @@ extension _FrameSkins on RuntimeFrameSource {
 
   /// [palette]'s posed joints in [agent]'s root space, three rows a joint
   /// (identity for a joint the skeleton lacks): [_skin] without the rest
-  /// inverse, for meshes bound by their own inverse bind matrices. Each
-  /// joint's rows are made once a frame and shared by the agent's meshes,
-  /// as [_skin]'s are.
+  /// inverse, for meshes bound by their own inverse bind matrices.
   Float32List _joints(String agent, List<String> palette) {
     final s = _skinAt(agent);
     final same = _samePalette(palette);
@@ -458,28 +534,22 @@ extension _FrameSkins on RuntimeFrameSource {
   List<String> _samePalette(List<String> palette) =>
       _rows.paletteOf[palette] ?? _rows.newPalette(palette);
 
-  /// [_joints]' rows of [s]'s agent written into [out], each joint's rows
-  /// from its matrix in [s]'s posed table.
+  /// [_joints]' rows of [s]'s agent written into [out], each joint's first
+  /// three rows from its joint.
   void _jointsInto(_AgentSkin s, List<String> palette, Float32List out) {
-    final poser = s.poser;
-    if (poser != null && !identical(s.posedSkeleton, poser.skeleton)) {
-      s.posedFor(poser);
-    }
-    final idx = poser == null
+    final sk = s.skeleton;
+    final idx = sk == null
         ? null
-        : s.posedIndices[palette] ??= Int32List.fromList([
-            for (final j in palette) poser.indexOf(j) ?? -1,
-          ]);
-    final table = s.posed, stamps = s.posedStamps, frame = s.frame;
+        : s.indices[palette] ??= _indicesOf(sk, palette);
+    final table = s.joints, base = s.jointsAt;
     for (var k = 0; k < palette.length; k++) {
       final i = idx?[k] ?? -1;
       if (i < 0) {
         _identityRows(out, k);
         continue;
       }
-      poser!.globalInto(i, table, stamps, frame);
       // The matrix's first three rows, column by column in the table.
-      final o = k * 12, at = i * 16;
+      final o = k * 12, at = base + i * 16;
       out[o] = table[at];
       out[o + 1] = table[at + 4];
       out[o + 2] = table[at + 8];
@@ -502,15 +572,6 @@ extension _FrameSkins on RuntimeFrameSource {
       out[o + c] = c == 0 || c == 5 || c == 10 ? 1.0 : 0.0;
     }
   }
-
-  /// Copies joint [i]'s rows of a table's bits [from] as joint [k] of
-  /// [out], bit for bit.
-  void _copyRows(Float32List out, int k, Int32List from, int i) {
-    final to = _rows.bits[out.length ~/ 12]!;
-    for (var c = 0; c < 12; c++) {
-      to[k * 12 + c] = from[i * 12 + c];
-    }
-  }
 }
 
 /// A joint's posed origin, for the renderer's own samples of an agent.
@@ -520,16 +581,14 @@ extension RuntimeFrameJoints on RuntimeFrameSource {
   /// joint.
   bool jointOrigin(String agent, String joint, Float64List out) {
     final s = _skinAt(agent);
-    final poser = s.poser;
-    final i = poser?.indexOf(joint);
-    if (poser == null || i == null) return false;
-    final e = poser
-        .localAt(i, prefixes: s.prefixes, into: _jointScratch)
-        .storage;
+    final sk = s.skeleton;
+    final i = sk == null ? null : JointPoser.indexIn(sk, joint);
+    if (i == null) return false;
+    final e = s.joints, at = s.jointsAt + i * 16;
     out
-      ..[0] = e[12]
-      ..[1] = e[13]
-      ..[2] = e[14];
+      ..[0] = e[at + 12]
+      ..[1] = e[at + 13]
+      ..[2] = e[at + 14];
     return true;
   }
 }

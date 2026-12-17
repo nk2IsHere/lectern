@@ -277,12 +277,12 @@ extension _ChangeWalks on RuntimeFrameSource {
     return true;
   }
 
-  /// Whether [l]'s pose is the pose object [had] that it was made from and
-  /// is no packed pose or pose of the sim store. A walk of every agent gives such a pose a new
-  /// version in each frame, whose rows are the same.
+  /// Whether [l]'s rows are of the pose object [had] that it was made from,
+  /// whose floats are not compared. A walk of every agent gives such a pose
+  /// a new version in each frame, whose rows are the same.
   static bool _heldUnpacked(Object? had, _LiveAgent l) {
-    final now = (l._poseSkin as _AgentSkin?)?.poser?.pose;
-    return had is! PackedPose && had is! StorePose && identical(had, now);
+    final s = l._poseSkin as _AgentSkin?;
+    return s != null && !s.compared && identical(had, s.poseObject);
   }
 
   // alloc-cold: MCSM_CHANGE_CHECK runs only
@@ -306,7 +306,7 @@ extension _ChangeWalks on RuntimeFrameSource {
             l._placedAt >= l._changedAt ? l._placeVersion : null,
             l._framedAt >= l._changedAt ? (l._position, l._rotation) : null,
             l._poseAt >= l._changedAt ? l._poseVersion : null,
-            (l._poseSkin as _AgentSkin?)?.poser?.pose,
+            (l._poseSkin as _AgentSkin?)?.poseObject,
           ),
     ];
     for (final a in list) {

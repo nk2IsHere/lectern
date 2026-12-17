@@ -12,9 +12,12 @@ import '../ecs/sim_store_reader.dart';
 import '../ecs/store_world.dart';
 import '../lua/objects.dart' show symbolOfLua;
 import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
-import '../sim/packed_pose.dart' show PackedPose, PoseKeys;
+import '../sim/packed_pose.dart' show PackedPose;
 import '../sim/snapshot_changes.dart';
 import '../util/math3d.dart';
+import 'joints/build_joints.dart';
+import 'joints/joint_binds.dart';
+import 'joints/joint_kernel.dart';
 import 'runtime_particles.dart';
 import 'sliced_mesh_stem.dart';
 
@@ -960,8 +963,14 @@ class RuntimeFrameSource
   final _skins = <String, _AgentSkin>{};
   int _skinGen = 0;
 
-  /// A joint's posed matrix while its rows are copied out.
-  final _jointScratch = Matrix4.zero();
+  /// The binds of the posed skeletons, the kernel that makes the rows of an
+  /// agent here and the joint rows of the sim store's entities, made at
+  /// the first read of a store.
+  // alloc: once per frame source
+  final _jointBinds = JointBinds();
+  // alloc: once per frame source
+  final _jointKernel = JointKernel();
+  BuildJoints? _buildJoints;
 
   /// The scratch rows and the palette lists of [_skin] and [_joints].
   final _rows = _RowTables();
