@@ -116,8 +116,15 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   mix, chore time and length, with its `Time`, `contribution` and `additive` curves as rows of an asset table. Each
   frame the live roots write their time, and the chunk system `ClockStep` sets the bindings from it one nesting depth
   at a time on the same workers, with `ResourceBinding.update`'s arithmetic. A binding's controller reads and writes
-  its row from its root's first frame to the root's removal. The look-at axis chores, whose time the solve sets, and
-  `relativeVelocity`'s update of one chore run `ResourceBinding.update` over the same rows.
+  its row from its root's first frame to the root's removal. The clocks of the look-at axis chores carry a tag of
+  their own: the solve writes the axis chore's time and a clock step over the tagged rows sets its bindings.
+  `relativeVelocity`'s update of one chore runs `ResourceBinding.update` over the same rows.
+- The values pass writes each driven agent's property, texture and Mover values as records of the same store: a value
+  of a key slot with its float curve's row or its stepped object's index, a joint value for the Mover's absolute, path,
+  relative and transient mixers, the merges of nested chores and the agent's finish. The chunk system `ValueMixSystem`
+  samples the curves and mixes every key slot and Mover mixer by the chore mixers' rules on the same workers, and
+  writes each agent's mixed values in their first write's order into its `ValueOut`. The agent's state reads its
+  properties, texture values and Mover parts from there.
 - The detailed rules, with addresses and oracle evidence, are in [properties](../formats/telltale/engine-api/properties.md)
   "Chore-written values", [chore-values](../formats/telltale/chore-values.md) and
   [chore-mixing](../formats/telltale/chore-mixing.md).
