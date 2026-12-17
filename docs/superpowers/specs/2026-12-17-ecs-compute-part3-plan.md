@@ -66,3 +66,89 @@ in Dart. `JointPoser.globalInto`, `JointPrefixes` and `_skinRow` stay for frame 
 4. Checks once at the end: plans by digest in the escape, the courtyard, the Town Fair, Beacon Town, Fred Town and Sky
    City; captures byte for byte on Vulkan, D1 included; `alloc_check`; tests, lints and `flutter analyze`. The build's
    CPU on one-plan frames in the escape, the courtyard, Beacon Town and Sky City against main on the RTX.
+
+## Results
+
+Measured on the workstation against main 479790f58 (part 2 with prismarine b38d792), the branch at 70dd4ed2a.
+
+### Exactness
+
+- Plans by digest over a replica (`route_plan --replica --rows --codec --native --digests`), 30 times in each window,
+  are main's: the courtyard, the Town Fair, the escape, Beacon Town, Fred Town and Sky City. The first pass at
+  29d0483fa, whose frame sources over a runtime of their own ran the kernel, gave other plans in Fred Town from
+  1614.5 s. The probe SH of seven draws differed in its fourth digit, as the sim's Enlighten probe point read its
+  `Render LightEnv Node` joint from the kernel's rows of the tick's first read. Main gave its digests again in a
+  second run.
+- Captures of the player on Vulkan are main's byte for byte, with the same events and audio: D1 24 frames, Beacon Town
+  8 and the courtyard 4.
+- `JointKernel` against vector_math's products in a unit test, bit for bit, over skeletons with parents after
+  children and rotations with zero components. The joint system on one isolate and on 2 workers gives the kernel's
+  rows.
+
+### Allocation
+
+`alloc_check` gives main's KB a frame on every isolate: the escape sim 106.0, build 384.4, UI 43.0; Beacon Town sim
+131.8, build 181.0 against main's 181.1, UI 11.5. Both trees fail Beacon Town's limits of the sim, 117, and of the
+build, 142, by the same amounts. The Fred Town window fails on both trees, as its run finds no store bundle of
+checkpoint 69. The alloc lint counts main's places.
+
+### Checks
+
+The tests of mcsm_runtime, mcsm_game and mcsm_look and the player's sim tests pass. mcsm_game's tests peak at
+9,157 MB. The lints code_shape, alloc and game_names pass. `flutter analyze` of the player gives main's 7 infos.
+`privacy_check` needs the private repository, which the workstation lacks. The analyze lint could not run its Flutter,
+clippy and format parts in the container. `dart analyze` of the changed packages on the Mac gives main's infos.
+
+### Timing
+
+The player on the RTX under the timing lock, release builds, the route from its start without snapshots, the build's
+CPU in ms at p50, p90 and p99 on the frames of one plan. Load is the machine's load average at the run's start and
+end. The joint system runs on the build isolate (`MCSM_JOINT_WORKERS=0`) unless a line says otherwise. The runs of the
+escape pose the sim on its isolate (`MCSM_POSE_WORKERS=0`): with 4 pose workers both trees fail there, below. The
+other windows pose on 4 workers.
+
+| Window | Run | Load | One-plan build |
+|---|---|---|---|
+| The escape, 752 to 800 s | main r1 | 2.7, 1.9 | 4.39 / 6.47 / 8.93 |
+| | branch r1 | 1.8, 1.7 | 4.03 / 5.72 / 8.31 |
+| | main r2 | 1.6, 1.8 | 4.20 / 6.09 / 8.17 |
+| | branch r2 | 2.2, 1.7 | 4.15 / 5.77 / 8.20 |
+| The courtyard, 3 to 21 s | main r1 | 1.6, 1.3 | 2.00 / 2.43 / 3.60 |
+| | branch r1 | 2.8, 2.4 | 1.95 / 2.42 / 3.81 |
+| Beacon Town, 435 to 490 s | main r1 | 2.6, 2.1 | 3.09 / 4.15 / 4.99 |
+| | branch r1 | 1.5, 1.5 | 2.90 / 3.93 / 4.95 |
+| | branch r1, 2 joint workers | 2.2, 1.7 | 2.91 / 3.97 / 4.77 |
+| | main r2 | 1.4, 1.5 | 3.10 / 4.22 / 5.08 |
+| | branch r2 | 3.0, 2.3 | 2.88 / 3.92 / 4.82 |
+| Sky City, 2375 to 2416 s, sim poses on its isolate | main r1 | 2.5, 1.6 | 3.25 / 4.32 / 7.11 |
+| | branch r1 | 1.9, 1.6 | 3.27 / 4.51 / 6.99 |
+| | branch r2, 2 joint workers | 1.4, 1.4 | 3.14 / 4.17 / 6.34 |
+| | main r2 | 2.1, 1.6 | 3.42 / 4.46 / 6.40 |
+
+The build's one-plan median falls by 0.05 to 0.36 ms in the escape, by 0.05 in the courtyard and by 0.19 and 0.22 in
+Beacon Town. In Sky City it holds on the build isolate, 3.27 against 3.25 ms, and falls from 3.42 to 3.14 with 2 joint
+workers. Main's runs of one window vary by up to 0.19 ms between rounds. The joint system poses every joint of each
+changed entity, where `JointPoser` composed only the joints of the palettes asked for and their parents. Sky City's
+58 skeletons change in every frame.
+
+### Open items
+
+- S1's JointInfo product of the agent's world, the rows and the inverse binds stays in the builder's `_TtJointMath`,
+  with `_JointGroup`, the JointInfo blocks and skin once's joint table. S2's batch copies the rows by places into its
+  palettes. A system that writes them needs the agent's world, which the frame source places, and a point in the
+  build after the draws are known. The draws that bind JointInfo themselves copy its bytes as they are built.
+- Frame sources over a runtime of their own keep `JointPoser`: the sim's view test and probe points, the tests and
+  tools, and the player with `MCSM_ECS=off`.
+- The system poses every bound entity whose pose changed, also an agent that the frame source asked for once and no
+  longer draws.
+- A full rows table or bind table is made again at twice its size, and every entity is bound and posed again. Runs are
+  not reused.
+- `MCSM_JOINT_WORKERS` stays 0 by default. 2 workers gave no clear gain in Beacon Town and one pair's gain in Sky
+  City, which more pairs would settle.
+- The player fails on main and on the branch with the sim's poses on 4 workers: in the escape from 745 s, "Worker 2
+  failed in the system pose mix. RangeError (length): Invalid value: Not in inclusive range 0..127: 130", and in Sky
+  City from 2371.6 s a worker that did not finish a stage within 10 s on main, and "Worker 3 failed in the system pose
+  mix. RangeError (length): Invalid value: Not in inclusive range 0..32767: 34966" on the branch. These are part 2's
+  pose workers.
+- The escape's capture fails on both trees for the same reason. Captures of Fred Town, the escape and Sky City were
+  not compared.
