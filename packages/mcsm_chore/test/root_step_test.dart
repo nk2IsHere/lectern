@@ -1,4 +1,4 @@
-// The root step of the store against Controller.advance: every field of
+// The root step of the store against Controller.advance, every field of
 // controllers that play, loop, pause at their end and fade, step for step.
 import 'dart:math' as math;
 

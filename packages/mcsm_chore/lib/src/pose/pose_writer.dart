@@ -40,7 +40,7 @@ final class PoseOps {
   int routed = -1;
   bool reused = false;
 
-  /// Set when the walk wrote values of this frame that no clock holds: a
+  /// Set when the walk wrote values of this frame that no clock holds, of a
   /// look-at, a `SkeletonPoseValue`, a clip layer or a blend graph.
   bool dynamic = false;
 

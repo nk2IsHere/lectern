@@ -42,8 +42,9 @@ final class ValueSweep {
   }
 
   // alloc-cold: a summary at the end of a run
-  /// The runs by rows, from 1 to 7, 8 to 15 and so on by powers of two: the
-  /// count and the median µs on the engine's isolate and on the workers.
+  /// The runs by rows, from 1 to 7, 8 to 15 and so on by powers of two, with
+  /// their count and the median µs on the engine's isolate and on the
+  /// workers.
   List<String> summary() {
     final out = <String>[];
     for (var lo = 1; lo <= 4096; lo *= 2) {

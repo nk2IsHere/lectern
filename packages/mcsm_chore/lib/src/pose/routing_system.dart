@@ -4,13 +4,13 @@ import 'clock_system.dart' show clockUpdated;
 import 'poses.g.dart';
 import 'root_system.dart' show rootActive;
 
-/// The `Routing.bits`: the binding contributes, its own contribution is at
+/// The `Routing.bits`. The binding contributes, its own contribution is at
 /// 1e-5 or more, its additive mix is under 1, its additive mix is under
 /// 1 - 1e-6.
 const routeAlive = 1, routeActive = 2, routeMasking = 4, routeCovers = 8;
 
 /// Sets each binding's `Weight` and `Routing` from its clock and those of its
-/// chores, as the poses pass's walk reads them: the contribution is
+/// chores, as the poses pass's walk reads them. The contribution is
 /// `Controller.contribution`, its own times its chore's, 0 while it is not
 /// active, up to the root chore's controller. A binding under a chore
 /// without a root's row, such as a look-at's axis chore, gets 0 and no bits.

@@ -1,7 +1,7 @@
 // A controller's state in its object or in a row of the chore engine's store.
 part of 'controller.dart';
 
-/// The state of a [Controller]: in its fields, in the `Clock` row of a bound
+/// The state of a [Controller], in its fields, in the `Clock` row of a bound
 /// resource binding's controller or in the `RootClock` row of a bound root
 /// chore's controller. A binding's row holds its time, length, own
 /// contribution, additive mix and its looping, active and paused flags. A

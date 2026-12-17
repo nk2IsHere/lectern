@@ -71,9 +71,10 @@ components:
     t: f64
     run: u32
   # The inputs of a binding's routing in the poses pass, which the routing
-  # step writes there: whether it contributes (updated and its contribution
-  # at 1e-5 or more), whether its own contribution is at 1e-5 or more,
-  # whether its additive mix is under 1 and whether it is under 1 - 1e-6.
+  # step writes there. The bits say whether it contributes, updated and its
+  # contribution at 1e-5 or more, whether its own contribution is at 1e-5 or
+  # more, whether its additive mix is under 1 and whether it is under
+  # 1 - 1e-6.
   # A change is the signal that the agent's pose records are written again.
   Routing:
     bits: u8
@@ -91,12 +92,13 @@ components:
   # that holds it.
   SoundClock:
     order: f64
-  # A root chore's controller as its advance reads and writes it: the time,
-  # the length, the time scale, the scene's time scale that the advance
-  # writes before each step, the own contribution, the fade's start and end
-  # values, length, time and start time, and the flags. The step's result is
-  # in the next fields until Dart takes it: the time, the own contribution,
-  # the fade's time and the flags, and the events that need Dart.
+  # A root chore's controller as its advance reads and writes it, with the
+  # time, the length, the time scale, the scene's time scale that the
+  # advance writes before each step, the own contribution, the fade's start
+  # and end values, length, time and start time, and the flags. The step's
+  # result is in the next fields until Dart takes it, the time, the own
+  # contribution, the fade's time and the flags, with the events that need
+  # Dart.
   RootClock:
     time: f64
     length: f64

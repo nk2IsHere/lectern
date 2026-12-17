@@ -1,4 +1,4 @@
-// The poses pass's routing: an agent's pose records are written again only
+// The poses pass's routing. An agent's pose records are written again only
 // when an input of its walk changed, and kept from frame to frame otherwise.
 part of 'engine.dart';
 
@@ -83,9 +83,9 @@ extension ChoreEngineRouting on ChoreEngine {
     poses.opsPeek(e.id).routed = -1;
   }
 
-  /// The records of [agent]'s entity in the pose store for this frame: the
-  /// last frame's before its finish when they were written for the routing
-  /// version, else emptied.
+  /// The records of [agent]'s entity in the pose store for this frame. They
+  /// are the last frame's before its finish when they were written for the
+  /// routing version, and empty otherwise.
   PoseOps _opsFor(String agent) {
     final c = _currentFor(_slotOf(agent)), p = poses;
     p.place(c.entity);
