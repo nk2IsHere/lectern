@@ -108,6 +108,48 @@ void _run(ParticleEmitter e, double seconds, {double dt = 1 / 60}) {
 }
 
 void main() {
+  test('the store steps every updated emitter when it is made again during '
+      'the updates', () {
+    // Two bursts of 3,000 particles in a store with room for fewer: the
+    // second emitter's spawn makes it again in the middle of the frame's
+    // updates.
+    final small = S1ParticleStore(capacity: 2, records: 16);
+    final large = S1ParticleStore(records: 1 << 16);
+    final burst = <String, Object?>{
+      ..._fire,
+      'Emitter - Max Particles': 3000,
+      'Emitter - Spawn Burst Duration': 0.0,
+    };
+    List<double> ages(S1ParticleStore store) {
+      final es = [
+        for (var i = 0; i < 2; i++)
+          ParticleEmitter(
+            _params(burst),
+            _curves(n: 2),
+            _flame,
+            seed: 7 + i,
+            store: store,
+          ),
+      ];
+      for (var f = 0; f < 3; f++) {
+        for (final e in es) {
+          e.update(1 / 60, _torchWorld());
+        }
+        store.simulate(1 / 60);
+      }
+      return [
+        for (final e in es)
+          for (final q in e.particles) q.age,
+      ];
+    }
+
+    final a = ages(small), b = ages(large);
+    expect(a, hasLength(6000));
+    expect(small.stores, greaterThan(1));
+    expect(large.stores, 1);
+    expect(a, b);
+  });
+
   group('rate and pool', () {
     test('automatic: Max/LifeMax per second, pool Max', () {
       final p = _params(_fire);

@@ -24,6 +24,9 @@ final class S1ParticleStore {
   /// Moves each time a range of an entity moves.
   int moves = 0;
 
+  /// Stores made so far.
+  int stores = 0;
+
   /// The emitter of each entity, null for a free id.
   final emitters = <ParticleEmitter?>[];
 
@@ -49,6 +52,7 @@ final class S1ParticleStore {
     _capacity = capacity;
     _records = records;
     moves++;
+    stores++;
   }
 
   /// A new entity for the particles of [e].
@@ -100,12 +104,14 @@ final class S1ParticleStore {
     final ot = tables.particles, top = _w.highWater;
     final saved = <List<Object>?>[];
     final counts = Int32List(top), lengths = Int32List(top);
+    final stepped = Uint8List(top);
     for (var id = 0; id < top; id++) {
       if (emitters[id] == null) {
         saved.add(null);
         continue;
       }
       counts[id] = ot.count(id);
+      stepped[id] = ot.stepped(id);
       lengths[id] = ot.lifeLength(id);
       final o = ot.lifeOffset(id), n = counts[id];
       saved.add([
@@ -133,7 +139,9 @@ final class S1ParticleStore {
       for (var p = 0; p < _pools; p++) {
         _w.resizePool(p, id, lengths[id]);
       }
-      t.setCount(id, counts[id]);
+      t
+        ..setCount(id, counts[id])
+        ..setStepped(id, stepped[id]);
       final o = t.lifeOffset(id);
       for (final (i, (data, k)) in _columns(t).indexed) {
         switch (data) {

@@ -19,9 +19,11 @@ particle. S1's emitters keep their particles in typed lists of their own (`_Part
 
 ## The particle store
 
-`ParticleStore` holds a `FrameWriter` over `particles.yaml` in `mcsm_particles`. Only its isolate writes it and no
-reader attaches. It begins one frame when it is made and keeps that slot bound for its life, so a frame copies nothing
-forward. Each S2 bucket and each S2 emitter has one entity.
+Each season has a store of its own in `mcsm_particles`, a `FrameWriter` that only its isolate writes and that no reader
+attaches to. It begins one frame when it is made and keeps that slot bound for its life, so a frame copies nothing
+forward. A store whose entities or pools are full is made again at twice the size with the same ids.
+
+S2's `ParticleStore` (`minecraft2/particles.yaml`) has one entity for each bucket and each emitter.
 
 | Component | Fields | Written by |
 |---|---|---|
@@ -32,21 +34,33 @@ A record of `f` holds the place and the velocity, as the vectors' float32 storag
 quaternion. A record of `d` holds the sizes, life, age, rotation, rotation speed, colour, animation row, bounce, frame
 rate, the fill's last rotation with its cosine and sine, the sprite frame index and the emitter's entity. Integers are
 exact in a float64. A pool's range has room for twice the records it held when it last grew, and `count` gives the
-live ones. A store whose pools are full is made again at twice the size with the same ids.
+live ones.
 
 A bucket's records are its particles in the order of the exe's bucket: AddParticles appends, the simulation's deaths
 swap the last record in and an emitter that leaves the frame takes its records out in order. An emitter's records are
 the particles that its update spawned in this frame. AddParticles copies them to its bucket's end in the slots' order.
 The Particle spawn shapes read their source bucket's records, which hold none of this frame's spawns yet.
 
+S1's `S1ParticleStore` (`gameapp/particles.yaml`) has one entity for each emitter, as GameApp.exe's port gives each
+emitter its own bucket. Its `Particles` component has `count`, `stepped` and one pool per field: place, velocity,
+colour and size as float32, the largest size, life, age, rotation, rotation speed and frame rate as float64, the
+animation row, the sprite run, the hold and the fresh mark as integers. Every pool of an entity is resized together and
+has the same range. A session's `RuntimeParticles` has one store.
+
 ## Systems
 
-- `BucketStep`, a `ChunkSystem` over the buckets, runs the simulation of each bucket's records. It reads the emitters'
-  keys through the store's emitter list and runs on the store's isolate.
-- The fill reads a bucket's records for one view and writes their `fillRotation`, cosine and sine back.
-- The box of a bucket reads its records.
+- S2's `BucketStep`, a `ChunkSystem` over the buckets, runs the simulation of each bucket's records. It reads the
+  emitters' keys through the store's emitter list and runs on the store's isolate.
+- S1's bucket step is a `ChunkSystem` over the emitters whose update ran in the frame (`stepped`). The emitters'
+  updates of a frame now all run before it. Each emitter has a bucket of its own, so the order of the two steps across
+  emitters changes no value.
+- The fills read a bucket's records for one view. S2's fill writes the records' `fillRotation`, cosine and sine back.
+- The boxes of the buckets read their records.
+- S1's emitter world is the `Placement` world of its agent's entity in the sim's store, and for an agent that hangs
+  from a bone also its parent's, as the sim made them with `AgentWorld.worldInto`. The entity is found by the agent's
+  key once per serial of the store. A replica without a store walks its world by name as before.
 
-The emitters' keys, worlds and spawn state stay Dart objects in this step. A system that reads them runs on its
+The emitters' keys, curves, sprites and spawn state stay Dart objects in this part. A system that reads them runs on its
 store's isolate. The bucket step goes to a `WorkerPool` once the keys that it reads are columns of the emitters'
 entities, and only where a frame has many rows: part 4 found that a stage dispatched to workers for a few hundred rows
 made the build slower.
@@ -59,16 +73,16 @@ it. The spawn keeps its random draws in their order. Plans by digest and capture
 
 ## Steps
 
-1. The schema, `ParticleStore`, the bucket and emitter handles over it and `BucketStep`. The spawn writes its
+1. S2's schema, `ParticleStore`, the bucket and emitter handles over it and `BucketStep`. The spawn writes its
    particle into the emitter's records. The fill and the box read the bucket's records. The `Particle` objects and the
-   buckets' lists go. The tests of `mcsm_particles` read and write records.
-2. S1's emitters over the same store: `_ParticleStore` goes.
-3. Emitter keys as columns of the emitters' entities and the curves and sprites as asset tables, then the bucket step
-   and the fill on a `WorkerPool` where a frame has many rows.
-4. The fill into the plan's native blocks, which needs a block that the plan writer reserves in place of the copy of
-   `PlanBlockStore.put`.
-5. Emitter worlds from the sim store's entities in place of S1's walk by name.
-6. Checks once at the end: digests and captures of the brief, `alloc_check`, tests and lints, and the build's timing
+   buckets' lists go. The tests of `mcsm_particles` read and write records. Done.
+2. S1's emitters over a store of their own: each emitter's typed lists (`_ParticleStore`) go. Done.
+3. S1's emitter worlds from the sim store's entities in place of the walk by name. Done.
+4. Checks once at the end: digests and captures of the brief, `alloc_check`, tests and lints, and the build's timing
    against main on the RTX.
+5. Later: the emitter keys as columns of the emitters' entities and the curves and sprites as asset tables, then the
+   bucket steps and the fills on a `WorkerPool` where a frame has many rows.
+6. Later: the fills into the plan's native blocks, which needs a block that the plan writer reserves in place of the
+   copy of `PlanBlockStore.put`.
 
 ## Results
