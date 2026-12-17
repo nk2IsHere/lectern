@@ -284,6 +284,8 @@ Future<void> main(List<String> args) async {
         stdout.writeln('re-snapshot: same bytes');
       }
       if (diff) {
+        // The clocks of the live session's bindings are in its chore store.
+        a.runtime.engine.releaseClocks();
         final d = deepDiff(a, b, rules: snapDiffRules, max: max);
         if (d.isEmpty) {
           stdout.writeln('diff: same');

@@ -106,6 +106,8 @@ void main() {
         ..readSnapshot(reg, a.writeSnapshot(reg));
       luaRestoreCounters(lua);
       GameAgent.nextSerial = serial;
+      // The clocks of the live session's bindings are in its chore store.
+      a.runtime.engine.releaseClocks();
       expect(
         deepDiff(a, b, rules: snapDiffRules),
         isEmpty,

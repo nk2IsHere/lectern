@@ -491,12 +491,19 @@ class ChoreEngine {
   /// Closes the pose store, its workers and its tables. The engine must not
   /// evaluate after.
   Future<void> closePoses() async {
-    for (var i = 0; i < _roots.length; i++) {
-      _unbindRoot(_roots[i]);
-    }
+    releaseClocks();
     final p = _posesOrNull;
     _posesOrNull = null;
     await p?.close();
+  }
+
+  /// Takes the clocks of every playing chore's bindings back into their
+  /// objects, where a field by field comparison of two sessions reads them.
+  /// The next values pass binds them again.
+  void releaseClocks() {
+    for (var i = 0; i < _roots.length; i++) {
+      _unbindRoot(_roots[i]);
+    }
   }
 
   /// The bound bindings of each depth.
