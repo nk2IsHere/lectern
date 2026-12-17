@@ -90,4 +90,15 @@ void main() {
   // MCSM_BUILD_WORKERS sets the pool's workers, which run the reach from
   // the frame after the pool started.
   test('the reach of a store that grows, over 20 frames', frames);
+
+  // Each store grows before its pool has started.
+  test('the reach of a store that grows, on 2 workers', () async {
+    final workers = CasterStore.workers;
+    CasterStore.workers = 2;
+    try {
+      await frames();
+    } finally {
+      CasterStore.workers = workers;
+    }
+  });
 }

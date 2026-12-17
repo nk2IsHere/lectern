@@ -49,6 +49,9 @@ final class CasterStore {
   late Schedule _schedule;
   WorkerPool? _pool;
 
+  /// The start of the pool of the current store, null once it has ended.
+  Future<void>? _starting;
+
   /// Moves with each store made. An entity holds within the store it was
   /// spawned in.
   int stores = 0;
@@ -76,22 +79,27 @@ final class CasterStore {
 
   // alloc-cold: a pool starts once per store
   void _spawnPool(FrameWriter w) {
-    unawaited(
-      WorkerPool.spawn(
-        w,
-        workers: workers,
-        setup: buildSystems,
-        onThread: onWorkerThread,
-      ).then((pool) {
-        if (!identical(w, _w)) {
-          unawaited(pool.close());
-          return;
-        }
-        _pool = pool;
-        _schedule = Schedule(w, [pool.systems[0]], pool: pool);
-        _reach = pool.systems[0] as ReachLights;
-      }),
-    );
+    late final Future<void> s;
+    s = _starting =
+        WorkerPool.spawn(
+              w,
+              workers: workers,
+              setup: buildSystems,
+              onThread: onWorkerThread,
+            )
+            .then((pool) async {
+              if (!identical(w, _w)) {
+                await pool.close();
+                return;
+              }
+              _pool = pool;
+              _schedule = Schedule(w, [pool.systems[0]], pool: pool);
+              _reach = pool.systems[0] as ReachLights;
+            })
+            .whenComplete(() {
+              if (identical(_starting, s)) _starting = null;
+            });
+    unawaited(s);
   }
 
   /// Ends the open frame and starts the next.
@@ -125,15 +133,31 @@ final class CasterStore {
   /// Makes the store again at twice its capacity, with no casters and no
   /// lights and begins its first frame.
   void grow() {
-    final old = _w, pool = _pool;
+    final old = _w, pool = _pool, start = _starting;
     _pool = null;
+    _starting = null;
     if (_writing) old.publish();
     capacity *= 2;
     full = false;
     _open();
-    if (pool != null) unawaited(pool.close());
-    unawaited(old.close());
+    // The old store is freed after its pool's start has ended. That start
+    // closes the pool that it made for the old store.
+    unawaited(() async {
+      await _settled(start);
+      await pool?.close();
+      await old.close();
+    }());
     beginFrame();
+  }
+
+  /// Waits for [f] to end, without its error.
+  static Future<void> _settled(Future<void>? f) async {
+    if (f == null) return;
+    try {
+      await f;
+    } on Object {
+      return;
+    }
   }
 
   /// Writes caster [id]'s sphere and light groups [groups].
