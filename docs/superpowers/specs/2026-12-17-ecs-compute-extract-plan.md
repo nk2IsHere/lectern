@@ -49,7 +49,8 @@ also when nothing changed.
    makes the sim's reads change driven. An agent reader keeps the inputs of its last full read. These are the versions
    of the agent's and its camera's property sets, both worlds, the render size, the scene's priority, the rollover,
    the texture overrides' version and the text. A reader that finds them unchanged writes nothing and stops. A reader
-   of a skinned joint or of a subtitle reads in full each frame. Both change without a version.
+   of a skinned joint or of a subtitle reads in full each frame. Both change without a version. A scene mirror keeps
+   the list of its readers until the scenes' next `liveVersion`. A chore binding walks the playing chores by index.
 3. **The scenes' walk.** The extraction compares the active scenes with the last sent ones in each frame, every agent
    of each scene included. The agents change only with a new `liveVersion`. The walk now runs only then.
 4. **Later, after the property sets.** The binding moves to the UI isolate and reads the agents' rows, the worlds of
@@ -70,3 +71,37 @@ also when nothing changed.
 - The event log's lines for a player in another isolate. The frame's timings.
 
 ## Results
+
+The owner moved the timing pairs off the RTX for this part. The numbers below are rough. They come from `route_bench`
+in the JIT on the workstation with `MCSM_EXTRACT_PARTS=1`, the replica from 5 s before the window, main 383cd04bc with
+the timing commit (`exm`) and this branch (`ex4`, 97c966384) side by side under one load. The loads were about 35 in
+the first pair and 25 to 32 in the second. Times are in ms as p50/p90.
+
+| Part | BT main 1 | BT branch 1 | BT main 2 | BT branch 2 | Sky main | Sky branch |
+|---|---|---|---|---|---|---|
+| extract | 0.94 / 1.56 | 0.59 / 0.96 | 0.86 / 1.22 | 0.58 / 0.84 | 1.29 / 4.49 | 0.87 / 4.18 |
+| x.poses | 0.17 / 0.22 | 0.01 / 0.02 | 0.17 / 0.20 | 0.01 / 0.02 | 0.20 / 0.32 | 0.01 / 0.02 |
+| x.head | 0.13 / 0.22 | 0.01 / 0.03 | 0.10 / 0.14 | 0.00 / 0.03 | 0.09 / 0.12 | 0.03 / 0.04 |
+| x.rest | 0.24 / 0.40 | 0.22 / 0.32 | 0.24 / 0.36 | 0.22 / 0.30 | 0.37 / 2.38 | 0.31 / 1.70 |
+| x.worlds | 0.10 / 0.12 | 0.10 / 0.12 | 0.09 / 0.11 | 0.09 / 0.11 | 0.12 / 0.17 | 0.13 / 0.21 |
+| x.publish | 0.06 / 0.07 | 0.05 / 0.06 | 0.05 / 0.07 | 0.05 / 0.06 | 0.07 / 0.09 | 0.07 / 0.08 |
+| x.begin | 0.05 / 0.07 | 0.05 / 0.07 | 0.05 / 0.06 | 0.05 / 0.07 | 0.05 / 0.07 | 0.06 / 0.07 |
+| x.moved | 0.04 / 0.05 | 0.03 / 0.05 | 0.03 / 0.04 | 0.04 / 0.04 | 0.06 / 0.08 | 0.05 / 0.06 |
+| x.props, x.world and x.looks, the sum of p50 | 0.06 | 0.05 | 0.05 | 0.05 | 0.06 | 0.06 |
+
+The poses and the scenes' walk leave the extraction. In Beacon Town the pose mix wrote 1,371,573 poses in place and
+the sim store copied 212. In Sky City it wrote 1,801,478 and the store copied 565. The UI mod's frame changed little.
+A probe in Beacon Town found about 4 drawn agents read a frame. Most of them move. The cost of `x.rest` is the
+visibility checks of the hidden bound agents and of the mirrored scenes' agents, which are property reads. Step 4
+removes it.
+
+The checks ran on the workstation against main. The route fingerprints of the six windows equal main's. These are
+the courtyard, D1's route, the escape, Beacon Town, Fred Town and Sky City. A hash of the UI mod's frame bytes per
+frame equals main's over the six routes. The mirror check found no difference in the courtyard, D1's route, the
+escape, Beacon Town and Sky City. In Fred Town it ran without a difference until about 1300 s and then hit its time
+limit. The store check of Beacon Town found no difference. In Sky City the store check stops at 197.2 s on a `-0.0`
+anchor that main's store has too. The plan digests of Beacon Town and the escape equal main's. The captures of D1's
+route, Beacon Town, Fred Town and the courtyard equal main's byte for byte, events and audio included. Sky City's
+capture did not run while a gate held the lock. `alloc_check` passed over the gate's data. The tests of mcsm_chore,
+mcsm_runtime, mcsm_look, the UI mod and the player's sim passed. The lints passed. `flutter analyze` and the analyze
+lint report main's findings.
