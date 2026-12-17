@@ -645,4 +645,31 @@ void main() {
     }
     reader.close();
   });
+
+  test('a reader that holds every slot makes the store again', () {
+    // A reader that keeps every slot and binds none, as one on a busy
+    // isolate does. The writer then copies its last published slot into a
+    // new store, and the writes go on.
+    final s = PropertyStore();
+    final set = s.named('stall')..setLocal(1, 'int32', 0);
+    final stalled = PropsReader(keepMost: 100)..apply(s.takeTables());
+    final made = s.storesMade;
+    for (var f = 1; f <= 20; f++) {
+      set.setLocal(1, 'int32', f);
+      s.named('stall$f').setLocal(2, 'String', 's$f');
+      s.publish();
+      expect(s.checkRows(), isNull);
+    }
+    expect(s.storesMade, greaterThan(made));
+    expect(s.publishCensus, isNot(contains(' 0 slot waits')));
+    // A reader of the new store reads the last frame.
+    final fresh = PropsReader()..apply(s.takeTables());
+    final frame = s.publish();
+    expect(fresh.bind(s.storesMade, frame), isTrue);
+    final e = fresh.setOf('runtime:stall');
+    expect(fresh.valueAt(fresh.get(e, 1)), 20);
+    expect(fresh.valueAt(fresh.get(fresh.setOf('runtime:stall9'), 2)), 's9');
+    stalled.close();
+    fresh.close();
+  });
 }

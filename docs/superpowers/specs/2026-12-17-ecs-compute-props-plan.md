@@ -126,11 +126,14 @@ reads write. They stay in the published store and stamp their pages like any wri
 with the rest. A census of the copied bytes (`FrameWriter.copiedBytes`) decides whether they move to an unpublished
 store of their own later.
 
-**Slots.** The store has 6 slots, as the sim store has. Each slot holds the whole store, which is about 1 MB at its
-first size and doubles with each making again. The UI binds the slot of each frame that it applies. The build
-keeps the slots of the frames that it has not built and binds the one it builds, as it does with the sim store. A
-`begin` that finds every slot held leaves no open frame. The sim then waits for a slot before its next tick
-(`waitForSlot`), and `slotWaits` counts those waits. A write outside an open frame throws.
+**Slots.** The store has 2 slots until its tables are first taken and 6 after, as the sim store has. Each slot holds
+the whole store, which is about 1 MB at its first size and doubles with each making again. The UI binds the slot of
+each frame that it applies and keeps one more at most. The build keeps two at most of the frames that it has not
+built and binds the one it builds. A third arrival binds the newest and lets the older go, and a frame whose slot
+went reads the newer one. So the readers hold five slots at most, and the writer finds the sixth. A reader on a busy
+isolate still holds every slot that arrives while it is busy. A `begin` that finds every slot held makes the store
+again from the slot just published, which the store's own reader on the sim holds, and the next frame's tables start
+the new store. `slotWaits` counts those. The sim never waits and never loses a write.
 
 **A store made again.** The making again of the store gives a new writer with new slots. Its descriptor goes in the
 next frame's tables. A reader attaches to the new store when it applies those tables. It keeps its reader of the old

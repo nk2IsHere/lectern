@@ -475,8 +475,10 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   store whole and makes it again with six slots. Each `GameView` with a sim store reader has a `PropsReader`, which
   attaches to each store that the tables start, keeps the slots that arrive and binds the store's frame of each
   snapshot that it applies (`GameView.slotArrival` waits for it). The UI's reader keeps one slot unbound at most and
-  the build's two, which leaves the writer a free slot. A publish that finds every slot held throws. A store made
-  again closes 8 frames later, while the readers move to the new one. A reader finds a set by its store key and a key
+  the build's two, which leaves the writer a free slot. A reader on a busy isolate holds every slot that arrives
+  meanwhile. A publish that then finds every slot held copies the slot just published into a new store with free
+  slots, through the store's own reader of its last slot, and counts a slot wait (`PropertyStore.publishCensus`). A
+  store made again closes 8 frames later, while the readers move to the new one. A reader finds a set by its store key and a key
   in it or its parents (`PropsReader.get`) and reads a record's form, type, version and words. Nothing reads through
   it yet.
 - The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form with the type

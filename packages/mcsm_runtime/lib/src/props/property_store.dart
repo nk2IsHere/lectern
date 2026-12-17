@@ -103,7 +103,8 @@ class PropertyStore {
   PropTables? takeTables() => _rows.takeTables();
 
   /// The frames published, the bytes that the last begin copied forward
-  /// and the publishes that found every slot held.
+  /// and the publishes that found every slot held, each of which made the
+  /// store again.
   String get publishCensus =>
       'props store: ${_rows.published} frames published, '
       '${_rows.copiedBytes} bytes copied last, ${_rows.slotWaits} slot waits';

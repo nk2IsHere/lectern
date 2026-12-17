@@ -649,10 +649,11 @@ class FrameExtractor {
       props: props,
       // The property store's frame ends with its delta. A write after it
       // lands in the next frame. The tables come first, as their first take
-      // makes the store again with the readers' slots.
+      // makes the store again with the readers' slots. A publish that finds
+      // every slot held makes a new store, whose tables come next frame.
       propsTables: rt.props.takeTables(),
-      propsFrame: rt.props.publish(),
       propsStore: rt.props.storesMade,
+      propsFrame: rt.props.publish(),
       stateOrder: order,
       moved: moved,
       world: world,

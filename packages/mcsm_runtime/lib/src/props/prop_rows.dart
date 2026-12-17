@@ -147,6 +147,17 @@ final class _PropRows {
     _t = PropsTables(_w);
     _memory.writer = _w;
     _makeViews();
+    if (slots > 2) {
+      // The store's own reader of its last published slot, which a store
+      // made again when every slot is held copies from.
+      final self = _self = FrameReader.attach(propsSchema, _w.describe());
+      _selfT = PropsTables(self);
+      _selfBits = self.poolViews(2).i64();
+      self.listen(_onSelf);
+    } else {
+      _self = null;
+      _selfT = null;
+    }
     stores++;
     _storeNew = true;
     // The writes land in the open frame, which [publish] publishes.
@@ -163,6 +174,11 @@ final class _PropRows {
     empty = _t.propIndex.entriesOffset(e);
     _bind();
   }
+
+  FrameReader? _self;
+  PropsTables? _selfT;
+  List<Int64List> _selfBits = const [];
+  static void _onSelf(int frame) {}
 
   /// The views of each slot's pools, made once per store.
   var _crcs = <Int64List>[], _infos = <Uint32List>[];
@@ -224,12 +240,12 @@ final class _PropRows {
       _bind();
       return;
     }
+    // Readers that have not run since hold every slot. The slot just
+    // published goes into a new store with free slots, which the readers
+    // attach to with the next frame's tables.
     frame--;
     slotWaits++;
-    throw StateError(
-      'The readers of the property store hold all of its $slots slots. '
-      'The sim has no frame for its writes: ${_w.describeHolds()}',
-    );
+    _remake(fromSelf: true);
   }
 
   /// Stamps the pages of the elements [from] to [to] of pool [pool], each
@@ -544,8 +560,18 @@ final class _PropRows {
     int? parents,
     int? found,
     int? foundSlots,
+    bool fromSelf = false,
   }) {
-    final old = _w, oldT = _t, oldValues = values, oldFound = this.found;
+    final self = _self;
+    if (fromSelf && (self == null || self.slot < 0)) {
+      throw StateError('The property store has no frame open and no slot.');
+    }
+    // From the store's open frame, or from its last published slot when
+    // no frame is open.
+    final oldWriter = _w;
+    final FrameStore old = fromSelf ? self! : _w;
+    final oldT = fromSelf ? _selfT! : _t;
+    final oldValues = values, oldFound = this.found;
     if (capacity != null) _capacity = capacity;
     if (records != null) {
       _pools['PropRecords.crc'] = records;
@@ -560,7 +586,7 @@ final class _PropRows {
     }
     if (foundSlots != null) _pools['PropFound.hash'] = foundSlots;
     final hw = old.highWater;
-    final oldBits = wordBits;
+    final oldBits = fromSelf ? _selfBits[self!.slot] : wordBits;
     _make();
     // The empty index takes entity 0 again. The other entities keep their
     // ids.
@@ -581,8 +607,9 @@ final class _PropRows {
       _w.despawn(id);
     }
     gen++;
+    self?.close();
     // A reader reads the old store until it binds a frame of this one.
-    _memory.retire(old, _tablesOn ? published + 8 : null);
+    _memory.retire(oldWriter, _tablesOn ? published + 8 : null);
   }
 
   void _copySet(PropsTables old, int id) {
