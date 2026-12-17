@@ -79,7 +79,7 @@ with the store path reachable, the readers of `SkinTable.rows`, such as `viewWor
 the build's gather run for every agent, and the skin batch's and the rig volumes' loops, met a view of the native rows
 beside Dart's own lists, and each float that they read was boxed. Giving the whole native table in place of the view
 left the numbers as they were; copying the rows into the agent's own list brought them to main's. The fix is commit
-d60904fec on `fix-ecsc3-alloc` (part 3 alone) and the copies in this part's `JointTable`.
+b702093fa on `fix-ecsc3-alloc` (part 3 alone) and the copies in this part's `JointTable`.
 
 ## Steps
 
@@ -95,8 +95,8 @@ d60904fec on `fix-ecsc3-alloc` (part 3 alone) and the copies in this part's `Joi
 
 ## Results
 
-Measured on the workstation, the branch at 56035ca8a (step 1 and the copies), part 3's head 70dd4ed2a, main 58d166da9
-(part 4 and part 2) and `fix-ecsc3-alloc` d60904fec (part 3 and its fix alone).
+Measured on the workstation, the branch at afae3ddd2 (step 1 and the copies), part 3's head 70dd4ed2a, main 58d166da9
+(part 4 and part 2) and `fix-ecsc3-alloc` b702093fa (part 3 and its fix alone).
 
 ### Exactness
 
@@ -131,3 +131,45 @@ The tests of mcsm_runtime, mcsm_game (peak 9,354 MB), mcsm_look and the player's
 alloc and game_names pass. `flutter analyze` of the player gives main's 7 infos. `dart analyze` of mcsm_look and
 mcsm_game on the Mac gives main's one info each. `privacy_check` needs the private repository, which the workstation
 lacks, and the analyze lint's Flutter, clippy and format parts do not run in the container.
+
+### Timing
+
+The player on the RTX under the timing lock, release builds, each route from its start without snapshots, the build's
+CPU in ms at p50, p90 and p99 on the frames of one plan. Load is the machine's load average at the run's start and
+end. The escape and Sky City pose the sim on its isolate, the courtyard and Beacon Town on 4 workers. The joint system
+runs on the build isolate. Main has part 4, which the branch lacks. Part 3's head is the branch's base.
+
+| Window | Run | Load | One-plan build |
+|---|---|---|---|
+| The escape, 752 to 800 s | main, under a gate's tests | 6.6, 7.7 | 7.56 / 9.93 / 13.30 |
+| | branch | 3.7, 2.4 | 4.01 / 5.44 / 7.88 |
+| | main | 2.8, 1.9 | 3.98 / 5.93 / 7.91 |
+| | branch | 1.3, 1.3 | 3.99 / 5.67 / 7.70 |
+| | part 3's head | 1.5, 1.6 | 3.99 / 5.69 / 7.71 |
+| | branch | 1.6, 1.6 | 4.18 / 6.34 / 9.06 |
+| The courtyard, 3 to 21 s | branch | 2.1, 2.0 | 2.05 / 2.42 / 3.99 |
+| | main | 1.6, 2.1 | 1.73 / 2.08 / 3.48 |
+| | part 3's head | 1.5, 1.3 | 2.00 / 2.39 / 3.81 |
+| | branch | 1.2, 1.1 | 1.89 / 2.33 / 3.82 |
+| Beacon Town, 435 to 490 s | branch, the load rising in the run | 1.5, 4.3 | 3.68 / 4.97 / 7.64 |
+| | main | 2.4, 1.6 | 3.05 / 4.14 / 4.96 |
+| Sky City, 2375 to 2416 s | branch | 1.9, 1.4 | 3.29 / 4.47 / 6.99 |
+| | main | 2.9, 1.5 | 3.19 / 4.13 / 5.70 |
+
+Step 1 gives no gain that the runs show. Against part 3's head the courtyard's median falls by 0.11 ms in one pair and
+the escape's rises by 0.19 in the other, which is within the spread of one tree's runs. The JointInfo blocks, their
+copies and the posed boxes were about 12 % of the escape's build in part 4's profile of main. Main's courtyard is
+0.3 ms faster than part 3's head and the branch, which is part 4's work on S1's view and walks. Beacon Town's branch
+run was slower in the sim's tick too, 4.24 against 3.32 ms at the median, as the machine's load rose during it. It
+was not repeated.
+
+### Open items
+
+- Skin once's joint table and S2's palettes still copy the JointInfo blocks and the skin rows. Writing them in place
+  needs the frame's layout of the tables before the draws are made.
+- The frame source copies each changed entity's joints and skin rows once per pose into lists of the agent's own.
+  Native lists in every reader, `_identityRows` and the posed tables included, would let the readers read the rows in
+  place.
+- Steps 2 and 3 need part 4's build store and start after the rebase.
+- Captures of Fred Town, the escape and Sky City were not compared. The player with `MCSM_ECS=off` was not run.
+- Beacon Town's timing needs a pair at a steady load.
