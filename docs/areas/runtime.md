@@ -111,6 +111,13 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   alone. A state's pose and absolute pose are views over two ranges of the agent's entity, the one that the latest
   state does not hold written each frame. The other readers of the sim's isolate, the world's joint poser and the
   sim's frame store, read the views in place.
+- The same store holds the clock of each resource binding of a playing chore (the
+  [control plan](../superpowers/specs/2026-12-17-ecs-compute-control-plan.md)): its time, own contribution, additive
+  mix, chore time and length, with its `Time`, `contribution` and `additive` curves as rows of an asset table. Each
+  frame the live roots write their time, and the chunk system `ClockStep` sets the bindings from it one nesting depth
+  at a time on the same workers, with `ResourceBinding.update`'s arithmetic. A binding's controller reads and writes
+  its row from its root's first frame to the root's removal. The look-at axis chores, whose time the solve sets, and
+  `relativeVelocity`'s update of one chore run `ResourceBinding.update` over the same rows.
 - The detailed rules, with addresses and oracle evidence, are in [properties](../formats/telltale/engine-api/properties.md)
   "Chore-written values", [chore-values](../formats/telltale/chore-values.md) and
   [chore-mixing](../formats/telltale/chore-mixing.md).
