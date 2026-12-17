@@ -332,12 +332,16 @@ final class ChorePoses {
   Future<void> _restart() {
     final old = _pool;
     final retired = assets.takeRetired();
+    final prev = starting;
     _pool = null;
     _pooled = null;
     final n = workers;
     final w = _w;
+    final gen = assets.generation;
     final context = assets.describe();
     final done = () async {
+      // A start under way attaches to the tables that this one retires.
+      await _settled(prev);
       if (old != null) await old.close();
       for (final t in retired) {
         t.close();
@@ -350,7 +354,10 @@ final class ChorePoses {
         context: context,
         onThread: raiseThreadQos,
       );
-      if (!identical(w, _w) || workers != n || _pool != null) {
+      if (!identical(w, _w) ||
+          workers != n ||
+          _pool != null ||
+          gen != assets.generation) {
         await pool.close();
         return;
       }
@@ -360,10 +367,21 @@ final class ChorePoses {
       local.assets = _views;
       _pooled = Schedule(w, pool.systems, pool: pool);
     }();
-    final s = starting = done.whenComplete(() {
-      if (identical(starting, done)) starting = null;
+    late final Future<void> s;
+    s = starting = done.whenComplete(() {
+      if (identical(starting, s)) starting = null;
     });
     return s;
+  }
+
+  /// Waits for [f] to end, without its error.
+  static Future<void> _settled(Future<void>? f) async {
+    if (f == null) return;
+    try {
+      await f;
+    } on Object {
+      return;
+    }
   }
 
   // alloc-cold: tables made again
@@ -395,7 +413,7 @@ final class ChorePoses {
 
   // alloc-cold: a store too small
   void _remake({int? capacity, String? pool, int? size}) {
-    final old = _w, oldT = tables, oldPool = _pool;
+    final old = _w, oldT = tables, oldPool = _pool, prev = starting;
     if (capacity != null) _capacity = capacity;
     if (pool != null) _records[pool] = size!;
     final hw = old.highWater;
@@ -464,6 +482,7 @@ final class ChorePoses {
     _pool = null;
     _pooled = null;
     unawaited(() async {
+      await _settled(prev);
       await oldPool?.close();
       await old.close();
     }());
