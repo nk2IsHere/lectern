@@ -64,17 +64,22 @@ class ResourceBinding {
   /// chore's eval time, with no clamp or wrap of its own.
   bool get timeSynced => timeCurve == null;
 
+  @pragma('vm:prefer-inline')
   double get time => controller.time;
+  @pragma('vm:prefer-inline')
   double get contribution => controller.contribution;
+  @pragma('vm:prefer-inline')
   double get additiveMix => controller.additiveMix;
 
   /// The owning chore's time at the last [update] (where the resource's own
   /// curves, and its targeted-blocking frame, are evaluated).
+  @pragma('vm:prefer-inline')
   double get choreTime {
     final c = controller;
     return c.clock < 0 ? _choreTime : c.clocks!.tables.clock.choreTime(c.clock);
   }
 
+  @pragma('vm:prefer-inline')
   set choreTime(double v) {
     final c = controller;
     if (c.clock < 0) {
@@ -87,6 +92,7 @@ class ResourceBinding {
   /// [update] has run since the chore started: the resource's curves are on
   /// its controller (a nested chore's controller is still at its defaults,
   /// contribution 1, before that).
+  @pragma('vm:prefer-inline')
   bool get updated {
     final c = controller;
     return c.clock < 0
@@ -94,6 +100,7 @@ class ResourceBinding {
         : c.clocks!.tables.clock.flags(c.clock) & clockUpdated != 0;
   }
 
+  @pragma('vm:prefer-inline')
   set updated(bool v) {
     final c = controller;
     if (c.clock < 0) {

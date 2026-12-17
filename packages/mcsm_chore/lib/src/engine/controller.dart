@@ -116,7 +116,9 @@ class Controller {
   ChorePoses? clocks;
   int clock = -1;
 
+  @pragma('vm:prefer-inline')
   double get time => clock < 0 ? _time : clocks!.tables.clock.time(clock);
+  @pragma('vm:prefer-inline')
   set time(double v) {
     if (clock < 0) {
       _time = v;
@@ -125,7 +127,9 @@ class Controller {
     }
   }
 
+  @pragma('vm:prefer-inline')
   double get length => clock < 0 ? _length : clocks!.tables.clock.length(clock);
+  @pragma('vm:prefer-inline')
   set length(double v) {
     if (clock < 0) {
       _length = v;
@@ -134,9 +138,11 @@ class Controller {
     }
   }
 
+  @pragma('vm:prefer-inline')
   bool get looping => clock < 0
       ? _looping
       : clocks!.tables.clock.flags(clock) & clockLooping != 0;
+  @pragma('vm:prefer-inline')
   set looping(bool v) {
     if (clock < 0) {
       _looping = v;
@@ -147,8 +153,10 @@ class Controller {
   }
 
   /// This controller's own weight; [contribution] multiplies in the parents'.
+  @pragma('vm:prefer-inline')
   double get ownContribution =>
       clock < 0 ? _own : clocks!.tables.clock.own(clock);
+  @pragma('vm:prefer-inline')
   set ownContribution(double v) {
     if (clock < 0) {
       _own = v;
@@ -158,8 +166,10 @@ class Controller {
   }
 
   /// 1 − `additive(t)`.
+  @pragma('vm:prefer-inline')
   double get additiveMix =>
       clock < 0 ? _additive : clocks!.tables.clock.additive(clock);
+  @pragma('vm:prefer-inline')
   set additiveMix(double v) {
     if (clock < 0) {
       _additive = v;
