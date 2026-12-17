@@ -9,22 +9,26 @@ import 'dart:collection';
 import 'dart:mirrors';
 import 'dart:typed_data';
 
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 /// Fields left out of the comparison: `Class.field` (the declaring class),
 /// or `Class.*` for a whole class. [byValue] lists the classes and the
 /// `Class.field` values that are compared without identity, with their
 /// elements. [unordered] lists the `Class.field` sets that are compared
-/// without their order.
+/// without their order. [views] gives an object a value that is compared
+/// besides its fields, such as what it holds outside the Dart heap.
 class DiffRules {
   DiffRules(
     Iterable<String> ignore, {
     Iterable<String> byValue = const [],
     Iterable<String> unordered = const [],
+    this.views = const [],
   }) : _ignore = ignore.toSet(),
        _byValue = byValue.toSet(),
        _unordered = unordered.toSet();
   final Set<String> _ignore, _byValue, _unordered;
+  final List<(String, Object? Function(Object) view)> views;
 
   bool skips(String cls, String field) =>
       _ignore.contains('$cls.$field') || _ignore.contains('$cls.*');
@@ -44,6 +48,7 @@ final snapDiffRules = DiffRules(
   snapDiffIgnore,
   byValue: snapDiffByValue,
   unordered: snapDiffUnordered,
+  views: snapDiffViews,
 );
 
 class _Pair {
@@ -216,6 +221,10 @@ List<String> deepDiff(
           weak.add((x, y as SnapWeakMap, path));
         default:
           if (x is Stopwatch || x is Zone || x is Future) break;
+          for (final (name, view) in skip.views) {
+            final vx = view(x);
+            if (vx != null) pair(vx, view(y), '$path.$name', value: value);
+          }
           final im = reflect(x), im2 = reflect(y);
           ClassMirror? cm = im.type;
           while (cm != null && cm.reflectedType != Object) {
@@ -389,6 +398,11 @@ const snapDiffIgnore = [
   'PropSet._inherited',
   'PropSet._keysVisit', 'PropSet._queued', 'PropSet._sent', 'PropSet._all',
   'PropSet._struct', 'PropSet._dirtyList', 'PropSet._dirtyN',
+  // The own keys' records are compared by [snapDiffViews]. Their places in
+  // the store differ and a restored set has no removed records.
+  'PropSet._rows', 'PropSet._e', 'PropSet._rec', 'PropSet._inf',
+  'PropSet._idx', 'PropSet._mask', 'PropSet._gen', 'PropSet._used',
+  'PropSet._cap', 'PropertyStore._rows',
   'PropertyStore._load',
   'PropertyStore._tracking', 'PropertyStore._dirty', 'PropertyStore._byId',
   'PropertyStore._keyMarks', 'PropertyStore._cbKeys',
@@ -575,3 +589,12 @@ const snapDiffByValue = [
 
 /// The sets that only answer membership. A snapshot writes them sorted.
 const snapDiffUnordered = ['DrawnAgents.inView', 'DrawnAgents.mixed'];
+
+/// A property set's own keys in their order with their values, which are
+/// records of the property store's own store.
+final snapDiffViews = <(String, Object? Function(Object))>[
+  (
+    'ownKeys',
+    (x) => x is PropSet ? {for (final k in x.ownKeys) k: x.own(k)} : null,
+  ),
+];

@@ -113,8 +113,8 @@ extension PropSetKeys on PropSet {
         flags: _flags,
         parents: parentIds,
         writeTarget: target,
-        keys: [..._keys.keys],
-        values: [..._keys.values],
+        keys: [..._ownKeys],
+        values: [..._ownValues],
       );
     } else {
       final dirtyN = _dirtyN;
@@ -129,15 +129,14 @@ extension PropSetKeys on PropSet {
       } else {
         keys = [
           for (var i = 0; i < dirtyN; i++)
-            if (!inserted.contains(dirty[i]) || !_keys.containsKey(dirty[i]))
-              dirty[i],
-          for (final k in _keys.keys)
+            if (!inserted.contains(dirty[i]) || !_holds(dirty[i])) dirty[i],
+          for (final k in _ownKeys)
             if (inserted.contains(k)) k,
         ];
       }
       final values = List<PropValue?>.filled(keys.length, null);
       for (var i = 0; i < keys.length; i++) {
-        values[i] = _keys.keyValue(keys[i]);
+        values[i] = _ownValue(keys[i]);
       }
       c = PropSetChange(
         id,
@@ -151,7 +150,7 @@ extension PropSetKeys on PropSet {
         values: values,
         tail: inserted == null
             ? null
-            : keys.length - inserted.where(_keys.containsKey).length,
+            : keys.length - inserted.where(_holds).length,
       );
     }
     _sent = true;
@@ -167,15 +166,15 @@ extension PropSetKeys on PropSet {
     var s = this;
     for (var guard = 0; guard < 16; guard++) {
       final t = s.writeTarget;
-      if (s._keys.keyHeld(crc) || t == null) return s;
+      if (s._holds(crc) || t == null) return s;
       s = t;
     }
     return s;
   }
 
   void _writeLocal(int crc, String type, Object? value) {
-    if (!_keys.keyHeld(crc)) _noteInsert(crc);
-    _keys.keyPut(crc, PropValue(type, value));
+    if (!_holds(crc)) _noteInsert(crc);
+    _putKey(crc, PropValue(type, value));
     _ownContainer(crc, type, value);
     store._touch(crc, this);
     _noteKey(crc);
@@ -190,7 +189,7 @@ extension PropSetKeys on PropSet {
     if (_keysAt == v) return _keysMemo;
     if (_keysVisit == walk) return null;
     _keysVisit = walk;
-    var out = _keys.keys.toList()..sort(PropSet._unsigned);
+    var out = _ownKeys.toList()..sort(PropSet._unsigned);
     for (final p in parents) {
       final pk = p._sortedKeys(walk);
       if (pk == null) return null;
@@ -203,7 +202,7 @@ extension PropSetKeys on PropSet {
 
   PropSet? _ownerOf(int crc, Set<PropSet> seen) {
     if (!seen.add(this)) return null;
-    if (_keys.keyHeld(crc)) return this;
+    if (_holds(crc)) return this;
     for (final p in parents) {
       final o = p._ownerOf(crc, seen);
       if (o != null) return o;
@@ -225,7 +224,7 @@ extension PropSetKeys on PropSet {
   PropValue? _get(int crc, int epoch) {
     if (_visit == epoch) return null;
     _visit = epoch;
-    final v = _keys.keyValue(crc);
+    final v = _ownValue(crc);
     if (v != null) return v;
     for (final p in parents) {
       final pv = p._get(crc, epoch);
@@ -243,7 +242,7 @@ extension PropSetKeys on PropSet {
       store._queue(this);
     }
     for (final c in _children) {
-      if (!c._keys.keyHeld(crc)) c._mark(crc);
+      if (!c._holds(crc)) c._mark(crc);
     }
   }
 }

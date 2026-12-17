@@ -1,17 +1,22 @@
 // Property sets with parents, local overrides and deferred key callbacks
 // (see formats/telltale/engine-api/properties.md).
+import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
     show KeyMarks, SliceAgent, lowerName, manifestValueOrigin;
+import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../core/runtime.dart' show manifestAgentKeys;
+import 'props.g.dart';
 
-part 'prop_key_map.dart';
+part 'prop_inherited.dart';
+part 'prop_rows.dart';
 part 'prop_set.dart';
+part 'prop_set_rows.dart';
 part 'prop_set_keys.dart';
 part 'prop_set_snap.dart';
 part 'prop_value.dart';
@@ -26,6 +31,9 @@ class PropertyStore {
 
   final Map<String, Object?>? Function(String file) _load;
   final _sets = <String, PropSet?>{};
+
+  /// The sets' own keys as records.
+  final _rows = _PropRows();
   int _ids = 0;
 
   // --- Replication ----------------------------------------------------------
@@ -95,7 +103,7 @@ class PropertyStore {
     for (final (i, c) in delta.sets.indexed) {
       final s = sets[i];
       if (c.full) {
-        s._keys.clear();
+        s._clearKeys();
         structClock++;
         sharedStructClock++;
         _keyMarks?.markAll();
@@ -104,8 +112,8 @@ class PropertyStore {
       for (final (j, k) in c.keys.indexed) {
         _touch(k, s);
         final v = c.values[j];
-        if (v == null || j >= tail) s._keys.remove(k);
-        if (v != null) s._keys[k] = v;
+        if (v == null || j >= tail) s._dropKey(k);
+        if (v != null) s._putKey(k, v);
       }
       if (c.parents case final ps?) {
         structClock++;

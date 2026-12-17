@@ -477,4 +477,35 @@ void main() {
     expect(s.own(keys[0])?.value, 100);
     expect(s.ownKeys.toList(), [keys[6], keys[7], keys[0]]);
   });
+
+  test('the store of rows made again keeps every set and its keys', () {
+    // More sets and records than the first store holds: the store is made
+    // again for its entities and for its pools while sets keep growing.
+    final sets = <PropSet>[];
+    final want = <Map<int, int>>[];
+    for (var n = 0; n < 2500; n++) {
+      final s = store.named('grow$n');
+      final w = <int, int>{};
+      for (var i = 0; i < n % 41; i++) {
+        final k = (n * 7919 + i) * -0x61c8864680b583eb;
+        s.setLocal(k, 'int32', n + i);
+        w[k] = n + i;
+        if (i % 5 == 4) {
+          final first = w.keys.first;
+          s.removeKey(first);
+          w.remove(first);
+        }
+      }
+      sets.add(s);
+      want.add(w);
+    }
+    for (var n = 0; n < sets.length; n++) {
+      final s = sets[n];
+      for (final MapEntry(:key, :value) in want[n].entries) {
+        expect(s.own(key)?.value, value);
+      }
+      expect(s.ownKeys.toList(), want[n].keys.toList());
+      expect(s.own(n * 31 + 1), isNull);
+    }
+  });
 }

@@ -5,7 +5,10 @@ part of 'property_store.dart';
 /// key-callback records.
 class PropSet {
   PropSet._(this.store, this.name, [this.storeKey, this._local = false])
-    : id = ++store._ids {
+    : id = ++store._ids,
+      _rows = store._rows,
+      _idx = store._rows.empty,
+      _gen = store._rows.gen {
     if (store._tracking) _noteAll();
   }
 
@@ -52,7 +55,11 @@ class PropSet {
   }
 
   /// A set a snapshot's restore makes (id given; not tracked yet).
-  PropSet._snap(this.store, this.name, this.id, this.storeKey) : _local = false;
+  PropSet._snap(this.store, this.name, this.id, this.storeKey)
+    : _local = false,
+      _rows = store._rows,
+      _idx = store._rows.empty,
+      _gen = store._rows.gen;
 
   final PropertyStore store;
   final String name;
@@ -74,7 +81,16 @@ class PropSet {
   }
 
   int _flags = 0;
-  final _keys = _KeyMap();
+
+  /// The places of the own keys' records in the store of rows
+  /// ([PropSetRows]). [_e] is the set's entity, −1 before its first key.
+  /// [_rec] is its first record, [_inf] the first word of its infos and
+  /// [_idx] and [_mask] its index, as of the store's generation [_gen].
+  /// [_used] counts the records, [_live] those with a value and [_cap] the
+  /// room.
+  final _PropRows _rows;
+  int _e = -1, _rec = 0, _inf = 0, _idx, _mask = 0, _gen;
+  int _used = 0, _live = 0, _cap = 0;
   final parents = <PropSet>[];
 
   /// [PropertyStore.clock] at this set's last change (own keys written,
@@ -197,7 +213,7 @@ class PropSet {
     if (added is List || added is Map) _adopt(added!, owners);
     for (final (set, crc, top) in owners) {
       _mutated[top] = true;
-      if (identical(set._keys.keyValue(crc)?.value, top)) {
+      if (identical(set._ownValue(crc)?.value, top)) {
         set.store._keyMarks?.mark(crc);
         set
           ..snapDirty = true
@@ -245,7 +261,7 @@ class PropSet {
     final seen = <PropSet>{};
     void walk(PropSet s) {
       if (!seen.add(s)) return;
-      out.addAll(s._keys.keys);
+      out.addAll(s._ownKeys);
       if (parents) s.parents.forEach(walk);
     }
 
@@ -321,14 +337,14 @@ class PropSet {
     _bump();
   }
 
-  Iterable<int> get ownKeys => _keys.keys;
-  PropValue? own(int crc) => _keys.keyValue(crc);
+  Iterable<int> get ownKeys => _ownKeys;
+  PropValue? own(int crc) => _ownValue(crc);
 
   /// The value: own keys, then the parents depth first in list order.
   PropValue? get(int crc) {
-    // Unboxed all the way ([_KeyMap.at]): a crc64 seldom fits a small
-    // integer, and a map lookup boxed it at every set walked (perf).
-    final v = _keys.keyValue(crc);
+    // The key stays unboxed. A crc64 seldom fits a small integer. A boxed
+    // key would cost an allocation at every set walked.
+    final v = _ownValue(crc);
     if (v != null || parents.isEmpty) return v;
     // A released set's deep version no longer follows its parents.
     if (_released) {
@@ -362,7 +378,7 @@ class PropSet {
       final c = cs[i];
       // A child that holds the key answers it itself, and so do the sets
       // that inherit it from that child.
-      if (!c._keys.keyHeld(crc)) c._forgetFrom(crc, epoch);
+      if (!c._holds(crc)) c._forgetFrom(crc, epoch);
     }
   }
 
@@ -388,7 +404,7 @@ class PropSet {
     final cur = get(crc);
     if (cur == null) return false;
     final t = _target(crc);
-    final own = t._keys.keyValue(crc);
+    final own = t._ownValue(crc);
     if (own != null && propEquals(own.type, own.value, value)) return true;
     t._writeLocal(crc, (own ?? cur).type, value);
     return true;
@@ -398,9 +414,9 @@ class PropSet {
   /// target); an existing local key keeps its type and value.
   void create(int crc, String type, Object? value) {
     final t = _target(crc);
-    if (t._keys.containsKey(crc)) return;
+    if (t._holds(crc)) return;
     t._noteInsert(crc);
-    t._keys.keyPut(crc, PropValue(type, value));
+    t._putKey(crc, PropValue(type, value));
     t._ownContainer(crc, type, value);
     store._touch(crc, t);
     t._noteKey(crc);
@@ -409,20 +425,20 @@ class PropSet {
 
   /// The local value that [setLocal] of [crc] compares a new value with,
   /// the write target's own.
-  PropValue? localTarget(int crc) => _target(crc)._keys.keyValue(crc);
+  PropValue? localTarget(int crc) => _target(crc)._ownValue(crc);
 
   /// A local write that creates the key with [type] if this set lacks it
   /// (`SetKeyValue<T>(…, create = 1)`); an equal value changes nothing.
   void setLocal(int crc, String type, Object? value) {
     final t = _target(crc);
-    final cur = t._keys.keyValue(crc);
+    final cur = t._ownValue(crc);
     if (cur != null && propEquals(cur.type, cur.value, value)) return;
     t._writeLocal(crc, cur?.type ?? type, value);
   }
 
   /// Loads a key without callbacks (data, scene setup).
   void put(int crc, PropValue v) {
-    _keys.keyPut(crc, v);
+    _putKey(crc, v);
     _ownContainer(crc, v.type, v.value);
     store._touch(crc, this);
     _noteKey(crc);
@@ -431,7 +447,7 @@ class PropSet {
 
   /// `ResetGame`'s runtime-set reset: the local keys go.
   void clearLocal() {
-    _keys.clear();
+    _clearKeys();
     store.structClock++;
     store._keyMarks?.markAll();
     store._structChanged(this);
@@ -449,9 +465,9 @@ class PropSet {
   /// `PropertySet::RemoveKey`: children that inherit the key are notified,
   /// then the local key goes; false when absent.
   bool removeKey(int crc) {
-    if (!_keys.containsKey(crc)) return false;
+    if (!_holds(crc)) return false;
     _mark(crc);
-    _keys.remove(crc);
+    _dropKey(crc);
     store._touch(crc, this);
     _noteKey(crc);
     _bump();

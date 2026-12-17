@@ -436,6 +436,13 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   parent added, a set cleared or made whole by a delta and a snapshot read raise all marks. The builder's readers of an
   agent's keys (the mesh draws' agent keys, S1's agent sets, the particles' emitter keys and VFX group entries, the frame
   source's mesh keys) read again only the keys marked after the tick at which their reads last held.
+- A set's own keys are records in a prismarine_ecs store of each property store's own (`props/props.yaml`). Each set
+  that has held a key has an entity with its records in insertion order and an open-addressing index over them. A
+  record holds the crc64 as two words, the type id, the version and the kind. A read compares the crc64 as one int64.
+  The values are a Dart table beside the records, by the record's place in the pool. A removed key keeps its record
+  without a value until the set's next compaction. The store is made again with twice the room when a scene outgrows
+  it. A set that is let go frees its entity. The snapshot differ compares a set's own keys and values in order, not
+  their places in the store.
 - The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
 - Agents are found by agent key, the slice's dense number of a case-folded agent name
   ([integer ids](../superpowers/specs/2026-12-10-integer-ids-design.md)). Every isolate gives the manifest's names the

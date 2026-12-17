@@ -17,6 +17,11 @@ dependencies:
       ref: 7ca10e4aa710545d60e1074652b5b107e843e7f2
   mcsm_chore:
     path: ../mcsm_chore
+  prismarine_ecs:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_ecs
+      ref: d9015bec7fdae3ff290826cdd97ffd445964f454
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git

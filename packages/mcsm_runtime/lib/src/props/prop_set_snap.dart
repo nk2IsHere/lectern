@@ -33,7 +33,14 @@ extension PropSetSnap on PropSet {
     w
       ..ref(from)
       ..boolean(named);
-    if (!named) w.map(_keys, w.int_, (v) => _writeValue(w, v));
+    // As a map of the keys to the values, the bytes of `w.map`.
+    if (!named) {
+      w.uint(_ownCount);
+      _forEachOwn((k, v) {
+        w.int_(k);
+        _writeValue(w, v);
+      });
+    }
     w.list(parents, w.ref);
     w.ref(_writeTarget);
     w.int_(version);
@@ -65,7 +72,7 @@ extension PropSetSnap on PropSet {
   }
 
   bool _keysOwnedBy(SliceAgent a) {
-    for (final v in _keys.values) {
+    for (final v in _ownValues) {
       final x = v.value;
       if (x is! List && x is! Map) continue;
       if (store.snapWritesValue?.call(x!) ?? false) return false;
@@ -96,17 +103,22 @@ extension PropSetSnap on PropSet {
     _local = flags & _localBit != 0;
     _flags = flags & ~_localBit;
     final from = snapKeysFrom = r.ref<SliceAgent?>();
+    _clearKeys();
     if (r.boolean()) {
-      _keys.clear();
       for (final (k, v) in manifestAgentKeys(from!.json)) {
-        _keys[k] = v;
+        _putKey(k, v);
       }
     } else {
-      r.mapInto(_keys, r.int_, r.ref<PropValue>);
+      // The bytes of `r.mapInto`.
+      final n = r.uint();
+      for (var i = 0; i < n; i++) {
+        final k = r.int_();
+        _putKey(k, r.ref<PropValue>());
+      }
     }
     // Container values know their owning keys again (an in-place change
     // marks them for the replica's next delta).
-    _keys.forEach((k, v) => _ownContainer(k, v.type, v.value));
+    _forEachOwn((k, v) => _ownContainer(k, v.type, v.value));
     r.listInto(parents, r.ref<PropSet>);
     _writeTarget = r.ref<PropSet?>();
     version = r.int_();
@@ -134,7 +146,7 @@ extension PropSetSnap on PropSet {
     _insertedKeys = null;
     // Containers held by the keys know their owners again (a change in
     // place reaches a replica).
-    _keys.forEach((crc, v) => _ownContainer(crc, v.type, v.value));
+    _forEachOwn((crc, v) => _ownContainer(crc, v.type, v.value));
     snapDirty = true;
     snapOrigin = r.value() == true ? snapOrigin : null;
   }
