@@ -29,6 +29,7 @@ final _boxWorld = Float32List(16),
     _boxScratch = Float32List(6),
     _cornerScratch = Float32List(24);
 final _posedMin = Vector3.zero(), _posedMax = Vector3.zero();
+final _posedBox = (_posedMin, _posedMax);
 final _casterWorld = Matrix4.zero();
 
 /// [a]'s caster skin for [meshes] and [binds] (null for an unskinned agent):
@@ -246,7 +247,7 @@ extension _TtCasterBoxes on LookPasses {
     final b = skin.box;
     _posedMin.setValues(b[0], b[1], b[2]);
     _posedMax.setValues(b[3], b[4], b[5]);
-    return (_posedMin, _posedMax);
+    return _posedBox;
   }
 }
 
