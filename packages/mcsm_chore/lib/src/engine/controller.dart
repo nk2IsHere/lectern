@@ -2,6 +2,9 @@ import 'dart:typed_data';
 
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import '../pose/clock_system.dart' show clockLooping;
+import '../pose/pose_store.dart';
+
 /// One float32 rounding without an allocation (the S2 time step).
 final _f32b = Float32List(1);
 double _f32(double v) {
@@ -14,22 +17,23 @@ double _f32(double v) {
 /// whose time the chore sets ([manualTime]).
 class Controller {
   Controller({
-    this.length = 0,
+    double length = 0,
     this.priority = 100,
-    this.looping = false,
+    bool looping = false,
     this.endPause = false,
     this.manualTime = false,
     this.parent,
-  }) {
+  }) : _length = length,
+       _looping = looping {
     parent?.children.add(this);
   }
 
   /// A controller a snapshot's restore makes: its parent's children list is
   /// restored as it was (this one isn't added to it here).
   Controller.snapNew(this.parent)
-    : length = 0,
+    : _length = 0,
       priority = 100,
-      looping = false,
+      _looping = false,
       endPause = false,
       manualTime = false;
 
@@ -103,12 +107,97 @@ class Controller {
     _pauseAtFadeEnd = r.boolean();
   }
 
-  double time = 0, length, timeScale = 1;
-  int priority;
-  bool looping, endPause, manualTime, paused = false;
+  double _time = 0, _length, _own = 1, _additive = 1;
+  bool _looping;
+
+  /// The store and the `Clock` entity that hold the time, length, looping,
+  /// own contribution and additive mix of a resource binding's controller
+  /// once the chore engine binds it, -1 while they are in this object.
+  ChorePoses? clocks;
+  int clock = -1;
+
+  double get time => clock < 0 ? _time : clocks!.tables.clock.time(clock);
+  set time(double v) {
+    if (clock < 0) {
+      _time = v;
+    } else {
+      clocks!.tables.clock.setTime(clock, v);
+    }
+  }
+
+  double get length => clock < 0 ? _length : clocks!.tables.clock.length(clock);
+  set length(double v) {
+    if (clock < 0) {
+      _length = v;
+    } else {
+      clocks!.tables.clock.setLength(clock, v);
+    }
+  }
+
+  bool get looping => clock < 0
+      ? _looping
+      : clocks!.tables.clock.flags(clock) & clockLooping != 0;
+  set looping(bool v) {
+    if (clock < 0) {
+      _looping = v;
+      return;
+    }
+    final t = clocks!.tables.clock, f = t.flags(clock);
+    t.setFlags(clock, v ? f | clockLooping : f & ~clockLooping);
+  }
 
   /// This controller's own weight; [contribution] multiplies in the parents'.
-  double ownContribution = 1;
+  double get ownContribution =>
+      clock < 0 ? _own : clocks!.tables.clock.own(clock);
+  set ownContribution(double v) {
+    if (clock < 0) {
+      _own = v;
+    } else {
+      clocks!.tables.clock.setOwn(clock, v);
+    }
+  }
+
+  /// 1 − `additive(t)`.
+  double get additiveMix =>
+      clock < 0 ? _additive : clocks!.tables.clock.additive(clock);
+  set additiveMix(double v) {
+    if (clock < 0) {
+      _additive = v;
+    } else {
+      clocks!.tables.clock.setAdditive(clock, v);
+    }
+  }
+
+  /// Moves the time, length, looping, own contribution and additive mix into
+  /// entity [id] of [store], where they are read and written from now on.
+  void bindClock(ChorePoses store, int id) {
+    final t = store.tables.clock;
+    t
+      ..setTime(id, _time)
+      ..setLength(id, _length)
+      ..setOwn(id, _own)
+      ..setAdditive(id, _additive);
+    final f = t.flags(id);
+    t.setFlags(id, _looping ? f | clockLooping : f & ~clockLooping);
+    clocks = store;
+    clock = id;
+  }
+
+  /// Takes the values of a bound controller back into this object.
+  void unbindClock() {
+    if (clock < 0) return;
+    _time = time;
+    _length = length;
+    _looping = looping;
+    _own = ownContribution;
+    _additive = additiveMix;
+    clocks = null;
+    clock = -1;
+  }
+
+  double timeScale = 1;
+  int priority;
+  bool endPause, manualTime, paused = false;
 
   /// `ControllerSetSoundVolume`'s own value; default 1.
   double ownSoundVolume = 1;
@@ -118,9 +207,6 @@ class Controller {
   /// product (see formats/telltale/engine-api/scenes.md, "Sound volume").
   /// Chore sound/voice channels scale by their resource controller's value.
   double get soundVolume => ownSoundVolume * (parent?.soundVolume ?? 1);
-
-  /// 1 − `additive(t)`.
-  double additiveMix = 1;
 
   final Controller? parent;
   final children = <Controller>[];

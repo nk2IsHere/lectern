@@ -59,9 +59,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
 
   Map<String, AgentState> _evaluate() {
     textureValues.clear();
-    for (final r in _roots) {
-      r.update();
-    }
+    _stepClocks();
     _emitEvents();
     _gateRead.clear();
     _gateMoverRotation.clear();

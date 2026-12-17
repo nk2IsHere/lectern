@@ -7,6 +7,7 @@ import 'package:vector_math/vector_math.dart';
 
 import '../mix/mixer.dart' show JointValue;
 import '../slice/slice_index.dart' show SkeletonData;
+import 'clock_system.dart';
 import 'pose_assets.dart';
 import 'pose_ops.dart';
 import 'pose_system.dart';
@@ -18,10 +19,11 @@ import 'poses.g.dart';
 const _opsPool = 0, _valuesPool = 1, _localPool = 2, _absolutePool = 3;
 const _worldPool = 4, _hintsPool = 5;
 
-/// The chore engine's poses. It holds a store that only its isolate writes,
-/// its asset tables and the schedule of [PoseMix], which runs on a pool of
-/// worker isolates once [startWorkers] has one ready. Each posed agent has
-/// one entity.
+/// The chore engine's store of poses and binding clocks. It holds a store
+/// that only its isolate writes, its asset tables and the schedules of
+/// [PoseMix] and [ClockStep], which run on a pool of worker isolates once
+/// [startWorkers] has one ready. Each posed agent, each bound resource
+/// binding and each bound root chore has one entity.
 ///
 /// A frame's slot stays bound from [beginFrame] to the next one. Every
 /// reader of a pose on this isolate reads that slot. The control writes each agent's
@@ -37,6 +39,7 @@ final class ChorePoses {
     _gen = assets.generation;
     _local = PoseMix(tables, _views);
     _serial = Schedule(_w, [_local]);
+    _clocks();
   }
 
   final PoseAssets assets;
@@ -49,6 +52,11 @@ final class ChorePoses {
   late Schedule _serial;
   WorkerPool? _pool;
   Schedule? _pooled;
+
+  /// The clock steps of even and odd depth on this isolate, and on the pool.
+  late ClockStep _evenStep, _oddStep;
+  late Schedule _evenSerial, _oddSerial;
+  Schedule? _evenPooled, _oddPooled;
 
   /// The workers that [startWorkers] asked for.
   int workers = 0;
@@ -72,7 +80,7 @@ final class ChorePoses {
   final _memory = _PoseMemory();
   static final _finalizer = Finalizer<_PoseMemory>((m) => m.free());
 
-  int _frame = 0, _runs = 0;
+  int _frame = 0, _runs = 0, _clockRuns = 0;
 
   /// Runs so far, on the workers and on this isolate.
   int pooledRuns = 0, serialRuns = 0;
@@ -129,6 +137,71 @@ final class ChorePoses {
   PoseSlots slotsOf(SkeletonData sk) =>
       _slots[sk] ??= PoseSlots(sk, assets.skeleton(sk));
 
+  // alloc-cold: a store and its tables
+  void _clocks() {
+    _evenStep = ClockStep(tables, _views, odd: false);
+    _oddStep = ClockStep(tables, _views, odd: true);
+    _evenSerial = Schedule(_w, [_evenStep]);
+    _oddSerial = Schedule(_w, [_oddStep]);
+  }
+
+  /// A new entity that holds a root chore's time.
+  int spawnChore() {
+    _room();
+    final id = _w.spawn();
+    tables.choreTimeA.add(id);
+    return id;
+  }
+
+  /// A new entity of a resource binding's clock.
+  int spawnClock() {
+    _room();
+    final id = _w.spawn();
+    final t = tables;
+    t.clock.add(id);
+    t.choreTimeA.add(id);
+    t.choreTimeB.add(id);
+    return id;
+  }
+
+  /// Lets an entity of [spawnChore] or [spawnClock] go.
+  void despawnClock(int id) => _w.despawn(id);
+
+  /// A new run of the clock steps, not 0.
+  int newClockRun() {
+    _clockRuns = (_clockRuns + 1) & 0x7FFFFFFF;
+    if (_clockRuns == 0) _clockRuns = 1;
+    return _clockRuns;
+  }
+
+  /// The least bindings of a depth that step on the workers.
+  int parallelClocks = 256;
+
+  /// Steps the bindings of [depth] whose chore's time is of [run], on the
+  /// workers when a pool is ready and the depth has [parallelClocks]
+  /// bindings or more.
+  void runClocks(int run, int depth, int bindings) {
+    if (assets.generation != _gen) _newAssets();
+    tables.clockRun
+      ..run = run
+      ..depth = depth;
+    final odd = depth & 1 != 0;
+    final pooled = odd ? _oddPooled : _evenPooled;
+    if (pooled != null && bindings >= parallelClocks) {
+      pooled.run();
+      pooledRuns++;
+    } else {
+      (odd ? _oddSerial : _evenSerial).run();
+      serialRuns++;
+    }
+  }
+
+  void _room() {
+    if (_w.highWater == _capacity && _w.live == _capacity) {
+      _remake(capacity: _capacity * 2);
+    }
+  }
+
   /// Gives [e] an entity of this store with every component of a posed
   /// agent when it has none.
   void place(PoseEntity e) {
@@ -141,9 +214,7 @@ final class ChorePoses {
 
   /// A new entity with every component of a posed agent.
   int spawn() {
-    if (_w.highWater == _capacity && _w.live == _capacity) {
-      _remake(capacity: _capacity * 2);
-    }
+    _room();
     final id = _w.spawn();
     final t = tables;
     t.binding.add(id);
@@ -337,6 +408,8 @@ final class ChorePoses {
     final prev = starting;
     _pool = null;
     _pooled = null;
+    _evenPooled = null;
+    _oddPooled = null;
     final n = workers;
     final w = _w;
     final gen = assets.generation;
@@ -367,7 +440,13 @@ final class ChorePoses {
       _memory.pool = pool;
       final local = pool.systems.first as PoseMix;
       local.assets = _views;
-      _pooled = Schedule(w, pool.systems, pool: pool);
+      final even = pool.systems[1] as ClockStep;
+      final odd = pool.systems[2] as ClockStep;
+      even.assets = _views;
+      odd.assets = _views;
+      _pooled = Schedule(w, [local], pool: pool);
+      _evenPooled = Schedule(w, [even], pool: pool);
+      _oddPooled = Schedule(w, [odd], pool: pool);
     }();
     late final Future<void> s;
     s = starting = done.whenComplete(() {
@@ -391,6 +470,8 @@ final class ChorePoses {
     _gen = assets.generation;
     _views = assets.views();
     _local.assets = _views;
+    _evenStep.assets = _views;
+    _oddStep.assets = _views;
     if (workers > 0) {
       unawaited(_restart());
       return;
@@ -425,6 +506,10 @@ final class ChorePoses {
       final got = _w.spawn();
       assert(got == id);
       if (!old.isAlive(id)) continue;
+      if (!oldT.binding.has(id)) {
+        _copyClock(oldT, t, id);
+        continue;
+      }
       t.binding.add(id);
       t.poseLocal.add(id);
       t.poseAbsolute.add(id);
@@ -479,16 +564,52 @@ final class ChorePoses {
       if (!old.isAlive(id)) _w.despawn(id);
     }
     t.poseRun.run = oldT.poseRun.run;
+    t.clockRun
+      ..run = oldT.clockRun.run
+      ..depth = oldT.clockRun.depth;
     _local = PoseMix(t, _views);
     _serial = Schedule(_w, [_local]);
+    _clocks();
     _pool = null;
     _pooled = null;
+    _evenPooled = null;
+    _oddPooled = null;
     unawaited(() async {
       await _settled(prev);
       await oldPool?.close();
       await old.close();
     }());
     if (workers > 0) unawaited(_restart());
+  }
+
+  /// Copies the clock or the chore time of [id] from [a] into [b].
+  // alloc-cold: a store too small
+  static void _copyClock(PosesTables a, PosesTables b, int id) {
+    b.choreTimeA.add(id);
+    b.choreTimeA
+      ..setT(id, a.choreTimeA.t(id))
+      ..setRun(id, a.choreTimeA.run(id));
+    if (!a.clock.has(id)) return;
+    b.clock.add(id);
+    b.choreTimeB.add(id);
+    b.choreTimeB
+      ..setT(id, a.choreTimeB.t(id))
+      ..setRun(id, a.choreTimeB.run(id));
+    final x = a.clock, y = b.clock;
+    y
+      ..setTime(id, x.time(id))
+      ..setOwn(id, x.own(id))
+      ..setAdditive(id, x.additive(id))
+      ..setChoreTime(id, x.choreTime(id))
+      ..setLength(id, x.length(id))
+      ..setChore(id, x.chore(id))
+      ..setDepth(id, x.depth(id))
+      ..setFlags(id, x.flags(id));
+    for (var k = 0; k < 3; k++) {
+      y
+        ..setCurves(id, k, x.curves(id, k))
+        ..setHints(id, k, x.hints(id, k));
+    }
   }
 
   static void _pool64(
@@ -511,6 +632,8 @@ final class ChorePoses {
     final pool = _pool;
     _pool = null;
     _pooled = null;
+    _evenPooled = null;
+    _oddPooled = null;
     workers = 0;
     await pool?.close();
     await _w.close();
@@ -534,11 +657,14 @@ final class _PoseMemory {
   }
 }
 
-/// The pose systems of a pool over [store]. [context] holds the asset
-/// tables' descriptors.
-List<ChunkSystem> poseSystems(FrameStore store, Object? context) => [
-  PoseMix(
-    PosesTables(store),
-    PoseAssetViews.attach((context! as List).cast<AssetDescriptor>()),
-  ),
-];
+/// The systems of a pool over [store]: [PoseMix] and the even and odd
+/// [ClockStep]. [context] holds the asset tables' descriptors.
+List<ChunkSystem> poseSystems(FrameStore store, Object? context) {
+  final t = PosesTables(store);
+  final a = PoseAssetViews.attach((context! as List).cast<AssetDescriptor>());
+  return [
+    PoseMix(t, a),
+    ClockStep(t, a, odd: false),
+    ClockStep(t, a, odd: true),
+  ];
+}

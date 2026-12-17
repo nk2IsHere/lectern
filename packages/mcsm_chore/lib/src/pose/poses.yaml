@@ -29,3 +29,32 @@ components:
   PoseRun:
     single: true
     run: u32
+  # A resource binding's controller, which its chore's time drives through
+  # the resource's curves. The chore is the entity that holds the chore's
+  # time. Flags: 1 looping, 2 updated. The curves are rows of the curves'
+  # asset table, -1 for none, with a key search hint each.
+  Clock:
+    time: f64
+    own: f64
+    additive: f64
+    choreTime: f64
+    length: f64
+    chore: i32
+    depth: u8
+    flags: u8
+    curves: i32[3]
+    hints: i32[3]
+  # A chore's time for the bindings of the next depth and the run that
+  # wrote it. A root chore's entity has A. Bindings of even depth read A of
+  # their chore and write B, those of odd depth read B and write A.
+  ChoreTimeA:
+    t: f64
+    run: u32
+  ChoreTimeB:
+    t: f64
+    run: u32
+  # The run and the depth of the bindings that the clock step runs.
+  ClockRun:
+    single: true
+    run: u32
+    depth: u32

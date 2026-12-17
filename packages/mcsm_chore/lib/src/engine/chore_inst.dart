@@ -6,6 +6,8 @@ import '../mix/lookat.dart';
 import '../model/curve.dart';
 import '../model/model.dart';
 import '../model/symbol.dart';
+import '../pose/clock_system.dart';
+import '../pose/pose_store.dart';
 import 'controller.dart';
 
 /// Finds a nested chore's data by file name (`json/chore/<name>.json`); null
@@ -66,16 +68,78 @@ class ResourceBinding {
   double get contribution => controller.contribution;
   double get additiveMix => controller.additiveMix;
 
-  /// `ChoreAgentInst::Update` for this resource at [choreTime].
   /// The owning chore's time at the last [update] (where the resource's own
   /// curves, and its targeted-blocking frame, are evaluated).
-  double choreTime = 0;
+  double get choreTime {
+    final c = controller;
+    return c.clock < 0 ? _choreTime : c.clocks!.tables.clock.choreTime(c.clock);
+  }
+
+  set choreTime(double v) {
+    final c = controller;
+    if (c.clock < 0) {
+      _choreTime = v;
+    } else {
+      c.clocks!.tables.clock.setChoreTime(c.clock, v);
+    }
+  }
 
   /// [update] has run since the chore started: the resource's curves are on
   /// its controller (a nested chore's controller is still at its defaults,
   /// contribution 1, before that).
-  bool updated = false;
+  bool get updated {
+    final c = controller;
+    return c.clock < 0
+        ? _updated
+        : c.clocks!.tables.clock.flags(c.clock) & clockUpdated != 0;
+  }
 
+  set updated(bool v) {
+    final c = controller;
+    if (c.clock < 0) {
+      _updated = v;
+      return;
+    }
+    final t = c.clocks!.tables.clock, f = t.flags(c.clock);
+    t.setFlags(c.clock, v ? f | clockUpdated : f & ~clockUpdated);
+  }
+
+  double _choreTime = 0;
+  bool _updated = false;
+
+  /// Moves the controller's values, the chore time and the updated flag into
+  /// a new clock entity of [store] whose chore's time is in entity [chore] at
+  /// [depth]. Returns the entity.
+  int bindClock(ChorePoses store, int chore, int depth) {
+    final id = store.spawnClock();
+    controller.bindClock(store, id);
+    final t = store.tables.clock;
+    final a = store.assets;
+    final tc = timeCurve, cc = contributionCurve, ac = additiveCurve;
+    t
+      ..setChoreTime(id, _choreTime)
+      ..setChore(id, chore)
+      ..setDepth(id, depth)
+      ..setCurves(id, curveTime, tc == null ? -1 : a.curve(tc))
+      ..setCurves(id, curveContribution, cc == null ? -1 : a.curve(cc))
+      ..setCurves(id, curveAdditive, ac == null ? -1 : a.curve(ac));
+    if (_updated) t.setFlags(id, t.flags(id) | clockUpdated);
+    return id;
+  }
+
+  /// Takes the values of a bound binding back into its objects and lets its
+  /// entity go.
+  void unbindClock() {
+    final c = controller;
+    if (c.clock < 0) return;
+    final store = c.clocks!, id = c.clock;
+    _choreTime = choreTime;
+    _updated = updated;
+    c.unbindClock();
+    store.despawnClock(id);
+  }
+
+  /// `ChoreAgentInst::Update` for this resource at [choreTime].
   void update(double choreTime) {
     this.choreTime = choreTime;
     updated = true;
@@ -353,6 +417,10 @@ class ChoreInst {
 
   /// Data problems met while instancing, shared by the whole tree.
   final List<String> problems;
+
+  /// A root's entity of its time in the engine's store and the deepest depth
+  /// of its bindings, -1 while it is not bound. Kept by the engine.
+  int clockEntity = -1, clockDepth = -1;
 
   /// Every binding of every agent instance, in agent order.
   Iterable<ResourceBinding> get bindings => agents.expand((a) => a.bindings);

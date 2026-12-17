@@ -7,6 +7,7 @@ import 'package:vector_math/vector_math.dart';
 import '../clip/clip.dart';
 import '../mix/groups.dart';
 import '../mix/mixer.dart' show JointValue;
+import '../model/curve.dart';
 import '../slice/slice_index.dart' show SkeletonData;
 
 /// The skeletons, plans, samplers, key pools, masks and mirror constants
@@ -34,9 +35,23 @@ final class PoseAssets {
       }),
       samplers = PoseBook('pose samplers', _samplerFields, 32768 * scale, {}),
       keyPools = PoseBook('pose key pools', _keyPoolFields, 1024 * scale, {}),
-      mirrors = PoseBook('pose mirrors', _mirrorFields, 512 * scale, {});
+      mirrors = PoseBook('pose mirrors', _mirrorFields, 512 * scale, {}),
+      curves = PoseBook('chore curves', _curveFields, 1024 * scale, {
+        'data': 16384 * scale,
+        'tangents': 1024 * scale,
+      });
 
-  final PoseBook skeletons, masks, plans, samplers, keyPools, mirrors;
+  final PoseBook skeletons, masks, plans, samplers, keyPools, mirrors, curves;
+
+  List<PoseBook> get _books => [
+    skeletons,
+    masks,
+    plans,
+    samplers,
+    keyPools,
+    mirrors,
+    curves,
+  ];
 
   /// Moves each time a table is made again.
   int generation = 0;
@@ -47,6 +62,7 @@ final class PoseAssets {
   final _poolRows = Expando<int>('pose key pool row');
   final _samplerRows = Expando<int>('pose sampler row');
   final _plansOf = Expando<List<_PlanKey>>('pose plans');
+  final _curveRows = Expando<int>('chore curve row');
 
   /// The descriptors that [PoseAssetViews.attach] takes on another isolate.
   List<AssetDescriptor> describe() => [
@@ -56,6 +72,7 @@ final class PoseAssets {
     samplers.table.describe(),
     keyPools.table.describe(),
     mirrors.table.describe(),
+    curves.table.describe(),
   ];
 
   /// The views of the tables on this isolate.
@@ -63,7 +80,7 @@ final class PoseAssets {
 
   /// Frees every table. No isolate reads them after.
   void close() {
-    for (final b in [skeletons, masks, plans, samplers, keyPools, mirrors]) {
+    for (final b in _books) {
       b.close();
     }
   }
@@ -72,11 +89,37 @@ final class PoseAssets {
   /// closes them once no worker reads them.
   List<AssetTable> takeRetired() {
     final out = <AssetTable>[];
-    for (final b in [skeletons, masks, plans, samplers, keyPools, mirrors]) {
+    for (final b in _books) {
       out.addAll(b.retired);
       b.retired.clear();
     }
     return out;
+  }
+
+  /// The row of the float curve [c], made at its first use.
+  int curve(Curve<double> c) => _curveRows[c] ?? _addCurve(c);
+
+  // alloc-cold: a curve's first bind
+  int _addCurve(Curve<double> c) {
+    final n = c.length, perKey = c.keyTangents;
+    final row = curves.addRow({
+      'data': 2 * n,
+      'tangents': perKey == null ? 0 : n,
+    }, this);
+    final t = curves.table;
+    t.u32(_cN)[row] = n;
+    // A float curve's tangent modes count as bytes.
+    t.i32(_cTangent)[row] = c.sharedTangent.toSigned(8);
+    t.u8(_cFlags)[row] = (c.sorted ? 1 : 0) | (perKey == null ? 0 : 2);
+    final d = t.f64(_cData), o = t.offsets(_cData)[row];
+    d.setRange(o, o + 2 * n, c.keyData);
+    if (perKey != null) {
+      final tg = t.i32(_cTangents), to = t.offsets(_cTangents)[row];
+      for (var i = 0; i < n; i++) {
+        tg[to + i] = perKey[i].toSigned(8);
+      }
+    }
+    return _curveRows[c] = row;
   }
 
   /// The row of [sk], made at its first use.
@@ -507,6 +550,15 @@ const _kAddress = 0, _kLength = 1;
 const _mirrorFields = [FieldDef('c', FieldType.f64, count: mirrorWords)];
 const _rC = 0;
 
+const _curveFields = [
+  FieldDef('n', FieldType.u32),
+  FieldDef('tangent', FieldType.i32),
+  FieldDef('flags', FieldType.u8),
+  FieldDef('data', FieldType.f64, pool: true),
+  FieldDef('tangents', FieldType.i32, pool: true),
+];
+const _cN = 0, _cTangent = 1, _cFlags = 2, _cData = 3, _cTangents = 4;
+
 /// The columns of the pose tables on one isolate for the hot loops. The key
 /// pools in native memory are views made at their first read.
 final class PoseAssetViews {
@@ -551,7 +603,14 @@ final class PoseAssetViews {
       xOne = t[3].f32(_xOne),
       _poolAddress = t[4].f64(_kAddress),
       _poolLength = t[4].u32(_kLength),
-      mirror = t[5].f64(_rC);
+      mirror = t[5].f64(_rC),
+      curveN = t[6].u32(_cN),
+      curveTangent = t[6].i32(_cTangent),
+      curveFlags = t[6].u8(_cFlags),
+      curveAt = t[6].offsets(_cData),
+      curveData = t[6].f64(_cData),
+      curveTangentsAt = t[6].offsets(_cTangents),
+      curveTangents = t[6].i32(_cTangents);
 
   // alloc-cold: once per isolate and generation of the tables
   /// The views over the tables of [d], which [PoseAssets.describe] gave.
@@ -579,6 +638,15 @@ final class PoseAssetViews {
   final Float64List _poolAddress;
   final Uint32List _poolLength;
   final Float64List mirror;
+
+  /// Per curve the key count, the shared tangent mode, the flags (1 sorted,
+  /// 2 a tangent per key), the times and then the values, and the tangents.
+  final Uint32List curveN;
+  final Int32List curveTangent;
+  final Uint8List curveFlags;
+  final Uint32List curveAt, curveTangentsAt;
+  final Float64List curveData;
+  final Int32List curveTangents;
 
   final _pools = <Float32List?>[];
 

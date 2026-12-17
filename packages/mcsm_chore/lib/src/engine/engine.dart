@@ -30,6 +30,7 @@ import 'controller.dart';
 import 'engine_rules.dart';
 
 part 'engine_blend.dart';
+part 'engine_clocks.dart';
 part 'engine_clips.dart';
 part 'engine_evaluate.dart';
 part 'engine_events.dart';
@@ -490,10 +491,16 @@ class ChoreEngine {
   /// Closes the pose store, its workers and its tables. The engine must not
   /// evaluate after.
   Future<void> closePoses() async {
+    for (var i = 0; i < _roots.length; i++) {
+      _unbindRoot(_roots[i]);
+    }
     final p = _posesOrNull;
     _posesOrNull = null;
     await p?.close();
   }
+
+  /// The bound bindings of each depth.
+  final _clockRows = Int32List(ChoreInst.maxDepth + 2);
 
   /// The records of the agent that the poses pass gathers, null in the
   /// values pass.

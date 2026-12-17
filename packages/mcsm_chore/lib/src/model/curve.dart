@@ -88,6 +88,17 @@ class Curve<T> {
   /// The number of keys.
   int get length => _n;
 
+  /// The key times, then the values when every value is a double.
+  Float64List get keyData => _data;
+
+  /// The tangent mode of each key, null when every key has [sharedTangent].
+  List<int>? get keyTangents => _tangents;
+
+  int get sharedTangent => _tangent;
+
+  /// The key times never decrease and none is NaN.
+  bool get sorted => _sorted;
+
   bool get isEmpty => _n == 0;
 
   /// Key [i]'s time.

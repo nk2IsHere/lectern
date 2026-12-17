@@ -47,6 +47,9 @@ extension ChoreEngineSnap on ChoreEngine {
   }
 
   void snapRead(SnapReader r) {
+    for (var i = 0; i < _roots.length; i++) {
+      _unbindRoot(_roots[i]);
+    }
     r.listInto(_roots, r.ref<ChoreInst>);
     r.mapInto(_names, r.str, r.str);
     r.setInto(_driven, r.str);
