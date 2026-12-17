@@ -204,6 +204,10 @@ class FrameExtractor {
   /// The active scenes as last sent ([extract]).
   List<SceneFrame>? _sentScenes;
 
+  /// [GameScenes.liveVersion] at the last walk of the active scenes'
+  /// agents. Their run-time agents change only with a new version.
+  int _scenesLive = -1;
+
   /// A scene drawn hidden, as the game hides it or as one of the game's UI
   /// (`ui_*`) in a session of scenery only ([GameSession.sceneryOnly]).
   bool _hidden(bool hidden, String name) =>
@@ -226,6 +230,12 @@ class FrameExtractor {
           f.renderPriority != s.renderPriority) {
         return true;
       }
+    }
+    final live = game.scenes.liveVersion;
+    if (live == _scenesLive) return false;
+    _scenesLive = live;
+    for (var i = 0; i < active.length; i++) {
+      final s = active[i], f = sent[i];
       final had = f.runtimeAgents;
       var k = 0;
       for (final a in s.agents) {
