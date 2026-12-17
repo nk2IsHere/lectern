@@ -35,6 +35,7 @@ class LookPlanMaker implements PlanMaker {
           ? view.findAgent(agent) != null
           : view.isLive(entry),
       slice: slice,
+      sim: view.store,
       log: log,
       // Every scene's entries (an episode's share names); the live ones draw.
       agents: view.runtime.slice.allAgents,

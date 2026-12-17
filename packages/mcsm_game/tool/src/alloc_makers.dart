@@ -77,6 +77,7 @@ Future<AllocBuild> lookMaker(
         ? view.findAgent(agent) != null
         : view.isLive(entry),
     slice: slice,
+    sim: view.store,
     agents: view.runtime.slice.allAgents,
   );
   view.onApplied = (f) {

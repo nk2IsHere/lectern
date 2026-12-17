@@ -5,6 +5,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart';
 
+import '../ecs/sim_store_reader.dart';
+
 /// The slice's particle emitters (agents with `module_particleemitter.prop`
 /// and VFX groups) driven from the game: each frame's values (runtime, scene
 /// keys, props), the agent's world transform, the emitter update and bucket
@@ -13,16 +15,25 @@ import 'package:vector_math/vector_math.dart';
 /// draws them through flutter_scene; the renderer's frame source fills them
 /// toward its camera.
 class RuntimeParticles {
-  RuntimeParticles._(this._runtime, this._live, this.emitters, this.store);
+  RuntimeParticles._(
+    this._runtime,
+    this._live,
+    this.emitters,
+    this.store,
+    this.sim,
+  );
 
   /// Reads every emitter of [agents] (default: the slice's), its curves and
   /// sprite through [load] (a parse of a slice JSON file; default: read and
   /// parse here).
   /// [live]: whether an agent (with its manifest entry) is alive now.
+  /// With [sim] the emitters' worlds are those of their agents' entities in
+  /// the sim's store.
   static Future<RuntimeParticles> create(
     Runtime rt,
     bool Function(String agent, SliceAgent entry) live, {
     required String slice,
+    SimStoreReader? sim,
     void Function(String message)? log,
     Iterable<SliceAgent>? agents,
     Future<T> Function<T>(GameFile f, T Function(Map<String, Object?>) parse)?
@@ -131,7 +142,7 @@ class RuntimeParticles {
       'particles: ${emitters.length} emitters'
       '${vfx > 0 ? ' ($vfx from VFX groups)' : ''}',
     );
-    return RuntimeParticles._(rt, live, emitters, store)..log = log;
+    return RuntimeParticles._(rt, live, emitters, store, sim)..log = log;
   }
 
   static Future<T> _read<T>(
@@ -167,6 +178,10 @@ class RuntimeParticles {
 
   /// The live particles of [emitters].
   final S1ParticleStore store;
+
+  /// The sim's store that holds the emitters' worlds, null for a replica
+  /// that applies every record.
+  final SimStoreReader? sim;
   void Function(String message)? log;
   final _reported = <String>{};
 
@@ -226,7 +241,7 @@ class RuntimeParticles {
               : vfxParams(fx, e.values.record());
         }
       }
-      e.emitter.update(dt, _emitterWorld(e, world));
+      e.emitter.update(dt, _emitterWorld(e, world, sim));
       // The set of what the emitter does not model only grows.
       final unsupported = e.emitter.unsupported;
       if (unsupported.length != e._unsupported) {
@@ -250,7 +265,14 @@ class RuntimeParticles {
   /// agent node's world before the frame's skeleton poses reach the bone
   /// nodes (formats/telltale/visual/particles.md "The emitter's world lags
   /// the bones by one frame"). Particles draw with this world too.
-  static Matrix4 _emitterWorld(RuntimeEmitter e, AgentWorld world) {
+  static Matrix4 _emitterWorld(
+    RuntimeEmitter e,
+    AgentWorld world,
+    SimStoreReader? sim,
+  ) {
+    if (sim != null) {
+      if (_storeWorld(e, sim) case final w?) return w;
+    }
     // The update copies the world it is given: one scratch serves every
     // emitter.
     final now = world.worldInto(e.agent, _now);
@@ -264,7 +286,52 @@ class RuntimeParticles {
       e._hasRelative = false;
       return now;
     }
-    final parent = world.worldInto(li.agent, _parent);
+    return _relative(e, now, world.worldInto(li.agent, _parent));
+  }
+
+  /// [_emitterWorld] from the `Placement` of the agent's entity in the bound
+  /// slot of [s], as the sim made it with [AgentWorld.worldInto]. Returns
+  /// null when the agent or the parent that it hangs from by a bone has no
+  /// live entity there.
+  static Matrix4? _storeWorld(RuntimeEmitter e, SimStoreReader s) {
+    final r = s.reader;
+    if (r == null || r.slot < 0) return null;
+    if (e._entityAt != s.serial) {
+      e
+        .._entity = s.idOfKey(e.entry.key)
+        .._entityAt = s.serial;
+    }
+    final id = e._entity;
+    if (id < 0 || !r.isAlive(id)) return null;
+    final p = s.tables!.placement;
+    final hi = p.nodeHi(id), lo = p.nodeLo(id), pid = p.parent(id);
+    // Only a bone moves with the pose. The root node is 0 and the parent's
+    // own node is its symbol.
+    var bone = p.attached(id) && (hi != 0 || lo != 0);
+    if (bone) {
+      final name = pid < 0 || !r.isAlive(pid) ? null : s.names[pid];
+      if (name == null) return null;
+      final sym = symbolKey(name);
+      bone = hi != sym >>> 32 || lo != sym & 0xFFFFFFFF;
+    }
+    final now = _now.storage;
+    for (var k = 0; k < 16; k++) {
+      now[k] = p.world(id, k);
+    }
+    if (!bone) {
+      e._hasRelative = false;
+      return _now;
+    }
+    final parent = _parent.storage;
+    for (var k = 0; k < 16; k++) {
+      parent[k] = p.world(pid, k);
+    }
+    return _relative(e, _now, _parent);
+  }
+
+  /// The world of [e]'s agent [now] at last frame's place relative to its
+  /// [parent]'s root, which keeps this frame's relative for the next.
+  static Matrix4 _relative(RuntimeEmitter e, Matrix4 now, Matrix4 parent) {
     // The relative of this frame goes into the matrix of the frame before
     // last, after the world takes last frame's.
     final had = e._hasRelative;
@@ -313,6 +380,10 @@ class RuntimeEmitter {
   late final _relatives = [Matrix4.zero(), Matrix4.zero()];
   int _turn = 0;
   bool _hasRelative = false;
+
+  // The agent's entity in the sim's store and the serial of the store at
+  // which it was found.
+  int _entity = -1, _entityAt = -1;
 
   // The agent's answer of alive at the last step and the count of the
   // reported parts that the emitter does not model.

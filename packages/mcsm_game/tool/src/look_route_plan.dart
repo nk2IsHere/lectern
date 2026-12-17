@@ -203,6 +203,7 @@ Future<void> lookRoutePlan(List<String> args) async {
         ? g.scenes.findAgent(agent)?.alive ?? false
         : g.scenes.agentOf(entry)?.alive ?? false,
     slice: slice,
+    sim: rv?.store,
     // Every scene's entries (an episode's share names); the live ones draw.
     agents: g.runtime.slice.allAgents,
   );
