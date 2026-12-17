@@ -257,17 +257,78 @@ store's `beginFrame` is 5.0 %, nearly all of it the sort of the change logs at `
 `ChoreTimeA` and `ChoreTimeB` change in every frame, a few thousand ids that no reader of the store asks for. The
 step's saving in the chores phase is paid back there, in the movers phase.
 
+### Steps 2 and 3, the axis clocks and the sound clocks
+
+The branch `fix-control2` is main 383cd04bc with this plan's update and the commits of the value mix (b6e36d8c6 to
+cf744bfe4), the sound clocks (9660db161), the axis rows (114b6ea4a) and their tests. 38d5bf999 changes comments only:
+`same_code` proves every Dart file the same, and the generated tables of the schema, whose comments changed, are the
+same bytes. The checks below ran on 114b6ea4a unless a line says otherwise. The full pass of the brief was stopped
+when the coordinator took the checks into its own queue.
+
+#### Exactness
+
+- `route_bench` fingerprints are main's byte for byte in Sky City (ep105-A to 2417 s), the escape (to 800 s) and the
+  courtyard (to 20 s). Beacon Town (to 490 s) is main's with the property and texture values as records (6e9615682),
+  the courtyard with the Mover's mixers (cf744bfe4) and the escape with the sound clocks too (89d14760b). Fred Town
+  stopped at 1092 s, and the lines that its fingerprint had written, to 3.8 s, are main's. D1's route did not run.
+- Plan digests and captures did not run.
+- `value_workers_test` mixes 300 agents' float, colour, bool and transient values on 2 and 4 workers and compares
+  every property map with one isolate's in each of 90 frames. `sound_bindings_test` compares `soundBindings()` with a
+  walk over three roots with nested chores, before and after a root leaves.
+
+#### Allocation
+
+`alloc_check` of every window over the gate's data mirror, KB a frame of the sim, the build and the UI. Both trees
+pass.
+
+| Window | main 383cd04bc | branch |
+|---|---|---|
+| The courtyard | 79.4, 241.7, 51.9 | 75.0, 241.7, 51.9 |
+| The Witherstorm escape | 122.8, 590.7, 178.8 | 117.9, 590.7, 178.8 |
+| Beacon Town | 89.8, 106.8, 11.5 | 84.8, 106.8, 11.5 |
+| Fred Town | 159.5, 187.7, 25.3 | 155.7, 187.8, 25.3 |
+
+The sim's floats are boxed once per mixed key where each sampled value was boxed before, and a vector value is one
+list where each sample and each mix made one.
+
+#### Tests and lints
+
+The tests of mcsm_chore and mcsm_audio pass on the Mac, and `dart analyze` of both finds only main's info in
+`engine.dart`. The lints `code_shape`, `alloc` and `game_names` pass on the Mac, with the alloc baseline lowered. The
+tests of mcsm_runtime, mcsm_game and the player's sim, `privacy_check`, `lint analyze` and `flutter analyze` did not
+run.
+
+#### Timing
+
+Headless `route_bench` from the route's start without snapshots, JIT, main and the branch side by side in one
+container, ms at p50, p90 and p99 of every frame of the route. The workstation ran other agents' work at a load of
+30 to 70. The numbers give a direction only.
+
+| Window | Workers | Load at start and end | Run | Chores | Movers | Game total |
+|---|---|---|---|---|---|---|
+| Beacon Town to 490 s | 4 | 54, 58 to 70 | main | 3.65 / 10.23 / 23.21 | 4.76 / 13.59 / 30.63 | 12.43 / 33.01 / 72.09 |
+| | | | branch (89d14760b) | 4.87 / 11.61 / 25.51 | 5.73 / 14.87 / 30.99 | 15.48 / 36.00 / 75.19 |
+| Beacon Town to 490 s | 0 | 50, 32 | main | 2.67 / 3.97 / 9.33 | 4.30 / 6.01 / 14.10 | 10.52 / 15.06 / 37.08 |
+| | | | branch | 2.23 / 3.09 / 7.58 | 4.14 / 5.46 / 13.16 | 9.44 / 13.17 / 33.26 |
+| Sky City to 2417 s | 0 | 26, 37 | main | 2.38 / 4.97 / 13.63 | 2.60 / 9.73 / 26.61 | 7.86 / 18.73 / 49.48 |
+| | | | branch | 2.12 / 4.29 / 12.77 | 2.73 / 9.93 / 28.29 | 7.71 / 18.34 / 51.30 |
+
+On one isolate the chores phase of the branch is 0.44 ms under main's at p50 and 1.75 ms at p99 in Beacon Town. On 4
+workers at a load of 54 to 70 on 16 cores it is above main's: the value mix is one more stage on the workers in each
+frame, and the workers' wake-ups wait for cores. The 89d14760b run also stepped the axis clocks with a clock step per
+look-at over every axis clock, 59 runs a frame, which 114b6ea4a replaced. In Sky City on one isolate the chores phase
+is 0.26 ms under main's at p50 and the movers phase 0.13 ms above it, within the noise of a load that rose from 26 to
+37. A pair on 4 workers of the final tree was stopped: its spinning workers slowed the fingerprints of the full pass
+fivefold. The RTX's batch timing decides.
+
 ### Open items
 
-- The change logs of the clock components cost about what the step saves. The clock components need no change log,
-  or the pose store no sorted logs, as nothing queries them by change.
-- `ResourceBinding.update` still runs in Dart for the look-at axis chores and `relativeVelocity`, 1.5 % of Sky City's
-  sim with its curves.
-- Two more walks over every binding in each frame remain: the audio bridge's `_updateChoreSounds` (2.0 % of Sky City's
-  sim) and `_emitEvents` (1.4 %). Both watch the blocks and contributions of sound and voice resources and are the
-  next candidates for a system over the clocks.
-- The root controllers' advance, the values pass's gather and mixes, the property sets and the poses pass's walk are
-  steps 2 to 6 of this plan.
-- Curve rows are not reused. A chore that the slice loads again adds its curves again.
-- The full mcsm_game suite did not run again after c35340168. Its snapshot test passes alone.
+- Step 5, the roots' time and fades and the clocks' change logs, as "Not built" above gives.
+- `relativeVelocity` still runs `ResourceBinding.update` over one chore's rows.
+- The audio bridge still walks the chores played since the chore update and those removed since the controller pass.
+- A key slot whose values have different kinds in one layer mixes by the kind of its first write in the system. The
+  Dart mixers threw there or turned an int into a float. Nothing counts such slots.
+- The engine's name of each property and texture value is still written per value and frame (`_name`,
+  `_textureNames`).
+- Curve rows are not reused. A chore that the slice loads again adds its curves again, the property curves too.
 - The speed-up by the number of workers was not measured.
