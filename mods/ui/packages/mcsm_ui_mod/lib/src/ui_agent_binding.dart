@@ -356,7 +356,9 @@ final class UiAgentReader {
     if (cam != null) {
       cam.worldInto(now, 9);
     } else {
-      now.fillRange(9, 16, 0);
+      for (var i = 9; i < 16; i++) {
+        now[i] = 0;
+      }
     }
     final kept = _inputs;
     var same =
