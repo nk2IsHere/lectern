@@ -147,12 +147,16 @@ final class FrameSnapshot {
     this.events = const FrameEventsAt(0, 0, 0),
     this.propsFrame = 0,
     this.propsStore = 0,
+    this.propsTables,
   });
 
   /// The place of this frame's events in the sim's event ring. An event
   /// field that the ring holds is empty here until an [EventRingReader]
   /// fills it.
   final FrameEventsAt events;
+
+  /// The property store's table changes for its readers, null when none.
+  final PropTables? propsTables;
 
   /// The frame of the property store's own store that holds this frame's
   /// sets, 0 when none was open, and the count of those stores made, the

@@ -1,0 +1,241 @@
+// A reader of the sim's property store on another isolate, which reads the
+// published sets in place.
+part of 'property_store.dart';
+
+/// Reads the sets of a published property store in the slot of one frame
+/// ([bind]). It attaches to each store that a frame's tables start
+/// ([apply]) and keeps the slots that arrive until a frame binds one. A
+/// record is its set's entity << 32 | its index among the set's records.
+final class PropsReader {
+  /// A reader that keeps at most [keepMost] slots unbound. A store's
+  /// readers keep fewer slots together than the store has less one, which
+  /// the writer takes for its next frame.
+  PropsReader({this.keepMost = 2});
+
+  /// The slots kept unbound at most. One more binds the newest of them,
+  /// which lets the older ones go.
+  final int keepMost;
+
+  FrameReader? _reader;
+  PropsTables? _t;
+
+  /// The store attached, as the count of stores made, 0 before the first.
+  int store = 0;
+
+  /// The Strings by id, the type names by id and each set's store key and
+  /// name by entity.
+  final strings = <String?>[];
+  final types = <String>[];
+  final keyOf = <String?>[];
+  final nameOf = <String?>[];
+  final _entityOf = <String, int>{};
+
+  /// The views of each slot's crcs and value words, made at an attach.
+  List<Int64List> _crcs = const [];
+  List<Int64List> _bits = const [];
+  List<Float64List> _floats = const [];
+
+  /// The walk that last visited each entity.
+  var _visit = Int32List(0);
+  int _epoch = 0;
+
+  PropTables? _applied;
+
+  /// Frames bound, and frames without a slot to bind.
+  int bound = 0, missed = 0;
+
+  /// The reader of the store, null before the first.
+  FrameReader? get reader => _reader;
+
+  /// Applies a frame's table changes once, in frame order.
+  void apply(PropTables? t) {
+    if (t == null || identical(t, _applied)) return;
+    _applied = t;
+    if (t.descriptor case final d?) _attach(d, t.store);
+    for (final id in t.gone) {
+      if (id >= keyOf.length) continue;
+      if (keyOf[id] case final k?) _entityOf.remove(k);
+      keyOf[id] = null;
+      nameOf[id] = null;
+    }
+    for (var i = 0; i < t.sets.length; i++) {
+      final id = t.sets[i], key = t.keys[i];
+      while (keyOf.length <= id) {
+        keyOf.add(null);
+        nameOf.add(null);
+      }
+      keyOf[id] = key;
+      nameOf[id] = t.names[i];
+      if (key != null) _entityOf[key] = id;
+    }
+    if (t.types.isNotEmpty) {
+      types
+        ..length = t.firstType
+        ..addAll(t.types);
+    }
+    for (var i = 0; i < t.stringIds.length; i++) {
+      final id = t.stringIds[i];
+      while (strings.length <= id) {
+        strings.add(null);
+      }
+      strings[id] = t.strings[i];
+    }
+  }
+
+  // alloc-cold: a store attached at its start
+  void _attach(StoreDescriptor d, int store) {
+    close();
+    final r = _reader = FrameReader.attach(propsSchema, d);
+    _t = PropsTables(r);
+    _crcs = [
+      for (final v in r.poolViews(0).u32())
+        v.buffer.asInt64List(v.offsetInBytes, v.length >> 1),
+    ];
+    _bits = r.poolViews(2).i64();
+    _floats = r.poolViews(2).f64();
+    this.store = store;
+    strings.clear();
+    types.clear();
+    keyOf.clear();
+    nameOf.clear();
+    _entityOf.clear();
+    r.listen(_onKept, keep: true);
+  }
+
+  void _onKept(int frame) {
+    final r = _reader!;
+    if (r.kept > keepMost) r.bindFrame(frame);
+  }
+
+  /// Returns true when the slot of [frame] of the [store]th store is bound
+  /// or kept.
+  bool has(int store, int frame) {
+    final r = _reader;
+    if (r == null || store != this.store || frame == 0) return false;
+    return r.slot >= 0 && r.frame == frame || r.keeps(frame);
+  }
+
+  // alloc-cold: a wait after a store's attach
+  /// Waits until the slot of [frame] of the [store]th store has arrived, at
+  /// most [timeout]. Returns false at the timeout.
+  Future<bool> arrival(int store, int frame, Duration timeout) async {
+    final sw = Stopwatch()..start();
+    while (!has(store, frame)) {
+      if (sw.elapsed > timeout) return false;
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    return true;
+  }
+
+  /// Binds the slot of [frame] of the [store]th store. Returns false when
+  /// it has not arrived or was let go. The slot bound before then stays.
+  bool bind(int store, int frame) {
+    final r = _reader;
+    if (r == null || store != this.store || frame == 0) {
+      missed++;
+      return false;
+    }
+    if (r.slot >= 0 && r.frame == frame) return true;
+    if (!r.bindFrame(frame)) {
+      missed++;
+      return false;
+    }
+    bound++;
+    return true;
+  }
+
+  /// The entity of the set of store key [key], or -1.
+  int setOf(String key) => _entityOf[key] ?? -1;
+
+  /// The record of [crc] among the own keys of [set] in the bound slot, or
+  /// -1 when the set lacks it.
+  int own(int set, int crc) {
+    final t = _t, r = _reader;
+    if (t == null || r == null || r.slot < 0 || !r.isAlive(set)) return -1;
+    final recs = t.propRecords;
+    if (!recs.has(set)) return -1;
+    final x = t.propIndex, index = x.entriesData, base = x.entriesOffset(set);
+    final mask = x.entriesLength(set) - 1;
+    final crcs = _crcs[r.slot], first = recs.crcOffset(set) >> 1;
+    var slot = _keyHash(crc) & mask;
+    while (true) {
+      final e = index[base + slot];
+      if (e == 0) return -1;
+      if (crcs[first + e - 1] == crc) {
+        final i = e - 1;
+        final kind = recs.infoData[recs.infoOffset(set) + i * _infoWords + 2];
+        return kind == _kindLive ? set << 32 | i : -1;
+      }
+      slot = (slot + 1) & mask;
+    }
+  }
+
+  /// The record of [crc] in [set], else in its parents depth first in
+  /// order, or -1.
+  int get(int set, int crc) {
+    if (_t == null) return -1;
+    _epoch++;
+    return _get(set, crc);
+  }
+
+  int _get(int set, int crc) {
+    if (!_reader!.isAlive(set)) return -1;
+    if (set >= _visit.length) _growVisits(set);
+    if (_visit[set] == _epoch) return -1;
+    _visit[set] = _epoch;
+    final own = this.own(set, crc);
+    if (own >= 0) return own;
+    final p = _t!.propParents, ids = p.idsData;
+    final at = p.idsOffset(set), n = p.idsLength(set);
+    for (var i = 0; i < n; i++) {
+      final found = _get(ids[at + i], crc);
+      if (found >= 0) return found;
+    }
+    return -1;
+  }
+
+  // alloc-cold: an entity above every one visited before
+  void _growVisits(int set) {
+    final n = set + 1 > _visit.length * 2 ? set + 1 : _visit.length * 2;
+    _visit = Int32List(n)..setRange(0, _visit.length, _visit);
+  }
+
+  /// [rec]'s info word [k]: 0 the type id, 1 the version, 2 the kind and 3
+  /// the form.
+  int _info(int rec, int k) {
+    final recs = _t!.propRecords, set = rec >>> 32;
+    return recs.infoData[recs.infoOffset(set) +
+        (rec & 0xFFFFFFFF) * _infoWords +
+        k];
+  }
+
+  /// [rec]'s form, its type name and the version of its last write.
+  int formAt(int rec) => _info(rec, 3);
+  String typeAt(int rec) => types[_info(rec, 0)];
+  int versionAt(int rec) => _info(rec, 1);
+
+  /// The first value word of [rec].
+  int _word(int rec) =>
+      _t!.propRecords.wordsOffset(rec >>> 32) + (rec & 0xFFFFFFFF) * _wordsPer;
+
+  /// [rec]'s value word [k] as a double and as its int64 bits.
+  double f64At(int rec, int k) => _floats[_reader!.slot][_word(rec) + k];
+  int bitsAt(int rec, int k) => _bits[_reader!.slot][_word(rec) + k];
+
+  /// [rec]'s value as the sim's Dart table holds it, null for a value of
+  /// the object form.
+  // alloc: a value given back from its words, at a reader's ask
+  Object? valueAt(int rec) {
+    final form = formAt(rec);
+    if (form == _formObject) return null;
+    final s = _reader!.slot;
+    return _decodeWords(form, _bits[s], _floats[s], _word(rec), strings);
+  }
+
+  /// Detaches from the store.
+  void close() {
+    _reader?.close();
+    _reader = null;
+    _t = null;
+  }
+}

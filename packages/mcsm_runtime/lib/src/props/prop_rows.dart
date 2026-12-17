@@ -119,18 +119,36 @@ final class _PropRows {
   /// The stores made so far.
   int stores = 0;
 
+  /// The slots of each store. A store gets six once readers may attach
+  /// ([_PropRowsTables.takeTables]), as many as the UI's and the build's
+  /// readers hold at most and one for the writer's next frame
+  /// ([PropsReader.keepMost]).
+  int slots = 2;
+
+  /// The sets' store keys and names by entity, which a store's readers
+  /// get ([PropTables]).
+  final keyOf = <String?>[];
+  final nameOf = <String?>[];
+
+  /// The changes for the readers since the last [_PropRowsTables.takeTables].
+  /// They are kept from the first call on, and a new store sends all.
+  bool _tablesOn = false, _storeNew = true;
+  final _madeIds = <int>[], _goneIds = <int>[], _freshStrings = <int>[];
+  int _typesSent = 0;
+
   // alloc-cold: a store and its tables
   void _make() {
     _w = FrameWriter.create(
       propsSchema,
       capacity: _capacity,
       pools: _pools,
-      slots: 2,
+      slots: slots,
     );
     _t = PropsTables(_w);
     _memory.writer = _w;
     _makeViews();
     stores++;
+    _storeNew = true;
     // The writes land in the open frame, which [publish] publishes.
     _w.begin(frame = 1);
     open = true;
@@ -200,13 +218,18 @@ final class _PropRows {
     }
     _w.publish();
     published++;
+    _memory.closeDue(published);
     open = _w.begin(++frame);
     if (open) {
       _bind();
-    } else {
-      frame--;
-      slotWaits++;
+      return;
     }
+    frame--;
+    slotWaits++;
+    throw StateError(
+      'The readers of the property store hold all of its $slots slots. '
+      'The sim has no frame for its writes: ${_w.describeHolds()}',
+    );
   }
 
   /// Stamps the pages of the elements [from] to [to] of pool [pool], each
@@ -267,6 +290,7 @@ final class _PropRows {
       }
     }
     newStrings?.add(id);
+    if (_tablesOn) _freshStrings.add(id);
     return _stringIds[s] = id;
   }
 
@@ -315,6 +339,7 @@ final class _PropRows {
       ..setDeepClock(id, -1);
     // alloc: once per set
     _gone.attach(set, id, detach: set);
+    _noteSet(id, set.storeKey, set.name);
     return id;
   }
 
@@ -508,6 +533,7 @@ final class _PropRows {
     final f = foundOf(id);
     found.fillRange(f, f + foundCount(id), null);
     _w.despawn(id);
+    _noteGone(id);
   }
 
   // alloc-cold: a store too small
@@ -555,7 +581,8 @@ final class _PropRows {
       _w.despawn(id);
     }
     gen++;
-    _memory.retire(old);
+    // A reader reads the old store until it binds a frame of this one.
+    _memory.retire(old, _tablesOn ? published + 8 : null);
   }
 
   void _copySet(PropsTables old, int id) {
@@ -646,11 +673,42 @@ final class _PropRows {
 final class _RowsMemory {
   FrameWriter? writer;
 
+  /// The stores made again that readers may still read, each with the
+  /// count of published frames at which it closes.
+  final retired = <(FrameWriter, int)>[];
+
+  /// Closes [w] at [at] published frames, or now when [at] is null.
   // alloc-cold: a store too small
-  void retire(FrameWriter w) => unawaited(w.close());
+  void retire(FrameWriter w, int? at) {
+    if (at == null) {
+      _close(w);
+    } else {
+      retired.add((w, at));
+    }
+  }
+
+  /// Closes the retired stores due at [published] frames.
+  void closeDue(int published) {
+    for (var i = retired.length - 1; i >= 0; i--) {
+      final (w, at) = retired[i];
+      if (at > published) continue;
+      retired.removeAt(i);
+      _close(w);
+    }
+  }
 
   void free() {
-    final w = writer;
-    if (w != null) unawaited(w.close());
+    for (final (w, _) in retired) {
+      _close(w);
+    }
+    retired.clear();
+    if (writer case final w?) _close(w);
+  }
+
+  /// A reader that never detaches keeps the store's slots, which only
+  /// costs their memory.
+  static void _close(FrameWriter w) {
+    // alloc: a store closes, once per store made again
+    unawaited(w.close().catchError((Object _) {}));
   }
 }

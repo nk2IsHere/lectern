@@ -597,4 +597,52 @@ void main() {
       }
     }
   });
+
+  test('a reader reads the published frames in place', () {
+    final s = PropertyStore();
+    final base = s.named('rbase')
+      ..setLocal(1, 'float', 1.5)
+      ..setLocal(2, 'String', 'two');
+    final kid = s.named('rkid')
+      ..addParent(base)
+      ..setLocal(3, 'Vector3', [1.0, 2.0, 3.0]);
+    final reader = PropsReader()..apply(s.takeTables());
+    var frame = s.publish();
+    expect(reader.bind(s.storesMade, frame), isTrue);
+    final k = reader.setOf('runtime:rkid');
+    expect(k, greaterThan(0));
+    expect(reader.valueAt(reader.get(k, 1)), 1.5);
+    expect(reader.valueAt(reader.get(k, 2)), 'two');
+    expect(reader.valueAt(reader.get(k, 3)), [1.0, 2.0, 3.0]);
+    expect(reader.typeAt(reader.get(k, 3)), 'Vector3');
+    expect(reader.get(k, 4), -1);
+    // The next frame's writes show once its slot is bound.
+    kid.setLocal(1, 'float', 7.5);
+    base.removeKey(2);
+    reader.apply(s.takeTables());
+    frame = s.publish();
+    expect(reader.valueAt(reader.get(k, 1)), 1.5);
+    expect(reader.bind(s.storesMade, frame), isTrue);
+    expect(reader.valueAt(reader.get(k, 1)), 7.5);
+    expect(reader.get(k, 2), -1);
+    // A store made again sends itself whole, and the reader attaches to it.
+    final made = s.storesMade;
+    for (var n = 0; n < 1500; n++) {
+      s.named('rmore$n').setLocal(5, 'int32', n);
+    }
+    expect(s.storesMade, greaterThan(made));
+    for (var f = 0; f < 3; f++) {
+      kid.setLocal(6, 'int32', f);
+      reader.apply(s.takeTables());
+      frame = s.publish();
+      expect(reader.bind(s.storesMade, frame), isTrue);
+      expect(reader.valueAt(reader.get(reader.setOf('runtime:rkid'), 6)), f);
+      expect(
+        reader.valueAt(reader.get(reader.setOf('runtime:rmore77'), 5)),
+        77,
+      );
+      expect(reader.valueAt(reader.get(reader.setOf('runtime:rkid'), 1)), 7.5);
+    }
+    reader.close();
+  });
 }

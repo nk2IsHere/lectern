@@ -20,6 +20,8 @@ part 'prop_set_found.dart';
 part 'prop_set_rows.dart';
 part 'prop_set_keys.dart';
 part 'prop_set_snap.dart';
+part 'prop_tables.dart';
+part 'props_reader.dart';
 part 'prop_delta.dart';
 part 'prop_value.dart';
 part 'prop_words.dart';
@@ -94,6 +96,11 @@ class PropertyStore {
   /// The count of the store's own stores made so far, which a published
   /// frame belongs to the last of.
   int get storesMade => _rows.stores;
+
+  /// The table changes of the store's own store since the last call, which
+  /// its readers apply with the frame ([PropsReader.apply]), null when
+  /// none. The first call sends the store whole.
+  PropTables? takeTables() => _rows.takeTables();
 
   /// The frames published, the bytes that the last begin copied forward
   /// and the publishes that found every slot held.

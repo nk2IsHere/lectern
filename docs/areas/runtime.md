@@ -468,8 +468,17 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - The sim's property store publishes its own store once a game frame, at the extraction right after the property
   delta (`PropertyStore.publish`), and begins the next frame at once. The frame message carries the frame and the count
   of stores made (`propsFrame`, `propsStore`). The writer copies into the next frame's slot only the pages that a write
-  stamped, so a write in place of the words, the parents or the answers stamps its pages (`_PropRows.stamped`).
-  `PropertyStore.checkRows` compares the rows of the named sets with their Dart objects. No reader attaches yet.
+  stamped. A write in place of the words, the parents or the answers stamps its pages (`_PropRows.stamped`).
+  `PropertyStore.checkRows` compares the rows of the named sets with their Dart objects. The frame message also carries
+  the store's table changes for its readers (`PropTables`): the descriptor of a new store, the sets made and let go
+  with their store keys and names, and the type names and Strings new since the last frame. The first take sends the
+  store whole and makes it again with six slots. Each `GameView` with a sim store reader has a `PropsReader`, which
+  attaches to each store that the tables start, keeps the slots that arrive and binds the store's frame of each
+  snapshot that it applies (`GameView.slotArrival` waits for it). The UI's reader keeps one slot unbound at most and
+  the build's two, which leaves the writer a free slot. A publish that finds every slot held throws. A store made
+  again closes 8 frames later, while the readers move to the new one. A reader finds a set by its store key and a key
+  in it or its parents (`PropsReader.get`) and reads a record's form, type, version and words. Nothing reads through
+  it yet.
 - The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form with the type
   id and the value words that the form takes, a value of the object form as itself, and the type names and Strings new
   since the last delta (`props/prop_delta.dart`). A replica gives a value back from its words with the same key order,

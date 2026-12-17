@@ -121,6 +121,8 @@ class GameView {
 
   GameView._(this.slice, EventLog? log, this._store, {required bool lean})
     : _lean = lean,
+      // The UI binds each frame as it comes. The build keeps one more.
+      props = _store == null ? null : PropsReader(keepMost: lean ? 1 : 2),
       runtime = Runtime.replica(slice, eventLog: log, nodes: _store?.nodes) {
     if (_store case final s?) runtime.world.poseOf = s.poseOf_;
     if (log == null) {
@@ -144,6 +146,10 @@ class GameView {
   /// every record.
   SimStoreReader? get store => _store?.store;
 
+  /// The reader of the sim's property store, which binds the store's frame
+  /// of each snapshot applied. Null for a view without a store reader.
+  final PropsReader? props;
+
   /// True for a view over a store whose isolate builds no plans.
   final bool _lean;
 
@@ -152,11 +158,28 @@ class GameView {
   /// returns a wait for the slot of at most a second. A store attached with
   /// a snapshot sends its slots after it.
   Future<bool>? slotArrival(FrameSnapshot f) {
+    final p = props;
+    if (p != null && f.propsFrame != 0) {
+      p.apply(f.propsTables);
+      if (!p.has(f.propsStore, f.propsFrame)) {
+        return _bothArrived(f);
+      }
+    }
     final s = _store?.store;
     if (s == null || f.storeFrame == 0) return null;
     s.apply(f.store);
     if (s.has(f.storeFrame)) return null;
     return s.arrival(f.storeFrame, const Duration(seconds: 1));
+  }
+
+  // alloc-cold: a wait after a store's attach
+  Future<bool> _bothArrived(FrameSnapshot f) async {
+    const wait = Duration(seconds: 1);
+    final props = await this.props!.arrival(f.propsStore, f.propsFrame, wait);
+    final s = _store?.store;
+    if (s == null || f.storeFrame == 0) return props;
+    s.apply(f.store);
+    return await s.arrival(f.storeFrame, wait) && props;
   }
 
   // alloc-cold: a snapshot applied outside the frames' steps
@@ -326,6 +349,9 @@ class GameView {
     final changes = this.changes..begin();
     final store = _store;
     store?.bind(f.store, f.storeFrame);
+    props
+      ?..apply(f.propsTables)
+      ..bind(f.propsStore, f.propsFrame);
     final lean = _lean;
     final located =
         f.world.locations.isNotEmpty || f.world.removedLocations.isNotEmpty;
