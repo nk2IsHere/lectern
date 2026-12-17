@@ -39,7 +39,10 @@ log and the agents' placement are bit-identical along the route.
 --mirror=<n> feeds each frame's FrameSnapshot into a
 GameView over the sim's frame store (a replica log, as across isolates)
 and checks it against the game every n frames (mirrorDiff), exiting 1 at
-the first difference; mirror.versions times the player's per-frame
+the first difference; --mirror-from=<s> starts the replica at that game
+time with the whole state, and --mirror-sets=<k> compares the property
+sets only at every k-th check (each check by default), which is most of a
+check's time; mirror.versions times the player's per-frame
 version check (every property agent's set and deepVersion on the
 replica). --ecs-check with --mirror feeds a replica every record of the
 store's anchors, poses, chore states and camera instead and compares each
@@ -213,6 +216,8 @@ Future<void> main(List<String> args) async {
   }
   final allProps = args.contains('--all-props');
   final mirrorEvery = int.tryParse(_opt(args, 'mirror') ?? '');
+  final mirrorFrom = double.tryParse(_opt(args, 'mirror-from') ?? '') ?? 0;
+  final mirrorSets = int.tryParse(_opt(args, 'mirror-sets') ?? '') ?? 1;
   FrameExtractor? extractor;
   GameView? view;
   if (mirrorEvery != null) {
@@ -315,7 +320,7 @@ Future<void> main(List<String> args) async {
       ?..writeStringSync('{"t":${g.runtime.time}}\n')
       ..flushSync();
     cur['game.total'] = (sw.elapsedMicroseconds - t0) / 1000;
-    if (view != null) {
+    if (view != null && g.runtime.time >= mirrorFrom) {
       final m0 = sw.elapsedMicroseconds;
       final snap = extractor!.extract();
       final m1 = sw.elapsedMicroseconds;
@@ -343,8 +348,8 @@ Future<void> main(List<String> args) async {
       }
       cur['mirror.versions'] = (sw.elapsedMicroseconds - m2) / 1000;
       if (n % mirrorEvery! == 0) {
+        final d = mirrorDiff(g, view, stores: mirrorChecks % mirrorSets == 0);
         mirrorChecks++;
-        final d = mirrorDiff(g, view);
         if (view.runtime.log.lines.length != g.runtime.log.lines.length) {
           d.add(
             'log ${view.runtime.log.lines.length} vs '
