@@ -14,12 +14,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_cargo
-      ref: c569b0fa4108499e5e606368f4fba15c4968672e
+      ref: b38d792a868c83df240734d1e1dbc26229be34d4
 dev_dependencies:
   lints: ^6.1.0
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: c569b0fa4108499e5e606368f4fba15c4968672e
+      ref: b38d792a868c83df240734d1e1dbc26229be34d4
   test: ^1.33.0
