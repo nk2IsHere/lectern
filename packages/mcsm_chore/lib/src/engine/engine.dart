@@ -15,7 +15,6 @@ import '../mix/location_info.dart';
 import '../mix/lookat.dart';
 import '../mix/mixer.dart';
 import '../mix/path_blocking.dart';
-import '../model/curve.dart';
 import '../model/model.dart';
 import '../model/problems.dart';
 import '../model/symbol.dart';
