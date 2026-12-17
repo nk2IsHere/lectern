@@ -44,6 +44,13 @@ List<int> localCastersMoved(BuildFrame f, EnvLight l) {
   return _envOf(f).lights[l.name]!.moved;
 }
 
+/// The entities in the build store of light [l]'s casters of [f], by their
+/// places in its casters list.
+Int32List localCasterEntities(BuildFrame f, EnvLight l) {
+  localCasters(f, l);
+  return _envOf(f).lights[l.name]!.entityAt;
+}
+
 /// The count of the frames of [f]'s memory whose casters were gathered.
 int localCastersFrame(BuildFrame f) => _envOf(f).frame;
 
@@ -122,6 +129,9 @@ final class _LightCasters {
   List<MeshDraw> envDraws = const [];
   var at = Int32List(0);
   List<MeshDraw> casters = const [];
+
+  /// The entity of each caster of [casters] by its place.
+  var entityAt = Int32List(0);
   bool held = false;
   // alloc: once per light
   final moved = KeptList<int>();
@@ -129,6 +139,7 @@ final class _LightCasters {
   // alloc-cold: more casters in the frame's list than the light had before.
   void _grow(int count) {
     at = Int32List(count * 2);
+    entityAt = Int32List(count * 2);
   }
 }
 
@@ -381,6 +392,7 @@ void _list(_LightCasters k, _EnvCasters env, EnvLight l, int slot) {
       continue;
     }
     at[i] = out.length;
+    k.entityAt[out.length] = e;
     out.add(draws[i]);
   }
   k.casters = keptCopyOf(k.casters, out);

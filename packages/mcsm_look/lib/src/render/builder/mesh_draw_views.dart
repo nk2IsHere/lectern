@@ -104,7 +104,8 @@ bool meshDrawInShadowFace(MeshDraw d, LocalShadowView v) =>
         (d.mesh.flags & 1 != 0 || v.reaches(d.viewSphere));
 
 /// The answers of [meshDrawInShadowFace] for one shadow face over the frames,
-/// by the place of each caster in the face's list.
+/// by the entity of each caster in the build store. A light's casters list
+/// that changed keeps the answers of the casters that it still holds.
 final class ShadowFaceMemo {
   // alloc-cold: once per light's view.
   ShadowFaceMemo();
@@ -127,13 +128,12 @@ final class ShadowFaceMemo {
   // alloc: once per light's view
   final _heldKept = KeptList<_Kept?>();
 
-  /// Starts a frame of [count] casters tested against [view].
-  void begin(LocalShadowView view, int count) {
+  /// Starts a frame of casters tested against [view].
+  void begin(LocalShadowView view) {
     if (!identical(view, _view)) {
       _view = view;
       _draws.fillRange(0, _draws.length, null);
     }
-    if (_draws.length < count) _grow(count);
   }
 
   /// Starts the face's draws of frame [frame], made from [casters] with the
@@ -162,7 +162,7 @@ final class ShadowFaceMemo {
     if (d.skinned) _heldSkinned = true;
   }
 
-  // alloc-cold: more casters in a face than any frame before.
+  // alloc-cold: a caster entity past the answers kept so far
   void _grow(int count) {
     final n = count * 2;
     _draws = List<MeshDraw?>.filled(n, null)
@@ -223,6 +223,7 @@ bool? shadowFaceAgain(
 /// ([shadowFaceAgain]) do not come from [casters] counts as touched.
 bool shadowFaceTouched(
   List<MeshDraw> casters,
+  Int32List entityAt,
   List<int> moved,
   LocalShadowView v,
   ShadowFaceMemo m,
@@ -230,39 +231,44 @@ bool shadowFaceTouched(
 ) {
   if (!identical(m._view, v) || !identical(m._heldOf, casters)) return true;
   for (var j = 0; j < moved.length; j++) {
-    final n = moved[j], d = casters[n];
-    final was = !identical(m._draws[n], d) || m._answers[n] != 0;
-    if (meshDrawInShadowFaceAt(d, v, m, n, corners) || was) return true;
+    final n = moved[j], d = casters[n], e = entityAt[n];
+    final was =
+        e >= m._draws.length ||
+        !identical(m._draws[e], d) ||
+        m._answers[e] != 0;
+    if (meshDrawInShadowFaceAt(d, v, m, e, n, corners) || was) return true;
   }
   return false;
 }
 
-/// [meshDrawInShadowFace] for the caster [d] at place [i] of the list that
-/// [m] began for the face [v]: last frame's answer while the caster at that
-/// place is [d] with the same placement and box. [corners] holds the world
-/// corners of the light's casters.
+/// [meshDrawInShadowFace] for the caster [d] of entity [e] at place [i] of
+/// the light's casters list, tested for the face [v] of [m]: the answer kept
+/// for the entity while it is [d] with the same placement and box. [corners]
+/// holds the world corners of the light's casters by place.
 bool meshDrawInShadowFaceAt(
   MeshDraw d,
   LocalShadowView v,
   ShadowFaceMemo m,
+  int e,
   int i,
   CasterCorners corners,
 ) {
   if (!d._agent.cull) return true;
-  if (identical(m._draws[i], d) &&
-      m._placed[i] == d._placedAt &&
-      identical(m._boxes[i], d.viewBox)) {
-    return m._answers[i] != 0;
+  if (e >= m._draws.length) m._grow(e + 1);
+  if (identical(m._draws[e], d) &&
+      m._placed[e] == d._placedAt &&
+      identical(m._boxes[e], d.viewBox)) {
+    return m._answers[e] != 0;
   }
   // The sphere's test comes first. It is the cheaper one and turns most
   // casters of a face away.
   final inside =
       (d.mesh.flags & 1 != 0 || v.reaches(d.viewSphere)) &&
       v.reachesCorners(corners.of(i, d.viewBox, d.viewWorld), i * 24);
-  m._draws[i] = d;
-  m._boxes[i] = d.viewBox;
-  m._placed[i] = d._placedAt;
-  m._answers[i] = inside ? 1 : 0;
+  m._draws[e] = d;
+  m._boxes[e] = d.viewBox;
+  m._placed[e] = d._placedAt;
+  m._answers[e] = inside ? 1 : 0;
   return inside;
 }
 

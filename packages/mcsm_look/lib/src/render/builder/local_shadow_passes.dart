@@ -395,6 +395,7 @@ int _lightPasses(
   var skinned = false;
   final corners = k.corners..begin(casters.length);
   final castersHeld = localCastersHeld(f, l);
+  final entityAt = localCasterEntities(f, l);
   final moved = localCastersMoved(f, l), frame = localCastersFrame(f);
   for (var i = 0; i < views.length; i++) {
     final v = views[i];
@@ -433,7 +434,8 @@ int _lightPasses(
     // The face's draws of the frame before while its light's casters hold
     // and none that moved was or is in the face.
     final again =
-        castersHeld && !shadowFaceTouched(casters, moved, v, memo, corners)
+        castersHeld &&
+            !shadowFaceTouched(casters, entityAt, moved, v, memo, corners)
         ? shadowFaceAgain(
             f,
             memo,
@@ -451,11 +453,13 @@ int _lightPasses(
       continue;
     }
     memo
-      ..begin(v, casters.length)
+      ..begin(v)
       ..holdFrom(casters, blocks, viewport, frame);
     for (var n = 0; n < casters.length; n++) {
       final d = casters[n];
-      if (!meshDrawInShadowFaceAt(d, v, memo, n, corners)) continue;
+      if (!meshDrawInShadowFaceAt(d, v, memo, entityAt[n], n, corners)) {
+        continue;
+      }
       // A skinned caster's vertices are the frame's, whatever its draw.
       if (d.skinned) skinned = true;
       final draw = meshDrawPlan(
