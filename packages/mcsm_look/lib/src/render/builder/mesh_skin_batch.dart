@@ -61,6 +61,11 @@ final class _KeptBatch {
   final objects = <Uint8List?>[];
   Uint32List lastRows = Uint32List(0);
   Uint8List? texelView, rowView, groupView;
+
+  /// Each place's first texel float and the pose version of the rows that
+  /// [texels] holds there, −1 for rows that no pose version vouches for.
+  Int32List ats = Int32List(0);
+  Int64List poses = Int64List(0);
 }
 
 /// Whether [keep]'s places [0, n) hold [skinned], [palettes] and [objects]
@@ -182,6 +187,7 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   // tables, a groups list and a view per mesh a frame).
   final skinned = _posed..clear(), palettes0 = _palettes..clear();
   final places0 = _places..clear();
+  final poses0 = _poses..clear();
   final objects = _objects..clear();
   var floats = 0;
   for (var i = 0; i < all.length; i++) {
@@ -194,6 +200,7 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
       skinned.add(s);
       palettes0.add(places == null ? _identityRows : t.rows);
       places0.add(places ?? _noPose);
+      poses0.add(a.poseVersion);
       objects.add(drawObjectBlock(f, d));
       floats += d.mesh.bones.length * 12 + 12;
       continue;
@@ -206,6 +213,7 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
     skinned.add(s);
     palettes0.add(palette);
     places0.add(null);
+    poses0.add(-1);
     objects.add(drawObjectBlock(f, d));
     floats += palette.length + 12;
   }
@@ -216,8 +224,13 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   );
   // The palettes, then each mesh's object rows: BufferObject's world matrix,
   // its first member (three vec4s).
-  if (keep.texels.length < floats) keep.texels = Float32List(floats * 2);
-  final texels = keep.texels;
+  if (keep.texels.length < floats) {
+    keep
+      ..texels = Float32List(floats * 2)
+      ..poses.fillRange(0, keep.poses.length, -1);
+  }
+  if (keep.ats.length < n0) _growPlaces(keep, n0);
+  final texels = keep.texels, ats = keep.ats, poses = keep.poses;
   // The rows read in place are compared with the texels' last frame's rows
   // as they are written, as a palette copied out is with its last copy.
   var rowsHeld = true;
@@ -234,11 +247,27 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
     if (places == null) {
       texels.setAll(at, palette);
       at += palette.length;
+      poses[i] = -1;
     } else {
       final n = d.mesh.bones.length;
-      if (!_putRows(texels, at, n, places, palette)) rowsHeld = false;
+      // The rows of a place whose draw, rows, places, first texel and pose
+      // version are last frame's are in the texels as last frame wrote them.
+      final pose = poses0[i];
+      final held =
+          pose >= 0 &&
+          poses[i] == pose &&
+          ats[i] == at &&
+          i < keep.draws.length &&
+          identical(keep.draws[i], d) &&
+          identical(keep.palettes[i], palette) &&
+          identical(keep.places[i], places);
+      if (!held && !_putRows(texels, at, n, places, palette)) {
+        rowsHeld = false;
+      }
+      poses[i] = pose;
       at += n * 12;
     }
+    ats[i] = start;
     rows
       ..[i * 12] = _batchSource(pool, d) >> 2
       ..[i * 12 + 1] = s.base >> 2
@@ -333,6 +362,13 @@ DispatchPlan _batchPlan(
   ),
 );
 
+// alloc-cold: more places than any batch before
+void _growPlaces(_KeptBatch keep, int n) {
+  keep
+    ..ats = (Int32List(n * 2)..fillRange(0, n * 2, -1))
+    ..poses = (Int64List(n * 2)..fillRange(0, n * 2, -1));
+}
+
 /// Whether [rows]' first [n] words are [keep]'s last, which it then keeps.
 bool _sameRows(_KeptBatch keep, Uint32List rows, int n) {
   var same = keep.lastRows.length == n;
@@ -389,6 +425,7 @@ final _noPose = Int32List(0);
 final _posed = KeptList<_Skinned>();
 final _palettes = KeptList<Float32List>();
 final _places = KeptList<Int32List?>();
+final _poses = KeptList<int>();
 final _objects = KeptList<Uint8List>();
 final _objectBytes = Uint8List(48);
 final _objectFloats = Float32List.view(_objectBytes.buffer);

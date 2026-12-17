@@ -88,6 +88,23 @@ final class _SkinOnce {
   int layout = 0;
   final heldLayout = Int32List(3)..fillRange(0, 3, -1);
   final held = [_HeldJoints(), _HeldJoints(), _HeldJoints()];
+
+  /// The joint states with a range in the held layout, the last dispatch's,
+  /// and its texels. The JointInfo bytes of such a state are written in place
+  /// into its range of the buffer that the next dispatch turns to.
+  final heldStates = KeptList<_JointState>();
+  int heldTexels = 0;
+
+  /// Notes that buffer [turn] of [joints] holds [st]'s bytes in its range,
+  /// when the buffer's ranges are those of the held layout.
+  void heldIn(int turn, _JointState st) {
+    final h = held[turn];
+    if (heldLayout[turn] == layout &&
+        identical(h.table, joints.bytesAt(turn)) &&
+        st.range < h.length) {
+      h.keep(st.range, st);
+    }
+  }
 }
 
 /// The joint state and its count of writes whose bytes each joint range of
@@ -165,6 +182,17 @@ final class _SkinRing {
     if (_bytes[_turn].length < bytes) _grow(bytes);
   }
 
+  /// The buffer that [next] turns to.
+  int get aheadTurn => (_turn + 1) % 3;
+
+  /// The buffer that [next] turns to, grown to at least [bytes].
+  Uint8List ahead(int bytes) {
+    final t = (_turn + 1) % 3;
+    return _bytes[t].length < bytes ? _growAt(t, bytes) : _bytes[t];
+  }
+
+  Uint8List bytesAt(int turn) => _bytes[turn];
+
   Uint8List get bytes => _bytes[_turn];
   Uint32List get words => _words[_turn];
 
@@ -174,11 +202,14 @@ final class _SkinRing {
     return v.length == bytes ? v : _view(bytes);
   }
 
+  void _grow(int bytes) => _growAt(_turn, bytes);
+
   // alloc-cold: a buffer of the ring outgrown
-  void _grow(int bytes) {
-    final b = _bytes[_turn] = Uint8List(bytes * 2);
-    _words[_turn] = b.buffer.asUint32List();
-    _views[_turn] = Uint8List(0);
+  Uint8List _growAt(int turn, int bytes) {
+    final b = _bytes[turn] = Uint8List(bytes * 2);
+    _words[turn] = b.buffer.asUint32List();
+    _views[turn] = Uint8List(0);
+    return b;
   }
 
   // alloc-cold: a table's length changed
@@ -556,8 +587,14 @@ extension _SkinOnceDraws on LookPasses {
     final jointTable = b.joints.bytes;
     // The buffer of this turn holds the ranges of the last dispatches in the
     // same layout when the layout held since it was written. A range whose
-    // joint state wrote no new bytes since then holds its bytes there.
-    if (!tables) b.layout++;
+    // joint state wrote no new bytes since then holds its bytes there. The
+    // states in the table leave it before a new layout moves their ranges.
+    if (!tables) {
+      b.layout++;
+      for (var i = 0; i < b.heldStates.length; i++) {
+        b.heldStates[i].leaveTable();
+      }
+    }
     final turn = b.joints._turn;
     final held = b.held[turn];
     final layoutHeld =
@@ -579,6 +616,7 @@ extension _SkinOnceDraws on LookPasses {
       if (end > from) jointTable.setRange(from, end, _zeros(end - from));
       held.keep(r, st);
     }
+    if (!tables) _holdLayout(b, ranges, texels);
     final SkinGroups groups;
     Uint32List? meshTable;
     if (tables) {
@@ -623,6 +661,22 @@ extension _SkinOnceDraws on LookPasses {
       ..lastJoints = jointView
       ..lastMeshes = meshView;
     return _skinDispatchOf(jointView, meshView, groups);
+  }
+
+  /// Gives each joint state of this dispatch's [ranges] its range of the
+  /// layout, which [texels] texels hold.
+  void _holdLayout(_SkinOnce b, int ranges, int texels) {
+    b.heldStates.clear();
+    for (var r = 0; r < ranges; r++) {
+      final st = _jointRoles[b.rangeJoints[r]];
+      if (st == null) continue;
+      st
+        ..layout = b.layout
+        ..range = r
+        ..rangeAt = b.rangeTexels[r] * 16;
+      b.heldStates.add(st);
+    }
+    b.heldTexels = texels;
   }
 
   // alloc-cold: more places than any dispatch before

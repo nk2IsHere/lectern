@@ -78,7 +78,10 @@ extension _TtJoints on LookPasses {
   /// Each palette joint is [world] × posed joint (root space) × the rig's
   /// inverse bind, mirrored into the shaders' frame (the look's joint nodes'
   /// `globalTransform × inverseBind`), 16 floats column by column. The bytes
-  /// stay last frame's while the world and the joints are the same.
+  /// stay last frame's while the world and the joints are the same. A state
+  /// with a range in the held layout of skin once's joint table writes into
+  /// that range of the table's next buffer, any other state into the next of
+  /// its own blocks.
   void _jointBytes(_JointState st, SceneAgent a, Float32List world) {
     final t = a.jointTable;
     final idx = t?.poseJoints(st.palette);
@@ -106,23 +109,41 @@ extension _TtJoints on LookPasses {
       ..table = table
       ..tableAt = at
       ..tableVersion = version;
-    // The next block of the ring, written in place: a plan holds a block
-    // until the third plan after it, as the runner keeps three frames in
-    // flight (FrameSlots' role rings).
-    final next = (st.turn + 1) % 3;
-    final into = st.ring[next];
+    // A plan holds a block until the third plan after it, as the runner
+    // keeps three frames in flight (FrameSlots' role rings). The table's
+    // next buffer and the state's next block are free.
+    final b = _skins;
+    final ranged = skinOnce && st.layout == b.layout;
+    final turn = ranged ? b.joints.aheadTurn : (st.turn + 1) % 3;
+    final into = ranged
+        ? st.tableFloats(b.joints.ahead(b.heldTexels * 16), turn, b.layout)
+        : st.home(turn);
+    // The state's last bytes, unless the next buffer holds them, which the
+    // write below replaces.
+    final kept = !identical(into, st.floats);
     JointInfoMath.write(into, st.joints, world, table, at, idx, st.binds);
     // Joints that moved to the same bytes under the same world keep last
     // frame's block.
-    if (sameWorld && LookPasses._sameBits(into, st.ring[st.turn])) {
+    if (sameWorld && kept && LookPasses._sameBits(into, st.floats!)) {
       if (st.written != frame) _slots.markSteady(last);
       return;
     }
     st
-      ..turn = next
       ..written = frame
-      ..version += 1
-      ..bytes = st.views[next];
+      ..version += 1;
+    if (ranged) {
+      st
+        ..bytes = st.tableBytes(turn)
+        ..floats = into
+        ..inTable = true;
+      b.heldIn(turn, st);
+    } else {
+      st
+        ..turn = turn
+        ..bytes = st.homeBytes(turn)
+        ..floats = into
+        ..inTable = false;
+    }
     st.world.setAll(0, world);
   }
 
@@ -148,18 +169,13 @@ extension _TtJoints on LookPasses {
   }
 }
 
-/// An agent palette's JointInfo blocks, three in turn, and what made the
-/// current one.
+/// An agent palette's JointInfo bytes and what made them. The bytes are in a
+/// range of skin once's joint table, or in one of three blocks of the
+/// state's own in turn.
 final class _JointState {
   _JointState(this.palette, this.makeBinds)
     : joints = palette.length,
-      binds = JointInfoMath.bindFloats(makeBinds),
-      // alloc: once per agent palette, the blocks of its ring
-      ring = [
-        Float32List(palette.length * 16),
-        Float32List(palette.length * 16),
-        Float32List(palette.length * 16),
-      ];
+      binds = JointInfoMath.bindFloats(makeBinds);
 
   final List<String> palette;
 
@@ -175,15 +191,20 @@ final class _JointState {
   int seen = -1;
   SceneAgent? seenAgent;
 
-  final List<Float32List> ring;
-  late final views = [for (final r in ring) r.buffer.asUint8List()];
   final world = Float32List(16);
 
   /// The joint table, its agent's first float and its version of the last
   /// bytes, null for the identity's joints.
   Float32List? table;
   int tableAt = 0, tableVersion = -1;
+
+  /// The current bytes and their floats, and whether they are in a buffer
+  /// of skin once's joint table.
   Uint8List? bytes;
+  Float32List? floats;
+  bool inTable = false;
+
+  /// The state's own block of [bytes] when they are not in the table.
   int turn = 0;
 
   /// The frame of the slots that last wrote [bytes].
@@ -192,14 +213,78 @@ final class _JointState {
   /// Counts the writes of [bytes].
   int version = 0;
 
+  /// The layout of skin once's joint table that gave the state its range
+  /// [range], at byte [rangeAt] of each buffer, −1 for none.
+  int layout = -1, range = 0, rangeAt = 0;
+
   /// The palette's JointInfo role, named once.
   FrameRole? role;
 
-  /// The blocks of 192 joints for draws that bind JointInfo, three in turn
-  /// once a draw binds it, and what made the current one.
+  /// The blocks of 192 joints for draws that bind JointInfo themselves, three
+  /// in turn once a draw binds it, and what made the current one.
   List<Uint8List>? paddedRing;
   Uint8List? padded;
   int paddedTurn = 0, paddedVersion = -1, paddedFrame = -1;
+
+  // Every float list that JointInfoMath writes is a view of a byte buffer.
+  // AOT stores a float through a call that boxes it where a loop meets more
+  // than one kind of list.
+  List<Float32List>? _homes;
+  List<Uint8List>? _homeBytes;
+  // alloc: once per agent palette
+  final _tableOf = List<Uint8List?>.filled(3, null);
+  // alloc: once per agent palette
+  final _tableFloats = List<Float32List?>.filled(3, null);
+  // alloc: once per agent palette
+  final _tableBytes = List<Uint8List?>.filled(3, null);
+  final _tableLayout = Int32List(3)..fillRange(0, 3, -1);
+
+  /// The state's own block [turn].
+  Float32List home(int turn) => (_homes ?? _makeHomes())[turn];
+
+  /// The bytes of the state's own block [turn].
+  Uint8List homeBytes(int turn) {
+    home(turn);
+    return _homeBytes![turn];
+  }
+
+  // alloc-cold: once per agent palette that writes a block of its own
+  List<Float32List> _makeHomes() {
+    final bytes = _homeBytes = [
+      for (var i = 0; i < 3; i++) Uint8List(joints * 64),
+    ];
+    return _homes = [for (final b in bytes) b.buffer.asFloat32List()];
+  }
+
+  /// The state's range in [table], buffer [turn] of the joint table, under
+  /// [layout].
+  Float32List tableFloats(Uint8List table, int turn, int layout) =>
+      identical(_tableOf[turn], table) && _tableLayout[turn] == layout
+      ? _tableFloats[turn]!
+      : _tableViews(table, turn, layout);
+
+  /// The bytes of the range that [tableFloats] gave for [turn].
+  Uint8List tableBytes(int turn) => _tableBytes[turn]!;
+
+  // alloc-cold: a layout of the joint table made again, or a buffer grown
+  Float32List _tableViews(Uint8List table, int turn, int layout) {
+    _tableOf[turn] = table;
+    _tableLayout[turn] = layout;
+    final at = table.offsetInBytes + rangeAt;
+    _tableBytes[turn] = table.buffer.asUint8List(at, joints * 64);
+    return _tableFloats[turn] = table.buffer.asFloat32List(at, joints * 16);
+  }
+
+  /// Copies the bytes out of the joint table into the state's next block of
+  /// its own, before the table's layout changes.
+  void leaveTable() {
+    if (!inTable) return;
+    turn = (turn + 1) % 3;
+    final into = homeBytes(turn)..setRange(0, joints * 64, bytes!);
+    bytes = into;
+    floats = _homes![turn];
+    inTable = false;
+  }
 
   // alloc-cold: once per agent palette that a draw binds itself
   static List<Uint8List> _paddedBlocks() => [
