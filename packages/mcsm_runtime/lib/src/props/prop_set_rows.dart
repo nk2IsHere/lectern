@@ -203,6 +203,7 @@ extension PropSetRows on PropSet {
       _place(crcs[i], i);
     }
     r.wordBits.setRange(_wrd, _wrd + j * _wordsPer, words);
+    r.stampWords(_e, _wrd, _wrd + j * _wordsPer);
   }
 
   /// Removes the own key [crc]. Returns its value, null when the set lacked
@@ -242,12 +243,14 @@ extension PropSetRows on PropSet {
     for (var i = 0; i < n; i++) {
       ids[at + i] = parents[i]._e;
     }
+    r.stampParents(_e, at, at + n);
   }
 
   /// [v] of type id [type] into the words at [at]. Its form.
   int _encode(_PropRows r, int at, int type, PropValue v) {
     if (r.containers[type]) return _formObject;
     final form = _encodeWords(r, at, v.value);
+    r.stampWords(_e, at, at + _wordsPer);
     if (_checkWords && form != _formObject) {
       final back = _decodeWords(form, r.wordBits, r.wordFloats, at, r.strings);
       if (!_sameValue(back, v.value)) {

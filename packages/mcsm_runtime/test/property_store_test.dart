@@ -557,4 +557,44 @@ void main() {
       expect(k.deepVersion, base.version);
     }
   });
+
+  test('every write survives the frames that the store publishes', () {
+    // Each publish begins the next frame in another slot, which gets only
+    // the pages that the writes stamped. A write in place that misses its
+    // stamp reads back stale two frames later.
+    final base = store.named('pbase');
+    final kids = <PropSet>[];
+    final want = <int, int>{};
+    for (var frame = 0; frame < 60; frame++) {
+      base.setLocal(frame % 7 + 1, 'float', frame + 0.5);
+      base.setLocal(frame % 3 + 20, 'String', 'text $frame');
+      base.setLocal(30, 'Vector3', [frame + 0.25, 1.0, -2.0]);
+      want[frame % 7 + 1] = frame;
+      final k = store.named('pkid$frame')..addParent(base);
+      if (frame.isOdd) k.writeTarget = base;
+      k.flags = frame;
+      kids.add(k);
+      for (var n = 0; n < 40; n++) {
+        store.named('pfill$frame/$n').setLocal(n + 100, 'int32', n);
+      }
+      if (frame % 5 == 0) base.removeKey(frame % 7 + 1);
+      if (frame % 5 == 0) want.remove(frame % 7 + 1);
+      expect(store.publish(), greaterThan(0));
+      expect(store.checkRows(), isNull);
+      for (final k in kids) {
+        expect(k.parents, [base]);
+        for (var key = 1; key <= 7; key++) {
+          final v = k.get(key)?.value;
+          expect(v, want[key] == null ? isNull : want[key]! + 0.5);
+        }
+      }
+      for (var i = 0; i < kids.length; i++) {
+        expect(kids[i].flags, i);
+        expect(kids[i].writeTarget, i.isOdd ? same(base) : isNull);
+      }
+      for (var n = 0; n < 40; n++) {
+        expect(store.named('pfill$frame/$n').own(n + 100)?.value, n);
+      }
+    }
+  });
 }

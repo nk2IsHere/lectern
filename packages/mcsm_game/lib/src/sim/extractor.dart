@@ -647,6 +647,10 @@ class FrameExtractor {
       clock: game.clock,
       dt: dt,
       props: props,
+      // The property store's frame ends with its delta. A write after it
+      // lands in the next frame.
+      propsStore: rt.props.storesMade,
+      propsFrame: rt.props.publish(),
       stateOrder: order,
       moved: moved,
       world: world,

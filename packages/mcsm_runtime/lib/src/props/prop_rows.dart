@@ -57,6 +57,21 @@ final class _PropRows {
   /// Moves when the store is made again.
   int gen = 0;
 
+  /// The open frame of the store, the frames published so far, and the
+  /// publishes that found every slot held.
+  int frame = 0, published = 0, slotWaits = 0;
+
+  /// Whether the store has a frame open for writes.
+  bool open = false;
+
+  /// The bytes that the last begin copied into its slot.
+  int get copiedBytes => _w.copiedBytes;
+
+  /// The archetype entry's words and the first byte of each pool, which
+  /// [stamped] finds a page by.
+  int _entryWords = 0;
+  List<int> _poolData = const [];
+
   /// The bound slot's crcs with one int64 a record, its infos with four
   /// words a record, its value words with four a record and its index
   /// entries. The words are read as int64 bits or as doubles by the form.
@@ -114,10 +129,13 @@ final class _PropRows {
     );
     _t = PropsTables(_w);
     _memory.writer = _w;
+    _makeViews();
     stores++;
-    // No reader on another isolate reads the store yet. It stays in its
-    // first frame and is not published.
-    _w.begin(1);
+    // The writes land in the open frame, which [publish] publishes.
+    _w.begin(frame = 1);
+    open = true;
+    _entryWords = _w.layout.slots.entryWords;
+    _poolData = _w.layout.poolData;
     values = List<PropValue?>.filled(_pools['PropRecords.crc']!, null);
     found = List<PropValue?>.filled(_pools['PropFound.crc']!, null);
     final e = _w.spawn();
@@ -128,19 +146,105 @@ final class _PropRows {
     _bind();
   }
 
-  void _bind() {
-    final c = _t.propRecords.crcData;
-    crc = c.buffer.asInt64List(c.offsetInBytes, c.length >> 1);
-    info = _t.propRecords.infoData;
-    final w = wordFloats = _t.propRecords.wordsData;
-    wordBits = w.buffer.asInt64List(w.offsetInBytes, w.length);
-    index = _t.propIndex.entriesData;
-    parentIds = _t.propParents.idsData;
-    final f = _t.propFound.crcData;
-    foundCrc = f.buffer.asInt64List(f.offsetInBytes, f.length >> 1);
-    foundOwner = _t.propFound.ownerData;
-    foundSlots = _t.propFound.hashData;
+  /// The views of each slot's pools, made once per store.
+  var _crcs = <Int64List>[], _infos = <Uint32List>[];
+  var _bits = <Int64List>[], _floats = <Float64List>[];
+  var _indexes = <Int32List>[], _parents = <Int32List>[];
+  var _foundCrcs = <Int64List>[], _owners = <Int32List>[];
+  var _hashes = <Int32List>[];
+
+  // alloc-cold: the views of a store's slots
+  void _makeViews() {
+    List<Int64List> pairs(int pool) => [
+      for (final v in _w.poolViews(pool).u32())
+        v.buffer.asInt64List(v.offsetInBytes, v.length >> 1),
+    ];
+    _crcs = pairs(0);
+    _infos = _w.poolViews(1).u32();
+    _bits = _w.poolViews(2).i64();
+    _floats = _w.poolViews(2).f64();
+    _indexes = _w.poolViews(3).i32();
+    _parents = _w.poolViews(4).i32();
+    _foundCrcs = pairs(5);
+    _owners = _w.poolViews(6).i32();
+    _hashes = _w.poolViews(7).i32();
   }
+
+  /// Binds the views of the open frame's slot.
+  void _bind() {
+    final s = _w.slot;
+    crc = _crcs[s];
+    info = _infos[s];
+    wordBits = _bits[s];
+    wordFloats = _floats[s];
+    index = _indexes[s];
+    parentIds = _parents[s];
+    foundCrc = _foundCrcs[s];
+    foundOwner = _owners[s];
+    foundSlots = _hashes[s];
+  }
+
+  /// Publishes the open frame and begins the next one. The writer copies
+  /// into the next frame's slot only the pages that a write stamped. A
+  /// begin that finds every slot held leaves no frame open.
+  void publish() {
+    if (!open) {
+      if (!_w.begin(frame + 1)) {
+        slotWaits++;
+        return;
+      }
+      frame++;
+      open = true;
+      _bind();
+      return;
+    }
+    _w.publish();
+    published++;
+    open = _w.begin(++frame);
+    if (open) {
+      _bind();
+    } else {
+      frame--;
+      slotWaits++;
+    }
+  }
+
+  /// Stamps the pages of the elements [from] to [to] of pool [pool], each
+  /// [bytes] long, which a write in place changed, and marks [id]'s
+  /// component of [table] changed.
+  void stamped(Table table, int pool, int bytes, int id, int from, int to) {
+    if (to <= from) return;
+    final l = table.locations[id];
+    final e = (l >>> 32) * _entryWords;
+    final base = _poolData[pool];
+    var at = base + from * bytes;
+    final end = base + to * bytes;
+    while (true) {
+      table.poolChanged(e, l, id, at);
+      at = ((at >> chunkShift) + 1) << chunkShift;
+      if (at >= end) return;
+    }
+  }
+
+  /// [stamped] for the value words [from] to [to] of [id].
+  @pragma('vm:prefer-inline')
+  void stampWords(int id, int from, int to) =>
+      stamped(_t.propRecords, 2, 8, id, from, to);
+
+  /// [stamped] for the parents [from] to [to] of [id].
+  @pragma('vm:prefer-inline')
+  void stampParents(int id, int from, int to) =>
+      stamped(_t.propParents, 4, 4, id, from, to);
+
+  /// [stamped] for the answers' owners [from] to [to] of [id].
+  @pragma('vm:prefer-inline')
+  void stampOwners(int id, int from, int to) =>
+      stamped(_t.propFound, 6, 4, id, from, to);
+
+  /// [stamped] for the answers' hash slots [from] to [to] of [id].
+  @pragma('vm:prefer-inline')
+  void stampHash(int id, int from, int to) =>
+      stamped(_t.propFound, 7, 4, id, from, to);
 
   /// [s]'s id, held once more by a record.
   int stringId(String s) {
@@ -473,7 +577,9 @@ final class _PropRows {
     _t.propParents
       ..add(id)
       ..resizeIds(id, n);
-    parentIds.setRange(parentsOf(id), parentsOf(id) + n, o.idsData, p0);
+    final at = parentsOf(id);
+    parentIds.setRange(at, at + n, o.idsData, p0);
+    stampParents(id, at, at + n);
   }
 
   void _copyFound(PropsTables old, List<PropValue?> oldFound, int id) {
@@ -491,6 +597,7 @@ final class _PropRows {
     }
     final st = foundSlotsOf(id);
     foundSlots.setRange(st, st + slots, o.hashData, s0);
+    stampHash(id, st, st + slots);
     found.setRange(to, to + used, oldFound, c0 >> 1);
   }
 
@@ -523,6 +630,7 @@ final class _PropRows {
     }
     // The words go as bits, which keeps a double's bits.
     wordBits.setRange(wt, wt + used * _wordsPer, oldBits, w0);
+    stampWords(id, wt, wt + used * _wordsPer);
     final x0 = oldIndex.entriesOffset(id), ox = oldIndex.entriesData;
     for (var s = 0; s < slots; s++) {
       final v = ox[x0 + s];

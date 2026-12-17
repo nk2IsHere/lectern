@@ -465,6 +465,11 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   after. A removed key keeps its record without a value until the set's next compaction. The store is made again with
   twice the room when a scene outgrows it. A set that is let go frees its entity and its Strings. The snapshot differ
   compares a set's own keys and values in order and its flags and versions, not their places in the store.
+- The sim's property store publishes its own store once a game frame, at the extraction right after the property
+  delta (`PropertyStore.publish`), and begins the next frame at once. The frame message carries the frame and the count
+  of stores made (`propsFrame`, `propsStore`). The writer copies into the next frame's slot only the pages that a write
+  stamped, so a write in place of the words, the parents or the answers stamps its pages (`_PropRows.stamped`).
+  `PropertyStore.checkRows` compares the rows of the named sets with their Dart objects. No reader attaches yet.
 - The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form with the type
   id and the value words that the form takes, a value of the object form as itself, and the type names and Strings new
   since the last delta (`props/prop_delta.dart`). A replica gives a value back from its words with the same key order,

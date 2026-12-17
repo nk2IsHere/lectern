@@ -13,6 +13,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../core/runtime.dart' show manifestAgentKeys;
 import 'props.g.dart';
 
+part 'prop_check.dart';
 part 'prop_rows.dart';
 part 'prop_set.dart';
 part 'prop_set_found.dart';
@@ -80,6 +81,25 @@ class PropertyStore {
     _dirty.clear();
     return _delta(sets);
   }
+
+  /// Publishes the sim's open frame of the store's own store and begins
+  /// the next one, at the end of a game frame. Returns the frame published,
+  /// 0 when no frame was open.
+  int publish() {
+    final f = _rows.open ? _rows.frame : 0;
+    _rows.publish();
+    return f;
+  }
+
+  /// The count of the store's own stores made so far, which a published
+  /// frame belongs to the last of.
+  int get storesMade => _rows.stores;
+
+  /// The frames published, the bytes that the last begin copied forward
+  /// and the publishes that found every slot held.
+  String get publishCensus =>
+      'props store: ${_rows.published} frames published, '
+      '${_rows.copiedBytes} bytes copied last, ${_rows.slotWaits} slot waits';
 
   /// The next delta's key records.
   final _out = _DeltaOut();

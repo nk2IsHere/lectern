@@ -19,6 +19,7 @@ extension PropSetFound on PropSet {
     final r = _rows, n = r.foundCount(_e);
     if (n == 0) return;
     r.foundSlots.fillRange(_fx, _fx + _fmask + 1, 0);
+    r.stampHash(_e, _fx, _fx + _fmask + 1);
     r.found.fillRange(_fnd, _fnd + n, null);
     r.resizeFound(_e, 0);
   }
@@ -44,6 +45,7 @@ extension PropSetFound on PropSet {
     final r = _rows, o = owner == null ? 0 : owner._e + 1;
     if (a >= 0) {
       r.foundOwner[_own + a] = o;
+      r.stampOwners(_e, _own + a, _own + a + 1);
       r.found[_fnd + a] = v;
       return;
     }
@@ -63,6 +65,7 @@ extension PropSetFound on PropSet {
       slot = (slot + 1) & mask;
     }
     slots[base + slot] = a + 1;
+    _rows.stampHash(_e, base + slot, base + slot + 1);
   }
 
   /// Doubles the room of the [n] answers and builds their index again.
@@ -87,6 +90,7 @@ extension PropSetFound on PropSet {
     final a = _findAnswer(crc);
     if (a < 0) return;
     _rows.foundOwner[_own + a] = -1;
+    _rows.stampOwners(_e, _own + a, _own + a + 1);
     _rows.found[_fnd + a] = null;
   }
 }
