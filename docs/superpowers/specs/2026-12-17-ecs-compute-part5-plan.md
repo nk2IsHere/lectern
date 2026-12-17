@@ -65,33 +65,54 @@ boxes about 12 %. Part 3 moved the posing into `JointWorlds` over the sim store.
 
 ### 3. Each agent's draw state as components of the build store
 
-On part 4's build store (`build.yaml`):
+On part 4's build store (`build.yaml`), in a store of S1's views (`AgentBoxes`, the look store):
 
-- **Entities:** each S1 agent of a view whose caster box the shadows read, in a store of S1's agents
-  (`AgentBoxes`), and later each S1 set of a drawn agent and each S2 batch, beside part 4's casters.
-- **`BoxPose` and `CasterBox` (built).** The view's walk writes each caster's world times its render scale, the
-  version of its joint table and its caster skin into `BoxPose`. `PoseBounds`, a chunk system over the poses that
-  changed, writes the posed box of the palette spheres, or the union of the meshes' boxes, and its eight corners into
-  `CasterBox` before the shadows read them. `CasterBoxMath` makes them from the joint table by index and the binds as
-  one list of floats, with vector_math's float operations in the same order. The joint tables and caster skins are
-  Dart lists beside the store, which keeps the system on the build isolate. The view test of an agent out of its
-  bind-pose spheres reads the same posed box at once.
-- **`Lit` (layout built).** Each lit object keeps the lighting members of MaterialParams in the block's own layout,
-  packed once when its lighting changes, and a set's block takes them as two ranges.
-- **Not built:** `DrawSet` (the agent's entity, the mesh, palette and material ids) and `SetBounds` need the agent walk
-  split into phases, the sets and their inputs first, then the systems, then the lighting and the draws. `SolveLights`
-  needs the solve of `LookFrame` over components: its lights by group, the slot-0 hysteresis and the LightEnv samples
-  are Dart objects of the frame. `WriteParams` into the plan's native blocks needs the plan writer to give the builder
-  a block of the frame to write in place.
-- **What goes:** the caster skins' Matrix4 skins, `_posedBox` and `_casterCorners`. Still to go:
-  `_AgentSets.heldBy` and the sets' Dart lighting memos.
+- **The walk in passes.** A view's walk of its agents runs as three passes over the agents in the view's order: each
+  agent placed with its look, sets, memo and bounds (`PlaceBounds`), then the lighting of every agent's objects
+  (`SolveLights`), then the draws. An agent's own steps keep their order. No pass reads what a later pass of another
+  agent writes: the solve's probe states, the joint tables and the memos are each agent's own, and the duplicates of
+  the stage read the bounds of the agents before them as the draws pass meets them. A record of the walk holds what
+  the builder's shared scratch held for one agent.
+- **Entities:** each S1 agent of a view whose caster box the shadows read, and each lit object of an agent in a view,
+  beside part 4's casters.
+- **`BoxPose` and `CasterBox`.** The view's walk writes each caster's world times its render scale, the version of its
+  joint table and its caster skin into `BoxPose`. `PoseBounds`, a chunk system over the poses that changed, writes the
+  posed box of the palette spheres, or the union of the meshes' boxes, and its eight corners into `CasterBox` before
+  the shadows read them. `CasterBoxMath` makes them from the joint table by index and the binds as one list of floats,
+  with vector_math's float operations in the same order. The joint tables and caster skins are Dart lists beside the
+  store, which keeps the system on the build isolate. The view test of an agent out of its bind-pose spheres reads the
+  same posed box at once.
+- **`SetBounds`.** `PlaceBounds` writes each object's sphere, its sets' spheres through the agent's world merged in the
+  order of the sets, for the agents that moved and for rows that the store gave anew. The solve, the view test, the
+  view depth and the stage duplicates read the rows.
+- **`Lit` and `LitHeld`.** `SolveLights` packs each object's lighting into its `Lit`, the lighting members of
+  MaterialParams in the block's layout, when the solve gives another lighting. `WriteParams` writes a set's block from
+  its object's `Lit`, two range copies. `LitHeld` holds the lighting that the blocks of the memo's kept sets hold, and
+  each memo has a stamp that its rows carry. The lighting moved, and the kept sets' blocks are written again, unless
+  the memo's rows hold this frame's lighting objects or their `LitHeld` holds their `Lit` bit for bit, as the memo's
+  packed copy decided before.
+- **Not built.** `DrawSet` and the held check of an agent's sets: the sets are the rig's primitives and materials,
+  Dart objects that the draws are made from, and `_AgentSets.heldBy` compares the identities of the frame source's
+  key set, mesh list and texture swaps and of the look. A row holds them once the frame source gives them as integer
+  versions. `PlaceBounds` and `SolveLights` run on the build isolate: the solve's lights by group, slot-0 hysteresis
+  and LightEnv samples are Dart objects of the frame. `WriteParams` into the plan's native blocks needs the plan
+  writer to give the builder a block of the frame to write in place.
+- **What goes:** the caster skins' Matrix4 skins, `_posedBox`, `_casterCorners`, `_Bounds`' spheres, the packed
+  lighting by object, the memo's packed copy of the lighting and its lightings, the lighting scratch and the walk's
+  shared scratch. `_AgentSets.heldBy` stays.
 
 ### 4. The shadow passes' draw lists from the components
 
-The shadow passes read `CasterBox` and the light bits of part 4's `Reach` and keep each face's list by the changed
-rows, in place of the walk of each light's casters. S1's maps read their casters' corners from `CasterBox` now. A
-map's fit and its caster draws can hold while its caster's `CasterBox` row and the light hold. S2's faces of a light
-whose casters list changed are walked again whole. Not built.
+- **S1's maps.** A group's mask has bit k when shadow light k lights it. The masks are made again when a light of the
+  list or its groups change. A caster keeps the bits of the lights that it casts into, a set those whose shadows and
+  projectors it receives, and an agent's sets those of the view's lights that cast, while the masks hold. A light's
+  casters are the casters with its bit and corners from `CasterBox`, in the view's order. These are `castsFor` and
+  `receivesFor` of each light as bits, the same answers.
+- **S2's faces.** Part 4's `Reach` gives each light its casters. A face keeps its casters' answers of the face test by
+  their entities in the build store, where it kept them by their places in the light's list. A light whose list
+  changed, as a caster's reach flipped, keeps the answers of the casters that the list still holds.
+- **Not built.** An S1 map's fit and caster draws kept while its caster's `CasterBox` row and the light hold, and a
+  light's casters list edited by the changed rows in place of listed again.
 
 ## Part 3's allocation in Beacon Town
 
@@ -113,9 +134,10 @@ b702093fa on `fix-ecsc3-alloc` (part 3 alone) and the copies in this part's `Joi
    kernel against vector_math bit for bit. Built.
 2. Skin once's joint table in place at the held layout and S2's palettes read only when their pose moved. Built.
 3. The draw state as components of the build store: `BoxPose`, `CasterBox` and `PoseBounds` with `CasterBoxMath` and
-   a unit test of it against vector_math bit for bit, and the lighting members in the block's layout. Built. `DrawSet`,
-   `SetBounds`, `SolveLights` and `WriteParams` are not.
-4. The shadow passes' draw lists from the components. Not built.
+   a unit test of it against vector_math bit for bit; the walk in passes; `SetBounds`, `Lit` and `LitHeld` with
+   `PlaceBounds`, `SolveLights` and `WriteParams`. Built. `DrawSet` is not.
+4. The shadow passes' lists: S1's casters and receivers by light bits, S2's faces by caster entity. Built. Maps kept
+   by the changed rows are not.
 5. Checks once at the end: plans by digest in the escape, the courtyard, the Town Fair, Beacon Town, Fred Town and Sky
    City; captures byte for byte on Vulkan (D1, Beacon Town, the courtyard, the escape and Fred Town); `alloc_check`
    over the gate's data mirror; tests, lints and `flutter analyze`. The coordinator times the build on the RTX.
@@ -248,10 +270,23 @@ branch side by side in two containers, in ms a frame:
 
 These are rough. The escape's build falls by about 2 % and Beacon Town's is the same within the spread.
 
+### The rest of steps 3 and 4
+
+The walk in passes, `SetBounds`, `Lit` and `LitHeld`, S1's light bits and S2's faces by entity, 0b4a17627 to
+e167b6165, were checked with `dart analyze` of mcsm_look, which gives main's one info, and mcsm_look's tests on the
+Mac, 298 of them and 14 skipped. The store's test covers the lit objects' rows from frame to frame and a frame that
+asks for more room than the store has. Nothing ran on the workstation, by the owner's order: the plans by digest, the
+captures, `alloc_check`, the other packages' tests and the lints run in the coordinator's queue.
+
 ### Open items
 
-- `DrawSet`, `SetBounds`, `SolveLights` and `WriteParams` of step 3 and the whole of step 4 are not built. The agent
-  walk's split into phases comes first.
+- `DrawSet` and the held check of an agent's sets wait for integer versions of the frame source's key set, mesh list
+  and texture swaps. `WriteParams` into the plan's native blocks waits for the plan writer. An S1 map's fit and caster
+  draws kept by the changed rows, and a light's casters list edited by the changed rows, are not built.
+- `PlaceBounds` and `SolveLights` run on the build isolate over Dart objects of the frame: the solve's lights, probes
+  and objects.
+- The look store gives entities per view and does not let them go. It is made again at twice its size when it is
+  three quarters full or when a view's room for 8 entities a drawn agent is short, and every row is written again.
 - `PoseBounds` runs on the build isolate. Its joint tables and caster skins are Dart lists beside the store, and on
   workers it needs the build's joint rows and the skins as native tables. A caster skin keeps the posed box of the
   last joints for the view test, a cache by the joint table's version.
@@ -259,7 +294,8 @@ These are rough. The escape's build falls by about 2 % and Beacon Town's is the 
 - The frame source copies each changed entity's joints and skin rows once per pose into lists of the agent's own.
   Native lists in every reader, `_identityRows` and the posed tables included, would let the readers read the rows in
   place.
-- c90fbf773 needs `alloc_check`, the plans of the five other windows and the captures, which the coordinator's queue
-  runs. No capture of this part was compared. The player with `MCSM_ECS=off` was not run.
+- The branch's head needs the plans by digest in the six windows, the captures, `alloc_check`, the tests and the lints,
+  which the coordinator's queue runs. No capture of this part was compared. The player with `MCSM_ECS=off` was not
+  run.
 - The build's time on the RTX: the coordinator times merged parts. Beacon Town's pair at a steady load of step 1 is
   still open.
