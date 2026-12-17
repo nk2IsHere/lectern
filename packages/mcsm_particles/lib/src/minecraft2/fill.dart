@@ -89,10 +89,15 @@ class FillView {
   double gain = 1,
   FillBuffer? into,
 }) {
-  final st = bucket.store, fs = st.f, ds = st.d, es = st.emitters;
-  final f0 = st.fAt(bucket.id), d0 = st.dAt(bucket.id);
+  final st = bucket.store, es = st.emitters;
   final n = st.count(bucket.id);
   if (_depths.length < n) _grow(n);
+  // The fill reads and writes the bucket's records in a copy of its own
+  // lists. Reads of the store's lists here boxed their doubles.
+  final fs = _records, ds = _recordDoubles, sd = st.dAt(bucket.id);
+  fs.setRange(0, n * fWords, st.f, st.fAt(bucket.id));
+  ds.setRange(0, n * dWords, st.d, sd);
+  const f0 = 0, d0 = 0;
   final depths = _depths, keys = _keys, order = _order;
   final vp = view.position.storage, vf = view.forward.storage;
   var m = 0;
@@ -162,6 +167,8 @@ class FillView {
     );
     at += 4 * stride;
   }
+  // The rotations, cosines and sines that the vertices kept.
+  st.d.setRange(sd, sd + n * dWords, ds);
   // alloc: a view of a kept buffer per bucket a frame
   return (into == null ? bytes : Uint8List.sublistView(bytes, 0, size), m);
 }
@@ -235,9 +242,12 @@ bool _below(double a, double b) {
 
 var _depths = Float64List(0), _keys = Float64List(0);
 var _order = Int32List(0), _idx = Int32List(0), _merge = Int32List(0);
+var _records = Float32List(0), _recordDoubles = Float64List(0);
 
 // alloc-cold: a bucket with more particles than any before.
 void _grow(int n) {
+  _records = Float32List(n * 2 * fWords);
+  _recordDoubles = Float64List(n * 2 * dWords);
   _depths = Float64List(n * 2);
   _keys = Float64List(n * 2);
   _order = Int32List(n * 2);
