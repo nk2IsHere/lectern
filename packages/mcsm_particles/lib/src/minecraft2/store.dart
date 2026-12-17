@@ -20,6 +20,27 @@ const dFillSin = 15, dFrameIndex = 16, dEmitter = 17;
 
 const fWords = ParticlesTable.fStride, dWords = ParticlesTable.dStride;
 
+/// Copies [n] records of [f] and [d] from the elements at [fFrom] and [dFrom]
+/// to those at [fTo] and [dTo], first element first.
+@pragma('vm:prefer-inline')
+void copyRecords(
+  Float32List f,
+  int fTo,
+  int fFrom,
+  Float64List d,
+  int dTo,
+  int dFrom,
+  int n,
+) {
+  // Element by element: setRange on the store's lists allocates.
+  for (var k = 0; k < n * fWords; k++) {
+    f[fTo + k] = f[fFrom + k];
+  }
+  for (var k = 0; k < n * dWords; k++) {
+    d[dTo + k] = d[dFrom + k];
+  }
+}
+
 /// Minecraft2.exe's live particles in a store of their own
 /// (`particles.yaml`). Each bucket and each emitter has one entity with
 /// its records. Only this isolate writes the store and no reader attaches.

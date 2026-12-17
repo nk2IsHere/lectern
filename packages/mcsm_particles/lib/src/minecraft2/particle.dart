@@ -63,10 +63,18 @@ class ParticleRecord {
 
   /// Writes the values into the records at [fo] of [f] and [dof] of [d].
   void writeTo(Float32List f, int fo, Float64List d, int dof) {
+    final p = position.storage, v = velocity.storage, q = quaternion.storage;
     f
-      ..setRange(fo, fo + 3, position.storage)
-      ..setRange(fo + vX, fo + vX + 3, velocity.storage)
-      ..setRange(fo + qX, fo + qX + 4, quaternion.storage);
+      ..[fo] = p[0]
+      ..[fo + 1] = p[1]
+      ..[fo + 2] = p[2]
+      ..[fo + vX] = v[0]
+      ..[fo + vY] = v[1]
+      ..[fo + vZ] = v[2]
+      ..[fo + qX] = q[0]
+      ..[fo + qY] = q[1]
+      ..[fo + qZ] = q[2]
+      ..[fo + qW] = q[3];
     d
       ..[dof + dSizeX] = sizeX
       ..[dof + dSizeY] = sizeY
@@ -149,8 +157,7 @@ class Bucket {
     final f = store.f, d = store.d;
     final fo = store.fAt(id) + at * fWords, dof = store.dAt(id) + at * dWords;
     final so = store.fAt(e.id), sd = store.dAt(e.id);
-    f.setRange(fo, fo + n * fWords, f, so);
-    d.setRange(dof, dof + n * dWords, d, sd);
+    copyRecords(f, fo, so, d, dof, sd, n);
     store.setCount(id, at + n);
     e.live += n;
   }
@@ -192,17 +199,14 @@ class Bucket {
     for (var i = 0; i < n; i++) {
       if (d[d0 + i * dWords + dEmitter] == who) continue;
       if (kept != i) {
-        f.setRange(
-          f0 + kept * fWords,
-          f0 + (kept + 1) * fWords,
+        copyRecords(
           f,
+          f0 + kept * fWords,
           f0 + i * fWords,
-        );
-        d.setRange(
-          d0 + kept * dWords,
-          d0 + (kept + 1) * dWords,
           d,
+          d0 + kept * dWords,
           d0 + i * dWords,
+          1,
         );
       }
       kept++;

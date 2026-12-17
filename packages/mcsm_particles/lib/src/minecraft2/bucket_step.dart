@@ -149,8 +149,15 @@ final class BucketStep extends ChunkSystem {
   ) {
     final last = n - 1;
     if (i != last) {
-      f.setRange(f0 + i * fWords, f0 + (i + 1) * fWords, f, f0 + last * fWords);
-      d.setRange(d0 + i * dWords, d0 + (i + 1) * dWords, d, d0 + last * dWords);
+      copyRecords(
+        f,
+        f0 + i * fWords,
+        f0 + last * fWords,
+        d,
+        d0 + i * dWords,
+        d0 + last * dWords,
+        1,
+      );
     }
     return last;
   }
