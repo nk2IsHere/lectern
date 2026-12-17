@@ -186,12 +186,16 @@ extension ChoreEngineFinish on ChoreEngine {
       if (holds) {
         current
           ..heldPosed = lastP
-          ..heldAbsolute = lastA;
+          ..heldAbsolute = lastA
+          ..heldStatePosed = current.statePosed
+          ..heldStateAbsolute = current.stateAbsolute;
       }
       final posed = current.views[rp], absolutes = current.views[2 + ra];
       current
         ..lastPosed = posed
-        ..lastAbsolute = absolutes;
+        ..lastAbsolute = absolutes
+        ..statePosed = posed
+        ..stateAbsolute = absolutes;
       pose = posed;
       absolute = absolutes;
     }

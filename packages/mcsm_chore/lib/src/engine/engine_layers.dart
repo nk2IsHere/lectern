@@ -712,14 +712,19 @@ class _Current {
   /// The values of names outside the skeleton of the entity's slots.
   final others = <String, JointValue>{};
 
-  /// The latest state's pose and absolute pose views, null after a bind.
+  /// The views whose values the next finish holds from, the latest state's
+  /// pose and absolute pose. Null after a bind.
   PoseView? lastPosed, lastAbsolute;
 
-  /// [lastPosed] and [lastAbsolute] before a held finish this frame. The
-  /// render step's mix of a held skeleton writes the held finish's ranges
-  /// again, so the frame's pose stays in a view that the last frame's state
-  /// does not hold.
-  PoseView? heldPosed, heldAbsolute;
+  /// The views that the latest state holds. A bind keeps them. The next
+  /// finish writes the other ranges, which gives the world's record a new
+  /// pose object to note.
+  PoseView? statePosed, stateAbsolute;
+
+  /// The four views above before a held finish this frame. The render step's
+  /// mix of a held skeleton writes the held finish's ranges again, so the
+  /// frame's pose stays in a view that the last frame's state does not hold.
+  PoseView? heldPosed, heldAbsolute, heldStatePosed, heldStateAbsolute;
 
   /// The state that an undriven frame made from these values, null for none
   /// or after values were written.
@@ -732,13 +737,15 @@ class _Current {
   void unhold() {
     lastPosed = heldPosed;
     lastAbsolute = heldAbsolute;
+    statePosed = heldStatePosed;
+    stateAbsolute = heldStateAbsolute;
   }
 
   /// The pose range that the latest state does not hold.
-  int get posedRange => identical(lastPosed, views[0]) ? 1 : 0;
+  int get posedRange => identical(statePosed, views[0]) ? 1 : 0;
 
   /// The absolute range that the latest state does not hold.
-  int get absoluteRange => identical(lastAbsolute, views[2]) ? 1 : 0;
+  int get absoluteRange => identical(stateAbsolute, views[2]) ? 1 : 0;
 
   /// The snapshot's values of the slots and the ranges, until the engine
   /// puts them into its store.
@@ -902,6 +909,13 @@ void registerEngineSnap(SnapRegistry reg) {
           ..lastAbsolute = view(r.int_())
           ..heldPosed = view(r.int_())
           ..heldAbsolute = view(r.int_());
+        // Between two frames the latest state holds the views of the last
+        // finish.
+        o
+          ..statePosed = o.lastPosed
+          ..stateAbsolute = o.lastAbsolute
+          ..heldStatePosed = o.heldPosed
+          ..heldStateAbsolute = o.heldAbsolute;
         r.mapInto(o.others, r.str, r.ref<JointValue>);
         o.idle = r.ref<AgentState?>();
       },

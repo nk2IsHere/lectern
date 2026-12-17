@@ -550,7 +550,8 @@ const snapDiffIgnore = [
   // closes.
   'ChoreEngine._depth', 'ChoreEngine._parents', 'ChoreEngine._posedEarly',
   'ChoreEngine._posedByLower', 'ChoreEngine._held', 'ChoreEngine._clipsAt',
-  '_Current.heldPosed', '_Current.heldAbsolute',
+  '_Current.heldPosed', '_Current.heldAbsolute', '_Current.heldStatePosed',
+  '_Current.heldStateAbsolute',
   // Read only while a chore is built. A chore that moves no agent is marked
   // again after a restore while it plays (StyleSystem.markMoverless).
   'ChoreInst._nestedMasterCuts', 'ChoreInst._dropsMovers',
