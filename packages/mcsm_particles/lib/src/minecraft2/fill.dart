@@ -274,6 +274,7 @@ double _wide(double v, int byte) {
 /// Writes the particle of the records at [fo] of [fs] and [dof] of [ds] as
 /// four vertices at byte [at] of [bytes], whose floats [floats] views. The
 /// vertices differ only in their corner.
+@pragma('vm:prefer-inline')
 void _vertex(
   Uint8List bytes,
   Float32List floats,
