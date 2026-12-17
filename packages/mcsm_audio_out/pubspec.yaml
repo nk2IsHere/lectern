@@ -15,12 +15,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_audio
-      ref: b38d792a868c83df240734d1e1dbc26229be34d4
+      ref: d9015bec7fdae3ff290826cdd97ffd445964f454
   prismarine_audio_out:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_audio_out
-      ref: b38d792a868c83df240734d1e1dbc26229be34d4
+      ref: d9015bec7fdae3ff290826cdd97ffd445964f454
 dev_dependencies:
   flutter_test:
     sdk: flutter
