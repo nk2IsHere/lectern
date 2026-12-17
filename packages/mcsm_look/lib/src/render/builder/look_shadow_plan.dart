@@ -38,6 +38,10 @@ class _ShadowSet {
   /// Its draw's FrameInfo block.
   late final Uint8List frameInfo = draw.vertexResources.blocks['FrameInfo']!;
 
+  /// The shadow lights and projectors whose shadows it receives, as bits of
+  /// the masks of [receiveStamp] and [goboStamp] ([_GroupMasks]).
+  int receiveBits = 0, receiveStamp = -1, goboBits = 0, goboStamp = -1;
+
   /// Its caster memos by view and its FrameInfo's caster blocks of the view
   /// [infosView], as [_TtShadowKeep._casterDraw] last found them.
   Map<String, List<_CasterMemo?>>? memos;
@@ -62,6 +66,10 @@ class _ShadowAgent {
   /// Out of the view, it only casts: no occlusion draw (its sets are in no
   /// main pass either).
   bool inView = true;
+
+  /// The shadow lights that it casts into, as bits of the masks of
+  /// [castStamp] ([_GroupMasks]).
+  int castBits = 0, castStamp = -1;
 }
 
 /// S1's shadows on the renderer, as TtShadows draws them on flutter_scene
@@ -111,6 +119,9 @@ extension _TtShadowPlan on LookPasses {
     }
     if (lights.isEmpty) return const [];
     final lead = lights[0];
+    // The lights' groups as bits, light k at bit k: the casters of light k
+    // and the receivers of its shadows have bit k.
+    final masks = keep.lightMasks..update(lights);
     final view = _shadowView(4 * 4 * (_lightRow + _maxLights));
     final rows = view.rows..fillRange(0, view.rows.length, 0);
     final sc = _screenCamera(camera.transform);
@@ -122,7 +133,7 @@ extension _TtShadowPlan on LookPasses {
     for (var k = 0; k < lights.length; k++) {
       final l = lights[k];
       if (l.type != 3 || !l.on) continue;
-      _castersOf(agents, l, casters);
+      _castersOf(agents, k, masks, casters);
       for (var ci = 0; ci < casters.length; ci++) {
         if (count == _maxCasters) break;
         final c = casters[ci];
@@ -144,7 +155,7 @@ extension _TtShadowPlan on LookPasses {
     for (var k = 0; k < lights.length; k++) {
       final l = lights[k];
       if (l.type != 9 || !l.on) continue;
-      _castersOf(agents, l, casters);
+      _castersOf(agents, k, masks, casters);
       if (casters.isEmpty || !(sc.near > 0) || !(sc.far > sc.near)) continue;
       final mn = keep.mn..setFrom(casters[0].corners![0]);
       final mx = keep.mx..setFrom(mn);
@@ -202,6 +213,7 @@ extension _TtShadowPlan on LookPasses {
       after.add(i > shadowAt);
       if (goboDrawn(g)) goboOn = true;
     }
+    final goboMasks = keep.goboMasks..update(gobos);
     final drawn = count > 0 || goboOn;
     // The receivers: Receive Shadows (or Decal) and the light in the set's
     // group or the receive group (receivesFor), bit k for light k; bit i of
@@ -218,14 +230,8 @@ extension _TtShadowPlan on LookPasses {
       if (!c.inView) continue;
       for (var si = 0; si < c.sets.length; si++) {
         final s = c.sets[si];
-        var mask = 0;
-        for (var k = 0; k < lights.length; k++) {
-          if (receivesFor(s.look, lights[k], s.group)) mask |= 1 << k;
-        }
-        var goboMask = 0;
-        for (var i = 0; i < gobos.length; i++) {
-          if (receivesFor(s.look, gobos[i], s.group)) goboMask |= 1 << i;
-        }
+        final mask = _TtShadowMasks._receiveBits(s, masks);
+        final goboMask = _TtShadowMasks._goboBits(s, goboMasks);
         final p = s.params;
         final colorMoved = _TtSteady._put4Moved(
           p,
@@ -547,17 +553,21 @@ extension _TtShadowPlan on LookPasses {
     v[o + 3] = d;
   }
 
-  /// [agents] that cast into [l]'s maps, into [out] in order: placed, in
-  /// its cast group, with a set that casts.
+  /// [agents] that cast into the maps of light [k] of [masks], into [out] in
+  /// order: placed, in its cast group, with a set that casts.
   static void _castersOf(
     List<_ShadowAgent> agents,
-    TtLight l,
+    int k,
+    _GroupMasks masks,
     KeptList<_ShadowAgent> out,
   ) {
     out.clear();
     for (var i = 0; i < agents.length; i++) {
       final c = agents[i];
-      if (c.corners == null || !castsFor(c.look, l, c.groups)) continue;
+      if (c.corners == null ||
+          (_TtShadowMasks._castBits(c, masks) >> k) & 1 == 0) {
+        continue;
+      }
       for (var si = 0; si < c.sets.length; si++) {
         if (c.sets[si].casts) {
           out.add(c);

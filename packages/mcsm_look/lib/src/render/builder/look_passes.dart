@@ -80,6 +80,7 @@ part 'look_programs.dart';
 part 'look_render_textures.dart';
 part 'look_screen_overlays.dart';
 part 'look_shadow_keep.dart';
+part 'look_shadow_masks.dart';
 part 'look_shadow_plan.dart';
 part 'look_steady.dart';
 part 'look_text_plan.dart';

@@ -18,6 +18,9 @@ final class _ShadowMap {
 /// it whole before the next, as a frame's scenes are built one at a time.
 final class _ShadowScratch {
   final lights = KeptList<TtLight>();
+
+  /// The groups of [lights] and of [gobos] as bits.
+  final lightMasks = _GroupMasks(), goboMasks = _GroupMasks();
   final maps = <_ShadowMap>[];
   final casters = KeptList<_ShadowAgent>();
   final gobos = KeptList<TtLight>();
