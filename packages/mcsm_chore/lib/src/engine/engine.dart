@@ -237,6 +237,7 @@ class ChoreEngine {
     _roots.add(inst);
     if (_advancing) _passAdded.add(inst);
     _playingVersion++;
+    _unrouteTree(inst);
     if (start) c.play();
     // Added after the play, whose activation the attachments above stand
     // for: from now on each reactivation (a `ControllerStop`'d chore

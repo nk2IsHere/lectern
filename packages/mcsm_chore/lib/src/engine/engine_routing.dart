@@ -11,7 +11,7 @@ final class _PoseRouting {
   /// counts.
   int changes = 0;
 
-  int playing = -1, epoch = -2, reads = -1, close = -1, priority = -1;
+  int epoch = -2, reads = -1, close = -1, priority = -1;
   int seenChanges = -1;
 
   /// Gathers of look-at axis chores under way, whose bindings have no
@@ -43,7 +43,6 @@ extension ChoreEngineRouting on ChoreEngine {
     final r = _route, s = slice;
     final epoch = s.namesCacheable ? s.agentEpoch : -1;
     if (epoch < 0 ||
-        r.playing != _playingVersion ||
         r.epoch != epoch ||
         r.reads != s.snapReads ||
         r.close != s.closeCount ||
@@ -51,7 +50,6 @@ extension ChoreEngineRouting on ChoreEngine {
         r.seenChanges != r.changes) {
       r
         ..version += 1
-        ..playing = _playingVersion
         ..epoch = epoch
         ..reads = s.snapReads
         ..close = s.closeCount
@@ -62,6 +60,19 @@ extension ChoreEngineRouting on ChoreEngine {
     for (var id = p.firstRouted(); id >= 0; id = p.nextRouted()) {
       final b = id < bindings.length ? bindings[id] : null;
       if (b != null) _unroute(b.agentInst.sceneAgent);
+    }
+  }
+
+  /// Lets the kept records of every agent that [inst] and its nested chores
+  /// drive go, as a root that plays, binds, unbinds or leaves changes them.
+  void _unrouteTree(ChoreInst inst) {
+    final agents = inst.agents;
+    for (var i = 0; i < agents.length; i++) {
+      _unroute(agents[i].sceneAgent);
+      final bs = agents[i].bindings;
+      for (var k = 0; k < bs.length; k++) {
+        if (bs[k].nested case final n?) _unrouteTree(n);
+      }
     }
   }
 

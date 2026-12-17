@@ -26,6 +26,8 @@ extension ChoreEngineClocks on ChoreEngine {
   /// Gives [root] and every binding of its tree an entity of the store.
   // alloc-cold: a chore's first frame
   void _bindRoot(ChoreInst root) {
+    // The records that name the clocks of the tree are written again.
+    _unrouteTree(root);
     final id = root.clockEntity = poses.spawnRoot();
     root.controller.bindRoot(poses, id);
     root.clockDepth = _bindInst(root, id, 0);
@@ -133,6 +135,7 @@ extension ChoreEngineClocks on ChoreEngine {
   /// entities go.
   void _unbindRoot(ChoreInst root) {
     if (root.clockEntity < 0) return;
+    _unrouteTree(root);
     root.controller.unbindRoot();
     _unbindInst(root, 0);
     _posesOrNull?.despawnClock(root.clockEntity);
