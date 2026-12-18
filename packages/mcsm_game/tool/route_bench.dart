@@ -467,7 +467,7 @@ Future<void> main(List<String> args) async {
       'kept records, ${e.routeWalked} walked (${e.routeByVersion} by the '
       'version, ${e.routeByDynamic} dynamic, ${e.routeByBinding} by a '
       'binding, ${e.routeByTree} by the chores, ${e.routeByPatch} by a '
-      'patch)'
+      'patch, ${e.routeByEmpty} empty)'
       '${e.firstRouteMismatch == null ? '' : ', the first ${e.firstRouteMismatch}'}',
     );
   }

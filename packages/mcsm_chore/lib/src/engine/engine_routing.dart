@@ -164,6 +164,8 @@ extension ChoreEngineRouting on ChoreEngine {
         routeByVersion++;
       case final r when r >= 0:
         routeByPatch++;
+      case unroutedNone when o.frame >= 0 && o.count == 0:
+        routeByEmpty++;
     }
   }
 

@@ -532,12 +532,14 @@ class ChoreEngine {
   /// [routeByDynamic] after a walk that was marked dynamic,
   /// [routeByBinding] after a change of a binding's routing bits,
   /// [routeByTree] after a change of the chores that drive the agent and
-  /// [routeByPatch] after a patch's condition no longer held. The rest had
-  /// no records noted.
+  /// [routeByPatch] after a patch's condition no longer held, and
+  /// [routeByEmpty] after a walk that wrote no records and had no finish to
+  /// note them, an agent with only clip layers that add nothing. The rest
+  /// had no records noted.
   bool routeCheck = false;
   int routeMismatches = 0, routeKept = 0, routeWalked = 0;
   int routeByVersion = 0, routeByDynamic = 0, routeByPatch = 0;
-  int routeByBinding = 0, routeByTree = 0;
+  int routeByBinding = 0, routeByTree = 0, routeByEmpty = 0;
   String? firstRouteMismatch;
 
   /// The binding of each clock entity of the pose store, by its id, and the
