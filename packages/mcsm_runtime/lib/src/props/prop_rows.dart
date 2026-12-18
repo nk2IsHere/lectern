@@ -535,7 +535,7 @@ final class _PropRows {
     if (census case final c?) {
       c.spawns++;
       // alloc: a census, which route_bench asks for
-      final n = '${set.storeKey ?? set.name}'.replaceAll(RegExp('[0-9]+'), '#');
+      final n = (set.storeKey ?? set.name).replaceAll(RegExp('[0-9]+'), '#');
       c.made[n] = (c.made[n] ?? 0) + 1;
     }
     final int id;
