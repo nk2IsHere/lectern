@@ -524,18 +524,15 @@ class ChoreEngine {
   final _route = _PoseRouting();
 
   /// Walks every agent in each poses pass and compares the records that the
-  /// walk writes with those that the routing would have kept. The
-  /// differences are counted in [routeMismatches], the first named in
-  /// [firstRouteMismatch]. [routeKept] counts the agents' records that the
-  /// routing would have kept and [routeWalked] those it would have walked,
-  /// of which [routeByVersion] after a move of the routing version,
-  /// [routeByDynamic] after a walk that was marked dynamic,
-  /// [routeByBinding] after a change of a binding's routing bits,
-  /// [routeByTree] after a change of the chores that drive the agent and
-  /// [routeByPatch] after a patch's condition no longer held, and
-  /// [routeByEmpty] after a walk that wrote no records and had no finish to
-  /// note them, an agent with only clip layers that add nothing. The rest
-  /// had no records noted.
+  /// walk writes with those that the routing would have kept, counted in
+  /// [routeMismatches] with the first in [firstRouteMismatch]. [routeKept]
+  /// and [routeWalked] count the kept and walked agents' records. The walks
+  /// by cause: [routeByVersion] a move of the routing version,
+  /// [routeByDynamic] a walk marked dynamic, [routeByBinding] a binding's
+  /// routing bits, [routeByTree] the chores that drive the agent,
+  /// [routeByPatch] a patch's condition that no longer held and
+  /// [routeByEmpty] a walk that wrote no records and had no finish, an agent
+  /// with only clip layers that add nothing. The rest had no records noted.
   bool routeCheck = false;
   int routeMismatches = 0, routeKept = 0, routeWalked = 0;
   int routeByVersion = 0, routeByDynamic = 0, routeByPatch = 0;
