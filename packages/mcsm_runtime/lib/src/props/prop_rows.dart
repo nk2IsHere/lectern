@@ -381,6 +381,9 @@ final class _PropRows {
       if (!whole) {
         copiedTotal += _w.copiedBytes + ranges;
         copiedFrames++;
+        census
+          ?..writerCopied += _w.copiedBytes
+          ..rangesCopied += ranges;
       }
       return;
     }
@@ -498,6 +501,7 @@ final class _PropRows {
     if (_w.highWater == _capacity && _w.live == _capacity) {
       _remake(capacity: _capacity * 2);
     }
+    census?.spawns++;
     final id = _w.spawn();
     _t.props.add(id);
     _t.propParents.add(id);
@@ -515,6 +519,7 @@ final class _PropRows {
 
   /// Gives [id] records and an index with room for [cap] records.
   void addRecords(int id, int cap) {
+    census?.recordsAdded++;
     _t.propRecords.add(id);
     _t.propIndex.add(id);
     reserve(id, cap, 0, cap * 2);
@@ -637,6 +642,7 @@ final class _PropRows {
       _t.propIndex.setEntries(id, slot, i + 1);
 
   void _release(int id) {
+    census?.releases++;
     if (hasRecords(id)) {
       final at = recordOf(id), n = _t.propRecords.crcLength(id);
       final inf = infoOf(id), wrd = wordsOf(id);

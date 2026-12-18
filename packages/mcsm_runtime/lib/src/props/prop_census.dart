@@ -18,8 +18,11 @@ final class _PageCensus {
   final lines = List<int>.filled(_poolNames.length, 0);
   final behind = List<int>.filled(_poolNames.length, 0);
 
-  /// The ranges of value words stamped, summed over the frames.
-  int wordWrites = 0;
+  /// The ranges of value words stamped, the sets made, let go and given
+  /// records, and the bytes that the writer's begins and the logged ranges
+  /// copied, summed over the frames.
+  int wordWrites = 0, spawns = 0, releases = 0, recordsAdded = 0;
+  int writerCopied = 0, rangesCopied = 0;
   int frames = 0, structMoves = 0, snapMoves = 0, foundClears = 0;
   int _struct = 0, _snaps = 0;
 
@@ -78,6 +81,9 @@ final class _PageCensus {
         'pages changed in the last five frames: '
         '${[for (var p = 0; p < behind.length; p++) '${_poolNames[p]} ${per(behind[p])}'].join(', ')}; '
         'value word writes ${per(wordWrites)} a frame; '
+        'sets made ${per(spawns)}, let go ${per(releases)} and given records '
+        '${per(recordsAdded)} a frame; bytes copied a frame by the writer '
+        '${per(writerCopied)} and as ranges ${per(rangesCopied)}; '
         'frames with a structure move $structMoves, with a snapshot read '
         '$snapMoves, answers emptied ${per(foundClears)} a frame, of $frames';
   }
