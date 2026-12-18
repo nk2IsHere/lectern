@@ -116,6 +116,9 @@ final class _ArenaCensus {
   /// page, and per pool the pages stamped a frame and in the last five.
   Int32List stampAt = Int32List(0);
   final stampPool = Int32List(0x10000);
+
+  /// Per component, the entities that its change log held, summed.
+  final logs = List<int>.filled(8, 0);
   final stamped = List<int>.filled(16, 0), stampedBehind = List<int>.filled(16, 0);
 
   void stamp(int pool, int page, int frame) {
@@ -134,6 +137,10 @@ final class _ArenaCensus {
       seen = Int32List(now.length >> chunkShift);
       stampAt = Int32List(now.length >> chunkShift);
       return;
+    }
+    final head = Uint32List.sublistView(now, 0, 256);
+    for (var c = 0; c < l.slots.components && c < logs.length; c++) {
+      logs[c] += head[Header.logLengths + c];
     }
     for (var p = 0; p < stampAt.length; p++) {
       if (stampAt[p] > 0 && stampAt[p] > frame - 5) {
@@ -182,7 +189,8 @@ final class _ArenaCensus {
     return 'arena pages changed a frame: ${per(changed)}; in the last five '
         'frames: ${per(behind)}; lines: ${per(lines)}; pool pages stamped '
         'a frame: ${pools(stamped)}; in the last five: '
-        '${pools(stampedBehind)}';
+        '${pools(stampedBehind)}; change logs a frame by component: '
+        '${pools(logs)}';
   }
 }
 
