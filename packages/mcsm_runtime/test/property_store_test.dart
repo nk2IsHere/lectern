@@ -638,6 +638,8 @@ void main() {
             set.setLocal(k, 'String', 'v${next(5)}');
           case 2:
             set.setLocal(k, 'Vector3', [next(9) + 0.5, 1.0, 2.0]);
+          case 3:
+            set.setLocal(k, 'Quaternion', [0.0, next(9) + 0.5, 1.0, 2.0]);
           default:
             set.setLocal(k, 'int32', next(1000));
         }
@@ -646,6 +648,7 @@ void main() {
       a.apply(t);
       b.apply(t);
       final store = s.storesMade, f = s.publish();
+      expect(s.checkCopied(), isNull);
       expect(a.bind(store, f), isTrue);
       same(a);
       if (frame % 11 == 0 && b.bind(store, f)) same(b);

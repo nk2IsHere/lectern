@@ -6,20 +6,27 @@ part of 'property_store.dart';
 /// over the pages of the info and the words. A stamp of each page made the
 /// begin of the next slot copy every page that the last five frames wrote,
 /// about 200 KB a frame in Beacon Town, for a few KB of records. The writes
-/// in place of the info and the words stamp no page. Each frame logs their
-/// ranges instead, and a begin copies the ranges that the frames since its
-/// slot's last frame logged from the slot just published. A slot further
-/// behind than the log gets both pools whole.
+/// in place of the info and the words stamp no page. Each frame logs the
+/// records that they wrote, each once, and a begin copies the info or the
+/// words of each record that the frames since its slot's last frame logged,
+/// once, from the slot just published. A slot further behind than the log
+/// gets both pools whole.
 const _logFrames = 8;
 
-/// A log entry's pool, in the entry's first word above its length.
+/// A log entry's pool above its record: the words, or the info.
 const _logInfo = 1 << 30;
 
+/// The words and the info words of a record.
+const _recordWords = 4;
+
 final class _RecordLog {
-  /// Per frame of the last [_logFrames], its entries as pairs of the pool
-  /// and length, then the first element.
+  /// Per frame of the last [_logFrames], the records that it wrote.
   final entries = [for (var i = 0; i < _logFrames; i++) Int32List(256)];
   final counts = Int32List(_logFrames);
+
+  /// The last frame that wrote each record's words and info, which logs a
+  /// record once a frame and copies it once a begin.
+  var wordsAt = Int32List(0), infoAt = Int32List(0);
 
   /// The frame that each slot of the store last held, -1 for none.
   var slotFrames = Int32List(0);
@@ -31,45 +38,55 @@ final class _RecordLog {
   bool holds(int since, int frame) => frame - since < _logFrames - 1;
 
   @pragma('vm:prefer-inline')
-  void add(int frame, int pool, int from, int n) {
+  void add(int frame, int entry) {
     final f = frame & (_logFrames - 1);
     var e = entries[f];
     final c = counts[f];
-    if (c + 2 > e.length) {
-      // alloc: a frame that writes more ranges than any before it
-      e = entries[f] = Int32List(e.length * 2)..setRange(0, c, e);
+    if (c == e.length) {
+      // alloc: a frame that writes more records than any before it
+      e = entries[f] = Int32List(c * 2)..setRange(0, c, e);
     }
-    e[c] = pool | n;
-    e[c + 1] = from;
-    counts[f] = c + 2;
+    e[c] = entry;
+    counts[f] = c + 1;
   }
 }
 
 extension _PropRowsLog on _PropRows {
   /// A new store's slots, which their first begins copy whole.
+  // alloc-cold: once per store
   void _newLog(int slots) {
-    final log = _log;
+    final log = _log, records = _pools['PropRecords.words']!;
     log.slotFrames = Int32List(slots)..fillRange(0, slots, -1);
     log.counts.fillRange(0, _logFrames, 0);
+    log.wordsAt = Int32List(records);
+    log.infoAt = Int32List(records);
     log.latest = -1;
   }
 
-  /// Logs the value words [from] to [to] of the open frame.
+  /// Logs the records of the value words [from] to [to] of the open frame.
   @pragma('vm:prefer-inline')
   void _logWords(int from, int to) {
-    if (to > from) _log.add(frame, 0, from, to - from);
+    final log = _log, at = log.wordsAt, f = frame;
+    for (var r = from ~/ _recordWords; r * _recordWords < to; r++) {
+      if (at[r] == f) continue;
+      at[r] = f;
+      log.add(f, r);
+    }
   }
 
-  /// Writes info word [k] of the info at [at] and logs it.
+  /// Writes info word [k] of the info at [at] and logs its record.
   @pragma('vm:prefer-inline')
   void _setInfo(int at, int k, int v) {
     final i = at + k;
     if (info[i] == v) return;
     info[i] = v;
-    _log.add(frame, _logInfo, i, 1);
+    final log = _log, r = i ~/ _recordWords, f = frame;
+    if (log.infoAt[r] == f) return;
+    log.infoAt[r] = f;
+    log.add(f, _logInfo | r);
   }
 
-  /// After a begin of [frame]: copies into the open slot the ranges that
+  /// After a begin of [frame]: copies into the open slot the records that
   /// the frames since the slot's last frame wrote in the slot published
   /// last, and starts the frame's log. Returns the bytes copied.
   int _replayLog() {
@@ -85,18 +102,30 @@ extension _PropRowsLog on _PropRows {
         dw.setAll(0, sw);
         copied = si.lengthInBytes + sw.lengthInBytes;
       } else {
+        final wordsAt = log.wordsAt, infoAt = log.infoAt;
         for (var f = since + 1; f < frame; f++) {
           final k = f & (_logFrames - 1);
           final e = log.entries[k], n = log.counts[k];
-          for (var i = 0; i < n; i += 2) {
-            final head = e[i], at = e[i + 1];
-            final len = head & (_logInfo - 1);
-            if (head & _logInfo != 0) {
-              di.setRange(at, at + len, si, at);
-              copied += 4 * len;
+          for (var i = 0; i < n; i++) {
+            final entry = e[i];
+            // A record that a later frame wrote again is copied there.
+            if (entry & _logInfo != 0) {
+              final r = entry & (_logInfo - 1);
+              if (infoAt[r] != f) continue;
+              final a = r * _recordWords;
+              di[a] = si[a];
+              di[a + 1] = si[a + 1];
+              di[a + 2] = si[a + 2];
+              di[a + 3] = si[a + 3];
+              copied += 16;
             } else {
-              dw.setRange(at, at + len, sw, at);
-              copied += 8 * len;
+              if (wordsAt[entry] != f) continue;
+              final a = entry * _recordWords;
+              dw[a] = sw[a];
+              dw[a + 1] = sw[a + 1];
+              dw[a + 2] = sw[a + 2];
+              dw[a + 3] = sw[a + 3];
+              copied += 32;
             }
           }
         }
