@@ -327,7 +327,7 @@ final class _Keyed {
   int storeOf = -1, storeEntity = -1, storeAt = 0;
 
   /// The property store of the last read from it, and its keys' records,
-  /// versions and bytes' offsets.
+  /// forms and values' words or bytes' hashes.
   int propsOf = -1;
   Int64List? propsRecs;
 

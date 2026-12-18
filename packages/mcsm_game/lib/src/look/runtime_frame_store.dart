@@ -53,10 +53,11 @@ extension _StoreReads on RuntimeFrameSource {
       }
       return false;
     }
-    // Each key's record, its version and, for the object form, the offset
-    // of its bytes, which a change in place moves.
+    // Each key's record, its form and its value's words, or for the object
+    // form a hash of its bytes: a key written again with the same value
+    // reads as the same.
     // alloc: once per agent
-    final recs = memo.propsRecs ??= Int64List(_lookKeys.length * 3);
+    final recs = memo.propsRecs ??= Int64List(_lookKeys.length * 4);
     var same =
         memo.read &&
         memo.storeOf == s.attaches &&
@@ -65,15 +66,26 @@ extension _StoreReads on RuntimeFrameSource {
         memo.propsOf == p.store;
     for (var k = 0; k < _lookKeys.length; k++) {
       final rec = p.get(set, _lookKeys[k]);
-      final ver = rec < 0 ? -1 : p.versionAt(rec);
-      final at = rec >= 0 && p.formAt(rec) == 0 ? p.bitsAt(rec, 0) : 0;
-      if (recs[k * 3] != rec ||
-          recs[k * 3 + 1] != ver ||
-          recs[k * 3 + 2] != at) {
+      var form = -1, a = 0, b = 0;
+      if (rec >= 0) {
+        form = p.formAt(rec);
+        if (form == 0) {
+          a = p.bytesHash(rec);
+        } else {
+          a = p.bitsAt(rec, 0);
+          b = p.bitsAt(rec, 1);
+        }
+      }
+      final at = k * 4;
+      if (recs[at] != rec ||
+          recs[at + 1] != form ||
+          recs[at + 2] != a ||
+          recs[at + 3] != b) {
         same = false;
-        recs[k * 3] = rec;
-        recs[k * 3 + 1] = ver;
-        recs[k * 3 + 2] = at;
+        recs[at] = rec;
+        recs[at + 1] = form;
+        recs[at + 2] = a;
+        recs[at + 3] = b;
       }
     }
     _walk.keyAsks++;

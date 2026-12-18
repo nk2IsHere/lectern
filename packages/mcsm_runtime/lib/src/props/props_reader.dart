@@ -395,6 +395,20 @@ final class PropsReader {
   double f64At(int rec, int k) => _floats[_reader!.slot][_word(rec) + k];
   int bitsAt(int rec, int k) => _bits[_reader!.slot][_word(rec) + k];
 
+  /// A hash of the bytes of [rec], a value of the object form, which tells
+  /// whether a value written again is the same.
+  int bytesHash(int rec) {
+    final s = _reader!.slot, at = _word(rec);
+    final data = _bytes[s], bits = _bits[s];
+    final from = _t!.propBytes.dataOffset(rec >>> 32) + bits[at];
+    final n = bits[at + 1];
+    var h = 0xcbf29ce484222325 ^ n;
+    for (var i = 0; i < n; i++) {
+      h = (h ^ data.getUint8(from + i)) * 0x100000001b3;
+    }
+    return h;
+  }
+
   /// [rec]'s value, from its words or for the object form from its bytes.
   /// A list or a map of the object form comes back with `Object?` elements.
   // alloc: a value given back from its words or bytes, at a reader's ask
