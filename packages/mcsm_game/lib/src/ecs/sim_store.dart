@@ -288,12 +288,8 @@ final class SimStore implements AnchorSink, PoseTarget {
   /// nothing. The next frame then writes every entity.
   void write() {
     _extracted = true;
-    if (_preparedAt == game.frame && _open && _w != null) {
+    if (_preparedAt == game.frame) {
       _preparedAt = -1;
-      _w!.publish();
-      parts.lap('x.publish');
-      _open = false;
-      _published();
       return;
     }
     _preparedAt = -1;
@@ -348,10 +344,10 @@ final class SimStore implements AnchorSink, PoseTarget {
 
   late final _prepare_ = _prepare;
 
-  /// Writes the frame into the open slot as the tick ends, when the frame
-  /// before it went out. The frame's [write] then only publishes the slot.
-  /// A frame that found no slot, a new store and a frame without room in a
-  /// pool are left to [write].
+  /// Writes the frame into the open slot and publishes it as the tick ends,
+  /// when the frame before it went out. The frame's [write] then has nothing
+  /// left to do. A frame that found no slot, a new store and a frame without
+  /// room in a pool are left to [write].
   void _prepare() {
     if (!_extracted) return;
     _extracted = false;
@@ -362,16 +358,18 @@ final class SimStore implements AnchorSink, PoseTarget {
     final clock = parts;
     parts = _tickClock..start(tickParts);
     final ok = _syncIfChanged(w, t) && _writeFrame(w, t);
-    parts.stop();
-    parts = clock;
-    if (ok) {
-      _preparedAt = game.frame;
-      return;
-    }
-    // As [write] does with a frame without room: the slot goes out and the
-    // store is made again.
+    // A frame without room publishes its slot too, as [write] does, and
+    // [write] makes the store again.
     w.publish();
+    parts
+      ..lap('x.publish')
+      ..stop();
+    parts = clock;
     _open = false;
+    if (ok) {
+      _published();
+      _preparedAt = game.frame;
+    }
   }
 
   late final _begin_ = _begin;
