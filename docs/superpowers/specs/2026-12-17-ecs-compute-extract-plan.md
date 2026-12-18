@@ -62,25 +62,35 @@ also when nothing changed.
 5. **Later, after the property sets.** The binding moves to the UI isolate and reads the agents' rows, the worlds of
    `Placement` and the camera of the bound slot. `x.rest` then leaves the sim. The screen deltas become changes of the
    UI isolate's own model.
-6. **Later, the events.** The event log's lines and, until step 5, the screen deltas are events, not state. A slot
-   holds state. A replica that misses a slot reads the next one and loses nothing, but it would lose the events of
-   the missed slot. Their form is a byte ring in native memory beside the store. The sim appends each frame's records
-   and the frame message carries the ring's end. Each reader, the UI and the build isolate, keeps its own read
-   place in a word of the ring that the sim reads before it writes. A frame that finds no room sends its events in
-   the message as now. This needs a fixed reader slot per isolate and the player's runs to check it.
-7. **Later, the rest.** The moved flags come from the chore engine's mover changes in place of a walk of every state.
-   The worlds of agents attached to a joint come from a system over the `Pose` rows after the mix. The publish and the
-   copy forward belong to prismarine's writer.
+6. **The writes in the tick.** The store's slot begins as the tick starts, after the frame before it went out. As
+   the tick ends, the store writes the frame into the slot: the anchors, the poses, the parents, the attachments, the
+   moved flags, the worlds, the look keys and the camera. The extraction of that frame then only publishes the slot.
+   The tick end writes only when the frame before it went out, which a fast-forward does not do. A frame that the
+   tick end did not write, a new store and a pool without room are written by the extraction as before. The worlds
+   of attached agents follow their changes: an attached agent's world is made only when its anchor, its attachment,
+   its parent's world or the pose of the parent that it hangs from by a joint changed, parents first, in place of a
+   walk over every attached agent in each frame. The world delta skips the attachments, which the rows carry.
+7. **The events.** The event log's lines and the one-shot commands to the player are events, not state. A slot holds
+   state. A replica that misses a slot would lose its events. They go into a byte ring in native memory beside the
+   store, `EventRing`: per frame with events one record, the JSON of the events as UTF-16 code units. The frame
+   message carries the ring's address and its end after the frame's record. The player's isolate fills the frame's
+   event fields from the ring as the frame arrives, in the frames' order. It writes the place up to which it read
+   into the ring's first word. The sim writes no byte that the reader has not read. A frame whose record finds no
+   room, or whose events JSON does not hold, keeps them in the message as before. The ring is on for a player whose
+   sim runs on its own isolate and for `route_bench`. The screen deltas stay in the message until step 5. The sim
+   sends no sounds: the audio bridge plays them on the sim's isolate.
+8. **Later, the rest.** The moved flags could come from the chore engine's mover changes in place of a walk of every
+   state at the tick's end. The publish belongs to prismarine's writer.
 
 ## Parts that stay in the message
 
 - The draw answers. A `DrawFrame` answers the player's `DrawRequest`, which the player makes after its host sync.
-- The one-shot commands to the player: the cursor moves, the save previews, the preload requests, the upcoming scenes,
-  the preload schedule and the visibility changes. They are empty in most frames and cost no copy then.
+- The one-shot commands to the player and the event log's lines for a frame whose record found no room in the ring,
+  and for a player that shares the sim's isolate.
 - The property delta, the world delta of poses without a skeleton, the run-time manifest entries and the property
   agents. The props plan moves the first. The others are rare.
-- The extensions' frames, the UI's screen deltas, until step 5 or 6.
-- The event log's lines for a player in another isolate, until step 6. The frame's timings.
+- The extensions' frames, the UI's screen deltas, until step 5.
+- The frame's timings.
 
 ## Results
 
