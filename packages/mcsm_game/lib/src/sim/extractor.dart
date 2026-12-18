@@ -58,6 +58,7 @@ class FrameExtractor {
       )..parts = _parts;
     }
     this.records = records ?? simStore == null;
+    if (_parts.on) game.runtime.props.publishLap = _parts.lap;
     // alloc: the event ring, once per extractor
     if (eventRing && !shareLog) ring = EventRing();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));

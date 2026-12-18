@@ -78,6 +78,9 @@ final class _PropRows {
   /// The ranges of the records written in place in the last frames.
   final _log = _RecordLog();
 
+  /// Times the parts of [publish] as sections of the extraction's parts.
+  void Function(String section)? lap;
+
   /// The census of the pages changed, when one is asked for.
   _PageCensus? census;
 
@@ -366,18 +369,22 @@ final class _PropRows {
       return;
     }
     _encodeMutated();
+    lap?.call('x.p.encode');
     final s = _w.slot;
     _w.publish();
+    lap?.call('x.p.publish');
     _log.latest = s;
     _censusPages(s);
     published++;
     _memory.closeDue(published);
     open = _w.begin(++frame);
+    lap?.call('x.p.begin');
     if (open) {
       // A slot's first begin in a store copies the whole store.
       final whole = _w.copiedBytes == _w.layout.size;
       _bind();
       final ranges = _replayLog();
+      lap?.call('x.p.ranges');
       if (!whole) {
         copiedTotal += _w.copiedBytes + ranges;
         copiedFrames++;

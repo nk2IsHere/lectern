@@ -90,6 +90,10 @@ class PropertyStore {
       '${_rows.slotWaits} slot waits, ${_rows.stores} stores'
       '${_rows.census == null ? '' : '; ${_rows.census!.describe()}'}';
 
+  /// Times the parts of [publish] as sections of the extraction's parts
+  /// (`MCSM_EXTRACT_PARTS`).
+  set publishLap(void Function(String section)? lap) => _rows.lap = lap;
+
   /// Counts the pages of the pools that each frame changes, for
   /// [publishCensus]. It copies every pool once a frame.
   set censusPages(bool on) => _rows.census = on ? _PageCensus() : null;
