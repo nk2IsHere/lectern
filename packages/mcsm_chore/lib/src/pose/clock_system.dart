@@ -81,6 +81,7 @@ void stepClock(ClockTable c, PoseAssetViews a, int r, double choreTime) {
     final l = c.lengthAt(r);
     if (t > l && flags & clockLooping == 0) t = l;
     if (t > l || t < 0) {
+      // alloc: a looping clock's wrap at its end, as remainder takes a num and its arithmetic is the exe's fmod
       final m = t.remainder(l);
       t = m < 0 ? l + m : m;
     }
