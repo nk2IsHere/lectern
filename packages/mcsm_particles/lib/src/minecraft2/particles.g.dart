@@ -10,7 +10,17 @@ const s2particlesSchema = Schema('s2particles', [
     FieldDef('f', FieldType.f32, count: 10, pool: true),
     FieldDef('d', FieldType.f64, count: 18, pool: true),
   ]),
-  ComponentDef('Bucket', [FieldDef('local', FieldType.u8)]),
+  ComponentDef('Bucket', [
+    FieldDef('local', FieldType.u8),
+    FieldDef('dt', FieldType.f64),
+    FieldDef('deaths', FieldType.u32),
+    FieldDef('dead', FieldType.u32, pool: true),
+  ]),
+  ComponentDef('Emitter', [
+    FieldDef('kill', FieldType.u8),
+    FieldDef('step', FieldType.f64, count: 12),
+    FieldDef('planes', FieldType.f64, count: 6, pool: true),
+  ]),
 ]);
 
 /// The tables of every component of a s2particles store.
@@ -18,10 +28,12 @@ final class S2particlesTables {
   // alloc-cold: a table is made once per store
   S2particlesTables(FrameStore store)
     : particles = ParticlesTable(store),
-      bucket = BucketTable(store);
+      bucket = BucketTable(store),
+      emitter = EmitterTable(store);
 
   final ParticlesTable particles;
   final BucketTable bucket;
+  final EmitterTable emitter;
 }
 
 /// The columns of Particles in the bound slot of a store.
@@ -51,7 +63,7 @@ final class ParticlesTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 15;
+  static const _e = 24;
   static final _slots = RefSlots();
   static var _open = const <ParticlesTable>[];
   static const fStride = 10;
@@ -344,21 +356,47 @@ extension type const ParticlesRef._(int _bits) {
 /// The columns of Bucket in the bound slot of a store.
 final class BucketTable extends Table {
   // alloc-cold: a table is made once per store
-  BucketTable(FrameStore store) : super(store, index, entryWords: _e) {
+  factory BucketTable(FrameStore store) {
+    final p0 = store.poolViews(2);
+    return BucketTable._(store, p0.u32());
+  }
+
+  // alloc-cold: a table is made once per store
+  BucketTable._(FrameStore store, this._dead$s)
+    : _dead = _dead$s.last,
+      _dead$at = store.layout.poolData[2],
+      super(store, index, entryWords: _e) {
     _ref = _slots.open();
     _open = RefSlots.place(_open, _ref, this);
   }
 
   static const index = 1;
-  static const _e = 15;
+  static const _e = 24;
   static final _slots = RefSlots();
   static var _open = const <BucketTable>[];
+  static const deadStride = 1;
+  static const _dead$pool = 2;
   int _ref = 0;
+  final List<Uint32List> _dead$s;
+  Uint32List _dead;
+  final int _dead$at;
   int _local$b = 0;
+  int _dt$b = 0;
+  int _deaths$b = 0;
+  int _dead$o = 0, _dead$n = 0;
+
+  @override
+  void bindPools(int slot) {
+    _dead = _dead$s[slot];
+  }
 
   @override
   void bindView(int e, int k) {
     _local$b = (k << 14) + archetypeInfo[e + 14];
+    _dt$b = (k << 11) + archetypeInfo[e + 15];
+    _deaths$b = (k << 12) + archetypeInfo[e + 16];
+    _dead$o = (k << 12) + archetypeInfo[e + 17];
+    _dead$n = (k << 12) + archetypeInfo[e + 18];
   }
 
   @override
@@ -404,6 +442,158 @@ final class BucketTable extends Table {
       rawU8[i] = v;
     }
   }
+
+  @pragma('vm:prefer-inline')
+  double dt(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 15] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDt(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 15];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get dtBase => _dt$b;
+
+  @pragma('vm:prefer-inline')
+  double dtAt(int row) => rawF64[_dt$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setDtAt(int row, double v) {
+    final i = _dt$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int deaths(int id) {
+    final l = locations[id];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 16]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDeaths(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 16];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawU32[i] != v) {
+      changedIn(e, l, id);
+      rawU32[i] = v;
+    }
+  }
+
+  int get deathsBase => _deaths$b;
+
+  @pragma('vm:prefer-inline')
+  int deathsAt(int row) => rawU32[_deaths$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setDeathsAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final i = _deaths$b + row;
+    if (rawU32[i] != v) {
+      changedRow(row);
+      rawU32[i] = v;
+    }
+  }
+
+  Uint32List get deadData => _dead;
+
+  @pragma('vm:prefer-inline')
+  int deadLength(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 18];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int deadOffset(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 17];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int dead(int id, int i) {
+    assert(i >= 0 && i < deadLength(id));
+    return _dead[deadOffset(id) + i];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDead(int id, int i, int v) {
+    assert(i >= 0 && v >= 0 && v <= 0xFFFFFFFF && i < deadLength(id));
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 17];
+    if (c == 0) absent(id);
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
+    if (_dead[at] != v) {
+      poolChanged(e, l, id, _dead$at + at * 4);
+      _dead[at] = v;
+    }
+  }
+
+  void resizeDead(int id, int length) =>
+      store.resizePool(_dead$pool, id, length);
+
+  void writeDead(int id, Uint32List src) {
+    final n = src.length ~/ deadStride;
+    resizeDead(id, n);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 17];
+    if (c == 0) absent(id);
+    final o = rawU32[(l & 0xFFFFFFFF) + c];
+    for (var j = 0; j < n * deadStride; j++) {
+      final at = o + j;
+      if (_dead[at] != src[j]) {
+        poolChanged(e, l, id, _dead$at + at * 4);
+        _dead[at] = src[j];
+      }
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int deadLengthAt(int row) => rawU32[_dead$n + row];
+
+  @pragma('vm:prefer-inline')
+  int deadOffsetAt(int row) => rawU32[_dead$o + row];
+
+  @pragma('vm:prefer-inline')
+  int deadAt(int row, int i) {
+    assert(i >= 0 && i < deadLengthAt(row));
+    return _dead[rawU32[_dead$o + row] + i];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDeadAt(int row, int i, int v) {
+    assert(i >= 0 && v >= 0 && v <= 0xFFFFFFFF && i < deadLengthAt(row));
+    final at = rawU32[_dead$o + row] + i;
+    if (_dead[at] != v) {
+      poolChangedRow(row, _dead$at + at * 4);
+      _dead[at] = v;
+    }
+  }
 }
 
 /// One entity's Bucket, read and written by field.
@@ -422,4 +612,319 @@ extension type const BucketRef._(int _bits) {
 
   @pragma('vm:prefer-inline')
   set local(int v) => _table.setLocal(id, v);
+
+  @pragma('vm:prefer-inline')
+  double get dt => _table.dt(id);
+
+  @pragma('vm:prefer-inline')
+  set dt(double v) => _table.setDt(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get deaths => _table.deaths(id);
+
+  @pragma('vm:prefer-inline')
+  set deaths(int v) => _table.setDeaths(id, v);
+
+  int get deadLength => _table.deadLength(id);
+
+  @pragma('vm:prefer-inline')
+  int dead(int i) => _table.dead(id, i);
+
+  @pragma('vm:prefer-inline')
+  void setDead(int i, int v) => _table.setDead(id, i, v);
+
+  void resizeDead(int length) => _table.resizeDead(id, length);
+
+  void writeDead(Uint32List src) => _table.writeDead(id, src);
+}
+
+/// The columns of Emitter in the bound slot of a store.
+final class EmitterTable extends Table {
+  // alloc-cold: a table is made once per store
+  factory EmitterTable(FrameStore store) {
+    final p0 = store.poolViews(3);
+    return EmitterTable._(store, p0.f64(), p0.i64());
+  }
+
+  // alloc-cold: a table is made once per store
+  EmitterTable._(FrameStore store, this._planes$s, this._planes$u$s)
+    : _planes = _planes$s.last,
+      _planes$u = _planes$u$s.last,
+      _planes$at = store.layout.poolData[3],
+      super(store, index, entryWords: _e) {
+    _ref = _slots.open();
+    _open = RefSlots.place(_open, _ref, this);
+  }
+
+  static const index = 2;
+  static const _e = 24;
+  static final _slots = RefSlots();
+  static var _open = const <EmitterTable>[];
+  static const stepStride = 12;
+  static const planesStride = 6;
+  static const _planes$pool = 3;
+  int _ref = 0;
+  final List<Float64List> _planes$s;
+  Float64List _planes;
+  final List<Int64List> _planes$u$s;
+  Int64List _planes$u;
+  final int _planes$at;
+  int _kill$b = 0;
+  int _step$b = 0;
+  int _planes$o = 0, _planes$n = 0;
+
+  @override
+  void bindPools(int slot) {
+    _planes = _planes$s[slot];
+    _planes$u = _planes$u$s[slot];
+  }
+
+  @override
+  void bindView(int e, int k) {
+    _kill$b = (k << 14) + archetypeInfo[e + 20];
+    _step$b = (k << 11) + archetypeInfo[e + 21];
+    _planes$o = (k << 12) + archetypeInfo[e + 22];
+    _planes$n = (k << 12) + archetypeInfo[e + 23];
+  }
+
+  @override
+  void closeRefs() => _slots.close(_ref);
+
+  /// Returns the ref of [id], which reads and writes it by field.
+  @pragma('vm:prefer-inline')
+  EmitterRef ref(int id) => EmitterRef._(_ref << 20 | id);
+
+  @pragma('vm:prefer-inline')
+  int kill(int id) {
+    final l = locations[id];
+    return rawU8[((l & 0xFFFFF000) << 2) +
+        archetypeInfo[(l >>> 32) * _e + 20] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setKill(int id, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 20];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 2) + c + (l & 0xFFF);
+    if (rawU8[i] != v) {
+      changedIn(e, l, id);
+      rawU8[i] = v;
+    }
+  }
+
+  int get killBase => _kill$b;
+
+  @pragma('vm:prefer-inline')
+  int killAt(int row) => rawU8[_kill$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setKillAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final i = _kill$b + row;
+    if (rawU8[i] != v) {
+      changedRow(row);
+      rawU8[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double step(int id, int k) {
+    assert(k >= 0 && k < stepStride);
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 21] +
+        (l & 0xFFF) * 12 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setStep(int id, int k, double v) {
+    assert(k >= 0 && k < stepStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 21];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 12 + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  void readStep(int id, Float64List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        ((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 21] +
+        (l & 0xFFF) * 12 +
+        0;
+    out.setRange(at, at + stepStride, rawF64, i);
+  }
+
+  void writeStep(int id, Float64List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 21];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 12 + 0;
+    for (var k = 0; k < stepStride; k++) {
+      scratchD[0] = src[at + k];
+      final b = scratchL[0];
+      if (rawI64[i + k] != b) {
+        changedIn(e, l, id);
+        rawI64[i + k] = b;
+      }
+    }
+  }
+
+  int get stepBase => _step$b;
+
+  @pragma('vm:prefer-inline')
+  double stepAt(int row, int k) {
+    assert(k >= 0 && k < stepStride);
+    return rawF64[_step$b + row * stepStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setStepAt(int row, int k, double v) {
+    assert(k >= 0 && k < stepStride);
+    final i = _step$b + row * stepStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  Float64List get planesData => _planes;
+
+  @pragma('vm:prefer-inline')
+  int planesLength(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 23];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int planesOffset(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 22];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  double planes(int id, int i, int k) {
+    assert(i >= 0 && i < planesLength(id) && k >= 0 && k < planesStride);
+    return _planes[planesOffset(id) + i * planesStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setPlanes(int id, int i, int k, double v) {
+    assert(i >= 0 && k >= 0 && k < planesStride && i < planesLength(id));
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 22];
+    if (c == 0) absent(id);
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i * planesStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (_planes$u[at] != b) {
+      poolChanged(e, l, id, _planes$at + at * 8);
+      _planes$u[at] = b;
+    }
+  }
+
+  void resizePlanes(int id, int length) =>
+      store.resizePool(_planes$pool, id, length);
+
+  void writePlanes(int id, Float64List src) {
+    final n = src.length ~/ planesStride;
+    resizePlanes(id, n);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 22];
+    if (c == 0) absent(id);
+    final o = rawU32[(l & 0xFFFFFFFF) + c];
+    for (var j = 0; j < n * planesStride; j++) {
+      final at = o + j;
+      scratchD[0] = src[j];
+      final b = scratchL[0];
+      if (_planes$u[at] != b) {
+        poolChanged(e, l, id, _planes$at + at * 8);
+        _planes$u[at] = b;
+      }
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int planesLengthAt(int row) => rawU32[_planes$n + row];
+
+  @pragma('vm:prefer-inline')
+  int planesOffsetAt(int row) => rawU32[_planes$o + row];
+
+  @pragma('vm:prefer-inline')
+  double planesAt(int row, int i, int k) {
+    assert(i >= 0 && i < planesLengthAt(row) && k >= 0 && k < planesStride);
+    return _planes[rawU32[_planes$o + row] + i * planesStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setPlanesAt(int row, int i, int k, double v) {
+    assert(i >= 0 && k >= 0 && k < planesStride && i < planesLengthAt(row));
+    final at = rawU32[_planes$o + row] + i * planesStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (_planes$u[at] != b) {
+      poolChangedRow(row, _planes$at + at * 8);
+      _planes$u[at] = b;
+    }
+  }
+}
+
+/// One entity's Emitter, read and written by field.
+extension type const EmitterRef._(int _bits) {
+  @pragma('vm:prefer-inline')
+  EmitterTable get _table => EmitterTable._open[_bits >> 20];
+
+  @pragma('vm:prefer-inline')
+  int get id => _bits & 0xFFFFF;
+
+  @pragma('vm:prefer-inline')
+  bool get has => _table.has(id);
+
+  @pragma('vm:prefer-inline')
+  int get kill => _table.kill(id);
+
+  @pragma('vm:prefer-inline')
+  set kill(int v) => _table.setKill(id, v);
+
+  @pragma('vm:prefer-inline')
+  double step(int k) => _table.step(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setStep(int k, double v) => _table.setStep(id, k, v);
+
+  void readStep(Float64List out, [int at = 0]) => _table.readStep(id, out, at);
+
+  void writeStep(Float64List src, [int at = 0]) =>
+      _table.writeStep(id, src, at);
+
+  int get planesLength => _table.planesLength(id);
+
+  @pragma('vm:prefer-inline')
+  double planes(int i, int k) => _table.planes(id, i, k);
+
+  @pragma('vm:prefer-inline')
+  void setPlanes(int i, int k, double v) => _table.setPlanes(id, i, k, v);
+
+  void resizePlanes(int length) => _table.resizePlanes(id, length);
+
+  void writePlanes(Float64List src) => _table.writePlanes(id, src);
 }

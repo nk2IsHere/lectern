@@ -20,6 +20,13 @@ const dFillSin = 15, dFrameIndex = 16, dEmitter = 17;
 
 const fWords = ParticlesTable.fStride, dWords = ParticlesTable.dStride;
 
+/// The pools of the buckets' deaths and of the emitters' planes.
+const _deadPool = 2, _planesPool = 3;
+
+/// The elements of an emitter's `step` column.
+const eTimeScale = 0, eLifeUpdate = 1, eSpeedWeight = 2, eDrag = 3;
+const eDragBySpeed = 4, eBounce = 5, eAccelerationX = 6, eTeleportX = 9;
+
 /// Copies [n] records of [f] and [d] from the elements at [fFrom] and [dFrom]
 /// to those at [fTo] and [dTo], first element first.
 @pragma('vm:prefer-inline')
@@ -49,14 +56,14 @@ final class ParticleStore {
   // alloc-cold: once per frame's particles or test
   ParticleStore({int capacity = 64, int records = 4096}) {
     _finalizer.attach(this, _memory, detach: this);
-    _make(capacity, records);
+    _make(capacity, records, 256);
   }
 
   late FrameWriter _w;
   late S2particlesTables tables;
   late BucketStep _step;
   late Schedule _schedule;
-  int _capacity = 0, _records = 0;
+  int _capacity = 0, _records = 0, _planeRecords = 0;
 
   /// The emitter of each emitter entity, null for other ids.
   final emitters = <Emitter?>[];
@@ -71,20 +78,26 @@ final class ParticleStore {
   static final _finalizer = Finalizer<_StoreMemory>((m) => m.free());
 
   // alloc-cold: a store and its tables
-  void _make(int capacity, int records) {
+  void _make(int capacity, int records, int planeRecords) {
     _w = FrameWriter.create(
       s2particlesSchema,
       capacity: capacity,
-      pools: {'Particles.f': records, 'Particles.d': records},
+      pools: {
+        'Particles.f': records,
+        'Particles.d': records,
+        'Bucket.dead': records,
+        'Emitter.planes': planeRecords,
+      },
       slots: 2,
     );
     _w.begin(1);
     tables = S2particlesTables(_w);
-    _step = BucketStep(tables, emitters);
+    _step = BucketStep(tables);
     _schedule = Schedule(_w, [_step]);
     _memory.writer = _w;
     _capacity = capacity;
     _records = records;
+    _planeRecords = planeRecords;
     if (_kinds.length < capacity) {
       _kinds = Uint8List(capacity)..setAll(0, _kinds);
     }
@@ -121,13 +134,14 @@ final class ParticleStore {
   /// A new entity for the spawns of [e].
   int spawnEmitter(Emitter e) {
     final id = _spawn(2);
+    tables.emitter.add(id);
     emitters[id] = e;
     return id;
   }
 
   int _spawn(int kind) {
     if (_w.highWater == _capacity && _w.live == _capacity) {
-      _remake(_capacity * 2, _records);
+      _remake(_capacity * 2, _records, _planeRecords);
     }
     final id = _w.spawn();
     tables.particles.add(id);
@@ -154,7 +168,11 @@ final class ParticleStore {
     if (n <= had) return;
     final want = math.max(n, math.max(2 * had, 16));
     if (!_w.fitsPool(0, id, want) || !_w.fitsPool(1, id, want)) {
-      _remake(_capacity, math.max(2 * _records, _records + want));
+      _remake(
+        _capacity,
+        math.max(2 * _records, _records + want),
+        _planeRecords,
+      );
     }
     tables.particles
       ..resizeF(id, want)
@@ -165,8 +183,9 @@ final class ParticleStore {
   /// seconds. A step that runs ends the kills of every emitter.
   void simulate(double dt) {
     if (math.min(dt, 1.0) == 0) return;
-    _step.dt = dt;
+    _write(dt);
     _schedule.run();
+    _deaths();
     final es = emitters;
     for (var i = 0; i < es.length; i++) {
       es[i]?.killPending = false;
@@ -175,18 +194,117 @@ final class ParticleStore {
 
   /// Runs the bucket simulation of bucket [id] alone.
   void simulateOne(int id, double dt) {
-    _step.dt = dt;
+    _write(dt);
     _step.runBucket(id);
+    _deaths();
+  }
+
+  /// Writes the emitters' values and the buckets' [dt] for a step. The
+  /// pools grow first: a store made again keeps their lengths, not the
+  /// values written here.
+  void _write(double dt) {
+    final top = _w.highWater, kinds = _kinds, es = emitters;
+    // The tables are read again for each entity: a reserve may make the
+    // store again.
+    for (var id = 0; id < top; id++) {
+      if (kinds[id] == 1) {
+        final n = tables.particles.count(id);
+        if (tables.bucket.deadLength(id) < n) _reserveDead(id, n);
+      } else if (kinds[id] == 2) {
+        final n = es[id]!.group?.planes.length ?? 0;
+        if (tables.emitter.planesLength(id) != n) _reservePlanes(id, n);
+      }
+    }
+    final bt = tables.bucket, et = tables.emitter, planes = et.planesData;
+    for (var id = 0; id < top; id++) {
+      if (kinds[id] == 1) {
+        bt
+          ..setDeaths(id, 0)
+          ..setDt(id, dt);
+        continue;
+      }
+      if (kinds[id] != 2) continue;
+      final e = es[id]!, k = e.keys;
+      final acc = k.acceleration.storage, tp = e.teleport.storage;
+      et
+        ..setKill(id, e.killPending ? 1 : 0)
+        ..setStep(id, eTimeScale, e.timeScale)
+        ..setStep(id, eLifeUpdate, k.lifeUpdate)
+        ..setStep(id, eSpeedWeight, k.speedWeight)
+        ..setStep(id, eDrag, k.drag)
+        ..setStep(id, eDragBySpeed, k.dragBySpeed)
+        ..setStep(id, eBounce, k.globalBounce);
+      for (var c = 0; c < 3; c++) {
+        et
+          ..setStep(id, eAccelerationX + c, acc[c])
+          ..setStep(id, eTeleportX + c, tp[c]);
+      }
+      final ps = e.group?.planes;
+      if (ps == null) continue;
+      var o = et.planesOffset(id);
+      for (var j = 0; j < ps.length; j++) {
+        final pl = ps[j], n = pl.normal.storage;
+        planes
+          ..[o] = n[0]
+          ..[o + 1] = n[1]
+          ..[o + 2] = n[2]
+          ..[o + 3] = pl.d
+          ..[o + 4] = pl.bounce
+          ..[o + 5] = pl.lifeDrain;
+        o += EmitterTable.planesStride;
+      }
+    }
+  }
+
+  // alloc-cold: a bucket with more particles than its dead list holds
+  void _reserveDead(int id, int n) {
+    final want = math.max(n, math.max(2 * tables.bucket.deadLength(id), 16));
+    if (!_w.fitsPool(_deadPool, id, want)) {
+      _remake(
+        _capacity,
+        math.max(2 * _records, _records + want),
+        _planeRecords,
+      );
+    }
+    tables.bucket.resizeDead(id, want);
+  }
+
+  // alloc-cold: an emitter whose Particle Group has other planes
+  void _reservePlanes(int id, int n) {
+    if (!_w.fitsPool(_planesPool, id, n)) {
+      _remake(_capacity, _records, math.max(2 * _planeRecords, n * 2));
+    }
+    tables.emitter.resizePlanes(id, n);
+  }
+
+  /// Takes each death that the step listed from its emitter's live count.
+  void _deaths() {
+    final top = _w.highWater, kinds = _kinds, es = emitters;
+    final b = tables.bucket, dead = b.deadData;
+    for (var id = 0; id < top; id++) {
+      if (kinds[id] != 1) continue;
+      final n = b.deaths(id);
+      if (n == 0) continue;
+      final o = b.deadOffset(id);
+      for (var i = 0; i < n; i++) {
+        es[dead[o + i]]!.live--;
+      }
+      b.setDeaths(id, 0);
+    }
   }
 
   // alloc-cold: a store whose entities or pools are full
-  /// Makes the store again with room for [capacity] entities and [records]
-  /// records per pool. Each entity keeps its id and its records.
-  void _remake(int capacity, int records) {
+  /// Makes the store again with room for [capacity] entities, [records]
+  /// records per particle pool and [planeRecords] planes. Each entity keeps
+  /// its id, its records and the lengths of its other pools. The values of
+  /// the emitters and the buckets' deaths are not kept: [_write] writes them
+  /// before each step.
+  void _remake(int capacity, int records, int planeRecords) {
     final old = _w, ot = tables.particles, ob = tables.bucket;
+    final oe = tables.emitter;
     final top = old.highWater;
     final counts = Int32List(top), lengths = Int32List(top);
-    final locals = Uint8List(top);
+    final others = Int32List(top), locals = Uint8List(top);
     final fs = <Float32List?>[], ds = <Float64List?>[];
     for (var id = 0; id < top; id++) {
       if (_kinds[id] == 0) {
@@ -196,14 +314,19 @@ final class ParticleStore {
       }
       counts[id] = ot.count(id);
       lengths[id] = ot.fLength(id);
-      if (_kinds[id] == 1) locals[id] = ob.local(id);
+      if (_kinds[id] == 1) {
+        locals[id] = ob.local(id);
+        others[id] = ob.deadLength(id);
+      } else {
+        others[id] = oe.planesLength(id);
+      }
       final fo = ot.fOffset(id), dof = ot.dOffset(id), n = counts[id];
       fs.add(Float32List.fromList(ot.fData.sublist(fo, fo + n * fWords)));
       ds.add(Float64List.fromList(ot.dData.sublist(dof, dof + n * dWords)));
     }
     _memory.writer = null;
     unawaited(old.close());
-    _make(math.max(capacity, top), records);
+    _make(math.max(capacity, top), records, planeRecords);
     final t = tables.particles;
     for (var id = 0; id < top; id++) {
       final got = _w.spawn();
@@ -213,7 +336,12 @@ final class ParticleStore {
       if (_kinds[id] == 1) {
         tables.bucket
           ..add(id)
-          ..setLocal(id, locals[id]);
+          ..setLocal(id, locals[id])
+          ..resizeDead(id, others[id]);
+      } else {
+        tables.emitter
+          ..add(id)
+          ..resizePlanes(id, others[id]);
       }
       t
         ..resizeF(id, lengths[id])
