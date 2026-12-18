@@ -12,12 +12,17 @@ abstract final class ParticleWorkers {
   /// raise of the thread's priority. A top-level or static function.
   static void Function()? onThread;
 
-  /// The least live particles of a stage that runs on the workers. A stage
-  /// of fewer stays on the store's isolate, where its hand-off to the
-  /// workers would cost more than the stage.
-  static int parallelParticles = 2048;
+  /// The least live particles of a stage that runs on the workers, 2,048
+  /// unless `MCSM_PARTICLES_PARALLEL` is set. A stage of fewer stays on the
+  /// store's isolate, where its hand-off to the workers would cost more
+  /// than the stage.
+  static int parallelParticles = _parallelSet ?? 2048;
 }
 
 final _workersSet = int.tryParse(
   Platform.environment['MCSM_BUILD_WORKERS'] ?? '',
+);
+
+final _parallelSet = int.tryParse(
+  Platform.environment['MCSM_PARTICLES_PARALLEL'] ?? '',
 );
