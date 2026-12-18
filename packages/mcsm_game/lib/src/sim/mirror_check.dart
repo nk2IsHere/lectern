@@ -119,10 +119,10 @@ List<String> mirrorDiff(
       final keys = b.ownKeysOf(e);
       check('$keys' == '${s.ownKeys.toList()}', '$key keys');
       for (final k in s.ownKeys) {
-        check(
-          '${b.ownPropValue(e, k)}' == '${s.own(k)}',
-          '$key ${k.toRadixString(16)}',
-        );
+        final had = '${b.ownPropValue(e, k)}', want = '${s.own(k)}';
+        if (had != want) {
+          check(false, '$key ${k.toRadixString(16)}: $had in place, $want');
+        }
       }
     }
   } else if (stores) {
