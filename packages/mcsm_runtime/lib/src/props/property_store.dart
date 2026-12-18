@@ -2,6 +2,7 @@
 // (see formats/telltale/engine-api/properties.md).
 import 'dart:async';
 import 'dart:collection';
+import 'dart:ffi' show Pointer, Uint8, Uint8Pointer;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart'

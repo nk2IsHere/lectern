@@ -26,6 +26,7 @@ final class _PageCensus {
 
   /// The sets made by their name, without digits.
   final made = <String, int>{};
+  final arena = _ArenaCensus();
   int frames = 0, structMoves = 0, snapMoves = 0, foundClears = 0;
   int _struct = 0, _snaps = 0;
 
@@ -87,9 +88,70 @@ final class _PageCensus {
         'sets made ${per(spawns)}, let go ${per(releases)} and given records '
         '${per(recordsAdded)} a frame; bytes copied a frame by the writer '
         '${per(writerCopied)} and as ranges ${per(rangesCopied)}; '
+        '${arena.describe(frames)}; '
         'sets made by name ${(made.entries.toList()..sort((x, y) => y.value - x.value)).take(8).map((e) => '${e.key} ${e.value}').join(', ')}; '
         'frames with a structure move $structMoves, with a snapshot read '
         '$snapMoves, answers emptied ${per(foundClears)} a frame, of $frames';
+  }
+}
+
+/// The whole arena of the published slot by region, as the writer's
+/// begin copies it: the pages that differ from the frame before and those
+/// that changed in the last five frames, and the 64-byte lines changed.
+final class _ArenaCensus {
+  static const names = ['head', 'entities', 'tables', 'pools', 'chunks'];
+  Uint8List? kept;
+  Int32List seen = Int32List(0);
+  final changed = List<int>.filled(names.length, 0);
+  final behind = List<int>.filled(names.length, 0);
+  final lines = List<int>.filled(names.length, 0);
+
+  // alloc-cold: a census, which route_bench asks for
+  void take(Uint8List now, Layout l, int frame) {
+    final was = kept;
+    if (was == null || was.length != now.length) {
+      kept = Uint8List.fromList(now);
+      seen = Int32List(now.length >> chunkShift);
+      return;
+    }
+    for (var at = 0; at < now.length; at += chunkBytes) {
+      final page = at >> chunkShift;
+      final r = at < l.persistent
+          ? 0
+          : at < l.chunkTable
+          ? 1
+          : at < l.poolData.first
+          ? 2
+          : at < l.chunkStart
+          ? 3
+          : 4;
+      var hit = false;
+      for (var line = at; line < at + chunkBytes; line += 64) {
+        for (var i = line; i < line + 64; i++) {
+          if (now[i] != was[i]) {
+            lines[r]++;
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) {
+        changed[r]++;
+        seen[page] = frame;
+      }
+      if (seen[page] > 0 && seen[page] > frame - 5) behind[r]++;
+    }
+    was.setAll(0, now);
+  }
+
+  // alloc-cold: a report
+  String describe(int frames) {
+    String per(List<int> n) => [
+      for (var r = 0; r < names.length; r++)
+        '${names[r]} ${(n[r] / frames).toStringAsFixed(1)}',
+    ].join(', ');
+    return 'arena pages changed a frame: ${per(changed)}; in the last five '
+        'frames: ${per(behind)}; lines: ${per(lines)}';
   }
 }
 
@@ -100,6 +162,13 @@ extension _PropRowsCensus on _PropRows {
     if (c == null) return;
     Uint8List u8(TypedData v) =>
         v.buffer.asUint8List(v.offsetInBytes, v.lengthInBytes);
+    c.arena.take(
+      Pointer<Uint8>.fromAddress(
+        _w.describe().addresses[s],
+      ).asTypedList(_w.layout.size),
+      _w.layout,
+      c.frames + 1,
+    );
     c.take([
       u8(_crcs[s]),
       u8(_infos[s]),
