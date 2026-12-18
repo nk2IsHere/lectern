@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../mix/mixer.dart' show JointValue;
@@ -160,7 +161,16 @@ final class ChorePoses {
     _w.publish();
     _frame++;
     _w.begin(_frame);
+    final late = _late;
+    for (var i = 0; i < late.length; i++) {
+      _w.despawn(late[i]);
+    }
+    late.clear();
   }
+
+  /// The entities that [despawnClock] lets go at the next [beginFrame].
+  // alloc: once per store
+  final _late = KeptList<int>();
 
   /// A new run number, not 0.
   int newRun() {
@@ -344,7 +354,12 @@ final class ChorePoses {
   }
 
   /// Lets an entity of [spawnChore] or [spawnClock] go.
-  void despawnClock(int id) => _w.despawn(id);
+  ///
+  /// The entity stays until the next [beginFrame]. The pose records of the
+  /// frame name the clocks of their bindings, and the render step's mix of a
+  /// held skeleton runs them again after Lua's steps of the frame, which may
+  /// stop the chore.
+  void despawnClock(int id) => _late.add(id);
 
   /// A new run of the clock steps, not 0.
   int newClockRun() {

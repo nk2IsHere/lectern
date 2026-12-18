@@ -110,4 +110,54 @@ void main() {
     }
     expect(walked.routeMismatches, 0, reason: walked.firstRouteMismatch);
   });
+
+  test('a held skeleton mixed after its chore stopped takes the poses '
+      "pass's values", () {
+    fx
+      ..json('manifest.json', {
+        'agents': [
+          {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+          {'name': 'J0', 'kind': 'character', 'skeleton': 'skM1_jesse.skl'},
+        ],
+      })
+      ..clip('walk', keys: [(0, 0), (1, 1), (2, 0.5), (4, 2)])
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [anm('walk', 100)],
+          [
+            ('J0', [0]),
+          ],
+        ),
+      );
+    final kept = engine(), stopped = engine();
+    final roots = <Controller>[];
+    for (final e in [kept, stopped]) {
+      roots.add(e.play('c.chore'));
+      e
+        ..advance(1 / 30)
+        ..mixesFirst = ((_) => false);
+    }
+    for (var f = 0; f < 12; f++) {
+      final states = [
+        for (final e in [kept, stopped]) e.evaluate(),
+      ];
+      // Lua stops the chore after the poses pass, before the render step.
+      if (f == 8) roots[1].kill();
+      for (var k = 0; k < 2; k++) {
+        [kept, stopped][k].mixHeld(states[k], (_) => true);
+      }
+      expect(
+        _pose(states[1]['J0']!.pose),
+        _pose(states[0]['J0']!.pose),
+        reason: 'frame $f',
+      );
+      if (f == 8) break;
+      for (final e in [kept, stopped]) {
+        e.advance(1 / 30);
+      }
+    }
+  });
 }

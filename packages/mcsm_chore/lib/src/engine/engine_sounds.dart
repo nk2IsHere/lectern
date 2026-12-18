@@ -22,8 +22,11 @@ extension ChoreEngineSounds on ChoreEngine {
     }
     final q = _soundQuery!, clock = t.clock, sound = t.soundClock;
     var n = 0;
+    final bound = _bindingOf;
     for (var id = q.first(); id >= 0; id = q.next()) {
       if (clock.flags(id) & clockUpdated == 0) continue;
+      // A clock let go stays in the store until the next poses pass.
+      if (id >= bound.length || bound[id] == null) continue;
       if (n == _soundKeys.length) _growSoundKeys();
       _soundKeys[n++] = sound.order(id).toInt() << 20 | id;
     }
