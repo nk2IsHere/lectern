@@ -22,6 +22,15 @@ extension PropStoreCheck on PropertyStore {
     return null;
   }
 
+  /// Lets [set]'s entity go as the finalizer of a set that is gone does,
+  /// for a test that cannot make the collector run. [set] is not used
+  /// after.
+  void releaseRows(PropSet set) {
+    _rows._gone.detach(set);
+    _sets.remove(set.storeKey);
+    _rows._release(set._e);
+  }
+
   String? checkRows() {
     final r = _rows;
     for (final s in _sets.values) {

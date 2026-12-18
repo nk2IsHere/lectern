@@ -657,6 +657,48 @@ void main() {
     b.close();
   });
 
+  test('a set made after one went takes its entity, empty', () {
+    final s = PropertyStore();
+    final base = s.named('fbase')..setLocal(1, 'int32', 1);
+    final reader = PropsReader()..apply(s.takeTables());
+    final gone = s.named('fgone')
+      ..addParent(base)
+      ..setLocal(2, 'String', 'gone')
+      ..setLocal(3, 'DCArray<int>', [1, 2]);
+    reader.apply(s.takeTables());
+    var frame = s.publish();
+    expect(reader.bind(s.storesMade, frame), isTrue);
+    final e = reader.setOf('runtime:fgone');
+    s.releaseRows(gone);
+    final made = s.named('fmade')..setLocal(4, 'float', 0.5);
+    reader.apply(s.takeTables());
+    frame = s.publish();
+    expect(s.checkCopied(), isNull);
+    expect(s.checkRows(), isNull);
+    expect(reader.bind(s.storesMade, frame), isTrue);
+    expect(reader.setOf('runtime:fgone'), -1);
+    final m = reader.setOf('runtime:fmade');
+    expect(m, e);
+    expect(reader.ownKeysOf(m), [4]);
+    expect(reader.parentsOf(m), isEmpty);
+    expect(reader.get(m, 1), -1);
+    expect(reader.valueAt(reader.get(m, 4)), 0.5);
+    expect(made.get(2), isNull);
+    expect(made.get(1), isNull);
+    made.addParent(base);
+    expect(made.get(1)?.value, 1);
+    for (var f = 0; f < 8; f++) {
+      made.setLocal(5, 'int32', f);
+      reader.apply(s.takeTables());
+      frame = s.publish();
+      expect(s.checkCopied(), isNull);
+      expect(reader.bind(s.storesMade, frame), isTrue);
+      expect(reader.valueAt(reader.get(m, 5)), f);
+      expect(reader.valueAt(reader.get(m, 1)), 1);
+    }
+    reader.close();
+  });
+
   test('a reader reads the published frames in place', () {
     final s = PropertyStore();
     final base = s.named('rbase')

@@ -35,6 +35,14 @@ final class _PropRows {
   final _memory = _RowsMemory();
   static final _finalizer = Finalizer<_RowsMemory>((m) => m.free());
 
+  /// The entities of the sets that are gone, which the next sets made take
+  /// with their components and empty ranges. A despawn would remove the
+  /// entity's row from its chunk and move the rows after it, and the begins
+  /// of the next five frames would copy the chunk and the pages of the
+  /// entities' tables whole: in Beacon Town 0.6 sets a frame went, which
+  /// was about 110 KB a frame.
+  final _freeIds = <int>[];
+
   /// Lets the entity of a set that is gone go, with its values.
   // alloc-cold: once per property store
   late final _gone = Finalizer<int>(_release);
@@ -525,19 +533,24 @@ final class _PropRows {
 
   /// A new entity for [set] without parents, answers or records.
   int spawn(PropSet set) {
-    if (_w.highWater == _capacity && _w.live == _capacity) {
-      _remake(capacity: _capacity * 2);
-    }
     if (census case final c?) {
       c.spawns++;
       // alloc: a census, which route_bench asks for
       final n = '${set.storeKey ?? set.name}'.replaceAll(RegExp('[0-9]+'), '#');
       c.made[n] = (c.made[n] ?? 0) + 1;
     }
-    final id = _w.spawn();
-    _t.props.add(id);
-    _t.propParents.add(id);
-    _spawnMemo(id);
+    final int id;
+    if (_freeIds.isNotEmpty) {
+      id = _freeIds.removeLast();
+    } else {
+      if (_w.highWater == _capacity && _w.live == _capacity) {
+        _remake(capacity: _capacity * 2);
+      }
+      id = _w.spawn();
+      _t.props.add(id);
+      _t.propParents.add(id);
+      _spawnMemo(id);
+    }
     // alloc: once per set
     _gone.attach(set, id, detach: set);
     while (_setRefs.length <= id) {
@@ -682,11 +695,31 @@ final class _PropRows {
         releaseWords(wrd + i * _wordsPer, info[inf + i * _infoWords + 3]);
       }
       values.fillRange(at, at + n, null);
+      _t.propRecords
+        ..resizeCrc(id, 0)
+        ..resizeInfo(id, 0)
+        ..resizeWords(id, 0);
+      _t.propIndex.resizeEntries(id, 0);
     }
     final f = foundOf(id);
     found.fillRange(f, f + foundCount(id), null);
-    _w.despawn(id);
-    _mw.despawn(id);
+    _m.propFound
+      ..resizeCrc(id, 0)
+      ..resizeOwner(id, 0)
+      ..resizeHash(id, 0);
+    _m.memo
+      ..setDeepMemo(id, 0)
+      ..setDeepClock(id, -1)
+      ..setClean(id, 0)
+      ..setFoundStruct(id, -1)
+      ..setFoundSnaps(id, 0);
+    _t.propParents.resizeIds(id, 0);
+    if (_t.propBytes.has(id)) _t.propBytes.resizeData(id, 0);
+    _t.props
+      ..setFlags(id, 0)
+      ..setTarget(id, 0);
+    setStamp(id, 0);
+    _freeIds.add(id);
     _noteGone(id);
   }
 
