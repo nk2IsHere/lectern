@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -54,16 +55,44 @@ void copyRecords(
 /// It keeps the slot of its first frame bound for its life.
 final class ParticleStore {
   // alloc-cold: once per frame's particles or test
-  ParticleStore({int capacity = 64, int records = 4096}) {
+  ParticleStore({int capacity = 64, int records = 4096}) : _workers = workers {
     _finalizer.attach(this, _memory, detach: this);
     _make(capacity, records, 256);
   }
+
+  /// The worker isolates of each store made from now on, 0 for none, which
+  /// is the default unless `MCSM_BUILD_WORKERS` is set. The store's isolate
+  /// steps the buckets alone until the pool has started, with the same
+  /// bytes.
+  static int workers = _workersSet ?? 0;
+
+  /// Runs on each worker's thread as it leaves its event loop, such as a
+  /// raise of the thread's priority. A top-level or static function.
+  static void Function()? onWorkerThread;
+
+  /// The least live particles of a step that runs on the workers. A step of
+  /// fewer stays on the store's isolate, where the stage's hand-off to the
+  /// workers would cost more than the step.
+  static int parallelParticles = 2048;
+
+  /// The workers of this store's pools, [workers] when it was made.
+  final int _workers;
 
   late FrameWriter _w;
   late S2particlesTables tables;
   late BucketStep _step;
   late Schedule _schedule;
+  Schedule? _pooled;
+
+  /// The start of the pool of the current store, null once it has ended.
+  Future<void>? _starting;
   int _capacity = 0, _records = 0, _planeRecords = 0;
+
+  /// The live particles of the buckets at the last [_write].
+  int _live = 0;
+
+  /// The steps that ran on the workers, for tests.
+  int pooledSteps = 0;
 
   /// The emitter of each emitter entity, null for other ids.
   final emitters = <Emitter?>[];
@@ -94,7 +123,9 @@ final class ParticleStore {
     tables = S2particlesTables(_w);
     _step = BucketStep(tables);
     _schedule = Schedule(_w, [_step]);
+    _pooled = null;
     _memory.writer = _w;
+    if (_workers > 0) _spawnPool(_w);
     _capacity = capacity;
     _records = records;
     _planeRecords = planeRecords;
@@ -103,6 +134,32 @@ final class ParticleStore {
     }
     stores++;
   }
+
+  // alloc-cold: a pool starts once per store
+  void _spawnPool(FrameWriter w) {
+    late final Future<void> s;
+    s = _starting =
+        WorkerPool.spawn(
+              w,
+              workers: _workers,
+              setup: particleSystems,
+              onThread: onWorkerThread,
+            )
+            .then((pool) async {
+              if (!identical(w, _w)) {
+                await pool.close();
+                return;
+              }
+              _pooled = Schedule(w, [pool.systems[0]], pool: pool);
+            })
+            .whenComplete(() {
+              if (identical(_starting, s)) _starting = null;
+            });
+    unawaited(s);
+  }
+
+  /// Completes once the pool of the current store has started or failed to.
+  Future<void> ready() => _settled(_starting);
 
   /// The records' place, velocity and quaternion.
   Float32List get f => tables.particles.fData;
@@ -184,7 +241,13 @@ final class ParticleStore {
   void simulate(double dt) {
     if (math.min(dt, 1.0) == 0) return;
     _write(dt);
-    _schedule.run();
+    final pooled = _pooled;
+    if (pooled != null && _live >= parallelParticles) {
+      pooled.run();
+      pooledSteps++;
+    } else {
+      _schedule.run();
+    }
     _deaths();
     final es = emitters;
     for (var i = 0; i < es.length; i++) {
@@ -216,11 +279,14 @@ final class ParticleStore {
       }
     }
     final bt = tables.bucket, et = tables.emitter, planes = et.planesData;
+    final pt = tables.particles;
+    var live = 0;
     for (var id = 0; id < top; id++) {
       if (kinds[id] == 1) {
         bt
           ..setDeaths(id, 0)
           ..setDt(id, dt);
+        live += pt.count(id);
         continue;
       }
       if (kinds[id] != 2) continue;
@@ -254,6 +320,7 @@ final class ParticleStore {
         o += EmitterTable.planesStride;
       }
     }
+    _live = live;
   }
 
   // alloc-cold: a bucket with more particles than its dead list holds
@@ -325,7 +392,14 @@ final class ParticleStore {
       ds.add(Float64List.fromList(ot.dData.sublist(dof, dof + n * dWords)));
     }
     _memory.writer = null;
-    unawaited(old.close());
+    // The old store closes once its pool's start has ended. That start
+    // closes the pool that it made for the old store.
+    final start = _starting;
+    _starting = null;
+    unawaited(() async {
+      await _settled(start);
+      await old.close();
+    }());
     _make(math.max(capacity, top), records, planeRecords);
     final t = tables.particles;
     for (var id = 0; id < top; id++) {
@@ -359,9 +433,30 @@ final class ParticleStore {
   Future<void> close() async {
     _finalizer.detach(this);
     _memory.writer = null;
+    await _settled(_starting);
     await _w.close();
   }
+
+  /// Waits for [f] to end, without its error.
+  static Future<void> _settled(Future<void>? f) async {
+    if (f == null) return;
+    try {
+      await f;
+    } on Object {
+      return;
+    }
+  }
 }
+
+/// The systems of a [ParticleStore]'s pool over [store], on its isolate and
+/// on each worker.
+List<ChunkSystem> particleSystems(FrameStore store, Object? context) => [
+  BucketStep(S2particlesTables(store)),
+];
+
+final _workersSet = int.tryParse(
+  Platform.environment['MCSM_BUILD_WORKERS'] ?? '',
+);
 
 /// The native memory of a [ParticleStore].
 final class _StoreMemory {

@@ -9,6 +9,7 @@ import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_particles/minecraft2.dart' show ParticleStore;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
@@ -322,6 +323,8 @@ class BuildIsolate {
     // The build store's workers run their part of a frame in the frame's role.
     CasterStore.workers = buildWorkers;
     CasterStore.onWorkerThread = raiseThreadQos;
+    ParticleStore.workers = buildWorkers;
+    ParticleStore.onWorkerThread = raiseThreadQos;
     final ops = <InputOp>[];
     // The replica reads the anchors and the poses from the sim's frame
     // store unless `MCSM_ECS=off`.
