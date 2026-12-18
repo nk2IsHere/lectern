@@ -162,12 +162,23 @@ final class PrismUiState extends GameExtensionState {
 
   @override
   void afterTick(GameSession s) {
-    update(s);
+    final t = _parts;
+    if (t == null) {
+      update(s);
+    } else {
+      t.timeUpdate(this, s);
+    }
     // alloc: the watch, at the session's first frame
     (_sounds ??= UiChoreSoundWatch(
       UiChoreSounds.of(s.slice.root).sounds,
     )).update(s);
   }
+
+  /// The time of each kind of binding and of the chore sounds, with
+  /// `MCSM_UI_PARTS=1`.
+  static final _parts = Platform.environment['MCSM_UI_PARTS'] == '1'
+      ? _UiParts()
+      : null;
 
   /// The chore sounds of the session's slice. They are no state of the game
   /// and a snapshot does not hold them.
@@ -216,63 +227,60 @@ final class PrismUiState extends GameExtensionState {
   /// boxed only when it changed.
   void update(GameSession s) {
     for (var i = 0; i < bindings.length; i++) {
-      final b = bindings[i];
-      switch (b.kind) {
-        case UiBindKind.progress:
-          _number(b, _progress(b.controller));
-        case UiBindKind.agent:
-          (b._whole! as UiAgentBinding).read(s, model, b.screen, b.item);
-        case UiBindKind.chore:
-          (b._whole! as UiChoreBinding).read(s, model, b.screen, b.item);
-        case UiBindKind.mirror:
-          (b._whole! as UiSceneMirror).read(s, model, b.screen);
-        case UiBindKind.inputs:
-          (b._whole! as UiInputsBinding).read(
-            s,
-            model,
-            b.screen,
-            b.item,
-            b.key,
+      _updateOne(s, bindings[i]);
+    }
+  }
+
+  void _updateOne(GameSession s, UiBinding b) {
+    switch (b.kind) {
+      case UiBindKind.progress:
+        _number(b, _progress(b.controller));
+      case UiBindKind.agent:
+        (b._whole! as UiAgentBinding).read(s, model, b.screen, b.item);
+      case UiBindKind.chore:
+        (b._whole! as UiChoreBinding).read(s, model, b.screen, b.item);
+      case UiBindKind.mirror:
+        (b._whole! as UiSceneMirror).read(s, model, b.screen);
+      case UiBindKind.inputs:
+        (b._whole! as UiInputsBinding).read(s, model, b.screen, b.item, b.key);
+      case UiBindKind.text:
+        final a = s.scenes.findAgent(b.agent);
+        final raw = a == null ? null : s.textOf(a);
+        if (raw == b._raw && raw != null) return;
+        b._raw = raw;
+        // alloc: a changed text only
+        model.set(b.screen, b.item, b.key, raw == null ? null : luaText(raw));
+      case UiBindKind.visible:
+        final a = s.scenes.findAgent(b.agent);
+        final shown = a == null ? null : b._watch.value(s, a) != false;
+        if (model.get(b.screen, b.item, b.key) != shown) {
+          model.set(b.screen, b.item, b.key, shown);
+        }
+      case UiBindKind.prop:
+        final a = s.scenes.findAgent(b.agent);
+        final v = a == null ? null : b._watch.value(s, a);
+        if (b.component > 0) {
+          _number(
+            b,
+            v is List && b.component <= v.length && v[b.component - 1] is num
+                ? (v[b.component - 1] as num).toDouble()
+                : double.nan,
           );
-        case UiBindKind.text:
-          final a = s.scenes.findAgent(b.agent);
-          final raw = a == null ? null : s.textOf(a);
-          if (raw == b._raw && raw != null) continue;
-          b._raw = raw;
+        } else if (v is num) {
+          _number(b, v.toDouble());
+        } else if (v is bool || v == null) {
+          if (model.get(b.screen, b.item, b.key) != v) {
+            model.set(b.screen, b.item, b.key, v);
+          }
+        } else if (v is String && v != b._raw) {
+          b._raw = v;
           // alloc: a changed text only
-          model.set(b.screen, b.item, b.key, raw == null ? null : luaText(raw));
-        case UiBindKind.visible:
-          final a = s.scenes.findAgent(b.agent);
-          final shown = a == null ? null : b._watch.value(s, a) != false;
-          if (model.get(b.screen, b.item, b.key) != shown) {
-            model.set(b.screen, b.item, b.key, shown);
-          }
-        case UiBindKind.prop:
-          final a = s.scenes.findAgent(b.agent);
-          final v = a == null ? null : b._watch.value(s, a);
-          if (b.component > 0) {
-            _number(
-              b,
-              v is List && b.component <= v.length && v[b.component - 1] is num
-                  ? (v[b.component - 1] as num).toDouble()
-                  : double.nan,
-            );
-          } else if (v is num) {
-            _number(b, v.toDouble());
-          } else if (v is bool || v == null) {
-            if (model.get(b.screen, b.item, b.key) != v) {
-              model.set(b.screen, b.item, b.key, v);
-            }
-          } else if (v is String && v != b._raw) {
-            b._raw = v;
-            // alloc: a changed text only
-            model.set(b.screen, b.item, b.key, luaText(v));
-          } else if (v case {'file': final String f} when f != b._raw) {
-            // A handle (a mesh, a texture) gives its file.
-            b._raw = f;
-            model.set(b.screen, b.item, b.key, f);
-          }
-      }
+          model.set(b.screen, b.item, b.key, luaText(v));
+        } else if (v case {'file': final String f} when f != b._raw) {
+          // A handle (a mesh, a texture) gives its file.
+          b._raw = f;
+          model.set(b.screen, b.item, b.key, f);
+        }
     }
   }
 
@@ -351,4 +359,38 @@ void registerPrismUiSnap(SnapRegistry reg) {
     write: (w, s) => s.snapWrite(w),
     read: (r, s) => s.snapRead(r),
   );
+}
+
+/// The time of each kind of binding's reads and of the chore sounds, which
+/// it prints every 600 frames (`MCSM_UI_PARTS=1`).
+final class _UiParts {
+  final _sw = Stopwatch()..start();
+  final _us = List<int>.filled(UiBindKind.values.length + 1, 0);
+  final _count = List<int>.filled(UiBindKind.values.length, 0);
+  int _frames = 0;
+
+  // alloc-cold: a timing, on with MCSM_UI_PARTS
+  void timeUpdate(PrismUiState st, GameSession s) {
+    for (var i = 0; i < st.bindings.length; i++) {
+      final b = st.bindings[i];
+      final k = b.kind.index;
+      final t0 = _sw.elapsedTicks;
+      st._updateOne(s, b);
+      _us[k] += _sw.elapsedTicks - t0;
+      _count[k]++;
+    }
+    final t0 = _sw.elapsedTicks;
+    (st._sounds ??= UiChoreSoundWatch(
+      UiChoreSounds.of(s.slice.root).sounds,
+    )).update(s);
+    _us.last += _sw.elapsedTicks - t0;
+    if (++_frames % 600 != 0) return;
+    final f = _sw.frequency / 1e6;
+    stdout.writeln(
+      'ui parts in µs a frame over $_frames frames: '
+      '${[for (final k in UiBindKind.values)
+        if (_count[k.index] > 0) '${k.name} ${(_us[k.index] / f / _frames).toStringAsFixed(1)} (${(_count[k.index] / _frames).toStringAsFixed(1)})'].join(', ')}, '
+      'chore sounds ${(_us.last / f / _frames).toStringAsFixed(1)}',
+    );
+  }
 }
