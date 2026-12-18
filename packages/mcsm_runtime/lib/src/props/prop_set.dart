@@ -252,6 +252,8 @@ class PropSet {
       if (identical(set._ownValue(crc)?.value, top)) {
         set._rows.noteMutated(set, crc);
         set.store._keyMarks?.mark(crc);
+        // A reader that counts the key's writes reads it again.
+        set.store._watched[crc]?.count++;
         set
           ..snapDirty = true
           ..snapKeysFrom = null

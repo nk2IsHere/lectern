@@ -95,6 +95,10 @@ class PropertyStore {
     return f;
   }
 
+  /// The snapshot reads of property sets so far, which set versions and
+  /// clocks back.
+  int get snapReads => PropSet._snapReads;
+
   /// The count of the store's own stores made so far, which a published
   /// frame belongs to the last of.
   int get storesMade => _rows.stores;

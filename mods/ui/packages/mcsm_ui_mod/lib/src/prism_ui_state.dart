@@ -17,6 +17,7 @@ import 'prism_ui.dart';
 import 'ui_agent_binding.dart';
 import 'ui_chore_sounds.dart';
 import 'ui_inputs_binding.dart';
+import 'ui_place.dart' show KeyWatch;
 import 'ui_scene_mirror.dart';
 
 /// What a binding reads each frame.
@@ -108,6 +109,11 @@ final class UiBinding {
   /// The text last read, as Lua bytes. Unchanged bytes are not decoded
   /// again.
   String? _raw;
+
+  /// The bound key of a visible or property binding, read again only when
+  /// it may have moved.
+  // alloc: once per binding, at its first read
+  late final _watch = KeyWatch(kind == UiBindKind.visible ? _visible : _crc);
 }
 
 /// The UI state of a session whose stack holds a UI mod, the UI mod's
@@ -237,15 +243,13 @@ final class PrismUiState extends GameExtensionState {
           model.set(b.screen, b.item, b.key, raw == null ? null : luaText(raw));
         case UiBindKind.visible:
           final a = s.scenes.findAgent(b.agent);
-          final shown = a == null
-              ? null
-              : s.propsOf(a).get(_visible)?.value != false;
+          final shown = a == null ? null : b._watch.value(s, a) != false;
           if (model.get(b.screen, b.item, b.key) != shown) {
             model.set(b.screen, b.item, b.key, shown);
           }
         case UiBindKind.prop:
           final a = s.scenes.findAgent(b.agent);
-          final v = a == null ? null : s.propsOf(a).get(b._crc)?.value;
+          final v = a == null ? null : b._watch.value(s, a);
           if (b.component > 0) {
             _number(
               b,

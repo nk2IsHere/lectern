@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show KeyClock, PropertyStore;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
@@ -22,6 +23,57 @@ bool agentShown(GameSession s, GameAgent a) =>
     a.scene.active &&
     !a.scene.hidden &&
     s.propsOf(a).get(_visible)?.value != false;
+
+/// One key's value in an agent's property set, read again only after a
+/// write or removal of that key in any set, a change of any set's parents,
+/// a snapshot's read or another agent. A key that does not change then
+/// costs no property read a frame.
+final class KeyWatch {
+  KeyWatch(this.crc);
+
+  final int crc;
+  KeyClock? _clock;
+  PropertyStore? _of;
+  GameAgent? _agent;
+  int _count = -1, _struct = -1, _reads = -1;
+  Object? _value;
+
+  /// The value of [crc] in [a]'s set as [s]'s tick left it.
+  Object? value(GameSession s, GameAgent a) {
+    final props = s.runtime.props;
+    if (!identical(props, _of)) {
+      _of = props;
+      _clock = props.keyClockOf(crc);
+      _count = -1;
+    }
+    final count = _clock!.count;
+    if (count != _count ||
+        props.structClock != _struct ||
+        props.snapReads != _reads ||
+        !identical(a, _agent)) {
+      _count = count;
+      _struct = props.structClock;
+      _reads = props.snapReads;
+      _agent = a;
+      _value = s.propsOf(a).get(crc)?.value;
+    }
+    return _value;
+  }
+}
+
+/// [agentShown] of one agent through a [KeyWatch] of its "Runtime:
+/// Visible".
+final class ShownWatch {
+  // alloc: once per agent reader
+  final _key = KeyWatch(_visible);
+
+  bool shown(GameSession s, GameAgent a) =>
+      a.alive &&
+      !a.hidden &&
+      a.scene.active &&
+      !a.scene.hidden &&
+      _key.value(s, a) != false;
+}
 
 /// The camera that [scene] draws with, without the dead-camera clean-up
 /// that [GameScene.camera] makes.

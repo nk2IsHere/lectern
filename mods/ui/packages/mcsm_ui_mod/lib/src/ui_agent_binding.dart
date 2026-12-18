@@ -148,6 +148,10 @@ final class UiAgentReader {
 
   final GameAgent agent;
 
+  /// The agent's "Runtime: Visible", read again only when it may have moved.
+  // alloc: once per agent reader
+  final _shownWatch = ShownWatch();
+
   /// The one joint of the agent's skeleton that its mesh is skinned to, or
   /// '' ([agentPlace]).
   final String joint;
@@ -183,7 +187,7 @@ final class UiAgentReader {
   /// [screen] in [m].
   void read(GameSession s, UiModel m, String screen, String item) {
     final a = agent;
-    final drawn = agentShown(s, a);
+    final drawn = _shownWatch.shown(s, a);
     if ((drawn ? 1 : 0) != _shown) {
       _shown = drawn ? 1 : 0;
       m.set(screen, item, 'shown', drawn);
