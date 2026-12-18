@@ -690,3 +690,54 @@ pass on the Mac.
   and a busy build isolate that holds every slot. The build isolate waits only for the sim store's slot, so its props
   reader misses the frame after an attach (`PropsReader.missed`).
 - The memory of six slots of the sim's store, each about the store's size.
+
+### Step 3: the build reads in place
+
+The branch `fix-props3` is main a69ee8b7a with the publishing commits of `fix-props2b` again (the extraction's
+`extractor.dart` resolved against main's) and the commits of step 3:
+
+- The build isolate waits for the property store's slot of each snapshot as well as the sim store's
+  (`GameView.slotArrival`), which pins the frame that the build reads.
+- The sim store's `LookState` goes. `Visibility.props` holds the entity of the agent's property set, and the frame
+  source reads the facing flag, the mesh, the mesh list and the shared skeleton's agent from the property store's
+  bound frame. It reads them again when a key's record, form and words, or for the object form a hash of its bytes,
+  moved. The sim store check compares those keys in place with the replica's.
+- The build's view backs its replica store with its reader (`PropertyStore.backing`). `PropSet.get` and `own` of a
+  set that the bound frame holds answer from the frame: the agents' sets and their layers, the scenes', the `.prop`
+  files', the prefs, the named runtime sets and the detached sets, by store key or by the set's id in the published
+  store. A set that the frame lacks walks its parents in place. Every value read of the frame source, the look, the
+  particles, the materials, the scene keys and the prefs goes this way. A record's value is a `PropValue` that stays
+  the same object while the record holds it. `-DMCSM_PROPS_READ_CHECK=true` compares each read with the replica's.
+- The backed replica keeps no values of the sets read in place but those of the object form, which the delta still
+  brings whole. Its apply of the delta still marks, forgets and bumps the sets and takes their structure.
+- A store encodes the bytes of the object form only once it may publish, which spares the replicas.
+- The reader finds an entity's places once a bind, and the frame source's census counts the reads in place.
+
+Not done in step 3: the build's replica still applies the delta for its versions, key marks, key clocks, key lists
+and structure, and the agents' sets that a read makes on the build. Those move with the deep versions from the
+reader's rows and the key marks from the store's change logs, after which the replica and its apply go.
+
+#### Checks
+
+On the workstation's agent slots, against main a69ee8b7a:
+
+- Plan digests are main's: Beacon Town and Fred Town with the read check on (`MCSM_PROPS_READ_CHECK`, no difference
+  in any read), and Beacon Town, Fred Town and the courtyard with the backed replica that keeps no values (30 each).
+  The reads in place were 1,918,616 in Beacon Town, 14,555,738 in Fred Town and 188,776 in the courtyard, with no
+  frame missed. The look keys were read again 4,926 times of 4.4 million asks in Beacon Town.
+- The courtyard's `route_bench` fingerprint is main's.
+- mcsm_runtime's tests pass. mcsm_game's `sim_store_data_test`, `joint_kernel_test` and `snapshot_data_test` pass.
+- `alloc_check` fails in Beacon Town: the build makes 165.2 KB a frame against its budget of 142 and main's 107.8.
+  The courtyard's build is 256.1 against main's 241.7, the escape's 627.6 against 590.7 and Fred Town's 232.4 against
+  188.8, each within its budget. The split by step (`alloc_run --parts`) puts it in the build's plan making: in
+  Beacon Town 154.4 KB a frame against main's 97.0, while the build's apply fell from 6.2 to 4.5. The publishing
+  commits alone give 95.1, main's. The commit of the look keys gives 133.7 and the reads in place the rest. Neither
+  the bytes of the object form nor the look keys read again make it: the replicas' bytes were taken out and the
+  numbers stayed, and Beacon Town's digest run read the look keys again 4,926 times of 4.4 million asks.
+- Timing: a read in place takes about 35 ns against the replica's 12 ns in an AOT microbench of 10 million inherited
+  reads, which is about 10 µs a frame at the reads that the census counts.
+
+#### Not checked in step 3
+
+- The cause of the build's allocation in its plan making, and `alloc_check` passing.
+- The mirror, the whole mcsm_game suite, the player's sim tests, captures and timing on a player.
