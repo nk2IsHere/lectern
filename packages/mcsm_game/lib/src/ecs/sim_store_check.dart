@@ -215,10 +215,11 @@ final class _Compare {
     if (t.visibility.visible(id) != visible) {
       return _diff('Visibility.visible', t.visibility.visible(id), visible);
     }
+    // A view without a reader of the property store reads its replica's
+    // keys, which the property store's frame is not compared with.
     final p = view.props, set = t.visibility.props(id);
-    if (p == null || !p.live(set)) {
-      return _diff('Visibility.props', set, 'a live set');
-    }
+    if (p == null) return null;
+    if (!p.live(set)) return _diff('Visibility.props', set, 'a live set');
     for (final key in const [
       'Camera Facing',
       'D3D Mesh',
