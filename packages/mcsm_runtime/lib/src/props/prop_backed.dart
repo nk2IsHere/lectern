@@ -8,12 +8,17 @@ const _checkReads = bool.fromEnvironment('MCSM_PROPS_READ_CHECK');
 
 extension PropSetBacked on PropSet {
   /// The entity of this set in [b]'s bound frame, found by the set's store
-  /// key, or 0 when the published store has no such set.
+  /// key or by its id in the published store, or 0 when the published store
+  /// has no such set.
   int _backedIn(PropsReader b) {
     if (_backAt != b.serial) {
       _backAt = b.serial;
       final k = storeKey;
-      _backE = k == null ? 0 : b.setOf(k);
+      _backE = k != null
+          ? b.setOf(k)
+          : _simId > 0
+          ? b.setOfId(_simId)
+          : 0;
     }
     return _backE > 0 && b.live(_backE) ? _backE : 0;
   }

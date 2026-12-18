@@ -164,6 +164,7 @@ final class _PropRows {
   /// get ([PropTables]).
   final keyOf = <String?>[];
   final nameOf = <String?>[];
+  final setIdOf = <int>[];
 
   /// The changes for the readers since the last [_PropRowsTables.takeTables].
   /// They are kept from the first call on, and a new store sends all.
@@ -410,7 +411,7 @@ final class _PropRows {
       ..setDeepClock(id, -1);
     // alloc: once per set
     _gone.attach(set, id, detach: set);
-    _noteSet(id, set.storeKey, set.name);
+    _noteSet(id, set.id, set.storeKey, set.name);
     return id;
   }
 

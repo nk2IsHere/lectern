@@ -735,16 +735,20 @@ void main() {
     final replica = PropertyStore();
     final reader = PropsReader();
     replica.backing = reader;
+    // As a view applies a frame: the reader binds it before the replica
+    // applies the delta.
     void frame() {
       final delta = sim.takeDelta();
       reader.apply(sim.takeTables());
       final store = sim.storesMade, f = sim.publish();
-      replica.applyDelta(delta);
       expect(reader.bind(store, f), isTrue);
+      replica.applyDelta(delta);
     }
 
     frame();
     final r = replica.agent('ann');
+    // The replica keeps no values of the sets read in place.
+    expect(r.ownKeys, isEmpty);
     expect(r.get(1)?.value, 1.5);
     expect(r.get(2)?.value, [1, 2, 3]);
     expect(r.own(3)?.value, 'three');
@@ -758,6 +762,10 @@ void main() {
     expect(r.get(2)?.value, [4]);
     expect(identical(r.get(2), had), isFalse);
     expect(r.get(1)?.value, 2.5);
+    // A set made on the replica first reads its parents in place.
+    final local = replica.named('local')
+      ..addParent(replica.byStoreKey('base.prop')!);
+    expect(local.get(1)?.value, 2.5);
     reader.close();
   });
 }

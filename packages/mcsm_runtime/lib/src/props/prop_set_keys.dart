@@ -218,7 +218,10 @@ extension PropSetKeys on PropSet {
   PropValue? _get(int crc, int epoch) {
     if (_visit == epoch) return null;
     _visit = epoch;
-    final v = _ownValue(crc);
+    // A parent that the backing reads in place keeps no values of its own.
+    final b = store.backing;
+    final e = b == null ? 0 : _backedIn(b);
+    final v = e > 0 ? b!.ownPropValue(e, crc) : _ownValue(crc);
     if (v != null) {
       PropSet._foundIn = this;
       return v;

@@ -109,6 +109,9 @@ class PropSet {
   /// serial it was found at ([PropSetBacked]).
   int _backE = 0, _backAt = -1;
 
+  /// A replica set's id in the store that it replicates, 0 for none.
+  int _simId = 0;
+
   /// The set's entity in its store's own ECS store, by which a reader of
   /// the published store finds it ([PropsReader]).
   int get entity => _e;

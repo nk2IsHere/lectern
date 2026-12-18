@@ -154,6 +154,7 @@ class PropertyStore {
           s = _sets[key] ??= PropSet._(this, c.name, key);
         }
         _byId[c.id] = s;
+        s._simId = c.id;
         onReplicated?.call(s);
       }
       sets.add(s);
@@ -168,20 +169,25 @@ class PropertyStore {
       }
       final tail = c.tail ?? c.count;
       var at = c.first;
+      // A set that the backing reads in place keeps no values of its own,
+      // except while the check compares them.
+      final b = backing;
+      final kept = b == null || _checkReads || s._backedIn(b) == 0;
       for (var j = 0; j < c.count; j++) {
         final k = bits[at], head = bits[at + 1];
         final form = head & 0xFFFFFFFF;
         _touch(k, s);
         final removed = form == _removedForm;
-        if (removed || j >= tail) s._dropKey(k);
+        if (kept && (removed || j >= tail)) s._dropKey(k);
         if (removed) {
           at += 2;
           continue;
         }
-        final v = words.value(delta, bits, floats, at, head, object);
+        final next = at + 2 + _formWords(form);
+        if (kept)
+          s._putKey(k, words.value(delta, bits, floats, at, head, object));
         if (form == _formObject) object++;
-        at += 2 + _formWords(form);
-        s._putKey(k, v);
+        at = next;
       }
       if (c.parents case final ps?) {
         structClock++;
