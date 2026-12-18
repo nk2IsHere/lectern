@@ -77,6 +77,7 @@ const posesSchema = Schema('poses', [
     FieldDef('dt', FieldType.f64),
     FieldDef('float', FieldType.u32),
   ], single: true),
+  ComponentDef('RoutingRun', [FieldDef('run', FieldType.u32)], single: true),
   ComponentDef('ClockRun', [
     FieldDef('run', FieldType.u32),
     FieldDef('depth', FieldType.u32),
@@ -113,6 +114,7 @@ final class PosesTables {
       soundClock = SoundClockTable(store),
       rootClock = RootClockTable(store),
       rootRun = RootRunTable(store),
+      routingRun = RoutingRunTable(store),
       clockRun = ClockRunTable(store),
       valueMix = ValueMixTable(store),
       valueOut = ValueOutTable(store),
@@ -133,6 +135,7 @@ final class PosesTables {
   final SoundClockTable soundClock;
   final RootClockTable rootClock;
   final RootRunTable rootRun;
+  final RoutingRunTable routingRun;
   final ClockRunTable clockRun;
   final ValueMixTable valueMix;
   final ValueOutTable valueOut;
@@ -3261,6 +3264,27 @@ final class RootRunTable extends SingleTable {
   }
 }
 
+/// The record of RoutingRun in the bound slot of a store.
+final class RoutingRunTable extends SingleTable {
+  // alloc-cold: a table is made once per store
+  RoutingRunTable(FrameStore store)
+    : _run = store.layout.singleFields[index][0] >> 2,
+      super(store, index);
+
+  static const index = 15;
+  final int _run;
+
+  int get run => rawU32[_run];
+
+  set run(int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    if (rawU32[_run] != v) {
+      changedAt(_run << 2);
+      rawU32[_run] = v;
+    }
+  }
+}
+
 /// The record of ClockRun in the bound slot of a store.
 final class ClockRunTable extends SingleTable {
   // alloc-cold: a table is made once per store
@@ -3269,7 +3293,7 @@ final class ClockRunTable extends SingleTable {
       _depth = store.layout.singleFields[index][1] >> 2,
       super(store, index);
 
-  static const index = 15;
+  static const index = 16;
   final int _run;
   final int _depth;
 
@@ -3320,7 +3344,7 @@ final class ValueMixTable extends Table {
     _open = RefSlots.place(_open, _ref, this);
   }
 
-  static const index = 16;
+  static const index = 17;
   static const _e = 80;
   static final _slots = RefSlots();
   static var _open = const <ValueMixTable>[];
@@ -3673,7 +3697,7 @@ final class ValueOutTable extends Table {
     _open = RefSlots.place(_open, _ref, this);
   }
 
-  static const index = 17;
+  static const index = 18;
   static const _e = 80;
   static final _slots = RefSlots();
   static var _open = const <ValueOutTable>[];
@@ -3864,7 +3888,7 @@ final class ValueRunTable extends SingleTable {
     : _run = store.layout.singleFields[index][0] >> 2,
       super(store, index);
 
-  static const index = 18;
+  static const index = 19;
   final int _run;
 
   int get run => rawU32[_run];

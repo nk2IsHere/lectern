@@ -115,6 +115,11 @@ components:
     single: true
     dt: f64
     float: u32
+  # The routing step's run, which its memo of the chores' contributions is
+  # of.
+  RoutingRun:
+    single: true
+    run: u32
   # The run and the depth of the bindings that the clock step runs.
   ClockRun:
     single: true

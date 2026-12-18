@@ -209,6 +209,7 @@ final class ChorePoses {
   /// they are now, on the workers when a pool is ready and the depths hold
   /// [parallelClocks] bindings or more.
   void runRouting(int bindings) {
+    tables.routingRun.run = ++_routingRuns;
     final pooled = _routingPooled, rt = runTimes, t0 = rt?.now() ?? 0;
     final onWorkers = pooled != null && bindings >= parallelRouting;
     if (onWorkers) {
@@ -220,6 +221,8 @@ final class ChorePoses {
     }
     rt?.add(PoseRunKind.routing, onWorkers, t0);
   }
+
+  int _routingRuns = 0;
 
   /// The least bindings that the routing step runs over on the workers.
   int parallelRouting = 256;
