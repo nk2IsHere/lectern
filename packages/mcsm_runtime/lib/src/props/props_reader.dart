@@ -33,7 +33,9 @@ final class PropsReader {
   final _idOf = <int>[];
 
   /// The views of each slot's crcs and value words, made at an attach.
-  List<Int64List> _crcs = const [];
+  /// Each slot's value words as two 32-bit words each, which compare
+  /// without an int64 element read.
+  List<Uint32List> _halves = const [];
   List<Int64List> _bits = const [];
   List<Float64List> _floats = const [];
   List<ByteData> _bytes = const [];
@@ -111,9 +113,9 @@ final class PropsReader {
     close();
     final r = _reader = FrameReader.attach(propsSchema, d);
     _t = PropsTables(r);
-    _crcs = [
-      for (final v in r.poolViews(0).u32())
-        v.buffer.asInt64List(v.offsetInBytes, v.length >> 1),
+    _halves = [
+      for (final v in r.poolViews(2).f64())
+        v.buffer.asUint32List(v.offsetInBytes, v.length * 2),
     ];
     _bits = r.poolViews(2).i64();
     _floats = r.poolViews(2).f64();
@@ -207,18 +209,21 @@ final class PropsReader {
   final _memo = _ReadMemo();
 
   /// Whether [rec] holds [crc] with the type, form and words at [at] of
-  /// [keys].
+  /// [keys]. The words go as 32-bit halves.
   bool _sameRecord(int rec, int crc, Int64List keys, int at) {
     final set = rec >>> 32, i = rec & 0xFFFFFFFF;
     _place(set);
     final info = _t!.propRecords.infoData, inf = _pInf[set] + i * _infoWords;
-    final bits = _bits[_reader!.slot], w = _pWrd[set] + i * _wordsPer;
-    return keys[at] == crc &&
-        keys[at + 1] == (info[inf] << 32 | info[inf + 3]) &&
-        keys[at + 2] == bits[w] &&
-        keys[at + 3] == bits[w + 1] &&
-        keys[at + 4] == bits[w + 2] &&
-        keys[at + 5] == bits[w + 3];
+    final h = _halves[_reader!.slot], w = (_pWrd[set] + i * _wordsPer) * 2;
+    if (keys[at] != crc || keys[at + 1] != (info[inf] << 32 | info[inf + 3])) {
+      return false;
+    }
+    for (var k = 0; k < 8; k += 2) {
+      if (keys[at + 2 + (k >> 1)] != (h[w + k + 1] << 32 | h[w + k])) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Writes [rec]'s key, type, form and words at [at] of [keys].
@@ -226,10 +231,12 @@ final class PropsReader {
     final set = rec >>> 32, i = rec & 0xFFFFFFFF;
     _place(set);
     final info = _t!.propRecords.infoData, inf = _pInf[set] + i * _infoWords;
-    final bits = _bits[_reader!.slot], w = _pWrd[set] + i * _wordsPer;
+    final h = _halves[_reader!.slot], w = (_pWrd[set] + i * _wordsPer) * 2;
     keys[at] = crc;
     keys[at + 1] = info[inf] << 32 | info[inf + 3];
-    keys.setRange(at + 2, at + 6, bits, w);
+    for (var k = 0; k < 8; k += 2) {
+      keys[at + 2 + (k >> 1)] = h[w + k + 1] << 32 | h[w + k];
+    }
   }
 
   /// The latest version of [set] and of its ancestors in the bound slot:
@@ -285,16 +292,20 @@ final class PropsReader {
   }
 
   /// [own] of a live [set] whose places are found, in the bound slot [s].
+  /// The crc64 is compared as its two 32-bit words: an int64 element read
+  /// of a view gives a value above 2^62 boxed.
   int _ownPlaced(int set, int crc, int s) {
     final mask = _pMask[set];
     if (mask < 0) return -1;
     final t = _t!, index = t.propIndex.entriesData, base = _pIdx[set];
-    final crcs = _crcs[s], first = _pRec[set];
+    final words = t.propRecords.crcData, first = _pRec[set] << 1;
+    final lo = crc & 0xFFFFFFFF, hi = (crc >>> 32) & 0xFFFFFFFF;
     var slot = _keyHash(crc) & mask;
     while (true) {
       final e = index[base + slot];
       if (e == 0) return -1;
-      if (crcs[first + e - 1] == crc) {
+      final at = first + (e - 1) * 2;
+      if (words[at] == lo && words[at + 1] == hi) {
         final i = e - 1;
         final kind = t.propRecords.infoData[_pInf[set] + i * _infoWords + 2];
         return kind == _kindLive ? set << 32 | i : -1;
