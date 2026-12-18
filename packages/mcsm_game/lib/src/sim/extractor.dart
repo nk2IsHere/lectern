@@ -60,7 +60,6 @@ class FrameExtractor {
     this.records = records ?? simStore == null;
     // alloc: the event ring, once per extractor
     if (eventRing && !shareLog) ring = EventRing();
-    game.runtime.props.startTracking();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));
     game.onGameSaved = (bundle) {
       if (game.store case final store? when store.writable) {
@@ -619,11 +618,11 @@ class FrameExtractor {
       sim.tickParts.clear();
     }
     parts.lap('x.store');
-    final props = rt.props.takeDelta();
-    // The property store's frame ends with its delta. A write after it
-    // lands in the next frame. The tables come first, as their first take
-    // makes the store again with the readers' slots. A publish that finds
-    // every slot held makes a new store, whose tables come next frame.
+    // The property store's frame ends here, and its readers read it in
+    // place. A write after it lands in the next frame. The tables come
+    // first, as their first take makes the store again with the readers'
+    // slots. A publish that finds every slot held makes a new store, whose
+    // tables come next frame.
     final propsTables = rt.props.takeTables();
     final propsStore = rt.props.storesMade;
     final propsFrame = rt.props.publish();
@@ -655,7 +654,7 @@ class FrameExtractor {
       frame: game.frame,
       clock: game.clock,
       dt: dt,
-      props: props,
+      props: const PropDelta([]),
       propsTables: propsTables,
       propsStore: propsStore,
       propsFrame: propsFrame,

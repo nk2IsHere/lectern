@@ -122,7 +122,7 @@ class GameView {
   GameView._(this.slice, EventLog? log, this._store, {required bool lean})
     : _lean = lean,
       // The UI binds each frame as it comes. The build keeps one more.
-      props = _store == null ? null : PropsReader(keepMost: lean ? 1 : 2),
+      props = PropsReader(keepMost: lean ? 1 : 2),
       runtime = Runtime.replica(slice, eventLog: log, nodes: _store?.nodes) {
     if (_store case final s?) {
       runtime.world.poseOf = s.poseOf_;
