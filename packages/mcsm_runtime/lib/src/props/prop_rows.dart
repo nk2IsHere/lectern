@@ -320,6 +320,11 @@ final class _PropRows {
   List<Int64List> _selfBits = const [];
   static void _onSelf(int frame) {}
 
+  /// Each slot's whole arena as int64 words, and the word of an archetype's
+  /// entry that holds the column of the sets' stamps.
+  var _arenas = <Int64List>[];
+  int _stampSlot = 0;
+
   /// The views of each slot's pools, made once per store.
   var _crcs = <Int64List>[], _infos = <Uint32List>[];
   var _bits = <Int64List>[], _floats = <Float64List>[];
@@ -328,6 +333,17 @@ final class _PropRows {
 
   // alloc-cold: the views of a store's slots
   void _makeViews() {
+    final size = _w.layout.size;
+    _arenas = [
+      for (final a in _w.describe().addresses)
+        Pointer<Int64>.fromAddress(a).asTypedList(size >> 3),
+    ];
+    final props = propsSchema.components.indexWhere((c) => c.name == 'Props');
+    final stamp = propsSchema.components[props].fields.indexWhere(
+      (f) => f.name == 'stamp',
+    );
+    _stampSlot =
+        _w.layout.slots.columnsAt + _w.layout.slots.fieldSlots[props][stamp];
     List<Int64List> pairs(int pool) => [
       for (final v in _w.poolViews(pool).u32())
         v.buffer.asInt64List(v.offsetInBytes, v.length >> 1),

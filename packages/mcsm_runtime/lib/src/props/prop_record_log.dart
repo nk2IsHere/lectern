@@ -13,8 +13,11 @@ part of 'property_store.dart';
 /// gets both pools whole.
 const _logFrames = 8;
 
-/// A log entry's pool above its record: the words, or the info.
-const _logInfo = 1 << 30;
+/// A log entry's kind above its record or entity: the words, the info or
+/// a set's version, its stamp in the published store's rows. A write of the
+/// stamp in place marks no row changed, which spares the begin a copy of
+/// the rows or columns of the chunks of the sets written.
+const _logInfo = 1 << 30, _logStamp = 1 << 29;
 
 /// The words and the info words of a record.
 const _recordWords = 4;
@@ -26,7 +29,7 @@ final class _RecordLog {
 
   /// The last frame that wrote each record's words and info, which logs a
   /// record once a frame and copies it once a begin.
-  var wordsAt = Int32List(0), infoAt = Int32List(0);
+  var wordsAt = Int32List(0), infoAt = Int32List(0), stampAt = Int32List(0);
 
   /// The frame that each slot of the store last held, -1 for none.
   var slotFrames = Int32List(0);
@@ -60,6 +63,7 @@ extension _PropRowsLog on _PropRows {
     log.counts.fillRange(0, _logFrames, 0);
     log.wordsAt = Int32List(records);
     log.infoAt = Int32List(records);
+    log.stampAt = Int32List(_capacity);
     log.latest = -1;
   }
 
@@ -86,6 +90,21 @@ extension _PropRowsLog on _PropRows {
     log.add(f, _logInfo | r);
   }
 
+  /// Sets [id]'s stamp to [v] in place and logs it.
+  @pragma('vm:prefer-inline')
+  void setStamp(int id, double v) {
+    final t = _t.props, l = t.locations[id];
+    final c = t.archetypeInfo[(l >>> 32) * _entryWords + _stampSlot];
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    final raw = t.rawF64;
+    if (raw[i] == v) return;
+    raw[i] = v;
+    final log = _log, f = frame;
+    if (log.stampAt[id] == f) return;
+    log.stampAt[id] = f;
+    log.add(f, _logStamp | id);
+  }
+
   /// After a begin of [frame]: copies into the open slot the records that
   /// the frames since the slot's last frame wrote in the slot published
   /// last, and starts the frame's log. Returns the bytes copied.
@@ -103,14 +122,24 @@ extension _PropRowsLog on _PropRows {
         copied = si.lengthInBytes + sw.lengthInBytes;
       } else {
         final wordsAt = log.wordsAt, infoAt = log.infoAt;
+        final stampAt = log.stampAt, t = _t.props;
+        final sa = _arenas[from], da = _arenas[s];
         for (var f = since + 1; f < frame; f++) {
           final k = f & (_logFrames - 1);
           final e = log.entries[k], n = log.counts[k];
           for (var i = 0; i < n; i++) {
             final entry = e[i];
             // A record that a later frame wrote again is copied there.
-            if (entry & _logInfo != 0) {
-              final r = entry & (_logInfo - 1);
+            if (entry & _logStamp != 0) {
+              final id = entry & (_logStamp - 1);
+              if (stampAt[id] != f || !_w.isAlive(id) || !t.has(id)) continue;
+              final l = t.locations[id];
+              final c = t.archetypeInfo[(l >>> 32) * _entryWords + _stampSlot];
+              final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+              da[i] = sa[i];
+              copied += 8;
+            } else if (entry & _logInfo != 0) {
+              final r = entry & (_logStamp - 1);
               if (infoAt[r] != f) continue;
               final a = r * _recordWords;
               di[a] = si[a];

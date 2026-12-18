@@ -6,19 +6,18 @@ extension PropStoreCheck on PropertyStore {
   /// or null: a value against its words or its bytes, the parents against
   /// the parent entities and the write target against its entity. A test
   /// checks the rows of the bound slot with it.
-  /// Right after a publish, compares the open slot's info and value words
-  /// with the slot just published, which the begin and the logged records
-  /// made the same. Returns the first difference, or null.
+  /// Right after a publish, compares the open slot with the slot just
+  /// published from the first byte that a begin copies on, which the
+  /// begin and the logged records made the same. Returns the first
+  /// difference, or null.
   String? checkCopied() {
     final r = _rows, s = r._w.slot, from = r._log.latest;
     if (s < 0 || from < 0 || s == from) return null;
-    final si = r._infos[from], di = r._infos[s];
-    for (var i = 0; i < si.length; i++) {
-      if (si[i] != di[i]) return 'info word $i: ${di[i]}, published ${si[i]}';
-    }
-    final sw = r._bits[from], dw = r._bits[s];
-    for (var i = 0; i < sw.length; i++) {
-      if (sw[i] != dw[i]) return 'value word $i: ${dw[i]}, published ${sw[i]}';
+    final a = r._arenas[from], b = r._arenas[s];
+    for (var i = r._w.layout.persistent >> 3; i < a.length; i++) {
+      if (a[i] != b[i]) {
+        return 'byte ${8 * i} of the arena: ${b[i]}, published ${a[i]}';
+      }
     }
     return null;
   }

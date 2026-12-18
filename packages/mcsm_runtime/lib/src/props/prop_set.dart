@@ -117,7 +117,7 @@ class PropSet {
   /// [PropertyStore.clock] at this set's last change (own keys written,
   /// put, removed or cleared; a parent added). Reads don't change it.
   int get version => _rows._t.props.stamp(_e).toInt();
-  set version(int v) => _rows._t.props.setStamp(_e, v.toDouble());
+  set version(int v) => _rows.setStamp(_e, v.toDouble());
 
   void _bump() {
     snapDirty = true;
