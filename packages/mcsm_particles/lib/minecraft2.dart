@@ -13,3 +13,4 @@ export 'src/minecraft2/particle.dart';
 export 'src/minecraft2/sprites.dart';
 export 'src/minecraft2/store.dart';
 export 'src/minecraft2/xorshift.dart';
+export 'src/particle_workers.dart';

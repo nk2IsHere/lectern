@@ -99,15 +99,15 @@ Future<List<Object>> _run(ParticleStore store, int frames) async {
 void main() {
   test('the workers step and fill the buckets to the same records and '
       'vertices', () async {
-    final workers = ParticleStore.workers;
-    final least = ParticleStore.parallelParticles;
+    final workers = ParticleWorkers.workers;
+    final least = ParticleWorkers.parallelParticles;
     // Small pools make the store again during the frames.
     final local = ParticleStore(capacity: 4, records: 64);
-    ParticleStore.workers = 2;
-    ParticleStore.parallelParticles = 0;
+    ParticleWorkers.workers = 2;
+    ParticleWorkers.parallelParticles = 0;
     final pooled = ParticleStore(capacity: 4, records: 64);
-    ParticleStore.workers = workers;
-    ParticleStore.parallelParticles = least;
+    ParticleWorkers.workers = workers;
+    ParticleWorkers.parallelParticles = least;
     try {
       final want = await _run(local, 40);
       final got = await _run(pooled, 40);

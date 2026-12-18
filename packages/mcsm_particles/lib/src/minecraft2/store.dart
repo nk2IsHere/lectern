@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:prismarine_ecs/prismarine_ecs.dart';
 
+import '../particle_workers.dart';
 import 'bucket_step.dart';
 import 'emitter.dart';
 import 'fill.dart';
@@ -65,29 +65,21 @@ void copyRecords(
 /// It keeps the slot of its first frame bound for its life.
 final class ParticleStore {
   // alloc-cold: once per frame's particles or test
-  ParticleStore({int capacity = 64, int records = 4096}) : _workers = workers {
+  ParticleStore({int capacity = 64, int records = 4096})
+    : _workers = ParticleWorkers.workers,
+      _least = ParticleWorkers.parallelParticles {
     _finalizer.attach(this, _memory, detach: this);
     _memory.sprites = sprites;
     _make(capacity, records, 256);
   }
 
-  /// The worker isolates of each store made from now on, 0 for none, which
-  /// is the default unless `MCSM_BUILD_WORKERS` is set. The store's isolate
-  /// steps the buckets alone until the pool has started, with the same
-  /// bytes.
-  static int workers = _workersSet ?? 0;
-
-  /// Runs on each worker's thread as it leaves its event loop, such as a
-  /// raise of the thread's priority. A top-level or static function.
-  static void Function()? onWorkerThread;
-
-  /// The least live particles of a step that runs on the workers. A step of
-  /// fewer stays on the store's isolate, where the stage's hand-off to the
-  /// workers would cost more than the step.
-  static int parallelParticles = 2048;
-
-  /// The workers of this store's pools, [workers] when it was made.
+  /// The workers of this store's pools, [ParticleWorkers.workers] when it
+  /// was made.
   final int _workers;
+
+  /// The least live particles of a stage on the workers, as
+  /// [ParticleWorkers.parallelParticles] was when the store was made.
+  final int _least;
 
   late FrameWriter _w;
   late S2particlesTables tables;
@@ -171,7 +163,7 @@ final class ParticleStore {
               workers: _workers,
               setup: particleSystems,
               context: sprites.table.describe(),
-              onThread: onWorkerThread,
+              onThread: ParticleWorkers.onThread,
             )
             .then((pool) async {
               if (!identical(w, _w) || tables != sprites.tables) {
@@ -272,7 +264,7 @@ final class ParticleStore {
     if (math.min(dt, 1.0) == 0) return;
     _write(dt);
     final pooled = _pooled;
-    if (pooled != null && _live >= parallelParticles) {
+    if (pooled != null && _live >= _least) {
       pooled.run();
       pooledSteps++;
     } else {
@@ -402,12 +394,12 @@ final class ParticleStore {
     _wanted += tables.particles.count(id);
   }
 
-  /// Fills the buckets that want a fill, on the workers from
-  /// [parallelParticles] records on.
+  /// Fills the buckets that want a fill, on the workers from [_least]
+  /// records on.
   void fill() {
     if (_workers > 0 && _spawnedTables != sprites.tables) _restartPool();
     final pooled = _pooledFills;
-    if (pooled != null && _wanted >= parallelParticles) {
+    if (pooled != null && _wanted >= _least) {
       pooled.run();
       pooledSteps++;
     } else {
@@ -582,10 +574,6 @@ List<ChunkSystem> particleSystems(FrameStore store, Object? context) {
     FillStep(t, RunTable(AssetTable.attach(context! as AssetDescriptor))),
   ];
 }
-
-final _workersSet = int.tryParse(
-  Platform.environment['MCSM_BUILD_WORKERS'] ?? '',
-);
 
 /// The native memory of a [ParticleStore].
 final class _StoreMemory {

@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart';
 
 import '../assets.dart';
 import '../merge_sort.dart';
+import '../particle_workers.dart';
 import 'params.dart';
 import 'particles.g.dart';
 import 'rng.dart';
@@ -234,30 +235,6 @@ class ParticleEmitter {
     // Every pool of the entity is resized together and has the same range.
     _o = t.lifeOffset(id);
     assert(t.positionOffset(id) == _o * 3 && t.colorOffset(id) == _o * 4);
-  }
-
-  /// Takes the particle at record [i] of the range out. The last of the [n]
-  /// records takes its place.
-  void _removeSwap(int i, int n) {
-    final last = n - 1;
-    store.tables.particles.setCount(id, last);
-    if (i == last) return;
-    final a = _o + i, b = _o + last;
-    _positions.setRange(a * 3, a * 3 + 3, _positions, b * 3);
-    _velocities.setRange(a * 3, a * 3 + 3, _velocities, b * 3);
-    _col.setRange(a * 4, a * 4 + 4, _col, b * 4);
-    _size.setRange(a * 2, a * 2 + 2, _size, b * 2);
-    _maxSize[a] = _maxSize[b];
-    _life[a] = _life[b];
-    _age[a] = _age[b];
-    _rot[a] = _rot[b];
-    _rotSpeed[a] = _rotSpeed[b];
-    _rate[a] = _rate[b];
-    _anim[a] = _anim[b];
-    _frameStart[a] = _frameStart[b];
-    _frameCount[a] = _frameCount[b];
-    _hold[a] = _hold[b];
-    _fresh[a] = _fresh[b];
   }
 
   /// Particles spawned so far.
@@ -575,72 +552,30 @@ class ParticleEmitter {
   /// The bucket simulation for [dt] seconds.
   void simulate(double dt) {
     store.tables.particles.setStepped(id, 0);
-    _simulate(dt);
-  }
-
-  void _simulate(double dt) {
-    _sync();
-    final p = params;
-    final s = dt * p.timeScale;
-    final dragK = p.drag;
-    // Through scratch vectors, each step the operator it stands for (`v * k`
-    // is a float32 vector of v·k, then added): the same values without three
-    // vectors per particle per frame. The acceleration step is the
-    // same vector for every particle.
-    final step = _step.storage, acc = _accStep..setFrom(p.acceleration);
-    acc.scale(s);
-    final a = acc.storage, tp = _teleport.storage;
-    final age = _age, life = _life;
-    final pos = _positions, vel = _velocities, o0 = _o;
-    var n = particleCount;
-    // Every live particle, this frame's new ones too: the bucket simulation
-    // runs after the emitter update and before the fill, so a particle is
-    // drawn one step older than AddParticles left it
-    // [ORACLE ep105 SkylandTownDestroyed amb_timerSurviveFirstBlaze_1].
-    for (var j = 0; j < n;) {
-      final i = o0 + j;
-      age[i] += s * p.lifeUpdate;
-      if (_kill) age[i] = life[i];
-      if (age[i] >= life[i]) {
-        _removeSwap(j, n);
-        n--;
-        continue;
-      }
-      final o = i * 3;
-      if (!p.localSpace) {
-        pos[o] = pos[o] + tp[0];
-        pos[o + 1] = pos[o + 1] + tp[1];
-        pos[o + 2] = pos[o + 2] + tp[2];
-      }
-      // Vector3's setFrom, scale and add: each product rounds to a float32
-      // in the scratch before the sum.
-      final k = s * p.speedWeight;
-      step[0] = vel[o] * k;
-      step[1] = vel[o + 1] * k;
-      step[2] = vel[o + 2] * k;
-      pos[o] = pos[o] + step[0];
-      pos[o + 1] = pos[o + 1] + step[1];
-      pos[o + 2] = pos[o + 2] + step[2];
-      vel[o] = vel[o] + a[0];
-      vel[o + 1] = vel[o + 1] + a[1];
-      vel[o + 2] = vel[o + 2] + a[2];
-      final maxSize = _maxSize[i];
-      if (dragK != 0 && maxSize > 0) {
-        final d = -(dragK / maxSize) * s;
-        step[0] = vel[o] * d;
-        step[1] = vel[o + 1] * d;
-        step[2] = vel[o + 2] * d;
-        vel[o] = vel[o] + step[0];
-        vel[o + 1] = vel[o + 1] + step[1];
-        vel[o + 2] = vel[o + 2] + step[2];
-      }
-      _rot[i] += _rotSpeed[i] * s;
-      j++;
-    }
+    _writeStep(dt);
+    store._simulateOne(id);
     _teleport.setZero();
   }
 
-  final _step = Vector3.zero(), _accStep = Vector3.zero();
+  /// Writes the values that the bucket step reads for [dt] seconds into the
+  /// emitter's columns.
+  void _writeStep(double dt) {
+    final p = params, t = store.tables.particles;
+    final acc = p.acceleration.storage, tp = _teleport.storage;
+    t
+      ..setStep(id, 0, dt)
+      ..setStep(id, 1, p.timeScale)
+      ..setStep(id, 2, p.lifeUpdate)
+      ..setStep(id, 3, p.speedWeight)
+      ..setStep(id, 4, p.drag)
+      ..setLocal(id, p.localSpace ? 1 : 0)
+      ..setKill(id, _kill ? 1 : 0);
+    for (var c = 0; c < 3; c++) {
+      t
+        ..setStep(id, 5 + c, acc[c])
+        ..setStep(id, 8 + c, tp[c]);
+    }
+  }
 
   /// The sample of no curves: no offset, the identity 2x2, white.
   static final _noCurves = Float32List.fromList(const [

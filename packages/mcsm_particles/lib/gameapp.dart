@@ -6,3 +6,4 @@ export 'src/assets.dart';
 export 'src/gameapp/emitter.dart';
 export 'src/gameapp/params.dart';
 export 'src/gameapp/rng.dart';
+export 'src/particle_workers.dart';

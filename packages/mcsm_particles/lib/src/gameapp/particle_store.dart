@@ -7,7 +7,9 @@ part of 'emitter.dart';
 /// life.
 final class EmitterStore {
   // alloc-cold: once per session's particles or test
-  EmitterStore({int capacity = 64, int records = 4096}) {
+  EmitterStore({int capacity = 64, int records = 4096})
+    : _workers = ParticleWorkers.workers,
+      _least = ParticleWorkers.parallelParticles {
     _finalizer.attach(this, _memory, detach: this);
     _make(capacity, records);
   }
@@ -19,7 +21,25 @@ final class EmitterStore {
   late S1particlesTables tables;
   late _BucketStep _step;
   late Schedule _schedule;
+  Schedule? _pooled;
   int _capacity = 0, _records = 0;
+
+  /// The workers of this store's pools, [ParticleWorkers.workers] when it
+  /// was made.
+  final int _workers;
+
+  /// The least live particles of a step on the workers, as
+  /// [ParticleWorkers.parallelParticles] was when the store was made.
+  final int _least;
+
+  /// The start of the pool of the current store, null once it has ended.
+  Future<void>? _starting;
+
+  /// The steps that ran on the workers, for tests.
+  int pooledSteps = 0;
+
+  /// Completes once the pool of the current store has started or failed to.
+  Future<void> ready() => _settled(_starting);
 
   /// Moves each time a range of an entity moves.
   int moves = 0;
@@ -46,13 +66,48 @@ final class EmitterStore {
     );
     _w.begin(1);
     tables = S1particlesTables(_w);
-    _step = _BucketStep(tables, emitters);
+    _step = _BucketStep(tables);
     _schedule = Schedule(_w, [_step]);
+    _pooled = null;
     _memory.writer = _w;
+    if (_workers > 0) _spawnPool(_w);
     _capacity = capacity;
     _records = records;
     moves++;
     stores++;
+  }
+
+  // alloc-cold: a pool starts once per store
+  void _spawnPool(FrameWriter w) {
+    late final Future<void> s;
+    s = _starting =
+        WorkerPool.spawn(
+              w,
+              workers: _workers,
+              setup: emitterSystems,
+              onThread: ParticleWorkers.onThread,
+            )
+            .then((pool) async {
+              if (!identical(w, _w)) {
+                await pool.close();
+                return;
+              }
+              _pooled = Schedule(w, [pool.systems[0]], pool: pool);
+            })
+            .whenComplete(() {
+              if (identical(_starting, s)) _starting = null;
+            });
+    unawaited(s);
+  }
+
+  /// Waits for [f] to end, without its error.
+  static Future<void> _settled(Future<void>? f) async {
+    if (f == null) return;
+    try {
+      await f;
+    } on Object {
+      return;
+    }
   }
 
   /// A new entity for the particles of [e].
@@ -93,9 +148,31 @@ final class EmitterStore {
   /// Runs the bucket simulation of every emitter that its update stepped
   /// in this frame for [dt] seconds and clears their marks.
   void simulate(double dt) {
-    _step.dt = dt;
-    _schedule.run();
+    final t = tables.particles, top = _w.highWater, es = emitters;
+    var live = 0;
+    for (var id = 0; id < top; id++) {
+      final e = es[id];
+      if (e == null || t.stepped(id) == 0) continue;
+      e._writeStep(dt);
+      live += t.count(id);
+    }
+    final pooled = _pooled;
+    if (pooled != null && live >= _least) {
+      pooled.run();
+      pooledSteps++;
+    } else {
+      _schedule.run();
+    }
+    for (var id = 0; id < top; id++) {
+      final e = es[id];
+      if (e == null || t.stepped(id) == 0) continue;
+      t.setStepped(id, 0);
+      e._teleport.setZero();
+    }
   }
+
+  /// Runs the bucket simulation of the emitter [id] alone.
+  void _simulateOne(int id) => _step.runOne(id);
 
   // alloc-cold: a store whose entities or pools are full
   /// Makes the store again with room for [capacity] entities and [records]
@@ -125,9 +202,15 @@ final class EmitterStore {
           },
       ]);
     }
-    final old = _w;
+    final old = _w, start = _starting;
     _memory.writer = null;
-    unawaited(old.close());
+    _starting = null;
+    // The old store closes once its pool's start has ended. That start
+    // closes the pool that it made for the old store.
+    unawaited(() async {
+      await _settled(start);
+      await old.close();
+    }());
     _make(math.max(capacity, top), records);
     final t = tables.particles;
     for (var id = 0; id < top; id++) {
@@ -184,6 +267,7 @@ final class EmitterStore {
   Future<void> close() async {
     _finalizer.detach(this);
     _memory.writer = null;
+    await _settled(_starting);
     await _w.close();
   }
 }
@@ -199,28 +283,148 @@ final class _StoreMemory {
 }
 
 /// The bucket simulation of each emitter whose update ran in this frame,
-/// over its records. It reads the emitters' values through [emitters] and
-/// runs on the store's isolate.
+/// over its records, with the values that [EmitterStore] wrote into its
+/// step, local and kill columns.
 final class _BucketStep extends ChunkSystem {
-  // alloc-cold: once per store
-  _BucketStep(this.t, this.emitters)
+  // alloc-cold: once per store or pool
+  _BucketStep(this.t)
     : super(
         'S1 bucket step',
         Query(t.particles.store, all: [t.particles]),
         writes: [t.particles],
+        parallelRows: 2,
       );
 
   final S1particlesTables t;
-  final List<ParticleEmitter?> emitters;
-  double dt = 0;
+  final _v = Float64List(ParticlesTable.stepStride);
+
+  /// The scratch of the acceleration's step and of a velocity's step, in
+  /// float32 as the vectors that they stand for.
+  final _f = Float32List(6);
 
   @override
   void runChunk(int chunk, int from, int to, int since) {
     final p = t.particles..view(chunk);
+    final v = _v;
     for (var r = from; r < to; r++) {
       if (p.steppedAt(r) == 0) continue;
-      p.setSteppedAt(r, 0);
-      emitters[p.idAt(r)]!._simulate(dt);
+      final n = p.countAt(r);
+      for (var k = 0; k < ParticlesTable.stepStride; k++) {
+        v[k] = p.stepAt(r, k);
+      }
+      final left = _records(p.lifeOffsetAt(r), n, p.localAt(r), p.killAt(r));
+      if (left != n) p.setCountAt(r, left);
+    }
+  }
+
+  /// Steps the records of emitter [id] alone.
+  void runOne(int id) {
+    final p = t.particles, v = _v, n = p.count(id);
+    for (var k = 0; k < ParticlesTable.stepStride; k++) {
+      v[k] = p.step(id, k);
+    }
+    final left = _records(p.lifeOffset(id), n, p.local(id), p.kill(id));
+    if (left != n) p.setCount(id, left);
+  }
+
+  /// Steps the [n] records from record [o0]. Returns the records left.
+  int _records(int o0, int n, int local, int kill) {
+    final p = t.particles, v = _v, sc = _f;
+    final s = v[0] * v[1];
+    final dragK = v[4];
+    // The acceleration times s, rounded as the vector's scale rounded it.
+    sc
+      ..[0] = v[5]
+      ..[1] = v[6]
+      ..[2] = v[7];
+    sc
+      ..[0] = sc[0] * s
+      ..[1] = sc[1] * s
+      ..[2] = sc[2] * s;
+    final age = p.ageData, life = p.lifeData;
+    final pos = p.positionData, vel = p.velocityData;
+    final maxSizes = p.maxSizeData, rot = p.rotationData;
+    final rotSpeed = p.rotationSpeedData;
+    // Every live particle, this frame's new ones too: the bucket simulation
+    // runs after the emitter update and before the fill, so a particle is
+    // drawn one step older than AddParticles left it
+    // [ORACLE ep105 SkylandTownDestroyed amb_timerSurviveFirstBlaze_1].
+    for (var j = 0; j < n;) {
+      final i = o0 + j;
+      age[i] += s * v[2];
+      if (kill != 0) age[i] = life[i];
+      if (age[i] >= life[i]) {
+        _removeSwap(o0, j, n);
+        n--;
+        continue;
+      }
+      final o = i * 3;
+      if (local == 0) {
+        pos[o] = pos[o] + v[8];
+        pos[o + 1] = pos[o + 1] + v[9];
+        pos[o + 2] = pos[o + 2] + v[10];
+      }
+      // Vector3's setFrom, scale and add: each product rounds to a float32
+      // in the scratch before the sum.
+      final k = s * v[3];
+      sc
+        ..[3] = vel[o] * k
+        ..[4] = vel[o + 1] * k
+        ..[5] = vel[o + 2] * k;
+      pos[o] = pos[o] + sc[3];
+      pos[o + 1] = pos[o + 1] + sc[4];
+      pos[o + 2] = pos[o + 2] + sc[5];
+      vel[o] = vel[o] + sc[0];
+      vel[o + 1] = vel[o + 1] + sc[1];
+      vel[o + 2] = vel[o + 2] + sc[2];
+      final maxSize = maxSizes[i];
+      if (dragK != 0 && maxSize > 0) {
+        final d = -(dragK / maxSize) * s;
+        sc
+          ..[3] = vel[o] * d
+          ..[4] = vel[o + 1] * d
+          ..[5] = vel[o + 2] * d;
+        vel[o] = vel[o] + sc[3];
+        vel[o + 1] = vel[o + 1] + sc[4];
+        vel[o + 2] = vel[o + 2] + sc[5];
+      }
+      rot[i] += rotSpeed[i] * s;
+      j++;
+    }
+    return n;
+  }
+
+  /// Puts the last of the [n] records from [o0] in the place of record [j].
+  void _removeSwap(int o0, int j, int n) {
+    final last = n - 1;
+    if (j == last) return;
+    final p = t.particles, a = o0 + j, b = o0 + last;
+    _copy(p.positionData, a, b, 3);
+    _copy(p.velocityData, a, b, 3);
+    _copy(p.colorData, a, b, 4);
+    _copy(p.sizeData, a, b, 2);
+    p.maxSizeData[a] = p.maxSizeData[b];
+    p.lifeData[a] = p.lifeData[b];
+    p.ageData[a] = p.ageData[b];
+    p.rotationData[a] = p.rotationData[b];
+    p.rotationSpeedData[a] = p.rotationSpeedData[b];
+    p.frameRateData[a] = p.frameRateData[b];
+    p.animationData[a] = p.animationData[b];
+    p.frameStartData[a] = p.frameStartData[b];
+    p.frameCountData[a] = p.frameCountData[b];
+    p.holdData[a] = p.holdData[b];
+    p.freshData[a] = p.freshData[b];
+  }
+
+  static void _copy(Float32List l, int a, int b, int k) {
+    for (var c = 0; c < k; c++) {
+      l[a * k + c] = l[b * k + c];
     }
   }
 }
+
+/// The systems of an [EmitterStore]'s pool over [store], on its isolate and
+/// on each worker.
+List<ChunkSystem> emitterSystems(FrameStore store, Object? context) => [
+  _BucketStep(S1particlesTables(store)),
+];
