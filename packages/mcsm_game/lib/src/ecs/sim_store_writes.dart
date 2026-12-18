@@ -1,27 +1,14 @@
 part of 'sim_store.dart';
 
-/// The keys of the agent's property set that the store holds, as the
-/// frame source reads them.
+/// The key of the agent's property set that the store holds. The build
+/// reads the others in the property store's own store.
 final _kVisible = keyOf('Runtime: Visible');
-final _kFacing = keyOf('Camera Facing');
-final _kMesh = keyOf('D3D Mesh');
-final _kMeshList = keyOf('D3D Mesh List');
-final _kShare = keyOf('Render Share Skeleton With Agent');
 
-/// The same keys by the numbers of their marks.
-final _lookMarks = [
-  for (final k in const [
-    'Runtime: Visible',
-    'Camera Facing',
-    'D3D Mesh',
-    'D3D Mesh List',
-    'Render Share Skeleton With Agent',
-  ])
-    PropKeys.named(k),
-];
+/// The same key by the number of its marks.
+final _lookMarks = [PropKeys.named('Runtime: Visible')];
 
-/// The pools of the joints and of a mesh list among the schema's pools.
-const _jointsPool = 0, _meshListPool = 1;
+/// The pool of the joints among the schema's pools.
+const _jointsPool = 0;
 
 extension _Writes on SimStore {
   /// Writes what the frame's writes in place left. These are the whole of
@@ -468,10 +455,10 @@ extension _Writes on SimStore {
   List<JointValue> _otherValues(Map<String, JointValue> pose) =>
       pose.values.toList(growable: false);
 
-  /// Reads the keys of each entity whose property set may have moved them.
-  /// These are every entity in a frame written whole and a new one, else,
-  /// when one of the keys was written since the last read, each entity
-  /// whose set moved. Returns false when a mesh list found no room.
+  /// Reads the key of each entity whose property set may have moved it and
+  /// writes the entity of the set. These are every entity in a frame
+  /// written whole and a new one, else, when the key was written since the
+  /// last read, each entity whose set moved.
   bool _writeLooks(FrameWriter w, SimTables t, int hw) {
     final marks = game.runtime.props.keyMarks;
     var written = _full;
@@ -488,42 +475,12 @@ extension _Writes on SimStore {
         if (v == _deep[id]) continue;
       }
       _deep[id] = x.deepVersion;
-      if (!_readLook(w, t, id, x)) return false;
+      t.visibility
+        ..setVisible(id, x.get(_kVisible)?.value != false)
+        ..setProps(id, x.entity);
     }
     return true;
   }
-
-  bool _readLook(FrameWriter w, SimTables t, int id, PropSet x) {
-    t.visibility.setVisible(id, x.get(_kVisible)?.value != false);
-    final l = t.lookState;
-    final one = x.get(_kMesh)?.value, list = x.get(_kMeshList)?.value;
-    final share = x.get(_kShare)?.value;
-    l
-      ..setFacing(id, x.get(_kFacing)?.value == true)
-      ..setMeshSet(id, one != null)
-      ..setMesh(id, _meshId(one))
-      ..setListSet(id, list != null)
-      ..setShare(id, share is String && share.isNotEmpty ? _str(share) : 0);
-    final n = list is List ? list.length : 0;
-    if (!w.fitsPool(_meshListPool, id, n)) {
-      _growMeshes = true;
-      return false;
-    }
-    l.resizeMeshList(id, n);
-    for (var i = 0; i < n; i++) {
-      l.setMeshList(id, i, _meshId((list as List)[i]));
-    }
-    return true;
-  }
-
-  /// A mesh key's value with the two forms that the frame source reads kept
-  /// apart. A handle's file is twice its string id plus one, a plain string
-  /// twice its id, anything else 0.
-  int _meshId(Object? v) => switch (v) {
-    {'file': final String f} => _str(f) << 1 | 1,
-    final String s => _str(s) << 1,
-    _ => 0,
-  };
 
   void _writeCamera(SimTables t) {
     final c = game.runtime.camera.current;

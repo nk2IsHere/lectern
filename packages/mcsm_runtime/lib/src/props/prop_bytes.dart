@@ -163,16 +163,20 @@ final class _BytesIn {
         return data.getInt64(at - 8, Endian.little);
       case _tagDouble:
         at += 8;
+        // alloc: a decoded value, at a reader's ask
         return data.getFloat64(at - 8, Endian.little);
       case _tagString:
         final n = _u32();
+        // alloc: a decoded value, at a reader's ask
         final units = Uint16List(n);
         for (var i = 0; i < n; i++) {
           units[i] = data.getUint16(at + i * 2, Endian.little);
         }
         at += n * 2;
+        // alloc: a decoded value, at a reader's ask
         return String.fromCharCodes(units);
       case _tagFloat32s:
+        // alloc: a decoded value, at a reader's ask
         final n = _u32(), out = Float32List(n);
         for (var i = 0; i < n; i++) {
           out[i] = data.getFloat32(at + i * 4, Endian.little);
@@ -180,6 +184,7 @@ final class _BytesIn {
         at += n * 4;
         return out;
       case _tagFloat64s:
+        // alloc: a decoded value, at a reader's ask
         final n = _u32(), out = Float64List(n);
         for (var i = 0; i < n; i++) {
           out[i] = data.getFloat64(at + i * 8, Endian.little);
@@ -187,6 +192,7 @@ final class _BytesIn {
         at += n * 8;
         return out;
       case _tagInt32s:
+        // alloc: a decoded value, at a reader's ask
         final n = _u32(), out = Int32List(n);
         for (var i = 0; i < n; i++) {
           out[i] = data.getInt32(at + i * 4, Endian.little);
@@ -195,16 +201,19 @@ final class _BytesIn {
         return out;
       case _tagUint8s:
         final n = _u32();
+        // alloc: a decoded value, at a reader's ask
         final out = Uint8List.fromList(Uint8List.sublistView(data, at, at + n));
         at += n;
         return out;
       case _tagList:
+        // alloc: a decoded value, at a reader's ask
         final n = _u32(), out = List<Object?>.filled(n, null, growable: true);
         for (var i = 0; i < n; i++) {
           out[i] = value();
         }
         return out;
       case _tagMap:
+        // alloc: a decoded value, at a reader's ask
         final n = _u32(), out = <Object?, Object?>{};
         for (var i = 0; i < n; i++) {
           final k = value();

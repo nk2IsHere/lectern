@@ -21,14 +21,7 @@ const simSchema = Schema('sim', [
   ComponentDef('Visibility', [
     FieldDef('entry', FieldType.i32),
     FieldDef('visible', FieldType.bit),
-  ]),
-  ComponentDef('LookState', [
-    FieldDef('facing', FieldType.bit),
-    FieldDef('meshSet', FieldType.bit),
-    FieldDef('mesh', FieldType.u32),
-    FieldDef('listSet', FieldType.bit),
-    FieldDef('meshList', FieldType.u32, pool: true),
-    FieldDef('share', FieldType.u32),
+    FieldDef('props', FieldType.i32),
   ]),
   ComponentDef('Camera', [
     FieldDef('agent', FieldType.u32),
@@ -55,7 +48,6 @@ final class SimTables {
       anchor = AnchorTable(store),
       pose = PoseTable(store),
       visibility = VisibilityTable(store),
-      lookState = LookStateTable(store),
       camera = CameraTable(store),
       order = OrderTable(store),
       attachment = AttachmentTable(store);
@@ -64,7 +56,6 @@ final class SimTables {
   final AnchorTable anchor;
   final PoseTable pose;
   final VisibilityTable visibility;
-  final LookStateTable lookState;
   final CameraTable camera;
   final OrderTable order;
   final AttachmentTable attachment;
@@ -79,7 +70,7 @@ final class PlacementTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 45;
+  static const _e = 38;
   static final _slots = RefSlots();
   static var _open = const <PlacementTable>[];
   static const worldStride = 16;
@@ -435,7 +426,7 @@ final class AnchorTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 45;
+  static const _e = 38;
   static final _slots = RefSlots();
   static var _open = const <AnchorTable>[];
   static const localStride = 7;
@@ -570,7 +561,7 @@ final class PoseTable extends Table {
   }
 
   static const index = 2;
-  static const _e = 45;
+  static const _e = 38;
   static final _slots = RefSlots();
   static var _open = const <PoseTable>[];
   static const jointsStride = 7;
@@ -763,17 +754,19 @@ final class VisibilityTable extends Table {
   }
 
   static const index = 3;
-  static const _e = 45;
+  static const _e = 38;
   static final _slots = RefSlots();
   static var _open = const <VisibilityTable>[];
   int _ref = 0;
   int _entry$b = 0;
   int _visible$b = 0;
+  int _props$b = 0;
 
   @override
   void bindView(int e, int k) {
     _entry$b = (k << 12) + archetypeInfo[e + 21];
     _visible$b = (k << 12) + archetypeInfo[e + 22];
+    _props$b = (k << 12) + archetypeInfo[e + 23];
   }
 
   @override
@@ -860,6 +853,41 @@ final class VisibilityTable extends Table {
       rawU32[w] = n;
     }
   }
+
+  @pragma('vm:prefer-inline')
+  int props(int id) {
+    final l = locations[id];
+    return rawI32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 23]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setProps(int id, int v) {
+    assert(v >= -0x80000000 && v <= 0x7FFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 23];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawI32[i] != v) {
+      changedIn(e, l, id);
+      rawI32[i] = v;
+    }
+  }
+
+  int get propsBase => _props$b;
+
+  @pragma('vm:prefer-inline')
+  int propsAt(int row) => rawI32[_props$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setPropsAt(int row, int v) {
+    assert(v >= -0x80000000 && v <= 0x7FFFFFFF);
+    final i = _props$b + row;
+    if (rawI32[i] != v) {
+      changedRow(row);
+      rawI32[i] = v;
+    }
+  }
 }
 
 /// One entity's Visibility, read and written by field.
@@ -884,395 +912,12 @@ extension type const VisibilityRef._(int _bits) {
 
   @pragma('vm:prefer-inline')
   set visible(bool v) => _table.setVisible(id, v);
-}
-
-/// The columns of LookState in the bound slot of a store.
-final class LookStateTable extends Table {
-  // alloc-cold: a table is made once per store
-  factory LookStateTable(FrameStore store) {
-    final p0 = store.poolViews(1);
-    return LookStateTable._(store, p0.u32());
-  }
-
-  // alloc-cold: a table is made once per store
-  LookStateTable._(FrameStore store, this._meshList$s)
-    : _meshList = _meshList$s.last,
-      _meshList$at = store.layout.poolData[1],
-      super(store, index, entryWords: _e) {
-    _ref = _slots.open();
-    _open = RefSlots.place(_open, _ref, this);
-  }
-
-  static const index = 4;
-  static const _e = 45;
-  static final _slots = RefSlots();
-  static var _open = const <LookStateTable>[];
-  static const meshListStride = 1;
-  static const _meshList$pool = 1;
-  int _ref = 0;
-  final List<Uint32List> _meshList$s;
-  Uint32List _meshList;
-  final int _meshList$at;
-  int _facing$b = 0;
-  int _meshSet$b = 0;
-  int _mesh$b = 0;
-  int _listSet$b = 0;
-  int _meshList$o = 0, _meshList$n = 0;
-  int _share$b = 0;
-
-  @override
-  void bindPools(int slot) {
-    _meshList = _meshList$s[slot];
-  }
-
-  @override
-  void bindView(int e, int k) {
-    _facing$b = (k << 12) + archetypeInfo[e + 24];
-    _meshSet$b = (k << 12) + archetypeInfo[e + 25];
-    _mesh$b = (k << 12) + archetypeInfo[e + 26];
-    _listSet$b = (k << 12) + archetypeInfo[e + 27];
-    _meshList$o = (k << 12) + archetypeInfo[e + 28];
-    _meshList$n = (k << 12) + archetypeInfo[e + 29];
-    _share$b = (k << 12) + archetypeInfo[e + 30];
-  }
-
-  @override
-  void closeRefs() => _slots.close(_ref);
-
-  /// Returns the ref of [id], which reads and writes it by field.
-  @pragma('vm:prefer-inline')
-  LookStateRef ref(int id) => LookStateRef._(_ref << 20 | id);
 
   @pragma('vm:prefer-inline')
-  bool facing(int id) {
-    final l = locations[id];
-    final w =
-        (l & 0xFFFFF000) +
-        archetypeInfo[(l >>> 32) * _e + 24] +
-        ((l & 0xFFF) >> 5);
-    return (rawU32[w] >> (l & 31)) & 1 != 0;
-  }
+  int get props => _table.props(id);
 
   @pragma('vm:prefer-inline')
-  void setFacing(int id, bool v) {
-    final l = locations[id];
-    final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 24];
-    if (c == 0) absent(id);
-    final w = (l & 0xFFFFF000) + c + ((l & 0xFFF) >> 5);
-    final m = 1 << (l & 31);
-    final o = rawU32[w];
-    final n = v ? o | m : o & ~m;
-    if (n != o) {
-      changedIn(e, l, id);
-      rawU32[w] = n;
-    }
-  }
-
-  int get facingBase => _facing$b;
-
-  @pragma('vm:prefer-inline')
-  bool facingAt(int row) =>
-      (rawU32[_facing$b + (row >> 5)] >> (row & 31)) & 1 != 0;
-
-  @pragma('vm:prefer-inline')
-  void setFacingAt(int row, bool v) {
-    final w = _facing$b + (row >> 5), m = 1 << (row & 31);
-    final o = rawU32[w];
-    final n = v ? o | m : o & ~m;
-    if (n != o) {
-      changedRow(row);
-      rawU32[w] = n;
-    }
-  }
-
-  @pragma('vm:prefer-inline')
-  bool meshSet(int id) {
-    final l = locations[id];
-    final w =
-        (l & 0xFFFFF000) +
-        archetypeInfo[(l >>> 32) * _e + 25] +
-        ((l & 0xFFF) >> 5);
-    return (rawU32[w] >> (l & 31)) & 1 != 0;
-  }
-
-  @pragma('vm:prefer-inline')
-  void setMeshSet(int id, bool v) {
-    final l = locations[id];
-    final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 25];
-    if (c == 0) absent(id);
-    final w = (l & 0xFFFFF000) + c + ((l & 0xFFF) >> 5);
-    final m = 1 << (l & 31);
-    final o = rawU32[w];
-    final n = v ? o | m : o & ~m;
-    if (n != o) {
-      changedIn(e, l, id);
-      rawU32[w] = n;
-    }
-  }
-
-  int get meshSetBase => _meshSet$b;
-
-  @pragma('vm:prefer-inline')
-  bool meshSetAt(int row) =>
-      (rawU32[_meshSet$b + (row >> 5)] >> (row & 31)) & 1 != 0;
-
-  @pragma('vm:prefer-inline')
-  void setMeshSetAt(int row, bool v) {
-    final w = _meshSet$b + (row >> 5), m = 1 << (row & 31);
-    final o = rawU32[w];
-    final n = v ? o | m : o & ~m;
-    if (n != o) {
-      changedRow(row);
-      rawU32[w] = n;
-    }
-  }
-
-  @pragma('vm:prefer-inline')
-  int mesh(int id) {
-    final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 26]];
-  }
-
-  @pragma('vm:prefer-inline')
-  void setMesh(int id, int v) {
-    assert(v >= 0 && v <= 0xFFFFFFFF);
-    final l = locations[id];
-    final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 26];
-    if (c == 0) absent(id);
-    final i = (l & 0xFFFFFFFF) + c;
-    if (rawU32[i] != v) {
-      changedIn(e, l, id);
-      rawU32[i] = v;
-    }
-  }
-
-  int get meshBase => _mesh$b;
-
-  @pragma('vm:prefer-inline')
-  int meshAt(int row) => rawU32[_mesh$b + row];
-
-  @pragma('vm:prefer-inline')
-  void setMeshAt(int row, int v) {
-    assert(v >= 0 && v <= 0xFFFFFFFF);
-    final i = _mesh$b + row;
-    if (rawU32[i] != v) {
-      changedRow(row);
-      rawU32[i] = v;
-    }
-  }
-
-  @pragma('vm:prefer-inline')
-  bool listSet(int id) {
-    final l = locations[id];
-    final w =
-        (l & 0xFFFFF000) +
-        archetypeInfo[(l >>> 32) * _e + 27] +
-        ((l & 0xFFF) >> 5);
-    return (rawU32[w] >> (l & 31)) & 1 != 0;
-  }
-
-  @pragma('vm:prefer-inline')
-  void setListSet(int id, bool v) {
-    final l = locations[id];
-    final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 27];
-    if (c == 0) absent(id);
-    final w = (l & 0xFFFFF000) + c + ((l & 0xFFF) >> 5);
-    final m = 1 << (l & 31);
-    final o = rawU32[w];
-    final n = v ? o | m : o & ~m;
-    if (n != o) {
-      changedIn(e, l, id);
-      rawU32[w] = n;
-    }
-  }
-
-  int get listSetBase => _listSet$b;
-
-  @pragma('vm:prefer-inline')
-  bool listSetAt(int row) =>
-      (rawU32[_listSet$b + (row >> 5)] >> (row & 31)) & 1 != 0;
-
-  @pragma('vm:prefer-inline')
-  void setListSetAt(int row, bool v) {
-    final w = _listSet$b + (row >> 5), m = 1 << (row & 31);
-    final o = rawU32[w];
-    final n = v ? o | m : o & ~m;
-    if (n != o) {
-      changedRow(row);
-      rawU32[w] = n;
-    }
-  }
-
-  Uint32List get meshListData => _meshList;
-
-  @pragma('vm:prefer-inline')
-  int meshListLength(int id) {
-    final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 29];
-    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
-  }
-
-  @pragma('vm:prefer-inline')
-  int meshListOffset(int id) {
-    final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 28];
-    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
-  }
-
-  @pragma('vm:prefer-inline')
-  int meshList(int id, int i) {
-    assert(i >= 0 && i < meshListLength(id));
-    return _meshList[meshListOffset(id) + i];
-  }
-
-  @pragma('vm:prefer-inline')
-  void setMeshList(int id, int i, int v) {
-    assert(i >= 0 && v >= 0 && v <= 0xFFFFFFFF && i < meshListLength(id));
-    final l = locations[id];
-    final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 28];
-    if (c == 0) absent(id);
-    final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
-    if (_meshList[at] != v) {
-      poolChanged(e, l, id, _meshList$at + at * 4);
-      _meshList[at] = v;
-    }
-  }
-
-  void resizeMeshList(int id, int length) =>
-      store.resizePool(_meshList$pool, id, length);
-
-  void writeMeshList(int id, Uint32List src) {
-    final n = src.length ~/ meshListStride;
-    resizeMeshList(id, n);
-    final l = locations[id];
-    final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 28];
-    if (c == 0) absent(id);
-    final o = rawU32[(l & 0xFFFFFFFF) + c];
-    for (var j = 0; j < n * meshListStride; j++) {
-      final at = o + j;
-      if (_meshList[at] != src[j]) {
-        poolChanged(e, l, id, _meshList$at + at * 4);
-        _meshList[at] = src[j];
-      }
-    }
-  }
-
-  @pragma('vm:prefer-inline')
-  int meshListLengthAt(int row) => rawU32[_meshList$n + row];
-
-  @pragma('vm:prefer-inline')
-  int meshListOffsetAt(int row) => rawU32[_meshList$o + row];
-
-  @pragma('vm:prefer-inline')
-  int meshListAt(int row, int i) {
-    assert(i >= 0 && i < meshListLengthAt(row));
-    return _meshList[rawU32[_meshList$o + row] + i];
-  }
-
-  @pragma('vm:prefer-inline')
-  void setMeshListAt(int row, int i, int v) {
-    assert(i >= 0 && v >= 0 && v <= 0xFFFFFFFF && i < meshListLengthAt(row));
-    final at = rawU32[_meshList$o + row] + i;
-    if (_meshList[at] != v) {
-      poolChangedRow(row, _meshList$at + at * 4);
-      _meshList[at] = v;
-    }
-  }
-
-  @pragma('vm:prefer-inline')
-  int share(int id) {
-    final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 30]];
-  }
-
-  @pragma('vm:prefer-inline')
-  void setShare(int id, int v) {
-    assert(v >= 0 && v <= 0xFFFFFFFF);
-    final l = locations[id];
-    final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 30];
-    if (c == 0) absent(id);
-    final i = (l & 0xFFFFFFFF) + c;
-    if (rawU32[i] != v) {
-      changedIn(e, l, id);
-      rawU32[i] = v;
-    }
-  }
-
-  int get shareBase => _share$b;
-
-  @pragma('vm:prefer-inline')
-  int shareAt(int row) => rawU32[_share$b + row];
-
-  @pragma('vm:prefer-inline')
-  void setShareAt(int row, int v) {
-    assert(v >= 0 && v <= 0xFFFFFFFF);
-    final i = _share$b + row;
-    if (rawU32[i] != v) {
-      changedRow(row);
-      rawU32[i] = v;
-    }
-  }
-}
-
-/// One entity's LookState, read and written by field.
-extension type const LookStateRef._(int _bits) {
-  @pragma('vm:prefer-inline')
-  LookStateTable get _table => LookStateTable._open[_bits >> 20];
-
-  @pragma('vm:prefer-inline')
-  int get id => _bits & 0xFFFFF;
-
-  @pragma('vm:prefer-inline')
-  bool get has => _table.has(id);
-
-  @pragma('vm:prefer-inline')
-  bool get facing => _table.facing(id);
-
-  @pragma('vm:prefer-inline')
-  set facing(bool v) => _table.setFacing(id, v);
-
-  @pragma('vm:prefer-inline')
-  bool get meshSet => _table.meshSet(id);
-
-  @pragma('vm:prefer-inline')
-  set meshSet(bool v) => _table.setMeshSet(id, v);
-
-  @pragma('vm:prefer-inline')
-  int get mesh => _table.mesh(id);
-
-  @pragma('vm:prefer-inline')
-  set mesh(int v) => _table.setMesh(id, v);
-
-  @pragma('vm:prefer-inline')
-  bool get listSet => _table.listSet(id);
-
-  @pragma('vm:prefer-inline')
-  set listSet(bool v) => _table.setListSet(id, v);
-
-  int get meshListLength => _table.meshListLength(id);
-
-  @pragma('vm:prefer-inline')
-  int meshList(int i) => _table.meshList(id, i);
-
-  @pragma('vm:prefer-inline')
-  void setMeshList(int i, int v) => _table.setMeshList(id, i, v);
-
-  void resizeMeshList(int length) => _table.resizeMeshList(id, length);
-
-  void writeMeshList(Uint32List src) => _table.writeMeshList(id, src);
-
-  @pragma('vm:prefer-inline')
-  int get share => _table.share(id);
-
-  @pragma('vm:prefer-inline')
-  set share(int v) => _table.setShare(id, v);
+  set props(int v) => _table.setProps(id, v);
 }
 
 /// The columns of Camera in the bound slot of a store.
@@ -1283,8 +928,8 @@ final class CameraTable extends Table {
     _open = RefSlots.place(_open, _ref, this);
   }
 
-  static const index = 5;
-  static const _e = 45;
+  static const index = 4;
+  static const _e = 38;
   static final _slots = RefSlots();
   static var _open = const <CameraTable>[];
   int _ref = 0;
@@ -1295,10 +940,10 @@ final class CameraTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _agent$b = (k << 12) + archetypeInfo[e + 32];
-    _fov$b = (k << 11) + archetypeInfo[e + 33];
-    _near$b = (k << 11) + archetypeInfo[e + 34];
-    _far$b = (k << 11) + archetypeInfo[e + 35];
+    _agent$b = (k << 12) + archetypeInfo[e + 25];
+    _fov$b = (k << 11) + archetypeInfo[e + 26];
+    _near$b = (k << 11) + archetypeInfo[e + 27];
+    _far$b = (k << 11) + archetypeInfo[e + 28];
   }
 
   @override
@@ -1311,7 +956,7 @@ final class CameraTable extends Table {
   @pragma('vm:prefer-inline')
   int agent(int id) {
     final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 32]];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 25]];
   }
 
   @pragma('vm:prefer-inline')
@@ -1319,7 +964,7 @@ final class CameraTable extends Table {
     assert(v >= 0 && v <= 0xFFFFFFFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 32];
+    final c = archetypeInfo[e + 25];
     if (c == 0) absent(id);
     final i = (l & 0xFFFFFFFF) + c;
     if (rawU32[i] != v) {
@@ -1347,7 +992,7 @@ final class CameraTable extends Table {
   double fov(int id) {
     final l = locations[id];
     return rawF64[((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 33] +
+        archetypeInfo[(l >>> 32) * _e + 26] +
         (l & 0xFFF)];
   }
 
@@ -1355,7 +1000,7 @@ final class CameraTable extends Table {
   void setFov(int id, double v) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 33];
+    final c = archetypeInfo[e + 26];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
     scratchD[0] = v;
@@ -1386,7 +1031,7 @@ final class CameraTable extends Table {
   double near(int id) {
     final l = locations[id];
     return rawF64[((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 34] +
+        archetypeInfo[(l >>> 32) * _e + 27] +
         (l & 0xFFF)];
   }
 
@@ -1394,7 +1039,7 @@ final class CameraTable extends Table {
   void setNear(int id, double v) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 34];
+    final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
     scratchD[0] = v;
@@ -1425,7 +1070,7 @@ final class CameraTable extends Table {
   double far(int id) {
     final l = locations[id];
     return rawF64[((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 35] +
+        archetypeInfo[(l >>> 32) * _e + 28] +
         (l & 0xFFF)];
   }
 
@@ -1433,7 +1078,7 @@ final class CameraTable extends Table {
   void setFar(int id, double v) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 35];
+    final c = archetypeInfo[e + 28];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
     scratchD[0] = v;
@@ -1505,8 +1150,8 @@ final class OrderTable extends Table {
     _open = RefSlots.place(_open, _ref, this);
   }
 
-  static const index = 6;
-  static const _e = 45;
+  static const index = 5;
+  static const _e = 38;
   static final _slots = RefSlots();
   static var _open = const <OrderTable>[];
   int _ref = 0;
@@ -1514,7 +1159,7 @@ final class OrderTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _rank$b = (k << 12) + archetypeInfo[e + 37];
+    _rank$b = (k << 12) + archetypeInfo[e + 30];
   }
 
   @override
@@ -1527,7 +1172,7 @@ final class OrderTable extends Table {
   @pragma('vm:prefer-inline')
   int rank(int id) {
     final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 37]];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 30]];
   }
 
   @pragma('vm:prefer-inline')
@@ -1535,7 +1180,7 @@ final class OrderTable extends Table {
     assert(v >= 0 && v <= 0xFFFFFFFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 37];
+    final c = archetypeInfo[e + 30];
     if (c == 0) absent(id);
     final i = (l & 0xFFFFFFFF) + c;
     if (rawU32[i] != v) {
@@ -1586,8 +1231,8 @@ final class AttachmentTable extends Table {
     _open = RefSlots.place(_open, _ref, this);
   }
 
-  static const index = 7;
-  static const _e = 45;
+  static const index = 6;
+  static const _e = 38;
   static final _slots = RefSlots();
   static var _open = const <AttachmentTable>[];
   static const rotationStride = 4;
@@ -1602,12 +1247,12 @@ final class AttachmentTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _located$b = (k << 12) + archetypeInfo[e + 39];
-    _placed$b = (k << 12) + archetypeInfo[e + 40];
-    _agent$b = (k << 12) + archetypeInfo[e + 41];
-    _node$b = (k << 12) + archetypeInfo[e + 42];
-    _rotation$b = (k << 11) + archetypeInfo[e + 43];
-    _translation$b = (k << 11) + archetypeInfo[e + 44];
+    _located$b = (k << 12) + archetypeInfo[e + 32];
+    _placed$b = (k << 12) + archetypeInfo[e + 33];
+    _agent$b = (k << 12) + archetypeInfo[e + 34];
+    _node$b = (k << 12) + archetypeInfo[e + 35];
+    _rotation$b = (k << 11) + archetypeInfo[e + 36];
+    _translation$b = (k << 11) + archetypeInfo[e + 37];
   }
 
   @override
@@ -1622,7 +1267,7 @@ final class AttachmentTable extends Table {
     final l = locations[id];
     final w =
         (l & 0xFFFFF000) +
-        archetypeInfo[(l >>> 32) * _e + 39] +
+        archetypeInfo[(l >>> 32) * _e + 32] +
         ((l & 0xFFF) >> 5);
     return (rawU32[w] >> (l & 31)) & 1 != 0;
   }
@@ -1631,7 +1276,7 @@ final class AttachmentTable extends Table {
   void setLocated(int id, bool v) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 39];
+    final c = archetypeInfo[e + 32];
     if (c == 0) absent(id);
     final w = (l & 0xFFFFF000) + c + ((l & 0xFFF) >> 5);
     final m = 1 << (l & 31);
@@ -1665,7 +1310,7 @@ final class AttachmentTable extends Table {
     final l = locations[id];
     final w =
         (l & 0xFFFFF000) +
-        archetypeInfo[(l >>> 32) * _e + 40] +
+        archetypeInfo[(l >>> 32) * _e + 33] +
         ((l & 0xFFF) >> 5);
     return (rawU32[w] >> (l & 31)) & 1 != 0;
   }
@@ -1674,7 +1319,7 @@ final class AttachmentTable extends Table {
   void setPlaced(int id, bool v) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 40];
+    final c = archetypeInfo[e + 33];
     if (c == 0) absent(id);
     final w = (l & 0xFFFFF000) + c + ((l & 0xFFF) >> 5);
     final m = 1 << (l & 31);
@@ -1706,7 +1351,7 @@ final class AttachmentTable extends Table {
   @pragma('vm:prefer-inline')
   int agent(int id) {
     final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 41]];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 34]];
   }
 
   @pragma('vm:prefer-inline')
@@ -1714,7 +1359,7 @@ final class AttachmentTable extends Table {
     assert(v >= 0 && v <= 0xFFFFFFFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 41];
+    final c = archetypeInfo[e + 34];
     if (c == 0) absent(id);
     final i = (l & 0xFFFFFFFF) + c;
     if (rawU32[i] != v) {
@@ -1741,7 +1386,7 @@ final class AttachmentTable extends Table {
   @pragma('vm:prefer-inline')
   int node(int id) {
     final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 42]];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 35]];
   }
 
   @pragma('vm:prefer-inline')
@@ -1749,7 +1394,7 @@ final class AttachmentTable extends Table {
     assert(v >= 0 && v <= 0xFFFFFFFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 42];
+    final c = archetypeInfo[e + 35];
     if (c == 0) absent(id);
     final i = (l & 0xFFFFFFFF) + c;
     if (rawU32[i] != v) {
@@ -1778,7 +1423,7 @@ final class AttachmentTable extends Table {
     assert(k >= 0 && k < rotationStride);
     final l = locations[id];
     return rawF64[((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 43] +
+        archetypeInfo[(l >>> 32) * _e + 36] +
         (l & 0xFFF) * 4 +
         k];
   }
@@ -1788,7 +1433,7 @@ final class AttachmentTable extends Table {
     assert(k >= 0 && k < rotationStride);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 43];
+    final c = archetypeInfo[e + 36];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 4 + k;
     scratchD[0] = v;
@@ -1803,7 +1448,7 @@ final class AttachmentTable extends Table {
     final l = locations[id];
     final i =
         ((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 43] +
+        archetypeInfo[(l >>> 32) * _e + 36] +
         (l & 0xFFF) * 4 +
         0;
     out.setRange(at, at + rotationStride, rawF64, i);
@@ -1812,7 +1457,7 @@ final class AttachmentTable extends Table {
   void writeRotation(int id, Float64List src, [int at = 0]) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 43];
+    final c = archetypeInfo[e + 36];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 4 + 0;
     for (var k = 0; k < rotationStride; k++) {
@@ -1850,7 +1495,7 @@ final class AttachmentTable extends Table {
     assert(k >= 0 && k < translationStride);
     final l = locations[id];
     return rawF64[((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 44] +
+        archetypeInfo[(l >>> 32) * _e + 37] +
         (l & 0xFFF) * 3 +
         k];
   }
@@ -1860,7 +1505,7 @@ final class AttachmentTable extends Table {
     assert(k >= 0 && k < translationStride);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 44];
+    final c = archetypeInfo[e + 37];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 3 + k;
     scratchD[0] = v;
@@ -1875,7 +1520,7 @@ final class AttachmentTable extends Table {
     final l = locations[id];
     final i =
         ((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 44] +
+        archetypeInfo[(l >>> 32) * _e + 37] +
         (l & 0xFFF) * 3 +
         0;
     out.setRange(at, at + translationStride, rawF64, i);
@@ -1884,7 +1529,7 @@ final class AttachmentTable extends Table {
   void writeTranslation(int id, Float64List src, [int at = 0]) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 44];
+    final c = archetypeInfo[e + 37];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 3 + 0;
     for (var k = 0; k < translationStride; k++) {

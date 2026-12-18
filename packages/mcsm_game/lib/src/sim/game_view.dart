@@ -124,7 +124,10 @@ class GameView {
       // The UI binds each frame as it comes. The build keeps one more.
       props = _store == null ? null : PropsReader(keepMost: lean ? 1 : 2),
       runtime = Runtime.replica(slice, eventLog: log, nodes: _store?.nodes) {
-    if (_store case final s?) runtime.world.poseOf = s.poseOf_;
+    if (_store case final s?) {
+      runtime.world.poseOf = s.poseOf_;
+      s.nodes.props = props;
+    }
     if (log == null) {
       runtime.log.forward = (t, type, fields) =>
           onInput?.call(LogOp(t, type, fields));

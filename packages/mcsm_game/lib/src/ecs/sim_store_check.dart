@@ -204,8 +204,9 @@ final class _Compare {
     return null;
   }
 
-  /// The keys of a property set that the replica has made. A set that no
-  /// read made is left out, as the build has not read it.
+  /// The keys of a property set that the replica has made, against the
+  /// property store's frame that the view binds. A set that no read made is
+  /// left out, as the build has not read it.
   String? _look(int id, PropSet? x) {
     if (x == null) return null;
     looks++;
@@ -214,56 +215,35 @@ final class _Compare {
     if (t.visibility.visible(id) != visible) {
       return _diff('Visibility.visible', t.visibility.visible(id), visible);
     }
-    final l = t.lookState;
-    final facing = get('Camera Facing') == true;
-    if (l.facing(id) != facing) {
-      return _diff('LookState.facing', l.facing(id), facing);
+    final p = view.props, set = t.visibility.props(id);
+    if (p == null || !p.live(set)) {
+      return _diff('Visibility.props', set, 'a live set');
     }
-    final one = get('D3D Mesh'), list = get('D3D Mesh List');
-    if (l.meshSet(id) != (one != null)) {
-      return _diff('LookState.meshSet', l.meshSet(id), one != null);
+    for (final key in const [
+      'Camera Facing',
+      'D3D Mesh',
+      'D3D Mesh List',
+      'Render Share Skeleton With Agent',
+    ]) {
+      final had = p.value(set, keyOf(key)), want = get(key);
+      if (!_sameKey(had, want)) return _diff(key, had, want);
     }
-    if (!_sameMesh(l.mesh(id), one)) {
-      return _diff('LookState.mesh', _meshText(l.mesh(id)), one);
-    }
-    if (l.listSet(id) != (list != null)) {
-      return _diff('LookState.listSet', l.listSet(id), list != null);
-    }
-    final items = list is List ? list : const <Object?>[];
-    if (l.meshListLength(id) != items.length) {
-      return _diff(
-        'LookState.meshList length',
-        l.meshListLength(id),
-        items.length,
-      );
-    }
-    for (var i = 0; i < items.length; i++) {
-      if (!_sameMesh(l.meshList(id, i), items[i])) {
-        return _diff(
-          'LookState.meshList[$i]',
-          _meshText(l.meshList(id, i)),
-          items[i],
-        );
-      }
-    }
-    final share = get('Render Share Skeleton With Agent');
-    final want = share is String && share.isNotEmpty ? share : '';
-    final had = s.strings[l.share(id)];
-    if (had != want) return _diff('LookState.share', had, want);
     return null;
   }
 
-  bool _sameMesh(int m, Object? v) {
-    if (m == 0) {
-      return v is! String && !(v is Map && v['file'] is String);
+  /// [a] and [b] are the same key value for the frame source: a mesh by its
+  /// handle's file or its text, a list by its elements.
+  static bool _sameKey(Object? a, Object? b) {
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!_sameKey(a[i], b[i])) return false;
+      }
+      return true;
     }
-    final text = s.strings[m >> 1];
-    if (m & 1 != 0) return v is Map && v['file'] == text;
-    return v == text;
+    if (a is Map && b is Map) return a['file'] == b['file'];
+    return a == b;
   }
-
-  String _meshText(int m) =>
-      m == 0 ? 'none' : '${m & 1 != 0 ? 'file ' : ''}${s.strings[m >> 1]}';
 
   /// The session's camera on entity 0.
   String? camera() {

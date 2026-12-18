@@ -35,14 +35,17 @@ extension _StoreReads on RuntimeFrameSource {
     return true;
   }
 
-  /// Fills [memo] with [l]'s keys from its entity's `Visibility` and
-  /// `LookState` of the bound slot, when their versions moved past the slot
-  /// of its last read. Returns false when the name has no live entity there,
-  /// and [memo] then reads the replica's keys.
+  /// Fills [memo] with [l]'s keys from its entity's `Visibility` and from
+  /// its property set in the property store's bound frame, when the
+  /// visibility's version or one of the keys' records moved since its last
+  /// read. Returns false when the name has no live entity or set there, and
+  /// [memo] then reads the replica's keys.
   bool _storeKeys(_LiveAgent l, SliceAgent a, _Keyed memo) {
-    final s = _store!;
+    final s = _store!, p = _props;
     final id = _entityOf(l, s);
-    if (id < 0) {
+    final vis = s.tables?.visibility;
+    final set = id < 0 || vis == null ? -1 : vis.props(id);
+    if (p == null || !p.live(set)) {
       if (memo.storeOf >= 0) {
         memo
           ..read = false
@@ -50,83 +53,61 @@ extension _StoreReads on RuntimeFrameSource {
       }
       return false;
     }
-    final t = s.tables!;
-    final look = t.lookState, vis = t.visibility;
-    final at = look.version(id) > vis.version(id)
-        ? look.version(id)
-        : vis.version(id);
-    if (memo.read &&
+    // Each key's record, its version and, for the object form, the offset
+    // of its bytes, which a change in place moves.
+    // alloc: once per agent
+    final recs = memo.propsRecs ??= Int64List(_lookKeys.length * 3);
+    var same =
+        memo.read &&
         memo.storeOf == s.attaches &&
         memo.storeEntity == id &&
-        at <= memo.storeAt) {
-      return true;
+        vis!.version(id) <= memo.storeAt &&
+        memo.propsOf == p.store;
+    for (var k = 0; k < _lookKeys.length; k++) {
+      final rec = p.get(set, _lookKeys[k]);
+      final ver = rec < 0 ? -1 : p.versionAt(rec);
+      final at = rec >= 0 && p.formAt(rec) == 0 ? p.bitsAt(rec, 0) : 0;
+      if (recs[k * 3] != rec ||
+          recs[k * 3 + 1] != ver ||
+          recs[k * 3 + 2] != at) {
+        same = false;
+        recs[k * 3] = rec;
+        recs[k * 3 + 1] = ver;
+        recs[k * 3 + 2] = at;
+      }
     }
-    final strings = s.strings;
-    final share = look.share(id);
+    if (same) return true;
     memo
       ..read = true
       ..storeOf = s.attaches
       ..storeEntity = id
       ..storeAt = s.reader!.frame
-      ..visible = vis.visible(id)
-      ..facing = look.facing(id)
-      ..share = share == 0 ? null : strings[share];
-    final List<String> made;
-    if (!look.meshSet(id) && !look.listSet(id)) {
-      made = RuntimeFrameSource.meshStems(_noKeys, a, _slice.root);
-    } else {
-      final stems = _stemCache.scratch..clear();
-      if (_meshStem(look.mesh(id), s) case final m?) stems.add(m);
-      for (var i = 0; i < look.meshListLength(id); i++) {
-        if (_meshStem(look.meshList(id, i), s) case final m?) stems.add(m);
-      }
-      final had = memo.meshes;
-      if (had != null && RuntimeFrameSource._sameStems(had, stems)) return true;
-      // alloc: meshes that changed
-      made = List.of(stems);
-    }
+      ..propsOf = p.store
+      ..visible = vis!.visible(id)
+      ..facing = p.value(set, _lookKeys[0]) == true
+      ..share = switch (p.value(set, _lookKeys[3])) {
+        final String v when v.isNotEmpty => v,
+        _ => null,
+      };
+    // alloc: an agent whose mesh keys moved
+    Object? keys(String name) => p.value(set, keyOf(name));
+    final made = RuntimeFrameSource.meshStems(keys, a, _slice.root);
     final had = memo.meshes;
     memo.meshes = had != null && RuntimeFrameSource._sameStems(had, made)
         ? had
         : made;
     return true;
   }
-
-  /// The mesh stem of a mesh key's value [m] in the store's form, which is a
-  /// handle's file or a plain string that has the form of a file. Null for
-  /// none.
-  String? _meshStem(int m, SimStoreReader s) {
-    if (m == 0) return null;
-    final c = _stemCache, stems = c.stems;
-    if (c.of != s.attaches) {
-      c.of = s.attaches;
-      stems.clear();
-    }
-    if (m < stems.length && !identical(stems[m], _noStem)) return stems[m];
-    return _newStem(m, s);
-  }
-
-  // alloc-cold: a mesh value's first read in a store
-  String? _newStem(int m, SimStoreReader s) {
-    final stems = _stemCache.stems;
-    while (stems.length <= m) {
-      stems.add(_noStem);
-    }
-    final text = s.strings[m >> 1];
-    final v = m & 1 != 0 ? {'file': text} : text;
-    return stems[m] = RuntimeFrameSource._fileStem(v, _slice.root);
-  }
 }
 
-/// The mesh stems of the store's mesh values by value, for the store that
-/// [of] counts, and a list of stems while it is made.
-final class _StemCache {
-  // alloc: once per frame source
-  final stems = <String?>[];
-  int of = -1;
-  // alloc: once per frame source
-  final scratch = KeptList<String>();
-}
-
-/// [_StemCache.stems]' mark of a mesh value not read yet.
-const _noStem = '\u0000';
+/// The keys that [_StoreReads._storeKeys] reads in the property store:
+/// the facing flag, the mesh, the mesh list and the shared skeleton's agent.
+final _lookKeys = [
+  for (final k in const [
+    'Camera Facing',
+    'D3D Mesh',
+    'D3D Mesh List',
+    'Render Share Skeleton With Agent',
+  ])
+    keyOf(k),
+];

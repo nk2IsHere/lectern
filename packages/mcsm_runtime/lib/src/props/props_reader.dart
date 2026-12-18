@@ -40,6 +40,11 @@ final class PropsReader {
   var _visit = Int32List(0);
   int _epoch = 0;
 
+  /// Each entity's deep version and the bind it was found at.
+  var _deep = Float64List(0);
+  var _deepAt = Int32List(0);
+  int _binds = 1;
+
   PropTables? _applied;
 
   /// Frames bound, and frames without a slot to bind.
@@ -96,6 +101,7 @@ final class PropsReader {
     _floats = r.poolViews(2).f64();
     _bytes = [for (final v in r.poolViews(8).u8()) ByteData.sublistView(v)];
     this.store = store;
+    _binds++;
     strings.clear();
     types.clear();
     keyOf.clear();
@@ -143,7 +149,58 @@ final class PropsReader {
       return false;
     }
     bound++;
+    _binds++;
     return true;
+  }
+
+  /// Whether [set] is a live entity of the bound slot.
+  bool live(int set) {
+    final r = _reader;
+    return set > 0 && r != null && r.slot >= 0 && r.isAlive(set);
+  }
+
+  /// The value of [crc] in [set] or its parents, as [valueAt] gives it,
+  /// or null when none has it.
+  Object? value(int set, int crc) {
+    final rec = get(set, crc);
+    return rec < 0 ? null : valueAt(rec);
+  }
+
+  /// The latest version of [set] and of its ancestors in the bound slot:
+  /// the set's version, which moves at each change of its keys or parents,
+  /// or a higher one of an ancestor's. A cycle counts each set once.
+  int deepVersion(int set) {
+    if (!live(set)) return 0;
+    _epoch++;
+    return _deepOf(set);
+  }
+
+  int _deepOf(int set) {
+    if (!_reader!.isAlive(set)) return 0;
+    if (set >= _visit.length) _growVisits(set);
+    if (set < _deepAt.length && _deepAt[set] == _binds)
+      return _deep[set].toInt();
+    if (_visit[set] == _epoch) return 0;
+    _visit[set] = _epoch;
+    final t = _t!;
+    var v = t.props.stamp(set).toInt();
+    final p = t.propParents, ids = p.idsData;
+    final at = p.idsOffset(set), n = p.idsLength(set);
+    for (var i = 0; i < n; i++) {
+      final d = _deepOf(ids[at + i]);
+      if (d > v) v = d;
+    }
+    if (set >= _deepAt.length) _growDeep(set);
+    _deep[set] = v.toDouble();
+    _deepAt[set] = _binds;
+    return v;
+  }
+
+  // alloc-cold: an entity above every one before
+  void _growDeep(int set) {
+    final n = set + 1 > _deepAt.length * 2 ? set + 1 : _deepAt.length * 2;
+    _deep = Float64List(n)..setRange(0, _deep.length, _deep);
+    _deepAt = Int32List(n)..setRange(0, _deepAt.length, _deepAt);
   }
 
   /// The entity of the set of store key [key], or -1.
@@ -233,6 +290,7 @@ final class PropsReader {
       return _decodeWords(form, _bits[s], _floats[s], at, strings);
     }
     final from = _t!.propBytes.dataOffset(rec >>> 32) + _bits[s][at];
+    // alloc: a decoded value, at a reader's ask
     return _BytesIn(_bytes[s], from).value();
   }
 

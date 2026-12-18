@@ -23,20 +23,13 @@ components:
   Pose:
     skeleton: i32
     joints: pool f32[7]
-  # The entry that the name finds and its Runtime: Visible.
+  # The entry that the name finds, its Runtime: Visible and the entity of
+  # its property set in the property store's own store, 0 for none. The
+  # build reads the agent's other keys there.
   Visibility:
     entry: i32
     visible: bool
-  # The agent keys that the frame source reads besides Runtime: Visible.
-  # Mesh files and agent names are ids of the store's string table, 0 for
-  # none.
-  LookState:
-    facing: bool
-    meshSet: bool
-    mesh: u32
-    listSet: bool
-    meshList: pool u32
-    share: u32
+    props: i32
   # The session's current camera, its agent an id of the string table.
   Camera:
     agent: u32

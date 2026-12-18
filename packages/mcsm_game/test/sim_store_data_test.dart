@@ -47,7 +47,6 @@ Future<(SimStoreCheck, SimStore)> _check(
     x.simStore!
       ..leastCapacity = 2
       ..leastJoints = 1
-      ..leastMeshes = 1
       ..sizeByNeed = false;
   }
   final v = GameView(SliceIndex(g.slice.root), log: g.runtime.log);

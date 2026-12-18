@@ -126,7 +126,7 @@ void main() {
       final w = FrameWriter.create(
         simSchema,
         capacity: 64,
-        pools: {'Pose.joints': 4096, 'LookState.meshList': 64},
+        pools: {'Pose.joints': 4096},
       );
       final t = SimTables(w);
       final binds = JointBinds();

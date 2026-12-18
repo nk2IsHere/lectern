@@ -426,13 +426,15 @@ class RuntimeFrameSource
     return runtime.world.worldInto(l.name, _worldScratch).storage;
   }
 
-  /// The mesh stems of the store's mesh values.
-  // alloc: once per frame source
-  final _stemCache = _StemCache();
-
   /// The sim store that the replica's world reads, or null.
   late final SimStoreReader? _store = switch (runtime.world.nodes) {
     final StoreNodes n => n.store,
+    _ => null,
+  };
+
+  /// The reader of the sim's property store that binds the store's frames.
+  PropsReader? get _props => switch (runtime.world.nodes) {
+    final StoreNodes n => n.props,
     _ => null,
   };
 

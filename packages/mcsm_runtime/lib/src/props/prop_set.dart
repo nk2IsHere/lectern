@@ -105,6 +105,10 @@ class PropSet {
   /// room and the bytes of the values that the records hold.
   int _byt = 0, _bused = 0, _bcap = 0, _blive = 0;
 
+  /// The set's entity in its store's own ECS store, by which a reader of
+  /// the published store finds it ([PropsReader]).
+  int get entity => _e;
+
   /// The parents in order. The rows hold them as entities as well.
   final parents = <PropSet>[];
 
