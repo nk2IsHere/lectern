@@ -36,7 +36,7 @@ const lVisible = 0, lSort = 1, lFadeNearStart = 2, lFadeNearEnd = 3;
 const lFadeFarStart = 4, lFadeFarEnd = 5, lGlobalAlpha = 6;
 const lGlobalIntensity = 7, lCameraBias = 8, lGeometryScale = 9;
 const lGeometryRotation = 10, lRotationPP = 11, lColorCorrection = 12;
-const lLighting = 13, lTintX = 14;
+const lLighting = 13, lTintX = 14, lRadiusBias = 18, lReach = 19;
 
 /// Copies [n] records of [f] and [d] from the elements at [fFrom] and [dFrom]
 /// to those at [fTo] and [dTo], first element first.
@@ -436,8 +436,8 @@ final class ParticleStore {
     _spawnPool(_w);
   }
 
-  /// Writes the values that the fills read for every emitter, before the
-  /// frame's fills.
+  /// Writes the values that the boxes and the fills read for every emitter,
+  /// before the frame's boxes.
   void writeLooks() {
     final top = _w.highWater, kinds = _kinds, es = emitters;
     final et = tables.emitter;
@@ -462,6 +462,9 @@ final class ParticleStore {
       for (var c = 0; c < 4; c++) {
         et.setLook(id, lTintX + c, tint[c]);
       }
+      et
+        ..setLook(id, lRadiusBias, k.radiusBias)
+        ..setLook(id, lReach, e.offsetReach);
     }
   }
 

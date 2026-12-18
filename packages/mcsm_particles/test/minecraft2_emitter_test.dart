@@ -178,6 +178,23 @@ void main() {
     ]);
   });
 
+  test('a bucket\'s box widens each place by its reach', () {
+    final keys = _keys({'Emitter - Geometry Scale': 2.0});
+    final e = Emitter(keys, null, null, clockSeed: 1, store: _store);
+    final b = Bucket(_store, 'k', localSpace: false);
+    b.append(
+      e,
+      ParticleRecord()
+        ..position.setValues(1, 2, 3)
+        ..sizeX = 0.25
+        ..sizeY = 0.5
+        ..life = 1,
+    );
+    _store.writeLooks();
+    final r = (2 * 0.5 + keys.radiusBias) * 2;
+    expect(b.box(), [1 - r, 2 - r, 3 - r, 1 + r, 2 + r, 3 + r]);
+  });
+
   test('a wide colour keeps the byte steps up to 1 and the range above', () {
     final e = Emitter(_keys({}), null, null, clockSeed: 1, store: _store);
     final b = Bucket(_store, 'k', localSpace: false);

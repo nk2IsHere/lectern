@@ -239,24 +239,30 @@ class Bucket {
     return boxInto(b) ? List.of(b) : null;
   }
 
-  /// [box] into [b] (min xyz, max xyz); false when empty.
+  /// [box] into [b] (min xyz, max xyz); false when empty. It reads the
+  /// emitters' look columns ([ParticleStore.writeLooks]).
   bool boxInto(Float64List b) {
     final n = store.count(id);
     if (n == 0) return false;
-    final f = store.f, d = store.d, es = store.emitters;
+    final f = store.f, d = store.d, em = store.tables.emitter;
     final f0 = store.fAt(id), d0 = store.dAt(id);
     var x0 = double.infinity, y0 = double.infinity, z0 = double.infinity;
     var x1 = double.negativeInfinity, y1 = double.negativeInfinity;
     var z1 = double.negativeInfinity;
+    var last = -1;
+    var bias = 0.0, scale = 0.0, reach = 0.0, camera = 0.0;
     for (var i = 0; i < n; i++) {
       final fo = f0 + i * fWords, dof = d0 + i * dWords;
-      final e = es[d[dof + dEmitter].toInt()]!;
-      final k = e.keys;
+      final e = d[dof + dEmitter].toInt();
+      if (e != last) {
+        last = e;
+        bias = em.look(e, lRadiusBias);
+        scale = em.look(e, lGeometryScale);
+        reach = em.look(e, lReach);
+        camera = em.look(e, lCameraBias).abs();
+      }
       final radius = math.max(d[dof + dSizeX], d[dof + dSizeY]);
-      final r =
-          (2 * radius + k.radiusBias) * k.geometryScale +
-          e.offsetReach +
-          k.cameraBias.abs();
+      final r = (2 * radius + bias) * scale + reach + camera;
       final px = f[fo], py = f[fo + 1], pz = f[fo + 2];
       x0 = math.min(x0, px - r);
       x1 = math.max(x1, px + r);

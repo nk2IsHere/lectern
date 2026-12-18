@@ -42,9 +42,10 @@ components:
   # it shows, Sort Mode, Fade Near Start and End, Fade Far Start and End,
   # Global Alpha and Intensity, Geometry Camera Bias, Scale and Rotation,
   # 1 for Geometry Rotation PP, Global Color Correction, Lighting
-  # Contribution and the tint's x, y, z and w.
+  # Contribution, the tint's x, y, z and w, Render Radius Bias and the
+  # farthest that its curves move a vertex, which the box reads too.
   Emitter:
     kill: u8
     step: f64[12]
-    look: f64[18]
+    look: f64[20]
     planes: pool f64[6]

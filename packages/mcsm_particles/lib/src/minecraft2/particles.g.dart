@@ -24,7 +24,7 @@ const s2particlesSchema = Schema('s2particles', [
   ComponentDef('Emitter', [
     FieldDef('kill', FieldType.u8),
     FieldDef('step', FieldType.f64, count: 12),
-    FieldDef('look', FieldType.f64, count: 18),
+    FieldDef('look', FieldType.f64, count: 20),
     FieldDef('planes', FieldType.f64, count: 6, pool: true),
   ]),
 ]);
@@ -929,7 +929,7 @@ final class EmitterTable extends Table {
   static final _slots = RefSlots();
   static var _open = const <EmitterTable>[];
   static const stepStride = 12;
-  static const lookStride = 18;
+  static const lookStride = 20;
   static const planesStride = 6;
   static const _planes$pool = 3;
   int _ref = 0;
@@ -1080,7 +1080,7 @@ final class EmitterTable extends Table {
     final l = locations[id];
     return rawF64[((l & 0xFFFFF000) >>> 1) +
         archetypeInfo[(l >>> 32) * _e + 27] +
-        (l & 0xFFF) * 18 +
+        (l & 0xFFF) * 20 +
         k];
   }
 
@@ -1091,7 +1091,7 @@ final class EmitterTable extends Table {
     final e = (l >>> 32) * _e;
     final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
-    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 18 + k;
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 20 + k;
     scratchD[0] = v;
     final b = scratchL[0];
     if (rawI64[i] != b) {
@@ -1105,7 +1105,7 @@ final class EmitterTable extends Table {
     final i =
         ((l & 0xFFFFF000) >>> 1) +
         archetypeInfo[(l >>> 32) * _e + 27] +
-        (l & 0xFFF) * 18 +
+        (l & 0xFFF) * 20 +
         0;
     out.setRange(at, at + lookStride, rawF64, i);
   }
@@ -1115,7 +1115,7 @@ final class EmitterTable extends Table {
     final e = (l >>> 32) * _e;
     final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
-    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 18 + 0;
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 20 + 0;
     for (var k = 0; k < lookStride; k++) {
       scratchD[0] = src[at + k];
       final b = scratchL[0];
