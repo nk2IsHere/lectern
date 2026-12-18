@@ -215,11 +215,13 @@ final class PropsReader {
     _place(set);
     final info = _t!.propRecords.infoData, inf = _pInf[set] + i * _infoWords;
     final h = _halves[_reader!.slot], w = (_pWrd[set] + i * _wordsPer) * 2;
-    if (keys[at] != crc || keys[at + 1] != (info[inf] << 32 | info[inf + 3])) {
+    if (keys[at] != crc ||
+        keys[at + 1] != (info[inf] << 32 | info[inf + 3]) ||
+        keys[at + 2] != info[inf + 1]) {
       return false;
     }
     for (var k = 0; k < 8; k += 2) {
-      if (keys[at + 2 + (k >> 1)] != (h[w + k + 1] << 32 | h[w + k])) {
+      if (keys[at + 3 + (k >> 1)] != (h[w + k + 1] << 32 | h[w + k])) {
         return false;
       }
     }
@@ -234,8 +236,9 @@ final class PropsReader {
     final h = _halves[_reader!.slot], w = (_pWrd[set] + i * _wordsPer) * 2;
     keys[at] = crc;
     keys[at + 1] = info[inf] << 32 | info[inf + 3];
+    keys[at + 2] = info[inf + 1];
     for (var k = 0; k < 8; k += 2) {
-      keys[at + 2 + (k >> 1)] = h[w + k + 1] << 32 | h[w + k];
+      keys[at + 3 + (k >> 1)] = h[w + k + 1] << 32 | h[w + k];
     }
   }
 
@@ -503,11 +506,13 @@ final class PropsReader {
 }
 
 /// The values that a reader gave as [PropValue]s by their records, each
-/// with the record's key, its type and form and its value's four words. A
-/// value is the same object while its record holds the same type, form and
-/// words, a value written again unchanged included.
+/// with the record's key, its type and form, its version and its value's
+/// four words. A value is the same object while its record holds them. A
+/// String's id can be given again to another String, and a value of the
+/// object form can be encoded again at the same place, which the version
+/// and the encoding's number in the words tell apart.
 final class _ReadMemo {
-  static const _stride = 6;
+  static const _stride = 7;
   var _recs = Int64List(1024);
   var _keys = Int64List(1024 * _stride);
   var _vals = List<PropValue?>.filled(1024, null);

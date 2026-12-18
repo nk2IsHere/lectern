@@ -91,8 +91,10 @@ final class _PropRows {
   Int32List foundOwner = Int32List(0);
   Int32List foundSlots = Int32List(0);
 
-  /// The bound slot's encoded values of the object form.
+  /// The bound slot's encoded values of the object form, and the
+  /// encodings so far.
   Uint8List bytes = Uint8List(0);
+  int encodings = 0;
 
   /// The sets and keys whose values of the object form changed in place
   /// since the last publish, which encodes them again once each.

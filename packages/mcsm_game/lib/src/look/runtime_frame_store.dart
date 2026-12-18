@@ -55,9 +55,10 @@ extension _StoreReads on RuntimeFrameSource {
     }
     // Each key's record, its form and its value's words, or for the object
     // form a hash of its bytes: a key written again with the same value
-    // reads as the same.
+    // reads as the same. A String's id can go to another String once no
+    // record holds it, which the record's version tells apart.
     // alloc: once per agent
-    final recs = memo.propsRecs ??= Int64List(_lookKeys.length * 4);
+    final recs = memo.propsRecs ??= Int64List(_lookKeys.length * 5);
     var same =
         memo.read &&
         memo.storeOf == s.attaches &&
@@ -66,7 +67,7 @@ extension _StoreReads on RuntimeFrameSource {
         memo.propsOf == p.store;
     for (var k = 0; k < _lookKeys.length; k++) {
       final rec = p.get(set, _lookKeys[k]);
-      var form = -1, a = 0, b = 0;
+      var form = -1, a = 0, b = 0, v = 0;
       if (rec >= 0) {
         form = p.formAt(rec);
         if (form == 0) {
@@ -74,18 +75,21 @@ extension _StoreReads on RuntimeFrameSource {
         } else {
           a = p.bitsAt(rec, 0);
           b = p.bitsAt(rec, 1);
+          v = p.versionAt(rec);
         }
       }
-      final at = k * 4;
+      final at = k * 5;
       if (recs[at] != rec ||
           recs[at + 1] != form ||
           recs[at + 2] != a ||
-          recs[at + 3] != b) {
+          recs[at + 3] != b ||
+          recs[at + 4] != v) {
         same = false;
         recs[at] = rec;
         recs[at + 1] = form;
         recs[at + 2] = a;
         recs[at + 3] = b;
+        recs[at + 4] = v;
       }
     }
     _walk.keyAsks++;

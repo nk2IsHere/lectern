@@ -245,7 +245,9 @@ extension PropSetBytes on PropSet {
     r.stampBytes(_e, from, from + n);
     r.wordBits[at] = _bused;
     r.wordBits[at + 1] = n;
-    r.stampWords(_e, at, at + 2);
+    // The encoding's number, which a reader's memo tells it by.
+    r.wordBits[at + 2] = ++r.encodings;
+    r.stampWords(_e, at, at + 3);
     _bused += n;
     _blive += n;
   }
