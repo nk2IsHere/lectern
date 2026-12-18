@@ -151,7 +151,11 @@ extension ChoreEngineClocks on ChoreEngine {
       for (var k = 0; k < bs.length; k++) {
         final b = bs[k];
         if (b.controller.clock >= 0) {
-          _bindingOf[b.controller.clock] = null;
+          final id = b.controller.clock, sound = b.controller.clocks!.tables;
+          if (sound.soundClock.has(id)) {
+            _noteLetGo(b, sound.soundClock.order(id));
+          }
+          _bindingOf[id] = null;
           b.unbindClock();
           _clockRows[depth]--;
         }

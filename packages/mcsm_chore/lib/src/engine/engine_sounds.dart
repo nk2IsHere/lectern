@@ -12,6 +12,12 @@ extension ChoreEngineSounds on ChoreEngine {
   /// list is kept until the next call.
   List<ResourceBinding> soundBindings() {
     final out = _sounds..clear();
+    // A snapshot's restore leaves its roots without clocks until the next
+    // values pass.
+    final roots = _roots;
+    for (var i = 0; i < roots.length; i++) {
+      if (roots[i].clockEntity < 0) _bindRoot(roots[i]);
+    }
     final p = _posesOrNull;
     if (p == null) return out;
     final t = p.tables;
@@ -36,6 +42,53 @@ extension ChoreEngineSounds on ChoreEngine {
       out.add(_bindingOf[keys[i] & 0xFFFFF]!);
     }
     return out;
+  }
+
+  /// The updated bindings of the voice, sound and snapshot resources of
+  /// [roots], chores that left since the controller pass, in the walk's
+  /// order, root by root in the order of [roots]. The list is kept until the
+  /// next call.
+  List<ResourceBinding> soundBindingsOf(List<ChoreInst> roots) {
+    final out = _sounds..clear();
+    final gone = _letGo, order = _letGoOrder;
+    for (var r = 0; r < roots.length; r++) {
+      final from = out.length;
+      for (var i = 0; i < gone.length; i++) {
+        final b = gone[i];
+        if (!b.updated ||
+            !identical(ChoreEngine._rootOf(b.agentInst.inst), roots[r])) {
+          continue;
+        }
+        // An insertion by walk order within the root.
+        var k = out.length;
+        out.add(b);
+        while (k > from && _orderOf(out[k - 1]) > order[i]) {
+          out[k] = out[k - 1];
+          k--;
+        }
+        out[k] = b;
+      }
+    }
+    return out;
+  }
+
+  double _orderOf(ResourceBinding b) {
+    final gone = _letGo;
+    for (var i = 0; i < gone.length; i++) {
+      if (identical(gone[i], b)) return _letGoOrder[i];
+    }
+    return 0;
+  }
+
+  /// Notes [b], whose sound clock of walk order [order] is let go.
+  void _noteLetGo(ResourceBinding b, double order) {
+    final n = _letGo.length;
+    if (n == _letGoOrder.length) {
+      // alloc: more sound clocks let go in a frame than ever before
+      _letGoOrder = Float64List(n * 2)..setAll(0, _letGoOrder);
+    }
+    _letGoOrder[n] = order;
+    _letGo.add(b);
   }
 
   void _growSoundKeys() {

@@ -237,7 +237,9 @@ class ChoreEngine {
     _roots.add(inst);
     if (_advancing) _passAdded.add(inst);
     _playingVersion++;
-    _unrouteTree(inst);
+    // The tree's clocks from its play on, so that every reader of its
+    // bindings reads the store.
+    _bindRoot(inst);
     if (start) c.play();
     // Added after the play, whose activation the attachments above stand
     // for: from now on each reactivation (a `ControllerStop`'d chore
@@ -269,6 +271,7 @@ class ChoreEngine {
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
     removedSincePass.clear();
+    _letGo.clear();
     // UpdateAll does nothing when dt ≤ 0.
     _pathDt = dt > 0 ? dt : 0;
     if (dt <= 0) return;
@@ -538,6 +541,12 @@ class ChoreEngine {
   PosesTables? _soundTables;
   var _soundKeys = Int64List(64), _soundScratch = Int64List(64);
   final _sounds = KeptList<ResourceBinding>();
+
+  /// The sound clocks let go since the controller pass, each with its walk
+  /// order, for [ChoreEngineSounds.soundBindingsOf].
+  // alloc: once per engine
+  final _letGo = KeptList<ResourceBinding>();
+  var _letGoOrder = Float64List(16);
 
   /// The records of the agent that the poses pass gathers, null in the
   /// values pass.

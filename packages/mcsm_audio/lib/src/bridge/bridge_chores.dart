@@ -8,38 +8,6 @@ const _lineStartLead = 0.001;
 extension _BridgeChores on AudioBridge {
   void _updateChoreSounds(double now) {
     final live = <ResourceBinding, ChoreInst>{};
-    void walk(ChoreInst inst) {
-      // Indexed, not through [ChoreInst.bindings]' expand iterator (an
-      // iterator per agent per chore each frame).
-      final agents = inst.agents;
-      for (var ai = 0; ai < agents.length; ai++) {
-        final bs = agents[ai].bindings;
-        for (var bi = 0; bi < bs.length; bi++) {
-          final b = bs[bi];
-          // A nested chore is watched once its resource in the parent has
-          // been updated: before, its controller holds the defaults
-          // (contribution 1), and a block at its time 0 would start at the
-          // parent's start, though the parent keeps it at contribution 0 until
-          // its block [ORACLE ep104 env_farlandsSwamp_cs_fightOutro_1].
-          if (b.nested case final n? when b.updated) walk(n);
-          // The same holds for a top-level chore's own resources: a chore the
-          // frame's Lua started after the chore update has its controllers at
-          // their defaults (time 0, contribution 1) until its first update, so
-          // its sounds start on the next frame, from the resource's real time
-          // (see formats/telltale/sound-runtime.md, "When a chore's sounds
-          // first start").
-          if (!b.updated) continue;
-          if (!b.resource.enabled) continue;
-          if (b.resource.kind
-              case ResourceKind.soundEvent ||
-                  ResourceKind.languageRes ||
-                  ResourceKind.soundSnapshot) {
-            live[b] = inst;
-          }
-        }
-      }
-    }
-
     // The playing chores' resources in the walk's order, from their clocks.
     // The same rules hold there. A nested chore's resources count once its
     // own resource is updated, and each resource once it is updated itself.
@@ -48,21 +16,18 @@ extension _BridgeChores on AudioBridge {
       final b = bs[i];
       if (b.resource.enabled) live[b] = b.agentInst.inst;
     }
-    // The chores played since the chore update have no clocks yet. They
-    // come last in the playing order.
-    for (final root in rt.engine.playing) {
-      if (root.clockEntity < 0) walk(root);
-    }
     // Minecraft2.exe's sound frame runs right after the controller pass, so
     // a chore removed later in the frame (a Lua kill) still starts its due
     // sounds there; the next frame's pass stops them (formats/s2/
-    // sound-frame.md, "A chore removed after the sound frame"). Their
-    // clocks have left the store with them.
+    // sound-frame.md, "A chore removed after the sound frame"). The engine
+    // keeps their sound clocks of this frame.
     final gone = rt.engine.rules.soundFrame
         ? rt.engine.removedSincePass
         : const <ChoreInst>[];
-    for (final root in gone) {
-      walk(root);
+    final gs = rt.engine.soundBindingsOf(gone);
+    for (var i = 0; i < gs.length; i++) {
+      final b = gs[i];
+      if (b.resource.enabled) live[b] = b.agentInst.inst;
     }
     // Resources whose chore stopped: their controller stopped (rc callback).
     for (final b in [..._watched.keys]) {

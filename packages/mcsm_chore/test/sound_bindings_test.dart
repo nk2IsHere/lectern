@@ -32,6 +32,28 @@ List<ResourceBinding> _walk(ChoreEngine e) {
   return out;
 }
 
+/// [_walk] of root [root] alone.
+List<ResourceBinding> _walkOf(ChoreInst root) {
+  final out = <ResourceBinding>[];
+  void walk(ChoreInst ci) {
+    for (final ai in ci.agents) {
+      for (final b in ai.bindings) {
+        if (b.nested case final n? when b.updated) walk(n);
+        if (!b.updated) continue;
+        if (b.resource.kind
+            case ResourceKind.languageRes ||
+                ResourceKind.soundEvent ||
+                ResourceKind.soundSnapshot) {
+          out.add(b);
+        }
+      }
+    }
+  }
+
+  walk(root);
+  return out;
+}
+
 Map<String, Object?> _sound(String name, double at) => resource(
   resName: name,
   typeCrc: TypeCrc.soundEvent,
@@ -93,5 +115,12 @@ void main() {
     e.advance(1 / 30);
     e.evaluate();
     expect(e.soundBindings(), _walk(e));
+    // Two chores that leave after the controller pass, the later one first.
+    final gone = [e.playing.elementAt(1), e.playing.first];
+    final goneWalk = [for (final r in gone) ..._walkOf(r)];
+    for (final r in gone) {
+      r.controller.kill();
+    }
+    expect(e.soundBindingsOf(gone), goneWalk);
   });
 }
