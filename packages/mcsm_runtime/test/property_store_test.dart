@@ -600,6 +600,60 @@ void main() {
     }
   });
 
+  test('every write reaches each slot as a logged range', () {
+    // The writes in place of the info and the value words reach the next
+    // slot as logged ranges, from the five frames since the slot's last
+    // one. A reader that binds every frame sees each one, and so does one
+    // that binds every 11th frame.
+    final s = PropertyStore();
+    final sets = [for (var i = 0; i < 40; i++) s.named('lg$i')];
+    for (var i = 1; i < sets.length; i++) {
+      if (i % 4 == 0) sets[i].addParent(sets[i ~/ 2]);
+    }
+    final a = PropsReader(), b = PropsReader(keepMost: 1);
+    var seed = 11;
+    int next(int n) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed % n;
+    }
+
+    void same(PropsReader r) {
+      for (final set in sets) {
+        final e = r.setOf(set.storeKey!);
+        expect(r.live(e), isTrue);
+        expect('${r.ownKeysOf(e)}', '${set.ownKeys.toList()}');
+        for (final k in set.ownKeys) {
+          expect('${r.ownPropValue(e, k)}', '${set.own(k)}', reason: '$k');
+        }
+      }
+    }
+
+    for (var frame = 0; frame < 120; frame++) {
+      for (var w = next(30); w > 0; w--) {
+        final set = sets[next(sets.length)], k = next(12) + 1;
+        switch (next(10)) {
+          case 0:
+            set.removeKey(k);
+          case 1:
+            set.setLocal(k, 'String', 'v${next(5)}');
+          case 2:
+            set.setLocal(k, 'Vector3', [next(9) + 0.5, 1.0, 2.0]);
+          default:
+            set.setLocal(k, 'int32', next(1000));
+        }
+      }
+      final t = s.takeTables();
+      a.apply(t);
+      b.apply(t);
+      final store = s.storesMade, f = s.publish();
+      expect(a.bind(store, f), isTrue);
+      same(a);
+      if (frame % 11 == 0 && b.bind(store, f)) same(b);
+    }
+    a.close();
+    b.close();
+  });
+
   test('a reader reads the published frames in place', () {
     final s = PropertyStore();
     final base = s.named('rbase')

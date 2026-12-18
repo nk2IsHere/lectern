@@ -18,6 +18,7 @@ part 'prop_backed.dart';
 part 'prop_bytes.dart';
 part 'prop_census.dart';
 part 'prop_memo.dart';
+part 'prop_record_log.dart';
 part 'prop_check.dart';
 part 'prop_rows.dart';
 part 'prop_set.dart';

@@ -75,6 +75,9 @@ final class _PropRows {
   /// whole copies of a store's first frames.
   int copiedTotal = 0, copiedFrames = 0;
 
+  /// The ranges of the records written in place in the last frames.
+  final _log = _RecordLog();
+
   /// The census of the pages changed, when one is asked for.
   _PageCensus? census;
 
@@ -295,6 +298,8 @@ final class _PropRows {
     _storeNew = true;
     // The writes land in the open frame, which [publish] publishes.
     _w.begin(frame = 1);
+    _newLog(_w.slots);
+    _log.slotFrames[_w.slot] = frame;
     open = true;
     _entryWords = _w.layout.slots.entryWords;
     _poolData = _w.layout.poolData;
@@ -357,22 +362,26 @@ final class _PropRows {
       frame++;
       open = true;
       _bind();
+      copiedTotal += _replayLog();
       return;
     }
     _encodeMutated();
     final s = _w.slot;
     _w.publish();
+    _log.latest = s;
     _censusPages(s);
     published++;
     _memory.closeDue(published);
     open = _w.begin(++frame);
     if (open) {
       // A slot's first begin in a store copies the whole store.
-      if (_w.copiedBytes < _w.layout.size) {
-        copiedTotal += _w.copiedBytes;
+      final whole = _w.copiedBytes == _w.layout.size;
+      _bind();
+      final ranges = _replayLog();
+      if (!whole) {
+        copiedTotal += _w.copiedBytes + ranges;
         copiedFrames++;
       }
-      _bind();
       return;
     }
     // Readers that have not run since hold every slot. The slot just
@@ -400,11 +409,12 @@ final class _PropRows {
     }
   }
 
-  /// [stamped] for the value words [from] to [to] of [id].
+  /// Logs the value words [from] to [to] of [id], which the next begin
+  /// copies as a range (`prop_record_log.dart`).
   @pragma('vm:prefer-inline')
   void stampWords(int id, int from, int to) {
     census?.wordWrites++;
-    stamped(_t.propRecords, 2, 8, id, from, to);
+    _logWords(from, to);
   }
 
   /// [stamped] for the parents [from] to [to] of [id].
@@ -598,19 +608,20 @@ final class _PropRows {
   ) {
     _t.propRecords
       ..setCrc(id, i, 0, crc & 0xFFFFFFFF)
-      ..setCrc(id, i, 1, crc >>> 32)
-      ..setInfo(id, i, 0, type)
-      ..setInfo(id, i, 1, version & 0xFFFFFFFF)
-      ..setInfo(id, i, 2, kind)
-      ..setInfo(id, i, 3, form);
+      ..setCrc(id, i, 1, crc >>> 32);
+    final at = infoOf(id) + i * _infoWords;
+    _setInfo(at, 0, type);
+    _setInfo(at, 1, version & 0xFFFFFFFF);
+    _setInfo(at, 2, kind);
+    _setInfo(at, 3, form);
   }
 
   /// Marks record [i] of [id] removed at [version]. Its words hold nothing.
   void remove(int id, int i, int version) {
-    _t.propRecords
-      ..setInfo(id, i, 1, version & 0xFFFFFFFF)
-      ..setInfo(id, i, 2, _kindRemoved)
-      ..setInfo(id, i, 3, _formObject);
+    final at = infoOf(id) + i * _infoWords;
+    _setInfo(at, 1, version & 0xFFFFFFFF);
+    _setInfo(at, 2, _kindRemoved);
+    _setInfo(at, 3, _formObject);
   }
 
   /// Sets [id]'s length to [used] records.
