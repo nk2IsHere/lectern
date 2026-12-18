@@ -110,7 +110,7 @@ final class PropsReader {
     ];
     _bits = r.poolViews(2).i64();
     _floats = r.poolViews(2).f64();
-    _bytes = [for (final v in r.poolViews(8).u8()) ByteData.sublistView(v)];
+    _bytes = [for (final v in r.poolViews(5).u8()) ByteData.sublistView(v)];
     this.store = store;
     _binds++;
     serial++;

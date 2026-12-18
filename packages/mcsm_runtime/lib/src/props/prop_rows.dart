@@ -13,9 +13,9 @@ const _infoWords = 4;
 int _keyHash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
 
 /// The rows of a [PropertyStore]'s sets. A set gets an entity when it is
-/// made, with its flags, write target and versions ([PropsTable]), its
-/// parents ([PropParentsTable]) and the answers of its parents for keys
-/// that it lacks ([PropFoundTable]). At its first key it gets its records
+/// made, with its flags, write target and version ([PropsTable]) and its
+/// parents ([PropParentsTable]), and the same entity in the store of the
+/// sim's memos (`prop_memo.dart`). At its first key it gets its records
 /// in insertion order ([PropRecordsTable]) and an open-addressing index
 /// over them ([PropIndexTable]). A record's words hold its value unless the
 /// value has the object form. The values are also a Dart table beside the
@@ -28,6 +28,7 @@ final class _PropRows {
   // alloc-cold: once per property store
   _PropRows() {
     _make();
+    _makeMemo();
     _finalizer.attach(this, _memory, detach: this);
   }
 
@@ -49,10 +50,17 @@ final class _PropRows {
     'PropRecords.words': 8192,
     'PropIndex.entries': 16384,
     'PropParents.ids': 4096,
+    'PropBytes.data': 1 << 18,
+  };
+
+  /// The store of the sim's memos, which is never published, and the
+  /// sizes of its pools.
+  late FrameWriter _mw;
+  late PropsMemoTables _m;
+  final _memoPools = <String, int>{
     'PropFound.crc': 16384,
     'PropFound.owner': 16384,
     'PropFound.hash': 32768,
-    'PropBytes.data': 1 << 18,
   };
 
   /// Moves when the store is made again.
@@ -92,8 +100,9 @@ final class _PropRows {
   Float64List wordFloats = Float64List(0);
   Int32List index = Int32List(0);
 
-  /// The bound slot's parent entities, the found answers' crcs with one
-  /// int64 an answer, their owners and their index slots.
+  /// The bound slot's parent entities, and from the store of the sim's
+  /// memos the found answers' crcs with one int64 an answer, their owners
+  /// and their index slots.
   Int32List parentIds = Int32List(0);
   Int64List foundCrc = Int64List(0);
   Int32List foundOwner = Int32List(0);
@@ -290,7 +299,6 @@ final class _PropRows {
     _entryWords = _w.layout.slots.entryWords;
     _poolData = _w.layout.poolData;
     values = List<PropValue?>.filled(_pools['PropRecords.crc']!, null);
-    found = List<PropValue?>.filled(_pools['PropFound.crc']!, null);
     final e = _w.spawn();
     _t.propIndex
       ..add(e)
@@ -308,8 +316,6 @@ final class _PropRows {
   var _crcs = <Int64List>[], _infos = <Uint32List>[];
   var _bits = <Int64List>[], _floats = <Float64List>[];
   var _indexes = <Int32List>[], _parents = <Int32List>[];
-  var _foundCrcs = <Int64List>[], _owners = <Int32List>[];
-  var _hashes = <Int32List>[];
   var _byteViews = <Uint8List>[];
 
   // alloc-cold: the views of a store's slots
@@ -324,10 +330,7 @@ final class _PropRows {
     _floats = _w.poolViews(2).f64();
     _indexes = _w.poolViews(3).i32();
     _parents = _w.poolViews(4).i32();
-    _foundCrcs = pairs(5);
-    _owners = _w.poolViews(6).i32();
-    _hashes = _w.poolViews(7).i32();
-    _byteViews = _w.poolViews(8).u8();
+    _byteViews = _w.poolViews(5).u8();
   }
 
   /// Binds the views of the open frame's slot.
@@ -339,9 +342,6 @@ final class _PropRows {
     wordFloats = _floats[s];
     index = _indexes[s];
     parentIds = _parents[s];
-    foundCrc = _foundCrcs[s];
-    foundOwner = _owners[s];
-    foundSlots = _hashes[s];
     bytes = _byteViews[s];
   }
 
@@ -410,20 +410,10 @@ final class _PropRows {
   void stampParents(int id, int from, int to) =>
       stamped(_t.propParents, 4, 4, id, from, to);
 
-  /// [stamped] for the answers' owners [from] to [to] of [id].
-  @pragma('vm:prefer-inline')
-  void stampOwners(int id, int from, int to) =>
-      stamped(_t.propFound, 6, 4, id, from, to);
-
-  /// [stamped] for the answers' hash slots [from] to [to] of [id].
-  @pragma('vm:prefer-inline')
-  void stampHash(int id, int from, int to) =>
-      stamped(_t.propFound, 7, 4, id, from, to);
-
   /// [stamped] for the bytes [from] to [to] of [id].
   @pragma('vm:prefer-inline')
   void stampBytes(int id, int from, int to) =>
-      stamped(_t.propBytes, 8, 1, id, from, to);
+      stamped(_t.propBytes, 5, 1, id, from, to);
 
   /// The first byte of [id]'s encoded values.
   int bytesOf(int id) => _t.propBytes.dataOffset(id);
@@ -432,7 +422,7 @@ final class _PropRows {
   /// store is made again when the pool has no room.
   void reserveBytes(int id, int cap) {
     if (!_t.propBytes.has(id)) _t.propBytes.add(id);
-    if (!_w.fitsPool(8, id, cap)) _remake(bytes: _room('PropBytes.data', cap));
+    if (!_w.fitsPool(5, id, cap)) _remake(bytes: _room('PropBytes.data', cap));
     _t.propBytes.resizeData(id, cap);
   }
 
@@ -499,10 +489,7 @@ final class _PropRows {
     final id = _w.spawn();
     _t.props.add(id);
     _t.propParents.add(id);
-    _t.propFound.add(id);
-    _t.props
-      ..setFoundStruct(id, -1)
-      ..setDeepClock(id, -1);
+    _spawnMemo(id);
     // alloc: once per set
     _gone.attach(set, id, detach: set);
     while (_setRefs.length <= id) {
@@ -574,67 +561,11 @@ final class _PropRows {
     _t.propParents.resizeIds(id, n);
   }
 
-  /// Gives [id] room for [cap] answers with [used] of them held and [slots]
-  /// empty slots. A range that moves keeps its answers.
-  void reserveFound(int id, int cap, int used, int slots) {
-    final fits =
-        _w.fitsPool(5, id, cap) &&
-        _w.fitsPool(6, id, cap) &&
-        _w.fitsPool(7, id, slots);
-    if (!fits) {
-      _remake(
-        found: _room('PropFound.crc', cap),
-        foundSlots: _room('PropFound.hash', slots),
-      );
-    }
-    _reserveFound(id, cap, used, slots);
-  }
-
-  void _reserveFound(int id, int cap, int used, int slots) {
-    _t.propFound
-      ..resizeCrc(id, cap)
-      ..resizeOwner(id, cap)
-      ..resizeCrc(id, used)
-      ..resizeOwner(id, used)
-      ..resizeHash(id, 0)
-      ..resizeHash(id, slots);
-  }
-
-  /// Writes answer [i] of [id]: [crc] and its [owner].
-  void writeFound(int id, int i, int crc, int owner) {
-    _t.propFound
-      ..setCrc(id, i, 0, crc & 0xFFFFFFFF)
-      ..setCrc(id, i, 1, crc >>> 32)
-      ..setOwner(id, i, owner);
-  }
-
-  /// Sets [id]'s count of answers to [used].
-  void resizeFound(int id, int used) {
-    _t.propFound
-      ..resizeCrc(id, used)
-      ..resizeOwner(id, used);
-  }
-
-  /// The first answer of [id] in the found crc pool.
-  int foundOf(int id) => _t.propFound.crcOffset(id) >> 1;
-
-  /// The first owner of [id]'s answers.
-  int ownersOf(int id) => _t.propFound.ownerOffset(id);
-
-  /// The first slot of [id]'s answers' index.
-  int foundSlotsOf(int id) => _t.propFound.hashOffset(id);
-
   /// The first of [id]'s parents.
   int parentsOf(int id) => _t.propParents.idsOffset(id);
 
   /// [id]'s count of parents.
   int parentCount(int id) => _t.propParents.idsLength(id);
-
-  /// [id]'s count of answers.
-  int foundCount(int id) => _t.propFound.crcLength(id);
-
-  /// [id]'s room for answers.
-  int foundSlotCount(int id) => _t.propFound.hashLength(id);
 
   /// Whether [id] has records.
   bool hasRecords(int id) => _t.propRecords.has(id);
@@ -704,6 +635,7 @@ final class _PropRows {
     final f = foundOf(id);
     found.fillRange(f, f + foundCount(id), null);
     _w.despawn(id);
+    _mw.despawn(id);
     _noteGone(id);
   }
 
@@ -713,8 +645,6 @@ final class _PropRows {
     int? records,
     int? entries,
     int? parents,
-    int? found,
-    int? foundSlots,
     int? bytes,
     bool fromSelf = false,
   }) {
@@ -727,7 +657,7 @@ final class _PropRows {
     final oldWriter = _w;
     final FrameStore old = fromSelf ? self! : _w;
     final oldT = fromSelf ? _selfT! : _t;
-    final oldValues = values, oldFound = this.found;
+    final oldValues = values;
     if (capacity != null) _capacity = capacity;
     if (records != null) {
       _pools['PropRecords.crc'] = records;
@@ -736,11 +666,6 @@ final class _PropRows {
     }
     if (entries != null) _pools['PropIndex.entries'] = entries;
     if (parents != null) _pools['PropParents.ids'] = parents;
-    if (found != null) {
-      _pools['PropFound.crc'] = found;
-      _pools['PropFound.owner'] = found;
-    }
-    if (foundSlots != null) _pools['PropFound.hash'] = foundSlots;
     if (bytes != null) _pools['PropBytes.data'] = bytes;
     final hw = old.highWater;
     final oldBits = fromSelf ? _selfBits[self!.slot] : wordBits;
@@ -757,13 +682,14 @@ final class _PropRows {
       }
       _copySet(oldT, id);
       _copyParents(oldT, id);
-      _copyFound(oldT, oldFound, id);
       if (oldT.propRecords.has(id)) _copyRecords(oldT, oldValues, oldBits, id);
       if (oldT.propBytes.has(id)) _copyBytes(oldT, id);
     }
     for (final id in dead) {
       _w.despawn(id);
     }
+    // The memos' store takes the new capacity with the same ids.
+    if (capacity != null) _remakeMemo();
     gen++;
     self?.close();
     // A reader reads the old store until it binds a frame of this one.
@@ -776,12 +702,7 @@ final class _PropRows {
       ..add(id)
       ..setFlags(id, o.flags(id))
       ..setTarget(id, o.target(id))
-      ..setStamp(id, o.stamp(id))
-      ..setDeepMemo(id, o.deepMemo(id))
-      ..setDeepClock(id, o.deepClock(id))
-      ..setClean(id, o.clean(id))
-      ..setFoundStruct(id, o.foundStruct(id))
-      ..setFoundSnaps(id, o.foundSnaps(id));
+      ..setStamp(id, o.stamp(id));
   }
 
   void _copyParents(PropsTables old, int id) {
@@ -792,25 +713,6 @@ final class _PropRows {
     final at = parentsOf(id);
     parentIds.setRange(at, at + n, o.idsData, p0);
     stampParents(id, at, at + n);
-  }
-
-  void _copyFound(PropsTables old, List<PropValue?> oldFound, int id) {
-    final o = old.propFound;
-    final used = o.crcLength(id), slots = o.hashLength(id);
-    _t.propFound.add(id);
-    _reserveFound(id, slots >> 1, used, slots);
-    final c0 = o.crcOffset(id), w0 = o.ownerOffset(id), s0 = o.hashOffset(id);
-    final to = foundOf(id);
-    for (var i = 0; i < used; i++) {
-      _t.propFound
-        ..setCrc(id, i, 0, o.crcData[c0 + 2 * i])
-        ..setCrc(id, i, 1, o.crcData[c0 + 2 * i + 1])
-        ..setOwner(id, i, o.ownerData[w0 + i]);
-    }
-    final st = foundSlotsOf(id);
-    foundSlots.setRange(st, st + slots, o.hashData, s0);
-    stampHash(id, st, st + slots);
-    found.setRange(to, to + used, oldFound, c0 >> 1);
   }
 
   void _copyBytes(PropsTables old, int id) {
@@ -866,7 +768,7 @@ final class _PropRows {
 /// The native memory of a store of rows, which the finalizer frees when
 /// the store is let go.
 final class _RowsMemory {
-  FrameWriter? writer;
+  FrameWriter? writer, memoWriter;
 
   /// The stores made again that readers may still read, each with the
   /// count of published frames at which it closes.
@@ -898,6 +800,7 @@ final class _RowsMemory {
     }
     retired.clear();
     if (writer case final w?) _close(w);
+    if (memoWriter case final w?) _close(w);
   }
 
   /// A reader that never detaches keeps the store's slots, which only

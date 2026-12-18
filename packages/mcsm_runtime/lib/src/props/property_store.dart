@@ -12,10 +12,12 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../core/runtime.dart' show manifestAgentKeys;
 import 'props.g.dart';
+import 'props_memo.g.dart';
 
 part 'prop_backed.dart';
 part 'prop_bytes.dart';
 part 'prop_census.dart';
+part 'prop_memo.dart';
 part 'prop_check.dart';
 part 'prop_rows.dart';
 part 'prop_set.dart';

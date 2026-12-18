@@ -9,9 +9,6 @@ const _poolNames = [
   'words',
   'index',
   'parents',
-  'found crc',
-  'found owner',
-  'found hash',
   'bytes',
 ];
 
@@ -77,9 +74,6 @@ extension _PropRowsCensus on _PropRows {
       u8(_bits[s]),
       u8(_indexes[s]),
       u8(_parents[s]),
-      u8(_foundCrcs[s]),
-      u8(_owners[s]),
-      u8(_hashes[s]),
       _byteViews[s],
     ]);
   }

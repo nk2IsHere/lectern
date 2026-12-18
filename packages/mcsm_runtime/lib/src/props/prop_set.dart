@@ -143,12 +143,12 @@ class PropSet {
     return _deepVersion(_epoch, store.clock);
   }
 
-  bool get _deepClean => _rows._t.props.clean(_e) != 0;
-  set _deepClean(bool v) => _rows._t.props.setClean(_e, v ? 1 : 0);
-  int get _deepAt => _rows._t.props.deepClock(_e).toInt();
-  set _deepAt(int v) => _rows._t.props.setDeepClock(_e, v.toDouble());
-  int get _deepMemo => _rows._t.props.deepMemo(_e).toInt();
-  set _deepMemo(int v) => _rows._t.props.setDeepMemo(_e, v.toDouble());
+  bool get _deepClean => _rows._m.memo.clean(_e) != 0;
+  set _deepClean(bool v) => _rows._m.memo.setClean(_e, v ? 1 : 0);
+  int get _deepAt => _rows._m.memo.deepClock(_e).toInt();
+  set _deepAt(int v) => _rows._m.memo.setDeepClock(_e, v.toDouble());
+  int get _deepMemo => _rows._m.memo.deepMemo(_e).toInt();
+  set _deepMemo(int v) => _rows._m.memo.setDeepMemo(_e, v.toDouble());
   static int _cuts = 0;
 
   // Parent walks mark sets with the walk's epoch instead of collecting them
