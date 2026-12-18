@@ -234,6 +234,16 @@ class AgentWorld {
   /// was recorded or dropped.
   void Function(String key)? onLocation;
 
+  /// Gives [to] each agent's pose with its lower-cased name, in the order of
+  /// the records, as [onPose] received them. A reader that starts after the
+  /// poses were set, such as a frame store made after a snapshot was read,
+  /// takes them this way.
+  void visitPoses(void Function(String key, Map<String, JointValue>? pose) to) {
+    for (final r in _posed.values) {
+      if (r.pose case final p?) to(r.key, p);
+    }
+  }
+
   // alloc-cold: a snapshot
   /// The poses or the absolute poses by lower-cased name, in their order.
   Map<String, Map<String, JointValue>> _posesOf(bool absolute) {

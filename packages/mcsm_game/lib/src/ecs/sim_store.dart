@@ -29,7 +29,11 @@ final class SimStore implements AnchorSink, PoseTarget {
   SimStore(this.game, {this.checked = false}) {
     game.runtime.world
       ..onPose = _poseSet
-      ..onLocation = _locationSet;
+      ..onLocation = _locationSet
+      // The poses that a snapshot set before the store existed. The first
+      // frame writes the poses over a skeleton whole, and the others go out
+      // with the frame's snapshot as noted.
+      ..visitPoses(_poseSet);
   }
 
   final GameSession game;
