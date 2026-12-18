@@ -6,6 +6,10 @@ part of 'property_store.dart';
 /// with the replica's own, which a run of the routes proves the reads with.
 const _checkReads = bool.fromEnvironment('MCSM_PROPS_READ_CHECK');
 
+/// Added to the deep versions read in place, which keeps them apart from a
+/// replica's own.
+const _backedVersions = 1 << 40;
+
 extension PropSetBacked on PropSet {
   /// The entity of this set in [b]'s bound frame, found by the set's store
   /// key or by its id in the published store, or 0 when the published store
@@ -32,12 +36,12 @@ extension PropSetBacked on PropSet {
     final PropValue? v;
     if (rec < 0) {
       v = null;
-    } else if (b.formAt(rec) == _formObject) {
+    } else if (b.formAt(rec) == _formObject && store.appliesDelta) {
       v = own ? _ownValue(crc) : _localGet(crc);
     } else {
       v = b.recordValue(rec, crc);
     }
-    if (_checkReads) {
+    if (_checkReads && store.appliesDelta) {
       final mine = own ? _ownValue(crc) : _localGet(crc);
       if (!_sameRead(v, mine)) {
         throw StateError(
@@ -56,7 +60,9 @@ extension PropSetBackedOwn on PropSet {
   PropValue? _backedOwn(PropsReader b, int e, int crc) {
     final rec = b.own(e, crc);
     if (rec < 0) return null;
-    if (b.formAt(rec) == _formObject) return _ownValue(crc);
+    if (b.formAt(rec) == _formObject && store.appliesDelta) {
+      return _ownValue(crc);
+    }
     return b.recordValue(rec, crc);
   }
 }

@@ -19,6 +19,9 @@ final class PropTables {
     this.types = const [],
     this.stringIds = const [],
     this.strings = const [],
+    this.marked = const [],
+    this.changed = const [],
+    this.structMoved = false,
   });
 
   final StoreDescriptor? descriptor;
@@ -43,6 +46,18 @@ final class PropTables {
   /// place in [strings].
   final List<int> stringIds;
   final List<String> strings;
+
+  /// The crc64s of the keys written or removed in any set since the last
+  /// tables, each once.
+  final List<int> marked;
+
+  /// The entities of the sets changed since the last tables and of every
+  /// set that inherits from one of them, each once.
+  final List<int> changed;
+
+  /// A change of any set's parents or keys wholesale, or a snapshot's read,
+  /// which may move every inherited value.
+  final bool structMoved;
 }
 
 extension _PropRowsTables on _PropRows {
@@ -66,21 +81,56 @@ extension _PropRowsTables on _PropRows {
 
   /// The changes since the last call, null when none. The first call and
   /// the first after the store was made again send the store whole.
-  PropTables? takeTables() {
-    if (!_tablesOn || _storeNew) return _whole();
+  PropTables? takeTables(int struct) {
+    if (!_tablesOn || _storeNew) {
+      _structAt = struct;
+      _endTake();
+      return _whole();
+    }
     if (_madeIds.isEmpty &&
         _goneIds.isEmpty &&
         _freshStrings.isEmpty &&
-        _typesSent == types.length) {
+        _typesSent == types.length &&
+        _touchedN == 0 &&
+        _changedSets.isEmpty &&
+        struct == _structAt) {
       return null;
     }
-    return _changes();
+    final moved = struct != _structAt;
+    _structAt = struct;
+    return _changes(moved);
   }
 
-  // alloc-cold: a frame that made or let go of sets or took type names or
-  // Strings
-  PropTables _changes() {
+  /// Ends a take: the noted keys and sets go.
+  void _endTake() {
+    _touchedN = 0;
+    _changedSets.clear();
+    _takes++;
+  }
+
+  /// The changed sets and the sets that inherit from them, as entities.
+  // alloc-cold: a frame that changed sets
+  List<int> _changedTree() {
+    final out = <int>[];
+    for (var i = 0; i < _changedSets.length; i++) {
+      final s = _changedSets[i];
+      out.add(s._e);
+      for (final c in s._children) {
+        if (_changedAt.length > c._e && _changedAt[c._e] == _takes) continue;
+        noteChanged(c);
+      }
+    }
+    return out;
+  }
+
+  // alloc-cold: a frame that made or let go of sets, took type names or
+  // Strings or wrote keys
+  PropTables _changes(bool moved) {
+    final changed = _changedTree();
     final out = PropTables(
+      marked: Int64List.fromList(_touchedCrcs.sublist(0, _touchedN)),
+      changed: changed,
+      structMoved: moved,
       store: stores,
       sets: [..._madeIds],
       ids: [for (final id in _madeIds) setIdOf[id]],
@@ -102,6 +152,7 @@ extension _PropRowsTables on _PropRows {
     _goneIds.clear();
     _freshStrings.clear();
     _typesSent = types.length;
+    _endTake();
     return out;
   }
 

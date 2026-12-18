@@ -5,7 +5,7 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
-    show KeyMarks, SliceAgent, lowerName, manifestValueOrigin;
+    show KeyMarks, PropKeys, SliceAgent, lowerName, manifestValueOrigin;
 import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -106,7 +106,8 @@ class PropertyStore {
   /// The table changes of the store's own store since the last call, which
   /// its readers apply with the frame ([PropsReader.apply]), null when
   /// none. The first call sends the store whole.
-  PropTables? takeTables() => _rows.takeTables();
+  PropTables? takeTables() =>
+      _rows.takeTables(structClock + PropSet._snapReads);
 
   /// The frames published, the bytes that the last begin copied forward
   /// and the publishes that found every slot held, each of which made the
@@ -218,6 +219,51 @@ class PropertyStore {
     }
   }
 
+  /// Takes a frame's changes from the published store that [backing] reads
+  /// in place of a delta: the keys written mark and count, a structure move
+  /// marks every key, and the changed sets that this store has made become
+  /// [applied]. A replica that takes them applies no delta.
+  void applyTables(PropTables? t) {
+    final b = backing;
+    if (t == null || b == null || identical(t, _tablesApplied)) {
+      _applied = const [];
+      return;
+    }
+    _tablesApplied = t;
+    appliesDelta = false;
+    if (t.structMoved || t.descriptor != null) {
+      structClock++;
+      sharedStructClock++;
+      _keyMarks?.markAll();
+    }
+    final marked = t.marked;
+    // The inherited answers of the sets that the store does not read in
+    // place go with any write.
+    if (marked.isNotEmpty) structClock++;
+    for (var i = 0; i < marked.length; i++) {
+      final crc = marked[i];
+      _keyMarks?.mark(crc);
+      _watched[crc]?.count++;
+    }
+    if (t.changed.isEmpty) {
+      _applied = const [];
+      return;
+    }
+    // alloc: a frame that changed sets
+    final sets = _applied = <PropSet>[];
+    for (final e in t.changed) {
+      final key = e < b.keyOf.length ? b.keyOf[e] : null;
+      if (key == null) continue;
+      if (_sets[key] case final s?) sets.add(s);
+    }
+  }
+
+  PropTables? _tablesApplied;
+
+  /// False once this replica takes its changes as tables ([applyTables]):
+  /// its sets then keep no values that the published store holds.
+  bool appliesDelta = true;
+
   /// The sets that the last [applyDelta] changed, in the delta's order.
   List<PropSet> get applied => _applied;
   List<PropSet> _applied = const [];
@@ -303,6 +349,7 @@ class PropertyStore {
   void _touch(int crc, PropSet set) {
     set._forget(crc);
     _keyMarks?.mark(crc);
+    if (_rows.tablesOn) _rows.noteTouched(crc);
     if (_watched.isEmpty) return;
     final c = _watched[crc];
     if (c == null) return;

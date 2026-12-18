@@ -129,12 +129,19 @@ class PropSet {
     snapKeysFrom = null;
     version = ++store.clock;
     _dirtyDeep();
+    if (_rows.tablesOn) _rows.noteChanged(this);
   }
 
   /// The latest change here or in any ancestor: parents are shared .prop
   /// sets, so a write to one changes every set that inherits it (perf: the
   /// look's and the binding's change-only caches).
   int get deepVersion {
+    // A set read in place has the published store's deep version, above
+    // every version of this store's own clock.
+    if (store.backing case final b? when !store.appliesDelta) {
+      final e = _backedIn(b);
+      if (e > 0) return b.deepVersion(e) + _backedVersions;
+    }
     if (parents.isEmpty) return version;
     if (_deepClean || _deepAt == store.clock) return _deepMemo;
     _epoch++;
@@ -350,6 +357,10 @@ class PropSet {
 
   /// [p] is this set or one of its ancestors (`IsMyParent`, recursive).
   bool isOrInherits(PropSet p) {
+    if (store.backing case final b? when !store.appliesDelta) {
+      final e = _backedIn(b), pe = p._backedIn(b);
+      if (e > 0 && pe > 0) return b.inherits(e, pe);
+    }
     // Visited sets marked with a fresh walk epoch, as [get] does (perf: was
     // a Set and a closure per call; S1's agent-setup callbacks ask this
     // for every agent of a scene).

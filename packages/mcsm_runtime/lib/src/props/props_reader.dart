@@ -239,6 +239,29 @@ final class PropsReader {
     }
   }
 
+  /// Whether [set] is [target] or inherits from it in the bound slot.
+  bool inherits(int set, int target) {
+    if (!live(set)) return false;
+    _epoch++;
+    return _inherits(set, target);
+  }
+
+  bool _inherits(int set, int target) {
+    if (set == target) return true;
+    final r = _reader!;
+    if (!r.isAlive(set)) return false;
+    _place(set);
+    if (set >= _visit.length) _growVisits(set);
+    if (_visit[set] == _epoch) return false;
+    _visit[set] = _epoch;
+    final ids = _t!.propParents.idsData;
+    final at = _pPar[set], n = _pParN[set];
+    for (var i = 0; i < n; i++) {
+      if (_inherits(ids[at + i], target)) return true;
+    }
+    return false;
+  }
+
   /// The latest version of [set] and of its ancestors in the bound slot:
   /// the set's version, which moves at each change of its keys or parents,
   /// or a higher one of an ancestor's. A cycle counts each set once.

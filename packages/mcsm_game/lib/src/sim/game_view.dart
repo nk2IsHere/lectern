@@ -413,7 +413,13 @@ class GameView {
       }
       slice.liveAgentsChanged();
     }
-    runtime.applyPropDelta(f.props);
+    // A view that reads the property store in place takes the frame's
+    // changes from its tables and applies no delta.
+    if (props == null || f.propsFrame == 0) {
+      runtime.applyPropDelta(f.props);
+    } else {
+      runtime.props.applyTables(f.propsTables);
+    }
     if (!lean) _applyWorld(f, store, changes);
     runtime
       ..time = f.time

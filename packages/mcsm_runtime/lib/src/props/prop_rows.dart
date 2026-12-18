@@ -174,6 +174,54 @@ final class _PropRows {
   /// The changes for the readers since the last [_PropRowsTables.takeTables].
   /// They are kept from the first call on, and a new store sends all.
   bool _tablesOn = false, _storeNew = true;
+
+  /// Whether the store notes the changes that its readers get.
+  bool get tablesOn => _tablesOn;
+
+  /// The keys written or removed and the sets changed since the last
+  /// tables, each once, and the take that last noted each.
+  var _touchedCrcs = Int64List(64);
+  int _touchedN = 0;
+  var _touchedAt = Int32List(0);
+  final _changedSets = <PropSet>[];
+  var _changedAt = Int32List(0);
+  int _takes = 1;
+
+  /// The store's structure clock and snapshot reads, summed, at the last
+  /// tables.
+  int _structAt = 0;
+
+  /// Notes a write or removal of [crc] for the next tables.
+  void noteTouched(int crc) {
+    final k = PropKeys.of(crc);
+    if (k >= _touchedAt.length) {
+      // alloc: more keys than noted before
+      _touchedAt = Int32List(k * 2 + 64)
+        ..setRange(0, _touchedAt.length, _touchedAt);
+    }
+    if (_touchedAt[k] == _takes) return;
+    _touchedAt[k] = _takes;
+    if (_touchedN == _touchedCrcs.length) {
+      // alloc: more keys written in a frame than before
+      _touchedCrcs = Int64List(_touchedN * 2)
+        ..setRange(0, _touchedN, _touchedCrcs);
+    }
+    _touchedCrcs[_touchedN++] = crc;
+  }
+
+  /// Notes a change of [s] for the next tables.
+  void noteChanged(PropSet s) {
+    final e = s._e;
+    if (e >= _changedAt.length) {
+      // alloc: more sets than noted before
+      _changedAt = Int32List(e * 2 + 64)
+        ..setRange(0, _changedAt.length, _changedAt);
+    }
+    if (_changedAt[e] == _takes) return;
+    _changedAt[e] = _takes;
+    _changedSets.add(s);
+  }
+
   final _madeIds = <int>[], _goneIds = <int>[], _freshStrings = <int>[];
   int _typesSent = 0;
 

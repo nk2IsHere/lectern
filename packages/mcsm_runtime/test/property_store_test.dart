@@ -769,4 +769,39 @@ void main() {
     expect(local.get(1)?.value, 2.5);
     reader.close();
   });
+
+  test('a replica that takes tables reads in place and follows versions', () {
+    final sim = PropertyStore()..startTracking();
+    final base = sim.create('tbase.prop')!..setLocal(1, 'float', 1.5);
+    sim.agent('bea')
+      ..addParent(base)
+      ..setLocal(2, 'DCArray<int>', [1, 2]);
+    final replica = PropertyStore();
+    final reader = PropsReader();
+    replica.backing = reader;
+    void frame() {
+      sim.takeDelta();
+      final t = sim.takeTables();
+      reader.apply(t);
+      final store = sim.storesMade, f = sim.publish();
+      expect(reader.bind(store, f), isTrue);
+      replica.applyTables(t);
+    }
+
+    frame();
+    final r = replica.agent('bea');
+    final b = replica.byStoreKey('tbase.prop') ?? replica.create('tbase.prop')!;
+    expect(r.get(1)?.value, 1.5);
+    expect(r.get(2)?.value, [1, 2]);
+    expect(r.isOrInherits(b), isTrue);
+    final v0 = r.deepVersion;
+    final marks = replica.keyMarks, tick = marks.tick;
+    base.setLocal(1, 'float', 4.5);
+    frame();
+    expect(r.get(1)?.value, 4.5);
+    expect(r.deepVersion, isNot(v0));
+    expect(marks.tick, greaterThan(tick));
+    expect(replica.applied, contains(r));
+    reader.close();
+  });
 }
