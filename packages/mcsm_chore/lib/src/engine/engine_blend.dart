@@ -11,22 +11,25 @@ extension ChoreEngineBlend on ChoreEngine {
   /// normalised), at the layer controller's own contribution.
   _Parts? _blendLayerParts(ClipLayer l, List<(String, Controller)> b) {
     final c = l.controller;
-    if (c.contribution < 1e-5) return null;
+    if (!_patchOn(_poseOps, c, _patchLayer)) return null;
     final w = c.ownContribution;
     final sk = _skeleton(l.agent);
     final layer = _layer(sk);
     final ops = layer.ops;
     if (!_wantJoints || sk == null || ops == null) return layer.parts();
     final a = ops.assets;
-    ops.writeBlend(layer.joints, w, c.priority);
+    ops
+      ..writeBlend(layer.joints, w, c.priority)
+      ..addPatch(c, null, ops.lastRecord + 4, _patchOwn, 1);
     for (var e = 0; e < b.length; e++) {
       final (anm, ec) = b[e];
       final ew = ec.ownContribution;
-      if (ec.contribution < 1e-5 || ew <= 0) continue;
+      if (!_patchOn(ops, ec, _patchEntry)) continue;
       final clip = _clipFor(l.agent, anm);
       if (clip == null) continue;
       final plan = a.plan(clip, sk, ChoreEngine._noMask, null);
       ops.writeBlendEntry(plan, a.planJoints(plan), ec.time, ew);
+      _patchSample(ops, ec, _patchOwn);
     }
     ops.writeBlendEnd(layer.joints);
     return layer.parts();

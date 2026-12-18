@@ -650,11 +650,19 @@ extension _ChoreGather on ChoreEngine {
       // (see formats/telltale/chore-values.md, "Chore `SkeletonPoseValue`").
       if (_wantJoints && sk != null && !gm.drop) {
         final rPoses = r.poses;
-        // Their bone values of this frame are literal records.
-        if (rPoses.isNotEmpty) ops?.dynamic = true;
         for (var qk = 0; qk < rPoses.length; qk++) {
           final p = rPoses[qk];
           if (p.disabled) continue;
+          // A pose held before its first sample or past its last gives the
+          // same values while it stays there, and its kept records take the
+          // binding's weight of each frame. Between samples its values move
+          // and the agent's records are written each frame.
+          final place = p.placeOf(b.time);
+          if (place.isFinite) {
+            ops?.dynamic = true;
+          } else {
+            ops?.addPatch(p, rc, -1, _patchPlace, place);
+          }
           final mirror = r.flags & 0x10000 != 0 ? sk.mirror : null;
           if (r.flags & 0x10000 != 0 && mirror == null) {
             problems.add(
@@ -735,6 +743,13 @@ extension _ChoreGather on ChoreEngine {
               p.additive,
               w * mw,
             );
+            if (ops != null && !place.isFinite) {
+              final at = ops.lastRecord;
+              ops
+                ..addPatch(rc, null, at + 4, _patchWeight, mw)
+                ..addPatch(rc, null, at + 6, _patchAdditive, 0)
+                ..addPatch(rc, null, at + 7, _patchWeight, mw);
+            }
           }
         }
       }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../mix/mixer.dart' show JointValue;
@@ -40,23 +41,67 @@ final class PoseOps {
   int routed = -1;
   bool reused = false;
 
-  /// Set when the walk wrote values of this frame that no clock holds, of a
-  /// look-at, a `SkeletonPoseValue`, a clip layer or a blend graph.
+  /// Set when the walk wrote values of this frame that no clock holds and no
+  /// patch writes again, of a look-at or a moving `SkeletonPoseValue`.
   bool dynamic = false;
+
+  /// The patches of the records, each a word that the engine writes again
+  /// from [patchFrom] in a frame that keeps them, or a condition under which
+  /// they hold, of [patchKind] with [patchFactor]. [patchWith] is a second
+  /// source where a kind reads one. The records of a clip layer and of a
+  /// held `SkeletonPoseValue` keep their order and change only in these
+  /// words while the conditions hold.
+  // alloc: once per agent's records
+  final patchFrom = KeptList<Object>();
+  // alloc: once per agent's records
+  final patchWith = KeptList<Object?>();
+  // alloc: once per agent's records
+  var patchWord = Int32List(16);
+  // alloc: once per agent's records
+  var patchKind = Int32List(16);
+  // alloc: once per agent's records
+  var patchFactor = Float64List(16);
+  int routedPatches = 0;
+
+  /// The first word of the last record written.
+  int get lastRecord => (count - 1) * opWords;
+
+  /// Adds a patch of [kind] at [word] of the records, -1 for a condition.
+  void addPatch(Object from, Object? other, int word, int kind, double f) {
+    final n = patchFrom.length;
+    if (n == patchWord.length) _growPatches();
+    patchFrom.add(from);
+    patchWith.add(other);
+    patchWord[n] = word;
+    patchKind[n] = kind;
+    patchFactor[n] = f;
+  }
+
+  void _growPatches() {
+    final n = patchWord.length * 2;
+    // alloc: an agent with more patches than any before
+    patchWord = Int32List(n)..setAll(0, patchWord);
+    // alloc: an agent with more patches than any before
+    patchKind = Int32List(n)..setAll(0, patchKind);
+    // alloc: an agent with more patches than any before
+    patchFactor = Float64List(n)..setAll(0, patchFactor);
+  }
 
   /// With the routing check, the records that the frame would have kept,
   /// which its walk's records must equal, and their count. -1 for none.
   Float64List? checkOps;
   int checkCount = -1;
 
-  /// Copies the records that [keep] would keep into [checkOps].
+  /// Copies the records that [keep] would keep into [checkOps] and returns
+  /// them.
   // alloc-cold: the routing check
-  void holdForCheck() {
+  Float64List holdForCheck() {
     final n = routedCount * opWords;
     final c = checkOps;
-    checkOps = c != null && c.length >= n ? c : Float64List(n);
-    checkOps!.setRange(0, n, ops);
+    final held = c != null && c.length >= n ? c : Float64List(n);
+    checkOps = held..setRange(0, n, ops);
     checkCount = routedCount;
+    return held;
   }
 
   /// Whether the records before the finish equal those of [holdForCheck].
@@ -88,6 +133,8 @@ final class PoseOps {
     reused = false;
     dynamic = false;
     routed = -1;
+    patchFrom.length = 0;
+    patchWith.length = 0;
   }
 
   /// Keeps the records before the last frame's first finish for [frame].
@@ -100,6 +147,8 @@ final class PoseOps {
     _finishCount = 0;
     _lookFirst = _lookCount = 0;
     reused = true;
+    patchFrom.length = routedPatches;
+    patchWith.length = routedPatches;
   }
 
   /// Notes the records written so far as this frame's routing for version
@@ -113,6 +162,7 @@ final class PoseOps {
     routedValues = valueCount;
     routedLayers = layers;
     routedHints = hints;
+    routedPatches = patchFrom.length;
     agentLayer = layer;
     routed = dynamic ? -1 : version;
   }

@@ -498,6 +498,7 @@ const snapDiffIgnore = [
   'ChoreEngine._letGo', 'ChoreEngine._letGoOrder',
   'ChoreEngine._route', 'ChoreEngine.routeCheck',
   'ChoreEngine.routeMismatches', 'ChoreEngine.firstRouteMismatch',
+  'ChoreEngine.routeKept', 'ChoreEngine.routeWalked',
   'ChoreAgentInst.lookups', 'ResourceBinding.posePlan',
   'ResourceBinding.mask', 'ResourceBinding.maskSkeleton',
   'ResourceBinding.maskMade',

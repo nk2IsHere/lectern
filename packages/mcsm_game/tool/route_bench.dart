@@ -463,7 +463,8 @@ Future<void> main(List<String> args) async {
   if (routeCheck) {
     final e = g.runtime.engine;
     stdout.writeln(
-      'route check: ${e.routeMismatches} differences'
+      'route check: ${e.routeMismatches} differences in ${e.routeKept} '
+      'kept records, ${e.routeWalked} walked'
       '${e.firstRouteMismatch == null ? '' : ', the first ${e.firstRouteMismatch}'}',
     );
   }

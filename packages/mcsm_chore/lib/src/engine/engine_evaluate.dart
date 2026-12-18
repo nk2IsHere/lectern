@@ -232,8 +232,6 @@ extension ChoreEngineEvaluate on ChoreEngine {
       if (sk == null) continue;
       _poseOps = _opsFor(l.agent);
       if (_poseOps!.reused) continue;
-      // A clip layer's controller is not in the store.
-      _poseOps!.dynamic = true;
       if (_clipLayerParts(l) case final p?) {
         final pri = l.controller.priority;
         (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
@@ -334,7 +332,9 @@ extension ChoreEngineEvaluate on ChoreEngine {
     if (l.blend case final b?) return _blendLayerParts(l, b);
     final c = l.controller;
     final w = c.contribution;
-    if (w < 1e-5) return null;
+    // The kept records hold while the layer adds something or nothing as
+    // now, and take its time and weight of each frame.
+    if (!_patchOn(_poseOps, c, _patchLayer)) return null;
     final clip = _clipFor(l.agent, l.anm);
     if (clip == null) return null;
     final sk = _skeleton(l.agent);
@@ -353,6 +353,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         false,
         -1,
       );
+      _patchSample(ops, c, _patchWeight);
     }
     final pcs = _wantValues ? clip.propertyList : const <Control>[];
     for (var pci = 0; pci < pcs.length; pci++) {

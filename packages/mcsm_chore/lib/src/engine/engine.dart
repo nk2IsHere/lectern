@@ -11,6 +11,7 @@ import 'package:vector_math/vector_math.dart';
 import '../clip/clip.dart';
 import '../clip/mirror.dart';
 import '../clip/quat.dart';
+import '../clip/skeleton_pose.dart' show SkeletonPoseControl;
 import '../mix/groups.dart';
 import '../mix/location_info.dart';
 import '../mix/lookat.dart';
@@ -525,9 +526,10 @@ class ChoreEngine {
   /// Walks every agent in each poses pass and compares the records that the
   /// walk writes with those that the routing would have kept. The
   /// differences are counted in [routeMismatches], the first named in
-  /// [firstRouteMismatch].
+  /// [firstRouteMismatch]. [routeKept] counts the agents' records that the
+  /// routing would have kept and [routeWalked] those it would have walked.
   bool routeCheck = false;
-  int routeMismatches = 0;
+  int routeMismatches = 0, routeKept = 0, routeWalked = 0;
   String? firstRouteMismatch;
 
   /// The binding of each clock entity of the pose store, by its id, and the

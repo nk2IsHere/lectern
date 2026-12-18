@@ -24,6 +24,13 @@ final class _PoseRouting {
   int axisGathers = 0;
 }
 
+// The kinds of a record's patch ([PoseOps.patchKind]): a word of its
+// controller's time, contribution times the factor or own contribution, or
+// a condition that the records hold under, of a clip layer, a blend entry or
+// a held `SkeletonPoseValue`'s place.
+const _patchTime = 0, _patchWeight = 1, _patchOwn = 2, _patchAdditive = 3;
+const _patchLayer = 4, _patchEntry = 5, _patchPlace = 6;
+
 extension ChoreEngineRouting on ChoreEngine {
   int get _axisGathers => _route.axisGathers;
   set _axisGathers(int v) => _route.axisGathers = v;
@@ -108,16 +115,75 @@ extension ChoreEngineRouting on ChoreEngine {
     p.place(c.entity);
     final o = p.opsPeek(c.entity.id);
     if (o.frame != p.frame) {
-      if (o.routed >= 0 && o.routed == _route.version && !routeCheck) {
+      final routed =
+          o.routed >= 0 &&
+          o.routed == _route.version &&
+          _patched(o, routeCheck ? o.holdForCheck() : o.ops);
+      if (routed && !routeCheck) {
         o.keep(p.frame);
       } else {
-        if (routeCheck && o.routed >= 0 && o.routed == _route.version) {
-          o.holdForCheck();
-        }
+        if (routeCheck && routed) routeKept++;
+        if (routeCheck && !routed) routeWalked++;
+        if (!routed) o.checkCount = -1;
         o.reset(p.frame);
       }
     }
     return o;
+  }
+
+  /// Writes the patched words of [o]'s routed records into [ops] from their
+  /// sources as they stand now. False when a condition of the records no
+  /// longer holds, and the walk writes them again.
+  bool _patched(PoseOps o, Float64List ops) {
+    final from = o.patchFrom, kind = o.patchKind, word = o.patchWord;
+    final f = o.patchFactor;
+    for (var i = 0; i < o.routedPatches; i++) {
+      final at = word[i];
+      switch (kind[i]) {
+        case _patchTime:
+          ops[at] = (from[i] as Controller).time;
+        case _patchWeight:
+          ops[at] = (from[i] as Controller).contribution * f[i];
+        case _patchOwn:
+          ops[at] = (from[i] as Controller).ownContribution;
+        case _patchAdditive:
+          ops[at] = (from[i] as Controller).additiveMix;
+        case _patchLayer:
+          final on = (from[i] as Controller).contribution >= 1e-5;
+          if (on != (f[i] != 0)) return false;
+        case _patchEntry:
+          final c = from[i] as Controller;
+          final on = c.contribution >= 1e-5 && c.ownContribution > 0;
+          if (on != (f[i] != 0)) return false;
+        case _patchPlace:
+          final c = o.patchWith[i]! as Controller;
+          if ((from[i] as SkeletonPoseControl).placeOf(c.time) != f[i]) {
+            return false;
+          }
+      }
+    }
+    return true;
+  }
+
+  /// Notes a condition of [kind] on [c] in [o] as it stands now, and returns
+  /// whether it is on: a clip layer's controller or a blend entry's with
+  /// contribution enough to add anything.
+  bool _patchOn(PoseOps? o, Controller c, int kind) {
+    final on = kind == _patchLayer
+        ? c.contribution >= 1e-5
+        : c.contribution >= 1e-5 && c.ownContribution > 0;
+    o?.addPatch(c, null, -1, kind, on ? 1 : 0);
+    return on;
+  }
+
+  /// Notes the time and weight words of the sample or blend entry that [o]
+  /// wrote last as [c]'s, its weight of [weightKind].
+  void _patchSample(PoseOps? o, Controller c, int weightKind) {
+    if (o == null) return;
+    final at = o.lastRecord;
+    o
+      ..addPatch(c, null, at + 3, _patchTime, 0)
+      ..addPatch(c, null, at + 4, weightKind, 1);
   }
 
   /// With [routeCheck], compares the records that [o]'s walk wrote in this
