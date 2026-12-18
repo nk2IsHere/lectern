@@ -176,10 +176,11 @@ class PropSet {
   //
   // The game's container calls (ContainerInsertElement and the rest, as the
   // exe) change a container value where it is, with no write to the set: no
-  // version, no callbacks. A replica that holds a copy only sees the change
-  // when the key is sent again, so each container value (and the containers
-  // inside it) knows the keys that hold it, and a change in place queues
-  // those keys for the next delta ([noteValueMutated]).
+  // version, no callbacks. A reader of the published store only sees the
+  // change when the value's bytes are encoded again, so each container value
+  // (and the containers inside it) knows the keys that hold it, and a change
+  // in place marks those keys and encodes them at the next publish
+  // ([noteValueMutated]).
 
   static const _containerPrefixes = [
     'DCArray<',
@@ -230,8 +231,9 @@ class PropSet {
   }
 
   /// [value] (a container property value, or one inside it) was changed in
-  /// place: every key still holding it goes into the next delta. [added]:
-  /// an element it now holds (a container inside is held by the same keys).
+  /// place. Every key still holding it is marked and encoded again at the
+  /// next publish. [added] is an element it now holds, and a container
+  /// inside is held by the same keys.
   static void noteValueMutated(Object value, {Object? added}) {
     _mutated[value] = true;
     final owners = _owners[value];

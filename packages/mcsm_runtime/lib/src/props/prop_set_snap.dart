@@ -177,8 +177,8 @@ extension PropSetSnap on PropSet {
         _putKey(k, _readRecord(r));
       }
     }
-    // Container values know their owning keys again (an in-place change
-    // marks them for the replica's next delta).
+    // Container values know their owning keys again, so that a change in
+    // place marks them and encodes their bytes at the next publish.
     _forEachOwn((k, v) => _ownContainer(k, v.type, v.value));
     r.listInto(parents, r.ref<PropSet>);
     _writeParents();

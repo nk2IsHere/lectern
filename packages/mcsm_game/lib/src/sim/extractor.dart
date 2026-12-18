@@ -607,7 +607,7 @@ class FrameExtractor {
     parts.lap('x.other');
 
     // The frame store after the world's delta and before the property
-    // delta. Nothing between them writes the game.
+    // store's publish. Nothing between them writes the game.
     final sim = simStore?..write();
     // The parts of the store's write that the tick's end made, as `w.*`.
     if (sim != null && sim.tickParts.isNotEmpty) {
