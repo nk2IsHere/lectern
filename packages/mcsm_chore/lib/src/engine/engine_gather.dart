@@ -11,6 +11,15 @@ extension _ChoreGather on ChoreEngine {
     // A chore that moves no agent (ChoreInst.dropsMovers: S2's style idles)
     // drops its kind-4 values as mFlags & 1 does, not its Location Info.
     final moverDrops = agentDrops || ai.inst.dropsMovers;
+    // An axis chore's bindings have no routing bits in the store, and the
+    // kept records hold while their bits do, those that the pose order
+    // leaves out as inactive too.
+    if (_axisGathers > 0 && _wantJoints) {
+      final bs = ai.bindings;
+      for (var i = 0; i < bs.length; i++) {
+        _patchBits(layer.ops, bs[i]);
+      }
+    }
     if (_wantValues) {
       final hk = _transientKeys(ai);
       if (hk.isNotEmpty) layer.addHeld(hk);
@@ -253,9 +262,6 @@ extension _ChoreGather on ChoreEngine {
           final la = b.lookAt;
           // A pose mixer value: solved with the poses (evaluatePoses).
           if (la == null || !_wantJoints) break;
-          // Its solve and axis chores give values of this frame that no
-          // record keeps.
-          ops?.dynamic = true;
           final spec = la.spec ??= LookAtSpec.read(r.properties, [
             for (final p in r.propertyParents) slice.prop(p) ?? const {},
           ]);
@@ -268,7 +274,17 @@ extension _ChoreGather on ChoreEngine {
               'supported; only its axis chores play',
             );
           }
-          final solved = _solveLookAt(ai, sk, la, spec);
+          final solved = _solveOnce(ai, sk, la, spec);
+          // A frame that keeps the records solves and steps the axis chores
+          // again, and the records hold while a solution exists or not as
+          // now.
+          ops?.addPatch(
+            ai,
+            sk,
+            order[oi],
+            _patchSolve,
+            la.last == null ? 0 : 1,
+          );
           // Rotate Host Node with Use Private Node: a Procedural_LookAt_Value
           // on the private node, qY(yawC)·qX(−pitchC) when Solve succeeds,
           // else identity (see formats/telltale/chore-mixing.md, "Rotate Host
@@ -279,6 +295,9 @@ extension _ChoreGather on ChoreEngine {
               sk != null) {
             final j = _hostIndex(sk, spec.hostNode);
             if (j != null) {
+              // The private node's value reaches the finish only from the
+              // walk.
+              ops?.dynamic = true;
               // In kept scratch and the evaluation's arena, which the
               // private mix reads within the pass.
               final q = _hostQ;
@@ -315,8 +334,10 @@ extension _ChoreGather on ChoreEngine {
             // An axis chore's bindings have no contribution in the store.
             _axisGathers++;
             for (var ni = 0; ni < agents.length; ni++) {
+              final parts = _gather(agents[ni], sk, frame: frame).parts();
+              final at = ops?.count ?? 0;
               layer.addPartsAt(
-                _gather(agents[ni], sk, frame: frame).parts(),
+                parts,
                 rc.priority,
                 gm,
                 true,
@@ -327,6 +348,7 @@ extension _ChoreGather on ChoreEngine {
                 w,
                 -1,
               );
+              _patchMerge(ops, at, rc);
             }
             _axisGathers--;
           }
@@ -357,6 +379,17 @@ extension _ChoreGather on ChoreEngine {
                 false,
                 -1,
               );
+              final at = ops.lastRecord;
+              ops
+                ..addPatch(
+                  la,
+                  null,
+                  at + 3,
+                  axis == 0 ? _patchLookX : _patchLookY,
+                  ac.length,
+                )
+                ..addPatch(rc, null, at + 4, _patchWeight, 1)
+                ..addPatch(rc, null, at + 6, _patchAdditive, 0);
             }
           }
         case ResourceKind.chore:
@@ -385,6 +418,7 @@ extension _ChoreGather on ChoreEngine {
               // movers (dropLocation): skM5_action_reubenRidesOnHorseExcited's
               // attach to "Horse" under the biome montage's mFlags-1 resource.
               final drops = r.flags & 1 != 0 || agentDrops;
+              final at = ops?.count ?? 0;
               layer.addPartsAt(
                 parts,
                 rc.priority,
@@ -397,6 +431,7 @@ extension _ChoreGather on ChoreEngine {
                 w,
                 _clockOf(b),
               );
+              if (_axisGathers > 0) _patchMerge(ops, at, rc);
             }
             // A nested chore whose `additive` curve is above 0 masks the
             // lower groups' additive layers on every bone its group mask
@@ -414,6 +449,12 @@ extension _ChoreGather on ChoreEngine {
                 rc.priority,
                 _clockOf(b),
               );
+              if (_axisGathers > 0) {
+                final at = ops.lastRecord;
+                ops
+                  ..addPatch(rc, null, at + 3, _patchAdditive, 0)
+                  ..addPatch(rc, null, at + 4, _patchWeight, 1);
+              }
             }
           }
         default:
@@ -442,6 +483,7 @@ extension _ChoreGather on ChoreEngine {
             true,
             _clockOf(b),
           );
+          if (_axisGathers > 0) _patchSample(ops, rc, _patchWeight, true);
         }
         if (_wantValues && !dropProps) {
           final cs = clip.propertyList;

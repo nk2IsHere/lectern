@@ -445,6 +445,7 @@ const snapDiffIgnore = [
   'ChoreEngine._hosts',
   'ChoreEngine._heldPool', 'DrawnAgents._other', 'DrawnAgents._lower',
   'ChoreEngine._heldLists', 'LookAtAxes.remapOf', 'LookAtAxes.remapped',
+  'LookAtAxes.solvedFrame', 'LookAtAxes.solved',
   'ChoreEngine._groupMasks',
   'ChoreEngine._clips',
   'ChoreEngine._propClips', 'ChoreEngine._transientKeysOf',

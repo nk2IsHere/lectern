@@ -656,6 +656,12 @@ class LookAtAxes {
   /// Axis anim times (for anims rather than chores), as fractions of length.
   double xFraction = 0.5, yFraction = 0.5;
 
+  /// The engine's poses pass of the last solve and its answer. A frame that
+  /// keeps the agent's records solves before the walk, and the walk of that
+  /// frame takes the answer.
+  int solvedFrame = -1;
+  bool solved = false;
+
   /// The target named no agent when the chore was instanced: the look-at
   /// never solves ([ChoreInst._lookAtTargetMissing]).
   bool targetMissing = false;

@@ -1,12 +1,15 @@
 // Kept pose records with patched words against the routing check, which walks
-// every agent in each frame: a clip layer, a blend graph and held
-// `SkeletonPoseValue`s give the walk's poses while their times and weights
-// move and their contributions cross the cut, and most frames keep them.
+// every agent in each frame: a clip layer, a blend graph, held
+// `SkeletonPoseValue`s and a look-at give the walk's poses while their times
+// and weights move and their contributions cross the cut, and most frames
+// keep them.
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
 
 import 'support/engine_fixture.dart';
 
@@ -162,5 +165,141 @@ void main() {
     expect(walked.routeMismatches, 0, reason: walked.firstRouteMismatch);
     // Most frames keep the records of all four agents.
     expect(walked.routeKept, greaterThan(4 * 120));
+  });
+
+  test('patched records of a look-at give the poses of a walk in each '
+      'frame while its target moves', () {
+    Map<String, Object?> prop(String name, String type, Object? v) => {
+      'type': type,
+      'key': sym(symbolOf(name), name),
+      'value': v,
+    };
+    fx
+      ..clip(
+        'look',
+        additive: true,
+        joints: [1],
+        length: 1,
+        keys: [(0, 1.0), (1, 0.0)],
+      )
+      ..clip(
+        'looky',
+        additive: true,
+        joints: [1],
+        length: 2,
+        rotation: [0.0, 0.2588, 0.0, 0.9659],
+      )
+      ..clip('walk', keys: [(0, 0), (1, 1), (2, 0.5), (4, 2)])
+      ..chore(
+        'axisx.chore',
+        chore(
+          'axisx.chore',
+          1,
+          [
+            resource(
+              file: 'look.anm',
+              typeCrc: TypeCrc.animation,
+              resLength: 1,
+              values: [
+                kv('float', 'Time', [sample(0, 0.0), sample(1, 1.0)]),
+                // Off for half the sweep: the binding crosses the cut.
+                kv('float', 'contribution', [
+                  sample(0, 0.0),
+                  sample(0.45, 0.0),
+                  sample(0.55, 1.0),
+                  sample(1, 1.0),
+                ]),
+              ],
+            ),
+          ],
+          [
+            ('default', [0]),
+          ],
+        ),
+      )
+      ..chore(
+        'eyes.chore',
+        chore(
+          'eyes.chore',
+          4,
+          [
+            anm('walk', 100),
+            resource(
+              resName: '7777777777777777',
+              typeCrc: TypeCrc.lookAt,
+              resLength: 4,
+              priority: 200,
+              values: [
+                kv('float', 'contribution', [
+                  sample(0, 1.0),
+                  sample(2, 0.0),
+                  sample(3, 1.0),
+                ]),
+              ],
+              props: [
+                prop('Target Agent', 'String', 'Reuben'),
+                prop('Host Agent Node', 'String', 'head'),
+                prop('Maximum Per Second Angle Increment', 'float', 60.0),
+                prop('Rotate Host Node', 'bool', false),
+                prop(
+                  'Compute Stage',
+                  'Procedural_LookAt::EnumLookAtComputeStage',
+                  {'mVal': 2},
+                ),
+                prop('Constraints', 'DCArray<Procedural_LookAt::Constraint>', [
+                  {
+                    'mMaxLeftRight': 45.0,
+                    'mMinLeftRight': -45.0,
+                    'mMaxUp': 20.0,
+                    'mMinUp': -20.0,
+                  },
+                ]),
+                prop('X Axis Chore', 'AnimOrChore', {
+                  'mhAnim': {r'$handle': '0000000000000000'},
+                  'mhChore': {r'$handle': '1234', 'file': 'axisx.chore'},
+                }),
+                prop('Y Axis Chore', 'AnimOrChore', {
+                  'mhAnim': {r'$handle': '5678', 'file': 'looky.anm'},
+                  'mhChore': {r'$handle': '0000000000000000'},
+                }),
+              ],
+            ),
+          ],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+    var f = 0;
+    // The target sweeps across and is gone for a while.
+    Vector3? target(String _, LookAtSpec _) => f > 50 && f < 60
+        ? null
+        : Vector3(math.sin(f / 15), math.cos(f / 40) * 0.3, 1);
+    final kept = engine()..lookAtInput = target;
+    final walked = engine()
+      ..lookAtInput = target
+      ..routeCheck = true;
+    for (final e in [kept, walked]) {
+      e
+        ..play('eyes.chore', priority: 100)
+        ..advance(1 / 30);
+    }
+    final seen = <String>{};
+    for (; f < 150; f++) {
+      final want = walked.evaluate(), got = kept.evaluate();
+      expect(
+        _pose(got['Jesse']!.pose),
+        _pose(want['Jesse']!.pose),
+        reason: 'frame $f',
+      );
+      seen.add(_pose(got['Jesse']!.pose).join(','));
+      for (final e in [kept, walked]) {
+        e.advance(1 / 30);
+      }
+    }
+    expect(walked.routeMismatches, 0, reason: walked.firstRouteMismatch);
+    expect(walked.routeKept, greaterThan(100));
+    // The head follows the target except while it is gone.
+    expect(seen.length, greaterThan(100));
   });
 }

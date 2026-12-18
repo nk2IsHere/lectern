@@ -22,14 +22,22 @@ final class _PoseRouting {
   /// Gathers of look-at axis chores under way, whose bindings have no
   /// contribution in the store.
   int axisGathers = 0;
+
+  /// The poses passes so far, which only grow, for the look-ats' solve once
+  /// in a pass.
+  int passes = 0;
 }
 
 // The kinds of a record's patch ([PoseOps.patchKind]): a word of its
-// controller's time, contribution times the factor or own contribution, or
-// a condition that the records hold under, of a clip layer, a blend entry or
-// a held `SkeletonPoseValue`'s place.
+// controller's time, contribution times the factor, own contribution or
+// additive mix, or a condition that the records hold under, of a clip layer,
+// a blend entry or a held `SkeletonPoseValue`'s place.
 const _patchTime = 0, _patchWeight = 1, _patchOwn = 2, _patchAdditive = 3;
 const _patchLayer = 4, _patchEntry = 5, _patchPlace = 6;
+// A look-at axis clip's time, its solution's fraction of the clip's length,
+// the look-at's solve with its axis chores' step, and the routing bits of an
+// axis chore's binding.
+const _patchLookX = 7, _patchLookY = 8, _patchSolve = 9, _patchRouting = 10;
 
 extension ChoreEngineRouting on ChoreEngine {
   int get _axisGathers => _route.axisGathers;
@@ -46,6 +54,7 @@ extension ChoreEngineRouting on ChoreEngine {
   /// input changed and lets the records of the agents whose bindings' bits
   /// changed go.
   void _routePoses() {
+    _route.passes++;
     final p = poses;
     var rows = 0;
     for (var d = 0; d < _clockRows.length; d++) {
@@ -160,6 +169,21 @@ extension ChoreEngineRouting on ChoreEngine {
           if ((from[i] as SkeletonPoseControl).placeOf(c.time) != f[i]) {
             return false;
           }
+        case _patchLookX:
+          ops[at] = (from[i] as LookAtAxes).xFraction * f[i];
+        case _patchLookY:
+          ops[at] = (from[i] as LookAtAxes).yFraction * f[i];
+        case _patchSolve:
+          final ai = from[i] as ChoreAgentInst;
+          final la = ai.bindings[at].lookAt!;
+          _solveOnce(ai, o.patchWith[i] as SkeletonData?, la, la.spec!);
+          if ((la.last != null) != (f[i] != 0)) return false;
+          if (la.last != null) {
+            if (la.x case (final x, _)?) _stepRows(x);
+            if (la.y case (final y, _)?) _stepRows(y);
+          }
+        case _patchRouting:
+          if (_bitsOf(from[i] as ResourceBinding) != f[i]) return false;
       }
     }
     return true;
@@ -177,13 +201,60 @@ extension ChoreEngineRouting on ChoreEngine {
   }
 
   /// Notes the time and weight words of the sample or blend entry that [o]
-  /// wrote last as [c]'s, its weight of [weightKind].
-  void _patchSample(PoseOps? o, Controller c, int weightKind) {
+  /// wrote last as [c]'s, its weight of [weightKind], and with [additive] its
+  /// additive mix.
+  void _patchSample(
+    PoseOps? o,
+    Controller c,
+    int weightKind, [
+    bool additive = false,
+  ]) {
     if (o == null) return;
     final at = o.lastRecord;
     o
       ..addPatch(c, null, at + 3, _patchTime, 0)
       ..addPatch(c, null, at + 4, weightKind, 1);
+    if (additive) o.addPatch(c, null, at + 6, _patchAdditive, 0);
+  }
+
+  /// Notes the additive mix and weight words of the merge that [o] wrote
+  /// from record [at] on, if any, as [c]'s.
+  void _patchMerge(PoseOps? o, int at, Controller c) {
+    if (o == null || o.count <= at) return;
+    final w = at * opWords;
+    if (o.ops[w] != opMerge) return;
+    o
+      ..addPatch(c, null, w + 4, _patchAdditive, 0)
+      ..addPatch(c, null, w + 6, _patchWeight, 1);
+  }
+
+  /// Notes the routing bits of [b] as a condition of [o]'s records.
+  void _patchBits(PoseOps? o, ResourceBinding b) =>
+      o?.addPatch(b, null, -1, _patchRouting, _bitsOf(b) + 0.0);
+
+  /// The routing bits that the walk reads of [b], as the routing step writes
+  /// them for a binding with a clock: it contributes, its own contribution
+  /// is at 1e-5 or more, and its additive mix is under 1 and under 1 - 1e-6.
+  int _bitsOf(ResourceBinding b) {
+    final c = b.controller, a = c.additiveMix;
+    return (b.updated && c.contribution >= 1e-5 ? 1 : 0) |
+        (c.ownContribution >= 1e-5 ? 2 : 0) |
+        (a < 1 ? 4 : 0) |
+        (a < 1 - 1e-6 ? 8 : 0);
+  }
+
+  /// [_solveLookAt] once in a poses pass: a frame that keeps the records of
+  /// [ai]'s agent solves ahead of the walk, which takes that solution.
+  bool _solveOnce(
+    ChoreAgentInst ai,
+    SkeletonData? sk,
+    LookAtAxes la,
+    LookAtSpec spec,
+  ) {
+    final frame = _route.passes;
+    if (la.solvedFrame == frame) return la.solved;
+    la.solvedFrame = frame;
+    return la.solved = _solveLookAt(ai, sk, la, spec);
   }
 
   /// With [routeCheck], compares the records that [o]'s walk wrote in this
