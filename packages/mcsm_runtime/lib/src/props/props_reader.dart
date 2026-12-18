@@ -47,6 +47,10 @@ final class PropsReader {
 
   PropTables? _applied;
 
+  /// Reads that a backed replica answered from the bound frame
+  /// ([PropertyStore.backing]).
+  int inPlace = 0;
+
   /// Frames bound, and frames without a slot to bind.
   int bound = 0, missed = 0;
 

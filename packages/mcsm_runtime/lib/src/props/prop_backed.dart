@@ -20,6 +20,7 @@ extension PropSetBacked on PropSet {
 
   /// [crc]'s value from [b]'s bound frame, of set [e] or with its parents.
   PropValue? _backedGet(PropsReader b, int e, int crc, {required bool own}) {
+    b.inPlace++;
     final v = own ? b.ownPropValue(e, crc) : b.propValue(e, crc);
     if (_checkReads) {
       final mine = own ? _ownValue(crc) : _localGet(crc);

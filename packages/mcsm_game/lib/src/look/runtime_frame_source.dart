@@ -76,9 +76,12 @@ class RuntimeFrameSource
   /// kept where a walk of every agent made them otherwise.
   String get changeCounts {
     final w = _walk;
+    final p = _props;
     return '${w.changeWalks} walks of changed agents making '
         '${w.madeAgents} agents, ${w.everyWalks} walks of every agent, '
-        '${w.checks} checks, ${w.misses} kept values';
+        '${w.checks} checks, ${w.misses} kept values, '
+        '${p?.inPlace ?? 0} property reads in place over '
+        '${p?.bound ?? 0} frames bound, ${p?.missed ?? 0} missed';
   }
 
   /// The agents that the player's screens draw in the renderer's place, by

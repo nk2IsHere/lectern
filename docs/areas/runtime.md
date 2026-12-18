@@ -479,8 +479,16 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   meanwhile. A publish that then finds every slot held copies the slot just published into a new store with free
   slots, through the store's own reader of its last slot, and counts a slot wait (`PropertyStore.publishCensus`). A
   store made again closes 8 frames later, while the readers move to the new one. A reader finds a set by its store key and a key
-  in it or its parents (`PropsReader.get`) and reads a record's form, type, version and value. Nothing reads through
-  it yet.
+  in it or its parents (`PropsReader.get`) and reads a record's form, type, version and value. The build isolate
+  waits for the store's slot of each snapshot as it waits for the sim store's.
+- The build reads property values in place. Its view's replica store has the view's reader as its backing
+  (`PropertyStore.backing`): `PropSet.get` and `own` of a set with a store key answer from the sim's set in the bound
+  frame, and from the replica's own records only when the frame lacks the set. The reader gives a record's value as
+  a `PropValue` that stays the same object while the record holds it. `-DMCSM_PROPS_READ_CHECK=true` compares each
+  such read with the replica's own. The frame source reads an agent's facing flag, mesh, mesh list and shared
+  skeleton there through the sim store's `Visibility.props`, the entity of the agent's set, and the sim store holds no
+  copies of them. The replica still applies the delta: its versions, key marks, key lists, sets without a store key
+  and the UI's reads are its own.
 - A value of the object form is also bytes in the set's range of the store's bytes pool (`props/prop_bytes.dart`),
   with their offset and length in the record's first two words: a tag, then the value, a String as UTF-16 code units,
   a list or a map by its elements and a typed list by its numbers. A value of another class has no bytes. A write
