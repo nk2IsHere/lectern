@@ -90,12 +90,8 @@ final class AgentBoxes {
   /// spawned in.
   int stores = 0;
 
-  /// Each entity's caster skin, joint table, its first float and the
-  /// palette's joint indices, as its last [pose] gave them.
-  var skins = List<CasterSkin?>.filled(0, null);
-  var tables = List<Float32List?>.filled(0, null);
-  var indices = List<Int32List?>.filled(0, null);
-  var ats = Int32List(0);
+  /// Each entity's caster skin and joints, as its last [pose] gave them.
+  var _inputs = List<_BoxInputs?>.filled(0, null);
 
   // alloc-cold: a store is made once per builder and when it runs out
   void _open() {
@@ -105,10 +101,7 @@ final class AgentBoxes {
     _frame = 0;
     _writing = false;
     stores++;
-    skins = List<CasterSkin?>.filled(capacity, null);
-    tables = List<Float32List?>.filled(capacity, null);
-    indices = List<Int32List?>.filled(capacity, null);
-    ats = Int32List(capacity);
+    _inputs = List<_BoxInputs?>.filled(capacity, null);
   }
 
   /// Ends the open frame and starts the next, with room for at least
@@ -174,10 +167,12 @@ final class AgentBoxes {
       ..writeWorld(id, world)
       ..setJoints(id, joints)
       ..setSkin(id, skin.serial);
-    skins[id] = skin;
-    tables[id] = table;
-    indices[id] = idx;
-    ats[id] = at;
+    // alloc: once per entity
+    (_inputs[id] ??= _BoxInputs())
+      ..skin = skin
+      ..table = table
+      ..at = at
+      ..idx = idx;
   }
 
   /// Runs [PoseBounds] over the entities whose pose changed.
@@ -218,9 +213,20 @@ final class AgentBoxes {
   }
 }
 
+/// An agent entity's caster skin, its joint table, the first float of its
+/// joints there and the palette's joint indices. The table is a field of
+/// one class of its own. AOT reads a float of a list taken from a list of
+/// lists through a call that boxes it, its kind unknown.
+final class _BoxInputs {
+  CasterSkin? skin;
+  Float32List? table;
+  int at = 0;
+  Int32List? idx;
+}
+
 /// Writes the [CasterBox] of each agent whose [BoxPose] changed since its run
-/// before ([AgentBoxes.boxOf]). It runs on the store's isolate: the joint
-/// tables and caster skins are Dart lists beside the store.
+/// before ([AgentBoxes.boxOf]). It runs on the store's isolate, as the joint
+/// tables and caster skins are Dart objects beside the store.
 final class PoseBounds extends ChunkSystem {
   // alloc-cold: a system is made once per store
   PoseBounds(this.t, this.boxes)
@@ -248,17 +254,18 @@ final class PoseBounds extends ChunkSystem {
     for (var row = from; row < to; row++) {
       if (p.versionAt(row) <= since) continue;
       final id = p.idAt(row);
-      final skin = boxes.skins[id];
-      if (skin == null) continue;
+      final inputs = boxes._inputs[id];
+      final skin = inputs?.skin;
+      if (inputs == null || skin == null) continue;
       for (var k = 0; k < 16; k++) {
         w[k] = p.worldAt(row, k);
       }
       final kinds = AgentBoxes.boxOf(
         skin,
         p.jointsAt(row),
-        boxes.tables[id],
-        boxes.ats[id],
-        boxes.indices[id],
+        inputs.table,
+        inputs.at,
+        inputs.idx,
         w,
         box,
         corners,
