@@ -79,6 +79,9 @@ double _word(int x) => x + 0.0;
 /// writes them, kept from frame to frame. The pose store copies them into
 /// the agent's `ValueMix` before a run.
 final class ValueOps {
+  // alloc-cold: once per agent slot, at its first value
+  ValueOps();
+
   /// The records and their count.
   var ops = Float64List(valueWords * 64);
   int count = 0;
