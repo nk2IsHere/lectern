@@ -263,7 +263,12 @@ class SimHost {
         ..setRenderQuality(q);
     }
     // The sim boundary tracks the game's properties from the start.
-    final extractor = FrameExtractor(game, shareLog: shareLog);
+    // A player on another isolate reads the one-shot events from a ring.
+    final extractor = FrameExtractor(
+      game,
+      shareLog: shareLog,
+      eventRing: !shareLog,
+    );
     // Boot after the assignment: RandomSeed reads os.time (the closure
     // above) during boot. An episode slice starts a new game (the
     // prologue) unless --start says otherwise.

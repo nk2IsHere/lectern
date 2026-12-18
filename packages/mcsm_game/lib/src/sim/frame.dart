@@ -13,6 +13,7 @@ import '../input/pad.dart';
 import '../scenes/scenes.dart' show GameAgent;
 import '../session/session.dart' show CursorLook, TextureOverrides;
 import '../ui/overlay.dart';
+import 'event_ring.dart' show FrameEventsAt;
 
 /// Whether [scene] is a 3D scene the player hosts (a single-scene slice:
 /// its main scene).
@@ -143,7 +144,13 @@ final class FrameSnapshot {
     this.extensions,
     this.storeFrame = 0,
     this.store,
+    this.events = const FrameEventsAt(0, 0, 0),
   });
+
+  /// The place of this frame's events in the sim's event ring. An event
+  /// field that the ring holds is empty here until an [EventRingReader]
+  /// fills it.
+  final FrameEventsAt events;
 
   /// The frame of the sim store's slot that holds this frame, 0 when the
   /// sim wrote none.
@@ -203,16 +210,16 @@ final class FrameSnapshot {
 
   /// Agents whose visibility the game changed; scenes `ScenePreload` asked
   /// for.
-  final List<String> visibilityChanged, preloadRequests;
+  List<String> visibilityChanged, preloadRequests;
 
   /// Scenes the game is about to open (GameSession.upcoming): the player
   /// loads them ahead. Not game state.
-  final List<String> upcoming;
+  List<String> upcoming;
 
   /// Scenes whose need time the game's `ScenePreload` set or brought
   /// earlier since the last frame (PreloadScheduler.sceneNeeds), with that
   /// game time. Not game state.
-  final List<({String scene, double at})> scheduled;
+  List<({String scene, double at})> scheduled;
 
   /// Seconds of game time until the cut chore that ends the shown scene
   /// ends, or -1. Not game state.
@@ -239,16 +246,16 @@ final class FrameSnapshot {
   final Map<int, TextureOverrides>? textures;
 
   /// Lua's cursor moves this frame (the player warps the pointer).
-  final List<(double, double)> cursorSets;
+  List<(double, double)> cursorSets;
 
   /// The preview files of the bundles the game saved this frame into a
   /// store on disk (`UserStore.previewPath`). The player writes the
   /// frame's picture into them.
-  final List<String> savePreviews;
+  List<String> savePreviews;
 
   /// The event log's lines since the last frame (null: the player shares
   /// the sim's log, one isolate).
-  final List<Map<String, Object?>>? logTail;
+  List<Map<String, Object?>>? logTail;
 
   /// The frame's game phases and sim sections in ms (`onPhase`, the
   /// bridge, loads), for the profiler.

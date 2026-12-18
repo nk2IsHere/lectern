@@ -39,6 +39,9 @@ typedef SimFrame = ({
 class IsolateSim implements SimClient {
   IsolateSim._(this._isolate, this._send, this._replies, this.scripted);
 
+  /// The reader of the sim's event ring.
+  final _events = EventRingReader();
+
   /// Spawns the sim isolate and opens the game there as [a] (or [start])
   /// says; its log lines come to [log]; [onError] hears a crash.
   static Future<IsolateSim> spawn(
@@ -91,6 +94,13 @@ class IsolateSim implements SimClient {
         case ('log', final String line):
           log(line);
         case ('reply', final int id, final Object? value):
+          // The frames' events from the sim's ring, in the replies' order.
+          switch (value) {
+            case final FrameSnapshot f:
+              sim._events.fill(f);
+            case (dt: _, core: final FrameSnapshot f, after: _, draw: _):
+              sim._events.fill(f);
+          }
           sim._pending.remove(id)?.complete(value);
           if (sim._pending.isEmpty) sim.onIdle?.call();
         case ('progress', final int id, final double t):

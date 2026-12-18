@@ -247,13 +247,19 @@ Future<void> main(List<String> args) async {
   GameView? view;
   if (mirrorEvery != null) {
     final records = args.contains('--ecs-check');
-    final x = extractor = FrameExtractor(g, records: records ? true : null);
+    // The events go through the ring, as to a player on another isolate.
+    final x = extractor = FrameExtractor(
+      g,
+      records: records ? true : null,
+      eventRing: true,
+    );
     view = GameView(
       SliceIndex(g.slice.root),
       store: records || x.simStore == null ? null : SimStoreReader(),
     )..onInput = (op) => applyInput(g, [op]);
   }
   var mirrorChecks = 0;
+  final events = EventRingReader();
   final ecs = view != null && args.contains('--ecs-check')
       ? SimStoreCheck(SimStoreReader())
       : null;
@@ -371,6 +377,7 @@ Future<void> main(List<String> args) async {
           extHash.writeln('${g.runtime.time.toStringAsFixed(4)} $id $h');
         }
       }
+      events.fill(snap);
       ecs?.store.apply(snap.store);
       view.apply(snap);
       view.applyDraw(extractor.extractDraw(DrawRequest(g.slice.sceneName, {})));
@@ -496,6 +503,11 @@ Future<void> main(List<String> args) async {
     ' property agents ${g.runtime.propertyAgents.length}'
     '${view == null ? '' : ', mirror checks $mirrorChecks: no difference'}'
     '${ecs == null ? '' : '; ${ecs.census}'}'
+    '${switch (extractor?.ring) {
+      final r? => '; event ring: ${r.written} records, ${r.full} frames '
+          'without room',
+      _ => '',
+    }}'
     '${switch (extractor?.simStore) {
       final s? => '; ${s.census}',
       _ => '',

@@ -321,7 +321,8 @@ class AgentWorld {
   /// the changed anchors become values then. [onPose] receives each changed
   /// pose in place of the delta's maps, null for a pose that is gone.
   /// [sendsPoses] false leaves the poses out, for a reader that gets them
-  /// through [AgentWorld.onPose].
+  /// through [AgentWorld.onPose]. [sendsLocations] false leaves the
+  /// attachments out, for a reader that gets them from a frame store.
   WorldDelta takeDelta({
     Map<String, JointValue?> anchors = const {},
     void Function(AnchorVisit visit)? visitAnchors,
@@ -330,31 +331,34 @@ class AgentWorld {
     onPose,
     bool sendsAnchors = true,
     bool sendsPoses = true,
+    bool sendsLocations = true,
   }) {
     // forEach, and the removed keys looked for only when there are any
     // (perf: a MapEntry per attachment and a copy of the keys each frame);
     // the map and list made on the first entry (most frames have none).
     Map<String, LocationInfo?>? locs;
-    _location.forEach((key, r) {
-      if (r.locationSent &&
-          (identical(r.sentLocation, r.location) ||
-              r.sentLocation == r.location)) {
-        return;
-      }
-      (locs ??= <String, LocationInfo?>{})[key] = r.location;
-      if (!r.locationSent) {
-        r
-          ..locationSent = true
-          ..sentLocationAt = _sentSerial++;
-        _sentLocationCount++;
-      }
-      r.sentLocation = r.location;
-    });
+    if (sendsLocations) {
+      _location.forEach((key, r) {
+        if (r.locationSent &&
+            (identical(r.sentLocation, r.location) ||
+                r.sentLocation == r.location)) {
+          return;
+        }
+        (locs ??= <String, LocationInfo?>{})[key] = r.location;
+        if (!r.locationSent) {
+          r
+            ..locationSent = true
+            ..sentLocationAt = _sentSerial++;
+          _sentLocationCount++;
+        }
+        r.sentLocation = r.location;
+      });
+    }
     // A forgotten attachment: the replica drops it too (the scene's answer
     // is recomputed there). Every attachment is sent now, so more are sent
     // only when one was forgotten.
     List<String>? removed;
-    if (_sentLocationCount != _location.length) {
+    if (sendsLocations && _sentLocationCount != _location.length) {
       for (final r in _gone(2)) {
         r
           ..locationSent = false

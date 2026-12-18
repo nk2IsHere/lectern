@@ -68,6 +68,7 @@ export 'src/session/session.dart';
 export 'src/session/session_flow_host.dart';
 export 'src/sim/enlighten_draw.dart' show enlightenReadBack;
 export 'src/sim/extractor.dart';
+export 'src/sim/event_ring.dart' show EventRingReader, FrameEventsAt;
 export 'src/sim/frame.dart';
 export 'src/sim/game_view.dart';
 export 'src/sim/mirror_check.dart';

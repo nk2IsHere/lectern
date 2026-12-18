@@ -16,6 +16,7 @@ import '../session/session.dart';
 import '../ui/overlay.dart' show OverlayModel;
 import '../ui/text2.dart' show textLineProgress;
 import 'enlighten_draw.dart';
+import 'event_ring.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
 import 'part_clock.dart';
@@ -33,6 +34,7 @@ class FrameExtractor {
   FrameExtractor(
     this.game, {
     this.shareLog = false,
+    bool eventRing = false,
     bool packPoses = true,
     bool? poseStore,
     bool? frameStore,
@@ -55,6 +57,8 @@ class FrameExtractor {
       )..parts = _parts;
     }
     this.records = records ?? simStore == null;
+    // alloc: the event ring, once per extractor
+    if (eventRing && !shareLog) ring = EventRing();
     game.runtime.props.startTracking();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));
     game.onGameSaved = (bundle) {
@@ -86,6 +90,11 @@ class FrameExtractor {
   final GameSession game;
 
   final _parts = PartClock();
+
+  /// The ring that holds the frames' one-shot events for a player on
+  /// another isolate, which reads them with an [EventRingReader]. Null: the
+  /// frame message holds them.
+  EventRing? ring;
 
   /// True with `MCSM_EXTRACT_PARTS=1`, which times the extraction's parts.
   bool get timesParts => _parts.on;
@@ -495,7 +504,7 @@ class FrameExtractor {
 
     // By position: a windowed log drops lines the replica has been sent.
     final log = rt.log, end = log.end;
-    final List<Map<String, Object?>>? tail;
+    List<Map<String, Object?>>? tail;
     if (shareLog) {
       tail = null;
     } else if (_logSent >= end) {
@@ -508,27 +517,27 @@ class FrameExtractor {
     if (!shareLog) log.trim(end);
 
     // Copied only when not empty (perf: three lists a frame, most empty).
-    final visibility = game.visibilityChanged.isEmpty
+    var visibility = game.visibilityChanged.isEmpty
         ? const <String>[]
         : [...game.visibilityChanged];
     game.visibilityChanged.clear();
-    final preloads = game.preloadRequests.isEmpty
+    var preloads = game.preloadRequests.isEmpty
         ? const <String>[]
         : [...game.preloadRequests];
     game.preloadRequests.clear();
-    final upcoming = game.upcoming.isEmpty
+    var upcoming = game.upcoming.isEmpty
         ? const <String>[]
         : [...game.upcoming];
     game.upcoming.clear();
     final scheduler = game.scheduler;
-    final scheduled = scheduler == null || scheduler.scenesChanged.isEmpty
+    var scheduled = scheduler == null || scheduler.scenesChanged.isEmpty
         ? const <({String scene, double at})>[]
         : scheduler.takeChanged();
-    final cursorSets = _cursorSets.isEmpty
+    var cursorSets = _cursorSets.isEmpty
         ? const <(double, double)>[]
         : [..._cursorSets];
     _cursorSets.clear();
-    final savePreviews = _savePreviews.isEmpty
+    var savePreviews = _savePreviews.isEmpty
         ? const <String>[]
         // alloc: the frame of a game save, a few per scene
         : [..._savePreviews];
@@ -550,6 +559,8 @@ class FrameExtractor {
     var world = rt.world.takeDelta(
       anchorsInto: records ? _visitAnchors_ : null,
       sendsAnchors: records,
+      // The frame store's Attachment rows carry the attachments.
+      sendsLocations: records || simStore == null,
       sendsPoses: records,
       onPose: records && store != null ? _onPose_ : null,
     );
@@ -593,20 +604,43 @@ class FrameExtractor {
       skeletons = packer.takeNewSkeletons();
       packer.endFrame();
     }
-    // The frame store's Attachment rows carry the runtime attachments.
-    if (!records &&
-        simStore != null &&
-        (world.locations.isNotEmpty || world.removedLocations.isNotEmpty)) {
-      // alloc: a frame whose attachments changed
-      world = WorldDelta(poses: world.poses);
-    }
     parts.lap('x.other');
 
     // The frame store after the world's delta and before the property
     // delta. Nothing between them writes the game.
     final sim = simStore?..write();
+    // The parts of the store's write that the tick's end made, as `w.*`.
+    if (sim != null && sim.tickParts.isNotEmpty) {
+      for (final (k, v) in sim.tickParts) {
+        // alloc: a part's name, with MCSM_EXTRACT_PARTS
+        timings.add(('w.${k.substring(2)}', v));
+      }
+      sim.tickParts.clear();
+    }
     final props = rt.props.takeDelta();
     parts.lap('x.props');
+    // The one-shot events go into the ring when it has room for them.
+    var events = const FrameEventsAt(0, 0, 0);
+    if (ring case final r?) {
+      final json = encodeFrameEvents(
+        log: tail,
+        visibility: visibility,
+        preloads: preloads,
+        upcoming: upcoming,
+        scheduled: scheduled,
+        cursorSets: cursorSets,
+        savePreviews: savePreviews,
+      );
+      final end = json == null ? 0 : r.write(game.frame, json);
+      if (end > 0) {
+        // alloc: a frame whose events went into the ring
+        events = r.at(end);
+        tail = const [];
+        visibility = preloads = upcoming = savePreviews = const [];
+        scheduled = const [];
+        cursorSets = const [];
+      }
+    }
     final snapshot = FrameSnapshot(
       time: rt.time,
       frame: game.frame,
@@ -644,6 +678,7 @@ class FrameExtractor {
       extensions: (game.extensions..afterTick(game)).takeFrame(),
       storeFrame: sim?.lastFrame ?? 0,
       store: sim?.takeTables(),
+      events: events,
     );
     parts
       ..lap('x.rest')
