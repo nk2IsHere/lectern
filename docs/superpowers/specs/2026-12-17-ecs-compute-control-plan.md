@@ -450,7 +450,39 @@ test names, comments and the routing check's counts.
 - `snapshot_data_test` passes, its three tests, with `MCSM_SLICE` set to the treehouse's game folder (bc76e6809). The
   queue's runs of it skip two of the three: without `MCSM_SLICE` the test looks for the slice inside the tree.
 
+### The sim tick after the merges
+
+The player's tick grew a little from main 383cd04bc to a69ee8b7a, most in the escape and Fred Town. Headless, in an
+agent slot of the workstation under the load of the other slots, route_bench AOT gave the phases of 383cd04bc,
+a69ee8b7a and ecs-int 2423449aa in Beacon Town (425–490 s), Fred Town (1595–1620 s) and the escape (745–800 s), the
+trees interleaved. The load moved every phase of a run together, by up to half, more than the trees differed. The
+chores phase fell by a quarter to a third in Beacon Town and Fred Town. In the escape the movers phase, which holds
+the poses pass, grew by 0.07 to 0.11 ms and the apply phase by 0.03 ms. The sim's allocation per frame did not grow
+in Beacon Town or the escape (`alloc_run`).
+
+`MCSM_RUN_TIMES=1` in route_bench times the pose store's runs by kind. The new runs of a frame are the routing step
+(30 to 47 µs on the workers), the roots' step (5 to 9 µs on the isolate) and the value mix (83 to 145 µs on the
+workers), next to the clocks and the pose mix. They doubled the stages on the workers in a frame, and each stage
+leaves every worker spinning for up to 50 µs after it. Under the slots' heaviest load a stage of the routing step
+took 223 µs on the workers against 72 µs on the isolate, and the value mix 307 µs.
+
+The fix (fix-control4):
+
+- The routing step notes each clock's contribution for its run, and a binding takes its chore's from there. The
+  products from the root down are the same.
+- The routing step runs on the isolate below 4096 bindings, and the value mix goes to the workers from 128 agents,
+  where they did from 256 and 64. Results do not depend on where a run runs: `pose_workers_test` runs the routing
+  step on the workers and `value_workers_test` the value mix.
+
+The checks on 99333771d, before the value mix's threshold: mcsm_chore's tests pass, `MCSM_ROUTE_CHECK=1` finds no
+difference in Fred Town to 30 s and the courtyard, Fred Town's fingerprint to 1620 s is the queue's main one and
+`snapshot_data_test` passes its three tests. Not measured: the player's tick on the RTX, which only the
+coordinator's queue may take.
+
 ### Open items
+
+- The pose store's asset tables grow along a route, and each growth starts the pool of workers again. In Fred Town
+  they grew 39 times, about once a minute from 700 s to the end. The curve rows below are a likely cause.
 
 - The full checks did not run: the digests, the other fingerprint windows, captures and timing.
 - A kept agent's records are still copied into the store in each frame. The store's two slots need them in each.
