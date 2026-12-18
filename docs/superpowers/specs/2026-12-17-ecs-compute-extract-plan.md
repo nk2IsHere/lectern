@@ -64,9 +64,10 @@ also when nothing changed.
    UI isolate's own model.
 6. **The writes in the tick.** The store's slot begins as the tick starts, after the frame before it went out. As
    the tick ends, the store writes the frame into the slot: the anchors, the poses, the parents, the attachments, the
-   moved flags, the worlds, the look keys and the camera. The extraction of that frame then only publishes the slot.
-   The tick end writes only when the frame before it went out, which a fast-forward does not do. A frame that the
-   tick end did not write, a new store and a pool without room are written by the extraction as before. The worlds
+   moved flags, the worlds, the look keys and the camera. It then publishes the slot. The extraction of the frame
+   only gives the slot's frame in the message. The tick end writes only when the frame before it went out, which a
+   fast-forward does not do. A frame that the tick end did not write, a new store and a pool without room are written
+   by the extraction as before. The worlds
    of attached agents follow their changes: an attached agent's world is made only when its anchor, its attachment,
    its parent's world or the pose of the parent that it hangs from by a joint changed, parents first, in place of a
    walk over every attached agent in each frame. The world delta skips the attachments, which the rows carry.
@@ -127,3 +128,19 @@ route, Beacon Town, Fred Town and the courtyard equal main's byte for byte, even
 capture did not run while a gate held the lock. `alloc_check` passed over the gate's data. The tests of mcsm_chore,
 mcsm_runtime, mcsm_look, the UI mod and the player's sim passed. The lints passed. `flutter analyze` and the analyze
 lint report main's findings.
+
+The writes in the tick and the event ring, measured the same way from saved states in route_bench against the
+integration branch at 7d7d102ff, side by side in one agentbox slot, ms p50/p90, rough:
+
+| Part | Beacon Town before | Beacon Town after | escape before | escape after |
+|---|---|---|---|---|
+| extraction | 0.32 / 0.45 | 0.12 / 0.18 | 0.33 / 0.45 | 0.12 / 0.20 |
+| x.rest, the UI mod | 0.12 / 0.17 | 0.09 / 0.14 | 0.07 / 0.16 | 0.09 / 0.16 |
+| x.props | 0.02 / 0.02 | 0.01 / 0.02 | 0.02 / 0.03 | 0.02 / 0.03 |
+| the rest of the extraction | 0.18 | about 0.01 | 0.24 | about 0.01 |
+| the store's write in the tick, w.* | none | 0.08 | none | 0.15 |
+
+The extraction keeps the UI mod's frame, which props step 4 removes. It keeps the property delta, which the props
+work moves. The mirror check of every frame and the store check found no difference for 18 s from the saved states in
+both windows. The event ring held 82 records in Beacon Town and 101 in the escape, none without room.
+
