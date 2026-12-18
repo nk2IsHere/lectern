@@ -495,6 +495,7 @@ const snapDiffIgnore = [
   'ChoreEngine._bindingOf', 'ChoreEngine._soundOrder',
   'ChoreEngine._soundQuery', 'ChoreEngine._soundTables',
   'ChoreEngine._soundKeys', 'ChoreEngine._soundScratch', 'ChoreEngine._sounds',
+  'ChoreEngine._letGo', 'ChoreEngine._letGoOrder',
   'ChoreEngine._route', 'ChoreEngine.routeCheck',
   'ChoreEngine.routeMismatches', 'ChoreEngine.firstRouteMismatch',
   'ChoreAgentInst.lookups', 'ResourceBinding.posePlan',
