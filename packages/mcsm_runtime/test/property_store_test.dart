@@ -723,4 +723,41 @@ void main() {
     expect(reader.valueAt(reader.get(e, 4)), {'a': 198});
     reader.close();
   });
+
+  test('a backed replica reads its named sets in place', () {
+    final sim = PropertyStore()..startTracking();
+    final base = sim.resource('base.prop') ?? sim.create('base.prop')!;
+    base.setLocal(1, 'float', 1.5);
+    final agent = sim.agent('ann')
+      ..addParent(base)
+      ..setLocal(2, 'DCArray<int>', [1, 2, 3])
+      ..setLocal(3, 'String', 'three');
+    final replica = PropertyStore();
+    final reader = PropsReader();
+    replica.backing = reader;
+    void frame() {
+      final delta = sim.takeDelta();
+      reader.apply(sim.takeTables());
+      final store = sim.storesMade, f = sim.publish();
+      replica.applyDelta(delta);
+      expect(reader.bind(store, f), isTrue);
+    }
+
+    frame();
+    final r = replica.agent('ann');
+    expect(r.get(1)?.value, 1.5);
+    expect(r.get(2)?.value, [1, 2, 3]);
+    expect(r.own(3)?.value, 'three');
+    expect(r.own(1), isNull);
+    // The same object while the record holds the value.
+    expect(identical(r.get(2), r.get(2)), isTrue);
+    final had = r.get(2);
+    agent.setLocal(2, 'DCArray<int>', [4]);
+    base.setLocal(1, 'float', 2.5);
+    frame();
+    expect(r.get(2)?.value, [4]);
+    expect(identical(r.get(2), had), isFalse);
+    expect(r.get(1)?.value, 2.5);
+    reader.close();
+  });
 }

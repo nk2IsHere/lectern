@@ -69,6 +69,7 @@ bool _sameJson(Object? a, Object? b) {
   }
   if (a is Map && b is Map) {
     if (a.length != b.length) return false;
+    // alloc: a comparison of the checks, not of a frame
     for (final MapEntry(:key, :value) in a.entries) {
       if (!b.containsKey(key) || !_sameJson(value, b[key])) return false;
     }

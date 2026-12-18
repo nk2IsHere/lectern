@@ -13,6 +13,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../core/runtime.dart' show manifestAgentKeys;
 import 'props.g.dart';
 
+part 'prop_backed.dart';
 part 'prop_bytes.dart';
 part 'prop_check.dart';
 part 'prop_rows.dart';
@@ -109,6 +110,11 @@ class PropertyStore {
   String get publishCensus =>
       'props store: ${_rows.published} frames published, '
       '${_rows.copiedBytes} bytes copied last, ${_rows.slotWaits} slot waits';
+
+  /// A reader of the sim's published store that a replica reads the values
+  /// of its named sets from ([PropSet.get], [PropSet.own]), in place of its
+  /// own records.
+  PropsReader? backing;
 
   /// The next delta's key records.
   final _out = _DeltaOut();

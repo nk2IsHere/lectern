@@ -53,11 +53,16 @@ final class PropsReader {
   /// The reader of the store, null before the first.
   FrameReader? get reader => _reader;
 
+  /// Moves when a store is attached and when sets are made or let go. A
+  /// set found by its store key holds while it is the same.
+  int serial = 0;
+
   /// Applies a frame's table changes once, in frame order.
   void apply(PropTables? t) {
     if (t == null || identical(t, _applied)) return;
     _applied = t;
     if (t.descriptor case final d?) _attach(d, t.store);
+    if (t.sets.isNotEmpty || t.gone.isNotEmpty) serial++;
     for (final id in t.gone) {
       if (id >= keyOf.length) continue;
       if (keyOf[id] case final k?) _entityOf.remove(k);
@@ -102,6 +107,8 @@ final class PropsReader {
     _bytes = [for (final v in r.poolViews(8).u8()) ByteData.sublistView(v)];
     this.store = store;
     _binds++;
+    serial++;
+    _memo.clear();
     strings.clear();
     types.clear();
     keyOf.clear();
@@ -164,6 +171,28 @@ final class PropsReader {
   Object? value(int set, int crc) {
     final rec = get(set, crc);
     return rec < 0 ? null : valueAt(rec);
+  }
+
+  /// The value of [crc] in [set] or its parents as a [PropValue], the same
+  /// object while its record holds the same value.
+  PropValue? propValue(int set, int crc) {
+    final rec = get(set, crc);
+    return rec < 0 ? null : _memo.of(this, rec, crc);
+  }
+
+  /// The value of [crc] among the own keys of [set] as a [PropValue].
+  PropValue? ownPropValue(int set, int crc) {
+    final rec = own(set, crc);
+    return rec < 0 ? null : _memo.of(this, rec, crc);
+  }
+
+  final _memo = _ReadMemo();
+
+  /// [rec]'s version and the offset of its bytes, which tell its value.
+  int _stampOf(int rec) {
+    final form = formAt(rec);
+    final at = form == _formObject ? bitsAt(rec, 0) : form;
+    return versionAt(rec) << 32 | (at & 0xFFFFFFFF);
   }
 
   /// The latest version of [set] and of its ancestors in the bound slot:
@@ -299,5 +328,77 @@ final class PropsReader {
     _reader?.close();
     _reader = null;
     _t = null;
+  }
+}
+
+/// The values that a reader gave as [PropValue]s by their records, each
+/// with the record's key and the stamp of its value ([PropsReader._stampOf]).
+/// A value is the same object while its record holds it.
+final class _ReadMemo {
+  var _recs = Int64List(1024);
+  var _crcs = Int64List(1024);
+  var _stamps = Int64List(1024);
+  var _vals = List<PropValue?>.filled(1024, null);
+  int _used = 0;
+
+  void clear() {
+    _recs.fillRange(0, _recs.length, 0);
+    _vals.fillRange(0, _vals.length, null);
+    _used = 0;
+  }
+
+  PropValue of(PropsReader r, int rec, int crc) {
+    final stamp = r._stampOf(rec), mask = _recs.length - 1;
+    var slot = _keyHash(rec ^ crc) & mask;
+    while (true) {
+      final k = _recs[slot];
+      if (k == 0) break;
+      if (k == rec + 1) {
+        final v = _vals[slot]!;
+        if (_crcs[slot] == crc && _stamps[slot] == stamp) return v;
+        // alloc: a value that its record changed
+        final made = PropValue(r.typeAt(rec), r.valueAt(rec));
+        _crcs[slot] = crc;
+        _stamps[slot] = stamp;
+        return _vals[slot] = made;
+      }
+      slot = (slot + 1) & mask;
+    }
+    if (_used * 2 >= _recs.length) {
+      _grow();
+      return of(r, rec, crc);
+    }
+    // alloc: a record's first value
+    final made = PropValue(r.typeAt(rec), r.valueAt(rec));
+    _recs[slot] = rec + 1;
+    _crcs[slot] = crc;
+    _stamps[slot] = stamp;
+    _vals[slot] = made;
+    _used++;
+    return made;
+  }
+
+  // alloc-cold: more records read than before
+  void _grow() {
+    final recs = _recs, crcs = _crcs, stamps = _stamps, vals = _vals;
+    final n = recs.length * 2;
+    _recs = Int64List(n);
+    _crcs = Int64List(n);
+    _stamps = Int64List(n);
+    _vals = List<PropValue?>.filled(n, null);
+    _used = 0;
+    final mask = n - 1;
+    for (var i = 0; i < recs.length; i++) {
+      if (recs[i] == 0) continue;
+      var slot = _keyHash((recs[i] - 1) ^ crcs[i]) & mask;
+      while (_recs[slot] != 0) {
+        slot = (slot + 1) & mask;
+      }
+      _recs[slot] = recs[i];
+      _crcs[slot] = crcs[i];
+      _stamps[slot] = stamps[i];
+      _vals[slot] = vals[i];
+      _used++;
+    }
   }
 }

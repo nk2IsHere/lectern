@@ -105,6 +105,10 @@ class PropSet {
   /// room and the bytes of the values that the records hold.
   int _byt = 0, _bused = 0, _bcap = 0, _blive = 0;
 
+  /// The entity of this set in the store's backing reader and the reader's
+  /// serial it was found at ([PropSetBacked]).
+  int _backE = 0, _backAt = -1;
+
   /// The set's entity in its store's own ECS store, by which a reader of
   /// the published store finds it ([PropsReader]).
   int get entity => _e;
@@ -369,10 +373,25 @@ class PropSet {
   }
 
   Iterable<int> get ownKeys => _ownKeys;
-  PropValue? own(int crc) => _ownValue(crc);
+  PropValue? own(int crc) {
+    if (store.backing case final b?) {
+      final e = _backedIn(b);
+      if (e > 0) return _backedGet(b, e, crc, own: true);
+    }
+    return _ownValue(crc);
+  }
 
   /// The value: own keys, then the parents depth first in list order.
   PropValue? get(int crc) {
+    if (store.backing case final b?) {
+      final e = _backedIn(b);
+      if (e > 0) return _backedGet(b, e, crc, own: false);
+    }
+    return _localGet(crc);
+  }
+
+  /// [get] from the set's own records and its parents'.
+  PropValue? _localGet(int crc) {
     // The key stays unboxed. A crc64 seldom fits a small integer. A boxed
     // key would cost an allocation at every set walked.
     final v = _ownValue(crc);
