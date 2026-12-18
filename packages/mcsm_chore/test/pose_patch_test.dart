@@ -1,6 +1,6 @@
 // Kept pose records with patched words against the routing check, which walks
-// every agent in each frame. A clip layer, a blend graph, held
-// `SkeletonPoseValue`s and a look-at give the walk's poses while their times
+// every agent in each frame. A clip layer, a blend graph, a held and a moving
+// `SkeletonPoseValue` and a look-at give the walk's poses while their times
 // and weights move and their contributions cross the cut, and most frames
 // keep them.
 import 'dart:math' as math;
@@ -40,24 +40,27 @@ Map<String, Object?> _pose2(
   resLength: 4,
   values: [
     kv('float', 'contribution', contribution),
-    skeletonPose(['head'], [
-      for (final (t, x) in samples)
-        (
-          t,
-          [
-            ([x, 0.0, 0.0, 1.0], [0.0, 0.0, 0.2]),
-          ],
-          [2],
-        ),
-    ]),
+    skeletonPose(
+      ['head'],
+      [
+        for (final (t, x) in samples)
+          (
+            t,
+            [
+              ([x, 0.0, 0.0, 1.0], [0.0, 0.0, 0.2]),
+            ],
+            [2],
+          ),
+      ],
+    ),
   ],
 );
 
 void main() {
   useSliceFixture();
 
-  test('patched records of clip layers, blend graphs and held skeleton '
-      'poses give the poses of a walk in each frame', () {
+  test('patched records of clip layers, blend graphs and skeleton poses '
+      'give the poses of a walk in each frame', () {
     fx
       ..json('manifest.json', {
         'agents': [
@@ -99,8 +102,7 @@ void main() {
       e
         ..play('c.chore', priority: 50)
         ..advance(1 / 30);
-      final layer = Controller(length: 4, priority: 300, looping: true)
-        ..play();
+      final layer = Controller(length: 4, priority: 300, looping: true)..play();
       e.playClip('J2', 'face.anm', layer, owned: true);
       layers.add(layer);
       final g = Controller(length: 4, priority: 400)..play();
