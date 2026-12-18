@@ -17,6 +17,9 @@ abstract final class ParticleWorkers {
   /// store's isolate, where its hand-off to the workers would cost more
   /// than the stage.
   static int parallelParticles = _parallelSet ?? 2048;
+
+  /// The stages that the stores of this isolate ran on their workers.
+  static int stages = 0;
 }
 
 final _workersSet = int.tryParse(

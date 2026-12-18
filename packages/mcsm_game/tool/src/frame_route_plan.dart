@@ -27,7 +27,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_particles/minecraft2.dart' show vertexBlocks;
+import 'package:mcsm_particles/minecraft2.dart'
+    show ParticleWorkers, vertexBlocks;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -44,7 +45,7 @@ String? _opt(List<String> args, String name) {
   return null;
 }
 
-void frameRoutePlan(List<String> args) {
+Future<void> frameRoutePlan(List<String> args) async {
   final pos = args.where((a) => !a.startsWith('--')).toList();
   final slice = switch (_opt(args, 'slice')) {
     final String p => resolveSlice(p),
@@ -320,6 +321,10 @@ void frameRoutePlan(List<String> args) {
   for (final at in ats) {
     FramePlan? plan;
     while (g.clock < at) {
+      // Worker pools start in the event loop.
+      if (ParticleWorkers.workers > 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
       final dt = replay.beforeTick(g);
       if (dt == null) g.controls.focused = true;
       g.tick(dt ?? 1 / 30);
@@ -573,6 +578,9 @@ void frameRoutePlan(List<String> args) {
     }
   }
   check?.summary();
+  if (ParticleWorkers.workers > 0) {
+    stdout.writeln('particle stages on the workers: ${ParticleWorkers.stages}');
+  }
   if (programsFile != null) {
     File(programsFile).writeAsStringSync(jsonEncode(programs!.toJson()));
   }

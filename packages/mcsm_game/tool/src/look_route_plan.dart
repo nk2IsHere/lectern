@@ -27,7 +27,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_particles/minecraft2.dart' show vertexBlocks;
+import 'package:mcsm_particles/minecraft2.dart'
+    show ParticleWorkers, vertexBlocks;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -260,6 +261,10 @@ Future<void> lookRoutePlan(List<String> args) async {
   final readHidden = args.contains('--read-hidden');
   String? rigsOf;
   while (g.runtime.time < at) {
+    // Worker pools start in the event loop.
+    if (ParticleWorkers.workers > 0) {
+      await Future<void>.delayed(Duration.zero);
+    }
     final s = readHidden ? shown() : null;
     if (s != null && s != rigsOf) {
       rigsOf = s;
@@ -359,6 +364,9 @@ Future<void> lookRoutePlan(List<String> args) async {
     }
   }
   check?.summary();
+  if (ParticleWorkers.workers > 0) {
+    stdout.writeln('particle stages on the workers: ${ParticleWorkers.stages}');
+  }
   if (from != null) {
     String ms(Stopwatch w) =>
         (w.elapsedMicroseconds / 1000 / (builds == 0 ? 1 : builds))

@@ -160,6 +160,7 @@ final class EmitterStore {
     if (pooled != null && live >= _least) {
       pooled.run();
       pooledSteps++;
+      ParticleWorkers.stages++;
     } else {
       _schedule.run();
     }

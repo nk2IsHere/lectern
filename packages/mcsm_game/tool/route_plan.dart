@@ -28,7 +28,7 @@ Future<void> main(List<String> args) async {
     return;
   }
   if (sliceSeasonName(slice) == 's2') {
-    frameRoutePlan(args);
+    await frameRoutePlan(args);
   } else {
     await lookRoutePlan(args);
   }

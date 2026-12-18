@@ -267,6 +267,7 @@ final class ParticleStore {
     if (pooled != null && _live >= _least) {
       pooled.run();
       pooledSteps++;
+      ParticleWorkers.stages++;
     } else {
       _schedule.run();
     }
@@ -402,6 +403,7 @@ final class ParticleStore {
     if (pooled != null && _wanted >= _least) {
       pooled.run();
       pooledSteps++;
+      ParticleWorkers.stages++;
     } else {
       _fill.runs = sprites.runs;
       _fills.run();
