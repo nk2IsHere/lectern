@@ -500,6 +500,8 @@ const snapDiffIgnore = [
   'ChoreEngine._route', 'ChoreEngine.routeCheck',
   'ChoreEngine.routeMismatches', 'ChoreEngine.firstRouteMismatch',
   'ChoreEngine.routeKept', 'ChoreEngine.routeWalked',
+  'ChoreEngine.routeByVersion', 'ChoreEngine.routeByDynamic',
+  'ChoreEngine.routeByPatch',
   'ChoreAgentInst.lookups', 'ResourceBinding.posePlan',
   'ResourceBinding.mask', 'ResourceBinding.maskSkeleton',
   'ResourceBinding.maskMade',

@@ -136,13 +136,29 @@ extension ChoreEngineRouting on ChoreEngine {
       if (routed && !routeCheck) {
         o.keep(p.frame);
       } else {
-        if (routeCheck && routed) routeKept++;
-        if (routeCheck && !routed) routeWalked++;
+        if (routeCheck) _countRoute(o, routed);
         if (!routed) o.checkCount = -1;
         o.reset(p.frame);
       }
     }
     return o;
+  }
+
+  /// Counts [o]'s records for the routing check, kept if [routed], else
+  /// walked by the reason, as [o] stands before its reset.
+  void _countRoute(PoseOps o, bool routed) {
+    if (routed) {
+      routeKept++;
+      return;
+    }
+    routeWalked++;
+    if (o.routed >= 0 && o.routed != _route.version) {
+      routeByVersion++;
+    } else if (o.routed < 0 && o.dynamic) {
+      routeByDynamic++;
+    } else if (o.routed >= 0) {
+      routeByPatch++;
+    }
   }
 
   /// Writes the patched words of [o]'s routed records into [ops] from their

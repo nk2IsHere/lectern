@@ -527,9 +527,13 @@ class ChoreEngine {
   /// walk writes with those that the routing would have kept. The
   /// differences are counted in [routeMismatches], the first named in
   /// [firstRouteMismatch]. [routeKept] counts the agents' records that the
-  /// routing would have kept and [routeWalked] those it would have walked.
+  /// routing would have kept and [routeWalked] those it would have walked,
+  /// of which [routeByVersion] after a move of the routing version,
+  /// [routeByDynamic] after a walk that was marked dynamic and
+  /// [routeByPatch] after a patch's condition no longer held.
   bool routeCheck = false;
   int routeMismatches = 0, routeKept = 0, routeWalked = 0;
+  int routeByVersion = 0, routeByDynamic = 0, routeByPatch = 0;
   String? firstRouteMismatch;
 
   /// The binding of each clock entity of the pose store, by its id, and the
