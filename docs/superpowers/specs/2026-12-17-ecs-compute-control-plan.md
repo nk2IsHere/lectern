@@ -384,6 +384,12 @@ The queue found two faults, which 171edef3b and 066344752 fix:
   `pose_routing_test` runs kept records against the routing check with chores that play, fade and cross their
   contribution and a clip layer added that way. Without the fix it fails at the frame of the clip layer.
 
+Fred Town still differed at frame 670 after them, in Jesse's pose alone. Lua stops his idle chore after the
+poses pass and before the render step, whose mix of a held skeleton runs his records of the frame again. The chore's
+clocks were let go at its end, and the records read the `Weight` of entities that no longer had one. A clock entity
+that is let go now stays in the store until the next poses pass (43818186d). A test of `pose_routing_test` stops a
+held skeleton's chore between the poses pass and the render step's mix and fails without the fix.
+
 The tests of mcsm_chore pass on the Mac with step 5 and the fixes.
 
 ### Open items
