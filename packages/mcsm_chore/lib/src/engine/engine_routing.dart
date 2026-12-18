@@ -28,7 +28,7 @@ final class _PoseRouting {
   int passes = 0;
 }
 
-// The kinds of a record's patch ([PoseOps.patchKind]): a word of its
+// The kinds of a record's patch ([PoseOps.patchKind]), a word of its
 // controller's time, contribution times the factor, own contribution or
 // additive mix, or a condition that the records hold under, of a clip layer,
 // a blend entry or a held `SkeletonPoseValue`'s place.
@@ -190,7 +190,7 @@ extension ChoreEngineRouting on ChoreEngine {
   }
 
   /// Notes a condition of [kind] on [c] in [o] as it stands now, and returns
-  /// whether it is on: a clip layer's controller or a blend entry's with
+  /// whether it is on, a clip layer's controller or a blend entry's with
   /// contribution enough to add anything.
   bool _patchOn(PoseOps? o, Controller c, int kind) {
     // The walk's own tests, negated, which agree with them for NaN too.
@@ -234,8 +234,9 @@ extension ChoreEngineRouting on ChoreEngine {
       o?.addPatch(b, null, -1, _patchRouting, _bitsOf(b) + 0.0);
 
   /// The routing bits that the walk reads of [b], as the routing step writes
-  /// them for a binding with a clock: it contributes, its own contribution
-  /// is at 1e-5 or more, and its additive mix is under 1 and under 1 - 1e-6.
+  /// them for a binding with a clock. It contributes, its own contribution
+  /// is at 1e-5 or more, and its additive mix is under 1 and under 1 less
+  /// 1e-6.
   int _bitsOf(ResourceBinding b) {
     final c = b.controller, a = c.additiveMix;
     return (b.updated && !(c.contribution < 1e-5) ? 1 : 0) |
@@ -244,7 +245,7 @@ extension ChoreEngineRouting on ChoreEngine {
         (a < 1 - 1e-6 ? 8 : 0);
   }
 
-  /// [_solveLookAt] once in a poses pass: a frame that keeps the records of
+  /// [_solveLookAt] once in a poses pass. A frame that keeps the records of
   /// [ai]'s agent solves ahead of the walk, which takes that solution.
   bool _solveOnce(
     ChoreAgentInst ai,

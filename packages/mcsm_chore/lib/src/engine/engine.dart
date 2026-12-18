@@ -238,8 +238,8 @@ class ChoreEngine {
     _roots.add(inst);
     if (_advancing) _passAdded.add(inst);
     _playingVersion++;
-    // The tree's clocks from its play on, so that every reader of its
-    // bindings reads the store.
+    // The tree's clocks from its play on. Every reader of its bindings,
+    // the audio bridge's among them, reads the store.
     _bindRoot(inst);
     if (start) c.play();
     // Added after the play, whose activation the attachments above stand

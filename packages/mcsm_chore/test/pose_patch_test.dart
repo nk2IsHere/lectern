@@ -1,5 +1,5 @@
 // Kept pose records with patched words against the routing check, which walks
-// every agent in each frame: a clip layer, a blend graph, held
+// every agent in each frame. A clip layer, a blend graph, held
 // `SkeletonPoseValue`s and a look-at give the walk's poses while their times
 // and weights move and their contributions cross the cut, and most frames
 // keep them.
@@ -202,7 +202,7 @@ void main() {
               resLength: 1,
               values: [
                 kv('float', 'Time', [sample(0, 0.0), sample(1, 1.0)]),
-                // Off for half the sweep: the binding crosses the cut.
+                // Off for half the sweep, and the binding crosses the cut.
                 kv('float', 'contribution', [
                   sample(0, 0.0),
                   sample(0.45, 0.0),
