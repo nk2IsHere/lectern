@@ -103,15 +103,22 @@ extension _StoreReads on RuntimeFrameSource {
         final String v when v.isNotEmpty => v,
         _ => null,
       };
-    // alloc: an agent whose mesh keys moved
-    Object? keys(String name) => p.value(set, keyOf(name));
-    final made = RuntimeFrameSource.meshStems(keys, a, _slice.root);
+    final made = _meshStemsOf(p, set, a, _slice.root);
     final had = memo.meshes;
     memo.meshes = had != null && RuntimeFrameSource._sameStems(had, made)
         ? had
         : made;
     return true;
   }
+}
+
+/// [a]'s mesh stems from its keys in [set] of [p]'s bound frame. A function
+/// of its own: a closure in [_StoreReads._storeKeys] would make the context
+/// of its captured variables at each call.
+List<String> _meshStemsOf(PropsReader p, int set, SliceAgent a, String root) {
+  // alloc: an agent whose mesh keys moved
+  Object? keys(String n) => p.value(set, keyOf(n));
+  return RuntimeFrameSource.meshStems(keys, a, root);
 }
 
 /// The keys that [_StoreReads._storeKeys] reads in the property store:

@@ -206,16 +206,30 @@ final class PropsReader {
 
   final _memo = _ReadMemo();
 
-  /// [rec]'s version and the offset of its bytes, which tell its value.
-  int _stampOf(int rec) {
+  /// Whether [rec] holds [crc] with the type, form and words at [at] of
+  /// [keys].
+  bool _sameRecord(int rec, int crc, Int64List keys, int at) {
     final set = rec >>> 32, i = rec & 0xFFFFFFFF;
     _place(set);
     final info = _t!.propRecords.infoData, inf = _pInf[set] + i * _infoWords;
-    final form = info[inf + 3];
-    final at = form == _formObject
-        ? _bits[_reader!.slot][_pWrd[set] + i * _wordsPer]
-        : form;
-    return info[inf + 1] << 32 | (at & 0xFFFFFFFF);
+    final bits = _bits[_reader!.slot], w = _pWrd[set] + i * _wordsPer;
+    return keys[at] == crc &&
+        keys[at + 1] == (info[inf] << 32 | info[inf + 3]) &&
+        keys[at + 2] == bits[w] &&
+        keys[at + 3] == bits[w + 1] &&
+        keys[at + 4] == bits[w + 2] &&
+        keys[at + 5] == bits[w + 3];
+  }
+
+  /// Writes [rec]'s key, type, form and words at [at] of [keys].
+  void _noteRecord(int rec, int crc, Int64List keys, int at) {
+    final set = rec >>> 32, i = rec & 0xFFFFFFFF;
+    _place(set);
+    final info = _t!.propRecords.infoData, inf = _pInf[set] + i * _infoWords;
+    final bits = _bits[_reader!.slot], w = _pWrd[set] + i * _wordsPer;
+    keys[at] = crc;
+    keys[at + 1] = info[inf] << 32 | info[inf + 3];
+    keys.setRange(at + 2, at + 6, bits, w);
   }
 
   /// The latest version of [set] and of its ancestors in the bound slot:
@@ -431,12 +445,13 @@ final class PropsReader {
 }
 
 /// The values that a reader gave as [PropValue]s by their records, each
-/// with the record's key and the stamp of its value ([PropsReader._stampOf]).
-/// A value is the same object while its record holds it.
+/// with the record's key, its type and form and its value's four words. A
+/// value is the same object while its record holds the same type, form and
+/// words, a value written again unchanged included.
 final class _ReadMemo {
+  static const _stride = 6;
   var _recs = Int64List(1024);
-  var _crcs = Int64List(1024);
-  var _stamps = Int64List(1024);
+  var _keys = Int64List(1024 * _stride);
   var _vals = List<PropValue?>.filled(1024, null);
   int _used = 0;
 
@@ -447,19 +462,16 @@ final class _ReadMemo {
   }
 
   PropValue of(PropsReader r, int rec, int crc) {
-    final stamp = r._stampOf(rec), mask = _recs.length - 1;
+    final mask = _recs.length - 1;
     var slot = _keyHash(rec ^ crc) & mask;
     while (true) {
       final k = _recs[slot];
       if (k == 0) break;
       if (k == rec + 1) {
-        final v = _vals[slot]!;
-        if (_crcs[slot] == crc && _stamps[slot] == stamp) return v;
+        if (r._sameRecord(rec, crc, _keys, slot * _stride)) return _vals[slot]!;
+        r._noteRecord(rec, crc, _keys, slot * _stride);
         // alloc: a value that its record changed
-        final made = PropValue(r.typeAt(rec), r.valueAt(rec));
-        _crcs[slot] = crc;
-        _stamps[slot] = stamp;
-        return _vals[slot] = made;
+        return _vals[slot] = PropValue(r.typeAt(rec), r.valueAt(rec));
       }
       slot = (slot + 1) & mask;
     }
@@ -467,11 +479,10 @@ final class _ReadMemo {
       _grow();
       return of(r, rec, crc);
     }
+    r._noteRecord(rec, crc, _keys, slot * _stride);
     // alloc: a record's first value
     final made = PropValue(r.typeAt(rec), r.valueAt(rec));
     _recs[slot] = rec + 1;
-    _crcs[slot] = crc;
-    _stamps[slot] = stamp;
     _vals[slot] = made;
     _used++;
     return made;
@@ -479,23 +490,26 @@ final class _ReadMemo {
 
   // alloc-cold: more records read than before
   void _grow() {
-    final recs = _recs, crcs = _crcs, stamps = _stamps, vals = _vals;
+    final recs = _recs, keys = _keys, vals = _vals;
     final n = recs.length * 2;
     _recs = Int64List(n);
-    _crcs = Int64List(n);
-    _stamps = Int64List(n);
+    _keys = Int64List(n * _stride);
     _vals = List<PropValue?>.filled(n, null);
     _used = 0;
     final mask = n - 1;
     for (var i = 0; i < recs.length; i++) {
       if (recs[i] == 0) continue;
-      var slot = _keyHash((recs[i] - 1) ^ crcs[i]) & mask;
+      var slot = _keyHash((recs[i] - 1) ^ keys[i * _stride]) & mask;
       while (_recs[slot] != 0) {
         slot = (slot + 1) & mask;
       }
       _recs[slot] = recs[i];
-      _crcs[slot] = crcs[i];
-      _stamps[slot] = stamps[i];
+      _keys.setRange(
+        slot * _stride,
+        slot * _stride + _stride,
+        keys,
+        i * _stride,
+      );
       _vals[slot] = vals[i];
       _used++;
     }
