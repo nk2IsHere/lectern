@@ -207,7 +207,7 @@ final class ChorePoses {
 
   /// Sets every binding's contribution and routing bits from the clocks as
   /// they are now, on the workers when a pool is ready and the depths hold
-  /// [parallelClocks] bindings or more.
+  /// [parallelRouting] bindings or more.
   void runRouting(int bindings) {
     tables.routingRun.run = ++_routingRuns;
     final pooled = _routingPooled, rt = runTimes, t0 = rt?.now() ?? 0;
@@ -224,8 +224,10 @@ final class ChorePoses {
 
   int _routingRuns = 0;
 
-  /// The least bindings that the routing step runs over on the workers.
-  int parallelRouting = 256;
+  /// The least bindings that the routing step runs over on the workers. A
+  /// step over fewer takes about as long on this isolate as on the workers,
+  /// and each stage on the workers keeps every worker spinning after it.
+  int parallelRouting = 4096;
 
   /// With run times, each run is timed by its kind.
   RunTimes? runTimes;
