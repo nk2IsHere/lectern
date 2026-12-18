@@ -153,10 +153,11 @@ class GameView {
   /// True for a view over a store whose isolate builds no plans.
   final bool _lean;
 
-  /// Returns null when the slot of [f]'s store frame is bound or kept, or
-  /// when the view reads no store. Otherwise applies [f]'s store tables and
-  /// returns a wait for the slot of at most a second. A store attached with
-  /// a snapshot sends its slots after it.
+  /// Returns null when the slots of [f]'s store frame and property store
+  /// frame are bound or kept, or when the view reads no store. Otherwise
+  /// applies [f]'s tables and returns a wait for the slots of at most a
+  /// second each. A store attached with a snapshot sends its slots after
+  /// it.
   Future<bool>? slotArrival(FrameSnapshot f) {
     final p = props;
     if (p != null && f.propsFrame != 0) {

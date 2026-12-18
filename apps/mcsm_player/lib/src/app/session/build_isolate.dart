@@ -396,12 +396,10 @@ class BuildIsolate {
           kind = 'snap';
           final sw = Stopwatch()..start();
           store.apply(f.store);
-          // A store attached with this snapshot sends its slots after it.
-          if (view.store != null &&
-              f.storeFrame != 0 &&
-              !store.has(f.storeFrame)) {
-            await store.arrival(f.storeFrame, const Duration(seconds: 1));
-          }
+          // A store attached with this snapshot sends its slots after it:
+          // the sim store's and the property store's, whose frame the build
+          // reads.
+          if (view.slotArrival(f) case final w?) await w;
           view.apply(f);
           applyMs += sw.elapsedMicroseconds / 1000;
           if (view.store case final s? when s.missed != missed) {
