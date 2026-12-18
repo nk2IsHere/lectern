@@ -22,6 +22,7 @@ final class _PageCensus {
   /// records, and the bytes that the writer's begins and the logged ranges
   /// copied, summed over the frames.
   int wordWrites = 0, spawns = 0, releases = 0, recordsAdded = 0;
+  int bytesAdded = 0;
   int writerCopied = 0, rangesCopied = 0;
 
   /// The sets made by their name, without digits.
@@ -36,6 +37,11 @@ final class _PageCensus {
   // alloc-cold: a census, which route_bench asks for
   void take(List<Uint8List> pools) {
     frames++;
+    if (frames == 1) {
+      // The counts start with the first frame published.
+      spawns = releases = recordsAdded = bytesAdded = 0;
+      made.clear();
+    }
     if (struct != _struct) structMoves++;
     if (snaps != _snaps) snapMoves++;
     _struct = struct;
@@ -86,7 +92,7 @@ final class _PageCensus {
         '${[for (var p = 0; p < behind.length; p++) '${_poolNames[p]} ${per(behind[p])}'].join(', ')}; '
         'value word writes ${per(wordWrites)} a frame; '
         'sets made ${per(spawns)}, let go ${per(releases)} and given records '
-        '${per(recordsAdded)} a frame; bytes copied a frame by the writer '
+        '${per(recordsAdded)} and bytes ${per(bytesAdded)} a frame; bytes copied a frame by the writer '
         '${per(writerCopied)} and as ranges ${per(rangesCopied)}; '
         '${arena.describe(frames)}; '
         'sets made by name ${(made.entries.toList()..sort((x, y) => y.value - x.value)).take(8).map((e) => '${e.key} ${e.value}').join(', ')}; '

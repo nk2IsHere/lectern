@@ -460,7 +460,10 @@ final class _PropRows {
   /// Gives [id] a range of [cap] bytes, which keeps the bytes it had. The
   /// store is made again when the pool has no room.
   void reserveBytes(int id, int cap) {
-    if (!_t.propBytes.has(id)) _t.propBytes.add(id);
+    if (!_t.propBytes.has(id)) {
+      census?.bytesAdded++;
+      _t.propBytes.add(id);
+    }
     if (!_w.fitsPool(5, id, cap)) _remake(bytes: _room('PropBytes.data', cap));
     _t.propBytes.resizeData(id, cap);
   }
