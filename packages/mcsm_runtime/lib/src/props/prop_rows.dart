@@ -151,6 +151,9 @@ final class _PropRows {
     }
   }
 
+  /// Encodes the values noted for the bytes ([noteMutated]).
+  void encodePending() => _encodeMutated();
+
   void _encodeMutated() {
     for (var i = 0; i < _mutatedSets.length; i++) {
       _mutatedSets[i]._reencode(_mutatedKeys[i]);

@@ -106,8 +106,12 @@ class PropertyStore {
   /// The table changes of the store's own store since the last call, which
   /// its readers apply with the frame ([PropsReader.apply]), null when
   /// none. The first call sends the store whole.
-  PropTables? takeTables() =>
-      _rows.takeTables(structClock + PropSet._snapReads);
+  PropTables? takeTables() {
+    // The values that go into the bytes go first: an encoding that makes
+    // the store again then starts the new store in these tables.
+    _rows.encodePending();
+    return _rows.takeTables(structClock + PropSet._snapReads);
+  }
 
   /// The frames published, the bytes that the last begin copied forward
   /// and the publishes that found every slot held, each of which made the
