@@ -19,6 +19,7 @@ const s2particlesSchema = Schema('s2particles', [
   ComponentDef('Emitter', [
     FieldDef('kill', FieldType.u8),
     FieldDef('step', FieldType.f64, count: 12),
+    FieldDef('look', FieldType.f64, count: 18),
     FieldDef('planes', FieldType.f64, count: 6, pool: true),
   ]),
 ]);
@@ -63,7 +64,7 @@ final class ParticlesTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 24;
+  static const _e = 25;
   static final _slots = RefSlots();
   static var _open = const <ParticlesTable>[];
   static const fStride = 10;
@@ -371,7 +372,7 @@ final class BucketTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 24;
+  static const _e = 25;
   static final _slots = RefSlots();
   static var _open = const <BucketTable>[];
   static const deadStride = 1;
@@ -657,10 +658,11 @@ final class EmitterTable extends Table {
   }
 
   static const index = 2;
-  static const _e = 24;
+  static const _e = 25;
   static final _slots = RefSlots();
   static var _open = const <EmitterTable>[];
   static const stepStride = 12;
+  static const lookStride = 18;
   static const planesStride = 6;
   static const _planes$pool = 3;
   int _ref = 0;
@@ -671,6 +673,7 @@ final class EmitterTable extends Table {
   final int _planes$at;
   int _kill$b = 0;
   int _step$b = 0;
+  int _look$b = 0;
   int _planes$o = 0, _planes$n = 0;
 
   @override
@@ -683,8 +686,9 @@ final class EmitterTable extends Table {
   void bindView(int e, int k) {
     _kill$b = (k << 14) + archetypeInfo[e + 20];
     _step$b = (k << 11) + archetypeInfo[e + 21];
-    _planes$o = (k << 12) + archetypeInfo[e + 22];
-    _planes$n = (k << 12) + archetypeInfo[e + 23];
+    _look$b = (k << 11) + archetypeInfo[e + 22];
+    _planes$o = (k << 12) + archetypeInfo[e + 23];
+    _planes$n = (k << 12) + archetypeInfo[e + 24];
   }
 
   @override
@@ -803,19 +807,91 @@ final class EmitterTable extends Table {
     }
   }
 
+  @pragma('vm:prefer-inline')
+  double look(int id, int k) {
+    assert(k >= 0 && k < lookStride);
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 22] +
+        (l & 0xFFF) * 18 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLook(int id, int k, double v) {
+    assert(k >= 0 && k < lookStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 22];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 18 + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  void readLook(int id, Float64List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        ((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 22] +
+        (l & 0xFFF) * 18 +
+        0;
+    out.setRange(at, at + lookStride, rawF64, i);
+  }
+
+  void writeLook(int id, Float64List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 22];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 18 + 0;
+    for (var k = 0; k < lookStride; k++) {
+      scratchD[0] = src[at + k];
+      final b = scratchL[0];
+      if (rawI64[i + k] != b) {
+        changedIn(e, l, id);
+        rawI64[i + k] = b;
+      }
+    }
+  }
+
+  int get lookBase => _look$b;
+
+  @pragma('vm:prefer-inline')
+  double lookAt(int row, int k) {
+    assert(k >= 0 && k < lookStride);
+    return rawF64[_look$b + row * lookStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLookAt(int row, int k, double v) {
+    assert(k >= 0 && k < lookStride);
+    final i = _look$b + row * lookStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
   Float64List get planesData => _planes;
 
   @pragma('vm:prefer-inline')
   int planesLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 23];
+    final c = archetypeInfo[(l >>> 32) * _e + 24];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int planesOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 22];
+    final c = archetypeInfo[(l >>> 32) * _e + 23];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -830,7 +906,7 @@ final class EmitterTable extends Table {
     assert(i >= 0 && k >= 0 && k < planesStride && i < planesLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 22];
+    final c = archetypeInfo[e + 23];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * planesStride + k;
     scratchD[0] = v;
@@ -849,7 +925,7 @@ final class EmitterTable extends Table {
     resizePlanes(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 22];
+    final c = archetypeInfo[e + 23];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * planesStride; j++) {
@@ -915,6 +991,17 @@ extension type const EmitterRef._(int _bits) {
 
   void writeStep(Float64List src, [int at = 0]) =>
       _table.writeStep(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  double look(int k) => _table.look(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setLook(int k, double v) => _table.setLook(id, k, v);
+
+  void readLook(Float64List out, [int at = 0]) => _table.readLook(id, out, at);
+
+  void writeLook(Float64List src, [int at = 0]) =>
+      _table.writeLook(id, src, at);
 
   int get planesLength => _table.planesLength(id);
 

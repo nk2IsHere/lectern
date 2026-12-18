@@ -38,6 +38,7 @@ List<ParticleBucketDraw> particleDraws(BuildFrame f) {
   memos
     ..frame += 1
     ..drawn = 0;
+  ps.store.writeLooks();
   for (final b in ps.buckets.values) {
     if (b.count == 0 || b.emitters.isEmpty) continue;
     final d = _draw(f, ps, memos, b, planes);
@@ -84,7 +85,6 @@ ParticleBucketDraw? _draw(
     lighting: k.lighting,
     wideColour: wide,
   );
-  final runs = e.sprite?.animations ?? const <SpriteAnimation>[];
   final memo =
       memos.keeps[b] ??
       // alloc: a bucket's first draw
@@ -93,10 +93,7 @@ ParticleBucketDraw? _draw(
     b,
     layout,
     FillView(pos, fwd),
-    // start × 65536 + count (fillBucket); a fixed frame (Type Random's,
-    // a negative index) names no run.
-    run: (i) =>
-        i >= 0 && i < runs.length ? runs[i].start * 65536 + runs[i].count : 1,
+    sprite: ps.store.sprites.rowOf(e.sprite),
     gain: wide && _glows(k, e) ? f.prefs.particleGain : 1,
     into: memo.vertices,
   );

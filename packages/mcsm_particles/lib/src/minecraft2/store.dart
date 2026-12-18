@@ -8,6 +8,7 @@ import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'bucket_step.dart';
 import 'emitter.dart';
 import 'particles.g.dart';
+import 'sprites.dart';
 
 /// The elements of a particle's record in the `f` pool.
 const pX = 0, pY = 1, pZ = 2, vX = 3, vY = 4, vZ = 5;
@@ -27,6 +28,13 @@ const _deadPool = 2, _planesPool = 3;
 /// The elements of an emitter's `step` column.
 const eTimeScale = 0, eLifeUpdate = 1, eSpeedWeight = 2, eDrag = 3;
 const eDragBySpeed = 4, eBounce = 5, eAccelerationX = 6, eTeleportX = 9;
+
+/// The elements of an emitter's `look` column.
+const lVisible = 0, lSort = 1, lFadeNearStart = 2, lFadeNearEnd = 3;
+const lFadeFarStart = 4, lFadeFarEnd = 5, lGlobalAlpha = 6;
+const lGlobalIntensity = 7, lCameraBias = 8, lGeometryScale = 9;
+const lGeometryRotation = 10, lRotationPP = 11, lColorCorrection = 12;
+const lLighting = 13, lTintX = 14;
 
 /// Copies [n] records of [f] and [d] from the elements at [fFrom] and [dFrom]
 /// to those at [fTo] and [dTo], first element first.
@@ -57,6 +65,7 @@ final class ParticleStore {
   // alloc-cold: once per frame's particles or test
   ParticleStore({int capacity = 64, int records = 4096}) : _workers = workers {
     _finalizer.attach(this, _memory, detach: this);
+    _memory.sprites = sprites;
     _make(capacity, records, 256);
   }
 
@@ -93,6 +102,10 @@ final class ParticleStore {
 
   /// The steps that ran on the workers, for tests.
   int pooledSteps = 0;
+
+  /// The frame runs of the emitters' sprites.
+  // alloc: once per store
+  final sprites = SpriteRuns();
 
   /// The emitter of each emitter entity, null for other ids.
   final emitters = <Emitter?>[];
@@ -344,6 +357,35 @@ final class ParticleStore {
     tables.emitter.resizePlanes(id, n);
   }
 
+  /// Writes the values that the fills read for every emitter, before the
+  /// frame's fills.
+  void writeLooks() {
+    final top = _w.highWater, kinds = _kinds, es = emitters;
+    final et = tables.emitter;
+    for (var id = 0; id < top; id++) {
+      if (kinds[id] != 2) continue;
+      final e = es[id]!, k = e.keys, tint = k.tint.storage;
+      et
+        ..setLook(id, lVisible, e.visible ? 1 : 0)
+        ..setLook(id, lSort, k.sort + 0.0)
+        ..setLook(id, lFadeNearStart, k.fadeNearStart)
+        ..setLook(id, lFadeNearEnd, k.fadeNearEnd)
+        ..setLook(id, lFadeFarStart, k.fadeFarStart)
+        ..setLook(id, lFadeFarEnd, k.fadeFarEnd)
+        ..setLook(id, lGlobalAlpha, k.globalAlpha)
+        ..setLook(id, lGlobalIntensity, k.globalIntensity)
+        ..setLook(id, lCameraBias, k.cameraBias)
+        ..setLook(id, lGeometryScale, k.geometryScale)
+        ..setLook(id, lGeometryRotation, k.geometryRotation)
+        ..setLook(id, lRotationPP, k.geometryRotationPP ? 1 : 0)
+        ..setLook(id, lColorCorrection, k.colorCorrection)
+        ..setLook(id, lLighting, k.lightingContribution);
+      for (var c = 0; c < 4; c++) {
+        et.setLook(id, lTintX + c, tint[c]);
+      }
+    }
+  }
+
   /// Takes each death that the step listed from its emitter's live count.
   void _deaths() {
     final top = _w.highWater, kinds = _kinds, es = emitters;
@@ -435,6 +477,7 @@ final class ParticleStore {
     _memory.writer = null;
     await _settled(_starting);
     await _w.close();
+    sprites.close();
   }
 
   /// Waits for [f] to end, without its error.
@@ -461,9 +504,11 @@ final _workersSet = int.tryParse(
 /// The native memory of a [ParticleStore].
 final class _StoreMemory {
   FrameWriter? writer;
+  SpriteRuns? sprites;
 
   void free() {
     final w = writer;
     if (w != null) unawaited(w.close());
+    sprites?.close();
   }
 }

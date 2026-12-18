@@ -28,8 +28,14 @@ components:
   # Weight, Drag, Drag by Speed and Bounce, then the acceleration and this
   # frame's teleport, x, y and z each. kill is 1 while its particles are
   # killed. planes holds its Particle Group's collision planes, each as
-  # the normal's x, y and z, d, bounce and life drain.
+  # the normal's x, y and z, d, bounce and life drain. look holds the
+  # values that the fill reads, written before the frame's fills: 1 while
+  # it shows, Sort Mode, Fade Near Start and End, Fade Far Start and End,
+  # Global Alpha and Intensity, Geometry Camera Bias, Scale and Rotation,
+  # 1 for Geometry Rotation PP, Global Color Correction, Lighting
+  # Contribution and the tint's x, y, z and w.
   Emitter:
     kill: u8
     step: f64[12]
+    look: f64[18]
     planes: pool f64[6]

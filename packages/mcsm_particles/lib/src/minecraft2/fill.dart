@@ -4,9 +4,8 @@ import 'dart:typed_data';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:vector_math/vector_math.dart';
 
-import 'emitter.dart';
-import 'keys.dart';
 import 'particle.dart';
+import 'particles.g.dart';
 import 'store.dart';
 
 /// The vertex layout of a bucket's draw: POSITION, TANGENT, COLOR1 (float4
@@ -73,8 +72,9 @@ class FillView {
 /// The fill of one bucket for one view: the particles sorted by the
 /// emitter's Sort Mode, those inside the near and far fade ends written as
 /// four vertices each, the colour faded and packed as the exe's fill does.
-/// [run] gives the sprite run of a particle's animation index as start ×
-/// 65536 + count. The fill keeps each particle's last rotation with its
+/// [sprite] is the row of the bucket's sprite in its store's sprite runs.
+/// The emitters' values come from their `look` columns, which
+/// [ParticleStore.writeLooks] writes before the frame's fills. The fill keeps each particle's last rotation with its
 /// cosine and sine in its record. A layout's wide colour is multiplied by
 /// [gain]. Returns the vertex bytes and the particle count. With [into] the
 /// bytes are a view of one of its buffers, which the third fill into it
@@ -85,12 +85,14 @@ class FillView {
   Bucket bucket,
   ParticleLayout layout,
   FillView view, {
-  required int Function(int frameIndex) run,
+  required int sprite,
   double gain = 1,
   FillBuffer? into,
 }) {
-  final st = bucket.store, es = st.emitters;
+  final st = bucket.store, runs = st.sprites;
   final n = st.count(bucket.id);
+  _stamp++;
+  _lookCount = 0;
   if (_depths.length < n) _grow(n);
   // The fill reads and writes the bucket's records in a copy of its own
   // lists. Reads of the store's lists here boxed their doubles.
@@ -103,7 +105,7 @@ class FillView {
   var m = 0;
   for (var i = 0; i < n; i++) {
     final fo = f0 + i * fWords, dof = d0 + i * dWords;
-    final e = es[ds[dof + dEmitter].toInt()]!, k = e.keys;
+    final l = _lookOf(st, ds[dof + dEmitter].toInt()), look = _looks;
     // The place less view.position, then its dot with forward.
     final rx = ucrt.r32(fs[fo] - vp[0]);
     final ry = ucrt.r32(fs[fo + 1] - vp[1]);
@@ -111,10 +113,10 @@ class FillView {
     final radius = math.max(ds[dof + dSizeX], ds[dof + dSizeY]);
     final d = radius + (rx * vf[0] + ry * vf[1] + rz * vf[2]);
     depths[i] = d;
-    if (!e.visible) continue;
-    if (!(k.fadeNearEnd < d && d < k.fadeFarEnd)) continue;
+    if (look[l + lVisible] == 0) continue;
+    if (!(look[l + lFadeNearEnd] < d && d < look[l + lFadeFarEnd])) continue;
     var wa = 0.0, wd = 0.0;
-    switch (k.sort) {
+    switch (look[l + lSort].toInt()) {
       case 2:
         wd = 1.0;
       case 3:
@@ -125,7 +127,9 @@ class FillView {
     keys[m] = wa * ds[dof + dAge] + wd * d;
     order[m++] = i;
   }
-  final sortMode = n == 0 ? 1 : es[ds[d0 + dEmitter].toInt()]!.keys.sort;
+  final sortMode = n == 0
+      ? 1
+      : _looks[_lookOf(st, ds[d0 + dEmitter].toInt()) + lSort].toInt();
   final idx = _idx;
   for (var i = 0; i < m; i++) {
     idx[i] = i;
@@ -159,10 +163,11 @@ class FillView {
       fo,
       ds,
       dof,
-      es[ds[dof + dEmitter].toInt()]!,
+      _looks,
+      _lookOf(st, ds[dof + dEmitter].toInt()),
       depths[pi],
       view,
-      run(ds[dof + dFrameIndex].toInt()),
+      runs.run(sprite, ds[dof + dFrameIndex].toInt()),
       gain,
     );
     at += 4 * stride;
@@ -295,15 +300,16 @@ void _vertex(
   int fo,
   Float64List ds,
   int dof,
-  Emitter e,
+  Float64List look,
+  int l,
   double d,
   FillView view,
   int run,
   double gain,
 ) {
-  final k = e.keys;
   var px = fs[fo], py = fs[fo + 1], pz = fs[fo + 2];
-  if (k.cameraBias != 0) {
+  final cameraBias = look[l + lCameraBias];
+  if (cameraBias != 0) {
     // v = view.position - pos, v scaled by 1/|v| × bias, added to pos, each
     // step stored in float32 as the vectors did.
     final vs = view.position.storage;
@@ -312,7 +318,7 @@ void _vertex(
         vz = ucrt.r32(vs[2] - pz);
     final l2 = vx * vx + vy * vy + vz * vz;
     final len = l2 - 1e-20 >= 0 ? math.sqrt(l2) : 1.0;
-    final sc = 1 / len * k.cameraBias;
+    final sc = 1 / len * cameraBias;
     vx = ucrt.r32(vx * sc);
     vy = ucrt.r32(vy * sc);
     vz = ucrt.r32(vz * sc);
@@ -320,10 +326,12 @@ void _vertex(
     py = ucrt.r32(py + vy);
     pz = ucrt.r32(pz + vz);
   }
-  final s = k.geometryScale;
+  final s = look[l + lGeometryScale];
   final sx = s * ds[dof + dSizeX], sy = s * ds[dof + dSizeY];
   final rotation = ds[dof + dRotation];
-  var r = (k.geometryRotationPP ? rotation : 0.0) + k.geometryRotation;
+  var r =
+      (look[l + lRotationPP] != 0 ? rotation : 0.0) +
+      look[l + lGeometryRotation];
   if (!layout.facing) r += rotation;
   // A particle keeps its rotation from frame to frame unless it spins. The
   // particles of a bucket often share their rotation too. Its own or the
@@ -361,18 +369,19 @@ void _vertex(
   final f = t - (count - 0.01) >= 0 ? count - 0.01 : t;
   final z = f + start;
   final w = ucrt.fmodf(f.floorToDouble() + 1, countD) + start;
-  final fade = _fade(k, d);
-  final tint = k.tint, gi = k.globalIntensity;
+  final fade = _fade(look, l, d);
+  final gi = look[l + lGlobalIntensity];
+  final tx = look[l + lTintX], ty = look[l + lTintX + 1];
+  final tz = look[l + lTintX + 2], tw = look[l + lTintX + 3];
   final qr = ds[dof + dR], qg = ds[dof + dG], qb = ds[dof + dB];
-  final c0 = _byte(qr * (gi * tint.x)), c1 = _byte(qg * (gi * tint.y));
-  final c2 = _byte(qb * (gi * tint.z)),
-      c3 = _byte((fade * ds[dof + dA]) * tint.w);
+  final c0 = _byte(qr * (gi * tx)), c1 = _byte(qg * (gi * ty));
+  final c2 = _byte(qb * (gi * tz)), c3 = _byte((fade * ds[dof + dA]) * tw);
   final o = at >> 2;
   floats
     ..[o] = px
     ..[o + 1] = py
     ..[o + 2] = pz
-    ..[o + 3] = k.colorCorrection
+    ..[o + 3] = look[l + lColorCorrection]
     ..[o + 4] = sx * c
     ..[o + 5] = -(sy * sn)
     ..[o + 6] = sx * sn
@@ -403,16 +412,16 @@ void _vertex(
       ..[p + 3] = fs[fo + qW];
     p += 4;
   }
-  if (layout.lighting) floats[p++] = k.lightingContribution;
+  if (layout.lighting) floats[p++] = look[l + lLighting];
   final corner = p - o;
   floats
     ..[p] = _cornerX[0]
     ..[p + 1] = _cornerY[0];
   if (layout.wideColour) {
     floats
-      ..[p + 2] = _wide(qr * (gi * tint.x), c0) * gain
-      ..[p + 3] = _wide(qg * (gi * tint.y), c1) * gain
-      ..[p + 4] = _wide(qb * (gi * tint.z), c2) * gain
+      ..[p + 2] = _wide(qr * (gi * tx), c0) * gain
+      ..[p + 3] = _wide(qg * (gi * ty), c1) * gain
+      ..[p + 4] = _wide(qb * (gi * tz), c2) * gain
       ..[p + 5] = c3 / 255;
   }
   for (var v = 1; v < 4; v++) {
@@ -428,15 +437,51 @@ void _vertex(
 /// The fill's fade at depth [d]: near and far ramps, Global Alpha and the
 /// camera-angle alpha (only when Global Camera Angle Alpha is set; the
 /// port leaves it at 1, as no Ep201 emitter sets it).
-double _fade(EmitterKeys k, double d) {
+double _fade(Float64List look, int l, double d) {
+  final nearStart = look[l + lFadeNearStart], nearEnd = look[l + lFadeNearEnd];
+  final farStart = look[l + lFadeFarStart], farEnd = look[l + lFadeFarEnd];
   final near = _unit(
-    (d - k.fadeNearEnd) *
-        (1 / math.max(k.fadeNearStart - k.fadeNearEnd, 0.001)),
+    (d - nearEnd) * (1 / math.max(nearStart - nearEnd, 0.001)),
   );
-  final far = _unit(
-    (k.fadeFarStart - d) * (1 / math.max(k.fadeFarEnd - k.fadeFarStart, 0.001)),
-  );
-  return far * near * k.globalAlpha;
+  final far = _unit((farStart - d) * (1 / math.max(farEnd - farStart, 0.001)));
+  return far * near * look[l + lGlobalAlpha];
+}
+
+/// The `look` values of the emitters that the fill under way has read, a
+/// run of [EmitterTable.lookStride] each in [_looks] from the offset in
+/// [_lookAt], read once per fill ([_stamp]) from the store's columns.
+var _looks = Float64List(0), _lookAt = Int32List(0), _lookStamps = Int32List(0);
+int _stamp = 0, _lookCount = 0;
+
+/// The offset in [_looks] of emitter [id]'s values in this fill.
+@pragma('vm:prefer-inline')
+int _lookOf(ParticleStore st, int id) {
+  if (id < _lookStamps.length && _lookStamps[id] == _stamp) return _lookAt[id];
+  return _readLook(st, id);
+}
+
+int _readLook(ParticleStore st, int id) {
+  if (id >= _lookStamps.length) _growStamps(id + 1);
+  final at = _lookCount * EmitterTable.lookStride;
+  if (at + EmitterTable.lookStride > _looks.length) {
+    // alloc: more emitters in one fill than in any before
+    _looks = Float64List(2 * (at + EmitterTable.lookStride))
+      ..setRange(0, at, _looks);
+  }
+  final e = st.tables.emitter, looks = _looks;
+  for (var k = 0; k < EmitterTable.lookStride; k++) {
+    looks[at + k] = e.look(id, k);
+  }
+  _lookCount++;
+  _lookStamps[id] = _stamp;
+  _lookAt[id] = at;
+  return at;
+}
+
+// alloc-cold: an emitter entity past those of any fill before
+void _growStamps(int n) {
+  _lookStamps = Int32List(2 * n)..setRange(0, _lookStamps.length, _lookStamps);
+  _lookAt = Int32List(2 * n)..setRange(0, _lookAt.length, _lookAt);
 }
 
 /// Six u16 indices a quad for [count] particles (q: 4q, 4q+1, 4q+2, 4q+2,

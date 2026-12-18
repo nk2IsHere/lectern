@@ -142,11 +142,21 @@ void main() {
     expect(layout.stride, 60);
     expect(const ParticleLayout(lighting: true).stride, 64);
     expect(const ParticleLayout(facing: true, rotation3d: true).stride, 92);
+    // One run from frame 2, three frames long.
+    const sprite = SpriteDef(
+      texture: null,
+      columns: 4,
+      rows: 4,
+      size: (1, 1),
+      blendMode: 1,
+      animations: [SpriteAnimation('a', 2, 3)],
+    );
+    _store.writeLooks();
     final (bytes, n) = fillBucket(
       b,
       layout,
       FillView(Vector3.zero(), Vector3(0, 0, 1)),
-      run: (_) => 2 * 65536 + 3,
+      sprite: _store.sprites.rowOf(sprite),
     );
     expect(n, 1);
     final f = ByteData.sublistView(bytes);
@@ -184,11 +194,12 @@ void main() {
     const wide = ParticleLayout(wideColour: true);
     expect(wide.stride, 76);
     expect(wide.attributes[('COLOR', 0)], ('R32G32B32A32_FLOAT', 60));
+    _store.writeLooks();
     final (bytes, _) = fillBucket(
       b,
       wide,
       FillView(Vector3.zero(), Vector3(0, 0, 1)),
-      run: (_) => 1,
+      sprite: 0,
     );
     final f = ByteData.sublistView(bytes);
     double at(int i) => f.getFloat32(60 + i * 4, Endian.little);
@@ -202,7 +213,7 @@ void main() {
       b,
       wide,
       FillView(Vector3.zero(), Vector3(0, 0, 1)),
-      run: (_) => 1,
+      sprite: 0,
       gain: 4,
     );
     final l = ByteData.sublistView(lifted);
