@@ -11,6 +11,7 @@ import '../slice/slice_index.dart' show SkeletonData;
 import 'clock_system.dart';
 import 'pose_assets.dart';
 import 'pose_ops.dart';
+import 'pose_run_times.dart';
 import 'pose_system.dart';
 import 'pose_target.dart';
 import 'pose_view.dart';
@@ -208,15 +209,23 @@ final class ChorePoses {
   /// they are now, on the workers when a pool is ready and the depths hold
   /// [parallelClocks] bindings or more.
   void runRouting(int bindings) {
-    final pooled = _routingPooled;
-    if (pooled != null && bindings >= parallelClocks) {
+    final pooled = _routingPooled, rt = runTimes, t0 = rt?.now() ?? 0;
+    final onWorkers = pooled != null && bindings >= parallelRouting;
+    if (onWorkers) {
       pooled.run();
       pooledRuns++;
     } else {
       _routingSerial.run();
       serialRuns++;
     }
+    rt?.add(PoseRunKind.routing, onWorkers, t0);
   }
+
+  /// The least bindings that the routing step runs over on the workers.
+  int parallelRouting = 256;
+
+  /// With run times, each run is timed by its kind.
+  RunTimes? runTimes;
 
   /// The first clock entity whose routing bits changed in this frame, -1 for
   /// none. [nextRouted] gives the others.
@@ -236,8 +245,10 @@ final class ChorePoses {
     tables.rootRun
       ..dt = dt
       ..float = float ? 1 : 0;
+    final rt = runTimes, t0 = rt?.now() ?? 0;
     _rootSerial.run();
     serialRuns++;
+    rt?.add(PoseRunKind.roots, false, t0);
   }
 
   /// Takes the step of root [id] into its state unless the step needs Dart.
@@ -324,13 +335,16 @@ final class ChorePoses {
       sweep.time(rows, _valuesSerial, pooled);
       return;
     }
-    if (pooled != null && rows >= parallelValueRows) {
+    final rt = runTimes, t0 = rt?.now() ?? 0;
+    final onWorkers = pooled != null && rows >= parallelValueRows;
+    if (onWorkers) {
       pooled.run();
       pooledRuns++;
     } else {
       _valuesSerial.run();
       serialRuns++;
     }
+    rt?.add(PoseRunKind.valueMix, onWorkers, t0);
   }
 
   /// A new entity that holds a root chore's time.
@@ -392,13 +406,16 @@ final class ChorePoses {
       ..depth = depth;
     final odd = depth & 1 != 0;
     final pooled = odd ? _oddPooled : _evenPooled;
-    if (pooled != null && bindings >= parallelClocks) {
+    final rt = runTimes, t0 = rt?.now() ?? 0;
+    final onWorkers = pooled != null && bindings >= parallelClocks;
+    if (onWorkers) {
       pooled.run();
       pooledRuns++;
     } else {
       (odd ? _oddSerial : _evenSerial).run();
       serialRuns++;
     }
+    rt?.add(PoseRunKind.clocks, onWorkers, t0);
   }
 
   void _room() {
@@ -659,13 +676,16 @@ final class ChorePoses {
       ..outFrame = slot < 0 ? 0 : target!.openFrame;
     final pooled = _pooled, ops = _runOps;
     _runOps = 0;
-    if (pooled != null && ops >= parallelOps) {
+    final rt = runTimes, t0 = rt?.now() ?? 0;
+    final onWorkers = pooled != null && ops >= parallelOps;
+    if (onWorkers) {
       pooled.run();
       pooledRuns++;
     } else {
       _serial.run();
       serialRuns++;
     }
+    rt?.add(PoseRunKind.poseMix, onWorkers, t0);
   }
 
   /// Starts a pool of [n] workers, none for 0. Until it is ready the runs

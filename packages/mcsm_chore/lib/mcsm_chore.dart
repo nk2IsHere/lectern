@@ -19,6 +19,7 @@ export 'src/model/model.dart';
 export 'src/model/problems.dart';
 export 'src/model/prop_keys.dart';
 export 'src/model/symbol.dart';
+export 'src/pose/pose_run_times.dart' show PoseRunKind, RunTimes;
 export 'src/pose/pose_store.dart' show ChorePoses;
 export 'src/pose/pose_target.dart' show PoseTarget;
 export 'src/pose/pose_view.dart' show PoseReader, PoseView;

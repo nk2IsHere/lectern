@@ -189,6 +189,20 @@ Future<void> main(List<String> args) async {
       ? ValueSweep()
       : null;
   g.runtime.engine.poses.valueSweep = sweep;
+  // With `MCSM_RUN_TIMES=1` the pose store times its runs by kind inside the
+  // window, and the end prints them. `MCSM_PAR_<kind>=<n>` sets the least
+  // work of a kind's run that goes to the workers.
+  final runTimes = Platform.environment['MCSM_RUN_TIMES'] == '1';
+  final env = Platform.environment, poses = g.runtime.engine.poses;
+  poses
+    ..parallelClocks =
+        int.tryParse(env['MCSM_PAR_CLOCKS'] ?? '') ?? poses.parallelClocks
+    ..parallelRouting =
+        int.tryParse(env['MCSM_PAR_ROUTING'] ?? '') ?? poses.parallelRouting
+    ..parallelValueRows =
+        int.tryParse(env['MCSM_PAR_VALUES'] ?? '') ?? poses.parallelValueRows
+    ..parallelOps =
+        int.tryParse(env['MCSM_PAR_OPS'] ?? '') ?? poses.parallelOps;
   // With `MCSM_ROUTE_CHECK=1` the poses pass walks every agent in each frame
   // and compares its records with those that the routing would have kept.
   final routeCheck = Platform.environment['MCSM_ROUTE_CHECK'] == '1';
@@ -397,6 +411,7 @@ Future<void> main(List<String> args) async {
     }
     final t = g.runtime.time;
     if (t >= from) frames.add((t, cur));
+    if (runTimes && t >= from) poses.runTimes ??= RunTimes();
     if (_perFrame && t >= from) {
       stdout.writeln(
         'PF ${t.toStringAsFixed(4)} '
@@ -460,6 +475,7 @@ Future<void> main(List<String> args) async {
   await extHash?.close();
   if (_traceLook) _lookSummary();
   sweep?.summary().forEach(stdout.writeln);
+  poses.runTimes?.summary(frames.length).forEach(stdout.writeln);
   if (routeCheck) {
     final e = g.runtime.engine;
     stdout.writeln(
