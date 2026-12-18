@@ -86,7 +86,10 @@ Future<void> _growing() async {
   }
   final serial = engine(), pooled = engine();
   await pooled.poses.startWorkers(4);
-  pooled.poses.parallelOps = 0;
+  // The routing step on the workers too, its noted contributions by isolate.
+  pooled.poses
+    ..parallelOps = 0
+    ..parallelRouting = 0;
   final gen = pooled.poses.assets.generation;
   var runs = 0;
   for (var f = 0; f < chores + 30; f++) {
