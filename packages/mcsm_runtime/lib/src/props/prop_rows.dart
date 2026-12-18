@@ -108,19 +108,45 @@ final class _PropRows {
   /// values of.
   final _setRefs = <WeakReference<PropSet>?>[];
 
-  /// Notes that [crc]'s value in [s] changed in place.
+  /// The noted pairs' hash: each slot the note's index + 1, 0 for empty.
+  var _mutatedHash = Int32List(64);
+
+  /// Notes that [crc]'s value in [s] goes into the bytes at the next
+  /// publish, once.
   void noteMutated(PropSet s, int crc) {
     if (!encodesBytes) return;
     final n = _mutatedSets.length;
-    for (var i = 0; i < n; i++) {
-      if (_mutatedKeys[i] == crc && identical(_mutatedSets[i], s)) return;
+    if (n * 2 >= _mutatedHash.length) _growMutated();
+    final hash = _mutatedHash, mask = hash.length - 1;
+    var slot = _keyHash(crc ^ s._e) & mask;
+    while (true) {
+      final i = hash[slot];
+      if (i == 0) break;
+      if (_mutatedKeys[i - 1] == crc && identical(_mutatedSets[i - 1], s)) {
+        return;
+      }
+      slot = (slot + 1) & mask;
     }
     if (n == _mutatedKeys.length) {
-      // alloc: more values changed in place in a frame than before
+      // alloc: more values changed in a frame than before
       _mutatedKeys = Int64List(n * 2)..setRange(0, n, _mutatedKeys);
     }
     _mutatedKeys[n] = crc;
     _mutatedSets.add(s);
+    hash[slot] = n + 1;
+  }
+
+  // alloc-cold: more values changed in a frame than before
+  void _growMutated() {
+    final hash = _mutatedHash = Int32List(_mutatedHash.length * 2);
+    final mask = hash.length - 1;
+    for (var i = 0; i < _mutatedSets.length; i++) {
+      var slot = _keyHash(_mutatedKeys[i] ^ _mutatedSets[i]._e) & mask;
+      while (hash[slot] != 0) {
+        slot = (slot + 1) & mask;
+      }
+      hash[slot] = i + 1;
+    }
   }
 
   void _encodeMutated() {
@@ -128,6 +154,7 @@ final class _PropRows {
       _mutatedSets[i]._reencode(_mutatedKeys[i]);
     }
     _mutatedSets.clear();
+    _mutatedHash.fillRange(0, _mutatedHash.length, 0);
   }
 
   /// The value of each record of the crc pool, by its position.

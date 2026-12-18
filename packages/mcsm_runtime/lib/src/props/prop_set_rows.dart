@@ -114,7 +114,7 @@ extension PropSetRows on PropSet {
       final w = _wrd + i * _wordsPer;
       final w0 = r.wordBits[w], w1 = r.wordBits[w + 1];
       if (old == _formObject && r.encodesBytes) _dropBytes(w);
-      final form = _encode(r, w, type, v);
+      final form = _encode(r, w, crc, type, v);
       r.releaseIds(old, w0, w1);
       r.values[_rec + i] = v;
       r.write(_e, i, crc, type, version, _kindLive, form);
@@ -140,7 +140,7 @@ extension PropSetRows on PropSet {
       type,
       version,
       _kindLive,
-      _encode(r, _wrd + e * _wordsPer, type, v),
+      _encode(r, _wrd + e * _wordsPer, crc, type, v),
     );
     r.values[_rec + e] = v;
     _live++;
@@ -241,6 +241,17 @@ extension PropSetRows on PropSet {
     _sync();
   }
 
+  /// A value of the object form goes into the bytes at the next publish,
+  /// as the frame left it: the game changes some in place after their
+  /// write. Its words hold no bytes until then.
+  void _bytesLater(_PropRows r, int at, int crc) {
+    if (!r.encodesBytes) return;
+    r.wordBits[at] = 0;
+    r.wordBits[at + 1] = 0;
+    r.stampWords(_e, at, at + 2);
+    r.noteMutated(this, crc);
+  }
+
   /// Writes [parents] into the rows as entities.
   void _writeParents() {
     final r = _rows, n = parents.length;
@@ -256,14 +267,14 @@ extension PropSetRows on PropSet {
   /// [v] of type id [type] into the words at [at]. Its form.
   /// A value of the object form goes into the set's bytes
   /// ([PropSetBytes]).
-  int _encode(_PropRows r, int at, int type, PropValue v) {
+  int _encode(_PropRows r, int at, int crc, int type, PropValue v) {
     if (r.containers[type]) {
-      if (r.encodesBytes) _putBytes(at, v.value);
+      _bytesLater(r, at, crc);
       return _formObject;
     }
     final form = _encodeWords(r, at, v.value);
     r.stampWords(_e, at, at + _wordsPer);
-    if (form == _formObject && r.encodesBytes) _putBytes(at, v.value);
+    if (form == _formObject) _bytesLater(r, at, crc);
     if (_checkWords && form != _formObject) {
       final back = _decodeWords(form, r.wordBits, r.wordFloats, at, r.strings);
       if (!_sameValue(back, v.value)) {
