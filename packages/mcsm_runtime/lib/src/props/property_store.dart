@@ -122,9 +122,9 @@ class PropertyStore {
   /// store again.
   String get publishCensus =>
       'props store: ${_rows.published} frames published, '
-      '${_rows.published == 0 ? 0 : _rows.copiedTotal ~/ _rows.published} '
-      'bytes copied forward a frame, ${_rows.slotWaits} slot waits, '
-      '${_rows.stores} stores';
+      '${_rows.copiedFrames == 0 ? 0 : _rows.copiedTotal ~/ _rows.copiedFrames} '
+      'bytes copied forward a frame of ${_rows.copiedFrames}, '
+      '${_rows.slotWaits} slot waits, ${_rows.stores} stores';
 
   /// A reader of the sim's published store that a replica reads the values
   /// of its named sets from ([PropSet.get], [PropSet.own]), in place of its

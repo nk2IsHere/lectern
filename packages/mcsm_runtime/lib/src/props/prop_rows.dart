@@ -61,7 +61,11 @@ final class _PropRows {
   /// The open frame of the store, the frames published so far, the
   /// publishes that found every slot held and the bytes that the begins
   /// copied forward.
-  int frame = 0, published = 0, slotWaits = 0, copiedTotal = 0;
+  int frame = 0, published = 0, slotWaits = 0;
+
+  /// The bytes that the begins copied forward, and their count, without the
+  /// whole copies of a store's first frames.
+  int copiedTotal = 0, copiedFrames = 0;
 
   /// Whether the store has a frame open for writes.
   bool open = false;
@@ -363,7 +367,11 @@ final class _PropRows {
     _memory.closeDue(published);
     open = _w.begin(++frame);
     if (open) {
-      copiedTotal += _w.copiedBytes;
+      // A slot's first begin in a store copies the whole store.
+      if (_w.copiedBytes < _w.layout.size) {
+        copiedTotal += _w.copiedBytes;
+        copiedFrames++;
+      }
       _bind();
       return;
     }
