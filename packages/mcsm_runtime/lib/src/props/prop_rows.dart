@@ -67,6 +67,9 @@ final class _PropRows {
   /// whole copies of a store's first frames.
   int copiedTotal = 0, copiedFrames = 0;
 
+  /// The census of the pages changed, when one is asked for.
+  _PageCensus? census;
+
   /// Whether the store has a frame open for writes.
   bool open = false;
 
@@ -357,7 +360,9 @@ final class _PropRows {
       return;
     }
     _encodeMutated();
+    final s = _w.slot;
     _w.publish();
+    _censusPages(s);
     published++;
     _memory.closeDue(published);
     open = _w.begin(++frame);

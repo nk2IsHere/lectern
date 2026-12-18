@@ -18,6 +18,7 @@ extension PropSetFound on PropSet {
       ..setFoundSnaps(_e, snaps);
     final r = _rows, n = r.foundCount(_e);
     if (n == 0) return;
+    r.census?.foundClears++;
     r.foundSlots.fillRange(_fx, _fx + _fmask + 1, 0);
     r.stampHash(_e, _fx, _fx + _fmask + 1);
     r.found.fillRange(_fnd, _fnd + n, null);

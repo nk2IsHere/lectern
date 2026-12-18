@@ -257,6 +257,10 @@ Future<void> main(List<String> args) async {
       SliceIndex(g.slice.root),
       store: records || x.simStore == null ? null : SimStoreReader(),
     )..onInput = (op) => applyInput(g, [op]);
+    // The pages of the property store's pools that each frame changes.
+    if (Platform.environment['MCSM_PROPS_PAGES'] == '1') {
+      g.runtime.props.censusPages = true;
+    }
   }
   var mirrorChecks = 0;
   final events = EventRingReader();

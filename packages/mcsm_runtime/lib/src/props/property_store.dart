@@ -15,6 +15,7 @@ import 'props.g.dart';
 
 part 'prop_backed.dart';
 part 'prop_bytes.dart';
+part 'prop_census.dart';
 part 'prop_check.dart';
 part 'prop_rows.dart';
 part 'prop_set.dart';
@@ -47,6 +48,9 @@ class PropertyStore {
   /// 0 when no frame was open.
   int publish() {
     final f = _rows.open ? _rows.frame : 0;
+    _rows.census
+      ?..struct = structClock
+      ..snaps = PropSet._snapReads;
     _rows.publish();
     return f;
   }
@@ -80,7 +84,12 @@ class PropertyStore {
       'props store: ${_rows.published} frames published, '
       '${_rows.copiedFrames == 0 ? 0 : _rows.copiedTotal ~/ _rows.copiedFrames} '
       'bytes copied forward a frame of ${_rows.copiedFrames}, '
-      '${_rows.slotWaits} slot waits, ${_rows.stores} stores';
+      '${_rows.slotWaits} slot waits, ${_rows.stores} stores'
+      '${_rows.census == null ? '' : '; ${_rows.census!.describe()}'}';
+
+  /// Counts the pages of the pools that each frame changes, for
+  /// [publishCensus]. It copies every pool once a frame.
+  set censusPages(bool on) => _rows.census = on ? _PageCensus() : null;
 
   /// A reader of the sim's published store that a replica reads the values
   /// of its named sets from ([PropSet.get], [PropSet.own]), in place of its
