@@ -529,11 +529,15 @@ class ChoreEngine {
   /// [firstRouteMismatch]. [routeKept] counts the agents' records that the
   /// routing would have kept and [routeWalked] those it would have walked,
   /// of which [routeByVersion] after a move of the routing version,
-  /// [routeByDynamic] after a walk that was marked dynamic and
-  /// [routeByPatch] after a patch's condition no longer held.
+  /// [routeByDynamic] after a walk that was marked dynamic,
+  /// [routeByBinding] after a change of a binding's routing bits,
+  /// [routeByTree] after a change of the chores that drive the agent and
+  /// [routeByPatch] after a patch's condition no longer held. The rest had
+  /// no records noted.
   bool routeCheck = false;
   int routeMismatches = 0, routeKept = 0, routeWalked = 0;
   int routeByVersion = 0, routeByDynamic = 0, routeByPatch = 0;
+  int routeByBinding = 0, routeByTree = 0;
   String? firstRouteMismatch;
 
   /// The binding of each clock entity of the pose store, by its id, and the

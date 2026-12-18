@@ -12,6 +12,12 @@ import 'pose_ops.dart';
 @pragma('vm:prefer-inline')
 double _word(int x) => x + 0.0;
 
+/// The reasons that [PoseOps.routed] gives for records that the next frame
+/// writes again: none noted yet, a walk marked dynamic, a change of a
+/// binding's routing bits and a change of the chores that drive the agent.
+const unroutedNone = -1, unroutedDynamic = -2;
+const unroutedByBinding = -3, unroutedByTree = -4;
+
 /// One agent's records of a frame as the chore engine's control writes them,
 /// kept from frame to frame. The pose store copies them into the agent's
 /// `Binding` before a run.
@@ -36,9 +42,10 @@ final class PoseOps {
   int frame = -1;
 
   /// The routing version that the records before the finish were written
-  /// for, -1 when the next frame writes them again. The walk of a frame
+  /// for, or below 0 when the next frame writes them again, by the reason
+  /// that [unroutedDynamic] and the others give. The walk of a frame
   /// that keeps them leaves the agent out and [reused] is set.
-  int routed = -1;
+  int routed = unroutedNone;
   bool reused = false;
 
   /// Set when the walk wrote values of this frame that no clock holds and no
@@ -144,7 +151,7 @@ final class PoseOps {
     _lookFirst = _lookCount = 0;
     reused = false;
     dynamic = false;
-    routed = -1;
+    routed = unroutedNone;
     patchFrom.length = 0;
     patchWith.length = 0;
   }
@@ -176,7 +183,7 @@ final class PoseOps {
     routedHints = hints;
     routedPatches = patchFrom.length;
     agentLayer = layer;
-    routed = dynamic ? -1 : version;
+    routed = dynamic ? unroutedDynamic : version;
   }
 
   /// A new layer.

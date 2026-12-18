@@ -465,7 +465,9 @@ Future<void> main(List<String> args) async {
     stdout.writeln(
       'route check: ${e.routeMismatches} differences in ${e.routeKept} '
       'kept records, ${e.routeWalked} walked (${e.routeByVersion} by the '
-      'version, ${e.routeByDynamic} dynamic, ${e.routeByPatch} by a patch)'
+      'version, ${e.routeByDynamic} dynamic, ${e.routeByBinding} by a '
+      'binding, ${e.routeByTree} by the chores, ${e.routeByPatch} by a '
+      'patch)'
       '${e.firstRouteMismatch == null ? '' : ', the first ${e.firstRouteMismatch}'}',
     );
   }

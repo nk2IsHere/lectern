@@ -95,7 +95,7 @@ extension ChoreEngineRouting on ChoreEngine {
     final bindings = _bindingOf;
     for (var id = p.firstRouted(); id >= 0; id = p.nextRouted()) {
       final b = id < bindings.length ? bindings[id] : null;
-      if (b != null) _unroute(b.agentInst.sceneAgent);
+      if (b != null) _unroute(b.agentInst.sceneAgent, unroutedByBinding);
     }
   }
 
@@ -104,7 +104,7 @@ extension ChoreEngineRouting on ChoreEngine {
   void _unrouteTree(ChoreInst inst) {
     final agents = inst.agents;
     for (var i = 0; i < agents.length; i++) {
-      _unroute(agents[i].sceneAgent);
+      _unroute(agents[i].sceneAgent, unroutedByTree);
       final bs = agents[i].bindings;
       for (var k = 0; k < bs.length; k++) {
         if (bs[k].nested case final n?) _unrouteTree(n);
@@ -112,11 +112,12 @@ extension ChoreEngineRouting on ChoreEngine {
     }
   }
 
-  /// Lets the kept records of [agent] go.
-  void _unroute(String agent) {
+  /// Lets the kept records of [agent] go, for [reason].
+  void _unroute(String agent, int reason) {
     final e = _currentOf(_slotOf(agent))?.entity;
     if (e == null || e.id < 0 || !identical(e.store, _posesOrNull)) return;
-    poses.opsPeek(e.id).routed = -1;
+    final o = poses.opsPeek(e.id);
+    if (o.routed >= 0) o.routed = reason;
   }
 
   /// The records of [agent]'s entity in the pose store for this frame. They
@@ -152,12 +153,17 @@ extension ChoreEngineRouting on ChoreEngine {
       return;
     }
     routeWalked++;
-    if (o.routed >= 0 && o.routed != _route.version) {
-      routeByVersion++;
-    } else if (o.routed < 0 && o.dynamic) {
-      routeByDynamic++;
-    } else if (o.routed >= 0) {
-      routeByPatch++;
+    switch (o.routed) {
+      case unroutedDynamic:
+        routeByDynamic++;
+      case unroutedByBinding:
+        routeByBinding++;
+      case unroutedByTree:
+        routeByTree++;
+      case final r when r >= 0 && r != _route.version:
+        routeByVersion++;
+      case final r when r >= 0:
+        routeByPatch++;
     }
   }
 
