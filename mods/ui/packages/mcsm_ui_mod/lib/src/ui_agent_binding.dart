@@ -178,7 +178,7 @@ final class UiAgentReader {
   static final _scratch = Float64List(4);
 
   /// With `MCSM_UI_PARTS=1`, the reads of agents that are hidden, that are
-  /// unchanged and that are read: their count and the ticks of the first
+  /// unchanged and that are read, their count and the ticks of the first
   /// two and of the third's check.
   static final readStats = Platform.environment['MCSM_UI_PARTS'] == '1'
       ? Int64List(6)

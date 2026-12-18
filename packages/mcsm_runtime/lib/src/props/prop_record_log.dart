@@ -3,9 +3,9 @@
 part of 'property_store.dart';
 
 /// A frame writes about a thousand values over a few dozen records, spread
-/// over the pages of the info and the words. A stamp of each page made the
-/// begin of the next slot copy every page that the last five frames wrote,
-/// about 200 KB a frame in Beacon Town, for a few KB of records. The writes
+/// over the pages of the info and the words. A stamp of each page would make
+/// the begin of the next slot copy every page that the last five frames
+/// wrote, about 200 KB a frame in Beacon Town, for a few KB of records. The writes
 /// in place of the info and the words stamp no page. Each frame logs the
 /// records that they wrote, each once, and a begin copies the info or the
 /// words of each record that the frames since its slot's last frame logged,
@@ -13,7 +13,7 @@ part of 'property_store.dart';
 /// gets both pools whole.
 const _logFrames = 8;
 
-/// A log entry's kind above its record or entity: the words, the info or
+/// A log entry's kind above its record or entity, the words, the info or
 /// a set's version, its stamp in the published store's rows. A write of the
 /// stamp in place marks no row changed, which spares the begin a copy of
 /// the rows or columns of the chunks of the sets written.
@@ -105,7 +105,7 @@ extension _PropRowsLog on _PropRows {
     log.add(f, _logStamp | id);
   }
 
-  /// After a begin of [frame]: copies into the open slot the records that
+  /// After a begin of [frame], copies into the open slot the records that
   /// the frames since the slot's last frame wrote in the slot published
   /// last, and starts the frame's log. Returns the bytes copied.
   int _replayLog() {

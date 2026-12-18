@@ -1,12 +1,12 @@
-// The sim's memos of the property sets: the memo of each set's deep version
+// The sim's memos of the property sets, the memo of each set's deep version
 // and the answers of its parents, in a store of their own.
 part of 'property_store.dart';
 
 /// Only the sim reads the memos, and reads write them. In the published
-/// store their pages changed every frame and were copied forward into the
-/// next slot. Their store keeps one frame open and is never published, so
+/// store their pages would change every frame and be copied forward into
+/// the next slot. Their store keeps one frame open and is never published, so
 /// its writes stamp pages that nothing copies. A set's entity has the same
-/// id in both stores: every spawn and despawn goes to both.
+/// id in both stores, as every spawn goes to both.
 extension _PropRowsMemo on _PropRows {
   // alloc-cold: once per property store and per memos' store too small
   void _makeMemo() {

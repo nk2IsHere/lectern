@@ -39,8 +39,7 @@ final class _PropRows {
   /// with their components and empty ranges. A despawn would remove the
   /// entity's row from its chunk and move the rows after it, and the begins
   /// of the next five frames would copy the chunk and the pages of the
-  /// entities' tables whole: in Beacon Town 0.6 sets a frame went, which
-  /// was about 110 KB a frame.
+  /// entities' tables whole. In Beacon Town 0.6 sets a frame went.
   final _freeIds = <int>[];
 
   /// Lets the entity of a set that is gone go, with its values.

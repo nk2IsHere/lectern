@@ -29,7 +29,7 @@ final class _PageCensus {
   final made = <String, int>{};
   final arena = _ArenaCensus();
 
-  /// The bytes that the writer's begins copied, by region: the entities'
+  /// The bytes that the writer's begins copied by region, the entities'
   /// tables, the chunk and archetype tables, the pools and the chunks.
   final probed = List<int>.filled(4, 0);
   int probes = 0, probeMisses = 0, probedWriter = 0;
@@ -111,7 +111,7 @@ final class _PageCensus {
 }
 
 /// The whole arena of the published slot by region, as the writer's
-/// begin copies it: the pages that differ from the frame before and those
+/// begin copies it. The pages that differ from the frame before and those
 /// that changed in the last five frames, and the 64-byte lines changed.
 final class _ArenaCensus {
   static const names = ['head', 'entities', 'tables', 'pools', 'chunks'];
@@ -205,7 +205,7 @@ final class _ArenaCensus {
 
 extension _PropRowsCensus on _PropRows {
   /// The writer's begin of [frame], which tells the census what it copied
-  /// by region: the slot that it takes is filled with a pattern first, and
+  /// by region. The slot that it takes is filled with a pattern first, and
   /// each byte that no longer holds it was copied. The bytes that it did
   /// not copy get those of the slot published last, which they held.
   // alloc-cold: a census, which route_bench asks for
