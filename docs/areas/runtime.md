@@ -481,18 +481,18 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   store made again closes 8 frames later, while the readers move to the new one. A reader finds a set by its store key and a key
   in it or its parents (`PropsReader.get`) and reads a record's form, type, version and value. The build isolate
   waits for the store's slot of each snapshot as it waits for the sim store's.
-- The build reads property values in place. Its view's replica store has the view's reader as its backing
-  (`PropertyStore.backing`): `PropSet.get` and `own` of a set answer from the sim's set in the bound frame, and from
-  the replica's own records only when the frame lacks the set. The reader gives a record's value as
-  a `PropValue` that stays the same object while the record holds it. `-DMCSM_PROPS_READ_CHECK=true` compares each
-  such read with the replica's own. The frame source reads an agent's facing flag, mesh, mesh list and shared
-  skeleton there through the sim store's `Visibility.props`, the entity of the agent's set, and the sim store holds no
-  copies of them. A set without a store key is found by its id in the published store, which the tables give. The
-  backed replica keeps no values of the sets read in place, except the values of the object form, which the delta
-  still brings whole and which it gives for a key whose record has the object form. Its apply of the delta still
-  marks, forgets and bumps them and takes their structure: its versions, key marks, key clocks and key lists, the
-  sets that the frame lacks and the UI's reads are its own. A set that the frame lacks walks its parents' keys in
-  place.
+- The build and the UI read property values in place. Every `GameView` has a `PropsReader`, which backs its replica
+  store (`PropertyStore.backing`): `PropSet.get` and `own` of a set answer from the sim's set in the bound frame,
+  found by its store key or its id, and from the replica's own records only when the frame lacks the set, such as an
+  agent's set that a read made before the sim did. A set that the frame lacks walks its parents' keys in place. The
+  reader gives a record's value as a `PropValue` that stays the same object while the record holds the same type,
+  form and words; it compares them as 32-bit halves, as an int64 element read of a view boxes large values. The
+  replica applies no delta: it takes the frame's changes from the tables (`PropertyStore.applyTables`), whose written
+  keys mark its key marks and key clocks, whose structure moves mark every key and whose changed sets, with every set
+  that inherits from them, are its applied sets. A set read in place gives the published store's deep version, above
+  every version of the replica's own clock, and its inheritance. The frame source reads an agent's facing flag, mesh,
+  mesh list and shared skeleton there through the sim store's `Visibility.props`, and the sim store holds no copies
+  of them. The mirror check of such a view compares the published store with the game.
 - A value of the object form is also bytes in the set's range of the store's bytes pool (`props/prop_bytes.dart`),
   with their offset and length in the record's first two words: a tag, then the value, a String as UTF-16 code units,
   a list or a map by its elements and a typed list by its numbers. A value of another class has no bytes. A write
@@ -500,10 +500,8 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   per frame. The set's range keeps the bytes of replaced values until they hold half of it, and then its live values
   are compacted into a range with twice their room. A reader decodes the bytes when it asks for the value
   (`PropsReader.valueAt`), with `Object?` elements in its lists and maps.
-- The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form with the type
-  id and the value words that the form takes, a value of the object form as itself, and the type names and Strings new
-  since the last delta (`props/prop_delta.dart`). A replica gives a value back from its words with the same key order,
-  list length and element types. A `List<Object?>` comes back as a `List<dynamic>`, which `is` cannot tell apart.
+- The sim keeps no property delta: the extractor does not track the sets' changes, and the frame message's `props` is
+  empty. `PropDelta` and the replica's `applyDelta` remain for the tests that drive a replica by hand.
   `-DMCSM_PROP_WORDS_CHECK=true` reads every value back at its write and fails on a difference. A snapshot (format 16)
   writes a bool, an int, a double and a String as its value and any other value as a reference.
 - The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
