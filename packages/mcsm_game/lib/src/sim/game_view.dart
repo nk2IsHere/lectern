@@ -128,9 +128,9 @@ class GameView {
       runtime.world.poseOf = s.poseOf_;
       s.nodes.props = props;
     }
-    // The build reads the values of the named sets in the property store's
-    // bound frame. The UI reads its replica.
-    if (!lean) runtime.props.backing = props;
+    // The build and the UI read the values of the sets in the property
+    // store's bound frame.
+    runtime.props.backing = props;
     if (log == null) {
       runtime.log.forward = (t, type, fields) =>
           onInput?.call(LogOp(t, type, fields));
