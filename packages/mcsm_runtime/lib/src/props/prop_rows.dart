@@ -501,7 +501,12 @@ final class _PropRows {
     if (_w.highWater == _capacity && _w.live == _capacity) {
       _remake(capacity: _capacity * 2);
     }
-    census?.spawns++;
+    if (census case final c?) {
+      c.spawns++;
+      // alloc: a census, which route_bench asks for
+      final n = '${set.storeKey ?? set.name}'.replaceAll(RegExp('[0-9]+'), '#');
+      c.made[n] = (c.made[n] ?? 0) + 1;
+    }
     final id = _w.spawn();
     _t.props.add(id);
     _t.propParents.add(id);

@@ -23,6 +23,9 @@ final class _PageCensus {
   /// copied, summed over the frames.
   int wordWrites = 0, spawns = 0, releases = 0, recordsAdded = 0;
   int writerCopied = 0, rangesCopied = 0;
+
+  /// The sets made by their name, without digits.
+  final made = <String, int>{};
   int frames = 0, structMoves = 0, snapMoves = 0, foundClears = 0;
   int _struct = 0, _snaps = 0;
 
@@ -84,6 +87,7 @@ final class _PageCensus {
         'sets made ${per(spawns)}, let go ${per(releases)} and given records '
         '${per(recordsAdded)} a frame; bytes copied a frame by the writer '
         '${per(writerCopied)} and as ranges ${per(rangesCopied)}; '
+        'sets made by name ${(made.entries.toList()..sort((x, y) => y.value - x.value)).take(8).map((e) => '${e.key} ${e.value}').join(', ')}; '
         'frames with a structure move $structMoves, with a snapshot read '
         '$snapMoves, answers emptied ${per(foundClears)} a frame, of $frames';
   }
