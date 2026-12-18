@@ -402,8 +402,10 @@ final class _PropRows {
 
   /// [stamped] for the value words [from] to [to] of [id].
   @pragma('vm:prefer-inline')
-  void stampWords(int id, int from, int to) =>
-      stamped(_t.propRecords, 2, 8, id, from, to);
+  void stampWords(int id, int from, int to) {
+    census?.wordWrites++;
+    stamped(_t.propRecords, 2, 8, id, from, to);
+  }
 
   /// [stamped] for the parents [from] to [to] of [id].
   @pragma('vm:prefer-inline')

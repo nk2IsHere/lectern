@@ -3,14 +3,7 @@
 part of 'property_store.dart';
 
 /// The pools by their number in the schema, as the census names them.
-const _poolNames = [
-  'crc',
-  'info',
-  'words',
-  'index',
-  'parents',
-  'bytes',
-];
+const _poolNames = ['crc', 'info', 'words', 'index', 'parents', 'bytes'];
 
 /// Per pool, the pages that differ from the frame before, summed over the
 /// frames. Only a store whose [PropertyStore.censusPages] is on keeps it,
@@ -18,6 +11,15 @@ const _poolNames = [
 final class _PageCensus {
   final changed = List<int>.filled(_poolNames.length, 0);
   final kept = <Uint8List?>[for (final _ in _poolNames) null];
+  final last = <Int32List?>[for (final _ in _poolNames) null];
+
+  /// Per pool, the 64-byte lines that differ from the frame before and the
+  /// pages that changed in the last five frames, summed over the frames.
+  final lines = List<int>.filled(_poolNames.length, 0);
+  final behind = List<int>.filled(_poolNames.length, 0);
+
+  /// The ranges of value words stamped, summed over the frames.
+  int wordWrites = 0;
   int frames = 0, structMoves = 0, snapMoves = 0, foundClears = 0;
   int _struct = 0, _snaps = 0;
 
@@ -35,15 +37,30 @@ final class _PageCensus {
       final now = pools[p], was = kept[p];
       if (was == null || was.length != now.length) {
         kept[p] = Uint8List.fromList(now);
+        last[p] = Int32List((now.length + chunkBytes - 1) >> chunkShift);
         continue;
       }
+      final seen = last[p]!;
       for (var at = 0; at < now.length; at += chunkBytes) {
         final end = at + chunkBytes < now.length ? at + chunkBytes : now.length;
-        for (var i = at; i < end; i++) {
-          if (now[i] != was[i]) {
-            changed[p]++;
-            break;
+        var page = false;
+        for (var line = at; line < end; line += 64) {
+          final e = line + 64 < end ? line + 64 : end;
+          for (var i = line; i < e; i++) {
+            if (now[i] != was[i]) {
+              lines[p]++;
+              page = true;
+              break;
+            }
           }
+        }
+        if (page) {
+          changed[p]++;
+          seen[at >> chunkShift] = frames;
+        }
+        // The pages that a begin five frames behind copies.
+        if (seen[at >> chunkShift] > frames - 5 && seen[at >> chunkShift] > 0) {
+          behind[p]++;
         }
       }
       was.setAll(0, now);
@@ -56,6 +73,11 @@ final class _PageCensus {
     String per(int n) => (n / frames).toStringAsFixed(1);
     return 'pages changed a frame of ${chunkBytes >> 10} KB: '
         '${[for (var p = 0; p < changed.length; p++) '${_poolNames[p]} ${per(changed[p])}'].join(', ')}; '
+        'lines of 64 bytes changed a frame: '
+        '${[for (var p = 0; p < lines.length; p++) '${_poolNames[p]} ${per(lines[p])}'].join(', ')}; '
+        'pages changed in the last five frames: '
+        '${[for (var p = 0; p < behind.length; p++) '${_poolNames[p]} ${per(behind[p])}'].join(', ')}; '
+        'value word writes ${per(wordWrites)} a frame; '
         'frames with a structure move $structMoves, with a snapshot read '
         '$snapMoves, answers emptied ${per(foundClears)} a frame, of $frames';
   }
