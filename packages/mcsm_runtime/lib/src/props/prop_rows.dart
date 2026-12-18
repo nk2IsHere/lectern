@@ -58,9 +58,10 @@ final class _PropRows {
   /// Moves when the store is made again.
   int gen = 0;
 
-  /// The open frame of the store, the frames published so far, and the
-  /// publishes that found every slot held.
-  int frame = 0, published = 0, slotWaits = 0;
+  /// The open frame of the store, the frames published so far, the
+  /// publishes that found every slot held and the bytes that the begins
+  /// copied forward.
+  int frame = 0, published = 0, slotWaits = 0, copiedTotal = 0;
 
   /// Whether the store has a frame open for writes.
   bool open = false;
@@ -362,6 +363,7 @@ final class _PropRows {
     _memory.closeDue(published);
     open = _w.begin(++frame);
     if (open) {
+      copiedTotal += _w.copiedBytes;
       _bind();
       return;
     }

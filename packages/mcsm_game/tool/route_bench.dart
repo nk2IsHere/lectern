@@ -508,6 +508,7 @@ Future<void> main(List<String> args) async {
           'without room',
       _ => '',
     }}'
+    '${extractor == null ? '' : '; ${g.runtime.props.publishCensus}'}'
     '${switch (extractor?.simStore) {
       final s? => '; ${s.census}',
       _ => '',
