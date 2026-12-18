@@ -129,8 +129,18 @@ writes their results as literal joint values. A regated agent's records are writ
 
 The value mix goes to the workers when a run has `parallelValueRows` agents or more, 64 by default, and runs on the
 sim's isolate otherwise. `MCSM_VALUE_SWEEP=1` in `route_bench` runs each value mix with a pool ready on the sim's
-isolate and on the workers, in an order that alternates by run, and prints the median times by the run's agents, from
-which the threshold is chosen.
+isolate and on the workers, in an order that alternates by run, and prints the median times by the run's agents. The
+queue's sweep, µs at the median of each run of the value mix by its agents:
+
+| Agents | Beacon Town, isolate | Beacon Town, workers | Sky City, isolate | Sky City, workers |
+|---|---|---|---|---|
+| 1 to 7 | 6.8 | 24.4 | 4.3 | 17.9 |
+| 32 to 63 | 33.1 | 55.3 | 48.3 | 42.8 |
+| 64 to 127 | 84.6 | 52.9 | 77.9 | 59.5 |
+| 128 to 255 | 123.9 | 71.4 | 137.2 | 104.9 |
+
+From 64 agents on the workers are faster in both windows. Under 64 the isolate is faster in Beacon Town and the
+workers by 5.5 µs in Sky City, which keeps the threshold at 64.
 
 ### The routing on change: step 5
 
@@ -151,7 +161,7 @@ they were written for. The next poses pass keeps them, and its walk leaves the a
 |---|---|
 | A binding's routing bits | the change log of `Routing` in the frame, read through `_bindingOf` |
 | A root that plays, binds, unbinds or leaves | the agents of its tree |
-| The clip layers, a forgotten agent, a snapshot read | the routing version |
+| The clip layers, compared with those of the last pass, a forgotten agent, a snapshot read | the routing version |
 | The slice's agent epoch, its snapshot reads, its clip epoch, a controller's priority | the routing version |
 
 An agent whose walk writes values of the frame that no clock holds is walked in each frame: a look-at, which solves
@@ -362,10 +372,23 @@ float and not, by the root step and by `Controller.advance` and compares every f
 routing check were checked with `dart analyze` alone. The sweep in Beacon Town and Sky City was stopped before it
 printed, and the threshold of 64 agents is not measured.
 
+The queue found two faults, which 171edef3b and 066344752 fix:
+
+- mcsm_game's `snapshot_data_test` compares a live session's object graph with a restored one's. The value records
+  and their entities, the clocks' bindings, the sound clocks' walk order and the poses pass's routing differed. The
+  engine makes them again from the playing chores at its first passes after a restore, which binds the roots again in
+  their order, and `snap_diff` now lists them as made again.
+- Fred Town's fingerprint differed from main's at 6 single frames, the first at frame 670. The session's walkers
+  add their blend layers to `clipLayers` without the engine, so an agent that kept its records left a new blend
+  layer out until its routing changed. The poses pass now compares the clip layers with those of its last pass.
+  `pose_routing_test` runs kept records against the routing check with chores that play, fade and cross their
+  contribution and a clip layer added that way. Without the fix it fails at the frame of the clip layer.
+
+The tests of mcsm_chore pass on the Mac with step 5 and the fixes.
+
 ### Open items
 
-- The threshold of the value mix's workers needs the sweep. The routing check and the full checks of step 5 and the
-  roots did not run.
+- The full checks of the fixes did not run.
 - A kept agent's records are still copied into the store in each frame. An agent with a look-at, a
   `SkeletonPoseValue`, a clip layer or a blend graph is walked in each frame.
 - `relativeVelocity` still runs `ResourceBinding.update` for bindings without clocks.
