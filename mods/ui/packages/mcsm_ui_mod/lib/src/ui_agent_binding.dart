@@ -3,6 +3,7 @@
 // name)`), every agent of a scene (`"mirror"`, ui_scene_mirror.dart) or a
 // chore's play (`"chore"`). They only read, and the texts they take were
 // resolved by the tick itself.
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst;
@@ -176,6 +177,19 @@ final class UiAgentReader {
 
   static final _scratch = Float64List(4);
 
+  /// With `MCSM_UI_PARTS=1`, the reads of agents that are hidden, that are
+  /// unchanged and that are read: their count and the ticks of the first
+  /// two and of the third's check.
+  static final readStats = Platform.environment['MCSM_UI_PARTS'] == '1'
+      ? Int64List(6)
+      : null;
+  static final _clock = Stopwatch()..start();
+
+  static void _note(Int64List stats, int k, int t0) {
+    stats[k]++;
+    stats[3 + k] += _clock.elapsedTicks - t0;
+  }
+
   /// Whether [agent] draws a mesh or a text: cameras, lights and groups do
   /// not.
   static bool draws(GameSession s, GameAgent agent) {
@@ -187,6 +201,8 @@ final class UiAgentReader {
   /// [screen] in [m].
   void read(GameSession s, UiModel m, String screen, String item) {
     final a = agent;
+    final stats = readStats;
+    final t0 = stats == null ? 0 : _clock.elapsedTicks;
     final drawn = _shownWatch.shown(s, a);
     if ((drawn ? 1 : 0) != _shown) {
       _shown = drawn ? 1 : 0;
@@ -194,9 +210,14 @@ final class UiAgentReader {
     }
     if (!drawn) {
       _held = false;
+      if (stats != null) _note(stats, 0, t0);
       return;
     }
-    if (_unchanged(s, a)) return;
+    if (_unchanged(s, a)) {
+      if (stats != null) _note(stats, 1, t0);
+      return;
+    }
+    if (stats != null) _note(stats, 2, t0);
     for (var c = 1; c <= placeComponents; c++) {
       _num(m, screen, item, _Key.values[c - 1], agentPlace(s, a, c, joint));
     }

@@ -390,7 +390,9 @@ final class _UiParts {
       'ui parts in µs a frame over $_frames frames: '
       '${[for (final k in UiBindKind.values)
         if (_count[k.index] > 0) '${k.name} ${(_us[k.index] / f / _frames).toStringAsFixed(1)} (${(_count[k.index] / _frames).toStringAsFixed(1)})'].join(', ')}, '
-      'chore sounds ${(_us.last / f / _frames).toStringAsFixed(1)}',
+      'chore sounds ${(_us.last / f / _frames).toStringAsFixed(1)}; '
+      'agents hidden, unchanged and read a frame with their µs: '
+      '${[for (var k = 0; k < 3; k++) '${((UiAgentReader.readStats?[k] ?? 0) / _frames).toStringAsFixed(1)} (${((UiAgentReader.readStats?[3 + k] ?? 0) / f / _frames).toStringAsFixed(1)})'].join(', ')}',
     );
   }
 }
