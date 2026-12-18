@@ -113,7 +113,7 @@ extension PropSetRows on PropSet {
       final old = r.info[_inf + i * _infoWords + 3];
       final w = _wrd + i * _wordsPer;
       final w0 = r.wordBits[w], w1 = r.wordBits[w + 1];
-      if (old == _formObject) _dropBytes(w);
+      if (old == _formObject && r.encodesBytes) _dropBytes(w);
       final form = _encode(r, w, type, v);
       r.releaseIds(old, w0, w1);
       r.values[_rec + i] = v;
@@ -217,7 +217,9 @@ extension PropSetRows on PropSet {
     if (v == null) return null;
     r.values[_rec + i] = null;
     final form = r.info[_inf + i * _infoWords + 3];
-    if (form == _formObject) _dropBytes(_wrd + i * _wordsPer);
+    if (form == _formObject && r.encodesBytes) {
+      _dropBytes(_wrd + i * _wordsPer);
+    }
     r.releaseWords(_wrd + i * _wordsPer, form);
     r.remove(_e, i, store.clock + 1);
     _live--;
@@ -256,12 +258,12 @@ extension PropSetRows on PropSet {
   /// ([PropSetBytes]).
   int _encode(_PropRows r, int at, int type, PropValue v) {
     if (r.containers[type]) {
-      _putBytes(at, v.value);
+      if (r.encodesBytes) _putBytes(at, v.value);
       return _formObject;
     }
     final form = _encodeWords(r, at, v.value);
     r.stampWords(_e, at, at + _wordsPer);
-    if (form == _formObject) _putBytes(at, v.value);
+    if (form == _formObject && r.encodesBytes) _putBytes(at, v.value);
     if (_checkWords && form != _formObject) {
       final back = _decodeWords(form, r.wordBits, r.wordFloats, at, r.strings);
       if (!_sameValue(back, v.value)) {

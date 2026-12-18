@@ -110,6 +110,10 @@ extension _PropRowsTables on _PropRows {
     if (slots < 6) {
       slots = 6;
       _remake();
+      // The values of the object form go into the bytes from now on.
+      for (final ref in _setRefs) {
+        ref?.target?._encodeBytes();
+      }
     }
     _tablesOn = true;
     _storeNew = false;

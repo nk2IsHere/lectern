@@ -99,13 +99,18 @@ final class _PropRows {
   final _mutatedSets = <PropSet>[];
   var _mutatedKeys = Int64List(16);
 
-  /// Notes that [crc]'s value in [s] changed in place. A store that does
-  /// not publish encodes it again now.
+  /// Whether the store encodes its values of the object form as bytes,
+  /// which only its readers read: once it may publish to them
+  /// ([_PropRowsTables.takeTables]).
+  bool get encodesBytes => slots > 2;
+
+  /// Each entity's set, which a store that starts to publish encodes the
+  /// values of.
+  final _setRefs = <WeakReference<PropSet>?>[];
+
+  /// Notes that [crc]'s value in [s] changed in place.
   void noteMutated(PropSet s, int crc) {
-    if (slots <= 2) {
-      s._reencode(crc);
-      return;
-    }
+    if (!encodesBytes) return;
     final n = _mutatedSets.length;
     for (var i = 0; i < n; i++) {
       if (_mutatedKeys[i] == crc && identical(_mutatedSets[i], s)) return;
@@ -411,6 +416,11 @@ final class _PropRows {
       ..setDeepClock(id, -1);
     // alloc: once per set
     _gone.attach(set, id, detach: set);
+    while (_setRefs.length <= id) {
+      _setRefs.add(null);
+    }
+    // alloc: once per set
+    _setRefs[id] = WeakReference(set);
     _noteSet(id, set.id, set.storeKey, set.name);
     return id;
   }

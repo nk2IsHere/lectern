@@ -16,6 +16,7 @@ extension PropStoreCheck on PropertyStore {
         if (v == null) continue;
         final form = r.info[s._inf + i * _infoWords + 3];
         final at = s._wrd + i * _wordsPer;
+        if (form == _formObject && !r.encodesBytes) continue;
         if (form == _formObject) {
           final from = s._byt + r.wordBits[at];
           final back = _BytesIn(ByteData.sublistView(r.bytes), from).value();

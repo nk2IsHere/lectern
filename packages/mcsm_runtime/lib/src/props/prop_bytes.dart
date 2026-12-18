@@ -288,6 +288,26 @@ extension PropSetBytes on PropSet {
     _bused = _blive = to;
   }
 
+  /// Encodes every own value of the object form, whose words held no bytes
+  /// before.
+  void _encodeBytes() {
+    final r = _rows;
+    if (_gen != r.gen) _sync();
+    for (var i = 0; i < _used; i++) {
+      if (r.info[_inf + i * _infoWords + 3] != _formObject) continue;
+      final w = _wrd + i * _wordsPer;
+      r.wordBits[w] = 0;
+      r.wordBits[w + 1] = 0;
+      r.stampWords(_e, w, w + 2);
+    }
+    for (var i = 0; i < _used; i++) {
+      final v = _valueAt(i);
+      if (v == null) continue;
+      if (_rows.info[_inf + i * _infoWords + 3] != _formObject) continue;
+      _putBytes(_wrd + i * _wordsPer, v.value);
+    }
+  }
+
   /// Encodes the value of [crc] again after a change in place.
   void _reencode(int crc) {
     final i = _find(crc);
