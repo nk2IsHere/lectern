@@ -106,13 +106,33 @@ final class _ArenaCensus {
   final behind = List<int>.filled(names.length, 0);
   final lines = List<int>.filled(names.length, 0);
 
+  /// The frame that last stamped each page through [_PropRows.stamped], by
+  /// page, and per pool the pages stamped a frame and in the last five.
+  Int32List stampAt = Int32List(0);
+  final stampPool = Int32List(0x10000);
+  final stamped = List<int>.filled(16, 0), stampedBehind = List<int>.filled(16, 0);
+
+  void stamp(int pool, int page, int frame) {
+    if (page >= stampAt.length) return;
+    stampPool[page] = pool;
+    if (stampAt[page] == frame) return;
+    stampAt[page] = frame;
+    stamped[pool]++;
+  }
+
   // alloc-cold: a census, which route_bench asks for
   void take(Uint8List now, Layout l, int frame) {
     final was = kept;
     if (was == null || was.length != now.length) {
       kept = Uint8List.fromList(now);
       seen = Int32List(now.length >> chunkShift);
+      stampAt = Int32List(now.length >> chunkShift);
       return;
+    }
+    for (var p = 0; p < stampAt.length; p++) {
+      if (stampAt[p] > 0 && stampAt[p] > frame - 5) {
+        stampedBehind[stampPool[p]]++;
+      }
     }
     for (var at = 0; at < now.length; at += chunkBytes) {
       final page = at >> chunkShift;
@@ -150,8 +170,13 @@ final class _ArenaCensus {
       for (var r = 0; r < names.length; r++)
         '${names[r]} ${(n[r] / frames).toStringAsFixed(1)}',
     ].join(', ');
+    String pools(List<int> n) => [
+      for (var p = 0; p < 6; p++) '$p ${(n[p] / frames).toStringAsFixed(1)}',
+    ].join(', ');
     return 'arena pages changed a frame: ${per(changed)}; in the last five '
-        'frames: ${per(behind)}; lines: ${per(lines)}';
+        'frames: ${per(behind)}; lines: ${per(lines)}; pool pages stamped '
+        'a frame: ${pools(stamped)}; in the last five: '
+        '${pools(stampedBehind)}';
   }
 }
 

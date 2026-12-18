@@ -429,6 +429,7 @@ final class _PropRows {
     var at = base + from * bytes;
     final end = base + to * bytes;
     while (true) {
+      census?.arena.stamp(pool, at >> chunkShift, census!.frames + 1);
       table.poolChanged(e, l, id, at);
       at = ((at >> chunkShift) + 1) << chunkShift;
       if (at >= end) return;
