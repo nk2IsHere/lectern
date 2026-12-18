@@ -17,10 +17,19 @@ components:
     d: pool f64[18]
   # A bucket, 1 in local for one in its emitter's space, and the seconds of
   # its next step in dt. The step lists the emitter of each particle that
-  # died in dead, deaths of them.
+  # died in dead, deaths of them. want is 1 for a bucket that the next fill
+  # stage fills, with the layout's bits in form (facing 1, 3D rotation 2,
+  # lighting 4, wide colour 8), its sprite's row of the sprite runs, and in
+  # fill the view's place and forward axis, the gain and the address of the
+  # block that takes its vertices. drawn is the particles that it wrote.
   Bucket:
     local: u8
     dt: f64
+    want: u8
+    form: u8
+    sprite: u32
+    drawn: u32
+    fill: f64[8]
     deaths: u32
     dead: pool u32[1]
   # The values of an emitter that the bucket step reads, written before

@@ -39,16 +39,63 @@ List<ParticleBucketDraw> particleDraws(BuildFrame f) {
     ..frame += 1
     ..drawn = 0;
   ps.store.writeLooks();
+  // With the plan's store the fills write into its blocks, each with room
+  // for all its bucket's particles, in one stage of the particle store.
+  final blocks = ps.blocks;
+  final pending = memos.pending..clear();
   for (final b in ps.buckets.values) {
     if (b.count == 0 || b.emitters.isEmpty) continue;
-    final d = _draw(f, ps, memos, b, planes);
+    final memo = _prepare(f, ps, memos, b, planes);
+    if (memo == null) continue;
+    pending.add(b);
+    if (blocks == null) continue;
+    final block = memo.block = blocks.reserve(b.count * 4 * memo.layout.stride);
+    ps.store.wantFill(
+      b.id,
+      memo.layout,
+      memo.position.storage,
+      memo.forward.storage,
+      memo.sprite,
+      memo.gain,
+      blocks.addressOf(block),
+    );
+  }
+  if (blocks != null) ps.store.fill();
+  for (var i = 0; i < pending.length; i++) {
+    final b = pending[i], memo = memos.keeps[b]!;
+    Uint8List bytes;
+    int count;
+    if (blocks == null) {
+      (bytes, count) = fillBucket(
+        b,
+        memo.layout,
+        FillView(memo.position, memo.forward),
+        sprite: memo.sprite,
+        gain: memo.gain,
+        into: memo.vertices,
+      );
+    } else {
+      final block = memo.block!;
+      memo.block = null;
+      count = ps.store.drawn(b.id);
+      if (count == 0) {
+        blocks.unreserve(block);
+        continue;
+      }
+      bytes = blocks.trim(block, count * 4 * memo.layout.stride);
+      ps.reserved.add(bytes);
+    }
+    final d = _finish(f, ps, memos, b, memo, bytes, count);
     if (d != null) out.add(d);
   }
   memos.sweep();
   return out;
 }
 
-ParticleBucketDraw? _draw(
+/// A bucket's memo with this frame's fill inputs: the layout, the camera in
+/// the bucket's space, the sprite and the gain. Null for a bucket out of
+/// view.
+_BucketMemo? _prepare(
   BuildFrame f,
   FrameParticles ps,
   _BucketMemos memos,
@@ -77,29 +124,41 @@ ParticleBucketDraw? _draw(
     fwd = inv.rotated3(fwd);
   }
   final facing = k.geometry == 3 || k.geometry == 5 || k.faceDirection;
-  final lit = k.lighting && k.envLightGroup != -2;
   final wide = f.prefs.extendedRange;
-  final layout = ParticleLayout(
-    facing: facing,
-    rotation3d: k.rotation3d,
-    lighting: k.lighting,
-    wideColour: wide,
-  );
   final memo =
       memos.keeps[b] ??
       // alloc: a bucket's first draw
       (memos.keeps[b] = _BucketMemo(_bucketRoles.take()));
-  final (bytes, count) = fillBucket(
-    b,
-    layout,
-    FillView(pos, fwd),
-    sprite: ps.store.sprites.rowOf(e.sprite),
-    gain: wide && _glows(k, e) ? f.prefs.particleGain : 1,
-    into: memo.vertices,
-    blocks: ps.blocks,
-  );
+  memo
+    ..layout =
+        fillLayouts[(facing ? 1 : 0) |
+            (k.rotation3d ? 2 : 0) |
+            (k.lighting ? 4 : 0) |
+            (wide ? 8 : 0)]
+    ..sprite = ps.store.sprites.rowOf(e.sprite)
+    ..gain = wide && _glows(k, e) ? f.prefs.particleGain : 1;
+  memo
+    ..emitter = e
+    ..position.setFrom(pos)
+    ..forward.setFrom(fwd);
+  return memo;
+}
+
+/// The draw of bucket [b] with the [count] particles of [bytes] that its
+/// fill wrote, null for none.
+ParticleBucketDraw? _finish(
+  BuildFrame f,
+  FrameParticles ps,
+  _BucketMemos memos,
+  Bucket b,
+  _BucketMemo memo,
+  Uint8List bytes,
+  int count,
+) {
   if (count == 0) return null;
-  if (ps.blocks != null) ps.reserved.add(bytes);
+  final e = memo.emitter!, k = e.keys, layout = memo.layout;
+  final lit = k.lighting && k.envLightGroup != -2;
+  final wide = layout.wideColour;
   if (memo.frame != memos.frame) memos.drawn++;
   memo.frame = memos.frame;
   final file = k.properties == null ? null : ps.file(k.properties!);
@@ -391,6 +450,17 @@ final class _BucketMemo {
   final List<FrameRole> roles;
   // alloc: once per bucket
   final vertices = FillBuffer();
+
+  /// This frame's fill inputs ([_prepare]) and its reserved block.
+  ParticleLayout layout = fillLayouts[0];
+  // alloc: once per bucket
+  final position = Vector3.zero();
+  // alloc: once per bucket
+  final forward = Vector3.zero();
+  int sprite = 0;
+  double gain = 1;
+  Uint8List? block;
+  Emitter? emitter;
   Object? keys, file;
   int mode = -1;
   bool lit = false, wide = false;
@@ -442,6 +512,10 @@ final class _BucketMemos {
   // alloc: once per frame memory
   final keeps = HashMap<Bucket, _BucketMemo>.identity();
   int frame = 0, drawn = 0;
+
+  /// The buckets that wait for this frame's fill stage.
+  // alloc: once per frame memory
+  final pending = <Bucket>[];
 
   /// Lets go of the memos of the buckets that did not draw in this frame and
   /// gives their roles back.

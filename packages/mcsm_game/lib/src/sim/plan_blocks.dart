@@ -59,6 +59,25 @@ final class NativePlanBlocks implements PlanBlockStore, VertexBlocks {
   }
 
   @override
+  int addressOf(Uint8List block) {
+    final i = _reservedIndex(block);
+    if (i < 0) throw StateError('the block is not reserved');
+    return _reservedAt[i];
+  }
+
+  @override
+  Uint8List trim(Uint8List block, int length) {
+    final i = _reservedIndex(block);
+    if (i < 0 || length > block.length) {
+      throw StateError('the block is not reserved or is shorter');
+    }
+    // alloc: a view of each trimmed block
+    final view = Pointer<Uint8>.fromAddress(_reservedAt[i]).asTypedList(length);
+    _reserved[i] = view;
+    return view;
+  }
+
+  @override
   void unreserve(Uint8List block) {
     final i = _reservedIndex(block);
     if (i < 0) return;

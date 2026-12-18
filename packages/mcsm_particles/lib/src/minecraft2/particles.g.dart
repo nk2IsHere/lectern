@@ -13,6 +13,11 @@ const s2particlesSchema = Schema('s2particles', [
   ComponentDef('Bucket', [
     FieldDef('local', FieldType.u8),
     FieldDef('dt', FieldType.f64),
+    FieldDef('want', FieldType.u8),
+    FieldDef('form', FieldType.u8),
+    FieldDef('sprite', FieldType.u32),
+    FieldDef('drawn', FieldType.u32),
+    FieldDef('fill', FieldType.f64, count: 8),
     FieldDef('deaths', FieldType.u32),
     FieldDef('dead', FieldType.u32, pool: true),
   ]),
@@ -64,7 +69,7 @@ final class ParticlesTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 25;
+  static const _e = 30;
   static final _slots = RefSlots();
   static var _open = const <ParticlesTable>[];
   static const fStride = 10;
@@ -372,9 +377,10 @@ final class BucketTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 25;
+  static const _e = 30;
   static final _slots = RefSlots();
   static var _open = const <BucketTable>[];
+  static const fillStride = 8;
   static const deadStride = 1;
   static const _dead$pool = 2;
   int _ref = 0;
@@ -383,6 +389,11 @@ final class BucketTable extends Table {
   final int _dead$at;
   int _local$b = 0;
   int _dt$b = 0;
+  int _want$b = 0;
+  int _form$b = 0;
+  int _sprite$b = 0;
+  int _drawn$b = 0;
+  int _fill$b = 0;
   int _deaths$b = 0;
   int _dead$o = 0, _dead$n = 0;
 
@@ -395,9 +406,14 @@ final class BucketTable extends Table {
   void bindView(int e, int k) {
     _local$b = (k << 14) + archetypeInfo[e + 14];
     _dt$b = (k << 11) + archetypeInfo[e + 15];
-    _deaths$b = (k << 12) + archetypeInfo[e + 16];
-    _dead$o = (k << 12) + archetypeInfo[e + 17];
-    _dead$n = (k << 12) + archetypeInfo[e + 18];
+    _want$b = (k << 14) + archetypeInfo[e + 16];
+    _form$b = (k << 14) + archetypeInfo[e + 17];
+    _sprite$b = (k << 12) + archetypeInfo[e + 18];
+    _drawn$b = (k << 12) + archetypeInfo[e + 19];
+    _fill$b = (k << 11) + archetypeInfo[e + 20];
+    _deaths$b = (k << 12) + archetypeInfo[e + 21];
+    _dead$o = (k << 12) + archetypeInfo[e + 22];
+    _dead$n = (k << 12) + archetypeInfo[e + 23];
   }
 
   @override
@@ -484,9 +500,225 @@ final class BucketTable extends Table {
   }
 
   @pragma('vm:prefer-inline')
+  int want(int id) {
+    final l = locations[id];
+    return rawU8[((l & 0xFFFFF000) << 2) +
+        archetypeInfo[(l >>> 32) * _e + 16] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setWant(int id, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 16];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 2) + c + (l & 0xFFF);
+    if (rawU8[i] != v) {
+      changedIn(e, l, id);
+      rawU8[i] = v;
+    }
+  }
+
+  int get wantBase => _want$b;
+
+  @pragma('vm:prefer-inline')
+  int wantAt(int row) => rawU8[_want$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setWantAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final i = _want$b + row;
+    if (rawU8[i] != v) {
+      changedRow(row);
+      rawU8[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int form(int id) {
+    final l = locations[id];
+    return rawU8[((l & 0xFFFFF000) << 2) +
+        archetypeInfo[(l >>> 32) * _e + 17] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setForm(int id, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 17];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 2) + c + (l & 0xFFF);
+    if (rawU8[i] != v) {
+      changedIn(e, l, id);
+      rawU8[i] = v;
+    }
+  }
+
+  int get formBase => _form$b;
+
+  @pragma('vm:prefer-inline')
+  int formAt(int row) => rawU8[_form$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setFormAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final i = _form$b + row;
+    if (rawU8[i] != v) {
+      changedRow(row);
+      rawU8[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int sprite(int id) {
+    final l = locations[id];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 18]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setSprite(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 18];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawU32[i] != v) {
+      changedIn(e, l, id);
+      rawU32[i] = v;
+    }
+  }
+
+  int get spriteBase => _sprite$b;
+
+  @pragma('vm:prefer-inline')
+  int spriteAt(int row) => rawU32[_sprite$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setSpriteAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final i = _sprite$b + row;
+    if (rawU32[i] != v) {
+      changedRow(row);
+      rawU32[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int drawn(int id) {
+    final l = locations[id];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 19]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDrawn(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 19];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawU32[i] != v) {
+      changedIn(e, l, id);
+      rawU32[i] = v;
+    }
+  }
+
+  int get drawnBase => _drawn$b;
+
+  @pragma('vm:prefer-inline')
+  int drawnAt(int row) => rawU32[_drawn$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setDrawnAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final i = _drawn$b + row;
+    if (rawU32[i] != v) {
+      changedRow(row);
+      rawU32[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double fill(int id, int k) {
+    assert(k >= 0 && k < fillStride);
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 20] +
+        (l & 0xFFF) * 8 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFill(int id, int k, double v) {
+    assert(k >= 0 && k < fillStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 20];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 8 + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  void readFill(int id, Float64List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        ((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 20] +
+        (l & 0xFFF) * 8 +
+        0;
+    out.setRange(at, at + fillStride, rawF64, i);
+  }
+
+  void writeFill(int id, Float64List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 20];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 8 + 0;
+    for (var k = 0; k < fillStride; k++) {
+      scratchD[0] = src[at + k];
+      final b = scratchL[0];
+      if (rawI64[i + k] != b) {
+        changedIn(e, l, id);
+        rawI64[i + k] = b;
+      }
+    }
+  }
+
+  int get fillBase => _fill$b;
+
+  @pragma('vm:prefer-inline')
+  double fillAt(int row, int k) {
+    assert(k >= 0 && k < fillStride);
+    return rawF64[_fill$b + row * fillStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFillAt(int row, int k, double v) {
+    assert(k >= 0 && k < fillStride);
+    final i = _fill$b + row * fillStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
   int deaths(int id) {
     final l = locations[id];
-    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 16]];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 21]];
   }
 
   @pragma('vm:prefer-inline')
@@ -494,7 +726,7 @@ final class BucketTable extends Table {
     assert(v >= 0 && v <= 0xFFFFFFFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 16];
+    final c = archetypeInfo[e + 21];
     if (c == 0) absent(id);
     final i = (l & 0xFFFFFFFF) + c;
     if (rawU32[i] != v) {
@@ -523,14 +755,14 @@ final class BucketTable extends Table {
   @pragma('vm:prefer-inline')
   int deadLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 18];
+    final c = archetypeInfo[(l >>> 32) * _e + 23];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int deadOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 17];
+    final c = archetypeInfo[(l >>> 32) * _e + 22];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -545,7 +777,7 @@ final class BucketTable extends Table {
     assert(i >= 0 && v >= 0 && v <= 0xFFFFFFFF && i < deadLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 17];
+    final c = archetypeInfo[e + 22];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_dead[at] != v) {
@@ -562,7 +794,7 @@ final class BucketTable extends Table {
     resizeDead(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 17];
+    final c = archetypeInfo[e + 22];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * deadStride; j++) {
@@ -621,6 +853,41 @@ extension type const BucketRef._(int _bits) {
   set dt(double v) => _table.setDt(id, v);
 
   @pragma('vm:prefer-inline')
+  int get want => _table.want(id);
+
+  @pragma('vm:prefer-inline')
+  set want(int v) => _table.setWant(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get form => _table.form(id);
+
+  @pragma('vm:prefer-inline')
+  set form(int v) => _table.setForm(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get sprite => _table.sprite(id);
+
+  @pragma('vm:prefer-inline')
+  set sprite(int v) => _table.setSprite(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get drawn => _table.drawn(id);
+
+  @pragma('vm:prefer-inline')
+  set drawn(int v) => _table.setDrawn(id, v);
+
+  @pragma('vm:prefer-inline')
+  double fill(int k) => _table.fill(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setFill(int k, double v) => _table.setFill(id, k, v);
+
+  void readFill(Float64List out, [int at = 0]) => _table.readFill(id, out, at);
+
+  void writeFill(Float64List src, [int at = 0]) =>
+      _table.writeFill(id, src, at);
+
+  @pragma('vm:prefer-inline')
   int get deaths => _table.deaths(id);
 
   @pragma('vm:prefer-inline')
@@ -658,7 +925,7 @@ final class EmitterTable extends Table {
   }
 
   static const index = 2;
-  static const _e = 25;
+  static const _e = 30;
   static final _slots = RefSlots();
   static var _open = const <EmitterTable>[];
   static const stepStride = 12;
@@ -684,11 +951,11 @@ final class EmitterTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _kill$b = (k << 14) + archetypeInfo[e + 20];
-    _step$b = (k << 11) + archetypeInfo[e + 21];
-    _look$b = (k << 11) + archetypeInfo[e + 22];
-    _planes$o = (k << 12) + archetypeInfo[e + 23];
-    _planes$n = (k << 12) + archetypeInfo[e + 24];
+    _kill$b = (k << 14) + archetypeInfo[e + 25];
+    _step$b = (k << 11) + archetypeInfo[e + 26];
+    _look$b = (k << 11) + archetypeInfo[e + 27];
+    _planes$o = (k << 12) + archetypeInfo[e + 28];
+    _planes$n = (k << 12) + archetypeInfo[e + 29];
   }
 
   @override
@@ -702,7 +969,7 @@ final class EmitterTable extends Table {
   int kill(int id) {
     final l = locations[id];
     return rawU8[((l & 0xFFFFF000) << 2) +
-        archetypeInfo[(l >>> 32) * _e + 20] +
+        archetypeInfo[(l >>> 32) * _e + 25] +
         (l & 0xFFF)];
   }
 
@@ -711,7 +978,7 @@ final class EmitterTable extends Table {
     assert(v >= 0 && v <= 0xFF);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 20];
+    final c = archetypeInfo[e + 25];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) << 2) + c + (l & 0xFFF);
     if (rawU8[i] != v) {
@@ -740,7 +1007,7 @@ final class EmitterTable extends Table {
     assert(k >= 0 && k < stepStride);
     final l = locations[id];
     return rawF64[((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 21] +
+        archetypeInfo[(l >>> 32) * _e + 26] +
         (l & 0xFFF) * 12 +
         k];
   }
@@ -750,7 +1017,7 @@ final class EmitterTable extends Table {
     assert(k >= 0 && k < stepStride);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 21];
+    final c = archetypeInfo[e + 26];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 12 + k;
     scratchD[0] = v;
@@ -765,7 +1032,7 @@ final class EmitterTable extends Table {
     final l = locations[id];
     final i =
         ((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 21] +
+        archetypeInfo[(l >>> 32) * _e + 26] +
         (l & 0xFFF) * 12 +
         0;
     out.setRange(at, at + stepStride, rawF64, i);
@@ -774,7 +1041,7 @@ final class EmitterTable extends Table {
   void writeStep(int id, Float64List src, [int at = 0]) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 21];
+    final c = archetypeInfo[e + 26];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 12 + 0;
     for (var k = 0; k < stepStride; k++) {
@@ -812,7 +1079,7 @@ final class EmitterTable extends Table {
     assert(k >= 0 && k < lookStride);
     final l = locations[id];
     return rawF64[((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 22] +
+        archetypeInfo[(l >>> 32) * _e + 27] +
         (l & 0xFFF) * 18 +
         k];
   }
@@ -822,7 +1089,7 @@ final class EmitterTable extends Table {
     assert(k >= 0 && k < lookStride);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 22];
+    final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 18 + k;
     scratchD[0] = v;
@@ -837,7 +1104,7 @@ final class EmitterTable extends Table {
     final l = locations[id];
     final i =
         ((l & 0xFFFFF000) >>> 1) +
-        archetypeInfo[(l >>> 32) * _e + 22] +
+        archetypeInfo[(l >>> 32) * _e + 27] +
         (l & 0xFFF) * 18 +
         0;
     out.setRange(at, at + lookStride, rawF64, i);
@@ -846,7 +1113,7 @@ final class EmitterTable extends Table {
   void writeLook(int id, Float64List src, [int at = 0]) {
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 22];
+    final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
     final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 18 + 0;
     for (var k = 0; k < lookStride; k++) {
@@ -884,14 +1151,14 @@ final class EmitterTable extends Table {
   @pragma('vm:prefer-inline')
   int planesLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 24];
+    final c = archetypeInfo[(l >>> 32) * _e + 29];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int planesOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 23];
+    final c = archetypeInfo[(l >>> 32) * _e + 28];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -906,7 +1173,7 @@ final class EmitterTable extends Table {
     assert(i >= 0 && k >= 0 && k < planesStride && i < planesLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 23];
+    final c = archetypeInfo[e + 28];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * planesStride + k;
     scratchD[0] = v;
@@ -925,7 +1192,7 @@ final class EmitterTable extends Table {
     resizePlanes(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 23];
+    final c = archetypeInfo[e + 28];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * planesStride; j++) {

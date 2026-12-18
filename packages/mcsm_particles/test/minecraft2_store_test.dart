@@ -1,5 +1,7 @@
+import 'dart:ffi';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:mcsm_particles/minecraft2.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
@@ -34,6 +36,7 @@ Future<List<Object>> _run(ParticleStore store, int frames) async {
       store: store,
     );
     if (i.isOdd) e.group = floor;
+    if (i == 4) e.visible = false;
     emitters.add(e);
     buckets.add(Bucket(store, 'b$i', localSpace: i == 2));
   }
@@ -49,7 +52,38 @@ Future<List<Object>> _run(ParticleStore store, int frames) async {
     // A store made again starts its pool in the meantime.
     await store.ready();
   }
+  // Each bucket filled in the store's fill stage, into native memory.
+  store.writeLooks();
+  final views = [Vector3(0.5, 1, -8), Vector3(0, 0, 1)];
+  final layouts = [
+    for (var i = 0; i < buckets.length; i++) fillLayouts[i * 3 % 16],
+  ];
+  final blocks = <Pointer<Uint8>>[];
+  for (var i = 0; i < buckets.length; i++) {
+    final b = buckets[i];
+    final p = malloc<Uint8>(b.count * 4 * layouts[i].stride + 1);
+    blocks.add(p);
+    store.wantFill(
+      b.id,
+      layouts[i],
+      views[0].storage,
+      views[1].storage,
+      0,
+      i == 3 ? 2.0 : 1.0,
+      p.address,
+    );
+  }
+  store.fill();
+  final fills = <Uint8List>[];
+  for (var i = 0; i < buckets.length; i++) {
+    final n = store.drawn(buckets[i].id);
+    fills.add(
+      Uint8List.fromList(blocks[i].asTypedList(n * 4 * layouts[i].stride)),
+    );
+    malloc.free(blocks[i]);
+  }
   return [
+    ...fills,
     for (final b in buckets) ...[
       Float32List.fromList(
         store.f.sublist(store.fAt(b.id), store.fAt(b.id) + b.count * fWords),
@@ -63,7 +97,8 @@ Future<List<Object>> _run(ParticleStore store, int frames) async {
 }
 
 void main() {
-  test('the workers step the buckets to the same records', () async {
+  test('the workers step and fill the buckets to the same records and '
+      'vertices', () async {
     final workers = ParticleStore.workers;
     final least = ParticleStore.parallelParticles;
     // Small pools make the store again during the frames.
@@ -79,6 +114,9 @@ void main() {
       expect(pooled.pooledSteps, greaterThan(20));
       expect(pooled.stores, greaterThan(1));
       expect(got, want);
+      // The fills drew particles, the hidden emitter's none.
+      expect((want[0] as Uint8List).length, greaterThan(0));
+      expect((want[4] as Uint8List).length, 0);
       expect((want.last as List<int>).any((n) => n > 0), isTrue);
     } finally {
       await local.close();

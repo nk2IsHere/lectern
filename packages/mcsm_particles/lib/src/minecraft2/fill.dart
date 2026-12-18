@@ -6,6 +6,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'particle.dart';
 import 'particles.g.dart';
+import 'sprites.dart';
 import 'store.dart';
 
 /// The vertex layout of a bucket's draw: POSITION, TANGENT, COLOR1 (float4
@@ -68,6 +69,13 @@ abstract interface class VertexBlocks {
   /// A block of [length] bytes, the caller's until the store takes it.
   Uint8List reserve(int length);
 
+  /// The address of the reserved [block].
+  int addressOf(Uint8List block);
+
+  /// The first [length] bytes of the reserved [block], reserved in its
+  /// place.
+  Uint8List trim(Uint8List block, int length);
+
   /// Frees [block] unless the store took it.
   void unreserve(Uint8List block);
 }
@@ -104,29 +112,88 @@ class FillView {
   FillBuffer? into,
   VertexBlocks? blocks,
 }) {
-  final st = bucket.store, runs = st.sprites;
-  final n = st.count(bucket.id);
+  final st = bucket.store, t = st.tables, id = bucket.id;
+  final v = _view, vp = view.position.storage, vf = view.forward.storage;
+  for (var c = 0; c < 3; c++) {
+    v[c] = vp[c];
+    v[3 + c] = vf[c];
+  }
+  final n = st.count(id);
+  final m = _cull(t, st.fAt(id), st.dAt(id), n, v);
+  final stride = layout.stride;
+  final size = m * 4 * stride;
+  final Uint8List bytes;
+  final Float32List floats;
+  if (blocks != null && size > 0) {
+    bytes = blocks.reserve(size);
+    // alloc: the buffer of each reserved block
+    final buffer = bytes.buffer;
+    // alloc: a float view of each reserved block
+    floats = buffer.asFloat32List(bytes.offsetInBytes, size >> 2);
+  } else if (into == null) {
+    bytes = Uint8List(size);
+    floats = bytes.buffer.asFloat32List();
+  } else {
+    into._reserve(size);
+    bytes = into._bytes;
+    floats = into._floats;
+  }
+  _write(bytes, floats, m, layout, t, st.sprites.runs, sprite, gain, v);
+  _keep(t, st.dAt(id), n);
+  // alloc: the result of a fill into its own bytes
+  if (into == null || (blocks != null && size > 0)) return (bytes, m);
+  // alloc: a view of a kept buffer per bucket a frame
+  return (Uint8List.sublistView(bytes, 0, size), m);
+}
+
+/// [fillBucket]'s fill of the [n] records at [fAt] and [dAt] of [t] into
+/// [bytes] and [floats], which have room for all of them, for the view
+/// [view] (place, then forward). Returns the particles written.
+int fillRecords(
+  S2particlesTables t,
+  RunTable runs,
+  int fAt,
+  int dAt,
+  int n,
+  ParticleLayout layout,
+  Float64List view,
+  int sprite,
+  double gain,
+  Uint8List bytes,
+  Float32List floats,
+) {
+  final m = _cull(t, fAt, dAt, n, view);
+  _write(bytes, floats, m, layout, t, runs, sprite, gain, view);
+  _keep(t, dAt, n);
+  return m;
+}
+
+/// The place and forward axis of the fill under way.
+final _view = Float64List(6);
+
+/// Reads the [n] records at [fAt] and [dAt] into the fill's copy, then
+/// sorts by the emitter's Sort Mode those inside the near and far fade
+/// ends that show into [_idx] over [_order]. Returns their count.
+int _cull(S2particlesTables t, int fAt, int dAt, int n, Float64List view) {
   _stamp++;
   _lookCount = 0;
   if (_depths.length < n) _grow(n);
   // The fill reads and writes the bucket's records in a copy of its own
   // lists. Reads of the store's lists here boxed their doubles.
-  final fs = _records, ds = _recordDoubles, sd = st.dAt(bucket.id);
-  fs.setRange(0, n * fWords, st.f, st.fAt(bucket.id));
-  ds.setRange(0, n * dWords, st.d, sd);
-  const f0 = 0, d0 = 0;
+  final fs = _records, ds = _recordDoubles, em = t.emitter;
+  fs.setRange(0, n * fWords, t.particles.fData, fAt);
+  ds.setRange(0, n * dWords, t.particles.dData, dAt);
   final depths = _depths, keys = _keys, order = _order;
-  final vp = view.position.storage, vf = view.forward.storage;
   var m = 0;
   for (var i = 0; i < n; i++) {
-    final fo = f0 + i * fWords, dof = d0 + i * dWords;
-    final l = _lookOf(st, ds[dof + dEmitter].toInt()), look = _looks;
+    final fo = i * fWords, dof = i * dWords;
+    final l = _lookOf(em, ds[dof + dEmitter].toInt()), look = _looks;
     // The place less view.position, then its dot with forward.
-    final rx = ucrt.r32(fs[fo] - vp[0]);
-    final ry = ucrt.r32(fs[fo + 1] - vp[1]);
-    final rz = ucrt.r32(fs[fo + 2] - vp[2]);
+    final rx = ucrt.r32(fs[fo] - view[0]);
+    final ry = ucrt.r32(fs[fo + 1] - view[1]);
+    final rz = ucrt.r32(fs[fo + 2] - view[2]);
     final radius = math.max(ds[dof + dSizeX], ds[dof + dSizeY]);
-    final d = radius + (rx * vf[0] + ry * vf[1] + rz * vf[2]);
+    final d = radius + (rx * view[3] + ry * view[4] + rz * view[5]);
     depths[i] = d;
     if (look[l + lVisible] == 0) continue;
     if (!(look[l + lFadeNearEnd] < d && d < look[l + lFadeFarEnd])) continue;
@@ -144,37 +211,35 @@ class FillView {
   }
   final sortMode = n == 0
       ? 1
-      : _looks[_lookOf(st, ds[d0 + dEmitter].toInt()) + lSort].toInt();
+      : _looks[_lookOf(em, ds[dEmitter].toInt()) + lSort].toInt();
   final idx = _idx;
   for (var i = 0; i < m; i++) {
     idx[i] = i;
   }
   // Descending by the key: by distance draws far first.
   if (sortMode != 1) _sortDescending(idx, _merge, keys, 0, m);
-  final stride = layout.stride;
-  final size = m * 4 * stride;
-  final Uint8List bytes;
-  final Float32List floats;
-  if (blocks != null && size > 0) {
-    bytes = blocks.reserve(size);
-    // alloc: the buffer of each reserved block
-    final buffer = bytes.buffer;
-    // alloc: a float view of each reserved block
-    floats = buffer.asFloat32List(bytes.offsetInBytes, size >> 2);
-    bytes.fillRange(0, size, 0);
-  } else if (into == null) {
-    bytes = Uint8List(size);
-    floats = bytes.buffer.asFloat32List();
-  } else {
-    into._reserve(size);
-    bytes = into._bytes;
-    floats = into._floats;
-    bytes.fillRange(0, size, 0);
-  }
+  return m;
+}
+
+/// Writes the [m] particles that [_cull] kept as four vertices each.
+void _write(
+  Uint8List bytes,
+  Float32List floats,
+  int m,
+  ParticleLayout layout,
+  S2particlesTables t,
+  RunTable runs,
+  int sprite,
+  double gain,
+  Float64List view,
+) {
+  final stride = layout.stride, em = t.emitter;
+  final fs = _records, ds = _recordDoubles, order = _order, idx = _idx;
+  bytes.fillRange(0, m * 4 * stride, 0);
   var at = 0;
   for (var j = 0; j < m; j++) {
     final pi = order[idx[j]];
-    final fo = f0 + pi * fWords, dof = d0 + pi * dWords;
+    final fo = pi * fWords, dof = pi * dWords;
     _vertex(
       bytes,
       floats,
@@ -186,21 +251,20 @@ class FillView {
       ds,
       dof,
       _looks,
-      _lookOf(st, ds[dof + dEmitter].toInt()),
-      depths[pi],
+      _lookOf(em, ds[dof + dEmitter].toInt()),
+      _depths[pi],
       view,
       runs.run(sprite, ds[dof + dFrameIndex].toInt()),
       gain,
     );
     at += 4 * stride;
   }
-  // The rotations, cosines and sines that the vertices kept.
-  st.d.setRange(sd, sd + n * dWords, ds);
-  // alloc: the result of a fill into its own bytes
-  if (into == null || (blocks != null && size > 0)) return (bytes, m);
-  // alloc: a view of a kept buffer per bucket a frame
-  return (Uint8List.sublistView(bytes, 0, size), m);
 }
+
+/// Writes back the rotations, cosines and sines that the vertices kept in
+/// the fill's copy of the [n] records at [dAt].
+void _keep(S2particlesTables t, int dAt, int n) =>
+    t.particles.dData.setRange(dAt, dAt + n * dWords, _recordDoubles);
 
 /// The vertices of a bucket's fills in three buffers that take turns, kept
 /// from frame to frame and grown as a fill needs more. A plan that holds the
@@ -327,7 +391,7 @@ void _vertex(
   Float64List look,
   int l,
   double d,
-  FillView view,
+  Float64List view,
   int run,
   double gain,
 ) {
@@ -336,10 +400,9 @@ void _vertex(
   if (cameraBias != 0) {
     // v = view.position - pos, v scaled by 1/|v| × bias, added to pos, each
     // step stored in float32 as the vectors did.
-    final vs = view.position.storage;
-    var vx = ucrt.r32(vs[0] - px),
-        vy = ucrt.r32(vs[1] - py),
-        vz = ucrt.r32(vs[2] - pz);
+    var vx = ucrt.r32(view[0] - px),
+        vy = ucrt.r32(view[1] - py),
+        vz = ucrt.r32(view[2] - pz);
     final l2 = vx * vx + vy * vy + vz * vz;
     final len = l2 - 1e-20 >= 0 ? math.sqrt(l2) : 1.0;
     final sc = 1 / len * cameraBias;
@@ -479,12 +542,12 @@ int _stamp = 0, _lookCount = 0;
 
 /// The offset in [_looks] of emitter [id]'s values in this fill.
 @pragma('vm:prefer-inline')
-int _lookOf(ParticleStore st, int id) {
+int _lookOf(EmitterTable em, int id) {
   if (id < _lookStamps.length && _lookStamps[id] == _stamp) return _lookAt[id];
-  return _readLook(st, id);
+  return _readLook(em, id);
 }
 
-int _readLook(ParticleStore st, int id) {
+int _readLook(EmitterTable em, int id) {
   if (id >= _lookStamps.length) _growStamps(id + 1);
   final at = _lookCount * EmitterTable.lookStride;
   if (at + EmitterTable.lookStride > _looks.length) {
@@ -492,9 +555,9 @@ int _readLook(ParticleStore st, int id) {
     _looks = Float64List(2 * (at + EmitterTable.lookStride))
       ..setRange(0, at, _looks);
   }
-  final e = st.tables.emitter, looks = _looks;
+  final looks = _looks;
   for (var k = 0; k < EmitterTable.lookStride; k++) {
-    looks[at + k] = e.look(id, k);
+    looks[at + k] = em.look(id, k);
   }
   _lookCount++;
   _lookStamps[id] = _stamp;

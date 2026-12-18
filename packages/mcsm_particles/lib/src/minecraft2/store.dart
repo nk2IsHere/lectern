@@ -7,6 +7,8 @@ import 'package:prismarine_ecs/prismarine_ecs.dart';
 
 import 'bucket_step.dart';
 import 'emitter.dart';
+import 'fill.dart';
+import 'fill_step.dart';
 import 'particles.g.dart';
 import 'sprites.dart';
 
@@ -90,8 +92,16 @@ final class ParticleStore {
   late FrameWriter _w;
   late S2particlesTables tables;
   late BucketStep _step;
-  late Schedule _schedule;
-  Schedule? _pooled;
+  late FillStep _fill;
+  late Schedule _schedule, _fills;
+  Schedule? _pooled, _pooledFills;
+  WorkerPool? _pool;
+
+  /// The sprite runs table of the last pool started.
+  int _spawnedTables = 0;
+
+  /// The records of the buckets that want a fill.
+  int _wanted = 0;
 
   /// The start of the pool of the current store, null once it has ended.
   Future<void>? _starting;
@@ -136,7 +146,10 @@ final class ParticleStore {
     tables = S2particlesTables(_w);
     _step = BucketStep(tables);
     _schedule = Schedule(_w, [_step]);
-    _pooled = null;
+    _fill = FillStep(tables, sprites.runs);
+    _fills = Schedule(_w, [_fill]);
+    _pooled = _pooledFills = null;
+    _pool = null;
     _memory.writer = _w;
     if (_workers > 0) _spawnPool(_w);
     _capacity = capacity;
@@ -150,20 +163,24 @@ final class ParticleStore {
 
   // alloc-cold: a pool starts once per store
   void _spawnPool(FrameWriter w) {
+    final tables = _spawnedTables = sprites.tables;
     late final Future<void> s;
     s = _starting =
         WorkerPool.spawn(
               w,
               workers: _workers,
               setup: particleSystems,
+              context: sprites.table.describe(),
               onThread: onWorkerThread,
             )
             .then((pool) async {
-              if (!identical(w, _w)) {
+              if (!identical(w, _w) || tables != sprites.tables) {
                 await pool.close();
                 return;
               }
+              _pool = pool;
               _pooled = Schedule(w, [pool.systems[0]], pool: pool);
+              _pooledFills = Schedule(w, [pool.systems[1]], pool: pool);
             })
             .whenComplete(() {
               if (identical(_starting, s)) _starting = null;
@@ -357,6 +374,68 @@ final class ParticleStore {
     tables.emitter.resizePlanes(id, n);
   }
 
+  /// Asks the next [fill] to fill bucket [id] with [layout] for the view at
+  /// [position] looking along [forward] (in the bucket's space), with the
+  /// sprite runs of [sprite] and the gain [gain], into the native block at
+  /// [address] with room for all its records.
+  void wantFill(
+    int id,
+    ParticleLayout layout,
+    Float32List position,
+    Float32List forward,
+    int sprite,
+    double gain,
+    int address,
+  ) {
+    final b = tables.bucket;
+    b
+      ..setWant(id, 1)
+      ..setForm(id, fillForm(layout))
+      ..setSprite(id, sprite)
+      ..setFill(id, 6, gain)
+      ..setFill(id, 7, address + 0.0);
+    for (var c = 0; c < 3; c++) {
+      b
+        ..setFill(id, c, position[c])
+        ..setFill(id, 3 + c, forward[c]);
+    }
+    _wanted += tables.particles.count(id);
+  }
+
+  /// Fills the buckets that want a fill, on the workers from
+  /// [parallelParticles] records on.
+  void fill() {
+    if (_workers > 0 && _spawnedTables != sprites.tables) _restartPool();
+    final pooled = _pooledFills;
+    if (pooled != null && _wanted >= parallelParticles) {
+      pooled.run();
+      pooledSteps++;
+    } else {
+      _fill.runs = sprites.runs;
+      _fills.run();
+    }
+    _wanted = 0;
+  }
+
+  /// The particles that bucket [id]'s last fill wrote.
+  int drawn(int id) => tables.bucket.drawn(id);
+
+  // alloc-cold: a sprite runs table made again
+  /// Starts a pool whose workers read the current sprite runs. The old pool
+  /// closes first, then the old tables are freed.
+  void _restartPool() {
+    final old = _pool, start = _starting;
+    _pool = null;
+    _pooled = _pooledFills = null;
+    _starting = null;
+    unawaited(() async {
+      await _settled(start);
+      await old?.close();
+      sprites.freeOld();
+    }());
+    _spawnPool(_w);
+  }
+
   /// Writes the values that the fills read for every emitter, before the
   /// frame's fills.
   void writeLooks() {
@@ -493,9 +572,13 @@ final class ParticleStore {
 
 /// The systems of a [ParticleStore]'s pool over [store], on its isolate and
 /// on each worker.
-List<ChunkSystem> particleSystems(FrameStore store, Object? context) => [
-  BucketStep(S2particlesTables(store)),
-];
+List<ChunkSystem> particleSystems(FrameStore store, Object? context) {
+  final t = S2particlesTables(store);
+  return [
+    BucketStep(t),
+    FillStep(t, RunTable(AssetTable.attach(context! as AssetDescriptor))),
+  ];
+}
 
 final _workersSet = int.tryParse(
   Platform.environment['MCSM_BUILD_WORKERS'] ?? '',

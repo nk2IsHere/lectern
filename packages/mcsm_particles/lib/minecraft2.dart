@@ -7,6 +7,7 @@ export 'src/minecraft2/affector.dart';
 export 'src/minecraft2/bucket_step.dart';
 export 'src/minecraft2/emitter.dart';
 export 'src/minecraft2/fill.dart';
+export 'src/minecraft2/fill_step.dart';
 export 'src/minecraft2/keys.dart';
 export 'src/minecraft2/particle.dart';
 export 'src/minecraft2/sprites.dart';
