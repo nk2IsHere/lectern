@@ -14,6 +14,11 @@ final class _PoseRouting {
   int epoch = -2, reads = -1, close = -1, priority = -1;
   int seenChanges = -1;
 
+  /// The clip layers as the last poses pass saw them. The session's own code
+  /// adds blend layers to the list without the engine.
+  // alloc: once per engine
+  final clips = KeptList<ClipLayer>();
+
   /// Gathers of look-at axis chores under way, whose bindings have no
   /// contribution in the store.
   int axisGathers = 0;
@@ -42,6 +47,18 @@ extension ChoreEngineRouting on ChoreEngine {
     p.runRouting(rows);
     final r = _route, s = slice;
     final epoch = s.namesCacheable ? s.agentEpoch : -1;
+    final cl = clipLayers, seen = r.clips;
+    var sameClips = cl.length == seen.length;
+    for (var i = 0; sameClips && i < cl.length; i++) {
+      sameClips = identical(cl[i], seen[i]);
+    }
+    if (!sameClips) {
+      seen.clear();
+      for (var i = 0; i < cl.length; i++) {
+        seen.add(cl[i]);
+      }
+      r.changes++;
+    }
     if (epoch < 0 ||
         r.epoch != epoch ||
         r.reads != s.snapReads ||
