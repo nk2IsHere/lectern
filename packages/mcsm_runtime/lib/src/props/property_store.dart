@@ -113,6 +113,10 @@ class PropertyStore {
     return _rows.takeTables(structClock + PropSet._snapReads);
   }
 
+  /// Encodes the values of the object form written or changed in place in
+  /// the frame into the store's bytes, which [takeTables] does first.
+  void encodePending() => _rows.encodePending();
+
   /// The frames published, the bytes that the last begin copied forward
   /// and the publishes that found every slot held, each of which made the
   /// store again.

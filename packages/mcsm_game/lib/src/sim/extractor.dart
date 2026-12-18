@@ -623,7 +623,10 @@ class FrameExtractor {
     // first, as their first take makes the store again with the readers'
     // slots. A publish that finds every slot held makes a new store, whose
     // tables come next frame.
+    rt.props.encodePending();
+    parts.lap('x.bytes');
     final propsTables = rt.props.takeTables();
+    parts.lap('x.tables');
     final propsStore = rt.props.storesMade;
     final propsFrame = rt.props.publish();
     parts.lap('x.props');
