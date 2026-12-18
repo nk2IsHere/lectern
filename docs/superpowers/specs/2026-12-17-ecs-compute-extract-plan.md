@@ -53,10 +53,22 @@ also when nothing changed.
    the list of its readers until the scenes' next `liveVersion`. A chore binding walks the playing chores by index.
 3. **The scenes' walk.** The extraction compares the active scenes with the last sent ones in each frame, every agent
    of each scene included. The agents change only with a new `liveVersion`. The walk now runs only then.
-4. **Later, after the property sets.** The binding moves to the UI isolate and reads the agents' rows, the worlds of
+4. **The attachments.** A new component, `Attachment`, holds the runtime attachment record that the sim's world keeps
+   for each live name: whether a record is set, whether it holds a location, its agent and node as string ids and its
+   initial transform as doubles. The sim store writes it with the parents. The replica's world takes the records of
+   the entities whose `Attachment` changed in the bound slot, by the slot's change log or, after a missed slot, by
+   the versions since the slot bound before. The world delta of the message carries no attachments then. A name
+   without a live entity keeps its last record on the replica.
+5. **Later, after the property sets.** The binding moves to the UI isolate and reads the agents' rows, the worlds of
    `Placement` and the camera of the bound slot. `x.rest` then leaves the sim. The screen deltas become changes of the
    UI isolate's own model.
-5. **Later, the rest.** The moved flags come from the chore engine's mover changes in place of a walk of every state.
+6. **Later, the events.** The event log's lines and, until step 5, the screen deltas are events, not state. A slot
+   holds state. A replica that misses a slot reads the next one and loses nothing, but it would lose the events of
+   the missed slot. Their form is a byte ring in native memory beside the store. The sim appends each frame's records
+   and the frame message carries the ring's end. Each reader, the UI and the build isolate, keeps its own read
+   place in a word of the ring that the sim reads before it writes. A frame that finds no room sends its events in
+   the message as now. This needs a fixed reader slot per isolate and the player's runs to check it.
+7. **Later, the rest.** The moved flags come from the chore engine's mover changes in place of a walk of every state.
    The worlds of agents attached to a joint come from a system over the `Pose` rows after the mix. The publish and the
    copy forward belong to prismarine's writer.
 
@@ -65,10 +77,10 @@ also when nothing changed.
 - The draw answers. A `DrawFrame` answers the player's `DrawRequest`, which the player makes after its host sync.
 - The one-shot commands to the player: the cursor moves, the save previews, the preload requests, the upcoming scenes,
   the preload schedule and the visibility changes. They are empty in most frames and cost no copy then.
-- The property delta, the world delta of attachments and of poses without a skeleton, the run-time manifest entries and
-  the property agents. The props plan moves the first. The others are rare.
-- The extensions' frames, the UI's screen deltas, until step 4.
-- The event log's lines for a player in another isolate. The frame's timings.
+- The property delta, the world delta of poses without a skeleton, the run-time manifest entries and the property
+  agents. The props plan moves the first. The others are rare.
+- The extensions' frames, the UI's screen deltas, until step 5 or 6.
+- The event log's lines for a player in another isolate, until step 6. The frame's timings.
 
 ## Results
 
@@ -92,7 +104,7 @@ the first pair and 25 to 32 in the second. Times are in ms as p50/p90.
 The poses and the scenes' walk leave the extraction. In Beacon Town the pose mix wrote 1,371,573 poses in place and
 the sim store copied 212. In Sky City it wrote 1,801,478 and the store copied 565. The UI mod's frame changed little.
 A probe in Beacon Town found about 4 drawn agents read a frame. Most of them move. The cost of `x.rest` is the
-visibility checks of the hidden bound agents and of the mirrored scenes' agents, which are property reads. Step 4
+visibility checks of the hidden bound agents and of the mirrored scenes' agents, which are property reads. Step 5
 removes it.
 
 The checks ran on the workstation against main. The route fingerprints of the six windows equal main's. These are
