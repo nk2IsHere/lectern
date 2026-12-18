@@ -27,7 +27,7 @@ final class BucketStep extends ChunkSystem {
 
   final S2particlesTables t;
 
-  /// The emitter whose values [_load] read last, and those values.
+  /// The emitter that [_load] read last and its values.
   int _emitter = -1;
   final _v = Float64List(_values);
   int _planesAt = 0, _planes = 0;

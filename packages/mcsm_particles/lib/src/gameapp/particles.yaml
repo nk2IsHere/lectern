@@ -6,10 +6,10 @@ name: s1particles
 components:
   # The live records. Stepped is 1 when the emitter's update ran in this
   # frame, which the bucket step then runs over. The store writes the
-  # values that the step reads before it: in step the seconds, Time Scale,
-  # Global Life Update, Speed Weight and Drag, the acceleration's and this
-  # frame's teleport's x, y and z, then 1 in local for an emitter in Local
-  # Space and 1 in kill while its particles are killed.
+  # values that the step reads before it. step holds the seconds, Time
+  # Scale, Global Life Update, Speed Weight and Drag, then the x, y and z
+  # of the acceleration and of this frame's teleport. local is 1 for an
+  # emitter in Local Space. kill is 1 while its particles are killed.
   Particles:
     count: u32
     stepped: u8

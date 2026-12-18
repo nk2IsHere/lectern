@@ -285,12 +285,12 @@ final class ParticleStore {
   }
 
   /// Writes the emitters' values and the buckets' [dt] for a step. The
-  /// pools grow first: a store made again keeps their lengths, not the
+  /// pools grow first. A store made again keeps their lengths and not the
   /// values written here.
   void _write(double dt) {
     final top = _w.highWater, kinds = _kinds, es = emitters;
-    // The tables are read again for each entity: a reserve may make the
-    // store again.
+    // A reserve may make the store again. The tables are read again for
+    // each entity.
     for (var id = 0; id < top; id++) {
       if (kinds[id] == 1) {
         final n = tables.particles.count(id);
@@ -480,7 +480,7 @@ final class ParticleStore {
   /// Makes the store again with room for [capacity] entities, [records]
   /// records per particle pool and [planeRecords] planes. Each entity keeps
   /// its id, its records and the lengths of its other pools. The values of
-  /// the emitters and the buckets' deaths are not kept: [_write] writes them
+  /// the emitters and the buckets' deaths are not kept. [_write] writes them
   /// before each step.
   void _remake(int capacity, int records, int planeRecords) {
     final old = _w, ot = tables.particles, ob = tables.bucket;

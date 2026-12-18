@@ -92,9 +92,8 @@ List<ParticleBucketDraw> particleDraws(BuildFrame f) {
   return out;
 }
 
-/// A bucket's memo with this frame's fill inputs: the layout, the camera in
-/// the bucket's space, the sprite and the gain. Null for a bucket out of
-/// view.
+/// The memo of bucket [b] with this frame's layout, camera in the bucket's
+/// space, sprite and gain for its fill. Null for a bucket out of view.
 _BucketMemo? _prepare(
   BuildFrame f,
   FrameParticles ps,

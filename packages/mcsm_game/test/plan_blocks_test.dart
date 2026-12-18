@@ -18,7 +18,7 @@ void main() {
     expect(read, [9, 8, 7, 6, 5, 4, 3, 2]);
     expect(store.reservedBlocks, 0);
     expect(store.liveBlocks, 1);
-    // Written in place: the reader's bytes are the reserved block's.
+    // The reader's bytes are the reserved block's, written in place.
     b[0] = 1;
     expect(read[0], 1);
     // Letting go of a block that the store took leaves it.

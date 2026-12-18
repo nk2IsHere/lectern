@@ -31,7 +31,7 @@ final class NativePlanBlocks implements PlanBlockStore, VertexBlocks {
   var _dropped = Int64List(256), _droppedAt = Int64List(256);
   int _nDropped = 0;
 
-  /// The blocks reserved and not taken yet: their views and addresses.
+  /// The views and addresses of the blocks reserved and not taken yet.
   // alloc: once per store
   final _reserved = <Uint8List>[];
   var _reservedAt = Int64List(64);
