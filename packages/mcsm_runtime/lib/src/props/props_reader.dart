@@ -208,9 +208,14 @@ final class PropsReader {
 
   /// [rec]'s version and the offset of its bytes, which tell its value.
   int _stampOf(int rec) {
-    final form = formAt(rec);
-    final at = form == _formObject ? bitsAt(rec, 0) : form;
-    return versionAt(rec) << 32 | (at & 0xFFFFFFFF);
+    final set = rec >>> 32, i = rec & 0xFFFFFFFF;
+    _place(set);
+    final info = _t!.propRecords.infoData, inf = _pInf[set] + i * _infoWords;
+    final form = info[inf + 3];
+    final at = form == _formObject
+        ? _bits[_reader!.slot][_pWrd[set] + i * _wordsPer]
+        : form;
+    return info[inf + 1] << 32 | (at & 0xFFFFFFFF);
   }
 
   /// The latest version of [set] and of its ancestors in the bound slot:
@@ -261,22 +266,75 @@ final class PropsReader {
   int own(int set, int crc) {
     final t = _t, r = _reader;
     if (t == null || r == null || r.slot < 0 || !r.isAlive(set)) return -1;
-    final recs = t.propRecords;
-    if (!recs.has(set)) return -1;
-    final x = t.propIndex, index = x.entriesData, base = x.entriesOffset(set);
-    final mask = x.entriesLength(set) - 1;
-    final crcs = _crcs[r.slot], first = recs.crcOffset(set) >> 1;
+    _place(set);
+    return _ownPlaced(set, crc, r.slot);
+  }
+
+  /// [own] of a live [set] whose places are found, in the bound slot [s].
+  int _ownPlaced(int set, int crc, int s) {
+    final mask = _pMask[set];
+    if (mask < 0) return -1;
+    final t = _t!, index = t.propIndex.entriesData, base = _pIdx[set];
+    final crcs = _crcs[s], first = _pRec[set];
     var slot = _keyHash(crc) & mask;
     while (true) {
       final e = index[base + slot];
       if (e == 0) return -1;
       if (crcs[first + e - 1] == crc) {
         final i = e - 1;
-        final kind = recs.infoData[recs.infoOffset(set) + i * _infoWords + 2];
+        final kind = t.propRecords.infoData[_pInf[set] + i * _infoWords + 2];
         return kind == _kindLive ? set << 32 | i : -1;
       }
       slot = (slot + 1) & mask;
     }
+  }
+
+  /// The places of each entity's ranges in the bound slot, found once a
+  /// bind ([_placedAt]): its first record, info word and value word, its
+  /// index and its mask (−1 without records) and its parents.
+  var _placedAt = Int32List(0);
+  var _pRec = Int32List(0), _pInf = Int32List(0), _pWrd = Int32List(0);
+  var _pIdx = Int32List(0), _pMask = Int32List(0);
+  var _pPar = Int32List(0), _pParN = Int32List(0);
+
+  /// Finds the places of [set]'s ranges in the bound slot, a live entity.
+  @pragma('vm:prefer-inline')
+  void _place(int set) {
+    if (set < _placedAt.length && _placedAt[set] == _binds) return;
+    _placeNow(set);
+  }
+
+  void _placeNow(int set) {
+    if (set >= _placedAt.length) _growPlaces(set);
+    final t = _t!, recs = t.propRecords;
+    if (recs.has(set)) {
+      final x = t.propIndex;
+      _pRec[set] = recs.crcOffset(set) >> 1;
+      _pInf[set] = recs.infoOffset(set);
+      _pWrd[set] = recs.wordsOffset(set);
+      _pIdx[set] = x.entriesOffset(set);
+      _pMask[set] = x.entriesLength(set) - 1;
+    } else {
+      _pMask[set] = -1;
+    }
+    final p = t.propParents;
+    _pPar[set] = p.idsOffset(set);
+    _pParN[set] = p.idsLength(set);
+    _placedAt[set] = _binds;
+  }
+
+  // alloc-cold: an entity above every one placed before
+  void _growPlaces(int set) {
+    final had = _placedAt.length, n = set + 1 > had * 2 ? set + 1 : had * 2;
+    Int32List grown(Int32List a) => Int32List(n)..setRange(0, had, a);
+    _placedAt = grown(_placedAt);
+    _pRec = grown(_pRec);
+    _pInf = grown(_pInf);
+    _pWrd = grown(_pWrd);
+    _pIdx = grown(_pIdx);
+    _pMask = grown(_pMask);
+    _pPar = grown(_pPar);
+    _pParN = grown(_pParN);
   }
 
   /// The record of [crc] in [set], else in its parents depth first in
@@ -288,14 +346,16 @@ final class PropsReader {
   }
 
   int _get(int set, int crc) {
-    if (!_reader!.isAlive(set)) return -1;
+    final r = _reader!;
+    if (r.slot < 0 || !r.isAlive(set)) return -1;
+    _place(set);
     if (set >= _visit.length) _growVisits(set);
     if (_visit[set] == _epoch) return -1;
     _visit[set] = _epoch;
-    final own = this.own(set, crc);
+    final own = _ownPlaced(set, crc, r.slot);
     if (own >= 0) return own;
-    final p = _t!.propParents, ids = p.idsData;
-    final at = p.idsOffset(set), n = p.idsLength(set);
+    final ids = _t!.propParents.idsData;
+    final at = _pPar[set], n = _pParN[set];
     for (var i = 0; i < n; i++) {
       final found = _get(ids[at + i], crc);
       if (found >= 0) return found;
@@ -312,8 +372,9 @@ final class PropsReader {
   /// [rec]'s info word [k]: 0 the type id, 1 the version, 2 the kind and 3
   /// the form.
   int _info(int rec, int k) {
-    final recs = _t!.propRecords, set = rec >>> 32;
-    return recs.infoData[recs.infoOffset(set) +
+    final set = rec >>> 32;
+    _place(set);
+    return _t!.propRecords.infoData[_pInf[set] +
         (rec & 0xFFFFFFFF) * _infoWords +
         k];
   }
@@ -324,8 +385,11 @@ final class PropsReader {
   int versionAt(int rec) => _info(rec, 1);
 
   /// The first value word of [rec].
-  int _word(int rec) =>
-      _t!.propRecords.wordsOffset(rec >>> 32) + (rec & 0xFFFFFFFF) * _wordsPer;
+  int _word(int rec) {
+    final set = rec >>> 32;
+    _place(set);
+    return _pWrd[set] + (rec & 0xFFFFFFFF) * _wordsPer;
+  }
 
   /// [rec]'s value word [k] as a double and as its int64 bits.
   double f64At(int rec, int k) => _floats[_reader!.slot][_word(rec) + k];

@@ -80,6 +80,7 @@ class RuntimeFrameSource
     return '${w.changeWalks} walks of changed agents making '
         '${w.madeAgents} agents, ${w.everyWalks} walks of every agent, '
         '${w.checks} checks, ${w.misses} kept values, '
+        '${w.keyReads} of ${w.keyAsks} look keys read again, '
         '${p?.inPlace ?? 0} property reads in place over '
         '${p?.bound ?? 0} frames bound, ${p?.missed ?? 0} missed';
   }

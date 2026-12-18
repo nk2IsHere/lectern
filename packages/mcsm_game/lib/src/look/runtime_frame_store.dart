@@ -76,7 +76,9 @@ extension _StoreReads on RuntimeFrameSource {
         recs[k * 3 + 2] = at;
       }
     }
+    _walk.keyAsks++;
     if (same) return true;
+    _walk.keyReads++;
     memo
       ..read = true
       ..storeOf = s.attaches

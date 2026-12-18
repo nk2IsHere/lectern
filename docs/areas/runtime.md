@@ -482,13 +482,17 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   in it or its parents (`PropsReader.get`) and reads a record's form, type, version and value. The build isolate
   waits for the store's slot of each snapshot as it waits for the sim store's.
 - The build reads property values in place. Its view's replica store has the view's reader as its backing
-  (`PropertyStore.backing`): `PropSet.get` and `own` of a set with a store key answer from the sim's set in the bound
-  frame, and from the replica's own records only when the frame lacks the set. The reader gives a record's value as
+  (`PropertyStore.backing`): `PropSet.get` and `own` of a set answer from the sim's set in the bound frame, and from
+  the replica's own records only when the frame lacks the set. The reader gives a record's value as
   a `PropValue` that stays the same object while the record holds it. `-DMCSM_PROPS_READ_CHECK=true` compares each
   such read with the replica's own. The frame source reads an agent's facing flag, mesh, mesh list and shared
   skeleton there through the sim store's `Visibility.props`, the entity of the agent's set, and the sim store holds no
-  copies of them. The replica still applies the delta: its versions, key marks, key lists, sets without a store key
-  and the UI's reads are its own.
+  copies of them. A set without a store key is found by its id in the published store, which the tables give. The
+  backed replica keeps no values of the sets read in place, except the values of the object form, which the delta
+  still brings whole and which it gives for a key whose record has the object form. Its apply of the delta still
+  marks, forgets and bumps them and takes their structure: its versions, key marks, key clocks and key lists, the
+  sets that the frame lacks and the UI's reads are its own. A set that the frame lacks walks its parents' keys in
+  place.
 - A value of the object form is also bytes in the set's range of the store's bytes pool (`props/prop_bytes.dart`),
   with their offset and length in the record's first two words: a tag, then the value, a String as UTF-16 code units,
   a list or a map by its elements and a typed list by its numbers. A value of another class has no bytes. A write
