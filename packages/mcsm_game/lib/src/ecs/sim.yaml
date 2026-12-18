@@ -46,3 +46,15 @@ components:
   # The place of the name among the live names.
   Order:
     rank: u32
+  # The runtime attachment that the sim's world recorded for the name, as a
+  # replica's world takes it. Located is true while a record is set, and
+  # placed while it holds a location. The agent and the node are ids of the string
+  # table. The rotation x, y, z, w and the translation x, y, z are the
+  # location's initial transform.
+  Attachment:
+    located: bool
+    placed: bool
+    agent: u32
+    node: u32
+    rotation: f64[4]
+    translation: f64[3]

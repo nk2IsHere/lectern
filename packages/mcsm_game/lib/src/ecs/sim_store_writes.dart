@@ -90,19 +90,58 @@ extension _Writes on SimStore {
   /// when one did, the attached entities with parents before their
   /// children.
   void _parents(FrameWriter w, SimTables t, int hw, bool every) {
-    final p = t.placement;
+    final p = t.placement, a = t.attachment;
     _reparented.clear();
     if (every) {
       for (var id = 1; id < hw; id++) {
-        if (w.isAlive(id)) _reparent(p, id);
+        if (!w.isAlive(id)) continue;
+        _reparent(p, id);
+        _writeAttachment(a, id);
       }
     } else {
       for (var i = 0; i < _locatedIds.length; i++) {
         final id = _locatedIds[i];
-        if (w.isAlive(id)) _reparent(p, id);
+        if (!w.isAlive(id)) continue;
+        _reparent(p, id);
+        _writeAttachment(a, id);
       }
     }
     if (every || _reparented.isNotEmpty) _orderAttached(w, p, hw);
+  }
+
+  /// Writes the runtime attachment record of [id]'s name as the world holds
+  /// it, when it changed.
+  void _writeAttachment(AttachmentTable a, int id) {
+    final world = game.runtime.world, key = _nameOf[id]!;
+    final located = world.recorded(key);
+    final li = located ? world.recordedLocation(key) : null;
+    final agent = li == null ? 0 : _str(li.agent);
+    final node = li == null ? 0 : _str(li.node);
+    var same =
+        a.located(id) == located &&
+        a.placed(id) == (li != null) &&
+        a.agent(id) == agent &&
+        a.node(id) == node;
+    if (li != null) {
+      for (var k = 0; same && k < 4; k++) {
+        same = a.rotation(id, k) == li.rotation[k];
+      }
+      for (var k = 0; same && k < 3; k++) {
+        same = a.translation(id, k) == li.translation[k];
+      }
+    }
+    if (same) return;
+    a
+      ..setLocated(id, located)
+      ..setPlaced(id, li != null)
+      ..setAgent(id, agent)
+      ..setNode(id, node);
+    for (var k = 0; k < 4; k++) {
+      a.setRotation(id, k, li == null ? 0 : li.rotation[k]);
+    }
+    for (var k = 0; k < 3; k++) {
+      a.setTranslation(id, k, li == null ? 0 : li.translation[k]);
+    }
   }
 
   void _reparent(PlacementTable p, int id) {

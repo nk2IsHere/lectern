@@ -587,6 +587,7 @@ final class SimStore implements AnchorSink, PoseTarget {
     t.visibility.add(id);
     t.lookState.add(id);
     t.order.add(id);
+    t.attachment.add(id);
     _markFresh(id);
     return id;
   }

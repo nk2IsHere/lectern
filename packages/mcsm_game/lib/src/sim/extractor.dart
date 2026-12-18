@@ -593,6 +593,13 @@ class FrameExtractor {
       skeletons = packer.takeNewSkeletons();
       packer.endFrame();
     }
+    // The frame store's Attachment rows carry the runtime attachments.
+    if (!records &&
+        simStore != null &&
+        (world.locations.isNotEmpty || world.removedLocations.isNotEmpty)) {
+      // alloc: a frame whose attachments changed
+      world = WorldDelta(poses: world.poses);
+    }
     parts.lap('x.other');
 
     // The frame store after the world's delta and before the property

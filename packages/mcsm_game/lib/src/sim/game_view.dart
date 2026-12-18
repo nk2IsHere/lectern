@@ -469,23 +469,13 @@ class GameView {
         for (final k in _stateOrder) k: _stateOf[k] ??= _stateFor(k),
       };
     }
+    // The sim's store gives the runtime attachments and the worlds of
+    // attached agents. A change of attachments then changes the agents that
+    // it names and those that hang from them, which the frame source finds
+    // by name.
+    store?.applyAttachments(runtime.world, changes);
     runtime.world.applyDelta(f.world);
-    // The sim's store gives the worlds of attached agents. A change of
-    // attachments then changes the agents that it names and those that
-    // hang from them, which the frame source finds by name.
-    if (store != null &&
-        (f.world.locations.isNotEmpty || f.world.removedLocations.isNotEmpty)) {
-      f.world.locations.forEach(_locatedKey_);
-      for (final k in f.world.removedLocations) {
-        changes.addLocated(lowerName(k));
-      }
-      changes.locationsAt = runtime.world.locationVersion;
-    }
   }
-
-  void _locatedKey(String agent, Object? _) =>
-      changes.addLocated(lowerName(agent));
-  late final _locatedKey_ = _locatedKey;
 
   void _changedKey(String agent, Object? _) => changes.add(lowerName(agent));
   late final _changedKey_ = _changedKey;

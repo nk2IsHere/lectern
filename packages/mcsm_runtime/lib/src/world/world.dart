@@ -234,6 +234,14 @@ class AgentWorld {
   /// was recorded or dropped.
   void Function(String key)? onLocation;
 
+  /// True while the lower-cased name [key] has a runtime attachment record,
+  /// whose location [recordedLocation] gives.
+  bool recorded(String key) => _byLower[key]?.located ?? false;
+
+  /// The location of the runtime attachment record of the lower-cased name
+  /// [key], null for none or for a detached record.
+  LocationInfo? recordedLocation(String key) => _byLower[key]?.location;
+
   /// Gives [to] each agent's pose with its lower-cased name, in the order of
   /// the records, as [onPose] received them. A reader that starts after the
   /// poses were set, such as a frame store made after a snapshot was read,

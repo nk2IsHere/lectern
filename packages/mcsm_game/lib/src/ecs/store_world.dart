@@ -41,8 +41,75 @@ final class StoreWorld {
     final r = store.reader;
     final had = r == null || r.slot < 0 ? -1 : r.frame;
     _fresh = store.bind(frame) && store.reader!.frame != had;
+    _attachFresh = _fresh;
     return _fresh;
   }
+
+  /// Set while the attachments of the slot bound last were not read yet.
+  bool _attachFresh = false;
+
+  /// Applies to [world] the runtime attachment records that the slot bound
+  /// last changed, as the sim's world holds them, and adds their names to
+  /// [changes] as located. A slot that was not copied from the slot bound
+  /// before it gives the entities whose `Attachment` changed after that
+  /// slot's frame. Without a slot bound before every live entity counts.
+  void applyAttachments(AgentWorld world, SnapshotChanges changes) {
+    final t = store.tables, r = store.reader;
+    if (t == null || r == null || !_attachFresh) return;
+    _attachFresh = false;
+    final a = t.attachment;
+    final locs = _locs..clear();
+    final removed = _removed..clear();
+    if (store.continuous) {
+      final log = a.track.log;
+      for (var i = 0; i < a.track.length; i++) {
+        _attachmentOf(world, a, log[i]);
+      }
+    } else {
+      final since = store.boundBefore;
+      for (var id = 1; id < r.highWater; id++) {
+        if (!r.isAlive(id) || since >= 0 && a.version(id) <= since) continue;
+        _attachmentOf(world, a, id);
+      }
+    }
+    if (locs.isEmpty && removed.isEmpty) return;
+    world.applyDelta(_attachmentsDelta());
+    for (final k in locs.keys) {
+      changes.addLocated(k);
+    }
+    for (final k in removed) {
+      changes.addLocated(k);
+    }
+    changes.locationsAt = world.locationVersion;
+  }
+
+  final _locs = <String, LocationInfo?>{};
+  final _removed = <String>[];
+
+  /// Notes the record of entity [id] where it differs from [world]'s.
+  void _attachmentOf(AgentWorld world, AttachmentTable a, int id) {
+    final name = id < store.names.length ? store.names[id] : null;
+    if (name == null) return;
+    if (!a.located(id)) {
+      if (world.recorded(name)) _removed.add(name);
+      return;
+    }
+    final li = a.placed(id) ? _locationAt(a, id) : null;
+    if (world.recorded(name) && world.recordedLocation(name) == li) return;
+    _locs[name] = li;
+  }
+
+  // alloc-cold: a frame whose attachments changed
+  WorldDelta _attachmentsDelta() =>
+      WorldDelta(locations: Map.of(_locs), removedLocations: List.of(_removed));
+
+  // alloc-cold: a changed attachment's location
+  LocationInfo _locationAt(AttachmentTable a, int id) => LocationInfo(
+    store.strings[a.agent(id)],
+    store.strings[a.node(id)],
+    [for (var k = 0; k < 4; k++) a.rotation(id, k)],
+    [for (var k = 0; k < 3; k++) a.translation(id, k)],
+  );
 
   /// Set while the slot bound last was not marked yet.
   bool _fresh = false;
