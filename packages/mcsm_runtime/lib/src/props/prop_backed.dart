@@ -24,9 +24,19 @@ extension PropSetBacked on PropSet {
   }
 
   /// [crc]'s value from [b]'s bound frame, of set [e] or with its parents.
+  /// A value of the object form is the replica's own, which the delta still
+  /// brings whole.
   PropValue? _backedGet(PropsReader b, int e, int crc, {required bool own}) {
     b.inPlace++;
-    final v = own ? b.ownPropValue(e, crc) : b.propValue(e, crc);
+    final rec = own ? b.own(e, crc) : b.get(e, crc);
+    final PropValue? v;
+    if (rec < 0) {
+      v = null;
+    } else if (b.formAt(rec) == _formObject) {
+      v = own ? _ownValue(crc) : _localGet(crc);
+    } else {
+      v = b.recordValue(rec, crc);
+    }
     if (_checkReads) {
       final mine = own ? _ownValue(crc) : _localGet(crc);
       if (!_sameRead(v, mine)) {
@@ -37,6 +47,17 @@ extension PropSetBacked on PropSet {
       }
     }
     return v;
+  }
+}
+
+extension PropSetBackedOwn on PropSet {
+  /// [crc]'s own value in set [e] of [b]'s bound frame, the replica's own for
+  /// a value of the object form.
+  PropValue? _backedOwn(PropsReader b, int e, int crc) {
+    final rec = b.own(e, crc);
+    if (rec < 0) return null;
+    if (b.formAt(rec) == _formObject) return _ownValue(crc);
+    return b.recordValue(rec, crc);
   }
 }
 

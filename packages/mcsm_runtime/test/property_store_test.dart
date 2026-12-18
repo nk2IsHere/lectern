@@ -747,8 +747,9 @@ void main() {
 
     frame();
     final r = replica.agent('ann');
-    // The replica keeps no values of the sets read in place.
-    expect(r.ownKeys, isEmpty);
+    // The replica keeps only the values of the object form of the sets read
+    // in place, which the delta brings whole.
+    expect(r.ownKeys, [2]);
     expect(r.get(1)?.value, 1.5);
     expect(r.get(2)?.value, [1, 2, 3]);
     expect(r.own(3)?.value, 'three');

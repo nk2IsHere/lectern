@@ -201,6 +201,9 @@ final class PropsReader {
     return rec < 0 ? null : _memo.of(this, rec, crc);
   }
 
+  /// [rec]'s value of [crc] as a [PropValue] ([propValue]).
+  PropValue recordValue(int rec, int crc) => _memo.of(this, rec, crc);
+
   final _memo = _ReadMemo();
 
   /// [rec]'s version and the offset of its bytes, which tell its value.

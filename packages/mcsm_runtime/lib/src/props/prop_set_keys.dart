@@ -221,7 +221,7 @@ extension PropSetKeys on PropSet {
     // A parent that the backing reads in place keeps no values of its own.
     final b = store.backing;
     final e = b == null ? 0 : _backedIn(b);
-    final v = e > 0 ? b!.ownPropValue(e, crc) : _ownValue(crc);
+    final v = e > 0 ? _backedOwn(b!, e, crc) : _ownValue(crc);
     if (v != null) {
       PropSet._foundIn = this;
       return v;

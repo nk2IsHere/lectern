@@ -169,8 +169,9 @@ class PropertyStore {
       }
       final tail = c.tail ?? c.count;
       var at = c.first;
-      // A set that the backing reads in place keeps no values of its own,
-      // except while the check compares them.
+      // A set that the backing reads in place keeps only its values of the
+      // object form, which the delta brings whole, except while the check
+      // compares them all.
       final b = backing;
       final kept = b == null || _checkReads || s._backedIn(b) == 0;
       for (var j = 0; j < c.count; j++) {
@@ -178,14 +179,15 @@ class PropertyStore {
         final form = head & 0xFFFFFFFF;
         _touch(k, s);
         final removed = form == _removedForm;
-        if (kept && (removed || j >= tail)) s._dropKey(k);
+        if (removed || j >= tail) s._dropKey(k);
         if (removed) {
           at += 2;
           continue;
         }
         final next = at + 2 + _formWords(form);
-        if (kept)
+        if (kept || form == _formObject) {
           s._putKey(k, words.value(delta, bits, floats, at, head, object));
+        }
         if (form == _formObject) object++;
         at = next;
       }
