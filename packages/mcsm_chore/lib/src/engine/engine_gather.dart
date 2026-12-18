@@ -167,6 +167,46 @@ extension _ChoreGather on ChoreEngine {
     return po.order;
   }
 
+  /// A `SkeletonPoseValue` bone's value [v] for joint [j] of [sk], its
+  /// rotation into [_poseQ] and its translation returned, both kept scratch
+  /// (perf: a quaternion, vectors and a value per bone a frame).
+  Vector3 _boneValue(
+    SkeletonPoseControl p,
+    ({List<double> rotation, List<double> translation}) v,
+    bool mirror,
+    bool homogeneous,
+    SkeletonData sk,
+    int j,
+  ) {
+    final q = _poseQ
+      ..setValues(v.rotation[0], v.rotation[1], v.rotation[2], v.rotation[3]);
+    final ts = _poseT
+      ..setValues(v.translation[0], v.translation[1], v.translation[2]);
+    if (mirror) {
+      // mirrorStored in the scratch.
+      q.setValues(q.x, -q.y, -q.z, q.w);
+      ts.setValues(-ts.x, ts.y, ts.z);
+    }
+    if (p.additive) {
+      // Stored-space delta. JointOps scales and applies it.
+      return ts;
+    } else if (homogeneous) {
+      // localT = R·(S·Ts), localQ = Qs (see
+      // formats/telltale/visual/animation.md, "Homogeneous values").
+      final ops = sk.jointOps[j];
+      final scaled = _poseS
+        ..setFrom(ts)
+        ..scale(ops.scale);
+      return ops.adjust == null
+          ? scaled
+          : JointOps.rotateInto(_poseR, ops.adjust!, scaled);
+    }
+    // Non-homogeneous, T = A ⊙ Ts. No S1 chore bone uses it (337/337 carry
+    // 0x200).
+    final a = sk.joints[j].animTranslationScale;
+    return _poseS..setValues(ts.x * a.x, ts.y * a.y, ts.z * a.z);
+  }
+
   /// Whether [b] makes an entry in its ChoreAgentInst's SkeletonPose mixer
   /// (value kind 8): a clip with joint values for the skeleton, a lip sync,
   /// a look-at, a nested chore or SkeletonPose values, unless its group
@@ -695,13 +735,14 @@ extension _ChoreGather on ChoreEngine {
         for (var qk = 0; qk < rPoses.length; qk++) {
           final p = rPoses[qk];
           if (p.disabled) continue;
-          // A pose held before its first sample or past its last gives the
-          // same values while it stays there, and its kept records take the
-          // binding's weight of each frame. Between samples its values move
-          // and the agent's records are written each frame.
+          // Kept records take the binding's weight of each frame. A pose
+          // held before its first sample or past its last gives the same
+          // values while it stays there. Between samples a frame that keeps
+          // them samples the pose again into their values.
           final place = p.placeOf(b.time);
-          if (place.isFinite) {
-            ops?.dynamic = true;
+          final moving = place.isFinite;
+          if (moving) {
+            ops?.addPatch(sk, null, -1, _patchSkeleton, 0);
           } else {
             ops?.addPatch(p, rc, -1, _patchPlace, place);
           }
@@ -737,47 +778,18 @@ extension _ChoreGather on ChoreEngine {
             }
             final mw = gm.weights?[j] ?? 1.0;
             if (mw <= 0) continue;
-            final v = vals[i];
-            // In kept scratch, loaded into the frame's slot (perf: a
-            // quaternion, vectors and a value per bone a frame).
-            final q = _poseQ
-              ..setValues(
-                v.rotation[0],
-                v.rotation[1],
-                v.rotation[2],
-                v.rotation[3],
-              );
-            final ts = _poseT
-              ..setValues(v.translation[0], v.translation[1], v.translation[2]);
-            if (mirror != null) {
-              // mirrorStored in the scratch.
-              q.setValues(q.x, -q.y, -q.z, q.w);
-              ts.setValues(-ts.x, ts.y, ts.z);
-            }
-            final Vector3 t;
-            if (p.additive) {
-              // Stored-space delta: JointOps scales and applies it.
-              t = ts;
-            } else if (homogeneous) {
-              // localT = R·(S·Ts), localQ = Qs (see
-              // formats/telltale/visual/animation.md, "Homogeneous values").
-              final ops = sk.jointOps[j];
-              final scaled = _poseS
-                ..setFrom(ts)
-                ..scale(ops.scale);
-              t = ops.adjust == null
-                  ? scaled
-                  : JointOps.rotateInto(_poseR, ops.adjust!, scaled);
-            } else {
-              // Non-homogeneous: T = A ⊙ Ts; no S1 chore bone uses it
-              // (337/337 carry 0x200).
-              final a = sk.joints[j].animTranslationScale;
-              t = _poseS..setValues(ts.x * a.x, ts.y * a.y, ts.z * a.z);
-            }
+            final t = _boneValue(
+              p,
+              vals[i],
+              mirror != null,
+              homogeneous,
+              sk,
+              j,
+            );
             ops?.writeEntry(
               layer.joints,
               j,
-              q,
+              _poseQ,
               t,
               rc.priority,
               w * mw,
@@ -785,12 +797,21 @@ extension _ChoreGather on ChoreEngine {
               p.additive,
               w * mw,
             );
-            if (ops != null && !place.isFinite) {
+            if (ops != null) {
               final at = ops.lastRecord;
               ops
                 ..addPatch(rc, null, at + 4, _patchWeight, mw)
                 ..addPatch(rc, null, at + 6, _patchAdditive, 0)
                 ..addPatch(rc, null, at + 7, _patchWeight, mw);
+              if (moving) {
+                ops.addPatch(
+                  p,
+                  rc,
+                  at,
+                  _patchBone,
+                  _boneWord(i, j, homogeneous, mirror != null),
+                );
+              }
             }
           }
         }
@@ -798,6 +819,15 @@ extension _ChoreGather on ChoreEngine {
     }
   }
 }
+
+/// A moving `SkeletonPoseValue` bone's patch word ([_patchBone]): its index
+/// in the pose, its joint, and whether it is homogeneous and mirrored.
+double _boneWord(int i, int j, bool homogeneous, bool mirror) =>
+    i +
+    j * 65536.0 +
+    (homogeneous ? _boneHomogeneous : 0) +
+    (mirror ? _boneMirror : 0);
+const _boneHomogeneous = 1 << 32, _boneMirror = 1 << 33;
 
 /// A Rotate Host Node value's rotation ([_ChoreGather._gatherLoop]).
 final _hostQ = Float64List(4);

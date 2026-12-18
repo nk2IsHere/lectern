@@ -38,6 +38,9 @@ const _patchLayer = 4, _patchEntry = 5, _patchPlace = 6;
 // the look-at's solve with its axis chores' step, and the routing bits of an
 // axis chore's binding.
 const _patchLookX = 7, _patchLookY = 8, _patchSolve = 9, _patchRouting = 10;
+// A moving `SkeletonPoseValue` bone's value sampled again, after the
+// skeleton that the following bones are of.
+const _patchSkeleton = 11, _patchBone = 12;
 
 extension ChoreEngineRouting on ChoreEngine {
   int get _axisGathers => _route.axisGathers;
@@ -127,7 +130,9 @@ extension ChoreEngineRouting on ChoreEngine {
       final routed =
           o.routed >= 0 &&
           o.routed == _route.version &&
-          _patched(o, routeCheck ? o.holdForCheck() : o.ops);
+          (routeCheck
+              ? _patched(o, o.holdForCheck(), o.checkValues!)
+              : _patched(o, o.ops, o.values));
       if (routed && !routeCheck) {
         o.keep(p.frame);
       } else {
@@ -143,9 +148,10 @@ extension ChoreEngineRouting on ChoreEngine {
   /// Writes the patched words of [o]'s routed records into [ops] from their
   /// sources as they stand now. False when a condition of the records no
   /// longer holds, and the walk writes them again.
-  bool _patched(PoseOps o, Float64List ops) {
+  bool _patched(PoseOps o, Float64List ops, Float32List values) {
     final from = o.patchFrom, kind = o.patchKind, word = o.patchWord;
     final f = o.patchFactor;
+    SkeletonData? sk;
     for (var i = 0; i < o.routedPatches; i++) {
       final at = word[i];
       switch (kind[i]) {
@@ -184,6 +190,30 @@ extension ChoreEngineRouting on ChoreEngine {
           }
         case _patchRouting:
           if (_bitsOf(from[i] as ResourceBinding) != f[i]) return false;
+        case _patchSkeleton:
+          sk = from[i] as SkeletonData;
+        case _patchBone:
+          final p = from[i] as SkeletonPoseControl;
+          final c = o.patchWith[i]! as Controller, k = f[i].toInt();
+          final t = _boneValue(
+            p,
+            p.sample(c.time)![k & 0xFFFF],
+            k & _boneMirror != 0,
+            k & _boneHomogeneous != 0,
+            sk!,
+            (k >> 16) & 0xFFFF,
+          );
+          // The record's value slot, as [PoseOps.writeEntry] wrote it.
+          final v = ops[at + 3].toInt() >> 1, q = _poseQ.storage;
+          final ts = t.storage;
+          values
+            ..[v * 8] = q[0]
+            ..[v * 8 + 1] = q[1]
+            ..[v * 8 + 2] = q[2]
+            ..[v * 8 + 3] = q[3]
+            ..[v * 8 + 4] = ts[0]
+            ..[v * 8 + 5] = ts[1]
+            ..[v * 8 + 6] = ts[2];
       }
     }
     return true;

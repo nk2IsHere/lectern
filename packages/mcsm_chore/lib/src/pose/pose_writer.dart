@@ -42,7 +42,7 @@ final class PoseOps {
   bool reused = false;
 
   /// Set when the walk wrote values of this frame that no clock holds and no
-  /// patch writes again, of a look-at or a moving `SkeletonPoseValue`.
+  /// patch writes again, of a look-at that turns a private node.
   bool dynamic = false;
 
   /// The patches of the records, each a word that the engine writes again
@@ -87,13 +87,14 @@ final class PoseOps {
     patchFactor = Float64List(n)..setAll(0, patchFactor);
   }
 
-  /// With the routing check, the records that the frame would have kept,
-  /// which its walk's records must equal, and their count. -1 for none.
+  /// With the routing check, the records and values that the frame would
+  /// have kept, which its walk's must equal, and their counts. -1 for none.
   Float64List? checkOps;
-  int checkCount = -1;
+  Float32List? checkValues;
+  int checkCount = -1, checkValueCount = 0;
 
-  /// Copies the records that [keep] would keep into [checkOps] and returns
-  /// them.
+  /// Copies the records and values that [keep] would keep into [checkOps]
+  /// and [checkValues] and returns the records.
   // alloc-cold: the routing check
   Float64List holdForCheck() {
     final n = routedCount * opWords;
@@ -101,16 +102,27 @@ final class PoseOps {
     final held = c != null && c.length >= n ? c : Float64List(n);
     checkOps = held..setRange(0, n, ops);
     checkCount = routedCount;
+    final m = routedValues * 8;
+    final v = checkValues;
+    // alloc: the routing check's copy, grown to the most values held
+    checkValues = (v != null && v.length >= m ? v : Float32List(m))
+      ..setRange(0, m, values);
+    checkValueCount = routedValues;
     return held;
   }
 
-  /// Whether the records before the finish equal those of [holdForCheck].
+  /// Whether the records and values before the finish equal those of
+  /// [holdForCheck].
   // alloc-cold: the routing check
   bool matchesCheck() {
-    final c = checkOps!;
-    if (checkCount != count) return false;
+    final c = checkOps!, cv = checkValues!;
+    if (checkCount != count || checkValueCount != valueCount) return false;
     for (var i = 0; i < count * opWords; i++) {
       final a = c[i], b = ops[i];
+      if (a != b && !(a.isNaN && b.isNaN)) return false;
+    }
+    for (var i = 0; i < valueCount * 8; i++) {
+      final a = cv[i], b = values[i];
       if (a != b && !(a.isNaN && b.isNaN)) return false;
     }
     return true;
