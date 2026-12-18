@@ -484,6 +484,19 @@ const snapDiffIgnore = [
   // search hints, which give the same keys from any start.
   'ChoreEngine._keySkeletonList', 'ChoreEngine._keySkeletonEpoch',
   'ChoreEngine._keySkeletonReads', 'ChoreEngine._keySkeletonGen',
+  // The value records of a frame and their entities, the clocks' bindings
+  // and the sound clocks' walk order, and the poses pass's routing. The
+  // engine makes them again from the playing chores at its first values and
+  // poses passes after a restore, which binds the roots again in their
+  // order.
+  'ChoreEngine._valueOps', 'ChoreEngine._valuePending',
+  'ChoreEngine._readProps', 'ChoreEngine._readTransient',
+  '_AgentSlot.values', '_AgentSlot.valueId', '_AgentSlot.valueStore',
+  'ChoreEngine._bindingOf', 'ChoreEngine._soundOrder',
+  'ChoreEngine._soundQuery', 'ChoreEngine._soundTables',
+  'ChoreEngine._soundKeys', 'ChoreEngine._soundScratch', 'ChoreEngine._sounds',
+  'ChoreEngine._route', 'ChoreEngine.routeCheck',
+  'ChoreEngine.routeMismatches', 'ChoreEngine.firstRouteMismatch',
   'ChoreAgentInst.lookups', 'ResourceBinding.posePlan',
   'ResourceBinding.mask', 'ResourceBinding.maskSkeleton',
   'ResourceBinding.maskMade',
