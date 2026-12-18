@@ -57,6 +57,7 @@ final class ChorePoses {
   PoseTarget? _target;
   PoseTargetViews? _targetViews;
   int _targetGen = 0;
+
   /// The routing step on this isolate, its schedules here and on the pool
   /// and the query of the bindings whose routing changed in the frame.
   late RoutingStep _routing;
