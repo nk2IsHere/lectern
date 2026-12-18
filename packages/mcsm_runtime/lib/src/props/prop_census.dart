@@ -28,6 +28,10 @@ final class _PageCensus {
   /// The sets made by their name, without digits.
   final made = <String, int>{};
   final arena = _ArenaCensus();
+
+  /// The bytes that the writer's begins copied, by region: the entities'
+  /// tables, the chunk and archetype tables, the pools and the chunks.
+  final probed = List<int>.filled(4, 0);
   int frames = 0, structMoves = 0, snapMoves = 0, foundClears = 0;
   int _struct = 0, _snaps = 0;
 
@@ -94,7 +98,9 @@ final class _PageCensus {
         'sets made ${per(spawns)}, let go ${per(releases)} and given records '
         '${per(recordsAdded)} and bytes ${per(bytesAdded)} a frame; bytes copied a frame by the writer '
         '${per(writerCopied)} and as ranges ${per(rangesCopied)}; '
-        '${arena.describe(frames)}; '
+        '${arena.describe(frames)}; bytes the begins copied a frame: '
+        'entities ${per(probed[0])}, tables ${per(probed[1])}, pools '
+        '${per(probed[2])}, chunks ${per(probed[3])}; '
         'sets made by name ${(made.entries.toList()..sort((x, y) => y.value - x.value)).take(8).map((e) => '${e.key} ${e.value}').join(', ')}; '
         'frames with a structure move $structMoves, with a snapshot read '
         '$snapMoves, answers emptied ${per(foundClears)} a frame, of $frames';
@@ -195,6 +201,60 @@ final class _ArenaCensus {
 }
 
 extension _PropRowsCensus on _PropRows {
+  /// The writer's begin of [frame], which tells the census what it copied
+  /// by region: the slot that it takes is filled with a pattern first, and
+  /// each byte that no longer holds it was copied. The bytes that it did
+  /// not copy get those of the slot published last, which they held.
+  // alloc-cold: a census, which route_bench asks for
+  bool _probedBegin(int frame) {
+    final c = census!, l = _w.layout, n = _w.slots;
+    final held = _w.describeHolds();
+    var pred = -1;
+    for (var k = 1; k <= n; k++) {
+      final s = (_log.latest + k) % n;
+      if (s == _log.latest) continue;
+      if (RegExp('reader [0-9]+:[0-9 ]* $s( |,|\$)').hasMatch(held)) continue;
+      pred = s;
+      break;
+    }
+    if (pred < 0 || _log.slotFrames[pred] < 0) return _w.begin(frame);
+    final arena = Pointer<Uint8>.fromAddress(
+      _w.describe().addresses[pred],
+    ).asTypedList(l.size);
+    final from = l.persistent;
+    final saved = Uint8List.fromList(Uint8List.sublistView(arena, from));
+    arena.fillRange(from, arena.length, 0xA5);
+    final ok = _w.begin(frame);
+    if (!ok || _w.slot != pred) {
+      arena.setRange(from, arena.length, saved);
+      return ok;
+    }
+    // A byte that the begin did not copy held what the slot published last
+    // holds, and gets it from there.
+    final last = Pointer<Uint8>.fromAddress(
+      _w.describe().addresses[_log.latest],
+    ).asTypedList(l.size);
+    for (var at = from; at < arena.length; at += chunkBytes) {
+      var copied = 0;
+      for (var i = at; i < at + chunkBytes; i++) {
+        if (arena[i] != 0xA5) {
+          copied++;
+        } else {
+          arena[i] = last[i];
+        }
+      }
+      final r = at < l.chunkTable
+          ? 0
+          : at < l.poolData.first
+          ? 1
+          : at < l.chunkStart
+          ? 2
+          : 3;
+      c.probed[r] += copied;
+    }
+    return ok;
+  }
+
   /// Counts the pages of the published slot [s] that changed.
   void _censusPages(int s) {
     final c = census;

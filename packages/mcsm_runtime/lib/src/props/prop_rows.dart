@@ -401,7 +401,7 @@ final class _PropRows {
     _censusPages(s);
     published++;
     _memory.closeDue(published);
-    open = _w.begin(++frame);
+    open = census == null ? _w.begin(++frame) : _probedBegin(++frame);
     lap?.call('x.p.begin');
     if (open) {
       // A slot's first begin in a store copies the whole store.
