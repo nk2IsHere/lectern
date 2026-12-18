@@ -158,11 +158,11 @@ extension ChoreEngineRouting on ChoreEngine {
         case _patchAdditive:
           ops[at] = (from[i] as Controller).additiveMix;
         case _patchLayer:
-          final on = (from[i] as Controller).contribution >= 1e-5;
+          final on = !((from[i] as Controller).contribution < 1e-5);
           if (on != (f[i] != 0)) return false;
         case _patchEntry:
           final c = from[i] as Controller;
-          final on = c.contribution >= 1e-5 && c.ownContribution > 0;
+          final on = !(c.contribution < 1e-5 || c.ownContribution <= 0);
           if (on != (f[i] != 0)) return false;
         case _patchPlace:
           final c = o.patchWith[i]! as Controller;
@@ -193,9 +193,10 @@ extension ChoreEngineRouting on ChoreEngine {
   /// whether it is on: a clip layer's controller or a blend entry's with
   /// contribution enough to add anything.
   bool _patchOn(PoseOps? o, Controller c, int kind) {
+    // The walk's own tests, negated, which agree with them for NaN too.
     final on = kind == _patchLayer
-        ? c.contribution >= 1e-5
-        : c.contribution >= 1e-5 && c.ownContribution > 0;
+        ? !(c.contribution < 1e-5)
+        : !(c.contribution < 1e-5 || c.ownContribution <= 0);
     o?.addPatch(c, null, -1, kind, on ? 1 : 0);
     return on;
   }
@@ -237,7 +238,7 @@ extension ChoreEngineRouting on ChoreEngine {
   /// is at 1e-5 or more, and its additive mix is under 1 and under 1 - 1e-6.
   int _bitsOf(ResourceBinding b) {
     final c = b.controller, a = c.additiveMix;
-    return (b.updated && c.contribution >= 1e-5 ? 1 : 0) |
+    return (b.updated && !(c.contribution < 1e-5) ? 1 : 0) |
         (c.ownContribution >= 1e-5 ? 2 : 0) |
         (a < 1 ? 4 : 0) |
         (a < 1 - 1e-6 ? 8 : 0);
