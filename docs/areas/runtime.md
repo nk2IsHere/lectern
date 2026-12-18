@@ -441,13 +441,12 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 ### The sim isolate
 
 - In real time the game runs on its own isolate (`--sim=isolate`, default; captures run `--sim=inline`).
-- Each frame the sim sends a snapshot of what changed (agent states with packed poses, the property delta, scenes, the
-  log tail) and a draw frame; the UI isolate keeps a replica (`GameView`) that the binding and look read.
-- The property delta carries each changed set's keys, with the ones inserted since the last delta last, in the set's
-  order and the replica moves them to its end to keep the game's key order (a key removed and set again in a frame).
+- Each frame the sim sends a snapshot of what changed (agent states with packed poses, the property store's frame and
+  tables, scenes, the log tail) and a draw frame; the UI isolate keeps a replica (`GameView`) that the binding and look
+  read.
 - A property store that a reader asks keeps key marks: a tick that moves with each write or removal of a key in any
   set, and per property key (`PropKeys`, the isolate's dense number of a key's Symbol) the tick of its last change. A
-  parent added, a set cleared or made whole by a delta and a snapshot read raise all marks. The builder's readers of an
+  parent added, a set cleared, a structure change in the tables and a snapshot read raise all marks. The builder's readers of an
   agent's keys (the mesh draws' agent keys, S1's agent sets, the particles' emitter keys and VFX group entries, the frame
   source's mesh keys) read again only the keys marked after the tick at which their reads last held.
 - Each property set is an entity of a prismarine_ecs store of its property store's own (`props/props.yaml`), from its
@@ -465,8 +464,8 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   after. A removed key keeps its record without a value until the set's next compaction. The store is made again with
   twice the room when a scene outgrows it. A set that is let go frees its entity and its Strings. The snapshot differ
   compares a set's own keys and values in order and its flags and versions, not their places in the store.
-- The sim's property store publishes its own store once a game frame, at the extraction right after the property
-  delta (`PropertyStore.publish`), and begins the next frame at once. The frame message carries the frame and the count
+- The sim's property store publishes its own store once a game frame, at the extraction after the sim store's
+  write (`PropertyStore.publish`), and begins the next frame at once. The frame message carries the frame and the count
   of stores made (`propsFrame`, `propsStore`). The writer copies into the next frame's slot only the pages that a write
   stamped. A write in place of the words, the parents or the answers stamps its pages (`_PropRows.stamped`).
   `PropertyStore.checkRows` compares the rows of the named sets with their Dart objects. The frame message also carries
@@ -483,7 +482,7 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   waits for the store's slot of each snapshot as it waits for the sim store's.
 - The build and the UI read property values in place. Every `GameView` has a `PropsReader`, which backs its replica
   store (`PropertyStore.backing`): `PropSet.get` and `own` of a set answer from the sim's set in the bound frame,
-  found by its store key or its id, and from the replica's own records only when the frame lacks the set, such as an
+  found by its store key, and from the replica's own records only when the frame lacks the set, such as an
   agent's set that a read made before the sim did. A set that the frame lacks walks its parents' keys in place. The
   reader gives a record's value as a `PropValue` that stays the same object while the record holds the same type,
   form and words; it compares them as 32-bit halves, as an int64 element read of a view boxes large values. The
@@ -500,9 +499,8 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   per frame. The set's range keeps the bytes of replaced values until they hold half of it, and then its live values
   are compacted into a range with twice their room. A reader decodes the bytes when it asks for the value
   (`PropsReader.valueAt`), with `Object?` elements in its lists and maps.
-- The sim keeps no property delta: the extractor does not track the sets' changes, and the frame message's `props` is
-  empty. `PropDelta` and the replica's `applyDelta` remain for the tests that drive a replica by hand.
-  `-DMCSM_PROP_WORDS_CHECK=true` reads every value back at its write and fails on a difference. A snapshot (format 16)
+- The sim keeps no property delta: the sets do not track their changes, and a replica reads only through its tables
+  and the published store. `-DMCSM_PROP_WORDS_CHECK=true` reads every value back at its write and fails on a difference. A snapshot (format 16)
   writes a bool, an int, a double and a String as its value and any other value as a reference.
 - The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
 - Agents are found by agent key, the slice's dense number of a case-folded agent name
@@ -516,7 +514,7 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   scene with the highest priority, the first of a tie, as on the sim, and the anchor that crosses for a name is that
   agent's.
 - The sim writes its frame store's anchors as the agents move, into the slot that it began at the last publish, and
-  the rest at the end of each extraction, after the world's delta and before the property delta (`SimStore`,
+  the rest at the end of each extraction, after the world's delta and before the property store's publish (`SimStore`,
   [perf](perf.md) "The process model"). Its reads make no property view and no property set, and the game's state
   stays as it was.
 - Captures are byte-identical between inline and isolate.

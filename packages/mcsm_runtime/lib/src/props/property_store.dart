@@ -24,7 +24,6 @@ part 'prop_set_keys.dart';
 part 'prop_set_snap.dart';
 part 'prop_tables.dart';
 part 'props_reader.dart';
-part 'prop_delta.dart';
 part 'prop_value.dart';
 part 'prop_words.dart';
 part 'property_store_snap.dart';
@@ -42,49 +41,6 @@ class PropertyStore {
   /// The sets' own keys as records.
   final _rows = _PropRows();
   int _ids = 0;
-
-  // --- Replication ----------------------------------------------------------
-  bool _tracking = false;
-  final _dirty = <PropSet>[];
-
-  /// Starts recording changes for [takeDelta]: every set made so far goes
-  /// whole in the first delta (detached ones when a set references them).
-  void startTracking() {
-    if (_tracking) return;
-    _tracking = true;
-    final strings = _rows.strings;
-    _rows.newStrings = [
-      for (var i = 0; i < strings.length; i++)
-        if (strings[i] != null) i,
-    ];
-    for (final s in _sets.values) {
-      s?._noteAll();
-    }
-  }
-
-  bool get tracking => _tracking;
-
-  /// [p]'s id for a reference, sending it whole if the replica hasn't had it.
-  int _ref(PropSet p) {
-    p._local = false;
-    if (!p._sent && !p._queued) p._noteAll();
-    return p.id;
-  }
-
-  /// The changes since the last delta (or [startTracking]): each changed
-  /// set once — whole when new or cleared, else its changed keys and, when
-  /// they changed, its parents, write target and flags.
-  PropDelta takeDelta() {
-    if (!_tracking || _dirty.isEmpty) return const PropDelta([]);
-    _out.begin();
-    final sets = <PropSetChange>[];
-    // References can queue sets the replica hasn't had: the list grows.
-    for (var i = 0; i < _dirty.length; i++) {
-      sets.add(_dirty[i]._change(_out));
-    }
-    _dirty.clear();
-    return _delta(sets);
-  }
 
   /// Publishes the sim's open frame of the store's own store and begins
   /// the next one, at the end of a game frame. Returns the frame published,
@@ -131,108 +87,13 @@ class PropertyStore {
   /// own records.
   PropsReader? backing;
 
-  /// The next delta's key records.
-  final _out = _DeltaOut();
-
-  /// A replica's type names and Strings.
-  final _in = _DeltaIn();
-
-  /// A replica's sets by the tracked store's ids.
-  final _byId = <int, PropSet>{};
-
   /// The set the store holds under [key] (`agent:<name>`, `runtime:<name>`,
   /// a lower-cased `.prop` file), if any.
   PropSet? byStoreKey(String key) => _sets[key];
 
-  /// Applies a tracked store's [delta] (this store is its replica): sets are
-  /// found by store key (made here first by a read, or new) or by id, then
-  /// take the delta's keys, parents, write target and flags. Each changed
-  /// set's version moves.
-  void applyDelta(PropDelta delta) {
-    if (delta.sets.isEmpty) {
-      _applied = const [];
-      return;
-    }
-    final words = _in..begin(delta);
-    final keys = delta.keys;
-    final bits = keys is Int64List ? keys : Int64List.fromList(keys);
-    final floats = bits.buffer.asFloat64List(bits.offsetInBytes, bits.length);
-    var object = 0;
-    final sets = _applied = <PropSet>[];
-    for (final c in delta.sets) {
-      var s = _byId[c.id];
-      if (s == null) {
-        final key = c.storeKey;
-        if (key == null) {
-          s = PropSet._(this, c.name);
-        } else {
-          s = _sets[key] ??= PropSet._(this, c.name, key);
-        }
-        _byId[c.id] = s;
-        s._simId = c.id;
-        onReplicated?.call(s);
-      }
-      sets.add(s);
-    }
-    for (final (i, c) in delta.sets.indexed) {
-      final s = sets[i];
-      if (c.full) {
-        s._clearKeys();
-        structClock++;
-        sharedStructClock++;
-        _keyMarks?.markAll();
-      }
-      final tail = c.tail ?? c.count;
-      var at = c.first;
-      // A set that the backing reads in place keeps only its values of the
-      // object form, which the delta brings whole, except while the check
-      // compares them all.
-      final b = backing;
-      final kept = b == null || _checkReads || s._backedIn(b) == 0;
-      for (var j = 0; j < c.count; j++) {
-        final k = bits[at], head = bits[at + 1];
-        final form = head & 0xFFFFFFFF;
-        _touch(k, s);
-        final removed = form == _removedForm;
-        if (removed || j >= tail) s._dropKey(k);
-        if (removed) {
-          at += 2;
-          continue;
-        }
-        final next = at + 2 + _formWords(form);
-        if (kept || form == _formObject) {
-          s._putKey(k, words.value(delta, bits, floats, at, head, object));
-        }
-        if (form == _formObject) object++;
-        at = next;
-      }
-      if (c.parents case final ps?) {
-        structClock++;
-        sharedStructClock++;
-        _keyMarks?.markAll();
-        for (final p in s.parents) {
-          p._children.remove(s);
-        }
-        s.parents
-          ..clear()
-          ..addAll([for (final id in ps) _byId[id]!]);
-        s._writeParents();
-        for (final p in s.parents) {
-          p._children.add(s);
-        }
-      }
-      if (c.writeTarget case final t?) {
-        s._setTarget(t == 0 ? null : _byId[t]);
-      }
-      if (c.flags case final f?) s._flags = f;
-      s._bump();
-    }
-  }
-
-  /// Takes a frame's changes from the published store that [backing] reads
-  /// in place of a delta: the keys written mark and count, a structure move
-  /// marks every key, and the changed sets that this store has made become
-  /// [applied]. A replica that takes them applies no delta.
+  /// Takes a frame's changes from the published store that [backing] reads:
+  /// the keys written mark and count, a structure move marks every key, and
+  /// the changed sets that this store has made become [applied].
   void applyTables(PropTables? t) {
     final b = backing;
     if (t == null || b == null || identical(t, _tablesApplied)) {
@@ -240,7 +101,6 @@ class PropertyStore {
       return;
     }
     _tablesApplied = t;
-    appliesDelta = false;
     if (t.structMoved || t.descriptor != null) {
       structClock++;
       sharedStructClock++;
@@ -270,16 +130,9 @@ class PropertyStore {
 
   PropTables? _tablesApplied;
 
-  /// False once this replica takes its changes as tables ([applyTables]):
-  /// its sets then keep no values that the published store holds.
-  bool appliesDelta = true;
-
-  /// The sets that the last [applyDelta] changed, in the delta's order.
+  /// The sets that the last [applyTables] changed.
   List<PropSet> get applied => _applied;
   List<PropSet> _applied = const [];
-
-  /// A replica set made from a delta (the runtime marks agent sets layered).
-  void Function(PropSet set)? onReplicated;
 
   /// True for a container value that holds, itself or within, a container
   /// that another object is keyed by, such as the set of an embedded

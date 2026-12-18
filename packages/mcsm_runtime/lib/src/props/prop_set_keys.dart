@@ -41,117 +41,10 @@ extension PropSetKeys on PropSet {
     return v;
   }
 
-  void _enqueue() {
-    if (_queued || _local) return;
-    _queued = true;
-    store._dirty.add(this);
-  }
-
   void _ownContainer(int crc, String type, Object? value) {
     if (value is! List && value is! Map) return;
     if (!PropSet._containerPrefixes.any(type.startsWith)) return;
     PropSet._adopt(value!, [(this, crc, value)]);
-  }
-
-  void _noteKey(int crc) {
-    if (!store._tracking || _all) return;
-    // In the set's own typed list, each key once (perf: a set and a boxed
-    // key per write of a tracked set a frame).
-    var list = _dirtyList;
-    final n = _dirtyN;
-    if (list == null) {
-      list = _dirtyList = Int64List(4);
-    } else {
-      for (var i = 0; i < n; i++) {
-        if (list[i] == crc) {
-          _enqueue();
-          return;
-        }
-      }
-      if (n == list.length) {
-        list = _dirtyList = Int64List(n * 2)..setRange(0, n, list);
-      }
-    }
-    list[n] = crc;
-    _dirtyN = n + 1;
-    _enqueue();
-  }
-
-  void _noteInsert(int crc) {
-    if (!store._tracking || _all) return;
-    (_insertedKeys ??= {}).add(crc);
-  }
-
-  void _noteStruct() {
-    if (!store._tracking) return;
-    _struct = true;
-    _enqueue();
-  }
-
-  void _noteAll() {
-    _all = true;
-    _struct = true;
-    _dirtyN = 0;
-    _enqueue();
-  }
-
-  /// The set's change for the delta, its keys written into [out].
-  PropSetChange _change(_DeltaOut out) {
-    final full = _all || !_sent;
-    final parentIds = full || _struct
-        ? [for (final p in parents) store._ref(p)]
-        : null;
-    final target = full || _struct
-        ? (_writeTarget == null ? 0 : store._ref(_writeTarget!))
-        : null;
-    final first = out.n, firstKey = out.keys;
-    int? tail;
-    if (full) {
-      for (var i = 0; i < _used; i++) {
-        if (_valueAt(i) != null) out.record(this, i);
-      }
-    } else {
-      final dirtyN = _dirtyN;
-      final dirty = _dirtyList ?? _noKeys;
-      final inserted = _insertedKeys;
-      if (inserted == null) {
-        for (var i = 0; i < dirtyN; i++) {
-          out.key(this, dirty[i]);
-        }
-      } else {
-        // The keys inserted since the last delta and still here go last, in
-        // the set's order: the replica moves them to its end, so a key added
-        // again after a removal keeps the game's position.
-        for (var i = 0; i < dirtyN; i++) {
-          final k = dirty[i];
-          if (!inserted.contains(k) || !_holds(k)) out.key(this, k);
-        }
-        tail = out.keys - firstKey;
-        for (var i = 0; i < _used; i++) {
-          if (_valueAt(i) != null && inserted.contains(_crcAt(i))) {
-            out.record(this, i);
-          }
-        }
-      }
-    }
-    // alloc: a set changed in the frame, about 20 a frame
-    final c = PropSetChange(
-      id,
-      storeKey,
-      name,
-      full: full,
-      flags: full || _struct ? _flags : null,
-      parents: parentIds,
-      writeTarget: target,
-      first: first,
-      count: out.keys - firstKey,
-      tail: tail,
-    );
-    _sent = true;
-    _queued = _all = _struct = false;
-    _dirtyN = 0;
-    _insertedKeys = null;
-    return c;
   }
 
   /// The set a write of [crc] lands in: this one if it holds the key, else
@@ -167,11 +60,9 @@ extension PropSetKeys on PropSet {
   }
 
   void _writeLocal(int crc, String type, Object? value) {
-    if (!_holds(crc)) _noteInsert(crc);
     _putKey(crc, PropValue(type, value));
     _ownContainer(crc, type, value);
     store._touch(crc, this);
-    _noteKey(crc);
     _bump();
     _mark(crc);
   }
@@ -247,4 +138,3 @@ extension PropSetKeys on PropSet {
   }
 }
 
-final _noKeys = Int64List(0);

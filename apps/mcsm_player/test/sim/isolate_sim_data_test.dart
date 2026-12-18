@@ -62,7 +62,8 @@ void main() {
       // The camera and the camera agent's world come from the store.
       expect(view.runtime.camera.current, isNotNull);
       expect(view.store!.missed, 0);
-      expect(view.runtime.props.sets.length, greaterThan(100));
+      // The sets live in the sim's published store, which the view reads.
+      expect(view.props!.keyOf.nonNulls.length, greaterThan(100));
       // The replica log holds the sim's lines (tails).
       expect(
         view.runtime.log.lines.where((l) => l['type'] == 'chore_start'),

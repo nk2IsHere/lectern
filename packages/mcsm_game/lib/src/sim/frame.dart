@@ -112,7 +112,6 @@ final class FrameSnapshot {
     required this.frame,
     required this.clock,
     this.dt = 0,
-    required this.props,
     this.moved,
     required this.stateOrder,
     required this.world,
@@ -184,13 +183,10 @@ final class FrameSnapshot {
   /// particle emitters step on, paused or not.
   final double dt;
 
-  /// The property store's changes.
-  final PropDelta props;
-
   /// The agents with chore states: every name in order when the order
   /// changed (null: as last frame), and the agents a chore's mover started
   /// or stopped moving (true: moved; null: none). Poses go with [world],
-  /// properties with [props]. Both are null with the sim's frame store,
+  /// properties with [propsTables]. Both are null with the sim's frame store,
   /// whose `Placement.moved` holds the moved flags.
   final List<String>? stateOrder;
   final Map<String, bool>? moved;

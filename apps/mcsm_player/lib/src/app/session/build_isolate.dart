@@ -535,7 +535,6 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   frame: f.frame,
   clock: f.clock,
   dt: f.dt,
-  props: f.props,
   stateOrder: null,
   world: f.world,
   skeletons: f.skeletons,

@@ -100,7 +100,7 @@ List<String> mirrorDiff(
     );
   }
   final b = vr.props.backing;
-  if (stores && b != null && !vr.props.appliesDelta) {
+  if (stores && b != null) {
     // A view that reads the published store in place: every set of the
     // game's, with its parents, its own keys in order and their values.
     for (final s in rt.props.sets) {
@@ -128,34 +128,6 @@ List<String> mirrorDiff(
             '$want',
           );
         }
-      }
-    }
-  } else if (stores) {
-    for (final s in rt.props.sets) {
-      final key = s.storeKey;
-      if (key == null) continue;
-      final r = vr.props.byStoreKey(key);
-      if (r == null) {
-        check(false, 'no set $key');
-        continue;
-      }
-      check(
-        '${[for (final p in r.parents) p.storeKey ?? p.name]}' ==
-            '${[for (final p in s.parents) p.storeKey ?? p.name]}',
-        '$key parents',
-      );
-      final rk = r.ownKeys.toList(), sk = s.ownKeys.toList();
-      check(
-        '$rk' == '$sk',
-        '$key keys: the game\'s only '
-        '${[for (final k in sk)
-          if (!rk.contains(k)) k.toRadixString(16)]}, '
-        'the view\'s only '
-        '${[for (final k in rk)
-          if (!sk.contains(k)) k.toRadixString(16)]}',
-      );
-      for (final k in s.ownKeys) {
-        check('${r.own(k)}' == '${s.own(k)}', '$key ${k.toRadixString(16)}');
       }
     }
   }

@@ -58,8 +58,9 @@ class Runtime {
   final ChoreEngine engine;
   final SceneView scene;
 
-  /// A replica: the UI isolate's read-only copy of a sim
-  /// runtime's properties ([applyPropDelta]), agent states and placement.
+  /// A replica: the UI isolate's read-only copy of a sim runtime's
+  /// properties, which its store reads in place through a backing reader
+  /// ([PropertyStore.applyTables]), agent states and placement.
   /// Its log forwards adds to the sim ([EventLog.forward]); reads that make a
   /// view or an agent set here are reported to [onTouch], so the sim makes
   /// them too (the reads' side effects in one isolate).
@@ -70,18 +71,6 @@ class Runtime {
   /// (`set`) that the sim doesn't have: the sim repeats it.
   void Function(String kind, String agent, SliceAgent? entry)? onTouch;
   bool _viewing = false;
-
-  /// Applies the sim store's changes; the agent sets it sent are layered
-  /// already (the sim did it).
-  void applyPropDelta(PropDelta d) {
-    props.onReplicated ??= (s) {
-      final key = s.storeKey;
-      if (key != null && key.startsWith('agent:')) {
-        _layered.add(key.substring(6));
-      }
-    };
-    props.applyDelta(d);
-  }
 
   final scheduler = Scheduler();
   final EventLog log;

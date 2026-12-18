@@ -189,10 +189,6 @@ final class _PropRows {
   Int32List _stringRefs = Int32List(64);
   final _freeStrings = <int>[];
 
-  /// The ids that took a new String since the last delta, in a tracked
-  /// store.
-  List<int>? newStrings;
-
   /// The stores made so far.
   int stores = 0;
 
@@ -206,7 +202,6 @@ final class _PropRows {
   /// get ([PropTables]).
   final keyOf = <String?>[];
   final nameOf = <String?>[];
-  final setIdOf = <int>[];
 
   /// The changes for the readers since the last [_PropRowsTables.takeTables].
   /// They are kept from the first call on, and a new store sends all.
@@ -456,7 +451,6 @@ final class _PropRows {
         _stringRefs = Int32List(id * 2)..setRange(0, id, _stringRefs);
       }
     }
-    newStrings?.add(id);
     if (_tablesOn) _freshStrings.add(id);
     return _stringIds[s] = id;
   }
@@ -511,7 +505,7 @@ final class _PropRows {
     }
     // alloc: once per set
     _setRefs[id] = WeakReference(set);
-    _noteSet(id, set.id, set.storeKey, set.name);
+    _noteSet(id, set.storeKey, set.name);
     return id;
   }
 

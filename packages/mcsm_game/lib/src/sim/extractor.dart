@@ -657,7 +657,6 @@ class FrameExtractor {
       frame: game.frame,
       clock: game.clock,
       dt: dt,
-      props: const PropDelta([]),
       propsTables: propsTables,
       propsStore: propsStore,
       propsFrame: propsFrame,

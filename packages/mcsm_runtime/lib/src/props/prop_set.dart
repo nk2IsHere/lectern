@@ -11,7 +11,6 @@ class PropSet {
       _gen = store._rows.gen {
     _e = _rows.spawn(this);
     _sync();
-    if (store._tracking) _noteAll();
   }
 
   /// Not sent to a tracked store's replicas until a sent set references it
@@ -82,7 +81,6 @@ class PropSet {
     _flags = v;
     snapDirty = true;
     snapKeysFrom = null;
-    _noteStruct();
   }
 
   int get _flags => _rows._t.props.flags(_e);
@@ -108,9 +106,6 @@ class PropSet {
   /// The entity of this set in the store's backing reader and the reader's
   /// serial it was found at ([PropSetBacked]).
   int _backE = 0, _backAt = -1;
-
-  /// A replica set's id in the store that it replicates, 0 for none.
-  int _simId = 0;
 
   /// The set's entity in its store's own ECS store, by which a reader of
   /// the published store finds it ([PropsReader]).
@@ -138,7 +133,7 @@ class PropSet {
   int get deepVersion {
     // A set read in place has the published store's deep version, above
     // every version of this store's own clock.
-    if (store.backing case final b? when !store.appliesDelta) {
+    if (store.backing case final b?) {
       final e = _backedIn(b);
       if (e > 0) return b.deepVersion(e) + _backedVersions;
     }
@@ -168,7 +163,6 @@ class PropSet {
   set writeTarget(PropSet? t) {
     _setTarget(t);
     snapDirty = true;
-    _noteStruct();
   }
 
   /// The write target. The rows hold it as its entity + 1 as well.
@@ -177,17 +171,6 @@ class PropSet {
     _writeTarget = t;
     _rows._t.props.setTarget(_e, t == null ? 0 : t._e + 1);
   }
-
-  // --- Replication: a tracked store's changes since the last delta,
-  // coalesced per set and key. ----------------------------------------------
-  bool _queued = false, _sent = false, _all = false, _struct = false;
-  Int64List? _dirtyList;
-  int _dirtyN = 0;
-
-  /// Keys inserted since the last delta (new, or added again after a
-  /// removal): they sit at the end of the key order in insertion order, and
-  /// the delta tells the replica to put them there.
-  Set<int>? _insertedKeys;
 
   // --- Containers changed in place --------------------------------------
   //
@@ -263,8 +246,9 @@ class PropSet {
         set.store._watched[crc]?.count++;
         set
           ..snapDirty = true
-          ..snapKeysFrom = null
-          .._noteKey(crc);
+          ..snapKeysFrom = null;
+        // A view rereads the key.
+        set._rows.noteTouched(crc);
       }
     }
   }
@@ -357,7 +341,7 @@ class PropSet {
 
   /// [p] is this set or one of its ancestors (`IsMyParent`, recursive).
   bool isOrInherits(PropSet p) {
-    if (store.backing case final b? when !store.appliesDelta) {
+    if (store.backing case final b?) {
       final e = _backedIn(b), pe = p._backedIn(b);
       if (e > 0 && pe > 0) return b.inherits(e, pe);
     }
@@ -384,7 +368,6 @@ class PropSet {
     store.structClock++;
     store._keyMarks?.markAll();
     store._structChanged(this);
-    _noteStruct();
     _bump();
   }
 
@@ -481,11 +464,9 @@ class PropSet {
   void create(int crc, String type, Object? value) {
     final t = _target(crc);
     if (t._holds(crc)) return;
-    t._noteInsert(crc);
     t._putKey(crc, PropValue(type, value));
     t._ownContainer(crc, type, value);
     store._touch(crc, t);
-    t._noteKey(crc);
     t._bump();
   }
 
@@ -507,7 +488,6 @@ class PropSet {
     _putKey(crc, v);
     _ownContainer(crc, v.type, v.value);
     store._touch(crc, this);
-    _noteKey(crc);
     _bump();
   }
 
@@ -517,7 +497,6 @@ class PropSet {
     store.structClock++;
     store._keyMarks?.markAll();
     store._structChanged(this);
-    if (store._tracking) _noteAll();
     _bump();
   }
 
@@ -535,7 +514,6 @@ class PropSet {
     _mark(crc);
     _dropKey(crc);
     store._touch(crc, this);
-    _noteKey(crc);
     _bump();
     return true;
   }

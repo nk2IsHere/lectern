@@ -29,8 +29,6 @@ final class PropsReader {
   final keyOf = <String?>[];
   final nameOf = <String?>[];
   final _entityOf = <String, int>{};
-  final _entityOfId = <int, int>{};
-  final _idOf = <int>[];
 
   /// The views of each slot's crcs and value words, made at an attach.
   /// Each slot's value words as two 32-bit words each, which compare
@@ -74,8 +72,6 @@ final class PropsReader {
     for (final id in t.gone) {
       if (id >= keyOf.length) continue;
       if (keyOf[id] case final k?) _entityOf.remove(k);
-      _entityOfId.remove(_idOf[id]);
-      _idOf[id] = 0;
       keyOf[id] = null;
       nameOf[id] = null;
     }
@@ -84,15 +80,10 @@ final class PropsReader {
       while (keyOf.length <= id) {
         keyOf.add(null);
         nameOf.add(null);
-        _idOf.add(0);
       }
       keyOf[id] = key;
       nameOf[id] = t.names[i];
       if (key != null) _entityOf[key] = id;
-      if (i < t.ids.length) {
-        _idOf[id] = t.ids[i];
-        _entityOfId[t.ids[i]] = id;
-      }
     }
     if (t.types.isNotEmpty) {
       types
@@ -129,8 +120,6 @@ final class PropsReader {
     keyOf.clear();
     nameOf.clear();
     _entityOf.clear();
-    _entityOfId.clear();
-    _idOf.clear();
     r.listen(_onKept, keep: true);
   }
 
@@ -328,9 +317,6 @@ final class PropsReader {
 
   /// The entity of the set of store key [key], or -1.
   int setOf(String key) => _entityOf[key] ?? -1;
-
-  /// The entity of the set whose id in the published store is [id], or -1.
-  int setOfId(int id) => _entityOfId[id] ?? -1;
 
   /// The record of [crc] among the own keys of [set] in the bound slot, or
   /// -1 when the set lacks it.

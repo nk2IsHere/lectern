@@ -11,7 +11,6 @@ final class PropTables {
     this.descriptor,
     this.store = 0,
     this.sets = const [],
-    this.ids = const [],
     this.keys = const [],
     this.names = const [],
     this.gone = const [],
@@ -27,11 +26,9 @@ final class PropTables {
   final StoreDescriptor? descriptor;
   final int store;
 
-  /// The sets made, each entity with its set's id ([PropSet.id]), its store
-  /// key (null for a detached set) and its name at the same place in [ids],
-  /// [keys] and [names].
+  /// The sets made, each entity with its store key (null for a detached
+  /// set) and its name at the same place in [keys] and [names].
   final List<int> sets;
-  final List<int> ids;
   final List<String?> keys;
   final List<String> names;
 
@@ -61,15 +58,13 @@ final class PropTables {
 }
 
 extension _PropRowsTables on _PropRows {
-  void _noteSet(int id, int setId, String? key, String name) {
+  void _noteSet(int id, String? key, String name) {
     while (keyOf.length <= id) {
       keyOf.add(null);
       nameOf.add(null);
-      setIdOf.add(0);
     }
     keyOf[id] = key;
     nameOf[id] = name;
-    setIdOf[id] = setId;
     if (_tablesOn) _madeIds.add(id);
   }
 
@@ -133,7 +128,6 @@ extension _PropRowsTables on _PropRows {
       structMoved: moved,
       store: stores,
       sets: [..._madeIds],
-      ids: [for (final id in _madeIds) setIdOf[id]],
       keys: [for (final id in _madeIds) keyOf[id]],
       names: [for (final id in _madeIds) nameOf[id] ?? ''],
       gone: [..._goneIds],
@@ -180,7 +174,6 @@ extension _PropRowsTables on _PropRows {
       descriptor: _w.describe(),
       store: stores,
       sets: ids,
-      ids: [for (final id in ids) setIdOf[id]],
       keys: [for (final id in ids) keyOf[id]],
       names: [for (final id in ids) nameOf[id]!],
       types: [...types],
