@@ -321,8 +321,11 @@ final class ChorePoses {
   int _valueRows = 0;
 
   /// The least agents of a run that mixes its values on the workers. A run
-  /// of fewer takes less time on this isolate than the workers' wake.
-  int parallelValueRows = 64;
+  /// of fewer takes less time on this isolate than the workers' wake. Runs of
+  /// 64 to 127 agents, the most in Beacon Town and Sky City, took about 30 µs
+  /// less on idle workers, and up to two or three times as long on workers
+  /// that shared their cores, as the player's do.
+  int parallelValueRows = 128;
 
   /// With a sweep, each run with a pool ready mixes on this isolate and on
   /// the workers, and the sweep notes both times.
