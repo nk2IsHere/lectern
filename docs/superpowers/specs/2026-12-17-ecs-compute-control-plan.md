@@ -164,10 +164,24 @@ they were written for. The next poses pass keeps them, and its walk leaves the a
 | The clip layers, compared with those of the last pass, a forgotten agent, a snapshot read | the routing version |
 | The slice's agent epoch, its snapshot reads, its clip epoch, a controller's priority | the routing version |
 
-An agent whose walk writes values of the frame that no clock holds is walked in each frame: a look-at, which solves
-from the world, a `SkeletonPoseValue`, a clip layer or a blend graph. The records inside a look-at's axis chores are
-literal. `MCSM_ROUTE_CHECK=1` in `route_bench` walks every agent in each frame and compares the records with those that
-the routing would have kept. It prints the count of differences and the first.
+Some records hold values of the frame that no clock in the routing step holds. A clip layer's and a blend graph's
+controllers are not in the store. A `SkeletonPoseValue` writes its bones' values. A look-at solves from the world, and
+its axis chores' records are literal. Such records carry patches, each a word of a record with its source or a
+condition under which the records hold.
+
+| Records | Words written again in a kept frame | Conditions |
+|---|---|---|
+| A clip layer's sample | its controller's time and contribution | the contribution under 1e-5 or not, as when written |
+| A blend graph | the graph's own contribution, each entry's time and own contribution | the same for the graph, and for each entry its contribution under 1e-5 or own contribution at 0 or under |
+| A `SkeletonPoseValue`'s bones | the binding's contribution times the bone's mask and its additive mix, and a moving pose's bone values sampled again | a held pose before its first sample or with one, or past its last, as when written |
+| A look-at | its axis clips' times, the samples, merges and covers of its axis chores, and its merge of them | the solution there or not, the routing bits of each binding of the axis chores |
+
+A frame that keeps a look-at's records solves the look-at at the agent's place in the walk, steps its axis chores and
+then writes the words. The solve runs once in a poses pass: a walk in the same frame takes its answer. A look-at that
+turns a private node, whose value reaches the finish only from the walk, marks the agent walked in each frame.
+`MCSM_ROUTE_CHECK=1` in `route_bench` walks every agent in each frame and compares the records and values with those
+that the routing would have kept, its patches written. It prints the count of differences and the first, and the
+counts of records that it would have kept and walked.
 
 ### The roots' advance: step 6
 
@@ -188,11 +202,16 @@ kernel.
 
 The clocks of voice, sound and snapshot resources carry a `SoundClock` with their place in the walk over the playing
 chores, which the bind gives in that walk's order: a nested chore's resources before the resource that holds it, and
-the roots in play order, as they are bound. `soundBindings()` queries those rows, keeps the updated ones, sorts them by
-their place and gives their bindings. The engine's `_emitEvents` and the bridge's `_updateChoreSounds` take their
-resources from it in place of a walk over every binding of every playing chore. Their decisions, the block watcher
-and the events stay in Dart. The bridge still walks the chores played since the chore update and those removed since
-the controller pass, which have no clocks.
+the roots in play order, as they are bound. A root binds at its play. `soundBindings()` queries those rows, keeps the
+updated ones, sorts them by their place and gives their bindings. The engine's `_emitEvents` and the bridge's
+`_updateChoreSounds` take their resources from it in place of a walk over every binding of every playing chore. Their
+decisions, the block watcher and the events stay in Dart.
+
+A chore played since the chore update has its clocks, which are not updated yet, as the walk found its bindings. A
+chore removed since the controller pass lets its clocks go. The engine keeps each let-go sound clock's binding with
+its place until the next pass, and `soundBindingsOf(gone)` gives those that were updated, root by root in the order of
+`gone`, by their place. The bridge takes the removed chores' resources from it. A root that a snapshot's restore left
+without clocks binds at the first `soundBindings()`.
 
 ### Not built
 
@@ -392,13 +411,52 @@ held skeleton's chore between the poses pass and the render step's mix and fails
 
 The tests of mcsm_chore pass on the Mac with step 5 and the fixes.
 
+### The remaining walks
+
+The commits after a69ee8b7a on `fix-control3`: the bind at play and the sound clocks let go (e75fe163b, 82d8e167a),
+the patched records of clip layers, blend graphs and held skeleton poses (114c6d42f), those of look-ats (878734e9f),
+the conditions' tests (06324e690), comments (687539261), the moving skeleton poses with the values in the routing
+check (416c72170, 59f01ba86) and the routing check's counts by reason (bc76e6809, c571e7461, ce477d5fa).
+
+- A root's clocks bind at its play, where they bound at its first controller pass. The bridge's walk over the chores
+  without clocks goes. `relativeVelocity` steps the rows of its chore, which is played and therefore bound, and runs
+  `ResourceBinding.update` only after a restore, until the roots bind again.
+- `sound_bindings_test` kills two chores and compares `soundBindingsOf` with a walk over their bindings.
+- `pose_patch_test` runs kept records against the routing check. A clip layer fades out and in, a blend graph fades
+  and its entries move and cross the cut, a `SkeletonPoseValue` held at one sample fades, another moves between its
+  samples and then holds. A look-at follows a target that sweeps and is gone for a while, at 60 degrees a second,
+  with an axis chore whose binding crosses the cut and an axis clip. The poses equal the walk's in every frame, and
+  most frames keep the records. A patch kind broken on purpose fails the test, each but the additive mix, which no
+  case changes, and the X axis clip, which the case has as a chore.
+
+The checks ran in an agentbox slot on the workstation. Those on 416c72170 stand for the commits after it, which change
+test names, comments and the routing check's counts.
+
+- mcsm_chore's tests pass (360), on the Mac and on 416c72170 in the slot. mcsm_audio's pass on the Mac. The alloc
+  lint holds its baseline.
+- `MCSM_ROUTE_CHECK=1` finds no difference in records or values (ce477d5fa). The counts are of agent frames. Else
+  is the walks of agents new to the store.
+
+| Window | Kept | Walked | By the version | Dynamic | By a binding | By the chores | Empty | Else |
+|---|---|---|---|---|---|---|---|---|
+| Fred Town to 30 s | 24071 | 1091 | 437 | 0 | 542 | 88 | 0 | 24 |
+| The courtyard to 20 s | 17692 | 29031 | 56 | 10173 | 104 | 2 | 18636 | 60 |
+
+  In the courtyard the walked agent frames are S1's look-ats that turn a private node and the agents whose only clip
+  layers add nothing, whose walk writes no records and costs one test of the layer's contribution. No patch's
+  condition failed in either window.
+- Fred Town's fingerprint to 1620 s is the queue's main one (`q/m1`, which the queue's other main trees share), 120959
+  lines, on 416c72170.
+- `snapshot_data_test` passes, its three tests, with `MCSM_SLICE` set to the treehouse's game folder (bc76e6809). The
+  queue's runs of it skip two of the three: without `MCSM_SLICE` the test looks for the slice inside the tree.
+
 ### Open items
 
-- The full checks of the fixes did not run.
-- A kept agent's records are still copied into the store in each frame. An agent with a look-at, a
-  `SkeletonPoseValue`, a clip layer or a blend graph is walked in each frame.
-- `relativeVelocity` still runs `ResourceBinding.update` for bindings without clocks.
-- The audio bridge still walks the chores played since the chore update and those removed since the controller pass.
+- The full checks did not run: the digests, the other fingerprint windows, captures and timing.
+- A kept agent's records are still copied into the store in each frame. The store's two slots need them in each.
+- An agent with a look-at that turns a private node is walked in each frame. Its private node's entries go through
+  each layer's mix of private parts on the way to the agent's layer, which a patch would have to repeat. In the
+  courtyard these are a third of the walked agent frames.
 - A key slot whose values have different kinds in one layer mixes by the kind of its first write in the system. The
   Dart mixers threw there or turned an int into a float. Nothing counts such slots.
 - The engine's name of each property and texture value is still written per value and frame (`_name`,

@@ -116,9 +116,16 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   mix, chore time and length, with its `Time`, `contribution` and `additive` curves as rows of an asset table. Each
   frame the live roots write their time, and the chunk system `ClockStep` sets the bindings from it one nesting depth
   at a time on the same workers, with `ResourceBinding.update`'s arithmetic. A binding's controller reads and writes
-  its row from its root's first frame to the root's removal. The clocks of the look-at axis chores carry a tag of
-  their own: the solve writes the axis chore's time and a clock step over the tagged rows sets its bindings.
-  `relativeVelocity`'s update of one chore runs `ResourceBinding.update` over the same rows.
+  its row from its root's play to the root's removal. The solve writes a look-at axis chore's time, and the kernel of
+  the clock step sets its bindings' rows one by one, as `relativeVelocity` does for its chore.
+- An agent's pose records are kept from frame to frame while their inputs hold, and the walk leaves the agent out.
+  The records of a chore's clip, nested chore and cover read their binding's weight from the store when they run. A
+  clip layer, a blend graph, a `SkeletonPoseValue` and a look-at's axis chores and clips keep their records with
+  patches: the engine writes those words again from their controllers in each frame, samples a moving pose's bones
+  again and solves the look-at once in the poses pass. A patch's condition that no longer holds, a contribution
+  across the cut or a held pose that leaves its place, lets the records go. An agent with a look-at that turns a
+  private node is walked in each frame. `MCSM_ROUTE_CHECK=1` in `route_bench` walks every agent and compares its
+  records and values with the kept ones.
 - The values pass writes each driven agent's property, texture and Mover values as records of the same store: a value
   of a key slot with its float curve's row or its stepped object's index, a joint value for the Mover's absolute, path,
   relative and transient mixers, the merges of nested chores and the agent's finish. The chunk system `ValueMixSystem`
