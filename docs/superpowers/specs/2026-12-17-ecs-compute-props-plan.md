@@ -691,53 +691,66 @@ pass on the Mac.
   reader misses the frame after an attach (`PropsReader.missed`).
 - The memory of six slots of the sim's store, each about the store's size.
 
-### Step 3: the build reads in place
+### Steps 3 and 4: the build and the UI read in place
 
 The branch `fix-props3` is main a69ee8b7a with the publishing commits of `fix-props2b` again (the extraction's
-`extractor.dart` resolved against main's) and the commits of step 3:
+`extractor.dart` resolved against main's) and the commits of steps 3 and 4.
 
 - The build isolate waits for the property store's slot of each snapshot as well as the sim store's
-  (`GameView.slotArrival`), which pins the frame that the build reads.
-- The sim store's `LookState` goes. `Visibility.props` holds the entity of the agent's property set, and the frame
-  source reads the facing flag, the mesh, the mesh list and the shared skeleton's agent from the property store's
-  bound frame. It reads them again when a key's record, form and words, or for the object form a hash of its bytes,
-  moved. The sim store check compares those keys in place with the replica's.
-- The build's view backs its replica store with its reader (`PropertyStore.backing`). `PropSet.get` and `own` of a
-  set that the bound frame holds answer from the frame: the agents' sets and their layers, the scenes', the `.prop`
-  files', the prefs, the named runtime sets and the detached sets, by store key or by the set's id in the published
-  store. A set that the frame lacks walks its parents in place. Every value read of the frame source, the look, the
-  particles, the materials, the scene keys and the prefs goes this way. A record's value is a `PropValue` that stays
-  the same object while the record holds it. `-DMCSM_PROPS_READ_CHECK=true` compares each read with the replica's.
-- The backed replica keeps no values of the sets read in place but those of the object form, which the delta still
-  brings whole. Its apply of the delta still marks, forgets and bumps the sets and takes their structure.
-- A store encodes the bytes of the object form only once it may publish, which spares the replicas.
-- The reader finds an entity's places once a bind, and the frame source's census counts the reads in place.
+  (`GameView.slotArrival`), which pins the frame that it reads.
+- The sim store's `LookState` goes. `Visibility.props` holds the entity of the agent's property set. The frame source
+  reads the facing flag, the mesh, the mesh list and the shared skeleton's agent in place, and again only when a key's
+  record, form, version and words, or for the object form a hash of its bytes, moved.
+- Every `GameView` has a `PropsReader` that backs its replica store (`PropertyStore.backing`). `PropSet.get` and `own`
+  of a set that the bound frame holds answer from the frame, found by its store key. The UI's binding, PrismUI's
+  screens, the camera and the prefs read through these sets, so they read in place too. A set that the frame lacks, such as an agent's set that a read made before the sim did, answers from its own records and walks its
+  parents in place. A record's value is a `PropValue` that stays the same object while the record holds the same
+  type, form, version and words.
+- The replicas apply no delta. The tables carry the frame's written keys, its changed sets with every set that
+  inherits from them and its structure moves. A view takes them (`PropertyStore.applyTables`): its key marks and key
+  clocks mark the keys, a structure move marks every key, and the changed sets are its applied sets. A set read in
+  place gives the published store's deep version, above every version of the replica's own clock, and its
+  inheritance.
+- The delta goes. The sets no longer track their changes, and `PropDelta`, `PropSetChange`, the tracking fields,
+  `takeDelta`, `applyDelta` and the frame message's `props` are gone. The replica tests feed their replicas tables,
+  and `tool/snap_size.dart`, which measured the delta, goes.
+- A value of the object form goes into the bytes when the tables are taken, as the frame left it: the game changes
+  some in place after their write, such as a Location Info's transform. An encoding numbers itself in the record's
+  third word.
+- The UI mod reads a bound key or an agent's Runtime: Visible again only after a write of that key in any set, a
+  structure move, a snapshot's read or another agent (`KeyWatch`, `ShownWatch`).
+- The reader compares crc64s and value words as 32-bit halves: an int64 element read of a pool's view boxed values
+  above 2^62, which made the build allocate about 50 KB a frame in Beacon Town.
 
-Not done in step 3: the build's replica still applies the delta for its versions, key marks, key clocks, key lists
-and structure, and the agents' sets that a read makes on the build. Those move with the deep versions from the
-reader's rows and the key marks from the store's change logs, after which the replica and its apply go.
+Bugs found and fixed on the way: a publish whose bytes' encoding made the store again published a frame that no
+reader could bind; a String's id given again to another String and a value encoded again at the same place read as the
+reader's memo's old value.
 
 #### Checks
 
-On the workstation's agent slots, against main a69ee8b7a:
+On the workstation's agent slots, against main a69ee8b7a, on a36cb73a7 (the delta gone):
 
-- Plan digests are main's: Beacon Town and Fred Town with the read check on (`MCSM_PROPS_READ_CHECK`, no difference
-  in any read), and Beacon Town, Fred Town and the courtyard with the backed replica that keeps no values (30 each).
-  The reads in place were 1,918,616 in Beacon Town, 14,555,738 in Fred Town and 188,776 in the courtyard, with no
-  frame missed. The look keys were read again 4,926 times of 4.4 million asks in Beacon Town.
-- The courtyard's `route_bench` fingerprint is main's.
-- mcsm_runtime's tests pass. mcsm_game's `sim_store_data_test`, `joint_kernel_test` and `snapshot_data_test` pass.
-- `alloc_check` fails in Beacon Town: the build makes 165.2 KB a frame against its budget of 142 and main's 107.8.
-  The courtyard's build is 256.1 against main's 241.7, the escape's 627.6 against 590.7 and Fred Town's 232.4 against
-  188.8, each within its budget. The split by step (`alloc_run --parts`) puts it in the build's plan making: in
-  Beacon Town 154.4 KB a frame against main's 97.0, while the build's apply fell from 6.2 to 4.5. The publishing
-  commits alone give 95.1, main's. The commit of the look keys gives 133.7 and the reads in place the rest. Neither
-  the bytes of the object form nor the look keys read again make it: the replicas' bytes were taken out and the
-  numbers stayed, and Beacon Town's digest run read the look keys again 4,926 times of 4.4 million asks.
-- Timing: a read in place takes about 35 ns against the replica's 12 ns in an AOT microbench of 10 million inherited
-  reads, which is about 10 µs a frame at the reads that the census counts.
+- Plan digests are main's in Beacon Town, Fred Town and the courtyard (30 each), with no frame missed. The courtyard
+  read 189,182 values in place, Beacon Town 1,927,121 and Fred Town 14,505,556.
+- The mirror, which for a view that reads in place compares the published store with the game (every set of the
+  game's with a store key, its parents, its own keys in order and their values), finds no difference over the
+  courtyard (850 checks) and D1's route (3,601).
+- The courtyard's fingerprint is main's, and Beacon Town's to 490 s is main's on ab964a7f4.
+- mcsm_runtime's tests, the UI mod's tests and mcsm_game's `sim_store_data_test`, `snapshot_data_test`,
+  `sim_mirror_data_test` pass.
+- `alloc_check` passes. The builds make 259.2 KB a frame in the courtyard (main 241.7), 606.1 in the escape (590.7),
+  124.4 in Beacon Town (107.8) and 203.0 in Fred Town (188.8), each within its budget. The sims and the UIs make less
+  than main's.
+- The extraction in Beacon Town from 430 to 445 s, headless with the mirror, ms at p50 and p90: main 0.27 and 0.41,
+  the branch about 0.32 and 0.46 at the same load. The property store's part is 0.01 for the tables and about 0.06
+  for the publish, which copies about 400 KB a frame into the next slot. The UI mod's tick and frame are about 0.09.
+  Main's delta was 0.01. Four slots copied 360 KB, as most of the pages change every frame, and risk a lagging
+  build's binds, so the store keeps six.
 
-#### Not checked in step 3
+#### Not checked in steps 3 and 4
 
-- The cause of the build's allocation in its plan making, and `alloc_check` passing.
-- The mirror, the whole mcsm_game suite, the player's sim tests, captures and timing on a player.
+- Timing on a player and the player across isolates: a remote reader's first frame after an attach, a busy build
+  isolate that holds every slot and a store made again in a session.
+- The whole mcsm_game suite with `joint_kernel_test`, the player's sim tests (`isolate_sim_data_test` now counts the
+  reader's sets), captures and the escape's and Sky City's mirrors. The player did not analyze on the Mac, which has
+  no Flutter.
