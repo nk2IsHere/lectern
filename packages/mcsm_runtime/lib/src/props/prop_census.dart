@@ -32,6 +32,7 @@ final class _PageCensus {
   /// The bytes that the writer's begins copied, by region: the entities'
   /// tables, the chunk and archetype tables, the pools and the chunks.
   final probed = List<int>.filled(4, 0);
+  int probes = 0, probeMisses = 0, probedWriter = 0;
   int frames = 0, structMoves = 0, snapMoves = 0, foundClears = 0;
   int _struct = 0, _snaps = 0;
 
@@ -88,6 +89,7 @@ final class _PageCensus {
   String describe() {
     if (frames == 0) return 'no pages counted';
     String per(int n) => (n / frames).toStringAsFixed(1);
+    String on(int n) => probes == 0 ? '-' : (n / probes).toStringAsFixed(1);
     return 'pages changed a frame of ${chunkBytes >> 10} KB: '
         '${[for (var p = 0; p < changed.length; p++) '${_poolNames[p]} ${per(changed[p])}'].join(', ')}; '
         'lines of 64 bytes changed a frame: '
@@ -98,9 +100,10 @@ final class _PageCensus {
         'sets made ${per(spawns)}, let go ${per(releases)} and given records '
         '${per(recordsAdded)} and bytes ${per(bytesAdded)} a frame; bytes copied a frame by the writer '
         '${per(writerCopied)} and as ranges ${per(rangesCopied)}; '
-        '${arena.describe(frames)}; bytes the begins copied a frame: '
-        'entities ${per(probed[0])}, tables ${per(probed[1])}, pools '
-        '${per(probed[2])}, chunks ${per(probed[3])}; '
+        '${arena.describe(frames)}; bytes a probed begin copied: '
+        'entities ${on(probed[0])}, tables ${on(probed[1])}, pools '
+        '${on(probed[2])}, chunks ${on(probed[3])} in $probes begins, '
+        '$probeMisses missed, the writer counting ${on(probedWriter)}; '
         'sets made by name ${(made.entries.toList()..sort((x, y) => y.value - x.value)).take(8).map((e) => '${e.key} ${e.value}').join(', ')}; '
         'frames with a structure move $structMoves, with a snapshot read '
         '$snapMoves, answers emptied ${per(foundClears)} a frame, of $frames';
@@ -217,7 +220,10 @@ extension _PropRowsCensus on _PropRows {
       pred = s;
       break;
     }
-    if (pred < 0 || _log.slotFrames[pred] < 0) return _w.begin(frame);
+    if (pred < 0 || _log.slotFrames[pred] < 0) {
+      c.probeMisses++;
+      return _w.begin(frame);
+    }
     final arena = Pointer<Uint8>.fromAddress(
       _w.describe().addresses[pred],
     ).asTypedList(l.size);
@@ -226,9 +232,12 @@ extension _PropRowsCensus on _PropRows {
     arena.fillRange(from, arena.length, 0xA5);
     final ok = _w.begin(frame);
     if (!ok || _w.slot != pred) {
+      c.probeMisses++;
       arena.setRange(from, arena.length, saved);
       return ok;
     }
+    c.probes++;
+    c.probedWriter += _w.copiedBytes;
     // A byte that the begin did not copy held what the slot published last
     // holds, and gets it from there.
     final last = Pointer<Uint8>.fromAddress(
