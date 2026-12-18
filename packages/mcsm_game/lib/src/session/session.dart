@@ -304,6 +304,14 @@ class GameSession implements SceneHooks {
   /// Each frame's dt as [tick] starts it (the input recorder).
   void Function(double dt)? onTick;
 
+  /// Runs as [tick] starts, before the frame changes the game. The sim's
+  /// frame store begins the slot of the frame here.
+  void Function()? onTickStart;
+
+  /// Runs as [tick] ends, after the frame's last change of the game. The
+  /// sim's frame store writes the frame into its slot here.
+  void Function()? onTickEnd;
+
   /// Each change the host made to the game besides input (the input
   /// recorder): a [touch], a Render Quality change. A route must carry them
   /// to replay exactly.

@@ -12,6 +12,7 @@ import '../sim/part_clock.dart';
 import 'sim.g.dart';
 import 'store_tables.dart';
 
+part 'sim_store_worlds.dart';
 part 'sim_store_writes.dart';
 
 /// The sim's frame store. It holds what the build isolate reads of each live
@@ -34,6 +35,11 @@ final class SimStore implements AnchorSink, PoseTarget {
       // frame writes the poses over a skeleton whole, and the others go out
       // with the frame's snapshot as noted.
       ..visitPoses(_poseSet);
+    // The slot of a frame begins as its tick starts, after the frame before
+    // it went out.
+    game
+      ..onTickStart = _begin_
+      ..onTickEnd = _prepare_;
   }
 
   final GameSession game;
@@ -156,6 +162,23 @@ final class SimStore implements AnchorSink, PoseTarget {
   var _boneOf = <String?>[];
   var _worldAt = Int32List(0);
 
+  /// The children of each entity among the attached entities whose world
+  /// the store makes from their parent's: those of entity e are
+  /// `_childIds[_childStart[e] .. _childStart[e + 1])`. [_childFill] is
+  /// scratch for their making.
+  var _childStart = Int32List(0), _childIds = Int32List(0);
+  var _childFill = Int32List(0);
+
+  /// The parents with a child that hangs from one of their joints, and the
+  /// attached entities whose world the world's own walk makes in each frame.
+  final _boneParents = KeptList<int>();
+  final _walked = KeptList<int>();
+
+  /// The attached entities whose world this frame makes, by depth, and the
+  /// frame in which each was queued last.
+  final _queued = [for (var d = 0; d <= _deepChain; d++) KeptList<int>()];
+  var _queuedAt = Int32List(0);
+
   /// The string table with ids from 1, and the strings added since the last
   /// [takeTables].
   final _strings = <String, int>{};
@@ -264,6 +287,16 @@ final class SimStore implements AnchorSink, PoseTarget {
   /// slot of the next frame. A frame that finds every slot held writes
   /// nothing. The next frame then writes every entity.
   void write() {
+    _extracted = true;
+    if (_preparedAt == game.frame && _open && _w != null) {
+      _preparedAt = -1;
+      _w!.publish();
+      parts.lap('x.publish');
+      _open = false;
+      _published();
+      return;
+    }
+    _preparedAt = -1;
     for (var attempt = 0; ; attempt++) {
       if (_w == null || _growing) _make();
       final w = _w!, t = _t!;
@@ -282,21 +315,74 @@ final class SimStore implements AnchorSink, PoseTarget {
       parts.lap('x.publish');
       _open = false;
       if (ok) {
-        written++;
-        lastFrame = _frame;
-        _full = false;
-        _liveChanged = false;
-        for (var i = 0; i < _freshIds.length; i++) {
-          _fresh[_freshIds[i]] = 0;
-        }
-        _freshIds.clear();
-        _clearNoted();
-        _open = w.begin(++_frame);
-        parts.lap('x.begin');
+        _published();
         return;
       }
       if (attempt == 40) _noRoom();
     }
+  }
+
+  /// The bookkeeping of a frame that its slot holds whole.
+  void _published() {
+    written++;
+    lastFrame = _frame;
+    _full = false;
+    _liveChanged = false;
+    for (var i = 0; i < _freshIds.length; i++) {
+      _fresh[_freshIds[i]] = 0;
+    }
+    _freshIds.clear();
+    _clearNoted();
+  }
+
+  /// True after a frame went out, which the frame after it likely does too.
+  bool _extracted = false;
+
+  /// The game frame whose tick end wrote the open slot, -1 for none.
+  int _preparedAt = -1;
+
+  /// The times of the parts of the tick end's write, which the next [write]
+  /// gives with its own.
+  final tickParts = <(String, double)>[];
+  late final _tickClock = PartClock(on: parts.on);
+
+  late final _prepare_ = _prepare;
+
+  /// Writes the frame into the open slot as the tick ends, when the frame
+  /// before it went out. The frame's [write] then only publishes the slot.
+  /// A frame that found no slot, a new store and a frame without room in a
+  /// pool are left to [write].
+  void _prepare() {
+    if (!_extracted) return;
+    _extracted = false;
+    final w = _w, t = _t;
+    if (w == null || t == null || !_open || _growing || w.highWater == 0) {
+      return;
+    }
+    final clock = parts;
+    parts = _tickClock..start(tickParts);
+    final ok = _syncIfChanged(w, t) && _writeFrame(w, t);
+    parts.stop();
+    parts = clock;
+    if (ok) {
+      _preparedAt = game.frame;
+      return;
+    }
+    // As [write] does with a frame without room: the slot goes out and the
+    // store is made again.
+    w.publish();
+    _open = false;
+  }
+
+  late final _begin_ = _begin;
+
+  /// Begins the slot of the frame that ticks now, unless one is open or the
+  /// store is to be made again. A frame that finds every slot held notes
+  /// its writes for the next slot.
+  void _begin() {
+    final w = _w;
+    if (w == null || _open || _growing) return;
+    _open = w.begin(++_frame);
   }
 
   bool get _growing => _growCapacity || _growJoints || _growMeshes || _shrink;
@@ -353,6 +439,8 @@ final class SimStore implements AnchorSink, PoseTarget {
 
   /// Ends the store. Its memory is freed once its readers have detached.
   void close() {
+    if (identical(game.onTickStart, _begin_)) game.onTickStart = null;
+    if (identical(game.onTickEnd, _prepare_)) game.onTickEnd = null;
     if (identical(_poses?.target, this)) _poses!.setTarget(null);
     _poses = null;
     _closeWriter();
@@ -464,6 +552,12 @@ final class SimStore implements AnchorSink, PoseTarget {
     _listed = Uint8List(c);
     _boneOf = List.filled(c, null, growable: false);
     _worldAt = Int32List(c);
+    _childStart = Int32List(c + 1);
+    _childIds = Int32List(c);
+    _childFill = Int32List(c + 1);
+    _boneParents.clear();
+    _walked.clear();
+    _queuedAt = Int32List(c);
     _freshIds.clear();
     _attached.clear();
     _reparented.clear();

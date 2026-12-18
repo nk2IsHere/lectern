@@ -180,6 +180,7 @@ extension _Writes on SimStore {
       final id = attached[i];
       out[start[_depth[id]]++] = id;
     }
+    _indexChildren(p, hw);
   }
 
   /// Writes the moved flags. A flag is set for an entity that a chore moves
@@ -206,54 +207,6 @@ extension _Writes on SimStore {
     }
     _movedNow = _movedBefore;
     _movedBefore = now;
-  }
-
-  /// Writes the worlds of the unattached entities whose anchor changed, of
-  /// those whose parent changed or which are new, then of the attached ones
-  /// whose world may have moved, parents first. Every world is written in a
-  /// frame written whole.
-  void _writeWorlds(FrameWriter w, SimTables t, int hw, bool full, bool all) {
-    final p = t.placement;
-    if (full) {
-      for (var id = 1; id < hw; id++) {
-        if (w.isAlive(id)) _composeWorld(p, id);
-      }
-    } else {
-      final log = t.anchor.track;
-      for (var i = 0; i < log.length; i++) {
-        final id = log.log[i];
-        if (w.isAlive(id)) _composeWorld(p, id);
-      }
-      for (var i = 0; i < _reparented.length; i++) {
-        if (w.isAlive(_reparented[i])) _composeWorld(p, _reparented[i]);
-      }
-      for (var i = 0; i < _freshIds.length; i++) {
-        if (w.isAlive(_freshIds[i])) _composeWorld(p, _freshIds[i]);
-      }
-    }
-    final anchor = t.anchor, pose = t.pose, f = _frame;
-    for (var i = 0; i < _attached.length; i++) {
-      final id = _attached[i];
-      if (!w.isAlive(id)) continue;
-      final up = p.parent(id);
-      if (up <= 0 || _depth[id] >= _deepChain) {
-        game.runtime.world.worldInto(_nameOf[id]!, _world);
-        _putWorld(p, id);
-        continue;
-      }
-      // The world is the parent's world, times its joint under its pose
-      // when the attachment names one, times the anchor. It moves only
-      // with one of them or with the attachment.
-      final bone = _boneOf[id];
-      if (!all &&
-          anchor.version(id) != f &&
-          _worldAt[up] != f &&
-          _reparentAt[id] != f &&
-          (bone == null || pose.version(up) != f)) {
-        continue;
-      }
-      _attachedWorld(p, id, up, bone);
-    }
   }
 
   /// Makes the world of attached entity [id] from the world of its parent

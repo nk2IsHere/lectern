@@ -122,6 +122,7 @@ extension GameSessionFrame on GameSession {
   void tick([double? step]) {
     if (step != null) dt = step;
     onTick?.call(dt);
+    onTickStart?.call();
     // Last frame's footsteps went to the sound system after that frame.
     runtime.footsteps.clear();
     runtime.luaSounds.clear();
@@ -348,6 +349,7 @@ extension GameSessionFrame on GameSession {
     if (!_closed) drive?.afterTick(this);
     _flushCameraLayerAdds();
     phase = '';
+    onTickEnd?.call();
   }
 
   void _runPeriodics() {
