@@ -99,7 +99,33 @@ List<String> mirrorDiff(
       'worldOf $n',
     );
   }
-  if (stores) {
+  final b = vr.props.backing;
+  if (stores && b != null && !vr.props.appliesDelta) {
+    // A view that reads the published store in place: every set of the
+    // game's, with its parents, its own keys in order and their values.
+    for (final s in rt.props.sets) {
+      final key = s.storeKey;
+      if (key == null) continue;
+      final e = b.setOf(key);
+      if (!b.live(e)) {
+        check(false, 'no set $key in the published store');
+        continue;
+      }
+      check(
+        '${[for (final p in b.parentsOf(e)) b.keyOf[p] ?? b.nameOf[p]]}' ==
+            '${[for (final p in s.parents) p.storeKey ?? p.name]}',
+        '$key parents',
+      );
+      final keys = b.ownKeysOf(e);
+      check('$keys' == '${s.ownKeys.toList()}', '$key keys');
+      for (final k in s.ownKeys) {
+        check(
+          '${b.ownPropValue(e, k)}' == '${s.own(k)}',
+          '$key ${k.toRadixString(16)}',
+        );
+      }
+    }
+  } else if (stores) {
     for (final s in rt.props.sets) {
       final key = s.storeKey;
       if (key == null) continue;

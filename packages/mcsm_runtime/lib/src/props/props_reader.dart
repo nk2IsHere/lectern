@@ -239,6 +239,30 @@ final class PropsReader {
     }
   }
 
+  /// The own keys of [set] in the bound slot, in their order.
+  // alloc-cold: a check's list
+  List<int> ownKeysOf(int set) {
+    if (!live(set)) return const [];
+    _place(set);
+    if (_pMask[set] < 0) return const [];
+    final recs = _t!.propRecords, n = recs.crcLength(set);
+    final words = recs.crcData, info = recs.infoData;
+    return [
+      for (var i = 0; i < n; i++)
+        if (info[_pInf[set] + i * _infoWords + 2] == _kindLive)
+          words[(_pRec[set] + i) * 2 + 1] << 32 | words[(_pRec[set] + i) * 2],
+    ];
+  }
+
+  /// The parents of [set] in the bound slot, as entities in order.
+  // alloc-cold: a check's list
+  List<int> parentsOf(int set) {
+    if (!live(set)) return const [];
+    _place(set);
+    final ids = _t!.propParents.idsData;
+    return [for (var i = 0; i < _pParN[set]; i++) ids[_pPar[set] + i]];
+  }
+
   /// Whether [set] is [target] or inherits from it in the bound slot.
   bool inherits(int set, int target) {
     if (!live(set)) return false;
