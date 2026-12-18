@@ -248,8 +248,27 @@ lints. The owner then stopped every run on the workstation.
 S1's build allocated more. JointInfoMath wrote through views of the joint table's bytes and of the palettes' own
 blocks, and the caster box read the agent's world float by float. AOT stores and reads a float of a view, and of a list
 that can be of several kinds, through a call that boxes it. c90fbf773 writes JointInfo into lists of floats of their
-own at an offset and scales a copy of the world. `alloc_check` of c90fbf773 was not run: the queue runs it. The alloc
-lint's counts went down, and its baseline is lowered.
+own at an offset and scales a copy of the world. That fix held for JointInfo, but the gate's `alloc_check` of the
+branch up to a0396eb3b still gave S1's build 372.3 KB a frame in the courtyard and 892.3 in the escape.
+
+`alloc_run --parts` of the courtyard put the bytes in the build's plan making, and a bisection of the commits put them
+in the caster boxes, 19b0d0641: step 2 alone gives main's 241.9 KB. Variants of the branch's head over the same
+window narrowed them down to the posed box's skins. Without the store the build still allocated 371.0 KB, without the
+posed box 227.8, with the skins made into a list that no one read 365.5, and with the joint table copied into a list
+of the kernel's own 233.4. The joint table reached the kernel from a list of tables by entity beside the store. AOT
+knows no kind of a list taken from a list, and it read each of its floats through a call that boxed it, about 15
+floats a bone. 8f54961af keeps each entity's caster skin, table and joint indices in an object of one class, whose
+fields AOT knows the kinds of.
+
+| Window | Main | 8f54961af |
+|---|---|---|
+| The courtyard | 79.4, 241.7, 51.9 | 79.4, 233.1, 51.9 |
+| The escape | 122.9, 590.7, 178.8 | 123.8, 575.1, 178.8 |
+| Beacon Town | 89.8, 106.8, 11.5 | 89.8, 106.8, 11.5 |
+| Fred Town | 159.4, 187.7, 25.3 | 119.9, 188.0, 25.2 |
+
+`alloc_check` passes in every window. The sim's numbers of Fred Town are not this part's code. The alloc lint passes,
+and its baseline is lowered.
 
 #### Checks
 
@@ -294,8 +313,8 @@ captures, `alloc_check`, the other packages' tests and the lints run in the coor
 - The frame source copies each changed entity's joints and skin rows once per pose into lists of the agent's own.
   Native lists in every reader, `_identityRows` and the posed tables included, would let the readers read the rows in
   place.
-- The branch's head needs the plans by digest in the six windows, the captures, `alloc_check`, the tests and the lints,
-  which the coordinator's queue runs. No capture of this part was compared. The player with `MCSM_ECS=off` was not
+- 8f54961af needs the plans by digest in the six windows, the captures, the tests and the gate, which the
+  coordinator's queue runs. Its `alloc_check` and the lints alloc, code_shape and game_names passed in an agent slot. No capture of this part was compared. The player with `MCSM_ECS=off` was not
   run.
 - The build's time on the RTX: the coordinator times merged parts. Beacon Town's pair at a steady load of step 1 is
   still open.
