@@ -50,8 +50,8 @@
       "iterate": 7
     },
     "packages/mcsm_runtime": {
-      "new": 65,
-      "literal": 61,
+      "new": 63,
+      "literal": 59,
       "string": 21,
       "closure": 24,
       "box": 14,
