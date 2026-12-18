@@ -121,7 +121,12 @@ List<String> mirrorDiff(
       for (final k in s.ownKeys) {
         final had = '${b.ownPropValue(e, k)}', want = '${s.own(k)}';
         if (had != want) {
-          check(false, '$key ${k.toRadixString(16)}: $had in place, $want');
+          check(
+            false,
+            '$key ${k.toRadixString(16)}: $had in place (frame '
+            '${b.reader?.frame} of store ${b.store}, ${b.missed} missed), '
+            '$want',
+          );
         }
       }
     }
