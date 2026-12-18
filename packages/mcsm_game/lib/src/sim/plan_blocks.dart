@@ -6,11 +6,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart' show malloc;
+import 'package:mcsm_particles/minecraft2.dart' show VertexBlocks;
 import 'package:prismarine_frame/prismarine_frame.dart' show PlanBlockStore;
 
 /// [PlanBlockStore] on malloc. Addresses are kept in typed lists (a list or
 /// set of ints would box each address: they don't fit a small integer).
-final class NativePlanBlocks implements PlanBlockStore {
+///
+/// A fill writes its vertices into a block that it [reserve]s. The block
+/// is the fill's until [put] takes it with its bytes in place.
+final class NativePlanBlocks implements PlanBlockStore, VertexBlocks {
   NativePlanBlocks({bool? poison})
     : poison = poison ?? Platform.environment['MCSM_ARENA_POISON'] != null;
 
@@ -27,18 +31,80 @@ final class NativePlanBlocks implements PlanBlockStore {
   var _dropped = Int64List(256), _droppedAt = Int64List(256);
   int _nDropped = 0;
 
+  /// The blocks reserved and not taken yet: their views and addresses.
+  // alloc: once per store
+  final _reserved = <Uint8List>[];
+  var _reservedAt = Int64List(64);
+
   /// Blocks held now (tests, profiles).
   int get liveBlocks => _nLive;
 
+  /// Blocks reserved and not taken yet (tests).
+  int get reservedBlocks => _reserved.length;
+
+  @override
+  Uint8List reserve(int length) {
+    // alloc: a block per reserve, as put's
+    final p = malloc<Uint8>(length);
+    // alloc: a view per reserved block, as put's copy made one
+    final view = p.asTypedList(length);
+    if (_reserved.length == _reservedAt.length) {
+      // alloc: the addresses doubled when full
+      _reservedAt = Int64List(2 * _reservedAt.length)..setAll(0, _reservedAt);
+    }
+    // alloc: the reserved block's address, as put's
+    _reservedAt[_reserved.length] = p.address;
+    _reserved.add(view);
+    return view;
+  }
+
+  @override
+  void unreserve(Uint8List block) {
+    final i = _reservedIndex(block);
+    if (i < 0) return;
+    // alloc: a pointer per block let go, as _free's
+    malloc.free(Pointer<Uint8>.fromAddress(_reservedAt[i]));
+    _unlist(i);
+  }
+
+  /// The place of [b] in [_reserved], -1 for a block not reserved.
+  int _reservedIndex(Uint8List b) {
+    final r = _reserved;
+    for (var i = r.length - 1; i >= 0; i--) {
+      if (identical(r[i], b)) return i;
+    }
+    return -1;
+  }
+
+  void _unlist(int i) {
+    final last = _reserved.length - 1;
+    _reserved[i] = _reserved[last];
+    _reservedAt[i] = _reservedAt[last];
+    _reserved.removeLast();
+  }
+
   @override
   int put(Uint8List b) {
+    if (_reserved.isNotEmpty) {
+      final i = _reservedIndex(b);
+      if (i >= 0) {
+        final address = _reservedAt[i];
+        _unlist(i);
+        _hold(address, b.length);
+        return address;
+      }
+    }
     final p = malloc<Uint8>(b.length);
     p.asTypedList(b.length).setAll(0, b);
+    _hold(p.address, b.length);
+    return p.address;
+  }
+
+  void _hold(int address, int size) {
     // A table at most half full ends each probe soon at an empty place.
     if ((_nLive + 1) * 2 > _keys.length) _grow();
-    _insert(p.address, b.length);
+    _insert(address, size);
     _nLive++;
-    return p.address;
   }
 
   /// The first place of [address] in a table of [n] places.
@@ -118,6 +184,10 @@ final class NativePlanBlocks implements PlanBlockStore {
 
   /// Frees every block (the writer is done and the reader holds none).
   void dispose() {
+    for (var i = 0; i < _reserved.length; i++) {
+      malloc.free(Pointer<Uint8>.fromAddress(_reservedAt[i]));
+    }
+    _reserved.clear();
     final keys = _keys;
     for (var i = 0; i < keys.length; i++) {
       if (keys[i] != 0) malloc.free(Pointer<Uint8>.fromAddress(keys[i]));

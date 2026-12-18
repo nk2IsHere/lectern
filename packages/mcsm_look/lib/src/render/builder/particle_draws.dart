@@ -96,8 +96,10 @@ ParticleBucketDraw? _draw(
     sprite: ps.store.sprites.rowOf(e.sprite),
     gain: wide && _glows(k, e) ? f.prefs.particleGain : 1,
     into: memo.vertices,
+    blocks: ps.blocks,
   );
   if (count == 0) return null;
+  if (ps.blocks != null) ps.reserved.add(bytes);
   if (memo.frame != memos.frame) memos.drawn++;
   memo.frame = memos.frame;
   final file = k.properties == null ? null : ps.file(k.properties!);

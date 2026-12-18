@@ -26,6 +26,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_particles/minecraft2.dart' show vertexBlocks;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -167,7 +168,9 @@ Future<void> main(List<String> args) async {
           onGroup: (g) => onGroup?.call(g),
         )
       : await lookMaker(buildView, slice, width, height);
-  final writer = PlanWriter(sentThroughPort: true, store: NativePlanBlocks());
+  final blocks = NativePlanBlocks();
+  final writer = PlanWriter(sentThroughPort: true, store: blocks);
+  vertexBlocks = blocks;
   final reader = PlanReader();
 
   final mail = ReceivePort();

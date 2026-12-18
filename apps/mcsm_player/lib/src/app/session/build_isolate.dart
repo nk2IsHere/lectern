@@ -9,7 +9,8 @@ import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_particles/minecraft2.dart' show ParticleStore;
+import 'package:mcsm_particles/minecraft2.dart'
+    show ParticleStore, vertexBlocks;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
@@ -345,6 +346,8 @@ class BuildIsolate {
     // ('close').
     final blocks = NativePlanBlocks();
     final writer = PlanWriter(sentThroughPort: true, store: blocks);
+    // The particle fills write their vertices into the store's blocks.
+    vertexBlocks = blocks;
     List<InputOp> takeOps() {
       final out = [...ops];
       ops.clear();
@@ -386,6 +389,7 @@ class BuildIsolate {
         case 'close':
           if (check != null) reply.send(('log', check.census));
           store.close();
+          vertexBlocks = null;
           blocks.dispose();
           Isolate.exit();
         case ('snap', final FrameSnapshot f):

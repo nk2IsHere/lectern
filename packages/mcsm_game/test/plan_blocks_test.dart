@@ -5,6 +5,33 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('a reserved block crosses in place, an untaken one is let go', () {
+    final store = NativePlanBlocks();
+    final w = PlanWriter(sentThroughPort: true, store: store);
+    final r = PlanReader();
+    final role = FrameRole('test reserved role');
+    final b = store.reserve(8)..setAll(0, [9, 8, 7, 6, 5, 4, 3, 2]);
+    final m = w.write(
+      FramePlan(const {}, const [], frameBlocks: {role.block: b}),
+    );
+    final read = r.read(m).$1!.frameBlocks[role.block]!;
+    expect(read, [9, 8, 7, 6, 5, 4, 3, 2]);
+    expect(store.reservedBlocks, 0);
+    expect(store.liveBlocks, 1);
+    // Written in place: the reader's bytes are the reserved block's.
+    b[0] = 1;
+    expect(read[0], 1);
+    // Letting go of a block that the store took leaves it.
+    store.unreserve(b);
+    expect(store.liveBlocks, 1);
+    final unsent = store.reserve(4);
+    expect(store.reservedBlocks, 1);
+    store.unreserve(unsent);
+    expect(store.reservedBlocks, 0);
+    expect(store.liveBlocks, 1);
+    store.dispose();
+  });
+
   test("a role's bytes cross in native blocks, freed once released", () {
     final store = NativePlanBlocks(poison: true);
     final w = PlanWriter(sentThroughPort: true, store: store);

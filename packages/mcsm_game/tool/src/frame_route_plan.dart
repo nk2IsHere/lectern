@@ -27,6 +27,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_particles/minecraft2.dart' show vertexBlocks;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -257,6 +258,7 @@ void frameRoutePlan(List<String> args) {
   // --native: role bytes through native blocks, as the player's build
   // isolate sends them (released once the next message is read).
   final native = args.contains('--native') ? NativePlanBlocks() : null;
+  vertexBlocks = native;
   final writer = PlanWriter(sentThroughPort: native != null, store: native),
       reader = PlanReader();
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();

@@ -62,6 +62,21 @@ class ParticleLayout {
   }
 }
 
+/// Native memory that a fill writes its vertices into, which the block store
+/// of the plan writer then takes without a copy.
+abstract interface class VertexBlocks {
+  /// A block of [length] bytes, the caller's until the store takes it.
+  Uint8List reserve(int length);
+
+  /// Frees [block] unless the store took it.
+  void unreserve(Uint8List block);
+}
+
+/// The blocks of the plan writer's store on this isolate, null when its
+/// plans carry their bytes. The fills of each frame reserve their vertices
+/// from it.
+VertexBlocks? vertexBlocks;
+
 /// The view a fill is for: the camera's place and its forward axis (the
 /// direction it looks along), in the bucket's space.
 class FillView {
@@ -72,15 +87,14 @@ class FillView {
 /// The fill of one bucket for one view: the particles sorted by the
 /// emitter's Sort Mode, those inside the near and far fade ends written as
 /// four vertices each, the colour faded and packed as the exe's fill does.
-/// [sprite] is the row of the bucket's sprite in its store's sprite runs.
-/// The emitters' values come from their `look` columns, which
-/// [ParticleStore.writeLooks] writes before the frame's fills. The fill keeps each particle's last rotation with its
-/// cosine and sine in its record. A layout's wide colour is multiplied by
-/// [gain]. Returns the vertex bytes and the particle count. With [into] the
-/// bytes are a view of one of its buffers, which the third fill into it
-/// after this one writes over.
-///
-/// Each step rounds where the vectors' float32 storage rounded it.
+/// [sprite] is the bucket's row of its store's sprite runs. The emitters'
+/// values come from their `look` columns ([ParticleStore.writeLooks]). The
+/// fill keeps each particle's last rotation with its cosine and sine in its
+/// record. A layout's wide colour is multiplied by [gain]. Returns the
+/// vertex bytes and the particle count. With [blocks] the bytes are a block
+/// reserved from it. Else with [into] they are a view of one of its
+/// buffers, which the third fill into it after this one writes over. Each
+/// step rounds where the vectors' float32 storage rounded it.
 (Uint8List, int) fillBucket(
   Bucket bucket,
   ParticleLayout layout,
@@ -88,6 +102,7 @@ class FillView {
   required int sprite,
   double gain = 1,
   FillBuffer? into,
+  VertexBlocks? blocks,
 }) {
   final st = bucket.store, runs = st.sprites;
   final n = st.count(bucket.id);
@@ -140,7 +155,14 @@ class FillView {
   final size = m * 4 * stride;
   final Uint8List bytes;
   final Float32List floats;
-  if (into == null) {
+  if (blocks != null && size > 0) {
+    bytes = blocks.reserve(size);
+    // alloc: the buffer of each reserved block
+    final buffer = bytes.buffer;
+    // alloc: a float view of each reserved block
+    floats = buffer.asFloat32List(bytes.offsetInBytes, size >> 2);
+    bytes.fillRange(0, size, 0);
+  } else if (into == null) {
     bytes = Uint8List(size);
     floats = bytes.buffer.asFloat32List();
   } else {
@@ -174,8 +196,10 @@ class FillView {
   }
   // The rotations, cosines and sines that the vertices kept.
   st.d.setRange(sd, sd + n * dWords, ds);
+  // alloc: the result of a fill into its own bytes
+  if (into == null || (blocks != null && size > 0)) return (bytes, m);
   // alloc: a view of a kept buffer per bucket a frame
-  return (into == null ? bytes : Uint8List.sublistView(bytes, 0, size), m);
+  return (Uint8List.sublistView(bytes, 0, size), m);
 }
 
 /// The vertices of a bucket's fills in three buffers that take turns, kept

@@ -186,9 +186,18 @@ class FrameParticles {
 
   final slots = <String, EmitterSlot>{};
 
+  /// The blocks that this frame's fills reserve from, null for none.
+  VertexBlocks? get blocks => _blocks;
+
   /// The live particles of the frame's emitters and buckets.
   // alloc: once, kept with the frame's particles
   final store = ParticleStore();
+
+  /// The vertex blocks that this frame's fills reserved ([vertexBlocks]).
+  /// The next frame lets go of those that its plan did not take.
+  // alloc: once, kept with the frame's particles
+  final reserved = KeptList<Uint8List>();
+  VertexBlocks? _blocks;
 
   /// Buckets by key, in the order they were made.
   final buckets = <Object, Bucket>{};
@@ -211,6 +220,14 @@ class FrameParticles {
   /// One frame of [step] seconds over [source]'s agents.
   void step(FrameSource source) {
     _frame++;
+    final blocks = _blocks;
+    if (blocks != null) {
+      for (var i = 0; i < reserved.length; i++) {
+        blocks.unreserve(reserved[i]);
+      }
+    }
+    reserved.clear();
+    _blocks = vertexBlocks;
     final dt = source.step;
     final group = source.propKeys('module_vfx_group.prop');
     _groups.clear();
