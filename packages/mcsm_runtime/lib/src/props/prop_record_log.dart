@@ -37,6 +37,9 @@ final class _RecordLog {
   /// The slot that the store published last, -1 for none.
   int latest = -1;
 
+  /// The begins so far of a slot further behind than the log.
+  int wholes = 0;
+
   /// Makes the next begin of each slot copy both pools and the stamps
   /// whole, as one further behind than the log does, for a test.
   void forgetAll() {
@@ -128,6 +131,7 @@ extension _PropRowsLog on _PropRows {
         di.setAll(0, si);
         dw.setAll(0, sw);
         copied = si.lengthInBytes + sw.lengthInBytes;
+        log.wholes++;
         // Every set's stamp as well, which the log also no longer holds.
         final t = _t.props, sa = _arenas[from], da = _arenas[s];
         for (var id = 1; id < _w.highWater; id++) {

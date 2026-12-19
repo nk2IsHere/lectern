@@ -88,7 +88,8 @@ class PropertyStore {
       'props store: ${_rows.published} frames published, '
       '${_rows.copiedFrames == 0 ? 0 : _rows.copiedTotal ~/ _rows.copiedFrames} '
       'bytes copied forward a frame of ${_rows.copiedFrames}, '
-      '${_rows.slotWaits} slot waits, ${_rows.stores} stores'
+      '${_rows.slotWaits} slot waits, ${_rows.stores} stores, '
+      '${_rows._log.wholes} slots behind the record log'
       '${_rows.census == null ? '' : '; ${_rows.census!.describe()}'}';
 
   /// Times the parts of [publish] as sections of the extraction's parts
