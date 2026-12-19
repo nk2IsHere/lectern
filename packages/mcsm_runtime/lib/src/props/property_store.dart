@@ -107,7 +107,16 @@ class PropertyStore {
 
   /// The set the store holds under [key] (`agent:<name>`, `runtime:<name>`,
   /// a lower-cased `.prop` file), if any.
-  PropSet? byStoreKey(String key) => _sets[key];
+  /// A replica that reads in place makes the set of a key that the
+  /// published store holds at its first ask, as no delta makes the sim's
+  /// sets on it: the build's and the UI's prefs, `prefs.prop`.
+  PropSet? byStoreKey(String key) {
+    if (_sets[key] case final s?) return s;
+    final b = backing;
+    if (b == null || b.setOf(key) <= 0) return null;
+    // alloc: a set that the published store holds, made at its first ask
+    return _sets[key] = PropSet._(this, key, key);
+  }
 
   /// Takes a frame's changes from the published store that [backing] reads:
   /// the keys written mark and count, a structure move marks every key, and

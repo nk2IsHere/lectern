@@ -843,6 +843,10 @@ void main() {
     }
 
     frame();
+    // A set that only the sim made is found by its store key, read in place.
+    final prefs = replica.byStoreKey('tbase.prop')!;
+    expect(prefs.own(1)?.value, 1.5);
+    expect(replica.byStoreKey('tnone.prop'), isNull);
     final r = replica.agent('bea');
     final b = replica.byStoreKey('tbase.prop') ?? replica.create('tbase.prop')!;
     expect(r.get(1)?.value, 1.5);
