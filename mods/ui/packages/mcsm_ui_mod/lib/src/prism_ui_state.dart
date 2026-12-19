@@ -367,10 +367,14 @@ final class _UiParts {
   final _sw = Stopwatch()..start();
   final _us = List<int>.filled(UiBindKind.values.length + 1, 0);
   final _count = List<int>.filled(UiBindKind.values.length, 0);
-  int _frames = 0;
+  int _frames = 0, _liveMoves = 0, _live = -1;
 
   // alloc-cold: a timing, on with MCSM_UI_PARTS
   void timeUpdate(PrismUiState st, GameSession s) {
+    if (s.scenes.liveVersion != _live) {
+      _live = s.scenes.liveVersion;
+      _liveMoves++;
+    }
     for (var i = 0; i < st.bindings.length; i++) {
       final b = st.bindings[i];
       final k = b.kind.index;
@@ -391,6 +395,7 @@ final class _UiParts {
       '${[for (final k in UiBindKind.values)
         if (_count[k.index] > 0) '${k.name} ${(_us[k.index] / f / _frames).toStringAsFixed(1)} (${(_count[k.index] / _frames).toStringAsFixed(1)})'].join(', ')}, '
       'chore sounds ${(_us.last / f / _frames).toStringAsFixed(1)}; '
+      'frames whose live agents moved $_liveMoves; '
       'agents hidden, unchanged and read a frame with their µs: '
       '${[for (var k = 0; k < 3; k++) '${((UiAgentReader.readStats?[k] ?? 0) / _frames).toStringAsFixed(1)} (${((UiAgentReader.readStats?[3 + k] ?? 0) / f / _frames).toStringAsFixed(1)})'].join(', ')}',
     );
