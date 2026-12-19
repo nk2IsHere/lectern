@@ -402,7 +402,7 @@ class PropSet {
       _epoch++;
       return _get(crc, _epoch);
     }
-    _holdFound(store.structClock, _snapReads);
+    _holdFound(store.structClock + store.answersClock, _snapReads);
     final a = _findAnswer(crc);
     if (a >= 0 && _rows.foundOwner[_own + a] >= 0) return _rows.found[_fnd + a];
     _epoch++;

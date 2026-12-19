@@ -854,6 +854,15 @@ void main() {
     frame();
     expect(r.get(1)?.value, 4.5);
     expect(r.deepVersion, isNot(v0));
+    // A set that only the replica holds answers its parents' keys in place,
+    // again after each write, while the structure clock stays.
+    final local = replica.named('tlocal')..addParent(b);
+    expect(local.get(1)?.value, 4.5);
+    final struct = replica.structClock;
+    base.setLocal(1, 'float', 4.75);
+    frame();
+    expect(local.get(1)?.value, 4.75);
+    expect(replica.structClock, struct);
     expect(marks.tick, greaterThan(tick));
     expect(replica.applied, contains(r));
     // A store made again comes whole, with no written keys or changed sets

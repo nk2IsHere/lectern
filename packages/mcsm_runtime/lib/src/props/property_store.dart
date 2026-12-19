@@ -137,8 +137,10 @@ class PropertyStore {
     }
     final marked = t.marked;
     // The inherited answers of the sets that the store does not read in
-    // place go with any write.
-    if (marked.isNotEmpty) structClock++;
+    // place go with any write. The structure clock stays, as the delta left
+    // it: the particles' params and the look's memos read again when it
+    // moves.
+    if (marked.isNotEmpty) answersClock++;
     for (var i = 0; i < marked.length; i++) {
       final crc = marked[i];
       _keyMarks?.mark(crc);
@@ -178,6 +180,10 @@ class PropertyStore {
   /// Bumped whenever any set's parent list changes or a set's keys are
   /// cleared wholesale: every inherited value may have moved.
   int structClock = 0;
+
+  /// Moves on a replica with each frame that wrote keys, which the inherited
+  /// answers of its own sets hold for as well as [structClock].
+  int answersClock = 0;
 
   /// [structClock]'s changes that can move another set's values: on a set
   /// some set inherits from. A change on a set nothing inherits from moves
