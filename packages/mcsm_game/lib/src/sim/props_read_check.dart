@@ -13,10 +13,10 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 final propsReadCheckEvery =
     int.tryParse(Platform.environment['MCSM_PROPS_READ_CHECK'] ?? '') ?? 0;
 
+// alloc-cold: a check, on with MCSM_PROPS_READ_CHECK
 /// Per set store key, the hash of its parents' store keys, its deep version
 /// and then pairs of each own key's crc64 and the hash of its value's text,
 /// in the game.
-// alloc-cold: a check, on with MCSM_PROPS_READ_CHECK
 Map<String, Int64List> propsReadHashes(PropertyStore store) {
   final out = <String, Int64List>{};
   for (final s in store.sets) {
