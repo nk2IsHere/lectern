@@ -178,7 +178,9 @@ condition under which the records hold.
 
 A frame that keeps a look-at's records solves the look-at at the agent's place in the walk, steps its axis chores and
 then writes the words. The solve runs once in a poses pass: a walk in the same frame takes its answer. A look-at that
-turns a private node, whose value reaches the finish only from the walk, marks the agent walked in each frame.
+turns a private node keeps its records as well. Its node's value is a Dart mix of the layers' private parts, which no
+record holds, and a frame that keeps the records walks the agent's look-ats and nested chores alone for it, writing
+no records.
 `MCSM_ROUTE_CHECK=1` in `route_bench` walks every agent in each frame and compares the records and values with those
 that the routing would have kept, its patches written. It prints the count of differences and the first, and the
 counts of records that it would have kept and walked.
@@ -479,19 +481,50 @@ difference in Fred Town to 30 s and the courtyard, Fred Town's fingerprint to 16
 `snapshot_data_test` passes its three tests. Not measured: the player's tick on the RTX, which only the
 coordinator's queue may take.
 
+### The private nodes
+
+The courtyard to 20 s walked 10,173 agent frames of look-ats that turn a private node, about 8 a frame, a third of
+its walks. They are few agents with keyed lookups, and the records do not hold their nodes' values, so they stay Dart
+objects: the records are kept, and a frame that keeps them walks only the look-ats and the nested chores, writing no
+records, for the private parts that the finish mixes. The other bindings, the axis chores and the samples are left
+out of that walk (fix-control5).
+
+`MCSM_RUN_TIMES=1` now also times the poses pass's walk and the records' copy into the store. Headless A/B against
+main 93ac74654 with the timers (432acedea), the two trees interleaved, the walk in µs a frame:
+
+| Window | main + timers | fix |
+|---|---|---|
+| The escape, 745–800 s | 548, 312, 400, 420 | 284, 241, 353, 372 |
+| Beacon Town, 425–490 s | 456, 464 | 402, 357 |
+| The courtyard, 4–20 s, ten rounds | 197 on average | 172 on average |
+
+The tick's p50 in ms over the same runs:
+
+| Window | main + timers | fix |
+|---|---|---|
+| The escape | 3.01, 2.48, 3.20, 3.42 | 2.57, 2.24, 3.12, 3.31 |
+| Beacon Town | 3.80, 3.89 | 3.79, 3.36 |
+| The courtyard, the last six rounds | 2.28, 2.14, 2.01, 1.93, 1.92, 1.92 | 2.02, 2.06, 2.01, 1.87, 1.89, 1.87 |
+
+The checks on 122afda8d: mcsm_chore's tests pass, `MCSM_ROUTE_CHECK=1` finds no difference in the courtyard, which
+now keeps 27,409 agent frames and walks 19,314 with none walked as dynamic, and in Fred Town to 30 s. The
+fingerprints of the courtyard to 20 s, the escape to 800 s and Fred Town to 1620 s are the queue's main ones
+(`q/m1`), and `snapshot_data_test` passes its three tests. The routing check compares records and values, not the
+private nodes' mix: `pose_patch_test` runs a look-at that turns a private node with kept records against the walk
+and fails without the walk for the private nodes, and the fingerprints cover the courtyard's and the escape's.
+
 ### Open items
 
 - The pose store's asset tables grow along a route, and each growth starts the pool of workers again. In Fred Town
   they grew 39 times, about once a minute from 700 s to the end. The curve rows below are a likely cause.
 
 - The full checks did not run: the digests, the other fingerprint windows, captures and timing.
-- A kept agent's records are still copied into the store in each frame. The store's two slots need them in each.
-- An agent with a look-at that turns a private node is walked in each frame. Its private node's entries go through
-  each layer's mix of private parts on the way to the agent's layer, which a patch would have to repeat. In the
-  courtyard these are a third of the walked agent frames.
+- A kept agent's records are still copied into the store in each frame, 6 to 14 µs a frame in the courtyard, the
+  escape and Beacon Town. The store's two slots need them in each.
 - A key slot whose values have different kinds in one layer mixes by the kind of its first write in the system. The
   Dart mixers threw there or turned an int into a float. Nothing counts such slots.
-- The engine's name of each property and texture value is still written per value and frame (`_name`,
-  `_textureNames`).
+- The engine's name of each property value is still written per value and frame (`_name`), a write to a map that
+  holds the key already: about 120 a frame in the courtyard, 60 in the escape and 330 in Beacon Town, a few µs. No
+  texture value was named in these windows. A test before the write costs the same lookup.
 - Curve rows are not reused. A chore that the slice loads again adds its curves again, the property curves too.
 - The speed-up by the number of workers was not measured.

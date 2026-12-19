@@ -123,8 +123,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   clip layer, a blend graph, a `SkeletonPoseValue` and a look-at's axis chores and clips keep their records with
   patches: the engine writes those words again from their controllers in each frame, samples a moving pose's bones
   again and solves the look-at once in the poses pass. A patch's condition that no longer holds, a contribution
-  across the cut or a held pose that leaves its place, lets the records go. An agent with a look-at that turns a
-  private node is walked in each frame. `MCSM_ROUTE_CHECK=1` in `route_bench` walks every agent and compares its
+  across the cut or a held pose that leaves its place, lets the records go. A look-at's private node is a Dart mix
+  that no record holds: a frame that keeps the agent's records walks its look-ats and nested chores alone for it,
+  writing no records. `MCSM_ROUTE_CHECK=1` in `route_bench` walks every agent and compares its
   records and values with the kept ones.
 - The values pass writes each driven agent's property, texture and Mover values as records of the same store: a value
   of a key slot with its float curve's row or its stepped object's index, a joint value for the Mover's absolute, path,
