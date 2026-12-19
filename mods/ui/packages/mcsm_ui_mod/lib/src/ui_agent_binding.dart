@@ -180,7 +180,7 @@ final class UiAgentReader {
   /// With `MCSM_UI_PARTS=1`, the reads of agents that are hidden, that are
   /// unchanged and that are read, their count and their ticks.
   static final readStats = Platform.environment['MCSM_UI_PARTS'] == '1'
-      ? Int64List(9)
+      ? Int64List(10)
       : null;
 
   /// Adds the ticks since [t] to [stats] at [k] and returns the time now.
@@ -241,6 +241,7 @@ final class UiAgentReader {
     }
     if (st != null) t = _lap(st, 6, t);
     if (moved & _keysMoved == 0) return;
+    if (st != null) st[9]++;
     final props = s.propsOf(a);
     _num(m, screen, item, _Key.priority, a.scene.renderPriority.toDouble());
     _num(m, screen, item, _Key.layer, _number(props.get(_layer)?.value));

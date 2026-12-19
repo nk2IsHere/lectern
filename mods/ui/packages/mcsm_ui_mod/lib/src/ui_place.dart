@@ -88,7 +88,7 @@ GameAgent? peekCamera(GameScene scene) {
 }
 
 final _screen = Float64List(3), _world = Float64List(7);
-final _cam = Float64List(7), _local = Float64List(6);
+final _local = Float64List(6);
 
 /// The mesh's origin and its x, y and z axes in the agent's own space,
 /// before its render scale: the identity's unless a joint moves the mesh.
@@ -142,6 +142,11 @@ final class _Place {
   // alloc: an agent's kept place, made at its first read
   final values = Float64List(placeComponents);
 
+  /// The version of the agent's chain that [kx], [ky], [kz] and [alpha]
+  /// were read at.
+  int keysAt = -1;
+  double kx = 1, ky = 1, kz = 1, alpha = 1;
+
   /// The joint's rest pose inverted, read once, and its pose now.
   Matrix4? rest;
   String restOf = '';
@@ -149,6 +154,35 @@ final class _Place {
 }
 
 final _places = Expando<_Place>();
+
+/// A camera's place and lens as one tick left them, which every agent that
+/// it draws reads.
+final class _CameraNow {
+  int frame = -1, height = -1;
+  double clock = double.nan;
+  // alloc: a camera's kept place, made at its first read
+  final world = Float64List(7);
+  double focal = 0, tanHalf = 0;
+}
+
+final _cameras = Expando<_CameraNow>();
+
+_CameraNow _cameraNow(GameSession s, GameAgent cam) {
+  final c = _cameras[cam] ??= _CameraNow(); // alloc: a camera's first read
+  final height = s.display.renderHeight;
+  if (c.frame != s.frame || c.clock != s.clock || c.height != height) {
+    c
+      ..frame = s.frame
+      ..clock = s.clock
+      ..height = height
+      ..focal = screenFocal(s, cam)
+      ..tanHalf = libm.tan(
+        0.5 * (cameraFov(s, cam) * 0.75 * 3.141592653589793 / 180),
+      );
+    cam.worldInto(c.world, 0);
+  }
+  return c;
+}
 
 /// With `MCSM_UI_PARTS=1`, the ticks of the parts of [_placeInto]: the
 /// shown check and the camera, the agent's place, its point on screen and
@@ -175,7 +209,18 @@ bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
   final out = place.values, w = _world, m = _mesh, l = _local;
   a.worldInto(w, 0);
   _meshInto(s, a, place, joint, m);
-  final kx = _scale(s, a, 0), ky = _scale(s, a, 1), kz = _scale(s, a, 2);
+  // The scale and the alpha come from the agent's keys, read again only
+  // when its chain's version moved.
+  final version = s.propsOf(a).deepVersion;
+  if (version != place.keysAt) {
+    place
+      ..keysAt = version
+      ..kx = _scale(s, a, 0)
+      ..ky = _scale(s, a, 1)
+      ..kz = _scale(s, a, 2)
+      ..alpha = _alphaOf(s, a);
+  }
+  final kx = place.kx, ky = place.ky, kz = place.kz;
   t = _placeLap(st, 1, t);
   // The mesh's origin in the world: the agent's place plus its rotated,
   // scaled offset.
@@ -186,20 +231,19 @@ bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
   t = _placeLap(st, 2, t);
   final depth = p[2];
   if (!(depth < 0 || depth > 0)) return false;
-  final fov = cameraFov(s, cam) * 0.75 * 3.141592653589793 / 180;
-  final perUnit = 0.5 / libm.tan(0.5 * fov) / depth.abs();
+  final cn = _cameraNow(s, cam);
+  final perUnit = 0.5 / cn.tanHalf / depth.abs();
   out
     ..[0] = p[0]
     ..[1] = p[1]
     ..[2] = perUnit * kx
     ..[3] = perUnit * ky
     ..[4] = _roll(w)
-    ..[5] = _alphaOf(s, a);
-  final c = _cam;
-  cam.worldInto(c, 0);
+    ..[5] = place.alpha;
+  final c = cn.world;
   Quat.toLocalOf(c[3], c[4], c[5], c[6], c[0], c[1], c[2], ox, oy, oz, l, 0);
   final x = l[0], y = l[1], z = l[2] == 0 ? -1e-6 : l[2];
-  final f = screenFocal(s, cam) / s.display.renderHeight;
+  final f = cn.focal / s.display.renderHeight;
   for (var axis = 0; axis < 3; axis++) {
     final at = 3 + axis * 3;
     Quat.rotateOf(

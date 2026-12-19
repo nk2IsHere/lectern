@@ -400,6 +400,7 @@ final class _UiParts {
       '${[for (var k = 0; k < 3; k++) '${((UiAgentReader.readStats?[k] ?? 0) / _frames).toStringAsFixed(1)} (${((UiAgentReader.readStats?[3 + k] ?? 0) / f / _frames).toStringAsFixed(1)})'].join(', ')}; '
       'of the reads the place, the keys and the textures in µs a frame: '
       '${[for (var k = 6; k < 9; k++) ((UiAgentReader.readStats?[k] ?? 0) / f / _frames).toStringAsFixed(1)].join(', ')}; '
+      'reads of the keys a frame ${((UiAgentReader.readStats?[9] ?? 0) / _frames).toStringAsFixed(1)}; '
       'of the places the shown check, the agent, the screen and the rest: '
       '${[for (var k = 0; k < 4; k++) ((placeStats?[k] ?? 0) / f / _frames).toStringAsFixed(1)].join(', ')}',
     );
