@@ -55,19 +55,20 @@ ShadowSceneBounds _build(BuildFrame f) {
   // alloc: once per frame memory
   final unions = _unions[f.memory] ??= _AgentUnions();
   final agents = f.source.agents;
+  // Each agent's union of its meshes' boxes in the agents' order, then the
+  // agents' unions. The last least and the first greatest corner within an
+  // agent and across agents are those that the union of all corners takes.
+  final scene = unions.scene;
+  if (!_unionsOfChanged(f, agents, boxes, unions)) {
+    _unionsOfEvery(f, agents, boxes, unions);
+  }
+  final anys = scene.anys, bx = scene.boxes;
   for (var ai = 0; ai < agents.length; ai++) {
-    final a = agents[ai];
-    if (!a.visible || a.meshes.isEmpty) continue;
-    // Each agent's union of its meshes' boxes, then the agents' unions. The
-    // last least and the first greatest corner within an agent and across
-    // agents are those that the union of all corners takes.
-    final u = unions.of(a);
-    if (!u.holds(a)) _agentUnion(f, a, boxes, u);
-    if (!u.any) continue;
-    final b = u.box;
+    if (anys[ai] == 0) continue;
+    final o = ai * 6;
     for (var i = 0; i < 3; i++) {
-      if (_f(lo[i] - b[i]) >= 0) lo[i] = b[i];
-      if (_f(hi[i] - b[3 + i]) < 0) hi[i] = b[3 + i];
+      if (_f(lo[i] - bx[o + i]) >= 0) lo[i] = bx[o + i];
+      if (_f(hi[i] - bx[o + 3 + i]) < 0) hi[i] = bx[o + 3 + i];
     }
   }
   if (lo[0] > hi[0]) {
@@ -152,6 +153,89 @@ ShadowSceneBounds _build(BuildFrame f) {
   return ShadowSceneBounds(lo, hi, _casters!);
 }
 
+/// Makes the scene's union of every agent of [agents] at its place.
+void _unionsOfEvery(
+  BuildFrame f,
+  List<SceneAgent> agents,
+  Map<String, Map<String, _WorldBox>> boxes,
+  _AgentUnions unions,
+) {
+  final scene = unions.scene..begin(agents.length);
+  for (var ai = 0; ai < agents.length; ai++) {
+    final a = agents[ai];
+    final id = a.id;
+    if (id >= 0) scene.placeAt(id, ai);
+    _unionAt(f, ai, a, boxes, unions);
+  }
+  final source = f.source;
+  scene
+    ..agents = agents
+    ..walk = source is ChangedAgents ? (source as ChangedAgents).walks : -1;
+}
+
+/// Makes the scene's unions of the agents that [f]'s source made again since
+/// the last frame's unions of the same agent list. Returns false when every
+/// agent's union must be made: the source does not list its changes, the
+/// list is another, a union does not hold by its versions or an agent is
+/// not at its place.
+bool _unionsOfChanged(
+  BuildFrame f,
+  List<SceneAgent> agents,
+  Map<String, Map<String, _WorldBox>> boxes,
+  _AgentUnions unions,
+) {
+  final scene = unions.scene, source = f.source;
+  if (source is! ChangedAgents ||
+      f.everyAgent ||
+      scene.every ||
+      !identical(agents, scene.agents)) {
+    return false;
+  }
+  final changes = source as ChangedAgents;
+  final changed = _sceneChanged..clear();
+  if (!changes.changedSince(scene.walk, changed)) return false;
+  for (var i = 0; i < changed.length; i++) {
+    final a = changed[i];
+    final at = scene.placeOf(a.id);
+    if (at < 0 || !identical(agents[at], a)) return false;
+    _unionAt(f, at, a, boxes, unions);
+  }
+  scene.walk = changes.walks;
+  return true;
+}
+
+/// The agents that the source made again since the scene's unions, in
+/// scratch.
+final _sceneChanged = KeptList<SceneAgent>();
+
+/// Makes the scene's union of [a] at place [at] of the agent list. A union
+/// that does not hold by its versions makes every agent's union made again
+/// in the next frame.
+void _unionAt(
+  BuildFrame f,
+  int at,
+  SceneAgent a,
+  Map<String, Map<String, _WorldBox>> boxes,
+  _AgentUnions unions,
+) {
+  final scene = unions.scene;
+  if (!a.visible || a.meshes.isEmpty) {
+    scene.anys[at] = 0;
+    return;
+  }
+  final u = unions.of(a);
+  if (!u.holds(a)) _agentUnion(f, a, boxes, u);
+  if (a.id < 0 || u.keysVersion < 0 || (u.any && u.placeVersion < 0)) {
+    scene.every = true;
+  }
+  if (!u.any) {
+    scene.anys[at] = 0;
+    return;
+  }
+  scene.anys[at] = 1;
+  scene.boxes.setRange(at * 6, at * 6 + 6, u.box);
+}
+
 /// Makes [u] for [a], the union of the world boxes of its meshes that make
 /// the scene box, with the versions it holds for.
 void _agentUnion(
@@ -223,6 +307,10 @@ final class _AgentUnion {
 final class _AgentUnions {
   // alloc: once per frame memory
   final _byId = <_AgentUnion?>[];
+
+  /// The unions of the scene box by the places of the agents.
+  // alloc: once per frame memory
+  final scene = _SceneUnions();
   // alloc: once per frame memory
   final _unnumbered = _AgentUnion();
 
@@ -242,6 +330,49 @@ final class _AgentUnions {
 }
 
 final _unions = Expando<_AgentUnions>('s2 scene box unions');
+
+/// The agents' unions of the scene box by their places in the agent list
+/// [agents], as of the source's walk [walk]: whether each has a box and its
+/// box. [every] is set when the next frame makes every agent's union.
+final class _SceneUnions {
+  List<SceneAgent>? agents;
+  int walk = -1;
+  bool every = true;
+  var anys = Uint8List(0);
+  var boxes = Float64List(0);
+
+  /// Each agent's place by its number, -1 for none.
+  var _placeOf = Int32List(0);
+
+  /// Starts the unions of [n] agents, none placed yet.
+  void begin(int n) {
+    every = false;
+    if (anys.length < n) _grow(n);
+    _placeOf.fillRange(0, _placeOf.length, -1);
+  }
+
+  // alloc-cold: more agents than any list before
+  void _grow(int n) {
+    anys = Uint8List(n * 2);
+    boxes = Float64List(n * 12);
+  }
+
+  void placeAt(int id, int at) {
+    if (id >= _placeOf.length) _growPlaces(id);
+    _placeOf[id] = at;
+  }
+
+  // alloc-cold: an agent number past the places
+  void _growPlaces(int id) {
+    final n = id + 1 > _placeOf.length * 2 ? id + 1 : _placeOf.length * 2;
+    _placeOf = Int32List(n)
+      ..fillRange(0, n, -1)
+      ..setRange(0, _placeOf.length, _placeOf);
+  }
+
+  /// The place of the agent of number [id], -1 for none.
+  int placeOf(int id) => id >= 0 && id < _placeOf.length ? _placeOf[id] : -1;
+}
 
 /// The key light's skinned casters of a shadow draw list in the light
 /// environment's order, newest agent first ([_newestFirst]), by runs of one

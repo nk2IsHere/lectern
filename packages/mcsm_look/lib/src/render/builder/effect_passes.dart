@@ -34,6 +34,7 @@ export 'agent_memo.dart';
 
 part 'effect_passes_census.dart';
 part 'effect_passes_forget.dart';
+part 'effect_passes_lights.dart';
 part 'effect_passes_memory.dart';
 part 'effect_passes_warm.dart';
 
@@ -228,26 +229,17 @@ class BuildFrame {
     final lights = _lightScratch..clear();
     final envs = _envScratch..clear();
     final groups = _groupScratch..clear();
-    // alloc: the slot's first memo
-    final kinds = memory.agentMemo['light kinds'] ??= AgentMemo();
     final agents = source.agents;
-    for (var i = 0; i < agents.length; i++) {
-      final a = agents[i];
-      // Which of the light kinds the agent is, from its keys.
-      var kind = agentMemoGet(kinds, a);
-      if (identical(kind, agentMemoMiss)) {
-        kind = agentMemoPut(kinds, a, (
-          a.keys('EnvLight - Type') != null,
-          a.keys('Env - Groups') != null,
-          a.keys('EnvLightGroup - Groups') != null,
-        ));
-      }
-      final (isLight, isEnv, isGroup) = kind as (bool, bool, bool);
-      if (isLight) lights.add(_light(memory.lights, a));
+    // The agents of light kinds in the agents' order, kept by the source.
+    final kinds = lightKindsOf(this, agents);
+    final listed = kinds.listed, kindAt = kinds.kinds;
+    for (var j = 0; j < listed.length; j++) {
+      final at = listed[j], a = agents[at], kind = kindAt[at];
+      if (kind & lightKind != 0) lights.add(_light(memory.lights, a));
       // Through helpers: closures here captured the loop's agent, which
       // made a context for every agent a frame (perf).
-      if (isEnv) envs.add(_environment(this, a));
-      if (isGroup) groups.add(_lightGroup(this, a));
+      if (kind & envKind != 0) envs.add(_environment(this, a));
+      if (kind & groupKind != 0) groups.add(_lightGroup(this, a));
     }
     // Last frame's for this view while its lights, environments, groups
     // and view-projection are the same (perf: a UI view's camera holds
