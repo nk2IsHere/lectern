@@ -89,6 +89,8 @@ bool _lightKindsOfChanged(BuildFrame f, List<SceneAgent> agents, LightKinds k) {
   final changes = source as ChangedAgents;
   final changed = _kindsChanged..clear();
   if (!changes.changedSince(k.walk, changed)) return false;
+  // More changes than agents cost more than a walk of every agent.
+  if (changed.length > agents.length) return false;
   for (var i = 0; i < changed.length; i++) {
     final a = changed[i];
     final at = k._placeOfId(a.id);

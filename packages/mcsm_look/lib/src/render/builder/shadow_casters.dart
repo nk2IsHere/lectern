@@ -59,17 +59,18 @@ ShadowSceneBounds _build(BuildFrame f) {
   // agents' unions. The last least and the first greatest corner within an
   // agent and across agents are those that the union of all corners takes.
   final scene = unions.scene;
-  if (!_unionsOfChanged(f, agents, boxes, unions)) {
-    _unionsOfEvery(f, agents, boxes, unions);
-  }
-  final anys = scene.anys, bx = scene.boxes;
-  for (var ai = 0; ai < agents.length; ai++) {
-    if (anys[ai] == 0) continue;
-    final o = ai * 6;
-    for (var i = 0; i < 3; i++) {
-      if (_f(lo[i] - bx[o + i]) >= 0) lo[i] = bx[o + i];
-      if (_f(hi[i] - bx[o + 3 + i]) < 0) hi[i] = bx[o + 3 + i];
+  if (_unionsOfChanged(f, agents, boxes, unions)) {
+    final anys = scene.anys, bx = scene.boxes;
+    for (var ai = 0; ai < agents.length; ai++) {
+      if (anys[ai] == 0) continue;
+      final o = ai * 6;
+      for (var i = 0; i < 3; i++) {
+        if (_f(lo[i] - bx[o + i]) >= 0) lo[i] = bx[o + i];
+        if (_f(hi[i] - bx[o + 3 + i]) < 0) hi[i] = bx[o + 3 + i];
+      }
     }
+  } else {
+    _unionsOfEvery(f, agents, boxes, unions, lo, hi);
   }
   if (lo[0] > hi[0]) {
     lo.fillRange(0, 3, 0);
@@ -153,19 +154,27 @@ ShadowSceneBounds _build(BuildFrame f) {
   return ShadowSceneBounds(lo, hi, _casters!);
 }
 
-/// Makes the scene's union of every agent of [agents] at its place.
+/// Makes the scene's union of every agent of [agents] at its place, and
+/// unions them into [lo] and [hi] in the agents' order.
 void _unionsOfEvery(
   BuildFrame f,
   List<SceneAgent> agents,
   Map<String, Map<String, _WorldBox>> boxes,
   _AgentUnions unions,
+  List<double> lo,
+  List<double> hi,
 ) {
   final scene = unions.scene..begin(agents.length);
   for (var ai = 0; ai < agents.length; ai++) {
     final a = agents[ai];
     final id = a.id;
     if (id >= 0) scene.placeAt(id, ai);
-    _unionAt(f, ai, a, boxes, unions);
+    final b = _unionAt(f, ai, a, boxes, unions);
+    if (b == null) continue;
+    for (var i = 0; i < 3; i++) {
+      if (_f(lo[i] - b[i]) >= 0) lo[i] = b[i];
+      if (_f(hi[i] - b[3 + i]) < 0) hi[i] = b[3 + i];
+    }
   }
   final source = f.source;
   scene
@@ -194,10 +203,16 @@ bool _unionsOfChanged(
   final changes = source as ChangedAgents;
   final changed = _sceneChanged..clear();
   if (!changes.changedSince(scene.walk, changed)) return false;
+  // More changes than agents cost more than a walk of every agent.
+  if (changed.length > agents.length) return false;
+  final seen = ++scene.seenStamp;
   for (var i = 0; i < changed.length; i++) {
     final a = changed[i];
     final at = scene.placeOf(a.id);
     if (at < 0 || !identical(agents[at], a)) return false;
+    // An agent that the walks made more than once is made here once.
+    if (scene.seen[at] == seen) continue;
+    scene.seen[at] = seen;
     _unionAt(f, at, a, boxes, unions);
   }
   scene.walk = changes.walks;
@@ -209,10 +224,10 @@ bool _unionsOfChanged(
 // alloc: once per isolate
 final _sceneChanged = KeptList<SceneAgent>();
 
-/// Makes the scene's union of [a] at place [at] of the agent list. A union
-/// that does not hold by its versions makes every agent's union made again
-/// in the next frame.
-void _unionAt(
+/// Makes the scene's union of [a] at place [at] of the agent list. Returns
+/// its box, null for none. A union that does not hold by its versions makes
+/// every agent's union made again in the next frame.
+Float64List? _unionAt(
   BuildFrame f,
   int at,
   SceneAgent a,
@@ -222,7 +237,7 @@ void _unionAt(
   final scene = unions.scene;
   if (!a.visible || a.meshes.isEmpty) {
     scene.anys[at] = 0;
-    return;
+    return null;
   }
   final u = unions.of(a);
   if (!u.holds(a)) _agentUnion(f, a, boxes, u);
@@ -231,10 +246,11 @@ void _unionAt(
   }
   if (!u.any) {
     scene.anys[at] = 0;
-    return;
+    return null;
   }
   scene.anys[at] = 1;
   scene.boxes.setRange(at * 6, at * 6 + 6, u.box);
+  return u.box;
 }
 
 /// Makes [u] for [a], the union of the world boxes of its meshes that make
@@ -344,6 +360,11 @@ final class _SceneUnions {
   // alloc: once per frame memory
   var boxes = Float64List(0);
 
+  /// The stamp of each place's last union in a frame of changes.
+  // alloc: once per frame memory
+  var seen = Int32List(0);
+  int seenStamp = 0;
+
   /// Each agent's place by its number, -1 for none.
   // alloc: once per frame memory
   var _placeOf = Int32List(0);
@@ -359,6 +380,7 @@ final class _SceneUnions {
   void _grow(int n) {
     anys = Uint8List(n * 2);
     boxes = Float64List(n * 12);
+    seen = Int32List(n * 2);
   }
 
   void placeAt(int id, int at) {
