@@ -450,10 +450,11 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   agent's keys (the mesh draws' agent keys, S1's agent sets, the particles' emitter keys and VFX group entries, the frame
   source's mesh keys) read again only the keys marked after the tick at which their reads last held.
 - Each property set is an entity of a prismarine_ecs store of its property store's own (`props/props.yaml`), from its
-  making on. Its row holds its flags, its write target's entity, its version and the memo of its deep version. Its
-  parents are a range of entities in order. The answers of its parents for keys that it lacks are a range of found
-  records, each with the key's crc64 and the entity of the set that holds the key, dropped at a structure change and at
-  a write of the key (`props/prop_set_found.dart`). The set keeps its parents and its write target as Dart objects as
+  making on. Its row holds its flags, its write target's entity and its version. Its parents are a range of entities
+  in order. The sim's memos of a set, which only the sim reads, are in a store of their own that is never published,
+  under the same entity (`props/props_memo.yaml`, `props/prop_memo.dart`): the memo of its deep version and the
+  answers of its parents for keys that it lacks, a range of found records, each with the key's crc64 and the entity of
+  the set that holds the key, dropped at a structure change and at a write of the key (`props/prop_set_found.dart`). The set keeps its parents and its write target as Dart objects as
   well, which keeps them alive while the set lives. At its first key the entity gets its records in insertion order
   and an open-addressing index over them. A record holds the crc64 as two words, the type id, the version, the kind and the value's form. A read compares the
   crc64 as one int64. A record's four value words hold a bool, an int, a double, a String's id, a Symbol's or a
@@ -467,7 +468,14 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - The sim's property store publishes its own store once a game frame, at the extraction after the sim store's
   write (`PropertyStore.publish`), and begins the next frame at once. The frame message carries the frame and the count
   of stores made (`propsFrame`, `propsStore`). The writer copies into the next frame's slot only the pages that a write
-  stamped. A write in place of the words, the parents or the answers stamps its pages (`_PropRows.stamped`).
+  stamped. A write in place of the parents or the bytes stamps its pages (`_PropRows.stamped`). The writes in place of
+  the records' info and value words and of the sets' versions stamp no page and mark no row: each frame logs the
+  records and the sets that it wrote, once each, and the begin of a slot copies those that the frames since the
+  slot's last one logged, or both pools whole for a slot further behind than the log (`props/prop_record_log.dart`). A
+  set that goes keeps its entity, with its components and empty ranges, for the next set made: a despawn moved the
+  rows of its chunk, which the next five begins copied whole. `PropertyStore.checkCopied` compares a slot just begun
+  with the slot published before it. With `MCSM_PROPS_PAGES=1` route_bench prints a census of what each frame changes
+  and copies.
   `PropertyStore.checkRows` compares the rows of the named sets with their Dart objects. The frame message also carries
   the store's table changes for its readers (`PropTables`): the descriptor of a new store, the sets made and let go
   with their store keys and names, and the type names and Strings new since the last frame. The first take sends the

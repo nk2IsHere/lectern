@@ -115,16 +115,16 @@ replicas' stores stay unpublished until steps 3 and 4 remove them.
 store's write and begins the next one at once (`PropertyStore.publish`). Every write of a game frame lands in that
 frame's slot. The frame message carries the store's frame (`propsFrame`) and the store's table changes (`propsTables`).
 
-**Page stamps.** The writer's `begin` copies forward only the pages that a frame stamped. The generated setters stamp
-their pages. The writes in place of the value words, the parents, the answers' owners and their hash stamp theirs
-through one helper (`_PropRows.stamped`), which calls `Table.poolChanged` once for each 16 KB page of the range. It
-also marks the entity's component changed, which the change logs of a reader then hold. A write in place without a
-stamp is a bug: the writer loses it at its next frame in another slot.
+**Page stamps and the record log.** The writer's `begin` copies forward only the pages that a frame stamped. The
+generated setters stamp their pages. The writes in place of the parents and the bytes stamp theirs through one helper
+(`_PropRows.stamped`), which calls `Table.poolChanged` once for each 16 KB page of the range. The writes in place of
+the records' info and value words and of the sets' versions stamp no page: each frame logs the records and the sets
+that it wrote, once each, and the begin of a slot copies those that the frames since the slot's last one logged
+(`prop_record_log.dart`). A write in place that neither stamps nor logs is a bug: the writer loses it at its next
+frame in another slot. `PropertyStore.checkCopied` finds one in a test.
 
 **The sim's own memos.** The answers of the parents and the memo of the deep version are the sim's caches, which
-reads write. They stay in the published store and stamp their pages like any write. Their pages are copied forward
-with the rest. A census of the copied bytes (`FrameWriter.copiedBytes`) decides whether they move to an unpublished
-store of their own later.
+reads write. They are in a store of their own that is never published (`props_memo.yaml`), under the same entities.
 
 **Slots.** The store has 2 slots until its tables are first taken and 6 after, as the sim store has. Each slot holds
 the whole store, which is about 1 MB at its first size and doubles with each making again. The UI binds the slot of
@@ -754,3 +754,49 @@ On the workstation's agent slots, against main a69ee8b7a, on a36cb73a7 (the delt
 - The whole mcsm_game suite with `joint_kernel_test`, the player's sim tests (`isolate_sim_data_test` now counts the
   reader's sets), captures and the escape's and Sky City's mirrors. The player did not analyze on the Mac, which has
   no Flutter.
+
+### Step 4b: the publish copies what the frame wrote
+
+The branch `fix-props4` is `fix-props3` on ecs-int df02b7a99, where the tick writes the sim store's frame. The
+conflicts were the sim store's `LookState`, which goes as in step 3, with the tick's writes of the look keys through
+the property store, and the frame message, which keeps the event ring's place and the property store's fields.
+
+A census (`MCSM_PROPS_PAGES=1` in route_bench) found what each frame changed and copied in Beacon Town from 430 to 445
+s. The publish copied about 420 KB a frame into the next slot, for a few dozen records that a frame changed:
+
+- The sim's memos, the answers of the parents and the memo of the deep version, changed every frame. They move to a
+  store of their own that is never published (`props_memo.yaml`). About 300 KB a frame was left.
+- A frame writes about a thousand values over a few dozen records, whose stamps marked about 12 pages of the info and
+  the words in five frames. The writes in place of the info, the words and the sets' versions stamp no page and mark
+  no row. Each frame logs the records and the sets that it wrote, once each, and a begin copies each once from the
+  slot published last. A slot further behind than the log's 8 frames gets both pools whole.
+- A set that goes keeps its entity for the next set made, with its components and empty ranges. A despawn moved the
+  rows of its chunk and stamped the entities' tables, which the next five begins copied whole.
+
+A probe of the writer's begins, with a pattern in the slot that a begin takes, then found about 4.8 KB in each of
+1,123 begins and 1.4 KB of logged records. The mean of the copy stays about 110 KB a frame: the 5 begins that the
+probe missed copied most of the store, which the census does not explain yet.
+
+#### Checks
+
+On the workstation's agent slots, against main a69ee8b7a, on 4b8c5493c (the code of the head):
+
+- Plan digests are main's in Beacon Town, Fred Town and the courtyard (30 each), and in Beacon Town and Fred Town
+  with `MCSM_PROP_WORDS_CHECK`, with no frame missed.
+- The mirror from saved states finds no difference in Beacon Town (1,489 checks), the escape (546) and Fred Town
+  (1,058). The courtyard's and Beacon Town's fingerprints are main's.
+- mcsm_runtime's tests, the UI mod's tests and mcsm_game's `sim_store_data_test`, `snapshot_data_test`,
+  `sim_mirror_data_test` and `joint_kernel_test` pass. `alloc_check` passes with the builds and the sims as on
+  `fix-props3`.
+- The extraction in Beacon Town from 430 to 445 s, headless with the mirror, back to back with the rebased branch
+  before this step (6f8481502) on a loaded machine, ms at p50: the publish 0.07 before, and after it the begin 0.01,
+  the writer's publish 0.01 and the logged records 0.01, about 0.03 with the laps between them. The whole extraction
+  went from 0.21 to 0.17. The UI mod's tick and frame are about 0.09 to 0.10 in both.
+
+#### Not checked in step 4b
+
+- The publish on a player, and a slot held longer than the log by a reader on another isolate, which a test cannot
+  make: the log's whole copy of the pools is unchecked in a run.
+- The UI mod's per-frame cost is untouched. Its reads in Beacon Town, timed with `MCSM_UI_PARTS=1`, are about 70
+  hidden agents' checks a frame (11 µs), 1 unchanged one and 3 or 4 agents read whole, with most of the time in the
+  agent bindings (about 96 µs for 148 bindings) and the scene mirrors (about 80 µs for 8), on a loaded machine.
