@@ -55,8 +55,8 @@ final class _RecordLog {
 }
 
 extension _PropRowsLog on _PropRows {
-  /// A new store's slots, which their first begins copy whole.
   // alloc-cold: once per store
+  /// A new store's slots, which their first begins copy whole.
   void _newLog(int slots) {
     final log = _log, records = _pools['PropRecords.words']!;
     log.slotFrames = Int32List(slots)..fillRange(0, slots, -1);

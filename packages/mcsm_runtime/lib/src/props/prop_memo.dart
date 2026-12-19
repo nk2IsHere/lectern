@@ -40,9 +40,9 @@ extension _PropRowsMemo on _PropRows {
     _m.propFound.add(id);
   }
 
+  // alloc-cold: a store too small
   /// Makes the memos' store again with the store's capacity and the pools'
   /// sizes, with every set's memos and answers.
-  // alloc-cold: a store too small
   void _remakeMemo() {
     final old = _mw, oldM = _m, oldFound = found;
     final hw = old.highWater;

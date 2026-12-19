@@ -108,6 +108,89 @@ final class _PageCensus {
         'frames with a structure move $structMoves, with a snapshot read '
         '$snapMoves, answers emptied ${per(foundClears)} a frame, of $frames';
   }
+
+  // alloc-cold: a census, which route_bench asks for
+  /// The writer's begin of [frame], which tells the census what it copied
+  /// by region. The slot that it takes is filled with a pattern first, and
+  /// each byte that no longer holds it was copied. The bytes that it did
+  /// not copy get those of the slot published last, which they held.
+  bool probedBegin(_PropRows r, int frame) {
+    final c = this, l = r._w.layout, n = r._w.slots;
+    final held = r._w.describeHolds();
+    var pred = -1;
+    for (var k = 1; k <= n; k++) {
+      final s = (r._log.latest + k) % n;
+      if (s == r._log.latest) continue;
+      if (RegExp('reader [0-9]+:[0-9 ]* $s( |,|\$)').hasMatch(held)) continue;
+      pred = s;
+      break;
+    }
+    if (pred < 0 || r._log.slotFrames[pred] < 0) {
+      c.probeMisses++;
+      return r._w.begin(frame);
+    }
+    final arena = Pointer<Uint8>.fromAddress(
+      r._w.describe().addresses[pred],
+    ).asTypedList(l.size);
+    final from = l.persistent;
+    final saved = Uint8List.fromList(Uint8List.sublistView(arena, from));
+    arena.fillRange(from, arena.length, 0xA5);
+    final ok = r._w.begin(frame);
+    if (!ok || r._w.slot != pred) {
+      c.probeMisses++;
+      arena.setRange(from, arena.length, saved);
+      return ok;
+    }
+    c.probes++;
+    c.probedWriter += r._w.copiedBytes;
+    // A byte that the begin did not copy held what the slot published last
+    // holds, and gets it from there.
+    final last = Pointer<Uint8>.fromAddress(
+      r._w.describe().addresses[r._log.latest],
+    ).asTypedList(l.size);
+    for (var at = from; at < arena.length; at += chunkBytes) {
+      var copied = 0;
+      for (var i = at; i < at + chunkBytes; i++) {
+        if (arena[i] != 0xA5) {
+          copied++;
+        } else {
+          arena[i] = last[i];
+        }
+      }
+      final r = at < l.chunkTable
+          ? 0
+          : at < l.poolData.first
+          ? 1
+          : at < l.chunkStart
+          ? 2
+          : 3;
+      c.probed[r] += copied;
+    }
+    return ok;
+  }
+
+  // alloc-cold: a census, which route_bench asks for
+  /// Counts the pages of the published slot [s] of [r] that changed.
+  void pages(_PropRows r, int s) {
+    final c = this;
+    Uint8List u8(TypedData v) =>
+        v.buffer.asUint8List(v.offsetInBytes, v.lengthInBytes);
+    c.arena.take(
+      Pointer<Uint8>.fromAddress(
+        r._w.describe().addresses[s],
+      ).asTypedList(r._w.layout.size),
+      r._w.layout,
+      c.frames + 1,
+    );
+    c.take([
+      u8(r._crcs[s]),
+      u8(r._infos[s]),
+      u8(r._bits[s]),
+      u8(r._indexes[s]),
+      u8(r._parents[s]),
+      r._byteViews[s],
+    ]);
+  }
 }
 
 /// The whole arena of the published slot by region, as the writer's
@@ -128,7 +211,8 @@ final class _ArenaCensus {
 
   /// Per component, the entities that its change log held, summed.
   final logs = List<int>.filled(8, 0);
-  final stamped = List<int>.filled(16, 0), stampedBehind = List<int>.filled(16, 0);
+  final stamped = List<int>.filled(16, 0),
+      stampedBehind = List<int>.filled(16, 0);
 
   void stamp(int pool, int page, int frame) {
     if (page >= stampAt.length) return;
@@ -200,90 +284,5 @@ final class _ArenaCensus {
         'a frame: ${pools(stamped)}; in the last five: '
         '${pools(stampedBehind)}; change logs a frame by component: '
         '${pools(logs)}';
-  }
-}
-
-extension _PropRowsCensus on _PropRows {
-  /// The writer's begin of [frame], which tells the census what it copied
-  /// by region. The slot that it takes is filled with a pattern first, and
-  /// each byte that no longer holds it was copied. The bytes that it did
-  /// not copy get those of the slot published last, which they held.
-  // alloc-cold: a census, which route_bench asks for
-  bool _probedBegin(int frame) {
-    final c = census!, l = _w.layout, n = _w.slots;
-    final held = _w.describeHolds();
-    var pred = -1;
-    for (var k = 1; k <= n; k++) {
-      final s = (_log.latest + k) % n;
-      if (s == _log.latest) continue;
-      if (RegExp('reader [0-9]+:[0-9 ]* $s( |,|\$)').hasMatch(held)) continue;
-      pred = s;
-      break;
-    }
-    if (pred < 0 || _log.slotFrames[pred] < 0) {
-      c.probeMisses++;
-      return _w.begin(frame);
-    }
-    final arena = Pointer<Uint8>.fromAddress(
-      _w.describe().addresses[pred],
-    ).asTypedList(l.size);
-    final from = l.persistent;
-    final saved = Uint8List.fromList(Uint8List.sublistView(arena, from));
-    arena.fillRange(from, arena.length, 0xA5);
-    final ok = _w.begin(frame);
-    if (!ok || _w.slot != pred) {
-      c.probeMisses++;
-      arena.setRange(from, arena.length, saved);
-      return ok;
-    }
-    c.probes++;
-    c.probedWriter += _w.copiedBytes;
-    // A byte that the begin did not copy held what the slot published last
-    // holds, and gets it from there.
-    final last = Pointer<Uint8>.fromAddress(
-      _w.describe().addresses[_log.latest],
-    ).asTypedList(l.size);
-    for (var at = from; at < arena.length; at += chunkBytes) {
-      var copied = 0;
-      for (var i = at; i < at + chunkBytes; i++) {
-        if (arena[i] != 0xA5) {
-          copied++;
-        } else {
-          arena[i] = last[i];
-        }
-      }
-      final r = at < l.chunkTable
-          ? 0
-          : at < l.poolData.first
-          ? 1
-          : at < l.chunkStart
-          ? 2
-          : 3;
-      c.probed[r] += copied;
-    }
-    return ok;
-  }
-
-  /// Counts the pages of the published slot [s] that changed.
-  void _censusPages(int s) {
-    final c = census;
-    if (c == null) return;
-    Uint8List u8(TypedData v) =>
-        v.buffer.asUint8List(v.offsetInBytes, v.lengthInBytes);
-    c.arena.take(
-      Pointer<Uint8>.fromAddress(
-        _w.describe().addresses[s],
-      ).asTypedList(_w.layout.size),
-      _w.layout,
-      c.frames + 1,
-    );
-    c.take([
-      u8(_crcs[s]),
-      u8(_infos[s]),
-      u8(_bits[s]),
-      u8(_indexes[s]),
-      u8(_parents[s]),
-      _byteViews[s],
-    ]);
   }
 }

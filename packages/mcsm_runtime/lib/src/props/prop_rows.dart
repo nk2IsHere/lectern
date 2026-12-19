@@ -397,10 +397,12 @@ final class _PropRows {
     _w.publish();
     lap?.call('x.p.publish');
     _log.latest = s;
-    _censusPages(s);
+    census?.pages(this, s);
     published++;
     _memory.closeDue(published);
-    open = census == null ? _w.begin(++frame) : _probedBegin(++frame);
+    open = census == null
+        ? _w.begin(++frame)
+        : census!.probedBegin(this, ++frame);
     lap?.call('x.p.begin');
     if (open) {
       // A slot's first begin in a store copies the whole store.
