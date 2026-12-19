@@ -795,15 +795,15 @@ String _typeOfExt(String ext) => switch (ext) {
 /// View" and "Field of View Scale" keys feed).
 double cameraFov(GameSession s, GameAgent cam) {
   final p = s.propsOf(cam);
-  double value(String k, double d) {
-    final v = p.get(symbolOfLua(k))?.value;
-    return v is num ? v.toDouble() : d;
-  }
-
+  final fov = p.get(_fovKey)?.value, scale = p.get(_fovScaleKey)?.value;
   return f32(
-    f32(value('Field of View', 0)) * f32(value('Field of View Scale', 1)),
+    f32(fov is num ? fov.toDouble() : 0) *
+        f32(scale is num ? scale.toDouble() : 1),
   );
 }
+
+final _fovKey = symbolOfLua('Field of View');
+final _fovScaleKey = symbolOfLua('Field of View Scale');
 
 /// A camera's clip planes: "Clip Plane - Near" and "Clip Plane - Far" feed
 /// Camera +0x174 and +0x178, which the projection uses. The defaults are

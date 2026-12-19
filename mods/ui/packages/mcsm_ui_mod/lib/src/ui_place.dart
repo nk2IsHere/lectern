@@ -110,6 +110,16 @@ double agentPlace(
   int component, [
   String joint = '',
 ]) {
+  final values = agentPlaces(s, a, joint);
+  return values != null && component >= 1 && component <= placeComponents
+      ? values[component - 1]
+      : double.nan;
+}
+
+/// Every component of [agentPlace] in order, from 1, or null while the
+/// agent does not draw. The list is the agent's own and holds the place
+/// until the next tick's read.
+Float64List? agentPlaces(GameSession s, GameAgent a, [String joint = '']) {
   final p = _places[a] ??= _Place(); // alloc: an agent's first place
   if (p.frame != s.frame || p.clock != s.clock) {
     p
@@ -117,9 +127,7 @@ double agentPlace(
       ..clock = s.clock
       ..drawn = _placeInto(s, a, p, joint);
   }
-  return p.drawn && component >= 1 && component <= placeComponents
-      ? p.values[component - 1]
-      : double.nan;
+  return p.drawn ? p.values : null;
 }
 
 /// The number of components of [agentPlace].
