@@ -189,7 +189,11 @@ final class PrismUiState extends GameExtensionState {
       _sounds?.take(play);
 
   @override
-  Uint8List? takeFrame() => model.takeDelta();
+  Uint8List? takeFrame() {
+    final t = _parts;
+    if (t == null) return model.takeDelta();
+    return t.timeTake(model);
+  }
 
   @override
   Set<String> get replacedScenes => model.replaced;
@@ -367,7 +371,16 @@ final class _UiParts {
   final _sw = Stopwatch()..start();
   final _us = List<int>.filled(UiBindKind.values.length + 1, 0);
   final _count = List<int>.filled(UiBindKind.values.length, 0);
-  int _frames = 0, _liveMoves = 0, _live = -1;
+  int _frames = 0, _liveMoves = 0, _live = -1, _take = 0, _bytes = 0;
+
+  // alloc-cold: a timing, on with MCSM_UI_PARTS
+  Uint8List? timeTake(UiModel model) {
+    final t0 = _sw.elapsedTicks;
+    final out = model.takeDelta();
+    _take += _sw.elapsedTicks - t0;
+    _bytes += out?.length ?? 0;
+    return out;
+  }
 
   // alloc-cold: a timing, on with MCSM_UI_PARTS
   void timeUpdate(PrismUiState st, GameSession s) {
@@ -395,7 +408,9 @@ final class _UiParts {
       '${[for (final k in UiBindKind.values)
         if (_count[k.index] > 0) '${k.name} ${(_us[k.index] / f / _frames).toStringAsFixed(1)} (${(_count[k.index] / _frames).toStringAsFixed(1)})'].join(', ')}, '
       'chore sounds ${(_us.last / f / _frames).toStringAsFixed(1)}; '
-      'frames whose live agents moved $_liveMoves; '
+      'frames whose live agents moved $_liveMoves; the model\'s delta '
+      '${(_take / f / _frames).toStringAsFixed(1)} µs and '
+      '${(_bytes / _frames).toStringAsFixed(0)} bytes a frame; '
       'agents hidden, unchanged and read a frame with their µs: '
       '${[for (var k = 0; k < 3; k++) '${((UiAgentReader.readStats?[k] ?? 0) / _frames).toStringAsFixed(1)} (${((UiAgentReader.readStats?[3 + k] ?? 0) / f / _frames).toStringAsFixed(1)})'].join(', ')}; '
       'of the reads the place, the keys and the textures in µs a frame: '
