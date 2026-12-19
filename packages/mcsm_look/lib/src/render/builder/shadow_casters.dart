@@ -64,6 +64,18 @@ ShadowSceneBounds _build(BuildFrame f) {
     for (var ai = 0; ai < agents.length; ai++) {
       if (anys[ai] != 0) _unionInto(lo, hi, bx, ai * 6);
     }
+  } else if (scene.plain > 0) {
+    // A source whose changes ran past the walks that it keeps walks every
+    // agent for a while without keeping the rows.
+    scene.plain--;
+    for (var ai = 0; ai < agents.length; ai++) {
+      final a = agents[ai];
+      if (!a.visible || a.meshes.isEmpty) continue;
+      final u = unions.of(a);
+      if (!u.holds(a)) _agentUnion(f, a, boxes, u);
+      if (u.any) _unionInto(lo, hi, u.box, 0);
+    }
+    scene.every = true;
   } else {
     _unionsOfEvery(f, agents, boxes, unions, lo, hi);
   }
@@ -193,9 +205,10 @@ bool _unionsOfChanged(
   }
   final changes = source as ChangedAgents;
   final changed = _sceneChanged..clear();
-  if (!changes.changedSince(scene.walk, changed)) return false;
-  // More changes than agents cost more than a walk of every agent.
-  if (changed.length > agents.length) return false;
+  if (!changes.changedSince(scene.walk, changed)) {
+    scene.plain = _plainFrames;
+    return false;
+  }
   final seen = ++scene.seenStamp;
   for (var i = 0; i < changed.length; i++) {
     final a = changed[i];
@@ -209,6 +222,10 @@ bool _unionsOfChanged(
   scene.walk = changes.walks;
   return true;
 }
+
+/// The frames that walk every agent without keeping the rows after a source's
+/// changes ran past the walks that it keeps.
+const _plainFrames = 16;
 
 /// Unions the box at [o] of [b] (min x, y, z, max x, y, z) into [lo] and
 /// [hi]. A least corner equal to [lo] replaces it and a greatest one equal
@@ -360,6 +377,9 @@ final class _SceneUnions {
   var anys = Uint8List(0);
   // alloc: once per frame memory
   var boxes = Float64List(0);
+
+  /// The frames that walk every agent without keeping the rows still to come.
+  int plain = 0;
 
   /// The stamp of each place's last union in a frame of changes.
   // alloc: once per frame memory
