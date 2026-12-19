@@ -62,12 +62,7 @@ ShadowSceneBounds _build(BuildFrame f) {
   if (_unionsOfChanged(f, agents, boxes, unions)) {
     final anys = scene.anys, bx = scene.boxes;
     for (var ai = 0; ai < agents.length; ai++) {
-      if (anys[ai] == 0) continue;
-      final o = ai * 6;
-      for (var i = 0; i < 3; i++) {
-        if (_f(lo[i] - bx[o + i]) >= 0) lo[i] = bx[o + i];
-        if (_f(hi[i] - bx[o + 3 + i]) < 0) hi[i] = bx[o + 3 + i];
-      }
+      if (anys[ai] != 0) _unionInto(lo, hi, bx, ai * 6);
     }
   } else {
     _unionsOfEvery(f, agents, boxes, unions, lo, hi);
@@ -170,11 +165,7 @@ void _unionsOfEvery(
     final id = a.id;
     if (id >= 0) scene.placeAt(id, ai);
     final b = _unionAt(f, ai, a, boxes, unions);
-    if (b == null) continue;
-    for (var i = 0; i < 3; i++) {
-      if (_f(lo[i] - b[i]) >= 0) lo[i] = b[i];
-      if (_f(hi[i] - b[3 + i]) < 0) hi[i] = b[3 + i];
-    }
+    if (b != null) _unionInto(lo, hi, b, 0);
   }
   final source = f.source;
   scene
@@ -217,6 +208,16 @@ bool _unionsOfChanged(
   }
   scene.walk = changes.walks;
   return true;
+}
+
+/// Unions the box at [o] of [b] (min x, y, z, max x, y, z) into [lo] and
+/// [hi]. A least corner equal to [lo] replaces it and a greatest one equal
+/// to [hi] does not.
+void _unionInto(List<double> lo, List<double> hi, Float64List b, int o) {
+  for (var i = 0; i < 3; i++) {
+    if (_f(lo[i] - b[o + i]) >= 0) lo[i] = b[o + i];
+    if (_f(hi[i] - b[o + 3 + i]) < 0) hi[i] = b[o + 3 + i];
+  }
 }
 
 /// The agents that the source made again since the scene's unions, in
