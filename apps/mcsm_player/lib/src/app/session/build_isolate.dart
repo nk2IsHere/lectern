@@ -558,4 +558,7 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   extensions: f.extensions,
   storeFrame: f.storeFrame,
   store: f.store,
+  propsFrame: f.propsFrame,
+  propsStore: f.propsStore,
+  propsTables: f.propsTables,
 );
