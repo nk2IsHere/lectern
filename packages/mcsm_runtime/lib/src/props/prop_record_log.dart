@@ -10,7 +10,7 @@ part of 'property_store.dart';
 /// records that they wrote, each once, and a begin copies the info or the
 /// words of each record that the frames since its slot's last frame logged,
 /// once, from the slot just published. A slot further behind than the log
-/// gets both pools whole.
+/// gets both pools and every set's stamp whole.
 const _logFrames = 8;
 
 /// A log entry's kind above its record or entity, the words, the info or
@@ -36,6 +36,14 @@ final class _RecordLog {
 
   /// The slot that the store published last, -1 for none.
   int latest = -1;
+
+  /// Makes the next begin of each slot copy both pools and the stamps
+  /// whole, as one further behind than the log does, for a test.
+  void forgetAll() {
+    for (var s = 0; s < slotFrames.length; s++) {
+      if (slotFrames[s] >= 0) slotFrames[s] = 0;
+    }
+  }
 
   /// Whether the log holds the frames after [since] up to [frame].
   bool holds(int since, int frame) => frame - since < _logFrames - 1;
@@ -120,6 +128,16 @@ extension _PropRowsLog on _PropRows {
         di.setAll(0, si);
         dw.setAll(0, sw);
         copied = si.lengthInBytes + sw.lengthInBytes;
+        // Every set's stamp as well, which the log also no longer holds.
+        final t = _t.props, sa = _arenas[from], da = _arenas[s];
+        for (var id = 1; id < _w.highWater; id++) {
+          if (!_w.isAlive(id) || !t.has(id)) continue;
+          final l = t.locations[id];
+          final c = t.archetypeInfo[(l >>> 32) * _entryWords + _stampSlot];
+          final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+          da[i] = sa[i];
+          copied += 8;
+        }
       } else {
         final wordsAt = log.wordsAt, infoAt = log.infoAt;
         final stampAt = log.stampAt, t = _t.props;

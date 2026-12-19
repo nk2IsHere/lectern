@@ -22,6 +22,10 @@ extension PropStoreCheck on PropertyStore {
     return null;
   }
 
+  /// Makes the next begin of each slot copy what the log holds whole, as a
+  /// slot that a reader held longer than the log does, for a test.
+  void forgetLog() => _rows._log.forgetAll();
+
   /// Lets [set]'s entity go as the finalizer of a set that is gone does,
   /// for a test that cannot make the collector run. [set] is not used
   /// after.

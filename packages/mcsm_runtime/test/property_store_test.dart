@@ -647,6 +647,8 @@ void main() {
       final t = s.takeTables();
       a.apply(t);
       b.apply(t);
+      // Now and then a slot further behind than the log.
+      if (frame % 13 == 5) s.forgetLog();
       final store = s.storesMade, f = s.publish();
       expect(s.checkCopied(), isNull);
       expect(a.bind(store, f), isTrue);
