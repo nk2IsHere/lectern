@@ -21,8 +21,8 @@ import 'event_ring.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
 import 'part_clock.dart';
-import 'props_read_check.dart';
 import 'pose_store.dart';
+import 'props_read_check.dart';
 
 /// Builds each frame's [FrameSnapshot] from [game] (whose property store it
 /// tracks from now on).
