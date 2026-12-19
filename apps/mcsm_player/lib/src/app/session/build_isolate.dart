@@ -22,7 +22,6 @@ import 'frame_pairs.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'plan_trace.dart';
-import 'build_digests.dart';
 
 /// The UI side of the build isolate (the frame plans built off the UI
 /// isolate, over a replica of the game kept in step with the UI's).
