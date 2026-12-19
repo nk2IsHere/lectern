@@ -73,10 +73,10 @@ final class SimStore implements AnchorSink, PoseTarget {
   /// Stores made so far.
   int stores = 0;
 
-  int _capacity = 0, _joints = 0;
+  int _capacity = 0, _joints = 0, _meshes = 0;
 
   /// The least entities and pool records of a store made.
-  int leastCapacity = 64, leastJoints = 1024;
+  int leastCapacity = 64, leastJoints = 1024, leastMeshes = 256;
 
   /// Off, a store is made with the least sizes and doubles the size that
   /// runs out, without room for what the live names need.
@@ -85,7 +85,8 @@ final class SimStore implements AnchorSink, PoseTarget {
   /// The sizes that the next store doubles, set by a write that found no
   /// room, and a store made again smaller after the live names fell to a
   /// quarter of its entities.
-  bool _growCapacity = false, _growJoints = false, _shrink = false;
+  bool _growCapacity = false, _growJoints = false;
+  bool _growMeshes = false, _shrink = false;
 
   /// Every entity is written whole in the next frame.
   bool _full = true;
@@ -382,7 +383,7 @@ final class SimStore implements AnchorSink, PoseTarget {
     _open = w.begin(++_frame);
   }
 
-  bool get _growing => _growCapacity || _growJoints || _shrink;
+  bool get _growing => _growCapacity || _growJoints || _growMeshes || _shrink;
 
   void _clearNoted() {
     for (var i = 0; i < _posedIds.length; i++) {
@@ -514,12 +515,13 @@ final class SimStore implements AnchorSink, PoseTarget {
       keep: keep,
     );
     _joints = room(_joints, joints, leastJoints, _growJoints, keep: keep);
-    _growCapacity = _growJoints = _shrink = false;
+    _meshes = room(_meshes, 0, leastMeshes, _growMeshes, keep: true);
+    _growCapacity = _growJoints = _growMeshes = _shrink = false;
     _closeWriter();
     final w = _w = FrameWriter.create(
       simSchema,
       capacity: _capacity,
-      pools: {'Pose.joints': _joints},
+      pools: {'Pose.joints': _joints, 'LookState.meshList': _meshes},
       slots: 6,
       checked: checked,
     );
@@ -675,6 +677,7 @@ final class SimStore implements AnchorSink, PoseTarget {
       ..add(id)
       ..setSkeleton(id, -1);
     t.visibility.add(id);
+    t.lookState.add(id);
     t.order.add(id);
     t.attachment.add(id);
     _markFresh(id);

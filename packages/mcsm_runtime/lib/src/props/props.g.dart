@@ -9,6 +9,11 @@ const propsSchema = Schema('props', [
     FieldDef('flags', FieldType.u32),
     FieldDef('target', FieldType.i32),
     FieldDef('stamp', FieldType.f64),
+    FieldDef('deepMemo', FieldType.f64),
+    FieldDef('deepClock', FieldType.f64),
+    FieldDef('clean', FieldType.u8),
+    FieldDef('foundStruct', FieldType.f64),
+    FieldDef('foundSnaps', FieldType.u32),
   ]),
   ComponentDef('PropRecords', [
     FieldDef('crc', FieldType.u32, count: 2, pool: true),
@@ -17,7 +22,11 @@ const propsSchema = Schema('props', [
   ]),
   ComponentDef('PropIndex', [FieldDef('entries', FieldType.i32, pool: true)]),
   ComponentDef('PropParents', [FieldDef('ids', FieldType.i32, pool: true)]),
-  ComponentDef('PropBytes', [FieldDef('data', FieldType.u8, pool: true)]),
+  ComponentDef('PropFound', [
+    FieldDef('crc', FieldType.u32, count: 2, pool: true),
+    FieldDef('owner', FieldType.i32, pool: true),
+    FieldDef('hash', FieldType.i32, pool: true),
+  ]),
 ]);
 
 /// The tables of every component of a props store.
@@ -28,13 +37,13 @@ final class PropsTables {
       propRecords = PropRecordsTable(store),
       propIndex = PropIndexTable(store),
       propParents = PropParentsTable(store),
-      propBytes = PropBytesTable(store);
+      propFound = PropFoundTable(store);
 
   final PropsTable props;
   final PropRecordsTable propRecords;
   final PropIndexTable propIndex;
   final PropParentsTable propParents;
-  final PropBytesTable propBytes;
+  final PropFoundTable propFound;
 }
 
 /// The columns of Props in the bound slot of a store.
@@ -46,19 +55,29 @@ final class PropsTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 27;
+  static const _e = 36;
   static final _slots = RefSlots();
   static var _open = const <PropsTable>[];
   int _ref = 0;
   int _flags$b = 0;
   int _target$b = 0;
   int _stamp$b = 0;
+  int _deepMemo$b = 0;
+  int _deepClock$b = 0;
+  int _clean$b = 0;
+  int _foundStruct$b = 0;
+  int _foundSnaps$b = 0;
 
   @override
   void bindView(int e, int k) {
     _flags$b = (k << 12) + archetypeInfo[e + 8];
     _target$b = (k << 12) + archetypeInfo[e + 9];
     _stamp$b = (k << 11) + archetypeInfo[e + 10];
+    _deepMemo$b = (k << 11) + archetypeInfo[e + 11];
+    _deepClock$b = (k << 11) + archetypeInfo[e + 12];
+    _clean$b = (k << 14) + archetypeInfo[e + 13];
+    _foundStruct$b = (k << 11) + archetypeInfo[e + 14];
+    _foundSnaps$b = (k << 12) + archetypeInfo[e + 15];
   }
 
   @override
@@ -176,6 +195,195 @@ final class PropsTable extends Table {
       rawI64[i] = b;
     }
   }
+
+  @pragma('vm:prefer-inline')
+  double deepMemo(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 11] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDeepMemo(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 11];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get deepMemoBase => _deepMemo$b;
+
+  @pragma('vm:prefer-inline')
+  double deepMemoAt(int row) => rawF64[_deepMemo$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setDeepMemoAt(int row, double v) {
+    final i = _deepMemo$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double deepClock(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 12] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDeepClock(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 12];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get deepClockBase => _deepClock$b;
+
+  @pragma('vm:prefer-inline')
+  double deepClockAt(int row) => rawF64[_deepClock$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setDeepClockAt(int row, double v) {
+    final i = _deepClock$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int clean(int id) {
+    final l = locations[id];
+    return rawU8[((l & 0xFFFFF000) << 2) +
+        archetypeInfo[(l >>> 32) * _e + 13] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setClean(int id, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 13];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 2) + c + (l & 0xFFF);
+    if (rawU8[i] != v) {
+      changedIn(e, l, id);
+      rawU8[i] = v;
+    }
+  }
+
+  int get cleanBase => _clean$b;
+
+  @pragma('vm:prefer-inline')
+  int cleanAt(int row) => rawU8[_clean$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setCleanAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final i = _clean$b + row;
+    if (rawU8[i] != v) {
+      changedRow(row);
+      rawU8[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double foundStruct(int id) {
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 14] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFoundStruct(int id, double v) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 14];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF);
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  int get foundStructBase => _foundStruct$b;
+
+  @pragma('vm:prefer-inline')
+  double foundStructAt(int row) => rawF64[_foundStruct$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setFoundStructAt(int row, double v) {
+    final i = _foundStruct$b + row;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int foundSnaps(int id) {
+    final l = locations[id];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 15]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFoundSnaps(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 15];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawU32[i] != v) {
+      changedIn(e, l, id);
+      rawU32[i] = v;
+    }
+  }
+
+  int get foundSnapsBase => _foundSnaps$b;
+
+  @pragma('vm:prefer-inline')
+  int foundSnapsAt(int row) => rawU32[_foundSnaps$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setFoundSnapsAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final i = _foundSnaps$b + row;
+    if (rawU32[i] != v) {
+      changedRow(row);
+      rawU32[i] = v;
+    }
+  }
 }
 
 /// One entity's Props, read and written by field.
@@ -206,6 +414,36 @@ extension type const PropsRef._(int _bits) {
 
   @pragma('vm:prefer-inline')
   set stamp(double v) => _table.setStamp(id, v);
+
+  @pragma('vm:prefer-inline')
+  double get deepMemo => _table.deepMemo(id);
+
+  @pragma('vm:prefer-inline')
+  set deepMemo(double v) => _table.setDeepMemo(id, v);
+
+  @pragma('vm:prefer-inline')
+  double get deepClock => _table.deepClock(id);
+
+  @pragma('vm:prefer-inline')
+  set deepClock(double v) => _table.setDeepClock(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get clean => _table.clean(id);
+
+  @pragma('vm:prefer-inline')
+  set clean(int v) => _table.setClean(id, v);
+
+  @pragma('vm:prefer-inline')
+  double get foundStruct => _table.foundStruct(id);
+
+  @pragma('vm:prefer-inline')
+  set foundStruct(double v) => _table.setFoundStruct(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get foundSnaps => _table.foundSnaps(id);
+
+  @pragma('vm:prefer-inline')
+  set foundSnaps(int v) => _table.setFoundSnaps(id, v);
 }
 
 /// The columns of PropRecords in the bound slot of a store.
@@ -238,7 +476,7 @@ final class PropRecordsTable extends Table {
   }
 
   static const index = 1;
-  static const _e = 27;
+  static const _e = 36;
   static final _slots = RefSlots();
   static var _open = const <PropRecordsTable>[];
   static const crcStride = 2;
@@ -273,12 +511,12 @@ final class PropRecordsTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _crc$o = (k << 12) + archetypeInfo[e + 12];
-    _crc$n = (k << 12) + archetypeInfo[e + 13];
-    _info$o = (k << 12) + archetypeInfo[e + 14];
-    _info$n = (k << 12) + archetypeInfo[e + 15];
-    _words$o = (k << 12) + archetypeInfo[e + 16];
-    _words$n = (k << 12) + archetypeInfo[e + 17];
+    _crc$o = (k << 12) + archetypeInfo[e + 17];
+    _crc$n = (k << 12) + archetypeInfo[e + 18];
+    _info$o = (k << 12) + archetypeInfo[e + 19];
+    _info$n = (k << 12) + archetypeInfo[e + 20];
+    _words$o = (k << 12) + archetypeInfo[e + 21];
+    _words$n = (k << 12) + archetypeInfo[e + 22];
   }
 
   @override
@@ -293,14 +531,14 @@ final class PropRecordsTable extends Table {
   @pragma('vm:prefer-inline')
   int crcLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 13];
+    final c = archetypeInfo[(l >>> 32) * _e + 18];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int crcOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 12];
+    final c = archetypeInfo[(l >>> 32) * _e + 17];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -322,7 +560,7 @@ final class PropRecordsTable extends Table {
     );
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 12];
+    final c = archetypeInfo[e + 17];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * crcStride + k;
     if (_crc[at] != v) {
@@ -338,7 +576,7 @@ final class PropRecordsTable extends Table {
     resizeCrc(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 12];
+    final c = archetypeInfo[e + 17];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * crcStride; j++) {
@@ -384,14 +622,14 @@ final class PropRecordsTable extends Table {
   @pragma('vm:prefer-inline')
   int infoLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 15];
+    final c = archetypeInfo[(l >>> 32) * _e + 20];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int infoOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 14];
+    final c = archetypeInfo[(l >>> 32) * _e + 19];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -413,7 +651,7 @@ final class PropRecordsTable extends Table {
     );
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 14];
+    final c = archetypeInfo[e + 19];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * infoStride + k;
     if (_info[at] != v) {
@@ -430,7 +668,7 @@ final class PropRecordsTable extends Table {
     resizeInfo(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 14];
+    final c = archetypeInfo[e + 19];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * infoStride; j++) {
@@ -476,14 +714,14 @@ final class PropRecordsTable extends Table {
   @pragma('vm:prefer-inline')
   int wordsLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 17];
+    final c = archetypeInfo[(l >>> 32) * _e + 22];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int wordsOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 16];
+    final c = archetypeInfo[(l >>> 32) * _e + 21];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -498,7 +736,7 @@ final class PropRecordsTable extends Table {
     assert(i >= 0 && k >= 0 && k < wordsStride && i < wordsLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 16];
+    final c = archetypeInfo[e + 21];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * wordsStride + k;
     scratchD[0] = v;
@@ -517,7 +755,7 @@ final class PropRecordsTable extends Table {
     resizeWords(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 16];
+    final c = archetypeInfo[e + 21];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * wordsStride; j++) {
@@ -622,7 +860,7 @@ final class PropIndexTable extends Table {
   }
 
   static const index = 2;
-  static const _e = 27;
+  static const _e = 36;
   static final _slots = RefSlots();
   static var _open = const <PropIndexTable>[];
   static const entriesStride = 1;
@@ -640,8 +878,8 @@ final class PropIndexTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _entries$o = (k << 12) + archetypeInfo[e + 19];
-    _entries$n = (k << 12) + archetypeInfo[e + 20];
+    _entries$o = (k << 12) + archetypeInfo[e + 24];
+    _entries$n = (k << 12) + archetypeInfo[e + 25];
   }
 
   @override
@@ -656,14 +894,14 @@ final class PropIndexTable extends Table {
   @pragma('vm:prefer-inline')
   int entriesLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 20];
+    final c = archetypeInfo[(l >>> 32) * _e + 25];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int entriesOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 19];
+    final c = archetypeInfo[(l >>> 32) * _e + 24];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -680,7 +918,7 @@ final class PropIndexTable extends Table {
     );
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 19];
+    final c = archetypeInfo[e + 24];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_entries[at] != v) {
@@ -697,7 +935,7 @@ final class PropIndexTable extends Table {
     resizeEntries(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 19];
+    final c = archetypeInfo[e + 24];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * entriesStride; j++) {
@@ -776,7 +1014,7 @@ final class PropParentsTable extends Table {
   }
 
   static const index = 3;
-  static const _e = 27;
+  static const _e = 36;
   static final _slots = RefSlots();
   static var _open = const <PropParentsTable>[];
   static const idsStride = 1;
@@ -794,8 +1032,8 @@ final class PropParentsTable extends Table {
 
   @override
   void bindView(int e, int k) {
-    _ids$o = (k << 12) + archetypeInfo[e + 22];
-    _ids$n = (k << 12) + archetypeInfo[e + 23];
+    _ids$o = (k << 12) + archetypeInfo[e + 27];
+    _ids$n = (k << 12) + archetypeInfo[e + 28];
   }
 
   @override
@@ -810,14 +1048,14 @@ final class PropParentsTable extends Table {
   @pragma('vm:prefer-inline')
   int idsLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 23];
+    final c = archetypeInfo[(l >>> 32) * _e + 28];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int idsOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 22];
+    final c = archetypeInfo[(l >>> 32) * _e + 27];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -832,7 +1070,7 @@ final class PropParentsTable extends Table {
     assert(i >= 0 && v >= -0x80000000 && v <= 0x7FFFFFFF && i < idsLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 22];
+    final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_ids[at] != v) {
@@ -848,7 +1086,7 @@ final class PropParentsTable extends Table {
     resizeIds(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 22];
+    final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * idsStride; j++) {
@@ -909,44 +1147,68 @@ extension type const PropParentsRef._(int _bits) {
   void writeIds(Int32List src) => _table.writeIds(id, src);
 }
 
-/// The columns of PropBytes in the bound slot of a store.
-final class PropBytesTable extends Table {
+/// The columns of PropFound in the bound slot of a store.
+final class PropFoundTable extends Table {
   // alloc-cold: a table is made once per store
-  factory PropBytesTable(FrameStore store) {
-    final p0 = store.poolViews(5);
-    return PropBytesTable._(store, p0.u8());
+  factory PropFoundTable(FrameStore store) {
+    final p0 = store.poolViews(5),
+        p1 = store.poolViews(6),
+        p2 = store.poolViews(7);
+    return PropFoundTable._(store, p0.u32(), p1.i32(), p2.i32());
   }
 
   // alloc-cold: a table is made once per store
-  PropBytesTable._(FrameStore store, this._data$s)
-    : _data = _data$s.last,
-      _data$at = store.layout.poolData[5],
+  PropFoundTable._(FrameStore store, this._crc$s, this._owner$s, this._hash$s)
+    : _crc = _crc$s.last,
+      _owner = _owner$s.last,
+      _hash = _hash$s.last,
+      _crc$at = store.layout.poolData[5],
+      _owner$at = store.layout.poolData[6],
+      _hash$at = store.layout.poolData[7],
       super(store, index, entryWords: _e) {
     _ref = _slots.open();
     _open = RefSlots.place(_open, _ref, this);
   }
 
   static const index = 4;
-  static const _e = 27;
+  static const _e = 36;
   static final _slots = RefSlots();
-  static var _open = const <PropBytesTable>[];
-  static const dataStride = 1;
-  static const _data$pool = 5;
+  static var _open = const <PropFoundTable>[];
+  static const crcStride = 2;
+  static const _crc$pool = 5;
+  static const ownerStride = 1;
+  static const _owner$pool = 6;
+  static const hashStride = 1;
+  static const _hash$pool = 7;
   int _ref = 0;
-  final List<Uint8List> _data$s;
-  Uint8List _data;
-  final int _data$at;
-  int _data$o = 0, _data$n = 0;
+  final List<Uint32List> _crc$s;
+  Uint32List _crc;
+  final List<Int32List> _owner$s;
+  Int32List _owner;
+  final List<Int32List> _hash$s;
+  Int32List _hash;
+  final int _crc$at;
+  final int _owner$at;
+  final int _hash$at;
+  int _crc$o = 0, _crc$n = 0;
+  int _owner$o = 0, _owner$n = 0;
+  int _hash$o = 0, _hash$n = 0;
 
   @override
   void bindPools(int slot) {
-    _data = _data$s[slot];
+    _crc = _crc$s[slot];
+    _owner = _owner$s[slot];
+    _hash = _hash$s[slot];
   }
 
   @override
   void bindView(int e, int k) {
-    _data$o = (k << 12) + archetypeInfo[e + 25];
-    _data$n = (k << 12) + archetypeInfo[e + 26];
+    _crc$o = (k << 12) + archetypeInfo[e + 30];
+    _crc$n = (k << 12) + archetypeInfo[e + 31];
+    _owner$o = (k << 12) + archetypeInfo[e + 32];
+    _owner$n = (k << 12) + archetypeInfo[e + 33];
+    _hash$o = (k << 12) + archetypeInfo[e + 34];
+    _hash$n = (k << 12) + archetypeInfo[e + 35];
   }
 
   @override
@@ -954,91 +1216,266 @@ final class PropBytesTable extends Table {
 
   /// Returns the ref of [id], which reads and writes it by field.
   @pragma('vm:prefer-inline')
-  PropBytesRef ref(int id) => PropBytesRef._(_ref << 20 | id);
+  PropFoundRef ref(int id) => PropFoundRef._(_ref << 20 | id);
 
-  Uint8List get dataData => _data;
+  Uint32List get crcData => _crc;
 
   @pragma('vm:prefer-inline')
-  int dataLength(int id) {
+  int crcLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 26];
+    final c = archetypeInfo[(l >>> 32) * _e + 31];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
-  int dataOffset(int id) {
+  int crcOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 25];
+    final c = archetypeInfo[(l >>> 32) * _e + 30];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
-  int data(int id, int i) {
-    assert(i >= 0 && i < dataLength(id));
-    return _data[dataOffset(id) + i];
+  int crc(int id, int i, int k) {
+    assert(i >= 0 && i < crcLength(id) && k >= 0 && k < crcStride);
+    return _crc[crcOffset(id) + i * crcStride + k];
   }
 
   @pragma('vm:prefer-inline')
-  void setData(int id, int i, int v) {
-    assert(i >= 0 && v >= 0 && v <= 0xFF && i < dataLength(id));
+  void setCrc(int id, int i, int k, int v) {
+    assert(
+      i >= 0 &&
+          k >= 0 &&
+          k < crcStride &&
+          v >= 0 &&
+          v <= 0xFFFFFFFF &&
+          i < crcLength(id),
+    );
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 25];
+    final c = archetypeInfo[e + 30];
     if (c == 0) absent(id);
-    final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
-    if (_data[at] != v) {
-      poolChanged(e, l, id, _data$at + at * 1);
-      _data[at] = v;
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i * crcStride + k;
+    if (_crc[at] != v) {
+      poolChanged(e, l, id, _crc$at + at * 4);
+      _crc[at] = v;
     }
   }
 
-  void resizeData(int id, int length) =>
-      store.resizePool(_data$pool, id, length);
+  void resizeCrc(int id, int length) => store.resizePool(_crc$pool, id, length);
 
-  void writeData(int id, Uint8List src) {
-    final n = src.length ~/ dataStride;
-    resizeData(id, n);
+  void writeCrc(int id, Uint32List src) {
+    final n = src.length ~/ crcStride;
+    resizeCrc(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 25];
+    final c = archetypeInfo[e + 30];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
-    for (var j = 0; j < n * dataStride; j++) {
+    for (var j = 0; j < n * crcStride; j++) {
       final at = o + j;
-      if (_data[at] != src[j]) {
-        poolChanged(e, l, id, _data$at + at * 1);
-        _data[at] = src[j];
+      if (_crc[at] != src[j]) {
+        poolChanged(e, l, id, _crc$at + at * 4);
+        _crc[at] = src[j];
       }
     }
   }
 
   @pragma('vm:prefer-inline')
-  int dataLengthAt(int row) => rawU32[_data$n + row];
+  int crcLengthAt(int row) => rawU32[_crc$n + row];
 
   @pragma('vm:prefer-inline')
-  int dataOffsetAt(int row) => rawU32[_data$o + row];
+  int crcOffsetAt(int row) => rawU32[_crc$o + row];
 
   @pragma('vm:prefer-inline')
-  int dataAt(int row, int i) {
-    assert(i >= 0 && i < dataLengthAt(row));
-    return _data[rawU32[_data$o + row] + i];
+  int crcAt(int row, int i, int k) {
+    assert(i >= 0 && i < crcLengthAt(row) && k >= 0 && k < crcStride);
+    return _crc[rawU32[_crc$o + row] + i * crcStride + k];
   }
 
   @pragma('vm:prefer-inline')
-  void setDataAt(int row, int i, int v) {
-    assert(i >= 0 && v >= 0 && v <= 0xFF && i < dataLengthAt(row));
-    final at = rawU32[_data$o + row] + i;
-    if (_data[at] != v) {
-      poolChangedRow(row, _data$at + at * 1);
-      _data[at] = v;
+  void setCrcAt(int row, int i, int k, int v) {
+    assert(
+      i >= 0 &&
+          k >= 0 &&
+          k < crcStride &&
+          v >= 0 &&
+          v <= 0xFFFFFFFF &&
+          i < crcLengthAt(row),
+    );
+    final at = rawU32[_crc$o + row] + i * crcStride + k;
+    if (_crc[at] != v) {
+      poolChangedRow(row, _crc$at + at * 4);
+      _crc[at] = v;
+    }
+  }
+
+  Int32List get ownerData => _owner;
+
+  @pragma('vm:prefer-inline')
+  int ownerLength(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 33];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int ownerOffset(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 32];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int owner(int id, int i) {
+    assert(i >= 0 && i < ownerLength(id));
+    return _owner[ownerOffset(id) + i];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setOwner(int id, int i, int v) {
+    assert(
+      i >= 0 && v >= -0x80000000 && v <= 0x7FFFFFFF && i < ownerLength(id),
+    );
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 32];
+    if (c == 0) absent(id);
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
+    if (_owner[at] != v) {
+      poolChanged(e, l, id, _owner$at + at * 4);
+      _owner[at] = v;
+    }
+  }
+
+  void resizeOwner(int id, int length) =>
+      store.resizePool(_owner$pool, id, length);
+
+  void writeOwner(int id, Int32List src) {
+    final n = src.length ~/ ownerStride;
+    resizeOwner(id, n);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 32];
+    if (c == 0) absent(id);
+    final o = rawU32[(l & 0xFFFFFFFF) + c];
+    for (var j = 0; j < n * ownerStride; j++) {
+      final at = o + j;
+      if (_owner[at] != src[j]) {
+        poolChanged(e, l, id, _owner$at + at * 4);
+        _owner[at] = src[j];
+      }
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int ownerLengthAt(int row) => rawU32[_owner$n + row];
+
+  @pragma('vm:prefer-inline')
+  int ownerOffsetAt(int row) => rawU32[_owner$o + row];
+
+  @pragma('vm:prefer-inline')
+  int ownerAt(int row, int i) {
+    assert(i >= 0 && i < ownerLengthAt(row));
+    return _owner[rawU32[_owner$o + row] + i];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setOwnerAt(int row, int i, int v) {
+    assert(
+      i >= 0 && v >= -0x80000000 && v <= 0x7FFFFFFF && i < ownerLengthAt(row),
+    );
+    final at = rawU32[_owner$o + row] + i;
+    if (_owner[at] != v) {
+      poolChangedRow(row, _owner$at + at * 4);
+      _owner[at] = v;
+    }
+  }
+
+  Int32List get hashData => _hash;
+
+  @pragma('vm:prefer-inline')
+  int hashLength(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 35];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int hashOffset(int id) {
+    final l = locations[id];
+    final c = archetypeInfo[(l >>> 32) * _e + 34];
+    return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
+  }
+
+  @pragma('vm:prefer-inline')
+  int hash(int id, int i) {
+    assert(i >= 0 && i < hashLength(id));
+    return _hash[hashOffset(id) + i];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setHash(int id, int i, int v) {
+    assert(i >= 0 && v >= -0x80000000 && v <= 0x7FFFFFFF && i < hashLength(id));
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 34];
+    if (c == 0) absent(id);
+    final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
+    if (_hash[at] != v) {
+      poolChanged(e, l, id, _hash$at + at * 4);
+      _hash[at] = v;
+    }
+  }
+
+  void resizeHash(int id, int length) =>
+      store.resizePool(_hash$pool, id, length);
+
+  void writeHash(int id, Int32List src) {
+    final n = src.length ~/ hashStride;
+    resizeHash(id, n);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 34];
+    if (c == 0) absent(id);
+    final o = rawU32[(l & 0xFFFFFFFF) + c];
+    for (var j = 0; j < n * hashStride; j++) {
+      final at = o + j;
+      if (_hash[at] != src[j]) {
+        poolChanged(e, l, id, _hash$at + at * 4);
+        _hash[at] = src[j];
+      }
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int hashLengthAt(int row) => rawU32[_hash$n + row];
+
+  @pragma('vm:prefer-inline')
+  int hashOffsetAt(int row) => rawU32[_hash$o + row];
+
+  @pragma('vm:prefer-inline')
+  int hashAt(int row, int i) {
+    assert(i >= 0 && i < hashLengthAt(row));
+    return _hash[rawU32[_hash$o + row] + i];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setHashAt(int row, int i, int v) {
+    assert(
+      i >= 0 && v >= -0x80000000 && v <= 0x7FFFFFFF && i < hashLengthAt(row),
+    );
+    final at = rawU32[_hash$o + row] + i;
+    if (_hash[at] != v) {
+      poolChangedRow(row, _hash$at + at * 4);
+      _hash[at] = v;
     }
   }
 }
 
-/// One entity's PropBytes, read and written by field.
-extension type const PropBytesRef._(int _bits) {
+/// One entity's PropFound, read and written by field.
+extension type const PropFoundRef._(int _bits) {
   @pragma('vm:prefer-inline')
-  PropBytesTable get _table => PropBytesTable._open[_bits >> 20];
+  PropFoundTable get _table => PropFoundTable._open[_bits >> 20];
 
   @pragma('vm:prefer-inline')
   int get id => _bits & 0xFFFFF;
@@ -1046,15 +1483,39 @@ extension type const PropBytesRef._(int _bits) {
   @pragma('vm:prefer-inline')
   bool get has => _table.has(id);
 
-  int get dataLength => _table.dataLength(id);
+  int get crcLength => _table.crcLength(id);
 
   @pragma('vm:prefer-inline')
-  int data(int i) => _table.data(id, i);
+  int crc(int i, int k) => _table.crc(id, i, k);
 
   @pragma('vm:prefer-inline')
-  void setData(int i, int v) => _table.setData(id, i, v);
+  void setCrc(int i, int k, int v) => _table.setCrc(id, i, k, v);
 
-  void resizeData(int length) => _table.resizeData(id, length);
+  void resizeCrc(int length) => _table.resizeCrc(id, length);
 
-  void writeData(Uint8List src) => _table.writeData(id, src);
+  void writeCrc(Uint32List src) => _table.writeCrc(id, src);
+
+  int get ownerLength => _table.ownerLength(id);
+
+  @pragma('vm:prefer-inline')
+  int owner(int i) => _table.owner(id, i);
+
+  @pragma('vm:prefer-inline')
+  void setOwner(int i, int v) => _table.setOwner(id, i, v);
+
+  void resizeOwner(int length) => _table.resizeOwner(id, length);
+
+  void writeOwner(Int32List src) => _table.writeOwner(id, src);
+
+  int get hashLength => _table.hashLength(id);
+
+  @pragma('vm:prefer-inline')
+  int hash(int i) => _table.hash(id, i);
+
+  @pragma('vm:prefer-inline')
+  void setHash(int i, int v) => _table.setHash(id, i, v);
+
+  void resizeHash(int length) => _table.resizeHash(id, length);
+
+  void writeHash(Int32List src) => _table.writeHash(id, src);
 }

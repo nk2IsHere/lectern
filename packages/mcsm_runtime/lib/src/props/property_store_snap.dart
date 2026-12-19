@@ -50,6 +50,9 @@ extension PropertyStoreSnap on PropertyStore {
       ..addAll(r.list(r.ref<PropSet>));
     r.setInto(_queued, r.ref<PropSet>);
     r.mapInto(embeddedParent, r.ref<Map>, r.ref<Map>);
+    _tracking = false;
+    _dirty.clear();
+    _byId.clear();
   }
 
   /// Marks every named set's children so far as the session's construction

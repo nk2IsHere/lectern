@@ -11,14 +11,13 @@ extension PropSetFound on PropSet {
   /// Empties the answers unless they were found at [struct] and [snaps].
   @pragma('vm:prefer-inline')
   void _holdFound(int struct, int snaps) {
-    final t = _rows._m.memo;
+    final t = _rows._t.props;
     if (t.foundStruct(_e) == struct && t.foundSnaps(_e) == snaps) return;
     t
       ..setFoundStruct(_e, struct.toDouble())
       ..setFoundSnaps(_e, snaps);
     final r = _rows, n = r.foundCount(_e);
     if (n == 0) return;
-    r.census?.foundClears++;
     r.foundSlots.fillRange(_fx, _fx + _fmask + 1, 0);
     r.found.fillRange(_fnd, _fnd + n, null);
     r.resizeFound(_e, 0);

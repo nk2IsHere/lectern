@@ -2,33 +2,24 @@
 // (see formats/telltale/engine-api/properties.md).
 import 'dart:async';
 import 'dart:collection';
-import 'dart:ffi' show Int64, Int64Pointer, Pointer, Uint8, Uint8Pointer;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
-    show KeyMarks, PropKeys, SliceAgent, lowerName, manifestValueOrigin;
+    show KeyMarks, SliceAgent, lowerName, manifestValueOrigin;
 import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../core/runtime.dart' show manifestAgentKeys;
 import 'props.g.dart';
-import 'props_memo.g.dart';
 
-part 'prop_backed.dart';
-part 'prop_bytes.dart';
-part 'prop_census.dart';
-part 'prop_memo.dart';
-part 'prop_record_log.dart';
-part 'prop_check.dart';
 part 'prop_rows.dart';
 part 'prop_set.dart';
 part 'prop_set_found.dart';
 part 'prop_set_rows.dart';
 part 'prop_set_keys.dart';
 part 'prop_set_snap.dart';
-part 'prop_tables.dart';
-part 'props_reader.dart';
+part 'prop_delta.dart';
 part 'prop_value.dart';
 part 'prop_words.dart';
 part 'property_store_snap.dart';
@@ -47,132 +38,145 @@ class PropertyStore {
   final _rows = _PropRows();
   int _ids = 0;
 
-  /// Publishes the sim's open frame of the store's own store and begins
-  /// the next one, at the end of a game frame. Returns the frame published,
-  /// 0 when no frame was open.
-  int publish() {
-    final f = _rows.open ? _rows.frame : 0;
-    _rows.census
-      ?..struct = structClock
-      ..snaps = PropSet._snapReads;
-    _rows.publish();
-    return f;
+  // --- Replication ----------------------------------------------------------
+  bool _tracking = false;
+  final _dirty = <PropSet>[];
+
+  /// Starts recording changes for [takeDelta]: every set made so far goes
+  /// whole in the first delta (detached ones when a set references them).
+  void startTracking() {
+    if (_tracking) return;
+    _tracking = true;
+    final strings = _rows.strings;
+    _rows.newStrings = [
+      for (var i = 0; i < strings.length; i++)
+        if (strings[i] != null) i,
+    ];
+    for (final s in _sets.values) {
+      s?._noteAll();
+    }
   }
 
-  /// The snapshot reads of property sets so far, which set versions and
-  /// clocks back.
-  int get snapReads => PropSet._snapReads;
+  bool get tracking => _tracking;
 
-  /// The count of the store's own stores made so far, which a published
-  /// frame belongs to the last of.
-  int get storesMade => _rows.stores;
-
-  /// The table changes of the store's own store since the last call, which
-  /// its readers apply with the frame ([PropsReader.apply]), null when
-  /// none. The first call sends the store whole.
-  PropTables? takeTables() {
-    // The values that go into the bytes go first: an encoding that makes
-    // the store again then starts the new store in these tables.
-    _rows.encodePending();
-    return _rows.takeTables(structClock + PropSet._snapReads);
+  /// [p]'s id for a reference, sending it whole if the replica hasn't had it.
+  int _ref(PropSet p) {
+    p._local = false;
+    if (!p._sent && !p._queued) p._noteAll();
+    return p.id;
   }
 
-  /// Encodes the values of the object form written or changed in place in
-  /// the frame into the store's bytes, which [takeTables] does first.
-  void encodePending() => _rows.encodePending();
+  /// The changes since the last delta (or [startTracking]): each changed
+  /// set once — whole when new or cleared, else its changed keys and, when
+  /// they changed, its parents, write target and flags.
+  PropDelta takeDelta() {
+    if (!_tracking || _dirty.isEmpty) return const PropDelta([]);
+    _out.begin();
+    final sets = <PropSetChange>[];
+    // References can queue sets the replica hasn't had: the list grows.
+    for (var i = 0; i < _dirty.length; i++) {
+      sets.add(_dirty[i]._change(_out));
+    }
+    _dirty.clear();
+    return _delta(sets);
+  }
 
-  /// The frames published, the bytes that the last begin copied forward
-  /// and the publishes that found every slot held, each of which made the
-  /// store again.
-  String get publishCensus =>
-      'props store: ${_rows.published} frames published, '
-      '${_rows.copiedFrames == 0 ? 0 : _rows.copiedTotal ~/ _rows.copiedFrames} '
-      'bytes copied forward a frame of ${_rows.copiedFrames}, '
-      '${_rows.slotWaits} slot waits, ${_rows.stores} stores, '
-      '${_rows._log.wholes} slots behind the record log'
-      '${_rows.census == null ? '' : '; ${_rows.census!.describe()}'}';
+  /// The next delta's key records.
+  final _out = _DeltaOut();
 
-  /// Times the parts of [publish] as sections of the extraction's parts
-  /// (`MCSM_EXTRACT_PARTS`).
-  set publishLap(void Function(String section)? lap) => _rows.lap = lap;
+  /// A replica's type names and Strings.
+  final _in = _DeltaIn();
 
-  /// Counts the pages of the pools that each frame changes, for
-  /// [publishCensus]. It copies every pool once a frame.
-  set censusPages(bool on) => _rows.census = on ? _PageCensus() : null;
-
-  /// A reader of the sim's published store that a replica reads the values
-  /// of its named sets from ([PropSet.get], [PropSet.own]), in place of its
-  /// own records.
-  PropsReader? backing;
+  /// A replica's sets by the tracked store's ids.
+  final _byId = <int, PropSet>{};
 
   /// The set the store holds under [key] (`agent:<name>`, `runtime:<name>`,
   /// a lower-cased `.prop` file), if any.
-  /// A replica that reads in place makes the set of a key that the
-  /// published store holds at its first ask, as no delta makes the sim's
-  /// sets on it: the build's and the UI's prefs, `prefs.prop`.
-  PropSet? byStoreKey(String key) {
-    if (_sets[key] case final s?) return s;
-    final b = backing;
-    if (b == null || b.setOf(key) <= 0) return null;
-    // alloc: a set that the published store holds, made at its first ask
-    return _sets[key] = PropSet._(this, key, key);
-  }
+  PropSet? byStoreKey(String key) => _sets[key];
 
-  /// Takes a frame's changes from the published store that [backing] reads:
-  /// the keys written mark and count, a structure move marks every key, and
-  /// the changed sets that this store has made become [applied].
-  void applyTables(PropTables? t) {
-    final b = backing;
-    if (t == null || b == null || identical(t, _tablesApplied)) {
+  /// Applies a tracked store's [delta] (this store is its replica): sets are
+  /// found by store key (made here first by a read, or new) or by id, then
+  /// take the delta's keys, parents, write target and flags. Each changed
+  /// set's version moves.
+  void applyDelta(PropDelta delta) {
+    if (delta.sets.isEmpty) {
       _applied = const [];
       return;
     }
-    _tablesApplied = t;
-    if (t.structMoved || t.descriptor != null) {
-      structClock++;
-      sharedStructClock++;
-      _keyMarks?.markAll();
-    }
-    if (t.descriptor != null) {
-      // A store sent whole names no written keys and no changed sets: the
-      // changes since the last tables, as many as a fast-forward makes, are
-      // in it. Every key counts as written and every set as changed.
-      for (final c in _watched.values) {
-        c.count++;
-      }
-      // alloc: a store sent whole
-      _applied = [for (final s in _sets.values) ?s];
-      return;
-    }
-    final marked = t.marked;
-    // The inherited answers of the sets that the store does not read in
-    // place go with any write. The structure clock stays, as the delta left
-    // it: the particles' params and the look's memos read again when it
-    // moves.
-    if (marked.isNotEmpty) answersClock++;
-    for (var i = 0; i < marked.length; i++) {
-      final crc = marked[i];
-      _keyMarks?.mark(crc);
-      _watched[crc]?.count++;
-    }
-    if (t.changed.isEmpty) {
-      _applied = const [];
-      return;
-    }
-    // alloc: a frame that changed sets
+    final words = _in..begin(delta);
+    final keys = delta.keys;
+    final bits = keys is Int64List ? keys : Int64List.fromList(keys);
+    final floats = bits.buffer.asFloat64List(bits.offsetInBytes, bits.length);
+    var object = 0;
     final sets = _applied = <PropSet>[];
-    for (final e in t.changed) {
-      final key = e < b.keyOf.length ? b.keyOf[e] : null;
-      if (key == null) continue;
-      if (_sets[key] case final s?) sets.add(s);
+    for (final c in delta.sets) {
+      var s = _byId[c.id];
+      if (s == null) {
+        final key = c.storeKey;
+        if (key == null) {
+          s = PropSet._(this, c.name);
+        } else {
+          s = _sets[key] ??= PropSet._(this, c.name, key);
+        }
+        _byId[c.id] = s;
+        onReplicated?.call(s);
+      }
+      sets.add(s);
+    }
+    for (final (i, c) in delta.sets.indexed) {
+      final s = sets[i];
+      if (c.full) {
+        s._clearKeys();
+        structClock++;
+        sharedStructClock++;
+        _keyMarks?.markAll();
+      }
+      final tail = c.tail ?? c.count;
+      var at = c.first;
+      for (var j = 0; j < c.count; j++) {
+        final k = bits[at], head = bits[at + 1];
+        final form = head & 0xFFFFFFFF;
+        _touch(k, s);
+        final removed = form == _removedForm;
+        if (removed || j >= tail) s._dropKey(k);
+        if (removed) {
+          at += 2;
+          continue;
+        }
+        final v = words.value(delta, bits, floats, at, head, object);
+        if (form == _formObject) object++;
+        at += 2 + _formWords(form);
+        s._putKey(k, v);
+      }
+      if (c.parents case final ps?) {
+        structClock++;
+        sharedStructClock++;
+        _keyMarks?.markAll();
+        for (final p in s.parents) {
+          p._children.remove(s);
+        }
+        s.parents
+          ..clear()
+          ..addAll([for (final id in ps) _byId[id]!]);
+        s._writeParents();
+        for (final p in s.parents) {
+          p._children.add(s);
+        }
+      }
+      if (c.writeTarget case final t?) {
+        s._setTarget(t == 0 ? null : _byId[t]);
+      }
+      if (c.flags case final f?) s._flags = f;
+      s._bump();
     }
   }
 
-  PropTables? _tablesApplied;
-
-  /// The sets that the last [applyTables] changed.
+  /// The sets that the last [applyDelta] changed, in the delta's order.
   List<PropSet> get applied => _applied;
   List<PropSet> _applied = const [];
+
+  /// A replica set made from a delta (the runtime marks agent sets layered).
+  void Function(PropSet set)? onReplicated;
 
   /// True for a container value that holds, itself or within, a container
   /// that another object is keyed by, such as the set of an embedded
@@ -189,10 +193,6 @@ class PropertyStore {
   /// Bumped whenever any set's parent list changes or a set's keys are
   /// cleared wholesale: every inherited value may have moved.
   int structClock = 0;
-
-  /// Moves on a replica with each frame that wrote keys, which the inherited
-  /// answers of its own sets hold for as well as [structClock].
-  int answersClock = 0;
 
   /// [structClock]'s changes that can move another set's values: on a set
   /// some set inherits from. A change on a set nothing inherits from moves
@@ -256,7 +256,6 @@ class PropertyStore {
   void _touch(int crc, PropSet set) {
     set._forget(crc);
     _keyMarks?.mark(crc);
-    if (_rows.tablesOn) _rows.noteTouched(crc);
     if (_watched.isEmpty) return;
     final c = _watched[crc];
     if (c == null) return;

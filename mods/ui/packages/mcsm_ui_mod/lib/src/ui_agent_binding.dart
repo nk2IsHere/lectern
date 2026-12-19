@@ -3,7 +3,6 @@
 // name)`), every agent of a scene (`"mirror"`, ui_scene_mirror.dart) or a
 // chore's play (`"chore"`). They only read, and the texts they take were
 // resolved by the tick itself.
-import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst;
@@ -149,10 +148,6 @@ final class UiAgentReader {
 
   final GameAgent agent;
 
-  /// The agent's "Runtime: Visible", read again only when it may have moved.
-  // alloc: once per agent reader
-  final _shownWatch = ShownWatch();
-
   /// The one joint of the agent's skeleton that its mesh is skinned to, or
   /// '' ([agentPlace]).
   final String joint;
@@ -177,21 +172,6 @@ final class UiAgentReader {
 
   static final _scratch = Float64List(4);
 
-  /// With `MCSM_UI_PARTS=1`, the reads of agents that are hidden, that are
-  /// unchanged and that are read, their count and their ticks.
-  static final readStats = Platform.environment['MCSM_UI_PARTS'] == '1'
-      ? Int64List(10)
-      : null;
-
-  /// Adds the ticks since [t] to [stats] at [k] and returns the time now.
-  static int _lap(Int64List stats, int k, int t) {
-    final now = _clock.elapsedTicks;
-    stats[k] += now - t;
-    return now;
-  }
-
-  static final _clock = Stopwatch()..start();
-
   /// Whether [agent] draws a mesh or a text: cameras, lights and groups do
   /// not.
   static bool draws(GameSession s, GameAgent agent) {
@@ -202,46 +182,20 @@ final class UiAgentReader {
   /// Writes the agent's values as [s]'s tick left them to [item] of
   /// [screen] in [m].
   void read(GameSession s, UiModel m, String screen, String item) {
-    final stats = readStats;
-    if (stats == null) return _read(s, m, screen, item);
-    final t0 = _clock.elapsedTicks;
-    _read(s, m, screen, item);
-    stats[_kind]++;
-    stats[3 + _kind] += _clock.elapsedTicks - t0;
-  }
-
-  /// The kind of the last read for [readStats]: hidden, unchanged or read.
-  int _kind = 0;
-
-  void _read(GameSession s, UiModel m, String screen, String item) {
     final a = agent;
-    final drawn = _shownWatch.shown(s, a);
+    final drawn = agentShown(s, a);
     if ((drawn ? 1 : 0) != _shown) {
       _shown = drawn ? 1 : 0;
       m.set(screen, item, 'shown', drawn);
     }
     if (!drawn) {
       _held = false;
-      _kind = 0;
       return;
     }
-    final moved = _unchanged(s, a);
-    if (moved == 0) {
-      _kind = 1;
-      return;
+    if (_unchanged(s, a)) return;
+    for (var c = 1; c <= placeComponents; c++) {
+      _num(m, screen, item, _Key.values[c - 1], agentPlace(s, a, c, joint));
     }
-    _kind = 2;
-    final st = readStats;
-    var t = st == null ? 0 : _clock.elapsedTicks;
-    if (moved & _placeMoved != 0) {
-      final place = agentPlaces(s, a, joint);
-      for (var c = 0; c < placeComponents; c++) {
-        _num(m, screen, item, _Key.values[c], place?[c] ?? double.nan);
-      }
-    }
-    if (st != null) t = _lap(st, 6, t);
-    if (moved & _keysMoved == 0) return;
-    if (st != null) st[9]++;
     final props = s.propsOf(a);
     _num(m, screen, item, _Key.priority, a.scene.renderPriority.toDouble());
     _num(m, screen, item, _Key.layer, _number(props.get(_layer)?.value));
@@ -293,9 +247,7 @@ final class UiAgentReader {
       _colors = null;
       m.set(screen, item, 'mesh', mesh);
     }
-    if (st != null) t = _lap(st, 7, t);
     _readTextures(s, m, screen, item);
-    if (st != null) t = _lap(st, 8, t);
     final font = _file(props.get(_font)?.value);
     if (font == null) return;
     _num(
@@ -380,17 +332,14 @@ final class UiAgentReader {
   static const _inputCount = 22;
   static final _now = Float64List(_inputCount);
 
-  /// Returns which parts of the read changed since the last one, as
-  /// [_placeMoved] and [_keysMoved], 0 when neither: every value that
-  /// [read] writes comes from the inputs in [_inputs] and the text. The
-  /// place reads the agent's keys and its camera's, both their places and
-  /// the render size. The keys, the textures and the text read the agent's
-  /// keys, its scene's priority, the rollover, its texture overrides and
-  /// its text. Keeps the inputs of a read that goes on. A skinned joint's
-  /// pose and a subtitle's progress change without a version, and their
-  /// agents read in full each frame.
-  int _unchanged(GameSession s, GameAgent a) {
-    if (joint.isNotEmpty || a.textLine != null) return _placeMoved | _keysMoved;
+  /// Returns true when none of the inputs in [_inputs] and not the text
+  /// changed since the last full read. Every value that [read] writes
+  /// comes from them, and that read would write nothing. Keeps the inputs
+  /// of a read that goes on. A skinned joint's pose and a subtitle's
+  /// progress change without a version, and their agents read in full
+  /// each frame.
+  bool _unchanged(GameSession s, GameAgent a) {
+    if (joint.isNotEmpty || a.textLine != null) return false;
     final cam = peekCamera(a.scene);
     final o = s.textureOverridesOf(a);
     final now = _now;
@@ -412,38 +361,19 @@ final class UiAgentReader {
       }
     }
     final kept = _inputs;
-    if (!_held) {
-      kept.setAll(0, now);
-      _inputCamera = cam;
-      _inputOverrides = o;
-      _held = true;
-      return _placeMoved | _keysMoved;
+    var same =
+        _held && identical(cam, _inputCamera) && identical(o, _inputOverrides);
+    for (var i = 0; same && i < _inputCount; i++) {
+      same = now[i] == kept[i];
     }
-    var moved = now[0] == kept[0] ? 0 : _placeMoved | _keysMoved;
-    if (!identical(cam, _inputCamera) ||
-        now[1] != kept[1] ||
-        now[21] != kept[21]) {
-      moved |= _placeMoved;
-    }
-    for (var i = 2; moved & _placeMoved == 0 && i < 18; i++) {
-      if (now[i] != kept[i]) moved |= _placeMoved;
-    }
-    if (!identical(o, _inputOverrides) ||
-        now[18] != kept[18] ||
-        now[19] != kept[19] ||
-        now[20] != kept[20] ||
-        (_lastFont != null && s.textOf(a) != _rawText)) {
-      moved |= _keysMoved;
-    }
-    if (moved == 0) return 0;
+    if (same && _lastFont != null) same = s.textOf(a) == _rawText;
+    if (same) return true;
     kept.setAll(0, now);
     _inputCamera = cam;
     _inputOverrides = o;
-    return moved;
+    _held = true;
+    return false;
   }
-
-  /// The parts of a read that [_unchanged] finds moved.
-  static const _placeMoved = 1, _keysMoved = 2;
 
   /// Writes the texture each texture instance of the agent's meshes draws
   /// with now, under `tex.<stem>` and for the first two under `texture`

@@ -99,35 +99,32 @@ List<String> mirrorDiff(
       'worldOf $n',
     );
   }
-  final b = vr.props.backing;
-  if (stores && b != null) {
-    // A view that reads the published store in place: every set of the
-    // game's, with its parents, its own keys in order and their values.
+  if (stores) {
     for (final s in rt.props.sets) {
       final key = s.storeKey;
       if (key == null) continue;
-      final e = b.setOf(key);
-      if (!b.live(e)) {
-        check(false, 'no set $key in the published store');
+      final r = vr.props.byStoreKey(key);
+      if (r == null) {
+        check(false, 'no set $key');
         continue;
       }
       check(
-        '${[for (final p in b.parentsOf(e)) b.keyOf[p] ?? b.nameOf[p]]}' ==
+        '${[for (final p in r.parents) p.storeKey ?? p.name]}' ==
             '${[for (final p in s.parents) p.storeKey ?? p.name]}',
         '$key parents',
       );
-      final keys = b.ownKeysOf(e);
-      check('$keys' == '${s.ownKeys.toList()}', '$key keys');
+      final rk = r.ownKeys.toList(), sk = s.ownKeys.toList();
+      check(
+        '$rk' == '$sk',
+        '$key keys: the game\'s only '
+        '${[for (final k in sk)
+          if (!rk.contains(k)) k.toRadixString(16)]}, '
+        'the view\'s only '
+        '${[for (final k in rk)
+          if (!sk.contains(k)) k.toRadixString(16)]}',
+      );
       for (final k in s.ownKeys) {
-        final had = '${b.ownPropValue(e, k)}', want = '${s.own(k)}';
-        if (had != want) {
-          check(
-            false,
-            '$key ${k.toRadixString(16)}: $had in place (frame '
-            '${b.reader?.frame} of store ${b.store}, ${b.missed} missed), '
-            '$want',
-          );
-        }
+        check('${r.own(k)}' == '${s.own(k)}', '$key ${k.toRadixString(16)}');
       }
     }
   }

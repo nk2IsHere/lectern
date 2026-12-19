@@ -52,9 +52,6 @@ final class _ChangeWalk {
   /// The walks of the changed agents, the agents that they made and the
   /// walks of every agent.
   int changeWalks = 0, madeAgents = 0, everyWalks = 0;
-
-  /// The agents' look keys asked of the property store and read again.
-  int keyAsks = 0, keyReads = 0;
 }
 
 /// MCSM_CHANGE_CHECK=1 makes every agent's values again after each walk of

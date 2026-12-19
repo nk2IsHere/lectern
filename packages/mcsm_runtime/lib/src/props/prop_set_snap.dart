@@ -177,8 +177,8 @@ extension PropSetSnap on PropSet {
         _putKey(k, _readRecord(r));
       }
     }
-    // Container values know their owning keys again, so that a change in
-    // place marks them and encodes their bytes at the next publish.
+    // Container values know their owning keys again (an in-place change
+    // marks them for the replica's next delta).
     _forEachOwn((k, v) => _ownContainer(k, v.type, v.value));
     r.listInto(parents, r.ref<PropSet>);
     _writeParents();
@@ -203,6 +203,9 @@ extension PropSetSnap on PropSet {
     _keysMemo = null;
     _keysAt = -1;
     _keysVisit = 0;
+    _queued = _sent = _all = _struct = false;
+    _dirtyN = 0;
+    _insertedKeys = null;
     // Containers held by the keys know their owners again (a change in
     // place reaches a replica).
     _forEachOwn((crc, v) => _ownContainer(crc, v.type, v.value));

@@ -25,7 +25,7 @@
       "new": 460,
       "literal": 547,
       "string": 363,
-      "closure": 504,
+      "closure": 505,
       "box": 182,
       "iterate": 231,
       "async": 5,
@@ -50,8 +50,8 @@
       "iterate": 7
     },
     "packages/mcsm_runtime": {
-      "new": 61,
-      "literal": 58,
+      "new": 65,
+      "literal": 61,
       "string": 21,
       "closure": 24,
       "box": 14,

@@ -112,6 +112,7 @@ final class FrameSnapshot {
     required this.frame,
     required this.clock,
     this.dt = 0,
+    required this.props,
     this.moved,
     required this.stateOrder,
     required this.world,
@@ -144,29 +145,12 @@ final class FrameSnapshot {
     this.storeFrame = 0,
     this.store,
     this.events = const FrameEventsAt(0, 0, 0),
-    this.propsFrame = 0,
-    this.propsStore = 0,
-    this.propsTables,
-    this.propsCheck,
   });
 
   /// The place of this frame's events in the sim's event ring. An event
   /// field that the ring holds is empty here until an [EventRingReader]
   /// fills it.
   final FrameEventsAt events;
-
-  /// The property store's table changes for its readers, null when none.
-  final PropTables? propsTables;
-
-  /// With MCSM_PROPS_READ_CHECK, the hashes of the named sets as the game
-  /// held them at the publish ([propsReadHashes]), null on other frames.
-  final Map<String, Int64List>? propsCheck;
-
-  /// The frame of the property store's own store that holds this frame's
-  /// sets, 0 when none was open, and the count of those stores made, the
-  /// last of which published it.
-  final int propsFrame;
-  final int propsStore;
 
   /// The frame of the sim store's slot that holds this frame, 0 when the
   /// sim wrote none.
@@ -188,10 +172,13 @@ final class FrameSnapshot {
   /// particle emitters step on, paused or not.
   final double dt;
 
+  /// The property store's changes.
+  final PropDelta props;
+
   /// The agents with chore states: every name in order when the order
   /// changed (null: as last frame), and the agents a chore's mover started
   /// or stopped moving (true: moved; null: none). Poses go with [world],
-  /// properties with [propsTables]. Both are null with the sim's frame store,
+  /// properties with [props]. Both are null with the sim's frame store,
   /// whose `Placement.moved` holds the moved flags.
   final List<String>? stateOrder;
   final Map<String, bool>? moved;

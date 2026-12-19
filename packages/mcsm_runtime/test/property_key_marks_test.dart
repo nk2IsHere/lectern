@@ -39,17 +39,6 @@ final class _Reader {
   }
 }
 
-/// Feeds [replica] the sim's frame as a view does: the reader binds the
-/// published frame and the replica takes its tables.
-void feed(PropertyStore sim, PropertyStore replica, PropsReader reader) {
-  sim.encodePending();
-  final t = sim.takeTables();
-  reader.apply(t);
-  final store = sim.storesMade, f = sim.publish();
-  expect(reader.bind(store, f), isTrue);
-  replica.applyTables(t);
-}
-
 void main() {
   test('the property keys number each Symbol once', () {
     final a = PropKeys.of(0x123456789abcdef0), b = PropKeys.of(-5);
@@ -64,17 +53,13 @@ void main() {
   });
 
   test('unmarked keys read the same on the sim and its replica', () {
-    final sim = PropertyStore();
+    final sim = PropertyStore()..startTracking();
     final sets = [for (var i = 0; i < 10; i++) sim.named('s$i')];
     for (var i = 1; i < 6; i++) {
       sets[i].addParent(sets[i ~/ 2]);
     }
-    final replica = PropertyStore();
-    final reader = PropsReader();
-    addTearDown(reader.close);
-    replica.backing = reader;
-    feed(sim, replica, reader);
-    final mirrored = [for (var i = 0; i < 10; i++) replica.named('s$i')];
+    final replica = PropertyStore()..applyDelta(sim.takeDelta());
+    final mirrored = [for (final s in sets) replica.byStoreKey(s.storeKey!)!];
     final onSim = _Reader(sim.keyMarks, sets)..read();
     final onReplica = _Reader(replica.keyMarks, mirrored)..read();
     var seed = 7;
@@ -102,7 +87,7 @@ void main() {
             s.setLocal(k, 'int32', next(4));
         }
       }
-      feed(sim, replica, reader);
+      replica.applyDelta(sim.takeDelta());
       skipped += onSim.check() + onReplica.check();
       if (frame.isEven) {
         onSim.read();

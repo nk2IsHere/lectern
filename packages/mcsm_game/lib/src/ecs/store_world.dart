@@ -266,10 +266,6 @@ final class StoreNodes implements AgentNodesInPlace {
 
   final SimStoreReader store;
 
-  /// The reader of the sim's property store that binds the same frames,
-  /// whose sets the build reads in place.
-  PropsReader? props;
-
   /// The replica's slice, whose agent keys find the entities.
   final SliceIndex slice;
   final _values = <JointValue?>[];

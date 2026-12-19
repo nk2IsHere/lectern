@@ -20,7 +20,6 @@ import '../session/session.dart' show CursorLook, TextureOverrides;
 import '../ui/overlay.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
-import 'props_read_check.dart';
 import 'snapshot_changes.dart';
 
 /// A live agent of the game, as the player knows it.
@@ -122,16 +121,8 @@ class GameView {
 
   GameView._(this.slice, EventLog? log, this._store, {required bool lean})
     : _lean = lean,
-      // The UI binds each frame as it comes. The build keeps one more.
-      props = PropsReader(keepMost: lean ? 1 : 2),
       runtime = Runtime.replica(slice, eventLog: log, nodes: _store?.nodes) {
-    if (_store case final s?) {
-      runtime.world.poseOf = s.poseOf_;
-      s.nodes.props = props;
-    }
-    // The build and the UI read the values of the sets in the property
-    // store's bound frame.
-    runtime.props.backing = props;
+    if (_store case final s?) runtime.world.poseOf = s.poseOf_;
     if (log == null) {
       runtime.log.forward = (t, type, fields) =>
           onInput?.call(LogOp(t, type, fields));
@@ -153,41 +144,19 @@ class GameView {
   /// every record.
   SimStoreReader? get store => _store?.store;
 
-  /// The reader of the sim's property store, which binds the store's frame
-  /// of each snapshot applied. Null for a view without a store reader.
-  final PropsReader? props;
-
   /// True for a view over a store whose isolate builds no plans.
   final bool _lean;
 
-  /// Returns null when the slots of [f]'s store frame and property store
-  /// frame are bound or kept, or when the view reads no store. Otherwise
-  /// applies [f]'s tables and returns a wait for the slots of at most a
-  /// second each. A store attached with a snapshot sends its slots after
-  /// it.
+  /// Returns null when the slot of [f]'s store frame is bound or kept, or
+  /// when the view reads no store. Otherwise applies [f]'s store tables and
+  /// returns a wait for the slot of at most a second. A store attached with
+  /// a snapshot sends its slots after it.
   Future<bool>? slotArrival(FrameSnapshot f) {
-    final p = props;
-    if (p != null && f.propsFrame != 0) {
-      p.apply(f.propsTables);
-      if (!p.has(f.propsStore, f.propsFrame)) {
-        return _bothArrived(f);
-      }
-    }
     final s = _store?.store;
     if (s == null || f.storeFrame == 0) return null;
     s.apply(f.store);
     if (s.has(f.storeFrame)) return null;
     return s.arrival(f.storeFrame, const Duration(seconds: 1));
-  }
-
-  // alloc-cold: a wait after a store's attach
-  Future<bool> _bothArrived(FrameSnapshot f) async {
-    const wait = Duration(seconds: 1);
-    final props = await this.props!.arrival(f.propsStore, f.propsFrame, wait);
-    final s = _store?.store;
-    if (s == null || f.storeFrame == 0) return props;
-    s.apply(f.store);
-    return await s.arrival(f.storeFrame, wait) && props;
   }
 
   // alloc-cold: a snapshot applied outside the frames' steps
@@ -357,12 +326,6 @@ class GameView {
     final changes = this.changes..begin();
     final store = _store;
     store?.bind(f.store, f.storeFrame);
-    props
-      ?..apply(f.propsTables)
-      ..bind(f.propsStore, f.propsFrame);
-    if (f.propsCheck case final m? when props != null) {
-      checkPropsReads(props!, m, f.frame, _lean ? 'ui' : 'build');
-    }
     final lean = _lean;
     final located =
         f.world.locations.isNotEmpty || f.world.removedLocations.isNotEmpty;
@@ -373,7 +336,6 @@ class GameView {
             f.scenes != null ||
             f.textures != null ||
             f.textureVersion != textureOverrideVersion ||
-            f.propsTables?.descriptor != null ||
             located && store == null)) {
       changes.every();
     }
@@ -418,9 +380,7 @@ class GameView {
       }
       slice.liveAgentsChanged();
     }
-    // The view reads the property store in place and takes the frame's
-    // changes from its tables.
-    if (f.propsFrame != 0) runtime.props.applyTables(f.propsTables);
+    runtime.applyPropDelta(f.props);
     if (!lean) _applyWorld(f, store, changes);
     runtime
       ..time = f.time

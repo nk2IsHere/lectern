@@ -11,8 +11,6 @@ dependencies:
     path: ../../../../packages/mcsm_game
   mcsm_lua:
     path: ../../../../packages/mcsm_lua
-  mcsm_runtime:
-    path: ../../../../packages/mcsm_runtime
   mcsm_paths:
     path: ../../../../packages/mcsm_paths
   prismarine_math:

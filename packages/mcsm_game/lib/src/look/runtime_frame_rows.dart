@@ -326,11 +326,6 @@ final class _Keyed {
   /// the replica's keys.
   int storeOf = -1, storeEntity = -1, storeAt = 0;
 
-  /// The property store of the last read from it, and its keys' records,
-  /// forms and values' words or bytes' hashes.
-  int propsOf = -1;
-  Int64List? propsRecs;
-
   /// The agent that [share] named for [shareFor] and its skeleton, found
   /// under the slice's agent epoch and snapshot reads [shareEpoch] and
   /// [shareReads].

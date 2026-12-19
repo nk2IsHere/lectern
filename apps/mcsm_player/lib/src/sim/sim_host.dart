@@ -650,8 +650,7 @@ class SimHost {
           '${game.slice.census}; scenes ${game.scenes.active.length}, '
           'preloaded ${game.preloader?.requested} evicted '
           '${game.preloader?.evicted}; ${game.materialRuntime?.census}; '
-          '${game.drawnAgents?.census}; log ${game.runtime.log.lines.length}; '
-          '${game.runtime.props.publishCensus}',
+          '${game.drawnAgents?.census}; log ${game.runtime.log.lines.length}',
         ),
       );
     }

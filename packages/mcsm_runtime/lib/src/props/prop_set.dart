@@ -11,6 +11,7 @@ class PropSet {
       _gen = store._rows.gen {
     _e = _rows.spawn(this);
     _sync();
+    if (store._tracking) _noteAll();
   }
 
   /// Not sent to a tracked store's replicas until a sent set references it
@@ -81,6 +82,7 @@ class PropSet {
     _flags = v;
     snapDirty = true;
     snapKeysFrom = null;
+    _noteStruct();
   }
 
   int get _flags => _rows._t.props.flags(_e);
@@ -99,56 +101,37 @@ class PropSet {
   int _used = 0, _live = 0, _cap = 0;
   int _fnd = 0, _own = 0, _fx = 0, _fmask = 0;
 
-  /// The first of the set's bytes ([PropSetBytes]), the bytes used, their
-  /// room and the bytes of the values that the records hold.
-  int _byt = 0, _bused = 0, _bcap = 0, _blive = 0;
-
-  /// The entity of this set in the store's backing reader and the reader's
-  /// serial it was found at ([PropSetBacked]).
-  int _backE = 0, _backAt = -1;
-
-  /// The set's entity in its store's own ECS store, by which a reader of
-  /// the published store finds it ([PropsReader]).
-  int get entity => _e;
-
   /// The parents in order. The rows hold them as entities as well.
   final parents = <PropSet>[];
 
   /// [PropertyStore.clock] at this set's last change (own keys written,
   /// put, removed or cleared; a parent added). Reads don't change it.
   int get version => _rows._t.props.stamp(_e).toInt();
-  set version(int v) => _rows.setStamp(_e, v.toDouble());
+  set version(int v) => _rows._t.props.setStamp(_e, v.toDouble());
 
   void _bump() {
     snapDirty = true;
     snapKeysFrom = null;
     version = ++store.clock;
     _dirtyDeep();
-    if (_rows.tablesOn) _rows.noteChanged(this);
   }
 
   /// The latest change here or in any ancestor: parents are shared .prop
   /// sets, so a write to one changes every set that inherits it (perf: the
   /// look's and the binding's change-only caches).
   int get deepVersion {
-    // A set read in place has the published store's deep version, above
-    // every version of this store's own clock.
-    if (store.backing case final b?) {
-      final e = _backedIn(b);
-      if (e > 0) return b.deepVersion(e) + _backedVersions;
-    }
     if (parents.isEmpty) return version;
     if (_deepClean || _deepAt == store.clock) return _deepMemo;
     _epoch++;
     return _deepVersion(_epoch, store.clock);
   }
 
-  bool get _deepClean => _rows._m.memo.clean(_e) != 0;
-  set _deepClean(bool v) => _rows._m.memo.setClean(_e, v ? 1 : 0);
-  int get _deepAt => _rows._m.memo.deepClock(_e).toInt();
-  set _deepAt(int v) => _rows._m.memo.setDeepClock(_e, v.toDouble());
-  int get _deepMemo => _rows._m.memo.deepMemo(_e).toInt();
-  set _deepMemo(int v) => _rows._m.memo.setDeepMemo(_e, v.toDouble());
+  bool get _deepClean => _rows._t.props.clean(_e) != 0;
+  set _deepClean(bool v) => _rows._t.props.setClean(_e, v ? 1 : 0);
+  int get _deepAt => _rows._t.props.deepClock(_e).toInt();
+  set _deepAt(int v) => _rows._t.props.setDeepClock(_e, v.toDouble());
+  int get _deepMemo => _rows._t.props.deepMemo(_e).toInt();
+  set _deepMemo(int v) => _rows._t.props.setDeepMemo(_e, v.toDouble());
   static int _cuts = 0;
 
   // Parent walks mark sets with the walk's epoch instead of collecting them
@@ -163,6 +146,7 @@ class PropSet {
   set writeTarget(PropSet? t) {
     _setTarget(t);
     snapDirty = true;
+    _noteStruct();
   }
 
   /// The write target. The rows hold it as its entity + 1 as well.
@@ -172,15 +156,25 @@ class PropSet {
     _rows._t.props.setTarget(_e, t == null ? 0 : t._e + 1);
   }
 
+  // --- Replication: a tracked store's changes since the last delta,
+  // coalesced per set and key. ----------------------------------------------
+  bool _queued = false, _sent = false, _all = false, _struct = false;
+  Int64List? _dirtyList;
+  int _dirtyN = 0;
+
+  /// Keys inserted since the last delta (new, or added again after a
+  /// removal): they sit at the end of the key order in insertion order, and
+  /// the delta tells the replica to put them there.
+  Set<int>? _insertedKeys;
+
   // --- Containers changed in place --------------------------------------
   //
   // The game's container calls (ContainerInsertElement and the rest, as the
   // exe) change a container value where it is, with no write to the set: no
-  // version, no callbacks. A reader of the published store only sees the
-  // change when the value's bytes are encoded again, so each container value
-  // (and the containers inside it) knows the keys that hold it, and a change
-  // in place marks those keys and encodes them at the next publish
-  // ([noteValueMutated]).
+  // version, no callbacks. A replica that holds a copy only sees the change
+  // when the key is sent again, so each container value (and the containers
+  // inside it) knows the keys that hold it, and a change in place queues
+  // those keys for the next delta ([noteValueMutated]).
 
   static const _containerPrefixes = [
     'DCArray<',
@@ -231,9 +225,8 @@ class PropSet {
   }
 
   /// [value] (a container property value, or one inside it) was changed in
-  /// place. Every key still holding it is marked and encoded again at the
-  /// next publish. [added] is an element it now holds, and a container
-  /// inside is held by the same keys.
+  /// place: every key still holding it goes into the next delta. [added]:
+  /// an element it now holds (a container inside is held by the same keys).
   static void noteValueMutated(Object value, {Object? added}) {
     _mutated[value] = true;
     final owners = _owners[value];
@@ -242,15 +235,11 @@ class PropSet {
     for (final (set, crc, top) in owners) {
       _mutated[top] = true;
       if (identical(set._ownValue(crc)?.value, top)) {
-        set._rows.noteMutated(set, crc);
         set.store._keyMarks?.mark(crc);
-        // A reader that counts the key's writes reads it again.
-        set.store._watched[crc]?.count++;
         set
           ..snapDirty = true
-          ..snapKeysFrom = null;
-        // A view rereads the key.
-        set._rows.noteTouched(crc);
+          ..snapKeysFrom = null
+          .._noteKey(crc);
       }
     }
   }
@@ -343,10 +332,6 @@ class PropSet {
 
   /// [p] is this set or one of its ancestors (`IsMyParent`, recursive).
   bool isOrInherits(PropSet p) {
-    if (store.backing case final b?) {
-      final e = _backedIn(b), pe = p._backedIn(b);
-      if (e > 0 && pe > 0) return b.inherits(e, pe);
-    }
     // Visited sets marked with a fresh walk epoch, as [get] does (perf: was
     // a Set and a closure per call; S1's agent-setup callbacks ask this
     // for every agent of a scene).
@@ -370,29 +355,15 @@ class PropSet {
     store.structClock++;
     store._keyMarks?.markAll();
     store._structChanged(this);
+    _noteStruct();
     _bump();
   }
 
   Iterable<int> get ownKeys => _ownKeys;
-  PropValue? own(int crc) {
-    if (store.backing case final b?) {
-      final e = _backedIn(b);
-      if (e > 0) return _backedGet(b, e, crc, own: true);
-    }
-    return _ownValue(crc);
-  }
+  PropValue? own(int crc) => _ownValue(crc);
 
   /// The value: own keys, then the parents depth first in list order.
   PropValue? get(int crc) {
-    if (store.backing case final b?) {
-      final e = _backedIn(b);
-      if (e > 0) return _backedGet(b, e, crc, own: false);
-    }
-    return _localGet(crc);
-  }
-
-  /// [get] from the set's own records and its parents'.
-  PropValue? _localGet(int crc) {
     // The key stays unboxed. A crc64 seldom fits a small integer. A boxed
     // key would cost an allocation at every set walked.
     final v = _ownValue(crc);
@@ -402,7 +373,7 @@ class PropSet {
       _epoch++;
       return _get(crc, _epoch);
     }
-    _holdFound(store.structClock + store.answersClock, _snapReads);
+    _holdFound(store.structClock, _snapReads);
     final a = _findAnswer(crc);
     if (a >= 0 && _rows.foundOwner[_own + a] >= 0) return _rows.found[_fnd + a];
     _epoch++;
@@ -466,9 +437,11 @@ class PropSet {
   void create(int crc, String type, Object? value) {
     final t = _target(crc);
     if (t._holds(crc)) return;
+    t._noteInsert(crc);
     t._putKey(crc, PropValue(type, value));
     t._ownContainer(crc, type, value);
     store._touch(crc, t);
+    t._noteKey(crc);
     t._bump();
   }
 
@@ -490,6 +463,7 @@ class PropSet {
     _putKey(crc, v);
     _ownContainer(crc, v.type, v.value);
     store._touch(crc, this);
+    _noteKey(crc);
     _bump();
   }
 
@@ -499,6 +473,7 @@ class PropSet {
     store.structClock++;
     store._keyMarks?.markAll();
     store._structChanged(this);
+    if (store._tracking) _noteAll();
     _bump();
   }
 
@@ -516,6 +491,7 @@ class PropSet {
     _mark(crc);
     _dropKey(crc);
     store._touch(crc, this);
+    _noteKey(crc);
     _bump();
     return true;
   }

@@ -4,12 +4,20 @@
 name: props
 components:
   # The set's flags, its write target as the target's entity + 1 (0 for
-  # none) and its version, the store's clock at the set's last change. The
-  # sim's memos of a set are in props_memo.yaml.
+  # none) and its versions. The stamp is the store's clock at the set's last
+  # change. The memo of the deep version holds while clean is 1, and it was
+  # made at the clock deepClock. The parents' answers hold while the store's
+  # structure clock is foundStruct and its count of snapshot reads is
+  # foundSnaps.
   Props:
     flags: u32
     target: i32
     stamp: f64
+    deepMemo: f64
+    deepClock: f64
+    clean: u8
+    foundStruct: f64
+    foundSnaps: u32
   # The set's own keys in insertion order with one record each. A record
   # holds the key's crc64 as its low and high words. Its info holds the type
   # id, the version of the record's last write or removal, the kind and the
@@ -28,9 +36,13 @@ components:
   # The set's parents in order, by entity.
   PropParents:
     ids: pool i32
-  # The encoded values of the set's records of the object form. A record of
-  # the object form holds the offset of its bytes in the range and their
-  # length in its first two words, and the bytes of replaced values stay
-  # until the range is compacted.
-  PropBytes:
-    data: pool u8
+  # The answers of the set's parents for keys that the set lacks. An answer
+  # holds the key's crc64 as two words and its owner, the entity + 1 of the
+  # set that holds the key, 0 when no parent has it and -1 when the answer
+  # was forgotten. The hash is open addressing over the answers, a slot
+  # holding the answer's index + 1 or 0 when empty. The value of answer i is entry i of
+  # the store's table of found values at the range's offset.
+  PropFound:
+    crc: pool u32[2]
+    owner: pool i32
+    hash: pool i32

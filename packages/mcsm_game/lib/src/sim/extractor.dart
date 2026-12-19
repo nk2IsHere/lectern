@@ -2,7 +2,6 @@
 // the player reads of the game, as a FrameSnapshot of changes; before the
 // next tick, the player's FrameInput applied in order.
 import 'dart:io' show Platform;
-import 'dart:typed_data' show Uint8List;
 
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
@@ -22,7 +21,6 @@ import 'frame.dart';
 import 'packed_pose.dart';
 import 'part_clock.dart';
 import 'pose_store.dart';
-import 'props_read_check.dart';
 
 /// Builds each frame's [FrameSnapshot] from [game] (whose property store it
 /// tracks from now on).
@@ -59,9 +57,9 @@ class FrameExtractor {
       )..parts = _parts;
     }
     this.records = records ?? simStore == null;
-    if (_parts.on) game.runtime.props.publishLap = _parts.lap;
     // alloc: the event ring, once per extractor
     if (eventRing && !shareLog) ring = EventRing();
+    game.runtime.props.startTracking();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));
     game.onGameSaved = (bundle) {
       if (game.store case final store? when store.writable) {
@@ -609,7 +607,7 @@ class FrameExtractor {
     parts.lap('x.other');
 
     // The frame store after the world's delta and before the property
-    // store's publish. Nothing between them writes the game.
+    // delta. Nothing between them writes the game.
     final sim = simStore?..write();
     // The parts of the store's write that the tick's end made, as `w.*`.
     if (sim != null && sim.tickParts.isNotEmpty) {
@@ -619,18 +617,7 @@ class FrameExtractor {
       }
       sim.tickParts.clear();
     }
-    parts.lap('x.store');
-    // The property store's frame ends here, and its readers read it in
-    // place. A write after it lands in the next frame. The tables come
-    // first, as their first take makes the store again with the readers'
-    // slots. A publish that finds every slot held makes a new store, whose
-    // tables come next frame.
-    rt.props.encodePending();
-    parts.lap('x.bytes');
-    final propsTables = rt.props.takeTables();
-    parts.lap('x.tables');
-    final propsStore = rt.props.storesMade;
-    final propsFrame = rt.props.publish();
+    final props = rt.props.takeDelta();
     parts.lap('x.props');
     // The one-shot events go into the ring when it has room for them.
     var events = const FrameEventsAt(0, 0, 0);
@@ -659,13 +646,7 @@ class FrameExtractor {
       frame: game.frame,
       clock: game.clock,
       dt: dt,
-      propsTables: propsTables,
-      propsCheck:
-          propsReadCheckEvery > 0 && game.frame % propsReadCheckEvery == 0
-          ? propsReadHashes(rt.props)
-          : null,
-      propsStore: propsStore,
-      propsFrame: propsFrame,
+      props: props,
       stateOrder: order,
       moved: moved,
       world: world,
@@ -694,7 +675,7 @@ class FrameExtractor {
       logTail: tail,
       phases: phases,
       timings: timings,
-      extensions: _extensionsFrame(parts),
+      extensions: (game.extensions..afterTick(game)).takeFrame(),
       storeFrame: sim?.lastFrame ?? 0,
       store: sim?.takeTables(),
       events: events,
@@ -703,14 +684,6 @@ class FrameExtractor {
       ..lap('x.rest')
       ..stop();
     return snapshot;
-  }
-
-  /// The extensions' frame parts after their tick, timed as `x.ext`.
-  Map<String, Uint8List>? _extensionsFrame(PartClock parts) {
-    parts.lap('x.fields');
-    final frame = (game.extensions..afterTick(game)).takeFrame();
-    parts.lap('x.ext');
-    return frame;
   }
 
   /// What the player draws, for the hosts it has ([req]): the cameras of

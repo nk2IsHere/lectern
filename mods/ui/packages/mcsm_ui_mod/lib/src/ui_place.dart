@@ -1,12 +1,10 @@
 // The place and visibility of a hidden UI scene's agent as the renderer
 // would draw it: the values that the play screens of the UI model bind to
 // (QTE prompts, struggle meters, hearts, crafting slots). Reads only.
-import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst;
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_runtime/mcsm_runtime.dart' show KeyClock, PropertyStore;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
@@ -25,57 +23,6 @@ bool agentShown(GameSession s, GameAgent a) =>
     !a.scene.hidden &&
     s.propsOf(a).get(_visible)?.value != false;
 
-/// One key's value in an agent's property set, read again only after a
-/// write or removal of that key in any set, a change of any set's parents,
-/// a snapshot's read or another agent. A key that does not change then
-/// costs no property read a frame.
-final class KeyWatch {
-  KeyWatch(this.crc);
-
-  final int crc;
-  KeyClock? _clock;
-  PropertyStore? _of;
-  GameAgent? _agent;
-  int _count = -1, _struct = -1, _reads = -1;
-  Object? _value;
-
-  /// The value of [crc] in [a]'s set as [s]'s tick left it.
-  Object? value(GameSession s, GameAgent a) {
-    final props = s.runtime.props;
-    if (!identical(props, _of)) {
-      _of = props;
-      _clock = props.keyClockOf(crc);
-      _count = -1;
-    }
-    final count = _clock!.count;
-    if (count != _count ||
-        props.structClock != _struct ||
-        props.snapReads != _reads ||
-        !identical(a, _agent)) {
-      _count = count;
-      _struct = props.structClock;
-      _reads = props.snapReads;
-      _agent = a;
-      _value = s.propsOf(a).get(crc)?.value;
-    }
-    return _value;
-  }
-}
-
-/// [agentShown] of one agent through a [KeyWatch] of its "Runtime:
-/// Visible".
-final class ShownWatch {
-  // alloc: once per agent reader
-  final _key = KeyWatch(_visible);
-
-  bool shown(GameSession s, GameAgent a) =>
-      a.alive &&
-      !a.hidden &&
-      a.scene.active &&
-      !a.scene.hidden &&
-      _key.value(s, a) != false;
-}
-
 /// The camera that [scene] draws with, without the dead-camera clean-up
 /// that [GameScene.camera] makes.
 GameAgent? peekCamera(GameScene scene) {
@@ -88,7 +35,7 @@ GameAgent? peekCamera(GameScene scene) {
 }
 
 final _screen = Float64List(3), _world = Float64List(7);
-final _local = Float64List(6);
+final _cam = Float64List(7), _local = Float64List(6);
 
 /// The mesh's origin and its x, y and z axes in the agent's own space,
 /// before its render scale: the identity's unless a joint moves the mesh.
@@ -111,16 +58,6 @@ double agentPlace(
   int component, [
   String joint = '',
 ]) {
-  final values = agentPlaces(s, a, joint);
-  return values != null && component >= 1 && component <= placeComponents
-      ? values[component - 1]
-      : double.nan;
-}
-
-/// Every component of [agentPlace] in order, from 1, or null while the
-/// agent does not draw. The list is the agent's own and holds the place
-/// until the next tick's read.
-Float64List? agentPlaces(GameSession s, GameAgent a, [String joint = '']) {
   final p = _places[a] ??= _Place(); // alloc: an agent's first place
   if (p.frame != s.frame || p.clock != s.clock) {
     p
@@ -128,7 +65,9 @@ Float64List? agentPlaces(GameSession s, GameAgent a, [String joint = '']) {
       ..clock = s.clock
       ..drawn = _placeInto(s, a, p, joint);
   }
-  return p.drawn ? p.values : null;
+  return p.drawn && component >= 1 && component <= placeComponents
+      ? p.values[component - 1]
+      : double.nan;
 }
 
 /// The number of components of [agentPlace].
@@ -142,11 +81,6 @@ final class _Place {
   // alloc: an agent's kept place, made at its first read
   final values = Float64List(placeComponents);
 
-  /// The version of the agent's chain that [kx], [ky], [kz] and [alpha]
-  /// were read at.
-  int keysAt = -1;
-  double kx = 1, ky = 1, kz = 1, alpha = 1;
-
   /// The joint's rest pose inverted, read once, and its pose now.
   Matrix4? rest;
   String restOf = '';
@@ -155,95 +89,36 @@ final class _Place {
 
 final _places = Expando<_Place>();
 
-/// A camera's place and lens as one tick left them, which every agent that
-/// it draws reads.
-final class _CameraNow {
-  int frame = -1, height = -1;
-  double clock = double.nan;
-  // alloc: a camera's kept place, made at its first read
-  final world = Float64List(7);
-  double focal = 0, tanHalf = 0;
-}
-
-final _cameras = Expando<_CameraNow>();
-
-_CameraNow _cameraNow(GameSession s, GameAgent cam) {
-  final c = _cameras[cam] ??= _CameraNow(); // alloc: a camera's first read
-  final height = s.display.renderHeight;
-  if (c.frame != s.frame || c.clock != s.clock || c.height != height) {
-    c
-      ..frame = s.frame
-      ..clock = s.clock
-      ..height = height
-      ..focal = screenFocal(s, cam)
-      ..tanHalf = libm.tan(
-        0.5 * (cameraFov(s, cam) * 0.75 * 3.141592653589793 / 180),
-      );
-    cam.worldInto(c.world, 0);
-  }
-  return c;
-}
-
-/// With `MCSM_UI_PARTS=1`, the ticks of the parts of [_placeInto]: the
-/// shown check and the camera, the agent's place, its point on screen and
-/// the rest.
-final placeStats = Platform.environment['MCSM_UI_PARTS'] == '1'
-    ? Int64List(4)
-    : null;
-final _placeClock = Stopwatch()..start();
-
-int _placeLap(Int64List? st, int k, int t) {
-  if (st == null) return 0;
-  final now = _placeClock.elapsedTicks;
-  st[k] += now - t;
-  return now;
-}
-
 bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
-  final st = placeStats;
-  var t = st == null ? 0 : _placeClock.elapsedTicks;
   if (!agentShown(s, a)) return false;
   final cam = peekCamera(a.scene);
   if (cam == null) return false;
-  t = _placeLap(st, 0, t);
   final out = place.values, w = _world, m = _mesh, l = _local;
   a.worldInto(w, 0);
   _meshInto(s, a, place, joint, m);
-  // The scale and the alpha come from the agent's keys, read again only
-  // when its chain's version moved.
-  final version = s.propsOf(a).deepVersion;
-  if (version != place.keysAt) {
-    place
-      ..keysAt = version
-      ..kx = _scale(s, a, 0)
-      ..ky = _scale(s, a, 1)
-      ..kz = _scale(s, a, 2)
-      ..alpha = _alphaOf(s, a);
-  }
-  final kx = place.kx, ky = place.ky, kz = place.kz;
-  t = _placeLap(st, 1, t);
+  final kx = _scale(s, a, 0), ky = _scale(s, a, 1), kz = _scale(s, a, 2);
   // The mesh's origin in the world: the agent's place plus its rotated,
   // scaled offset.
   Quat.rotateOf(w[3], w[4], w[5], w[6], m[0] * kx, m[1] * ky, m[2] * kz, l, 0);
   final ox = w[0] + l[0], oy = w[1] + l[1], oz = w[2] + l[2];
   final p = _screen;
   if (!worldToScreenInto(s, cam, ox, oy, oz, p)) return false;
-  t = _placeLap(st, 2, t);
   final depth = p[2];
   if (!(depth < 0 || depth > 0)) return false;
-  final cn = _cameraNow(s, cam);
-  final perUnit = 0.5 / cn.tanHalf / depth.abs();
+  final fov = cameraFov(s, cam) * 0.75 * 3.141592653589793 / 180;
+  final perUnit = 0.5 / libm.tan(0.5 * fov) / depth.abs();
   out
     ..[0] = p[0]
     ..[1] = p[1]
     ..[2] = perUnit * kx
     ..[3] = perUnit * ky
     ..[4] = _roll(w)
-    ..[5] = place.alpha;
-  final c = cn.world;
+    ..[5] = _alphaOf(s, a);
+  final c = _cam;
+  cam.worldInto(c, 0);
   Quat.toLocalOf(c[3], c[4], c[5], c[6], c[0], c[1], c[2], ox, oy, oz, l, 0);
   final x = l[0], y = l[1], z = l[2] == 0 ? -1e-6 : l[2];
-  final f = cn.focal / s.display.renderHeight;
+  final f = screenFocal(s, cam) / s.display.renderHeight;
   for (var axis = 0; axis < 3; axis++) {
     final at = 3 + axis * 3;
     Quat.rotateOf(
@@ -272,7 +147,6 @@ bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
     ..[13] = y
     ..[14] = z
     ..[24] = f;
-  _placeLap(st, 3, t);
   return true;
 }
 

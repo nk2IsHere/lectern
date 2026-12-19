@@ -35,6 +35,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'draw_census.dart';
 import 'look_replica.dart';
+import 'plan_digest.dart';
 import 'schedule_check.dart';
 
 String? _opt(List<String> args, String name) {

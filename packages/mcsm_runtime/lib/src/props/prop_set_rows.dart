@@ -55,7 +55,6 @@ extension PropSetRows on PropSet {
     _own = r.ownersOf(_e);
     _fx = r.foundSlotsOf(_e);
     _fmask = r.foundSlotCount(_e) - 1;
-    _byt = _bcap == 0 ? 0 : r.bytesOf(_e);
     if (_cap == 0) {
       _idx = r.empty;
       return;
@@ -113,8 +112,7 @@ extension PropSetRows on PropSet {
       final old = r.info[_inf + i * _infoWords + 3];
       final w = _wrd + i * _wordsPer;
       final w0 = r.wordBits[w], w1 = r.wordBits[w + 1];
-      if (old == _formObject && r.encodesBytes) _dropBytes(w);
-      final form = _encode(r, w, crc, type, v);
+      final form = _encode(r, w, type, v);
       r.releaseIds(old, w0, w1);
       r.values[_rec + i] = v;
       r.write(_e, i, crc, type, version, _kindLive, form);
@@ -140,7 +138,7 @@ extension PropSetRows on PropSet {
       type,
       version,
       _kindLive,
-      _encode(r, _wrd + e * _wordsPer, crc, type, v),
+      _encode(r, _wrd + e * _wordsPer, type, v),
     );
     r.values[_rec + e] = v;
     _live++;
@@ -205,7 +203,6 @@ extension PropSetRows on PropSet {
       _place(crcs[i], i);
     }
     r.wordBits.setRange(_wrd, _wrd + j * _wordsPer, words);
-    r.stampWords(_e, _wrd, _wrd + j * _wordsPer);
   }
 
   /// Removes the own key [crc]. Returns its value, null when the set lacked
@@ -216,11 +213,7 @@ extension PropSetRows on PropSet {
     final r = _rows, v = r.values[_rec + i];
     if (v == null) return null;
     r.values[_rec + i] = null;
-    final form = r.info[_inf + i * _infoWords + 3];
-    if (form == _formObject && r.encodesBytes) {
-      _dropBytes(_wrd + i * _wordsPer);
-    }
-    r.releaseWords(_wrd + i * _wordsPer, form);
+    r.releaseWords(_wrd + i * _wordsPer, r.info[_inf + i * _infoWords + 3]);
     r.remove(_e, i, store.clock + 1);
     _live--;
     return v;
@@ -236,20 +229,8 @@ extension PropSetRows on PropSet {
     }
     r.values.fillRange(_rec, _rec + _used, null);
     _used = _live = 0;
-    _bused = _blive = 0;
     r.reserve(_e, _cap, 0, _cap * 2);
     _sync();
-  }
-
-  /// A value of the object form goes into the bytes at the next publish,
-  /// as the frame left it: the game changes some in place after their
-  /// write. Its words hold no bytes until then.
-  void _bytesLater(_PropRows r, int at, int crc) {
-    if (!r.encodesBytes) return;
-    r.wordBits[at] = 0;
-    r.wordBits[at + 1] = 0;
-    r.stampWords(_e, at, at + 2);
-    r.noteMutated(this, crc);
   }
 
   /// Writes [parents] into the rows as entities.
@@ -261,20 +242,12 @@ extension PropSetRows on PropSet {
     for (var i = 0; i < n; i++) {
       ids[at + i] = parents[i]._e;
     }
-    r.stampParents(_e, at, at + n);
   }
 
   /// [v] of type id [type] into the words at [at]. Its form.
-  /// A value of the object form goes into the set's bytes
-  /// ([PropSetBytes]).
-  int _encode(_PropRows r, int at, int crc, int type, PropValue v) {
-    if (r.containers[type]) {
-      _bytesLater(r, at, crc);
-      return _formObject;
-    }
+  int _encode(_PropRows r, int at, int type, PropValue v) {
+    if (r.containers[type]) return _formObject;
     final form = _encodeWords(r, at, v.value);
-    r.stampWords(_e, at, at + _wordsPer);
-    if (form == _formObject) _bytesLater(r, at, crc);
     if (_checkWords && form != _formObject) {
       final back = _decodeWords(form, r.wordBits, r.wordFloats, at, r.strings);
       if (!_sameValue(back, v.value)) {

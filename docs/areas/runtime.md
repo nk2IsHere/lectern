@@ -283,12 +283,6 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   mesh's part of that material reads: S2's recipe holders, nine materials of one texture) and, for a text agent, its text and Text keys and a subtitle's shown part. A handle key (the mesh, the font) gives
   its file also where Lua set the property as a file name, as S1 sets the subtitle's font and the struggle's and action
   prompts' meshes.
-- A reader reads only what moved. A hidden agent costs its shown check, which reads its Runtime: Visible again only
-  after a write of that key in any set (`KeyWatch`, `ShownWatch`). A shown one writes its place again only when its or
-  its camera's place, their chains' versions or the render size moved, and its keys, textures and text only when its
-  chain's version, its scene's priority, the rollover, its texture overrides or its text moved. A camera's place and
-  lens are read once a tick for every agent that it draws. `MCSM_UI_PARTS=1` times the bindings by kind and the agents'
-  reads by part, every 600 frames.
 - One of kind `chore` reads a chore by its name (playing, time, length), or with a key the share of its length that it
   has played (the meters' and timed prompts' fills). A value is written only when it changed.
 - One of kind `inputs` (`UiInputsBinding`) reads the input codes that the active and pending input maps bind to the
@@ -447,20 +441,20 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 ### The sim isolate
 
 - In real time the game runs on its own isolate (`--sim=isolate`, default; captures run `--sim=inline`).
-- Each frame the sim sends a snapshot of what changed (agent states with packed poses, the property store's frame and
-  tables, scenes, the log tail) and a draw frame; the UI isolate keeps a replica (`GameView`) that the binding and look
-  read.
+- Each frame the sim sends a snapshot of what changed (agent states with packed poses, the property delta, scenes, the
+  log tail) and a draw frame; the UI isolate keeps a replica (`GameView`) that the binding and look read.
+- The property delta carries each changed set's keys, with the ones inserted since the last delta last, in the set's
+  order and the replica moves them to its end to keep the game's key order (a key removed and set again in a frame).
 - A property store that a reader asks keeps key marks: a tick that moves with each write or removal of a key in any
   set, and per property key (`PropKeys`, the isolate's dense number of a key's Symbol) the tick of its last change. A
-  parent added, a set cleared, a structure change in the tables and a snapshot read raise all marks. The builder's readers of an
+  parent added, a set cleared or made whole by a delta and a snapshot read raise all marks. The builder's readers of an
   agent's keys (the mesh draws' agent keys, S1's agent sets, the particles' emitter keys and VFX group entries, the frame
   source's mesh keys) read again only the keys marked after the tick at which their reads last held.
 - Each property set is an entity of a prismarine_ecs store of its property store's own (`props/props.yaml`), from its
-  making on. Its row holds its flags, its write target's entity and its version. Its parents are a range of entities
-  in order. The sim's memos of a set, which only the sim reads, are in a store of their own that is never published,
-  under the same entity (`props/props_memo.yaml`, `props/prop_memo.dart`): the memo of its deep version and the
-  answers of its parents for keys that it lacks, a range of found records, each with the key's crc64 and the entity of
-  the set that holds the key, dropped at a structure change and at a write of the key (`props/prop_set_found.dart`). The set keeps its parents and its write target as Dart objects as
+  making on. Its row holds its flags, its write target's entity, its version and the memo of its deep version. Its
+  parents are a range of entities in order. The answers of its parents for keys that it lacks are a range of found
+  records, each with the key's crc64 and the entity of the set that holds the key, dropped at a structure change and at
+  a write of the key (`props/prop_set_found.dart`). The set keeps its parents and its write target as Dart objects as
   well, which keeps them alive while the set lives. At its first key the entity gets its records in insertion order
   and an open-addressing index over them. A record holds the crc64 as two words, the type id, the version, the kind and the value's form. A read compares the
   crc64 as one int64. A record's four value words hold a bool, an int, a double, a String's id, a Symbol's or a
@@ -471,50 +465,11 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   after. A removed key keeps its record without a value until the set's next compaction. The store is made again with
   twice the room when a scene outgrows it. A set that is let go frees its entity and its Strings. The snapshot differ
   compares a set's own keys and values in order and its flags and versions, not their places in the store.
-- The sim's property store publishes its own store once a game frame, at the extraction after the sim store's
-  write (`PropertyStore.publish`), and begins the next frame at once. The frame message carries the frame and the count
-  of stores made (`propsFrame`, `propsStore`). The writer copies into the next frame's slot only the pages that a write
-  stamped. A write in place of the parents or the bytes stamps its pages (`_PropRows.stamped`). The writes in place of
-  the records' info and value words and of the sets' versions stamp no page and mark no row: each frame logs the
-  records and the sets that it wrote, once each, and the begin of a slot copies those that the frames since the
-  slot's last one logged, or both pools whole for a slot further behind than the log (`props/prop_record_log.dart`). A
-  set that goes keeps its entity, with its components and empty ranges, for the next set made: a despawn moved the
-  rows of its chunk, which the next five begins copied whole. `PropertyStore.checkCopied` compares a slot just begun
-  with the slot published before it. With `MCSM_PROPS_PAGES=1` route_bench prints a census of what each frame changes
-  and copies.
-  `PropertyStore.checkRows` compares the rows of the named sets with their Dart objects. The frame message also carries
-  the store's table changes for its readers (`PropTables`): the descriptor of a new store, the sets made and let go
-  with their store keys and names, and the type names and Strings new since the last frame. The first take sends the
-  store whole and makes it again with six slots. Each `GameView` with a sim store reader has a `PropsReader`, which
-  attaches to each store that the tables start, keeps the slots that arrive and binds the store's frame of each
-  snapshot that it applies (`GameView.slotArrival` waits for it). The UI's reader keeps one slot unbound at most and
-  the build's two, which leaves the writer a free slot. A reader on a busy isolate holds every slot that arrives
-  meanwhile. A publish that then finds every slot held copies the slot just published into a new store with free
-  slots, through the store's own reader of its last slot, and counts a slot wait (`PropertyStore.publishCensus`). A
-  store made again closes 8 frames later, while the readers move to the new one. A reader finds a set by its store key and a key
-  in it or its parents (`PropsReader.get`) and reads a record's form, type, version and value. The build isolate
-  waits for the store's slot of each snapshot as it waits for the sim store's.
-- The build and the UI read property values in place. Every `GameView` has a `PropsReader`, which backs its replica
-  store (`PropertyStore.backing`): `PropSet.get` and `own` of a set answer from the sim's set in the bound frame,
-  found by its store key, and from the replica's own records only when the frame lacks the set, such as an
-  agent's set that a read made before the sim did. A set that the frame lacks walks its parents' keys in place. The
-  reader gives a record's value as a `PropValue` that stays the same object while the record holds the same type,
-  form and words; it compares them as 32-bit halves, as an int64 element read of a view boxes large values. The
-  replica applies no delta: it takes the frame's changes from the tables (`PropertyStore.applyTables`), whose written
-  keys mark its key marks and key clocks, whose structure moves mark every key and whose changed sets, with every set
-  that inherits from them, are its applied sets. A set read in place gives the published store's deep version, above
-  every version of the replica's own clock, and its inheritance. The frame source reads an agent's facing flag, mesh,
-  mesh list and shared skeleton there through the sim store's `Visibility.props`, and the sim store holds no copies
-  of them. The mirror check of such a view compares the published store with the game.
-- A value of the object form is also bytes in the set's range of the store's bytes pool (`props/prop_bytes.dart`),
-  with their offset and length in the record's first two words: a tag, then the value, a String as UTF-16 code units,
-  a list or a map by its elements and a typed list by its numbers. A value of another class has no bytes. A write
-  encodes the value, and a change in place (`PropSet.noteValueMutated`) encodes it again at the next publish, once
-  per frame. The set's range keeps the bytes of replaced values until they hold half of it, and then its live values
-  are compacted into a range with twice their room. A reader decodes the bytes when it asks for the value
-  (`PropsReader.valueAt`), with `Object?` elements in its lists and maps.
-- The sim keeps no property delta: the sets do not track their changes, and a replica reads only through its tables
-  and the published store. `-DMCSM_PROP_WORDS_CHECK=true` reads every value back at its write and fails on a difference. A snapshot (format 16)
+- The replicas' property delta is copied from the records. Per changed key it holds the crc64, the form with the type
+  id and the value words that the form takes, a value of the object form as itself, and the type names and Strings new
+  since the last delta (`props/prop_delta.dart`). A replica gives a value back from its words with the same key order,
+  list length and element types. A `List<Object?>` comes back as a `List<dynamic>`, which `is` cannot tell apart.
+  `-DMCSM_PROP_WORDS_CHECK=true` reads every value back at its write and fails on a difference. A snapshot (format 16)
   writes a bool, an int, a double and a String as its value and any other value as a reference.
 - The sim answers before it runs its audio bridge; frame extraction drains visibility changes and preload requests.
 - Agents are found by agent key, the slice's dense number of a case-folded agent name
@@ -528,7 +483,7 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   scene with the highest priority, the first of a tie, as on the sim, and the anchor that crosses for a name is that
   agent's.
 - The sim writes its frame store's anchors as the agents move, into the slot that it began at the last publish, and
-  the rest at the end of each extraction, after the world's delta and before the property store's publish (`SimStore`,
+  the rest at the end of each extraction, after the world's delta and before the property delta (`SimStore`,
   [perf](perf.md) "The process model"). Its reads make no property view and no property set, and the game's state
   stays as it was.
 - Captures are byte-identical between inline and isolate.

@@ -54,8 +54,10 @@ void _measure(FrameSnapshot s) {
   _add('world poses', s.world.poses.length + s.world.absolutePoses.length);
   _add('anchors', s.world.anchors.length);
   _add('locations', s.world.locations.length);
-  _add('prop sets changed', s.propsTables?.changed.length ?? 0);
-  _add('prop keys marked', s.propsTables?.marked.length ?? 0);
+  _add('prop sets', s.props.sets.length);
+  for (final c in s.props.sets) {
+    _add('prop keys', c.count);
+  }
   _add('log lines', s.logTail?.length ?? 0);
   _add('scenes', s.scenes?.length ?? 0);
   if (s.stateOrder != null) _add('state order sent', 1);

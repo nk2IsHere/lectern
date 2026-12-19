@@ -18,8 +18,6 @@ import 'package:prismarine_loop/prismarine_loop.dart';
 
 import '../../mods.dart';
 import '../../sim/isolate_sim.dart' show threadCpuNanos;
-import 'build_digests.dart';
-import 'frame_pairs.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'plan_trace.dart';
@@ -398,12 +396,13 @@ class BuildIsolate {
           kind = 'snap';
           final sw = Stopwatch()..start();
           store.apply(f.store);
-          // A store attached with this snapshot sends its slots after it:
-          // the sim store's and the property store's, whose frame the build
-          // reads.
-          if (view.slotArrival(f) case final w?) await w;
+          // A store attached with this snapshot sends its slots after it.
+          if (view.store != null &&
+              f.storeFrame != 0 &&
+              !store.has(f.storeFrame)) {
+            await store.arrival(f.storeFrame, const Duration(seconds: 1));
+          }
           view.apply(f);
-          framePairs?.applied(view, f);
           applyMs += sw.elapsedMicroseconds / 1000;
           if (view.store case final s? when s.missed != missed) {
             missed = s.missed;
@@ -447,10 +446,8 @@ class BuildIsolate {
           // The build's own CPU time: against render.build, whether the
           // thread ran slowly or waited off the CPU.
           final cpu0 = threadCpuNanos();
-          framePairs?.built(view, step);
           try {
             final b = maker.make(step, aspect, window);
-            writeBuildDigest(view, b.plan);
             final buildMs = sw.elapsedMicroseconds / 1000;
             final cpu1 = threadCpuNanos();
             final built = trace == null ? 0 : PlanTrace.now;
@@ -540,6 +537,7 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   frame: f.frame,
   clock: f.clock,
   dt: f.dt,
+  props: f.props,
   stateOrder: null,
   world: f.world,
   skeletons: f.skeletons,
@@ -563,8 +561,4 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   extensions: f.extensions,
   storeFrame: f.storeFrame,
   store: f.store,
-  propsFrame: f.propsFrame,
-  propsStore: f.propsStore,
-  propsTables: f.propsTables,
-  propsCheck: f.propsCheck,
 );

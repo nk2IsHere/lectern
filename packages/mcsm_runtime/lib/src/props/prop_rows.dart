@@ -13,9 +13,9 @@ const _infoWords = 4;
 int _keyHash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
 
 /// The rows of a [PropertyStore]'s sets. A set gets an entity when it is
-/// made, with its flags, write target and version ([PropsTable]) and its
-/// parents ([PropParentsTable]), and the same entity in the store of the
-/// sim's memos (`prop_memo.dart`). At its first key it gets its records
+/// made, with its flags, write target and versions ([PropsTable]), its
+/// parents ([PropParentsTable]) and the answers of its parents for keys
+/// that it lacks ([PropFoundTable]). At its first key it gets its records
 /// in insertion order ([PropRecordsTable]) and an open-addressing index
 /// over them ([PropIndexTable]). A record's words hold its value unless the
 /// value has the object form. The values are also a Dart table beside the
@@ -28,19 +28,11 @@ final class _PropRows {
   // alloc-cold: once per property store
   _PropRows() {
     _make();
-    _makeMemo();
     _finalizer.attach(this, _memory, detach: this);
   }
 
   final _memory = _RowsMemory();
   static final _finalizer = Finalizer<_RowsMemory>((m) => m.free());
-
-  /// The entities of the sets that are gone, which the next sets made take
-  /// with their components and empty ranges. A despawn would remove the
-  /// entity's row from its chunk and move the rows after it, and the begins
-  /// of the next five frames would copy the chunk and the pages of the
-  /// entities' tables whole. In Beacon Town 0.6 sets a frame went.
-  final _freeIds = <int>[];
 
   /// Lets the entity of a set that is gone go, with its values.
   // alloc-cold: once per property store
@@ -57,14 +49,6 @@ final class _PropRows {
     'PropRecords.words': 8192,
     'PropIndex.entries': 16384,
     'PropParents.ids': 4096,
-    'PropBytes.data': 1 << 18,
-  };
-
-  /// The store of the sim's memos, which is never published, and the
-  /// sizes of its pools.
-  late FrameWriter _mw;
-  late PropsMemoTables _m;
-  final _memoPools = <String, int>{
     'PropFound.crc': 16384,
     'PropFound.owner': 16384,
     'PropFound.hash': 32768,
@@ -72,35 +56,6 @@ final class _PropRows {
 
   /// Moves when the store is made again.
   int gen = 0;
-
-  /// The open frame of the store, the frames published so far, the
-  /// publishes that found every slot held and the bytes that the begins
-  /// copied forward.
-  int frame = 0, published = 0, slotWaits = 0;
-
-  /// The bytes that the begins copied forward, and their count, without the
-  /// whole copies of a store's first frames.
-  int copiedTotal = 0, copiedFrames = 0;
-
-  /// The ranges of the records written in place in the last frames.
-  final _log = _RecordLog();
-
-  /// Times the parts of [publish] as sections of the extraction's parts.
-  void Function(String section)? lap;
-
-  /// The census of the pages changed, when one is asked for.
-  _PageCensus? census;
-
-  /// Whether the store has a frame open for writes.
-  bool open = false;
-
-  /// The bytes that the last begin copied into its slot.
-  int get copiedBytes => _w.copiedBytes;
-
-  /// The archetype entry's words and the first byte of each pool, which
-  /// [stamped] finds a page by.
-  int _entryWords = 0;
-  List<int> _poolData = const [];
 
   /// The bound slot's crcs with one int64 a record, its infos with four
   /// words a record, its value words with four a record and its index
@@ -113,84 +68,12 @@ final class _PropRows {
   Float64List wordFloats = Float64List(0);
   Int32List index = Int32List(0);
 
-  /// The bound slot's parent entities, and from the store of the sim's
-  /// memos the found answers' crcs with one int64 an answer, their owners
-  /// and their index slots.
+  /// The bound slot's parent entities, the found answers' crcs with one
+  /// int64 an answer, their owners and their index slots.
   Int32List parentIds = Int32List(0);
   Int64List foundCrc = Int64List(0);
   Int32List foundOwner = Int32List(0);
   Int32List foundSlots = Int32List(0);
-
-  /// The bound slot's encoded values of the object form, and the
-  /// encodings so far.
-  Uint8List bytes = Uint8List(0);
-  int encodings = 0;
-
-  /// The sets and keys whose values of the object form changed in place
-  /// since the last publish, which encodes them again once each.
-  final _mutatedSets = <PropSet>[];
-  var _mutatedKeys = Int64List(16);
-
-  /// Whether the store encodes its values of the object form as bytes,
-  /// which only its readers read: once it may publish to them
-  /// ([_PropRowsTables.takeTables]).
-  bool get encodesBytes => slots > 2;
-
-  /// Each entity's set, which a store that starts to publish encodes the
-  /// values of.
-  final _setRefs = <WeakReference<PropSet>?>[];
-
-  /// The noted pairs' hash: each slot the note's index + 1, 0 for empty.
-  var _mutatedHash = Int32List(64);
-
-  /// Notes that [crc]'s value in [s] goes into the bytes at the next
-  /// publish, once.
-  void noteMutated(PropSet s, int crc) {
-    if (!encodesBytes) return;
-    final n = _mutatedSets.length;
-    if (n * 2 >= _mutatedHash.length) _growMutated();
-    final hash = _mutatedHash, mask = hash.length - 1;
-    var slot = _keyHash(crc ^ s._e) & mask;
-    while (true) {
-      final i = hash[slot];
-      if (i == 0) break;
-      if (_mutatedKeys[i - 1] == crc && identical(_mutatedSets[i - 1], s)) {
-        return;
-      }
-      slot = (slot + 1) & mask;
-    }
-    if (n == _mutatedKeys.length) {
-      // alloc: more values changed in a frame than before
-      _mutatedKeys = Int64List(n * 2)..setRange(0, n, _mutatedKeys);
-    }
-    _mutatedKeys[n] = crc;
-    _mutatedSets.add(s);
-    hash[slot] = n + 1;
-  }
-
-  // alloc-cold: more values changed in a frame than before
-  void _growMutated() {
-    final hash = _mutatedHash = Int32List(_mutatedHash.length * 2);
-    final mask = hash.length - 1;
-    for (var i = 0; i < _mutatedSets.length; i++) {
-      var slot = _keyHash(_mutatedKeys[i] ^ _mutatedSets[i]._e) & mask;
-      while (hash[slot] != 0) {
-        slot = (slot + 1) & mask;
-      }
-      hash[slot] = i + 1;
-    }
-  }
-
-  /// Encodes the values noted for the bytes ([noteMutated]).
-  void encodePending() => _encodeMutated();
-
-  void _encodeMutated() {
-    for (var i = 0; i < _mutatedSets.length; i++) {
-      _mutatedSets[i]._reencode(_mutatedKeys[i]);
-    }
-    _mutatedSets.clear();
-    _mutatedHash.fillRange(0, _mutatedHash.length, 0);
-  }
 
   /// The value of each record of the crc pool, by its position.
   List<PropValue?> values = const [];
@@ -214,73 +97,12 @@ final class _PropRows {
   Int32List _stringRefs = Int32List(64);
   final _freeStrings = <int>[];
 
+  /// The ids that took a new String since the last delta, in a tracked
+  /// store.
+  List<int>? newStrings;
+
   /// The stores made so far.
   int stores = 0;
-
-  /// The slots of each store. A store gets six once readers may attach
-  /// ([_PropRowsTables.takeTables]), as many as the UI's and the build's
-  /// readers hold at most and one for the writer's next frame
-  /// ([PropsReader.keepMost]).
-  int slots = 2;
-
-  /// The sets' store keys and names by entity, which a store's readers
-  /// get ([PropTables]).
-  final keyOf = <String?>[];
-  final nameOf = <String?>[];
-
-  /// The changes for the readers since the last [_PropRowsTables.takeTables].
-  /// They are kept from the first call on, and a new store sends all.
-  bool _tablesOn = false, _storeNew = true;
-
-  /// Whether the store notes the changes that its readers get.
-  bool get tablesOn => _tablesOn;
-
-  /// The keys written or removed and the sets changed since the last
-  /// tables, each once, and the take that last noted each.
-  var _touchedCrcs = Int64List(64);
-  int _touchedN = 0;
-  var _touchedAt = Int32List(0);
-  final _changedSets = <PropSet>[];
-  var _changedAt = Int32List(0);
-  int _takes = 1;
-
-  /// The store's structure clock and snapshot reads, summed, at the last
-  /// tables.
-  int _structAt = 0;
-
-  /// Notes a write or removal of [crc] for the next tables.
-  void noteTouched(int crc) {
-    final k = PropKeys.of(crc);
-    if (k >= _touchedAt.length) {
-      // alloc: more keys than noted before
-      _touchedAt = Int32List(k * 2 + 64)
-        ..setRange(0, _touchedAt.length, _touchedAt);
-    }
-    if (_touchedAt[k] == _takes) return;
-    _touchedAt[k] = _takes;
-    if (_touchedN == _touchedCrcs.length) {
-      // alloc: more keys written in a frame than before
-      _touchedCrcs = Int64List(_touchedN * 2)
-        ..setRange(0, _touchedN, _touchedCrcs);
-    }
-    _touchedCrcs[_touchedN++] = crc;
-  }
-
-  /// Notes a change of [s] for the next tables.
-  void noteChanged(PropSet s) {
-    final e = s._e;
-    if (e >= _changedAt.length) {
-      // alloc: more sets than noted before
-      _changedAt = Int32List(e * 2 + 64)
-        ..setRange(0, _changedAt.length, _changedAt);
-    }
-    if (_changedAt[e] == _takes) return;
-    _changedAt[e] = _takes;
-    _changedSets.add(s);
-  }
-
-  final _madeIds = <int>[], _goneIds = <int>[], _freshStrings = <int>[];
-  int _typesSent = 0;
 
   // alloc-cold: a store and its tables
   void _make() {
@@ -288,32 +110,16 @@ final class _PropRows {
       propsSchema,
       capacity: _capacity,
       pools: _pools,
-      slots: slots,
+      slots: 2,
     );
     _t = PropsTables(_w);
     _memory.writer = _w;
-    _makeViews();
-    if (slots > 2) {
-      // The store's own reader of its last published slot, which a store
-      // made again when every slot is held copies from.
-      final self = _self = FrameReader.attach(propsSchema, _w.describe());
-      _selfT = PropsTables(self);
-      _selfBits = self.poolViews(2).i64();
-      self.listen(_onSelf);
-    } else {
-      _self = null;
-      _selfT = null;
-    }
     stores++;
-    _storeNew = true;
-    // The writes land in the open frame, which [publish] publishes.
-    _w.begin(frame = 1);
-    _newLog(_w.slots);
-    _log.slotFrames[_w.slot] = frame;
-    open = true;
-    _entryWords = _w.layout.slots.entryWords;
-    _poolData = _w.layout.poolData;
+    // No reader on another isolate reads the store yet. It stays in its
+    // first frame and is not published.
+    _w.begin(1);
     values = List<PropValue?>.filled(_pools['PropRecords.crc']!, null);
+    found = List<PropValue?>.filled(_pools['PropFound.crc']!, null);
     final e = _w.spawn();
     _t.propIndex
       ..add(e)
@@ -322,159 +128,18 @@ final class _PropRows {
     _bind();
   }
 
-  FrameReader? _self;
-  PropsTables? _selfT;
-  List<Int64List> _selfBits = const [];
-  static void _onSelf(int frame) {}
-
-  /// Each slot's whole arena as int64 words, and the word of an archetype's
-  /// entry that holds the column of the sets' stamps.
-  var _arenas = <Int64List>[];
-  int _stampSlot = 0;
-
-  /// The views of each slot's pools, made once per store.
-  var _crcs = <Int64List>[], _infos = <Uint32List>[];
-  var _bits = <Int64List>[], _floats = <Float64List>[];
-  var _indexes = <Int32List>[], _parents = <Int32List>[];
-  var _byteViews = <Uint8List>[];
-
-  // alloc-cold: the views of a store's slots
-  void _makeViews() {
-    final size = _w.layout.size;
-    _arenas = [
-      for (final a in _w.describe().addresses)
-        Pointer<Int64>.fromAddress(a).asTypedList(size >> 3),
-    ];
-    final props = propsSchema.components.indexWhere((c) => c.name == 'Props');
-    final stamp = propsSchema.components[props].fields.indexWhere(
-      (f) => f.name == 'stamp',
-    );
-    _stampSlot =
-        _w.layout.slots.columnsAt + _w.layout.slots.fieldSlots[props][stamp];
-    List<Int64List> pairs(int pool) => [
-      for (final v in _w.poolViews(pool).u32())
-        v.buffer.asInt64List(v.offsetInBytes, v.length >> 1),
-    ];
-    _crcs = pairs(0);
-    _infos = _w.poolViews(1).u32();
-    _bits = _w.poolViews(2).i64();
-    _floats = _w.poolViews(2).f64();
-    _indexes = _w.poolViews(3).i32();
-    _parents = _w.poolViews(4).i32();
-    _byteViews = _w.poolViews(5).u8();
-  }
-
-  /// Binds the views of the open frame's slot.
   void _bind() {
-    final s = _w.slot;
-    crc = _crcs[s];
-    info = _infos[s];
-    wordBits = _bits[s];
-    wordFloats = _floats[s];
-    index = _indexes[s];
-    parentIds = _parents[s];
-    bytes = _byteViews[s];
-  }
-
-  /// Publishes the open frame and begins the next one. The writer copies
-  /// into the next frame's slot only the pages that a write stamped. A
-  /// begin that finds every slot held leaves no frame open.
-  void publish() {
-    if (!open) {
-      if (!_w.begin(frame + 1)) {
-        slotWaits++;
-        return;
-      }
-      frame++;
-      open = true;
-      _bind();
-      copiedTotal += _replayLog();
-      return;
-    }
-    _encodeMutated();
-    lap?.call('x.p.encode');
-    final s = _w.slot;
-    _w.publish();
-    lap?.call('x.p.publish');
-    _log.latest = s;
-    census?.pages(this, s);
-    published++;
-    _memory.closeDue(published);
-    open = census == null
-        ? _w.begin(++frame)
-        : census!.probedBegin(this, ++frame);
-    lap?.call('x.p.begin');
-    if (open) {
-      // A slot's first begin in a store copies the whole store.
-      final whole = _w.copiedBytes == _w.layout.size;
-      _bind();
-      final ranges = _replayLog();
-      lap?.call('x.p.ranges');
-      if (!whole) {
-        copiedTotal += _w.copiedBytes + ranges;
-        copiedFrames++;
-        census
-          ?..writerCopied += _w.copiedBytes
-          ..rangesCopied += ranges;
-      }
-      return;
-    }
-    // Readers that have not run since hold every slot. The slot just
-    // published goes into a new store with free slots, which the readers
-    // attach to with the next frame's tables.
-    frame--;
-    slotWaits++;
-    _remake(fromSelf: true);
-  }
-
-  /// Stamps the pages of the elements [from] to [to] of pool [pool], each
-  /// [bytes] long, which a write in place changed, and marks [id]'s
-  /// component of [table] changed.
-  void stamped(Table table, int pool, int bytes, int id, int from, int to) {
-    if (to <= from) return;
-    final l = table.locations[id];
-    final e = (l >>> 32) * _entryWords;
-    final base = _poolData[pool];
-    var at = base + from * bytes;
-    final end = base + to * bytes;
-    while (true) {
-      census?.arena.stamp(pool, at >> chunkShift, census!.frames + 1);
-      table.poolChanged(e, l, id, at);
-      at = ((at >> chunkShift) + 1) << chunkShift;
-      if (at >= end) return;
-    }
-  }
-
-  /// Logs the value words [from] to [to] of [id], which the next begin
-  /// copies as a range (`prop_record_log.dart`).
-  @pragma('vm:prefer-inline')
-  void stampWords(int id, int from, int to) {
-    census?.wordWrites++;
-    _logWords(from, to);
-  }
-
-  /// [stamped] for the parents [from] to [to] of [id].
-  @pragma('vm:prefer-inline')
-  void stampParents(int id, int from, int to) =>
-      stamped(_t.propParents, 4, 4, id, from, to);
-
-  /// [stamped] for the bytes [from] to [to] of [id].
-  @pragma('vm:prefer-inline')
-  void stampBytes(int id, int from, int to) =>
-      stamped(_t.propBytes, 5, 1, id, from, to);
-
-  /// The first byte of [id]'s encoded values.
-  int bytesOf(int id) => _t.propBytes.dataOffset(id);
-
-  /// Gives [id] a range of [cap] bytes, which keeps the bytes it had. The
-  /// store is made again when the pool has no room.
-  void reserveBytes(int id, int cap) {
-    if (!_t.propBytes.has(id)) {
-      census?.bytesAdded++;
-      _t.propBytes.add(id);
-    }
-    if (!_w.fitsPool(5, id, cap)) _remake(bytes: _room('PropBytes.data', cap));
-    _t.propBytes.resizeData(id, cap);
+    final c = _t.propRecords.crcData;
+    crc = c.buffer.asInt64List(c.offsetInBytes, c.length >> 1);
+    info = _t.propRecords.infoData;
+    final w = wordFloats = _t.propRecords.wordsData;
+    wordBits = w.buffer.asInt64List(w.offsetInBytes, w.length);
+    index = _t.propIndex.entriesData;
+    parentIds = _t.propParents.idsData;
+    final f = _t.propFound.crcData;
+    foundCrc = f.buffer.asInt64List(f.offsetInBytes, f.length >> 1);
+    foundOwner = _t.propFound.ownerData;
+    foundSlots = _t.propFound.hashData;
   }
 
   /// [s]'s id, held once more by a record.
@@ -497,7 +162,7 @@ final class _PropRows {
         _stringRefs = Int32List(id * 2)..setRange(0, id, _stringRefs);
       }
     }
-    if (_tablesOn) _freshStrings.add(id);
+    newStrings?.add(id);
     return _stringIds[s] = id;
   }
 
@@ -534,38 +199,23 @@ final class _PropRows {
 
   /// A new entity for [set] without parents, answers or records.
   int spawn(PropSet set) {
-    if (census case final c?) {
-      c.spawns++;
-      // alloc: a census, which route_bench asks for
-      final n = (set.storeKey ?? set.name).replaceAll(RegExp('[0-9]+'), '#');
-      c.made[n] = (c.made[n] ?? 0) + 1;
+    if (_w.highWater == _capacity && _w.live == _capacity) {
+      _remake(capacity: _capacity * 2);
     }
-    final int id;
-    if (_freeIds.isNotEmpty) {
-      id = _freeIds.removeLast();
-    } else {
-      if (_w.highWater == _capacity && _w.live == _capacity) {
-        _remake(capacity: _capacity * 2);
-      }
-      id = _w.spawn();
-      _t.props.add(id);
-      _t.propParents.add(id);
-      _spawnMemo(id);
-    }
+    final id = _w.spawn();
+    _t.props.add(id);
+    _t.propParents.add(id);
+    _t.propFound.add(id);
+    _t.props
+      ..setFoundStruct(id, -1)
+      ..setDeepClock(id, -1);
     // alloc: once per set
     _gone.attach(set, id, detach: set);
-    while (_setRefs.length <= id) {
-      _setRefs.add(null);
-    }
-    // alloc: once per set
-    _setRefs[id] = WeakReference(set);
-    _noteSet(id, set.storeKey, set.name);
     return id;
   }
 
   /// Gives [id] records and an index with room for [cap] records.
   void addRecords(int id, int cap) {
-    census?.recordsAdded++;
     _t.propRecords.add(id);
     _t.propIndex.add(id);
     reserve(id, cap, 0, cap * 2);
@@ -624,11 +274,67 @@ final class _PropRows {
     _t.propParents.resizeIds(id, n);
   }
 
+  /// Gives [id] room for [cap] answers with [used] of them held and [slots]
+  /// empty slots. A range that moves keeps its answers.
+  void reserveFound(int id, int cap, int used, int slots) {
+    final fits =
+        _w.fitsPool(5, id, cap) &&
+        _w.fitsPool(6, id, cap) &&
+        _w.fitsPool(7, id, slots);
+    if (!fits) {
+      _remake(
+        found: _room('PropFound.crc', cap),
+        foundSlots: _room('PropFound.hash', slots),
+      );
+    }
+    _reserveFound(id, cap, used, slots);
+  }
+
+  void _reserveFound(int id, int cap, int used, int slots) {
+    _t.propFound
+      ..resizeCrc(id, cap)
+      ..resizeOwner(id, cap)
+      ..resizeCrc(id, used)
+      ..resizeOwner(id, used)
+      ..resizeHash(id, 0)
+      ..resizeHash(id, slots);
+  }
+
+  /// Writes answer [i] of [id]: [crc] and its [owner].
+  void writeFound(int id, int i, int crc, int owner) {
+    _t.propFound
+      ..setCrc(id, i, 0, crc & 0xFFFFFFFF)
+      ..setCrc(id, i, 1, crc >>> 32)
+      ..setOwner(id, i, owner);
+  }
+
+  /// Sets [id]'s count of answers to [used].
+  void resizeFound(int id, int used) {
+    _t.propFound
+      ..resizeCrc(id, used)
+      ..resizeOwner(id, used);
+  }
+
+  /// The first answer of [id] in the found crc pool.
+  int foundOf(int id) => _t.propFound.crcOffset(id) >> 1;
+
+  /// The first owner of [id]'s answers.
+  int ownersOf(int id) => _t.propFound.ownerOffset(id);
+
+  /// The first slot of [id]'s answers' index.
+  int foundSlotsOf(int id) => _t.propFound.hashOffset(id);
+
   /// The first of [id]'s parents.
   int parentsOf(int id) => _t.propParents.idsOffset(id);
 
   /// [id]'s count of parents.
   int parentCount(int id) => _t.propParents.idsLength(id);
+
+  /// [id]'s count of answers.
+  int foundCount(int id) => _t.propFound.crcLength(id);
+
+  /// [id]'s room for answers.
+  int foundSlotCount(int id) => _t.propFound.hashLength(id);
 
   /// Whether [id] has records.
   bool hasRecords(int id) => _t.propRecords.has(id);
@@ -659,20 +365,19 @@ final class _PropRows {
   ) {
     _t.propRecords
       ..setCrc(id, i, 0, crc & 0xFFFFFFFF)
-      ..setCrc(id, i, 1, crc >>> 32);
-    final at = infoOf(id) + i * _infoWords;
-    _setInfo(at, 0, type);
-    _setInfo(at, 1, version & 0xFFFFFFFF);
-    _setInfo(at, 2, kind);
-    _setInfo(at, 3, form);
+      ..setCrc(id, i, 1, crc >>> 32)
+      ..setInfo(id, i, 0, type)
+      ..setInfo(id, i, 1, version & 0xFFFFFFFF)
+      ..setInfo(id, i, 2, kind)
+      ..setInfo(id, i, 3, form);
   }
 
   /// Marks record [i] of [id] removed at [version]. Its words hold nothing.
   void remove(int id, int i, int version) {
-    final at = infoOf(id) + i * _infoWords;
-    _setInfo(at, 1, version & 0xFFFFFFFF);
-    _setInfo(at, 2, _kindRemoved);
-    _setInfo(at, 3, _formObject);
+    _t.propRecords
+      ..setInfo(id, i, 1, version & 0xFFFFFFFF)
+      ..setInfo(id, i, 2, _kindRemoved)
+      ..setInfo(id, i, 3, _formObject);
   }
 
   /// Sets [id]'s length to [used] records.
@@ -688,7 +393,6 @@ final class _PropRows {
       _t.propIndex.setEntries(id, slot, i + 1);
 
   void _release(int id) {
-    census?.releases++;
     if (hasRecords(id)) {
       final at = recordOf(id), n = _t.propRecords.crcLength(id);
       final inf = infoOf(id), wrd = wordsOf(id);
@@ -696,32 +400,10 @@ final class _PropRows {
         releaseWords(wrd + i * _wordsPer, info[inf + i * _infoWords + 3]);
       }
       values.fillRange(at, at + n, null);
-      _t.propRecords
-        ..resizeCrc(id, 0)
-        ..resizeInfo(id, 0)
-        ..resizeWords(id, 0);
-      _t.propIndex.resizeEntries(id, 0);
     }
     final f = foundOf(id);
     found.fillRange(f, f + foundCount(id), null);
-    _m.propFound
-      ..resizeCrc(id, 0)
-      ..resizeOwner(id, 0)
-      ..resizeHash(id, 0);
-    _m.memo
-      ..setDeepMemo(id, 0)
-      ..setDeepClock(id, -1)
-      ..setClean(id, 0)
-      ..setFoundStruct(id, -1)
-      ..setFoundSnaps(id, 0);
-    _t.propParents.resizeIds(id, 0);
-    if (_t.propBytes.has(id)) _t.propBytes.resizeData(id, 0);
-    _t.props
-      ..setFlags(id, 0)
-      ..setTarget(id, 0);
-    setStamp(id, 0);
-    _freeIds.add(id);
-    _noteGone(id);
+    _w.despawn(id);
   }
 
   // alloc-cold: a store too small
@@ -730,19 +412,10 @@ final class _PropRows {
     int? records,
     int? entries,
     int? parents,
-    int? bytes,
-    bool fromSelf = false,
+    int? found,
+    int? foundSlots,
   }) {
-    final self = _self;
-    if (fromSelf && (self == null || self.slot < 0)) {
-      throw StateError('The property store has no frame open and no slot.');
-    }
-    // From the store's open frame, or from its last published slot when
-    // no frame is open.
-    final oldWriter = _w;
-    final FrameStore old = fromSelf ? self! : _w;
-    final oldT = fromSelf ? _selfT! : _t;
-    final oldValues = values;
+    final old = _w, oldT = _t, oldValues = values, oldFound = this.found;
     if (capacity != null) _capacity = capacity;
     if (records != null) {
       _pools['PropRecords.crc'] = records;
@@ -751,9 +424,13 @@ final class _PropRows {
     }
     if (entries != null) _pools['PropIndex.entries'] = entries;
     if (parents != null) _pools['PropParents.ids'] = parents;
-    if (bytes != null) _pools['PropBytes.data'] = bytes;
+    if (found != null) {
+      _pools['PropFound.crc'] = found;
+      _pools['PropFound.owner'] = found;
+    }
+    if (foundSlots != null) _pools['PropFound.hash'] = foundSlots;
     final hw = old.highWater;
-    final oldBits = fromSelf ? _selfBits[self!.slot] : wordBits;
+    final oldBits = wordBits;
     _make();
     // The empty index takes entity 0 again. The other entities keep their
     // ids.
@@ -767,18 +444,14 @@ final class _PropRows {
       }
       _copySet(oldT, id);
       _copyParents(oldT, id);
+      _copyFound(oldT, oldFound, id);
       if (oldT.propRecords.has(id)) _copyRecords(oldT, oldValues, oldBits, id);
-      if (oldT.propBytes.has(id)) _copyBytes(oldT, id);
     }
     for (final id in dead) {
       _w.despawn(id);
     }
-    // The memos' store takes the new capacity with the same ids.
-    if (capacity != null) _remakeMemo();
     gen++;
-    self?.close();
-    // A reader reads the old store until it binds a frame of this one.
-    _memory.retire(oldWriter, _tablesOn ? published + 8 : null);
+    _memory.retire(old);
   }
 
   void _copySet(PropsTables old, int id) {
@@ -787,7 +460,12 @@ final class _PropRows {
       ..add(id)
       ..setFlags(id, o.flags(id))
       ..setTarget(id, o.target(id))
-      ..setStamp(id, o.stamp(id));
+      ..setStamp(id, o.stamp(id))
+      ..setDeepMemo(id, o.deepMemo(id))
+      ..setDeepClock(id, o.deepClock(id))
+      ..setClean(id, o.clean(id))
+      ..setFoundStruct(id, o.foundStruct(id))
+      ..setFoundSnaps(id, o.foundSnaps(id));
   }
 
   void _copyParents(PropsTables old, int id) {
@@ -795,19 +473,25 @@ final class _PropRows {
     _t.propParents
       ..add(id)
       ..resizeIds(id, n);
-    final at = parentsOf(id);
-    parentIds.setRange(at, at + n, o.idsData, p0);
-    stampParents(id, at, at + n);
+    parentIds.setRange(parentsOf(id), parentsOf(id) + n, o.idsData, p0);
   }
 
-  void _copyBytes(PropsTables old, int id) {
-    final o = old.propBytes, n = o.dataLength(id), b0 = o.dataOffset(id);
-    _t.propBytes
-      ..add(id)
-      ..resizeData(id, n);
-    final at = bytesOf(id);
-    bytes.setRange(at, at + n, o.dataData, b0);
-    stampBytes(id, at, at + n);
+  void _copyFound(PropsTables old, List<PropValue?> oldFound, int id) {
+    final o = old.propFound;
+    final used = o.crcLength(id), slots = o.hashLength(id);
+    _t.propFound.add(id);
+    _reserveFound(id, slots >> 1, used, slots);
+    final c0 = o.crcOffset(id), w0 = o.ownerOffset(id), s0 = o.hashOffset(id);
+    final to = foundOf(id);
+    for (var i = 0; i < used; i++) {
+      _t.propFound
+        ..setCrc(id, i, 0, o.crcData[c0 + 2 * i])
+        ..setCrc(id, i, 1, o.crcData[c0 + 2 * i + 1])
+        ..setOwner(id, i, o.ownerData[w0 + i]);
+    }
+    final st = foundSlotsOf(id);
+    foundSlots.setRange(st, st + slots, o.hashData, s0);
+    found.setRange(to, to + used, oldFound, c0 >> 1);
   }
 
   void _copyRecords(
@@ -839,7 +523,6 @@ final class _PropRows {
     }
     // The words go as bits, which keeps a double's bits.
     wordBits.setRange(wt, wt + used * _wordsPer, oldBits, w0);
-    stampWords(id, wt, wt + used * _wordsPer);
     final x0 = oldIndex.entriesOffset(id), ox = oldIndex.entriesData;
     for (var s = 0; s < slots; s++) {
       final v = ox[x0 + s];
@@ -853,45 +536,13 @@ final class _PropRows {
 /// The native memory of a store of rows, which the finalizer frees when
 /// the store is let go.
 final class _RowsMemory {
-  FrameWriter? writer, memoWriter;
+  FrameWriter? writer;
 
-  /// The stores made again that readers may still read, each with the
-  /// count of published frames at which it closes.
-  final retired = <(FrameWriter, int)>[];
-
-  /// Closes [w] at [at] published frames, or now when [at] is null.
   // alloc-cold: a store too small
-  void retire(FrameWriter w, int? at) {
-    if (at == null) {
-      _close(w);
-    } else {
-      retired.add((w, at));
-    }
-  }
-
-  /// Closes the retired stores due at [published] frames.
-  void closeDue(int published) {
-    for (var i = retired.length - 1; i >= 0; i--) {
-      final (w, at) = retired[i];
-      if (at > published) continue;
-      retired.removeAt(i);
-      _close(w);
-    }
-  }
+  void retire(FrameWriter w) => unawaited(w.close());
 
   void free() {
-    for (final (w, _) in retired) {
-      _close(w);
-    }
-    retired.clear();
-    if (writer case final w?) _close(w);
-    if (memoWriter case final w?) _close(w);
-  }
-
-  /// A reader that never detaches keeps the store's slots, which only
-  /// costs their memory.
-  static void _close(FrameWriter w) {
-    // alloc: a store closes, once per store made again
-    unawaited(w.close().catchError((Object _) {}));
+    final w = writer;
+    if (w != null) unawaited(w.close());
   }
 }

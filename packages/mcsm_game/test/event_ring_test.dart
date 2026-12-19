@@ -7,6 +7,7 @@ FrameSnapshot _frame(int n, FrameEventsAt at) => FrameSnapshot(
   time: n / 60,
   frame: n,
   clock: n / 60,
+  props: const PropDelta([]),
   stateOrder: null,
   world: const WorldDelta(),
   logTail: const [],
