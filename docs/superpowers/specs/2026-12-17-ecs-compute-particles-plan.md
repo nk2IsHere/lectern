@@ -63,7 +63,15 @@ colour and size as float32, the largest size, life, age, rotation, rotation spee
 animation row, the sprite run, the hold and the fresh mark as integers. Every pool of an entity is resized together and
 has the same range. Before a step the store writes into `step` the seconds, Time Scale, Global Life Update, Speed
 Weight, Drag, the acceleration and the frame's teleport. It writes the emitter's Local Space and its kill into `local`
-and `kill`. A session's `RuntimeParticles` has one store.
+and `kill`. Before a fill it writes into `look` the fade ends, Global Alpha, the tint, Geometry Rotation, the pivots,
+Scale By Speed, Sort Mode, the geometry's bits, the sprite's grid, the emitter's rows of the curve table and its world.
+It writes the camera and the address of the block that takes the quads into `fill`. The fill writes the quads drawn
+into `drawn`. A session's `RuntimeParticles` has one store.
+
+S1's curves are an asset table of the store (`CurveTable`), one row per curve animation with its 1,024 samples of 12
+floats in a pool. The animations of a `.particle` take rows in a run on the first use of its curves. A table that is
+full is made again at twice the size. The store's pool then starts again over it. The fill samples them on the CPU
+as `CurveAnimation.sample` does.
 
 Both stores start a `WorkerPool` of `ParticleWorkers.workers` isolates, `MCSM_BUILD_WORKERS` and none by default. A
 stage runs on the pool from `ParticleWorkers.parallelParticles` particles on, 2,048 or `MCSM_PARTICLES_PARALLEL`. A
@@ -78,7 +86,9 @@ smaller stage and every stage before the pool has started run on the store's iso
   back and writes the particles drawn into `drawn`.
 - S1's bucket step is a `ChunkSystem` over the emitters whose update ran in the frame (`stepped`). It reads the
   emitter's `step`, `local` and `kill`. The emitters' updates of a frame all run before it.
-- S2's bucket box reads the bucket's records and the emitters' `look`. S1's fill reads its emitter's records.
+- S1's fill stage is a `ChunkSystem` over the emitters that want a fill. It reads the emitter's records, `look`, `fill`
+  and the curve table and writes its quads into the block at the address in `fill`.
+- S2's bucket box reads the bucket's records and the emitters' `look`.
 - S1's emitter world is the `Placement` world of its agent's entity in the sim's store, and for an agent that hangs
   from a bone also its parent's, as the sim made them with `AgentWorld.worldInto`. The entity is found by the agent's
   key once per serial of the store. A replica without a store walks its world by name as before.
@@ -91,6 +101,12 @@ The frame's draws ask each S2 bucket in view for a fill into a block that they r
 particles drawn and given to the bucket's frame role. The store's `put` takes a reserved block in place, without a
 copy. The frame's particles let go of the blocks of the last frame that no plan took. A replica whose plans carry
 their bytes, without a native store, fills each bucket on the isolate into its own buffers.
+
+S1's buckets of a view fill the same way (`RuntimeParticles.buckets`), each emitter that shows into a block with room
+for all its particles, in one stage of the emitter store. The look's particle draws give each block to its role without
+a copy. Each build begins with `RuntimeParticles.beginBuild`, which lets go of the blocks that the last plan did not
+take. A build without it, or without a native store, fills each emitter on the isolate into its own quads through the
+same columns.
 
 ## Exactness
 
@@ -115,7 +131,28 @@ step through a float32 scratch, as the vectors did. The fills of a stage write t
 6. S2's fill and box over the emitters' `look` column and the sprite runs table. Done.
 7. S2's fills into native blocks that the plan writer's store takes in place, then as a stage on the pool. Done.
 8. S1's bucket step over its `step`, `local` and `kill` columns, on a pool. Done.
-9. Later: S1's fill into native blocks and on the pool, over the emitters' parameters as columns.
+9. S1's fill over its emitter's columns and the curve table, as a stage on the pool into reserved native blocks. The
+   fill over the emitter's objects goes. Done.
+
+## Results of step 9
+
+The branch fix-particles3 against main 525bc3e2e, in the agent boxes of the workstation (2026-12-19,
+`worst/dig/pt-p3*`, `worst/pt3-check-*.log`). The boxes run no player.
+
+**Plans.** The plans by digest at 30 times of the courtyard (3 s on), the escape (757 s on) and Sky City (2,381 s on),
+over a replica through the codec and the native blocks, are main's. The S1 fills then run in the stage into reserved
+blocks. With `MCSM_BUILD_WORKERS=2` and `MCSM_PARTICLES_PARALLEL=0` every particle stage ran on two workers: 3,750
+stages in the courtyard, 26,869 in the escape and 76,693 in Sky City. Their plans are main's too.
+
+**Allocation.** `alloc_check` over the gate's data mirror passes. KB a frame of the build on main and on the branch:
+the courtyard 236.6 and 213.0, the escape 578.5 and 554.5, Beacon Town 107.5 and 107.5, Fred Town 185.1 and 185.1.
+The look's copy of each S1 bucket's quads goes. The sims and the UIs are main's.
+
+**Tests and lints.** The tests of `mcsm_particles` (41) pass, among them a store of S1 stepped and filled with and
+without workers, the staged fills equal to the fills on the isolate. The alloc, code_shape and analyze lints pass on the
+head, with the analyze lint's format check of `packages/mcsm_enlighten/native` skipped in the box as on main.
+
+**Not checked.** Captures, the player and its real-time build, which the agent boxes do not run.
 
 ## Results of steps 5 to 8
 
@@ -127,7 +164,7 @@ results.
 the codec and the native blocks, are main's. The S2 fills then write into reserved blocks in the fill stage. With
 `MCSM_BUILD_WORKERS=2` and `MCSM_PARTICLES_PARALLEL=0` every particle stage of the two windows ran on two workers:
 107,624 stages in Fred Town and 23,432 in the escape. Their plans are main's too. The route tools yield to the event
-loop each frame while workers are set, and the pools start there. The tree of the first step alone also had main's
+loop each frame while workers are set. The pools start there. The tree of the first step alone also had main's
 Fred Town digests.
 
 **Allocation.** `alloc_check` over the gate's data mirror passes. KB a frame of the build on main and on the branch:
