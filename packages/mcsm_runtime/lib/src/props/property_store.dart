@@ -124,6 +124,17 @@ class PropertyStore {
       sharedStructClock++;
       _keyMarks?.markAll();
     }
+    if (t.descriptor != null) {
+      // A store sent whole names no written keys and no changed sets: the
+      // changes since the last tables, as many as a fast-forward makes, are
+      // in it. Every key counts as written and every set as changed.
+      for (final c in _watched.values) {
+        c.count++;
+      }
+      // alloc: a store sent whole
+      _applied = [for (final s in _sets.values) ?s];
+      return;
+    }
     final marked = t.marked;
     // The inherited answers of the sets that the store does not read in
     // place go with any write.

@@ -856,6 +856,20 @@ void main() {
     expect(r.deepVersion, isNot(v0));
     expect(marks.tick, greaterThan(tick));
     expect(replica.applied, contains(r));
+    // A store made again comes whole, with no written keys or changed sets
+    // of its own: every key counts as written and every set as changed.
+    replica.countKey(1);
+    final clock = replica.keyClock(1)!;
+    base.setLocal(1, 'float', 5.5);
+    final made = sim.storesMade;
+    for (var n = 0; n < 1500; n++) {
+      sim.named('tgrow$n').setLocal(7, 'int32', n);
+    }
+    frame();
+    expect(sim.storesMade, greaterThan(made));
+    expect(r.get(1)?.value, 5.5);
+    expect(replica.keyClock(1), greaterThan(clock));
+    expect(replica.applied, contains(r));
     reader.close();
   });
 }

@@ -373,6 +373,7 @@ class GameView {
             f.scenes != null ||
             f.textures != null ||
             f.textureVersion != textureOverrideVersion ||
+            f.propsTables?.descriptor != null ||
             located && store == null)) {
       changes.every();
     }
