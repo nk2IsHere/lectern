@@ -13,12 +13,21 @@ const _fLocal = 1, _fStreak = 2, _fPivotOnCorner = 4;
 /// The floats of one quad, six vertices.
 const _quadFloats = 6 * ParticleQuads.stride;
 
-/// Sets every vertex of the first [quads] quads of [out] to the vertex of
-/// a fresh [ParticleQuads]: zeros with the normal's z at 1.
-void _clearQuads(Float32List out, int quads) {
-  out.fillRange(0, quads * _quadFloats, 0);
-  for (var i = 5; i < quads * _quadFloats; i += ParticleQuads.stride) {
-    out[i] = 1;
+/// Sets the fields of every vertex of the first [quads] quads of [out] that
+/// a fill does not write to those of a fresh [ParticleQuads]: zeros with
+/// the normal's z at 1.
+void _initQuads(Float32List out, int quads) {
+  for (var o = 0; o < quads * _quadFloats; o += ParticleQuads.stride) {
+    out
+      ..[o + 3] = 0
+      ..[o + 4] = 0
+      ..[o + 5] = 1
+      ..[o + 8] = 0
+      ..[o + 9] = 0
+      ..[o + 14] = 0
+      ..[o + 15] = 0
+      ..[o + 16] = 0
+      ..[o + 17] = 0;
   }
 }
 
@@ -363,7 +372,6 @@ final class _FillStep extends ChunkSystem {
       final out = Pointer<Float>.fromAddress(
         address,
       ).asTypedList(live * _quadFloats);
-      _clearQuads(out, live);
       final n = _fillRecords(
         p,
         curves,
@@ -374,6 +382,7 @@ final class _FillStep extends ChunkSystem {
         out,
         null,
       );
+      _initQuads(out, n);
       p
         ..setDrawnAt(r, n)
         ..setWantAt(r, 0);

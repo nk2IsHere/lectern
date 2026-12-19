@@ -181,12 +181,9 @@ class ParticleEmitter {
     out._reserve(live);
     store._writeFill(this, camera, 0);
     final t = store.tables.particles, look = _fillLook, cam = _fillCam;
-    for (var k = 0; k < ParticlesTable.lookStride; k++) {
-      look[k] = t.look(id, k);
-    }
-    for (var k = 0; k < ParticlesTable.fillStride; k++) {
-      cam[k] = t.fill(id, k);
-    }
+    t
+      ..readLook(id, look)
+      ..readFill(id, cam);
     _sync();
     out.count = _fillRecords(
       t,
@@ -203,7 +200,7 @@ class ParticleEmitter {
 
   /// Writes the values that a fill reads into the emitter's look column.
   void _writeLook() {
-    final p = params, t = store.tables.particles;
+    final p = params;
     if (p.geometry == ParticleGeometry.quad) {
       unsupported.add('quad geometry (rotation 3D; drawn as sprites)');
     }
@@ -213,36 +210,34 @@ class ParticleEmitter {
     // Sprites (with or without Face Direction: PARTICLE_FACING alone) pivot
     // the corner. Streaks and quads pivot the expanded offset.
     final pivotOnCorner = p.geometry == ParticleGeometry.sprite;
-    final tint = p.tint.storage, w = _world.storage;
-    t
-      ..setLook(id, _lFadeNearStart, p.fadeNearStart)
-      ..setLook(id, _lFadeNearEnd, p.fadeNearEnd)
-      ..setLook(id, _lFadeFarStart, p.fadeFarStart)
-      ..setLook(id, _lFadeFarEnd, p.fadeFarEnd)
-      ..setLook(id, _lGlobalAlpha, p.globalAlpha)
-      ..setLook(id, _lGeometryRotation, p.geometryRotation)
-      ..setLook(id, _lPivotX, p.pivotX)
-      ..setLook(id, _lPivotY, p.pivotY)
-      ..setLook(id, _lScaleBySpeed, p.scaleBySpeed)
-      ..setLook(id, _lSort, p.sort.index + 0.0)
-      ..setLook(
-        id,
-        _lFlags,
-        (p.localSpace ? _fLocal : 0) +
-            (streak ? _fStreak : 0) +
-            (pivotOnCorner ? _fPivotOnCorner : 0) +
-            0.0,
-      )
-      ..setLook(id, _lColumns, (sprite?.columns ?? 1) + 0.0)
-      ..setLook(id, _lRows, (sprite?.rows ?? 1) + 0.0)
-      ..setLook(id, _lCurveRow, _curveRow + 0.0)
-      ..setLook(id, _lCurveCount, (curves?.animations.length ?? 0) + 0.0);
+    final tint = p.tint.storage, w = _world.storage, look = _fillLook;
+    look
+      ..[_lFadeNearStart] = p.fadeNearStart
+      ..[_lFadeNearEnd] = p.fadeNearEnd
+      ..[_lFadeFarStart] = p.fadeFarStart
+      ..[_lFadeFarEnd] = p.fadeFarEnd
+      ..[_lGlobalAlpha] = p.globalAlpha
+      ..[_lGeometryRotation] = p.geometryRotation
+      ..[_lPivotX] = p.pivotX
+      ..[_lPivotY] = p.pivotY
+      ..[_lScaleBySpeed] = p.scaleBySpeed
+      ..[_lSort] = p.sort.index + 0.0
+      ..[_lFlags] =
+          (p.localSpace ? _fLocal : 0) +
+          (streak ? _fStreak : 0) +
+          (pivotOnCorner ? _fPivotOnCorner : 0) +
+          0.0
+      ..[_lColumns] = (sprite?.columns ?? 1) + 0.0
+      ..[_lRows] = (sprite?.rows ?? 1) + 0.0
+      ..[_lCurveRow] = _curveRow + 0.0
+      ..[_lCurveCount] = (curves?.animations.length ?? 0) + 0.0;
     for (var c = 0; c < 4; c++) {
-      t.setLook(id, _lTintX + c, tint[c]);
+      look[_lTintX + c] = tint[c];
     }
     for (var c = 0; c < 16; c++) {
-      t.setLook(id, _lWorld + c, w[c]);
+      look[_lWorld + c] = w[c];
     }
+    store.tables.particles.writeLook(id, look);
   }
 
   /// The live particles.

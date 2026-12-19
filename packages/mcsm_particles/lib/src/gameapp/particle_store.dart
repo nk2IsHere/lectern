@@ -134,18 +134,19 @@ final class EmitterStore {
   /// address [address] of the block that takes its quads.
   void _writeFill(ParticleEmitter e, ParticleCamera camera, int address) {
     e._writeLook();
-    final t = tables.particles, id = e.id;
-    _writeVector(t, id, 0, camera.position);
-    _writeVector(t, id, 3, camera.forward);
-    _writeVector(t, id, 6, camera.right);
-    _writeVector(t, id, 9, camera.up);
-    t.setFill(id, 12, address + 0.0);
+    final cam = _fillCam;
+    _put(cam, 0, camera.position);
+    _put(cam, 3, camera.forward);
+    _put(cam, 6, camera.right);
+    _put(cam, 9, camera.up);
+    cam[12] = address + 0.0;
+    tables.particles.writeFill(e.id, cam);
   }
 
-  static void _writeVector(ParticlesTable t, int id, int at, Vector3 v) {
+  static void _put(Float64List out, int at, Vector3 v) {
     final st = v.storage;
     for (var c = 0; c < 3; c++) {
-      t.setFill(id, at + c, st[c]);
+      out[at + c] = st[c];
     }
   }
 
