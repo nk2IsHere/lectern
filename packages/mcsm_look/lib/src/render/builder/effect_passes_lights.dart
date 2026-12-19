@@ -12,12 +12,14 @@ final class LightKinds {
   List<SceneAgent>? agents;
   int walk = -1;
   bool every = true;
+  // alloc: once per source
   var kinds = Uint8List(0);
 
   // alloc: once per source
   final listed = KeptList<int>();
 
   /// Each agent's place by its number, -1 for none.
+  // alloc: once per source
   var _placeOf = Int32List(0);
 
   // alloc-cold: more agents than any list before
@@ -100,6 +102,7 @@ bool _lightKindsOfChanged(BuildFrame f, List<SceneAgent> agents, LightKinds k) {
 }
 
 /// The agents that the source made again since the kinds, in scratch.
+// alloc: once per isolate
 final _kindsChanged = KeptList<SceneAgent>();
 
 /// Which of the light kinds [a] is, from its keys, kept by the frame memory.

@@ -206,6 +206,7 @@ bool _unionsOfChanged(
 
 /// The agents that the source made again since the scene's unions, in
 /// scratch.
+// alloc: once per isolate
 final _sceneChanged = KeptList<SceneAgent>();
 
 /// Makes the scene's union of [a] at place [at] of the agent list. A union
@@ -338,10 +339,13 @@ final class _SceneUnions {
   List<SceneAgent>? agents;
   int walk = -1;
   bool every = true;
+  // alloc: once per frame memory
   var anys = Uint8List(0);
+  // alloc: once per frame memory
   var boxes = Float64List(0);
 
   /// Each agent's place by its number, -1 for none.
+  // alloc: once per frame memory
   var _placeOf = Int32List(0);
 
   /// Starts the unions of [n] agents, none placed yet.
