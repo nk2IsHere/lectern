@@ -20,6 +20,7 @@ import '../session/session.dart' show CursorLook, TextureOverrides;
 import '../ui/overlay.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
+import 'props_read_check.dart';
 import 'snapshot_changes.dart';
 
 /// A live agent of the game, as the player knows it.
@@ -359,6 +360,9 @@ class GameView {
     props
       ?..apply(f.propsTables)
       ..bind(f.propsStore, f.propsFrame);
+    if (f.propsCheck case final m? when props != null) {
+      checkPropsReads(props!, m, f.frame, _lean ? 'ui' : 'build');
+    }
     final lean = _lean;
     final located =
         f.world.locations.isNotEmpty || f.world.removedLocations.isNotEmpty;

@@ -21,6 +21,7 @@ import 'event_ring.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
 import 'part_clock.dart';
+import 'props_read_check.dart';
 import 'pose_store.dart';
 
 /// Builds each frame's [FrameSnapshot] from [game] (whose property store it
@@ -659,6 +660,10 @@ class FrameExtractor {
       clock: game.clock,
       dt: dt,
       propsTables: propsTables,
+      propsCheck:
+          propsReadCheckEvery > 0 && game.frame % propsReadCheckEvery == 0
+          ? propsReadHashes(rt.props)
+          : null,
       propsStore: propsStore,
       propsFrame: propsFrame,
       stateOrder: order,

@@ -147,6 +147,7 @@ final class FrameSnapshot {
     this.propsFrame = 0,
     this.propsStore = 0,
     this.propsTables,
+    this.propsCheck,
   });
 
   /// The place of this frame's events in the sim's event ring. An event
@@ -156,6 +157,10 @@ final class FrameSnapshot {
 
   /// The property store's table changes for its readers, null when none.
   final PropTables? propsTables;
+
+  /// With MCSM_PROPS_READ_CHECK, the hashes of the named sets as the game
+  /// held them at the publish ([propsReadHashes]), null on other frames.
+  final Map<String, Int64List>? propsCheck;
 
   /// The frame of the property store's own store that holds this frame's
   /// sets, 0 when none was open, and the count of those stores made, the
