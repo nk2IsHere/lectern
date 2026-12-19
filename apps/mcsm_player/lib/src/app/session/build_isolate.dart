@@ -18,6 +18,7 @@ import 'package:prismarine_loop/prismarine_loop.dart';
 
 import '../../mods.dart';
 import '../../sim/isolate_sim.dart' show threadCpuNanos;
+import 'build_digests.dart';
 import 'frame_pairs.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
