@@ -147,15 +147,18 @@ class GameView {
   /// True for a view over a store whose isolate builds no plans.
   final bool _lean;
 
-  /// Returns null when the slot of [f]'s store frame is bound or kept, or
-  /// when the view reads no store. Otherwise applies [f]'s store tables and
-  /// returns a wait for the slot of at most a second. A store attached with
-  /// a snapshot sends its slots after it.
+  /// Returns null when the slot of [f]'s store frame is bound or kept, when it
+  /// went with a newer one or when the view reads no store. Otherwise applies
+  /// [f]'s store tables and returns a wait for the slot of at most a second. A
+  /// store attached with a snapshot sends its slots after it. A view on a busy
+  /// isolate keeps the newest slots, and a second's wait for each slot that went
+  /// stalled the courtyard's real-time S1 build after its first slow build, so
+  /// such a frame binds none and the view reads the slot bound before.
   Future<bool>? slotArrival(FrameSnapshot f) {
     final s = _store?.store;
     if (s == null || f.storeFrame == 0) return null;
     s.apply(f.store);
-    if (s.has(f.storeFrame)) return null;
+    if (s.has(f.storeFrame) || !s.mayArrive(f.storeFrame)) return null;
     return s.arrival(f.storeFrame, const Duration(seconds: 1));
   }
 

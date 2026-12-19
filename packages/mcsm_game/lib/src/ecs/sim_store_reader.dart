@@ -180,6 +180,7 @@ final class SimStoreReader {
     close();
     final r = _reader = FrameReader.attach(simSchema, d);
     _tables = SimTables(r);
+    arrived = 0;
     r.listen(_kept, keep: true);
     names.clear();
     _idOf.clear();
@@ -195,7 +196,16 @@ final class SimStoreReader {
     boundBefore = -1;
   }
 
-  static void _kept(int frame) {}
+  void _kept(int frame) => arrived = frame;
+
+  /// The frame of the newest slot of the store that arrived, 0 for none.
+  int arrived = 0;
+
+  /// Whether the slot of [frame] may still arrive: a frame after the newest
+  /// slot that arrived. A slot of an earlier frame that the reader does not
+  /// keep went with a newer one, as the reader of a busy isolate keeps the
+  /// newest slots, and comes no more.
+  bool mayArrive(int frame) => frame > arrived;
 
   /// Detaches from the store.
   void close() {
