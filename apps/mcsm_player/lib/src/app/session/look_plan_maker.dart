@@ -98,6 +98,7 @@ class LookPlanMaker implements PlanMaker {
       shown,
       (name) => view.cameras[name.toLowerCase()],
     );
+    _fx.beginBuild();
     source
       ..scene = shown
       ..step = step

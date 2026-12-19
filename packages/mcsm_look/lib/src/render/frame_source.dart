@@ -284,6 +284,7 @@ class ParticleBucket {
     required this.streak,
     required this.count,
     required this.vertices,
+    this.owned = false,
   });
 
   /// The emitter that the bucket draws. Its draw stays the same object from
@@ -295,6 +296,10 @@ class ParticleBucket {
 
   /// The bytes of the [count] quads' vertices.
   final Uint8List vertices;
+
+  /// True for [vertices] in a block reserved for this frame's plan, which
+  /// the plan takes as it is.
+  final bool owned;
 }
 
 abstract interface class GamePrefs {

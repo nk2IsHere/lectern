@@ -95,8 +95,11 @@ extension _TtParticlePlan on LookPasses {
     if (keep.frame != view.frame) view.drawn++;
     keep.frame = view.frame;
     final vertices = keep.roles[0].block;
-    // The emitter's next fill writes its quads again: a copy goes to the plan.
-    final bytes = _frameBlocks[vertices] = keep.vertices.copy(b.vertices);
+    // The emitter's next fill writes its quads again: a copy goes to the
+    // plan, unless the quads are in a block of their own.
+    final bytes = _frameBlocks[vertices] = b.owned
+        ? b.vertices
+        : keep.vertices.copy(b.vertices);
     _slots.markRewritten(bytes);
     final had = keep.draw;
     if (had != null &&

@@ -42,7 +42,7 @@
       "sdk": 32
     },
     "packages/mcsm_particles": {
-      "new": 51,
+      "new": 50,
       "literal": 27,
       "string": 4,
       "closure": 6,

@@ -142,35 +142,12 @@ class RuntimeFrameSource
   List<ParticleBucket> particles(ParticleCamera camera) {
     final p = particleEmitters;
     if (p == null) return const [];
-    final out = <ParticleBucket>[];
-    final shown = this.scene;
+    final shown = scene;
     if (!identical(shown, _particleScene)) {
       _particleScene = shown;
       _particleSceneLower = shown?.toLowerCase();
     }
-    final scene = _particleSceneLower;
-    for (final e in p.emitters) {
-      // An episode's emitter draws in its own scene's frame only.
-      final own = e.sceneLower;
-      if (scene != null && own != null && own != scene) continue;
-      if (!p.shown(e)) continue;
-      final q = e.emitter.fill(camera, e.quads);
-      if (q.count == 0) continue;
-      final params = e.emitter.params;
-      out.add(
-        ParticleBucket(
-          key: e,
-          texture: e.emitter.sprite?.texture,
-          additive: e.emitter.blendMode == 5 || e.emitter.blendMode == 8,
-          softDepth: params.softDepthTest,
-          streak: params.geometry == ParticleGeometry.streak,
-          count: q.count,
-          // The emitter's own quads, which hold until its next fill.
-          vertices: Uint8List.sublistView(q.vertices, 0, q.count * 108),
-        ),
-      );
-    }
-    return out;
+    return p.buckets(camera, _particleSceneLower);
   }
 
   /// An agent's texture swaps (null: none touched it).

@@ -117,6 +117,7 @@ Future<AllocBuild> lookMaker(
       shown,
       (name) => view.cameras[name.toLowerCase()],
     );
+    particles.beginBuild();
     source
       ..scene = shown
       ..step = step

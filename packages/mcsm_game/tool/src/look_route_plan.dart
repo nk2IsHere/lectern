@@ -214,6 +214,7 @@ Future<void> lookRoutePlan(List<String> args) async {
 
   // The shown scene, then the UI scenes and other 3D scenes drawn over it.
   FramePlan? build(double step) {
+    particles.beginBuild();
     source
       ..scene = shown()
       ..step = step;

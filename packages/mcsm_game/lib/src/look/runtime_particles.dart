@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:mcsm_look/mcsm_look.dart' show ParticleBucket;
 import 'package:mcsm_particles/gameapp.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -178,6 +180,102 @@ class RuntimeParticles {
 
   /// The live particles of [emitters].
   final EmitterStore store;
+
+  /// The blocks that this build's fills reserve from, null for none. A
+  /// build that begins with [beginBuild] takes [vertexBlocks].
+  VertexBlocks? get blocks => _blocks;
+  VertexBlocks? _blocks;
+
+  /// The blocks that this build's fills reserved. The next build lets go of
+  /// those that its plan did not take.
+  // alloc: once per session's particles
+  final reserved = <Uint8List>[];
+
+  /// The emitters that wait for this view's fill stage.
+  // alloc: once per session's particles
+  final pending = <RuntimeEmitter>[];
+
+  /// This view's buckets filled toward [camera], in emitter order, of the
+  /// emitters that show in the scene [scene] (lower-cased). With [blocks]
+  /// the fills run as one stage of the store into reserved blocks.
+  List<ParticleBucket> buckets(ParticleCamera camera, String? scene) {
+    final out = <ParticleBucket>[];
+    final blocks = _blocks, pending = this.pending..clear();
+    for (final e in emitters) {
+      // An episode's emitter draws in its own scene's frame only.
+      final own = e.sceneLower;
+      if (scene != null && own != null && own != scene) continue;
+      if (!shown(e)) continue;
+      if (blocks == null) {
+        final q = e.emitter.fill(camera, e.quads);
+        if (q.count == 0) continue;
+        // The emitter's own quads, which hold until its next fill.
+        out.add(
+          _bucket(
+            e,
+            q.count,
+            Uint8List.sublistView(q.vertices, 0, q.count * 108),
+          ),
+        );
+        continue;
+      }
+      // The fill stage writes into a block of the plan's store with room
+      // for all the emitter's particles.
+      final live = e.emitter.particleCount;
+      if (live == 0) continue;
+      final block = e.block = blocks.reserve(live * 432);
+      store.wantFill(e.emitter, camera, blocks.addressOf(block));
+      pending.add(e);
+    }
+    if (blocks == null) return out;
+    store.fill();
+    for (var i = 0; i < pending.length; i++) {
+      final e = pending[i], block = e.block!;
+      e.block = null;
+      final n = store.drawn(e.emitter.id);
+      if (n == 0) {
+        blocks.unreserve(block);
+        continue;
+      }
+      final bytes = blocks.trim(block, n * 432);
+      reserved.add(bytes);
+      out.add(_bucket(e, n, bytes, owned: true));
+    }
+    return out;
+  }
+
+  /// The bucket of [e] with the [count] quads of [vertices].
+  static ParticleBucket _bucket(
+    RuntimeEmitter e,
+    int count,
+    Uint8List vertices, {
+    bool owned = false,
+  }) {
+    final params = e.emitter.params;
+    return ParticleBucket(
+      key: e,
+      texture: e.emitter.sprite?.texture,
+      additive: e.emitter.blendMode == 5 || e.emitter.blendMode == 8,
+      softDepth: params.softDepthTest,
+      streak: params.geometry == ParticleGeometry.streak,
+      count: count,
+      vertices: vertices,
+      owned: owned,
+    );
+  }
+
+  /// Starts a build. The blocks of the last build that its plan did not
+  /// take go.
+  void beginBuild() {
+    final b = _blocks;
+    if (b != null) {
+      for (var i = 0; i < reserved.length; i++) {
+        b.unreserve(reserved[i]);
+      }
+    }
+    reserved.clear();
+    _blocks = vertexBlocks;
+  }
 
   /// The sim's store that holds the emitters' worlds, null for a replica
   /// that applies every record.
@@ -370,6 +468,9 @@ class RuntimeEmitter {
   /// Its last fill's quads, kept for the views that the frame's particle
   /// buckets take of them.
   final quads = ParticleQuads();
+
+  /// The block that its fill in this view's stage writes into.
+  Uint8List? block;
 
   /// The entry's scene lower-cased.
   late final String? sceneLower = entry.scene?.toLowerCase();
