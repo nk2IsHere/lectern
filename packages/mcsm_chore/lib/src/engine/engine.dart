@@ -540,6 +540,10 @@ class ChoreEngine {
   int routeByBinding = 0, routeByTree = 0, routeByEmpty = 0;
   String? firstRouteMismatch;
 
+  /// A walk for the look-ats' private nodes alone, of an agent that keeps
+  /// its records ([ChoreEngineEvaluate._gatherPrivate]).
+  bool _privateOnly = false;
+
   /// The binding of each clock entity of the pose store, by its id, and the
   /// walk order that the next sound clock gets.
   final _bindingOf = <ResourceBinding?>[];

@@ -263,6 +263,13 @@ extension _ChoreGather on ChoreEngine {
       final w = b.contribution;
       if (w < 1e-5) continue;
       final r = b.resource;
+      // A walk for the private nodes alone takes the look-ats and the nested
+      // chores that may hold them.
+      if (_privateOnly &&
+          r.kind != ResourceKind.lookAt &&
+          r.kind != ResourceKind.chore) {
+        continue;
+      }
       final rc = b.controller;
       // The targeted-blocking frame wraps movers only (values pass).
       final target = _wantValues ? _target(ai, b) : null;
@@ -335,9 +342,10 @@ extension _ChoreGather on ChoreEngine {
               sk != null) {
             final j = _hostIndex(sk, spec.hostNode);
             if (j != null) {
-              // The private node's value reaches the finish only from the
-              // walk.
-              ops?.dynamic = true;
+              // The private node's value reaches the finish only from a
+              // walk. A frame that keeps the records walks the agent's
+              // look-ats and nested chores alone for it.
+              ops?.privateLooks = true;
               // In kept scratch and the evaluation's arena, which the
               // private mix reads within the pass.
               final q = _hostQ;
@@ -359,8 +367,8 @@ extension _ChoreGather on ChoreEngine {
             }
           }
           // Until a first solution the layer stays out (a target-less
-          // look-at has no effect).
-          if (la.last == null) break;
+          // look-at has no effect). The axes write records only.
+          if (la.last == null || _privateOnly) break;
           // The value is a SkeletonPose value: only the axis chores' joints
           // reach the agent, as additive entries at this resource's priority
           // and mask.
@@ -499,6 +507,7 @@ extension _ChoreGather on ChoreEngine {
           }
         default:
       }
+      if (_privateOnly) continue;
       if (clip != null) {
         // Resource mFlags & 0x10000 mirrors the clip's skeletal values: each
         // joint's value goes to its mMirrorBoneIndex joint, reflected in

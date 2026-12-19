@@ -213,8 +213,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
         // values): nothing to gather (perf).
         if (sk == null) continue;
         _poseOps = _opsFor(ai.sceneAgent);
-        // An agent whose routing holds keeps its records of the last frame.
-        if (_poseOps!.reused) continue;
+        // An agent whose routing holds keeps its records of the last frame,
+        // and walks again only for its look-ats' private nodes.
+        if (_poseOps!.reused) {
+          if (_poseOps!.privateLooks) _gatherPrivate(ai, sk, r);
+          continue;
+        }
         final parts = _gather(ai, sk).parts();
         (perAgent[ai.sceneAgent] ??= _layer(
           sk,
@@ -240,6 +244,24 @@ extension ChoreEngineEvaluate on ChoreEngine {
       }
     }
     _poseOps = null;
+  }
+
+  /// [ai]'s parts of the private look nodes into its agent's layer, by a walk
+  /// that writes no records, of the look-ats and the nested chores alone.
+  /// The private nodes mix from no other value.
+  void _gatherPrivate(ChoreAgentInst ai, SkeletonData sk, ChoreInst r) {
+    final kept = _poseOps;
+    _poseOps = null;
+    _privateOnly = true;
+    try {
+      final parts = _gather(ai, sk).parts();
+      (_perAgent[ai.sceneAgent] ??= _layer(
+        sk,
+      )).addParts(parts, priority: r.controller.priority, mergePath: true);
+    } finally {
+      _privateOnly = false;
+      _poseOps = kept;
+    }
   }
 
   /// Each posed agent's count of posed agents up its attachment chain into

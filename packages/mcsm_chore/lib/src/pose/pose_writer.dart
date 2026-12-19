@@ -49,8 +49,12 @@ final class PoseOps {
   bool reused = false;
 
   /// Set when the walk wrote values of this frame that no clock holds and no
-  /// patch writes again, of a look-at that turns a private node.
+  /// patch writes again. No kind of record has such values now.
   bool dynamic = false;
+
+  /// Set when the walk posted a look-at's private node. A frame that keeps
+  /// the records walks the agent's look-ats again for their values.
+  bool privateLooks = false;
 
   /// The patches of the records, each a word that the engine writes again
   /// from [patchFrom] in a frame that keeps them, or a condition under which
@@ -151,6 +155,7 @@ final class PoseOps {
     _lookFirst = _lookCount = 0;
     reused = false;
     dynamic = false;
+    privateLooks = false;
     routed = unroutedNone;
     patchFrom.length = 0;
     patchWith.length = 0;
