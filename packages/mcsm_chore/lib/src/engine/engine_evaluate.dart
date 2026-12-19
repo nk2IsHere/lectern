@@ -152,7 +152,9 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final levels = _attachDepths(values);
     try {
       for (var level = 0; level <= levels; level++) {
+        final rt = poses.runTimes, t0 = rt?.now() ?? 0;
         _gatherPoses(levels == 0 ? -1 : level);
+        rt?.add(PoseRunKind.walk, false, t0);
         if (level < levels) _mixParents(level, values);
       }
     } finally {

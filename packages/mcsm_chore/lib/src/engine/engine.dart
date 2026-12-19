@@ -23,6 +23,7 @@ import '../model/symbol.dart';
 import '../pose/clock_system.dart' show clockUpdated;
 import '../pose/pose_assets.dart';
 import '../pose/pose_ops.dart';
+import '../pose/pose_run_times.dart' show PoseRunKind;
 import '../pose/pose_store.dart';
 import '../pose/pose_view.dart';
 import '../pose/pose_writer.dart';
