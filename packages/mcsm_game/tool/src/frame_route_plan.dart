@@ -1,17 +1,12 @@
-/// Replays a recorded route headless (as route_lua does) and at each given
-/// game time builds S2's frame plan as the player builds it, then prints its
-/// passes with their draws' labels (`--draws=<text>`, `--passes=<text>`
-/// filter) and the frame's warnings, building every frame from a second before
-/// each time on. `--out=<dir>` writes the last time's plan (`plan.json`,
-/// `blob/`) for plan_check or `--plan-replay` and `--digests` prints a hash of
-/// that for each time (a `digest` line), `--part-digests` one for each part
-/// of it (`part` lines, [planPartDigests]). `--build-from=<t>` builds every frame
-/// from t on and prints the builds' CPU time a frame (`--codec`: with the plan
-/// codec's encode and decode), after `--warm=<s>` seconds of frames built
-/// untimed (default 10); `--census=<file>` writes every shader they draw or
-/// dispatch, `--refusals=<file>` the draws that no effect draws, in the frames
-/// and in each scene's listing as it opens; `--clock=<file>` each frame's time;
-/// `--window=<w>x<h>` sizes the frame; `--forget` lets closed scenes go;
+/// Replays a recorded route headless (as route_lua does) and at each given game time builds S2's frame plan as the
+/// player builds it, then prints its passes with their draws' labels (`--draws=<text>`, `--passes=<text>` filter) and
+/// the frame's warnings, building every frame from a second before each time on. `--out=<dir>` writes the last time's
+/// plan (`plan.json`, `blob/`) for plan_check or `--plan-replay` and `--digests` prints a hash of that for each time (a
+/// `digest` line), `--part-digests` one for each part of it (`part` lines, [planPartDigests]). `--build-from=<t>`
+/// builds every frame from t on and prints the builds' CPU time a frame (`--codec`: with the plan codec's encode and
+/// decode), after `--warm=<s>` seconds of frames built untimed (default 10); `--census=<file>` writes every shader they
+/// draw or dispatch, `--refusals=<file>` the draws that no effect draws, in the frames and in each scene's listing as
+/// it opens; `--clock=<file>` each frame's time; `--window=<w>x<h>` sizes the frame; `--forget` lets closed scenes go;
 /// `--replica` builds over a replica of the session, as the player does.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
@@ -533,7 +528,9 @@ Future<void> frameRoutePlan(List<String> args) async {
     if (out != null && at == ats.last) _write(plan, out);
     if (digests) stdout.writeln('digest t=$at ${planDigest(plan)}');
     if (args.contains('--part-digests')) {
-      planPartDigests(plan).forEach((k, v) => stdout.writeln('part t=$at $k $v'));
+      planPartDigests(
+        plan,
+      ).forEach((k, v) => stdout.writeln('part t=$at $k $v'));
     }
     if (args.contains('--draw-census')) stdout.writeln(drawCensus(plan));
     // The shown camera and what decides its depth of field.

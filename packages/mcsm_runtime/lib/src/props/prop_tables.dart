@@ -137,10 +137,7 @@ extension _PropRowsTables on _PropRows {
         for (final id in _freshStrings)
           if (strings[id] != null) id,
       ],
-      strings: [
-        for (final id in _freshStrings)
-          if (strings[id] case final s?) s,
-      ],
+      strings: [for (final id in _freshStrings) ?strings[id]],
     );
     _madeIds.clear();
     _goneIds.clear();

@@ -65,8 +65,9 @@ void checkPropsReads(
         '${[for (final p in reader.parentsOf(e)) reader.keyOf[p] ?? reader.nameOf[p]]}';
     if (parents.hashCode != h[0]) note('$key parents $parents');
     final deep = reader.deepVersion(e);
-    if (deep != h[1])
+    if (deep != h[1]) {
       note('$key deep version $deep in place, ${h[1]} in the game');
+    }
     final own = reader.ownKeysOf(e);
     if (own.length * 2 + 2 != h.length) {
       note(

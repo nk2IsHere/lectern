@@ -290,8 +290,9 @@ final class PropsReader {
   int _deepOf(int set) {
     if (!_reader!.isAlive(set)) return 0;
     if (set >= _visit.length) _growVisits(set);
-    if (set < _deepAt.length && _deepAt[set] == _binds)
+    if (set < _deepAt.length && _deepAt[set] == _binds) {
       return _deep[set].toInt();
+    }
     if (_visit[set] == _epoch) return 0;
     _visit[set] = _epoch;
     final t = _t!;
