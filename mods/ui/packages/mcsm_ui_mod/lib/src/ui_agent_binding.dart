@@ -180,8 +180,15 @@ final class UiAgentReader {
   /// With `MCSM_UI_PARTS=1`, the reads of agents that are hidden, that are
   /// unchanged and that are read, their count and their ticks.
   static final readStats = Platform.environment['MCSM_UI_PARTS'] == '1'
-      ? Int64List(6)
+      ? Int64List(9)
       : null;
+
+  /// Adds the ticks since [t] to [stats] at [k] and returns the time now.
+  static int _lap(Int64List stats, int k, int t) {
+    final now = _clock.elapsedTicks;
+    stats[k] += now - t;
+    return now;
+  }
   static final _clock = Stopwatch()..start();
 
 
@@ -223,9 +230,12 @@ final class UiAgentReader {
       return;
     }
     _kind = 2;
+    final st = readStats;
+    var t = st == null ? 0 : _clock.elapsedTicks;
     for (var c = 1; c <= placeComponents; c++) {
       _num(m, screen, item, _Key.values[c - 1], agentPlace(s, a, c, joint));
     }
+    if (st != null) t = _lap(st, 6, t);
     final props = s.propsOf(a);
     _num(m, screen, item, _Key.priority, a.scene.renderPriority.toDouble());
     _num(m, screen, item, _Key.layer, _number(props.get(_layer)?.value));
@@ -277,7 +287,9 @@ final class UiAgentReader {
       _colors = null;
       m.set(screen, item, 'mesh', mesh);
     }
+    if (st != null) t = _lap(st, 7, t);
     _readTextures(s, m, screen, item);
+    if (st != null) t = _lap(st, 8, t);
     final font = _file(props.get(_font)?.value);
     if (font == null) return;
     _num(

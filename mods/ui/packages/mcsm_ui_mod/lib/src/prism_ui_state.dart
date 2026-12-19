@@ -397,7 +397,9 @@ final class _UiParts {
       'chore sounds ${(_us.last / f / _frames).toStringAsFixed(1)}; '
       'frames whose live agents moved $_liveMoves; '
       'agents hidden, unchanged and read a frame with their µs: '
-      '${[for (var k = 0; k < 3; k++) '${((UiAgentReader.readStats?[k] ?? 0) / _frames).toStringAsFixed(1)} (${((UiAgentReader.readStats?[3 + k] ?? 0) / f / _frames).toStringAsFixed(1)})'].join(', ')}',
+      '${[for (var k = 0; k < 3; k++) '${((UiAgentReader.readStats?[k] ?? 0) / _frames).toStringAsFixed(1)} (${((UiAgentReader.readStats?[3 + k] ?? 0) / f / _frames).toStringAsFixed(1)})'].join(', ')}; '
+      'of the reads the place, the keys and the textures in µs a frame: '
+      '${[for (var k = 6; k < 9; k++) ((UiAgentReader.readStats?[k] ?? 0) / f / _frames).toStringAsFixed(1)].join(', ')}',
     );
   }
 }
