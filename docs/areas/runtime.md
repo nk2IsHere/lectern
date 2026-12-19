@@ -283,6 +283,12 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   mesh's part of that material reads: S2's recipe holders, nine materials of one texture) and, for a text agent, its text and Text keys and a subtitle's shown part. A handle key (the mesh, the font) gives
   its file also where Lua set the property as a file name, as S1 sets the subtitle's font and the struggle's and action
   prompts' meshes.
+- A reader reads only what moved. A hidden agent costs its shown check, which reads its Runtime: Visible again only
+  after a write of that key in any set (`KeyWatch`, `ShownWatch`). A shown one writes its place again only when its or
+  its camera's place, their chains' versions or the render size moved, and its keys, textures and text only when its
+  chain's version, its scene's priority, the rollover, its texture overrides or its text moved. A camera's place and
+  lens are read once a tick for every agent that it draws. `MCSM_UI_PARTS=1` times the bindings by kind and the agents'
+  reads by part, every 600 frames.
 - One of kind `chore` reads a chore by its name (playing, time, length), or with a key the share of its length that it
   has played (the meters' and timed prompts' fills). A value is written only when it changed.
 - One of kind `inputs` (`UiInputsBinding`) reads the input codes that the active and pending input maps bind to the

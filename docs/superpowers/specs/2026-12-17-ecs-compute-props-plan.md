@@ -747,6 +747,12 @@ On the workstation's agent slots, against main a69ee8b7a, on a36cb73a7 (the delt
   Main's delta was 0.01. Four slots copied 360 KB, as most of the pages change every frame, and risk a lagging
   build's binds, so the store keeps six.
 
+The build isolate's frames (`build_isolate.dart`, `_slim`) carried no property store frame, store count or tables
+until f09d2d9ed. Its reader then attached to no store, and its reads in place fell back to its own empty sets: the
+captures across isolates drew Beacon Town's night sky and default colours, which the inline runs and the headless
+checks did not see. `build_isolate_data_test`, which compares the plans of the build isolate with the UI isolate's,
+fails on the tree before the fix at frame 2 and passes after it over 900 frames.
+
 #### Not checked in steps 3 and 4
 
 - Timing on a player and the player across isolates: a remote reader's first frame after an attach, a busy build
@@ -800,3 +806,39 @@ On the workstation's agent slots, against main a69ee8b7a, on 4b8c5493c (the code
 - The UI mod's per-frame cost is untouched. Its reads in Beacon Town, timed with `MCSM_UI_PARTS=1`, are about 70
   hidden agents' checks a frame (11 µs), 1 unchanged one and 3 or 4 agents read whole, with most of the time in the
   agent bindings (about 96 µs for 148 bindings) and the scene mirrors (about 80 µs for 8), on a loaded machine.
+
+### Step 4c: the UI mod's frame
+
+The branch `fix-props5` is 570cda516 with the alloc lint's fix (the census's cold markers) and the UI mod's reads.
+`MCSM_UI_PARTS=1` times the bindings by kind, the agents' reads by part and the UI model's delta, every 600 frames.
+In Beacon Town from 430 to 445 s a frame reads 148 agent bindings, 8 scene mirrors, 13 property bindings and 4 chore
+bindings. About 70 agents are hidden and cost their shown check, about 0.1 µs each. One is unchanged. 3 or 4 are
+read: their places move every frame, about 25 values each, which the model writes and its delta encodes (about 450
+bytes a frame).
+
+- An agent's read writes its place only when its place's inputs moved, and its keys, textures and text only when
+  theirs did, about 0.6 agents a frame. It reads its place once, not once a component.
+- A camera's place and lens are read once a tick for every agent that it draws, and an agent's scale and alpha again
+  only when its chain's version moved. `cameraFov` and `textOf` hash their keys once, and `textOf` keeps the Lua
+  bytes of an agent's same Text String.
+
+The timed reads fell (the scene mirrors from about 70 to about 40 µs, the agents read from about 105 to about 70 µs,
+the keys and textures from about 32 to about 17 µs), but three pairs of runs back to back show no difference in the
+extensions' part of the extraction at p50, about 0.13 ms on the loaded machine for both. What is left is the moving
+agents' 25 values each, their writes into the model and the model's delta, about 30 µs, and the bindings' own walk.
+A frame where nothing moved costs the walk and the shown checks. Below 0.05 ms for the whole extraction needs the
+places off the sim: the UI could project the agents from the published sim store itself, which holds their and the
+cameras' places, in place of 25 values an agent from the sim each frame.
+
+#### Checks
+
+On the workstation's agent slots, against main a69ee8b7a, on the UI's code (p6g):
+
+- Plan digests are main's in Beacon Town, Fred Town and the courtyard, also with `MCSM_PROP_WORDS_CHECK`, with no
+  frame missed. The mirror from saved states finds no difference in Beacon Town and the escape. `alloc_check`, the
+  alloc lint, mcsm_runtime's and mcsm_game's tests and the UI mod's tests pass.
+
+#### Not checked in step 4c
+
+- The UI on a player and the screens' pictures with the reads gated by part.
+
