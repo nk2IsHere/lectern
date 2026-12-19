@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-/// The kinds of the pose store's runs that [RunTimes] times, and the poses
-/// pass's walk that writes their records.
-enum PoseRunKind { clocks, routing, roots, valueMix, poseMix, walk }
+/// The kinds of the pose store's runs that [RunTimes] times, the poses
+/// pass's walk that writes their records and their copy into the store.
+enum PoseRunKind { clocks, routing, roots, valueMix, poseMix, walk, copy }
 
 /// The pose store's runs timed by kind and by where they ran, on the
 /// engine's isolate or on the workers, for the choice of the least work that

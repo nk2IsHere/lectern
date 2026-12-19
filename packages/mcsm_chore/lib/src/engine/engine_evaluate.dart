@@ -41,10 +41,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final p = _pending;
     if (p.isEmpty) return;
     final store = poses, run = store.newRun();
+    final rt = store.runTimes, t0 = rt?.now() ?? 0;
     for (var i = 0; i < p.length; i++) {
       store.commit(p[i].entity.id, run);
       p[i].pending = false;
     }
+    rt?.add(PoseRunKind.copy, false, t0);
     store.run(run);
     p.clear();
   }
