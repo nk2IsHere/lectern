@@ -18,6 +18,7 @@ import 'package:prismarine_loop/prismarine_loop.dart';
 
 import '../../mods.dart';
 import '../../sim/isolate_sim.dart' show threadCpuNanos;
+import 'frame_pairs.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'plan_trace.dart';
@@ -401,6 +402,7 @@ class BuildIsolate {
           // reads.
           if (view.slotArrival(f) case final w?) await w;
           view.apply(f);
+          framePairs?.applied(view, f);
           applyMs += sw.elapsedMicroseconds / 1000;
           if (view.store case final s? when s.missed != missed) {
             missed = s.missed;
@@ -444,6 +446,7 @@ class BuildIsolate {
           // The build's own CPU time: against render.build, whether the
           // thread ran slowly or waited off the CPU.
           final cpu0 = threadCpuNanos();
+          framePairs?.built(view, step);
           try {
             final b = maker.make(step, aspect, window);
             final buildMs = sw.elapsedMicroseconds / 1000;
