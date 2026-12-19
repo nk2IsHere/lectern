@@ -1,6 +1,7 @@
 // The place and visibility of a hidden UI scene's agent as the renderer
 // would draw it: the values that the play screens of the UI model bind to
 // (QTE prompts, struggle meters, hearts, crafting slots). Reads only.
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst;
@@ -149,20 +150,40 @@ final class _Place {
 
 final _places = Expando<_Place>();
 
+/// With `MCSM_UI_PARTS=1`, the ticks of the parts of [_placeInto]: the
+/// shown check and the camera, the agent's place, its point on screen and
+/// the rest.
+final placeStats = Platform.environment['MCSM_UI_PARTS'] == '1'
+    ? Int64List(4)
+    : null;
+final _placeClock = Stopwatch()..start();
+
+int _placeLap(Int64List? st, int k, int t) {
+  if (st == null) return 0;
+  final now = _placeClock.elapsedTicks;
+  st[k] += now - t;
+  return now;
+}
+
 bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
+  final st = placeStats;
+  var t = st == null ? 0 : _placeClock.elapsedTicks;
   if (!agentShown(s, a)) return false;
   final cam = peekCamera(a.scene);
   if (cam == null) return false;
+  t = _placeLap(st, 0, t);
   final out = place.values, w = _world, m = _mesh, l = _local;
   a.worldInto(w, 0);
   _meshInto(s, a, place, joint, m);
   final kx = _scale(s, a, 0), ky = _scale(s, a, 1), kz = _scale(s, a, 2);
+  t = _placeLap(st, 1, t);
   // The mesh's origin in the world: the agent's place plus its rotated,
   // scaled offset.
   Quat.rotateOf(w[3], w[4], w[5], w[6], m[0] * kx, m[1] * ky, m[2] * kz, l, 0);
   final ox = w[0] + l[0], oy = w[1] + l[1], oz = w[2] + l[2];
   final p = _screen;
   if (!worldToScreenInto(s, cam, ox, oy, oz, p)) return false;
+  t = _placeLap(st, 2, t);
   final depth = p[2];
   if (!(depth < 0 || depth > 0)) return false;
   final fov = cameraFov(s, cam) * 0.75 * 3.141592653589793 / 180;
@@ -207,6 +228,7 @@ bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
     ..[13] = y
     ..[14] = z
     ..[24] = f;
+  _placeLap(st, 3, t);
   return true;
 }
 

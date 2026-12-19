@@ -17,7 +17,7 @@ import 'prism_ui.dart';
 import 'ui_agent_binding.dart';
 import 'ui_chore_sounds.dart';
 import 'ui_inputs_binding.dart';
-import 'ui_place.dart' show KeyWatch;
+import 'ui_place.dart' show KeyWatch, placeStats;
 import 'ui_scene_mirror.dart';
 
 /// What a binding reads each frame.
@@ -399,7 +399,9 @@ final class _UiParts {
       'agents hidden, unchanged and read a frame with their µs: '
       '${[for (var k = 0; k < 3; k++) '${((UiAgentReader.readStats?[k] ?? 0) / _frames).toStringAsFixed(1)} (${((UiAgentReader.readStats?[3 + k] ?? 0) / f / _frames).toStringAsFixed(1)})'].join(', ')}; '
       'of the reads the place, the keys and the textures in µs a frame: '
-      '${[for (var k = 6; k < 9; k++) ((UiAgentReader.readStats?[k] ?? 0) / f / _frames).toStringAsFixed(1)].join(', ')}',
+      '${[for (var k = 6; k < 9; k++) ((UiAgentReader.readStats?[k] ?? 0) / f / _frames).toStringAsFixed(1)].join(', ')}; '
+      'of the places the shown check, the agent, the screen and the rest: '
+      '${[for (var k = 0; k < 4; k++) ((placeStats?[k] ?? 0) / f / _frames).toStringAsFixed(1)].join(', ')}',
     );
   }
 }
