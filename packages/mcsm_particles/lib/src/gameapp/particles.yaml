@@ -10,12 +10,26 @@ components:
   # Scale, Global Life Update, Speed Weight and Drag, then the x, y and z
   # of the acceleration and of this frame's teleport. local is 1 for an
   # emitter in Local Space. kill is 1 while its particles are killed.
+  # The store writes the values that a fill reads into look before it. They
+  # are Fade Near Start and End, Fade Far Start and End, Global Alpha, the
+  # tint's x, y, z and w, Geometry Rotation, Pivot X and Y, Scale By Speed,
+  # the Sort Mode's index, the bits of Local Space 1, a streak 2 and a
+  # pivot on the corner 4, the sprite's columns and rows, the first row of
+  # the emitter's curves in the curve table and their count, then the 16
+  # floats of the emitter's world. want is 1 for an emitter that the next
+  # fill stage fills, with the camera's position, forward, right and up and
+  # the address of the block that takes its quads in fill. drawn is the
+  # quads that the fill wrote.
   Particles:
     count: u32
     stepped: u8
     step: f64[11]
     local: u8
     kill: u8
+    look: f64[35]
+    want: u8
+    drawn: u32
+    fill: f64[13]
     position: pool f32[3]
     velocity: pool f32[3]
     color: pool f32[4]

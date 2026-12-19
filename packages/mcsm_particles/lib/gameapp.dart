@@ -7,3 +7,4 @@ export 'src/gameapp/emitter.dart';
 export 'src/gameapp/params.dart';
 export 'src/gameapp/rng.dart';
 export 'src/particle_workers.dart';
+export 'src/vertex_blocks.dart';

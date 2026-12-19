@@ -11,6 +11,10 @@ const s1particlesSchema = Schema('s1particles', [
     FieldDef('step', FieldType.f64, count: 11),
     FieldDef('local', FieldType.u8),
     FieldDef('kill', FieldType.u8),
+    FieldDef('look', FieldType.f64, count: 35),
+    FieldDef('want', FieldType.u8),
+    FieldDef('drawn', FieldType.u32),
+    FieldDef('fill', FieldType.f64, count: 13),
     FieldDef('position', FieldType.f32, count: 3, pool: true),
     FieldDef('velocity', FieldType.f32, count: 3, pool: true),
     FieldDef('color', FieldType.f32, count: 4, pool: true),
@@ -160,10 +164,12 @@ final class ParticlesTable extends Table {
   }
 
   static const index = 0;
-  static const _e = 43;
+  static const _e = 47;
   static final _slots = RefSlots();
   static var _open = const <ParticlesTable>[];
   static const stepStride = 11;
+  static const lookStride = 35;
+  static const fillStride = 13;
   static const positionStride = 3;
   static const _position$pool = 0;
   static const velocityStride = 3;
@@ -265,6 +271,10 @@ final class ParticlesTable extends Table {
   int _step$b = 0;
   int _local$b = 0;
   int _kill$b = 0;
+  int _look$b = 0;
+  int _want$b = 0;
+  int _drawn$b = 0;
+  int _fill$b = 0;
   int _position$o = 0, _position$n = 0;
   int _velocity$o = 0, _velocity$n = 0;
   int _color$o = 0, _color$n = 0;
@@ -317,36 +327,40 @@ final class ParticlesTable extends Table {
     _step$b = (k << 11) + archetypeInfo[e + 10];
     _local$b = (k << 14) + archetypeInfo[e + 11];
     _kill$b = (k << 14) + archetypeInfo[e + 12];
-    _position$o = (k << 12) + archetypeInfo[e + 13];
-    _position$n = (k << 12) + archetypeInfo[e + 14];
-    _velocity$o = (k << 12) + archetypeInfo[e + 15];
-    _velocity$n = (k << 12) + archetypeInfo[e + 16];
-    _color$o = (k << 12) + archetypeInfo[e + 17];
-    _color$n = (k << 12) + archetypeInfo[e + 18];
-    _size$o = (k << 12) + archetypeInfo[e + 19];
-    _size$n = (k << 12) + archetypeInfo[e + 20];
-    _maxSize$o = (k << 12) + archetypeInfo[e + 21];
-    _maxSize$n = (k << 12) + archetypeInfo[e + 22];
-    _life$o = (k << 12) + archetypeInfo[e + 23];
-    _life$n = (k << 12) + archetypeInfo[e + 24];
-    _age$o = (k << 12) + archetypeInfo[e + 25];
-    _age$n = (k << 12) + archetypeInfo[e + 26];
-    _rotation$o = (k << 12) + archetypeInfo[e + 27];
-    _rotation$n = (k << 12) + archetypeInfo[e + 28];
-    _rotationSpeed$o = (k << 12) + archetypeInfo[e + 29];
-    _rotationSpeed$n = (k << 12) + archetypeInfo[e + 30];
-    _frameRate$o = (k << 12) + archetypeInfo[e + 31];
-    _frameRate$n = (k << 12) + archetypeInfo[e + 32];
-    _animation$o = (k << 12) + archetypeInfo[e + 33];
-    _animation$n = (k << 12) + archetypeInfo[e + 34];
-    _frameStart$o = (k << 12) + archetypeInfo[e + 35];
-    _frameStart$n = (k << 12) + archetypeInfo[e + 36];
-    _frameCount$o = (k << 12) + archetypeInfo[e + 37];
-    _frameCount$n = (k << 12) + archetypeInfo[e + 38];
-    _hold$o = (k << 12) + archetypeInfo[e + 39];
-    _hold$n = (k << 12) + archetypeInfo[e + 40];
-    _fresh$o = (k << 12) + archetypeInfo[e + 41];
-    _fresh$n = (k << 12) + archetypeInfo[e + 42];
+    _look$b = (k << 11) + archetypeInfo[e + 13];
+    _want$b = (k << 14) + archetypeInfo[e + 14];
+    _drawn$b = (k << 12) + archetypeInfo[e + 15];
+    _fill$b = (k << 11) + archetypeInfo[e + 16];
+    _position$o = (k << 12) + archetypeInfo[e + 17];
+    _position$n = (k << 12) + archetypeInfo[e + 18];
+    _velocity$o = (k << 12) + archetypeInfo[e + 19];
+    _velocity$n = (k << 12) + archetypeInfo[e + 20];
+    _color$o = (k << 12) + archetypeInfo[e + 21];
+    _color$n = (k << 12) + archetypeInfo[e + 22];
+    _size$o = (k << 12) + archetypeInfo[e + 23];
+    _size$n = (k << 12) + archetypeInfo[e + 24];
+    _maxSize$o = (k << 12) + archetypeInfo[e + 25];
+    _maxSize$n = (k << 12) + archetypeInfo[e + 26];
+    _life$o = (k << 12) + archetypeInfo[e + 27];
+    _life$n = (k << 12) + archetypeInfo[e + 28];
+    _age$o = (k << 12) + archetypeInfo[e + 29];
+    _age$n = (k << 12) + archetypeInfo[e + 30];
+    _rotation$o = (k << 12) + archetypeInfo[e + 31];
+    _rotation$n = (k << 12) + archetypeInfo[e + 32];
+    _rotationSpeed$o = (k << 12) + archetypeInfo[e + 33];
+    _rotationSpeed$n = (k << 12) + archetypeInfo[e + 34];
+    _frameRate$o = (k << 12) + archetypeInfo[e + 35];
+    _frameRate$n = (k << 12) + archetypeInfo[e + 36];
+    _animation$o = (k << 12) + archetypeInfo[e + 37];
+    _animation$n = (k << 12) + archetypeInfo[e + 38];
+    _frameStart$o = (k << 12) + archetypeInfo[e + 39];
+    _frameStart$n = (k << 12) + archetypeInfo[e + 40];
+    _frameCount$o = (k << 12) + archetypeInfo[e + 41];
+    _frameCount$n = (k << 12) + archetypeInfo[e + 42];
+    _hold$o = (k << 12) + archetypeInfo[e + 43];
+    _hold$n = (k << 12) + archetypeInfo[e + 44];
+    _fresh$o = (k << 12) + archetypeInfo[e + 45];
+    _fresh$n = (k << 12) + archetypeInfo[e + 46];
   }
 
   @override
@@ -574,19 +588,235 @@ final class ParticlesTable extends Table {
     }
   }
 
+  @pragma('vm:prefer-inline')
+  double look(int id, int k) {
+    assert(k >= 0 && k < lookStride);
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 13] +
+        (l & 0xFFF) * 35 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLook(int id, int k, double v) {
+    assert(k >= 0 && k < lookStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 13];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 35 + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  void readLook(int id, Float64List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        ((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 13] +
+        (l & 0xFFF) * 35 +
+        0;
+    out.setRange(at, at + lookStride, rawF64, i);
+  }
+
+  void writeLook(int id, Float64List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 13];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 35 + 0;
+    for (var k = 0; k < lookStride; k++) {
+      scratchD[0] = src[at + k];
+      final b = scratchL[0];
+      if (rawI64[i + k] != b) {
+        changedIn(e, l, id);
+        rawI64[i + k] = b;
+      }
+    }
+  }
+
+  int get lookBase => _look$b;
+
+  @pragma('vm:prefer-inline')
+  double lookAt(int row, int k) {
+    assert(k >= 0 && k < lookStride);
+    return rawF64[_look$b + row * lookStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setLookAt(int row, int k, double v) {
+    assert(k >= 0 && k < lookStride);
+    final i = _look$b + row * lookStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int want(int id) {
+    final l = locations[id];
+    return rawU8[((l & 0xFFFFF000) << 2) +
+        archetypeInfo[(l >>> 32) * _e + 14] +
+        (l & 0xFFF)];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setWant(int id, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 14];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) << 2) + c + (l & 0xFFF);
+    if (rawU8[i] != v) {
+      changedIn(e, l, id);
+      rawU8[i] = v;
+    }
+  }
+
+  int get wantBase => _want$b;
+
+  @pragma('vm:prefer-inline')
+  int wantAt(int row) => rawU8[_want$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setWantAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFF);
+    final i = _want$b + row;
+    if (rawU8[i] != v) {
+      changedRow(row);
+      rawU8[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int drawn(int id) {
+    final l = locations[id];
+    return rawU32[(l & 0xFFFFFFFF) + archetypeInfo[(l >>> 32) * _e + 15]];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setDrawn(int id, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 15];
+    if (c == 0) absent(id);
+    final i = (l & 0xFFFFFFFF) + c;
+    if (rawU32[i] != v) {
+      changedIn(e, l, id);
+      rawU32[i] = v;
+    }
+  }
+
+  int get drawnBase => _drawn$b;
+
+  @pragma('vm:prefer-inline')
+  int drawnAt(int row) => rawU32[_drawn$b + row];
+
+  @pragma('vm:prefer-inline')
+  void setDrawnAt(int row, int v) {
+    assert(v >= 0 && v <= 0xFFFFFFFF);
+    final i = _drawn$b + row;
+    if (rawU32[i] != v) {
+      changedRow(row);
+      rawU32[i] = v;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  double fill(int id, int k) {
+    assert(k >= 0 && k < fillStride);
+    final l = locations[id];
+    return rawF64[((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 16] +
+        (l & 0xFFF) * 13 +
+        k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFill(int id, int k, double v) {
+    assert(k >= 0 && k < fillStride);
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 16];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 13 + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedIn(e, l, id);
+      rawI64[i] = b;
+    }
+  }
+
+  void readFill(int id, Float64List out, [int at = 0]) {
+    final l = locations[id];
+    final i =
+        ((l & 0xFFFFF000) >>> 1) +
+        archetypeInfo[(l >>> 32) * _e + 16] +
+        (l & 0xFFF) * 13 +
+        0;
+    out.setRange(at, at + fillStride, rawF64, i);
+  }
+
+  void writeFill(int id, Float64List src, [int at = 0]) {
+    final l = locations[id];
+    final e = (l >>> 32) * _e;
+    final c = archetypeInfo[e + 16];
+    if (c == 0) absent(id);
+    final i = ((l & 0xFFFFF000) >>> 1) + c + (l & 0xFFF) * 13 + 0;
+    for (var k = 0; k < fillStride; k++) {
+      scratchD[0] = src[at + k];
+      final b = scratchL[0];
+      if (rawI64[i + k] != b) {
+        changedIn(e, l, id);
+        rawI64[i + k] = b;
+      }
+    }
+  }
+
+  int get fillBase => _fill$b;
+
+  @pragma('vm:prefer-inline')
+  double fillAt(int row, int k) {
+    assert(k >= 0 && k < fillStride);
+    return rawF64[_fill$b + row * fillStride + k];
+  }
+
+  @pragma('vm:prefer-inline')
+  void setFillAt(int row, int k, double v) {
+    assert(k >= 0 && k < fillStride);
+    final i = _fill$b + row * fillStride + k;
+    scratchD[0] = v;
+    final b = scratchL[0];
+    if (rawI64[i] != b) {
+      changedRow(row);
+      rawI64[i] = b;
+    }
+  }
+
   Float32List get positionData => _position;
 
   @pragma('vm:prefer-inline')
   int positionLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 14];
+    final c = archetypeInfo[(l >>> 32) * _e + 18];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int positionOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 13];
+    final c = archetypeInfo[(l >>> 32) * _e + 17];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -601,7 +831,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && k >= 0 && k < positionStride && i < positionLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 13];
+    final c = archetypeInfo[e + 17];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * positionStride + k;
     scratchF[0] = v;
@@ -620,7 +850,7 @@ final class ParticlesTable extends Table {
     resizePosition(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 13];
+    final c = archetypeInfo[e + 17];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * positionStride; j++) {
@@ -663,14 +893,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int velocityLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 16];
+    final c = archetypeInfo[(l >>> 32) * _e + 20];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int velocityOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 15];
+    final c = archetypeInfo[(l >>> 32) * _e + 19];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -685,7 +915,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && k >= 0 && k < velocityStride && i < velocityLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 15];
+    final c = archetypeInfo[e + 19];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * velocityStride + k;
     scratchF[0] = v;
@@ -704,7 +934,7 @@ final class ParticlesTable extends Table {
     resizeVelocity(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 15];
+    final c = archetypeInfo[e + 19];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * velocityStride; j++) {
@@ -747,14 +977,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int colorLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 18];
+    final c = archetypeInfo[(l >>> 32) * _e + 22];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int colorOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 17];
+    final c = archetypeInfo[(l >>> 32) * _e + 21];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -769,7 +999,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && k >= 0 && k < colorStride && i < colorLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 17];
+    final c = archetypeInfo[e + 21];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * colorStride + k;
     scratchF[0] = v;
@@ -788,7 +1018,7 @@ final class ParticlesTable extends Table {
     resizeColor(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 17];
+    final c = archetypeInfo[e + 21];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * colorStride; j++) {
@@ -831,14 +1061,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int sizeLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 20];
+    final c = archetypeInfo[(l >>> 32) * _e + 24];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int sizeOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 19];
+    final c = archetypeInfo[(l >>> 32) * _e + 23];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -853,7 +1083,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && k >= 0 && k < sizeStride && i < sizeLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 19];
+    final c = archetypeInfo[e + 23];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i * sizeStride + k;
     scratchF[0] = v;
@@ -872,7 +1102,7 @@ final class ParticlesTable extends Table {
     resizeSize(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 19];
+    final c = archetypeInfo[e + 23];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * sizeStride; j++) {
@@ -915,14 +1145,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int maxSizeLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 22];
+    final c = archetypeInfo[(l >>> 32) * _e + 26];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int maxSizeOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 21];
+    final c = archetypeInfo[(l >>> 32) * _e + 25];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -937,7 +1167,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && i < maxSizeLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 21];
+    final c = archetypeInfo[e + 25];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     scratchD[0] = v;
@@ -956,7 +1186,7 @@ final class ParticlesTable extends Table {
     resizeMaxSize(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 21];
+    final c = archetypeInfo[e + 25];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * maxSizeStride; j++) {
@@ -999,14 +1229,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int lifeLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 24];
+    final c = archetypeInfo[(l >>> 32) * _e + 28];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int lifeOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 23];
+    final c = archetypeInfo[(l >>> 32) * _e + 27];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1021,7 +1251,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && i < lifeLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 23];
+    final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     scratchD[0] = v;
@@ -1040,7 +1270,7 @@ final class ParticlesTable extends Table {
     resizeLife(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 23];
+    final c = archetypeInfo[e + 27];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * lifeStride; j++) {
@@ -1083,14 +1313,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int ageLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 26];
+    final c = archetypeInfo[(l >>> 32) * _e + 30];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int ageOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 25];
+    final c = archetypeInfo[(l >>> 32) * _e + 29];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1105,7 +1335,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && i < ageLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 25];
+    final c = archetypeInfo[e + 29];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     scratchD[0] = v;
@@ -1123,7 +1353,7 @@ final class ParticlesTable extends Table {
     resizeAge(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 25];
+    final c = archetypeInfo[e + 29];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * ageStride; j++) {
@@ -1166,14 +1396,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int rotationLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 28];
+    final c = archetypeInfo[(l >>> 32) * _e + 32];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int rotationOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 27];
+    final c = archetypeInfo[(l >>> 32) * _e + 31];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1188,7 +1418,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && i < rotationLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 27];
+    final c = archetypeInfo[e + 31];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     scratchD[0] = v;
@@ -1207,7 +1437,7 @@ final class ParticlesTable extends Table {
     resizeRotation(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 27];
+    final c = archetypeInfo[e + 31];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * rotationStride; j++) {
@@ -1250,14 +1480,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int rotationSpeedLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 30];
+    final c = archetypeInfo[(l >>> 32) * _e + 34];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int rotationSpeedOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 29];
+    final c = archetypeInfo[(l >>> 32) * _e + 33];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1272,7 +1502,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && i < rotationSpeedLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 29];
+    final c = archetypeInfo[e + 33];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     scratchD[0] = v;
@@ -1291,7 +1521,7 @@ final class ParticlesTable extends Table {
     resizeRotationSpeed(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 29];
+    final c = archetypeInfo[e + 33];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * rotationSpeedStride; j++) {
@@ -1334,14 +1564,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int frameRateLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 32];
+    final c = archetypeInfo[(l >>> 32) * _e + 36];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int frameRateOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 31];
+    final c = archetypeInfo[(l >>> 32) * _e + 35];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1356,7 +1586,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && i < frameRateLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 31];
+    final c = archetypeInfo[e + 35];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     scratchD[0] = v;
@@ -1375,7 +1605,7 @@ final class ParticlesTable extends Table {
     resizeFrameRate(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 31];
+    final c = archetypeInfo[e + 35];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * frameRateStride; j++) {
@@ -1418,14 +1648,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int animationLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 34];
+    final c = archetypeInfo[(l >>> 32) * _e + 38];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int animationOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 33];
+    final c = archetypeInfo[(l >>> 32) * _e + 37];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1442,7 +1672,7 @@ final class ParticlesTable extends Table {
     );
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 33];
+    final c = archetypeInfo[e + 37];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_animation[at] != v) {
@@ -1459,7 +1689,7 @@ final class ParticlesTable extends Table {
     resizeAnimation(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 33];
+    final c = archetypeInfo[e + 37];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * animationStride; j++) {
@@ -1503,14 +1733,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int frameStartLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 36];
+    final c = archetypeInfo[(l >>> 32) * _e + 40];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int frameStartOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 35];
+    final c = archetypeInfo[(l >>> 32) * _e + 39];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1527,7 +1757,7 @@ final class ParticlesTable extends Table {
     );
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 35];
+    final c = archetypeInfo[e + 39];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_frameStart[at] != v) {
@@ -1544,7 +1774,7 @@ final class ParticlesTable extends Table {
     resizeFrameStart(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 35];
+    final c = archetypeInfo[e + 39];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * frameStartStride; j++) {
@@ -1588,14 +1818,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int frameCountLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 38];
+    final c = archetypeInfo[(l >>> 32) * _e + 42];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int frameCountOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 37];
+    final c = archetypeInfo[(l >>> 32) * _e + 41];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1612,7 +1842,7 @@ final class ParticlesTable extends Table {
     );
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 37];
+    final c = archetypeInfo[e + 41];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_frameCount[at] != v) {
@@ -1629,7 +1859,7 @@ final class ParticlesTable extends Table {
     resizeFrameCount(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 37];
+    final c = archetypeInfo[e + 41];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * frameCountStride; j++) {
@@ -1673,14 +1903,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int holdLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 40];
+    final c = archetypeInfo[(l >>> 32) * _e + 44];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int holdOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 39];
+    final c = archetypeInfo[(l >>> 32) * _e + 43];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1695,7 +1925,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && v >= -0x80000000 && v <= 0x7FFFFFFF && i < holdLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 39];
+    final c = archetypeInfo[e + 43];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_hold[at] != v) {
@@ -1712,7 +1942,7 @@ final class ParticlesTable extends Table {
     resizeHold(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 39];
+    final c = archetypeInfo[e + 43];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * holdStride; j++) {
@@ -1753,14 +1983,14 @@ final class ParticlesTable extends Table {
   @pragma('vm:prefer-inline')
   int freshLength(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 42];
+    final c = archetypeInfo[(l >>> 32) * _e + 46];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
   @pragma('vm:prefer-inline')
   int freshOffset(int id) {
     final l = locations[id];
-    final c = archetypeInfo[(l >>> 32) * _e + 41];
+    final c = archetypeInfo[(l >>> 32) * _e + 45];
     return c == 0 ? 0 : rawU32[(l & 0xFFFFFFFF) + c];
   }
 
@@ -1775,7 +2005,7 @@ final class ParticlesTable extends Table {
     assert(i >= 0 && v >= 0 && v <= 0xFF && i < freshLength(id));
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 41];
+    final c = archetypeInfo[e + 45];
     if (c == 0) absent(id);
     final at = rawU32[(l & 0xFFFFFFFF) + c] + i;
     if (_fresh[at] != v) {
@@ -1792,7 +2022,7 @@ final class ParticlesTable extends Table {
     resizeFresh(id, n);
     final l = locations[id];
     final e = (l >>> 32) * _e;
-    final c = archetypeInfo[e + 41];
+    final c = archetypeInfo[e + 45];
     if (c == 0) absent(id);
     final o = rawU32[(l & 0xFFFFFFFF) + c];
     for (var j = 0; j < n * freshStride; j++) {
@@ -1872,6 +2102,40 @@ extension type const ParticlesRef._(int _bits) {
 
   @pragma('vm:prefer-inline')
   set kill(int v) => _table.setKill(id, v);
+
+  @pragma('vm:prefer-inline')
+  double look(int k) => _table.look(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setLook(int k, double v) => _table.setLook(id, k, v);
+
+  void readLook(Float64List out, [int at = 0]) => _table.readLook(id, out, at);
+
+  void writeLook(Float64List src, [int at = 0]) =>
+      _table.writeLook(id, src, at);
+
+  @pragma('vm:prefer-inline')
+  int get want => _table.want(id);
+
+  @pragma('vm:prefer-inline')
+  set want(int v) => _table.setWant(id, v);
+
+  @pragma('vm:prefer-inline')
+  int get drawn => _table.drawn(id);
+
+  @pragma('vm:prefer-inline')
+  set drawn(int v) => _table.setDrawn(id, v);
+
+  @pragma('vm:prefer-inline')
+  double fill(int k) => _table.fill(id, k);
+
+  @pragma('vm:prefer-inline')
+  void setFill(int k, double v) => _table.setFill(id, k, v);
+
+  void readFill(Float64List out, [int at = 0]) => _table.readFill(id, out, at);
+
+  void writeFill(Float64List src, [int at = 0]) =>
+      _table.writeFill(id, src, at);
 
   int get positionLength => _table.positionLength(id);
 

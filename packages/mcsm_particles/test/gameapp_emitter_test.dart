@@ -1,6 +1,8 @@
+import 'dart:ffi';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:mcsm_particles/gameapp.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
@@ -149,66 +151,97 @@ void main() {
     expect(a, b);
   });
 
-  test('the workers step the emitters to the same particles', () async {
-    final workers = ParticleWorkers.workers;
-    final least = ParticleWorkers.parallelParticles;
-    final local = EmitterStore(capacity: 2, records: 16);
-    ParticleWorkers.workers = 2;
-    ParticleWorkers.parallelParticles = 0;
-    final pooled = EmitterStore(capacity: 2, records: 16);
-    ParticleWorkers.workers = workers;
-    ParticleWorkers.parallelParticles = least;
-    Future<List<Object>> run(EmitterStore store) async {
-      await store.ready();
-      final es = [
-        for (var i = 0; i < 4; i++)
-          ParticleEmitter(
-            _params({
-              ..._fire,
-              'Emitter - Max Particles': 300,
-              'Emitter - Global Speed Weight': 1.0,
-              'Emitter - Global Acceleration': [0.0, -2.0 + i, 0.5],
-              'Emitter - Global Drag': 0.25 * i,
-              'Emitter - Local Space': i == 1,
-            }),
-            _curves(n: 2),
-            _flame,
-            seed: 3 + i,
-            store: store,
-          ),
-      ];
-      for (var f = 0; f < 40; f++) {
-        for (final e in es) {
-          e.update(1 / 60, _torchWorld());
-        }
-        store.simulate(1 / 60);
+  test(
+    'the workers step and fill the emitters to the same particles and quads',
+    () async {
+      final workers = ParticleWorkers.workers;
+      final least = ParticleWorkers.parallelParticles;
+      final local = EmitterStore(capacity: 2, records: 16);
+      ParticleWorkers.workers = 2;
+      ParticleWorkers.parallelParticles = 0;
+      final pooled = EmitterStore(capacity: 2, records: 16);
+      ParticleWorkers.workers = workers;
+      ParticleWorkers.parallelParticles = least;
+      Future<List<Object>> run(EmitterStore store) async {
         await store.ready();
+        final es = [
+          for (var i = 0; i < 4; i++)
+            ParticleEmitter(
+              _params({
+                ..._fire,
+                'Emitter - Max Particles': 300,
+                'Emitter - Global Speed Weight': 1.0,
+                'Emitter - Global Acceleration': [0.0, -2.0 + i, 0.5],
+                'Emitter - Global Drag': 0.25 * i,
+                'Emitter - Local Space': i == 1,
+                'Emitter - Geometry Type': i == 2 ? 3 : 1,
+                'Emitter - PP Scale By Speed': 0.5,
+              }),
+              _curves(n: 2),
+              _flame,
+              seed: 3 + i,
+              store: store,
+            ),
+        ];
+        for (var f = 0; f < 40; f++) {
+          for (final e in es) {
+            e.update(1 / 60, _torchWorld());
+          }
+          store.simulate(1 / 60);
+          await store.ready();
+        }
+        // Each emitter filled in the store's fill stage into native memory,
+        // and on the isolate into its own quads.
+        final cam = ParticleCamera(
+          position: Vector3(0.2, 0.5, -3),
+          forward: Vector3(0, 0, 1),
+          right: Vector3(1, 0, 0),
+          up: Vector3(0, 1, 0),
+        );
+        final blocks = <Pointer<Float>>[];
+        for (final e in es) {
+          final p = malloc<Float>(e.particleCount * 108 + 1);
+          blocks.add(p);
+          store.wantFill(e, cam, p.address);
+        }
+        store.fill();
+        final fills = <Object>[];
+        for (var i = 0; i < es.length; i++) {
+          final n = store.drawn(es[i].id);
+          final staged = Float32List.fromList(blocks[i].asTypedList(n * 108));
+          malloc.free(blocks[i]);
+          final q = es[i].fill(cam);
+          expect(staged, Float32List.sublistView(q.vertices, 0, q.count * 108));
+          fills.add(staged);
+        }
+        expect((fills[0] as Float32List).length, greaterThan(0));
+        return [
+          ...fills,
+          for (final e in es)
+            for (final q in e.particles) ...[
+              q.position.x,
+              q.position.y,
+              q.position.z,
+              q.velocity.x,
+              q.velocity.y,
+              q.age,
+              q.rotation,
+            ],
+        ];
       }
-      return [
-        for (final e in es)
-          for (final q in e.particles) ...[
-            q.position.x,
-            q.position.y,
-            q.position.z,
-            q.velocity.x,
-            q.velocity.y,
-            q.age,
-            q.rotation,
-          ],
-      ];
-    }
 
-    try {
-      final want = await run(local), got = await run(pooled);
-      expect(want, isNotEmpty);
-      expect(pooled.pooledSteps, greaterThan(20));
-      expect(pooled.stores, greaterThan(1));
-      expect(got, want);
-    } finally {
-      await local.close();
-      await pooled.close();
-    }
-  });
+      try {
+        final want = await run(local), got = await run(pooled);
+        expect(want, isNotEmpty);
+        expect(pooled.pooledSteps, greaterThan(20));
+        expect(pooled.stores, greaterThan(1));
+        expect(got, want);
+      } finally {
+        await local.close();
+        await pooled.close();
+      }
+    },
+  );
 
   group('rate and pool', () {
     test('automatic: Max/LifeMax per second, pool Max', () {

@@ -11,6 +11,7 @@ final class EmitterStore {
     : _workers = ParticleWorkers.workers,
       _least = ParticleWorkers.parallelParticles {
     _finalizer.attach(this, _memory, detach: this);
+    _memory.curves = curves;
     _make(capacity, records);
   }
 
@@ -20,9 +21,21 @@ final class EmitterStore {
   late FrameWriter _w;
   late S1particlesTables tables;
   late _BucketStep _step;
-  late Schedule _schedule;
-  Schedule? _pooled;
+  late _FillStep _fill;
+  late Schedule _schedule, _fills;
+  Schedule? _pooled, _pooledFills;
+  WorkerPool? _pool;
   int _capacity = 0, _records = 0;
+
+  /// The curves of the store's emitters.
+  // alloc: once per store
+  final curves = CurveTable();
+
+  /// The curve table of the last pool started.
+  int _spawnedTables = 0;
+
+  /// The live particles of the emitters that want a fill.
+  int _wanted = 0;
 
   /// The workers of this store's pools, [ParticleWorkers.workers] when it
   /// was made.
@@ -68,7 +81,10 @@ final class EmitterStore {
     tables = S1particlesTables(_w);
     _step = _BucketStep(tables);
     _schedule = Schedule(_w, [_step]);
-    _pooled = null;
+    _fill = _FillStep(tables, curves.reader);
+    _fills = Schedule(_w, [_fill]);
+    _pooled = _pooledFills = null;
+    _pool = null;
     _memory.writer = _w;
     if (_workers > 0) _spawnPool(_w);
     _capacity = capacity;
@@ -79,20 +95,24 @@ final class EmitterStore {
 
   // alloc-cold: a pool starts once per store
   void _spawnPool(FrameWriter w) {
+    final tables = _spawnedTables = curves.tables;
     late final Future<void> s;
     s = _starting =
         WorkerPool.spawn(
               w,
               workers: _workers,
               setup: emitterSystems,
+              context: curves.table.describe(),
               onThread: ParticleWorkers.onThread,
             )
             .then((pool) async {
-              if (!identical(w, _w)) {
+              if (!identical(w, _w) || tables != curves.tables) {
                 await pool.close();
                 return;
               }
+              _pool = pool;
               _pooled = Schedule(w, [pool.systems[0]], pool: pool);
+              _pooledFills = Schedule(w, [pool.systems[1]], pool: pool);
             })
             .whenComplete(() {
               if (identical(_starting, s)) _starting = null;
@@ -108,6 +128,68 @@ final class EmitterStore {
     } on Object {
       return;
     }
+  }
+
+  /// Writes [e]'s look values and [camera] into its columns, with the
+  /// address [address] of the block that takes its quads.
+  void _writeFill(ParticleEmitter e, ParticleCamera camera, int address) {
+    e._writeLook();
+    final t = tables.particles, id = e.id;
+    _writeVector(t, id, 0, camera.position);
+    _writeVector(t, id, 3, camera.forward);
+    _writeVector(t, id, 6, camera.right);
+    _writeVector(t, id, 9, camera.up);
+    t.setFill(id, 12, address + 0.0);
+  }
+
+  static void _writeVector(ParticlesTable t, int id, int at, Vector3 v) {
+    final st = v.storage;
+    for (var c = 0; c < 3; c++) {
+      t.setFill(id, at + c, st[c]);
+    }
+  }
+
+  /// Asks the next [fill] to fill [e] for [camera] into the native block
+  /// at [address] with room for all its particles.
+  void wantFill(ParticleEmitter e, ParticleCamera camera, int address) {
+    _writeFill(e, camera, address);
+    tables.particles.setWant(e.id, 1);
+    _wanted += tables.particles.count(e.id);
+  }
+
+  /// Fills the emitters that want a fill, on the workers from [_least]
+  /// particles on.
+  void fill() {
+    if (_workers > 0 && _spawnedTables != curves.tables) _restartPool();
+    final pooled = _pooledFills;
+    if (pooled != null && _wanted >= _least) {
+      pooled.run();
+      pooledSteps++;
+      ParticleWorkers.stages++;
+    } else {
+      _fill.curves = curves.reader;
+      _fills.run();
+    }
+    _wanted = 0;
+  }
+
+  /// The quads that emitter [id]'s last fill wrote.
+  int drawn(int id) => tables.particles.drawn(id);
+
+  // alloc-cold: a curve table made again
+  /// Starts a pool whose workers read the current curve table. The old pool
+  /// closes first, then the old tables are freed.
+  void _restartPool() {
+    final old = _pool, start = _starting;
+    _pool = null;
+    _pooled = _pooledFills = null;
+    _starting = null;
+    unawaited(() async {
+      await _settled(start);
+      await old?.close();
+      curves.freeOld();
+    }());
+    _spawnPool(_w);
   }
 
   /// A new entity for the particles of [e].
@@ -270,16 +352,19 @@ final class EmitterStore {
     _memory.writer = null;
     await _settled(_starting);
     await _w.close();
+    curves.close();
   }
 }
 
 /// The native memory of an [EmitterStore].
 final class _StoreMemory {
   FrameWriter? writer;
+  CurveTable? curves;
 
   void free() {
     final w = writer;
     if (w != null) unawaited(w.close());
+    curves?.close();
   }
 }
 
@@ -426,6 +511,10 @@ final class _BucketStep extends ChunkSystem {
 
 /// The systems of an [EmitterStore]'s pool over [store], on its isolate and
 /// on each worker.
-List<ChunkSystem> emitterSystems(FrameStore store, Object? context) => [
-  _BucketStep(S1particlesTables(store)),
-];
+List<ChunkSystem> emitterSystems(FrameStore store, Object? context) {
+  final t = S1particlesTables(store);
+  return [
+    _BucketStep(t),
+    _FillStep(t, CurveReader(AssetTable.attach(context! as AssetDescriptor))),
+  ];
+}

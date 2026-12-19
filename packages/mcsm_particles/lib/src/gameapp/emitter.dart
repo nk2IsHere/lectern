@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -9,6 +10,7 @@ import 'package:vector_math/vector_math.dart';
 import '../assets.dart';
 import '../merge_sort.dart';
 import '../particle_workers.dart';
+import 'curves.dart';
 import 'params.dart';
 import 'particles.g.dart';
 import 'rng.dart';
@@ -153,6 +155,7 @@ class ParticleEmitter {
   }) : _rng = ParticleRng(seed),
        store = store ?? EmitterStore.shared {
     id = this.store.spawn(this);
+    _curveRow = this.store.curves.rowOf(curves);
   }
 
   /// The store that holds its particles.
@@ -166,6 +169,81 @@ class ParticleEmitter {
   final ParticleCurves? curves;
   final SpriteDef? sprite;
   final ParticleRng _rng;
+
+  /// The first row of [curves] in the store's curve table.
+  int _curveRow = 0;
+
+  /// The vertex fill for [camera] on this isolate into [into]: sorted,
+  /// faded and expanded quads, from the store's columns.
+  ParticleQuads fill(ParticleCamera camera, [ParticleQuads? into]) {
+    final out = into ?? ParticleQuads();
+    final live = particleCount;
+    out._reserve(live);
+    store._writeFill(this, camera, 0);
+    final t = store.tables.particles, look = _fillLook, cam = _fillCam;
+    for (var k = 0; k < ParticlesTable.lookStride; k++) {
+      look[k] = t.look(id, k);
+    }
+    for (var k = 0; k < ParticlesTable.fillStride; k++) {
+      cam[k] = t.fill(id, k);
+    }
+    _sync();
+    out.count = _fillRecords(
+      t,
+      store.curves.reader,
+      _o,
+      live,
+      look,
+      cam,
+      out.vertices,
+      out,
+    );
+    return out;
+  }
+
+  /// Writes the values that a fill reads into the emitter's look column.
+  void _writeLook() {
+    final p = params, t = store.tables.particles;
+    if (p.geometry == ParticleGeometry.quad) {
+      unsupported.add('quad geometry (rotation 3D; drawn as sprites)');
+    }
+    if (p.cameraAngleAlpha != 0) unsupported.add('camera angle alpha');
+    if (p.animationSmooth) unsupported.add('smooth sprite animation');
+    final streak = p.geometry == ParticleGeometry.streak || p.faceDirection;
+    // Sprites (with or without Face Direction: PARTICLE_FACING alone) pivot
+    // the corner. Streaks and quads pivot the expanded offset.
+    final pivotOnCorner = p.geometry == ParticleGeometry.sprite;
+    final tint = p.tint.storage, w = _world.storage;
+    t
+      ..setLook(id, _lFadeNearStart, p.fadeNearStart)
+      ..setLook(id, _lFadeNearEnd, p.fadeNearEnd)
+      ..setLook(id, _lFadeFarStart, p.fadeFarStart)
+      ..setLook(id, _lFadeFarEnd, p.fadeFarEnd)
+      ..setLook(id, _lGlobalAlpha, p.globalAlpha)
+      ..setLook(id, _lGeometryRotation, p.geometryRotation)
+      ..setLook(id, _lPivotX, p.pivotX)
+      ..setLook(id, _lPivotY, p.pivotY)
+      ..setLook(id, _lScaleBySpeed, p.scaleBySpeed)
+      ..setLook(id, _lSort, p.sort.index + 0.0)
+      ..setLook(
+        id,
+        _lFlags,
+        (p.localSpace ? _fLocal : 0) +
+            (streak ? _fStreak : 0) +
+            (pivotOnCorner ? _fPivotOnCorner : 0) +
+            0.0,
+      )
+      ..setLook(id, _lColumns, (sprite?.columns ?? 1) + 0.0)
+      ..setLook(id, _lRows, (sprite?.rows ?? 1) + 0.0)
+      ..setLook(id, _lCurveRow, _curveRow + 0.0)
+      ..setLook(id, _lCurveCount, (curves?.animations.length ?? 0) + 0.0);
+    for (var c = 0; c < 4; c++) {
+      t.setLook(id, _lTintX + c, tint[c]);
+    }
+    for (var c = 0; c < 16; c++) {
+      t.setLook(id, _lWorld + c, w[c]);
+    }
+  }
 
   /// The live particles.
   int get particleCount => store.tables.particles.count(id);
@@ -593,40 +671,9 @@ class ParticleEmitter {
     1,
   ]);
 
-  // [fill]'s scratch, reused from call to call (perf: it made several
-  // vectors per particle and per vertex). Every in-place step is the
-  // operator it stands for (vector_math's `a + b` is clone()..add(b),
-  // `a * s` clone()..scale(s)), so the values are the same float32s.
-  // Per kept particle: its position (3 floats, as the Vector3 that made it
-  // stored them), its depth, sort key and index.
-  Float32List _wp = Float32List(0);
-  Float64List _keys = Float64List(0), _depths = Float64List(0);
-  Int32List _order = Int32List(0);
-  final _pos = Vector3.zero();
-  final _idx = <int>[];
-
-  // alloc-cold: a fill of more particles than any before
-  void _growKept(int n) {
-    _wp = Float32List(n * 3)..setAll(0, _wp);
-    _keys = Float64List(n)..setAll(0, _keys);
-    _depths = Float64List(n)..setAll(0, _depths);
-    _order = Int32List(n)..setAll(0, _order);
-  }
-
   /// num.clamp(0.0, 1.0): NaN and above 1 give 1, below 0 or -0.0 give 0.
   static double _unit(double x) =>
       x < 0 || (x == 0 && x.isNegative) ? 0.0 : (x > 1 || x.isNaN ? 1.0 : x);
-
-  // Each kept particle's curve sample (12 floats), taken once for its
-  // position and used again for its quad (perf).
-  Float32List _samples = Float32List(0);
-  final _t = Vector3.zero(), _vel = Vector3.zero();
-  // The float32 rounding of the corner sums.
-  final _round = Float32List(2);
-  // The angle of the last quad and its cosine and sine.
-  double _angle = double.nan, _cos = 1, _sin = 0;
-  final _dir = Vector3.zero(), _toCam = Vector3.zero();
-  final _side = Vector3.zero(), _axisY = Vector3.zero();
 
   /// The instance colour as the fill stores it: × 0.5 into a UBYTE4N
   /// (truncated), doubled back by the vertex shader
@@ -638,133 +685,6 @@ class ParticleEmitter {
     final c = h < 0 ? 0.0 : (h > 1 || h.isNaN ? 1.0 : h);
     return (c * 255).truncate() / 255 * 2;
   }
-
-  /// A world box (Telltale frame: min x, y, z, max x, y, z) that holds every
-  /// vertex [fill] can make now, or null when there is no particle. Cheap
-  /// (no curve sampling): the particles' positions, widened by the curves'
-  /// offset ranges, the world transform for a local-space emitter, then the
-  /// largest quad's reach (sizes, the curves' 2x2 ranges, pivots and the
-  /// streak's stretch), with a margin. A camera whose view misses it gets
-  /// no pixel from the fill (perf: [fill] can be skipped).
-  Float64List? bounds() {
-    final live = particleCount;
-    if (live == 0) return null;
-    _sync();
-    final p = params, o0 = _o;
-    final rows = curves?.animations ?? const <CurveAnimation>[];
-    var x0 = double.infinity, y0 = double.infinity, z0 = double.infinity;
-    var x1 = double.negativeInfinity,
-        y1 = double.negativeInfinity,
-        z1 = double.negativeInfinity;
-    var size = 0.0, speed = 0.0;
-    final v = _boundsCorner;
-    for (var i = o0; i < o0 + live; i++) {
-      if (_hold[i] > 0) continue;
-      final x = _positions[i * 3], y = _positions[i * 3 + 1];
-      final z = _positions[i * 3 + 2];
-      if (x < x0) x0 = x;
-      if (y < y0) y0 = y;
-      if (z < z0) z0 = z;
-      if (x > x1) x1 = x;
-      if (y > y1) y1 = y;
-      if (z > z1) z1 = z;
-      final sz = math.max(_size[i * 2].abs(), _size[i * 2 + 1].abs());
-      if (sz > size) size = sz;
-      final l =
-          (v..setValues(
-                _velocities[i * 3],
-                _velocities[i * 3 + 1],
-                _velocities[i * 3 + 2],
-              ))
-              .length;
-      if (l > speed) speed = l;
-    }
-    // The curves' position offsets (channels 0-2) and 2x2 (channels 4-7).
-    var o = rows.isEmpty ? 1.0 : 0.0;
-    if (rows.isNotEmpty) {
-      var ox0 = double.infinity, oy0 = double.infinity, oz0 = double.infinity;
-      var ox1 = double.negativeInfinity,
-          oy1 = double.negativeInfinity,
-          oz1 = double.negativeInfinity;
-      for (final c in rows) {
-        final r = c.range;
-        ox0 = math.min(ox0, r[0]);
-        oy0 = math.min(oy0, r[1]);
-        oz0 = math.min(oz0, r[2]);
-        ox1 = math.max(ox1, r[12]);
-        oy1 = math.max(oy1, r[13]);
-        oz1 = math.max(oz1, r[14]);
-        for (var i = 4; i < 8; i++) {
-          o = math.max(o, math.max(r[i].abs(), r[12 + i].abs()));
-        }
-      }
-      x0 += ox0;
-      y0 += oy0;
-      z0 += oz0;
-      x1 += ox1;
-      y1 += oy1;
-      z1 += oz1;
-    }
-    if (p.localSpace) {
-      var wx0 = double.infinity, wy0 = double.infinity, wz0 = double.infinity;
-      var wx1 = double.negativeInfinity,
-          wy1 = double.negativeInfinity,
-          wz1 = double.negativeInfinity;
-      final c = _boundsCorner;
-      for (var i = 0; i < 8; i++) {
-        c.setValues(
-          i & 1 == 0 ? x0 : x1,
-          i & 2 == 0 ? y0 : y1,
-          i & 4 == 0 ? z0 : z1,
-        );
-        _world.transform3(c);
-        wx0 = math.min(wx0, c.x);
-        wy0 = math.min(wy0, c.y);
-        wz0 = math.min(wz0, c.z);
-        wx1 = math.max(wx1, c.x);
-        wy1 = math.max(wy1, c.y);
-        wz1 = math.max(wz1, c.z);
-      }
-      x0 = wx0;
-      y0 = wy0;
-      z0 = wz0;
-      x1 = wx1;
-      y1 = wy1;
-      z1 = wz1;
-    }
-    // A corner's offset from its particle: |aa|, |bb| <= 2·size; |xx|, |yy|
-    // <= (|aa| + |bb|)·o, then × (1 + |pivot|); xx × the streak's stretch.
-    final pivot = 1 + math.max(p.pivotX.abs(), p.pivotY.abs());
-    // A local-space emitter's velocities go through the world's 3x3 (its
-    // Frobenius norm bounds how much it lengthens them).
-    if (p.localSpace) {
-      final m = _world.storage;
-      var f = 0.0;
-      for (final i in const [0, 1, 2, 4, 5, 6, 8, 9, 10]) {
-        f += m[i] * m[i];
-      }
-      speed *= math.sqrt(f);
-    }
-    final stretch = 1 + speed * p.scaleBySpeed.abs();
-    var reach = 4 * size * o * pivot * (stretch + 1);
-    final extent = math.max(
-      math.max((x1 - x0).abs(), (y1 - y0).abs()),
-      (z1 - z0).abs(),
-    );
-    // Float rounding (float32 positions and vertices): a margin.
-    reach += 1e-3 + 1e-4 * (extent + reach);
-    if (!reach.isFinite || !extent.isFinite) return null;
-    return Float64List.fromList([
-      x0 - reach,
-      y0 - reach,
-      z0 - reach,
-      x1 + reach,
-      y1 + reach,
-      z1 + reach,
-    ]);
-  }
-
-  static final _boundsCorner = Vector3.zero();
 
   static const _cornerX = [-1.0, 1.0, 1.0, -1.0, 1.0, -1.0];
   static const _cornerY = [-1.0, -1.0, 1.0, -1.0, 1.0, 1.0];
