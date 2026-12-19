@@ -4,7 +4,8 @@
 /// filter) and the frame's warnings, building every frame from a second before
 /// each time on. `--out=<dir>` writes the last time's plan (`plan.json`,
 /// `blob/`) for plan_check or `--plan-replay` and `--digests` prints a hash of
-/// that for each time (a `digest` line). `--build-from=<t>` builds every frame
+/// that for each time (a `digest` line), `--part-digests` one for each part
+/// of it (`part` lines, [planPartDigests]). `--build-from=<t>` builds every frame
 /// from t on and prints the builds' CPU time a frame (`--codec`: with the plan
 /// codec's encode and decode), after `--warm=<s>` seconds of frames built
 /// untimed (default 10); `--census=<file>` writes every shader they draw or
@@ -35,7 +36,6 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'draw_census.dart';
 import 'look_replica.dart';
-import 'plan_digest.dart';
 import 'schedule_check.dart';
 
 String? _opt(List<String> args, String name) {
@@ -532,6 +532,9 @@ Future<void> frameRoutePlan(List<String> args) async {
     if (plan == null) continue;
     if (out != null && at == ats.last) _write(plan, out);
     if (digests) stdout.writeln('digest t=$at ${planDigest(plan)}');
+    if (args.contains('--part-digests')) {
+      planPartDigests(plan).forEach((k, v) => stdout.writeln('part t=$at $k $v'));
+    }
     if (args.contains('--draw-census')) stdout.writeln(drawCensus(plan));
     // The shown camera and what decides its depth of field.
     if (source.camera case final c?) {

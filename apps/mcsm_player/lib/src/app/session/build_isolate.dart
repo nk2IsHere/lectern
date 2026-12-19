@@ -22,6 +22,7 @@ import 'frame_pairs.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'plan_trace.dart';
+import 'build_digests.dart';
 
 /// The UI side of the build isolate (the frame plans built off the UI
 /// isolate, over a replica of the game kept in step with the UI's).
@@ -449,6 +450,7 @@ class BuildIsolate {
           framePairs?.built(view, step);
           try {
             final b = maker.make(step, aspect, window);
+            writeBuildDigest(view, b.plan);
             final buildMs = sw.elapsedMicroseconds / 1000;
             final cpu1 = threadCpuNanos();
             final built = trace == null ? 0 : PlanTrace.now;
