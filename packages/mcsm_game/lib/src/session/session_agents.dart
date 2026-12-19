@@ -318,12 +318,20 @@ extension GameSessionAgents on GameSession {
 
   /// The string [a] shows, as Lua bytes: its dialog text, else "Text
   /// String".
-  String textOf(GameAgent a) =>
-      texts[a]?.text ??
-      switch (propsOf(a).get(symbolOfLua('Text String'))?.value) {
-        final String t => luaString(t),
-        _ => '',
-      };
+  String textOf(GameAgent a) {
+    if (texts[a]?.text case final text?) return text;
+    final v = propsOf(a).get(_textStringKey)?.value;
+    if (v is! String) return '';
+    // The Lua bytes of the same String are the same: the UI reads each
+    // text agent's text every frame.
+    final m = _textMemo[a] ??= _TextMemo(); // alloc: an agent's first text
+    if (!identical(m.of, v)) {
+      m
+        ..of = v
+        ..bytes = luaString(v);
+    }
+    return m.bytes;
+  }
 
   /// [a]'s ShaderOverride*/ShaderHideTexture state (created on first use).
   TextureOverrides textureOverrides(GameAgent a) =>
@@ -569,3 +577,13 @@ extension GameSessionAgents on GameSession {
     lua.objects.cache.kill(a);
   }
 }
+
+final _textStringKey = symbolOfLua('Text String');
+
+/// An agent's "Text String" and its Lua bytes ([GameSessionAgents.textOf]).
+final class _TextMemo {
+  String? of;
+  String bytes = '';
+}
+
+final _textMemo = Expando<_TextMemo>();
