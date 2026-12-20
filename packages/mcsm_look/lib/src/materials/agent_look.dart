@@ -106,13 +106,9 @@ class AgentLook {
 
   /// The texture stem a [textureTransform] key is for, or null for another
   /// key.
-  static String? textureTransformStem(String key) =>
-      _uvStem.putIfAbsent(key, () {
-        for (final s in _uvSuffixes) {
-          if (key.endsWith(s)) return key.substring(0, key.length - s.length);
-        }
-        return null;
-      });
+  static String? textureTransformStem(String key) => _uvStem.containsKey(key)
+      ? _uvStem[key]
+      : _uvStem[key] = _stemBefore(key, _uvSuffixes);
   static final _uvStem = <String, String?>{};
   static const _uvSuffixes = [
     ' - Move U',
@@ -145,12 +141,10 @@ class AgentLook {
   /// Emissive`), or null for another key. Nothing else of the look reads
   /// them.
   static String? textureInstanceStem(String key) =>
-      _instanceStem.putIfAbsent(key, () {
-        for (final s in _instanceSuffixes) {
-          if (key.endsWith(s)) return key.substring(0, key.length - s.length);
-        }
-        return null;
-      });
+      _instanceStem.containsKey(key)
+      ? _instanceStem[key]
+      : _instanceStem[key] = _stemBefore(key, _instanceSuffixes);
+
   static final _instanceStem = <String, String?>{};
   static const _instanceSuffixes = [
     ' - Alpha Mode',
@@ -438,4 +432,14 @@ class TextureMatrix {
 
   @override
   int get hashCode => Object.hash(m.x, m.y, m.z, m.w, t.x, t.y);
+}
+
+/// [key] without the first of [suffixes] that it ends with, or null. Its
+/// callers keep the answer by key.
+String? _stemBefore(String key, List<String> suffixes) {
+  for (final s in suffixes) {
+    // alloc: a key's stem, once per key
+    if (key.endsWith(s)) return key.substring(0, key.length - s.length);
+  }
+  return null;
 }
