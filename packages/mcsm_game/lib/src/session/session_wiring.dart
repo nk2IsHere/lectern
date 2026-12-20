@@ -40,6 +40,7 @@ extension _GameSessionWiring on GameSession {
       slice.jobs = JobPool(
         workers: 4,
         backgroundWorkers: 1,
+        stepWorkers: 1,
         onStats: (st) => onJobStats?.call(st),
       );
       // No background warm in play (budget 0): one parser's garbage alone

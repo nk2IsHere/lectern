@@ -120,6 +120,17 @@ extension GameSessionFrame on GameSession {
   /// One frame (see formats/telltale/engine-api/frame.md, "The frame").
   /// [step] replaces the frame's dt.
   void tick([double? step]) {
+    // The workers' garbage stops the tick at the group's collections: few
+    // jobs start while it runs.
+    final jobs = slice.jobs?..beginStep();
+    try {
+      _tick(step);
+    } finally {
+      jobs?.endStep();
+    }
+  }
+
+  void _tick(double? step) {
     if (step != null) dt = step;
     onTick?.call(dt);
     onTickStart?.call();
