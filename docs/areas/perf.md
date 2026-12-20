@@ -163,7 +163,8 @@ byte (`route_plan --digests`).
   samples, mixes and finishes each agent's pose on 4 worker isolates, with the skeletons, plans, samplers, masks and
   mirrors in asset tables. The look-at solve stays in the chore engine. Each binding's time, contribution, chore time and length are a `Clock`
   component of the pose store, advanced by a chunk system (`ClockStep`) once per nesting depth on the pose workers. The Mover writes kept values in place. A property set keeps its parents' answers while the store's
-  structure holds (`_InheritedKeys`).
+  structure holds (`_InheritedKeys`). A save keeps a bundle's copy of a runtime set while neither set changed since
+  the copy (`PropSet.edits`) and keeps its index of the bundle's entries by Symbol between saves (`BundleEntries`).
 
 ### Loads off the frame
 
@@ -419,5 +420,8 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
 - **The property store's growth** still costs one long frame when it happens in play: about 45 to 60 ms on the
   workstation at Ep205's size, for the capacity past 131,072 sets or the records past a million. A replay from a
   snapshot grows at its load. On Windows `calloc` zeroes the whole new layout, which adds to that time; not measured.
+- **The save at a switch:** Ep205's autosaves near 2140 s take 20 to 22 ms on the workstation, headless: a walk over
+  about 29,000 property sets and the copies of the 290 to 350 runtime sets that changed. The first save after a load or
+  a snapshot's restore copies all of about 3,400 sets, about 70 ms.
 - **ECS area 2** (property deltas, live agents and attachments in the store, branches `fix-ecs5b` and prismarine
   `ecs5`) is parked: its applies were slower than the snapshot's.
