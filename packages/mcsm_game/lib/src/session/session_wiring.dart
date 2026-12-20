@@ -38,10 +38,11 @@ extension _GameSessionWiring on GameSession {
     // of the slice's dialogs. Opt-in: headless runs load as before.
     if (preload) {
       slice.jobs = JobPool(
-        workers: 4,
+        workers: _preloadWorkers,
         backgroundWorkers: 1,
-        stepWorkers: 1,
+        stepWorkers: _stepWorkers,
         onStats: (st) => onJobStats?.call(st),
+        onWarning: log,
       );
       // No background warm in play (budget 0): one parser's garbage alone
       // costs more frame time through the shared GC than its loads save;
@@ -606,3 +607,16 @@ final _luaExtension = RegExp(r'\.lua$', caseSensitive: false);
 
 /// A Lua string literal in double quotes.
 final _quoted = RegExp(r'"([^"\\]+)"');
+
+/// The preload pool's workers: half the machine's processors, from 2 to 4.
+final _preloadWorkers = math.min(
+  math.max(Platform.numberOfProcessors ~/ 2, 2),
+  4,
+);
+
+/// The preload jobs that run at once while the sim's tick runs: a quarter of
+/// the processors, from 1 to half the workers.
+final _stepWorkers = math.min(
+  math.max(Platform.numberOfProcessors ~/ 4, 1),
+  math.max(_preloadWorkers ~/ 2, 1),
+);
