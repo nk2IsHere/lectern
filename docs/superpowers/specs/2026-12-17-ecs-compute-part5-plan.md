@@ -127,15 +127,18 @@ rows 9.5 % and 7.8 %, the key light's scene box 5.1 %, the plan writer 4.4 % and
   (`ChangedAgents`). The scene box is the union of the kept boxes in the agents' order, which keeps its ties. A source
   without changes, another agent list, an agent without a number or a keys' version and an agent that came to be or
   stopped being of a light kind make every agent's again. Built.
-- **The gather from components.** The gather visits the changed agents and the passes write their rows from the
-  draws' objects. Its next form reads the sim store's `Placement` and `Visibility` by their versions and a `Bounds`
-  of the build's store, and a system writes the instance tables' rows of the changed draws, so that a visit makes only
-  the draws that a key changed. Each read of a column costs more than a Dart field, which the real-time build has to
-  pay back by visiting fewer agents. Not built.
+- **The gather from components.** The gather visits the changed agents and the passes write their rows from the draws'
+  objects. Its next form reads the sim store's `Placement` and `Visibility` by their versions and a `Bounds` of the
+  build's store, and a system writes the instance tables' rows of the changed draws, so that a visit makes only the
+  draws that a key changed. It would visit the agents that the gather visits now, as the frame source's walk takes its
+  changes from the same store. A visit's time goes to posing, placing and the agent's keys. The checks that columns
+  would replace are under 2 % of the build, each read in place at about three times a Dart field's cost. Not built
+  ("The roles, the gather and draw making's rest" below).
 - **The plan writer from changed rows.** The writer sends the roles of the frame's delta (`RoleDelta`), which
-  `FrameSlots` finds by a walk of every role and a set of the steady blocks. The builder knows the roles that it
-  wrote, and a system over the changed rows can give the delta without the walk. That is prismarine's plan writer and
-  `FrameSlots`, a change of the pin. Not built.
+  `FrameSlots` finds by a walk of every role and a set of the steady blocks. A role map kept from frame to frame would
+  spare the walk and the kept draws' registering of their roles, under 2 % of the build, a change of prismarine's
+  `RoleMap` and `FrameSlots`. Not built. S1's kept draws looked each role up by its block in an identity map. They now
+  give it by its row. Built.
 
 ## Part 3's allocation in Beacon Town
 
@@ -158,9 +161,9 @@ b702093fa on `fix-ecsc3-alloc` (part 3 alone) and the copies in this part's `Joi
 2. Skin once's joint table in place at the held layout and S2's palettes read only when their pose moved. Built.
 3. The draw state as components of the build store: `BoxPose`, `CasterBox` and `PoseBounds` with `CasterBoxMath` and
    a unit test of it against vector_math bit for bit; the walk in passes; `SetBounds`, `Lit` and `LitHeld` with
-   `PlaceBounds`, `SolveLights` and `WriteParams`. Built. `DrawSet` is not.
+   `PlaceBounds`, `SolveLights` and `WriteParams`. Built. `DrawSet` is not, as it pays at most the draws' checks.
 4. The shadow passes' lists: S1's casters and receivers by light bits, S2's faces by caster entity. Built. Maps kept
-   by the changed rows are not.
+   by the changed rows are not, as a quarter of the escape's maps hold from frame to frame.
 5. Checks once at the end: plans by digest in the escape, the courtyard, the Town Fair, Beacon Town, Fred Town and Sky
    City; captures byte for byte on Vulkan (D1, Beacon Town, the courtyard, the escape and Fred Town); `alloc_check`
    over the gate's data mirror; tests, lints and `flutter analyze`. The coordinator times the build on the RTX.
@@ -350,11 +353,82 @@ code_shape and the build's CPU.
   a93b8ecf4 takes the changes in Beacon Town and walks as main does in Fred Town for 16 frames after each miss. Its
   one pair is level with main. The real-time build on the RTX decides.
 
+### The roles, the gather and draw making's rest
+
+Measured in an agent slot of 4 cores on the workstation on a46a1775a and the branch's commits. The profiles are JIT
+CPU profiles of `alloc_run --plain` under the profiler's `observe`, Beacon Town from 443 to 449 s and the escape from
+760 to 766 s, in % of the build (`FrameBuilder.build`). Those that split a function by its callees came from a copy of
+the profiler's tool that keeps 6,000 edges in place of 400.
+
+- **The roles.** In Beacon Town the plan writer is 4.4 % of the build: the changed roles' bytes 1.6 % and the passes'
+  kept rows 1.0 %. The walk of every role for the delta (`FrameSlots.publish`) is 1.4 % and the registering of the
+  roles 0.6 %. The kept draws' `again` is 9.4 %. Most of it makes the blocks of the roles, which change in the frame:
+  the agent's BufferObject 2.6 %, the light roles 1.5 %, the cinematic lights 1.3 %, the animated materials 1.3 % and
+  the scene 1.2 %. A role map kept from frame to frame spares the walk and the registering, under 2 % of the build, so
+  the prismarine branch `rolemap-keep` was not made. In the escape, S1's kept draws gave their roles through the role
+  map's `[]=`, which looks the role up by its block in an identity map, 4.0 % of the build. They give them by the
+  role's row since b1711f64a (`giveRole`, S2's `FrameContext.role` too). The lookup's share fell from 4.2 to 1.2 % and
+  the kept draws' from 18.8 to 14.9 %.
+- **The gather.** In Beacon Town the visits of the changed agents are 11.3 % of the build: posing 2.1 %, placing the
+  draws' spheres again 1.8 %, the agent's keys 1.8 %, its place version 1.1 %, the mesh list's check 0.8 %, the
+  world's bits 0.5 % and the view world 0.5 %. The held check is 0.2 %. The frame source's walk of the changed agents
+  is 7.9 %, of it the deep versions of the agents' property sets 3.8 %. A gather from `Placement` and `Visibility`
+  visits the same agents, as the walk takes its changes from the same store. It replaces only the checks, under 2 % of
+  the build, by reads that cost about three times a Dart field's. It was not built: no pair could show a gain of that
+  size.
+- **`DrawSet` and the held draws of S2.** `meshDrawPlan` is 18.5 % of Beacon Town's build: `again` 5.1 %, the agent's
+  frame 4.5 % (3.2 % of it the frame's lights, made at their first use), the kept list 2.0 %, the skinning's place
+  1.9 %, the pass's inputs 1.3 % and the material's textures 1.3 %. A `DrawSet` held by the agent's versions spares
+  the per-draw checks of an agent whose versions held, at most 5 % of the build. It waits for integer versions of the
+  key set, the mesh list and the texture swaps. Not built.
+- **S1's maps kept by the changed rows.** The shadow passes are 13.4 % of the escape's build: the caster draws 2.7 %,
+  the pass 2.4 % (its skinned-once forms 2.1 %), the occlusion draws 1.5 % and the fits 1.1 %. Over 360 frames, 3,753
+  of 14,424 maps (26 %) had their slot's light matrix and caster corners of the frame before, with 18 % of the caster
+  draws. That bounds what keeping the held maps spares at about 1 % of the build. Not built.
+- **S1's looks whose texture keys moved.** The escape read the whole looks of its fading clouds (`tile_cloudsA07 -
+  Alpha`) and the redstone lamps (`- Light Intensity`) in every frame and made their sets again: `_makeSets` 2.9 % of
+  the build and the constants of the draws made again (`ttDrawConstants`) 3.8 %. The player's look reads kept such a
+  look before the renderer merge. The merge's `LookKeyReads` read all of it again. Since 50f4b1c00 a look whose
+  texture keys alone moved stays and reads those keys again. Its sets stay while their draw modes hold. Its draws are
+  made again while its texture epoch moves. `_makeSets` fell to 1.1 % and the constants to 2.3 %. The water's
+  `fx_waterStill01 - Texture` still reads its look again.
+
+Plans by digest over a replica, 30 times in each window, are main's. They were taken in Beacon Town and the escape on
+b1711f64a, in the escape, the courtyard, the Town Fair and Sky City on 50f4b1c00 and in Beacon Town and Fred Town on
+3e44466e2. `alloc_check` over the gate's data mirror passes on 3e44466e2, KB a frame of the sim, the build and the UI:
+the courtyard 73.7, 236.3, 50.9; the escape 116.6, 491.8, 177.9; Beacon Town 82.7, 107.5, 11.0; Fred Town 153.6,
+185.1, 25.2. The escape's build allocated 578.4 KB a frame before. The 313 tests of mcsm_look and the player's
+test/sim pass, as do the lints code_shape and game_names. 27b86134c finds a texture key's stem without a closure,
+after which the lint alloc passes. `analyze --only=dart,format` fails on main and on the branch alike, with one skip,
+the format of mcsm_enlighten's native crate in the container. The tests of mcsm_game, 650 with 12 skipped, pass on
+27b86134c two files at a time. Three at a time, a run was killed (exit 137) in the snapshot tests in the container of
+12 GB.
+
+The headless build over a replica (`route_plan --replica --rows --codec --native`, JIT, without digests), the commit
+before and the commit side by side in one slot, in ms a frame, the escape from 757 to 787 s (840 frames) and Beacon
+Town from 441 to 471 s (2,176 frames), with the loads at the start of each pair:
+
+| Commit | Before | Escape, before and after | Beacon Town, before and after | Loads |
+|---|---|---|---|---|
+| b1711f64a | a46a1775a | 6.47, 6.22; 6.74, 5.96 | 4.37, 5.97; 5.37, 5.41 | 7 to 16 |
+| 50f4b1c00 | b1711f64a | 6.42, 5.71; 5.97, 5.72; 5.81, 5.76 | | 3 to 5 |
+| 50f4b1c00 | a46a1775a | | 4.28, 4.08; 3.19, 3.52; 3.63, 3.26 | 2 to 4 |
+
+The first Beacon Town pair of b1711f64a started at a load of 12, which fell to 5 by the end of the commit before's run
+and to 9 by the end of the commit's. Beacon Town's pairs spread both ways by more than the change, which in S2 touches
+only the registering of the roles (0.6 % of the build). The escape's five pairs are all faster.
+
 ### Open items
 
 - `DrawSet` and the held check of an agent's sets wait for integer versions of the frame source's key set, mesh list
-  and texture swaps. `WriteParams` into the plan's native blocks waits for the plan writer. An S1 map's fit and caster
-  draws kept by the changed rows, and a light's casters list edited by the changed rows, are not built.
+  and texture swaps. They spare at most the draws' checks. `WriteParams` into the plan's native blocks waits for the
+  plan writer. An S1 map's fit and caster draws kept by the changed rows, and a light's casters list edited by the
+  changed rows, are not built: a quarter of the escape's maps hold.
+- The frame source's walk of the changed agents spends 3.8 % of Beacon Town's build in the deep versions of their
+  property sets (`PropSet.deepVersion`).
+- An S1 look whose `<stem> - Texture` key moves is read again whole, as the escape's water is in every frame.
+- S1's kept draws whose look's texture keys moved are made again whole. Putting only their constants again would keep
+  them.
 - `PlaceBounds` and `SolveLights` run on the build isolate over Dart objects of the frame: the solve's lights, probes
   and objects.
 - The look store gives entities per view and does not let them go. It is made again at twice its size when it is
