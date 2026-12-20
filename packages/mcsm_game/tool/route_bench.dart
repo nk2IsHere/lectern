@@ -312,6 +312,13 @@ Future<void> main(List<String> args) async {
     final w = 'job.wait.${st.priority.name}';
     cur[w] = (cur[w] ?? 0) + st.waitMs;
     cur['job.run'] = (cur['job.run'] ?? 0) + st.runMs;
+    if (_perFrameLoads) {
+      stdout.writeln(
+        'JOB ${g.runtime.time.toStringAsFixed(4)} ${st.priority.name} '
+        '${st.label} wait ${st.waitMs.toStringAsFixed(1)} run '
+        '${st.runMs.toStringAsFixed(1)}',
+      );
+    }
   };
   // The placement lines every 5 s, on the straight replay's grid.
   var nextPlace = snap == null ? 0.0 : ((g.runtime.time / 5).floor() + 1) * 5.0;
@@ -354,7 +361,6 @@ Future<void> main(List<String> args) async {
     // grew, is waited for: a replay that never yields would mix on this
     // isolate alone.
     if (g.runtime.engine.poses.starting case final f?) await f;
-    cur = {};
     // In real time the tick waits for its scene adds' reads on the workers,
     // at most 3 s, as the player's sim does (SimHost.loadsBeforeTick).
     if (g.loadsBeforeTick case final w? when realtime) {
@@ -439,6 +445,8 @@ Future<void> main(List<String> args) async {
           if (value >= 0.5) '$key=${value.toStringAsFixed(1)}'].join(' ')}',
       );
     }
+    // The jobs that end before the next tick count in its frame.
+    cur = {};
     if (_trace.isNotEmpty && t >= from) _traceFrame(g, t);
     if (_traceQte) _traceScales(g, t);
     if (_traceLook && t >= from) _traceLookInputs(g, t);
