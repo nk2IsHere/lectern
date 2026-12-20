@@ -176,6 +176,7 @@ class FramePlanMaker implements PlanMaker {
         out.addAll(w.next());
         skip = w.listed;
       }
+      _restSkipped = skip.length;
       source
         ..scene = scene
         ..step = 0;
@@ -189,6 +190,7 @@ class FramePlanMaker implements PlanMaker {
     out.addAll(rest.next(budgetMs: budgetMs));
     if (rest.done) {
       _rests.remove(key);
+      restLine = _restLine(scene, rest.listed);
     } else {
       _rests[key] = rest;
     }
@@ -198,6 +200,20 @@ class FramePlanMaker implements PlanMaker {
   /// Each switch's listing of the agents a warm-up left out
   /// ([sceneDraws] with a budget), by lower-case file, until it is done.
   final _rests = <String, SceneWarm>{};
+
+  /// The agents that the warm-up of the scene of the last [sceneDraws] had
+  /// listed.
+  int _restSkipped = 0;
+
+  /// The log line of the last [sceneDraws] that finished, until taken.
+  String? restLine;
+
+  // alloc-cold: once per scene switch.
+  String _restLine(String scene, Set<String> listed) {
+    final some = listed.take(8).join(', ');
+    return 'switch listing of $scene: ${listed.length} agents after '
+        '$_restSkipped that its warm-up listed${some.isEmpty ? '' : ', $some'}';
+  }
 
   /// Each scene's background warm-up (EffectPasses.warmScene) until its
   /// switch, by lower-case file, each over a source and a frame memory of

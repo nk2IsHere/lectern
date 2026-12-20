@@ -520,6 +520,10 @@ class BuildIsolate {
           try {
             final (draws, done) = maker.sceneDraws(scene, budgetMs: budget);
             reply.send(('warmed', id, writer.writeDraws(draws), done, null));
+            if (maker is FramePlanMaker && maker.restLine != null) {
+              reply.send(('log', maker.restLine));
+              maker.restLine = null;
+            }
           } catch (e, st) {
             reply.send(('warmed', id, null, true, '$e\n$st'));
           }
