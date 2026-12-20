@@ -187,10 +187,16 @@ byte (`route_plan --digests`).
   states and compute programs made.
 - The game's own add of a scene reads its mesh heads on the workers and its materials between frames. The sim waits
   for those reads before the tick that adds the scene (`load.adds`, at most 3 s).
-- Each job runs on a fresh worker isolate. A job that looks up the slice's files there, such as the mesh heads, the
-  mesh bounds and the agents' base layer values, gets the slice's overlays from the sim with the paths that the
-  episode holds in native memory (`SliceSeed`). The worker reads no `metadata.yml` and no `assets.json`, which holds
-  57,211 paths in 6 MB for Ep205. At Ep205's switch at 2140.5 the add waits 7 to 10 ms for its mesh heads.
+- The preload pool's workers live as long as the session's pool and take their jobs from its queue isolate
+  (prismarine's `docs/areas/jobs.md`). Jobs start and finish while the sim's tick runs, and only their results wait
+  for the sim's event loop. The tick marks itself as a step of the pool, in which a worker starts a job only while
+  fewer than one runs: four workers that ran through the tick made its own clip parses about twice as slow. A
+  synchronous ask for a chore or a clip whose prefetch still waits for a worker runs that job in the tick
+  (`JobPool.runHere`).
+- A job that looks up the slice's files, such as the mesh heads, the mesh bounds and the agents' base layer values,
+  gets the slice's overlays from the sim with the paths that the episode holds in native memory (`SliceSeed`). Its
+  worker keeps them for its later jobs. The worker reads no `metadata.yml` and no `assets.json`, which holds 57,211
+  paths in 6 MB for Ep205.
 - `MemoryRoom` sets how deep the reads ahead go, at most once a second, from the OS's memory figures (40 % of physical
   memory and 2 GB available, `PRISMARINE_AHEAD_BUDGET_MB`, `PRISMARINE_AHEAD_FREE_MB`, `PRISMARINE_AHEAD`).
 - The parsed data that the game keeps has compact forms that read the same as the plain decode.
@@ -418,11 +424,12 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   largest is 5 MB compressed), a draw's own texture is uploaded whole (a 4096 × 4096 atlas about 4 ms), and a mesh's
   head is parsed and its buffers made in the draw's step. Not measured after the reads moved off the UI thread: the
   ep203 stall at t 340.9 (78 ms of loop lag, a 67 MB texture array of the key art decompressed in one frame).
-- **The preload jobs at a switch:** the pool starts each job and takes its result on the sim's event loop. No job
-  starts or ends while a tick runs. At Ep205's switch at 2140.5 about 160 clip, 60 chore and 40 prop jobs of 0.4 to
-  1 ms each wait 100 to 280 ms in the queue. The add's tick parses about 40 of their clips itself, in 20 to 32 ms.
-  Workers that take jobs from a queue of their own would keep working through a long tick. Not checked: the switch's
-  frames in the player and on frodo with the seed.
+- **The preload jobs at a switch:** the pool's workers cut the queue waits at Ep205's switch at 2140.5 from 165 to
+  231 ms on average to 8 to 73 ms, and the workers' run of the 10 s replay from 1,150 to 2,510 ms to 270 to 520 ms
+  (route_bench `--realtime --preload` on 4 cores). The four switch frames stayed within the noise of the shared
+  workstation: 219 to 303 ms in all on fix-switchload and 264 to 401 ms with the workers. A run parses either 1 or 19
+  to 29 clips in the tick at 2140.675, on both. Those clips' jobs are queued in that tick and end in it, and a result
+  reaches the sim only after the tick. Not checked: the switch's frames in the player and on frodo, Windows and macOS.
 - **Loads under the target:** a scene's first frames still make draws' pulled forms; the key art's whole listing takes
   4 s of one core; the workstation's game folders are on its spinning disk (a cold start holds its first switch 16 to
   17 s).
