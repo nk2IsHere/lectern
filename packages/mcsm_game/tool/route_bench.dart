@@ -1,4 +1,5 @@
 // Headless route bench: times and fingerprints a recorded route (usage: --help).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
@@ -8,6 +9,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart' show processFootprint;
 import 'src/build_mods.dart';
 
 const _usage = r'''
@@ -18,7 +20,7 @@ for the golden route.
 
   dart run tool/route_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
       [--fingerprint=<file>] [--slice=<dir>] [--preload] [--all-props]
-      [--realtime] [--snapshot=<file>] [--clock=<file>]
+      [--realtime] [--snapshot=<file>] [--clock=<file>] [--mem] [--hold=<s>]
 
 --realtime paces the frames to game time on the wall clock and lets the
 event loop run between them, as the player does: with --preload, the
@@ -48,6 +50,10 @@ replica). --ecs-check with --mirror feeds a replica every record of the
 store's anchors, poses, chore states and camera instead and compares each
 frame's slot of the store with it (SimStoreCheck), exiting 1 at the first
 difference.
+--mem prints a `MEM` line each second of the wall clock with the game time,
+the process's resident memory and its footprint in MB. --hold=<s> keeps
+the event loop running for that long after the last frame, such as for the
+preload pool's workers to end after their idle time.
 BENCH_FRAMES=<path> writes one {"t": …} line per frame, so
 tools/profiler can attach (dart --observe) and window on game time;
 MCSM_BENCH_TAGS=1 runs each game phase under a UserTag of its name, so a
@@ -323,6 +329,16 @@ Future<void> main(List<String> args) async {
   // The placement lines every 5 s, on the straight replay's grid.
   var nextPlace = snap == null ? 0.0 : ((g.runtime.time / 5).floor() + 1) * 5.0;
   final wall = Stopwatch()..start();
+  final mem = args.contains('--mem')
+      ? Timer.periodic(const Duration(seconds: 1), (_) {
+          stdout.writeln(
+            'MEM ${(wall.elapsedMilliseconds / 1000).toStringAsFixed(1)} '
+            '${g.runtime.time.toStringAsFixed(2)} '
+            'rss=${ProcessInfo.currentRss >> 20} '
+            'footprint=${(processFootprint() ?? 0) >> 20}',
+          );
+        })
+      : null;
   final realtime = args.contains('--realtime');
   // --clock=<file>: each tick's game time, a line each (a profile's window,
   // tools/profiler/bin/profile.dart).
@@ -559,6 +575,10 @@ Future<void> main(List<String> args) async {
       '  max ${v.last.toStringAsFixed(2).padLeft(8)}',
     );
   }
+  if (double.tryParse(_opt(args, 'hold') ?? '') case final h?) {
+    await Future<void>.delayed(Duration(milliseconds: (h * 1000).round()));
+  }
+  mem?.cancel();
   // Done: exit explicitly, so worker isolates, pools or open ports (the
   // preloader's job pool, a VM service) can't keep the process alive.
   await stdout.flush();
