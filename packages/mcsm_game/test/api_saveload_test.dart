@@ -9,6 +9,7 @@ import 'package:mcsm_flow/mcsm_flow.dart' show SequenceElemState, SequenceState;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_game/src/scenes/resource_sets.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet, PropValue;
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -194,6 +195,47 @@ void main() {
       rec(PropertyGet(p, "Count"))
     ''');
     expect(f.out.skip(f.out.length - 2), ['7 2.5', '7']);
+  });
+
+  test('a save keeps the copies of the runtime sets that did not change '
+      'and copies the changed ones again', () {
+    final s = f.session;
+    s.loadScript('level.lua');
+    f.tick(2);
+    const name = '"Hero:a.scene" Runtime Properties';
+    final hero = s.runtime.agentRuntimeSet('Hero');
+    final listKey = symbolOfLua('Saved List');
+    final list = [1, 2];
+    hero.put(listKey, PropValue('List<int>', list));
+    f.run('''
+      AgentSetProperty("Hero", "Count", 7)
+      Create("logical:<User>/s.bundle")
+      SaveGameToBundle("s")
+    ''');
+    final entries = s.resources.bundles['s.bundle']!;
+    final first = entries[name]!;
+    f.run('SaveGameToBundle("s")');
+    expect(identical(entries[name], first), isTrue);
+    // A key written: a new copy with the new value.
+    f.run('AgentSetProperty("Hero", "Count", 8); SaveGameToBundle("s")');
+    final second = entries[name]!;
+    expect(identical(second, first), isFalse);
+    expect(second.get(symbolOfLua('Count'))!.value, 8);
+    // A container value changed in place: a new copy with the new content.
+    list.add(3);
+    PropSet.noteValueMutated(list);
+    f.run('SaveGameToBundle("s")');
+    final third = entries[name]!;
+    expect(identical(third, second), isFalse);
+    expect(third.own(listKey)!.value, [1, 2, 3]);
+    // The copy changed by Lua: a new copy of the runtime set.
+    f.run('''
+      local p = BundleGetResource("s.bundle", '$name')
+      PropertySet(p, "Count", 1)
+      SaveGameToBundle("s")
+    ''');
+    expect(identical(entries[name], third), isFalse);
+    expect(entries[name]!.get(symbolOfLua('Count'))!.value, 8);
   });
 
   test('a scene "Exclude From Save Games" and "Scene: Transient" agents '
