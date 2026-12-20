@@ -80,16 +80,21 @@ extension _SwitchWarm on RenderHost {
     await _prepareAll(draws, sw, scene, listed: sw.elapsedMicroseconds / 1000);
   }
 
-  /// The build isolate's listing for a [warm] goes in chunks of about this
-  /// many milliseconds. The UI makes one chunk ready while the next is
-  /// listed. The hold then waits for the making ready of the last chunk
-  /// alone.
-  static const _warmChunkMs = 10.0;
+  /// The build isolate's listing for a [warm] in chunks of about this many
+  /// milliseconds: the UI makes one chunk ready while the next is listed.
+  static const _warmChunkMs = 30.0;
+
+  /// The chunks of the agents that a [warm]'s listing left out, in
+  /// milliseconds of the build isolate's time. The build isolate sends them
+  /// without waiting for the UI. The hold then waits for the making ready
+  /// of the last chunk alone.
+  static const _restChunkMs = 10.0;
 
   /// [warm] with the build isolate. It lists [scene]'s draws a chunk at a
   /// time (FramePlanMaker.warmNext, going on from a background warm-up's
   /// place), then the agents that listing left out
-  /// (FramePlanMaker.sceneDraws), while the UI makes the chunk before ready.
+  /// (FramePlanMaker.sceneDraws, which the build isolate sends chunk after
+  /// chunk), while the UI makes the chunks before ready.
   /// The build isolate then runs the hidden agents' reads
   /// (FramePlanMaker.readHidden) while the UI makes the last chunks ready.
   Future<void> _warmInChunks(
@@ -131,16 +136,9 @@ extension _SwitchWarm on RenderHost {
         ready = ready.then((_) => runner.readyComputes(cs));
         done = finished;
       }
-      for (var done = false; !done;) {
-        final at = sw.elapsedMicroseconds;
-        final (draws, finished) = await r.sceneDraws(
-          scene,
-          budgetMs: _warmChunkMs,
-        );
-        listed += (sw.elapsedMicroseconds - at) / 1000;
-        prepare(draws);
-        done = finished;
-      }
+      final at = sw.elapsedMicroseconds;
+      await r.sceneDraws(scene, _restChunkMs, prepare);
+      listed += (sw.elapsedMicroseconds - at) / 1000;
     } catch (e, st) {
       _once('scene warm-up failed: $e\n$st');
     }

@@ -101,7 +101,7 @@ class BuildIsolate {
   final _reader = PlanReader();
   int _ids = 0;
   final _builds = <int, Completer<BuiltPlan>>{};
-  final _warms = <int, Completer<(List<DrawPlan>, bool)>>{};
+  final _warms = <int, (Completer<void>, void Function(List<DrawPlan>))>{};
   final _aheads = <int, Completer<AheadChunk>>{};
   String? _failed;
 
@@ -122,7 +122,7 @@ class BuildIsolate {
     for (final c in _builds.values) {
       c.completeError(StateError(m));
     }
-    for (final c in _warms.values) {
+    for (final (c, _) in _warms.values) {
       c.completeError(StateError(m));
     }
     for (final c in _aheads.values) {
@@ -189,11 +189,12 @@ class BuildIsolate {
         final recvAt = PlanTrace.on ? PlanTrace.now : 0;
         final draws = m == null ? null : _reader.read(m).$2;
         if (PlanTrace.on) _log('warm-recv $id $recvAt ${PlanTrace.now}');
-        final c = _warms.remove(id);
-        if (e != null) {
-          c?.completeError(StateError(e));
-        } else {
-          c?.complete((draws ?? const [], done));
+        final w = done || e != null ? _warms.remove(id) : _warms[id];
+        if (w != null && e != null) {
+          w.$1.completeError(StateError(e));
+        } else if (w != null) {
+          w.$2(draws ?? const []);
+          if (done) w.$1.complete();
         }
       case (
         'ahead',
@@ -278,13 +279,19 @@ class BuildIsolate {
     return c.future;
   }
 
-  /// What every agent of [scene] could draw (FramePlanMaker.sceneDraws),
-  /// listed for about [budgetMs] when given. Returns the draws and whether
-  /// the listing is done.
-  Future<(List<DrawPlan>, bool)> sceneDraws(String scene, {double? budgetMs}) {
+  /// Lists what every agent of [scene] could draw (FramePlanMaker
+  /// .sceneDraws) in chunks of about [budgetMs] of the build isolate's time.
+  /// The build isolate sends each chunk as it is listed and [onChunk]
+  /// receives it. Completes after the last chunk.
+  Future<void> sceneDraws(
+    String scene,
+    double budgetMs,
+    void Function(List<DrawPlan> draws) onChunk,
+  ) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
-    final c = _warms[id] = Completer<(List<DrawPlan>, bool)>();
+    final c = Completer<void>();
+    _warms[id] = (c, onChunk);
     _send.send(('warm', id, scene, budgetMs));
     return c.future;
   }
@@ -515,11 +522,17 @@ class BuildIsolate {
             ));
           }
           if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
-        case ('warm', final int id, final String scene, final double? budget):
+        case ('warm', final int id, final String scene, final double budget):
           kind = 'warm';
           try {
-            final (draws, done) = maker.sceneDraws(scene, budgetMs: budget);
-            reply.send(('warmed', id, writer.writeDraws(draws), done, null));
+            for (var done = false; !done;) {
+              final (draws, finished) = maker.sceneDraws(
+                scene,
+                budgetMs: budget,
+              );
+              done = finished;
+              reply.send(('warmed', id, writer.writeDraws(draws), done, null));
+            }
             if (maker is FramePlanMaker && maker.restLine != null) {
               reply.send(('log', maker.restLine));
               maker.restLine = null;

@@ -102,11 +102,10 @@ void main() {
       final whole = here.sceneDraws(scene).$1;
       final chunked = <DrawPlan>[];
       var chunks = 0;
-      for (var done = false; !done; chunks++) {
-        final (draws, finished) = await build.sceneDraws(scene, budgetMs: 1);
+      await build.sceneDraws(scene, 1, (draws) {
         chunked.addAll(draws);
-        done = finished;
-      }
+        chunks++;
+      });
       String keys(List<DrawPlan> ds) =>
           [for (final d in ds) '${d.label} ${d.vertex} ${d.pixel}'].join('\n');
       expect(keys(chunked), keys(whole));
