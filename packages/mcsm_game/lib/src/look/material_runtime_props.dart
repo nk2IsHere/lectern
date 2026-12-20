@@ -228,12 +228,12 @@ class MaterialRuntimeProps {
         stems.add(stem);
       }
     }
-    final root = runtime.slice.root;
+    final seed = SliceSeed.of(runtime.slice.root);
     for (var at = 0; at < stems.length; at += 48) {
       final part = stems.sublist(at, math.min(at + 48, stems.length));
       late final Future<void> job;
       job = pool
-          .run(_headsJob(root, part), priority: priority, label: 'mesh heads')
+          .run(_headsJob(seed, part), priority: priority, label: 'mesh heads')
           .then((heads) {
             for (var i = 0; i < part.length; i++) {
               if (heads[i] case final h?) {
@@ -339,16 +339,18 @@ class MaterialRuntimeProps {
   /// the runtime): each mesh's head cut to what the material reads take,
   /// with its bone list.
   static List<Map<String, Object?>?> Function() _headsJob(
-    String root,
+    SliceSeed seed,
     List<String> stems,
-  ) =>
-      () => [
-        for (final stem in stems)
-          switch (sliceGameFile(root, 'meshes/$stem.glb')) {
-            final f? => cutHead(f),
-            null => null,
-          },
-      ];
+  ) => () {
+    final root = seed.adopt();
+    return [
+      for (final stem in stems)
+        switch (sliceGameFile(root, 'meshes/$stem.glb')) {
+          final f? => cutHead(f),
+          null => null,
+        },
+    ];
+  };
 
   // alloc-cold: a worker's read of mesh heads.
   /// Mesh glb [f]'s head cut to what the material reads of this class take:

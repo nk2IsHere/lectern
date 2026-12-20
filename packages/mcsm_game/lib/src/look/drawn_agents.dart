@@ -302,11 +302,13 @@ class DrawnAgents {
       for (final s in stems.toSet())
         if (!_bounds.containsKey(s) && _readingAhead.add(s)) s,
     ];
+    if (want.isEmpty) return;
+    final seed = SliceSeed.of(_slice);
     for (var at = 0; at < want.length; at += 64) {
       final part = want.sublist(at, math.min(at + 64, want.length));
       pool
           .run(
-            _boundsJob(_slice, part),
+            _boundsJob(seed, part),
             priority: JobPriority.background,
             label: 'mesh bounds',
           )
@@ -323,10 +325,12 @@ class DrawnAgents {
 
   /// The worker's half of [readAhead] (static: it must not capture this).
   static List<Float64List?> Function() _boundsJob(
-    String dir,
+    SliceSeed seed,
     List<String> stems,
-  ) =>
-      () => [for (final s in stems) _boundsOf(dir, s)];
+  ) => () {
+    final dir = seed.adopt();
+    return [for (final s in stems) _boundsOf(dir, s)];
+  };
 
   Float64List? _readBounds(String stem) => _boundsOf(_slice, stem);
 

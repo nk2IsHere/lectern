@@ -219,7 +219,7 @@ extension SliceIndexCache on SliceIndex {
     final pool = jobs;
     if (pool == null) return null;
     final job = _agentValuesJob(
-      root,
+      SliceSeed.of(root),
       [
         for (final a in agents)
           (
@@ -235,10 +235,11 @@ extension SliceIndexCache on SliceIndex {
   /// The worker's half of [agentValuesOnWorker] (a static closure: it must
   /// not capture this index).
   static List<List<Object?>> Function() _agentValuesJob(
-    String root,
+    SliceSeed seed,
     List<(Map<Object?, Object?>, List<String>)> agents,
     List<(String, String)> keys,
   ) => () {
+    final root = seed.adopt();
     Map<String, GameFile>? listing;
     final merged = <String, Map<String, Object?>?>{};
     GameFile? find(String file) {

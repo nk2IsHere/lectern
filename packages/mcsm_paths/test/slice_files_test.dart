@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
@@ -221,6 +222,34 @@ void main() {
         '$root/game/s1',
       ]);
       expect(SliceOverlays.of(male).mods, isEmpty);
+    });
+
+    test('a worker that adopts a seed reads the layer as its sender', () async {
+      final male = '$root/game/ep101_male';
+      final seed = SliceSeed.of(male);
+      // The worker reads no metadata and no asset list of its own.
+      File('$root/game/ep101_male/manifest.json').deleteSync();
+      File('$root/game/s1/metadata.yml').deleteSync();
+      final read = await Isolate.run(() {
+        final s = seed.adopt();
+        return [
+          for (final rel in [
+            'textures/own.png',
+            'textures/shared.png',
+            'textures/listed.png',
+            'textures/season.png',
+          ])
+            sliceGameFile(s, rel)?.readAsString(),
+          SliceOverlays.of(s).beneath.join(','),
+        ];
+      });
+      expect(read, [
+        'male',
+        'both',
+        'season listed',
+        null,
+        '$root/game/ep101,$root/game/s1',
+      ]);
     });
 
     test('a base is no mod of the episodes beside it', () {

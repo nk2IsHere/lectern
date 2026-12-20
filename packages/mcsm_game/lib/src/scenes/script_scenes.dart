@@ -62,9 +62,11 @@ ScriptNames readScriptNames(String root) {
 }
 
 /// [readScriptNames] of [root] as a worker's job (a top-level function:
-/// the job captures only the path).
-ScriptNames Function() scriptNamesJob(String root) =>
-    () => readScriptNames(root);
+/// the job captures only the slice's seed).
+ScriptNames Function() scriptNamesJob(String root) {
+  final seed = SliceSeed.of(root);
+  return () => readScriptNames(seed.adopt());
+}
 
 String _stem(String name, String ext) => name.toLowerCase().endsWith(ext)
     ? name.substring(0, name.length - ext.length)

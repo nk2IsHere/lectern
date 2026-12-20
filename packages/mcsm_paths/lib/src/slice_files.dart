@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart' show malloc;
 import 'package:yaml/yaml.dart';
 
 import '../mcsm_paths.dart' show mcsmRoot;
@@ -12,6 +14,8 @@ import 'game_format.dart' show baseRecordFile;
 import 'list_slashed.dart';
 import 'packed_layer.dart';
 import 'slashed.dart';
+
+part 'slice_seed.dart';
 
 /// The overlays a slice is read through, first first (the one-game-folder
 /// spec in docs/superpowers/specs): the overlays applied on top of it (no
@@ -24,17 +28,25 @@ import 'slashed.dart';
 /// An overlay on top may be in another directory ([pointedFolder]); its
 /// folder of an overlay's name applies on top of that overlay alone.
 final class SliceOverlays {
-  SliceOverlays._(this.own, this._layers, {required bool viewed})
-    : _viewed = viewed;
+  SliceOverlays._(
+    this.own,
+    this._layers, {
+    required bool viewed,
+    _EpisodeView? view,
+  }) : _viewed = viewed,
+       _viewRead = view;
 
   /// The slice's own folder.
   final String own;
   final List<_Layer> _layers;
   final bool _viewed;
+  _EpisodeView? _viewRead;
+  SliceSeed? _seed;
 
   /// What the slice holds of its dependencies, read on the first lookup
   /// that needs it (an episode's asset list is several MB).
-  late final _EpisodeView? _view = _viewed ? _EpisodeView.read(own) : null;
+  _EpisodeView? get _view =>
+      _viewRead ??= _viewed ? _EpisodeView.read(own) : null;
 
   /// The folders of the overlays applied on top, in their order.
   List<String> get mods => [
@@ -302,7 +314,7 @@ final class SliceOverlays {
   /// what lies on top always, a dependency's as far as the slice holds it.
   bool _reads(_Layer l, String rel, {required bool folder}) {
     if (l.hidden case final h? when h.contains(_top(rel))) return false;
-    return !l.beneath || _view == null || _view.holds(rel, folder: folder);
+    return !l.beneath || (_view?.holds(rel, folder: folder) ?? true);
   }
 
   static String _top(String rel) {
@@ -350,8 +362,8 @@ final class _EpisodeView {
     // An episode of the game folder lists its assets in assets.json; a
     // slice's manifest holds them (its last keys).
     final listed = overlayGameFile(slice, 'assets.json');
-    // Each isolate reads the list, a worker for each of its jobs: its
-    // outputs alone are made, not the list's several MB of JSON.
+    // Only the list's outputs are made, not its several MB of JSON. A
+    // worker gets the paths with a SliceSeed.
     if (listed != null) {
       return _EpisodeView(_PathSet(assetOutputs(listed.view())));
     }
@@ -740,6 +752,10 @@ final class _PathSet {
   }
   _PathSet._(this.files, this.folders);
   final Int64List files, folders;
+
+  /// The native copy of [files] then [folders] that a [SliceSeed] gives
+  /// worker isolates, 0 until a seed is made.
+  int _block = 0;
 
   bool has(String rel, {bool folder = false}) =>
       _find(folder ? folders : files, _hash(rel.toLowerCase()));
