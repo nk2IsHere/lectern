@@ -9,6 +9,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
 import 'frame_programs.dart';
+import 'texture_upload.dart';
 
 /// A slice's GPU assets, loaded on first use and kept: the translated
 /// shaders from the per-backend bundles
@@ -85,7 +86,7 @@ class Assets implements RenderAssets {
     files: files,
     library: library,
     pulledLibrary: pulledLibrary,
-  );
+  )..onSlow = onSlow;
 
   /// The bundle directory this player reads (`metal` or `vulkan`).
   final String backend;
@@ -208,9 +209,8 @@ class Assets implements RenderAssets {
   @override
   Future<void> loadTextures(Iterable<String> stems) async {}
 
-  /// Slice texture [stem] as stored, every mip and layer, sRGB when [srgb]
-  /// (the exe's view of a gamma texture, formats/s2/shaders.md "Surface
-  /// formats to DXGI").
+  /// Slice texture [stem] as stored ([TextureUpload]). A texture that
+  /// [textureSome] has begun is finished here.
   @override
   gpu.Texture texture(String stem, {bool srgb = false}) {
     final key = '$stem|$srgb';
@@ -219,67 +219,61 @@ class Assets implements RenderAssets {
       if (_textureTag.isNotEmpty) _used(_textureTag, key);
       return have;
     }
-    if (tag case final t?) _loaded(_textureTag, key, t);
     final sw = Stopwatch()..start();
+    if (_uploads.remove(key) case final u?) return _uploaded(key, stem, u, sw);
     final ahead = _takeAhead('textures/$stem.ktx2');
     // A file read here is freed once it is on the GPU.
     final read = ahead == null ? _readTexture(stem) : null;
     try {
-      return _textures[key] = _upload(stem, srgb, ahead ?? read!.bytes, sw);
+      final u = TextureUpload(ahead ?? read!.bytes, srgb: srgb);
+      return _uploaded(key, stem, u, sw, readUs: sw.elapsedMicroseconds);
     } finally {
       read?.free();
     }
   }
 
-  gpu.Texture _upload(String stem, bool srgb, Uint8List bytes, Stopwatch sw) {
-    final file = Ktx2.fromBytes(bytes);
-    final readUs = sw.elapsedMicroseconds;
-    final side = file.info;
-    final format = pixelFormat(side['rawFormat'] as String, srgb: srgb);
-    final w = side['width'] as int, h = side['height'] as int;
-    final shipped = side['mipCount'] as int;
-    // Impeller allocates chains down to 2 px on the smaller side; Direct3D's
-    // run to 1×1 by the larger, so a texture can lose its last level (a
-    // known difference: it only shows past that level's minification).
-    final mips = shipped < gpu.Texture.fullMipCount(w, h)
-        ? shipped
-        : gpu.Texture.fullMipCount(w, h);
-    final layers = side['layers'] as int;
-    final layout = side['layout'] as String;
-    final type = switch (layout) {
-      '2dArray' => gpu.TextureType.texture2DArray,
-      '3d' => gpu.TextureType.texture3D,
-      'cube' => gpu.TextureType.textureCube,
-      _ => gpu.TextureType.texture2D,
-    };
-    final t = gpu.gpuContext.createTexture(
-      gpu.StorageMode.devicePrivate,
-      w,
-      h,
-      format: format,
-      textureType: type,
-      enableRenderTargetUsage: false,
-      mipLevelCount: mips,
-      layers: type == gpu.TextureType.texture2DArray ? layers : 1,
-      depth: type == gpu.TextureType.texture3D ? layers : 1,
-    );
-    for (var l = 0; l < layers; l++) {
-      for (var m = 0; m < mips; m++) {
-        t.overwrite(
-          ByteData.sublistView(file.image(m, l)),
-          mipLevel: m,
-          slice: l,
-        );
-      }
+  /// Reads texture [stem]'s file off this isolate, then uploads its levels
+  /// for about [budgetMs] a call.
+  @override
+  Future<bool> textureSome(
+    String stem, {
+    bool srgb = false,
+    required double budgetMs,
+  }) async {
+    final key = '$stem|$srgb';
+    if (_textures.has(key)) return true;
+    var u = _uploads[key];
+    if (u == null) {
+      final bytes = await _readTextureAsync(stem);
+      // A draw loaded it meanwhile, or another call began it.
+      if (_textures.has(key)) return true;
+      u = _uploads[key] ??= TextureUpload(bytes, srgb: srgb);
     }
+    final sw = Stopwatch()..start();
+    if (!u.step(sw, (budgetMs * 1000).round())) {
+      loadMs += sw.elapsedMicroseconds / 1000;
+      return false;
+    }
+    _uploads.remove(key);
+    _uploaded(key, stem, u, sw);
+    return true;
+  }
+
+  /// Textures that [textureSome] has begun to upload, by key.
+  final _uploads = <String, TextureUpload>{};
+
+  gpu.Texture _uploaded(
+    String key,
+    String stem,
+    TextureUpload u,
+    Stopwatch sw, {
+    int readUs = 0,
+  }) {
+    if (tag case final t?) _loaded(_textureTag, key, t);
+    u.step(sw);
     loadMs += sw.elapsedMicroseconds / 1000;
-    _slow(
-      'texture $stem ${w}x$h $mips mips $layers layers (read '
-      '${(readUs / 1000).toStringAsFixed(1)} ms)',
-      sw,
-      file.byteLength,
-    );
-    return t;
+    _slow(u.describe(stem, readUs), sw, u.file.byteLength);
+    return _textures[key] = u.texture;
   }
 
   // alloc-cold: a texture's first load.
@@ -292,6 +286,20 @@ class Assets implements RenderAssets {
       if (f.exists(rel)) return OwnedBytes.heap(f.read(rel));
     } else if (sliceGameFile(slice, rel) case final file?) {
       return file.readOwned();
+    }
+    throw StateError('no texture $stem');
+  }
+
+  // alloc-cold: a texture's first load.
+  Future<Uint8List> _readTextureAsync(String stem) {
+    final rel = 'textures/$stem.ktx2';
+    final f = files;
+    if (f is OverlaySource) {
+      if (f.file(rel) case final file?) return file.bytesAsync();
+    } else if (f != null) {
+      if (f.exists(rel)) return f.readAsync(rel);
+    } else if (sliceGameFile(slice, rel) case final file?) {
+      return file.bytesAsync();
     }
     throw StateError('no texture $stem');
   }
@@ -518,14 +526,19 @@ class Assets implements RenderAssets {
   /// on the archive library's threads in batches of one archive, with neighbours in the
   /// file in one read. A scene's entries lie together in the archive's order
   /// of first need. Within [_aheadMaxBytes]; a file never taken goes with
-  /// [forgetAhead].
-  void readAhead(Iterable<DrawPlan> draws) {
+  /// [forgetAhead]. Returns the number of leading draws whose files wait
+  /// for no read.
+  int readAhead(Iterable<DrawPlan> draws) {
+    var ready = 0;
+    var leading = true;
     for (final d in draws) {
-      if (_aheadQueue.length >= _aheadWaitMax) break;
+      final room = _aheadQueue.length < _aheadWaitMax;
+      if (!room && !leading) break;
+      var waits = false;
       if (d.geometry case DrawMeshGeometry(
         :final mesh,
       ) when !mesh.contains('#') && !_meshes.has(mesh)) {
-        _queueAhead('meshes/$mesh.glb');
+        waits |= _queueAhead('meshes/$mesh.glb', room);
       }
       for (final r in [d.vertexResources, d.pixelResources]) {
         for (final t in r.textures.values) {
@@ -533,17 +546,27 @@ class Assets implements RenderAssets {
             :final stem,
             :final srgb,
           ) when !_textures.has('$stem|$srgb')) {
-            _queueAhead('textures/$stem.ktx2');
+            waits |= _queueAhead('textures/$stem.ktx2', room);
           }
         }
       }
+      leading &= !waits;
+      if (leading) ready++;
     }
     _pumpAhead();
+    return ready;
   }
 
-  void _queueAhead(String path) {
-    if (_bytesAhead.containsKey(path) || !_readingAhead.add(path)) return;
+  /// Queues [path] for a read ahead when [room] allows. Returns true while
+  /// it is being read or waits to be.
+  bool _queueAhead(String path, bool room) {
+    if (_bytesAhead.containsKey(path)) return false;
+    if (_readingAhead.contains(path)) return true;
+    // A file the slice lacks is not waited for, and its load reports it.
+    if (!room || sliceGameFile(slice, path) == null) return false;
+    _readingAhead.add(path);
     _aheadQueue.add(path);
+    return true;
   }
 
   void _pumpAhead() {
