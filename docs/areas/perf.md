@@ -93,6 +93,11 @@ output.
 - Flutter GPU's leaf natives take kept native pointers (flutter_gpu G11).
 - A property set's own keys are records of the property store's own ECS store, read with one int64 compare of the
   crc64 in the probe.
+- The property store's rows grow in place. A full pool or a full capacity makes the store again in a larger layout
+  (`FrameWriter.grown`), with every pool and the capacity that are more than three quarters full doubled at once. The
+  entities, rows and ranges keep their places, which takes block copies of the bytes in use: about 45 ms for the
+  120,000 sets of Fred Town or Ep205 on the workstation, where a remake entity by entity took about 500 ms. The pools of
+  the parents and the answers start with the room of an S2 episode. The store has one slot, as no reader reads it.
 - No walk over a map's keys on a per-frame path: a walk makes two iterator objects. Use `forEach` through a tear-off
   made once in a `late final` field.
 - No VM collection is cleared and refilled per frame. Per-frame scratch is a `KeptMap`, `KeptSet` or `KeptList` field of
@@ -402,5 +407,8 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   pair and mesh (about 2,700 to 4,200 after Ep203's first maze); a replay holds its whole route decoded.
 - **The Mac** (later work): S1's escape takes about 17 ms of GPU at 3024 × 1890 on the M2 Pro; HBAO's lower presets need
   the exe's 1× and 2 × 2 paths.
+- **The property store's growth** still costs one long frame when it happens in play: about 45 to 60 ms on the
+  workstation at Ep205's size, for the capacity past 131,072 sets or the records past a million. A replay from a
+  snapshot grows at its load. On Windows `calloc` zeroes the whole new layout, which adds to that time; not measured.
 - **ECS area 2** (property deltas, live agents and attachments in the store, branches `fix-ecs5b` and prismarine
   `ecs5`) is parked: its applies were slower than the snapshot's.

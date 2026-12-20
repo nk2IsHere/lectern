@@ -511,7 +511,7 @@ void main() {
 
   test('the store made again keeps parents, answers, targets and versions', () {
     // Children that read their parents' keys hold answers. Sets made after
-    // them make the store again for its entities and every pool.
+    // them make the store again for its entities and its records.
     final base = store.named('base');
     for (var i = 0; i < 20; i++) {
       base.setLocal(i + 1, 'int32', i);

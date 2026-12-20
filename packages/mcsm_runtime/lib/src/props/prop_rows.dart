@@ -22,8 +22,8 @@ int _keyHash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
 /// records, which the sim's readers read. The value of a set's record i is
 /// [values] at the set's first record plus i, and the value of its answer i
 /// is [found] at its first answer plus i. A set reads the pools in place at
-/// the offsets that it keeps of its ranges. The offsets change when the
-/// store is made again, which moves [gen].
+/// the offsets that it keeps of its ranges. The store is made again in a
+/// larger layout when a pool or the capacity is full, which moves [gen].
 final class _PropRows {
   // alloc-cold: once per property store
   _PropRows() {
@@ -41,17 +41,19 @@ final class _PropRows {
   late FrameWriter _w;
   late PropsTables _t;
 
-  /// The sizes of the first store, which a scene of many sets doubles.
+  /// The sizes of the first store, which a scene of many sets doubles. The
+  /// small pools of the parents and the answers take the room of an episode
+  /// of S2 from the start.
   int _capacity = 1024;
   final _pools = <String, int>{
     'PropRecords.crc': 8192,
     'PropRecords.info': 8192,
     'PropRecords.words': 8192,
     'PropIndex.entries': 16384,
-    'PropParents.ids': 4096,
-    'PropFound.crc': 16384,
-    'PropFound.owner': 16384,
-    'PropFound.hash': 32768,
+    'PropParents.ids': 1 << 17,
+    'PropFound.crc': 1 << 17,
+    'PropFound.owner': 1 << 17,
+    'PropFound.hash': 1 << 18,
   };
 
   /// Moves when the store is made again.
@@ -110,7 +112,7 @@ final class _PropRows {
       propsSchema,
       capacity: _capacity,
       pools: _pools,
-      slots: 2,
+      slots: 1,
     );
     _t = PropsTables(_w);
     _memory.writer = _w;
@@ -199,9 +201,7 @@ final class _PropRows {
 
   /// A new entity for [set] without parents, answers or records.
   int spawn(PropSet set) {
-    if (_w.highWater == _capacity && _w.live == _capacity) {
-      _remake(capacity: _capacity * 2);
-    }
+    if (_w.highWater == _capacity && _w.live == _capacity) _grow();
     final id = _w.spawn();
     _t.props.add(id);
     _t.propParents.add(id);
@@ -252,25 +252,13 @@ final class _PropRows {
         _w.fitsPool(2, id, cap) &&
         _w.fitsPool(3, id, slots);
     if (fits) return;
-    _remake(
-      records: _room('PropRecords.crc', cap),
-      entries: _room('PropIndex.entries', slots),
-    );
-  }
-
-  /// Twice the size of pool [name] that has room for a range of [n].
-  int _room(String name, int n) {
-    var size = _pools[name]!;
-    while (size < n * 4) {
-      size *= 2;
-    }
-    return size * 2;
+    _grow(records: cap, entries: slots);
   }
 
   /// Sets [id]'s parents to [n] entities, which the caller writes. The
   /// store is made again when the pool has no room.
   void resizeParents(int id, int n) {
-    if (!_w.fitsPool(4, id, n)) _remake(parents: _room('PropParents.ids', n));
+    if (!_w.fitsPool(4, id, n)) _grow(parents: n);
     _t.propParents.resizeIds(id, n);
   }
 
@@ -281,12 +269,7 @@ final class _PropRows {
         _w.fitsPool(5, id, cap) &&
         _w.fitsPool(6, id, cap) &&
         _w.fitsPool(7, id, slots);
-    if (!fits) {
-      _remake(
-        found: _room('PropFound.crc', cap),
-        foundSlots: _room('PropFound.hash', slots),
-      );
-    }
+    if (!fits) _grow(found: cap, foundSlots: slots);
     _reserveFound(id, cap, used, slots);
   }
 
@@ -407,130 +390,69 @@ final class _PropRows {
   }
 
   // alloc-cold: a store too small
-  void _remake({
-    int? capacity,
-    int? records,
-    int? entries,
-    int? parents,
-    int? found,
-    int? foundSlots,
+  /// Makes the store again with every pool and the capacity that are more
+  /// than three quarters full doubled, counting a new range of [records],
+  /// [entries], [parents], [found] and [foundSlots] records of the pools
+  /// that a write needs. The entities, their rows, their ranges and their
+  /// values keep their places.
+  void _grow({
+    int records = 0,
+    int entries = 0,
+    int parents = 0,
+    int found = 0,
+    int foundSlots = 0,
   }) {
-    final old = _w, oldT = _t, oldValues = values, oldFound = this.found;
-    if (capacity != null) _capacity = capacity;
-    if (records != null) {
-      _pools['PropRecords.crc'] = records;
-      _pools['PropRecords.info'] = records;
-      _pools['PropRecords.words'] = records;
+    final old = _w;
+    for (var p = 0; p < _poolNames.length; p++) {
+      final need = switch (p) {
+        0 || 1 || 2 => records,
+        3 => entries,
+        4 => parents,
+        5 || 6 => found,
+        _ => foundSlots,
+      };
+      final name = _poolNames[p];
+      _pools[name] = _roomFor(_pools[name]!, old.poolTop(p) + need);
     }
-    if (entries != null) _pools['PropIndex.entries'] = entries;
-    if (parents != null) _pools['PropParents.ids'] = parents;
-    if (found != null) {
-      _pools['PropFound.crc'] = found;
-      _pools['PropFound.owner'] = found;
-    }
-    if (foundSlots != null) _pools['PropFound.hash'] = foundSlots;
-    final hw = old.highWater;
-    final oldBits = wordBits;
-    _make();
-    // The empty index takes entity 0 again. The other entities keep their
-    // ids.
-    final dead = <int>[];
-    for (var id = 1; id < hw; id++) {
-      final got = _w.spawn();
-      assert(got == id);
-      if (!old.isAlive(id)) {
-        dead.add(id);
-        continue;
-      }
-      _copySet(oldT, id);
-      _copyParents(oldT, id);
-      _copyFound(oldT, oldFound, id);
-      if (oldT.propRecords.has(id)) _copyRecords(oldT, oldValues, oldBits, id);
-    }
-    for (final id in dead) {
-      _w.despawn(id);
-    }
+    _capacity = _roomFor(_capacity, old.live + 1);
+    _w = FrameWriter.grown(old, capacity: _capacity, pools: _pools);
+    _t = PropsTables(_w);
+    _memory.writer = _w;
+    stores++;
+    values = _longer(values, _pools['PropRecords.crc']!);
+    this.found = _longer(this.found, _pools['PropFound.crc']!);
+    _bind();
     gen++;
     _memory.retire(old);
   }
 
-  void _copySet(PropsTables old, int id) {
-    final o = old.props;
-    _t.props
-      ..add(id)
-      ..setFlags(id, o.flags(id))
-      ..setTarget(id, o.target(id))
-      ..setStamp(id, o.stamp(id))
-      ..setDeepMemo(id, o.deepMemo(id))
-      ..setDeepClock(id, o.deepClock(id))
-      ..setClean(id, o.clean(id))
-      ..setFoundStruct(id, o.foundStruct(id))
-      ..setFoundSnaps(id, o.foundSnaps(id));
+  /// [size] doubled until [used] fills three quarters of it at most.
+  static int _roomFor(int size, int used) {
+    var n = size;
+    while (used * 4 > n * 3) {
+      n *= 2;
+    }
+    return n;
   }
 
-  void _copyParents(PropsTables old, int id) {
-    final o = old.propParents, n = o.idsLength(id), p0 = o.idsOffset(id);
-    _t.propParents
-      ..add(id)
-      ..resizeIds(id, n);
-    parentIds.setRange(parentsOf(id), parentsOf(id) + n, o.idsData, p0);
+  /// [list] with room for [n] values, the new ones null.
+  static List<PropValue?> _longer(List<PropValue?> list, int n) {
+    if (list.length == n) return list;
+    return List<PropValue?>.filled(n, null)..setRange(0, list.length, list);
   }
 
-  void _copyFound(PropsTables old, List<PropValue?> oldFound, int id) {
-    final o = old.propFound;
-    final used = o.crcLength(id), slots = o.hashLength(id);
-    _t.propFound.add(id);
-    _reserveFound(id, slots >> 1, used, slots);
-    final c0 = o.crcOffset(id), w0 = o.ownerOffset(id), s0 = o.hashOffset(id);
-    final to = foundOf(id);
-    for (var i = 0; i < used; i++) {
-      _t.propFound
-        ..setCrc(id, i, 0, o.crcData[c0 + 2 * i])
-        ..setCrc(id, i, 1, o.crcData[c0 + 2 * i + 1])
-        ..setOwner(id, i, o.ownerData[w0 + i]);
-    }
-    final st = foundSlotsOf(id);
-    foundSlots.setRange(st, st + slots, o.hashData, s0);
-    found.setRange(to, to + used, oldFound, c0 >> 1);
-  }
-
-  void _copyRecords(
-    PropsTables old,
-    List<PropValue?> oldValues,
-    Int64List oldBits,
-    int id,
-  ) {
-    final oldRecords = old.propRecords, oldIndex = old.propIndex;
-    final r = _t.propRecords, x = _t.propIndex;
-    r.add(id);
-    x.add(id);
-    final used = oldRecords.crcLength(id);
-    final slots = oldIndex.entriesLength(id);
-    // The new store has at least the old one's room and takes the ranges
-    // without gaps. Each one fits.
-    _reserve(id, slots >> 1, used, slots);
-    final c0 = oldRecords.crcOffset(id), i0 = oldRecords.infoOffset(id);
-    final w0 = oldRecords.wordsOffset(id);
-    final oc = oldRecords.crcData, oi = oldRecords.infoData;
-    final wt = wordsOf(id);
-    for (var i = 0; i < used; i++) {
-      r
-        ..setCrc(id, i, 0, oc[c0 + 2 * i])
-        ..setCrc(id, i, 1, oc[c0 + 2 * i + 1]);
-      for (var k = 0; k < _infoWords; k++) {
-        r.setInfo(id, i, k, oi[i0 + _infoWords * i + k]);
-      }
-    }
-    // The words go as bits, which keeps a double's bits.
-    wordBits.setRange(wt, wt + used * _wordsPer, oldBits, w0);
-    final x0 = oldIndex.entriesOffset(id), ox = oldIndex.entriesData;
-    for (var s = 0; s < slots; s++) {
-      final v = ox[x0 + s];
-      if (v != 0) x.setEntries(id, s, v);
-    }
-    final from = c0 >> 1, to = recordOf(id);
-    values.setRange(to, to + used, oldValues, from);
-  }
+  /// The pool fields of [propsSchema] in their order, as [FrameWriter]'s
+  /// pool numbers count them.
+  static const _poolNames = [
+    'PropRecords.crc',
+    'PropRecords.info',
+    'PropRecords.words',
+    'PropIndex.entries',
+    'PropParents.ids',
+    'PropFound.crc',
+    'PropFound.owner',
+    'PropFound.hash',
+  ];
 }
 
 /// The native memory of a store of rows, which the finalizer frees when
