@@ -88,6 +88,35 @@ PropSet _clone(GameSession s, String name, PropSet set) {
   return c;
 }
 
+/// A bundle entry's source, the runtime set it copies, with both sets'
+/// [PropSet.edits] at the copy.
+typedef _Source = ({PropSet set, int setEdits, int copyEdits});
+final _sources = Expando<_Source>('a save copy\'s runtime set');
+
+/// [set]'s copy for the bundle entry [name]: [old], the entry it replaces,
+/// while neither set changed since [old] was made from it, else a new copy.
+PropSet _copyFor(
+  GameSession s,
+  String bundle,
+  String name,
+  PropSet set,
+  PropSet? old,
+) {
+  if (old != null) {
+    final src = _sources[old];
+    if (src != null &&
+        identical(src.set, set) &&
+        src.setEdits == set.edits &&
+        src.copyEdits == old.edits) {
+      return old;
+    }
+    _release(old);
+  }
+  final c = _clone(s, 'bundle:$bundle/$name', set);
+  _sources[c] = (set: set, setEdits: set.edits, copyEdits: c.edits);
+  return c;
+}
+
 /// A bundle entry replaced: a copy [_clone] made, never referenced since by
 /// a set the replicas have, is let go. Each autosave copies every saveable
 /// runtime set, and the replaced copies stayed in their parents' child
@@ -310,10 +339,10 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
   // copied into the bundle and listed in default.save.
   for (final set in [...s.runtime.props.sets]) {
     if (!set.name.startsWith('agent-runtime:')) continue;
-    if (s.resources.noSaveSets.contains(set.name) || set.ownKeys.isEmpty) {
+    if (s.resources.noSaveSets.contains(set.name) || set.ownCount == 0) {
       continue;
     }
-    if (set.ownKeys.length == 1) {
+    if (set.ownCount == 1) {
       final v = set.get(_visibleKey), start = set.get(_startVisibleKey);
       if (v != null &&
           start != null &&
@@ -323,11 +352,17 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
     }
     final name = runtimeSetName(s, set);
     final crc = symbolOfName(name);
+    PropSet? old;
     if (byCrc.remove(crc) case final oldKey?) {
-      _release(entries.remove(oldKey));
+      final e = entries.remove(oldKey);
+      if (oldKey == name) {
+        old = e;
+      } else {
+        _release(e);
+      }
     }
-    _release(entries[name]);
-    entries[name] = _clone(s, 'bundle:$bundle/$name', set);
+    old ??= entries[name];
+    entries[name] = _copyFor(s, bundle, name, set, old);
     byCrc[crc] = name;
     save.runtimeSets[name] = set.name;
   }
