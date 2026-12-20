@@ -6,6 +6,8 @@ library;
 // snapshots and draw answers the UI's applies (pose releases held for it, its
 // touches posted to the sim), reads the same state, and the plan codec brings
 // the plan back whole, frame after frame of a treasure-room branch route.
+// A switch's listing of the scene in chunks on the build isolate lists the
+// draws of one listing on the UI isolate.
 import 'dart:convert';
 import 'dart:io';
 
@@ -96,6 +98,20 @@ void main() {
       // build isolate's replica had applied past them.
       expect(build.applied, view.frame);
       expect(compared, greaterThan(800));
+      final scene = view.slice.sceneName!;
+      final whole = here.sceneDraws(scene).$1;
+      final chunked = <DrawPlan>[];
+      var chunks = 0;
+      for (var done = false; !done; chunks++) {
+        final (draws, finished) = await build.sceneDraws(scene, budgetMs: 1);
+        chunked.addAll(draws);
+        done = finished;
+      }
+      String keys(List<DrawPlan> ds) =>
+          [for (final d in ds) '${d.label} ${d.vertex} ${d.pixel}'].join('\n');
+      expect(keys(chunked), keys(whole));
+      expect(whole, isNotEmpty);
+      expect(chunks, greaterThan(1));
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 20)),
