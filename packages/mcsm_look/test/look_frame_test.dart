@@ -234,6 +234,63 @@ void main() {
     expect(again.vertexAlpha, 0.5);
   });
 
+  test('with key reads, a look whose texture keys alone moved stays and '
+      'reads those keys again', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    final marks = KeyMarks();
+    double? moveU, alpha, constant;
+    Object? raw(String agent, String key) => switch ((agent, key)) {
+      ('A', 'tex - Move U') => moveU,
+      ('A', 'tex - Alpha') => alpha,
+      ('A', 'Render Constant Alpha') => constant,
+      _ => slice.agentValue(agent, key),
+    };
+    void write(String key) => marks.mark(PropKeys.crcOf(PropKeys.named(key)));
+    final reads = LookKeyReads(raw, () => marks, slice);
+    final versions = <String, int>{'A': 1};
+    final frame = LookFrame(
+      slice,
+      reads.values,
+      reads: reads,
+      versionOf: (a) => versions[a] ?? 0,
+    );
+    final first = frame.agent('A');
+    expect(first.textureTransform('tex').z, 0);
+    expect(first.textureInstance('tex').alpha, 1);
+    frame.refresh();
+    final epoch = first.textureEpoch;
+    // A UV key moves: the look stays with that texture's transform again.
+    versions['A'] = 2;
+    moveU = 0.25;
+    write('tex - Move U');
+    frame.refresh();
+    expect(frame.agent('A'), same(first));
+    expect(first.textureTransform('tex').z, 0.25);
+    expect(first.textureEpoch, greaterThan(epoch));
+    // An instance key moves the same way.
+    versions['A'] = 3;
+    alpha = 0.5;
+    write('tex - Alpha');
+    frame.refresh();
+    expect(frame.agent('A'), same(first));
+    expect(first.textureInstance('tex').alpha, 0.5);
+    // The moved keys read as they now are: written again unchanged, the look
+    // and its epoch stay.
+    final held = first.textureEpoch;
+    versions['A'] = 4;
+    write('tex - Move U');
+    frame.refresh();
+    expect(frame.agent('A'), same(first));
+    expect(first.textureEpoch, held);
+    // Another key that the look read reads the whole look again.
+    versions['A'] = 5;
+    constant = 0.5;
+    write('Render Constant Alpha');
+    frame.refresh();
+    expect(frame.agent('A'), isNot(same(first)));
+  });
+
   // perf spec R3 A2: an object's lighting is reused while its inputs hold.
   test('after beginSolve, solve reuses lighting until a light, the object or '
       'the ambient changes', () {
