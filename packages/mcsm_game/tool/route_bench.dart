@@ -307,6 +307,12 @@ Future<void> main(List<String> args) async {
       );
     }
   };
+  // The preload pool's jobs, as the player's profiler records them.
+  g.onJobStats = (st) {
+    final w = 'job.wait.${st.priority.name}';
+    cur[w] = (cur[w] ?? 0) + st.waitMs;
+    cur['job.run'] = (cur['job.run'] ?? 0) + st.runMs;
+  };
   // The placement lines every 5 s, on the straight replay's grid.
   var nextPlace = snap == null ? 0.0 : ((g.runtime.time / 5).floor() + 1) * 5.0;
   final wall = Stopwatch()..start();
@@ -349,6 +355,13 @@ Future<void> main(List<String> args) async {
     // isolate alone.
     if (g.runtime.engine.poses.starting case final f?) await f;
     cur = {};
+    // In real time the tick waits for its scene adds' reads on the workers,
+    // at most 3 s, as the player's sim does (SimHost.loadsBeforeTick).
+    if (g.loadsBeforeTick case final w? when realtime) {
+      final a = sw.elapsedMicroseconds;
+      await w.timeout(const Duration(seconds: 3), onTimeout: () {});
+      cur['load.adds'] = (sw.elapsedMicroseconds - a) / 1000;
+    }
     final t0 = sw.elapsedMicroseconds;
     mark = t0;
     phase = null;
