@@ -249,6 +249,7 @@ extension _TtAgentDraws on LookPasses {
       final Float32List base;
       if (had != null &&
           identical(had.look, look) &&
+          had.textureEpoch == look.textureEpoch &&
           identical(had.scene, frame.scene) &&
           had.exposure == exposure &&
           had.specOn == specOn &&
@@ -274,6 +275,7 @@ extension _TtAgentDraws on LookPasses {
         );
         _constants[(a.name, mesh)] = (
           look: look,
+          textureEpoch: look.textureEpoch,
           scene: frame.scene,
           exposure: exposure,
           specOn: specOn,

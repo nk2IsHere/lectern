@@ -73,10 +73,15 @@ extension _TtAgentWalk on LookPasses {
             heldSets.heldBy(a, look)
         ? heldSets
         : _agentSets(a, look, frame);
+    // The memo's look, with no texture's keys moved since it was made.
+    final sameLook =
+        memo != null &&
+        identical(memo.look, look) &&
+        memo.textureEpoch == look.textureEpoch;
     final still =
         memo != null &&
         a.bones == null &&
-        identical(memo.look, look) &&
+        sameLook &&
         identical(memo.textures, a.textures) &&
         identical(memo.sets, kept.sets) &&
         _TtAgentDraws._sameWorld(memo.world, a.world);
@@ -86,7 +91,7 @@ extension _TtAgentWalk on LookPasses {
     final posed =
         memo != null &&
         a.bones != null &&
-        identical(memo.look, look) &&
+        sameLook &&
         identical(memo.textures, a.textures) &&
         identical(memo.sets, kept.sets);
     // A rigid agent that moved with the same look, textures and sets keeps
@@ -96,7 +101,7 @@ extension _TtAgentWalk on LookPasses {
         memo != null &&
         !still &&
         a.bones == null &&
-        identical(memo.look, look) &&
+        sameLook &&
         identical(memo.textures, a.textures) &&
         identical(memo.sets, kept.sets);
     // A posed agent in the same place, bit for bit, has last frame's bounds,

@@ -308,12 +308,13 @@ class LookPasses extends PassSet {
   final _keptLabelCount = KeptMap<String, int>();
 
   /// Each set's constants block (defaults and ttDrawConstants) with what
-  /// made it, by agent and set.
+  /// made it, by agent and set, the look's texture epoch among it.
   final _constants =
       <
         (String, String),
         ({
           AgentLook look,
+          int textureEpoch,
           SceneLook scene,
           double exposure,
           bool specOn,

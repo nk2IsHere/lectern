@@ -51,8 +51,13 @@ final class _AgentMemo {
     this.plane,
     this.size = (0, 0),
     this.draws,
-  }) : stamp = ++_stamps;
+  }) : stamp = ++_stamps,
+       textureEpoch = look.textureEpoch;
   final AgentLook look;
+
+  /// The look's texture epoch when the memo was made: a texture's UV or
+  /// instance keys that moved since make its draws again.
+  final int textureEpoch;
   final TextureSwaps? textures;
   final Float32List world;
   final List<(String, TtMaterial, int, LookObject, _Prim)> sets;

@@ -1,5 +1,6 @@
 import 'package:mcsm_chore/mcsm_chore.dart' show KeyMarks, PropKeys, SliceIndex;
 
+import '../materials/agent_look.dart' show AgentLook;
 import '../render/builder/agent_reads.dart' show sameRead, snapRead;
 import 'look_frame.dart' show LookReads, LookReadsChange;
 import 'scene_look.dart' show ValueOf;
@@ -38,32 +39,60 @@ final class LookKeyReads implements LookReads {
   }
 
   /// Answers [LookReadsChange.none] when every key the look read reads the
-  /// same, else [LookReadsChange.other]. The look then reads again all its
-  /// keys, its texture keys too.
+  /// same. When only texture keys read otherwise, a texture's UV keys
+  /// ([AgentLook.textureTransformStem]) or its instance keys
+  /// ([AgentLook.textureInstanceStem]), it answers
+  /// [LookReadsChange.textureKeys] with their stems in [movedStems] and
+  /// [movedInstanceStems], and takes their values as read now: the look
+  /// stays and reads those keys again. Any other key answers
+  /// [LookReadsChange.other] and the look reads all its keys again (perf:
+  /// the escape's scrolling clouds and water read their whole looks and
+  /// made their sets again in every frame).
   @override
   LookReadsChange changed(String agent) {
     final r = _records[agent];
     if (r == null || r.epoch != _slice.agentEpoch) return LookReadsChange.other;
     final m = _marks();
     final since = m != null && identical(m, r.marks);
-    final names = r.names, keys = r.keys, snaps = r.snaps;
+    final names = r.names, keys = r.keys, snaps = r.snaps, kinds = r.kinds;
+    final moved = _moved..clear();
+    final movedInstances = _movedInstances..clear();
     for (var i = 0; i < names.length; i++) {
       if (since && m.markOf(keys[i]) <= r.tick) continue;
-      if (!sameRead(snaps[i], _raw(agent, names[i]))) {
-        return LookReadsChange.other;
+      final now = _raw(agent, names[i]);
+      if (sameRead(snaps[i], now)) continue;
+      switch (kinds[i]) {
+        case _LookRecord.uvKey:
+          moved.add(AgentLook.textureTransformStem(names[i])!);
+        case _LookRecord.instanceKey:
+          movedInstances.add(AgentLook.textureInstanceStem(names[i])!);
+        default:
+          // The look is read again, its record begun anew.
+          return LookReadsChange.other;
       }
+      // The next check compares with the value as read now, which the look
+      // reads again.
+      // alloc: a moved texture key's list or map value
+      snaps[i] = snapRead(now);
     }
     r
       ..marks = m
       ..tick = m?.tick ?? 0;
-    return LookReadsChange.none;
+    return moved.isEmpty && movedInstances.isEmpty
+        ? LookReadsChange.none
+        : LookReadsChange.textureKeys;
   }
 
-  @override
-  Iterable<String> get movedStems => const [];
+  // alloc: once per scene's look
+  final _moved = <String>{};
+  // alloc: once per scene's look
+  final _movedInstances = <String>{};
 
   @override
-  Iterable<String> get movedInstanceStems => const [];
+  Iterable<String> get movedStems => _moved;
+
+  @override
+  Iterable<String> get movedInstanceStems => _movedInstances;
 }
 
 /// One look's reads since its [reset], in the order of the first reads.
@@ -76,6 +105,11 @@ final class _LookRecord {
   final keys = <int>[];
   // alloc: once per agent's look
   final snaps = <Object?>[];
+
+  /// The kind of each key: [otherKey], [uvKey] or [instanceKey].
+  // alloc: once per agent's look
+  final kinds = <int>[];
+  static const otherKey = 0, uvKey = 1, instanceKey = 2;
   KeyMarks? marks;
   int tick = 0, epoch = -1;
 
@@ -84,6 +118,7 @@ final class _LookRecord {
     names.clear();
     keys.clear();
     snaps.clear();
+    kinds.clear();
     marks = m;
     tick = m?.tick ?? 0;
     epoch = agentEpoch;
@@ -97,5 +132,12 @@ final class _LookRecord {
     keys.add(PropKeys.named(key));
     // alloc: a look's read of a list or map key
     snaps.add(snapRead(v));
+    kinds.add(
+      AgentLook.textureTransformStem(key) != null
+          ? uvKey
+          : AgentLook.textureInstanceStem(key) != null
+          ? instanceKey
+          : otherKey,
+    );
   }
 }

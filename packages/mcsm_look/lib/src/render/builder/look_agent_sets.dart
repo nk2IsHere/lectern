@@ -93,10 +93,15 @@ final class _AgentSets {
         !_sameStems(meshes, a.meshes)) {
       return false;
     }
+    // A set whose texture instance's keys moved holds while its draw mode
+    // does: an instance's Alpha alone moving keeps the sets (perf: the
+    // escape's fading clouds made their sets again in every frame).
     for (var i = 0; i < sets.length; i++) {
-      if (look.textureInstanceEpochOf(sets[i].$2.diffuseTexture) != epochs[i]) {
-        return false;
-      }
+      final (_, tt, mode, _, _) = sets[i];
+      final epoch = look.textureInstanceEpochOf(tt.diffuseTexture);
+      if (epoch == epochs[i]) continue;
+      if (ttDrawMode(tt, look) != mode) return false;
+      epochs[i] = epoch;
     }
     final v = a.keysVersion;
     if (v != null && v == keysVersion && identical(keysSet, a.keysSet)) {
