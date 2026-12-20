@@ -25,8 +25,9 @@ Linux, so fingerprints made on either machine compare.
   corpus_ws.dart pull                     workstation to Mac: runs, baseline
 The check's report lands in MCSM_DATA/corpus/checks/<name>/report.txt, and
 its exit code is the check's. CORPUS_JOBS (default 16) sets the parallel
-runs. Nothing here touches the workstation outside MCSM_WS_ROOT/corpus;
-containers are named mcsm-corpus-<pid>. The workstation's ssh alias
+runs and CORPUS_CPUS (default 8) the container's cores. Nothing here
+touches the workstation outside MCSM_WS_ROOT/corpus; containers are named
+mcsm-corpus-<pid>. The workstation's ssh alias
 (MCSM_WS_HOST, or CORPUS_WS) and project root (MCSM_WS_ROOT) come from the
 environment or the private config (private/config/*.env).''';
 
@@ -133,7 +134,7 @@ mkdir -p $r/data/converted/game $r/data/corpus $r/trees $r/home $r/pub-cache
 cat > $r/indocker.sh <<'EOF'
 #!/bin/bash
 R=$wsRoot/corpus
-exec docker run --rm -i -v $wsRoot:$wsRoot \\
+exec docker run --rm -i --cpus=\${CORPUS_CPUS:-8} -v $wsRoot:$wsRoot \\
   -e HOME=\$R/home -e PUB_CACHE=\$R/pub-cache -e MCSM_DATA=\$R/data \\
   -e RUSTUP_HOME=/opt/rustup -e CARGO_HOME=/opt/cargo \\
   -e PATH=$wsRoot/engine/sdk/bin:$wsRoot/engine/sdk/bin/cache/dart-sdk/bin:/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin \\
