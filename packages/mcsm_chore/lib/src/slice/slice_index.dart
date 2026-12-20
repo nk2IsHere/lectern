@@ -411,6 +411,10 @@ class SliceIndex {
 
   final _inflight = <String, Future<void>>{};
 
+  /// The pool's future of each prefetch in [_inflight] that parses a chore
+  /// or a clip, which a synchronous ask runs here while it waits.
+  final _queuedRuns = <String, Future<Object?>>{};
+
   /// Prefetched entries the game hasn't asked for yet (`<kind> <key>` →
   /// their file's bytes): what [evict] may drop. A synchronous getter's
   /// answer is the game's from then on and is never dropped.
@@ -622,6 +626,7 @@ class SliceIndex {
 
   // alloc-cold: a chore's first ask, or one asked again after it went.
   ChoreData? _parseChore(String file, String key) => _timed('chore', key, () {
+    if (_runHere<ChoreData>('chore $key') case (:final value)) return value;
     final f = _find('json/chore', '$file.json');
     return f == null ? null : ChoreData.load(f);
   });
@@ -658,6 +663,9 @@ class SliceIndex {
   // alloc-cold: a clip's first ask, or one asked again after it went.
   Clip? _parseClip(String stem, String anm, String key) =>
       _timed('clip', key, () {
+        if (_runHere<Clip>('clip $key') case (:final value)) {
+          return value?..settle();
+        }
         final f = _find('animations/$stem', '${_stem(anm)}.glb');
         return f == null
             ? _retargetedClip(stem, anm)
@@ -730,8 +738,12 @@ class SliceIndex {
   }
 
   // alloc-cold: a prop clip's first ask, or one asked again after it went.
-  Clip? _parsePropClip(String anm, String key) =>
-      _timed('clip', key, () => _propClip(anm));
+  Clip? _parsePropClip(String anm, String key) => _timed('clip', key, () {
+    if (_runHere<Clip>('clip $key') case (:final value)) {
+      return value?..settle();
+    }
+    return _propClip(anm);
+  });
 
   /// The voice line whose `mResName` is [nameCrc] (16-hex).
   VoiceLine? line(String nameCrc) => _allLines()[nameCrc];

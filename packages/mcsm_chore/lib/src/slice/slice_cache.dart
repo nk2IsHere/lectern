@@ -86,8 +86,13 @@ extension SliceIndexCache on SliceIndex {
     if (running != null) return running;
     final file = resolve();
     if (file == null) return Future.value();
-    final f = pool
-        .run(SliceIndex._job(load, file), priority: priority, label: id)
+    final run = pool.run(
+      SliceIndex._job(load, file),
+      priority: priority,
+      label: id,
+    );
+    _queuedRuns[id] = run;
+    final f = run
         .then<void>(
           (r) {
             // A pool replaced or closed since (the session went), or
@@ -124,9 +129,19 @@ extension SliceIndexCache on SliceIndex {
           // (A block body: remove() returns this very future, and
           // whenComplete would wait on it.)
           _inflight.remove(id);
+          _queuedRuns.remove(id);
         });
     _inflight[id] = f;
     return f;
+  }
+
+  /// The result of the prefetch [id] run on this isolate while its job still
+  /// waits for a worker, else null. Its landing then finds the entry cached,
+  /// as after a synchronous load that won the race.
+  ({T? value})? _runHere<T>(String id) {
+    final run = _queuedRuns[id];
+    if (run == null) return null;
+    return jobs?.runHere(run as Future<T?>);
   }
 
   /// Runs [load] of [file] on the pool and hands its result to [land]
