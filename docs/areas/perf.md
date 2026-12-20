@@ -317,6 +317,16 @@ collections between them. A collection stops every isolate and a compaction is i
 isolate's listing of draws, the first plan and the UI's making ready of meshes, textures and pipelines inside the hold
 are the parts that the switch work cut ([streaming](../superpowers/specs/2026-12-01-streaming-design.md)).
 
+The step that switches is the hold's first frame. It waits for the sim's tick of the switch, syncs the hosts, waits for
+the sim's draw answer and then for the warm-up of the new scene (`RenderHost.warm`). The build isolate lists the agents
+that the scene's background warm-up left out and sends the draws in chunks of 10 ms, one after the other, while the UI
+makes each chunk ready. The hidden agents' skinned vertices are read after the listing, while the UI makes the last
+chunks ready. In Ep205's switch to the terminal montage at 2140.575 s the listing is 1,101 draws of 37 agents, 45 to
+74 ms on the RTX. The first frame then lasts the sim's wait, the listing and the making ready of its last chunk, 85 ms
+in one run against 103 ms with the reads, the listing and the making ready one after the other. A run that starts from a snapshot taken after a scene's `ScenePreload` misses that preload: the
+montage's first chore (`env_terminalmontage_cs_toseatemple_2.chore`, 9.6 ms) is parsed in the switch's tick when the
+run starts at 2120 s from the snapshot at 2083 s. It is read ahead when the run starts at 1890 s.
+
 ### Shader bundles at conversion
 
 The entry cache of `prismarine_shaders` compiles each distinct program text once with its includes and puts each
@@ -351,6 +361,9 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   recorded: divide by `count.render.records`, or keep to rows with one plan.
 - **The frame log.** `MCSM_FRAME_LOG=<file>` writes each display tick, the engine's frame timings, each plan's ask,
   build, arrival, record, submit, GPU end and completion on one clock. `<file>.build` has the build isolate's messages.
+  The player's log gets a `switch-step` line per switch with the times of its step: the sim's frame asked and arrived,
+  the hosts synced, the draw answer and the end of the warm-up. A `switch listing` line gives the agents that the
+  switch listed beyond its background warm-up.
 - **Builds headless.** `route_plan <route> --slice=… --at=<t> --build-from=<t0> --codec` builds every frame of a route
   and gives the builds' times and kept draws; `--slow`, `--kept-by-pass`, `--snapshot`, `--switch-warm`,
   `--list-ahead` and `--read-hidden` look at parts. With `--clock=<file>` and `profiler.dart profile` a stretch gets a
@@ -417,6 +430,11 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   pair and mesh (about 2,700 to 4,200 after Ep203's first maze); a replay holds its whole route decoded.
 - **The Mac** (later work): S1's escape takes about 17 ms of GPU at 3024 × 1890 on the M2 Pro; HBAO's lower presets need
   the exe's 1× and 2 × 2 paths.
+- **The switch's first frame** in Ep205's montage still waits for the sim's tick and the whole listing of 37 agents
+  (45 to 74 ms). Its later frames in the hold are the sim's: 37 ms of the added scene's mesh heads (`load.adds`) at
+  2140.575 s and 73 ms of Lua at 2140.69 s. S1's ep102 switch at 1254.9 s waited 1 and 3.3 s for the sim's ticks, mostly
+  off the CPU on reads, with the Windows VM's disk load beside it. Not checked: the switch's chunks in one pair of runs
+  only, a switch in the middle of a Fred Town run, S1's switches on a quiet machine, Windows.
 - **The property store's growth** still costs one long frame when it happens in play: about 45 to 60 ms on the
   workstation at Ep205's size, for the capacity past 131,072 sets or the records past a million. A replay from a
   snapshot grows at its load. On Windows `calloc` zeroes the whole new layout, which adds to that time; not measured.
