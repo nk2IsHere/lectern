@@ -7,6 +7,9 @@ part of 'render_host.dart';
 /// warm-up lists more (_Ahead._aheadStep).
 const _aheadListedMax = 1024;
 
+/// The longest a background warm-up waits for the files of its next draw.
+const _aheadReadWaitMs = 500;
+
 final _mem = MemLog('ui', figures: _pcmFigures);
 
 // alloc-cold: a diagnostics line now and then.
@@ -64,11 +67,19 @@ extension _Ahead on RenderHost {
       if (_aheadListed && !_aheadListing) _endAhead(scene, 'ready');
       return;
     }
-    _aheadPreparing = true;
-    // The files of the draws the next frames make ready, read meanwhile.
-    if (_aheadDraws.length > 64) {
-      assets.readAhead(_aheadDraws.skip(64).take(192));
+    // The files of the next draws are read off the UI thread, and a draw is
+    // made ready once its own are read. A draw left waiting past
+    // [_aheadReadWaitMs] reads them itself.
+    var take = math.min(assets.readAhead(_aheadDraws.take(256)), 64);
+    if (take == 0) {
+      if (!_aheadReadWait.isRunning) _aheadReadWait.start();
+      if (_aheadReadWait.elapsedMilliseconds < _aheadReadWaitMs) return;
+      take = 1;
     }
+    _aheadReadWait
+      ..stop()
+      ..reset();
+    _aheadPreparing = true;
     final sw = Stopwatch()..start();
     // A copy: the list changes while the prepare awaits its shaders.
     final key = scene.toLowerCase();
@@ -78,7 +89,7 @@ extension _Ahead on RenderHost {
     if (!predicted) _bit(key);
     runner
         .prepareSome(
-          _aheadDraws.take(64).toList(),
+          _aheadDraws.take(take).toList(),
           RenderHost._aheadPrepareMs * _aheadScale,
           tag: predicted ? key : null,
           // An open scene warmed under another shown one (Ep205's control
@@ -149,7 +160,7 @@ extension _Ahead on RenderHost {
     if (scene == null) return;
     final key = scene.toLowerCase();
     runner
-        .cookedAhead(scene)
+        .cookedAhead(scene, budgetMs: RenderHost._aheadPrepareMs * _aheadScale)
         .then(
           (done) {
             if (done && _heldOf(key) != null) _cookedDone.add(key);

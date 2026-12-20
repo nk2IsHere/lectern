@@ -657,11 +657,12 @@ class RenderHost {
   }
 
   /// The scene whose draws are made ready in the background ([ahead]), the
-  /// draws listed and not yet ready, whether the listing is done, and the
-  /// scenes warmed so.
+  /// draws listed and not yet ready, whether the listing is done, the wait
+  /// of the next draw for its files, and the scenes warmed so.
   String? _ahead;
   final _aheadDraws = <DrawPlan>[];
   bool _aheadListed = false, _aheadListing = false, _aheadPreparing = false;
+  final _aheadReadWait = Stopwatch();
   final _aheadDone = <String>{};
   final _aheadWaiting = <String>[];
   final _aheadClock = Stopwatch();
@@ -876,6 +877,9 @@ class RenderHost {
     _ahead = null;
     _aheadListing = _aheadPreparing = false;
     _aheadDraws.clear();
+    _aheadReadWait
+      ..stop()
+      ..reset();
     assets.forgetAhead();
     _log(
       'ahead $scene $how: $_aheadCount draws in '
