@@ -33,6 +33,19 @@ class PropSet {
     }
   }
 
+  /// Releases each of [sets] as [release] does, with one pass over each
+  /// parent's children.
+  static void releaseAll(Iterable<PropSet> sets) {
+    final parents = <PropSet>{};
+    for (final s in sets) {
+      s._released = true;
+      parents.addAll(s.parents);
+    }
+    for (final p in parents) {
+      p._children.removeWhere((c) => c._released);
+    }
+  }
+
   /// Changed since [snapMarkPristine] (a snapshot writes a pristine set
   /// with an origin as a reference to the reader's own copy of it).
   bool snapDirty = true;
@@ -110,7 +123,8 @@ class PropSet {
   set version(int v) => _rows._t.props.setStamp(_e, v.toDouble());
 
   /// Counts this set's changes: its own keys, its parents, a container value
-  /// changed in place and a snapshot read. Equal counts mean equal content.
+  /// changed in place and a snapshot read. Equal counts mean the same own
+  /// keys, values and parents.
   int edits = 0;
 
   void _bump() {
@@ -472,6 +486,16 @@ class PropSet {
     store._touch(crc, this);
     _noteKey(crc);
     _bump();
+  }
+
+  /// Puts [src]'s own keys in their order as [put] does, each value through
+  /// [copy]. An empty set gets the room for all of them at once.
+  void putAll(PropSet src, Object? Function(Object? value) copy) {
+    _reserveKeys(src._live);
+    for (var i = 0; i < src._used; i++) {
+      final v = src._valueAt(i);
+      if (v != null) put(src._crcAt(i), PropValue(v.type, copy(v.value)));
+    }
   }
 
   /// `ResetGame`'s runtime-set reset: the local keys go.

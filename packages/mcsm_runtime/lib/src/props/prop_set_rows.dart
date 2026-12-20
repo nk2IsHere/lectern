@@ -146,6 +146,20 @@ extension PropSetRows on PropSet {
     _place(crc, e, replacing: i);
   }
 
+  /// Gives a set without records the room for [n] of them, as the
+  /// doublings of [_grow] would.
+  void _reserveKeys(int n) {
+    if (_cap != 0 || n <= 4) return;
+    var cap = 8;
+    while (cap < n) {
+      cap *= 2;
+    }
+    _rows.addRecords(_e, cap);
+    _cap = cap;
+    _mask = cap * 2 - 1;
+    _sync();
+  }
+
   void _place(int crc, int e, {int replacing = -1}) {
     final index = _rows.index, base = _idx, mask = _mask;
     var slot = _keyHash(crc) & mask;
