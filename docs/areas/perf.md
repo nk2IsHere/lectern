@@ -169,8 +169,10 @@ byte (`route_plan --digests`).
   the timer and UI chores and the binding gives the exe's frame dt.
 - S2 makes a scene ready before its first frame, as the exe loads it ([s2/exe](../formats/s2/exe.md)). A scene added
   in the background is listed on the build isolate for about 2 ms between builds (`FramePlanMaker.warmNext`) and made
-  ready on the UI for about 2 ms after each frame (`FrameRunner.prepareSome`). A scene opened at once is warmed whole
-  in its switch's hold.
+  ready on the UI for about 2 ms after each frame (`FrameRunner.prepareSome`). A draw is made ready once its mesh and
+  texture files are read off the UI thread (`Assets.readAhead`), or after 500 ms of waiting. The scene's cooked texture arrays
+  are read off the UI thread and uploaded a few levels a frame within the same budget (`Assets.textureSome`). A scene
+  opened at once is warmed whole in its switch's hold.
 - A scene that the game is about to open is predicted and made ready ahead
   ([scene swap](../superpowers/specs/2026-11-19-scene-swap-design.md),
   [streaming](../superpowers/specs/2026-12-01-streaming-design.md)): the game's own preloads, the scenes that a scene's
@@ -389,6 +391,10 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
 - **The remaining allocation:** Lua yields thrown as Dart exceptions in `prismarine_lua` (about 25 lists a frame), Lua
   vectors, chore colour mixes, particle objects, skinned draws remade each frame, the UI's view frames and S1's build
   (about 384 KB a frame in the escape). The player's UI isolate has no site profile on Linux.
+- **The background warm-up's UI work over its budget:** a cooked pool is copied to the GPU in one step (the key art's
+  largest is 5 MB compressed), a draw's own texture is uploaded whole (a 4096 × 4096 atlas about 4 ms), and a mesh's
+  head is parsed and its buffers made in the draw's step. Not measured after the reads moved off the UI thread: the
+  ep203 stall at t 340.9 (78 ms of loop lag, a 67 MB texture array of the key art decompressed in one frame).
 - **Loads under the target:** a scene's first frames still make draws' pulled forms; the key art's whole listing takes
   4 s of one core; the workstation's game folders are on its spinning disk (a cold start holds its first switch 16 to
   17 s).
