@@ -19,6 +19,7 @@ class BundleEntries extends MapBase<String, PropSet> {
   Map<int, String>? _index;
   int _indexAt = -1;
 
+  // alloc-cold: a save, not a steady frame
   /// The first key of each Symbol among the keys, in a map that the caller
   /// may change. Keys that share a Symbol are listed once.
   Map<int, String> takeIndex() {
@@ -63,10 +64,13 @@ class BundleEntries extends MapBase<String, PropSet> {
   }
 
   @override
+  // alloc: the plain map's view
   Iterable<String> get keys => _m.keys;
   @override
+  // alloc: the plain map's view
   Iterable<PropSet> get values => _m.values;
   @override
+  // alloc: the plain map's view
   Iterable<MapEntry<String, PropSet>> get entries => _m.entries;
   @override
   int get length => _m.length;

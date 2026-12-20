@@ -123,6 +123,17 @@ void _release(List<PropSet> out, PropSet? old) {
 /// The entries that the save in progress replaced.
 final _replaced = <PropSet>[];
 
+// alloc-cold: a bundle replaced by a copy of another, not a steady frame
+/// Lets the copies among [entries], a replaced bundle's, go.
+void _releaseEntries(Iterable<PropSet>? entries) {
+  if (entries == null) return;
+  final out = <PropSet>[];
+  for (final e in entries) {
+    _release(out, e);
+  }
+  PropSet.releaseAll(out);
+}
+
 /// The dialogs' global runtime set (`all_dlg_state.prop`; see
 /// formats/telltale/dialog-choices.md, "`all_dlg_state.prop`").
 const dlgStateName = 'all_dlg_state.prop';
@@ -276,6 +287,7 @@ bool _excluded(GameSession s, GameScene scene) {
   return agent != null && s.propsOf(agent).get(_excludeKey)?.value == true;
 }
 
+// alloc-cold: a save (autosaves and checkpoints), not a steady frame
 /// `SaveGame` into [bundle] (lower-case, in the store): a save (PreSave
 /// inline … PostSave) that fills the bundle's
 /// `default.save` and copies the runtime sets into the bundle.
@@ -602,11 +614,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     final from = s.resources.bundles[src];
     if (from != null) {
       // alloc: once per ResourceCopy (a save's bundle copied)
-      final replaced = <PropSet>[];
-      for (final e in s.resources.bundles[lower]?.values ?? const <PropSet>[]) {
-        _release(replaced, e);
-      }
-      PropSet.releaseAll(replaced);
+      _releaseEntries(s.resources.bundles[lower]?.values);
       s.resources.bundles[lower] = {
         for (final MapEntry(:key, :value) in from.entries)
           key: _clone(s, 'bundle:$lower/$key', value),

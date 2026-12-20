@@ -33,6 +33,7 @@ class PropSet {
     }
   }
 
+  // alloc-cold: the copies that a save or a bundle's copy replaced
   /// Releases each of [sets] as [release] does, with one pass over each
   /// parent's children.
   static void releaseAll(Iterable<PropSet> sets) {
@@ -488,6 +489,7 @@ class PropSet {
     _bump();
   }
 
+  // alloc-cold: a copy of a set at a save or a load, not a steady frame
   /// Puts [src]'s own keys in their order as [put] does, each value through
   /// [copy]. An empty set gets the room for all of them at once.
   void putAll(PropSet src, Object? Function(Object? value) copy) {
