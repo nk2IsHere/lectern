@@ -627,7 +627,7 @@ extension _TtShadowPlan on LookPasses {
   ) {
     // alloc: once per view
     final role = roles[_view] ??= FrameRole('$prefix $_view');
-    _frameBlocks[role.block] = bytes;
+    giveRole(_frameBlocks, role, bytes);
     return role.block;
   }
 

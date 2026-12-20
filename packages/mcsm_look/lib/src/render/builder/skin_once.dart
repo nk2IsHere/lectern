@@ -444,7 +444,7 @@ extension _SkinOnceDraws on LookPasses {
       twin
         ..fill(_blockBytes(skinned))
         ..filled = _context;
-      if (twin.role case final r?) _frameBlocks[r.block] = twin.bytes;
+      if (twin.role case final r?) giveRole(_frameBlocks, r, twin.bytes);
     }
     return twin.role?.block ?? twin.bytes;
   }

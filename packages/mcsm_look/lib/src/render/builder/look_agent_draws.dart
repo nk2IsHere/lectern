@@ -288,7 +288,7 @@ extension _TtAgentDraws on LookPasses {
       final st = _setState(a.name, mesh, base.length);
       final params = st.params;
       _putParams(st, base, bounds.idOf(o));
-      _frameBlocks[st.paramsRole.block] = st.paramsBytes;
+      giveRole(_frameBlocks, st.paramsRole, st.paramsBytes);
       paramsOf.add((
         params: params,
         base: base,
@@ -317,7 +317,7 @@ extension _TtAgentDraws on LookPasses {
             st.object,
             LookPasses._paletteSet(lt, world, scale, a.name, frame, camera),
           );
-          _frameBlocks[st.objectRole.block] = st.objectBytes;
+          giveRole(_frameBlocks, st.objectRole, st.objectBytes);
           object = st.objectRole.block;
         } else {
           object = _agentObject(a, objectMatrix, still: false);
@@ -565,7 +565,7 @@ extension _TtSetDraws on LookPasses {
       } else {
         LookPasses._objectBlockInto(o.object, objectMatrix);
       }
-      _frameBlocks[o.role.block] = o.bytes;
+      giveRole(_frameBlocks, o.role, o.bytes);
     }
     return o.role.block;
   }

@@ -195,7 +195,7 @@ extension _TtShadowKeep on LookPasses {
       0,
       n * OcclusionCells.cells * 8,
     );
-    _frameBlocks[v.cellRole.block] = v.cellRing.give(bytes, _slots.frame)!;
+    giveRole(_frameBlocks, v.cellRole, v.cellRing.give(bytes, _slots.frame)!);
     // alloc: once per light count
     targets[v.cellTarget] = v.cellSpecs[n] ??= TargetSpec(
       OcclusionCells.cells ~/ 2,
@@ -309,7 +309,7 @@ extension _TtShadowKeep on LookPasses {
         ..[at + 17] = eye.y
         ..[at + 18] = eye.z;
     }
-    _frameBlocks[c.role.block] = c.bytes;
+    giveRole(_frameBlocks, c.role, c.bytes);
     return c;
   }
 
@@ -400,7 +400,7 @@ extension _TtShadowKeep on LookPasses {
       ..[5] = height.toDouble()
       ..[6] = 1 / width
       ..[7] = 1 / height;
-    _frameBlocks[m.role.block] = m.infoBytes;
+    giveRole(_frameBlocks, m.role, m.infoBytes);
     return _pass(name, m.colors!, null, const [])..draws.add(m.draw);
   }
 

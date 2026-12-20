@@ -841,7 +841,7 @@ extension _TtPostPlan on LookPasses {
       ..[3] = 0;
     // alloc: once per target tag
     final axisRole = _glowAxisRoles[_tag] ??= FrameRole(_n('S1 GlowMaxInfo'));
-    _frameBlocks[axisRole.block] = _slots.roleCopy(axisRole, _glowAxisBytes);
+    giveRole(_frameBlocks, axisRole, _slots.roleCopy(axisRole, _glowAxisBytes));
     final axis = axisRole.block;
     DrawPlan draw(_GlowSet s) {
       final mode = _TtGlowKeep._modeOf(s, true, false);

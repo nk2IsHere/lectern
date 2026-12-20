@@ -532,7 +532,7 @@ final class _TextPart {
   /// Gives [v] as the role's bytes this frame. Returns the role's block.
   Uint8List give(LookPasses b, Float32List v) {
     final bytes = _last = _bytes.copy(v.buffer.asUint8List());
-    b._frameBlocks[roles[0].block] = bytes;
+    giveRole(b._frameBlocks, roles[0], bytes);
     b._slots.markRewritten(bytes);
     return roles[0].block;
   }
@@ -540,7 +540,7 @@ final class _TextPart {
   /// Gives last frame's bytes again.
   void again(LookPasses b) {
     final bytes = _last!;
-    b._frameBlocks[roles[0].block] = bytes;
+    giveRole(b._frameBlocks, roles[0], bytes);
     b._slots.markSteady(bytes);
   }
 }

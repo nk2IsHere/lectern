@@ -71,7 +71,7 @@ extension _TtAgentKeep on LookPasses {
     for (final x in d.params) {
       if (!inView && !x.castsOut) continue;
       final st = x.state;
-      _frameBlocks[st.paramsRole.block] = st.paramsBytes;
+      giveRole(_frameBlocks, st.paramsRole, st.paramsBytes);
       if (sameLit) {
         // The shadow members as a new block has them, before the shadow pass
         // writes this frame's. A set that stopped receiving, or is out of the
@@ -91,7 +91,7 @@ extension _TtAgentKeep on LookPasses {
           st.object,
           LookPasses._paletteSet(lt, world, scale, a.name, frame, camera),
         );
-        _frameBlocks[st.objectRole.block] = st.objectBytes;
+        giveRole(_frameBlocks, st.objectRole, st.objectBytes);
       } else if (prim.palette case final palette?) {
         _skinnedJoints(a, scale, palette, prim.inverseBinds);
         _skinnedInfoOf(camera);

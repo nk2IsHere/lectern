@@ -435,7 +435,7 @@ class LookPasses extends PassSet {
 
   Uint8List _role(String name, Uint8List bytes) {
     final r = FrameRole(name);
-    _frameBlocks[r.block] = bytes;
+    giveRole(_frameBlocks, r, bytes);
     return r.block;
   }
 

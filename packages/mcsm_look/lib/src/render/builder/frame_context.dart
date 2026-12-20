@@ -7,6 +7,23 @@ import 'package:prismarine_kept/prismarine_kept.dart';
 import '../constant_block.dart';
 import '../shader_index.dart';
 
+/// Gives [role] the bytes [bytes] in a frame's [blocks]. A frame's role
+/// map takes them by the role's row, without the lookup of the role by its
+/// block that the map's `[]=` makes (perf: S1's kept draws spent 3 % of the
+/// escape's build in that lookup).
+@pragma('vm:prefer-inline')
+void giveRole(
+  Map<Uint8List, Uint8List> blocks,
+  FrameRole role,
+  Uint8List bytes,
+) {
+  if (blocks is RoleMap) {
+    blocks.give(role, bytes);
+  } else {
+    blocks[role.block] = bytes;
+  }
+}
+
 /// The exe's full-screen quad (position, then UV and corner index):
 /// four vertices drawn as a strip by the post and copy effects.
 final Uint8List screenQuad = Float32List.fromList([
@@ -113,17 +130,20 @@ class FrameContext {
 
   /// [role]'s block, with [bytes] as its bytes this frame.
   Uint8List role(FrameRole role, Uint8List bytes) {
-    frameBlocks[role.block] = bytes;
+    giveRole(frameBlocks, role, bytes);
     return role.block;
   }
 
   /// [role]'s bytes this frame from [scratch]: copied into the role's ring
   /// (FrameSlots.roleCopy), or a copy of their own without slots; the
   /// draws bind [FrameRole.block]. [scratch] can be filled again at once.
-  Uint8List roleFrom(FrameRole role, ConstantBlock scratch) =>
-      frameBlocks[role.block] =
-          _slots?.roleCopy(role, scratch.bytes) ??
-          Uint8List.fromList(scratch.bytes);
+  Uint8List roleFrom(FrameRole role, ConstantBlock scratch) {
+    final bytes =
+        _slots?.roleCopy(role, scratch.bytes) ??
+        Uint8List.fromList(scratch.bytes);
+    giveRole(frameBlocks, role, bytes);
+    return bytes;
+  }
 
   /// Declares target [name] (or checks its earlier declaration matches).
   String target(String name, TargetSpec spec) {
