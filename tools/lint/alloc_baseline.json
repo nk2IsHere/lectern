@@ -22,12 +22,12 @@
       "sdk": 8
     },
     "packages/mcsm_game": {
-      "new": 460,
-      "literal": 547,
+      "new": 459,
+      "literal": 543,
       "string": 363,
-      "closure": 505,
+      "closure": 504,
       "box": 182,
-      "iterate": 231,
+      "iterate": 227,
       "async": 5,
       "dynamic": 2,
       "sdk": 77
