@@ -114,6 +114,29 @@ On part 4's build store (`build.yaml`), in a store of S1's views (`AgentBoxes`, 
 - **Not built.** An S1 map's fit and caster draws kept while its caster's `CasterBox` row and the light hold, and a
   light's casters list edited by the changed rows in place of listed again.
 
+### 5. The gather and the plan writer from components
+
+A JIT profile of main 525bc3e2e over Beacon Town's alloc window, 443 to 449 s (`alloc_run --plain` under the
+profiler's `observe`), gives the build 31.4 % of the samples. Of the build, the gather of the changed agents is 13 %,
+of it their visits 11 %, the frame source's walk of the changed agents 7.5 %, the main pass's and the other passes'
+rows 9.5 % and 7.8 %, the key light's scene box 5.1 %, the plan writer 4.4 % and the frame's lights 2.8 %.
+
+- **The walks of every agent that remain.** The key light's scene box and the frame's lights still walked every
+  agent in every frame. Each keeps its per-agent results by the agent's place in the agent list, the union of its
+  meshes' boxes and its light kinds, and makes them again for the agents that the frame source made again since
+  (`ChangedAgents`). The scene box is the union of the kept boxes in the agents' order, which keeps its ties. A source
+  without changes, another agent list, an agent without a number or a keys' version and an agent that came to be or
+  stopped being of a light kind make every agent's again. Built.
+- **The gather from components.** The gather visits the changed agents and the passes write their rows from the
+  draws' objects. Its next form reads the sim store's `Placement` and `Visibility` by their versions and a `Bounds`
+  of the build's store, and a system writes the instance tables' rows of the changed draws, so that a visit makes only
+  the draws that a key changed. Each read of a column costs more than a Dart field, which the real-time build has to
+  pay back by visiting fewer agents. Not built.
+- **The plan writer from changed rows.** The writer sends the roles of the frame's delta (`RoleDelta`), which
+  `FrameSlots` finds by a walk of every role and a set of the steady blocks. The builder knows the roles that it
+  wrote, and a system over the changed rows can give the delta without the walk. That is prismarine's plan writer and
+  `FrameSlots`, a change of the pin. Not built.
+
 ## Part 3's allocation in Beacon Town
 
 The gate's `alloc_check` of part 3 failed in Beacon Town only: the sim's isolate at 131.8 KB a frame and the build's at
@@ -296,6 +319,36 @@ e167b6165, were checked with `dart analyze` of mcsm_look, which gives main's one
 Mac, 298 of them and 14 skipped. The store's test covers the lit objects' rows from frame to frame and a frame that
 asks for more room than the store has. Nothing ran on the workstation, by the owner's order: the plans by digest, the
 captures, `alloc_check`, the other packages' tests and the lints run in the coordinator's queue.
+
+### The walks of every agent of S2's build
+
+Measured in an agent slot of 4 cores on the workstation against main 525bc3e2e: the first form at cafe05912 in
+every check, the head at a93b8ecf4 in the digests of Beacon Town and Fred Town, `alloc_check`, the lints alloc and
+code_shape and the build's CPU.
+
+- Plans by digest over a replica, 30 times in each window, are main's: Beacon Town and Fred Town, and on cafe05912 the courtyard, the Town Fair, the escape and Sky City too.
+- `alloc_check` over the gate's data mirror passes, KB a frame of the sim, the build and the UI: the courtyard 73.7,
+  236.5, 50.9; the escape 117.5, 578.4, 177.9; Beacon Town 82.7, 107.5, 11.0; Fred Town 153.6, 185.1, 25.2.
+- The tests of mcsm_look, 312, and of mcsm_game, 650 with 12 skipped, pass, and so do the player's test/sim. The
+  saved-state mirror (`x2-snapmirror.sh`) finds no difference in 1,489 checks of Beacon Town and 1,058 of Fred Town.
+- The lints code_shape, alloc and game_names pass. `analyze --only=dart,format` fails on main and on the branch alike,
+  with one skip, the format of mcsm_enlighten's native crate in the container.
+- The headless build over a replica (`route_plan --replica --rows --codec --native`, JIT, without digests), main and
+  the branch side by side in one slot, in ms a frame, Beacon Town from 441 to 471 s (2,176 frames) and Fred Town from
+  1,603 to 1,623 s (1,070 frames), with the loads at the start of each pair:
+
+| Branch | Beacon Town, main and branch | Fred Town, main and branch | Loads |
+|---|---|---|---|
+| cafe05912 | 3.90, 3.70; 3.72, 2.49 | 4.10, 4.24 | 2 to 5 |
+| abac1ccb5 | 3.37, 3.59; 3.26, 3.54 | 4.05, 4.20; 3.78, 4.19 | 1 to 5 |
+| a93b8ecf4 | 4.75, 4.74 | 5.19, 5.07 | 5 to 11 |
+
+  The pairs spread by more than the change, and the build in the slot shares 4 cores with the sim's isolate of each
+  run and with the other slot. abac1ccb5 was slower in every pair. Its fallback walked every agent in Beacon Town,
+  where more changes came than agents, and in Fred Town it kept the rows in every frame. Fred Town's source walks
+  about 100 times a frame for 43 agents each, past the 4 walks that it keeps, so the changes are not known there.
+  a93b8ecf4 takes the changes in Beacon Town and walks as main does in Fred Town for 16 frames after each miss. Its
+  one pair is level with main. The real-time build on the RTX decides.
 
 ### Open items
 
