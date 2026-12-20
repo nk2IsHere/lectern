@@ -23,11 +23,10 @@ extension _SwitchWarm on RenderHost {
       return;
     }
     // The hidden agents' first-frame reads go in this hold, before the
-    // scene's first plan, not in the frame a cut shows them.
-    if (_remote case final r?) {
-      r.readHidden(scene);
-    } else if (_maker?.readHidden(scene) case final line?) {
-      _log(line);
+    // scene's first plan, not in the frame a cut shows them. A listing in
+    // the hold goes first on the build isolate ([_warmInChunks]).
+    if (_remote == null) {
+      if (_maker?.readHidden(scene) case final line?) _log(line);
     }
     // Made ready whole before its open ([predict]), or shown before (a
     // recap's scene again): what its agents as the game set them up draw
@@ -36,6 +35,7 @@ extension _SwitchWarm on RenderHost {
     final ready = _predictReady.remove(key), again = !_switched.add(key);
     final predicted = _predictedOnce.remove(key);
     if (_ahead?.toLowerCase() != key && (ready || again)) {
+      _remote?.readHidden(scene);
       _queue(scene, first: true);
       onTiming?.call('load.warm', sw.elapsedMicroseconds / 1000);
       _log(
@@ -72,7 +72,7 @@ extension _SwitchWarm on RenderHost {
     }
     final List<DrawPlan> draws;
     try {
-      draws = [...early, ..._maker!.sceneDraws(scene)];
+      draws = [...early, ..._maker!.sceneDraws(scene).$1];
     } catch (e, st) {
       _once('scene warm-up failed: $e\n$st');
       return;
@@ -80,15 +80,18 @@ extension _SwitchWarm on RenderHost {
     await _prepareAll(draws, sw, scene, listed: sw.elapsedMicroseconds / 1000);
   }
 
-  /// The build isolate's listing for a [warm] in chunks of about this many
-  /// milliseconds: the UI makes one chunk ready while the next is listed.
-  static const _warmChunkMs = 30.0;
+  /// The build isolate's listing for a [warm] goes in chunks of about this
+  /// many milliseconds. The UI makes one chunk ready while the next is
+  /// listed. The hold then waits for the making ready of the last chunk
+  /// alone.
+  static const _warmChunkMs = 10.0;
 
-  /// [warm] with the build isolate: [scene]'s draws listed a chunk at a time
-  /// (FramePlanMaker.warmNext, going on from a background warm-up's place)
-  /// while the UI makes the chunk before ready, then the agents that
-  /// listing left out (FramePlanMaker.sceneDraws); the same draws as one
-  /// listing then one making ready, the two isolates' halves overlapped.
+  /// [warm] with the build isolate. It lists [scene]'s draws a chunk at a
+  /// time (FramePlanMaker.warmNext, going on from a background warm-up's
+  /// place), then the agents that listing left out
+  /// (FramePlanMaker.sceneDraws), while the UI makes the chunk before ready.
+  /// The build isolate then runs the hidden agents' reads
+  /// (FramePlanMaker.readHidden) while the UI makes the last chunks ready.
   Future<void> _warmInChunks(
     BuildIsolate r,
     String scene,
@@ -128,13 +131,20 @@ extension _SwitchWarm on RenderHost {
         ready = ready.then((_) => runner.readyComputes(cs));
         done = finished;
       }
-      final at = sw.elapsedMicroseconds;
-      final rest = await r.sceneDraws(scene);
-      listed += (sw.elapsedMicroseconds - at) / 1000;
-      prepare(rest);
+      for (var done = false; !done;) {
+        final at = sw.elapsedMicroseconds;
+        final (draws, finished) = await r.sceneDraws(
+          scene,
+          budgetMs: _warmChunkMs,
+        );
+        listed += (sw.elapsedMicroseconds - at) / 1000;
+        prepare(draws);
+        done = finished;
+      }
     } catch (e, st) {
       _once('scene warm-up failed: $e\n$st');
     }
+    r.readHidden(scene);
     await ready;
     assets.forgetAhead();
     final ms = sw.elapsedMicroseconds / 1000;

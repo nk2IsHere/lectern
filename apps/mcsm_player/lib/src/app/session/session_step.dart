@@ -44,6 +44,7 @@ extension _SessionStep on Session {
       );
       if (pipelined) {
         (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
+        _nextAskedAt = PlanTrace.now;
       }
       view.applyDraw(draw);
       _timings(after.timings);
@@ -52,6 +53,7 @@ extension _SessionStep on Session {
       return;
     }
     final stepAt = switches.nowUs;
+    final traceAt = PlanTrace.on ? PlanTrace.now : 0;
     final wait = Stopwatch()..start();
     final painted = UiWork.paintMicros;
     // Taken before the wait: a failed frame is this step's to show, once.
@@ -63,7 +65,9 @@ extension _SessionStep on Session {
     // A plan that arrives now is recorded after this step asked for the next
     // plan (RecordHold).
     renderer?.holdRecords();
+    final askedAt = next == null ? traceAt : _nextAskedAt;
     final f = await (next ?? sim.frame(dt, drawRequest, trace: traceDraw));
+    final arrivedAt = PlanTrace.on ? PlanTrace.now : 0;
     // The UI isolate waited this long for the sim (idle, not its work); a
     // Flutter frame painted meanwhile is its own sections, not the wait.
     awaitedMs = wait.elapsedMicroseconds / 1000;
@@ -90,6 +94,7 @@ extension _SessionStep on Session {
     if (episode) await syncHosts();
     onTiming?.call('syncHosts', held.elapsedMicroseconds / 1000);
     if (f.after == null) {
+      final syncedAt = PlanTrace.on ? PlanTrace.now : 0;
       _switchAsked(
         'scene',
         hosts.current?.sceneFile ?? 'no 3D scene',
@@ -106,10 +111,17 @@ extension _SessionStep on Session {
       final draw = await sim.draw(drawRequest);
       view.applyDraw(draw);
       _timings(draw.timings);
+      final drawnAt = PlanTrace.on ? PlanTrace.now : 0;
       // S2's renderer warms the new scene in the hold too, after this draw
       // answer, which brings the scene's camera (RenderHost.warm).
       if (renderer case final s? when _args.prewarm) {
         if (hosts.current case final h?) await s.warm(h.sceneFile);
+      }
+      if (PlanTrace.on) {
+        _log(
+          'switch-step $traceAt asked $askedAt arrived $arrivedAt synced '
+          '$syncedAt drawn $drawnAt warmed ${PlanTrace.now}',
+        );
       }
       _holdDue = true;
       _coming.clear();
@@ -121,6 +133,7 @@ extension _SessionStep on Session {
       // uncaught error (the zone would end the app): the step shows it.
       // Asked as soon as the hosts synced, so the sim's tick starts then.
       (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
+      _nextAskedAt = PlanTrace.now;
     }
     final (after, draw) = (f.after!, f.draw!);
     final drawSw = Stopwatch()..start();

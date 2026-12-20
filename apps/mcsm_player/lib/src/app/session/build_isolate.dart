@@ -101,7 +101,7 @@ class BuildIsolate {
   final _reader = PlanReader();
   int _ids = 0;
   final _builds = <int, Completer<BuiltPlan>>{};
-  final _warms = <int, Completer<List<DrawPlan>>>{};
+  final _warms = <int, Completer<(List<DrawPlan>, bool)>>{};
   final _aheads = <int, Completer<AheadChunk>>{};
   String? _failed;
 
@@ -179,7 +179,13 @@ class BuildIsolate {
             },
           ),
         );
-      case ('warmed', final int id, final PlanMessage? m, final String? e):
+      case (
+        'warmed',
+        final int id,
+        final PlanMessage? m,
+        final bool done,
+        final String? e,
+      ):
         final recvAt = PlanTrace.on ? PlanTrace.now : 0;
         final draws = m == null ? null : _reader.read(m).$2;
         if (PlanTrace.on) _log('warm-recv $id $recvAt ${PlanTrace.now}');
@@ -187,7 +193,7 @@ class BuildIsolate {
         if (e != null) {
           c?.completeError(StateError(e));
         } else {
-          c?.complete(draws ?? const []);
+          c?.complete((draws ?? const [], done));
         }
       case (
         'ahead',
@@ -272,12 +278,14 @@ class BuildIsolate {
     return c.future;
   }
 
-  /// What every agent of [scene] could draw (EffectPasses.sceneDraws).
-  Future<List<DrawPlan>> sceneDraws(String scene) {
+  /// What every agent of [scene] could draw (FramePlanMaker.sceneDraws),
+  /// listed for about [budgetMs] when given. Returns the draws and whether
+  /// the listing is done.
+  Future<(List<DrawPlan>, bool)> sceneDraws(String scene, {double? budgetMs}) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
-    final c = _warms[id] = Completer<List<DrawPlan>>();
-    _send.send(('warm', id, scene));
+    final c = _warms[id] = Completer<(List<DrawPlan>, bool)>();
+    _send.send(('warm', id, scene, budgetMs));
     return c.future;
   }
 
@@ -507,13 +515,13 @@ class BuildIsolate {
             ));
           }
           if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
-        case ('warm', final int id, final String scene):
+        case ('warm', final int id, final String scene, final double? budget):
           kind = 'warm';
           try {
-            final draws = maker.sceneDraws(scene);
-            reply.send(('warmed', id, writer.writeDraws(draws), null));
+            final (draws, done) = maker.sceneDraws(scene, budgetMs: budget);
+            reply.send(('warmed', id, writer.writeDraws(draws), done, null));
           } catch (e, st) {
-            reply.send(('warmed', id, null, '$e\n$st'));
+            reply.send(('warmed', id, null, true, '$e\n$st'));
           }
           if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
       }

@@ -38,6 +38,7 @@ import '../menu/menu_look.dart' show MenuLook;
 import 'build_isolate.dart';
 import 'device_check.dart';
 import 'plan_maker.dart';
+import 'plan_trace.dart';
 import 'render_host.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
@@ -614,8 +615,10 @@ class Session {
   /// one is drawn.
   bool pipelined = false;
 
-  /// The frame requested ahead (pipelined).
+  /// The frame requested ahead (pipelined) and the time it was asked for on
+  /// the frame log's clock.
   Future<SimFrame>? _next;
+  int _nextAskedAt = 0;
 
   /// The isolate step in flight (it ends when its frame is applied):
   /// a fast-forward or close started meanwhile (a panel click while the UI

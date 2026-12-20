@@ -39,8 +39,10 @@ abstract interface class PlanMaker {
   /// The replica's current frame (FramePlanMaker.make).
   BuiltPlan make(double step, double? aspect, [(int, int)? window]);
 
-  /// What every agent of [scene] could draw (FramePlanMaker.sceneDraws).
-  List<DrawPlan> sceneDraws(String scene);
+  /// What every agent of [scene] could draw (FramePlanMaker.sceneDraws),
+  /// listed until [budgetMs] has passed when given. Returns the draws and
+  /// whether the listing is done.
+  (List<DrawPlan>, bool) sceneDraws(String scene, {double? budgetMs});
 
   /// The next of [scene]'s draws to make ready (FramePlanMaker.warmNext).
   AheadChunk warmNext(String scene, double budgetMs);

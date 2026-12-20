@@ -163,20 +163,41 @@ class FramePlanMaker implements PlanMaker {
   /// (EffectPasses.sceneDraws): what its background warm-up has not
   /// listed yet, when one began ([warmNext]), then the agents it left out
   /// (made since it began, or found by a name the shown scene held then).
+  /// With [budgetMs] the agents left out are listed until it has passed, at
+  /// least one agent's. The next call goes on from there.
   @override
-  List<DrawPlan> sceneDraws(String scene) {
-    final early = <DrawPlan>[];
-    var skip = const <String>{};
-    if (_warms.remove(scene.toLowerCase()) case final w?) {
-      early.addAll(w.next());
-      skip = w.listed;
+  (List<DrawPlan>, bool) sceneDraws(String scene, {double? budgetMs}) {
+    final key = scene.toLowerCase();
+    final out = <DrawPlan>[];
+    var rest = _rests[key];
+    if (rest == null) {
+      var skip = const <String>{};
+      if (_warms.remove(key) case final w?) {
+        out.addAll(w.next());
+        skip = w.listed;
+      }
+      source
+        ..scene = scene
+        ..step = 0;
+      rest = passes.warmScene(source, skip: skip, post: true);
+      if (rest == null) return (out, true);
+    } else {
+      source
+        ..scene = scene
+        ..step = 0;
     }
-    source
-      ..scene = scene
-      ..step = 0;
-    final rest = passes.warmScene(source, skip: skip, post: true)?.next();
-    return [...early, ...?rest];
+    out.addAll(rest.next(budgetMs: budgetMs));
+    if (rest.done) {
+      _rests.remove(key);
+    } else {
+      _rests[key] = rest;
+    }
+    return (out, rest.done);
   }
+
+  /// Each switch's listing of the agents a warm-up left out
+  /// ([sceneDraws] with a budget), by lower-case file, until it is done.
+  final _rests = <String, SceneWarm>{};
 
   /// Each scene's background warm-up (EffectPasses.warmScene) until its
   /// switch, by lower-case file, each over a source and a frame memory of

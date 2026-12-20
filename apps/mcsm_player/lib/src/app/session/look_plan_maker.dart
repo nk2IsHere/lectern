@@ -114,7 +114,8 @@ class LookPlanMaker implements PlanMaker {
   }
 
   @override
-  List<DrawPlan> sceneDraws(String scene) => const [];
+  (List<DrawPlan>, bool) sceneDraws(String scene, {double? budgetMs}) =>
+      (const [], true);
 
   @override
   AheadChunk warmNext(String scene, double budgetMs) =>
