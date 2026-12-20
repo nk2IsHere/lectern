@@ -188,11 +188,12 @@ byte (`route_plan --digests`).
 - The game's own add of a scene reads its mesh heads on the workers and its materials between frames. The sim waits
   for those reads before the tick that adds the scene (`load.adds`, at most 3 s).
 - The preload pool's workers live as long as the session's pool and take their jobs from its queue isolate
-  (prismarine's `docs/areas/jobs.md`). Jobs start and finish while the sim's tick runs, and only their results wait
-  for the sim's event loop. The tick marks itself as a step of the pool, in which a worker starts a job only while
-  fewer than one runs: four workers that ran through the tick made its own clip parses about twice as slow. A
-  synchronous ask for a chore or a clip whose prefetch still waits for a worker runs that job in the tick
-  (`JobPool.runHere`).
+  (prismarine's `docs/areas/jobs.md`). Jobs start and finish while the sim's tick runs. Only their results wait for
+  the sim's event loop. The pool has half the machine's processors as workers, from 2 to 4. The tick marks itself as
+  a step of the pool, in which a worker starts a job only while fewer than a quarter of the processors run, from 1 to
+  half the workers: the workers' garbage stops the tick at the group's collections. A synchronous ask for a chore or
+  a clip whose prefetch still waits for a worker runs that job in the tick (`JobPool.runHere`). A lock or a wait of
+  the pool that runs past its time limit writes one line to the session's log. The pool goes on.
 - A job that looks up the slice's files, such as the mesh heads, the mesh bounds and the agents' base layer values,
   gets the slice's overlays from the sim with the paths that the episode holds in native memory (`SliceSeed`). Its
   worker keeps them for its later jobs. The worker reads no `metadata.yml` and no `assets.json`, which holds 57,211
@@ -424,12 +425,28 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   largest is 5 MB compressed), a draw's own texture is uploaded whole (a 4096 × 4096 atlas about 4 ms), and a mesh's
   head is parsed and its buffers made in the draw's step. Not measured after the reads moved off the UI thread: the
   ep203 stall at t 340.9 (78 ms of loop lag, a 67 MB texture array of the key art decompressed in one frame).
-- **The preload jobs at a switch:** the pool's workers cut the queue waits at Ep205's switch at 2140.5 from 165 to
-  231 ms on average to 8 to 73 ms, and the workers' run of the 10 s replay from 1,150 to 2,510 ms to 270 to 520 ms
-  (route_bench `--realtime --preload` on 4 cores). The four switch frames stayed within the noise of the shared
-  workstation: 219 to 303 ms in all on fix-switchload and 264 to 401 ms with the workers. A run parses either 1 or 19
-  to 29 clips in the tick at 2140.675, on both. Those clips' jobs are queued in that tick and end in it, and a result
-  reaches the sim only after the tick. Not checked: the switch's frames in the player and on frodo, Windows and macOS.
+- **The preload jobs at a switch:** the pool's workers cut the jobs' waits in the queue at a switch (route_bench
+  `--realtime --preload`, two runs each; frames are the sums of the four slowest frames of the switch). On the tablet
+  the switch's frames stayed within the noise. In 4 cores of the shared workstation they spread wider with the workers.
+  Not checked: the switch's frames on frodo and on macOS.
+
+  | Switch, machine | fix-switchload: waits, frames | Workers, 1 in the tick | Workers, 2 in the tick |
+  |---|---|---|---|
+  | Ep205 at 2140.7, the tablet (4 cores, 8 threads, 4 workers) | 254–337 ms, 366–482 ms | 71–78 ms, 412–420 ms | 22–25 ms, 416–420 ms |
+  | Ep102 at 1254.9, the tablet | 149–165 ms, 410–593 ms | 29–40 ms, 480–499 ms | 8–13 ms, 439–443 ms |
+  | Fred Town at 1746.4, the tablet | 64–69 ms, 101–102 ms | 18–22 ms, 105–108 ms | 17–23 ms, 107–117 ms |
+  | Ep205 at 2140.7, the workstation in 4 cores | 181–213 ms, 243–268 ms | 46–70 ms, 301–512 ms | 23–58 ms, 308–536 ms |
+
+  Two or three workers at Ep205's switch on the tablet left waits of 146–151 and 67–99 ms. The player on the tablet
+  gave the same state at the end of Ep102's two switches, of Ep205's switch and of Fred Town's on main, fix-switchload
+  and the workers, with no warning of the pool. The time to the first frame after a switch, which the tablet's GPU
+  holds up, was 1,281, 1,219 and 1,187 ms at Ep102's 1254.9 and 2,985, 2,068 and 1,643 ms at Ep205's 2140.6, one run
+  each. Resident memory stayed the same with the workers. Headless over Ep102's and Ep205's switches the peaks were
+  445–469 and 1,018–1,079 MB on the workstation and 393 and 999–1,011 MB on the tablet on both builds. 45 s after the
+  last frame, past the workers' idle end, the tablet held 393 and 340 MB after Ep102 and 950 and 951 MB after Ep205,
+  with private bytes the same on both. In the player on the tablet the private bytes peaked at 2,242–2,257 MB over
+  Ep102's switches and 4,063–4,143 MB over Ep205's on all three builds. A run parses either 1 or 19 to 29 clips in the tick at
+  2140.675, on both. Those clips' jobs are queued in that tick and end in it.
 - **Loads under the target:** a scene's first frames still make draws' pulled forms; the key art's whole listing takes
   4 s of one core; the workstation's game folders are on its spinning disk (a cold start holds its first switch 16 to
   17 s).
