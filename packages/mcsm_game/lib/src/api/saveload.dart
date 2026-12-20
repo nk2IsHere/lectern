@@ -13,6 +13,7 @@ import '../lua/objects.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import 'boot.dart' show fileMask;
+import 'bundle_entries.dart';
 
 /// One agent's location in a save (the 0x38-byte record, default.save
 /// +0x1c): its name (+0x0), its node's local translation (+0x8) and
@@ -69,12 +70,7 @@ Object? _copy(Object? v) => switch (v) {
 };
 
 /// Copies [from]'s own keys into [to] (no callbacks).
-void _copyKeys(PropSet from, PropSet to) {
-  for (final k in from.ownKeys) {
-    final v = from.own(k)!;
-    to.put(k, PropValue(v.type, _copy(v.value)));
-  }
-}
+void _copyKeys(PropSet from, PropSet to) => to.putAll(from, _copy);
 
 /// A detached copy of [set] named [name]: its parents and own keys.
 PropSet _clone(GameSession s, String name, PropSet set) {
@@ -110,22 +106,22 @@ PropSet _copyFor(
         src.copyEdits == old.edits) {
       return old;
     }
-    _release(old);
+    _release(_replaced, old);
   }
   final c = _clone(s, 'bundle:$bundle/$name', set);
   _sources[c] = (set: set, setEdits: set.edits, copyEdits: c.edits);
   return c;
 }
 
-/// A bundle entry replaced: a copy [_clone] made, never referenced since by
-/// a set the replicas have, is let go. Each autosave copies every saveable
-/// runtime set, and the replaced copies stayed in their parents' child
-/// lists for good (~48,000 by 2,900 s of Ep205; perf.md "Memory over an
-/// episode"). A copy a sent set came to reference is in use
-/// and stays.
-void _release(PropSet? old) {
-  if (old != null && old.local) old.release();
+/// Adds [old], a replaced bundle entry, to [out] when it is a copy that
+/// [_clone] made and no set of the replicas references, for
+/// [PropSet.releaseAll] (perf.md "Memory over an episode").
+void _release(List<PropSet> out, PropSet? old) {
+  if (old != null && old.local) out.add(old);
 }
+
+/// The entries that the save in progress replaced.
+final _replaced = <PropSet>[];
 
 /// The dialogs' global runtime set (`all_dlg_state.prop`; see
 /// formats/telltale/dialog-choices.md, "`all_dlg_state.prop`").
@@ -226,16 +222,40 @@ void _restoreDlgState(GameSession s, PropSet src) {
 /// (see formats/telltale/engine-api/properties.md, "Property sets"), from
 /// the store's `agent-runtime:<agent>[:<scene>]`.
 String runtimeSetName(GameSession s, PropSet set) {
-  final q = set.name.substring('agent-runtime:'.length);
-  final at = q.indexOf(':');
-  final key = at < 0 ? q : q.substring(0, at);
+  var kept = _setNames[set];
+  if (kept == null) {
+    final q = set.name.substring('agent-runtime:'.length);
+    final at = q.indexOf(':');
+    kept = _setNames[set] = _SetName(
+      at < 0 ? q : q.substring(0, at),
+      at < 0 ? null : q.substring(at + 1),
+    );
+  }
   // The store keys sets lower-case; the slice has the agent's own case.
-  final agent = s.slice.agent(key)?.name ?? key;
-  final scene = at < 0
-      ? (s.slice.agent(key)?.scene ?? s.slice.sceneName ?? '')
-      : q.substring(at + 1);
-  return '"$agent:$scene" Runtime Properties';
+  final sliced = s.slice.agent(kept.key);
+  final agent = sliced?.name ?? kept.key;
+  final scene = kept.scene ?? sliced?.scene ?? s.slice.sceneName ?? '';
+  if (agent != kept.agent || scene != kept.resolvedScene) {
+    kept
+      ..agent = agent
+      ..resolvedScene = scene
+      ..name = '"$agent:$scene" Runtime Properties';
+  }
+  return kept.name;
 }
+
+/// A runtime set's agent key and scene from its store name, with the
+/// resource name that [runtimeSetName] made of them last. A set of no
+/// scene takes its agent's scene or the current one.
+class _SetName {
+  _SetName(this.key, this.scene);
+  final String key;
+  final String? scene;
+  String? agent, resolvedScene;
+  String name = '';
+}
+
+final _setNames = Expando<_SetName>('a runtime set\'s resource name');
 
 /// The live agent a Location Info attaches to and the node, or null when it
 /// attaches to nothing live.
@@ -262,7 +282,9 @@ bool _excluded(GameSession s, GameScene scene) {
 void saveGameToBundle(LuaContext ctx, String bundle) {
   final s = ctx.session..beginSave();
   s.onGameSaved?.call(bundle);
-  final entries = s.resources.bundles[bundle]!;
+  final found = s.resources.bundles[bundle]!;
+  final entries = found is BundleEntries ? found : BundleEntries.of(found);
+  s.resources.bundles[bundle] = entries;
   final save = s.resources.saveGames.putIfAbsent(bundle, SaveGame.new)
     ..snapFromStore = null
     ..script = s.currentScript
@@ -327,13 +349,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
       );
     }
   }
-  // The bundle's entries by Symbol (one CRC per entry, not one scan of
-  // every entry per saved set: that was O(sets × entries) CRCs, a second
-  // or more per save in an episode's late scenes).
-  final byCrc = <int, String>{};
-  for (final k in entries.keys) {
-    byCrc.putIfAbsent(symbolOfName(k), () => k);
-  }
+  final byCrc = entries.takeIndex();
   // The job over every runtime-created set: saveable, with own
   // keys, and not just a "Runtime: Visible" equal to the start visibility;
   // copied into the bundle and listed in default.save.
@@ -358,7 +374,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
       if (oldKey == name) {
         old = e;
       } else {
-        _release(e);
+        _release(_replaced, e);
       }
     }
     old ??= entries[name];
@@ -379,6 +395,9 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
     byCrc[crc] = dlgStateName;
     save.runtimeSets[dlgStateName] = dlgStateName;
   }
+  entries.keepIndex(byCrc);
+  PropSet.releaseAll(_replaced);
+  _replaced.clear();
   // PostSave.
   s.endSave();
 }
@@ -583,7 +602,11 @@ void bindSaveLoadApi(LuaContext ctx) {
     final from = s.resources.bundles[src];
     if (from != null) {
       // alloc: once per ResourceCopy (a save's bundle copied)
-      s.resources.bundles[lower]?.values.forEach(_release);
+      final replaced = <PropSet>[];
+      for (final e in s.resources.bundles[lower]?.values ?? const <PropSet>[]) {
+        _release(replaced, e);
+      }
+      PropSet.releaseAll(replaced);
       s.resources.bundles[lower] = {
         for (final MapEntry(:key, :value) in from.entries)
           key: _clone(s, 'bundle:$lower/$key', value),
