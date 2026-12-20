@@ -153,6 +153,7 @@ extension PropSetSnap on PropSet {
 
   void snapRead(SnapReader r) {
     PropSet._snapReads++;
+    edits++;
     store._keyMarks?.markAll();
     if (r.boolean()) {
       version = r.int_();

@@ -109,7 +109,12 @@ class PropSet {
   int get version => _rows._t.props.stamp(_e).toInt();
   set version(int v) => _rows._t.props.setStamp(_e, v.toDouble());
 
+  /// Counts this set's changes: its own keys, its parents, a container value
+  /// changed in place and a snapshot read. Equal counts mean equal content.
+  int edits = 0;
+
   void _bump() {
+    edits++;
     snapDirty = true;
     snapKeysFrom = null;
     version = ++store.clock;
@@ -237,6 +242,7 @@ class PropSet {
       if (identical(set._ownValue(crc)?.value, top)) {
         set.store._keyMarks?.mark(crc);
         set
+          ..edits += 1
           ..snapDirty = true
           ..snapKeysFrom = null
           .._noteKey(crc);
@@ -360,6 +366,7 @@ class PropSet {
   }
 
   Iterable<int> get ownKeys => _ownKeys;
+  int get ownCount => _ownCount;
   PropValue? own(int crc) => _ownValue(crc);
 
   /// The value: own keys, then the parents depth first in list order.
