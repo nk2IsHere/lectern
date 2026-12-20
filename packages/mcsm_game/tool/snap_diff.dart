@@ -9,6 +9,7 @@ import 'dart:collection';
 import 'dart:mirrors';
 import 'dart:typed_data';
 
+import 'package:mcsm_game/src/api/bundle_entries.dart' show BundleEntries;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet, PropSetSnap;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -136,7 +137,11 @@ List<String> deepDiff(
         x is Map &&
         y is UnmodifiableMapView &&
         '${x.runtimeType}'.startsWith('_ConstMap');
-    if (x.runtimeType != y.runtimeType && !constRead) {
+    // A bundle's entries that a save wrapped read back as a plain map, which
+    // the next save wraps again.
+    final entriesRead =
+        (x is BundleEntries) != (y is BundleEntries) && x is Map && y is Map;
+    if (x.runtimeType != y.runtimeType && !constRead && !entriesRead) {
       report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
       return;
     }
@@ -397,6 +402,8 @@ const snapDiffIgnore = [
   'PropSet._visit', 'PropSet._keysMemo', 'PropSet._keysAt',
   'PropSet._keysVisit', 'PropSet._queued', 'PropSet._sent', 'PropSet._all',
   'PropSet._struct', 'PropSet._dirtyList', 'PropSet._dirtyN',
+  // A count of changes that a save compares within one session.
+  'PropSet.edits',
   // The own keys' records are compared by [snapDiffViews]. Their places in
   // the store differ and a restored set has no removed records.
   'PropSet._rows', 'PropSet._e', 'PropSet._rec', 'PropSet._inf',
