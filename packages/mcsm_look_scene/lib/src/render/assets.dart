@@ -636,10 +636,15 @@ class Assets implements RenderAssets {
       return;
     }
     _headsWaiting.add(path);
-    job.then((h) {
-      // A mesh taken or let go meanwhile decodes its header itself.
-      if (_headsWaiting.remove(path)) _headsAhead[path] = h;
-    }, onError: (Object _) => _headsWaiting.remove(path));
+    job.then(
+      (h) {
+        // A mesh taken or let go meanwhile decodes its header itself.
+        if (_headsWaiting.remove(path)) _headsAhead[path] = h;
+      },
+      onError: (Object _) {
+        _headsWaiting.remove(path);
+      },
+    );
   }
 
   /// The bytes one worker reads in a batch of an archive's entries.
