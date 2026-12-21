@@ -90,6 +90,11 @@ class PropertyStore {
   /// A replica's sets by the tracked store's ids.
   final _byId = <int, PropSet>{};
 
+  /// Makes room ahead for the values of the sets' keys at a load point,
+  /// such as a scene's open. The store's tables then grow in play only when
+  /// its keys more than double between two load points.
+  void growAhead() => _rows.growAhead();
+
   /// The set the store holds under [key] (`agent:<name>`, `runtime:<name>`,
   /// a lower-cased `.prop` file), if any.
   PropSet? byStoreKey(String key) => _sets[key];

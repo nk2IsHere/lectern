@@ -933,6 +933,7 @@ class GameSession implements SceneHooks {
   @override
   void sceneOpenFinished(GameScene s) {
     runtime.log.add(runtime.time, 'scene_open', {'scene': s.name});
+    runtime.props.growAhead();
     preloader?.scenePackage(s.name);
     scheduler?.scene(s.name, clock, clock, NeedSource.open);
     _hook('EngineOnSceneOpenFinished', s);

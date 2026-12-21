@@ -22,8 +22,10 @@ int _keyHash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
 /// records, which the sim's readers read. The value of a set's record i is
 /// [values] at the set's first record plus i, and the value of its answer i
 /// is [found] at its first answer plus i. A set reads the pools in place at
-/// the offsets that it keeps of its ranges. The store is made again in a
-/// larger layout when a pool or the capacity is full, which moves [gen].
+/// the offsets that it keeps of its ranges. The store grows in place when a
+/// pool or the capacity is full, which moves [gen]. The value tables are
+/// longer than the ranges in use of their pools and grow ahead at
+/// [growAhead].
 final class _PropRows {
   // alloc-cold: once per property store
   _PropRows() {
@@ -55,6 +57,23 @@ final class _PropRows {
     'PropFound.owner': 1 << 17,
     'PropFound.hash': 1 << 18,
   };
+
+  /// The address space that the store reserves, room for S2's largest
+  /// store several times over. The store grows in place within it and
+  /// takes memory only for the records in use.
+  static const _room = (
+    capacity: 1 << 20,
+    pools: {
+      'PropRecords.crc': 1 << 23,
+      'PropRecords.info': 1 << 23,
+      'PropRecords.words': 1 << 23,
+      'PropIndex.entries': 1 << 24,
+      'PropParents.ids': 1 << 22,
+      'PropFound.crc': 1 << 22,
+      'PropFound.owner': 1 << 22,
+      'PropFound.hash': 1 << 23,
+    },
+  );
 
   /// Moves when the store is made again.
   int gen = 0;
@@ -113,6 +132,7 @@ final class _PropRows {
       capacity: _capacity,
       pools: _pools,
       slots: 1,
+      room: _room,
     );
     _t = PropsTables(_w);
     _memory.writer = _w;
@@ -210,7 +230,7 @@ final class _PropRows {
       ..setFoundStruct(id, -1)
       ..setDeepClock(id, -1);
     // alloc: once per set
-    _gone.attach(set, id, detach: set);
+    _gone.attach(set, id);
     return id;
   }
 
@@ -242,6 +262,9 @@ final class _PropRows {
     x
       ..resizeEntries(id, 0)
       ..resizeEntries(id, slots);
+    if (_w.poolTop(0) > values.length) {
+      values = _longer(values, _fitting(values.length, _w.poolTop(0)));
+    }
   }
 
   /// Makes the store again when a pool has no room for [id]'s ranges.
@@ -281,6 +304,18 @@ final class _PropRows {
       ..resizeOwner(id, used)
       ..resizeHash(id, 0)
       ..resizeHash(id, slots);
+    if (_w.poolTop(5) > found.length) {
+      found = _longer(found, _fitting(found.length, _w.poolTop(5)));
+    }
+  }
+
+  /// Makes each value table at least twice as long as the range in use of
+  /// its pool, which a load point calls. A table grows in play only when its
+  /// pool's range in use more than doubles between two load points.
+  // alloc-cold: a value table more than half full at a load point
+  void growAhead() {
+    values = _longer(values, _fitting(values.length, 2 * _w.poolTop(0)));
+    found = _longer(found, _fitting(found.length, 2 * _w.poolTop(5)));
   }
 
   /// Writes answer [i] of [id]: [crc] and its [owner].
@@ -419,11 +454,18 @@ final class _PropRows {
     _t = PropsTables(_w);
     _memory.writer = _w;
     stores++;
-    values = _longer(values, _pools['PropRecords.crc']!);
-    this.found = _longer(this.found, _pools['PropFound.crc']!);
     _bind();
     gen++;
     _memory.retire(old);
+  }
+
+  /// [size] doubled until it holds [used].
+  static int _fitting(int size, int used) {
+    var n = size;
+    while (n < used) {
+      n *= 2;
+    }
+    return n;
   }
 
   /// [size] doubled until [used] fills three quarters of it at most.
@@ -436,6 +478,7 @@ final class _PropRows {
   }
 
   /// [list] with room for [n] values, the new ones null.
+  // alloc-cold: a value table that grows by doubling
   static List<PropValue?> _longer(List<PropValue?> list, int n) {
     if (list.length == n) return list;
     return List<PropValue?>.filled(n, null)..setRange(0, list.length, list);
