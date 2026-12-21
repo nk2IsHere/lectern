@@ -89,7 +89,7 @@ class FramePlanMaker implements PlanMaker {
       passes.timings['agentsChanged'] = 0;
     }
     source
-      ..scene = view.bottomScene
+      ..scene = view.shownHidden ? _hiddenShown() : view.bottomScene
       ..step = step;
     final plan = builder.build(source);
     return BuiltPlan(
@@ -98,6 +98,17 @@ class FramePlanMaker implements PlanMaker {
       warnings: passes.warnings,
       timings: {...passes.timings},
     );
+  }
+
+  /// The shown 3D scene while the pause menu's SceneHide hides it, as
+  /// firstDrawn3dScene finds it with no 3D scene drawn. Its emitters go on
+  /// over the menu's frames and keep their particles.
+  String? _hiddenShown() {
+    final active = view.active;
+    for (var i = 0; i < active.length; i++) {
+      if (isHosted3d(view.slice, active[i].name)) return active[i].name;
+    }
+    return view.bottomScene;
   }
 
   // alloc-cold: once per change of the live agents.
