@@ -500,6 +500,29 @@ class PropSet {
     }
   }
 
+  /// Whether [other] holds the own keys of this set in the same order, each
+  /// with the same type and a value that [same] accepts. [same] gets this
+  /// set's value first.
+  bool sameOwnKeys(PropSet other, bool Function(Object? a, Object? b) same) {
+    if (_live != other._live) return false;
+    var j = 0;
+    for (var i = 0; i < _used; i++) {
+      final v = _valueAt(i);
+      if (v == null) continue;
+      var w = other._valueAt(j);
+      while (w == null) {
+        w = other._valueAt(++j);
+      }
+      if (_crcAt(i) != other._crcAt(j) ||
+          v.type != w.type ||
+          !same(v.value, w.value)) {
+        return false;
+      }
+      j++;
+    }
+    return true;
+  }
+
   /// `ResetGame`'s runtime-set reset: the local keys go.
   void clearLocal() {
     _clearKeys();

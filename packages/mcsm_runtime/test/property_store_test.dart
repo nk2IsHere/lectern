@@ -557,4 +557,28 @@ void main() {
       expect(k.deepVersion, base.version);
     }
   });
+
+  test('sameOwnKeys: the same keys in the same order with equal values', () {
+    PropSet make(List<(int, int)> keys) {
+      final s = store.detached('copy');
+      for (final (k, v) in keys) {
+        s.put(k, PropValue('int32', v));
+      }
+      return s;
+    }
+
+    bool same(Object? a, Object? b) => a == b;
+    final a = make([(kA, 1), (kB, 2)]);
+    // A removed record between the two keys is skipped.
+    final b = make([(kA, 1), (kC, 3), (kB, 2)])..removeKey(kC);
+    expect(a.sameOwnKeys(b, same), isTrue);
+    expect(b.sameOwnKeys(a, same), isTrue);
+    expect(a.sameOwnKeys(make([(kB, 2), (kA, 1)]), same), isFalse);
+    expect(a.sameOwnKeys(make([(kA, 1), (kB, 3)]), same), isFalse);
+    expect(a.sameOwnKeys(make([(kA, 1)]), same), isFalse);
+    expect(
+      a.sameOwnKeys(make([(kA, 1)])..put(kB, PropValue('float', 2)), same),
+      isFalse,
+    );
+  });
 }
