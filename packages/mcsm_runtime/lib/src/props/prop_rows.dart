@@ -22,10 +22,8 @@ int _keyHash(int crc) => (crc ^ (crc >>> 29) ^ (crc >>> 47)) & 0x3fffffff;
 /// records, which the sim's readers read. The value of a set's record i is
 /// [values] at the set's first record plus i, and the value of its answer i
 /// is [found] at its first answer plus i. A set reads the pools in place at
-/// the offsets that it keeps of its ranges. The store grows in place when a
-/// pool or the capacity is full, which moves [gen]. The value tables are
-/// longer than the ranges in use of their pools and grow ahead at
-/// [growAhead].
+/// the offsets that it keeps of its ranges. A full pool or capacity grows
+/// the store in place and moves [gen]. [growAhead] grows the value tables.
 final class _PropRows {
   // alloc-cold: once per property store
   _PropRows() {
@@ -309,10 +307,10 @@ final class _PropRows {
     }
   }
 
+  // alloc-cold: a value table more than half full at a load point
   /// Makes each value table at least twice as long as the range in use of
   /// its pool, which a load point calls. A table grows in play only when its
   /// pool's range in use more than doubles between two load points.
-  // alloc-cold: a value table more than half full at a load point
   void growAhead() {
     values = _longer(values, _fitting(values.length, 2 * _w.poolTop(0)));
     found = _longer(found, _fitting(found.length, 2 * _w.poolTop(5)));
@@ -477,8 +475,8 @@ final class _PropRows {
     return n;
   }
 
-  /// [list] with room for [n] values, the new ones null.
   // alloc-cold: a value table that grows by doubling
+  /// [list] with room for [n] values, the new ones null.
   static List<PropValue?> _longer(List<PropValue?> list, int n) {
     if (list.length == n) return list;
     return List<PropValue?>.filled(n, null)..setRange(0, list.length, list);
