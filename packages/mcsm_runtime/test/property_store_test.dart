@@ -509,6 +509,31 @@ void main() {
     }
   });
 
+  test('load points that grow the store ahead keep every set and its keys', () {
+    // growAhead between batches grows the rows and the value tables before
+    // they fill, and the sets made after it read the same keys.
+    final sets = <PropSet>[];
+    for (var n = 0; n < 3000; n++) {
+      if (n % 250 == 0) store.growAhead();
+      final s = store.named('ahead$n');
+      for (var i = 0; i < n % 23; i++) {
+        s.setLocal(n * 101 + i + 1, 'int32', n + i);
+      }
+      if (n > 0) s.addParent(sets[n ~/ 2]);
+      expect(s.get(-1 - n), isNull);
+      sets.add(s);
+    }
+    store.growAhead();
+    for (var n = 0; n < sets.length; n++) {
+      for (var i = 0; i < n % 23; i++) {
+        expect(sets[n].own(n * 101 + i + 1)?.value, n + i);
+      }
+      if (n > 1 && (n ~/ 2) % 23 > 0) {
+        expect(sets[n].get((n ~/ 2) * 101 + 1)?.value, n ~/ 2);
+      }
+    }
+  });
+
   test('the store made again keeps parents, answers, targets and versions', () {
     // Children that read their parents' keys hold answers. Sets made after
     // them make the store again for its entities and its records.

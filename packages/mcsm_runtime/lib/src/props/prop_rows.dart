@@ -307,13 +307,16 @@ final class _PropRows {
     }
   }
 
-  // alloc-cold: a value table more than half full at a load point
+  // alloc-cold: a store or a value table more than half full at a load point
   /// Makes each value table at least twice as long as the range in use of
-  /// its pool, which a load point calls. A table grows in play only when its
-  /// pool's range in use more than doubles between two load points.
+  /// its pool and grows the store's pools and capacity that are more than
+  /// half full, which a load point calls. A table grows in play only when
+  /// its records more than double between two load points, the store when
+  /// its records or sets grow by half.
   void growAhead() {
     values = _longer(values, _fitting(values.length, 2 * _w.poolTop(0)));
     found = _longer(found, _fitting(found.length, 2 * _w.poolTop(5)));
+    _grow(ahead: true);
   }
 
   /// Writes answer [i] of [id]: [crc] and its [owner].
@@ -426,16 +429,19 @@ final class _PropRows {
   /// Makes the store again with every pool and the capacity that are more
   /// than three quarters full doubled, counting a new range of [records],
   /// [entries], [parents], [found] and [foundSlots] records of the pools
-  /// that a write needs. The entities, their rows, their ranges and their
-  /// values keep their places.
+  /// that a write needs. [ahead] doubles those more than half full and keeps
+  /// the store when none is. The entities, their rows, their
+  /// ranges and their values keep their places.
   void _grow({
     int records = 0,
     int entries = 0,
     int parents = 0,
     int found = 0,
     int foundSlots = 0,
+    bool ahead = false,
   }) {
     final old = _w;
+    final was = _capacity + _pools.values.fold(0, (a, b) => a + b);
     for (var p = 0; p < _poolNames.length; p++) {
       final need = switch (p) {
         0 || 1 || 2 => records,
@@ -445,9 +451,13 @@ final class _PropRows {
         _ => foundSlots,
       };
       final name = _poolNames[p];
-      _pools[name] = _roomFor(_pools[name]!, old.poolTop(p) + need);
+      _pools[name] = _roomFor(_pools[name]!, old.poolTop(p) + need, ahead);
     }
-    _capacity = _roomFor(_capacity, old.live + 1);
+    final capacity = _roomFor(_capacity, old.live + 1, ahead);
+    _capacity = ahead && capacity > maxCapacity ? maxCapacity : capacity;
+    if (ahead && _capacity + _pools.values.fold(0, (a, b) => a + b) == was) {
+      return;
+    }
     _w = FrameWriter.grown(old, capacity: _capacity, pools: _pools);
     _t = PropsTables(_w);
     _memory.writer = _w;
@@ -466,10 +476,11 @@ final class _PropRows {
     return n;
   }
 
-  /// [size] doubled until [used] fills three quarters of it at most.
-  static int _roomFor(int size, int used) {
+  /// [size] doubled until [used] fills three quarters of it at most, or
+  /// half [ahead] of a load point.
+  static int _roomFor(int size, int used, bool ahead) {
     var n = size;
-    while (used * 4 > n * 3) {
+    while (ahead ? used * 2 > n : used * 4 > n * 3) {
       n *= 2;
     }
     return n;
