@@ -253,13 +253,17 @@ void main() {
       rec, PHASE = nil, nil
     ''');
     final saved = f.session.resources.bundles['s.bundle']!;
-    final json = {for (final n in [hero, other]) n: propSetJson(saved[n]!)};
+    final json = {
+      for (final n in [hero, other]) n: propSetJson(saved[n]!),
+    };
     final reg = gameSnapRegistry();
     final g = SessionFixture(prepare: prepare, openA: false);
     addTearDown(g.close);
     g.session.readSnapshot(reg, f.session.writeSnapshot(reg));
     final entries = g.session.resources.bundles['s.bundle']!;
-    final restored = {for (final n in [hero, other]) n: entries[n]!};
+    final restored = {
+      for (final n in [hero, other]) n: entries[n]!,
+    };
     g.run('AgentSetProperty("Hero", "Count", 8); SaveGameToBundle("s")');
     final after = g.session.resources.bundles['s.bundle']!;
     expect(identical(after[other], restored[other]), isTrue);
@@ -271,7 +275,9 @@ void main() {
     // gets its Location Info.
     g.run('LoadGame("s")');
     g.tick(2);
-    final loaded = {for (final n in [hero, other]) n: after[n]!};
+    final loaded = {
+      for (final n in [hero, other]) n: after[n]!,
+    };
     g.run('SaveGameToBundle("s")');
     final again = g.session.resources.bundles['s.bundle']!;
     expect(identical(again[other], loaded[other]), isTrue);

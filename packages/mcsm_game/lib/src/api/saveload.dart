@@ -504,6 +504,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
   s.endSave();
 }
 
+// alloc-cold: a LoadGame, not a steady frame
 /// The load path's restore: the save's agent locations replace the pending
 /// ones; each saved runtime set still in the bundle replaces its live set's
 /// own keys (the meta copy).
