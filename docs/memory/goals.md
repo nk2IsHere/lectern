@@ -1,78 +1,59 @@
 ---
 name: goals
-description: Open goals for mcsm in the owner's order — production grade (Windows, docs and README, a setup GUI, self-contained releases with an updater, game folder migrations); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
+description: Open goals for mcsm in the owner's order — mods first (mods that players add, the choice flowchart, smooth transitions, Vibrant Visuals, mods not compiled in), then the rest of performance (a stable 120 fps on the RTX, audio pools; the Mac parked); the editor far off
 type: project
 ---
 
 # Goals
 
-Open goals with where each stands, in the owner's order (2026-12-02): make the player production grade so others can test and ship it, then performance, then mods (the choice flowchart among them). What is in flight right now is in [state.md](state.md).
-Done goals leave this page: their results live in the area docs and their choices in [decisions.md](decisions.md).
-
-## Production grade: before others can test and ship it
-
-### Windows on real hardware
-
-- The player run natively on Windows on the workstation's own hardware (the owner boots it into Windows), HDR on its TV included; until now Windows ran only in the build VM and on a low-end tablet.
-- Status: the workstation under Windows builds the player natively and sliced S2's Ep201 to Ep205 from its installs (the season's folder not finished; the machine went back to Linux); Ep201's route replays offscreen in session 0 on the RTX with pictures that match the Mac's to the eye. Frame pacing on the TV, the HDR present, pads and the window wait for the owner's desktop (one command each in `F:\mcsm\OWNER-README.txt` there).
-
-### Docs and README that show the game
-
-- The documentation cleaned up and pruned (the hard limit may drop to 800 lines then) and a README that shows off both seasons and the menus: what mcsm is, screenshots of S1 and S2 in play and of the main menu, how to get a game from one's own installs (owner, 2026-12-02).
-- Status: done. The docs are pruned, the README shows both seasons and the menus, and since release 0.1.0 (2026-12-04) its Getting started has a part for players (the latest release) and one for developers (from source).
-
-### The player made production grade
-
-- A proper name, title and description for the player.
-- A setup app with a GUI for the first run: point it at one's Season One and Season Two installs, it slices and cooks them into the game folder with progress, checks and plain errors, so the first setup is easy (the `mcsm game` tools behind it).
-- Self-contained releases of the player for macOS, Windows and Linux that one points at the installs and gets a game from, with an updater (the player and its engine, and the game folder remade or marked when a new version needs it).
-- Status: built ([spec](../superpowers/specs/2026-12-03-production-design.md), [plan](../superpowers/specs/2026-12-03-production-plan.md)): the setup in the player (S1–S7), unluac's replacement, the release bundles (a universal `.dmg`, a Windows zip, a Linux AppImage and tarball) and the updater (a signed `release.json`, the daily check, Settings, Game's rows, `mcsm self-update` with Go Back, checked on macOS and Linux). Release 0.1.0 is a draft on GitHub with the macOS and Linux bundles (2026-12-04); its Windows zip waits for the workstation under Windows. Left: the owner's switch of the repository to public (U0, after the history's private material is dealt with), an update with migrations between two real releases (U4), the README's split for players (R3b) and the owner's fresh computer per OS (R4).
-
-### Game folder migrations
-
-- A player version whose slicer or cook output changes brings a player's existing game folder forward without slicing it all again: each overlay records the format it was made with (its provenance and a format version), a release names the migrations it needs (a recook of one record, a marked step, a remake of only what changed), and the updater runs them with progress, in place or by remaking an overlay beside the old one and swapping it in; a folder too old to migrate is remade from the installs (owner, 2026-12-02: worked out within the production work, before releases ship). The tools today (`game update`, `mark`, `take`, `remake`) are the start of it.
-- When this and the items above are done, mcsm counts as production grade; the engine work comes next (owner, 2026-12-02).
-- Status: M1–M5 done (2026-12-03): each overlay records its `format` and `compatible`, a registry of migrations that `game update` runs, refreshes of packed overlays in place, the slicer's commits a reminder, and the main menu greying an episode the player cannot play with what to do. A real recook, refresh or remake migration has run only on copies and in tests.
-
-## Performance
-
-### 60 fps
-
-- Every scene of every episode holds frame time ≤ 16.7 ms at p99 and max on the reference Mac (M2 Pro), measured per scene on a quiet machine; memory bounded through a whole episode with no growth per scene change, well below swapping; the same on the workstation's RTX at 4K.
-- Performance work reads what the AOT compiler produces for hot paths and reports bytes allocated per frame and GC time; structural fixes, frames byte-identical.
-- Status: not reached. The Mac's switch holds are about 1–1.5 s (mostly the open's own sim ticks), its footprint 4.8–5 GB median; at 4K on the RTX the menu holds 59 frames a second and Ep201's 3D pictures about 54 a second, with the UI isolate, the workers and the GPU next ([perf](../areas/perf.md)). A fresh per-scene measurement on a quiet machine comes first.
-
-### Audio pools
-
-- A slice's sounds cooked into pools, so a scene's audio loads in a few large reads.
-- Status: not started.
+Open goals with the status of each, in the owner's order (2026-12-21): mods, then the rest of performance. Work in flight is in [state.md](state.md).
+Done goals leave this page: their results are in the area docs and their choices in [decisions.md](decisions.md). Production grade is done, and its open checks are in state.md "Next".
 
 ## Mods
 
+### Mods that players add
+
+- A player adds a mod to the shipped app without a build ([decisions](decisions.md) "Code in mods, two tiers"): its Lua over PrismUI and the game's API, its screens as `rfw` files bound to the UI model, its assets and precompiled shader bundles as overlay files.
+- Status: partly there.
+  - Built: a mod is a folder with a `metadata.yml`, in the game folder or elsewhere with a pointer to it. Its files replace the game's, its declarations extend the base game's and its Lua runs beside the shipped scripts ([pipeline](../areas/pipeline.md) "The game folder", [runtime](../areas/runtime.md) "The UI mod and PrismUI"). Only our own two mods have used this so far.
+  - Missing: `rfw` screens, the settings rows of a mod's own options, a place in the player to add, turn on and remove mods, the tool for shader bundles, the limits on a mod's Lua and a guide for mod authors.
+
 ### A choice flowchart per episode (a mod)
 
-- In the style of Detroit: Become Human's (owner, 2026-11-20; a mod, owner 2026-12-02): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records. The rest of the Flutter UI is done (menus, in-play screens, pads, developer options; [player](../areas/player.md)).
-- Status: not started; each episode's branch tables exist (`cooked/branches.json`).
-
-### Mods with screens and logic
-
-- Runtime mods as decided (decisions.md "Code in mods, two tiers"): a mod's Lua over PrismUI and the game's API, its screens as `rfw` files bound to the UI model, its assets and precompiled shader bundles as overlay files, all working in the shipped app.
-- Status: designed (decisions.md "Code in mods, two tiers"), not built; only the build-time tier exists (`mods/ui`, `mods/hdr`).
-
-### Mods not compiled into the player
-
-- Build-time mods (today `mods/ui` and `mods/hdr`) are Dart packages compiled into the player and registered when it starts: every build carries every such mod's code, and adding or removing one means building the player again; the game folder's pointer only turns a compiled-in mod on or off (owner, 2026-12-02: "definitely a problem", no good solution known yet). Later, designed through brainstorm → spec; candidates then: more of a mod's work in the runtime tier, a mod compiled against a stable player API and loaded as its own isolate group, a plugin boundary in prismarine.
-- Status: not started; no approach chosen.
+- In the style of Detroit: Become Human's (owner, 2026-11-20; a mod, owner 2026-12-02): the choices taken, the branches that they open and the scene and cutscene variants of each. It is the first mod on the system above and tests it.
+- Status: not started. The cook makes each episode's branch table (`cooked/branches.json`, [branches](../formats/port/branches.md)).
 
 ### Smooth transitions (a mod)
 
-- An opt-in mod that eases the shipped game's snaps at cuts and chore hand-overs at presentation only (the sim stays exact), designed when mod work starts.
+- An opt-in mod that eases the shipped game's snaps at cuts and chore hand-overs at presentation only. The sim stays exact.
 - Status: not started.
 
 ### A Vibrant Visuals look (a mod)
 
-- An opt-in look modelled on Minecraft's [Vibrant Visuals](https://minecraft.wiki/w/Vibrant_Visuals) (owner, 2026-11-04): physically based materials, sun and moon light with shadows, volumetric fog and light shafts, water reflections, emissive blocks as lights, bloom and grading; another effect set over the same glTF scenes, the faithful look the default.
+- An opt-in look modelled on Minecraft's [Vibrant Visuals](https://minecraft.wiki/w/Vibrant_Visuals) (owner, 2026-11-04): physically based materials, sun and moon light with shadows, volumetric fog and light shafts, water reflections, emissive blocks as lights, bloom and grading. It is another effect set over the same glTF scenes, with the faithful look as the default.
 - Status: not started.
+
+### Mods not compiled into the player
+
+- Build-time mods (`mods/ui`, `mods/hdr`) are Dart packages compiled into the player. Every build carries the code of all of them, and a change to one needs a new build; the game folder's pointer only turns a compiled-in mod on or off (owner, 2026-12-02: "definitely a problem", no good solution known yet). Candidates: more of a mod's work in the runtime tier, a mod compiled against a stable player API and loaded as its own isolate group, a plugin boundary in prismarine.
+- Status: not started, no approach chosen. The screens of mods that players add come first and show how much Dart the build-time mods still need.
+
+## Performance
+
+### A stable 120 fps on the RTX
+
+- A stable 120 fps at 3840 × 2160 on the workstation's RTX 4060 Ti (owner, 2026-12-16), with the budgets of [perf](../areas/perf.md).
+- Status: near. The owner sees about 120 fps most of the time in 0.5.2 (2026-12-21). The remaining stalls are in perf.md's open items. GPU occlusion culling has a draft spec (state.md "Next").
+
+### Audio pools
+
+- A slice's sounds cooked into pools. A scene's audio then loads in a few large reads.
+- Status: not started.
+
+### The Mac (parked)
+
+- Every scene at 60 fps on the reference Mac (M2 Pro), measured per scene on a quiet machine.
+- Status: parked by the owner (2026-12-16) until the RTX target is met.
 
 ## Far future
 
@@ -80,4 +61,3 @@ Done goals leave this page: their results live in the area docs and their choice
 
 - An editor for chores and gameplay with good UX; every format readable, editable and writable back; all assets editable, Enlighten's data included (owner, 2026-11-07); edited Lua checked for equivalence with differential traces against the original.
 - Status: not started.
-

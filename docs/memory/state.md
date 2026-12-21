@@ -37,17 +37,16 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-- What makes up the player's steady memory (2.7 to 4 GB) and the allocation of a frame now: a measurement on the Mac and the RTX, after the owner found the steady memory too high (2026-12-12).
 - The owner plays 0.5.3 on Linux and Windows with a PlayStation pad; a profile of the Redstonia intro and the Nether transition on their RTX at 4K is planned (perf.md open items).
 - The spec of GPU occlusion culling, a draft on the branch `fix-occl`: it expects GPU time only (0.2–1.0 ms of S2's main pass on the M2 Pro) and starts with a census of hidden draws.
 
 ## Next (in order)
 
+- Mods, in the order of [goals](goals.md): mods that players add, then the choice flowchart as the first of them.
 - Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
-- Cut the steady memory and the frame's allocation by the measurement's ranking.
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
 - A closed session's shader shards stay registered in the engine (about 5 MB a cycle on the RTX, under 1 MB on the Mac): an engine patch ([perf](../areas/perf.md) open items).
-- AMD graphics are unchecked; the migrations' parallel runs are unchecked on a real folder below format 6.
+- AMD graphics are unchecked, as is a first setup on a fresh computer per OS; the migrations' parallel runs are unchecked on a real folder below format 6.
 
 ## Open for the owner
 
