@@ -174,7 +174,8 @@ byte (`route_plan --digests`).
 - QuickTimeEvent.lua slows a scene for good when `GetFrameTime()` exceeds 34 ms at a prompt. The preloader prefetches
   the timer and UI chores and the binding gives the exe's frame dt.
 - S2 makes a scene ready before its first frame, as the exe loads it ([s2/exe](../formats/s2/exe.md)). A scene added
-  in the background is listed on the build isolate for about 2 ms between builds (`FramePlanMaker.warmNext`) and made
+  in the background is listed on the build isolate for about 2 ms between builds (`FramePlanMaker.warmNext`), a mesh
+  read or a mesh draw at a time, and made
   ready on the UI for about 2 ms after each frame (`FrameRunner.prepareSome`). A draw is made ready once its mesh and
   texture files are read off the UI thread (`Assets.readAhead`) and its mesh's header is decoded on the render host's
   own worker (`Assets.heads`), or after 500 ms of waiting. A mesh's header comes from the meshes, buffer views and
@@ -431,7 +432,10 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   the read-ahead files that the GC let go (`FinalizablePersistentHandle::Finalize`, `munmap`). Not measured in the
   player since the heads moved to the worker: the frames of that warm-up, the collections and the ep203 stall at t
   340.9 (78 ms of loop lag, a 67 MB texture array of the key art decompressed in one frame). Not checked on macOS and
-  Windows.
+  Windows. Later in the same warm-up the key art's house blocks (obj_houseSurfShopBBlocks and the others, hundreds of
+  meshes an agent) held the build isolate's listing 12–37 ms a step against its 6 ms, with the sim's prefetch of their
+  materials (`MaterialRuntimeProps.prefetch`) beside it. The UI stopped at the group's scavenges. The listing now stops
+  inside an agent. Not measured in the player since.
 - **The preload jobs at a switch:** the pool's workers cut the jobs' waits in the queue at a switch (route_bench
   `--realtime --preload`, two runs each; frames are the sums of the four slowest frames of the switch). On the tablet
   the switch's frames stayed within the noise. In 4 cores of the shared workstation they spread wider with the workers.
