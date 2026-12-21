@@ -145,6 +145,18 @@ void main() {
     expect(MeshStreams.parse(glb(flags: 0x21)).flags & 1, 1);
   });
 
+  test('a header made apart reads as the parsed one', () {
+    final header = MeshStreams.headerOf(MeshStreams.headOf(glb()));
+    expect(jsonEncode(header), jsonEncode(s.header));
+    final bytes = glb(box: [0, 0, 0, 1, 1, 1]);
+    final apart = MeshStreams.parse(
+      bytes,
+      header: MeshStreams.headerOf(MeshStreams.headOf(bytes)),
+    );
+    expect(apart.boundingBox, [0, 0, 0, 1, 1, 1]);
+    expect(apart.indexBuffer(1), [12, 13, 14, 15, 16, 17]);
+  });
+
   test('a mesh with no batches parses to no streams', () {
     // Ep205's skM1_lawrence_armor.d3dmesh: no primitives, buffers or
     // accessors in its glb.

@@ -1,5 +1,6 @@
-import 'dart:convert';
 import 'dart:typed_data';
+
+import 'json_members.dart';
 
 /// One vertex attribute of an S2 mesh as stored (formats/telltale/visual/
 /// meshes.md "Vertex attributes"): semantic name (`position`, `normal`,
@@ -85,33 +86,51 @@ class MeshStreams {
   }
 
   static const _glb = 0x46546c67;
+
+  /// The members of a glb's JSON that [_header] reads. A mesh's materials
+  /// are most of its JSON and are not decoded here.
+  static const _headKeys = {'meshes', 'bufferViews', 'accessors'};
   static final _spent = Uint8List(0);
 
   /// The streams in [bytes], a glb or just its head (then [rest] reads the
   /// whole glb when a buffer is first asked for). [json]: the head's JSON
-  /// when the caller decoded it already.
+  /// when the caller decoded it already. [header]: the bytes' [headerOf]
+  /// when the caller made it already.
   static MeshStreams parse(
     Uint8List bytes, {
     Map<String, Object?>? json,
+    Map<String, Object?>? header,
     Uint8List Function()? rest,
   }) {
-    final bd = ByteData.sublistView(bytes);
-    if (bytes.length < 20 || bd.getUint32(0, Endian.little) != _glb) {
-      throw const FormatException('not a glb');
-    }
-    final n = bd.getUint32(12, Endian.little);
-    final head =
-        json ??
-        jsonDecode(utf8.decode(Uint8List.sublistView(bytes, 20, 20 + n)))
-            as Map<String, Object?>;
+    final n = _jsonLength(bytes);
     // A head is spent once decoded: the first buffer asked for reads the
     // whole glb, and most meshes' never are (their bounds are stored).
     return MeshStreams._(
-      _header(head),
+      header ??
+          _header(json ?? decodeJsonMembers(bytes, 20, 20 + n, _headKeys)),
       rest == null ? bytes : _spent,
       28 + n,
       rest,
     );
+  }
+
+  /// The header of the streams in [bytes], a glb or its [headOf]. Holds only
+  /// lists, maps, strings, numbers and booleans.
+  static Map<String, Object?> headerOf(Uint8List bytes) {
+    final n = _jsonLength(bytes);
+    return _header(decodeJsonMembers(bytes, 20, 20 + n, _headKeys));
+  }
+
+  /// The head of glb [bytes]: its first 20 bytes and its JSON, a view.
+  static Uint8List headOf(Uint8List bytes) =>
+      Uint8List.sublistView(bytes, 0, 20 + _jsonLength(bytes));
+
+  static int _jsonLength(Uint8List bytes) {
+    final bd = ByteData.sublistView(bytes);
+    if (bytes.length < 20 || bd.getUint32(0, Endian.little) != _glb) {
+      throw const FormatException('not a glb');
+    }
+    return bd.getUint32(12, Endian.little);
   }
 
   static const _semantics = {
