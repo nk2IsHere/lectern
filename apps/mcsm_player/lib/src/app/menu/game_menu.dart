@@ -56,6 +56,16 @@ part 'main_page_art.dart';
 /// `save` or `treehouse`.
 typedef MenuStart = ({CatalogEntry entry, Map<String, Object?> start});
 
+/// [start] of a new session in a run the menu began ([fromMenu]), such as
+/// the developer page's game points and Last Checkpoint. The game's own way
+/// back to its main menu then ends that session too and the player shows
+/// this menu, not the game's. A null start replays a route, whose header
+/// keeps the run's first start.
+Map<String, Object?>? menuRunStart(
+  Map<String, Object?>? start, {
+  required bool fromMenu,
+}) => fromMenu && start != null ? {...start, 'mainMenu': true} : start;
+
 /// A popup of the menu with its header, its message and its buttons.
 typedef MenuPopup = ({
   String header,
