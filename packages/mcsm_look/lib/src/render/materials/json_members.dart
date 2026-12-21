@@ -6,6 +6,7 @@ final _utf8Json = utf8.decoder.fuse(json.decoder);
 const _quote = 0x22, _backslash = 0x5c, _comma = 0x2c, _colon = 0x3a;
 const _open = 0x7b, _close = 0x7d, _openList = 0x5b, _closeList = 0x5d;
 
+// alloc-cold: a mesh file's first load.
 /// Decodes the members [keys] of the JSON object in [bytes] from [start] to
 /// [end]. The values of the other members are scanned past and not decoded.
 /// Throws a FormatException for text that is not a JSON object.
