@@ -482,8 +482,9 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   the store commits each region's pages as it grows, the tablet's times and a run of Ep205 from its start.
 - **The save at a switch:** Ep205's autosaves near 2140 s take 20 to 22 ms on the workstation, headless: a walk over
   about 29,000 property sets, 7,000 to 8,000 of them runtime sets, and the copies of the 290 to 350 runtime sets that
-  changed. The first save after a snapshot's restore takes 35 to 45 ms in real time, 7 to 10 ms of it for the
-  index of the bundle's 27,000 entries. The restore compares the saved entries of 74 bundles with their runtime sets
-  in 41 to 96 ms. Not checked: a Continue from the user store in the player, Windows.
+  changed. The first save after a snapshot's restore takes 25 to 45 ms in real time, 6 to 10 ms of it for the
+  index of the bundle's 27,000 entries. The restore compares the saved entries with their runtime sets in about
+  25 ms. It leaves out a saved bundle whose first 32 saved sets have no equal entry, which is 73 of Ep205's 74. Not
+  checked: a Continue from the user store in the player, Windows.
 - **ECS area 2** (property deltas, live agents and attachments in the store, branches `fix-ecs5b` and prismarine
   `ecs5`) is parked: its applies were slower than the snapshot's.
