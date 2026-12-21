@@ -233,7 +233,9 @@ with a `packages/` folder but attaches no extension logs that the game runs with
 |---|---|---|
 | `bindLua(ctx)` | a new Lua state, after the engine's bindings and before any script | its Lua values; the objects made take ids from 2^48 on (`SessionExtensions.apart`, one range for every extension) and the game's objects keep their ids and `pairs` order |
 | `scriptRan(ctx, name)` | after a script of `RunScriptFile` ran to its end | a mod's module file of that script |
-| `tickStarted(s)` | the start of a tick, after the clock moved | the clock of its model |
+| `booted(ctx)` | after the engine script and the system script of a new Lua state | the players' `init.lua` files |
+| `tickStarted(s)` | the start of a tick, after the clock moved | the clock of its model, the steps of each mod |
+| `scriptError(message)` | a line of the session's log that starts with `ScriptError` | the errors of each mod |
 | `post(event)`, `deliverInput(s)` | a host's `ExtensionOp` (`GameSession.postExtension`), delivered at the tick's input step after the input maps | route events, recorded in the frame's line under the extension's id |
 | `afterTick(s)` | before the host takes the frame message (the extractor, `corpus.dart replay` after each tick) | reads the game, read only |
 | `takeFrame()` | the frame message | its part of `FrameSnapshot.extensions`, by id, to the UI isolate's and the build isolate's `GameView` |
@@ -241,6 +243,8 @@ with a `packages/` folder but attaches no extension logs that the game runs with
 | `GameExtension.audioBanks(slice)` | before a session's audio output or a capture's engine is made (`GameExtensions.audioBanksOf`) | the bank folders, of any overlay, that the audio loads after the slice's own ([audio](audio.md) "Extra banks") |
 | `replacedScenes` | the overlay model and the views' drawn scenes | the scenes it draws in the renderer's place |
 | `snapObjects` | a snapshot | its section, written after the game's roots |
+| `snapId` | a snapshot's header, in place of the extension's id | the player's mods with their files' hashes |
+| `routeHeader`, `routeStarted(header)` | a recording's start; a replay's session before its first script | the player's mods with their options |
 | `dump()` | a debug dump | its state under its id in `state.json` |
 
 On the player's side each registered extension gives an `ExtensionView` to every `GameView`
@@ -267,6 +271,28 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - A new Lua state (LoadScript) starts with an empty model, no bindings and no module files run.
 - A mod file's error (its load or its run) is logged as a ScriptError and ends that file; the shipped module has run
   before it and the game goes on as without the mod.
+
+#### The player's mods
+
+A mod that the player added ([design](../superpowers/specs/2026-12-21-player-mods-design.md)) runs in the UI mod's
+extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mods of a slice, the lowest first.
+
+- `init.lua` runs once per Lua state, after the boot scripts. `scripts/<Module>.lua` runs after the shipped script and
+  after the UI mod's file of that name, for every mod that has one. A script of the boot, such as `Subtitle.lua`, runs
+  its mod files before `init.lua`. A part that both need goes into a file of its own for `Mod.Require(path)`, which
+  runs once and gives the same value to each caller.
+- Each file gets `PrismUI` and `Mod` as its arguments. All files of a mod share one table of globals over `_G`.
+  A mod's screen `main` is `<id>.main` in the UI model. Its pause entry sends `open` to the screen's `OnInput`.
+- A mod has 1,000,000 steps per tick (`modSteps`). A step is a function entry or a turn of a loop in the mod's own
+  code (prismarine_lua, `LuaMeter`). A million turns of an empty loop last about 65 ms on the Mac. The UI mod's files
+  took 202 steps in their busiest tick of the treasure room with its pause menu.
+- A mod without steps left is stopped for the session. Its screens close and its files and callbacks no longer run. A
+  function that it put into the game's tables raises the same error on each call.
+- An error's text starts with the mod's id and file. The screen `player_mods` of the UI model holds the count, the
+  first text and the stop of each mod, its pause entries as `<id>#pause<n>` and takes the options that the player
+  changes in play as `option:<option>` events, which a route records.
+- A snapshot restores only with the same mods with the same files. A route lists its mods in its header. A replay takes
+  the recorded options and logs each mod that differs.
 
 #### Bindings
 

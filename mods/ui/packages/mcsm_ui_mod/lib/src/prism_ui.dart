@@ -19,7 +19,7 @@ import 'prism_ui_state.dart';
 void bindPrismUiApi(LuaContext ctx, PrismUiState ui) {
   ui.reset();
   // alloc: the binding, made once per Lua state
-  final t = _table(ctx, ui);
+  final t = prismUiTable(ctx, ui);
   final require = ctx.vm.globals.get('require');
   ctx.vm.globals.set(
     'require',
@@ -35,11 +35,15 @@ void bindPrismUiApi(LuaContext ctx, PrismUiState ui) {
         L.push(a);
       }
       L.call(args.length, luaMultRet);
-      if (name != null) runModFile(ctx, ui, L, t, name);
+      if (name != null) {
+        runModFile(ctx, ui, L, t, name);
+        ui.mods?.scriptRan(ctx, L, name);
+      }
       return L.getTop();
     }, 'require'),
   );
   ui.tables[ctx] = t;
+  ui.mods?.bind(ctx);
 }
 
 // alloc-cold: once per module file and Lua state.
@@ -62,7 +66,7 @@ void runModFile(
     final LuaFunction chunk;
     try {
       chunk = ctx.vm.load(bytes, '@${path.split('/').last}');
-    } on LuaError catch (e) {
+    } on LuaLoadError catch (e) {
       ctx.session.log('ScriptError: ${e.message}');
       return;
     }
@@ -86,19 +90,24 @@ void runModFile(
 }
 
 // alloc-setup: binds once; its closures are what the scripts call.
-LuaTable _table(LuaContext ctx, PrismUiState ui) {
+/// Makes the PrismUI table over [ui]. A player's mod gets a table of its own
+/// whose screens have [prefix] before their names in the model.
+LuaTable prismUiTable(LuaContext ctx, PrismUiState ui, {String prefix = ''}) {
   final model = ui.model;
   final t = LuaTable();
   String str(LuaThread L, int i) => luaText(L.toStr(i) ?? '');
+  String screenOf(LuaThread L) =>
+      // alloc: a mod's own call
+      prefix.isEmpty ? str(L, 1) : '$prefix${str(L, 1)}';
   // alloc: the binding, made once per Lua state
   void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));
 
   fn('Open', (L) {
-    model.open(str(L, 1));
+    model.open(screenOf(L));
     return 0;
   });
   fn('Close', (L) {
-    model.close(str(L, 1));
+    model.close(screenOf(L));
     return 0;
   });
   fn('DebugMenuAllowed', (L) {
@@ -106,12 +115,12 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
     return 1;
   });
   fn('IsOpen', (L) {
-    L.push(model.isOpen(str(L, 1)));
+    L.push(model.isOpen(screenOf(L)));
     return 1;
   });
   fn('Set', (L) {
     final v = L.arg(4);
-    model.set(str(L, 1), str(L, 2), str(L, 3), switch (v) {
+    model.set(screenOf(L), str(L, 2), str(L, 3), switch (v) {
       final String s => luaText(s),
       final double _ || final bool _ || null => v,
       _ => L.luaError('PrismUI.Set: a value is a bool, number or string'),
@@ -119,12 +128,12 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
     return 0;
   });
   fn('Get', (L) {
-    final v = model.get(str(L, 1), str(L, 2), str(L, 3));
+    final v = model.get(screenOf(L), str(L, 2), str(L, 3));
     L.push(v is String ? luaString(v) : v);
     return 1;
   });
   fn('Bind', (L) {
-    final screen = str(L, 1), item = str(L, 2), key = str(L, 3);
+    final screen = screenOf(L), item = str(L, 2), key = str(L, 3);
     final kind = switch (L.toStr(4)) {
       'prop' => UiBindKind.prop,
       'text' => UiBindKind.text,
@@ -161,7 +170,7 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
     return 0;
   });
   fn('Unbind', (L) {
-    _unbind(ui, str(L, 1), str(L, 2), str(L, 3));
+    _unbind(ui, screenOf(L), str(L, 2), str(L, 3));
     return 0;
   });
   fn('Replace', (L) {
@@ -175,7 +184,7 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
     return 0;
   });
   fn('OnInput', (L) {
-    final screen = str(L, 1);
+    final screen = screenOf(L);
     final f = L.arg(2);
     f is LuaFunction ? ui.inputs[screen] = f : ui.inputs.remove(screen);
     return 0;
@@ -195,6 +204,7 @@ void _unbind(PrismUiState ui, String screen, String item, String key) => ui
 void deliverUiEvents(GameSession s, PrismUiState ui) {
   if (ui.pending.isEmpty) return;
   for (final e in ui.pending) {
+    if (ui.mods?.deliver(s, e) ?? false) continue;
     final f = ui.inputs[e.screen];
     if (f == null) {
       s.log('ScriptError: UI input for ${e.screen}, which takes none');

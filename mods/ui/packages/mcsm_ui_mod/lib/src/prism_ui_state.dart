@@ -13,6 +13,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
+import 'mod_scripts.dart';
 import 'prism_ui.dart';
 import 'ui_agent_binding.dart';
 import 'ui_chore_sounds.dart';
@@ -113,7 +114,14 @@ final class UiBinding {
 /// The UI state of a session whose stack holds a UI mod, the UI mod's
 /// extension state. It is sim state and a snapshot holds it.
 final class PrismUiState extends GameExtensionState {
+  PrismUiState([List<PlayerMod> mods = const [], void Function(String)? log]) {
+    this.mods = mods.isEmpty ? null : ModScripts(this, mods, log ?? (_) {});
+  }
+
   final model = UiModel();
+
+  /// The player's mods, null for a session without any.
+  late final ModScripts? mods;
 
   /// The Lua function of each screen that receives its input
   /// (`PrismUI.OnInput`).
@@ -141,18 +149,42 @@ final class PrismUiState extends GameExtensionState {
   void bindLua(LuaContext ctx) => bindPrismUiApi(ctx, this);
 
   @override
+  void booted(LuaContext ctx) => mods?.booted(ctx);
+
+  @override
   void scriptRan(LuaContext ctx, String name) {
     if (tables[ctx] case final t?) runModFile(ctx, this, null, t, name);
+    mods?.scriptRan(ctx, null, name);
   }
 
   @override
-  void tickStarted(GameSession s) => model.clock = s.clock;
+  void scriptError(String message) => mods?.scriptError(message);
+
+  @override
+  String? get snapId => mods == null ? null : 'ui with the mods ${mods!.key}';
+
+  @override
+  Map<String, Object?>? get routeHeader =>
+      mods == null ? null : {'mods': mods!.toHeader()};
+
+  @override
+  void routeStarted(Map<String, Object?> header) =>
+      mods?.routeStarted(header['mods']);
+
+  @override
+  void tickStarted(GameSession s) {
+    model.clock = s.clock;
+    mods?.tickStarted(s);
+  }
 
   @override
   void post(Object event) => pending.add(event as UiEvent);
 
   @override
-  void deliverInput(GameSession s) => deliverUiEvents(s, this);
+  void deliverInput(GameSession s) {
+    deliverUiEvents(s, this);
+    mods?.everyTick(s);
+  }
 
   @override
   void afterTick(GameSession s) {
@@ -178,7 +210,7 @@ final class PrismUiState extends GameExtensionState {
   Set<String> get replacedScenes => model.replaced;
 
   @override
-  List<Object> get snapObjects => [this, model];
+  List<Object> get snapObjects => [this, model, ?mods];
 
   /// Each open screen's items with their values.
   @override
@@ -342,6 +374,7 @@ final _visible = symbolOfLua('Runtime: Visible');
 /// Registers the codecs of the UI state.
 void registerPrismUiSnap(SnapRegistry reg) {
   registerUiSnap(reg);
+  registerModSnap(reg);
   reg.codec<PrismUiState>(
     'ui.PrismUiState',
     write: (w, s) => s.snapWrite(w),

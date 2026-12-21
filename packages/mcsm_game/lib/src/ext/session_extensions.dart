@@ -14,11 +14,11 @@ import 'extension.dart';
 final class SessionExtensions {
   SessionExtensions._(this.extensions, this.states);
 
+  // alloc-cold: once per session.
   /// Attaches every registered extension that the game folder of [s] at
   /// [slice] enables. A mod of the folder that carries Dart packages but
   /// attaches no extension is stated in [GameSession.log]. The game then
   /// runs without the mod's code.
-  // alloc-cold: once per session.
   factory SessionExtensions.attach(GameSession s, String slice) {
     final extensions = <GameExtension>[];
     final states = <GameExtensionState>[];
@@ -90,6 +90,33 @@ final class SessionExtensions {
     }
   }
 
+  // alloc-cold: once per Lua state.
+  void booted(LuaContext ctx) {
+    for (final st in states) {
+      st.booted(ctx);
+    }
+  }
+
+  // alloc-cold: an error of a script.
+  void scriptError(String message) {
+    for (final st in states) {
+      st.scriptError(message);
+    }
+  }
+
+  // alloc-cold: once per recording.
+  /// The extensions' entries of a route's header.
+  Map<String, Object?> get routeHeader => {
+    for (final st in states) ...?st.routeHeader,
+  };
+
+  // alloc-cold: once per replay.
+  void routeStarted(Map<String, Object?> header) {
+    for (final st in states) {
+      st.routeStarted(header);
+    }
+  }
+
   void scriptRan(LuaContext ctx, String name) {
     for (final st in states) {
       st.scriptRan(ctx, name);
@@ -141,33 +168,38 @@ final class SessionExtensions {
     return false;
   }
 
-  /// The objects of the extensions' snapshot sections, this host first.
   // alloc-cold: once per snapshot.
+  /// The objects of the extensions' snapshot sections, this host first.
   List<Object> get snapObjects => [
     if (!isEmpty) this,
     for (final st in states) ...st.snapObjects,
   ];
 
+  /// The id of extension [i] in a snapshot's header.
+  String _snapId(int i) => states[i].snapId ?? extensions[i].id;
+
+  // alloc-cold: once per snapshot.
   /// Writes the snapshot header's list of the extensions, each by its id
   /// and version.
-  // alloc-cold: once per snapshot.
   void writeHeader(SnapWriter w) {
     w.uint(extensions.length);
-    for (final e in extensions) {
+    for (var i = 0; i < extensions.length; i++) {
       w
-        ..str(e.id)
-        ..uint(e.version);
+        ..str(_snapId(i))
+        ..uint(extensions[i].version);
     }
   }
 
+  // alloc-cold: once per restore.
   /// Reads the list of [writeHeader] and throws when it is not the list of
   /// this session's extensions.
-  // alloc-cold: once per restore.
   void checkHeader(SnapReader r) {
     final n = r.uint();
     final theirs = [for (var i = 0; i < n; i++) (r.str(), r.uint())];
+    final ids = [for (var i = 0; i < extensions.length; i++) _snapId(i)];
     for (final (id, version) in theirs) {
-      final e = extensionOf(id);
+      final at = ids.indexOf(id);
+      final e = at < 0 ? null : extensions[at];
       if (e == null) {
         throw SnapError(
           'the snapshot holds the extension $id, which this game folder '
@@ -181,15 +213,15 @@ final class SessionExtensions {
         );
       }
     }
-    for (final e in extensions) {
-      if (!theirs.any((t) => t.$1 == e.id)) {
+    for (final id in ids) {
+      if (!theirs.any((t) => t.$1 == id)) {
         throw SnapError(
-          'the snapshot was taken without the extension ${e.id}, which '
+          'the snapshot was taken without the extension $id, which '
           'this game folder has',
         );
       }
     }
-    if (theirs.indexed.any((t) => extensions[t.$1].id != t.$2.$1)) {
+    if (theirs.indexed.any((t) => ids[t.$1] != t.$2.$1)) {
       throw SnapError('the snapshot holds the extensions in another order');
     }
   }

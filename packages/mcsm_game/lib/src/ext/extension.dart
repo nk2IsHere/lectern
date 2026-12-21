@@ -56,6 +56,10 @@ abstract class GameExtensionState {
   /// ([SessionExtensions.apart]).
   void bindLua(LuaContext ctx) {}
 
+  /// Runs when the boot scripts of [ctx] ran, before the script that the
+  /// game loads into it.
+  void booted(LuaContext ctx) {}
+
   /// Runs after the script [name] ran to its end in [ctx].
   void scriptRan(LuaContext ctx, String name) {}
 
@@ -86,6 +90,22 @@ abstract class GameExtensionState {
   /// The scenes that the extension draws in the renderer's place, by their
   /// lower-cased names. They keep running.
   Set<String> get replacedScenes => const {};
+
+  /// Takes a script error that the session logged, with its `ScriptError`
+  /// prefix.
+  void scriptError(String message) {}
+
+  /// The id that a snapshot's header gives the extension, for a state that
+  /// depends on more than the extension's version, such as the player's
+  /// mods. A session refuses a snapshot with another id. Null for the
+  /// extension's own id.
+  String? get snapId => null;
+
+  /// The state's entries of a route's header, or null for none.
+  Map<String, Object?>? get routeHeader => null;
+
+  /// Runs before a replay's session boots, with the route's [header].
+  void routeStarted(Map<String, Object?> header) {}
 
   /// The objects of its snapshot section, written in this order.
   List<Object> get snapObjects => const [];
@@ -130,9 +150,9 @@ abstract final class GameExtensions {
     _all.add(e);
   }
 
+  // alloc-cold: once per audio output.
   /// The bank folders that the registered extensions ask the audio of a
   /// session at [slice] to load beside the slice's own banks.
-  // alloc-cold: once per audio output.
   static List<String> audioBanksOf(String slice) => [
     for (final e in _all) ...e.audioBanks(slice),
   ];

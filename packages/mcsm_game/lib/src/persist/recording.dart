@@ -216,6 +216,7 @@ class InputRecorder extends RouteRecorder {
          // duster results (`host` `dust`): a replay takes those, not its own
          // renderer's.
          if (dusters) 'dusters': true,
+         ...session.extensions.routeHeader,
        }) {
     _attach();
   }
@@ -417,9 +418,12 @@ class InputReplay extends RouteReader {
     _ => (1920, 1080),
   };
 
-  /// Sets [session]'s device to the recorded run's before its boot.
-  void bootWindow(GameSession session) =>
-      session.setDevice(window.$1, window.$2);
+  /// Sets [session]'s device to the recorded run's before its boot and gives
+  /// the extensions the route's header.
+  void bootWindow(GameSession session) {
+    session.setDevice(window.$1, window.$2);
+    session.extensions.routeStarted(header);
+  }
 
   /// A verification aid for routes recorded before choices waited for the
   /// running line. `MCSM_ROUTE_HOLD_CHOICES=<the

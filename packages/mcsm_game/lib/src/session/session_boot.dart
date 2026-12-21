@@ -108,6 +108,7 @@ extension GameSessionBoot on GameSession {
         lua.sm.pcallMain(fn, [f]);
       }
     }
+    extensions.booted(lua);
   }
 
   /// `ResetGame`: a request, processed at frame step 10.

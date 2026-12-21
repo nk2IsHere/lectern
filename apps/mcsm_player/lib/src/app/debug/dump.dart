@@ -85,6 +85,15 @@ Map<String, Object?> stateDump(GameSession g, {int logTail = 300}) {
   };
 }
 
+/// The player's mods of [g] for a dump's README, a line for each.
+String modLines(GameSession g) => [
+  if (g.extensions.routeHeader['mods'] case final List mods)
+    for (final m in mods)
+      if (m is Map)
+        'Mod: ${m['id']} ${m['version']}, files ${m['hash']}, '
+            'options ${jsonEncode(m['options'])}\n',
+].join();
+
 /// Writes `dumps/<n>/` under [runDir]: `state.json`, [screenshot] (PNG),
 /// `route.jsonl` and a `README` with the command that reproduces it.
 /// Returns the directory.
@@ -114,7 +123,8 @@ Directory writeDump(
   File('${dir.path}/README').writeAsStringSync(
     'Reproduce: prismarine run --app=apps/mcsm_player -- '
     '--route=${dir.path}/route.jsonl --start-at=t:${g.runtime.time.toStringAsFixed(3)}'
-    '${slice == null ? '' : ' (slice $slice)'}\n',
+    '${slice == null ? '' : ' (slice $slice)'}\n'
+    '${modLines(g)}',
   );
   return dir;
 }

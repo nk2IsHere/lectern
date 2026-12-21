@@ -5,6 +5,7 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
@@ -26,8 +27,13 @@ final class UiModExtension extends GameExtension {
   int get version => 1;
 
   @override
-  GameExtensionState? attach(GameSession session) =>
-      PrismUiState.wanted(session.slice.root) ? PrismUiState() : null;
+  GameExtensionState? attach(GameSession session) {
+    final slice = session.slice.root;
+    final mods = PlayerMods.active(slice);
+    return mods.isEmpty && !PrismUiState.wanted(slice)
+        ? null
+        : PrismUiState(mods, session.log);
+  }
 
   @override
   void registerSnap(SnapRegistry reg) => registerPrismUiSnap(reg);

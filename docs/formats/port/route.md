@@ -23,6 +23,7 @@ How routes are used is in [player](../../areas/player.md) "Recordings and replay
 | `window` | the device size the run booted with, `[width, height]` (absent: 1920 × 1080) |
 | `probeChunks` | probe routes only: the Lua chunks the probe ran, in first-use order (below) |
 | `dusters` | `true` (the player's runs): the frames carry the renderer's Enlighten duster results (`host` `dust`, below); a player replaying the route drops its own renderer's |
+| `mods` | the player's mods of the run, the lowest first, each with its `id`, `version`, `hash` of its files and `options`; absent without mods |
 
 - Runs with no route to take a seed from (captures, headless tools, tests, new-game corpus recordings) use the fixed seed 1793318400.
 - The seed is never 0: the exe's `time()` never returns 0, and seed 0 leaves the engine RNG in its all-zero state; see [lua-runtime](../telltale/lua-runtime.md) "The all-zero state".

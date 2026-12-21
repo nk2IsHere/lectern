@@ -47,7 +47,7 @@ The decompressed body is one `prismarine_snap` stream: unsigned integers as LEB1
 In order:
 1. `gameSnapshotVersion` (uint); a body of another version is refused.
 2. The Lua state's flags (int): bit 0, its container metatable was made; bit 1, it is the session's first Lua state (built over stubs of every engine name); bit 2, a UI mod's state of the format before extensions, which this build refuses; bit 3, the session has extensions, whose list follows.
-3. With bit 3, the extensions in their order: their count (uint), then each extension's id (str) and version (uint); a reader whose session's list differs refuses the body.
+3. With bit 3, the extensions in their order: their count (uint), then each extension's id (str) and version (uint), the id of the UI mod's extension being `ui with the mods <id> <version> <hash>, …` in a session with player's mods; a reader whose session's list differs refuses the body.
 4. A boot signature (int): FNV-1a over the count, kinds and native names of the Lua state's boot objects; a reader whose build makes the state differently refuses the body.
 5. The state of the known roots, which the fresh session already has and both sides register in the same order: the slice, the session, the runtime with its properties, chore engine, world, idle manager and camera director, the dialog manager and its host, the Lua context, VM, script manager, objects and object cache, the scenes, the subtitles, the RNG, the pad poll, with extensions the extensions' host (their next Lua id) and each extension's section (the UI mod's: its state with the bindings, the screens' input functions, the pending UI events and the module files run, then the UI model), then the host's extras.
 6. The weak tables, for the keys the stream holds.

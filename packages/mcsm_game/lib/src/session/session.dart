@@ -150,13 +150,22 @@ class GameSession implements SceneHooks {
   }) : assert(time == null || timeSeed == null, 'time or timeSeed, not both'),
        assert(timeSeed != 0, 'time seed 0: the engine RNG sticks at 0'),
        slice = _SessionSlice(resolveSlice(slicePath), log ?? ((_) {})),
-       log = log ?? ((_) {}),
+       _log = log ?? ((_) {}),
        _time = time {
     _wire(resolveSlice(slicePath), preload);
   }
 
   final SliceIndex slice;
-  final void Function(String) log;
+  final void Function(String) _log;
+
+  /// Logs a line. The extensions see each script error too.
+  // alloc: once per session
+  late final void Function(String) log = _logLine;
+
+  void _logLine(String m) {
+    _log(m);
+    if (m.startsWith('ScriptError')) extensions.scriptError(m);
+  }
 
   /// The worker isolates that the session's poses mix on, none for 0.
   final int poseWorkers;

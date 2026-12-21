@@ -121,8 +121,8 @@ A tab Mods in Settings, between Gameplay and Game, in the look of the other tabs
 
 - Every mod's file for a script runs, not only the top one. The UI mod's file is first, then the players' mods from
   the lowest to the highest in the order. A later one wraps the functions as the earlier ones left them.
-  `modFileOf` becomes `modFilesOf`.
-- `init.lua` runs once per Lua state after the boot scripts of the game.
+- `init.lua` runs once per Lua state after the boot scripts of the game. The mod's files for a boot script run before
+  it. `Mod.Require` shares code between them.
 - A file gets two arguments, `local PrismUI, Mod = ...`.
 - A mod's files share one environment table that falls back to `_G`. A global that the mod makes by accident stays in
   the mod. A mod changes the game with an explicit `_G.Name = …`.
@@ -137,6 +137,7 @@ A tab Mods in Settings, between Gameplay and Game, in the look of the other tabs
 | `Mod.Read(path)` | A text file of the mod as a string, nil when it is missing |
 | `Mod.Json(text)` | The table of a JSON text |
 | `Mod.Branches()` | The episode's branch table (`cooked/branches.json`) |
+| `Mod.Require(path)` | The value that a Lua file of the mod returns. The file runs once per Lua state |
 | `Mod.EveryTick(fn)` | Calls `fn` on each tick of the game |
 | `Mod.PauseEntry(label, screen)` | A button in the pause menu that opens the mod's screen |
 | `Mod.Log(text)` | A line in the log with the mod's id |
@@ -146,19 +147,18 @@ The game's own functions are there as before. `ThreadStart` starts a script thre
 ### Limits
 
 - `runModFile` catches a load error like a runtime error.
-- A mod's function has a budget of instructions per tick. The compiled code of a mod gets counting forms of the
-  backward jump, the loops and the calls, as `specialiseProto` already rewrites opcodes for the number mode. The game's
-  own Lua keeps its opcodes and costs nothing more. The budget counts instructions and not time. A replay therefore
-  stops at the same place.
+- A mod has a budget of steps per tick. A step is a function entry or a turn of a loop. The compiled code of a mod gets
+  an opcode for each step as it loads. The game's own Lua keeps its opcodes and costs nothing more. The budget counts
+  steps and not time. A replay therefore stops at the same place.
 - A mod over its budget gets a Lua error and is stopped for the session: its later files, callbacks and screens do not
   run. Its wrapped functions stay in the game's tables. They raise the same error on each call and the game's script
   that called them ends there. The page and a notice in play recommend a restart of the episode without the mod.
 - `string.rep` and `table.concat` of a mod refuse a result over 16 MB.
-- The budget's number comes from a measurement of our own UI mod's files, with a wide margin.
+- The budget is 1,000,000 steps, about 65 ms of an empty loop on the Mac. Our own UI mod's files take 202 at most.
 
 ### Errors
 
-A script error carries the id of its mod by the chunk's name, `@<id>/scripts/<file>`. The session keeps the count and
+A script error carries the id of its mod by the chunk's name, `=<id>/scripts/<file>`. The session keeps the count and
 the first text per mod. The Mods page shows them after the session and Copy Error copies them with the versions.
 
 ## Screens
