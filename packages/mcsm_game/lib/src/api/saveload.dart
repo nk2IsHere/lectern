@@ -130,14 +130,18 @@ PropSet _kept(PropSet old, PropSet set) {
 // alloc-cold: once per snapshot's restore
 /// Records each entry of the saved bundles that equals its runtime set as
 /// that set's copy, with the set's resource name. The first save after a
-/// snapshot's restore then copies only the sets that changed.
+/// snapshot's restore then copies only the sets that changed. A bundle whose
+/// first [_adoptProbe] saved sets have no equal entry is left out, and a
+/// save into it compares its entries then.
 void adoptSavedCopies(GameSession s) {
   for (final MapEntry(key: bundle, value: save)
       in s.resources.saveGames.entries) {
     final entries = s.resources.bundles[bundle];
     if (entries == null) continue;
+    var seen = 0, kept = 0;
     for (final MapEntry(key: name, value: setName)
         in save.runtimeSets.entries) {
+      if (++seen > _adoptProbe && kept == 0) break;
       final old = entries[name];
       if (old == null || _sources[old] != null) continue;
       final set = s.runtime.props.namedOrNull(setName);
@@ -145,10 +149,13 @@ void adoptSavedCopies(GameSession s) {
       if (_sameCopy(s, old, set, 'bundle:$bundle/$name')) {
         _sources[old] = (set: set, setEdits: set.edits, copyEdits: old.edits);
         runtimeSetName(s, set);
+        kept++;
       }
     }
   }
 }
+
+const _adoptProbe = 32;
 
 /// Whether [old] holds what [_clone] of [set] named [copyName] would hold:
 /// the name, no flags, no write target, the same parents and the same own
