@@ -168,7 +168,9 @@ byte (`route_plan --digests`).
   mirrors in asset tables. The look-at solve stays in the chore engine. Each binding's time, contribution, chore time and length are a `Clock`
   component of the pose store, advanced by a chunk system (`ClockStep`) once per nesting depth on the pose workers. The Mover writes kept values in place. A property set keeps its parents' answers while the store's
   structure holds (`_InheritedKeys`). A save keeps a bundle's copy of a runtime set while neither set changed since
-  the copy (`PropSet.edits`) and keeps its index of the bundle's entries by Symbol between saves (`BundleEntries`).
+  the copy (`PropSet.edits`) and keeps its index of the bundle's entries by Symbol between saves (`BundleEntries`). A
+  snapshot's restore and a LoadGame record the saved entries that equal their runtime sets as their copies
+  (`adoptSavedCopies`), and a save keeps an entry of no record that holds what a new copy would hold.
 
 ### Loads off the frame
 
@@ -479,7 +481,9 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   their entries when the sets pass a power of two: 2.5 to 6 ms at 65,536 sets, headless. Not checked: Windows, where
   the store commits each region's pages as it grows, the tablet's times and a run of Ep205 from its start.
 - **The save at a switch:** Ep205's autosaves near 2140 s take 20 to 22 ms on the workstation, headless: a walk over
-  about 29,000 property sets and the copies of the 290 to 350 runtime sets that changed. The first save after a load or
-  a snapshot's restore copies all of about 3,400 sets, about 70 ms.
+  about 29,000 property sets, 7,000 to 8,000 of them runtime sets, and the copies of the 290 to 350 runtime sets that
+  changed. The first save after a snapshot's restore takes 35 to 45 ms in real time, 7 to 10 ms of it for the
+  index of the bundle's 27,000 entries. The restore compares the saved entries of 74 bundles with their runtime sets
+  in 41 to 96 ms. Not checked: a Continue from the user store in the player, Windows.
 - **ECS area 2** (property deltas, live agents and attachments in the store, branches `fix-ecs5b` and prismarine
   `ecs5`) is parked: its applies were slower than the snapshot's.
