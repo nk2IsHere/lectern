@@ -10,6 +10,10 @@ const _aheadListedMax = 1024;
 /// The longest a background warm-up waits for the files of its next draw.
 const _aheadReadWaitMs = 500;
 
+/// The worker that decodes the headers of the meshes read ahead
+/// (Assets.heads) for every render host. It ends after 30 s without a job.
+final _meshHeads = JobPool(workers: 1);
+
 final _mem = MemLog('ui', figures: _pcmFigures);
 
 // alloc-cold: a diagnostics line now and then.

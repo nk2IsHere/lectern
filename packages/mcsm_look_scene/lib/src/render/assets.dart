@@ -6,9 +6,11 @@ import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart' show JobPool;
 import 'package:prismarine_render/prismarine_render.dart';
 
 import 'frame_programs.dart';
+import 'mesh_heads.dart';
 import 'texture_upload.dart';
 
 /// A slice's GPU assets, loaded on first use and kept: the translated
@@ -27,12 +29,17 @@ class Assets implements RenderAssets {
     this.files,
     this.library,
     this.pulledLibrary = false,
+    this.heads,
   }) : own = own ?? FramePrograms.loaded,
        backend =
            backend ?? (Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan');
 
   /// Our own programs (the app's), found beside the slice's by their ids.
   final FramePrograms? own;
+
+  /// The pool whose workers decode the headers of the meshes read ahead
+  /// ([readAhead]), or null to decode them where a mesh is made.
+  final JobPool? heads;
 
   /// The cooked programs that hold the episode's library forms of
   /// mesh_clustered (`MeshLibrary/`) and of the depth effects
@@ -477,6 +484,7 @@ class Assets implements RenderAssets {
     } else {
       final rel = 'meshes/$stem.glb';
       final ahead = _takeAhead(rel);
+      final header = _headsAhead.remove(rel);
       final f =
           sliceGameFile(slice, rel) ?? (throw StateError('no mesh $stem'));
       // The GPU holds the streams once they are made: the bytes read here
@@ -484,7 +492,7 @@ class Assets implements RenderAssets {
       final read = ahead == null && _dropMeshBytes ? f.readOwned() : null;
       final GpuMesh m;
       try {
-        s = MeshStreams.parse(ahead ?? read?.bytes ?? f.view());
+        s = MeshStreams.parse(ahead ?? read?.bytes ?? f.view(), header: header);
         gpu.GpuMemory.tag = 'buffer.mesh';
         m = GpuMesh(s, droppedInputs);
         gpu.GpuMemory.tag = null;
@@ -508,6 +516,11 @@ class Assets implements RenderAssets {
   /// not taken yet, by their path in the slice; the paths being read and
   /// waiting to be; their bytes in all.
   final _bytesAhead = <String, Uint8List>{};
+
+  /// The mesh files read ahead whose headers a worker of [heads] decodes,
+  /// and the headers decoded, by path.
+  final _headsWaiting = <String>{};
+  final _headsAhead = <String, Map<String, Object?>>{};
   final _readingAhead = <String>{};
   final _aheadQueue = <String>[];
   int _aheadBytes = 0, _aheadRunning = 0;
@@ -558,9 +571,9 @@ class Assets implements RenderAssets {
   }
 
   /// Queues [path] for a read ahead when [room] allows. Returns true while
-  /// it is being read or waits to be.
+  /// it is being read or waits to be, or its header is being decoded.
   bool _queueAhead(String path, bool room) {
-    if (_bytesAhead.containsKey(path)) return false;
+    if (_bytesAhead.containsKey(path)) return _headsWaiting.contains(path);
     if (_readingAhead.contains(path)) return true;
     // A file the slice lacks is not waited for, and its load reports it.
     if (!room || sliceGameFile(slice, path) == null) return false;
@@ -597,6 +610,7 @@ class Assets implements RenderAssets {
                 if (!_readingAhead.remove(paths[i])) continue;
                 _bytesAhead[paths[i]] = all[i];
                 _aheadBytes += all[i].length;
+                _decodeHead(paths[i], all[i]);
               }
             },
             onError: (Object _) {
@@ -608,6 +622,24 @@ class Assets implements RenderAssets {
             _pumpAhead();
           });
     }
+  }
+
+  /// Decodes the header of mesh file [path] on a worker of [heads].
+  void _decodeHead(String path, Uint8List bytes) {
+    final pool = heads;
+    if (pool == null || !path.startsWith('meshes/')) return;
+    final Future<Map<String, Object?>> job;
+    try {
+      job = meshHeaderOn(pool, bytes);
+    } on FormatException {
+      // Not a glb: the mesh's load reports it.
+      return;
+    }
+    _headsWaiting.add(path);
+    job.then((h) {
+      // Taken or let go meanwhile: the load decoded it itself.
+      if (_headsWaiting.remove(path)) _headsAhead[path] = h;
+    }, onError: (Object _) => _headsWaiting.remove(path));
   }
 
   /// The bytes one worker reads in a batch of an archive's entries.
@@ -643,6 +675,7 @@ class Assets implements RenderAssets {
   Uint8List? _takeAhead(String path) {
     if (_readingAhead.isEmpty && _bytesAhead.isEmpty) return null;
     _readingAhead.remove(path);
+    _headsWaiting.remove(path);
     final b = _bytesAhead.remove(path);
     if (b != null) _aheadBytes -= b.length;
     return b;
@@ -653,6 +686,8 @@ class Assets implements RenderAssets {
   void forgetAhead() {
     _bytesAhead.clear();
     _readingAhead.clear();
+    _headsWaiting.clear();
+    _headsAhead.clear();
     _aheadQueue.clear();
     _aheadBytes = 0;
   }
