@@ -28,7 +28,7 @@ class BundleEntries extends MapBase<String, PropSet> {
     if (kept != null && _indexAt == _changes) return kept;
     final out = <int, String>{};
     for (final k in _m.keys) {
-      out.putIfAbsent(symbolOfName(k), () => k);
+      out[symbolOfName(k)] ??= k;
     }
     return out;
   }
