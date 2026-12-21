@@ -99,7 +99,12 @@ final class Rows {
       pools: {
         'PropRecords.crc': records,
         'PropRecords.info': records,
+        'PropRecords.words': records,
         'PropIndex.entries': records * 2 + 1,
+        'PropParents.ids': 0,
+        'PropFound.crc': 0,
+        'PropFound.owner': 0,
+        'PropFound.hash': 0,
       },
       slots: 2,
     );
