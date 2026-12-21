@@ -476,7 +476,24 @@ List<DrawPlan> potentialDrawsOf(
   List<MeshDraw> shadows,
 ) {
   final out = <DrawPlan>[];
-  void add(int passType, MeshDraw d, [int passBits = 0, Stencil? stencil]) {
+  for (final d in draws) {
+    addPotentialDraws(f, d, out);
+  }
+  for (final d in shadows) {
+    addPotentialDraws(f, d, out, shadow: true);
+  }
+  return out;
+}
+
+/// Adds the draws of [potentialDrawsOf] for one mesh draw [d], a
+/// shadow-batch one when [shadow], to [out].
+void addPotentialDraws(
+  BuildFrame f,
+  MeshDraw d,
+  List<DrawPlan> out, {
+  bool shadow = false,
+}) {
+  void add(int passType, [int passBits = 0, Stencil? stencil]) {
     final p = meshDrawPlan(
       f,
       d,
@@ -488,20 +505,18 @@ List<DrawPlan> potentialDrawsOf(
     if (p != null) out.add(p);
   }
 
-  for (final d in draws) {
-    // With the G-buffer pass's stencil, as it draws them: the runner makes
-    // their pipeline states ahead with the draw's state.
-    if (!d.translucent) add(5, d, 0, gBufferStencil);
-    add(0, d);
-    if (d.predrawsDepth) {
-      final p = _depthPreDraw(f, d, needs: true);
-      if (p != null) out.add(p);
-    }
-    add(2, d, localShadowClipPlanes);
-    if (d.cinRig != null && !d.translucent) add(1, d);
+  if (shadow) {
+    add(2, meshShadowCascade);
+    return;
   }
-  for (final d in shadows) {
-    add(2, d, meshShadowCascade);
+  // With the G-buffer pass's stencil, as it draws them: the runner makes
+  // their pipeline states ahead with the draw's state.
+  if (!d.translucent) add(5, 0, gBufferStencil);
+  add(0);
+  if (d.predrawsDepth) {
+    final p = _depthPreDraw(f, d, needs: true);
+    if (p != null) out.add(p);
   }
-  return out;
+  add(2, localShadowClipPlanes);
+  if (d.cinRig != null && !d.translucent) add(1);
 }

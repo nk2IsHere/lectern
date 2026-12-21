@@ -116,7 +116,7 @@ void main() {
     }
   }, skip: skipEpisode);
 
-  test('a warm-up a few agents at a time lists what one at once does, '
+  test('a warm-up a few draws at a time lists what one at once does, '
       'and the frame is the same', () {
     final source = _entered(slice, 'OrderHallTreasureRoom201');
     final index = ShaderIndex.load(slice)!;
@@ -127,12 +127,21 @@ void main() {
     final plain = EffectPasses(index);
     final warm = paced.warmScene(source, own: true)!;
     final parts = <DrawPlan>[];
-    var chunks = 0;
+    var chunks = 0, split = 0;
+    String agentOf(DrawPlan d) => d.label.split('/').first;
     while (!warm.done) {
-      parts.addAll(warm.next(budgetMs: 0));
+      final chunk = warm.next(budgetMs: 0);
+      // An agent whose draws go on in this chunk from the last one.
+      if (parts.isNotEmpty &&
+          chunk.isNotEmpty &&
+          agentOf(chunk.first) == agentOf(parts.last)) {
+        split++;
+      }
+      parts.addAll(chunk);
       chunks++;
     }
     expect(chunks, greaterThan(1));
+    expect(split, greaterThan(0), reason: 'an agent is listed in pieces');
     expect(labels(parts), labels(whole));
     String json(FramePlan p) =>
         jsonEncode(planToJson(p, (bytes) => base64.encode(bytes)));

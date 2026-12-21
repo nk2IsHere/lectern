@@ -48,10 +48,18 @@ class SceneWarm {
   /// does not hold a frame's build up (BeaconTown's terrain).
   int _read = 0;
 
+  /// The next agent's mesh and shadow-batch draws once its meshes are read,
+  /// and how many of them are listed. An agent's draws are listed a mesh
+  /// draw at a time, so one with hundreds of meshes does not hold the
+  /// listing past its budget (the key art's house blocks).
+  List<MeshDraw>? _draws;
+  List<MeshDraw> _shadows = const [];
+  int _drawn = 0;
+
   /// Whether every agent is listed.
   bool get done => _next >= _agents.length;
 
-  /// The agents listed so far, by name.
+  /// The agents listed whole so far, by name.
   final listed = <String>{};
 
   // alloc-cold: once per listing given back.
@@ -60,8 +68,9 @@ class SceneWarm {
   Set<String> get meshStems => {for (final a in _agents) ...a.meshes};
 
   /// The next agents' draws: until [budgetMs] has passed (at least one
-  /// agent's), or every agent left. Listed agents count as seen, so no
-  /// later frame lists them again (EffectPasses.potentialDraws).
+  /// mesh read or mesh draw listed), or every agent left. The draws come
+  /// in the order of one listing at once. Listed agents count as seen, so
+  /// no later frame lists them again (EffectPasses.potentialDraws).
   List<DrawPlan> next({double? budgetMs}) {
     final out = <DrawPlan>[];
     final sw = Stopwatch()..start();
@@ -70,34 +79,66 @@ class SceneWarm {
         budgetMs != null && sw.elapsedMicroseconds >= budgetMs * 1000;
     _readAhead();
     while (!done) {
-      final next = _agents[_next];
-      while (_read < next.meshes.length) {
-        try {
-          _builder.assets.read(next.meshes[_read++]);
-        } on Object {
-          // Left to the listing, which names the problem.
+      final a = _agents[_next];
+      var draws = _draws;
+      if (draws == null) {
+        while (_read < a.meshes.length) {
+          try {
+            _builder.assets.read(a.meshes[_read++]);
+          } on Object {
+            // Left to the listing, which names the problem.
+          }
+          if (spent()) return out;
         }
-        if (spent()) return out;
+        try {
+          draws = _draws = meshDrawsOf(f, [a], false);
+          _shadows = meshDrawsOf(f, [a], true);
+          _drawn = 0;
+          if (_seen && (draws.isNotEmpty || _shadows.isNotEmpty)) {
+            _builder._seen.add(a.name);
+          }
+        } on Object catch (e) {
+          _notWarmed(a, e);
+          if (spent()) break;
+          continue;
+        }
       }
-      _read = 0;
-      final a = _agents[_next++];
-      listed.add(a.name);
+      final all = draws.length + _shadows.length;
       try {
-        final draws = meshDrawsOf(f, [a], false);
-        final shadows = meshDrawsOf(f, [a], true);
-        if (draws.isNotEmpty || shadows.isNotEmpty) {
-          if (_seen) _builder._seen.add(a.name);
-          out.addAll(potentialDrawsOf(f, draws, shadows));
+        while (_drawn < all) {
+          final k = _drawn++;
+          if (k < draws.length) {
+            addPotentialDraws(f, draws[k], out);
+          } else {
+            addPotentialDraws(f, _shadows[k - draws.length], out, shadow: true);
+          }
+          if (_drawn < all && spent()) return out;
         }
       } on Object catch (e) {
-        // An agent gone since the warm-up began, or one the slice can't
-        // feed: its first frame makes it ready instead.
-        f.context.warnings.add('${a.name}: not warmed: $e');
+        _notWarmed(a, e);
+        if (spent()) break;
+        continue;
       }
+      _endAgent(a);
       if (spent()) break;
     }
     if (done && _cameras != null) _addPostColor(out);
     return out;
+  }
+
+  void _endAgent(SceneAgent a) {
+    _next++;
+    _read = 0;
+    _draws = null;
+    _shadows = const [];
+    listed.add(a.name);
+  }
+
+  /// An agent gone since the warm-up began, or one the slice can't feed:
+  /// its first frame makes it ready instead.
+  void _notWarmed(SceneAgent a, Object e) {
+    _frame.context.warnings.add('${a.name}: not warmed: $e');
+    _endAgent(a);
   }
 
   /// How many meshes past the next one to read are read ahead on workers.
