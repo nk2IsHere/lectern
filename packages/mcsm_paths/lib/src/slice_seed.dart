@@ -10,6 +10,8 @@ final class SliceSeed {
     this._dirs,
     this._places,
     this._hidden,
+    this._only,
+    this._modRoot,
     this._block,
     this._files,
     this._folders, {
@@ -20,7 +22,10 @@ final class SliceSeed {
   final String slice;
   final List<String> _dirs;
   final List<int> _places;
-  final List<List<String>?> _hidden;
+  final List<List<String>?> _hidden, _only;
+
+  /// The sender's [PlayerMods.root].
+  final String? _modRoot;
   final bool _viewed;
 
   /// The address of the native copy of the slice's held paths, 0 when the
@@ -52,6 +57,8 @@ final class SliceSeed {
       [for (final l in o._layers) l.dir],
       [for (final l in o._layers) l.place.index],
       [for (final l in o._layers) l.hidden?.toList()],
+      [for (final l in o._layers) l.only?.toList()],
+      PlayerMods.root,
       set?._block ?? 0,
       set?.files.length ?? 0,
       set?.folders.length ?? 0,
@@ -61,8 +68,12 @@ final class SliceSeed {
 
   // alloc-cold: once per job.
   /// Makes this isolate read [slice] through the sent overlays, unless it
-  /// read them already, and returns [slice].
+  /// read the same ones already, and returns [slice].
   String adopt() {
+    PlayerMods.root = _modRoot;
+    if (SliceOverlays._cache[slice] case final had? when !_same(had._layers)) {
+      SliceOverlays._cache.remove(slice);
+    }
     SliceOverlays._cache.putIfAbsent(slice, () {
       final p = Pointer<Int64>.fromAddress(_block);
       return SliceOverlays._(
@@ -73,6 +84,7 @@ final class SliceSeed {
               _dirs[i],
               _Place.values[_places[i]],
               hidden: _hidden[i]?.toSet(),
+              only: _only[i]?.toSet(),
             ),
         ],
         viewed: _viewed,
@@ -87,5 +99,13 @@ final class SliceSeed {
       );
     });
     return slice;
+  }
+
+  bool _same(List<_Layer> layers) {
+    if (layers.length != _dirs.length) return false;
+    for (var i = 0; i < layers.length; i++) {
+      if (layers[i].dir != _dirs[i]) return false;
+    }
+    return true;
   }
 }

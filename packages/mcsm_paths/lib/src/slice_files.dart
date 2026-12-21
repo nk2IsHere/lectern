@@ -13,6 +13,7 @@ import 'game_file.dart';
 import 'game_format.dart' show baseRecordFile;
 import 'list_slashed.dart';
 import 'packed_layer.dart';
+import 'player_mods.dart';
 import 'slashed.dart';
 
 part 'slice_seed.dart';
@@ -26,7 +27,9 @@ part 'slice_seed.dart';
 /// GameApp.exe mounts only the episode's sets, and a season holds every
 /// episode's files. A folder without `metadata.yml` is a slice of its own.
 /// An overlay on top may be in another directory ([pointedFolder]); its
-/// folder of an overlay's name applies on top of that overlay alone.
+/// folder of an overlay's name applies on top of that overlay alone. The
+/// prepared textures of the player's mods ([PlayerMods]) go on top of all
+/// others.
 final class SliceOverlays {
   SliceOverlays._(
     this.own,
@@ -60,6 +63,14 @@ final class SliceOverlays {
       if (l.dependency) l.dir,
   ];
 
+  /// The names of the slice and of the overlays it depends on, nearest
+  /// first. Empty for a slice of its own, which takes no mods.
+  Set<String> get stackNames => {
+    if (_viewed || File('$own/$metadataFile').existsSync())
+      for (final l in _layers)
+        if (!l.onTop) _nameOf(l.dir),
+  };
+
   /// The file in an overlay's folder that describes it.
   static const metadataFile = 'metadata.yml';
 
@@ -84,6 +95,7 @@ final class SliceOverlays {
   static void forget(String slice) {
     final s = _trim(slice);
     _cache.remove(s);
+    _views.remove(s);
     PackedLayer.forget(s);
     _folderNames.removeWhere((dir, _) => dir == s || dir.startsWith('$s/'));
   }
@@ -92,8 +104,23 @@ final class SliceOverlays {
   /// isolate's layers opened ([PackedLayer.forgetAll]).
   static void forgetAll() {
     _cache.clear();
+    _views.clear();
     _folderNames.clear();
     PackedLayer.forgetAll();
+  }
+
+  /// The views of the slices that [forgetMods] dropped. A mod does not
+  /// change them.
+  static final _views = <String, _EpisodeView>{};
+
+  /// Drops the stack of every slice after a change of the player's mods.
+  /// The next lookup reads the mods again.
+  static void forgetMods() {
+    for (final o in _cache.values) {
+      if (o._viewRead case final v?) _views[o.own] = v;
+    }
+    _cache.clear();
+    _folderNames.clear();
   }
 
   static String _trim(String s) => slashed(s);
@@ -141,15 +168,27 @@ final class SliceOverlays {
     onTop.sort(
       (a, b) => a.$1 != b.$1 ? b.$1.compareTo(a.$1) : a.$2.compareTo(b.$2),
     );
-    return SliceOverlays._(s, [
-      for (final m in onTop) ...[
-        for (final n in names)
-          if (Directory('${m.$3}/$n').existsSync())
-            _Layer('${m.$3}/$n', _Place.onTop),
-        _Layer(m.$3, _Place.onTop, hidden: lower),
+    return SliceOverlays._(
+      s,
+      [
+        for (final m in PlayerMods.activeOver(names).reversed)
+          for (final dir in [
+            for (final n in names) '${m.prepared}/$n',
+            m.prepared,
+          ])
+            if (Directory('$dir/textures').existsSync())
+              _Layer(dir, _Place.onTop, only: const {'textures'}),
+        for (final m in onTop) ...[
+          for (final n in names)
+            if (Directory('${m.$3}/$n').existsSync())
+              _Layer('${m.$3}/$n', _Place.onTop),
+          _Layer(m.$3, _Place.onTop, hidden: lower),
+        ],
+        ...layers,
       ],
-      ...layers,
-    ], viewed: layers.length > 1);
+      viewed: layers.length > 1,
+      view: _views[s],
+    );
   }
 
   /// The folder that a pointer's relative `path:` starts from, [mcsmRoot]:
@@ -314,6 +353,7 @@ final class SliceOverlays {
   /// what lies on top always, a dependency's as far as the slice holds it.
   bool _reads(_Layer l, String rel, {required bool folder}) {
     if (l.hidden case final h? when h.contains(_top(rel))) return false;
+    if (l.only case final o? when !o.contains(_top(rel))) return false;
     return !l.beneath || (_view?.holds(rel, folder: folder) ?? true);
   }
 
@@ -338,13 +378,17 @@ enum _Place { onTop, own, base, beneath }
 
 /// One overlay of a slice's stack.
 final class _Layer {
-  const _Layer(this.dir, this.place, {this.hidden});
+  const _Layer(this.dir, this.place, {this.hidden, this.only});
   final String dir;
   final _Place place;
 
   /// The lower-cased first folders of paths this layer does not read: a
   /// mod's folders that apply to one overlay of the stack.
   final Set<String>? hidden;
+
+  /// The lower-cased first parts of the only paths that this layer reads, or
+  /// null when it reads every path.
+  final Set<String>? only;
   bool get onTop => place == _Place.onTop;
   PackedLayer? get packed => PackedLayer.at(dir);
   bool get beneath => place == _Place.beneath;

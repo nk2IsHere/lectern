@@ -5,6 +5,7 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  crypto: ^3.0.6
   ffi: ^2.1.0
   prismarine_archive:
     git:

@@ -16,6 +16,7 @@ import 'dart:io';
 
 import 'src/game_file.dart';
 import 'src/game_seasons.dart';
+import 'src/player_mods.dart';
 import 'src/player_settings.dart';
 import 'src/release.dart';
 import 'src/slashed.dart';
@@ -32,9 +33,11 @@ export 'src/game_file.dart';
 export 'src/game_format.dart';
 export 'src/game_seasons.dart';
 export 'src/list_slashed.dart';
+export 'src/mod_option.dart';
 export 'src/name_patterns.dart';
 export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
+export 'src/player_mods.dart';
 export 'src/player_settings.dart';
 export 'src/read_text.dart';
 export 'src/release.dart';
@@ -76,6 +79,10 @@ String? _game;
 /// The player's settings that the tools read too, `settings.json` of the
 /// data folder.
 String settingsFile() => mcsmPath('settings.json');
+
+/// The folder of the mods that the player added, `mods` of the data folder
+/// ([PlayerMods.root]).
+String playerModsDir() => mcsmPath('mods');
 
 /// Writes [changes] into [settingsFile], such as the setup's `installs` and
 /// `game`. [gameDir] reads the new place.
