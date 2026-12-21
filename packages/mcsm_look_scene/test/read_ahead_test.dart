@@ -94,7 +94,7 @@ void main() {
     File('$dir/meshes/a.glb')
       ..createSync(recursive: true)
       ..writeAsBytesSync(_glb());
-    // Not a glb: its load reports it, and the read ahead does not wait.
+    // The read ahead does not wait for the header of a file that is no glb.
     File('$dir/meshes/b.glb').writeAsBytesSync(Uint8List(64));
     final pool = JobPool(workers: 1);
     addTearDown(pool.close);

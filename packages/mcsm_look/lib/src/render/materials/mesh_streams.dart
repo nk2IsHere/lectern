@@ -121,7 +121,7 @@ class MeshStreams {
     return _header(decodeJsonMembers(bytes, 20, 20 + n, _headKeys));
   }
 
-  /// The head of glb [bytes]: its first 20 bytes and its JSON, a view.
+  /// The head of glb [bytes], its first 20 bytes and its JSON, as a view.
   static Uint8List headOf(Uint8List bytes) =>
       Uint8List.sublistView(bytes, 0, 20 + _jsonLength(bytes));
 

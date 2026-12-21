@@ -632,12 +632,12 @@ class Assets implements RenderAssets {
     try {
       job = meshHeaderOn(pool, bytes);
     } on FormatException {
-      // Not a glb: the mesh's load reports it.
+      // The load of a file that is not a glb reports it.
       return;
     }
     _headsWaiting.add(path);
     job.then((h) {
-      // Taken or let go meanwhile: the load decoded it itself.
+      // A mesh taken or let go meanwhile decodes its header itself.
       if (_headsWaiting.remove(path)) _headsAhead[path] = h;
     }, onError: (Object _) => _headsWaiting.remove(path));
   }
