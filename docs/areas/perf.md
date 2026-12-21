@@ -93,11 +93,15 @@ output.
 - Flutter GPU's leaf natives take kept native pointers (flutter_gpu G11).
 - A property set's own keys are records of the property store's own ECS store, read with one int64 compare of the
   crc64 in the probe.
-- The property store's rows grow in place. A full pool or a full capacity makes the store again in a larger layout
-  (`FrameWriter.grown`), with every pool and the capacity that are more than three quarters full doubled at once. The
-  entities, rows and ranges keep their places, which takes block copies of the bytes in use: about 45 ms for the
-  120,000 sets of Fred Town or Ep205 on the workstation, where a remake entity by entity took about 500 ms. The pools of
-  the parents and the answers start with the room of an S2 episode. The store has one slot, as no reader reads it.
+- The property store's rows grow in place. Their store reserves address space for 1,048,576 sets and 8 million records
+  a pool, and a page takes memory once it is written. A full pool or a full capacity doubles every pool and the
+  capacity that are more than three quarters full, in place within the room (`FrameWriter.grown`). In Fred Town to
+  1800 s on the workstation, headless, the grows at 65,536 and 111,713 sets take 0.16 and 0.27 ms, where copies into a
+  new layout took 34 and 46 ms. The Dart tables of the records' and the answers' values are longer than the ranges in
+  use of their pools. A scene's open makes each at least twice that length (`PropertyStore.growAhead`). A table grows
+  between two opens only when its records more than double. In Fred Town that happens only in the load before the
+  first open, at most 9 ms, and the first open doubles the table to 2 million values in 25 ms. The store has one
+  slot, as no reader reads it.
 - No walk over a map's keys on a per-frame path: a walk makes two iterator objects. Use `forEach` through a tear-off
   made once in a `late final` field.
 - No VM collection is cleared and refilled per frame. Per-frame scratch is a `KeptMap`, `KeptSet` or `KeptList` field of
@@ -470,9 +474,10 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   2140.575 s and 73 ms of Lua at 2140.69 s. S1's ep102 switch at 1254.9 s waited 1 and 3.3 s for the sim's ticks, mostly
   off the CPU on reads, with the Windows VM's disk load beside it. Not checked: the switch's chunks in one pair of runs
   only, a switch in the middle of a Fred Town run, S1's switches on a quiet machine, Windows.
-- **The property store's growth** still costs one long frame when it happens in play: about 45 to 60 ms on the
-  workstation at Ep205's size, for the capacity past 131,072 sets or the records past a million. A replay from a
-  snapshot grows at its load. On Windows `calloc` zeroes the whole new layout, which adds to that time; not measured.
+- **The property store's growth:** a value table that doubles at a scene's open adds up to 25 ms to the switch's
+  frame at Fred Town's size, once per doubling. A set's Dart finalizer and the store's map of sets by name rehash
+  their entries when the sets pass a power of two: 2.5 to 6 ms at 65,536 sets, headless. Not checked: Windows, where
+  the store commits each region's pages as it grows, the tablet's times and a run of Ep205 from its start.
 - **The save at a switch:** Ep205's autosaves near 2140 s take 20 to 22 ms on the workstation, headless: a walk over
   about 29,000 property sets and the copies of the 290 to 350 runtime sets that changed. The first save after a load or
   a snapshot's restore copies all of about 3,400 sets, about 70 ms.
