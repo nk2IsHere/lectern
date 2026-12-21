@@ -24,7 +24,7 @@ both seasons in Season Two's style. The [features](docs/features.md) page lists 
 ### For players
 
 You need your own installed copy of Minecraft: Story Mode (Season One), Season Two or both: the Windows version, from
-Steam, GOG or another store. Either season alone plays that season.
+Steam, GOG or another store.
 
 1. Download the file for your computer from the [latest release](https://github.com/nk2IsHere/lectern/releases/latest):
    the `.dmg` for a Mac, the `.zip` for Windows, or the `.AppImage` or `.tar.gz` for Linux, each for x64 or Arm.
