@@ -90,7 +90,9 @@ typedef _Source = ({PropSet set, int setEdits, int copyEdits});
 final _sources = Expando<_Source>('a save copy\'s runtime set');
 
 /// [set]'s copy for the bundle entry [name]: [old], the entry it replaces,
-/// while neither set changed since [old] was made from it, else a new copy.
+/// while neither set changed since [old] was made from it, or while [old],
+/// an entry that no save of this session made, holds what a new copy would
+/// hold. Else a new copy.
 PropSet _copyFor(
   GameSession s,
   String bundle,
@@ -98,19 +100,107 @@ PropSet _copyFor(
   PropSet set,
   PropSet? old,
 ) {
+  final copyName = 'bundle:$bundle/$name';
   if (old != null) {
     final src = _sources[old];
     if (src != null &&
         identical(src.set, set) &&
         src.setEdits == set.edits &&
         src.copyEdits == old.edits) {
-      return old;
+      return _kept(old, set);
+    }
+    if (src == null && _sameCopy(s, old, set, copyName)) {
+      return _kept(old, set);
     }
     _release(_replaced, old);
   }
-  final c = _clone(s, 'bundle:$bundle/$name', set);
+  final c = _clone(s, copyName, set);
   _sources[c] = (set: set, setEdits: set.edits, copyEdits: c.edits);
   return c;
+}
+
+/// [old] kept as the copy of [set]. A snapshot writes it whole, as it writes
+/// a new copy.
+PropSet _kept(PropSet old, PropSet set) {
+  old.snapDirty = true;
+  _sources[old] = (set: set, setEdits: set.edits, copyEdits: old.edits);
+  return old;
+}
+
+// alloc-cold: once per snapshot's restore
+/// Records each entry of the saved bundles that equals its runtime set as
+/// that set's copy, with the set's resource name. The first save after a
+/// snapshot's restore then copies only the sets that changed.
+void adoptSavedCopies(GameSession s) {
+  for (final MapEntry(key: bundle, value: save)
+      in s.resources.saveGames.entries) {
+    final entries = s.resources.bundles[bundle];
+    if (entries == null) continue;
+    for (final MapEntry(key: name, value: setName)
+        in save.runtimeSets.entries) {
+      final old = entries[name];
+      if (old == null || _sources[old] != null) continue;
+      final set = s.runtime.props.namedOrNull(setName);
+      if (set == null || !set.name.startsWith('agent-runtime:')) continue;
+      if (_sameCopy(s, old, set, 'bundle:$bundle/$name')) {
+        _sources[old] = (set: set, setEdits: set.edits, copyEdits: old.edits);
+        runtimeSetName(s, set);
+      }
+    }
+  }
+}
+
+/// Whether [old] holds what [_clone] of [set] named [copyName] would hold:
+/// the name, no flags, no write target, the same parents and the same own
+/// keys. A loaded save, a snapshot's restore and a load of the user store
+/// leave entries that equal their runtime sets without a record in
+/// [_sources].
+bool _sameCopy(GameSession s, PropSet old, PropSet set, String copyName) {
+  if (old.name != copyName || old.flags != 0 || old.writeTarget != null) {
+    return false;
+  }
+  final ps = set.parents, qs = old.parents;
+  if (ps.length != qs.length) return false;
+  for (var i = 0; i < ps.length; i++) {
+    if (!identical(ps[i], qs[i])) return false;
+  }
+  return set.sameOwnKeys(old, (a, b) => _sameValue(s, a, b));
+}
+
+/// Whether [b], a value of a bundle entry, is saved as [_copy] of [a] is:
+/// the same JSON values in the same order, with no map that a live
+/// embedded set stands for.
+bool _sameValue(GameSession s, Object? a, Object? b) {
+  if (identical(a, b)) return a is! Map && a is! List;
+  switch (a) {
+    case final Map m:
+      if (b is! Map || m.length != b.length || s.embeddedSets[b] != null) {
+        return false;
+      }
+      final kb = b.keys.iterator;
+      for (final k in m.keys) {
+        kb.moveNext();
+        final k2 = kb.current;
+        if (!_sameValue(s, k, k2) || !_sameValue(s, m[k], b[k2])) {
+          return false;
+        }
+      }
+      return true;
+    case final List l:
+      if (b is! List || l.length != b.length) return false;
+      for (var i = 0; i < l.length; i++) {
+        if (!_sameValue(s, l[i], b[i])) return false;
+      }
+      return true;
+    case final double x:
+      return b is double &&
+          (x == b ? x.isNegative == b.isNegative : x.isNaN && b.isNaN);
+    case int():
+      return b is int && a == b;
+    case String():
+      return b is String && a == b;
+  }
+  return false;
 }
 
 /// Adds [old], a replaced bundle entry, to [out] when it is a copy that
@@ -438,6 +528,9 @@ void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
     }
     final live = s.runtime.props.named(setName)..clearLocal();
     _copyKeys(src, live);
+    if (_sameCopy(s, src, live, 'bundle:$bundle/$name')) {
+      _sources[src] = (set: live, setEdits: live.edits, copyEdits: src.edits);
+    }
   }
 }
 

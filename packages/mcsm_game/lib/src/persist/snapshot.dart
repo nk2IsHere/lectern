@@ -15,7 +15,7 @@ import '../api/chores.dart' show ControllerWait;
 import '../api/combat.dart';
 import '../api/dialog.dart' show DlgWait;
 import '../api/idle.dart' show IdleSlotRef;
-import '../api/saveload.dart' show SaveGame, SavedLocation;
+import '../api/saveload.dart' show SaveGame, SavedLocation, adoptSavedCopies;
 import '../ext/session_extensions.dart';
 import '../input/input.dart';
 import '../input/pad.dart';
@@ -357,6 +357,7 @@ extension GameSessionSnapshots on GameSession {
     // The agents' joint values go into the pose store once every object is
     // read.
     runtime.engine.snapRestored();
+    adoptSavedCopies(this);
     // The Style's idle chores move nothing again (not a snapshot field).
     style.markMoverless();
     runtime.log.base = r.uint();

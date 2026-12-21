@@ -238,6 +238,47 @@ void main() {
     expect(entries[name]!.get(symbolOfLua('Count'))!.value, 8);
   });
 
+  test('the first save after a snapshot\'s restore or a LoadGame keeps the '
+      'entries that equal their runtime sets', () {
+    const hero = '"Hero:a.scene" Runtime Properties';
+    const other = '"Other:a.scene" Runtime Properties';
+    f.session.loadScript('level.lua');
+    f.tick(2);
+    f.run('''
+      AgentSetProperty("Hero", "Count", 7)
+      AgentSetProperty("Other", "Runtime: Visible", false)
+      Create("logical:<User>/s.bundle")
+      SaveGameToBundle("s")
+      -- The fixture's natives have no snapshot recipe.
+      rec, PHASE = nil, nil
+    ''');
+    final saved = f.session.resources.bundles['s.bundle']!;
+    final json = {for (final n in [hero, other]) n: propSetJson(saved[n]!)};
+    final reg = gameSnapRegistry();
+    final g = SessionFixture(prepare: prepare, openA: false);
+    addTearDown(g.close);
+    g.session.readSnapshot(reg, f.session.writeSnapshot(reg));
+    final entries = g.session.resources.bundles['s.bundle']!;
+    final restored = {for (final n in [hero, other]) n: entries[n]!};
+    g.run('AgentSetProperty("Hero", "Count", 8); SaveGameToBundle("s")');
+    final after = g.session.resources.bundles['s.bundle']!;
+    expect(identical(after[other], restored[other]), isTrue);
+    expect(propSetJson(after[other]!), json[other]);
+    expect(identical(after[hero], restored[hero]), isFalse);
+    expect(after[hero]!.get(symbolOfLua('Count'))!.value, 8);
+    // LoadGame copies the entries into the runtime sets: the next save
+    // keeps those that the scene's setup did not change. The Hero's set
+    // gets its Location Info.
+    g.run('LoadGame("s")');
+    g.tick(2);
+    final loaded = {for (final n in [hero, other]) n: after[n]!};
+    g.run('SaveGameToBundle("s")');
+    final again = g.session.resources.bundles['s.bundle']!;
+    expect(identical(again[other], loaded[other]), isTrue);
+    expect(identical(again[hero], loaded[hero]), isFalse);
+    expect(propSetJson(again[other]!), json[other]);
+  });
+
   test('a scene "Exclude From Save Games" and "Scene: Transient" agents '
       'are not saved', () {
     final s = f.session;
