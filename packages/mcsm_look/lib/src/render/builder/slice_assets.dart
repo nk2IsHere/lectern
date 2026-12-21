@@ -548,10 +548,9 @@ class SliceAssets {
     // Older slices padded a negative handle's signed hex with zeros in
     // front of its sign (`0-29ee…`).
     final handle = symbolHex(raw.substring(math.max(0, raw.indexOf('-'))));
-    final glb = sliceGameFile(dir, 'meshes/$stem.glb');
     final own = _ownMaterials[stem] ??= _sliceMaterials.withLooks(
       '$stem.d3dmesh',
-      head: () => _headJson(stem, glb!),
+      head: () => _headJson(stem, sliceGameFile(dir, 'meshes/$stem.glb')!),
     );
     if (own.isEmpty) return _propMaterial(handle);
     for (final (:record, :look) in own) {
