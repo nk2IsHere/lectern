@@ -996,7 +996,8 @@ shaders, S1's from the programs that `mcsm cook --programs` wrote into the slice
 not open. The shown 3D scene comes first, then each UI scene and other drawn 3D scene over it as its own layer, in the
 game's scene order. The session paints the cursor and the overlay model over the frame. S1's particle emitters step on
 every game frame's own dt, paused or not. With the shown 3D scene hidden (the pause menu) or no 3D camera, S2's frame is
-its UI scenes alone.
+its UI scenes alone, and the hidden scene's emitters go on with their particles. The plan codec ages its objects by
+plans as well as by messages, and the plan after the pause menu finds the draws and passes of the plan before it.
 
 With the sim on its own isolate the plans are built on the build isolate, whose replica receives each snapshot and draw
 answer just before the UI's own; the UI holds its pose releases until the build isolate has applied that frame. A UI
