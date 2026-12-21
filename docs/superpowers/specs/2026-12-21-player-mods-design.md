@@ -1,6 +1,6 @@
 # Mods that players add
 
-Status: design (2026-12-21). One decision is open for the owner, at the end. The goal is "Mods that players add" in
+Status: design (2026-12-21), with the owner's decisions of 2026-12-22. The goal is "Mods that players add" in
 [goals](../../memory/goals.md). It builds the runtime tier of [decisions](../../memory/decisions.md) "Code in mods, two
 tiers".
 
@@ -8,8 +8,8 @@ tiers".
 
 A player picks a mod's zip or folder on a Mods page in Settings. The mod then runs in the released app without a
 build. The page turns mods on and off, orders them, shows their options and reports the mod that failed. A broken mod
-never stops Lectern from starting and never freezes it. The choice flowchart is the first mod on this system and has a
-spec of its own.
+never stops Lectern from starting and never freezes it. The first release also carries texture packs. The choice
+flowchart comes after it, as the first larger mod, with a spec of its own.
 
 ## Decisions
 
@@ -17,7 +17,11 @@ spec of its own.
 2. Two tiers, no interpreter for Dart, no WebAssembly and no native plugins (the owner, 2026-11-30). A mod holds Lua,
    `rfw` screens and assets.
 3. A mod's Lua runs in the game's own Lua state with the game's API. A mod can therefore change the story's logic.
-4. The gates, the corpus and the tools run without the player's mods. Our picture and game checks do not depend on
+4. Texture packs are in the first release (the owner, 2026-12-22).
+5. The flowchart comes after the mod system is in place (the owner, 2026-12-22). The release does not wait for it.
+6. Mods use the player's normal saves, without a backup (the owner, 2026-12-22). A warning shows when a mod is added.
+7. Mods are added, removed, ordered and switched from the main menu alone (the owner, 2026-12-22).
+8. The gates, the corpus and the tools run without the player's mods. Our picture and game checks do not depend on
    them.
 
 ## The state today
@@ -42,6 +46,8 @@ These points come from reading the code and are not tested.
 - A route's header does not list the mods either.
 - The renderer draws most of a scene from the cooked texture arrays and vertex pools in the episode's own `cooked/`.
   A mod's texture or mesh of the same path does not reach those draws.
+- The runner already draws a texture that no array of the scene holds. It binds the texture's own file as an array of one
+  layer (`runner_pulled.dart`). A replaced texture can take that path.
 
 ## A mod's folder
 
@@ -52,7 +58,8 @@ flowchart/
   scripts/<Module>.lua  runs after the shipped script of that name
   s1/scripts/, s2/…     the same for one season
   screens/<screen>.rfwtxt
-  textures/*.png        pictures of the mod's screens
+  pictures/*.png        pictures of the mod's screens
+  textures/<name>.png   replaces the game's texture of that name (or .ktx2)
   options.yml           rows on the Mods page
 ```
 
@@ -82,9 +89,10 @@ and come later.
   into place. The checks are:
   - one `metadata.yml`, at the root or in the zip's only folder
   - a known `api` and a free or an updated id
-  - only the file kinds of a mod: `.yml`, `.lua`, `.rfwtxt`, `.png`, `.ktx2`, `.ogg`, `.md`, `.txt`, `.json`
-  - no path that leaves the folder, no links and at most 2 GB unpacked
+  - only the file kinds of a mod: `.yml`, `.lua`, `.rfwtxt`, `.png`, `.ktx2`, `.md`, `.txt`, `.json`
+  - no path that leaves the folder, no links and at most 8 GB unpacked
   - each Lua file compiles, each screen parses and each module file has its shipped script
+  - each file in `textures/` has the name of a texture of the installed seasons; other names are listed as a warning
 - A failed check shows its reason in plain words and installs nothing.
 - A mod with the id of an installed one replaces it after a question that shows both versions. Its options stay.
 - A new mod is on after the player confirms a page with its title, author, seasons and the line "Mods can change the
@@ -171,6 +179,34 @@ the first text per mod. The Mods page shows them after the session and Copy Erro
   never shows over the game.
 - The mod's screens draw over the game's screens and under the pause menu, except a screen that the pause menu opened.
 
+## Texture packs
+
+A pack is a mod with files in `textures/`. It needs no Lua.
+
+- A file replaces the game's texture of the same name in every scene. It can be larger than the original, up to
+  4096 on a side, with the original's proportions.
+- **Preparing.** Adding the pack turns each PNG into a KTX2 file with mip levels, compressed for the GPU as BC7 and in
+  the colour space of the original. S1's textures are sampled as stored and S2's carry sRGB in their format. The
+  results go into `<data folder>/mods/.prepared/<id>/` and the author's files stay as they are. The work runs in the bundled
+  `mcsm` tool with a progress line on the page and can be cancelled. A KTX2 file of the pack is taken as it is after a
+  check of its header.
+- We have no BC7 encoder. It comes as an established Rust crate through `prismarine_cargo`. The plan picks the crate.
+- **Drawing.** The renderer gets the names of the replaced textures when a session opens. The lookup of a cooked
+  scene's arrays (`textureAt`) then answers that it has no such texture and the draw takes the pack's file. No scene is
+  cooked again and turning the pack off needs no work.
+- **Cost.** Draws whose arrays do not fit one table go into more buckets. A pack that replaces most of a scene could
+  cost draw calls. The replaced layers also stay in the scene's arrays on the GPU beside the pack's textures.
+  If the measurement below is over the frame budget, preparing also groups the pack's textures into arrays per scene, as
+  the cook does.
+- The pack's textures load ahead of a scene with the scene's own, off the frame.
+- For scale, the cooked arrays of all episodes are 8.9 GB, 1.5 GB as stored in the archives. A pack that doubles the
+  size of every texture has four times the texels.
+- `mcsm mods textures <episode> <folder>` writes the original textures of an episode as PNG files with their names,
+  for an author's own use. The guide says that the game's textures must not be shared in a pack.
+
+Two packs with the same texture follow the order of the mods. Meshes, sounds and animations of a player's mod are not
+in API 1. The installer refuses them with that reason.
+
 ## Saves, snapshots and recordings
 
 - A save belongs to the game and loads with any set of mods. Lectern writes the list of the mods that ran beside the
@@ -223,9 +259,12 @@ Each step ends with a landing.
 3. **The Mods page.** The tab, the mod's page, options, the question after a failure, `--mods=off`. Mockups go to the
    owner before the code.
 4. **Screens.** `rfw`, the library `lectern`, events, focus, the pause menu's entry.
-5. **The guide and the example.** `docs/modding.md`, `mods/examples/hello/`, Reload Mods. Then a release.
+5. **Texture packs.** First a test of the drawing path with one replaced texture, then one with every texture of a
+   large scene at double size, measured on frodo. Then the encoder, preparing, the page's progress and
+   `mcsm mods textures`.
+6. **The guide and the example.** `docs/modding.md`, `mods/examples/hello/`, Reload Mods. Then the release.
 
-The flowchart's design starts during step 4 and decides what `lectern` needs first.
+The flowchart starts after the release. Anything that it misses in `lectern` or the `Mod` table is added with it.
 
 ## Checks
 
@@ -236,15 +275,8 @@ The flowchart's design starts during step 4 and decides what `lectern` needs fir
 - A zip with a path outside its folder, a link, a wrong `api`, a broken Lua file and a broken screen each leave the mods
   folder unchanged.
 - The example installs from the page and runs on Windows, Linux and macOS.
+- A pack with one changed texture shows it in every draw of that texture in S1 and S2. The other pixels of the captures
+  stay the same. With the pack off, the capture equals the one without mods.
+- A pack that doubles every texture of Ep201's Beacontown gives its preparation time, disk size, GPU memory and frame
+  times against the game without it.
 - Frame times with the example's screen open stay within the budgets of [perf](../../areas/perf.md).
-
-## Open for the owner
-
-**Texture packs in the first release or after it.** A pack that replaces the game's textures is the mod that many
-players will try first. It needs a preparation step: the mod's textures go into new texture arrays for each scene that
-uses them, also at a larger size than the original, through the `mcsm` tool. That is a step of its own after step 5, with
-its own measurements of time, disk and GPU memory.
-
-- After the first release (proposed). The first release carries Lua, screens, options and the flowchart. A pack is
-  refused with "Texture packs are not supported yet".
-- In the first release. The release waits for that step.
