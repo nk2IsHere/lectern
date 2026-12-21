@@ -176,9 +176,11 @@ byte (`route_plan --digests`).
 - S2 makes a scene ready before its first frame, as the exe loads it ([s2/exe](../formats/s2/exe.md)). A scene added
   in the background is listed on the build isolate for about 2 ms between builds (`FramePlanMaker.warmNext`) and made
   ready on the UI for about 2 ms after each frame (`FrameRunner.prepareSome`). A draw is made ready once its mesh and
-  texture files are read off the UI thread (`Assets.readAhead`), or after 500 ms of waiting. The scene's cooked texture arrays
-  are read off the UI thread and uploaded a few levels a frame within the same budget (`Assets.textureSome`). A scene
-  opened at once is warmed whole in its switch's hold.
+  texture files are read off the UI thread (`Assets.readAhead`) and its mesh's header is decoded on the render host's
+  own worker (`Assets.heads`), or after 500 ms of waiting. A mesh's header comes from the meshes, buffer views and
+  accessors of its glb's JSON alone: the glTF materials, most of the JSON, are scanned past. The scene's cooked texture
+  arrays are read off the UI thread and uploaded a few levels a frame within the same budget (`Assets.textureSome`). A
+  scene opened at once is warmed whole in its switch's hold.
 - A scene that the game is about to open is predicted and made ready ahead
   ([scene swap](../superpowers/specs/2026-11-19-scene-swap-design.md),
   [streaming](../superpowers/specs/2026-12-01-streaming-design.md)): the game's own preloads, the scenes that a scene's
@@ -422,9 +424,14 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
   vectors, chore colour mixes, particle objects, skinned draws remade each frame, the UI's view frames and S1's build
   (about 384 KB a frame in the escape). The player's UI isolate has no site profile on Linux.
 - **The background warm-up's UI work over its budget:** a cooked pool is copied to the GPU in one step (the key art's
-  largest is 5 MB compressed), a draw's own texture is uploaded whole (a 4096 × 4096 atlas about 4 ms), and a mesh's
-  head is parsed and its buffers made in the draw's step. Not measured after the reads moved off the UI thread: the
-  ep203 stall at t 340.9 (78 ms of loop lag, a 67 MB texture array of the key art decompressed in one frame).
+  largest is 5 MB compressed), a draw's own texture is uploaded whole (a 4096 × 4096 atlas about 4 to 5.5 ms) and a
+  mesh's buffers are made in the draw's step. In Ep203's warm-up of the key art at t 341.6 (trace c9t-ep203-ahead,
+  0.5.1) the decode of whole mesh heads was 75 % of the UI's samples in `prepareSome`, the buffers 9 %. A 23 ms frame
+  there was 8 ms of two heads' JSON and 15 ms of an old-space collection on the UI thread, whose finalizers unmapped
+  the read-ahead files that the GC let go (`FinalizablePersistentHandle::Finalize`, `munmap`). Not measured in the
+  player since the heads moved to the worker: the frames of that warm-up, the collections and the ep203 stall at t
+  340.9 (78 ms of loop lag, a 67 MB texture array of the key art decompressed in one frame). Not checked on macOS and
+  Windows.
 - **The preload jobs at a switch:** the pool's workers cut the jobs' waits in the queue at a switch (route_bench
   `--realtime --preload`, two runs each; frames are the sums of the four slowest frames of the switch). On the tablet
   the switch's frames stayed within the noise. In 4 cores of the shared workstation they spread wider with the workers.
