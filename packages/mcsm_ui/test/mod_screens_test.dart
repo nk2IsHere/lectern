@@ -75,7 +75,7 @@ widget root = Center(child: Panel(look: "window", child: Column(children: [
     final light = {
       for (final w in t.widgetList<UiText>(find.byType(UiText)))
         w.text: w.style.color.computeLuminance() > 0.5,
-    };
+    }..remove('Esc');
     expect(light, {
       'window': false,
       'button': true,
