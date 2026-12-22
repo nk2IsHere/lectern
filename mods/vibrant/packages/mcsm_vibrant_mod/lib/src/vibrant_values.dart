@@ -12,7 +12,7 @@ class VibrantValues {
   double bright = 0, bloomHighlights = 0;
   double sun = 1, lamps = 1, emissive = 1, sky = 1, gleam = 1;
   double bloomFrom = 2, through = 1, reflectance = 0.04;
-  double skyline = 0, relief = 1;
+  double skyline = 0, relief = 1, occlusion = 1;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
   List<double> horizon = const [1, 1, 1], ground = const [0.5, 0.5, 0.5];
 
@@ -108,6 +108,8 @@ class VibrantValues {
         through = number();
       case 'light.reflectance':
         reflectance = number();
+      case 'light.occlusion':
+        occlusion = number();
       case 'light.skyline':
         skyline = number();
       case 'light.relief':

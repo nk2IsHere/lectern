@@ -17,7 +17,8 @@ uniform BufferScene {
   vec4 sTetrahedralMatrices[12];
   float sShadowAtlasResolution;
   float sShadowAtlasInvResolution;
-  float pad0;
+  // The power of the ambient occlusion, 1 for the shipped one
+  float lookOcclusion;
   float pad1;
   float sHDRRange;
   float sGlobalLevelScalar;

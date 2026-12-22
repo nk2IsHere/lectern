@@ -18,10 +18,13 @@ defaults:
     glow: 1.5
   light:
     # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
-    sun: 1.3
+    sun: 1.2
     lamps: 1.1
     # The light in the shade as factors of the scene's own for red, green and blue. A shaded texture must stay readable.
-    ambient: [1.55, 1.57, 1.6]
+    ambient: [1.9, 1.92, 1.95]
+    # The power of the ambient occlusion in the shade, 1 for the original game's. Higher values darken corners, the feet
+    # of characters and the underside of roofs.
+    occlusion: 1.0
     # The light of windows and lamps that the game's own data makes emit.
     emissive: 1.6
     # The strength of the blocks' relief.
@@ -43,12 +46,12 @@ defaults:
     # The reflectance of a surface that is no metal, 0.04 for stone and glass.
     reflectance: 0.04
   shadow:
-    # blocky for whole texels in the light or in the shade, crisp, or soft as in the original game.
+    # blocky for whole texels in the light or in the shade, crisp, or soft as in the original game. Blocky holds for the
+    # sun and for the lamps with a shadow. Characters show the soft shadows of the original game on themselves.
     style: blocky
     # The texels per block of the blocky style.
     texels: 16
-    # The contrast of the crisp edge, 1 for the original game's. It also applies far away, where a texel is smaller
-    # than a pixel.
+    # The contrast of the crisp edge, 1 for the original game's.
     contrast: 3.0
   exposure:
     # A correction in stops that always applies.

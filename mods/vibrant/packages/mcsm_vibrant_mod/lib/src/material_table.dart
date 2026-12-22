@@ -155,6 +155,7 @@ SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..through = v.through
   ..reflectance = v.reflectance
   ..skyline = v.skyline
+  ..occlusion = v.occlusion
   ..relief = v.relief
   ..edge = v.shadowStyle == 'soft' ? 1 : v.shadowContrast
   ..cells = v.shadowStyle == 'blocky' ? v.shadowTexels : 0;
