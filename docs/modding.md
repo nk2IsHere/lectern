@@ -222,5 +222,5 @@ the game's owners. Share only pictures of your own in a pack.
 |---|---|
 | `attempt to call global 'X' (a nil value)` | The game has no function `X` yet. Write a file `scripts/<Name>.lua` for the script that makes it |
 | The change of a function has no effect | The function was written without `_G.` |
-| `belongs to no script of the game` | A file in `scripts/` has the name of the script that it changes. Put other files outside `scripts/` |
+| `belongs to no script of the game` | A file in `scripts/` has the name of the script that it changes, with the same capital letters. Put other files outside `scripts/` |
 | `ran more than 1000000 steps at once and is stopped` | A loop does not end, or a tick does too much |

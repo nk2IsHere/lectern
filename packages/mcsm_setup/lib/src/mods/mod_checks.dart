@@ -145,7 +145,8 @@ List<String> checkModAgainstGame(PlayerMod mod, String dir, String game) {
       if (!shipped) {
         throw ModRefused(
           'The file ${at}scripts/${e.key} belongs to no script of the game. '
-          'A file in scripts/ has the name of the script that it changes.',
+          'A file in scripts/ has the name of the script that it changes, '
+          'with the same capital letters.',
         );
       }
     }
