@@ -31,6 +31,11 @@ const _cascadeSide = 1024;
 /// blurs' dispatch arguments (8 dispatches × 3 uints per cascade).
 const _cascades = 'shadowCascades', _blurArgs = 'cascadeBlurArgs';
 
+/// The cascades as the shaders read them, in every frame.
+const cascadesTexture = BufferTextureRef(
+  BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
+);
+
 /// The cascades' header row of a frame without cascades.
 final _noCascades = Uint8List(16);
 
@@ -104,9 +109,7 @@ void _cascadeSet(
   c
     ..buffer(_cascades, (count * 13 + 1) * 16)
     ..buffer(_blurArgs, count * 24 * 4);
-  const cascadesTex = BufferTextureRef(
-    BufferRef(_cascades, format: 'R32G32B32A32_FLOAT'),
-  );
+  const cascadesTex = cascadesTexture;
   f.shadowCascades = cascadesTex;
   final auto = _autoFit(f);
   // From kept maps, made into a dispatch only when it changed

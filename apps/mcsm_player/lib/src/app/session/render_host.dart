@@ -22,6 +22,7 @@ import 'package:prismarine_render/prismarine_render.dart';
 
 import '../brightness.dart' show brightnessExponent, brightnessOf;
 import 'build_isolate.dart';
+import 'device_check.dart' show volumesWritable;
 import 'frame_ends.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
@@ -138,8 +139,7 @@ class RenderHost {
   final PlanMaker? _maker;
   final BuildIsolate? _remote;
 
-  /// The run's own render settings anew (`--render-pref`'s keys, changed by
-  /// the F1 panel), over the game's prefs from the next frame built.
+  /// Sets the run's own render settings, which the next built frame takes.
   void setPrefs(Map<String, String> prefs) {
     final p = _output.prefsOf(prefs);
     _remote?.setPrefs(p);

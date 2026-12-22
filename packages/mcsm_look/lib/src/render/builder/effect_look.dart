@@ -7,6 +7,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import '../../post/middle_grey.dart';
 import '../frame_look.dart';
 import '../frame_source.dart';
+import 'effect_look_light.dart';
 import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'post_color_draws.dart' show framePostOfExe;
@@ -100,7 +101,7 @@ double _stopsOf(BuildFrame f, List<String> features, Uint8List post) {
   );
 }
 
-void _fill(BuildFrame f, LookInputs i, int frame) {
+void _fill(BuildFrame f, LookInputs i, int frame, {bool listing = false}) {
   final source = f.source;
   i
     ..begin(
@@ -118,6 +119,7 @@ void _fill(BuildFrame f, LookInputs i, int frame) {
     ..[FrameInput.depth] = PostDraws.tex(TargetNames.depth)
     ..[FrameInput.linearDepth] = PostDraws.tex(TargetNames.linearDepth)
     ..[FrameInput.glowMask] = PostDraws.tex(f.glowMask);
+  fillLookLight(f, i, listing: listing);
 }
 
 // alloc-cold: once per scene listing.
@@ -131,7 +133,7 @@ List<PassPlan> lookListing(BuildFrame f) {
   final at = c.passes.length;
   // Inputs of its own, as the slot's follow the drawn frames.
   final inputs = LookInputs();
-  _fill(f, inputs, 0);
+  _fill(f, inputs, 0, listing: true);
   look.passes.beforePost(inputs);
   final graded = PostDraws(f).target(
     'postColor',

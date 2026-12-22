@@ -22,6 +22,10 @@ const lightDepthParametersKernel = 'compute/light_depth_parameters.comp',
 /// scale and bias (one R32G32B32A32_FLOAT texel), which the clustering and
 /// the main pass read.
 const _depthParameters = 'lightDepthParameters';
+const _parameters = BufferRef(_depthParameters, format: 'R32G32B32A32_FLOAT');
+
+/// The depth slices of the light grid as the shaders read them.
+const lightSlicesTexture = BufferTextureRef(_parameters);
 
 /// The clustered light grid: CS_LightDepthParameters fits the depth slices
 /// to the view, then CS_LightClustering writes each 32-pixel tile and slice
@@ -40,8 +44,7 @@ void addLightGrid(BuildFrame f) {
   final light = drawLightBlocks(f, 0, 0);
   final blocks = {'BufferCamera': camera, ...light};
   c.buffer(_depthParameters, 16);
-  const params = BufferRef(_depthParameters, format: 'R32G32B32A32_FLOAT');
-  f.lightDepthParameters = const BufferTextureRef(params);
+  f.lightDepthParameters = lightSlicesTexture;
   d
     ..dispatchEffect(
       'lightDepthParameters',
@@ -49,7 +52,7 @@ void addLightGrid(BuildFrame f) {
       const [1, 1, 1],
       uses: lightBlocks,
       blocks: blocks,
-      storage: {'u0': params},
+      storage: {'u0': _parameters},
     )
     ..dispatchEffect(
       'lightClustering',
@@ -57,7 +60,7 @@ void addLightGrid(BuildFrame f) {
       [(gw + 3) ~/ 4, (gh + 3) ~/ 4, _slices ~/ 4],
       uses: lightBlocks,
       blocks: blocks,
-      textures: {'sLightEnvDepthParameters': const BufferTextureRef(params)},
+      textures: {'sLightEnvDepthParameters': lightSlicesTexture},
       storage: {'u0': const ImageRef(TargetNames.lightGrid)},
     );
   assert(c.targets[TargetNames.lightGrid]!.width >= gw);
