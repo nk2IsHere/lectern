@@ -150,6 +150,14 @@ void main() {
     const row = (5 + 1 * 2 + 1) * 4;
     expect((SurfaceBits.dark, SurfaceBits.bright), (row + 2, row + 3));
     expect((floats[row + 2], floats[row + 3]), (0.25, 0.75));
+    // An atlas has no range of its own.
+    block.fillRange(0, block.length, 0);
+    SurfaceBits.pack(
+      const SurfaceValues(brightRoughness: 0, darkRoughness: 0, mixed: true),
+      block,
+      range: (dark: 0.25, bright: 0.75),
+    );
+    expect((floats[row + 2], floats[row + 3]), (0, -1));
     expect(
       glsl,
       contains('standardTransform(STANDARD_FIELD_NORMAL * 2 + 1).zw'),

@@ -145,5 +145,7 @@ materials:
   - {match: ['tile_woodPlanks*', 'tile_planksWood*', 'obj_trapdoor*', 'obj_door*', 'obj_chest*', 'obj_table*', 'obj_bookcase*'], roughness: [0.7, 1.0], relief: 0.5}
   - {match: ['tile_tree*', 'tile_wood*'], roughness: [0.65, 0.9], relief: 0.55}
 
-  # The house atlases mix blocks. They stay plain until they have masks.
+  # The atlases of houses mix blocks. Their grey blocks count as stone, and their specular maps tell gold, iron, copper
+  # and glazed clay, which have their own values in the shader. These are the values of the other blocks.
+  - {match: ['env_seaTemple*tlas', 'obj_wallPieceSeaTemple*'], metalness: 0.1, roughness: [0.35, 0.75], relief: 0.45, mixed: true}
   - {match: ['env_*', '*Atlas*', '*atlas*'], roughness: [0.65, 0.9], relief: 0.35, mixed: true}

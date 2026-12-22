@@ -399,7 +399,9 @@ draw anew (`takeSurfaces`).
   the two ends from a block's texture of up to 256 texels a side when its first draw is made. The standard block holds
   them in the unused half of the normal map's transform. In an atlas of many blocks (`mixed`) a texel compares with the
   mean of the 16 texels around it. The bright texels of stone and bricks mirror the sky and the joints stay dull for
-  this reason. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
+  this reason. Grey blocks of an atlas count as stone. Its specular map gives gold, iron, copper and glazed clay their
+  roughness and metalness (`litMixed`). It is black, or white in the sea temple, where the artists drew nothing. The
+  normal maps of the atlases are flat but for a few blocks, thus flat texels keep the bevel. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
   another height. The shader reads the four neighbours and derives the bevel from the place inside the texel. A normal
   map from the cook would need sixteen texels for each texel of the texture to hold the same edge and would miss the
   textures of packs. The bevel fades out where a texel gets smaller than about three pixels.

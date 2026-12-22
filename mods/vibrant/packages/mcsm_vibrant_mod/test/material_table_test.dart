@@ -134,6 +134,10 @@ materials:
       shipped.ofTexture('env_beaconTown_meshesGHousesAtlas').mixed,
       isTrue,
     );
+    expect(
+      shipped.ofTexture('env_seaTempleInteriorCenter_meshesGAAtlas').mixed,
+      isTrue,
+    );
     expect(shipped.ofTexture('tile_stoneBrick').mixed, isFalse);
   });
 

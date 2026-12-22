@@ -194,14 +194,17 @@ abstract final class SurfaceBits {
   static const areaX = 26, areaY = 27;
 
   /// The floats of the block that hold the texture's range of brightness,
-  /// which the normal map's transform leaves out. Both are 0 without one.
+  /// which the normal map's transform leaves out. Both are 0 without one and
+  /// the second is negative for a [SurfaceValues.mixed] texture.
   static const dark = 34, bright = 35;
 
   // alloc-cold: once per material's values made.
   /// Adds [v] and the [range] of the base texture to the standard block
   /// [block].
   static void pack(SurfaceValues v, Uint8List block, {BrightnessRange? range}) {
-    if (range != null) {
+    if (v.mixed) {
+      Float32List.sublistView(block)[bright] = -1;
+    } else if (range != null) {
       Float32List.sublistView(block)
         ..[dark] = range.dark
         ..[bright] = range.bright;
