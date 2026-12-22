@@ -232,9 +232,25 @@ abstract final class PlayerMods {
     final states = _states();
     return [
       for (final MapEntry(:key, :value) in states.entries)
-        if (dirs.remove(key) case final dir?) read(dir, state: value),
-      for (final name in dirs.keys.toList()..sort()) read(dirs[name]!),
+        if (dirs.remove(key) case final dir?) _readSafe(dir, value),
+      for (final name in dirs.keys.toList()..sort())
+        _readSafe(dirs[name]!, const {}),
     ];
+  }
+
+  /// Reads a mod as [read] does. A failure that [read] does not expect gives
+  /// a mod with a problem.
+  static PlayerMod _readSafe(String dir, Map<String, Object?> state) {
+    try {
+      return read(dir, state: state);
+    } on Object catch (e) {
+      return PlayerMod(
+        id: baseNameOf(dir),
+        dir: dir,
+        on: state['on'] == true,
+        problem: 'Lectern could not read its files. $e',
+      );
+    }
   }
 
   /// Reads the mod in the folder [dir] with its record [state] of
@@ -322,15 +338,16 @@ abstract final class PlayerMods {
               '${line + 1}'}: ${e.message}';
   }
 
-  /// Turns the mod [id] on or off.
-  static void setOn(String id, bool on) =>
-      _change((s) => (s[id] ??= {})['on'] = on);
+  /// Turns the mod [id] on or off. An id without a folder changes nothing.
+  static void setOn(String id, bool on) => _change((s) => s[id]?['on'] = on);
 
   /// Sets the option [option] of the mod [id] to [value], a bool, a String
   /// or a number.
   static void setOption(String id, String option, Object value) => _change((s) {
-    final m = s[id] ??= {};
-    m['options'] = {...?m['options'] as Map?, option: value};
+    final m = s[id];
+    if (m == null) return;
+    final old = m['options'];
+    m['options'] = {if (old is Map) ...old, option: value};
   });
 
   /// Moves the mod [id] by [by] places in the order of [all]. A negative

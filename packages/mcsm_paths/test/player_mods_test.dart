@@ -280,6 +280,30 @@ void main() {
     expect(m.list(ep, '..'), isEmpty);
   });
 
+  test('an id without a folder gets no record', () {
+    mod('one');
+    PlayerMods.root = mods;
+    PlayerMods.setOn('gone', true);
+    PlayerMods.setOption('gone', 'x', 1);
+    expect([for (final m in PlayerMods.all()) m.id], ['one']);
+    expect(File('$mods/mods.json').readAsStringSync(), isNot(contains('gone')));
+  });
+
+  test('files that do not read give a mod with a problem', () {
+    mod('one');
+    File('$mods/one/metadata.yml').writeAsBytesSync([0xff, 0xfe, 0x00]);
+    mod('two');
+    write('mods/two/options.yml', '- [');
+    PlayerMods.root = mods;
+    PlayerMods.setOn('one', true);
+    PlayerMods.setOn('two', true);
+    expect(
+      [for (final m in PlayerMods.all()) m.problem],
+      [isNotNull, isNotNull],
+    );
+    expect(PlayerMods.active(ep), isEmpty);
+  });
+
   test('hashOf', () {
     mod('one');
     PlayerMods.root = mods;
