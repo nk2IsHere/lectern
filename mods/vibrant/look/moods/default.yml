@@ -22,6 +22,10 @@ light:
   # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
   sun: 1.2
   lamps: 1.1
+  # The factors of the sun's red, green and blue, up to 2. A warm sun beside a cool shade makes the colours rich.
+  sun_tint: [1.0, 1.0, 1.0]
+  # The factor of the lights that the scene gives its characters alone. Less of it lets the lamps colour them.
+  rig: 1.0
   # The factor of the light of glowing blocks, which materials.yml gives by their texture. The sun leaves little of it.
   blocks: 1.0
   # The light in the shade as factors of the scene's own for red, green and blue. A shaded texture must stay readable.

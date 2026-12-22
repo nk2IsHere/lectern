@@ -259,6 +259,11 @@ final class SurfaceLight {
   double sun = 1, lamps = 1;
   List<double> ambient = const [1, 1, 1];
 
+  /// The factors of the key light's red, green and blue, up to 2, and of the
+  /// lights of a character's rig, up to 2.
+  List<double> sunTint = const [1, 1, 1];
+  double rig = 1;
+
   /// The factor of the light that a material's own data makes it emit.
   double emissive = 1;
 
@@ -366,6 +371,13 @@ final class SurfaceLight {
     faces / 2,
   );
 
+  late final double _sun = _pack(
+    sunTint[0] / 2, //
+    sunTint[1] / 2,
+    sunTint[2] / 2,
+    rig / 2,
+  );
+
   /// Writes the values into the block [scene]. They no longer change after
   /// the first call.
   void write(Float32List scene) {
@@ -382,6 +394,7 @@ final class SurfaceLight {
       ..[airAt + 1] = airSky
       ..[airAt + 2] = waterDepth
       ..[skinAt] = _skin
+      ..[sunAt] = _sun
       ..[waterAt] = _caustics
       ..[waterAt + 1] = _water;
   }
@@ -392,6 +405,9 @@ final class SurfaceLight {
   /// The float of the exe's old fog, which no program of the app reads, for
   /// the strength of the screen's reflections (builder/look_mirror.dart).
   static const mirrorAt = 12;
+
+  /// The float after it, for the four numbers of the key light and the rigs.
+  static const sunAt = 13;
 
   /// The float of the exe's brush, which no program of the app reads, for the
   /// four numbers of the characters.

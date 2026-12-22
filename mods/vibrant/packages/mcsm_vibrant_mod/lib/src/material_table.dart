@@ -303,6 +303,8 @@ class MaterialTable extends SurfaceLook {
 /// Returns the light that the values [v] of a scene give its surfaces.
 SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..sun = v.sun
+  ..sunTint = v.sunTint
+  ..rig = v.rig
   ..lamps = v.lamps
   ..ambient = v.ambient
   ..emissive = v.emissive

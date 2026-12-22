@@ -17,7 +17,8 @@ class VibrantValues {
   double bloomFrom = 2, through = 1, reflectance = 0.04;
   double skyline = 0, relief = 1, occlusion = 1;
   double skinShade = 0.35, skinLevels = 2, skinOcclusion = 1, faces = 1;
-  double blocks = 1, faceBlocks = 0;
+  double blocks = 1, faceBlocks = 0, rig = 1;
+  List<double> sunTint = const [1, 1, 1];
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
   List<double> water = const [1, 1, 1];
   double waterDepth = 1, causticsBelow = 0;
@@ -114,6 +115,10 @@ class VibrantValues {
         bloomHighlights = number();
       case 'light.sun':
         sun = number();
+      case 'light.sun_tint':
+        sunTint = tint();
+      case 'light.rig':
+        rig = number();
       case 'light.lamps':
         lamps = number();
       case 'light.emissive':

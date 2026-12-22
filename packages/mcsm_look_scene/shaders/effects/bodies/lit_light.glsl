@@ -215,7 +215,8 @@ void litKey(LitMaterial m, LitGrid g, LitCells cells, vec3 position, vec3 toEye,
     keyColour = mix(vec3(1.0), through.rgb, facing);
   }
   float visible = LightEnv.sKeyLightHBAOParam * (min(ao, shadow) - shadow) + shadow;
-  vec3 light = LightEnv.sLightEnvKeyColor * (LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x) * through.rgb;
+  vec3 light = LightEnv.sLightEnvKeyColor * unpackUnorm4x8(Scene.lookSun).rgb *
+               (2.0 * LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x) * through.rgb;
   // A relief must not light a side that faces away.
   float front = smoothstep(0.0, 0.05, dot(l, m.side));
   float facing = clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * front;
@@ -394,14 +395,15 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   sum.specular *= lamps;
   float cin = cinShadow(Scene.lookLight.w > 0.0 ? litPlace(g, cells, position, 0) : position);
   if (Scene.lookLight.w > 0.0) cin = litSkin(cin);
-  litCin(m, vec4(LightCin.sLightCinColor0, LightCin.sLightCinDiffuseIntensity0),
-         vec4(LightCin.sLightCinWrap0, LightCin.sLightCinSpecularIntensity0, LightCin.sLightCinShadowIntensity0),
+  float rig = float(Scene.lookSun >> 24u) / 63.0;
+  litCin(m, vec4(LightCin.sLightCinColor0, LightCin.sLightCinDiffuseIntensity0 * rig),
+         vec4(LightCin.sLightCinWrap0, LightCin.sLightCinSpecularIntensity0 * rig, LightCin.sLightCinShadowIntensity0),
          vec4(LightCin.sLightCinDirection0, LightCin.sLightCinAmbientOcclusion0), toEye, ao, cin, sum);
-  litCin(m, vec4(LightCin.sLightCinColor1, LightCin.sLightCinDiffuseIntensity1),
-         vec4(LightCin.sLightCinWrap1, LightCin.sLightCinSpecularIntensity1, LightCin.sLightCinShadowIntensity1),
+  litCin(m, vec4(LightCin.sLightCinColor1, LightCin.sLightCinDiffuseIntensity1 * rig),
+         vec4(LightCin.sLightCinWrap1, LightCin.sLightCinSpecularIntensity1 * rig, LightCin.sLightCinShadowIntensity1),
          vec4(LightCin.sLightCinDirection1, LightCin.sLightCinAmbientOcclusion1), toEye, ao, cin, sum);
-  litCin(m, vec4(LightCin.sLightCinColor2, LightCin.sLightCinDiffuseIntensity2),
-         vec4(LightCin.sLightCinWrap2, LightCin.sLightCinSpecularIntensity2, LightCin.sLightCinShadowIntensity2),
+  litCin(m, vec4(LightCin.sLightCinColor2, LightCin.sLightCinDiffuseIntensity2 * rig),
+         vec4(LightCin.sLightCinWrap2, LightCin.sLightCinSpecularIntensity2 * rig, LightCin.sLightCinShadowIntensity2),
          vec4(LightCin.sLightCinDirection2, LightCin.sLightCinAmbientOcclusion2), toEye, ao, cin, sum);
   scale *= LightCin.sLightCinEnlightenIntensity;
 #endif

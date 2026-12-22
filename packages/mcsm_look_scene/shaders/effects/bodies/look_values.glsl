@@ -16,7 +16,9 @@ uniform BufferScene {
   uint lookSkin;
   // The strength of the screen's reflections (bodies/look_mirror.glsl)
   float lookMirror;
-  float lookMirrorPad;
+  // The factors of the key light's red, green and blue and of the lights of a
+  // character's rig as four numbers of 8 bits, the last in 63rds
+  uint lookSun;
   float sShadowLightBleedReduction;
   float sShadowCinLightBleedReduction;
   vec2 sShadowMomentDepthBias;
