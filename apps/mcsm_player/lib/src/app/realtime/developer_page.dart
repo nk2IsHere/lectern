@@ -255,6 +255,20 @@ extension _DeveloperPage on _PlayerAppState {
       },
       description: 'Continues from the game\'s latest checkpoint.',
     ),
+    if (PlayerMods.root != null)
+      UiSettingButton(
+        'reloadMods',
+        'Reload Mods',
+        action: 'Reload',
+        onPressed: () {
+          _closeDeveloper();
+          PlayerMods.forget();
+          _continue(null);
+        },
+        description:
+            'Reads the files of your mods again and continues from the '
+            'game\'s latest checkpoint.',
+      ),
     const UiSettingHeading('debugSaves', 'Debug Saves'),
     for (final d in _recentSaves().take(20))
       UiSettingButton(

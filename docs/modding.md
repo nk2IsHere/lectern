@@ -208,6 +208,9 @@ the game's owners. Share only pictures of your own in a pack.
 
 ## Finding mistakes
 
+- Turn on Enable Developer Options in Settings, Gameplay. The developer page then has Reload Mods under Saves. It reads
+  the files of the mods again and continues from the last checkpoint. The files are in the folder that Open Folder on
+  the mod's page shows.
 - `mcsm mods check <folder or zip>` runs every check that Lectern runs as it adds a mod.
 - The mod's page in Settings, Mods shows the first error of the last session with its file and line. Copy Error copies
   it.

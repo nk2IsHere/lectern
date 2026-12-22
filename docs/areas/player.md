@@ -1232,7 +1232,8 @@ The pause menu's Developer button opens the developer page. The page (`realtime/
   starts the button, in a new playthrough in a run of the main menu. The By Scene row under Animations below them shows
   the slice's cutscene and environment chores under their scenes, and an episode without a debug menu shows them at
   once. A press on a chore resumes the game and runs it fast to the chore; Restart At starts again along the route.
-- Saves: Save Here, Last Checkpoint, the debug saves and the game saves.
+- Saves: Save Here, Last Checkpoint, Reload Mods, the debug saves and the game saves. Reload Mods reads the files of
+  the player's mods again and continues from the last checkpoint. It does not prepare a changed texture again.
 - Graphics: Render Quality and S2's graphics options.
 
 The F1 panel holds pause, step, speed, skip, restart at, god mode (no combat damage or stamina loss; it turns the
