@@ -120,7 +120,8 @@ function Chart:choice(from, middle, c, chapter, later)
   return out
 end
 
--- The ways of a split stand below each other. The one that was played has its choices and the others one hidden box.
+-- The ways of a split stand below each other. The one that was played has its choices and the others one hidden box, or
+-- a wire alone when they have none.
 function Chart:split(from, ways, at, chapter, draw)
   self.seen, self.total = self.seen + 1, self.total + 1
   local x, y, played = self.x, rows(#ways, MIDDLE), ways[at]
@@ -132,6 +133,11 @@ function Chart:split(from, ways, at, chapter, draw)
   end
   self.last = #self.nodes - #ways + at
   self.x = x + STEP
+  local more = false
+  for _, w in ipairs(ways) do
+    more = more or #w.choices > 0
+  end
+  if not more then return self:leave(x, y, at) end
   local out, bend = x + WIDTH, x + WIDTH + 50
   local start = { x = out, y = y[at], bend = bend, lit = true }
   local first = self.x
@@ -149,10 +155,14 @@ function Chart:split(from, ways, at, chapter, draw)
       local lane, turn = MIDDLE + 290 + n * 100, bend + 50 + n * 20
       self:wire(out, y[i], turn, y[i])
       self:wire(turn, y[i], turn, lane)
-      self:wire(turn, lane, first, lane)
-      self:box(first, lane, "?", "hidden", { chapter = chapter })
-      add(self.notes, { x = first, y = lane + HEIGHT / 2 + 12, text = "Not seen yet", color = "#aaaaaa" })
-      self:wire(first + WIDTH, lane, stop.bend, lane)
+      if #ways[i].choices > 0 then
+        self:wire(turn, lane, first, lane)
+        self:box(first, lane, "?", "hidden", { chapter = chapter })
+        add(self.notes, { x = first, y = lane + HEIGHT / 2 + 12, text = "Not seen yet", color = "#aaaaaa" })
+        self:wire(first + WIDTH, lane, stop.bend, lane)
+      else
+        self:wire(turn, lane, stop.bend, lane)
+      end
       self:wire(stop.bend, lane, stop.bend, stop.y)
       n = n + 1
     end
