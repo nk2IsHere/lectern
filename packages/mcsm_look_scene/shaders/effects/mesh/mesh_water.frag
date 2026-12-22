@@ -83,6 +83,7 @@ uniform sampler s10;
 uniform sampler s11;
 #define Sampler_sLookBehind_S s11
 uniform texture2D Sampler_sLookTrace;
+uniform texture2D Sampler_sLookTraceOther;
 uniform texture2D Sampler_sLookMirror;
 uniform sampler s14;
 #define Sampler_sLookMirror_S s14
@@ -267,15 +268,23 @@ void main() {
   m.normal = texelNormal;
   m.mirror = flatter;
   m.from = position;
-  float stepping = REFLECT > 0.5 ? flatness * (1.0 - smoothstep(0.5, 1.0, pixel * 16.0)) : 0.0;
-  if (stepping > 0.0) {
-    // The mirror steps with the texels while one is larger than a pixel.
-    m.from.xz += ((floor(position.xz * 16.0) + 0.5) / 16.0 - position.xz) * stepping;
-    vec2 at = ripples(m.from.xz * Water.look.w, time, pixel * Water.look.w) * 0.2;
-    m.mirror = mix(flatter, normalize(side + vec3(-at.x, 0.0, -at.y) * (bends * Water.look.y)), stepping);
-    float seen = dot(m.mirror, toEye);
-    m.mirror = normalize(m.mirror + toEye * max(0.05 - seen, 0.0));
+  m.wide = 1.0;
+  m.shift = vec2(0.0);
+  if (REFLECT > 0.5 && flatness > 0.5) {
+    // The mirror steps with the texels while one is larger than a pixel. The
+    // slope of the waves on the screen leads to the normal at the centre.
+    vec2 toX = dFdx(position.xz), toY = dFdy(position.xz);
+    vec3 turnX = dFdx(flatter), turnY = dFdy(flatter);
+    float turn = toX.x * toY.y - toX.y * toY.x;
+    vec2 off = ((floor(position.xz * 16.0) + 0.5) / 16.0 - position.xz) * (1.0 - smoothstep(0.5, 1.0, pixel * 16.0));
+    if (abs(turn) > 1e-12) {
+      m.from.xz += off;
+      m.wide = max(1.0 / (texels * 16.0), 1.0);
+      m.shift = vec2(off.x * toY.y - off.y * toY.x, toX.x * off.y - toX.y * off.x) / turn;
+      m.mirror = normalize(flatter + turnX * m.shift.x + turnY * m.shift.y);
+    }
   }
+  m.plane = m.mirror;
   m.diffuseNormal = side;
   m.diffuse = vec3(1.0);
   m.f0 = vec3(below ? 0.0 : 0.02);

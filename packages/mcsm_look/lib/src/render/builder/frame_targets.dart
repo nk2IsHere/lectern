@@ -47,6 +47,9 @@ abstract final class TargetNames {
   /// The lengths and the shares of the rays of those reflections.
   static const lookTrace = 'lookTrace';
 
+  /// The rays of the other kind near a border of [lookTrace], with weights.
+  static const lookTraceOther = 'lookTraceOther';
+
   /// The clustered light grid the main pass reads per tile and depth slice.
   static const lightGrid = 'lightGrid';
 

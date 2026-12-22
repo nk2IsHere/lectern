@@ -5,8 +5,8 @@
 // build-time mod's look chooses in the place of mesh_clustered. It takes the
 // same lights with a GGX highlight, a reflection of the sky, light through
 // leaves and the values that the look's table gives the base texture. The
-// second target receives the glow in x and the share of a bright highlight
-// in y. AIR is the form of a blended surface, which takes the look's air at
+// second target receives the glow in x, the share of a bright highlight in y
+// and 1 in z for a surface that mirrors the screen (post/mirror_marks.frag). AIR is the form of a blended surface, which takes the look's air at
 // its own depth. With SHIPPED it keeps the light of mesh_clustered. GLASS is
 // the form of a see-through pane, which refracts the scene behind it. REFLECT
 // shows the scene in smooth surfaces (bodies/look_mirror.glsl).
@@ -130,6 +130,7 @@ uniform sampler s11;
 #endif
 
 uniform texture2D Sampler_sLookTrace;
+uniform texture2D Sampler_sLookTraceOther;
 uniform texture2D Sampler_sLookMirror;
 uniform sampler s14;
 #define Sampler_sLookMirror_S s14
@@ -299,5 +300,5 @@ void main() {
   // The light of an emissive texel is above white already. Lava and the other
   // surfaces of the shipped programs end at white and have four times its
   // share.
-  o1 = vec4(0.25 * max(glow, lm.glow), bright, 0.0, m.glowAlpha);
+  o1 = vec4(0.25 * max(glow, lm.glow), bright, ceil(light.mirrors), m.glowAlpha);
 }

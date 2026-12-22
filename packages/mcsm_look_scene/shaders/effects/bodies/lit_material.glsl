@@ -178,18 +178,21 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
     through = 0.0;
   }
   o.mirror = o.normal;
+  o.plane = side;
   o.from = world.xyz;
+  o.wide = 1.0;
+  o.shift = vec2(0.0);
   if (REFLECT > 0.5 && o.roughness < 0.75) {
-    // The centre of the texel while it is larger than a pixel, and a lean of
-    // its own that widens with the roughness.
-    float shows = 1.0 - smoothstep(0.5, 1.0, g.footprint);
-    vec2 off = (cell - g.at) * shows;
+    // The centre of the texel while it is larger than a pixel. All texels of a
+    // side mirror the scene in its one direction. They differ only by their
+    // colour and their roughness.
+    // A pane is flat for the sky too.
+    if (standardHas(LIT_GLASS)) o.mirror = side;
+    vec2 off = (cell - g.at) * (1.0 - smoothstep(0.5, 1.0, g.footprint));
+    o.wide = max(1.0 / max(pixel, 0.001), 1.0);
+    float turn = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
+    if (abs(turn) > 1e-9) o.shift = vec2(off.x * g.dy.y - off.y * g.dy.x, g.dx.x * off.y - g.dx.y * off.x) / turn;
     o.from += off.x * g.u + off.y * g.v;
-    uint seed = uint(int(cell.x) & 1023) * 1597334677u ^ uint(int(cell.y) & 1023) * 3812015801u;
-    seed *= seed >> 15u | 1u;
-    vec2 dice = vec2(seed >> 16u, seed & 65535u) / 65535.0 - 0.5;
-    dice *= 0.8 * o.roughness * o.roughness * shows / max(0.55 - dot(dice, dice), 0.25);
-    o.mirror = normalize(o.mirror + dice.x * g.u / max(length(g.u), 1e-9) + dice.y * g.v / max(length(g.v), 1e-9));
   }
   // The body of a see-through pane takes little of the brighter shade.
   o.diffuse = m.albedo * (1.0 - metal) * (standardHas(STANDARD_ALPHA_BLEND) ? 1.0 - 0.35 * o.clear : 1.0);

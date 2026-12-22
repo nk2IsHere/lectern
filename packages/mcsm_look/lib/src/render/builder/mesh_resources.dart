@@ -235,6 +235,11 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(
     null,
   ),
   // alloc: once per map
+  'Sampler_sLookTraceOther': (
+    mirrors ? const TargetTexture(TargetNames.lookTraceOther) : _noGlass,
+    null,
+  ),
+  // alloc: once per map
   'Sampler_sLookMirror': mirrors ? _lookMirror : (_noGlass, linearClamp),
   if (f.lightDepthParameters case final t?)
     'sLightEnvDepthParameters': (t, null),

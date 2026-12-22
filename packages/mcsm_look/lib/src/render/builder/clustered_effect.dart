@@ -272,7 +272,8 @@ String clusteredPixelInterface({
     b
       ..writeln('uniform texture2D Sampler_sCascadeDepth;')
       ..writeln('uniform texture2D Sampler_sGlassShadow;')
-      ..writeln('uniform texture2D Sampler_sLookTrace;');
+      ..writeln('uniform texture2D Sampler_sLookTrace;')
+      ..writeln('uniform texture2D Sampler_sLookTraceOther;');
     sampled('texture2D', 'Sampler_sLookMirror', 14);
   }
   b.writeln('uniform texture2D Sampler_HBAO;');

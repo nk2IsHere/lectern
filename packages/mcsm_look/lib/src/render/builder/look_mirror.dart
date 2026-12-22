@@ -37,7 +37,7 @@ final class LookMirror {
   final _cut = CameraCut();
   int _frame = -2, _width = 0, _height = 0, _march = 0;
   String? _scene;
-  late TargetSpec _spec, _rays, _depth;
+  late TargetSpec _spec, _rays, _depth, _mark;
   List<double> _viewport = const [];
 
   /// Whether the frame [frame] of [scene] from [camera] at [width] by
@@ -72,9 +72,12 @@ final class LookMirror {
     if (w != _width || h != _height || march != _march) _size(w, h, march);
     c
       ..target(TargetNames.lookMirror, _spec)
+      ..target(_raw, _rays)
       ..target(TargetNames.lookTrace, _rays)
+      ..target(TargetNames.lookTraceOther, _rays)
       ..target(_panes, _rays)
-      ..target(_panesDepth, _depth);
+      ..target(_panesDepth, _depth)
+      ..target(_marks, _mark);
     return follows(
           f.cameraState,
           frame: f.memory.frame,
@@ -99,6 +102,7 @@ final class LookMirror {
     final across = (w / part).ceil(), down = (h / part).ceil();
     _rays = TargetSpec(across, down, 'R16G16B16A16_FLOAT');
     _depth = TargetSpec(across, down, 'D32_FLOAT');
+    _mark = TargetSpec(across, down, 'R8_UNORM');
     _viewport = [0, 0, across + 0.0, down + 0.0, 0, 1];
   }
 }
@@ -162,13 +166,20 @@ void addMirrorRays(BuildFrame f) {
   }
   final blocks = _blocks..['BufferCamera'] = f.cameraRole();
   c.screenOf(
-    TargetNames.lookTrace,
+    _raw,
     'post/screen.vert',
     'post/mirror_trace.frag',
     constants: reflections > 1 ? _long : _short,
-    colors: _rayColors,
+    colors: _rawColors,
     blocks: blocks,
     textures: _rayTextures,
+  );
+  c.screenOf(
+    TargetNames.lookTrace,
+    'post/screen.vert',
+    'post/mirror_smooth.frag',
+    colors: _rayColors,
+    textures: _smoothTextures,
   );
 }
 
@@ -219,25 +230,45 @@ const _paneColors = [
 ];
 const _paneDepth = Attachment(_panesDepth, clearDepth: 0);
 const _paneState = DrawState(cull: 'none', depthFunc: 'greater');
+const _raw = 'look.rays';
+const _rawColors = [
+  Attachment(_raw, clear: [0, 0, 0, 0]),
+];
 const _rayColors = [
   Attachment(TargetNames.lookTrace, clear: [0, 0, 0, 0]),
+  Attachment(TargetNames.lookTraceOther, clear: [0, 0, 0, 0]),
 ];
+const _smoothTextures = <String, TextureRef>{'rays': TargetTexture(_raw)};
 const _rayTextures = <String, TextureRef>{
   'depth': TargetTexture(TargetNames.linearDepth),
   'normals': TargetTexture(TargetNames.gbuffer),
   'panes': TargetTexture(_panes),
+  'marks': TargetTexture(_marks),
 };
 // alloc: once
 final _blocks = <String, Uint8List>{};
 // alloc: once
-final _short = Float32List.fromList([16]), _long = Float32List.fromList([32]);
+final _short = Float32List.fromList([32]), _long = Float32List.fromList([64]);
 // alloc: once per isolate
 final _keep = KeepSlot('look panes');
 
 /// Copies the opaque scene with its air for the reflections of this frame's
-/// blended surfaces and of the next frame's opaque ones.
+/// blended surfaces and of the next frame's opaque ones, and keeps where the
+/// opaque ones mirror.
 void copyMirror(BuildFrame f) {
   final c = f.context;
+  c.screenOf(
+    _marks,
+    'post/screen.vert',
+    'post/mirror_marks.frag',
+    colors: _markColors,
+    // alloc: once per target of the glow mask
+    textures: _markTextures[f.glowMask] ??= {
+      // alloc: with the map
+      'source': PostDraws.tex(f.glowMask),
+    },
+    samplers: _samplers,
+  );
   for (var mip = 0; mip < mirrorMips; mip++) {
     c.screenOf(
       _names[mip],
@@ -268,6 +299,13 @@ final _textures = <Map<String, TextureRef>>[
     {'source': TargetTexture(TargetNames.lookMirror, mip: mip - 1)},
 ];
 const _samplers = {0: linearClamp};
+
+const _marks = 'look.marks';
+const _markColors = [
+  Attachment(_marks, clear: [0, 0, 0, 0]),
+];
+// alloc: once
+final _markTextures = <String, Map<String, TextureRef>>{};
 
 /// The reflections of [surfaces], 0 for none, and the index of REFLECT in the
 /// constants of the programs that show them.
