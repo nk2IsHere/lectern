@@ -7,6 +7,15 @@ import 'package:yaml/yaml.dart';
 /// shoulder of the curve.
 class VibrantValues {
   double strength = 0, threshold = 1, knee = 0, glow = 0;
+  double bright = 0, bloomHighlights = 0;
+  double sun = 1, lamps = 1, emissive = 1, sky = 1, gleam = 1;
+  double bloomFrom = 2, through = 1, reflectance = 0.04;
+  List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
+  List<double> horizon = const [1, 1, 1], ground = const [0.5, 0.5, 0.5];
+
+  /// The style of the sun's shadows, `soft`, `crisp` or `blocky`.
+  String shadowStyle = 'soft';
+  double shadowContrast = 1, shadowTexels = 16;
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
   double brighter = 0, darker = 0;
   double contrast = 1, start = 0.22, length = 0.4, toe = 1;
@@ -64,6 +73,44 @@ class VibrantValues {
         ? [for (final v in value) (v as num).toDouble()]
         : throw FormatException('scenes.yml: $where is not three numbers.');
     switch (name) {
+      case 'bloom.bright':
+        bright = number();
+      case 'bloom.highlights':
+        bloomHighlights = number();
+      case 'light.sun':
+        sun = number();
+      case 'light.lamps':
+        lamps = number();
+      case 'light.emissive':
+        emissive = number();
+      case 'light.sky':
+        sky = number();
+      case 'light.highlights':
+        gleam = number();
+      case 'light.bloom_from':
+        bloomFrom = number();
+      case 'light.through':
+        through = number();
+      case 'light.reflectance':
+        reflectance = number();
+      case 'light.ambient':
+        ambient = tint();
+      case 'light.zenith':
+        zenith = tint();
+      case 'light.horizon':
+        horizon = tint();
+      case 'light.ground':
+        ground = tint();
+      case 'shadow.style':
+        shadowStyle = const {'soft', 'crisp', 'blocky'}.contains(value)
+            ? '$value'
+            : throw FormatException(
+                'scenes.yml: $where is not soft, crisp or blocky.',
+              );
+      case 'shadow.contrast':
+        shadowContrast = number();
+      case 'shadow.texels':
+        shadowTexels = number();
       case 'bloom.strength':
         strength = number();
       case 'bloom.threshold':

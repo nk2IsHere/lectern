@@ -1,0 +1,39 @@
+// The values of a build-time mod's light, which the builder writes into the
+// rows of BufferScene that only the exe's line drawing and its old fog read
+// (mcsm_look's surface_look.dart, whose order a test keeps equal). The block
+// keeps the exe's layout.
+uniform BufferScene {
+  vec4 sColorPlaneColor;
+  // rgb the factors of the ambient light, w the factor of a material's own
+  // emissive light
+  vec4 lookAmbient;
+  vec3 sShadowColor;
+  float sBrushMipBias;
+  vec2 sFogParams;
+  float sShadowLightBleedReduction;
+  float sShadowCinLightBleedReduction;
+  vec2 sShadowMomentDepthBias;
+  vec2 sShadowCinMomentDepthBias;
+  vec4 sTetrahedralMatrices[12];
+  float sShadowAtlasResolution;
+  float sShadowAtlasInvResolution;
+  float pad0;
+  float pad1;
+  float sHDRRange;
+  float sGlobalLevelScalar;
+  float sGlobalLevelAdder;
+  float sGlobalLevelIntensity;
+  // x the factor of the key light, y of the local lights, z the contrast of
+  // the shadow's edge, w the shadow's texels per unit, 0 for a smooth edge
+  vec4 lookLight;
+  // The sky above, at the horizon and the ground below as factors of the
+  // ambient light at the surface. w holds the factors of the sky's
+  // reflection, of the lights' highlights and of the light through leaves.
+  vec4 lookZenith;
+  vec4 lookHorizon;
+  vec4 lookGround;
+  // x the reflectance of a surface that is no metal, y the brightness from
+  // which a highlight blooms
+  vec4 lookSurface;
+  float sMaterialSceneTime;
+} Scene;

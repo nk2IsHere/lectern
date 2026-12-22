@@ -133,6 +133,29 @@ void main() {
       expect(_resources(resolved), _resources(interface), reason: '$v');
     }
   });
+
+  test("the pixel interface of a lit draw is mesh_lit.frag's", () {
+    final fs = File('$effectsDir/mesh/mesh_lit.frag').readAsStringSync();
+    for (var form = 0; form < 8; form++) {
+      final v = {
+        'LIGHTMAP': form & 1,
+        'ENLIGHTEN': form >> 1 & 1,
+        'MAPS': form >> 2 & 1,
+        'PULLED': 0,
+      };
+      final resolved = _resolve(fs, v);
+      final interface = clusteredPixelInterface(
+        lightmap: v['LIGHTMAP'] == 1,
+        enlighten: v['ENLIGHTEN'] == 1,
+        environment: true,
+        cinematic: false,
+        lineDepth: false,
+        maps: v['MAPS'] == 1,
+      );
+      expect(_blocks(resolved), _blocks(interface), reason: '$v');
+      expect(_resources(resolved), _resources(interface), reason: '$v');
+    }
+  });
 }
 
 /// The uniform blocks that [text] declares, those of its included buffer
@@ -145,6 +168,7 @@ Set<String> _blocks(String text) => {
     File(
       '$effectsDir/bodies/buffer_${m[1]}.glsl',
     ).readAsStringSync().split('uniform ')[1].split(' ').first,
+  if (text.contains('#include "bodies/look_values.glsl"')) 'BufferScene',
   if (text.contains('#include "bodies/standard_block.glsl"'))
     'BufferMaterialBase',
 };

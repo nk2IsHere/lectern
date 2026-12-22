@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'material_table.dart';
 import 'vibrant_values.dart';
 
 /// The look's name in the option [FrameLooks.key].
@@ -18,23 +19,25 @@ const vibrantBloomKey = 'Vibrant - Bloom';
 /// The option of the exposure's adaptation, `0` for off. On by default.
 const vibrantAdaptationKey = 'Vibrant - Adaptation';
 
-/// The look with its values in the file [file].
+/// The look with its values in the files `scenes.yml` and `materials.yml` of
+/// the folder [folder].
 class VibrantLook extends FrameLook {
-  VibrantLook(this.file);
-  final String file;
+  VibrantLook(this.folder);
+  final String folder;
 
   @override
   String get id => vibrantId;
 
   @override
-  FrameLookPasses open() => VibrantPasses(file);
+  FrameLookPasses open() => VibrantPasses(folder);
 }
 
 /// The look's passes in one builder. The bloom chain has [levels] targets
 /// from half the scene's size down.
 class VibrantPasses extends FrameLookPasses {
-  VibrantPasses(this._file);
-  final String _file;
+  VibrantPasses(this._folder);
+  final String _folder;
+  late final _file = '$_folder/scenes.yml';
 
   static const levels = 6;
 
@@ -78,6 +81,48 @@ class VibrantPasses extends FrameLookPasses {
     _adapts = '${prefs[vibrantAdaptationKey]}' != '0';
     // The next frame reads the values again.
     _scene = null;
+    _surfacesProblem = null;
+    final last = _surfaces;
+    _surfaces = _readSurfaces('$_folder/materials.yml', last);
+  }
+
+  MaterialTable? _surfaces;
+  String? _surfacesProblem;
+
+  @override
+  SurfaceLook? get surfaces => _surfaces;
+
+  // alloc-cold: a change of an option.
+  MaterialTable? _readSurfaces(String file, MaterialTable? last) {
+    try {
+      return MaterialTable.read(File(file).readAsStringSync(), light: _lightOf);
+    } on FormatException catch (e) {
+      _surfacesProblem =
+          'vibrant: ${e.message} The surfaces keep their values.';
+    } on FileSystemException catch (e) {
+      _surfacesProblem =
+          'vibrant: $file cannot be read, ${e.message}. The surfaces keep '
+          'their values.';
+    }
+    return last;
+  }
+
+  // alloc-cold: a change of the shown scene.
+  SurfaceLight _lightOf(String scene) {
+    try {
+      return surfaceLight(
+        VibrantValues.read(
+          File(_file).readAsStringSync(),
+          scene,
+          displayValues: false,
+        ),
+      );
+    } on FormatException {
+      // The passes report the file's problem.
+    } on FileSystemException {
+      // As above.
+    }
+    return SurfaceLight();
   }
 
   bool get _blooms => _bloomShare > 0 && _values.strength > 0;
@@ -88,6 +133,7 @@ class VibrantPasses extends FrameLookPasses {
     if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
     if (f.width != _width || f.height != _height) _size(f);
     if (_problem case final p?) f.warn(p);
+    if (_surfacesProblem case final p?) f.warn(p);
     if (_blooms) _bloom(f);
     if (_adapting) _adapt(f);
   }
@@ -122,11 +168,11 @@ class VibrantPasses extends FrameLookPasses {
       1 / _width,
       1 / _height,
       f.displayValues ? 1 : 0,
-      0,
+      _values.bloomHighlights,
       _values.threshold,
       _values.knee,
       _values.glow,
-      0,
+      _values.bright,
     ]).buffer.asUint8List();
     _steps.clear();
     var w = _width, h = _height;

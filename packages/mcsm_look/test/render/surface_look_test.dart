@@ -1,0 +1,179 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_look/src/render/builder/lit_effect.dart';
+import 'package:test/test.dart';
+
+import '../../tool/effect_table.dart';
+
+LookMaterial _material({
+  String shading = 'diffuse',
+  String surface = 'standard',
+  bool blended = false,
+}) => readLookMaterial({
+  if (blended) 'alphaMode': 'BLEND',
+  'extensions': {
+    'MCSM_material': {
+      'effect': 'mesh_clustered',
+      'surface': surface,
+      'lightingModel': 'phong',
+      'shading': shading,
+    },
+  },
+}, {})!;
+
+/// The rows of a uniform block with [members] in the std140 layout.
+int _rows(String members) {
+  var at = 0;
+  for (final m in RegExp(
+    r'^  (\w+) \w+(?:\[(\d+)\])?;',
+    multiLine: true,
+  ).allMatches(members)) {
+    final n = int.tryParse(m[2] ?? '');
+    final (size, align) = switch (m[1]!) {
+      'float' => (4, 4),
+      'vec2' => (8, 8),
+      'vec3' => (12, 16),
+      'vec4' => (16, 16),
+      'mat4' => (64, 16),
+      final t => throw StateError(t),
+    };
+    at = (at + align - 1) ~/ align * align + size * (n ?? 1);
+  }
+  return (at + 15) ~/ 16;
+}
+
+const _bits = [
+  SurfaceBits.roughness,
+  SurfaceBits.metalness,
+  SurfaceBits.subsurface,
+  SurfaceBits.emissive,
+  SurfaceBits.variation,
+  SurfaceBits.relief,
+  SurfaceBits.emissiveFrom,
+];
+
+void main() {
+  final glsl = File('$effectsDir/bodies/lit_material.glsl').readAsStringSync();
+
+  test('the values take bits that the standard block leaves at zero', () {
+    final used = {
+      // The field word up to the environment's sphere mask.
+      16: 0xffffff,
+      // Two bits for the UV set of each of the five texture fields.
+      17: 0x3ff,
+      // Two slots of four bits and the overflow bit.
+      19: 0x1ff,
+    };
+    void take(int word, int mask) {
+      expect(used[word]! & mask, 0);
+      used[word] = used[word]! | mask;
+    }
+
+    for (final (word, bit, count) in _bits) {
+      expect(bit + count, lessThanOrEqualTo(32));
+      take(word, ((1 << count) - 1) << bit);
+    }
+    take(16, SurfaceBits.split);
+    take(16, SurfaceBits.noGlow);
+  });
+
+  test('lit_material.glsl reads the bits as they are packed', () {
+    final reads = {
+      for (final m in RegExp(
+        r'litBits\((y|w), (\d+), (\d+)\)',
+      ).allMatches(glsl))
+        (m[1] == 'y' ? 17 : 19, int.parse(m[2]!), int.parse(m[3]!)),
+    };
+    expect(reads, _bits.toSet());
+    expect(glsl, contains('LIT_SPLIT = ${SurfaceBits.split}u'));
+    expect(glsl, contains('LIT_NO_GLOW = ${SurfaceBits.noGlow}u'));
+    expect(glsl, contains('* ${SurfaceValues.mostEmissive}'));
+  });
+
+  test('a block without values keeps its bytes', () {
+    final block = Uint8List(standardBlockRows * 16);
+    SurfaceBits.pack(
+      const SurfaceValues(roughness: 0, metalness: 0, emissiveFrom: 0),
+      block,
+    );
+    expect(block, everyElement(0));
+    SurfaceBits.pack(const SurfaceValues(roughness: 1, split: true), block);
+    final words = block.buffer.asUint32List();
+    expect(words[17], 0xff << 10);
+    expect(words[16], SurfaceBits.split);
+  });
+
+  test("the light's rows are the members of look_values.glsl", () {
+    final text = File('$effectsDir/bodies/look_values.glsl').readAsStringSync();
+    final shipped = File(
+      '$effectsDir/bodies/buffer_scene.glsl',
+    ).readAsStringSync();
+    String body(String s) =>
+        s.substring(s.indexOf('{') + 1, s.lastIndexOf('}'));
+    final own = body(text);
+    expect(_rows(own), _rows(body(shipped)));
+    final at = [
+      for (final m in RegExp(r'vec4 look\w+;').allMatches(own))
+        _rows(own.substring(0, m.start)),
+    ];
+    expect(at, SurfaceLight.rows);
+
+    final scene = Float32List(_rows(own) * 4);
+    (SurfaceLight()
+          ..ambient = const [2, 3, 4]
+          ..sun = 5
+          ..cells = 16
+          ..bloomFrom = 7)
+        .write(scene);
+    expect(scene.sublist(4, 8), [2, 3, 4, 1]);
+    expect(scene.sublist(76, 80), [5, 1, 1, 16]);
+    expect(scene[93], 7);
+    expect(scene.sublist(8, 76), everyElement(0));
+  });
+
+  test('a look lights the standard surfaces outside of a rig', () {
+    const values = SurfaceValues();
+    const lit = ProgramKey(0, lgtTexture, envLighting | envKeyLight, '', 0);
+    bool draws(
+      LookMaterial m, {
+      ProgramKey key = lit,
+      SurfaceValues v = values,
+      int blend = 0,
+    }) => litDraws(key, m, v, blend);
+    expect(draws(_material()), isTrue);
+    expect(draws(_material(shading: 'unlit')), isFalse);
+    expect(draws(_material(surface: 'surfaces/a.glsl#a')), isFalse);
+    expect(draws(_material(), v: const SurfaceValues(shipped: true)), isFalse);
+    expect(
+      draws(
+        _material(),
+        key: const ProgramKey(0, 0, envLighting | cinLighting, '', 0),
+      ),
+      isFalse,
+    );
+    expect(
+      draws(
+        _material(),
+        key: const ProgramKey(
+          0,
+          skinningOn | skinningCompute,
+          envLighting,
+          '',
+          0,
+        ),
+      ),
+      isFalse,
+    );
+    // A blended material needs an entry, an opaque one that fades none.
+    expect(draws(_material(), blend: 1), isTrue);
+    expect(draws(_material(), blend: 5), isFalse);
+    final glass = _material(blended: true);
+    expect(draws(glass, blend: 1), isFalse);
+    expect(
+      draws(glass, v: const SurfaceValues(listed: true), blend: 1),
+      isTrue,
+    );
+  });
+}

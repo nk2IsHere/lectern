@@ -8,6 +8,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'src/vibrant_look.dart';
 
+export 'src/material_table.dart';
 export 'src/vibrant_look.dart';
 export 'src/vibrant_values.dart';
 
@@ -19,6 +20,6 @@ String? vibrantFolder() =>
 /// Registers the look in this isolate when the game folder points to the mod.
 void registerVibrantMod() {
   if (vibrantFolder() case final folder?) {
-    FrameLooks.register(VibrantLook('$folder/look/scenes.yml'));
+    FrameLooks.register(VibrantLook('$folder/look'));
   }
 }

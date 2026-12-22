@@ -14,6 +14,7 @@ import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart';
+import '../surface_look.dart';
 import 'agent_memo.dart';
 import 'agent_reads.dart' show meshVisibleKey;
 import 'cascade_passes.dart';
@@ -92,6 +93,10 @@ class BuildFrame {
   /// viewFrame).
   int get targetWidth => overView ? builder.width : context.width;
   int get targetHeight => overView ? builder.height : context.height;
+
+  /// The look's surfaces, or null for the shipped light, which the UI views
+  /// and scenes keep.
+  SurfaceLook? get surfaces => overView ? null : builder.surfaces;
 
   /// Whether this is a UI view's frame, drawn at the view's size whatever
   /// the 3D view's work size.
@@ -219,6 +224,7 @@ class BuildFrame {
       memory.sceneTime,
       prefs,
     );
+    if (surfaces != null) builder.surfaceLight?.write(b.scalars);
     final frame = context.slots?.frame;
     if (frame != null) {
       final ring = memory.sceneRings[source] ??= BlockRing();
@@ -554,6 +560,11 @@ class EffectPasses extends PassSet {
 
   final memory = FrameMemory();
 
+  /// The surfaces of the look and the light of the shown scene, or null for
+  /// the shipped light (effect_look.dart takeSurfaces).
+  SurfaceLook? surfaces;
+  SurfaceLight? surfaceLight;
+
   /// The slice's meshes, materials and texture states the mesh passes read.
   late final SliceAssets assets = SliceAssets(
     index.dir.substring(0, index.dir.length - '/shaders'.length),
@@ -600,6 +611,7 @@ class EffectPasses extends PassSet {
     final t = ucrt.r32(memory.sceneTime + ucrt.r32(source.step));
     memory.sceneTime = t >= 21600 ? ucrt.r32(t - 21600) : t;
     advanceParticles(source);
+    takeSurfaces(this, source);
     final made = _frame(source, slots: memory.slots);
     if (made == null) return _uiOnly(source);
     final (f, viewMatrix) = made;

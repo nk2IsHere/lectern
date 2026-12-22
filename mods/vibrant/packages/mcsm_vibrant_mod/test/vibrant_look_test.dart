@@ -4,7 +4,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 import 'package:test/test.dart';
 
-const _values = '../../look/scenes.yml';
+const _values = '../../look';
 
 /// Frames of a look over targets of the test's own.
 class _Frames {

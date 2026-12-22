@@ -9,6 +9,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'builder/frame_context.dart';
 import 'builder/post_draws.dart';
 import 'frame_source.dart';
+import 'surface_look.dart';
 
 /// A build-time mod's look.
 abstract class FrameLook {
@@ -24,6 +25,11 @@ abstract class FrameLook {
 abstract class FrameLookPasses {
   /// Takes the player's options [prefs] at the start and after each change.
   void optionsChanged(Map<String, Object?> prefs) {}
+
+  /// The look's surfaces, which light the scene's materials in the place of
+  /// the shipped light, or null to keep that. Another object takes the place
+  /// of the values of every material.
+  SurfaceLook? get surfaces => null;
 
   /// Adds the passes that read the lit scene before the depth of field and
   /// the grading. The builder leaves its own glow out.
@@ -194,8 +200,14 @@ final class LookInputs {
   // alloc-cold: a change of the shown scene.
   void _nameScene(String? file) {
     _sceneFile = file;
+    scene = nameOf(file);
+  }
+
+  // alloc-cold: a change of the shown scene.
+  /// Returns the scene file [file] without its extension.
+  static String nameOf(String? file) {
     final f = file ?? '';
-    scene = f.endsWith('.scene') ? f.substring(0, f.length - 6) : f;
+    return f.endsWith('.scene') ? f.substring(0, f.length - 6) : f;
   }
 
   /// Adds [line] to the frame's warnings, which the player logs once.

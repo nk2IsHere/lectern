@@ -219,11 +219,16 @@ DrawPlan? _newMeshDrawPlan(
   final label = d.label;
   final warnings = f.context.warnings.length;
   final effect = passEffect(passType)!;
-  final glows = d.glows;
+  final surfaces = passType == 0 ? surfaceValues(f, d) : null;
   final lightVariant = d.lightmap != null ? 1 : 2;
   // A pulled pass draws the effect's pulled form.
   final effectDraw = switch (passType) {
-    0 => _clusteredDraw(f, d, key) ?? _libraryEffectDraw(f, d, key),
+    0 => _litDraw(
+      f,
+      d,
+      key,
+      _clusteredDraw(f, d, key) ?? _libraryEffectDraw(f, d, key),
+    ),
     1 =>
       _depthDraw(f, d, key, preZ: true) ??
           _depthLibraryEffectDraw(f, d, key, 1),
@@ -241,6 +246,12 @@ DrawPlan? _newMeshDrawPlan(
     f.context.warnings.add('$label: no effect draws pass $passType ($why)');
     return null;
   }
+  // A draw with the look's light writes the glow target for its glow and its
+  // highlights.
+  final glows = surfaces == null
+      ? d.glows
+      : effectDraw.program.pixel.startsWith(litPrograms) ||
+            d.glows && surfaces.glows;
   // The alpha form and mesh_clustered read the standard block in place of
   // the exe's. mesh_clustered binds the material's textures by role, and a
   // library form with a custom surface by the surface's samplers with its

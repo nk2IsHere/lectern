@@ -133,6 +133,28 @@ const effectTable = <String, EffectInfo>{
       (name: 'BLEND', values: [0, 1, 2], vertex: false, pixel: true),
     ],
   ),
+  'mesh/mesh_lit': EffectInfo(
+    'mesh/mesh_clustered.vert',
+    'mesh/mesh_lit.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'PULLED', values: [0, 1], vertex: true, pixel: true),
+      (name: 'TANGENT', values: [0, 1], vertex: true, pixel: false),
+      (name: 'UV1', values: [0, 1], vertex: true, pixel: false),
+      (name: 'LIGHTMAP', values: [0, 1], vertex: true, pixel: true),
+      (name: 'ENLIGHTEN', values: [0, 1], vertex: true, pixel: true),
+      (name: 'CIN_LIGHTING', values: [0, 1], vertex: true, pixel: false),
+      (name: 'MAPS', values: [0, 1], vertex: false, pixel: true),
+    ],
+    constants: [
+      (name: 'SHADING', id: 1),
+      (name: 'ENV_KEY_LIGHT', id: 0),
+      (name: 'NORMAL_MAP', id: 2),
+      (name: 'SPECULAR_MAP', id: 3),
+      (name: 'EMISSIVE_MAP', id: 4),
+      (name: 'ENVIRONMENT', id: 5),
+    ],
+  ),
   'mesh/outline_hull': EffectInfo(
     'mesh/outline_hull.vert',
     'mesh/outline_hull.frag',

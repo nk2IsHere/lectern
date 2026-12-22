@@ -9,8 +9,32 @@ import '../frame_look.dart';
 import '../frame_source.dart';
 import 'effect_passes.dart';
 import 'frame_targets.dart';
+import 'mesh_draws.dart' show forgetMeshDraws;
 import 'post_color_draws.dart' show framePostOfExe;
 import 'post_draws.dart';
+
+/// Gives [passes] the surfaces of its look and the light of [source]'s shown
+/// scene. Other surfaces than the last frame's make every draw anew.
+void takeSurfaces(EffectPasses passes, FrameSource source) {
+  final surfaces = passes.look?.passes.surfaces;
+  final other = !identical(surfaces, passes.surfaces);
+  if (other) {
+    passes.surfaces = surfaces;
+    forgetMeshDraws(passes.memory);
+  }
+  if (surfaces == null) {
+    passes.surfaceLight = null;
+    return;
+  }
+  final scene = source is SceneFileSource
+      ? (source as SceneFileSource).scene
+      : null;
+  if (!other && scene == _scenes[passes]) return;
+  _scenes[passes] = scene;
+  passes.surfaceLight = surfaces.lightOf(LookInputs.nameOf(scene));
+}
+
+final _scenes = Expando<String>('scene of the look\'s light');
 
 /// Runs the look's passes that read the lit scene. Returns the target that
 /// the later passes read as the scene.

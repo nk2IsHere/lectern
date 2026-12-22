@@ -22,6 +22,7 @@ import '../materials/program_choice.dart';
 import '../materials/standard_block.dart';
 import '../materials/t3_material.dart';
 import '../shader_index.dart';
+import '../surface_look.dart';
 import 'agent_reads.dart';
 import 'clustered_effect.dart';
 import 'effect_passes.dart';
@@ -30,6 +31,7 @@ import 'gbuffer_effect.dart';
 import 'hbao_passes.dart';
 import 'library_effect.dart';
 import 'linear_depth_effect.dart';
+import 'lit_effect.dart';
 import 'local_shadow_views.dart';
 import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
@@ -429,6 +431,11 @@ _AgentKeys _agentKeys(BuildFrame f, SceneAgent a) =>
     _agentKeysIn(f.memory.agentMemo[_meshDrawsSlot] ??= AgentMemo(), a);
 
 const _meshDrawsSlot = 'mesh draws';
+
+// alloc-cold: a change of the look's surfaces.
+/// Forgets the draws of every agent, which the next frame makes anew.
+void forgetMeshDraws(FrameMemory memory) =>
+    memory.agentMemo.remove(_meshDrawsSlot);
 
 /// Whether agent [a]'s mesh [stem] is hidden (`Mesh <stem> - Visible`
 /// off), read once while its keys hold.

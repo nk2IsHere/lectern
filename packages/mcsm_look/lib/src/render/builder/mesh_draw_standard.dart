@@ -69,6 +69,29 @@ DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
 }
 
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
+/// The main pass's draw [had] of [d] for the program [key] with the light of
+/// the frame's look, or [had] where the shipped light draws it.
+DepthEffect? _litDraw(
+  BuildFrame f,
+  MeshDraw d,
+  ProgramKey key,
+  DepthEffect? had,
+) {
+  final values = surfaceValues(f, d);
+  if (values == null || had == null || !had.roles) return had;
+  return litDraws(key, d.look!, values, d.passBlendMode)
+      ? litEffect(had, key, d.look!)
+      : had;
+}
+
+/// The values that the frame's look gives [d]'s material, or null without a
+/// look's surfaces or the material's description.
+SurfaceValues? surfaceValues(BuildFrame f, MeshDraw d) => switch (d.look) {
+  final look? => f.surfaces?.valuesOf(look),
+  null => null,
+};
+
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 /// The draw of [d]'s main pass by a library form of mesh_clustered for the
 /// slice's program [key], or null for the slice's program: a material with
 /// a custom surface or a vertex function, drawn in its own blend class,
@@ -362,7 +385,9 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
       draw |= (entry ?? 0) << 16;
       if (libraryCustom(look)) return libraryStandardBlock(look, draw);
     }
-    if (fn == null) return standardBlock(look, moved: moved, draw: draw);
+    if (fn == null) {
+      return _withSurface(f, d, standardBlock(look, moved: moved, draw: draw));
+    }
     final values = standardValues(
       look,
       fn.run,
@@ -372,10 +397,22 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
       },
       time: keyFloat(read, 'Render Material Time', 0),
     );
-    return standardBlock(look, values: values, moved: moved, draw: draw);
+    return _withSurface(
+      f,
+      d,
+      standardBlock(look, values: values, moved: moved, draw: draw),
+    );
   } finally {
     k._values--;
   }
+}
+
+// alloc-cold: once per material's values made.
+/// Returns the standard block [block] of [d] with the values of the frame's
+/// look in the bits that the shipped programs leave at zero.
+Uint8List _withSurface(BuildFrame f, MeshDraw d, Uint8List block) {
+  if (surfaceValues(f, d) case final v?) SurfaceBits.pack(v, block);
+  return block;
 }
 
 // alloc-cold: once per material's values made.
