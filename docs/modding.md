@@ -308,6 +308,41 @@ end)
   that playthrough, as the main menu's does.
 - A save that the game wrote again since the main menu showed cannot be started during play.
 
+### Camera and look
+
+These calls need `player: [camera]` in `metadata.yml`. They change the drawn frame alone. The game, its sounds and its
+saves do not see them.
+
+| Call | Result |
+|---|---|
+| `Player.Camera.Offset(t)` | Adds `right`, `up` and `forward` in the game's units and `yaw`, `pitch`, `roll` and `fov` in degrees to the camera. Without a table the camera is the game's own again |
+| `Player.Camera.Ease(seconds, curve, distance, angle)` | Moves the camera from one place to the next at a cut, up to 10 seconds long. `curve` is `linear`, `smooth` or `out`. `distance` is the longest jump that it eases, 5 units without a value, and `angle` the largest turn, 180 degrees without a value. 0 seconds turn it off |
+| `Player.Look.Set(option, value)` | Draws with another value of an option in Settings, Graphics, both by their English labels. nil gives the option back to the player |
+| `Player.Look.Grade(t)` | The colours of the frame: `exposure` in stops, `contrast` and `saturation` with 1 as the frame's own and a `tint` such as `"#ffeecc"`. Without a table they are the frame's own again |
+| `Player.Look.Fade(seconds, color)` | Fades the frame to the colour. Without a colour it fades back |
+
+```lua
+local Player = ...
+
+Player.On("session", function()
+  Player.Camera.Ease(0.6, "smooth")
+  Player.Look.Set("Depth of Field", "High")
+  Player.Look.Grade{saturation = 0.8, tint = "#fff4e0"}
+end)
+```
+
+- The calls work while an episode runs. All of it goes back at the end of the session, thus the event `session` is the
+  place for it.
+- The cameras of two people who talk often stand 1 to 3 units apart and turn by about 130 degrees at a cut. An `angle`
+  of 60 leaves those cuts out.
+- The game poses only the characters that its own camera sees. One at the edge of a moved frame can stand still.
+- Yaw turns to the right, pitch looks up and roll turns clockwise.
+- The offset and the easing go back within 0.2 seconds while the person walks or fights and while a prompt shows in the
+  world. A click would otherwise miss what is under it. Change the game's own camera from `init.lua` for another view
+  during these times.
+- The game's texts, menus and screens stay as they are. A fade does not cover them either.
+- When two mods change the same thing, the higher one in the order decides.
+
 ## Options
 
 `options.yml` is a list. The Mods page shows a row for each entry.

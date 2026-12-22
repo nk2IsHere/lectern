@@ -1,6 +1,6 @@
 # Player scripts: mods that change Lectern itself
 
-Status: design (2026-12-22) with the owner's decisions of the same day. Steps 1 to 4 are built. It extends
+Status: design (2026-12-22) with the owner's decisions of the same day. Steps 1 to 5 are built. It extends
 [mods that players add](2026-12-21-player-mods-design.md). The goal is "Mods that change the player" in
 [goals](../../memory/goals.md).
 
@@ -89,7 +89,7 @@ them. A new version of the mod keeps them.
 
 | Call | Effect |
 |---|---|
-| `Player.Camera.Ease(seconds, curve, distance)` | Moves the drawn camera from its old place to the new one at each cut whose cameras are closer than `distance` |
+| `Player.Camera.Ease(seconds, curve, distance, angle)` | Moves the drawn camera from its old place to the new one at each cut whose cameras are closer than `distance` and turned by less than `angle` |
 | `Player.Camera.Offset(t)` | Adds `right`, `up`, `forward`, `yaw`, `pitch`, `roll` and `fov` to the drawn camera |
 | `Player.Look.Set(name, value)` | Overrides an option of the Graphics tab until the session ends. The player's own setting stays |
 | `Player.Look.Grade(t)` | `exposure`, `contrast`, `saturation` and `tint` of the finished frame |

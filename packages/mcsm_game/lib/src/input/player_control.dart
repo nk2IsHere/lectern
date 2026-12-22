@@ -4,7 +4,6 @@ import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction, luaNextId;
 
 import '../session/session.dart';
 
-// alloc-cold: once per frame of a fast-forward.
 extension PlayerControl on GameSession {
   /// The person walks, fights or crafts. Both seasons' Game.lua answers it
   /// by its mode, such as Navigate and not Cutscene, Dialog or QTE
@@ -16,7 +15,8 @@ extension PlayerControl on GameSession {
     // replay of the run does not ask.
     final next = luaNextId;
     try {
-      return lua.sm.pcallMain(fn, const []).firstOrNull == true;
+      final out = lua.sm.pcallMain(fn, const []);
+      return out.isNotEmpty && out[0] == true;
     } finally {
       luaNextId = next;
     }

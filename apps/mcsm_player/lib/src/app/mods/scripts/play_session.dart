@@ -2,7 +2,7 @@
 import 'package:mcsm_game/mcsm_game.dart' show ExtensionOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens;
-import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen;
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen, sessionItem;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import '../../session/session.dart';
@@ -80,6 +80,21 @@ final class PlaySession implements ScriptSession {
 
   @override
   ModScreens get screens => _s.modScreens.value;
+
+  /// The person walks or fights, or a prompt shows that the player's screens
+  /// draw at its place in the world.
+  @override
+  bool get aiming {
+    if (mods?.items[sessionItem]?.values['control'] == true) return true;
+    for (final (_, ui) in _s.view.shownUis) {
+      final items = ui.screens['qte']?.items;
+      if (items == null) continue;
+      for (final i in items.values) {
+        if (i.values['world'] == true && i.values['shown'] == true) return true;
+      }
+    }
+    return false;
+  }
 
   @override
   void post(UiEvent e) => _s.sim.post(ExtensionOp('ui', e));

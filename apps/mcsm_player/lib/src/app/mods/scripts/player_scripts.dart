@@ -8,7 +8,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Offset;
 
-import 'package:mcsm_game/mcsm_game.dart' show luaString, luaText;
+import 'package:mcsm_game/mcsm_game.dart' show CameraShift, luaString, luaText;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens, UiInput, UiInputKind;
@@ -23,6 +23,7 @@ import '../session_mod_errors.dart';
 import 'player_api.dart';
 import 'player_store.dart';
 import 'script_library.dart';
+import 'script_look.dart';
 import 'script_screens.dart';
 
 /// The steps that a mod's player script may take in a frame of play.
@@ -69,11 +70,15 @@ abstract interface class ScriptSession {
   /// Sends an input to the game, which the recording holds.
   void post(UiEvent e);
 
-  /// The input and the clock of the game.
+  /// The game aims with its camera, such as for a click in the world.
+  bool get aiming;
+
+  /// The input, the clock and the drawn frame of the game.
   ScriptControls get controls;
 }
 
-/// The input and the clock of the running game for the player scripts.
+/// The input, the clock and the drawn frame of the running game for the player
+/// scripts.
 abstract interface class ScriptControls {
   /// Presses the game's input [input] and lets it go after [seconds] of game
   /// time. Returns false while the game takes no input, as in the pause menu.
@@ -99,6 +104,16 @@ abstract interface class ScriptControls {
   /// Opens the pause menu with the question whether to leave the episode and
   /// calls [onYes] for OK. Returns false when the menu cannot open.
   bool askToLeave(void Function() onYes);
+
+  /// Moves the drawn camera, null for the game's own.
+  void camera(CameraShift? shift);
+
+  /// Draws with these Graphics options in the place of the player's own, by
+  /// their keys. The value null is an option's default.
+  void options(Map<String, String?> options);
+
+  /// Draws the frame through this matrix of a colour filter.
+  void colors(List<double>? matrix);
 }
 
 /// The player script of one mod.
@@ -194,6 +209,9 @@ final class PlayerScripts {
     log: log,
   );
 
+  /// The camera, the options and the colours of the drawn frame.
+  final look = ScriptLook();
+
   /// A press of the player is the reason that a function runs.
   bool get pressed => _pressed;
   bool _pressed = false;
@@ -261,7 +279,8 @@ final class PlayerScripts {
     ModActions.drop();
     screens.reset();
     _vm = null;
-    if (mods.isEmpty) return;
+    // Without a script no later frame gives the look back.
+    if (mods.isEmpty) return look.reset(_session);
     _apart(() => _start(mods));
     screens.settle();
     unawaited(screens.load(_runs));
@@ -380,6 +399,7 @@ final class PlayerScripts {
     if (r.ownsSpeed) c?.speed = 1;
     if (r.ownsHold) c?.hold(false);
     r.ownsSpeed = r.ownsHold = false;
+    look.drop(r);
   }
 
   /// Sets the speed for [r].
@@ -521,6 +541,7 @@ final class PlayerScripts {
     s.controls
       ..speed = 1
       ..hold(false);
+    look.reset(s);
     for (final r in _runs) {
       r
         ..ownsSpeed = false
@@ -581,6 +602,7 @@ final class PlayerScripts {
     screens
       ..feed(s, _runs)
       ..settle();
+    look.apply(s, _runs, dt);
   }
 
   /// Gives the new messages in the screen [m] to their scripts.

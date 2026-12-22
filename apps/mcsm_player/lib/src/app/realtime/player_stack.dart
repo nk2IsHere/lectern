@@ -21,75 +21,81 @@ extension _PlayerStack on _PlayerAppState {
                   children: [
                     // The player's brightness over the 3D picture alone. A
                     // registered output applies it in its own pass.
-                    UiBrightness(
-                      value: FrameOutputs.active
-                          ? 0.5
-                          : brightnessOf(s.renderPrefs),
-                      child: CustomPaint(
-                        painter: _ScenePainter(
-                          paintFrame: s.renderer!.paint,
-                          held: !s.presenting,
-                          afterRender: s.drawOverlay,
-                          viewportOf: _screen,
-                          onTiming: _section,
-                          onRendered: (paced) {
-                            if (!_pictured && s.presenting) {
-                              _pictured = true;
-                              // Called after the paint, which builds nothing.
-                              WidgetsBinding.instance.addPostFrameCallback(
-                                (_) => widget.onFirstPicture?.call(),
-                              );
-                            }
-                            // The previews of the game's saves sample the
-                            // painted picture.
-                            if (s.view.savePreviews.isNotEmpty ||
-                                _savePreviews.waiting) {
-                              WidgetsBinding.instance.addPostFrameCallback(
-                                (_) => _savePreviews.painted(s),
-                              );
-                            }
-                            if (_frames.recording) {
-                              _frames.painted(
-                                paced: paced,
-                                source: s.renderer?.runner.presented,
-                              );
-                              // The window's picture of the same frame, once its
-                              // layers are composited.
-                              WidgetsBinding.instance.addPostFrameCallback(
-                                (_) => _recordShot(),
-                              );
-                            }
-                            // The review's history keeps a new 3D picture, or
-                            // a new game frame over a held picture such as the
-                            // pause menu's when the ring takes the UI's
-                            // screens. It keeps nothing while paused or
-                            // reviewing.
-                            final keep =
-                                _history.enabled &&
-                                !widget.debug.paused &&
-                                !_reviewing &&
-                                (!paced && s.presenting ||
-                                    _reviewShots.works &&
-                                        s.view.frame != _reviewShots.lastFrame);
-                            final meta = keep
-                                ? HistoryMeta(
-                                    frame: s.view.frame,
-                                    time: s.runtime.time,
-                                    wall: _clock.elapsedMicroseconds / 1e6,
-                                    scene: s.view.bottomScene,
-                                    render: _renderFacts(s),
-                                  )
-                                : null;
-                            if (meta != null &&
-                                _reviewShots.works &&
-                                !_history.frozen) {
-                              // The window's picture of this frame, once the
-                              // UI's screens are painted over it.
-                              _reviewShots.keep(meta);
-                            } else if (_history.painted(meta)) {
-                              _history.add(s.renderer?.runner.presented, meta!);
-                            }
-                          },
+                    _scriptFilter(
+                      UiBrightness(
+                        value: FrameOutputs.active
+                            ? 0.5
+                            : brightnessOf(s.renderPrefs),
+                        child: CustomPaint(
+                          painter: _ScenePainter(
+                            paintFrame: s.renderer!.paint,
+                            held: !s.presenting,
+                            afterRender: s.drawOverlay,
+                            viewportOf: _screen,
+                            onTiming: _section,
+                            onRendered: (paced) {
+                              if (!_pictured && s.presenting) {
+                                _pictured = true;
+                                // Called after the paint, which builds nothing.
+                                WidgetsBinding.instance.addPostFrameCallback(
+                                  (_) => widget.onFirstPicture?.call(),
+                                );
+                              }
+                              // The previews of the game's saves sample the
+                              // painted picture.
+                              if (s.view.savePreviews.isNotEmpty ||
+                                  _savePreviews.waiting) {
+                                WidgetsBinding.instance.addPostFrameCallback(
+                                  (_) => _savePreviews.painted(s),
+                                );
+                              }
+                              if (_frames.recording) {
+                                _frames.painted(
+                                  paced: paced,
+                                  source: s.renderer?.runner.presented,
+                                );
+                                // The window's picture of the same frame, once its
+                                // layers are composited.
+                                WidgetsBinding.instance.addPostFrameCallback(
+                                  (_) => _recordShot(),
+                                );
+                              }
+                              // The review's history keeps a new 3D picture, or
+                              // a new game frame over a held picture such as the
+                              // pause menu's when the ring takes the UI's
+                              // screens. It keeps nothing while paused or
+                              // reviewing.
+                              final keep =
+                                  _history.enabled &&
+                                  !widget.debug.paused &&
+                                  !_reviewing &&
+                                  (!paced && s.presenting ||
+                                      _reviewShots.works &&
+                                          s.view.frame !=
+                                              _reviewShots.lastFrame);
+                              final meta = keep
+                                  ? HistoryMeta(
+                                      frame: s.view.frame,
+                                      time: s.runtime.time,
+                                      wall: _clock.elapsedMicroseconds / 1e6,
+                                      scene: s.view.bottomScene,
+                                      render: _renderFacts(s),
+                                    )
+                                  : null;
+                              if (meta != null &&
+                                  _reviewShots.works &&
+                                  !_history.frozen) {
+                                // The window's picture of this frame, once the
+                                // UI's screens are painted over it.
+                                _reviewShots.keep(meta);
+                              } else if (_history.painted(meta)) {
+                                _history.add(
+                                  s.renderer?.runner.presented,
+                                  meta!,
+                                );
+                              }
+                            },
+                          ),
                         ),
                       ),
                     ),

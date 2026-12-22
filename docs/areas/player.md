@@ -1055,6 +1055,16 @@ player scripts, and a session that replays an input gives them no events.
   - It works only while a press of the player runs the function (`PlayerScripts.pressed`). In the main menu the episode
     starts after the function returned. In play the pause menu opens by the game's own key with the popup Start Episode.
   - The game reuses the names of its checkpoints. A save whose file is newer than the main menu's lists is refused.
+- The calls of the part `camera` collect in `ScriptLook` (`script_look.dart`), which applies them after the functions of
+  a frame. They go back with the session.
+  - The camera moves where the frame is built. `RuntimeFrameSource.moveCamera` runs once per frame and `CameraMover`
+    (`packages/mcsm_game/lib/src/look/camera_shift.dart`) starts an eased cut from the frame drawn last. The facts of
+    the review and the recorder keep the game's camera.
+  - `ScriptSession.aiming` takes the offset and the easing back. The UI mod writes the game's `Game_IsPlayMode` into the
+    UI model on each tick (`sessionItem`), only while a mod with the part `camera` is on.
+  - `Player.Look.Set` goes over the player's render options in the session (`Session.overridePrefs`). Settings shows and
+    keeps the player's own.
+  - The colours are a colour filter over the 3D frame, below the screens of play.
 - The first 20 errors of a script go into the log and the first one with the count onto the mod's page.
 
 #### Menu input and sounds

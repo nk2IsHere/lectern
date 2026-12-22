@@ -22,6 +22,13 @@ extension RenderHostHidden on RenderHost {
     _remote?.setHostHidden(agents);
     _maker?.hostHidden = agents;
   }
+
+  /// Moves the drawn camera from the next plan on (PlanMaker.cameraShift).
+  // alloc-cold: a change that a mod asks for
+  void setCameraShift(CameraShift? shift) {
+    _remote?.setCameraShift(shift);
+    _maker?.cameraShift = shift;
+  }
 }
 
 extension _Window on RenderHost {

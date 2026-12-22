@@ -191,8 +191,24 @@ final class _ScriptPlay implements ScriptControls {
     if (_state.mounted) _state._refresh();
   }
 
+  @override
+  void camera(CameraShift? shift) =>
+      _state.widget.session.renderer?.setCameraShift(shift);
+
+  @override
+  void options(Map<String, String?> options) =>
+      _state.widget.session.overridePrefs(options);
+
+  /// The colour filter over the frame, null without one.
+  final filter = ValueNotifier<ColorFilter?>(null);
+
+  @override
+  void colors(List<double>? matrix) =>
+      filter.value = matrix == null ? null : ColorFilter.matrix(matrix);
+
   void dispose() {
     _noteEnd?.cancel();
+    filter.dispose();
     _clock
       ..modSpeed = 1
       ..modHold = false;
@@ -204,6 +220,19 @@ String speedText(double v) =>
     'Speed ${v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}×';
 
 extension _PlayerScriptInput on _PlayerAppState {
+  /// [frame] in the colours that a script asks for.
+  Widget _scriptFilter(Widget frame) {
+    final play = _scriptPlay;
+    if (play == null) return frame;
+    return ValueListenableBuilder(
+      valueListenable: play.filter,
+      builder: (_, filter, child) => filter == null
+          ? child!
+          : ColorFiltered(colorFilter: filter, child: child),
+      child: frame,
+    );
+  }
+
   /// Gives the key event [e] to the scripts and the mods' actions. Returns
   /// whether one took the key. A key that opens the pause menu starts a
   /// stopped clock again and goes on to the game, which opens the menu.

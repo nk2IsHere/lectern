@@ -16,6 +16,7 @@ import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
 import '../sim/packed_pose.dart' show PackedPose, PoseKeys;
 import '../sim/snapshot_changes.dart';
 import '../util/math3d.dart';
+import 'camera_shift.dart';
 import 'joints/build_joints.dart';
 import 'joints/joint_binds.dart';
 import 'joints/joint_worlds.dart';
@@ -457,7 +458,10 @@ class RuntimeFrameSource
     final cam = cameraView();
     if (cam == null) return null;
     final (_, cq) = _frame(cam.agent, 0);
-    return cq * const Quat(0, 1, 0, 0);
+    final r = _moved?.rotation;
+    // alloc: only while a mod moves the camera
+    final q = r == null ? cq : Quat(r[0], r[1], r[2], r[3]);
+    return q * const Quat(0, 1, 0, 0);
   }
 
   /// [_frame] of [agent] into [_fx]…[_qw]: an unattached agent's from its
@@ -543,8 +547,46 @@ class RuntimeFrameSource
     return (pp + pq.rotate(lp), pq * lq);
   }
 
+  /// The offset and the easing of the drawn camera that a mod asks for.
+  CameraShift? shift;
+
+  /// The camera of this frame as [shift] moves it, null for the game's own.
+  CameraState? _moved;
+  // alloc: once per frame source
+  final _mover = CameraMover();
+  // alloc: once per frame source
+  final _movedAt = CameraPose(8);
+
+  /// Moves the camera for the frame that is built next. A maker calls it once
+  /// for each frame after it set [scene] and [step].
+  void moveCamera() {
+    _moved = null;
+    final s = shift;
+    // A frame without a camera keeps the last one for the frame after it.
+    if (s == null) return _mover.reset();
+    final c = _gameCamera;
+    if (c == null) return;
+    final at = _movedAt
+      ..setAll(0, c.position)
+      ..setAll(3, c.rotation)
+      ..[7] = c.fovDegrees;
+    _mover.move(at, s, camera: c.agent, scene: scene, step: step);
+    // alloc: only while a mod moves the camera
+    _moved = CameraState(
+      agent: c.agent,
+      keys: c.keys,
+      position: [at[0], at[1], at[2]],
+      rotation: [at[3], at[4], at[5], at[6]],
+      fovDegrees: at[7],
+      near: c.near,
+      far: c.far,
+    );
+  }
+
   @override
-  CameraState? get camera {
+  CameraState? get camera => _moved ?? _gameCamera;
+
+  CameraState? get _gameCamera {
     final v = cameraView();
     if (v == null) return null;
     final agent = v.agent;

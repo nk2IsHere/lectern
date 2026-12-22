@@ -38,6 +38,7 @@ export 'src/input/input_script.dart';
 export 'src/input/pad.dart';
 export 'src/input/player_control.dart';
 export 'src/input/qte_probe.dart';
+export 'src/look/camera_shift.dart' show CameraCurve, CameraShift;
 export 'src/look/material_runtime_props.dart';
 export 'src/look/runtime_frame_source.dart';
 export 'src/look/runtime_particles.dart';

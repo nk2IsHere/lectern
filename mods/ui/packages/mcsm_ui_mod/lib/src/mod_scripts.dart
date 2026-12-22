@@ -18,6 +18,10 @@ import 'prism_ui_state.dart';
 /// never drawn as a screen of its own.
 const modsScreen = 'player_mods';
 
+/// The item of [modsScreen] with the state of the game that the player
+/// scripts need. Its key `control` is true while the person has control.
+const sessionItem = '#session';
+
 /// The steps that a mod may take in one tick. The UI mod's own files take 202
 /// at most. A million loop turns last about 65 ms.
 const modSteps = 1000000;
@@ -217,8 +221,15 @@ final class ModScripts {
     }
   }
 
+  /// A mod moves the drawn camera, which the player keeps from doing while
+  /// the person has control.
+  late final _camera = runs.any((r) => r.mod.player.contains('camera'));
+
   /// Calls the functions of `Mod.EveryTick`.
   void everyTick(GameSession s) {
+    if (_camera) {
+      ui.model.set(modsScreen, sessionItem, 'control', s.playerHasControl);
+    }
     for (var i = 0; i < runs.length; i++) {
       final r = runs[i];
       for (var k = 0; k < r.ticks.length && r.stopped == null; k++) {

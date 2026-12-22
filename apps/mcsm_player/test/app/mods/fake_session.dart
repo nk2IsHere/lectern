@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' show Offset;
 
+import 'package:mcsm_game/mcsm_game.dart' show CameraShift;
 import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
 import 'package:mcsm_player/src/app/platform/input_names.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens, UiInput;
@@ -36,6 +37,24 @@ final class FakeControls implements ScriptControls {
     held = on;
     return true;
   }
+
+  CameraShift? shift;
+
+  /// The times that the camera's change was sent.
+  int moves = 0;
+  @override
+  void camera(CameraShift? s) {
+    shift = s;
+    moves++;
+  }
+
+  Map<String, String?> set = const {};
+  @override
+  void options(Map<String, String?> options) => set = options;
+
+  List<double>? matrix;
+  @override
+  void colors(List<double>? m) => matrix = m;
 
   @override
   bool forward({required bool scene}) {
@@ -77,6 +96,8 @@ final class FakeSession implements ScriptSession {
   String? scene, camera;
   @override
   bool paused = false;
+  @override
+  bool aiming = false;
   @override
   int saves = 0;
   @override

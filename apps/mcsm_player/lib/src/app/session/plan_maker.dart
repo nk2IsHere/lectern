@@ -65,6 +65,10 @@ abstract interface class PlanMaker {
   /// (RuntimeFrameSource.hostHidden), such as the in-world QTE prompts in
   /// a pad's style other than Xbox's.
   set hostHidden(Set<String> agents);
+
+  /// The offset and the easing of the drawn camera that a mod asks for, null
+  /// for the game's own camera.
+  set cameraShift(CameraShift? shift);
 }
 
 /// The builder a slice's graphics data asks for, chosen once per slice.

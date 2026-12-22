@@ -12,6 +12,7 @@ import '../../platform/input_names.dart';
 import '../../platform/mod_actions.dart';
 import '../mods_rows.dart' show modName;
 import 'library_api.dart';
+import 'look_api.dart';
 import 'player_scripts.dart';
 import 'script_screens.dart';
 
@@ -142,6 +143,7 @@ LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
   _inputCalls(scripts, r, fn);
   _menuCalls(scripts.screens, r, fn);
   libraryCalls(scripts, r, fn);
+  lookCalls(scripts, r, t);
   return t;
 }
 

@@ -70,6 +70,9 @@ class FramePlanMaker implements PlanMaker {
   set hostHidden(Set<String> agents) =>
       source.hostHidden = agents.isEmpty ? null : agents.contains;
 
+  @override
+  set cameraShift(CameraShift? shift) => source.shift = shift;
+
   /// The replica's current frame with a game step of [step] (a skipped
   /// frame's carried in), sized to a [window] of that many pixels when
   /// known (real time), else its back buffer shaped for a window of
@@ -90,7 +93,8 @@ class FramePlanMaker implements PlanMaker {
     }
     source
       ..scene = view.shownHidden ? _hiddenShown() : view.bottomScene
-      ..step = step;
+      ..step = step
+      ..moveCamera();
     final plan = builder.build(source);
     return BuiltPlan(
       plan,

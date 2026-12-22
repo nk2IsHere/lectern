@@ -248,6 +248,10 @@ class BuildIsolate {
   void setHostHidden(Set<String> agents) =>
       _send.send(('hidden', agents.toList()));
 
+  /// The offset and the easing of the drawn camera
+  /// (PlanMaker.cameraShift).
+  void setCameraShift(CameraShift? shift) => _send.send(('camera', shift));
+
   /// Drops [scene]'s listing ahead of its open (FramePlanMaker.forgetAhead):
   /// its loads were given back, so a later prediction lists it anew.
   void forgetAhead(String scene) => _send.send(('forgetAhead', scene));
@@ -443,6 +447,8 @@ class BuildIsolate {
           maker.prefs = RenderPrefs.fromPrefs(p);
         case ('hidden', final List<String> agents):
           maker.hostHidden = agents.toSet();
+        case ('camera', final CameraShift? shift):
+          maker.cameraShift = shift;
         case ('forgetAhead', final String scene):
           maker.forgetAhead(scene);
         case ('seen', final String scene):

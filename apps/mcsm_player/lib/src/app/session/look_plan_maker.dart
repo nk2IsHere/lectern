@@ -102,7 +102,8 @@ class LookPlanMaker implements PlanMaker {
     source
       ..scene = shown
       ..step = step
-      ..uiScenes = (() => [for (final (n, c, _) in over) (n, c)]);
+      ..uiScenes = (() => [for (final (n, c, _) in over) (n, c)])
+      ..moveCamera();
     final views = [
       for (final (i, v) in source.uiViews.indexed)
         LookView(over[i].$1, v, ui: over[i].$3),
@@ -150,4 +151,7 @@ class LookPlanMaker implements PlanMaker {
   @override
   set hostHidden(Set<String> agents) =>
       source.hostHidden = agents.isEmpty ? null : agents.contains;
+
+  @override
+  set cameraShift(CameraShift? shift) => source.shift = shift;
 }

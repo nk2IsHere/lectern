@@ -369,9 +369,27 @@ class Session {
       p[key] = value;
     }
     _args.renderPrefs = p;
-    renderer?.setPrefs(p);
+    renderer?.setPrefs(_drawnPrefs);
     if (key == developerKey) sim.post(FlagOp('debugMenu', developerKeys));
     onRenderPrefs?.call(p);
+  }
+
+  /// Draws with [prefs] in the place of the person's own render options in
+  /// this session. The value null is an option's default.
+  void overridePrefs(Map<String, String?> prefs) {
+    _overrides = prefs;
+    renderer?.setPrefs(_drawnPrefs);
+  }
+
+  Map<String, String?> _overrides = const {};
+
+  Map<String, String> get _drawnPrefs {
+    if (_overrides.isEmpty) return _args.renderPrefs;
+    final p = {..._args.renderPrefs};
+    for (final MapEntry(:key, :value) in _overrides.entries) {
+      value == null ? p.remove(key) : p[key] = value;
+    }
+    return p;
   }
 
   /// The run's own render settings changed (the launcher keeps them).

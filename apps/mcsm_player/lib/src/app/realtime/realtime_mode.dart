@@ -21,6 +21,7 @@ import 'package:flutter_gpu/gpu.dart'
 import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
 import 'package:mcsm_game/mcsm_game.dart'
     show
+        CameraShift,
         ExtensionOp,
         FocusOp,
         HostCursorOp,
