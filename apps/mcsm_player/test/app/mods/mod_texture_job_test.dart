@@ -90,7 +90,12 @@ void main() {
         if (q.progressOf(of('b'))?.done == 1 && !atB.isCompleted) {
           atB.complete();
         }
-        if (q.failureOf(of('c')) != null && !idle.isCompleted) idle.complete();
+        // The failure stays, and nothing waits once the last mod is done.
+        if (q.failureOf(of('c')) != null &&
+            PlayerMods.all().every((m) => q.progressOf(m) == null) &&
+            !idle.isCompleted) {
+          idle.complete();
+        }
       },
       job: j,
       wanted: () async => {'pack', 'b', 'c'},
