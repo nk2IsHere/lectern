@@ -13,6 +13,7 @@ each branch that a choice opens. Jesse is male or female, as in the original.
 | Controls | Keyboard and mouse, or a game controller with Xbox, PlayStation or Nintendo button prompts that follow the controller in use; every key and button can be bound again |
 | Picture | The original's look at your display's full resolution, with its quality settings exposed, a render scale and optional HDR output |
 | Sound | The original's mix, on stereo, 5.1 or 7.1 outputs of your choice |
+| Mods | Add a mod from a zip or a folder in Settings, turn it on or off and change its options. A mod can add Lua beside the game's scripts, screens and buttons in the pause menu and replace textures ([guide](modding.md)) |
 | Platforms | macOS (Apple Silicon and Intel, on Metal), Windows and Linux (x64, on Vulkan) |
 | Game versions | The GOG releases of Season One (`GameApp.exe`, build "101 2015-RC 2016.05.17") and Season Two (`Minecraft2.exe`) |
 | Bug reports | F12 saves a screenshot, the game's state and your exact input up to that moment under `data/runs/`. The report replays your game to that moment exactly |
