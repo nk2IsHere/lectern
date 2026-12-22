@@ -49,6 +49,9 @@ class UiSettingPanel extends StatelessWidget {
     _ => null,
   };
 
+  static String? _warning(UiSetting s) =>
+      s is UiSettingCheck ? s.warning : null;
+
   String _title(UiSetting s) => switch (s) {
     UiSettingChoice(valueExample: _?, :final values, :final index) =>
       values[peek ?? index],
@@ -196,7 +199,8 @@ class UiSettingPanel extends StatelessWidget {
                         ],
                       ),
                     ],
-                    if (s.disabled ?? _peekDisabled(s) case final why?) ...[
+                    if (s.disabled ?? _peekDisabled(s) ?? _warning(s)
+                        case final why?) ...[
                       SizedBox(height: 16 * px),
                       UiText(
                         why,

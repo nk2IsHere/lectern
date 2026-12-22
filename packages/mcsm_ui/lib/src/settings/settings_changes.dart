@@ -88,6 +88,16 @@ final class UiSettingsChanges extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drops the changes of [row] of the tab [tab], or of the whole tab, such
+  /// as those of a thing that the player removed.
+  void forget(String tab, [String? row]) {
+    final before = _changes.length;
+    _changes.removeWhere(
+      (k, _) => row == null ? k.startsWith('$tab/') : k == '$tab/$row',
+    );
+    if (_changes.length != before) notifyListeners();
+  }
+
   void _note(
     String key,
     String label,
@@ -199,6 +209,10 @@ final class UiSettingsChanges extends ChangeNotifier {
         r.label,
         value: r.value,
         defaultValue: r.defaultValue,
+        onOpen: r.onOpen,
+        switchable: r.switchable,
+        status: r.status,
+        warning: r.warning,
         onChanged: (v) {
           before(r.value, (x) => r.onChanged(x as bool));
           r.onChanged(v);

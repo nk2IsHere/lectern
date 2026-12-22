@@ -151,6 +151,16 @@ List<UiHint> uiSettingsHints(UiSetting? row, {required bool tabs}) {
               pad: const [_y],
             ),
         ],
+        UiSettingCheck(onOpen: _?, :final value, :final switchable) => [
+          UiHint('Open', keys: [_enter], pad: const [_a], role: _press),
+          if (switchable)
+            UiHint(
+              value ? 'Turn Off' : 'Turn On',
+              keys: _sides,
+              pad: _padSides,
+              role: UiHintRole.sides,
+            ),
+        ],
         UiSettingCheck() => [
           UiHint('Toggle', keys: [_enter], pad: const [_a], role: _press),
         ],

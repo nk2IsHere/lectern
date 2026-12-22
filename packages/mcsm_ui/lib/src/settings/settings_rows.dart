@@ -19,6 +19,8 @@ import 'settings_screen.dart' show UiSettingsLayout;
 void uiStepSetting(UiSetting s, int step, UiSounds sounds) {
   if (!s.enabled) return sounds.play(UiSound.locked);
   switch (s) {
+    case UiSettingCheck(switchable: false):
+      sounds.play(UiSound.locked);
     case UiSettingCheck():
       sounds.play(UiSound.select);
       s.onChanged(!s.value);
@@ -60,11 +62,15 @@ void uiSetSlider(UiSetting s, double v, UiSounds sounds) {
   s.onChanged(c);
 }
 
-/// Presses the enabled row [s] as a press of the keys does: a check
-/// toggles, a choice and a cycle step on and a button runs.
+/// Presses the enabled row [s] as a press of the keys does: a check opens
+/// its page or toggles, a choice and a cycle step on and a button runs.
 void uiPressSetting(UiSetting s) {
   if (!s.enabled) return;
   switch (s) {
+    case UiSettingCheck(:final onOpen?):
+      onOpen();
+    case UiSettingCheck(switchable: false):
+      break;
     case UiSettingCheck():
       s.onChanged(!s.value);
     case UiSettingChoice():
@@ -188,7 +194,9 @@ class UiSettingRow extends StatelessWidget {
       onAdjust: (step) => _adjust(context, step),
       pressSound: !s.enabled
           ? UiSound.locked
-          : s is UiSettingButton || s is UiSettingBinding
+          : s is UiSettingButton ||
+                s is UiSettingBinding ||
+                s is UiSettingCheck && s.onOpen != null
           ? UiSound.press
           : UiSound.select,
       stateBuilder: _look,
@@ -337,15 +345,47 @@ class UiSettingRow extends StatelessWidget {
     ),
   );
 
+  /// The [box] of [s], its status and the chevron of its page.
+  Widget _opening(BuildContext context, UiSettingCheck s, Widget box) {
+    final px = UiScale.of(context);
+    return SizedBox(
+      width: UiSettingsLayout.valueWidth * px,
+      child: Row(
+        children: [
+          box,
+          SizedBox(width: 20 * px),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: UiText(
+                s.status,
+                style: UiStyles.rowLabel.copyWith(
+                  glyphScale: 0.85,
+                  color: const Color(0xFFFFD866),
+                ),
+                align: UiAlign.left,
+                maxLines: 1,
+              ),
+            ),
+          ),
+          SizedBox(width: 12 * px),
+          const UiChevron(quarterTurns: 1, size: 30),
+        ],
+      ),
+    );
+  }
+
   Widget _value(BuildContext context, bool selected) {
     final s = setting;
     const w = UiSettingsLayout.valueWidth;
     switch (s) {
       case UiSettingCheck():
-        return GestureDetector(
+        final box = GestureDetector(
           onTap: () => _adjust(context, 1),
-          child: UiCheckBox(value: s.value, enabled: s.enabled),
+          child: UiCheckBox(value: s.value, enabled: s.enabled && s.switchable),
         );
+        return s.onOpen == null ? box : _opening(context, s, box);
       case UiSettingChoice() when s.dropdown:
         return CompositedTransformTarget(
           link: link,

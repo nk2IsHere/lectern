@@ -257,10 +257,16 @@ String _fitFallback(String text, TextStyle style, double width) {
   return '${text.substring(0, lo).trimRight()}...';
 }
 
-/// [text] without the game's `^…^` tags and `<…>` images.
-String stripMarkup(String text) => text
-    .replaceAll(RegExp(r'\^[^^]*\^'), '')
-    .replaceAll(RegExp(r'<[^>]*>'), '');
+/// [text] without the game's `^…^` tags and `<…>` images. A character after
+/// a backslash stays, as the game's layout keeps it.
+String stripMarkup(String text) =>
+    text.replaceAllMapped(_markup, (m) => m[1] ?? '');
+final _markup = RegExp(r'\\(.)|\^[^^]*\^|<[^>]*>', dotAll: true);
+
+/// [text] with the characters of the game's markup marked as plain, for a
+/// text that the player or a mod wrote.
+String plainMarkup(String text) =>
+    text.replaceAllMapped(RegExp(r'[\\^<]'), (m) => '\\${m[0]}');
 
 class _GlyphText extends LeafRenderObjectWidget {
   const _GlyphText({

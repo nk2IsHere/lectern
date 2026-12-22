@@ -33,7 +33,9 @@ sealed class UiSetting {
   bool get enabled => disabled == null;
 }
 
-/// An on and off setting, drawn as a checkbox.
+/// An on and off setting, drawn as a checkbox. With [onOpen] a press of the
+/// row opens its page and the left and right keys or a click on the box
+/// switch it. A row that is not [switchable] still opens its page.
 final class UiSettingCheck extends UiSetting {
   const UiSettingCheck(
     super.id,
@@ -41,13 +43,23 @@ final class UiSettingCheck extends UiSetting {
     required this.value,
     required this.onChanged,
     this.defaultValue,
+    this.onOpen,
+    this.switchable = true,
+    this.status = '',
+    this.warning,
     super.description,
     super.disabled,
     super.example,
   });
 
-  final bool value;
+  final bool value, switchable;
   final ValueChanged<bool> onChanged;
+  final VoidCallback? onOpen;
+
+  /// A word beside the box, such as Stopped, and the text that the panel
+  /// shows under the description in the colour of a disabled row's reason.
+  final String status;
+  final String? warning;
 
   /// The value that Reset to Defaults sets, or null for a row that it
   /// leaves.
