@@ -46,11 +46,15 @@ mods/vibrant/look/
 
 - A mood is one file with the sections below. A value that it leaves out comes from `moods/default.yml`.
 - `scenes.yml` names the mood of a scene and can change single values: `adv_rivalTown: {mood: golden_hour}`.
-- A scene without an entry takes a mood by a rule on its own data: the presence of a key light with a sky, its
-  height, the scene's fog and the choice of sun or moon on `obj_skydomeSoluna`. The rule names its choice in the log.
+- A scene without an entry takes the values of `moods/default.yml`, or the mood `baked_light` when its light is baked.
+  A rule on the scene's own data comes later: a key light with a sky, its height and the choice of sun or moon on
+  `obj_skydomeSoluna`.
 - The groups of today's `scenes.yml` become moods.
 
 ### Sections
+
+The names of the first version's sections stay: `light` for sun, shade and lamps, `fog` for the air, `shadow`, `bloom`
+and `exposure`. The table groups the values by what they do.
 
 | Section | Values |
 |---|---|

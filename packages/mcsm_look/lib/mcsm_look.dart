@@ -24,6 +24,7 @@ export 'src/materials/surface_maps.dart';
 export 'src/post/anti_aliasing.dart';
 export 'src/post/depth_of_field.dart';
 export 'src/post/glow.dart';
+export 'src/post/look_grade.dart';
 export 'src/post/middle_grey.dart';
 export 'src/post/post_color.dart';
 export 'src/post/post_keys.dart';

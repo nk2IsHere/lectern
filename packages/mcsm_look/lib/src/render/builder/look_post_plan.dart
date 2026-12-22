@@ -194,9 +194,12 @@ extension _TtPostPlan on LookPasses {
                 label: 'post_color',
                 source: _tex(i),
                 sampler: _linearClamp,
-                post: extended
-                    ? post.framePostExtended()
-                    : post.framePost(carry: carry).buffer.asUint8List(),
+                post: _gradingOf(
+                  post,
+                  mod?.passes.grade,
+                  carry: carry,
+                  extended: extended,
+                ),
                 width: width,
                 height: height,
               ),

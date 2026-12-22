@@ -1,0 +1,3 @@
+# Scenes whose light is baked into their textures. Lit walls and lamps are about equally bright there.
+bloom: {bright: 0, highlights: 0}
+grade: {share: 0}

@@ -173,7 +173,7 @@ void main() {
 
   test('a scene takes the values of its group', () {
     FogValues of(String scene) => VibrantValues.read(
-      File('../../look/scenes.yml').readAsStringSync(),
+      (file) => File('../../look/$file').readAsStringSync(),
       scene,
       displayValues: false,
     ).fog;

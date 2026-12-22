@@ -451,9 +451,10 @@ values.
 
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
 rows are in the Graphics tab. `mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its
-name. Its `emissive` decides what blooms, together with the glow of the game's own data. `mods/vibrant/look/scenes.yml`
-holds the lights, the shadow's style, the bloom and the exposure with defaults and the differences of single scenes. The
-player reads both files again when an option of the look changes. Its passes at 3840 by 2160 are these.
+name. Its `emissive` decides what blooms, together with the glow of the game's own data. A mood, a file of
+`mods/vibrant/look/moods/`, holds the lights, the shadow's style, the air, the water, the bloom, the exposure and the
+grading. `mods/vibrant/look/scenes.yml` names the mood of each scene and changes single values. The player reads the
+files again when an option of the look changes. The passes at 3840 by 2160 are these.
 
 | Pass | Size | Format | Work |
 |---|---|---|---|
@@ -467,7 +468,7 @@ player reads both files again when an option of the look changes. Its passes at 
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
 | `look.exposureHistogram` | every fourth pixel in each direction | buffer of 256 counts | Compute |
 | `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
-| `look.compose` in `hdrLook` | 3840 by 2160 | R11G11B10_FLOAT | Bloom, exposure and, with `curve.strength`, a curve on the brightness |
+| `look.compose` in `hdrLook` | 3840 by 2160 | R11G11B10_FLOAT | Bloom and exposure |
 
 The bloom and the compose replace the glow, which is eight passes with a composite at full size in S2.
 
@@ -487,11 +488,17 @@ the sea temple. A froxel keeps a share of the last frame at its place, which sta
 Shafts sets the size of the grid or takes the passes out. The player sets `Render - No Volumes` on a GPU that cannot
 write 3D textures of half floats, which takes them out as well.
 
-`groups` of `scenes.yml` hold values for lists of scenes. The groups of the fog follow the share of the air within 40
+The moods of the scenes follow the share of the air within 40
 metres of the camera that the key light reaches, measured along the recorded routes of Ep201. Its median is 0.94 in
 Beacon Town, 0.81 in the rival town, 0.71 in the alley, 0.58 and 0.42 in the treasure room by day and at night and 0.27
 in the rival town's treasure room. A room with a small share shows beams with a low strength. The scenes of Ep202 to
-Ep205 are in their groups by their lights and names and were not measured.
+Ep205 have their moods by their lights and names and were not measured.
+
+The grading of a mood (`LookGrade`, `packages/mcsm_look/lib/src/post/look_grade.dart`) takes the place of the scene's
+tone curves and vignette by its `share`. The program `post_color.frag` works it out from the ungraded colour. It keeps
+the brightness that the shipped grading gives a middle grey. It bends bright light towards white on the brightness alone
+and takes saturation from a colour that would leave the display's range. The shipped levels stay, since scenes fade with
+them. The values lie in floats of the `FramePost` block that are zero without a look.
 
 ## How to check it
 

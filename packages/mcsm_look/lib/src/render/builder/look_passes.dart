@@ -31,6 +31,8 @@ import '../../post/anti_aliasing.dart';
 import '../../post/depth_of_field.dart';
 import '../../post/glow.dart';
 import '../../post/middle_grey.dart';
+import '../../post/extended_range.dart' show extendedFramePost;
+import '../../post/look_grade.dart';
 import '../../post/post_color.dart';
 import '../../shadows/gobo.dart';
 import '../../shadows/occlusion_cells.dart';

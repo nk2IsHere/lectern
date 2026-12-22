@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import '../post/look_grade.dart';
 import 'builder/frame_context.dart';
 import 'builder/post_draws.dart';
 import 'frame_source.dart';
@@ -32,6 +33,11 @@ abstract class FrameLookPasses {
   /// the shipped light, or null to keep that. Another object takes the place
   /// of the values of every material.
   SurfaceLook? get surfaces => null;
+
+  /// The look's grading of the shown scene, or null to keep the shipped one.
+  /// The builder reads it after [compose]. Another object takes the place of
+  /// the values.
+  LookGrade? get grade => null;
 
   /// Adds the passes over the opaque surfaces, before the blended ones and
   /// the particles draw. A look whose surfaces have air

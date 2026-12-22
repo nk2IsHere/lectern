@@ -1,0 +1,4 @@
+# A low sun with a warm haze towards it and beams between houses.
+fog: {sun: 4.0, ambient: 0.25}
+light: {sun: 1.05, ambient: [1.5, 1.55, 1.7]}
+grade: {share: 0.85, shoulder: 0.35, lift: [0.006, 0.006, 0.011]}
