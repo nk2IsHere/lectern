@@ -1,0 +1,215 @@
+// The light of a look on a scene whose own light is baked into its textures.
+// A real sun and the light of the sky by direction take the place of the
+// baked maps. The maps stay a measure of how much of the sky a place sees,
+// since a shaded place is never brighter than the open shade. All of it is
+// linear light with a power of about 2.2 to the display values of these scenes.
+#include "bodies/lit_types.glsl"
+#include "bodies/lit_texels.glsl"
+
+uniform Sunlit {
+  // xyz the direction towards the sun and w the cells of the blocky shadows
+  // per unit of length
+  vec4 sun;
+  // rgb the sun and w the strength of its highlights
+  vec4 colour;
+  // rgb the sky above, at the horizon and the light from the ground. In w
+  // the strength of the reflected sky, of the relief and of the light through
+  // leaves
+  vec4 zenith;
+  vec4 horizon;
+  vec4 ground;
+  // x the luminance of the open shade in the baked maps, y the share of
+  // their own colour in the shade, z the factor of the scene's lamps and w
+  // the share of the sun on characters
+  vec4 shade;
+  // The rows that take a place to its texel and its depth in the near and in
+  // the far map
+  vec4 near[3];
+  vec4 far[3];
+  // The texels across a map, the size of a texel of each and the brightest
+  // light that blocks send back into the shade
+  vec4 maps;
+  // x the metres of leaves that take most of the sunlight that falls through
+  // them and y the units of length across the depth of the maps. For
+  // characters z is the share of a light that their own shadow takes and w the
+  // steps of that shadow
+  vec4 leaves;
+  // x the share by which the colours of the sun and of the sky tint the light
+  // of a character's rig
+  vec4 skin;
+}
+sunlit;
+
+// Display values to linear light and back, powers of 2.2 and of 1 / 2.2 made
+// of square roots. The real powers took half of the shader's time. The way
+// there and back is off by one step of 255 at most.
+vec3 toLight(vec3 display) {
+  display = max(display, vec3(0.0));
+  return display * display * (0.8214 * sqrt(sqrt(display)) + 0.1769);
+}
+
+vec3 toScreen(vec3 light) {
+  vec3 root = sqrt(max(light, vec3(0.0)));
+  return 0.955 * root + 0.0955 * sqrt(root) - 0.0511 * max(light, vec3(0.0));
+}
+
+// The values that a look's table gives the texture, as whole numbers in the
+// members of MaterialParams that the shipped programs leave out
+// (mcsm_look's look_sunlit.dart, whose layout a test keeps equal).
+struct SunlitValues {
+  float brightRoughness;
+  float darkRoughness;
+  float metalness;
+  float subsurface;
+  float emissive;
+  float from;
+  float relief;
+  bool character;
+  vec2 range;
+};
+
+SunlitValues sunlitValues() {
+  uint a = uint(material_params.fog_params.z), b = uint(material_params.fog_params.w), c = uint(material_params.diffuse_color.w);
+  SunlitValues v;
+  v.brightRoughness = float(a & 255u) / 255.0;
+  v.darkRoughness = float((a >> 8u) & 255u) / 255.0;
+  v.metalness = float((a >> 16u) & 127u) / 127.0;
+  v.subsurface = float(b & 127u) / 127.0;
+  v.emissive = float((b >> 7u) & 255u) / 255.0 * 8.0;
+  v.from = float((b >> 15u) & 31u) / 31.0;
+  v.relief = float(c & 31u) / 31.0 * 3.0;
+  v.character = (c & 32u) != 0u;
+  v.range = vec2(material_params.aux.w, material_params.spec_color.w);
+  return v;
+}
+
+// The grid of the base texture's texels at the place [p].
+LitGrid sunlitGrid(vec2 uv, vec2 size, vec3 p) {
+  LitGrid g;
+  g.texel = 1.0 / size;
+  g.at = uv * size;
+  g.dx = dFdx(g.at);
+  g.dy = dFdy(g.at);
+  vec3 px = dFdx(p), py = dFdy(p);
+  float side = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
+  float scale = abs(side) > 1e-12 ? 1.0 / side : 0.0;
+  g.u = (px * g.dy.y - py * g.dx.y) * scale;
+  g.v = (py * g.dx.x - px * g.dy.x) * scale;
+  g.footprint = max(length(g.dx), length(g.dy));
+  return g;
+}
+
+// How far the place [p] off the side [n] is behind the first thing that the
+// sun meets, as a share of the depth of the maps and 0 in the sun. It is from
+// the near map where that holds the place.
+float sunlitBehind(vec3 p, vec3 n) {
+  float across = sunlit.maps.x;
+  vec4 at = vec4(p + n * max(0.03, 1.5 * sunlit.maps.y), 1.0);
+  vec3 place = vec3(dot(at, sunlit.near[0]), dot(at, sunlit.near[1]), dot(at, sunlit.near[2]));
+  if (all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)))) {
+    return max(place.z - texelFetch(sun_near, ivec2(place.xy), 0).x, 0.0);
+  }
+  at.xyz = p + n * max(0.03, 1.5 * sunlit.maps.z);
+  place = vec3(dot(at, sunlit.far[0]), dot(at, sunlit.far[1]), dot(at, sunlit.far[2]));
+  if (any(lessThan(place.xy, vec2(2.0))) || any(greaterThan(place.xy, vec2(across - 2.0)))) return 0.0;
+  return max(place.z - texelFetch(sun_far, ivec2(place.xy), 0).x, 0.0);
+}
+
+float sunlitMap(vec3 p, vec3 n) { return sunlitBehind(p, n) > 0.0002 ? 0.0 : 1.0; }
+
+// The middle of the shadow's cell at the place [p].
+vec3 sunlitCell(LitGrid g, vec3 p) {
+  float lu = length(g.u), lv = length(g.v);
+  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return p;
+  vec2 per = exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
+  vec2 away = (floor(g.at * per) + 0.5) / per - g.at;
+  return p + g.u * away.x + g.v * away.y;
+}
+
+const vec2 SUNLIT_INSIDE[4] = vec2[4](vec2(-0.375, -0.125), vec2(0.125, -0.375), vec2(0.375, 0.125), vec2(-0.125, 0.375));
+
+// The share of the sun on the cells of the pixel, whole texels in the sun or
+// in the shade.
+float sunlitShadow(LitGrid g, vec3 p, vec3 n) {
+  float lu = length(g.u), lv = length(g.v);
+  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return sunlitMap(p, n);
+  vec2 per = exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
+  vec2 dx = g.dx * per, dy = g.dy * per;
+  int count = max(dot(dx, dx), dot(dy, dy)) > 2.0 ? 4 : 1;
+  float open = 0.0;
+  for (int i = 0; i < count; i++) {
+    vec2 at = g.at;
+    if (count > 1) at += SUNLIT_INSIDE[i].x * g.dx + SUNLIT_INSIDE[i].y * g.dy;
+    vec2 away = (floor(at * per) + 0.5) / per - g.at;
+    open += sunlitMap(p + g.u * away.x + g.v * away.y, n);
+  }
+  return open / float(count);
+}
+
+// The light of the sky and of the ground on a side that looks along [n].
+vec3 sunlitSky(vec3 n) {
+  vec3 above = mix(sunlit.horizon.rgb, sunlit.zenith.rgb, clamp(n.y, 0.0, 1.0));
+  return mix(sunlit.ground.rgb, above, smoothstep(-0.8, 0.4, n.y));
+}
+
+// The highlight of the sun, GGX with Smith's visibility.
+vec3 sunlitHighlight(vec3 f0, float roughness, vec3 n, vec3 v, vec3 l) {
+  float nl = dot(n, l);
+  if (nl <= 0.0) return vec3(0.0);
+  float a = max(roughness * roughness, 0.04), a2 = a * a;
+  vec3 h = normalize(v + l);
+  float nv = max(dot(n, v), 0.0001 + 0.3 * a);
+  float nh = clamp(dot(n, h), 0.0, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
+  float d = (nh * a2 - nh) * nh + 1.0;
+  float sum = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
+  vec3 fresnel = f0 + (1.0 - f0) * exp2((-5.55473 * vh - 6.98316) * vh);
+  return fresnel * min(a2 / (d * d) * 0.5 / max(sum, 0.00001) * nl, 64.0);
+}
+
+// The share of the reflected sky at this angle.
+vec3 sunlitReflectance(vec3 f0, float roughness, float nv) {
+  vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  vec2 ab = vec2(-1.04, 1.04) * a + r.zw;
+  return f0 * ab.x + ab.y;
+}
+
+// Bends light near the white of the screen towards it. The strongest channel
+// alone would clip and turn sunlit wood yellow.
+vec3 sunlitShoulder(vec3 light) {
+  const float from = 0.55;
+  float most = max(light.r, max(light.g, light.b));
+  if (most <= from) return light;
+  float over = 1.0 - exp((from - most) / (1.0 - from) * 0.6);
+  float to = from + (1.0 - from) * over;
+  return mix(light * (to / most), vec3(to), 0.15 * over);
+}
+
+// The way in pixels from here to the middle of the texel, which gives a
+// character one shade per texel of its skin.
+vec2 sunlitMiddle(LitGrid g) {
+  vec2 to = floor(g.at) + 0.5 - g.at;
+  float side = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
+  if (abs(side) < 1e-9) return vec2(0.0);
+  return clamp(vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) / side, vec2(-400.0), vec2(400.0));
+}
+
+// The light that a shadow with the open share [soft] leaves a character, in
+// the steps of the look and with a least share that keeps a face readable.
+// The step between two levels has a small width against speckles.
+float sunlitSkin(float soft) {
+  float levels = sunlit.leaves.w, at = soft * levels;
+  float open = levels > 0.0 ? (floor(at) + smoothstep(0.42, 0.58, fract(at))) / levels : soft;
+  return mix(1.0 - sunlit.leaves.z, 1.0, min(open, 1.0));
+}
+
+// The soft share of the sun at the place [p] on a character.
+float sunlitSoft(vec3 p, vec3 n) {
+  vec3 u = normalize(cross(sunlit.sun.xyz, vec3(0.0, 1.0, 0.0001))), w = cross(sunlit.sun.xyz, u);
+  float open = 0.0;
+  for (int i = 0; i < 9; i++) open += sunlitMap(p + (u * float(i % 3 - 1) + w * float(i / 3 - 1)) * 0.05, n);
+  return open / 9.0;
+}
+
+// The colour [c] with a luminance of 1.
+vec3 sunlitHue(vec3 c) { return c / max(dot(c, vec3(0.3, 0.59, 0.11)), 0.0001); }

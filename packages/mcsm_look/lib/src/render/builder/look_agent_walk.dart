@@ -18,6 +18,10 @@ final class _AgentWalk {
   int pose = -1;
   late _Bounds bounds;
 
+  /// Whether the agent is where last frame drew it, in the same pose. One that
+  /// no frame drew yet counts as such.
+  bool rests = false;
+
   /// Each object's lighting as solved, and whether the lightings are those
   /// that the memo's kept sets hold.
   // alloc: once per walk record
@@ -138,6 +142,12 @@ extension _TtAgentWalk on LookPasses {
       ..moved = moved
       ..placed = placed
       ..poseHeld = poseHeld
+      ..rests =
+          memo == null ||
+          still ||
+          (a.bones == null
+              ? _TtAgentDraws._sameWorld(memo.world, a.world)
+              : placed && poseHeld)
       ..pose = pose
       ..bounds = bounds;
   }

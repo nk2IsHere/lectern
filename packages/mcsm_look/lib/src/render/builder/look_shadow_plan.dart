@@ -67,6 +67,10 @@ class _ShadowAgent {
   /// main pass either).
   bool inView = true;
 
+  /// Whether it stands where it stood last frame, in the same pose
+  /// ([_AgentWalk.rests]).
+  bool rests = false;
+
   /// The shadow lights that it casts into, as bits of the masks of
   /// [castStamp] ([_GroupMasks]).
   int castBits = 0, castStamp = -1;

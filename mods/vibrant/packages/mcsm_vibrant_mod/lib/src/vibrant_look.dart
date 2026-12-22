@@ -136,6 +136,7 @@ class VibrantPasses extends FrameLookPasses {
       return MaterialTable.read(
         File(file).readAsStringSync(),
         light: _lightOf,
+        baked: _bakedOf,
         blockLights: _blockLights,
         blockShadows: _blockShadows,
         reflections: _reflections,
@@ -171,6 +172,20 @@ class VibrantPasses extends FrameLookPasses {
     return SurfaceLight();
   }
 
+  // alloc-cold: a change of the shown scene.
+  BakedSceneLight? _bakedOf(String scene) {
+    try {
+      return bakedSceneLight(
+        VibrantValues.read(_text, scene, displayValues: true),
+      );
+    } on FormatException {
+      // The passes report the file's problem.
+    } on FileSystemException {
+      // As above.
+    }
+    return null;
+  }
+
   // alloc-cold: a change of the scene or of an option.
   String _text(String file) => File('$_folder/$file').readAsStringSync();
 
@@ -182,7 +197,7 @@ class VibrantPasses extends FrameLookPasses {
 
   @override
   void afterOpaque(LookInputs f) {
-    if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
+    if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
     _sky.add(f, _values.skyPaint);
     _fog.add(f, _values.fog);
     bounce.view(f);
@@ -190,7 +205,7 @@ class VibrantPasses extends FrameLookPasses {
 
   @override
   void beforePost(LookInputs f) {
-    if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
+    if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
     if (f.width != _width || f.height != _height) _size(f);
     if (_problem case final p?) f.warn(p);
     if (_surfacesProblem case final p?) f.warn(p);
@@ -203,13 +218,13 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of the scene or of an option.
   void _read(LookInputs f) {
     _scene = f.scene;
-    _displayValues = f.displayValues;
+    _displayValues = f.displayOutput;
     _problem = null;
     try {
       _values = VibrantValues.read(
         _text,
         f.scene,
-        displayValues: f.displayValues,
+        displayValues: f.displayOutput,
       );
     } on FormatException catch (e) {
       _problem = 'vibrant: ${e.message} The look keeps its last values.';
@@ -340,7 +355,8 @@ class VibrantPasses extends FrameLookPasses {
       ..[3] = v.highest
       ..[4] = v.key - f.gradingStops
       ..[5] = _blooms ? v.strength * _bloomShare / levels : 0
-      ..[6] = f.displayValues ? 1 : 0;
+      ..[6] = f.displayValues ? 1 : 0
+      ..[7] = f.displayOutput ? 1 : 0;
     _composeBlocks['Compose'] = f.block('vibrant compose', _composeBytes);
     f.draw(
       'compose',

@@ -11,6 +11,7 @@ class MaterialTable extends SurfaceLook {
     this._fallback,
     this._entries,
     this._light,
+    this._baked,
     this.blockLights,
     this.blockShadows,
     this.reflections,
@@ -24,6 +25,7 @@ class MaterialTable extends SurfaceLook {
   factory MaterialTable.read(
     String yaml, {
     SurfaceLight Function(String scene)? light,
+    BakedSceneLight? Function(String scene)? baked,
     int blockLights = 0,
     int blockShadows = 0,
     int reflections = 0,
@@ -55,6 +57,7 @@ class MaterialTable extends SurfaceLook {
             ),
       ],
       light ?? (_) => SurfaceLight(),
+      baked ?? (_) => null,
       blockLights,
       blockShadows,
       reflections,
@@ -68,6 +71,7 @@ class MaterialTable extends SurfaceLook {
     _fallback,
     _entries,
     _light,
+    _baked,
     blockLights,
     blockShadows,
     reflections,
@@ -76,6 +80,7 @@ class MaterialTable extends SurfaceLook {
   final SurfaceValues _fallback;
   final List<(List<RegExp>, SurfaceValues)> _entries;
   final SurfaceLight Function(String scene) _light;
+  final BakedSceneLight? Function(String scene) _baked;
   final _byTexture = <String, SurfaceValues>{};
 
   @override
@@ -84,7 +89,13 @@ class MaterialTable extends SurfaceLook {
   );
 
   @override
+  SurfaceValues? valuesOfTexture(String texture) => ofTexture(texture);
+
+  @override
   SurfaceLight lightOf(String scene) => _light(scene);
+
+  @override
+  BakedSceneLight? bakedLightOf(String scene) => _baked(scene);
 
   @override
   final int blockLights, blockShadows, reflections;
@@ -333,3 +344,31 @@ SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..water = v.water
   ..waterDepth = v.waterDepth
   ..cells = v.shadowStyle == 'blocky' ? v.shadowTexels : 0;
+
+// alloc-cold: a change of the scene or of an option.
+/// Returns the light of [v] for a scene with baked light, or null for a mood
+/// without a sun of its own.
+BakedSceneLight? bakedSceneLight(VibrantValues v) => switch (v.relitSun) {
+  null => null,
+  final sun => BakedSceneLight(
+    sun: sun,
+    toward: v.relitToward,
+    zenith: v.relitZenith,
+    horizon: v.relitHorizon,
+    ground: v.relitGround,
+    shade: v.relitShade,
+    bounce: v.relitBounce,
+    most: v.relitMost,
+    lamps: v.relitLamps,
+    faces: v.relitFaces,
+    sky: v.sky,
+    highlights: v.gleam,
+    relief: v.relief,
+    through: v.through,
+    leafDepth: v.relitLeaves,
+    skinShade: v.skinShade,
+    skinLevels: v.skinLevels,
+    skinTint: v.relitTint,
+    cells: v.shadowStyle == 'blocky' ? v.shadowTexels : 0,
+  ),
+};

@@ -51,6 +51,8 @@ class VibrantFog {
   final _groups = <int>[1, 1, 1], _columns = <int>[1, 1, 1];
   final _blocks = <String, Uint8List>{}, _injectBlocks = <String, Uint8List>{};
   final _injectTextures = <String, TextureRef>{};
+  final _mapBlocks = <String, Uint8List>{};
+  final _mapTextures = <String, TextureRef>{};
   final _injectStorage = <String, StorageRef>{};
   final _integrateTextures = <String, TextureRef>{};
   final _integrateStorage = <String, StorageRef>{};
@@ -71,13 +73,13 @@ class VibrantFog {
   bool get enabled => _size != null && _writable;
 
   /// Adds the fog of [v] over the scene of [f]. A scene without a light grid
-  /// has none.
+  /// and without a sun of the look's own has none.
   void add(LookInputs f, FogValues v) {
-    final size = _size, list = f.light.list;
+    final size = _size, list = f.light.list, maps = f.light.sunMaps;
     final target = f[FrameInput.sceneColour];
     if (size == null ||
         !_writable ||
-        list == null ||
+        list == null && maps == null ||
         target is! TargetTexture) {
       _filled = false;
       return;
@@ -98,8 +100,22 @@ class VibrantFog {
       ..[0] = _columns[0] = (w + 7) ~/ 8
       ..[1] = _columns[1] = (h + 7) ~/ 8
       ..[2] = d;
-    f
-      ..dispatch(
+    if (list == null) {
+      f.dispatch(
+        'fogInject',
+        'Vibrant/fog_inject_maps.comp',
+        _groups,
+        blocks: _mapBlocks
+          ..['Fog'] = block
+          ..['SunMaps'] = f.block('vibrant sun maps', _bytesOf(maps!)),
+        textures: _mapTextures
+          ..['history'] = history
+          ..['sunNear'] = f[FrameInput.sunNear]!
+          ..['sunFar'] = f[FrameInput.sunFar]!,
+        storage: _injectStorage..['scatter'] = f.image('fogScatter'),
+      );
+    } else {
+      f.dispatch(
         'fogInject',
         'Vibrant/fog_inject.comp',
         _groups,
@@ -113,7 +129,9 @@ class VibrantFog {
           ..['lightGrid'] = f[FrameInput.lightGrid]!
           ..['lightGridSlices'] = f[FrameInput.lightGridSlices]!,
         storage: _injectStorage..['scatter'] = f.image('fogScatter'),
-      )
+      );
+    }
+    f
       ..dispatch(
         'fogIntegrate',
         'Vibrant/fog_integrate.comp',
@@ -135,6 +153,19 @@ class VibrantFog {
         over: true,
       );
   }
+
+  /// The bytes of [rows], one view while they are the same object.
+  Uint8List _bytesOf(Float32List rows) {
+    if (!identical(rows, _rows)) {
+      _rows = rows;
+      // alloc: once per scene
+      _rowBytes = rows.buffer.asUint8List();
+    }
+    return _rowBytes;
+  }
+
+  Float32List? _rows;
+  Uint8List _rowBytes = Uint8List(0);
 
   void _fill(LookInputs f, FogValues v, double density, int w, int h, int d) {
     final c = f.view, l = f.light, b = _block, last = _last;

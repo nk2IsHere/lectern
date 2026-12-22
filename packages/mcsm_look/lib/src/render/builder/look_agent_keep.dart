@@ -89,7 +89,7 @@ extension _TtAgentKeep on LookPasses {
         // A palette set's placement, its camera's for a camera-facing one.
         LookPasses._objectBlockInto(
           st.object,
-          LookPasses._paletteSet(lt, world, scale, a.name, frame, camera),
+          _paletteSet(lt, world, scale, a.name, frame, camera),
         );
         giveRole(_frameBlocks, st.objectRole, st.objectBytes);
       } else if (prim.palette case final palette?) {
@@ -142,7 +142,9 @@ extension _TtAgentKeep on LookPasses {
         glowSets: glowSets,
       );
     }
-    caster.inView = inView;
+    caster
+      ..inView = inView
+      ..rests = w.rests;
     if (caster.sets.isNotEmpty) shadowAgents.add(caster);
     // Its sets and bounds now hold for this place.
     if (moved) memo.world.setAll(0, a.world);
@@ -182,14 +184,7 @@ extension _TtAgentKeep on LookPasses {
             blocks: {
               'S1Object': switch (tt.localTransform) {
                 final lt? => LookPasses._objectBlock(
-                  LookPasses._paletteSet(
-                    lt,
-                    world,
-                    scale,
-                    a.name,
-                    frame,
-                    camera,
-                  ),
+                  _paletteSet(lt, world, scale, a.name, frame, camera),
                 ),
                 null => _agentObject(a, objectMatrix, still: false),
               },

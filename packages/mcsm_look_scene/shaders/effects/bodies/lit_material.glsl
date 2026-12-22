@@ -12,14 +12,10 @@ const float LIT_BRIGHTEST = 8.0;
 const float LIT_DIFFUSE_RELIEF = 0.33;
 
 #include "bodies/lit_types.glsl"
+#include "bodies/lit_texels.glsl"
 
 float litBits(uint word, int at, int count) {
   return float(bitfieldExtract(word, at, count)) / float((1u << uint(count)) - 1u);
-}
-
-// The brightness as the eye takes it, 0 to 1.
-float litHeight(vec3 linear) {
-  return sqrt(clamp(dot(linear, vec3(0.3, 0.59, 0.11)), 0.0, 1.0));
 }
 
 // Whether the pixel is in the part of the texture that emits. The unused
@@ -59,22 +55,6 @@ vec3 litTexel(LitGrid g, vec2 at, float level) {
 #endif
 }
 
-// The brightness [here] of a texel, 0 for the darkest and 1 for the
-// brightest one of its texture, whose brightness [range] holds. Without a
-// range it compares with [mean], the brightness around it. A flat texture
-// stays near the middle.
-float litBright(vec2 range, float here, float mean) {
-  if (range.y <= 0.0) return clamp((here - mean) * 2.5 + 0.5, 0.0, 1.0);
-  float width = max(range.y - range.x, 0.1);
-  return clamp((here - 0.5 * (range.x + range.y)) / width + 0.5, 0.0, 1.0);
-}
-
-// How strong a colour differs from grey, 0 to 1.
-float litVivid(vec3 colour) {
-  float most = max(colour.r, max(colour.g, colour.b));
-  return most > 0.001 ? 1.0 - min(colour.r, min(colour.g, colour.b)) / most : 0.0;
-}
-
 // The roughness and the metalness of a texel of an atlas of many blocks. The
 // artists drew the metals and the glazed clay into its specular map [gloss],
 // with bright texels where a block is smooth. Black and white mean that the
@@ -88,23 +68,6 @@ void litMixed(vec3 colour, vec3 around, float mean, float bright, float gloss, i
   float plain = smoothstep(0.5, 0.6, gloss) * (1.0 - smoothstep(0.3, 0.45, litVivid(colour)));
   roughness = mix(roughness, mix(mix(0.65, 0.48, smoothstep(0.05, 0.7, gloss)), 0.25, plain), drawn);
   metal = mix(metal, 0.45 * (1.0 - plain), drawn);
-}
-
-// The slope of a bevel between two texels of heights [from] and [to]. Small
-// steps are noise of the texture and stay flat.
-float litStep(float from, float to) {
-  float d = to - from;
-  return sign(d) * max(abs(d) - 0.02, 0.0);
-}
-
-// The slopes of the block's height map along the two directions of the
-// texture. A texel is flat but for a bevel of a quarter of a texel towards
-// each neighbour of another height. Both texels of a border share its step.
-vec2 litSlopes(vec2 inside, float here, float left, float right, float up, float down) {
-  const float bevel = 0.25;
-  vec2 low = step(inside, vec2(bevel)), high = step(1.0 - bevel, inside);
-  return vec2(low.x * litStep(left, here) + high.x * litStep(here, right),
-              low.y * litStep(up, here) + high.y * litStep(here, down)) * (0.5 / bevel);
 }
 
 // The lean of a pane of glass with the side [side]. Each block has its own

@@ -125,6 +125,8 @@ materials:
 
   # Plants, cloth and snow.
   - {match: ['tile_leaves*', 'tile_foliage*', 'tile_vines*'], roughness: [0.4, 1.0], relief: 0.5, subsurface: 0.35}
+  # Painted trees far away, flat cards with a lamp of their own in the original game.
+  - {match: ['obj_*BGFlat*', 'obj_treeRing*'], roughness: [0.8, 1.0], relief: 0, subsurface: 0.35}
   - {match: ['obj_grass*', 'obj_flower*', 'obj_plant*', 'obj_stalks*', 'obj_brush*', 'tile_sugarCane*', 'obj_waterLily*', 'obj_potatoes*', 'obj_carrot*', 'obj_mushroom*'], roughness: [0.55, 0.8], relief: 0.2, subsurface: 0.4}
   - {match: ['tile_snow*'], roughness: [0.65, 0.85], relief: 0.3, subsurface: 0.2}
   - {match: ['tile_wool*', 'obj_blockWool*', 'tile_carpet*', 'obj_bed*'], roughness: [0.7, 1.0], subsurface: 0.15, relief: 0.55}

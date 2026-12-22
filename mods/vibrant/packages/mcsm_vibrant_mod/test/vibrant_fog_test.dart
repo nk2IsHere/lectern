@@ -107,6 +107,19 @@ void main() {
     }
   });
 
+  test("the rows of the sun's own maps are the block of the shader", () {
+    final text = File(
+      'shaders/Vibrant/bodies/fog_inject.glsl',
+    ).readAsStringSync();
+    final block = text.split('uniform SunMaps {')[1].split('}')[0];
+    var rows = 0;
+    for (final m in RegExp(r'vec4 \w+(?:\[(\d)\])?;').allMatches(block)) {
+      rows += int.parse(m[1] ?? '1');
+    }
+    expect(rows, 7);
+    expect(LookLight().sunMaps, isNull);
+  });
+
   test('the light list of the shader is the one of the mesh programs', () {
     List<String> sizes(String path) => [
       for (final m in RegExp(
@@ -115,7 +128,7 @@ void main() {
         m[1]!,
     ];
     expect(
-      sizes('shaders/Vibrant/fog_inject.comp'),
+      sizes('shaders/Vibrant/bodies/fog_inject.glsl'),
       sizes(
         '../../../../packages/mcsm_look_scene/shaders/effects/bodies/'
         'buffer_light_env_data_high.glsl',

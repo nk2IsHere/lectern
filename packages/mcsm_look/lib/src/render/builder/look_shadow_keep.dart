@@ -239,15 +239,17 @@ extension _TtShadowKeep on LookPasses {
   /// from [vp] and [eye]: last frame's draw while the set's draw, the tile
   /// and its roles hold. Its FrameInfo is the map's ([_casterInfo]). Its
   /// pixel stage reads the members of the set's MaterialParams that it needs
-  /// from the material rows of the pulled pass.
+  /// from the material rows of the pulled pass. With [size] it covers a map of
+  /// that many texels a side instead.
   _CasterMemo _casterDraw(
     _ShadowSet set,
     int i,
     int tx,
     int ty,
     Matrix4 vp,
-    Vector3 eye,
-  ) {
+    Vector3 eye, {
+    int? size,
+  }) {
     // By the set's params (its set state's, kept while the set is), then
     // the view and the map.
     final byView = set.memos ??= _casterMemos[set.params] ??= {};
@@ -269,7 +271,7 @@ extension _TtShadowKeep on LookPasses {
         ..info = info
         ..tx = tx
         ..ty = ty
-        ..draw = _casterDrawOf(set, tx, ty, info.role)
+        ..draw = _casterDrawOf(set, tx, ty, info.role, size)
         ..once = null;
     }
     return m;
@@ -320,7 +322,13 @@ extension _TtShadowKeep on LookPasses {
   );
 
   // alloc-cold: a set whose caster draw changed.
-  DrawPlan _casterDrawOf(_ShadowSet set, int tx, int ty, FrameRole info) {
+  DrawPlan _casterDrawOf(
+    _ShadowSet set,
+    int tx,
+    int ty,
+    FrameRole info, [
+    int? size,
+  ]) {
     const tile = _TtShadowPlan._tile;
     final r = set.draw.vertexResources;
     return DrawPlan(
@@ -329,18 +337,13 @@ extension _TtShadowKeep on LookPasses {
       pixel: LookPrograms.caster,
       geometry: set.draw.geometry,
       state: DrawState(
-        cull: set.doubleSided ? 'none' : 'back',
+        cull: set.doubleSided || size != null ? 'none' : 'back',
         frontCounterClockwise: true,
         blends: const [Blend()],
       ),
-      viewport: [
-        tx * tile + 1.0,
-        ty * tile + 1.0,
-        tile - 2.0,
-        tile - 2.0,
-        0,
-        1,
-      ],
+      viewport: size != null
+          ? [0, 0, size.toDouble(), size.toDouble(), 0, 1]
+          : [tx * tile + 1.0, ty * tile + 1.0, tile - 2.0, tile - 2.0, 0, 1],
       vertexResources: StageResources(
         blocks: {...r.blocks, 'FrameInfo': info.block},
         textures: r.textures,

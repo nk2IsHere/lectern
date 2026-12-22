@@ -47,8 +47,10 @@ import '../frame_source.dart';
 import '../msvc_sort.dart';
 import '../overlay_source.dart';
 import '../shader_index.dart';
+import '../surface_look.dart';
 import '../tables/effect_table.g.dart';
 import '../texture_file.dart';
+import '../texture_range.dart';
 import '../texture_texels.dart';
 import 'agent_memo.dart';
 import 'agent_reads.dart';
@@ -59,6 +61,7 @@ import 'frame_context.dart';
 import 'joint_info_math.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
+import 'post_draws.dart' show PostDraws;
 import 'role_pool.dart';
 import 'screen_quads.dart';
 import 'sprite_draws.dart';
@@ -88,6 +91,7 @@ part 'look_shadow_keep.dart';
 part 'look_shadow_masks.dart';
 part 'look_shadow_plan.dart';
 part 'look_steady.dart';
+part 'look_sunlit.dart';
 part 'look_text_plan.dart';
 part 'look_textures.dart';
 part 'look_views.dart';
@@ -187,6 +191,7 @@ class LookPasses extends PassSet {
     'shadow_maps',
     'glow_mask',
     'glow_over',
+    ..._sunMaps,
   };
   final _rowIds = KeptList<int>();
   final _onceDraws = KeptList<DrawPlan>();
@@ -326,6 +331,7 @@ class LookPasses extends PassSet {
           int mode,
           Vector4 plane,
           Float32List base,
+          SurfaceLook? surfaces,
         })
       >{};
 
@@ -417,6 +423,15 @@ class LookPasses extends PassSet {
   /// The window's width over its height (the view's size before a render
   /// scale): a render camera's aspect when its own is 0.
   double _windowAspect = 16 / 9;
+
+  /// Whether each plan draws all that it reads, also what the last frame's
+  /// target still holds. A tool that draws one plan alone sets it.
+  static bool wholePlans = false;
+
+  /// The look's light on the shown scene (look_sunlit.dart), null for a
+  /// scene that keeps its baked light and in the other views.
+  _Sunlit? _sunlit;
+  final _sunlitState = _SunlitState();
 
   /// What the builder could not draw as the game asks, each message once.
   @override
@@ -551,6 +566,7 @@ class LookPasses extends PassSet {
     // The lights are placed: an object whose lights, place and look hold
     // keeps last frame's solved lighting (LookFrame.solve's cache).
     if (rtt == null) frame.beginSolve();
+    _sunlit = rtt == null && !view && !ui ? _takeSunlit(frame) : null;
     final MirroredCamera camera;
     if (rtt != null) {
       camera = _rttCamera(rtt, frame, agents);
@@ -655,6 +671,7 @@ class LookPasses extends PassSet {
       targets[_n(output)] ??= TargetSpec(width, height, _outputFormat);
     }
     final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
+    final sun = _sunPasses(shadowAgents, camera, targets);
     // The occlusion pass draws the opaque depth prepass into `depth`, which
     // the main pass draws over (look_prepass_main.dart).
     final prepass = shadows.any((p) => p.name == 'occlusion');
@@ -718,6 +735,7 @@ class LookPasses extends PassSet {
     if (rtt != null) return [...shadows, main, _rttResolve(rtt)];
     final passes = [
       ...shadows,
+      ...sun,
       main,
       ..._displayPasses(
         frame,
@@ -870,54 +888,6 @@ class LookPasses extends PassSet {
   }
 
   static final _lightEnvJoint = Vector3.zero(), _lightEnvAt = Vector3.zero();
-
-  /// A palette set's world matrix (flutter_scene's frame), as the look
-  /// places it each frame (LookBinding._placePaletteSets,
-  /// formats/telltale/visual/meshes.md "How the exe draws a
-  /// local-transform palette set"): type 0 faces the camera at
-  /// p + g·R·t (p, R the agent's world position and rotation, g its Render
-  /// Global Scale, t the entry's translation), scaled by the agent's render
-  /// scale; other types take the entry's transform under the agent's world.
-  static Matrix4 _paletteSet(
-    LocalTransformEntry entry,
-    Matrix4 world,
-    Vector3 scale,
-    String agent,
-    LookFrame frame,
-    MirroredCamera camera,
-  ) {
-    final p = world.getTranslation();
-    final r = world.getRotation();
-    for (var i = 0; i < 3; i++) {
-      final c = r.getColumn(i);
-      final l = c.length;
-      if (l > 0) r.setColumn(i, c / l);
-    }
-    final g = switch (frame.valueOf(agent, 'Render Global Scale')) {
-      final num v => v.toDouble(),
-      _ => 1.0,
-    };
-    final t = entry.translation;
-    if (entry.cameraFacing == 0) {
-      final f = camera.forward.clone();
-      final right = camera.up.cross(-f)..normalize();
-      final up = (-f).cross(right);
-      final at = p + r.transformed(Vector3(t.x, t.y, -t.z) * g);
-      return Matrix4.identity()
-        ..setTranslation(at)
-        ..setRotation(Matrix3.columns(-right, up, f))
-        ..scaleByVector3(scale);
-    }
-    final q = entry.rotation;
-    final local = Matrix4.compose(
-      Vector3(t.x, t.y, -t.z),
-      Quaternion(-q.x, -q.y, q.z, q.w),
-      Vector3.all(1),
-    );
-    return world.clone()
-      ..scaleByVector3(scale)
-      ..multiply(local);
-  }
 
   /// S1Object: the model matrix's columns and the instance colour (white).
   /// [_objectBlock]'s floats written into [out] (20 floats).

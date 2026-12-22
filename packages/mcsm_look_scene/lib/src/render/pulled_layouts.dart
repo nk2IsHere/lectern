@@ -86,6 +86,8 @@ final ttPulledLayout = PulledLayout(
     'glow_mask',
     'glow_over',
     'linear_depth',
+    'sun_near',
+    'sun_far',
   },
   passPrefixes: const ['main ', 'rtt '],
   unculled: const {'shadow_maps'},

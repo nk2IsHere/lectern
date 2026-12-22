@@ -30,7 +30,10 @@ void main() {
 
     look.onChanged(1);
     expect(options.prefs, {FrameLooks.key: vibrantId});
-    expect(settings.rows('graphics', options), hasLength(4));
+    final ids = [for (final r in settings.rows('graphics', options)) r.id];
+    expect(ids.first, look.id);
+    expect(ids, contains('vibrantBloom'));
+    expect(ids.toSet(), hasLength(ids.length));
 
     look.onChanged(0);
     expect(options.prefs, isEmpty);
@@ -39,26 +42,47 @@ void main() {
   test('an option at its default leaves no pref', () {
     final settings = VibrantSettings();
     final options = _Options()..prefs[FrameLooks.key] = vibrantId;
-    final rows = settings.rows('graphics', options);
-    final bloom = rows[1] as UiSettingSlider;
-    final shafts = rows[2] as UiSettingChoice;
-    final adaptation = rows[3] as UiSettingChoice;
-    expect(bloom.value, 0.5);
-    expect(shafts.index, 1);
-    expect(adaptation.index, 1);
+    final on = {FrameLooks.key: vibrantId};
+    for (final row in settings.rows('graphics', options).skip(1)) {
+      UiSetting now() =>
+          settings.rows('graphics', options).firstWhere((r) => r.id == row.id);
+      switch (row) {
+        case UiSettingChoice(:final index, :final values, :final onChanged):
+          expect(index, row.defaultIndex, reason: row.id);
+          for (var i = 0; i < values.length; i++) {
+            onChanged(i);
+            expect((now() as UiSettingChoice).index, i, reason: row.id);
+            expect(options.prefs, i == index ? on : isNot(on), reason: row.id);
+          }
+          onChanged(index);
+        case UiSettingSlider(:final value, :final onChanged):
+          expect(value, row.defaultValue, reason: row.id);
+          onChanged(0.25);
+          expect((now() as UiSettingSlider).value, 0.25, reason: row.id);
+          expect(options.prefs, isNot(on), reason: row.id);
+          onChanged(value);
+        case _:
+          fail('${row.id} is of a kind that this test does not know');
+      }
+      expect(options.prefs, on, reason: row.id);
+    }
+  });
 
-    bloom.onChanged(0.25);
-    shafts.onChanged(2);
-    expect(options.prefs[vibrantShaftsKey], 'high');
-    shafts.onChanged(0);
-    expect(options.prefs[vibrantShaftsKey], 'off');
-    adaptation.onChanged(0);
-    expect(options.prefs[vibrantBloomKey], '50');
-    expect(options.prefs[vibrantAdaptationKey], '0');
-
-    bloom.onChanged(0.5);
-    shafts.onChanged(1);
-    adaptation.onChanged(1);
-    expect(options.prefs, {FrameLooks.key: vibrantId});
+  test('the options write the values that the look reads', () {
+    final options = _Options()..prefs[FrameLooks.key] = vibrantId;
+    UiSetting row(String id) => VibrantSettings()
+        .rows('graphics', options)
+        .firstWhere((r) => r.id == id);
+    (row('vibrantBloom') as UiSettingSlider).onChanged(0.25);
+    (row('vibrantShafts') as UiSettingChoice).onChanged(2);
+    (row('vibrantBlocks') as UiSettingChoice).onChanged(0);
+    (row('vibrantAdaptation') as UiSettingChoice).onChanged(0);
+    expect(options.prefs, {
+      FrameLooks.key: vibrantId,
+      vibrantBloomKey: '50',
+      vibrantShaftsKey: 'high',
+      vibrantBlocksKey: 'off',
+      vibrantAdaptationKey: '0',
+    });
   });
 }

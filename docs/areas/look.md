@@ -503,6 +503,32 @@ values.
   see-through glass. The alpha is the light that the water hides and the colour corrects the rest from the copy. Blended
   surfaces behind the water stay visible.
 
+In a scene whose light is baked into its textures a look can give a light of its own (`SurfaceLook.bakedLightOf`,
+`BakedSceneLight`, the section `relight` of a mood). It is a trial in the treehouse of S1. The builder
+(`builder/look_sunlit.dart`) then draws the opaque meshes with `mesh/mesh_sunlit.frag` in the place of
+`mesh_four_lights`, over the same vertex stage and material block.
+
+- **Sun.** Its direction is that of the scene's first shadow light. Two maps of 2048 texels a side hold every opaque set,
+  one 48 units wide around the camera and one 320 units wide (`sun_near`, `sun_far`). The shadows take whole texels, as
+  in S2. Sets that the table gives the shipped light, such as the sky, cast nothing.
+  The far map holds only what stands still and stays from frame to frame. It is drawn again when a set comes, goes or
+  starts to move, when the camera leaves its step of 16 units, and twice a second besides. A tool that draws one plan
+  alone sets `LookPasses.wholePlans`.
+- **Shade.** The sky gives light by direction. The baked map tells how much of the sky a place sees and keeps a share of
+  its own colour in the shade, which stands for bounce light. A place in the new sun leaves the map's own sun out.
+- **Leaves.** The depth of a place behind the first thing that the sun meets gives the light that falls through a crown.
+  It turns the sunny side of a tree warm, also where its own leaves shade it.
+- **Sky and air.** `post/scene_linear` turns the scene into linear light after its last draw, with its depth from 1 at the
+  near plane to 0 at the far one. The look's sky and its air then run as in S2 (`LookInputs.displayOutput` asks
+  `compose` for display values). The air takes the sun's shadow from the same two maps (`Vibrant/fog_inject_maps.comp`)
+  and has no lamps. Blended sets take the air of what stands behind them.
+- **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
+  read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
+  the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
+  `relight.faces_tint` turns the rig's light to the sun's hue on its side and to the sky's on the other.
+- **Values.** The table's values are whole numbers in members of MaterialParams that the shipped programs leave out
+  (`SunlitMembers`). The colour goes back to display values, as the blended sets and the grading of S1 need them.
+
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
 rows are in the Graphics tab. `mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its
 name. Its `emissive` decides what blooms, together with the glow of the game's own data. A mood, a file of
@@ -631,21 +657,30 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
 
 ## Open items
 
+- The first run of the vibrant look after a build or on a new computer stalls. The driver takes 150 to 300 ms for each
+  new pipeline state of `mesh_lit` and the warm-up makes them one by one on the UI thread while the game runs. On the
+  RTX 4060 Ti Beacon Town had 18 gaps over 100 ms in its first 45 s against 4 in the second run, with 2.4 s for the
+  states of the next scenes against 0.07 s. A fix makes the look's states before play, behind a bar when a player
+  switches the look on and at the start after an update, or away from the UI thread. It comes before a release.
+- The GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with block lights at medium: Beacon Town 2.4 to
+  3.1–3.9 ms at the median and 4.8 to 6.2 ms at p99, the treasure room 3.1 to 4.1 ms at p99, the alley 3.0 to 4.4 ms at
+  p99. Not measured: another GPU, the Mac and Season Two after Ep201.
 - The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
   (`$MCSM_DATA/evidence/vibrant/materials2/` and `materials3/`, the square, the alley and the treasure room). Not
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
 - The house atlases, a quarter of the area of Beacon Town's sets, are plain rough blocks. Each needs a mask texture of
   its own size with metalness, emissive, roughness and height in its channels.
-- S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces other than
-  water, such as lava, keep the shipped light.
+- S1 has lit surfaces in the treehouse alone. The player drew it on Vulkan as the stills of the tool do, without more
+  flicker than the shipped look in a clip of one second. Metal is unchecked. Its blended sets (clouds, water and
+  particles) keep the shipped light. Block lights and reflections have no form for S1. Its bloom takes the glow of the
+  game's own data alone.
+- S2's custom surfaces other than water, such as lava, keep the shipped light.
 - The reflections of the vibrant look know only what is on the screen. Water under a tree whose top is outside the
   frame mirrors the edge of the frame instead. Blended things, such as other water, panes and particles, are not in them.
   A thing that moves shows in opaque surfaces one frame late. A ray behind a thing near the camera, such as a character,
   is lost at half a metre behind its front. Bright specks of the lake's ground are left on water beside the upright edges
-  of a quay. S1 has none, as its surfaces are not lit by the look. They
-  were seen in stills from whole plans on Metal and, before `mirror_smooth` came, in the player on Vulkan. That version
-  took 0.1 ms of the frame at medium and 0.1 to 0.7 ms at high at 3840 by 2160 on the RTX 4060 Ti. Not checked: the GPU
-  time with `mirror_smooth` and moving cameras close to glass.
+  of a quay. Before `mirror_smooth` came they took 0.1 ms of the frame at medium and 0.1 to 0.7 ms at high at 3840 by
+  2160 on the RTX 4060 Ti. Not checked: the GPU time with `mirror_smooth` and moving cameras close to glass.
 - The water of `adv_nextTimeOnMC201` and the opaque water of the sea temple's ocean and
   treasure room are standard materials and draw with `mesh_lit`. The depth under the water comes from the opaque scene,
   thus an object that is blended has no depth of its own in it. Not checked: the player, motion, the GPU time and the

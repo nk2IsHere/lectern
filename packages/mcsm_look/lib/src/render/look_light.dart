@@ -76,6 +76,12 @@ final class LookLight {
   final keyColour = Float64List(3), keyDirection = Float64List(3);
   int cascades = 0;
 
+  /// The rows of the sun's own maps ([FrameInput.sunNear]) in a scene that the
+  /// look lights anew, or null. Three rows take a place to its texel and its
+  /// depth in the near map, three to those in the far one. The last row has
+  /// the texels across a map and the size of a texel of each.
+  Float32List? sunMaps;
+
   /// The direction from the camera to the disc of the sun or the moon in the
   /// sky, or zeros for a scene that shows none.
   final disc = Float64List(3);
@@ -122,6 +128,7 @@ final class LookLight {
   void clear() {
     list = null;
     lampCount = 0;
+    sunMaps = null;
     cascades = cascadeLayers = 0;
     fogDensity = fogStart = fogOpacity = 0;
     for (var i = 0; i < 3; i++) {

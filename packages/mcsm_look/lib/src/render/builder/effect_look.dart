@@ -210,6 +210,7 @@ void _fill(BuildFrame f, LookInputs i, int frame, {bool listing = false}) {
       step: source.step,
     )
     ..displayValues = false
+    ..displayOutput = false
     ..[FrameInput.sceneColour] = PostDraws.tex(TargetNames.hdr)
     ..[FrameInput.depth] = PostDraws.tex(TargetNames.depth)
     ..[FrameInput.linearDepth] = PostDraws.tex(TargetNames.linearDepth)
