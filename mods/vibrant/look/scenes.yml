@@ -1,6 +1,6 @@
 # The values of the look. A scene takes the defaults, then the values under display_values when its shading runs in
-# display values, then its own values under scenes. The player reads the file again when an option of the look changes,
-# so a value can be tuned while the game runs.
+# display values, then those of each group that lists it and then its own values under scenes. The player reads the file
+# again when an option of the look changes, so a value can be tuned while the game runs.
 defaults:
   bloom:
     # The factor of the bloom that is added to the scene.
@@ -71,6 +71,57 @@ defaults:
     length: 0.4
     # The power of the curve below start. Higher values give darker shadows.
     toe: 1.25
+  fog:
+    # The light that the air scatters per metre near the ground and its falloff per metre of height. The ground is at the
+    # lowest height of the camera so far in the scene. A value base sets a fixed height in its place.
+    density: 0.002
+    height_falloff: 0.025
+    # The share of the scene's own fog density that adds to density. A scene whose fog starts far away adds little.
+    scene_share: 0.3
+    # The depth in metres at which the fog stops growing. The scene's own fog goes on behind it.
+    distance: 150
+    # The share of the fog before the sky and the clouds.
+    sky: 0.5
+    # The strength of the light from all sides in the air, in the colour of the scene's fog or of its ambient light. It
+    # gives the haze of the distance its colour.
+    ambient: 0.35
+    # The strength of the beams of the key light and of spot lights that are too large for a lamp. The groups below hold
+    # the scenes whose key light comes from a sky.
+    sun: 1.0
+    # The share of the light that goes on in its direction, 0.75 as in Minecraft. Higher values keep the air clearer with
+    # the sun behind the camera and give a narrower glow around it.
+    anisotropy: 0.75
+    # The part of the key light's colour that turns to grey in the air.
+    whiten: 0.15
+    # The strength of the halo in the air around lamps and torches, and the largest radius of a light that counts as a
+    # lamp.
+    lamps: 1.0
+    largest_lamp: 60
 display_values:
   bloom: {bright: 0, highlights: 0}
-scenes: {}
+# The scenes of Season Two whose key light with a shadow comes from a sky. The other scenes have no such light or have it
+# in a closed place.
+groups:
+  noon:
+    # Clear air with a pale distance.
+    scenes: [adv_beaconTown, adv_beaconTownOutskirts, adv_keyArt201, adv_beaconTownDamaged, adv_previouslyOnBeaconTown201,
+      adv_previouslyOnBeaconTownDamaged202, adv_beaconTownTwisted, adv_beaconTownMapShopTwisted, adv_towerTwisted]
+    fog: {density: 0.001, sun: 3.0, whiten: 0.5, ambient: 0.6}
+  low_sun:
+    # A warm haze towards the sun and beams between houses.
+    scenes: [adv_rivalTown, adv_prisonMaze, adv_previouslyOnPrisonMaze]
+    fog: {sun: 4.0, ambient: 0.25}
+  open_rooms:
+    # Rooms that the sun enters through a large opening. The lights that stand for its reflection are no lamps.
+    scenes: [adv_orderHallTreasureRoom201, adv_nextTimeOnMC203, adv_nextTimeOnMC204]
+    fog: {sun: 1.5, ambient: 0.2, lamps: 0.3}
+  night:
+    scenes: [adv_beaconTownAlley, adv_beaconTownRebuilt, adv_beaconTownTwistedNight, adv_seaTempleOcean, adv_wonderland,
+      adv_wonderlandForest]
+    fog: {sun: 12.0, lamps: 5.0}
+scenes:
+  adv_seaTempleExterior:
+    # Large spot lights make the light from the surface of the sea.
+    fog: {density: 0.005, sun: 8.0, anisotropy: 0.6}
+  adv_orderHallTreasureRoomNight201:
+    fog: {sun: 8.0, lamps: 2.0}

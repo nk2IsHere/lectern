@@ -8,7 +8,9 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'src/vibrant_look.dart';
 
+export 'src/fog_values.dart';
 export 'src/material_table.dart';
+export 'src/vibrant_fog.dart';
 export 'src/vibrant_look.dart';
 export 'src/vibrant_values.dart';
 

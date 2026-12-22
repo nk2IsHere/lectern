@@ -1,0 +1,196 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_shaders/prismarine_shaders.dart';
+import 'package:test/test.dart';
+
+/// Frames of the fog alone over targets of the test's own.
+class _Frames {
+  _Frames([Map<String, Object?> prefs = const {}]) {
+    fog.optionsChanged(prefs);
+  }
+
+  final fog = VibrantFog();
+  final values = FogValues()
+    ..density = 0.01
+    ..sun = 2;
+  final inputs = LookInputs();
+  final slots = FrameSlots();
+  final screens = DrawKeep();
+  int _frame = 0;
+
+  FramePlan next({
+    bool light = true,
+    double height = 0,
+    String scene = 'adv_one',
+  }) {
+    final c = FrameContext(
+      ShaderIndex.empty(const FolderSource('none')),
+      width: 1920,
+      height: 1080,
+      screens: screens,
+      slots: slots,
+    )..target('scene', const TargetSpec(1920, 1080, 'R11G11B10_FLOAT'));
+    inputs.begin(
+      c,
+      frame: _frame++,
+      scene: '$scene.scene',
+      camera: CameraState(
+        agent: 'cam',
+        keys: (k) => null,
+        position: [0, height, 0],
+        rotation: const [0, 0, 0, 1],
+        fovDegrees: 50,
+        near: 0.1,
+        far: 100,
+      ),
+      step: 1 / 60,
+    );
+    inputs[FrameInput.sceneColour] = const TargetTexture('scene');
+    inputs[FrameInput.depth] = const TargetTexture('depth');
+    inputs.view.position[1] = height;
+    if (light) {
+      inputs
+        ..light.list = _lights
+        ..light.cascades = 4
+        ..[FrameInput.shadowMaps] = const TargetTexture('maps')
+        ..[FrameInput.shadowCascades] = _texels
+        ..[FrameInput.lightGrid] = const TargetTexture('grid')
+        ..[FrameInput.lightGridSlices] = _texels;
+    }
+    fog.add(inputs, values);
+    return c.plan;
+  }
+
+  static final _lights = Uint8List(768 * 16);
+  static const _texels = BufferTextureRef(BufferRef('texels'));
+}
+
+Float32List _block(FramePlan p) {
+  final d = p.passes.first as DispatchPlan;
+  final bytes = p.frameBlocks[d.resources.blocks['Fog']!]!;
+  return bytes.buffer.asFloat32List(bytes.offsetInBytes, 128);
+}
+
+void main() {
+  final records = {
+    for (final MapEntry(:key, :value) in programRecords('shaders').entries)
+      key: ShaderRecord((value! as Map).cast<String, Object?>(), null),
+  };
+
+  test('the passes bind what their programs declare', () {
+    final plan = _Frames().next();
+    expect(plan.passes, hasLength(3));
+    for (final p in plan.passes) {
+      final (id, r) = switch (p) {
+        DispatchPlan() => (p.shader, p.resources),
+        RenderPassPlan() => (
+          p.draws.single.pixel!,
+          p.draws.single.pixelResources,
+        ),
+      };
+      final record = records[id]!;
+      expect(r.blocks.keys.toSet(), {for (final b in record.blocks) b.name});
+      expect(r.textures.keys.toSet(), {
+        for (final t in record.textures) t.name,
+      });
+      expect(r.storage.keys.toSet(), record.storage.keys.toSet());
+      final names = r.textures.keys.toList();
+      for (final b in (record.json['bindings']! as List).cast<Map>()) {
+        if (b['sampler'] case final int s) expect(names[s], b['name']);
+      }
+      for (final b in record.blocks) {
+        expect(b.rows, b.name == 'Fog' ? 32 : 768, reason: '$id ${b.name}');
+      }
+    }
+  });
+
+  test('the light list of the shader is the one of the mesh programs', () {
+    List<String> sizes(String path) => [
+      for (final m in RegExp(
+        r'uvec4 \w+\[(\d+)\]',
+      ).allMatches(File(path).readAsStringSync()))
+        m[1]!,
+    ];
+    expect(
+      sizes('shaders/Vibrant/fog_inject.comp'),
+      sizes(
+        '../../../../packages/mcsm_look_scene/shaders/effects/bodies/'
+        'buffer_light_env_data_high.glsl',
+      ),
+    );
+  });
+
+  test('the fog is laid over the scene, which the alpha scales', () {
+    final pass = _Frames().next().passes.last as RenderPassPlan;
+    expect(pass.colors.single.target, 'scene');
+    expect(pass.colors.single.clear, isNull);
+    expect(pass.draws.single.state.blends.single.color, [
+      'one',
+      'srcAlpha',
+      'add',
+    ]);
+  });
+
+  test('the history starts once and again after a frame without the fog', () {
+    final frames = _Frames();
+    double keep(FramePlan p) => _block(p)[19];
+    final a = frames.next();
+    expect(keep(a), 0);
+    final b = frames.next();
+    expect(keep(b), closeTo(0.83, 0.01));
+    for (var i = 0; i < a.passes.length; i++) {
+      expect(b.passes[i], same(a.passes[i]));
+    }
+    expect(frames.next(light: false).passes, isEmpty);
+    expect(keep(frames.next()), 0);
+  });
+
+  test('the grid follows the option', () {
+    TargetSpec? grid(Map<String, Object?> prefs) =>
+        _Frames(prefs).next().targets['look.fogScatter'];
+    expect(grid(const {})!.width, 160);
+    expect(grid(const {vibrantShaftsKey: 'high'})!.width, 240);
+    expect(grid(const {vibrantShaftsKey: 'off'}), isNull);
+    expect(grid(const {FrameLooks.noVolumesKey: '1'}), isNull);
+    final spec = grid(const {})!;
+    expect((spec.layers, spec.volume, spec.storage), (64, true, true));
+  });
+
+  test('a scene with fog near the camera has denser air', () {
+    final v = FogValues()
+      ..density = 0.002
+      ..sceneShare = 0.5;
+    expect(v.scatteringOf(0, 0, 0), 0.002);
+    expect(v.scatteringOf(0.02, 0, 1), closeTo(0.002 + 0.01 * math.ln2, 1e-9));
+    expect(v.scatteringOf(0.02, 150, 1), lessThan(0.0025));
+    expect(v.scatteringOf(10, 0, 1), 0.014);
+  });
+
+  test('a scene takes the values of its group', () {
+    FogValues of(String scene) => VibrantValues.read(
+      File('../../look/scenes.yml').readAsStringSync(),
+      scene,
+      displayValues: false,
+    ).fog;
+    expect(of('adv_rivalTownTreasureRoom').sun, 1);
+    expect(of('adv_orderHallTreasureRoom201').sun, 1.5);
+    expect(of('adv_beaconTown').density, 0.001);
+    expect(of('adv_beaconTownAlley').lamps, 5);
+    expect(of('adv_beaconTown').set('no_value', 1), isFalse);
+  });
+
+  test('the ground is at the lowest height of the camera in a scene', () {
+    final frames = _Frames();
+    double ground(double y, String scene) =>
+        _block(frames.next(height: y, scene: scene))[42];
+    expect(ground(20, 'adv_one'), 20);
+    expect(ground(2, 'adv_one'), 2);
+    expect(ground(20, 'adv_one'), 2);
+    expect(ground(20, 'adv_two'), 20);
+  });
+}

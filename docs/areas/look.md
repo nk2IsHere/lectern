@@ -364,10 +364,14 @@ draw that writes the scene with the look. The depth of field and the scene's own
 result, as they read the shipped glow's.
 
 `LookInputs` gives the parts of the frame by role (`FrameInput`): the scene's colour, the depth, the linear depth, the
-glow mask and one texel of exposure that the runner keeps from frame to frame. `reset` is true at a camera cut, at a
-change of the scene and after a frame without the look. The inputs also hold the scene's file, the camera's exposure and
-the stops by which the scene's grading brightens a middle grey (`middle_grey.dart`). With a look S2's main pass writes
-the glow mask into a target of its own and keeps the G-buffer.
+glow mask and one texel of exposure that the runner keeps from frame to frame. A frame in linear light also has the
+moment shadow maps, the key light's cascades and the light grid as textures. `LookInputs.view` is the camera and
+`LookInputs.light` holds the key light with its cascades, the list of the local lights with the bits of light group 0,
+the scene's fog, its ambient light and its tint (`look_light.dart`, filled in `builder/effect_look_light.dart`).
+`LookInputs.volume` declares a 3D texture that compute stages write. `reset` is true at a camera cut, at a change of the
+scene and after a frame without the look. The inputs also hold the scene's file, the camera's exposure and the stops by
+which the scene's grading brightens a middle grey (`middle_grey.dart`). With a look S2's main pass writes the glow mask
+into a target of its own and keeps the G-buffer.
 
 Both seasons' builders have the pass points, S2's in `builder/effect_look.dart` and S1's in
 `builder/look_mod_passes.dart`. S1's scene colour holds display values, which `LookInputs.displayValues` says. The look
@@ -416,6 +420,9 @@ player reads both files again when an option of the look changes. Its passes at 
 | Pass | Size | Format | Work |
 |---|---|---|---|
 | `cascadeDepth` | 1024 by 1024 for each cascade | R32_FLOAT | Compute, one depth sample |
+| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
+| `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
+| `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
 | `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The glowing pixels and the highlights, 4 samples of each input |
 | `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
@@ -424,6 +431,24 @@ player reads both files again when an option of the look changes. Its passes at 
 | `look.compose` in `hdrLook` | 3840 by 2160 | R11G11B10_FLOAT | Bloom, exposure and, with `curve.strength`, a curve on the brightness |
 
 The bloom and the compose replace the glow, which is eight passes with a composite at full size in S2.
+
+The fog of the look draws in S2 only, since S1's frames have no light list. The scene's own height fog stays in the main
+pass with its colour and distance. The look adds the light that the air scatters and hides what is behind it by the same
+air. Blended surfaces and particles are in the scene's colour by then. They get the fog of the depth behind them, once
+like every other pixel. The light goes on mostly in its direction after Henyey and Greenstein with a factor of 0.75, the
+default of Minecraft. The air is nearly clear with the sun behind the camera and glows towards it. The lobe levels off
+near the sun. Air in a shadow gets the ambient light alone, which gives the beams. The density falls with the height
+above the lowest place of the camera in the scene. Lamps shine evenly and with the square of the distance in the air.
+A spot light over the radius `largest_lamp` with a shadow map makes beams instead, such as the light from the surface at
+the sea temple. A froxel keeps a share of the last frame at its place, which starts anew with `reset`. The option Light
+Shafts sets the size of the grid or takes the passes out. The player sets `Render - No Volumes` on a GPU that cannot
+write 3D textures of half floats, which takes them out as well.
+
+`groups` of `scenes.yml` hold values for lists of scenes. The groups of the fog follow the share of the air within 40
+metres of the camera that the key light reaches, measured along the recorded routes of Ep201. Its median is 0.94 in
+Beacon Town, 0.81 in the rival town, 0.71 in the alley, 0.58 and 0.42 in the treasure room by day and at night and 0.27
+in the rival town's treasure room. A room with a small share shows beams with a low strength. The scenes of Ep202 to
+Ep205 are in their groups by their lights and names and were not measured.
 
 ## How to check it
 
@@ -476,6 +501,10 @@ The bloom and the compose replace the glow, which is eight passes with a composi
   its own size with metalness, emissive, roughness and height in its channels.
 - S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces, such as water
   and lava, keep the shipped light.
+- The fog of the vibrant look takes the shadows of the cascades alone. A room whose walls cast no shadow into them would
+  show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
+  with a key light were looked at.
+  Lights that no lamp explains, such as fill lights of a cutscene, also glow in the air.
 - Texture packs, checked on Linux (`$MCSM_DATA/evidence/mods-packs/`): captures of Ep201's Treasure Room and of Ep101's
   opening with tinted packs show every texture of the pack. The same frames without a pack equal the build before. With
   489 textures of Ep201's Beacontown at twice their size, the walk there at 3840 by 2160 on an RTX 3090 held a median of

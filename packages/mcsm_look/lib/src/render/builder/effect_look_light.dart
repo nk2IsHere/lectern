@@ -1,0 +1,94 @@
+// The camera and the light of the effect passes' frame for a build-time
+// mod's look (look_light.dart).
+import 'dart:typed_data';
+
+import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_frame/prismarine_frame.dart';
+
+import '../buffers/camera_buffer.dart';
+import '../frame_look.dart';
+import '../lighting/light_env_model.dart';
+import 'cascade_passes.dart' show cascadesTexture;
+import 'effect_passes.dart';
+import 'frame_targets.dart';
+import 'mesh_draws.dart' show drawLightBlocks;
+import 'post_draws.dart';
+import 'shadow_cells.dart';
+import 'shadow_passes.dart' show lightSlicesTexture;
+
+const _shadowMaps = TargetTexture(TargetNames.shadowAtlas, mips: 5, layers: 16);
+
+// alloc: once
+final _view = Float64List(16), _projection = Float64List(16);
+
+/// Fills the camera, the light and the textures of the light into [i]. A
+/// [listing] has no shadow passes, so its key light has no cascades.
+void fillLookLight(BuildFrame f, LookInputs i, {required bool listing}) {
+  final v = f.view;
+  viewMatrixInto(v.rotation, v.position, _view);
+  projectionMatrixInto(v, _projection);
+  i.view.set(_view, _projection, v.position, near: v.near, far: v.far);
+  i
+    ..[FrameInput.shadowMaps] = _shadowMaps
+    ..[FrameInput.shadowCascades] = cascadesTexture
+    ..[FrameInput.lightGrid] = PostDraws.tex(TargetNames.lightGrid)
+    ..[FrameInput.lightGridSlices] = lightSlicesTexture;
+
+  final l = i.light, lights = f.lights;
+  l.list = drawLightBlocks(f, 0, 0)['BufferLightEnvData_High'];
+  l.mask.setAll(0, lights.maskAll[0][0]);
+  final sh = lights.ambient[0];
+  for (var k = 0; k < 3; k++) {
+    l.ambient[k] = sh[k];
+  }
+  if (!listing) _key(f, i);
+  final env = lights.environment[0];
+  if (env != null && env.flags & 2 != 0) {
+    for (var k = 0; k < 3; k++) {
+      l.fogColour[k] = _linear(env.fogColour[k]);
+    }
+    final fall = (env.fogHeight - v.position[1]) * 0.01 * env.fogHeightFalloff;
+    l
+      ..fogStart = env.fogStart
+      ..fogOpacity = _between(env.fogMaxOpacity, 0, 1)
+      ..fogDensity =
+          ucrt.powf(2, _between(fall, -110, 110)) * 0.01 * env.fogDensity;
+  }
+  // alloc: a view of the frame's scene block
+  final scene = Float32List.sublistView(f.scene);
+  final members = f.index.members[1]!;
+  final plane = members['sColorPlaneColor']!.offset;
+  for (var k = 0; k < 4; k++) {
+    l.tint[k] = scene[plane + k];
+  }
+  final bias = members['sShadowMomentDepthBias']!.offset;
+  l.shadowBias
+    ..[0] = scene[bias]
+    ..[1] = scene[bias + 1]
+    ..[2] = scene[members['sShadowLightBleedReduction']!.offset];
+}
+
+void _key(BuildFrame f, LookInputs i) {
+  final cells = shadowCells(f);
+  final EnvLight? key = cells.keyLight;
+  final direction = cells.keyDirection;
+  if (key == null || direction == null || cells.cascades.isEmpty) return;
+  final l = i.light, layers = f.keyShadow.layers;
+  final lit = key.intensity * key.dimmer * key.diffuse;
+  for (var k = 0; k < 3; k++) {
+    l.keyColour[k] = _linear(key.colour[k]) * lit;
+    l.keyDirection[k] = -direction[k];
+  }
+  l.cascades = cells.cascades.length;
+  for (var c = 0; c < l.cascades; c++) {
+    l.cascadeLayers |= (layers[c] & 63) << (6 * c);
+  }
+}
+
+double _between(double v, double low, double high) => v < low
+    ? low
+    : v > high
+    ? high
+    : v;
+
+double _linear(double v) => ucrt.powf(v, 2.2);

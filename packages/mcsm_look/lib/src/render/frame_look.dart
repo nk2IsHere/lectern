@@ -10,6 +10,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'builder/frame_context.dart';
 import 'builder/post_draws.dart';
 import 'frame_source.dart';
+import 'look_light.dart';
 import 'surface_look.dart';
 
 /// A build-time mod's look.
@@ -48,6 +49,10 @@ abstract final class FrameLooks {
   /// The player's option that selects a look by its [FrameLook.id]. Without
   /// it the builder draws the shipped look.
   static const key = 'Render - Look';
+
+  /// The option that the player sets to `1` on a GPU whose compute programs
+  /// cannot write [LookInputs.volume] in half floats.
+  static const noVolumesKey = 'Render - No Volumes';
 
   static final _all = <String, FrameLook>{};
 
@@ -99,6 +104,24 @@ enum FrameInput {
   /// One texel of the format R32_FLOAT that a look writes its exposure into
   /// and that holds the last frame's until then ([LookInputs.reset]).
   exposure,
+
+  /// The moment shadow maps of the key light and of the local lights, an
+  /// array with 5 mips.
+  shadowMaps,
+
+  /// The key light's cascades, a texel buffer with a row of the view depths
+  /// at which each cascade ends as shares of the far plane, then 13 rows per
+  /// cascade. The rows 4 to 6 after 13 times the cascade give the place in
+  /// its shadow map and the depth of a point.
+  shadowCascades,
+
+  /// The bits of the local lights of [LookLight.list] that reach each tile
+  /// of 32 pixels and each of 16 slices, a 3D texture of 128 bits.
+  lightGrid,
+
+  /// The factor and the offset that turn the log2 of a view depth as a share
+  /// of the far plane into a slice of [lightGrid], a texel buffer.
+  lightGridSlices,
 }
 
 /// The inputs of one frame for a look and the calls that add its passes. The
@@ -128,6 +151,11 @@ final class LookInputs {
   /// gap. The texels that a look keeps from the frames before do not belong
   /// to this frame then.
   bool reset = true;
+
+  /// The camera and the light of the scene. A frame of display values has
+  /// neither.
+  final view = LookCamera();
+  final light = LookLight();
 
   late FrameContext _context;
   final _textures = List<TextureRef?>.filled(FrameInput.values.length, null);
@@ -181,6 +209,7 @@ final class LookInputs {
     _last = frame;
     _textures.fillRange(0, _textures.length, null);
     _textures[FrameInput.exposure.index] = PostDraws.tex(_exposure);
+    light.clear();
   }
 
   // alloc-cold: a change of the shown scene.
@@ -216,6 +245,39 @@ final class LookInputs {
 
   final _specs = <String, TargetSpec>{};
 
+  /// Declares the look's 3D texture [name], which compute stages write
+  /// through [image], and returns it. It keeps its texels from frame to
+  /// frame.
+  TargetTexture volume(
+    String name,
+    int width,
+    int height,
+    int depth,
+    String format,
+  ) {
+    final had = _specs[name];
+    final own =
+        had != null &&
+            had.width == width &&
+            had.height == height &&
+            had.layers == depth &&
+            had.format == format
+        ? had
+        // alloc: once per texture and size
+        : _specs[name] = TargetSpec(
+            width,
+            height,
+            format,
+            layers: depth,
+            storage: true,
+            volume: true,
+          );
+    return PostDraws.tex(_context.target(_name(name), own));
+  }
+
+  /// The storage image of the look's texture [name].
+  ImageRef image(String name) => PostDraws.image(_name(name));
+
   // One string per name, as a target's name is a key of the plan.
   // alloc: once per name
   String _name(String name) => _names[name] ??= 'look.$name';
@@ -250,7 +312,8 @@ final class LookInputs {
   /// over the look's target [target], or to the pass [into]. The stage takes
   /// the texture coordinates as a vec4 at location 0 and samples the i-th
   /// texture of [textures] with the sampler `s<i>`, filtered and clamped.
-  /// With [add] it adds to the texels that the target holds.
+  /// With [add] it adds to the texels that the target holds. With [over] it
+  /// adds to them after it scales them by the stage's alpha.
   void draw(
     String name,
     String pixel, {
@@ -259,17 +322,24 @@ final class LookInputs {
     Map<String, Uint8List> blocks = const {},
     required Map<String, TextureRef> textures,
     bool add = false,
+    bool over = false,
   }) {
     _context.screenOf(
       _name(name),
       'post/screen.vert',
       pixel,
-      colors: target == null ? const [] : _attachment(target.target, add),
+      colors: target == null
+          ? const []
+          : _attachment(target.target, add || over),
       into: into,
       blocks: blocks,
       textures: textures,
       samplers: _samplersOf(textures.length),
-      state: add ? _addState : screenState,
+      state: over
+          ? _overState
+          : add
+          ? _addState
+          : screenState,
     );
   }
 
@@ -316,6 +386,21 @@ final class LookInputs {
         enabled: true,
         color: ['one', 'one', 'add'],
         alpha: ['one', 'one', 'add'],
+      ),
+    ],
+  );
+
+  static const _overState = DrawState(
+    cull: 'none',
+    depthTest: false,
+    depthWrite: false,
+    depthFunc: 'always',
+    topology: 'triangleStrip',
+    blends: [
+      Blend(
+        enabled: true,
+        color: ['one', 'srcAlpha', 'add'],
+        alpha: ['zero', 'one', 'add'],
       ),
     ],
   );

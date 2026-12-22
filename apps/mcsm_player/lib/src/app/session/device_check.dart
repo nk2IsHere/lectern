@@ -15,3 +15,12 @@ String? storageFormatProblem() {
       'R16G16B16A16_UNORM (shaderStorageImageExtendedFormats is missing '
       'too): the game needs them for its shadows';
 }
+
+/// False when a compute program cannot write a 3D texture of half floats on
+/// the GPU, which leaves the fog of a look out (FrameLooks.noVolumesKey).
+final bool volumesWritable =
+    gpu.prismarineStorageExtendedFormats ||
+    gpu.gpuContext.supportsTextureFormat(
+      gpu.PixelFormat.r16g16b16a16Float,
+      shaderWrite: true,
+    );

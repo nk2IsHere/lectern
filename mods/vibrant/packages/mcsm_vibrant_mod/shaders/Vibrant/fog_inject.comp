@@ -1,0 +1,147 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// The light that the air of each froxel scatters towards the camera, from
+// the key light with its cascades, the local lights of the light grid with
+// their shadows and the ambient light. It is blended with the froxel of the
+// last frame at the same place. rgb holds the scattered light per metre and
+// a the scattering per metre.
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "Vibrant/bodies/fog_block.glsl"
+
+// The scene's local lights as LookLight.list holds them.
+uniform LightList {
+  uvec4 positions[128];
+  uvec4 directions[128];
+  uvec4 colours[128];
+  uvec4 places[128];
+  uvec4 matrices[256];
+} lights;
+
+uniform texture3D history; // t0
+uniform sampler s0;
+uniform texture2DArray shadowMaps; // t1
+uniform sampler s1;
+uniform textureBuffer shadowCascades;
+uniform utexture3D lightGrid;
+uniform textureBuffer lightGridSlices;
+
+layout(rgba16f) uniform image3D scatter;
+
+vec4 halves(uvec2 v) {
+  return vec4(unpackHalf2x16(v.x), unpackHalf2x16(v.y));
+}
+
+#include "Vibrant/bodies/fog_shadow.glsl"
+
+// One forward lobe after Henyey and Greenstein with a small even part. 1 is
+// the mean over all directions. The lobe levels off towards the sun, where
+// it would turn the scene white.
+float phase(float cosine) {
+  float g = cb0.scatter.x;
+  float d = max(1.0 + g * g - 2.0 * g * cosine, 1e-3);
+  float lobe = (1.0 - g * g) / (d * sqrt(d));
+  return 0.05 + 0.95 * lobe / (1.0 + 0.1 * lobe);
+}
+
+vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
+  if (cb0.sun.w < 0.5) return vec3(0.0);
+  int count = int(cb0.forward.w);
+  float seen = 0.0, froxel = middle * 2.0 * length(cb0.right.xyz) / cb0.grid.x;
+  float scale;
+  for (int i = 0; i < count; i++) {
+    float z = mix(from, to, fract(cb0.grid.w + float(i) / float(count)));
+    vec4 at = cascadeAt(cb0.camera.xyz + ray * z, z, scale);
+    seen += at.w < 0.0 ? 1.0
+      : mapVisible(at.xy, cascadeLayer(at.w), at.z,
+                   clamp(log2(froxel * scale * MAP_SIDE), 0.0, 4.0));
+  }
+  return cb0.sun.rgb * (seen / float(count) * phase(dot(cb0.sunDirection.xyz, view)));
+}
+
+vec3 localLight(int i, vec3 p, float thick, vec3 view) {
+  vec4 place = uintBitsToFloat(lights.positions[i]);
+  vec2 range = unpackHalf2x16(lights.positions[i].w);
+  bool spot = range.x < 0.0;
+  float inverse = abs(range.x);
+  // A larger light is no lamp. A spot light with a shadow map makes beams
+  // like the sun, such as the light from the surface of a sea. The others
+  // light a sky or a crowd and stand nowhere.
+  bool beam = inverse * cb0.scatter.z < 1.0;
+  if (beam && (!spot || (lights.places[i].z & 0xffu) == 255u)) return vec3(0.0);
+  vec3 d = place.xyz - p;
+  float d2 = max(dot(d, d), 1e-4);
+  float distance = sqrt(d2);
+  if (distance * inverse >= 1.0) return vec3(0.0);
+  vec3 L = d / distance;
+  float reach = pow(1.0 - distance * inverse, range.y);
+  if (spot) {
+    vec3 axis = uintBitsToFloat(lights.directions[i].xyz);
+    vec2 edge = unpackHalf2x16(lights.directions[i].w);
+    float c = clamp(edge.y * (dot(-L, axis) - edge.x), 0.0, 1.0);
+    reach *= c * c;
+  }
+  if (reach <= 0.0) return vec3(0.0);
+  vec4 at = lightMapAt(i, -d, spot);
+  if (at.w >= 0.0) reach *= mapVisible(at.xy, at.w, at.z, 1.0);
+  // The scene's lights fall off without a bright core. The light in the air
+  // falls off with the square of the distance, which is what shows a lamp's
+  // place. The slice's thickness widens the core that its samples can miss.
+  float size = min(1.0 / inverse, 6.0);
+  reach *= beam ? cb0.image.z * phase(dot(L, view))
+    : cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick);
+  uvec4 c = lights.colours[i];
+  vec3 colour = vec3(uvec3(c.x, c.x >> 8, c.x >> 16) & 0xffu) * 0.003921569;
+  return colour * colour * (unpackHalf2x16(c.z).x * reach);
+}
+
+vec3 localLights(vec3 p, vec2 uv, float z, float thick, vec3 view) {
+  vec3 sum = vec3(0.0);
+  vec2 slices = texelFetch(lightGridSlices, 0).xy;
+  float slice = clamp(log2(z / cb0.right.w) * slices.x + slices.y, 0.0, 15.0);
+  ivec3 cell = ivec3(ivec2(uv * cb0.image.xy) >> 5, int(slice));
+  uvec4 words = texelFetch(lightGrid, cell, 0) & cb0.mask;
+  for (int word = 0; word < 4; word++) {
+    uint bits = words[word];
+    while (bits != 0u) {
+      int bit = findLSB(bits);
+      bits &= bits - 1u;
+      sum += localLight(bit + word * 32, p, thick, view);
+    }
+  }
+  return sum;
+}
+
+void main() {
+  ivec3 id = ivec3(gl_GlobalInvocationID), grid = ivec3(cb0.grid.xyz);
+  if (any(greaterThanEqual(id, grid))) return;
+  vec2 uv = (vec2(id.xy) + 0.5) / vec2(grid.xy);
+  vec2 ndc = uv * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
+  float n = float(grid.z);
+  float from = fogDepth(float(id.z) / n), to = fogDepth(float(id.z + 1) / n);
+  float middle = fogDepth((float(id.z) + 0.5) / n);
+  vec3 ray = cb0.forward.xyz + ndc.x * cb0.right.xyz + ndc.y * cb0.up.xyz;
+  vec3 view = normalize(ray);
+  vec3 p = cb0.camera.xyz + ray * mix(from, to, cb0.grid.w);
+
+  float density = cb0.air.x * exp(-max(p.y - cb0.air.z, 0.0) * cb0.air.y);
+  vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view) +
+               localLights(p, uv, middle, to - from, view);
+  vec4 now = vec4(light * density, density);
+
+  float keep = cb0.lastCamera.w;
+  if (keep > 0.0) {
+    vec3 d = cb0.camera.xyz + ray * middle - cb0.lastCamera.xyz;
+    float z = dot(d, cb0.lastForward.xyz);
+    vec3 at = vec3(vec2(dot(d, cb0.lastRight.xyz), -dot(d, cb0.lastUp.xyz)) /
+                     max(z, 1e-4) * 0.5 + 0.5, fogSlice(z));
+    if (z > 0.0 && all(greaterThanEqual(at, vec3(0.0))) &&
+        all(lessThanEqual(at, vec3(1.0)))) {
+      vec4 last = textureLod(sampler3D(history, s0), at, 0.0);
+      // A new target holds any bits.
+      if (!any(isnan(last)) && all(lessThan(abs(last), vec4(1000.0)))) {
+        now = mix(now, last, keep);
+      }
+    }
+  }
+  imageStore(scatter, id, now);
+}
