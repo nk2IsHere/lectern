@@ -1035,6 +1035,14 @@ player scripts, and a session that replays an input gives them no events.
   - `Player.Forward` runs `next:choice` or `next:scene` of the fast-forward after the frame. Both stop at an open
     choice and after half a second in which the person has control (`GameSession.choiceOpen`, `playerHasControl`).
     Lectern answers quick time events and struggles on the way.
+- `Player.Story`, `Player.Ran` and `Player.AskedBy` read an episode's story on a worker isolate (`ScriptLibrary`,
+  `packages/mcsm_game/lib/src/story/`).
+  - A key choice has an option with a note of the game, a key that a conditional reads or a node that a later episode
+    asks for with `PersistentLogic_AddKey`. A later episode counts when its dialogs or its scenes read that key, the
+    recaps aside.
+  - The save slot's event log tells the option taken by the first nodes that only this option leads to.
+  - The game writes that log to its file as it saves. For the running episode the sim answers with the nodes of its
+    log in memory (`ranItem` in `mod_scripts.dart`), once after each pause and each choice.
 - A call of the part `menus` works on `ScriptScreens` (`script_screens.dart`), a UI model of the scripts' own beside the
   one of the session. Only files in the `screens/` of the mod's own folder count.
   - An open screen is a page `modscreen:<mod>.<screen>` of the main menu, or a layer over the game. In play it takes the
@@ -1635,10 +1643,15 @@ Each folder is under `$MCSM_DATA/evidence/`.
   Not checked: a pad, the events `saved` and `episodeEnd`, a replaced health bar, clicks in the world with a moved
   camera, every eased cut of an episode by eye, the colours with the HDR output, the frame times at 4K with the example
   on, Season One, Windows and macOS.
-- The dialog log (`mods/examples/dialog_log`, `$MCSM_DATA/evidence/story-mods/`): checked in widget tests at 1920 by 1080
-  with the lines of a recorded run, over that run in the treasure room with the same events as without mods, and
-  headless over the first seven minutes of Ep101, Ep107, Ep201 and Ep204. Not checked: the mod in the real player, a pad
-  on the list, `Player.On("choice")` in a run and the look with Season One's install alone.
+- The flowchart and the dialog log (`mods/examples/`, `$MCSM_DATA/evidence/story-mods/`), checked in the Linux build with
+  real keys at 1920 by 1080 over a recorded season: the row and both pages in the main menu, the zoom, the jumps between
+  the chapters, Play From Here, both screens from the pause menu of a new playthrough and the choices of that session in
+  the chart. The charts of Season One are drawn in widget tests from the example saves that Season Two ships. The log ran
+  over a recorded run with the same events as without mods and headless over the first seven minutes of Ep101, Ep107,
+  Ep201 and Ep204. Not checked: a pad on both screens, Season One in the app, the look with Season One's install alone,
+  Your Choices' notes of Ep104, Ep106 and Ep107 on its page, `Player.On("choice")` in a run, Windows and macOS. No log
+  has ten choices and eleven ways of Season Two, whose order comes from the scenes
+  (`packages/mcsm_game/test/fixtures/story_chapters.json` lists the choices left out).
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
   live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its

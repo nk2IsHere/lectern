@@ -43,7 +43,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The experiment with Dart modules and the open checks ([player](../areas/player.md) "Not checked") are left of them. Next is the design of the choice flowchart and of the dialog log, with mockups for the owner first.
+- Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The experiment with Dart modules and the open checks ([player](../areas/player.md) "Not checked") are left of them. The flowchart and the dialog log ([design](../superpowers/specs/2026-12-22-story-mods-design.md)) are built as example mods and wait for the owner's try. Next is the Vibrant Visuals look by its [design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md).
 - Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
 - A closed session's shader shards stay registered in the engine (about 5 MB a cycle on the RTX, under 1 MB on the Mac): an engine patch ([perf](../areas/perf.md) open items).

@@ -80,15 +80,16 @@ final class _Mod {
     fn(
       'Episodes',
       (L) => give(L, [
-        for (var i = 1; i <= 5; i++)
-          {'id': 'ep20$i', 'season': 2, 'number': i, 'title': 'Title $i'},
+        for (final (s, n) in [(1, 8), (2, 5)])
+          for (var i = 1; i <= n; i++)
+            {'id': 'ep${s}0$i', 'season': s, 'number': i, 'title': 'Title $i'},
       ]),
     );
     fn(
       'Playthroughs',
       (L) => give(
         L,
-        L.checkNumber(1) == 1
+        L.checkNumber(1) != int.parse(_episode[2])
             ? null
             : [
                 {
