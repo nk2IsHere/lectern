@@ -498,6 +498,10 @@ In a scene whose light is baked into its textures a look can give a light of its
   its own colour in the shade, which stands for bounce light. A place in the new sun leaves the map's own sun out.
 - **Leaves.** The depth of a place behind the first thing that the sun meets gives the light that falls through a crown.
   It turns the sunny side of a tree warm, also where its own leaves shade it.
+- **Sky and air.** `post/scene_linear` turns the scene into linear light after its last draw, with its depth from 1 at the
+  near plane to 0 at the far one. The look's sky and its air then run as in S2 (`LookInputs.displayOutput` asks
+  `compose` for display values). The air takes the sun's shadow from the same two maps (`Vibrant/fog_inject_maps.comp`)
+  and has no lamps. Blended sets take the air of what stands behind them.
 - **Characters** keep the light of their rig and the shipped shadows on themselves, with a share of the sun.
 - **Values.** The table's values are whole numbers in members of MaterialParams that the shipped programs leave out
   (`SunlitMembers`). The colour goes back to display values, as the blended sets and the grading of S1 need them.

@@ -140,6 +140,12 @@ enum FrameInput {
   /// The factor and the offset that turn the log2 of a view depth as a share
   /// of the far plane into a slice of [lightGrid], a texel buffer.
   lightGridSlices,
+
+  /// The depth of what the sun meets first in a map around the camera and in
+  /// one over the set, for a scene that the look lights anew
+  /// ([LookLight.sunMaps]).
+  sunNear,
+  sunFar,
 }
 
 /// The inputs of one frame for a look and the calls that add its passes. The
@@ -164,6 +170,10 @@ final class LookInputs {
 
   /// True for a scene colour in display values, false for linear light.
   bool displayValues = false;
+
+  /// True for a scene whose colour with the look is in display values
+  /// ([FrameLookPasses.compose]).
+  bool displayOutput = false;
 
   /// True for the first frame of a camera or a scene and for a frame after a
   /// gap. The texels that a look keeps from the frames before do not belong

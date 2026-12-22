@@ -1,0 +1,7 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// fog_inject.comp for a scene that the look lights anew, with the sun's own
+// maps in the place of the cascades and without local lights.
+layout(local_size_x = 8, local_size_y = 8) in;
+#define SUN_MAPS 1
+#include "Vibrant/bodies/fog_inject.glsl"

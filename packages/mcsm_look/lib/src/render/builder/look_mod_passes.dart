@@ -53,6 +53,7 @@ extension _TtModLook on LookPasses {
       ..width = width
       ..height = height
       ..displayValues = true
+      ..displayOutput = true
       ..[FrameInput.sceneColour] = _tex('hdr')
       ..[FrameInput.depth] = _tex(prepass ? 'depth' : 'scene_depth')
       ..[FrameInput.linearDepth] = targets.containsKey(_n('linear_depth'))
@@ -69,6 +70,10 @@ extension _TtModLook on LookPasses {
     // The look adds its passes to the frame's list, which takes this scene's
     // passes in their order later.
     final frame = _context.passes, at = frame.length;
+    if (_sunlit case final lit?) {
+      _sunlitInputs(lit, f, camera, prepass);
+      slot.passes.afterOpaque(f);
+    }
     slot.passes.beforePost(f);
     for (var i = at; i < frame.length; i++) {
       passes.add(frame[i]);

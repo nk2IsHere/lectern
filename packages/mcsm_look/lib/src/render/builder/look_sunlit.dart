@@ -7,6 +7,11 @@ part of 'look_passes.dart';
 
 /// The passes of the sun's maps and the targets of the same names.
 const _sunMaps = ['sun_near', 'sun_far'];
+const _sunDepths = ['sun_near_depth', 'sun_far_depth'];
+
+/// The maps as textures. Their size is the same at every render scale, thus
+/// their names have no tag.
+const _sunTextures = [TargetTexture('sun_near'), TargetTexture('sun_far')];
 
 /// The texels across a map and half of its reach across the light in units
 /// of length. A block's texel covers 2.6 texels of the near map.
@@ -29,6 +34,9 @@ final class _Sunlit {
   final role = FrameRole('S1 Sunlit');
 
   final maps = [for (final _ in _sunMaps) _SunMap()];
+
+  /// The rows of the maps for the look's air ([LookLight.sunMaps]).
+  final rows = Float32List(28);
 }
 
 /// One map of the sun with its draws, kept from frame to frame.
@@ -49,6 +57,25 @@ final class _SunlitState {
   final textures = Expando<Map<String, TextureRef>>('sunlit textures');
   final ranges = <String, BrightnessRange?>{};
 }
+
+/// The colour targets and the textures of the pass that turns the scene into
+/// linear light, and a scratch of three numbers.
+final _linearColors = <String, List<Attachment>>{};
+final _linearTextures = <String, TextureRef>{};
+final _three = Float64List(3);
+const _linearState = DrawState(
+  cull: 'none',
+  depthTest: false,
+  depthWrite: false,
+  depthFunc: 'always',
+  topology: 'triangleStrip',
+  blends: [Blend(), Blend()],
+);
+
+Float64List _telltale(double x, double y, double z) => _three
+  ..[0] = x
+  ..[1] = y
+  ..[2] = z;
 
 extension _TtSunlit on LookPasses {
   /// The look's light on the shown scene, or null when the look has none for
@@ -104,7 +131,7 @@ extension _TtSunlit on LookPasses {
   Map<String, TextureRef> _sunlitTextures(Map<String, TextureRef> shipped) =>
       _sunlitState.textures[shipped] ??= {
         ...shipped,
-        for (final map in _sunMaps) map: _tex(map),
+        for (var k = 0; k < _sunMaps.length; k++) _sunMaps[k]: _sunTextures[k],
       };
 
   // alloc-cold: a set's constants made anew.
@@ -246,12 +273,8 @@ extension _TtSunlit on LookPasses {
   ) {
     final name = _sunMaps[k], map = lit.maps[k];
     targets
-      ..[_n(name)] = _spec(_sunTexels, _sunTexels, 'R32_FLOAT')
-      ..[_n(_sunDepths[k])] = _spec(
-        _sunTexels,
-        _sunTexels,
-        'D32_FLOAT_S8X24_UINT',
-      );
+      ..[name] = _spec(_sunTexels, _sunTexels, 'R32_FLOAT')
+      ..[_sunDepths[k]] = _spec(_sunTexels, _sunTexels, 'D32_FLOAT_S8X24_UINT');
     map.draws.clear();
     map.onces.clear();
     for (var ai = 0; ai < agents.length; ai++) {
@@ -279,11 +302,77 @@ extension _TtSunlit on LookPasses {
   // alloc-cold: once per light and map.
   void _sunTargets(_SunMap map, int k) => map
     ..colors = [
-      Attachment(_n(_sunMaps[k]), clear: const [1, 1, 1, 1]),
+      Attachment(_sunMaps[k], clear: const [1, 1, 1, 1]),
     ]
-    ..depth = Attachment(_n(_sunDepths[k]), clearDepth: 1, clearStencil: 0);
+    ..depth = Attachment(_sunDepths[k], clearDepth: 1, clearStencil: 0);
 
-  static const _sunDepths = ['sun_near_depth', 'sun_far_depth'];
+  /// Gives the look the scene in linear light, its depth and the light of
+  /// [lit], for its sky and its air.
+  void _sunlitInputs(
+    _Sunlit lit,
+    LookInputs f,
+    MirroredCamera camera,
+    bool prepass,
+  ) {
+    final linear = _n('scene_linear'), depth = _n('scene_reversed');
+    _context
+      ..target(linear, _spec(width, height, 'R16G16B16A16_FLOAT'))
+      ..target(depth, _spec(width, height, 'R32_FLOAT'))
+      ..screenOf(
+        linear,
+        'post/screen.vert',
+        LookPrograms.sceneLinear,
+        colors: _linearColors[linear] ?? _linearColorsOf(linear, depth),
+        textures: _linearTextures
+          ..['source'] = _tex('hdr')
+          ..['depth'] = _tex(prepass ? 'depth' : 'scene_depth'),
+        samplers: const {},
+        state: _linearState,
+      );
+    f
+      ..displayValues = false
+      // The camera's exposure is a factor of the display values.
+      ..exposureStops *= 2.2
+      ..[FrameInput.sceneColour] = _tex('scene_linear')
+      ..[FrameInput.depth] = _tex('scene_reversed')
+      ..[FrameInput.sunNear] = _sunTextures[0]
+      ..[FrameInput.sunFar] = _sunTextures[1];
+    final c = _screenCamera(camera.transform), v = f.view;
+    final r = camera.forward;
+    v
+      ..position.setAll(
+        0,
+        _telltale(camera.position.x, camera.position.y, -camera.position.z),
+      )
+      ..right.setAll(0, _telltale(c.right.x, c.right.y, -c.right.z))
+      ..forward.setAll(0, _telltale(r.x, r.y, -r.z))
+      ..tanX = 1 / c.p00
+      ..tanY = 1 / c.p11
+      ..near = c.near
+      ..far = c.far;
+    final u = camera.up;
+    v.up.setAll(0, _telltale(u.x, u.y, -u.z));
+    final l = f.light, b = lit.light, rows = lit.rows;
+    rows.setRange(0, 24, lit.block, 24);
+    rows.setRange(24, 28, lit.block, 48);
+    l
+      ..sunMaps = rows
+      ..cascades = _sunMaps.length;
+    final s = lit.toward;
+    l.keyDirection.setAll(0, _telltale(s.x, s.y, s.z));
+    l.disc.setAll(0, l.keyDirection);
+    for (var i = 0; i < 3; i++) {
+      l.keyColour[i] = b.sun[i];
+      l.ambient[i] = 0.5 * (b.zenith[i] + b.horizon[i]);
+    }
+  }
+
+  // alloc-cold: once per target tag.
+  List<Attachment> _linearColorsOf(String linear, String depth) =>
+      _linearColors[linear] = [
+        PostDraws.cleared(linear),
+        PostDraws.cleared(depth),
+      ];
 
   /// A set that keeps its shipped light, such as the sky, casts nothing.
   bool _castsSun(_ShadowSet set) => set.draw.pixel == LookPrograms.sunlit;

@@ -304,6 +304,7 @@ const effectTable = <String, EffectInfo>{
     ],
   ),
   'post/scene_copy': EffectInfo('post/screen.vert', 'post/scene_copy.frag'),
+  'post/scene_linear': EffectInfo('post/screen.vert', 'post/scene_linear.frag'),
   'post/scene_resolve': EffectInfo(
     'post/screen_ndc.vert',
     'post/scene_resolve.frag',
