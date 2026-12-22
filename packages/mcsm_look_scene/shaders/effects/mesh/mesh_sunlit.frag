@@ -158,6 +158,9 @@ void main() {
       // place black.
       lampLit = 1.0;
       lampLight += sky * (mix(0.4, 1.0, open) * (1.0 - 0.8 * blocks.cover));
+      // The lights of the scene for characters stand for those lamps, thus
+      // their shadow of a character holds here, a whole texel at a time.
+      lampLight *= ownShadow(g.footprint < 0.5 ? sunlitMiddle(g) : vec2(0.0));
     }
     around = mix(around, lampLight, lampLit);
   }
