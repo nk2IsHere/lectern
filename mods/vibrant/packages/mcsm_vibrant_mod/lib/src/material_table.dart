@@ -47,8 +47,9 @@ class MaterialTable extends SurfaceLook {
   final _byTexture = <String, SurfaceValues>{};
 
   @override
-  SurfaceValues valuesOf(LookMaterial material) =>
-      ofTexture(material.base?.stem ?? '');
+  SurfaceValues valuesOf(LookMaterial material) => ofTexture(
+    material.base?.stem ?? material.textures['diffuseTexture']?.stem ?? '',
+  );
 
   @override
   SurfaceLight lightOf(String scene) => _light(scene);

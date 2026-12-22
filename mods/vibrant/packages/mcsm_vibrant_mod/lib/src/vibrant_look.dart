@@ -115,13 +115,18 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of the shown scene.
   SurfaceLight _lightOf(String scene) {
     try {
-      return surfaceLight(
-        VibrantValues.read(
-          File(_file).readAsStringSync(),
-          scene,
-          displayValues: false,
-        ),
+      final v = VibrantValues.read(
+        File(_file).readAsStringSync(),
+        scene,
+        displayValues: false,
       );
+      final light = surfaceLight(v);
+      if (_fog.enabled) {
+        light
+          ..airEnd = v.fog.distance
+          ..airSky = v.fog.sky;
+      }
+      return light;
     } on FormatException {
       // The passes report the file's problem.
     } on FileSystemException {
@@ -134,12 +139,17 @@ class VibrantPasses extends FrameLookPasses {
   bool get _adapting => _adapts && _values.adaptation > 0;
 
   @override
+  void afterOpaque(LookInputs f) {
+    if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
+    _fog.add(f, _values.fog);
+  }
+
+  @override
   void beforePost(LookInputs f) {
     if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
     if (f.width != _width || f.height != _height) _size(f);
     if (_problem case final p?) f.warn(p);
     if (_surfacesProblem case final p?) f.warn(p);
-    _fog.add(f, _values.fog);
     if (_blooms) _bloom(f);
     if (_adapting) _adapt(f);
   }

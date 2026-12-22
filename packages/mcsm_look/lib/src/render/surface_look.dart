@@ -135,6 +135,10 @@ final class SurfaceLight {
   /// reflects, and the factor of the blocks' relief.
   double skyline = 0, relief = 1;
 
+  /// The view depth at which the look's air ends (LookInputs.air), 0
+  /// without one, and the share of the air before the sky.
+  double airEnd = 0, airSky = 1;
+
   /// The rows of BufferScene that the values fill, in the order of
   /// `bodies/look_values.glsl`.
   static const rows = [1, 19, 20, 21, 22, 23];
@@ -158,7 +162,14 @@ final class SurfaceLight {
         scene[at + k] = v[i * 4 + k];
       }
     }
+    // The exe's block ends after the first member of this row.
+    scene
+      ..[airAt] = airEnd
+      ..[airAt + 1] = airSky;
   }
+
+  /// The float of BufferScene that holds [airEnd], before [airSky].
+  static const airAt = 97;
 }
 
 /// The surfaces of a look. Another object of a look means other values.

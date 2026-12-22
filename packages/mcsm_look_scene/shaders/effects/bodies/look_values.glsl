@@ -38,4 +38,8 @@ uniform BufferScene {
   // a reflection, w the strength of the blocks' relief
   vec4 lookSurface;
   float sMaterialSceneTime;
+  // The view depth at which the grid of the look's air ends, 0 without one,
+  // and the share of the air before the sky
+  float lookAirEnd;
+  float lookAirSky;
 } Scene;

@@ -145,6 +145,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'ENLIGHTEN', values: [0, 1], vertex: true, pixel: true),
       (name: 'CIN_LIGHTING', values: [0, 1], vertex: true, pixel: true),
       (name: 'MAPS', values: [0, 1], vertex: false, pixel: true),
+      (name: 'AIR', values: [0, 1], vertex: false, pixel: true),
     ],
     constants: [
       (name: 'SHADING', id: 1),
@@ -153,6 +154,8 @@ const effectTable = <String, EffectInfo>{
       (name: 'SPECULAR_MAP', id: 3),
       (name: 'EMISSIVE_MAP', id: 4),
       (name: 'ENVIRONMENT', id: 5),
+      (name: 'ADDS', id: 6),
+      (name: 'SHIPPED', id: 7),
     ],
   ),
   'mesh/outline_hull': EffectInfo(
@@ -165,6 +168,9 @@ const effectTable = <String, EffectInfo>{
   'particle/particle': EffectInfo(
     'particle/particle.vert',
     'particle/particle.frag',
+    statics: [
+      (name: 'AIR', values: [0, 1, 2], vertex: false, pixel: true),
+    ],
     constants: [
       (name: 'FACING', id: 0),
       (name: 'FACING_3D', id: 1),

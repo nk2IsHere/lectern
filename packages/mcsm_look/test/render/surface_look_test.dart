@@ -141,12 +141,39 @@ void main() {
           ..ambient = const [2, 3, 4]
           ..sun = 5
           ..cells = 16
+          ..airEnd = 150
+          ..airSky = 0.5
           ..bloomFrom = 7)
         .write(scene);
     expect(scene.sublist(4, 8), [2, 3, 4, 1]);
     expect(scene.sublist(76, 80), [5, 1, 1, 16]);
     expect(scene[93], 7);
+    final last = own.substring(own.indexOf('float sMaterialSceneTime'));
+    expect(
+      [for (final m in RegExp(r'float (\w+);').allMatches(last)) m[1]],
+      ['sMaterialSceneTime', 'lookAirEnd', 'lookAirSky'],
+    );
+    expect(SurfaceLight.airAt, _rows(own) * 4 - 3);
+    expect(scene.sublist(96), [0, 150, 0.5, 0]);
     expect(scene.sublist(8, 76), everyElement(0));
+  });
+
+  test('a blended surface takes the air by its blend mode', () {
+    const lit = ProgramKey(0, 0, envLighting, '', 0);
+    final glass = _material(blended: true);
+    expect(airDraws(lit, glass, 1), isTrue);
+    expect(airDraws(lit, glass, 6), isFalse);
+    expect(airDraws(const ProgramKey(0, 0, 0, '', 0), glass, 1), isFalse);
+    expect(
+      [
+        for (final m in [1, 5, 8, 6]) airBlend(m),
+      ],
+      [1, 2, 2, 0],
+    );
+    expect(takesAir('mesh/mesh_lit.LIGHTMAP_1.AIR_1.frag'), isTrue);
+    expect(takesAir('particle/particle.AIR_2.frag'), isTrue);
+    expect(takesAir('mesh/mesh_lit.LIGHTMAP_1.frag'), isFalse);
+    expect(takesAir(null), isFalse);
   });
 
   test('a look lights the standard surfaces under the local lights', () {

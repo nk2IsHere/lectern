@@ -163,6 +163,7 @@ ParticleBucketDraw? _finish(
   final file = k.properties == null ? null : ps.file(k.properties!);
   final mode = k.alphaMode == -1 ? (e.sprite?.blendMode ?? 1) : k.alphaMode;
   final alphaTest = const {2, 3, 4, 11, 12, 13, 14}.contains(mode);
+  final air = (f.builder.surfaceLight?.airEnd ?? 0) > 0 ? _airOf(mode) : 0;
   // The program, its registers and the state while the emitter's keys,
   // property file, mode and lighting are the same (perf: the features,
   // registers and state per bucket a frame).
@@ -172,6 +173,7 @@ ParticleBucketDraw? _finish(
       memo.mode != mode ||
       memo.lit != lit ||
       memo.wide != wide ||
+      memo.air != air ||
       memo.prog == null) {
     final features = _features(k, file, alphaTest, lit);
     final attrs = layout.attributes;
@@ -182,8 +184,9 @@ ParticleBucketDraw? _finish(
       ..mode = mode
       ..lit = lit
       ..wide = wide
+      ..air = air
       ..features = features
-      ..prog = _program(features)
+      ..prog = _program(features, air)
       ..records = programSamplers('Particle', features)
       // An input that the layout lacks reads the position stream. A
       // bucket's form leaves such an input unread, except a strip's
@@ -286,7 +289,11 @@ DrawPlan _newDraw(
       particleVertexBlocks,
       particleVertexTextures,
     ),
-    pixelResources: res('pixel', particlePixelBlocks, particlePixelTextures),
+    pixelResources: res(
+      'pixel',
+      particlePixelBlocks,
+      memo.air == 0 ? particlePixelTextures : particleAirTextures,
+    ),
   );
 }
 
@@ -365,14 +372,30 @@ List<String> _features(
 ];
 
 final _forms = EffectForms(effectTable['particle/particle']!);
+const _airForms = [
+  [0],
+  [1],
+  [2],
+];
 
 /// The program of the app's effect particle/particle for the exe's
-/// [features], each specialized feature on where its exe feature is.
+/// [features], each specialized feature on where its exe feature is, with
+/// the value [air] of its static AIR.
 // alloc-cold: once per change of a bucket's keys.
-EffectProgram _program(List<String> features) => _forms.program(const [], [
-  for (final c in _forms.effect.constants)
-    features.contains(_exeFeature(c.name)) ? 1 : 0,
-]);
+EffectProgram _program(List<String> features, int air) =>
+    _forms.program(_airForms[air], [
+      for (final c in _forms.effect.constants)
+        features.contains(_exeFeature(c.name)) ? 1 : 0,
+    ]);
+
+/// The use of a look's air in blend mode [mode]: 1 for a particle that
+/// covers the scene behind it, 2 for one that adds to it and 0 for the
+/// others.
+int _airOf(int mode) => switch (mode) {
+  5 || 8 => 2,
+  6 || 7 || 9 || 13 || 14 => 0,
+  _ => 1,
+};
 
 String _exeFeature(String name) => switch (name) {
   'SOFT_DEPTH_TEST' || 'ENV_LIGHTING' || 'ALPHA_TEST' => name,
@@ -422,6 +445,9 @@ const particlePixelTextures = [
   'Sampler_sLinearDepthMap',
 ];
 
+/// The textures of the pixel stage with a look's air.
+const particleAirTextures = [...particlePixelTextures, 'Sampler_sLookAir'];
+
 /// The blocks that only a lit bucket binds.
 const _litBlocks = {'BufferLightAmbient', 'BufferLightEnvData_High'};
 
@@ -461,7 +487,7 @@ final class _BucketMemo {
   Uint8List? block;
   Emitter? emitter;
   Object? keys, file;
-  int mode = -1;
+  int mode = -1, air = 0;
   bool lit = false, wide = false;
   List<String>? features;
   EffectProgram? prog;

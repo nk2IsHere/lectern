@@ -250,7 +250,8 @@ DrawPlan? _newMeshDrawPlan(
   // highlights.
   final glows = surfaces == null
       ? d.glows
-      : effectDraw.program.pixel.startsWith(litPrograms) ||
+      : effectDraw.program.pixel.startsWith(litPrograms) &&
+                litDraws(key, d.look!, surfaces, d.passBlendMode) ||
             d.glows && surfaces.glows;
   // The alpha form and mesh_clustered read the standard block in place of
   // the exe's. mesh_clustered binds the material's textures by role, and a

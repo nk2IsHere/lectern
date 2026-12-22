@@ -79,8 +79,23 @@ DepthEffect? _litDraw(
 ) {
   final values = surfaceValues(f, d);
   if (values == null || had == null || !had.roles) return had;
-  return litDraws(key, d.look!, values, d.passBlendMode)
-      ? litEffect(had, key, d.look!)
+  final look = d.look!, mode = d.passBlendMode;
+  final lit = litDraws(key, look, values, mode);
+  final air =
+      d.translucent &&
+      !d.afterPost &&
+      !values.shipped &&
+      (f.builder.surfaceLight?.airEnd ?? 0) > 0 &&
+      airDraws(key, look, d.blendMode);
+  return lit || air
+      ? litEffect(
+          had,
+          key,
+          look,
+          air: air,
+          adds: airBlend(d.blendMode) == 2,
+          shipped: !lit,
+        )
       : had;
 }
 

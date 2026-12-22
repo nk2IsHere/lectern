@@ -359,8 +359,8 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
 A build-time mod can light the surfaces of the shown 3D scene and draw the glow in the place of ours. It registers a
 `FrameLook` with `FrameLooks` in the build isolate (`packages/mcsm_look/lib/src/render/frame_look.dart`) and the
 player's option `Render - Look` selects it by its id. Without the option the frame plans are the shipped look's byte for
-byte. A look has two pass points after the main pass. `beforePost` adds passes such as a bloom's and `compose` adds the
-draw that writes the scene with the look. The depth of field and the scene's own grading (FX_PostColor) read that
+byte. A look has three pass points. `afterOpaque` runs between the opaque surfaces and the blended ones. After the main
+pass `beforePost` adds passes such as a bloom's and `compose` adds the draw that writes the scene with the look. The depth of field and the scene's own grading (FX_PostColor) read that
 result, as they read the shipped glow's.
 
 `LookInputs` gives the parts of the frame by role (`FrameInput`): the scene's colour, the depth, the linear depth, the
@@ -434,8 +434,12 @@ The bloom and the compose replace the glow, which is eight passes with a composi
 
 The fog of the look draws in S2 only, since S1's frames have no light list. The scene's own height fog stays in the main
 pass with its colour and distance. The look adds the light that the air scatters and hides what is behind it by the same
-air. Blended surfaces and particles are in the scene's colour by then. They get the fog of the depth behind them, once
-like every other pixel. The light goes on mostly in its direction after Henyey and Greenstein with a factor of 0.75, the
+air. Its passes run in `afterOpaque`. The sky's clouds and painted backgrounds are drawn before it. The other blended
+draws follow in the pass `mainOver` and take the sum of the froxels at their own depth in their own shading
+(`bodies/look_air.glsl`). These are the forms with the static AIR of `mesh_lit` and of `particle/particle`. A blended
+material that keeps the shipped light draws with `mesh_lit` too, whose constant SHIPPED runs the shading of
+`mesh_clustered`. A material with a custom surface keeps the program of its episode's cook, which has no such form. The
+light goes on mostly in its direction after Henyey and Greenstein with a factor of 0.75, the
 default of Minecraft. The air is nearly clear with the sun behind the camera and glows towards it. The lobe levels off
 near the sun. Air in a shadow gets the ambient light alone, which gives the beams. The density falls with the height
 above the lowest place of the camera in the scene. Lamps shine evenly and with the square of the distance in the air.
@@ -505,6 +509,10 @@ Ep205 are in their groups by their lights and names and were not measured.
   show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
   with a key light were looked at.
   Lights that no lamp explains, such as fill lights of a cutscene, also glow in the air.
+- The fog of the vibrant look: blended custom surfaces, such as beams of light and the armor of creepers, take no fog at
+  their own depth, as the cook writes their programs. It needs a second set of library forms. Season One has no fog,
+  which needs a list of its lights and a sun first. The fog stops growing at the end of its grid, 150 metres from the
+  camera. Beams from openings narrower than about a froxel blur into the air around them.
 - Texture packs, checked on Linux (`$MCSM_DATA/evidence/mods-packs/`): captures of Ep201's Treasure Room and of Ep101's
   opening with tinted packs show every texture of the pack. The same frames without a pack equal the build before. With
   489 textures of Ep201's Beacontown at twice their size, the walk there at 3840 by 2160 on an RTX 3090 held a median of
