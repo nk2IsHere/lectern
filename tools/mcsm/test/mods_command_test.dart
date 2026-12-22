@@ -40,6 +40,10 @@ void main() {
       final (code, text) = await check('$root/hello');
       expect(code, 1);
       expect(text, startsWith('refused: The Lua file does not compile.'));
+      write('hello/scripts/Menu.lua', 'x = 1\n');
+      write('hello/screens/main.rfwtxt', 'widget root = ;');
+      final (_, screen) = await check('$root/hello');
+      expect(screen, startsWith('refused: The screen screens/main.rfwtxt'));
       expect(tmp.listSync(), hasLength(2));
     },
   );

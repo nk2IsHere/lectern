@@ -21,6 +21,7 @@ import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
 import 'package:mcsm_player/src/app/mods/mod_notice.dart';
 import 'package:mcsm_player/src/app/mods/mods_mark.dart';
 import 'package:mcsm_player/src/app/mods/play_mods.dart';
+import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_player/src/app/realtime/play_settings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -313,6 +314,7 @@ void main() {
         ),
       ),
     ))!;
+    final errors = SessionModErrors('${gameDir()}/${catalog[2]!.first.name}');
     final model = UiModel()..open(modsScreen);
     final shown = UiReplica()..apply(model.takeDelta()!);
     Widget notice(Key key) => RepaintBoundary(
@@ -326,6 +328,7 @@ void main() {
             ModNotice(
               key: key,
               slice: '${gameDir()}/${catalog[2]!.first.name}',
+              errors: errors,
               uis: [('ui', shown)],
               kit: ValueNotifier(play),
               screenOf: (s) => Offset.zero & s,
@@ -360,6 +363,17 @@ void main() {
     expect(text(), findsNothing);
     await tester.pumpWidget(const SizedBox());
     expect(PlayerMods.errors()['red_sky']?.count, 5);
+    // A screen that does not draw is an error of its mod too.
+    errors
+      ..screen('red_sky', 'screens/main.rfwtxt: x')
+      ..screen('play_clock', 'screens/main.rfwtxt: y');
+    expect(PlayerMods.errors()['red_sky'], (
+      count: 6,
+      text: 'red_sky/init.lua:1: x',
+      stopped: true,
+      version: PlayerMods.errors()['red_sky']!.version,
+    ));
+    expect(PlayerMods.errors()['play_clock']?.text, endsWith(': y'));
   }, skip: skip);
 }
 

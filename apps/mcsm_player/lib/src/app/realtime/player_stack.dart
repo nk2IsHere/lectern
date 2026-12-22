@@ -134,6 +134,7 @@ extension _PlayerStack on _PlayerAppState {
                               ModNotice(
                                 key: ObjectKey(s),
                                 slice: s.view.slice.root,
+                                errors: s.modErrors,
                                 uis: s.view.shownUis,
                                 kit: s.uiKit,
                                 screenOf: _screen,

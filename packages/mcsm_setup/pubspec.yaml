@@ -7,6 +7,8 @@ resolution: workspace
 dependencies:
   crypto: ^3.0.6
   ffi: ^2.1.0
+  mcsm_mod_screens:
+    path: ../mcsm_mod_screens
   mcsm_paths:
     path: ../mcsm_paths
   prismarine_archive:

@@ -37,6 +37,7 @@ import '../developer_options.dart';
 import '../launch/args.dart';
 import '../menu/menu_look.dart' show MenuLook;
 import '../mods/mods_mark.dart';
+import '../mods/session_mod_errors.dart';
 import 'build_isolate.dart';
 import 'device_check.dart';
 import 'plan_maker.dart';
@@ -232,12 +233,19 @@ class Session {
   /// The screens of the player's mods, none until they are read.
   final modScreens = ValueNotifier(ModScreens());
 
+  /// The errors of the player's mods in this session.
+  late final modErrors = SessionModErrors(view.slice.root);
+
   /// Completes when [modScreens] holds the screens.
   Future<void> modScreensLoaded = Future.value();
 
   // alloc-cold: once per session.
   Future<void> _loadModScreens() async {
-    final m = await loadPlayerModScreens(view.slice.root, log: _log);
+    final m = await loadPlayerModScreens(
+      view.slice.root,
+      errors: modErrors,
+      log: _log,
+    );
     if (!_closed) modScreens.value = m;
   }
 

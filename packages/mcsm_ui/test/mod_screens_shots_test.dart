@@ -99,4 +99,47 @@ void main() {
     await t.pumpWidget(const SizedBox());
     mods.dispose();
   });
+
+  testWidgets('the example mod draws its lines and scrolls', (t) async {
+    final kit = await loadKit(t, root);
+    final text = File(
+      '${mcsmRepo()}/mods/examples/dialog_log/screens/main.rfwtxt',
+    ).readAsStringSync();
+    final mods = await loadMod(t, 'log', {'screens/main.rfwtxt': text});
+    const said = [
+      ('Lukas', 'Yeah, I mean, well, I definitely added here and there.'),
+      ('Axel', 'What part are we at?'),
+      (
+        'Olivia',
+        'A long line of dialog that needs more than one line of the log, as '
+            'the people of this game like to talk and seldom stop at the end '
+            'of a sentence.',
+      ),
+    ];
+    final model = UiModel()
+      ..open('log.main')
+      ..set('log.main', 'note', 'text', '');
+    for (var i = 0; i < 24; i++) {
+      final (speaker, line) = said[i % said.length];
+      model
+        ..set('log.main', 'lines#${i + 1}', 'speaker', speaker)
+        ..set('log.main', 'lines#${i + 1}', 'text', line);
+      if (i == 0) model.set('log.main', 'lines#1', 'first', true);
+    }
+    final log = Follow(model);
+    Widget page() => ColoredBox(
+      color: const Color(0xFF40566A),
+      child: log.keys(mods, 'log.main'),
+    );
+    await shoot(t, kit, 'dialog-log', page(), size: const Size(1920, 1080));
+    for (var i = 0; i < 10; i++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    await shootAgain(t, 'dialog-log-down');
+    expect(mods.problems, isEmpty);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    mods.dispose();
+  });
 }

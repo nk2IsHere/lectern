@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:mcsm_mod_screens/mcsm_mod_screens.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_archive/prismarine_archive.dart';
 
@@ -43,7 +44,7 @@ final class ModInstaller {
       root: root ?? playerModsDir(),
       game: g,
       reserved: _taken(g),
-      screens: screenCheck,
+      screens: _checkScreen,
     );
   }
 
@@ -60,8 +61,7 @@ final class ModInstaller {
   /// it is a function without captured state.
   final ModScreenCheck? screens;
 
-  /// The check of screen files that [ModInstaller.standard] uses.
-  static ModScreenCheck? screenCheck;
+  static String? _checkScreen(String path, String text) => checkModScreen(text);
 
   static const _stagingPrefix = '.staging';
 

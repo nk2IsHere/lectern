@@ -19,6 +19,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'mods_rows.dart' show modName;
 import 'play_mods.dart' show modErrorsOf, modsScreen;
+import 'session_mod_errors.dart';
 
 /// Watches the errors of the mods in [uis] during one session of [slice]
 /// and shows a notice for each mod that stopped. A new session needs a new
@@ -27,6 +28,7 @@ class ModNotice extends StatefulWidget {
   const ModNotice({
     super.key,
     required this.slice,
+    required this.errors,
     required this.uis,
     required this.kit,
     required this.screenOf,
@@ -34,6 +36,7 @@ class ModNotice extends StatefulWidget {
   });
 
   final String slice;
+  final SessionModErrors errors;
   final List<(String, UiReplica)> uis;
   final ValueListenable<UiKit> kit;
   final Rect Function(Size size) screenOf;
@@ -68,9 +71,6 @@ class _ModNoticeState extends State<ModNotice>
     super.initState();
     _seen = List.filled(widget.uis.length, -1);
     _mods = {for (final m in PlayerMods.active(widget.slice)) m.id: m};
-    for (final id in _mods.keys) {
-      PlayerMods.clearErrors(id);
-    }
     _ticker = createTicker(_tick);
     if (_mods.isNotEmpty) _ticker.start();
   }
@@ -86,13 +86,7 @@ class _ModNoticeState extends State<ModNotice>
 
   void _keep(String id, ModErrors e) {
     _kept[id] = e;
-    PlayerMods.setErrors(
-      id,
-      count: e.count,
-      text: e.text,
-      stopped: e.stopped,
-      version: e.version,
-    );
+    widget.errors.lua(id, e);
   }
 
   void _tick(Duration now) {
