@@ -146,10 +146,11 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
   o.through = colour * through;
   // The strongest channel tells a pure red flame from the stone beside it.
   float lit = emissive > 0.0 && litEmits(g) ? smoothstep(from - 0.04, from + 0.04, strongest) : 0.0;
-  // A light source is near white. Its colour shows in the glow around it.
-  o.emissive = m.emissive + (colour + 0.1) * (emissive * lit);
+  // The table's light takes the place of the one that the game's own data
+  // gives. The sum of both would bleach the colour of the block.
   float lamp = smoothstep(0.35, 0.7, litHeight(m.emissive)) * step(1.001, Scene.lookAmbient.w);
-  o.emissive += lamp * ((m.emissive + 0.1) * Scene.lookAmbient.w - m.emissive);
+  o.emissive = m.emissive + lamp * ((m.emissive + 0.1) * Scene.lookAmbient.w - m.emissive);
+  if (emissive > 0.0) o.emissive = mix(min(m.emissive, colour), (colour + 0.03) * emissive, lit);
   o.glow = lit * min(emissive, 1.0);
   return o;
 }

@@ -1,3 +1,4 @@
 # A high sun, clear air and a pale distance.
+light: {blocks: 0.35}
 fog: {density: 0.001, sun: 3.0, whiten: 0.5, ambient: 0.6}
 sky: {halo: 1.0, halo_colour: [1.0, 0.9, 0.7], horizon: [0.42, 0.58, 0.8], haze: 0.22}

@@ -19,6 +19,8 @@ light:
   # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
   sun: 1.2
   lamps: 1.1
+  # The factor of the light of glowing blocks, which materials.yml gives by their texture. The sun leaves little of it.
+  blocks: 1.0
   # The light in the shade as factors of the scene's own for red, green and blue. A shaded texture must stay readable.
   ambient: [1.9, 1.92, 1.95]
   # The power of the ambient occlusion in the shade, 1 for the original game's. Higher values darken corners, the feet

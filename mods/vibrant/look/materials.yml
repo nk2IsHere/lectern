@@ -14,6 +14,10 @@
 # emissive     the block's own light as a factor of its colour, up to 8. It decides what blooms.
 # from         the strength of a texel's strongest channel, 0 to 1, from which it emits, for a texture with a lit and
 #              an unlit part
+# lamp         the light of a block with this texture on what is around it, without it the block only glows:
+#              colour      red, green and blue from 0 to 1
+#              strength    the brightness of a white surface about a block away
+#              reach       the metres at which the light ends, 7 without it
 # area         the part of the texture that emits, as its left, top, right and bottom from 0 to 1
 # glows        false for a texture that never blooms, also where the game's own data makes it glow
 # water        the look of the game's water surfaces, whose colour and speed stay:
@@ -47,15 +51,32 @@ materials:
 
   # Lamps and other light sources.
   - {match: ['*lampRedstoneOff*', '*stoneGlowOff*', '*Off'], roughness: [0.4, 0.7], relief: 0.4}
-  - {match: ['*lampRedstoneOn*', 'env_lamp*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 2, from: 0.5}
-  - {match: ['tile_lamp*', 'tile_stoneGlow*', '*glowstone*', '*lantern*', '*Lantern*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 2, from: 0.5}
-  - {match: ['*torchRedstone*', '*redstoneTorchOn*'], roughness: 0.7, emissive: 2, from: 0.5}
-  - {match: ['*torch*', '*Torch*'], roughness: 0.8, emissive: 1.8, from: 0.7}
+  - {match: ['*lampRedstoneRedOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [1.0, 0.12, 0.08], strength: 3}}
+  - {match: ['*lampRedstoneGreenOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.25, 1.0, 0.2], strength: 3}}
+  - {match: ['*lampRedstoneBlueOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.25, 0.4, 1.0], strength: 3}}
+  - {match: ['*lampRedstoneCyanOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.2, 0.9, 1.0], strength: 3}}
+  - {match: ['*lampRedstonePurpleOn*', '*lampRedstonePinkOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.9, 0.35, 1.0], strength: 3}}
+  - {match: ['*lampRedstoneWhiteOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.3, from: 0.5, lamp: {colour: [1.0, 1.0, 1.0], strength: 3}}
+  - {match: ['*lampRedstoneOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.4, from: 0.45, lamp: {colour: [1.0, 0.76, 0.46], strength: 3}}
+  - {match: ['env_lamp*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 2, from: 0.5}
+  # A glowstone that is out has no On in its name.
+  - {match: ['tile_stoneGlowA'], roughness: [0.35, 0.6], relief: 0.3}
+  - {match: ['tile_stoneGlow*', '*glowstone*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.2, from: 0.4, lamp: {colour: [1.0, 0.78, 0.42], strength: 3.5, reach: 8}}
+  - {match: ['tile_seaLantern*', '*lanternSea*', '*LanternSea*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.3, from: 0.5, lamp: {colour: [0.72, 0.95, 0.9], strength: 3, reach: 8}}
+  - {match: ['tile_lampMapShopC*', 'tile_lampwonderland*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.4, from: 0.5, lamp: {colour: [0.6, 0.92, 1.0], strength: 3}}
+  - {match: ['tile_lampMapShop*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.4, from: 0.45, lamp: {colour: [1.0, 0.8, 0.52], strength: 3}}
+  - {match: ['tile_lamp*', '*lantern*', '*Lantern*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.4, from: 0.5, lamp: {colour: [0.95, 0.65, 0.35], strength: 3}}
+  - {match: ['*torchRedstone*', '*redstoneTorchOn*'], roughness: 0.7, emissive: 1.5, from: 0.5, lamp: {colour: [1.0, 0.1, 0.05], strength: 1.5, reach: 5}}
+  - {match: ['*torch*', '*Torch*'], roughness: 0.8, emissive: 1.8, from: 0.7, lamp: {colour: [1.0, 0.85, 0.55], strength: 3}}
   - {match: ['obj_beacon*tlas'], roughness: [0.4, 0.7], relief: 0.3}
-  - {match: ['obj_endRod*', 'obj_beacon*', 'tile_beacon*'], roughness: 0.2, emissive: 2, from: 0.75}
-  - {match: ['*lava*', '*Lava*', 'tile_magma*', 'fx_*ire*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4}
+  - {match: ['obj_endRod*'], roughness: 0.2, emissive: 2, from: 0.75, lamp: {colour: [1.0, 1.0, 1.0], strength: 3}}
+  - {match: ['obj_beacon*', 'tile_beacon*'], roughness: 0.2, emissive: 2, from: 0.75}
+  - {match: ['*lavaBubbles*', '*LavaBubbles*'], roughness: 0.6, emissive: 2, from: 0.4}
+  - {match: ['*lava*', '*Lava*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.5, 0.15], strength: 3.5, reach: 9}}
+  - {match: ['tile_magma*'], roughness: 0.6, emissive: 1.6, from: 0.4, lamp: {colour: [1.0, 0.4, 0.12], strength: 1.5, reach: 5}}
+  - {match: ['fx_*ire*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4}
   - {match: ['fx_*ortal*', 'tile_portal*', 'obj_portal*'], roughness: 0.2, emissive: 2, from: 0.2}
-  - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*'], roughness: 0.8, emissive: 2, from: 0.65}
+  - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*', 'obj_pumpkinFaceOn'], roughness: 0.8, emissive: 2, from: 0.65, lamp: {colour: [1.0, 0.68, 0.3], strength: 2.5}}
 
   # Metals.
   - {match: ['*trapdoorIron*', '*doorIron*', 'tile_bars*', '*Iron_bars*'], metalness: 0.45, roughness: [0.3, 0.6], relief: 0.3}

@@ -322,10 +322,13 @@ bool sphereInFrustumAt(
 /// row-vector view-projection matrix (16 floats, row-major, reversed depth
 /// as S2's BufferCamera holds it). How the exe builds its planes is not
 /// traced; these give the same answers away from the planes. [INF]
-List<double> frustumPlanes(List<double> m) {
-  // Written in place: closures and a list per plane were a view's garbage
-  // (perf).
-  final out = List<double>.filled(24, 0, growable: true);
+List<double> frustumPlanes(List<double> m) =>
+    // Written in place: closures and a list per plane were a view's garbage
+    // (perf).
+    frustumPlanesInto(m, List<double>.filled(24, 0, growable: true));
+
+/// [frustumPlanes] of [m] into the 24 numbers of [out], which it returns.
+List<double> frustumPlanesInto(List<double> m, List<double> out) {
   // The matrix copied into kept doubles first: reads through the list's
   // interface boxed each value (perf: dozens of doubles per view).
   final k = _matrix..setRange(0, 16, m);

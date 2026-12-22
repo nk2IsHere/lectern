@@ -21,6 +21,10 @@ const vibrantBloomKey = 'Vibrant - Bloom';
 /// The option of the exposure's adaptation, `0` for off. On by default.
 const vibrantAdaptationKey = 'Vibrant - Adaptation';
 
+/// The option of the light of glowing blocks, `off` or `high`. Medium by
+/// default.
+const vibrantBlocksKey = 'Vibrant - Block Lights';
+
 /// The look with its values in the files `scenes.yml` and `materials.yml` and
 /// the folder `moods` of the folder [folder].
 class VibrantLook extends FrameLook {
@@ -47,6 +51,7 @@ class VibrantPasses extends FrameLookPasses {
 
   double _bloomShare = 1;
   bool _adapts = true;
+  int _blockLights = 0, _blockShadows = 0;
 
   VibrantValues _values = VibrantValues();
   final _fog = VibrantFog();
@@ -80,6 +85,13 @@ class VibrantPasses extends FrameLookPasses {
     final percent = num.tryParse('${prefs[vibrantBloomKey]}') ?? 100;
     _bloomShare = percent.clamp(0, 200) / 100;
     _adapts = '${prefs[vibrantAdaptationKey]}' != '0';
+    final (lights, shadows) = switch (prefs[vibrantBlocksKey]) {
+      'off' => (0, 0),
+      'high' => (48, 8),
+      _ => (24, 3),
+    };
+    _blockLights = lights;
+    _blockShadows = shadows;
     _fog.optionsChanged(prefs);
     // The next frame reads the values again.
     _scene = null;
@@ -97,7 +109,12 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of an option.
   MaterialTable? _readSurfaces(String file, MaterialTable? last) {
     try {
-      return MaterialTable.read(File(file).readAsStringSync(), light: _lightOf);
+      return MaterialTable.read(
+        File(file).readAsStringSync(),
+        light: _lightOf,
+        blockLights: _blockLights,
+        blockShadows: _blockShadows,
+      );
     } on FormatException catch (e) {
       _surfacesProblem =
           'vibrant: ${e.message} The surfaces keep their values.';

@@ -7,13 +7,23 @@ import 'vibrant_values.dart';
 
 /// The surfaces of the look by the name of the base texture.
 class MaterialTable extends SurfaceLook {
-  MaterialTable._(this._fallback, this._entries, this._light);
+  MaterialTable._(
+    this._fallback,
+    this._entries,
+    this._light,
+    this.blockLights,
+    this.blockShadows,
+  );
 
   /// Reads the text [yaml] of a materials.yml. [light] gives the light of a
-  /// scene. Throws a [FormatException] for a text of another form.
+  /// scene. At most [blockLights] glowing blocks light a frame and
+  /// [blockShadows] of them cast shadows. Throws a [FormatException] for a
+  /// text of another form.
   factory MaterialTable.read(
     String yaml, {
     SurfaceLight Function(String scene)? light,
+    int blockLights = 0,
+    int blockShadows = 0,
   }) {
     final doc = loadYaml(yaml);
     if (doc is! Map) {
@@ -27,18 +37,24 @@ class MaterialTable extends SurfaceLook {
     if (list is! List) {
       throw const FormatException('materials.yml: materials is not a list.');
     }
-    return MaterialTable._(_values(const {}, own, where: 'fallback'), [
-      for (final (i, e) in list.indexed)
-        if (e case {'match': final List<Object?> patterns})
-          (
-            [for (final p in patterns) _pattern('$p')],
-            _values(own, e, where: 'entry ${i + 1}'),
-          )
-        else
-          throw FormatException(
-            'materials.yml: entry ${i + 1} has no list of patterns in match.',
-          ),
-    ], light ?? (_) => SurfaceLight());
+    return MaterialTable._(
+      _values(const {}, own, where: 'fallback'),
+      [
+        for (final (i, e) in list.indexed)
+          if (e case {'match': final List<Object?> patterns})
+            (
+              [for (final p in patterns) _pattern('$p')],
+              _values(own, e, where: 'entry ${i + 1}'),
+            )
+          else
+            throw FormatException(
+              'materials.yml: entry ${i + 1} has no list of patterns in match.',
+            ),
+      ],
+      light ?? (_) => SurfaceLight(),
+      blockLights,
+      blockShadows,
+    );
   }
 
   final SurfaceValues _fallback;
@@ -53,6 +69,12 @@ class MaterialTable extends SurfaceLook {
 
   @override
   SurfaceLight lightOf(String scene) => _light(scene);
+
+  @override
+  final int blockLights, blockShadows;
+
+  @override
+  LampValues? lampOf(String texture) => ofTexture(texture).lamp;
 
   /// Returns the values of the base texture [name].
   SurfaceValues ofTexture(String name) => _byTexture[name] ??= _find(name);
@@ -84,6 +106,7 @@ class MaterialTable extends SurfaceLook {
     'light',
     'water',
     'glass',
+    'lamp',
   };
 
   // alloc-cold: once per entry of the file.
@@ -153,6 +176,13 @@ class MaterialTable extends SurfaceLook {
           'materials.yml: glass of $where is not a map of values.',
         ),
       },
+      lamp: switch (v['lamp']) {
+        null => null,
+        final Map<Object?, Object?> l => _lamp(l, where),
+        _ => throw FormatException(
+          'materials.yml: lamp of $where is not a map of values.',
+        ),
+      },
     );
   }
 
@@ -193,6 +223,26 @@ class MaterialTable extends SurfaceLook {
       reflectance: of('reflectance', own.reflectance),
       refraction: of('refraction', own.refraction),
       shadow: of('shadow', own.shadow),
+    );
+  }
+
+  // alloc-cold: once per entry of the file.
+  static LampValues _lamp(Map<Object?, Object?> l, String where) {
+    final colour = switch (l['colour']) {
+      final List<Object?> c
+          when c.length == 3 && c.every((x) => x is num && x >= 0 && x <= 1) =>
+        [for (final x in c) (x! as num).toDouble()],
+      _ => throw FormatException(
+        'materials.yml: lamp.colour of $where is not three numbers from 0 '
+        'to 1.',
+      ),
+    };
+    final own = LampValues(colour: colour);
+    final of = _reader(l, 'lamp', where, const {'colour', 'strength', 'reach'});
+    return LampValues(
+      colour: colour,
+      strength: of('strength', own.strength),
+      reach: of('reach', own.reach),
     );
   }
 
@@ -242,6 +292,7 @@ SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..skinLevels = v.skinLevels
   ..skinOcclusion = v.skinOcclusion
   ..faces = v.faces
+  ..blocks = v.blocks
   ..relief = v.relief
   ..edge = v.shadowStyle == 'soft' ? 1 : v.shadowContrast
   ..caustics = v.caustics

@@ -63,6 +63,23 @@ class VibrantSettings extends UiSettingsExtension {
               'default is Medium.',
         ),
         UiSettingChoice(
+          'vibrantBlocks',
+          'Block Lights',
+          values: const ['Off', 'Medium', 'High'],
+          index: switch (prefs[vibrantBlocksKey]) {
+            'off' => 0,
+            'high' => 2,
+            _ => 1,
+          },
+          defaultIndex: 1,
+          onChanged: (i) =>
+              options.setPref(vibrantBlocksKey, const ['off', null, 'high'][i]),
+          description:
+              'Glowstone, lamps, torches and lava light their surroundings in '
+              'their own colour. High has more lights and more shadows and '
+              'takes more of the GPU. The default is Medium.',
+        ),
+        UiSettingChoice(
           'vibrantAdaptation',
           'Eye Adaptation',
           values: const ['Off', 'On'],

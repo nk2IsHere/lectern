@@ -23,6 +23,7 @@ final class SurfaceValues {
     this.emissiveArea,
     this.water,
     this.glass,
+    this.lamp,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -65,6 +66,22 @@ final class SurfaceValues {
 
   /// The look of glass, or null for another material.
   final GlassValues? glass;
+
+  /// The light that a block with this material gives its surroundings, or null
+  /// for one that glows at most.
+  final LampValues? lamp;
+}
+
+/// The light of a glowing block.
+final class LampValues {
+  const LampValues({required this.colour, this.strength = 3, this.reach = 7});
+
+  /// The colour as the eye sees it, red, green and blue from 0 to 1.
+  final List<double> colour;
+
+  /// The brightness of a white surface that is a block away, about, and the
+  /// distance in units of length at which the light ends.
+  final double strength, reach;
 }
 
 /// The look of glass, which has no metalness and lets no light through as a
@@ -199,6 +216,9 @@ final class SurfaceLight {
 
   /// The factor of the light that a material's own data makes it emit.
   double emissive = 1;
+
+  /// The factor of the light of glowing blocks ([LampValues]).
+  double blocks = 1;
 
   /// The contrast of the edge of a smooth shadow of the key light, 1 for the
   /// shipped one, and the cells per unit of length of a blocky shadow, 0 for
@@ -341,4 +361,14 @@ abstract class SurfaceLook {
   // alloc-cold: a change of the shown scene.
   /// Returns the light of the scene file [scene] without its extension.
   SurfaceLight lightOf(String scene);
+
+  // alloc-cold: once per texture that an agent swaps in.
+  /// Returns the light of a block with the base texture [texture] in the place
+  /// of its material's own.
+  LampValues? lampOf(String texture) => null;
+
+  /// The most glowing blocks that light a frame and those of them that cast
+  /// shadows. A look with 0 has no block lights.
+  int get blockLights => 0;
+  int get blockShadows => 0;
 }

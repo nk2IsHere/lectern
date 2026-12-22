@@ -38,6 +38,7 @@ export 'src/render/buffers/post_buffers.dart';
 export 'src/render/buffers/scene_buffers.dart';
 export 'src/render/buffers/shadow_buffers.dart';
 export 'src/render/buffers/simple_buffers.dart';
+export 'src/render/builder/block_lights.dart' show readLampsAtOnce;
 export 'src/render/builder/effect_passes.dart';
 export 'src/render/builder/frame_builder.dart';
 export 'src/render/builder/frame_context.dart';

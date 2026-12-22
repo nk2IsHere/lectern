@@ -14,6 +14,7 @@ class VibrantValues {
   double bloomFrom = 2, through = 1, reflectance = 0.04;
   double skyline = 0, relief = 1, occlusion = 1;
   double skinShade = 0.35, skinLevels = 2, skinOcclusion = 1, faces = 1;
+  double blocks = 1;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
   List<double> water = const [1, 1, 1];
   double waterDepth = 1, causticsBelow = 0;
@@ -153,6 +154,8 @@ class VibrantValues {
         skinLevels = number().clamp(0, 8);
       case 'light.skin_occlusion':
         skinOcclusion = number().clamp(0, 4);
+      case 'light.blocks':
+        blocks = number().clamp(0, 10);
       case 'light.faces':
         faces = number().clamp(0, 2);
       case 'shadow.texels':
