@@ -206,6 +206,9 @@ them.
 The menus and the texts of the game keep the size of the original, thus a larger picture there adds no detail. Our own
 pictures, such as the art of Season One's episodes and the buttons of a pad, cannot be replaced.
 
+In Season One a name that ends in `_000` is the baked light of a place, not a picture of its blocks. Leave those out of
+a pack, or the walls and the ground change their brightness.
+
 `mcsm mods textures <episode> <folder>` writes the textures of an episode as PNG files with their names. They belong to
 the game's owners. Share only pictures of your own in a pack.
 
