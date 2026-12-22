@@ -38,6 +38,14 @@ class DialogLibrary {
   /// The dialog named [file] (`<name>.dlog`), or null.
   FlowDoc? byName(String file) => byCrc(symbolOfLua(file));
 
+  // alloc-cold: a lookup by name for a tool or a mod.
+  /// The name of [d]'s flow file without its extension, by which the branch
+  /// table and the story give the dialog. The dialog's own name can differ in
+  /// upper and lower case.
+  String nameOf(FlowDoc d) =>
+      _index[symbolOfLua(d.dlog)]?.baseName.replaceFirst('.flow.json', '') ??
+      d.dlog;
+
   /// Every dialog in the slice (loaded on first use).
   Iterable<FlowDoc> get all => [for (final crc in _index.keys) ?byCrc(crc)];
 }

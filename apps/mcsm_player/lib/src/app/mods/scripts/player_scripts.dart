@@ -257,6 +257,10 @@ final class PlayerScripts {
   bool _paused = false;
   int _saves = 0;
 
+  /// The number of the last event of [eventsItem], -1 before the first frame
+  /// of the session. A save holds the events before it.
+  int _events = -1;
+
   void log(String line) => _log(line);
 
   /// Starts the scripts again when the mods with a `player.lua` changed. With
@@ -552,6 +556,7 @@ final class PlayerScripts {
     _scene = _camera = null;
     _paused = false;
     _saves = s.saves;
+    _events = -1;
   }
 
   /// The session [s] ended, unless another one runs by now.
@@ -597,7 +602,10 @@ final class PlayerScripts {
       _paused = s.paused;
       _emit(_paused ? 'pause' : 'resume', const []);
     }
-    if (s.mods case final m?) _messages(m);
+    if (s.mods case final m?) {
+      _gameEvents(m);
+      _messages(m);
+    }
     if (dt > 0 && _wants('frame')) _emit('frame', [luaNumber(dt, true)]);
     screens
       ..feed(s, _runs)
@@ -605,31 +613,65 @@ final class PlayerScripts {
     look.apply(s, _runs, dt);
   }
 
+  /// Gives the new events of the game in the screen [m] to the scripts.
+  void _gameEvents(UiScreen m) {
+    final item = m.items[eventsItem]?.values;
+    final n = _countOf(item);
+    final from = _events;
+    // Without an item the game made its Lua anew since the last event.
+    if (n == from || from >= 0 && item == null) return;
+    _events = n;
+    if (from < 0 || n < from) return;
+    _apart(() {
+      _each(item!, from, n, (name, value) {
+        for (final r in _runs) {
+          if (r.plays) _emitTo(r, name, [luaOfJson(value)]);
+        }
+      });
+    });
+  }
+
+  static int _countOf(Map<String, Object?>? item) => switch (item?['n']) {
+    final double n => n.toInt(),
+    _ => 0,
+  };
+
+  /// Calls [give] with the entries of [item] after the number [from] up to
+  /// [n]. The item holds the last [modMessages] ones.
+  static void _each(
+    Map<String, Object?> item,
+    int from,
+    int n,
+    void Function(String name, Object? value) give,
+  ) {
+    final first = from > n - modMessages ? from : n - modMessages;
+    for (var i = first + 1; i <= n; i++) {
+      final text = item['m${i % modMessages}'];
+      if (text is! String) continue;
+      if (jsonDecode(text) case [_, final String name, final value]) {
+        give(name, value);
+      }
+    }
+  }
+
   /// Gives the new messages in the screen [m] to their scripts.
   void _messages(UiScreen m) {
     for (final r in _runs) {
       if (!r.plays) continue;
       final item = m.items[r.outItem]?.values;
-      final n = switch (item?['n']) {
-        final double n => n.toInt(),
-        _ => 0,
-      };
+      final n = _countOf(item);
       if (n == r.read) continue;
       // A debug save that was loaded goes back to its own count.
       final from = n < r.read ? n : r.read;
       r.read = n;
-      final first = from > n - modMessages ? from : n - modMessages;
-      if (first > from) {
-        log('mod ${r.id}: ${first - from} messages were lost');
+      if (n - modMessages > from) {
+        log('mod ${r.id}: ${n - modMessages - from} messages were lost');
       }
+      if (item == null) continue;
       _apart(() {
-        for (var i = first + 1; i <= n; i++) {
-          final text = item!['m${i % modMessages}'];
-          if (text is! String) continue;
-          if (jsonDecode(text) case [_, final String name, final value]) {
-            _emitTo(r, 'message', [luaString(name), luaOfJson(value)]);
-          }
-        }
+        _each(item, from, n, (name, value) {
+          _emitTo(r, 'message', [luaString(name), luaOfJson(value)]);
+        });
       });
     }
   }

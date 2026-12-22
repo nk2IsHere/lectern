@@ -86,6 +86,9 @@ class _Script extends NodeInstance {
     if (status == 1) {
       count();
       if (_n.script == '') return 3;
+      for (final f in m.onScriptRan) {
+        f(dlg, _n);
+      }
       if (_n.executeOnRetire) {
         inst.ctx.retireScripts.add(_n.script);
         return 3;

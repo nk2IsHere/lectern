@@ -183,7 +183,10 @@ final class PrismUiState extends GameExtensionState {
   @override
   void deliverInput(GameSession s) {
     deliverUiEvents(s, this);
-    mods?.everyTick(s);
+    mods
+      ?..everyTick(s)
+      // A line that the last tick showed comes before the choice after it.
+      ..deliverEvents(s);
   }
 
   @override

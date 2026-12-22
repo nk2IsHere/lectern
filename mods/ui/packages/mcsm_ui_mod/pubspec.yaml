@@ -7,6 +7,8 @@ resolution: workspace
 dependencies:
   mcsm_chore:
     path: ../../../../packages/mcsm_chore
+  mcsm_flow:
+    path: ../../../../packages/mcsm_flow
   mcsm_game:
     path: ../../../../packages/mcsm_game
   mcsm_lua:

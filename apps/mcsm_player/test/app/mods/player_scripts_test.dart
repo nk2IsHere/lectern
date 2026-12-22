@@ -163,6 +163,51 @@ Player.On("frame", function() Player.Log("frame") end)
     expect(logged('other'), ['menu']);
   });
 
+  test('the choices of the player and the notes', () {
+    const say = '''
+for _, e in ipairs({"choice", "note"}) do
+  Player.On(e, function(c)
+    Player.Log(e .. " " .. c.dialog .. " " .. c.option .. " " ..
+      c.options[1].text .. " " .. tostring(c.note))
+  end)
+end
+''';
+    mod('one', say);
+    mod('other', say, deps: 's8');
+    scripts.menuShown();
+    final s = FakeSession(slice);
+    scripts.opened(s);
+    const pick = {
+      'dialog': 'env_a',
+      'node': '00000000000000ff',
+      'option': 2,
+      'options': [
+        {'number': 1, 'text': 'Yes'},
+        {'number': 2, 'text': 'No'},
+      ],
+    };
+    // An event from before the session, which a loaded save holds.
+    s.event(1, 'choice', pick);
+    scripts.frame(0.1);
+    s
+      ..event(2, 'choice', pick)
+      ..event(3, 'note', {...pick, 'note': 'Noted.'});
+    scripts
+      ..frame(0.1)
+      ..frame(0.1);
+    // The game made its Lua anew, and its model lost the events.
+    s.game((m) => m.removeItem(modsScreen, eventsItem));
+    scripts.frame(0.1);
+    s.event(4, 'choice', pick);
+    scripts.frame(0.1);
+    expect(logged('one'), [
+      'choice env_a 2 Yes nil',
+      'note env_a 2 Yes Noted.',
+      'choice env_a 2 Yes nil',
+    ]);
+    expect(logged('other'), isEmpty);
+  });
+
   test('messages go both ways', () {
     mod('one', '''
 Player.On("message", function(name, v)

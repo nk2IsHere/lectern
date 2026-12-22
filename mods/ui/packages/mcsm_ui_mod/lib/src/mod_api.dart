@@ -7,6 +7,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'dialog_texts.dart';
+import 'mod_events.dart';
 import 'mod_scripts.dart';
 import 'mod_values.dart';
 
@@ -77,6 +79,37 @@ LuaTable modTable(LuaContext ctx, ModScripts mods, ModRun r) {
     if (f is! LuaFunction) L.typeErrorArg(1, 'function');
     r.ticks.add(f);
     return 0;
+  });
+  fn('On', (L) {
+    final event = L.checkString(1), f = L.arg(2);
+    if (!modEvents.contains(event)) {
+      // alloc: an error
+      final all = modEvents.join(', ');
+      // alloc: an error
+      L.luaError("Mod.On: there is no event '$event'. The events are $all");
+    }
+    if (f is! LuaFunction) L.typeErrorArg(2, 'function');
+    // alloc: when a mod adds a function
+    (r.events[event] ??= []).add(f);
+    return 0;
+  });
+  fn('Get', (L) {
+    final text = r.kept[luaText(L.checkString(1))];
+    // alloc: a mod's read of a value
+    L.push(text == null ? null : luaOfJson(jsonDecode(text)));
+    return 1;
+  });
+  fn('Set', (L) {
+    final key = luaText(L.checkString(1));
+    if (!mods.keep(r, key, jsonOfLua(L, L.arg(2), 'Mod.Set'))) {
+      L.luaError('Mod.Set: the values of a mod have at most 1 MB');
+    }
+    return 0;
+  });
+  fn('Episode', (L) {
+    // alloc: a mod's read of the episode
+    L.push(luaOfJson(episodeFacts(ctx.session)));
+    return 1;
   });
   fn('Send', (L) {
     final name = L.checkString(1);

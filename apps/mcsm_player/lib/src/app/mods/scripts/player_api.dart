@@ -29,6 +29,7 @@ const playerEvents = {
   'episodeEnd',
   'frame',
   'message',
+  ...modEvents,
   _libraryEvent,
   ..._inputEvents,
 };

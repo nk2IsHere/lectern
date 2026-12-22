@@ -13,6 +13,9 @@ const modMaxString = 16 << 20;
 /// The longest JSON text of one message between a mod's two scripts.
 const modMaxMessage = 64 << 10;
 
+/// The characters that the values of `Mod.Set` of a mod may have.
+const modMaxKept = 1 << 20;
+
 /// The deepest table of [luaOfJson] and of [jsonOfLua].
 const _maxDepth = 100;
 
