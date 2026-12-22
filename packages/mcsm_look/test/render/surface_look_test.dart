@@ -146,6 +146,14 @@ void main() {
     expect(scene.sublist(4, 8), [2, 3, 4, 1]);
     expect(scene.sublist(76, 80), [5, 1, 1, 16]);
     expect(scene[93], 7);
+    expect(
+      _rows(own.substring(0, own.indexOf('float sShadowAtlasResolution'))) * 4 +
+          2,
+      SurfaceLight.occlusionAt,
+    );
+    expect(own, matches(r'sShadowAtlasInvResolution;[^;]*float lookOcclusion'));
+    expect(scene[SurfaceLight.occlusionAt], 1);
+    scene[SurfaceLight.occlusionAt] = 0;
     expect(scene.sublist(8, 76), everyElement(0));
   });
 

@@ -405,10 +405,19 @@ draw anew (`takeSurfaces`).
   a GGX highlight. Leaves add a little light from behind. The reflection is a sky of three colours with a skyline and
   clouds, scaled by the light of the surroundings at the surface. A capture of the scene's sky dome would need a cube
   map with a filter per scene.
-- **Shadow of the key light.** The blocky style compares once per cell with the depth of the cascades
-  (`compute/cascade_depth.comp` copies the first sample of the cascade map). A cell is a texel of the base texture, or
-  the part or the group of texels that is closest to the look's cells per block. A cell smaller than a pixel takes the
-  shipped smooth shadow with a harder edge.
+- **Shadows of the sun and the lamps.** The blocky style reads a shadow at the centre of a cell and takes it as whole
+  light or whole shade. A cell is a texel of the base texture, or the part or the group of texels that is closest to the
+  look's cells per block. A pixel that covers more than about one cell takes the mean of four cells inside it, which
+  keeps the edge sharp at a flat view of the ground. The sun compares with the depth of the cascades
+  (`compute/cascade_depth.comp` copies the first sample of the cascade map). A lamp with a shadow map reads its moments
+  at the full size and cuts them at one half. That costs one read of the moments for each lamp near the camera, like the
+  shipped shadow, and four far away.
+- **Shadows on characters.** A draw with a rig's light keeps the shipped soft shadow of the sun, of the lamps and of the
+  rig. A character receives its own shadow from the cascades. The shipped blur turns it into a soft gradient under the
+  hair and the arms, and a hard compare turns it into patches of whole texels.
+- **Ambient occlusion.** The shader reads the shipped occlusion buffer once and multiplies the light of the surroundings
+  and the reflected sky with it. The value `occlusion` of the look is its power. The sun is not dimmed by it, as in the
+  shipped shading. In Beacon Town it is 0.5 in a corner and ends about half a block away from it.
 - **Glow.** The second target of the main pass receives the glow in x and the share of a bright highlight in y.
 
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
@@ -495,8 +504,8 @@ Ep205 are in their groups by their lights and names and were not measured.
 ## Open items
 
 - The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
-  (`$MCSM_DATA/evidence/vibrant/materials2/`). Not checked: the player, the pulled forms, Vulkan, motion, the GPU time,
-  the scenes other than Beacon Town and all of S1.
+  (`$MCSM_DATA/evidence/vibrant/materials2/` and `materials3/`, the square, the alley and the treasure room). Not
+  checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
 - The house atlases, a quarter of the area of Beacon Town's sets, are plain rough blocks. Each needs a mask texture of
   its own size with metalness, emissive, roughness and height in its channels.
 - S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces, such as water

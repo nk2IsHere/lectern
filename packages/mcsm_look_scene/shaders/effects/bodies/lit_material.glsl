@@ -38,7 +38,9 @@ struct LitGrid {
   vec2 texel;
   vec3 u;
   vec3 v;
-  // The texels per pixel
+  // The way in texels to the next pixel of each direction and the longer one
+  vec2 dx;
+  vec2 dy;
   float footprint;
 };
 
@@ -67,6 +69,8 @@ LitGrid litGrid(SurfaceIn s, vec3 position) {
   g.texel = 1.0 / size;
   g.at = standardCoordinates(s, STANDARD_FIELD_BASE) * size;
   vec2 dx = dFdx(g.at), dy = dFdy(g.at);
+  g.dx = dx;
+  g.dy = dy;
   vec3 px = dFdx(position), py = dFdy(position);
   float side = dx.x * dy.y - dx.y * dy.x;
   float scale = abs(side) > 1e-12 ? 1.0 / side : 0.0;

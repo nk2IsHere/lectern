@@ -135,9 +135,17 @@ final class SurfaceLight {
   /// reflects, and the factor of the blocks' relief.
   double skyline = 0, relief = 1;
 
+  /// The power of the ambient occlusion on the light in the shade, 1 for the
+  /// shipped one. Higher values darken corners.
+  double occlusion = 1;
+
   /// The rows of BufferScene that the values fill, in the order of
   /// `bodies/look_values.glsl`.
   static const rows = [1, 19, 20, 21, 22, 23];
+
+  /// The float of BufferScene that holds [occlusion], which the exe's layout
+  /// leaves out.
+  static const occlusionAt = 70;
 
   late final Float32List _values = Float32List.fromList([
     ...ambient, emissive, //
@@ -151,6 +159,7 @@ final class SurfaceLight {
   /// Writes the values into the block [scene]. They no longer change after
   /// the first call.
   void write(Float32List scene) {
+    scene[occlusionAt] = occlusion;
     final v = _values;
     for (var i = 0; i < rows.length; i++) {
       final at = rows[i] * 4;
