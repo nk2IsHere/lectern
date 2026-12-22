@@ -27,6 +27,7 @@ uniform texture2D sun_far;
 
 #include "bodies/four_lights.glsl"
 #include "bodies/sunlit.glsl"
+#include "bodies/sunlit_lamps.glsl"
 
 const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
@@ -111,12 +112,22 @@ void main() {
     shadow = sunlitShadow(g, p, side);
   }
 
+  vec3 f0 = mix(vec3(0.04), albedo, v.metalness);
+  // The glowing blocks, on the middle of the texel where a pixel is smaller.
+  vec3 place = v.character ? p : mix(sunlitCell(g, p), p, smoothstep(0.7, 1.4, g.footprint));
+  LampSum blocks = sunlitLamps(place, side, soft, normal, toEye, f0, roughness, v.character);
+  if (v.character) blocks.light *= sunlit.skin.y;
+
   // The light of the scene's own lamps, which has no sun in it.
   vec4 lit4 = max(v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y, vec4(0.0));
   if (material_params.mode.y > 0.5) lit4 = TtLit(p, side, vc.rgb);
   vec3 lamps = toLight(lit4.rgb);
   vec3 around = vec3(0.0);
   float open = 0.0;
+  // A baked place that is far more red than blue has the light of a lamp,
+  // unless the sun is on it. The glowing blocks take the place of most of that
+  // light around them. The rest is what the room sends back into their shadows.
+  float lampLit = 0.0;
   if (outdoors) {
     // Grass without a map has its place's brightness in its own light.
     vec3 baked = lamps;
@@ -138,6 +149,20 @@ void main() {
     back *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
     // A place that sees little of the sky has the light of its room.
     around = mix(sky * open, back, mix(1.0, sunlit.shade.y, open));
+    float warm = (baked.r - baked.b) / max(baked.r, 0.0001);
+    float hue = sunlit.skin.w;
+    lampLit = smoothstep(hue, hue + 0.4, warm) * (1.0 - shadow * smoothstep(0.0, 0.1, facing));
+    vec3 lampLight = baked * (sunlit.skin.z * (1.0 - 0.65 * blocks.cover));
+    if (hue < 0.0) {
+      // The sky adds itself to the light of the lamps, also where they left a
+      // place black.
+      lampLit = 1.0;
+      lampLight += sky * (mix(0.4, 1.0, open) * (1.0 - 0.8 * blocks.cover));
+      // The lights of the scene for characters stand for those lamps, thus
+      // their shadow of a character holds here, a whole texel at a time.
+      lampLight *= ownShadow(g.footprint < 0.5 ? sunlitMiddle(g) : vec2(0.0));
+    }
+    around = mix(around, lampLight, lampLit);
   }
 
   vec3 sun = sunlit.colour.rgb * share;
@@ -147,8 +172,7 @@ void main() {
     vec3 hue = mix(sunlitHue(sunlitSky(side)), sunlitHue(sunlit.colour.rgb), smoothstep(-0.1, 0.5, dot(l, side)));
     lamps *= mix(vec3(1.0), hue, sunlit.skin.x) * sunlitSkin(ownShadow(middle));
   }
-  vec3 diffuse = lamps + around + sun * (facing * shadow);
-  vec3 f0 = mix(vec3(0.04), albedo, v.metalness);
+  vec3 diffuse = lamps + around + sun * (facing * shadow) + blocks.light;
   // The rough grain of a block shades its dark texels and colours what it
   // scatters, as in mesh_lit.
   float grain = smoothstep(0.3, 0.8, roughness) * (1.0 - v.metalness);
@@ -160,6 +184,9 @@ void main() {
     specular = sunlitHighlight(f0, roughness, normal, toEye, l) * gleam * sun *
                (shadow * smoothstep(0.0, 0.05, dot(l, side)) * sunlit.colour.w * (leaf ? 0.4 : 1.0));
   }
+  specular += blocks.specular * gleam * sunlit.colour.w;
+  // The narrow sides between the blocks of a crown have no shine of their own.
+  if (leaf) specular *= smoothstep(0.0, 0.35, dot(side, toEye));
   if (leaf) {
     // The sun falls through the leaves before the place, less the more there
     // are of them, and most of it goes on in its direction.

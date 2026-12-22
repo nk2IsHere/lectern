@@ -426,6 +426,11 @@ final class BakedSceneLight {
     this.skinLevels = 2,
     this.skinTint = 0,
     this.cells = 16,
+    this.blocks = 1,
+    this.faceBlocks = 0.6,
+    this.warmth = 0.5,
+    this.reach = 1,
+    this.lampHue = 0.2,
   });
 
   /// The sun, the sky above and at the horizon and the light from the ground.
@@ -462,6 +467,22 @@ final class BakedSceneLight {
 
   /// The cells of the blocky shadows per unit of length, 0 for smooth edges.
   final double cells;
+
+  /// The factor of the light of glowing blocks ([LampValues]) and the share of
+  /// it on characters.
+  final double blocks, faceBlocks;
+
+  /// The factor of [LampValues.reach].
+  final double reach;
+
+  /// How much more red than blue the light of a lamp is in the baked maps, as
+  /// a share of the red, from which [warmth] holds. A negative number takes
+  /// all baked light as the light of lamps, as in a scene at night.
+  final double lampHue;
+
+  /// The share of the warm light in the baked maps that stays where no sun
+  /// and no glowing block explains it, as the light of a lamp.
+  final double warmth;
 }
 
 /// The surfaces of a look. Another object of a look means other values.

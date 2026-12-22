@@ -521,7 +521,21 @@ In a scene whose light is baked into its textures a look can give a light of its
 - **Sky and air.** `post/scene_linear` turns the scene into linear light after its last draw, with its depth from 1 at the
   near plane to 0 at the far one. The look's sky and its air then run as in S2 (`LookInputs.displayOutput` asks
   `compose` for display values). The air takes the sun's shadow from the same two maps (`Vibrant/fog_inject_maps.comp`)
-  and has no lamps. Blended sets take the air of what stands behind them.
+  and has the halos of the glowing blocks. `fog.clear` leaves out the light of air that is far from the sun in the view,
+  which keeps dark places dark. Blended sets take the air of what stands behind them.
+- **Block lights** (`builder/look_lamps.dart`, `bodies/sunlit_lamps.glsl`). The lamps of `materials.yml` have the
+  strength, the falloff and the cone of S2's, and `light.blocks` is their factor here too. `relight.reach` widens them. A
+  pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its rim.
+  Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
+  cube of six layers in `lamp_shadows`. Lamps of one kind over each other are one, such as the parts of a beam. A face is
+  drawn again when something in it moves, comes or goes, and twice a second besides. A lamp
+  behind the camera counts less for the budget. A lamp within 2.5 units of a light that the scene places does not light
+  characters, whose rig has that light.
+- **Baked lamps.** A baked place that is far more red than blue and out of the new sun has the light of a lamp.
+  `relight.warmth` is the share of it that stays and `relight.lamp_hue` how much more red than blue it must be. Below 0
+  all baked light is from lamps, as at a fair at night. The lamps of the table take the place of 65 % of it around them.
+- **Glowing windows and beams** get brighter themselves by `bloom.core` (`Vibrant/compose_glow.frag`), as the glow of
+  the original game lies on them too.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
   read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
   the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
@@ -648,10 +662,11 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
 - The house atlases, a quarter of the area of Beacon Town's sets, are plain rough blocks. Each needs a mask texture of
   its own size with metalness, emissive, roughness and height in its channels.
-- S1 has lit surfaces in the treehouse alone. The player drew it on Vulkan as the stills of the tool do, without more
-  flicker than the shipped look in a clip of one second. Metal is unchecked. Its blended sets (clouds, water and
-  particles) keep the shipped light. Block lights and reflections have no form for S1. Its bloom takes the glow of the
-  game's own data alone.
+- S1's lit surfaces are in the treehouse and at the town fair. The player drew the treehouse on Vulkan as the stills of
+  the tool do, without more flicker than the shipped look in a clip of one second. Its lamps and the fair were seen in
+  stills alone and Metal is unchecked. Its blended sets (clouds, water and particles) keep the shipped light.
+  Reflections have no form for S1. Its bloom takes the glow of the game's own data alone. Baked sunlight on a place that
+  the new sun does not reach counts as the light of a lamp too.
 - S2's custom surfaces other than water, such as lava, keep the shipped light.
 - The reflections of the vibrant look know only what is on the screen. Water under a tree whose top is outside the
   frame mirrors the edge of the frame instead. Blended things, such as other water, panes and particles, are not in them.

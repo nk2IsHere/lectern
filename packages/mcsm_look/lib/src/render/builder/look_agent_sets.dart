@@ -38,6 +38,12 @@ final class _AgentSets {
   /// (AgentLook.textureInstanceEpochOf: a texture instance's keys read
   /// again with the look kept, its alpha mode among them).
   final epochs = <int>[];
+
+  /// The glowing blocks of the sets in the look and at the texture epoch that
+  /// they were found for (look_lamps.dart).
+  List<_Lamp> lamps = const [];
+  Object? lampsFrom;
+  int lampsEpoch = -1;
   final hulls = <(String, TtMaterial, _Prim, String)>[];
   final setIndex = <String, int>{};
   final meshBounds = <String, MeshBounds>{};

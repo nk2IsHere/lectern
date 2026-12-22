@@ -146,6 +146,10 @@ enum FrameInput {
   /// ([LookLight.sunMaps]).
   sunNear,
   sunFar,
+
+  /// The depth around each glowing block with a shadow in such a scene, six
+  /// layers a block ([LookLight.lamps]).
+  lampShadows,
 }
 
 /// The inputs of one frame for a look and the calls that add its passes. The

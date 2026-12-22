@@ -15,6 +15,9 @@ bloom:
   # The factor of the light of a glowing surface that blooms at any brightness. A block that materials.yml makes
   # emit has a quarter of it, as its light is brighter.
   glow: 1.5
+  # How much brighter a glowing surface gets itself, 1 for twice its light. The windows and beams of scenes with baked
+  # light have this from the glow of the original game.
+  core: 0.0
 light:
   # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
   sun: 1.2
@@ -120,6 +123,9 @@ fog:
   # The share of the light that goes on in its direction, 0.75 as in Minecraft. Higher values keep the air clearer with
   # the sun behind the camera and give a narrower glow around it.
   anisotropy: 0.75
+  # The part of that light, as a factor of its mean over all directions, which the air leaves out. It keeps dark places
+  # far from the sun clear, and the glow around the sun stays.
+  clear: 0.0
   # The part of the key light's colour that turns to grey in the air.
   whiten: 0.15
   # The strength of the halo in the air around lamps and torches, and the largest radius of a light that counts as a

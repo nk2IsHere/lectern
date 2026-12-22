@@ -50,6 +50,10 @@ final class LookLight {
   /// the texels across a map and the size of a texel of each.
   Float32List? sunMaps;
 
+  /// The glowing blocks of such a scene with the tiles of the screen that they
+  /// reach, the block `Lamps` of `bodies/sunlit_lamps.glsl`, or null.
+  Uint8List? lamps;
+
   /// The direction from the camera to the disc of the sun or the moon in the
   /// sky, or zeros for a scene that shows none.
   final disc = Float64List(3);
@@ -86,6 +90,7 @@ final class LookLight {
   void clear() {
     list = null;
     sunMaps = null;
+    lamps = null;
     cascades = cascadeLayers = 0;
     fogDensity = fogStart = fogOpacity = 0;
     for (var i = 0; i < 3; i++) {

@@ -72,8 +72,10 @@ class VibrantPasses extends FrameLookPasses {
   final _bins = Uint8List(256 * 4);
   final _exposure = Float32List(16);
   late final _exposureBytes = _exposure.buffer.asUint8List();
-  final _compose = Float32List(8);
-  late final _composeBytes = _compose.buffer.asUint8List();
+  // The third row is the one of compose_glow.frag.
+  final _compose = Float32List(12);
+  late final _composeBytes = _compose.buffer.asUint8List(0, 32);
+  late final _glowBytes = _compose.buffer.asUint8List();
 
   final _firstBlocks = <String, Uint8List>{};
   final _firstTextures = <String, TextureRef>{};
@@ -83,6 +85,8 @@ class VibrantPasses extends FrameLookPasses {
   final _adaptStorage = <String, StorageRef>{};
   final _composeBlocks = <String, Uint8List>{};
   final _composeTextures = <String, TextureRef>{};
+  final _glowBlocks = <String, Uint8List>{};
+  final _glowTextures = <String, TextureRef>{};
 
   @override
   void optionsChanged(Map<String, Object?> prefs) {
@@ -338,18 +342,39 @@ class VibrantPasses extends FrameLookPasses {
       ..[5] = _blooms ? v.strength * _bloomShare / levels : 0
       ..[6] = f.displayValues ? 1 : 0
       ..[7] = f.displayOutput ? 1 : 0;
+    final glow = f[FrameInput.glowMask], over = f[FrameInput.glowOver];
+    if (v.core > 0 && (glow != null || over != null)) {
+      _compose[8] = v.core;
+      f.draw(
+        'compose',
+        'Vibrant/compose_glow.frag',
+        into: into,
+        blocks: _glowBlocks
+          ..['Compose'] = f.block('vibrant compose glow', _glowBytes),
+        textures: _composed(f, _glowTextures)
+          ..['glow'] = glow ?? _black
+          ..['glowOver'] = over ?? _black,
+      );
+      return;
+    }
     _composeBlocks['Compose'] = f.block('vibrant compose', _composeBytes);
     f.draw(
       'compose',
       'Vibrant/compose.frag',
       into: into,
       blocks: _composeBlocks,
-      textures: _composeTextures
-        ..['scene'] = f[FrameInput.sceneColour]!
-        ..['bloom'] = _blooms ? _steps[0].targetIn(f) : _black
-        ..['exposure'] = _adapting ? f[FrameInput.exposure]! : _noExposure,
+      textures: _composed(f, _composeTextures),
     );
   }
+
+  /// Puts what both forms of the step read into [textures].
+  Map<String, TextureRef> _composed(
+    LookInputs f,
+    Map<String, TextureRef> textures,
+  ) => textures
+    ..['scene'] = f[FrameInput.sceneColour]!
+    ..['bloom'] = _blooms ? _steps[0].targetIn(f) : _black
+    ..['exposure'] = _adapting ? f[FrameInput.exposure]! : _noExposure;
 }
 
 /// One level of the bloom chain, with the parts of its passes that hold from
