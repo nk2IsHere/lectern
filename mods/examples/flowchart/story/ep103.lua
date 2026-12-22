@@ -1,5 +1,5 @@
 return {
-  { title = "Under the Library", act = 1, point = 3, choices = {
+  { title = "The Collapse", act = 1, point = 3, choices = {
     { ways = {
       { title = "Gabriel is ill", when = { "env_sorenInterior#7719bb9335e873dc" }, choices = {
         "env_sorenInterior#a1a7643982b96fb6",

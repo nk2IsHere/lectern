@@ -19,13 +19,13 @@ return {
   } },
   { title = "Two Legends", act = 2, point = 10, choices = {
     { ways = {
-      { title = "Magnus the Rogue", when = { "env_magnusInterior#4c85a1df7034ed2f" }, point = 10, choices = {
+      { title = "Magnus's arena", when = { "env_magnusInterior#4c85a1df7034ed2f" }, point = 10, choices = {
         "env_magnusInterior#48f626e96359221a",
         "env_magnusInterior#7276369baf256268",
         "env_magnusInterior#e93f69b0643aef71",
         "env_magnusInterior#5568dae15b405a95",
       } },
-      { title = "Ellegaard the Engineer", when = { "env_ellieInterior#a38d63c2757f410d" }, point = 13, choices = {
+      { title = "Ellegaard's workshop", when = { "env_ellieInterior#a38d63c2757f410d" }, point = 13, choices = {
         "env_ellieInterior#96835f784b393a61",
         { id = "env_ellieInterior#4bb8955d1f95f734", labels = { "Look at it", "Press it" }, question = "The button with a bat" },
         "env_ellieInterior#97c8fa5b78c2ac3c",
@@ -76,7 +76,12 @@ return {
     } },
   } },
   { title = "Soren's Fortress", act = 3, point = 21, choices = {
-    "env_sorenCourtyard#de023a5d591bdfeb",
+    { ways = {
+      { title = "You fell into the maze", when = { "env_sorenCourtyard#1e1915d8569bf9c5" }, choices = {
+        "env_sorenCourtyard#de023a5d591bdfeb",
+      } },
+      { title = "You kept your footing", when = { "env_sorenCourtyard#43ed130c58bd6525" }, choices = {} },
+    } },
   } },
   { title = "Soren's Library", act = 3, point = 23, choices = {
     { ways = {

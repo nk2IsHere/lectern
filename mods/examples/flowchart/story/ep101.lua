@@ -1,5 +1,6 @@
 return {
   { title = "The Treehouse", act = 1, point = 3, choices = {
+    "env_forestTreehouse#c2c8fd5de28f0877",
     "env_forestTreehouse#9b5141f38a2d3a0b",
     "env_forestTreehouse#32cd18ddef46b1a2",
     "env_forestTreehouse#cf2a4a0efbdc06ae",
@@ -23,7 +24,7 @@ return {
   { title = "EnderCon", act = 2, point = 10, choices = {
     "env_townFair#ba3d6c07ca8ce6ad",
     { ways = {
-      { title = "You won the contest", when = { "env_townFair#41faba3d1371310e" }, choices = {
+      { title = "You won the contest", when = { "env_townFair#41faba3d1371310e", "env_wildernessMine#f18c5dabba4e2045" }, choices = {
         "env_townFair#c753c9ac24e52bce",
       } },
       { title = "You lost the contest", when = { "env_townFair#ca47ccc67c251582" }, choices = {
@@ -36,6 +37,7 @@ return {
   { title = "Ivor's Lab", act = 2, point = 11, choices = {
     "env_townFairHallBackstage#6996e56f94921477",
     "env_townFairHallBackstage#a28e1387edff4936",
+    "env_townFairHallBackstage#935da2fd94347c39",
     "env_townFairHallBackstage#b4bad9c78943236e",
   } },
   { title = "Gabriel's Speech", act = 2, point = 12, choices = {

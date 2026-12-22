@@ -4,7 +4,12 @@ return {
   } },
   { title = "Beacontown", act = 1, point = 4, choices = {
     "env_beaconTown#d3cac8a68b52d4cc",
-    { id = "env_beaconTown#84f765606f3c99bc", labels = { "Not yet" }, question = "A treat for Stampy and Stacy" },
+    { ways = {
+      { title = "A tower of wool", when = { "env_beaconTown#81b4f09b4a89dd0e" }, choices = {} },
+      { title = "A tower of wood", when = { "env_beaconTown#a063e353c245a0a1" }, choices = {} },
+      { title = "A tower of stone", when = { "env_beaconTown#25ae391238d33919" }, choices = {} },
+    } },
+    { id = "env_beaconTown#84f765606f3c99bc", labels = { "Come back later" }, question = "A treat for Stampy and Stacy" },
     "env_beaconTown#5c9ebfc38ed24d26",
   } },
   { title = "Tunnels", act = 1, point = 6, choices = {
@@ -23,7 +28,7 @@ return {
   } },
   { title = "Stella's Vault", act = 2, point = 12, choices = {
     { ways = {
-      { title = "Sneak in", when = { "env_rivalTown#c51a41b796a4375e" }, point = 12, choices = {
+      { title = "Sneak in", when = { "env_rivalTown#c51a41b796a4375e", "env_rivalTown#d18da428c40e94d0" }, point = 12, choices = {
         "env_rivalTownTreasureRoom#450d1f77b562b637",
       } },
       { title = "Fight your way in", when = { "env_rivalTown#a6fd9797c9688787" }, point = 13, choices = {
@@ -58,12 +63,12 @@ return {
   { title = "The Two Gifts", act = 3, point = 23, choices = {
     { ways = {
       { title = "The Warrior's gift", when = { "env_seaTempleInterior_center#8d927fadb17c70fc" }, choices = {} },
-      { title = "The Builder's gift", when = { "env_seaTempleInterior_center#16f97f4e0890800e" }, choices = {} },
+      { title = "The Builder's gift", when = { "env_seaTempleInterior_center#16f97f4e0890800e", "env_seaTempleInterior_center#75153adea2a5f06e" }, choices = {} },
     } },
   } },
   { title = "The Colossus", act = 3, point = 24, choices = {
     { ways = {
-      { title = "Rescue Jack", when = { "env_seaTempleInterior_escape#33fecdb39983a121" }, choices = {} },
+      { title = "Rescue Jack", when = { "env_seaTempleInterior_escape#33fecdb39983a121", "env_seaTempleInterior_escape#e3ab5859a5caac1d" }, choices = {} },
       { title = "Rescue Petra's sword", when = { "env_seaTempleInterior_escape#05294ba80d0db756" }, choices = {} },
     } },
   } },

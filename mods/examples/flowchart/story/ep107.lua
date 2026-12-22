@@ -40,7 +40,7 @@ return {
   } },
   { title = "Harper's Lab", act = 2, point = 15, choices = {
     { ways = {
-      { title = "You freed Petra", when = { "env_labMesaInterior#1538b02fa00a4be7" }, choices = {
+      { title = "You freed Petra", when = { "env_labMesaUnderground#e5b7d88996220803", "env_labMesaInterior#1538b02fa00a4be7" }, choices = {
         "env_labMesaInterior#7410b7b61a4da1bd",
         "env_labMesaInterior#f5bafa389108a632",
       } },
@@ -72,5 +72,9 @@ return {
   { title = "A New Day", act = 3, point = 25, choices = {
     "env_badlandsTownExcavatedDawn#5296fbf670f37c6f",
     "env_badlandsTownExcavatedDawn#0a60731b0395456c",
+    { ways = {
+      { title = "Harper stays in town", when = { "env_badlandsTownExcavatedDawn#711dc3ad89d49760" }, choices = {} },
+      { title = "Harper comes along", when = { "env_badlandsTownExcavatedDawn#c650ea8fd2b0a4c9" }, choices = {} },
+    } },
   } },
 }

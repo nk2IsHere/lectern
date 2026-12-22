@@ -47,15 +47,15 @@ return {
     "env_underneathAdminCabin#5b372c57301c5c8c",
     "env_underneathAdminCabin#663877a96a9e47dc",
     { ways = {
-      { title = "Promise to join Petra", when = { "env_underneathAdminCabin#389cb7274bb0cc0e" }, choices = {} },
-      { title = "Promise to wait for her", when = { "env_underneathAdminCabin#bc3ba978a08c8127" }, choices = {} },
-      { title = "Promise nothing", when = { "env_underneathAdminCabin#211e6fb7ed7e4a04" }, choices = {} },
+      { title = "Promise to join Petra", when = { "env_underneathAdminCabin#389cb7274bb0cc0e", "env_underneathAdminCabin#d0bca4be920283d8" }, choices = {} },
+      { title = "Promise to wait for her", when = { "env_underneathAdminCabin#bc3ba978a08c8127", "env_underneathAdminCabin#e5ba9ba68702dcac" }, choices = {} },
+      { title = "Promise nothing", when = { "env_underneathAdminCabin#211e6fb7ed7e4a04", "env_underneathAdminCabin#b5c66ed42c5c0e5f" }, choices = {} },
     } },
   } },
   { title = "The Way Home", act = 3, point = 20, choices = {
     "env_underneathXaraTown_return#e5a3f3d8709c0392",
     { ways = {
-      { title = "Radar holds the portal", when = { "env_underneathXaraTown_return#34141abee7a5eb65" }, choices = {} },
+      { title = "Radar holds the portal", when = { "env_underneathXaraTown_return#34141abee7a5eb65", "env_underneathXaraTown_return#4bf1960de94d35b7" }, choices = {} },
       { title = "The Keep's people stay", when = { "env_underneathXaraTown_return#628c923b040f1abd" }, choices = {} },
     } },
   } },

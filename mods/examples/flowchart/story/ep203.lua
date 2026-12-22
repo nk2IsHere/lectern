@@ -24,6 +24,7 @@ return {
         "env_prisonZombieMine#f56efbedb235b290",
       } },
     } },
+    "env_prisonZombieMine#ebc210a8501c7ab4",
     "env_prisonZombieMine#1f592c02a570b30a",
     "env_prisonZombieMine#89b650f3e76c5de5",
     "env_prisonZombieMine_admin#2809924ed59f8c8c",
@@ -33,7 +34,7 @@ return {
   } },
   { title = "One Stays Behind", act = 3, point = 16, choices = {
     { ways = {
-      { title = "Nurm took her place", when = { "env_prisonCellXara#ba7b708ab99f9d87" }, choices = {
+      { title = "Nurm took her place", when = { "env_prisonCellXara#ba7b708ab99f9d87", "env_prisonCellXara#e038ec6413d1a92b" }, choices = {
         "env_prisonHallway#2c8cfd3d1f7b64cb",
       } },
       { title = "Lluna took her place", when = { "env_prisonCellXara#547305b95b8dba5a", "env_prisonCellXara#0209b77743ecee9c" }, choices = {

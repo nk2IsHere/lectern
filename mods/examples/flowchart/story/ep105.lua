@@ -76,7 +76,8 @@ return {
     "env_newWorld#3f0fa13c6cab3d7c",
     "env_newWorld#4c62955056796d8a",
   } },
-  { title = "Aiden's Fate", act = 3, point = 22, choices = {
+  { title = "Aiden's Fate", act = 3, point = 20, choices = {
+    "env_skylandTownDestroyed#ccc0d23d96cddc59",
     "env_skylandTownDestroyed#5f232506c1673f4d",
   } },
   { title = "A New Home", act = 3, point = 23, choices = {

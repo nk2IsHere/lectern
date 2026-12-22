@@ -76,7 +76,7 @@ return {
       } },
     } },
   } },
-  { title = "Farewell", act = 3, point = 26, choices = {
+  { title = "Parting Ways", act = 3, point = 26, choices = {
     "env_beaconTownTwisted_return#4d897761e0bbb436",
     { ways = {
       { title = "Keep leading the town", when = { "env_beaconTownTwisted_return#243bc43d80467e30" }, choices = {} },

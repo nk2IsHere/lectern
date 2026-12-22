@@ -30,6 +30,10 @@ return {
         "env_forestCave_int#596c039bd5fe2120",
       } },
     } },
+    { ways = {
+      { title = "Lukas leaves", when = { "env_forestCave_int#86af89e111c339ab" }, choices = {} },
+      { title = "Lukas stays", when = { "env_forestCave_int#a8c74272ab48a8a9" }, choices = {} },
+    } },
     "env_forestCave_int#aaef6c709a5a79dc",
     "env_forestCave_int#f28e538d1004c9d9",
     "env_forestCave_int#06f50583095dbdeb",
@@ -47,6 +51,7 @@ return {
     "env_farlandsSwamp#0108ae50d718654b",
     "env_farlandsSwamp#4388a44fdd274d39",
     "env_farlandsSwamp#752a62670275125b",
+    "env_farlandsSwamp#1afd26d58c64fb8c",
   } },
   { title = "The Maze", act = 2, point = 11, choices = {
     { ways = {
