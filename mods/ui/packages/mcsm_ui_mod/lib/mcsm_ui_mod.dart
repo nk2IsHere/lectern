@@ -6,7 +6,7 @@ library;
 
 export 'src/mod_events.dart' show modEvents;
 export 'src/mod_scripts.dart'
-    show eventsItem, modMessages, modsScreen, sessionItem;
+    show eventsItem, modMessages, modsScreen, ranItem, sessionItem;
 export 'src/mod_values.dart';
 export 'src/prism_ui_state.dart';
 export 'src/ui_agent_binding.dart' show UiAgentReader;

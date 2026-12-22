@@ -40,6 +40,17 @@ final class _Mod {
     });
     fn('Require', (L) {
       final path = luaText(L.checkString(1));
+      if (shorter && path.startsWith('story/')) {
+        final f = File(_chapters).readAsStringSync();
+        final chunk = vm.load(
+          utf8.encode(
+            'local all = (function() $f end)() return {all[1], all[2]}',
+          ),
+          '=short',
+        );
+        L.push(vm.call(chunk, const []).first);
+        return 1;
+      }
       final out = vm.call(_load(file(path), path), [player]);
       L.push(out.firstOrNull);
       return 1;
@@ -48,7 +59,7 @@ final class _Mod {
       inputs[luaText(L.checkString(1))] = L.arg(2)! as LuaFunction;
       return 0;
     });
-    for (final name in ['MenuEntry', 'PauseEntry', 'On']) {
+    for (final name in ['MenuEntry', 'PauseEntry', 'On', 'Points']) {
       fn(name, (_) => 0);
     }
     fn('Open', (L) {
@@ -129,6 +140,9 @@ final class _Mod {
     });
     vm.call(_load(file('player.lua'), 'player.lua'), [player]);
   }
+
+  /// Gives the first two chapters of the episode alone.
+  bool shorter = false;
 
   final EpisodeStory story;
   final Map<String, int> taken;
@@ -217,6 +231,15 @@ void main() {
     stdout.writeln('steps ${meter.limit - meter.left}');
     expect(m.open, contains('chart'));
     expect(m.rows('nodes'), isNotEmpty);
+    // A chart with fewer chapters takes every value of the rows before it.
+    m.event('chart', '', 'close');
+    final before = m.rows('strip').length;
+    m.shorter = true;
+    m.event('episodes', 'rows#1', 'e1');
+    expect(m.rows('strip').length, lessThan(before));
+    expect(m.rows('nodes').last['label'], isNotNull);
+    m.shorter = false;
+    m.event('episodes', 'rows#1', 'e1');
     if (Platform.environment['FLOW_OUT'] case final out?) {
       m
         ..dump('chart', '$out/chart.json')

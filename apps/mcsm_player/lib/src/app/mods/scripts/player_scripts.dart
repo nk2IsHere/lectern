@@ -207,7 +207,7 @@ final class PlayerScripts {
   late final ScriptLibrary library = ScriptLibrary(
     changed: () => _emit('library', const [], long: true),
     log: log,
-  );
+  )..ask = _askRan;
 
   /// The camera, the options and the colours of the drawn frame.
   final look = ScriptLook();
@@ -260,6 +260,12 @@ final class PlayerScripts {
   /// The number of the last event of [eventsItem], -1 before the first frame
   /// of the session. A save holds the events before it.
   int _events = -1;
+
+  /// The number of the last answer of [ranItem].
+  int _ran = 0;
+
+  void _askRan(String slot) =>
+      _session?.post(UiEvent(modsScreen, ranItem, 'ask', slot));
 
   void log(String line) => _log(line);
 
@@ -529,6 +535,8 @@ final class PlayerScripts {
     _inMenu = false;
     screens.closeAll();
     _session = s;
+    library.playing(s.episode, s.playthrough);
+    _ran = 0;
     if (_runs.isEmpty) return;
     _join(s);
     _sessionEvent(s);
@@ -564,6 +572,7 @@ final class PlayerScripts {
     if (!identical(s, _session)) return;
     _emit('sessionEnd', const [], long: true);
     _session = null;
+    library.playing(null, null);
     flush();
   }
 
@@ -600,11 +609,16 @@ final class PlayerScripts {
     }
     if (s.paused != _paused) {
       _paused = s.paused;
+      library.stale();
       _emit(_paused ? 'pause' : 'resume', const []);
     }
     if (s.mods case final m?) {
       _gameEvents(m);
       _messages(m);
+      if (m.items[ranItem]?.values case final v? when _countOf(v) != _ran) {
+        _ran = _countOf(v);
+        library.tell('${v['nodes'] ?? ''}');
+      }
     }
     if (dt > 0 && _wants('frame')) _emit('frame', [luaNumber(dt, true)]);
     screens
@@ -622,6 +636,7 @@ final class PlayerScripts {
     if (n == from || from >= 0 && item == null) return;
     _events = n;
     if (from < 0 || n < from) return;
+    library.stale();
     _apart(() {
       _each(item!, from, n, (name, value) {
         for (final r in _runs) {

@@ -333,7 +333,7 @@ The calls give nil until Lectern has read the lists, which it does each time the
 | `playthrough` | The playthrough that plays it from its beginning |
 | `new` | true for a new playthrough |
 | `save` | The id of a save to go on from, without `playthrough` and `new` |
-| `point` | The number of a point. It always plays in a new playthrough |
+| `point` | The number of a point. It always plays in a new playthrough. Call `Player.Points` for the episode before, as Lectern reads the points then |
 | `jesse` | `male` or `female` for a new playthrough |
 | `choices` | The earlier choices from the second episode on: `own`, `random`, `a` or `b`. A playthrough takes its `own` ones and a new one `random` ones without it |
 | `import` | A playthrough of the season before, whose choices a new first episode takes |

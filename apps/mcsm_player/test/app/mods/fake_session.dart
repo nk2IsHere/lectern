@@ -64,7 +64,11 @@ final class FakeControls implements ScriptControls {
 }
 
 final class FakeSession implements ScriptSession {
-  FakeSession(this.slice);
+  FakeSession(
+    this.slice, {
+    this.episode = 'ep901',
+    this.playthrough = 'saveslot2.bundle',
+  });
 
   final model = UiModel();
   final _replica = UiReplica();
@@ -98,7 +102,7 @@ final class FakeSession implements ScriptSession {
   @override
   final String slice;
   @override
-  String get episode => 'ep901';
+  final String episode;
   @override
   String? scene, camera;
   @override
@@ -110,7 +114,7 @@ final class FakeSession implements ScriptSession {
   @override
   double time = 0;
   @override
-  String? get playthrough => 'saveslot2.bundle';
+  final String? playthrough;
   @override
   List<(String, UiReplica)> get uis => [('ui', _replica)];
   @override

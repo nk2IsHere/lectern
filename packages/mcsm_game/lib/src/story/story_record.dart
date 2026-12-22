@@ -182,9 +182,36 @@ final class EpisodeStory {
     return run.taken.isEmpty ? done : run;
   }
 
+  /// The run whose dialog nodes are [nodes], each at the place where it ran
+  /// last.
+  StoryRun runOf(Iterable<int> nodes) {
+    final run = StoryRun({}, {});
+    for (final n in nodes) {
+      run.ran.add(n);
+      if (_byNode[n] case (final id, final option)) {
+        run.taken.remove(id);
+        run.taken[id] = option;
+      }
+    }
+    return run;
+  }
+
   static final _node = symbolOfLua('Executing Dialog Node');
   static final _begin = symbolOfLua('Begin Episode');
   static final _end = symbolOfLua('End Episode');
+}
+
+/// The dialog nodes of [log] since the last episode began, each once at the
+/// place where it ran last.
+List<int> episodeNodes(EventStore log) {
+  final out = <int>[], seen = <int>{};
+  for (final e in log.events.reversed) {
+    if (e.valuesOf(EpisodeStory._begin) != null) break;
+    for (final v in e.valuesOf(EpisodeStory._node) ?? const <LoggedValue>[]) {
+      if (v.kind == 0 && seen.add(v.value as int)) out.add(v.value as int);
+    }
+  }
+  return out.reversed.toList();
 }
 
 bool _any(List<String> l) => l.isNotEmpty;

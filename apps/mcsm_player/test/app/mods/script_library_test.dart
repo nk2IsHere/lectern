@@ -14,6 +14,7 @@ import 'package:mcsm_player/src/app/mods/scripts/script_library.dart';
 import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
 import 'package:mcsm_player/src/app/platform/input_names.dart';
 import 'package:mcsm_player/src/app/platform/mod_actions.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen, ranItem;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
 
 import 'fake_session.dart';
@@ -308,6 +309,38 @@ end)
         'nil',
       ]);
       expect(lines.last, contains("'none' is not the id of a node"));
+
+      // The running game tells what its log has not saved yet.
+      lines.clear();
+      final s = FakeSession(
+        '$root/game/ep901',
+        episode: 'ep201',
+        playthrough: 'saveslot1.bundle',
+      );
+      scripts.opened(s);
+      scripts.library.run(scripts.library.episode('ep201')!, s.playthrough!);
+      final ask = s.posted.single;
+      expect(
+        (ask.screen, ask.item, ask.action, ask.value),
+        (modsScreen, ranItem, 'ask', 'saveslot1'),
+      );
+      s.game(
+        (m) => m
+          ..set(modsScreen, ranItem, 'n', 1.0)
+          ..set(modsScreen, ranItem, 'nodes', silent),
+      );
+      scripts.frame(0);
+      expect(logged().first, '1 env_one#$choice 2 env_later falsetrue');
+      // A pause asks again and shows the last answer meanwhile.
+      s.paused = true;
+      scripts.frame(0);
+      expect(
+        scripts.library
+            .run(scripts.library.episode('ep201')!, s.playthrough!)!
+            .taken,
+        {'env_one#$choice': 1},
+      );
+      expect(s.posted, hasLength(2));
     },
   );
 

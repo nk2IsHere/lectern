@@ -233,6 +233,26 @@ end)
     expect(ui.model.isOpen('one.chart'), isFalse);
   }, skip: skip);
 
+  test('the player asks for the dialog nodes that ran', () {
+    mod('one', {'init.lua': ''});
+    final g = start();
+    // The first dialog of the scene comes after half a minute.
+    ticks(g, 2400);
+    void ask() {
+      g.prismUi!.post(const UiEvent(modsScreen, ranItem, 'ask', 'saveslot1'));
+      ticks(g, 2);
+    }
+
+    ask();
+    final log = g.events.store('_saveslot1_id.estore')!;
+    final nodes = '${shown(g, ranItem, 'nodes')}';
+    expect(shown(g, ranItem, 'n'), 1);
+    expect(nodes, episodeNodes(log).map(hex64).join());
+    expect(nodes.length, greaterThan(16));
+    ask();
+    expect(shown(g, ranItem, 'n'), 2);
+  }, skip: skip);
+
   test('messages to and from the player script', () {
     mod('one', {
       'init.lua': '''

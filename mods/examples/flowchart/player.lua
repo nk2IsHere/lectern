@@ -78,6 +78,8 @@ local function title(id)
 end
 
 local LISTS = { "bands", "lines", "prompts", "nodes", "notes", "strip" }
+-- The values that a row gets after the layout. A row shows as long as it has any value.
+local LATER = { nodes = { "focus" }, strip = { "color" } }
 
 -- Draws the chart of `shown`. Lectern reads the choices first and then sends the event library.
 local function draw()
@@ -85,6 +87,8 @@ local function draw()
   set("head", "title", title(shown.episode))
   set("head", "sub", number(shown.episode))
   local plan = chapters(shown.episode)
+  -- Lectern reads the places of an episode at the first call. Player.Start needs them.
+  Player.Points(shown.episode)
   local story = plan and Player.Story(shown.episode, shown.playthrough)
   if not story then
     set("wait", "text", plan and "Reading the choices" or "This episode has no chart yet.")
@@ -103,6 +107,9 @@ local function draw()
     if chart[name][1] then
       keys[name] = keys[name] or {}
       for key in pairs(chart[name][1]) do
+        keys[name][key] = true
+      end
+      for _, key in ipairs(LATER[name] or {}) do
         keys[name][key] = true
       end
     end

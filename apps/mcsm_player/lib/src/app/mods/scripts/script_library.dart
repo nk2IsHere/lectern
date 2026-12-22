@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io' show File;
 import 'dart:isolate';
 
+import 'package:mcsm_flow/mcsm_flow.dart' show parseHex64;
 import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, EpisodeStory, EventStore, StoryEpisode, StoryRun;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -165,10 +166,47 @@ final class ScriptLibrary {
           );
   }
 
+  /// Asks the running game for the dialog nodes of the episode so far. The
+  /// answer comes to [tell].
+  void Function(String slot)? ask;
+
+  /// The episode and the slot of the running game, the nodes that it told and
+  /// whether it was asked since something changed.
+  (String, String)? _playing;
+  List<int>? _nodes;
+  bool _asked = false;
+
+  /// A game with the episode [id] and the playthrough [slot] runs, or none.
+  void playing(String? id, String? slot) {
+    _playing = id == null || slot == null ? null : (id, slot);
+    _nodes = null;
+    _asked = false;
+  }
+
+  /// The running game went on. The next look at its choices asks it again.
+  void stale() => _asked = false;
+
+  /// Takes the nodes of the running game, 16 digits each.
+  void tell(String nodes) {
+    _nodes = [
+      for (var i = 0; i + 16 <= nodes.length; i += 16)
+        parseHex64(nodes.substring(i, i + 16)),
+    ];
+    _changed();
+  }
+
   /// What the playthrough [slot] did in [e], or null while it is read. The
-  /// game writes its log at each save.
+  /// game writes its log as it saves and tells the running episode's part.
   StoryRun? run(LibraryEpisode e, String slot) {
     final told = story(e);
+    if (_playing == (idOf(e.entry), slot)) {
+      if (!_asked) {
+        _asked = true;
+        ask?.call(slot.split('.').first);
+      }
+      final nodes = _nodes;
+      return told == null || nodes == null ? null : told.runOf(nodes);
+    }
     final store = seasons[e.entry.season]?.store;
     if (told == null || store == null) return null;
     final log = File('$store/estores/_${slot.split('.').first}_id.estore.json');

@@ -27,6 +27,11 @@ const sessionItem = '#session';
 /// scripts. Its keys are those of a mod's messages.
 const eventsItem = '#events';
 
+/// The item of [modsScreen] with the dialog nodes that ran in the episode. The
+/// player asks for them with the action `ask` and the name of the save slot.
+/// `n` counts the answers and `nodes` has the ids, 16 digits each.
+const ranItem = '#ran';
+
 /// The steps that a mod may take in one tick. The UI mod's own files take 202
 /// at most. A million loop turns last about 65 ms.
 const modSteps = 1000000;
@@ -119,7 +124,7 @@ final class ModScripts {
   late final _players = runs.any(
     (r) => r.mod.ownFile(PlayerMods.playerFile) != null,
   );
-  int _published = 0;
+  int _published = 0, _told = 0;
 
   final _tables = Expando<List<ModTables>>('mod tables');
 
@@ -320,6 +325,8 @@ final class ModScripts {
         if (r != null && n != null && n >= 0 && n < r.pause.length) {
           _open(s, r, r.pause[n].$2);
         }
+      } else if (e.item == ranItem) {
+        _tellRan(s, '${e.value}');
       } else if (e.action.startsWith('option:')) {
         final name = e.action.substring(7);
         final r = _run(e.item);
@@ -338,6 +345,21 @@ final class ModScripts {
     if (e.action == 'close' && e.item.isEmpty) ui.model.close(e.screen);
     _input(s, r, e);
     return true;
+  }
+
+  // alloc-cold: when a chart opens.
+  /// Shows the nodes of the event log of [slot], which the game writes to its
+  /// file only as it saves.
+  void _tellRan(GameSession s, String slot) {
+    final log = s.events.store('_${slot}_id.estore');
+    ui.model
+      ..set(modsScreen, ranItem, 'n', (++_told).toDouble())
+      ..set(
+        modsScreen,
+        ranItem,
+        'nodes',
+        log == null ? '' : episodeNodes(log).map(hex64).join(),
+      );
   }
 
   void _open(GameSession s, ModRun r, String screen) {
