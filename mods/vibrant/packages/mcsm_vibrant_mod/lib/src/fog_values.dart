@@ -13,6 +13,10 @@ class FogValues {
   /// up to 1, and their width in metres.
   double rays = 0, rayWidth = 2;
 
+  /// A light from far above that only the air shows, and the direction
+  /// towards it.
+  List<double> beam = const [0, 0, 0], beamFrom = const [0, 1, 0];
+
   /// The height up to which the air has the full density, or null for the
   /// lowest height of the camera so far in the scene.
   double? base;
@@ -49,6 +53,22 @@ class FogValues {
         rays = value.clamp(0, 1);
       case 'ray_width':
         rayWidth = math.max(value, 0.1);
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  /// Sets the value [name] of the section to a colour or a direction. Returns
+  /// false for a name that the section does not have as one.
+  bool setVector(String name, List<double> value) {
+    switch (name) {
+      case 'beam':
+        beam = value;
+      case 'beam_from':
+        final [x, y, z] = value;
+        final long = math.sqrt(x * x + y * y + z * z);
+        if (long > 0) beamFrom = [x / long, y / long, z / long];
       default:
         return false;
     }

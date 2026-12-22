@@ -195,8 +195,12 @@ class VibrantValues {
       case 'grade.lift':
         lift = tint();
       default:
-        if (name.startsWith('fog.') && fog.set(name.substring(4), number())) {
-          return;
+        if (name.startsWith('fog.')) {
+          final key = name.substring(4);
+          final known = value is List
+              ? fog.setVector(key, tint())
+              : fog.set(key, number());
+          if (known) return;
         }
         if (name.startsWith('sky.')) {
           final key = name.substring(4);

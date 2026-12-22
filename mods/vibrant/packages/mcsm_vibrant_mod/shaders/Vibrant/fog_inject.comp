@@ -146,6 +146,10 @@ void main() {
   float density = cb0.air.x * exp(-max(p.y - cb0.air.z, 0.0) * cb0.air.y);
   vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view) +
                localLights(p, uv, middle, to - from, view);
+  if (cb0.beam.r + cb0.beam.g + cb0.beam.b > 0.0) {
+    light += cb0.beam.rgb * (waveRays(p, cb0.beamDirection.xyz) *
+                             phase(dot(cb0.beamDirection.xyz, view)));
+  }
   vec4 now = vec4(light * density, density);
 
   float keep = cb0.lastCamera.w;

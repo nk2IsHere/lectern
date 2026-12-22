@@ -104,7 +104,7 @@ void main() {
         if (b['sampler'] case final int s) expect(names[s], b['name']);
       }
       for (final b in record.blocks) {
-        expect(b.rows, b.name == 'Fog' ? 32 : 768, reason: '$id ${b.name}');
+        expect(b.rows, b.name == 'Fog' ? 34 : 768, reason: '$id ${b.name}');
       }
     }
   });
