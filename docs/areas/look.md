@@ -377,6 +377,23 @@ scenes, the scenes drawn over it and the render textures keep the shipped steps.
 
 A mod's programs are an entry of the player's `prismarine.yaml` and its asset folder joins `FramePrograms.outputs`.
 
+A look can also light the surfaces of S2's scenes (`FrameLookPasses.surfaces`, `surface_look.dart`). It gives each
+material physically based values and each scene the strength of its lights. A diffuse or specular standard material
+outside of a cinematic rig then draws its main pass with the pixel stage `mesh/mesh_lit` in the place of
+`mesh/mesh_clustered` (`builder/lit_effect.dart`). A material with a vertex function, such as leaves in the wind, keeps
+the vertex stage of its library form and takes the same pixel stage. Characters, custom surfaces, unlit skies and the UI
+views keep the shipped programs. The values are in bits of the standard block that the shipped programs leave at zero
+(`SurfaceBits`) and the light is in rows of BufferScene that only the exe's line drawing and its old fog read
+(`SurfaceLight`, `bodies/look_values.glsl`). Other surfaces than the last frame's make every mesh draw anew
+(`takeSurfaces`).
+
+`mesh_lit` reads the lights of `bodies/mesh_light.glsl` with the shipped diffuse terms, which keep the brightness of a rough
+block (`bodies/lit_light.glsl`). It adds a GGX highlight per light, light through leaves and a reflection of a sky that
+it computes from three colours, a skyline and clouds. The reflection takes its strength from the lightmap and the ambient
+light at the surface. A capture of the scene's sky dome would need a pass with a cube map and its filter per scene. The
+brightness of the texels gives the block a relief and varies its roughness (`bodies/lit_material.glsl`). The second
+target of the main pass receives the glow in x and the share of a bright highlight in y.
+
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
 rows are in the Graphics tab. `mods/vibrant/look/scenes.yml` holds the values of the look with defaults and the
 differences of single scenes. The player reads it again when an option of the look changes. Its passes at 3840 by 2160
@@ -390,6 +407,11 @@ are these.
 | `look.exposureHistogram` | every fourth pixel in each direction | buffer of 256 counts | Compute |
 | `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
 | `look.grade` in `postColor` | 3840 by 2160 | the grading's | Bloom, exposure, vignette, colour and the filmic curve |
+
+`mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its name. Its `emissive` decides what
+blooms, together with the glow of the game's own data. A texture with `glows: false` never blooms. The section `light` of
+`scenes.yml` holds the strength of the sun, the lamps and the ambient light, the section `shadow` the style of the sun's
+shadow edge, soft, crisp or blocky on a grid of texels.
 
 They replace the glow, which is eight passes with a composite at full size in S2. The output pass of the `hdr` mod
 stays the last one. In the extended range the curve goes on above 1 up to the value `peak`.
@@ -437,6 +459,11 @@ stays the last one. In the extended range the curve goes on above 1 up to the va
 
 ## Open items
 
+- `mesh_lit` was seen in offline stills of Beacon Town and of the treasure room with the plan's own blocks, a shadow map
+  of the test's own and no ambient occlusion. Not checked: the player, the pulled forms, Vulkan, its GPU time, the
+  other scenes and the blocky shadow. A character in the sun keeps the shipped strength beside a brighter wall. S1 has
+  no lit surfaces, and its bloom takes the glow of the game's data alone. Custom surfaces, such as the water and 1.4 %
+  of the triangles of Beacon Town's sets, keep the shipped light.
 - The vibrant look was built and checked without a GPU. Not checked: its frames, its GPU time on the RTX, its Metal
   programs in the player and its values, which are first estimates for every scene.
 - Texture packs, checked on Linux (`$MCSM_DATA/evidence/mods-packs/`): captures of Ep201's Treasure Room and of Ep101's

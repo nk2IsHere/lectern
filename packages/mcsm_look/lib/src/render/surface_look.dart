@@ -115,6 +115,10 @@ final class SurfaceLight {
   /// which a highlight blooms.
   double reflectance = 0.04, bloomFrom = 1.5;
 
+  /// The strength of the skyline and the clouds that a smooth surface
+  /// reflects, and the share of the key light's colour that turns white.
+  double skyline = 0, white = 0;
+
   /// The rows of BufferScene that the values fill, in the order of
   /// `bodies/look_values.glsl`.
   static const rows = [1, 19, 20, 21, 22, 23];
@@ -125,7 +129,7 @@ final class SurfaceLight {
     ...zenith, sky,
     ...horizon, highlights,
     ...ground, through,
-    reflectance, bloomFrom, 0, 0,
+    reflectance, bloomFrom, skyline, white,
   ]);
 
   /// Writes the values into the block [scene]. They no longer change after

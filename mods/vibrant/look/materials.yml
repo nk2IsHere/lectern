@@ -14,7 +14,7 @@
 # light        shipped for a texture that keeps the light of the original game
 fallback: {metalness: 0, roughness: 0.82, variation: 0.25, relief: 0.35, subsurface: 0}
 materials:
-  # The sky, painted backgrounds, effects and pictures of the screens.
+  # The sky, painted backgrounds and the textures of the screens.
   - match: ['*skydome*', '*skyDome*', 'tile_clouds*', '*Sky_*', 'obj_moon*', 'obj_sun*', 'obj_star*']
     light: shipped
     glows: false
@@ -27,7 +27,8 @@ materials:
   - {match: ['tile_lamp*', 'tile_stoneGlow*', '*glowstone*', '*lantern*', '*Lantern*'], roughness: 0.35, emissive: 4.5, from: 0.45}
   - {match: ['*torchRedstone*', '*redstoneTorchOn*'], roughness: 0.7, emissive: 6, from: 0.4}
   - {match: ['*torch*', '*Torch*'], roughness: 0.8, emissive: 7, from: 0.62}
-  - {match: ['obj_endRod*', 'obj_beacon*', 'tile_beacon*'], roughness: 0.2, emissive: 5, from: 0.6}
+  - {match: ['obj_beacon*tlas'], metalness: 0.75, roughness: 0.16, variation: 0.1, relief: 0.4}
+  - {match: ['obj_endRod*', 'obj_beacon*', 'tile_beacon*'], roughness: 0.2, emissive: 4, from: 0.75}
   - {match: ['*lava*', '*Lava*', 'tile_magma*', 'fx_*ire*', 'tile_fire*'], roughness: 0.6, emissive: 6, from: 0.4}
   - {match: ['fx_*ortal*', 'tile_portal*', 'obj_portal*'], roughness: 0.2, emissive: 4, from: 0.2}
   - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*'], roughness: 0.8, emissive: 5, from: 0.6}
@@ -35,8 +36,8 @@ materials:
   # Metals.
   - {match: ['*trapdoorIron*', '*doorIron*', 'tile_bars*', '*Iron_bars*'], metalness: 0.9, roughness: 0.38, variation: 0.4, relief: 0.4}
   - {match: ['tile_ironOre*', 'tile_goldOre*', 'tile_copperOre*'], metalness: 0.2, roughness: 0.6, variation: 0.6, relief: 0.6}
-  - {match: ['tile_iron*', 'obj_ingotIron*'], metalness: 0.95, roughness: 0.3, variation: 0.4, relief: 0.25}
-  - {match: ['tile_gold*', 'obj_ingotGold*', '*Gold'], metalness: 1, roughness: 0.26, variation: 0.35, relief: 0.4}
+  - {match: ['tile_iron*', 'obj_ingotIron*'], metalness: 0.85, roughness: 0.25, variation: 0.3, relief: 0.25}
+  - {match: ['tile_gold*', 'obj_ingotGold*', '*Gold'], metalness: 0.8, roughness: 0.32, variation: 0.35, relief: 0.4}
   - {match: ['tile_copper*'], metalness: 0.95, roughness: 0.35, variation: 0.4, relief: 0.3}
   - {match: ['obj_anvil*', 'obj_hopper*', 'obj_cauldron*'], metalness: 0.8, roughness: 0.42, variation: 0.4, relief: 0.4}
   - {match: ['obj_sword*', 'obj_axe*', 'obj_pickaxe*', 'obj_helmet*', 'obj_chestplate*', 'obj_shield*'], metalness: 0.6, roughness: 0.35, variation: 0.4, relief: 0.2}
@@ -45,11 +46,11 @@ materials:
   # Gems and polished blocks.
   - {match: ['tile_diamond*', 'tile_emerald*', 'obj_diamond*', 'obj_emerald*'], metalness: 0.35, roughness: 0.16, variation: 0.3, relief: 0.4}
   - {match: ['tile_lapis*', 'tile_redstone*'], metalness: 0.1, roughness: 0.3, variation: 0.3, relief: 0.4}
-  - {match: ['tile_obsidian*'], metalness: 0.1, roughness: 0.18, variation: 0.5, relief: 0.5}
-  - {match: ['tile_quartz*'], roughness: 0.22, variation: 0.3, relief: 0.35}
+  - {match: ['tile_obsidian*'], roughness: 0.2, variation: 0.5, relief: 0.4}
+  - {match: ['tile_quartz*'], metalness: 0.12, roughness: 0.22, variation: 0.2, relief: 0.2}
   - {match: ['tile_prismarineDark*', 'tile_prismarineBricks*', 'tile_prismarineCarved*'], metalness: 0.2, roughness: 0.28, variation: 0.4, relief: 0.4}
   - {match: ['tile_prismarine*', 'tile_stonePrismarineSmooth*'], metalness: 0.1, roughness: 0.4, variation: 0.5, relief: 0.5}
-  - {match: ['tile_*DioriteSmooth*', 'tile_*AndesiteSmooth*', 'tile_*GraniteSmooth*', 'tile_*GrayB'], roughness: 0.32, variation: 0.35, relief: 0.3}
+  - {match: ['tile_*DioriteSmooth*', 'tile_*AndesiteSmooth*', 'tile_*GraniteSmooth*', 'tile_*GrayB'], metalness: 0.08, roughness: 0.32, variation: 0.35, relief: 0.3}
   - {match: ['tile_stoneDiorite*', 'tile_granite*', 'tile_stoneGranite*', 'tile_stone_Granite*'], roughness: 0.45, variation: 0.4, relief: 0.35}
   - {match: ['tile_terracottaGlazed*'], roughness: 0.2, variation: 0.2, relief: 0.2}
   - {match: ['tile_slabStone*'], roughness: 0.5, variation: 0.35, relief: 0.35}

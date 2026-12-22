@@ -33,7 +33,8 @@ uniform BufferScene {
   vec4 lookHorizon;
   vec4 lookGround;
   // x the reflectance of a surface that is no metal, y the brightness from
-  // which a highlight blooms
+  // which a highlight blooms, z the strength of the skyline and the clouds in
+  // a reflection, w the share of the key light's colour that turns white
   vec4 lookSurface;
   float sMaterialSceneTime;
 } Scene;

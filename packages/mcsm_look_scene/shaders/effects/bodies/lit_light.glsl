@@ -23,7 +23,7 @@ vec3 litHighlight(LitMaterial m, vec3 v, vec3 l) {
   float sum = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
   float f = exp2((-5.55473 * vh - 6.98316) * vh);
   vec3 fresnel = m.f0 + (1.0 - m.f0) * f;
-  return fresnel * min(a2 / (d * d) * 0.5 / max(sum, 0.00001) * nl, 64.0);
+  return fresnel * (m.gleam * min(a2 / (d * d) * 0.5 / max(sum, 0.00001) * nl, 64.0));
 }
 
 // The share of the reflected sky at this angle, Karis's fit of the
@@ -35,12 +35,34 @@ vec3 litReflectance(vec3 f0, float roughness, float nv) {
   return f0 * ab.x + ab.y;
 }
 
+float litNoise(vec2 cell) {
+  return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.547);
+}
+
 // The light that a surface of [roughness] reflects from direction [r], as a
 // factor of the ambient light at the surface. It has a sky above, a bright
-// band at the horizon and a ground.
+// band at the horizon and a ground. A smooth surface also shows a skyline of
+// blocks and blocky clouds, which give a flat side of metal or glass a
+// reflection that moves with the camera.
 vec3 litSky(vec3 r, float roughness) {
   float soft = 0.02 + roughness * 0.8;
   vec3 sky = mix(Scene.lookHorizon.rgb, Scene.lookZenith.rgb, smoothstep(0.0, 0.5 + roughness * 0.5, r.y));
+  float clear = Scene.lookSurface.z * (1.0 - smoothstep(0.15, 0.6, roughness));
+  if (clear > 0.0) {
+    float edge = 0.005 + roughness * roughness;
+    vec2 a = abs(r.xz);
+    float side = max(max(a.x, a.y), 0.001);
+    vec2 cloud = floor(r.xz / max(r.y, 0.05) * 1.5);
+    float white = step(0.62, litNoise(cloud)) * smoothstep(0.15, 0.4, r.y);
+    sky = mix(sky, Scene.lookHorizon.rgb * 1.15, white * clear * 0.6);
+    // The direction on the four sides of a cube, cut into columns.
+    float along = a.x > a.y ? r.z / side + sign(r.x) * 4.0 : r.x / side + sign(r.z) * 12.0;
+    float column = floor(along * 9.0);
+    float top = 0.6 * litNoise(vec2(column, 7.0)) * litNoise(vec2(floor(column / 4.0), 3.0)) - 0.03;
+    float built = 1.0 - smoothstep(top - edge, top + edge, r.y / side);
+    vec3 wall = Scene.lookGround.rgb * (0.4 + 0.9 * litNoise(vec2(column, floor(r.y / side * 9.0))));
+    sky = mix(sky, wall, built * clear);
+  }
   return mix(Scene.lookGround.rgb, sky, smoothstep(-soft, soft, r.y));
 }
 
@@ -69,7 +91,9 @@ void litKey(LitMaterial m, vec3 position, vec3 toEye, vec3 toX, vec3 toY, float 
     shadow = 1.0;
   }
   float visible = LightEnv.sKeyLightHBAOParam * (min(ao, shadow) - shadow) + shadow;
-  vec3 light = LightEnv.sLightEnvKeyColor * (LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x);
+  vec3 colour = LightEnv.sLightEnvKeyColor;
+  colour = mix(colour, vec3(dot(colour, vec3(0.3, 0.59, 0.11))), Scene.lookSurface.w);
+  vec3 light = colour * (LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x);
   float facing = clamp(dot(l, m.normal), 0.0, 1.0);
   float wrap = clamp(facing * LightEnv.sLightEnvKeyWrap.x + LightEnv.sLightEnvKeyWrap.y, 0.0, 1.0);
   sum.diffuse += m.diffuse * light * (wrap * visible);
@@ -186,9 +210,12 @@ LitSum litPixel(LitMaterial m, vec3 position, vec3 flatNormal, vec3 toEye) {
   around *= Scene.lookAmbient.rgb;
   sum.diffuse += (m.diffuse + m.through * 0.25) * around * ao;
 
-  float nv = clamp(dot(m.normal, toEye), 0.0, 1.0);
+  // A smooth side reflects as a whole. Facets of a relief would break its
+  // reflection into single texels of sky and ground.
+  vec3 side = normalize(mix(flatNormal, m.normal, m.roughness * 0.6));
+  float nv = clamp(dot(side, toEye), 0.0, 1.0);
   float grey = dot(around, vec3(0.3, 0.59, 0.11));
-  vec3 sky = litSky(reflect(-toEye, m.normal), m.roughness) * mix(vec3(grey), around, 0.5);
-  sum.specular += litReflectance(m.f0, m.roughness, nv) * sky * (ao * Scene.lookZenith.w);
+  vec3 sky = litSky(reflect(-toEye, side), m.roughness) * mix(vec3(grey), around, 0.5);
+  sum.specular += litReflectance(m.f0, m.roughness, nv) * sky * (ao * m.polish * Scene.lookZenith.w);
   return sum;
 }

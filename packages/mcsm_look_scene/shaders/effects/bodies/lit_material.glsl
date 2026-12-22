@@ -13,6 +13,10 @@ struct LitMaterial {
   // The reflectance at a right angle
   vec3 f0;
   float roughness;
+  // The shares of the reflected sky and of the highlights that the surface
+  // shows
+  float polish;
+  float gleam;
   vec3 emissive;
   float glow;
   // The colour of the light that comes through the surface, black for a
@@ -78,9 +82,16 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, vec3 position, vec3 normal) {
   o.normal = litRelief(s, position, normal, height, relief);
   o.diffuse = m.albedo * (1.0 - metal);
   o.f0 = mix(vec3(Scene.lookSurface.x), colour, metal);
+  // The pits of a rough block shade each other. Its dark texels would turn
+  // milky with the sky on them.
+  float smoothness = 1.0 - o.roughness;
+  o.gleam = mix(min(smoothness * 2.0, 1.0), 1.0, metal);
+  o.polish = mix(smoothness * smoothness * (0.35 + 0.65 * height), 1.0, metal);
   o.through = colour * colour * through * 2.0 + colour * through * 0.5;
   float lit = emissive > 0.0 ? smoothstep(from - 0.08, from + 0.08, height) : 0.0;
-  o.emissive = m.emissive * Scene.lookAmbient.w + colour * (emissive * lit);
+  // An emissive map holds dim values beside its lamps, which stay dim.
+  float lamp = smoothstep(0.35, 0.7, litHeight(m.emissive));
+  o.emissive = m.emissive * mix(1.0, Scene.lookAmbient.w, lamp) + colour * (emissive * lit);
   o.glow = lit * min(emissive, 1.0);
   return o;
 }

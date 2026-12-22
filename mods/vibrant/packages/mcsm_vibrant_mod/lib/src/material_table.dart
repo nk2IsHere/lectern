@@ -53,6 +53,7 @@ class MaterialTable extends SurfaceLook {
   /// Returns the values of the base texture [name].
   SurfaceValues ofTexture(String name) => _byTexture[name] ??= _find(name);
 
+  // alloc-cold: once per texture.
   SurfaceValues _find(String name) {
     for (final (patterns, values) in _entries) {
       if (patterns.any((p) => p.hasMatch(name))) return values;
@@ -130,5 +131,7 @@ SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..bloomFrom = v.bloomFrom
   ..through = v.through
   ..reflectance = v.reflectance
+  ..skyline = v.skyline
+  ..white = v.sunWhite
   ..edge = v.shadowStyle == 'soft' ? 1 : v.shadowContrast
   ..cells = v.shadowStyle == 'blocky' ? v.shadowTexels : 0;
