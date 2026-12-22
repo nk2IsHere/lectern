@@ -18,7 +18,8 @@ class VibrantValues {
   List<double> shadows = const [1, 1, 1], highlights = const [1, 1, 1];
 
   /// Reads the values of [scene] from the text [yaml] of a scenes.yml. The
-  /// section `display_values` applies when [displayValues] is true. Throws a
+  /// section `display_values` applies when [displayValues] is true and a
+  /// section of `groups` for the scenes that it lists. Throws a
   /// [FormatException] for a text of another form.
   factory VibrantValues.read(
     String yaml,
@@ -31,9 +32,20 @@ class VibrantValues {
     }
     final out = VibrantValues().._apply(doc['defaults'], 'defaults');
     if (displayValues) out._apply(doc['display_values'], 'display_values');
+    final name = scene.toLowerCase();
+    if (doc['groups'] case final Map groups) {
+      for (final MapEntry(:key, :value) in groups.entries) {
+        if (value is! Map || value['scenes'] is! List) {
+          throw FormatException('scenes.yml: groups.$key has no scenes.');
+        }
+        final of = (value['scenes'] as List).map((s) => '$s'.toLowerCase());
+        if (of.contains(name)) {
+          out._apply({...value}..remove('scenes'), 'groups.$key');
+        }
+      }
+    }
     final scenes = doc['scenes'];
     if (scenes is Map) {
-      final name = scene.toLowerCase();
       for (final MapEntry(:key, :value) in scenes.entries) {
         if ('$key'.toLowerCase() == name) out._apply(value, '$key');
       }

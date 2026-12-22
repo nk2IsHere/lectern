@@ -24,9 +24,10 @@ void main() {
   float t = fogSlice(min(z, cb0.depth.y)) + (noise - 0.5) / n;
   vec3 at = vec3(uv.xy, clamp(t - 0.5 / n, 0.5 / n, 1.0 - 0.5 / n));
   vec4 fog = textureLod(sampler3D(integrated, s0), at, 0.0);
-  // The first slice starts at the camera.
+  // The first slice starts at the camera. The fog keeps its value behind the
+  // grid, where the scene's own fog goes on, and fades before the sky.
   float share = clamp(z / fogDepth(1.0 / n), 0.0, 1.0);
-  share *= mix(1.0, cb0.scatter.w, smoothstep(cb0.depth.y, cb0.depth.y * 3.0, z));
+  share *= mix(1.0, cb0.scatter.w, smoothstep(cb0.depth.y * 2.0, cb0.depth.y * 4.0, z));
   vec3 light = fog.rgb * share;
   light = mix(light, dot(light, vec3(0.3, 0.59, 0.11)) * cb0.tint.rgb, cb0.tint.w);
   color = vec4(light * cb0.bias.w, mix(1.0, fog.a, share));

@@ -23,7 +23,11 @@ class _Frames {
   final screens = DrawKeep();
   int _frame = 0;
 
-  FramePlan next({bool light = true}) {
+  FramePlan next({
+    bool light = true,
+    double height = 0,
+    String scene = 'adv_one',
+  }) {
     final c = FrameContext(
       ShaderIndex.empty(const FolderSource('none')),
       width: 1920,
@@ -34,11 +38,11 @@ class _Frames {
     inputs.begin(
       c,
       frame: _frame++,
-      scene: 'adv_beaconTown.scene',
+      scene: '$scene.scene',
       camera: CameraState(
         agent: 'cam',
         keys: (k) => null,
-        position: const [0, 0, 0],
+        position: [0, height, 0],
         rotation: const [0, 0, 0, 1],
         fovDegrees: 50,
         near: 0.1,
@@ -48,6 +52,7 @@ class _Frames {
     );
     inputs[FrameInput.sceneColour] = const TargetTexture('scene');
     inputs[FrameInput.depth] = const TargetTexture('depth');
+    inputs.view.position[1] = height;
     if (light) {
       inputs
         ..light.list = _lights
@@ -158,23 +163,34 @@ void main() {
 
   test('a scene with fog near the camera has denser air', () {
     final v = FogValues()
-      ..density = 0.01
+      ..density = 0.002
       ..sceneShare = 0.5;
-    expect(v.scatteringOf(0, 0, 0), 0.01);
-    expect(v.scatteringOf(0.02, 0, 1), closeTo(0.01 + 0.01 * math.ln2, 1e-9));
-    expect(v.scatteringOf(0.02, 150, 1), lessThan(0.011));
-    expect(v.scatteringOf(10, 0, 1), 0.07);
+    expect(v.scatteringOf(0, 0, 0), 0.002);
+    expect(v.scatteringOf(0.02, 0, 1), closeTo(0.002 + 0.01 * math.ln2, 1e-9));
+    expect(v.scatteringOf(0.02, 150, 1), lessThan(0.0025));
+    expect(v.scatteringOf(10, 0, 1), 0.014);
   });
 
-  test('every value of the section has a default in scenes.yml', () {
-    final v = VibrantValues.read(
+  test('a scene takes the values of its group', () {
+    FogValues of(String scene) => VibrantValues.read(
       File('../../look/scenes.yml').readAsStringSync(),
-      'adv_beaconTown',
+      scene,
       displayValues: false,
     ).fog;
-    expect(v.density, 0.008);
-    expect(v.open, 0.25);
-    expect(v.lamps, 1);
-    expect(v.set('no_value', 1), isFalse);
+    expect(of('adv_rivalTownTreasureRoom').sun, 1);
+    expect(of('adv_orderHallTreasureRoom201').sun, 1.5);
+    expect(of('adv_beaconTown').density, 0.001);
+    expect(of('adv_beaconTownAlley').lamps, 5);
+    expect(of('adv_beaconTown').set('no_value', 1), isFalse);
+  });
+
+  test('the ground is at the lowest height of the camera in a scene', () {
+    final frames = _Frames();
+    double ground(double y, String scene) =>
+        _block(frames.next(height: y, scene: scene))[42];
+    expect(ground(20, 'adv_one'), 20);
+    expect(ground(2, 'adv_one'), 2);
+    expect(ground(20, 'adv_one'), 2);
+    expect(ground(20, 'adv_two'), 20);
   });
 }

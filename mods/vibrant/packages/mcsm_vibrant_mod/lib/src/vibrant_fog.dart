@@ -32,6 +32,11 @@ class VibrantFog {
   LookInputs? _inputs;
   int _frame = 0;
 
+  /// The lowest height of the camera in the scene so far, which is close to
+  /// the ground.
+  double _lowest = 0;
+  String? _scene;
+
   final _block = Float32List(32 * 4);
   late final _bytes = _block.buffer.asUint8List();
   late final _bits = _block.buffer.asUint32List();
@@ -129,6 +134,10 @@ class VibrantFog {
     _filled = true;
     _inputs = f;
     _frame = fresh ? 0 : _frame + 1;
+    if (f.scene != _scene || c.position[1] < _lowest) {
+      _scene = f.scene;
+      _lowest = c.position[1];
+    }
     for (var i = 0; i < 3; i++) {
       b
         ..[i] = c.position[i]
@@ -167,10 +176,8 @@ class VibrantFog {
       ..[38] = math.log(far / _near)
       ..[40] = density
       ..[41] = v.heightFalloff
-      ..[42] = v.base ?? c.position[1]
-      ..[43] = v.cover
+      ..[42] = v.base ?? _lowest
       ..[47] = v.sun > 0 ? l.cascades.toDouble() : 0
-      ..[51] = v.open
       ..[56] = v.anisotropy
       ..[57] = v.lamps * 0.25
       ..[58] = v.largest

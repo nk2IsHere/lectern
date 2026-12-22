@@ -22,13 +22,11 @@ uniform Fog {
   // x the near end, y the far end, z the log of far over near
   vec4 depth;
   // x the scattering per metre, y its falloff per metre of height, z the
-  // height of the full density, w the share of the scattered light that the
-  // air takes from the scene behind it
+  // height of the full density
   vec4 air;
   // rgb the key light, w its cascades
   vec4 sun;
-  // xyz the direction towards the key light, w the share of its light that
-  // the air of an open place scatters
+  // xyz the direction towards the key light
   vec4 sunDirection;
   // rgb the ambient light
   vec4 ambient;

@@ -33,18 +33,15 @@ vec4 halves(uvec2 v) {
 
 #include "Vibrant/bodies/fog_shadow.glsl"
 
-// Half of the light scatters evenly and half after Henyey and Greenstein,
-// which keeps the beams visible with the sun behind the camera. 1 is the
-// mean over all directions.
+// One forward lobe after Henyey and Greenstein with a small even part. 1 is
+// the mean over all directions. The lobe levels off towards the sun, where
+// it would turn the scene white.
 float phase(float cosine) {
   float g = cb0.scatter.x;
   float d = max(1.0 + g * g - 2.0 * g * cosine, 1e-3);
-  return 0.5 + 0.5 * min((1.0 - g * g) / (d * sqrt(d)), 6.0);
+  float lobe = (1.0 - g * g) / (d * sqrt(d));
+  return 0.05 + 0.95 * lobe / (1.0 + 0.1 * lobe);
 }
-
-// The distance over which the light around a point counts as its
-// surroundings, in metres.
-const float AROUND = 6.0;
 
 vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
   if (cb0.sun.w < 0.5) return vec3(0.0);
@@ -58,21 +55,7 @@ vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
       : mapVisible(at.xy, cascadeLayer(at.w), at.z,
                    clamp(log2(froxel * scale * MAP_SIDE), 0.0, 4.0));
   }
-  seen /= float(count);
-  // A beam is light between shadows. The air of an open place scatters a
-  // share of the light, which keeps it clear.
-  float around = 1.0;
-  vec4 at = cascadeAt(cb0.camera.xyz + ray * middle, middle, scale);
-  if (at.w >= 0.0) {
-    float d = AROUND * scale, layer = cascadeLayer(at.w);
-    float lod = clamp(log2(d * MAP_SIDE), 0.0, 4.0);
-    around = 0.25 * (mapVisible(clamp(at.xy + vec2(d, d), 0.0, 1.0), layer, at.z, lod) +
-                     mapVisible(clamp(at.xy + vec2(-d, d), 0.0, 1.0), layer, at.z, lod) +
-                     mapVisible(clamp(at.xy + vec2(d, -d), 0.0, 1.0), layer, at.z, lod) +
-                     mapVisible(clamp(at.xy + vec2(-d, -d), 0.0, 1.0), layer, at.z, lod));
-  }
-  float share = mix(1.0, cb0.sunDirection.w, smoothstep(0.3, 1.0, around));
-  return cb0.sun.rgb * (seen * share * phase(dot(cb0.sunDirection.xyz, view)));
+  return cb0.sun.rgb * (seen / float(count) * phase(dot(cb0.sunDirection.xyz, view)));
 }
 
 vec3 localLight(int i, vec3 p, float thick, vec3 view) {
@@ -103,12 +86,12 @@ vec3 localLight(int i, vec3 p, float thick, vec3 view) {
   // The scene's lights fall off without a bright core. The light in the air
   // falls off with the square of the distance, which is what shows a lamp's
   // place. The slice's thickness widens the core that its samples can miss.
-  float size = min(1.0 / inverse, 12.0);
-  reach *= beam ? cb0.image.z
+  float size = min(1.0 / inverse, 6.0);
+  reach *= beam ? cb0.image.z * phase(dot(L, view))
     : cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick);
   uvec4 c = lights.colours[i];
   vec3 colour = vec3(uvec3(c.x, c.x >> 8, c.x >> 16) & 0xffu) * 0.003921569;
-  return colour * colour * (unpackHalf2x16(c.z).x * reach * phase(dot(L, view)));
+  return colour * colour * (unpackHalf2x16(c.z).x * reach);
 }
 
 vec3 localLights(vec3 p, vec2 uv, float z, float thick, vec3 view) {

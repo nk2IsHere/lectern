@@ -5,12 +5,12 @@ import 'dart:math' as math;
 /// The values of the fog. A new object has no fog.
 class FogValues {
   double density = 0, sceneShare = 0, heightFalloff = 0, distance = 100;
-  double cover = 0, sky = 1, ambient = 0;
-  double sun = 0, open = 1, whiten = 0, anisotropy = 0;
+  double sky = 1, ambient = 0;
+  double sun = 0, whiten = 0, anisotropy = 0;
   double lamps = 0, largest = 60;
 
   /// The height up to which the air has the full density, or null for the
-  /// camera's height.
+  /// lowest height of the camera so far in the scene.
   double? base;
 
   /// Sets the value [name] of the section. Returns false for a name that the
@@ -27,16 +27,12 @@ class FogValues {
         base = value;
       case 'distance':
         distance = math.max(value, 2);
-      case 'cover':
-        cover = value;
       case 'sky':
         sky = value;
       case 'ambient':
         ambient = value;
       case 'sun':
         sun = value;
-      case 'open':
-        open = value;
       case 'whiten':
         whiten = value;
       case 'anisotropy':
@@ -61,7 +57,7 @@ class FogValues {
     return sum < _densest ? sum : _densest;
   }
 
-  /// The largest scattering per metre, at which 10 metres of air show half
-  /// of the light that they receive.
-  static const _densest = 0.07;
+  /// The largest scattering per metre. 50 metres of this air hide half of
+  /// what is behind them.
+  static const _densest = 0.014;
 }
