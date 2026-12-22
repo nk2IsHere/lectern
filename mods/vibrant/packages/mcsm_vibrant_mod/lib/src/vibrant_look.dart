@@ -247,8 +247,8 @@ class VibrantPasses extends FrameLookPasses {
       ..[23] = v.vibrance;
     for (var i = 0; i < 3; i++) {
       g
-        ..[16 + i] = v.shadows[i]
-        ..[20 + i] = v.highlights[i];
+        ..[16 + i] = v.shadows[i] * f.shadowCast[i]
+        ..[20 + i] = v.highlights[i] * f.highlightCast[i];
     }
     for (var i = 0; i < 7; i++) {
       g[24 + i] = tint[i];

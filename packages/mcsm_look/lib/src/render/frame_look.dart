@@ -116,6 +116,11 @@ final class LookInputs {
   /// known at the grading.
   double gradingStops = 0;
 
+  /// The colour that the scene's shipped grading gives a dark and a bright
+  /// grey, as factors with the luminance 1.
+  final shadowCast = Float64List.fromList(const [1, 1, 1]),
+      highlightCast = Float64List.fromList(const [1, 1, 1]);
+
   /// True for a scene colour and a graded frame in display values, false for
   /// linear light.
   bool displayValues = false;
@@ -183,6 +188,8 @@ final class LookInputs {
     if (other || this.scene.isEmpty) _nameScene(scene);
     reset = cut || other || frame != _last + 1;
     gradingStops = 0;
+    shadowCast.fillRange(0, 3, 1);
+    highlightCast.fillRange(0, 3, 1);
     _last = frame;
     for (var i = 0; i < vignette.length; i++) {
       vignette[i] = 0;
