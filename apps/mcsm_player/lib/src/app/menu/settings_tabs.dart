@@ -13,6 +13,7 @@ import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import '../launch/graphics_options.dart' show graphicsOptions;
 import '../launch/launcher.dart' show inputChoices, selectedInput;
+import '../mods/mods_rows.dart';
 import '../platform/bindings.dart';
 import '../platform/frame_delivery.dart';
 import '../platform/frame_rate_limit.dart';
@@ -55,6 +56,7 @@ const settingsTabIds = [
   'display',
   'graphics',
   'gameplay',
+  modsTabId,
   'game',
 ];
 
@@ -83,6 +85,9 @@ abstract interface class SettingsHost {
 
   /// The changes since Settings opened or since the last Apply.
   UiSettingsChanges get settingsChanges;
+
+  /// The player's mods.
+  ModsView get mods;
 
   void open(String page);
   void back();
@@ -118,6 +123,7 @@ List<UiSettingsTab> settingsTabs(SettingsHost m) {
     c.track(_display(m)),
     c.track(_graphics(m)),
     c.track(_gameplay(m)),
+    c.track(modsTab(m.mods)),
   ];
 }
 
@@ -142,6 +148,8 @@ UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
       quit: m.widget.onExit,
     ),
   ],
+  // The way back from a mod's page returns to its row.
+  focus: m.focusOf['settings'],
   tab: m.settingsTab,
   onTab: m.setSettingsTab,
   onBack: m.back,

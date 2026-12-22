@@ -1,0 +1,269 @@
+// The mods in the main menu, where the player adds, switches, orders and
+// removes them. Its questions are popups of the menu.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_setup/mcsm_setup.dart'
+    show ModInstaller, ModRefused, StagedMod;
+import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:mcsm_update/mcsm_update.dart' show releaseRepository;
+
+import '../platform/open_outside.dart';
+import 'mods_mark.dart';
+import 'mods_rows.dart';
+
+/// The guide to mods.
+const modGuideUrl =
+    'https://github.com/$releaseRepository/blob/main/docs/modding.md';
+
+/// The menu under the mods, which shows their popups and their pages.
+abstract interface class ModsMenu {
+  bool get mounted;
+  void showQuestion(String header, String message, List<UiPopupButton> buttons);
+
+  /// Closes the popup, or goes back a page without one.
+  void back();
+  void openMod(PlayerMod m);
+
+  /// Closes the page of [m] and drops its changes.
+  void modGone(PlayerMod m);
+}
+
+final class MenuMods extends ModsView with ChangeNotifier {
+  MenuMods(this._menu);
+
+  final ModsMenu _menu;
+
+  /// The file and folder pickers, which a test replaces.
+  Future<String?> Function() pickZip = _pickZip;
+  Future<String?> Function() pickFolder = _pickFolder;
+
+  Map<String, ModErrors>? _errors;
+  Set<String>? _overlays;
+  StagedMod? _asked;
+  bool _checking = false, _closed = false;
+  String? _copied;
+
+  @override
+  String? get fixed => null;
+
+  @override
+  String? get busy => _checking ? 'Lectern is checking the mod.' : null;
+
+  /// Reads the mods, their errors and the game folder again.
+  void refresh() {
+    PlayerMods.forget();
+    _errors = null;
+    _overlays = null;
+    _copied = null;
+    _changed();
+  }
+
+  void _changed() {
+    if (!_closed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    popupClosed();
+    super.dispose();
+  }
+
+  @override
+  bool fits(PlayerMod m) {
+    final o = _overlays ??= {
+      if (Directory(gameDir()) case final d when d.existsSync())
+        for (final e in listSlashed(d))
+          if (e is Directory) baseNameOf(e.path),
+    };
+    return m.dependencies.any(o.contains);
+  }
+
+  @override
+  ModErrors? errorsOf(PlayerMod m) => (_errors ??= PlayerMods.errors())[m.id];
+
+  @override
+  void open(PlayerMod m) => _menu.openMod(m);
+
+  @override
+  void setOption(PlayerMod m, ModOption o, Object value) {
+    PlayerMods.setOption(m.id, o.id, value);
+    _changed();
+  }
+
+  @override
+  void setOn(PlayerMod m, bool on) {
+    PlayerMods.setOn(m.id, on);
+    _changed();
+  }
+
+  @override
+  void move(PlayerMod m, int by) {
+    PlayerMods.move(m.id, by);
+    _changed();
+  }
+
+  @override
+  void help() => unawaited(openUrl(modGuideUrl));
+
+  @override
+  void openModFolder(PlayerMod m) => unawaited(openFolder(m.dir));
+
+  @override
+  bool copied(PlayerMod m) => _copied == m.id;
+
+  @override
+  void copyError(PlayerMod m) {
+    final version = m.version.isEmpty ? '' : ' ${m.version}';
+    unawaited(
+      Clipboard.setData(
+        ClipboardData(
+          text:
+              '${m.name}$version (${m.id})\nLectern $playerBuildVersion, '
+              '${Platform.operatingSystem}\n${modError(this, m) ?? ''}\n',
+        ),
+      ),
+    );
+    _copied = m.id;
+    _changed();
+  }
+
+  @override
+  void addZip() => unawaited(_add(pickZip));
+
+  @override
+  void addFolder() => unawaited(_add(pickFolder));
+
+  ModInstaller get _installer => ModInstaller.standard(root: PlayerMods.root);
+
+  Future<void> _add(Future<String?> Function() pick) async {
+    if (_checking || PlayerMods.root == null) return;
+    _checking = true;
+    try {
+      final from = await pick();
+      if (from == null || !_menu.mounted) return;
+      _changed();
+      final staged = await _installer.stageInBackground(from);
+      _asked = staged;
+      _menu.mounted ? _ask(staged) : popupClosed();
+    } on ModRefused catch (e) {
+      _refused('Mod Not Added', e.reason);
+    } on Object {
+      _refused('Mod Not Added', 'Lectern could not read the mod.');
+    } finally {
+      _checking = false;
+      _changed();
+    }
+  }
+
+  void _refused(String header, String why) {
+    if (!_menu.mounted) return;
+    _menu.showQuestion(header, plainMarkup(why), [
+      UiPopupButton('OK', _menu.back),
+    ]);
+  }
+
+  /// Asks before the mod [s] goes into place.
+  void _ask(StagedMod s) {
+    final m = s.mod, old = s.replaces;
+    final name = modName(m);
+    String version(PlayerMod x) =>
+        x.version.isEmpty ? 'a version without a number' : x.version;
+    final about = [
+      if (m.author.isNotEmpty) 'By ${plainMarkup(m.author)}.',
+      'For ${modSeasons(m)}.',
+    ].join(' ');
+    _menu.showQuestion(
+      old == null ? name : 'Replace $name',
+      [
+        about,
+        if (old != null)
+          'You have ${plainMarkup(version(old))}. This is '
+              '${plainMarkup(version(m))}. Your options stay.',
+        for (final w in s.warnings.take(2)) plainMarkup(w),
+        "Mods can change the game's story and your saves. Add only mods you "
+            'trust.',
+      ].join('\n\n'),
+      [
+        UiPopupButton('Cancel', _menu.back),
+        UiPopupButton(old == null ? 'Add Mod' : 'Replace', () {
+          _asked = null;
+          _menu.back();
+          try {
+            _installer.place(s);
+          } on ModRefused catch (e) {
+            _refused('Mod Not Added', e.reason);
+          }
+          refresh();
+        }),
+      ],
+    );
+  }
+
+  /// The menu closed its popup. A mod that waited for the answer goes.
+  void popupClosed() {
+    if (_asked case final s?) {
+      _asked = null;
+      _installer.discard(s);
+    }
+  }
+
+  @override
+  void remove(PlayerMod m) => _menu.showQuestion(
+    'Remove ${modName(m)}',
+    'Lectern deletes the mod and its options. Your saves stay as they are.',
+    [
+      UiPopupButton('Cancel', _menu.back),
+      UiPopupButton('Remove', () {
+        _menu.back();
+        try {
+          _installer.remove(m.id);
+          _menu.modGone(m);
+        } on ModRefused catch (e) {
+          _refused('Mod Not Removed', e.reason);
+        }
+        refresh();
+      }),
+    ],
+  );
+
+  /// Asks about the mods after a run that ended during a session with them.
+  void askAfterUncleanEnd() {
+    if (!ModsMark.left) return;
+    _menu.showQuestion(
+      'Turn Mods Off?',
+      'Lectern closed unexpectedly while mods were on.',
+      [
+        UiPopupButton('Turn Mods Off', () {
+          PlayerMods.turnAllOff();
+          ModsMark.answered();
+          _menu.back();
+          refresh();
+        }),
+        UiPopupButton('Keep Them On', () {
+          ModsMark.answered();
+          _menu.back();
+        }),
+      ],
+    );
+  }
+}
+
+Future<String?> _pickZip() async => (await openFile(
+  acceptedTypeGroups: const [
+    XTypeGroup(
+      label: 'Mod',
+      extensions: ['zip'],
+      uniformTypeIdentifiers: ['public.zip-archive'],
+    ),
+  ],
+  confirmButtonText: 'Add',
+))?.path;
+
+Future<String?> _pickFolder() => getDirectoryPath(confirmButtonText: 'Add');

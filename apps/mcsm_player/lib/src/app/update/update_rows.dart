@@ -1,12 +1,12 @@
 // The rows of Settings, Game for the player's updates and the main page's
 // line for a new version.
 import 'dart:async';
-import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:mcsm_update/mcsm_update.dart';
 
+import '../platform/open_outside.dart';
 import 'updater.dart';
 
 /// The main page's line under its buttons while a newer version is known
@@ -206,7 +206,7 @@ UiSettingButton _newVersionRow(
   final notes = r.notes;
   final actions = [
     if (notes != null && notes.startsWith('https://'))
-      UiRowAction('Release Notes', () => unawaited(_open(notes))),
+      UiRowAction('Release Notes', () => unawaited(openUrl(notes))),
   ];
   String withAfter(String s) => after.isEmpty ? s : '$s $after';
   if (u.received case final got?) {
@@ -280,18 +280,4 @@ Future<List<String>> _pick() async {
     ],
   );
   return [for (final f in files) f.path];
-}
-
-/// Opens [url] in the system's browser.
-Future<void> _open(String url) async {
-  final (exe, args) = Platform.isMacOS
-      ? ('open', [url])
-      : Platform.isWindows
-      ? ('rundll32', ['url.dll,FileProtocolHandler', url])
-      : ('xdg-open', [url]);
-  try {
-    await Process.start(exe, args, mode: ProcessStartMode.detached);
-  } on ProcessException {
-    // Without a browser the release's page stays unopened.
-  }
 }

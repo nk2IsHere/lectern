@@ -3,6 +3,7 @@
 // sets, and over the player's options with the episode's render options.
 import 'dart:async';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
@@ -10,14 +11,31 @@ import '../menu/game_catalog.dart' show CatalogEntry;
 import '../menu/game_menu.dart' show PlayerOptions;
 import '../menu/menu_look.dart';
 import '../menu/settings_tabs.dart';
+import '../mods/mods_rows.dart';
+import '../mods/play_mods.dart';
 import '../setup/setup_controller.dart';
 
-/// The host of Settings in play. [post] sends an input of the screen
-/// `pause` to the game.
+/// The host of Settings in play. [post] sends an input of the screens
+/// `pause` and `player_mods` to the game.
 final class PlaySettings implements SettingsHost {
-  PlaySettings({required this.post});
+  PlaySettings({required this.post, required this.changed});
 
   final void Function(UiEvent e) post;
+
+  /// Called when the page to show changed.
+  final void Function() changed;
+
+  /// The mod whose page shows, by its id, and the one that showed last.
+  String? modShown, _modLeft;
+
+  @override
+  late final PlayMods mods = PlayMods(
+    post: post,
+    onOpen: (m) {
+      modShown = _modLeft = m.id;
+      changed();
+    },
+  );
 
   /// The player's options and the game folder's episodes, as the main menu
   /// has them, with the render options of the running episode.
@@ -37,6 +55,7 @@ final class PlaySettings implements SettingsHost {
   /// Reads the texts and the prefs that the screen [s] holds as the menu
   /// opens.
   void read(UiScreen s) {
+    modShown = _modLeft = null;
     _texts.clear();
     _prefs.clear();
     for (final MapEntry(:key, :value)
@@ -103,6 +122,37 @@ final class PlaySettings implements SettingsHost {
           if (!mainMenuOnly.contains(r.id)) r,
       ], body: t.body),
   ];
+
+  /// The page of Settings with the tab [tab] shown, or the page of the mod
+  /// that the player opened.
+  UiSettingsPage page(int tab, void Function(int tab) onTab) {
+    final path = [
+      text('header_pause', 'Paused'),
+      text('label_settings', 'Settings'),
+    ];
+    final mod = PlayerMods.all().where((m) => m.id == modShown).firstOrNull;
+    if (mod != null) {
+      return modPage(
+        mods,
+        mod,
+        changes: settingsChanges,
+        path: path,
+        onBack: () {
+          modShown = null;
+          changed();
+        },
+      );
+    }
+    return UiSettingsPage(
+      path: path,
+      tabs: tabs(),
+      tab: tab,
+      onTab: onTab,
+      onBack: back,
+      focus: _modLeft == null ? null : modRowId(_modLeft!),
+      changes: settingsChanges,
+    );
+  }
 
   void dispose() => _save?.cancel();
 }

@@ -60,6 +60,8 @@ import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart' show graphicsOptions;
 import '../menu/game_catalog.dart' show CatalogEntry;
 import '../menu/game_menu.dart' show PlayerOptions;
+import '../mods/mod_notice.dart';
+import '../mods/play_mods.dart' show modsScreen;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/frame_delivery.dart';

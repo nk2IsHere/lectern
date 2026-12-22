@@ -71,6 +71,14 @@ extension _PausePage on _PlayerAppState {
     return null;
   }
 
+  /// The game's screen about the player's mods, or null without mods.
+  UiScreen? _modsScreen(Session s) {
+    for (final (_, ui) in s.view.shownUis) {
+      if (ui.screens[modsScreen] case final p?) return p;
+    }
+    return null;
+  }
+
   /// Follows the screen `pause` of the frame. The menu shows as the screen
   /// opens and the game gets the keys back as it closes.
   void _watchPause(Session s) {
@@ -89,6 +97,7 @@ extension _PausePage on _PlayerAppState {
           };
         final h = p.host ??= PlaySettings(
           post: (e) => s.sim.post(ExtensionOp(p.id, e)),
+          changed: () => _panelSet(() {}),
         );
         h.read(screen);
         h.settingsChanges.apply();
@@ -123,6 +132,7 @@ extension _PausePage on _PlayerAppState {
   Widget _pauseView(Session s, Rect screen) {
     final p = _pause;
     final h = p.host!;
+    h.mods.screen = _modsScreen(s);
     final look = widget.menuSettings?.call();
     h
       ..base = look?.options.withRenderPrefs(s.renderPrefs, (k, v) {
@@ -137,17 +147,9 @@ extension _PausePage on _PlayerAppState {
       };
     final page = p.settings && h.base != null
         ? UiSettingsScreen(
-            UiSettingsPage(
-              path: [
-                h.text('header_pause', 'Paused'),
-                h.text('label_settings', 'Settings'),
-              ],
-              tabs: h.tabs(),
-              tab: p.tab,
-              onTab: (i) => _panelSet(() => p.tab = i),
-              onBack: h.back,
-              changes: h.settingsChanges,
-            ),
+            h.page(p.tab, (i) => _panelSet(() => p.tab = i)),
+            // A page of a mod keeps its focus apart from the tabs'.
+            key: ValueKey(h.modShown ?? ''),
           )
         : _pauseList(s, h);
     return Positioned.fromRect(

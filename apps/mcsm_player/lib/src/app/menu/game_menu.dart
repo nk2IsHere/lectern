@@ -11,7 +11,8 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
-import 'package:mcsm_paths/mcsm_paths.dart' show SliceOverlays, gameDir;
+import 'package:mcsm_paths/mcsm_paths.dart'
+    show PlayerMod, SliceOverlays, gameDir;
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart'
     show AudioDevice, AudioOpened;
@@ -23,6 +24,8 @@ import '../launch/args.dart' show InputDevice;
 import '../launch/audio_output.dart' show AudioOutputChoice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
+import '../mods/menu_mods.dart';
+import '../mods/mods_rows.dart' show modPageOf, modRowId, modsTabId;
 import '../platform/active_input.dart' show ActiveInputWatch;
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/window_mode.dart' show WindowModes;
@@ -221,7 +224,7 @@ class GameMenu extends StatefulWidget {
   State<GameMenu> createState() => GameMenuState();
 }
 
-class GameMenuState extends State<GameMenu> implements SettingsHost {
+class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
   @override
   PlayerOptions get options => widget.options;
 
@@ -374,7 +377,10 @@ class GameMenuState extends State<GameMenu> implements SettingsHost {
       pages.add(brightnessPage);
     }
     WindowModes.shared.addListener(_windowed);
-    WidgetsBinding.instance.addPostFrameCallback((_) => announceReady(this));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.presses.isEmpty) mods.askAfterUncleanEnd();
+      announceReady(this);
+    });
     if (widget.seasons case final given?) {
       seasons.addAll(given);
       _settleVolumes();
@@ -547,6 +553,7 @@ class GameMenuState extends State<GameMenu> implements SettingsHost {
     _cardChanged.dispose();
     _setup?.removeListener(_setupChanged);
     updater.removeListener(_setupChanged);
+    mods.dispose();
     super.dispose();
   }
 
@@ -584,9 +591,35 @@ class GameMenuState extends State<GameMenu> implements SettingsHost {
   }
 
   @override
-  void open(String page) => setState(() {
-    pages.add(page);
-  });
+  void open(String page) {
+    // The files may have changed outside Lectern.
+    if (page == 'settings') mods.refresh();
+    setState(() => pages.add(page));
+  }
+
+  @override
+  late final MenuMods mods = MenuMods(this)..addListener(_setupChanged);
+
+  @override
+  void showQuestion(
+    String header,
+    String message,
+    List<UiPopupButton> buttons,
+  ) => showPopup((header: header, message: message, buttons: buttons));
+
+  @override
+  void openMod(PlayerMod m) {
+    focusOf['settings'] = modRowId(m.id);
+    open(modPageOf(m.id));
+  }
+
+  @override
+  void modGone(PlayerMod m) {
+    settingsChanges
+      ..forget(modsTabId, modRowId(m.id))
+      ..forget(modRowId(m.id));
+    if (pages.last == modPageOf(m.id)) back();
+  }
 
   /// The Game Setup of Settings, Game, made and searched when first shown.
   SetupController get setup =>
@@ -634,6 +667,7 @@ class GameMenuState extends State<GameMenu> implements SettingsHost {
   void back() {
     if (popup != null) {
       setState(() => popup = null);
+      mods.popupClosed();
       return;
     }
     if (pages.length < 2) return;

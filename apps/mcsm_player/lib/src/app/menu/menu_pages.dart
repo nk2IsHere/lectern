@@ -9,6 +9,7 @@ import 'package:mcsm_game/mcsm_game.dart' show UserStore;
 import 'package:mcsm_paths/mcsm_paths.dart' show TracedExe;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import '../mods/mods_rows.dart' show modOfPage, modPage;
 import '../session/save_preview.dart' show previewFresh;
 import '../setup/game_tab.dart' show setupMenuPage;
 import '../setup/setup_declared.dart' show seasonEngine;
@@ -93,7 +94,8 @@ typedef MenuPage = ({
 String keyArt(int episode) => 'ui_carouselDisplay_imageEpisode$episode';
 
 /// The page [id] of [m], one of `main`, `episodes`, `episode:<overlay>`,
-/// `saves`, `choices`, `settings` and `settings:diagram`.
+/// `saves`, `choices`, `settings`, `settings:diagram` and
+/// `settings:mod:<mod>`.
 MenuPage buildMenuPage(GameMenuState m, String id) {
   final legend = [
     UiLegendEntry(
@@ -155,6 +157,26 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
       body: null,
       carousel: null,
       settings: settingsPage(m),
+    ),
+    ['settings', 'mod', ...] => (
+      page: UiMenuPage(id: id, onBack: m.back),
+      side: false,
+      backdrop: null,
+      body: null,
+      carousel: null,
+      settings: switch (modOfPage(id)) {
+        null => settingsPage(m),
+        final mod => modPage(
+          m.mods,
+          mod,
+          changes: m.settingsChanges,
+          path: [
+            m.text('label_mainmenu', 'Main Menu'),
+            m.text('label_settings', 'Settings'),
+          ],
+          onBack: m.back,
+        ),
+      },
     ),
     [setupMenuPage] => (
       page: UiMenuPage(id: id, onBack: m.back),

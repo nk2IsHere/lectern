@@ -17,6 +17,8 @@ import 'package:mcsm_player/src/app/menu/menu_kit.dart';
 import 'package:mcsm_player/src/app/menu/menu_look.dart';
 import 'package:mcsm_player/src/app/menu/menu_pages.dart';
 import 'package:mcsm_player/src/app/menu/menu_service.dart';
+import 'package:mcsm_player/src/app/menu/settings_tabs.dart'
+    show settingsTabIds;
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_player/src/app/setup/setup_controller.dart';
 import 'package:mcsm_player/src/app/update/updater.dart';
@@ -178,7 +180,7 @@ echo 'import: 4 taken, 1 kept, 0 left out'
       await tester.pump(const Duration(milliseconds: 400));
       final state = tester.state<GameMenuState>(find.byType(GameMenu));
       state.open('settings');
-      state.setSettingsTab(5);
+      state.setSettingsTab(settingsTabIds.indexOf('game'));
       await tester.pump(const Duration(milliseconds: 400));
       // The focus goes from Version down to Import Episodes.
       for (var i = 0; i < 6; i++) {

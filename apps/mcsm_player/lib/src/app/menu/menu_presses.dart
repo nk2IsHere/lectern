@@ -213,6 +213,8 @@ extension _MenuPresses on GameMenuState {
       return;
     }
     switch (p.shown?.rows.where((r) => r.id == id).firstOrNull) {
+      case UiSettingCheck(:final onOpen?):
+        onOpen();
       case UiSettingCheck(:final value, :final onChanged):
         onChanged(!value);
       case UiSettingChoice(:final values, :final index, :final onChanged):

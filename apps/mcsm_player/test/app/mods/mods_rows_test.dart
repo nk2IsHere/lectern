@@ -1,0 +1,148 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/mods/mods_rows.dart';
+import 'package:mcsm_player/src/app/mods/play_mods.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
+
+import 'mods_fixture.dart';
+
+final class _Main extends ModsView {
+  final done = <String>[];
+  Set<String> installed = {'s1', 's2'};
+
+  @override
+  String? get fixed => null;
+  @override
+  bool fits(PlayerMod m) => m.dependencies.any(installed.contains);
+  @override
+  ModErrors? errorsOf(PlayerMod m) => PlayerMods.errors()[m.id];
+  @override
+  void open(PlayerMod m) => done.add('open ${m.id}');
+  @override
+  void setOption(PlayerMod m, ModOption o, Object value) =>
+      PlayerMods.setOption(m.id, o.id, value);
+}
+
+/// The rows of the Mods page in the main menu and in play.
+void main() {
+  late ModsFixture f;
+  setUp(() => f = ModsFixture());
+  tearDown(() => f.close());
+
+  UiSettingsPage page(ModsView v, String id, [UiSettingsChanges? c]) => modPage(
+    v,
+    PlayerMods.all().firstWhere((m) => m.id == id),
+    changes: c ?? UiSettingsChanges(),
+    path: const ['Settings'],
+    onBack: () {},
+  );
+  T row<T extends UiSetting>(UiSettingsTab t, String id) =>
+      t.rows.firstWhere((r) => r.id == id) as T;
+
+  test('the list and the states', () {
+    final v = _Main();
+    expect(
+      [for (final r in modsTab(v).rows) r.label],
+      ['Add a Mod', 'Get Help', 'No mods yet'],
+    );
+    f
+      ..three()
+      ..mod('new_api', title: 'New', api: 99)
+      ..mod('other', title: 'Other', deps: 's1');
+    PlayerMods.setOn('other', true);
+    v.installed = {'s2'};
+    final t = modsTab(v);
+    expect(
+      [for (final r in t.rows.skip(3)) r.id],
+      [
+        for (final id in [
+          'play_clock',
+          'longer_choices',
+          'red_sky',
+          'new_api',
+          'other',
+        ])
+          'mod:$id',
+      ],
+    );
+    final states = {
+      for (final m in PlayerMods.all()) m.id: modState(v, m).state,
+    };
+    expect(states, {
+      'play_clock': 'On',
+      'longer_choices': 'Off',
+      'red_sky': 'Stopped',
+      'new_api': 'Needs a newer Lectern',
+      'other': 'Not for the installed seasons',
+    });
+    final stopped = row<UiSettingCheck>(t, 'mod:red_sky');
+    expect(stopped.status, 'Stopped');
+    expect(stopped.warning, contains('Sky.lua:12'));
+    expect(stopped.description, contains('Season Two'));
+    expect(row<UiSettingCheck>(t, 'mod:new_api').switchable, isFalse);
+    row<UiSettingCheck>(t, 'mod:red_sky').onOpen!();
+    expect(v.done, ['open red_sky']);
+  });
+
+  test('the options of a mod and their defaults', () {
+    f.three();
+    final v = _Main(), c = UiSettingsChanges();
+    UiSettingsTab tab() => page(v, 'play_clock', c).tabs.single;
+    PlayerMod mod() => PlayerMods.all().first;
+    row<UiSettingCheck>(tab(), 'option:greet').onChanged(false);
+    row<UiSettingChoice>(tab(), 'option:corner').onChanged(0);
+    expect(row<UiSettingSlider>(tab(), 'option:size').text, '2');
+    row<UiSettingSlider>(tab(), 'option:size').onChanged(0.75);
+    expect(mod().options, {'greet': false, 'corner': 'Left', 'size': 2.5});
+    expect(row<UiSettingSlider>(tab(), 'option:size').text, '2.5');
+    expect(c.count, 3);
+    row<UiSettingButton>(tab(), uiResetRowId).onPressed();
+    expect(mod().options, {'greet': true, 'corner': 'Right', 'size': 2.0});
+    expect(row<UiSettingButton>(tab(), uiResetRowId).enabled, isFalse);
+  });
+
+  test('the order at its ends and Copy Error', () {
+    f.three();
+    final v = _Main();
+    UiSettingButton at(String id, String what) =>
+        row<UiSettingButton>(page(v, id).tabs.single, what);
+    expect(at('play_clock', 'moveUp').enabled, isFalse);
+    expect(at('play_clock', 'moveDown').enabled, isTrue);
+    expect(at('red_sky', 'moveDown').enabled, isFalse);
+    expect(at('red_sky', 'copyError').enabled, isTrue);
+    expect(at('play_clock', 'copyError').enabled, isFalse);
+  });
+
+  test('in play only the options change', () {
+    f.three();
+    final sent = <UiEvent>[];
+    final v = PlayMods(post: sent.add, onOpen: (_) {});
+    final t = modsTab(v);
+    expect(row<UiSettingButton>(t, 'addMod').disabled, v.fixed);
+    final sky = row<UiSettingCheck>(t, 'mod:red_sky');
+    expect((sky.enabled, sky.switchable, sky.warning), (true, false, v.fixed));
+    final p = page(v, 'play_clock').tabs.single;
+    row<UiSettingChoice>(p, 'option:corner').onChanged(0);
+    expect(
+      [for (final e in sent) e.toJson()],
+      [
+        ['player_mods', 'play_clock', 'option:corner', 'Left'],
+      ],
+    );
+    expect(PlayerMods.all().first.options['corner'], 'Left');
+    for (final id in ['moveUp', 'moveDown', 'openFolder', 'removeMod']) {
+      expect(row<UiSettingButton>(p, id).disabled, v.fixed);
+    }
+    final model = UiModel()
+      ..open(modsScreen)
+      ..set(modsScreen, 'red_sky', 'errors', 2.0)
+      ..set(modsScreen, 'red_sky', 'text', 'red_sky/init.lua:1: x')
+      ..set(modsScreen, 'red_sky', 'stopped', true);
+    v.screen = model.screens[modsScreen];
+    expect(
+      row<UiSettingCheck>(modsTab(v), 'mod:red_sky').warning,
+      contains('init.lua:1'),
+    );
+  });
+}
