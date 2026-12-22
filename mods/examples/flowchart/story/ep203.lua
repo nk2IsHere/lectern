@@ -24,6 +24,7 @@ return {
         "env_prisonZombieMine#f56efbedb235b290",
       } },
     } },
+    "env_prisonZombieMine#1f592c02a570b30a",
     "env_prisonZombieMine#89b650f3e76c5de5",
     "env_prisonZombieMine_admin#2809924ed59f8c8c",
   } },

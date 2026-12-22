@@ -24,7 +24,7 @@ return {
   } },
   { title = "Finding Stella", act = 2, point = 8, choices = {
     "env_beaconTownTwisted_hunt#8c71be3918d80c3b",
-    { id = "env_beaconTownTwisted_hunt#27d20cb2158f7fb3", labels = { "Win Wink over" } },
+    "env_beaconTownTwisted_hunt#27d20cb2158f7fb3",
     "env_beaconTownTwisted_hunt#ceae15f8f1a724c4",
   } },
   { title = "Backstage", act = 2, point = 9, choices = {
