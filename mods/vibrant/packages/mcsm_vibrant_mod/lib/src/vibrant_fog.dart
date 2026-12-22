@@ -34,6 +34,10 @@ class VibrantFog {
   LookInputs? _inputs;
   int _frame = 0;
 
+  /// The game's time for the moving rays, which starts anew after an hour to
+  /// keep its precision.
+  double _time = 0;
+
   /// The lowest height of the camera in the scene so far, which is close to
   /// the ground.
   double _lowest = 0;
@@ -138,6 +142,7 @@ class VibrantFog {
     _filled = true;
     _inputs = f;
     _frame = fresh ? 0 : _frame + 1;
+    _time = _time < 3600 ? _time + f.step : 0;
     if (f.scene != _scene || c.position[1] < _lowest) {
       _scene = f.scene;
       _lowest = c.position[1];
@@ -178,9 +183,11 @@ class VibrantFog {
       ..[37] = far
       // alloc: as above
       ..[38] = math.log(far / _near)
+      ..[39] = _time
       ..[40] = density
       ..[41] = v.heightFalloff
       ..[42] = v.base ?? _lowest
+      ..[43] = v.rays
       ..[47] = v.sun > 0 ? l.cascades.toDouble() : 0
       ..[56] = v.anisotropy
       ..[57] = v.lamps * 0.25
@@ -190,7 +197,8 @@ class VibrantFog {
       ..[63] = math.exp(f.exposureStops * math.ln2)
       ..[64] = f.width.toDouble()
       ..[65] = f.height.toDouble()
-      ..[66] = sun;
+      ..[66] = sun
+      ..[67] = 1 / v.rayWidth;
     for (var i = 0; i < 3; i++) {
       b
         ..[44 + i] = sun * (key[i] + (grey - key[i]) * v.whiten)

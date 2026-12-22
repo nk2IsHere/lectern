@@ -43,6 +43,25 @@ float phase(float cosine) {
   return 0.05 + 0.95 * lobe / (1.0 + 0.1 * lobe);
 }
 
+float rayNoise(vec2 at) {
+  vec2 cell = floor(at), f = at - cell;
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 n = fract(sin(vec4(0.0, 12.9898, 78.233, 91.2228) + dot(cell, vec2(12.9898, 78.233))) * 43758.547);
+  return mix(mix(n.x, n.y, f.x), mix(n.z, n.w, f.x), f.y);
+}
+
+// The share of the light from [l] that reaches [p] through waves on a surface
+// of water, which bundle it into moving rays. Its mean is about 1.
+float waveRays(vec3 p, vec3 l) {
+  if (cb0.air.w <= 0.0) return 1.0;
+  // Each ray is a line towards the light, so all its points have one place on
+  // the plan.
+  vec2 at = (p.xz - l.xz / max(l.y, 0.3) * p.y) * cb0.image.w;
+  float t = cb0.depth.w * 0.12;
+  float n = 0.6 * rayNoise(at + vec2(t, 0.4 * t)) + 0.4 * rayNoise(at * 2.3 - vec2(0.7 * t, t) + 17.0);
+  return mix(1.0, 3.0 * smoothstep(0.42, 0.8, n), cb0.air.w);
+}
+
 vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
   if (cb0.sun.w < 0.5) return vec3(0.0);
   int count = int(cb0.forward.w);
@@ -55,7 +74,8 @@ vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
       : mapVisible(at.xy, cascadeLayer(at.w), at.z,
                    clamp(log2(froxel * scale * MAP_SIDE), 0.0, 4.0));
   }
-  return cb0.sun.rgb * (seen / float(count) * phase(dot(cb0.sunDirection.xyz, view)));
+  float rays = waveRays(cb0.camera.xyz + ray * middle, cb0.sunDirection.xyz);
+  return cb0.sun.rgb * (seen / float(count) * rays * phase(dot(cb0.sunDirection.xyz, view)));
 }
 
 vec3 localLight(int i, vec3 p, float thick, vec3 view) {
@@ -87,7 +107,7 @@ vec3 localLight(int i, vec3 p, float thick, vec3 view) {
   // falls off with the square of the distance, which is what shows a lamp's
   // place. The slice's thickness widens the core that its samples can miss.
   float size = min(1.0 / inverse, 6.0);
-  reach *= beam ? cb0.image.z * phase(dot(L, view))
+  reach *= beam ? cb0.image.z * waveRays(p, L) * phase(dot(L, view))
     : cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick);
   uvec4 c = lights.colours[i];
   vec3 colour = vec3(uvec3(c.x, c.x >> 8, c.x >> 16) & 0xffu) * 0.003921569;

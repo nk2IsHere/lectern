@@ -114,6 +114,9 @@ fog:
   # lamp.
   lamps: 1.0
   largest_lamp: 60
+  # The strength of the rays that moving waves make of the beams under water, up to 1, and their width in metres.
+  rays: 0
+  ray_width: 2
 sky:
   # The share of the painted sky that the two colours replace, up to 1, with the colour above and at the horizon in
   # linear light and the height over the horizon in which they blend.

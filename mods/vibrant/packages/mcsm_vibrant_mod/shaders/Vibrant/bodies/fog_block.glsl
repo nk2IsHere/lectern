@@ -19,10 +19,11 @@ uniform Fog {
   vec4 lastForward;
   // xyz the froxels along x, y and depth, w the depth offset of this frame
   vec4 grid;
-  // x the near end, y the far end, z the log of far over near
+  // x the near end, y the far end, z the log of far over near, w the time in
+  // seconds
   vec4 depth;
   // x the scattering per metre, y its falloff per metre of height, z the
-  // height of the full density
+  // height of the full density, w the strength of the rays that waves make
   vec4 air;
   // rgb the key light, w its cascades
   vec4 sun;
@@ -36,7 +37,7 @@ uniform Fog {
   // xyz the bias of the shadow maps, w the exposure of the scene
   vec4 bias;
   // xy the size of the scene in pixels, z the strength of the beams of large
-  // spot lights
+  // spot lights, w the rays per metre
   vec4 image;
   // rgb the tint of the scene's frame, w its share
   vec4 tint;

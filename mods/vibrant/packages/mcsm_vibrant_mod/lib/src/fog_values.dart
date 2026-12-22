@@ -9,6 +9,10 @@ class FogValues {
   double sun = 0, whiten = 0, anisotropy = 0;
   double lamps = 0, largest = 60;
 
+  /// The strength of the rays that waves of water above make of the beams,
+  /// up to 1, and their width in metres.
+  double rays = 0, rayWidth = 2;
+
   /// The height up to which the air has the full density, or null for the
   /// lowest height of the camera so far in the scene.
   double? base;
@@ -41,6 +45,10 @@ class FogValues {
         lamps = value;
       case 'largest_lamp':
         largest = value;
+      case 'rays':
+        rays = value.clamp(0, 1);
+      case 'ray_width':
+        rayWidth = math.max(value, 0.1);
       default:
         return false;
     }

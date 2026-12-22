@@ -1,11 +1,11 @@
 # The mood of each scene, a file of moods/ without its extension. A scene can change single values after it, such as
 # adv_rivalTown: {mood: golden_hour, light: {sun: 0.9}}. A scene without an entry has the mood baked_light when its
 # light is baked into the textures, else the values of moods/default.yml alone.
-adv_beaconTown: {mood: clear_noon}
+adv_beaconTown: {mood: bright_morning}
 adv_beaconTownAlley: {mood: lamp_night}
 adv_beaconTownDamaged: {mood: clear_noon}
 adv_beaconTownMapShopTwisted: {mood: clear_noon}
-adv_beaconTownOutskirts: {mood: clear_noon}
+adv_beaconTownOutskirts: {mood: bright_morning}
 adv_beaconTownRebuilt: {mood: lamp_night}
 adv_beaconTownTwisted: {mood: clear_noon}
 adv_beaconTownTwistedNight: {mood: lamp_night}
