@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-12-11)
+# State (2026-12-22)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -37,12 +37,13 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
+- Mods that players add are on main and not in a release yet: the Mods page in Settings, the installer, the limits on a mod's Lua, the `rfw` screens, texture packs and the [guide](../modding.md) with an example mod ([spec](../superpowers/specs/2026-12-21-player-mods-design.md)). The release waits for the owner's own try of the Mods page. The open checks are in [player](../areas/player.md) "Open items".
 - The owner plays 0.5.3 on Linux and Windows with a PlayStation pad; a profile of the Redstonia intro and the Nether transition on their RTX at 4K is planned (perf.md open items).
 - The spec of GPU occlusion culling, a draft on the branch `fix-occl`: it expects GPU time only (0.2–1.0 ms of S2's main pass on the M2 Pro) and starts with a census of hidden draws.
 
 ## Next (in order)
 
-- Mods, in the order of [goals](goals.md): mods that players add, then the choice flowchart as the first of them.
+- Mods, in the order of [goals](goals.md): the first release with mods that players add, then the design of the choice flowchart and of the dialog log, with mockups for the owner first.
 - Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
 - A closed session's shader shards stay registered in the engine (about 5 MB a cycle on the RTX, under 1 MB on the Mac): an engine patch ([perf](../areas/perf.md) open items).

@@ -14,9 +14,8 @@ Done goals leave this page: their results are in the area docs and their choices
 ### Mods that players add
 
 - A player adds a mod to the shipped app without a build ([decisions](decisions.md) "Code in mods, two tiers"): its Lua over PrismUI and the game's API, its screens as `rfw` files bound to the UI model, its assets and precompiled shader bundles as overlay files.
-- Status: partly there. The [design](../superpowers/specs/2026-12-21-player-mods-design.md) is written, with a Mods page in Settings and texture packs in the first release.
-  - Built: a mod is a folder with a `metadata.yml`, in the game folder or elsewhere with a pointer to it. Its files replace the game's, its declarations extend the base game's and its Lua runs beside the shipped scripts ([pipeline](../areas/pipeline.md) "The game folder", [runtime](../areas/runtime.md) "The UI mod and PrismUI"). Only our own two mods have used this so far.
-  - Missing: `rfw` screens, the settings rows of a mod's own options, a place in the player to add, turn on and remove mods, the tool for shader bundles, the limits on a mod's Lua and a guide for mod authors.
+- Status: built and on main, not released. A mod is a zip or a folder that the Mods page in Settings adds, switches, orders and removes. It holds Lua, `rfw` screens, options, texture packs and declarations ([guide](../modding.md), [design](../superpowers/specs/2026-12-21-player-mods-design.md)). The release waits for the owner's own try of the page.
+- Missing: the tool for shader bundles.
 
 ### A choice flowchart per episode (a mod)
 

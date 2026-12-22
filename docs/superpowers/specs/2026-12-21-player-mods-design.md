@@ -1,8 +1,8 @@
 # Mods that players add
 
-Status: design (2026-12-21), with the owner's decisions of 2026-12-22. The goal is "Mods that players add" in
-[goals](../../memory/goals.md). It builds the runtime tier of [decisions](../../memory/decisions.md) "Code in mods, two
-tiers".
+Status: built (2026-12-22) with the owner's decisions of 2026-12-22, not released. The goal is "Mods that players add"
+in [goals](../../memory/goals.md). It builds the runtime tier of [decisions](../../memory/decisions.md) "Code in mods,
+two tiers".
 
 ## Goal
 
