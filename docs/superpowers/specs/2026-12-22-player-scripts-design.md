@@ -15,7 +15,7 @@ episodes. It works in the released app without a build.
 1. Lua first (the owner, 2026-12-22). A mod gets a Player API in Lua. Dart modules that load into the released app are
    an experiment beside it. The owner decides on them with its numbers. Until then the decision against a Dart
    interpreter (2026-11-30) stands.
-2. The first version covers all four parts (the owner, 2026-12-22): picture and camera, input and timing, menus and
+2. The first version covers all four parts (the owner, 2026-12-22): camera and look, input and timing, menus and
    screens, saves and episodes.
 3. A player script acts from the side of the person who plays. All that it does to the game is input that the route
    records. A recording of a session with such a mod replays without the mod.
@@ -32,7 +32,7 @@ These points come from the code. None is tested yet.
 - The draw answer carries the shown camera and the build isolate makes the plan from it
   (`GameView.shownCamera`, `RuntimeFrameSource.camera`). A changed camera must reach the build isolate with the plan's
   request.
-- The sim places the reticle, the prompts and the picks with its own camera. A camera that changes in the picture alone
+- The sim places the reticle, the prompts and the picks with its own camera. A camera that changes in the drawn frame alone
   moves the world away from them.
 - No Lua runs in the main menu apart from the sessions that read its texts.
 - `UiScreens` maps the name of a screen to a Dart builder. The first registration of a name stays. A mod cannot replace
@@ -55,8 +55,8 @@ The two talk by messages. `Mod.Send(name, value)` in the game arrives as the eve
 `Player.Send(name, value)` arrives in the function of `Mod.OnMessage` at the next tick and the route records it. A value
 is a number, a text, a bool or a flat table of them.
 
-`metadata.yml` lists the parts of the player that the mod uses, such as `player: [picture, input]`. The parts are
-`picture`, `input`, `menus` and `saves`. The Mods page shows them before the mod is added. A call of a part that is not
+`metadata.yml` lists the parts of the player that the mod uses, such as `player: [camera, input]`. The parts are
+`camera`, `input`, `menus` and `saves`. The Mods page shows them before the mod is added. A call of a part that is not
 listed is an error with the line to add.
 
 ### Common calls
@@ -73,7 +73,7 @@ listed is an error with the line to add.
 |---|---|
 | `menu` | The main menu shows |
 | `session`, `sessionEnd` | A session of an episode opened or closed |
-| `scene` | The first picture of a new scene is on screen |
+| `scene` | The first frame of a new scene is on screen |
 | `cut` | The game's camera changed to another one |
 | `pause`, `resume` | The pause menu opened or closed |
 | `saved` | The game wrote a save |
@@ -85,23 +85,23 @@ listed is an error with the line to add.
 The values of `Player.Set` go to `<data folder>/mods/.data/<id>.json`. Remove on the Mods page asks whether to delete
 them. A new version of the mod keeps them.
 
-### Picture and camera
+### Camera and look
 
 | Call | Effect |
 |---|---|
 | `Player.Camera.Ease(seconds, curve, distance)` | Moves the drawn camera from its old place to the new one at each cut whose cameras are closer than `distance` |
 | `Player.Camera.Offset(t)` | Adds `right`, `up`, `forward`, `yaw`, `pitch`, `roll` and `fov` to the drawn camera |
 | `Player.Look.Set(name, value)` | Overrides an option of the Graphics tab until the session ends. The player's own setting stays |
-| `Player.Look.Grade(t)` | `exposure`, `contrast`, `saturation` and `tint` of the finished picture |
-| `Player.Look.Fade(seconds, color)` | Fades the picture out and back in |
+| `Player.Look.Grade(t)` | `exposure`, `contrast`, `saturation` and `tint` of the finished frame |
+| `Player.Look.Fade(seconds, color)` | Fades the frame to a colour and back |
 
-- The changes apply to the picture alone. The sim, the sounds and the saves do not see them.
+- The changes apply to the drawn frame alone. The sim, the sounds and the saves do not see them.
 - Lectern takes the offset and the easing back while the game aims with its camera: a reticle, a prompt, a station or
   a click in the world. The world would otherwise not be under the reticle. A mod that wants another view in free walk
   changes the game's own camera from `init.lua`, where picking follows it.
 - Easing runs in Dart with the plan's request. A mod needs no function per frame for it.
-- Easing between two places of one scene is in this version. A blend of two pictures, as between scenes, is not. It
-  needs the last picture of the old scene kept on the GPU.
+- Easing between two places of one scene is in this version. A blend of two frames, as between scenes, is not. It
+  needs the last frame of the old scene kept on the GPU.
 
 ### Input and timing
 
@@ -111,7 +111,7 @@ them. A new version of the mod keeps them.
 | `Player.Press(input, seconds)` | Presses a key, a mouse button or a pad's button for the game |
 | `Player.Speed(factor)` | The game's speed, 0.1 to 8 |
 | `Player.Hold(on)` | Stops the game's clock and starts it again |
-| `Player.Forward(target)` | Runs the game without a picture to the next `choice`, `scene` or `control` |
+| `Player.Forward(target)` | Runs the game without drawing to the next `choice`, `scene` or `control` |
 
 - A function of the event `key` or `pad` that returns true takes the press. The game does not get it. Escape and Start
   always reach the pause menu.
@@ -179,7 +179,7 @@ experimental and warns of changes and removal. The experiment answers these ques
 
 1. Does our patched engine build with the flag for Linux x64, and does the release build of Lectern still pass D1?
 2. The size of the app and its frame times with the flag and no module, against the same build without it.
-3. Does `mods/hdr` load as a module into the released app and draw the same picture?
+3. Does `mods/hdr` load as a module into the released app and draw the same frames?
 4. The time of a call from the app into a module and back, and of a loop in a module, against compiled Dart.
 5. Does a module of one build of Lectern load into the next one, and with which error if not?
 
@@ -202,9 +202,9 @@ Each step ends with a landing.
    the page, the parts in `metadata.yml`.
 2. **Input and timing.** Keys and pads, actions in Controls, `Press`, `Speed`, `Hold`, `Forward`.
 3. **Menus and screens.** The menu entry, screens in the main menu, then the replaced screens from `subtitle` on.
-   Pictures of the menu entry go to the owner first.
+   Screenshots of the menu entry go to the owner first.
 4. **Saves and episodes.** The lists, then `Player.Start`.
-5. **Picture and camera.** Easing and offset, then the look.
+5. **Camera and look.** Easing and offset, then the look.
 6. **The guide and an example.** A mod with a key for the speed, a page in the main menu with the play time per episode
    and other subtitles.
 

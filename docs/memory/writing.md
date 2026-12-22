@@ -181,6 +181,9 @@ The project is "mcsm", in lower case, also at the start of a sentence. The game 
 seasons are "S1" and "S2". The shipped executables are "GameApp.exe" for S1 and "Minecraft2.exe" for S2, or "the
 exe" where the season is clear.
 
+The result of a render is a "frame", never a "picture". An asset is a "texture" or an "image", and a capture is a
+"screenshot". "Picture" stays only as the name of the widget and the folder of a mod's screens.
+
 ## Check before handing over
 
 Reread new text against these rules while writing it. Then search the added lines for these.
@@ -188,6 +191,7 @@ Reread new text against these rules while writing it. Then search the added line
 - The openers What, Where, How, Who, Whether, When, Which and Why.
 - A sentence that ends in "by", "under", "in", "on", "for", "with", "to" or "from".
 - The banned words of the list above.
+- "Picture" for a frame, a texture or a screenshot.
 - ", so ", "so that", "because", "unlike" and ", and ".
 - A dash, a colon or a semicolon inside a comment.
 
