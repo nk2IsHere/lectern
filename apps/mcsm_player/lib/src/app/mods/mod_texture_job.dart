@@ -2,6 +2,7 @@
 // page.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -31,12 +32,20 @@ final class ModTextureJob extends ChangeNotifier {
   String? get failure => _failure;
   String? _failure;
 
-  /// The mods with textures to prepare for the converted game, those that
-  /// are on.
-  static List<PlayerMod> wanted({String? game}) => [
-    for (final m in PlayerMods.all())
-      if (m.on && ModTextures.wanted(m, game ?? gameDir())) m,
-  ];
+  /// The ids of the mods with textures to prepare for the converted game,
+  /// those that are on. It reads the description of every overlay of the
+  /// game, about 0.4 seconds of work, on another isolate.
+  static Future<Set<String>> wanted({String? game}) {
+    final root = PlayerMods.root, dir = game ?? gameDir();
+    if (root == null) return Future.value(const {});
+    return Isolate.run(() {
+      PlayerMods.root = root;
+      return {
+        for (final m in PlayerMods.all())
+          if (m.on && ModTextures.wanted(m, dir)) m.id,
+      };
+    });
+  }
 
   /// Prepares the textures of [m]. Returns whether they are ready. A second
   /// call while one runs returns false.

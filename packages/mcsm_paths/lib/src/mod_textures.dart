@@ -113,9 +113,9 @@ abstract final class ModTextures {
     return '${sha256.convert(utf8.encode(lines.join('\n')))}';
   }
 
-  // alloc-cold: once per open of the Mods page or press of a row.
+  // alloc-cold: once per change of the mods.
   /// Whether [m] has textures that `mcsm mods prepare` has not made for the
-  /// game folder [game].
+  /// game folder [game]. It reads the description of every overlay there.
   static bool wanted(PlayerMod m, String game) {
     if (m.problem != null || of(m).isEmpty) return false;
     return _record(m)?['stamp'] != stampOf(m, game);

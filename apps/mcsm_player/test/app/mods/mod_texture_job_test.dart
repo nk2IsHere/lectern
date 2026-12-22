@@ -69,6 +69,21 @@ void main() {
     expect(j.failure, isNull);
   });
 
+  test('a mod that is on and has textures is wanted', () async {
+    final game = '${tmp.path}/game';
+    File('$game/s2/metadata.yml')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('');
+    PlayerMods.setOn('pack', true);
+    expect(await ModTextureJob.wanted(game: game), isEmpty);
+    File('${mod.dir}/textures/a.png')
+      ..parent.createSync()
+      ..writeAsStringSync('');
+    expect(await ModTextureJob.wanted(game: game), {'pack'});
+    PlayerMods.setOn('pack', false);
+    expect(await ModTextureJob.wanted(game: game), isEmpty);
+  });
+
   test('a missing tool is a failure', () async {
     final j = ModTextureJob(tool: '${tmp.path}/none', game: tmp.path);
     expect(await j.run(mod), isFalse);
