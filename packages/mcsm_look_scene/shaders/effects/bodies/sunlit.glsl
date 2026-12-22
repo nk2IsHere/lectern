@@ -29,6 +29,9 @@ uniform Sunlit {
   // The texels across a map, the size of a texel of each and the brightest
   // light that blocks send back into the shade
   vec4 maps;
+  // x the metres of leaves that take most of the sunlight that falls through
+  // them and y the units of length across the depth of the maps
+  vec4 leaves;
 }
 sunlit;
 
@@ -83,19 +86,31 @@ LitGrid sunlitGrid(vec2 uv, vec2 size, vec3 p) {
   return g;
 }
 
-// The share of the sun at the place [p] off the side [n], from the near map
-// where it holds the place.
-float sunlitMap(vec3 p, vec3 n) {
+// How far the place [p] off the side [n] is behind the first thing that the
+// sun meets, as a share of the depth of the maps and 0 in the sun. It is from
+// the near map where that holds the place.
+float sunlitBehind(vec3 p, vec3 n) {
   float across = sunlit.maps.x;
   vec4 at = vec4(p + n * max(0.03, 1.5 * sunlit.maps.y), 1.0);
   vec3 place = vec3(dot(at, sunlit.near[0]), dot(at, sunlit.near[1]), dot(at, sunlit.near[2]));
-  bool inside = all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)));
-  if (inside) return texelFetch(sun_near, ivec2(place.xy), 0).x + 0.0002 < place.z ? 0.0 : 1.0;
+  if (all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)))) {
+    return max(place.z - texelFetch(sun_near, ivec2(place.xy), 0).x, 0.0);
+  }
   at.xyz = p + n * max(0.03, 1.5 * sunlit.maps.z);
   place = vec3(dot(at, sunlit.far[0]), dot(at, sunlit.far[1]), dot(at, sunlit.far[2]));
-  inside = all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)));
-  if (!inside) return 1.0;
-  return texelFetch(sun_far, ivec2(place.xy), 0).x + 0.0002 < place.z ? 0.0 : 1.0;
+  if (any(lessThan(place.xy, vec2(2.0))) || any(greaterThan(place.xy, vec2(across - 2.0)))) return 0.0;
+  return max(place.z - texelFetch(sun_far, ivec2(place.xy), 0).x, 0.0);
+}
+
+float sunlitMap(vec3 p, vec3 n) { return sunlitBehind(p, n) > 0.0002 ? 0.0 : 1.0; }
+
+// The middle of the shadow's cell at the place [p].
+vec3 sunlitCell(LitGrid g, vec3 p) {
+  float lu = length(g.u), lv = length(g.v);
+  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return p;
+  vec2 per = exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
+  vec2 away = (floor(g.at * per) + 0.5) / per - g.at;
+  return p + g.u * away.x + g.v * away.y;
 }
 
 const vec2 SUNLIT_INSIDE[4] = vec2[4](vec2(-0.375, -0.125), vec2(0.125, -0.375), vec2(0.375, 0.125), vec2(-0.125, 0.375));

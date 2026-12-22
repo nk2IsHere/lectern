@@ -24,7 +24,7 @@ final class _Sunlit {
   final toward = Vector3(0, 1, 0);
 
   /// The block `Sunlit` of `bodies/sunlit.glsl`.
-  final block = Float32List(4 * 13);
+  final block = Float32List(4 * 14);
   late final blockBytes = block.buffer.asUint8List();
   final role = FrameRole('S1 Sunlit');
 
@@ -168,6 +168,7 @@ extension _TtSunlit on LookPasses {
       2 * _sunReach[1] / _sunTexels,
       l.most,
     );
+    _TtShadowPlan._put4(b, 52, l.leafDepth, 2 * _sunDepth, 0, 0);
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     for (var k = 0; k < _sunMaps.length; k++) {

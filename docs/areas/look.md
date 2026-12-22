@@ -496,6 +496,8 @@ In a scene whose light is baked into its textures a look can give a light of its
   in S2. Sets that the table gives the shipped light, such as the sky, cast nothing.
 - **Shade.** The sky gives light by direction. The baked map tells how much of the sky a place sees and keeps a share of
   its own colour in the shade, which stands for bounce light. A place in the new sun leaves the map's own sun out.
+- **Leaves.** The depth of a place behind the first thing that the sun meets gives the light that falls through a crown.
+  It turns the sunny side of a tree warm, also where its own leaves shade it.
 - **Characters** keep the light of their rig and the shipped shadows on themselves, with a share of the sun.
 - **Values.** The table's values are whole numbers in members of MaterialParams that the shipped programs leave out
   (`SunlitMembers`). The colour goes back to display values, as the blended sets and the grading of S1 need them.

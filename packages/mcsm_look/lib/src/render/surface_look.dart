@@ -417,6 +417,7 @@ final class BakedSceneLight {
     this.highlights = 1,
     this.relief = 1,
     this.through = 1,
+    this.leafDepth = 2.5,
     this.cells = 16,
   });
 
@@ -442,6 +443,10 @@ final class BakedSceneLight {
   /// The factors of the reflected sky, of the highlights, of the relief and of
   /// the light through leaves.
   final double sky, highlights, relief, through;
+
+  /// The units of length of leaves that take most of the sunlight that falls
+  /// through them.
+  final double leafDepth;
 
   /// The cells of the blocky shadows per unit of length, 0 for smooth edges.
   final double cells;

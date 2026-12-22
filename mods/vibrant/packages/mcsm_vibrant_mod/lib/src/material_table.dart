@@ -348,6 +348,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v) => switch (v.relitSun) {
     highlights: v.gleam,
     relief: v.relief,
     through: v.through,
+    leafDepth: v.relitLeaves,
     cells: v.shadowStyle == 'blocky' ? v.shadowTexels : 0,
   ),
 };

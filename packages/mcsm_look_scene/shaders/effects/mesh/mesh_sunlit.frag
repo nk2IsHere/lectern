@@ -113,7 +113,8 @@ void main() {
     // The bevels turn a part of each texel to a brighter or a darker sky.
     vec3 sky = sunlitSky(soft);
     back *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
-    around = mix(sky * open, back, sunlit.shade.y);
+    // A place that sees little of the sky has the light of its room.
+    around = mix(sky * open, back, mix(1.0, sunlit.shade.y, open));
   }
 
   vec3 sun = sunlit.colour.rgb * share;
@@ -128,9 +129,12 @@ void main() {
   vec3 specular = sunlitHighlight(f0, roughness, normal, toEye, l) * gleam * sun *
                   (shadow * smoothstep(0.0, 0.05, dot(l, side)) * sunlit.colour.w * (leaf ? 0.4 : 1.0));
   if (leaf) {
+    // The sun falls through the leaves before the place, less the more there
+    // are of them, and most of it goes on in its direction.
+    float leaves = sunlitBehind(sunlitCell(g, p), side * 0.5) * sunlit.leaves.y;
     float glare = clamp(-dot(toEye, l), 0.0, 1.0);
-    float behind = 1.0 - smoothstep(0.0, 0.5, dot(l, side));
-    diffuse += sun * (shadow * behind * v.subsurface * sunlit.ground.w * (0.2 + 0.4 * glare * glare));
+    float behind = 1.0 - smoothstep(0.0, 0.5, dot(l, side)) * shadow;
+    diffuse += sun * (exp(-leaves / max(sunlit.leaves.x, 0.01)) * behind * v.subsurface * sunlit.ground.w * (0.35 + 0.5 * glare * glare));
   }
   vec3 mirrored = sunlitSky(reflect(-toEye, normal)) * open;
   float polish = mix(1.0 - smoothstep(0.3, 0.8, roughness), 1.0, v.metalness);
