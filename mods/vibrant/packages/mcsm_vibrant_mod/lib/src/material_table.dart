@@ -238,6 +238,10 @@ SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..reflectance = v.reflectance
   ..skyline = v.skyline
   ..occlusion = v.occlusion
+  ..skinShade = v.skinShade
+  ..skinLevels = v.skinLevels
+  ..skinOcclusion = v.skinOcclusion
+  ..faces = v.faces
   ..relief = v.relief
   ..edge = v.shadowStyle == 'soft' ? 1 : v.shadowContrast
   ..caustics = v.caustics

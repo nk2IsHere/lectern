@@ -205,6 +205,17 @@ final class SurfaceLight {
   /// a smooth one.
   double edge = 1, cells = 0;
 
+  /// The shadows on characters in the blocky style, one shade per texel of
+  /// the skin. A shadow from their own body takes at most the share
+  /// [skinShade] of a light, in [skinLevels] steps up to 8, and 0 for a
+  /// smooth one. [skinOcclusion] is the power of the ambient occlusion on
+  /// them, up to 4 and 0 for none.
+  double skinShade = 0.35, skinLevels = 2, skinOcclusion = 1;
+
+  /// The factor of [ambient] on a character that no local light and no key
+  /// light reaches, up to 2.
+  double faces = 1;
+
   /// The reflected sky as factors of the ambient light at the surface.
   List<double> zenith = const [1, 1, 1], horizon = const [1, 1, 1];
   List<double> ground = const [0.5, 0.5, 0.5];
@@ -282,6 +293,12 @@ final class SurfaceLight {
     water[2] / 2,
     occlusion / 2,
   );
+  late final double _skin = _pack(
+    skinShade,
+    skinLevels.clamp(0, 8) / 255,
+    skinOcclusion * 63 / 255,
+    faces / 2,
+  );
 
   /// Writes the values into the block [scene]. They no longer change after
   /// the first call.
@@ -298,12 +315,17 @@ final class SurfaceLight {
       ..[airAt] = airEnd
       ..[airAt + 1] = airSky
       ..[airAt + 2] = waterDepth
+      ..[skinAt] = _skin
       ..[waterAt] = _caustics
       ..[waterAt + 1] = _water;
   }
 
   /// The float of BufferScene that holds [airEnd], before [airSky].
   static const airAt = 97;
+
+  /// The float of the exe's brush, which no program of the app reads, for the
+  /// four numbers of the characters.
+  static const skinAt = 11;
 
   /// The two floats that the exe's block leaves empty, with four numbers of 8
   /// bits each for the water and the [occlusion]. [waterDepth] follows [airSky].

@@ -83,9 +83,6 @@ const vec2 LIT_INSIDE[4] = vec2[4](vec2(-0.375, -0.125), vec2(0.125, -0.375), ve
 // for the smooth shadows of a look or a side without a texture. [count] is 1
 // where a pixel takes the shadow of its one cell and 4 where the cells get
 // narrower than a pixel. The mean of four hard compares keeps the edge sharp there.
-// A draw in a rig takes the shipped shadow. A character receives its own
-// shadow, which only the blur turns into a soft gradient under the hair and
-// the arms.
 struct LitCells {
   bool hard;
   int count;
@@ -103,7 +100,9 @@ LitCells litCells(LitGrid g) {
   c.per = exp2(round(log2(vec2(lu, lv) * cells)));
   vec2 dx = g.dx * c.per, dy = g.dy * c.per;
   c.count = max(dot(dx, dx), dot(dy, dy)) > 2.0 ? 4 : 1;
-#if !CIN_LIGHTING
+#if CIN_LIGHTING
+  c.count = 1;
+#else
   c.hard = true;
 #endif
   return c;
@@ -156,6 +155,18 @@ vec4 litHardShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, bool sol
   return vec4(1.0);
 }
 
+#if CIN_LIGHTING
+// The share of the light that a shadow leaves a texel of a character. The
+// soft shadow [soft] is read at the centre of the texel. A few levels keep a
+// texel's shade steady while the character moves, and the least share keeps
+// a face readable under its own hair.
+float litSkin(float soft) {
+  float levels = float((Scene.lookSkin >> 8u) & 255u);
+  float least = 1.0 - float(Scene.lookSkin & 255u) / 255.0;
+  return mix(least, 1.0, levels > 0.0 ? floor(soft * levels + 0.5) / levels : soft);
+}
+#endif
+
 float litEdge(float shadow) {
   return clamp((shadow - 0.5) * Scene.lookLight.z + 0.5, 0.0, 1.0);
 }
@@ -164,9 +175,18 @@ float litEdge(float shadow) {
 // before the pixel in rgb.
 vec4 litKeyShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, vec3 toX, vec3 toY) {
   if (cells.hard) return litHardShadow(g, cells, position, side, true);
+#if CIN_LIGHTING
+  if (Scene.lookLight.w > 0.0) {
+    // What stands farther away than a character is large, such as a house,
+    // gives its whole shadow.
+    vec3 place = litPlace(g, cells, position, 0);
+    float far = litHardShadow(g, cells, position + LightEnv.sLightEnvKeyDirection, vec3(0.0), true).w;
+    float own = litSkin(cascadeShadow(place, place + toX, place + toY));
+    return vec4(litHardShadow(g, cells, place, side, false).rgb, far * own);
+  }
   float shadow = cascadeShadow(position, position + toX, position + toY);
-#if !CIN_LIGHTING
-  shadow = litEdge(shadow);
+#else
+  float shadow = litEdge(cascadeShadow(position, position + toX, position + toY));
 #endif
   return vec4(litHardShadow(g, cells, position, side, false).rgb, shadow);
 }
@@ -268,6 +288,15 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
       vec2 atlas = clamp(at, 0.0, 1.0) * p.atlas.xy + p.atlas.zw;
       vec4 stored = textureGrad(sampler2DArray(Sampler_sEVSMShadow0, Sampler_sEVSMShadow0_S),
                                 vec3(atlas, float(layer)), gx * p.atlas.xy, gy * p.atlas.xy);
+#if CIN_LIGHTING
+      if (Scene.lookLight.w > 0.0) {
+        from.xyz = litPlace(g, cells, position, 0) - head.xyz;
+        iw = 1.0 / max(dot(from, p.w), 0.0001);
+        atlas = clamp(vec2(dot(from, p.u), dot(from, p.v)) * iw, 0.0, 1.0) * p.atlas.xy + p.atlas.zw;
+        stored = textureLod(sampler2DArray(Sampler_sEVSMShadow0, Sampler_sEVSMShadow0_S), vec3(atlas, float(layer)), 0.0);
+        shadow = litSkin(envShadow(stored, dot(from, p.depth) * iw));
+      } else
+#endif
       shadow = envShadow(stored, dot(from, p.depth) * iw);
     }
     float keyStrength = hi16(info.w);
@@ -304,6 +333,9 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
 LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   LitSum sum = LitSum(vec3(0.0), vec3(0.0));
   float ao = ambientOcclusion(gl_FragCoord.xy);
+#if CIN_LIGHTING
+  ao = pow(max(ao, 0.001), float((Scene.lookSkin >> 16u) & 255u) / 63.0);
+#endif
   vec3 toX = dFdxCoarse(position), toY = dFdyCoarse(position);
   LitCells cells = litCells(g);
   float keyShadow = 1.0;
@@ -312,6 +344,10 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float slice = min(max(log2(depth.w) * depthParameters.x + depthParameters.y, 0.0), 16.0);
   ivec3 cell = ivec3(ivec2(gl_FragCoord.xy) >> 5, int(slice));
   uvec4 mask = texelFetch(Sampler_sLightGrid, cell, 0) & LightEnv.sLightEnvValidLightMask;
+#if CIN_LIGHTING
+  // A rig that leaves the scene's lights out.
+  if (LightCin.sLightCinLightEnvIntensity <= 0.0) mask = uvec4(0u);
+#endif
   for (int word = 0; word < 4; word++) {
     uint bits = mask[word];
     while (bits != 0u) {
@@ -340,7 +376,8 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #if CIN_LIGHTING
   sum.diffuse *= LightCin.sLightCinLightEnvIntensity;
   sum.specular *= LightCin.sLightCinLightEnvIntensity;
-  float cin = cinShadow(position);
+  float cin = cinShadow(Scene.lookLight.w > 0.0 ? litPlace(g, cells, position, 0) : position);
+  if (Scene.lookLight.w > 0.0) cin = litSkin(cin);
   litCin(m, vec4(LightCin.sLightCinColor0, LightCin.sLightCinDiffuseIntensity0),
          vec4(LightCin.sLightCinWrap0, LightCin.sLightCinSpecularIntensity0, LightCin.sLightCinShadowIntensity0),
          vec4(LightCin.sLightCinDirection0, LightCin.sLightCinAmbientOcclusion0), toEye, ao, cin, sum);
@@ -363,6 +400,9 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   // The lights above read the shipped occlusion where the scene asks for it.
   float open = pow(max(ao, 0.001), float(Scene.lookWater >> 24u) / 63.0);
   around *= Scene.lookAmbient.rgb * open;
+#if CIN_LIGHTING
+  if (LightCin.sLightCinLightEnvIntensity <= 0.0) around *= float(Scene.lookSkin >> 24u) / 63.0;
+#endif
   sum.diffuse += m.diffuse * around;
 
   float nv = clamp(dot(m.mirror, toEye), 0.0, 1.0);
