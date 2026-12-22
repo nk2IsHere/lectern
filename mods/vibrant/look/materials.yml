@@ -23,14 +23,13 @@ materials:
     glows: false
   - {match: ['obj_matte*', 'obj_BGTrees*', 'ui_*', 'color_*', 'obj_logo*'], light: shipped}
 
-  # The redstone torches and the lamp of the stall in the first town.
-  - {match: ['obj_decorationsFoundingDayA*'], roughness: [0.75, 0.9], relief: 0.3, emissive: 1.6, from: 0.95, area: [0.84, 0.48, 0.98, 0.66]}
-
   # Characters. Their painted faces and clothes have no relief.
   - {match: ['sk*'], roughness: 0.9, relief: 0}
 
+  # Painted signs, banners and decorations. A lamp or a torch painted on them gives no light.
+  - {match: ['obj_banner*', 'obj_sign*', 'obj_painting*', 'obj_decorations*'], roughness: [0.85, 0.95], relief: 0.15, glows: false}
+
   # Lamps and other light sources.
-  - {match: ['obj_banner*'], roughness: [0.85, 0.95], relief: 0.15}
   - {match: ['*lampRedstoneOff*', '*stoneGlowOff*', '*Off'], roughness: [0.4, 0.7], relief: 0.4}
   - {match: ['*lampRedstoneOn*', 'env_lamp*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 2, from: 0.5}
   - {match: ['tile_lamp*', 'tile_stoneGlow*', '*glowstone*', '*lantern*', '*Lantern*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 2, from: 0.5}

@@ -65,12 +65,17 @@ materials:
     expect(shipped.ofTexture('obj_skydomeSunset').glows, isFalse);
   });
 
-  test('the painted torches emit in their part of the atlas alone', () {
-    final stall = shipped.ofTexture('obj_decorationsFoundingDayAMeshAtlas');
-    expect(stall.emissive, greaterThan(1));
-    expect(stall.emissiveArea, hasLength(4));
-    final other = shipped.ofTexture('obj_decorationsFoundingDayCMeshAtlas');
-    expect(other.emissive, 0);
+  test('a lamp painted on a sign gives no light', () {
+    for (final sign in [
+      'obj_decorationsFoundingDayAMeshAtlas',
+      'obj_bannerFoundingDayI_torch',
+      'obj_paintingsPrisonA',
+      'obj_signA',
+    ]) {
+      final values = shipped.ofTexture(sign);
+      expect(values.emissive, 0, reason: sign);
+      expect(values.glows, isFalse, reason: sign);
+    }
   });
 
   test('only light sources emit', () {
