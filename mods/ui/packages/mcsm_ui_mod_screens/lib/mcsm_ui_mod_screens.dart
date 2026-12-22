@@ -19,7 +19,15 @@ import 'src/play/reticle_screen.dart';
 import 'src/play/subtitle_screen.dart';
 import 'src/present/present_screens.dart';
 
-export 'src/notification_screen.dart' show notificationTextures;
+export 'src/notification_screen.dart'
+    show
+        NotificationPose,
+        notificationBar,
+        notificationHide,
+        notificationMiddle,
+        notificationShow,
+        notificationTextures,
+        notificationTwoLines;
 export 'src/play/menu_screen.dart' show menuScreen;
 export 'src/play/play_assets.dart';
 export 'src/play/play_screens.dart';

@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
-import 'package:mcsm_ui_mod_screens/src/notification_screen.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'shots.dart';

@@ -105,6 +105,8 @@ Widget notificationScreen(UiScreenContext c) {
 /// S2's notification bar with [text], the picture [icon] and the text
 /// [textOffset] units right of its default place, at [alpha] and the text
 /// at [textAlpha], its middle [middle] reference pixels from the view's top.
+/// The game's own bar has room for one line, [notificationTwoLines] is the
+/// [height] for two.
 /// S1's notifications draw the same bar. Where the game's renderer blends
 /// its UI in [linear] light, the light bar, icon and text fade by
 /// [lightenAlpha].
@@ -115,11 +117,13 @@ Widget notificationBar({
   double textAlpha = 1,
   double textOffset = 0.4,
   double middle = _middle,
+  double height = _barHeight,
   bool linear = false,
 }) => UiAt(
   left: _left,
-  top: middle - _barHeight / 2,
+  top: middle - height / 2,
   child: _Bar(
+    height: height,
     text: text,
     icon: icon,
     alpha: linear ? lightenAlpha(alpha) : alpha,
@@ -127,6 +131,9 @@ Widget notificationBar({
     textAlpha: linear ? lightenAlpha(textAlpha) : textAlpha,
   ),
 );
+
+/// The height of a bar with two lines of text in reference pixels.
+const notificationTwoLines = 116.0;
 
 /// One frame of S2's notification motion, the text agent's height in UI
 /// units, its alpha, its text's alpha and its Text Offset along x.
@@ -174,6 +181,7 @@ double _key(double a, double b, double u, {bool smooth = false}) {
 /// The bar with its icon and its text, as wide as the text needs.
 class _Bar extends StatelessWidget {
   const _Bar({
+    required this.height,
     required this.text,
     required this.icon,
     required this.alpha,
@@ -183,7 +191,7 @@ class _Bar extends StatelessWidget {
 
   final String text;
   final String? icon;
-  final double alpha, textLeft, textAlpha;
+  final double height, alpha, textLeft, textAlpha;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +199,7 @@ class _Bar extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: _barMax * px),
       child: SizedBox(
-        height: _barHeight * px,
+        height: height * px,
         child: Stack(
           children: [
             // The text agent's Render Constant Alpha fades the bar and the
@@ -201,7 +209,7 @@ class _Bar extends StatelessWidget {
             if (icon case final i?)
               Positioned(
                 left: (_iconAt - _iconSize / 2) * px,
-                top: (_barHeight - _iconSize) / 2 * px,
+                top: (height - _iconSize) / 2 * px,
                 width: _iconSize * px,
                 height: _iconSize * px,
                 child: UiImage(
