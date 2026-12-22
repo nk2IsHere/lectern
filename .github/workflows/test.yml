@@ -163,6 +163,12 @@ jobs:
       - name: the exe profiles with prismarine's Lua compiler, built through its hook
         working-directory: packages/mcsm_lua
         run: dart test test/native -x gamedata -x oracle
+      # Paths, renames, letter case and links differ between the file systems.
+      - name: the player's mods, their folder, the installer and the tool's commands
+        run: |
+          (cd packages/mcsm_paths && dart test test/player_mods_test.dart)
+          (cd packages/mcsm_setup && dart test test/mod_installer_test.dart)
+          (cd tools/mcsm && dart test -x gamedata test/mods_command_test.dart test/mods_textures_test.dart)
       # Loading the package's tests builds the library through its hook.
       - name: Enlighten through its build hook
         working-directory: packages/mcsm_enlighten

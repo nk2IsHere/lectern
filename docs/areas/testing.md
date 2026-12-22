@@ -313,7 +313,7 @@ the generic patterns of `privacy_check`, `check_links`, `docs_index --check`, `c
 |---|---|---|
 | Dart packages | Linux x64 | `tools/ci/dart_tests.sh`: `dart test -x gamedata -x slicedata -x oracle` in every pure-Dart package with tests |
 | Flutter packages and the player | Linux x64 | the patched engine through `tools/ci/prismarine.sh`, the resolves and the player's programs cooked, the player's committed lock, `analyze --only=flutter` and `flutter test` without the data tags in the Flutter packages and the player |
-| native | x64 and arm64 of Linux, macOS and Windows | the Enlighten crate's build, `cargo test` and clippy, `mcsm_math`'s UCRT tests, the audio engine's parity on the synthetic slice with the render checksum `SYNTH_RENDER`, `mcsm_lua`'s native tests and the Enlighten library through its build hook |
+| native | x64 and arm64 of Linux, macOS and Windows | the Enlighten crate's build, `cargo test` and clippy, `mcsm_math`'s UCRT tests, the audio engine's parity on the synthetic slice with the render checksum `SYNTH_RENDER`, `mcsm_lua`'s native tests, the tests of the player's mods (their folder, the installer and `mcsm mods`) and the Enlighten library through its build hook |
 | Miri | Linux x64 | `cargo miri test` over the Enlighten crate |
 
 Only the native job runs on every OS and CPU. Native code builds per platform, and the portable maths must give the
