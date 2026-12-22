@@ -54,7 +54,10 @@ replays.
 - `packages/mcsm_ui`: the game's UI in Flutter in S2's look. `lib/src/theme/` is the theme kit (S2's textures, bitmap
   fonts and sounds read at run time, nine-slices, the game's Text2 layout, focus and pad input), `lib/src/widgets/` the
   list widgets, header, legend and popup, `lib/src/menu/` the menu screens fed from plain data, `lib/src/settings/` the
-  settings screen and `lib/src/game/` the UI layer (`UiLayer`, `UiScreens`, `UiPointerMaps`, `UiKeyMaps`).
+  settings screen, `lib/src/game/` the UI layer (`UiLayer`, `UiScreens`, `UiPointerMaps`, `UiKeyMaps`) and
+  `lib/src/mods/` the screens of the player's mods.
+- `packages/mcsm_mod_screens`: the check of a mod's screen file (`checkModScreen`), the names of its widgets and their
+  arguments, and rfw's text format. It is pure Dart, as the command line tool uses it too.
 - `apps/mcsm_shadow`: the snapshot shadow process ([runtime](runtime.md)), built into
   `apps/mcsm_player/build/snapshot-shadow` by the asset step `shadow`. `packages/mcsm_slice_scene`: the shared slice
   loader.
@@ -1177,8 +1180,8 @@ shipped. The UI mod's module file `Menu_Pause.lua` of each season replaces only 
 game's Lua menu. A game folder without the UI mod shows the game's own menu.
 
 While the screen `pause` is open the player draws the menu over the dimmed game (`realtime/pause_page.dart`) and takes
-the keys, a pad and the pointer; the game receives none of them. The list holds Resume Game, Settings, Main Menu, Exit
-Game and, with Enable Developer Options, Developer, at the main menu's place in the main menu's list buttons. The
+the keys, a pad and the pointer; the game receives none of them. The list holds Resume Game, Settings, the entries of
+the player's mods ("Screens of mods" below), Main Menu, Exit Game and, with Enable Developer Options, Developer, at the main menu's place in the main menu's list buttons. The
 pointer over a button focuses it. Escape, Backspace and B resume the game from the list and go back a page elsewhere.
 A pad's Start goes back a page in Settings and resumes from the list. Main Menu and Exit Game ask with the game's
 popups and run `Menu_Pause_Main` and `EngineQuit`. Resume Game runs `Menu_Pause_Close` and the menu fades out over the
@@ -1194,6 +1197,52 @@ A player's option applies to the running episode at once and the launcher keeps 
 `mods/ui/packages/mcsm_ui_mod_screens/test/play_trace_render_test.dart` renders the screens of a `ui_trace` or
 `ui_scenes --trace` line at given times to PNG files (`PLAY_TRACE`, `PLAY_AT`, `PLAY_OUT`, `PLAY_LOOK`), for
 side-by-sides with the shipped UI's frames.
+
+#### Screens of mods
+
+A file `screens/<screen>.rfwtxt` of a mod that the player added is the screen `<mod>.<screen>` of the UI model. `Session`
+reads and parses the files of the active mods on another isolate as it opens (`ModScreens.load`). `ModScreenLayer` draws
+the open ones over the game's screens and under the cursor, the pause menu and the developer page, the lowest mod
+first. A capture draws them too and waits for their pictures. A later file of the same mod in the folder of the season
+or episode replaces the mod's own (`PlayerMod.file`).
+
+- **Text.** The format is that of the package `rfw`. A file imports `core` and `lectern` and gives a widget `root`. It
+  may hold 1 MB and 256 levels of nesting. `checkModScreen` answers with the line and the reason of a mistake, also for
+  a widget or an argument that the libraries lack.
+- **Lengths** are reference pixels, 1920 by 1080 over the game's 16:9 view at any window size.
+- **`core`** holds rfw's layout widgets: `Align`, `AspectRatio`, `Center`, `Column`, `Expanded`, `FittedBox`, `Flexible`,
+  `FractionallySizedBox`, `GridView`, `IntrinsicHeight`, `IntrinsicWidth`, `ListView`, `Padding`, `Positioned`, `Row`,
+  `SingleChildScrollView`, `SizedBox`, `SizedBoxExpand`, `SizedBoxShrink`, `Spacer`, `Stack` and `Wrap`.
+- **`lectern`** holds the game's look:
+
+| Widget | Arguments |
+|---|---|
+| `Text` | `text` (a value or a list of values, joined), `style` (`title`, `header`, `label`, `body`), `color`, `scale`, `align`, `width` (the text wraps in it), `maxLines` |
+| `Button` | `label` or `child`, `width`, `height`, `color`, `enabled`, `autofocus`, `onPress`, `onSelect` |
+| `Panel` | `look` (`plain`, `stone`, `window`), `color`, `width`, `height`, `padding`, `child` |
+| `ListRow` | `label`, `value`, `width`, `enabled`, `autofocus`, `onPress`, `onStep` (its event carries `value`, -1 or 1), `onSelect` |
+| `Slider` | `label`, `value`, `min`, `max`, `step`, `text`, `width`, `enabled`, `autofocus`, `onChange` (its event carries `value`), `onSelect` |
+| `Legend` | `entries`, each `{ label: "Back", input: "back" }`. The inputs are `press`, `back`, `sides`, `upDown` and `zoom` |
+| `Picture` | `name` (of `pictures/<name>.png` of the mod, else of the season's UI textures), `width`, `height`, `fit`, `color`, `opacity`, `nearest` |
+| `PanZoom` | `width` and `height` of the content, `x` and `y` of its point in the middle, `scale`, `minScale`, `maxScale`, `children` |
+| `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
+
+- **Data.** `data.<item>.<key>` is a value of the screen's item. The items `nodes#1`, `nodes#2` and so on are the list
+  `data.nodes` in the order of their numbers, for a loop such as `...for n in data.nodes:`. Each entry has its item's
+  name as `id`. Only a changed item is given to the widgets.
+- **Events.** `event "press" { item: "restart" }` is posted as `UiEvent('<mod>.<screen>', 'restart', 'press', value)`.
+- **Input.** A screen over the running game takes the pointer on its panels and controls alone. The game receives
+  neither the press nor the scroll that a widget took (`ModPointer`). It takes none while the game hides its cursor, and never the keys or a pad.
+  A screen that the pause menu opened takes the keys, a pad and the pointer. The arrows move between its controls, a
+  `PanZoom` follows the selected one, and Q and E or a pad's shoulder buttons zoom it.
+- **Failures.** A file with a mistake is left out. A screen whose widgets fail to build, lay out or paint draws nothing
+  from that frame on, and the others stay. The reason goes to the log and to the mod's errors
+  (`PlayerMods.setErrors`). An error widget never shows in a mod's screen (`ModScreenErrors`).
+
+The pause menu lists the entries of the mods under Settings, from the items `<mod>#pause<n>` of the model's screen
+`player_mods`. A press goes to the game as `UiEvent('player_mods', '<mod>#pause<n>', 'press')`. The menu shows the
+entry's screen in the list's place once the game's Lua has opened it. Escape, B and Start close it and return to the
+list. More than eight entries scroll.
 
 ### Recordings and replays
 

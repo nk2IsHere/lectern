@@ -116,6 +116,20 @@ extension _PlayerStack on _PlayerAppState {
                                 linearBlend: s.linearUiBlend,
                                 clock: _shownClock,
                               ),
+                            for (final (id, ui) in s.view.shownUis)
+                              ValueListenableBuilder(
+                                valueListenable: s.modScreens,
+                                builder: (_, mods, _) => ModScreenLayer(
+                                  key: ObjectKey(mods),
+                                  screens: mods,
+                                  ui: ui,
+                                  kit: s.uiKit,
+                                  screenOf: _screen,
+                                  post: (e) => s.sim.post(ExtensionOp(id, e)),
+                                  except: _pause.modScreen,
+                                  pointer: () => !s.view.cursorHidden,
+                                ),
+                              ),
                             if (PlayerMods.root != null)
                               ModNotice(
                                 key: ObjectKey(s),

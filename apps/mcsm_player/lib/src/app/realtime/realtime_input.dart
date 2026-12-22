@@ -322,6 +322,14 @@ extension _PlayerInput on _PlayerAppState {
     return _postCursor(t, map: true);
   }
 
+  /// Whether a mod's screen took [e]. The game still follows the pointer's
+  /// place. A press that a screen took reaches it neither down nor up.
+  bool _modTook(PointerEvent e) {
+    if (!ModPointer.took(e)) return false;
+    _cursorAt(e);
+    return true;
+  }
+
   /// Whether [e] moves the mouse for the game: a move or a hover that is
   /// not the OS's answer to a warp of the player's ([WarpEcho]).
   bool _movesGame(PointerEvent e) =>
@@ -331,7 +339,7 @@ extension _PlayerInput on _PlayerAppState {
   void _pointer(PointerEvent e) {
     // The developer page takes the pointer. The game's menu under it
     // receives none.
-    if (_dev.open || _pause.shown) return;
+    if (_dev.open || _pause.shown || _modTook(e)) return;
     if (widget.bindings case final b?) return _boundPointer(e, b);
     final sim = widget.session.sim;
     final at = _cursorAt(e);

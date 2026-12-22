@@ -89,6 +89,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.9.0"
+  cupertino_ui:
+    dependency: transitive
+    description:
+      name: cupertino_ui
+      sha256: "97e193a476a8aae209594f9378dfffe4912ab9a4fe9616a8caacdcb788a8133f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.8"
   data_assets:
     dependency: transitive
     description:
@@ -228,6 +236,11 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.0.0"
+  flutter_localizations:
+    dependency: transitive
+    description: flutter
+    source: sdk
+    version: "0.0.0"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -280,6 +293,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  intl:
+    dependency: transitive
+    description:
+      name: intl
+      sha256: "1ca20c894b1717686a2319b8548763d812bc0aabdac580420a44c5178c57a867"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.20.3"
   json_annotation:
     dependency: transitive
     description:
@@ -344,6 +365,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.13.0"
+  material_ui:
+    dependency: transitive
+    description:
+      name: material_ui
+      sha256: "78e38fa3f51c5210da9f4880a5ced6104286d03bec9852bc36339f204e80c626"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.14.0"
   mcsm_audio:
     dependency: "direct main"
     description:
@@ -418,6 +447,13 @@ packages:
     dependency: "direct main"
     description:
       path: "../../packages/mcsm_math"
+      relative: true
+    source: path
+    version: "0.0.0"
+  mcsm_mod_screens:
+    dependency: transitive
+    description:
+      path: "../../packages/mcsm_mod_screens"
       relative: true
     source: path
     version: "0.0.0"
@@ -746,6 +782,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
+  rfw:
+    dependency: transitive
+    description:
+      name: rfw
+      sha256: "5e82ce64039a70de2c2db1381a055da8c1fdf45cc0069823797720f7847a281e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.0"
   screen_retriever:
     dependency: transitive
     description:

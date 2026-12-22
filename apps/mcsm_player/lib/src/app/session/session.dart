@@ -12,6 +12,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
     show
+        ModScreens,
         UiAssets,
         UiKit,
         UiPlatformPointer,
@@ -40,6 +41,7 @@ import 'build_isolate.dart';
 import 'device_check.dart';
 import 'plan_maker.dart';
 import 'plan_trace.dart';
+import 'player_mod_screens.dart';
 import 'render_host.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
@@ -225,6 +227,18 @@ class Session {
         ).then((a) {
           if (!_closed) uiKit.value = UiKit(a);
         });
+  }
+
+  /// The screens of the player's mods, none until they are read.
+  final modScreens = ValueNotifier(ModScreens());
+
+  /// Completes when [modScreens] holds the screens.
+  Future<void> modScreensLoaded = Future.value();
+
+  // alloc-cold: once per session.
+  Future<void> _loadModScreens() async {
+    final m = await loadPlayerModScreens(view.slice.root, log: _log);
+    if (!_closed) modScreens.value = m;
   }
 
   /// The game simulation (S1's own Lua on the slice): in this isolate or
@@ -528,6 +542,7 @@ class Session {
       ..pipelined = !sim.inline && a.capture == null
       .._crashed = (() => crashed)
       .._loadUiKit();
+    s.modScreensLoaded = s._loadModScreens();
     // Before any host loads, as the hosts draw nothing.
     s.renderer =
         (await RenderHost.open(
@@ -747,6 +762,8 @@ class Session {
     view.store?.close();
     await sim.close();
     uiKit.dispose();
+    modScreens.value.dispose();
+    modScreens.dispose();
     await output?.dispose();
     if (_args.modsRoot != null) ModsMark.clear();
     // The C heap's pages that the session's threads freed, off the UI thread.

@@ -23,6 +23,15 @@ final class _PauseMenu {
   /// The popup that shows, `mainMenu` or `exit`.
   String? popup;
 
+  /// The mod's screen that the player picked in the list, by its name in the
+  /// UI model, and whether it is open. The game's Lua opens it a few frames
+  /// after the press.
+  String? modScreen;
+  bool modOpen = false;
+
+  /// The frames that the menu has waited for [modScreen].
+  int modWait = 0;
+
   /// A pad's Start of the last read, followed while the menu is closed
   /// too.
   bool start = false;
@@ -34,6 +43,14 @@ final class _PauseMenu {
   int fade = 600;
 
   PlaySettings? host;
+
+  /// The UI model that holds the menu's screen.
+  UiReplica? replica(Session s) {
+    for (final (i, ui) in s.view.shownUis) {
+      if (i == id) return ui;
+    }
+    return null;
+  }
 
   /// The focus of each of the list's buttons, which the list gives back
   /// after a popup.
@@ -59,6 +76,13 @@ final class _PauseMenu {
     tab = 0;
     focus = 0;
     popup = null;
+    noMod();
+  }
+
+  void noMod() {
+    modScreen = null;
+    modOpen = false;
+    modWait = 0;
   }
 }
 
@@ -84,7 +108,8 @@ extension _PausePage on _PlayerAppState {
   void _watchPause(Session s) {
     final open = _pauseScreen(s);
     final p = _pause;
-    if ((open != null) == p.shown) return;
+    if ((open != null) == p.shown) return _watchModScreen(s);
+    if (open == null) _closeModScreen();
     _panelSet(() {
       p.shown = open != null;
       if (open case (final id, final screen)) {
@@ -108,6 +133,47 @@ extension _PausePage on _PlayerAppState {
     if (!p.shown) _gameFocus.requestFocus();
   }
 
+  /// Follows the mod's screen that the player picked. The menu shows it in
+  /// the list's place from its opening until it closes or fails.
+  void _watchModScreen(Session s) {
+    final p = _pause;
+    final name = p.modScreen;
+    if (name == null) return;
+    final open = p.replica(s)?.screens[name]?.open ?? false;
+    if (s.modScreens.value.screens[name]?.problem != null) {
+      _closeModScreen();
+    } else if (open != p.modOpen) {
+      _panelSet(() => open ? p.modOpen = true : p.noMod());
+    } else if (!open && ++p.modWait > _modFrames) {
+      widget.log?.call('pause menu: the mod did not open its screen $name');
+      p.noMod();
+    }
+  }
+
+  /// Opens the screen [name] of a mod through the model's item [entry]. A
+  /// mod without that screen file leaves the list as it is.
+  void _openModScreen(Session s, String entry, String name) {
+    final p = _pause;
+    if (p.modScreen != null) return;
+    if (s.modScreens.value.screens[name]?.problem != null ||
+        !s.modScreens.value.screens.containsKey(name)) {
+      widget.log?.call('pause menu: the screen $name cannot be drawn');
+      return;
+    }
+    widget.log?.call('pause menu: $name');
+    _panelSet(() => p.modScreen = name);
+    s.sim.post(ExtensionOp(p.id, UiEvent('player_mods', entry, 'press')));
+  }
+
+  /// Closes the mod's screen and returns to the list.
+  void _closeModScreen() {
+    final p = _pause;
+    final name = p.modScreen;
+    if (name == null) return;
+    widget.session.sim.post(ExtensionOp(p.id, UiEvent(name, '', 'close')));
+    _panelSet(p.noMod);
+  }
+
   void _pausePost(String action) => widget.session.sim.post(
     ExtensionOp(_pause.id, UiEvent('pause', 'menu', action)),
   );
@@ -124,6 +190,7 @@ extension _PausePage on _PlayerAppState {
   void _pauseStart() {
     final p = _pause;
     if (p.popup != null) return _panelSet(() => p.popup = null);
+    if (p.modScreen != null) return _closeModScreen();
     if (!p.settings) return _resumeFromPause();
     final ctx = primaryFocus?.context;
     if (ctx != null) Actions.maybeInvoke(ctx, const UiBackIntent());
@@ -151,7 +218,7 @@ extension _PausePage on _PlayerAppState {
             // A page of a mod keeps its focus apart from the tabs'.
             key: ValueKey(h.modShown ?? ''),
           )
-        : _pauseList(s, h);
+        : _pauseModScreen(s) ?? _pauseList(s, h);
     return Positioned.fromRect(
       rect: screen,
       child: TweenAnimationBuilder<double>(
@@ -191,6 +258,40 @@ extension _PausePage on _PlayerAppState {
     );
   }
 
+  /// The mod's screen in the list's place, or null while none is open.
+  Widget? _pauseModScreen(Session s) {
+    final p = _pause;
+    final mods = s.modScreens.value;
+    final screen = p.modOpen ? mods.screens[p.modScreen] : null;
+    final ui = p.replica(s);
+    if (screen == null || ui == null) return null;
+    return ModScreenView(
+      key: ValueKey(screen.name),
+      screens: mods,
+      screen: screen,
+      ui: ui,
+      post: (e) => s.sim.post(ExtensionOp(p.id, e)),
+      keys: true,
+      onBack: _closeModScreen,
+    );
+  }
+
+  /// The entries of the mods in their order, each with its item's name, its
+  /// label and its screen.
+  List<(String, String, String)> _modEntries(Session s) {
+    final items = _pause.replica(s)?.screens['player_mods']?.items;
+    return [
+      if (items != null)
+        for (final MapEntry(key: name, value: i) in items.entries)
+          if (name.contains('#pause'))
+            if ((i.values['label'], i.values['screen']) case (
+              final String label,
+              final String screen,
+            ))
+              (name, label, screen),
+    ];
+  }
+
   Widget _pauseList(Session s, PlaySettings h) {
     final p = _pause;
     final items = <(String, VoidCallback)>[
@@ -203,6 +304,8 @@ extension _PausePage on _PlayerAppState {
             _panelSet(() => p.settings = true);
           },
         ),
+      for (final (entry, label, screen) in _modEntries(s))
+        (label, () => _openModScreen(s, entry, screen)),
       (
         h.text('label_mainmenu', 'Main Menu'),
         () => _panelSet(() => p.popup = 'mainMenu'),
@@ -214,6 +317,17 @@ extension _PausePage on _PlayerAppState {
       if (s.developerKeys) ('Developer', _openDeveloper),
     ];
     final rowH = UiSkin.listButtonSize.height;
+    Widget button(int i, (String, VoidCallback) item) => UiControl(
+      focusNode: p.node(i),
+      autofocus: i == p.focus.clamp(0, items.length - 1),
+      onSelected: () => p.focus = i,
+      onPressed: item.$2,
+      stateBuilder: (context, selected, pressed) => UiListButtonLook(
+        label: item.$1,
+        selected: selected,
+        pressed: pressed,
+      ),
+    );
     return UiInputScope(
       onBack: _resumeFromPause,
       child: Stack(
@@ -228,19 +342,29 @@ extension _PausePage on _PlayerAppState {
               maxLines: 1,
             ),
           ),
-          for (final (i, (label, onPressed)) in items.indexed)
+          if (items.length <= _pauseRows)
+            for (final (i, item) in items.indexed)
+              UiAt(
+                left: _pauseLeft,
+                top: _pauseTop + i * rowH,
+                child: button(i, item),
+              )
+          else
+            // The keys and a pad scroll the button that they select into
+            // view.
             UiAt(
               left: _pauseLeft,
-              top: _pauseTop + i * rowH,
-              child: UiControl(
-                focusNode: p.node(i),
-                autofocus: i == p.focus.clamp(0, items.length - 1),
-                onSelected: () => p.focus = i,
-                onPressed: onPressed,
-                stateBuilder: (context, selected, pressed) => UiListButtonLook(
-                  label: label,
-                  selected: selected,
-                  pressed: pressed,
+              top: _pauseTop,
+              child: Builder(
+                builder: (context) => SizedBox(
+                  height: _pauseRows * rowH * UiScale.of(context),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        for (final (i, item) in items.indexed) button(i, item),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -308,6 +432,12 @@ extension _PausePage on _PlayerAppState {
 
 /// The list's place, as the main menu places its list.
 const _pauseLeft = 135.0, _pauseTop = 190.0;
+
+/// The most buttons that show at once above the hint line.
+const _pauseRows = 8;
+
+/// The frames that the menu waits for a mod to open its screen.
+const _modFrames = 120;
 
 /// The shade over the game under the menu.
 const _pauseShade = DecoratedBox(

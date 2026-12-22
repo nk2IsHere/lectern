@@ -61,6 +61,7 @@ Future<void> runCapture(
       double.tryParse(Platform.environment['MCSM_CAPTURE_DT'] ?? '') ?? 1 / 60;
   // The UI layer draws with the kit from the first frame on.
   await s.uiKitLoaded;
+  await s.modScreensLoaded;
   final frames = CaptureUi(s, a.width, a.height, log: log);
   await captureLoop(
     at: a.at,

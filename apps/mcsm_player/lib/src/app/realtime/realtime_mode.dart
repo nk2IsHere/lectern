@@ -37,7 +37,8 @@ import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart'
     show HostPads, PadButton, PadDevice, PadReading;
-import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent, UiScreen;
+import 'package:prismarine_ui/prismarine_ui.dart'
+    show UiEvent, UiReplica, UiScreen;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart' show ViewCamera;

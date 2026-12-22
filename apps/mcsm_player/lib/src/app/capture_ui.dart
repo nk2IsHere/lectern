@@ -44,6 +44,7 @@ final class CaptureUi {
   // alloc-cold: a captured frame, a few per run.
   Future<ui.Image> compose(ui.Image? shot, ui.Rect screen) async {
     await session.cursorRead();
+    final mods = session.modScreens.value;
     final tree = Directionality(
       textDirection: TextDirection.ltr,
       child: DefaultTextStyle(
@@ -68,6 +69,14 @@ final class CaptureUi {
                       linearBlend: session.linearUiBlend,
                       clock: () => session.view.shownClock,
                     ),
+                  for (final (_, ui) in session.view.shownUis)
+                    ModScreenLayer(
+                      screens: mods,
+                      ui: ui,
+                      kit: session.uiKit,
+                      screenOf: (_) => screen,
+                      post: (_) {},
+                    ),
                 ],
               ),
             ),
@@ -78,7 +87,9 @@ final class CaptureUi {
     final assets = session.uiKit.value.assets;
     for (var round = 0; ; round++) {
       _pump(tree);
-      if (!assets.reads.reading && !UiScreens.reads.any((r) => r.reading)) {
+      if (!assets.reads.reading &&
+          !mods.reads.reading &&
+          !UiScreens.reads.any((r) => r.reading)) {
         break;
       }
       if (round == _rounds) {
@@ -87,6 +98,7 @@ final class CaptureUi {
       }
       await Future.wait([
         assets.reads.idle(),
+        mods.reads.idle(),
         for (final r in UiScreens.reads) r.idle(),
       ]);
       // The widgets that wait for a read rebuild in its callbacks.
