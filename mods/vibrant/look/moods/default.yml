@@ -124,7 +124,8 @@ fog:
   # lamp.
   lamps: 1.0
   largest_lamp: 60
-  # The strength of the rays that moving waves make of the beams under water, up to 1, and their width in metres.
+  # The strength of the rays that moving waves above water or clouds make of the sunlight, up to 1, and their width in
+  # metres, about 2 under water and 24 under clouds.
   rays: 0
   ray_width: 2
 sky:

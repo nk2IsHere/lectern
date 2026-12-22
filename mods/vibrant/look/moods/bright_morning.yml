@@ -1,4 +1,5 @@
-# A morning with some mist. The sun is high enough for a bright town, with warm beams behind roofs and trees.
+# A morning with a high sun. Clouds cut its light into broad beams that move slowly through thin air. Thicker air without
+# the beams would turn the whole view into an even haze.
 light: {sun: 1.25, blocks: 0.4}
-fog: {density: 0.003, height_falloff: 0.02, sun: 9.0, whiten: 0.25, ambient: 0.35}
-sky: {halo: 1.4, halo_colour: [1.0, 0.8, 0.5], halo_size: 1.3, horizon: [0.6, 0.6, 0.62], haze: 0.22}
+fog: {density: 0.0018, height_falloff: 0.012, sun: 16.0, whiten: 0.25, ambient: 0.3, rays: 1.0, ray_width: 24}
+sky: {halo: 1.4, halo_colour: [1.0, 0.8, 0.5], halo_size: 1.3, horizon: [0.45, 0.58, 0.78], haze: 0.2}
