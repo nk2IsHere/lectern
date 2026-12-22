@@ -286,6 +286,27 @@ S2's look is in [s2](s2.md).
   A UI scene's fill at Render Layer 9999 covers the pause menu's buttons and texts while it fades and the key art's
   dome draws in its place every frame ([materials](../formats/telltale/visual/materials.md) "Render Layer").
 
+### Texture packs
+
+The prepared textures of a player's texture pack ([pipeline](pipeline.md) "Texture packs") lie on top of the slice's
+overlays, so each reader of `textures/<stem>.ktx2` through the slice gets the pack's file. These are the unpulled draws,
+the lookups, the texts, the particles, the read-ahead and the preload schedule.
+
+- The pulled draws of S1 and S2 take their textures from the scene's cooked arrays. `RenderHost` gives the runner the
+  names of the replaced textures when the session opens (`replacedTextures`, `Pulled.replaced`). The runner then finds
+  none of them in the arrays and binds the pack's file as an array of one layer. The files load with the scene's arrays
+  ahead of its first draw. An array whose layers are all replaced does not load. No scene is cooked again.
+- The format is BC7 as stored in S1 and through the sRGB view for S2's colour textures, as for the game's own files.
+- A draw with a replaced texture can go into another bucket than its neighbours, as an array of one layer takes an entry
+  of the draw's texture table. A pack over a whole scene can so cost draws. The replaced layers of an array that still
+  has other layers in use stay in memory.
+- The UI reads a pack through `overlayTextureFile` and `packTextureFile`, also for font pages and the pictures of play.
+  A picture is scaled to the size of the texture that it replaces, since the widgets cut it by pixels. A pack changes the
+  UI's textures without more detail in them. The UI reads S2's season for its kit, so a pack for an episode alone does
+  not change it. The main menu's kit reads a pack when the menu loads.
+- Our own art of the UI mod, such as S1's episode art and the pads' glyphs, is a PNG and no texture of the game. A pack
+  does not replace it.
+
 ### Special draws
 
 - Render to texture: a texture instance with a `Render Camera` samples that camera's picture
@@ -372,6 +393,10 @@ S2's look is in [s2](s2.md).
   above paper white before the curve.
 
 ## Open items
+
+- Texture packs: the choice of the file over the cooked array is tested in prismarine without a GPU. A capture with a
+  pack in S1 and in S2, the draws and frame times of a scene with every texture doubled and its GPU memory are not
+  checked.
 
 - S1's texel edge reads: S2's programs, which sample without the texture table, and the S1 draws outside the
   pulled passes were not swept for coordinates that stay on a texel edge. The edge read was checked at the Town Fair

@@ -25,7 +25,7 @@ and the tools read.
   the BC decoders and the cook's geometry pools and texture arrays; the converters and the cook pass `mcsm_convert` as
   the writer's name, which the glTF and KTX2 files of every slice carry.
 - `tools/mcsm` — the `mcsm` CLI: `info`, `ls`, `cat`, `extract`, `verify`, `catalog`, `json`, `convert`, `slice`,
-  `cook`, `game` and `shaders` ([s2](s2.md)); commands in `lib/src/commands/`, the convert and JSON jobs in
+  `cook`, `game`, `mods` and `shaders` ([s2](s2.md)); commands in `lib/src/commands/`, the convert and JSON jobs in
   `lib/src/convert/`, the slicer in `lib/src/slice/`, the cook in `lib/src/cook/`, the game folder's tools in
   `lib/src/game/` and the refresh tools in `tool/`.
 - `tools/mcsm/lib/src/slice/slice_job.dart` — `runSlice` runs a `SliceRun`: the mount and the roots the Lua gives, the
@@ -321,6 +321,40 @@ season's install of the same places without the options and without the checks.
   unchanged against the episode. On Ep202's slice it adds 452 stage files of 9 CRCs and the cook takes 17 minutes.
 - The cooked cache follows every refresh of its meshes, materials or Mesh, SceneGBuffer, ScenePreZ or SceneShadowMap
   programs: the copy is cooked, checked (replayed plans against the episode's) and taken back by `mcsm game take`.
+
+### Texture packs
+
+A player's mod with files in `textures/` replaces the game's textures of the same names
+([design](../superpowers/specs/2026-12-21-player-mods-design.md) "Texture packs"). `mcsm mods prepare <folder of the mod>`
+(`tools/mcsm/lib/src/mods/`) makes the files that the GPU reads, in `.prepared/<id>/` beside the mod. The author's files
+stay as they are.
+
+- **PNG.** A picture becomes a KTX2 file in BC7 (`prismarine_bc7`), up to 4096 on a side. It takes the original's
+  spelling of the name, its `telltale.` values and its colour space. An original in an sRGB format gives BC7 in sRGB with
+  mip levels filtered in linear light, as S2's colour textures are. Any other gives BC7 as stored with averaged levels,
+  as S1 samples its textures. An original with one level gives one level. A picture whose sides are not multiples of 4
+  stays in RGBA8.
+- **KTX2.** The texels of a file in RGBA8, BGRA8, BC1, BC3 or BC7 stay as they are after a check of its header. It takes
+  the original's values and colour space too. A KTX2 file wins over a PNG of the same name.
+- **Size.** `telltale.originalWidth` and `originalHeight` hold the size of the original. `sliceTextureInfo` gives that
+  size, for which the game lays out texts, particles and the cursor. `Ktx2` gives the file's own, which the upload reads.
+- **Left out.** A picture with other proportions than the original, one without an original and one whose original is a
+  cube map, an array, a volume or a table of floats are left out with a reason. `prepared.json` holds the reasons and a
+  hash of the mod's files and of the overlays they apply to. `ModTextures.wanted` compares the hash and tells whether to
+  prepare again, such as after the conversion of another season. `ModTextures.leftOut` gives the reasons.
+- **Overlays.** The mod's own files go to `textures/` and those of its folder `ep201/` to `ep201/textures/`. Overlays can
+  hold textures of one name with other values, such as S1 and S2. The first form goes to `textures/` and an overlay with
+  another form gets its own file in `<overlay>/textures/`.
+- **A run** prints `progress: <done>/<all> <file>` for each file. It works in `.prepared/<id>.part/` and renames the
+  folder into place at its end. With `--stop-with-stdin` it ends when its standard input closes, and the textures
+  prepared before stay in use.
+- A picture of 4096 by 4096 full of noise took 27 seconds of processor time on the M2 Pro and 3.5 seconds on its
+  12 threads, for a file of 22 MB.
+
+`mcsm mods textures <episode> <folder>` writes an episode's flat textures as PNG files under their names, for the author
+of a pack. `tools/mcsm/tool/texture_pack.dart` makes two kinds of pack for checks from the game's textures, one with
+tinted textures and one that doubles every texture of a scene. No pack made from the game's textures goes into git.
+[look](look.md) "Texture packs" says how the renderer and the UI read the prepared files.
 
 ### The game folder
 
@@ -782,6 +816,9 @@ it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed
   and a re-baseline by the coordinator.
 
 ## Open items
+
+- Texture packs: preparing was run on a pack of 13 textures of Ep201 and on made-up ones. The time and the size of a
+  pack with a whole scene doubled, a run on Windows and a full disk are not checked.
 
 - The migration to format 7 on a real folder: checked on copies of the Mac's live folder with `--jobs=1` on the
   workstation and through D1, captures, the kept draws' check and the S1 corpus on the Mac. Not checked: `--jobs` above
