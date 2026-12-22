@@ -20,7 +20,7 @@ Done goals leave this page: their results are in the area docs and their choices
 ### Mods that change the player
 
 - A mod changes Lectern itself: the drawn camera and the look, keys and the game's speed, the main menu's pages and our own screens, saves and episode starts (owner, 2026-12-22). Lua comes first, as a `player.lua` with a Player API ([design](../superpowers/specs/2026-12-22-player-scripts-design.md)).
-- Status: designed, not built.
+- Status: the script with its events, kept values and messages and its part `input` are on main. Menus and screens are next, then saves and episodes, then camera and look.
 - Beside it an experiment with Dart modules loaded into the released app gives the numbers for "Mods not compiled into the player".
 
 ### A choice flowchart per episode (a mod)
