@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import 'materials/look_material.dart';
+import 'texture_range.dart';
 
 /// The physically based values of a material. A texel takes its roughness
 /// and its height from its brightness in the base texture.
@@ -26,6 +27,7 @@ final class SurfaceValues {
     this.lamp,
     this.steps = 0,
     this.hidden = false,
+    this.mixed = false,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -81,6 +83,11 @@ final class SurfaceValues {
   /// True for a blended surface that the look leaves out, such as a card whose
   /// light the look makes itself.
   final bool hidden;
+
+  /// True for a texture of many blocks. Its texels count as dark or bright
+  /// beside those around them, the ones of another texture beside the darkest
+  /// and the brightest of the whole.
+  final bool mixed;
 }
 
 /// The light of a glowing block.
@@ -186,9 +193,19 @@ abstract final class SurfaceBits {
   /// numbers of 12 bits each, which the base texture's transform leaves out.
   static const areaX = 26, areaY = 27;
 
+  /// The floats of the block that hold the texture's range of brightness,
+  /// which the normal map's transform leaves out. Both are 0 without one.
+  static const dark = 34, bright = 35;
+
   // alloc-cold: once per material's values made.
-  /// Adds [v] to the standard block [block].
-  static void pack(SurfaceValues v, Uint8List block) {
+  /// Adds [v] and the [range] of the base texture to the standard block
+  /// [block].
+  static void pack(SurfaceValues v, Uint8List block, {BrightnessRange? range}) {
+    if (range != null) {
+      Float32List.sublistView(block)
+        ..[dark] = range.dark
+        ..[bright] = range.bright;
+    }
     final words = Uint32List.sublistView(block);
     void put((int, int, int) at, double value) {
       final (word, bit, count) = at;

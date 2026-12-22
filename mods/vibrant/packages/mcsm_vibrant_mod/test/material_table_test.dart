@@ -129,6 +129,14 @@ materials:
     expect(t.ofTexture('fx_card').hidden, isTrue);
   });
 
+  test('the texels of an atlas compare with those around them', () {
+    expect(
+      shipped.ofTexture('env_beaconTown_meshesGHousesAtlas').mixed,
+      isTrue,
+    );
+    expect(shipped.ofTexture('tile_stoneBrick').mixed, isFalse);
+  });
+
   test('the panes of the sets are glass', () {
     for (final pane in [
       'tile_windowsPurpleVillagePyramidBeacon105_alp',

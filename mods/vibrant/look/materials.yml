@@ -7,6 +7,8 @@
 # roughness    0 for a mirror, 1 for chalk. Two numbers are those of the bright and of the dark texels of the block.
 #              The real look derives the roughness of most blocks in this way. The ranges for stone, bricks, wood, wool,
 #              metals and gems are the ones it uses.
+# mixed        true for a texture of many blocks. Its texels count as bright or dark beside those around them. The texels
+#              of another texture do beside the darkest and the brightest one of the whole texture.
 # relief       the height of the bright texels over the dark ones, 0 for a flat side. Each texel is flat on top, with a
 #              bevel towards a neighbour of another height.
 # inverted     true for a texture whose dark texels are the high ones
@@ -130,10 +132,11 @@ materials:
   - {match: ['tile_dirt*', 'tile_hay*'], roughness: [0.65, 0.95], relief: 0.5}
 
   # Stone, sand and wood.
+  - {match: ['tile_buildingBrick*'], roughness: [0.4, 0.8], relief: 0.6}
   - {match: ['tile_concretePowder*', 'tile_building*'], roughness: [0.7, 1.0], relief: 0.4}
   - {match: ['tile_concrete*'], roughness: [0.7, 1.0], relief: 0.1}
   - {match: ['tile_mushroom*'], roughness: [0.55, 0.75], relief: 0.25}
-  - {match: ['tile_road*', 'tile_Outskirts*', 'tile_sidewalk*', 'tile_gravel*'], roughness: [0.6, 0.9], relief: 0.5}
+  - {match: ['tile_road*', 'tile_Outskirts*', 'tile_sidewalk*', 'tile_gravel*'], roughness: [0.45, 0.85], relief: 0.5}
   - {match: ['tile_clayWhiteRival*'], roughness: [0.2, 0.3], relief: 0.1}
   - {match: ['tile_sand*', 'tile_clay*'], roughness: [0.6, 0.9], relief: 0.35}
   - {match: ['tile_stoneBrick*', 'tile_brick*'], roughness: [0.4, 0.8], relief: 0.6}
@@ -143,4 +146,4 @@ materials:
   - {match: ['tile_tree*', 'tile_wood*'], roughness: [0.65, 0.9], relief: 0.55}
 
   # The house atlases mix blocks. They stay plain until they have masks.
-  - {match: ['env_*', '*Atlas*', '*atlas*'], roughness: [0.65, 0.9], relief: 0.35}
+  - {match: ['env_*', '*Atlas*', '*atlas*'], roughness: [0.65, 0.9], relief: 0.35, mixed: true}

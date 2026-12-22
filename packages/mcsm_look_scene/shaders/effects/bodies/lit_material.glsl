@@ -59,6 +59,17 @@ vec3 litTexel(LitGrid g, vec2 at, float level) {
 #endif
 }
 
+// The brightness [here] of the texel at [cell], 0 for the darkest and 1 for
+// the brightest one of its texture. The unused half of the normal map's
+// transform holds the brightness of both. A flat texture stays near the
+// middle.
+float litBright(LitGrid g, vec2 cell, float here) {
+  vec2 range = standardTransform(STANDARD_FIELD_NORMAL * 2 + 1).zw;
+  if (range.y <= 0.0) return clamp((here - litHeight(litTexel(g, cell, 4.0))) * 2.5 + 0.5, 0.0, 1.0);
+  float width = max(range.y - range.x, 0.1);
+  return clamp((here - 0.5 * (range.x + range.y)) / width + 0.5, 0.0, 1.0);
+}
+
 // The slope of a bevel between two texels of heights [from] and [to]. Small
 // steps are noise of the texture and stay flat.
 float litStep(float from, float to) {
@@ -94,11 +105,14 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
   float relief = litBits(w, 22, 5) * 3.0 * Scene.lookSurface.w;
   vec3 colour = clamp(m.albedo, 0.0, 1.0);
 
-  // The texel's own height and the mean one of the block around it.
+  // The texel's own height among those of its texture or, in a texture of
+  // many blocks, beside the mean one of the block around it.
   vec2 cell = floor(g.at) + 0.5;
-  float here = litHeight(litTexel(g, cell, 0.0));
-  float mean = litHeight(litTexel(g, cell, 4.0));
-  float bright = clamp((here - mean) * 2.5 + 0.5, 0.0, 1.0);
+  // Texels smaller than a pixel count by their mean, as each alone would
+  // flicker.
+  float pixel = sqrt(abs(g.dx.x * g.dy.y - g.dx.y * g.dy.x));
+  float here = litHeight(litTexel(g, mix(cell, g.at, smoothstep(0.7, 1.4, pixel)), max(log2(max(pixel, 0.001)), 0.0)));
+  float bright = litBright(g, cell, here);
   float roughness = mix(litBits(w, 17, 5), litBits(y, 10, 8), bright);
   if (FEATURE(SPECULAR_MAP) && standardHas(STANDARD_GLOSS_RED)) roughness += (0.5 - m.gloss) * 0.5;
   o.roughness = clamp(roughness, 0.05, 1.0);
@@ -136,8 +150,7 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
   // The body of a see-through pane takes little of the brighter shade.
   o.diffuse = m.albedo * (1.0 - metal) * (standardHas(STANDARD_ALPHA_BLEND) ? 1.0 - 0.35 * o.clear : 1.0);
   o.f0 = mix(vec3(reflectance), colour, metal);
-  float smoothness = 1.0 - o.roughness;
-  o.polish = mix(smoothness * smoothness, 1.0, metal);
+  o.polish = mix(1.0 - smoothstep(0.3, 0.8, o.roughness), 1.0, metal);
   // The rough grain of a block shades its dark texels and colours what it
   // scatters. The texture stays visible in the sheen for this reason.
   float grain = smoothstep(0.3, 0.8, o.roughness) * (1.0 - metal);

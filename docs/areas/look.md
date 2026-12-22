@@ -394,8 +394,12 @@ draw anew (`takeSurfaces`).
 
 `mesh_lit` works like this.
 
-- **Texels** (`bodies/lit_material.glsl`). The brightness of a texel gives its height and, against the mean of the 16
-  texels around it, its roughness. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
+- **Texels** (`bodies/lit_material.glsl`). The brightness of a texel gives its height and its roughness, linear from the
+  darkest to the brightest texel of its texture between the two values of `materials.yml`. `texture_range.dart` reads
+  the two ends from a block's texture of up to 256 texels a side when its first draw is made. The standard block holds
+  them in the unused half of the normal map's transform. In an atlas of many blocks (`mixed`) a texel compares with the
+  mean of the 16 texels around it. The bright texels of stone and bricks mirror the sky and the joints stay dull for
+  this reason. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
   another height. The shader reads the four neighbours and derives the bevel from the place inside the texel. A normal
   map from the cook would need sixteen texels for each texel of the texture to hold the same edge and would miss the
   textures of packs. The bevel fades out where a texel gets smaller than about three pixels.

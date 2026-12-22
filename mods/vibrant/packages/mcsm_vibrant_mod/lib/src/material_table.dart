@@ -109,6 +109,7 @@ class MaterialTable extends SurfaceLook {
     'glass',
     'lamp',
     'hidden',
+    'mixed',
   };
 
   // alloc-cold: once per entry of the file.
@@ -180,6 +181,7 @@ class MaterialTable extends SurfaceLook {
       },
       steps: number('steps').round(),
       hidden: v['hidden'] == true,
+      mixed: v['mixed'] == true,
       lamp: switch (v['lamp']) {
         null => null,
         final Map<Object?, Object?> l => _lamp(l, where),

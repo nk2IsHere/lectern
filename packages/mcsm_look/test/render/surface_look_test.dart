@@ -137,6 +137,25 @@ void main() {
     expect((y & 4095, y >> 12), (2048, 4095));
   });
 
+  test('the range of a texture is where the normal map leaves room', () {
+    final block = Uint8List(standardBlockRows * 16);
+    SurfaceBits.pack(
+      const SurfaceValues(brightRoughness: 0, darkRoughness: 0),
+      block,
+      range: (dark: 0.25, bright: 0.75),
+    );
+    final floats = block.buffer.asFloat32List();
+    // Four rows of values and one of bits come before the transforms, of two
+    // rows for each field.
+    const row = (5 + 1 * 2 + 1) * 4;
+    expect((SurfaceBits.dark, SurfaceBits.bright), (row + 2, row + 3));
+    expect((floats[row + 2], floats[row + 3]), (0.25, 0.75));
+    expect(
+      glsl,
+      contains('standardTransform(STANDARD_FIELD_NORMAL * 2 + 1).zw'),
+    );
+  });
+
   test('glass has its values in the place of the metalness and the leaf', () {
     final block = Uint8List(standardBlockRows * 16);
     SurfaceBits.pack(
