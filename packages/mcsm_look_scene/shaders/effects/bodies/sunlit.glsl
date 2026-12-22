@@ -35,7 +35,8 @@ uniform Sunlit {
   // steps of that shadow
   vec4 leaves;
   // x the share by which the colours of the sun and of the sky tint the light
-  // of a character's rig
+  // of a character's rig, y the share of the glowing blocks' light on it and z
+  // the share of the baked light of lamps that stays
   vec4 skin;
 }
 sunlit;

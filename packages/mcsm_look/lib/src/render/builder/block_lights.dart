@@ -16,6 +16,7 @@ import '../lighting/light_env_model.dart';
 import '../materials/mesh_streams.dart';
 import '../surface_look.dart';
 import 'effect_passes.dart';
+import 'lamp_budget.dart';
 import 'mesh_draws.dart';
 
 /// Whether the places of the lamps are read as their mesh is first met. A
@@ -30,9 +31,6 @@ const _placed = 2.5;
 /// The largest radius of a placed light that stands for a lamp.
 const _lampRadius = 40.0;
 
-/// The seconds in which a lamp comes and goes at the border of the budget.
-const _fade = 0.4;
-
 /// The frames between two looks at the scene's lights beside the blocks and
 /// at the textures that agents swap.
 const _checkEvery = 15;
@@ -42,7 +40,7 @@ const _everyGroup = 0xff;
 
 /// A glowing block's light. Its strength and its shadow change from frame to
 /// frame without a new light list.
-final class BlockLight extends EnvLight {
+final class BlockLight extends EnvLight with LampShare {
   // alloc-cold: once per lamp of a scene.
   BlockLight._(
     String agent,
@@ -87,20 +85,17 @@ final class BlockLight extends EnvLight {
   late final _p = position as Float64List, _x = axisX as Float64List;
   late final _y = axisY as Float64List, _z = axisZ as Float64List;
 
-  /// The share of its strength, 0 to 1, and the one it goes to.
-  double _level = 0, _goal = 0;
-  double _score = 0, _factor = 1;
+  double _factor = 1;
 
-  /// Whether it has a shadow, stands beside a light of the scene and was in
-  /// the view of the last frame.
-  bool _shadows = false, _beside = false, _seen = false;
+  /// Whether it stands beside a light of the scene.
+  bool _beside = false;
   int _placement = -1;
 
   @override
-  double get intensity => _values.strength * _power * _factor * _level;
+  double get intensity => _values.strength * _power * _factor * level;
 
   @override
-  int get shadowType => _shadows ? 2 : 0;
+  int get shadowType => shadows ? 2 : 0;
 
   /// Places the light by the matrix [w] of its agent.
   void _place(Float32List w) {
@@ -360,28 +355,16 @@ final class BlockLights {
     _setPlanes(f);
     _score(f.cameraState.position, factor, check);
     // Where the sun leaves little of the lamps their shadows do not show.
-    _choose(surfaces.blockLights, factor < 0.5 ? 0 : surfaces.blockShadows);
-    final step = f.source.step / _fade;
+    chooseLamps(
+      _all,
+      surfaces.blockLights,
+      factor < 0.5 ? 0 : surfaces.blockShadows,
+    );
+    final step = f.source.step;
     final all = _all, out = shown..clear();
     for (var i = 0; i < all.length; i++) {
       final l = all[i];
-      final seen = l._score > 0;
-      if (!seen) {
-        l._level = 0;
-      } else if (snap || !l._seen) {
-        // The sphere of a light that comes into the view touches its border.
-        l._level = l._goal;
-      } else if (l._level < l._goal) {
-        l._level = math.min(l._goal, l._level + step);
-      } else {
-        l._level = math.max(l._goal, l._level - step);
-      }
-      l._seen = seen;
-      if (l._level > 0) {
-        out.add(l);
-      } else {
-        l._shadows = false;
-      }
+      if (fadeLamp(l, step, snap: snap)) out.add(l);
     }
   }
 
@@ -411,46 +394,13 @@ final class BlockLights {
         l._beside = _besideScene(l);
       }
       l._factor = factor;
-      var score = 0.0;
+      l.score = 0;
       if (!l._beside &&
           sphereInFrustumAt(_planes, p[0], p[1], p[2], l.radius)) {
         final x = p[0] - eye[0], y = p[1] - eye[1], z = p[2] - eye[2];
-        final reach = l.radius * l.radius;
-        score =
-            reach * l._power * l._values.strength / (x * x + y * y + z * z + 4);
-        // One that is chosen already stays before one of the same size.
-        if (l._goal > 0) score *= 1.3;
+        l.rate(l.radius, l._power * l._values.strength, x * x + y * y + z * z);
       }
-      l
-        .._score = score
-        .._goal = 0;
-    }
-  }
-
-  /// Gives the [most] lights of the highest scores their goal and the first
-  /// [shadows] of them a shadow. A light keeps the shadow that it has while it
-  /// is among twice that number.
-  void _choose(int most, int shadows) {
-    final all = _all;
-    var given = 0;
-    for (var n = 0; n < most; n++) {
-      BlockLight? best;
-      for (var i = 0; i < all.length; i++) {
-        final l = all[i];
-        if (l._goal == 0 &&
-            l._score > 0 &&
-            (best == null || l._score > best._score)) {
-          best = l;
-        }
-      }
-      if (best == null) return;
-      best._goal = 1;
-      best._shadows =
-          given < shadows && (n < shadows || best._shadows && n < shadows * 2);
-      if (best._shadows) given++;
-    }
-    for (var i = 0; i < all.length; i++) {
-      if (all[i]._goal == 0) all[i]._shadows = false;
+      l.goal = 0;
     }
   }
 

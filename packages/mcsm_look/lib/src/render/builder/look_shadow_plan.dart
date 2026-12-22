@@ -71,6 +71,23 @@ class _ShadowAgent {
   /// ([_AgentWalk.rests]).
   bool rests = false;
 
+  /// Its matrix, and the scale of the spheres of its sets in the scene, which
+  /// is larger for a posed one.
+  Float32List? world;
+  double reach = 1;
+
+  /// Takes the place of [w]'s agent.
+  void take(_AgentWalk w) {
+    final m = world = w.agent.world, s = w.look.renderScaleValue;
+    rests = w.rests;
+    var most = s.x.abs();
+    if (s.y.abs() > most) most = s.y.abs();
+    if (s.z.abs() > most) most = s.z.abs();
+    if (w.agent.bones != null) most *= 1.5;
+    // alloc: the scale of an agent for the lamps' shadow maps
+    reach = math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) * most;
+  }
+
   /// The shadow lights that it casts into, as bits of the masks of
   /// [castStamp] ([_GroupMasks]).
   int castBits = 0, castStamp = -1;

@@ -352,6 +352,9 @@ BakedSceneLight? bakedSceneLight(VibrantValues v) => switch (v.relitSun) {
     skinShade: v.skinShade,
     skinLevels: v.skinLevels,
     skinTint: v.relitTint,
+    blocks: v.blocks,
+    faceBlocks: v.faceBlocks,
+    warmth: v.relitWarmth,
     cells: v.shadowStyle == 'blocky' ? v.shadowTexels : 0,
   ),
 };

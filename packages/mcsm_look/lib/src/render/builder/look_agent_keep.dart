@@ -144,7 +144,7 @@ extension _TtAgentKeep on LookPasses {
     }
     caster
       ..inView = inView
-      ..rests = w.rests;
+      ..take(w);
     if (caster.sets.isNotEmpty) shadowAgents.add(caster);
     // Its sets and bounds now hold for this place.
     if (moved) memo.world.setAll(0, a.world);

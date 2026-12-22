@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -94,5 +95,49 @@ void main() {
       rows += int.parse(m[1] ?? '1');
     }
     expect(rows, 15);
+  });
+
+  test('the triangles of a primitive come from its file', () {
+    final json = utf8.encode(
+      jsonEncode({
+        'accessors': [
+          {'bufferView': 0, 'componentType': 5126, 'count': 3, 'type': 'VEC3'},
+          {
+            'bufferView': 1,
+            'componentType': 5123,
+            'count': 3,
+            'type': 'SCALAR',
+          },
+        ],
+        'bufferViews': [
+          {'buffer': 0, 'byteLength': 36},
+          {'buffer': 0, 'byteOffset': 36, 'byteLength': 6},
+        ],
+        'meshes': [
+          {
+            'primitives': [
+              {
+                'attributes': {'POSITION': 0},
+                'indices': 1,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    final file = File('${Directory.systemTemp.createTempSync().path}/a.glb');
+    addTearDown(() => file.parent.deleteSync(recursive: true));
+    file.writeAsBytesSync([
+      ...Uint32List.fromList([
+        0x46546c67, 2, 0, json.length, 0x4e4f534a, //
+      ]).buffer.asUint8List(),
+      ...json,
+      ...Uint32List.fromList([44, 0x004e4942]).buffer.asUint8List(),
+      ...Float32List.fromList([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer.asUint8List(),
+      ...Uint16List.fromList([2, 0, 1]).buffer.asUint8List(),
+    ]);
+    final glb = GlbSource.read(file.path);
+    expect(glb.cornersOf(0), [0, 1, 0, 0, 0, 0, 1, 0, 0]);
+    expect(glb.cornersOf(1), isNull);
   });
 }

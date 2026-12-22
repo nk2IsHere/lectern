@@ -43,6 +43,7 @@ final class _Sunlit {
   final role = FrameRole('S1 Sunlit');
 
   final maps = [for (final _ in _sunMaps) _SunMap()];
+  final lamps = _Lamps();
 
   /// The rows of the maps for the look's air ([LookLight.sunMaps]).
   final rows = Float32List(28);
@@ -73,6 +74,13 @@ final class _SunlitState {
   _Sunlit? light;
   final textures = Expando<Map<String, TextureRef>>('sunlit textures');
   final ranges = <String, BrightnessRange?>{};
+
+  /// The lamps of a primitive that glows by its name.
+  final places = <(String, double?), Float32List>{};
+
+  /// The seconds since the last frame and the camera of this one.
+  double step = 0;
+  CameraState? camera;
 }
 
 /// The colour targets and the textures of the pass that turns the scene into
@@ -149,6 +157,7 @@ extension _TtSunlit on LookPasses {
       _sunlitState.textures[shipped] ??= {
         ...shipped,
         for (var k = 0; k < _sunMaps.length; k++) _sunMaps[k]: _sunTextures[k],
+        _lampShadows: _lampTexture,
       };
 
   // alloc-cold: a set's constants made anew.
@@ -178,6 +187,7 @@ extension _TtSunlit on LookPasses {
   /// also those out of the view. Writes the frame's block of the light.
   List<PassPlan> _sunPasses(
     List<_ShadowAgent> agents,
+    LookFrame frame,
     MirroredCamera camera,
     Map<String, TargetSpec> targets,
   ) {
@@ -220,7 +230,7 @@ extension _TtSunlit on LookPasses {
       l.skinShade,
       l.skinLevels,
     );
-    _TtShadowPlan._put4(b, 56, l.skinTint, 0, 0, 0);
+    _TtShadowPlan._put4(b, 56, l.skinTint, l.faceBlocks, l.warmth, 0);
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     for (var k = 0; k < _sunMaps.length; k++) {
@@ -235,6 +245,8 @@ extension _TtSunlit on LookPasses {
       if (k == 1 && _holdsSun(lit.maps[k], agents, moved)) continue;
       passes.add(_sunPass(lit, k, agents));
     }
+    _takeLamps(lit, frame, camera);
+    _lampPassesInto(passes, lit, agents, targets);
     final bytes = _slots.roleCopy(lit.role, lit.blockBytes);
     giveRole(_frameBlocks, lit.role, bytes);
     return passes;
@@ -414,7 +426,8 @@ extension _TtSunlit on LookPasses {
       ..[FrameInput.sceneColour] = _tex('scene_linear')
       ..[FrameInput.depth] = _tex('scene_reversed')
       ..[FrameInput.sunNear] = _sunTextures[0]
-      ..[FrameInput.sunFar] = _sunTextures[1];
+      ..[FrameInput.sunFar] = _sunTextures[1]
+      ..[FrameInput.lampShadows] = _lampTexture;
     final c = _screenCamera(camera.transform), v = f.view;
     final r = camera.forward;
     v
@@ -435,6 +448,7 @@ extension _TtSunlit on LookPasses {
     rows.setRange(24, 28, lit.block, 48);
     l
       ..sunMaps = rows
+      ..lamps = lit.lamps.role.block
       ..cascades = _sunMaps.length;
     final s = lit.toward;
     l.keyDirection.setAll(0, _telltale(s.x, s.y, s.z));
