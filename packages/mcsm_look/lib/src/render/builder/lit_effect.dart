@@ -16,7 +16,8 @@ import 'water_effect.dart' show drawsWater;
 /// Whether a look draws a material with [values] with its own light in the
 /// main pass, for the program [key] in blend mode [blendMode]. It takes the
 /// diffuse and the specular shading of a standard surface under the
-/// clustered lights, with or without a rig, opaque or blended by its alpha.
+/// clustered lights, with or without a rig, or under a rig alone, opaque or
+/// blended by its alpha.
 /// A material that is made to blend draws so only when the look lists it.
 bool litDraws(
   ProgramKey key,
@@ -27,7 +28,7 @@ bool litDraws(
   if (values.shipped ||
       m.surface != 'standard' ||
       m.shading != 'diffuse' && m.shading != 'specular' ||
-      key.dynamicBits & envLighting == 0) {
+      key.dynamicBits & (envLighting | cinLighting) == 0) {
     return false;
   }
   return switch (blendMode) {

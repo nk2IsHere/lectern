@@ -193,8 +193,16 @@ void main() {
     );
     expect(SurfaceLight.airAt, _rows(own) * 4 - 3);
     expect(scene.sublist(96), [0, 150, 0.5, 2]);
-    expect(scene.sublist(8, 70), everyElement(0));
     final words = Uint32List.sublistView(scene);
+    // The characters' shade of 0.35 in two levels, whose 63 stands for 1.
+    expect(words[SurfaceLight.skinAt], 89 | 2 << 8 | 63 << 16 | 63 << 24);
+    expect(
+      _rows(own.substring(0, own.indexOf('vec2 sFogParams'))) * 4 - 1,
+      SurfaceLight.skinAt,
+    );
+    expect(own, matches(r'vec3 sShadowColor;[^;]*uint lookSkin;'));
+    scene[SurfaceLight.skinAt] = 0;
+    expect(scene.sublist(8, 70), everyElement(0));
     // The strength, the cells, the speed and the share under water.
     expect(words[SurfaceLight.waterAt], 0x7e4080ff);
     // The colour's factors and the occlusion, whose 63 stands for 1.
@@ -250,8 +258,9 @@ void main() {
     expect(draws(_material(), key: rig), isTrue);
     expect(
       draws(_material(), key: const ProgramKey(0, 0, cinLighting, '', 0)),
-      isFalse,
+      isTrue,
     );
+    expect(draws(_material(), key: const ProgramKey(0, 0, 0, '', 0)), isFalse);
     // A blended material needs an entry, an opaque one that fades none.
     expect(draws(_material(), blend: 1), isTrue);
     expect(draws(_material(), blend: 5), isFalse);

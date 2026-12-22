@@ -8,7 +8,11 @@ uniform BufferScene {
   // emissive light
   vec4 lookAmbient;
   vec3 sShadowColor;
-  float sBrushMipBias;
+  // The shadows on characters as four numbers of 8 bits: the share of the
+  // light that a shadow of their own takes, its levels as a number, the
+  // power of the ambient occlusion in 63rds and the factor of the ambient
+  // light without local lights in 63rds
+  uint lookSkin;
   vec2 sFogParams;
   float sShadowLightBleedReduction;
   float sShadowCinLightBleedReduction;

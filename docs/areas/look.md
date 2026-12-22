@@ -420,9 +420,16 @@ draw anew (`takeSurfaces`).
   of the texture, stop it. Only the pane nearest to the sun counts. A point behind it takes the colour as a factor of the
   sun per cell. A draw with a rig's light takes the lightest of four texels, which leaves out the gleams. A look reads the target by the role `FrameInput.glassShadow`, which is null in a scene
   without such glass.
-- **Shadows on characters.** A draw with a rig's light keeps the shipped soft shadow of the sun, of the lamps and of the
-  rig. A character receives its own shadow from the cascades. The shipped blur turns it into a soft gradient under the
-  hair and the arms, and a hard compare turns it into patches of whole texels.
+- **Shadows on characters.** A draw with a rig's light reads the soft shadows of the sun, of the lamps and of the rig at
+  the centre of a texel of the skin, which gives each texel one shade. A face is 8 texels wide. The shadow of a body on
+  itself has a few levels and a largest share (`shadow.skin` and `shadow.skin_levels`), which keeps the brows, the eyes
+  and the nose readable and the shade steady while a head turns. A hard compare turned it into dark patches. What stands
+  farther than a unit of length towards the sun, such as a house, takes the whole sun by one hard compare per texel. The
+  ambient occlusion has a power of its own on characters (`light.skin_occlusion`), since it varies inside a texel.
+- **Characters without the scene's lights.** A rig with an `Intensity EnvLight` of 0 gives its members a program without
+  the key light and the local lights. The look draws them by the same form, which skips the list of lights for such a
+  rig. They have the rig's three lights, the ambient light at the rig's strength, times `light.faces`, and the values of
+  the material.
 - **Ambient occlusion.** The shader reads the shipped occlusion buffer once and multiplies the light of the surroundings
   and the reflected sky with it. The value `occlusion` of the look is its power. The sun is not dimmed by it, as in the
   shipped shading. In Beacon Town it is 0.5 in a corner and ends about half a block away from it.

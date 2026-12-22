@@ -24,6 +24,10 @@ light:
   # The power of the ambient occlusion in the shade, 1 for the original game's. Higher values darken corners, the feet
   # of characters and the underside of roofs.
   occlusion: 1.0
+  # The same power on characters, 0 for none. It makes soft edges between the parts of a body.
+  skin_occlusion: 0.0
+  # The factor of the light in the shade on a character that only the lights of its own rig reach.
+  faces: 1.0
   # The light of windows and lamps that the game's own data makes emit.
   emissive: 1.6
   # The strength of the blocks' relief.
@@ -58,8 +62,12 @@ water:
   caustics_below: 0.0
 shadow:
   # blocky for whole texels in the light or in the shade, crisp, or soft as in the original game. Blocky holds for the
-  # sun and for the lamps with a shadow. Characters show the soft shadows of the original game on themselves.
+  # sun and for the lamps with a shadow.
   style: blocky
+  # The share of a light that a character's own hair, head and arms take from it in the blocky style, and the steps of
+  # that shadow, 0 for a smooth one. Each texel of the skin has one shade. A house gives its whole shadow.
+  skin: 0.35
+  skin_levels: 2
   # The texels per block of the blocky style.
   texels: 16
   # The contrast of the crisp edge, 1 for the original game's.
