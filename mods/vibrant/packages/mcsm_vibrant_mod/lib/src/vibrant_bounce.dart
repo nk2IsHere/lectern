@@ -298,7 +298,7 @@ class VibrantBounce {
     final had = _voxels;
     if (had != null && identical(had.bytes, p.voxelBytes)) return had;
     // alloc: once per scene
-    return _voxels = InlineBuffer(p.voxelBytes);
+    return _voxels = InlineBuffer(p.voxelBytes, constant: true);
   }
 
   InlineBuffer? _voxels;
