@@ -240,8 +240,15 @@ extension _TtAgentDraws on LookPasses {
       final skinned = prim.palette != null;
       final (vs, shippedPs) = LookPasses._programs(kind, skinned);
       final diffuse = _diffuseOf(a, look, tt);
+      final part = _skyPartOf(diffuse, kind);
+      // The layers over the dome have the same sky as the dome behind them.
+      if (part == SkyPart.dome && kind != DrawBlend.opaque) continue;
       final lit = kind == DrawBlend.opaque && _drawsSunlit(diffuse);
-      final ps = lit ? LookPrograms.sunlit : shippedPs;
+      final ps = part != SkyPart.none
+          ? LookPrograms.sky
+          : lit
+          ? LookPrograms.sunlit
+          : shippedPs;
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
       final emissiveKey = look.emissiveIntensity(
@@ -345,7 +352,9 @@ extension _TtAgentDraws on LookPasses {
         prim.doubleSided,
         look.renderDepthTest,
         kind == DrawBlend.opaque ||
-            (kind == DrawBlend.blend && look.blendDepthWrite),
+            // The solid clouds of a look hide those behind them.
+            (kind == DrawBlend.blend &&
+                (look.blendDepthWrite || part == SkyPart.clouds)),
         kind,
         colorWrite,
       );
@@ -382,6 +391,7 @@ extension _TtAgentDraws on LookPasses {
           samplers,
           skinnedInfo: palette == null ? null : _skinnedInfoOf(camera),
           sunlit: lit ? _sunlit!.role.block : null,
+          sky: part != SkyPart.none ? SkyPaint.role.block : null,
         );
         st
           ..vs = vs
@@ -631,6 +641,7 @@ extension _TtSetDraws on LookPasses {
     Map<int, SamplerState> samplers, {
     Uint8List? skinnedInfo,
     Uint8List? sunlit,
+    Uint8List? sky,
   }) => DrawPlan(
     label: '$agent/$mesh',
     vertex: vs,
@@ -656,6 +667,7 @@ extension _TtSetDraws on LookPasses {
         'ViewInfo': viewInfo,
         'MaterialParams': st.paramsRole.block,
         'Sunlit': ?sunlit,
+        'LookSky': ?sky,
       },
       textures: textures,
       samplers: samplers,

@@ -63,7 +63,8 @@ final class _SunMap {
   Attachment? depth;
 }
 
-/// The look's surfaces and the light that they gave the shown scene last.
+/// The look's surfaces with the light and the sky that they gave the shown
+/// scene last.
 final class _SunlitState {
   /// The far map that the target holds.
   static _SunMap? drawn;
@@ -71,6 +72,7 @@ final class _SunlitState {
   SurfaceLook? surfaces;
   String? scene;
   _Sunlit? light;
+  SkyPaint? sky;
   final textures = Expando<Map<String, TextureRef>>('sunlit textures');
   final ranges = <String, BrightnessRange?>{};
 }
@@ -124,15 +126,22 @@ extension _TtSunlit on LookPasses {
   // alloc-cold: a change of the look's surfaces or of the shown scene.
   void _newSunlit(SurfaceLook? surfaces) {
     final s = _sunlitState;
-    final light = surfaces?.bakedLightOf(LookInputs.nameOf(shown));
-    if (!identical(surfaces, s.surfaces) || light != null || s.light != null) {
+    final name = LookInputs.nameOf(shown);
+    final light = surfaces?.bakedLightOf(name);
+    final sky = surfaces?.skyOf(name, displayValues: true);
+    if (!identical(surfaces, s.surfaces) ||
+        light != null ||
+        s.light != null ||
+        sky != null ||
+        s.sky != null) {
       _agentMemos.clear();
       _constants.clear();
     }
     s
       ..surfaces = surfaces
       ..scene = shown
-      ..light = light == null ? null : _Sunlit(light);
+      ..light = light == null ? null : _Sunlit(light)
+      ..sky = sky;
   }
 
   /// Whether the look lights an opaque set with the base texture [diffuse] in
@@ -152,14 +161,24 @@ extension _TtSunlit on LookPasses {
       };
 
   // alloc-cold: a set's constants made anew.
-  /// Writes the values that the look's table gives the base texture
-  /// [diffuse] into the members of [base] that the shipped programs leave
-  /// out, as whole numbers below 2^24.
+  /// Gives the fog the colour of the look's sky. Writes the values that the
+  /// look's table gives the base texture [diffuse] into the members of [base]
+  /// that the shipped programs leave out, as whole numbers below 2^24.
   void _putSurface(Float32List base, TextureRef diffuse) {
-    if (_sunlitState.light == null || diffuse is! FileTexture) return;
+    if (_sunlitState.sky case final sky?) {
+      for (var i = 0; i < 3; i++) {
+        base[_fogAt + i] = sky.fogOf(i, base[_fogAt + i]);
+      }
+    }
+    if (diffuse is! FileTexture) return;
     final name = diffuse.stem;
     final v = _sunlitState.surfaces?.valuesOfTexture(name);
     if (v == null) return;
+    if (_sunlitState.sky != null && v.sky != SkyPart.none) {
+      base[_skyPartAt] = v.sky.index.toDouble();
+      return;
+    }
+    if (_sunlitState.light == null) return;
     final range = v.mixed
         ? null
         : _sunlitState.ranges.putIfAbsent(name, () {

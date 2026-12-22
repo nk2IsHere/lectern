@@ -376,7 +376,11 @@ final class LookInputs {
   /// once.
   Uint8List block(String name, Uint8List scratch) {
     // alloc: once per block
-    final role = _roles[name] ??= FrameRole('look $name');
+    return blockOf(_roles[name] ??= FrameRole('look $name'), scratch);
+  }
+
+  /// Gives [role] the bytes [scratch] in this frame, as [block] does.
+  Uint8List blockOf(FrameRole role, Uint8List scratch) {
     final bytes =
         _context.slots?.roleCopy(role, scratch) ??
         // alloc: a listing's frame, which has no slots

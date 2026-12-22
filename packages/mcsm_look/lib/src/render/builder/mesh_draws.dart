@@ -22,6 +22,7 @@ import '../materials/program_choice.dart';
 import '../materials/standard_block.dart';
 import '../materials/t3_material.dart';
 import '../shader_index.dart';
+import '../sky_paint.dart';
 import '../surface_look.dart';
 import 'agent_reads.dart';
 import 'card_effect.dart';
@@ -40,6 +41,7 @@ import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'prez_effect.dart';
 import 'shadow_effect.dart';
+import 'sky_effect.dart';
 import 'slice_assets.dart';
 import 'water_effect.dart';
 

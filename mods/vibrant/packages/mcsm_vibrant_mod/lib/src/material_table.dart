@@ -12,6 +12,7 @@ class MaterialTable extends SurfaceLook {
     this._entries,
     this._light,
     this._baked,
+    this._sky,
     this.blockLights,
     this.blockShadows,
     this.reflections,
@@ -26,6 +27,7 @@ class MaterialTable extends SurfaceLook {
     String yaml, {
     SurfaceLight Function(String scene)? light,
     BakedSceneLight? Function(String scene)? baked,
+    SkyPaint? Function(String scene, bool displayValues)? sky,
     int blockLights = 0,
     int blockShadows = 0,
     int reflections = 0,
@@ -58,6 +60,7 @@ class MaterialTable extends SurfaceLook {
       ],
       light ?? (_) => SurfaceLight(),
       baked ?? (_) => null,
+      sky ?? (_, _) => null,
       blockLights,
       blockShadows,
       reflections,
@@ -72,6 +75,7 @@ class MaterialTable extends SurfaceLook {
     _entries,
     _light,
     _baked,
+    _sky,
     blockLights,
     blockShadows,
     reflections,
@@ -81,6 +85,7 @@ class MaterialTable extends SurfaceLook {
   final List<(List<RegExp>, SurfaceValues)> _entries;
   final SurfaceLight Function(String scene) _light;
   final BakedSceneLight? Function(String scene) _baked;
+  final SkyPaint? Function(String scene, bool displayValues) _sky;
   final _byTexture = <String, SurfaceValues>{};
 
   @override
@@ -96,6 +101,10 @@ class MaterialTable extends SurfaceLook {
 
   @override
   BakedSceneLight? bakedLightOf(String scene) => _baked(scene);
+
+  @override
+  SkyPaint? skyOf(String scene, {required bool displayValues}) =>
+      _sky(scene, displayValues);
 
   @override
   final int blockLights, blockShadows, reflections;
@@ -137,6 +146,7 @@ class MaterialTable extends SurfaceLook {
     'lamp',
     'hidden',
     'mixed',
+    'sky',
   };
 
   // alloc-cold: once per entry of the file.
@@ -209,6 +219,15 @@ class MaterialTable extends SurfaceLook {
       steps: number('steps').round(),
       hidden: v['hidden'] == true,
       mixed: v['mixed'] == true,
+      sky: switch (v['sky']) {
+        null => SkyPart.none,
+        final part => SkyPart.values.firstWhere(
+          (p) => p != SkyPart.none && p.name == part,
+          orElse: () => throw FormatException(
+            'materials.yml: sky of $where is not dome, clouds, disc or stars.',
+          ),
+        ),
+      },
       lamp: switch (v['lamp']) {
         null => null,
         final Map<Object?, Object?> l => _lamp(l, where),
@@ -313,14 +332,18 @@ class MaterialTable extends SurfaceLook {
   }
 }
 
-/// Returns the light that the values [v] of a scene give its surfaces.
-SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
+/// Returns the light that the values [v] of a scene give its surfaces. The
+/// mood's sky gives its hue to the light in the shade and to what a smooth
+/// surface mirrors.
+SurfaceLight surfaceLight(VibrantValues v) => _surfaceLight(v, v.skyPaint.tint);
+
+SurfaceLight _surfaceLight(VibrantValues v, List<double> tint) => SurfaceLight()
   ..sun = v.sun
   ..lamps = v.lamps
-  ..ambient = v.ambient
+  ..ambient = [for (var i = 0; i < 3; i++) v.ambient[i] * tint[i]]
   ..emissive = v.emissive
-  ..zenith = v.zenith
-  ..horizon = v.horizon
+  ..zenith = v.skyPaint.tinted(v.zenith, v.skyPaint.zenith, 1)
+  ..horizon = v.skyPaint.tinted(v.horizon, v.skyPaint.around, 1)
   ..ground = v.ground
   ..sky = v.sky
   ..highlights = v.gleam
@@ -353,8 +376,8 @@ BakedSceneLight? bakedSceneLight(VibrantValues v) => switch (v.relitSun) {
   final sun => BakedSceneLight(
     sun: sun,
     toward: v.relitToward,
-    zenith: v.relitZenith,
-    horizon: v.relitHorizon,
+    zenith: v.skyPaint.tinted(v.relitZenith, v.skyPaint.fromAbove, 1),
+    horizon: v.skyPaint.tinted(v.relitHorizon, v.skyPaint.fromSides, 1),
     ground: v.relitGround,
     shade: v.relitShade,
     bounce: v.relitBounce,

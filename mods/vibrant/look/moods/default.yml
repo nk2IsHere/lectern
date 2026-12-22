@@ -135,17 +135,36 @@ fog:
   beam: [0.0, 0.0, 0.0]
   beam_from: [0.0, 1.0, 0.0]
 sky:
-  # The share of the painted sky that the two colours replace, up to 1, with the colour above and at the horizon in
-  # linear light and the height over the horizon in which they blend.
+  # The sky's colours in linear light. The haze, the reflections, the air and the light in the shade follow them.
+  # The share of the original sky that they replace, up to 1. 0 keeps that sky, for places without an open one.
   share: 0.0
-  zenith: [0.1, 0.25, 0.7]
-  horizon: [0.45, 0.6, 0.8]
+  # The colour above and at the horizon, and the height over the horizon in which they blend. A height is the sine of
+  # its angle, 0.25 for 15 degrees.
+  zenith: [0.05, 0.16, 0.7]
+  horizon: [0.34, 0.52, 1.0]
   blend: 0.25
-  # The strength of the glow around the disc of the sun or the moon, its colour and its size. The glow also colours the
-  # clouds near the disc.
+  # The colour at the horizon on the side of the sun, its strength up to 1, the degrees to each side of the sun at which
+  # half of it is left, and its height over the horizon.
+  warm: [1.0, 0.45, 0.2]
+  warm_share: 0.0
+  warm_width: 60
+  warm_height: 0.2
+  # The strength of the halo around the disc of the sun or the moon, its colour and its size. The clouds near the disc
+  # have it too.
   halo: 0.0
   halo_colour: [1.0, 0.85, 0.6]
   halo_size: 1.0
-  # The share of the horizon's colour that a thing takes per 100 metres, from haze_from metres on.
+  # The factors of the disc's own colours and the brightness of the stars, 1 for the original game's.
+  disc: [1.0, 1.0, 1.0]
+  stars: 1.0
+  # 1 for clouds of solid blocks, 0 for the original ones, with the colour of their sides in the light, which are the
+  # bright edges from below, and of the underside.
+  clouds: 1
+  cloud_sun: [1.1, 1.08, 1.05]
+  cloud_shade: [0.62, 0.69, 0.86]
+  # The share of the sky's colour that a thing takes per 100 metres, from haze_from metres on.
   haze: 0.0
   haze_from: 40
+  # The share of the sky's hue in the light of the shade and of the air. What water, glass and metal mirror has the
+  # sky's whole hue.
+  light: 0.3

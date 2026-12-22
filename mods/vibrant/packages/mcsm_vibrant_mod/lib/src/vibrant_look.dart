@@ -59,6 +59,9 @@ class VibrantPasses extends FrameLookPasses {
   int _blockLights = 0, _blockShadows = 0, _reflections = 0;
 
   VibrantValues _values = VibrantValues();
+
+  /// The factors that the mood's sky gives the light in the air.
+  List<double> _airTint = const [1, 1, 1];
   final _fog = VibrantFog();
   final _sky = VibrantSky();
   late final bounce = VibrantBounce(_folder);
@@ -137,6 +140,7 @@ class VibrantPasses extends FrameLookPasses {
         File(file).readAsStringSync(),
         light: _lightOf,
         baked: _bakedOf,
+        sky: _skyOf,
         blockLights: _blockLights,
         blockShadows: _blockShadows,
         reflections: _reflections,
@@ -186,6 +190,22 @@ class VibrantPasses extends FrameLookPasses {
     return null;
   }
 
+  // alloc-cold: a change of the shown scene.
+  SkyPaint? _skyOf(String scene, bool displayValues) {
+    try {
+      return VibrantValues.read(
+        _text,
+        scene,
+        displayValues: displayValues,
+      ).skyPaint.paint;
+    } on FormatException {
+      // The passes report the file's problem.
+    } on FileSystemException {
+      // As above.
+    }
+    return null;
+  }
+
   // alloc-cold: a change of the scene or of an option.
   String _text(String file) => File('$_folder/$file').readAsStringSync();
 
@@ -198,8 +218,8 @@ class VibrantPasses extends FrameLookPasses {
   @override
   void afterOpaque(LookInputs f) {
     if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
-    _sky.add(f, _values.skyPaint);
-    _fog.add(f, _values.fog);
+    _sky.add(f);
+    _fog.add(f, _values.fog, _airTint);
     bounce.view(f);
   }
 
@@ -233,6 +253,7 @@ class VibrantPasses extends FrameLookPasses {
           'vibrant: ${e.path} cannot be read, ${e.message}. The look keeps '
           'its last values.';
     }
+    _airTint = _values.skyPaint.tint;
     _width = 0;
   }
 

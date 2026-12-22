@@ -256,12 +256,20 @@ class Environment {
     this.flags = 0x70003,
   });
 
-  factory Environment.fromKeys(KeyValue key) {
+  /// The fog of an agent with the keys [key]. [fogOf] gives the component i of
+  /// the fog's colour in the place of the key's own.
+  factory Environment.fromKeys(
+    KeyValue key, {
+    double Function(int i, double own)? fogOf,
+  }) {
+    final own = _colour(key('Env - Fog Color'));
     double f(String k, double d) => ucrt.r32(_num(key('Env - $k'), d));
     bool b(String k) => key('Env - $k') != false;
     return Environment(
       priority: _num(key('Env - Priority'), 0).toInt().toSigned(32),
-      fogColour: _colour(key('Env - Fog Color')),
+      fogColour: fogOf == null
+          ? own
+          : [for (final (i, c) in own.indexed) i < 3 ? fogOf(i, c) : c],
       fogStart: f('Fog Start Distance', 0),
       fogMaxOpacity: f('Fog Max Opacity', 1),
       fogDensity: f('Fog Density', 1),

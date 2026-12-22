@@ -72,9 +72,10 @@ class VibrantFog {
   /// Whether the frames have the fog.
   bool get enabled => _size != null && _writable;
 
-  /// Adds the fog of [v] over the scene of [f]. A scene without a light grid
+  /// Adds the fog of [v] over the scene of [f] with the factors [tint] of the
+  /// light from all sides in the air. A scene without a light grid
   /// and without a sun of the look's own has none.
-  void add(LookInputs f, FogValues v) {
+  void add(LookInputs f, FogValues v, [List<double> tint = const [1, 1, 1]]) {
     final size = _size, list = f.light.list, maps = f.light.sunMaps;
     final target = f[FrameInput.sceneColour];
     if (size == null ||
@@ -94,7 +95,7 @@ class VibrantFog {
     final scatter = f.volume('fogScatter', w, h, d, format);
     final history = f.volume('fogHistory', w, h, d, format);
     final integrated = f.volume(LookInputs.air, w, h, d, format);
-    _fill(f, v, density, w, h, d);
+    _fill(f, v, density, w, h, d, tint);
     final block = _blocks['Fog'] = f.block('vibrant fog', _bytes);
     _groups
       ..[0] = _columns[0] = (w + 7) ~/ 8
@@ -167,7 +168,15 @@ class VibrantFog {
   Float32List? _rows;
   Uint8List _rowBytes = Uint8List(0);
 
-  void _fill(LookInputs f, FogValues v, double density, int w, int h, int d) {
+  void _fill(
+    LookInputs f,
+    FogValues v,
+    double density,
+    int w,
+    int h,
+    int d,
+    List<double> tint,
+  ) {
     final c = f.view, l = f.light, b = _block, last = _last;
     final fresh = f.reset || !_filled || !identical(f, _inputs);
     _filled = true;
@@ -234,7 +243,7 @@ class VibrantFog {
       b
         ..[44 + i] = sun * (key[i] + (grey - key[i]) * v.whiten)
         ..[48 + i] = l.keyDirection[i]
-        ..[52 + i] = air * sky[i]
+        ..[52 + i] = air * sky[i] * tint[i]
         ..[128 + i] = v.beam[i] * 0.25
         ..[132 + i] = v.beamFrom[i]
         ..[60 + i] = l.shadowBias[i];

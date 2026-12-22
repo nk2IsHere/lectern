@@ -74,6 +74,7 @@ export 'src/render/program_tally.dart';
 export 'src/render/scene_rows.dart';
 export 'src/render/shader_index.dart';
 export 'src/render/shader_source.dart';
+export 'src/render/sky_paint.dart';
 export 'src/render/surface_look.dart';
 export 'src/render/tables/exe_tables.g.dart';
 export 'src/render/texture_file.dart';

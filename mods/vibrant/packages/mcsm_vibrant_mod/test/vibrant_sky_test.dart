@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
@@ -7,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'programs.dart';
 
-FramePlan _frame(VibrantSky sky, SkyValues values, {bool disc = true}) {
+FramePlan _frame(SkyValues values) {
   final c = FrameContext(
     ShaderIndex.empty(const FolderSource('none')),
     width: 1920,
@@ -33,40 +32,54 @@ FramePlan _frame(VibrantSky sky, SkyValues values, {bool disc = true}) {
     )
     ..[FrameInput.sceneColour] = const TargetTexture('scene')
     ..[FrameInput.depth] = const TargetTexture('depth');
-  if (disc) f.light.disc[1] = 1;
-  sky.add(f, values);
+  f.light.sky = values.paint?..aim(0, 1, 0, shown: true, fades: false);
+  VibrantSky().add(f);
   return c.plan;
 }
 
 void main() {
-  test('a mood without a sky adds no pass', () {
-    expect(_frame(VibrantSky(), SkyValues()).passes, isEmpty);
+  test('a mood without a haze adds no pass', () {
+    expect(_frame(SkyValues()).passes, isEmpty);
+    expect(_frame(SkyValues()..share = 1).passes, isEmpty);
   });
 
-  test('the draw gives its program the block that it declares', () {
-    final values = SkyValues()
-      ..halo = 2
-      ..haze = 0.5
-      ..hazeFrom = 30;
-    final plan = _frame(VibrantSky(), values);
+  test('the draw gives its program the blocks that it declares', () {
+    final plan = _frame(SkyValues()..haze = 0.5);
     final draw = (plan.passes.single as RenderPassPlan).draws.single;
     final record = modPrograms()[draw.pixel!]!;
-    final block = draw.pixelResources.blocks['Sky']!;
-    expect(record.blocks.single.name, 'Sky');
+    expect(record.blocks.map((b) => b.name), {'Sky', 'LookSky'});
+    expect(draw.pixelResources.blocks.keys, {'Sky', 'LookSky'});
     expect(draw.pixelResources.textures.keys, ['depth']);
-    final f = Float32List.sublistView(plan.frameBlocks[block]!);
-    expect(f.length, record.blocks.single.rows * 4);
-    expect(f.sublist(12, 16), [0, 1, 0, 2]);
-    // Half of the light is left after 100 metres.
-    expect(f[27] * 100, closeTo(0.6931, 1e-3));
-    expect(f[28], 30);
+    final block = draw.pixelResources.blocks['Sky']!;
+    final rows = {for (final b in record.blocks) b.name: b.rows};
+    expect(plan.frameBlocks[block]!.length, rows['Sky']! * 16);
+    expect(SkyValues().paint, isNull);
+    expect((SkyValues()..haze = 1).paint!.bytes.length, rows['LookSky']! * 16);
   });
 
-  test('a scene without a disc has no glow', () {
-    final plan = _frame(VibrantSky(), SkyValues()..halo = 2, disc: false);
-    final draw = (plan.passes.single as RenderPassPlan).draws.single;
-    final block = draw.pixelResources.blocks['Sky']!;
-    final f = Float32List.sublistView(plan.frameBlocks[block]!);
-    expect(f[15], 0);
+  test('the haze and the sides follow their names', () {
+    final values = SkyValues()
+      ..haze = 0.5
+      ..hazeFrom = 30
+      ..warmWidth = 90;
+    final sky = values.paint!;
+    // Half of the light is left after 100 metres, and half of the warm colour
+    // at a right angle to the sun.
+    expect(sky.values[14] * 100, closeTo(0.6931, 1e-3));
+    expect(sky.values[15], 30);
+    expect(sky.values[12], closeTo(1, 1e-6));
+  });
+
+  test('the light takes the hue of the sky and keeps its brightness', () {
+    final v = SkyValues()
+      ..share = 1
+      ..light = 1
+      ..zenith = const [0, 0, 1]
+      ..horizon = const [0, 0, 1];
+    final own = v.tinted(const [1, 1, 1], v.zenith, 1);
+    expect(own[0], 0);
+    expect(0.11 * own[2], closeTo(1, 1e-9));
+    expect(v.tint, own);
+    expect((SkyValues()..light = 1).tint, [1, 1, 1]);
   });
 }

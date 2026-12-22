@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'buffers/camera_buffer.dart' show perspectiveInto, viewMatrixInto;
 import 'buffers/scene_buffers.dart' show tetrahedralColumns;
 import 'frame_source.dart' show CameraState;
+import 'sky_paint.dart';
 
 /// The camera of a frame. The axes have unit length and a point at the view
 /// depth z is at [position] + z · ([forward] + x · [tanX] · [right] + y ·
@@ -86,6 +87,10 @@ final class LookLight {
   /// sky, or zeros for a scene that shows none.
   final disc = Float64List(3);
 
+  /// The sky of the look with the disc of this frame, or null in a scene that
+  /// keeps the shipped one.
+  SkyPaint? sky;
+
   /// The layer of cascade c in the shadow maps in the bits from 6 · c on.
   int cascadeLayers = 0;
 
@@ -129,6 +134,7 @@ final class LookLight {
     list = null;
     lampCount = 0;
     sunMaps = null;
+    sky = null;
     cascades = cascadeLayers = 0;
     fogDensity = fogStart = fogOpacity = 0;
     for (var i = 0; i < 3; i++) {

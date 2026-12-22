@@ -329,6 +329,7 @@ DrawPlan? _newMeshDrawPlan(
             d.batch,
           ),
         'Probes' => f.builder.surfaceLight!.bounce!.block,
+        'LookSky' => SkyPaint.role.block,
         'BufferWater' => waterBlock(
           f.builder.assets.library!.entries[libraryEntryKey(d.look!)]!,
           surfaces!.water!,
@@ -494,7 +495,12 @@ DrawPlan? _newMeshDrawPlan(
           effect,
           blendMode: d.blendMode,
           translucent: d.translucent,
-          blendDepthWrite: d.blendDepthWrite,
+          // The solid clouds of a look hide those behind them.
+          blendDepthWrite:
+              d.blendDepthWrite ||
+              passType == 0 &&
+                  surfaces?.sky == SkyPart.clouds &&
+                  (f.builder.sky?.clouds ?? false),
           doubleSided: d.doubleSided,
           mirrored: d.mirrored,
           glows: glows,

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mcsm_look/src/render/builder/clustered_effect.dart';
+import 'package:mcsm_look/src/render/builder/sky_effect.dart';
 import 'package:mcsm_look/src/render/builder/water_effect.dart';
 import 'package:test/test.dart';
 
@@ -164,6 +165,33 @@ void main() {
       expect(_blocks(resolved), _blocks(interface), reason: '$v');
       expect(_resources(resolved), _resources(interface), reason: '$v');
     }
+  });
+
+  test("the pixel interfaces of the sky are their stages'", () {
+    final fs = File('$effectsDir/mesh/mesh_sky.frag').readAsStringSync();
+    for (var form = 0; form < 4; form++) {
+      final v = {
+        'CIN_LIGHTING': form & 1,
+        'ENV_LIGHTING': form >> 1 & 1,
+        'PULLED': 0,
+        'LIGHTMAP': 0,
+        'ENLIGHTEN': 0,
+        'MAPS': 0,
+      };
+      final resolved = _resolve(fs, v);
+      final interface = skyPixelInterface(
+        cinematic: v['CIN_LIGHTING'] == 1,
+        environment: v['ENV_LIGHTING'] == 1,
+      );
+      expect(_blocks(resolved), _blocks(interface), reason: '$v');
+      expect(_resources(resolved), _resources(interface), reason: '$v');
+    }
+    final cloud = _resolve(
+      File('$effectsDir/mesh/mesh_sky_cloud.frag').readAsStringSync(),
+      const {},
+    );
+    expect(_blocks(cloud), _blocks(skyCloudInterface));
+    expect(_resources(cloud), _resources(skyCloudInterface));
   });
 
   test("the pixel interface of water is mesh_water.frag's", () {

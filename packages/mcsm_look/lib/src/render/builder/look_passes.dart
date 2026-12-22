@@ -47,6 +47,7 @@ import '../frame_source.dart';
 import '../msvc_sort.dart';
 import '../overlay_source.dart';
 import '../shader_index.dart';
+import '../sky_paint.dart';
 import '../surface_look.dart';
 import '../tables/effect_table.g.dart';
 import '../texture_file.dart';
@@ -64,6 +65,7 @@ import 'post_color_draws.dart' show postColorDraw;
 import 'post_draws.dart' show PostDraws;
 import 'role_pool.dart';
 import 'screen_quads.dart';
+import 'sky_disc.dart';
 import 'sprite_draws.dart';
 import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
@@ -91,6 +93,7 @@ part 'look_shadow_keep.dart';
 part 'look_shadow_masks.dart';
 part 'look_shadow_plan.dart';
 part 'look_steady.dart';
+part 'look_sky.dart';
 part 'look_sunlit.dart';
 part 'look_text_plan.dart';
 part 'look_textures.dart';
@@ -433,6 +436,10 @@ class LookPasses extends PassSet {
   _Sunlit? _sunlit;
   final _sunlitState = _SunlitState();
 
+  /// The look's sky for the shown scene (look_sky.dart), null for a scene that
+  /// keeps its own and in the other views.
+  SkyPaint? _sky;
+
   /// What the builder could not draw as the game asks, each message once.
   @override
   final Set<String> warnings = <String>{};
@@ -566,7 +573,9 @@ class LookPasses extends PassSet {
     // The lights are placed: an object whose lights, place and look hold
     // keeps last frame's solved lighting (LookFrame.solve's cache).
     if (rtt == null) frame.beginSolve();
-    _sunlit = rtt == null && !view && !ui ? _takeSunlit(frame) : null;
+    final shows = rtt == null && !view && !ui;
+    _sunlit = shows ? _takeSunlit(frame) : null;
+    _sky = shows ? _takeSky(source, cam, _sunlit) : null;
     final MirroredCamera camera;
     if (rtt != null) {
       camera = _rttCamera(rtt, frame, agents);

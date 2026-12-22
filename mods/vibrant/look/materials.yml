@@ -42,9 +42,25 @@
 #              shadow       the share of its colour and of its frame that a see-through pane gives the sunlight behind
 #                           it, 0 for a pane without a shadow
 # light        shipped for a texture that keeps the light of the original game
+# sky          the part of the sky that the texture stands for: dome, clouds, disc for the sun and the moon, or stars.
+#              A mood with a sky of its own draws it anew, the others keep the original one.
 fallback: {metalness: 0, roughness: [0.75, 0.9], relief: 0.3}
 materials:
-  # The sky, painted backgrounds and the textures of the screens.
+  # The sky, painted backgrounds and the textures of the screens. The skies of the End and of the Nether have no part
+  # of the open sky.
+  - {match: ['obj_skydomeTheEnd*', 'obj_skydomeTheNether*', 'tile_cloudsTheEnd*', 'obj_skydomeStarsTwinkle'], light: shipped, glows: false}
+  - {match: ['obj_skydomeStars*'], light: shipped, glows: false, sky: stars}
+  - {match: ['obj_skydomeSunA', 'obj_skydomeMoonA', 'obj_sunA'], light: shipped, glows: false, sky: disc}
+  - match: ['obj_matteSkydomeCloudBase', 'tile_cloudsA*', 'tile_cloudsTownFairNight', 'tile_cloudsVillagePyramid*',
+            'tile_cloudsTempleHubInterior', 'tile_cloudsWildernessMine_alp']
+    light: shipped
+    glows: false
+    sky: clouds
+  - match: ['obj_skydomeWhiteNoise', 'obj_skydome*Blue', 'obj_skydomeNight*', 'obj_skydomeTwilight*', 'obj_skydome*Courtyard',
+            'obj_skydomeSunset*', 'obj_skydomeThroneRoom*', 'obj_skydomeTempleHub*', 'tile_skydomeNight*']
+    light: shipped
+    glows: false
+    sky: dome
   - match: ['*skydome*', '*skyDome*', 'tile_clouds*', '*Sky_*', 'obj_moon*', 'obj_sun*', 'obj_star*']
     light: shipped
     glows: false

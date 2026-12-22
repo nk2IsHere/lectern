@@ -2,4 +2,22 @@
 fog: {sun: 4.0, ambient: 0.25}
 light: {sun: 1.05, blocks: 0.6, ambient: [1.5, 1.55, 1.7]}
 grade: {share: 0.85, shoulder: 0.35, lift: [0.006, 0.006, 0.011]}
-sky: {halo: 1.6, halo_colour: [1.0, 0.62, 0.3], halo_size: 1.4, horizon: [0.75, 0.46, 0.22], haze: 0.18, haze_from: 60}
+sky:
+  share: 1.0
+  # Teal above, and orange at the horizon that turns to a pale rose on the other side.
+  zenith: [0.1, 0.38, 0.5]
+  horizon: [1.0, 0.64, 0.44]
+  blend: 0.16
+  warm: [1.5, 0.52, 0.17]
+  warm_share: 0.9
+  warm_width: 75
+  warm_height: 0.2
+  halo: 1.6
+  halo_colour: [1.0, 0.62, 0.3]
+  halo_size: 1.4
+  stars: 0
+  disc: [1.0, 0.92, 0.7]
+  cloud_sun: [1.5, 0.98, 0.68]
+  cloud_shade: [0.85, 0.54, 0.46]
+  haze: 0.13
+  haze_from: 60

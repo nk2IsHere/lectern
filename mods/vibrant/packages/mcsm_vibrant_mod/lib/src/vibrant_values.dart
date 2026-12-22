@@ -27,6 +27,9 @@ class VibrantValues {
 
   /// The light that takes the place of a baked one, null without a sun.
   List<double>? relitSun, relitToward;
+
+  /// The light of the sky from above and from the horizon. A sky of the look
+  /// gives it its hues.
   List<double> relitZenith = const [0.2, 0.25, 0.4];
   List<double> relitHorizon = const [0.3, 0.3, 0.35];
   List<double> relitGround = const [0.08, 0.08, 0.05];

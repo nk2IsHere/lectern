@@ -15,6 +15,7 @@ import 'lit_effect.dart' show takesBehind;
 import 'look_mirror.dart';
 import 'mesh_draws.dart' show forgetMeshDraws;
 import 'post_color_draws.dart' show framePostOfExe;
+import '../sky_paint.dart';
 import 'post_draws.dart';
 
 /// Gives [passes] the surfaces of its look and the light of [source]'s shown
@@ -27,13 +28,25 @@ void takeSurfaces(EffectPasses passes, FrameSource source) {
     forgetMeshDraws(passes.memory);
   }
   if (surfaces == null) {
-    passes.surfaceLight = null;
+    passes
+      ..surfaceLight = null
+      ..sky = null;
     return;
   }
   final scene = sceneFileOf(source);
   if (!other && scene == _scenes[passes]) return;
   _scenes[passes] = scene;
-  passes.surfaceLight = surfaces.lightOf(LookInputs.nameOf(scene));
+  final name = LookInputs.nameOf(scene);
+  passes.surfaceLight = surfaces.lightOf(name);
+  final sky = surfaces.skyOf(name, displayValues: false);
+  // The programs of the sky's draws follow whether the look has one.
+  if ((sky == null) != (passes.sky == null) ||
+      sky?.clouds != passes.sky?.clouds) {
+    forgetMeshDraws(passes.memory);
+  }
+  passes
+    ..memory.agentMemo.remove(skyFogSlot)
+    ..sky = sky;
 }
 
 final _scenes = Expando<String>('scene of the look\'s light');
@@ -216,6 +229,14 @@ void _fill(BuildFrame f, LookInputs i, int frame, {bool listing = false}) {
     ..[FrameInput.linearDepth] = PostDraws.tex(TargetNames.linearDepth)
     ..[FrameInput.glowMask] = PostDraws.tex(f.glowMask);
   fillLookLight(f, i, listing: listing);
+  if (f.builder.sky case final sky?) {
+    final l = i.light, d = l.disc;
+    final shown = d[0] != 0 || d[1] != 0 || d[2] != 0;
+    final to = shown ? d : l.keyDirection;
+    sky.aim(to[0], to[1], to[2], shown: shown, fades: false);
+    l.sky = sky;
+    i.blockOf(SkyPaint.role, sky.bytes);
+  }
   i
     ..folder = f.builder.assets.dir
     ..source = source;

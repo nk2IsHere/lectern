@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:prismarine_frame/prismarine_frame.dart' show TextureRef;
 
 import 'materials/look_material.dart';
+import 'sky_paint.dart';
 import 'texture_range.dart';
 
 /// The physically based values of a material. A texel takes its roughness
@@ -30,6 +31,7 @@ final class SurfaceValues {
     this.steps = 0,
     this.hidden = false,
     this.mixed = false,
+    this.sky = SkyPart.none,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -38,6 +40,10 @@ final class SurfaceValues {
 
   /// True for a material that keeps the shipped light.
   final bool shipped;
+
+  /// The part of the sky that the material draws while the look has a sky of
+  /// its own ([SurfaceLook.skyOf]).
+  final SkyPart sky;
 
   /// False for a material that writes no glow, also where the game's own
   /// data has one.
@@ -508,6 +514,12 @@ abstract class SurfaceLook {
   // alloc-cold: a change of the shown scene.
   /// Returns the light of the scene file [scene] without its extension.
   SurfaceLight lightOf(String scene);
+
+  // alloc-cold: a change of the shown scene.
+  /// Returns the sky of the scene file [scene] without its extension, or null
+  /// for a scene that keeps the shipped one. The scene's own colours are
+  /// display values with [displayValues].
+  SkyPaint? skyOf(String scene, {required bool displayValues}) => null;
 
   // alloc-cold: once per texture that an agent swaps in.
   /// Returns the light of a block with the base texture [texture] in the place

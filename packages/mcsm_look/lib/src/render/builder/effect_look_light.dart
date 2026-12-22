@@ -1,6 +1,5 @@
 // The camera and the light of the effect passes' frame for a build-time
 // mod's look (look_light.dart).
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
@@ -8,7 +7,6 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../buffers/camera_buffer.dart';
 import '../frame_look.dart';
-import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../look_light.dart';
@@ -20,6 +18,7 @@ import 'mesh_draws.dart' show drawLightBlocks;
 import 'post_draws.dart';
 import 'shadow_cells.dart';
 import 'shadow_passes.dart' show lightSlicesTexture;
+import 'sky_disc.dart';
 
 const _shadowMaps = TargetTexture(TargetNames.shadowAtlas, mips: 5, layers: 16);
 
@@ -48,7 +47,7 @@ void fillLookLight(BuildFrame f, LookInputs i, {required bool listing}) {
     l.ambient[k] = sh[k];
   }
   if (!listing) _key(f, i);
-  _disc(f, l);
+  skyDisc(f.source, v.position, l.disc);
   final env = lights.environment[0];
   if (env != null && env.flags & 2 != 0) {
     for (var k = 0; k < 3; k++) {
@@ -73,46 +72,6 @@ void fillLookLight(BuildFrame f, LookInputs i, {required bool listing}) {
     ..[0] = scene[bias]
     ..[1] = scene[bias + 1]
     ..[2] = scene[members['sShadowLightBleedReduction']!.offset];
-}
-
-/// The agent of the sun's or the moon's disc in a scene's sky, and the
-/// distance of the disc from the agent's place along its own -z.
-const _discAgent = 'obj_skydomeSoluna', _discAway = 678.0;
-
-/// The place of the disc's agent in the last frame's list with that list's
-/// length and scene, to look for it only once a scene.
-int _discAt = -1, _discOf = -1;
-String? _discScene;
-
-void _disc(BuildFrame f, LookLight l) {
-  final source = f.source, agents = source.agents;
-  final scene = source is SceneFileSource
-      ? (source as SceneFileSource).scene
-      : null;
-  var at = _discAt;
-  if (agents.length != _discOf ||
-      scene != _discScene ||
-      at >= 0 && agents[at].name != _discAgent) {
-    at = -1;
-    for (var k = 0; k < agents.length && at < 0; k++) {
-      if (agents[k].name == _discAgent) at = k;
-    }
-    _discAt = at;
-    _discOf = agents.length;
-    _discScene = scene;
-  }
-  if (at < 0 || !agents[at].visible) return;
-  final m = agents[at].world, camera = f.view.position;
-  final x = m[12] - _discAway * m[8] - camera[0];
-  final y = m[13] - _discAway * m[9] - camera[1];
-  final z = m[14] - _discAway * m[10] - camera[2];
-  // alloc: the argument of dart:math's functions is a num
-  final long = math.sqrt(x * x + y * y + z * z);
-  if (long <= 0) return;
-  l.disc
-    ..[0] = x / long
-    ..[1] = y / long
-    ..[2] = z / long;
 }
 
 void _key(BuildFrame f, LookInputs i) {

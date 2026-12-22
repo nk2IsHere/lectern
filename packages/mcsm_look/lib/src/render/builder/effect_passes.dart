@@ -14,6 +14,7 @@ import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart';
+import '../sky_paint.dart';
 import '../surface_look.dart';
 import 'agent_memo.dart';
 import 'agent_reads.dart' show meshVisibleKey;
@@ -418,8 +419,21 @@ var _lightFrameNext = 0;
 
 const _movedNone = 0, _movedPoints = 1, _movedOther = 2;
 
-Environment _environment(BuildFrame f, SceneAgent a) =>
-    agentMemo(f, a, 'env', () => Environment.fromKeys(a.keys));
+/// The memo's slot of the fogs in the colours of the look's sky. Another sky
+/// empties it (effect_look.dart takeSurfaces).
+const skyFogSlot = 'env sky';
+
+Environment _environment(BuildFrame f, SceneAgent a) {
+  final sky = f.surfaces == null ? null : f.builder.sky;
+  return sky == null
+      ? agentMemo(f, a, 'env', () => Environment.fromKeys(a.keys))
+      : agentMemo(
+          f,
+          a,
+          skyFogSlot,
+          () => Environment.fromKeys(a.keys, fogOf: sky.fogOf),
+        );
+}
 
 LightGroup _lightGroup(BuildFrame f, SceneAgent a) =>
     agentMemo(f, a, 'light group', () => LightGroup.fromKeys(a.keys));
@@ -585,6 +599,9 @@ class EffectPasses extends PassSet {
   /// the shipped light (effect_look.dart takeSurfaces).
   SurfaceLook? surfaces;
   SurfaceLight? surfaceLight;
+
+  /// The look's sky in the shown scene, or null for the shipped one.
+  SkyPaint? sky;
 
   /// The slice's meshes, materials and texture states the mesh passes read.
   late final SliceAssets assets = SliceAssets(
