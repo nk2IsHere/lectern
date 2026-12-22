@@ -1,0 +1,361 @@
+// The two widget libraries of the screens of mods: rfw's layout widgets and
+// the game's look. Their names and arguments are in mcsm_mod_screens, which
+// checks a screen's text with them.
+import 'package:flutter/widgets.dart';
+import 'package:mcsm_mod_screens/mcsm_mod_screens.dart';
+
+import 'package:rfw/rfw.dart';
+
+import '../settings/settings_controls.dart';
+import '../settings/settings_hints.dart';
+import '../settings/settings_screen.dart' show UiSettingsLayout;
+import '../theme/ui_skin.dart';
+import '../theme/ui_text.dart';
+import '../widgets/list_items.dart';
+import 'mod_pan_zoom.dart';
+import 'mod_picture.dart';
+import 'mod_pointer.dart';
+import 'mod_scope.dart';
+import 'mod_screen_data.dart' show modText;
+import 'mod_slider.dart';
+
+/// The library `core`, rfw's layout widgets of [coreWidgets].
+final LocalWidgetLibrary coreWidgetLibrary = () {
+  final all = createCoreWidgets().widgets;
+  const scrolls = {'ListView', 'GridView', 'SingleChildScrollView'};
+  return LocalWidgetLibrary({
+    for (final name in coreWidgets.keys)
+      name: (context, source) {
+        final w = all[name]!(context, _Source(source));
+        return scrolls.contains(name)
+            ? ModPointerArea(scrolls: true, child: w)
+            : w;
+      },
+  });
+}();
+
+/// The library `lectern`, the widgets of [lecternWidgets].
+final LocalWidgetLibrary lecternWidgetLibrary = LocalWidgetLibrary({
+  for (final MapEntry(:key, :value) in _lectern.entries)
+    key: (context, source) => value(context, _Source(source)),
+});
+
+const _lectern = <String, Widget Function(BuildContext, _Source)>{
+  'Text': _text,
+  'Button': _button,
+  'Panel': _panel,
+  'ListRow': _listRow,
+  'Slider': _slider,
+  'Legend': _legend,
+  'Picture': _picture,
+  'PanZoom': _panZoom,
+  'Line': _line,
+};
+
+/// A widget's arguments with whole numbers and decimals alike. The UI model
+/// holds every number as a double, and a screen's text may give a length
+/// without a decimal point.
+class _Source implements DataSource {
+  _Source(this.s);
+
+  final DataSource s;
+
+  @override
+  T? v<T extends Object>(List<Object> argsKey) {
+    final own = s.v<T>(argsKey);
+    if (own != null) return own;
+    if (T == double) return s.v<int>(argsKey)?.toDouble() as T?;
+    if (T == int) return _finite(s.v<double>(argsKey))?.round() as T?;
+    return null;
+  }
+
+  static double? _finite(double? d) => d != null && d.isFinite ? d : null;
+
+  double? number(String key) => v<double>([key]);
+
+  bool? flag(String key) => s.v<bool>([key]);
+
+  Color? color(String key) => switch (v<int>([key])) {
+    final int c => Color(c & 0xFFFFFFFF),
+    null => null,
+  };
+
+  /// The text of [key], a list's parts joined. A number is written out.
+  String text(String key) {
+    if (!s.isList([key])) return _scalar([key]);
+    final out = StringBuffer();
+    for (var i = 0; i < s.length([key]); i++) {
+      out.write(_scalar([key, i]));
+    }
+    return '$out';
+  }
+
+  String _scalar(List<Object> key) => modText(
+    s.v<String>(key) ?? s.v<double>(key) ?? s.v<int>(key) ?? s.v<bool>(key),
+  );
+
+  @override
+  bool isList(List<Object> argsKey) => s.isList(argsKey);
+  @override
+  int length(List<Object> argsKey) => s.length(argsKey);
+  @override
+  bool isMap(List<Object> argsKey) => s.isMap(argsKey);
+  @override
+  Widget child(List<Object> argsKey) => s.child(argsKey);
+  @override
+  Widget? optionalChild(List<Object> argsKey) => s.optionalChild(argsKey);
+  @override
+  List<Widget> childList(List<Object> argsKey) => s.childList(argsKey);
+  @override
+  Widget builder(List<Object> argsKey, DynamicMap builderArg) =>
+      s.builder(argsKey, builderArg);
+  @override
+  Widget? optionalBuilder(List<Object> argsKey, DynamicMap builderArg) =>
+      s.optionalBuilder(argsKey, builderArg);
+  @override
+  VoidCallback? voidHandler(
+    List<Object> argsKey, [
+    DynamicMap? extraArguments,
+  ]) => s.voidHandler(argsKey, extraArguments);
+  @override
+  T? handler<T extends Function>(
+    List<Object> argsKey,
+    HandlerGenerator<T> generator,
+  ) => s.handler(argsKey, generator);
+
+  /// The handler of [key] called with a value, which its event carries.
+  ValueChanged<double>? valued(String key) => s.handler(
+    [key],
+    (trigger) =>
+        (double value) => trigger({'value': value}),
+  );
+}
+
+const _white = Color(0xFFFFFFFF), _grey = Color(0xFFCCCCCC);
+const _disabled = Color(0xFF777777);
+
+/// The styles of `Text` by name.
+final _styles = {
+  'title': UiStyles.title,
+  'header': UiStyles.header.copyWith(color: const Color(0xFFFFD866)),
+  'label': UiStyles.rowLabel,
+  'body': UiStyles.body,
+};
+
+/// Marks the light window of a [_panel], whose text is dark and without a
+/// shadow as in the game's popups.
+class _OnWindow extends InheritedWidget {
+  const _OnWindow({required super.child});
+
+  static const color = Color(0xFF5D5D5D);
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_OnWindow>() != null;
+
+  @override
+  bool updateShouldNotify(_OnWindow old) => false;
+}
+
+Widget _text(BuildContext context, _Source s) {
+  var style = _styles[s.text('style')] ?? UiStyles.rowLabel;
+  if (_OnWindow.of(context)) {
+    style = UiTextStyle(
+      font: style.font,
+      glyphScale: style.glyphScale,
+      leading: style.leading,
+      color: _OnWindow.color,
+    );
+  }
+  return UiText(
+    s.text('text'),
+    style: style.copyWith(
+      color: s.color('color'),
+      glyphScale: s.number('scale'),
+    ),
+    align: switch (s.text('align')) {
+      'center' => UiAlign.center,
+      'right' => UiAlign.right,
+      _ => UiAlign.left,
+    },
+    width: s.number('width'),
+    maxLines: s.v<int>(['maxLines']) ?? 0,
+  );
+}
+
+/// The least room at a button's sides and the height of a line of its
+/// label.
+const _buttonPad = 20.0, _buttonLine = 32.0;
+
+Widget _button(BuildContext context, _Source s) {
+  final width = s.number('width');
+  final height = s.number('height') ?? UiMetrics.control;
+  final enabled = s.flag('enabled') ?? true;
+  final tint = s.color('color');
+  final child = s.optionalChild(['child']);
+  final label = s.text('label');
+  return ModControl(
+    enabled: enabled,
+    autofocus: s.flag('autofocus') ?? false,
+    onPress: s.voidHandler(['onPress']),
+    onSelect: s.voidHandler(['onSelect']),
+    look: (context, lit, pressed) => UiPressedLook(
+      pressed: pressed,
+      child: UiFocusFrame(
+        on: lit,
+        locked: !enabled,
+        child: UiStoneBox(
+          // The dark stone has other edges and would stand out of a row.
+          tint: enabled ? tint : const Color(0xFF555555),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child:
+                child ??
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _buttonPad),
+                  child: Center(
+                    widthFactor: width == null ? 1 : null,
+                    child: UiLift(
+                      child: UiText(
+                        label,
+                        style: UiStyles.rowLabel.copyWith(
+                          glyphScale: 0.85,
+                          color: enabled ? _white : _disabled,
+                        ),
+                        width: width == null
+                            ? null
+                            : (width - 2 * _buttonPad).clamp(1, width),
+                        maxLines: (height / _buttonLine).floor().clamp(1, 99),
+                      ),
+                    ),
+                  ),
+                ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _panel(BuildContext context, _Source s) {
+  final child = Padding(
+    padding:
+        ArgumentDecoders.edgeInsets(s, ['padding']) ?? const EdgeInsets.all(24),
+    child: s.optionalChild(['child']),
+  );
+  final color = s.color('color');
+  return ModPointerArea(
+    child: SizedBox(
+      width: s.number('width'),
+      height: s.number('height'),
+      child: switch (s.text('look')) {
+        'window' => UiSliceBox(
+          UiSkin.popupWindow,
+          tint: color,
+          child: _OnWindow(child: child),
+        ),
+        'stone' => UiStoneBox(tint: color, child: child),
+        _ => ColoredBox(color: color ?? const Color(0xC0000000), child: child),
+      },
+    ),
+  );
+}
+
+Widget _listRow(BuildContext context, _Source s) {
+  final width = s.number('width') ?? UiSettingsLayout.listWidth;
+  final enabled = s.flag('enabled') ?? true;
+  final label = s.text('label'), value = s.text('value');
+  final onStep = s.valued('onStep');
+  final onPress = s.voidHandler(['onPress']);
+  void step(int by) => onStep?.call(by.toDouble());
+  return ModControl(
+    enabled: enabled,
+    autofocus: s.flag('autofocus') ?? false,
+    onPress: onPress ?? (onStep == null ? null : () => step(1)),
+    onStep: onStep == null ? null : step,
+    onSelect: s.voidHandler(['onSelect']),
+    look: (context, lit, pressed) => ModRow(
+      label: label,
+      width: width,
+      lit: lit,
+      enabled: enabled,
+      child: onStep != null
+          ? UiCycleBox(value: value, enabled: enabled, onStep: step)
+          : UiText(
+              value,
+              style: UiStyles.rowLabel.copyWith(
+                glyphScale: 0.85,
+                color: !enabled
+                    ? _disabled
+                    : lit
+                    ? _white
+                    : _grey,
+              ),
+              align: UiAlign.right,
+              maxLines: 1,
+            ),
+    ),
+  );
+}
+
+Widget _slider(BuildContext context, _Source s) {
+  final min = s.number('min') ?? 0;
+  final max = s.number('max') ?? 1;
+  return ModSlider(
+    label: s.text('label'),
+    value: s.number('value') ?? min,
+    min: min,
+    max: max,
+    step: s.number('step') ?? (max - min) / 10,
+    text: s.text('text'),
+    width: s.number('width') ?? UiSettingsLayout.listWidth,
+    enabled: s.flag('enabled') ?? true,
+    autofocus: s.flag('autofocus') ?? false,
+    onChange: s.valued('onChange'),
+    onSelect: s.voidHandler(['onSelect']),
+  );
+}
+
+Widget _legend(BuildContext context, _Source s) => UiHintRow([
+  for (var i = 0; i < s.length(['entries']); i++)
+    ?uiModHint(
+      modText(s.v<String>(['entries', i, 'label'])),
+      modText(s.v<String>(['entries', i, 'input'])),
+    ),
+]);
+
+Widget _picture(BuildContext context, _Source s) => ModPicture(
+  name: s.text('name'),
+  width: s.number('width'),
+  height: s.number('height'),
+  fit:
+      ArgumentDecoders.enumValue<BoxFit>(BoxFit.values, s, ['fit']) ??
+      BoxFit.contain,
+  color: s.color('color'),
+  opacity: (s.number('opacity') ?? 1).clamp(0, 1),
+  nearest: s.flag('nearest') ?? false,
+);
+
+Widget _panZoom(BuildContext context, _Source s) {
+  // A scale of 0 would have no inverse for the pointer.
+  final min = (s.number('minScale') ?? 0.25).clamp(0.05, 1.0).toDouble();
+  return ModPanZoom(
+    width: s.number('width') ?? 1920,
+    height: s.number('height') ?? 1080,
+    x: s.number('x'),
+    y: s.number('y'),
+    scale: s.number('scale') ?? 1,
+    minScale: min,
+    maxScale: (s.number('maxScale') ?? 2).clamp(min, 8.0).toDouble(),
+    children: s.childList(['children']),
+  );
+}
+
+Widget _line(BuildContext context, _Source s) => ModLine(
+  x1: s.number('x1') ?? 0,
+  y1: s.number('y1') ?? 0,
+  x2: s.number('x2') ?? 0,
+  y2: s.number('y2') ?? 0,
+  width: s.number('width') ?? 4,
+  color: s.color('color') ?? _grey,
+);

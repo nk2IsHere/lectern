@@ -216,6 +216,29 @@ List<UiHint> uiPopupHints({String? back}) => [
 UiHint uiOwnHint(String label) =>
     UiHint(label, keys: [_key(LogicalKeyboardKey.keyF)], pad: const [_y]);
 
+/// The hint of a mod's screen with [label] for the [input] of that name:
+/// `press`, `back`, `sides` and `upDown` for the direction keys, or `zoom`
+/// for the keys that zoom a map. Returns null for another name.
+UiHint? uiModHint(String label, String input) => switch (input) {
+  'press' => UiHint(label, keys: [_enter], pad: const [_a], role: _press),
+  'back' => UiHint(label, keys: [_escape], pad: const [_b], role: _back),
+  'sides' => UiHint(label, keys: _sides, pad: _padSides),
+  'upDown' => UiHint(
+    label,
+    keys: [
+      _key(LogicalKeyboardKey.arrowUp),
+      _key(LogicalKeyboardKey.arrowDown),
+    ],
+    pad: const [UiInput.pad(10), UiInput.pad(11)],
+  ),
+  'zoom' => UiHint(
+    label,
+    keys: [_key(LogicalKeyboardKey.keyQ), _key(LogicalKeyboardKey.keyE)],
+    pad: const [UiInput.pad(4), UiInput.pad(5)],
+  ),
+  _ => null,
+};
+
 /// The pad's buttons of a row's second actions in their order, the top
 /// button and the left one.
 const uiRowActionButtons = [_y, _x];
@@ -233,6 +256,24 @@ class UiHintLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
+    return Positioned(
+      right: UiSpace.margin * px,
+      bottom: bottom * px,
+      child: IgnorePointer(child: UiHintRow(hints)),
+    );
+  }
+}
+
+/// The [hints] side by side, each with the glyphs of the device in use
+/// before its label.
+class UiHintRow extends StatelessWidget {
+  const UiHintRow(this.hints, {super.key});
+
+  final List<UiHint> hints;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
     final pad = UiActiveInput.of(context).pad;
     final shown = [
       for (final h in hints)
@@ -242,25 +283,19 @@ class UiHintLine extends StatelessWidget {
       glyphScale: 0.8,
       color: const Color(0xDDFFFFFF),
     );
-    return Positioned(
-      right: UiSpace.margin * px,
-      bottom: bottom * px,
-      child: IgnorePointer(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, (label, inputs)) in shown.indexed) ...[
-              if (i > 0) SizedBox(width: 36 * px),
-              for (final (j, input) in inputs.indexed) ...[
-                if (j > 0) SizedBox(width: 4 * px),
-                UiHintGlyph(input),
-              ],
-              SizedBox(width: 10 * px),
-              UiText(label, style: style, maxLines: 1),
-            ],
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, (label, inputs)) in shown.indexed) ...[
+          if (i > 0) SizedBox(width: 36 * px),
+          for (final (j, input) in inputs.indexed) ...[
+            if (j > 0) SizedBox(width: 4 * px),
+            UiHintGlyph(input),
           ],
-        ),
-      ),
+          SizedBox(width: 10 * px),
+          UiText(label, style: style, maxLines: 1),
+        ],
+      ],
     );
   }
 }

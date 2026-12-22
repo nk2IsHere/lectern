@@ -56,9 +56,17 @@ abstract final class UiStone {
 /// with [child] over it. A texel of the texture's border is a reference
 /// pixel at any size, as on the shipped 90 pixel high button.
 class UiStoneBox extends StatelessWidget {
-  const UiStoneBox({super.key, this.state = UiStone.normal, this.child});
+  const UiStoneBox({
+    super.key,
+    this.state = UiStone.normal,
+    this.tint,
+    this.child,
+  });
 
   final int state;
+
+  /// A colour that the stone is multiplied with.
+  final Color? tint;
   final Widget? child;
 
   @override
@@ -69,10 +77,17 @@ class UiStoneBox extends StatelessWidget {
             _stone,
             state: UiStone.normal,
             nearest: true,
+            tint: tint,
             child: child,
           ),
         )
-      : UiSliceBox(_stone, state: state, nearest: true, child: child);
+      : UiSliceBox(
+          _stone,
+          state: state,
+          nearest: true,
+          tint: tint,
+          child: child,
+        );
 
   static const _stone = UiSlice(
     'ui_listButton_background',
