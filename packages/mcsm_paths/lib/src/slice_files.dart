@@ -57,6 +57,13 @@ final class SliceOverlays {
       if (l.onTop) l.dir,
   ];
 
+  /// The folders of the prepared textures of the player's texture packs, the
+  /// first winning.
+  List<String> get packs => [
+    for (final l in _layers)
+      if (l.only != null) l.dir,
+  ];
+
   /// The folders of the overlays the slice depends on, nearest first.
   List<String> get beneath => [
     for (final l in _layers)

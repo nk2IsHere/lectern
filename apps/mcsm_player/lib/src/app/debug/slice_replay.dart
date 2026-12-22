@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show replacedTextures;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
@@ -41,9 +42,10 @@ Future<void> runPlanReplay(
   final cooked = slicePulledSource(slice);
   // An S1 slice draws its pulled passes with S1's layout.
   if (cooked != null) {
+    final replaced = replacedTextures(slice);
     runner.pulled = kind == PlanKind.ttEffects
-        ? ttPulledFrom(cooked)
-        : pulledFrom(cooked);
+        ? ttPulledFrom(cooked, replaced: replaced)
+        : pulledFrom(cooked, replaced: replaced);
   }
   ProgramLog.shared?.watch(runner);
   // MCSM_REPLAY_PARTS=<pass>,…: the GPU time of the parts of the frame that

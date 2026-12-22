@@ -4,11 +4,29 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// A slice texture's description from its KTX2 file (`textures/<stem>.ktx2`):
 /// size, levels, layers, layout and stored format from the header, the rest
-/// from its `telltale.` key-value data. Only the file's head is read. Null
-/// when the slice has no such texture.
+/// from its `telltale.` key-value data. A texture pack's file gives the size
+/// of the texture it replaces, which the layouts are made for. Only the
+/// file's head is read. Null when the slice has no such texture.
 Map<String, Object?>? sliceTextureInfo(String dir, String stem) {
   final ktx = sliceGameFile(dir, 'textures/$stem.ktx2');
   if (ktx == null) return null;
+  final info = textureFileInfo(ktx);
+  if (info[originalWidth] == null) return info;
+  // alloc: a texture pack's texture, once for each reader that keeps it.
+  return {
+    ...info,
+    'width': info[originalWidth],
+    'height': info[originalHeight],
+  };
+}
+
+/// The keys of a texture pack's prepared file, after `telltale.`, with the
+/// size of the texture that it replaces.
+const originalWidth = 'originalWidth', originalHeight = 'originalHeight';
+
+/// The description of the KTX2 file [ktx] as [sliceTextureInfo] gives it,
+/// with the file's own size.
+Map<String, Object?> textureFileInfo(GameFile ktx) {
   final head = ktx.range(0, 80);
   final kvdEnd = _u32(head, 56) + _u32(head, 60);
   return Ktx2._parse(ktx.range(0, kvdEnd)).info;
@@ -44,6 +62,21 @@ class Ktx2 {
     134: 'dxt1',
     137: 'dxt5',
     138: 'dxt5',
+    145: 'bc7',
+    146: 'bc7',
+  };
+
+  /// The keys of [info] that come from the file's header. The others are its
+  /// key-value data.
+  static const headerKeys = {
+    'width',
+    'height',
+    'mipCount',
+    'layout',
+    'depth',
+    'arraySize',
+    'layers',
+    'rawFormat',
   };
 
   static Ktx2 _parse(Uint8List b) {
@@ -90,7 +123,7 @@ class Ktx2 {
   /// The file's size.
   int get byteLength => _bytes.length;
 
-  /// The texture's description (sliceTextureInfo).
+  /// The texture's description (sliceTextureInfo) with the file's own size.
   final Map<String, Object?> info;
 
   int get _levels => info['mipCount'] as int;

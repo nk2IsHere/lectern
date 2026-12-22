@@ -744,8 +744,9 @@ final slicePulledLayout = PulledLayout(
 
 /// The pulled passes over the cooked cache in [root], the episode's library
 /// forms from `<root>/shaders` and the app's programs in their pulled forms
-/// ([FramePrograms.pulled]).
-Pulled pulledFrom(FileSource root) => Pulled(
+/// ([FramePrograms.pulled]). [replaced] names the textures that draw from the
+/// episode's files in place of the cooked arrays, those of texture packs.
+Pulled pulledFrom(FileSource root, {Set<String> replaced = const {}}) => Pulled(
   root,
   Assets(
     root.label,
@@ -755,6 +756,7 @@ Pulled pulledFrom(FileSource root) => Pulled(
     pulledLibrary: true,
   ),
   slicePulledLayout,
+  replaced: replaced,
 );
 
 /// The cooked programs of [slice] that hold its library forms of
@@ -813,12 +815,14 @@ final ttPulledLayout = PulledLayout(
 );
 
 /// S1's pulled passes over its cooked cache [root] (`pulledSource`), with
-/// the app's programs.
-Pulled ttPulledFrom(FileSource root) => Pulled(
-  root,
-  Assets(root.label, ShaderIndex.empty(root.at('shaders'))),
-  ttPulledLayout,
-);
+/// the app's programs and [pulledFrom]'s [replaced].
+Pulled ttPulledFrom(FileSource root, {Set<String> replaced = const {}}) =>
+    Pulled(
+      root,
+      Assets(root.label, ShaderIndex.empty(root.at('shaders'))),
+      ttPulledLayout,
+      replaced: replaced,
+    );
 
 /// A mesh's vertex and index buffers as stored, and the vertex layouts its
 /// draws need (one per vertex shader interface).

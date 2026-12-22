@@ -11,6 +11,7 @@ import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show replacedTextures;
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -103,10 +104,12 @@ class RenderHost {
     // slice's fresh cooked cache.
     if (slicePulledSource(slice) case final cooked?) {
       // Each season's cooked cache in `cooked/`, read by its own layout.
-      runner.pulled = kind == PlanKind.exePasses
-          ? pulledFrom(cooked)
-          : ttPulledFrom(cooked);
-      log('renderer: pulled passes from ${cooked.label}');
+      final packs = replacedTextures(slice);
+      runner.pulled = (kind == PlanKind.exePasses ? pulledFrom : ttPulledFrom)(
+        cooked,
+        replaced: packs,
+      );
+      log('renderer: pulled passes, ${packs.length} textures from packs');
     }
     return RenderHost._(
       view,

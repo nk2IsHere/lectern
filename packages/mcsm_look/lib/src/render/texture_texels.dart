@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:prismarine_assets/prismarine_assets.dart';
+import 'package:prismarine_bc7/prismarine_bc7.dart';
 
 // alloc-cold: once per texture that a slice's lookups or the UI read.
 /// The RGBA8 texels of level [level] of the first layer of the KTX2 file
@@ -29,7 +30,7 @@ import 'package:prismarine_assets/prismarine_assets.dart';
 
 // alloc-cold: once per texture level that a cook or a lookup reads.
 /// Level [l] of [k] as RGBA8, every layer of it for the formats stored
-/// uncompressed and the first for BC1 and BC3.
+/// uncompressed and the first for BC1, BC3 and BC7.
 Uint8List ktx2LevelRgba8(Ktx2Image k, int l) {
   final w = k.width >> l < 1 ? 1 : k.width >> l;
   final h = k.height >> l < 1 ? 1 : k.height >> l;
@@ -39,6 +40,8 @@ Uint8List ktx2LevelRgba8(Ktx2Image k, int l) {
       return decodeBc1(b, w, h);
     case Ktx2Format.bc3 || Ktx2Format.bc3Srgb:
       return decodeBc3(b, w, h);
+    case Ktx2Format.bc7 || Ktx2Format.bc7Srgb:
+      return decodeBc7(Uint8List.sublistView(b, 0, bc7Length(w, h)), w, h);
     case Ktx2Format.rgba8 || Ktx2Format.rgba8Srgb:
       return Uint8List.fromList(b);
     case Ktx2Format.bgra8 || Ktx2Format.bgra8Srgb:

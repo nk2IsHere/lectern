@@ -34,6 +34,7 @@ export 'src/game_format.dart';
 export 'src/game_seasons.dart';
 export 'src/list_slashed.dart';
 export 'src/mod_option.dart';
+export 'src/mod_textures.dart';
 export 'src/name_patterns.dart';
 export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
