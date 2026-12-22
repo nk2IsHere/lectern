@@ -351,7 +351,10 @@ void addMainPass(BuildFrame f) {
   DrawPlan? depth;
   for (final d in translucent) {
     final draw = switch (d) {
-      MeshDraw() => meshDrawPlan(f, d, passType: 0, keep: _mainKeep),
+      MeshDraw() =>
+        surfaceValues(f, d)?.hidden ?? false
+            ? null
+            : meshDrawPlan(f, d, passType: 0, keep: _mainKeep),
       DepthPreDraw(:final draw) => _depthPreDraw(f, draw),
       _ => d as DrawPlan,
     };

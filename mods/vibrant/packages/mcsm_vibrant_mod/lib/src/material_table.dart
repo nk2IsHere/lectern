@@ -96,6 +96,7 @@ class MaterialTable extends SurfaceLook {
     'subsurface',
     'emissive',
     'from',
+    'steps',
   };
   static const _others = {
     'match',
@@ -107,6 +108,7 @@ class MaterialTable extends SurfaceLook {
     'water',
     'glass',
     'lamp',
+    'hidden',
   };
 
   // alloc-cold: once per entry of the file.
@@ -176,6 +178,8 @@ class MaterialTable extends SurfaceLook {
           'materials.yml: glass of $where is not a map of values.',
         ),
       },
+      steps: number('steps').round(),
+      hidden: v['hidden'] == true,
       lamp: switch (v['lamp']) {
         null => null,
         final Map<Object?, Object?> l => _lamp(l, where),
@@ -238,11 +242,19 @@ class MaterialTable extends SurfaceLook {
       ),
     };
     final own = LampValues(colour: colour);
-    final of = _reader(l, 'lamp', where, const {'colour', 'strength', 'reach'});
+    final of = _reader(l, 'lamp', where, const {
+      'colour',
+      'strength',
+      'reach',
+      'at',
+      'always',
+    });
     return LampValues(
       colour: colour,
       strength: of('strength', own.strength),
       reach: of('reach', own.reach),
+      always: l['always'] == true,
+      at: l.containsKey('at') ? of('at', 0).clamp(0, 1).toDouble() : null,
     );
   }
 
@@ -293,6 +305,7 @@ SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..skinOcclusion = v.skinOcclusion
   ..faces = v.faces
   ..blocks = v.blocks
+  ..faceBlocks = v.faceBlocks
   ..relief = v.relief
   ..edge = v.shadowStyle == 'soft' ? 1 : v.shadowContrast
   ..caustics = v.caustics

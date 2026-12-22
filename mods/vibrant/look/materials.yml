@@ -18,6 +18,11 @@
 #              colour      red, green and blue from 0 to 1
 #              strength    the brightness of a white surface about a block away
 #              reach       the metres at which the light ends, 7 without it
+#              at          the height of the light in the block from 0 to 1, its middle without it
+#              always      true for a lamp that gives its light also beside a light that the scene places there
+# steps        the texels across the smooth card of a faked light, which then draws in whole steps with the colour of
+#              its lamp and the brightness of emissive
+# hidden       true for a see-through surface that the look leaves out
 # area         the part of the texture that emits, as its left, top, right and bottom from 0 to 1
 # glows        false for a texture that never blooms, also where the game's own data makes it glow
 # water        the look of the game's water surfaces, whose colour and speed stay:
@@ -58,6 +63,9 @@ materials:
   - {match: ['*lampRedstonePurpleOn*', '*lampRedstonePinkOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.9, 0.35, 1.0], strength: 3}}
   - {match: ['*lampRedstoneWhiteOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.3, from: 0.5, lamp: {colour: [1.0, 1.0, 1.0], strength: 3}}
   - {match: ['*lampRedstoneOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.4, from: 0.45, lamp: {colour: [1.0, 0.76, 0.46], strength: 3}}
+  # Smooth cards that fake a light, and the beam of a beacon.
+  - {match: ['tile_glowArmorStand*', 'obj_lightBeamSquare*'], light: shipped, emissive: 1, steps: 16, lamp: {colour: [1.0, 0.98, 0.94], strength: 3, reach: 4, at: 0.1, always: true}}
+  - {match: ['fx_mcBeamBeaconInner*'], light: shipped, lamp: {colour: [1.0, 1.0, 1.0], strength: 3, reach: 8}}
   - {match: ['env_lamp*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 2, from: 0.5}
   # A glowstone that is out has no On in its name.
   - {match: ['tile_stoneGlowA'], roughness: [0.35, 0.6], relief: 0.3}
