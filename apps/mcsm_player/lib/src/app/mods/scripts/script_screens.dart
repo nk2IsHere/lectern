@@ -10,8 +10,8 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'player_scripts.dart';
 
-/// A row of the main menu that opens the screen [screen], its name in the UI
-/// model.
+/// A row of the main menu or the pause menu that opens the screen [screen],
+/// its name in the UI model.
 typedef ScriptEntry = ({ScriptRun run, String label, String screen});
 
 /// The name of `Player.Replace` for the pause menu, which the player draws
@@ -53,6 +53,9 @@ final class ScriptScreens extends ChangeNotifier {
   /// The rows of the main menu, those of the highest mod first.
   final entries = <ScriptEntry>[];
 
+  /// The rows of the pause menu in the same order.
+  final pauseEntries = <ScriptEntry>[];
+
   /// The open screens, the one opened last at the end.
   final open = <String>[];
 
@@ -69,12 +72,14 @@ final class ScriptScreens extends ChangeNotifier {
   int _loads = 0;
   bool _changed = false, _telling = false;
 
-  /// The most rows of a mod in the main menu, and the most characters of one.
+  /// The most rows of a mod in each of the two menus, and the most characters
+  /// of one.
   static const mostEntries = 2, maxLabel = 24;
 
   /// Forgets everything for scripts that start anew.
   void reset() {
     entries.clear();
+    pauseEntries.clear();
     _owners.clear();
     _inputs.clear();
     _replaces.clear();
@@ -95,6 +100,7 @@ final class ScriptScreens extends ChangeNotifier {
   /// Forgets what the stopped script [r] shows.
   void drop(ScriptRun r) {
     entries.removeWhere((e) => identical(e.run, r));
+    pauseEntries.removeWhere((e) => identical(e.run, r));
     for (final m in _replaces.values) {
       m.remove(r.id);
     }
@@ -167,9 +173,10 @@ final class ScriptScreens extends ChangeNotifier {
   void onInput(String name, LuaFunction? f) =>
       f == null ? _inputs.remove(name) : _inputs[name] = f;
 
-  /// Adds or changes the main menu's row that opens the screen [name]. Returns
-  /// false for a row too many.
-  bool addEntry(ScriptRun r, String label, String name) {
+  /// Adds or changes the row of [entries] or, with [pause], of [pauseEntries]
+  /// that opens the screen [name]. Returns false for a row too many.
+  bool addEntry(ScriptRun r, String label, String name, {bool pause = false}) {
+    final entries = pause ? pauseEntries : this.entries;
     final e = (run: r, label: label, screen: name);
     final at = entries.indexWhere((o) => o.screen == name);
     if (at >= 0) {
@@ -342,12 +349,14 @@ final class ScriptScreens extends ChangeNotifier {
     }
   }
 
-  /// Opens the screen of the main menu's row [e].
-  void pick(ScriptEntry e) {
-    final s = menuScreens.screens[e.screen];
-    if (s == null || s.problem != null) return;
+  /// Opens the screen of the row [e], which [screens] draws, by default those
+  /// of the main menu. Returns false for a screen that cannot be drawn.
+  bool pick(ScriptEntry e, {ModScreens? screens}) {
+    final s = (screens ?? menuScreens).screens[e.screen];
+    if (s == null || s.problem != null) return false;
     show(e.screen);
     post(UiEvent(e.screen, '', 'open'));
+    return true;
   }
 
   /// Makes the changes of the model visible and tells the main menu about

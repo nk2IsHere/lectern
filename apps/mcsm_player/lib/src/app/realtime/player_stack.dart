@@ -148,7 +148,8 @@ extension _PlayerStack on _PlayerAppState {
                                   kit: s.uiKit,
                                   screenOf: _screen,
                                   post: _scriptEvent,
-                                  except: mine.pauseScreen,
+                                  except:
+                                      _pause.scriptScreen ?? mine.pauseScreen,
                                   pointer: () => !s.view.cursorHidden,
                                 ),
                               ),

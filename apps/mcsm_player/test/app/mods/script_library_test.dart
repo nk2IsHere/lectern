@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_game/mcsm_game.dart' show hex64, symbolOfLua;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/menu/choice_record.dart';
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
@@ -202,6 +204,105 @@ end)
     expect(logged().first, '1');
     expect(lines.last, contains("there is no episode 'ep299'"));
   });
+
+  test(
+    'the story of an episode with the option that a playthrough took',
+    () async {
+      String sym(int crc) => hex64(crc);
+      final silent = 'a' * 16, first = 'b' * 16, choice = 'c' * 16;
+      write(
+        'game/ep201_male/cooked/branches.json',
+        jsonEncode({
+          'format': 1,
+          'keys': {
+            'Met': {
+              'readBy': ['env_later#dddddddddddddddd'],
+              'setBy': <String>[],
+            },
+          },
+          'choices': [
+            {
+              'dialog': 'env_one',
+              'node': choice,
+              'options': [
+                {
+                  'index': 0,
+                  'lineId': 7,
+                  'sets': [
+                    {'key': 'Met'},
+                  ],
+                },
+                {'index': 1, 'lineId': null, 'sets': <Object>[]},
+              ],
+            },
+          ],
+        }),
+      );
+      Map<String, Object?> option(String id, String to) => {
+        'kind': 'choice',
+        'id': id,
+        'link': {'to': to},
+      };
+      write(
+        'game/ep201_male/flows/env_one.flow.json',
+        jsonEncode({
+          'nodes': [
+            {
+              'id': choice,
+              'kind': 'choices',
+              'choices': [option('1' * 16, first), option('2' * 16, silent)],
+            },
+            {'id': first, 'kind': 'logic'},
+            {'id': silent, 'kind': 'idle'},
+          ],
+        }),
+      );
+      write(
+        'store/estores/_saveslot1_id.estore.json',
+        jsonEncode({
+          'name': '_saveslot1_id.estore',
+          'events': [
+            {
+              'id': 1,
+              'data': [
+                {
+                  'key': {'sym': sym(symbolOfLua('Executing Dialog Node'))},
+                  'values': [
+                    {'sym': first},
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      );
+      mod('''
+Player.On("library", function()
+  local s = Player.Story("ep201", "saveslot1.bundle")
+  if not s then return Player.Log("reading") end
+  Player.Log(#s .. " " .. s[1].id .. " " .. s[1].taken .. " " ..
+      s[1].options[1].readers[1] .. " " ..
+      tostring(Player.Ran("saveslot1.bundle", "ep201", "env_one#$first")) ..
+      tostring(Player.Ran("saveslot1.bundle", "ep201", "$silent")))
+  local other = Player.Story("ep201", "saveslot10.bundle")
+  Player.Log(tostring(other[1].taken))
+  Player.Ran("saveslot1.bundle", "ep201", "none")
+end)
+''');
+      scripts.menuShown();
+      take();
+      for (var i = 0; i < 200 && logged().length < 4; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      expect(logged().take(4), [
+        'reading',
+        'reading',
+        '1 env_one#$choice 1 env_later truefalse',
+        'nil',
+      ]);
+      expect(lines.last, contains("'none' is not the id of a node"));
+    },
+  );
 
   test('the starts of the main menu', () {
     take();

@@ -7,7 +7,7 @@
 // nodes that only one option leads to tell the option.
 import 'dart:convert';
 
-import 'package:mcsm_flow/mcsm_flow.dart' show parseHex64;
+import 'package:mcsm_flow/mcsm_flow.dart' show parseHex64, stripDirections;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
@@ -28,7 +28,7 @@ final class StoryOption {
   /// The text on the button, empty for the silence of a timed choice.
   final String text;
 
-  /// The name of the notification's node in `ui_episode`, or null.
+  /// The text of the notification that the game shows after it, or null.
   final String? note;
 
   /// The dialogs with a conditional that reads a key this option sets.
@@ -44,6 +44,7 @@ final class StoryChoice {
     required this.dialog,
     required this.node,
     required this.speaker,
+    required this.color,
     required this.question,
     required this.options,
   });
@@ -51,11 +52,26 @@ final class StoryChoice {
   final String dialog, node;
 
   /// The voice name and the text of the last line of the exchange before the
-  /// choice, both empty without one.
+  /// choice without its directions, both empty without one.
   final String speaker, question;
+
+  /// The colour of the speaker's subtitles as `#rrggbb`, or null.
+  final String? color;
   final List<StoryOption> options;
 
   String get id => '$dialog#$node';
+}
+
+/// What a playthrough did in an episode.
+final class StoryRun {
+  const StoryRun(this.taken, this.ran);
+
+  /// The option taken at each choice by [StoryChoice.id], in the order of
+  /// play. A choice made again keeps its last option.
+  final Map<String, int> taken;
+
+  /// The dialog nodes that ran.
+  final Set<int> ran;
 }
 
 /// The dialogs' key choices of one episode.
@@ -79,6 +95,8 @@ final class EpisodeStory {
       (byDialog[c['dialog'] as String] ??= []).add(c);
     }
     final out = <StoryChoice>[];
+    final noteText = _noteTexts(slice);
+    final colors = _Colors(slice);
     for (final f in sliceFiles(slice, 'flows')) {
       final name = f.baseName.replaceAll('.flow.json', '');
       final choices = byDialog[name];
@@ -92,14 +110,16 @@ final class EpisodeStory {
           if (dialog.choice(c['node'] as String) case final n?)
             (table: c, node: n, readers: _readersOf(c, keys)),
       ];
-      final notes = dialog.notes();
+      final notes = dialog.notes(noteText);
       kept.removeWhere(
         (k) => !k.readers.any(_any) && !notes.containsKey(k.node['id']),
       );
       if (kept.isEmpty) continue;
       final lines = _lines(slice, name);
       for (final k in kept) {
-        out.add(dialog.story(name, k.node, k.table, k.readers, notes, lines));
+        out.add(
+          dialog.story(name, k.node, k.table, k.readers, notes, lines, colors),
+        );
       }
     }
     return EpisodeStory(out);
@@ -108,18 +128,17 @@ final class EpisodeStory {
   final List<StoryChoice> choices;
   final _byNode = <int, (String, int)>{};
 
-  /// The option taken at each choice by [StoryChoice.id], in the order of the
-  /// playthrough's [log]. It is the newest run of the episode with the
+  /// The newest run in the playthrough's [log] of the episode with the
   /// resource set [set], such as `Minecraft201`, and the [number] in its
-  /// season. A choice made again keeps its last option.
-  Map<String, int> taken(EventStore log, String set, int number) {
+  /// season.
+  StoryRun run(EventStore log, String set, int number) {
     // The first season logs the episode's set and the second its number.
     final symbol = symbolOfLua(set);
     bool isOwn(LoggedValue v) =>
         v.kind == 0 ? v.value == symbol : (v.value as num).toInt() == number;
     // A start at a prepared point logs no begin.
     var own = true;
-    var done = <String, int>{}, run = <String, int>{};
+    var done = StoryRun({}, {}), run = StoryRun({}, {});
     for (final e in log.events) {
       for (final (key, values) in e.data) {
         final v = values.firstOrNull;
@@ -127,17 +146,19 @@ final class EpisodeStory {
         if (key == _begin) {
           own = isOwn(v);
         } else if (key == _end) {
-          if (isOwn(v) && run.isNotEmpty) done = run;
-          run = {};
+          if (isOwn(v) && run.taken.isNotEmpty) done = run;
+          run = StoryRun({}, {});
         } else if (key == _node && own && v.kind == 0) {
-          final hit = _byNode[v.value];
+          final node = v.value as int;
+          run.ran.add(node);
+          final hit = _byNode[node];
           if (hit == null) continue;
-          run.remove(hit.$1);
-          run[hit.$1] = hit.$2;
+          run.taken.remove(hit.$1);
+          run.taken[hit.$1] = hit.$2;
         }
       }
     }
-    return run.isEmpty ? done : run;
+    return run.taken.isEmpty ? done : run;
   }
 
   static final _node = symbolOfLua('Executing Dialog Node');
@@ -175,6 +196,69 @@ Map<int, (String, String)> _lines(String slice, String name) {
   };
 }
 
+/// The texts of the notifications by the symbol of the start node in the
+/// episode's `ui_episode` dialog, each the first text after the start.
+Map<int, String> _noteTexts(String slice) {
+  final f = sliceGameFile(slice, 'flows/ui_episode.flow.json');
+  if (f == null) return const {};
+  final lines = _lines(slice, 'ui_episode');
+  final nodes = {
+    for (final n
+        in ((jsonDecode(f.readAsString()) as Map)['nodes'] as List).cast<Map>())
+      n['id'] as String: n,
+  };
+  final out = <int, String>{};
+  for (final n in nodes.values) {
+    final name = (n['name'] as Map?)?[r'$sym'] as String?;
+    if (n['kind'] != 'start' || name == null) continue;
+    var id = _Dialog._to(n['next']);
+    for (var i = 0; id != null && i < 16; i++) {
+      final t = nodes[id];
+      if (t?['kind'] == 'text') {
+        final text = lines[(t!['langId'] as num?)?.toInt()]?.$2 ?? '';
+        if (text.isNotEmpty) out[parseHex64(name)] = text;
+        break;
+      }
+      id = _Dialog._to(t?['next']);
+    }
+  }
+  return out;
+}
+
+/// The subtitle colours of an episode's characters.
+final class _Colors {
+  _Colors(String slice) {
+    for (final f in sliceFiles(slice, 'json/prop')) {
+      final name = f.baseName.toLowerCase();
+      if (name.startsWith('skm1_')) {
+        _files[name.replaceAll('.prop.json', '').substring(5)] = f;
+      }
+    }
+  }
+
+  static final _key = symbolOfLua('Speaker - Subtitle Color');
+
+  final _files = <String, GameFile>{};
+  final _known = <String, String?>{};
+
+  /// The colour of the character with the voice [speaker], of whom a season
+  /// can have several bodies, such as `petra` and `petraArmored201`.
+  String? of(String speaker) => _known.putIfAbsent(speaker, () {
+    final voice = speaker.toLowerCase();
+    if (voice.isEmpty) return null;
+    final names = _files.keys.where((n) => n.startsWith(voice)).toList()
+      ..sort((a, b) => a.length - b.length);
+    for (final n in names) {
+      final root = (jsonDecode(_files[n]!.readAsString()) as Map)['root'];
+      for (final p in ((root as Map)['props'] as List? ?? const [])) {
+        if (parseHex64((p as Map)['key'][r'$sym'] as String) != _key) continue;
+        return '#${[for (final c in (p['value'] as List).take(3)) ((c as num).clamp(0, 1) * 255).round().toRadixString(16).padLeft(2, '0')].join()}';
+      }
+    }
+    return null;
+  });
+}
+
 /// The nodes of a dialog and the links between them.
 final class _Dialog {
   _Dialog(Map flow) {
@@ -203,13 +287,15 @@ final class _Dialog {
   static String? _to(Object? link) => (link as Map?)?['to'] as String?;
 
   /// The notification after each option, by the choices node and the option's
-  /// place in it. An option of several notifications keeps the first.
-  Map<String, Map<int, String>> notes() {
+  /// place in it, with the text that [text] has for its name. An option of
+  /// several notifications keeps the first.
+  Map<String, Map<int, String>> notes(Map<int, String> text) {
     final out = <String, Map<int, String>>{};
     for (final n in _nodes.values) {
       if (n['kind'] != 'script') continue;
       final name = _call.firstMatch(n['script'] as String? ?? '')?[1];
-      if (name == null) continue;
+      final note = name == null ? null : text[symbolOfLua(name)];
+      if (note == null) continue;
       var cur = n;
       // A case of a conditional on the way goes on from the conditional.
       for (var i = 0; i < 64; i++) {
@@ -217,7 +303,7 @@ final class _Dialog {
         final at = _holder[to];
         if (at != null && at['kind'] == 'choices') {
           final k = _options(at).indexWhere((c) => c['id'] == to);
-          (out[at['id'] as String] ??= {}).putIfAbsent(k, () => name);
+          (out[at['id'] as String] ??= {}).putIfAbsent(k, () => note);
           break;
         }
         final next = at ?? _nodes[to];
@@ -245,22 +331,31 @@ final class _Dialog {
     return out;
   }
 
-  /// The language id of the last line of the exchange before [n], or null
-  /// when another choice comes first.
-  int? _question(Map n) {
+  /// The voice name and the text of the last line of the exchange before [n],
+  /// both empty when another choice comes first. A shout such as "Augh!" gives
+  /// way to the line before it.
+  (String, String) _question(Map n, Map<int, (String, String)> lines) {
+    const none = ('', '');
     Map? cur = n;
     for (var i = 0; i < 20; i++) {
       final to = _to(cur!['prev']);
       final at = _holder[to];
-      if (at?['kind'] == 'choices') return null;
+      if (at?['kind'] == 'choices') return none;
       cur = at ?? _nodes[to];
-      if (cur == null) return null;
+      if (cur == null) return none;
       if (cur['kind'] != 'exchange') continue;
-      final lines = (cur['lines'] as Map?)?['lines'] as List? ?? const [];
-      if (lines.isEmpty) continue;
-      return ((lines.last as Map)['langId'] as num?)?.toInt();
+      final said = [
+        for (final l in (cur['lines'] as Map?)?['lines'] as List? ?? const [])
+          if (lines[((l as Map)['langId'] as num?)?.toInt()] case (
+            final who,
+            final text,
+          ) when stripDirections(text).trim().isNotEmpty)
+            (who, stripDirections(text).trim()),
+      ];
+      if (said.isEmpty) continue;
+      return said.lastWhere((l) => l.$2.length >= 12, orElse: () => said.last);
     }
-    return null;
+    return none;
   }
 
   StoryChoice story(
@@ -270,18 +365,20 @@ final class _Dialog {
     List<List<String>> readers,
     Map<String, Map<int, String>> notes,
     Map<int, (String, String)> lines,
+    _Colors colors,
   ) {
     final chains = [for (final o in _options(node)) _chain(_to(o['link']))];
     final shared = <String, int>{};
     for (final id in chains.expand((c) => c)) {
       shared[id] = (shared[id] ?? 0) + 1;
     }
-    final (speaker, question) = lines[_question(node)] ?? ('', '');
+    final (speaker, question) = _question(node, lines);
     final rows = (table['options'] as List).cast<Map>();
     return StoryChoice(
       dialog: name,
       node: node['id'] as String,
       speaker: speaker,
+      color: colors.of(speaker),
       question: question,
       options: [
         for (final (i, chain) in chains.indexed)

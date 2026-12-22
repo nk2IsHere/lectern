@@ -34,6 +34,10 @@ final class _PauseMenu {
   String? modScreen;
   bool modOpen = false;
 
+  /// The screen of a player script in the list's place, by its name in the
+  /// scripts' UI model.
+  String? scriptScreen;
+
   /// The frames that the menu has waited for [modScreen].
   int modWait = 0;
 
@@ -86,6 +90,7 @@ final class _PauseMenu {
 
   void noMod() {
     modScreen = null;
+    scriptScreen = null;
     modOpen = false;
     modWait = 0;
   }
@@ -146,6 +151,14 @@ extension _PausePage on _PlayerAppState {
   /// the list's place from its opening until it closes or fails.
   void _watchModScreen(Session s) {
     final p = _pause;
+    if (p.scriptScreen case final own?) {
+      if (s.modScreens.value.screens[own]?.problem != null) {
+        _closeModScreen();
+      } else if (!(_scriptScreens?.model.isOpen(own) ?? false)) {
+        _panelSet(p.noMod);
+      }
+      return;
+    }
     final name = p.modScreen;
     if (name == null) return;
     final open = p.replica(s)?.screens[name]?.open ?? false;
@@ -174,9 +187,28 @@ extension _PausePage on _PlayerAppState {
     s.sim.post(ExtensionOp(p.id, UiEvent('player_mods', entry, 'press')));
   }
 
+  /// Opens the screen of the row [e] of a player script.
+  void _openScriptScreen(Session s, ScriptEntry e) {
+    final p = _pause;
+    final mine = _scriptScreens;
+    if (mine == null || p.modScreen != null || p.scriptScreen != null) return;
+    // The list's stand-in would show under it.
+    mine.feedPause('', null);
+    if (!mine.pick(e, screens: s.modScreens.value)) {
+      widget.log?.call('pause menu: the screen ${e.screen} cannot be drawn');
+      return _panelSet(() {});
+    }
+    widget.log?.call('pause menu: ${e.screen}');
+    _panelSet(() => p.scriptScreen = e.screen);
+  }
+
   /// Closes the mod's screen and returns to the list.
   void _closeModScreen() {
     final p = _pause;
+    if (p.scriptScreen case final own?) {
+      _scriptEvent(UiEvent(own, '', 'close'));
+      return _panelSet(p.noMod);
+    }
     final name = p.modScreen;
     if (name == null) return;
     widget.session.sim.post(ExtensionOp(p.id, UiEvent(name, '', 'close')));
@@ -199,7 +231,7 @@ extension _PausePage on _PlayerAppState {
   void _pauseStart() {
     final p = _pause;
     if (p.popup != null) return _panelSet(() => p.popup = null);
-    if (p.modScreen != null) return _closeModScreen();
+    if ((p.modScreen ?? p.scriptScreen) != null) return _closeModScreen();
     if (!p.settings) return _resumeFromPause();
     final ctx = primaryFocus?.context;
     if (ctx != null) Actions.maybeInvoke(ctx, const UiBackIntent());
@@ -227,7 +259,10 @@ extension _PausePage on _PlayerAppState {
             // A page of a mod keeps its focus apart from the tabs'.
             key: ValueKey(h.modShown ?? ''),
           )
-        : _pauseModScreen(s) ?? _pauseStandIn(s, h) ?? _pauseList(s, h);
+        : _pauseModScreen(s) ??
+              _pauseScriptScreen(s) ??
+              _pauseStandIn(s, h) ??
+              _pauseList(s, h);
     return Positioned.fromRect(
       rect: screen,
       child: TweenAnimationBuilder<double>(
@@ -281,6 +316,24 @@ extension _PausePage on _PlayerAppState {
       ui: ui,
       post: (e) => s.sim.post(ExtensionOp(p.id, e)),
       keys: true,
+      onBack: _closeModScreen,
+    );
+  }
+
+  /// The screen of a player script in the list's place, or null while none is
+  /// open.
+  Widget? _pauseScriptScreen(Session s) {
+    final mine = _scriptScreens;
+    final mods = s.modScreens.value;
+    final screen = mods.screens[_pause.scriptScreen];
+    if (mine == null || screen == null) return null;
+    return ModScreenView(
+      key: ValueKey(screen.name),
+      screens: mods,
+      screen: screen,
+      ui: mine.ui,
+      post: _scriptEvent,
+      keys: _pause.popup == null,
       onBack: _closeModScreen,
     );
   }
@@ -345,6 +398,8 @@ extension _PausePage on _PlayerAppState {
         ),
       for (final (entry, label, screen) in _modEntries(s))
         (label, () => _openModScreen(s, entry, screen)),
+      for (final e in _scriptScreens?.pauseEntries ?? const <ScriptEntry>[])
+        if (e.run.plays) (e.label, () => _openScriptScreen(s, e)),
       (
         h.text('label_mainmenu', 'Main Menu'),
         () => _panelSet(() => p.popup = 'mainMenu'),

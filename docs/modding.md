@@ -225,6 +225,7 @@ folder.
 | Call | Result |
 |---|---|
 | `Player.MenuEntry(label, screen)` | Adds a row to the main menu, below Your Choices, that opens the screen. A label has up to 24 characters and a mod up to 2 rows. The rows of several mods share the page Mod Pages |
+| `Player.PauseEntry(label, screen)` | The same for the pause menu of an episode that the mod is for. The screen takes the place of the menu's list until the player goes back or `Player.Close` |
 | `Player.Open(screen)`, `Player.Close(screen)`, `Player.IsOpen(screen)` | Shows or hides a screen, in the main menu as a page and in play over the game |
 | `Player.SetItem(screen, item, key, value)`, `Player.GetItem(screen, item, key)` | The values of a screen, as `PrismUI.Set` and `PrismUI.Get` |
 | `Player.OnInput(screen, fn)` | Calls `fn(item, action, value)` for each event of the screen, `open` and `close` among them |
@@ -260,6 +261,8 @@ playthrough one such as `saveslot1.bundle`, as `Player.Session` gives them.
 | `Player.Episodes()` | A list with the `id`, `season`, `number` and `title` of each episode. `ready` is false for one that cannot be played |
 | `Player.Playthroughs(season)` | A list with the `id` and `season` of each playthrough, its `jesse`, `male` or `female`, the ids of the `finished` episodes and its `saves` |
 | `Player.Choices(playthrough, episode)` | The choices that Your Choices shows. Each has its `option` and either the `choice` with the `percent` of players or the `note` that the game showed |
+| `Player.Story(episode, playthrough)` | The choices that the story remembers, in no order. See below. Without a playthrough no choice has a `taken` |
+| `Player.Ran(playthrough, episode, node)` | True when the dialog node ran in the playthrough's newest run of the episode |
 | `Player.Points(episode)` | The prepared places in an episode: `number`, `title` and `group` |
 | `Player.Branches(episode)` | The episode's [branch table](formats/port/branches.md), or nil without one |
 | `Player.Start(t)` | Starts an episode with the fields of the next table. False when it cannot |
@@ -270,6 +273,18 @@ playthrough one such as `saveslot1.bundle`, as `Player.Session` gives them.
 
 A save has its `id`, its `episode`, its `date` and the titles of the `mods` that ran as the game made it. The oldest is
 the first.
+
+A choice of `Player.Story` has these fields:
+
+| Field | Value |
+|---|---|
+| `id`, `dialog` | The id, a dialog and a node such as `env_beaconTown#5c9ebfc38ed24d26`, and the dialog alone |
+| `speaker`, `color`, `question` | The last line before the choice with the voice and the colour of its speaker. The first two can be empty and the colour nil |
+| `options` | The `text` of each option, the `note` that the game shows after it, or nil, and as `readers` the dialogs that ask for it later. The text of a silence is empty |
+| `taken` | The number of the option in the playthrough's newest run of the episode, or nil |
+
+The first call for an episode or a playthrough gives nil and starts to read it. The event `library` follows. The game
+writes what a playthrough did as it saves.
 
 The calls give nil until Lectern has read the lists, which it does each time the main menu shows. Use them in the event
 `library`. During play they show the lists as the main menu read them.

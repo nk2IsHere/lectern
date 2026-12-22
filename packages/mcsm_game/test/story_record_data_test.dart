@@ -51,13 +51,17 @@ void main() {
     final c = at('env_beaconTown#5c9ebfc38ed24d26');
     expect(c.speaker, 'RADAR');
     expect(c.question, isNotEmpty);
+    expect(c.color, '#73a924');
     expect(c.options.map((o) => o.text), [
       'Stop worrying.',
       'Don’t disappoint me.',
       'I have faith in you.',
       '',
     ]);
-    expect(c.options.map((o) => o.note != null), [true, true, true, false]);
+    expect(c.options.map((o) => o.note), [
+      ...List.filled(3, 'Radar will remember that.'),
+      null,
+    ]);
   });
 
   test('an option gives the dialogs that read its key', () {
@@ -95,7 +99,7 @@ void main() {
           node(at(id).options[option].nodes.first);
 
       Map<String, int> taken(List<(String, LoggedValue)> data) =>
-          story.taken(_log(data), 'Minecraft201', 1);
+          story.run(_log(data), 'Minecraft201', 1).taken;
 
       expect(taken([begin(set), pick(radar, 2), pick(cool, 0)]), {
         radar: 2,

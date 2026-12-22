@@ -1,0 +1,207 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show luaOfJson;
+import 'package:prismarine_lua_native/prismarine_lua_native.dart';
+import 'package:test/test.dart';
+
+final _slice =
+    Platform.environment['MCSM_EP201_SLICE'] ??
+    convertedSlice('ep201', season: 's2');
+const _mod = '../../mods/examples/flowchart';
+
+/// The chapters of the chart, or those of another file for a trial.
+final _chapters =
+    Platform.environment['FLOW_CHAPTERS'] ?? '$_mod/story/ep201.lua';
+
+/// The mod's Lua with a `Player` that keeps the values of the screens.
+final class _Mod {
+  _Mod(this.story, this.taken) {
+    final player = LuaTable();
+    void fn(String name, int Function(LuaThread L) f) =>
+        player.set(luaString(name), LuaNative(f, name));
+    File file(String path) =>
+        path == 'story/ep201.lua' ? File(_chapters) : File('$_mod/$path');
+    int give(LuaThread L, Object? v) {
+      L.push(luaOfJson(v));
+      return 1;
+    }
+
+    fn('Read', (L) {
+      final f = file(luaText(L.checkString(1)));
+      return give(L, f.existsSync() ? f.readAsStringSync() : null);
+    });
+    fn('Require', (L) {
+      final path = luaText(L.checkString(1));
+      final out = vm.call(_load(file(path), path), [player]);
+      L.push(out.firstOrNull);
+      return 1;
+    });
+    fn('OnInput', (L) {
+      inputs[luaText(L.checkString(1))] = L.arg(2)! as LuaFunction;
+      return 0;
+    });
+    for (final name in ['MenuEntry', 'PauseEntry', 'On']) {
+      fn(name, (_) => 0);
+    }
+    fn('Open', (L) {
+      open.add(luaText(L.checkString(1)));
+      return 0;
+    });
+    fn('IsOpen', (L) => give(L, open.contains(luaText(L.checkString(1)))));
+    fn('Session', (L) => give(L, null));
+    fn('SetItem', (L) {
+      final item = items.putIfAbsent(
+        '${luaText(L.checkString(1))}.${luaText(L.checkString(2))}',
+        () => {},
+      );
+      final v = L.arg(4);
+      item[luaText(L.checkString(3))] = v is String ? luaText(v) : v;
+      return 0;
+    });
+    fn(
+      'Episodes',
+      (L) => give(L, [
+        for (var i = 1; i <= 5; i++)
+          {'id': 'ep20$i', 'season': 2, 'number': i, 'title': 'Title $i'},
+      ]),
+    );
+    fn(
+      'Playthroughs',
+      (L) => give(
+        L,
+        L.checkNumber(1) == 1
+            ? null
+            : [
+                {
+                  'id': 'saveslot1.bundle',
+                  'finished': ['ep201'],
+                  'saves': [
+                    {'episode': 'ep202'},
+                  ],
+                },
+              ],
+      ),
+    );
+    fn(
+      'Story',
+      (L) => give(L, [
+        for (final c in story.choices)
+          {
+            'id': c.id,
+            'dialog': c.dialog,
+            'speaker': c.speaker,
+            'color': c.color,
+            'question': c.question,
+            'taken': switch (taken[c.id]) {
+              final n? => n + 1,
+              _ => null,
+            },
+            'options': [
+              for (final o in c.options)
+                {'text': o.text, 'note': o.note, 'readers': o.readers},
+            ],
+          },
+      ]),
+    );
+    fn('Ran', (L) => give(L, false));
+    fn('Start', (L) {
+      final t = L.arg(1)! as LuaTable;
+      started.add((t.get(luaString('point'))! as double).toInt());
+      return 0;
+    });
+    vm.call(_load(file('player.lua'), 'player.lua'), [player]);
+  }
+
+  final EpisodeStory story;
+  final Map<String, int> taken;
+  final inputs = <String, LuaFunction>{};
+  final items = <String, Map<String, Object?>>{};
+  final open = <String>{};
+  final started = <int>[];
+
+  final vm = LuaVm(
+    config: LuaProfile.minecraft2,
+    host: MemoryLuaHost(),
+    compiler: const NativeLuaCompiler(mode: LuaNumberMode.float32),
+  );
+
+  LuaFunction _load(File f, String name) =>
+      vm.load(f.readAsBytesSync(), '=$name', meter: vm.meters['flowchart']);
+
+  void event(String screen, String item, String action) =>
+      vm.call(inputs[screen]!, [luaString(item), luaString(action), null]);
+
+  /// The rows of the list [name] of the chart.
+  List<Map<String, Object?>> rows(String name) => [
+    for (var i = 1; items['chart.$name#$i'] != null; i++)
+      if (items['chart.$name#$i']!.values.any((v) => v != null))
+        items['chart.$name#$i']!,
+  ];
+
+  /// Writes the values of [screen] as the trial of the drawn screen reads
+  /// them.
+  void dump(String screen, String path) => File(path).writeAsStringSync(
+    jsonEncode({
+      'screen': screen,
+      'items': {
+        for (final MapEntry(:key, :value) in items.entries)
+          if (key.startsWith('$screen.'))
+            key.substring(screen.length + 1): {
+              for (final e in value.entries)
+                if (e.value != null) e.key: e.value,
+            },
+      },
+    }),
+  );
+}
+
+/// The example mod's chart over Season Two's first episode.
+void main() {
+  late final EpisodeStory story;
+  setUpAll(() {
+    story = EpisodeStory.read(
+      _slice,
+      jsonDecode(sliceGameFile(_slice, 'cooked/branches.json')!.readAsString())
+          as Map,
+    );
+  });
+
+  test('the chart draws the path, and a trial writes it', () {
+    final log = Platform.environment['FLOW_LOG'];
+    final taken = log == null
+        ? {'env_orderHallTreasureRoom_intro#c436d06c48a41671': 1}
+        : story
+              .run(
+                EventStore.fromJson(
+                  jsonDecode(File(log).readAsStringSync()) as Map,
+                ),
+                'Minecraft201',
+                1,
+              )
+              .taken;
+    final m = _Mod(story, taken);
+    m.vm.meters.defaultLimit = 1000000;
+    m.event('episodes', '', 'open');
+    final meter = m.vm.meters['flowchart']..refill();
+    m.event('episodes', 'rows#1', 'e1');
+    // The pause menu opens the chart within one frame of play.
+    stdout.writeln('steps ${meter.limit - meter.left}');
+    expect(m.open, contains('chart'));
+    expect(m.rows('nodes'), isNotEmpty);
+    if (Platform.environment['FLOW_OUT'] case final out?) {
+      m
+        ..dump('chart', '$out/chart.json')
+        ..dump('episodes', '$out/episodes.json');
+      stdout.writeln(
+        '${m.rows('nodes').length} boxes, ${m.rows('lines').length} wires',
+      );
+    }
+  });
+}

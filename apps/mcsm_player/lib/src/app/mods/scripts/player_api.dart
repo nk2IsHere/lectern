@@ -257,22 +257,23 @@ void _menuCalls(
         L.luaError("Player.$call: the mod has no file 'screens/$name.rfwtxt'");
   }
 
-  fn('MenuEntry', (L) {
+  void entry(String name, {required bool pause}) => fn(name, (L) {
     final label = luaText(L.checkString(1)).trim();
     if (label.isEmpty || label.length > ScriptScreens.maxLabel) {
       L.luaError(
-        'Player.MenuEntry: a label has 1 to ${ScriptScreens.maxLabel} '
-        'characters',
+        'Player.$name: a label has 1 to ${ScriptScreens.maxLabel} characters',
       );
     }
-    if (!screens.addEntry(r, label, screen(L, 2, 'MenuEntry'))) {
+    if (!screens.addEntry(r, label, screen(L, 2, name), pause: pause)) {
       L.luaError(
-        'Player.MenuEntry: a mod has at most ${ScriptScreens.mostEntries} '
-        'rows in the main menu',
+        'Player.$name: a mod has at most ${ScriptScreens.mostEntries} rows in '
+        'the ${pause ? 'pause' : 'main'} menu',
       );
     }
     return 0;
   });
+  entry('MenuEntry', pause: false);
+  entry('PauseEntry', pause: true);
   fn('Open', (L) {
     screens.show(screen(L, 1, 'Open'));
     return 0;

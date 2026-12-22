@@ -1,0 +1,7 @@
+title: Flowchart
+author: Lectern
+version: "1.0"
+description: Shows the choices of an episode as a chart with the path that you took. It is in the main menu and the pause menu.
+api: 1
+dependencies: [s1, s2]
+player: [menus, saves]

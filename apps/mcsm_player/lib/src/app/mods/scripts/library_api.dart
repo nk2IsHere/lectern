@@ -1,5 +1,6 @@
 // The calls of the part `saves` in the `Player` table: the episodes,
 // playthroughs and choices, and the start of an episode.
+import 'package:mcsm_flow/mcsm_flow.dart' show parseHex64;
 import 'package:mcsm_game/mcsm_game.dart' show luaText;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
@@ -49,6 +50,23 @@ void libraryCalls(
     final e = episode(L, 1, 'Branches');
     return give(L, e == null ? null : library.branches(e));
   });
+  fn('Story', (L) {
+    final e = episode(L, 1, 'Story');
+    final slot = L.arg(2) == null ? null : luaText(L.checkString(2));
+    return give(L, e == null ? null : _story(library, e, slot));
+  });
+  fn('Ran', (L) {
+    final slot = luaText(L.checkString(1));
+    final e = episode(L, 2, 'Ran');
+    final node = luaText(L.checkString(3)).split('#').last;
+    if (!_nodeId.hasMatch(node)) {
+      L.luaError("Player.Ran: '$node' is not the id of a node");
+    }
+    L.push(
+      e == null ? null : library.run(e, slot)?.ran.contains(parseHex64(node)),
+    );
+    return 1;
+  });
   fn('Points', (L) {
     final e = episode(L, 1, 'Points');
     return give(L, e == null ? null : _points(library, e));
@@ -74,6 +92,8 @@ void libraryCalls(
     return 1;
   });
 }
+
+final _nodeId = RegExp(r'^[0-9a-f]{16}$');
 
 const _texts = {'episode', 'playthrough', 'save', 'jesse', 'choices', 'import'};
 
@@ -184,6 +204,33 @@ List<Object?>? _choices(ScriptLibrary l, String slot, LibraryEpisode e) {
           'option': ScriptLibrary.plain(m.option),
           'note': ScriptLibrary.plain(m.note),
         },
+  ];
+}
+
+/// The key choices of [e]. With the playthrough [slot] each has the number of
+/// the option taken, and the list waits for the playthrough's log.
+List<Object?>? _story(ScriptLibrary l, LibraryEpisode e, String? slot) {
+  final story = l.story(e);
+  final run = slot == null ? null : l.run(e, slot);
+  if (story == null || (slot != null && run == null)) return null;
+  return [
+    for (final c in story.choices)
+      {
+        'id': c.id,
+        'dialog': c.dialog,
+        'speaker': c.speaker,
+        'color': ?c.color,
+        'question': ScriptLibrary.plain(c.question),
+        if (run?.taken[c.id] case final n?) 'taken': n + 1,
+        'options': [
+          for (final o in c.options)
+            {
+              'text': ScriptLibrary.plain(o.text),
+              if (o.note case final n?) 'note': ScriptLibrary.plain(n),
+              'readers': o.readers,
+            },
+        ],
+      },
   ];
 }
 

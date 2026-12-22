@@ -1,0 +1,106 @@
+import core;
+import lectern;
+
+// The chart of an episode. chart.lua gives the places of the boxes and wires.
+widget root = Stack(children: [
+  SizedBoxExpand(child: Panel(color: 0xC80C0C10, padding: [0.0])),
+  Center(child: Text(text: data.wait.text, style: "header")),
+  Positioned(start: 0, top: 196, end: 0, bottom: 150, child: Chart()),
+  Positioned(start: 0, top: 0, end: 0, child: Head()),
+  Positioned(start: 0, bottom: 0, end: 0, child: Foot()),
+]);
+
+widget Chart = PanZoom(
+  width: data.chart.width,
+  height: data.chart.height,
+  x: data.chart.x,
+  y: 505,
+  scale: 0.76,
+  minScale: 0.1,
+  maxScale: 2,
+  children: [
+    ...for b in data.bands:
+      Positioned(start: b.x, top: 0, child: Panel(
+        color: b.color,
+        width: b.width,
+        height: data.chart.height,
+        padding: [36, 24],
+        child: Text(text: b.title, style: "header"),
+      )),
+    ...for l in data.lines:
+      Line(x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, width: l.w, color: l.color),
+    ...for p in data.prompts:
+      Positioned(start: p.x, top: p.y, child: Question(p: p)),
+    ...for n in data.nodes:
+      Positioned(start: n.x, top: n.y, child: Box(n: n)),
+    ...for r in data.notes:
+      Positioned(start: r.x, top: r.y, child:
+        Text(text: r.text, style: "body", scale: 0.82, color: r.color, width: 400)),
+  ],
+);
+
+widget Head = Panel(color: 0xE8101014, height: 196, padding: [72, 24, 72, 0], child: Column(
+  crossAxisAlignment: "start",
+  children: [
+    Row(crossAxisAlignment: "center", children: [
+      Text(text: data.head.title, style: "title", scale: 0.8),
+      SizedBox(width: 32),
+      Text(text: data.head.sub, style: "label", scale: 0.8, color: 0xFFAAAAAA),
+      Spacer(),
+      Text(text: data.head.count, style: "label", scale: 0.8, color: 0xFFFFD866),
+    ]),
+    SizedBox(height: 14),
+    Row(children: [
+      ...for c in data.strip:
+        Expanded(child: Button(
+          height: 52,
+          color: c.color,
+          onPress: event "press" { item: c.id },
+          child: Center(child: Padding(padding: [12, 0], child: FittedBox(
+            fit: "scaleDown",
+            child: Text(text: c.title, style: "label", scale: 0.6, color: c.ink),
+          ))),
+        )),
+    ]),
+  ],
+));
+
+widget Foot = Panel(color: 0xE8101014, height: 150, padding: [72, 18], child: Row(
+  crossAxisAlignment: "center",
+  children: [
+    Column(crossAxisAlignment: "start", children: [
+      Text(text: data.pick.title, style: "header", scale: 0.8),
+      SizedBox(height: 4),
+      Text(text: data.pick.line, style: "body", scale: 0.85),
+      Text(text: data.pick.later, style: "body", scale: 0.85, color: 0xFFFFB347),
+    ]),
+    Spacer(),
+    Legend(entries: [
+      { label: "Play From Here", input: "press" },
+      { label: "Zoom", input: "zoom" },
+      { label: "Back", input: "back" },
+    ]),
+  ],
+));
+
+widget Question = SizedBox(width: 400, height: 172, child: Column(
+  crossAxisAlignment: "start",
+  mainAxisAlignment: "end",
+  children: [
+    Text(text: args.p.who, style: "label", scale: 0.7, color: args.p.color),
+    Text(text: args.p.text, style: "body", scale: 0.88, width: 400, maxLines: 4),
+  ],
+));
+
+widget Box = Button(
+  width: 340,
+  height: 60,
+  autofocus: args.n.focus,
+  color: args.n.color,
+  onPress: event "press" { item: args.n.id },
+  onSelect: event "select" { item: args.n.id },
+  child: Center(child: SizedBox(width: 296, height: 32, child: FittedBox(
+    fit: "scaleDown",
+    child: Text(text: args.n.label, style: "label", scale: 0.82, color: args.n.ink),
+  ))),
+);

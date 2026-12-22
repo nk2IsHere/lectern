@@ -3,8 +3,10 @@
 // lists over (docs/areas/player.md, "Player scripts").
 import 'dart:convert';
 import 'dart:io' show File;
+import 'dart:isolate';
 
-import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
+import 'package:mcsm_game/mcsm_game.dart'
+    show DebugMenuEntry, EpisodeStory, EventStore, StoryRun;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show stripMarkup;
 
@@ -79,6 +81,7 @@ final class ScriptLibrary {
   /// Takes the main menu's lists.
   void take(List<LibraryEpisode> episodes, Map<int, LibrarySeason> seasons) {
     _taken = DateTime.now();
+    _reading.clear();
     this.episodes = episodes;
     this.seasons = seasons;
     _changed();
@@ -112,6 +115,80 @@ final class ScriptLibrary {
     final f = sliceGameFile(e.entry.path, 'cooked/branches.json');
     return f == null ? null : jsonDecode(f.readAsString());
   });
+
+  final _stories = <String, EpisodeStory?>{};
+  final _runs = <String, (DateTime, StoryRun)>{};
+  final _reading = <String>{};
+
+  /// The key choices of [e], or null while they are read and for an episode
+  /// without a branch table. The lists count as changed once they are there.
+  EpisodeStory? story(LibraryEpisode e) {
+    final path = e.entry.path;
+    if (_stories.containsKey(path)) return _stories[path];
+    _read('story of ${idOf(e.entry)}', path, () => _readStory(path), (s) {
+      _stories[path] = s;
+    });
+    return null;
+  }
+
+  static EpisodeStory? _readStory(String path) {
+    final table = sliceGameFile(path, 'cooked/branches.json');
+    return table == null
+        ? null
+        : EpisodeStory.read(path, jsonDecode(table.readAsString()) as Map);
+  }
+
+  /// What the playthrough [slot] did in [e], or null while it is read. The
+  /// game writes its log at each save.
+  StoryRun? run(LibraryEpisode e, String slot) {
+    final told = story(e);
+    final store = seasons[e.entry.season]?.store;
+    if (told == null || store == null) return null;
+    final log = File('$store/estores/_${slot.split('.').first}_id.estore.json');
+    if (!log.existsSync()) return const StoryRun({}, {});
+    final at = log.lastModifiedSync();
+    final id = '$slot ${e.entry.path}';
+    final known = _runs[id];
+    if (known == null || known.$1 != at) {
+      final (file, set, number) = (
+        log.path,
+        e.entry.episodeSet,
+        e.entry.number,
+      );
+      _read('log of $slot', id, () => _readRun(told, file, set, number), (r) {
+        _runs[id] = (at, r);
+      });
+    }
+    return known?.$2;
+  }
+
+  static StoryRun _readRun(
+    EpisodeStory story,
+    String log,
+    String set,
+    int number,
+  ) => story.run(
+    EventStore.fromJson(jsonDecode(File(log).readAsStringSync()) as Map),
+    set,
+    number,
+  );
+
+  /// Runs [read] on a worker isolate, once at a time for each [id], and gives
+  /// the result to [take]. One that fails is not tried again until the main
+  /// menu shows.
+  void _read<T>(
+    String what,
+    String id,
+    T Function() read,
+    void Function(T) take,
+  ) {
+    if (!_reading.add(id)) return;
+    Isolate.run(read).then((r) {
+      _reading.remove(id);
+      take(r);
+      _changed();
+    }, onError: (Object e) => log('$what: $e'));
+  }
 
   /// The text of a list without the game's markup.
   static String plain(String text) =>

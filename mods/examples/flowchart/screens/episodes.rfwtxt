@@ -1,0 +1,53 @@
+import core;
+import lectern;
+
+// The playthroughs with the episodes that each has begun.
+widget root = Stack(children: [
+  Positioned(start: 135, top: 60, child: Text(text: "Flowchart", style: "title")),
+  Positioned(start: 135, top: 190, child: Text(text: data.note.text, style: "body")),
+  Positioned(start: 135, top: 190, end: 135, bottom: 130, child: ListView(children: [
+    ...for r in data.rows:
+      Playthrough(r: r),
+  ])),
+  Positioned(start: 135, bottom: 60, child: Legend(entries: [
+    { label: "Open", input: "press" },
+    { label: "Back", input: "back" },
+  ])),
+]);
+
+widget Playthrough = Padding(padding: [0, 0, 0, 24], child: Panel(padding: [32, 24], child: Column(
+  crossAxisAlignment: "start",
+  children: [
+    Text(text: args.r.title, style: "header", scale: 0.9),
+    SizedBox(height: 16),
+    Wrap(spacing: 16, runSpacing: 16, children: [
+      Cell(on: args.r.h1, name: args.r.e1, state: args.r.s1, first: args.r.f1,
+        press: event "e1" { item: args.r.id }),
+      Cell(on: args.r.h2, name: args.r.e2, state: args.r.s2, first: args.r.f2,
+        press: event "e2" { item: args.r.id }),
+      Cell(on: args.r.h3, name: args.r.e3, state: args.r.s3, first: args.r.f3,
+        press: event "e3" { item: args.r.id }),
+      Cell(on: args.r.h4, name: args.r.e4, state: args.r.s4, first: args.r.f4,
+        press: event "e4" { item: args.r.id }),
+      Cell(on: args.r.h5, name: args.r.e5, state: args.r.s5, first: args.r.f5,
+        press: event "e5" { item: args.r.id }),
+      Cell(on: args.r.h6, name: args.r.e6, state: args.r.s6, first: args.r.f6,
+        press: event "e6" { item: args.r.id }),
+      Cell(on: args.r.h7, name: args.r.e7, state: args.r.s7, first: args.r.f7,
+        press: event "e7" { item: args.r.id }),
+      Cell(on: args.r.h8, name: args.r.e8, state: args.r.s8, first: args.r.f8,
+        press: event "e8" { item: args.r.id }),
+    ]),
+  ],
+)));
+
+widget Cell = switch args.on {
+  true: Button(width: 374, height: 92, autofocus: args.first, onPress: args.press, child: Column(
+    mainAxisAlignment: "center",
+    children: [
+      Text(text: args.name, style: "label", scale: 0.85),
+      Text(text: args.state, style: "body", scale: 0.8, color: 0xFFCCCCCC),
+    ],
+  )),
+  default: SizedBoxShrink(),
+};

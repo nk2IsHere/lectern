@@ -1,0 +1,253 @@
+-- Turns the choices of an episode into the boxes, texts and wires of the chart. It places them alone and calls nothing
+-- of Lectern. The lengths are pixels of the chart.
+local WIDTH, HEIGHT = 340, 60 -- a box
+local STEP, ROW = 520, 88 -- from column to column and from box to box
+local MIDDLE, TALL = 520, 1010
+local LIT, DARK = "#ff4a36", "#5a2a26"
+
+local LOOKS = {
+  taken = { "#c23a2c", "#ffffff" },
+  open = { "#8a8a8a", "#d0d0d0" },
+  hidden = { "#3c3c40", "#8a8a8a" },
+}
+
+local Chart = {}
+Chart.__index = Chart
+
+local function new()
+  local lists = { "bands", "lines", "prompts", "nodes", "notes", "strip" }
+  local c = setmetatable({ x = 80, lit = {}, info = {} }, Chart)
+  for _, name in ipairs(lists) do
+    c[name] = {}
+  end
+  return c
+end
+
+local function add(list, item)
+  list[#list + 1] = item
+end
+
+-- A lit wire is drawn over the dark ones.
+function Chart:wire(x1, y1, x2, y2, lit)
+  if x1 == x2 and y1 == y2 then return end
+  add(lit and self.lit or self.lines, {
+    x1 = x1, y1 = y1, x2 = x2, y2 = y2, w = lit and 10 or 6, color = lit and LIT or DARK,
+  })
+end
+
+function Chart:box(x, y, label, look, info)
+  add(self.nodes, { x = x, y = y - HEIGHT / 2, label = label, color = LOOKS[look][1], ink = LOOKS[look][2] })
+  self.info[#self.nodes] = info
+end
+
+local function rows(count, middle)
+  local y = {}
+  for i = 1, count do
+    y[i] = middle + (i - (count + 1) / 2) * ROW
+  end
+  return y
+end
+
+-- Joins the boxes at the heights `y` of a column to the end of the column before. `at` is the box of the path.
+function Chart:join(from, x, y, at)
+  if not from then return end
+  local low, high = from.y, from.y
+  for _, v in ipairs(y) do
+    low, high = math.min(low, v), math.max(high, v)
+  end
+  self:wire(from.bend, low, from.bend, high)
+  for _, v in ipairs(y) do
+    self:wire(from.bend, v, x, v)
+  end
+  if from.lit and at then
+    self:wire(from.x, from.y, from.bend, from.y, true)
+    self:wire(from.bend, from.y, from.bend, y[at], true)
+    self:wire(from.bend, y[at], x, y[at], true)
+  end
+end
+
+-- Leaves the boxes at the heights `y`. The result is the start of the next join.
+function Chart:leave(x, y, at)
+  local out, bend = x + WIDTH, x + WIDTH + 80
+  for _, v in ipairs(y) do
+    self:wire(out, v, bend, v)
+  end
+  self:wire(bend, y[1], bend, y[#y])
+  return { x = out, y = y[at or 1], bend = bend, lit = at ~= nil }
+end
+
+-- A box without its text, for a choice that the playthrough did not meet. The path goes through it when it goes on.
+function Chart:unknown(from, middle, passed, chapter)
+  self:join(from, self.x, { middle }, passed and 1 or nil)
+  self:box(self.x, middle, "?", "hidden", { chapter = chapter })
+  local out = self:leave(self.x, { middle }, passed and 1 or nil)
+  self.x = self.x + STEP
+  return out
+end
+
+-- The name of a voice, or nothing for one of the crowd such as BEACONPERSON4.
+local function name(voice)
+  if voice == "" or voice:find("%d") then return "" end
+  return voice:sub(1, 1) .. voice:sub(2):lower()
+end
+
+function Chart:choice(from, middle, c, chapter, later)
+  local x, y = self.x, rows(#c.options, middle)
+  self:join(from, x, y, c.taken)
+  add(self.prompts, {
+    x = x, y = y[1] - HEIGHT / 2 - 180, who = name(c.speaker), text = c.question, color = c.color or "#aaaaaa",
+  })
+  for i, o in ipairs(c.options) do
+    local label = o.text ~= "" and o.text or "…"
+    self:box(x, y[i], label, i == c.taken and "taken" or "open", {
+      chapter = chapter, title = label, taken = i == c.taken, note = i == c.taken and o.note or nil,
+      later = i == c.taken and later(o.readers) or nil,
+    })
+    if i == c.taken then self.last = #self.nodes end
+  end
+  local note = y[#y] + HEIGHT / 2 + 12
+  local o = c.options[c.taken]
+  if o.note then
+    add(self.notes, { x = x, y = note, text = o.note, color = "#ffffff" })
+    note = note + 32
+  end
+  local back = later(o.readers)
+  if back then add(self.notes, { x = x, y = note, text = back, color = "#ffb347" }) end
+  local out = self:leave(x, y, c.taken)
+  self.x = x + STEP
+  return out
+end
+
+-- The ways of a split stand below each other. The one that was played has its choices and the others one hidden box.
+function Chart:split(from, ways, at, passed, chapter, draw)
+  local x, y, played = self.x, rows(#ways, MIDDLE), ways[at]
+  self:join(from, x, y, at)
+  for i, w in ipairs(ways) do
+    self:box(x, y[i], w.title, i == at and "taken" or "open", { chapter = chapter, title = w.title, taken = i == at })
+  end
+  self.x = x + STEP
+  local out, bend = x + WIDTH, x + WIDTH + 50
+  local start = { x = out, y = y[at], bend = bend, lit = true }
+  local first = self.x
+  local stop = start
+  for _, choice in ipairs(played.choices) do
+    stop = draw(stop, MIDDLE - 90, choice)
+  end
+  if #played.choices == 0 then
+    self.x = self.x + STEP
+    stop = { x = out, y = y[at], bend = self.x - STEP + WIDTH + 80, lit = true }
+  end
+  local n = 0
+  for i = 1, #ways do
+    if i ~= at then
+      local lane, turn = MIDDLE + 290 + n * 100, bend + 50 + n * 20
+      self:wire(out, y[i], turn, y[i])
+      self:wire(turn, y[i], turn, lane)
+      self:wire(turn, lane, first, lane)
+      self:box(first, lane, "?", "hidden", { chapter = chapter })
+      add(self.notes, { x = first, y = lane + HEIGHT / 2 + 12, text = "Not seen yet", color = "#aaaaaa" })
+      self:wire(first + WIDTH, lane, stop.bend, lane)
+      self:wire(stop.bend, lane, stop.bend, stop.y)
+      n = n + 1
+    end
+  end
+  return stop
+end
+
+-- Calls `fn` for each choice of a chapter's entry. An entry is an id, a table with the `id` and `labels` of our own for
+-- options without a text, or a table with `ways`.
+local function calls(entry, fn)
+  if type(entry) == "string" then return fn(entry) end
+  if entry.id then return fn(entry.id, entry) end
+  for _, w in ipairs(entry.ways) do
+    for _, choice in ipairs(w.choices) do
+      calls(choice, fn)
+    end
+  end
+end
+
+-- `story` is the list of Player.Story and `chapters` the episode's file in story/. `ran` tells whether a dialog node ran.
+return function(story, chapters, ran)
+  local chart = new()
+  local byId, chapterOf = {}, {}
+  for _, c in ipairs(story) do
+    byId[c.id] = c
+  end
+  local reached, total, seen = 0, 0, 0
+  for i, chapter in ipairs(chapters) do
+    for _, entry in ipairs(chapter.choices) do
+      calls(entry, function(id, own)
+        local c = byId[id]
+        if not c then return end
+        if own then
+          c.question = own.question or c.question
+          for n, o in ipairs(c.options) do
+            if o.text == "" then o.text = own.labels[n] or "" end
+          end
+        end
+        total = total + 1
+        chapterOf[c.dialog] = math.max(chapterOf[c.dialog] or 0, i)
+        if c.taken then
+          seen, reached = seen + 1, i
+        end
+      end)
+    end
+  end
+
+  -- The way of a split that was played, or nil.
+  local function played(ways)
+    for i, w in ipairs(ways) do
+      local c = w.after and byId[w.after[1]]
+      if c and c.taken == w.after[2] then return i end
+      for _, node in ipairs(w.when or {}) do
+        if ran(node) then return i end
+      end
+    end
+  end
+
+  local from
+  for i, chapter in ipairs(chapters) do
+    local known, start = i <= reached, chart.x
+    -- The chapters after this one that ask for a choice again.
+    local function later(readers)
+      local best
+      for _, dialog in ipairs(readers) do
+        local n = chapterOf[dialog]
+        if n and n > i and (not best or n < best) then best = n end
+      end
+      if not best then return nil end
+      return best <= reached and "Comes back later: " .. chapters[best].title or "Comes back later"
+    end
+    local function draw(before, middle, entry)
+      local c = byId[type(entry) == "string" and entry or entry.id]
+      if not c then return before end
+      if known and c.taken then return chart:choice(before, middle, c, i, later) end
+      return chart:unknown(before, middle, known and seen > 0, i)
+    end
+    for _, entry in ipairs(chapter.choices) do
+      if type(entry) == "string" or entry.id then
+        from = draw(from, MIDDLE, entry)
+      else
+        local at = known and played(entry.ways)
+        if at then
+          from = chart:split(from, entry.ways, at, true, i, draw)
+        else
+          from = chart:unknown(from, MIDDLE, known, i)
+        end
+      end
+    end
+    if chart.x == start then from = chart:unknown(from, MIDDLE, known, i) end
+    add(chart.bands, {
+      x = start - 80, width = chart.x - start, color = i % 2 == 0 and "#2effffff" or "#12ffffff",
+      title = known and chapter.title or "???",
+    })
+    add(chart.strip, {
+      title = known and chapter.title or "???", ink = known and "#ffffff" or "#777777", at = start + (chart.x - start) / 2,
+    })
+  end
+  for _, l in ipairs(chart.lit) do
+    add(chart.lines, l)
+  end
+  chart.width, chart.height, chart.seen, chart.total, chart.reached = chart.x - 80, TALL, seen, total, reached
+  return chart
+end
