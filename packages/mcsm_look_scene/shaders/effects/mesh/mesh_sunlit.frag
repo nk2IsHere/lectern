@@ -30,11 +30,17 @@ uniform texture2D sun_far;
 
 const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
-// The occlusion of the characters' own shadows, as mesh_four_lights has it.
-float ownShadow() {
-  if (material_params.shadow.y < 0.5 || material_params.shadow.x < 0.5) return 0.0;
-  vec2 uv = (floor(gl_FragCoord.xy) + 0.5) * material_params.shadow_screen.xy / 20.0;
-  return texture(sampler2D(tt_occlusion, tt_occlusion_S), uv).a * material_params.shadow_light.w;
+// The open share of the light under the characters' own shadows, from the
+// shipped occlusion at the middle of the texel [middle] pixels away. The rest
+// of the buffer tells whether that place is on the same side.
+float ownShadow(vec2 middle) {
+  if (material_params.shadow.y < 0.5 || material_params.shadow.x < 0.5) return 1.0;
+  vec2 pixel = material_params.shadow_screen.xy / 20.0, at = floor(gl_FragCoord.xy) + 0.5;
+  vec4 here = texture(sampler2D(tt_occlusion, tt_occlusion_S), at * pixel);
+  vec4 there = texture(sampler2D(tt_occlusion, tt_occlusion_S), (floor(gl_FragCoord.xy + middle) + 0.5) * pixel);
+  vec3 turn = abs(there.rgb - here.rgb);
+  float dark = turn.r + turn.g + turn.b < 0.02 ? there.a : here.a;
+  return clamp(1.0 - dark / max(material_params.shadow.z, 0.001), 0.0, 1.0);
 }
 
 void main() {
@@ -81,15 +87,25 @@ void main() {
   }
 
   vec3 l = sunlit.sun.xyz;
-  bool leaf = v.subsurface > 0.0;
+  // Wool and snow let a little light through too, but are no plants.
+  bool leaf = v.subsurface > 0.3;
   bool mapped = material_params.mode.x > 0.5, outdoors = mapped || leaf && !v.character;
   float share = outdoors ? 1.0 : sunlit.shade.w;
   float facing = clamp(dot(l, soft), 0.0, 1.0) * smoothstep(0.0, 0.05, dot(l, side));
   float shadow = 0.0;
-  if (share > 0.0 && (facing > 0.0 || leaf)) shadow = sunlitShadow(g, p, side * (dot(l, side) < 0.0 ? -1.0 : 1.0));
+  // A character has one shade per texel, thus its light is that of the
+  // texel's middle.
+  vec2 middle = v.character ? sunlitMiddle(g) : vec2(0.0);
+  if (v.character) {
+    p += dFdx(p) * middle.x + dFdy(p) * middle.y;
+    side = normalize(side + dFdx(side) * middle.x + dFdy(side) * middle.y);
+    normal = soft = side;
+    facing = clamp(dot(l, side), 0.0, 1.0);
+    if (share > 0.0 && facing > 0.0) shadow = sunlitSkin(sunlitSoft(p, side)) * step(0.01, sunlitSoft(p, side));
+  } else if (share > 0.0 && (facing > 0.0 || leaf)) shadow = sunlitShadow(g, p, side * (dot(l, side) < 0.0 ? -1.0 : 1.0));
 
   // The light of the scene's own lamps, which has no sun in it.
-  vec4 lit4 = v_tt_light;
+  vec4 lit4 = max(v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y, vec4(0.0));
   if (material_params.mode.y > 0.5) lit4 = TtLit(p, side, vc.rgb);
   vec3 lamps = toLight(lit4.rgb);
   vec3 around = vec3(0.0);
@@ -118,6 +134,12 @@ void main() {
   }
 
   vec3 sun = sunlit.colour.rgb * share;
+  if (v.character) {
+    // The rig's light takes the hue of the sun on its side and that of the
+    // sky on the other one and keeps its brightness.
+    vec3 hue = mix(sunlitHue(sunlitSky(side)), sunlitHue(sunlit.colour.rgb), smoothstep(-0.1, 0.5, dot(l, side)));
+    lamps *= mix(vec3(1.0), hue, sunlit.skin.x) * sunlitSkin(ownShadow(middle));
+  }
   vec3 diffuse = lamps + around + sun * (facing * shadow);
   vec3 f0 = mix(vec3(0.04), albedo, v.metalness);
   // The rough grain of a block shades its dark texels and colours what it
@@ -147,7 +169,7 @@ void main() {
                 smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b))));
   }
   vec3 colour = toScreen(sunlitShoulder(light));
-  if (!outdoors) colour = mix(material_params.shadow_color.rgb, colour, 1.0 - ownShadow());
+  if (!outdoors && !v.character) colour *= sunlitSkin(ownShadow(vec2(0.0)));
 
   float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
   float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *

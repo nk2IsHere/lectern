@@ -29,7 +29,7 @@ final class _Sunlit {
   final toward = Vector3(0, 1, 0);
 
   /// The block `Sunlit` of `bodies/sunlit.glsl`.
-  final block = Float32List(4 * 14);
+  final block = Float32List(4 * 15);
   late final blockBytes = block.buffer.asUint8List();
   final role = FrameRole('S1 Sunlit');
 
@@ -195,7 +195,15 @@ extension _TtSunlit on LookPasses {
       2 * _sunReach[1] / _sunTexels,
       l.most,
     );
-    _TtShadowPlan._put4(b, 52, l.leafDepth, 2 * _sunDepth, 0, 0);
+    _TtShadowPlan._put4(
+      b,
+      52,
+      l.leafDepth,
+      2 * _sunDepth,
+      l.skinShade,
+      l.skinLevels,
+    );
+    _TtShadowPlan._put4(b, 56, l.skinTint, 0, 0, 0);
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     for (var k = 0; k < _sunMaps.length; k++) {
@@ -379,7 +387,8 @@ extension _TtSunlit on LookPasses {
 }
 
 /// The members of a set's MaterialParams that hold the values of a look, as
-/// `bodies/sunlit.glsl` reads them. The shipped programs leave them out. A
+/// `bodies/sunlit.glsl` reads them. The shipped programs leave them out and
+/// the lighting of an object, whose rows are written later, does too. A
 /// number packs its values from the lowest bit up and stays below 2^24, which
 /// a float holds exactly.
 abstract final class SunlitMembers {
@@ -387,9 +396,9 @@ abstract final class SunlitMembers {
   /// brightness and the relief with the mark of a character.
   static final int first = _paramAt['fog_params']! * 4 + 2,
       second = first + 1,
-      dark = _paramAt['cc_params']! * 4 + 1,
-      bright = dark + 1,
-      third = dark + 2;
+      dark = _paramAt['aux']! * 4 + 3,
+      bright = _paramAt['spec_color']! * 4 + 3,
+      third = _paramAt['diffuse_color']! * 4 + 3;
 
   /// Writes [v] and the texture's [range] into [params].
   static void write(

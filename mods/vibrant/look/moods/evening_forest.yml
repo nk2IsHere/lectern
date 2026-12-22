@@ -25,3 +25,5 @@ relight:
   # The factor of the scene's own lamps and the share of the sun on characters.
   lamps: 1.0
   faces: 0.5
+  # The share by which the hues of the sun and of the sky tint the light of the characters' rigs.
+  faces_tint: 0.25

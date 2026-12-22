@@ -19,19 +19,35 @@ void main() {
     int at(String member, int part) => members.indexOf(member) * 4 + part;
     expect(SunlitMembers.first, at('fog_params', 2));
     expect(SunlitMembers.second, at('fog_params', 3));
-    expect(SunlitMembers.dark, at('cc_params', 1));
-    expect(SunlitMembers.bright, at('cc_params', 2));
-    expect(SunlitMembers.third, at('cc_params', 3));
+    expect(SunlitMembers.dark, at('aux', 3));
+    expect(SunlitMembers.bright, at('spec_color', 3));
+    expect(SunlitMembers.third, at('diffuse_color', 3));
     for (final file in ['bodies/four_lights', 'bodies/four_lights_surface']) {
       final text = File('$effectsDir/$file.glsl').readAsStringSync();
-      expect(
-        RegExp(r'fog_params\.(\w+)').allMatches(text).map((m) => m[1]),
-        everyElement(anyOf('x', 'y')),
-      );
-      expect(
-        RegExp(r'cc_params\.(\w+)').allMatches(text).map((m) => m[1]),
-        everyElement('x'),
-      );
+      for (final (member, free) in [
+        ('fog_params', 'zw'),
+        ('aux', 'w'),
+        ('spec_color', 'wa'),
+        ('diffuse_color', 'wa'),
+      ]) {
+        for (final m in RegExp('$member\\.(\\w+)').allMatches(text)) {
+          expect(m[1], isNot(matches('[$free]')), reason: '$file ${m[0]}');
+        }
+      }
+    }
+    // The rows that the lighting of an object writes after the constants.
+    final lit = members.sublist(
+      members.indexOf('sh0'),
+      members.indexOf('light_sb') + 1,
+    );
+    for (final at in [
+      SunlitMembers.first,
+      SunlitMembers.second,
+      SunlitMembers.dark,
+      SunlitMembers.bright,
+      SunlitMembers.third,
+    ]) {
+      expect(lit, isNot(contains(members[at ~/ 4])));
     }
   });
 
@@ -77,6 +93,6 @@ void main() {
     for (final m in RegExp(r'vec4 \w+(?:\[(\d)\])?;').allMatches(block)) {
       rows += int.parse(m[1] ?? '1');
     }
-    expect(rows, 14);
+    expect(rows, 15);
   });
 }

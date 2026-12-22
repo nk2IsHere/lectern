@@ -30,8 +30,13 @@ uniform Sunlit {
   // light that blocks send back into the shade
   vec4 maps;
   // x the metres of leaves that take most of the sunlight that falls through
-  // them and y the units of length across the depth of the maps
+  // them and y the units of length across the depth of the maps. For
+  // characters z is the share of a light that their own shadow takes and w the
+  // steps of that shadow
   vec4 leaves;
+  // x the share by which the colours of the sun and of the sky tint the light
+  // of a character's rig
+  vec4 skin;
 }
 sunlit;
 
@@ -56,7 +61,7 @@ struct SunlitValues {
 };
 
 SunlitValues sunlitValues() {
-  uint a = uint(material_params.fog_params.z), b = uint(material_params.fog_params.w), c = uint(material_params.cc_params.w);
+  uint a = uint(material_params.fog_params.z), b = uint(material_params.fog_params.w), c = uint(material_params.diffuse_color.w);
   SunlitValues v;
   v.brightRoughness = float(a & 255u) / 255.0;
   v.darkRoughness = float((a >> 8u) & 255u) / 255.0;
@@ -66,7 +71,7 @@ SunlitValues sunlitValues() {
   v.from = float((b >> 15u) & 31u) / 31.0;
   v.relief = float(c & 31u) / 31.0 * 3.0;
   v.character = (c & 32u) != 0u;
-  v.range = material_params.cc_params.yz;
+  v.range = vec2(material_params.aux.w, material_params.spec_color.w);
   return v;
 }
 
@@ -171,3 +176,32 @@ vec3 sunlitShoulder(vec3 light) {
   float to = from + (1.0 - from) * over;
   return mix(light * (to / most), vec3(to), 0.15 * over);
 }
+
+// The way in pixels from here to the middle of the texel, which gives a
+// character one shade per texel of its skin.
+vec2 sunlitMiddle(LitGrid g) {
+  vec2 to = floor(g.at) + 0.5 - g.at;
+  float side = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
+  if (abs(side) < 1e-9) return vec2(0.0);
+  return clamp(vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) / side, vec2(-400.0), vec2(400.0));
+}
+
+// The light that a shadow with the open share [soft] leaves a character, in
+// the steps of the look and with a least share that keeps a face readable.
+// The step between two levels has a small width against speckles.
+float sunlitSkin(float soft) {
+  float levels = sunlit.leaves.w, at = soft * levels;
+  float open = levels > 0.0 ? (floor(at) + smoothstep(0.42, 0.58, fract(at))) / levels : soft;
+  return mix(1.0 - sunlit.leaves.z, 1.0, min(open, 1.0));
+}
+
+// The soft share of the sun at the place [p] on a character.
+float sunlitSoft(vec3 p, vec3 n) {
+  vec3 u = normalize(cross(sunlit.sun.xyz, vec3(0.0, 1.0, 0.0001))), w = cross(sunlit.sun.xyz, u);
+  float open = 0.0;
+  for (int i = 0; i < 9; i++) open += sunlitMap(p + (u * float(i % 3 - 1) + w * float(i / 3 - 1)) * 0.05, n);
+  return open / 9.0;
+}
+
+// The colour [c] with a luminance of 1.
+vec3 sunlitHue(vec3 c) { return c / max(dot(c, vec3(0.3, 0.59, 0.11)), 0.0001); }

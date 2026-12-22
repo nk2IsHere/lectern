@@ -502,7 +502,10 @@ In a scene whose light is baked into its textures a look can give a light of its
   near plane to 0 at the far one. The look's sky and its air then run as in S2 (`LookInputs.displayOutput` asks
   `compose` for display values). The air takes the sun's shadow from the same two maps (`Vibrant/fog_inject_maps.comp`)
   and has no lamps. Blended sets take the air of what stands behind them.
-- **Characters** keep the light of their rig and the shipped shadows on themselves, with a share of the sun.
+- **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
+  read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
+  the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
+  `relight.faces_tint` turns the rig's light to the sun's hue on its side and to the sky's on the other.
 - **Values.** The table's values are whole numbers in members of MaterialParams that the shipped programs leave out
   (`SunlitMembers`). The colour goes back to display values, as the blended sets and the grading of S1 need them.
 

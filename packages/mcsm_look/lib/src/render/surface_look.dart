@@ -418,6 +418,9 @@ final class BakedSceneLight {
     this.relief = 1,
     this.through = 1,
     this.leafDepth = 2.5,
+    this.skinShade = 0.35,
+    this.skinLevels = 2,
+    this.skinTint = 0,
     this.cells = 16,
   });
 
@@ -447,6 +450,11 @@ final class BakedSceneLight {
   /// The units of length of leaves that take most of the sunlight that falls
   /// through them.
   final double leafDepth;
+
+  /// The share of a light that a character's own shadow takes, the steps of
+  /// that shadow and 0 for a smooth one, and the share by which the hues of
+  /// the sun and of the sky tint the light of its rig.
+  final double skinShade, skinLevels, skinTint;
 
   /// The cells of the blocky shadows per unit of length, 0 for smooth edges.
   final double cells;
