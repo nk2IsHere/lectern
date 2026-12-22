@@ -92,6 +92,23 @@ local function name(voice)
   return voice:sub(1, 1) .. voice:sub(2):lower()
 end
 
+-- The text about the later episodes `ids` that ask for something of the episode `own`, or nil.
+local function again(own, ids)
+  local here, next = {}, {}
+  for _, id in ipairs(ids) do
+    add(id:sub(1, 3) == own:sub(1, 3) and here or next, tostring(tonumber(id:sub(4))))
+  end
+  local list = here[1] and here or next
+  if not list[1] then return nil end
+  local text = list[1]
+  for i = 2, #list do
+    text = text .. (i == #list and " and " or ", ") .. list[i]
+  end
+  text = "Comes back in Episode" .. (#list > 1 and "s " or " ") .. text
+  if not here[1] then return text .. " of Season Two" end
+  return next[1] and text .. " and in Season Two" or text
+end
+
 function Chart:choice(from, middle, c, chapter, later)
   self.seen, self.total = self.seen + 1, self.total + 1
   local x, y = self.x, rows(#c.options, middle)
@@ -103,7 +120,7 @@ function Chart:choice(from, middle, c, chapter, later)
     local label = o.text ~= "" and o.text or "…"
     self:box(x, y[i], label, i == c.taken and "taken" or "open", {
       chapter = chapter, title = label, taken = i == c.taken, note = i == c.taken and o.note or nil,
-      later = i == c.taken and later(o.readers) or nil,
+      later = i == c.taken and later(o.readers) or nil, episodes = i == c.taken and again(self.episode, o.episodes) or nil,
     })
     if i == c.taken then self.last = #self.nodes end
   end
@@ -114,10 +131,23 @@ function Chart:choice(from, middle, c, chapter, later)
     note = note + 32
   end
   local back = later(o.readers)
-  if back then add(self.notes, { x = x, y = note, text = back, color = "#ffb347" }) end
+  if back then
+    add(self.notes, { x = x, y = note, text = back, color = "#ffb347" })
+    note = note + 32
+  end
+  local far = again(self.episode, o.episodes)
+  if far then add(self.notes, { x = x, y = note, text = far, color = "#ffd866" }) end
   local out = self:leave(x, y, c.taken)
   self.x = x + STEP
   return out
+end
+
+-- The text about the later episodes that ask for the way `w`, or nil.
+function Chart:asks(w)
+  for _, node in ipairs(w.when or {}) do
+    local text = again(self.episode, self.asked(node))
+    if text then return text end
+  end
 end
 
 -- The ways of a split stand below each other. The one that was played has its choices and the others one hidden box, or
@@ -128,9 +158,11 @@ function Chart:split(from, ways, at, chapter, draw)
   self:join(from, x, y, at)
   for i, w in ipairs(ways) do
     self:box(x, y[i], w.title, i == at and "taken" or "open", {
-      chapter = chapter, title = w.title, taken = i == at, point = w.point,
+      chapter = chapter, title = w.title, taken = i == at, point = w.point, episodes = i == at and self:asks(w) or nil,
     })
   end
+  local far = self:asks(played)
+  if far then add(self.notes, { x = x, y = y[#y] + HEIGHT / 2 + 12, text = far, color = "#ffd866" }) end
   self.last = #self.nodes - #ways + at
   self.x = x + STEP
   local more = false
@@ -182,9 +214,11 @@ local function calls(entry, fn)
   end
 end
 
--- `story` is the list of Player.Story and `chapters` the episode's file in story/. `ran` tells whether a dialog node ran.
-return function(story, chapters, ran)
+-- `story` is the list of Player.Story for `episode` and `chapters` the episode's file in story/. `ran` tells whether a
+-- dialog node ran, and `asked` gives the later episodes that ask for it.
+return function(episode, story, chapters, ran, asked)
   local chart = new()
+  chart.episode, chart.asked = episode, asked
   local byId, chapterOf = {}, {}
   for _, c in ipairs(story) do
     byId[c.id] = c

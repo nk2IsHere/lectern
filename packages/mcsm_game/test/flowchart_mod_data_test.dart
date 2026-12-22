@@ -104,7 +104,12 @@ final class _Mod {
             },
             'options': [
               for (final o in c.options)
-                {'text': o.text, 'note': o.note, 'readers': o.readers},
+                {
+                  'text': o.text,
+                  'note': o.note,
+                  'readers': o.readers,
+                  'episodes': o.episodes,
+                },
             ],
           },
       ]),
@@ -112,6 +117,10 @@ final class _Mod {
     fn('Ran', (L) {
       final node = luaText(L.checkString(3)).split('#').last;
       return give(L, ran.contains(parseHex64(node)));
+    });
+    fn('AskedBy', (L) {
+      final node = luaText(L.checkString(2)).split('#').last;
+      return give(L, story.carried[parseHex64(node)] ?? const []);
     });
     fn('Start', (L) {
       final t = L.arg(1)! as LuaTable;
@@ -169,10 +178,22 @@ final class _Mod {
 void main() {
   late final EpisodeStory story;
   setUpAll(() {
+    final all = [
+      for (var i = 1; i <= 8; i++) 'ep10$i',
+      for (var i = 1; i <= 5; i++) 'ep20$i',
+    ];
     story = EpisodeStory.read(
       _slice,
       jsonDecode(sliceGameFile(_slice, 'cooked/branches.json')!.readAsString())
           as Map,
+      later: [
+        for (final id in all.skip(all.indexOf(_episode) + 1))
+          (
+            id: id,
+            season: int.parse(id[2]),
+            slice: convertedSlice(id, season: 's${id[2]}'),
+          ),
+      ],
     );
   });
 

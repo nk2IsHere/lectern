@@ -13,12 +13,18 @@ final _slice =
     Platform.environment['MCSM_EP201_SLICE'] ??
     convertedSlice('ep201', season: 's2');
 
-EpisodeStory _read(String episode) {
-  final slice = episode == 'ep201'
-      ? _slice
-      : convertedSlice(episode, season: 's${episode[2]}');
+String _sliceOf(String episode) => episode == 'ep201'
+    ? _slice
+    : convertedSlice(episode, season: 's${episode[2]}');
+
+EpisodeStory _read(String episode, {List<StoryEpisode> later = const []}) {
+  final slice = _sliceOf(episode);
   final table = sliceGameFile(slice, 'cooked/branches.json')!;
-  return EpisodeStory.read(slice, jsonDecode(table.readAsString()) as Map);
+  return EpisodeStory.read(
+    slice,
+    jsonDecode(table.readAsString()) as Map,
+    later: later,
+  );
 }
 
 /// The event log of a save slot with the events [data], each a key and its
@@ -86,6 +92,49 @@ void main() {
       'ep106',
     ).choices.where((c) => c.options.any((o) => o.note != null));
     expect(noted.length, greaterThan(15));
+  });
+
+  test('a note whose text depends on the story has the first one', () {
+    final c = _read(
+      'ep105',
+    ).choices.firstWhere((c) => c.id == 'env_newWorld#a295e08d3a736362');
+    expect(c.options.any((o) => o.note?.isNotEmpty ?? false), isTrue);
+  });
+
+  test('an option gives the later episodes that ask for it', () {
+    StoryEpisode of(String id) =>
+        (id: id, season: int.parse(id[2]), slice: _sliceOf(id));
+    List<List<String>> asked(String id, String choice, List<String> later) => [
+      for (final o in _read(
+        id,
+        later: [for (final e in later) of(e)],
+      ).choices.firstWhere((c) => c.id == choice).options)
+        o.episodes,
+    ];
+    expect(
+      asked('ep201', 'env_rivalTown#56c07e98ce753d92', ['ep202', 'ep203']),
+      [
+        <String>[],
+        <String>[],
+        ['ep202'],
+        <String>[],
+      ],
+    );
+    // The second season asks for choices of the first.
+    expect(
+      asked('ep103', 'env_sorenValley#6b7689f7af0b4780', [
+        'ep104',
+        'ep107',
+        'ep202',
+        'ep201',
+      ])[1],
+      contains('ep104'),
+    );
+    // A choice without a note becomes a key choice when an episode asks for it.
+    const diary = 'env_prisonZombieMine#ebc210a8501c7ab4';
+    bool has(List<StoryEpisode> later) =>
+        _read('ep203', later: later).choices.any((c) => c.id == diary);
+    expect(has([of('ep204'), of('ep205')]), isTrue);
   });
 
   test('an option gives the dialogs that read its key', () {

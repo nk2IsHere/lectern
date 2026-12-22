@@ -12,6 +12,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../persist/event_log.dart';
+import 'story_carry.dart';
 
 /// An option of a [StoryChoice].
 final class StoryOption {
@@ -20,6 +21,7 @@ final class StoryOption {
     required this.text,
     required this.note,
     required this.readers,
+    required this.episodes,
     required this.nodes,
   });
 
@@ -33,6 +35,9 @@ final class StoryOption {
 
   /// The dialogs with a conditional that reads a key this option sets.
   final List<String> readers;
+
+  /// The later episodes that ask for this option, such as `ep202`.
+  final List<String> episodes;
 
   /// The nodes that run after this option and after no other of the choice.
   final Set<int> nodes;
@@ -76,7 +81,7 @@ final class StoryRun {
 
 /// The dialogs' key choices of one episode.
 final class EpisodeStory {
-  EpisodeStory(this.choices) {
+  EpisodeStory(this.choices, [this.carried = const {}]) {
     for (final c in choices) {
       for (final o in c.options) {
         for (final n in o.nodes) {
@@ -87,8 +92,15 @@ final class EpisodeStory {
   }
 
   /// Reads the story of the episode [slice] from its dialogs and its branch
-  /// table [branches], the JSON of `cooked/branches.json`.
-  factory EpisodeStory.read(String slice, Map branches) {
+  /// table [branches], the JSON of `cooked/branches.json`. [later] are the
+  /// episodes after it in story order. A choice that one of them asks for is
+  /// a key choice too.
+  factory EpisodeStory.read(
+    String slice,
+    Map branches, {
+    List<StoryEpisode> later = const [],
+  }) {
+    final carried = carriedNodes(later);
     final keys = (branches['keys'] as Map).cast<String, Map>();
     final byDialog = <String, List<Map>>{};
     for (final c in (branches['choices'] as List).cast<Map>()) {
@@ -103,8 +115,10 @@ final class EpisodeStory {
       if (choices == null) continue;
       final raw = f.readAsString();
       final reads = choices.any((c) => _readersOf(c, keys).any(_any));
-      if (!reads && !raw.contains('Notification_Show')) continue;
-      final dialog = _Dialog(jsonDecode(raw) as Map);
+      if (!reads && carried.isEmpty && !raw.contains('Notification_Show')) {
+        continue;
+      }
+      final dialog = _Dialog(jsonDecode(raw) as Map, carried);
       final kept = [
         for (final c in choices)
           if (dialog.choice(c['node'] as String) case final n?)
@@ -112,7 +126,10 @@ final class EpisodeStory {
       ];
       final notes = dialog.notes(noteText);
       kept.removeWhere(
-        (k) => !k.readers.any(_any) && !notes.containsKey(k.node['id']),
+        (k) =>
+            !k.readers.any(_any) &&
+            !notes.containsKey(k.node['id']) &&
+            !dialog.asked(k.node),
       );
       if (kept.isEmpty) continue;
       final lines = _lines(slice, name);
@@ -122,10 +139,14 @@ final class EpisodeStory {
         );
       }
     }
-    return EpisodeStory(out);
+    return EpisodeStory(out, carried);
   }
 
   final List<StoryChoice> choices;
+
+  /// The nodes that later episodes ask for, with the episodes' ids. They can
+  /// be of any episode before those.
+  final Map<int, List<String>> carried;
   final _byNode = <int, (String, int)>{};
 
   /// The newest run in the playthrough's [log] of the episode with the
@@ -219,7 +240,12 @@ Map<int, String> _noteTexts(String slice) {
         if (text.isNotEmpty) out[parseHex64(name)] = text;
         break;
       }
-      id = _Dialog._to(t?['next']);
+      // The first case stands for a note whose name depends on the story.
+      id = _Dialog._to(
+        t?['kind'] == 'conditional'
+            ? ((t!['cases'] as List).firstOrNull as Map?)?['link']
+            : t?['next'],
+      );
     }
   }
   return out;
@@ -261,7 +287,7 @@ final class _Colors {
 
 /// The nodes of a dialog and the links between them.
 final class _Dialog {
-  _Dialog(Map flow) {
+  _Dialog(Map flow, this._carried) {
     for (final n in (flow['nodes'] as List).cast<Map>()) {
       _nodes[n['id'] as String] = n;
       for (final v in n.values.whereType<List>()) {
@@ -278,6 +304,7 @@ final class _Dialog {
     r'Notification_Show(?:Choice|Branch)\s*\(\s*"([^"]+)"',
   );
 
+  final Map<int, List<String>> _carried;
   final _nodes = <String, Map>{};
 
   /// The node that holds an option or a case.
@@ -365,6 +392,29 @@ final class _Dialog {
     return none;
   }
 
+  /// The nodes that each option of [choices] alone leads to.
+  List<Set<int>> _own(Map choices) {
+    final chains = [for (final o in _options(choices)) _chain(_to(o['link']))];
+    final shared = <String, int>{};
+    for (final id in chains.expand((c) => c)) {
+      shared[id] = (shared[id] ?? 0) + 1;
+    }
+    return [
+      for (final c in chains)
+        {
+          for (final id in c)
+            if (shared[id] == 1) parseHex64(id),
+        },
+    ];
+  }
+
+  /// The later episodes that ask for one of [nodes], in story order.
+  List<String> _askers(Set<int> nodes) =>
+      {for (final n in nodes) ...?_carried[n]}.toList()..sort();
+
+  /// A later episode asks for an option of [choices].
+  bool asked(Map choices) => _own(choices).any((n) => _askers(n).isNotEmpty);
+
   /// The language id of the text that an option [o] without one takes from
   /// the first case or sequence element after it that has a text
   /// (docs/formats/telltale/dialog-choices.md, "Evaluation B").
@@ -396,11 +446,7 @@ final class _Dialog {
     Map<int, (String, String)> lines,
     _Colors colors,
   ) {
-    final chains = [for (final o in _options(node)) _chain(_to(o['link']))];
-    final shared = <String, int>{};
-    for (final id in chains.expand((c) => c)) {
-      shared[id] = (shared[id] ?? 0) + 1;
-    }
+    final own = _own(node);
     final (speaker, question) = _question(node, lines);
     final rows = (table['options'] as List).cast<Map>();
     return StoryChoice(
@@ -410,7 +456,7 @@ final class _Dialog {
       color: colors.of(speaker),
       question: question,
       options: [
-        for (final (i, chain) in chains.indexed)
+        for (final (i, nodes) in own.indexed)
           StoryOption(
             index: i,
             text:
@@ -418,10 +464,8 @@ final class _Dialog {
                 '',
             note: notes[node['id']]?[i],
             readers: readers[i],
-            nodes: {
-              for (final id in chain)
-                if (shared[id] == 1) parseHex64(id),
-            },
+            episodes: _askers(nodes),
+            nodes: nodes,
           ),
       ],
     );

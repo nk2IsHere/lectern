@@ -6,7 +6,7 @@ import 'dart:io' show File;
 import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart'
-    show DebugMenuEntry, EpisodeStory, EventStore, StoryRun;
+    show DebugMenuEntry, EpisodeStory, EventStore, StoryEpisode, StoryRun;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show stripMarkup;
 
@@ -82,6 +82,8 @@ final class ScriptLibrary {
   void take(List<LibraryEpisode> episodes, Map<int, LibrarySeason> seasons) {
     _taken = DateTime.now();
     _reading.clear();
+    // An episode more can ask for the choices of those before it.
+    if (episodes.length != this.episodes?.length) _stories.clear();
     this.episodes = episodes;
     this.seasons = seasons;
     _changed();
@@ -125,17 +127,27 @@ final class ScriptLibrary {
   EpisodeStory? story(LibraryEpisode e) {
     final path = e.entry.path;
     if (_stories.containsKey(path)) return _stories[path];
-    _read('story of ${idOf(e.entry)}', path, () => _readStory(path), (s) {
+    final after = [
+      for (final o in episodes!.skip(episodes!.indexOf(e) + 1))
+        (id: idOf(o.entry), season: o.entry.season, slice: o.entry.path),
+    ];
+    _read('story of ${idOf(e.entry)}', path, () => _readStory(path, after), (
+      s,
+    ) {
       _stories[path] = s;
     });
     return null;
   }
 
-  static EpisodeStory? _readStory(String path) {
+  static EpisodeStory? _readStory(String path, List<StoryEpisode> later) {
     final table = sliceGameFile(path, 'cooked/branches.json');
     return table == null
         ? null
-        : EpisodeStory.read(path, jsonDecode(table.readAsString()) as Map);
+        : EpisodeStory.read(
+            path,
+            jsonDecode(table.readAsString()) as Map,
+            later: later,
+          );
   }
 
   /// What the playthrough [slot] did in [e], or null while it is read. The

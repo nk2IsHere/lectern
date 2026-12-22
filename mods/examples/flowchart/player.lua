@@ -45,7 +45,9 @@ local function choose(n)
   end
   if not box.title then return details("?", "You have not seen this.") end
   local line = box.taken and "You took this path." or "You did not take this path."
-  details(box.title, box.note and line .. " " .. box.note or line, box.later)
+  local later = box.later
+  if box.episodes then later = later and later .. ". " .. box.episodes or box.episodes end
+  details(box.title, box.note and line .. " " .. box.note or line, later)
 end
 
 -- Starts the prepared place of a box's chapter. It takes a second press, since it leaves the playthrough.
@@ -93,7 +95,9 @@ local function draw()
     return Player.Ran(shown.playthrough, shown.episode, node)
   end
   local keys = chart and chart.keys or {}
-  chart = layout(story, plan, ran)
+  chart = layout(shown.episode, story, plan, ran, function(node)
+    return Player.AskedBy(shown.episode, node) or {}
+  end)
   chart.chapters, chart.keys = plan, keys
   for _, name in ipairs(LISTS) do
     if chart[name][1] then

@@ -67,6 +67,18 @@ void libraryCalls(
     );
     return 1;
   });
+  fn('AskedBy', (L) {
+    final e = episode(L, 1, 'AskedBy');
+    final node = luaText(L.checkString(2)).split('#').last;
+    if (!_nodeId.hasMatch(node)) {
+      L.luaError("Player.AskedBy: '$node' is not the id of a node");
+    }
+    final story = e == null ? null : library.story(e);
+    return give(
+      L,
+      story == null ? null : story.carried[parseHex64(node)] ?? const [],
+    );
+  });
   fn('Points', (L) {
     final e = episode(L, 1, 'Points');
     return give(L, e == null ? null : _points(library, e));
@@ -228,6 +240,7 @@ List<Object?>? _story(ScriptLibrary l, LibraryEpisode e, String? slot) {
               'text': ScriptLibrary.plain(o.text),
               if (o.note case final n?) 'note': ScriptLibrary.plain(n),
               'readers': o.readers,
+              'episodes': o.episodes,
             },
         ],
       },
