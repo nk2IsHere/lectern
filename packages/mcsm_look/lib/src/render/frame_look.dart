@@ -1,0 +1,361 @@
+// The extension point of the frame's look. A build-time mod registers a
+// FrameLook, which draws the glow and the grading of the shown 3D scene in
+// place of the builder's own while the player's options select it. Without a
+// selected look a plan holds the builder's own passes alone.
+import 'dart:typed_data';
+
+import 'package:prismarine_frame/prismarine_frame.dart';
+
+import 'builder/frame_context.dart';
+import 'builder/post_draws.dart';
+import 'frame_source.dart';
+
+/// A build-time mod's look.
+abstract class FrameLook {
+  /// The value of [FrameLooks.key] that selects the look.
+  String get id;
+
+  /// Opens the look for one builder.
+  FrameLookPasses open();
+}
+
+/// A [FrameLook]'s passes in one builder. The builder calls the pass points
+/// once for each frame that shows a 3D scene, in the order of the methods.
+abstract class FrameLookPasses {
+  /// Takes the player's options [prefs] at the start and after each change.
+  void optionsChanged(Map<String, Object?> prefs) {}
+
+  /// Adds the passes that read the lit scene before the depth of field and
+  /// the grading. The builder leaves its own glow out.
+  void beforePost(LookInputs f) {}
+
+  /// Adds the draw that grades [FrameInput.sceneColour] to the pass [into].
+  /// The draws of the builder that belong over the graded scene follow it in
+  /// the same pass.
+  void grade(LookInputs f, RenderPassPlan into);
+}
+
+/// The looks registered in this isolate. Each isolate that builds plans
+/// registers its own.
+abstract final class FrameLooks {
+  /// The player's option that selects a look by its [FrameLook.id]. Without
+  /// it the builder draws the shipped look.
+  static const key = 'Render - Look';
+
+  static final _all = <String, FrameLook>{};
+
+  /// Registers [look] in this isolate.
+  static void register(FrameLook look) => _all[look.id] = look;
+
+  /// Removes every look, for a test that runs without them.
+  static void clear() => _all.clear();
+
+  // alloc-cold: a change of the player's options.
+  /// Returns the slot of the look that [prefs] select, or null for the
+  /// shipped look. [had] is the builder's slot so far. It stays while [prefs]
+  /// select the same look and receives them.
+  static LookSlot? slotOf(Map<String, Object?> prefs, LookSlot? had) {
+    final look = _all[prefs[key]];
+    if (look == null) return null;
+    final slot = identical(had?.look, look) ? had! : LookSlot(look);
+    slot.passes.optionsChanged(prefs);
+    return slot;
+  }
+}
+
+/// The look of one builder with the inputs of its frames.
+final class LookSlot {
+  LookSlot(this.look) : passes = look.open();
+  final FrameLook look;
+  final FrameLookPasses passes;
+  final inputs = LookInputs();
+}
+
+/// The parts of a frame that a look reads, by their role.
+enum FrameInput {
+  /// The scene's colour at the pass point. At the grading it holds the
+  /// motion blur, the depth of field and the radial blur.
+  sceneColour,
+
+  /// The scene's depth.
+  depth,
+
+  /// The distance along the view of the opaque surfaces.
+  linearDepth,
+
+  /// The strength of the glow of each pixel's surface in x, 0 without glow.
+  glowMask,
+
+  /// The glow of the blended surfaces over [glowMask], where the builder
+  /// draws them apart from it.
+  glowOver,
+
+  /// One texel of the format R32_FLOAT that a look writes its exposure into
+  /// and that holds the last frame's until then ([LookInputs.reset]).
+  exposure,
+}
+
+/// The inputs of one frame for a look and the calls that add its passes. The
+/// builder fills the object anew for each frame.
+final class LookInputs {
+  /// The size of the scene's colour in pixels.
+  int width = 0, height = 0;
+
+  /// The shown scene's file without its extension, such as
+  /// `adv_forestTreehouse`.
+  String scene = '';
+
+  /// The frame's game time step in seconds.
+  double step = 0;
+
+  /// The camera's own exposure in stops, which [FrameInput.sceneColour]
+  /// holds already.
+  double exposureStops = 0;
+
+  /// The stops by which the scene's shipped grading brightens a middle grey,
+  /// known at the grading.
+  double gradingStops = 0;
+
+  /// True for a scene colour and a graded frame in display values, false for
+  /// linear light.
+  bool displayValues = false;
+
+  /// True when the graded frame keeps the range above 1 for an output pass
+  /// of a high dynamic range (RenderPrefs.extendedRange).
+  bool extendedRange = false;
+
+  /// True for the first frame of a camera or a scene and for a frame after a
+  /// gap. The texels that a look keeps from the frames before do not belong
+  /// to this frame then.
+  bool reset = true;
+
+  /// The scene's vignette as the shipped grading takes it, all 0 without
+  /// one and known at the grading. It holds the tint with its strength, then the start, the range and
+  /// the falloff.
+  final vignette = Float64List(7);
+
+  late FrameContext _context;
+  final _textures = List<TextureRef?>.filled(FrameInput.values.length, null);
+  String? _sceneFile;
+  final _cut = CameraCut();
+  int _last = -2;
+
+  /// Returns the texture of [role], or null for a role that this frame does
+  /// not have.
+  TextureRef? operator [](FrameInput role) {
+    if (role == FrameInput.exposure) _context.target(_exposure, _exposureSpec);
+    return _textures[role.index];
+  }
+
+  void operator []=(FrameInput role, TextureRef? texture) =>
+      _textures[role.index] = texture;
+
+  /// The storage image of [FrameInput.exposure].
+  ImageRef get exposureImage {
+    _context.target(_exposure, _exposureSpec);
+    return PostDraws.image(_exposure);
+  }
+
+  static const _exposure = 'look.exposure';
+  static const _exposureSpec = TargetSpec(1, 1, 'R32_FLOAT', storage: true);
+
+  /// Starts the frame [frame] of the builder on [context] with the scene
+  /// file [scene] from [camera]. The caller then sets the roles and the
+  /// values that it has.
+  void begin(
+    FrameContext context, {
+    required int frame,
+    required String? scene,
+    required CameraState camera,
+    required double step,
+  }) {
+    _context = context;
+    width = context.width;
+    height = context.height;
+    this.step = step;
+    exposureStops = switch (camera.keys('Exposure')) {
+      final num e => e.toDouble(),
+      _ => 0,
+    };
+    // Each test runs in every frame, since it also keeps this frame's values.
+    final cut = _cut.next(camera);
+    final other = !identical(scene, _sceneFile) && scene != _sceneFile;
+    if (other || this.scene.isEmpty) _nameScene(scene);
+    reset = cut || other || frame != _last + 1;
+    gradingStops = 0;
+    _last = frame;
+    for (var i = 0; i < vignette.length; i++) {
+      vignette[i] = 0;
+    }
+    _textures.fillRange(0, _textures.length, null);
+    _textures[FrameInput.exposure.index] = PostDraws.tex(_exposure);
+  }
+
+  // alloc-cold: a change of the shown scene.
+  void _nameScene(String? file) {
+    _sceneFile = file;
+    final f = file ?? '';
+    scene = f.endsWith('.scene') ? f.substring(0, f.length - 6) : f;
+  }
+
+  /// Adds [line] to the frame's warnings, which the player logs once.
+  void warn(String line) => _context.warnings.add(line);
+
+  /// Declares the look's target [name] of [width] by [height] pixels and
+  /// returns it as a texture.
+  TargetTexture target(String name, int width, int height, String format) {
+    final spec = _specs[name];
+    final own =
+        spec != null &&
+            spec.width == width &&
+            spec.height == height &&
+            spec.format == format
+        ? spec
+        // alloc: once per target and size
+        : _specs[name] = TargetSpec(width, height, format);
+    return PostDraws.tex(_context.target(_name(name), own));
+  }
+
+  final _specs = <String, TargetSpec>{};
+
+  // One string per name, as a target's name is a key of the plan.
+  // alloc: once per name
+  String _name(String name) => _names[name] ??= 'look.$name';
+  final _names = <String, String>{};
+
+  /// Declares the look's buffer [name], which holds [initial] at the start
+  /// of each frame.
+  BufferRef buffer(String name, Uint8List initial) {
+    final n = _context.buffer(_name(name), initial.length, initial: initial);
+    // alloc: once per buffer
+    return _buffers[n] ??= BufferRef(n);
+  }
+
+  final _buffers = <String, BufferRef>{};
+
+  /// Gives the uniform block [name] the bytes [scratch] in this frame and
+  /// returns the block for the draws. The caller may fill [scratch] again at
+  /// once.
+  Uint8List block(String name, Uint8List scratch) {
+    // alloc: once per block
+    final role = _roles[name] ??= FrameRole('look $name');
+    final bytes =
+        _context.slots?.roleCopy(role, scratch) ??
+        // alloc: a listing's frame, which has no slots
+        Uint8List.fromList(scratch);
+    return _context.role(role, bytes);
+  }
+
+  final _roles = <String, FrameRole>{};
+
+  /// Adds a full-screen draw of the pixel stage [pixel] in a pass of its own
+  /// over the look's target [target], or to the pass [into]. The stage takes
+  /// the texture coordinates as a vec4 at location 0 and samples the i-th
+  /// texture of [textures] with the sampler `s<i>`, filtered and clamped.
+  /// With [add] it adds to the texels that the target holds.
+  void draw(
+    String name,
+    String pixel, {
+    TargetTexture? target,
+    RenderPassPlan? into,
+    Map<String, Uint8List> blocks = const {},
+    required Map<String, TextureRef> textures,
+    bool add = false,
+  }) {
+    _context.screenOf(
+      _name(name),
+      'post/screen.vert',
+      pixel,
+      colors: target == null ? const [] : _attachment(target.target, add),
+      into: into,
+      blocks: blocks,
+      textures: textures,
+      samplers: _samplersOf(textures.length),
+      state: add ? _addState : screenState,
+    );
+  }
+
+  List<Attachment> _attachment(String target, bool keep) =>
+      // alloc: once per target
+      (keep ? _kept : _cleared)[target] ??= [
+        // alloc: as above
+        keep ? Attachment(target) : PostDraws.cleared(target),
+      ];
+  final _kept = <String, List<Attachment>>{};
+  final _cleared = <String, List<Attachment>>{};
+
+  static Map<int, SamplerState> _samplersOf(int n) =>
+      // alloc: once per count of textures
+      _samplers[n] ??= {for (var i = 0; i < n; i++) i: linearClamp};
+  static final _samplers = <int, Map<int, SamplerState>>{};
+
+  /// Adds a dispatch of the compute stage [compute] over [groups].
+  void dispatch(
+    String name,
+    String compute,
+    List<int> groups, {
+    Map<String, Uint8List> blocks = const {},
+    Map<String, TextureRef> textures = const {},
+    Map<String, StorageRef> storage = const {},
+  }) => _context.dispatchFromOf(
+    _name(name),
+    compute,
+    groups,
+    blocks: blocks,
+    textures: textures,
+    samplers: textures.isEmpty ? const {} : _samplersOf(textures.length),
+    storage: storage,
+  );
+
+  static const _addState = DrawState(
+    cull: 'none',
+    depthTest: false,
+    depthWrite: false,
+    depthFunc: 'always',
+    topology: 'triangleStrip',
+    blends: [
+      Blend(
+        enabled: true,
+        color: ['one', 'one', 'add'],
+        alpha: ['one', 'one', 'add'],
+      ),
+    ],
+  );
+}
+
+/// Finds the cuts of the shown camera from frame to frame. A cut is a change
+/// of the camera's agent, a move of more than [farthest] or a turn of more
+/// than 60 degrees within one frame.
+final class CameraCut {
+  static const farthest = 4.0;
+  static const _leastDot = 0.5;
+
+  String? _agent;
+  final _was = Float64List(6);
+
+  /// Returns true when the view of [camera] does not continue the one of the
+  /// last call.
+  bool next(CameraState camera) {
+    final p = camera.position, r = camera.rotation;
+    final x = r[0], y = r[1], z = r[2], w = r[3];
+    // The forward axis, the rotation of (0, 0, 1).
+    final fx = 2 * (x * z + w * y);
+    final fy = 2 * (y * z - w * x);
+    final fz = 1 - 2 * (x * x + y * y);
+    final was = _was;
+    final dx = p[0] - was[0], dy = p[1] - was[1], dz = p[2] - was[2];
+    final cut =
+        camera.agent != _agent ||
+        dx * dx + dy * dy + dz * dz > farthest * farthest ||
+        fx * was[3] + fy * was[4] + fz * was[5] < _leastDot;
+    _agent = camera.agent;
+    was
+      ..[0] = p[0]
+      ..[1] = p[1]
+      ..[2] = p[2]
+      ..[3] = fx
+      ..[4] = fy
+      ..[5] = fz;
+    return cut;
+  }
+}

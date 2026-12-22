@@ -85,8 +85,9 @@ class FramePrograms {
   /// tool without the app's assets.
   static FramePrograms? loaded;
 
-  /// The asset folders of the cooked entries.
-  static const outputs = ['shaders_generated', 'effects_generated'];
+  /// The asset folders of the cooked entries. A build-time mod with programs
+  /// of its own adds the folder of its entry before the set is [load]ed.
+  static final outputs = ['shaders_generated', 'effects_generated'];
 
   /// Loads the set through [asset] and [text] (the app's asset bundle:
   /// `rootBundle.load`, `rootBundle.loadString`), every shard of each group

@@ -213,6 +213,13 @@ abstract interface class FrameSource {
   GamePrefs? get prefs;
 }
 
+/// A frame source that gives the file of the scene that it shows.
+abstract interface class SceneFileSource {
+  /// The shown scene's file, such as `adv_forestTreehouse.scene`, or null
+  /// when the source shows the slice's only scene.
+  String? get scene;
+}
+
 /// A frame source whose shown scene may have Enlighten data: what the
 /// session's Enlighten update hands the renderer each frame
 /// (formats/s2/enlighten.md "The renderer's contract").

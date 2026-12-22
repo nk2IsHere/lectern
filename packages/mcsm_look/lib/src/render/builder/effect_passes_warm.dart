@@ -172,7 +172,11 @@ class SceneWarm {
     if (!done || _computesTaken) return const [];
     _computesTaken = true;
     try {
-      return sceneComputes(_frame);
+      return [
+        ...sceneComputes(_frame),
+        for (final p in lookListing(_frame))
+          if (p is DispatchPlan) p.shader,
+      ];
     } on Object catch (e) {
       _frame.context.warnings.add('compute programs not warmed: $e');
       return const [];
@@ -188,6 +192,9 @@ class SceneWarm {
     _cameras = null;
     try {
       out.addAll(postColorDraws(_frame, cameras));
+      for (final p in lookListing(_frame)) {
+        if (p is RenderPassPlan) out.addAll(p.draws);
+      }
     } on Object catch (e) {
       _frame.context.warnings.add('FX_PostColor not warmed: $e');
     }

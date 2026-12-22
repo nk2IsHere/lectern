@@ -1,6 +1,7 @@
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../constant_block.dart' show RenderPrefs;
+import '../frame_look.dart';
 import '../frame_source.dart';
 import 'effect_passes.dart';
 import 'look_passes.dart';
@@ -19,7 +20,18 @@ abstract class PassSet {
   int width, height;
 
   /// The run's own render settings, over the game's prefs.
-  RenderPrefs prefs = const RenderPrefs();
+  RenderPrefs get prefs => _prefs;
+  RenderPrefs _prefs = const RenderPrefs();
+
+  // alloc-cold: a change of the player's options.
+  set prefs(RenderPrefs prefs) {
+    _prefs = prefs;
+    look = FrameLooks.slotOf(prefs.given, look);
+  }
+
+  /// The look of a build-time mod that [prefs] select, or null for the
+  /// shipped look.
+  LookSlot? look;
 
   /// What the last built frame could not build as the exe does.
   Iterable<String> get warnings;

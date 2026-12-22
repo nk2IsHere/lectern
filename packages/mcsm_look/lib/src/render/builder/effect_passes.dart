@@ -17,6 +17,7 @@ import '../shader_index.dart';
 import 'agent_memo.dart';
 import 'agent_reads.dart' show meshVisibleKey;
 import 'cascade_passes.dart';
+import 'effect_look.dart';
 import 'enlighten_dusters.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
@@ -157,17 +158,25 @@ class BuildFrame {
 
   /// Where the main pass writes its glow mask: the G-buffer's target when
   /// nothing reads the G-buffer after the main pass, else a target of its
-  /// own, since motion blur reads the G-buffer's motion vectors. The exe's
+  /// own, since motion blur reads the G-buffer's motion vectors and a
+  /// mod's look may read the G-buffer. The exe's
   /// render-target pool picks a free target of the same kind [ORACLE2 A2
   /// capture: the G-buffer's; the frame at cs_Enter_1 1.0 s, with motion
   /// blur: another 1280×720 RGBA8 target].
   String get glowMask {
-    if (!postChoice.motionBlur) return TargetNames.gbuffer;
-    return context.target(
-      'glowMask',
-      TargetSpec(context.width, context.height, 'R8G8B8A8_UNORM'),
-    );
+    if (!postChoice.motionBlur && builder.look == null) {
+      return TargetNames.gbuffer;
+    }
+    final w = context.width, h = context.height;
+    var spec = _glowSpec;
+    if (spec == null || spec.width != w || spec.height != h) {
+      // alloc: once per work size
+      spec = _glowSpec = TargetSpec(w, h, 'R8G8B8A8_UNORM');
+    }
+    return context.target('glowMask', spec);
   }
+
+  static TargetSpec? _glowSpec;
 
   /// The source's camera, placed once: the world holds still while a frame
   /// is built, and the opaque sort asks for it per draw.

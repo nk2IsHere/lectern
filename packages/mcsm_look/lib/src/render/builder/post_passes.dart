@@ -6,6 +6,7 @@ import '../../post/extended_range.dart' show extendedFramePost;
 import '../buffers/post_buffers.dart';
 import '../constant_block.dart';
 import '../tables/effect_table.g.dart';
+import 'effect_look.dart';
 import 'effect_passes.dart';
 import 'effect_programs.dart';
 import 'frame_targets.dart';
@@ -113,6 +114,100 @@ PostChoice postChoiceFor(BuildFrame f) {
   );
 }
 
+/// The glow over the scene's colour. It takes the bright parts at half size
+/// through three Gaussian pairs. Returns the target of the composite.
+String _addGlow(BuildFrame f, PostDraws d, Uint8List postHalf) {
+  final w = f.context.width, h = f.context.height, hw = w ~/ 2, hh = h ~/ 2;
+  final camFull = f.camera, camHalf = d.camera(hw, hh);
+  d.target('glowPrepare', hw, hh, 'R8G8B8A8_UNORM');
+  final g = _glowMaps;
+  d.effect(
+    'glowPrepare',
+    _glowPrepare,
+    'FX_GlowPrepare',
+    colors: _glowPrepareColors,
+    blocks: g.prepareBlocks
+      ..['BufferCamera'] = camHalf
+      ..['BufferPost'] = postHalf,
+    textures: g.prepareTextures
+      ..['Sampler_sPostInput1'] = PostDraws.tex(f.glowMask),
+  );
+  // The three blur pairs at halving sizes, each pass reading the one before.
+  for (var k = 0, gw = hw ~/ 2, gh = hh ~/ 2; k < 3; k++, gw ~/= 2, gh ~/= 2) {
+    final camK = g.blurBlocks[k]..['BufferCamera'] = d.camera(gw, gh);
+    d.target(_glowRows[k], gw, gh, 'R8G8B8A8_UNORM');
+    d.target(_glowColumns[k], gw, gh, 'R8G8B8A8_UNORM');
+    d
+      ..effect(
+        _glowRows[k],
+        _gaussianRows,
+        'FX_GaussianBlur',
+        colors: _glowRowColors[k],
+        blocks: camK,
+        textures: _glowRowInputs[k],
+      )
+      ..effect(
+        _glowColumns[k],
+        _gaussianColumns,
+        'FX_GaussianBlur',
+        colors: _glowColumnColors[k],
+        blocks: camK,
+        textures: _glowColumnInputs[k],
+      );
+  }
+  final colour = d.target('hdrGlow', w, h, 'R11G11B10_FLOAT');
+  d.effect(
+    'glow',
+    _glow,
+    'FX_Glow',
+    colors: _glowColors,
+    depth: const Attachment(TargetNames.depth),
+    blocks: g.glowBlocks..['BufferCamera'] = camFull,
+    textures: _glowInputs,
+  );
+  return colour;
+}
+
+/// Composites the depth of field and the radial blur into a target of its
+/// own for a look, which grades one colour. Returns [colour] for a frame with
+/// neither.
+String _lens(
+  BuildFrame f,
+  PostDraws d,
+  List<String> features,
+  String colour,
+  Map<String, TextureRef> dofTextures,
+  Uint8List post,
+) {
+  final lens = _lensFeatures(features);
+  if (lens.isEmpty) return colour;
+  final c = f.context;
+  final out = d.target(_lensTarget, c.width, c.height, 'R11G11B10_FLOAT');
+  c
+      .renderPass('lens', _lensColors)
+      .draws
+      .add(_gradeDraw(f, d, lens, colour, dofTextures, post, 'lens'));
+  return out;
+}
+
+const _lensTarget = 'hdrLens';
+// alloc: once
+final _lensColors = [PostDraws.cleared(_lensTarget)];
+
+/// The features of [features] that [_lens] draws, kept while [features]
+/// hold.
+List<String> _lensFeatures(List<String> features) {
+  if (_sameNames(_lensOf, features)) return _lensKept;
+  _lensOf = features;
+  // alloc: a change of the frame's grading features
+  return _lensKept = [
+    for (final n in features)
+      if (n == 'POST_RADIAL_BLUR' || n.startsWith('POST_NEW_DEPTH_OF_FIELD')) n,
+  ];
+}
+
+List<String> _lensOf = const [], _lensKept = const [];
+
 /// S2's post chain after the main pass, in the exe's order
 /// (formats/s2/frame.md "The pass list", "Which post passes run"): glow,
 /// motion blur, depth of field, FX_PostColor, SMAA and FinalResolve into
@@ -162,54 +257,10 @@ void addPost(BuildFrame f) {
   final camFull = f.camera, camHalf = d.camera(hw, hh);
   final sceneDepth = const Attachment(TargetNames.depth);
 
-  // Glow: the bright parts at half size, three Gaussian pairs, composited
-  // over the scene colour.
-  d.target('glowPrepare', hw, hh, 'R8G8B8A8_UNORM');
-  final g = _glowMaps;
-  d.effect(
-    'glowPrepare',
-    _glowPrepare,
-    'FX_GlowPrepare',
-    colors: _glowPrepareColors,
-    blocks: g.prepareBlocks
-      ..['BufferCamera'] = camHalf
-      ..['BufferPost'] = postHalf,
-    textures: g.prepareTextures
-      ..['Sampler_sPostInput1'] = PostDraws.tex(f.glowMask),
-  );
-  // The three blur pairs at halving sizes, each pass reading the one before.
-  for (var k = 0, gw = hw ~/ 2, gh = hh ~/ 2; k < 3; k++, gw ~/= 2, gh ~/= 2) {
-    final camK = g.blurBlocks[k]..['BufferCamera'] = d.camera(gw, gh);
-    d.target(_glowRows[k], gw, gh, 'R8G8B8A8_UNORM');
-    d.target(_glowColumns[k], gw, gh, 'R8G8B8A8_UNORM');
-    d
-      ..effect(
-        _glowRows[k],
-        _gaussianRows,
-        'FX_GaussianBlur',
-        colors: _glowRowColors[k],
-        blocks: camK,
-        textures: _glowRowInputs[k],
-      )
-      ..effect(
-        _glowColumns[k],
-        _gaussianColumns,
-        'FX_GaussianBlur',
-        colors: _glowColumnColors[k],
-        blocks: camK,
-        textures: _glowColumnInputs[k],
-      );
-  }
-  var colour = d.target('hdrGlow', w, h, 'R11G11B10_FLOAT');
-  d.effect(
-    'glow',
-    _glow,
-    'FX_Glow',
-    colors: _glowColors,
-    depth: sceneDepth,
-    blocks: g.glowBlocks..['BufferCamera'] = camFull,
-    textures: _glowInputs,
-  );
+  final look = f.builder.look;
+  var colour = look == null
+      ? _addGlow(f, d, postHalf)
+      : lookBeforePost(f, look);
 
   if (choice.motionBlur) {
     // The motion vectors are the G-buffer's [INF formats/s2/frame.md
@@ -260,6 +311,9 @@ void addPost(BuildFrame f) {
   }
 
   final extended = f.prefs.extendedRange;
+  if (look != null) {
+    colour = _lens(f, d, features, colour, dofTextures, postFull);
+  }
   final graded = d.target(
     'postColor',
     w,
@@ -276,7 +330,11 @@ void addPost(BuildFrame f) {
   final pass = c.renderPass('postColor', [
     PostDraws.cleared(graded, srgb: true),
   ], depth: sceneDepth);
-  pass.draws.add(_gradeDraw(f, d, features, colour, dofTextures, postFull));
+  if (look == null) {
+    pass.draws.add(_gradeDraw(f, d, features, colour, dofTextures, postFull));
+  } else {
+    lookGrade(f, look, colour, pass, features, postFull);
+  }
   addWorldTexts(f, pass);
   addAfterPostMeshes(f, pass);
   var resolved = _smaa(d, graded, camFull, sceneDepth, extended: extended);
@@ -512,15 +570,16 @@ final _resolveViewport = Float64List(6)..[5] = 1;
 /// draw while its block's bytes (the same object while they hold), the
 /// exposure, the program and the inputs are last frame's (perf: a block and
 /// a draw a frame), else one made anew and kept as the post's screen draws
-/// are.
+/// are, as the first draw of the pass [slot].
 DrawPlan _gradeDraw(
   BuildFrame f,
   PostDraws d,
   List<String> features,
   String colour,
   Map<String, TextureRef> dofTextures,
-  Uint8List post,
-) {
+  Uint8List post, [
+  String slot = 'postColor',
+]) {
   final exposedAt = f.index.members[0]!['sBufferToExposedColor']!.offset;
   // alloc: a view of the frame's camera block, for its exposure scale
   final exposed = Float32List.sublistView(f.camera)[exposedAt];
@@ -551,6 +610,7 @@ DrawPlan _gradeDraw(
     post,
     exposed,
     extended,
+    slot,
   );
 }
 
@@ -564,6 +624,7 @@ DrawPlan _makeGradeDraw(
   Uint8List post,
   double exposed,
   bool extended,
+  String slot,
 ) {
   final c = f.context;
   final source = PostDraws.tex(colour);
@@ -600,7 +661,7 @@ DrawPlan _makeGradeDraw(
       4: sampler('Sampler_sPostInput1', radial),
     },
   );
-  final draw = c.screens?.kept('postColor', 0, made, c.frameBlocks) ?? made;
+  final draw = c.screens?.kept(slot, 0, made, c.frameBlocks) ?? made;
   _graded = (
     extended: extended,
     post: post,

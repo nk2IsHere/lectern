@@ -40,6 +40,7 @@ class RuntimeFrameSource
         ParticleSource,
         EnlightenSource,
         LookSource,
+        SceneFileSource,
         ChangedAgents {
   RuntimeFrameSource(
     this.runtime, {
@@ -246,6 +247,7 @@ class RuntimeFrameSource
 
   /// The shown scene's file (`adv_….scene`), whose agents draw; null: the
   /// slice's first scene agent.
+  @override
   String? scene;
 
   @override
