@@ -1,0 +1,212 @@
+// The fog of the look with the beams of the key light and the glow of the
+// lamps in the air. A compute pass fills a grid of froxels along the view, a
+// second one sums it from near to far and a full-screen draw lays the sum
+// over the scene.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
+
+import 'fog_values.dart';
+
+/// The option of the fog, `off` or `high`. Medium by default.
+const vibrantShaftsKey = 'Vibrant - Light Shafts';
+
+/// The fog's passes in one builder.
+class VibrantFog {
+  static const _near = 0.5;
+
+  /// The froxels along x, y and depth at medium and at high.
+  static const medium = (160, 90, 64), high = (240, 135, 96);
+
+  (int, int, int)? _size = medium;
+  bool _writable = true;
+
+  /// False until a frame has filled the grid, which holds the froxels of
+  /// that frame from then on.
+  bool _filled = false;
+
+  /// The inputs of the frame that filled it. The listing of a scene's passes
+  /// has inputs of its own.
+  LookInputs? _inputs;
+  int _frame = 0;
+
+  final _block = Float32List(32 * 4);
+  late final _bytes = _block.buffer.asUint8List();
+  late final _bits = _block.buffer.asUint32List();
+  final _last = Float64List(12);
+
+  final _groups = <int>[1, 1, 1], _columns = <int>[1, 1, 1];
+  final _blocks = <String, Uint8List>{}, _injectBlocks = <String, Uint8List>{};
+  final _injectTextures = <String, TextureRef>{};
+  final _injectStorage = <String, StorageRef>{};
+  final _integrateTextures = <String, TextureRef>{};
+  final _integrateStorage = <String, StorageRef>{};
+  final _applyTextures = <String, TextureRef>{};
+
+  /// Takes the player's options [prefs].
+  void optionsChanged(Map<String, Object?> prefs) {
+    _size = switch (prefs[vibrantShaftsKey]) {
+      'off' => null,
+      'high' => high,
+      _ => medium,
+    };
+    _writable = '${prefs[FrameLooks.noVolumesKey]}' != '1';
+    _filled = false;
+  }
+
+  /// Adds the fog of [v] over the scene of [f]. A scene without a light grid
+  /// has none.
+  void add(LookInputs f, FogValues v) {
+    final size = _size, list = f.light.list;
+    final target = f[FrameInput.sceneColour];
+    final density = v.scatteringOf(
+      f.light.fogDensity,
+      f.light.fogStart,
+      f.light.fogOpacity,
+    );
+    if (size == null ||
+        !_writable ||
+        list == null ||
+        density <= 0 ||
+        target is! TargetTexture) {
+      _filled = false;
+      return;
+    }
+    final (w, h, d) = size;
+    const format = 'R16G16B16A16_FLOAT';
+    final scatter = f.volume('fogScatter', w, h, d, format);
+    final history = f.volume('fogHistory', w, h, d, format);
+    final integrated = f.volume('fogIntegrated', w, h, d, format);
+    _fill(f, v, density, w, h, d);
+    final block = _blocks['Fog'] = f.block('vibrant fog', _bytes);
+    _groups
+      ..[0] = _columns[0] = (w + 7) ~/ 8
+      ..[1] = _columns[1] = (h + 7) ~/ 8
+      ..[2] = d;
+    f
+      ..dispatch(
+        'fogInject',
+        'Vibrant/fog_inject.comp',
+        _groups,
+        blocks: _injectBlocks
+          ..['Fog'] = block
+          ..['LightList'] = list,
+        textures: _injectTextures
+          ..['history'] = history
+          ..['shadowMaps'] = f[FrameInput.shadowMaps]!
+          ..['shadowCascades'] = f[FrameInput.shadowCascades]!
+          ..['lightGrid'] = f[FrameInput.lightGrid]!
+          ..['lightGridSlices'] = f[FrameInput.lightGridSlices]!,
+        storage: _injectStorage..['scatter'] = f.image('fogScatter'),
+      )
+      ..dispatch(
+        'fogIntegrate',
+        'Vibrant/fog_integrate.comp',
+        _columns,
+        blocks: _blocks,
+        textures: _integrateTextures..['scatter'] = scatter,
+        storage: _integrateStorage
+          ..['integrated'] = f.image('fogIntegrated')
+          ..['history'] = f.image('fogHistory'),
+      )
+      ..draw(
+        'fogApply',
+        'Vibrant/fog_apply.frag',
+        target: target,
+        blocks: _blocks,
+        textures: _applyTextures
+          ..['integrated'] = integrated
+          ..['depth'] = f[FrameInput.depth]!,
+        over: true,
+      );
+  }
+
+  void _fill(LookInputs f, FogValues v, double density, int w, int h, int d) {
+    final c = f.view, l = f.light, b = _block, last = _last;
+    final fresh = f.reset || !_filled || !identical(f, _inputs);
+    _filled = true;
+    _inputs = f;
+    _frame = fresh ? 0 : _frame + 1;
+    for (var i = 0; i < 3; i++) {
+      b
+        ..[i] = c.position[i]
+        ..[4 + i] = c.right[i] * c.tanX
+        ..[8 + i] = c.up[i] * c.tanY
+        ..[12 + i] = c.forward[i];
+      if (fresh) _keepCamera(c, i);
+      for (var k = 0; k < 4; k++) {
+        b[16 + 4 * k + i] = last[3 * k + i];
+      }
+      _keepCamera(c, i);
+    }
+    final far = v.distance < c.far ? v.distance : c.far;
+    // The history fades over the same time at each frame rate. A game that
+    // stands still keeps more of it.
+    // alloc: the argument of dart:math's functions is a num, as below
+    var keep = f.step > 0 ? math.exp(-f.step * 11) : 0.94;
+    if (keep > 0.94) keep = 0.94;
+    if (keep < 0.6) keep = 0.6;
+    if (fresh) keep = 0;
+    final sun = v.sun * 0.25, air = v.ambient;
+    final key = l.keyColour, sky = l.fogDensity > 0 ? l.fogColour : l.ambient;
+    final grey = 0.3 * key[0] + 0.59 * key[1] + 0.11 * key[2];
+    b
+      ..[3] = c.near
+      ..[7] = c.far
+      ..[15] = fresh ? 6 : 2
+      ..[19] = keep
+      ..[32] = w.toDouble()
+      ..[33] = h.toDouble()
+      ..[34] = d.toDouble()
+      ..[35] = fresh ? 0.5 : _offsets[_frame & 7]
+      ..[36] = _near
+      ..[37] = far
+      // alloc: as above
+      ..[38] = math.log(far / _near)
+      ..[40] = density
+      ..[41] = v.heightFalloff
+      ..[42] = v.base ?? c.position[1]
+      ..[43] = v.cover
+      ..[47] = v.sun > 0 ? l.cascades.toDouble() : 0
+      ..[51] = v.open
+      ..[56] = v.anisotropy
+      ..[57] = v.lamps * 0.25
+      ..[58] = v.largest
+      ..[59] = v.sky
+      // alloc: as above
+      ..[63] = math.exp(f.exposureStops * math.ln2)
+      ..[64] = f.width.toDouble()
+      ..[65] = f.height.toDouble()
+      ..[66] = sun;
+    for (var i = 0; i < 3; i++) {
+      b
+        ..[44 + i] = sun * (key[i] + (grey - key[i]) * v.whiten)
+        ..[48 + i] = l.keyDirection[i]
+        ..[52 + i] = air * sky[i]
+        ..[60 + i] = l.shadowBias[i];
+    }
+    for (var i = 0; i < 4; i++) {
+      b[68 + i] = l.tint[i];
+      _bits[76 + i] = l.mask[i];
+    }
+    _bits[72] = l.cascadeLayers;
+    b.setAll(80, l.faces);
+  }
+
+  /// Keeps component [i] of the camera [c] for the next frame.
+  void _keepCamera(LookCamera c, int i) {
+    _last
+      ..[i] = c.position[i]
+      ..[3 + i] = c.right[i] / c.tanX
+      ..[6 + i] = c.up[i] / c.tanY
+      ..[9 + i] = c.forward[i];
+  }
+
+  /// The depth offsets of the froxels in eight frames, the Halton sequence
+  /// in base 2.
+  static const _offsets = [
+    0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.0625, //
+  ];
+}

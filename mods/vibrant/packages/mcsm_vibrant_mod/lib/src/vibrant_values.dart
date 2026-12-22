@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:yaml/yaml.dart';
 
+import 'fog_values.dart';
+
 /// The values of the look for a scene. A new object changes nothing but the
 /// shoulder of the curve.
 class VibrantValues {
@@ -12,6 +14,7 @@ class VibrantValues {
   double contrast = 1, start = 0.22, length = 0.4, toe = 1;
   double white = 4, peak = 8;
   double saturation = 1, vibrance = 0;
+  final fog = FogValues();
   List<double> shadows = const [1, 1, 1], highlights = const [1, 1, 1];
 
   /// Reads the values of [scene] from the text [yaml] of a scenes.yml. The
@@ -107,6 +110,9 @@ class VibrantValues {
       case 'colour.highlights':
         highlights = tint();
       default:
+        if (name.startsWith('fog.') && fog.set(name.substring(4), number())) {
+          return;
+        }
         throw FormatException('scenes.yml: $where is no value of the look.');
     }
   }

@@ -39,6 +39,34 @@ defaults:
     # The tints of the shadows and of the highlights as red, green and blue.
     shadows: [0.97, 1.0, 1.05]
     highlights: [1.03, 1.0, 0.96]
+  fog:
+    # The light that the air scatters per metre at the camera's height and its falloff per metre above that height. A
+    # value base sets a fixed height in the place of the camera's.
+    density: 0.007
+    height_falloff: 0.015
+    # The share of the scene's own fog density that adds to density. A scene whose fog starts far away adds little.
+    scene_share: 0.3
+    # The depth in metres at which the fog ends. The scene's own fog goes on behind it.
+    distance: 120
+    # The share of the scattered light that the air takes from the scene behind it. Lower values keep dark places
+    # lighter and 1 is the physical value.
+    cover: 0.5
+    # The share of the fog before the sky, the clouds and very distant hills.
+    sky: 0.5
+    # The strength of the light from all sides in the air, in the colour of the scene's fog or of its ambient light.
+    ambient: 0.2
+    # The strength of the beams of the sun or the moon and of spot lights that are too large for a lamp.
+    sun: 3.5
+    # The share of that strength in open places, where no shadow makes a beam. Lower values keep a sunny place clear.
+    open: 0.35
+    # The part of the sun's colour that turns to grey in the air.
+    whiten: 0.35
+    # The share of the light that goes on in its direction. Higher values give stronger beams towards the sun.
+    anisotropy: 0.6
+    # The strength of the glow in the air around lamps and torches, and the largest radius of a light that counts as a
+    # lamp.
+    lamps: 1.0
+    largest_lamp: 60
 display_values:
   curve: {white: 1.6}
   bloom: {threshold: 0.8}
@@ -46,3 +74,5 @@ scenes:
   adv_beaconTown:
     # The town at noon is bright already. Its lamps glow beside sunlit walls.
     bloom: {threshold: 1.2}
+    # A light haze with clear beams between the houses and through the trees.
+    fog: {density: 0.008, sun: 4.0, open: 0.25}

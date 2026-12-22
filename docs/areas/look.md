@@ -364,7 +364,11 @@ that grades the frame in the place of FX_PostColor. The builder composites the d
 before it (`lens`). A look grades one colour.
 
 `LookInputs` gives the parts of the frame by role (`FrameInput`): the scene's colour, the depth, the linear depth, the
-glow mask and one texel of exposure that the runner keeps from frame to frame. `reset` is true at a camera cut, at a
+glow mask and one texel of exposure that the runner keeps from frame to frame. A frame in linear light also has the
+moment shadow maps, the key light's cascades and the light grid as textures. `LookInputs.view` is the camera and
+`LookInputs.light` holds the key light with its cascades, the list of the local lights with the bits of light group 0,
+the scene's fog, its ambient light and its tint (`look_light.dart`, filled in `builder/effect_look_light.dart`).
+`LookInputs.volume` declares a 3D texture that compute stages write. `reset` is true at a camera cut, at a
 change of the scene and after a frame without the look. The inputs also hold the scene's file, its vignette, the
 camera's exposure and the stops by which the shipped grading brightens a middle grey (`middle_grey.dart`). With a look
 S2's main pass writes the glow mask into a target of its own and keeps the G-buffer.
@@ -384,6 +388,9 @@ are these.
 
 | Pass | Size | Format | Work |
 |---|---|---|---|
+| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades, four of their mips around the froxel and the local lights of its cell |
+| `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
+| `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
 | `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The bright and the glowing pixels, 4 samples of each input |
 | `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
@@ -391,8 +398,19 @@ are these.
 | `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
 | `look.grade` in `postColor` | 3840 by 2160 | the grading's | Bloom, exposure, vignette, colour and the filmic curve |
 
-They replace the glow, which is eight passes with a composite at full size in S2. The output pass of the `hdr` mod
+The bloom, the exposure and the grading replace the glow, which is eight passes with a composite at full size in S2. The output pass of the `hdr` mod
 stays the last one. In the extended range the curve goes on above 1 up to the value `peak`.
+
+The fog of the look draws in S2 only, since S1's frames have no light list. The scene's own height fog stays in the main
+pass with its colour and distance. The look adds the light that the air scatters and takes a share of it from the scene
+behind (`cover`). Blended surfaces and particles are in the scene's colour by then. They get the fog of the depth behind
+them, once like every other pixel. Half of the light scatters evenly and half after Henyey and Greenstein. The air of an
+open place scatters only a share of the sunlight (`open`), found with the shadow maps' coarse mips around a froxel. Beams
+between shadows thus stand out against clear air. The local lights fall off with the square of the distance in the air.
+A spot light over the radius `largest_lamp` with a shadow map makes beams instead, such as the light from the surface at
+the sea temple. A froxel keeps a share of the last frame at its place, which starts anew with `reset`. The option Light
+Shafts sets the size of the grid or takes the passes out. The player sets `Render - No Volumes` on a GPU that cannot
+write 3D textures of half floats, which takes them out as well.
 
 ## How to check it
 
@@ -439,6 +457,9 @@ stays the last one. In the extended range the curve goes on above 1 up to the va
 
 - The vibrant look was built and checked without a GPU. Not checked: its frames, its GPU time on the RTX, its Metal
   programs in the player and its values, which are first estimates for every scene.
+- The fog of the vibrant look takes the shadows of the cascades alone. A room whose walls cast no shadow into them would
+  show sunlight in its air, since the baked visibility of the key light is only on surfaces. No scene was swept for it.
+  Lights that no lamp explains, such as fill lights of a cutscene, also glow in the air.
 - Texture packs, checked on Linux (`$MCSM_DATA/evidence/mods-packs/`): captures of Ep201's Treasure Room and of Ep101's
   opening with tinted packs show every texture of the pack. The same frames without a pack equal the build before. With
   489 textures of Ep201's Beacontown at twice their size, the walk there at 3840 by 2160 on an RTX 3090 held a median of

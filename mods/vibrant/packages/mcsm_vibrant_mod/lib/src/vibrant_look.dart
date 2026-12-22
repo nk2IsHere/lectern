@@ -1,5 +1,5 @@
-// The look's passes. Bloom from the bright and the glowing pixels, an
-// exposure that adapts to the scene and a filmic grading.
+// The look's passes. Fog with beams of light, bloom from the bright and the
+// glowing pixels, an exposure that adapts to the scene and a filmic grading.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'vibrant_fog.dart';
 import 'vibrant_values.dart';
 
 /// The look's name in the option [FrameLooks.key].
@@ -45,6 +46,7 @@ class VibrantPasses extends FrameLookPasses {
   bool _adapts = true;
 
   VibrantValues _values = VibrantValues();
+  final _fog = VibrantFog();
 
   /// The factor of the curve ([VibrantValues.whiteScale]).
   double _whiteScale = 1;
@@ -76,6 +78,7 @@ class VibrantPasses extends FrameLookPasses {
     final percent = num.tryParse('${prefs[vibrantBloomKey]}') ?? 100;
     _bloomShare = percent.clamp(0, 200) / 100;
     _adapts = '${prefs[vibrantAdaptationKey]}' != '0';
+    _fog.optionsChanged(prefs);
     // The next frame reads the values again.
     _scene = null;
   }
@@ -88,6 +91,7 @@ class VibrantPasses extends FrameLookPasses {
     if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
     if (f.width != _width || f.height != _height) _size(f);
     if (_problem case final p?) f.warn(p);
+    _fog.add(f, _values.fog);
     if (_blooms) _bloom(f);
     if (_adapting) _adapt(f);
   }

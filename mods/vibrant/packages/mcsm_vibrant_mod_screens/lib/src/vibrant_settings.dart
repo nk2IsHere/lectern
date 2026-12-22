@@ -46,6 +46,23 @@ class VibrantSettings extends UiSettingsExtension {
               'very bright places. The default is 100 %.',
         ),
         UiSettingChoice(
+          'vibrantShafts',
+          'Light Shafts',
+          values: const ['Off', 'Medium', 'High'],
+          index: switch (prefs[vibrantShaftsKey]) {
+            'off' => 0,
+            'high' => 2,
+            _ => 1,
+          },
+          defaultIndex: 1,
+          onChanged: (i) =>
+              options.setPref(vibrantShaftsKey, const ['off', null, 'high'][i]),
+          description:
+              'Shows beams of sunlight, haze and the glow of lamps in the '
+              'air. High has finer beams and takes more of the GPU. The '
+              'default is Medium.',
+        ),
+        UiSettingChoice(
           'vibrantAdaptation',
           'Eye Adaptation',
           values: const ['Off', 'On'],

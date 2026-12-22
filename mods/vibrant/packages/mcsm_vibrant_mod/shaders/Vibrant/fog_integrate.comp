@@ -1,0 +1,36 @@
+#version 460
+// Sums each column of froxels from near to far after Hillaire. rgb holds the
+// light that the air in front of the end of each slice scatters towards the
+// camera and a the share of the scene behind it that shows. The froxels
+// become the history of the next frame.
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "Vibrant/bodies/fog_block.glsl"
+
+uniform texture3D scatter; // t0
+uniform sampler s0;
+
+layout(rgba16f) uniform image3D integrated;
+layout(rgba16f) uniform image3D history;
+
+void main() {
+  ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+  ivec3 grid = ivec3(cb0.grid.xyz);
+  if (any(greaterThanEqual(id, grid.xy))) return;
+  vec3 sum = vec3(0.0);
+  float shows = 1.0, last = 0.0;
+  for (int k = 0; k < grid.z; k++) {
+    float end = fogDepth(float(k + 1) / float(grid.z));
+    float thick = end - last;
+    last = end;
+    ivec3 at = ivec3(id, k);
+    vec4 v = texelFetch(sampler3D(scatter, s0), at, 0);
+    float x = v.a * cb0.air.w * thick;
+    // The mean of the share over the slice. The series holds for thin air,
+    // where the difference of the exponential has no digits left.
+    float mean = x < 0.01 ? 1.0 - 0.5 * x : (1.0 - exp(-x)) / x;
+    sum += v.rgb * (shows * mean * thick);
+    shows *= exp(-x);
+    imageStore(integrated, at, vec4(sum, shows));
+    imageStore(history, at, v);
+  }
+}
