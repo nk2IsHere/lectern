@@ -76,6 +76,8 @@ dev_dependencies:
   # The build-time mods that the tools register (tool/src/build_mods.dart).
   mcsm_ui_mod:
     path: ../../mods/ui/packages/mcsm_ui_mod
+  mcsm_vibrant_mod:
+    path: ../../mods/vibrant/packages/mcsm_vibrant_mod
   telltale:
     path: ../telltale
   prismarine_assets:

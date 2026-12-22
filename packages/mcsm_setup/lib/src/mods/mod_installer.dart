@@ -86,6 +86,7 @@ final class ModInstaller {
     return {
       'ui',
       'hdr',
+      'vibrant',
       'base',
       ...folders(game),
       if (repo != null) ...folders('$repo/mods'),

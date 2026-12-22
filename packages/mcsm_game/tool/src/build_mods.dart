@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
 /// Registers the extensions of the build-time mods in this isolate. The tools
 /// run without the mods of a player. `MCSM_PLAYER_MODS=<folder>` runs them
@@ -14,4 +15,5 @@ void registerBuildMods() {
     PlayerMods.root = dir;
   }
   registerUiMod();
+  registerVibrantMod();
 }

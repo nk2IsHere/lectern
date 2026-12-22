@@ -12,7 +12,11 @@ void main(List<String> args) async {
   await build(args, (input, output) async {
     await cookHook(input, output);
     final root = Directory.fromUri(input.packageRoot);
-    for (final entry in const ['effects_generated', 'shaders_generated']) {
+    for (final entry in const [
+      'effects_generated',
+      'shaders_generated',
+      'vibrant_generated',
+    ]) {
       final dir = Directory('${root.path}/$entry/bundle/vulkan');
       if (!dir.existsSync()) continue;
       final unread = unreadUniformBlocks(dir);

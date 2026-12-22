@@ -20,6 +20,13 @@ shaders:
     out: effects_generated
     impellerc-args: [--metal-version=2.3]
     entry-options: {metal_preserve_invariance: true, metal_safe_math: false, spirv_optimize: true}
+  # The programs of the vibrant mod's look (mods/vibrant), which draws in the
+  # place of the grading while its option is on.
+  vibrant:
+    package: mcsm_vibrant_mod
+    programs: shaders
+    out: vibrant_generated
+    impellerc-args: [--metal-version=2.3]
 assets:
   # The snapshot shadow, a separate program that writes the snapshots of a run,
   # built again when its inputs change (an `exists:` list would keep any old

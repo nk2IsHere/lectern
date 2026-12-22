@@ -1,0 +1,8 @@
+# vibrant: an opt-in look after Minecraft's Vibrant Visuals. The game folder points to it with a file vibrant.yml
+# (path: mods/vibrant). Its Dart, in packages/, is compiled into the player: the look's passes with their shaders
+# (mcsm_vibrant_mod) and its rows in the Graphics tab (mcsm_vibrant_mod_screens). look/scenes.yml holds the values of the
+# look for each scene. The mod holds no game data and lies on top of no overlay.
+dependencies: []
+# The packages of the mod's code and the packages whose extension points it uses: a commit that changed one of them
+# after the mod's last commit outside packages/ asks for a look at the mod (mcsm game mods --check).
+packages: [mcsm_vibrant_mod, mcsm_vibrant_mod_screens, mcsm_look, mcsm_look_scene, mcsm_ui]

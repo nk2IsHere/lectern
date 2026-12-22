@@ -410,6 +410,7 @@ UiSettingsTab _graphics(SettingsHost m) {
     ],
     frameRateLimitRow(MenuOptions(m)),
     frameDeliveryRow(MenuOptions(m)),
+    ...UiSettingsExtensions.rowsOf('graphics', MenuOptions(m)),
   ]);
 }
 

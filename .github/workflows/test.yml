@@ -92,7 +92,8 @@ jobs:
           eval "$(prismarine env --app=apps/mcsm_player --shell=sh)"
           dart pub get
           for p in packages/mcsm_audio_out packages/mcsm_slice_scene packages/mcsm_look_scene packages/mcsm_ui \
-            apps/mcsm_player mods/ui/packages/mcsm_ui_mod_screens mods/hdr/packages/mcsm_hdr_mod; do
+            apps/mcsm_player mods/ui/packages/mcsm_ui_mod_screens mods/hdr/packages/mcsm_hdr_mod \
+            mods/vibrant/packages/mcsm_vibrant_mod_screens; do
             (cd "$p" && flutter pub get >/dev/null)
           done
           prismarine cook --app=apps/mcsm_player --shaders
@@ -106,7 +107,8 @@ jobs:
         run: |
           eval "$(prismarine env --app=apps/mcsm_player --shell=sh)"
           for p in packages/mcsm_audio_out packages/mcsm_look_scene packages/mcsm_ui \
-            mods/ui/packages/mcsm_ui_mod_screens mods/hdr/packages/mcsm_hdr_mod; do
+            mods/ui/packages/mcsm_ui_mod_screens mods/hdr/packages/mcsm_hdr_mod \
+            mods/vibrant/packages/mcsm_vibrant_mod_screens; do
             echo "== $p"
             (cd "$p" && flutter test --timeout=120s -x gamedata -x slicedata -x oracle)
           done

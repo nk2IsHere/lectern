@@ -5,6 +5,8 @@ import 'package:mcsm_hdr_mod/mcsm_hdr_mod.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreenErrors;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
+import 'package:mcsm_vibrant_mod_screens/mcsm_vibrant_mod_screens.dart';
 
 /// Registers the game extensions of the build-time mods in this isolate.
 /// With [screens] it also registers their screens with the UI layer, their
@@ -12,9 +14,11 @@ import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
 /// error widgets out of the screens of the player's mods.
 void registerBuildMods({bool screens = false}) {
   registerUiMod();
+  registerVibrantMod();
   if (screens) {
     registerUiModScreens();
     registerHdrMod();
+    registerVibrantScreens();
     ModScreenErrors.install();
   }
 }

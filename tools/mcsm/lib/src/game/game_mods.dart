@@ -37,8 +37,17 @@ const modFileKinds = {'.lua', '.yml', '.md'};
 /// rules").
 const modMadeKinds = {'.png'};
 
-/// The extensions of the files in a mod's Dart packages.
-const modPackageFileKinds = {'.dart', '.yaml', '.md'};
+/// The extensions of the files in a mod's Dart packages, whose shaders are
+/// GLSL.
+const modPackageFileKinds = {
+  '.dart',
+  '.yaml',
+  '.md',
+  '.glsl',
+  '.vert',
+  '.frag',
+  '.comp',
+};
 
 /// What is wrong with the repository's mod [name] for the game folder
 /// [game]: a missing pointer (made unless [check]), a dependency the folder

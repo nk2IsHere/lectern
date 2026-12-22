@@ -1,0 +1,25 @@
+name: mcsm_vibrant_mod
+description: "The vibrant mod's look: its bloom, auto exposure and filmic grading as passes of the frame plan, their shaders and the values of each scene, registered with the looks of mcsm_look."
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  mcsm_look:
+    path: ../../../../packages/mcsm_look
+  mcsm_paths:
+    path: ../../../../packages/mcsm_paths
+  prismarine_frame:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_frame
+      ref: 69f3e2f6ae6252bb6ae117fb5938ac2965ba004c
+  yaml: ^3.1.2
+dev_dependencies:
+  lints: ^6.1.0
+  prismarine_shaders:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_shaders
+      ref: 69f3e2f6ae6252bb6ae117fb5938ac2965ba004c
+  test: ^1.33.0

@@ -354,6 +354,40 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
 - S1's light bleeds past bright edges in the extended range, where its depth of field and SMAA mix the range above 1
   into the neighbours, as light spills on a real display. The bleed stays as it is.
 
+### Looks of build-time mods
+
+A build-time mod can draw the glow and the grading of the shown 3D scene in the place of ours. It registers a
+`FrameLook` with `FrameLooks` in the build isolate (`packages/mcsm_look/lib/src/render/frame_look.dart`) and the
+player's option `Render - Look` selects it by its id. Without the option the frame plans are the shipped look's byte for
+byte. A look has two pass points. `beforePost` runs after the main pass in the place of the glow. `grade` adds the draw
+that grades the frame in the place of FX_PostColor. The builder composites the depth of field and the radial blur
+before it (`lens`), so a look grades one colour.
+
+`LookInputs` gives the parts of the frame by role (`FrameInput`): the scene's colour, the depth, the linear depth, the
+glow mask and one texel of exposure that the runner keeps from frame to frame. `reset` is true at a camera cut, at a
+change of the scene and after a frame without the look. The inputs also hold the scene's file, its vignette, the
+camera's exposure and the stops by which the shipped grading brightens a middle grey (`middle_grey.dart`). With a look
+the main pass writes the glow mask into a target of its own and keeps the G-buffer.
+
+A mod's programs are an entry of the player's `prismarine.yaml` and its asset folder joins `FramePrograms.outputs`.
+
+`mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
+rows are in the Graphics tab. `mods/vibrant/look/scenes.yml` holds the values of the look with defaults and the
+differences of single scenes, and the player reads it again when an option of the look changes. Its passes at 3840 by
+2160 are these.
+
+| Pass | Size | Format | Work |
+|---|---|---|---|
+| `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The bright and the glowing pixels, 4 samples of each input |
+| `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
+| `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
+| `look.exposureHistogram` | every fourth pixel in each direction | buffer of 256 counts | Compute |
+| `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
+| `look.grade` in `postColor` | 3840 by 2160 | the grading's | Bloom, exposure, vignette, colour and the filmic curve |
+
+They replace eight passes of our glow with a composite at full size. The output pass of the `hdr` mod stays the last
+one: in the extended range the curve goes on above 1 up to the value `peak`.
+
 ## How to check it
 
 - The D1 reference (`dart apps/mcsm_player/tool/d1_check.dart compare`) must stay byte-identical unless a change means
@@ -389,11 +423,16 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
   that the S2 builder takes from the glTF description with the compiled record's and the chain's;
   `write_overlay.dart` writes the glTF materials of a game folder's overlay into a folder that a mod overlay can apply
   over a copy of the game folder.
+- A look: `route_plan --digests` without `Render - Look` equals the digests of the tree before a change, and
+  `--render-pref="Render - Look=vibrant"` lists the look's passes. The tests are `frame_look_test`, `middle_grey_test`
+  and those of `mods/vibrant/packages/`, which compare each draw with the interface of its program.
 - `MCSM_HDR_CAPTURE=1` captures in the extended range at a peak of paper white and `MCSM_HDR_CAPTURE=0` the range
   above paper white before the curve.
 
 ## Open items
 
+- The vibrant look was built and checked without a GPU. Not checked: its frames, its GPU time on the RTX, its Metal
+  programs in the player and its values, which are first estimates for every scene.
 - Texture packs, checked on Linux (`$MCSM_DATA/evidence/mods-packs/`): captures of Ep201's Treasure Room and of Ep101's
   opening with tinted packs show every texture of the pack. The same frames without a pack equal the build before. With
   489 textures of Ep201's Beacontown at twice their size, the walk there at 3840 by 2160 on an RTX 3090 held a median of

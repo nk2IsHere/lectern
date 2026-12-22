@@ -1,0 +1,24 @@
+/// The vibrant mod's look. [registerVibrantMod] registers it with the looks
+/// of the calling isolate. The shaders in `shaders/` are an entry of the
+/// player's prismarine.yaml.
+library;
+
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+import 'src/vibrant_look.dart';
+
+export 'src/vibrant_look.dart';
+export 'src/vibrant_values.dart';
+
+/// The mod's folder, or null when the game folder does not point to it with
+/// its `vibrant.yml`.
+String? vibrantFolder() =>
+    SliceOverlays.pointedFolder('${gameDir()}/vibrant.yml');
+
+/// Registers the look in this isolate when the game folder points to the mod.
+void registerVibrantMod() {
+  if (vibrantFolder() case final folder?) {
+    FrameLooks.register(VibrantLook('$folder/look/scenes.yml'));
+  }
+}

@@ -1,0 +1,48 @@
+# The values of the look. A scene takes the defaults, then the values under display_values when its shading runs in
+# display values, then its own values under scenes. The player reads the file again when an option of the look changes,
+# so a value can be tuned while the game runs.
+defaults:
+  bloom:
+    # The factor of the bloom that is added to the scene.
+    strength: 1.5
+    # The brightness from which a pixel blooms, in linear light with 1 for white, and the half width of its soft start.
+    threshold: 1.0
+    knee: 0.4
+    # The share of the light of a glowing surface that blooms at any brightness.
+    glow: 1.0
+  exposure:
+    # A correction in stops that always applies, over the brightness that the scene's own grading gives a middle grey.
+    compensation: 0.0
+    # The log2 luminance of a scene that needs no adaptation.
+    key: -3.0
+    # The share of the difference to the key that the adaptation removes, with its lowest and highest result in stops.
+    adaptation: 0.4
+    lowest: -0.5
+    highest: 0.5
+    # The speed of the adaptation per second towards a brighter and a darker scene.
+    brighter: 3.0
+    darker: 1.5
+  curve:
+    # The filmic curve. From start on it is a line with the slope contrast, over length of the way to white.
+    contrast: 1.05
+    start: 0.22
+    length: 0.4
+    # The power of the curve below start. Higher values give darker shadows.
+    toe: 1.25
+    # The brightness that becomes white, and the brightest value on a display of a high dynamic range.
+    white: 4.0
+    peak: 8.0
+  colour:
+    saturation: 1.1
+    # The saturation added to dull colours.
+    vibrance: 0.15
+    # The tints of the shadows and of the highlights as red, green and blue.
+    shadows: [0.97, 1.0, 1.05]
+    highlights: [1.03, 1.0, 0.96]
+display_values:
+  curve: {white: 1.6}
+  bloom: {threshold: 0.8}
+scenes:
+  adv_beaconTown:
+    # The town at noon is bright already, and its lamps glow beside sunlit walls.
+    bloom: {threshold: 1.2}

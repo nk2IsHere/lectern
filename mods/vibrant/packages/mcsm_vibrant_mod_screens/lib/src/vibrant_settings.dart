@@ -1,0 +1,63 @@
+// The rows of the look in the Graphics tab.
+import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
+import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
+
+/// The settings of the look. Its options show while it is on.
+class VibrantSettings extends UiSettingsExtension {
+  static const _most = 200;
+
+  @override
+  List<UiSetting> rows(String tab, UiOptions options) {
+    if (tab != 'graphics') return const [];
+    final prefs = options.prefs;
+    final on = prefs[FrameLooks.key] == vibrantId;
+    final bloom = (num.tryParse(prefs[vibrantBloomKey] ?? '') ?? 100)
+        .clamp(0, _most)
+        .toDouble();
+    return [
+      UiSettingChoice(
+        'vibrant',
+        'Vibrant Visuals',
+        values: const ['Off', 'On'],
+        index: on ? 1 : 0,
+        defaultIndex: 0,
+        onChanged: (i) =>
+            options.setPref(FrameLooks.key, i == 1 ? vibrantId : null),
+        description:
+            'Changes the light and the colours of the game\'s 3D scenes in '
+            'the style of Minecraft\'s Vibrant Visuals. Off by default, which '
+            'keeps the look of the original game.',
+      ),
+      if (on) ...[
+        UiSettingSlider(
+          'vibrantBloom',
+          'Bloom',
+          value: bloom / _most,
+          defaultValue: 100 / _most,
+          step: 0.05,
+          text: '${bloom.round()} %',
+          onChanged: (v) {
+            final p = (v * _most).round();
+            options.setPref(vibrantBloomKey, p == 100 ? null : '$p');
+          },
+          description:
+              'The strength of the light around lamps, glowing blocks and '
+              'very bright places. The default is 100 %.',
+        ),
+        UiSettingChoice(
+          'vibrantAdaptation',
+          'Eye Adaptation',
+          values: const ['Off', 'On'],
+          index: prefs[vibrantAdaptationKey] == '0' ? 0 : 1,
+          defaultIndex: 1,
+          onChanged: (i) =>
+              options.setPref(vibrantAdaptationKey, i == 0 ? '0' : null),
+          description:
+              'Makes dark scenes a little brighter and bright scenes a little '
+              'darker, over about a second. On by default.',
+        ),
+      ],
+    ];
+  }
+}
