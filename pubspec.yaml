@@ -16,6 +16,7 @@ workspace:
   - packages/mcsm_particles
   - packages/mcsm_paths
   - packages/mcsm_enlighten
+  - packages/mcsm_mod_screens
   - packages/mcsm_setup
   - packages/mcsm_update
   - mods/ui/packages/mcsm_ui_mod

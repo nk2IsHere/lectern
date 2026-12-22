@@ -3,6 +3,9 @@
 # relative to the repository root.
 code_roots: [packages/, apps/, tools/, mods/ui/packages/]
 vendored_files:
+  # rfw 2.0.0's text format (packages/mcsm_mod_screens/lib/src/rfw/LICENSE).
+  - packages/mcsm_mod_screens/lib/src/rfw/model.dart
+  - packages/mcsm_mod_screens/lib/src/rfw/text.dart
   # flutter_scene 0.24.3's files in S1's effects (shaders/effects/bodies/scene/LICENSE).
   - packages/mcsm_look_scene/shaders/effects/bodies/scene/depth_bias.glsl
   - packages/mcsm_look_scene/shaders/effects/bodies/scene/material_coverage.glsl
