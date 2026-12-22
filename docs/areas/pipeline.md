@@ -503,6 +503,9 @@ it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed
   left out. A texture's name that no installed season has is a warning.
 - `mcsm mods check <folder or zip> [--game=<game folder>]` runs the same checks for a mod's author, prints the warnings
   and the reason of a refusal and exits with 1 for a refused mod. It installs nothing.
+- The gates, the corpus and the tools of `packages/mcsm_game/tool` run without a player's mods.
+  `MCSM_PLAYER_MODS=<mods folder>` runs a tool with the mods that are on there, such as `route_bench` or `snap_check`
+  over a recording made with them.
 
 ### The game tools
 
