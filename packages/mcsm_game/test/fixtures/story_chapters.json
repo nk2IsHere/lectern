@@ -1,0 +1,296 @@
+{
+  "ep101": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_wilderness#2df80d2be2a0cf5a",
+        "env_wilderness#ae066c137ad9fb92",
+        "env_wilderness#91c1010dbc9f91e6",
+        "env_wilderness#63a1894936b71a8d",
+        "env_wildernessTile#d7a2b95cdf3027a9",
+        "env_wildernessTile#c626a2465519d7d5"
+      ],
+      "heard only in its own scene": [
+        "env_forestTreehouse#ffa9b372f7250591",
+        "env_townFair#91f56f045ef38144",
+        "env_theNetherTrainTile#b489db1f7d7658fe",
+        "env_templeHub#fa316b0ef1830334"
+      ]
+    },
+    "askedNotTold": [
+      "env_templeHubInterior#0d8f49f88bb75565",
+      "env_wildernessMine#4c4bbbee0f1f412d"
+    ],
+    "canBeMissed": [
+      "env_townFair#41faba3d1371310e"
+    ]
+  },
+  "ep102": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_ellieCourtyard#34a8b94d61e050e5",
+        "env_ellieCourtyard#6f901eb4e5db84b3",
+        "env_ellieInterior#f4f2b39c71a5cdae",
+        "env_magnusInterior#f4d5a10cf0ce26a9",
+        "env_magnusInterior#b79d5e104c57ad03",
+        "env_magnusInterior#f6d637c8d1fd2665",
+        "env_magnusInterior#4b96c3c87a3a0c14"
+      ],
+      "heard only in its own scene": [
+        "env_magnusInterior#1b9b838e196adbc9"
+      ]
+    },
+    "anyOrder": [
+      [
+        "env_ellieCourtyard#f93321f6fd6904a5",
+        "env_ellieCourtyard#4872d3d1b68cd815",
+        "env_ellieCourtyard#3288a8b5ae0eaa52",
+        "env_ellieCourtyard#1d83cecc9ea6e3d6",
+        "env_ellieCourtyard#d4e2b7f50b1a944b"
+      ]
+    ],
+    "inferred": [
+      "env_magnusInterior#f4d5a10cf0ce26a9"
+    ]
+  },
+  "ep103": {
+    "leftOut": {},
+    "anyOrder": [
+      [
+        "env_theEndMansion#c6e442a7eb6a5564",
+        "env_theEndMansion#a378e471d5fa22ef",
+        "env_theEndMansion#ca3a0bd5081c9b9d",
+        "env_theEndMansion#197d0a34a5d2b3e7",
+        "env_theEndMansion#ceaed60bf51192af"
+      ]
+    ]
+  },
+  "ep104": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_farlandsCottageBasement#ba56ec3bc8202d51",
+        "env_farlandsCottageBasement#465aa5264996a559",
+        "env_farlandsCottageBasement#0fa926c837986b50",
+        "env_farlandsCottageBasement#e6a06f5c2750184a",
+        "env_farlandsCottageBasement#7d05f231d1da3c3a",
+        "env_farlandsSwamp#b40d3159192bd6ea",
+        "env_farlandsSwamp#33c622dacf81a7b6",
+        "env_farlandsSwamp#ac40ce35a40a2876",
+        "env_farlandsSwamp#ce78b0affaa7cc2c"
+      ],
+      "drawn as the ways of a split": [
+        "env_farlandsCottageBasement#36db3a25174cb8f1",
+        "env_farlandsCottageBasement#5436d57a1a62b893",
+        "env_farlandsCottageBasement#a1505bb45ec6ac89",
+        "env_farlandsCottageBasement#d4ea34802d9ba199",
+        "env_farlandsCottageBasement#beb100dd094c7e80",
+        "env_farlandsCottageBasement#f22525edb7d709d9",
+        "env_farlandsCottageBasement#ff9e60ffd10e27c4",
+        "env_farlandsCottageBasement#54bf9b0618a3f683",
+        "env_farLandsMaze#774453cb0e727763",
+        "env_farLandsMaze#f31b764e8db5e48a"
+      ],
+      "heard only in its own scene": [
+        "env_forestCave_int#fa854e409caf5337",
+        "env_farLandsMaze#95df8f3c54554312"
+      ]
+    },
+    "anyOrder": [
+      [
+        "env_forestCave_int#8be567b879092219",
+        "env_forestCave_int#596c039bd5fe2120",
+        "env_forestCave_int#aaef6c709a5a79dc",
+        "env_forestCave_int#f28e538d1004c9d9",
+        "env_forestCave_int#06f50583095dbdeb",
+        "env_forestCave_int#6ce62fc487142d0d",
+        "env_forestCave_int#70d0a355f4b61698",
+        "env_forestCave_int#0037db600ba63c3a"
+      ],
+      [
+        "env_farlandsCottage_int#963b52ace756d846",
+        "env_farlandsCottage_int#29edea57b158ee95",
+        "env_farlandsCottage_int#bd8413ec512b8a66"
+      ]
+    ],
+    "canBeMissed": [
+      "env_farlandsCottage_int#d75547683ac9a938",
+      "env_farlandsCottageBasement#bcc24d74356adf3a",
+      "env_farLandsMaze#b5b2ed74fc4d87b6"
+    ],
+    "inferred": [
+      "env_farLandsMaze#95df8f3c54554312"
+    ]
+  },
+  "ep105": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_jungleFortressNight#15506796c1cd9ec2",
+        "env_jungleFortressNight#7ab1d0846f8fca5f",
+        "env_jungleFortressNight#2a99216ac88bf9fb",
+        "env_skylandTown#bad7a12be6dee078",
+        "env_villagePyramidBeacon105#8434e36bb7201df2"
+      ],
+      "heard only in its own scene": [
+        "env_jungleFortressNight#8a7e2562c8c9bca8",
+        "env_skylandTown#dfeacb16f214b495",
+        "env_skylandTown#80ab75987bc56bd3",
+        "env_skylandTown#bfb14d807c9d863c",
+        "env_skylandTown#1763da6e7bc7a269"
+      ]
+    },
+    "askedNotTold": [
+      "env_skylandThroneRoomNight#ef3267870da06895"
+    ]
+  },
+  "ep106": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_creepyMansionInterior_cluesFreewalk#8ec4e9d4791b866f",
+        "env_creepyMansionInterior_cluesOutro#a38b7dd50cce921c",
+        "env_creepyMansionInterior_cluesOutro#35b254bbd50c6e84",
+        "env_creepyMansionInterior_cluesOutro#021b35af2392d559",
+        "env_creepyMansionGraveyard_parlor#8622514c5f91eecf",
+        "env_creepyMansionGraveyard_parlor#a1b62b27ba71d6e7",
+        "env_creepyMansionGraveyard_parlor#b16b56085591c5ab"
+      ],
+      "heard only in its own scene": [
+        "env_creepyMansionInterior#a5962bb997c4731e",
+        "env_creepyMansionInterior_dinner#7f9d88b22764a84f",
+        "env_creepyMansionGraveyard_parlor#5ec59ffd669cc031"
+      ]
+    },
+    "anyOrder": [
+      [
+        "env_creepyMansionInterior_cluesOutro#0372a9b96baf7595",
+        "env_creepyMansionInterior_cluesOutro#e1579b132db9a2d7",
+        "env_creepyMansionInterior_cluesOutro#8ac1e775336349cb"
+      ]
+    ]
+  },
+  "ep107": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_labMesaInterior#b87e282caed63c15",
+        "env_labMesaInterior#ed412b3045f77495"
+      ],
+      "heard only in its own scene": [
+        "env_badlandsTown#005f8a63e4b32fe5",
+        "env_badlandsTown#6cc7b31ba55154d4",
+        "env_badlandsTown_pamaIntro#e2273da60127b1f9",
+        "env_badlandsTownConstruct#b217f3a0cc42b365"
+      ]
+    }
+  },
+  "ep108": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_snowyVillage#5929705a6435533c",
+        "env_snowyVillagePalace#60b25f7a3f4a2305"
+      ],
+      "heard only in its own scene": [
+        "env_snowyVillage#ff4c05dd80eaab49",
+        "env_arenaLavaRace#e47b4b6c6cdd1958",
+        "env_arenaLavaRace_action#7de09520adbfa3c7",
+        "env_snowyVillagePond#6de5ba2b45796ad1",
+        "env_snowyVillagePalace#61413c7228c08b83",
+        "env_snowyVillagePalace#8cec9f6870ac6a75",
+        "env_arenaWalls#caa7bc226cd2954b",
+        "env_arenaWalls_battle#e6a637fba34e46e9"
+      ]
+    }
+  },
+  "ep201": {
+    "leftOut": {
+      "small talk whose silence counts": [
+        "env_beaconTownMapShop#2047f2e4adfb2751",
+        "env_beaconTownMapShop#1683d1d80fb13c7f",
+        "env_beaconTownMapShop#5c3283905a062bef",
+        "env_beaconTownMapShop#bfd42cee26aeffdd",
+        "env_beaconTownMapShop#e6c0cc91dce013f6",
+        "env_beaconTownMapShop#79d8adb0ac92c5df"
+      ],
+      "drawn as the ways of a split": [
+        "env_seaTempleInterior_center#07bd09c867c4d5db",
+        "env_seaTempleInterior_center#be14b9aa83e927dc"
+      ]
+    },
+    "askedNotTold": [
+      "env_beaconTown#00447020b560eac5"
+    ],
+    "canBeMissed": [
+      "env_beaconTown#81b4f09b4a89dd0e"
+    ]
+  },
+  "ep202": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_wonderlandRideA#7f1e328f972c3c93",
+        "env_wonderlandRideA#b0468de9eb5f7150",
+        "env_wonderlandRideA#cf8c795792d52e99",
+        "env_wonderlandRideA#cef6e412fcbdbad0",
+        "env_wonderlandRideA#9de11741c268bea8",
+        "env_wonderlandRideA#6cd84eaefc6af4d3",
+        "env_wonderlandRideB#597701f263f3749f"
+      ]
+    },
+    "inferred": [
+      "env_wonderlandRideA#cf8c795792d52e99",
+      "env_wonderlandRideA#9de11741c268bea8"
+    ]
+  },
+  "ep203": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_prisonMushRoom#653060a4e79eae8c",
+        "env_prisonMushRoom#0757bd9ab60af86b",
+        "env_prisonMushRoom#18d97b2c85a04ff0",
+        "env_prisonMushRoom#1a2874d17ea7f096",
+        "env_prisonMushRoom#0ffc30e003f4b819"
+      ],
+      "heard only in its own scene": [
+        "env_prisonOffice#b4b96e024bdd53b3"
+      ]
+    },
+    "inferred": [
+      "env_prisonMushRoom#18d97b2c85a04ff0"
+    ]
+  },
+  "ep204": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_underneathFredTown#503b67e8d53ecf5e"
+      ],
+      "heard only in its own scene": [
+        "env_underneathFredTown#99409b6cbdbabbf5",
+        "env_underneathFredTown#cef57582a3e5a61e"
+      ],
+      "drawn as the ways of a split": [
+        "env_underneathCliffs#93828614ba37768e",
+        "env_underneathAdminCabin#caff18383e9f39a5"
+      ]
+    },
+    "inferred": [
+      "env_underneathFredTown#45a7f20931c332b3",
+      "env_underneathRomeoTown#1ed5c02936c6cd27"
+    ]
+  },
+  "ep205": {
+    "leftOut": {
+      "steps of a puzzle, a fight or a walk": [
+        "env_terminalControlCenter#2d0b403b0b930ab7"
+      ],
+      "drawn as the ways of a split": [
+        "env_towerOfficeTwisted#baba2d12b8e827dc"
+      ]
+    },
+    "inferred": [
+      "env_beaconTownMapShopTwisted#869d69c4c890239f",
+      "env_beaconTownTwisted_hunt#8c71be3918d80c3b",
+      "env_beaconTownTwisted_hunt#27d20cb2158f7fb3",
+      "env_beaconTownTwistedNight#aa2ba54ec1cb96b8",
+      "env_towerOfficeTwisted#a56032d129277617",
+      "env_towerOfficeTwisted_return#424437104ba1674c",
+      "env_towerOfficeTwisted_return#d0acc5176c12aa01",
+      "env_towerOfficeTwisted_return#4b6eeec838ebdf1d"
+    ]
+  }
+}
