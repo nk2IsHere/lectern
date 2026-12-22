@@ -86,6 +86,32 @@ materials:
     expect(shipped.ofTexture('obj_waterLilyA').water, isNull);
   });
 
+  test('the lamps of the sets light their surroundings', () {
+    for (final lamp in [
+      'tile_stoneGlowOnA',
+      'obj_lampRedstoneOn',
+      'obj_torchA',
+      'obj_endRodA',
+      'fx_mcLavaStill08',
+      'tile_seaLanternSorenCourtyardA',
+    ]) {
+      final light = shipped.ofTexture(lamp).lamp!;
+      expect(light.strength, inInclusiveRange(1, 6), reason: lamp);
+      expect(light.reach, inInclusiveRange(4, 12), reason: lamp);
+    }
+    final gold = shipped.ofTexture('tile_stoneGlowOnA').lamp!.colour;
+    expect(gold[0], greaterThan(gold[1]));
+    expect(gold[1], greaterThan(gold[2]));
+    for (final other in [
+      'obj_lampRedstoneOff',
+      'tile_stoneGlowA',
+      'obj_bannerTorchA',
+      'tile_stoneBrick',
+    ]) {
+      expect(shipped.ofTexture(other).lamp, isNull, reason: other);
+    }
+  });
+
   test('the panes of the sets are glass', () {
     for (final pane in [
       'tile_windowsPurpleVillagePyramidBeacon105_alp',

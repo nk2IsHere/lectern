@@ -79,6 +79,10 @@ final class BlockLight extends EnvLight {
   final Float32List _at, _facing;
   final double _power;
 
+  // The lists of its place and axes, which hold plain numbers.
+  late final _p = position as Float64List, _x = axisX as Float64List;
+  late final _y = axisY as Float64List, _z = axisZ as Float64List;
+
   /// The share of its strength, 0 to 1, and the one it goes to.
   double _level = 0, _goal = 0;
   double _score = 0, _factor = 1;
@@ -96,7 +100,7 @@ final class BlockLight extends EnvLight {
 
   /// Places the light by the matrix [w] of its agent.
   void _place(Float32List w) {
-    final p = position, x = axisX, y = axisY, z = axisZ, a = _at, f = _facing;
+    final p = _p, x = _x, y = _y, z = _z, a = _at, f = _facing;
     for (var k = 0; k < 3; k++) {
       p[k] = a[0] * w[k] + a[1] * w[4 + k] + a[2] * w[8 + k] + w[12 + k];
       z[k] = f[0] * w[k] + f[1] * w[4 + k] + f[2] * w[8 + k];
@@ -112,7 +116,8 @@ final class BlockLight extends EnvLight {
     version++;
   }
 
-  static double _unit(List<double> v) {
+  static double _unit(Float64List v) {
+    // alloc: a lamp whose agent moved
     final l = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (l < 1e-6) return 0;
     v
@@ -122,7 +127,7 @@ final class BlockLight extends EnvLight {
     return l;
   }
 
-  static void _cross(List<double> a, List<double> b, List<double> out) => out
+  static void _cross(Float64List a, Float64List b, Float64List out) => out
     ..[0] = a[1] * b[2] - a[2] * b[1]
     ..[1] = a[2] * b[0] - a[0] * b[2]
     ..[2] = a[0] * b[1] - a[1] * b[0];
@@ -143,13 +148,15 @@ final class BlockLights {
   // alloc: once per builder memory
   final _all = KeptList<BlockLight>();
 
-  /// The lights by the row id of their draw.
+  /// The lights by the row id of their draw, of the last gathering and of the
+  /// one before.
   // alloc: once per builder memory
-  final _ofDraw = <int, List<BlockLight>>{};
+  var _ofDraw = <int, List<BlockLight>>{}, _ofLast = <int, List<BlockLight>>{};
 
-  /// The lamps of a mesh's batches in its own space, null while they are read.
+  /// The lamps of a mesh in its own space by its batch, null while they are
+  /// read. They go with the mesh.
   // alloc: once per builder memory
-  final _places = <(MeshStreams, int), Float32List?>{};
+  final _places = Expando<Map<int, Float32List?>>('lamps of a mesh');
   bool _arrived = false;
 
   /// The scene's own lights of the last frame.
@@ -174,7 +181,10 @@ final class BlockLights {
   // alloc-cold: a change of the drawn meshes, of a swapped texture or of the
   // look.
   void _gather(BuildFrame f, List<MeshDraw> draws, SurfaceLook surfaces) {
-    if (!identical(surfaces, _surfaces)) _ofDraw.clear();
+    final last = _ofDraw;
+    if (!identical(surfaces, _surfaces)) last.clear();
+    _ofDraw = _ofLast..clear();
+    _ofLast = last;
     _from = draws;
     _surfaces = surfaces;
     _arrived = false;
@@ -189,9 +199,9 @@ final class BlockLights {
         if (now != own) lamp = surfaces.lampOf(now);
       }
       if (lamp == null || lamp.strength <= 0) continue;
-      final had = _ofDraw[d.rowId];
+      final had = last[d.rowId];
       if (had != null && had.isNotEmpty && identical(had.first._values, lamp)) {
-        _all.addAll(had);
+        _all.addAll(_ofDraw[d.rowId] = had);
         continue;
       }
       final places = _placesOf(f, d);
@@ -228,18 +238,18 @@ final class BlockLights {
 
   // alloc-cold: once per batch that glows.
   Float32List? _placesOf(BuildFrame f, MeshDraw d) {
-    final key = (d.mesh, d.batchIndex);
-    if (_places.containsKey(key)) return _places[key];
-    _places[key] = null;
+    final of = _places[d.mesh] ??= {}, batch = d.batchIndex;
+    if (of.containsKey(batch)) return of[batch];
+    of[batch] = null;
     final read = _read(f.builder.assets.dir, d);
-    if (read is Float32List?) return _places[key] = read ?? Float32List(0);
+    if (read is Float32List?) return of[batch] = read ?? Float32List(0);
     read.then(
       (places) {
-        _places[key] = places ?? Float32List(0);
+        of[batch] = places ?? Float32List(0);
         _arrived = true;
       },
       onError: (Object _) {
-        _places[key] = Float32List(0);
+        of[batch] = Float32List(0);
       },
     );
     return null;
@@ -329,7 +339,8 @@ final class BlockLights {
     }
     _setPlanes(f);
     _score(f.cameraState.position, factor, check);
-    _choose(surfaces.blockLights, surfaces.blockShadows);
+    // Where the sun leaves little of the lamps their shadows do not show.
+    _choose(surfaces.blockLights, factor < 0.5 ? 0 : surfaces.blockShadows);
     final step = f.source.step / _fade;
     final all = _all, out = shown..clear();
     for (var i = 0; i < all.length; i++) {

@@ -433,6 +433,14 @@ draw anew (`takeSurfaces`).
 - **Ambient occlusion.** The shader reads the shipped occlusion buffer once and multiplies the light of the surroundings
   and the reflected sky with it. The value `occlusion` of the look is its power. The sun is not dimmed by it, as in the
   shipped shading. In Beacon Town it is 0.5 in a corner and ends about half a block away from it.
+- **Block lights** (`lamp` in `materials.yml`, `builder/block_lights.dart`). `lamp_places.dart` finds the blocks of a
+  glowing texture in the triangles of a mesh, read beside the frames. Blocks that touch are one lamp, and a long row or a
+  lake of lava is one per three blocks. A lamp in a wall is a wide spot before its face, which keeps its light out of the
+  room behind. The lamps join the frame's light list after the scene's own lights, with their grid, shadows and air. A
+  lamp within 2.5 units of a small light that the scene places has none. The budget of the option Block Lights goes to
+  the lamps that are near and strong in the view, 24 with 3 shadows at medium. They fade over 0.4 seconds at its border
+  and show at once after a cut. `light.blocks` of a mood is their factor. A table entry with `emissive` replaces the
+  emission of the game's own data.
 - **Glow.** The second target of the main pass receives the glow in x and the share of a bright highlight in y.
 - **Glass** (`glass` in `materials.yml`). A pane has a reflectance of its own and each block of it leans a little, with a
   soft wave in it. The reflection leaves out the light of the ground, which keeps the dark parts of the pane clear. The
