@@ -70,7 +70,11 @@ final class SurfaceValues {
 /// The look of glass, which has no metalness and lets no light through as a
 /// leaf does.
 final class GlassValues {
-  const GlassValues({this.reflectance = 0.08, this.refraction = 5});
+  const GlassValues({
+    this.reflectance = 0.08,
+    this.refraction = 5,
+    this.shadow = 0,
+  });
 
   /// The share of the light that a pane reflects straight on, up to
   /// [mostReflectance]. It grows towards a flat angle.
@@ -79,6 +83,11 @@ final class GlassValues {
   /// The most pixels of a frame 1080 high by which a see-through pane shifts
   /// the scene behind it, up to [mostRefraction].
   final double refraction;
+
+  /// The share of its own colour and of its frame that a see-through pane
+  /// gives the light of the key light that falls through it, 0 to 1. A pane
+  /// with 0 casts nothing, as in the shipped look.
+  final double shadow;
 
   static const mostReflectance = 0.25, mostRefraction = 8.0;
 }
@@ -125,7 +134,7 @@ abstract final class SurfaceBits {
   static const brightRoughness = (17, 10, 8), metalness = (17, 18, 7);
   static const subsurface = (17, 25, 7), emissive = (19, 9, 8);
   static const darkRoughness = (19, 17, 5), relief = (19, 22, 5);
-  static const emissiveFrom = (19, 27, 5);
+  static const emissiveFrom = (19, 27, 5), glassShadow = (16, 28, 4);
 
   /// The bits of the field word, `LIT_<NAME>` in the GLSL.
   static const inverted = 1 << 24, noGlow = 1 << 25, area = 1 << 26;
@@ -163,6 +172,7 @@ abstract final class SurfaceBits {
     );
     put(emissive, v.emissive / SurfaceValues.mostEmissive);
     put(relief, v.relief);
+    put(glassShadow, pane?.shadow ?? 0);
     put(emissiveFrom, v.emissiveFrom);
     words[16] |=
         (v.inverted ? inverted : 0) |

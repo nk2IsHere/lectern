@@ -127,6 +127,12 @@ enum FrameInput {
   /// its shadow map and the depth of a point.
   shadowCascades,
 
+  /// The light of the key light that glass lets through, a texture with a
+  /// square per cascade from left to right. It has the glass nearest to the
+  /// light, whose depth is in w. A point behind that depth takes the colour
+  /// as a factor of the key light. Only a frame with such glass has it.
+  glassShadow,
+
   /// The bits of the local lights of [LookLight.list] that reach each tile
   /// of 32 pixels and each of 16 slices, a 3D texture of 128 bits.
   lightGrid,

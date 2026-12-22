@@ -78,6 +78,8 @@ void main() {
     take(16, SurfaceBits.inverted);
     take(16, SurfaceBits.noGlow);
     take(16, SurfaceBits.area);
+    final (word, bit, count) = SurfaceBits.glassShadow;
+    take(word, ((1 << count) - 1) << bit);
     take(16, SurfaceBits.glass);
   });
 
@@ -97,6 +99,15 @@ void main() {
     final draw = File('$effectsDir/mesh/mesh_lit.frag').readAsStringSync();
     expect(draw, contains('25, 7) * ${GlassValues.mostRefraction} / 1080.0'));
     expect(glsl, contains('* ${SurfaceValues.mostEmissive}'));
+  });
+
+  test('glass.vert reads the share of the shadow as it is packed', () {
+    final (word, bit, count) = SurfaceBits.glassShadow;
+    expect(word, 16);
+    expect(
+      File('$effectsDir/depth/glass.vert').readAsStringSync(),
+      contains('bitfieldExtract(Standard.bits.x, $bit, $count)'),
+    );
   });
 
   test('a block without values keeps its bytes', () {

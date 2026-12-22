@@ -184,10 +184,15 @@ class MaterialTable extends SurfaceLook {
   // alloc-cold: once per entry of the file.
   static GlassValues _glass(Map<Object?, Object?> g, String where) {
     const own = GlassValues();
-    final of = _reader(g, 'glass', where, const {'reflectance', 'refraction'});
+    final of = _reader(g, 'glass', where, const {
+      'reflectance',
+      'refraction',
+      'shadow',
+    });
     return GlassValues(
       reflectance: of('reflectance', own.reflectance),
       refraction: of('refraction', own.refraction),
+      shadow: of('shadow', own.shadow),
     );
   }
 

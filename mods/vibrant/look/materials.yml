@@ -26,6 +26,8 @@
 #              reflectance  the share of the light that a pane reflects straight on, up to 0.25
 #              refraction   the most pixels of a frame 1080 high by which a see-through pane shifts what is behind it,
 #                           up to 8
+#              shadow       the share of its colour and of its frame that a see-through pane gives the sunlight behind
+#                           it, 0 for a pane without a shadow
 # light        shipped for a texture that keeps the light of the original game
 fallback: {metalness: 0, roughness: [0.75, 0.9], relief: 0.3}
 materials:
@@ -78,8 +80,10 @@ materials:
   - {match: ['tile_brickNether*'], roughness: [0.5, 0.8], relief: 0.5}
 
   # Glass, ice and water.
-  - {match: ['tile_window*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5}}
-  - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: {reflectance: 0.1, refraction: 5}}
+  # The large window of the treasure room, whose warm light is a part of the scene.
+  - {match: ['tile_windowsOrderHall*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 0.7}}
+  - {match: ['tile_window*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
+  - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
   - {match: ['tile_ice*', 'obj_frozen*'], roughness: [0.12, 0.35], relief: 0.25}
   - match: ['fx_water*', 'tile_water*', 'obj_water', 'obj_ocean*']
     roughness: 0.07

@@ -12,6 +12,7 @@ import '../shader_index.dart' show programPixelName;
 import 'effect_look.dart' show lookOpaque;
 import 'effect_passes.dart';
 import 'frame_targets.dart';
+import 'glass_shadow.dart';
 import 'lit_effect.dart' show takesAir;
 import 'local_shadow_passes.dart';
 import 'mesh_draws.dart';
@@ -544,5 +545,6 @@ void addPotentialDraws(
     if (p != null) out.add(p);
   }
   add(2, localShadowClipPlanes);
+  addPotentialGlass(f, d, out);
   if (d.cinRig != null && !d.translucent) add(1);
 }

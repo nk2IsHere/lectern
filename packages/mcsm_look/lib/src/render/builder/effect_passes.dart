@@ -198,7 +198,7 @@ class BuildFrame {
   /// defaults are the treasure room's unfitted key light and no buffers.
   KeyShadow keyShadow = KeyShadow.unfitted();
   Map<String, LightShadow> lightShadows = {};
-  TextureRef? lightDepthParameters, shadowCascades;
+  TextureRef? lightDepthParameters, shadowCascades, glassShadow;
 
   /// The cinematic rigs' shadow: the moment map the cin-lit draws read
   /// (Sampler_sEVSMShadow1) and its world-to-shadow rows per rig agent.

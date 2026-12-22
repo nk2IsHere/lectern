@@ -67,7 +67,14 @@ DrawPlan? meshDrawPlan(
       had != null &&
           had.inputs.asks(d, passType, staticRequest, dynamicRequest, blendMode)
       ? had.inputs.choice
-      : _program(f, d, passType, staticRequest, dynamicRequest, blendMode);
+      : _program(
+          f,
+          d,
+          passType == glassPassType ? 0 : passType,
+          staticRequest,
+          dynamicRequest,
+          blendMode,
+        );
   final programKey = choice?.program?.key;
   if (programKey == null) {
     // A material without the pass draws nothing in it (the exe walks the
@@ -218,7 +225,7 @@ DrawPlan? _newMeshDrawPlan(
 ) {
   final label = d.label;
   final warnings = f.context.warnings.length;
-  final effect = passEffect(passType)!;
+  final effect = passEffect(passType) ?? 0;
   final surfaces = passType == 0 ? surfaceValues(f, d) : null;
   final lightVariant = d.lightmap != null ? 1 : 2;
   // A pulled pass draws the effect's pulled form.
@@ -237,6 +244,7 @@ DrawPlan? _newMeshDrawPlan(
       _depthDraw(f, d, key, preZ: false) ??
           _depthLibraryEffectDraw(f, d, key, 5),
     7 => _linearDepthDraw(f, d, key),
+    glassPassType => glassEffect,
     _ => null,
   };
   if (effectDraw == null) {
