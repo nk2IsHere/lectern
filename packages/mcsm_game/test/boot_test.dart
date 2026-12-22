@@ -360,4 +360,25 @@ void main() {
     ''');
     expect(out.skip(out.length - 2), ['Minecraft101', '4']);
   });
+
+  // A debug start and a playthrough without a pick write no Player Choice
+  // of their own, and PlayerChoice.lua takes Jesse's gender from the slot.
+  for (final (layer, choice) in [('ep101_male', '4'), ('ep101_female', '1')]) {
+    test('a new slot of $layer holds the first look of its Jesse', () {
+      final root = Directory.systemTemp.createTempSync('boot_layer');
+      addTearDown(() => root.deleteSync(recursive: true));
+      Link('${root.path}/$layer').createSync(fx.path);
+      final g =
+          GameSession('${root.path}/$layer', log: (_) {}, time: () => 1000)
+            ..bootDebugEntry('Minecraft101', 'next.lua', null)
+            ..tick();
+      expect(
+        g.lua.sm.doString('''
+          local meta = BundleGetResource("saveslot1.bundle", "metadata_slot.prop")
+          return tostring(PropertyGet(meta, "Player Choice"))
+        '''),
+        [choice],
+      );
+    });
+  }
 }

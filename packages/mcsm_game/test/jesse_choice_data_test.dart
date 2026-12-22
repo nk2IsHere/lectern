@@ -40,7 +40,7 @@ void main() {
   }
 
   group('S2', () {
-    final slice = '${gameDir()}/ep201';
+    final slice = '${gameDir()}/ep201_male';
     final ready = (overlayGameFile(slice, 'manifest.json') != null);
     const skin =
         'material_skM1_jesse201_head_skM1_jesse201_skinA_M - Diffuse Texture';
@@ -63,10 +63,48 @@ void main() {
       expect(slotChoice(g), '7');
       expect(jesseTexture(g, skin), 'skM1_jesse201_skinA.d3dtx');
     }, skip: !ready);
+
+    // The female head has no nose of its own. PlayerChoice.lua shows her
+    // nose's mesh and her short sleeves for choices 1 to 6
+    // (PlayerChoice_SetGenderSpecificMesh).
+    for (final (layer, choice, female) in [
+      ('ep201_male', '7', false),
+      ('ep201_female', '1', true),
+    ]) {
+      final root = '${gameDir()}/$layer';
+      test('a debug start of $layer dresses its own Jesse', () {
+        final g = GameSession(root, log: (_) {}, timeSeed: fixedTimeSeed)
+          ..bootDebugEntry(
+            'Minecraft201',
+            'BeaconTown.lua',
+            "LogicSet('1 - Jump To Beacontown Freewalk', true)",
+          );
+        expect(slotChoice(g), choice);
+        expect(jesseTexture(g, skin), 'skM1_jesse201_skinA.d3dtx');
+        for (final (mesh, visible) in [
+          ('nose', female),
+          ('armLeftShortSleeves', female),
+          ('armLeftDefault', !female),
+        ]) {
+          expect(
+            g
+                .agentProps('Jesse')
+                .get(symbolOfLua('Mesh skM1_jesse201_$mesh - Visible'))
+                ?.value,
+            visible,
+            reason: mesh,
+          );
+        }
+        expect(
+          g.runtime.properties('logic_game')['logic_genderSFX'],
+          female ? 0.0 : 1.0,
+        );
+      }, skip: overlayGameFile(root, 'manifest.json') == null);
+    }
   });
 
   group('S1', () {
-    final slice = '${gameDir()}/ep101';
+    final slice = '${gameDir()}/ep101_male';
     final ready = (overlayGameFile(slice, 'manifest.json') != null);
     const texture = 'skM1_jesse - Texture';
 
