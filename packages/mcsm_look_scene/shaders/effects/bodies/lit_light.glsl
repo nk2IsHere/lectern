@@ -304,6 +304,8 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float under = float(Scene.lookCaustics >> 24u) / 126.0;
   if (under > 0.0) {
     under *= mix(0.15, 1.0, step(0.7, m.side.y));
+    // The first cell of the pixel. Without a style of cells it is a texel.
+    vec3 place = litPlace(g, cells, position, 0);
     float line = causticsAt(place.xz + place.y * 0.3, Scene.sMaterialSceneTime, length(toX) + length(toY));
     sum.diffuse *= 1.0 + under * (2.2 * line - 0.5);
   }

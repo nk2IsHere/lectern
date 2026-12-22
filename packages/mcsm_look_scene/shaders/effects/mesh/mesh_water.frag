@@ -300,7 +300,9 @@ void main() {
     // as a block's side lies between two texels.
     vec3 texelAt = mix((floor(bed * 16.0) + 0.5) / 16.0, bed, step(0.7, abs(up)));
     vec3 sun = LightEnv.sLightEnvKeyDirection;
-    float lit = litKeyShadow(bed, texelAt, Scene.lookLight.w > 0.0 ? 1.0 : 0.0, up, toX, toY);
+    // The grid has no way along its texels, thus the one cell stays in place.
+    LitCells one = LitCells(Scene.lookLight.w > 0.0 ? 1 : 0, vec2(1.0));
+    float lit = litKeyShadow(grid, one, one.count > 0 ? texelAt : bed, up, toX, toY);
     // The sides of the blocks get little of it.
     lit *= mix(0.15, 1.0, step(0.7, up.y)) * step(0.05, dot(up, sun));
     lit *= web * smoothstep(0.0, 0.2, through) * exp(-through / (1.5 * depthOf));
