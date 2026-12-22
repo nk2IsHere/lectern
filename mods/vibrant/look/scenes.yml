@@ -115,11 +115,12 @@ groups:
     scenes: [adv_rivalTown, adv_prisonMaze, adv_previouslyOnPrisonMaze]
     fog: {sun: 4.0, ambient: 0.25}
     # White blocks in a low sun would lose their texture.
-    light: {sun: 1.05}
+    light: {sun: 0.95, ambient: [1.3, 1.32, 1.35]}
   open_rooms:
-    # Rooms that the sun enters through a large opening. The lights that stand for its reflection are no lamps.
+    # Rooms that the sun enters through a large opening. The camera looks at the opening, where even thin air scatters so
+    # much light that the whole room looks smoky and black turns grey. They have clear air.
     scenes: [adv_orderHallTreasureRoom201, adv_nextTimeOnMC203, adv_nextTimeOnMC204]
-    fog: {sun: 1.0, ambient: 0.12, lamps: 0.3}
+    fog: {density: 0, scene_share: 0}
   night:
     scenes: [adv_beaconTownAlley, adv_beaconTownRebuilt, adv_beaconTownTwistedNight, adv_seaTempleOcean, adv_wonderland,
       adv_wonderlandForest]
