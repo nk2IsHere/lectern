@@ -34,7 +34,8 @@ and the tools read.
   `slice_lua_files.dart`, `slice_episode.dart` and `lua_names.dart` beside it.
 - `tools/mcsm/lib/src/slice/slice_season.dart` — `SliceSeason`, the tables the slicer takes from a season's Lua rather
   than its data.
-- `packages/mcsm_setup` — the setup's search for the installs and their checks (below, "Finding the installs").
+- `packages/mcsm_setup` — the setup's search for the installs and their checks (below, "Finding the installs") and the
+  installer of the player's mods in `lib/src/mods/` (below, "The player's mods").
 - `packages/mcsm_paths` — `mcsmData()`, `mcsmPath(...)`, `gameDir()`, `convertedSlice(name, season:)`, the game
   folder's reads (`sliceGameFile`, `sliceEntries`, `GameFile`), the archive forms (`packOverlay`, `unpackOverlay`) and
   `gameFormat`.
@@ -434,6 +435,38 @@ season's install of the same places without the options and without the checks.
   own files; the mod's own layer does not read it, nor its Dart packages in `packages/`. `sliceEntries(..., mods:
   false)` lists without the mods on top. The cook reads no mod Lua: a mod's records and dialogs alone make an episode's
   cooked records stale.
+
+### The player's mods
+
+The mods that a player adds ([design](../superpowers/specs/2026-12-21-player-mods-design.md)) are outside the game folder,
+in `$MCSM_DATA/mods/<id>/` (`playerModsDir`). `PlayerMods` (`mcsm_paths`) reads them. Its `root` is null in every tool,
+test and gate, which then see no player's mod. Only the player sets it ([player](player.md) "The Mods page") and passes
+it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed` carries it to the workers.
+
+| file in the mods folder | content |
+|---|---|
+| `<id>/` | A mod's files, which Lectern does not change. |
+| `mods.json` | Each mod's switch and the values of its options, in the player's order. The first mod is the highest. |
+| `errors.json` | The number of errors of each mod in the last session, the first one's text and whether the mod was stopped. |
+| `.prepared/<id>/` | The mod's prepared textures. |
+| `.staging-<number>/` | A mod during its checks. The next install deletes one that a stop left. |
+| `.session` | The mark of a session with mods. |
+
+- A player's mod is no overlay. `SliceOverlays` puts only `.prepared/<id>/` on top of the stack, for a mod that is on,
+  has no problem and depends on an overlay of the stack. The mod's Lua and its screens are read through
+  `PlayerMod.file` and `PlayerMod.list`, which look in the mod's folder of each overlay (`ep201/`, `s2/`) before the
+  mod's own folder. A mistake in `metadata.yml` or `options.yml` gives the mod a `problem` and stops nothing.
+- `PlayerMods.hashOf` hashes a mod's files for the headers of snapshots and recordings. A picture counts with its name
+  and size alone, as a texture pack may have several GB.
+- `ModInstaller` (`mcsm_setup`) unpacks a zip or copies a folder into the staging folder, checks it and renames it into
+  place. The id is the folder's name, or the zip's name without a folder in it. The checks refuse a path that leaves the
+  folder, a link, two paths that differ in case alone, a file kind that a mod does not have, more than 8 GB or 100,000
+  files, a picture over 512 MB or 4096 pixels, a text over 32 MB, a Lua file that is no text or does not compile, a
+  module file without its shipped script, a screen that does not parse, an `api` above the player's and the id of one of
+  our own overlays. The sizes are counted while the files are unpacked. Files that start with a dot and `__MACOSX` are
+  left out. A texture's name that no installed season has is a warning.
+- `mcsm mods check <folder or zip> [--game=<game folder>]` runs the same checks for a mod's author, prints the warnings
+  and the reason of a refusal and exits with 1 for a refused mod. It installs nothing.
 
 ### The game tools
 

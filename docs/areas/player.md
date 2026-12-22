@@ -30,6 +30,10 @@ replays.
   - `update/`: the player's updates (`updater.dart`) and their rows and line (`update_rows.dart`), over
     `packages/mcsm_update` (the signed `release.json`, the check, the download, the bundle made from it and the swap
     that `mcsm self-update` runs).
+  - `mods/`: the mods that the player added. `mods_rows.dart` makes the tab Mods and a mod's page, `menu_mods.dart` adds,
+    switches, orders and removes them in the main menu, `play_mods.dart` changes their options in play,
+    `mod_notice.dart` keeps their errors and shows a mod that stopped and `mods_mark.dart` holds the mark of a session
+    with mods.
   - `platform/`: the input map, the player's bindings (`bindings.dart`), the device touched last (`active_input.dart`),
     the game's cursor from the pointer's travel (`pointer_travel.dart`), the viewport and the window mode
     (`window_mode.dart`, `window_host.dart`).
@@ -260,6 +264,7 @@ bad command line exits with code 64.
 | `--audio=on\|off\|mute` | `mute` renders and paces the audio at volume 0. An unattended real-time run is silent unless asked; a capture renders its `audio.wav` either way. |
 | `--mixer=native\|dart` | The native mixer (default) or the Dart engine ([audio](audio.md)). |
 | `--sim=`, `--plan-build=isolate\|inline` | The sim and S2's frame plan on their own isolates (real time) or on the UI isolate (a capture). |
+| `--mods=on\|off` | The mods that the player added. On by default only in a start without `--start`, `--load`, `--start-at`, `--route`, `--input`, `--capture` and `--background=on`. |
 | `--snapshots=on\|off\|read\|write` | Read: `--start-at` starts from the latest snapshot. Write: snapshots in `<run>/snapshots` at scene opens and every 180 s. A capture only reads. |
 | `--preload=on\|off`, `--prewarm=on\|off` | Audio decoded ahead and scenes made ready before their switch; a capture does neither. |
 | `--render-quality=<1-9>` | S1's Render Quality without changing the prefs ([post](../formats/telltale/visual/post.md) "Render Quality"). |
@@ -878,6 +883,7 @@ Nintendo's face buttons go by position, B at the bottom and A at the right.
 | Display | Subtitles and their size, the window mode, the brightness, the main menu's look and the HDR mod's rows. |
 | Graphics | The graphics options, with Game Anti-Aliasing and Interface Anti-Aliasing after Shadow Edges. |
 | Gameplay | Invert Y, the reticle's hint dots, Keep Action Selection and Enable Developer Options. |
+| Mods | The mods that the player added ("The Mods page" below). |
 
 The tabs hold the items of the game's settings pages with their labels and tooltips (both seasons' Menu_Options.lua) and
 the player's own options (`settings_tabs.dart`). The game's prefs are written into both seasons' stores as their Options
@@ -953,12 +959,40 @@ while the view has no swapchain, then stays SDR with a log line. A build-time mo
 `UiSettingsExtensions` (mcsm_ui: rows, pages and the render options), `FrameOutputs` (mcsm_look_scene: the renderer's
 last pass) and the runners' channel `mcsm/display` (`range`, `changed`, `setRange`; [engine](engine.md)).
 
+#### The Mods page
+
+The tab Mods ([design](../superpowers/specs/2026-12-21-player-mods-design.md)) has Add a Mod, Get Help and a row for
+each mod of the player's mods folder ([pipeline](pipeline.md) "The player's mods") in the player's order. The mod at the
+top wins where two mods change the same thing. A mod's row has a switch, a yellow word for a mod that has a problem and
+a chevron. Enter, a pad's A or a click on the row opens the mod's page, left, right and a click on the box switch the
+mod (`UiSettingCheck.onOpen`). The panel shows the author, the version, the description, the seasons and the state, On,
+Off, Needs a newer Lectern, Not for the installed seasons or Stopped with the reason. The mod's page has the rows of its
+`options.yml` with Reset to Defaults, then Move Up, Move Down, Open Folder, Copy Error and Remove. Switches and options
+count as changes that Restore undoes. The order, a new mod and a removed one do not.
+
+Add a Mod takes a zip, or a folder with F or a pad's Y. The checks run on a worker isolate. A popup then shows the title,
+the author, the seasons, up to two warnings and the line about the story and the saves. For an installed mod it shows
+both versions. Cancel has the focus. A mod that a check refuses shows its reason and nothing is installed. The mod's
+own texts go through `plainMarkup`, which keeps the characters of the game's markup as plain text.
+
+In play the same tab shows the mods with their switches greyed and "Change mods from the main menu.". Only the options
+change there. The page keeps the value in `mods.json` and sends it to the sim as an event of the UI model's screen
+`player_mods`. That screen holds each failed mod's number of errors, its first error and whether it was stopped.
+`ModNotice` watches it during a session. It drops the errors of the session before, keeps a mod's first error and its
+stop in `errors.json` as they happen and the final count at the session's end. A mod that stopped shows once per session
+as a notice in the look of the game's own notifications, one bar below their place, for 7 s.
+
+A session with a mod that applies to its slice sets the mark `.session` in the mods folder before the sim starts.
+Closing the session or a quit of the program deletes it. A mark at the start of Lectern means that Lectern ended during
+such a session, and the main menu asks once whether to turn every mod off (`ModsMark`). A mod whose files do not read is
+off with its reason and Lectern starts without it. `--mods=off` starts Lectern without any mod and leaves the mark.
+
 #### Menu input and sounds
 
 The arrows and W and S move, left and right (A, D) step a value, Enter and Space press, Escape and Backspace go back and
 Q and E switch tabs. Delete clears a binding's slot or deletes the focused save, Shift with Delete its playthrough and R
 gives a changed binding its default. Delete is only for an action that deletes (`UiRowAction.deletes`). A row's other
-second actions, such as the setup's Choose Folder, Continue and Show Log, run by F and then G, and a pad's Y and X run
+second actions, such as Choose Folder, Continue and Show Log, run by F and then G, and a pad's Y and X run
 a row's first and second action of either kind. S2's PC menus map only the arrows, W, A, S, D, Q, E and Enter of the
 keys and put their legend's other actions on the mouse and on the pad's face buttons [LOCAL Input.lua, UI_Legend.lua].
 F and G, beside the movement keys, are our choice. The mouse moving over a control selects it, as S2's cursor does and a list
@@ -1364,7 +1398,8 @@ and pads on Windows need a run on the desktop.
   `pointer_scroll_test.dart`, `row_actions_test.dart`, `settings_changes_test.dart` and `credits_roll_test.dart`
   (mcsm_ui), `prompt_art_test.dart` (the mod's screens), `ui_pause_data_test.dart` (the mod), the app's `audio_output_test.dart`, `bindings_test.dart`,
   `credits_data_test.dart`, `game_menu_data_test.dart`, `menu_delete_data_test.dart`, `save_delete_data_test.dart` and
-  `debug/frame_recorder_test.dart` and mcsm_audio_out's `player_volume_test.dart` and `menu_music_test.dart`.
+  `debug/frame_recorder_test.dart`, `mods/` (the Mods page, which writes its pictures into the folder of
+  `MCSM_MODS_SHOTS`) and mcsm_audio_out's `player_volume_test.dart` and `menu_music_test.dart`.
 - The D1 reference and the capture sets ([testing](testing.md)). Real-time checks with recorded frames run one player at
   a time on the Mac.
 - An unattended real run of the main menu: `--background=on --menu-press=…` with `--window`, `--shot-scale=display` and
@@ -1451,6 +1486,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- The Mods page (`$MCSM_DATA/evidence/mods-page/`): checked in `test/app/mods/` over the converted game with keys, the
+  popups, a real zip through the installer and the pictures at 1920 by 1080, the notice over a plain ground. Not checked:
+  a running Lectern, the file and folder pickers, Open Folder and Get Help, a pad and a click on this tab (the kit's
+  `settings_open_check_test.dart` covers the row), a quit by the window's button, a kill during a session with mods,
+  Windows and Linux, and a real mod's error on its way from the sim to the notice.
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
   live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its
