@@ -32,7 +32,8 @@ vec3 litReflectance(vec3 f0, float roughness, float nv) {
   vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
   float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
   vec2 ab = vec2(-1.04, 1.04) * a + r.zw;
-  return f0 * ab.x + ab.y;
+  // A black metal has no reflection at the edge either.
+  return f0 * ab.x + ab.y * clamp(20.0 * f0, 0.0, 1.0);
 }
 
 float litNoise(vec2 cell) {
