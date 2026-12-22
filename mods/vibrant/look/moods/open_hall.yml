@@ -1,0 +1,3 @@
+# Rooms that the sun enters through a large opening. The camera looks at the opening, where even thin air scatters so
+# much light that the whole room looks smoky and black turns grey. They have clear air.
+fog: {density: 0, scene_share: 0}

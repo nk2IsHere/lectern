@@ -86,6 +86,20 @@ extension _TtModLook on LookPasses {
   }
 }
 
+// alloc: the display steps are made each frame
+/// The `FramePost` block of [post] with the look's grading [grade].
+Uint8List _gradingOf(
+  PostColor post,
+  LookGrade? grade, {
+  required bool carry,
+  required bool extended,
+}) {
+  if (grade == null && extended) return post.framePostExtended();
+  final block = post.framePost(carry: carry || extended).buffer.asUint8List();
+  grade?.write(block, displayValues: true);
+  return extended ? extendedFramePost(block) : block;
+}
+
 /// The brightness of the scene's grading, kept while its constants hold.
 // alloc: once
 final _modGrey = KeptGreyStops();

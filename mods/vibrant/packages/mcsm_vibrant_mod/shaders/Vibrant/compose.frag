@@ -1,7 +1,6 @@
 #version 460 core
 // The scene with the look, before the scene's own grading. It adds the bloom
-// and applies the exposure in linear light. The filmic curve of Uchimura can
-// shape the brightness with the hue kept.
+// and applies the exposure in linear light.
 precision highp float;
 #include "Vibrant/bodies/display_values.glsl"
 
@@ -12,12 +11,6 @@ uniform Compose {
   // x the log2 luminance that needs no adaptation, y the strength of the
   // bloom, z 1 for display values
   vec4 scene;
-  // The curve's contrast, the start and the length of its linear part and
-  // the power of its toe
-  vec4 curve;
-  // x the strength of the curve, y the factor that keeps a middle grey, z the
-  // end of the linear part, w its value there
-  vec4 shoulder;
 } cb0;
 
 uniform texture2D scene; // t0
@@ -33,13 +26,6 @@ uniform sampler s2;
 layout(location = 0) in vec4 uv;
 layout(location = 0) out vec4 color;
 
-float filmic(float x) {
-  float a = cb0.curve.x, m = cb0.curve.y, end = cb0.shoulder.z, at = cb0.shoulder.w;
-  if (x >= end) return 1.0 - (1.0 - at) * exp(-a * (x - end) / (1.0 - at));
-  float line = m + a * (x - m);
-  return mix(m * pow(x / m, cb0.curve.w), line, smoothstep(0.0, m, x));
-}
-
 void main() {
   vec3 c = max(texelFetch(sampler2D(scene, s0), ivec2(gl_FragCoord.xy), 0).rgb, 0.0);
   bool display = cb0.scene.z > 0.5;
@@ -49,9 +35,5 @@ void main() {
   float stops = clamp((cb0.scene.x - adapted) * cb0.exposure.y,
                       cb0.exposure.z, cb0.exposure.w);
   c *= exp2(cb0.exposure.x + stops);
-  if (cb0.shoulder.x > 0.0) {
-    float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
-    c *= mix(1.0, filmic(l) * cb0.shoulder.y / l, cb0.shoulder.x);
-  }
   color = vec4(display ? toDisplay(c) : c, 1.0);
 }

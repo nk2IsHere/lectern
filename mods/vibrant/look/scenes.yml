@@ -1,132 +1,26 @@
-# The values of the look. A scene takes the defaults, then the values under display_values when its shading runs in
-# display values, then those of each group that lists it and then its own values under scenes. The player reads the file
-# again when an option of the look changes, so a value can be tuned while the game runs.
-defaults:
-  bloom:
-    # The factor of the bloom that is added to the scene.
-    strength: 0.55
-    # The share of the light over the threshold that blooms on any surface, for highlights far above a sunlit white
-    # block. The emissive value of a block in materials.yml decides what blooms as a lamp.
-    bright: 1.0
-    # The brightness from which a pixel blooms, in linear light with 1 for white and the half width of its soft start.
-    threshold: 4.0
-    knee: 0.5
-    # The share of the highlights of the sun and of the lamps that blooms.
-    highlights: 0.5
-    # The factor of the light of a glowing surface that blooms at any brightness. A block that materials.yml makes
-    # emit has a quarter of it, as its light is brighter.
-    glow: 1.5
-  light:
-    # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
-    sun: 1.2
-    lamps: 1.1
-    # The light in the shade as factors of the scene's own for red, green and blue. A shaded texture must stay readable.
-    ambient: [1.9, 1.92, 1.95]
-    # The power of the ambient occlusion in the shade, 1 for the original game's. Higher values darken corners, the feet
-    # of characters and the underside of roofs.
-    occlusion: 1.0
-    # The light of windows and lamps that the game's own data makes emit.
-    emissive: 1.6
-    # The strength of the blocks' relief.
-    relief: 0.7
-    # The reflected sky above, at the horizon and the ground below, as factors of the light in the shade, with its
-    # strength.
-    zenith: [1.0, 1.12, 1.3]
-    horizon: [1.9, 1.95, 2.0]
-    ground: [0.55, 0.52, 0.46]
-    sky: 0.8
-    # The strength of the skyline and the clouds that metal, glass and polished blocks reflect.
-    skyline: 0.7
-    # The strength of the highlights of the sun and of the lamps.
-    highlights: 0.7
-    # The brightness from which a highlight blooms.
-    bloom_from: 2.0
-    # The strength of the light through leaves.
-    through: 1.0
-    # The reflectance of a surface that is no metal, 0.04 for stone and glass.
-    reflectance: 0.04
-  shadow:
-    # blocky for whole texels in the light or in the shade, crisp, or soft as in the original game. Blocky holds for the
-    # sun and for the lamps with a shadow. Characters show the soft shadows of the original game on themselves.
-    style: blocky
-    # The texels per block of the blocky style.
-    texels: 16
-    # The contrast of the crisp edge, 1 for the original game's.
-    contrast: 3.0
-  exposure:
-    # A correction in stops that always applies.
-    compensation: 0.0
-    # The log2 luminance of a scene that needs no adaptation.
-    key: -1.5
-    # The share of the difference to the key that the adaptation removes, with its lowest and highest result in stops.
-    adaptation: 0.25
-    lowest: -0.1
-    highest: 0.25
-    # The speed of the adaptation per second towards a brighter and a darker scene.
-    brighter: 3.0
-    darker: 1.5
-  curve:
-    # The share of a filmic curve on the brightness before the scene's own grading, which stays the base of the look.
-    strength: 0.0
-    # From start on the curve is a line with the slope contrast, over length of the way to white.
-    contrast: 1.05
-    start: 0.22
-    length: 0.4
-    # The power of the curve below start. Higher values give darker shadows.
-    toe: 1.25
-  fog:
-    # The light that the air scatters per metre near the ground and its falloff per metre of height. The ground is at the
-    # lowest height of the camera so far in the scene. A value base sets a fixed height in its place.
-    density: 0.002
-    height_falloff: 0.025
-    # The share of the scene's own fog density that adds to density. A scene whose fog starts far away adds little.
-    scene_share: 0.3
-    # The depth in metres at which the fog stops growing. The scene's own fog goes on behind it.
-    distance: 150
-    # The share of the fog before the sky and the clouds.
-    sky: 0.5
-    # The strength of the light from all sides in the air, in the colour of the scene's fog or of its ambient light. It
-    # gives the haze of the distance its colour.
-    ambient: 0.35
-    # The strength of the beams of the key light and of spot lights that are too large for a lamp. The groups below hold
-    # the scenes whose key light comes from a sky.
-    sun: 1.0
-    # The share of the light that goes on in its direction, 0.75 as in Minecraft. Higher values keep the air clearer with
-    # the sun behind the camera and give a narrower glow around it.
-    anisotropy: 0.75
-    # The part of the key light's colour that turns to grey in the air.
-    whiten: 0.15
-    # The strength of the halo in the air around lamps and torches, and the largest radius of a light that counts as a
-    # lamp.
-    lamps: 1.0
-    largest_lamp: 60
-display_values:
-  bloom: {bright: 0, highlights: 0}
-# The scenes of Season Two whose key light with a shadow comes from a sky. The other scenes have no such light or have it
-# in a closed place.
-groups:
-  noon:
-    # Clear air with a pale distance.
-    scenes: [adv_beaconTown, adv_beaconTownOutskirts, adv_keyArt201, adv_beaconTownDamaged, adv_previouslyOnBeaconTown201,
-      adv_previouslyOnBeaconTownDamaged202, adv_beaconTownTwisted, adv_beaconTownMapShopTwisted, adv_towerTwisted]
-    fog: {density: 0.001, sun: 3.0, whiten: 0.5, ambient: 0.6}
-  low_sun:
-    # A warm haze towards the sun and beams between houses.
-    scenes: [adv_rivalTown, adv_prisonMaze, adv_previouslyOnPrisonMaze]
-    fog: {sun: 4.0, ambient: 0.25}
-    # White blocks in a low sun would lose their texture.
-    light: {sun: 1.05}
-  open_rooms:
-    # Rooms that the sun enters through a large opening. The lights that stand for its reflection are no lamps.
-    scenes: [adv_orderHallTreasureRoom201, adv_nextTimeOnMC203, adv_nextTimeOnMC204]
-    fog: {sun: 1.0, ambient: 0.12, lamps: 0.3}
-  night:
-    scenes: [adv_beaconTownAlley, adv_beaconTownRebuilt, adv_beaconTownTwistedNight, adv_seaTempleOcean, adv_wonderland,
-      adv_wonderlandForest]
-    fog: {sun: 12.0, lamps: 5.0}
-scenes:
-  adv_seaTempleExterior:
-    # Large spot lights make the light from the surface of the sea.
-    fog: {density: 0.005, sun: 8.0, anisotropy: 0.6}
-  adv_orderHallTreasureRoomNight201:
-    fog: {sun: 8.0, lamps: 2.0}
+# The mood of each scene, a file of moods/ without its extension. A scene can change single values after it, such as
+# adv_rivalTown: {mood: golden_hour, light: {sun: 0.9}}. A scene without an entry has the mood baked_light when its
+# light is baked into the textures, else the values of moods/default.yml alone.
+adv_beaconTown: {mood: clear_noon}
+adv_beaconTownAlley: {mood: lamp_night}
+adv_beaconTownDamaged: {mood: clear_noon}
+adv_beaconTownMapShopTwisted: {mood: clear_noon}
+adv_beaconTownOutskirts: {mood: clear_noon}
+adv_beaconTownRebuilt: {mood: lamp_night}
+adv_beaconTownTwisted: {mood: clear_noon}
+adv_beaconTownTwistedNight: {mood: lamp_night}
+adv_keyArt201: {mood: clear_noon}
+adv_nextTimeOnMC203: {mood: open_hall}
+adv_nextTimeOnMC204: {mood: open_hall}
+adv_orderHallTreasureRoom201: {mood: open_hall}
+adv_orderHallTreasureRoomNight201: {fog: {sun: 8.0, lamps: 2.0}}
+adv_previouslyOnBeaconTown201: {mood: clear_noon}
+adv_previouslyOnBeaconTownDamaged202: {mood: clear_noon}
+adv_previouslyOnPrisonMaze: {mood: golden_hour}
+adv_prisonMaze: {mood: golden_hour}
+adv_rivalTown: {mood: golden_hour}
+adv_seaTempleExterior: {mood: deep_sea}
+adv_seaTempleOcean: {mood: lamp_night}
+adv_towerTwisted: {mood: clear_noon}
+adv_wonderland: {mood: lamp_night}
+adv_wonderlandForest: {mood: lamp_night}

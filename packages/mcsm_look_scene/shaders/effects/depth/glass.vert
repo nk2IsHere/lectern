@@ -46,6 +46,6 @@ void main() {
   vec2 uv = vsi1_TEXCOORD0 * Instance.sTexCoordTransform0.zw + Instance.sTexCoordTransform0.xy;
   glassUv = standardUv(STANDARD_FIELD_BASE, uv);
   glassColour = vec4(Standard.baseColor.rgb, Standard.baseColor.w * Object.sObjectAlpha);
-  glassValues = vec3(float(bitfieldExtract(Standard.bits.x, 27, 5)) / 31.0,
+  glassValues = vec3(float(bitfieldExtract(Standard.bits.x, 28, 4)) / 15.0,
                      standardHas(STANDARD_BASE) ? 1.0 : 0.0, standardHas(STANDARD_ALPHA_BASE) ? 1.0 : 0.0);
 }

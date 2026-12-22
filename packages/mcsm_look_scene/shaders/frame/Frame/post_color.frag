@@ -40,7 +40,11 @@ uniform FramePost {
   vec4 levels;
   // x the depth of field's composite: 0 none, 1 its layers as sampled, 2
   // through a B-spline bicubic (medium quality); y the radial blur; z the
-  // extended range, without the clip at 1.
+  // extended range, without the clip at 1; w the share of the curves and the
+  // vignette that a look's own grading replaces. Its other values are the w
+  // of levels (the factor of the light), of vignette (the saturation), of
+  // rgbToe[3] (the contrast), of rgbShoulder[0] (the brightness from which
+  // it bends towards white) and of rgbShoulder[1..3] (the light of black).
   vec4 stages;
   // The depth of field's far radius rescale, far and near maxima and the
   // near layer's coverage boost.
@@ -135,6 +139,30 @@ vec3 depthOfField(vec3 scene) {
   return (abs(amount) * (far - scene) + scene) * (1.0 - cover * 20.0) + layer;
 }
 
+// The grading of a build-time mod's look (mcsm_look's look_grade.dart). It
+// works on the brightness and keeps the hue. A colour that would leave the
+// display's range loses saturation in place of a channel's clip.
+vec3 lookGrade(vec3 c, bool display, float most) {
+  c = max(c, 0.0);
+  if (display) {
+    c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), greaterThan(c, vec3(0.04045)));
+  }
+  c *= cb1.levels.w;
+  float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
+  float t = 0.18 * pow(l / 0.18, cb1.rgbToe[3].w);
+  float bend = cb1.rgbShoulder[0].w, room = most - bend;
+  if (t > bend) t = bend + room * (1.0 - exp((bend - t) / room));
+  c = max(mix(vec3(t), c * (t / l), cb1.vignette.w), 0.0);
+  float top = max(c.r, max(c.g, c.b));
+  if (top > most) c = mix(vec3(t), c, (most - t) / (top - t));
+  vec3 lift = vec3(cb1.rgbShoulder[1].w, cb1.rgbShoulder[2].w, cb1.rgbShoulder[3].w);
+  c = lift + c * (1.0 - lift);
+  if (display) {
+    c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, greaterThan(c, vec3(0.0031308)));
+  }
+  return c;
+}
+
 void main() {
   vec4 src = SAMPLE(source, uv);
   // Without the clip the curves go on above their white point on a straight
@@ -143,6 +171,7 @@ void main() {
   bool premultiplied = cb1.modes.x > 0.5;
   vec3 c = premultiplied ? src.rgb / max(src.a, 1e-6) : src.rgb * cb1.modes.w;
   if (cb1.stages.x > 0.5) c = depthOfField(c);
+  vec3 ungraded = c;
   if (cb1.flags.x > 0.5) {
     vec3 w = min(c, vec3(cb1.rgbCutoffWhite.w));
     vec3 above = c - w;
@@ -178,6 +207,9 @@ void main() {
     float v = min(exp2(log2(r2 * 0.5) * cb1.vignette.z), 1.0);
     float amount = fma(v, cb1.vignette.y, cb1.vignette.x) * cb1.vignetteTint.w;
     c = fma(vec3(amount), fma(cb1.vignetteTint.xyz, vec3(lum), -c), c);
+  }
+  if (cb1.stages.w > 0.0) {
+    c = mix(c, lookGrade(ungraded, premultiplied, hdr ? 4.0 : 1.0), cb1.stages.w);
   }
   if (cb1.stages.y > 0.5) {
     float blur = clamp((sqrt(r2) - cb1.radial.x) * cb1.radial.y, 0.0, 1.0) *

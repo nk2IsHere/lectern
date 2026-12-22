@@ -74,7 +74,7 @@ void addGlassShadow(BuildFrame f, int count, TextureRef cascadesTex) {
 }
 
 /// The blended draws of the frame whose material gives the light a colour
-/// (SurfaceValues.glass). The shipped shadow maps have no blended draw, and
+/// (GlassValues.shadow). The shipped shadow maps have no blended draw, and
 /// the keys of an agent for its shadow and its light groups say nothing about
 /// its glass. A window in a wall without a shadow colours the light too.
 List<MeshDraw> _glassDraws(BuildFrame f) {
@@ -100,7 +100,7 @@ bool _isGlass(MeshDraw d, SurfaceLook? surfaces) {
       look.vertex == null &&
       look.surface == 'standard' &&
       blendClass(d.passBlendMode) == 2 &&
-      surfaces.valuesOf(look).glass > 0;
+      (surfaces.valuesOf(look).glass?.shadow ?? 0) > 0;
 }
 
 // alloc-cold: once per draw of a scene's listing.

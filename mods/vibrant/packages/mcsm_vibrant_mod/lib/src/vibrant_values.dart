@@ -1,7 +1,6 @@
-// The values of the look for one scene, read from the mod's look/scenes.yml.
-import 'dart:math' as math;
-
-import 'package:mcsm_look/mcsm_look.dart' show middleGrey;
+// The values of the look for one scene, its mood, read from the files of the
+// mod's folder look/moods/ and its look/scenes.yml.
+import 'package:mcsm_look/mcsm_look.dart' show LookGrade;
 import 'package:yaml/yaml.dart';
 
 import 'fog_values.dart';
@@ -14,6 +13,9 @@ class VibrantValues {
   double bloomFrom = 2, through = 1, reflectance = 0.04;
   double skyline = 0, relief = 1, occlusion = 1;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
+  List<double> water = const [1, 1, 1];
+  double waterDepth = 1, causticsBelow = 0;
+  double caustics = 1, causticCells = 2, causticSpeed = 1;
   List<double> horizon = const [1, 1, 1], ground = const [0.5, 0.5, 0.5];
 
   /// The style of the sun's shadows, `soft`, `crisp` or `blocky`.
@@ -22,59 +24,61 @@ class VibrantValues {
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
   double brighter = 0, darker = 0;
 
-  /// The share of the filmic curve and its shape.
-  double curveStrength = 0, contrast = 1, start = 0.22, length = 0.4, toe = 1;
+  /// The values of [grade].
+  double gradeShare = 0, contrast = 1, saturation = 1, shoulder = 0.5;
+  List<double> lift = const [0, 0, 0];
+
   final fog = FogValues();
 
-  /// Reads the values of [scene] from the text [yaml] of a scenes.yml. The
-  /// section `display_values` applies when [displayValues] is true and a
-  /// section of `groups` for the scenes that it lists. Throws a
-  /// [FormatException] for a text of another form.
+  /// Reads the values of [scene] with [read], which returns the text of a
+  /// file of the look's folder. They are the ones of `moods/default.yml`,
+  /// then of the scene's mood and then the scene's own of `scenes.yml`. A
+  /// scene without a mood has `baked_light` when [displayValues] is true.
+  /// Throws a [FormatException] for a file of another form.
   factory VibrantValues.read(
-    String yaml,
+    String Function(String file) read,
     String scene, {
     required bool displayValues,
   }) {
-    final doc = loadYaml(yaml);
-    if (doc is! Map) {
-      throw const FormatException('scenes.yml is not a map of sections.');
-    }
-    final out = VibrantValues().._apply(doc['defaults'], 'defaults');
-    if (displayValues) out._apply(doc['display_values'], 'display_values');
+    final scenes = _map(read(scenesFile), scenesFile);
     final name = scene.toLowerCase();
-    if (doc['groups'] case final Map groups) {
-      for (final MapEntry(:key, :value) in groups.entries) {
-        if (value is! Map || value['scenes'] is! List) {
-          throw FormatException('scenes.yml: groups.$key has no scenes.');
-        }
-        final of = (value['scenes'] as List).map((s) => '$s'.toLowerCase());
-        if (of.contains(name)) {
-          out._apply({...value}..remove('scenes'), 'groups.$key');
-        }
-      }
+    Object? own;
+    for (final MapEntry(:key, :value) in scenes.entries) {
+      if ('$key'.toLowerCase() == name) own = value;
     }
-    final scenes = doc['scenes'];
-    if (scenes is Map) {
-      for (final MapEntry(:key, :value) in scenes.entries) {
-        if ('$key'.toLowerCase() == name) out._apply(value, '$key');
-      }
+    if (own is! Map?) {
+      throw FormatException('$scenesFile: $scene is not a map.');
     }
+    final mood = own?['mood'] ?? (displayValues ? 'baked_light' : null);
+    final out = VibrantValues();
+    for (final m in ['default', ?mood]) {
+      final file = 'moods/$m.yml';
+      out._apply(_map(read(file), file), file);
+    }
+    if (own != null) out._apply({...own}..remove('mood'), scenesFile, scene);
     return out;
   }
 
+  /// The file that names the mood of each scene.
+  static const scenesFile = 'scenes.yml';
+
+  static Map<Object?, Object?> _map(String yaml, String file) =>
+      switch (loadYaml(yaml)) {
+        final Map m => m,
+        null => const {},
+        _ => throw FormatException('$file is not a map of sections.'),
+      };
+
   VibrantValues();
 
-  void _apply(Object? sections, String where) {
-    if (sections == null) return;
-    if (sections is! Map) {
-      throw FormatException('scenes.yml: $where is not a map.');
-    }
+  void _apply(Map<Object?, Object?> sections, String file, [String? scene]) {
+    final where = scene == null ? file : '$file: $scene';
     for (final MapEntry(key: section, value: values) in sections.entries) {
       if (values is! Map) {
-        throw FormatException('scenes.yml: $where.$section is not a map.');
+        throw FormatException('$where: $section is not a map.');
       }
       for (final MapEntry(:key, :value) in values.entries) {
-        _set('$section.$key', value, '$where.$section.$key');
+        _set('$section.$key', value, '$where: $section.$key');
       }
     }
   }
@@ -82,11 +86,11 @@ class VibrantValues {
   void _set(String name, Object? value, String where) {
     double number() => value is num
         ? value.toDouble()
-        : throw FormatException('scenes.yml: $where is not a number.');
+        : throw FormatException('$where is not a number.');
     List<double> tint() =>
         value is List && value.length == 3 && value.every((v) => v is num)
         ? [for (final v in value) (v as num).toDouble()]
-        : throw FormatException('scenes.yml: $where is not three numbers.');
+        : throw FormatException('$where is not three numbers.');
     switch (name) {
       case 'bloom.bright':
         bright = number();
@@ -122,12 +126,22 @@ class VibrantValues {
         horizon = tint();
       case 'light.ground':
         ground = tint();
+      case 'water.tint':
+        water = tint();
+      case 'water.depth':
+        waterDepth = number();
+      case 'water.caustics':
+        caustics = number();
+      case 'water.caustic_cells':
+        causticCells = number();
+      case 'water.caustic_speed':
+        causticSpeed = number();
+      case 'water.caustics_below':
+        causticsBelow = number();
       case 'shadow.style':
         shadowStyle = const {'soft', 'crisp', 'blocky'}.contains(value)
             ? '$value'
-            : throw FormatException(
-                'scenes.yml: $where is not soft, crisp or blocky.',
-              );
+            : throw FormatException('$where is not soft, crisp or blocky.');
       case 'shadow.contrast':
         shadowContrast = number();
       case 'shadow.texels':
@@ -154,40 +168,32 @@ class VibrantValues {
         brighter = number();
       case 'exposure.darker':
         darker = number();
-      case 'curve.strength':
-        curveStrength = number();
-      case 'curve.contrast':
-        contrast = number();
-      case 'curve.start':
-        start = number();
-      case 'curve.length':
-        length = number();
-      case 'curve.toe':
-        toe = number();
+      case 'grade.share':
+        gradeShare = number().clamp(0, 1);
+      case 'grade.contrast':
+        contrast = number().clamp(0.5, 2);
+      case 'grade.saturation':
+        saturation = number().clamp(0, 2);
+      case 'grade.shoulder':
+        shoulder = number().clamp(0.05, 0.95);
+      case 'grade.lift':
+        lift = tint();
       default:
         if (name.startsWith('fog.') && fog.set(name.substring(4), number())) {
           return;
         }
-        throw FormatException('scenes.yml: $where is no value of the look.');
+        throw FormatException('$where is no value of the look.');
     }
   }
 
-  /// The end of the curve's linear part and the curve there.
-  double get lineEnd => start + (1 - start) * length / contrast;
-  double get lineTop => start + (1 - start) * length;
-
-  /// Returns the filmic curve at [x], as compose.frag computes it.
-  double curve(double x) {
-    if (x >= lineEnd) {
-      final room = 1 - lineTop;
-      return 1 - room * math.exp(-contrast * (x - lineEnd) / room);
-    }
-    final t = (x / start).clamp(0.0, 1.0);
-    final line = start + contrast * (x - start);
-    final low = start * math.pow(x / start, toe);
-    return low + (line - low) * t * t * (3 - 2 * t);
-  }
-
-  /// The factor after the curve that keeps the brightness of a middle grey.
-  double get greyScale => middleGrey / curve(middleGrey);
+  /// The look's grading, or null for the scene's own alone.
+  late final LookGrade? grade = gradeShare > 0
+      ? LookGrade(
+          share: gradeShare,
+          contrast: contrast,
+          saturation: saturation,
+          shoulder: shoulder,
+          lift: lift,
+        )
+      : null;
 }

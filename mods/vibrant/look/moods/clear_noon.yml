@@ -1,0 +1,2 @@
+# A high sun, clear air and a pale distance.
+fog: {density: 0.001, sun: 3.0, whiten: 0.5, ambient: 0.6}

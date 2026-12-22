@@ -9,13 +9,25 @@
 #              bevel towards a neighbour of another height.
 # inverted     true for a texture whose dark texels are the high ones
 # subsurface   the light that comes through, for leaves and grass
-# glass        for see-through glass the share of its colour and of its frame that the sunlight behind it takes, 0 for
-#              glass without a shadow
 # emissive     the block's own light as a factor of its colour, up to 8. It decides what blooms.
 # from         the strength of a texel's strongest channel, 0 to 1, from which it emits, for a texture with a lit and
 #              an unlit part
 # area         the part of the texture that emits, as its left, top, right and bottom from 0 to 1
 # glows        false for a texture that never blooms, also where the game's own data makes it glow
+# water        the look of the game's water surfaces, whose colour and speed stay:
+#              depth       the metres of water that hide about two thirds of the ground
+#              waves       the strength of the waves in the light, scale their count per metre
+#              refraction  the shift of the ground behind the waves
+#              glitter     the strength of the sparks of the sun and the lamps on the texels
+#              roughness   the size of a spark's lobe, higher values make more texels flash
+#              texture     the strength of the old texture on the water, 0 for clear water
+#              deep        the brightness of deep water beside shallow water
+# glass        the look of panes, which have no metalness and no subsurface:
+#              reflectance  the share of the light that a pane reflects straight on, up to 0.25
+#              refraction   the most pixels of a frame 1080 high by which a see-through pane shifts what is behind it,
+#                           up to 8
+#              shadow       the share of its colour and of its frame that a see-through pane gives the sunlight behind
+#                           it, 0 for a pane without a shadow
 # light        shipped for a texture that keeps the light of the original game
 fallback: {metalness: 0, roughness: [0.75, 0.9], relief: 0.3}
 materials:
@@ -69,11 +81,14 @@ materials:
 
   # Glass, ice and water.
   # The large window of the treasure room, whose warm light is a part of the scene.
-  - {match: ['tile_windowsOrderHall*'], roughness: [0.12, 0.35], relief: 0.15, glass: 0.7}
-  - {match: ['tile_window*'], roughness: [0.12, 0.35], relief: 0.15, glass: 1}
-  - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: 1}
+  - {match: ['tile_windowsOrderHall*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 0.7}}
+  - {match: ['tile_window*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
+  - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
   - {match: ['tile_ice*', 'obj_frozen*'], roughness: [0.12, 0.35], relief: 0.25}
-  - {match: ['fx_water*', 'tile_water*', 'obj_water', 'obj_ocean*'], roughness: 0.07, relief: 0}
+  - match: ['fx_water*', 'tile_water*', 'obj_water', 'obj_ocean*']
+    roughness: 0.07
+    relief: 0
+    water: {depth: 6, waves: 1, scale: 1, refraction: 0.25, glitter: 5, roughness: 0.2, texture: 0, deep: 0.22}
 
   # Plants, cloth and snow.
   - {match: ['tile_leaves*', 'tile_foliage*', 'tile_vines*'], roughness: [0.45, 0.7], relief: 0.5, subsurface: 0.35}

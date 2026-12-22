@@ -78,9 +78,44 @@ DepthEffect? _litDraw(
   DepthEffect? had,
 ) {
   final values = surfaceValues(f, d);
-  if (values == null || had == null || !had.roles) return had;
-  return litDraws(key, d.look!, values, d.passBlendMode)
-      ? litEffect(had, key, d.look!)
+  if (values == null || had == null) return had;
+  final look = d.look!, mode = d.passBlendMode;
+  final hasAir = (f.builder.surfaceLight?.airEnd ?? 0) > 0;
+  if (!had.roles) {
+    final layout = had.library == null
+        ? null
+        : f.builder.assets.library?.entries[libraryEntryKey(look)];
+    final water =
+        values.water != null &&
+        layout != null &&
+        waterSurface(layout) &&
+        mode == 1 &&
+        !d.afterPost &&
+        key.dynamicBits & envLighting != 0;
+    return water ? waterEffect(had, key, layout, air: hasAir) : had;
+  }
+  final lit = litDraws(key, look, values, mode);
+  final air =
+      d.translucent &&
+      !d.afterPost &&
+      !values.shipped &&
+      hasAir &&
+      airDraws(key, look, d.blendMode);
+  return lit || air
+      ? litEffect(
+          had,
+          key,
+          look,
+          air: air,
+          adds: airBlend(d.blendMode) == 2,
+          shipped: !lit,
+          glass:
+              lit &&
+              mode == 1 &&
+              d.translucent &&
+              !d.afterPost &&
+              (values.glass?.refraction ?? 0) > 0,
+        )
       : had;
 }
 
@@ -265,6 +300,8 @@ Uint8List _newLibraryBlock(BuildFrame f, _AgentKeys k, MeshDraw d) {
   final look = d.look!;
   final index = f.builder.assets.library!;
   final entry = libraryEntryKey(look);
+  final rows = index.rowsOf(entry);
+  final water = surfaceValues(f, d)?.water != null && rows < waterRows;
   final reads = k.materialReads[d.material] ??= <String, Object?>{};
   Object? read(String key) {
     final v = k._read(key);
@@ -277,7 +314,7 @@ Uint8List _newLibraryBlock(BuildFrame f, _AgentKeys k, MeshDraw d) {
     return libraryBlock(
       look,
       index.entries[entry]!,
-      index.rowsOf(entry),
+      water ? waterRows : rows,
       agent: (member, size) => switch (look.runtimeOf(member)) {
         final rt? => keyFloats(read(rt), size),
         null => null,

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:prismarine_frame/prismarine_frame.dart' show ShaderRecord;
 
 import '../materials/look_material.dart';
@@ -9,6 +11,7 @@ import 'clustered_effect.dart';
 import 'effect_programs.dart';
 import 'gbuffer_effect.dart' show depthRecord;
 import 'shadow_effect.dart';
+import 'water_effect.dart' show drawsWater;
 
 /// Whether a look draws a material with [values] with its own light in the
 /// main pass, for the program [key] in blend mode [blendMode]. It takes the
@@ -37,9 +40,20 @@ bool litDraws(
 
 /// Returns [had], a draw of the standard surface by mesh_clustered or by a
 /// library form with a vertex function, with the pixel stage mesh_lit. The
-/// vertex stage stays, as every pass of a mesh computes one position.
+/// vertex stage stays, as every pass of a mesh computes one position. With
+/// [air] the draw blends and takes the look's air at its own depth, with
+/// [adds] as one that adds its light to the scene. With [shipped] it keeps
+/// the light of mesh_clustered. With [glass] it refracts the scene behind it.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
-DepthEffect litEffect(DepthEffect had, ProgramKey key, LookMaterial m) {
+DepthEffect litEffect(
+  DepthEffect had,
+  ProgramKey key,
+  LookMaterial m, {
+  bool air = false,
+  bool adds = false,
+  bool shipped = false,
+  bool glass = false,
+}) {
   final lightmap = key.staticBits & lgtTexture != 0;
   final enlighten = key.dynamicBits & enlTexture != 0;
   final cinematic = key.dynamicBits & cinLighting != 0;
@@ -53,6 +67,8 @@ DepthEffect litEffect(DepthEffect had, ProgramKey key, LookMaterial m) {
     'ENLIGHTEN': enlighten,
     'CIN_LIGHTING': cinematic,
     'MAPS': maps,
+    'AIR': air,
+    'GLASS': glass,
   };
   final pixel = _forms.program([
     for (final s in _info.statics) statics[s.name] ?? false ? 1 : 0,
@@ -61,9 +77,15 @@ DepthEffect litEffect(DepthEffect had, ProgramKey key, LookMaterial m) {
       (lightmap ? 1 : 0) |
       (enlighten ? 2 : 0) |
       (maps ? 4 : 0) |
-      (cinematic ? 8 : 0);
+      (cinematic ? 8 : 0) |
+      (air ? 16 : 0) |
+      (glass ? 32 : 0);
   return (
-    program: EffectProgram(had.program.vertex, pixel, had.program.constants),
+    program: EffectProgram(
+      had.program.vertex,
+      pixel,
+      air ? _airConstants(had, adds, shipped) : had.program.constants,
+    ),
     vertex: had.vertex,
     pixel: true,
     pixelRecord: _records[form] ??= depthRecord(
@@ -73,14 +95,57 @@ DepthEffect litEffect(DepthEffect had, ProgramKey key, LookMaterial m) {
         environment: true,
         cinematic: cinematic,
         cascadeDepth: true,
-        lineDepth: false,
+        lineDepth: air,
         maps: maps,
+        air: air,
+        glass: glass,
       ),
       'pixel',
     ),
     roles: true,
     library: had.library,
   );
+}
+
+/// Whether the pixel stage [pixel] draws after the look's air of the opaque
+/// surfaces.
+bool takesAir(String? pixel) =>
+    pixel != null &&
+    (pixel.startsWith(litPrograms) &&
+            (pixel.contains('.AIR_') || pixel.contains('.GLASS_')) ||
+        pixel.startsWith('particle/') && pixel.contains('.AIR_') ||
+        drawsWater(pixel));
+
+/// Whether the pixel stage [pixel] reads the copy of the scene behind it.
+bool takesBehind(String? pixel) =>
+    pixel != null &&
+    (drawsWater(pixel) ||
+        pixel.startsWith(litPrograms) && pixel.contains('.GLASS_'));
+
+/// Whether a blended draw of the program [key] in blend mode [blendMode] has
+/// a form of mesh_lit that takes the look's air: a standard surface under the
+/// clustered lights that covers the scene behind it or adds to it.
+bool airDraws(ProgramKey key, LookMaterial m, int blendMode) =>
+    m.surface == 'standard' &&
+    key.dynamicBits & envLighting != 0 &&
+    airBlend(blendMode) != 0;
+
+/// The use of the look's air in blend mode [mode]: 1 for a mode that covers
+/// the scene, 2 for one that adds to it and 0 for the others.
+int airBlend(int mode) => switch (mode) {
+  1 || 2 || 4 || 10 => 1,
+  5 || 8 || 11 || 12 => 2,
+  _ => 0,
+};
+
+/// The constants of [had] with ADDS and SHIPPED after them.
+Float32List _airConstants(DepthEffect had, bool adds, bool shipped) {
+  final own = had.program.constants;
+  final out = Float32List(8);
+  if (own != null) out.setAll(0, own);
+  return out
+    ..[6] = adds ? 1 : 0
+    ..[7] = shipped ? 1 : 0;
 }
 
 /// The start of the ids of mesh_lit's pixel stages.

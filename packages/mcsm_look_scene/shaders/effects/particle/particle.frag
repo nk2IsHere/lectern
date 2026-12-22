@@ -3,12 +3,19 @@
 // Particle of Minecraft2.exe. The sprite's texel, or two frames of its sheet
 // blended with SMOOTH_ANIMATION, times the particle's colour. A soft
 // particle fades where it nears the opaque depth. Fog, the scene's
-// desaturation and the exposure follow.
+// desaturation and the exposure follow. AIR is the form of a look's frame,
+// which takes the look's air at the particle's own depth, 2 for a particle
+// that adds its light to the scene.
 precision highp float;
 
 #include "bodies/effect.glsl"
 #include "bodies/post.glsl"
+// static AIR 0 1 2
+#if AIR
+#include "bodies/look_values.glsl"
+#else
 #include "bodies/buffer_scene.glsl"
+#endif
 #include "bodies/buffer_camera.glsl"
 #include "bodies/buffer_light_env.glsl"
 #include "bodies/buffer_instance.glsl"
@@ -24,6 +31,12 @@ uniform sampler s0;
 uniform sampler s1;
 #define Sampler_sDiffuseMap_S s0
 #define Sampler_sLinearDepthMap_S s1
+#if AIR
+uniform texture3D Sampler_sLookAir;
+uniform sampler s2;
+#define Sampler_sLookAir_S s2
+#include "bodies/look_air.glsl"
+#endif
 
 layout(location = 0) in vec4 colour; // TEXCOORD0
 layout(location = 1) in vec4 sheet; // TEXCOORD1
@@ -62,5 +75,9 @@ void main() {
   c = fma(sheet.www, c, fog);
   float luminance = fma(c.b, 0.11, fma(c.g, 0.59, c.r * 0.3));
   c = fma(vec3(desaturation), fma(vec3(luminance), Scene.sColorPlaneColor.rgb, -c), c);
-  o0 = vec4(c * Camera.sExposure, alpha);
+  c *= Camera.sExposure;
+#if AIR
+  c = throughAir(c, AIR == 2 ? 1.0 : 0.0);
+#endif
+  o0 = vec4(c, alpha);
 }
