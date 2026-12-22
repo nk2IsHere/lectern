@@ -1547,7 +1547,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
   the switch by a click on the box, the order, Remove, Open Folder, Get Help, the progress of a texture pack, an option
   changed in play that the mod's screen then follows, Reload Mods after a change of the mod's files, a mod with broken
   Lua, one that never ends and the question after a session that ended early. `test/app/mods/` checks the pages over the
-  converted game (`mods-page/`). Not checked: a pad on this tab, Copy Error's clipboard, a newer version over an
+  converted game (`mods-page/`). A recording of Ep201 with the example mod replays to the same frames twice, and its
+  snapshots at 60 and 110 s play on the same for 600 frames. Without any mod the game's scripts take 0.05 ms at the
+  median and 0.10 ms at the 90th percentile, as before the mods. Not checked: a pad on this tab, Copy Error's clipboard, a newer version over an
   installed mod, a snapshot made with a mod, Windows and macOS.
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
