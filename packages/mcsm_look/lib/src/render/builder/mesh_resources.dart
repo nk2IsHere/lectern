@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'effect_passes.dart';
+import 'frame_context.dart' show linearClamp;
 import 'frame_targets.dart';
 import 'mesh_draws.dart' show textureNotRead;
 
@@ -127,6 +128,9 @@ final _materialInputBlack = (
   ),
 );
 
+const _lookAir = (TargetTexture(TargetNames.lookAir), linearClamp);
+const _lookBehind = (TargetTexture(TargetNames.lookBehind), linearClamp);
+
 Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   'Sampler_sLightGrid': (
     const TargetTexture(TargetNames.lightGrid, layers: 0),
@@ -189,6 +193,10 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
       maxLod: maxLod,
     ),
   ),
+  // Only the forms of a look with air read it.
+  'Sampler_sLookAir': _lookAir,
+  // Only the water and the glass of a look read it.
+  'Sampler_sLookBehind': _lookBehind,
   if (f.lightDepthParameters case final t?)
     'sLightEnvDepthParameters': (t, null),
   // Without cascades in the frame no key light has shadow layers, and the

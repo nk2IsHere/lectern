@@ -13,8 +13,10 @@ import 'fog_values.dart';
 /// The option of the fog, `off` or `high`. Medium by default.
 const vibrantShaftsKey = 'Vibrant - Light Shafts';
 
-/// The fog's passes in one builder.
+/// The fog's passes in one builder. They run before the blended surfaces and
+/// the particles draw, which take the fog at their own depth.
 class VibrantFog {
+  // The near end of the grid of LookInputs.air.
   static const _near = 0.5;
 
   /// The froxels along x, y and depth at medium and at high.
@@ -61,29 +63,31 @@ class VibrantFog {
     _filled = false;
   }
 
+  /// Whether the frames have the fog.
+  bool get enabled => _size != null && _writable;
+
   /// Adds the fog of [v] over the scene of [f]. A scene without a light grid
   /// has none.
   void add(LookInputs f, FogValues v) {
     final size = _size, list = f.light.list;
     final target = f[FrameInput.sceneColour];
+    if (size == null ||
+        !_writable ||
+        list == null ||
+        target is! TargetTexture) {
+      _filled = false;
+      return;
+    }
     final density = v.scatteringOf(
       f.light.fogDensity,
       f.light.fogStart,
       f.light.fogOpacity,
     );
-    if (size == null ||
-        !_writable ||
-        list == null ||
-        density <= 0 ||
-        target is! TargetTexture) {
-      _filled = false;
-      return;
-    }
     final (w, h, d) = size;
     const format = 'R16G16B16A16_FLOAT';
     final scatter = f.volume('fogScatter', w, h, d, format);
     final history = f.volume('fogHistory', w, h, d, format);
-    final integrated = f.volume('fogIntegrated', w, h, d, format);
+    final integrated = f.volume(LookInputs.air, w, h, d, format);
     _fill(f, v, density, w, h, d);
     final block = _blocks['Fog'] = f.block('vibrant fog', _bytes);
     _groups
@@ -113,7 +117,7 @@ class VibrantFog {
         blocks: _blocks,
         textures: _integrateTextures..['scatter'] = scatter,
         storage: _integrateStorage
-          ..['integrated'] = f.image('fogIntegrated')
+          ..['integrated'] = f.image(LookInputs.air)
           ..['history'] = f.image('fogHistory'),
       )
       ..draw(

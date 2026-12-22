@@ -6,7 +6,9 @@
 // same lights with a GGX highlight, a reflection of the sky, light through
 // leaves and the values that the look's table gives the base texture. The
 // second target receives the glow in x and the share of a bright highlight
-// in y.
+// in y. AIR is the form of a blended surface, which takes the look's air at
+// its own depth. With SHIPPED it keeps the light of mesh_clustered. GLASS is
+// the form of a see-through pane, which refracts the scene behind it.
 precision highp float;
 precision highp int;
 
@@ -27,6 +29,8 @@ precision highp int;
 // static ENLIGHTEN
 // static CIN_LIGHTING
 // static MAPS
+// static AIR
+// static GLASS
 
 #define ENV_LIGHTING 1
 
@@ -36,11 +40,18 @@ layout(constant_id = 2) const float NORMAL_MAP = 0.0;
 layout(constant_id = 3) const float SPECULAR_MAP = 0.0;
 layout(constant_id = 4) const float EMISSIVE_MAP = 0.0;
 layout(constant_id = 5) const float ENVIRONMENT = 0.0;
+#if AIR
+layout(constant_id = 6) const float ADDS = 0.0;
+layout(constant_id = 7) const float SHIPPED = 0.0;
+#endif
 
 #if PULLED
 struct PulledObjectView {
   vec3 sObjectDiffuseColor;
   float sObjectAlpha;
+  vec3 sObjectReflectionColor;
+  float sObjectReflectionMipCount;
+  float sReflectionIntensityShadow;
 };
 PulledObjectView Object;
 layout(location = 8) flat in uvec4 pulledMaterial;
@@ -104,6 +115,21 @@ uniform texture2DArray Sampler_sLightMap0;
 uniform sampler s9;
 #define Sampler_sLightMap0_S s9
 #endif
+#if AIR
+uniform texture2D Sampler_sAlphaMeshLinearDepth;
+uniform sampler s10;
+#define Sampler_sAlphaMeshLinearDepth_S s10
+uniform texture3D Sampler_sLookAir;
+uniform sampler s11;
+#define Sampler_sLookAir_S s11
+#endif
+
+#if GLASS
+uniform texture2D Sampler_sLinearDepthMap;
+uniform texture2D Sampler_sLookBehind;
+uniform sampler s12;
+#define Sampler_sLookBehind_S s12
+#endif
 
 layout(location = 0) in vec4 uv; // TEXCOORD0
 #if LIGHTMAP || ENLIGHTEN
@@ -123,13 +149,70 @@ layout(location = 1) out vec4 o1;
 #include "bodies/standard_surface.glsl"
 #include "bodies/mesh_light.glsl"
 #include "bodies/lit_material.glsl"
+#include "bodies/look_caustics.glsl"
 #include "bodies/lit_light.glsl"
+#if AIR
+#include "bodies/look_air.glsl"
+
+// The share of the pixel that shows behind the transparent layer in front,
+// as in mesh_clustered.
+float beforeLayer() {
+  if (!standardDraws(STANDARD_ALPHA_LAYER)) return 1.0;
+  vec4 layer = texture(sampler2D(Sampler_sAlphaMeshLinearDepth, Sampler_sAlphaMeshLinearDepth_S),
+                       gl_FragCoord.xy * Camera.sBackbufferParams.xy);
+  bool behind = depth.w >= layer.x + layer.y * 0.003921569 - 0.000001 && 0.0 >= layer.z;
+  return behind ? 1.0 - layer.w : 1.0;
+}
+
+// The pixel with the light of mesh_clustered.
+void shipped(SurfaceIn s, vec3 position, vec3 normal, vec3 toEye, SurfaceOut m) {
+  vec3 colour = m.emissive;
+  if (SHADING != 0.0) {
+    vec3 light, specular;
+    lightPixel(m, position, normal, toEye, light, specular);
+    vec3 tint = standardHas(STANDARD_UNTINTED) ? vec3(1.0) : Object.sObjectDiffuseColor;
+    colour = light * (m.albedo * tint) + m.emissive;
+    if (SHADING >= 2.0) colour += specular * m.specular;
+  }
+  colour = fog(colour, position - Camera.sCameraPosition);
+  float luminance = dot(colour, vec3(0.3, 0.59, 0.11));
+  colour = mix(colour, luminance * Scene.sColorPlaneColor.xyz, Scene.sColorPlaneColor.w);
+  colour *= Camera.sExposure;
+  if (!standardDraws(STANDARD_NO_CLAMP)) colour = min(colour, vec3(4.0));
+  float shows = beforeLayer();
+  o0 = vec4(throughAir(colour, ADDS), m.alpha * shows);
+  o1 = vec4(Camera.sExposedColorToBuffer * m.glow, 0.0, 0.0, m.glowAlpha * shows);
+}
+#endif
+
+#if GLASS
+// The difference that the lean [tilt] of the pane makes to the scene behind
+// it. The shift is a few pixels at most and leaves out what stands before the
+// pane.
+vec3 bentScene(vec3 tilt, float away) {
+  float most = litBits(Standard.bits.y, 25, 7) * 8.0 / 1080.0;
+  vec2 across = vec2(dot(tilt, vec3(Camera.sViewMatrix[0].x, Camera.sViewMatrix[1].x, Camera.sViewMatrix[2].x)),
+                     -dot(tilt, vec3(Camera.sViewMatrix[0].y, Camera.sViewMatrix[1].y, Camera.sViewMatrix[2].y)));
+  across *= 50.0;
+  across *= most / max(1.0, length(across)) / max(1.0, away * 0.1);
+  ivec2 size = textureSize(Sampler_sLinearDepthMap, 0);
+  vec2 at = gl_FragCoord.xy * Camera.sBackbufferParams.xy;
+  vec2 bent = clamp(at + across * vec2(float(size.y) / float(size.x), 1.0), vec2(0.0), vec2(1.0));
+  float ground = texelFetch(Sampler_sLinearDepthMap, min(ivec2(bent * vec2(size)), size - 1), 0).x;
+  if (ground < depth.w) return vec3(0.0);
+  return textureLod(sampler2D(Sampler_sLookBehind, Sampler_sLookBehind_S), bent, 0.0).rgb -
+         textureLod(sampler2D(Sampler_sLookBehind, Sampler_sLookBehind_S), at, 0.0).rgb;
+}
+#endif
 
 void main() {
 #if PULLED
   loadStandard(pulledMaterial.x);
   Object.sObjectDiffuseColor = pulledObjectColour.xyz;
   Object.sObjectAlpha = pulledObjectColour.w;
+  Object.sObjectReflectionColor = pulledObjectReflection.xyz;
+  Object.sObjectReflectionMipCount = pulledObjectReflection.w;
+  Object.sReflectionIntensityShadow = uintBitsToFloat(pulledMaterial.z);
 #endif
   vec3 position = world.xyz;
   SurfaceIn s;
@@ -157,6 +240,12 @@ void main() {
   m.gloss = 0.0;
   m.glowAlpha = 0.0;
   surface(s, m);
+#if AIR
+  if (SHIPPED > 0.5) {
+    shipped(s, position, normal, toEye, m);
+    return;
+  }
+#endif
   LitGrid grid = litGrid(s, position);
   LitMaterial lm = litMaterial(s, m, grid, side, normal);
   if (!standardHas(STANDARD_UNTINTED)) {
@@ -181,7 +270,21 @@ void main() {
   float luminance = dot(colour, vec3(0.3, 0.59, 0.11));
   colour = mix(colour, luminance * Scene.sColorPlaneColor.xyz, Scene.sColorPlaneColor.w);
   colour *= Camera.sExposure;
-  o0 = vec4(min(colour, vec3(LIT_BRIGHTEST)), m.alpha);
+  colour = min(colour, vec3(LIT_BRIGHTEST));
+#if AIR
+  colour = throughAir(colour, ADDS);
+  float shows = beforeLayer();
+  m.alpha *= shows;
+  m.glowAlpha *= shows;
+#endif
+#if GLASS
+  // The blend leaves the straight scene, thus the pane adds the difference.
+  // The far side of a block of glass would add it a second time. That side has
+  // dimmed the scene already, thus the near one adds a part.
+  m.alpha = max(m.alpha, 0.02);
+  if (gl_FrontFacing) colour += bentScene(lm.normal - lm.side, length(Camera.sCameraPosition - position)) * (0.6 * (1.0 - m.alpha) / m.alpha);
+#endif
+  o0 = vec4(colour, m.alpha);
   float glow = standardHas(LIT_NO_GLOW) ? 0.0 : Camera.sExposedColorToBuffer * m.glow;
   float bright = smoothstep(Scene.lookSurface.y, 2.0 * Scene.lookSurface.y, shine);
   // The light of an emissive texel is above white already. Lava and the other

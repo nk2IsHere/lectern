@@ -33,6 +33,12 @@ abstract class FrameLookPasses {
   /// of the values of every material.
   SurfaceLook? get surfaces => null;
 
+  /// Adds the passes over the opaque surfaces, before the blended ones and
+  /// the particles draw. A look whose surfaces have air
+  /// (SurfaceLight.airEnd) fills the volume [LookInputs.air] here. A frame of
+  /// display values has no such point.
+  void afterOpaque(LookInputs f) {}
+
   /// Adds the passes that read the lit scene, such as the ones of a bloom.
   /// The builder leaves its own glow out.
   void beforePost(LookInputs f) {}
@@ -244,6 +250,13 @@ final class LookInputs {
   }
 
   final _specs = <String, TargetSpec>{};
+
+  /// The name of the [volume] that holds the air before the blended surfaces
+  /// and the particles. Slice k of n ends at the view depth
+  /// 0.5 * (2 * SurfaceLight.airEnd) ^ ((k + 1) / n). It holds the light that
+  /// the air in front of that depth scatters towards the camera and in alpha
+  /// the share of the scene behind it that shows.
+  static const air = 'air';
 
   /// Declares the look's 3D texture [name], which compute stages write
   /// through [image], and returns it. It keeps its texels from frame to

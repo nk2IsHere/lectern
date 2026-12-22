@@ -32,7 +32,7 @@ int _rows(String members) {
   ).allMatches(members)) {
     final n = int.tryParse(m[2] ?? '');
     final (size, align) = switch (m[1]!) {
-      'float' => (4, 4),
+      'float' || 'uint' => (4, 4),
       'vec2' => (8, 8),
       'vec3' => (12, 16),
       'vec4' => (16, 16),
@@ -78,6 +78,7 @@ void main() {
     take(16, SurfaceBits.inverted);
     take(16, SurfaceBits.noGlow);
     take(16, SurfaceBits.area);
+    take(16, SurfaceBits.glass);
   });
 
   test('lit_material.glsl reads the bits as they are packed', () {
@@ -91,6 +92,10 @@ void main() {
     expect(glsl, contains('LIT_INVERTED = ${SurfaceBits.inverted}u'));
     expect(glsl, contains('LIT_NO_GLOW = ${SurfaceBits.noGlow}u'));
     expect(glsl, contains('LIT_AREA = ${SurfaceBits.area}u'));
+    expect(glsl, contains('LIT_GLASS = ${SurfaceBits.glass}u'));
+    expect(glsl, contains('metal * ${GlassValues.mostReflectance}'));
+    final draw = File('$effectsDir/mesh/mesh_lit.frag').readAsStringSync();
+    expect(draw, contains('25, 7) * ${GlassValues.mostRefraction} / 1080.0'));
     expect(glsl, contains('* ${SurfaceValues.mostEmissive}'));
   });
 
@@ -121,6 +126,23 @@ void main() {
     expect((y & 4095, y >> 12), (2048, 4095));
   });
 
+  test('glass has its values in the place of the metalness and the leaf', () {
+    final block = Uint8List(standardBlockRows * 16);
+    SurfaceBits.pack(
+      const SurfaceValues(
+        brightRoughness: 0,
+        darkRoughness: 0,
+        metalness: 1,
+        subsurface: 1,
+        glass: GlassValues(reflectance: 0, refraction: 8),
+      ),
+      block,
+    );
+    final words = block.buffer.asUint32List();
+    expect(words[16], SurfaceBits.glass);
+    expect(words[17], 0x7f << 25);
+  });
+
   test("the light's rows are the members of look_values.glsl", () {
     final text = File('$effectsDir/bodies/look_values.glsl').readAsStringSync();
     final shipped = File(
@@ -141,20 +163,56 @@ void main() {
           ..ambient = const [2, 3, 4]
           ..sun = 5
           ..cells = 16
+          ..airEnd = 150
+          ..airSky = 0.5
+          ..caustics = 4
+          ..causticCells = 8
+          ..causticsBelow = 1
+          ..water = const [2, 1, 0]
+          ..waterDepth = 2
           ..bloomFrom = 7)
         .write(scene);
     expect(scene.sublist(4, 8), [2, 3, 4, 1]);
     expect(scene.sublist(76, 80), [5, 1, 1, 16]);
     expect(scene[93], 7);
+    final last = own.substring(own.indexOf('float sMaterialSceneTime'));
     expect(
-      _rows(own.substring(0, own.indexOf('float sShadowAtlasResolution'))) * 4 +
-          2,
-      SurfaceLight.occlusionAt,
+      [for (final m in RegExp(r'float (\w+);').allMatches(last)) m[1]],
+      ['sMaterialSceneTime', 'lookAirEnd', 'lookAirSky', 'lookWaterDepth'],
     );
-    expect(own, matches(r'sShadowAtlasInvResolution;[^;]*float lookOcclusion'));
-    expect(scene[SurfaceLight.occlusionAt], 1);
-    scene[SurfaceLight.occlusionAt] = 0;
-    expect(scene.sublist(8, 76), everyElement(0));
+    expect(SurfaceLight.airAt, _rows(own) * 4 - 3);
+    expect(scene.sublist(96), [0, 150, 0.5, 2]);
+    expect(scene.sublist(8, 70), everyElement(0));
+    final words = Uint32List.sublistView(scene);
+    // The strength, the cells, the speed and the share under water.
+    expect(words[SurfaceLight.waterAt], 0x7e4080ff);
+    // The colour's factors and the occlusion, whose 63 stands for 1.
+    expect(words[SurfaceLight.waterAt + 1], 0x3f0080ff);
+    final water = own.indexOf('uint lookCaustics;');
+    expect(own.indexOf('uint lookWater;'), greaterThan(water));
+    expect(
+      _rows('${own.substring(0, water)}\n  vec4 next;'),
+      SurfaceLight.waterAt ~/ 4 + 2,
+    );
+    expect(scene.sublist(72, 76), everyElement(0));
+  });
+
+  test('a blended surface takes the air by its blend mode', () {
+    const lit = ProgramKey(0, 0, envLighting, '', 0);
+    final glass = _material(blended: true);
+    expect(airDraws(lit, glass, 1), isTrue);
+    expect(airDraws(lit, glass, 6), isFalse);
+    expect(airDraws(const ProgramKey(0, 0, 0, '', 0), glass, 1), isFalse);
+    expect(
+      [
+        for (final m in [1, 5, 8, 6]) airBlend(m),
+      ],
+      [1, 2, 2, 0],
+    );
+    expect(takesAir('mesh/mesh_lit.LIGHTMAP_1.AIR_1.frag'), isTrue);
+    expect(takesAir('particle/particle.AIR_2.frag'), isTrue);
+    expect(takesAir('mesh/mesh_lit.LIGHTMAP_1.frag'), isFalse);
+    expect(takesAir(null), isFalse);
   });
 
   test('a look lights the standard surfaces under the local lights', () {

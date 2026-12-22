@@ -46,8 +46,9 @@ void main() {
 
   test("the builder's tables are particle.frag's interface", () {
     final ps = read('frag');
+    // A look's block has the name of the scene's.
     expect(blocks(ps), particlePixelBlocks.toSet());
-    textures(ps, particlePixelTextures);
+    textures(ps, particleAirTextures);
   });
 
   test("the effect's constants share their ids across the stages", () {

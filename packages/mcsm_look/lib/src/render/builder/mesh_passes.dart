@@ -9,8 +9,10 @@ import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart' show programPixelName;
+import 'effect_look.dart' show lookOpaque;
 import 'effect_passes.dart';
 import 'frame_targets.dart';
+import 'lit_effect.dart' show takesAir;
 import 'local_shadow_passes.dart';
 import 'mesh_draws.dart';
 import 'mesh_order.dart';
@@ -280,6 +282,11 @@ void addAlphaMeshDepth(BuildFrame f) {
 }
 
 final _blended = KeptList<MeshDraw>();
+
+/// The blended draws of a look's frame from the first one on that takes the
+/// look's air.
+// alloc: once
+final _over = KeptList<DrawPlan>();
 final _mainColors = <String, List<Attachment>>{};
 final _gRecords = KeptList<MeshDraw>();
 
@@ -338,14 +345,33 @@ void addMainPass(BuildFrame f) {
   final translucent = particles.isEmpty
       ? sortTranslucent(f, blended)
       : sortBlendedWith(f, blended, particles);
+  final look = f.builder.look;
+  final over = _over..clear();
+  DrawPlan? depth;
   for (final d in translucent) {
     final draw = switch (d) {
       MeshDraw() => meshDrawPlan(f, d, passType: 0, keep: _mainKeep),
       DepthPreDraw(:final draw) => _depthPreDraw(f, draw),
       _ => d as DrawPlan,
     };
-    if (draw != null) pass.draws.add(draw);
+    if (draw == null) continue;
+    if (look == null) {
+      pass.draws.add(draw);
+    } else if (d is DepthPreDraw) {
+      // It goes with the draw that follows it.
+      depth = draw;
+    } else {
+      // The sky and painted backgrounds are behind every blended surface.
+      final behind = d is MeshDraw && (surfaceValues(f, d)?.shipped ?? false);
+      final to = behind || over.isEmpty && !takesAir(draw.pixel)
+          ? pass.draws
+          : over;
+      if (depth != null) to.add(depth);
+      to.add(draw);
+      depth = null;
+    }
   }
+  if (look != null) lookOpaque(f, look, over);
   // Next frame's sPrevWorldMatrix: this frame's world of every drawn agent,
   // kept after its draws as the exe's render object keeps it
   // (formats/s2/shaders.md "BufferObject").

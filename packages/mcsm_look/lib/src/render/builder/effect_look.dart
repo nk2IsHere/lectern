@@ -11,6 +11,7 @@ import 'effect_look_light.dart';
 import 'effect_passes.dart';
 import 'frame_context.dart';
 import 'frame_targets.dart';
+import 'lit_effect.dart' show takesBehind;
 import 'mesh_draws.dart' show forgetMeshDraws;
 import 'post_color_draws.dart' show framePostOfExe;
 import 'post_draws.dart';
@@ -38,6 +39,60 @@ void takeSurfaces(EffectPasses passes, FrameSource source) {
 
 final _scenes = Expando<String>('scene of the look\'s light');
 
+/// Runs the look's passes over the opaque surfaces and draws the blended
+/// draws [over] after them.
+void lookOpaque(BuildFrame f, LookSlot look, List<DrawPlan> over) {
+  final c = f.context, i = look.inputs;
+  _fill(f, i, c.slots?.frame ?? 0);
+  look.passes.afterOpaque(i);
+  if (over.isEmpty) return;
+  for (var k = 0; k < over.length; k++) {
+    if (takesBehind(over[k].pixel)) {
+      _copyScene(f);
+      break;
+    }
+  }
+  final colors = _overColors[f.glowMask] ?? _newOverColors(f.glowMask);
+  final draws = c
+      .renderPass(
+        'mainOver',
+        colors,
+        depth: const Attachment(TargetNames.depth),
+      )
+      .draws;
+  for (var k = 0; k < over.length; k++) {
+    draws.add(over[k]);
+  }
+}
+
+/// Copies the scene's colour for the water and the glass.
+void _copyScene(BuildFrame f) {
+  // alloc: a small wrapper, once a frame that shows water or glass
+  final d = PostDraws(f), c = f.context;
+  d.target(TargetNames.lookBehind, c.width, c.height, 'R11G11B10_FLOAT');
+  c.screenOf(
+    TargetNames.lookBehind,
+    'post/screen.vert',
+    'post/scene_copy.frag',
+    colors: _behindColors,
+    textures: _behindTextures,
+    samplers: _behindSamplers,
+  );
+}
+
+// alloc: once
+final _behindColors = [PostDraws.cleared(TargetNames.lookBehind)];
+// alloc: once
+final _behindTextures = {'source': PostDraws.tex(TargetNames.hdr)};
+const _behindSamplers = {0: linearClamp};
+
+// alloc-cold: once per target of the glow mask.
+List<Attachment> _newOverColors(String mask) =>
+    _overColors[mask] = [const Attachment(TargetNames.hdr), Attachment(mask)];
+
+// alloc: once
+final _overColors = <String, List<Attachment>>{};
+
 /// Runs the look's passes over the lit scene, which the grading with
 /// [features] and the frame's BufferPost [post] follows. Returns the target
 /// that the later passes read as the scene.
@@ -48,7 +103,6 @@ String lookScene(
   Uint8List post,
 ) {
   final c = f.context, i = look.inputs;
-  _fill(f, i, c.slots?.frame ?? 0);
   i.gradingStops = _gradingStops(f, features, post);
   look.passes.beforePost(i);
   final out = _sceneOf(c);
@@ -165,7 +219,9 @@ List<PassPlan> lookListing(BuildFrame f) {
   // Inputs of its own, as the slot's follow the drawn frames.
   final inputs = LookInputs();
   _fill(f, inputs, 0, listing: true);
-  look.passes.beforePost(inputs);
+  look.passes
+    ..afterOpaque(inputs)
+    ..beforePost(inputs);
   _sceneOf(c);
   look.passes.compose(inputs, c.renderPass(_scene, _sceneColors));
   return c.passes.sublist(at);
