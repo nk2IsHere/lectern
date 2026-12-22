@@ -241,10 +241,9 @@ Map<int, String> _noteTexts(String slice) {
         break;
       }
       // The first case stands for a note whose name depends on the story.
+      final cases = t?['cases'] as List?;
       id = _Dialog._to(
-        t?['kind'] == 'conditional'
-            ? ((t!['cases'] as List).firstOrNull as Map?)?['link']
-            : t?['next'],
+        (cases?.firstOrNull as Map? ?? t)?[cases == null ? 'next' : 'link'],
       );
     }
   }
