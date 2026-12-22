@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import '../post/look_grade.dart';
 import 'builder/frame_context.dart';
 import 'builder/post_draws.dart';
 import 'frame_source.dart';
@@ -32,6 +33,11 @@ abstract class FrameLookPasses {
   /// the shipped light, or null to keep that. Another object takes the place
   /// of the values of every material.
   SurfaceLook? get surfaces => null;
+
+  /// The look's grading of the shown scene, or null to keep the shipped one.
+  /// The builder reads it after [compose]. Another object takes the place of
+  /// the values.
+  LookGrade? get grade => null;
 
   /// Adds the passes before the scene's surfaces draw, such as the updates of
   /// the probes that light them (SurfaceLight.bounce). The frame has the
@@ -131,6 +137,12 @@ enum FrameInput {
   /// cascade. The rows 4 to 6 after 13 times the cascade give the place in
   /// its shadow map and the depth of a point.
   shadowCascades,
+
+  /// The light of the key light that glass lets through, a texture with a
+  /// square per cascade from left to right. It has the glass nearest to the
+  /// light, whose depth is in w. A point behind that depth takes the colour
+  /// as a factor of the key light. Only a frame with such glass has it.
+  glassShadow,
 
   /// The bits of the local lights of [LookLight.list] that reach each tile
   /// of 32 pixels and each of 16 slices, a 3D texture of 128 bits.

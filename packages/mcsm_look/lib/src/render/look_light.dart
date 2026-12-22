@@ -1,8 +1,11 @@
 // The camera and the light of the shown 3D scene for the passes of a
 // build-time mod's look (frame_look.dart).
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'buffers/camera_buffer.dart' show perspectiveInto, viewMatrixInto;
 import 'buffers/scene_buffers.dart' show tetrahedralColumns;
+import 'frame_source.dart' show CameraState;
 
 /// The camera of a frame. The axes have unit length and a point at the view
 /// depth z is at [position] + z · ([forward] + x · [tanX] · [right] + y ·
@@ -32,6 +35,30 @@ final class LookCamera {
     this.near = near;
     this.far = far;
   }
+
+  /// Takes [camera] for a frame that is [aspect] times as wide as high.
+  void take(CameraState camera, double aspect) {
+    viewMatrixInto(camera.rotation, camera.position, _view);
+    perspectiveInto(
+      // alloc: once per frame with a look, as dart:math's numbers
+      camera.fovDegrees * math.pi / 240,
+      aspect,
+      camera.near,
+      camera.far,
+      _projection,
+      reversedDepth: false,
+    );
+    set(
+      _view,
+      _projection,
+      camera.position,
+      near: camera.near,
+      far: camera.far,
+    );
+  }
+
+  // alloc: once
+  static final _view = Float64List(16), _projection = Float64List(16);
 }
 
 /// The kinds of the lamps in [LookLight.lamps].
@@ -48,6 +75,10 @@ final class LookLight {
   /// the direction towards it. [cascades] is 0 without such a light.
   final keyColour = Float64List(3), keyDirection = Float64List(3);
   int cascades = 0;
+
+  /// The direction from the camera to the disc of the sun or the moon in the
+  /// sky, or zeros for a scene that shows none.
+  final disc = Float64List(3);
 
   /// The layer of cascade c in the shadow maps in the bits from 6 · c on.
   int cascadeLayers = 0;
@@ -94,7 +125,7 @@ final class LookLight {
     cascades = cascadeLayers = 0;
     fogDensity = fogStart = fogOpacity = 0;
     for (var i = 0; i < 3; i++) {
-      keyColour[i] = keyDirection[i] = shadowBias[i] = 0;
+      keyColour[i] = keyDirection[i] = shadowBias[i] = disc[i] = 0;
       fogColour[i] = ambient[i] = 0;
     }
     for (var i = 0; i < 4; i++) {

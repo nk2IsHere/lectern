@@ -28,6 +28,7 @@ import 'clustered_effect.dart';
 import 'effect_passes.dart';
 import 'enlighten_maps.dart';
 import 'gbuffer_effect.dart';
+import 'glass_shadow.dart';
 import 'hbao_passes.dart';
 import 'library_effect.dart';
 import 'linear_depth_effect.dart';

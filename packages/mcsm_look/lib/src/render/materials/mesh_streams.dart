@@ -339,6 +339,10 @@ class MeshStreams {
     );
   }
 
+  /// The place in the glb of its binary chunk, from which the header counts
+  /// the offsets of its buffers.
+  int get payloadStart => _payload;
+
   int get vertexBufferCount => (header['vertexBuffers'] as List).length;
 
   /// Vertex buffer [k]'s stride (its bytes not read).

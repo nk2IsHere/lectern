@@ -211,10 +211,11 @@ same fields and no new keys.
 
 A slice takes, for every declared variant, the option that the tool gives with `--option` or else the variant's
 default, and the slicer enables that option's sets of the slice's season; the slice's manifest records the options in
-its profile. The session's new game sets each default option's `new_game` value. The menus' character select takes
-its looks from `values`, their labels from the option's label and the look carried from S1 into S2 from the same place
-in the same option's values. The rules of PlayerChoice.lua that these values reproduce are the game's own Lua, not the
-exe's, so no part of them stays in the engine presets.
+its profile. The session's new game sets the `new_game` value of the option that its overlay is made with, or the first
+of its `values` where it gives none. The menus' character select takes its looks from `values`, their labels from the
+option's label and the look carried from S1 into S2 from the same place in the same option's values. The rules of
+PlayerChoice.lua that these values reproduce are the game's own Lua, not the exe's, so no part of them stays in the
+engine presets.
 
 ### Starts
 

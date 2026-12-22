@@ -2,36 +2,62 @@ import 'dart:io';
 
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
+
+VibrantValues _read(
+  Map<String, String> files,
+  String scene, {
+  bool displayValues = false,
+}) => VibrantValues.read(
+  (file) => files[file] ?? '',
+  scene,
+  displayValues: displayValues,
+);
 
 void main() {
-  final shipped = File('../../look/scenes.yml').readAsStringSync();
+  String shipped(String file) => File('../../look/$file').readAsStringSync();
 
-  test('a scene takes the defaults, then its own values', () {
-    const yaml = '''
-defaults:
-  bloom: {strength: 1, threshold: 2}
-  light: {ambient: [1, 2, 3]}
-display_values:
-  bloom: {threshold: 0.5}
-scenes:
-  adv_One:
-    bloom: {strength: 3}
-''';
-    final other = VibrantValues.read(yaml, 'adv_two', displayValues: false);
-    expect((other.strength, other.threshold), (1, 2));
+  test('a scene takes the default, then its mood, then its own values', () {
+    const files = {
+      'scenes.yml': '''
+adv_One: {mood: dusk, bloom: {strength: 3}}
+adv_three: {light: {sun: 2}}
+''',
+      'moods/default.yml': '''
+bloom: {strength: 1, threshold: 2}
+light: {ambient: [1, 2, 3]}
+''',
+      'moods/dusk.yml': 'bloom: {strength: 2, threshold: 0.5}',
+      'moods/baked_light.yml': 'bloom: {threshold: 7}',
+    };
+    final other = _read(files, 'adv_two');
+    expect((other.strength, other.threshold, other.sun), (1, 2, 1));
     expect(other.ambient, [1, 2, 3]);
-    final one = VibrantValues.read(yaml, 'adv_one', displayValues: true);
+    final one = _read(files, 'adv_one', displayValues: true);
     expect((one.strength, one.threshold), (3, 0.5));
+    expect(_read(files, 'adv_three').sun, 2);
+    // Baked light has a mood of its own.
+    expect(_read(files, 'adv_two', displayValues: true).threshold, 7);
   });
 
   test('a wrong value gives its place', () {
-    for (final (yaml, place) in [
-      ('defaults: {bloom: {size: 1}}', 'defaults.bloom.size'),
-      ('defaults: {curve: {toe: high}}', 'defaults.curve.toe'),
-      ('scenes: {adv_one: {light: {ambient: [1]}}}', 'adv_one.light.ambient'),
+    for (final (files, place) in [
+      (
+        {'moods/default.yml': 'bloom: {size: 1}'},
+        'moods/default.yml: bloom.size',
+      ),
+      (
+        {'moods/default.yml': 'grade: {share: high}'},
+        'moods/default.yml: grade.share',
+      ),
+      (
+        {'scenes.yml': 'adv_one: {light: {ambient: [1]}}'},
+        'scenes.yml: adv_one: light.ambient',
+      ),
+      ({'scenes.yml': 'adv_one: dusk'}, 'scenes.yml: adv_one'),
     ]) {
       expect(
-        () => VibrantValues.read(yaml, 'adv_one', displayValues: false),
+        () => _read(files, 'adv_one'),
         throwsA(
           isA<FormatException>().having(
             (e) => e.message,
@@ -43,25 +69,30 @@ scenes:
     }
   });
 
-  test('the curve rises and keeps a middle grey', () {
-    for (final displayValues in [false, true]) {
-      final v = VibrantValues.read(
-        shipped,
-        'adv_beaconTown',
-        displayValues: displayValues,
-      );
-      expect(v.curveStrength, 0);
-      expect(v.curve(0), 0);
-      expect(v.curve(0.18) * v.greyScale, closeTo(0.18, 1e-9));
-      var last = 0.0;
-      for (var x = 0.01; x < 6; x += 0.01) {
-        final now = v.curve(x);
-        expect(now, greaterThan(last));
-        last = now;
-      }
-      // The curve meets its linear part without a step.
-      expect(v.curve(v.lineEnd), closeTo(v.lineTop, 1e-9));
-      expect(v.curve(v.lineEnd - 1e-6), closeTo(v.lineTop, 1e-5));
+  test('each mood and each scene of the mod reads', () {
+    final moods = {
+      for (final f in Directory('../../look/moods').listSync())
+        f.uri.pathSegments.last.replaceAll('.yml', ''),
+    };
+    final scenes = loadYaml(shipped('scenes.yml')) as Map;
+    final used = {
+      'default',
+      'baked_light',
+      for (final v in scenes.values) ?(v as Map)['mood'],
+    };
+    expect(used, moods);
+    for (final scene in scenes.keys) {
+      VibrantValues.read(shipped, '$scene', displayValues: false);
     }
+  });
+
+  test('a mood without a share of its own keeps the shipped grading', () {
+    VibrantValues of(String scene, bool displayValues) =>
+        VibrantValues.read(shipped, scene, displayValues: displayValues);
+    expect(of('adv_any', true).grade, isNull);
+    final v = of('adv_beaconTown', false);
+    expect(v.grade!.share, v.gradeShare);
+    // The builder compares the object.
+    expect(v.grade, same(v.grade));
   });
 }

@@ -11,6 +11,7 @@ library;
 
 import 'dart:io';
 
+import 'package:mcsm_look/mcsm_look.dart' show readLampsAtOnce;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'src/build_mods.dart';
@@ -19,6 +20,7 @@ import 'src/look_route_plan.dart';
 
 Future<void> main(List<String> args) async {
   registerBuildMods();
+  readLampsAtOnce = true;
   final slice = [
     for (final a in args)
       if (a.startsWith('--slice=')) a.substring(8),

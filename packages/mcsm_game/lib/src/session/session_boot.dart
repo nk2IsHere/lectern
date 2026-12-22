@@ -248,11 +248,11 @@ extension GameSessionBoot on GameSession {
     }
   }
 
-  /// The slice entry: the menu's state (prefs, the save slot with the male
-  /// Jesse), the values of the slice's declared start, then [script] pending
-  /// as `Game_EndScene` leaves it, by default the start's script. A slice
-  /// that declares no start script takes the start of the first slice that
-  /// declares one ([sliceStart]). Call after [initEngine].
+  /// The slice entry: the menu's state (prefs, the save slot with the
+  /// slice's Jesse), the values of the slice's declared start, then
+  /// [script] pending as `Game_EndScene` leaves it, by default the start's
+  /// script. A slice that declares no start script takes the start of the
+  /// first slice that declares one ([sliceStart]). Call after [initEngine].
   void seedSliceEntry({String? script}) {
     // As a Lua write would: converted to an existing key's type; a missing
     // key is created with the value's own type.
@@ -307,10 +307,7 @@ extension GameSessionBoot on GameSession {
           (r.agent, key, value),
     ];
     for (final v in d.variants) {
-      final option = own?.option?.variant == v
-          ? own!.option!.option
-          : d.defaultOf(v).option;
-      final e = d.effectOf(v, option, season.name);
+      final e = d.effectOf(v, _optionOf(d, v), season.name);
       if (e?.startAgent case final agent?) {
         for (final MapEntry(:key, :value) in e!.startValues.entries) {
           values.add((agent, key, value));
@@ -320,10 +317,19 @@ extension GameSessionBoot on GameSession {
     return (values: values, script: from.startScript);
   }
 
+  /// The option of [variant] that the session's slice is made with, its own
+  /// or the variant's default.
+  String _optionOf(Declarations d, String variant) {
+    final own = d.overlayOf(baseNameOf(slice.root))?.option;
+    return own?.variant == variant ? own!.option : d.defaultOf(variant).option;
+  }
+
   /// What the menu leaves before an episode starts: the current subproject
   /// (SetupSubProject) and save slot 1 with the new game's value of each
-  /// declared choice's default option, such as the male Jesse's first look
-  /// in Player Choice (PlayerChoice_Set; the slice mounts the male sets).
+  /// variant's option that the slice is made with, such as the first look
+  /// of its male or female Jesse in Player Choice. PlayerChoice.lua takes
+  /// Jesse's meshes and textures from that value, which must match the sets
+  /// that the slice mounts [SRC PlayerChoice.lua].
   void _seedMenuState(String episodeSet) {
     void write(PropSet set, String key, Object? value) {
       final crc = symbolOfLua(key);
@@ -346,8 +352,8 @@ extension GameSessionBoot on GameSession {
       final meta = runtime.props.detached('bundle:$slot/metadata_slot.prop');
       final d = gameDeclarations();
       for (final c in d.variants) {
-        final e = d.effectOf(c, d.defaultOf(c).option, season.name);
-        if ((e?.property, e?.newGame) case (final p?, final v?)) {
+        final e = d.effectOf(c, _optionOf(d, c), season.name);
+        if ((e?.property, e?.firstValue) case (final p?, final v?)) {
           meta.setLocal(symbolOfLua(p), 'float', v.toDouble());
         }
       }

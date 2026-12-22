@@ -5,6 +5,8 @@
 # metalness    0 for a block, 1 for a metal. A metal shows only what it reflects. The reflection is a plain sky, thus
 #              gold and iron keep about half of their own colour.
 # roughness    0 for a mirror, 1 for chalk. Two numbers are those of the bright and of the dark texels of the block.
+#              The real look derives the roughness of most blocks in this way. The ranges for stone, bricks, wood, wool,
+#              metals and gems are the ones it uses.
 # relief       the height of the bright texels over the dark ones, 0 for a flat side. Each texel is flat on top, with a
 #              bevel towards a neighbour of another height.
 # inverted     true for a texture whose dark texels are the high ones
@@ -12,6 +14,10 @@
 # emissive     the block's own light as a factor of its colour, up to 8. It decides what blooms.
 # from         the strength of a texel's strongest channel, 0 to 1, from which it emits, for a texture with a lit and
 #              an unlit part
+# lamp         the light of a block with this texture on what is around it, without it the block only glows:
+#              colour      red, green and blue from 0 to 1
+#              strength    the brightness of a white surface about a block away
+#              reach       the metres at which the light ends, 7 without it
 # area         the part of the texture that emits, as its left, top, right and bottom from 0 to 1
 # glows        false for a texture that never blooms, also where the game's own data makes it glow
 # water        the look of the game's water surfaces, whose colour and speed stay:
@@ -26,6 +32,8 @@
 #              reflectance  the share of the light that a pane reflects straight on, up to 0.25
 #              refraction   the most pixels of a frame 1080 high by which a see-through pane shifts what is behind it,
 #                           up to 8
+#              shadow       the share of its colour and of its frame that a see-through pane gives the sunlight behind
+#                           it, 0 for a pane without a shadow
 # light        shipped for a texture that keeps the light of the original game
 fallback: {metalness: 0, roughness: [0.75, 0.9], relief: 0.3}
 materials:
@@ -43,67 +51,87 @@ materials:
 
   # Lamps and other light sources.
   - {match: ['*lampRedstoneOff*', '*stoneGlowOff*', '*Off'], roughness: [0.4, 0.7], relief: 0.4}
-  - {match: ['*lampRedstoneOn*', 'env_lamp*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 2, from: 0.5}
-  - {match: ['tile_lamp*', 'tile_stoneGlow*', '*glowstone*', '*lantern*', '*Lantern*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 2, from: 0.5}
-  - {match: ['*torchRedstone*', '*redstoneTorchOn*'], roughness: 0.7, emissive: 2, from: 0.5}
-  - {match: ['*torch*', '*Torch*'], roughness: 0.8, emissive: 1.8, from: 0.7}
+  - {match: ['*lampRedstoneRedOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [1.0, 0.12, 0.08], strength: 3}}
+  - {match: ['*lampRedstoneGreenOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.25, 1.0, 0.2], strength: 3}}
+  - {match: ['*lampRedstoneBlueOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.25, 0.4, 1.0], strength: 3}}
+  - {match: ['*lampRedstoneCyanOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.2, 0.9, 1.0], strength: 3}}
+  - {match: ['*lampRedstonePurpleOn*', '*lampRedstonePinkOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.5, from: 0.4, lamp: {colour: [0.9, 0.35, 1.0], strength: 3}}
+  - {match: ['*lampRedstoneWhiteOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.3, from: 0.5, lamp: {colour: [1.0, 1.0, 1.0], strength: 3}}
+  - {match: ['*lampRedstoneOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.4, from: 0.45, lamp: {colour: [1.0, 0.76, 0.46], strength: 3}}
+  - {match: ['env_lamp*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 2, from: 0.5}
+  # A glowstone that is out has no On in its name.
+  - {match: ['tile_stoneGlowA'], roughness: [0.35, 0.6], relief: 0.3}
+  - {match: ['tile_stoneGlow*', '*glowstone*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.2, from: 0.4, lamp: {colour: [1.0, 0.78, 0.42], strength: 3.5, reach: 8}}
+  - {match: ['tile_seaLantern*', '*lanternSea*', '*LanternSea*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.3, from: 0.5, lamp: {colour: [0.72, 0.95, 0.9], strength: 3, reach: 8}}
+  - {match: ['tile_lampMapShopC*', 'tile_lampwonderland*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.4, from: 0.5, lamp: {colour: [0.6, 0.92, 1.0], strength: 3}}
+  - {match: ['tile_lampMapShop*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.4, from: 0.45, lamp: {colour: [1.0, 0.8, 0.52], strength: 3}}
+  - {match: ['tile_lamp*', '*lantern*', '*Lantern*'], roughness: [0.35, 0.6], relief: 0.3, emissive: 1.4, from: 0.5, lamp: {colour: [0.95, 0.65, 0.35], strength: 3}}
+  - {match: ['*torchRedstone*', '*redstoneTorchOn*'], roughness: 0.7, emissive: 1.5, from: 0.5, lamp: {colour: [1.0, 0.1, 0.05], strength: 1.5, reach: 5}}
+  - {match: ['*torch*', '*Torch*'], roughness: 0.8, emissive: 1.8, from: 0.7, lamp: {colour: [1.0, 0.85, 0.55], strength: 3}}
   - {match: ['obj_beacon*tlas'], roughness: [0.4, 0.7], relief: 0.3}
-  - {match: ['obj_endRod*', 'obj_beacon*', 'tile_beacon*'], roughness: 0.2, emissive: 2, from: 0.75}
-  - {match: ['*lava*', '*Lava*', 'tile_magma*', 'fx_*ire*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4}
+  - {match: ['obj_endRod*'], roughness: 0.2, emissive: 2, from: 0.75, lamp: {colour: [1.0, 1.0, 1.0], strength: 3}}
+  - {match: ['obj_beacon*', 'tile_beacon*'], roughness: 0.2, emissive: 2, from: 0.75}
+  - {match: ['*lavaBubbles*', '*LavaBubbles*'], roughness: 0.6, emissive: 2, from: 0.4}
+  - {match: ['*lava*', '*Lava*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.5, 0.15], strength: 3.5, reach: 9}}
+  - {match: ['tile_magma*'], roughness: 0.6, emissive: 1.6, from: 0.4, lamp: {colour: [1.0, 0.4, 0.12], strength: 1.5, reach: 5}}
+  - {match: ['fx_*ire*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4}
   - {match: ['fx_*ortal*', 'tile_portal*', 'obj_portal*'], roughness: 0.2, emissive: 2, from: 0.2}
-  - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*'], roughness: 0.8, emissive: 2, from: 0.65}
+  - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*', 'obj_pumpkinFaceOn'], roughness: 0.8, emissive: 2, from: 0.65, lamp: {colour: [1.0, 0.68, 0.3], strength: 2.5}}
 
   # Metals.
   - {match: ['*trapdoorIron*', '*doorIron*', 'tile_bars*', '*Iron_bars*'], metalness: 0.45, roughness: [0.3, 0.6], relief: 0.3}
   - {match: ['tile_ironOre*', 'tile_goldOre*', 'tile_copperOre*'], metalness: 0.15, roughness: [0.4, 0.85], relief: 0.5}
-  - {match: ['tile_iron*', 'obj_ingotIron*'], metalness: 0.45, roughness: [0.2, 0.45], relief: 0.3}
-  - {match: ['tile_gold*', 'obj_ingotGold*', '*Gold'], metalness: 0.4, roughness: [0.2, 0.45], relief: 0.3}
+  - {match: ['tile_iron*', 'obj_ingotIron*'], metalness: 0.45, roughness: [0.4, 0.8], relief: 0.3}
+  - {match: ['tile_gold*', 'obj_ingotGold*', '*Gold'], metalness: 0.4, roughness: [0.2, 0.7], relief: 0.3}
   - {match: ['tile_copper*'], metalness: 0.45, roughness: [0.25, 0.5], relief: 0.3}
   - {match: ['obj_anvil*', 'obj_hopper*', 'obj_cauldron*'], metalness: 0.4, roughness: [0.35, 0.65], relief: 0.3}
   - {match: ['obj_sword*', 'obj_axe*', 'obj_pickaxe*', 'obj_helmet*', 'obj_chestplate*', 'obj_shield*'], metalness: 0.4, roughness: [0.3, 0.6], relief: 0.2}
   - {match: ['tile_track*'], metalness: 0.4, roughness: [0.4, 0.8], relief: 0.4}
 
   # Gems and polished blocks.
-  - {match: ['tile_diamond*', 'tile_emerald*', 'obj_diamond*', 'obj_emerald*'], metalness: 0.3, roughness: [0.12, 0.35], relief: 0.4}
+  - {match: ['tile_diamond*', 'tile_emerald*', 'obj_diamond*', 'obj_emerald*'], metalness: 0.3, roughness: [0.2, 0.7], relief: 0.4}
   - {match: ['tile_lapis*', 'tile_redstone*'], roughness: [0.25, 0.55], relief: 0.4}
-  - {match: ['tile_obsidian*'], roughness: [0.15, 0.5], relief: 0.4}
-  - {match: ['tile_quartz*'], metalness: 0.05, roughness: [0.2, 0.4], relief: 0.25}
-  - {match: ['tile_prismarineDark*', 'tile_prismarineBricks*', 'tile_prismarineCarved*'], metalness: 0.15, roughness: [0.25, 0.6], relief: 0.4}
+  - {match: ['tile_obsidian*'], roughness: [0.4, 0.8], metalness: 0.15, relief: 0.4}
+  - {match: ['tile_quartz*'], metalness: 0.15, roughness: [0.4, 0.8], relief: 0.25}
+  - {match: ['tile_prismarineDark*', 'tile_prismarineBricks*', 'tile_prismarineCarved*'], roughness: [0.4, 0.8], relief: 0.4}
   - {match: ['tile_prismarine*', 'tile_stonePrismarineSmooth*'], metalness: 0.1, roughness: [0.35, 0.75], relief: 0.45}
-  - {match: ['tile_*DioriteSmooth*', 'tile_*AndesiteSmooth*', 'tile_*GraniteSmooth*', 'tile_*GrayB'], roughness: [0.3, 0.55], relief: 0.2}
-  - {match: ['tile_stoneDiorite*', 'tile_granite*', 'tile_stoneGranite*', 'tile_stone_Granite*'], roughness: [0.45, 0.75], relief: 0.2}
-  - {match: ['tile_terracottaGlazed*'], roughness: [0.2, 0.35], relief: 0.1}
+  - {match: ['tile_*DioriteSmooth*', 'tile_*AndesiteSmooth*', 'tile_*GraniteSmooth*', 'tile_*GrayB'], roughness: [0.4, 0.8], relief: 0.2}
+  - {match: ['tile_stoneDiorite*', 'tile_granite*', 'tile_stoneGranite*', 'tile_stone_Granite*'], roughness: [0.6, 0.9], relief: 0.2}
+  - {match: ['tile_terracottaGlazed*'], roughness: [0.12, 0.87], relief: 0.1}
   - {match: ['tile_slabStone*'], roughness: [0.5, 0.75], relief: 0.3}
   - {match: ['tile_purpur*', 'tile_end*', 'tile_bone*'], roughness: [0.4, 0.65], relief: 0.35}
   - {match: ['tile_brickNether*'], roughness: [0.5, 0.8], relief: 0.5}
 
   # Glass, ice and water.
-  - {match: ['tile_window*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5}}
-  - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: {reflectance: 0.1, refraction: 5}}
-  - {match: ['tile_ice*', 'obj_frozen*'], roughness: [0.12, 0.35], relief: 0.25}
+  # The large window of the treasure room, whose warm light is a part of the scene.
+  - {match: ['tile_windowsOrderHall*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 0.7}}
+  - {match: ['tile_window*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
+  - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
+  - {match: ['tile_ice*', 'obj_frozen*'], roughness: [0.2, 0.7], relief: 0.25}
   - match: ['fx_water*', 'tile_water*', 'obj_water', 'obj_ocean*']
     roughness: 0.07
     relief: 0
     water: {depth: 6, waves: 1, scale: 1, refraction: 0.25, glitter: 5, roughness: 0.2, texture: 0, deep: 0.22}
 
   # Plants, cloth and snow.
-  - {match: ['tile_leaves*', 'tile_foliage*', 'tile_vines*'], roughness: [0.45, 0.7], relief: 0.5, subsurface: 0.35}
+  - {match: ['tile_leaves*', 'tile_foliage*', 'tile_vines*'], roughness: [0.4, 1.0], relief: 0.5, subsurface: 0.35}
   - {match: ['obj_grass*', 'obj_flower*', 'obj_plant*', 'obj_stalks*', 'obj_brush*', 'tile_sugarCane*', 'obj_waterLily*', 'obj_potatoes*', 'obj_carrot*', 'obj_mushroom*'], roughness: [0.55, 0.8], relief: 0.2, subsurface: 0.4}
-  - {match: ['tile_snow*'], roughness: [0.45, 0.75], relief: 0.3}
-  - {match: ['tile_wool*', 'obj_blockWool*', 'tile_carpet*', 'obj_bed*'], roughness: [0.8, 1.0], relief: 0.55}
-  - {match: ['tile_grass*', 'tile_mycelium*'], roughness: [0.55, 0.85], relief: 0.5}
-  - {match: ['tile_dirt*', 'tile_hay*'], roughness: [0.75, 0.95], relief: 0.5}
+  - {match: ['tile_snow*'], roughness: [0.65, 0.85], relief: 0.3, subsurface: 0.2}
+  - {match: ['tile_wool*', 'obj_blockWool*', 'tile_carpet*', 'obj_bed*'], roughness: [0.7, 1.0], subsurface: 0.15, relief: 0.55}
+  - {match: ['tile_grass*', 'tile_mycelium*'], roughness: [0.8, 1.0], metalness: 0.1, relief: 0.5}
+  - {match: ['tile_dirt*', 'tile_hay*'], roughness: [0.65, 0.95], relief: 0.5}
 
   # Stone, sand and wood.
-  - {match: ['tile_concretePowder*', 'tile_building*'], roughness: [0.75, 0.9], relief: 0.4}
-  - {match: ['tile_concrete*'], roughness: [0.4, 0.55], relief: 0.1}
+  - {match: ['tile_concretePowder*', 'tile_building*'], roughness: [0.7, 1.0], relief: 0.4}
+  - {match: ['tile_concrete*'], roughness: [0.7, 1.0], relief: 0.1}
   - {match: ['tile_mushroom*'], roughness: [0.55, 0.75], relief: 0.25}
-  - {match: ['tile_road*', 'tile_Outskirts*', 'tile_sidewalk*', 'tile_gravel*'], roughness: [0.55, 0.9], relief: 0.5}
+  - {match: ['tile_road*', 'tile_Outskirts*', 'tile_sidewalk*', 'tile_gravel*'], roughness: [0.6, 0.9], relief: 0.5}
   - {match: ['tile_clayWhiteRival*'], roughness: [0.2, 0.3], relief: 0.1}
-  - {match: ['tile_sand*', 'tile_clay*'], roughness: [0.7, 0.9], relief: 0.35}
-  - {match: ['tile_cobblestone*', 'tile_stoneBrick*', 'tile_brick*'], roughness: [0.55, 0.9], relief: 0.6}
-  - {match: ['tile_stone*', 'tile_bedrock*'], roughness: [0.55, 0.9], relief: 0.5}
-  - {match: ['tile_woodPlanks*', 'tile_planksWood*', 'obj_trapdoor*', 'obj_door*', 'obj_chest*', 'obj_table*', 'obj_bookcase*'], roughness: [0.5, 0.75], relief: 0.5}
+  - {match: ['tile_sand*', 'tile_clay*'], roughness: [0.6, 0.9], relief: 0.35}
+  - {match: ['tile_stoneBrick*', 'tile_brick*'], roughness: [0.4, 0.8], relief: 0.6}
+  - {match: ['tile_cobblestone*'], roughness: [0.6, 0.9], relief: 0.6}
+  - {match: ['tile_stone*', 'tile_bedrock*'], roughness: [0.6, 0.9], relief: 0.5}
+  - {match: ['tile_woodPlanks*', 'tile_planksWood*', 'obj_trapdoor*', 'obj_door*', 'obj_chest*', 'obj_table*', 'obj_bookcase*'], roughness: [0.7, 1.0], relief: 0.5}
   - {match: ['tile_tree*', 'tile_wood*'], roughness: [0.65, 0.9], relief: 0.55}
 
   # The house atlases mix blocks. They stay plain until they have masks.

@@ -43,6 +43,7 @@ uniform texture2D Sampler_sMaterialInput1;
 uniform textureBuffer sBufferShadowCascades;
 uniform texture2DArray Sampler_sEVSMShadow0;
 uniform texture2D Sampler_sCascadeDepth;
+uniform texture2D Sampler_sGlassShadow;
 uniform texture2D Sampler_HBAO;
 uniform texture2D Sampler_sLinearDepthMap;
 uniform texture2D Sampler_sLookBehind;
@@ -176,8 +177,9 @@ vec2 ripples(vec2 at, float time, float shortest) {
 }
 
 // The slope of the texel of the surface at [at], which turns with the time.
-// The texels repeat with each block as those of a texture do. Most are nearly
-// flat and a few lean far. The cells grow with the distance to stay at
+// The texels repeat with each block as those of a texture do. The steepest one
+// leans by 15 degrees and most are nearly flat, so that the sparks gather
+// around the mirror image of the sun and end 30 degrees from it. The cells grow with the distance to stay at
 // [pixel] or above, in steps that change cell by cell.
 vec2 glitter(vec2 at, float time, float pixel) {
   float level = max(log2(pixel * 16.0 * 1.3), 0.0);
@@ -186,7 +188,7 @@ vec2 glitter(vec2 at, float time, float pixel) {
   vec2 cell = mod(floor(at * cells), 16.0);
   float lean = litNoise(cell + 3.0), turn = litNoise(cell.yx + 31.0), speed = litNoise(cell + 57.0);
   float angle = 6.2831 * turn + time * (0.5 + speed) * (turn > 0.5 ? 1.0 : -1.0);
-  return vec2(cos(angle), sin(angle)) * (0.8 * lean * lean);
+  return vec2(cos(angle), sin(angle)) * (0.27 * lean * sqrt(lean));
 }
 
 void main() {
@@ -314,8 +316,8 @@ void main() {
     vec3 texelAt = mix((floor(bed * 16.0) + 0.5) / 16.0, bed, step(0.7, abs(up)));
     vec3 sun = LightEnv.sLightEnvKeyDirection;
     // The grid has no way along its texels, thus the one cell stays in place.
-    LitCells one = LitCells(Scene.lookLight.w > 0.0 ? 1 : 0, vec2(1.0));
-    float lit = litKeyShadow(grid, one, one.count > 0 ? texelAt : bed, up, toX, toY);
+    LitCells one = LitCells(Scene.lookLight.w > 0.0, 1, vec2(1.0));
+    float lit = litKeyShadow(grid, one, one.hard ? texelAt : bed, up, toX, toY).w;
     // The sides of the blocks get little of it.
     lit *= mix(0.15, 1.0, step(0.7, up.y)) * step(0.05, dot(up, sun));
     lit *= web * smoothstep(0.0, 0.2, through) * exp(-through / (1.5 * depthOf));

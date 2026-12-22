@@ -29,6 +29,11 @@ abstract final class TargetNames {
   /// a look's frames have.
   static const cascadeDepth = 'cascadeDepth';
 
+  /// The light of the key light that glass lets through, side by side per
+  /// cascade like [cascadeDepth], with the depth of the glass in w. Only the
+  /// frames of a look with such glass have it.
+  static const glassShadow = 'glassShadow';
+
   /// The look's own 3D texture of the air (LookInputs.air).
   static const lookAir = 'look.air';
 

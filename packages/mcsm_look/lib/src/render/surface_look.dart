@@ -25,6 +25,7 @@ final class SurfaceValues {
     this.emissiveArea,
     this.water,
     this.glass,
+    this.lamp,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -67,12 +68,32 @@ final class SurfaceValues {
 
   /// The look of glass, or null for another material.
   final GlassValues? glass;
+
+  /// The light that a block with this material gives its surroundings, or null
+  /// for one that glows at most.
+  final LampValues? lamp;
+}
+
+/// The light of a glowing block.
+final class LampValues {
+  const LampValues({required this.colour, this.strength = 3, this.reach = 7});
+
+  /// The colour as the eye sees it, red, green and blue from 0 to 1.
+  final List<double> colour;
+
+  /// The brightness of a white surface that is a block away, about, and the
+  /// distance in units of length at which the light ends.
+  final double strength, reach;
 }
 
 /// The look of glass, which has no metalness and lets no light through as a
 /// leaf does.
 final class GlassValues {
-  const GlassValues({this.reflectance = 0.08, this.refraction = 5});
+  const GlassValues({
+    this.reflectance = 0.08,
+    this.refraction = 5,
+    this.shadow = 0,
+  });
 
   /// The share of the light that a pane reflects straight on, up to
   /// [mostReflectance]. It grows towards a flat angle.
@@ -81,6 +102,11 @@ final class GlassValues {
   /// The most pixels of a frame 1080 high by which a see-through pane shifts
   /// the scene behind it, up to [mostRefraction].
   final double refraction;
+
+  /// The share of its own colour and of its frame that a see-through pane
+  /// gives the light of the key light that falls through it, 0 to 1. A pane
+  /// with 0 casts nothing, as in the shipped look.
+  final double shadow;
 
   static const mostReflectance = 0.25, mostRefraction = 8.0;
 }
@@ -127,7 +153,7 @@ abstract final class SurfaceBits {
   static const brightRoughness = (17, 10, 8), metalness = (17, 18, 7);
   static const subsurface = (17, 25, 7), emissive = (19, 9, 8);
   static const darkRoughness = (19, 17, 5), relief = (19, 22, 5);
-  static const emissiveFrom = (19, 27, 5);
+  static const emissiveFrom = (19, 27, 5), glassShadow = (16, 28, 4);
 
   /// The bits of the field word, `LIT_<NAME>` in the GLSL.
   static const inverted = 1 << 24, noGlow = 1 << 25, area = 1 << 26;
@@ -165,6 +191,7 @@ abstract final class SurfaceBits {
     );
     put(emissive, v.emissive / SurfaceValues.mostEmissive);
     put(relief, v.relief);
+    put(glassShadow, pane?.shadow ?? 0);
     put(emissiveFrom, v.emissiveFrom);
     words[16] |=
         (v.inverted ? inverted : 0) |
@@ -192,10 +219,24 @@ final class SurfaceLight {
   /// The factor of the light that a material's own data makes it emit.
   double emissive = 1;
 
+  /// The factor of the light of glowing blocks ([LampValues]).
+  double blocks = 1;
+
   /// The contrast of the edge of a smooth shadow of the key light, 1 for the
   /// shipped one, and the cells per unit of length of a blocky shadow, 0 for
   /// a smooth one.
   double edge = 1, cells = 0;
+
+  /// The shadows on characters in the blocky style, one shade per texel of
+  /// the skin. A shadow from their own body takes at most the share
+  /// [skinShade] of a light, in [skinLevels] steps up to 8, and 0 for a
+  /// smooth one. [skinOcclusion] is the power of the ambient occlusion on
+  /// them, up to 4 and 0 for none.
+  double skinShade = 0.35, skinLevels = 2, skinOcclusion = 1;
+
+  /// The factor of [ambient] on a character that no local light and no key
+  /// light reaches, up to 2.
+  double faces = 1;
 
   /// The reflected sky as factors of the ambient light at the surface.
   List<double> zenith = const [1, 1, 1], horizon = const [1, 1, 1];
@@ -279,6 +320,12 @@ final class SurfaceLight {
     water[2] / 2,
     occlusion / 2,
   );
+  late final double _skin = _pack(
+    skinShade,
+    skinLevels.clamp(0, 8) / 255,
+    skinOcclusion * 63 / 255,
+    faces / 2,
+  );
 
   /// Writes the values into the block [scene]. They no longer change after
   /// the first call.
@@ -295,12 +342,17 @@ final class SurfaceLight {
       ..[airAt] = airEnd
       ..[airAt + 1] = airSky
       ..[airAt + 2] = waterDepth
+      ..[skinAt] = _skin
       ..[waterAt] = _caustics
       ..[waterAt + 1] = _water;
   }
 
   /// The float of BufferScene that holds [airEnd], before [airSky].
   static const airAt = 97;
+
+  /// The float of the exe's brush, which no program of the app reads, for the
+  /// four numbers of the characters.
+  static const skinAt = 11;
 
   /// The two floats that the exe's block leaves empty, with four numbers of 8
   /// bits each for the water and the [occlusion]. [waterDepth] follows [airSky].
@@ -334,4 +386,14 @@ abstract class SurfaceLook {
   // alloc-cold: a change of the shown scene.
   /// Returns the light of the scene file [scene] without its extension.
   SurfaceLight lightOf(String scene);
+
+  // alloc-cold: once per texture that an agent swaps in.
+  /// Returns the light of a block with the base texture [texture] in the place
+  /// of its material's own.
+  LampValues? lampOf(String texture) => null;
+
+  /// The most glowing blocks that light a frame and those of them that cast
+  /// shadows. A look with 0 has no block lights.
+  int get blockLights => 0;
+  int get blockShadows => 0;
 }

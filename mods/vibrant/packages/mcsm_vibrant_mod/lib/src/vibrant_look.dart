@@ -1,6 +1,5 @@
 // The look's passes. Fog with beams of light, bloom from the glowing pixels and
-// the highlights and an exposure that adapts to the scene, before the scene's
-// own grading.
+// the highlights and an exposure that adapts to the scene, before the grading.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -11,6 +10,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'material_table.dart';
 import 'vibrant_bounce.dart';
 import 'vibrant_fog.dart';
+import 'vibrant_sky.dart';
 import 'vibrant_values.dart';
 
 /// The look's name in the option [FrameLooks.key].
@@ -22,8 +22,12 @@ const vibrantBloomKey = 'Vibrant - Bloom';
 /// The option of the exposure's adaptation, `0` for off. On by default.
 const vibrantAdaptationKey = 'Vibrant - Adaptation';
 
-/// The look with its values in the files `scenes.yml` and `materials.yml` of
-/// the folder [folder].
+/// The option of the light of glowing blocks, `off` or `high`. Medium by
+/// default.
+const vibrantBlocksKey = 'Vibrant - Block Lights';
+
+/// The look with its values in the files `scenes.yml` and `materials.yml` and
+/// the folder `moods` of the folder [folder].
 class VibrantLook extends FrameLook {
   VibrantLook(this.folder);
   final String folder;
@@ -40,7 +44,6 @@ class VibrantLook extends FrameLook {
 class VibrantPasses extends FrameLookPasses {
   VibrantPasses(this._folder);
   final String _folder;
-  late final _file = '$_folder/scenes.yml';
 
   static const levels = 6;
 
@@ -49,13 +52,12 @@ class VibrantPasses extends FrameLookPasses {
 
   double _bloomShare = 1;
   bool _adapts = true;
+  int _blockLights = 0, _blockShadows = 0;
 
   VibrantValues _values = VibrantValues();
   final _fog = VibrantFog();
+  final _sky = VibrantSky();
   late final bounce = VibrantBounce(_folder);
-
-  /// The factor of the curve ([VibrantValues.greyScale]).
-  double _greyScale = 1;
 
   String? _scene;
   String? _problem;
@@ -68,7 +70,7 @@ class VibrantPasses extends FrameLookPasses {
   final _bins = Uint8List(256 * 4);
   final _exposure = Float32List(16);
   late final _exposureBytes = _exposure.buffer.asUint8List();
-  final _compose = Float32List(16);
+  final _compose = Float32List(8);
   late final _composeBytes = _compose.buffer.asUint8List();
 
   final _firstBlocks = <String, Uint8List>{};
@@ -85,6 +87,13 @@ class VibrantPasses extends FrameLookPasses {
     final percent = num.tryParse('${prefs[vibrantBloomKey]}') ?? 100;
     _bloomShare = percent.clamp(0, 200) / 100;
     _adapts = '${prefs[vibrantAdaptationKey]}' != '0';
+    final (lights, shadows) = switch (prefs[vibrantBlocksKey]) {
+      'off' => (0, 0),
+      'high' => (48, 8),
+      _ => (24, 3),
+    };
+    _blockLights = lights;
+    _blockShadows = shadows;
     _fog.optionsChanged(prefs);
     bounce.optionsChanged(prefs);
     // The next frame reads the values again.
@@ -115,7 +124,12 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of an option.
   MaterialTable? _readSurfaces(String file, MaterialTable? last) {
     try {
-      return MaterialTable.read(File(file).readAsStringSync(), light: _lightOf);
+      return MaterialTable.read(
+        File(file).readAsStringSync(),
+        light: _lightOf,
+        blockLights: _blockLights,
+        blockShadows: _blockShadows,
+      );
     } on FormatException catch (e) {
       _surfacesProblem =
           'vibrant: ${e.message} The surfaces keep their values.';
@@ -130,11 +144,7 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of the shown scene.
   SurfaceLight _lightOf(String scene) {
     try {
-      final v = VibrantValues.read(
-        File(_file).readAsStringSync(),
-        scene,
-        displayValues: false,
-      );
+      final v = VibrantValues.read(_text, scene, displayValues: false);
       final light = surfaceLight(v);
       if (_fog.enabled) {
         light
@@ -151,12 +161,19 @@ class VibrantPasses extends FrameLookPasses {
     return SurfaceLight();
   }
 
+  // alloc-cold: a change of the scene or of an option.
+  String _text(String file) => File('$_folder/$file').readAsStringSync();
+
+  @override
+  LookGrade? get grade => _values.grade;
+
   bool get _blooms => _bloomShare > 0 && _values.strength > 0;
   bool get _adapting => _adapts && _values.adaptation > 0;
 
   @override
   void afterOpaque(LookInputs f) {
     if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
+    _sky.add(f, _values.skyPaint);
     _fog.add(f, _values.fog);
     bounce.view(f);
   }
@@ -180,17 +197,16 @@ class VibrantPasses extends FrameLookPasses {
     _problem = null;
     try {
       _values = VibrantValues.read(
-        File(_file).readAsStringSync(),
+        _text,
         f.scene,
         displayValues: f.displayValues,
       );
-      _greyScale = _values.greyScale;
     } on FormatException catch (e) {
       _problem = 'vibrant: ${e.message} The look keeps its last values.';
     } on FileSystemException catch (e) {
       _problem =
-          'vibrant: $_file cannot be read, ${e.message}. The look keeps its '
-          'last values.';
+          'vibrant: ${e.path} cannot be read, ${e.message}. The look keeps '
+          'its last values.';
     }
     _width = 0;
   }
@@ -314,15 +330,7 @@ class VibrantPasses extends FrameLookPasses {
       ..[3] = v.highest
       ..[4] = v.key - f.gradingStops
       ..[5] = _blooms ? v.strength * _bloomShare / levels : 0
-      ..[6] = f.displayValues ? 1 : 0
-      ..[8] = v.contrast
-      ..[9] = v.start
-      ..[10] = v.length
-      ..[11] = v.toe
-      ..[12] = v.curveStrength
-      ..[13] = _greyScale
-      ..[14] = v.lineEnd
-      ..[15] = v.lineTop;
+      ..[6] = f.displayValues ? 1 : 0;
     _composeBlocks['Compose'] = f.block('vibrant compose', _composeBytes);
     f.draw(
       'compose',

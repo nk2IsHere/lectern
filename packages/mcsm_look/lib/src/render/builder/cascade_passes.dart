@@ -15,6 +15,7 @@ import 'cascade_cull_batch.dart';
 import 'effect_passes.dart';
 import 'evsm_kernels.dart';
 import 'frame_targets.dart';
+import 'glass_shadow.dart';
 import 'mesh_draws.dart';
 import 'shadow_atlas.dart';
 import 'shadow_casters.dart';
@@ -129,6 +130,7 @@ void _cascadeSet(
   // here (shadowScene keeps those alone then).
   final casters = scene.cascadeCasters;
   cullCasterSets(f, casters, cascadesTex);
+  if (f.builder.surfaces != null) addGlassShadow(f, count, cascadesTex);
   _casterPass(f, casters, count, cascadesTex);
   if (f.builder.surfaces != null) _cascadeDepth(f, count);
   _blurs(f, layers, cascadesTex);

@@ -182,6 +182,10 @@ final class DeclaredEffect {
   /// The value of [property] that a new game takes without a pick.
   final int? newGame;
 
+  /// The value of [property] that a new game of the option's own overlay
+  /// takes without a pick: [newGame], else the first of [values].
+  int? get firstValue => newGame ?? values.firstOrNull;
+
   /// The agent that a scene slice's start of the option writes
   /// [startValues] into, after the start's own values.
   final String? startAgent;

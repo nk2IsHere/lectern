@@ -66,24 +66,8 @@ extension _TtModLook on LookPasses {
         displayValues: true,
       );
     }
-    viewMatrixInto(shownCamera.rotation, shownCamera.position, _modView);
-    perspectiveInto(
-      // alloc: once per frame with a look, as dart:math's numbers
-      shownCamera.fovDegrees * math.pi / 240,
-      width / height,
-      shownCamera.near,
-      shownCamera.far,
-      _modProjection,
-      reversedDepth: false,
-    );
     f
-      ..view.set(
-        _modView,
-        _modProjection,
-        shownCamera.position,
-        near: shownCamera.near,
-        far: shownCamera.far,
-      )
+      ..view.take(shownCamera, width / height)
       ..folder = slice
       ..source = source;
     // The look adds its passes to the frame's list, which takes this scene's
@@ -108,8 +92,19 @@ extension _TtModLook on LookPasses {
   }
 }
 
-// alloc: once
-final _modView = Float64List(16), _modProjection = Float64List(16);
+// alloc: the display steps are made each frame
+/// The `FramePost` block of [post] with the look's grading [grade].
+Uint8List _gradingOf(
+  PostColor post,
+  LookGrade? grade, {
+  required bool carry,
+  required bool extended,
+}) {
+  if (grade == null && extended) return post.framePostExtended();
+  final block = post.framePost(carry: carry || extended).buffer.asUint8List();
+  grade?.write(block, displayValues: true);
+  return extended ? extendedFramePost(block) : block;
+}
 
 /// The brightness of the scene's grading, kept while its constants hold.
 // alloc: once

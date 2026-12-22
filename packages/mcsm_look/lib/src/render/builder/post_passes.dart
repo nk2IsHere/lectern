@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../../post/extended_range.dart' show extendedFramePost;
+import '../../post/look_grade.dart';
 import '../buffers/post_buffers.dart';
 import '../constant_block.dart';
 import '../tables/effect_table.g.dart';
@@ -287,7 +288,17 @@ void addPost(BuildFrame f) {
   final pass = c.renderPass('postColor', [
     PostDraws.cleared(graded, srgb: true),
   ], depth: sceneDepth);
-  pass.draws.add(_gradeDraw(f, d, features, colour, dofTextures, postFull));
+  pass.draws.add(
+    _gradeDraw(
+      f,
+      d,
+      features,
+      colour,
+      dofTextures,
+      postFull,
+      look?.passes.grade,
+    ),
+  );
   addWorldTexts(f, pass);
   addAfterPostMeshes(f, pass);
   var resolved = _smaa(d, graded, camFull, sceneDepth, extended: extended);
@@ -531,6 +542,7 @@ DrawPlan _gradeDraw(
   String colour,
   Map<String, TextureRef> dofTextures,
   Uint8List post,
+  LookGrade? grade,
 ) {
   final exposedAt = f.index.members[0]!['sBufferToExposedColor']!.offset;
   // alloc: a view of the frame's camera block, for its exposure scale
@@ -539,6 +551,7 @@ DrawPlan _gradeDraw(
   final extended = f.prefs.extendedRange;
   if (m != null &&
       m.extended == extended &&
+      identical(m.grade, grade) &&
       identical(m.post, post) &&
       _sameNames(m.features, features) &&
       m.exposed == exposed &&
@@ -562,6 +575,7 @@ DrawPlan _gradeDraw(
     post,
     exposed,
     extended,
+    grade,
   );
 }
 
@@ -575,8 +589,11 @@ DrawPlan _makeGradeDraw(
   Uint8List post,
   double exposed,
   bool extended,
+  LookGrade? grade,
 ) {
   final c = f.context;
+  final block = framePostOfExe(post, f.index.members[13]!, exposed, features);
+  grade?.write(block, displayValues: false);
   final source = PostDraws.tex(colour);
   final stored = dofTextures['Sampler_NewDepthOfField'];
   final far = dofTextures['Sampler_NewDofFarV1x'];
@@ -588,15 +605,7 @@ DrawPlan _makeGradeDraw(
     label: 'postColor',
     source: source,
     sampler: sampler('Sampler_sPostInput0', source),
-    post: switch (framePostOfExe(
-      post,
-      f.index.members[13]!,
-      exposed,
-      features,
-    )) {
-      final sdr when extended => extendedFramePost(sdr),
-      final sdr => sdr,
-    },
+    post: extended ? extendedFramePost(block) : block,
     width: c.width,
     height: c.height,
     dofStored: stored,
@@ -614,6 +623,7 @@ DrawPlan _makeGradeDraw(
   final draw = c.screens?.kept('postColor', 0, made, c.frameBlocks) ?? made;
   _graded = (
     extended: extended,
+    grade: grade,
     post: post,
     features: features,
     exposed: exposed,
@@ -632,6 +642,7 @@ DrawPlan _makeGradeDraw(
 /// The last grading draw and what it was made from ([_gradeDraw]).
 ({
   bool extended,
+  LookGrade? grade,
   Uint8List post,
   List<String> features,
   double exposed,

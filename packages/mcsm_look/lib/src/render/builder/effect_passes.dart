@@ -17,6 +17,7 @@ import '../shader_index.dart';
 import '../surface_look.dart';
 import 'agent_memo.dart';
 import 'agent_reads.dart' show meshVisibleKey;
+import 'block_lights.dart';
 import 'cascade_passes.dart';
 import 'effect_look.dart';
 import 'enlighten_dusters.dart';
@@ -198,7 +199,7 @@ class BuildFrame {
   /// defaults are the treasure room's unfitted key light and no buffers.
   KeyShadow keyShadow = KeyShadow.unfitted();
   Map<String, LightShadow> lightShadows = {};
-  TextureRef? lightDepthParameters, shadowCascades;
+  TextureRef? lightDepthParameters, shadowCascades, glassShadow;
 
   /// The cinematic rigs' shadow: the moment map the cin-lit draws read
   /// (Sampler_sEVSMShadow1) and its world-to-shadow rows per rig agent.
@@ -208,6 +209,10 @@ class BuildFrame {
   /// Each rig member agent's rig shadow texture (a frame can have several
   /// rigs, each with its own).
   Map<String, TextureRef> cinShadows = {};
+
+  /// The glowing blocks of a look that light the frame, set before the first
+  /// use of [lights].
+  BlockLights? blockLights;
 
   /// BufferScene for the frame (the G-buffer, shadow, main and final
   /// resolve passes bind it; formats/s2/frame.md "BufferScene").
@@ -258,6 +263,10 @@ class BuildFrame {
       // made a context for every agent a frame (perf).
       if (kind & envKind != 0) envs.add(_environment(this, a));
       if (kind & groupKind != 0) groups.add(_lightGroup(this, a));
+    }
+    if (blockLights case final blocks?) {
+      blocks.takeScene(lights);
+      lights.addAll(blocks.shown);
     }
     // Last frame's for this view while its lights, environments, groups
     // and view-projection are the same (perf: a UI view's camera holds
@@ -627,6 +636,7 @@ class EffectPasses extends PassSet {
     // The frame's mesh draws, collected once and shared by the groups.
     meshDraws(f);
     meshDraws(f, shadow: true);
+    f.blockLights = takeBlockLights(f);
     _groupDone('collect');
     addSkinning(f);
     _groupDone('skinning');

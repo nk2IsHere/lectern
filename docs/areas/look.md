@@ -413,12 +413,34 @@ draw anew (`takeSurfaces`).
   (`compute/cascade_depth.comp` copies the first sample of the cascade map). A lamp with a shadow map reads its moments
   at the full size and cuts them at one half. That costs one read of the moments for each lamp near the camera, like the
   shipped shadow, and four far away.
-- **Shadows on characters.** A draw with a rig's light keeps the shipped soft shadow of the sun, of the lamps and of the
-  rig. A character receives its own shadow from the cascades. The shipped blur turns it into a soft gradient under the
-  hair and the arms, and a hard compare turns it into patches of whole texels.
+- **Glass in the sun.** The shipped shadow maps have no blended draw, since blended materials have no pass of type 5, and
+  an opaque draw casts whole whatever its texture shows. In a look a see-through pane whose `glass` has a `shadow` draws into
+  `glassShadow` (`builder/glass_shadow.dart`, `depth/glass`), a colour and a depth beside each cascade. A texel gives the
+  light its colour by its alpha. The frame and the gleams of a pane, which have more alpha or are brighter than the rest
+  of the texture, stop it. Only the pane nearest to the sun counts. A point behind it takes the colour as a factor of the
+  sun per cell. A draw with a rig's light takes the lightest of four texels, which leaves out the gleams. A look reads the target by the role `FrameInput.glassShadow`, which is null in a scene
+  without such glass.
+- **Shadows on characters.** A draw with a rig's light reads the soft shadows of the sun, of the lamps and of the rig at
+  the centre of a texel of the skin, which gives each texel one shade. A face is 8 texels wide. The shadow of a body on
+  itself has a few levels and a largest share (`shadow.skin` and `shadow.skin_levels`), which keeps the brows, the eyes
+  and the nose readable and the shade steady while a head turns. A hard compare turned it into dark patches. What stands
+  farther than a unit of length towards the sun, such as a house, takes the whole sun by one hard compare per texel. The
+  ambient occlusion has a power of its own on characters (`light.skin_occlusion`), since it varies inside a texel.
+- **Characters without the scene's lights.** A rig with an `Intensity EnvLight` of 0 gives its members a program without
+  the key light and the local lights. The look draws them by the same form, which skips the list of lights for such a
+  rig. They have the rig's three lights, the ambient light at the rig's strength, times `light.faces`, and the values of
+  the material.
 - **Ambient occlusion.** The shader reads the shipped occlusion buffer once and multiplies the light of the surroundings
   and the reflected sky with it. The value `occlusion` of the look is its power. The sun is not dimmed by it, as in the
   shipped shading. In Beacon Town it is 0.5 in a corner and ends about half a block away from it.
+- **Block lights** (`lamp` in `materials.yml`, `builder/block_lights.dart`). `lamp_places.dart` finds the blocks of a
+  glowing texture in the triangles of a mesh, read beside the frames. Blocks that touch are one lamp, and a long row or a
+  lake of lava is one per three blocks. A lamp in a wall is a wide spot before its face, which keeps its light out of the
+  room behind. The lamps join the frame's light list after the scene's own lights, with their grid, shadows and air. A
+  lamp within 2.5 units of a small light that the scene places has none. The budget of the option Block Lights goes to
+  the lamps that are near and strong in the view, 24 with 3 shadows at medium. They fade over 0.4 seconds at its border
+  and show at once after a cut. `light.blocks` of a mood is their factor. A table entry with `emissive` replaces the
+  emission of the game's own data.
 - **Glow.** The second target of the main pass receives the glow in x and the share of a bright highlight in y.
 - **Glass** (`glass` in `materials.yml`). A pane has a reflectance of its own and each block of it leans a little, with a
   soft wave in it. The reflection leaves out the light of the ground, which keeps the dark parts of the pane clear. The
@@ -451,15 +473,17 @@ values.
 
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
 rows are in the Graphics tab. `mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its
-name. Its `emissive` decides what blooms, together with the glow of the game's own data. `mods/vibrant/look/scenes.yml`
-holds the lights, the shadow's style, the bloom and the exposure with defaults and the differences of single scenes. The
-player reads both files again when an option of the look changes. Its passes at 3840 by 2160 are these.
+name. Its `emissive` decides what blooms, together with the glow of the game's own data. A mood, a file of
+`mods/vibrant/look/moods/`, holds the lights, the shadow's style, the air, the water, the bloom, the exposure and the
+grading. `mods/vibrant/look/scenes.yml` names the mood of each scene and changes single values. The player reads the
+files again when an option of the look changes. The passes at 3840 by 2160 are these.
 
 | Pass | Size | Format | Work |
 |---|---|---|---|
 | `cascadeDepth` | 1024 by 1024 for each cascade | R32_FLOAT | Compute, one depth sample |
 | `look.giTrace<n>` | 96 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes through the voxel copy, only with bounce light |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
+| `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
@@ -469,9 +493,14 @@ player reads both files again when an option of the look changes. Its passes at 
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
 | `look.exposureHistogram` | every fourth pixel in each direction | buffer of 256 counts | Compute |
 | `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
-| `look.compose` in `hdrLook` | 3840 by 2160 | R11G11B10_FLOAT | Bloom, exposure and, with `curve.strength`, a curve on the brightness |
+| `look.compose` in `hdrLook` | 3840 by 2160 | R11G11B10_FLOAT | Bloom and exposure |
 
 The bloom and the compose replace the glow, which is eight passes with a composite at full size in S2.
+
+The sky of a mood (`vibrant_sky.dart`, `sky.frag`) is one full-screen draw before the fog. It lays a glow around the
+disc of the sun or the moon, which `LookLight.disc` gives from the place of the agent `obj_skydomeSoluna`. The glow
+also colours the clouds near the disc. Things far away take the colour of the horizon by their distance. Two colours
+can replace a share of the painted sky.
 
 The fog of the look draws in S2 only, since S1's frames have no light list. The scene's own height fog stays in the main
 pass with its colour and distance. The look adds the light that the air scatters and hides what is behind it by the same
@@ -509,11 +538,17 @@ place of its lightmaps, Enlighten and its ambient colours. The voxel copy, the p
 - **Views.** `view: 1` in `bounce.yml` shows the probes and `view: 2` the voxel copy in their light, in scenes of both
   seasons. Season One's surfaces do not read the probes.
 
-`groups` of `scenes.yml` hold values for lists of scenes. The groups of the fog follow the share of the air within 40
+The moods of the scenes follow the share of the air within 40
 metres of the camera that the key light reaches, measured along the recorded routes of Ep201. Its median is 0.94 in
 Beacon Town, 0.81 in the rival town, 0.71 in the alley, 0.58 and 0.42 in the treasure room by day and at night and 0.27
 in the rival town's treasure room. A room with a small share shows beams with a low strength. The scenes of Ep202 to
-Ep205 are in their groups by their lights and names and were not measured.
+Ep205 have their moods by their lights and names and were not measured.
+
+The grading of a mood (`LookGrade`, `packages/mcsm_look/lib/src/post/look_grade.dart`) takes the place of the scene's
+tone curves and vignette by its `share`. The program `post_color.frag` works it out from the ungraded colour. It keeps
+the brightness that the shipped grading gives a middle grey. It bends bright light towards white, mostly per channel, so
+that a hot orange turns yellow and not pink. The shipped levels stay, since scenes fade with
+them. The values lie in floats of the `FramePost` block that are zero without a look.
 
 ## How to check it
 

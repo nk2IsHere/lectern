@@ -281,7 +281,11 @@ String clusteredPixelInterface({
       ..writeln('#define Sampler_sMaterialInput${i}_S s$i');
   }
   sampled('texture2DArray', 'Sampler_sEVSMShadow0', 5);
-  if (cascadeDepth) b.writeln('uniform texture2D Sampler_sCascadeDepth;');
+  if (cascadeDepth) {
+    b
+      ..writeln('uniform texture2D Sampler_sCascadeDepth;')
+      ..writeln('uniform texture2D Sampler_sGlassShadow;');
+  }
   b.writeln('uniform texture2D Sampler_HBAO;');
   if (environment) {
     b
