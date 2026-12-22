@@ -293,13 +293,13 @@ overlays, so each reader of `textures/<stem>.ktx2` through the slice gets the pa
 the lookups, the texts, the particles, the read-ahead and the preload schedule.
 
 - The pulled draws of S1 and S2 take their textures from the scene's cooked arrays. `RenderHost` gives the runner the
-  names of the replaced textures when the session opens (`replacedTextures`, `Pulled.replaced`). The runner then finds
-  none of them in the arrays and binds the pack's file as an array of one layer. The files load with the scene's arrays
-  ahead of its first draw. An array whose layers are all replaced does not load. No scene is cooked again.
+  replaced textures with the size, format and mip levels of each file when the session opens (`replacedTextures`,
+  `Pulled.replaced`). As a cooked scene is read, its replaced textures of one form make arrays behind the cooked ones
+  (`CookedScene.replacing`), which `Assets.texture` fills from the pack's files. They load with the scene's arrays ahead
+  of its first draw. An array whose layers are all replaced does not load. No scene is cooked again.
 - The format is BC7 as stored in S1 and through the sRGB view for S2's colour textures, as for the game's own files.
-- A draw with a replaced texture can go into another bucket than its neighbours, as an array of one layer takes an entry
-  of the draw's texture table. A pack over a whole scene can so cost draws. The replaced layers of an array that still
-  has other layers in use stay in memory.
+- Draws share a bucket with replaced textures as with cooked ones. A file bound on its own would take a draw call of its
+  own. The replaced layers of an array that still has other layers in use stay in memory.
 - The UI reads a pack through `overlayTextureFile` and `packTextureFile`, also for font pages and the pictures of play.
   A picture is scaled to the size of the texture that it replaces, since the widgets cut it by pixels. A pack changes the
   UI's textures without more detail in them. The UI reads S2's season for its kit, so a pack for an episode alone does

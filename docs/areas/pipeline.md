@@ -342,6 +342,8 @@ stay as they are.
   cube map, an array, a volume or a table of floats are left out with a reason. `prepared.json` holds the reasons and a
   hash of the mod's files and of the overlays they apply to. `ModTextures.wanted` compares the hash and tells whether to
   prepare again, such as after the conversion of another season. `ModTextures.leftOut` gives the reasons.
+- **Forms.** `forms.json` beside each prepared `textures/` holds the width, height, Vulkan format and mip levels of
+  every texture there. A session reads it and not the head of each file.
 - **Overlays.** The mod's own files go to `textures/` and those of its folder `ep201/` to `ep201/textures/`. Overlays can
   hold textures of one name with other values, such as S1 and S2. The first form goes to `textures/` and an overlay with
   another form gets its own file in `<overlay>/textures/`.
