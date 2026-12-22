@@ -14,7 +14,9 @@ uniform BufferScene {
   // them, the power of the ambient occlusion in 63rds and the factor of the
   // ambient light without local lights in 63rds
   uint lookSkin;
-  vec2 sFogParams;
+  // The strength of the screen's reflections (bodies/look_mirror.glsl)
+  float lookMirror;
+  float lookMirrorPad;
   float sShadowLightBleedReduction;
   float sShadowCinLightBleedReduction;
   vec2 sShadowMomentDepthBias;

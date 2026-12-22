@@ -8,7 +8,8 @@
 // second target receives the glow in x and the share of a bright highlight
 // in y. AIR is the form of a blended surface, which takes the look's air at
 // its own depth. With SHIPPED it keeps the light of mesh_clustered. GLASS is
-// the form of a see-through pane, which refracts the scene behind it.
+// the form of a see-through pane, which refracts the scene behind it. REFLECT
+// shows the scene in smooth surfaces (bodies/look_mirror.glsl).
 precision highp float;
 precision highp int;
 
@@ -44,6 +45,9 @@ layout(constant_id = 5) const float ENVIRONMENT = 0.0;
 layout(constant_id = 6) const float ADDS = 0.0;
 layout(constant_id = 7) const float SHIPPED = 0.0;
 #endif
+layout(constant_id = 8) const float REFLECT = 0.0;
+// A blended form draws after the copy of this frame's scene.
+#define MIRROR_NOW (AIR || GLASS)
 
 #if PULLED
 struct PulledObjectView {
@@ -125,6 +129,10 @@ uniform sampler s11;
 #define Sampler_sLookAir_S s11
 #endif
 
+uniform texture2D Sampler_sLookTrace;
+uniform texture2D Sampler_sLookMirror;
+uniform sampler s14;
+#define Sampler_sLookMirror_S s14
 #if GLASS
 uniform texture2D Sampler_sLinearDepthMap;
 uniform texture2D Sampler_sLookBehind;

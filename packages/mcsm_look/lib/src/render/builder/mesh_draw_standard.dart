@@ -92,7 +92,15 @@ DepthEffect? _litDraw(
         mode == 1 &&
         !d.afterPost &&
         key.dynamicBits & envLighting != 0;
-    if (water) return waterEffect(had, key, layout, air: hasAir);
+    if (water) {
+      return waterEffect(
+        had,
+        key,
+        layout,
+        air: hasAir,
+        reflect: reflectOf(f.surfaces),
+      );
+    }
     return values.steps > 0 && (layout?.needs.data ?? false)
         ? cardEffect(had, values)
         : had;
@@ -112,6 +120,7 @@ DepthEffect? _litDraw(
           air: air,
           adds: airBlend(d.blendMode) == 2,
           shipped: !lit,
+          reflect: lit ? reflectOf(f.surfaces) : 0,
           glass:
               lit &&
               mode == 1 &&

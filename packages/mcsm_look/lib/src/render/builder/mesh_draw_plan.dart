@@ -70,7 +70,7 @@ DrawPlan? meshDrawPlan(
       : _program(
           f,
           d,
-          passType == glassPassType ? 0 : passType,
+          passType >= glassPassType ? 0 : passType,
           staticRequest,
           dynamicRequest,
           blendMode,
@@ -244,6 +244,7 @@ DrawPlan? _newMeshDrawPlan(
           _depthLibraryEffectDraw(f, d, key, 5),
     7 => _linearDepthDraw(f, d, key),
     glassPassType => glassEffect,
+    panePassType => paneEffect,
     _ => null,
   };
   if (effectDraw == null) {

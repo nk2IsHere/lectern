@@ -10,6 +10,7 @@ import '../tables/effect_table.g.dart';
 import 'clustered_effect.dart' show clusteredPixelInterface;
 import 'effect_programs.dart';
 import 'gbuffer_effect.dart' show depthRecord;
+import 'lit_effect.dart' show reflectConstants;
 import 'shadow_effect.dart';
 
 /// The members of the game's water surfaces in the order of the words of
@@ -44,13 +45,14 @@ bool waterSurface(LibraryLayout layout) =>
 
 /// Returns [had], a library form's draw of a water surface with [layout] for
 /// the program [key], with the pixel stage mesh_water. [air] is true in a
-/// look with air.
+/// look with air and [reflect] chooses the march of its reflections.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect waterEffect(
   DepthEffect had,
   ProgramKey key,
   LibraryLayout layout, {
   required bool air,
+  int reflect = 0,
 }) {
   final lightmap = key.staticBits & lgtTexture != 0;
   final enlighten = key.dynamicBits & enlTexture != 0;
@@ -73,7 +75,7 @@ DepthEffect waterEffect(
         for (final s in _info.statics)
           s.name == 'DATA' ? _data(layout) : (statics[s.name] ?? false ? 1 : 0),
       ]).pixel,
-      had.program.constants,
+      reflectConstants(had, reflect),
     ),
     vertex: had.vertex,
     pixel: true,

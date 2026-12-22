@@ -36,6 +36,8 @@ precision highp int;
 
 layout(constant_id = 0) const float ENV_KEY_LIGHT = 0.0;
 layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
+layout(constant_id = 8) const float REFLECT = 0.0;
+#define MIRROR_NOW 1
 
 uniform texture2D Sampler_sMaterialInput0;
 uniform texture2D Sampler_sMaterialInput1;
@@ -80,6 +82,10 @@ uniform sampler s10;
 #endif
 uniform sampler s11;
 #define Sampler_sLookBehind_S s11
+uniform texture2D Sampler_sLookTrace;
+uniform texture2D Sampler_sLookMirror;
+uniform sampler s14;
+#define Sampler_sLookMirror_S s14
 
 layout(location = 0) in vec4 uv; // TEXCOORD0
 #if LIGHTMAP || ENLIGHTEN
@@ -210,7 +216,9 @@ void main() {
   vec3 texelNormal = normalize(side + tilt * (0.3 * Water.look.y) + vec3(spark.x, 0.0, spark.y));
   // The camera sees the sides of the waves that face it. The mirror takes
   // flatter waves for this reason.
-  vec3 flatter = normalize(side + tilt * (0.4 * Water.look.y));
+  // The drawn scene in the water bends more than a plain sky does.
+  float bends = REFLECT > 0.5 ? 0.15 : 0.4;
+  vec3 flatter = normalize(side + tilt * (bends * Water.look.y));
   float seen = dot(flatter, toEye);
   if (seen < 0.05) flatter = normalize(flatter + toEye * (0.05 - seen));
 
@@ -258,6 +266,16 @@ void main() {
   m.side = side;
   m.normal = texelNormal;
   m.mirror = flatter;
+  m.from = position;
+  float stepping = REFLECT > 0.5 ? flatness * (1.0 - smoothstep(0.5, 1.0, pixel * 16.0)) : 0.0;
+  if (stepping > 0.0) {
+    // The mirror steps with the texels while one is larger than a pixel.
+    m.from.xz += ((floor(position.xz * 16.0) + 0.5) / 16.0 - position.xz) * stepping;
+    vec2 at = ripples(m.from.xz * Water.look.w, time, pixel * Water.look.w) * 0.2;
+    m.mirror = mix(flatter, normalize(side + vec3(-at.x, 0.0, -at.y) * (bends * Water.look.y)), stepping);
+    float seen = dot(m.mirror, toEye);
+    m.mirror = normalize(m.mirror + toEye * max(0.05 - seen, 0.0));
+  }
   m.diffuseNormal = side;
   m.diffuse = vec3(1.0);
   m.f0 = vec3(below ? 0.0 : 0.02);
