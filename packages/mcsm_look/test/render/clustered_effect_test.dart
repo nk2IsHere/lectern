@@ -136,11 +136,12 @@ void main() {
 
   test("the pixel interface of a lit draw is mesh_lit.frag's", () {
     final fs = File('$effectsDir/mesh/mesh_lit.frag').readAsStringSync();
-    for (var form = 0; form < 8; form++) {
+    for (var form = 0; form < 16; form++) {
       final v = {
         'LIGHTMAP': form & 1,
         'ENLIGHTEN': form >> 1 & 1,
         'MAPS': form >> 2 & 1,
+        'CIN_LIGHTING': form >> 3 & 1,
         'PULLED': 0,
       };
       final resolved = _resolve(fs, v);
@@ -148,7 +149,8 @@ void main() {
         lightmap: v['LIGHTMAP'] == 1,
         enlighten: v['ENLIGHTEN'] == 1,
         environment: true,
-        cinematic: false,
+        cinematic: v['CIN_LIGHTING'] == 1,
+        cascadeDepth: true,
         lineDepth: false,
         maps: v['MAPS'] == 1,
       );

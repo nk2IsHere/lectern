@@ -45,11 +45,11 @@ int _rows(String members) {
 }
 
 const _bits = [
-  SurfaceBits.roughness,
+  SurfaceBits.brightRoughness,
   SurfaceBits.metalness,
   SurfaceBits.subsurface,
   SurfaceBits.emissive,
-  SurfaceBits.variation,
+  SurfaceBits.darkRoughness,
   SurfaceBits.relief,
   SurfaceBits.emissiveFrom,
 ];
@@ -75,8 +75,9 @@ void main() {
       expect(bit + count, lessThanOrEqualTo(32));
       take(word, ((1 << count) - 1) << bit);
     }
-    take(16, SurfaceBits.split);
+    take(16, SurfaceBits.inverted);
     take(16, SurfaceBits.noGlow);
+    take(16, SurfaceBits.area);
   });
 
   test('lit_material.glsl reads the bits as they are packed', () {
@@ -87,22 +88,37 @@ void main() {
         (m[1] == 'y' ? 17 : 19, int.parse(m[2]!), int.parse(m[3]!)),
     };
     expect(reads, _bits.toSet());
-    expect(glsl, contains('LIT_SPLIT = ${SurfaceBits.split}u'));
+    expect(glsl, contains('LIT_INVERTED = ${SurfaceBits.inverted}u'));
     expect(glsl, contains('LIT_NO_GLOW = ${SurfaceBits.noGlow}u'));
+    expect(glsl, contains('LIT_AREA = ${SurfaceBits.area}u'));
     expect(glsl, contains('* ${SurfaceValues.mostEmissive}'));
   });
 
   test('a block without values keeps its bytes', () {
     final block = Uint8List(standardBlockRows * 16);
     SurfaceBits.pack(
-      const SurfaceValues(roughness: 0, metalness: 0, emissiveFrom: 0),
+      const SurfaceValues(brightRoughness: 0, darkRoughness: 0),
       block,
     );
     expect(block, everyElement(0));
-    SurfaceBits.pack(const SurfaceValues(roughness: 1, split: true), block);
+    SurfaceBits.pack(
+      const SurfaceValues(
+        brightRoughness: 1,
+        darkRoughness: 0,
+        inverted: true,
+        emissiveArea: [0, 0.5, 1, 1],
+      ),
+      block,
+    );
     final words = block.buffer.asUint32List();
     expect(words[17], 0xff << 10);
-    expect(words[16], SurfaceBits.split);
+    expect(words[16], SurfaceBits.inverted | SurfaceBits.area);
+    // The two numbers of 12 bits that litEmits reads.
+    final floats = block.buffer.asFloat32List();
+    final x = floats[SurfaceBits.areaX].toInt();
+    final y = floats[SurfaceBits.areaY].toInt();
+    expect((x & 4095, x >> 12), (0, 4095));
+    expect((y & 4095, y >> 12), (2048, 4095));
   });
 
   test("the light's rows are the members of look_values.glsl", () {
@@ -133,7 +149,7 @@ void main() {
     expect(scene.sublist(8, 76), everyElement(0));
   });
 
-  test('a look lights the standard surfaces outside of a rig', () {
+  test('a look lights the standard surfaces under the local lights', () {
     const values = SurfaceValues();
     const lit = ProgramKey(0, lgtTexture, envLighting | envKeyLight, '', 0);
     bool draws(
@@ -146,24 +162,17 @@ void main() {
     expect(draws(_material(shading: 'unlit')), isFalse);
     expect(draws(_material(surface: 'surfaces/a.glsl#a')), isFalse);
     expect(draws(_material(), v: const SurfaceValues(shipped: true)), isFalse);
-    expect(
-      draws(
-        _material(),
-        key: const ProgramKey(0, 0, envLighting | cinLighting, '', 0),
-      ),
-      isFalse,
+    // A character in a cinematic rig, and one that no local light reaches.
+    const rig = ProgramKey(
+      0,
+      skinningOn | skinningCompute,
+      envLighting | cinLighting,
+      '',
+      0,
     );
+    expect(draws(_material(), key: rig), isTrue);
     expect(
-      draws(
-        _material(),
-        key: const ProgramKey(
-          0,
-          skinningOn | skinningCompute,
-          envLighting,
-          '',
-          0,
-        ),
-      ),
+      draws(_material(), key: const ProgramKey(0, 0, cinLighting, '', 0)),
       isFalse,
     );
     // A blended material needs an entry, an opaque one that fades none.

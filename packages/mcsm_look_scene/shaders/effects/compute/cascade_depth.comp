@@ -1,0 +1,16 @@
+#version 460 core
+#extension GL_EXT_samplerless_texture_functions : require
+// Copies the first depth sample of the cascade map into a texture that a
+// pixel stage can read. A look's blocky shadows compare with it.
+precision highp float;
+precision highp int;
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+uniform texture2DMS cascadeMap;
+layout(r32f) uniform writeonly image2D u0;
+
+void main() {
+  ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+  imageStore(u0, at, vec4(texelFetch(cascadeMap, at, 0).x));
+}

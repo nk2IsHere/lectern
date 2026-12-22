@@ -1,5 +1,5 @@
-// The look's passes. Bloom from the bright and the glowing pixels, an
-// exposure that adapts to the scene and a filmic grading.
+// The look's passes. Bloom from the glowing pixels and the highlights and an
+// exposure that adapts to the scene, before the scene's own grading.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -49,8 +49,9 @@ class VibrantPasses extends FrameLookPasses {
 
   VibrantValues _values = VibrantValues();
 
-  /// The factor of the curve ([VibrantValues.whiteScale]).
-  double _whiteScale = 1;
+  /// The factor of the curve ([VibrantValues.greyScale]).
+  double _greyScale = 1;
+
   String? _scene;
   String? _problem;
 
@@ -62,8 +63,8 @@ class VibrantPasses extends FrameLookPasses {
   final _bins = Uint8List(256 * 4);
   final _exposure = Float32List(16);
   late final _exposureBytes = _exposure.buffer.asUint8List();
-  final _grade = Float32List(32);
-  late final _gradeBytes = _grade.buffer.asUint8List();
+  final _compose = Float32List(16);
+  late final _composeBytes = _compose.buffer.asUint8List();
 
   final _firstBlocks = <String, Uint8List>{};
   final _firstTextures = <String, TextureRef>{};
@@ -71,8 +72,8 @@ class VibrantPasses extends FrameLookPasses {
   final _histogramTextures = <String, TextureRef>{};
   final _histogramStorage = <String, StorageRef>{};
   final _adaptStorage = <String, StorageRef>{};
-  final _gradeBlocks = <String, Uint8List>{};
-  final _gradeTextures = <String, TextureRef>{};
+  final _composeBlocks = <String, Uint8List>{};
+  final _composeTextures = <String, TextureRef>{};
 
   @override
   void optionsChanged(Map<String, Object?> prefs) {
@@ -149,7 +150,7 @@ class VibrantPasses extends FrameLookPasses {
         f.scene,
         displayValues: f.displayValues,
       );
-      _whiteScale = _values.whiteScale;
+      _greyScale = _values.greyScale;
     } on FormatException catch (e) {
       _problem = 'vibrant: ${e.message} The look keeps its last values.';
     } on FileSystemException catch (e) {
@@ -270,42 +271,31 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   @override
-  void grade(LookInputs f, RenderPassPlan into) {
-    final v = _values, tint = f.vignette;
-    final g = _grade
-      ..[0] = v.compensation + f.gradingStops
+  void compose(LookInputs f, RenderPassPlan into) {
+    final v = _values;
+    _compose
+      ..[0] = v.compensation
       ..[1] = _adapting ? v.adaptation : 0
       ..[2] = v.lowest
       ..[3] = v.highest
       ..[4] = v.key - f.gradingStops
       ..[5] = _blooms ? v.strength * _bloomShare / levels : 0
       ..[6] = f.displayValues ? 1 : 0
-      ..[7] = f.extendedRange ? 1 : 0
       ..[8] = v.contrast
       ..[9] = v.start
       ..[10] = v.length
       ..[11] = v.toe
-      ..[12] = f.extendedRange ? v.peak : 1
-      ..[13] = _whiteScale
+      ..[12] = v.curveStrength
+      ..[13] = _greyScale
       ..[14] = v.lineEnd
-      ..[15] = v.lineTop
-      ..[19] = v.saturation
-      ..[23] = v.vibrance;
-    for (var i = 0; i < 3; i++) {
-      g
-        ..[16 + i] = v.shadows[i] * f.shadowCast[i]
-        ..[20 + i] = v.highlights[i] * f.highlightCast[i];
-    }
-    for (var i = 0; i < 7; i++) {
-      g[24 + i] = tint[i];
-    }
-    _gradeBlocks['Grade'] = f.block('vibrant grade', _gradeBytes);
+      ..[15] = v.lineTop;
+    _composeBlocks['Compose'] = f.block('vibrant compose', _composeBytes);
     f.draw(
-      'grade',
-      'Vibrant/grade.frag',
+      'compose',
+      'Vibrant/compose.frag',
       into: into,
-      blocks: _gradeBlocks,
-      textures: _gradeTextures
+      blocks: _composeBlocks,
+      textures: _composeTextures
         ..['scene'] = f[FrameInput.sceneColour]!
         ..['bloom'] = _blooms ? _steps[0].targetIn(f) : _black
         ..['exposure'] = _adapting ? f[FrameInput.exposure]! : _noExposure,

@@ -1,7 +1,8 @@
 // The extension point of the frame's look. A build-time mod registers a
-// FrameLook, which draws the glow and the grading of the shown 3D scene in
-// place of the builder's own while the player's options select it. Without a
-// selected look a plan holds the builder's own passes alone.
+// FrameLook, which lights the surfaces of the shown 3D scene and draws the
+// glow in place of the builder's own while the player's options select it.
+// The scene's own grading follows. Without a selected look a plan holds the
+// builder's own passes alone.
 import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -31,14 +32,14 @@ abstract class FrameLookPasses {
   /// of the values of every material.
   SurfaceLook? get surfaces => null;
 
-  /// Adds the passes that read the lit scene before the depth of field and
-  /// the grading. The builder leaves its own glow out.
+  /// Adds the passes that read the lit scene, such as the ones of a bloom.
+  /// The builder leaves its own glow out.
   void beforePost(LookInputs f) {}
 
-  /// Adds the draw that grades [FrameInput.sceneColour] to the pass [into].
-  /// The draws of the builder that belong over the graded scene follow it in
-  /// the same pass.
-  void grade(LookInputs f, RenderPassPlan into);
+  /// Adds the draw that writes the scene's colour with the look to the pass
+  /// [into], from [FrameInput.sceneColour]. The depth of field and the
+  /// scene's own grading read the result.
+  void compose(LookInputs f, RenderPassPlan into);
 }
 
 /// The looks registered in this isolate. Each isolate that builds plans
@@ -79,8 +80,7 @@ final class LookSlot {
 
 /// The parts of a frame that a look reads, by their role.
 enum FrameInput {
-  /// The scene's colour at the pass point. At the grading it holds the
-  /// motion blur, the depth of field and the radial blur.
+  /// The scene's colour as the main pass leaves it.
   sceneColour,
 
   /// The scene's depth.
@@ -118,32 +118,16 @@ final class LookInputs {
   /// holds already.
   double exposureStops = 0;
 
-  /// The stops by which the scene's shipped grading brightens a middle grey,
-  /// known at the grading.
+  /// The stops by which the scene's grading brightens a middle grey.
   double gradingStops = 0;
 
-  /// The colour that the scene's shipped grading gives a dark and a bright
-  /// grey, as factors with the luminance 1.
-  final shadowCast = Float64List.fromList(const [1, 1, 1]),
-      highlightCast = Float64List.fromList(const [1, 1, 1]);
-
-  /// True for a scene colour and a graded frame in display values, false for
-  /// linear light.
+  /// True for a scene colour in display values, false for linear light.
   bool displayValues = false;
-
-  /// True when the graded frame keeps the range above 1 for an output pass
-  /// of a high dynamic range (RenderPrefs.extendedRange).
-  bool extendedRange = false;
 
   /// True for the first frame of a camera or a scene and for a frame after a
   /// gap. The texels that a look keeps from the frames before do not belong
   /// to this frame then.
   bool reset = true;
-
-  /// The scene's vignette as the shipped grading takes it, all 0 without
-  /// one and known at the grading. It holds the tint with its strength, then the start, the range and
-  /// the falloff.
-  final vignette = Float64List(7);
 
   late FrameContext _context;
   final _textures = List<TextureRef?>.filled(FrameInput.values.length, null);
@@ -194,12 +178,7 @@ final class LookInputs {
     if (other || this.scene.isEmpty) _nameScene(scene);
     reset = cut || other || frame != _last + 1;
     gradingStops = 0;
-    shadowCast.fillRange(0, 3, 1);
-    highlightCast.fillRange(0, 3, 1);
     _last = frame;
-    for (var i = 0; i < vignette.length; i++) {
-      vignette[i] = 0;
-    }
     _textures.fillRange(0, _textures.length, null);
     _textures[FrameInput.exposure.index] = PostDraws.tex(_exposure);
   }

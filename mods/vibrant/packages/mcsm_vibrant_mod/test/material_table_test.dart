@@ -15,20 +15,28 @@ materials:
   - {match: [tile_ironOre*], roughness: 0.6}
   - {match: [tile_iron*, '*Metal'], metalness: 1}
 ''');
-    expect(t.ofTexture('tile_ironOre').roughness, 0.6);
+    expect(t.ofTexture('tile_ironOre').brightRoughness, 0.6);
     expect(t.ofTexture('tile_ironOre').metalness, 0);
     final iron = t.ofTexture('tile_ironA');
-    expect((iron.metalness, iron.roughness, iron.relief), (1, 0.9, 0.5));
+    expect((iron.metalness, iron.darkRoughness, iron.relief), (1, 0.9, 0.5));
     expect(t.ofTexture('obj_doorMetal').metalness, 1);
     expect(t.ofTexture('obj_doorMetalB').listed, isFalse);
   });
 
   test('a wrong value gives its place', () {
     for (final (yaml, text) in [
-      ('materials: 1', 'materials is not a list'),
-      ('materials: [{metalness: 1}]', 'entry 1'),
-      ('materials: [{match: [a], rough: 1}]', 'rough of entry 1'),
-      ('{fallback: {relief: high}, materials: []}', 'relief of fallback'),
+      ('materials: []', 'no fallback'),
+      ('{fallback: {roughness: 1}, materials: 1}', 'materials is not a list'),
+      ('{fallback: {roughness: 1}, materials: [{relief: 1}]}', 'entry 1'),
+      (
+        '{fallback: {roughness: 1}, materials: [{match: [a], rough: 1}]}',
+        'rough of entry 1',
+      ),
+      ('{fallback: {roughness: [1]}, materials: []}', 'roughness of fallback'),
+      (
+        '{fallback: {roughness: 1, relief: high}, materials: []}',
+        'relief of fallback',
+      ),
     ]) {
       expect(
         () => MaterialTable.read(yaml),
@@ -45,16 +53,24 @@ materials:
   });
 
   test('the shipped table knows the blocks of the sets', () {
-    expect(shipped.ofTexture('tile_ironA').metalness, greaterThan(0.8));
-    expect(
-      shipped.ofTexture('tile_goldSorenCourtyardB').metalness,
-      greaterThan(0.5),
-    );
-    expect(shipped.ofTexture('tile_quartz').roughness, lessThan(0.3));
-    expect(shipped.ofTexture('tile_leavesBirch').subsurface, greaterThan(0.5));
+    for (final metal in ['tile_ironA', 'tile_goldSorenCourtyardB']) {
+      final values = shipped.ofTexture(metal);
+      // The reflected sky is too plain to carry a full metal.
+      expect(values.metalness, inInclusiveRange(0.3, 0.5), reason: metal);
+      expect(values.brightRoughness, lessThan(0.3), reason: metal);
+    }
+    expect(shipped.ofTexture('tile_quartz').brightRoughness, lessThan(0.3));
+    expect(shipped.ofTexture('tile_leavesBirch').subsurface, greaterThan(0.2));
     expect(shipped.ofTexture('tile_glassWhiteB').listed, isTrue);
-    expect(shipped.ofTexture('env_beaconTown_meshesGHousesAtlas').split, true);
     expect(shipped.ofTexture('obj_skydomeSunset').glows, isFalse);
+  });
+
+  test('the painted torches emit in their part of the atlas alone', () {
+    final stall = shipped.ofTexture('obj_decorationsFoundingDayAMeshAtlas');
+    expect(stall.emissive, greaterThan(1));
+    expect(stall.emissiveArea, hasLength(4));
+    final other = shipped.ofTexture('obj_decorationsFoundingDayCMeshAtlas');
+    expect(other.emissive, 0);
   });
 
   test('only light sources emit', () {

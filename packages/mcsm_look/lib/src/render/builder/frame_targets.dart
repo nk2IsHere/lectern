@@ -25,6 +25,10 @@ abstract final class TargetNames {
   /// sixteen layers with their mips.
   static const shadowAtlas = 'shadowAtlas';
 
+  /// The key light's cascades side by side as one depth per texel, which only
+  /// a look's frames have.
+  static const cascadeDepth = 'cascadeDepth';
+
   /// The clustered light grid the main pass reads per tile and depth slice.
   static const lightGrid = 'lightGrid';
 

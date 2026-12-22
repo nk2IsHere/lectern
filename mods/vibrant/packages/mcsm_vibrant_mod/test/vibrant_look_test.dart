@@ -51,7 +51,7 @@ class _Frames {
       ..[FrameInput.glowMask] = const TargetTexture('glow');
     look
       ..beforePost(inputs)
-      ..grade(inputs, c.renderPass('grade', const [Attachment('graded')]));
+      ..compose(inputs, c.renderPass('compose', const [Attachment('graded')]));
     expect(c.warnings, isEmpty);
     return c.plan;
   }

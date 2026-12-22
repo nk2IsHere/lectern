@@ -29,6 +29,13 @@ uniform sampler s2;
 layout(location = 0) in vec4 uv;
 layout(location = 0) out vec4 color;
 
+// The colour of a glow around a core that is near white. The core's colour
+// is what its channels have over the least one.
+vec3 halo(vec3 c) {
+  vec3 own = c - 0.85 * min(c.r, min(c.g, c.b));
+  return own * (max(c.r, max(c.g, c.b)) / max(max(own.r, max(own.g, own.b)), 1e-5));
+}
+
 vec4 group(vec2 offset) {
   vec2 at = uv.xy + offset * cb0.texel.xy;
   vec3 c = clamp(texture(sampler2D(scene, s0), at).rgb, 0.0, 64.0);
@@ -42,7 +49,7 @@ vec4 group(vec2 offset) {
   soft = soft * soft / (4.0 * cb0.bright.y + 1e-5);
   float share = max(max(over, soft) / max(peak, 1e-5) * cb0.bright.w,
                     max(glows * cb0.bright.z, marked.y * cb0.texel.w));
-  c *= share;
+  c = mix(c, halo(c), min(glows * 4.0, 1.0)) * share;
   return vec4(c, 1.0) / (1.0 + max(c.r, max(c.g, c.b)));
 }
 

@@ -143,7 +143,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'UV1', values: [0, 1], vertex: true, pixel: false),
       (name: 'LIGHTMAP', values: [0, 1], vertex: true, pixel: true),
       (name: 'ENLIGHTEN', values: [0, 1], vertex: true, pixel: true),
-      (name: 'CIN_LIGHTING', values: [0, 1], vertex: true, pixel: false),
+      (name: 'CIN_LIGHTING', values: [0, 1], vertex: true, pixel: true),
       (name: 'MAPS', values: [0, 1], vertex: false, pixel: true),
     ],
     constants: [

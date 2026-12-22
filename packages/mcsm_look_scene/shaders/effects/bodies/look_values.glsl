@@ -24,7 +24,8 @@ uniform BufferScene {
   float sGlobalLevelAdder;
   float sGlobalLevelIntensity;
   // x the factor of the key light, y of the local lights, z the contrast of
-  // the shadow's edge, w the shadow's texels per unit, 0 for a smooth edge
+  // a smooth shadow's edge, w the cells of a blocky shadow per unit of
+  // length, 0 for a smooth one
   vec4 lookLight;
   // The sky above, at the horizon and the ground below as factors of the
   // ambient light at the surface. w holds the factors of the sky's
@@ -34,7 +35,7 @@ uniform BufferScene {
   vec4 lookGround;
   // x the reflectance of a surface that is no metal, y the brightness from
   // which a highlight blooms, z the strength of the skyline and the clouds in
-  // a reflection, w the share of the key light's colour that turns white
+  // a reflection, w the strength of the blocks' relief
   vec4 lookSurface;
   float sMaterialSceneTime;
 } Scene;

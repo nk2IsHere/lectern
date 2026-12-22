@@ -127,6 +127,7 @@ void _cascadeSet(
   final casters = scene.cascadeCasters;
   cullCasterSets(f, casters, cascadesTex);
   _casterPass(f, casters, count, cascadesTex);
+  if (f.builder.surfaces != null) _cascadeDepth(f, count);
   _blurs(f, layers, cascadesTex);
   for (final layer in layers) {
     atlasMips(f, layer, const [wholeLayer]);
@@ -326,6 +327,38 @@ void _casterPass(
     _cascadeRows(f, pass, count, cascadesTex);
   }
 }
+
+/// Copies the cascade map's depth for the blocky shadows of a look.
+void _cascadeDepth(BuildFrame f, int count) {
+  final c = f.context;
+  c.target(
+    TargetNames.cascadeDepth,
+    // alloc: once per count of cascades
+    _depthSpecs[count] ??= TargetSpec(
+      _cascadeSide * count,
+      _cascadeSide,
+      'R32_FLOAT',
+      storage: true,
+    ),
+  );
+  c.dispatchFromOf(
+    'cascadeDepth',
+    'compute/cascade_depth.comp',
+    _depthGroups..[0] = _cascadeSide * count ~/ 8,
+    textures: _depthTextures,
+    storage: _depthStorage,
+  );
+}
+
+// alloc: once per count of cascades
+final _depthSpecs = <int, TargetSpec>{};
+final _depthGroups = [0, _cascadeSide ~/ 8, 1];
+const _depthTextures = <String, TextureRef>{
+  'cascadeMap': TargetTexture('cascadeMap'),
+};
+const _depthStorage = <String, StorageRef>{
+  'u0': ImageRef(TargetNames.cascadeDepth),
+};
 
 /// The cascade map's viewport for [count] cascades, one list per count
 /// (perf: a list per caster batch a frame; never written).

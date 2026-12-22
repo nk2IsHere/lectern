@@ -74,8 +74,8 @@ extension _TtPostPlan on LookPasses {
   }
 
   /// The passes after the main pass: the resolve and the display steps, the
-  /// last into the back buffer. The look [mod] of a build-time mod draws the
-  /// steps before the anti-aliasing in their place.
+  /// last into the back buffer. The look [mod] of a build-time mod stands in
+  /// the place of the resolve and the glow.
   List<PassPlan> _displayPasses(
     LookFrame frame,
     List<_GlowSet> sets,
@@ -143,7 +143,7 @@ extension _TtPostPlan on LookPasses {
     // run (S1's RGBM target holds up to 16; PostColor saturates last): the
     // display steps go float for the frame and PostColor rounds to 8 bits.
     final extended = this.prefs.extendedRange;
-    final carry = extended || mod == null && post != null && glow;
+    final carry = extended || post != null && (mod != null || glow);
     // The mask's alpha-path sets MAX over the opaque linear depth
     // (`_glowOver`), which the occlusion pass writes with its prepass.
     final over = glow && sets.any((s) => s.over);
@@ -175,14 +175,15 @@ extension _TtPostPlan on LookPasses {
             over ? camera : null,
           ),
         ],
-      if (mod == null && dof != null)
+      if (dof != null)
         (i, o) => [
-          if (!prepass && !over) _linearDepth(sets, targets, camera, far),
+          if (mod == null && !prepass && !over)
+            _linearDepth(sets, targets, camera, far),
           ..._dofPasses(dof, i, o, targets),
         ],
       // Through our grading program (post_color_draws.dart), as
       // GameApp.exe's layers take it: premultiplied.
-      if (mod == null && post != null)
+      if (post != null)
         (i, o) => [
           _pass(
             'post_color',

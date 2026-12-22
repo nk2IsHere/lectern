@@ -10,15 +10,11 @@ import 'effect_programs.dart';
 import 'gbuffer_effect.dart' show depthRecord;
 import 'shadow_effect.dart';
 
-/// True lets a skinned draw take the look's light too. The rigs that light a
-/// character need the form of mesh_lit with CIN_LIGHTING.
-const litCharacters = false;
-
 /// Whether a look draws a material with [values] with its own light in the
 /// main pass, for the program [key] in blend mode [blendMode]. It takes the
 /// diffuse and the specular shading of a standard surface under the
-/// clustered lights, opaque or blended by its alpha. A material that is made
-/// to blend draws so only when the look lists it.
+/// clustered lights, with or without a rig, opaque or blended by its alpha.
+/// A material that is made to blend draws so only when the look lists it.
 bool litDraws(
   ProgramKey key,
   LookMaterial m,
@@ -28,9 +24,7 @@ bool litDraws(
   if (values.shipped ||
       m.surface != 'standard' ||
       m.shading != 'diffuse' && m.shading != 'specular' ||
-      key.dynamicBits & envLighting == 0 ||
-      key.dynamicBits & cinLighting != 0 ||
-      key.staticBits & skinningCompute != 0 && !litCharacters) {
+      key.dynamicBits & envLighting == 0) {
     return false;
   }
   return switch (blendMode) {
@@ -48,16 +42,26 @@ bool litDraws(
 DepthEffect litEffect(DepthEffect had, ProgramKey key, LookMaterial m) {
   final lightmap = key.staticBits & lgtTexture != 0;
   final enlighten = key.dynamicBits & enlTexture != 0;
+  final cinematic = key.dynamicBits & cinLighting != 0;
   final maps =
       m.normal != null ||
       m.specular != null ||
       m.gloss == 'specularRed' ||
       m.emissive != null;
-  final statics = {'LIGHTMAP': lightmap, 'ENLIGHTEN': enlighten, 'MAPS': maps};
+  final statics = {
+    'LIGHTMAP': lightmap,
+    'ENLIGHTEN': enlighten,
+    'CIN_LIGHTING': cinematic,
+    'MAPS': maps,
+  };
   final pixel = _forms.program([
     for (final s in _info.statics) statics[s.name] ?? false ? 1 : 0,
   ]).pixel;
-  final form = (lightmap ? 1 : 0) | (enlighten ? 2 : 0) | (maps ? 4 : 0);
+  final form =
+      (lightmap ? 1 : 0) |
+      (enlighten ? 2 : 0) |
+      (maps ? 4 : 0) |
+      (cinematic ? 8 : 0);
   return (
     program: EffectProgram(had.program.vertex, pixel, had.program.constants),
     vertex: had.vertex,
@@ -67,7 +71,8 @@ DepthEffect litEffect(DepthEffect had, ProgramKey key, LookMaterial m) {
         lightmap: lightmap,
         enlighten: enlighten,
         environment: true,
-        cinematic: false,
+        cinematic: cinematic,
+        cascadeDepth: true,
         lineDepth: false,
         maps: maps,
       ),

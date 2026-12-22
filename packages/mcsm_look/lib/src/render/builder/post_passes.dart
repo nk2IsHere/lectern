@@ -168,46 +168,6 @@ String _addGlow(BuildFrame f, PostDraws d, Uint8List postHalf) {
   return colour;
 }
 
-/// Composites the depth of field and the radial blur into a target of its
-/// own for a look, which grades one colour. Returns [colour] for a frame with
-/// neither.
-String _lens(
-  BuildFrame f,
-  PostDraws d,
-  List<String> features,
-  String colour,
-  Map<String, TextureRef> dofTextures,
-  Uint8List post,
-) {
-  final lens = _lensFeatures(features);
-  if (lens.isEmpty) return colour;
-  final c = f.context;
-  final out = d.target(_lensTarget, c.width, c.height, 'R11G11B10_FLOAT');
-  c
-      .renderPass('lens', _lensColors)
-      .draws
-      .add(_gradeDraw(f, d, lens, colour, dofTextures, post, 'lens'));
-  return out;
-}
-
-const _lensTarget = 'hdrLens';
-// alloc: once
-final _lensColors = [PostDraws.cleared(_lensTarget)];
-
-/// The features of [features] that [_lens] draws, kept while [features]
-/// hold.
-List<String> _lensFeatures(List<String> features) {
-  if (_sameNames(_lensOf, features)) return _lensKept;
-  _lensOf = features;
-  // alloc: a change of the frame's grading features
-  return _lensKept = [
-    for (final n in features)
-      if (n == 'POST_RADIAL_BLUR' || n.startsWith('POST_NEW_DEPTH_OF_FIELD')) n,
-  ];
-}
-
-List<String> _lensOf = const [], _lensKept = const [];
-
 /// S2's post chain after the main pass, in the exe's order
 /// (formats/s2/frame.md "The pass list", "Which post passes run"): glow,
 /// motion blur, depth of field, FX_PostColor, SMAA and FinalResolve into
@@ -257,10 +217,11 @@ void addPost(BuildFrame f) {
   final camFull = f.camera, camHalf = d.camera(hw, hh);
   final sceneDepth = const Attachment(TargetNames.depth);
 
+  final features = choice.postColorFeatures(f.source.sceneKeys, cam.keys);
   final look = f.builder.look;
   var colour = look == null
       ? _addGlow(f, d, postHalf)
-      : lookBeforePost(f, look);
+      : lookScene(f, look, features, postFull);
 
   if (choice.motionBlur) {
     // The motion vectors are the G-buffer's [INF formats/s2/frame.md
@@ -286,7 +247,6 @@ void addPost(BuildFrame f) {
   }
   if (choice.bokeh) c.warnings.add('Bokeh is not built');
 
-  final features = choice.postColorFeatures(f.source.sceneKeys, cam.keys);
   // The radial blur's zoom-blurred copy of FX_PostColor's own input, at
   // half size: FX_PostColor's program reads it as its second input when
   // the camera's radial blur is on, and Minecraft2.exe's pass table makes
@@ -311,9 +271,6 @@ void addPost(BuildFrame f) {
   }
 
   final extended = f.prefs.extendedRange;
-  if (look != null) {
-    colour = _lens(f, d, features, colour, dofTextures, postFull);
-  }
   final graded = d.target(
     'postColor',
     w,
@@ -330,11 +287,7 @@ void addPost(BuildFrame f) {
   final pass = c.renderPass('postColor', [
     PostDraws.cleared(graded, srgb: true),
   ], depth: sceneDepth);
-  if (look == null) {
-    pass.draws.add(_gradeDraw(f, d, features, colour, dofTextures, postFull));
-  } else {
-    lookGrade(f, look, colour, pass, features, postFull);
-  }
+  pass.draws.add(_gradeDraw(f, d, features, colour, dofTextures, postFull));
   addWorldTexts(f, pass);
   addAfterPostMeshes(f, pass);
   var resolved = _smaa(d, graded, camFull, sceneDepth, extended: extended);
@@ -570,16 +523,15 @@ final _resolveViewport = Float64List(6)..[5] = 1;
 /// draw while its block's bytes (the same object while they hold), the
 /// exposure, the program and the inputs are last frame's (perf: a block and
 /// a draw a frame), else one made anew and kept as the post's screen draws
-/// are, as the first draw of the pass [slot].
+/// are.
 DrawPlan _gradeDraw(
   BuildFrame f,
   PostDraws d,
   List<String> features,
   String colour,
   Map<String, TextureRef> dofTextures,
-  Uint8List post, [
-  String slot = 'postColor',
-]) {
+  Uint8List post,
+) {
   final exposedAt = f.index.members[0]!['sBufferToExposedColor']!.offset;
   // alloc: a view of the frame's camera block, for its exposure scale
   final exposed = Float32List.sublistView(f.camera)[exposedAt];
@@ -610,7 +562,6 @@ DrawPlan _gradeDraw(
     post,
     exposed,
     extended,
-    slot,
   );
 }
 
@@ -624,7 +575,6 @@ DrawPlan _makeGradeDraw(
   Uint8List post,
   double exposed,
   bool extended,
-  String slot,
 ) {
   final c = f.context;
   final source = PostDraws.tex(colour);
@@ -661,7 +611,7 @@ DrawPlan _makeGradeDraw(
       4: sampler('Sampler_sPostInput1', radial),
     },
   );
-  final draw = c.screens?.kept(slot, 0, made, c.frameBlocks) ?? made;
+  final draw = c.screens?.kept('postColor', 0, made, c.frameBlocks) ?? made;
   _graded = (
     extended: extended,
     post: post,

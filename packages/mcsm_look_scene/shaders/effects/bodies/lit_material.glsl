@@ -2,13 +2,20 @@
 // look's table gives the base texture, which standardBlock packs into the
 // bits of the standard block that the shipped programs leave at zero
 // (mcsm_look's surface_look.dart, whose layout a test keeps equal), and from
-// the texel itself.
-const uint LIT_SPLIT = 16777216u;
+// the texels. The colour of the texture stays as it is.
+const uint LIT_INVERTED = 16777216u;
 const uint LIT_NO_GLOW = 33554432u;
+const uint LIT_AREA = 67108864u;
 const float LIT_BRIGHTEST = 8.0;
+// The share of the relief that the diffuse light sees.
+const float LIT_DIFFUSE_RELIEF = 0.33;
 
 struct LitMaterial {
+  // The side of the block, the normal of the highlights and the reflection
+  // and the one of the diffuse light
+  vec3 side;
   vec3 normal;
+  vec3 diffuseNormal;
   vec3 diffuse;
   // The reflectance at a right angle
   vec3 f0;
@@ -16,12 +23,23 @@ struct LitMaterial {
   // The shares of the reflected sky and of the highlights that the surface
   // shows
   float polish;
-  float gleam;
+  vec3 gleam;
   vec3 emissive;
   float glow;
   // The colour of the light that comes through the surface, black for a
   // solid block
   vec3 through;
+};
+
+// The base texture's coordinates in texels and the way in the world along a
+// texel of each direction.
+struct LitGrid {
+  vec2 at;
+  vec2 texel;
+  vec3 u;
+  vec3 v;
+  // The texels per pixel
+  float footprint;
 };
 
 float litBits(uint word, int at, int count) {
@@ -33,65 +51,106 @@ float litHeight(vec3 linear) {
   return sqrt(clamp(dot(linear, vec3(0.3, 0.59, 0.11)), 0.0, 1.0));
 }
 
-// The normal of a pixel whose brighter texels stand out of the block by
-// [relief]. Each texel of a texture without filtering is one small facet.
-// The coarser mip levels flatten the relief with the distance.
-vec3 litRelief(SurfaceIn s, vec3 position, vec3 normal, float height, float relief) {
-  vec2 at = standardCoordinates(s, STANDARD_FIELD_BASE);
-  if (relief <= 0.0) return normal;
-  vec2 dx = dFdx(at), dy = dFdy(at);
-  float side = dx.x * dy.y - dx.y * dy.x;
+// Whether the pixel is in the part of the texture that emits. The unused
+// half of the base transform's second row holds its corners.
+bool litEmits(LitGrid g) {
+  if (!standardHas(LIT_AREA)) return true;
+  uvec2 area = uvec2(standardTransform(1).zw);
+  vec2 low = vec2(area & 4095u) / 4095.0, high = vec2(area >> 12u) / 4095.0;
+  vec2 at = fract(g.at * g.texel);
+  return all(greaterThanEqual(at, low)) && all(lessThanEqual(at, high));
+}
+
+LitGrid litGrid(SurfaceIn s, vec3 position) {
+  LitGrid g;
+  vec2 size = vec2(textureSize(Sampler_sMaterialInput0, 0).xy);
+  g.texel = 1.0 / size;
+  g.at = standardCoordinates(s, STANDARD_FIELD_BASE) * size;
+  vec2 dx = dFdx(g.at), dy = dFdy(g.at);
   vec3 px = dFdx(position), py = dFdy(position);
-  vec3 u = (px * dy.y - py * dx.y) * sign(side);
-  vec3 v = (py * dx.x - px * dy.x) * sign(side);
-  vec2 texel = 1.0 / vec2(textureSize(Sampler_sMaterialInput0, 0).xy);
-  float right = litHeight(standardTexture(STANDARD_FIELD_BASE, at + vec2(texel.x, 0.0)).rgb);
-  float down = litHeight(standardTexture(STANDARD_FIELD_BASE, at + vec2(0.0, texel.y)).rgb);
-  vec2 slope = clamp(vec2(right, down) - height, -0.5, 0.5) * (relief * 2.0);
-  return normalize(normal - slope.x * u / max(length(u), 1e-12) - slope.y * v / max(length(v), 1e-12));
+  float side = dx.x * dy.y - dx.y * dy.x;
+  float scale = abs(side) > 1e-12 ? 1.0 / side : 0.0;
+  g.u = (px * dy.y - py * dx.y) * scale;
+  g.v = (py * dx.x - px * dy.x) * scale;
+  g.footprint = max(length(dx), length(dy));
+  return g;
 }
 
-// The values of a texel of a texture that mixes blocks, by its colour. White
-// is quartz, strong yellow is gold, deep blue is lapis lazuli and black is
-// obsidian or coal. The other colours keep the values of the table.
-void litSplit(vec3 colour, inout float metal, inout float roughness) {
-  vec3 c = sqrt(clamp(colour, 0.0, 1.0));
-  float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b));
-  float strong = (most - least) / max(most, 0.001);
-  float white = smoothstep(0.78, 0.86, least);
-  float gold = smoothstep(0.62, 0.72, strong) * smoothstep(0.8, 0.88, c.r) * smoothstep(0.6, 0.68, c.g);
-  float blue = smoothstep(0.55, 0.7, strong) * step(c.r, c.b) * smoothstep(0.35, 0.5, c.b) * step(c.g, c.b);
-  float black = 1.0 - smoothstep(0.12, 0.2, most);
-  roughness = mix(roughness, 0.28, max(white, max(blue, black)));
-  roughness = mix(roughness, 0.32, gold);
-  metal = max(metal, gold);
+// The texel of the base texture at [at] in texels, from mip level [level].
+vec3 litTexel(LitGrid g, vec2 at, float level) {
+#if PULLED
+  float layer = float(pulledMaterials.data[pulledMaterial.y].x);
+  return textureLod(sampler2DArray(Sampler_sMaterialInput0, Sampler_sMaterialInput0_S), vec3(at * g.texel, layer), level).rgb;
+#else
+  return textureLod(sampler2D(Sampler_sMaterialInput0, Sampler_sMaterialInput0_S), at * g.texel, level).rgb;
+#endif
 }
 
-LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, vec3 position, vec3 normal) {
+// The slope of a bevel between two texels of heights [from] and [to]. Small
+// steps are noise of the texture and stay flat.
+float litStep(float from, float to) {
+  float d = to - from;
+  return sign(d) * max(abs(d) - 0.02, 0.0);
+}
+
+// The slopes of the block's height map along the two directions of the
+// texture. A texel is flat but for a bevel of a quarter of a texel towards
+// each neighbour of another height. Both texels of a border share its step.
+vec2 litSlopes(vec2 inside, float here, float left, float right, float up, float down) {
+  const float bevel = 0.25;
+  vec2 low = step(inside, vec2(bevel)), high = step(1.0 - bevel, inside);
+  return vec2(low.x * litStep(left, here) + high.x * litStep(here, right),
+              low.y * litStep(up, here) + high.y * litStep(here, down)) * (0.5 / bevel);
+}
+
+LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 mapped) {
   LitMaterial o;
   uint y = Standard.bits.y, w = Standard.bits.w;
-  float roughness = litBits(y, 10, 8), metal = litBits(y, 18, 7);
-  float through = litBits(y, 25, 7), emissive = litBits(w, 9, 8) * 8.0;
-  float variation = litBits(w, 17, 5), relief = litBits(w, 22, 5);
-  float from = litBits(w, 27, 5);
+  float metal = litBits(y, 18, 7), through = litBits(y, 25, 7);
+  float emissive = litBits(w, 9, 8) * 8.0, from = litBits(w, 27, 5);
+  float relief = litBits(w, 22, 5) * 3.0 * Scene.lookSurface.w;
   vec3 colour = clamp(m.albedo, 0.0, 1.0);
-  float height = litHeight(colour);
-  if (standardHas(LIT_SPLIT)) litSplit(colour, metal, roughness);
+
+  // The texel's own height and the mean one of the block around it.
+  vec2 cell = floor(g.at) + 0.5;
+  float here = litHeight(litTexel(g, cell, 0.0));
+  float mean = litHeight(litTexel(g, cell, 4.0));
+  float bright = clamp((here - mean) * 2.5 + 0.5, 0.0, 1.0);
+  float roughness = mix(litBits(w, 17, 5), litBits(y, 10, 8), bright);
   if (FEATURE(SPECULAR_MAP) && standardHas(STANDARD_GLOSS_RED)) roughness += (0.5 - m.gloss) * 0.5;
-  o.roughness = clamp(roughness + variation * (0.6 - height), 0.05, 1.0);
-  o.normal = litRelief(s, position, normal, height, relief);
+  o.roughness = clamp(roughness, 0.05, 1.0);
+
+  o.side = side;
+  o.normal = mapped;
+  o.diffuseNormal = mapped;
+  // The bevel ends before it gets smaller than a pixel.
+  relief *= 1.0 - smoothstep(0.2, 0.45, g.footprint);
+  if (relief > 0.0 && !FEATURE(NORMAL_MAP)) {
+    vec2 slopes = litSlopes(fract(g.at), here,
+                            litHeight(litTexel(g, cell - vec2(1.0, 0.0), 0.0)), litHeight(litTexel(g, cell + vec2(1.0, 0.0), 0.0)),
+                            litHeight(litTexel(g, cell - vec2(0.0, 1.0), 0.0)), litHeight(litTexel(g, cell + vec2(0.0, 1.0), 0.0)));
+    if (standardHas(LIT_INVERTED)) slopes = -slopes;
+    vec3 tilt = slopes.x * g.u / max(length(g.u), 1e-9) + slopes.y * g.v / max(length(g.v), 1e-9);
+    o.normal = normalize(side - relief * tilt);
+    o.diffuseNormal = normalize(side - LIT_DIFFUSE_RELIEF * relief * tilt);
+  }
+
   o.diffuse = m.albedo * (1.0 - metal);
   o.f0 = mix(vec3(Scene.lookSurface.x), colour, metal);
-  // The pits of a rough block shade each other. Its dark texels would turn
-  // milky with the sky on them.
   float smoothness = 1.0 - o.roughness;
-  o.gleam = mix(min(smoothness * 2.0, 1.0), 1.0, metal);
-  o.polish = mix(smoothness * smoothness * (0.35 + 0.65 * height), 1.0, metal);
-  o.through = colour * colour * through * 2.0 + colour * through * 0.5;
-  float lit = emissive > 0.0 ? smoothstep(from - 0.08, from + 0.08, height) : 0.0;
-  // An emissive map holds dim values beside its lamps, which stay dim.
-  float lamp = smoothstep(0.35, 0.7, litHeight(m.emissive));
-  o.emissive = m.emissive * mix(1.0, Scene.lookAmbient.w, lamp) + colour * (emissive * lit);
+  o.polish = mix(smoothness * smoothness, 1.0, metal);
+  // The rough grain of a block shades its dark texels and colours what it
+  // scatters. The texture stays visible in the sheen for this reason.
+  float grain = smoothstep(0.3, 0.8, o.roughness) * (1.0 - metal);
+  float strongest = sqrt(max(colour.r, max(colour.g, colour.b)));
+  o.gleam = mix(vec3(1.0), mix(vec3(1.0), colour / max(strongest * strongest, 0.001), 0.35) * here * (0.4 + 0.8 * bright), grain);
+  o.through = colour * through;
+  // The strongest channel tells a pure red flame from the stone beside it.
+  float lit = emissive > 0.0 && litEmits(g) ? smoothstep(from - 0.04, from + 0.04, strongest) : 0.0;
+  // A light source is near white. Its colour shows in the glow around it.
+  o.emissive = m.emissive + (colour + 0.1) * (emissive * lit);
+  float lamp = smoothstep(0.35, 0.7, litHeight(m.emissive)) * step(1.001, Scene.lookAmbient.w);
+  o.emissive += lamp * ((m.emissive + 0.1) * Scene.lookAmbient.w - m.emissive);
   o.glow = lit * min(emissive, 1.0);
   return o;
 }

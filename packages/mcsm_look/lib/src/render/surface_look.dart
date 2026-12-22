@@ -5,20 +5,22 @@ import 'dart:typed_data';
 
 import 'materials/look_material.dart';
 
-/// The physically based values of a material.
+/// The physically based values of a material. A texel takes its roughness
+/// and its height from its brightness in the base texture.
 final class SurfaceValues {
   const SurfaceValues({
     this.listed = false,
     this.shipped = false,
     this.glows = true,
-    this.split = false,
     this.metalness = 0,
-    this.roughness = 0.85,
-    this.variation = 0,
+    this.brightRoughness = 0.8,
+    this.darkRoughness = 0.9,
     this.relief = 0,
+    this.inverted = false,
     this.subsurface = 0,
     this.emissive = 0,
     this.emissiveFrom = 0,
+    this.emissiveArea,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -32,24 +34,26 @@ final class SurfaceValues {
   /// data has one.
   final bool glows;
 
-  /// True for a texture that mixes blocks, whose texels take their
-  /// metalness and roughness from their colour.
-  final bool split;
+  /// The share of a metal and of the light that comes through, 0 to 1.
+  final double metalness, subsurface;
 
-  /// The share of a metal and of the light that comes through, 0 to 1, and
-  /// the roughness, 0 to 1.
-  final double metalness, roughness, subsurface;
+  /// The roughness of the brightest and of the darkest texels of a block, 0
+  /// to 1.
+  final double brightRoughness, darkRoughness;
 
-  /// The roughness that a bright texel loses and a dark one gains, 0 to 1.
-  final double variation;
-
-  /// The height of a bright texel over a dark one, 0 to 1.
+  /// The height of the block's bright texels over the dark ones, 0 to 1. The
+  /// dark ones are higher with [inverted].
   final double relief;
+  final bool inverted;
 
   /// The brightness of the material's own light as a factor of its colour,
   /// up to [mostEmissive]. Only the texels that are brighter than
   /// [emissiveFrom] have it, 0 to 1.
   final double emissive, emissiveFrom;
+
+  /// The part of the texture that emits, as its left, top, right and bottom
+  /// from 0 to 1, or null for the whole texture.
+  final List<double>? emissiveArea;
 
   static const mostEmissive = 8.0;
 }
@@ -58,13 +62,17 @@ final class SurfaceValues {
 /// `bodies/lit_material.glsl` reads them. Each value has a word of the
 /// block, a first bit and a count of bits.
 abstract final class SurfaceBits {
-  static const roughness = (17, 10, 8), metalness = (17, 18, 7);
+  static const brightRoughness = (17, 10, 8), metalness = (17, 18, 7);
   static const subsurface = (17, 25, 7), emissive = (19, 9, 8);
-  static const variation = (19, 17, 5), relief = (19, 22, 5);
+  static const darkRoughness = (19, 17, 5), relief = (19, 22, 5);
   static const emissiveFrom = (19, 27, 5);
 
   /// The bits of the field word, `LIT_<NAME>` in the GLSL.
-  static const split = 1 << 24, noGlow = 1 << 25;
+  static const inverted = 1 << 24, noGlow = 1 << 25, area = 1 << 26;
+
+  /// The floats of the block that hold the corners of the emissive area, two
+  /// numbers of 12 bits each, which the base texture's transform leaves out.
+  static const areaX = 26, areaY = 27;
 
   // alloc-cold: once per material's values made.
   /// Adds [v] to the standard block [block].
@@ -76,14 +84,22 @@ abstract final class SurfaceBits {
       words[word] |= (value.clamp(0, 1) * most).round() << bit;
     }
 
-    put(roughness, v.roughness);
+    put(brightRoughness, v.brightRoughness);
+    put(darkRoughness, v.darkRoughness);
     put(metalness, v.metalness);
     put(subsurface, v.subsurface);
     put(emissive, v.emissive / SurfaceValues.mostEmissive);
-    put(variation, v.variation);
     put(relief, v.relief);
     put(emissiveFrom, v.emissiveFrom);
-    words[16] |= (v.split ? split : 0) | (v.glows ? 0 : noGlow);
+    words[16] |= (v.inverted ? inverted : 0) | (v.glows ? 0 : noGlow);
+    if (v.emissiveArea case final a?) {
+      words[16] |= area;
+      double pair(double low, double high) =>
+          ((low * 4095).round() | (high * 4095).round() << 12).toDouble();
+      Float32List.sublistView(block)
+        ..[areaX] = pair(a[0], a[2])
+        ..[areaY] = pair(a[1], a[3]);
+    }
   }
 }
 
@@ -98,9 +114,9 @@ final class SurfaceLight {
   /// The factor of the light that a material's own data makes it emit.
   double emissive = 1;
 
-  /// The contrast of the edge of the key light's shadow, 1 for the shipped
-  /// one, and the cells per unit of length of a blocky shadow, 0 for a
-  /// smooth one.
+  /// The contrast of the edge of a smooth shadow of the key light, 1 for the
+  /// shipped one, and the cells per unit of length of a blocky shadow, 0 for
+  /// a smooth one.
   double edge = 1, cells = 0;
 
   /// The reflected sky as factors of the ambient light at the surface.
@@ -116,8 +132,8 @@ final class SurfaceLight {
   double reflectance = 0.04, bloomFrom = 1.5;
 
   /// The strength of the skyline and the clouds that a smooth surface
-  /// reflects, and the share of the key light's colour that turns white.
-  double skyline = 0, white = 0;
+  /// reflects, and the factor of the blocks' relief.
+  double skyline = 0, relief = 1;
 
   /// The rows of BufferScene that the values fill, in the order of
   /// `bodies/look_values.glsl`.
@@ -129,7 +145,7 @@ final class SurfaceLight {
     ...zenith, sky,
     ...horizon, highlights,
     ...ground, through,
-    reflectance, bloomFrom, skyline, white,
+    reflectance, bloomFrom, skyline, relief,
   ]);
 
   /// Writes the values into the block [scene]. They no longer change after

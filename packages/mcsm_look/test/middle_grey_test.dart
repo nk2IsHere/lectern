@@ -39,25 +39,6 @@ void main() {
     expect(middleGreyStops(block, displayValues: false), closeTo(0, 1e-6));
   });
 
-  test('the colour of a grading is kept apart from its brightness', () {
-    final block = _block({
-      0: [0, 1, 0, 0],
-      2: [0.1, 0, 0, 1],
-    });
-    final dark = Float64List(3), bright = Float64List(3);
-    castOf(block, darkGrey, dark, displayValues: false);
-    castOf(block, brightGrey, bright, displayValues: false);
-    for (final c in [dark, bright]) {
-      expect(c[0], greaterThan(c[1]));
-      expect(c[1], closeTo(c[2], 1e-9));
-      expect(c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, closeTo(1, 1e-6));
-    }
-    // An added red colours the shadows more than the highlights.
-    expect(dark[0], greaterThan(bright[0]));
-    castOf(_block(const {}), darkGrey, dark, displayValues: true);
-    expect(dark, everyElement(closeTo(1, 1e-9)));
-  });
-
   test('a grading to black stays in its limits', () {
     final block = _block({
       0: [0, 1, 0, 0],

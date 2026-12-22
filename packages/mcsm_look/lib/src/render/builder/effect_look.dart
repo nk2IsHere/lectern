@@ -8,6 +8,7 @@ import '../../post/middle_grey.dart';
 import '../frame_look.dart';
 import '../frame_source.dart';
 import 'effect_passes.dart';
+import 'frame_context.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart' show forgetMeshDraws;
 import 'post_color_draws.dart' show framePostOfExe;
@@ -36,40 +37,48 @@ void takeSurfaces(EffectPasses passes, FrameSource source) {
 
 final _scenes = Expando<String>('scene of the look\'s light');
 
-/// Runs the look's passes that read the lit scene. Returns the target that
-/// the later passes read as the scene.
-String lookBeforePost(BuildFrame f, LookSlot look) {
-  _fill(f, look.inputs, f.context.slots?.frame ?? 0);
-  look.passes.beforePost(look.inputs);
-  return TargetNames.hdr;
-}
-
-/// Adds the look's grading of the target [colour] to the pass [into], in the
-/// place of the grading with [features] and the frame's BufferPost [post].
-void lookGrade(
+/// Runs the look's passes over the lit scene, which the grading with
+/// [features] and the frame's BufferPost [post] follows. Returns the target
+/// that the later passes read as the scene.
+String lookScene(
   BuildFrame f,
   LookSlot look,
-  String colour,
-  RenderPassPlan into,
   List<String> features,
   Uint8List post,
 ) {
-  final i = look.inputs..[FrameInput.sceneColour] = PostDraws.tex(colour);
+  final c = f.context, i = look.inputs;
+  _fill(f, i, c.slots?.frame ?? 0);
+  i.gradingStops = _gradingStops(f, features, post);
+  look.passes.beforePost(i);
+  final out = _sceneOf(c);
+  look.passes.compose(i, c.renderPass(_scene, _sceneColors));
+  return out;
+}
+
+const _scene = 'hdrLook';
+// alloc: once
+final _sceneColors = [PostDraws.cleared(_scene)];
+
+/// Declares the target of the scene's colour with the look.
+String _sceneOf(FrameContext c) {
+  final w = c.width, h = c.height;
+  var spec = _sceneSpec;
+  if (spec == null || spec.width != w || spec.height != h) {
+    // alloc: once per work size
+    spec = _sceneSpec = TargetSpec(w, h, 'R11G11B10_FLOAT');
+  }
+  return c.target(_scene, spec);
+}
+
+TargetSpec? _sceneSpec;
+
+/// The stops by which the grading with [features] and the constants [post]
+/// brightens a middle grey. The constants follow the scene's keys, which
+/// rarely move.
+double _gradingStops(BuildFrame f, List<String> features, Uint8List post) {
   // alloc: a view of the frame's post block
   final p = Float32List.sublistView(post);
   final members = f.index.members[13]!;
-  if (features.contains('POST_VIGNETTE_TINT')) {
-    final tint = members['sVignetteTint']!.offset;
-    i.vignette
-      ..[0] = p[tint]
-      ..[1] = p[tint + 1]
-      ..[2] = p[tint + 2]
-      ..[3] = p[tint + 3]
-      ..[4] = p[members['sVignetteStart']!.offset]
-      ..[5] = p[members['sVignetteRange']!.offset]
-      ..[6] = p[members['sVignetteFalloff']!.offset];
-  }
-  // The grading's constants follow the scene's keys, which rarely move.
   var same = _sameFeatures(features), n = 0;
   for (var k = 0; k < _toneMembers.length; k++) {
     final (name, floats) = _toneMembers[k];
@@ -81,14 +90,11 @@ void lookGrade(
     }
   }
   if (!same) _toneStops = _stopsOf(f, features, post);
-  i.gradingStops = _toneStops;
-  i.shadowCast.setAll(0, _shadowCast);
-  i.highlightCast.setAll(0, _highlightCast);
-  look.passes.grade(i, into);
+  return _toneStops;
 }
 
 /// The members of BufferPost that shape the brightness of a grey with their
-/// counts of floats, and the floats as [lookGrade] last saw them.
+/// counts of floats, and the floats as [_gradingStops] last saw them.
 const _toneMembers = [
   ('sTonemapParams', 4),
   ('sTonemapRGBToeCoeffs', 16),
@@ -106,8 +112,6 @@ const _toneMembers = [
 // alloc: once
 final _tone = Float32List(55);
 double _toneStops = 0;
-// alloc: once
-final _shadowCast = Float64List(3), _highlightCast = Float64List(3);
 List<String> _toneFeatures = const [];
 
 bool _sameFeatures(List<String> features) {
@@ -122,10 +126,10 @@ bool _sameFeatures(List<String> features) {
 // alloc-cold: a change of the scene's grading.
 double _stopsOf(BuildFrame f, List<String> features, Uint8List post) {
   _toneFeatures = features;
-  final p = framePostOfExe(post, f.index.members[13]!, 1, features);
-  castOf(p, darkGrey, _shadowCast, displayValues: false);
-  castOf(p, brightGrey, _highlightCast, displayValues: false);
-  return middleGreyStops(p, displayValues: false);
+  return middleGreyStops(
+    framePostOfExe(post, f.index.members[13]!, 1, features),
+    displayValues: false,
+  );
 }
 
 void _fill(BuildFrame f, LookInputs i, int frame) {
@@ -141,7 +145,6 @@ void _fill(BuildFrame f, LookInputs i, int frame) {
       step: source.step,
     )
     ..displayValues = false
-    ..extendedRange = f.prefs.extendedRange
     ..[FrameInput.sceneColour] = PostDraws.tex(TargetNames.hdr)
     ..[FrameInput.depth] = PostDraws.tex(TargetNames.depth)
     ..[FrameInput.linearDepth] = PostDraws.tex(TargetNames.linearDepth)
@@ -161,15 +164,7 @@ List<PassPlan> lookListing(BuildFrame f) {
   final inputs = LookInputs();
   _fill(f, inputs, 0);
   look.passes.beforePost(inputs);
-  final graded = PostDraws(f).target(
-    'postColor',
-    c.width,
-    c.height,
-    TargetNames.colour(extended: f.prefs.extendedRange),
-  );
-  look.passes.grade(
-    inputs,
-    c.renderPass('postColor', [PostDraws.cleared(graded, srgb: true)]),
-  );
+  _sceneOf(c);
+  look.passes.compose(inputs, c.renderPass(_scene, _sceneColors));
   return c.passes.sublist(at);
 }

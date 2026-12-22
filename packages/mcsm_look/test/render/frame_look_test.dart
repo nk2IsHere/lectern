@@ -19,7 +19,7 @@ class _Passes extends FrameLookPasses {
   void optionsChanged(Map<String, Object?> prefs) => seen.add(prefs);
 
   @override
-  void grade(LookInputs f, RenderPassPlan into) {}
+  void compose(LookInputs f, RenderPassPlan into) {}
 }
 
 class _Set extends PassSet {

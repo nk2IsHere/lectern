@@ -195,6 +195,15 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   // programs' cascade loop runs only for one that has (formats/s2/
   // lighting.md): the buffer is declared and never read (the cave recap's
   // clouds under their own unshadowed key light).
+  // Only a look's programs read it, and a look's frame with cascades makes
+  // it (cascade_passes.dart).
+  // alloc: once per map
+  'Sampler_sCascadeDepth': (
+    f.shadowCascades == null
+        ? _lineDepth
+        : const TargetTexture(TargetNames.cascadeDepth),
+    null,
+  ),
   'sBufferShadowCascades': switch (f.shadowCascades) {
     final t? => (t, null),
     null => textureNotRead,

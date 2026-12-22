@@ -6,8 +6,7 @@
 // same lights with a GGX highlight, a reflection of the sky, light through
 // leaves and the values that the look's table gives the base texture. The
 // second target receives the glow in x and the share of a bright highlight
-// in y. A form has no cinematic rig. It becomes one for characters with the
-// static CIN_LIGHTING.
+// in y.
 precision highp float;
 precision highp int;
 
@@ -18,15 +17,18 @@ precision highp int;
 #if !ENLIGHTEN
 #include "bodies/buffer_light_ambient.glsl"
 #endif
+#if CIN_LIGHTING
+#include "bodies/buffer_light_cin.glsl"
+#endif
 #include "bodies/buffer_light_env_data_high.glsl"
 
 // static PULLED
 // static LIGHTMAP
 // static ENLIGHTEN
+// static CIN_LIGHTING
 // static MAPS
 
 #define ENV_LIGHTING 1
-#define CIN_LIGHTING 0
 
 layout(constant_id = 0) const float ENV_KEY_LIGHT = 0.0;
 layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
@@ -64,6 +66,7 @@ uniform texture2D Sampler_sMaterialInput4;
 #include "bodies/standard_block.glsl"
 uniform textureBuffer sBufferShadowCascades;
 uniform texture2DArray Sampler_sEVSMShadow0;
+uniform texture2D Sampler_sCascadeDepth;
 uniform texture2D Sampler_HBAO;
 uniform sampler s0;
 #if MAPS
@@ -86,6 +89,11 @@ uniform textureBuffer sLightEnvDepthParameters;
 uniform texture2DArray Sampler_sLightEnvShadowGoboMap;
 uniform sampler s6;
 #define Sampler_sLightEnvShadowGoboMap_S s6
+#if CIN_LIGHTING
+uniform texture2D Sampler_sEVSMShadow1;
+uniform sampler s7;
+#define Sampler_sEVSMShadow1_S s7
+#endif
 #if ENLIGHTEN
 uniform texture2DArray Sampler_sEnlightenMap;
 uniform sampler s8;
@@ -130,7 +138,7 @@ void main() {
   vec3 normal = normalize(normalIn.xyz);
   if (standardDraws(STANDARD_TWO_SIDED) && !gl_FrontFacing) normal = -normal;
   shadowNormal = normal;
-  vec3 flatNormal = normal;
+  vec3 side = normal;
   if (FEATURE(NORMAL_MAP)) {
     vec3 tangent = normalize(tangentIn.xyz);
     vec3 bitangent = cross(normal, tangent) * tangentIn.w;
@@ -149,13 +157,14 @@ void main() {
   m.gloss = 0.0;
   m.glowAlpha = 0.0;
   surface(s, m);
-  LitMaterial lm = litMaterial(s, m, position, normal);
+  LitGrid grid = litGrid(s, position);
+  LitMaterial lm = litMaterial(s, m, grid, side, normal);
   if (!standardHas(STANDARD_UNTINTED)) {
     lm.diffuse *= Object.sObjectDiffuseColor;
     lm.through *= Object.sObjectDiffuseColor;
   }
 
-  LitSum light = litPixel(lm, position, flatNormal, toEye);
+  LitSum light = litPixel(lm, grid, position, toEye);
   vec3 colour = light.diffuse + lm.emissive;
   // A see-through surface keeps its highlights at their full strength. The
   // colour is weighted by the alpha when it is blended.
@@ -175,5 +184,8 @@ void main() {
   o0 = vec4(min(colour, vec3(LIT_BRIGHTEST)), m.alpha);
   float glow = standardHas(LIT_NO_GLOW) ? 0.0 : Camera.sExposedColorToBuffer * m.glow;
   float bright = smoothstep(Scene.lookSurface.y, 2.0 * Scene.lookSurface.y, shine);
-  o1 = vec4(max(glow, lm.glow), bright, 0.0, m.glowAlpha);
+  // The light of an emissive texel is above white already. Lava and the other
+  // surfaces of the shipped programs end at white and have four times its
+  // share.
+  o1 = vec4(0.25 * max(glow, lm.glow), bright, 0.0, m.glowAlpha);
 }

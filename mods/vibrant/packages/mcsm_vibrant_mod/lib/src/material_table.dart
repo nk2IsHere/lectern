@@ -19,17 +19,20 @@ class MaterialTable extends SurfaceLook {
     if (doc is! Map) {
       throw const FormatException('materials.yml is not a map of sections.');
     }
-    final own = _numbers(doc['fallback'], 'fallback');
+    final own = switch (doc['fallback']) {
+      final Map<Object?, Object?> m => m,
+      _ => throw const FormatException('materials.yml has no fallback.'),
+    };
     final list = doc['materials'];
     if (list is! List) {
       throw const FormatException('materials.yml: materials is not a list.');
     }
-    return MaterialTable._(_values(own, const {}, listed: false), [
+    return MaterialTable._(_values(const {}, own, where: 'fallback'), [
       for (final (i, e) in list.indexed)
-        if (e case {'match': final List patterns})
+        if (e case {'match': final List<Object?> patterns})
           (
             [for (final p in patterns) _pattern('$p')],
-            _values(own, e.cast<String, Object?>(), listed: true, at: i),
+            _values(own, e, where: 'entry ${i + 1}'),
           )
         else
           throw FormatException(
@@ -64,55 +67,75 @@ class MaterialTable extends SurfaceLook {
   static RegExp _pattern(String p) =>
       RegExp('^${p.split('*').map(RegExp.escape).join('.*')}\$');
 
-  static const _names = {
+  static const _numbersOf = {
     'metalness',
-    'roughness',
-    'variation',
     'relief',
     'subsurface',
     'emissive',
     'from',
   };
+  static const _others = {
+    'match',
+    'area',
+    'roughness',
+    'inverted',
+    'glows',
+    'light',
+  };
 
-  static Map<String, double> _numbers(Object? of, String where) {
-    final out = <String, double>{};
-    if (of is! Map) return out;
-    for (final MapEntry(:key, :value) in of.entries) {
-      if (_names.contains(key)) {
-        if (value is! num) {
-          throw FormatException(
-            'materials.yml: $key of $where is not a number.',
-          );
-        }
-        out['$key'] = value.toDouble();
-      } else if (!const {'match', 'glows', 'split', 'light'}.contains(key)) {
+  // alloc-cold: once per entry of the file.
+  static SurfaceValues _values(
+    Map<Object?, Object?> fallback,
+    Map<Object?, Object?> entry, {
+    required String where,
+  }) {
+    for (final key in entry.keys) {
+      if (!_numbersOf.contains(key) && !_others.contains(key)) {
         throw FormatException(
           'materials.yml: $key of $where is no value of a material.',
         );
       }
     }
-    return out;
-  }
-
-  static SurfaceValues _values(
-    Map<String, double> fallback,
-    Map<String, Object?> entry, {
-    required bool listed,
-    int at = 0,
-  }) {
-    final v = {...fallback, ..._numbers(entry, 'entry ${at + 1}')};
+    final v = {...fallback, ...entry};
+    double number(String key) => switch (v[key]) {
+      null => 0,
+      final num n => n.toDouble(),
+      _ => throw FormatException(
+        'materials.yml: $key of $where is not a number.',
+      ),
+    };
+    final (bright, dark) = switch (v['roughness']) {
+      final num n => (n.toDouble(), n.toDouble()),
+      [final num bright, final num dark] => (
+        bright.toDouble(),
+        dark.toDouble(),
+      ),
+      _ => throw FormatException(
+        'materials.yml: roughness of $where is neither a number nor two.',
+      ),
+    };
     return SurfaceValues(
-      listed: listed,
-      shipped: entry['light'] == 'shipped',
-      glows: entry['glows'] != false,
-      split: entry['split'] == true,
-      metalness: v['metalness'] ?? 0,
-      roughness: v['roughness'] ?? 0.85,
-      variation: v['variation'] ?? 0,
-      relief: v['relief'] ?? 0,
-      subsurface: v['subsurface'] ?? 0,
-      emissive: v['emissive'] ?? 0,
-      emissiveFrom: v['from'] ?? 0,
+      listed: entry.containsKey('match'),
+      shipped: v['light'] == 'shipped',
+      glows: v['glows'] != false,
+      inverted: v['inverted'] == true,
+      metalness: number('metalness'),
+      brightRoughness: bright,
+      darkRoughness: dark,
+      relief: number('relief'),
+      subsurface: number('subsurface'),
+      emissive: number('emissive'),
+      emissiveFrom: number('from'),
+      emissiveArea: switch (v['area']) {
+        null => null,
+        final List<Object?> a
+            when a.length == 4 &&
+                a.every((x) => x is num && x >= 0 && x <= 1) =>
+          [for (final x in a) (x! as num).toDouble()],
+        _ => throw FormatException(
+          'materials.yml: area of $where is not four numbers from 0 to 1.',
+        ),
+      },
     );
   }
 }
@@ -132,6 +155,6 @@ SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..through = v.through
   ..reflectance = v.reflectance
   ..skyline = v.skyline
-  ..white = v.sunWhite
+  ..relief = v.relief
   ..edge = v.shadowStyle == 'soft' ? 1 : v.shadowContrast
   ..cells = v.shadowStyle == 'blocky' ? v.shadowTexels : 0;

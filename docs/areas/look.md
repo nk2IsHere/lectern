@@ -356,65 +356,74 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
 
 ### Looks of build-time mods
 
-A build-time mod can draw the glow and the grading of the shown 3D scene in the place of ours. It registers a
+A build-time mod can light the surfaces of the shown 3D scene and draw the glow in the place of ours. It registers a
 `FrameLook` with `FrameLooks` in the build isolate (`packages/mcsm_look/lib/src/render/frame_look.dart`) and the
 player's option `Render - Look` selects it by its id. Without the option the frame plans are the shipped look's byte for
-byte. A look has two pass points. `beforePost` runs after the main pass in the place of the glow. `grade` adds the draw
-that grades the frame in the place of FX_PostColor. The builder composites the depth of field and the radial blur
-before it (`lens`). A look grades one colour.
+byte. A look has two pass points after the main pass. `beforePost` adds passes such as a bloom's and `compose` adds the
+draw that writes the scene with the look. The depth of field and the scene's own grading (FX_PostColor) read that
+result, as they read the shipped glow's.
 
 `LookInputs` gives the parts of the frame by role (`FrameInput`): the scene's colour, the depth, the linear depth, the
 glow mask and one texel of exposure that the runner keeps from frame to frame. `reset` is true at a camera cut, at a
-change of the scene and after a frame without the look. The inputs also hold the scene's file, its vignette, the
-camera's exposure and the stops by which the shipped grading brightens a middle grey (`middle_grey.dart`). With a look
-S2's main pass writes the glow mask into a target of its own and keeps the G-buffer.
+change of the scene and after a frame without the look. The inputs also hold the scene's file, the camera's exposure and
+the stops by which the scene's grading brightens a middle grey (`middle_grey.dart`). With a look S2's main pass writes
+the glow mask into a target of its own and keeps the G-buffer.
 
 Both seasons' builders have the pass points, S2's in `builder/effect_look.dart` and S1's in
 `builder/look_mod_passes.dart`. S1's scene colour holds display values, which `LookInputs.displayValues` says. The look
-turns them into linear light for its work and back at its end, with the vignette before the first step. S1's look reads
-the main pass's colour in place of the resolve, which clamps at 1. Only the shown 3D scene takes the look. The UI
-scenes, the scenes drawn over it and the render textures keep the shipped steps.
+turns them into linear light for its work and back at its end. S1's look reads the main pass's colour in place of the
+resolve, which clamps at 1. Only the shown 3D scene takes the look. The UI scenes, the scenes drawn over it and the
+render textures keep the shipped steps.
 
 A mod's programs are an entry of the player's `prismarine.yaml` and its asset folder joins `FramePrograms.outputs`.
 
-A look can also light the surfaces of S2's scenes (`FrameLookPasses.surfaces`, `surface_look.dart`). It gives each
-material physically based values and each scene the strength of its lights. A diffuse or specular standard material
-outside of a cinematic rig then draws its main pass with the pixel stage `mesh/mesh_lit` in the place of
-`mesh/mesh_clustered` (`builder/lit_effect.dart`). A material with a vertex function, such as leaves in the wind, keeps
-the vertex stage of its library form and takes the same pixel stage. Characters, custom surfaces, unlit skies and the UI
-views keep the shipped programs. The values are in bits of the standard block that the shipped programs leave at zero
-(`SurfaceBits`) and the light is in rows of BufferScene that only the exe's line drawing and its old fog read
-(`SurfaceLight`, `bodies/look_values.glsl`). Other surfaces than the last frame's make every mesh draw anew
-(`takeSurfaces`).
+The surfaces of a look (`FrameLookPasses.surfaces`, `surface_look.dart`) are for S2's scenes. They give each material
+physically based values and each scene the strength of its lights. A diffuse or specular standard material under the
+clustered lights then draws its main pass with the pixel stage `mesh/mesh_lit` in the place of `mesh/mesh_clustered`,
+characters in their rigs among them (`builder/lit_effect.dart`). A material with a vertex function, such as leaves in
+the wind, keeps the vertex stage of its library form and takes the same pixel stage. Custom surfaces such as water and
+lava, unlit skies and the UI views keep the shipped programs. The values are in bits of the standard block that the
+shipped programs leave at zero (`SurfaceBits`) and the light is in rows of BufferScene that only the exe's line drawing
+and its old fog read (`SurfaceLight`, `bodies/look_values.glsl`). Other surfaces than the last frame's make every mesh
+draw anew (`takeSurfaces`).
 
-`mesh_lit` reads the lights of `bodies/mesh_light.glsl` with the shipped diffuse terms, which keep the brightness of a rough
-block (`bodies/lit_light.glsl`). It adds a GGX highlight per light, light through leaves and a reflection of a sky that
-it computes from three colours, a skyline and clouds. The reflection takes its strength from the lightmap and the ambient
-light at the surface. A capture of the scene's sky dome would need a pass with a cube map and its filter per scene. The
-brightness of the texels gives the block a relief and varies its roughness (`bodies/lit_material.glsl`). The second
-target of the main pass receives the glow in x and the share of a bright highlight in y.
+`mesh_lit` works like this.
+
+- **Texels** (`bodies/lit_material.glsl`). The brightness of a texel gives its height and, against the mean of the 16
+  texels around it, its roughness. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
+  another height. The shader reads the four neighbours and derives the bevel from the place inside the texel. A normal
+  map from the cook would need sixteen texels for each texel of the texture to hold the same edge and would miss the
+  textures of packs. The bevel fades out where a texel gets smaller than about three pixels.
+- **Normals.** The highlights and the reflection take the full bevel, the diffuse light of the sun and the lamps a third
+  of it and the light of the surroundings none. The mean diffuse light of a side stays that of a flat one
+  (`lit_relief_test.dart`). The colour of the texture is not changed.
+- **Lights** (`bodies/lit_light.glsl`). The diffuse terms are the shipped ones times the look's factors. Each light adds
+  a GGX highlight. Leaves add a little light from behind. The reflection is a sky of three colours with a skyline and
+  clouds, scaled by the light of the surroundings at the surface. A capture of the scene's sky dome would need a cube
+  map with a filter per scene.
+- **Shadow of the key light.** The blocky style compares once per cell with the depth of the cascades
+  (`compute/cascade_depth.comp` copies the first sample of the cascade map). A cell is a texel of the base texture, or
+  the part or the group of texels that is closest to the look's cells per block. A cell smaller than a pixel takes the
+  shipped smooth shadow with a harder edge.
+- **Glow.** The second target of the main pass receives the glow in x and the share of a bright highlight in y.
 
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
-rows are in the Graphics tab. `mods/vibrant/look/scenes.yml` holds the values of the look with defaults and the
-differences of single scenes. The player reads it again when an option of the look changes. Its passes at 3840 by 2160
-are these.
+rows are in the Graphics tab. `mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its
+name. Its `emissive` decides what blooms, together with the glow of the game's own data. `mods/vibrant/look/scenes.yml`
+holds the lights, the shadow's style, the bloom and the exposure with defaults and the differences of single scenes. The
+player reads both files again when an option of the look changes. Its passes at 3840 by 2160 are these.
 
 | Pass | Size | Format | Work |
 |---|---|---|---|
-| `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The bright and the glowing pixels, 4 samples of each input |
+| `cascadeDepth` | 1024 by 1024 for each cascade | R32_FLOAT | Compute, one depth sample |
+| `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The glowing pixels and the highlights, 4 samples of each input |
 | `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
 | `look.exposureHistogram` | every fourth pixel in each direction | buffer of 256 counts | Compute |
 | `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
-| `look.grade` in `postColor` | 3840 by 2160 | the grading's | Bloom, exposure, vignette, colour and the filmic curve |
+| `look.compose` in `hdrLook` | 3840 by 2160 | R11G11B10_FLOAT | Bloom, exposure and, with `curve.strength`, a curve on the brightness |
 
-`mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its name. Its `emissive` decides what
-blooms, together with the glow of the game's own data. A texture with `glows: false` never blooms. The section `light` of
-`scenes.yml` holds the strength of the sun, the lamps and the ambient light, the section `shadow` the style of the sun's
-shadow edge, soft, crisp or blocky on a grid of texels.
-
-They replace the glow, which is eight passes with a composite at full size in S2. The output pass of the `hdr` mod
-stays the last one. In the extended range the curve goes on above 1 up to the value `peak`.
+The bloom and the compose replace the glow, which is eight passes with a composite at full size in S2.
 
 ## How to check it
 
@@ -452,20 +461,21 @@ stays the last one. In the extended range the curve goes on above 1 up to the va
   `write_overlay.dart` writes the glTF materials of a game folder's overlay into a folder that a mod overlay can apply
   over a copy of the game folder.
 - A look: `route_plan --digests` without `Render - Look` equals the digests of the tree before a change, and
-  `--render-pref="Render - Look=vibrant"` lists the look's passes. The tests are `frame_look_test`, `middle_grey_test`
+  `--render-pref="Render - Look=vibrant"` lists the look's passes. The tests are `frame_look_test`, `middle_grey_test`,
+  `surface_look_test`, `lit_relief_test`
   and those of `mods/vibrant/packages/`, which compare each draw with the interface of its program.
 - `MCSM_HDR_CAPTURE=1` captures in the extended range at a peak of paper white and `MCSM_HDR_CAPTURE=0` the range
   above paper white before the curve.
 
 ## Open items
 
-- `mesh_lit` was seen in offline stills of Beacon Town and of the treasure room with the plan's own blocks, a shadow map
-  of the test's own and no ambient occlusion. Not checked: the player, the pulled forms, Vulkan, its GPU time, the
-  other scenes and the blocky shadow. A character in the sun keeps the shipped strength beside a brighter wall. S1 has
-  no lit surfaces, and its bloom takes the glow of the game's data alone. Custom surfaces, such as the water and 1.4 %
-  of the triangles of Beacon Town's sets, keep the shipped light.
-- The vibrant look was built and checked without a GPU. Not checked: its frames, its GPU time on the RTX, its Metal
-  programs in the player and its values, which are first estimates for every scene.
+- The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
+  (`$MCSM_DATA/evidence/vibrant/materials2/`). Not checked: the player, the pulled forms, Vulkan, motion, the GPU time,
+  the scenes other than Beacon Town and all of S1.
+- The house atlases, a quarter of the area of Beacon Town's sets, are plain rough blocks. Each needs a mask texture of
+  its own size with metalness, emissive, roughness and height in its channels.
+- S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces, such as water
+  and lava, keep the shipped light.
 - Texture packs, checked on Linux (`$MCSM_DATA/evidence/mods-packs/`): captures of Ep201's Treasure Room and of Ep101's
   opening with tinted packs show every texture of the pack. The same frames without a pack equal the build before. With
   489 textures of Ep201's Beacontown at twice their size, the walk there at 3840 by 2160 on an RTX 3090 held a median of

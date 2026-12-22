@@ -230,7 +230,8 @@ String clusteredVertexInterface({
 
 /// The blocks, textures and samplers of mesh_clustered's pixel stage in the
 /// form with the given static features, as `mesh/mesh_clustered.frag`
-/// declares them, which a test keeps equal.
+/// declares them, or with [cascadeDepth] `mesh/mesh_lit.frag`, which a test
+/// keeps equal.
 String clusteredPixelInterface({
   required bool lightmap,
   required bool enlighten,
@@ -238,6 +239,7 @@ String clusteredPixelInterface({
   required bool cinematic,
   required bool lineDepth,
   required bool maps,
+  bool cascadeDepth = false,
 }) {
   final b = StringBuffer(
     'uniform BufferCamera {} Camera;\n'
@@ -264,6 +266,7 @@ String clusteredPixelInterface({
       ..writeln('#define Sampler_sMaterialInput${i}_S s$i');
   }
   sampled('texture2DArray', 'Sampler_sEVSMShadow0', 5);
+  if (cascadeDepth) b.writeln('uniform texture2D Sampler_sCascadeDepth;');
   b.writeln('uniform texture2D Sampler_HBAO;');
   if (environment) {
     b

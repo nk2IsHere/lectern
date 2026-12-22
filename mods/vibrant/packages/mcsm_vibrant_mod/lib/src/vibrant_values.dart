@@ -1,16 +1,16 @@
 // The values of the look for one scene, read from the mod's look/scenes.yml.
 import 'dart:math' as math;
 
+import 'package:mcsm_look/mcsm_look.dart' show middleGrey;
 import 'package:yaml/yaml.dart';
 
-/// The values of the look for a scene. A new object changes nothing but the
-/// shoulder of the curve.
+/// The values of the look for a scene. A new object changes nothing.
 class VibrantValues {
   double strength = 0, threshold = 1, knee = 0, glow = 0;
   double bright = 0, bloomHighlights = 0;
   double sun = 1, lamps = 1, emissive = 1, sky = 1, gleam = 1;
   double bloomFrom = 2, through = 1, reflectance = 0.04;
-  double skyline = 0, sunWhite = 0;
+  double skyline = 0, relief = 1;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
   List<double> horizon = const [1, 1, 1], ground = const [0.5, 0.5, 0.5];
 
@@ -19,10 +19,9 @@ class VibrantValues {
   double shadowContrast = 1, shadowTexels = 16;
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
   double brighter = 0, darker = 0;
-  double contrast = 1, start = 0.22, length = 0.4, toe = 1;
-  double white = 4, peak = 8;
-  double saturation = 1, vibrance = 0;
-  List<double> shadows = const [1, 1, 1], highlights = const [1, 1, 1];
+
+  /// The share of the filmic curve and its shape.
+  double curveStrength = 0, contrast = 1, start = 0.22, length = 0.4, toe = 1;
 
   /// Reads the values of [scene] from the text [yaml] of a scenes.yml. The
   /// section `display_values` applies when [displayValues] is true. Throws a
@@ -96,8 +95,8 @@ class VibrantValues {
         reflectance = number();
       case 'light.skyline':
         skyline = number();
-      case 'light.sun_white':
-        sunWhite = number();
+      case 'light.relief':
+        relief = number();
       case 'light.ambient':
         ambient = tint();
       case 'light.zenith':
@@ -138,6 +137,8 @@ class VibrantValues {
         brighter = number();
       case 'exposure.darker':
         darker = number();
+      case 'curve.strength':
+        curveStrength = number();
       case 'curve.contrast':
         contrast = number();
       case 'curve.start':
@@ -146,18 +147,6 @@ class VibrantValues {
         length = number();
       case 'curve.toe':
         toe = number();
-      case 'curve.white':
-        white = number();
-      case 'curve.peak':
-        peak = number();
-      case 'colour.saturation':
-        saturation = number();
-      case 'colour.vibrance':
-        vibrance = number();
-      case 'colour.shadows':
-        shadows = tint();
-      case 'colour.highlights':
-        highlights = tint();
       default:
         throw FormatException('scenes.yml: $where is no value of the look.');
     }
@@ -167,12 +156,11 @@ class VibrantValues {
   double get lineEnd => start + (1 - start) * length / contrast;
   double get lineTop => start + (1 - start) * length;
 
-  /// Returns the filmic curve at [x] with the brightest value [peak], before
-  /// [whiteScale], as grade.frag computes it.
-  double curve(double x, {double peak = 1}) {
+  /// Returns the filmic curve at [x], as compose.frag computes it.
+  double curve(double x) {
     if (x >= lineEnd) {
-      final room = peak - lineTop;
-      return peak - room * math.exp(-contrast * (x - lineEnd) / room);
+      final room = 1 - lineTop;
+      return 1 - room * math.exp(-contrast * (x - lineEnd) / room);
     }
     final t = (x / start).clamp(0.0, 1.0);
     final line = start + contrast * (x - start);
@@ -180,6 +168,6 @@ class VibrantValues {
     return low + (line - low) * t * t * (3 - 2 * t);
   }
 
-  /// The factor that brings the curve at [white] to 1.
-  double get whiteScale => 1 / curve(white);
+  /// The factor after the curve that keeps the brightness of a middle grey.
+  double get greyScale => middleGrey / curve(middleGrey);
 }

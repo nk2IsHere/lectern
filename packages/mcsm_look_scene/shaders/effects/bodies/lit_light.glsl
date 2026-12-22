@@ -17,7 +17,9 @@ vec3 litHighlight(LitMaterial m, vec3 v, vec3 l) {
   float a = max(m.roughness * m.roughness, 0.04);
   float a2 = a * a;
   vec3 h = normalize(v + l);
-  float nv = max(dot(m.normal, v), 0.0001);
+  // A rough side seen along its surface would turn into a plain mirror of
+  // the light.
+  float nv = max(dot(m.normal, v), 0.0001 + 0.3 * m.roughness * m.roughness);
   float nh = clamp(dot(m.normal, h), 0.0, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
   float d = (nh * a2 - nh) * nh + 1.0;
   float sum = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
@@ -67,50 +69,82 @@ vec3 litSky(vec3 r, float roughness) {
   return mix(Scene.lookGround.rgb, sky, smoothstep(-soft, soft, r.y));
 }
 
-// The place at which [position] reads the shadow of the key light. The blocky
-// style reads one place for each cell of a grid in the world. The place is
-// half a cell above the surface, as a place on it would be in its shadow.
-vec3 litShadowPlace(vec3 position) {
+// The place at which a pixel reads the shadows. In the blocky style it is the
+// centre of a cell on the grid of the base texture's texels. A cell is a
+// texel, or the part or the group of texels that is closest to the look's
+// cells per unit of length. [blocky] is 0 where the cells get smaller than
+// a pixel.
+vec3 litPlace(LitGrid g, vec3 position, out float blocky) {
   float cells = Scene.lookLight.w;
-  if (cells <= 0.0) return position;
-  return (floor(position * cells + shadowNormal * 0.5) + 0.5) / cells;
+  float lu = length(g.u), lv = length(g.v);
+  blocky = 0.0;
+  if (cells <= 0.0 || lu <= 0.0 || lv <= 0.0) return position;
+  vec2 per = exp2(round(log2(vec2(lu, lv) * cells)));
+  blocky = 1.0 - smoothstep(0.6, 1.1, g.footprint * max(per.x, per.y));
+  vec2 away = (floor(g.at * per) + 0.5) / per - g.at;
+  return position + g.u * away.x + g.v * away.y;
+}
+
+// The key light at [place] by one compare with the depth of the first
+// cascade that holds it. The place is moved off the side by half a cell or
+// a texel of the cascade.
+float litHardShadow(vec3 place, vec3 side) {
+  if (LightEnv.sLightEnvKeyShadowArrayIndices == 0u) return 1.0;
+  ivec2 size = textureSize(Sampler_sCascadeDepth, 0);
+  for (int c = 0; c < 4; c++) {
+    vec4 ru = texelFetch(sBufferShadowCascades, c * 13 + 4);
+    vec4 rv = texelFetch(sBufferShadowCascades, c * 13 + 5);
+    vec4 rz = texelFetch(sBufferShadowCascades, c * 13 + 6);
+    float texel = 1.0 / (max(length(ru.xyz), 1e-6) * float(size.y));
+    vec4 p = vec4(place + side * max(0.03, texel), 1.0);
+    vec3 at = vec3(dot(p, ru), dot(p, rv), dot(p, rz));
+    if (min(min(at.x, at.y), at.z) >= 0.0 && max(max(at.x, at.y), at.z) <= 1.0) {
+      ivec2 to = min(ivec2(at.xy * float(size.y)), ivec2(size.y - 1)) + ivec2(c * size.y, 0);
+      return texelFetch(Sampler_sCascadeDepth, to, 0).x + 0.00005 >= at.z ? 1.0 : 0.0;
+    }
+  }
+  return 1.0;
 }
 
 float litEdge(float shadow) {
   return clamp((shadow - 0.5) * Scene.lookLight.z + 0.5, 0.0, 1.0);
 }
 
-void litKey(LitMaterial m, vec3 position, vec3 toEye, vec3 toX, vec3 toY, float ao,
-            inout float keyShadow, inout LitSum sum) {
+// The key light's shadow, from one compare per cell to the moments of the
+// shipped shadow with the distance.
+float litKeyShadow(vec3 position, vec3 place, float blocky, vec3 side, vec3 toX, vec3 toY) {
+  float shadow = 1.0;
+  if (blocky < 1.0) shadow = litEdge(cascadeShadow(position, position + toX, position + toY));
+  if (blocky > 0.0) shadow = mix(shadow, litHardShadow(place, side), blocky);
+  return shadow;
+}
+
+void litKey(LitMaterial m, vec3 position, vec3 place, float blocky, vec3 toEye, vec3 toX, vec3 toY,
+            float ao, inout float keyShadow, inout LitSum sum) {
   vec3 l = LightEnv.sLightEnvKeyDirection;
-  vec3 at = litShadowPlace(position);
-  float shadow = litEdge(cascadeShadow(at, at + toX, at + toY));
+  float shadow = litKeyShadow(position, place, blocky, m.side, toX, toY);
   float strength = LightEnv.sLightEnvKeyShadowModulatedIntensity;
   if (strength > 0.0) {
-    float facing = clamp(dot(l, shadowNormal), 0.0, 1.0);
+    float facing = clamp(dot(l, m.side), 0.0, 1.0);
     keyShadow = min(exp2(log2(max(facing * (shadow - 1.0) + 1.0, 0.00001)) * strength), 1.0);
     shadow = 1.0;
   }
   float visible = LightEnv.sKeyLightHBAOParam * (min(ao, shadow) - shadow) + shadow;
-  vec3 colour = LightEnv.sLightEnvKeyColor;
-  colour = mix(colour, vec3(dot(colour, vec3(0.3, 0.59, 0.11))), Scene.lookSurface.w);
-  vec3 light = colour * (LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x);
-  float facing = clamp(dot(l, m.normal), 0.0, 1.0);
+  vec3 light = LightEnv.sLightEnvKeyColor * (LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x);
+  // A relief must not light a side that faces away.
+  float front = smoothstep(0.0, 0.05, dot(l, m.side));
+  float facing = clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * front;
   float wrap = clamp(facing * LightEnv.sLightEnvKeyWrap.x + LightEnv.sLightEnvKeyWrap.y, 0.0, 1.0);
   sum.diffuse += m.diffuse * light * (wrap * visible);
-  // A relief must not light a texel of a side that faces away.
-  float front = smoothstep(0.0, 0.1, dot(l, shadowNormal));
   sum.specular += litHighlight(m, toEye, l) * light * (visible * front * Scene.lookHorizon.w);
   float through = max(m.through.r, max(m.through.g, m.through.b));
-  if (through > 0.0) {
+  float behind = 1.0 - smoothstep(0.0, 0.5, dot(l, m.side));
+  if (through > 0.0 && behind > 0.0) {
     // The block itself keeps the light from its far side. The place of its
     // near side is in the sun when the leaf is.
-    vec3 near = position + l * 0.75;
-    float sunny = cascadeShadow(near, near + toX, near + toY);
-    float behind = clamp(-dot(l, shadowNormal), 0.0, 1.0);
-    float glare = clamp(dot(toEye, -normalize(l + m.normal * 0.3)), 0.0, 1.0);
-    glare *= glare;
-    sum.diffuse += m.through * light * (sunny * Scene.lookGround.w * (0.3 + 0.5 * behind + 1.5 * glare * glare));
+    float sunny = litKeyShadow(position + l * 0.75, place + l * 0.75, blocky, vec3(0.0), toX, toY);
+    float glare = clamp(-dot(toEye, l), 0.0, 1.0);
+    sum.diffuse += m.through * light * (sunny * behind * Scene.lookGround.w * (0.2 + 0.4 * glare * glare));
   }
 }
 
@@ -159,7 +193,7 @@ void litLocal(uint i, LitMaterial m, vec3 position, vec3 toEye, vec3 toX, vec3 t
     }
     float keyStrength = hi16(info.w);
     if (keyStrength > 0.0) {
-      float facing = clamp(falloff * cone * dot(l, shadowNormal), 0.0, 1.0);
+      float facing = clamp(falloff * cone * dot(l, m.side), 0.0, 1.0);
       keyShadow = min(exp2(log2(max(facing * (shadow - 1.0) + 1.0, 0.00001)) * keyStrength), keyShadow);
       shadow = 1.0;
     }
@@ -170,18 +204,32 @@ void litLocal(uint i, LitMaterial m, vec3 position, vec3 toEye, vec3 toX, vec3 t
   uvec4 c = LightEnvDataHigh.sLightEnvColorData[int(i)];
   vec3 colour = unpackUnorm4x8(c.x).rgb;
   vec3 light = colour * colour * gobo * (lo16(c.z) * visible * falloff * cone * Scene.lookLight.y);
-  float wrap = clamp(clamp(dot(l, m.normal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
+  float wrap = clamp(clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   sum.diffuse += m.diffuse * light * wrap;
   sum.specular += litHighlight(m, toEye, l) * light * Scene.lookHorizon.w;
-  sum.diffuse += m.through * light * (0.3 * Scene.lookGround.w);
 }
 
-LitSum litPixel(LitMaterial m, vec3 position, vec3 flatNormal, vec3 toEye) {
+#if CIN_LIGHTING
+// One light of a cinematic rig, whose terms are those of mesh_light's
+// cinLight.
+void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, float ao, float shadow, inout LitSum sum) {
+  float a = shape.w * (shadow - 1.0) + 1.0;
+  float visible = direction.w * (min(ao, a) - a) + a;
+  float n = clamp(dot(direction.xyz, m.diffuseNormal), 0.0, 1.0);
+  vec3 light = colour.xyz * (visible * colour.w);
+  sum.diffuse += m.diffuse * light * clamp(n * shape.x + shape.y, 0.0, 1.0);
+  sum.specular += litHighlight(m, toEye, direction.xyz) * light * Scene.lookHorizon.w;
+}
+#endif
+
+LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   LitSum sum = LitSum(vec3(0.0), vec3(0.0));
   float ao = ambientOcclusion(gl_FragCoord.xy);
   vec3 toX = dFdxCoarse(position), toY = dFdyCoarse(position);
+  float blocky;
+  vec3 place = litPlace(g, position, blocky);
   float keyShadow = 1.0;
-  if (FEATURE(ENV_KEY_LIGHT)) litKey(m, position, toEye, toX, toY, ao, keyShadow, sum);
+  if (FEATURE(ENV_KEY_LIGHT)) litKey(m, position, place, blocky, toEye, toX, toY, ao, keyShadow, sum);
   vec2 depthParameters = texelFetch(sLightEnvDepthParameters, 0).xy;
   float slice = min(max(log2(depth.w) * depthParameters.x + depthParameters.y, 0.0), 16.0);
   ivec3 cell = ivec3(ivec2(gl_FragCoord.xy) >> 5, int(slice));
@@ -198,25 +246,39 @@ LitSum litPixel(LitMaterial m, vec3 position, vec3 flatNormal, vec3 toEye) {
   sum.specular *= keyShadow;
 
   // The light of the surroundings reads the side of the block without its
-  // relief.
+  // relief. Its colour depends on the direction, which would tint the
+  // borders of the texels.
   float scale = LightEnv.sLightEnvEnlightenIntensity;
+#if CIN_LIGHTING
+  sum.diffuse *= LightCin.sLightCinLightEnvIntensity;
+  sum.specular *= LightCin.sLightCinLightEnvIntensity;
+  float cin = cinShadow(blocky > 0.0 ? place : position);
+  if (blocky > 0.5) cin = step(0.5, cin);
+  litCin(m, vec4(LightCin.sLightCinColor0, LightCin.sLightCinDiffuseIntensity0),
+         vec4(LightCin.sLightCinWrap0, LightCin.sLightCinSpecularIntensity0, LightCin.sLightCinShadowIntensity0),
+         vec4(LightCin.sLightCinDirection0, LightCin.sLightCinAmbientOcclusion0), toEye, ao, cin, sum);
+  litCin(m, vec4(LightCin.sLightCinColor1, LightCin.sLightCinDiffuseIntensity1),
+         vec4(LightCin.sLightCinWrap1, LightCin.sLightCinSpecularIntensity1, LightCin.sLightCinShadowIntensity1),
+         vec4(LightCin.sLightCinDirection1, LightCin.sLightCinAmbientOcclusion1), toEye, ao, cin, sum);
+  litCin(m, vec4(LightCin.sLightCinColor2, LightCin.sLightCinDiffuseIntensity2),
+         vec4(LightCin.sLightCinWrap2, LightCin.sLightCinSpecularIntensity2, LightCin.sLightCinShadowIntensity2),
+         vec4(LightCin.sLightCinDirection2, LightCin.sLightCinAmbientOcclusion2), toEye, ao, cin, sum);
+  scale *= LightCin.sLightCinEnlightenIntensity;
+#endif
 #if ENLIGHTEN
-  vec3 around = enlighten(flatNormal, scale) + ambientLight.xyz;
+  vec3 around = enlighten(m.side, scale) + ambientLight.xyz;
 #else
-  vec3 around = ambient(flatNormal) * scale;
+  vec3 around = ambient(m.side) * scale;
 #endif
 #if LIGHTMAP
-  around += lightmap(flatNormal) * keyShadow;
+  around += lightmap(m.side) * keyShadow;
 #endif
   around *= Scene.lookAmbient.rgb;
-  sum.diffuse += (m.diffuse + m.through * 0.25) * around * ao;
+  sum.diffuse += m.diffuse * around * ao;
 
-  // A smooth side reflects as a whole. Facets of a relief would break its
-  // reflection into single texels of sky and ground.
-  vec3 side = normalize(mix(flatNormal, m.normal, m.roughness * 0.6));
-  float nv = clamp(dot(side, toEye), 0.0, 1.0);
+  float nv = clamp(dot(m.normal, toEye), 0.0, 1.0);
   float grey = dot(around, vec3(0.3, 0.59, 0.11));
-  vec3 sky = litSky(reflect(-toEye, side), m.roughness) * mix(vec3(grey), around, 0.5);
+  vec3 sky = litSky(reflect(-toEye, m.normal), m.roughness) * mix(vec3(grey), around, 0.5);
   sum.specular += litReflectance(m.f0, m.roughness, nv) * sky * (ao * m.polish * Scene.lookZenith.w);
   return sum;
 }

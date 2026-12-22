@@ -3,9 +3,9 @@ part of 'look_passes.dart';
 /// The pass points of a build-time mod's look in the shown 3D scene's
 /// display steps (frame_look.dart). The scene's colour holds display values.
 extension _TtModLook on LookPasses {
-  /// The passes of the look [slot] from the main pass's colour to the graded
-  /// frame in [output]. They stand in the place of the resolve, the glow and
-  /// FX_PostColor, whose vignette and brightness [post] gives to the look.
+  /// The passes of the look [slot] from the main pass's colour to the scene
+  /// with the look in [output]. They stand in the place of the resolve and
+  /// the glow. The grading [post] follows them.
   List<PassPlan> _modLookPasses(
     LookSlot slot,
     List<_GlowSet> sets,
@@ -53,7 +53,6 @@ extension _TtModLook on LookPasses {
       ..width = width
       ..height = height
       ..displayValues = true
-      ..extendedRange = prefs.extendedRange
       ..[FrameInput.sceneColour] = _tex('hdr')
       ..[FrameInput.depth] = _tex(prepass ? 'depth' : 'scene_depth')
       ..[FrameInput.linearDepth] = targets.containsKey(_n('linear_depth'))
@@ -61,6 +60,12 @@ extension _TtModLook on LookPasses {
           : null
       ..[FrameInput.glowMask] = glows ? _tex('glow_mask') : null
       ..[FrameInput.glowOver] = over ? _tex('glow_over') : null;
+    if (post != null) {
+      f.gradingStops = _modGrey.stopsOf(
+        post.framePost(carry: false),
+        displayValues: true,
+      );
+    }
     // The look adds its passes to the frame's list, which takes this scene's
     // passes in their order later.
     final frame = _context.passes, at = frame.length;
@@ -69,44 +74,15 @@ extension _TtModLook on LookPasses {
       passes.add(frame[i]);
     }
     frame.length = at;
-    if (dof != null) {
-      // alloc: as above
-      targets[_n('look_scene')] = TargetSpec(
-        width,
-        height,
-        'R16G16B16A16_FLOAT',
-      );
-      passes.addAll(_dofPasses(dof, 'hdr', 'look_scene', targets));
-      f[FrameInput.sceneColour] = _tex('look_scene');
-    }
-    if (post != null) {
-      final tint = post.vignetteTint;
-      if (post.vignette) {
-        f.vignette
-          ..[0] = tint.x
-          ..[1] = tint.y
-          ..[2] = tint.z
-          ..[3] = tint.w
-          ..[4] = post.vignetteStart
-          ..[5] = post.vignetteRange
-          ..[6] = post.vignetteFalloff;
-      }
-      f.gradingStops = _modGrey.stopsOf(
-        post.framePost(carry: false),
-        displayValues: true,
-      );
-      f.shadowCast.setAll(0, _modGrey.shadows);
-      f.highlightCast.setAll(0, _modGrey.highlights);
-    }
-    final graded = _pass(
-      'post_color',
+    final composed = _pass(
+      'look_scene',
       // alloc: as above
       [Attachment(_n(output))],
       null,
       const [],
     );
-    slot.passes.grade(f, graded);
-    return passes..add(graded);
+    slot.passes.compose(f, composed);
+    return passes..add(composed);
   }
 }
 
