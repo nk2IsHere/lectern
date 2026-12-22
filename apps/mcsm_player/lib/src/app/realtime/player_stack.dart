@@ -116,6 +116,15 @@ extension _PlayerStack on _PlayerAppState {
                                 linearBlend: s.linearUiBlend,
                                 clock: _shownClock,
                               ),
+                            if (PlayerMods.root != null)
+                              ModNotice(
+                                key: ObjectKey(s),
+                                slice: s.view.slice.root,
+                                uis: s.view.shownUis,
+                                kit: s.uiKit,
+                                screenOf: _screen,
+                                linearBlend: s.linearUiBlend,
+                              ),
                           ],
                         ),
                       ),

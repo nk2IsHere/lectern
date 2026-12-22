@@ -1,0 +1,55 @@
+// The mods in play, whose options change at once in the running episode.
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
+
+import 'mods_rows.dart';
+
+/// The screen of the game's UI model that gives the errors of each mod and
+/// takes the changes of its options.
+const modsScreen = 'player_mods';
+
+final class PlayMods extends ModsView {
+  PlayMods({required this.post, required this.onOpen});
+
+  /// Sends an input of the screen [modsScreen] to the game.
+  final void Function(UiEvent e) post;
+  final void Function(PlayerMod m) onOpen;
+
+  /// The screen as the game gave it last, null without mods.
+  UiScreen? screen;
+
+  @override
+  String? get fixed => 'Change mods from the main menu.';
+
+  @override
+  String get session => 'this session';
+
+  @override
+  bool fits(PlayerMod m) => true;
+
+  @override
+  ModErrors? errorsOf(PlayerMod m) {
+    final v = screen?.items[m.id]?.values;
+    return v == null ? null : modErrorsOf(m, v);
+  }
+
+  @override
+  void open(PlayerMod m) => onOpen(m);
+
+  @override
+  void setOption(PlayerMod m, ModOption o, Object value) {
+    PlayerMods.setOption(m.id, o.id, value);
+    post(UiEvent(modsScreen, m.id, 'option:${o.id}', value));
+  }
+}
+
+/// The errors of [m] in the values [v] of its item of [modsScreen].
+ModErrors modErrorsOf(PlayerMod m, Map<String, Object?> v) => (
+  count: switch (v['errors']) {
+    final num n => n.toInt(),
+    _ => 0,
+  },
+  text: '${v['text'] ?? ''}',
+  stopped: v['stopped'] == true,
+  version: m.version,
+);

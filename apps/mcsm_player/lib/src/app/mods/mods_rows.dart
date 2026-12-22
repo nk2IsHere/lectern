@@ -1,0 +1,359 @@
+// The rows of the player's mods in Settings, the tab Mods with a row for
+// each mod and the page of one mod with its options and its actions. The
+// main menu and the pause menu in play show the same rows. In play only the
+// options change.
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+/// The data and the steps of the mods' rows. The steps that change the mods
+/// themselves do nothing by default, as in play.
+abstract class ModsView {
+  /// The reason that only the options change, or null in the main menu.
+  String? get fixed;
+
+  /// The reason that no mod can be added now, or null.
+  String? get busy => null;
+
+  /// True when the converted game has a season or an episode of [m].
+  bool fits(PlayerMod m);
+
+  /// The errors of [m] in this session, or in the last one outside a
+  /// session.
+  ModErrors? errorsOf(PlayerMod m);
+
+  /// The session of the errors, in words.
+  String get session => 'the last session';
+
+  /// Opens the page of [m].
+  void open(PlayerMod m);
+
+  void setOption(PlayerMod m, ModOption o, Object value);
+
+  void setOn(PlayerMod m, bool on) {}
+  void addZip() {}
+  void addFolder() {}
+  void help() {}
+  void move(PlayerMod m, int by) {}
+  void openModFolder(PlayerMod m) {}
+
+  /// True when the error of [m] was copied last.
+  bool copied(PlayerMod m) => false;
+  void copyError(PlayerMod m) {}
+  void remove(PlayerMod m) {}
+}
+
+/// The id of the tab Mods and the page of the mod [id] in the menu.
+const modsTabId = 'mods';
+String modPageOf(String id) => 'settings:mod:$id';
+
+/// The mod of the page [page], or null for another page or a mod that is
+/// gone.
+PlayerMod? modOfPage(String page) {
+  const start = 'settings:mod:';
+  if (!page.startsWith(start)) return null;
+  final id = page.substring(start.length);
+  return PlayerMods.all().where((m) => m.id == id).firstOrNull;
+}
+
+/// The row of the mod [id] in the tab Mods.
+String modRowId(String id) => 'mod:$id';
+
+/// The title of [m], with the characters of the game's markup plain and at
+/// most 40 characters long.
+String modName(PlayerMod m) => _short(m.name, 40);
+
+String _short(String text, int most) {
+  final t = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final cut = t.length <= most
+      ? t
+      : '${String.fromCharCodes(t.runes.take(most - 1)).trimRight()}…';
+  return plainMarkup(cut);
+}
+
+/// The seasons and episodes that [m] is for, in words.
+String modSeasons(PlayerMod m) {
+  final Declarations d;
+  try {
+    d = gameDeclarations();
+  } on Object {
+    return m.dependencies.join(', ');
+  }
+  String name(String id) {
+    for (final s in d.seasons) {
+      if (s.id == id) return s.label;
+    }
+    for (final s in d.slices) {
+      if (s.name != id) continue;
+      final season = d.seasons
+          .where((x) => x.id == s.season)
+          .firstOrNull
+          ?.label;
+      final n = d.episodeNumber(s);
+      return n == null ? s.label ?? id : '${season ?? s.season} Episode $n';
+    }
+    return plainMarkup(id);
+  }
+
+  final names = [for (final id in m.dependencies) name(id)];
+  return names.length < 2
+      ? names.join()
+      : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+}
+
+/// The state of a mod with its word for the row, which is empty while the
+/// switch is enough, and the text of the panel's warning.
+typedef ModState = ({String state, String status, String? warning});
+
+ModState modState(ModsView v, PlayerMod m) {
+  if (m.needsNewer) {
+    return (
+      state: 'Needs a newer Lectern',
+      status: 'Needs a newer Lectern',
+      warning:
+          'This mod was made for a newer version of Lectern. Update Lectern '
+          'in Settings, Game.',
+    );
+  }
+  if (m.problem case final p?) {
+    return (state: 'Stopped', status: 'Stopped', warning: _short(p, 400));
+  }
+  if (!v.fits(m)) {
+    return (
+      state: 'Not for the installed seasons',
+      status: 'Not for your seasons',
+      warning:
+          'This mod is for ${modSeasons(m)}. Add the game in Settings, Game '
+          'to use it.',
+    );
+  }
+  final e = v.errorsOf(m);
+  if (e == null || !m.on) {
+    return (state: m.on ? 'On' : 'Off', status: '', warning: null);
+  }
+  final first = _short(e.text, 400);
+  if (e.stopped) {
+    return (
+      state: 'Stopped',
+      status: 'Stopped',
+      warning: 'The mod stopped in ${v.session}. $first',
+    );
+  }
+  return (
+    state: 'On',
+    status: 'Errors',
+    warning: 'Errors in ${v.session}. The first one is $first',
+  );
+}
+
+String _about(ModsView v, PlayerMod m) => [
+  [
+    if (m.author.isNotEmpty) 'By ${_short(m.author, 60)}.',
+    if (m.version.isNotEmpty) 'Version ${_short(m.version, 20)}.',
+  ].join(' '),
+  if (m.description.isNotEmpty) plainMarkup(m.description),
+  [
+    if (m.dependencies.isNotEmpty) 'For ${modSeasons(m)}.',
+    'State: ${modState(v, m).state}.',
+  ].join('\n'),
+].where((t) => t.isNotEmpty).join('\n\n');
+
+/// The tab Mods, with Add a Mod, Get Help and a row for each mod in the
+/// player's order.
+UiSettingsTab modsTab(ModsView v) {
+  final off = PlayerMods.root == null;
+  final mods = PlayerMods.all();
+  final fixed = v.fixed;
+  return UiSettingsTab(modsTabId, 'Mods', [
+    UiSettingButton(
+      'addMod',
+      'Add a Mod',
+      action: 'Choose Zip',
+      onPressed: v.addZip,
+      actions: [
+        if (fixed == null && !off && v.busy == null)
+          UiRowAction('Choose Folder', v.addFolder),
+      ],
+      description:
+          'Adds a mod from a zip file or from a folder. Lectern checks its '
+          'files first and asks you before it adds the mod.',
+      disabled:
+          fixed ??
+          (off
+              ? 'Mods are off in this run of Lectern. Start it without '
+                    '--mods=off to use them.'
+              : v.busy),
+    ),
+    UiSettingButton(
+      'modHelp',
+      'Get Help',
+      action: 'Open',
+      onPressed: v.help,
+      description:
+          'Opens the guide to mods in your browser. It shows how to make a '
+          'mod.',
+      disabled: fixed,
+    ),
+    UiSettingHeading('yourMods', mods.isEmpty ? 'No mods yet' : 'Your Mods'),
+    for (final m in mods) _modRow(v, m),
+  ]);
+}
+
+UiSetting _modRow(ModsView v, PlayerMod m) {
+  final s = modState(v, m);
+  return UiSettingCheck(
+    modRowId(m.id),
+    modName(m),
+    value: m.on && m.problem == null,
+    onChanged: (on) => v.setOn(m, on),
+    onOpen: () => v.open(m),
+    switchable: v.fixed == null && m.problem == null,
+    status: s.status,
+    warning: [?s.warning, ?v.fixed].join('\n\n').nullIfEmpty,
+    description: _about(v, m),
+  );
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
+}
+
+/// The page of [m] with its options, their Reset to Defaults and its
+/// actions. The changes of the options count in [changes], those of the
+/// visit to Settings.
+UiSettingsPage modPage(
+  ModsView v,
+  PlayerMod m, {
+  required UiSettingsChanges changes,
+  required List<String> path,
+  required void Function() onBack,
+}) {
+  final options = changes.track(
+    UiSettingsTab(modRowId(m.id), modName(m), [
+      for (final o in m.declared) _optionRow(v, m, o),
+    ]),
+  );
+  return UiSettingsPage(
+    path: [...path, 'Mods'],
+    tabs: [
+      UiSettingsTab(options.id, options.label, [
+        if (m.declared.isNotEmpty) ...[
+          const UiSettingHeading('options', 'Options'),
+          ...options.rows,
+        ],
+        const UiSettingHeading('mod', 'Mod'),
+        ..._actions(v, m),
+      ]),
+    ],
+    tab: 0,
+    onTab: (_) {},
+    onBack: onBack,
+  );
+}
+
+UiSetting _optionRow(ModsView v, PlayerMod m, ModOption o) {
+  final id = 'option:${o.id}', label = _short(o.label, 40);
+  final description = plainMarkup(o.description);
+  final value = m.options[o.id] ?? o.defaultValue;
+  void set(Object x) => v.setOption(m, o, x);
+  switch (o.kind) {
+    case ModOptionKind.toggle:
+      return UiSettingCheck(
+        id,
+        label,
+        value: value == true,
+        defaultValue: o.defaultValue == true,
+        onChanged: set,
+        description: description,
+      );
+    case ModOptionKind.choice:
+      return UiSettingChoice(
+        id,
+        label,
+        values: [for (final x in o.values) _short(x, 40)],
+        index: o.values.indexOf('$value'),
+        defaultIndex: o.values.indexOf('${o.defaultValue}'),
+        onChanged: (i) => set(o.values[i]),
+        description: description,
+      );
+    case ModOptionKind.slider:
+      final range = o.max - o.min;
+      double share(Object? x) =>
+          x is num && range > 0 ? (x.toDouble() - o.min) / range : 0;
+      return UiSettingSlider(
+        id,
+        label,
+        value: share(value),
+        defaultValue: share(o.defaultValue),
+        step: range > 0 && o.step > 0 ? o.step / range : 0.05,
+        text: _number(value),
+        onChanged: (x) => set(o.accept(o.min + x * range) ?? o.defaultValue),
+        description: description,
+      );
+  }
+}
+
+/// [value] with at most two decimals, 3 for 3.0.
+String _number(Object value) => value is! num
+    ? '$value'
+    : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+List<UiSetting> _actions(ModsView v, PlayerMod m) {
+  final ids = [for (final x in PlayerMods.all()) x.id];
+  final at = ids.indexOf(m.id), fixed = v.fixed;
+  final place =
+      'When two mods change the same thing, the mod nearer to the top of the '
+      'list wins. This mod is number ${at + 1} of ${ids.length}.';
+  return [
+    UiSettingButton(
+      'moveUp',
+      'Move Up',
+      action: 'Move',
+      onPressed: () => v.move(m, -1),
+      description: place,
+      disabled: fixed ?? (at <= 0 ? 'This mod is at the top.' : null),
+    ),
+    UiSettingButton(
+      'moveDown',
+      'Move Down',
+      action: 'Move',
+      onPressed: () => v.move(m, 1),
+      description: place,
+      disabled:
+          fixed ?? (at >= ids.length - 1 ? 'This mod is at the bottom.' : null),
+    ),
+    UiSettingButton(
+      'openFolder',
+      'Open Folder',
+      action: 'Open',
+      onPressed: () => v.openModFolder(m),
+      description: 'Shows the files of this mod.',
+      disabled: fixed,
+    ),
+    UiSettingButton(
+      'copyError',
+      'Copy Error',
+      action: v.copied(m) ? 'Copied' : 'Copy',
+      onPressed: () => v.copyError(m),
+      description:
+          'Copies the error of this mod with the versions of the mod and of '
+          'Lectern. Send it to the author of the mod.',
+      disabled: fixed ?? (modError(v, m) == null ? 'No errors so far.' : null),
+    ),
+    UiSettingButton(
+      'removeMod',
+      'Remove',
+      action: 'Remove',
+      onPressed: () => v.remove(m),
+      description: 'Deletes this mod and its options. Lectern asks first.',
+      disabled: fixed,
+    ),
+  ];
+}
+
+/// The error of [m] that Copy Error copies, or null.
+String? modError(ModsView v, PlayerMod m) =>
+    m.problem ??
+    switch (v.errorsOf(m)?.text) {
+      final t? when t.isNotEmpty => t,
+      _ => null,
+    };
