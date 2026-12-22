@@ -38,6 +38,7 @@ import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
 import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
+import '../buffers/camera_buffer.dart' show perspectiveInto, viewMatrixInto;
 import '../constant_block.dart' show RenderPrefs;
 import '../ecs/agent_boxes.dart';
 import '../frame_look.dart';

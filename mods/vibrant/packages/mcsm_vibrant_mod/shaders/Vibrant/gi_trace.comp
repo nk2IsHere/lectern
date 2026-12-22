@@ -1,0 +1,81 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// Traces the rays of the look's probes (prismarine_gi, gi_trace_main.glsl).
+// The lights are those of the whole scene, in view or not, and their shadows
+// come from the voxel copy. The light of the probes thus stays when the
+// camera cuts, which the shadow maps around the camera would not allow.
+precision highp float;
+precision highp int;
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
+#include "Gi/bodies/probe_block.glsl"
+#include "Vibrant/bodies/bounce_block.glsl"
+
+uniform textureBuffer giProbes;
+uniform texture2D giIrradiance; // t0
+uniform texture2D giDistance; // t1
+uniform sampler s5;
+#define giIrradiance_S s5
+#define giDistance_S s5
+layout(rgba16f) uniform writeonly image2D giRays;
+
+#include "Gi/bodies/gi_probes.glsl"
+#include "Gi/bodies/gi_voxels.glsl"
+
+// A lamp stands in its block, which must not hide it.
+const float LAMP_BLOCK = 1.2;
+
+// The brightness that lamp [i] gives a white side at [p] that faces it,
+// without its shadow. [towards] is the direction and [away] the way to it.
+vec3 lampAt(int i, vec3 p, out vec3 towards, out float away) {
+  vec4 place = cb0.lamps[4 * i], colour = cb0.lamps[4 * i + 1];
+  vec4 way = cb0.lamps[4 * i + 2], cone = cb0.lamps[4 * i + 3];
+  if (way.w > 1.5) {
+    towards = -way.xyz;
+    away = 1e5;
+    return colour.rgb * cb0.strength.x;
+  }
+  vec3 d = place.xyz - p;
+  away = max(length(d), 1e-3);
+  towards = d / away;
+  if (away >= place.w) return vec3(0.0);
+  float falls = pow(1.0 - away / place.w, colour.w);
+  if (way.w > 0.5) {
+    float c = clamp((dot(-towards, way.xyz) - cone.y) * cone.x, 0.0, 1.0);
+    falls *= c * c;
+  }
+  return colour.rgb * (falls * (cone.z > 0.5 ? cb0.strength.z : cb0.strength.y));
+}
+
+bool lampSeen(vec3 p, vec3 towards, float away) {
+  return away <= LAMP_BLOCK || voxelClear(p, towards, away - LAMP_BLOCK);
+}
+
+vec3 giSky(vec3 d) {
+  vec3 sky = mix(cb0.horizon.rgb, cb0.zenith.rgb, smoothstep(0.0, 0.6, d.y));
+  return mix(cb0.ground.rgb, sky, smoothstep(-0.05, 0.05, d.y));
+}
+
+vec3 giDirect(vec3 p, vec3 n, bool twoSided) {
+  vec3 sum = vec3(0.0);
+  int count = int(cb0.zenith.w);
+  for (int i = 0; i < count; i++) {
+    vec3 towards;
+    float away;
+    vec3 light = lampAt(i, p, towards, away);
+    float facing = dot(n, towards);
+    if (twoSided) facing = abs(facing);
+    if (facing <= 0.0 || max(light.r, max(light.g, light.b)) * facing < 0.002) continue;
+    if (lampSeen(p, towards, away)) sum += light * facing;
+  }
+  return sum * PI;
+}
+
+#define GI_LAMPS
+vec3 giLamp(int i, vec3 p, out vec3 towards) {
+  float away;
+  vec3 light = lampAt(i, p, towards, away);
+  if (max(light.r, max(light.g, light.b)) < 0.002 || !lampSeen(p, towards, away)) return vec3(0.0);
+  return light * PI;
+}
+
+#include "Gi/bodies/gi_trace_main.glsl"

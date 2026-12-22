@@ -9,11 +9,22 @@ dependencies:
     path: ../../../../packages/mcsm_look
   mcsm_paths:
     path: ../../../../packages/mcsm_paths
+  prismarine_assets:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_assets
+      ref: 69f3e2f6ae6252bb6ae117fb5938ac2965ba004c
   prismarine_frame:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
       ref: 69f3e2f6ae6252bb6ae117fb5938ac2965ba004c
+  prismarine_gi:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_gi
+      ref: 69f3e2f6ae6252bb6ae117fb5938ac2965ba004c
+  vector_math: ^2.1.4
   yaml: ^3.1.2
 dev_dependencies:
   lints: ^6.1.0

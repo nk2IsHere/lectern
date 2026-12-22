@@ -41,6 +41,11 @@ class MaterialTable extends SurfaceLook {
     ], light ?? (_) => SurfaceLight());
   }
 
+  // alloc-cold: a change of the light of a scene.
+  /// Returns the same surfaces as another object, which makes every draw take
+  /// its light again.
+  MaterialTable renewed() => MaterialTable._(_fallback, _entries, _light);
+
   final SurfaceValues _fallback;
   final List<(List<RegExp>, SurfaceValues)> _entries;
   final SurfaceLight Function(String scene) _light;

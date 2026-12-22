@@ -131,6 +131,16 @@ final _materialInputBlack = (
 const _lookAir = (TargetTexture(TargetNames.lookAir), linearClamp);
 const _lookBehind = (TargetTexture(TargetNames.lookBehind), linearClamp);
 
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
+/// The texture [name] of the probes of [f]'s look, or null for another name.
+(TextureRef, SamplerState?)? bounceTexture(BuildFrame f, String name) =>
+    switch (f.builder.surfaceLight?.bounce) {
+      final b? when name == 'giProbes' => (b.probes, null),
+      final b? when name == 'giIrradiance' => (b.irradiance, linearClamp),
+      final b? when name == 'giDistance' => (b.distance, linearClamp),
+      _ => null,
+    };
+
 Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   'Sampler_sLightGrid': (
     const TargetTexture(TargetNames.lightGrid, layers: 0),

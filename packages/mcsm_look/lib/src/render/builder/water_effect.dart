@@ -7,7 +7,7 @@ import '../materials/program_choice.dart';
 import '../shader_index.dart';
 import '../surface_look.dart';
 import '../tables/effect_table.g.dart';
-import 'clustered_effect.dart' show clusteredPixelInterface;
+import 'clustered_effect.dart' show clusteredPixelInterface, probeInterface;
 import 'effect_programs.dart';
 import 'gbuffer_effect.dart' show depthRecord;
 import 'shadow_effect.dart';
@@ -44,28 +44,31 @@ bool waterSurface(LibraryLayout layout) =>
 
 /// Returns [had], a library form's draw of a water surface with [layout] for
 /// the program [key], with the pixel stage mesh_water. [air] is true in a
-/// look with air.
+/// look with air, [bounce] in one with probes.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect waterEffect(
   DepthEffect had,
   ProgramKey key,
   LibraryLayout layout, {
   required bool air,
+  required bool bounce,
 }) {
-  final lightmap = key.staticBits & lgtTexture != 0;
-  final enlighten = key.dynamicBits & enlTexture != 0;
+  final lightmap = !bounce && key.staticBits & lgtTexture != 0;
+  final enlighten = !bounce && key.dynamicBits & enlTexture != 0;
   final cinematic = key.dynamicBits & cinLighting != 0;
   final statics = {
     'LIGHTMAP': lightmap,
     'ENLIGHTEN': enlighten,
     'CIN_LIGHTING': cinematic,
     'AIR': air,
+    'BOUNCE': bounce,
   };
   final form =
       (lightmap ? 1 : 0) |
       (enlighten ? 2 : 0) |
       (cinematic ? 4 : 0) |
-      (air ? 8 : 0);
+      (air ? 8 : 0) |
+      (bounce ? 16 : 0);
   return (
     program: EffectProgram(
       had.program.vertex,
@@ -83,6 +86,7 @@ DepthEffect waterEffect(
         enlighten: enlighten,
         cinematic: cinematic,
         air: air,
+        bounce: bounce,
       ),
       'pixel',
     ),
@@ -98,6 +102,7 @@ String waterPixelInterface({
   required bool enlighten,
   required bool cinematic,
   required bool air,
+  bool bounce = false,
 }) {
   final b = StringBuffer(
     clusteredPixelInterface(
@@ -124,6 +129,7 @@ String waterPixelInterface({
     ..writeln('uniform texture2D Sampler_sLinearDepthMap;');
   if (air) sampled('texture3D', 'Sampler_sLookAir', 10);
   sampled('texture2D', 'Sampler_sLookBehind', 11);
+  if (bounce) b.write(probeInterface);
   return b.toString();
 }
 

@@ -31,6 +31,7 @@ precision highp int;
 // static CIN_LIGHTING
 // static DATA 0 1 2
 // static AIR
+// static BOUNCE
 
 #define ENV_LIGHTING 1
 
@@ -79,6 +80,18 @@ uniform sampler s10;
 #endif
 uniform sampler s11;
 #define Sampler_sLookBehind_S s11
+
+#if BOUNCE
+#include "Gi/bodies/probe_block.glsl"
+uniform textureBuffer giProbes;
+uniform texture2D giIrradiance;
+uniform texture2D giDistance;
+uniform sampler s13;
+#define giIrradiance_S s13
+#define giDistance_S s13
+#define GI_SAMPLER s13
+#include "Gi/bodies/gi_probes.glsl"
+#endif
 
 layout(location = 0) in vec4 uv; // TEXCOORD0
 #if LIGHTMAP || ENLIGHTEN

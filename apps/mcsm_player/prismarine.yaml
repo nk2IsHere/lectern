@@ -17,6 +17,7 @@ shaders:
   effects:
     package: mcsm_look_scene
     programs: shaders/effects
+    includes: [prismarine_gi]
     out: effects_generated
     impellerc-args: [--metal-version=2.3]
     entry-options: {metal_preserve_invariance: true, metal_safe_math: false, spirv_optimize: true}
@@ -25,6 +26,7 @@ shaders:
   vibrant:
     package: mcsm_vibrant_mod
     programs: shaders
+    includes: [prismarine_gi]
     out: vibrant_generated
     impellerc-args: [--metal-version=2.3]
 assets:

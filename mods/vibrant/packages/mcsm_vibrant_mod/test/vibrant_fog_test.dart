@@ -5,8 +5,9 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
-import 'package:prismarine_shaders/prismarine_shaders.dart';
 import 'package:test/test.dart';
+
+import 'programs.dart';
 
 /// Frames of the fog alone over targets of the test's own.
 class _Frames {
@@ -77,10 +78,7 @@ Float32List _block(FramePlan p) {
 }
 
 void main() {
-  final records = {
-    for (final MapEntry(:key, :value) in programRecords('shaders').entries)
-      key: ShaderRecord((value! as Map).cast<String, Object?>(), null),
-  };
+  final records = modPrograms();
 
   test('the passes bind what their programs declare', () {
     final plan = _Frames().next();

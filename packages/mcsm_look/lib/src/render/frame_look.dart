@@ -33,6 +33,13 @@ abstract class FrameLookPasses {
   /// of the values of every material.
   SurfaceLook? get surfaces => null;
 
+  /// Adds the passes before the scene's surfaces draw, such as the updates of
+  /// the probes that light them (SurfaceLight.bounce). The frame has the
+  /// camera, the light and the shadow maps by then and no colour yet. A frame
+  /// of display values has the camera alone and calls it just before
+  /// [beforePost].
+  void beforeOpaque(LookInputs f) {}
+
   /// Adds the passes over the opaque surfaces, before the blended ones and
   /// the particles draw. A look whose surfaces have air
   /// (SurfaceLight.airEnd) fills the volume [LookInputs.air] here. A frame of
@@ -88,6 +95,10 @@ final class LookSlot {
   final FrameLookPasses passes;
   final inputs = LookInputs();
 }
+
+/// A mesh of the shown scene, the file `meshes/<stem>.glb` at the matrix
+/// [world] of 16 floats by columns.
+typedef LookMesh = ({String stem, Float32List world});
 
 /// The parts of a frame that a look reads, by their role.
 enum FrameInput {
@@ -187,6 +198,23 @@ final class LookInputs {
 
   static const _exposure = 'look.exposure';
   static const _exposureSpec = TargetSpec(1, 1, 'R32_FLOAT', storage: true);
+
+  /// The folder of the shown game data, for a look that builds data of its own
+  /// from the scene's meshes.
+  String folder = '';
+
+  /// The frame's source, which the builder sets for [meshes].
+  FrameSource? source;
+
+  // alloc-cold: once per scene.
+  /// Returns the meshes that the scene draws in this frame without a skeleton
+  /// of their own.
+  List<LookMesh> meshes() => [
+    for (final a in source?.agents ?? const <SceneAgent>[])
+      if (a.visible && a.bones == null)
+        for (final stem in a.meshes)
+          (stem: stem, world: Float32List.fromList(a.world)),
+  ];
 
   /// Starts the frame [frame] of the builder on [context] with the scene
   /// file [scene] from [camera]. The caller then sets the roles and the
@@ -288,6 +316,21 @@ final class LookInputs {
     return PostDraws.tex(_context.target(_name(name), own));
   }
 
+  /// Declares the look's texture [name], which compute stages write through
+  /// [image], and returns it. It keeps its texels from frame to frame.
+  TargetTexture storage(String name, int width, int height, String format) {
+    final had = _specs[name];
+    final own =
+        had != null &&
+            had.width == width &&
+            had.height == height &&
+            had.format == format
+        ? had
+        // alloc: once per texture and size
+        : _specs[name] = TargetSpec(width, height, format, storage: true);
+    return PostDraws.tex(_context.target(_name(name), own));
+  }
+
   /// The storage image of the look's texture [name].
   ImageRef image(String name) => PostDraws.image(_name(name));
 
@@ -370,13 +413,18 @@ final class LookInputs {
       _samplers[n] ??= {for (var i = 0; i < n; i++) i: linearClamp};
   static final _samplers = <int, Map<int, SamplerState>>{};
 
-  /// Adds a dispatch of the compute stage [compute] over [groups].
+  /// A filtered and clamped sampler for [dispatch].
+  static const linear = linearClamp;
+
+  /// Adds a dispatch of the compute stage [compute] over [groups]. Without
+  /// [samplers] the stage samples as in [draw].
   void dispatch(
     String name,
     String compute,
     List<int> groups, {
     Map<String, Uint8List> blocks = const {},
     Map<String, TextureRef> textures = const {},
+    Map<int, SamplerState>? samplers,
     Map<String, StorageRef> storage = const {},
   }) => _context.dispatchFromOf(
     _name(name),
@@ -384,7 +432,9 @@ final class LookInputs {
     groups,
     blocks: blocks,
     textures: textures,
-    samplers: textures.isEmpty ? const {} : _samplersOf(textures.length),
+    samplers:
+        samplers ??
+        (textures.isEmpty ? const {} : _samplersOf(textures.length)),
     storage: storage,
   );
 

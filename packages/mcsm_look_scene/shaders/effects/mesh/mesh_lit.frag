@@ -8,7 +8,8 @@
 // second target receives the glow in x and the share of a bright highlight
 // in y. AIR is the form of a blended surface, which takes the look's air at
 // its own depth. With SHIPPED it keeps the light of mesh_clustered. GLASS is
-// the form of a see-through pane, which refracts the scene behind it.
+// the form of a see-through pane, which refracts the scene behind it. BOUNCE
+// takes the light of the surroundings from the look's probes.
 precision highp float;
 precision highp int;
 
@@ -31,6 +32,7 @@ precision highp int;
 // static MAPS
 // static AIR
 // static GLASS
+// static BOUNCE
 
 #define ENV_LIGHTING 1
 
@@ -129,6 +131,18 @@ uniform texture2D Sampler_sLinearDepthMap;
 uniform texture2D Sampler_sLookBehind;
 uniform sampler s12;
 #define Sampler_sLookBehind_S s12
+#endif
+
+#if BOUNCE
+#include "Gi/bodies/probe_block.glsl"
+uniform textureBuffer giProbes;
+uniform texture2D giIrradiance;
+uniform texture2D giDistance;
+uniform sampler s13;
+#define giIrradiance_S s13
+#define giDistance_S s13
+#define GI_SAMPLER s13
+#include "Gi/bodies/gi_probes.glsl"
 #endif
 
 layout(location = 0) in vec4 uv; // TEXCOORD0

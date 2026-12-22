@@ -1,0 +1,4 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// The blend of the look's probes, a part of prismarine_gi.
+#include "Gi/bodies/gi_blend_main.glsl"

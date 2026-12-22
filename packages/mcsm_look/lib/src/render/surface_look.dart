@@ -3,6 +3,8 @@
 // the blocks that mesh/mesh_lit reads.
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart' show TextureRef;
+
 import 'materials/look_material.dart';
 
 /// The physically based values of a material. A texel takes its roughness
@@ -233,6 +235,11 @@ final class SurfaceLight {
   /// without one, and the share of the air before the sky.
   double airEnd = 0, airSky = 1;
 
+  /// The probes that give the scene's surfaces the light of the surroundings
+  /// in the place of the lightmaps, Enlighten and the ambient colours, or
+  /// null to keep these.
+  BounceLight? bounce;
+
   /// The rows of BufferScene that the values fill, in the order of
   /// `bodies/look_values.glsl`.
   static const rows = [1, 19, 20, 21, 22, 23];
@@ -298,6 +305,24 @@ final class SurfaceLight {
   /// The two floats that the exe's block leaves empty, with four numbers of 8
   /// bits each for the water and the [occlusion]. [waterDepth] follows [airSky].
   static const waterAt = 70;
+}
+
+/// The irradiance probes of a look as the pixel stages read them
+/// (prismarine_gi, `Gi/bodies/gi_probes.glsl`). The look's own passes fill the
+/// textures before the scene draws (FrameLookPasses.beforeOpaque).
+final class BounceLight {
+  const BounceLight({
+    required this.block,
+    required this.probes,
+    required this.irradiance,
+    required this.distance,
+  });
+
+  /// The bytes of the block `Probes`. A pixel stage reads the grid, the
+  /// biases and the numbers of the host, the strength and the saturation of
+  /// the light, which hold while the object does.
+  final Uint8List block;
+  final TextureRef probes, irradiance, distance;
 }
 
 /// The surfaces of a look. Another object of a look means other values.

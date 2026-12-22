@@ -34,6 +34,11 @@ final class LookCamera {
   }
 }
 
+/// The kinds of the lamps in [LookLight.lamps].
+abstract final class LookLamp {
+  static const point = 0, spot = 1, sun = 2;
+}
+
 /// The light of a frame in linear light. A colour gives the brightness of a
 /// white surface that faces the light, before the camera's exposure. The
 /// shadow maps, the cascades and the light grid are textures by role
@@ -69,12 +74,23 @@ final class LookLight {
   Uint8List? list;
   final mask = Uint32List(4);
 
+  /// The sun and the lamps of the scene's sets that are on, in view or not,
+  /// [lampFloats] floats each. They are the place and the radius, the colour
+  /// and the power of the falloff, the direction in which the light goes and
+  /// its [LookLamp] kind, then the scale and the offset of the cosine of a
+  /// spot light's angle and 1 for a lamp that the scene's lightmaps hold,
+  /// which is no light of the frame.
+  final lamps = Float32List(mostLamps * lampFloats);
+  int lampCount = 0;
+  static const mostLamps = 128, lampFloats = 16;
+
   /// The columns u, v and w of the four faces of a point light's shadow.
   Float32List get faces => tetrahedralColumns;
 
   /// Removes every light.
   void clear() {
     list = null;
+    lampCount = 0;
     cascades = cascadeLayers = 0;
     fogDensity = fogStart = fogOpacity = 0;
     for (var i = 0; i < 3; i++) {

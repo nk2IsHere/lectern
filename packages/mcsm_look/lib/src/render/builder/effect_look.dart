@@ -39,11 +39,19 @@ void takeSurfaces(EffectPasses passes, FrameSource source) {
 
 final _scenes = Expando<String>('scene of the look\'s light');
 
+/// Runs the look's passes before the scene's surfaces draw.
+void lookBefore(BuildFrame f, LookSlot look) {
+  final i = look.inputs;
+  _fill(f, i, f.context.slots?.frame ?? 0);
+  fillLookLamps(f, i);
+  look.passes.beforeOpaque(i);
+}
+
 /// Runs the look's passes over the opaque surfaces and draws the blended
 /// draws [over] after them.
 void lookOpaque(BuildFrame f, LookSlot look, List<DrawPlan> over) {
   final c = f.context, i = look.inputs;
-  _fill(f, i, c.slots?.frame ?? 0);
+  i[FrameInput.glowMask] = PostDraws.tex(f.glowMask);
   look.passes.afterOpaque(i);
   if (over.isEmpty) return;
   for (var k = 0; k < over.length; k++) {
@@ -205,6 +213,9 @@ void _fill(BuildFrame f, LookInputs i, int frame, {bool listing = false}) {
     ..[FrameInput.linearDepth] = PostDraws.tex(TargetNames.linearDepth)
     ..[FrameInput.glowMask] = PostDraws.tex(f.glowMask);
   fillLookLight(f, i, listing: listing);
+  i
+    ..folder = f.builder.assets.dir
+    ..source = source;
 }
 
 // alloc-cold: once per scene listing.

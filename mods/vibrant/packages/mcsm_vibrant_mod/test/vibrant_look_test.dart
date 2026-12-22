@@ -1,8 +1,9 @@
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
-import 'package:prismarine_shaders/prismarine_shaders.dart';
 import 'package:test/test.dart';
+
+import 'programs.dart';
 
 const _values = '../../look';
 
@@ -58,10 +59,7 @@ class _Frames {
 }
 
 void main() {
-  final records = {
-    for (final MapEntry(:key, :value) in programRecords('shaders').entries)
-      key: ShaderRecord((value! as Map).cast<String, Object?>(), null),
-  };
+  final records = modPrograms();
 
   /// Checks that [r] gives program [id] what it declares and no more.
   void bound(String id, StageResources r) {

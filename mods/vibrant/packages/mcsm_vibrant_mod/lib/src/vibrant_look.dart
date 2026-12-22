@@ -9,6 +9,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'material_table.dart';
+import 'vibrant_bounce.dart';
 import 'vibrant_fog.dart';
 import 'vibrant_values.dart';
 
@@ -51,6 +52,7 @@ class VibrantPasses extends FrameLookPasses {
 
   VibrantValues _values = VibrantValues();
   final _fog = VibrantFog();
+  late final bounce = VibrantBounce(_folder);
 
   /// The factor of the curve ([VibrantValues.greyScale]).
   double _greyScale = 1;
@@ -84,6 +86,7 @@ class VibrantPasses extends FrameLookPasses {
     _bloomShare = percent.clamp(0, 200) / 100;
     _adapts = '${prefs[vibrantAdaptationKey]}' != '0';
     _fog.optionsChanged(prefs);
+    bounce.optionsChanged(prefs);
     // The next frame reads the values again.
     _scene = null;
     _surfacesProblem = null;
@@ -94,8 +97,20 @@ class VibrantPasses extends FrameLookPasses {
   MaterialTable? _surfaces;
   String? _surfacesProblem;
 
+  int _bounceVersion = 0;
+
+  /// The materials, another object when the probes of a scene came or went.
   @override
-  SurfaceLook? get surfaces => _surfaces;
+  SurfaceLook? get surfaces {
+    if (bounce.version != _bounceVersion) {
+      _bounceVersion = bounce.version;
+      _surfaces = _surfaces?.renewed();
+    }
+    return _surfaces;
+  }
+
+  @override
+  void beforeOpaque(LookInputs f) => bounce.update(f);
 
   // alloc-cold: a change of an option.
   MaterialTable? _readSurfaces(String file, MaterialTable? last) {
@@ -126,6 +141,7 @@ class VibrantPasses extends FrameLookPasses {
           ..airEnd = v.fog.distance
           ..airSky = v.fog.sky;
       }
+      light.bounce = bounce.lightOf(scene);
       return light;
     } on FormatException {
       // The passes report the file's problem.
@@ -142,6 +158,7 @@ class VibrantPasses extends FrameLookPasses {
   void afterOpaque(LookInputs f) {
     if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
     _fog.add(f, _values.fog);
+    bounce.view(f);
   }
 
   @override
@@ -150,6 +167,8 @@ class VibrantPasses extends FrameLookPasses {
     if (f.width != _width || f.height != _height) _size(f);
     if (_problem case final p?) f.warn(p);
     if (_surfacesProblem case final p?) f.warn(p);
+    if (bounce.problem case final p?) f.warn(p);
+    if (f.displayValues) bounce.view(f);
     if (_blooms) _bloom(f);
     if (_adapting) _adapt(f);
   }

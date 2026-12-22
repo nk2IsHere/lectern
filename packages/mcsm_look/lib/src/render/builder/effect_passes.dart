@@ -235,6 +235,9 @@ class BuildFrame {
     return Uint8List.fromList(b.bytes);
   }
 
+  /// The scene's lights that [lights] was made from, in view or not.
+  List<EnvLight> sceneLights = const [];
+
   /// The frame's light environment (formats/s2/lighting.md "The frame's
   /// light list"): EnvLights, Environments and EnvLightGroups of the
   /// scene's agents in scene order, against the view's frustum.
@@ -275,6 +278,7 @@ class BuildFrame {
       // (a key light's direction, a lobe's) makes it again.
       final moved = kept.moved();
       if (moved == _movedOther) continue;
+      sceneLights = kept.lights;
       if (moved == _movedNone && sameFloat32Bits(kept.vp, vp)) {
         return kept.frame;
       }
@@ -285,7 +289,7 @@ class BuildFrame {
       }
     }
     planes ??= frustumPlanes(vp);
-    final keptLights = List.of(lights, growable: false);
+    final keptLights = sceneLights = List.of(lights, growable: false);
     final keptEnvs = List.of(envs, growable: false);
     final keptGroups = List.of(groups, growable: false);
     final frame = buildLightFrame(
@@ -640,6 +644,7 @@ class EffectPasses extends PassSet {
     _groupDone('cascades');
     addLightGrid(f);
     _groupDone('lightGrid');
+    if (look case final l?) lookBefore(f, l);
     addMainPass(f);
     _groupDone('main');
     addPost(f);

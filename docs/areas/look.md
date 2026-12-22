@@ -458,6 +458,8 @@ player reads both files again when an option of the look changes. Its passes at 
 | Pass | Size | Format | Work |
 |---|---|---|---|
 | `cascadeDepth` | 1024 by 1024 for each cascade | R32_FLOAT | Compute, one depth sample |
+| `look.giTrace<n>` | 96 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes through the voxel copy, only with bounce light |
+| `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
@@ -486,6 +488,26 @@ A spot light over the radius `largest_lamp` with a shadow map makes beams instea
 the sea temple. A froxel keeps a share of the last frame at its place, which starts anew with `reset`. The option Light
 Shafts sets the size of the grid or takes the passes out. The player sets `Render - No Volumes` on a GPU that cannot
 write 3D textures of half floats, which takes them out as well.
+
+The bounce light of the look (`Vibrant - Bounce Light`, off by default) lights a scene with irradiance probes in the
+place of its lightmaps, Enlighten and its ambient colours. The voxel copy, the probes and the shader parts are those of
+`prismarine_gi`. The mod adds what is ours.
+
+- **Volume** (`bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets that the scene draws
+  (`LookInputs.meshes`) and builds the voxel copy, in about three seconds for two million cells on an M2 Pro.
+  Characters, see-through glass, water and painted backgrounds are left out. The emissive values of `materials.yml` make
+  a cell emit. The scene has the shipped light until the volume is there.
+- **Lights** (`gi_trace.comp`). A hit takes the sun and every lamp of the scene, in view or not (`LookLight.lamps`).
+  Their shadows come from the voxel copy. The shadow maps follow the camera, and light that depends on them would change
+  with each cut.
+- **Lamps of the lightmaps.** Static lamps are no lights of the frame, as their light is baked. The probes hold it at
+  their places (`GI_LAMPS`), with a shadow from the voxel copy.
+- **Surfaces.** The static BOUNCE of `mesh_lit` and `mesh_water` reads eight probes at the place of the pixel. The
+  builder binds them from `SurfaceLight.bounce`. When the probes of a scene come or go the look gives another object of
+  its surfaces, which makes every draw anew.
+- **Settling.** `settle` updates run in each frame until every probe had six rounds. One update follows in each frame.
+- **Views.** `view: 1` in `bounce.yml` shows the probes and `view: 2` the voxel copy in their light, in scenes of both
+  seasons. Season One's surfaces do not read the probes.
 
 `groups` of `scenes.yml` hold values for lists of scenes. The groups of the fog follow the share of the air within 40
 metres of the camera that the key light reaches, measured along the recorded routes of Ep201. Its median is 0.94 in
@@ -549,6 +571,11 @@ Ep205 are in their groups by their lights and names and were not measured.
   treasure room are standard materials and draw with `mesh_lit`. The depth under the water comes from the opaque scene,
   thus an object that is blended has no depth of its own in it. Not checked: the player, motion, the GPU time and the
   water of Ep202, Ep203 and Ep205.
+- The bounce light of the vibrant look was seen in stills of `adv_rivalTownTreasureRoom`. A volume has one size of
+  cells, thus a scene needs a `box` in `bounce.yml` around the place where it plays. Only that scene and the treehouse
+  have one. Places outside the box take the light at its edge. Not checked: the player, motion, the GPU time on a
+  desktop card, a scene that opens doors or moves large parts, and the memory beside the slices. The pipelines of its
+  programs are not in the listing of a scene, so the first frame with probes makes them.
 - The fog of the vibrant look takes the shadows of the cascades alone. A room whose walls cast no shadow into them would
   show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
   with a key light were looked at.

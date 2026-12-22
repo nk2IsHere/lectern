@@ -66,10 +66,32 @@ extension _TtModLook on LookPasses {
         displayValues: true,
       );
     }
+    viewMatrixInto(shownCamera.rotation, shownCamera.position, _modView);
+    perspectiveInto(
+      // alloc: once per frame with a look, as dart:math's numbers
+      shownCamera.fovDegrees * math.pi / 240,
+      width / height,
+      shownCamera.near,
+      shownCamera.far,
+      _modProjection,
+      reversedDepth: false,
+    );
+    f
+      ..view.set(
+        _modView,
+        _modProjection,
+        shownCamera.position,
+        near: shownCamera.near,
+        far: shownCamera.far,
+      )
+      ..folder = slice
+      ..source = source;
     // The look adds its passes to the frame's list, which takes this scene's
     // passes in their order later.
     final frame = _context.passes, at = frame.length;
-    slot.passes.beforePost(f);
+    slot.passes
+      ..beforeOpaque(f)
+      ..beforePost(f);
     for (var i = at; i < frame.length; i++) {
       passes.add(frame[i]);
     }
@@ -85,6 +107,9 @@ extension _TtModLook on LookPasses {
     return passes..add(composed);
   }
 }
+
+// alloc: once
+final _modView = Float64List(16), _modProjection = Float64List(16);
 
 /// The brightness of the scene's grading, kept while its constants hold.
 // alloc: once

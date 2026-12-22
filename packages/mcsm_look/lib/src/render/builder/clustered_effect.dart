@@ -228,6 +228,18 @@ String clusteredVertexInterface({
   return b.toString();
 }
 
+/// The block, the textures and the sampler of a look's probes in a pixel
+/// stage.
+const probeInterface = '''
+uniform Probes {} Bounce;
+uniform textureBuffer giProbes;
+uniform texture2D giIrradiance;
+uniform texture2D giDistance;
+uniform sampler s13;
+#define giIrradiance_S s13
+#define giDistance_S s13
+''';
+
 /// The blocks, textures and samplers of mesh_clustered's pixel stage in the
 /// form with the given static features, as `mesh/mesh_clustered.frag`
 /// declares them, or with [cascadeDepth] `mesh/mesh_lit.frag`, which a test
@@ -242,6 +254,7 @@ String clusteredPixelInterface({
   bool cascadeDepth = false,
   bool air = false,
   bool glass = false,
+  bool bounce = false,
 }) {
   final b = StringBuffer(
     'uniform BufferCamera {} Camera;\n'
@@ -285,5 +298,6 @@ String clusteredPixelInterface({
     b.writeln('uniform texture2D Sampler_sLinearDepthMap;');
     sampled('texture2D', 'Sampler_sLookBehind', 12);
   }
+  if (bounce) b.write(probeInterface);
   return b.toString();
 }

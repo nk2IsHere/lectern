@@ -137,7 +137,7 @@ void main() {
 
   test("the pixel interface of a lit draw is mesh_lit.frag's", () {
     final fs = File('$effectsDir/mesh/mesh_lit.frag').readAsStringSync();
-    for (var form = 0; form < 64; form++) {
+    for (var form = 0; form < 128; form++) {
       final v = {
         'LIGHTMAP': form & 1,
         'ENLIGHTEN': form >> 1 & 1,
@@ -145,6 +145,7 @@ void main() {
         'CIN_LIGHTING': form >> 3 & 1,
         'AIR': form >> 4 & 1,
         'GLASS': form >> 5 & 1,
+        'BOUNCE': form >> 6 & 1,
         'PULLED': 0,
       };
       final resolved = _resolve(fs, v);
@@ -158,6 +159,7 @@ void main() {
         maps: v['MAPS'] == 1,
         air: v['AIR'] == 1,
         glass: v['GLASS'] == 1,
+        bounce: v['BOUNCE'] == 1,
       );
       expect(_blocks(resolved), _blocks(interface), reason: '$v');
       expect(_resources(resolved), _resources(interface), reason: '$v');
@@ -166,13 +168,14 @@ void main() {
 
   test("the pixel interface of water is mesh_water.frag's", () {
     final fs = File('$effectsDir/mesh/mesh_water.frag').readAsStringSync();
-    for (var form = 0; form < 48; form++) {
+    for (var form = 0; form < 96; form++) {
       final v = {
         'LIGHTMAP': form & 1,
         'ENLIGHTEN': form >> 1 & 1,
         'CIN_LIGHTING': form >> 2 & 1,
         'AIR': form >> 3 & 1,
-        'DATA': form >> 4,
+        'DATA': (form >> 4) % 3,
+        'BOUNCE': form ~/ 48,
       };
       final resolved = _resolve(fs, v);
       final interface = waterPixelInterface(
@@ -180,6 +183,7 @@ void main() {
         enlighten: v['ENLIGHTEN'] == 1,
         cinematic: v['CIN_LIGHTING'] == 1,
         air: v['AIR'] == 1,
+        bounce: v['BOUNCE'] == 1,
       );
       expect(_blocks(resolved), _blocks(interface), reason: '$v');
       expect(_resources(resolved), _resources(interface), reason: '$v');
@@ -198,6 +202,7 @@ Set<String> _blocks(String text) => {
       '$effectsDir/bodies/buffer_${m[1]}.glsl',
     ).readAsStringSync().split('uniform ')[1].split(' ').first,
   if (text.contains('#include "bodies/look_values.glsl"')) 'BufferScene',
+  if (text.contains('#include "Gi/bodies/probe_block.glsl"')) 'Probes',
   if (text.contains('#include "bodies/look_water.glsl"')) ...[
     'BufferWater',
     'BufferMaterialMain',

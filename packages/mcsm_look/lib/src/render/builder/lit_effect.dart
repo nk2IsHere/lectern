@@ -44,6 +44,8 @@ bool litDraws(
 /// [air] the draw blends and takes the look's air at its own depth, with
 /// [adds] as one that adds its light to the scene. With [shipped] it keeps
 /// the light of mesh_clustered. With [glass] it refracts the scene behind it.
+/// With [bounce] the look's probes take the place of the lightmap, of
+/// Enlighten and of the ambient colours.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect litEffect(
   DepthEffect had,
@@ -53,9 +55,10 @@ DepthEffect litEffect(
   bool adds = false,
   bool shipped = false,
   bool glass = false,
+  bool bounce = false,
 }) {
-  final lightmap = key.staticBits & lgtTexture != 0;
-  final enlighten = key.dynamicBits & enlTexture != 0;
+  final lightmap = !bounce && key.staticBits & lgtTexture != 0;
+  final enlighten = !bounce && key.dynamicBits & enlTexture != 0;
   final cinematic = key.dynamicBits & cinLighting != 0;
   final maps =
       m.normal != null ||
@@ -69,6 +72,7 @@ DepthEffect litEffect(
     'MAPS': maps,
     'AIR': air,
     'GLASS': glass,
+    'BOUNCE': bounce,
   };
   final pixel = _forms.program([
     for (final s in _info.statics) statics[s.name] ?? false ? 1 : 0,
@@ -79,7 +83,8 @@ DepthEffect litEffect(
       (maps ? 4 : 0) |
       (cinematic ? 8 : 0) |
       (air ? 16 : 0) |
-      (glass ? 32 : 0);
+      (glass ? 32 : 0) |
+      (bounce ? 64 : 0);
   return (
     program: EffectProgram(
       had.program.vertex,
@@ -99,6 +104,7 @@ DepthEffect litEffect(
         maps: maps,
         air: air,
         glass: glass,
+        bounce: bounce,
       ),
       'pixel',
     ),

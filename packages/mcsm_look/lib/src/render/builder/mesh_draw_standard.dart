@@ -80,7 +80,8 @@ DepthEffect? _litDraw(
   final values = surfaceValues(f, d);
   if (values == null || had == null) return had;
   final look = d.look!, mode = d.passBlendMode;
-  final hasAir = (f.builder.surfaceLight?.airEnd ?? 0) > 0;
+  final light = f.builder.surfaceLight;
+  final hasAir = (light?.airEnd ?? 0) > 0, bounce = light?.bounce != null;
   if (!had.roles) {
     final layout = had.library == null
         ? null
@@ -92,7 +93,9 @@ DepthEffect? _litDraw(
         mode == 1 &&
         !d.afterPost &&
         key.dynamicBits & envLighting != 0;
-    return water ? waterEffect(had, key, layout, air: hasAir) : had;
+    return water
+        ? waterEffect(had, key, layout, air: hasAir, bounce: bounce)
+        : had;
   }
   final lit = litDraws(key, look, values, mode);
   final air =
@@ -109,6 +112,7 @@ DepthEffect? _litDraw(
           air: air,
           adds: airBlend(d.blendMode) == 2,
           shipped: !lit,
+          bounce: bounce && lit,
           glass:
               lit &&
               mode == 1 &&

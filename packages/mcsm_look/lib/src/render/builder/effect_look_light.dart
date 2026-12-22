@@ -7,7 +7,9 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../buffers/camera_buffer.dart';
 import '../frame_look.dart';
+import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
+import '../look_light.dart';
 import 'cascade_passes.dart' show cascadesTexture;
 import 'effect_passes.dart';
 import 'frame_targets.dart';
@@ -92,3 +94,49 @@ double _between(double v, double low, double high) => v < low
     : v;
 
 double _linear(double v) => ucrt.powf(v, 2.2);
+
+/// Fills the sun and the lamps of light group 0 into [i], those that the
+/// lightmaps hold among them.
+void fillLookLamps(BuildFrame f, LookInputs i) {
+  final l = i.light, all = f.sceneLights, out = l.lamps;
+  var n = 0;
+  for (var k = 0; k < all.length && n < LookLight.mostLamps; k++) {
+    final e = all[k];
+    if (e.type > LightType.directional || e.groups & 1 == 0) continue;
+    if (!lightActive(e, 0, false)) continue;
+    final held = !lightActive(e, 0, false, includeStatic: false);
+    // The frame has one key light in a group.
+    if (e.type == LightType.directional && (held || _hasSun(l, n))) continue;
+    final at = n++ * LookLight.lampFloats;
+    final lit = e.intensity * e.dimmer * e.diffuse;
+    final inner = ucrt.cosf(e.innerAngle * 0.5);
+    final outer = ucrt.cosf(e.outerAngle * 0.5);
+    final d = e.axisZ;
+    for (var c = 0; c < 3; c++) {
+      out
+        ..[at + c] = e.position[c]
+        ..[at + 4 + c] = _linear(e.colour[c]) * lit
+        ..[at + 8 + c] = d[c];
+    }
+    out
+      ..[at + 3] = e.radius
+      ..[at + 7] = e.falloff
+      ..[at + 11] = switch (e.type) {
+        LightType.point => LookLamp.point,
+        LightType.spot => LookLamp.spot,
+        _ => LookLamp.sun,
+      }.toDouble()
+      ..[at + 12] = 1 / (inner - outer > 0.0001 ? inner - outer : 0.0001)
+      ..[at + 13] = outer
+      ..[at + 14] = held ? 1 : 0
+      ..[at + 15] = 0;
+  }
+  l.lampCount = n;
+}
+
+bool _hasSun(LookLight l, int n) {
+  for (var k = 0; k < n; k++) {
+    if (l.lamps[k * LookLight.lampFloats + 11] == LookLamp.sun) return true;
+  }
+  return false;
+}

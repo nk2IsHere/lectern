@@ -147,6 +147,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'MAPS', values: [0, 1], vertex: false, pixel: true),
       (name: 'AIR', values: [0, 1], vertex: false, pixel: true),
       (name: 'GLASS', values: [0, 1], vertex: false, pixel: true),
+      (name: 'BOUNCE', values: [0, 1], vertex: false, pixel: true),
     ],
     constants: [
       (name: 'SHADING', id: 1),
@@ -172,6 +173,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'CIN_LIGHTING', values: [0, 1], vertex: true, pixel: true),
       (name: 'DATA', values: [0, 1, 2], vertex: false, pixel: true),
       (name: 'AIR', values: [0, 1], vertex: false, pixel: true),
+      (name: 'BOUNCE', values: [0, 1], vertex: false, pixel: true),
     ],
     constants: [(name: 'SHADING', id: 1), (name: 'ENV_KEY_LIGHT', id: 0)],
   ),

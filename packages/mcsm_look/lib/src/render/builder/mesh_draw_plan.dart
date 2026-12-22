@@ -314,6 +314,7 @@ DrawPlan? _newMeshDrawPlan(
             d.kindIndex,
             d.batch,
           ),
+        'Probes' => f.builder.surfaceLight!.bounce!.block,
         'BufferWater' => waterBlock(
           f.builder.assets.library!.entries[libraryEntryKey(d.look!)]!,
           surfaces!.water!,
@@ -416,7 +417,7 @@ DrawPlan? _newMeshDrawPlan(
     if (cin != null && name == 'Sampler_sEVSMShadow1') {
       return (cin, engine['Sampler_sEVSMShadow1']?.$2);
     }
-    return engine[name] ?? materialInputDefault(name);
+    return engine[name] ?? bounceTexture(f, name) ?? materialInputDefault(name);
   }
 
   StageResources resources(String id, ShaderRecord shader) {
