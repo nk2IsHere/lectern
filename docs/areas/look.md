@@ -509,8 +509,8 @@ Ep205 have their moods by their lights and names and were not measured.
 
 The grading of a mood (`LookGrade`, `packages/mcsm_look/lib/src/post/look_grade.dart`) takes the place of the scene's
 tone curves and vignette by its `share`. The program `post_color.frag` works it out from the ungraded colour. It keeps
-the brightness that the shipped grading gives a middle grey. It bends bright light towards white on the brightness alone
-and takes saturation from a colour that would leave the display's range. The shipped levels stay, since scenes fade with
+the brightness that the shipped grading gives a middle grey. It bends bright light towards white, mostly per channel, so
+that a hot orange turns yellow and not pink. The shipped levels stay, since scenes fade with
 them. The values lie in floats of the `FramePost` block that are zero without a look.
 
 ## How to check it

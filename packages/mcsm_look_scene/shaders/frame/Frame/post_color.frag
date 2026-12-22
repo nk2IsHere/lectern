@@ -140,8 +140,12 @@ vec3 depthOfField(vec3 scene) {
 }
 
 // The grading of a build-time mod's look (mcsm_look's look_grade.dart). It
-// works on the brightness and keeps the hue. A colour that would leave the
-// display's range loses saturation in place of a channel's clip.
+// bends bright light towards white, mostly per channel, so that a hot orange
+// turns yellow as a flame does. On the brightness alone it would turn pink.
+vec3 lookBend(vec3 x, float bend, float room) {
+  return mix(x, bend + room * (1.0 - exp((bend - x) / room)), greaterThan(x, vec3(bend)));
+}
+
 vec3 lookGrade(vec3 c, bool display, float most) {
   c = max(c, 0.0);
   if (display) {
@@ -151,10 +155,12 @@ vec3 lookGrade(vec3 c, bool display, float most) {
   float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
   float t = 0.18 * pow(l / 0.18, cb1.rgbToe[3].w);
   float bend = cb1.rgbShoulder[0].w, room = most - bend;
-  if (t > bend) t = bend + room * (1.0 - exp((bend - t) / room));
   c = max(mix(vec3(t), c * (t / l), cb1.vignette.w), 0.0);
-  float top = max(c.r, max(c.g, c.b));
-  if (top > most) c = mix(vec3(t), c, (most - t) / (top - t));
+  float white = lookBend(vec3(t), bend, room).x;
+  vec3 even = c * (white / t);
+  float top = max(even.r, max(even.g, even.b));
+  if (top > most) even = mix(vec3(white), even, (most - white) / (top - white));
+  c = mix(even, lookBend(c, bend, room), 0.75);
   vec3 lift = vec3(cb1.rgbShoulder[1].w, cb1.rgbShoulder[2].w, cb1.rgbShoulder[3].w);
   c = lift + c * (1.0 - lift);
   if (display) {
