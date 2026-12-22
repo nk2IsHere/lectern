@@ -819,8 +819,9 @@ it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed
 
 ## Open items
 
-- Texture packs: preparing was run on a pack of 13 textures of Ep201 and on made-up ones. The time and the size of a
-  pack with a whole scene doubled, a run on Windows and a full disk are not checked.
+- Texture packs: on the workstation, preparing all 2,075 textures of Ep101 at their own size took 47 s and 276 MB. The
+  489 textures of Ep201's Beacontown at twice their size took 60 s and 702 MB, with one atlas of 8192 by 8192 left out.
+  Not checked: a run on Windows and on the Mac's disk, a processor with few cores and a full disk.
 
 - The migration to format 7 on a real folder: checked on copies of the Mac's live folder with `--jobs=1` on the
   workstation and through D1, captures, the kept draws' check and the S1 corpus on the Mac. Not checked: `--jobs` above

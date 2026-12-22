@@ -38,6 +38,13 @@ final class _Main extends ModsView {
 
 /// The rows of the Mods page in the main menu and in play.
 void main() {
+  test('a save shows two of its mods and the number of the others', () {
+    String line(List<String> t) => stripMarkup(playedWith(t));
+    expect(line(['A']), 'Played with: A');
+    expect(line(['A', 'B']), 'Played with: A, B');
+    expect(line(['A <x>', 'B', 'C', 'D']), 'Played with: A <x>, B and 2 more');
+  });
+
   late ModsFixture f;
   setUp(() => f = ModsFixture());
   tearDown(() => f.close());

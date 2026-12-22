@@ -1542,11 +1542,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
-- The Mods page (`$MCSM_DATA/evidence/mods-page/`): checked in `test/app/mods/` over the converted game with keys, the
-  popups, a real zip through the installer and the pictures at 1920 by 1080, the notice over a plain ground. Not checked:
-  a running Lectern, the file and folder pickers, Open Folder and Get Help, a pad and a click on this tab (the kit's
-  `settings_open_check_test.dart` covers the row), a quit by the window's button, a kill during a session with mods,
-  Windows and Linux, and a real mod's error on its way from the sim to the notice.
+- Mods that players add, checked in the released Linux build with a real mouse and keys at 1920 by 1080
+  (`$MCSM_DATA/evidence/mods-app/`): a zip and a folder through the system's dialogs, a refused zip with its Lua error,
+  the switch by a click on the box, the order, Remove, Open Folder, Get Help, the progress of a texture pack, an option
+  changed in play that the mod's screen then follows, Reload Mods after a change of the mod's files, a mod with broken
+  Lua, one that never ends and the question after a session that ended early. `test/app/mods/` checks the pages over the
+  converted game (`mods-page/`). Not checked: a pad on this tab, Copy Error's clipboard, a newer version over an
+  installed mod, a snapshot made with a mod, Windows and macOS.
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
   live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its

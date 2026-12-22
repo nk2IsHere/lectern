@@ -210,7 +210,7 @@ in API 1. The installer refuses them with that reason.
 ## Saves, snapshots and recordings
 
 - A save belongs to the game and loads with any set of mods. Lectern writes the list of the mods that ran beside the
-  save. The save's page shows "Played with: …".
+  save. Save Files shows "Played with: …" for it, with two titles at most.
 - Lectern does not undo what a mod wrote into a save. The guide for authors asks for keys with the mod's id as prefix.
 - A snapshot's header gets the list of the mods with their versions and a hash of their files. A session refuses the
   snapshot of another set and starts from the route's beginning, as it does for another extension list today.

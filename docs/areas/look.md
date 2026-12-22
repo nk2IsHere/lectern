@@ -394,9 +394,12 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
 
 ## Open items
 
-- Texture packs: the choice of the file over the cooked array is tested in prismarine without a GPU. A capture with a
-  pack in S1 and in S2, the draws and frame times of a scene with every texture doubled and its GPU memory are not
-  checked.
+- Texture packs, checked on Linux (`$MCSM_DATA/evidence/mods-packs/`): captures of Ep201's Treasure Room and of Ep101's
+  opening with tinted packs show every texture of the pack. The same frames without a pack equal the build before. With
+  489 textures of Ep201's Beacontown at twice their size, the walk there at 3840 by 2160 on an RTX 3090 held a median of
+  8.35 ms between frames and 10.4 to 10.6 ms at the 90th percentile, against 8.34 and 10.7 ms without the pack, in two
+  pairs of runs. The GPU memory was 4264 MB against 3192 MB. Not checked: Windows, Metal, a GPU with 8 GB or less and a
+  pack for a whole season.
 
 - S1's texel edge reads: S2's programs, which sample without the texture table, and the S1 draws outside the
   pulled passes were not swept for coordinates that stay on a texel edge. The edge read was checked at the Town Fair

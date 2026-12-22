@@ -9,7 +9,7 @@ import 'package:mcsm_game/mcsm_game.dart' show UserStore;
 import 'package:mcsm_paths/mcsm_paths.dart' show TracedExe;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-import '../mods/mods_rows.dart' show modOfPage, modPage;
+import '../mods/mods_rows.dart' show modOfPage, modPage, playedWith;
 import '../session/save_preview.dart' show previewFresh;
 import '../setup/game_tab.dart' show setupMenuPage;
 import '../setup/setup_declared.dart' show seasonEngine;
@@ -357,9 +357,7 @@ UiSetting _saveRow(GameMenuState m, int season, MenuSave s) {
         : saveActions(m, season, s, '$episode (${_date(s)})'),
     description: [
       if (title.isNotEmpty) title,
-      'Saved ${_date(s)}',
-      'Playthrough ${slotNumber(s.slot)}',
-      if (s.mods.isNotEmpty) 'Played with: ${plainMarkup(s.mods.join(', '))}',
+      if (s.mods.isNotEmpty) playedWith(s.mods),
     ].join('\n'),
     example: e == null ? null : (_) => _preview(m, e, s, store),
   );

@@ -415,6 +415,15 @@ List<UiSetting> _actions(ModsView v, PlayerMod m) {
   ];
 }
 
+/// The line of a save made with the mods of [titles]. It has two titles at
+/// most, as the panel has room for two lines under the save's picture.
+String playedWith(List<String> titles) {
+  final more = titles.length - 2;
+  return plainMarkup(
+    'Played with: ${titles.take(2).join(', ')}${more > 0 ? ' and $more more' : ''}',
+  );
+}
+
 /// The error of [m] that Copy Error copies, or null.
 String? modError(ModsView v, PlayerMod m) =>
     m.problem ??
