@@ -125,7 +125,7 @@ Map<String, EventStore> _slotLogs(String store) {
   return {for (final (_, slot, log) in logs) slot: log};
 }
 
-final _call = RegExp(r'Notification_ShowChoice\(\s*"([^"]+)"');
+final _call = RegExp(r'Notification_ShowChoice\s*\(\s*"([^"]+)"');
 final _displayText = hex64(symbolOfLua('Choice Display Text'));
 
 /// Adds the notification nodes of the dialog [f] that follow an option.

@@ -1,7 +1,7 @@
 // The key choices of an episode with their texts, and the option that a
 // playthrough took at each. A key choice has an option after which the game
-// shows its "will remember that" notification, or one that sets a logic key
-// that a conditional reads (docs/formats/port/branches.md). The dialog
+// shows its "will remember that" notification or that of a new way in the
+// story, or one that sets a logic key that a conditional reads (docs/formats/port/branches.md). The dialog
 // executor logs each node it runs as "Executing Dialog Node" in the save
 // slot's event log [SRC EventLog.lua, EventLog_GetLogName], and the first
 // nodes that only one option leads to tell the option.
@@ -103,7 +103,7 @@ final class EpisodeStory {
       if (choices == null) continue;
       final raw = f.readAsString();
       final reads = choices.any((c) => _readersOf(c, keys).any(_any));
-      if (!reads && !raw.contains('Notification_ShowChoice')) continue;
+      if (!reads && !raw.contains('Notification_Show')) continue;
       final dialog = _Dialog(jsonDecode(raw) as Map);
       final kept = [
         for (final c in choices)
@@ -274,7 +274,9 @@ final class _Dialog {
     }
   }
 
-  static final _call = RegExp(r'Notification_ShowChoice\(\s*"([^"]+)"');
+  static final _call = RegExp(
+    r'Notification_Show(?:Choice|Branch)\s*\(\s*"([^"]+)"',
+  );
 
   final _nodes = <String, Map>{};
 
@@ -344,9 +346,14 @@ final class _Dialog {
       cur = at ?? _nodes[to];
       if (cur == null) return none;
       if (cur['kind'] != 'exchange') continue;
-      final said = [
+      // The entries have the order of play. The lines have that of their making.
+      final byKey = {
         for (final l in (cur['lines'] as Map?)?['lines'] as List? ?? const [])
-          if (lines[((l as Map)['langId'] as num?)?.toInt()] case (
+          (l as Map)['key']: (l['langId'] as num?)?.toInt(),
+      };
+      final said = [
+        for (final e in (cur['entries'] as List? ?? const []).cast<Map>())
+          if (lines[e['type'] == 1 ? byKey[e['id']] : null] case (
             final who,
             final text,
           ) when stripDirections(text).trim().isNotEmpty)
@@ -357,6 +364,28 @@ final class _Dialog {
     }
     return none;
   }
+
+  /// The language id of the text that an option [o] without one takes from
+  /// the first case or sequence element after it that has a text
+  /// (docs/formats/telltale/dialog-choices.md, "Evaluation B").
+  int? _textAfter(Map o) {
+    for (final id in _chain(_to(o['link']))) {
+      for (final v in _nodes[id]!.values.whereType<List>()) {
+        for (final c in v.whereType<Map>()) {
+          final props = ((c['props'] as Map?)?['user'] as Map?)?['props'];
+          for (final p in (props as List? ?? const []).cast<Map>()) {
+            if (parseHex64((p['key'] as Map)[r'$sym'] as String) != _text) {
+              continue;
+            }
+            if ((p['value'] as Map?)?['mID'] case final num n) return n.toInt();
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  static final _text = symbolOfLua('Choice Display Text');
 
   StoryChoice story(
     String name,
@@ -384,7 +413,9 @@ final class _Dialog {
         for (final (i, chain) in chains.indexed)
           StoryOption(
             index: i,
-            text: lines[rows[i]['lineId']]?.$2 ?? '',
+            text:
+                lines[rows[i]['lineId'] ?? _textAfter(_options(node)[i])]?.$2 ??
+                '',
             note: notes[node['id']]?[i],
             readers: readers[i],
             nodes: {

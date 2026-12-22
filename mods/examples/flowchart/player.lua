@@ -53,14 +53,15 @@ local function play(n)
   local box = chart and chart.info[n]
   local chapter = box and box.chapter <= chart.reached and chart.chapters[box.chapter]
   if not chapter then return end
-  if not chapter.point then return details(chapter.title, "This chapter has no place to start from.") end
+  local point = box.point or chapter.point
+  if not point then return details(chapter.title, "This chapter has no place to start from.") end
   if armed ~= n then
     armed = n
     return details("Play " .. chapter.title .. "?", "It starts a new playthrough without the choices of this one.",
       "Press again to start.")
   end
   armed = nil
-  Player.Start{ episode = shown.episode, point = chapter.point }
+  Player.Start{ episode = shown.episode, point = point }
 end
 
 local function number(id)

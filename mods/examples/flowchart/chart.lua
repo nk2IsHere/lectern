@@ -16,7 +16,7 @@ Chart.__index = Chart
 
 local function new()
   local lists = { "bands", "lines", "prompts", "nodes", "notes", "strip" }
-  local c = setmetatable({ x = 80, lit = {}, info = {} }, Chart)
+  local c = setmetatable({ x = 80, seen = 0, total = 0, lit = {}, info = {} }, Chart)
   for _, name in ipairs(lists) do
     c[name] = {}
   end
@@ -78,6 +78,7 @@ end
 
 -- A box without its text, for a choice that the playthrough did not meet. The path goes through it when it goes on.
 function Chart:unknown(from, middle, passed, chapter)
+  self.total = self.total + 1
   self:join(from, self.x, { middle }, passed and 1 or nil)
   self:box(self.x, middle, "?", "hidden", { chapter = chapter })
   local out = self:leave(self.x, { middle }, passed and 1 or nil)
@@ -92,6 +93,7 @@ local function name(voice)
 end
 
 function Chart:choice(from, middle, c, chapter, later)
+  self.seen, self.total = self.seen + 1, self.total + 1
   local x, y = self.x, rows(#c.options, middle)
   self:join(from, x, y, c.taken)
   add(self.prompts, {
@@ -119,12 +121,16 @@ function Chart:choice(from, middle, c, chapter, later)
 end
 
 -- The ways of a split stand below each other. The one that was played has its choices and the others one hidden box.
-function Chart:split(from, ways, at, passed, chapter, draw)
+function Chart:split(from, ways, at, chapter, draw)
+  self.seen, self.total = self.seen + 1, self.total + 1
   local x, y, played = self.x, rows(#ways, MIDDLE), ways[at]
   self:join(from, x, y, at)
   for i, w in ipairs(ways) do
-    self:box(x, y[i], w.title, i == at and "taken" or "open", { chapter = chapter, title = w.title, taken = i == at })
+    self:box(x, y[i], w.title, i == at and "taken" or "open", {
+      chapter = chapter, title = w.title, taken = i == at, point = w.point,
+    })
   end
+  self.last = #self.nodes - #ways + at
   self.x = x + STEP
   local out, bend = x + WIDTH, x + WIDTH + 50
   local start = { x = out, y = y[at], bend = bend, lit = true }
@@ -173,7 +179,7 @@ return function(story, chapters, ran)
   for _, c in ipairs(story) do
     byId[c.id] = c
   end
-  local reached, total, seen = 0, 0, 0
+  local reached = 0
   for i, chapter in ipairs(chapters) do
     for _, entry in ipairs(chapter.choices) do
       calls(entry, function(id, own)
@@ -182,14 +188,11 @@ return function(story, chapters, ran)
         if own then
           c.question = own.question or c.question
           for n, o in ipairs(c.options) do
-            if o.text == "" then o.text = own.labels[n] or "" end
+            if o.text == "" then o.text = own.labels and own.labels[n] or "" end
           end
         end
-        total = total + 1
         chapterOf[c.dialog] = math.max(chapterOf[c.dialog] or 0, i)
-        if c.taken then
-          seen, reached = seen + 1, i
-        end
+        if c.taken then reached = i end
       end)
     end
   end
@@ -202,6 +205,12 @@ return function(story, chapters, ran)
       for _, node in ipairs(w.when or {}) do
         if ran(node) then return i end
       end
+    end
+  end
+
+  for i, chapter in ipairs(chapters) do
+    for _, entry in ipairs(chapter.choices) do
+      if type(entry) == "table" and entry.ways and played(entry.ways) then reached = math.max(reached, i) end
     end
   end
 
@@ -222,7 +231,7 @@ return function(story, chapters, ran)
       local c = byId[type(entry) == "string" and entry or entry.id]
       if not c then return before end
       if known and c.taken then return chart:choice(before, middle, c, i, later) end
-      return chart:unknown(before, middle, known and seen > 0, i)
+      return chart:unknown(before, middle, known, i)
     end
     for _, entry in ipairs(chapter.choices) do
       if type(entry) == "string" or entry.id then
@@ -230,7 +239,7 @@ return function(story, chapters, ran)
       else
         local at = known and played(entry.ways)
         if at then
-          from = chart:split(from, entry.ways, at, true, i, draw)
+          from = chart:split(from, entry.ways, at, i, draw)
         else
           from = chart:unknown(from, MIDDLE, known, i)
         end
@@ -248,6 +257,6 @@ return function(story, chapters, ran)
   for _, l in ipairs(chart.lit) do
     add(chart.lines, l)
   end
-  chart.width, chart.height, chart.seen, chart.total, chart.reached = chart.x - 80, TALL, seen, total, reached
+  chart.width, chart.height, chart.reached = chart.x - 80, TALL, reached
   return chart
 end

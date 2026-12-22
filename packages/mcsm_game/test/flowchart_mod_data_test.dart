@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_flow/mcsm_flow.dart' show parseHex64;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -11,23 +12,23 @@ import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show luaOfJson;
 import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:test/test.dart';
 
-final _slice =
-    Platform.environment['MCSM_EP201_SLICE'] ??
-    convertedSlice('ep201', season: 's2');
+/// The episode of the chart, another one for a trial.
+final _episode = Platform.environment['FLOW_EPISODE'] ?? 'ep201';
+final _slice = convertedSlice(_episode, season: 's${_episode[2]}');
 const _mod = '../../mods/examples/flowchart';
 
 /// The chapters of the chart, or those of another file for a trial.
 final _chapters =
-    Platform.environment['FLOW_CHAPTERS'] ?? '$_mod/story/ep201.lua';
+    Platform.environment['FLOW_CHAPTERS'] ?? '$_mod/story/$_episode.lua';
 
 /// The mod's Lua with a `Player` that keeps the values of the screens.
 final class _Mod {
-  _Mod(this.story, this.taken) {
+  _Mod(this.story, StoryRun run) : taken = run.taken, ran = run.ran {
     final player = LuaTable();
     void fn(String name, int Function(LuaThread L) f) =>
         player.set(luaString(name), LuaNative(f, name));
     File file(String path) =>
-        path == 'story/ep201.lua' ? File(_chapters) : File('$_mod/$path');
+        path == 'story/$_episode.lua' ? File(_chapters) : File('$_mod/$path');
     int give(LuaThread L, Object? v) {
       L.push(luaOfJson(v));
       return 1;
@@ -81,10 +82,8 @@ final class _Mod {
             : [
                 {
                   'id': 'saveslot1.bundle',
-                  'finished': ['ep201'],
-                  'saves': [
-                    {'episode': 'ep202'},
-                  ],
+                  'finished': [_episode],
+                  'saves': <Object>[],
                 },
               ],
       ),
@@ -110,7 +109,10 @@ final class _Mod {
           },
       ]),
     );
-    fn('Ran', (L) => give(L, false));
+    fn('Ran', (L) {
+      final node = luaText(L.checkString(3)).split('#').last;
+      return give(L, ran.contains(parseHex64(node)));
+    });
     fn('Start', (L) {
       final t = L.arg(1)! as LuaTable;
       started.add((t.get(luaString('point'))! as double).toInt());
@@ -121,6 +123,7 @@ final class _Mod {
 
   final EpisodeStory story;
   final Map<String, int> taken;
+  final Set<int> ran;
   final inputs = <String, LuaFunction>{};
   final items = <String, Map<String, Object?>>{};
   final open = <String>{};
@@ -175,18 +178,16 @@ void main() {
 
   test('the chart draws the path, and a trial writes it', () {
     final log = Platform.environment['FLOW_LOG'];
-    final taken = log == null
-        ? {'env_orderHallTreasureRoom_intro#c436d06c48a41671': 1}
-        : story
-              .run(
-                EventStore.fromJson(
-                  jsonDecode(File(log).readAsStringSync()) as Map,
-                ),
-                'Minecraft201',
-                1,
-              )
-              .taken;
-    final m = _Mod(story, taken);
+    final run = log == null
+        ? StoryRun({'env_orderHallTreasureRoom_intro#c436d06c48a41671': 1}, {})
+        : story.run(
+            EventStore.fromJson(
+              jsonDecode(File(log).readAsStringSync()) as Map,
+            ),
+            'Minecraft${_episode.substring(2)}',
+            int.parse(_episode.substring(4)),
+          );
+    final m = _Mod(story, run);
     m.vm.meters.defaultLimit = 1000000;
     m.event('episodes', '', 'open');
     final meter = m.vm.meters['flowchart']..refill();

@@ -13,6 +13,14 @@ final _slice =
     Platform.environment['MCSM_EP201_SLICE'] ??
     convertedSlice('ep201', season: 's2');
 
+EpisodeStory _read(String episode) {
+  final slice = episode == 'ep201'
+      ? _slice
+      : convertedSlice(episode, season: 's${episode[2]}');
+  final table = sliceGameFile(slice, 'cooked/branches.json')!;
+  return EpisodeStory.read(slice, jsonDecode(table.readAsString()) as Map);
+}
+
 /// The event log of a save slot with the events [data], each a key and its
 /// value.
 EventStore _log(List<(String, LoggedValue)> data) {
@@ -40,11 +48,7 @@ void main() {
   StoryChoice at(String id) => story.choices.firstWhere((c) => c.id == id);
 
   setUpAll(() {
-    story = EpisodeStory.read(
-      _slice,
-      jsonDecode(sliceGameFile(_slice, 'cooked/branches.json')!.readAsString())
-          as Map,
-    );
+    story = _read('ep201');
   });
 
   test('a choice has its question, its options and their notes', () {
@@ -62,6 +66,26 @@ void main() {
       ...List.filled(3, 'Radar will remember that.'),
       null,
     ]);
+  });
+
+  test('the question is the last line of play and not a shout', () {
+    final c = at('env_beaconTownOutskirts#825070197318bfed');
+    expect(c.speaker, 'PETRA');
+    expect(c.question.length, greaterThan(20));
+  });
+
+  test('a new way in the story makes a key choice', () {
+    expect(
+      _read('ep203').choices.map((c) => c.id),
+      contains('env_prisonZombieMine#1f592c02a570b30a'),
+    );
+  });
+
+  test('a call with a space before its parenthesis counts', () {
+    final noted = _read(
+      'ep106',
+    ).choices.where((c) => c.options.any((o) => o.note != null));
+    expect(noted.length, greaterThan(15));
   });
 
   test('an option gives the dialogs that read its key', () {
