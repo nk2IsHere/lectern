@@ -507,13 +507,18 @@ In a scene whose light is baked into its textures a look can give a light of its
   and has the halos of the glowing blocks. `fog.clear` leaves out the light of air that is far from the sun in the view,
   which keeps dark places dark. Blended sets take the air of what stands behind them.
 - **Block lights** (`builder/look_lamps.dart`, `bodies/sunlit_lamps.glsl`). The lamps of `materials.yml` have the
-  budget, the falloff and the cone of S2's, and `light.blocks` is their factor here too. Each of 16 by 9 tiles of the
-  screen has a word with the lamps that reach it, up to 32 a frame. Up to 4 have a shadow, a cube of six layers in
-  `lamp_shadows`. A face is drawn again when something in it moves, comes or goes, and twice a second besides. A lamp
+  strength, the falloff and the cone of S2's, and `light.blocks` is their factor here too. `relight.reach` widens them. A
+  pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its rim.
+  Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
+  cube of six layers in `lamp_shadows`. Lamps of one kind over each other are one, such as the parts of a beam. A face is
+  drawn again when something in it moves, comes or goes, and twice a second besides. A lamp
   behind the camera counts less for the budget. A lamp within 2.5 units of a light that the scene places does not light
   characters, whose rig has that light.
 - **Baked lamps.** A baked place that is far more red than blue and out of the new sun has the light of a lamp.
-  `relight.warmth` is the share of it that stays. The lamps of the table take the place of 65 % of it around them.
+  `relight.warmth` is the share of it that stays and `relight.lamp_hue` how much more red than blue it must be. Below 0
+  all baked light is from lamps, as at a fair at night. The lamps of the table take the place of 65 % of it around them.
+- **Glowing windows and beams** get brighter themselves by `bloom.core` (`Vibrant/compose_glow.frag`), as the glow of
+  the original game lies on them too.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
   read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
   the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and

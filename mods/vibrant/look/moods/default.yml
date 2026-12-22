@@ -15,6 +15,9 @@ bloom:
   # The factor of the light of a glowing surface that blooms at any brightness. A block that materials.yml makes
   # emit has a quarter of it, as its light is brighter.
   glow: 1.5
+  # How much brighter a glowing surface gets itself, 1 for twice its light. The windows and beams of scenes with baked
+  # light have this from the glow of the original game.
+  core: 0.0
 light:
   # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
   sun: 1.2
