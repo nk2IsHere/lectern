@@ -20,8 +20,13 @@ final class _PauseMenu {
   /// The list's button that has the focus, as Settings returns to it.
   int focus = 0;
 
-  /// The popup that shows, `mainMenu` or `exit`.
+  /// The popup that shows, `mainMenu`, `exit` or `start`.
   String? popup;
+
+  /// Runs after OK in the popup `start`, which a mod's script asks for. The
+  /// menu opens for it while [askWait] frames are left.
+  void Function()? onStart;
+  int askWait = 0;
 
   /// The mod's screen that the player picked in the list, by its name in the
   /// UI model, and whether it is open. The game's Lua opens it a few frames
@@ -108,6 +113,7 @@ extension _PausePage on _PlayerAppState {
   void _watchPause(Session s) {
     final open = _pauseScreen(s);
     final p = _pause;
+    if (p.askWait > 0 && open == null && --p.askWait == 0) p.onStart = null;
     if ((open != null) == p.shown) return _watchModScreen(s);
     if (open == null) _closeModScreen();
     _panelSet(() {
@@ -126,6 +132,8 @@ extension _PausePage on _PlayerAppState {
         );
         h.read(screen);
         h.settingsChanges.apply();
+        if (p.askWait > 0) p.popup = 'start';
+        p.askWait = 0;
       }
     });
     if (!p.shown) _scriptScreens?.feedPause('', null);
@@ -425,10 +433,26 @@ extension _PausePage on _PlayerAppState {
     );
   }
 
+  /// Asks in the menu whether a mod may leave the episode, and opens the menu
+  /// for it as the game's own key does.
+  bool _askToLeave(void Function() onYes) {
+    final p = _pause;
+    final play = _scriptPlay;
+    if (play == null || (p.shown ? p.closing : !play.playing)) return false;
+    p.onStart = onYes;
+    if (p.shown) {
+      _panelSet(() => p.popup = 'start');
+      return true;
+    }
+    p.askWait = _askFrames;
+    return play.press(UiInput.key(LogicalKeyboardKey.escape.keyId), 0.1);
+  }
+
   Widget _pausePopup(PlaySettings h, String which) {
-    final main = which == 'mainMenu';
+    final main = which != 'exit';
     void cancel() {
       final p = _pause;
+      p.onStart = null;
       _panelSet(() => p.popup = null);
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => p.node(p.focus).requestFocus(),
@@ -438,10 +462,15 @@ extension _PausePage on _PlayerAppState {
     return FocusScope(
       autofocus: true,
       child: UiPopup(
-        header: main
+        header: which == 'start'
+            ? 'Start Episode'
+            : main
             ? h.text('popup_mainmenu_header', 'Main Menu')
             : h.text('popup_quit_header', 'Exit Game'),
-        message: main
+        message: which == 'start'
+            ? 'A mod wants to start an episode. All unsaved progress will be '
+                  'lost.'
+            : main
             ? h.text(
                 'popup_mainmenu_message',
                 'Are you sure you want return to the Main Menu? All unsaved '
@@ -454,6 +483,12 @@ extension _PausePage on _PlayerAppState {
               ),
         buttons: [
           UiPopupButton(h.text('label_ok', 'OK'), () {
+            if (which == 'start') {
+              // A second press finds nothing to start.
+              final start = _pause.onStart;
+              _pause.onStart = null;
+              return start?.call();
+            }
             _panelSet(() => _pause.closing = true);
             _pausePost(main ? 'mainMenu' : 'exit');
           }),
@@ -471,6 +506,9 @@ const _pauseLeft = 135.0, _pauseTop = 190.0;
 
 /// The most buttons that show at once above the hint line.
 const _pauseRows = 8;
+
+/// The frames that a question of a mod's script waits for the menu.
+const _askFrames = 60;
 
 /// The frames that the menu waits for a mod to open its screen.
 const _modFrames = 120;

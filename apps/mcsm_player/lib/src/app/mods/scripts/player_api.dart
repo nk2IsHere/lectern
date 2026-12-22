@@ -11,6 +11,7 @@ import '../../platform/input_map.dart' show postedOf;
 import '../../platform/input_names.dart';
 import '../../platform/mod_actions.dart';
 import '../mods_rows.dart' show modName;
+import 'library_api.dart';
 import 'player_scripts.dart';
 import 'script_screens.dart';
 
@@ -27,11 +28,15 @@ const playerEvents = {
   'episodeEnd',
   'frame',
   'message',
+  _libraryEvent,
   ..._inputEvents,
 };
 
 /// The events of the part `input`.
 const _inputEvents = {'key', 'pad', 'action', 'actionEnd', 'forward'};
+
+/// The event of the part `saves`.
+const _libraryEvent = 'library';
 
 /// The most characters of an action's label, which a row of the Controls tab
 /// has room for.
@@ -41,7 +46,7 @@ const _maxLabel = 24;
 const _maxPress = 60.0;
 
 /// Raises an error in [L] when `metadata.yml` of [r] does not list [part].
-void _need(LuaThread L, ScriptRun r, String part, String call) {
+void needPart(LuaThread L, ScriptRun r, String part, String call) {
   if (r.mod.player.contains(part)) return;
   L.luaError(
     "Player.$call: metadata.yml needs the line 'player: "
@@ -68,7 +73,8 @@ LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
       );
     }
     if (f is! LuaFunction) L.typeErrorArg(2, 'function');
-    if (_inputEvents.contains(event)) _need(L, r, 'input', 'On("$event")');
+    if (_inputEvents.contains(event)) needPart(L, r, 'input', 'On("$event")');
+    if (event == _libraryEvent) needPart(L, r, 'saves', 'On("$event")');
     (r.handlers[event] ??= []).add(f);
     return 0;
   });
@@ -135,6 +141,7 @@ LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
   });
   _inputCalls(scripts, r, fn);
   _menuCalls(scripts.screens, r, fn);
+  libraryCalls(scripts, r, fn);
   return t;
 }
 
@@ -145,7 +152,7 @@ void _inputCalls(
   void Function(String name, LuaCFunction f) add,
 ) {
   void fn(String name, LuaCFunction f) => add(name, (L) {
-    _need(L, r, 'input', name);
+    needPart(L, r, 'input', name);
     return f(L);
   });
 
@@ -237,7 +244,7 @@ void _menuCalls(
   void Function(String name, LuaCFunction f) add,
 ) {
   void fn(String name, LuaCFunction f) => add(name, (L) {
-    _need(L, r, 'menus', name);
+    needPart(L, r, 'menus', name);
     return f(L);
   });
 

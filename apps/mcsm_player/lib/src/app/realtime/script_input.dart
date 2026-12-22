@@ -89,6 +89,9 @@ final class _ScriptPlay implements ScriptControls {
   }
 
   @override
+  bool askToLeave(void Function() onYes) => _state._askToLeave(onYes);
+
+  @override
   void click(Offset at) {
     if (!playing || _clock.halted || _click != null) return;
     final s = _state.widget.session;

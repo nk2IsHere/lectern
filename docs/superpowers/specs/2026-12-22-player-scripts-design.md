@@ -1,6 +1,6 @@
 # Player scripts: mods that change Lectern itself
 
-Status: design (2026-12-22) with the owner's decisions of the same day. Steps 1 to 3 are built. It extends
+Status: design (2026-12-22) with the owner's decisions of the same day. Steps 1 to 4 are built. It extends
 [mods that players add](2026-12-21-player-mods-design.md). The goal is "Mods that change the player" in
 [goals](../../memory/goals.md).
 

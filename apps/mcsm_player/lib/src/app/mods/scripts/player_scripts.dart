@@ -16,11 +16,13 @@ import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
+import '../../menu/game_menu.dart' show MenuStart;
 import '../../platform/input_names.dart';
 import '../../platform/mod_actions.dart';
 import '../session_mod_errors.dart';
 import 'player_api.dart';
 import 'player_store.dart';
+import 'script_library.dart';
 import 'script_screens.dart';
 
 /// The steps that a mod's player script may take in a frame of play.
@@ -93,6 +95,10 @@ abstract interface class ScriptControls {
   /// Runs the game without drawing to the next choice, or also to the next
   /// scene with [scene], after the frame. Returns false when it cannot.
   bool forward({required bool scene});
+
+  /// Opens the pause menu with the question whether to leave the episode and
+  /// calls [onYes] for OK. Returns false when the menu cannot open.
+  bool askToLeave(void Function() onYes);
 }
 
 /// The player script of one mod.
@@ -182,16 +188,50 @@ final class PlayerScripts {
   /// The screens that the scripts show.
   late final ScriptScreens screens = ScriptScreens(_input, failed);
 
+  /// The episodes, playthroughs and choices.
+  late final ScriptLibrary library = ScriptLibrary(
+    changed: () => _emit('library', const [], long: true),
+    log: log,
+  );
+
+  /// A press of the player is the reason that a function runs.
+  bool get pressed => _pressed;
+  bool _pressed = false;
+
   void _input(ScriptRun r, LuaFunction f, UiEvent e) {
     if (_session != null && !r.plays) return;
     final v = e.value;
-    _apart(
+    // A script opens and closes its screens itself too.
+    _asPress(
+      e.action != 'open' && e.action != 'close',
       () => _call(r, f, [
         luaString(e.item),
         luaString(e.action),
         v is String ? luaString(v) : v,
       ]),
     );
+  }
+
+  /// Runs [body] apart. Its functions may start an episode with [press].
+  void _asPress(bool press, void Function() body) {
+    final before = _pressed;
+    _pressed = press;
+    try {
+      _apart(body);
+    } finally {
+      _pressed = before;
+    }
+  }
+
+  /// Starts the episode that a script asked for after its function returned.
+  /// In play the player is asked first. Returns false when it cannot.
+  bool start(MenuStart s) {
+    final begin = library.onStart;
+    if (begin == null) return false;
+    final c = _session?.controls;
+    if (c != null) return c.askToLeave(() => begin(s));
+    scheduleMicrotask(() => begin(s));
+    return true;
   }
 
   /// The state of the session at the last frame.
@@ -368,7 +408,7 @@ final class PlayerScripts {
     final name = inputName(input);
     if (name == null) return false;
     var taken = false;
-    _apart(() {
+    _asPress(down, () {
       final args = [luaString(name), down];
       for (var i = _runs.length - 1; i >= 0 && !taken; i--) {
         if (_runs[i].plays) taken = _emitTo(_runs[i], event, args) && down;
@@ -382,7 +422,8 @@ final class PlayerScripts {
   bool action(ModAction a, bool down) {
     for (final r in _runs) {
       if (_session == null || r.id != a.mod || !r.plays) continue;
-      _apart(
+      _asPress(
+        down,
         () => _emitTo(r, down ? 'action' : 'actionEnd', [luaString(a.id)]),
       );
       return true;

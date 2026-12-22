@@ -44,6 +44,7 @@ import 'game_catalog.dart';
 import 'jesse_choice.dart';
 import 'licences.dart';
 import 'menu_kit.dart' show uiModDir;
+import 'menu_library.dart';
 import 'menu_look.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
@@ -389,6 +390,7 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
     });
     if (widget.seasons case final given?) {
       seasons.addAll(given);
+      tellLibrary(this);
       _settleVolumes();
       unawaited(_press());
       return scheduleMicrotask(_windowed);
@@ -442,13 +444,16 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
     );
     if (!mounted) return;
     setState(() => seasons[season] = d);
+    tellLibrary(this);
     final marking = readChoiceMarks(widget.stores[season], [
       for (final e in list)
         if (e.isEpisode) (number: e.number, path: e.path, set: e.episodeSet),
     ]);
     unawaited(
       marking.then((m) {
-        if (mounted) setState(() => marks[season] = m);
+        if (!mounted) return;
+        setState(() => marks[season] = m);
+        tellLibrary(this);
       }, onError: (Object _) {}),
     );
   }

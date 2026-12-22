@@ -1048,6 +1048,13 @@ player scripts, and a session that replays an input gives them no events.
   - A choice that is picked on a mod's screen is a click of the game's cursor on the hidden button, five frames long.
     A recording holds the click and replays without the mod. The pointer stays off the hidden buttons otherwise.
   - A replacement that fails is dropped for the session and ours draws again.
+- A call of the part `saves` reads `ScriptLibrary` (`script_library.dart`). The main menu gives it the lists that it read
+  for its own pages (`menu_library.dart`), each time that it reads a season or its choices.
+  - `Player.Start` makes the same start map as the main menu's pages (`ScriptLibrary.startOf`) and refuses one that they
+    would not offer. A point plays in the first free save slot.
+  - It works only while a press of the player runs the function (`PlayerScripts.pressed`). In the main menu the episode
+    starts after the function returned. In play the pause menu opens by the game's own key with the popup Start Episode.
+  - The game reuses the names of its checkpoints. A save whose file is newer than the main menu's lists is refused.
 - The first 20 errors of a script go into the log and the first one with the count onto the mod's page.
 
 #### Menu input and sounds

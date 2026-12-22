@@ -1,0 +1,409 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/menu/choice_record.dart';
+import 'package:mcsm_player/src/app/menu/game_catalog.dart';
+import 'package:mcsm_player/src/app/menu/game_menu.dart' show MenuStart;
+import 'package:mcsm_player/src/app/menu/menu_service.dart';
+import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
+import 'package:mcsm_player/src/app/mods/scripts/script_library.dart';
+import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
+import 'package:mcsm_player/src/app/platform/input_names.dart';
+import 'package:mcsm_player/src/app/platform/mod_actions.dart';
+import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
+
+import 'fake_session.dart';
+
+/// The episodes, playthroughs and choices that the player scripts get, and
+/// the starts that they ask for.
+void main() {
+  late Directory tmp;
+  late String root;
+  late List<String> lines;
+  late PlayerScripts scripts;
+  late List<MenuStart> started;
+
+  void write(String rel, String text) => File('$root/$rel')
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(text);
+
+  void mod(String player, {String parts = 'saves, input, menus'}) {
+    write(
+      'mods/one/metadata.yml',
+      'title: One\nversion: "1.0"\napi: 1\ndependencies: [s9]\n'
+          'player: [$parts]\n',
+    );
+    write('mods/one/player.lua', 'local Player = ...\n$player');
+    PlayerMods.setOn('one', true);
+  }
+
+  List<String> logged() => [
+    for (final l in lines)
+      if (l.startsWith('mod one: ') && !l.endsWith('player.lua starts'))
+        l.substring('mod one: '.length),
+  ];
+
+  /// An episode of season 2 whose folder has both Jesses.
+  LibraryEpisode episode(int n, {bool female = true}) => (
+    entry: CatalogEntry(
+      name: 'ep20${n}_male',
+      path: '$root/game/ep20${n}_male',
+      season: 2,
+      episodeSet: 'Minecraft20$n',
+      scene: '',
+      overlays: {if (female) 'female': '$root/game/ep20${n}_female'},
+    ),
+    title: 'Title $n',
+  );
+
+  MenuSave save(String bundle, {String slot = 'saveslot1.bundle', int n = 1}) =>
+      MenuSave(
+        bundle: bundle,
+        slot: slot,
+        episode: n,
+        date: '2026-12-0$n',
+        project: 'Minecraft20$n',
+        serial: n,
+        mods: const ['Play Time'],
+      );
+
+  /// Gives the lists as the main menu does. `saveslot1` is a male Jesse who
+  /// finished episode 1, `saveslot10` a female one without an end.
+  void take() => scripts.library.take(
+    [episode(1), episode(2), episode(3, female: false)],
+    {
+      2: (
+        data: MenuSeasonData(
+          texts: const {},
+          prefs: const {},
+          saves: [
+            save('_saveslot1_autosave.bundle', n: 2),
+            save('_saveslot1_checkpoint1.bundle'),
+            save('_saveslot10_autosave.bundle', slot: 'saveslot10.bundle'),
+          ],
+          choices: const [
+            MenuChoice(
+              slot: 'saveslot1.bundle',
+              episode: 1,
+              choice: 'Did you\nhelp?',
+              option: 'Yes',
+              percent: 61,
+              image: 'x',
+            ),
+          ],
+          finished: const {
+            'saveslot1.bundle': {1},
+          },
+          jesse: const {'saveslot1.bundle': 7, 'saveslot10.bundle': 1},
+        ),
+        marks: const [
+          MenuMark(
+            slot: 'saveslot1.bundle',
+            episode: 1,
+            option: 'Hello',
+            note: 'Petra will remember that',
+          ),
+        ],
+        store: '$root/store',
+      ),
+    },
+  );
+
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('script_library');
+    root = slashed(tmp.path);
+    write('game/s9/metadata.yml', 'order: 1\n');
+    write('game/ep901/metadata.yml', 'dependencies: [s9]\n');
+    for (final b in [
+      '_saveslot1_autosave',
+      '_saveslot1_checkpoint1',
+      '_saveslot10_autosave',
+    ]) {
+      write('store/bundles/$b.bundle.json', '{}');
+      File(
+        '$root/store/bundles/$b.bundle.json',
+      ).setLastModifiedSync(DateTime(2026));
+    }
+    PlayerMods.root = '$root/mods';
+    lines = [];
+    started = [];
+    scripts = PlayerScripts(log: lines.add);
+    scripts.library.onStart = started.add;
+  });
+
+  tearDown(() {
+    scripts.flush();
+    SessionModErrors.dropPlayer();
+    ModActions.drop();
+    PlayerMods.root = null;
+    SliceOverlays.forgetAll();
+    tmp.deleteSync(recursive: true);
+  });
+
+  /// The start for [s] or the reason that there is none.
+  Object start(ScriptStart s) {
+    try {
+      final m = scripts.library.startOf(s);
+      return {'path': baseNameOf(m.entry.path), ...m.start};
+    } on StartRefused catch (e) {
+      return e.reason;
+    }
+  }
+
+  test('the lists are there once the main menu has read them', () {
+    mod('''
+local function show()
+  local e = Player.Episodes()
+  if not e then return Player.Log("none") end
+  Player.Log(#e .. " " .. e[2].id .. " " .. e[2].title .. " " .. e[2].number)
+  local p = Player.Playthroughs(2)
+  for _, x in ipairs(p) do
+    Player.Log(x.id .. " " .. x.jesse .. " " .. #x.finished .. " " .. #x.saves)
+  end
+  Player.Log(p[1].finished[1] .. " " .. p[1].saves[2].episode .. " " ..
+      p[1].saves[2].mods[1])
+  for _, c in ipairs(Player.Choices("saveslot1.bundle", "ep201")) do
+    Player.Log((c.choice or "-") .. " " .. c.option .. " " ..
+        (c.percent or c.note))
+  end
+  Player.Log(#Player.Choices("saveslot10.bundle", "ep201") .. " " ..
+      tostring(Player.Playthroughs(1)) .. " " ..
+      tostring(Player.Branches("ep201")))
+end
+show()
+Player.On("library", show)
+''');
+    scripts.menuShown();
+    expect(logged(), ['none']);
+    lines.clear();
+    take();
+    expect(logged(), [
+      '3 ep202 Title 2 2',
+      'saveslot1.bundle male 1 2',
+      'saveslot10.bundle female 0 1',
+      'ep201 ep202 Play Time',
+      'Did you help? Yes 61',
+      '- Hello Petra will remember that',
+      '0 nil nil',
+    ]);
+  });
+
+  test('the branch table is the one that the cook made', () {
+    write('game/ep201_male/cooked/branches.json', '{"format":1,"keys":{}}');
+    mod('''
+Player.On("library", function()
+  Player.Log(Player.Branches("ep201").format)
+  Player.Branches("ep299")
+end)
+''');
+    scripts.menuShown();
+    take();
+    expect(logged().first, '1');
+    expect(lines.last, contains("there is no episode 'ep299'"));
+  });
+
+  test('the starts of the main menu', () {
+    take();
+    expect(
+      start(
+        const ScriptStart(episode: 'ep201', playthrough: 'saveslot1.bundle'),
+      ),
+      {'path': 'ep201_male', 'kind': 'episode', 'slot': 'saveslot1.bundle'},
+    );
+    // The playthrough's Jesse decides on the overlay.
+    expect(
+      start(
+        const ScriptStart(episode: 'ep202', playthrough: 'saveslot10.bundle'),
+      ),
+      {
+        'path': 'ep202_female',
+        'kind': 'episode',
+        'slot': 'saveslot10.bundle',
+        'choices': 'save',
+      },
+    );
+    expect(
+      start(
+        const ScriptStart(
+          episode: 'ep202',
+          fresh: true,
+          jesse: 'female',
+          choices: 'b',
+        ),
+      ),
+      {
+        'path': 'ep202_female',
+        'kind': 'episode',
+        'slot': 'saveslot11.bundle',
+        'jesse': 1,
+        'choices': 'B',
+      },
+    );
+    expect(
+      start(
+        const ScriptStart(episode: 'ep202', save: '_saveslot1_autosave.bundle'),
+      ),
+      {
+        'path': 'ep202_male',
+        'kind': 'continue',
+        'save': '_saveslot1_autosave.bundle',
+        'slot': 'saveslot1.bundle',
+      },
+    );
+  });
+
+  test('a start that the main menu would not offer has a reason', () {
+    expect(
+      start(const ScriptStart(episode: 'ep201', fresh: true)),
+      "there is no episode 'ep201'",
+    );
+    take();
+    expect(
+      {
+        for (final s in const [
+          ScriptStart(episode: 'ep201'),
+          ScriptStart(
+            episode: 'ep201',
+            playthrough: 'saveslot1.bundle',
+            fresh: true,
+          ),
+          ScriptStart(episode: 'ep201', playthrough: 'saveslot2.bundle'),
+          ScriptStart(
+            episode: 'ep201',
+            playthrough: 'saveslot1.bundle',
+            jesse: 'male',
+          ),
+          ScriptStart(episode: 'ep201', fresh: true, jesse: 'nobody'),
+          ScriptStart(episode: 'ep202', fresh: true, choices: 'own'),
+          ScriptStart(episode: 'ep202', fresh: true, choices: 'c'),
+          ScriptStart(episode: 'ep203', playthrough: 'saveslot10.bundle'),
+          ScriptStart(episode: 'ep201', save: '_saveslot9_autosave.bundle'),
+          ScriptStart(episode: 'ep201', save: '_saveslot1_autosave.bundle'),
+          ScriptStart(
+            episode: 'ep202',
+            save: '_saveslot1_autosave.bundle',
+            point: 1,
+          ),
+          ScriptStart(
+            episode: 'ep201',
+            fresh: true,
+            import: 'saveslot1.bundle',
+          ),
+        ])
+          start(s),
+      },
+      {
+        "it needs either 'playthrough' or 'new'",
+        "there is no playthrough 'saveslot2.bundle'",
+        'a playthrough keeps its Jesse',
+        "there is no Jesse 'nobody'",
+        'a new playthrough has no choices of its own',
+        "'c' is not one of own, random, a, b",
+        "the episode is not converted for the Jesse 'female'",
+        "there is no save '_saveslot9_autosave.bundle'",
+        "the save '_saveslot1_autosave.bundle' is of another episode",
+        "'save', 'point' and 'choices' do not go together",
+        "there is no playthrough 'saveslot1.bundle' to import",
+      },
+    );
+  });
+
+  test('a save that the game wrote again since is no start', () {
+    take();
+    final f = File('$root/store/bundles/_saveslot1_checkpoint1.bundle.json')
+      ..setLastModifiedSync(DateTime.now().add(const Duration(minutes: 1)));
+    const s = ScriptStart(
+      episode: 'ep201',
+      save: '_saveslot1_checkpoint1.bundle',
+    );
+    expect(
+      start(s),
+      "the save '_saveslot1_checkpoint1.bundle' changed during play",
+    );
+    f.deleteSync();
+    expect(start(s), contains('changed during play'));
+  });
+
+  const go = '''
+local function go()
+  Player.Log(tostring(Player.Start{episode = "ep201", new = true}))
+end
+''';
+
+  test('only a press of the player starts an episode', () async {
+    mod('''
+$go
+Player.On("library", go)
+Player.OnInput("page", function(item, action)
+  if action ~= "close" then go() end
+end)
+''');
+    write(
+      'mods/one/screens/page.rfwtxt',
+      'import core;\n'
+          'widget root = SizedBox();\n',
+    );
+    scripts.menuShown();
+    take();
+    expect(lines.last, contains('only in a function that a press of the'));
+    lines.clear();
+    scripts.screens.post(const UiEvent('one.page', 'x', 'press'));
+    expect(logged(), ['true']);
+    // The start comes after the function returned.
+    expect(started, isEmpty);
+    await Future<void>.delayed(Duration.zero);
+    expect(started.single.start, {
+      'kind': 'episode',
+      'slot': 'saveslot11.bundle',
+      'jesse': 7,
+    });
+  });
+
+  test('in play the player is asked first', () async {
+    mod('''
+$go
+Player.On("key", function(key, down) if key == "h" then go() end end)
+''');
+    scripts.menuShown();
+    take();
+    final s = FakeSession('$root/game/ep901');
+    scripts
+      ..opened(s)
+      ..input(inputNamed('h')!, true);
+    expect(logged(), ['true']);
+    await Future<void>.delayed(Duration.zero);
+    expect(started, isEmpty);
+    s.controls.leave!();
+    expect(started, hasLength(1));
+    // Letting the key go is no press.
+    lines.clear();
+    scripts.input(inputNamed('h')!, false);
+    expect(lines.single, contains('only in a function'));
+    expect(started, hasLength(1));
+  });
+
+  test('a call without the part and wrong fields are errors', () {
+    mod('Player.On("library", function() end)', parts: 'input');
+    scripts.menuShown();
+    expect(lines.last, contains('player: [input, saves]'));
+    mod('''
+Player.On("key", function(key, down)
+  local t = {a = {new = true}, b = {episode = 1}, c = {episode = "ep201", x = 1}}
+  Player.Start(t[key])
+end)
+''');
+    PlayerMods.forget();
+    scripts.sync(force: true);
+    take();
+    scripts.opened(FakeSession('$root/game/ep901'));
+    String reason(String key) {
+      scripts.input(inputNamed(key)!, true);
+      return lines.last;
+    }
+
+    expect(reason('a'), contains("'episode' is missing"));
+    expect(reason('b'), contains("'episode' has a wrong value"));
+    expect(reason('c'), contains("there is no field 'x'"));
+  });
+}

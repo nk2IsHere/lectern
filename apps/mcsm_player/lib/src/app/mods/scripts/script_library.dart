@@ -1,0 +1,243 @@
+// The episodes, playthroughs and choices as the player scripts see them, and
+// the starts that they ask for. The main menu reads the stores and hands its
+// lists over (docs/areas/player.md, "Player scripts").
+import 'dart:convert';
+import 'dart:io' show File;
+
+import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show stripMarkup;
+
+import '../../menu/choice_record.dart' show MenuMark;
+import '../../menu/game_catalog.dart';
+import '../../menu/game_menu.dart' show MenuStart;
+import '../../menu/jesse_choice.dart';
+import '../../menu/menu_service.dart';
+import '../../menu/playthrough.dart' show nextFreeSlot;
+import '../../realtime/skip_rows.dart' show gamePointsOf;
+
+/// An episode of the game folder with its [title] in the menu's words.
+typedef LibraryEpisode = ({CatalogEntry entry, String title});
+
+/// A season as the main menu read it, with the folder of its saves. The
+/// choices are null while they are read.
+typedef LibrarySeason = ({
+  MenuSeasonData data,
+  List<MenuMark>? marks,
+  String? store,
+});
+
+/// The reason that a start cannot be made, for the script that asked.
+final class StartRefused implements Exception {
+  const StartRefused(this.reason);
+  final String reason;
+}
+
+/// A start that a script asks for, the fields of `Player.Start`.
+final class ScriptStart {
+  const ScriptStart({
+    required this.episode,
+    this.playthrough,
+    this.fresh = false,
+    this.save,
+    this.point,
+    this.jesse,
+    this.choices,
+    this.import,
+  });
+
+  final String episode;
+  final String? playthrough, save, jesse, choices, import;
+
+  /// A new playthrough (`new`).
+  final bool fresh;
+
+  /// The number of a game point.
+  final int? point;
+}
+
+/// The `choices` of `Player.Start` with the values of a new game's start.
+const startChoices = {'own': 'save', 'random': 'random', 'a': 'A', 'b': 'B'};
+
+final class ScriptLibrary {
+  ScriptLibrary({required void Function() changed, required this.log})
+    : _changed = changed;
+
+  final void Function() _changed;
+  final void Function(String line) log;
+
+  /// The episodes in story order, or null until the main menu showed.
+  List<LibraryEpisode>? episodes;
+  Map<int, LibrarySeason> seasons = const {};
+
+  /// Starts an episode as the main menu does.
+  void Function(MenuStart start)? onStart;
+
+  /// The time that the main menu gave its lists.
+  DateTime _taken = DateTime(0);
+
+  /// Takes the main menu's lists.
+  void take(List<LibraryEpisode> episodes, Map<int, LibrarySeason> seasons) {
+    _taken = DateTime.now();
+    this.episodes = episodes;
+    this.seasons = seasons;
+    _changed();
+  }
+
+  LibraryEpisode? episode(String id) =>
+      episodes?.where((e) => idOf(e.entry) == id).firstOrNull;
+
+  /// The id of an episode, such as `ep201`, as `Player.Session` gives it.
+  static String idOf(CatalogEntry e) => e.declared?.slice.name ?? e.name;
+
+  /// The ids of [season]'s playthroughs in the order of their slots.
+  List<String> playthroughs(int season) {
+    final d = seasons[season]?.data;
+    if (d == null) return const [];
+    int number(String slot) =>
+        int.tryParse(RegExp(r'\d+').firstMatch(slot)?[0] ?? '') ?? 1;
+    return {for (final s in d.saves) s.slot, ...d.jesse.keys}.toList()
+      ..sort((a, b) => number(a) - number(b));
+  }
+
+  /// The game points of [e], or null while they are read. The lists count as
+  /// changed once they are there.
+  List<DebugMenuEntry>? points(LibraryEpisode e) =>
+      gamePointsOf(e.entry.path, _changed, log: log);
+
+  final _branches = <String, Object?>{};
+
+  /// The branch table of [e] as JSON values, or null without one.
+  Object? branches(LibraryEpisode e) => _branches.putIfAbsent(e.entry.name, () {
+    final f = sliceGameFile(e.entry.path, 'cooked/branches.json');
+    return f == null ? null : jsonDecode(f.readAsString());
+  });
+
+  /// The text of a list without the game's markup.
+  static String plain(String text) =>
+      stripMarkup(text).replaceAll('\n', ' ').trim();
+
+  /// The start that [s] asks for. It throws [StartRefused] for one that the
+  /// menu would not offer. No start writes over a save.
+  MenuStart startOf(ScriptStart s) {
+    final e = episode(s.episode);
+    if (e == null) {
+      throw StartRefused("there is no episode '${s.episode}'");
+    }
+    final season = e.entry.season;
+    final read = seasons[season];
+    if (read == null) throw const StartRefused('the saves are being read');
+    final data = read.data;
+    if ([s.save, s.point, s.choices ?? s.import].nonNulls.length > 1) {
+      throw const StartRefused(
+        "'save', 'point' and 'choices' do not go together",
+      );
+    }
+    if (s.save case final id?) {
+      final save = data.saves.where((x) => x.bundle == id).firstOrNull;
+      if (save == null) throw StartRefused("there is no save '$id'");
+      if (save.project.toLowerCase() != e.entry.episodeSet.toLowerCase()) {
+        throw StartRefused("the save '$id' is of another episode");
+      }
+      // The game reuses the names of its checkpoints as it plays on.
+      final file = File('${read.store}/bundles/$id.json');
+      if (!file.existsSync() || file.lastModifiedSync().isAfter(_taken)) {
+        throw StartRefused("the save '$id' changed during play");
+      }
+      return _playable(e.entry, data.jesse[save.slot], {
+        'kind': 'continue',
+        'save': save.bundle,
+        'slot': save.slot,
+      });
+    }
+    if (s.point case final n?) {
+      final all = points(e);
+      if (all == null) throw const StartRefused('the points are being read');
+      final d = n < 1 || n > all.length ? null : all[n - 1];
+      if (d?.script == null) {
+        throw StartRefused("the episode '${s.episode}' has no point $n");
+      }
+      return _playable(e.entry, _look(season, s.jesse), {
+        'kind': 'debug',
+        'script': d!.script,
+        'command': ?d.command,
+        'slot': nextFreeSlot(read.store),
+      });
+    }
+    final slot = s.playthrough;
+    if ((slot == null) != s.fresh) {
+      throw const StartRefused("it needs either 'playthrough' or 'new'");
+    }
+    if (slot != null && !playthroughs(season).contains(slot)) {
+      throw StartRefused("there is no playthrough '$slot'");
+    }
+    if (slot != null && s.jesse != null) {
+      throw const StartRefused('a playthrough keeps its Jesse');
+    }
+    final look = slot == null
+        ? _look(season, s.jesse) ?? defaultJesse(season)
+        : null;
+    final Object? choices;
+    if (e.entry.number > 1) {
+      if (s.import != null) {
+        throw const StartRefused("'import' is for the first episode");
+      }
+      final mode = s.choices ?? (slot == null ? 'random' : 'own');
+      choices = startChoices[mode];
+      if (choices == null) {
+        throw StartRefused(
+          "'$mode' is not one of ${startChoices.keys.join(', ')}",
+        );
+      }
+      if (slot == null && mode == 'own') {
+        throw const StartRefused('a new playthrough has no choices of its own');
+      }
+    } else {
+      choices = s.import == null ? null : _import(season, s.import!);
+    }
+    return _playable(e.entry, look ?? data.jesse[slot], {
+      'kind': 'episode',
+      'slot': slot ?? nextFreeSlot(read.store),
+      'jesse': ?look,
+      'choices': ?choices,
+    });
+  }
+
+  /// The first look of the Jesse [voice] in [season], or null without one.
+  static int? _look(int season, String? voice) {
+    if (voice == null) return null;
+    for (final n in jesseChoices(season)) {
+      if (jesseVoice(season, n) == voice) return n;
+    }
+    throw StartRefused("there is no Jesse '$voice'");
+  }
+
+  /// The choices of the playthrough [slot] of the season that [season]
+  /// follows, as the main menu gives them to a new game.
+  String _import(int season, String slot) {
+    final d = gameDeclarations();
+    final from = d.seasonNumber(d.seasonAt(season)?.follows ?? '');
+    final store = seasons[from]?.store;
+    if (store == null || !playthroughs(from).contains(slot)) {
+      throw StartRefused("there is no playthrough '$slot' to import");
+    }
+    return 'import:${RegExp(r'\d+').firstMatch(slot)?[0] ?? 1}:$store';
+  }
+
+  /// The start in the overlay of the Jesse [look].
+  static MenuStart _playable(
+    CatalogEntry entry,
+    int? look,
+    Map<String, Object?> start,
+  ) {
+    final voice = look == null ? null : jesseVoice(entry.season, look);
+    if (voice != null && !entry.holds(voice)) {
+      throw StartRefused("the episode is not converted for the Jesse '$voice'");
+    }
+    final e = voice == null ? entry : entry.withJesse(voice);
+    if (e.problem != null) {
+      throw const StartRefused('the episode cannot be played as it is');
+    }
+    return (entry: e, start: start);
+  }
+}

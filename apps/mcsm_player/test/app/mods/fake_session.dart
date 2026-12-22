@@ -19,6 +19,13 @@ final class FakeControls implements ScriptControls {
     return true;
   }
 
+  void Function()? leave;
+  @override
+  bool askToLeave(void Function() onYes) {
+    leave = onYes;
+    return true;
+  }
+
   @override
   void click(Offset at) => calls.add(
     'click ${at.dx.toStringAsFixed(3)} ${at.dy.toStringAsFixed(3)}',

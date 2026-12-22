@@ -250,6 +250,64 @@ game would show ours.
   mistake.
 - When two mods replace the same screen, the higher one in the order draws. The page of the other one says that.
 
+### Playthroughs and episodes
+
+These calls and the event `library` need `player: [saves]` in `metadata.yml`. An episode has an id such as `ep201` and a
+playthrough one such as `saveslot1.bundle`, as `Player.Session` gives them.
+
+| Call | Result |
+|---|---|
+| `Player.Episodes()` | A list with the `id`, `season`, `number` and `title` of each episode. `ready` is false for one that cannot be played |
+| `Player.Playthroughs(season)` | A list with the `id` and `season` of each playthrough, its `jesse`, `male` or `female`, the ids of the `finished` episodes and its `saves` |
+| `Player.Choices(playthrough, episode)` | The choices that Your Choices shows. Each has its `option` and either the `choice` with the `percent` of players or the `note` that the game showed |
+| `Player.Points(episode)` | The prepared places in an episode: `number`, `title` and `group` |
+| `Player.Branches(episode)` | The episode's [branch table](formats/port/branches.md), or nil without one |
+| `Player.Start(t)` | Starts an episode with the fields of the next table. False when it cannot |
+
+| Event | Values | Time |
+|---|---|---|
+| `library` | | Lectern read a list again |
+
+A save has its `id`, its `episode`, its `date` and the titles of the `mods` that ran as the game made it. The oldest is
+the first.
+
+The calls give nil until Lectern has read the lists, which it does each time the main menu shows. Use them in the event
+`library`. During play they show the lists as the main menu read them.
+
+| Field | Value |
+|---|---|
+| `episode` | The episode's id |
+| `playthrough` | The playthrough that plays it from its beginning |
+| `new` | true for a new playthrough |
+| `save` | The id of a save to go on from, without `playthrough` and `new` |
+| `point` | The number of a point. It always plays in a new playthrough |
+| `jesse` | `male` or `female` for a new playthrough |
+| `choices` | The earlier choices from the second episode on: `own`, `random`, `a` or `b`. A playthrough takes its `own` ones and a new one `random` ones without it |
+| `import` | A playthrough of the season before, whose choices a new first episode takes |
+
+```lua
+local Player = ...
+
+Player.On("library", function()
+  for i, e in ipairs(Player.Episodes() or {}) do
+    Player.SetItem("episodes", "list#" .. i, "title", e.title)
+  end
+end)
+Player.OnInput("episodes", function(item, action)
+  local n = tonumber(item:match("^list#(%d+)$"))
+  if n and action == "press" then
+    Player.Start{episode = Player.Episodes()[n].id, new = true}
+  end
+end)
+```
+
+- `Player.Start` works only inside a function that a press of the player calls: `key`, `pad`, `action` or the event of a
+  screen. A mod cannot start an episode by itself.
+- During play Lectern asks the player first. A true result then means that the question shows.
+- No call deletes or renames a save. A start from the beginning of an episode in a playthrough lets the game go on in
+  that playthrough, as the main menu's does.
+- A save that the game wrote again since the main menu showed cannot be started during play.
+
 ## Options
 
 `options.yml` is a list. The Mods page shows a row for each entry.
