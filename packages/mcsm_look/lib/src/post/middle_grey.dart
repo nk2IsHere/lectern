@@ -1,5 +1,6 @@
-// The brightness that a scene's shipped grading gives a middle grey. A look
-// that grades in its place keeps it as the scene's own exposure.
+// The brightness that a scene's shipped grading gives a middle grey and the
+// colour that it gives a dark and a bright one. A look that grades in its
+// place keeps them as the scene's own exposure and mood.
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -11,15 +12,19 @@ import 'extended_range.dart' show rationalAt;
 /// The linear light of a middle grey.
 const middleGrey = 0.18;
 
+/// The linear light of the greys that give the colour of the shadows and of
+/// the highlights.
+const darkGrey = 0.03, brightGrey = 0.5;
+
 // alloc-cold: a change of the scene's grading.
-/// Returns the stops by which the grading of the `FramePost` block [post]
-/// brightens [middleGrey], from [least] to −[least]. The grading works on
-/// display values when [displayValues] is true. The vignette and the levels
-/// of the frame's edges are left out.
-double middleGreyStops(
-  Uint8List post, {
+/// Returns the linear light that the grading of the `FramePost` block [post]
+/// gives a grey of the linear light [light]. The grading works on display
+/// values when [displayValues] is true. The vignette and the levels of the
+/// frame's edges are left out.
+List<double> gradedGrey(
+  Uint8List post,
+  double light, {
   required bool displayValues,
-  double least = -2,
 }) {
   final f = Float32List.sublistView(post, 0, framePostVec4s * 16);
   double segment(
@@ -37,7 +42,7 @@ double middleGreyStops(
 
   List<double> row(int at) => f.sublist(at * 4, at * 4 + 4);
   final flags = row(0), tonemap = row(2), levels = row(17);
-  final grey = displayValues ? _display(middleGrey) : middleGrey;
+  final grey = displayValues ? _display(light) : light;
   final c = [grey, grey, grey];
   if (flags[0] > 0.5) {
     final cut = row(11);
@@ -51,8 +56,7 @@ double middleGreyStops(
       );
     }
   }
-  double luminance() => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
-  final l = luminance();
+  final l = _luminance(c);
   for (var k = 0; k < 3; k++) {
     c[k] = switch (flags[1].round()) {
       1 => c[k] * tonemap[3] + tonemap[k],
@@ -65,11 +69,46 @@ double middleGreyStops(
       c[k] = math.pow(v, levels[2]).toDouble();
     }
   }
-  var out = math.max(luminance(), 0.0);
-  if (displayValues) out = _linear(out);
+  for (var k = 0; k < 3; k++) {
+    c[k] = math.max(c[k], 0);
+    if (displayValues) c[k] = _linear(c[k]);
+  }
+  return c;
+}
+
+double _luminance(List<double> c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+
+// alloc-cold: a change of the scene's grading.
+/// Returns the stops by which the grading of [post] brightens [middleGrey],
+/// from [least] to −[least].
+double middleGreyStops(
+  Uint8List post, {
+  required bool displayValues,
+  double least = -2,
+}) {
+  final out = _luminance(
+    gradedGrey(post, middleGrey, displayValues: displayValues),
+  );
   if (out <= 0) return least;
   final stops = math.log(out / middleGrey) / math.ln2;
   return stops.clamp(least, -least);
+}
+
+// alloc-cold: a change of the scene's grading.
+/// Writes the colour that the grading of [post] gives a grey of the linear
+/// light [light] into [cast], as factors with the luminance 1.
+void castOf(
+  Uint8List post,
+  double light,
+  Float64List cast, {
+  required bool displayValues,
+}) {
+  final c = gradedGrey(post, light, displayValues: displayValues);
+  final l = _luminance(c);
+  for (var k = 0; k < 3; k++) {
+    // A curve that cuts a channel off gives no colour to keep.
+    cast[k] = l <= 1e-4 ? 1 : (c[k] / l).clamp(0.4, 2.5);
+  }
 }
 
 /// The [middleGreyStops] of the last `FramePost` block, for a caller that
@@ -77,6 +116,9 @@ double middleGreyStops(
 final class KeptGreyStops {
   Float32List? _post;
   double _stops = 0;
+
+  /// The colours of [castOf] for [darkGrey] and [brightGrey].
+  final shadows = Float64List(3), highlights = Float64List(3);
 
   /// Returns the stops of [post], worked out again when it changes. The
   /// caller must not write to [post] later.
@@ -88,10 +130,10 @@ final class KeptGreyStops {
   // alloc-cold: a change of the scene's grading.
   double _again(Float32List post, bool displayValues) {
     _post = post;
-    return _stops = middleGreyStops(
-      Uint8List.sublistView(post),
-      displayValues: displayValues,
-    );
+    final p = Uint8List.sublistView(post);
+    castOf(p, darkGrey, shadows, displayValues: displayValues);
+    castOf(p, brightGrey, highlights, displayValues: displayValues);
+    return _stops = middleGreyStops(p, displayValues: displayValues);
   }
 }
 

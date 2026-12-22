@@ -95,6 +95,8 @@ extension _TtModLook on LookPasses {
         post.framePost(carry: false),
         displayValues: true,
       );
+      f.shadowCast.setAll(0, _modGrey.shadows);
+      f.highlightCast.setAll(0, _modGrey.highlights);
     }
     final graded = _pass(
       'post_color',

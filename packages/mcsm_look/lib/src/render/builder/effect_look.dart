@@ -82,6 +82,8 @@ void lookGrade(
   }
   if (!same) _toneStops = _stopsOf(f, features, post);
   i.gradingStops = _toneStops;
+  i.shadowCast.setAll(0, _shadowCast);
+  i.highlightCast.setAll(0, _highlightCast);
   look.passes.grade(i, into);
 }
 
@@ -104,6 +106,8 @@ const _toneMembers = [
 // alloc: once
 final _tone = Float32List(55);
 double _toneStops = 0;
+// alloc: once
+final _shadowCast = Float64List(3), _highlightCast = Float64List(3);
 List<String> _toneFeatures = const [];
 
 bool _sameFeatures(List<String> features) {
@@ -118,10 +122,10 @@ bool _sameFeatures(List<String> features) {
 // alloc-cold: a change of the scene's grading.
 double _stopsOf(BuildFrame f, List<String> features, Uint8List post) {
   _toneFeatures = features;
-  return middleGreyStops(
-    framePostOfExe(post, f.index.members[13]!, 1, features),
-    displayValues: false,
-  );
+  final p = framePostOfExe(post, f.index.members[13]!, 1, features);
+  castOf(p, darkGrey, _shadowCast, displayValues: false);
+  castOf(p, brightGrey, _highlightCast, displayValues: false);
+  return middleGreyStops(p, displayValues: false);
 }
 
 void _fill(BuildFrame f, LookInputs i, int frame) {
