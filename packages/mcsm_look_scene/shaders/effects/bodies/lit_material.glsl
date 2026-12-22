@@ -10,37 +10,7 @@ const float LIT_BRIGHTEST = 8.0;
 // The share of the relief that the diffuse light sees.
 const float LIT_DIFFUSE_RELIEF = 0.33;
 
-struct LitMaterial {
-  // The side of the block, the normal of the highlights and the reflection
-  // and the one of the diffuse light
-  vec3 side;
-  vec3 normal;
-  vec3 diffuseNormal;
-  vec3 diffuse;
-  // The reflectance at a right angle
-  vec3 f0;
-  float roughness;
-  // The shares of the reflected sky and of the highlights that the surface
-  // shows
-  float polish;
-  vec3 gleam;
-  vec3 emissive;
-  float glow;
-  // The colour of the light that comes through the surface, black for a
-  // solid block
-  vec3 through;
-};
-
-// The base texture's coordinates in texels and the way in the world along a
-// texel of each direction.
-struct LitGrid {
-  vec2 at;
-  vec2 texel;
-  vec3 u;
-  vec3 v;
-  // The texels per pixel
-  float footprint;
-};
+#include "bodies/lit_types.glsl"
 
 float litBits(uint word, int at, int count) {
   return float(bitfieldExtract(word, at, count)) / float((1u << uint(count)) - 1u);
@@ -135,6 +105,7 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
     o.diffuseNormal = normalize(side - LIT_DIFFUSE_RELIEF * relief * tilt);
   }
 
+  o.mirror = o.normal;
   o.diffuse = m.albedo * (1.0 - metal);
   o.f0 = mix(vec3(Scene.lookSurface.x), colour, metal);
   float smoothness = 1.0 - o.roughness;

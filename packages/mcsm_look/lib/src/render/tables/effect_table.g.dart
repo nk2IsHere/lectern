@@ -158,6 +158,22 @@ const effectTable = <String, EffectInfo>{
       (name: 'SHIPPED', id: 7),
     ],
   ),
+  'mesh/mesh_water': EffectInfo(
+    'mesh/mesh_clustered.vert',
+    'mesh/mesh_water.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'PULLED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'TANGENT', values: [0, 1], vertex: true, pixel: false),
+      (name: 'UV1', values: [0, 1], vertex: true, pixel: false),
+      (name: 'LIGHTMAP', values: [0, 1], vertex: true, pixel: true),
+      (name: 'ENLIGHTEN', values: [0, 1], vertex: true, pixel: true),
+      (name: 'CIN_LIGHTING', values: [0, 1], vertex: true, pixel: true),
+      (name: 'DATA', values: [0, 1, 2], vertex: false, pixel: true),
+      (name: 'AIR', values: [0, 1], vertex: false, pixel: true),
+    ],
+    constants: [(name: 'SHADING', id: 1), (name: 'ENV_KEY_LIGHT', id: 0)],
+  ),
   'mesh/outline_hull': EffectInfo(
     'mesh/outline_hull.vert',
     'mesh/outline_hull.frag',
@@ -256,6 +272,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'OVER', values: [0, 1], vertex: false, pixel: true),
     ],
   ),
+  'post/scene_copy': EffectInfo('post/screen.vert', 'post/scene_copy.frag'),
   'post/scene_resolve': EffectInfo(
     'post/screen_ndc.vert',
     'post/scene_resolve.frag',

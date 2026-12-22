@@ -21,6 +21,7 @@ final class SurfaceValues {
     this.emissive = 0,
     this.emissiveFrom = 0,
     this.emissiveArea,
+    this.water,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -56,6 +57,45 @@ final class SurfaceValues {
   final List<double>? emissiveArea;
 
   static const mostEmissive = 8.0;
+
+  /// The look of the game's water surfaces with this material, or null to
+  /// keep the shipped one.
+  final WaterValues? water;
+}
+
+/// The look of water. The colour and the speed of the waves are the
+/// material's.
+final class WaterValues {
+  const WaterValues({
+    this.depth = 6,
+    this.waves = 1,
+    this.scale = 1,
+    this.refraction = 0.25,
+    this.roughness = 0.2,
+    this.texture = 0,
+    this.deep = 0.22,
+    this.glitter = 5,
+  });
+
+  /// The way through the water, in units of length, that hides about two
+  /// thirds of the ground.
+  final double depth;
+
+  /// The strength of the waves and the count of the look's own waves per unit
+  /// of length as a factor.
+  final double waves, scale;
+
+  /// The strength of the refraction and of the texture on the water.
+  final double refraction, texture;
+  final double roughness;
+
+  /// The strength of the highlights of the sun and the lamps on the texels of
+  /// the surface. A greater [roughness] makes more texels flash.
+  final double glitter;
+
+  /// The brightness of deep water as a factor of the light that shallow water
+  /// scatters.
+  final double deep;
 }
 
 /// The bits of the standard block that hold [SurfaceValues], as
@@ -135,6 +175,20 @@ final class SurfaceLight {
   /// reflects, and the factor of the blocks' relief.
   double skyline = 0, relief = 1;
 
+  /// The strength of the web of light that water bundles on the ground under
+  /// it, up to 4, its cells per unit of length, up to 16, and the speed of its
+  /// waves, up to 4.
+  double caustics = 1, causticCells = 2, causticSpeed = 1;
+
+  /// The share of that web, up to 1, on every block of a scene that lies
+  /// under water.
+  double causticsBelow = 0;
+
+  /// The factors of the scene's water colour, up to 2, and of the depth at
+  /// which the water hides its ground.
+  List<double> water = const [1, 1, 1];
+  double waterDepth = 1;
+
   /// The view depth at which the look's air ends (LookInputs.air), 0
   /// without one, and the share of the air before the sky.
   double airEnd = 0, airSky = 1;
@@ -152,6 +206,33 @@ final class SurfaceLight {
     reflectance, bloomFrom, skyline, relief,
   ]);
 
+  // The bits of four numbers from 0 to 1, whose last one stays below the bits
+  // of a number that is none.
+  static double _pack(double a, double b, double c, double d) {
+    int byte(double v, int most) => (v.clamp(0, 1) * most).round();
+    return (ByteData(4)..setUint32(
+          0,
+          byte(a, 255) |
+              byte(b, 255) << 8 |
+              byte(c, 255) << 16 | //
+              byte(d, 126) << 24,
+        ))
+        .getFloat32(0);
+  }
+
+  late final double _caustics = _pack(
+    caustics / 4,
+    causticCells / 16,
+    causticSpeed / 4,
+    causticsBelow,
+  );
+  late final double _water = _pack(
+    water[0] / 2, //
+    water[1] / 2,
+    water[2] / 2,
+    0,
+  );
+
   /// Writes the values into the block [scene]. They no longer change after
   /// the first call.
   void write(Float32List scene) {
@@ -165,11 +246,18 @@ final class SurfaceLight {
     // The exe's block ends after the first member of this row.
     scene
       ..[airAt] = airEnd
-      ..[airAt + 1] = airSky;
+      ..[airAt + 1] = airSky
+      ..[airAt + 2] = waterDepth
+      ..[waterAt] = _caustics
+      ..[waterAt + 1] = _water;
   }
 
   /// The float of BufferScene that holds [airEnd], before [airSky].
   static const airAt = 97;
+
+  /// The two floats for the water that the exe's block leaves empty, with four
+  /// numbers of 8 bits each. [waterDepth] follows [airSky].
+  static const waterAt = 70;
 }
 
 /// The surfaces of a look. Another object of a look means other values.

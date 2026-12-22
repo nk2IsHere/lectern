@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mcsm_look/src/render/builder/clustered_effect.dart';
+import 'package:mcsm_look/src/render/builder/water_effect.dart';
 import 'package:test/test.dart';
 
 import '../../tool/effect_table.dart';
@@ -160,6 +161,28 @@ void main() {
       expect(_resources(resolved), _resources(interface), reason: '$v');
     }
   });
+
+  test("the pixel interface of water is mesh_water.frag's", () {
+    final fs = File('$effectsDir/mesh/mesh_water.frag').readAsStringSync();
+    for (var form = 0; form < 48; form++) {
+      final v = {
+        'LIGHTMAP': form & 1,
+        'ENLIGHTEN': form >> 1 & 1,
+        'CIN_LIGHTING': form >> 2 & 1,
+        'AIR': form >> 3 & 1,
+        'DATA': form >> 4,
+      };
+      final resolved = _resolve(fs, v);
+      final interface = waterPixelInterface(
+        lightmap: v['LIGHTMAP'] == 1,
+        enlighten: v['ENLIGHTEN'] == 1,
+        cinematic: v['CIN_LIGHTING'] == 1,
+        air: v['AIR'] == 1,
+      );
+      expect(_blocks(resolved), _blocks(interface), reason: '$v');
+      expect(_resources(resolved), _resources(interface), reason: '$v');
+    }
+  });
 }
 
 /// The uniform blocks that [text] declares, those of its included buffer
@@ -173,6 +196,10 @@ Set<String> _blocks(String text) => {
       '$effectsDir/bodies/buffer_${m[1]}.glsl',
     ).readAsStringSync().split('uniform ')[1].split(' ').first,
   if (text.contains('#include "bodies/look_values.glsl"')) 'BufferScene',
+  if (text.contains('#include "bodies/look_water.glsl"')) ...[
+    'BufferWater',
+    'BufferMaterialMain',
+  ],
   if (text.contains('#include "bodies/standard_block.glsl"'))
     'BufferMaterialBase',
 };

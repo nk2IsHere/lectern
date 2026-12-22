@@ -385,8 +385,9 @@ The surfaces of a look (`FrameLookPasses.surfaces`, `surface_look.dart`) are for
 physically based values and each scene the strength of its lights. A diffuse or specular standard material under the
 clustered lights then draws its main pass with the pixel stage `mesh/mesh_lit` in the place of `mesh/mesh_clustered`,
 characters in their rigs among them (`builder/lit_effect.dart`). A material with a vertex function, such as leaves in
-the wind, keeps the vertex stage of its library form and takes the same pixel stage. Custom surfaces such as water and
-lava, unlit skies and the UI views keep the shipped programs. The values are in bits of the standard block that the
+the wind, keeps the vertex stage of its library form and takes the same pixel stage. The custom surfaces of the game's
+water take `mesh/mesh_water`. Other custom surfaces such as lava, unlit skies and the UI views keep the shipped
+programs. The values are in bits of the standard block that the
 shipped programs leave at zero (`SurfaceBits`) and the light is in rows of BufferScene that only the exe's line drawing
 and its old fog read (`SurfaceLight`, `bodies/look_values.glsl`). Other surfaces than the last frame's make every mesh
 draw anew (`takeSurfaces`).
@@ -411,6 +412,29 @@ draw anew (`takeSurfaces`).
   shipped smooth shadow with a harder edge.
 - **Glow.** The second target of the main pass receives the glow in x and the share of a bright highlight in y.
 
+`mesh_water` draws the six custom surfaces that all scenes of S2 use for their blended water. `waterSurface` tells them
+by their two textures and their members (`builder/water_effect.dart`). The vertex stage and the material's block stay
+those of the library form. `BufferWater` tells the shader the place of each member in that block and holds the look's
+values.
+
+- **Colour.** The water is clear and the old texture is off (`texture`). The way of the light from the surface to the
+  opaque depth behind it takes out red first and adds the scene's own water colour. Water with nothing modelled below
+  has the far plane or a distant background behind it and reads as deep water for this reason. A side that is not flat
+  is falling water, which counts as a sheet half a metre thick and keeps a part of its texture.
+- **Glitter.** Each texel of the surface, 16 per block, has a normal of its own that turns with the time and repeats per
+  block. The sun and the lamps flash on the texels that mirror them. The cells double with the distance to stay above
+  the size of a pixel.
+- **Waves.** The two moving layers of the game's normal map and six sine waves tilt the normals of the reflection and
+  of the refraction. No vertex moves. The reflected sky takes the fog's colour at the horizon and is never darker than a
+  share of the key light, as a place in the shade reflects the sky too.
+- **Caustics** (`bodies/look_caustics.glsl`). A web of lines between moving cells lies on the ground below the water in
+  the sun. Each texel of the ground reads it at the place where its light came through the surface. It ends in the
+  sun's shadow, on sides of blocks and with the depth. `caustics_below` puts it on every block of a scene that lies
+  under water as a whole, such as the sea temple's outside.
+- **Blend.** The pass `lookBehind` copies the opaque scene with its air before `mainOver` when a frame draws water. The
+  alpha is the light that the water hides and the colour corrects the rest from the copy. Blended surfaces behind the
+  water stay visible.
+
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
 rows are in the Graphics tab. `mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its
 name. Its `emissive` decides what blooms, together with the glow of the game's own data. `mods/vibrant/look/scenes.yml`
@@ -423,6 +447,7 @@ player reads both files again when an option of the look changes. Its passes at 
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
+| `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water |
 | `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The glowing pixels and the highlights, 4 samples of each input |
 | `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
@@ -491,7 +516,7 @@ Ep205 are in their groups by their lights and names and were not measured.
   over a copy of the game folder.
 - A look: `route_plan --digests` without `Render - Look` equals the digests of the tree before a change, and
   `--render-pref="Render - Look=vibrant"` lists the look's passes. The tests are `frame_look_test`, `middle_grey_test`,
-  `surface_look_test`, `lit_relief_test`
+  `surface_look_test`, `lit_relief_test`, `water_effect_test`
   and those of `mods/vibrant/packages/`, which compare each draw with the interface of its program.
 - `MCSM_HDR_CAPTURE=1` captures in the extended range at a peak of paper white and `MCSM_HDR_CAPTURE=0` the range
   above paper white before the curve.
@@ -503,8 +528,12 @@ Ep205 are in their groups by their lights and names and were not measured.
   the scenes other than Beacon Town and all of S1.
 - The house atlases, a quarter of the area of Beacon Town's sets, are plain rough blocks. Each needs a mask texture of
   its own size with metalness, emissive, roughness and height in its channels.
-- S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces, such as water
-  and lava, keep the shipped light.
+- S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces other than
+  water, such as lava, keep the shipped light.
+- The water of the vibrant look reflects a computed sky and no blocks. The water of `adv_nextTimeOnMC201` and the opaque
+  water of the sea temple's ocean and treasure room are standard materials and draw with `mesh_lit`. The depth under
+  the water comes from the opaque scene, thus an object that is blended has no depth of its own in it. Not checked: the
+  player, motion, the GPU time and the water of Ep202, Ep203 and Ep205.
 - The fog of the vibrant look takes the shadows of the cascades alone. A room whose walls cast no shadow into them would
   show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
   with a key light were looked at.

@@ -37,6 +37,14 @@ materials:
         '{fallback: {roughness: 1, relief: high}, materials: []}',
         'relief of fallback',
       ),
+      (
+        '{fallback: {roughness: 1}, materials: [{match: [a], water: {deep: x}}]}',
+        'water.deep of entry 1',
+      ),
+      (
+        '{fallback: {roughness: 1}, materials: [{match: [a], water: {foam: 1}}]}',
+        'water.foam of entry 1',
+      ),
     ]) {
       expect(
         () => MaterialTable.read(yaml),
@@ -63,6 +71,19 @@ materials:
     expect(shipped.ofTexture('tile_leavesBirch').subsurface, greaterThan(0.2));
     expect(shipped.ofTexture('tile_glassWhiteB').listed, isTrue);
     expect(shipped.ofTexture('obj_skydomeSunset').glows, isFalse);
+  });
+
+  test('the water surfaces of the game have the look of water', () {
+    for (final water in [
+      'fx_waterStill_greyscale',
+      'fx_waterStillTeal01',
+      'tile_waterOcean',
+    ]) {
+      final values = shipped.ofTexture(water).water!;
+      expect(values.texture, 0, reason: water);
+      expect(values.depth, greaterThan(1), reason: water);
+    }
+    expect(shipped.ofTexture('obj_waterLilyA').water, isNull);
   });
 
   test('a lamp painted on a sign gives no light', () {

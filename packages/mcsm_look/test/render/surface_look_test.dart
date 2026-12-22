@@ -32,7 +32,7 @@ int _rows(String members) {
   ).allMatches(members)) {
     final n = int.tryParse(m[2] ?? '');
     final (size, align) = switch (m[1]!) {
-      'float' => (4, 4),
+      'float' || 'uint' => (4, 4),
       'vec2' => (8, 8),
       'vec3' => (12, 16),
       'vec4' => (16, 16),
@@ -143,6 +143,11 @@ void main() {
           ..cells = 16
           ..airEnd = 150
           ..airSky = 0.5
+          ..caustics = 4
+          ..causticCells = 8
+          ..causticsBelow = 1
+          ..water = const [2, 1, 0]
+          ..waterDepth = 2
           ..bloomFrom = 7)
         .write(scene);
     expect(scene.sublist(4, 8), [2, 3, 4, 1]);
@@ -151,11 +156,22 @@ void main() {
     final last = own.substring(own.indexOf('float sMaterialSceneTime'));
     expect(
       [for (final m in RegExp(r'float (\w+);').allMatches(last)) m[1]],
-      ['sMaterialSceneTime', 'lookAirEnd', 'lookAirSky'],
+      ['sMaterialSceneTime', 'lookAirEnd', 'lookAirSky', 'lookWaterDepth'],
     );
     expect(SurfaceLight.airAt, _rows(own) * 4 - 3);
-    expect(scene.sublist(96), [0, 150, 0.5, 0]);
-    expect(scene.sublist(8, 76), everyElement(0));
+    expect(scene.sublist(96), [0, 150, 0.5, 2]);
+    expect(scene.sublist(8, 70), everyElement(0));
+    final words = Uint32List.sublistView(scene);
+    // The strength, the cells, the speed and the share under water.
+    expect(words[SurfaceLight.waterAt], 0x7e4080ff);
+    expect(words[SurfaceLight.waterAt + 1], 0x000080ff);
+    final water = own.indexOf('uint lookCaustics;');
+    expect(own.indexOf('uint lookWater;'), greaterThan(water));
+    expect(
+      _rows('${own.substring(0, water)}\n  vec4 next;'),
+      SurfaceLight.waterAt ~/ 4 + 2,
+    );
+    expect(scene.sublist(72, 76), everyElement(0));
   });
 
   test('a blended surface takes the air by its blend mode', () {

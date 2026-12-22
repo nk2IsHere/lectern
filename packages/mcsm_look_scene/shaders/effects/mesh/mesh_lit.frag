@@ -140,6 +140,7 @@ layout(location = 1) out vec4 o1;
 #include "bodies/standard_surface.glsl"
 #include "bodies/mesh_light.glsl"
 #include "bodies/lit_material.glsl"
+#include "bodies/look_caustics.glsl"
 #include "bodies/lit_light.glsl"
 #if AIR
 #include "bodies/look_air.glsl"

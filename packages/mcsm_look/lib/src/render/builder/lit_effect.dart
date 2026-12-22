@@ -11,6 +11,7 @@ import 'clustered_effect.dart';
 import 'effect_programs.dart';
 import 'gbuffer_effect.dart' show depthRecord;
 import 'shadow_effect.dart';
+import 'water_effect.dart' show drawsWater;
 
 /// Whether a look draws a material with [values] with its own light in the
 /// main pass, for the program [key] in blend mode [blendMode]. It takes the
@@ -102,11 +103,13 @@ DepthEffect litEffect(
   );
 }
 
-/// Whether the pixel stage [pixel] takes the look's air at its own depth.
+/// Whether the pixel stage [pixel] draws after the look's air of the opaque
+/// surfaces.
 bool takesAir(String? pixel) =>
     pixel != null &&
-    (pixel.startsWith(litPrograms) || pixel.startsWith('particle/')) &&
-    pixel.contains('.AIR_');
+    (pixel.startsWith(litPrograms) && pixel.contains('.AIR_') ||
+        pixel.startsWith('particle/') && pixel.contains('.AIR_') ||
+        drawsWater(pixel));
 
 /// Whether a blended draw of the program [key] in blend mode [blendMode] has
 /// a form of mesh_lit that takes the look's air: a standard surface under the

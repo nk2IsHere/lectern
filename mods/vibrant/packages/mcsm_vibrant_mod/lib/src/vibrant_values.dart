@@ -14,6 +14,9 @@ class VibrantValues {
   double bloomFrom = 2, through = 1, reflectance = 0.04;
   double skyline = 0, relief = 1;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
+  List<double> water = const [1, 1, 1];
+  double waterDepth = 1, causticsBelow = 0;
+  double caustics = 1, causticCells = 2, causticSpeed = 1;
   List<double> horizon = const [1, 1, 1], ground = const [0.5, 0.5, 0.5];
 
   /// The style of the sun's shadows, `soft`, `crisp` or `blocky`.
@@ -120,6 +123,18 @@ class VibrantValues {
         horizon = tint();
       case 'light.ground':
         ground = tint();
+      case 'water.tint':
+        water = tint();
+      case 'water.depth':
+        waterDepth = number();
+      case 'water.caustics':
+        caustics = number();
+      case 'water.caustic_cells':
+        causticCells = number();
+      case 'water.caustic_speed':
+        causticSpeed = number();
+      case 'water.caustics_below':
+        causticsBelow = number();
       case 'shadow.style':
         shadowStyle = const {'soft', 'crisp', 'blocky'}.contains(value)
             ? '$value'

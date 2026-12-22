@@ -32,6 +32,9 @@ abstract final class TargetNames {
   /// The look's own 3D texture of the air (LookInputs.air).
   static const lookAir = 'look.air';
 
+  /// The copy of the opaque scene with its air that a look's water reads.
+  static const lookBehind = 'lookBehind';
+
   /// The clustered light grid the main pass reads per tile and depth slice.
   static const lightGrid = 'lightGrid';
 

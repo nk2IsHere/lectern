@@ -129,6 +129,7 @@ final _materialInputBlack = (
 );
 
 const _lookAir = (TargetTexture(TargetNames.lookAir), linearClamp);
+const _lookBehind = (TargetTexture(TargetNames.lookBehind), linearClamp);
 
 Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   'Sampler_sLightGrid': (
@@ -193,7 +194,9 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
     ),
   ),
   // Only the forms of a look with air read it.
-  'Sampler_sLookAir': const (TargetTexture(TargetNames.lookAir), linearClamp),
+  'Sampler_sLookAir': _lookAir,
+  // Only the water of a look reads it.
+  'Sampler_sLookBehind': _lookBehind,
   if (f.lightDepthParameters case final t?)
     'sLightEnvDepthParameters': (t, null),
   // Without cascades in the frame no key light has shadow layers, and the

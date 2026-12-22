@@ -252,6 +252,7 @@ DrawPlan? _newMeshDrawPlan(
       ? d.glows
       : effectDraw.program.pixel.startsWith(litPrograms) &&
                 litDraws(key, d.look!, surfaces, d.passBlendMode) ||
+            drawsWater(effectDraw.program.pixel) ||
             d.glows && surfaces.glows;
   // The alpha form and mesh_clustered read the standard block in place of
   // the exe's. mesh_clustered binds the material's textures by role, and a
@@ -313,6 +314,10 @@ DrawPlan? _newMeshDrawPlan(
             d.kindIndex,
             d.batch,
           ),
+        'BufferWater' => waterBlock(
+          f.builder.assets.library!.entries[libraryEntryKey(d.look!)]!,
+          surfaces!.water!,
+        ),
         'BufferMaterialBase' when standard =>
           roles & _standardRole != 0
               ? _standardRoleOf(f, d)

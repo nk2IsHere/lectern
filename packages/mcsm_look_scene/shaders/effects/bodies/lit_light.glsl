@@ -38,19 +38,23 @@ vec3 litReflectance(vec3 f0, float roughness, float nv) {
   return f0 * ab.x + ab.y * clamp(20.0 * f0, 0.0, 1.0);
 }
 
-float litNoise(vec2 cell) {
-  return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.547);
-}
-
 // The light that a surface of [roughness] reflects from direction [r], as a
 // factor of the ambient light at the surface. It has a sky above, a bright
 // band at the horizon and a ground. A smooth surface also shows a skyline of
 // blocks and blocky clouds, which give a flat side of metal or glass a
-// reflection that moves with the camera.
+// reflection that moves with the camera. OPEN_WATER leaves them
+// and the ground out.
 vec3 litSky(vec3 r, float roughness) {
   float soft = 0.02 + roughness * 0.8;
+#ifdef OPEN_WATER
+  r.y = abs(r.y);
+#endif
   vec3 sky = mix(Scene.lookHorizon.rgb, Scene.lookZenith.rgb, smoothstep(0.0, 0.5 + roughness * 0.5, r.y));
+#ifdef OPEN_WATER
+  float clear = 0.0;
+#else
   float clear = Scene.lookSurface.z * (1.0 - smoothstep(0.15, 0.6, roughness));
+#endif
   if (clear > 0.0) {
     float edge = 0.005 + roughness * roughness;
     vec2 a = abs(r.xz);
@@ -135,7 +139,12 @@ void litKey(LitMaterial m, vec3 position, vec3 place, float blocky, vec3 toEye, 
   float front = smoothstep(0.0, 0.05, dot(l, m.side));
   float facing = clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * front;
   float wrap = clamp(facing * LightEnv.sLightEnvKeyWrap.x + LightEnv.sLightEnvKeyWrap.y, 0.0, 1.0);
-  sum.diffuse += m.diffuse * light * (wrap * visible);
+  float falls = visible;
+#ifdef OPEN_WATER
+  // The light beside a shadow comes into the water under it.
+  falls = 0.5 + 0.5 * visible;
+#endif
+  sum.diffuse += m.diffuse * light * (wrap * falls);
   sum.specular += litHighlight(m, toEye, l) * light * (visible * front * Scene.lookHorizon.w);
   float through = max(m.through.r, max(m.through.g, m.through.b));
   float behind = 1.0 - smoothstep(0.0, 0.5, dot(l, m.side));
@@ -242,6 +251,14 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
       litLocal(uint(bit + word * 32), m, position, toEye, toX, toY, ao, keyShadow, sum);
     }
   }
+#ifndef OPEN_WATER
+  float under = float(Scene.lookCaustics >> 24u) / 126.0;
+  if (under > 0.0) {
+    under *= mix(0.15, 1.0, step(0.7, m.side.y));
+    float line = causticsAt(place.xz + place.y * 0.3, Scene.sMaterialSceneTime, length(toX) + length(toY));
+    sum.diffuse *= 1.0 + under * (2.2 * line - 0.5);
+  }
+#endif
   sum.diffuse *= keyShadow;
   sum.specular *= keyShadow;
 
@@ -276,9 +293,22 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   around *= Scene.lookAmbient.rgb;
   sum.diffuse += m.diffuse * around * ao;
 
-  float nv = clamp(dot(m.normal, toEye), 0.0, 1.0);
+  float nv = clamp(dot(m.mirror, toEye), 0.0, 1.0);
   float grey = dot(around, vec3(0.3, 0.59, 0.11));
-  vec3 sky = litSky(reflect(-toEye, m.normal), m.roughness) * mix(vec3(grey), around, 0.5);
+  vec3 to = reflect(-toEye, m.mirror);
+  vec3 brightness = mix(vec3(grey), around, 0.5);
+#ifdef OPEN_WATER
+  // The water shows the sky over a place in the shade too, whose brightness
+  // follows the key light's.
+  float day = dot(LightEnv.sLightEnvKeyColor, vec3(0.3, 0.59, 0.11)) * LightEnv.sLightEnvKeyDiffuseIntensity;
+  if (FEATURE(ENV_KEY_LIGHT)) brightness = max(brightness, vec3(0.3 * day));
+#endif
+  vec3 sky = litSky(to, m.roughness) * brightness;
+#ifdef OPEN_WATER
+  // The scene's fog gives the colour of the horizon, by its share of the
+  // farthest things.
+  sky = mix(sky, LightEnv.sLightEnvFogColor, (1.0 - LightEnv.sLightEnvFogMinOpacity) * exp2(-4.0 * abs(to.y)));
+#endif
   sum.specular += litReflectance(m.f0, m.roughness, nv) * sky * (ao * m.polish * Scene.lookZenith.w);
   return sum;
 }

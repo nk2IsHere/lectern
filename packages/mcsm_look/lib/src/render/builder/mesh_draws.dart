@@ -38,6 +38,7 @@ import 'mesh_skinning.dart';
 import 'prez_effect.dart';
 import 'shadow_effect.dart';
 import 'slice_assets.dart';
+import 'water_effect.dart';
 
 part 'mesh_draw_blend.dart';
 part 'mesh_draw_casts.dart';

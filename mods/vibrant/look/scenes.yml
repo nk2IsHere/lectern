@@ -42,6 +42,18 @@ defaults:
     through: 1.0
     # The reflectance of a surface that is no metal, 0.04 for stone and glass.
     reflectance: 0.04
+  water:
+    # The factors of the colour that the game gives the water, up to 2, and of its depth in materials.yml, which has the
+    # other values of the water.
+    tint: [1.0, 1.0, 1.0]
+    depth: 1.0
+    # The web of light that the waves bundle on the ground in the sun: its strength, up to 4, its cells per block and
+    # the speed of its waves.
+    caustics: 1.0
+    caustic_cells: 2.0
+    caustic_speed: 1.0
+    # The share of the web on every block, for a scene that lies under water as a whole.
+    caustics_below: 0.0
   shadow:
     # blocky for whole texels in the light or in the shade, crisp, or soft as in the original game.
     style: blocky
@@ -123,5 +135,6 @@ scenes:
   adv_seaTempleExterior:
     # Large spot lights make the light from the surface of the sea.
     fog: {density: 0.005, sun: 8.0, anisotropy: 0.6}
+    water: {caustics_below: 0.6, caustic_cells: 2.2}
   adv_orderHallTreasureRoomNight201:
     fog: {sun: 8.0, lamps: 2.0}

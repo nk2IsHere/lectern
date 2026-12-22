@@ -82,6 +82,7 @@ class MaterialTable extends SurfaceLook {
     'inverted',
     'glows',
     'light',
+    'water',
   };
 
   // alloc-cold: once per entry of the file.
@@ -137,6 +138,52 @@ class MaterialTable extends SurfaceLook {
           'materials.yml: area of $where is not four numbers from 0 to 1.',
         ),
       },
+      water: switch (v['water']) {
+        null => null,
+        final Map<Object?, Object?> w => _water(w, where),
+        _ => throw FormatException(
+          'materials.yml: water of $where is not a map of values.',
+        ),
+      },
+    );
+  }
+
+  // alloc-cold: once per entry of the file.
+  static WaterValues _water(Map<Object?, Object?> w, String where) {
+    const own = WaterValues();
+    double of(String key, double missing) => switch (w[key]) {
+      null => missing,
+      final num n => n.toDouble(),
+      _ => throw FormatException(
+        'materials.yml: water.$key of $where is not a number.',
+      ),
+    };
+    const keys = {
+      'depth',
+      'waves',
+      'scale',
+      'refraction',
+      'roughness',
+      'texture',
+      'deep',
+      'glitter',
+    };
+    for (final key in w.keys) {
+      if (!keys.contains(key)) {
+        throw FormatException(
+          'materials.yml: water.$key of $where is no value of water.',
+        );
+      }
+    }
+    return WaterValues(
+      depth: of('depth', own.depth),
+      waves: of('waves', own.waves),
+      scale: of('scale', own.scale),
+      refraction: of('refraction', own.refraction),
+      roughness: of('roughness', own.roughness),
+      texture: of('texture', own.texture),
+      deep: of('deep', own.deep),
+      glitter: of('glitter', own.glitter),
     );
   }
 }
@@ -158,4 +205,10 @@ SurfaceLight surfaceLight(VibrantValues v) => SurfaceLight()
   ..skyline = v.skyline
   ..relief = v.relief
   ..edge = v.shadowStyle == 'soft' ? 1 : v.shadowContrast
+  ..caustics = v.caustics
+  ..causticCells = v.causticCells
+  ..causticSpeed = v.causticSpeed
+  ..causticsBelow = v.causticsBelow
+  ..water = v.water
+  ..waterDepth = v.waterDepth
   ..cells = v.shadowStyle == 'blocky' ? v.shadowTexels : 0;

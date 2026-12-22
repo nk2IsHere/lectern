@@ -14,6 +14,7 @@ import 'frame_targets.dart';
 import 'mesh_draws.dart' show forgetMeshDraws;
 import 'post_color_draws.dart' show framePostOfExe;
 import 'post_draws.dart';
+import 'water_effect.dart' show drawsWater;
 
 /// Gives [passes] the surfaces of its look and the light of [source]'s shown
 /// scene. Other surfaces than the last frame's make every draw anew.
@@ -45,6 +46,12 @@ void lookOpaque(BuildFrame f, LookSlot look, List<DrawPlan> over) {
   _fill(f, i, c.slots?.frame ?? 0);
   look.passes.afterOpaque(i);
   if (over.isEmpty) return;
+  for (var k = 0; k < over.length; k++) {
+    if (drawsWater(over[k].pixel)) {
+      _copyScene(f);
+      break;
+    }
+  }
   final colors = _overColors[f.glowMask] ?? _newOverColors(f.glowMask);
   final draws = c
       .renderPass(
@@ -57,6 +64,27 @@ void lookOpaque(BuildFrame f, LookSlot look, List<DrawPlan> over) {
     draws.add(over[k]);
   }
 }
+
+/// Copies the scene's colour for the water.
+void _copyScene(BuildFrame f) {
+  // alloc: a small wrapper, once a frame that shows water
+  final d = PostDraws(f), c = f.context;
+  d.target(TargetNames.lookBehind, c.width, c.height, 'R11G11B10_FLOAT');
+  c.screenOf(
+    TargetNames.lookBehind,
+    'post/screen.vert',
+    'post/scene_copy.frag',
+    colors: _behindColors,
+    textures: _behindTextures,
+    samplers: _behindSamplers,
+  );
+}
+
+// alloc: once
+final _behindColors = [PostDraws.cleared(TargetNames.lookBehind)];
+// alloc: once
+final _behindTextures = {'source': PostDraws.tex(TargetNames.hdr)};
+const _behindSamplers = {0: linearClamp};
 
 // alloc-cold: once per target of the glow mask.
 List<Attachment> _newOverColors(String mask) =>

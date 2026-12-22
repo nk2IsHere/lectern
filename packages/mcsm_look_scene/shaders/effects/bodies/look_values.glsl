@@ -17,8 +17,11 @@ uniform BufferScene {
   vec4 sTetrahedralMatrices[12];
   float sShadowAtlasResolution;
   float sShadowAtlasInvResolution;
-  float pad0;
-  float pad1;
+  // The web of light under water as four numbers of 8 bits, the strength,
+  // the cells per unit of length, the speed and the share on every block of
+  // a scene that lies under water, then the factors of the water's colour
+  uint lookCaustics;
+  uint lookWater;
   float sHDRRange;
   float sGlobalLevelScalar;
   float sGlobalLevelAdder;
@@ -42,4 +45,6 @@ uniform BufferScene {
   // and the share of the air before the sky
   float lookAirEnd;
   float lookAirSky;
+  // The factor of the depth at which the water hides its ground
+  float lookWaterDepth;
 } Scene;
