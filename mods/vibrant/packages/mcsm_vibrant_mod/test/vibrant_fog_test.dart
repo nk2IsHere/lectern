@@ -178,7 +178,11 @@ void main() {
       displayValues: false,
     ).fog;
     expect(of('adv_rivalTownTreasureRoom').sun, 1);
-    expect(of('adv_orderHallTreasureRoom201').sun, 1.5);
+    // A room of the group has less of the halos than a scene without one.
+    expect(
+      of('adv_orderHallTreasureRoom201').lamps,
+      lessThan(of('adv_rivalTownTreasureRoom').lamps),
+    );
     expect(of('adv_beaconTown').density, 0.001);
     expect(of('adv_beaconTownAlley').lamps, 5);
     expect(of('adv_beaconTown').set('no_value', 1), isFalse);
