@@ -1549,8 +1549,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
   Lua, one that never ends and the question after a session that ended early. `test/app/mods/` checks the pages over the
   converted game (`mods-page/`). A recording of Ep201 with the example mod replays to the same frames twice, and its
   snapshots at 60 and 110 s play on the same for 600 frames. Without any mod the game's scripts take 0.05 ms at the
-  median and 0.10 ms at the 90th percentile, as before the mods. Not checked: a pad on this tab, Copy Error's clipboard, a newer version over an
-  installed mod, a snapshot made with a mod, Windows and macOS.
+  median and 0.10 ms at the 90th percentile, as before the mods. The draft of 0.6.0 on the Windows tablet (`mods-win/`)
+  checks and refuses a zip through `mcsm mods check`, shows the Mods page and plays Ep204 with a pack of 400 textures
+  and the example mod, unattended. Not checked: the system's dialogs and Open Folder on Windows and macOS, a pad on this
+  tab, Copy Error's clipboard, a newer version over an installed mod and the frame times with a mod's screen open.
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
   live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its
