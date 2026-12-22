@@ -17,6 +17,12 @@ Done goals leave this page: their results are in the area docs and their choices
 - Status: built and on main, not released. A mod is a zip or a folder that the Mods page in Settings adds, switches, orders and removes. It holds Lua, `rfw` screens, options, texture packs and declarations ([guide](../modding.md), [design](../superpowers/specs/2026-12-21-player-mods-design.md)). The release waits for the owner's own try of the page.
 - Missing: the tool for shader bundles.
 
+### Mods that change the player
+
+- A mod changes Lectern itself: the drawn camera and the look, keys and the game's speed, the main menu's pages and our own screens, saves and episode starts (owner, 2026-12-22). Lua comes first, as a `player.lua` with a Player API ([design](../superpowers/specs/2026-12-22-player-scripts-design.md)).
+- Status: designed, not built.
+- Beside it an experiment with Dart modules loaded into the released app gives the numbers for "Mods not compiled into the player".
+
 ### A choice flowchart per episode (a mod)
 
 - In the style of Detroit: Become Human's (owner, 2026-11-20; a mod, owner 2026-12-02): the choices taken, the branches that they open and the scene and cutscene variants of each. It starts after the first release of the system above (owner, 2026-12-22).
@@ -41,7 +47,7 @@ Done goals leave this page: their results are in the area docs and their choices
 ### Mods not compiled into the player
 
 - Build-time mods (`mods/ui`, `mods/hdr`) are Dart packages compiled into the player. Every build carries the code of all of them, and a change to one needs a new build; the game folder's pointer only turns a compiled-in mod on or off (owner, 2026-12-02: "definitely a problem", no good solution known yet). Candidates: more of a mod's work in the runtime tier, a mod compiled against a stable player API and loaded as its own isolate group, a plugin boundary in prismarine.
-- Status: not started, no approach chosen. The screens of mods that players add come first and show how much Dart the build-time mods still need.
+- Status: an experiment with Dart's dynamic modules is planned in the [design of the player scripts](../superpowers/specs/2026-12-22-player-scripts-design.md). The owner decides with its numbers. The screens of mods that players add come first and show how much Dart the build-time mods still need.
 
 ## Performance
 
