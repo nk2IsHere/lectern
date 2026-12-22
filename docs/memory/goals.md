@@ -26,13 +26,13 @@ Done goals leave this page: their results are in the area docs and their choices
 ### A choice flowchart per episode (a mod)
 
 - In the style of Detroit: Become Human's (owner, 2026-11-20; a mod, owner 2026-12-02): the choices taken, the branches that they open and the scene and cutscene variants of each. It starts after the first release of the system above (owner, 2026-12-22).
-- Status: not started. The cook makes each episode's branch table (`cooked/branches.json`, [branches](../formats/port/branches.md)).
-- Its design comes first, with mockups for the owner.
+- Status: started. The cook makes each episode's branch table (`cooked/branches.json`, [branches](../formats/port/branches.md)).
+- The owner picked the mockup of one wide chart (2026-12-22). It is being built as a mod that players add, and the mod API gets the calls that it lacks.
 
 ### A dialog log worth reading (a mod)
 
-- The last lines of dialog from the pause menu, with a design of its own like the flowchart's (owner, 2026-12-22): "we will really need to work on ui of flowcharts and dialog logs". Mockups go to the owner first.
-- Status: `mods/examples/dialog_log` works as an example of the mod system. Its screen is plain rows of buttons.
+- The last lines of dialog from the pause menu, with a design of its own like the flowchart's (owner, 2026-12-22): "we will really need to work on ui of flowcharts and dialog logs". The owner picked the mockup of a transcript with the choices in it (2026-12-22).
+- Status: `mods/examples/dialog_log` works as an example of the mod system. Its new screen is being built.
 
 ### Smooth transitions (a mod)
 
@@ -42,7 +42,7 @@ Done goals leave this page: their results are in the area docs and their choices
 ### A Vibrant Visuals look (a mod)
 
 - An opt-in look modelled on Minecraft's [Vibrant Visuals](https://minecraft.wiki/w/Vibrant_Visuals) (owner, 2026-11-04): physically based materials, sun and moon light with shadows, volumetric fog and light shafts, water reflections, emissive blocks as lights, bloom and grading. It is another effect set over the same glTF scenes, with the faithful look as the default.
-- Status: not started.
+- Status: [designed](../superpowers/specs/2026-12-22-vibrant-visuals-design.md), not built. S2 comes first, then the full look in S1 after a trial in the treehouse (owner's question, 2026-12-22).
 
 ### Mods not compiled into the player
 
