@@ -7,8 +7,36 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
 import 'package:mcsm_player/src/app/mods/scripts/player_store.dart';
 import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
+import 'package:mcsm_player/src/app/platform/input_names.dart';
+import 'package:mcsm_player/src/app/platform/mod_actions.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show UiInput;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
+
+final class _Controls implements ScriptControls {
+  final calls = <String>[];
+  @override
+  double speed = 1;
+  @override
+  bool held = false;
+  @override
+  bool press(UiInput input, double seconds) {
+    calls.add('press ${inputName(input)} $seconds');
+    return true;
+  }
+
+  @override
+  bool hold(bool on) {
+    held = on;
+    return true;
+  }
+
+  @override
+  bool forward({required bool scene}) {
+    calls.add('forward $scene');
+    return true;
+  }
+}
 
 final class _Session implements ScriptSession {
   _Session(this.slice);
@@ -53,6 +81,8 @@ final class _Session implements ScriptSession {
   UiScreen? get mods => _replica.screens[modsScreen];
   @override
   void post(UiEvent e) => posted.add(e);
+  @override
+  final _Controls controls = _Controls();
 }
 
 /// The player scripts of the mods.
@@ -97,6 +127,7 @@ void main() {
   tearDown(() {
     scripts.flush();
     SessionModErrors.dropPlayer();
+    ModActions.drop();
     PlayerMods.root = null;
     SliceOverlays.forgetAll();
     tmp.deleteSync(recursive: true);
@@ -425,6 +456,141 @@ Player.Log(Player.Json("[1, 2, 3]")[3])
     scripts.menuShown();
     expect(logged('one'), ['2', 'hello', 'nil', 'false', 'nil', '3']);
     expect(logged('two'), ['nil']);
+  });
+
+  const input = 'player: [input]\n';
+  final h = inputNamed('h')!;
+
+  test('the highest script that takes a key keeps it from the others', () {
+    const log =
+        'Player.On("key", function(k, down) '
+        'Player.Log(k .. " " .. tostring(down))';
+    mod('low', '$log end)', more: input);
+    mod('high', '$log return k == "h" end)', more: input);
+    PlayerMods.move('high', -9);
+    scripts.menuShown();
+    expect(scripts.input(h, true), isFalse, reason: 'no session');
+    scripts.opened(_Session(slice));
+    expect(scripts.input(h, true), isTrue);
+    expect(scripts.input(h, false), isFalse);
+    expect(scripts.input(inputNamed('space')!, true), isFalse);
+    expect(scripts.input(inputNamed('pad a')!, true), isFalse);
+    expect(logged('high'), ['h true', 'h false', 'space true']);
+    expect(logged('low'), ['h false', 'space true']);
+  });
+
+  test('an action is there while its script runs', () {
+    mod('one', more: input, '''
+Player.Action("fast", "Faster", "h", "pad view")
+Player.On("action", function(id) Player.Log("on " .. id) end)
+Player.On("actionEnd", function(id) Player.Log("off " .. id) end)
+Player.On("key", function(k) if k == "x" then while true do end end end)
+''');
+    mod('other', deps: 's8', more: input, 'Player.Action("a", "A", "j")');
+    scripts.menuShown();
+    expect([for (final a in ModActions.all) a.name], ['other/a', 'one/fast']);
+    final a = ModActions.all.last;
+    expect((a.key, a.button), (h, inputNamed('pad view')));
+    expect(scripts.action(a, true), isFalse, reason: 'no session');
+    scripts.opened(_Session(slice));
+    expect(scripts.action(a, true), isTrue);
+    expect(scripts.action(a, false), isTrue);
+    expect(scripts.action(ModActions.all.first, true), isFalse);
+    expect(logged('one'), ['on fast', 'off fast']);
+    scripts.input(inputNamed('x')!, true);
+    expect([for (final a in ModActions.all) a.name], ['other/a']);
+  });
+
+  test('the calls of the part input', () {
+    mod('one', more: input, '''
+Player.On("session", function()
+  Player.Log(tostring(Player.Press("space")))
+  Player.Press("mouse left", 0.5)
+  Player.Press("pad a", 0)
+  Player.Log(Player.Speed(2) .. " " .. tostring(Player.Hold(true)))
+  Player.Forward("choice")
+  Player.Forward("scene")
+end)
+Player.On("cut", function() Player.Log("cut") end)
+Player.On("forward", function(why) Player.Log("forward " .. why) end)
+Player.On("frame", function() while true do end end)
+Player.Log(tostring(Player.Press("space")) .. Player.Speed())
+''');
+    scripts.menuShown();
+    final s = _Session(slice)..camera = 'a';
+    scripts.opened(s);
+    expect(s.controls.calls, [
+      'press space 0.1',
+      'press mouse left 0.5',
+      'press pad a 0.0',
+      'forward false',
+      'forward true',
+    ]);
+    s.camera = 'b';
+    scripts
+      ..forwarded('control')
+      ..frame(0);
+    expect(logged('one'), ['false1', 'true', '2 true', 'forward control']);
+    expect((s.controls.speed, s.controls.held), (2, true));
+    // The script stops and its speed and its hold go.
+    scripts.frame(0.1);
+    expect((s.controls.speed, s.controls.held), (1, false));
+  });
+
+  test('a call without its part and wrong values are errors', () {
+    mod('none', '''
+local function try(f, ...) Player.Log(select(2, pcall(f, ...))) end
+try(Player.Speed, 2)
+try(Player.On, "key", print)
+''');
+    mod('one', more: 'player: [menus, input]\n', '''
+local function try(f, ...) Player.Log(select(2, pcall(f, ...))) end
+try(Player.Speed, 9)
+try(Player.Press, "nokey")
+try(Player.Press, "f20")
+try(Player.Press, "a", 1 / 0)
+try(Player.Forward, "end")
+try(Player.Action, "Bad", "Bad")
+try(Player.Action, "a", "")
+try(Player.Action, "a", "A", "pad a")
+for i = 1, 17 do Player.Action("a" .. i, "A") end
+''');
+    scripts.menuShown();
+    expect(logged('none'), [
+      contains("needs the line 'player: [input]'"),
+      contains('Player.On("key")'),
+    ]);
+    expect(logged('one'), [
+      contains('0.1 to 8'),
+      contains("there is no input 'nokey'"),
+      contains("there is no input 'f20'"),
+      contains('0 to 60 seconds'),
+      contains('not choice or scene'),
+      contains("the id 'Bad'"),
+      contains('1 to 24 characters'),
+      contains("'pad a' is no key"),
+      contains('at most 16 actions'),
+    ]);
+  });
+
+  test('each input has one name', () {
+    for (final n in [
+      'a',
+      '1',
+      ';',
+      'é',
+      'space',
+      'right shift',
+      'f12',
+      'mouse right',
+      'pad lt',
+      'pad menu',
+    ]) {
+      expect(inputName(inputNamed(n)!), n);
+    }
+    expect(inputNamed('A'), inputNamed('a'));
+    expect(inputNamed(''), isNull);
+    expect(inputNamed(' '), isNull);
   });
 
   test("the game's Lua of this isolate keeps its counters", () {

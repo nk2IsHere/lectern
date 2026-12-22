@@ -90,8 +90,9 @@ extension _PlayerTick on _PlayerAppState {
             ? d.resolve(pads.devices()) ?? _PlayerAppState._noPad
             : null;
       }
-      final r = pads.read();
+      var r = pads.read();
       ActiveInputWatch.shared.pad(r, pads);
+      if (_scripts != null) r = _scriptPad(r);
       // The shoulder buttons also switch a screen's tabs ([UiKeyMaps]); the
       // game receives the pad as it is.
       final left = r.pressed(PadButton.leftShoulder);

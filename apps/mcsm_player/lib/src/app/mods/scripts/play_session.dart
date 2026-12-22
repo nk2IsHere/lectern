@@ -23,7 +23,7 @@ String episodeIdOf(String slice) {
 }
 
 final class PlaySession implements ScriptSession {
-  PlaySession._(this._s, this.playthrough, this._paused);
+  PlaySession._(this._s, this.playthrough, this._paused, this.controls);
 
   /// The view of [s] for the player scripts. It is null in a run without
   /// them and for a session that replays an input or a script.
@@ -31,15 +31,19 @@ final class PlaySession implements ScriptSession {
     Session s, {
     required String? playthrough,
     required bool Function() paused,
+    required ScriptControls controls,
   }) => PlayerScripts.shared == null || s.sim.scripted
       ? null
-      : PlaySession._(s, playthrough, paused);
+      : PlaySession._(s, playthrough, paused, controls);
 
   final Session _s;
   final bool Function() _paused;
 
   @override
   final String? playthrough;
+
+  @override
+  final ScriptControls controls;
 
   @override
   String get slice => _s.view.slice.root;

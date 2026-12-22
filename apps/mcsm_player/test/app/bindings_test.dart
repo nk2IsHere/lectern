@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_player/src/app/platform/input_map.dart';
+import 'package:mcsm_player/src/app/platform/mod_actions.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show UiBoundInputs, UiInput;
 import 'package:prismarine_pad/prismarine_pad.dart' hide PadState;
 
@@ -150,5 +151,64 @@ void main() {
     );
     expect(s.shown(const UiInput.pad(0)), const UiInput.pad(2));
     expect(s.shown(const UiInput.pad(2)), const UiInput.pad(0));
+  });
+
+  group("a mod's action", () {
+    final h = _k(LogicalKeyboardKey.keyH), w = _k(LogicalKeyboardKey.keyW);
+    ModAction action(String id, {UiInput? key, UiInput? button}) => ModAction(
+      mod: 'm',
+      modLabel: 'M',
+      id: id,
+      label: id,
+      key: key,
+      button: button,
+    );
+    tearDown(ModActions.drop);
+
+    test('has the key that it asks for when no other action has it', () {
+      final b = InputBindings.defaults();
+      final one = action('one', key: h, button: const UiInput.pad(6));
+      final two = action('two', key: h);
+      final three = action('three', key: w);
+      [one, two, three].forEach(ModActions.add);
+      expect(b.modAction(h), same(one));
+      expect(b.modAction(const UiInput.pad(6)), same(one));
+      expect(b.modInputs(two), [null, null, null]);
+      expect(b.modAction(w), isNull);
+      // The player gives the key to a game's action and takes it back.
+      expect(b.bindKey('run', 0, h).note, contains('no longer does one'));
+      expect(b.modInputs(one), [null, null, const UiInput.pad(6)]);
+      expect(b.bindMod(two, 1, h).note, contains('no longer does Run'));
+      expect(b.modAction(h), same(two));
+      expect(b.keys['run']!.first, isNull);
+      expect(b.bindMod(three, 0, w).moved, 'forward');
+      expect(b.modAction(w), same(three));
+      final again = InputBindings.fromJson(b.toJson());
+      expect(again.mods, b.mods);
+      expect(again.modAction(w), same(three));
+      // Without a key of its own it still gets W, which no action has now.
+      b.resetMod(three);
+      expect(b.mods, isNot(contains('m/three')));
+      expect(b.modAction(w), same(three));
+      ModActions.drop('m');
+      expect(b.modAction(h), isNull);
+    });
+
+    test('takes no key of the pause menu and no input of another kind', () {
+      final b = InputBindings.defaults();
+      final a = action('one');
+      ModActions.add(a);
+      final escape = _k(LogicalKeyboardKey.escape);
+      expect(b.bindMod(a, 0, escape).refused, isTrue);
+      expect(b.bindMod(a, 2, const UiInput.pad(padStart)).refused, isTrue);
+      expect(b.bindMod(a, 0, const UiInput.pad(1)).refused, isTrue);
+      expect(b.bindMod(a, 0, const UiInput.mouse(1)).refused, isTrue);
+      expect(b.bindMod(a, 2, h).refused, isTrue);
+      expect(b.bindMod(a, 2, const UiInput.pad(1)).refused, isFalse);
+      expect(b.modInputs(a), [null, null, const UiInput.pad(1)]);
+      b.bindKey('menu', 0, h);
+      expect(b.opensMenu(h), isTrue);
+      expect(b.opensMenu(escape), isFalse);
+    });
   });
 }

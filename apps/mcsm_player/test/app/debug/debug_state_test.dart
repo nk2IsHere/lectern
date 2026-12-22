@@ -130,4 +130,13 @@ void main() {
     // With the panel closed, digits are the game's.
     expect(speedKeyOf(LogicalKeyboardKey.digit3, panelOpen: false), isNull);
   });
+
+  test("a mod's speed and hold come on top of the developer's", () {
+    final d = DebugState()..modSpeed = 2;
+    expect(d.dt(0.01), closeTo(0.02, 1e-9));
+    d.speed = 8;
+    expect(d.dt(0.01), closeTo(0.08, 1e-9));
+    d.modHold = true;
+    expect((d.dt(0.01), d.halted, d.paused), (0, true, false));
+  });
 }

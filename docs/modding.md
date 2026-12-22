@@ -173,6 +173,45 @@ end)
 | `frame` | The seconds since the last one | Each frame while the game runs |
 | `message` | The name and the value | The mod's Lua in the game sent a message |
 
+These calls and events need `player: [input]` in `metadata.yml`:
+
+| Call | Result |
+|---|---|
+| `Player.Action(id, label, key, button)` | Adds an action to Settings, Controls, where the player can change its key and its button. `key` and `button` are the ones it starts with and can be nil. One that another action has stays empty. A label has up to 24 characters and a mod up to 16 actions |
+| `Player.Press(input, seconds)` | Presses an input for the game, 0.1 seconds without a number. False while the game takes no input |
+| `Player.Speed(factor)` | Sets the game's speed, 0.1 to 8, and returns it. Without a number it only returns it |
+| `Player.Hold(on)` | Stops the game's clock or starts it again. Returns whether it stands. `frame` does not come meanwhile |
+| `Player.Forward(target)` | Runs the game without drawing to the next `choice` or the next `scene` |
+
+| Event | Values | Time |
+|---|---|---|
+| `key` | The key and true, or false as it is let go | A key during play. A function that returns true takes the press |
+| `pad` | The button and true or false | The same for the buttons of a controller |
+| `action`, `actionEnd` | The action's id | The player presses an action's input or lets it go |
+| `forward` | `choice`, `control`, `scene`, `end`, `stalled` or `limit` | A `Player.Forward` ended |
+
+```lua
+local Player = ...
+
+Player.Action("fast", "Double Speed", "h", "pad view")
+Player.On("action", function(id) if id == "fast" then Player.Speed(2) end end)
+Player.On("actionEnd", function(id) if id == "fast" then Player.Speed(1) end end)
+```
+
+- A key that types a character has it as its name, such as `h`, `1` or `;`. The others are `space`, `enter`, `escape`,
+  `tab`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, `shift`,
+  `ctrl`, `alt`, `right shift`, `right ctrl`, `right alt` and `f1` to `f12`.
+- The mouse has `mouse left`, `mouse right` and `mouse middle`, for `Player.Press` alone.
+- A controller has `pad a`, `pad b`, `pad x`, `pad y`, `pad lb`, `pad rb`, `pad lt`, `pad rt`, `pad ls`, `pad rs`,
+  `pad view`, `pad menu`, `pad up`, `pad down`, `pad left` and `pad right`, by their places on an Xbox controller. A
+  pressed `pad` input switches the game to its controller prompts.
+- `key` and `pad` give the inputs that the player pressed. `Player.Press` takes the game's own ones, whatever the
+  player bound to them: `space` always pauses.
+- The key and the button of the pause menu cannot be taken.
+- `Player.Forward` always stops at a choice and as soon as the player can walk or fight. Lectern answers quick time
+  events on the way.
+- The speed is 1 again in each episode. The sound plays at its own speed.
+
 A value that is sent or kept is a number, a text, a bool or a table of them. A table is a list from 1 or has texts as
 its keys. A message can have 64 KB. The game makes its Lua state more than once as an episode opens, thus a message
 from `init.lua` can come several times.

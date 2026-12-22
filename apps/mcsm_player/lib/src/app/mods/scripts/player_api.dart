@@ -4,8 +4,13 @@ import 'dart:convert';
 import 'package:mcsm_game/mcsm_game.dart' show luaString, luaText;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 
+import '../../platform/input_map.dart' show postedOf;
+import '../../platform/input_names.dart';
+import '../../platform/mod_actions.dart';
+import '../mods_rows.dart' show modName;
 import 'player_scripts.dart';
 
 /// The events of `Player.On`.
@@ -21,7 +26,27 @@ const playerEvents = {
   'episodeEnd',
   'frame',
   'message',
+  ..._inputEvents,
 };
+
+/// The events of the part `input`.
+const _inputEvents = {'key', 'pad', 'action', 'actionEnd', 'forward'};
+
+/// The most characters of an action's label, which a row of the Controls tab
+/// has room for.
+const _maxLabel = 24;
+
+/// The most seconds of `Player.Press`.
+const _maxPress = 60.0;
+
+/// Raises an error in [L] when `metadata.yml` of [r] does not list [part].
+void _need(LuaThread L, ScriptRun r, String part, String call) {
+  if (r.mod.player.contains(part)) return;
+  L.luaError(
+    "Player.$call: metadata.yml needs the line 'player: "
+    "[${[...r.mod.player, part].join(', ')}]'",
+  );
+}
 
 /// Makes the `Player` table of [r].
 LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
@@ -42,6 +67,7 @@ LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
       );
     }
     if (f is! LuaFunction) L.typeErrorArg(2, 'function');
+    if (_inputEvents.contains(event)) _need(L, r, 'input', 'On("$event")');
     (r.handlers[event] ??= []).add(f);
     return 0;
   });
@@ -106,7 +132,100 @@ LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
     });
     return 1;
   });
+  _inputCalls(scripts, r, fn);
   return t;
+}
+
+/// The calls of the part `input`.
+void _inputCalls(
+  PlayerScripts scripts,
+  ScriptRun r,
+  void Function(String name, LuaCFunction f) add,
+) {
+  void fn(String name, LuaCFunction f) => add(name, (L) {
+    _need(L, r, 'input', name);
+    return f(L);
+  });
+
+  /// The input that argument [n] gives by its name.
+  UiInput named(LuaThread L, int n, String call) {
+    final name = luaText(L.checkString(n));
+    return inputNamed(name) ??
+        L.luaError("Player.$call: there is no input '$name'");
+  }
+
+  fn('Action', (L) {
+    final id = luaText(L.checkString(1));
+    final label = luaText(L.checkString(2)).trim();
+    if (!PlayerMods.idForm.hasMatch(id)) {
+      L.luaError(
+        "Player.Action: the id '$id' has other characters than "
+        'a to z, 0 to 9 and _',
+      );
+    }
+    if (label.isEmpty || label.length > _maxLabel) {
+      L.luaError('Player.Action: a label has 1 to $_maxLabel characters');
+    }
+    UiInput? asked(int n, UiInputKind kind, String what) {
+      if (L.arg(n) == null) return null;
+      final i = named(L, n, 'Action');
+      if (i.kind != kind) {
+        L.luaError("Player.Action: '${inputName(i)}' is no $what");
+      }
+      return i;
+    }
+
+    final a = ModAction(
+      mod: r.id,
+      modLabel: modName(r.mod),
+      id: id,
+      label: label,
+      key: asked(3, UiInputKind.key, 'key'),
+      button: asked(4, UiInputKind.pad, 'button of a pad'),
+    );
+    final mine = ModActions.all.where((b) => b.mod == r.id && b.id != id);
+    if (mine.length >= ModActions.most) {
+      L.luaError('Player.Action: a mod has at most ${ModActions.most} actions');
+    }
+    ModActions.add(a);
+    return 0;
+  });
+  fn('Press', (L) {
+    final input = named(L, 1, 'Press');
+    final seconds = L.arg(2) == null ? 0.1 : L.checkNumber(2);
+    if (input.kind != UiInputKind.pad && postedOf(input) == null) {
+      L.luaError("Player.Press: the game has no key '${inputName(input)}'");
+    }
+    if (!(seconds >= 0 && seconds <= _maxPress)) {
+      L.luaError('Player.Press: a press has 0 to 60 seconds');
+    }
+    L.push(scripts.session?.controls.press(input, seconds) ?? false);
+    return 1;
+  });
+  fn('Speed', (L) {
+    if (L.arg(1) != null) {
+      final v = L.checkNumber(1);
+      if (!(v >= 0.1 && v <= 8)) {
+        L.luaError('Player.Speed: a speed is 0.1 to 8');
+      }
+      scripts.speed(r, v);
+    }
+    L.push(luaNumber(scripts.session?.controls.speed ?? 1, true));
+    return 1;
+  });
+  fn('Hold', (L) {
+    if (L.arg(1) case final on?) scripts.hold(r, on != false);
+    L.push(scripts.session?.controls.held ?? false);
+    return 1;
+  });
+  fn('Forward', (L) {
+    final to = L.checkString(1);
+    if (to != 'choice' && to != 'scene') {
+      L.luaError("Player.Forward: '$to' is not choice or scene");
+    }
+    L.push(scripts.session?.controls.forward(scene: to == 'scene') ?? false);
+    return 1;
+  });
 }
 
 /// The facts of [s] as `Player.Session` gives them.

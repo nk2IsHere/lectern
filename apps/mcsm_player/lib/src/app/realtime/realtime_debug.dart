@@ -144,6 +144,11 @@ extension _PlayerDebugActions on _PlayerAppState {
       widget.log?.call('skip: ${e.message}');
       return;
     }
+    await _runTo(t);
+  }
+
+  /// Runs the game to [t] without drawing it.
+  Future<FastForwardResult> _runTo(FastForwardTarget t) async {
     _busy = true;
     _panelSet(() => _busyStatus = 'Skipping ahead to $t…');
     final sw = Stopwatch()..start();
@@ -160,7 +165,7 @@ extension _PlayerDebugActions on _PlayerAppState {
     );
     widget.log?.call(
       'skip to $t: ${r.reached
-          ? 'reached'
+          ? 'reached ${r.why}'
           : r.why == 'stalled'
           ? 'stalled — the game is waiting for input (a free walk or a QTE): use Restart at with the golden route'
           : 'stopped (${r.why})'} at '
@@ -170,6 +175,7 @@ extension _PlayerDebugActions on _PlayerAppState {
     _lastUs = null;
     _busy = false;
     if (mounted) _panelSet(() => _busyStatus = null);
+    return r;
   }
 
   /// [route]: `golden`, `this run` or `none`.

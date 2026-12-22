@@ -5,17 +5,23 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart';
 
 /// `chore:<name>` (its next start), `line:<text>` (a voice line containing
-/// it) or `t:<seconds>` (runtime time).
+/// it), `scene:<name>` or `t:<seconds>` (runtime time). `next:choice` is the
+/// next place at which the game waits for the person, a choice or free
+/// play. `next:scene` also stops at the next 3D scene.
 class FastForwardTarget {
-  FastForwardTarget._({this.chore, this.line, this.time, this.scene});
+  FastForwardTarget._({
+    this.chore,
+    this.line,
+    this.time,
+    this.scene,
+    this.next,
+  });
 
   factory FastForwardTarget.parse(String s) {
     final i = s.indexOf(':');
     final kind = i < 0 ? '' : s.substring(0, i);
     final v = i < 0 ? '' : s.substring(i + 1).trim();
-    if (v.isEmpty) {
-      throw FormatException('a target is chore:, line:, scene: or t:', s);
-    }
+    if (v.isEmpty) throw FormatException(_forms, s);
     return switch (kind) {
       'chore' => FastForwardTarget._(chore: v),
       'line' => FastForwardTarget._(line: v),
@@ -27,11 +33,15 @@ class FastForwardTarget {
             double.tryParse(v) ??
             (throw FormatException('t: wants seconds', s)),
       ),
-      _ => throw FormatException('a target is chore:, line:, scene: or t:', s),
+      'next' when v == 'choice' || v == 'scene' => FastForwardTarget._(next: v),
+      _ => throw FormatException(_forms, s),
     };
   }
 
-  final String? chore, line, scene;
+  static const _forms =
+      'a target is chore:, line:, scene:, t:, next:choice or next:scene';
+
+  final String? chore, line, scene, next;
   final double? time;
 
   bool _choreMatches(String file) {
@@ -47,6 +57,8 @@ class FastForwardTarget {
       ? 'line:$line'
       : scene != null
       ? 'scene:$scene'
+      : next != null
+      ? 'next:$next'
       : 't:$time';
 }
 
@@ -70,12 +82,16 @@ class FastForwardResult {
         '${(took.inMilliseconds / 1000).toStringAsFixed(1)} s';
   }
 
-  /// Why it stopped: `target`, `limit`, `slice end` (the game opened a scene
+  /// Why it stopped: `target`, `limit`, `choice`, `control` or `scene` of a
+  /// target `next:`, `slice end` (the game opened a scene
   /// the slice lacks) or `stalled` (no story progress —
   /// a voice line, a choice, a scene change or a cutscene chore — for
   /// [stall] game seconds: the game is waiting for input).
   final String why;
 }
+
+/// The seconds of free play that end a run to `next:`.
+const _controlTime = 0.5;
 
 /// Ticks [game] until [target] (or [limit] game seconds from now). Input
 /// comes from [route] (a recording: its frames and their dt; after it ends,
@@ -101,6 +117,15 @@ Future<FastForwardResult> fastForwardGame(
   var seen = rt.log.end;
   var frames = 0;
   var progress = rt.time;
+  // The free play between two cutscenes can last a few frames alone.
+  var control = 0.0;
+  String? waits(double dt) {
+    if (target.next == null) return null;
+    if (game.choiceOpen) return 'choice';
+    control = game.playerHasControl ? control + dt : 0;
+    return control > _controlTime ? 'control' : null;
+  }
+
   bool reached() {
     if (target.time case final t?) {
       if (rt.time + 1e-9 >= t) return true;
@@ -128,6 +153,11 @@ Future<FastForwardResult> fastForwardGame(
                   sceneFileName(sc).toLowerCase()) {
         return true;
       }
+      if (target.next == 'scene' &&
+          l['type'] == 'scene_open' &&
+          isHosted3d(game.slice, '${l['scene']}')) {
+        return true;
+      }
       if (target.line case final text?
           when l['type'] == 'line_start' &&
               '${l['text']}'.toLowerCase().contains(text.toLowerCase())) {
@@ -139,6 +169,7 @@ Future<FastForwardResult> fastForwardGame(
   }
 
   if (reached()) return FastForwardResult(true, 0, 'target');
+  if (waits(1) case final why?) return FastForwardResult(true, 0, why);
   // A time target is reached however far it is (a late dump's `t:2905`);
   // the limit bounds the open-ended targets (a line, a chore, a scene).
   if (target.time case final t?) limit = math.max(limit, t - start + 1);
@@ -159,7 +190,10 @@ Future<FastForwardResult> fastForwardGame(
     game.tick(dt);
     afterTick?.call();
     frames++;
-    if (reached()) return FastForwardResult(true, frames, 'target');
+    if (reached()) {
+      return FastForwardResult(true, frames, target.next ?? 'target');
+    }
+    if (waits(dt) case final why?) return FastForwardResult(true, frames, why);
     if (game.sliceEnded != null) {
       return FastForwardResult(false, frames, 'slice end');
     }

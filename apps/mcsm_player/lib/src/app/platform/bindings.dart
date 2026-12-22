@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
     show UiBindResult, UiBoundInputs, UiInput, UiInputKind, uiInputLabel;
 
+import 'mod_actions.dart';
+
 /// A game action, the input the game expects for it and its text.
 final class GameAction {
   const GameAction(this.id, this.label, this.game, this.description);
@@ -292,6 +294,9 @@ final developerActions = [
   ),
 ];
 
+/// The code of the game's pad button that opens the pause menu.
+const padStart = 7;
+
 GameAction _action(String id) => keyActions.firstWhere(
   (a) => a.id == id,
   orElse: () => developerActions.firstWhere((a) => a.id == id),
@@ -301,7 +306,7 @@ GameAction _action(String id) => keyActions.firstWhere(
 /// has two slots, each of the game's pad buttons the physical button that
 /// drives it. The pad's bindings are a permutation of its buttons.
 final class InputBindings {
-  InputBindings._(this.keys, this.pad, this.developer) {
+  InputBindings._(this.keys, this.pad, this.developer, this.mods) {
     _index();
   }
 
@@ -319,6 +324,7 @@ final class InputBindings {
     {
       for (final a in developerActions) a.id: [a.game, null],
     },
+    {},
   );
 
   /// The bindings that [json] keeps, the defaults for any action it lacks
@@ -338,19 +344,26 @@ final class InputBindings {
         }
       }
     }
+    if (json['mods'] case final Map mods) {
+      for (final MapEntry(:key, :value) in mods.entries) {
+        if (value case [final Object? s0, final Object? s1, final Object? p]) {
+          b.mods['$key'] = [_input(s0), _input(s1), _input(p)];
+        }
+      }
+    }
     if (json['pad'] case final Map pad) {
       final used = <int>{};
       final source = Int8List(16);
       for (final a in padActions) {
         final v = _input(pad[a.id]);
         if (v == null || v.kind != UiInputKind.pad || !used.add(v.code)) {
-          return InputBindings._(b.keys, b.pad, b.developer);
+          return InputBindings._(b.keys, b.pad, b.developer, b.mods);
         }
         source[a.game.code] = v.code;
       }
-      return InputBindings._(b.keys, source, b.developer);
+      return InputBindings._(b.keys, source, b.developer, b.mods);
     }
-    return InputBindings._(b.keys, b.pad, b.developer);
+    return InputBindings._(b.keys, b.pad, b.developer, b.mods);
   }
 
   static UiInput? _input(Object? v) {
@@ -376,6 +389,11 @@ final class InputBindings {
       for (final MapEntry(:key, :value) in developer.entries)
         key: [for (final i in value) i?.toString()],
     },
+    if (mods.isNotEmpty)
+      'mods': {
+        for (final MapEntry(:key, :value) in mods.entries)
+          key: [for (final i in value) i?.toString()],
+      },
   };
 
   /// Each action's two inputs by action id.
@@ -387,6 +405,10 @@ final class InputBindings {
 
   /// Each developer action's two keys by action id.
   final Map<String, List<UiInput?>> developer;
+
+  /// The two keys and the pad button of each mod's action that the player
+  /// bound, by [ModAction.name]. It keeps those of a mod that is off.
+  final Map<String, List<UiInput?>> mods;
 
   /// The developer action of each bound key, by key id.
   final _developerKeys = <int, String>{};
@@ -404,7 +426,125 @@ final class InputBindings {
   /// The pad bindings move no button.
   bool padIdentity = true;
 
+  /// The mod's action of each input that one has, and the count of changes
+  /// of the actions that it was made for.
+  final _modInputs = <UiInput, ModAction>{};
+  int _modsAt = -1;
+
+  // alloc-cold: once per change of the bindings or of the mods' actions.
+  /// Gives the inputs to the mods' actions. An action of the game or of the
+  /// developer tools keeps its input, then an input that the player bound
+  /// comes before one that a mod asks for.
+  void _indexMods() {
+    _modsAt = ModActions.version;
+    _modInputs.clear();
+    void claim(ModAction a, List<UiInput?> inputs) {
+      for (final i in inputs) {
+        if (i == null || _bound.containsKey(i)) continue;
+        if (i.kind == UiInputKind.key && _developerKeys.containsKey(i.code)) {
+          continue;
+        }
+        _modInputs.putIfAbsent(i, () => a);
+      }
+    }
+
+    for (final a in ModActions.all) {
+      if (mods[a.name] case final own?) claim(a, own);
+    }
+    for (final a in ModActions.all) {
+      if (mods[a.name] == null) claim(a, [a.key, a.button]);
+    }
+  }
+
+  /// The mod's action that [input] is bound to, or null.
+  ModAction? modAction(UiInput input) {
+    if (_modsAt != ModActions.version) _indexMods();
+    return _modInputs[input];
+  }
+
+  // alloc-cold: once per build of the rows.
+  /// The two keys and the pad button of [a], null for one that it asks for
+  /// and another action has.
+  List<UiInput?> modInputs(ModAction a) => [
+    for (final i in mods[a.name] ?? [a.key, null, a.button])
+      i != null && identical(modAction(i), a) ? i : null,
+  ];
+
+  // alloc-cold: once per press in the Controls tab.
+  /// Binds [input] to [slot] of [a], its two keys and its pad button as 2,
+  /// or clears the slot for null. The action that had a key loses it. The
+  /// game does not get a pad button that a mod's action has.
+  UiBindResult bindMod(ModAction a, int slot, UiInput? input) {
+    final slots = modInputs(a);
+    final old = slots[slot];
+    if (input == null) {
+      if (old == null) return const UiBindResult('This box is already empty.');
+      mods[a.name] = slots..[slot] = null;
+      _index();
+      return UiBindResult('${uiInputLabel(old)} no longer does ${a.label}.');
+    }
+    if (input.kind != (slot == 2 ? UiInputKind.pad : UiInputKind.key)) {
+      return UiBindResult(
+        slot == 2
+            ? 'This box takes only controller buttons.'
+            : 'The actions of mods take only keyboard keys.',
+        refused: true,
+      );
+    }
+    if (opensMenu(input)) {
+      return UiBindResult(
+        '${uiInputLabel(input)} opens the pause menu.',
+        refused: true,
+      );
+    }
+    if (old == input) {
+      return UiBindResult('${uiInputLabel(input)} already does ${a.label}.');
+    }
+    String? moved, loser;
+    for (final (group, actions) in [
+      (keys, keyActions),
+      (developer, developerActions),
+    ]) {
+      for (final b in actions) {
+        final at = group[b.id]!.indexOf(input);
+        if (at < 0) continue;
+        group[b.id]![at] = null;
+        moved = b.id;
+        loser = b.label;
+      }
+    }
+    if (modAction(input) case final b? when !identical(a, b)) {
+      final theirs = modInputs(b);
+      mods[b.name] = theirs..[theirs.indexOf(input)] = null;
+      moved = b.name;
+      loser = b.label;
+    }
+    final other = slots.indexOf(input);
+    if (other >= 0) slots[other] = null;
+    mods[a.name] = slots..[slot] = input;
+    _index();
+    return UiBindResult(
+      loser == null
+          ? '${uiInputLabel(input)} now does ${a.label}.'
+          : '${uiInputLabel(input)} no longer does $loser. It now does '
+                '${a.label}.',
+      moved: moved,
+    );
+  }
+
+  /// Gives [a] the inputs again that its mod asks for.
+  void resetMod(ModAction a) {
+    if (mods.remove(a.name) != null) _index();
+  }
+
+  /// Whether the player's key or pad button [input] opens the pause menu,
+  /// which no mod can take.
+  bool opensMenu(UiInput input) => input.kind == UiInputKind.pad
+      ? input.code == pad[padStart]
+      : gameInput(input) == _k(LogicalKeyboardKey.escape);
+
   void _index() {
+    _modsAt = -1;
     _developerKeys.clear();
     for (final MapEntry(:key, :value) in developer.entries) {
       for (final i in value) {
@@ -492,6 +632,10 @@ final class InputBindings {
                   '${a.label} now uses ${uiInputLabel(old)}.'
             : '${uiInputLabel(input)} no longer does ${a.label}.';
       }
+    }
+    if (modAction(input) case final a?) {
+      moved = a.name;
+      note = '${uiInputLabel(input)} no longer does ${a.label}. $note';
     }
     slots[slot] = input;
     _index();

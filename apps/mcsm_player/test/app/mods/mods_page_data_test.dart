@@ -23,6 +23,8 @@ import 'package:mcsm_player/src/app/mods/mods_mark.dart';
 import 'package:mcsm_player/src/app/mods/play_mods.dart';
 import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
+import 'package:mcsm_player/src/app/platform/input_names.dart';
+import 'package:mcsm_player/src/app/platform/mod_actions.dart';
 import 'package:mcsm_player/src/app/realtime/play_settings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart'
@@ -122,6 +124,44 @@ void main() {
     });
     await _settle(tester);
   }
+
+  testWidgets("a mod's actions in the Controls tab", (tester) async {
+    addTearDown(ModActions.drop);
+    for (final (id, label, key, button) in [
+      ('fast', 'Double Speed', 'h', 'pad view'),
+      ('ahead', 'Skip to the Next Choice', 'j', null),
+      ('taken', 'Uses the Key of Run', 'shift', null),
+    ]) {
+      ModActions.add(
+        ModAction(
+          mod: 'play_clock',
+          modLabel: 'Play Clock',
+          id: id,
+          label: label,
+          key: inputNamed(key),
+          button: button == null ? null : inputNamed(button),
+        ),
+      );
+    }
+    final m = await openMenu(tester);
+    m
+      ..setSettingsTab(settingsTabIds.indexOf('controls'))
+      ..open('settings');
+    await _settle(tester);
+    final rows = [
+      for (final r in settingsTabs(m).first.rows)
+        if (r.enabled) r.id,
+    ];
+    final first = rows.indexOf('mod:play_clock/fast');
+    expect(rows.skip(first).take(2), [
+      'mod:play_clock/fast',
+      'mod:play_clock/ahead',
+    ]);
+    await down(tester, first);
+    await _shoot(tester, 'controls-key');
+    await down(tester, 4);
+    await _shoot(tester, 'controls-pad');
+  }, skip: skip);
 
   testWidgets('the list, a mod and its options by the keys', (tester) async {
     final m = await openMenu(tester);

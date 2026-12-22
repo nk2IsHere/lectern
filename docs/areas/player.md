@@ -277,7 +277,7 @@ bad command line exits with code 64.
 | `--menu-press=<id>,…` | Presses the main menu's buttons (below). |
 | `--route=<route.jsonl\|script.json>`, `--input=<script.json>` | Replays a recording or plays an input script. |
 | `--routes=<dir>` | The launcher's routes; the repository's `tool/routes` by default. |
-| `--start-at=t:<s>\|chore:<name>\|line:<id>\|scene:<name>` | Fast-forwards to the target first. |
+| `--start-at=t:<s>\|chore:<name>\|line:<id>\|scene:<name>` | Fast-forwards to the target first. `next:choice` is the next choice or free play, `next:scene` also the next 3D scene. |
 | `--until=<s>` | Stops the run at that time. |
 | `--seed=<n>` | The `time()` seed; a replay keeps its header's. 0 is refused. |
 | `--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY>` | A debug camera in the Telltale frame. |
@@ -1018,6 +1018,23 @@ player scripts, and a session that replays an input gives them no events.
 - `PlayerStore` holds the values of `Player.Set` as JSON texts. It writes them a second after a change, at the end of a
   session, in the main menu at once and as the program quits, which ends the session first.
 - Remove on the Mods page asks in a second popup whether to delete these values.
+- A call of the part `input` is an error in a mod whose `metadata.yml` does not list it. `realtime/script_input.dart`
+  holds the input and the clock of a session for the scripts.
+  - The scripts get a key and a pad's button after the developer keys and before Lectern's own and the game's. The
+    highest mod in the order comes first. One that a script takes reaches nothing else, neither down nor up. The key
+    and the button of the pause menu always go on and start a stopped clock again. In the pause menu, on the developer
+    page and in the review the scripts get only the way up.
+  - `ModActions` holds the actions that the scripts add to Controls. `InputBindings` keeps only what the player bound
+    (`mods` in the bindings' JSON) and gives a key that a mod asks for only while no other action has it. An action of
+    a mod takes keyboard keys and pad buttons, no mouse button.
+  - `Player.Press` posts the game's input itself, past the player's bindings, and lets it go after its game time. A pad
+    button goes into the pad's reading.
+  - `Player.Speed` and `Player.Hold` set `DebugState.modSpeed` and `modHold`. The speed multiplies the developer's and
+    both together stay within 0.1 to 8. Sound plays at 1×. Both go back at a session's open, as the script stops and
+    as the scripts start again.
+  - `Player.Forward` runs `next:choice` or `next:scene` of the fast-forward after the frame. Both stop at an open
+    choice and after half a second in which the person has control (`GameSession.choiceOpen`, `playerHasControl`).
+    Lectern answers quick time events and struggles on the way.
 - The first 20 errors of a script go into the log and the first one with the count onto the mod's page.
 
 #### Menu input and sounds

@@ -9,10 +9,13 @@ import 'dart:typed_data';
 import 'package:mcsm_game/mcsm_game.dart' show luaString, luaText;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
+import '../../platform/input_names.dart';
+import '../../platform/mod_actions.dart';
 import '../session_mod_errors.dart';
 import 'player_api.dart';
 import 'player_store.dart';
@@ -54,6 +57,30 @@ abstract interface class ScriptSession {
 
   /// Sends an input to the game, which the recording holds.
   void post(UiEvent e);
+
+  /// The input and the clock of the game.
+  ScriptControls get controls;
+}
+
+/// The input and the clock of the running game for the player scripts.
+abstract interface class ScriptControls {
+  /// Presses the game's input [input] and lets it go after [seconds] of game
+  /// time. Returns false while the game takes no input, as in the pause menu.
+  bool press(UiInput input, double seconds);
+
+  /// The game's speed by the mods, 0.1 to 8.
+  double speed = 1;
+
+  /// Whether a mod stopped the game's clock.
+  bool get held;
+
+  /// Stops the game's clock or starts it again. Returns false for a stop in
+  /// the pause menu, which needs the clock.
+  bool hold(bool on);
+
+  /// Runs the game without drawing to the next choice, or also to the next
+  /// scene with [scene], after the frame. Returns false when it cannot.
+  bool forward({required bool scene});
 }
 
 /// The player script of one mod.
@@ -86,6 +113,9 @@ final class ScriptRun {
 
   int errors = 0;
   String text = '';
+
+  /// True when the script changed the speed or stopped the clock last.
+  bool ownsSpeed = false, ownsHold = false;
 
   /// The reason that ended the script, or null while it runs.
   String? stopped;
@@ -159,7 +189,9 @@ final class PlayerScripts {
     flush();
     SessionModErrors.dropPlayer();
     _made = made;
+    _runs.forEach(_release);
     _runs.clear();
+    ModActions.drop();
     _vm = null;
     if (mods.isEmpty) return;
     _apart(() => _start(mods));
@@ -272,6 +304,78 @@ final class PlayerScripts {
     }
   }
 
+  /// Takes back what [r] changed of the game's clock.
+  void _release(ScriptRun r) {
+    final c = _session?.controls;
+    if (r.ownsSpeed) c?.speed = 1;
+    if (r.ownsHold) c?.hold(false);
+    r.ownsSpeed = r.ownsHold = false;
+  }
+
+  /// Sets the speed for [r].
+  void speed(ScriptRun r, double v) {
+    _session?.controls.speed = v;
+    for (final o in _runs) {
+      o.ownsSpeed = identical(o, r) && v != 1;
+    }
+  }
+
+  /// Stops the clock for [r] or starts it again.
+  bool hold(ScriptRun r, bool on) {
+    if (!(_session?.controls.hold(on) ?? false)) return false;
+    for (final o in _runs) {
+      o.ownsHold = identical(o, r) && on;
+    }
+    return true;
+  }
+
+  /// Gives a press or a release of the player's [input] to the functions of
+  /// `key` or `pad`, those of the highest mod first. Returns whether one took
+  /// the press.
+  bool input(UiInput input, bool down) {
+    final event = input.kind == UiInputKind.pad ? 'pad' : 'key';
+    if (_session == null || !_wants(event)) return false;
+    final name = inputName(input);
+    if (name == null) return false;
+    var taken = false;
+    _apart(() {
+      final args = [luaString(name), down];
+      for (var i = _runs.length - 1; i >= 0 && !taken; i--) {
+        if (_runs[i].plays) taken = _emitTo(_runs[i], event, args) && down;
+      }
+    });
+    return taken;
+  }
+
+  /// The player pressed the input of [a] or let it go. Returns whether its
+  /// mod applies to the session.
+  bool action(ModAction a, bool down) {
+    for (final r in _runs) {
+      if (_session == null || r.id != a.mod || !r.plays) continue;
+      _apart(
+        () => _emitTo(r, down ? 'action' : 'actionEnd', [luaString(a.id)]),
+      );
+      return true;
+    }
+    return false;
+  }
+
+  bool _wants(String event) {
+    for (var i = 0; i < _runs.length; i++) {
+      if (_runs[i].plays && _runs[i].handlers.containsKey(event)) return true;
+    }
+    return false;
+  }
+
+  /// A run ahead that a script asked for ended for the reason [why].
+  void forwarded(String why) {
+    final s = _session;
+    if (s == null) return;
+    // The cameras on the way are no cuts.
+    _camera = s.camera;
+    _emit('forward', [luaString(why)], long: true);
+  }
+
   /// Calls the functions of [event] of each script that applies. With [long]
   /// each script has [playerLongSteps] for them.
   void _emit(String event, List<Object?> args, {bool long = false}) {
@@ -289,13 +393,16 @@ final class PlayerScripts {
     if (_session == null) flush();
   }
 
-  void _emitTo(ScriptRun r, String event, List<Object?> args) {
+  /// Returns whether one of the functions returned true.
+  bool _emitTo(ScriptRun r, String event, List<Object?> args) {
     final fns = r.handlers[event];
-    if (fns == null) return;
+    if (fns == null) return false;
+    var out = false;
     // A function may add another one.
     for (var i = 0; i < fns.length && r.stopped == null; i++) {
-      _call(r, fns[i], args);
+      if (_call(r, fns[i], args) == true) out = true;
     }
+    return out;
   }
 
   void _allow(int steps) {
@@ -335,8 +442,13 @@ final class PlayerScripts {
 
   void _join(ScriptSession s) {
     final ids = {for (final m in PlayerMods.active(s.slice)) m.id};
+    s.controls
+      ..speed = 1
+      ..hold(false);
     for (final r in _runs) {
       r
+        ..ownsSpeed = false
+        ..ownsHold = false
         ..plays = ids.contains(r.id)
         ..read = 0;
     }
@@ -389,12 +501,7 @@ final class PlayerScripts {
       _emit(_paused ? 'pause' : 'resume', const []);
     }
     if (s.mods case final m?) _messages(m);
-    if (dt <= 0) return;
-    for (var i = 0; i < _runs.length; i++) {
-      if (_runs[i].plays && _runs[i].handlers.containsKey('frame')) {
-        return _emit('frame', [luaNumber(dt, true)]);
-      }
-    }
+    if (dt > 0 && _wants('frame')) _emit('frame', [luaNumber(dt, true)]);
   }
 
   /// Gives the new messages in the screen [m] to their scripts.
@@ -457,6 +564,8 @@ final class PlayerScripts {
       ..handlers.clear();
     if (r.errors == 0) r.errors = 1;
     if (r.text.isEmpty) r.text = why;
+    _release(r);
+    ModActions.drop(r.id);
     log('mod ${r.id}: ${PlayerMods.playerFile} is stopped, $why');
     SessionModErrors.player(r.id, r.asErrors);
   }

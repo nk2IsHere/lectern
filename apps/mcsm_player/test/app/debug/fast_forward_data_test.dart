@@ -107,4 +107,25 @@ void main() {
     // Free walk starts at ~163 s.
     expect(g.runtime.time, lessThan(163 + 120));
   }, skip: skip);
+
+  test('next:choice stops at each choice and at the free walk', () async {
+    final g = boot();
+    final next = FastForwardTarget.parse('next:choice');
+    final r = await fastForwardGame(g, next);
+    expect((r.reached, r.why), (true, 'choice'));
+    expect(g.runtime.time, closeTo(18.1, 0.5));
+    // It does not pass a choice that is open.
+    expect((await fastForwardGame(g, next)).frames, 0);
+    var last = r;
+    for (var i = 0; i < 8 && last.why == 'choice'; i++) {
+      while (g.choiceOpen) {
+        g.tick(1 / 30);
+      }
+      last = await fastForwardGame(g, next);
+    }
+    expect(last.why, 'control');
+    expect(g.playerHasControl, isTrue);
+    expect(g.runtime.time, closeTo(160, 10));
+    expect(() => FastForwardTarget.parse('next:line'), throwsFormatException);
+  }, skip: skip);
 }

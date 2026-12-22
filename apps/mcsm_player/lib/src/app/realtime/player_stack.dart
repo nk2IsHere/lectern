@@ -321,8 +321,12 @@ extension _PlayerStack on _PlayerAppState {
     return Stack(
       children: [
         Positioned.fill(child: game),
-        // A speed other than 1× never goes unnoticed.
-        if (widget.debug.speed != 1)
+        // The developer's speed shows while it is not 1×, a mod's for two
+        // seconds.
+        if (widget.debug.speed != 1
+                ? speedText(widget.debug.speed)
+                : _scriptPlay?.note
+            case final note?)
           Positioned(
             left: 8,
             top: 8,
@@ -331,7 +335,7 @@ extension _PlayerStack on _PlayerAppState {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 color: const Color(0xAA000000),
                 child: Text(
-                  'Speed ${widget.debug.speed.toStringAsFixed(widget.debug.speed == widget.debug.speed.roundToDouble() ? 0 : 1)}×',
+                  note,
                   // The stack has no Material above it: without a decoration
                   // of its own the text takes Flutter's fallback style, a
                   // yellow double underline.

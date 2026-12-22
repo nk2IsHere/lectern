@@ -17,6 +17,7 @@ import '../mods/mods_rows.dart';
 import '../platform/bindings.dart';
 import '../platform/frame_delivery.dart';
 import '../platform/frame_rate_limit.dart';
+import '../platform/mod_actions.dart';
 import '../platform/ui_msaa.dart';
 import '../platform/window_mode.dart' show WindowModes;
 import '../setup/game_tab.dart';
@@ -112,7 +113,8 @@ List<UiSettingsTab> settingsTabs(SettingsHost m) {
               id == 'resetBindings' ||
               id.startsWith('key:') ||
               id.startsWith('pad:') ||
-              id.startsWith('dev:'),
+              id.startsWith('dev:') ||
+              id.startsWith('mod:'),
           capture: () => InputBindings.fromJson(b.toJson()),
           put: (v) => m.options.onBindings(v as InputBindings),
           reset: () => m.options.onBindings(InputBindings.defaults()),
@@ -526,9 +528,23 @@ List<UiSetting> bindingRows(SettingsHost m) {
   final o = m.options;
   final b = o.bindings;
   final developer = developerOptionsOn(o.renderPrefs);
-  UiBindResult answer(UiBindResult r) {
+  // The panel lights the row of the action that lost an input.
+  String? rowOf(String? action, {bool pad = false}) => action == null
+      ? null
+      : pad
+      ? 'pad:$action'
+      : b.keys.containsKey(action)
+      ? 'key:$action'
+      : b.developer.containsKey(action)
+      ? 'dev:$action'
+      : 'mod:$action';
+  UiBindResult answer(UiBindResult r, {bool pad = false}) {
     if (!r.refused) o.onBindings(b);
-    return r;
+    return UiBindResult(
+      r.note,
+      moved: rowOf(r.moved, pad: pad),
+      refused: r.refused,
+    );
   }
 
   final own = InputBindings.defaults();
@@ -539,9 +555,17 @@ List<UiSetting> bindingRows(SettingsHost m) {
 
   // A reset says what the action has again and lights the row whose input
   // it took back.
-  UiBindResult reset(String label, List<UiInput?> to, UiBindResult? last) {
+  UiBindResult reset(
+    String label,
+    List<UiInput?> to,
+    UiBindResult? last, {
+    bool pad = false,
+  }) {
     o.onBindings(b);
-    return UiBindResult('$label is back to ${named(to)}.', moved: last?.moved);
+    return UiBindResult(
+      '$label is back to ${named(to)}.',
+      moved: rowOf(last?.moved, pad: pad),
+    );
   }
 
   final keys = <UiSettingBinding>[];
@@ -579,11 +603,11 @@ List<UiSetting> bindingRows(SettingsHost m) {
         a.label,
         slots: [UiInput.pad(b.pad[a.game.code])],
         pad: true,
-        onBind: (_, input) => answer(b.bindPad(a.id, input)),
+        onBind: (_, input) => answer(b.bindPad(a.id, input), pad: true),
         defaults: [UiInput.pad(own.pad[a.game.code])],
         onReset: () {
           final to = UiInput.pad(own.pad[a.game.code]);
-          return reset(a.label, [to], b.bindPad(a.id, to));
+          return reset(a.label, [to], b.bindPad(a.id, to), pad: true);
         },
         description:
             '${a.description}\nDefault: '
@@ -608,6 +632,35 @@ List<UiSetting> bindingRows(SettingsHost m) {
       ),
     );
   }
+  final modKeys = <UiSettingBinding>[], modPads = <UiSettingBinding>[];
+  for (final a in ModActions.all) {
+    final inputs = b.modInputs(a);
+    // A key that the mod asks for and another action has is no change of
+    // the player's.
+    final own = b.mods.containsKey(a.name) ? [a.key, null, a.button] : inputs;
+    for (final (rows, pad) in [(modKeys, false), (modPads, true)]) {
+      final id = 'mod:${a.name}${pad ? ':pad' : ''}';
+      rows.add(
+        UiSettingBinding(
+          id,
+          a.label,
+          slots: pad ? [inputs[2]] : inputs.sublist(0, 2),
+          pad: pad,
+          keysOnly: !pad,
+          onBind: (slot, input) => answer(b.bindMod(a, pad ? 2 : slot, input)),
+          defaults: pad ? [own[2]] : own.sublist(0, 2),
+          onReset: () {
+            b.resetMod(a);
+            return reset(a.label, b.modInputs(a), null);
+          },
+          description:
+              'An action of the mod ${a.modLabel}. The game does not get '
+              'its inputs.\nDefault: ${named([pad ? a.button : a.key])}.',
+          example: (_) => overview(rows, id),
+        ),
+      );
+    }
+  }
   return [
     UiSettingButton(
       'resetBindings',
@@ -623,6 +676,12 @@ List<UiSetting> bindingRows(SettingsHost m) {
     ...keys,
     const UiSettingHeading('padHeading', 'Controller'),
     ...pads,
+    if (modKeys.isNotEmpty) ...[
+      const UiSettingHeading('modKeysHeading', 'Mods, Keyboard'),
+      ...modKeys,
+      const UiSettingHeading('modPadHeading', 'Mods, Controller'),
+      ...modPads,
+    ],
     if (developer) ...[
       const UiSettingHeading('developerHeading', 'Developer'),
       ...tools,

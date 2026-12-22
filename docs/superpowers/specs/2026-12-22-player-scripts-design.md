@@ -1,6 +1,6 @@
 # Player scripts: mods that change Lectern itself
 
-Status: design (2026-12-22) with the owner's decisions of the same day. Step 1 is built. It extends
+Status: design (2026-12-22) with the owner's decisions of the same day. Steps 1 and 2 are built. It extends
 [mods that players add](2026-12-21-player-mods-design.md). The goal is "Mods that change the player" in
 [goals](../../memory/goals.md).
 
@@ -111,15 +111,16 @@ them. A new version of the mod keeps them.
 | `Player.Press(input, seconds)` | Presses a key, a mouse button or a pad's button for the game |
 | `Player.Speed(factor)` | The game's speed, 0.1 to 8 |
 | `Player.Hold(on)` | Stops the game's clock and starts it again |
-| `Player.Forward(target)` | Runs the game without drawing to the next `choice`, `scene` or `control` |
+| `Player.Forward(target)` | Runs the game without drawing to the next `choice` or `scene`. The event `forward` carries the reason it stopped |
 
 - A function of the event `key` or `pad` that returns true takes the press. The game does not get it. Escape and Start
   always reach the pause menu.
 - `Player.Press` is an input like a real one and is in the route. A choice is made by the press that a person would
   make.
 - The speed is 1 again when a session opens. A notice shows a speed other than 1 for two seconds.
-- `Player.Forward` uses the fast-forward of the developer page, which knows a chore, a line, a scene and a time as its
-  target today. The targets `choice` and `control` are new. The events `frame` and `cut` do not come during it.
+- `Player.Forward` uses the fast-forward of the developer page with the new targets `next:choice` and `next:scene`. Both
+  stop at each choice, which the run never makes for the person, and as soon as the person has control, since the game
+  waits there. The events `frame` and `cut` do not come during it.
 
 ### Menus and screens
 

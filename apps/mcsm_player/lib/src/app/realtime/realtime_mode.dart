@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -64,12 +65,13 @@ import '../menu/game_menu.dart' show PlayerOptions;
 import '../mods/mod_notice.dart';
 import '../mods/play_mods.dart' show modsScreen;
 import '../mods/scripts/play_session.dart';
-import '../mods/scripts/player_scripts.dart' show PlayerScripts;
+import '../mods/scripts/player_scripts.dart' show PlayerScripts, ScriptControls;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/frame_delivery.dart';
 import '../platform/frame_rate_limit.dart';
 import '../platform/input_map.dart';
+import '../platform/mod_actions.dart';
 import '../platform/mouse_sensitivity.dart';
 import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
@@ -92,6 +94,7 @@ part 'realtime_gc.dart';
 part 'realtime_input.dart';
 part 'realtime_tick.dart';
 part 'scene_painter.dart';
+part 'script_input.dart';
 part 'developer_page.dart';
 part 'menu_keys.dart';
 part 'pause_page.dart';
@@ -384,7 +387,7 @@ class _PlayerAppState extends State<PlayerApp>
     // A paused game re-centres nothing: the pointer goes free.
     if (paused) _letGo();
     widget.debug.paused = paused;
-    widget.session.output?.setPaused(paused);
+    widget.session.output?.setPaused(widget.debug.halted);
     _panelSet(() {});
   }
 
@@ -525,16 +528,19 @@ class _PlayerAppState extends State<PlayerApp>
     if (_trace case final t?) {
       s.sim.recordTo('${t.dir.path}/route.jsonl');
     }
-    widget.session.output?.setPaused(widget.debug.paused);
+    widget.session.output?.setPaused(widget.debug.halted);
     widget.session.showCursor = !widget.backdrop;
     _focus.lifecycle(WidgetsBinding.instance.lifecycleState);
     // A backdrop leaves the key window's channel to the game's session.
     if (widget.backdrop) return;
+    final play = _ScriptPlay(this);
     _scripts = PlaySession.of(
       s,
       playthrough: widget.playthrough,
       paused: () => _pause.shown,
+      controls: play,
     );
+    if (_scripts != null) _scriptPlay = play;
     if (_scripts case final p?) PlayerScripts.shared!.opened(p);
     WindowModes.shared.watchGame(() => widget.session.windowedPref);
     _windowChannel.setMethodCallHandler((call) async {
@@ -645,6 +651,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (_debugKey(e, game: true)) return KeyEventResult.handled;
+    if (_scriptKey(e)) return KeyEventResult.handled;
     // The review and the developer page have the keyboard. Nothing reaches
     // the game meanwhile.
     if (_reviewing || _dev.open || _pause.shown) return KeyEventResult.handled;
@@ -793,6 +800,7 @@ class _PlayerAppState extends State<PlayerApp>
     // A debug pause skips the frame (nothing recorded); the picture stays.
     if (gameDt > 0 && _simError == null) {
       _sampleCursor();
+      _scriptPlay?.step(gameDt);
       try {
         await s.step(gameDt);
         // A screen over the game's hidden UI that passes through states no
@@ -880,6 +888,7 @@ class _PlayerAppState extends State<PlayerApp>
     widget.debug.endFrame(sample, raster: _raster, keepOpen: true);
     _traceLog(s);
     _busy = false;
+    if (_scriptPlay?.ahead case final to?) unawaited(_scriptAhead(to));
     // A held frame (RenderDelay) is not presented: no repaint, so the
     // previous frame stays on screen as in the exe.
     if (!s.presenting) return;
@@ -891,10 +900,12 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// The session for the player scripts, or null without them.
   PlaySession? _scripts;
+  _ScriptPlay? _scriptPlay;
 
   @override
   void dispose() {
     if (_scripts case final p?) PlayerScripts.shared!.closed(p);
+    _scriptPlay?.dispose();
     if (!widget.backdrop) WindowModes.shared.watchGame(null);
     if (widget.bindings != null) {
       UiActiveInput.bound.value = UiBoundInputs.none;

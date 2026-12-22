@@ -273,6 +273,14 @@ class DebugState extends FrameSamples {
   double get speed => _speed;
   set speed(double v) => _speed = v.clamp(0.1, 8).toDouble();
 
+  /// The speed that a mod's player script set, and whether one stopped the
+  /// game's clock.
+  double modSpeed = 1;
+  bool modHold = false;
+
+  /// The game's clock stands, by the developer key or by a mod.
+  bool get halted => paused || modHold;
+
   /// Advances one 1/30 s frame while paused.
   void step() => _step = true;
 
@@ -283,7 +291,10 @@ class DebugState extends FrameSamples {
       _step = false;
       return 1 / 30;
     }
-    return frameDt * _speed;
+    if (modHold) return 0;
+    return modSpeed == 1
+        ? frameDt * _speed
+        : frameDt * (_speed * modSpeed).clamp(0.1, 8);
   }
 
   static const _lines = 2000;
