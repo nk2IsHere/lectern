@@ -187,6 +187,9 @@ A screen imports two libraries. `core` has the layout: `Align`, `AspectRatio`, `
 | `PanZoom` | `width`, `height`, `x`, `y`, `scale`, `minScale`, `maxScale`, `children` |
 | `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
 
+The panel look `window` is light and its texts are dark. A button or another panel inside it is dark and has light
+texts.
+
 A screen from the pause menu takes the keys, a pad and the mouse. Escape and B close it. A screen that opens over the
 running game takes only the mouse, on its own panels and buttons.
 

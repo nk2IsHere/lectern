@@ -54,6 +54,37 @@ void main() {
     expect(_texts(t), isNot(contains('12:41')));
   });
 
+  testWidgets('a text is dark on the light window alone', (t) async {
+    reference(t);
+    final mods = await loadMod(t, 'm', {
+      'screens/main.rfwtxt': '''
+import core;
+import lectern;
+widget root = Center(child: Panel(look: "window", child: Column(children: [
+  Text(text: "window"),
+  Button(child: Text(text: "button")),
+  Panel(look: "stone", child: Text(text: "stone")),
+  Panel(child: Text(text: "plain")),
+  Legend(entries: [{ label: "Back", input: "back" }]),
+])));
+''',
+    });
+    expect(mods.problems, isEmpty);
+    await t.pumpWidget(host(Follow(_page()).keys(mods, 'm.main')));
+    await t.pump();
+    final light = {
+      for (final w in t.widgetList<UiText>(find.byType(UiText)))
+        w.text: w.style.color.computeLuminance() > 0.5,
+    };
+    expect(light, {
+      'window': false,
+      'button': true,
+      'stone': true,
+      'plain': true,
+      'Back': false,
+    });
+  });
+
   testWidgets('keys move between the controls, press, step and go back', (
     t,
   ) async {

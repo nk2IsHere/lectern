@@ -267,9 +267,17 @@ class UiHintLine extends StatelessWidget {
 /// The [hints] side by side, each with the glyphs of the device in use
 /// before its label.
 class UiHintRow extends StatelessWidget {
-  const UiHintRow(this.hints, {super.key});
+  const UiHintRow(this.hints, {super.key, this.style});
 
   final List<UiHint> hints;
+
+  /// The style of the labels, [labelStyle] when null.
+  final UiTextStyle? style;
+
+  static final labelStyle = UiStyles.rowLabel.copyWith(
+    glyphScale: 0.8,
+    color: const Color(0xDDFFFFFF),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -279,10 +287,7 @@ class UiHintRow extends StatelessWidget {
       for (final h in hints)
         if ((pad ? h.pad : h.keys).isNotEmpty) (h.label, pad ? h.pad : h.keys),
     ];
-    final style = UiStyles.rowLabel.copyWith(
-      glyphScale: 0.8,
-      color: const Color(0xDDFFFFFF),
-    );
+    final style = this.style ?? labelStyle;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

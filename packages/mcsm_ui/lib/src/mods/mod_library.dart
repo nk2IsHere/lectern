@@ -142,30 +142,35 @@ final _styles = {
   'body': UiStyles.body,
 };
 
-/// Marks the light window of a [_panel], whose text is dark and without a
-/// shadow as in the game's popups.
-class _OnWindow extends InheritedWidget {
-  const _OnWindow({required super.child});
+/// The ground under a text. On the light window of a [_panel] a text is dark
+/// and without a shadow, as in the game's popups. A dark ground inside the
+/// window, such as a button, has [window] false.
+class _Ground extends InheritedWidget {
+  const _Ground({required this.window, required super.child});
 
-  static const color = Color(0xFF5D5D5D);
+  final bool window;
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_OnWindow>() != null;
-
-  @override
-  bool updateShouldNotify(_OnWindow old) => false;
-}
-
-Widget _text(BuildContext context, _Source s) {
-  var style = _styles[s.text('style')] ?? UiStyles.rowLabel;
-  if (_OnWindow.of(context)) {
-    style = UiTextStyle(
+  /// [style] for a text of the ground around [context].
+  static UiTextStyle styleOn(BuildContext context, UiTextStyle style) {
+    final ground = context.dependOnInheritedWidgetOfExactType<_Ground>();
+    if (ground == null || !ground.window) return style;
+    return UiTextStyle(
       font: style.font,
       glyphScale: style.glyphScale,
       leading: style.leading,
-      color: _OnWindow.color,
+      color: const Color(0xFF5D5D5D),
     );
   }
+
+  @override
+  bool updateShouldNotify(_Ground old) => old.window != window;
+}
+
+Widget _text(BuildContext context, _Source s) {
+  final style = _Ground.styleOn(
+    context,
+    _styles[s.text('style')] ?? UiStyles.rowLabel,
+  );
   return UiText(
     s.text('text'),
     style: style.copyWith(
@@ -209,27 +214,27 @@ Widget _button(BuildContext context, _Source s) {
           child: SizedBox(
             width: width,
             height: height,
-            child:
-                child ??
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: _buttonPad),
-                  child: Center(
-                    widthFactor: width == null ? 1 : null,
-                    child: UiLift(
-                      child: UiText(
-                        label,
-                        style: UiStyles.rowLabel.copyWith(
-                          glyphScale: 0.85,
-                          color: enabled ? _white : _disabled,
+            child: child != null
+                ? _Ground(window: false, child: child)
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: _buttonPad),
+                    child: Center(
+                      widthFactor: width == null ? 1 : null,
+                      child: UiLift(
+                        child: UiText(
+                          label,
+                          style: UiStyles.rowLabel.copyWith(
+                            glyphScale: 0.85,
+                            color: enabled ? _white : _disabled,
+                          ),
+                          width: width == null
+                              ? null
+                              : (width - 2 * _buttonPad).clamp(1, width),
+                          maxLines: (height / _buttonLine).floor().clamp(1, 99),
                         ),
-                        width: width == null
-                            ? null
-                            : (width - 2 * _buttonPad).clamp(1, width),
-                        maxLines: (height / _buttonLine).floor().clamp(1, 99),
                       ),
                     ),
                   ),
-                ),
           ),
         ),
       ),
@@ -238,22 +243,23 @@ Widget _button(BuildContext context, _Source s) {
 }
 
 Widget _panel(BuildContext context, _Source s) {
-  final child = Padding(
-    padding:
-        ArgumentDecoders.edgeInsets(s, ['padding']) ?? const EdgeInsets.all(24),
-    child: s.optionalChild(['child']),
+  final look = s.text('look');
+  final child = _Ground(
+    window: look == 'window',
+    child: Padding(
+      padding:
+          ArgumentDecoders.edgeInsets(s, ['padding']) ??
+          const EdgeInsets.all(24),
+      child: s.optionalChild(['child']),
+    ),
   );
   final color = s.color('color');
   return ModPointerArea(
     child: SizedBox(
       width: s.number('width'),
       height: s.number('height'),
-      child: switch (s.text('look')) {
-        'window' => UiSliceBox(
-          UiSkin.popupWindow,
-          tint: color,
-          child: _OnWindow(child: child),
-        ),
+      child: switch (look) {
+        'window' => UiSliceBox(UiSkin.popupWindow, tint: color, child: child),
         'stone' => UiStoneBox(tint: color, child: child),
         _ => ColoredBox(color: color ?? const Color(0xC0000000), child: child),
       },
@@ -322,7 +328,7 @@ Widget _legend(BuildContext context, _Source s) => UiHintRow([
       modText(s.v<String>(['entries', i, 'label'])),
       modText(s.v<String>(['entries', i, 'input'])),
     ),
-]);
+], style: _Ground.styleOn(context, UiHintRow.labelStyle));
 
 Widget _picture(BuildContext context, _Source s) => ModPicture(
   name: s.text('name'),
