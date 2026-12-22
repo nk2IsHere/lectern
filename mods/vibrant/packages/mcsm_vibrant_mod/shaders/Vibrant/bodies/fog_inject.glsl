@@ -15,6 +15,17 @@ uniform SunMaps {
   vec4 far[3];
   vec4 size;
 } maps;
+
+// The glowing blocks as LookLight.lamps holds them, in the layout of the block
+// Lamps of mcsm_look_scene's bodies/sunlit_lamps.glsl
+uniform Lamps {
+  vec4 screen;
+  vec4 at[32];
+  vec4 colour[32];
+  vec4 facing[32];
+  uvec4 tiles[36];
+} glowing;
+uniform texture2DArray lampShadows;
 #else
 // The scene's local lights as LookLight.list holds them.
 uniform LightList {
@@ -54,6 +65,12 @@ float phase(float cosine) {
   return 0.05 + 0.95 * lobe / (1.0 + 0.1 * lobe);
 }
 
+// The phase of the key light. Air that would give less than the fog's least
+// light stays clear, against a veil over dark places far from the sun.
+float sunPhase(float cosine) {
+  return max(phase(cosine) - cb0.sunDirection.w, 0.0);
+}
+
 float rayNoise(vec2 at) {
   vec2 cell = floor(at), f = at - cell;
   f = f * f * (3.0 - 2.0 * f);
@@ -89,6 +106,50 @@ float sunVisible(vec3 p) {
 }
 #endif
 
+#if SUN_MAPS
+// Whether the lamp i lights a place d away from it, as lampOpen of
+// bodies/sunlit_lamps.glsl.
+float lampOpen(int i, vec3 d) {
+  float slot = glowing.colour[i].w;
+  if (slot < 0.0) return 1.0;
+  vec3 a = abs(d);
+  int axis = a.x >= a.y && a.x >= a.z ? 0 : a.y >= a.z ? 1 : 2;
+  float m = max(a[axis], 0.001), near = fract(slot) * 16.0, far = 1.0 / glowing.at[i].w + 1.0;
+  if (m <= near) return 1.0;
+  float size = glowing.screen.w;
+  vec2 to = (vec2(d[(axis + 1) % 3], d[(axis + 2) % 3]) / m * 0.5 + 0.5) * size;
+  ivec3 texel = ivec3(clamp(ivec2(to), ivec2(0), ivec2(int(size) - 1)), int(slot) * 6 + axis * 2 + (d[axis] < 0.0 ? 1 : 0));
+  return texelFetch(lampShadows, texel, 0).x < far / (far - near) * (1.0 - near / m) ? 0.0 : 1.0;
+}
+
+// The halos of the glowing blocks, which fall off as those of the lights of
+// the other scenes.
+vec3 localLights(vec3 p, vec2 uv, float thick) {
+  if (cb0.scatter.y <= 0.0) return vec3(0.0);
+  vec3 sum = vec3(0.0);
+  ivec2 tile = clamp(ivec2(uv * vec2(16.0, 9.0)), ivec2(0), ivec2(15, 8));
+  int word = tile.y * 16 + tile.x;
+  uint bits = glowing.tiles[word >> 2][word & 3];
+  while (bits != 0u) {
+    int i = findLSB(bits);
+    bits &= bits - 1u;
+    vec3 d = p - glowing.at[i].xyz;
+    float d2 = max(dot(d, d), 1e-4), x = sqrt(d2) * glowing.at[i].w;
+    if (x >= 1.0) continue;
+    float reach = (1.0 - x) * (1.0 - x);
+    if (mod(glowing.facing[i].w, 2.0) > 0.5) {
+      float c = clamp((dot(d / sqrt(d2), glowing.facing[i].xyz) - 0.2588) / 0.4483, 0.0, 1.0);
+      reach *= c * c;
+    }
+    if (reach <= 0.0) continue;
+    float size = min(1.0 / glowing.at[i].w, 6.0);
+    reach *= lampOpen(i, d) * cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick);
+    sum += glowing.colour[i].rgb * reach;
+  }
+  return sum;
+}
+#endif
+
 vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
   if (cb0.sun.w < 0.5) return vec3(0.0);
   int count = int(cb0.forward.w);
@@ -109,7 +170,7 @@ vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
 #endif
   }
   float rays = waveRays(cb0.camera.xyz + ray * middle, cb0.sunDirection.xyz);
-  return cb0.sun.rgb * (seen / float(count) * rays * phase(dot(cb0.sunDirection.xyz, view)));
+  return cb0.sun.rgb * (seen / float(count) * rays * sunPhase(dot(cb0.sunDirection.xyz, view)));
 }
 
 #if !SUN_MAPS
@@ -181,7 +242,9 @@ void main() {
 
   float density = cb0.air.x * exp(-max(p.y - cb0.air.z, 0.0) * cb0.air.y);
   vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view);
-#if !SUN_MAPS
+#if SUN_MAPS
+  light += localLights(p, uv, to - from);
+#else
   light += localLights(p, uv, middle, to - from, view);
 #endif
   if (cb0.beam.r + cb0.beam.g + cb0.beam.b > 0.0) {

@@ -120,6 +120,9 @@ fog:
   # The share of the light that goes on in its direction, 0.75 as in Minecraft. Higher values keep the air clearer with
   # the sun behind the camera and give a narrower glow around it.
   anisotropy: 0.75
+  # The part of that light, as a factor of its mean over all directions, which the air leaves out. It keeps dark places
+  # far from the sun clear, and the glow around the sun stays.
+  clear: 0.0
   # The part of the key light's colour that turns to grey in the air.
   whiten: 0.15
   # The strength of the halo in the air around lamps and torches, and the largest radius of a light that counts as a
