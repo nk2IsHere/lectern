@@ -615,10 +615,10 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
 - The house atlases, a quarter of the area of Beacon Town's sets, are plain rough blocks. Each needs a mask texture of
   its own size with metalness, emissive, roughness and height in its channels.
-- S1 has lit surfaces in the treehouse alone, not yet drawn by the player, on Metal or on Vulkan. Its blended sets, the
-  sky's glow, the air, block lights and reflections have no form for S1. Its bloom takes the glow of the game's own data
-  alone. S2's custom surfaces other than
-  water, such as lava, keep the shipped light.
+- S1 has lit surfaces in the treehouse alone, seen in stills of the same tool and not yet drawn by the player, on Metal
+  or on Vulkan. Its blended sets (clouds, water and particles) keep the shipped light. Block lights and reflections have
+  no form for S1. Its bloom takes the glow of the game's own data alone.
+- S2's custom surfaces other than water, such as lava, keep the shipped light.
 - The water and the glass of the vibrant look reflect a computed sky and no blocks. The large window of the Order Hall
   mirrors little for this reason. The water of `adv_nextTimeOnMC201` and the opaque water of the sea temple's ocean and
   treasure room are standard materials and draw with `mesh_lit`. The depth under the water comes from the opaque scene,
