@@ -100,43 +100,93 @@ void main() {
     mods.dispose();
   });
 
-  testWidgets('the example mod draws its lines and scrolls', (t) async {
+  testWidgets('the dialog log', (t) async {
     final kit = await loadKit(t, root);
     final text = File(
       '${mcsmRepo()}/mods/examples/dialog_log/screens/main.rfwtxt',
     ).readAsStringSync();
     final mods = await loadMod(t, 'log', {'screens/main.rfwtxt': text});
-    const said = [
-      ('Lukas', 'Yeah, I mean, well, I definitely added here and there.'),
-      ('Axel', 'What part are we at?'),
-      (
-        'Olivia',
-        'A long line of dialog that needs more than one line of the log, as '
-            'the people of this game like to talk and seldom stop at the end '
-            'of a sentence.',
-      ),
+    const olivia = '#f7776d', lukas = '#bcb5e6', jesse = '#ffffff';
+    // The latest entry comes first, as the mod gives them.
+    final entries = <Map<String, Object>>[
+      for (var part = 0; part < 4; part++) ...[
+        {'who': 'Jesse', 'text': 'We should get going!', 'color': jesse},
+        {
+          'text':
+              'A long line of dialog that needs more than one line of the '
+              'log, as the people of this game like to talk and seldom stop '
+              'at the end of a sentence.',
+          'color': lukas,
+          'gap': 6.0,
+        },
+        {'who': 'Lukas', 'text': 'Well, not yet.', 'color': lukas},
+        {
+          'kind': 'choice',
+          'note': part.isEven ? 'They will remember that.' : '',
+          for (final (i, o) in const [
+            'Not now.',
+            'That is a long answer to a question.',
+            'Yes!',
+            '...',
+            'A fifth one',
+          ].indexed)
+            if (i < 3 + part % 3) ...{
+              'o${i + 1}': o,
+              's${i + 1}': i == part % 3 ? 'taken' : 'other',
+            },
+        },
+        {'who': 'Olivia', 'text': 'Are we done?', 'color': olivia},
+        {'who': 'White Pumpkin', 'text': 'Never.', 'color': '#ffb347'},
+        {
+          'kind': 'scene',
+          'text': 'Treasure Room $part',
+          'gap': part == 3 ? 0.0 : 44.0,
+        },
+      ],
     ];
     final model = UiModel()
       ..open('log.main')
-      ..set('log.main', 'note', 'text', '');
-    for (var i = 0; i < 24; i++) {
-      final (speaker, line) = said[i % said.length];
-      model
-        ..set('log.main', 'lines#${i + 1}', 'speaker', speaker)
-        ..set('log.main', 'lines#${i + 1}', 'text', line);
-      if (i == 0) model.set('log.main', 'lines#1', 'first', true);
+      ..set('log.main', 'head', 'title', 'Hero in Residence');
+    var stops = 0;
+    for (final (i, e) in entries.indexed) {
+      ({
+        'kind': 'line',
+        'gap': 24.0,
+        ...e,
+      }).forEach((k, v) => model.set('log.main', 'entries#${i + 1}', k, v));
+      if (e['kind'] == 'choice') {
+        model.set('log.main', 'choices#${++stops}', 'at', i + 1.0);
+      }
     }
     final log = Follow(model);
-    Widget page() => ColoredBox(
-      color: const Color(0xFF40566A),
-      child: log.keys(mods, 'log.main'),
+    // The frame of the game as the pause menu dims it.
+    Widget page(Follow f) => ColoredBox(
+      color: const Color(0xFF1C2630),
+      child: f.keys(mods, 'log.main'),
     );
-    await shoot(t, kit, 'dialog-log', page(), size: const Size(1920, 1080));
-    for (var i = 0; i < 10; i++) {
-      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await t.pump(const Duration(milliseconds: 300));
+    const size = Size(1920, 1080);
+    await shoot(t, kit, 'dialog-log', page(log), size: size);
+    for (final (i, k) in const [
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowLeft,
+    ].indexed) {
+      await t.sendKeyEvent(k);
+      await t.pump();
+      await shootAgain(t, 'dialog-log-choice$i');
     }
-    await shootAgain(t, 'dialog-log-down');
+    for (var i = 0; i < 12; i++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    await shootAgain(t, 'dialog-log-start');
+    final empty = Follow(
+      UiModel()
+        ..open('log.main')
+        ..set('log.main', 'head', 'title', 'Hero in Residence')
+        ..set('log.main', 'head', 'empty', 'Nobody has said anything yet.'),
+    );
+    await shoot(t, kit, 'dialog-log-empty', page(empty), size: size);
     expect(mods.problems, isEmpty);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());

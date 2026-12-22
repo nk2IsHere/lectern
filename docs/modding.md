@@ -3,9 +3,10 @@
 A mod is a folder, or a zip of it. It can run Lua beside the game's own scripts, add screens and replace textures. It
 needs no build and no tools other than a text editor. A mod runs on Windows, Linux and macOS alike.
 
-[mods/examples/dialog_log](../mods/examples/dialog_log) is a complete mod in six short files. It keeps the last lines
-of dialog and shows them from the pause menu. [mods/examples/play_time](../mods/examples/play_time) changes Lectern
-itself. It has a page in the main menu, a key for the speed and larger subtitles. Copy one of them as a start.
+[mods/examples/dialog_log](../mods/examples/dialog_log) is a complete mod in six short files. It keeps the lines of
+dialog and the player's choices and shows them from the pause menu.
+[mods/examples/play_time](../mods/examples/play_time) changes Lectern itself. It has a page in the main menu, a key for
+the speed and larger subtitles. Copy one of them as a start.
 
 ## A first mod
 
@@ -110,7 +111,7 @@ a mod gets two values: `local PrismUI, Mod = ...`.
 - The game loads some scripts at its start, `Subtitle.lua` among them. The mod's files for them run before `init.lua`.
   Put shared code into a file of its own and load it with `Mod.Require`.
 - The game starts a new Lua state when it opens another part of an episode. The mod's files then run again and its
-  variables start anew.
+  variables start anew. Keep a value with `Mod.Set` when the next part needs it.
 - `io` and `os` have no files and no programs. `Mod.Log` writes into the log with the mod's id.
 
 | Call | Result |
@@ -122,7 +123,10 @@ a mod gets two values: `local PrismUI, Mod = ...`.
 | `Mod.Read(path)` | The text of one of the mod's files, or nil |
 | `Mod.Json(text)` | The table of a JSON text |
 | `Mod.Branches()` | The episode's scenes and choices as a table, or nil |
+| `Mod.Episode()` | A table with the `id` of the episode, such as `ep201`, its `season`, its `number` and its `title` |
 | `Mod.EveryTick(fn)` | Calls `fn` on every tick of the game |
+| `Mod.On(event, fn)` | Calls `fn(c)` at each `choice` and each `note` of the game, see [below](#choices-and-notes) |
+| `Mod.Set(key, value)`, `Mod.Get(key)` | A value that stays until the episode closes, 1 MB for all of a mod. nil removes it |
 | `Mod.PauseEntry(label, screen)` | Adds a button to the pause menu that opens the mod's screen |
 | `Mod.Send(name, value)` | Sends a message to the mod's `player.lua` |
 | `Mod.OnMessage(fn)` | Calls `fn(name, value)` for each message of the mod's `player.lua` |
@@ -136,6 +140,38 @@ a mod gets two values: `local PrismUI, Mod = ...`.
 | `PrismUI.OnInput(screen, fn)` | Calls `fn(item, action, value)` for each event of the screen |
 
 A screen that the pause menu opens gets the action `open` and later `close`, both with an empty item.
+
+### Choices and notes
+
+The event `choice` comes when the player picks an option of a dialog or the time runs out. The event `note` comes when
+the game answers a choice with a note such as "Petra will remember that.", often some seconds later. `Mod.On` and
+`Player.On` give both the same table:
+
+| Field | Value |
+|---|---|
+| `dialog`, `node` | The dialog's name and the id of its choices node in 16 hex digits, as in the table of `Mod.Branches` |
+| `options` | A list with the `number` and the `text` of each option that the game showed |
+| `option` | The number of the option taken |
+| `note` | The text of the note in the event `note`, else nil |
+
+```lua
+local PrismUI, Mod = ...
+
+Mod.On("choice", function(c)
+  for _, o in ipairs(c.options) do
+    if o.number == c.option then
+      Mod.Log("the player took: " .. o.text)
+    end
+  end
+end)
+Mod.On("note", function(c) Mod.Log(c.note) end)
+```
+
+- The numbers are the places of the options in the node, from 1. A number is missing in the list when the game did not
+  show that option.
+- The option of a player who says nothing has the text `...`.
+- The table of a `note` is that of the last choice. It has the `note` alone when there was no choice before.
+- The player can hide the game's notes with the setting for the reticle's hint dots. The event comes all the same.
 
 ## The player script
 
@@ -171,6 +207,7 @@ end)
 | `pause`, `resume` | | The pause menu opens or closes |
 | `saved` | | The game wrote a save |
 | `episodeEnd` | The next episode, such as `ep202` | The game goes on to the next episode |
+| `choice`, `note` | A table, see [Choices and notes](#choices-and-notes) | The player took an option, or the game shows its note about one |
 | `frame` | The seconds since the last one | Each frame while the game runs |
 | `message` | The name and the value | The mod's Lua in the game sent a message |
 
@@ -404,6 +441,26 @@ A screen imports two libraries. `core` has the layout: `Align`, `AspectRatio`, `
 | `Picture` | `name`, `width`, `height`, `fit`, `color`, `opacity`, `nearest` |
 | `PanZoom` | `width`, `height`, `x`, `y`, `scale`, `minScale`, `maxScale`, `children` |
 | `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
+
+`ListView`, `GridView` and `SingleChildScrollView` scroll with the wheel, and with the up and down keys or a pad where
+the screen has no button in that direction. They have these arguments beside those of rfw:
+
+| Argument | Value |
+|---|---|
+| `fade` | The pixels over which the list fades at an end behind which it goes on |
+| `show` | The number of the child to bring into view, the first is 1. The list goes there when the number changes. Not for `SingleChildScrollView` |
+| `stops` | A list of numbers of children. Left goes to the nearest one above the middle of the view and right to the nearest one below it. Not for `SingleChildScrollView` |
+
+A list with `reverse: true` has its first child at the bottom and starts there, as in a log:
+
+```
+ListView(
+  reverse: true,
+  fade: 40,
+  stops: [...for c in data.choices: c.at],
+  children: [...for line in data.lines: Text(text: line.text)],
+)
+```
 
 A `color` is a number such as `0xB0000000`, with the opacity first, or a text such as `"#ffcc00"`.
 
