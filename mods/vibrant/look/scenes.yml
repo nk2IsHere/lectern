@@ -18,7 +18,7 @@ defaults:
     glow: 4.0
   light:
     # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
-    sun: 1.6
+    sun: 1.4
     lamps: 1.1
     # The light in the shade as factors of the scene's own for red, green and blue.
     ambient: [1.0, 1.05, 1.12]
