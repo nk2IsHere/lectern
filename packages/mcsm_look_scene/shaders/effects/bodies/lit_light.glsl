@@ -8,6 +8,8 @@
 struct LitSum {
   vec3 diffuse;
   vec3 specular;
+  // The share of a reflection of the screen that the surface asks for
+  float mirrors;
 };
 
 // The highlight for light from [l] with the GGX distribution, Smith's height
@@ -339,7 +341,7 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
 #endif
 
 LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
-  LitSum sum = LitSum(vec3(0.0), vec3(0.0));
+  LitSum sum = LitSum(vec3(0.0), vec3(0.0), 0.0);
   float ao = ambientOcclusion(gl_FragCoord.xy);
 #if CIN_LIGHTING
   ao = pow(max(ao, 0.001), float((Scene.lookSkin >> 16u) & 255u) / 63.0);
@@ -435,35 +437,44 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float nv = clamp(dot(m.mirror, toEye), 0.0, 1.0);
   float grey = dot(around, vec3(0.3, 0.59, 0.11));
   vec3 to = reflect(-toEye, m.mirror);
-  vec3 brightness = mix(vec3(grey), around, 0.5);
-#ifdef OPEN_WATER
-  // The water shows the sky over a place in the shade too, whose brightness
-  // follows the key light's.
-  float day = dot(LightEnv.sLightEnvKeyColor, vec3(0.3, 0.59, 0.11)) * LightEnv.sLightEnvKeyDiffuseIntensity;
-  if (FEATURE(ENV_KEY_LIGHT)) brightness = max(brightness, vec3(0.3 * day));
-#endif
-  vec3 sky = max(litSky(to, m.roughness) - m.clear * Scene.lookGround.rgb, vec3(0.0)) * brightness;
-#ifdef OPEN_WATER
-  // The scene's fog gives the colour of the horizon, by its share of the
-  // farthest things.
-  sky = mix(sky, LightEnv.sLightEnvFogColor, (1.0 - LightEnv.sLightEnvFogMinOpacity) * exp2(-4.0 * abs(to.y)));
-#endif
   vec3 share = litReflectance(m.f0, m.roughness, nv) * (m.polish * Scene.lookZenith.w);
+  vec4 seen = vec4(0.0);
 #if MIRROR_NOW
   float drawn = abs(Scene.lookMirror);
 #else
   float drawn = max(Scene.lookMirror, 0.0);
 #endif
-  if (REFLECT > 0.5 && drawn > 0.0) {
+  if (REFLECT > 0.5) {
     // A rough or a weak reflection shows no more than the colour of the sky.
-    drawn *= 1.0 - smoothstep(0.55, 0.75, m.roughness);
-    drawn *= smoothstep(0.015, 0.04, max(share.r, max(share.g, share.b)));
+    sum.mirrors = (1.0 - smoothstep(0.55, 0.75, m.roughness)) * smoothstep(0.03, 0.08, max(share.r, max(share.g, share.b)));
+    drawn *= sum.mirrors;
     if (drawn > 0.0) {
       // The ray must leave the side of the block.
-      to = normalize(to + m.side * max(0.02 - dot(to, m.side), 0.0));
-      vec4 seen = mirrorOf(m.from, to, m.roughness * m.roughness);
-      sky = mix(sky, seen.rgb, seen.a * drawn);
+      vec3 leaves = reflect(-toEye, m.plane);
+      leaves = normalize(leaves + m.side * max(0.02 - dot(leaves, m.side), 0.0));
+#ifdef OPEN_WATER
+      mirrorCalm = dot(toEye, m.side);
+#endif
+      seen = mirrorOf(m.from, leaves, m.roughness * m.roughness, m.wide, m.shift);
+      seen.a *= drawn;
     }
+  }
+  vec3 sky = seen.rgb;
+  if (seen.a < 0.99) {
+    vec3 brightness = mix(vec3(grey), around, 0.5);
+#ifdef OPEN_WATER
+    // The water shows the sky over a place in the shade too, whose brightness
+    // follows the key light's.
+    float day = dot(LightEnv.sLightEnvKeyColor, vec3(0.3, 0.59, 0.11)) * LightEnv.sLightEnvKeyDiffuseIntensity;
+    if (FEATURE(ENV_KEY_LIGHT)) brightness = max(brightness, vec3(0.3 * day));
+#endif
+    vec3 above = max(litSky(to, m.roughness) - m.clear * Scene.lookGround.rgb, vec3(0.0)) * brightness;
+#ifdef OPEN_WATER
+    // The scene's fog gives the colour of the horizon, by its share of the
+    // farthest things.
+    above = mix(above, LightEnv.sLightEnvFogColor, (1.0 - LightEnv.sLightEnvFogMinOpacity) * exp2(-4.0 * abs(to.y)));
+#endif
+    sky = mix(above, seen.rgb, seen.a);
   }
   sum.specular += share * sky;
   return sum;

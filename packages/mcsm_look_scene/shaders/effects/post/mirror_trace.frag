@@ -8,7 +8,8 @@
 // halving. The target receives the length of the ray, its share of the
 // reflection, the depth of the surface that it leaves, below 0 for water and
 // a pane, and the least mip of the light. A ray that ends at the painted sky
-// gets a great length and one towards the camera has no share. The surface
+// gets a great length, one that got out of sight a length below 0 and one
+// towards the camera no share. The surface
 // shows the look's own sky for the rest of the share.
 precision highp float;
 
@@ -19,6 +20,7 @@ layout(constant_id = 0) const float STEPS = 0.0;
 uniform texture2D depth;
 uniform texture2D normals;
 uniform texture2D panes;
+uniform texture2D marks;
 
 layout(location = 0) in vec4 uv;
 layout(location = 0) out vec4 ray;
@@ -38,6 +40,22 @@ vec2 screen(vec2 clip) {
 // The camera's axis to the right for 0, up for 1 and backwards for 2.
 vec3 viewRow(int i) {
   return vec3(Camera.sViewMatrix[0][i], Camera.sViewMatrix[1][i], Camera.sViewMatrix[2][i]);
+}
+
+// The camera's ray through the place [at] of the screen, 1 long along the view
+vec3 through(vec2 at) {
+  vec2 ndc = vec2(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
+  return viewRow(0) * (ndc.x / Camera.sProjectionMatrix[0].x) + viewRow(1) * (ndc.y / Camera.sProjectionMatrix[1].y) - viewRow(2);
+}
+
+// Whether the last frame marked the surface at the place [at] and the depth
+// [z] as one that mirrors. One that it did not show counts as marked.
+bool marked(vec2 at, float z) {
+  vec4 was = Camera.sPrevViewProjectionMatrix * vec4(Camera.sCameraPosition + through(at) * z, 1.0);
+  vec2 place = screen(was.xy / max(was.w, 0.001));
+  if (was.w <= 0.0 || any(greaterThan(abs(place - 0.5), vec2(0.5)))) return true;
+  ivec2 size = textureSize(marks, 0);
+  return texelFetch(marks, min(ivec2(place * vec2(size)), size - 1), 0).x > 0.0;
 }
 
 // The way along the ray from [a] in the direction [d], both in clip space, to
@@ -63,14 +81,13 @@ void main() {
     side = normalize(pane.xyz);
     at = uv.xy;
   } else {
-    if (z >= SKY) return;
+    if (z >= SKY || !marked(at, z)) return;
     vec2 e = texelFetch(normals, full, 0).xy * 4.0 - 2.0;
     float f = dot(e, e);
     vec3 n = vec3(e * sqrt(max(1.0 - f * 0.25, 0.0)), 1.0 - f * 0.5);
     side = normalize(n.x * right + n.y * up - n.z * forward);
   }
-  vec2 ndc = vec2(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
-  vec3 way = forward + right * (ndc.x / Camera.sProjectionMatrix[0].x) + up * (ndc.y / Camera.sProjectionMatrix[1].y);
+  vec3 way = through(at);
   vec3 to = reflect(normalize(way), side);
   vec3 from = Camera.sCameraPosition + way * z + side * (0.01 + 0.002 * z);
   ray.z = paned ? -z : z;
@@ -92,13 +109,28 @@ void main() {
   vec2 room = (1.0 - sign(go) * p.xy) / (abs(go) + 1e-6);
   float last = clamp(min(room.x, room.y), 0.0, 1.0);
   float before = 0.0, depthBefore = a.w;
-  int steps = int(STEPS);
+  // Whether the ray is behind a thing that it does not meet. What it meets
+  // out of sight is unknown. A thing behind which it comes out does not count
+  // for this reason, not before a step sees the ray in front of one again.
+  bool hidden = false;
+  // The waves of water hide thin things. Its rays take fewer steps and
+  // end where they get out of sight.
+  bool water = paned && side.y > 0.7;
+  int steps = int(water ? STEPS * 0.75 : STEPS);
   for (int i = 0; i < steps; i++) {
-    float s = last * (float(i) + 0.75) / STEPS;
+    float s = last * (float(i) + 0.75) / float(steps);
     vec3 at = mix(p, q, s);
     float there = 1.0 / max(at.z, 1e-5);
     float seen = depthAt(screen(at.xy));
-    if (there > seen && seen > min(depthBefore, there) - 0.5) {
+    // How far behind its front a thing is taken for solid. Blocks are thick.
+    // A character near the camera is not, whose colours would smear.
+    float thick = clamp(0.1 * seen - 0.5, 0.5, 4.0);
+    if (there <= seen) {
+      hidden = false;
+    } else if (seen <= min(depthBefore, there) - thick) {
+      hidden = true;
+      if (water) break;
+    } else if (!hidden) {
       float low = before, high = s, near = depthBefore;
       for (int k = 0; k < 5; k++) {
         float middle = 0.5 * (low + high);
@@ -114,14 +146,11 @@ void main() {
       }
       at = mix(p, q, high);
       there = 1.0 / max(at.z, 1e-5);
-      // A ray that goes on behind a thing in front of it does not meet it.
-      if (seen > min(near, there) - 0.05 - 0.005 * there) {
-        vec2 place = screen(at.xy);
-        vec2 edge = min(place, 1.0 - place);
+      if (seen > min(near, there) - thick) {
         // A little farther than the thing, as the copy has the ground below
         // the water right beside the foot of it.
-        ray.x = clamp(abs(d.w) > 0.1 ? (seen - a.w) / d.w : wayTo(at.xy, a, d), 0.0, 2000.0) + 0.004 * z;
-        ray.y = back * smoothstep(0.0, 0.08, min(edge.x, edge.y));
+        ray.x = min(wayTo(at.xy, a, d), 2000.0) + 0.01 * z;
+        ray.y = back;
         return;
       }
     }
@@ -136,4 +165,6 @@ void main() {
   ray.x = stops ? min(wayTo(end.xy, a, d), 4000.0) : 4000.0;
   ray.y = back * exp(-2.0 * beyond);
   ray.w = min(6.0 * beyond, 4.0);
+  // Lost: out of sight at its end or beyond the edge of the screen.
+  if (hidden || beyond > 0.01) ray.x = -ray.x;
 }
