@@ -426,6 +426,9 @@ draw anew (`takeSurfaces`).
   and the nose readable and the shade steady while a head turns. A hard compare turned it into dark patches. What stands
   farther than a unit of length towards the sun, such as a house, takes the whole sun by one hard compare per texel. The
   ambient occlusion has a power of its own on characters (`light.skin_occlusion`), since it varies inside a texel.
+  A character's part with a custom surface, such as Jesse's gauntlet, keeps the shipped light of its library form, which
+  reads a shadow with a soft edge. Its lamps have no shadows for this reason (`_openLamps`), and those of the sun and of
+  its rig stay soft.
 - **Characters without the scene's lights.** A rig with an `Intensity EnvLight` of 0 gives its members a program without
   the key light and the local lights. The look draws them by the same form, which skips the list of lights for such a
   rig. They have the rig's three lights, the ambient light at the rig's strength, times `light.faces`, and the values of

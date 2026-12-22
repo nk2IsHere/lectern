@@ -518,6 +518,9 @@ class _FrameCaches {
   /// BufferLightEnvData_High: the same for every light group and variant.
   Uint8List? envDataHigh;
 
+  /// The same without the lights' shadows ([_openLamps]).
+  Uint8List? openDataHigh;
+
   KeptMap<List<double>, Uint8List> cinRowsOf(CinRig rig) => cinByRig[rig] ??=
       (_cinRows[rig] ??= KeptMap<List<double>, Uint8List>.identity())..clear();
 
@@ -535,6 +538,7 @@ class _FrameCaches {
     cinRoles.clear();
     lightRolesGiven.clear();
     envDataHigh = null;
+    openDataHigh = null;
     rigs._f = null;
   }
 }
