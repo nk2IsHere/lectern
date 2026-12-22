@@ -23,6 +23,7 @@ final class MenuSave {
     required this.project,
     required this.serial,
     this.slot = 'saveslot1.bundle',
+    this.mods = const [],
   });
 
   final String bundle;
@@ -38,6 +39,9 @@ final class MenuSave {
   /// The episode's set, such as `Minecraft201` (Saved Game Project).
   final String project;
   final int serial;
+
+  /// The titles of the player's mods that ran as the game made it.
+  final List<String> mods;
 }
 
 /// One choice of a playthrough as the game's Stats page shows it: its
@@ -425,6 +429,7 @@ MenuSeasonData _read(
             project: proj,
             serial: num.tryParse(serial)?.toInt() ?? 0,
             slot: slot,
+            mods: store == null ? const [] : UserStore.modsOf(store, b),
           ),
         );
       case ['d', _]:

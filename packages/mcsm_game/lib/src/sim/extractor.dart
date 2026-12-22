@@ -3,6 +3,7 @@
 // next tick, the player's FrameInput applied in order.
 import 'dart:io' show Platform;
 
+import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
@@ -64,6 +65,9 @@ class FrameExtractor {
     game.onGameSaved = (bundle) {
       if (game.store case final store? when store.writable) {
         _savePreviews.add(UserStore.previewPath(store.dir, bundle));
+        store.noteMods(bundle, [
+          for (final m in PlayerMods.active(game.slice.root)) m.name,
+        ]);
       }
     };
     // The player's release of a frame (ReleaseOp): its poses' blocks that

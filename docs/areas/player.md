@@ -799,7 +799,8 @@ the end of the episode gave it, in the same slot with its choices, or S2's new p
 go on to the main menu; the popup lets the player stop between episodes (the owner, 2026-12-13).
 
 Save Files has a tab per season and lists each slot's saves (`SaveLoad_GetSaves` and each save's metadata) under a
-heading per playthrough, newest first, with the save's preview in the panel; a press loads it. A season's list leaves
+heading per playthrough, newest first, with the save's preview in the panel; a press loads it. The panel lists the
+player's mods that ran as the game made the save, from the store's `mods/`. A season's list leaves
 out the saves of an episode of the other season: S2's store, made from the store that both seasons once shared, holds
 S1's saves of the shared slots. A preview is a 480 by 270 PNG of the 3D picture without the UI in the store's
 `previews/`, taken after each `SaveGameToBundle` from the first painted picture that is not dark within 10 s

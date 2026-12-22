@@ -1,12 +1,11 @@
 // The mods in play, whose options change at once in the running episode.
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'mods_rows.dart';
 
-/// The screen of the game's UI model that gives the errors of each mod and
-/// takes the changes of its options.
-const modsScreen = 'player_mods';
+export 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen;
 
 final class PlayMods extends ModsView {
   PlayMods({required this.post, required this.onOpen});

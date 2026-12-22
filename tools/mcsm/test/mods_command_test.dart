@@ -43,4 +43,15 @@ void main() {
       expect(tmp.listSync(), hasLength(2));
     },
   );
+
+  test('the example mod passes', () async {
+    for (final s in ['s1', 's2']) {
+      write('game/$s/metadata.yml', '');
+      write('game/$s/scripts/Subtitle.luac', '');
+    }
+    expect(await check('${mcsmRepo()}/mods/examples/dialog_log'), (
+      0,
+      'dialog_log: Dialog Log 1.0 passes every check\n',
+    ));
+  });
 }

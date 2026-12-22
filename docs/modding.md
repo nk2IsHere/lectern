@@ -61,7 +61,7 @@ of dialog and shows them from the pause menu. Copy it as a start.
    );
    ```
 
-3. In Lectern's main menu open Settings, Mods, Add a Mod and pick the folder.
+3. In Lectern's main menu open Settings, Mods. Press Choose Folder at Add a Mod and pick the folder. A zip works too.
 4. Start an episode and open the pause menu. Hello is in its list.
 
 ## The folder

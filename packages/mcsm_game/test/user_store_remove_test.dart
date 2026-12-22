@@ -63,4 +63,21 @@ void main() {
     UserStore(dir.path, writable: false).remove({'a.bundle'});
     expect(f.existsSync(), isTrue);
   });
+
+  test('a save keeps the mods that ran as it was made', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store_mods');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    const save = '_saveslot1_autosave.bundle';
+    List<String> mods() => UserStore.modsOf(dir.path, save);
+    final store = UserStore(dir.path);
+    expect(mods(), isEmpty);
+    store.noteMods(save, ['Dialog Log', 'Red Sky']);
+    expect(mods(), ['Dialog Log', 'Red Sky']);
+    store.noteMods(save, []);
+    expect(mods(), isEmpty);
+    store
+      ..noteMods(save, ['Red Sky'])
+      ..remove({save});
+    expect(mods(), isEmpty);
+  });
 }

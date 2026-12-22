@@ -13,17 +13,17 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_archive
-      ref: 45ceefa44b55d5fbce7b943638cb2070dd3d3c30
+      ref: 878dea02c64940b9625852b2acd746277b0d227f
   prismarine_lua:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua
-      ref: 45ceefa44b55d5fbce7b943638cb2070dd3d3c30
+      ref: 878dea02c64940b9625852b2acd746277b0d227f
   prismarine_lua_native:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
-      ref: 45ceefa44b55d5fbce7b943638cb2070dd3d3c30
+      ref: 878dea02c64940b9625852b2acd746277b0d227f
   telltale:
     path: ../telltale
   win32: ^5.15.0

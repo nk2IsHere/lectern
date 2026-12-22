@@ -151,6 +151,7 @@ class UserStore {
       for (final path in [
         bundlePath(dir, name),
         previewPath(dir, name),
+        _modsPath(dir, name),
         '$dir/estores/${_file(name)}.json',
       ]) {
         final f = File(path);
@@ -183,6 +184,35 @@ class UserStore {
   /// the game's picture at its save.
   static String previewPath(String dir, String bundle) =>
       '$dir/previews/${_file(bundle.toLowerCase())}.png';
+
+  static String _modsPath(String dir, String bundle) =>
+      '$dir/mods/${_file(bundle.toLowerCase())}.json';
+
+  // alloc-cold: a save of the game.
+  /// Notes the titles of the player's mods that ran as the game saved
+  /// [bundle]. A save without mods has no note.
+  void noteMods(String bundle, List<String> titles) {
+    final f = File(_modsPath(dir, bundle));
+    if (titles.isNotEmpty) {
+      _write(f.path, {'mods': titles});
+    } else if (f.existsSync()) {
+      f.deleteSync();
+    }
+  }
+
+  /// The titles that [noteMods] kept for [bundle] in the store [dir].
+  static List<String> modsOf(String dir, String bundle) {
+    try {
+      return switch (_read(_modsPath(dir, bundle))?['mods']) {
+        final List l => [for (final m in l) '$m'],
+        _ => const [],
+      };
+    } on FormatException {
+      return const [];
+    } on FileSystemException {
+      return const [];
+    }
+  }
 
   /// The file of [bundle] in the store [dir].
   static String bundlePath(String dir, String bundle) =>

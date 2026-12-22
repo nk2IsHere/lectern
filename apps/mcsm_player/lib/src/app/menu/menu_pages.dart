@@ -359,6 +359,7 @@ UiSetting _saveRow(GameMenuState m, int season, MenuSave s) {
       if (title.isNotEmpty) title,
       'Saved ${_date(s)}',
       'Playthrough ${slotNumber(s.slot)}',
+      if (s.mods.isNotEmpty) 'Played with: ${plainMarkup(s.mods.join(', '))}',
     ].join('\n'),
     example: e == null ? null : (_) => _preview(m, e, s, store),
   );
