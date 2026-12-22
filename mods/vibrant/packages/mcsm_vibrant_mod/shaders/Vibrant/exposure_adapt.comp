@@ -27,8 +27,8 @@ void main() {
   float target = clamp(count > 0.0 ? sum / count : 0.0, cb0.adapt.x, cb0.adapt.y);
   float last = imageLoad(exposure, ivec2(0)).r;
   float adapted = target;
-  // A new target holds any bits, and the frame that would have set it may
-  // never have been drawn.
+  // A new target holds any bits. The frame that would have set it may never
+  // have been drawn.
   if (cb0.params.w < 0.5 && !isnan(last) && !isinf(last)) {
     last = clamp(last, cb0.adapt.x, cb0.adapt.y);
     float speed = target > last ? cb0.adapt.z : cb0.adapt.w;

@@ -1,6 +1,6 @@
 /// The vibrant mod's rows in the player's Graphics tab.
-/// [registerVibrantScreens] registers them, and the asset folder of the
-/// look's programs, in the UI isolate.
+/// [registerVibrantScreens] registers them and the asset folder of the look's
+/// programs in the UI isolate.
 library;
 
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
@@ -16,7 +16,8 @@ export 'src/vibrant_settings.dart';
 const vibrantOutput = 'vibrant_generated';
 
 /// Registers the screens when the game folder points to the mod. The
-/// programs load with the app's own, so call it before a renderer opens.
+/// programs load with the app's own, which the first renderer loads. Call it
+/// before that.
 void registerVibrantScreens() {
   if (vibrantFolder() == null) return;
   if (!FramePrograms.outputs.contains(vibrantOutput)) {

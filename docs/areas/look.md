@@ -361,20 +361,26 @@ A build-time mod can draw the glow and the grading of the shown 3D scene in the 
 player's option `Render - Look` selects it by its id. Without the option the frame plans are the shipped look's byte for
 byte. A look has two pass points. `beforePost` runs after the main pass in the place of the glow. `grade` adds the draw
 that grades the frame in the place of FX_PostColor. The builder composites the depth of field and the radial blur
-before it (`lens`), so a look grades one colour.
+before it (`lens`). A look grades one colour.
 
 `LookInputs` gives the parts of the frame by role (`FrameInput`): the scene's colour, the depth, the linear depth, the
 glow mask and one texel of exposure that the runner keeps from frame to frame. `reset` is true at a camera cut, at a
 change of the scene and after a frame without the look. The inputs also hold the scene's file, its vignette, the
 camera's exposure and the stops by which the shipped grading brightens a middle grey (`middle_grey.dart`). With a look
-the main pass writes the glow mask into a target of its own and keeps the G-buffer.
+S2's main pass writes the glow mask into a target of its own and keeps the G-buffer.
+
+Both seasons' builders have the pass points, S2's in `builder/effect_look.dart` and S1's in
+`builder/look_mod_passes.dart`. S1's scene colour holds display values, which `LookInputs.displayValues` says. The look
+turns them into linear light for its work and back at its end, with the vignette before the first step. S1's look reads
+the main pass's colour in place of the resolve, which clamps at 1. Only the shown 3D scene takes the look. The UI
+scenes, the scenes drawn over it and the render textures keep the shipped steps.
 
 A mod's programs are an entry of the player's `prismarine.yaml` and its asset folder joins `FramePrograms.outputs`.
 
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
 rows are in the Graphics tab. `mods/vibrant/look/scenes.yml` holds the values of the look with defaults and the
-differences of single scenes, and the player reads it again when an option of the look changes. Its passes at 3840 by
-2160 are these.
+differences of single scenes. The player reads it again when an option of the look changes. Its passes at 3840 by 2160
+are these.
 
 | Pass | Size | Format | Work |
 |---|---|---|---|
@@ -385,8 +391,8 @@ differences of single scenes, and the player reads it again when an option of th
 | `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
 | `look.grade` in `postColor` | 3840 by 2160 | the grading's | Bloom, exposure, vignette, colour and the filmic curve |
 
-They replace eight passes of our glow with a composite at full size. The output pass of the `hdr` mod stays the last
-one: in the extended range the curve goes on above 1 up to the value `peak`.
+They replace the glow, which is eight passes with a composite at full size in S2. The output pass of the `hdr` mod
+stays the last one. In the extended range the curve goes on above 1 up to the value `peak`.
 
 ## How to check it
 

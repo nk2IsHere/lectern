@@ -285,7 +285,7 @@ class _BloomStep {
   final int width, height;
   final String name, downName, upName;
 
-  /// The block of a pass that reads the level, and its texture.
+  /// The block and the texture of a pass that reads the level.
   final Map<String, Uint8List> blocks;
   final _textures = <String, TextureRef>{};
 

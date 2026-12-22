@@ -74,7 +74,8 @@ extension _TtPostPlan on LookPasses {
   }
 
   /// The passes after the main pass: the resolve and the display steps, the
-  /// last into the back buffer.
+  /// last into the back buffer. The look [mod] of a build-time mod draws the
+  /// steps before the anti-aliasing in their place.
   List<PassPlan> _displayPasses(
     LookFrame frame,
     List<_GlowSet> sets,
@@ -83,6 +84,8 @@ extension _TtPostPlan on LookPasses {
     String cameraAgent,
     double far,
     GamePrefs? prefs, {
+    required LookSlot? mod,
+    required FrameSource source,
     required String output,
     required bool ui,
     required bool aaRun,
@@ -140,12 +143,25 @@ extension _TtPostPlan on LookPasses {
     // run (S1's RGBM target holds up to 16; PostColor saturates last): the
     // display steps go float for the frame and PostColor rounds to 8 bits.
     final extended = this.prefs.extendedRange;
-    final carry = extended || post != null && glow;
+    final carry = extended || mod == null && post != null && glow;
     // The mask's alpha-path sets MAX over the opaque linear depth
     // (`_glowOver`), which the occlusion pass writes with its prepass.
     final over = glow && sets.any((s) => s.over);
     final steps = <List<PassPlan> Function(String input, String output)>[
-      if (glow)
+      if (mod != null)
+        // alloc: the display steps are made each frame (kept draws after)
+        (i, o) => _modLookPasses(
+          mod,
+          sets,
+          targets,
+          camera,
+          source,
+          dof: dof,
+          post: post,
+          output: o,
+          prepass: prepass,
+        ),
+      if (mod == null && glow)
         (i, o) => [
           if (over && !prepass) _linearDepth(sets, targets, camera, far),
           ..._glowPasses(
@@ -159,14 +175,14 @@ extension _TtPostPlan on LookPasses {
             over ? camera : null,
           ),
         ],
-      if (dof != null)
+      if (mod == null && dof != null)
         (i, o) => [
           if (!prepass && !over) _linearDepth(sets, targets, camera, far),
           ..._dofPasses(dof, i, o, targets),
         ],
       // Through our grading program (post_color_draws.dart), as
       // GameApp.exe's layers take it: premultiplied.
-      if (post != null)
+      if (mod == null && post != null)
         (i, o) => [
           _pass(
             'post_color',
@@ -221,31 +237,36 @@ extension _TtPostPlan on LookPasses {
     // The display targets are named by their format: a scene drawn after
     // this one in the frame reuses them only so.
     final f = carry ? 'f' : '';
-    var current = steps.isEmpty ? output : 'display0$f';
+    var current = steps.isEmpty
+        ? output
+        : mod != null
+        ? 'hdr'
+        : 'display0$f';
     final passes = <PassPlan>[
-      _pass(
-        'resolve',
-        [
-          Attachment(_n(current), clear: const [0, 0, 0, 1]),
-        ],
-        null,
-        [
-          // The extended range copies the layer without the resolve's clamp
-          // at 1. The glow's composite takes its input at 1 and below, as
-          // the exe's does, and keeps the glow above 1 itself.
-          if (extended && !glow)
-            postColorDraw(
-              label: 'resolve',
-              source: _tex('hdr'),
-              sampler: _linearClamp,
-              post: PostColor.extendedCopy,
-              width: width,
-              height: height,
-            )
-          else
-            _resolve(),
-        ],
-      ),
+      if (mod == null)
+        _pass(
+          'resolve',
+          [
+            Attachment(_n(current), clear: const [0, 0, 0, 1]),
+          ],
+          null,
+          [
+            // The extended range copies the layer without the resolve's clamp
+            // at 1. The glow's composite takes its input at 1 and below, as
+            // the exe's does, and keeps the glow above 1 itself.
+            if (extended && !glow)
+              postColorDraw(
+                label: 'resolve',
+                source: _tex('hdr'),
+                sampler: _linearClamp,
+                post: PostColor.extendedCopy,
+                width: width,
+                height: height,
+              )
+            else
+              _resolve(),
+          ],
+        ),
     ];
     for (final (k, step) in steps.indexed) {
       final out = k == steps.length - 1 ? output : 'display${k + 1}$f';

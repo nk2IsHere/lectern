@@ -3,6 +3,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart' show sameFloat32Bits;
+
 import '../render/builder/post_color_draws.dart' show framePostVec4s;
 import 'extended_range.dart' show rationalAt;
 
@@ -68,6 +70,29 @@ double middleGreyStops(
   if (out <= 0) return least;
   final stops = math.log(out / middleGrey) / math.ln2;
   return stops.clamp(least, -least);
+}
+
+/// The [middleGreyStops] of the last `FramePost` block, for a caller that
+/// makes the block anew each frame.
+final class KeptGreyStops {
+  Float32List? _post;
+  double _stops = 0;
+
+  /// Returns the stops of [post], worked out again when it changes. The
+  /// caller must not write to [post] later.
+  double stopsOf(Float32List post, {required bool displayValues}) {
+    final had = _post;
+    return sameFloat32Bits(had, post) ? _stops : _again(post, displayValues);
+  }
+
+  // alloc-cold: a change of the scene's grading.
+  double _again(Float32List post, bool displayValues) {
+    _post = post;
+    return _stops = middleGreyStops(
+      Uint8List.sublistView(post),
+      displayValues: displayValues,
+    );
+  }
 }
 
 double _display(double x) =>

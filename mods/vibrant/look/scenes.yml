@@ -5,7 +5,7 @@ defaults:
   bloom:
     # The factor of the bloom that is added to the scene.
     strength: 1.5
-    # The brightness from which a pixel blooms, in linear light with 1 for white, and the half width of its soft start.
+    # The brightness from which a pixel blooms, in linear light with 1 for white and the half width of its soft start.
     threshold: 1.0
     knee: 0.4
     # The share of the light of a glowing surface that blooms at any brightness.
@@ -29,7 +29,7 @@ defaults:
     length: 0.4
     # The power of the curve below start. Higher values give darker shadows.
     toe: 1.25
-    # The brightness that becomes white, and the brightest value on a display of a high dynamic range.
+    # The brightness that becomes white and the brightest value on a display of a high dynamic range.
     white: 4.0
     peak: 8.0
   colour:
@@ -44,5 +44,5 @@ display_values:
   bloom: {threshold: 0.8}
 scenes:
   adv_beaconTown:
-    # The town at noon is bright already, and its lamps glow beside sunlit walls.
+    # The town at noon is bright already. Its lamps glow beside sunlit walls.
     bloom: {threshold: 1.2}

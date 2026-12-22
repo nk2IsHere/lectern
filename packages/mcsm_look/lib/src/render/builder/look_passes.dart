@@ -30,6 +30,7 @@ import '../../materials/pack.dart';
 import '../../post/anti_aliasing.dart';
 import '../../post/depth_of_field.dart';
 import '../../post/glow.dart';
+import '../../post/middle_grey.dart';
 import '../../post/post_color.dart';
 import '../../shadows/gobo.dart';
 import '../../shadows/occlusion_cells.dart';
@@ -39,6 +40,7 @@ import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
 import '../constant_block.dart' show RenderPrefs;
 import '../ecs/agent_boxes.dart';
+import '../frame_look.dart';
 import '../frame_source.dart';
 import '../msvc_sort.dart';
 import '../overlay_source.dart';
@@ -72,6 +74,7 @@ part 'look_glb.dart';
 part 'look_glow_keep.dart';
 part 'look_joints.dart';
 part 'look_kept.dart';
+part 'look_mod_passes.dart';
 part 'look_outline_plan.dart';
 part 'look_particle_plan.dart';
 part 'look_post_plan.dart';
@@ -330,9 +333,6 @@ class LookPasses extends PassSet {
       if (_paramAt[key] case final i?) params.setAll(i * 4, m[key]!.storage);
     }
   }
-
-  /// [_put] of an object's packed lighting [m], the vectors of
-  /// [lightingKeys] in their order, by their places in MaterialParams.
 
   /// The mesh draws' pieces that hold from frame to frame, one object each
   /// (allocated once; the kept draws compare them by identity first).
@@ -725,6 +725,8 @@ class LookPasses extends PassSet {
         cam.agent,
         cam.far,
         source.prefs,
+        mod: view || ui || SliceIndex.artRender ? null : look,
+        source: source,
         output: output,
         ui: ui,
         aaRun: aaRun,
