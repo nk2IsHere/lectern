@@ -78,6 +78,8 @@ void main() {
     take(16, SurfaceBits.inverted);
     take(16, SurfaceBits.noGlow);
     take(16, SurfaceBits.area);
+    final (word, bit, count) = SurfaceBits.glass;
+    take(word, ((1 << count) - 1) << bit);
   });
 
   test('lit_material.glsl reads the bits as they are packed', () {
@@ -92,6 +94,15 @@ void main() {
     expect(glsl, contains('LIT_NO_GLOW = ${SurfaceBits.noGlow}u'));
     expect(glsl, contains('LIT_AREA = ${SurfaceBits.area}u'));
     expect(glsl, contains('* ${SurfaceValues.mostEmissive}'));
+  });
+
+  test('glass.vert reads the share of the glass as it is packed', () {
+    final (word, bit, count) = SurfaceBits.glass;
+    expect(word, 16);
+    expect(
+      File('$effectsDir/depth/glass.vert').readAsStringSync(),
+      contains('bitfieldExtract(Standard.bits.x, $bit, $count)'),
+    );
   });
 
   test('a block without values keeps its bytes', () {

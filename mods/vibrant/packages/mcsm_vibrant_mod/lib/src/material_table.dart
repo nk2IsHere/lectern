@@ -71,6 +71,7 @@ class MaterialTable extends SurfaceLook {
     'metalness',
     'relief',
     'subsurface',
+    'glass',
     'emissive',
     'from',
   };
@@ -124,6 +125,7 @@ class MaterialTable extends SurfaceLook {
       darkRoughness: dark,
       relief: number('relief'),
       subsurface: number('subsurface'),
+      glass: number('glass'),
       emissive: number('emissive'),
       emissiveFrom: number('from'),
       emissiveArea: switch (v['area']) {

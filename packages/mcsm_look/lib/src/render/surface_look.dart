@@ -18,6 +18,7 @@ final class SurfaceValues {
     this.relief = 0,
     this.inverted = false,
     this.subsurface = 0,
+    this.glass = 0,
     this.emissive = 0,
     this.emissiveFrom = 0,
     this.emissiveArea,
@@ -36,6 +37,11 @@ final class SurfaceValues {
 
   /// The share of a metal and of the light that comes through, 0 to 1.
   final double metalness, subsurface;
+
+  /// The share of its own colour and of its frame that a blended material
+  /// gives the light of the key light that falls through it, 0 to 1. A
+  /// material with 0 casts nothing, as in the shipped look.
+  final double glass;
 
   /// The roughness of the brightest and of the darkest texels of a block, 0
   /// to 1.
@@ -65,7 +71,7 @@ abstract final class SurfaceBits {
   static const brightRoughness = (17, 10, 8), metalness = (17, 18, 7);
   static const subsurface = (17, 25, 7), emissive = (19, 9, 8);
   static const darkRoughness = (19, 17, 5), relief = (19, 22, 5);
-  static const emissiveFrom = (19, 27, 5);
+  static const emissiveFrom = (19, 27, 5), glass = (16, 27, 5);
 
   /// The bits of the field word, `LIT_<NAME>` in the GLSL.
   static const inverted = 1 << 24, noGlow = 1 << 25, area = 1 << 26;
@@ -90,6 +96,7 @@ abstract final class SurfaceBits {
     put(subsurface, v.subsurface);
     put(emissive, v.emissive / SurfaceValues.mostEmissive);
     put(relief, v.relief);
+    put(glass, v.glass);
     put(emissiveFrom, v.emissiveFrom);
     words[16] |= (v.inverted ? inverted : 0) | (v.glows ? 0 : noGlow);
     if (v.emissiveArea case final a?) {

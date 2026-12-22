@@ -67,6 +67,7 @@ uniform texture2D Sampler_sMaterialInput4;
 uniform textureBuffer sBufferShadowCascades;
 uniform texture2DArray Sampler_sEVSMShadow0;
 uniform texture2D Sampler_sCascadeDepth;
+uniform texture2D Sampler_sGlassShadow;
 uniform texture2D Sampler_HBAO;
 uniform sampler s0;
 #if MAPS

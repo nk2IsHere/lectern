@@ -412,6 +412,13 @@ draw anew (`takeSurfaces`).
   (`compute/cascade_depth.comp` copies the first sample of the cascade map). A lamp with a shadow map reads its moments
   at the full size and cuts them at one half. That costs one read of the moments for each lamp near the camera, like the
   shipped shadow, and four far away.
+- **Glass in the sun.** The shipped shadow maps have no blended draw, since blended materials have no pass of type 5, and
+  an opaque draw casts whole whatever its texture shows. In a look a blended material with a value `glass` draws into
+  `glassShadow` (`builder/glass_shadow.dart`, `depth/glass`), a colour and a depth beside each cascade. A texel gives the
+  light its colour by its alpha. The frame and the gleams of a pane, which have more alpha or are brighter than the rest
+  of the texture, stop it. Only the pane nearest to the sun counts. A point behind it takes the colour as a factor of the
+  sun per cell. A draw with a rig's light takes the lightest of four texels, which leaves out the gleams. A look reads the target by the role `FrameInput.glassShadow`, which is null in a scene
+  without such glass.
 - **Shadows on characters.** A draw with a rig's light keeps the shipped soft shadow of the sun, of the lamps and of the
   rig. A character receives its own shadow from the cascades. The shipped blur turns it into a soft gradient under the
   hair and the arms, and a hard compare turns it into patches of whole texels.
@@ -429,6 +436,7 @@ player reads both files again when an option of the look changes. Its passes at 
 | Pass | Size | Format | Work |
 |---|---|---|---|
 | `cascadeDepth` | 1024 by 1024 for each cascade | R32_FLOAT | Compute, one depth sample |
+| `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |

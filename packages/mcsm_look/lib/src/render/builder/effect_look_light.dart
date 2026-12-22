@@ -31,6 +31,7 @@ void fillLookLight(BuildFrame f, LookInputs i, {required bool listing}) {
   i
     ..[FrameInput.shadowMaps] = _shadowMaps
     ..[FrameInput.shadowCascades] = cascadesTexture
+    ..[FrameInput.glassShadow] = f.glassShadow
     ..[FrameInput.lightGrid] = PostDraws.tex(TargetNames.lightGrid)
     ..[FrameInput.lightGridSlices] = lightSlicesTexture;
 

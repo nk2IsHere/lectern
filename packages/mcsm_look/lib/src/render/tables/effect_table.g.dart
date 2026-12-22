@@ -16,6 +16,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'ALPHA', values: [0, 1], vertex: true, pixel: true),
     ],
   ),
+  'depth/glass': EffectInfo('depth/glass.vert', 'depth/glass.frag'),
   'depth/linear_depth': EffectInfo(
     'depth/linear_depth.vert',
     'depth/linear_depth.frag',

@@ -54,19 +54,22 @@ Map<String, (TextureRef, SamplerState?)> meshEngineTextures(BuildFrame f) {
   final had = f.engineTextures as _EngineTextures?;
   if (had != null &&
       identical(had.depth, f.lightDepthParameters) &&
-      identical(had.cascades, f.shadowCascades)) {
+      identical(had.cascades, f.shadowCascades) &&
+      identical(had.glass, f.glassShadow)) {
     return had.map;
   }
   final m =
       (_engineMaps[f.memory] ??= {})[(
         f.lightDepthParameters,
         f.shadowCascades,
+        f.glassShadow,
       )] ??= _engineTextures(
         f,
       );
   f.engineTextures = _EngineTextures(
     f.lightDepthParameters,
     f.shadowCascades,
+    f.glassShadow,
     m,
   );
   return m;
@@ -74,14 +77,17 @@ Map<String, (TextureRef, SamplerState?)> meshEngineTextures(BuildFrame f) {
 
 /// The frame's engine textures with the handed-over textures they hold.
 final class _EngineTextures {
-  _EngineTextures(this.depth, this.cascades, this.map);
-  final TextureRef? depth, cascades;
+  _EngineTextures(this.depth, this.cascades, this.glass, this.map);
+  final TextureRef? depth, cascades, glass;
   final Map<String, (TextureRef, SamplerState?)> map;
 }
 
 final _engineMaps =
     Expando<
-      Map<(TextureRef?, TextureRef?), Map<String, (TextureRef, SamplerState?)>>
+      Map<
+        (TextureRef?, TextureRef?, TextureRef?),
+        Map<String, (TextureRef, SamplerState?)>
+      >
     >('s2 engine textures by input');
 
 /// The gobo array's and the line depth's stand-in texels, one object each
@@ -94,6 +100,11 @@ final _gobo = ConstantTexture(
 final _lineDepth = ConstantTexture(
   'R8G8B8A8_UNORM',
   Uint8List(4),
+  type: 'texture2D',
+);
+final _noGlass = ConstantTexture(
+  'R8G8B8A8_UNORM',
+  Uint8List.fromList(const [255, 255, 255, 255]),
   type: 'texture2D',
 );
 final _noRigShadow = ConstantTexture(
@@ -204,6 +215,9 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
         : const TargetTexture(TargetNames.cascadeDepth),
     null,
   ),
+  // One white texel at the far end stands for a frame without glass.
+  // alloc: once per map
+  'Sampler_sGlassShadow': (f.glassShadow ?? _noGlass, null),
   'sBufferShadowCascades': switch (f.shadowCascades) {
     final t? => (t, null),
     null => textureNotRead,

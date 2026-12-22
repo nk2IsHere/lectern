@@ -9,6 +9,8 @@
 #              bevel towards a neighbour of another height.
 # inverted     true for a texture whose dark texels are the high ones
 # subsurface   the light that comes through, for leaves and grass
+# glass        for see-through glass the share of its colour and of its frame that the sunlight behind it takes, 0 for
+#              glass without a shadow
 # emissive     the block's own light as a factor of its colour, up to 8. It decides what blooms.
 # from         the strength of a texel's strongest channel, 0 to 1, from which it emits, for a texture with a lit and
 #              an unlit part
@@ -66,8 +68,10 @@ materials:
   - {match: ['tile_brickNether*'], roughness: [0.5, 0.8], relief: 0.5}
 
   # Glass, ice and water.
-  - {match: ['tile_window*'], roughness: [0.12, 0.35], relief: 0.15}
-  - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0}
+  # The large window of the treasure room, whose warm light is a part of the scene.
+  - {match: ['tile_windowsOrderHall*'], roughness: [0.12, 0.35], relief: 0.15, glass: 0.7}
+  - {match: ['tile_window*'], roughness: [0.12, 0.35], relief: 0.15, glass: 1}
+  - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: 1}
   - {match: ['tile_ice*', 'obj_frozen*'], roughness: [0.12, 0.35], relief: 0.25}
   - {match: ['fx_water*', 'tile_water*', 'obj_water', 'obj_ocean*'], roughness: 0.07, relief: 0}
 
