@@ -48,6 +48,27 @@ void main() {
     }
   });
 
+  test("the copy of the core widgets is rfw's, without the icons", () {
+    final rfw = _plain(
+      File(
+        '${_folder('rfw')}lib/src/flutter/core_widgets.dart',
+      ).readAsStringSync(),
+    );
+    final own = _plain(
+      File('lib/src/mods/mod_core_widgets.dart').readAsStringSync(),
+    );
+    final starts = [...RegExp(r"'([A-Z]\w+)':\(").allMatches(own)];
+    expect([for (final m in starts) m[1]], unorderedEquals(coreWidgets.keys));
+    for (final (i, m) in starts.indexed) {
+      final end = i + 1 < starts.length ? starts[i + 1].start : own.length;
+      final body = own
+          .substring(m.start, end)
+          .replaceAll(RegExp(r'[,};]+$'), '');
+      expect(rfw.contains(body), isTrue, reason: m[1]);
+    }
+    expect(own, isNot(contains('Icon')));
+  });
+
   test("the lectern widgets' arguments are those that they read", () {
     final code = File('lib/src/mods/mod_library.dart').readAsStringSync();
     for (final MapEntry(key: name, value: arguments)

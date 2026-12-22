@@ -12,6 +12,7 @@ import '../settings/settings_screen.dart' show UiSettingsLayout;
 import '../theme/ui_skin.dart';
 import '../theme/ui_text.dart';
 import '../widgets/list_items.dart';
+import 'mod_core_widgets.dart';
 import 'mod_pan_zoom.dart';
 import 'mod_picture.dart';
 import 'mod_pointer.dart';
@@ -21,12 +22,11 @@ import 'mod_slider.dart';
 
 /// The library `core`, rfw's layout widgets of [coreWidgets].
 final LocalWidgetLibrary coreWidgetLibrary = () {
-  final all = createCoreWidgets().widgets;
   const scrolls = {'ListView', 'GridView', 'SingleChildScrollView'};
   return LocalWidgetLibrary({
     for (final name in coreWidgets.keys)
       name: (context, source) {
-        final w = all[name]!(context, _Source(source));
+        final w = modCoreWidgets[name]!(context, _Source(source));
         return scrolls.contains(name)
             ? ModPointerArea(scrolls: true, child: w)
             : w;
