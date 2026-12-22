@@ -1,10 +1,26 @@
 // A session of the real-time mode as the player scripts see it.
 import 'package:mcsm_game/mcsm_game.dart' show ExtensionOp;
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import '../../session/session.dart';
 import 'player_scripts.dart';
+
+// alloc-cold: once per session.
+/// The id of the episode of [slice], such as `ep201` for the slice
+/// `ep201_male` of one Jesse.
+String episodeIdOf(String slice) {
+  final names = SliceOverlays.of(slice).stackNames;
+  try {
+    for (final s in gameDeclarations().slices) {
+      if (names.contains(s.name)) return s.name;
+    }
+  } on DeclarationError {
+    // The folder's name says enough.
+  }
+  return baseNameOf(slice);
+}
 
 final class PlaySession implements ScriptSession {
   PlaySession._(this._s, this.playthrough, this._paused);
@@ -27,6 +43,9 @@ final class PlaySession implements ScriptSession {
 
   @override
   String get slice => _s.view.slice.root;
+
+  @override
+  late final String episode = episodeIdOf(slice);
 
   @override
   String? get scene => _s.hosts.current?.sceneFile;

@@ -38,6 +38,8 @@ final class _Session implements ScriptSession {
   @override
   final String slice;
   @override
+  String get episode => 'ep901';
+  @override
   String? scene, camera;
   @override
   bool paused = false;
@@ -247,6 +249,19 @@ Player.Log(n .. " " .. Player.Get("list")[2].deep)
       ],
     });
     expect([for (final m in PlayerMods.all()) m.id], ['one']);
+  });
+
+  test('a quit during a session ends it and keeps the values', () {
+    mod('one', '''
+Player.On("sessionEnd", function() Player.Set("ended", true) end)
+''');
+    scripts
+      ..menuShown()
+      ..opened(_Session(slice))
+      ..quit();
+    final file = File('$root/mods/.data/one.json');
+    expect(jsonDecode(file.readAsStringSync()), {'ended': true});
+    expect(scripts.session, isNull);
   });
 
   test('a store refuses more than its size and values that are no data', () {

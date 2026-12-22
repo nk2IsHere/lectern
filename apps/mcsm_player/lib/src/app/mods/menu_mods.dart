@@ -253,8 +253,8 @@ final class MenuMods extends ModsView with ChangeNotifier {
     if (!_menu.mounted || !data.existsSync()) return;
     _menu.showQuestion(
       'Delete Its Data?',
-      '${modName(m)} kept data of its own. Lectern can keep it for the case '
-          'that you add the mod again.',
+      '${modName(m)} kept data of its own. Lectern can keep it in case '
+          'you add the mod again.',
       [
         UiPopupButton('Keep', _menu.back),
         UiPopupButton('Delete', () {

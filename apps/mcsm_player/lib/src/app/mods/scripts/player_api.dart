@@ -111,7 +111,7 @@ LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
 
 /// The facts of [s] as `Player.Session` gives them.
 LuaTable sessionTable(ScriptSession s) => LuaTable()
-  ..set('episode', luaString(baseNameOf(s.slice)))
+  ..set('episode', luaString(s.episode))
   ..set('scene', s.scene == null ? null : luaString(s.scene!))
   ..set('playthrough', s.playthrough == null ? null : luaString(s.playthrough!))
   ..set('time', luaNumber(s.time, true));

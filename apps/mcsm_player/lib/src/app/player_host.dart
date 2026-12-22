@@ -43,6 +43,7 @@ import 'menu/menu_volumes.dart';
 import 'menu/next_episode_popup.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
+import 'mods/scripts/play_session.dart' show episodeIdOf;
 import 'mods/scripts/player_scripts.dart' show PlayerScripts;
 import 'platform/active_input.dart';
 import 'platform/bindings.dart';
@@ -391,6 +392,7 @@ class _PlayerHostState extends State<PlayerHost> {
     // as the main menu's Exit Game quits.
     if (next == GameSession.sliceEndQuit) {
       _log('the game quits');
+      PlayerScripts.shared?.quit();
       final old = _session;
       setState(() => _session = null);
       await old?.close();
@@ -412,7 +414,7 @@ class _PlayerHostState extends State<PlayerHost> {
       'end of the episode: the game opens $next; '
       '${entry == null ? 'back to the main menu' : 'starting ${entry.name}'}',
     );
-    if (entry != null) PlayerScripts.shared?.ended(entry.name);
+    if (entry != null) PlayerScripts.shared?.ended(episodeIdOf(entry.path));
     final slot = _menuRun?.start['slot'] as String? ?? 'saveslot1.bundle';
     final old = _session;
     setState(() => _session = null);

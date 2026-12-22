@@ -1016,7 +1016,7 @@ player scripts, and a session that replays an input gives them no events.
 - A script has 20,000 steps per frame and 1,000,000 at its start, in the main menu, as a session opens or ends and at
   the end of an episode. A script over it is stopped until the scripts start again.
 - `PlayerStore` holds the values of `Player.Set` as JSON texts. It writes them a second after a change, at the end of a
-  session, in the main menu at once and as the program quits.
+  session, in the main menu at once and as the program quits, which ends the session first.
 - Remove on the Mods page asks in a second popup whether to delete these values.
 - The first 20 errors of a script go into the log and the first one with the count onto the mod's page.
 

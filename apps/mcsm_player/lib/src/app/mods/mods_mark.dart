@@ -32,7 +32,7 @@ abstract final class ModsMark {
     _left = _file?.existsSync() ?? false;
     _quit ??= AppLifecycleListener(
       onExitRequested: () async {
-        PlayerScripts.shared?.flush();
+        PlayerScripts.shared?.quit();
         if (!_left) clear();
         return AppExitResponse.exit;
       },

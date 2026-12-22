@@ -29,6 +29,9 @@ abstract interface class ScriptSession {
   /// The folder of the session's episode.
   String get slice;
 
+  /// The id of the episode, such as `ep201`.
+  String get episode;
+
   /// The game's 3D scene on screen, such as `adv_ruins.scene`.
   String? get scene;
 
@@ -345,6 +348,12 @@ final class PlayerScripts {
     if (!identical(s, _session)) return;
     _emit('sessionEnd', const [], long: true);
     _session = null;
+    flush();
+  }
+
+  /// The program is about to end.
+  void quit() {
+    if (_session case final s?) closed(s);
     flush();
   }
 
