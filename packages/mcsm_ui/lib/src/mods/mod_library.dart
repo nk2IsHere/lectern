@@ -13,6 +13,7 @@ import '../theme/ui_skin.dart';
 import '../theme/ui_text.dart';
 import '../widgets/list_items.dart';
 import 'mod_core_widgets.dart';
+import 'mod_list.dart';
 import 'mod_pan_zoom.dart';
 import 'mod_picture.dart';
 import 'mod_pointer.dart';
@@ -26,13 +27,25 @@ final LocalWidgetLibrary coreWidgetLibrary = () {
   return LocalWidgetLibrary({
     for (final name in coreWidgets.keys)
       name: (context, source) {
-        final w = modCoreWidgets[name]!(context, _Source(source));
-        return scrolls.contains(name)
-            ? ModPointerArea(scrolls: true, child: w)
-            : w;
+        final make = modCoreWidgets[name]!;
+        if (!scrolls.contains(name)) return make(context, _Source(source));
+        final s = _ListSource(source);
+        return _list(s, make(context, s));
       },
   });
 }();
+
+Widget _list(_Source s, Widget child) => ModList(
+  axis:
+      ArgumentDecoders.enumValue<Axis>(Axis.values, s, ['scrollDirection']) ??
+      Axis.vertical,
+  show: s.v<int>(['show']),
+  stops: [
+    for (var i = 0; i < s.length(['stops']); i++) ?s.v<int>(['stops', i]),
+  ],
+  fade: s.number('fade') ?? 0,
+  child: child,
+);
 
 /// The library `lectern`, the widgets of [lecternWidgets].
 final LocalWidgetLibrary lecternWidgetLibrary = LocalWidgetLibrary({
@@ -136,6 +149,18 @@ class _Source implements DataSource {
     (trigger) =>
         (double value) => trigger({'value': value}),
   );
+}
+
+/// The arguments of a list, which takes the controller of its [ModList]
+/// whatever the screen says.
+class _ListSource extends _Source {
+  _ListSource(super.s);
+
+  @override
+  T? v<T extends Object>(List<Object> argsKey) =>
+      argsKey.length == 1 && argsKey[0] == 'primary'
+      ? true as T
+      : super.v<T>(argsKey);
 }
 
 const _white = Color(0xFFFFFFFF), _grey = Color(0xFFCCCCCC);

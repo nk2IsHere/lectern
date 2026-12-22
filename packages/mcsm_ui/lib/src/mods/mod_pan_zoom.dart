@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/ui_theme.dart';
+import 'mod_list.dart';
 import 'mod_pointer.dart';
 
 /// Shows [children], placed with `Positioned` and `Line` in a space of
@@ -49,20 +50,10 @@ class ModPanZoom extends StatefulWidget {
   }
 }
 
-/// Holds the [ModPanZoom] that the keys and a pad move while a screen has no
-/// control in that direction.
-class ModPanZoomKeys extends InheritedWidget {
-  const ModPanZoomKeys({super.key, required this.views, required super.child});
-
-  final List<ModPanZoomState> views;
-
-  @override
-  bool updateShouldNotify(ModPanZoomKeys old) => old.views != views;
-}
-
 /// The state of a [ModPanZoom].
 class ModPanZoomState extends State<ModPanZoom>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin
+    implements ModKeyView {
   late final _glide = AnimationController(
     vsync: this,
     duration: UiMotion.of(const Duration(milliseconds: 160)),
@@ -79,7 +70,7 @@ class ModPanZoomState extends State<ModPanZoom>
   Size _view = Size.zero;
   Offset _from = Offset.zero, _to = Offset.zero;
   double _startScale = 1;
-  List<ModPanZoomState>? _keys;
+  List<ModKeyView>? _keys;
 
   double _limit(double s) =>
       s.clamp(widget.minScale, math.max(widget.minScale, widget.maxScale));
@@ -87,9 +78,7 @@ class ModPanZoomState extends State<ModPanZoom>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final keys = context
-        .dependOnInheritedWidgetOfExactType<ModPanZoomKeys>()
-        ?.views;
+    final keys = ModViewKeys.of(context);
     if (identical(keys, _keys)) return;
     _keys?.remove(this);
     _keys = keys?..add(this);
@@ -138,6 +127,7 @@ class ModPanZoomState extends State<ModPanZoom>
   }
 
   /// Zooms by [factor] about [p] of the view, by default its middle.
+  @override
   void zoom(double factor, [Offset? p]) {
     _glide.stop();
     final d = (p ?? _view.center(Offset.zero)) - _view.center(Offset.zero);
@@ -146,7 +136,8 @@ class ModPanZoomState extends State<ModPanZoom>
   }
 
   /// Moves the view by a fifth of its size towards [d].
-  void pan(TraversalDirection d) {
+  @override
+  bool pan(TraversalDirection d) {
     final step = Offset(_view.width, _view.height) / (5 * _scale);
     final from = _glide.isAnimating ? _to : _at;
     _glideTo(
@@ -158,6 +149,7 @@ class ModPanZoomState extends State<ModPanZoom>
             TraversalDirection.right => Offset(step.dx, 0),
           },
     );
+    return true;
   }
 
   /// The room that a control keeps to the view's edge, in reference pixels.

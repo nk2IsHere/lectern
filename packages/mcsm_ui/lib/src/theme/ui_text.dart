@@ -476,12 +476,31 @@ class _RenderGlyphText extends RenderBox {
     minecraft2: true,
   );
 
+  /// The size of the text in logical pixels. No constraint changes it.
+  Size _natural() {
+    final l = _lay();
+    return Size(
+      (_width ?? (l.boxMaxX - l.boxMinX)) * _px,
+      (l.boxMaxY - l.boxMinY) * _px,
+    );
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => _natural().width;
+  @override
+  double computeMaxIntrinsicWidth(double height) => _natural().width;
+  @override
+  double computeMinIntrinsicHeight(double width) => _natural().height;
+  @override
+  double computeMaxIntrinsicHeight(double width) => _natural().height;
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      constraints.constrain(_natural());
+
   @override
   void performLayout() {
     final l = _lay();
-    final w = _width ?? (l.boxMaxX - l.boxMinX);
-    final h = l.boxMaxY - l.boxMinY;
-    size = constraints.constrain(Size(w * _px, h * _px));
+    size = constraints.constrain(_natural());
     // The layout's x origin is the box's left edge for a left alignment,
     // its middle or its right edge for the others.
     final ox = _width == null

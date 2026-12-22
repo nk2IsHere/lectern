@@ -34,6 +34,23 @@ widget root { open: false } = PanZoom(
     );
   });
 
+  test('a list has stops and fades', () {
+    expect(
+      checkModScreen(
+        _screen('''
+widget root = ListView(
+  reverse: true,
+  fade: 40,
+  show: data.list.show,
+  stops: [...for s in data.stops: s.at],
+  children: [...for l in data.lines: Text(text: l.text)],
+);
+'''),
+      ),
+      isNull,
+    );
+  });
+
   final mistakes = <String, (String, String)>{
     'a syntax error gives its line': (
       _screen('widget root = Text(text: "a";\n'),

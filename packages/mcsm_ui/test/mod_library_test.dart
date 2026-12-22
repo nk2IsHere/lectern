@@ -32,7 +32,8 @@ void main() {
     );
   });
 
-  test("the core widgets' arguments are those that rfw reads", () {
+  test("the core widgets' arguments are those that rfw reads and the lists' "
+      'own', () {
     final code = File(
       '${_folder('rfw')}lib/src/flutter/core_widgets.dart',
     ).readAsStringSync();
@@ -44,7 +45,11 @@ void main() {
       final read = {
         for (final m in RegExp(r"\['(\w+)'[\],]").allMatches(body)) m[1]!,
       };
-      expect(arguments, unorderedEquals(read), reason: name);
+      expect(
+        arguments.difference(listArguments),
+        unorderedEquals(read),
+        reason: name,
+      );
     }
   });
 

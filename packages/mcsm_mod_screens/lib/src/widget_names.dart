@@ -37,6 +37,10 @@ const _scrollList = {
   'children',
 };
 
+/// The arguments that the player adds to rfw's lists. `SingleChildScrollView`
+/// has `fade` alone.
+const listArguments = {'fade', 'show', 'stops'};
+
 /// The layout widgets of rfw's core library that a screen may use, each with
 /// its arguments.
 const coreWidgets = <String, Set<String>>{
@@ -56,10 +60,10 @@ const coreWidgets = <String, Set<String>>{
   'FittedBox': {'fit', 'alignment', 'clipBehavior', 'child'},
   'Flexible': {'flex', 'fit', 'child'},
   'FractionallySizedBox': {'alignment', 'widthFactor', 'heightFactor', 'child'},
-  'GridView': {..._scrollList, 'gridDelegate'},
+  'GridView': {..._scrollList, ...listArguments, 'gridDelegate'},
   'IntrinsicHeight': {'child'},
   'IntrinsicWidth': {'width', 'height', 'child'},
-  'ListView': {..._scrollList, 'itemExtent', 'prototypeItem'},
+  'ListView': {..._scrollList, ...listArguments, 'itemExtent', 'prototypeItem'},
   'Padding': {'duration', 'curve', 'padding', 'onEnd', 'child'},
   'Positioned': {
     'duration',
@@ -74,7 +78,7 @@ const coreWidgets = <String, Set<String>>{
     'child',
   },
   'Row': _flex,
-  'SingleChildScrollView': {..._scroll, 'child'},
+  'SingleChildScrollView': {..._scroll, 'fade', 'child'},
   'SizedBox': {'width', 'height', 'child'},
   'SizedBoxExpand': {'child'},
   'SizedBoxShrink': {'child'},
