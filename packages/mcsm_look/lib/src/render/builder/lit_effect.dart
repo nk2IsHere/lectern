@@ -43,7 +43,7 @@ bool litDraws(
 /// vertex stage stays, as every pass of a mesh computes one position. With
 /// [air] the draw blends and takes the look's air at its own depth, with
 /// [adds] as one that adds its light to the scene. With [shipped] it keeps
-/// the light of mesh_clustered.
+/// the light of mesh_clustered. With [glass] it refracts the scene behind it.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect litEffect(
   DepthEffect had,
@@ -52,6 +52,7 @@ DepthEffect litEffect(
   bool air = false,
   bool adds = false,
   bool shipped = false,
+  bool glass = false,
 }) {
   final lightmap = key.staticBits & lgtTexture != 0;
   final enlighten = key.dynamicBits & enlTexture != 0;
@@ -67,6 +68,7 @@ DepthEffect litEffect(
     'CIN_LIGHTING': cinematic,
     'MAPS': maps,
     'AIR': air,
+    'GLASS': glass,
   };
   final pixel = _forms.program([
     for (final s in _info.statics) statics[s.name] ?? false ? 1 : 0,
@@ -76,7 +78,8 @@ DepthEffect litEffect(
       (enlighten ? 2 : 0) |
       (maps ? 4 : 0) |
       (cinematic ? 8 : 0) |
-      (air ? 16 : 0);
+      (air ? 16 : 0) |
+      (glass ? 32 : 0);
   return (
     program: EffectProgram(
       had.program.vertex,
@@ -95,6 +98,7 @@ DepthEffect litEffect(
         lineDepth: air,
         maps: maps,
         air: air,
+        glass: glass,
       ),
       'pixel',
     ),
@@ -107,9 +111,16 @@ DepthEffect litEffect(
 /// surfaces.
 bool takesAir(String? pixel) =>
     pixel != null &&
-    (pixel.startsWith(litPrograms) && pixel.contains('.AIR_') ||
+    (pixel.startsWith(litPrograms) &&
+            (pixel.contains('.AIR_') || pixel.contains('.GLASS_')) ||
         pixel.startsWith('particle/') && pixel.contains('.AIR_') ||
         drawsWater(pixel));
+
+/// Whether the pixel stage [pixel] reads the copy of the scene behind it.
+bool takesBehind(String? pixel) =>
+    pixel != null &&
+    (drawsWater(pixel) ||
+        pixel.startsWith(litPrograms) && pixel.contains('.GLASS_'));
 
 /// Whether a blended draw of the program [key] in blend mode [blendMode] has
 /// a form of mesh_lit that takes the look's air: a standard surface under the

@@ -83,6 +83,7 @@ class MaterialTable extends SurfaceLook {
     'glows',
     'light',
     'water',
+    'glass',
   };
 
   // alloc-cold: once per entry of the file.
@@ -145,20 +146,55 @@ class MaterialTable extends SurfaceLook {
           'materials.yml: water of $where is not a map of values.',
         ),
       },
+      glass: switch (v['glass']) {
+        null => null,
+        final Map<Object?, Object?> g => _glass(g, where),
+        _ => throw FormatException(
+          'materials.yml: glass of $where is not a map of values.',
+        ),
+      },
+    );
+  }
+
+  /// Returns the read of a number of [map], the section [name] of an entry
+  /// that may hold [keys].
+  // alloc-cold: once per entry of the file.
+  static double Function(String key, double missing) _reader(
+    Map<Object?, Object?> map,
+    String name,
+    String where,
+    Set<String> keys,
+  ) {
+    for (final key in map.keys) {
+      if (!keys.contains(key)) {
+        throw FormatException(
+          'materials.yml: $name.$key of $where is no value of $name.',
+        );
+      }
+    }
+    return (key, missing) => switch (map[key]) {
+      null => missing,
+      final num n => n.toDouble(),
+      _ => throw FormatException(
+        'materials.yml: $name.$key of $where is not a number.',
+      ),
+    };
+  }
+
+  // alloc-cold: once per entry of the file.
+  static GlassValues _glass(Map<Object?, Object?> g, String where) {
+    const own = GlassValues();
+    final of = _reader(g, 'glass', where, const {'reflectance', 'refraction'});
+    return GlassValues(
+      reflectance: of('reflectance', own.reflectance),
+      refraction: of('refraction', own.refraction),
     );
   }
 
   // alloc-cold: once per entry of the file.
   static WaterValues _water(Map<Object?, Object?> w, String where) {
     const own = WaterValues();
-    double of(String key, double missing) => switch (w[key]) {
-      null => missing,
-      final num n => n.toDouble(),
-      _ => throw FormatException(
-        'materials.yml: water.$key of $where is not a number.',
-      ),
-    };
-    const keys = {
+    final of = _reader(w, 'water', where, const {
       'depth',
       'waves',
       'scale',
@@ -167,14 +203,7 @@ class MaterialTable extends SurfaceLook {
       'texture',
       'deep',
       'glitter',
-    };
-    for (final key in w.keys) {
-      if (!keys.contains(key)) {
-        throw FormatException(
-          'materials.yml: water.$key of $where is no value of water.',
-        );
-      }
-    }
+    });
     return WaterValues(
       depth: of('depth', own.depth),
       waves: of('waves', own.waves),

@@ -86,6 +86,19 @@ materials:
     expect(shipped.ofTexture('obj_waterLilyA').water, isNull);
   });
 
+  test('the panes of the sets are glass', () {
+    for (final pane in [
+      'tile_windowsPurpleVillagePyramidBeacon105_alp',
+      'tile_windowsOrderHallTreasureRoomA',
+      'tile_glassStainedTealRival',
+      'tile_glassSea',
+    ]) {
+      final glass = shipped.ofTexture(pane).glass!;
+      expect(glass.reflectance, inInclusiveRange(0.05, 0.25), reason: pane);
+      expect(glass.refraction, inInclusiveRange(1, 8), reason: pane);
+    }
+  });
+
   test('a lamp painted on a sign gives no light', () {
     for (final sign in [
       'obj_decorationsFoundingDayAMeshAtlas',

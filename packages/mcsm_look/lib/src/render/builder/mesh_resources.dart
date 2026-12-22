@@ -195,7 +195,7 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   ),
   // Only the forms of a look with air read it.
   'Sampler_sLookAir': _lookAir,
-  // Only the water of a look reads it.
+  // Only the water and the glass of a look read it.
   'Sampler_sLookBehind': _lookBehind,
   if (f.lightDepthParameters case final t?)
     'sLightEnvDepthParameters': (t, null),

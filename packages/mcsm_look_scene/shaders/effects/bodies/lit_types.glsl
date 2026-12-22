@@ -14,6 +14,9 @@ struct LitMaterial {
   // The shares of the reflected sky and of the highlights that the surface
   // shows
   float polish;
+  // The light of the ground that the reflection leaves out. Glass shows what
+  // is bright in it and stays clear in its dark parts.
+  float clear;
   vec3 gleam;
   vec3 emissive;
   float glow;

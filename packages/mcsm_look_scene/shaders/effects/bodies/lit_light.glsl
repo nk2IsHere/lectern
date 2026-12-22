@@ -303,7 +303,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float day = dot(LightEnv.sLightEnvKeyColor, vec3(0.3, 0.59, 0.11)) * LightEnv.sLightEnvKeyDiffuseIntensity;
   if (FEATURE(ENV_KEY_LIGHT)) brightness = max(brightness, vec3(0.3 * day));
 #endif
-  vec3 sky = litSky(to, m.roughness) * brightness;
+  vec3 sky = max(litSky(to, m.roughness) - m.clear * Scene.lookGround.rgb, vec3(0.0)) * brightness;
 #ifdef OPEN_WATER
   // The scene's fog gives the colour of the horizon, by its share of the
   // farthest things.

@@ -241,6 +241,7 @@ String clusteredPixelInterface({
   required bool maps,
   bool cascadeDepth = false,
   bool air = false,
+  bool glass = false,
 }) {
   final b = StringBuffer(
     'uniform BufferCamera {} Camera;\n'
@@ -280,5 +281,9 @@ String clusteredPixelInterface({
   if (lightmap) sampled('texture2DArray', 'Sampler_sLightMap0', 9);
   if (lineDepth) sampled('texture2D', 'Sampler_sAlphaMeshLinearDepth', 10);
   if (air) sampled('texture3D', 'Sampler_sLookAir', 11);
+  if (glass) {
+    b.writeln('uniform texture2D Sampler_sLinearDepthMap;');
+    sampled('texture2D', 'Sampler_sLookBehind', 12);
+  }
   return b.toString();
 }

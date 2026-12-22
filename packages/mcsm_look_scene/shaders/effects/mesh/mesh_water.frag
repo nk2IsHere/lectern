@@ -259,6 +259,7 @@ void main() {
   m.f0 = vec3(below ? 0.0 : 0.02);
   m.roughness = clamp(Water.more.x, 0.02, 1.0);
   m.polish = 1.0;
+  m.clear = 0.0;
   m.gleam = vec3(Water.more.w);
   m.emissive = vec3(0.0);
   m.glow = 0.0;

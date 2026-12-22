@@ -22,6 +22,7 @@ final class SurfaceValues {
     this.emissiveFrom = 0,
     this.emissiveArea,
     this.water,
+    this.glass,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -61,6 +62,25 @@ final class SurfaceValues {
   /// The look of the game's water surfaces with this material, or null to
   /// keep the shipped one.
   final WaterValues? water;
+
+  /// The look of glass, or null for another material.
+  final GlassValues? glass;
+}
+
+/// The look of glass, which has no metalness and lets no light through as a
+/// leaf does.
+final class GlassValues {
+  const GlassValues({this.reflectance = 0.08, this.refraction = 5});
+
+  /// The share of the light that a pane reflects straight on, up to
+  /// [mostReflectance]. It grows towards a flat angle.
+  final double reflectance;
+
+  /// The most pixels of a frame 1080 high by which a see-through pane shifts
+  /// the scene behind it, up to [mostRefraction].
+  final double refraction;
+
+  static const mostReflectance = 0.25, mostRefraction = 8.0;
 }
 
 /// The look of water. The colour and the speed of the waves are the
@@ -109,6 +129,7 @@ abstract final class SurfaceBits {
 
   /// The bits of the field word, `LIT_<NAME>` in the GLSL.
   static const inverted = 1 << 24, noGlow = 1 << 25, area = 1 << 26;
+  static const glass = 1 << 27;
 
   /// The floats of the block that hold the corners of the emissive area, two
   /// numbers of 12 bits each, which the base texture's transform leaves out.
@@ -126,12 +147,27 @@ abstract final class SurfaceBits {
 
     put(brightRoughness, v.brightRoughness);
     put(darkRoughness, v.darkRoughness);
-    put(metalness, v.metalness);
-    put(subsurface, v.subsurface);
+    // Glass has its two values in the place of these.
+    final pane = v.glass;
+    put(
+      metalness,
+      pane == null
+          ? v.metalness
+          : pane.reflectance / GlassValues.mostReflectance,
+    );
+    put(
+      subsurface,
+      pane == null
+          ? v.subsurface
+          : pane.refraction / GlassValues.mostRefraction,
+    );
     put(emissive, v.emissive / SurfaceValues.mostEmissive);
     put(relief, v.relief);
     put(emissiveFrom, v.emissiveFrom);
-    words[16] |= (v.inverted ? inverted : 0) | (v.glows ? 0 : noGlow);
+    words[16] |=
+        (v.inverted ? inverted : 0) |
+        (v.glows ? 0 : noGlow) |
+        (pane == null ? 0 : glass);
     if (v.emissiveArea case final a?) {
       words[16] |= area;
       double pair(double low, double high) =>

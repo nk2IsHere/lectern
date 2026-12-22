@@ -109,6 +109,12 @@ DepthEffect? _litDraw(
           air: air,
           adds: airBlend(d.blendMode) == 2,
           shipped: !lit,
+          glass:
+              lit &&
+              mode == 1 &&
+              d.translucent &&
+              !d.afterPost &&
+              (values.glass?.refraction ?? 0) > 0,
         )
       : had;
 }

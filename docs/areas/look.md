@@ -411,6 +411,11 @@ draw anew (`takeSurfaces`).
   the part or the group of texels that is closest to the look's cells per block. A cell smaller than a pixel takes the
   shipped smooth shadow with a harder edge.
 - **Glow.** The second target of the main pass receives the glow in x and the share of a bright highlight in y.
+- **Glass** (`glass` in `materials.yml`). A pane has a reflectance of its own and each block of it leans a little, with a
+  soft wave in it. The reflection leaves out the light of the ground, which keeps the dark parts of the pane clear. The
+  opaque texels of a see-through pane are its frame. The form GLASS of a see-through pane also shifts the scene behind
+  it by a few pixels. It adds the difference between two places of `lookBehind` and leaves out what stands before the
+  pane. Panes behind each other have dimmed that scene already, thus a pane adds 0.6 of the difference.
 
 `mesh_water` draws the six custom surfaces that all scenes of S2 use for their blended water. `waterSurface` tells them
 by their two textures and their members (`builder/water_effect.dart`). The vertex stage and the material's block stay
@@ -431,9 +436,9 @@ values.
   the sun. Each texel of the ground reads it at the place where its light came through the surface. It ends in the
   sun's shadow, on sides of blocks and with the depth. `caustics_below` puts it on every block of a scene that lies
   under water as a whole, such as the sea temple's outside.
-- **Blend.** The pass `lookBehind` copies the opaque scene with its air before `mainOver` when a frame draws water. The
-  alpha is the light that the water hides and the colour corrects the rest from the copy. Blended surfaces behind the
-  water stay visible.
+- **Blend.** The pass `lookBehind` copies the opaque scene with its air before `mainOver` when a frame draws water or
+  see-through glass. The alpha is the light that the water hides and the colour corrects the rest from the copy. Blended
+  surfaces behind the water stay visible.
 
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
 rows are in the Graphics tab. `mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its
@@ -447,7 +452,7 @@ player reads both files again when an option of the look changes. Its passes at 
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
-| `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water |
+| `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water or see-through glass |
 | `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The glowing pixels and the highlights, 4 samples of each input |
 | `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
@@ -530,10 +535,11 @@ Ep205 are in their groups by their lights and names and were not measured.
   its own size with metalness, emissive, roughness and height in its channels.
 - S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces other than
   water, such as lava, keep the shipped light.
-- The water of the vibrant look reflects a computed sky and no blocks. The water of `adv_nextTimeOnMC201` and the opaque
-  water of the sea temple's ocean and treasure room are standard materials and draw with `mesh_lit`. The depth under
-  the water comes from the opaque scene, thus an object that is blended has no depth of its own in it. Not checked: the
-  player, motion, the GPU time and the water of Ep202, Ep203 and Ep205.
+- The water and the glass of the vibrant look reflect a computed sky and no blocks. The large window of the Order Hall
+  mirrors little for this reason. The water of `adv_nextTimeOnMC201` and the opaque water of the sea temple's ocean and
+  treasure room are standard materials and draw with `mesh_lit`. The depth under the water comes from the opaque scene,
+  thus an object that is blended has no depth of its own in it. Not checked: the player, motion, the GPU time and the
+  water of Ep202, Ep203 and Ep205.
 - The fog of the vibrant look takes the shadows of the cascades alone. A room whose walls cast no shadow into them would
   show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
   with a key light were looked at.

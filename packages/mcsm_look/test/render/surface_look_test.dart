@@ -78,6 +78,7 @@ void main() {
     take(16, SurfaceBits.inverted);
     take(16, SurfaceBits.noGlow);
     take(16, SurfaceBits.area);
+    take(16, SurfaceBits.glass);
   });
 
   test('lit_material.glsl reads the bits as they are packed', () {
@@ -91,6 +92,10 @@ void main() {
     expect(glsl, contains('LIT_INVERTED = ${SurfaceBits.inverted}u'));
     expect(glsl, contains('LIT_NO_GLOW = ${SurfaceBits.noGlow}u'));
     expect(glsl, contains('LIT_AREA = ${SurfaceBits.area}u'));
+    expect(glsl, contains('LIT_GLASS = ${SurfaceBits.glass}u'));
+    expect(glsl, contains('metal * ${GlassValues.mostReflectance}'));
+    final draw = File('$effectsDir/mesh/mesh_lit.frag').readAsStringSync();
+    expect(draw, contains('25, 7) * ${GlassValues.mostRefraction} / 1080.0'));
     expect(glsl, contains('* ${SurfaceValues.mostEmissive}'));
   });
 
@@ -119,6 +124,23 @@ void main() {
     final y = floats[SurfaceBits.areaY].toInt();
     expect((x & 4095, x >> 12), (0, 4095));
     expect((y & 4095, y >> 12), (2048, 4095));
+  });
+
+  test('glass has its values in the place of the metalness and the leaf', () {
+    final block = Uint8List(standardBlockRows * 16);
+    SurfaceBits.pack(
+      const SurfaceValues(
+        brightRoughness: 0,
+        darkRoughness: 0,
+        metalness: 1,
+        subsurface: 1,
+        glass: GlassValues(reflectance: 0, refraction: 8),
+      ),
+      block,
+    );
+    final words = block.buffer.asUint32List();
+    expect(words[16], SurfaceBits.glass);
+    expect(words[17], 0x7f << 25);
   });
 
   test("the light's rows are the members of look_values.glsl", () {

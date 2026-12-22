@@ -6,6 +6,7 @@
 const uint LIT_INVERTED = 16777216u;
 const uint LIT_NO_GLOW = 33554432u;
 const uint LIT_AREA = 67108864u;
+const uint LIT_GLASS = 134217728u;
 const float LIT_BRIGHTEST = 8.0;
 // The share of the relief that the diffuse light sees.
 const float LIT_DIFFUSE_RELIEF = 0.33;
@@ -73,6 +74,16 @@ vec2 litSlopes(vec2 inside, float here, float left, float right, float up, float
               low.y * litStep(up, here) + high.y * litStep(here, down)) * (0.5 / bevel);
 }
 
+// The lean of a pane of glass with the side [side]. Each block has its own
+// and a soft wave in it.
+vec3 litPane(vec3 side) {
+  vec3 block = floor(world.xyz - side * 0.05);
+  vec2 cell = vec2(block.x + block.z * 57.0, block.y);
+  vec3 lean = vec3(litNoise(cell), litNoise(cell + 17.0), litNoise(cell + 31.0)) - 0.5;
+  lean = lean * 0.05 + 0.012 * sin(world.yzx * vec3(5.1, 4.3, 4.7) + 6.2831 * lean);
+  return lean - side * dot(lean, side);
+}
+
 LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 mapped) {
   LitMaterial o;
   uint y = Standard.bits.y, w = Standard.bits.w;
@@ -105,9 +116,24 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
     o.diffuseNormal = normalize(side - LIT_DIFFUSE_RELIEF * relief * tilt);
   }
 
+  float reflectance = Scene.lookSurface.x;
+  o.clear = 0.0;
+  if (standardHas(LIT_GLASS)) {
+    // Glass keeps its reflectance in the place of the metalness and its
+    // refraction in the place of the light through a leaf. The opaque texels
+    // of a see-through pane are its frame.
+    float pane = standardHas(STANDARD_ALPHA_BLEND) ? 1.0 - smoothstep(0.85, 0.98, m.alpha) : 1.0;
+    reflectance = mix(reflectance, metal * 0.25, pane);
+    o.roughness = mix(max(o.roughness, 0.5), o.roughness, pane);
+    o.normal = normalize(o.normal + litPane(side) * pane);
+    o.clear = pane;
+    metal = 0.0;
+    through = 0.0;
+  }
   o.mirror = o.normal;
-  o.diffuse = m.albedo * (1.0 - metal);
-  o.f0 = mix(vec3(Scene.lookSurface.x), colour, metal);
+  // The body of a see-through pane takes little of the brighter shade.
+  o.diffuse = m.albedo * (1.0 - metal) * (standardHas(STANDARD_ALPHA_BLEND) ? 1.0 - 0.35 * o.clear : 1.0);
+  o.f0 = mix(vec3(reflectance), colour, metal);
   float smoothness = 1.0 - o.roughness;
   o.polish = mix(smoothness * smoothness, 1.0, metal);
   // The rough grain of a block shades its dark texels and colours what it

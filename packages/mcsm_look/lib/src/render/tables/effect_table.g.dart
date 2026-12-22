@@ -146,6 +146,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'CIN_LIGHTING', values: [0, 1], vertex: true, pixel: true),
       (name: 'MAPS', values: [0, 1], vertex: false, pixel: true),
       (name: 'AIR', values: [0, 1], vertex: false, pixel: true),
+      (name: 'GLASS', values: [0, 1], vertex: false, pixel: true),
     ],
     constants: [
       (name: 'SHADING', id: 1),
