@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,35 @@ void main() {
     await tester.tap(find.byType(UiCheckBox));
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(done, ['open']);
+  });
+
+  testWidgets('a mouse on the box switches and opens no page', (tester) async {
+    final done = <String>[];
+    await pump(tester, [
+      UiSettingButton('add', 'Add', action: 'Add', onPressed: () {}),
+      UiSettingCheck(
+        'mod',
+        'A Mod',
+        value: true,
+        onChanged: (v) => done.add('$v'),
+        onOpen: () => done.add('open'),
+      ),
+    ]);
+    await tester.pump();
+    final box = tester.getCenter(find.byType(UiCheckBox));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: box + const Offset(0, 200));
+    await mouse.moveTo(box);
+    await tester.pump(const Duration(milliseconds: 100));
+    // The frames between the press and its end rebuild the row.
+    await mouse.down(box);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await mouse.up();
+    await tester.pump();
+    expect(done, ['false']);
+    await mouse.removePointer();
   });
 
   test('a removed row leaves no change', () {

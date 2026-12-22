@@ -84,6 +84,10 @@ class _UiPressedLookState extends State<UiPressedLook>
     value: widget.pressed ? 1 : 0,
   );
 
+  /// Keeps the child's state as the look goes around it and off it again. A
+  /// tap that began on a control inside the child ends on that control.
+  final _child = GlobalKey();
+
   @override
   void didUpdateWidget(UiPressedLook old) {
     super.didUpdateWidget(old);
@@ -107,7 +111,7 @@ class _UiPressedLookState extends State<UiPressedLook>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _t,
-    child: widget.child,
+    child: KeyedSubtree(key: _child, child: widget.child),
     builder: (context, child) {
       final t = Curves.easeOut.transform(_t.value);
       if (t == 0) return child!;
