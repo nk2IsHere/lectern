@@ -178,11 +178,8 @@ void main() {
       displayValues: false,
     ).fog;
     expect(of('adv_rivalTownTreasureRoom').sun, 1);
-    // A room of the group has less of the halos than a scene without one.
-    expect(
-      of('adv_orderHallTreasureRoom201').lamps,
-      lessThan(of('adv_rivalTownTreasureRoom').lamps),
-    );
+    // The rooms of the group have clear air, also with a fog of the scene.
+    expect(of('adv_orderHallTreasureRoom201').scatteringOf(0.1, 0, 1), 0);
     expect(of('adv_beaconTown').density, 0.001);
     expect(of('adv_beaconTownAlley').lamps, 5);
     expect(of('adv_beaconTown').set('no_value', 1), isFalse);
