@@ -298,6 +298,37 @@ void main() {
     expect(left['textures/obj_cut.ktx2'], contains('damaged'));
   });
 
+  test('a run that ended early goes on from its finished textures', () async {
+    s
+      ..texture('s2', 'obj_door')
+      ..texture('s2', 'obj_wide')
+      ..metadata('s2')
+      ..png('textures/obj_door.png', 8, 4)
+      ..png('textures/obj_wide.png', 8, 4);
+    // As an ended run leaves it, with one texture done.
+    final part = '${s.root}/.prepared/pack.part';
+    s
+      ..bytes(
+        'mods/.prepared/pack.part/begun',
+        utf8.encode(ModTextures.stampOf(s.mod, s.game)),
+      )
+      ..bytes('mods/.prepared/pack.part/textures/obj_door.ktx2', [7]);
+    final (code, out) = await s.prepare();
+    expect(code, 0);
+    expect(out, contains('2 textures prepared'));
+    final at = '${s.root}/.prepared/pack';
+    expect(File('$at/textures/obj_door.ktx2').readAsBytesSync(), [7]);
+    expect(File('$at/textures/obj_wide.ktx2').lengthSync(), greaterThan(80));
+    expect(File('$at/begun').existsSync(), isFalse);
+    expect(Directory(part).existsSync(), isFalse);
+    // Another picture makes the finished textures worthless.
+    s
+      ..bytes('mods/.prepared/pack.part/begun', utf8.encode('other'))
+      ..bytes('mods/.prepared/pack.part/textures/obj_door.ktx2', [7]);
+    await s.prepare();
+    expect(s.prepared('textures/obj_door').info['width'], 8);
+  });
+
   test('a failed run leaves the prepared textures as they were', () async {
     s
       ..texture('s2', 'obj_door')

@@ -1,11 +1,13 @@
 @TestOn('!windows')
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/mods/mod_texture_job.dart';
+import 'package:mcsm_player/src/app/mods/mod_texture_queue.dart';
 
 void main() {
   late Directory tmp;
@@ -50,14 +52,10 @@ void main() {
     );
   });
 
-  test('a failed run gives its first line and no unfinished folder', () async {
-    final j = job(
-      'mkdir -p "${mod.prepared}.part"; '
-      'echo "The disk is full." >&2; exit 1',
-    );
+  test('a failed run gives its first line', () async {
+    final j = job('echo "The disk is full." >&2; exit 1');
     expect(await j.run(mod), isFalse);
     expect(j.failure, 'The disk is full.');
-    expect(Directory('${mod.prepared}.part').existsSync(), isFalse);
   });
 
   test('cancel closes the input of the tool', () async {
@@ -67,6 +65,48 @@ void main() {
     });
     expect(await j.run(mod).timeout(const Duration(seconds: 20)), isFalse);
     expect(j.failure, isNull);
+  });
+
+  test('the queue prepares each mod once and ends for one that goes', () async {
+    for (final id in ['b', 'c']) {
+      File('${tmp.path}/mods/$id/metadata.yml')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('title: $id\napi: 1\ndependencies: [s2]\n');
+    }
+    PlayerMods.forget();
+    for (final id in ['c', 'b', 'pack']) {
+      PlayerMods.setOn(id, true);
+    }
+    // The mod b waits for its input to close.
+    final j = job(
+      r'echo "$3" >> "$0.runs"; echo "progress: 1/4 textures/a.png"; '
+      r'case "$3" in */b) cat; exit 1;; */c) echo full; exit 1;; esac',
+    );
+    late ModTextureQueue q;
+    PlayerMod of(String id) => PlayerMods.all().firstWhere((m) => m.id == id);
+    final atB = Completer<void>(), idle = Completer<void>();
+    q = ModTextureQueue(
+      () {
+        if (q.progressOf(of('b'))?.done == 1 && !atB.isCompleted) {
+          atB.complete();
+        }
+        if (q.failureOf(of('c')) != null && !idle.isCompleted) idle.complete();
+      },
+      job: j,
+      wanted: () async => {'pack', 'b', 'c'},
+    )..look();
+    await atB.future.timeout(const Duration(seconds: 20));
+    expect(q.progressOf(of('b')), (done: 1, all: 4));
+    await q.release('b');
+    await idle.future.timeout(const Duration(seconds: 20));
+    expect(q.failureOf(of('b')), isNull);
+    expect(q.failureOf(of('c')), 'full');
+    for (final id in ['pack', 'b', 'c']) {
+      expect(q.progressOf(of(id)), isNull);
+    }
+    final runs = File('${tmp.path}/tool.runs').readAsLinesSync();
+    expect(runs, hasLength(3));
+    q.close();
   });
 
   test('a mod that is on and has textures is wanted', () async {

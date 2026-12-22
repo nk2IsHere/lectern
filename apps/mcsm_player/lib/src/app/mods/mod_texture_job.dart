@@ -1,5 +1,6 @@
 // The preparing of a mod's textures by the bundled `mcsm` tool, for the Mods
 // page.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -10,14 +11,19 @@ import 'package:mcsm_setup/mcsm_setup.dart' show ProcessJob;
 
 import '../setup/tool_path.dart';
 
-/// Runs `mcsm mods prepare` for one mod at a time. Listeners hear each step.
-/// The textures prepared before stay in use until a run is done.
+/// Runs `mcsm mods prepare` for one mod at a time and notifies its listeners
+/// of each step. The textures prepared before stay in use until a run is
+/// done.
 final class ModTextureJob extends ChangeNotifier {
   ModTextureJob({String? tool, String? game}) : _tool = tool, _game = game;
 
   final String? _tool, _game;
   Process? _process;
-  bool _cancelled = false;
+  bool _cancelled = false, _disposed = false;
+  Completer<void>? _ended;
+
+  /// Completes once the run in work has ended.
+  Future<void> get ended => _ended?.future ?? Future.value();
 
   /// The mod in work, null while none is.
   PlayerMod? get mod => _mod;
@@ -55,7 +61,8 @@ final class ModTextureJob extends ChangeNotifier {
     _done = _all = 0;
     _failure = null;
     _cancelled = false;
-    notifyListeners();
+    _ended = Completer();
+    _notify();
     final last = <String>[];
     var code = 1;
     ProcessJob? job;
@@ -81,7 +88,7 @@ final class ModTextureJob extends ChangeNotifier {
           if (_progress.firstMatch(l) case final x?) {
             _done = int.parse(x[1]!);
             _all = int.parse(x[2]!);
-            notifyListeners();
+            _notify();
           } else if (l.isNotEmpty) {
             last.add(l);
           }
@@ -91,27 +98,31 @@ final class ModTextureJob extends ChangeNotifier {
       final reads = [read(p.stdout), read(p.stderr)];
       code = await p.exitCode;
       await Future.wait(reads);
-    } on ProcessException {
+    } on IOException {
       last.add('The mcsm tool did not start.');
     } finally {
       _process = null;
       job?.close();
     }
-    // A tool that ended early leaves its unfinished folder.
-    final part = Directory('${m.prepared}.part');
-    if (part.existsSync()) part.deleteSync(recursive: true);
     if (code != 0 && !_cancelled) {
       _failure = last.firstOrNull ?? 'The mcsm tool ended with code $code.';
     }
     if (code == 0) PlayerMods.forget();
     _mod = null;
-    notifyListeners();
+    _ended?.complete();
+    _notify();
     return code == 0;
   }
 
   static final _progress = RegExp(r'^progress: (\d+)/(\d+) ');
 
-  /// Ends the run in work.
+  /// A run that [dispose] cancelled ends after it.
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Ends the run in work. The next run of the mod goes on from its finished
+  /// textures.
   void cancel() {
     if (_mod == null) return;
     _cancelled = true;
@@ -122,6 +133,7 @@ final class ModTextureJob extends ChangeNotifier {
   @override
   void dispose() {
     cancel();
+    _disposed = true;
     super.dispose();
   }
 }

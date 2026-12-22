@@ -92,7 +92,7 @@ void main() {
       entry('hello/metadata.yml', _meta),
       entry('hello/init.lua', 'x = 1\n'),
       entry('hello/scripts/Menu.lua', 'local PrismUI, Mod = ...\n'),
-      entry('hello/s1/scripts/Menu.lua', 'return 1\n'),
+      entry('hello/s1/scripts/menu.lua', 'return 1\n'),
       entry('hello/screens/main.rfwtxt', 'widget root = Text();'),
       entry('hello/textures/WOOD.png', _png(8, 8)),
       entry('hello/textures/lamp.png', _png(4096, 4096)),

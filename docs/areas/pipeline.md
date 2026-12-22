@@ -347,7 +347,7 @@ stay as they are.
   another form gets its own file in `<overlay>/textures/`.
 - **A run** prints `progress: <done>/<all> <file>` for each file. It works in `.prepared/<id>.part/` and renames the
   folder into place at its end. With `--stop-with-stdin` it ends when its standard input closes, and the textures
-  prepared before stay in use.
+  prepared before stay in use. The next run for the same files keeps the finished ones of the `.part` folder.
 - A picture of 4096 by 4096 full of noise took 27 seconds of processor time on the M2 Pro and 3.5 seconds on its
   12 threads, for a file of 22 MB.
 

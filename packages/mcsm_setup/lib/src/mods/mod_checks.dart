@@ -132,21 +132,15 @@ List<String> checkModAgainstGame(PlayerMod mod, String dir, String game) {
   for (final (part, overlays) in parts) {
     final at = part.isEmpty ? '' : '$part/';
     final scripts = _names(_folder('$dir/$at', 'scripts'));
+    Set<String>? shipped;
     for (final e in scripts.entries) {
       if (e.value is! File || extensionOf(e.key) != '.lua') continue;
-      final module = e.key.substring(0, e.key.length - 4);
-      final shipped = overlays.any(
-        (o) => _stack(game, o).any(
-          (d) =>
-              overlayGameFile(d, 'scripts/$module.luac') != null ||
-              overlayGameFile(d, 'scripts/$module.lua') != null,
-        ),
-      );
-      if (!shipped) {
+      final module = e.key.substring(0, e.key.length - 4).toLowerCase();
+      shipped ??= _scriptNames(game, overlays);
+      if (!shipped.contains(module)) {
         throw ModRefused(
           'The file ${at}scripts/${e.key} belongs to no script of the game. '
-          'A file in scripts/ has the name of the script that it changes, '
-          'with the same capital letters.',
+          'A file in scripts/ has the name of the script that it changes.',
         );
       }
     }
@@ -179,6 +173,17 @@ List<String> checkModAgainstGame(PlayerMod mod, String dir, String game) {
 bool _overlay(String game, String name) =>
     PlayerMods.idForm.hasMatch(name.toLowerCase()) &&
     File('$game/$name/${SliceOverlays.metadataFile}').existsSync();
+
+/// The names of the scripts that [overlays] of the game and those beneath
+/// them hold, in lower case. The case of a mod's file does not count, as in
+/// a session.
+Set<String> _scriptNames(String game, List<String> overlays) => {
+  for (final d in {for (final o in overlays) ..._stack(game, o)})
+    for (final e in overlayEntries(d, 'scripts'))
+      if (baseNameOf(e.rel) case final n
+          when n.endsWith('.luac') || n.endsWith('.lua'))
+        n.substring(0, n.lastIndexOf('.')).toLowerCase(),
+};
 
 /// The entries of [d] by name, sorted.
 Map<String, FileSystemEntity> _names(Directory? d) => {

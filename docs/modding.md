@@ -196,7 +196,15 @@ running game takes only the mouse, on its own panels and buttons.
 ## Textures
 
 Put a PNG with the name of the game's texture into `textures/`. It can be larger than the original, up to 4096 pixels
-a side, with the same proportions. Lectern compresses it once, as the mod is added.
+a side, with the same proportions. Upper and lower case count as the same.
+
+Lectern compresses the pictures for the graphics card in the main menu once the mod is on. The Mods page shows the
+progress, and the game shows the pictures once all are done. A large pack takes several minutes. The page also shows
+the first picture that was left out and the reason. `mcsm mods prepare <folder>` does the same work and lists all of
+them.
+
+The menus and the texts of the game keep the size of the original, thus a larger picture there adds no detail. Our own
+pictures, such as the art of Season One's episodes and the buttons of a pad, cannot be replaced.
 
 `mcsm mods textures <episode> <folder>` writes the textures of an episode as PNG files with their names. They belong to
 the game's owners. Share only pictures of your own in a pack.
@@ -222,5 +230,5 @@ the game's owners. Share only pictures of your own in a pack.
 |---|---|
 | `attempt to call global 'X' (a nil value)` | The game has no function `X` yet. Write a file `scripts/<Name>.lua` for the script that makes it |
 | The change of a function has no effect | The function was written without `_G.` |
-| `belongs to no script of the game` | A file in `scripts/` has the name of the script that it changes, with the same capital letters. Put other files outside `scripts/` |
+| `belongs to no script of the game` | A file in `scripts/` has the name of the script that it changes. Put other files outside `scripts/` |
 | `ran more than 1000000 steps at once and is stopped` | A loop does not end, or a tick does too much |

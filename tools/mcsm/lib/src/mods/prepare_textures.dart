@@ -20,8 +20,10 @@ typedef PreparedRun = ({int made, Map<String, String> left});
 
 /// Prepares the textures of [m] for the game folder [game] on [workers]
 /// isolates. The prepared folder is put in place whole once every texture
-/// is done, and the author's files stay as they are. [progress] gets the
-/// count of the textures done, the count of all and the file in work.
+/// is done, and the author's files stay as they are. A run that ended early
+/// leaves its finished textures, which the next run for the same files keeps.
+/// [progress] gets the count of the textures done, the count of all and the
+/// file in work.
 Future<PreparedRun> prepareTextures(
   PlayerMod m,
   String game, {
@@ -32,8 +34,12 @@ Future<PreparedRun> prepareTextures(
   final left = <String, String>{};
   final jobs = _jobsOf(m, game, left);
   final to = m.prepared, part = '$to.part';
-  _delete(part);
-  Directory(part).createSync(recursive: true);
+  final begun = File('$part/begun');
+  if (!begun.existsSync() || begun.readAsStringSync() != stamp) {
+    _delete(part);
+    Directory(part).createSync(recursive: true);
+    begun.writeAsStringSync(stamp);
+  }
   final width = min(workers ?? defaultThreads(), max(1, jobs.length));
   final threads = max(1, Platform.numberOfProcessors ~/ width);
   final pool = await WorkPool.start(
@@ -64,6 +70,7 @@ Future<PreparedRun> prepareTextures(
     File('$part/${ModTextures.record}').writeAsStringSync(
       const JsonEncoder.withIndent(' ').convert({'stamp': stamp, 'left': left}),
     );
+    begun.deleteSync();
     await pool.close();
     _delete(to);
     renameFolder(part, to);
@@ -91,13 +98,19 @@ PoolOutput _prepare(PoolContext c, PoolJob job) {
     :targets,
   ) = job.args!
       as ({String path, int threads, List<(String, OriginalTexture)> targets});
+  // An earlier run made them.
+  if (targets.every((t) => File(t.$1).existsSync())) {
+    return PoolOutput(const []);
+  }
   try {
     final picture = PackPicture.read(path, threads: threads);
     final files = [for (final (to, t) in targets) (to, picture.replacing(t))];
     for (final (to, bytes) in files) {
-      File(to)
+      final half = '$to.half';
+      File(half)
         ..parent.createSync(recursive: true)
-        ..writeAsBytesSync(bytes);
+        ..writeAsBytesSync(bytes)
+        ..renameSync(to);
     }
     return PoolOutput(const []);
   } on PictureRefused catch (e) {

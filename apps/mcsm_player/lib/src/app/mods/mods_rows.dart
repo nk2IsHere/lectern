@@ -26,6 +26,16 @@ abstract class ModsView {
   /// session.
   ModErrors? errorsOf(PlayerMod m);
 
+  /// The count of the textures of [m] done and of all while they are
+  /// prepared, both 0 while they wait. Null when nothing is to do.
+  ({int done, int all})? texturesOf(PlayerMod m) => null;
+
+  /// The reason that the textures of [m] could not be prepared, or null.
+  String? textureFailure(PlayerMod m) => null;
+
+  /// The pictures of [m] that replace no texture, each with its reason.
+  Map<String, String> leftOut(PlayerMod m) => const {};
+
   /// The session of the errors, in words.
   String get session => 'the last session';
 
@@ -150,10 +160,9 @@ ModState modState(ModsView v, PlayerMod m) {
           'to use it.',
     );
   }
+  if (!m.on) return (state: 'Off', status: '', warning: null);
   final e = v.errorsOf(m);
-  if (e == null || !m.on) {
-    return (state: m.on ? 'On' : 'Off', status: '', warning: null);
-  }
+  if (e == null) return _textures(v, m);
   final first = _short(e.text, 400);
   if (e.stopped) {
     return (
@@ -166,6 +175,38 @@ ModState modState(ModsView v, PlayerMod m) {
     state: 'On',
     status: 'Errors',
     warning: 'Errors in ${v.session}. The first one is $first',
+  );
+}
+
+/// The state of a mod without errors, by its textures.
+ModState _textures(ModsView v, PlayerMod m) {
+  if (v.texturesOf(m) case (:final done, :final all)) {
+    return (
+      state: 'Preparing',
+      status: all == 0 ? 'Preparing' : 'Preparing ${done * 100 ~/ all}%',
+      warning:
+          'Lectern is preparing the textures of this mod'
+          '${all == 0 ? '' : ', $done of $all done'}. The game shows them '
+          'once all are done. This stops while you play and goes on in the '
+          'main menu.',
+    );
+  }
+  if (v.textureFailure(m) case final f?) {
+    return (
+      state: 'On, without its textures',
+      status: 'No textures',
+      warning: 'Lectern could not prepare the textures. ${_short(f, 400)}',
+    );
+  }
+  final left = v.leftOut(m);
+  if (left.isEmpty) return (state: 'On', status: '', warning: null);
+  final MapEntry(:key, :value) = left.entries.first;
+  return (
+    state: 'On',
+    status: '',
+    warning:
+        '${left.length == 1 ? 'One picture is' : '${left.length} pictures are'}'
+        ' left out. ${_short('$key: $value', 400)}',
   );
 }
 

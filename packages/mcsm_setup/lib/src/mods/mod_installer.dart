@@ -281,7 +281,7 @@ final class ModInstaller {
     } finally {
       _delete(staged.staging);
     }
-    _delete('$root/${PlayerMods.preparedFolder}/$id');
+    _deletePrepared(id);
     PlayerMods.forget();
     PlayerMods.clearErrors(id);
     PlayerMods.add(id, on: true);
@@ -306,7 +306,15 @@ final class ModInstaller {
     }
     PlayerMods.drop(id);
     _delete(gone);
-    _delete('$root/${PlayerMods.preparedFolder}/$id');
+    _deletePrepared(id);
+  }
+
+  /// Deletes the prepared textures of the mod [id] and those of a run that
+  /// ended early.
+  void _deletePrepared(String id) {
+    for (final end in ['', '.part']) {
+      _delete('$root/${PlayerMods.preparedFolder}/$id$end');
+    }
   }
 
   /// Deletes the staging folders that an ended run left.

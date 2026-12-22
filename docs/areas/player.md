@@ -30,10 +30,10 @@ replays.
   - `update/`: the player's updates (`updater.dart`) and their rows and line (`update_rows.dart`), over
     `packages/mcsm_update` (the signed `release.json`, the check, the download, the bundle made from it and the swap
     that `mcsm self-update` runs).
-  - `mods/`: the mods that the player added. `mods_rows.dart` makes the tab Mods and a mod's page, `menu_mods.dart` adds,
-    switches, orders and removes them in the main menu, `play_mods.dart` changes their options in play,
-    `mod_notice.dart` keeps their errors and shows a mod that stopped and `mods_mark.dart` holds the mark of a session
-    with mods.
+  - `mods/`: the mods that the player added. `mods_rows.dart` makes the tab Mods and a mod's page, `menu_mods.dart`
+    adds, switches, orders and removes them in the main menu, `play_mods.dart` changes their options in play,
+    `mod_texture_queue.dart` and `mod_texture_job.dart` prepare their textures, `mod_notice.dart` keeps their errors
+    and shows a mod that stopped and `mods_mark.dart` holds the mark of a session with mods.
   - `platform/`: the input map, the player's bindings (`bindings.dart`), the device touched last (`active_input.dart`),
     the game's cursor from the pointer's travel (`pointer_travel.dart`), the viewport and the window mode
     (`window_mode.dart`, `window_host.dart`).
@@ -985,6 +985,12 @@ change there, and Copy Error works. The page keeps the value in `mods.json` and 
 `ModNotice` watches it during a session. It drops the errors of the session before, keeps a mod's first error and its
 stop in `errors.json` as they happen and the final count at the session's end. A mod that stopped shows once per session
 as a notice in the look of the game's own notifications, one bar below their place, for 7 s.
+
+A mod with textures shows Preparing with its percentage while `ModTextureQueue` runs `mcsm mods prepare` for it
+([pipeline](pipeline.md) "Texture packs"), one mod after another in the player's order. The menu looks for such mods as
+it opens, as Settings opens, and as a mod is added or switched on, so a new season or episode counts too. The run ends as
+an episode starts or the mod changes, and the next one goes on from the finished textures. The textures prepared before
+stay in use until then. The panel gives the reason of a failed run and the first picture that was left out.
 
 A session with a mod that applies to its slice sets the mark `.session` in the mods folder before the sim starts.
 Closing the session or a quit of the program deletes it. A mark at the start of Lectern means that Lectern ended during

@@ -24,6 +24,16 @@ final class _Main extends ModsView {
       PlayerMods.setOption(m.id, o.id, value);
   @override
   void changed() {}
+
+  ({int done, int all})? textures;
+  String? failure;
+  Map<String, String> left = const {};
+  @override
+  ({int done, int all})? texturesOf(PlayerMod m) => textures;
+  @override
+  String? textureFailure(PlayerMod m) => failure;
+  @override
+  Map<String, String> leftOut(PlayerMod m) => left;
 }
 
 /// The rows of the Mods page in the main menu and in play.
@@ -85,6 +95,26 @@ void main() {
     expect(row<UiSettingCheck>(t, 'mod:new_api').switchable, isFalse);
     row<UiSettingCheck>(t, 'mod:red_sky').onOpen!();
     expect(v.done, ['open red_sky']);
+  });
+
+  test('the textures of a mod', () {
+    f.three();
+    final v = _Main();
+    UiSettingCheck at(String id) => row<UiSettingCheck>(modsTab(v), 'mod:$id');
+    v.left = {'textures/a.png': 'The game has no texture of this name.'};
+    expect(at('play_clock').status, '');
+    expect(at('play_clock').warning, startsWith('One picture is left out.'));
+    v.failure = 'The disk is full.';
+    expect(at('play_clock').status, 'No textures');
+    expect(at('play_clock').warning, contains('The disk is full.'));
+    v.textures = (done: 0, all: 0);
+    expect(at('play_clock').status, 'Preparing');
+    v.textures = (done: 98, all: 392);
+    expect(at('play_clock').status, 'Preparing 25%');
+    expect(at('play_clock').warning, contains('98 of 392 done'));
+    // An error comes first, and a mod that is off prepares nothing.
+    expect(at('red_sky').status, 'Stopped');
+    expect(at('longer_choices').status, '');
   });
 
   test('the options of a mod and their defaults', () {

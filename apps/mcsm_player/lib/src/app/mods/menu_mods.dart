@@ -12,6 +12,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:mcsm_update/mcsm_update.dart' show releaseRepository;
 
 import '../platform/open_outside.dart';
+import 'mod_texture_queue.dart';
 import 'mods_mark.dart';
 import 'mods_rows.dart';
 
@@ -33,15 +34,19 @@ abstract interface class ModsMenu {
 }
 
 final class MenuMods extends ModsView with ChangeNotifier {
-  MenuMods(this._menu);
+  MenuMods(this._menu, {ModTextureQueue Function(void Function())? queue}) {
+    _textures = (queue ?? ModTextureQueue.new)(_texturesChanged)..look();
+  }
 
   final ModsMenu _menu;
+  late final ModTextureQueue _textures;
 
   /// The file and folder pickers, which a test replaces.
   Future<String?> Function() pickZip = _pickZip;
   Future<String?> Function() pickFolder = _pickFolder;
 
   Map<String, ModErrors>? _errors;
+  final _leftOut = <String, Map<String, String>>{};
   Set<String>? _overlays;
   StagedMod? _asked;
   bool _checking = false, _closed = false;
@@ -57,9 +62,26 @@ final class MenuMods extends ModsView with ChangeNotifier {
     PlayerMods.forget();
     _errors = null;
     _overlays = null;
+    _leftOut.clear();
     copied = null;
+    _textures.look();
     changed();
   }
+
+  void _texturesChanged() {
+    _leftOut.clear();
+    changed();
+  }
+
+  @override
+  ({int done, int all})? texturesOf(PlayerMod m) => _textures.progressOf(m);
+
+  @override
+  String? textureFailure(PlayerMod m) => _textures.failureOf(m);
+
+  @override
+  Map<String, String> leftOut(PlayerMod m) =>
+      _leftOut[m.id] ??= ModTextures.leftOut(m);
 
   @override
   void changed() {
@@ -69,6 +91,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _textures.close();
     popupClosed();
     super.dispose();
   }
@@ -98,6 +121,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
   @override
   void setOn(PlayerMod m, bool on) {
     PlayerMods.setOn(m.id, on);
+    _textures.look();
     changed();
   }
 
@@ -171,9 +195,10 @@ final class MenuMods extends ModsView with ChangeNotifier {
       ].join('\n\n'),
       [
         UiPopupButton('Cancel', _menu.back),
-        UiPopupButton(old == null ? 'Add Mod' : 'Replace', () {
+        UiPopupButton(old == null ? 'Add Mod' : 'Replace', () async {
           _asked = null;
           _menu.back();
+          await _textures.release(m.id);
           try {
             _installer.place(s);
           } on ModRefused catch (e) {
@@ -199,8 +224,9 @@ final class MenuMods extends ModsView with ChangeNotifier {
     'Lectern deletes the mod and its options. Your saves stay as they are.',
     [
       UiPopupButton('Cancel', _menu.back),
-      UiPopupButton('Remove', () {
+      UiPopupButton('Remove', () async {
         _menu.back();
+        await _textures.release(m.id);
         try {
           _installer.remove(m.id);
           _menu.modGone(m);
