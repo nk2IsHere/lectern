@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
@@ -77,7 +78,8 @@ class LightFrame {
 /// scene's light order, its Environment and EnvLightGroup agents (also in
 /// order) and the render views' frustum planes ([frustumPlanes], six
 /// planes of four floats each). [skipStatic] is the frame's choice to leave
-/// Static lights out of the list (set in the oracle's frames).
+/// Static lights out of the list (set in the oracle's frames). A look moves
+/// the sun with [sunHeight] and [sunTurn] ([movedSun]).
 LightFrame buildLightFrame({
   required List<EnvLight> lights,
   List<Environment> environments = const [],
@@ -87,6 +89,8 @@ LightFrame buildLightFrame({
   int quality = 0,
   bool skipStatic = true,
   int views = 1,
+  double sunHeight = 0,
+  double sunTurn = 0,
 }) {
   // The list: Static (unless skipped), Stationary, then Moveable point and
   // spot lights, each in the scene's order, kept when active and inside
@@ -177,7 +181,12 @@ LightFrame buildLightFrame({
         if (index < 0) {
           index = f.keyLights.length;
           f.keyLights.add(l);
-          f.keyDirections.add(lightDirection(l.axisZ));
+          final own = lightDirection(l.axisZ);
+          f.keyDirections.add(
+            sunHeight > 0 && l.shadowType != 0
+                ? movedSun(own, sunHeight, sunTurn)
+                : own,
+          );
         }
         f.keyOf[v][g] = index;
       }
@@ -369,6 +378,15 @@ double _planeAt(Float64List m, int i, int a, double sa, int b, double sb) =>
     (a < 0 ? 0.0 : sa * m[i * 4 + a]) + (b < 0 ? 0.0 : sb * m[i * 4 + b]);
 
 double _len(double x, double y, double z) => ucrt.sqrtf(x * x + y * y + z * z);
+
+// alloc-cold: a light frame made anew.
+/// The direction [d] of a key light from a sun that stands [height] degrees
+/// over the horizon and [turn] degrees further around than the scene's own.
+List<double> movedSun(List<double> d, double height, double turn) {
+  final around = math.atan2(d[2], d[0]) + turn * math.pi / 180;
+  final up = height * math.pi / 180, flat = math.cos(up);
+  return [flat * math.cos(around), -math.sin(up), flat * math.sin(around)];
+}
 
 /// [v] normalised as the exe normalises a light's direction: the squared
 /// length summed y, x, z; below 1e-20 the vector stays as it is.

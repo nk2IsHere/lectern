@@ -264,6 +264,11 @@ final class SurfaceLight {
   List<double> sunTint = const [1, 1, 1];
   double rig = 1;
 
+  /// The degrees of the sun over the horizon, 0 for the scene's own place,
+  /// and the degrees by which it stands further around. They hold for the key
+  /// lights with a shadow.
+  double sunHeight = 0, sunTurn = 0;
+
   /// The factor of the light that a material's own data makes it emit.
   double emissive = 1;
 

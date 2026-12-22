@@ -280,12 +280,15 @@ class BuildFrame {
     // cameras) share it, each with its own camera.
     final vp = Float32List.sublistView(camera, 0, 64);
     final keptAll = _keptLightFrames[source] ??= [];
+    final look = builder.surfaceLight;
+    final height = look?.sunHeight ?? 0.0, turn = look?.sunTurn ?? 0.0;
     // The view enters the frame only through which lights it sees: a kept
     // frame whose lights each fall in or out of view as before is the
     // same frame (perf: the frame made again each frame the camera moved).
     List<double>? planes;
     for (var i = 0; i < keptAll.length; i++) {
       final kept = keptAll[i];
+      if (kept.height != height || kept.turn != turn) continue;
       if (!kept.sameLists(lights, envs, groups)) continue;
       // A point or spot light moved in place since: the frame holds while
       // every light falls in or out of view as before; another kind moved
@@ -310,6 +313,8 @@ class BuildFrame {
       environments: keptEnvs,
       lightGroups: keptGroups,
       viewPlanes: [planes],
+      sunHeight: height,
+      sunTurn: turn,
     );
     final made = _KeptLightFrame(
       keptLights,
@@ -318,6 +323,8 @@ class BuildFrame {
       Float32List.fromList(vp),
       frame,
       _inView(keptLights, planes),
+      height,
+      turn,
     );
     if (keptAll.length < 6) {
       keptAll.add(made);
@@ -337,12 +344,17 @@ final class _KeptLightFrame {
     this.vp,
     this.frame,
     this.inView,
+    this.height,
+    this.turn,
   ) : versions = Int32List.fromList([for (final l in lights) l.version]);
   final List<EnvLight> lights;
   final List<Environment> envs;
   final List<LightGroup> groups;
   final Float32List vp;
   final LightFrame frame;
+
+  /// The place of the look's sun ([SurfaceLight.sunHeight]).
+  final double height, turn;
 
   /// Each light's version as the frame was made or last held.
   final Int32List versions;

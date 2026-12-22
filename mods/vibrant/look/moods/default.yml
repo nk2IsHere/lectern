@@ -24,6 +24,10 @@ light:
   lamps: 1.1
   # The factors of the sun's red, green and blue, up to 2. A warm sun beside a cool shade makes the colours rich.
   sun_tint: [1.0, 1.0, 1.0]
+  # The degrees of the sun over the horizon, 0 for the place that the scene gives it, and the degrees by which it stands
+  # further around. A low sun gives long shadows and more warm sides. A light through a window moves too.
+  sun_height: 0
+  sun_turn: 0
   # The factor of the lights that the scene gives its characters alone. Less of it lets the lamps colour them.
   rig: 1.0
   # The factor of the light of glowing blocks, which materials.yml gives by their texture. The sun leaves little of it.
