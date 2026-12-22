@@ -15,6 +15,7 @@ import 'frame_targets.dart';
 import 'glass_shadow.dart';
 import 'lit_effect.dart' show takesAir;
 import 'local_shadow_passes.dart';
+import 'look_mirror.dart' show addPotentialPane;
 import 'mesh_draws.dart';
 import 'mesh_order.dart';
 import 'mesh_skinning.dart';
@@ -26,7 +27,7 @@ void addSkinning(BuildFrame f) => markSkinning(f);
 
 /// The camera's six frustum planes (frustumPlanes of BufferCamera's
 /// sViewProjectionMatrix, its first 16 floats).
-List<double> _cameraPlanes(BuildFrame f) =>
+List<double> cameraPlanes(BuildFrame f) =>
     _planes[f] ??= frustumPlanes(Float32List.sublistView(f.camera, 0, 64));
 
 final _planes = Expando<List<double>>('s2 camera planes');
@@ -84,7 +85,7 @@ List<MeshDraw> _opaque(BuildFrame f) => _opaques[f] ??= _opaqueOf(f);
 
 List<MeshDraw> _opaqueOf(BuildFrame f) {
   final out = _gathered..clear();
-  final draws = meshDraws(f), planes = _cameraPlanes(f);
+  final draws = meshDraws(f), planes = cameraPlanes(f);
   for (var i = 0; i < draws.length; i++) {
     final d = draws[i];
     if (!d.translucent &&
@@ -159,7 +160,7 @@ void addGBuffer(BuildFrame f) {
 /// The draws of [draws] in the camera's view, in scratch.
 List<MeshDraw> _inCamera(BuildFrame f, List<MeshDraw> draws) {
   final out = _gRecords..clear();
-  final planes = _cameraPlanes(f);
+  final planes = cameraPlanes(f);
   for (var i = 0; i < draws.length; i++) {
     final d = draws[i];
     if (meshDrawInCameraView(d, planes)) out.add(d);
@@ -256,7 +257,7 @@ final _alphaColors = List<Attachment>.unmodifiable([
 /// texels (4, 204–212, 255, 49) over a target of zeros]
 void addAlphaMeshDepth(BuildFrame f) {
   RenderPassPlan? pass;
-  final draws = meshDraws(f), planes = _cameraPlanes(f);
+  final draws = meshDraws(f), planes = cameraPlanes(f);
   for (var i = 0; i < draws.length; i++) {
     final d = draws[i];
     if (d.afterPost ||
@@ -308,7 +309,7 @@ void addMainPass(BuildFrame f) {
   );
   // In scratch: the sort copies it (perf: a list a frame).
   final blended = _blended..clear();
-  final planes = _cameraPlanes(f);
+  final planes = cameraPlanes(f);
   final classes = f.builder.rows ? _classesOf(f) : null;
   if (classes != null) {
     final all = classes.blended;
@@ -549,5 +550,6 @@ void addPotentialDraws(
   }
   add(2, localShadowClipPlanes);
   addPotentialGlass(f, d, out);
+  addPotentialPane(f, d, out);
   if (d.cinRig != null && !d.translucent) add(1);
 }

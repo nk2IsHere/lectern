@@ -36,6 +36,8 @@ precision highp int;
 
 layout(constant_id = 0) const float ENV_KEY_LIGHT = 0.0;
 layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
+layout(constant_id = 8) const float REFLECT = 0.0;
+#define MIRROR_NOW 1
 
 uniform texture2D Sampler_sMaterialInput0;
 uniform texture2D Sampler_sMaterialInput1;
@@ -80,6 +82,11 @@ uniform sampler s10;
 #endif
 uniform sampler s11;
 #define Sampler_sLookBehind_S s11
+uniform texture2D Sampler_sLookTrace;
+uniform texture2D Sampler_sLookTraceOther;
+uniform texture2D Sampler_sLookMirror;
+uniform sampler s14;
+#define Sampler_sLookMirror_S s14
 
 layout(location = 0) in vec4 uv; // TEXCOORD0
 #if LIGHTMAP || ENLIGHTEN
@@ -210,7 +217,9 @@ void main() {
   vec3 texelNormal = normalize(side + tilt * (0.3 * Water.look.y) + vec3(spark.x, 0.0, spark.y));
   // The camera sees the sides of the waves that face it. The mirror takes
   // flatter waves for this reason.
-  vec3 flatter = normalize(side + tilt * (0.4 * Water.look.y));
+  // The drawn scene in the water bends more than a plain sky does.
+  float bends = REFLECT > 0.5 ? 0.15 : 0.4;
+  vec3 flatter = normalize(side + tilt * (bends * Water.look.y));
   float seen = dot(flatter, toEye);
   if (seen < 0.05) flatter = normalize(flatter + toEye * (0.05 - seen));
 
@@ -258,6 +267,24 @@ void main() {
   m.side = side;
   m.normal = texelNormal;
   m.mirror = flatter;
+  m.from = position;
+  m.wide = 1.0;
+  m.shift = vec2(0.0);
+  if (REFLECT > 0.5 && flatness > 0.5) {
+    // The mirror steps with the texels while one is larger than a pixel. The
+    // slope of the waves on the screen leads to the normal at the centre.
+    vec2 toX = dFdx(position.xz), toY = dFdy(position.xz);
+    vec3 turnX = dFdx(flatter), turnY = dFdy(flatter);
+    float turn = toX.x * toY.y - toX.y * toY.x;
+    vec2 off = ((floor(position.xz * 16.0) + 0.5) / 16.0 - position.xz) * (1.0 - smoothstep(0.5, 1.0, pixel * 16.0));
+    if (abs(turn) > 1e-12) {
+      m.from.xz += off;
+      m.wide = max(1.0 / (texels * 16.0), 1.0);
+      m.shift = vec2(off.x * toY.y - off.y * toY.x, toX.x * off.y - toX.y * off.x) / turn;
+      m.mirror = normalize(flatter + turnX * m.shift.x + turnY * m.shift.y);
+    }
+  }
+  m.plane = m.mirror;
   m.diffuseNormal = side;
   m.diffuse = vec3(1.0);
   m.f0 = vec3(below ? 0.0 : 0.02);

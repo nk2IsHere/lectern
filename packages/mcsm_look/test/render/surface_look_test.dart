@@ -231,10 +231,11 @@ void main() {
       2 | 9 << 4,
     );
     expect(
-      _rows(own.substring(0, own.indexOf('vec2 sFogParams'))) * 4 - 1,
+      _rows(own.substring(0, own.indexOf('float lookMirror;'))) * 4 - 1,
       SurfaceLight.skinAt,
     );
     expect(own, matches(r'vec3 sShadowColor;[^;]*uint lookSkin;'));
+    expect(SurfaceLight.mirrorAt, SurfaceLight.skinAt + 1);
     scene[SurfaceLight.skinAt] = 0;
     expect(scene.sublist(8, 70), everyElement(0));
     // The strength, the cells, the speed and the share under water.

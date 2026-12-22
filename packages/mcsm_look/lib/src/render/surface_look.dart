@@ -389,6 +389,10 @@ final class SurfaceLight {
   /// The float of BufferScene that holds [airEnd], before [airSky].
   static const airAt = 97;
 
+  /// The float of the exe's old fog, which no program of the app reads, for
+  /// the strength of the screen's reflections (builder/look_mirror.dart).
+  static const mirrorAt = 12;
+
   /// The float of the exe's brush, which no program of the app reads, for the
   /// four numbers of the characters.
   static const skinAt = 11;
@@ -489,4 +493,8 @@ abstract class SurfaceLook {
   /// shadows. A look with 0 has no block lights.
   int get blockLights => 0;
   int get blockShadows => 0;
+
+  /// The reflections of the drawn scene in smooth surfaces, 0 for none, 1 for
+  /// a short march and 2 for a long one.
+  int get reflections => 0;
 }

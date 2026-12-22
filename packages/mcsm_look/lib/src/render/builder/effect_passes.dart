@@ -24,6 +24,7 @@ import 'enlighten_dusters.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
 import 'frame_targets.dart';
+import 'look_mirror.dart';
 import 'mesh_draws.dart';
 import 'mesh_passes.dart';
 import 'mesh_skinning.dart';
@@ -214,6 +215,10 @@ class BuildFrame {
   /// use of [lights].
   BlockLights? blockLights;
 
+  /// The strength of the look's reflections (look_mirror.dart), set before
+  /// the first use of [scene].
+  double mirror = 0;
+
   /// BufferScene for the frame (the G-buffer, shadow, main and final
   /// resolve passes bind it; formats/s2/frame.md "BufferScene").
   late final Uint8List scene = _sceneBlock();
@@ -229,7 +234,10 @@ class BuildFrame {
       memory.sceneTime,
       prefs,
     );
-    if (surfaces != null) builder.surfaceLight?.write(b.scalars);
+    if (surfaces != null) {
+      builder.surfaceLight?.write(b.scalars);
+      b.scalars[SurfaceLight.mirrorAt] = mirror;
+    }
     final frame = context.slots?.frame;
     if (frame != null) {
       final ring = memory.sceneRings[source] ??= BlockRing();
@@ -629,6 +637,7 @@ class EffectPasses extends PassSet {
     _groupClock
       ..reset()
       ..start();
+    f.mirror = takeMirror(f, sceneFileOf(source));
     // The frame's mesh draws, collected once and shared by the groups.
     meshDraws(f);
     meshDraws(f, shadow: true);
@@ -650,6 +659,7 @@ class EffectPasses extends PassSet {
     _groupDone('cascades');
     addLightGrid(f);
     _groupDone('lightGrid');
+    addMirrorRays(f);
     addMainPass(f);
     _groupDone('main');
     addPost(f);

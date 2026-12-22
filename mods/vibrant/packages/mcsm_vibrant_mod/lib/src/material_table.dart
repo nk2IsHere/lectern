@@ -14,11 +14,13 @@ class MaterialTable extends SurfaceLook {
     this._baked,
     this.blockLights,
     this.blockShadows,
+    this.reflections,
   );
 
   /// Reads the text [yaml] of a materials.yml. [light] gives the light of a
   /// scene. At most [blockLights] glowing blocks light a frame and
-  /// [blockShadows] of them cast shadows. Throws a [FormatException] for a
+  /// [blockShadows] of them cast shadows. [reflections] chooses the march of
+  /// the screen's reflections. Throws a [FormatException] for a
   /// text of another form.
   factory MaterialTable.read(
     String yaml, {
@@ -26,6 +28,7 @@ class MaterialTable extends SurfaceLook {
     BakedSceneLight? Function(String scene)? baked,
     int blockLights = 0,
     int blockShadows = 0,
+    int reflections = 0,
   }) {
     final doc = loadYaml(yaml);
     if (doc is! Map) {
@@ -57,6 +60,7 @@ class MaterialTable extends SurfaceLook {
       baked ?? (_) => null,
       blockLights,
       blockShadows,
+      reflections,
     );
   }
 
@@ -81,7 +85,7 @@ class MaterialTable extends SurfaceLook {
   BakedSceneLight? bakedLightOf(String scene) => _baked(scene);
 
   @override
-  final int blockLights, blockShadows;
+  final int blockLights, blockShadows, reflections;
 
   @override
   LampValues? lampOf(String texture) => ofTexture(texture).lamp;

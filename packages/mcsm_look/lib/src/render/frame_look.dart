@@ -449,6 +449,7 @@ final class CameraCut {
   static const _leastDot = 0.5;
 
   String? _agent;
+  // alloc: once per view
   final _was = Float64List(6);
 
   /// Returns true when the view of [camera] does not continue the one of the

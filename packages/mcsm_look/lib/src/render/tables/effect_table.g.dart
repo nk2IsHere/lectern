@@ -24,6 +24,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
     ],
   ),
+  'depth/mirror': EffectInfo('depth/mirror.vert', 'depth/mirror.frag'),
   'depth/prez': EffectInfo(
     'depth/prez.vert',
     'depth/prez.frag',
@@ -180,6 +181,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'ENVIRONMENT', id: 5),
       (name: 'ADDS', id: 6),
       (name: 'SHIPPED', id: 7),
+      (name: 'REFLECT', id: 8),
     ],
   ),
   'mesh/mesh_sunlit': EffectInfo(
@@ -203,7 +205,11 @@ const effectTable = <String, EffectInfo>{
       (name: 'DATA', values: [0, 1, 2], vertex: false, pixel: true),
       (name: 'AIR', values: [0, 1], vertex: false, pixel: true),
     ],
-    constants: [(name: 'SHADING', id: 1), (name: 'ENV_KEY_LIGHT', id: 0)],
+    constants: [
+      (name: 'SHADING', id: 1),
+      (name: 'ENV_KEY_LIGHT', id: 0),
+      (name: 'REFLECT', id: 8),
+    ],
   ),
   'mesh/outline_hull': EffectInfo(
     'mesh/outline_hull.vert',
@@ -282,6 +288,16 @@ const effectTable = <String, EffectInfo>{
   'post/glow_prepare': EffectInfo('post/screen.vert', 'post/glow_prepare.frag'),
   'post/linear_depth': EffectInfo('post/screen.vert', 'post/linear_depth.frag'),
   'post/mip_array': EffectInfo('post/mip.vert', 'post/mip_array.frag'),
+  'post/mirror_marks': EffectInfo('post/screen.vert', 'post/mirror_marks.frag'),
+  'post/mirror_smooth': EffectInfo(
+    'post/screen.vert',
+    'post/mirror_smooth.frag',
+  ),
+  'post/mirror_trace': EffectInfo(
+    'post/screen.vert',
+    'post/mirror_trace.frag',
+    constants: [(name: 'STEPS', id: 0)],
+  ),
   'post/motion_blur': EffectInfo('post/screen.vert', 'post/motion_blur.frag'),
   'post/radial_blur': EffectInfo(
     'post/radial_blur.vert',

@@ -35,6 +35,7 @@ import 'library_effect.dart';
 import 'linear_depth_effect.dart';
 import 'lit_effect.dart';
 import 'local_shadow_views.dart';
+import 'look_mirror.dart' show paneEffect, panePassType, reflectOf;
 import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'prez_effect.dart';
