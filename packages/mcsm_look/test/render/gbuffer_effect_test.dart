@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mcsm_look/src/render/builder/card_effect.dart';
 import 'package:mcsm_look/src/render/builder/gbuffer_effect.dart';
 import 'package:mcsm_look/src/render/builder/linear_depth_effect.dart';
 import 'package:mcsm_look/src/render/builder/prez_effect.dart';
@@ -51,6 +52,37 @@ void main() {
         expect(fs, contains(line));
       }
     }
+  });
+
+  test("the smooth card's interface is its stage's", () {
+    final fs = File('$effectsDir/mesh/mesh_card.frag').readAsStringSync();
+    final blocks = [
+      for (final m in RegExp(
+        r'#include "bodies/buffer_(\w+)\.glsl"',
+      ).allMatches(fs))
+        File(
+          '$effectsDir/bodies/buffer_${m[1]}.glsl',
+        ).readAsStringSync().split('uniform ')[1].split(' ').first,
+    ];
+    expect([
+      for (final m in RegExp(
+        r'uniform (\w+) \{\}',
+      ).allMatches(cardPixelInterface))
+        m[1],
+    ], blocks);
+    for (final line in depthAlphaPixelInterface.trim().split('\n')) {
+      expect(fs, contains(line));
+    }
+    // The constants keep the order in which the builder gives their values.
+    expect(
+      [
+        for (final m in RegExp(
+          r'constant_id = (\d)\) const float (\w+) = 0\.0;',
+        ).allMatches(fs))
+          '${m[1]} ${m[2]}',
+      ],
+      ['0 STEPS', '1 BRIGHTNESS', '2 OPACITY', '3 RED', '4 GREEN', '5 BLUE'],
+    );
   });
 
   test("the builder's interface is depth/prez.vert's", () {

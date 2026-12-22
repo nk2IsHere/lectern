@@ -71,6 +71,20 @@ void main() {
     expect([for (final l in row) l[7]], everyElement(3));
   });
 
+  test('a lamp stands at its own height in the block', () {
+    final box = Float32List.fromList(_box([4, 2, -3], [5, 4, -2]));
+    expect(lampPlaces(box, at: 0.1)[1], closeTo(2.2, 1e-5));
+    expect(lampPlaces(box)[1], 3);
+  });
+
+  test('a beam lights from near its lower end', () {
+    final beam = columnPlaces([-0.2, 0, -0.2, 0.2, 256, 0.2]);
+    expect(beam, hasLength(lampStride));
+    expect(beam.sublist(0, 6), [0, 3, 0, 0, 0, 0]);
+    expect(beam[7], 1);
+    expect(columnPlaces([0, 0, 0, 1, 2, 1])[1], 1);
+  });
+
   test('a lake of lava has a limited number of lamps', () {
     final lake = _lamps([
       for (var x = 0.0; x < 60; x++)

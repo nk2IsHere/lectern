@@ -18,17 +18,18 @@ const _most = 48;
 
 /// Returns the lamps of the triangles [corners], three points of three numbers
 /// each, in units of a block. A block that glows gives one lamp together with
-/// the glowing blocks beside it.
+/// the glowing blocks beside it, at the height [at] of them from 0 to 1 or in
+/// their middle.
 // alloc-cold: once per batch of a mesh that glows.
-Float32List lampPlaces(Float32List corners) {
+Float32List lampPlaces(Float32List corners, {double? at}) {
   final cells = <(int, int, int), _Cell>{};
   for (var i = 0; i + 8 < corners.length; i += 9) {
-    double at(int corner, int axis) => corners[i + corner * 3 + axis];
+    double of(int corner, int axis) => corners[i + corner * 3 + axis];
     final c = [
-      for (var k = 0; k < 3; k++) (at(0, k) + at(1, k) + at(2, k)) / 3,
+      for (var k = 0; k < 3; k++) (of(0, k) + of(1, k) + of(2, k)) / 3,
     ];
-    final a = [for (var k = 0; k < 3; k++) at(1, k) - at(0, k)];
-    final b = [for (var k = 0; k < 3; k++) at(2, k) - at(0, k)];
+    final a = [for (var k = 0; k < 3; k++) of(1, k) - of(0, k)];
+    final b = [for (var k = 0; k < 3; k++) of(2, k) - of(0, k)];
     final n = [
       (a[1] * b[2] - a[2] * b[1]) / 2,
       (a[2] * b[0] - a[0] * b[2]) / 2,
@@ -48,8 +49,8 @@ Float32List lampPlaces(Float32List corners) {
     for (var k = 0; k < 3; k++) {
       cell.normal[k] += n[k];
       for (var corner = 0; corner < 3; corner++) {
-        cell.low[k] = math.min(cell.low[k], at(corner, k));
-        cell.high[k] = math.max(cell.high[k], at(corner, k));
+        cell.low[k] = math.min(cell.low[k], of(corner, k));
+        cell.high[k] = math.max(cell.high[k], of(corner, k));
       }
     }
   }
@@ -72,11 +73,25 @@ Float32List lampPlaces(Float32List corners) {
           .add(cell);
     }
     for (final p in parts.values) {
-      out.addAll(_lamp(p));
+      out.addAll(_lamp(p, at));
     }
   }
   return Float32List.fromList(out);
 }
+
+/// The lamp of a glowing column in the box [box], its least and then its
+/// greatest corner. It stands near the lower end, where the ground is.
+// alloc-cold: once per mesh of a beam.
+Float32List columnPlaces(List<double> box) => Float32List.fromList([
+  (box[0] + box[3]) / 2,
+  box[1] + math.min(3.0, (box[4] - box[1]) / 2),
+  (box[2] + box[5]) / 2,
+  0,
+  0,
+  0,
+  (box[3] - box[0]) / 2,
+  1,
+]);
 
 int _axis((int, int, int) c, int k) => switch (k) {
   0 => c.$1,
@@ -105,7 +120,7 @@ Map<(int, int, int), _Cell> _touching(Map<(int, int, int), _Cell> cells) {
 }
 
 // alloc-cold: as [lampPlaces].
-List<double> _lamp(List<_Cell> cells) {
+List<double> _lamp(List<_Cell> cells, double? at) {
   final all = _Cell();
   for (final c in cells) {
     all.area += c.area;
@@ -131,7 +146,9 @@ List<double> _lamp(List<_Cell> cells) {
   }
   return [
     for (var k = 0; k < 3; k++)
-      (all.low[k] + all.high[k]) / 2 +
+      (k == 1 && at != null
+              ? all.low[k] + at * (all.high[k] - all.low[k])
+              : (all.low[k] + all.high[k]) / 2) +
           (share > 0.3 ? facing[k] / share * out : 0),
     ...facing,
     math.sqrt(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]) + out,

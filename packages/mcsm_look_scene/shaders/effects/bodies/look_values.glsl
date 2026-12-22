@@ -9,9 +9,10 @@ uniform BufferScene {
   vec4 lookAmbient;
   vec3 sShadowColor;
   // The shadows on characters as four numbers of 8 bits: the share of the
-  // light that a shadow of their own takes, its levels as a number, the
-  // power of the ambient occlusion in 63rds and the factor of the ambient
-  // light without local lights in 63rds
+  // light that a shadow of their own takes, its levels in the low 4 bits and
+  // the share of the glowing blocks without local lights in 15ths above
+  // them, the power of the ambient occlusion in 63rds and the factor of the
+  // ambient light without local lights in 63rds
   uint lookSkin;
   vec2 sFogParams;
   float sShadowLightBleedReduction;

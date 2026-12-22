@@ -101,6 +101,28 @@ const effectTable = <String, EffectInfo>{
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
     ],
   ),
+  'mesh/mesh_card': EffectInfo(
+    'mesh/mesh_clustered.vert',
+    'mesh/mesh_card.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'PULLED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'TANGENT', values: [0, 1], vertex: true, pixel: false),
+      (name: 'UV1', values: [0, 1], vertex: true, pixel: false),
+      (name: 'LIGHTMAP', values: [0, 1], vertex: true, pixel: false),
+      (name: 'ENLIGHTEN', values: [0, 1], vertex: true, pixel: false),
+      (name: 'CIN_LIGHTING', values: [0, 1], vertex: true, pixel: false),
+    ],
+    constants: [
+      (name: 'SHADING', id: 1),
+      (name: 'STEPS', id: 0),
+      (name: 'BRIGHTNESS', id: 1),
+      (name: 'OPACITY', id: 2),
+      (name: 'RED', id: 3),
+      (name: 'GREEN', id: 4),
+      (name: 'BLUE', id: 5),
+    ],
+  ),
   'mesh/mesh_clustered': EffectInfo(
     'mesh/mesh_clustered.vert',
     'mesh/mesh_clustered.frag',

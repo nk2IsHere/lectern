@@ -161,7 +161,7 @@ vec4 litHardShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, bool sol
 // texel's shade steady while the character moves, and the least share keeps
 // a face readable under its own hair.
 float litSkin(float soft) {
-  float levels = float((Scene.lookSkin >> 8u) & 255u);
+  float levels = float((Scene.lookSkin >> 8u) & 15u);
   float least = 1.0 - float(Scene.lookSkin & 255u) / 255.0;
   return mix(least, 1.0, levels > 0.0 ? floor(soft * levels + 0.5) / levels : soft);
 }
@@ -314,7 +314,9 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   vec3 light = colour * colour * gobo * (lo16(c.z) * visible * falloff * cone * Scene.lookLight.y);
   float wrap = clamp(clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   sum.diffuse += m.diffuse * light * wrap;
-  sum.specular += litHighlight(m, toEye, l) * light * Scene.lookHorizon.w;
+  // A glowing block is larger than a point, whose highlight would be a star.
+  float gleam = c.y == 0xffffffffu ? 0.12 : 1.0;
+  sum.specular += litHighlight(m, toEye, l) * light * (gleam * Scene.lookHorizon.w);
 }
 
 #if CIN_LIGHTING
@@ -345,14 +347,19 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   ivec3 cell = ivec3(ivec2(gl_FragCoord.xy) >> 5, int(slice));
   uvec4 mask = texelFetch(Sampler_sLightGrid, cell, 0) & LightEnv.sLightEnvValidLightMask;
 #if CIN_LIGHTING
-  // A rig that leaves the scene's lights out.
-  if (LightCin.sLightCinLightEnvIntensity <= 0.0) mask = uvec4(0u);
+  // A rig that leaves the scene's lights out takes the glowing blocks alone.
+  bool alone = LightCin.sLightCinLightEnvIntensity <= 0.0;
+  float blocks = float((Scene.lookSkin >> 12u) & 15u) / 15.0;
+  if (alone && blocks <= 0.0) mask = uvec4(0u);
 #endif
   for (int word = 0; word < 4; word++) {
     uint bits = mask[word];
     while (bits != 0u) {
       int bit = findLSB(bits);
       bits &= ~(1u << uint(bit));
+#if CIN_LIGHTING
+      if (alone && LightEnvDataHigh.sLightEnvColorData[bit + word * 32].y != 0xffffffffu) continue;
+#endif
       litLocal(uint(bit + word * 32), m, g, cells, position, toEye, toX, toY, ao, keyShadow, sum);
     }
   }
@@ -374,8 +381,9 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   // borders of the texels.
   float scale = LightEnv.sLightEnvEnlightenIntensity;
 #if CIN_LIGHTING
-  sum.diffuse *= LightCin.sLightCinLightEnvIntensity;
-  sum.specular *= LightCin.sLightCinLightEnvIntensity;
+  float lamps = alone ? blocks : LightCin.sLightCinLightEnvIntensity;
+  sum.diffuse *= lamps;
+  sum.specular *= lamps;
   float cin = cinShadow(Scene.lookLight.w > 0.0 ? litPlace(g, cells, position, 0) : position);
   if (Scene.lookLight.w > 0.0) cin = litSkin(cin);
   litCin(m, vec4(LightCin.sLightCinColor0, LightCin.sLightCinDiffuseIntensity0),
