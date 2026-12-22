@@ -587,6 +587,14 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
 
 ## Open items
 
+- The first run of the vibrant look after a build or on a new computer stalls. The driver takes 150 to 300 ms for each
+  new pipeline state of `mesh_lit` and the warm-up makes them one by one on the UI thread while the game runs. On the
+  RTX 4060 Ti Beacon Town had 18 gaps over 100 ms in its first 45 s against 4 in the second run, with 2.4 s for the
+  states of the next scenes against 0.07 s. A fix makes the look's states before play, behind a bar when a player
+  switches the look on and at the start after an update, or away from the UI thread. It comes before a release.
+- The GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with block lights at medium: Beacon Town 2.4 to
+  3.1–3.9 ms at the median and 4.8 to 6.2 ms at p99, the treasure room 3.1 to 4.1 ms at p99, the alley 3.0 to 4.4 ms at
+  p99. Not measured: another GPU, the Mac and Season Two after Ep201.
 - The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
   (`$MCSM_DATA/evidence/vibrant/materials2/` and `materials3/`, the square, the alley and the treasure room). Not
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
