@@ -170,7 +170,7 @@ final class UiAssets {
       final json = jsonDecode(file.readAsString()) as Map<String, Object?>;
       final pages = <ui.Image>[];
       for (var p = 0; p < ((json['pages'] as num?)?.toInt() ?? 1); p++) {
-        final file = overlayGameFile(dir, texturePath('${name}_page$p'));
+        final file = overlayTextureFile(dir, '${name}_page$p');
         final page = file == null ? null : await decodeTextureImage(file);
         if (page == null) return;
         pages.add(page);

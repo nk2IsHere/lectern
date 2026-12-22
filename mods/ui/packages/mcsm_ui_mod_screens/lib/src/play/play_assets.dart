@@ -16,13 +16,24 @@ import 'ui_mesh.dart';
 final class PlayAssets {
   /// [roots] are season overlay folders, the first first: S2's, which
   /// gives the look, then the session's own season.
-  PlayAssets(this.roots);
+  PlayAssets(this.roots) : _stack = _stackOf(roots);
 
   /// The one set of [roots] in this isolate.
-  static PlayAssets of(List<String> roots) =>
-      _sets[roots.join('\n')] ??= PlayAssets(roots); // alloc: a set's first use
+  /// A change of the player's mods gives a new one, for its texture packs.
+  static PlayAssets of(List<String> roots) {
+    final key = roots.join('\n');
+    final have = _sets[key];
+    if (have != null && identical(have._stack, _stackOf(roots))) return have;
+    return _sets[key] = PlayAssets(roots); // alloc: a set's first use
+  }
 
   static final _sets = <String, PlayAssets>{};
+
+  static SliceOverlays? _stackOf(List<String> roots) =>
+      roots.isEmpty ? null : SliceOverlays.of(roots.first);
+
+  /// The overlays of the first of [roots] as this set read them.
+  final SliceOverlays? _stack;
 
   final List<String> roots;
 
@@ -138,7 +149,11 @@ final class PlayAssets {
   Future<void> _readImage(String stem) async {
     // A converted texture is a KTX2 file; the UI mod's own art (the pads'
     // glyphs and the prompts' stones) is a PNG.
-    final f = _find(texturePath(stem)) ?? _find(modArtPath(stem));
+    // A texture pack of the player's replaces either.
+    final f =
+        [for (final r in roots) ?packTextureFile(r, stem)].firstOrNull ??
+        _find(texturePath(stem)) ??
+        _find(modArtPath(stem));
     // A texture that no root holds answers after the paint that asked for
     // it, which [changed] would otherwise mark during that paint.
     _images[stem] = f == null
