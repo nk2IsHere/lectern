@@ -1,0 +1,6 @@
+title: Dialog Log
+author: Lectern
+version: "1.0"
+description: Keeps the last lines of dialog. The pause menu shows them.
+api: 1
+dependencies: [s1, s2]

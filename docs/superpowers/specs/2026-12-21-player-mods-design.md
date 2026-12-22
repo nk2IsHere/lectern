@@ -234,8 +234,8 @@ in API 1. The installer refuses them with that reason.
 
 - `docs/modding.md` is the guide: a first mod in ten minutes, the folder, the `Mod` and `PrismUI` calls, the widgets of
   `lectern`, the limits and the common errors.
-- `mods/examples/hello/` is a small mod with one hook, one screen and one option. A test installs it from a zip and
-  runs it. The releases do not carry it.
+- `mods/examples/dialog_log/` is a small mod with a hook, a screen, a pause entry and two options. It keeps the last
+  lines of dialog. A test installs it from a zip and runs it. The releases do not carry it.
 - Developer Options adds Reload Mods to the developer page. It restarts the episode at its last checkpoint with the
   files of the mods read again.
 - `mcsm mods check <folder or zip>` runs the checks of the installer.
@@ -262,7 +262,7 @@ Each step ends with a landing.
 5. **Texture packs.** First a test of the drawing path with one replaced texture, then one with every texture of a
    large scene at double size, measured on frodo. Then the encoder, preparing, the page's progress and
    `mcsm mods textures`.
-6. **The guide and the example.** `docs/modding.md`, `mods/examples/hello/`, Reload Mods. Then the release.
+6. **The guide and the example.** `docs/modding.md`, `mods/examples/dialog_log/`, Reload Mods. Then the release.
 
 The flowchart starts after the release. Anything that it misses in `lectern` or the `Mod` table is added with it.
 

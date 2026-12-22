@@ -280,4 +280,41 @@ Mod.EveryTick(function() n = n + 1 _G.n = n end)
     });
     expect(lines, contains(contains('was recorded')));
   }, skip: skip);
+
+  test('the example mod shows the lines of dialog', () {
+    const id = 'dialog_log';
+    final from = Directory('$repo/mods/examples/$id');
+    mod(id, {
+      for (final e in from.listSync(recursive: true))
+        if (e is File)
+          e.path.substring(from.path.length + 1).replaceAll(r'\', '/'): e
+              .readAsStringSync(),
+    });
+    final g = start();
+    final m = g.prismUi!.model;
+    void openLog() {
+      g.prismUi!.post(UiEvent('player_mods', '$id#pause0', 'press'));
+      ticks(g, 2);
+    }
+
+    ticks(g, 2);
+    expect(shown(g, '$id#pause0', 'label'), 'Dialog Log');
+    openLog();
+    expect(m.get('$id.main', 'note', 'text'), startsWith('Nobody'));
+    for (var i = 0; i < 40 * 60 && !m.isOpen('dialog'); i++) {
+      ticks(g, 1);
+    }
+    openLog();
+    expect(errors(), isEmpty);
+    expect(m.get('$id.main', 'note', 'text'), '');
+    expect(m.get('$id.main', 'lines#1', 'speaker'), isNotEmpty);
+    final latest = m.get('$id.main', 'lines#1', 'text');
+    expect(latest, isNotEmpty);
+    expect(m.get('$id.main', 'lines#2', 'text'), isNot(latest));
+    g.prismUi!.post(UiEvent('player_mods', id, 'option:speakers', false));
+    ticks(g, 1);
+    openLog();
+    expect(m.get('$id.main', 'lines#1', 'speaker'), isNull);
+    expect(m.get('$id.main', 'lines#1', 'text'), latest);
+  }, skip: skip);
 }

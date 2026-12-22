@@ -1,0 +1,13 @@
+- id: lines
+  label: Lines
+  description: The number of lines that the log shows.
+  kind: slider
+  min: 10
+  max: 100
+  step: 10
+  default: 40
+- id: speakers
+  label: Speakers
+  description: Shows the speaker above each line.
+  kind: toggle
+  default: true
