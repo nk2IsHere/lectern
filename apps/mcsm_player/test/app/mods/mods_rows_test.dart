@@ -22,6 +22,8 @@ final class _Main extends ModsView {
   @override
   void setOption(PlayerMod m, ModOption o, Object value) =>
       PlayerMods.setOption(m.id, o.id, value);
+  @override
+  void changed() {}
 }
 
 /// The rows of the Mods page in the main menu and in play.
@@ -144,5 +146,8 @@ void main() {
       row<UiSettingCheck>(modsTab(v), 'mod:red_sky').warning,
       contains('init.lua:1'),
     );
+    // Copying an error changes no mod.
+    final sky2 = page(v, 'red_sky').tabs.single;
+    expect(row<UiSettingButton>(sky2, 'copyError').enabled, isTrue);
   });
 }

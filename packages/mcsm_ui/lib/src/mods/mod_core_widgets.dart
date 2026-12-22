@@ -6,6 +6,7 @@
 // lib/src/flutter/core_widgets.dart. rfw has them in one map with Icon, which
 // makes an IconData from a screen's text. Flutter's release build refuses that,
 // as it packs only the icons that the code has as constants.
+// ignore_for_file: deprecated_member_use, the copy keeps rfw's arguments
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/widgets.dart';
 import 'package:rfw/rfw.dart';

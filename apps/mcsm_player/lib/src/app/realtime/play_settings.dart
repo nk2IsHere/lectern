@@ -35,6 +35,7 @@ final class PlaySettings implements SettingsHost {
       modShown = _modLeft = m.id;
       changed();
     },
+    onChanged: () => changed(),
   );
 
   /// The player's options and the game folder's episodes, as the main menu
@@ -56,6 +57,7 @@ final class PlaySettings implements SettingsHost {
   /// opens.
   void read(UiScreen s) {
     modShown = _modLeft = null;
+    mods.copied = null;
     _texts.clear();
     _prefs.clear();
     for (final MapEntry(:key, :value)

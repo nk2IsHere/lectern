@@ -980,7 +980,7 @@ both versions. Cancel has the focus. A mod that a check refuses shows its reason
 own texts go through `plainMarkup`, which keeps the characters of the game's markup as plain text.
 
 In play the same tab shows the mods with their switches greyed and "Change mods from the main menu.". Only the options
-change there. The page keeps the value in `mods.json` and sends it to the sim as an event of the UI model's screen
+change there, and Copy Error works. The page keeps the value in `mods.json` and sends it to the sim as an event of the UI model's screen
 `player_mods`. That screen holds each failed mod's number of errors, its first error and whether it was stopped.
 `ModNotice` watches it during a session. It drops the errors of the session before, keeps a mod's first error and its
 stop in `errors.json` as they happen and the final count at the session's end. A mod that stopped shows once per session

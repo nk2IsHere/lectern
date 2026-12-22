@@ -2,6 +2,11 @@
 // each mod and the page of one mod with its options and its actions. The
 // main menu and the pause menu in play show the same rows. In play only the
 // options change.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
@@ -36,10 +41,29 @@ abstract class ModsView {
   void move(PlayerMod m, int by) {}
   void openModFolder(PlayerMod m) {}
 
-  /// True when the error of [m] was copied last.
-  bool copied(PlayerMod m) => false;
-  void copyError(PlayerMod m) {}
   void remove(PlayerMod m) {}
+
+  /// The id of the mod whose error was copied last.
+  String? copied;
+
+  /// Copies the error of [m] with the versions that its author asks for.
+  void copyError(PlayerMod m) {
+    final version = m.version.isEmpty ? '' : ' ${m.version}';
+    unawaited(
+      Clipboard.setData(
+        ClipboardData(
+          text:
+              '${m.name}$version (${m.id})\nLectern $playerBuildVersion, '
+              '${Platform.operatingSystem}\n${modError(this, m) ?? ''}\n',
+        ),
+      ),
+    );
+    copied = m.id;
+    changed();
+  }
+
+  /// Called when the rows changed.
+  void changed();
 }
 
 /// The id of the tab Mods and the page of the mod [id] in the menu.
@@ -332,12 +356,12 @@ List<UiSetting> _actions(ModsView v, PlayerMod m) {
     UiSettingButton(
       'copyError',
       'Copy Error',
-      action: v.copied(m) ? 'Copied' : 'Copy',
+      action: v.copied == m.id ? 'Copied' : 'Copy',
       onPressed: () => v.copyError(m),
       description:
           'Copies the error of this mod with the versions of the mod and of '
           'Lectern. Send it to the author of the mod.',
-      disabled: fixed ?? (modError(v, m) == null ? 'No errors so far.' : null),
+      disabled: modError(v, m) == null ? 'No errors so far.' : null,
     ),
     UiSettingButton(
       'removeMod',

@@ -35,7 +35,7 @@ widget root = Center(
 widget Entry = Padding(
   padding: [0, 0, 0, 12],
   child: Button(
-    height: 120,
+    height: 148,
     autofocus: args.first,
     child: Padding(
       padding: [24, 12],
@@ -44,7 +44,7 @@ widget Entry = Padding(
         mainAxisAlignment: "center",
         children: [
           Text(text: args.speaker, style: "header", scale: 0.8),
-          Text(text: args.text, style: "body", width: 1080, maxLines: 2),
+          Text(text: args.text, style: "body", width: 1080, maxLines: 3),
         ],
       ),
     ),

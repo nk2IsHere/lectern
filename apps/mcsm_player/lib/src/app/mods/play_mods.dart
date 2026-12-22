@@ -8,11 +8,14 @@ import 'mods_rows.dart';
 export 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen;
 
 final class PlayMods extends ModsView {
-  PlayMods({required this.post, required this.onOpen});
+  PlayMods({required this.post, required this.onOpen, this.onChanged});
 
   /// Sends an input of the screen [modsScreen] to the game.
   final void Function(UiEvent e) post;
   final void Function(PlayerMod m) onOpen;
+
+  /// Called when the page to show changed.
+  final void Function()? onChanged;
 
   /// The screen as the game gave it last, null without mods.
   UiScreen? screen;
@@ -34,6 +37,9 @@ final class PlayMods extends ModsView {
 
   @override
   void open(PlayerMod m) => onOpen(m);
+
+  @override
+  void changed() => onChanged?.call();
 
   @override
   void setOption(PlayerMod m, ModOption o, Object value) {

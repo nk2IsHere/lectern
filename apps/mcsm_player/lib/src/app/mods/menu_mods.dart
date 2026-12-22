@@ -5,8 +5,6 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_setup/mcsm_setup.dart'
     show ModInstaller, ModRefused, StagedMod;
@@ -47,7 +45,6 @@ final class MenuMods extends ModsView with ChangeNotifier {
   Set<String>? _overlays;
   StagedMod? _asked;
   bool _checking = false, _closed = false;
-  String? _copied;
 
   @override
   String? get fixed => null;
@@ -60,11 +57,12 @@ final class MenuMods extends ModsView with ChangeNotifier {
     PlayerMods.forget();
     _errors = null;
     _overlays = null;
-    _copied = null;
-    _changed();
+    copied = null;
+    changed();
   }
 
-  void _changed() {
+  @override
+  void changed() {
     if (!_closed) notifyListeners();
   }
 
@@ -94,19 +92,19 @@ final class MenuMods extends ModsView with ChangeNotifier {
   @override
   void setOption(PlayerMod m, ModOption o, Object value) {
     PlayerMods.setOption(m.id, o.id, value);
-    _changed();
+    changed();
   }
 
   @override
   void setOn(PlayerMod m, bool on) {
     PlayerMods.setOn(m.id, on);
-    _changed();
+    changed();
   }
 
   @override
   void move(PlayerMod m, int by) {
     PlayerMods.move(m.id, by);
-    _changed();
+    changed();
   }
 
   @override
@@ -114,25 +112,6 @@ final class MenuMods extends ModsView with ChangeNotifier {
 
   @override
   void openModFolder(PlayerMod m) => unawaited(openFolder(m.dir));
-
-  @override
-  bool copied(PlayerMod m) => _copied == m.id;
-
-  @override
-  void copyError(PlayerMod m) {
-    final version = m.version.isEmpty ? '' : ' ${m.version}';
-    unawaited(
-      Clipboard.setData(
-        ClipboardData(
-          text:
-              '${m.name}$version (${m.id})\nLectern $playerBuildVersion, '
-              '${Platform.operatingSystem}\n${modError(this, m) ?? ''}\n',
-        ),
-      ),
-    );
-    _copied = m.id;
-    _changed();
-  }
 
   @override
   void addZip() => unawaited(_add(pickZip));
@@ -148,7 +127,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
     try {
       final from = await pick();
       if (from == null || !_menu.mounted) return;
-      _changed();
+      changed();
       final staged = await _installer.stageInBackground(from);
       _asked = staged;
       _menu.mounted ? _ask(staged) : popupClosed();
@@ -158,7 +137,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
       _refused('Mod Not Added', 'Lectern could not read the mod.');
     } finally {
       _checking = false;
-      _changed();
+      changed();
     }
   }
 
