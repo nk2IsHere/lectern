@@ -175,6 +175,20 @@ Player.On("sessionEnd", function() Player.Log("end") end)
     expect(scripts.session, same(b));
   });
 
+  test('the menu ends a session that is still open', () {
+    mod('one', '''
+Player.On("menu", function() Player.Log("menu") end)
+Player.On("sessionEnd", function() Player.Log("end") end)
+''');
+    final s = _Session(slice);
+    scripts
+      ..menuShown()
+      ..opened(s)
+      ..menuShown()
+      ..closed(s);
+    expect(logged('one'), ['menu', 'end', 'menu']);
+  });
+
   test('a mod for another season gets no event of the session', () {
     mod('other', deps: 's8', '''
 Player.On("menu", function() Player.Log("menu") end)

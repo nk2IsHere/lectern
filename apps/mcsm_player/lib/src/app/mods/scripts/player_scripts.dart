@@ -308,6 +308,8 @@ final class PlayerScripts {
 
   /// The main menu shows.
   void menuShown() {
+    // The view of the ended session can go after the menu shows.
+    if (_session case final s?) closed(s);
     // A start of the scripts here gives no event of its own.
     _inMenu = false;
     sync();
