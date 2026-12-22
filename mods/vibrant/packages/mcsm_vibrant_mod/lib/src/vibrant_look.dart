@@ -112,6 +112,7 @@ class VibrantPasses extends FrameLookPasses {
       return MaterialTable.read(
         File(file).readAsStringSync(),
         light: _lightOf,
+        baked: _bakedOf,
         blockLights: _blockLights,
         blockShadows: _blockShadows,
       );
@@ -143,6 +144,20 @@ class VibrantPasses extends FrameLookPasses {
       // As above.
     }
     return SurfaceLight();
+  }
+
+  // alloc-cold: a change of the shown scene.
+  BakedSceneLight? _bakedOf(String scene) {
+    try {
+      return bakedSceneLight(
+        VibrantValues.read(_text, scene, displayValues: true),
+      );
+    } on FormatException {
+      // The passes report the file's problem.
+    } on FileSystemException {
+      // As above.
+    }
+    return null;
   }
 
   // alloc-cold: a change of the scene or of an option.

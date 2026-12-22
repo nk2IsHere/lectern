@@ -24,6 +24,14 @@ class VibrantValues {
   /// The style of the sun's shadows, `soft`, `crisp` or `blocky`.
   String shadowStyle = 'soft';
   double shadowContrast = 1, shadowTexels = 16;
+
+  /// The light that takes the place of a baked one, null without a sun.
+  List<double>? relitSun, relitToward;
+  List<double> relitZenith = const [0.2, 0.25, 0.4];
+  List<double> relitHorizon = const [0.3, 0.3, 0.35];
+  List<double> relitGround = const [0.08, 0.08, 0.05];
+  double relitShade = 0.25, relitBounce = 0.5, relitLamps = 1, relitFaces = 0;
+  double relitMost = 1;
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
   double brighter = 0, darker = 0;
 
@@ -142,6 +150,26 @@ class VibrantValues {
         causticSpeed = number();
       case 'water.caustics_below':
         causticsBelow = number();
+      case 'relight.sun':
+        relitSun = tint();
+      case 'relight.toward':
+        relitToward = tint();
+      case 'relight.zenith':
+        relitZenith = tint();
+      case 'relight.horizon':
+        relitHorizon = tint();
+      case 'relight.ground':
+        relitGround = tint();
+      case 'relight.shade':
+        relitShade = number().clamp(0.001, 10);
+      case 'relight.bounce':
+        relitBounce = number().clamp(0, 1);
+      case 'relight.most':
+        relitMost = number().clamp(0, 10);
+      case 'relight.lamps':
+        relitLamps = number().clamp(0, 10);
+      case 'relight.faces':
+        relitFaces = number().clamp(0, 1);
       case 'shadow.style':
         shadowStyle = const {'soft', 'crisp', 'blocky'}.contains(value)
             ? '$value'

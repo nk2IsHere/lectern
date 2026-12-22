@@ -237,3 +237,51 @@ extension _TtAgentSets on LookPasses {
     return k;
   }
 }
+
+/// A palette set's world matrix (flutter_scene's frame), as the look
+/// places it each frame (LookBinding._placePaletteSets,
+/// formats/telltale/visual/meshes.md "How the exe draws a
+/// local-transform palette set"): type 0 faces the camera at
+/// p + g·R·t (p, R the agent's world position and rotation, g its Render
+/// Global Scale, t the entry's translation), scaled by the agent's render
+/// scale; other types take the entry's transform under the agent's world.
+Matrix4 _paletteSet(
+  LocalTransformEntry entry,
+  Matrix4 world,
+  Vector3 scale,
+  String agent,
+  LookFrame frame,
+  MirroredCamera camera,
+) {
+  final p = world.getTranslation();
+  final r = world.getRotation();
+  for (var i = 0; i < 3; i++) {
+    final c = r.getColumn(i);
+    final l = c.length;
+    if (l > 0) r.setColumn(i, c / l);
+  }
+  final g = switch (frame.valueOf(agent, 'Render Global Scale')) {
+    final num v => v.toDouble(),
+    _ => 1.0,
+  };
+  final t = entry.translation;
+  if (entry.cameraFacing == 0) {
+    final f = camera.forward.clone();
+    final right = camera.up.cross(-f)..normalize();
+    final up = (-f).cross(right);
+    final at = p + r.transformed(Vector3(t.x, t.y, -t.z) * g);
+    return Matrix4.identity()
+      ..setTranslation(at)
+      ..setRotation(Matrix3.columns(-right, up, f))
+      ..scaleByVector3(scale);
+  }
+  final q = entry.rotation;
+  final local = Matrix4.compose(
+    Vector3(t.x, t.y, -t.z),
+    Quaternion(-q.x, -q.y, q.z, q.w),
+    Vector3.all(1),
+  );
+  return world.clone()
+    ..scaleByVector3(scale)
+    ..multiply(local);
+}

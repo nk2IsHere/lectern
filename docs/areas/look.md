@@ -486,6 +486,20 @@ values.
   see-through glass. The alpha is the light that the water hides and the colour corrects the rest from the copy. Blended
   surfaces behind the water stay visible.
 
+In a scene whose light is baked into its textures a look can give a light of its own (`SurfaceLook.bakedLightOf`,
+`BakedSceneLight`, the section `relight` of a mood). It is a trial in the treehouse of S1. The builder
+(`builder/look_sunlit.dart`) then draws the opaque meshes with `mesh/mesh_sunlit.frag` in the place of
+`mesh_four_lights`, over the same vertex stage and material block.
+
+- **Sun.** Its direction is that of the scene's first shadow light. Two maps of 2048 texels a side hold every opaque set,
+  one 48 units wide around the camera and one 320 units wide (`sun_near`, `sun_far`). The shadows take whole texels, as
+  in S2. Sets that the table gives the shipped light, such as the sky, cast nothing.
+- **Shade.** The sky gives light by direction. The baked map tells how much of the sky a place sees and keeps a share of
+  its own colour in the shade, which stands for bounce light. A place in the new sun leaves the map's own sun out.
+- **Characters** keep the light of their rig and the shipped shadows on themselves, with a share of the sun.
+- **Values.** The table's values are whole numbers in members of MaterialParams that the shipped programs leave out
+  (`SunlitMembers`). The colour goes back to display values, as the blended sets and the grading of S1 need them.
+
 `mods/vibrant` is such a mod, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md)). Its
 rows are in the Graphics tab. `mods/vibrant/look/materials.yml` gives the values per base texture by patterns of its
 name. Its `emissive` decides what blooms, together with the glow of the game's own data. A mood, a file of
@@ -592,7 +606,9 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
 - The house atlases, a quarter of the area of Beacon Town's sets, are plain rough blocks. Each needs a mask texture of
   its own size with metalness, emissive, roughness and height in its channels.
-- S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces other than
+- S1 has lit surfaces in the treehouse alone, not yet drawn by the player, on Metal or on Vulkan. Its blended sets, the
+  sky's glow, the air, block lights and reflections have no form for S1. Its bloom takes the glow of the game's own data
+  alone. S2's custom surfaces other than
   water, such as lava, keep the shipped light.
 - The water and the glass of the vibrant look reflect a computed sky and no blocks. The large window of the Order Hall
   mirrors little for this reason. The water of `adv_nextTimeOnMC201` and the opaque water of the sea temple's ocean and

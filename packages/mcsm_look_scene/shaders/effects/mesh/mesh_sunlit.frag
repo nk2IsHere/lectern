@@ -1,0 +1,156 @@
+#version 460 core
+#extension GL_EXT_samplerless_texture_functions : require
+// vertex mesh/mesh_four_lights.vert
+// The pixel stage of an opaque mesh in a scene with baked light, which a
+// build-time mod's look chooses in the place of mesh_four_lights. A sun with
+// real shadows and the sky light it (bodies/sunlit.glsl), with the values
+// that the look's table gives the base texture. Its colour is in display
+// values, as the scene buffer of these scenes holds them.
+#include "bodies/scene/pulled_materials.glsl"
+layout(location = 14) flat in uvec4 vPulledMaterial;
+precision highp float;
+precision highp int;
+#include "bodies/scene/material_varyings.glsl"
+#include "bodies/scene/material_inputs.glsl"
+
+in vec4 v_tt_light;
+in vec4 v_tt_view;
+
+#include "bodies/four_lights_params.glsl"
+#include "bodies/four_lights_textures.glsl"
+#include "bodies/sunlit_textures.glsl"
+uniform texture2D tt_occlusion;
+uniform sampler s4;
+#define tt_occlusion_S s4
+uniform texture2D sun_near;
+uniform texture2D sun_far;
+
+#include "bodies/four_lights.glsl"
+#include "bodies/sunlit.glsl"
+
+const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
+
+// The occlusion of the characters' own shadows, as mesh_four_lights has it.
+float ownShadow() {
+  if (material_params.shadow.y < 0.5 || material_params.shadow.x < 0.5) return 0.0;
+  vec2 uv = (floor(gl_FragCoord.xy) + 0.5) * material_params.shadow_screen.xy / 20.0;
+  return texture(sampler2D(tt_occlusion, tt_occlusion_S), uv).a * material_params.shadow_light.w;
+}
+
+void main() {
+  PULL_MATERIAL_PARAMS(vPulledMaterial.x);
+  SunlitValues v = sunlitValues();
+  highp vec2 uv0 = GetUV0();
+  vec4 ur = material_params.uv_rot;
+  highp vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
+                material_params.uv_xform.xy + material_params.uv_xform.zw;
+  vec4 d = diffuseTexel(uv);
+  if (material_params.detail_move.w > 0.5) {
+    vec2 du = GetUV1();
+    vec4 dx = material_params.detail_xform;
+    vec4 dt = auxTexel(vec2(du.x * dx.x + du.y * dx.z, du.x * dx.y + du.y * dx.w) + material_params.detail_move.xy);
+    d.rgb = mix(d.rgb, dt.rgb, dt.a * material_params.detail_move.z);
+  }
+  vec4 vc = material_params.mode.w > 0.5 ? GetVertexColor() : vec4(1.0);
+  float a = d.a * vc.a * material_params.lm.z;
+  if (material_params.mode.z > 0.5 && a <= material_params.lm.y) discard;
+
+  vec3 p = TtFrame(GetWorldPosition());
+  vec3 side = normalize(TtFrame(GetWorldNormal()));
+  vec3 toEye = normalize(TtFrame(v_viewvector));
+  vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
+  LitGrid g = sunlitGrid(uv, diffuseSize(), p);
+
+  // The texel's height, its roughness and its bevel, as in mesh_lit.
+  vec2 cell = floor(g.at) + 0.5;
+  float here = litHeight(toLight(diffuseLevel(cell * g.texel, 0.0).rgb));
+  float bright = v.range.y > 0.0 ? litBright(v.range, here, 0.0) : 0.5;
+  bright = mix(bright, 0.5, smoothstep(0.7, 1.4, g.footprint));
+  float roughness = clamp(mix(v.darkRoughness, v.brightRoughness, bright), 0.05, 1.0);
+  vec3 normal = side, soft = side;
+  float relief = v.relief * sunlit.horizon.w * (1.0 - smoothstep(0.2, 0.45, g.footprint));
+  if (relief > 0.0) {
+    vec2 slopes = litSlopes(fract(g.at), here,
+                            litHeight(toLight(diffuseLevel((cell - vec2(1.0, 0.0)) * g.texel, 0.0).rgb)),
+                            litHeight(toLight(diffuseLevel((cell + vec2(1.0, 0.0)) * g.texel, 0.0).rgb)),
+                            litHeight(toLight(diffuseLevel((cell - vec2(0.0, 1.0)) * g.texel, 0.0).rgb)),
+                            litHeight(toLight(diffuseLevel((cell + vec2(0.0, 1.0)) * g.texel, 0.0).rgb)));
+    vec3 tilt = slopes.x * g.u / max(length(g.u), 1e-9) + slopes.y * g.v / max(length(g.v), 1e-9);
+    normal = normalize(side - relief * tilt);
+    soft = normalize(side - 0.33 * relief * tilt);
+  }
+
+  vec3 l = sunlit.sun.xyz;
+  bool leaf = v.subsurface > 0.0;
+  bool mapped = material_params.mode.x > 0.5, outdoors = mapped || leaf && !v.character;
+  float share = outdoors ? 1.0 : sunlit.shade.w;
+  float facing = clamp(dot(l, soft), 0.0, 1.0) * smoothstep(0.0, 0.05, dot(l, side));
+  float shadow = 0.0;
+  if (share > 0.0 && (facing > 0.0 || leaf)) shadow = sunlitShadow(g, p, side * (dot(l, side) < 0.0 ? -1.0 : 1.0));
+
+  // The light of the scene's own lamps, which has no sun in it.
+  vec4 lit4 = v_tt_light;
+  if (material_params.mode.y > 0.5) lit4 = TtLit(p, side, vc.rgb);
+  vec3 lamps = toLight(lit4.rgb);
+  vec3 around = vec3(0.0);
+  float open = 0.0;
+  if (outdoors) {
+    // Grass without a map has its place's brightness in its own light.
+    vec3 baked = lamps;
+    lamps = mapped ? lamps * sunlit.shade.z : vec3(0.0);
+    if (mapped) {
+      vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
+      vec3 light = lm.rgb * material_params.lm.x * lm.a;
+      baked = toLight(light * light);
+    }
+    float lum = dot(baked, LUMINANCE);
+    open = clamp(lum / max(sunlit.shade.x, 0.001), 0.0, 1.0);
+    // The baked colour of a place in the shade holds the light that the
+    // blocks around it send back. The maps hold their own sun too, which a
+    // place in the sun leaves out.
+    float most = mix(sunlit.maps.w, sunlit.shade.x, shadow * smoothstep(0.0, 0.1, facing));
+    vec3 back = baked * min(1.0, most / max(lum, 0.0001));
+    // The bevels turn a part of each texel to a brighter or a darker sky.
+    vec3 sky = sunlitSky(soft);
+    back *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
+    around = mix(sky * open, back, sunlit.shade.y);
+  }
+
+  vec3 sun = sunlit.colour.rgb * share;
+  vec3 diffuse = lamps + around + sun * (facing * shadow);
+  vec3 f0 = mix(vec3(0.04), albedo, v.metalness);
+  // The rough grain of a block shades its dark texels and colours what it
+  // scatters, as in mesh_lit.
+  float grain = smoothstep(0.3, 0.8, roughness) * (1.0 - v.metalness);
+  float strongest = max(albedo.r, max(albedo.g, albedo.b));
+  vec3 tint = mix(vec3(1.0), albedo / max(strongest, 0.001), leaf ? 0.9 : 0.35);
+  vec3 gleam = mix(vec3(1.0), tint * here * (0.4 + 0.8 * bright), max(grain, leaf ? 0.8 : 0.0));
+  vec3 specular = sunlitHighlight(f0, roughness, normal, toEye, l) * gleam * sun *
+                  (shadow * smoothstep(0.0, 0.05, dot(l, side)) * sunlit.colour.w * (leaf ? 0.4 : 1.0));
+  if (leaf) {
+    float glare = clamp(-dot(toEye, l), 0.0, 1.0);
+    float behind = 1.0 - smoothstep(0.0, 0.5, dot(l, side));
+    diffuse += sun * (shadow * behind * v.subsurface * sunlit.ground.w * (0.2 + 0.4 * glare * glare));
+  }
+  vec3 mirrored = sunlitSky(reflect(-toEye, normal)) * open;
+  float polish = mix(1.0 - smoothstep(0.3, 0.8, roughness), 1.0, v.metalness);
+  specular += sunlitReflectance(f0, roughness, clamp(dot(normal, toEye), 0.0, 1.0)) * mirrored * (polish * sunlit.zenith.w);
+
+  vec3 light = albedo * (1.0 - v.metalness) * diffuse + specular;
+  light += toLight(emissiveTexel(GetUV0()).rgb * d.rgb * material_params.lm.w);
+  if (v.emissive > 0.0) {
+    light = mix(light, (albedo + 0.03) * v.emissive,
+                smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b))));
+  }
+  vec3 colour = toScreen(sunlitShoulder(light));
+  if (!outdoors) colour = mix(material_params.shadow_color.rgb, colour, 1.0 - ownShadow());
+
+  float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
+  float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
+            material_params.fog_color.a * material_params.misc.z;
+  colour = mix(colour, material_params.fog_color.rgb, f);
+  colour = TtColorCorrect(colour, lit4.a);
+  frag_color = vec4(max(colour * material_params.misc.y, vec3(0.0)), 1.0);
+  // The branch never runs. It keeps every input in the stage's interface.
+  if (gl_FragCoord.x < -1.0) frag_color.r += v_tt_view.x + auxTexel(vec2(0.0)).x;
+}

@@ -1,0 +1,158 @@
+// The light of a look on a scene whose own light is baked into its textures.
+// A real sun and the light of the sky by direction take the place of the
+// baked maps. The maps stay a measure of how much of the sky a place sees,
+// since a shaded place is never brighter than the open shade. All of it is
+// linear light with a power of 2.2 to the display values of these scenes.
+#include "bodies/lit_types.glsl"
+#include "bodies/lit_texels.glsl"
+
+uniform Sunlit {
+  // xyz the direction towards the sun and w the cells of the blocky shadows
+  // per unit of length
+  vec4 sun;
+  // rgb the sun and w the strength of its highlights
+  vec4 colour;
+  // rgb the sky above, at the horizon and the light from the ground. In w
+  // the strength of the reflected sky, of the relief and of the light through
+  // leaves
+  vec4 zenith;
+  vec4 horizon;
+  vec4 ground;
+  // x the luminance of the open shade in the baked maps, y the share of
+  // their own colour in the shade, z the factor of the scene's lamps and w
+  // the share of the sun on characters
+  vec4 shade;
+  // The rows that take a place to its texel and its depth in the near and in
+  // the far map
+  vec4 near[3];
+  vec4 far[3];
+  // The texels across a map, the size of a texel of each and the brightest
+  // light that blocks send back into the shade
+  vec4 maps;
+}
+sunlit;
+
+const float SUN_POWER = 2.2;
+
+vec3 toLight(vec3 display) { return pow(max(display, vec3(0.0)), vec3(SUN_POWER)); }
+vec3 toScreen(vec3 light) { return pow(max(light, vec3(0.0)), vec3(1.0 / SUN_POWER)); }
+
+// The values that a look's table gives the texture, as whole numbers in the
+// members of MaterialParams that the shipped programs leave out
+// (mcsm_look's look_sunlit.dart, whose layout a test keeps equal).
+struct SunlitValues {
+  float brightRoughness;
+  float darkRoughness;
+  float metalness;
+  float subsurface;
+  float emissive;
+  float from;
+  float relief;
+  bool character;
+  vec2 range;
+};
+
+SunlitValues sunlitValues() {
+  uint a = uint(material_params.fog_params.z), b = uint(material_params.fog_params.w), c = uint(material_params.cc_params.w);
+  SunlitValues v;
+  v.brightRoughness = float(a & 255u) / 255.0;
+  v.darkRoughness = float((a >> 8u) & 255u) / 255.0;
+  v.metalness = float((a >> 16u) & 127u) / 127.0;
+  v.subsurface = float(b & 127u) / 127.0;
+  v.emissive = float((b >> 7u) & 255u) / 255.0 * 8.0;
+  v.from = float((b >> 15u) & 31u) / 31.0;
+  v.relief = float(c & 31u) / 31.0 * 3.0;
+  v.character = (c & 32u) != 0u;
+  v.range = material_params.cc_params.yz;
+  return v;
+}
+
+// The grid of the base texture's texels at the place [p].
+LitGrid sunlitGrid(vec2 uv, vec2 size, vec3 p) {
+  LitGrid g;
+  g.texel = 1.0 / size;
+  g.at = uv * size;
+  g.dx = dFdx(g.at);
+  g.dy = dFdy(g.at);
+  vec3 px = dFdx(p), py = dFdy(p);
+  float side = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
+  float scale = abs(side) > 1e-12 ? 1.0 / side : 0.0;
+  g.u = (px * g.dy.y - py * g.dx.y) * scale;
+  g.v = (py * g.dx.x - px * g.dy.x) * scale;
+  g.footprint = max(length(g.dx), length(g.dy));
+  return g;
+}
+
+// The share of the sun at the place [p] off the side [n], from the near map
+// where it holds the place.
+float sunlitMap(vec3 p, vec3 n) {
+  float across = sunlit.maps.x;
+  vec4 at = vec4(p + n * max(0.03, 1.5 * sunlit.maps.y), 1.0);
+  vec3 place = vec3(dot(at, sunlit.near[0]), dot(at, sunlit.near[1]), dot(at, sunlit.near[2]));
+  bool inside = all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)));
+  if (inside) return texelFetch(sun_near, ivec2(place.xy), 0).x + 0.0002 < place.z ? 0.0 : 1.0;
+  at.xyz = p + n * max(0.03, 1.5 * sunlit.maps.z);
+  place = vec3(dot(at, sunlit.far[0]), dot(at, sunlit.far[1]), dot(at, sunlit.far[2]));
+  inside = all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)));
+  if (!inside) return 1.0;
+  return texelFetch(sun_far, ivec2(place.xy), 0).x + 0.0002 < place.z ? 0.0 : 1.0;
+}
+
+const vec2 SUNLIT_INSIDE[4] = vec2[4](vec2(-0.375, -0.125), vec2(0.125, -0.375), vec2(0.375, 0.125), vec2(-0.125, 0.375));
+
+// The share of the sun on the cells of the pixel, whole texels in the sun or
+// in the shade.
+float sunlitShadow(LitGrid g, vec3 p, vec3 n) {
+  float lu = length(g.u), lv = length(g.v);
+  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return sunlitMap(p, n);
+  vec2 per = exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
+  vec2 dx = g.dx * per, dy = g.dy * per;
+  int count = max(dot(dx, dx), dot(dy, dy)) > 2.0 ? 4 : 1;
+  float open = 0.0;
+  for (int i = 0; i < count; i++) {
+    vec2 at = g.at;
+    if (count > 1) at += SUNLIT_INSIDE[i].x * g.dx + SUNLIT_INSIDE[i].y * g.dy;
+    vec2 away = (floor(at * per) + 0.5) / per - g.at;
+    open += sunlitMap(p + g.u * away.x + g.v * away.y, n);
+  }
+  return open / float(count);
+}
+
+// The light of the sky and of the ground on a side that looks along [n].
+vec3 sunlitSky(vec3 n) {
+  vec3 above = mix(sunlit.horizon.rgb, sunlit.zenith.rgb, clamp(n.y, 0.0, 1.0));
+  return mix(sunlit.ground.rgb, above, smoothstep(-0.8, 0.4, n.y));
+}
+
+// The highlight of the sun, GGX with Smith's visibility.
+vec3 sunlitHighlight(vec3 f0, float roughness, vec3 n, vec3 v, vec3 l) {
+  float nl = dot(n, l);
+  if (nl <= 0.0) return vec3(0.0);
+  float a = max(roughness * roughness, 0.04), a2 = a * a;
+  vec3 h = normalize(v + l);
+  float nv = max(dot(n, v), 0.0001 + 0.3 * a);
+  float nh = clamp(dot(n, h), 0.0, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
+  float d = (nh * a2 - nh) * nh + 1.0;
+  float sum = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
+  vec3 fresnel = f0 + (1.0 - f0) * exp2((-5.55473 * vh - 6.98316) * vh);
+  return fresnel * min(a2 / (d * d) * 0.5 / max(sum, 0.00001) * nl, 64.0);
+}
+
+// The share of the reflected sky at this angle.
+vec3 sunlitReflectance(vec3 f0, float roughness, float nv) {
+  vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  vec2 ab = vec2(-1.04, 1.04) * a + r.zw;
+  return f0 * ab.x + ab.y;
+}
+
+// Bends light near the white of the screen towards it. The strongest channel
+// alone would clip and turn sunlit wood yellow.
+vec3 sunlitShoulder(vec3 light) {
+  const float from = 0.55;
+  float most = max(light.r, max(light.g, light.b));
+  if (most <= from) return light;
+  float over = 1.0 - exp((from - most) / (1.0 - from) * 0.6);
+  float to = from + (1.0 - from) * over;
+  return mix(light * (to / most), vec3(to), 0.15 * over);
+}

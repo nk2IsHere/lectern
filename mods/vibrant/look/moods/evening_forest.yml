@@ -1,0 +1,21 @@
+# A forest at dusk whose light was baked into its textures. The sun is low and warm and the sky violet.
+bloom: {bright: 0, highlights: 0.3}
+grade: {share: 0.4}
+# The light in the place of a baked one, in linear light with 1 for the light that shows a white block as white. A mood
+# without a sun here keeps the baked light.
+relight:
+  # The sun, with the direction towards it as toward: [x, y, z]. Without it the scene's shadow light gives it.
+  sun: [6.0, 4.3, 1.6]
+  # The light of the sky from above and from the horizon and the light from the ground.
+  zenith: [0.45, 0.36, 0.66]
+  horizon: [0.75, 0.55, 0.7]
+  ground: [0.16, 0.18, 0.08]
+  # The brightness of the open shade in the baked maps. A darker place sees less of the sky.
+  shade: 0.6
+  # The share of the baked colour in the shade, which stands for the light that blocks send back, and its greatest
+  # brightness.
+  bounce: 0.6
+  most: 1.5
+  # The factor of the scene's own lamps and the share of the sun on characters.
+  lamps: 1.0
+  faces: 0.5

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
 
@@ -187,5 +188,17 @@ materials:
     ]) {
       expect(shipped.ofTexture(block).emissive, 0, reason: block);
     }
+  });
+
+  test('a mood without a sun keeps the baked light', () {
+    String read(String f) => File('../../look/$f').readAsStringSync();
+    BakedSceneLight? of(String scene) =>
+        bakedSceneLight(VibrantValues.read(read, scene, displayValues: true));
+    expect(of('adv_townFair'), isNull);
+    final light = of('adv_forestTreehouse')!;
+    expect(light.sun.first, greaterThan(light.zenith.first));
+    expect(light.toward, isNull);
+    expect(light.cells, 16);
+    expect(light.bounce, inInclusiveRange(0, 1));
   });
 }

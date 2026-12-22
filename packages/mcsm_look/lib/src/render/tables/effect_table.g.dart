@@ -182,6 +182,13 @@ const effectTable = <String, EffectInfo>{
       (name: 'SHIPPED', id: 7),
     ],
   ),
+  'mesh/mesh_sunlit': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'mesh/mesh_sunlit.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
+  ),
   'mesh/mesh_water': EffectInfo(
     'mesh/mesh_clustered.vert',
     'mesh/mesh_water.frag',

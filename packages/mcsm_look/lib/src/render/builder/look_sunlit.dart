@@ -1,0 +1,331 @@
+part of 'look_passes.dart';
+
+// The light of a build-time mod's look on the shown scene when its own light
+// is baked into its textures (mesh/mesh_sunlit.frag). A sun in the direction
+// of the scene's shadow light casts real shadows from two maps, one around
+// the camera and one over the set.
+
+/// The passes of the sun's maps and the targets of the same names.
+const _sunMaps = ['sun_near', 'sun_far'];
+
+/// The texels across a map and half of its reach across the light in units
+/// of length. A block's texel covers 2.6 texels of the near map.
+const _sunTexels = 2048;
+const _sunReach = [24.0, 160.0];
+
+/// Half of the reach along the light. What stands farther towards the sun,
+/// such as painted mountains, casts nothing.
+const _sunDepth = 160.0;
+
+/// The light of a scene with its uniform block.
+final class _Sunlit {
+  _Sunlit(this.light);
+  final BakedSceneLight light;
+  final toward = Vector3(0, 1, 0);
+
+  /// The block `Sunlit` of `bodies/sunlit.glsl`.
+  final block = Float32List(4 * 13);
+  late final blockBytes = block.buffer.asUint8List();
+  final role = FrameRole('S1 Sunlit');
+
+  final maps = [for (final _ in _sunMaps) _SunMap()];
+}
+
+/// One map of the sun with its draws, kept from frame to frame.
+final class _SunMap {
+  final toNdc = Matrix4.zero();
+  final eye = Vector3.zero();
+  final draws = KeptList<DrawPlan>();
+  final onces = KeptList<_DrawOnce>();
+  List<Attachment>? colors;
+  Attachment? depth;
+}
+
+/// The look's surfaces and the light that they gave the shown scene last.
+final class _SunlitState {
+  SurfaceLook? surfaces;
+  String? scene;
+  _Sunlit? light;
+  final textures = Expando<Map<String, TextureRef>>('sunlit textures');
+  final ranges = <String, BrightnessRange?>{};
+}
+
+extension _TtSunlit on LookPasses {
+  /// The look's light on the shown scene, or null when the look has none for
+  /// it. Other surfaces or another light than the last frame's make every
+  /// draw anew.
+  _Sunlit? _takeSunlit(LookFrame frame) {
+    final s = _sunlitState, surfaces = look?.passes.surfaces;
+    if (!identical(surfaces, s.surfaces) || shown != s.scene) {
+      _newSunlit(surfaces);
+    }
+    final lit = s.light;
+    if (lit == null) return null;
+    if (lit.light.toward case final t?) {
+      lit.toward.setValues(t[0], t[1], t[2]);
+    } else {
+      final lights = frame.lights;
+      var found = false;
+      for (var i = 0; i < lights.length && !found; i++) {
+        final l = lights[i];
+        if (l.type != 3 || !l.on) continue;
+        lit.toward.setValues(-l.direction.x, -l.direction.y, -l.direction.z);
+        found = true;
+      }
+    }
+    lit.toward.normalize();
+    return lit;
+  }
+
+  // alloc-cold: a change of the look's surfaces or of the shown scene.
+  void _newSunlit(SurfaceLook? surfaces) {
+    final s = _sunlitState;
+    final light = surfaces?.bakedLightOf(LookInputs.nameOf(shown));
+    if (!identical(surfaces, s.surfaces) || light != null || s.light != null) {
+      _agentMemos.clear();
+      _constants.clear();
+    }
+    s
+      ..surfaces = surfaces
+      ..scene = shown
+      ..light = light == null ? null : _Sunlit(light);
+  }
+
+  /// Whether the look lights an opaque set with the base texture [diffuse] in
+  /// the view being built.
+  bool _drawsSunlit(TextureRef diffuse) {
+    if (_sunlit == null || diffuse is! FileTexture) return false;
+    final v = _sunlitState.surfaces!.valuesOfTexture(diffuse.stem);
+    return v != null && !v.shipped;
+  }
+
+  // alloc-cold: once per set and target tag.
+  /// [shipped], a set's textures, with the sun's maps.
+  Map<String, TextureRef> _sunlitTextures(Map<String, TextureRef> shipped) =>
+      _sunlitState.textures[shipped] ??= {
+        ...shipped,
+        for (final map in _sunMaps) map: _tex(map),
+      };
+
+  // alloc-cold: a set's constants made anew.
+  /// Writes the values that the look's table gives the base texture
+  /// [diffuse] into the members of [base] that the shipped programs leave
+  /// out, as whole numbers below 2^24.
+  void _putSurface(Float32List base, TextureRef diffuse) {
+    if (_sunlitState.light == null || diffuse is! FileTexture) return;
+    final name = diffuse.stem;
+    final v = _sunlitState.surfaces?.valuesOfTexture(name);
+    if (v == null) return;
+    final range = v.mixed
+        ? null
+        : _sunlitState.ranges.putIfAbsent(name, () {
+            final f = sliceGameFile(slice, 'textures/$name.ktx2');
+            return f == null ? null : brightnessRange(f.bytes());
+          });
+    SunlitMembers.write(
+      v,
+      base,
+      range: range,
+      character: name.startsWith('sk'),
+    );
+  }
+
+  /// The passes of the sun's maps, which hold every opaque set of [agents],
+  /// also those out of the view. Writes the frame's block of the light.
+  List<PassPlan> _sunPasses(
+    List<_ShadowAgent> agents,
+    MirroredCamera camera,
+    Map<String, TargetSpec> targets,
+  ) {
+    final lit = _sunlit;
+    if (lit == null) return const [];
+    final b = lit.block, l = lit.light, s = lit.toward;
+    _TtShadowPlan._put4(b, 0, s.x, s.y, s.z, l.cells);
+    _TtShadowPlan._put4(b, 4, l.sun[0], l.sun[1], l.sun[2], l.highlights);
+    _TtShadowPlan._put4(b, 8, l.zenith[0], l.zenith[1], l.zenith[2], l.sky);
+    _TtShadowPlan._put4(
+      b,
+      12,
+      l.horizon[0],
+      l.horizon[1],
+      l.horizon[2],
+      l.relief,
+    );
+    _TtShadowPlan._put4(
+      b,
+      16,
+      l.ground[0],
+      l.ground[1],
+      l.ground[2],
+      l.through,
+    );
+    _TtShadowPlan._put4(b, 20, l.shade, l.bounce, l.lamps, l.faces);
+    _TtShadowPlan._put4(
+      b,
+      48,
+      _sunTexels.toDouble(),
+      2 * _sunReach[0] / _sunTexels,
+      2 * _sunReach[1] / _sunTexels,
+      l.most,
+    );
+    // alloc: the display steps are made each frame
+    final passes = <PassPlan>[];
+    for (var k = 0; k < _sunMaps.length; k++) {
+      _fitSun(lit, k, camera);
+      passes.add(_sunPass(lit, k, agents, targets));
+    }
+    final bytes = _slots.roleCopy(lit.role, lit.blockBytes);
+    giveRole(_frameBlocks, lit.role, bytes);
+    return passes;
+  }
+
+  /// Places map [k] before the camera on whole texels, which keeps the
+  /// shadows still while the camera moves, and writes its rows.
+  void _fitSun(_Sunlit lit, int k, MirroredCamera camera) {
+    final s = lit.toward, half = _sunReach[k];
+    // Across the light, level first.
+    final map = lit.maps[k], across = map.eye..setValues(s.z, 0, -s.x);
+    if (across.length2 < 1e-8) {
+      across.setValues(1, 0, 0);
+    } else {
+      across.normalize();
+    }
+    final rx = across.x, rz = across.z;
+    final ux = s.y * rz, uy = s.z * rx - s.x * rz, uz = -s.y * rx;
+    // The camera is in the mirrored frame.
+    final p = camera.position, f = camera.forward, ahead = half * 0.7;
+    final cx = p.x + f.x * ahead,
+        cy = p.y + f.y * ahead,
+        cz = -(p.z + f.z * ahead);
+    final texel = 2 * half / _sunTexels;
+    final cr = ((cx * rx + cz * rz) / texel).roundToDouble() * texel;
+    final cu = ((cx * ux + cy * uy + cz * uz) / texel).roundToDouble() * texel;
+    final cs = cx * s.x + cy * s.y + cz * s.z;
+    const n = _sunTexels / 2;
+    final b = lit.block, at = (6 + 3 * k) * 4;
+    final g = n / half;
+    _TtShadowPlan._put4(b, at, rx * g, 0, rz * g, n - cr * g);
+    _TtShadowPlan._put4(b, at + 4, -ux * g, -uy * g, -uz * g, n + cu * g);
+    const d = 1 / (2 * _sunDepth);
+    _TtShadowPlan._put4(
+      b,
+      at + 8,
+      -s.x * d,
+      -s.y * d,
+      -s.z * d,
+      (cs + _sunDepth) * d,
+    );
+    map.eye.setValues(cx, cy, -cz);
+    // The clip space of a mirrored place, by columns.
+    map.toNdc.setValues(
+      rx / half,
+      ux / half,
+      -s.x * d,
+      0, //
+      0,
+      uy / half,
+      -s.y * d,
+      0,
+      -rz / half,
+      -uz / half,
+      s.z * d,
+      0,
+      -cr / half,
+      -cu / half,
+      (cs + _sunDepth) * d,
+      1,
+    );
+  }
+
+  RenderPassPlan _sunPass(
+    _Sunlit lit,
+    int k,
+    List<_ShadowAgent> agents,
+    Map<String, TargetSpec> targets,
+  ) {
+    final name = _sunMaps[k], map = lit.maps[k];
+    targets
+      ..[_n(name)] = _spec(_sunTexels, _sunTexels, 'R32_FLOAT')
+      ..[_n(_sunDepths[k])] = _spec(
+        _sunTexels,
+        _sunTexels,
+        'D32_FLOAT_S8X24_UINT',
+      );
+    map.draws.clear();
+    map.onces.clear();
+    for (var ai = 0; ai < agents.length; ai++) {
+      final sets = agents[ai].sets;
+      for (var si = 0; si < sets.length; si++) {
+        final set = sets[si];
+        if (set.hull || !_castsSun(set)) continue;
+        final m = _casterDraw(
+          set,
+          _TtShadowPlan._maxCasters + k,
+          0,
+          0,
+          map.toNdc,
+          map.eye,
+          size: _sunTexels,
+        );
+        map.draws.add(m.draw!);
+        map.onces.add(m.once = _onceKept(m.draw!, m.once));
+      }
+    }
+    if (map.colors == null) _sunTargets(map, k);
+    return _pass(name, map.colors!, map.depth, map.draws, onces: map.onces);
+  }
+
+  // alloc-cold: once per light and map.
+  void _sunTargets(_SunMap map, int k) => map
+    ..colors = [
+      Attachment(_n(_sunMaps[k]), clear: const [1, 1, 1, 1]),
+    ]
+    ..depth = Attachment(_n(_sunDepths[k]), clearDepth: 1, clearStencil: 0);
+
+  static const _sunDepths = ['sun_near_depth', 'sun_far_depth'];
+
+  /// A set that keeps its shipped light, such as the sky, casts nothing.
+  bool _castsSun(_ShadowSet set) => set.draw.pixel == LookPrograms.sunlit;
+}
+
+/// The members of a set's MaterialParams that hold the values of a look, as
+/// `bodies/sunlit.glsl` reads them. The shipped programs leave them out. A
+/// number packs its values from the lowest bit up and stays below 2^24, which
+/// a float holds exactly.
+abstract final class SunlitMembers {
+  /// The floats of the block for the two numbers, the range of the texture's
+  /// brightness and the relief with the mark of a character.
+  static final int first = _paramAt['fog_params']! * 4 + 2,
+      second = first + 1,
+      dark = _paramAt['cc_params']! * 4 + 1,
+      bright = dark + 1,
+      third = dark + 2;
+
+  /// Writes [v] and the texture's [range] into [params].
+  static void write(
+    SurfaceValues v,
+    Float32List params, {
+    BrightnessRange? range,
+    bool character = false,
+  }) {
+    int bits(double value, int count) {
+      final most = (1 << count) - 1;
+      return (value.clamp(0, 1) * most).round();
+    }
+
+    params
+      ..[first] =
+          (bits(v.brightRoughness, 8) |
+                  bits(v.darkRoughness, 8) << 8 |
+                  bits(v.metalness, 7) << 16)
+              .toDouble()
+      ..[second] =
+          (bits(v.subsurface, 7) |
+                  bits(v.emissive / SurfaceValues.mostEmissive, 8) << 7 |
+                  bits(v.emissiveFrom, 5) << 15)
+              .toDouble()
+      ..[dark] = range?.dark ?? 0
+      ..[bright] = range?.bright ?? 0
+      ..[third] = (bits(v.relief, 5) | (character ? 32 : 0)).toDouble();
+  }
+}
