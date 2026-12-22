@@ -62,6 +62,7 @@ var _noticesAdded = false;
 /// The notices of the code that the packages vendor or port, by the name
 /// the Licences tab lists them under, in the app's assets.
 const _notices = {
+  'ISPC Texture Compressor and bcdec': 'bc7',
   'Lua 5.2.3': 'lua',
   'minimp3': 'minimp3',
   'stb_vorbis': 'stb_vorbis',
