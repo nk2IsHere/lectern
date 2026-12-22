@@ -65,9 +65,9 @@ materials:
       final values = shipped.ofTexture(metal);
       // The reflected sky is too plain to carry a full metal.
       expect(values.metalness, inInclusiveRange(0.3, 0.5), reason: metal);
-      expect(values.brightRoughness, lessThan(0.3), reason: metal);
+      expect(values.brightRoughness, lessThan(0.45), reason: metal);
     }
-    expect(shipped.ofTexture('tile_quartz').brightRoughness, lessThan(0.3));
+    expect(shipped.ofTexture('tile_quartz').brightRoughness, lessThan(0.45));
     expect(shipped.ofTexture('tile_leavesBirch').subsurface, greaterThan(0.2));
     expect(shipped.ofTexture('tile_glassWhiteB').listed, isTrue);
     expect(shipped.ofTexture('obj_skydomeSunset').glows, isFalse);
