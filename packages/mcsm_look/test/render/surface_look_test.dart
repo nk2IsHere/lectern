@@ -196,6 +196,13 @@ void main() {
     final words = Uint32List.sublistView(scene);
     // The characters' shade of 0.35 in two levels, whose 63 stands for 1.
     expect(words[SurfaceLight.skinAt], 89 | 2 << 8 | 63 << 16 | 63 << 24);
+    // The glowing blocks on characters are in the upper half of a byte.
+    final blocks = Float32List(120);
+    (SurfaceLight()..faceBlocks = 0.6).write(blocks);
+    expect(
+      Uint32List.sublistView(blocks)[SurfaceLight.skinAt] >> 8 & 255,
+      2 | 9 << 4,
+    );
     expect(
       _rows(own.substring(0, own.indexOf('vec2 sFogParams'))) * 4 - 1,
       SurfaceLight.skinAt,

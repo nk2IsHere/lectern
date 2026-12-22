@@ -54,6 +54,7 @@ final class BlockLight extends EnvLight {
     double near,
     this._power, {
     required super.type,
+    required super.colour,
   }) : super(
          name: '$agent#block$number',
          mobility: LightMobility.moveable,
@@ -61,7 +62,6 @@ final class BlockLight extends EnvLight {
          axisX: Float64List(3),
          axisY: Float64List(3),
          axisZ: Float64List(3),
-         colour: [..._values.colour, 1],
          radius: _values.reach,
          innerAngle: spotAngle(90),
          outerAngle: spotAngle(150),
@@ -70,6 +70,10 @@ final class BlockLight extends EnvLight {
          priority: -2000,
          groups: _everyGroup,
          hbao: 2,
+         // The bands of the exe's painted style, which no light of the game
+         // sets to these values, tell the look's shaders a block's light.
+         nprBanding: 1,
+         nprThresholds: const [1, 1, 1],
        );
 
   final MeshDraw _draw;
@@ -191,7 +195,7 @@ final class BlockLights {
     _all.clear();
     for (final d in draws) {
       final look = d.look;
-      if (look == null || d.skinned || d.group == null) continue;
+      if (look == null || d.group == null) continue;
       var lamp = surfaces.valuesOf(look).lamp;
       if (d.agent.textures case final swaps?) {
         final own = look.base?.stem ?? '';
@@ -204,10 +208,23 @@ final class BlockLights {
         _all.addAll(_ofDraw[d.rowId] = had);
         continue;
       }
-      final places = _placesOf(f, d);
+      // A mesh that bends has no fixed place but its box, as the beam of a
+      // beacon.
+      final places = d.skinned
+          ? columnPlaces(d.mesh.boundingBox ?? const [0, 0, 0, 0, 0, 0])
+          : _placesOf(f, d, lamp);
       if (places == null) continue;
-      _all.addAll(_ofDraw[d.rowId] = _lightsOf(d, lamp, places));
+      _all.addAll(_ofDraw[d.rowId] = _lightsOf(d, lamp, places, _tintOf(f, d)));
     }
+  }
+
+  /// The colour that the material gives its texture, as the beams of the
+  /// beacons have theirs.
+  // alloc-cold: once per batch that glows.
+  static List<double> _tintOf(BuildFrame f, MeshDraw d) {
+    if (d.look?.surface != 'standard') return const [1, 1, 1];
+    final block = Float32List.sublistView(drawStandard(f, d));
+    return [for (var k = 0; k < 3; k++) block[k].clamp(0, 1)];
   }
 
   // alloc-cold: once per batch that glows.
@@ -215,6 +232,7 @@ final class BlockLights {
     MeshDraw d,
     LampValues lamp,
     Float32List places,
+    List<double> tint,
   ) => [
     for (var i = 0; i < places.length; i += lampStride)
       BlockLight._(
@@ -228,6 +246,7 @@ final class BlockLights {
         math.sqrt(math.min(places[i + 7], 6)),
         // A lamp in a wall must not light the room behind the wall.
         type: _oneSided(places, i) ? LightType.spot : LightType.point,
+        colour: [for (var k = 0; k < 3; k++) lamp.colour[k] * tint[k], 1],
       ),
   ];
 
@@ -237,11 +256,12 @@ final class BlockLights {
   }
 
   // alloc-cold: once per batch that glows.
-  Float32List? _placesOf(BuildFrame f, MeshDraw d) {
-    final of = _places[d.mesh] ??= {}, batch = d.batchIndex;
+  Float32List? _placesOf(BuildFrame f, MeshDraw d, LampValues lamp) {
+    final at = lamp.at, of = _places[d.mesh] ??= {};
+    final batch = d.batchIndex * 1000 + (at == null ? 999 : (at * 100).round());
     if (of.containsKey(batch)) return of[batch];
     of[batch] = null;
-    final read = _read(f.builder.assets.dir, d);
+    final read = _read(f.builder.assets.dir, d, at);
     if (read is Float32List?) return of[batch] = read ?? Float32List(0);
     read.then(
       (places) {
@@ -258,7 +278,7 @@ final class BlockLights {
   /// Reads the triangles of [d] and finds their lamps, beside the frames or
   /// with [readLampsAtOnce] at once.
   // alloc-cold: once per batch that glows.
-  static FutureOr<Float32List?> _read(String dir, MeshDraw d) {
+  static FutureOr<Float32List?> _read(String dir, MeshDraw d, double? at) {
     final file = sliceGameFile(dir, 'meshes/${d.stem}.glb');
     final mesh = d.mesh, batch = d.batch;
     final position = mesh.attribute('POSITION', 0);
@@ -273,7 +293,7 @@ final class BlockLights {
     final indices =
         mesh.payloadStart + (index['offset'] as int) + batch.startIndex * 2;
     Float32List places(Uint8List v, Uint8List i) =>
-        lampPlaces(_corners(mesh, batch, position, stride, v, i));
+        lampPlaces(_corners(mesh, batch, position, stride, v, i), at: at);
     if (readLampsAtOnce) {
       return places(
         file.range(vertices, vertexBytes),
@@ -434,13 +454,15 @@ final class BlockLights {
     }
   }
 
-  /// Whether the scene places a light where [l] is.
+  /// Whether the scene places a light where [l] is, for the light group of its
+  /// own mesh. A light for a single object beside it does not count.
   bool _besideScene(BlockLight l) {
-    final p = l.position;
+    if (l._values.always) return false;
+    final p = l.position, group = 1 << (l._draw.group ?? 0);
     for (var i = 0; i < _scene.length; i++) {
       final s = _scene[i];
       if (s.type > LightType.spot || s.radius > _lampRadius) continue;
-      if (!lightActive(s, 0, false)) continue;
+      if (s.groups & group == 0 || !lightActive(s, 0, false)) continue;
       final q = s.position;
       final x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2];
       if (x * x + y * y + z * z < _placed * _placed) return true;

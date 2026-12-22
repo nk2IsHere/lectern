@@ -43,7 +43,7 @@ class VibrantFog {
   double _lowest = 0;
   String? _scene;
 
-  final _block = Float32List(32 * 4);
+  final _block = Float32List(34 * 4);
   late final _bytes = _block.buffer.asUint8List();
   late final _bits = _block.buffer.asUint32List();
   final _last = Float64List(12);
@@ -204,6 +204,8 @@ class VibrantFog {
         ..[44 + i] = sun * (key[i] + (grey - key[i]) * v.whiten)
         ..[48 + i] = l.keyDirection[i]
         ..[52 + i] = air * sky[i]
+        ..[128 + i] = v.beam[i] * 0.25
+        ..[132 + i] = v.beamFrom[i]
         ..[60 + i] = l.shadowBias[i];
     }
     for (var i = 0; i < 4; i++) {

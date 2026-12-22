@@ -112,6 +112,23 @@ materials:
     }
   });
 
+  test('a card and a beam that fake a light give one', () {
+    final card = shipped.ofTexture('tile_glowArmorStandOrderHallA');
+    expect(card.steps, inInclusiveRange(4, 64));
+    expect(card.emissive, greaterThan(0));
+    expect(card.lamp!.always, isTrue);
+    expect(card.lamp!.at, inInclusiveRange(0, 0.5));
+    final beam = shipped.ofTexture('fx_mcBeamBeaconInner');
+    expect((beam.steps, beam.hidden), (0, false));
+    expect((beam.lamp!.always, beam.lamp!.at), (false, null));
+    final t = MaterialTable.read('''
+fallback: {roughness: 0.9}
+materials:
+  - {match: [fx_card], light: shipped, hidden: true}
+''');
+    expect(t.ofTexture('fx_card').hidden, isTrue);
+  });
+
   test('the panes of the sets are glass', () {
     for (final pane in [
       'tile_windowsPurpleVillagePyramidBeacon105_alp',

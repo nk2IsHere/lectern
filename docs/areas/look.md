@@ -440,7 +440,13 @@ draw anew (`takeSurfaces`).
   lamp within 2.5 units of a small light that the scene places has none. The budget of the option Block Lights goes to
   the lamps that are near and strong in the view, 24 with 3 shadows at medium. They fade over 0.4 seconds at its border
   and show at once after a cut. `light.blocks` of a mood is their factor. A table entry with `emissive` replaces the
-  emission of the game's own data.
+  emission of the game's own data. A character whose rig leaves out the scene's lights takes the share
+  `light.faces_blocks` of the glowing blocks. The value 0xffffffff in the exe's word for the painted bands marks a
+  block's light in the shaders. Its highlight has an eighth of the strength, as the block is no point.
+- **Faked lights.** The game draws the light around some lamps as a smooth card. With `steps` in `materials.yml` the
+  card draws in whole texels (`mesh/mesh_card.frag`), and its `lamp` lights the surroundings. `always` keeps that lamp
+  beside a light that the scene places there. `hidden` leaves a card out. The beam of a beacon has one lamp near its
+  lower end in the colour of its material.
 - **Glow.** The second target of the main pass receives the glow in x and the share of a bright highlight in y.
 - **Glass** (`glass` in `materials.yml`). A pane has a reflectance of its own and each block of it leans a little, with a
   soft wave in it. The reflection leaves out the light of the ground, which keeps the dark parts of the pane clear. The

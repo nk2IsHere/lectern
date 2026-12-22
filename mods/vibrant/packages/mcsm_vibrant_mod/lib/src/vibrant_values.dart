@@ -14,7 +14,7 @@ class VibrantValues {
   double bloomFrom = 2, through = 1, reflectance = 0.04;
   double skyline = 0, relief = 1, occlusion = 1;
   double skinShade = 0.35, skinLevels = 2, skinOcclusion = 1, faces = 1;
-  double blocks = 1;
+  double blocks = 1, faceBlocks = 0;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
   List<double> water = const [1, 1, 1];
   double waterDepth = 1, causticsBelow = 0;
@@ -156,6 +156,8 @@ class VibrantValues {
         skinOcclusion = number().clamp(0, 4);
       case 'light.blocks':
         blocks = number().clamp(0, 10);
+      case 'light.faces_blocks':
+        faceBlocks = number().clamp(0, 1);
       case 'light.faces':
         faces = number().clamp(0, 2);
       case 'shadow.texels':
@@ -193,8 +195,12 @@ class VibrantValues {
       case 'grade.lift':
         lift = tint();
       default:
-        if (name.startsWith('fog.') && fog.set(name.substring(4), number())) {
-          return;
+        if (name.startsWith('fog.')) {
+          final key = name.substring(4);
+          final known = value is List
+              ? fog.setVector(key, tint())
+              : fog.set(key, number());
+          if (known) return;
         }
         if (name.startsWith('sky.')) {
           final key = name.substring(4);

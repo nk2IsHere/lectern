@@ -26,6 +26,8 @@ final class SurfaceValues {
     this.water,
     this.glass,
     this.lamp,
+    this.steps = 0,
+    this.hidden = false,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -72,11 +74,26 @@ final class SurfaceValues {
   /// The light that a block with this material gives its surroundings, or null
   /// for one that glows at most.
   final LampValues? lamp;
+
+  /// The texels across the smooth card of a faked light, which is drawn in
+  /// whole steps with the colour of [lamp] and the brightness [emissive], or 0
+  /// for a surface as it is.
+  final int steps;
+
+  /// True for a blended surface that the look leaves out, such as a card whose
+  /// light the look makes itself.
+  final bool hidden;
 }
 
 /// The light of a glowing block.
 final class LampValues {
-  const LampValues({required this.colour, this.strength = 3, this.reach = 7});
+  const LampValues({
+    required this.colour,
+    this.strength = 3,
+    this.reach = 7,
+    this.at,
+    this.always = false,
+  });
 
   /// The colour as the eye sees it, red, green and blue from 0 to 1.
   final List<double> colour;
@@ -84,6 +101,14 @@ final class LampValues {
   /// The brightness of a white surface that is a block away, about, and the
   /// distance in units of length at which the light ends.
   final double strength, reach;
+
+  /// The height of the light in the glowing block, 0 for its lower and 1 for
+  /// its upper end, or null for its middle.
+  final double? at;
+
+  /// True for a light that stays beside a light that the scene places there,
+  /// which often reaches a single object alone.
+  final bool always;
 }
 
 /// The look of glass, which has no metalness and lets no light through as a
@@ -219,8 +244,9 @@ final class SurfaceLight {
   /// The factor of the light that a material's own data makes it emit.
   double emissive = 1;
 
-  /// The factor of the light of glowing blocks ([LampValues]).
-  double blocks = 1;
+  /// The factor of the light of glowing blocks ([LampValues]) and the share
+  /// of it, 0 to 1, on a character whose rig leaves out the scene's lights.
+  double blocks = 1, faceBlocks = 0;
 
   /// The contrast of the edge of a smooth shadow of the key light, 1 for the
   /// shipped one, and the cells per unit of length of a blocky shadow, 0 for
@@ -322,7 +348,7 @@ final class SurfaceLight {
   );
   late final double _skin = _pack(
     skinShade,
-    skinLevels.clamp(0, 8) / 255,
+    (skinLevels.clamp(0, 8).round() | (faceBlocks * 15).round() << 4) / 255,
     skinOcclusion * 63 / 255,
     faces / 2,
   );

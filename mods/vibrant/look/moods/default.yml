@@ -30,6 +30,8 @@ light:
   skin_occlusion: 0.0
   # The factor of the light in the shade on a character that only the lights of its own rig reach.
   faces: 1.0
+  # The share of the light of glowing blocks on such a character, up to 1.
+  faces_blocks: 0.6
   # The light of windows and lamps that the game's own data makes emit.
   emissive: 1.6
   # The strength of the blocks' relief.
@@ -128,6 +130,10 @@ fog:
   # metres, about 2 under water and 24 under clouds.
   rays: 0
   ray_width: 2
+  # A light from far above that only the air shows and that the rays cut, for places without a sun of their own, with
+  # the direction towards it.
+  beam: [0.0, 0.0, 0.0]
+  beam_from: [0.0, 1.0, 0.0]
 sky:
   # The share of the painted sky that the two colours replace, up to 1, with the colour above and at the horizon in
   # linear light and the height over the horizon in which they blend.
