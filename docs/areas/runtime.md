@@ -547,9 +547,11 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
   S1 before Episode Select's steps, S2 in the save file creator's Start Now or Import. It writes the slot's `Player
   Choice` and saves the slot's data and the episode's own PlayerChoice.lua then turns the male sets on or off, sets
   `logic_genderSFX` and dresses Jesse when the scene sets its player (`OnSetPlayer`: S1's `skM1_jesse - Texture` A or
-  B, S2's skin, hair and clothes A to F). Without `jesse` the slot keeps its own: a new slot gets the season's default
-  and S2's creator sets the slot's current choice again. `jesse_choice_data_test.dart` checks both seasons on the live
-  episodes.
+  B, S2's skin, hair and clothes A to F). Without `jesse`, as in a debug start, the slot keeps its own. A new slot gets
+  the first look of the Jesse that the overlay is made with, 7 on `ep201_male` and 1 on `ep201_female`. In S2 that value
+  must match the overlay: the female head has no nose of its own and `PlayerChoice_SetGenderSpecificMesh` shows the mesh
+  `skM1_jesse201_nose` and the short sleeves for choices 1 to 6 alone. S2's creator sets the slot's current choice
+  again. `jesse_choice_data_test.dart` checks both seasons on the live episodes.
 - A session binds the names of its exe's list (the manifest's `engineApi`); a binding traced in Minecraft2.exe only
   carries `tracedIn: GameExe.minecraft2` and an S1 session keeps the stub. Names both exes answer alike bind for both,
   `FileExists`, `GameMode` and six more among them ([frame](../formats/telltale/engine-api/frame.md) "PC retail
