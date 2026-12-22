@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -289,6 +290,12 @@ Player.On("library", function()
   Player.Ran("saveslot1.bundle", "ep201", "none")
 end)
 ''');
+      // The program's library holds timers, which no worker isolate can take.
+      final timer = Timer(const Duration(minutes: 1), () {});
+      addTearDown(timer.cancel);
+      scripts.library.onStart = (s) {
+        if (timer.isActive) started.add(s);
+      };
       scripts.menuShown();
       take();
       for (var i = 0; i < 200 && logged().length < 4; i++) {

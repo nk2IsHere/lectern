@@ -131,13 +131,28 @@ final class ScriptLibrary {
       for (final o in episodes!.skip(episodes!.indexOf(e) + 1))
         (id: idOf(o.entry), season: o.entry.season, slice: o.entry.path),
     ];
-    _read('story of ${idOf(e.entry)}', path, () => _readStory(path, after), (
+    _read('story of ${idOf(e.entry)}', path, () => _storyApart(path, after), (
       s,
     ) {
       _stories[path] = s;
     });
     return null;
   }
+
+  // The closure for the worker isolate is made in a static function. One that
+  // is made in a method takes the whole library with it, and its timers cannot
+  // be sent.
+  static Future<EpisodeStory?> _storyApart(
+    String path,
+    List<StoryEpisode> later,
+  ) => Isolate.run(() => _readStory(path, later));
+
+  static Future<StoryRun> _runApart(
+    EpisodeStory story,
+    String log,
+    String set,
+    int number,
+  ) => Isolate.run(() => _readRun(story, log, set, number));
 
   static EpisodeStory? _readStory(String path, List<StoryEpisode> later) {
     final table = sliceGameFile(path, 'cooked/branches.json');
@@ -167,7 +182,7 @@ final class ScriptLibrary {
         e.entry.episodeSet,
         e.entry.number,
       );
-      _read('log of $slot', id, () => _readRun(told, file, set, number), (r) {
+      _read('log of $slot', id, () => _runApart(told, file, set, number), (r) {
         _runs[id] = (at, r);
       });
     }
@@ -185,17 +200,17 @@ final class ScriptLibrary {
     number,
   );
 
-  /// Runs [read] on a worker isolate, once at a time for each [id], and gives
-  /// the result to [take]. One that fails is not tried again until the main
+  /// Runs [read], once at a time for each [id], and gives the result to
+  /// [take]. One that fails is not tried again until the main
   /// menu shows.
   void _read<T>(
     String what,
     String id,
-    T Function() read,
+    Future<T> Function() read,
     void Function(T) take,
   ) {
     if (!_reading.add(id)) return;
-    Isolate.run(read).then((r) {
+    read().then((r) {
       _reading.remove(id);
       take(r);
       _changed();
