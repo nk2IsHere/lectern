@@ -9,7 +9,7 @@ const _mostLamps = 32, _lampColumns = 16, _lampRows = 9;
 
 /// The most lamps with a shadow, the faces of the cube around each and the
 /// texels across a face.
-const _mostLampShadows = 4, _lampFaces = 6, _lampTexels = 512;
+const _mostLampShadows = 8, _lampFaces = 6, _lampTexels = 512;
 const _lampShadows = 'lamp_shadows', _lampDepth = 'lamp_shadows_depth';
 const _lampTexture = TargetTexture(
   _lampShadows,
@@ -31,6 +31,10 @@ const _lampPlacedReach = 40.0;
 /// Two lamps closer than this are one, such as a lamp and the card of its
 /// glow.
 const _lampApart = 0.5;
+
+/// Lamps of one kind over each other within this distance are one, such as the
+/// parts of a beam.
+const _lampStack = 3.2;
 
 /// A glowing block of an agent's set.
 final class _Lamp with LampShare {
@@ -114,6 +118,9 @@ final class _Lamps {
   final cut = CameraCut();
   final eye = Float64List(3);
   int frame = -2, sinceCheck = 0;
+
+  /// The factor of the reach of every lamp.
+  double wide = 1;
 }
 
 final _lampSphere = Sphere();
@@ -179,7 +186,12 @@ extension _TtLamps on LookPasses {
         return lampPlaces(corners, at: lamp.at);
       });
 
-  /// Chooses the lamps of the frame among those of the [walks], as
+  /// The lamps with a shadow. These scenes have few other lights, thus more of
+  /// them than the budget of the clustered scenes.
+  static int _shadowsOf(SurfaceLook surfaces) =>
+      surfaces.blockShadows == 0 ? 0 : _mostLampShadows;
+
+  /// Chooses the lamps of the frame among those of the walk, as
   /// BlockLights does for a scene with a light list, and writes their block.
   void _takeLamps(_Sunlit lit, LookFrame frame, MirroredCamera camera) {
     final l = lit.lamps, walks = _walks, surfaces = _sunlitState.surfaces!;
@@ -213,13 +225,14 @@ extension _TtLamps on LookPasses {
         ..last = all.length
         ..sinceCheck = 0;
     }
-    final eye = l.eye, forward = camera.forward;
+    final eye = l.eye, forward = camera.forward, wide = lit.light.reach;
+    l.wide = wide;
     for (var i = 0; i < all.length; i++) {
       final lamp = all[i], q = lamp.place, v = lamp.values;
       lamp.score = 0;
       _lampSphere
         ..center.setValues(q[0], q[1], -q[2])
-        ..radius = v.reach;
+        ..radius = v.reach * wide;
       if (!lamp.twin && _frustum.intersectsWithSphere(_lampSphere)) {
         final x = q[0] - eye[0], y = q[1] - eye[1], z = q[2] - eye[2];
         // A lamp behind the camera shows less of its shadows.
@@ -227,7 +240,7 @@ extension _TtLamps on LookPasses {
             ? 1.0
             : 0.4;
         lamp.rate(
-          v.reach,
+          v.reach * wide,
           v.strength * lamp.power * ahead,
           x * x + y * y + z * z,
         );
@@ -236,8 +249,8 @@ extension _TtLamps on LookPasses {
     }
     chooseLamps(
       all,
-      math.min(surfaces.blockLights, _mostLamps),
-      math.min(surfaces.blockShadows, _mostLampShadows),
+      surfaces.blockLights == 0 ? 0 : _mostLamps,
+      _shadowsOf(surfaces),
     );
     _putLamps(l, camera, factor, snap);
   }
@@ -252,8 +265,13 @@ extension _TtLamps on LookPasses {
       for (var k = 0; k < i && !all[i].twin; k++) {
         final q = all[k].place;
         final x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2];
+        final high = identical(all[k].values, all[i].values)
+            ? _lampStack
+            : _lampApart;
         all[i].twin =
-            !all[k].twin && x * x + y * y + z * z < _lampApart * _lampApart;
+            !all[k].twin &&
+            x * x + z * z < _lampApart * _lampApart &&
+            y.abs() < high;
       }
       all[i].beside = false;
       for (var k = 0; k < lights.length && !all[i].beside; k++) {
@@ -290,7 +308,14 @@ extension _TtLamps on LookPasses {
       final v = lamp.values, q = lamp.place, t = lamp.toward;
       final by = v.strength * lamp.power * factor * lamp.level;
       final c = v.colour;
-      _TtShadowPlan._put4(b, _Lamps._at + 4 * n, q[0], q[1], q[2], 1 / v.reach);
+      _TtShadowPlan._put4(
+        b,
+        _Lamps._at + 4 * n,
+        q[0],
+        q[1],
+        q[2],
+        1 / (v.reach * l.wide),
+      );
       _TtShadowPlan._put4(
         b,
         _Lamps._colour + 4 * n,
@@ -307,7 +332,7 @@ extension _TtLamps on LookPasses {
         t[2],
         (lamp.wall ? 1.0 : 0.0) + (lamp.beside ? 2.0 : 0.0),
       );
-      _tilesOf(l, q, v.reach, 1 << n, camera);
+      _tilesOf(l, q, v.reach * l.wide, 1 << n, camera);
       n++;
     }
     l.count = n;
@@ -378,10 +403,7 @@ extension _TtLamps on LookPasses {
     Map<String, TargetSpec> targets,
   ) {
     final l = lit.lamps;
-    final most = math.min(
-      _sunlitState.surfaces!.blockShadows,
-      _mostLampShadows,
-    );
+    final most = _shadowsOf(_sunlitState.surfaces!);
     targets
       ..[_lampShadows] = const TargetSpec(
         _lampTexels,
@@ -405,8 +427,8 @@ extension _TtLamps on LookPasses {
         final along = lamp.toward[f >> 1] * (f.isEven ? 1 : -1);
         if (lamp.wall && along < -0.65) continue;
         final k = s * _lampFaces + f, map = l.faces[k];
-        if (fresh) _fitFace(lamp, f, map);
-        if (_drawsFace(lamp, f, map, agents, fresh)) {
+        if (fresh) _fitFace(lamp, f, map, l.wide);
+        if (_drawsFace(lamp, f, map, agents, l.wide, fresh: fresh)) {
           passes.add(_facePass(k, map));
         }
       }
@@ -416,10 +438,10 @@ extension _TtLamps on LookPasses {
   /// Places the face [f] of the cube around [lamp]. The faces are along x, y
   /// and z, each side in turn. The other two axes in that order go to the
   /// right and down.
-  void _fitFace(_Lamp lamp, int f, _SunMap map) {
+  void _fitFace(_Lamp lamp, int f, _SunMap map, double wide) {
     final q = lamp.place, axis = f >> 1, u = (axis + 1) % 3, v = (axis + 2) % 3;
     final side = f.isEven ? 1.0 : -1.0, near = lamp.near;
-    final far = lamp.values.reach + 1, scale = far / (far - near);
+    final far = lamp.values.reach * wide + 1, scale = far / (far - near);
     final m = (map.toNdc..setZero()).storage;
     _clipRow(m, 0, u, 1, 0, q);
     _clipRow(m, 1, v, -1, 0, q);
@@ -449,9 +471,11 @@ extension _TtLamps on LookPasses {
     int f,
     _SunMap map,
     List<_ShadowAgent> agents,
-    bool fresh,
-  ) {
-    final q = lamp.place, reach = lamp.values.reach, sets = map.sets;
+    double wide, {
+    required bool fresh,
+  }) {
+    final q = lamp.place, reach = lamp.values.reach * wide;
+    final sets = map.sets;
     final axis = f >> 1, u = (axis + 1) % 3, v = (axis + 2) % 3;
     final side = f.isEven ? 1.0 : -1.0, d = _three;
     final k = lamp.slot * _lampFaces + f;
@@ -469,9 +493,9 @@ extension _TtLamps on LookPasses {
               c.x * w[i] + c.y * w[4 + i] + c.z * w[8 + i] + w[12 + i] - q[i];
         }
         final r = set.tt.sphereRadius * a.reach;
-        final ma = d[axis] * side, wide = r * 1.42;
+        final ma = d[axis] * side, slack = r * 1.42;
         if (ma < -r || ma - r > reach) continue;
-        if (d[u].abs() - wide > ma || d[v].abs() - wide > ma) continue;
+        if (d[u].abs() - slack > ma || d[v].abs() - slack > ma) continue;
         if (n == sets.length) {
           // alloc: a set more than before
           sets.add(set.draw);

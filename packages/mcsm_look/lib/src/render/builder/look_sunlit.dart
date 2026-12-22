@@ -230,7 +230,7 @@ extension _TtSunlit on LookPasses {
       l.skinShade,
       l.skinLevels,
     );
-    _TtShadowPlan._put4(b, 56, l.skinTint, l.faceBlocks, l.warmth, 0);
+    _TtShadowPlan._put4(b, 56, l.skinTint, l.faceBlocks, l.warmth, l.lampHue);
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     for (var k = 0; k < _sunMaps.length; k++) {

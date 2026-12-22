@@ -1,7 +1,8 @@
 // The light of glowing blocks in a scene that a look lights anew
-// (mcsm_look's look_lamps.dart). The numbers are those of the block lights of
-// the clustered scenes: a falloff of the power 2 up to the lamp's reach and a
-// wide cone for a lamp in a wall.
+// (mcsm_look's look_lamps.dart). A lamp has a falloff of the power 2 up to its
+// reach and a wide cone when it is in a wall. Its pool has the corners of a
+// diamond, as light goes from block to block along the axes, and its colour is
+// deeper towards the rim.
 uniform texture2DArray lamp_shadows;
 
 uniform Lamps {
@@ -59,7 +60,8 @@ LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 
     int i = findLSB(bits);
     bits &= bits - 1u;
     vec3 to = glowing.at[i].xyz - p;
-    float far = length(to), x = far * glowing.at[i].w;
+    float far = length(to);
+    float x = mix(far, dot(abs(to), vec3(0.8)), 0.6) * glowing.at[i].w;
     if (x >= 1.0) continue;
     vec3 l = to / max(far, 0.001);
     vec4 facing = glowing.facing[i];
@@ -74,7 +76,9 @@ LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 
     float open = lampOpen(i, p + side * 0.04 - glowing.at[i].xyz);
     if (character) open = sunlitSkin(open);
     if (open <= 0.0) continue;
-    vec3 light = glowing.colour[i].rgb * (strength * open);
+    vec3 colour = glowing.colour[i].rgb;
+    float most = max(colour.r, max(colour.g, max(colour.b, 0.0001)));
+    vec3 light = colour * pow(max(colour / most, vec3(0.001)), vec3(1.4 * x)) * (strength * open);
     // A lamp on a wall lights the wall around it too, as its flame is no
     // point and the room sends light back.
     sum.light += light * mix(clamp(dot(l, soft), 0.0, 1.0), 1.0, 0.4);

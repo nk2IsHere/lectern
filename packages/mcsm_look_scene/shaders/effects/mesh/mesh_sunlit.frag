@@ -150,8 +150,16 @@ void main() {
     // A place that sees little of the sky has the light of its room.
     around = mix(sky * open, back, mix(1.0, sunlit.shade.y, open));
     float warm = (baked.r - baked.b) / max(baked.r, 0.0001);
-    lampLit = smoothstep(0.45, 0.8, warm) * (1.0 - shadow * smoothstep(0.0, 0.1, facing));
-    around = mix(around, baked * (sunlit.skin.z * (1.0 - 0.65 * blocks.cover)), lampLit);
+    float hue = sunlit.skin.w;
+    lampLit = smoothstep(hue, hue + 0.4, warm) * (1.0 - shadow * smoothstep(0.0, 0.1, facing));
+    vec3 lampLight = baked * (sunlit.skin.z * (1.0 - 0.65 * blocks.cover));
+    if (hue < 0.0) {
+      // The sky adds itself to the light of the lamps, also where they left a
+      // place black.
+      lampLit = 1.0;
+      lampLight += sky * (mix(0.4, 1.0, open) * (1.0 - 0.8 * blocks.cover));
+    }
+    around = mix(around, lampLight, lampLit);
   }
 
   vec3 sun = sunlit.colour.rgb * share;
