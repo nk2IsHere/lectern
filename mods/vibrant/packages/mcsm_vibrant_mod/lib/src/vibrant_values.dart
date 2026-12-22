@@ -4,6 +4,7 @@ import 'package:mcsm_look/mcsm_look.dart' show LookGrade;
 import 'package:yaml/yaml.dart';
 
 import 'fog_values.dart';
+import 'sky_values.dart';
 
 /// The values of the look for a scene. A new object changes nothing.
 class VibrantValues {
@@ -29,6 +30,7 @@ class VibrantValues {
   List<double> lift = const [0, 0, 0];
 
   final fog = FogValues();
+  final skyPaint = SkyValues();
 
   /// Reads the values of [scene] with [read], which returns the text of a
   /// file of the look's folder. They are the ones of `moods/default.yml`,
@@ -181,6 +183,13 @@ class VibrantValues {
       default:
         if (name.startsWith('fog.') && fog.set(name.substring(4), number())) {
           return;
+        }
+        if (name.startsWith('sky.')) {
+          final key = name.substring(4);
+          final known = value is List
+              ? skyPaint.setColour(key, tint())
+              : skyPaint.set(key, number());
+          if (known) return;
         }
         throw FormatException('$where is no value of the look.');
     }

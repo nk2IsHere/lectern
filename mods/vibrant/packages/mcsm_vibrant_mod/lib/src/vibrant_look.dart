@@ -9,6 +9,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'material_table.dart';
 import 'vibrant_fog.dart';
+import 'vibrant_sky.dart';
 import 'vibrant_values.dart';
 
 /// The look's name in the option [FrameLooks.key].
@@ -49,6 +50,7 @@ class VibrantPasses extends FrameLookPasses {
 
   VibrantValues _values = VibrantValues();
   final _fog = VibrantFog();
+  final _sky = VibrantSky();
 
   String? _scene;
   String? _problem;
@@ -138,6 +140,7 @@ class VibrantPasses extends FrameLookPasses {
   @override
   void afterOpaque(LookInputs f) {
     if (f.scene != _scene || f.displayValues != _displayValues) _read(f);
+    _sky.add(f, _values.skyPaint);
     _fog.add(f, _values.fog);
   }
 

@@ -10,8 +10,10 @@ import 'src/vibrant_look.dart';
 
 export 'src/fog_values.dart';
 export 'src/material_table.dart';
+export 'src/sky_values.dart';
 export 'src/vibrant_fog.dart';
 export 'src/vibrant_look.dart';
+export 'src/vibrant_sky.dart';
 export 'src/vibrant_values.dart';
 
 /// The mod's folder, or null when the game folder does not point to it with

@@ -114,3 +114,18 @@ fog:
   # lamp.
   lamps: 1.0
   largest_lamp: 60
+sky:
+  # The share of the painted sky that the two colours replace, up to 1, with the colour above and at the horizon in
+  # linear light and the height over the horizon in which they blend.
+  share: 0.0
+  zenith: [0.1, 0.25, 0.7]
+  horizon: [0.45, 0.6, 0.8]
+  blend: 0.25
+  # The strength of the glow around the disc of the sun or the moon, its colour and its size. The glow also colours the
+  # clouds near the disc.
+  halo: 0.0
+  halo_colour: [1.0, 0.85, 0.6]
+  halo_size: 1.0
+  # The share of the horizon's colour that a thing takes per 100 metres, from haze_from metres on.
+  haze: 0.0
+  haze_from: 40

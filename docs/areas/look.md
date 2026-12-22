@@ -472,6 +472,11 @@ files again when an option of the look changes. The passes at 3840 by 2160 are t
 
 The bloom and the compose replace the glow, which is eight passes with a composite at full size in S2.
 
+The sky of a mood (`vibrant_sky.dart`, `sky.frag`) is one full-screen draw before the fog. It lays a glow around the
+disc of the sun or the moon, which `LookLight.disc` gives from the place of the agent `obj_skydomeSoluna`. The glow
+also colours the clouds near the disc. Things far away take the colour of the horizon by their distance. Two colours
+can replace a share of the painted sky.
+
 The fog of the look draws in S2 only, since S1's frames have no light list. The scene's own height fog stays in the main
 pass with its colour and distance. The look adds the light that the air scatters and hides what is behind it by the same
 air. Its passes run in `afterOpaque`. The sky's clouds and painted backgrounds are drawn before it. The other blended

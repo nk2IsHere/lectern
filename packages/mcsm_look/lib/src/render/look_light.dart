@@ -44,6 +44,10 @@ final class LookLight {
   final keyColour = Float64List(3), keyDirection = Float64List(3);
   int cascades = 0;
 
+  /// The direction from the camera to the disc of the sun or the moon in the
+  /// sky, or zeros for a scene that shows none.
+  final disc = Float64List(3);
+
   /// The layer of cascade c in the shadow maps in the bits from 6 · c on.
   int cascadeLayers = 0;
 
@@ -78,7 +82,7 @@ final class LookLight {
     cascades = cascadeLayers = 0;
     fogDensity = fogStart = fogOpacity = 0;
     for (var i = 0; i < 3; i++) {
-      keyColour[i] = keyDirection[i] = shadowBias[i] = 0;
+      keyColour[i] = keyDirection[i] = shadowBias[i] = disc[i] = 0;
       fogColour[i] = ambient[i] = 0;
     }
     for (var i = 0; i < 4; i++) {

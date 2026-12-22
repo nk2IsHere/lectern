@@ -2,3 +2,4 @@
 fog: {sun: 4.0, ambient: 0.25}
 light: {sun: 1.05, ambient: [1.5, 1.55, 1.7]}
 grade: {share: 0.85, shoulder: 0.35, lift: [0.006, 0.006, 0.011]}
+sky: {halo: 1.6, halo_colour: [1.0, 0.62, 0.3], halo_size: 1.4, horizon: [0.72, 0.48, 0.28], haze: 0.35}
