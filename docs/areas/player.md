@@ -1623,6 +1623,14 @@ Each folder is under `$MCSM_DATA/evidence/`.
   checks and refuses a zip through `mcsm mods check`, shows the Mods page and plays Ep204 with a pack of 400 textures
   and the example mod, unattended. Not checked: the system's dialogs and Open Folder on Windows and macOS, a pad on this
   tab, Copy Error's clipboard, a newer version over an installed mod and the frame times with a mod's screen open.
+- The player scripts, checked in the Linux build with real keys and a real mouse at 1920 by 1080
+  (`$MCSM_DATA/evidence/player-scripts/`): the keys, the speed, the stopped clock and the run ahead, the row and the page
+  in the main menu, a click on a choice that a mod draws, a start at a point from the main menu and of Ep202 in play
+  after the popup, a moved camera, eased cuts, colours, a fade and options. The save files of the other playthrough keep
+  their bytes. Three recordings of Ep201 with scripts (44, 103 and 168 s) replay to the same events without the mods.
+  Not checked: a pad, the events `saved` and `episodeEnd`, a replaced health bar, clicks in the world with a moved
+  camera, every eased cut of an episode by eye, the colours with the HDR output, the frame times at 4K with the example
+  on, Season One, Windows and macOS.
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
   live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its
