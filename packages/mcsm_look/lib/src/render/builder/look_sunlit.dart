@@ -18,6 +18,15 @@ const _sunTextures = [TargetTexture('sun_near'), TargetTexture('sun_far')];
 const _sunTexels = 2048;
 const _sunReach = [24.0, 160.0];
 
+/// The far map keeps its place while the camera moves inside of a step of this
+/// many units.
+const _sunStep = 16.0;
+
+/// A kept map is drawn in this many frames after a change and again after so
+/// many others. A plan that never reached the GPU thus leaves no old map for
+/// long.
+const _sunAgain = 3, _sunRests = 30;
+
 /// Half of the reach along the light. What stands farther towards the sun,
 /// such as painted mountains, casts nothing.
 const _sunDepth = 160.0;
@@ -45,12 +54,20 @@ final class _SunMap {
   final eye = Vector3.zero();
   final draws = KeptList<DrawPlan>();
   final onces = KeptList<_DrawOnce>();
+
+  /// The draws of the sets that the map holds, and the frames since they or
+  /// its place changed.
+  final sets = <DrawPlan>[];
+  int age = 0;
   List<Attachment>? colors;
   Attachment? depth;
 }
 
 /// The look's surfaces and the light that they gave the shown scene last.
 final class _SunlitState {
+  /// The far map that the target holds.
+  static _SunMap? drawn;
+
   SurfaceLook? surfaces;
   String? scene;
   _Sunlit? light;
@@ -207,17 +224,70 @@ extension _TtSunlit on LookPasses {
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     for (var k = 0; k < _sunMaps.length; k++) {
-      _fitSun(lit, k, camera);
-      passes.add(_sunPass(lit, k, agents, targets));
+      final moved = _fitSun(lit, k, camera);
+      targets
+        ..[_sunMaps[k]] = _spec(_sunTexels, _sunTexels, 'R32_FLOAT')
+        ..[_sunDepths[k]] = _spec(
+          _sunTexels,
+          _sunTexels,
+          'D32_FLOAT_S8X24_UINT',
+        );
+      if (k == 1 && _holdsSun(lit.maps[k], agents, moved)) continue;
+      passes.add(_sunPass(lit, k, agents));
     }
     final bytes = _slots.roleCopy(lit.role, lit.blockBytes);
     giveRole(_frameBlocks, lit.role, bytes);
     return passes;
   }
 
+  /// Whether the target still holds [map], the far one, whose place [moved].
+  /// It holds what stands still. What moves far away casts nothing, as the
+  /// map would be new in every frame.
+  bool _holdsSun(_SunMap map, List<_ShadowAgent> agents, bool moved) {
+    final sets = map.sets;
+    var n = 0, same = !moved && identical(_SunlitState.drawn, map);
+    for (var ai = 0; ai < agents.length; ai++) {
+      final a = agents[ai];
+      if (!a.rests) continue;
+      for (var si = 0; si < a.sets.length; si++) {
+        final set = a.sets[si];
+        if (set.hull || !_castsSun(set)) continue;
+        if (n == sets.length) {
+          // alloc: a set more than before
+          sets.add(set.draw);
+          same = false;
+        } else if (!identical(sets[n], set.draw)) {
+          if (!_sameShape(sets[n], set.draw)) same = false;
+          sets[n] = set.draw;
+        }
+        n++;
+      }
+    }
+    if (n != sets.length) {
+      sets.length = n;
+      same = false;
+    }
+    _SunlitState.drawn = map;
+    map.age = same && map.age < _sunRests ? map.age + 1 : 0;
+    return map.age >= _sunAgain && !LookPasses.wholePlans;
+  }
+
+  /// Whether [a] and [b] draw the same triangles of the same thing. Water has
+  /// a new draw for each step of its texture.
+  static bool _sameShape(DrawPlan a, DrawPlan b) {
+    final g = a.geometry, h = b.geometry;
+    return a.label == b.label &&
+        g is DrawMeshGeometry &&
+        h is DrawMeshGeometry &&
+        g.mesh == h.mesh &&
+        g.firstIndex == h.firstIndex &&
+        g.indexCount == h.indexCount;
+  }
+
   /// Places map [k] before the camera on whole texels, which keeps the
-  /// shadows still while the camera moves, and writes its rows.
-  void _fitSun(_Sunlit lit, int k, MirroredCamera camera) {
+  /// shadows still while the camera moves, and writes its rows. Returns
+  /// whether it moved.
+  bool _fitSun(_Sunlit lit, int k, MirroredCamera camera) {
     final s = lit.toward, half = _sunReach[k];
     // Across the light, level first.
     final map = lit.maps[k], across = map.eye..setValues(s.z, 0, -s.x);
@@ -230,9 +300,14 @@ extension _TtSunlit on LookPasses {
     final ux = s.y * rz, uy = s.z * rx - s.x * rz, uz = -s.y * rx;
     // The camera is in the mirrored frame.
     final p = camera.position, f = camera.forward, ahead = half * 0.7;
-    final cx = p.x + f.x * ahead,
+    var cx = p.x + f.x * ahead,
         cy = p.y + f.y * ahead,
         cz = -(p.z + f.z * ahead);
+    if (k == 1) {
+      cx = (cx / _sunStep).roundToDouble() * _sunStep;
+      cy = (cy / _sunStep).roundToDouble() * _sunStep;
+      cz = (cz / _sunStep).roundToDouble() * _sunStep;
+    }
     final texel = 2 * half / _sunTexels;
     final cr = ((cx * rx + cz * rz) / texel).roundToDouble() * texel;
     final cu = ((cx * ux + cy * uy + cz * uz) / texel).roundToDouble() * texel;
@@ -252,6 +327,7 @@ extension _TtSunlit on LookPasses {
       (cs + _sunDepth) * d,
     );
     map.eye.setValues(cx, cy, -cz);
+    final m = map.toNdc.storage, x = m[12], y = m[13], z = m[14], r = m[0];
     // The clip space of a mirrored place, by columns.
     map.toNdc.setValues(
       rx / half,
@@ -271,22 +347,16 @@ extension _TtSunlit on LookPasses {
       (cs + _sunDepth) * d,
       1,
     );
+    return x != m[12] || y != m[13] || z != m[14] || r != m[0];
   }
 
-  RenderPassPlan _sunPass(
-    _Sunlit lit,
-    int k,
-    List<_ShadowAgent> agents,
-    Map<String, TargetSpec> targets,
-  ) {
+  RenderPassPlan _sunPass(_Sunlit lit, int k, List<_ShadowAgent> agents) {
     final name = _sunMaps[k], map = lit.maps[k];
-    targets
-      ..[name] = _spec(_sunTexels, _sunTexels, 'R32_FLOAT')
-      ..[_sunDepths[k]] = _spec(_sunTexels, _sunTexels, 'D32_FLOAT_S8X24_UINT');
     map.draws.clear();
     map.onces.clear();
     for (var ai = 0; ai < agents.length; ai++) {
       final sets = agents[ai].sets;
+      if (k == 1 && !agents[ai].rests) continue;
       for (var si = 0; si < sets.length; si++) {
         final set = sets[si];
         if (set.hull || !_castsSun(set)) continue;

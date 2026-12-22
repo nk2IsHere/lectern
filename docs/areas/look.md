@@ -494,6 +494,9 @@ In a scene whose light is baked into its textures a look can give a light of its
 - **Sun.** Its direction is that of the scene's first shadow light. Two maps of 2048 texels a side hold every opaque set,
   one 48 units wide around the camera and one 320 units wide (`sun_near`, `sun_far`). The shadows take whole texels, as
   in S2. Sets that the table gives the shipped light, such as the sky, cast nothing.
+  The far map holds only what stands still and stays from frame to frame. It is drawn again when a set comes, goes or
+  starts to move, when the camera leaves its step of 16 units, and twice a second besides. A tool that draws one plan
+  alone sets `LookPasses.wholePlans`.
 - **Shade.** The sky gives light by direction. The baked map tells how much of the sky a place sees and keeps a share of
   its own colour in the shade, which stands for bounce light. A place in the new sun leaves the map's own sun out.
 - **Leaves.** The depth of a place behind the first thing that the sun meets gives the light that falls through a crown.

@@ -424,6 +424,10 @@ class LookPasses extends PassSet {
   /// scale): a render camera's aspect when its own is 0.
   double _windowAspect = 16 / 9;
 
+  /// Whether each plan draws all that it reads, also what the last frame's
+  /// target still holds. A tool that draws one plan alone sets it.
+  static bool wholePlans = false;
+
   /// The look's light on the shown scene (look_sunlit.dart), null for a
   /// scene that keeps its baked light and in the other views.
   _Sunlit? _sunlit;

@@ -220,7 +220,9 @@ extension _TtAgentDraws on LookPasses {
     final caster = _ShadowAgent(look, null, {
       for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture),
     });
-    caster.inView = inView;
+    caster
+      ..inView = inView
+      ..rests = w.rests;
     _wantCorners(a, scale, _casterMeshes(kept), binds, caster);
     // Each translucent draw's set, -1 for a set's depth before it.
     final translucentSubs = <int>[];

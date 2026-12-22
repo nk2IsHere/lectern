@@ -76,11 +76,13 @@ void main() {
   vec3 normal = side, soft = side;
   float relief = v.relief * sunlit.horizon.w * (1.0 - smoothstep(0.2, 0.45, g.footprint));
   if (relief > 0.0) {
-    vec2 slopes = litSlopes(fract(g.at), here,
-                            litHeight(toLight(diffuseLevel((cell - vec2(1.0, 0.0)) * g.texel, 0.0).rgb)),
-                            litHeight(toLight(diffuseLevel((cell + vec2(1.0, 0.0)) * g.texel, 0.0).rgb)),
-                            litHeight(toLight(diffuseLevel((cell - vec2(0.0, 1.0)) * g.texel, 0.0).rgb)),
-                            litHeight(toLight(diffuseLevel((cell + vec2(0.0, 1.0)) * g.texel, 0.0).rgb)));
+    // Only the neighbours whose bevel this pixel is on are read.
+    vec2 inside = fract(g.at), to = mix(vec2(-1.0), vec2(1.0), step(0.5, inside));
+    bvec2 bevel = greaterThan(abs(inside - 0.5), vec2(0.25));
+    float beside = here, above = here;
+    if (bevel.x) beside = litHeight(toLight(diffuseLevel((cell + vec2(to.x, 0.0)) * g.texel, 0.0).rgb));
+    if (bevel.y) above = litHeight(toLight(diffuseLevel((cell + vec2(0.0, to.y)) * g.texel, 0.0).rgb));
+    vec2 slopes = 2.0 * to * vec2(litStep(here, beside), litStep(here, above));
     vec3 tilt = slopes.x * g.u / max(length(g.u), 1e-9) + slopes.y * g.v / max(length(g.v), 1e-9);
     normal = normalize(side - relief * tilt);
     soft = normalize(side - 0.33 * relief * tilt);
@@ -101,8 +103,13 @@ void main() {
     side = normalize(side + dFdx(side) * middle.x + dFdy(side) * middle.y);
     normal = soft = side;
     facing = clamp(dot(l, side), 0.0, 1.0);
-    if (share > 0.0 && facing > 0.0) shadow = sunlitSkin(sunlitSoft(p, side)) * step(0.01, sunlitSoft(p, side));
-  } else if (share > 0.0 && (facing > 0.0 || leaf)) shadow = sunlitShadow(g, p, side * (dot(l, side) < 0.0 ? -1.0 : 1.0));
+    if (share > 0.0 && facing > 0.0) {
+      float open = sunlitSoft(p, side);
+      shadow = open < 0.01 ? 0.0 : sunlitSkin(open);
+    }
+  } else if (share > 0.0 && dot(l, side) > 0.0) {
+    shadow = sunlitShadow(g, p, side);
+  }
 
   // The light of the scene's own lamps, which has no sun in it.
   vec4 lit4 = max(v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y, vec4(0.0));
@@ -148,8 +155,11 @@ void main() {
   float strongest = max(albedo.r, max(albedo.g, albedo.b));
   vec3 tint = mix(vec3(1.0), albedo / max(strongest, 0.001), leaf ? 0.9 : 0.35);
   vec3 gleam = mix(vec3(1.0), tint * here * (0.4 + 0.8 * bright), max(grain, leaf ? 0.8 : 0.0));
-  vec3 specular = sunlitHighlight(f0, roughness, normal, toEye, l) * gleam * sun *
-                  (shadow * smoothstep(0.0, 0.05, dot(l, side)) * sunlit.colour.w * (leaf ? 0.4 : 1.0));
+  vec3 specular = vec3(0.0);
+  if (shadow > 0.0) {
+    specular = sunlitHighlight(f0, roughness, normal, toEye, l) * gleam * sun *
+               (shadow * smoothstep(0.0, 0.05, dot(l, side)) * sunlit.colour.w * (leaf ? 0.4 : 1.0));
+  }
   if (leaf) {
     // The sun falls through the leaves before the place, less the more there
     // are of them, and most of it goes on in its direction.
