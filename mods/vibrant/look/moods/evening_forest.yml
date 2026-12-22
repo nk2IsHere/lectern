@@ -3,8 +3,8 @@ bloom: {bright: 0, highlights: 0.3}
 grade: {share: 0.6, saturation: 1.1}
 light: {through: 2.0}
 # Beams through the trees and clear air inside, where no even light of the air is.
-fog: {density: 0.002, scene_share: 0, height_falloff: 0.02, sun: 0.4, ambient: 0, whiten: 0, anisotropy: 0.65, distance: 120, sky: 0}
-sky: {share: 0.5, zenith: [0.3, 0.26, 0.8], horizon: [0.8, 0.4, 0.4], blend: 0.22, halo: 0.18, halo_colour: [1.0, 0.55, 0.25], halo_size: 1.2, haze: 0.12, haze_from: 50}
+fog: {density: 0.002, scene_share: 0, height_falloff: 0.02, sun: 0.25, ambient: 0, whiten: 0, anisotropy: 0.65, distance: 120, sky: 0}
+sky: {share: 0.5, zenith: [0.3, 0.26, 0.8], horizon: [0.8, 0.4, 0.4], blend: 0.22, halo: 0.1, halo_colour: [1.0, 0.55, 0.25], halo_size: 1.2, haze: 0.08, haze_from: 60}
 # The light in the place of a baked one, in linear light with 1 for the light that shows a white block as white. A mood
 # without a sun here keeps the baked light.
 relight:

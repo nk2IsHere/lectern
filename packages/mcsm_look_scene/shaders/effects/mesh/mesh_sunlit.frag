@@ -173,12 +173,15 @@ void main() {
   specular += sunlitReflectance(f0, roughness, clamp(dot(normal, toEye), 0.0, 1.0)) * mirrored * (polish * sunlit.zenith.w);
 
   vec3 light = albedo * (1.0 - v.metalness) * diffuse + specular;
-  light += toLight(emissiveTexel(GetUV0()).rgb * d.rgb * material_params.lm.w);
+  vec3 glow = toLight(emissiveTexel(GetUV0()).rgb * d.rgb * material_params.lm.w);
+  light += glow;
   if (v.emissive > 0.0) {
     light = mix(light, (albedo + 0.03) * v.emissive,
                 smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b))));
   }
-  vec3 colour = toScreen(sunlitShoulder(light));
+  // What the scene lights and glows by itself keeps its brightness.
+  vec3 own = min(albedo * (lamps + around) + glow, light);
+  vec3 colour = toScreen(max(sunlitShoulder(light), own));
   if (!outdoors && !v.character) colour *= sunlitSkin(ownShadow(vec2(0.0)));
 
   float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
