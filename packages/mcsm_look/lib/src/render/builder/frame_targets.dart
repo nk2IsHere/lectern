@@ -41,6 +41,12 @@ abstract final class TargetNames {
   /// glass read.
   static const lookBehind = 'lookBehind';
 
+  /// The smaller copy with mips that a look's smooth surfaces reflect.
+  static const lookMirror = 'lookMirror';
+
+  /// The lengths and the shares of the rays of those reflections.
+  static const lookTrace = 'lookTrace';
+
   /// The clustered light grid the main pass reads per tile and depth slice.
   static const lightGrid = 'lightGrid';
 

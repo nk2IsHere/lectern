@@ -137,6 +137,33 @@ void main() {
     expect((y & 4095, y >> 12), (2048, 4095));
   });
 
+  test('the range of a texture is where the normal map leaves room', () {
+    final block = Uint8List(standardBlockRows * 16);
+    SurfaceBits.pack(
+      const SurfaceValues(brightRoughness: 0, darkRoughness: 0),
+      block,
+      range: (dark: 0.25, bright: 0.75),
+    );
+    final floats = block.buffer.asFloat32List();
+    // Four rows of values and one of bits come before the transforms, of two
+    // rows for each field.
+    const row = (5 + 1 * 2 + 1) * 4;
+    expect((SurfaceBits.dark, SurfaceBits.bright), (row + 2, row + 3));
+    expect((floats[row + 2], floats[row + 3]), (0.25, 0.75));
+    // An atlas has no range of its own.
+    block.fillRange(0, block.length, 0);
+    SurfaceBits.pack(
+      const SurfaceValues(brightRoughness: 0, darkRoughness: 0, mixed: true),
+      block,
+      range: (dark: 0.25, bright: 0.75),
+    );
+    expect((floats[row + 2], floats[row + 3]), (0, -1));
+    expect(
+      glsl,
+      contains('standardTransform(STANDARD_FIELD_NORMAL * 2 + 1).zw'),
+    );
+  });
+
   test('glass has its values in the place of the metalness and the leaf', () {
     final block = Uint8List(standardBlockRows * 16);
     SurfaceBits.pack(
@@ -204,10 +231,11 @@ void main() {
       2 | 9 << 4,
     );
     expect(
-      _rows(own.substring(0, own.indexOf('vec2 sFogParams'))) * 4 - 1,
+      _rows(own.substring(0, own.indexOf('float lookMirror;'))) * 4 - 1,
       SurfaceLight.skinAt,
     );
     expect(own, matches(r'vec3 sShadowColor;[^;]*uint lookSkin;'));
+    expect(SurfaceLight.mirrorAt, SurfaceLight.skinAt + 1);
     scene[SurfaceLight.skinAt] = 0;
     expect(scene.sublist(8, 70), everyElement(0));
     // The strength, the cells, the speed and the share under water.

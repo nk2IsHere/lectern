@@ -10,6 +10,7 @@ import '../tables/effect_table.g.dart';
 import 'clustered_effect.dart';
 import 'effect_programs.dart';
 import 'gbuffer_effect.dart' show depthRecord;
+import 'look_mirror.dart' show mirrorConstant;
 import 'shadow_effect.dart';
 import 'water_effect.dart' show drawsWater;
 
@@ -47,6 +48,7 @@ bool litDraws(
 /// the light of mesh_clustered. With [glass] it refracts the scene behind it.
 /// With [bounce] the look's probes take the place of the lightmap, of
 /// Enlighten and of the ambient colours.
+/// [reflect] chooses the march of its reflections ([SurfaceLook.reflections]).
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect litEffect(
   DepthEffect had,
@@ -57,6 +59,7 @@ DepthEffect litEffect(
   bool shipped = false,
   bool glass = false,
   bool bounce = false,
+  int reflect = 0,
 }) {
   final lightmap = !bounce && key.staticBits & lgtTexture != 0;
   final enlighten = !bounce && key.dynamicBits & enlTexture != 0;
@@ -90,7 +93,7 @@ DepthEffect litEffect(
     program: EffectProgram(
       had.program.vertex,
       pixel,
-      air ? _airConstants(had, adds, shipped) : had.program.constants,
+      _constantsOf(had, air: air, adds: adds, shipped: shipped, reflect),
     ),
     vertex: had.vertex,
     pixel: true,
@@ -145,15 +148,33 @@ int airBlend(int mode) => switch (mode) {
   _ => 0,
 };
 
-/// The constants of [had] with ADDS and SHIPPED after them.
-Float32List _airConstants(DepthEffect had, bool adds, bool shipped) {
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
+/// The constants of [had] with ADDS and SHIPPED after them in a form with
+/// [air] and with REFLECT after those.
+Float32List? _constantsOf(
+  DepthEffect had,
+  int reflect, {
+  required bool air,
+  required bool adds,
+  required bool shipped,
+}) {
   final own = had.program.constants;
-  final out = Float32List(8);
+  if (!air && reflect == 0) return own;
+  final out = Float32List(reflect == 0 ? 8 : mirrorConstant + 1);
   if (own != null) out.setAll(0, own);
-  return out
-    ..[6] = adds ? 1 : 0
-    ..[7] = shipped ? 1 : 0;
+  if (air) {
+    out
+      ..[6] = adds ? 1 : 0
+      ..[7] = shipped ? 1 : 0;
+  }
+  if (reflect != 0) out[mirrorConstant] = reflect.toDouble();
+  return out;
 }
+
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
+/// The constants of [had] with REFLECT.
+Float32List? reflectConstants(DepthEffect had, int reflect) =>
+    _constantsOf(had, reflect, air: false, adds: false, shipped: false);
 
 /// The start of the ids of mesh_lit's pixel stages.
 const litPrograms = 'mesh/mesh_lit.';

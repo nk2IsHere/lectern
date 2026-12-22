@@ -3,6 +3,8 @@
 // in the shipped shading. The highlight has no division by pi for this
 // reason. The diffuse light keeps the shipped terms, which keep the balance
 // of the scene.
+#include "bodies/look_mirror.glsl"
+
 struct LitSum {
   vec3 diffuse;
   vec3 specular;
@@ -34,8 +36,9 @@ vec3 litReflectance(vec3 f0, float roughness, float nv) {
   vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
   float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
   vec2 ab = vec2(-1.04, 1.04) * a + r.zw;
-  // A black metal has no reflection at the edge either.
-  return f0 * ab.x + ab.y * clamp(20.0 * f0, 0.0, 1.0);
+  // A black metal has no reflection at the edge either. Water has all of its
+  // own there, of which the plain sky shows a part.
+  return f0 * ab.x + ab.y * clamp((REFLECT > 0.5 ? 50.0 : 20.0) * f0, 0.0, 1.0);
 }
 
 // The light that a surface of [roughness] reflects from direction [r], as a
@@ -163,7 +166,10 @@ vec4 litHardShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, bool sol
 float litSkin(float soft) {
   float levels = float((Scene.lookSkin >> 8u) & 15u);
   float least = 1.0 - float(Scene.lookSkin & 255u) / 255.0;
-  return mix(least, 1.0, levels > 0.0 ? floor(soft * levels + 0.5) / levels : soft);
+  // The step between two levels has a small width. A hard one would turn the
+  // rounding of the place in a texel into speckles.
+  float at = soft * levels;
+  return mix(least, 1.0, levels > 0.0 ? (floor(at) + smoothstep(0.42, 0.58, fract(at))) / levels : soft);
 }
 #endif
 
@@ -425,6 +431,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #endif
   sum.diffuse += m.diffuse * around;
 
+  if (REFLECT > 0.5 && m.roughness < 0.75) toEye = normalize(Camera.sCameraPosition - m.from);
   float nv = clamp(dot(m.mirror, toEye), 0.0, 1.0);
   float grey = dot(around, vec3(0.3, 0.59, 0.11));
   vec3 to = reflect(-toEye, m.mirror);
@@ -441,6 +448,23 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   // farthest things.
   sky = mix(sky, LightEnv.sLightEnvFogColor, (1.0 - LightEnv.sLightEnvFogMinOpacity) * exp2(-4.0 * abs(to.y)));
 #endif
-  sum.specular += litReflectance(m.f0, m.roughness, nv) * sky * (m.polish * Scene.lookZenith.w);
+  vec3 share = litReflectance(m.f0, m.roughness, nv) * (m.polish * Scene.lookZenith.w);
+#if MIRROR_NOW
+  float drawn = abs(Scene.lookMirror);
+#else
+  float drawn = max(Scene.lookMirror, 0.0);
+#endif
+  if (REFLECT > 0.5 && drawn > 0.0) {
+    // A rough or a weak reflection shows no more than the colour of the sky.
+    drawn *= 1.0 - smoothstep(0.55, 0.75, m.roughness);
+    drawn *= smoothstep(0.015, 0.04, max(share.r, max(share.g, share.b)));
+    if (drawn > 0.0) {
+      // The ray must leave the side of the block.
+      to = normalize(to + m.side * max(0.02 - dot(to, m.side), 0.0));
+      vec4 seen = mirrorOf(m.from, to, m.roughness * m.roughness);
+      sky = mix(sky, seen.rgb, seen.a * drawn);
+    }
+  }
+  sum.specular += share * sky;
   return sum;
 }

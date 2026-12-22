@@ -2,6 +2,7 @@ part of 'mesh_draws.dart';
 
 /// The light blocks of group [group], variant [variant]: BufferLightEnv,
 /// BufferLightAmbient and BufferLightEnvData_High (formats/s2/lighting.md).
+/// With [_openLamps] in [variant] the local lights have no shadows.
 Map<String, Uint8List> drawLightBlocks(BuildFrame f, int group, int variant) =>
     _cachesOf(f).lights[group * 8 + variant] ??= _newLightBlocks(
       f,
@@ -25,7 +26,7 @@ Map<String, Uint8List> _newLightBlocks(BuildFrame f, int group, int variant) {
       m[6]!,
       f.lights,
       group: group,
-      variant: variant,
+      variant: variant & ~_openLamps,
       cameraY: f.cameraState.position[1],
       keyShadow: f.keyShadow,
       scratch: true,
@@ -37,7 +38,11 @@ Map<String, Uint8List> _newLightBlocks(BuildFrame f, int group, int variant) {
   );
   // Made once a frame (it reads no group or variant), and last
   // frame's block again while its bytes hold.
-  final high = _cachesOf(f).envDataHigh ??= _envDataHigh(f);
+  final caches = _cachesOf(f);
+  final shadowed = caches.envDataHigh ??= _envDataHigh(f);
+  final high = variant & _openLamps == 0
+      ? shadowed
+      : caches.openDataHigh ??= _openDataHigh(f, shadowed);
   final had = kept.blocks;
   if (had != null &&
       identical(had['BufferLightEnv'], env) &&
@@ -93,6 +98,38 @@ Uint8List _envDataHigh(BuildFrame f) {
   final kept = _keptEnvHigh[f.source] ??= _KeptBlock();
   return kept.give(f.context.slots, bytes);
 }
+
+/// The bit of a light variant for a character's draw by a library form in a
+/// look with one shade per texel. That form reads a lamp's shadow with a soft
+/// edge, thus its lamps have none.
+const _openLamps = 4;
+
+/// The light list [shadowed] without the shadows of its lights.
+Uint8List _openDataHigh(BuildFrame f, Uint8List shadowed) {
+  // alloc: once per view
+  final kept = _keptOpenHigh[f.source] ??= _KeptOpen(shadowed.length);
+  final words = kept.words;
+  // alloc: a view of the block, in the frames that draw such a character
+  words.setAll(0, Uint32List.sublistView(shadowed));
+  final at = f.index.members[15]!['sLightEnvShadowViewportData']!.offset;
+  for (final rec in f.lights.records) {
+    words[at + rec.slot * 4 + 2] |= 0xff;
+  }
+  return kept.block.give(f.context.slots, kept.bytes);
+}
+
+/// A view's light list without shadows.
+final class _KeptOpen {
+  // alloc: once per view
+  _KeptOpen(int bytes) : words = Uint32List(bytes ~/ 4);
+  final Uint32List words;
+  // alloc: once per view
+  late final bytes = Uint8List.sublistView(words);
+  // alloc: once per view
+  final block = _KeptBlock();
+}
+
+final _keptOpenHigh = Expando<_KeptOpen>('kept open lamps');
 
 final _keptEnvHigh = Expando<_KeptBlock>('kept env data high');
 

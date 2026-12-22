@@ -80,6 +80,26 @@ class VibrantSettings extends UiSettingsExtension {
               'takes more of the GPU. The default is Medium.',
         ),
         UiSettingChoice(
+          'vibrantReflections',
+          'Reflections',
+          values: const ['Off', 'Medium', 'High'],
+          index: switch (prefs[vibrantReflectionsKey]) {
+            'off' => 0,
+            'high' => 2,
+            _ => 1,
+          },
+          defaultIndex: 1,
+          onChanged: (i) => options.setPref(
+            vibrantReflectionsKey,
+            const ['off', null, 'high'][i],
+          ),
+          description:
+              'Water, glass, metal and polished stone show what is on the '
+              'screen around them. Off leaves them the colours of the sky. '
+              'High finds thin things too and takes more of the GPU. The '
+              'default is Medium.',
+        ),
+        UiSettingChoice(
           'vibrantBounce',
           'Bounce Light',
           values: const ['Off', 'Medium', 'High'],

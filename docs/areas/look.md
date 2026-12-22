@@ -394,8 +394,14 @@ draw anew (`takeSurfaces`).
 
 `mesh_lit` works like this.
 
-- **Texels** (`bodies/lit_material.glsl`). The brightness of a texel gives its height and, against the mean of the 16
-  texels around it, its roughness. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
+- **Texels** (`bodies/lit_material.glsl`). The brightness of a texel gives its height and its roughness, linear from the
+  darkest to the brightest texel of its texture between the two values of `materials.yml`. `texture_range.dart` reads
+  the two ends from a block's texture of up to 256 texels a side when its first draw is made. The standard block holds
+  them in the unused half of the normal map's transform. In an atlas of many blocks (`mixed`) a texel compares with the
+  mean of the 16 texels around it. The bright texels of stone and bricks mirror the sky and the joints stay dull for
+  this reason. Grey blocks of an atlas count as stone. Its specular map gives gold, iron, copper and glazed clay their
+  roughness and metalness (`litMixed`). It is black, or white in the sea temple, where the artists drew nothing. The
+  normal maps of the atlases are flat but for a few blocks, thus flat texels keep the bevel. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
   another height. The shader reads the four neighbours and derives the bevel from the place inside the texel. A normal
   map from the cook would need sixteen texels for each texel of the texture to hold the same edge and would miss the
   textures of packs. The bevel fades out where a texel gets smaller than about three pixels.
@@ -406,6 +412,15 @@ draw anew (`takeSurfaces`).
   a GGX highlight. Leaves add a little light from behind. The reflection is a sky of three colours with a skyline and
   clouds, scaled by the light of the surroundings at the surface. A capture of the scene's sky dome would need a cube
   map with a filter per scene.
+- **Reflections of the scene** (`SurfaceLook.reflections`, `builder/look_mirror.dart`, `bodies/look_mirror.glsl`). A
+  surface with a roughness below 0.75 shows what is on the screen in the place of that sky. `look.panes` holds the sides
+  and the depths of the water and the panes, which the opaque depth lacks. `post/mirror_trace.frag` marches one ray for
+  each cell of a grid of 540 lines through the depth of the opaque scene and stores its length and share. A texel of the
+  base texture has one place, one normal and a small lean by its roughness. It projects its own direction by that length
+  and reads the copy of the scene, so the mirror image steps with the texels. An opaque surface reads the copy of the last
+  frame at the place that the point had there and a blended one the copy of this frame. The first frame after a cut has
+  the computed sky on opaque surfaces for this reason. A ray that leaves the screen takes the blurred edge of the frame,
+  the farther it goes the less, and the computed sky for the rest. One towards the camera has the computed sky alone.
 - **Shadows of the sun and the lamps.** The blocky style reads a shadow at the centre of a cell and takes it as whole
   light or whole shade. A cell is a texel of the base texture, or the part or the group of texels that is closest to the
   look's cells per block. A pixel that covers more than about one cell takes the mean of four cells inside it, which
@@ -426,6 +441,9 @@ draw anew (`takeSurfaces`).
   and the nose readable and the shade steady while a head turns. A hard compare turned it into dark patches. What stands
   farther than a unit of length towards the sun, such as a house, takes the whole sun by one hard compare per texel. The
   ambient occlusion has a power of its own on characters (`light.skin_occlusion`), since it varies inside a texel.
+  A character's part with a custom surface, such as Jesse's gauntlet, keeps the shipped light of its library form, which
+  reads a shadow with a soft edge. Its lamps have no shadows for this reason (`_openLamps`), and those of the sun and of
+  its rig stay soft.
 - **Characters without the scene's lights.** A rig with an `Intensity EnvLight` of 0 gives its members a program without
   the key light and the local lights. The look draws them by the same form, which skips the list of lights for such a
   rig. They have the rig's three lights, the ambient light at the rig's strength, times `light.faces`, and the values of
@@ -467,8 +485,9 @@ values.
   block. The sun and the lamps flash on the texels that mirror them. The cells double with the distance to stay above
   the size of a pixel.
 - **Waves.** The two moving layers of the game's normal map and six sine waves tilt the normals of the reflection and
-  of the refraction. No vertex moves. The reflected sky takes the fog's colour at the horizon and is never darker than a
-  share of the key light, as a place in the shade reflects the sky too.
+  of the refraction. No vertex moves. The mirror image takes flatter waves, one normal per texel near the camera. The
+  reflected sky takes the fog's colour at the horizon and is never darker than a share of the key light, as a place in
+  the shade reflects the sky too.
 - **Caustics** (`bodies/look_caustics.glsl`). A web of lines between moving cells lies on the ground below the water in
   the sun. Each texel of the ground reads it at the place where its light came through the surface. It ends in the
   sun's shadow, on sides of blocks and with the depth. `caustics_below` puts it on every block of a scene that lies
@@ -494,6 +513,9 @@ files again when an option of the look changes. The passes at 3840 by 2160 are t
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
 | `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water or see-through glass |
+| `look.panes` | 960 by 540, at high 1920 by 1080 | R16G16B16A16_FLOAT with a D32 depth | The water and the panes |
+| `lookTrace` | the same | R16G16B16A16_FLOAT | A ray per pixel with up to 16 steps, at high 32, and 5 halvings |
+| `lookMirror 0` to `4` | 1920 by 1080 down to 120 by 67 | R11G11B10_FLOAT | One sample of the scene, then of the mip before |
 | `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The glowing pixels and the highlights, 4 samples of each input |
 | `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
@@ -607,8 +629,11 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
   its own size with metalness, emissive, roughness and height in its channels.
 - S1 has no lit surfaces and its bloom takes the glow of the game's own data alone. S2's custom surfaces other than
   water, such as lava, keep the shipped light.
-- The water and the glass of the vibrant look reflect a computed sky and no blocks. The large window of the Order Hall
-  mirrors little for this reason. The water of `adv_nextTimeOnMC201` and the opaque water of the sea temple's ocean and
+- The reflections of the vibrant look know only what is on the screen. Water under a tree whose top is outside the
+  frame mirrors the edge of the frame instead. Blended things, such as other water, panes and particles, are not in them.
+  A thing that moves shows in opaque surfaces one frame late. S1 has none, as its surfaces are not lit by the look. They
+  were seen in stills from whole plans on Metal. Not checked: the player, motion, Vulkan and the GPU time on the RTX.
+- The water of `adv_nextTimeOnMC201` and the opaque water of the sea temple's ocean and
   treasure room are standard materials and draw with `mesh_lit`. The depth under the water comes from the opaque scene,
   thus an object that is blended has no depth of its own in it. Not checked: the player, motion, the GPU time and the
   water of Ep202, Ep203 and Ep205.

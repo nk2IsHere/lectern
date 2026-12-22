@@ -35,6 +35,7 @@ import 'library_effect.dart';
 import 'linear_depth_effect.dart';
 import 'lit_effect.dart';
 import 'local_shadow_views.dart';
+import 'look_mirror.dart' show paneEffect, panePassType, reflectOf;
 import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'prez_effect.dart';
@@ -518,6 +519,9 @@ class _FrameCaches {
   /// BufferLightEnvData_High: the same for every light group and variant.
   Uint8List? envDataHigh;
 
+  /// The same without the lights' shadows ([_openLamps]).
+  Uint8List? openDataHigh;
+
   KeptMap<List<double>, Uint8List> cinRowsOf(CinRig rig) => cinByRig[rig] ??=
       (_cinRows[rig] ??= KeptMap<List<double>, Uint8List>.identity())..clear();
 
@@ -535,6 +539,7 @@ class _FrameCaches {
     cinRoles.clear();
     lightRolesGiven.clear();
     envDataHigh = null;
+    openDataHigh = null;
     rigs._f = null;
   }
 }

@@ -5,6 +5,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'effect_passes.dart';
 import 'frame_context.dart' show linearClamp;
 import 'frame_targets.dart';
+import 'look_mirror.dart' show mirrorMips, reflectOf;
 import 'mesh_draws.dart' show textureNotRead;
 
 /// The largest LOD every sampler the exe makes allows (its 8.8 fixed-point
@@ -53,10 +54,12 @@ SamplerState textureSampler(
 /// passes' kept draws find the same map.
 Map<String, (TextureRef, SamplerState?)> meshEngineTextures(BuildFrame f) {
   final had = f.engineTextures as _EngineTextures?;
+  final mirrors = reflectOf(f.surfaces) > 0;
   if (had != null &&
       identical(had.depth, f.lightDepthParameters) &&
       identical(had.cascades, f.shadowCascades) &&
-      identical(had.glass, f.glassShadow)) {
+      identical(had.glass, f.glassShadow) &&
+      had.mirrors == mirrors) {
     return had.map;
   }
   final m =
@@ -64,13 +67,16 @@ Map<String, (TextureRef, SamplerState?)> meshEngineTextures(BuildFrame f) {
         f.lightDepthParameters,
         f.shadowCascades,
         f.glassShadow,
+        mirrors,
       )] ??= _engineTextures(
         f,
+        mirrors,
       );
   f.engineTextures = _EngineTextures(
     f.lightDepthParameters,
     f.shadowCascades,
     f.glassShadow,
+    mirrors,
     m,
   );
   return m;
@@ -78,15 +84,22 @@ Map<String, (TextureRef, SamplerState?)> meshEngineTextures(BuildFrame f) {
 
 /// The frame's engine textures with the handed-over textures they hold.
 final class _EngineTextures {
-  _EngineTextures(this.depth, this.cascades, this.glass, this.map);
+  _EngineTextures(
+    this.depth,
+    this.cascades,
+    this.glass,
+    this.mirrors,
+    this.map,
+  );
   final TextureRef? depth, cascades, glass;
+  final bool mirrors;
   final Map<String, (TextureRef, SamplerState?)> map;
 }
 
 final _engineMaps =
     Expando<
       Map<
-        (TextureRef?, TextureRef?, TextureRef?),
+        (TextureRef?, TextureRef?, TextureRef?, bool),
         Map<String, (TextureRef, SamplerState?)>
       >
     >('s2 engine textures by input');
@@ -140,6 +153,10 @@ final _materialInputBlack = (
 );
 
 const _lookAir = (TargetTexture(TargetNames.lookAir), linearClamp);
+const _lookMirror = (
+  TargetTexture(TargetNames.lookMirror, mips: mirrorMips),
+  linearClamp,
+);
 const _lookBehind = (TargetTexture(TargetNames.lookBehind), linearClamp);
 
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
@@ -152,7 +169,10 @@ const _lookBehind = (TargetTexture(TargetNames.lookBehind), linearClamp);
       _ => null,
     };
 
-Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
+Map<String, (TextureRef, SamplerState?)> _engineTextures(
+  BuildFrame f,
+  bool mirrors,
+) => {
   'Sampler_sLightGrid': (
     const TargetTexture(TargetNames.lightGrid, layers: 0),
     null,
@@ -218,6 +238,14 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   'Sampler_sLookAir': _lookAir,
   // Only the water and the glass of a look read it.
   'Sampler_sLookBehind': _lookBehind,
+  // A look without reflections has neither rays nor a copy of the scene.
+  // alloc: once per map
+  'Sampler_sLookTrace': (
+    mirrors ? const TargetTexture(TargetNames.lookTrace) : _noGlass,
+    null,
+  ),
+  // alloc: once per map
+  'Sampler_sLookMirror': mirrors ? _lookMirror : (_noGlass, linearClamp),
   if (f.lightDepthParameters case final t?)
     'sLightEnvDepthParameters': (t, null),
   // Without cascades in the frame no key light has shadow layers, and the

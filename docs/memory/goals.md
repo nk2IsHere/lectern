@@ -42,7 +42,9 @@ Done goals leave this page: their results are in the area docs and their choices
 ### A Vibrant Visuals look (a mod)
 
 - An opt-in look modelled on Minecraft's [Vibrant Visuals](https://minecraft.wiki/w/Vibrant_Visuals) (owner, 2026-11-04): physically based materials, sun and moon light with shadows, volumetric fog and light shafts, water reflections, emissive blocks as lights, bloom and grading. It is another effect set over the same glTF scenes, with the faithful look as the default.
-- Status: [designed](../superpowers/specs/2026-12-22-vibrant-visuals-design.md), not built. S2 comes first, then the full look in S1 after a trial in the treehouse (owner's question, 2026-12-22).
+- Everything in the look steps by the texels of the blocks, on characters too (owner, 2026-12-22): shadows, highlights, caustics and light on faces have no soft gradients. Indoor air is clear. Black stays dark and bluish.
+- Status: S2 is built as the mod `mods/vibrant`, off by default ([design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md), [moods and bounce light](../superpowers/specs/2026-12-22-vibrant-moods-and-bounce-design.md), [how it works](../areas/look.md)): materials, the sun with blocky shadows, moods per scene, sky, air with rays, water, caustics, glass, block lights and a grading of its own.
+- Missing: reflections, bounce light that beats the lightmaps in every room, performance and quality presets, moods from players' mods and the full look in S1 (owner, 2026-12-22), which starts with a trial in the treehouse.
 
 ### Mods not compiled into the player
 

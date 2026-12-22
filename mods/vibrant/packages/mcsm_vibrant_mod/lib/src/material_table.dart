@@ -13,17 +13,20 @@ class MaterialTable extends SurfaceLook {
     this._light,
     this.blockLights,
     this.blockShadows,
+    this.reflections,
   );
 
   /// Reads the text [yaml] of a materials.yml. [light] gives the light of a
   /// scene. At most [blockLights] glowing blocks light a frame and
-  /// [blockShadows] of them cast shadows. Throws a [FormatException] for a
+  /// [blockShadows] of them cast shadows. [reflections] chooses the march of
+  /// the screen's reflections. Throws a [FormatException] for a
   /// text of another form.
   factory MaterialTable.read(
     String yaml, {
     SurfaceLight Function(String scene)? light,
     int blockLights = 0,
     int blockShadows = 0,
+    int reflections = 0,
   }) {
     final doc = loadYaml(yaml);
     if (doc is! Map) {
@@ -54,14 +57,21 @@ class MaterialTable extends SurfaceLook {
       light ?? (_) => SurfaceLight(),
       blockLights,
       blockShadows,
+      reflections,
     );
   }
 
   // alloc-cold: a change of the light of a scene.
   /// Returns the same surfaces as another object, which makes every draw take
   /// its light again.
-  MaterialTable renewed() =>
-      MaterialTable._(_fallback, _entries, _light, blockLights, blockShadows);
+  MaterialTable renewed() => MaterialTable._(
+    _fallback,
+    _entries,
+    _light,
+    blockLights,
+    blockShadows,
+    reflections,
+  );
 
   final SurfaceValues _fallback;
   final List<(List<RegExp>, SurfaceValues)> _entries;
@@ -77,7 +87,7 @@ class MaterialTable extends SurfaceLook {
   SurfaceLight lightOf(String scene) => _light(scene);
 
   @override
-  final int blockLights, blockShadows;
+  final int blockLights, blockShadows, reflections;
 
   @override
   LampValues? lampOf(String texture) => ofTexture(texture).lamp;
@@ -115,6 +125,7 @@ class MaterialTable extends SurfaceLook {
     'glass',
     'lamp',
     'hidden',
+    'mixed',
   };
 
   // alloc-cold: once per entry of the file.
@@ -186,6 +197,7 @@ class MaterialTable extends SurfaceLook {
       },
       steps: number('steps').round(),
       hidden: v['hidden'] == true,
+      mixed: v['mixed'] == true,
       lamp: switch (v['lamp']) {
         null => null,
         final Map<Object?, Object?> l => _lamp(l, where),

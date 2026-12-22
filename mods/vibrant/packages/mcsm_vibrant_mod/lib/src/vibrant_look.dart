@@ -26,6 +26,10 @@ const vibrantAdaptationKey = 'Vibrant - Adaptation';
 /// default.
 const vibrantBlocksKey = 'Vibrant - Block Lights';
 
+/// The option of the reflections of the screen, `off` or `high`. Medium by
+/// default.
+const vibrantReflectionsKey = 'Vibrant - Reflections';
+
 /// The look with its values in the files `scenes.yml` and `materials.yml` and
 /// the folder `moods` of the folder [folder].
 class VibrantLook extends FrameLook {
@@ -52,7 +56,7 @@ class VibrantPasses extends FrameLookPasses {
 
   double _bloomShare = 1;
   bool _adapts = true;
-  int _blockLights = 0, _blockShadows = 0;
+  int _blockLights = 0, _blockShadows = 0, _reflections = 0;
 
   VibrantValues _values = VibrantValues();
   final _fog = VibrantFog();
@@ -94,6 +98,11 @@ class VibrantPasses extends FrameLookPasses {
     };
     _blockLights = lights;
     _blockShadows = shadows;
+    _reflections = switch (prefs[vibrantReflectionsKey]) {
+      'off' => 0,
+      'high' => 2,
+      _ => 1,
+    };
     _fog.optionsChanged(prefs);
     bounce.optionsChanged(prefs);
     // The next frame reads the values again.
@@ -129,6 +138,7 @@ class VibrantPasses extends FrameLookPasses {
         light: _lightOf,
         blockLights: _blockLights,
         blockShadows: _blockShadows,
+        reflections: _reflections,
       );
     } on FormatException catch (e) {
       _surfacesProblem =

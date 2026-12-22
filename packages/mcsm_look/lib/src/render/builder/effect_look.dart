@@ -12,6 +12,7 @@ import 'effect_passes.dart';
 import 'frame_context.dart';
 import 'frame_targets.dart';
 import 'lit_effect.dart' show takesBehind;
+import 'look_mirror.dart';
 import 'mesh_draws.dart' show forgetMeshDraws;
 import 'post_color_draws.dart' show framePostOfExe;
 import 'post_draws.dart';
@@ -29,15 +30,17 @@ void takeSurfaces(EffectPasses passes, FrameSource source) {
     passes.surfaceLight = null;
     return;
   }
-  final scene = source is SceneFileSource
-      ? (source as SceneFileSource).scene
-      : null;
+  final scene = sceneFileOf(source);
   if (!other && scene == _scenes[passes]) return;
   _scenes[passes] = scene;
   passes.surfaceLight = surfaces.lightOf(LookInputs.nameOf(scene));
 }
 
 final _scenes = Expando<String>('scene of the look\'s light');
+
+/// The file of the scene that [source] shows, or null where it has none.
+String? sceneFileOf(FrameSource source) =>
+    source is SceneFileSource ? (source as SceneFileSource).scene : null;
 
 /// Runs the look's passes before the scene's surfaces draw.
 void lookBefore(BuildFrame f, LookSlot look) {
@@ -53,6 +56,7 @@ void lookOpaque(BuildFrame f, LookSlot look, List<DrawPlan> over) {
   final c = f.context, i = look.inputs;
   i[FrameInput.glowMask] = PostDraws.tex(f.glowMask);
   look.passes.afterOpaque(i);
+  if (reflectOf(f.surfaces) > 0) copyMirror(f);
   if (over.isEmpty) return;
   for (var k = 0; k < over.length; k++) {
     if (takesBehind(over[k].pixel)) {
@@ -201,9 +205,7 @@ void _fill(BuildFrame f, LookInputs i, int frame, {bool listing = false}) {
     ..begin(
       f.context,
       frame: frame,
-      scene: source is SceneFileSource
-          ? (source as SceneFileSource).scene
-          : null,
+      scene: sceneFileOf(source),
       camera: f.cameraState,
       step: source.step,
     )
@@ -235,5 +237,10 @@ List<PassPlan> lookListing(BuildFrame f) {
     ..beforePost(inputs);
   _sceneOf(c);
   look.passes.compose(inputs, c.renderPass(_scene, _sceneColors));
+  if (reflectOf(f.builder.surfaces) > 0) {
+    takeMirror(f, null);
+    addMirrorRays(f);
+    copyMirror(f);
+  }
   return c.passes.sublist(at);
 }

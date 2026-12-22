@@ -5,8 +5,10 @@ struct LitMaterial {
   vec3 side;
   vec3 normal;
   vec3 diffuseNormal;
-  // The normal of the reflected sky
+  // The normal of the reflection and the place from which its ray starts,
+  // both one for a texel
   vec3 mirror;
+  vec3 from;
   vec3 diffuse;
   // The reflectance at a right angle
   vec3 f0;
