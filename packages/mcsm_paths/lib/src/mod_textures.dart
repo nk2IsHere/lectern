@@ -28,9 +28,14 @@ abstract final class ModTextures {
   /// were left out.
   static const record = 'prepared.json';
 
+  /// The file beside each prepared `textures/` with the width, the height,
+  /// the Vulkan format and the mip levels of every texture by its name. A
+  /// session reads it and not the head of each texture.
+  static const forms = 'forms.json';
+
   /// The number of the form of the prepared files. A change makes every
   /// player's mod prepare again.
-  static const _form = 1;
+  static const _form = 2;
 
   /// The textures of [m], those of the folders for one season or episode
   /// first. A KTX2 file wins over a PNG of the same name.

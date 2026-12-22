@@ -216,10 +216,11 @@ class Assets implements RenderAssets {
   @override
   Future<void> loadTextures(Iterable<String> stems) async {}
 
-  /// Slice texture [stem] as stored ([TextureUpload]). A texture that
-  /// [textureSome] has begun is finished here.
+  /// Slice texture [stem] as stored ([TextureUpload]), or the array of the
+  /// textures [layers]. A texture that [textureSome] has begun is finished
+  /// here.
   @override
-  gpu.Texture texture(String stem, {bool srgb = false}) {
+  gpu.Texture texture(String stem, {bool srgb = false, List<String>? layers}) {
     final key = '$stem|$srgb';
     final have = _textures[key];
     if (have != null) {
@@ -227,13 +228,18 @@ class Assets implements RenderAssets {
       return have;
     }
     final sw = Stopwatch()..start();
-    if (_uploads.remove(key) case final u?) return _uploaded(key, stem, u, sw);
-    final ahead = _takeAhead('textures/$stem.ktx2');
+    if (_uploads.remove(key) case final u?) {
+      return _uploaded(key, stem, u, sw, layers: layers);
+    }
+    final first = layers?.first ?? stem;
+    final ahead = _takeAhead('textures/$first.ktx2');
     // A file read here is freed once it is on the GPU.
-    final read = ahead == null ? _readTexture(stem) : null;
+    final read = ahead == null ? _readTexture(first) : null;
     try {
-      final u = TextureUpload(ahead ?? read!.bytes, srgb: srgb);
-      return _uploaded(key, stem, u, sw, readUs: sw.elapsedMicroseconds);
+      final bytes = ahead ?? read!.bytes;
+      final u = TextureUpload(bytes, srgb: srgb, group: layers?.length);
+      final readUs = sw.elapsedMicroseconds;
+      return _uploaded(key, stem, u, sw, readUs: readUs, layers: layers);
     } finally {
       read?.free();
     }
@@ -245,21 +251,36 @@ class Assets implements RenderAssets {
   Future<bool> textureSome(
     String stem, {
     bool srgb = false,
+    List<String>? layers,
     required double budgetMs,
   }) async {
     final key = '$stem|$srgb';
     if (_textures.has(key)) return true;
     var u = _uploads[key];
     if (u == null) {
-      final bytes = await _readTextureAsync(stem);
+      final bytes = await _readTextureAsync(layers?.first ?? stem);
       // A draw loaded it meanwhile, or another call began it.
       if (_textures.has(key)) return true;
-      u = _uploads[key] ??= TextureUpload(bytes, srgb: srgb);
+      u = _uploads[key] ??= TextureUpload(
+        bytes,
+        srgb: srgb,
+        group: layers?.length,
+      );
     }
     final sw = Stopwatch()..start();
-    if (!u.step(sw, (budgetMs * 1000).round())) {
-      loadMs += sw.elapsedMicroseconds / 1000;
-      return false;
+    final until = (budgetMs * 1000).round();
+    while (!u.step(sw, until)) {
+      final l = u.wants;
+      if (l == null || sw.elapsedMicroseconds >= until) {
+        loadMs += sw.elapsedMicroseconds / 1000;
+        return false;
+      }
+      sw.stop();
+      final bytes = await _readTextureAsync(layers![l]);
+      if (_textures.has(key)) return true;
+      if (!identical(_uploads[key], u)) return false;
+      if (u.wants == l) u.add(bytes);
+      sw.start();
     }
     _uploads.remove(key);
     _uploaded(key, stem, u, sw);
@@ -275,9 +296,19 @@ class Assets implements RenderAssets {
     TextureUpload u,
     Stopwatch sw, {
     int readUs = 0,
+    List<String>? layers,
   }) {
     if (tag case final t?) _loaded(_textureTag, key, t);
     u.step(sw);
+    for (var l = u.wants; l != null; l = u.wants) {
+      final read = _readTexture(layers![l]);
+      try {
+        u.add(read.bytes);
+        u.step(sw);
+      } finally {
+        read.free();
+      }
+    }
     loadMs += sw.elapsedMicroseconds / 1000;
     _slow(u.describe(stem, readUs), sw, u.file.byteLength);
     return _textures[key] = u.texture;
@@ -713,116 +744,6 @@ const sliceShaders = RunnerShaders(
   stencilCopyVertex: 'Frame/stencil_copy.vert',
   stencilCopyPixel: 'Frame/stencil_copy.frag',
 );
-
-/// The names of S2's frames that the pulled passes read (the own-renderer
-/// design, R0): the opaque geometry's G-buffer pass and the key light's
-/// cascades, their rows culled per cascade on the GPU (R0d; the builder
-/// makes them rows only with the pulled G-buffer), the main pass, the shadow
-/// map of each local light, and the exe's blocks and material inputs
-/// (formats/s2/shaders.md "BufferObject").
-final slicePulledLayout = PulledLayout(
-  objectRow: objectRow,
-  instanceRow: instanceRow,
-  passes: slicePulledPasses,
-  passPrefixes: slicePulledPrefixes,
-  unculledPrefixes: slicePulledPrefixes,
-  cameraBlock: 'BufferCamera',
-  objectBlock: 'BufferObject',
-  instanceBlock: 'BufferInstance',
-  materialBaseBlock: 'BufferMaterialBase',
-  materialMainBlock: 'BufferMaterialMain',
-  materialTexturePrefix: 'Sampler_sMaterialInput',
-  uvTransforms: const [
-    'sTexCoordTransform0',
-    'sTexCoordTransform1',
-    'sTexCoordTransform2',
-    'sTexCoordTransform3',
-  ],
-  cascadesBuffer: 'shadowCascades',
-  frustumPlanes: frustumPlanes,
-);
-
-/// The pulled passes over the cooked cache in [root], the episode's library
-/// forms from `<root>/shaders` and the app's programs in their pulled forms
-/// ([FramePrograms.pulled]). [replaced] names the textures that draw from the
-/// episode's files in place of the cooked arrays, those of texture packs.
-Pulled pulledFrom(FileSource root, {Set<String> replaced = const {}}) => Pulled(
-  root,
-  Assets(
-    root.label,
-    ShaderIndex.loadFrom(root) ??
-        (throw StateError('no cooked shaders in ${root.label}')),
-    own: FramePrograms.loaded?.pulled,
-    pulledLibrary: true,
-  ),
-  slicePulledLayout,
-  replaced: replaced,
-);
-
-/// The cooked programs of [slice] that hold its library forms of
-/// mesh_clustered, for the passes that draw them unpulled, or null for a
-/// slice without a cooked cache.
-ShaderIndex? sliceLibraryShaders(String slice) =>
-    switch (slicePulledSource(slice)) {
-      final cooked? => ShaderIndex.loadFrom(cooked),
-      null => null,
-    };
-
-/// The names of S1's draws that its pulled passes read (the spec of S1's
-/// cook, "Step 3 in detail"): the main pass of the shown scene, the
-/// `S1Object` block as the object row, `MaterialParams` as the material and
-/// the material textures by name. S1 has no instance block of the exe's; the
-/// instance row is S2's, so the two share the culling stage. Its batches
-/// have no sphere, so the frustum planes and the object row's matrix go
-/// unread.
-final ttPulledLayout = PulledLayout(
-  objectRow: ttObjectRow,
-  instanceRow: instanceRow,
-  // The passes that draw meshes: the shown scene's, each UI scene's own
-  // main pass (`main <scene>`), each render texture's view (`rtt
-  // <agent>|<stem>`) and the depth of field's linear depth, each culled
-  // with its own camera. The shadow maps draw a camera per tile, which one
-  // view's cull cannot take, so their clusters are all drawn.
-  passes: const {
-    'main',
-    'occlusion',
-    'shadow_maps',
-    'glow_mask',
-    'glow_over',
-    'linear_depth',
-  },
-  passPrefixes: const ['main ', 'rtt '],
-  unculled: const {'shadow_maps'},
-  cameraBlock: 'FrameInfo',
-  objectBlock: 'S1Object',
-  instanceBlock: 'S1Instance',
-  materialBaseBlock: 'MaterialParams',
-  materialMainBlock: 'S1MaterialMain',
-  materialTexturePrefix: 'S1MaterialInput',
-  materialTextures: ttMaterialTextures,
-  tablePrefix: 'pulledTable',
-  // S1's opaque draws test depth less-or-equal with no prepass: a tie goes to
-  // the last draw, so the buckets keep the plan's order.
-  keepOrder: true,
-  uvTransforms: const [
-    'sTexCoordTransform0',
-    'sTexCoordTransform1',
-    'sTexCoordTransform2',
-    'sTexCoordTransform3',
-  ],
-  cascadesBuffer: 'shadowCascades',
-  frustumPlanes: frustumPlanes,
-);
-
-/// S1's pulled passes over its cooked cache [root] (`pulledSource`), with
-/// the app's programs and [pulledFrom]'s [replaced].
-Pulled ttPulledFrom(FileSource root, {Set<String> replaced = const {}}) =>
-    Pulled(
-      root,
-      Assets(root.label, ShaderIndex.empty(root.at('shaders'))),
-      ttPulledLayout,
-      replaced: replaced,
-    );
 
 /// A mesh's vertex and index buffers as stored, and the vertex layouts its
 /// draws need (one per vertex shader interface).

@@ -2,10 +2,11 @@
 // alone (the KTX2-only design in docs/superpowers/specs). A mod's own art,
 // such as S1's episode art in mods/ui, is a PNG.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'game_file.dart';
-import 'list_slashed.dart';
+import 'mod_textures.dart';
 import 'slice_files.dart';
 
 /// The path of the converted texture [stem] in an overlay.
@@ -26,14 +27,28 @@ GameFile? packTextureFile(String dir, String stem) {
 }
 
 // alloc-cold: once per session.
-/// The names of the textures that the player's texture packs replace in
-/// [slice], without their extension.
-Set<String> replacedTextures(String slice) => {
-  for (final pack in SliceOverlays.of(slice).packs)
-    for (final e in listSlashed(Directory('$pack/textures')))
-      if (e is File && e.path.endsWith('.ktx2'))
-        e.path.substring(e.path.lastIndexOf('/') + 1, e.path.length - 5),
-};
+/// The textures that the player's texture packs replace in [slice] by their
+/// name without the extension, each with the form of its file
+/// ([ModTextures.forms]).
+Map<String, ({int width, int height, int vkFormat, int levels})>
+replacedTextures(String slice) {
+  final out = <String, ({int width, int height, int vkFormat, int levels})>{};
+  for (final pack in SliceOverlays.of(slice).packs) {
+    final f = File('$pack/${ModTextures.forms}');
+    if (!f.existsSync()) continue;
+    final forms = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+    for (final MapEntry(key: stem, :value) in forms.entries) {
+      final [width, height, vkFormat, levels] = (value! as List).cast<int>();
+      out[stem] ??= (
+        width: width,
+        height: height,
+        vkFormat: vkFormat,
+        levels: levels,
+      );
+    }
+  }
+  return out;
+}
 
 /// The picture of the texture [stem] in the overlay folder [dir] itself: that
 /// of a texture pack of the player's, else its converted KTX2 file, else the

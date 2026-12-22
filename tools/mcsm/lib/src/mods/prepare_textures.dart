@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -70,6 +71,7 @@ Future<PreparedRun> prepareTextures(
     File('$part/${ModTextures.record}').writeAsStringSync(
       const JsonEncoder.withIndent(' ').convert({'stamp': stamp, 'left': left}),
     );
+    _writeForms(part);
     begun.deleteSync();
     await pool.close();
     _delete(to);
@@ -80,6 +82,36 @@ Future<PreparedRun> prepareTextures(
     rethrow;
   }
   return (made: made, left: left);
+}
+
+/// Writes [ModTextures.forms] beside each `textures/` under [dir].
+void _writeForms(String dir) {
+  final forms = <String, Map<String, List<int>>>{};
+  for (final f in Directory(dir).listSync(recursive: true)) {
+    if (f is! File || !f.path.endsWith('.ktx2')) continue;
+    final open = f.openSync();
+    final ByteData head;
+    try {
+      head = ByteData.sublistView(open.readSync(44));
+    } finally {
+      open.closeSync();
+    }
+    // The KTX2 header: vkFormat at 12, the width at 20, the height at 24 and
+    // the count of the levels at 40.
+    int at(int offset) => head.getUint32(offset, Endian.little);
+    final name = baseNameOf(slashed(f.path));
+    (forms[f.parent.parent.path] ??= {})[name.substring(0, name.length - 5)] = [
+      at(20),
+      at(24),
+      at(12),
+      at(40),
+    ];
+  }
+  for (final MapEntry(key: folder, value: textures) in forms.entries) {
+    File(
+      '$folder/${ModTextures.forms}',
+    ).writeAsStringSync(jsonEncode(textures));
+  }
 }
 
 void _delete(String dir) {

@@ -199,7 +199,10 @@ void main() {
     PlayerMods.root = s.root;
     PlayerMods.setOn('pack', true);
     final slice = '${s.game}/s2';
-    expect(replacedTextures(slice), {'obj_door'});
+    // BC7 as sRGB of 32 by 16 with six levels.
+    expect(replacedTextures(slice), {
+      'obj_door': (width: 32, height: 16, vkFormat: 146, levels: 6),
+    });
     expect(
       packTextureFile(slice, 'obj_door')!.path,
       contains('/.prepared/pack/textures/'),
@@ -305,6 +308,8 @@ void main() {
       ..metadata('s2')
       ..png('textures/obj_door.png', 8, 4)
       ..png('textures/obj_wide.png', 8, 4);
+    // Longer than the head of a KTX2 file and unlike a texture made anew.
+    final done = List.filled(48, 7);
     // As an ended run leaves it, with one texture done.
     final part = '${s.root}/.prepared/pack.part';
     s
@@ -312,19 +317,19 @@ void main() {
         'mods/.prepared/pack.part/begun',
         utf8.encode(ModTextures.stampOf(s.mod, s.game)),
       )
-      ..bytes('mods/.prepared/pack.part/textures/obj_door.ktx2', [7]);
+      ..bytes('mods/.prepared/pack.part/textures/obj_door.ktx2', done);
     final (code, out) = await s.prepare();
     expect(code, 0);
     expect(out, contains('2 textures prepared'));
     final at = '${s.root}/.prepared/pack';
-    expect(File('$at/textures/obj_door.ktx2').readAsBytesSync(), [7]);
+    expect(File('$at/textures/obj_door.ktx2').readAsBytesSync(), done);
     expect(File('$at/textures/obj_wide.ktx2').lengthSync(), greaterThan(80));
     expect(File('$at/begun').existsSync(), isFalse);
     expect(Directory(part).existsSync(), isFalse);
     // Another picture makes the finished textures worthless.
     s
       ..bytes('mods/.prepared/pack.part/begun', utf8.encode('other'))
-      ..bytes('mods/.prepared/pack.part/textures/obj_door.ktx2', [7]);
+      ..bytes('mods/.prepared/pack.part/textures/obj_door.ktx2', done);
     await s.prepare();
     expect(s.prepared('textures/obj_door').info['width'], 8);
   });
