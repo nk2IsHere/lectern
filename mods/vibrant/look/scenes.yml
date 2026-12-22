@@ -4,7 +4,7 @@
 defaults:
   bloom:
     # The factor of the bloom that is added to the scene.
-    strength: 2.0
+    strength: 0.55
     # The share of the light over the threshold that blooms on any surface, for highlights far above a sunlit white
     # block. The emissive value of a block in materials.yml decides what blooms as a lamp.
     bright: 1.0
@@ -15,7 +15,7 @@ defaults:
     highlights: 0.5
     # The factor of the light of a glowing surface that blooms at any brightness. A block that materials.yml makes
     # emit has a quarter of it, as its light is brighter.
-    glow: 2.5
+    glow: 1.5
   light:
     # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
     sun: 1.3
