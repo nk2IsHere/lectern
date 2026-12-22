@@ -4,7 +4,8 @@ A mod is a folder, or a zip of it. It can run Lua beside the game's own scripts,
 needs no build and no tools other than a text editor. A mod runs on Windows, Linux and macOS alike.
 
 [mods/examples/dialog_log](../mods/examples/dialog_log) is a complete mod in six short files. It keeps the last lines
-of dialog and shows them from the pause menu. Copy it as a start.
+of dialog and shows them from the pause menu. [mods/examples/play_time](../mods/examples/play_time) changes Lectern
+itself. It has a page in the main menu, a key for the speed and larger subtitles. Copy one of them as a start.
 
 ## A first mod
 
@@ -216,6 +217,39 @@ A value that is sent or kept is a number, a text, a bool or a table of them. A t
 its keys. A message can have 64 KB. The game makes its Lua state more than once as an episode opens, thus a message
 from `init.lua` can come several times.
 
+### Screens of the player script
+
+These calls need `player: [menus]` in `metadata.yml`. `screen` is a file `screens/<screen>.rfwtxt` of the mod's own
+folder.
+
+| Call | Result |
+|---|---|
+| `Player.MenuEntry(label, screen)` | Adds a row to the main menu, below Your Choices, that opens the screen. A label has up to 24 characters and a mod up to 2 rows. The rows of several mods share the page Mod Pages |
+| `Player.Open(screen)`, `Player.Close(screen)`, `Player.IsOpen(screen)` | Shows or hides a screen, in the main menu as a page and in play over the game |
+| `Player.SetItem(screen, item, key, value)`, `Player.GetItem(screen, item, key)` | The values of a screen, as `PrismUI.Set` and `PrismUI.Get` |
+| `Player.OnInput(screen, fn)` | Calls `fn(item, action, value)` for each event of the screen, `open` and `close` among them |
+| `Player.Replace(name, screen)` | Draws the screen in the place of one of Lectern's. nil gives the place back |
+
+A screen keeps its values while it is closed. They do not mix with those that `PrismUI.Set` gave to a screen of the
+same file.
+
+`Player.Replace` takes these names. Lectern sets the values itself on each frame, and the screen shows only while the
+game would show ours.
+
+| Name | Values | Events |
+|---|---|---|
+| `subtitle` | `line`: the `text` as far as it is written, the `whole` line and its `color` | |
+| `dialog` | The list `choices`: `number`, `text`, `selected`, `fade` from 0 to 1 and with a controller its `button`, `a`, `b`, `x` or `y`. `timer`: the share of the time that is `left`, from 1 to 0, only while a timer runs | `choose` with the item of a choice, such as `choices#2` |
+| `notification` | `note`: the `text`, the `fade` and the `kind`, which is `choice`, `tutorial`, `branch`, `codex`, `relationship`, `move` or empty. A `move` has no text | |
+| `hud` | `health`: the `hearts` that are left, in halves, and the `most` that there can be | |
+| `menu` | `menu`: the `title`. The list `entries`: `number` and `label` | `press` with the item of an entry, such as `entries#1` |
+
+- Keys and a controller still work in the game's own way. They select and take a choice whatever the screen draws.
+- Escape always closes the pause menu.
+- A replacement with a mistake gives its place back to ours until the episode starts again. The Mods page shows the
+  mistake.
+- When two mods replace the same screen, the higher one in the order draws. The page of the other one says that.
+
 ## Options
 
 `options.yml` is a list. The Mods page shows a row for each entry.
@@ -254,6 +288,13 @@ no code. The player draws the widget `root`. Lengths count in a view of 1920 by 
 
 An event is `onPress: event "press" { item: "again" }`. The Lua gets it as `fn("again", "press", value)`.
 
+Each entry of a list also has the name of its item as `id`, for the events of its row:
+
+```
+...for c in data.choices:
+  Button(label: c.text, onPress: event "choose" { item: c.id }),
+```
+
 A screen imports two libraries. `core` has the layout: `Align`, `AspectRatio`, `Center`, `Column`, `Expanded`,
 `FittedBox`, `Flexible`, `FractionallySizedBox`, `GridView`, `IntrinsicHeight`, `IntrinsicWidth`, `ListView`,
 `Padding`, `Positioned`, `Row`, `SingleChildScrollView`, `SizedBox`, `SizedBoxExpand`, `SizedBoxShrink`, `Spacer`,
@@ -270,6 +311,8 @@ A screen imports two libraries. `core` has the layout: `Align`, `AspectRatio`, `
 | `Picture` | `name`, `width`, `height`, `fit`, `color`, `opacity`, `nearest` |
 | `PanZoom` | `width`, `height`, `x`, `y`, `scale`, `minScale`, `maxScale`, `children` |
 | `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
+
+A `color` is a number such as `0xB0000000`, with the opacity first, or a text such as `"#ffcc00"`.
 
 The panel look `window` is light and its texts are dark. A button or another panel inside it is dark and has light
 texts.

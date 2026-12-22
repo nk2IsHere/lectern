@@ -128,6 +128,7 @@ extension _PausePage on _PlayerAppState {
         h.settingsChanges.apply();
       }
     });
+    if (!p.shown) _scriptScreens?.feedPause('', null);
     widget.log?.call('pause menu: ${p.shown ? 'open' : 'closed'}');
     _showOsCursor();
     if (!p.shown) _gameFocus.requestFocus();
@@ -218,7 +219,7 @@ extension _PausePage on _PlayerAppState {
             // A page of a mod keeps its focus apart from the tabs'.
             key: ValueKey(h.modShown ?? ''),
           )
-        : _pauseModScreen(s) ?? _pauseList(s, h);
+        : _pauseModScreen(s) ?? _pauseStandIn(s, h) ?? _pauseList(s, h);
     return Positioned.fromRect(
       rect: screen,
       child: TweenAnimationBuilder<double>(
@@ -292,9 +293,39 @@ extension _PausePage on _PlayerAppState {
     ];
   }
 
-  Widget _pauseList(Session s, PlaySettings h) {
+  /// The list as the screen of a mod draws it, or null for Lectern's own. Its
+  /// event `press` with an entry's item presses the entry. Escape resumes the
+  /// game whatever the screen does.
+  Widget? _pauseStandIn(Session s, PlaySettings h) {
+    final mine = _scriptScreens;
+    final mods = s.modScreens.value;
+    final screen = mods.screens[mine?.pauseScreen];
+    if (mine == null || screen == null || screen.problem != null) return null;
+    final items = _pauseItems(s, h);
+    mine.feedPause(h.text('header_pause', 'Paused'), [
+      for (final (label, _) in items) label,
+    ]);
+    return ModScreenView(
+      key: ValueKey(screen.name),
+      screens: mods,
+      screen: screen,
+      ui: mine.ui,
+      post: (e) {
+        final n = e.action == 'press' && e.item.startsWith('entries#')
+            ? int.tryParse(e.item.substring(8))
+            : null;
+        if (n != null && n >= 1 && n <= items.length) items[n - 1].$2();
+        _scriptEvent(e);
+      },
+      keys: true,
+      onBack: _resumeFromPause,
+    );
+  }
+
+  /// The entries of the list, each with its label and its press.
+  List<(String, VoidCallback)> _pauseItems(Session s, PlaySettings h) {
     final p = _pause;
-    final items = <(String, VoidCallback)>[
+    return [
       (h.text('label_resumegame', 'Resume Game'), _resumeFromPause),
       if (h.base != null)
         (
@@ -316,6 +347,11 @@ extension _PausePage on _PlayerAppState {
       ),
       if (s.developerKeys) ('Developer', _openDeveloper),
     ];
+  }
+
+  Widget _pauseList(Session s, PlaySettings h) {
+    final p = _pause;
+    final items = _pauseItems(s, h);
     final rowH = UiSkin.listButtonSize.height;
     Widget button(int i, (String, VoidCallback) item) => UiControl(
       focusNode: p.node(i),

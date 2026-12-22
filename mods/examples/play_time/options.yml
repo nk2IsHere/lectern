@@ -1,0 +1,13 @@
+- id: subtitles
+  label: Large Subtitles
+  description: Shows each line in large letters on a dark panel.
+  kind: toggle
+  default: false
+- id: speed
+  label: Speed of the Key
+  description: The speed of the game while you hold the key of Play Faster in Settings, Controls.
+  kind: slider
+  min: 1.5
+  max: 4
+  step: 0.5
+  default: 2

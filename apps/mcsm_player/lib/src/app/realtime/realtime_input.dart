@@ -163,6 +163,7 @@ extension _PlayerInput on _PlayerAppState {
       s.view.shownUis,
       _screen(_size).size,
       Offset(c.$1, c.$2),
+      standIns: _scriptScreens?.standIns,
     );
     final moved = q.dx != c.$1 || q.dy != c.$2;
     s.uiCursor = moved ? (x: c.$1, y: c.$2) : null;

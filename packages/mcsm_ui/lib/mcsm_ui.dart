@@ -9,6 +9,7 @@ library;
 export 'src/game/ui_active_input.dart';
 export 'src/game/ui_layer.dart';
 export 'src/game/ui_pointer.dart';
+export 'src/game/ui_stand_ins.dart';
 export 'src/game/ui_units.dart';
 export 'src/menu/carousel.dart';
 export 'src/menu/carousel_note.dart';

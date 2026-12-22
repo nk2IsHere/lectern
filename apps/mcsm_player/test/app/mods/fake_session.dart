@@ -1,0 +1,89 @@
+import 'dart:convert';
+import 'dart:ui' show Offset;
+
+import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
+import 'package:mcsm_player/src/app/platform/input_names.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens, UiInput;
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
+
+final class FakeControls implements ScriptControls {
+  final calls = <String>[];
+  @override
+  double speed = 1;
+  @override
+  bool held = false;
+  @override
+  bool press(UiInput input, double seconds) {
+    calls.add('press ${inputName(input)} $seconds');
+    return true;
+  }
+
+  @override
+  void click(Offset at) => calls.add(
+    'click ${at.dx.toStringAsFixed(3)} ${at.dy.toStringAsFixed(3)}',
+  );
+
+  @override
+  bool hold(bool on) {
+    held = on;
+    return true;
+  }
+
+  @override
+  bool forward({required bool scene}) {
+    calls.add('forward $scene');
+    return true;
+  }
+}
+
+final class FakeSession implements ScriptSession {
+  FakeSession(this.slice);
+
+  final model = UiModel();
+  final _replica = UiReplica();
+  final posted = <UiEvent>[];
+
+  /// The game sends the values of [body] as its Lua does.
+  void game(void Function(UiModel m) body) {
+    model.open(modsScreen);
+    body(model);
+    _replica.apply(model.takeDelta()!);
+  }
+
+  void message(String mod, int n, String name, Object? value) => game(
+    (m) => m
+      ..set(
+        modsScreen,
+        '$mod#out',
+        'm${n % modMessages}',
+        jsonEncode([n, name, value]),
+      )
+      ..set(modsScreen, '$mod#out', 'n', n.toDouble()),
+  );
+
+  @override
+  final String slice;
+  @override
+  String get episode => 'ep901';
+  @override
+  String? scene, camera;
+  @override
+  bool paused = false;
+  @override
+  int saves = 0;
+  @override
+  double time = 0;
+  @override
+  String? get playthrough => 'saveslot2.bundle';
+  @override
+  List<(String, UiReplica)> get uis => [('ui', _replica)];
+  @override
+  ModScreens screens = ModScreens();
+  @override
+  UiScreen? get mods => _replica.screens[modsScreen];
+  @override
+  void post(UiEvent e) => posted.add(e);
+  @override
+  final FakeControls controls = FakeControls();
+}

@@ -9,6 +9,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 
 import '../theme/ui_assets.dart' show ReadCount;
 import '../theme/ui_theme.dart';
+import 'ui_stand_ins.dart';
 import 'ui_units.dart';
 
 /// A listenable that a screen's builder fires to repaint the painters of a
@@ -119,9 +120,13 @@ class UiLayer extends StatefulWidget {
     required this.post,
     this.linearBlend = false,
     this.clock = noGameClock,
+    this.standIns,
   });
 
   final UiReplica ui;
+
+  /// The screens that others stand in for, which the layer leaves out.
+  final UiStandIns? standIns;
 
   /// Gives the game clock in seconds of the frame whose model [ui] holds,
   /// for a screen that moves on the game's clock between the model's
@@ -141,7 +146,7 @@ class UiLayer extends StatefulWidget {
 
 class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
-  int _seen = -1;
+  int _seen = -1, _seenStandIns = 0;
 
   @override
   void initState() {
@@ -149,7 +154,10 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
     // The replica changes between frames. A frame that applied a delta
     // rebuilds the layer and the others cost a compare.
     _ticker = createTicker((_) {
-      if (widget.ui.version != _seen) setState(() {});
+      if (widget.ui.version != _seen ||
+          (widget.standIns?.version ?? 0) != _seenStandIns) {
+        setState(() {});
+      }
     })..start();
   }
 
@@ -172,6 +180,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
       final s = widget.ui.screens[name];
       i++;
       if (s == null || !s.open) continue;
+      if (widget.standIns?.has(name) ?? false) continue;
       var p = double.negativeInfinity;
       for (final item in s.items.values) {
         if (item.values['priority'] case final double v when v > p) p = v;
@@ -234,6 +243,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     _seen = widget.ui.version;
+    _seenStandIns = widget.standIns?.version ?? 0;
     // A layer of its own. The 3D view repaints every frame and the screens
     // only when the model or the kit change.
     return RepaintBoundary(

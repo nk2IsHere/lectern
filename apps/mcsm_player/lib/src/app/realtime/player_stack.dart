@@ -115,6 +115,7 @@ extension _PlayerStack on _PlayerAppState {
                                 post: (e) => s.sim.post(ExtensionOp(id, e)),
                                 linearBlend: s.linearUiBlend,
                                 clock: _shownClock,
+                                standIns: _scriptScreens?.standIns,
                               ),
                             for (final (id, ui) in s.view.shownUis)
                               ValueListenableBuilder(
@@ -127,6 +128,21 @@ extension _PlayerStack on _PlayerAppState {
                                   screenOf: _screen,
                                   post: (e) => s.sim.post(ExtensionOp(id, e)),
                                   except: _pause.modScreen,
+                                  pointer: () => !s.view.cursorHidden,
+                                ),
+                              ),
+                            if (_scriptScreens case final mine?)
+                              ValueListenableBuilder(
+                                valueListenable: s.modScreens,
+                                builder: (_, mods, _) => ModScreenLayer(
+                                  // A record is a new object at each build.
+                                  key: ValueKey((mods, mine)),
+                                  screens: mods,
+                                  ui: mine.ui,
+                                  kit: s.uiKit,
+                                  screenOf: _screen,
+                                  post: _scriptEvent,
+                                  except: mine.pauseScreen,
                                   pointer: () => !s.view.cursorHidden,
                                 ),
                               ),

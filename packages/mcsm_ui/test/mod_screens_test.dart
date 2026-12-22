@@ -361,4 +361,56 @@ widget root = Center(child: Panel(look: "window", child: Column(children: [
     await t.pumpWidget(const SizedBox());
     mods.dispose();
   });
+
+  testWidgets('a press while the data changes on every frame', (t) async {
+    reference(t);
+    final mods = await loadMod(t, 'm', {
+      'screens/main.rfwtxt': '''
+import core;
+import lectern;
+widget root = Center(child: Column(mainAxisSize: "min", children: [
+  Text(text: ["Time left ", data.timer.left]),
+  ...for c in data.choices:
+    Button(label: c.text, width: 900, height: 100, color: switch c.selected { true: 0xFF3F7F3F, default: 0xFF404040 }, onPress: event "choose" { item: c.id }),
+]));
+''',
+    });
+    expect(mods.problems, isEmpty);
+    final m = UiModel()..open('m.main');
+    var left = 1.0;
+    void step() {
+      left -= 0.01;
+      m.set('m.main', 'timer', 'left', left);
+      for (var i = 1; i < 4; i++) {
+        m.set('m.main', 'choices#$i', 'fade', left);
+      }
+    }
+
+    for (var i = 1; i < 4; i++) {
+      m.set('m.main', 'choices#$i', 'text', 'Choice $i');
+      m.set('m.main', 'choices#$i', 'selected', false);
+    }
+    step();
+    final f = Follow(m);
+    await t.pumpWidget(host(f.layer(mods, UiKit.empty())));
+    await t.pump();
+    final at = t.getCenter(find.text('Choice 2'));
+    final g = await t.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await g.addPointer(location: at + const Offset(30, 0));
+    await g.moveTo(at);
+    for (var i = 0; i < 5; i++) {
+      step();
+      f.send();
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await g.down(at);
+    for (var i = 0; i < 5; i++) {
+      step();
+      f.send();
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await t.pump();
+    expect(f.events.map(_event), ['m.main|choices#2|choose|null']);
+  });
 }

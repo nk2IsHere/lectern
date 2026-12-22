@@ -66,6 +66,7 @@ import '../mods/mod_notice.dart';
 import '../mods/play_mods.dart' show modsScreen;
 import '../mods/scripts/play_session.dart';
 import '../mods/scripts/player_scripts.dart' show PlayerScripts, ScriptControls;
+import '../mods/scripts/script_screens.dart';
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/frame_delivery.dart';

@@ -96,6 +96,8 @@ class ModControl extends StatelessWidget {
     return ModPointerArea.control(
       child: UiControl(
         hoverFocus: keys,
+        // Over the game the game draws its own cursor.
+        mouseCursor: keys ? SystemMouseCursors.basic : MouseCursor.defer,
         autofocus: keys && autofocus,
         enabled: enabled,
         onPressed: onPress,

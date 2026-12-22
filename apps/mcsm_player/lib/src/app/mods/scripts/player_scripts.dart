@@ -2,14 +2,16 @@
 // state on the UI isolate from the start of Lectern to its end. They act on
 // the game only through input, which a recording holds (docs/areas/player.md,
 // "Player scripts").
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Offset;
 
 import 'package:mcsm_game/mcsm_game.dart' show luaString, luaText;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind;
+import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens, UiInput, UiInputKind;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
@@ -19,6 +21,7 @@ import '../../platform/mod_actions.dart';
 import '../session_mod_errors.dart';
 import 'player_api.dart';
 import 'player_store.dart';
+import 'script_screens.dart';
 
 /// The steps that a mod's player script may take in a frame of play.
 const playerFrameSteps = 20000;
@@ -55,6 +58,12 @@ abstract interface class ScriptSession {
   /// The screen [modsScreen] of the frame, null without mods.
   UiScreen? get mods;
 
+  /// The UI models of the frame by the ids of their extensions.
+  List<(String, UiReplica)> get uis;
+
+  /// The screens of the mods in this session.
+  ModScreens get screens;
+
   /// Sends an input to the game, which the recording holds.
   void post(UiEvent e);
 
@@ -77,6 +86,9 @@ abstract interface class ScriptControls {
   /// Stops the game's clock or starts it again. Returns false for a stop in
   /// the pause menu, which needs the clock.
   bool hold(bool on);
+
+  /// Clicks the game at [at], in shares of the view from its top left.
+  void click(Offset at);
 
   /// Runs the game without drawing to the next choice, or also to the next
   /// scene with [scene], after the frame. Returns false when it cannot.
@@ -167,6 +179,21 @@ final class PlayerScripts {
   /// The running session, or null.
   ScriptSession? get session => _session;
 
+  /// The screens that the scripts show.
+  late final ScriptScreens screens = ScriptScreens(_input, failed);
+
+  void _input(ScriptRun r, LuaFunction f, UiEvent e) {
+    if (_session != null && !r.plays) return;
+    final v = e.value;
+    _apart(
+      () => _call(r, f, [
+        luaString(e.item),
+        luaString(e.action),
+        v is String ? luaString(v) : v,
+      ]),
+    );
+  }
+
   /// The state of the session at the last frame.
   String? _scene, _camera;
   bool _paused = false;
@@ -192,9 +219,12 @@ final class PlayerScripts {
     _runs.forEach(_release);
     _runs.clear();
     ModActions.drop();
+    screens.reset();
     _vm = null;
     if (mods.isEmpty) return;
     _apart(() => _start(mods));
+    screens.settle();
+    unawaited(screens.load(_runs));
     if (_session case final s?) {
       _join(s);
       _sessionEvent(s);
@@ -390,7 +420,10 @@ final class PlayerScripts {
       _allow(playerFrameSteps);
       _reportAll();
     }
-    if (_session == null) flush();
+    if (_session == null) {
+      flush();
+      screens.settle();
+    }
   }
 
   /// Returns whether one of the functions returned true.
@@ -417,6 +450,7 @@ final class PlayerScripts {
   void menuShown() {
     // The view of the ended session can go after the menu shows.
     if (_session case final s?) closed(s);
+    screens.closeAll();
     // A start of the scripts here gives no event of its own.
     _inMenu = false;
     sync();
@@ -428,6 +462,7 @@ final class PlayerScripts {
   void opened(ScriptSession s) {
     if (_session case final old?) closed(old);
     _inMenu = false;
+    screens.closeAll();
     _session = s;
     if (_runs.isEmpty) return;
     _join(s);
@@ -502,6 +537,9 @@ final class PlayerScripts {
     }
     if (s.mods case final m?) _messages(m);
     if (dt > 0 && _wants('frame')) _emit('frame', [luaNumber(dt, true)]);
+    screens
+      ..feed(s, _runs)
+      ..settle();
   }
 
   /// Gives the new messages in the screen [m] to their scripts.
@@ -566,6 +604,7 @@ final class PlayerScripts {
     if (r.text.isEmpty) r.text = why;
     _release(r);
     ModActions.drop(r.id);
+    screens.drop(r);
     log('mod ${r.id}: ${PlayerMods.playerFile} is stopped, $why');
     SessionModErrors.player(r.id, r.asErrors);
   }

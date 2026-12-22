@@ -26,8 +26,9 @@ void main() {
       : false;
 
   /// The session at 1 s of [slice]'s seed scene, as D1 boots it.
-  GameSession at1s(String slice) {
-    final g = GameSession(slice, timeSeed: fixedTimeSeed)..boot();
+  GameSession at1s(String slice, {String? scene}) {
+    final g = GameSession(slice, timeSeed: fixedTimeSeed);
+    scene == null ? g.boot() : g.bootDebugEntry('Minecraft201', scene, null);
     while (g.clock < 1) {
       g.tick();
       g.prismUi?.update(g);
@@ -54,5 +55,24 @@ void main() {
     expect(m.get('hud', 'fade', 'a'), alpha);
     expect(g.overlay().fade, isNull);
     expect(g.overlay().paused, isFalse);
+  }, skip: skip);
+
+  test("the player's hearts are bound with the player", () {
+    for (final (slice, base, season, scene) in [
+      (episode, null, 's1', null),
+      ('ep201_male', 'ep201', 's2', 'OrderHallTreasureRoomNight201'),
+    ]) {
+      if (!Directory('$game/$slice').existsSync()) continue;
+      final modded = Directory.systemTemp.createTempSync('ui_mod_hearts');
+      addTearDown(() => modded.deleteSync(recursive: true));
+      for (final name in [slice, ?base, season]) {
+        Link('${modded.path}/$name').createSync('$game/$name');
+        final yml = File('$game/$name.yml');
+        if (yml.existsSync()) yml.copySync('${modded.path}/$name.yml');
+      }
+      File('${modded.path}/ui.yml').writeAsStringSync('path: $repo/mods/ui\n');
+      final m = at1s('${modded.path}/$slice', scene: scene).prismUi!.model;
+      expect(m.get('health', 'player', 'hearts'), isA<double>(), reason: slice);
+    }
   }, skip: skip);
 }

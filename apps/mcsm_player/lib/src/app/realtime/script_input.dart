@@ -28,6 +28,12 @@ final class _ScriptPlay implements ScriptControls {
 
   final presses = <_ScriptPress>[];
 
+  /// The click that a script asked for, in shares of the view, the frames
+  /// since then and the place where the cursor was drawn and stood.
+  (double, double)? _click;
+  int _clickAt = 0;
+  ({double x, double y})? _drawn, _stood;
+
   /// The run ahead that waits for the end of the frame.
   FastForwardTarget? ahead;
 
@@ -82,9 +88,48 @@ final class _ScriptPlay implements ScriptControls {
     );
   }
 
+  @override
+  void click(Offset at) {
+    if (!playing || _clock.halted || _click != null) return;
+    final s = _state.widget.session;
+    final c = s.view.cursor;
+    _stood = (x: c.x, y: c.y);
+    _drawn = s.uiCursor ?? _stood;
+    _click = (at.dx, at.dy);
+    _clickAt = 0;
+  }
+
+  /// Moves the game's cursor to the click's place, presses the left button
+  /// there and lets it go, each in a frame of its own. The game reads a
+  /// rollover before it takes a press. The drawn cursor stays.
+  void _stepClick() {
+    final at = _click;
+    if (at == null) return;
+    final s = _state.widget.session;
+    final (x, y) = at;
+    final n = _clickAt++;
+    if (n == 4) {
+      _click = null;
+      final back = _stood!;
+      s.sim.post(HostCursorOp(back.x, back.y));
+      s.uiCursor = _drawn == back ? null : _drawn;
+      return;
+    }
+    s.sim
+      ..post(HostCursorOp(x, y))
+      ..post(PostOp(0x310, 0, x: x, y: y));
+    s.uiCursor = _drawn;
+    if (n == 0 || n == 3) return;
+    final p = postedOf(const UiInput.mouse(kPrimaryButton))!;
+    s.sim
+      ..post(KeyOp(p.vk, n == 1))
+      ..post(PostOp(p.code, n == 1 ? 0 : 1, x: x, y: y, pick: true));
+  }
+
   /// Lets the inputs go whose time is over, before a frame of [dt] seconds.
   /// Each one is down for a frame at least.
   void step(double dt) {
+    _stepClick();
     for (var i = presses.length - 1; i >= 0; i--) {
       final p = presses[i];
       if (p.left > 0) {
@@ -265,4 +310,10 @@ extension _PlayerScriptInput on _PlayerAppState {
   }
 
   void _refresh() => _panelSet(() {});
+
+  /// The screens of the player scripts in this session, or null without them.
+  ScriptScreens? get _scriptScreens =>
+      _scripts == null ? null : PlayerScripts.shared!.screens;
+
+  void _scriptEvent(UiEvent e) => _scriptScreens?.post(e, session: _scripts);
 }

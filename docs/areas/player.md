@@ -1035,6 +1035,19 @@ player scripts, and a session that replays an input gives them no events.
   - `Player.Forward` runs `next:choice` or `next:scene` of the fast-forward after the frame. Both stop at an open
     choice and after half a second in which the person has control (`GameSession.choiceOpen`, `playerHasControl`).
     Lectern answers quick time events and struggles on the way.
+- A call of the part `menus` works on `ScriptScreens` (`script_screens.dart`), a UI model of the scripts' own beside the
+  one of the session. Only files in the `screens/` of the mod's own folder count.
+  - An open screen is a page `modscreen:<mod>.<screen>` of the main menu, or a layer over the game. In play it takes the
+    mouse as a screen of the mod's Lua does.
+  - The main menu has room for one more row beside Continue. The rows of the mods thus go onto the page Mod Pages as
+    soon as there are two (`menu_mod_screens.dart`).
+  - `Player.Replace` gives a screen of ours to a mod. `UiStandIns` names the models that `UiLayer` leaves out and
+    `UiReplaceables` has the facts that the mod's screen gets for them
+    (`mcsm_ui_mod_screens/lib/src/play/screen_facts.dart`, for the pause menu `pause_page.dart`). The facts are part of
+    the API and `screen_facts_test.dart` pins them.
+  - A choice that is picked on a mod's screen is a click of the game's cursor on the hidden button, five frames long.
+    A recording holds the click and replays without the mod. The pointer stays off the hidden buttons otherwise.
+  - A replacement that fails is dropped for the session and ours draws again.
 - The first 20 errors of a script go into the log and the first one with the count onto the mod's page.
 
 #### Menu input and sounds

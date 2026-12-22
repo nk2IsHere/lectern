@@ -7,6 +7,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
+import 'ui_stand_ins.dart';
+
 /// Gives the cursor at [p], in shares of the view of [view] pixels from its
 /// top left, as the game must receive it for the open [screen], or null to
 /// leave it.
@@ -26,14 +28,23 @@ abstract final class UiPointerMaps {
 
   /// Returns the cursor at [p] as the game must receive it under the open
   /// screens of [uis], the models by the ids of their extensions, in a view
-  /// of [view] pixels: the first map that moves it decides.
-  static Offset map(List<(String, UiReplica)> uis, Size view, Offset p) {
+  /// of [view] pixels: the first map that moves it decides. A screen that
+  /// another stands in for ([standIns]) has the map of its stand-in.
+  static Offset map(
+    List<(String, UiReplica)> uis,
+    Size view,
+    Offset p, {
+    UiStandIns? standIns,
+  }) {
     if (maps.isEmpty) return p;
     for (final (_, ui) in uis) {
       for (final MapEntry(:key, :value) in maps.entries) {
         final s = ui.screens[key];
         if (s == null || !s.open) continue;
-        if (value(s, view, p) case final q?) return q;
+        final map = standIns != null && standIns.has(key)
+            ? UiReplaceables.of(key)?.pointer
+            : value;
+        if (map?.call(s, view, p) case final q?) return q;
       }
     }
     return p;

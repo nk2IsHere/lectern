@@ -57,5 +57,9 @@ void main() {
       0,
       'dialog_log: Dialog Log 1.0 passes every check\n',
     ));
+    expect(await check('${mcsmRepo()}/mods/examples/play_time'), (
+      0,
+      'play_time: Play Time 1.0 passes every check\n',
+    ));
   });
 }

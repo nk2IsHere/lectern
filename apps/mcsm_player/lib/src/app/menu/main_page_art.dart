@@ -155,3 +155,27 @@ class _Cover extends StatelessWidget {
     },
   );
 }
+
+extension _BrightnessPage on GameMenuState {
+  /// The brightness calibration, which keeps the value shown when it
+  /// closes.
+  Widget _brightness() {
+    final o = widget.options;
+    final v = brightnessOf(o.renderPrefs);
+    return UiView(
+      fill: true,
+      background: const ColoredBox(color: Color(0xFF000000)),
+      child: FocusScope(
+        autofocus: true,
+        child: BrightnessSetup(
+          value: v,
+          onChanged: (x) => o.onRenderPref(brightnessKey, brightnessValue(x)),
+          onDone: () {
+            o.onRenderPref(brightnessKey, brightnessValue(v));
+            back();
+          },
+        ),
+      ),
+    );
+  }
+}

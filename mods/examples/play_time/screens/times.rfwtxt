@@ -1,0 +1,50 @@
+import core;
+import lectern;
+
+// The page of the main menu. Lengths count in a view of 1920 by 1080.
+widget root = Center(
+  child: Panel(
+    look: "window",
+    width: 1240,
+    height: 900,
+    padding: [48],
+    child: Column(
+      crossAxisAlignment: "stretch",
+      children: [
+        Text(text: "Play Time", style: "title"),
+        Text(text: data.total.text),
+        SizedBox(height: 24),
+        Expanded(
+          child: ListView(
+            children: [
+              ...for row in data.rows:
+                Episode(name: row.name, time: row.time, width: row.width),
+            ],
+          ),
+        ),
+        SizedBox(height: 16),
+        Legend(entries: [
+          { label: "Back", input: "back" },
+        ]),
+      ],
+    ),
+  ),
+);
+
+widget Episode = SizedBox(
+  height: 64,
+  child: Row(
+    children: [
+      SizedBox(width: 380, child: Text(text: args.name)),
+      SizedBox(
+        width: 560,
+        child: Align(
+          alignment: { x: -1.0, y: 0.0 },
+          child: Panel(look: "plain", color: 0xFF4C8A3A, width: args.width, height: 28),
+        ),
+      ),
+      SizedBox(width: 24),
+      Text(text: args.time),
+    ],
+  ),
+);

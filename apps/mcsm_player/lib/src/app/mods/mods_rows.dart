@@ -9,6 +9,8 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'scripts/player_scripts.dart' show PlayerScripts;
+import 'scripts/script_screens.dart' show ScriptScreens;
 
 /// The data and the steps of the mods' rows. The steps that change the mods
 /// themselves do nothing by default, as in play.
@@ -206,7 +208,7 @@ ModState _textures(ModsView v, PlayerMod m) {
     );
   }
   final left = v.leftOut(m);
-  if (left.isEmpty) return (state: 'On', status: '', warning: null);
+  if (left.isEmpty) return _covered(m);
   final MapEntry(:key, :value) = left.entries.first;
   return (
     state: 'On',
@@ -216,6 +218,31 @@ ModState _textures(ModsView v, PlayerMod m) {
         ' left out. ${_short('$key: $value', 400)}',
   );
 }
+
+/// The state of a mod without errors, by the screens that it shares with
+/// another mod.
+ModState _covered(PlayerMod m) {
+  final by = PlayerScripts.shared?.screens.coveredBy(m.id, ScriptScreens.order);
+  if (by == null) return (state: 'On', status: '', warning: null);
+  final (other, what) = by;
+  final name = PlayerMods.all().firstWhere((o) => o.id == other);
+  return (
+    state: 'On',
+    status: '',
+    warning:
+        '${modName(name)} is higher in the order and draws '
+        '${_screenNames[what] ?? what} in its place.',
+  );
+}
+
+/// The screens of `Player.Replace` in words.
+const _screenNames = {
+  'subtitle': 'the subtitles',
+  'dialog': 'the choices',
+  'notification': 'the notifications',
+  'hud': 'the health bar',
+  'menu': 'the pause menu',
+};
 
 String _about(ModsView v, PlayerMod m) => [
   [

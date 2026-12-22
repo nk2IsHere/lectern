@@ -258,7 +258,11 @@ class UiControl extends StatefulWidget {
     this.onSelected,
     this.focusNode,
     this.hoverFocus = true,
+    this.mouseCursor = SystemMouseCursors.basic,
   });
+
+  /// The platform's pointer over the control.
+  final MouseCursor mouseCursor;
 
   /// The mouse over the control gives it the focus. Without it the mouse
   /// only highlights the control and a click selects it.
@@ -355,7 +359,7 @@ class _UiControlState extends State<UiControl> {
   Widget build(BuildContext context) => FocusableActionDetector(
     focusNode: _node,
     autofocus: widget.autofocus && widget.enabled,
-    mouseCursor: SystemMouseCursors.basic,
+    mouseCursor: widget.mouseCursor,
     onShowHoverHighlight: (h) {
       if (!widget.hoverFocus && h != _hover) setState(() => _hover = h);
     },

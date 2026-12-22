@@ -210,6 +210,19 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
       ),
       body: controlsDiagram(m),
     ),
+    ['modscreen', ...] => _list(
+      UiMenuPage(id: id, items: const [], onBack: m.back),
+    ),
+    [modPagesPage] => _list(
+      UiMenuPage(
+        id: id,
+        path: [m.text('label_mainmenu', 'Main Menu'), 'Mod Pages'],
+        items: modPageRows(m, id),
+        focus: m.focusOf[id],
+        legend: legend,
+        onBack: m.back,
+      ),
+    ),
     _ => _main(m),
   };
 }
@@ -257,6 +270,7 @@ MenuPage _main(GameMenuState m) {
           m.text('label_stats', 'Choices'),
           () => _go(m, 'main', 'choices', 'choices'),
         ),
+        ...modMenuRows(m),
         UiMenuButton(
           'settings',
           m.text('label_settings', 'Settings'),

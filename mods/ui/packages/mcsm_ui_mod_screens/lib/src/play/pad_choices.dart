@@ -32,6 +32,10 @@ const padChoiceInputs = [
 /// ui_dialog_controllerPress.chore, ui_text.prop].
 const _restColor = 0xDFDFDF;
 
+/// Whether the press chore of the choice button [b] plays.
+bool padChoicePressed(BoundAgent b) =>
+    (b.color.toARGB32() & 0xFFFFFF) != _restColor;
+
 /// The glyph's height in UI units.
 const _glyph = 0.44;
 
@@ -71,7 +75,7 @@ Iterable<Widget> padChoices(
     if (!shown[i]) continue;
     final b = BoundAgent(c, padChoiceButtons[i]);
     final box = lookRect(u, places[i]).shift(Offset(0, dy));
-    final pressed = (b.color.toARGB32() & 0xFFFFFF) != _restColor;
+    final pressed = padChoicePressed(b);
     yield Positioned.fromRect(
       rect: Rect.fromCenter(
         center: box.center,

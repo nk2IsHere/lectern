@@ -17,6 +17,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart'
     show AudioDevice, AudioOpened;
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
+import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
 
 import '../brightness.dart';
 import '../debug/saves.dart' show launcherData;
@@ -26,6 +27,8 @@ import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../mods/menu_mods.dart';
 import '../mods/mods_rows.dart' show modPageOf, modRowId, modsTabId;
+import '../mods/scripts/player_scripts.dart' show PlayerScripts;
+import '../mods/scripts/script_screens.dart';
 import '../platform/active_input.dart' show ActiveInputWatch;
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/window_mode.dart' show WindowModes;
@@ -50,6 +53,7 @@ import 'save_preview_render.dart' show SavePreviewRenderer;
 import 'settings_tabs.dart' show MenuOptions, SettingsHost, brightnessPage;
 import 'window_mode_row.dart';
 
+part 'menu_mod_screens.dart';
 part 'menu_pointer_presses.dart';
 part 'menu_presses.dart';
 part 'main_page_art.dart';
@@ -377,6 +381,8 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
       pages.add(brightnessPage);
     }
     WindowModes.shared.addListener(_windowed);
+    _scriptScreens?.addListener(_followScripts);
+    _takeScreens();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.presses.isEmpty) mods.askAfterUncleanEnd();
       announceReady(this);
@@ -546,6 +552,7 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
   @override
   void dispose() {
     WindowModes.shared.removeListener(_windowed);
+    _scriptScreens?.removeListener(_followScripts);
     _artTimer?.cancel();
     FocusManager.instance.removeListener(_keepFocus);
     _write?.cancel();
@@ -646,6 +653,8 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
     }
   }
 
+  void _refresh(VoidCallback f) => setState(f);
+
   /// Shows [p] over the page.
   void showPopup(MenuPopup p) => setState(() => popup = p);
 
@@ -671,6 +680,7 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
       return;
     }
     if (pages.length < 2) return;
+    if (_closeModPage(pages.last)) return;
     // Save Files' previews render only while it shows.
     if (pages.last == 'saves') widget.previews?.drop();
     setState(pages.removeLast);
@@ -758,39 +768,42 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
         ? page.backdrop == stillArt
         : page.carousel == null && ownArt == null;
     _coverArt(!keyArtShown);
-    final Widget screen = page.settings != null
-        ? ownArt != null
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    UiImage(ownArt, cover: true),
-                    const ColoredBox(color: _dim),
-                    UiSettingsScreen(
+    final ofMod = _modPage(shown);
+    final Widget screen =
+        ofMod ??
+        (page.settings != null
+            ? ownArt != null
+                  ? Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        UiImage(ownArt, cover: true),
+                        const ColoredBox(color: _dim),
+                        UiSettingsScreen(
+                          page.settings!,
+                          key: const ValueKey('settings'),
+                          hints: popup == null,
+                        ),
+                      ],
+                    )
+                  : UiSettingsScreen(
                       page.settings!,
                       key: const ValueKey('settings'),
                       hints: popup == null,
-                    ),
-                  ],
-                )
-              : UiSettingsScreen(
-                  page.settings!,
-                  key: const ValueKey('settings'),
-                  hints: popup == null,
-                )
-        : page.carousel != null
-        ? UiCarousel(page.carousel!, key: _carousel)
-        : page.side
-        ? UiSideMenu(
-            page.page,
-            key: ValueKey(page.page.id),
-            backdrop: page.backdrop == stillArt ? null : page.backdrop,
-            firstItemTop: shown == 'main'
-                ? _mainListTop
-                : UiSideLayout.firstItemTop,
-            // The bottom of the main page darkens under the logo row.
-            shade: shown == 'main' ? const _BottomShade() : null,
-          )
-        : UiListMenu(page.page, key: ValueKey(page.page.id));
+                    )
+            : page.carousel != null
+            ? UiCarousel(page.carousel!, key: _carousel)
+            : page.side
+            ? UiSideMenu(
+                page.page,
+                key: ValueKey(page.page.id),
+                backdrop: page.backdrop == stillArt ? null : page.backdrop,
+                firstItemTop: shown == 'main'
+                    ? _mainListTop
+                    : UiSideLayout.firstItemTop,
+                // The bottom of the main page darkens under the logo row.
+                shade: shown == 'main' ? const _BottomShade() : null,
+              )
+            : UiListMenu(page.page, key: ValueKey(page.page.id)));
     return UiView(
       fill: true,
       background: const ColoredBox(color: Color(0xFF000000)),
@@ -867,7 +880,7 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
                 key: ValueKey(shown),
                 child: FocusScope(
                   autofocus: true,
-                  child: page.settings != null
+                  child: page.settings != null || ofMod != null
                       ? screen
                       : withStatusKeys(
                           this,
@@ -963,26 +976,4 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
     const UiAt(left: _mainMargin - 6, top: _mainTop, child: _GameTitle()),
     ..._logoRow(),
   ];
-
-  /// The brightness calibration, which keeps the value shown when it
-  /// closes.
-  Widget _brightness() {
-    final o = widget.options;
-    final v = brightnessOf(o.renderPrefs);
-    return UiView(
-      fill: true,
-      background: const ColoredBox(color: Color(0xFF000000)),
-      child: FocusScope(
-        autofocus: true,
-        child: BrightnessSetup(
-          value: v,
-          onChanged: (x) => o.onRenderPref(brightnessKey, brightnessValue(x)),
-          onDone: () {
-            o.onRenderPref(brightnessKey, brightnessValue(v));
-            back();
-          },
-        ),
-      ),
-    );
-  }
 }

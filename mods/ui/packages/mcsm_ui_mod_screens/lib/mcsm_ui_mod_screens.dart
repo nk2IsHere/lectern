@@ -16,6 +16,7 @@ import 'src/play/play_assets.dart';
 import 'src/play/play_screens.dart';
 import 'src/play/prompt_art.dart';
 import 'src/play/reticle_screen.dart';
+import 'src/play/screen_facts.dart';
 import 'src/play/subtitle_screen.dart';
 import 'src/present/present_screens.dart';
 
@@ -43,6 +44,7 @@ void registerUiModScreens() {
     'menu': menuPointerMap,
   });
   UiPlatformPointer.register({'menu': anyShown, 'dialogBox': anyShown});
+  UiReplaceables.register(replaceableScreens);
   UiAssets.swap = PromptArt.swap;
   _registerScreens();
 }

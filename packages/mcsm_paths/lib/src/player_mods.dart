@@ -85,12 +85,21 @@ final class PlayerMod {
     return null;
   }
 
+  // alloc-cold: when the mods change.
+  /// Returns the names of the files in the folder [folder] of the mod's own
+  /// folder, sorted.
+  List<String> ownList(String folder) => _listOf([dir], folder);
+
   // alloc-cold: once per folder that a session reads.
   /// Returns the names of the files in the mod's folder [folder] for
   /// [slice], looked up as [file] does and sorted.
-  List<String> list(String slice, String folder) {
+  List<String> list(String slice, String folder) =>
+      _listOf(_folders(slice), folder);
+
+  // alloc-cold: once per folder that is read.
+  static List<String> _listOf(List<String> folders, String folder) {
     final out = <String, String>{};
-    for (final from in _folders(slice)) {
+    for (final from in folders) {
       final p = folder.isEmpty ? (from, true) : PlayerMods._find(from, folder);
       if (p == null || !p.$2) continue;
       for (final MapEntry(:key, :value) in PlayerMods._entries(p.$1).entries) {

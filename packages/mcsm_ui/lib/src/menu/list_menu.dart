@@ -112,13 +112,13 @@ class UiMenuPage {
   final List<UiLegendEntry> legend;
   final VoidCallback? onBack;
 
-  /// The item that takes the focus when the page opens, or the first button
-  /// that is not locked when null.
+  /// The item that takes the focus when the page opens. The first button that
+  /// is not locked takes it when this is null or no item of the page.
   final String? focus;
 
   /// The id of the item that takes the focus when the page opens.
   String? get initialFocus =>
-      focus ??
+      items.where((i) => i.id == focus).firstOrNull?.id ??
       items.whereType<UiMenuButton>().where((b) => !b.locked).firstOrNull?.id;
 }
 

@@ -9,81 +9,9 @@ import 'package:mcsm_player/src/app/mods/scripts/player_store.dart';
 import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
 import 'package:mcsm_player/src/app/platform/input_names.dart';
 import 'package:mcsm_player/src/app/platform/mod_actions.dart';
-import 'package:mcsm_ui/mcsm_ui.dart' show UiInput;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
-import 'package:prismarine_ui/prismarine_ui.dart';
 
-final class _Controls implements ScriptControls {
-  final calls = <String>[];
-  @override
-  double speed = 1;
-  @override
-  bool held = false;
-  @override
-  bool press(UiInput input, double seconds) {
-    calls.add('press ${inputName(input)} $seconds');
-    return true;
-  }
-
-  @override
-  bool hold(bool on) {
-    held = on;
-    return true;
-  }
-
-  @override
-  bool forward({required bool scene}) {
-    calls.add('forward $scene');
-    return true;
-  }
-}
-
-final class _Session implements ScriptSession {
-  _Session(this.slice);
-
-  final model = UiModel();
-  final _replica = UiReplica();
-  final posted = <UiEvent>[];
-
-  /// The game sends the values of [body] as its Lua does.
-  void game(void Function(UiModel m) body) {
-    model.open(modsScreen);
-    body(model);
-    _replica.apply(model.takeDelta()!);
-  }
-
-  void message(String mod, int n, String name, Object? value) => game(
-    (m) => m
-      ..set(
-        modsScreen,
-        '$mod#out',
-        'm${n % modMessages}',
-        jsonEncode([n, name, value]),
-      )
-      ..set(modsScreen, '$mod#out', 'n', n.toDouble()),
-  );
-
-  @override
-  final String slice;
-  @override
-  String get episode => 'ep901';
-  @override
-  String? scene, camera;
-  @override
-  bool paused = false;
-  @override
-  int saves = 0;
-  @override
-  double time = 0;
-  @override
-  String? get playthrough => 'saveslot2.bundle';
-  @override
-  UiScreen? get mods => _replica.screens[modsScreen];
-  @override
-  void post(UiEvent e) => posted.add(e);
-  @override
-  final _Controls controls = _Controls();
-}
+import 'fake_session.dart';
 
 /// The player scripts of the mods.
 void main() {
@@ -156,7 +84,7 @@ Player.Log(tostring(Player.Session()))
     scripts.menuShown();
     expect(logged('one'), ['nil', 'menu nil']);
     lines.clear();
-    final s = _Session(slice);
+    final s = FakeSession(slice);
     scripts.opened(s);
     s
       ..scene = 'a.scene'
@@ -197,7 +125,7 @@ Player.On("session", function() Player.Log("start") end)
 Player.On("sessionEnd", function() Player.Log("end") end)
 ''');
     scripts.menuShown();
-    final a = _Session(slice), b = _Session(slice);
+    final a = FakeSession(slice), b = FakeSession(slice);
     scripts
       ..opened(a)
       ..opened(b)
@@ -211,7 +139,7 @@ Player.On("sessionEnd", function() Player.Log("end") end)
 Player.On("menu", function() Player.Log("menu") end)
 Player.On("sessionEnd", function() Player.Log("end") end)
 ''');
-    final s = _Session(slice);
+    final s = FakeSession(slice);
     scripts
       ..menuShown()
       ..opened(s)
@@ -227,7 +155,7 @@ Player.On("session", function() Player.Log("session") end)
 Player.On("frame", function() Player.Log("frame") end)
 ''');
     scripts.menuShown();
-    final s = _Session(slice);
+    final s = FakeSession(slice);
     scripts
       ..opened(s)
       ..frame(0.1)
@@ -246,7 +174,7 @@ Player.On("session", function()
 end)
 ''');
     scripts.menuShown();
-    final s = _Session(slice);
+    final s = FakeSession(slice);
     scripts.opened(s);
     expect(logged('one'), ['false', 'true']);
     final e = s.posted.single;
@@ -302,7 +230,7 @@ Player.On("sessionEnd", function() Player.Set("ended", true) end)
 ''');
     scripts
       ..menuShown()
-      ..opened(_Session(slice))
+      ..opened(FakeSession(slice))
       ..quit();
     final file = File('$root/mods/.data/one.json');
     expect(jsonDecode(file.readAsStringSync()), {'ended': true});
@@ -349,7 +277,7 @@ Player.On("frame", function() Player.Log("second") end)
     mod('four', 'error("four fails") Player.Log("goes on")');
     mod('five', 'Player.On("nothing", function() end)');
     scripts.menuShown();
-    final s = _Session(slice);
+    final s = FakeSession(slice);
     scripts.opened(s);
     for (var i = 0; i < 30; i++) {
       scripts.frame(0.1);
@@ -383,7 +311,7 @@ Player.On("frame", function() Player.Log("second") end)
     );
     mod('fine', 'Player.On("frame", function() Player.Log("fine") end)');
     scripts.menuShown();
-    final s = _Session(slice);
+    final s = FakeSession(slice);
     scripts
       ..opened(s)
       ..frame(0.1)
@@ -434,7 +362,7 @@ Player.On("frame", function() Player.Log(tostring(Player.Option("fast"))) end)
     expect(logged('one').skip(2), ['start true', 'menu']);
     lines.clear();
     scripts
-      ..opened(_Session(slice))
+      ..opened(FakeSession(slice))
       ..sync(force: true)
       ..frame(0.1);
     expect(logged('one'), ['session', 'start true', 'session', 'true']);
@@ -470,7 +398,7 @@ Player.Log(Player.Json("[1, 2, 3]")[3])
     PlayerMods.move('high', -9);
     scripts.menuShown();
     expect(scripts.input(h, true), isFalse, reason: 'no session');
-    scripts.opened(_Session(slice));
+    scripts.opened(FakeSession(slice));
     expect(scripts.input(h, true), isTrue);
     expect(scripts.input(h, false), isFalse);
     expect(scripts.input(inputNamed('space')!, true), isFalse);
@@ -492,7 +420,7 @@ Player.On("key", function(k) if k == "x" then while true do end end end)
     final a = ModActions.all.last;
     expect((a.key, a.button), (h, inputNamed('pad view')));
     expect(scripts.action(a, true), isFalse, reason: 'no session');
-    scripts.opened(_Session(slice));
+    scripts.opened(FakeSession(slice));
     expect(scripts.action(a, true), isTrue);
     expect(scripts.action(a, false), isTrue);
     expect(scripts.action(ModActions.all.first, true), isFalse);
@@ -517,7 +445,7 @@ Player.On("frame", function() while true do end end)
 Player.Log(tostring(Player.Press("space")) .. Player.Speed())
 ''');
     scripts.menuShown();
-    final s = _Session(slice)..camera = 'a';
+    final s = FakeSession(slice)..camera = 'a';
     scripts.opened(s);
     expect(s.controls.calls, [
       'press space 0.1',
@@ -601,7 +529,7 @@ Player.On("frame", function() t[#t + 1] = {tostring({})} math.random() end)
 ''');
     final before = luaSnapCounters();
     scripts.menuShown();
-    final s = _Session(slice);
+    final s = FakeSession(slice);
     scripts
       ..opened(s)
       ..frame(0.1);

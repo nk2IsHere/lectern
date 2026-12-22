@@ -12,6 +12,7 @@ import '../../platform/input_names.dart';
 import '../../platform/mod_actions.dart';
 import '../mods_rows.dart' show modName;
 import 'player_scripts.dart';
+import 'script_screens.dart';
 
 /// The events of `Player.On`.
 const playerEvents = {
@@ -133,6 +134,7 @@ LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
     return 1;
   });
   _inputCalls(scripts, r, fn);
+  _menuCalls(scripts.screens, r, fn);
   return t;
 }
 
@@ -225,6 +227,93 @@ void _inputCalls(
     }
     L.push(scripts.session?.controls.forward(scene: to == 'scene') ?? false);
     return 1;
+  });
+}
+
+/// The calls of the part `menus`.
+void _menuCalls(
+  ScriptScreens screens,
+  ScriptRun r,
+  void Function(String name, LuaCFunction f) add,
+) {
+  void fn(String name, LuaCFunction f) => add(name, (L) {
+    _need(L, r, 'menus', name);
+    return f(L);
+  });
+
+  /// The screen that argument [n] gives, by its name in the UI model.
+  String screen(LuaThread L, int n, String call) {
+    final name = luaText(L.checkString(n));
+    return screens.nameOf(r, name) ??
+        L.luaError("Player.$call: the mod has no file 'screens/$name.rfwtxt'");
+  }
+
+  fn('MenuEntry', (L) {
+    final label = luaText(L.checkString(1)).trim();
+    if (label.isEmpty || label.length > ScriptScreens.maxLabel) {
+      L.luaError(
+        'Player.MenuEntry: a label has 1 to ${ScriptScreens.maxLabel} '
+        'characters',
+      );
+    }
+    if (!screens.addEntry(r, label, screen(L, 2, 'MenuEntry'))) {
+      L.luaError(
+        'Player.MenuEntry: a mod has at most ${ScriptScreens.mostEntries} '
+        'rows in the main menu',
+      );
+    }
+    return 0;
+  });
+  fn('Open', (L) {
+    screens.show(screen(L, 1, 'Open'));
+    return 0;
+  });
+  fn('Close', (L) {
+    screens.close(screen(L, 1, 'Close'));
+    return 0;
+  });
+  fn('IsOpen', (L) {
+    L.push(screens.model.isOpen(screen(L, 1, 'IsOpen')));
+    return 1;
+  });
+  fn('SetItem', (L) {
+    final v = L.arg(4);
+    screens.model.set(
+      screen(L, 1, 'SetItem'),
+      luaText(L.checkString(2)),
+      luaText(L.checkString(3)),
+      switch (v) {
+        final String s => luaText(s),
+        final double _ || final bool _ || null => v,
+        _ => L.luaError(
+          'Player.SetItem: a value is a bool, a number or a text',
+        ),
+      },
+    );
+    return 0;
+  });
+  fn('GetItem', (L) {
+    final v = screens.model.get(
+      screen(L, 1, 'GetItem'),
+      luaText(L.checkString(2)),
+      luaText(L.checkString(3)),
+    );
+    L.push(v is String ? luaString(v) : v);
+    return 1;
+  });
+  fn('OnInput', (L) {
+    final f = L.arg(2);
+    if (f is! LuaFunction?) L.typeErrorArg(2, 'function');
+    screens.onInput(screen(L, 1, 'OnInput'), f);
+    return 0;
+  });
+  fn('Replace', (L) {
+    final what = luaText(L.checkString(1));
+    if (ScriptScreens.problemOf(what) case final why?) {
+      L.luaError('Player.Replace: $why');
+    }
+    screens.replace(r, what, L.arg(2) == null ? null : screen(L, 2, 'Replace'));
+    return 0;
   });
 }
 

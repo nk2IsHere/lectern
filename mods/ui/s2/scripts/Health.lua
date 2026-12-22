@@ -22,3 +22,9 @@ Agent("health", "ui_health_heart7")
 Agent("health", "ui_health_heart8")
 Agent("health", "ui_health_heart9")
 Agent("health", "ui_health_heart10")
+-- The hearts that are left, for a screen of a mod in the place of ours. The player is another agent in another scene.
+Callback_OnSetPlayer:Add(function(player)
+  if player then
+    PrismUI.Bind("health", "player", "hearts", "prop", IsString(player) and player or AgentGetName(player), "Health - Current")
+  end
+end)

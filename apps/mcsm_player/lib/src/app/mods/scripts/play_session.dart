@@ -1,6 +1,7 @@
 // A session of the real-time mode as the player scripts see it.
 import 'package:mcsm_game/mcsm_game.dart' show ExtensionOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
@@ -73,6 +74,12 @@ final class PlaySession implements ScriptSession {
     }
     return null;
   }
+
+  @override
+  List<(String, UiReplica)> get uis => _s.view.shownUis;
+
+  @override
+  ModScreens get screens => _s.modScreens.value;
 
   @override
   void post(UiEvent e) => _s.sim.post(ExtensionOp('ui', e));

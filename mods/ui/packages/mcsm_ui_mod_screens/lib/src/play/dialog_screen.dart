@@ -50,7 +50,7 @@ abstract final class DialogPieces {
 }
 
 /// The mouse buttons of the dialog in their order.
-const _buttons = [
+const dialogButtons = [
   'ui_dialog_mouse1',
   'ui_dialog_mouse2',
   'ui_dialog_mouse3',
@@ -60,7 +60,7 @@ const _buttons = [
 /// The pointer map of the screen `dialog`: S1's buttons, and S2's two
 /// choices, draw at S2's places.
 final dialogPointerMap = lookPointerMap(
-  _buttons,
+  dialogButtons,
   lookChoicesFor,
   moved: lookChoicesLevel,
   set: _mouseSet,
@@ -70,18 +70,23 @@ final dialogPointerMap = lookPointerMap(
 /// keeps.
 final _mouseSet = ChoiceSet(), _padSet = ChoiceSet();
 
+/// Whether the choice button [b] is selected, on the console layout with
+/// [pad] whether it is pressed.
+bool choiceSelected(BoundAgent b, {required bool pad}) => pad
+    ? padChoicePressed(b)
+    : b.rollover || (b.texture?.toLowerCase().endsWith('selected') ?? false);
+
 /// The widget of the screen `dialog`.
 Widget dialogScreen(UiScreenContext c) {
   final children = <Widget>[];
-  final shown = [for (final b in _buttons) BoundAgent(c, b).shown];
+  final shown = [for (final b in dialogButtons) BoundAgent(c, b).shown];
   final set = _mouseSet.of(c.screen, shown);
   final s1 = inLookPlaces(c) || lookChoicesLevel(set);
   final places = lookChoicesFor(set);
-  for (var i = 0; i < _buttons.length; i++) {
-    final b = BoundAgent(c, _buttons[i]);
+  for (var i = 0; i < dialogButtons.length; i++) {
+    final b = BoundAgent(c, dialogButtons[i]);
     if (!b.shown) continue;
-    final selected =
-        b.rollover || (b.texture?.toLowerCase().endsWith('selected') ?? false);
+    final selected = choiceSelected(b, pad: false);
     final over = DialogPieces.buttonOverBox;
     children
       ..add(

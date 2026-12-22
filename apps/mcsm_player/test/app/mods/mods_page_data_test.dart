@@ -21,6 +21,7 @@ import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
 import 'package:mcsm_player/src/app/mods/mod_notice.dart';
 import 'package:mcsm_player/src/app/mods/mods_mark.dart';
 import 'package:mcsm_player/src/app/mods/play_mods.dart';
+import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
 import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_player/src/app/platform/input_names.dart';
@@ -124,6 +125,95 @@ void main() {
     });
     await _settle(tester);
   }
+
+  /// The example mod with the times of three episodes.
+  void playTime() {
+    final from = Directory('${mcsmRepo()}/mods/examples/play_time');
+    for (final e in from.listSync(recursive: true).whereType<File>()) {
+      final rel = slashed(e.path).substring(slashed(from.path).length + 1);
+      File('${f.root}/play_time/$rel')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(e.readAsStringSync());
+    }
+    File('${f.root}/.data/play_time.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(
+        '{"times": {"ep101": 7980, "ep102": 5400, "ep201": 9120}}',
+      );
+    PlayerMods.forget();
+    PlayerMods.setOn('play_time', true);
+  }
+
+  testWidgets("a mod's row and page in the main menu", (tester) async {
+    playTime();
+    final lines = <String>[];
+    final scripts = PlayerScripts.shared = PlayerScripts(log: lines.add);
+    addTearDown(() {
+      PlayerScripts.shared = null;
+      SessionModErrors.dropPlayer();
+      ModActions.drop();
+    });
+    await tester.runAsync(() async {
+      scripts.menuShown();
+      for (var i = 0; i < 200 && scripts.screens.menuScreens.all.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+    });
+    final m = await openMenu(tester);
+    await _settle(tester);
+    // The game folder of the test has no saves and no Continue.
+    await down(tester, 3);
+    await _shoot(tester, 'menu-entry');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+    expect(m.pages, ['main', 'modscreen:play_time.times']);
+    expect(
+      scripts.screens.ui.get('play_time.times', 'rows#3', 'time'),
+      '2 h 32 min',
+    );
+    await _shoot(tester, 'menu-page');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(tester);
+    expect(m.pages, ['main']);
+    expect(scripts.screens.open, isEmpty);
+    await _shoot(tester, 'menu-back');
+    // The rows of more than one mod have a page of their own.
+    final e = scripts.screens.entries.single;
+    scripts.screens
+      ..addEntry(e.run, 'Your Best Times', 'play_time.subtitle')
+      ..settle();
+    await _settle(tester);
+    await _shoot(tester, 'menu-two');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+    expect(m.pages, ['main', 'modpages']);
+    await _shoot(tester, 'menu-list');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+    expect(m.pages.last, 'modscreen:play_time.times');
+    m.back();
+    await _settle(tester);
+    expect(m.pages, ['main', 'modpages']);
+    m.back();
+    await _settle(tester);
+    expect(m.pages, ['main']);
+    // A script opens and closes its page itself.
+    scripts.screens
+      ..show('play_time.times')
+      ..settle();
+    await _settle(tester);
+    expect(m.pages, hasLength(2));
+    scripts.screens
+      ..close('play_time.times')
+      ..settle();
+    await _settle(tester);
+    expect(m.pages, ['main']);
+    expect([
+      for (final l in lines)
+        if (l.contains('Error')) l,
+    ], isEmpty);
+    expect(tester.takeException(), isNull);
+  }, skip: skip);
 
   testWidgets("a mod's actions in the Controls tab", (tester) async {
     addTearDown(ModActions.drop);

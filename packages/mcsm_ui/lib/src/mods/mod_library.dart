@@ -75,10 +75,17 @@ class _Source implements DataSource {
 
   bool? flag(String key) => s.v<bool>([key]);
 
-  Color? color(String key) => switch (v<int>([key])) {
-    final int c => Color(c & 0xFFFFFFFF),
-    null => null,
-  };
+  /// The colour of [key], a number 0xAARRGGBB or a text `#rrggbb` or
+  /// `#aarrggbb`. The game's Lua keeps too few digits for the number.
+  Color? color(String key) {
+    if (v<int>([key]) case final c?) return Color(c & 0xFFFFFFFF);
+    final text = s.v<String>([key]);
+    if (text == null || !_hex.hasMatch(text)) return null;
+    final c = int.parse(text.substring(1), radix: 16);
+    return Color(text.length == 7 ? 0xFF000000 | c : c);
+  }
+
+  static final _hex = RegExp(r'^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$');
 
   /// The text of [key], a list's parts joined. A number is written out.
   String text(String key) {

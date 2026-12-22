@@ -1,0 +1,13 @@
+import core;
+import lectern;
+
+// Stands in for the subtitles. Lectern gives the item "line".
+widget root = Align(
+  alignment: { x: 0.0, y: 0.86 },
+  child: Panel(
+    look: "plain",
+    color: 0xB0000000,
+    padding: [32, 16],
+    child: Text(text: data.line.text, color: data.line.color, scale: 1.5, width: 1400, align: "center", maxLines: 3),
+  ),
+);
