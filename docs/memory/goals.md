@@ -22,6 +22,12 @@ Done goals leave this page: their results are in the area docs and their choices
 
 - In the style of Detroit: Become Human's (owner, 2026-11-20; a mod, owner 2026-12-02): the choices taken, the branches that they open and the scene and cutscene variants of each. It starts after the first release of the system above (owner, 2026-12-22).
 - Status: not started. The cook makes each episode's branch table (`cooked/branches.json`, [branches](../formats/port/branches.md)).
+- Its design comes first, with mockups for the owner.
+
+### A dialog log worth reading (a mod)
+
+- The last lines of dialog from the pause menu, with a design of its own like the flowchart's (owner, 2026-12-22): "we will really need to work on ui of flowcharts and dialog logs". Mockups go to the owner first.
+- Status: `mods/examples/dialog_log` works as an example of the mod system. Its screen is plain rows of buttons.
 
 ### Smooth transitions (a mod)
 
