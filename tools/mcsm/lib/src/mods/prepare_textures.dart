@@ -1,0 +1,182 @@
+// Makes the textures of a player's mod ready for the GPU, each in the form
+// of the game's texture that it replaces.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+import '../work_pool.dart';
+import 'original_texture.dart';
+import 'pack_picture.dart';
+
+/// One file of a mod with the places of its prepared forms under the mod's
+/// prepared folder and the textures that they replace.
+typedef _Job = ({ModTexture source, List<(String, OriginalTexture)> targets});
+
+/// The count of the files that [prepareTextures] made and the files that it
+/// left out, each with its reason.
+typedef PreparedRun = ({int made, Map<String, String> left});
+
+/// Prepares the textures of [m] for the game folder [game] on [workers]
+/// isolates. The prepared folder is put in place whole once every texture
+/// is done, and the author's files stay as they are. [progress] gets the
+/// count of the textures done, the count of all and the file in work.
+Future<PreparedRun> prepareTextures(
+  PlayerMod m,
+  String game, {
+  int? workers,
+  void Function(int done, int all, String rel)? progress,
+}) async {
+  final stamp = ModTextures.stampOf(m, game);
+  final left = <String, String>{};
+  final jobs = _jobsOf(m, game, left);
+  final to = m.prepared, part = '$to.part';
+  _delete(part);
+  Directory(part).createSync(recursive: true);
+  final width = min(workers ?? defaultThreads(), max(1, jobs.length));
+  final threads = max(1, Platform.numberOfProcessors ~/ width);
+  final pool = await WorkPool.start(
+    null,
+    _work,
+    workers: width > 1 ? width : 0,
+  );
+  var made = 0;
+  try {
+    await pool.run(
+      jobs.length,
+      (i) => PoolJob('prepare', const [], (
+        path: jobs[i].source.file.path,
+        threads: threads,
+        targets: [for (final (rel, t) in jobs[i].targets) ('$part/$rel', t)],
+      )),
+      (i, out, error, stack) {
+        final rel = jobs[i].source.rel;
+        if (error != null) Error.throwWithStackTrace(error, stack!);
+        if (out!.value case final String reason) {
+          left[rel] = reason;
+        } else {
+          made++;
+        }
+        progress?.call(i + 1, jobs.length, rel);
+      },
+    );
+    File('$part/${ModTextures.record}').writeAsStringSync(
+      const JsonEncoder.withIndent(' ').convert({'stamp': stamp, 'left': left}),
+    );
+    await pool.close();
+    _delete(to);
+    renameFolder(part, to);
+  } catch (_) {
+    await pool.close();
+    _delete(part);
+    rethrow;
+  }
+  return (made: made, left: left);
+}
+
+void _delete(String dir) {
+  final d = Directory(dir);
+  if (d.existsSync()) d.deleteSync(recursive: true);
+}
+
+const Map<String, PoolWork> _work = {'prepare': _prepare};
+
+/// Writes the prepared forms of one picture. The output's value is the
+/// reason for a picture that is left out.
+PoolOutput _prepare(PoolContext c, PoolJob job) {
+  final (
+    :path,
+    :threads,
+    :targets,
+  ) = job.args!
+      as ({String path, int threads, List<(String, OriginalTexture)> targets});
+  try {
+    final picture = PackPicture.read(path, threads: threads);
+    final files = [for (final (to, t) in targets) (to, picture.replacing(t))];
+    for (final (to, bytes) in files) {
+      File(to)
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(bytes);
+    }
+    return PoolOutput(const []);
+  } on PictureRefused catch (e) {
+    return PoolOutput(const [], e.reason);
+  }
+}
+
+/// The jobs for the textures of [m]. A texture that several overlays of the
+/// game hold in different forms gets a file for each form, in the folder of
+/// the overlay's name, which wins over the mod's own for that overlay.
+List<_Job> _jobsOf(PlayerMod m, String game, Map<String, String> left) {
+  final stems = <String, Map<String, (String, GameFile)>>{};
+  Map<String, (String, GameFile)> texturesOf(String overlay) =>
+      stems[overlay] ??= {
+        for (final e in overlayEntries('$game/$overlay', 'textures'))
+          if ((e.file, baseNameOf(e.rel)) case (
+            final f?,
+            final n,
+          ) when n.endsWith('.ktx2'))
+            n.substring(0, n.length - 5).toLowerCase(): (
+              n.substring(0, n.length - 5),
+              f,
+            ),
+      };
+  final overlays = <String, ({List<String> on, List<String> beneath})>{};
+  ({List<String> on, List<String> beneath}) overlaysOf(String name) =>
+      overlays[name] ??= ModTextures.overlaysOf(game, name);
+
+  final sources = ModTextures.of(m);
+  // A folder for an episode comes before the one for its season, and the
+  // mod's own is last.
+  int rank(ModTexture t) =>
+      t.scope.isEmpty ? 1 << 20 : overlaysOf(t.scope).on.length;
+  final order = [
+    for (final (i, t) in sources.indexed) (rank(t), i, t),
+  ]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+
+  final covered = <(String, String)>{};
+  final jobs = <_Job>[];
+  for (final (_, _, source) in order) {
+    final stem = source.stem.toLowerCase();
+    final targets = <String, OriginalTexture>{};
+    var known = false;
+    // The first texture found gives the mod's own file.
+    void take(String overlay, (String, GameFile) held) {
+      final t = OriginalTexture.read(held.$1, held.$2);
+      if (targets.isNotEmpty && targets.values.first.key == t.key) return;
+      final at = targets.isEmpty ? source.scope : overlay;
+      final folder = at.isEmpty ? 'textures' : '$at/textures';
+      targets['$folder/${held.$1}.ktx2'] ??= t;
+    }
+
+    for (final d in source.scope.isEmpty ? m.dependencies : [source.scope]) {
+      final (:on, :beneath) = overlaysOf(d);
+      var own = false;
+      for (final overlay in on) {
+        final held = texturesOf(overlay)[stem];
+        if (held == null) continue;
+        own = true;
+        if (covered.add((overlay, stem))) take(overlay, held);
+      }
+      if (!own) {
+        final held = beneath
+            .map((overlay) => texturesOf(overlay)[stem])
+            .nonNulls
+            .firstOrNull;
+        if (held != null) take(d, held);
+        own = held != null;
+      }
+      known |= own;
+    }
+    if (targets.isNotEmpty) {
+      jobs.add((
+        source: source,
+        targets: [for (final e in targets.entries) (e.key, e.value)],
+      ));
+    } else if (!known) {
+      left[source.rel] = 'The game has no texture of this name.';
+    }
+  }
+  return jobs;
+}

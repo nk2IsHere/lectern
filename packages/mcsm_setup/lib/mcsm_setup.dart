@@ -9,7 +9,7 @@ export 'src/disk_space.dart';
 export 'src/find_installs.dart';
 export 'src/game_folder.dart';
 export 'src/host.dart';
-export 'src/mods/mod_checks.dart' show ModScreenCheck;
+export 'src/mods/mod_checks.dart' show ModScreenCheck, playerModMaxTexture;
 export 'src/mods/mod_installer.dart';
 export 'src/mods/mod_paths.dart' show ModRefused;
 export 'src/probes.dart';
