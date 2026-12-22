@@ -1,5 +1,5 @@
 # A place under the sea. Large spot lights make the light from the surface. The rays in the water come from the
 # direction that the original game's cards of light have there.
-fog: {density: 0.006, sun: 14.0, anisotropy: 0.6, rays: 1.0, ray_width: 3.5,
-  beam: [2.4, 4.2, 5.2], beam_from: [-0.42, 0.88, 0.1]}
+fog: {density: 0.004, sun: 14.0, anisotropy: 0.6, rays: 1.0, ray_width: 5,
+  beam: [0.6, 1.8, 2.6], beam_from: [-0.42, 0.88, 0.1]}
 water: {caustics_below: 0.22, caustic_cells: 1.2}
