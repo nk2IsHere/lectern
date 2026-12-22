@@ -889,6 +889,7 @@ class SimHost {
         'renderQuality': ?args.renderQuality,
         'bridge': bridge != null,
         'spatial': Platform.environment['MCSM_AUDIO_3D'] != 'off',
+        'mods': ?PlayerMods.root,
       },
       log: _log,
     );

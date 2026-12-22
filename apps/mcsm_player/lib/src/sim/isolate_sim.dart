@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:mcsm_audio/mcsm_audio.dart' show AudioSink;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart' show RemoteAudioSink;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 
@@ -58,7 +59,13 @@ class IsolateSim implements SimClient {
     // store's slots in place until the session closes them.
     final isolate = await Isolate.spawn(
       _main,
-      (replies.sendPort, a, start),
+      (
+        replies.sendPort,
+        a,
+        start,
+        // The menu's hidden sessions run without the mods' Lua.
+        a.modsRoot == null ? null : PlayerMods.root,
+      ),
       onError: errors.sendPort,
       onExit: exits.sendPort,
       errorsAreFatal: false,
@@ -282,8 +289,11 @@ class IsolateSim implements SimClient {
   }
 
   /// The sim isolate: opens the game, then serves requests in order.
-  static Future<void> _main((SendPort, PlayerArgs, SimStart?) args) async {
-    final (reply, a, start) = args;
+  static Future<void> _main(
+    (SendPort, PlayerArgs, SimStart?, String?) args,
+  ) async {
+    final (reply, a, start, modsRoot) = args;
+    PlayerMods.root = modsRoot;
     // Keeps the isolate alive after a crash ends the request loop.
     final alive = RawReceivePort();
     registerBuildMods();

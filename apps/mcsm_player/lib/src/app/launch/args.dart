@@ -15,7 +15,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--jesse=<n>] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display|frame] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]] [--gc-rounds=<MB>:<percent>|off] [--diagnostics=on|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--jesse=<n>] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display|frame] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]] [--gc-rounds=<MB>:<percent>|off] [--diagnostics=on|off] [--mods=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -73,6 +73,7 @@ class PlayerArgs {
     this.menuAsked = false,
     this.menuPress = const [],
     this.diagnosticsAsked,
+    this.modsAsked,
     this.sliceGiven = false,
   }) : renderPrefs = renderPrefs ?? {};
 
@@ -96,6 +97,14 @@ class PlayerArgs {
 
   /// `--diagnostics=on|off`, null when the command line does not give it.
   final bool? diagnosticsAsked;
+
+  /// `--mods=on|off`, null when the command line does not give it.
+  final bool? modsAsked;
+
+  /// The folder of the player's mods, or null for a run without them. By
+  /// default the mods count in a start by the player ([plainStart]) and not
+  /// in a run with a route, a capture or nobody at the screen.
+  String? get modsRoot => modsAsked ?? plainStart ? playerModsDir() : null;
 
   /// True when the developer tools are on: always in a developer's run, in
   /// a run that the main menu started while Enable Developer Options is on.
@@ -446,6 +455,7 @@ class PlayerArgs {
         'menu',
         'menu-press',
         'diagnostics',
+        'mods',
         'start',
         'choices',
         'jesse',
@@ -774,6 +784,12 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--diagnostics wants on or off, got "$v"'),
+      },
+      modsAsked: switch (opts['mods']) {
+        null => null,
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--mods wants on or off, got "$v"'),
       },
       inputDevice: switch (InputDevice.parse(opts['input-device'] ?? 'auto')) {
         final d? => d,

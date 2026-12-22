@@ -9,7 +9,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_paths/mcsm_paths.dart'
-    show OverlayFit, gameFormat, overlayProblem;
+    show OverlayFit, PlayerMods, gameFormat, overlayProblem;
 import 'package:prismarine_replay/prismarine_replay.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -60,7 +60,8 @@ final class GameReplaySim implements ReplaySim {
 /// mcsm's replays for prismarine_replay: the session made and booted as the
 /// player makes it, its routes and its snapshots. A shadow's [config] says
 /// how the player opened its game: `slice`, `renderQuality` its pin,
-/// `bridge` whether it has an audio bridge, `spatial`.
+/// `bridge` whether it has an audio bridge, `spatial`, `mods` the folder of
+/// the player's mods in a run with them.
 class GameReplay implements ReplayGame<GameReplaySim, InputReplay> {
   GameReplay({SnapRegistry? registry})
     : registry = registry ?? playerSnapRegistry();
@@ -77,6 +78,7 @@ class GameReplay implements ReplayGame<GameReplaySim, InputReplay> {
   @override
   GameReplaySim open(InputReplay route, Map<String, Object?> config) {
     final slice = config['slice']! as String;
+    if (config['mods'] case final String root) PlayerMods.root = root;
     // A shadow built from another tree than the player's can read another
     // format of the game folder.
     switch (overlayProblem(slice)) {

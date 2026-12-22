@@ -353,4 +353,15 @@ void main() {
       );
     }
   });
+
+  test('a start by the player runs with the mods, a check without them', () {
+    bool mods(List<String> argv) => PlayerArgs.parse(argv).modsRoot != null;
+    expect(mods([]), isTrue);
+    expect(mods(['--slice=/s']), isTrue);
+    expect(mods(['--mods=off']), isFalse);
+    expect(mods(['--slice=/s', '--route=/r.jsonl']), isFalse);
+    expect(mods(['--slice=/s', '--background=on']), isFalse);
+    expect(mods(['--slice=/s', '--background=on', '--mods=on']), isTrue);
+    expect(() => PlayerArgs.parse(['--mods=yes']), throwsA(isA<UsageError>()));
+  });
 }

@@ -167,6 +167,7 @@ final class SavePreviewRenderer {
       '--snapshots=off',
       '--pad=off',
       '--panel=off',
+      '--mods=off',
       for (final MapEntry(:key, :value) in host.renderPrefs.entries)
         '--render-pref=$key=$value',
     ]);

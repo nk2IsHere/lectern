@@ -94,6 +94,7 @@ final class MenuBackdrop {
       '--snapshots=off',
       '--pad=off',
       '--panel=off',
+      '--mods=off',
       '--diagnostics=off',
       // Every second display frame, which leaves the menu's own frames room.
       '--pace=2',
