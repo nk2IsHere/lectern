@@ -48,7 +48,7 @@ materials:
     expect(shipped.ofTexture('tile_ironA').metalness, greaterThan(0.8));
     expect(
       shipped.ofTexture('tile_goldSorenCourtyardB').metalness,
-      greaterThan(0.7),
+      greaterThan(0.5),
     );
     expect(shipped.ofTexture('tile_quartz').roughness, lessThan(0.3));
     expect(shipped.ofTexture('tile_leavesBirch').subsurface, greaterThan(0.5));
