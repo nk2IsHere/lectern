@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 
 import '../../tool/effect_table.dart';
 
-/// The relief of `bodies/lit_material.glsl` on a texture of [size] by [size]
+/// The relief of `bodies/lit_material.glsl` and `lit_texels.glsl` on a texture of [size] by [size]
 /// texels, with the shader's constants read from its text.
 class _Relief {
   _Relief(this.height, this.relief) {
@@ -16,9 +16,10 @@ class _Relief {
     diffuseShare = constant(r'LIT_DIFFUSE_RELIEF = ([\d.]+);');
   }
   static const size = 16;
-  static final _glsl = File(
-    '$effectsDir/bodies/lit_material.glsl',
-  ).readAsStringSync();
+  static final _glsl = [
+    for (final part in ['lit_material', 'lit_texels'])
+      File('$effectsDir/bodies/$part.glsl').readAsStringSync(),
+  ].join();
   final double Function(int x, int y) height;
   final double relief;
   late final double bevel, noise, diffuseShare;

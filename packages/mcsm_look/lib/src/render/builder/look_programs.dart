@@ -52,6 +52,8 @@ abstract final class LookPrograms {
   static const dofComposite = 'post/dof_composite.frag';
   static const smaaWeights = 'post/smaa27_weights.frag';
   static const smaaBlend = 'post/smaa27_blend.frag';
+  static const sunlit = 'mesh/mesh_sunlit.frag';
+  static const sceneLinear = 'post/scene_linear.frag';
   static const caster = 'shadow/caster.frag';
   static const occlusion = 'shadow/occlusion.frag';
   static const occlusionDepth = 'shadow/occlusion_depth.frag';

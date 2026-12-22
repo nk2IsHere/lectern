@@ -55,6 +55,7 @@ Future<void> lookRoutePlan(List<String> args) async {
   ]..sort();
   final at = ats.lastOrNull;
   final out = _opt(args, 'out');
+  LookPasses.wholePlans = out != null;
   final from = double.tryParse(_opt(args, 'build-from') ?? '');
   final census = args.contains('--draw-census');
   final digests = args.contains('--digests') || census;

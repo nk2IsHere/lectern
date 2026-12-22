@@ -398,11 +398,83 @@ final class SurfaceLight {
   static const waterAt = 70;
 }
 
+/// The light of a look in a scene whose own light is baked into its textures.
+/// The colours are linear light, 1 for the light that shows a white block as
+/// white.
+final class BakedSceneLight {
+  const BakedSceneLight({
+    required this.sun,
+    required this.zenith,
+    required this.horizon,
+    required this.ground,
+    this.toward,
+    this.shade = 0.25,
+    this.bounce = 0.5,
+    this.most = 1,
+    this.lamps = 1,
+    this.faces = 0,
+    this.sky = 1,
+    this.highlights = 1,
+    this.relief = 1,
+    this.through = 1,
+    this.leafDepth = 2.5,
+    this.skinShade = 0.35,
+    this.skinLevels = 2,
+    this.skinTint = 0,
+    this.cells = 16,
+  });
+
+  /// The sun, the sky above and at the horizon and the light from the ground.
+  final List<double> sun, zenith, horizon, ground;
+
+  /// The direction towards the sun, or null for that of the scene's shadow
+  /// light.
+  final List<double>? toward;
+
+  /// The luminance that the open shade has in the baked maps. A darker place
+  /// sees less of the sky.
+  final double shade;
+
+  /// The share of the baked colour in the shade, which stands for the light
+  /// that blocks send back, and the greatest luminance of that light.
+  final double bounce, most;
+
+  /// The factor of the scene's own lamps and the share of the sun on
+  /// characters.
+  final double lamps, faces;
+
+  /// The factors of the reflected sky, of the highlights, of the relief and of
+  /// the light through leaves.
+  final double sky, highlights, relief, through;
+
+  /// The units of length of leaves that take most of the sunlight that falls
+  /// through them.
+  final double leafDepth;
+
+  /// The share of a light that a character's own shadow takes, the steps of
+  /// that shadow and 0 for a smooth one, and the share by which the hues of
+  /// the sun and of the sky tint the light of its rig.
+  final double skinShade, skinLevels, skinTint;
+
+  /// The cells of the blocky shadows per unit of length, 0 for smooth edges.
+  final double cells;
+}
+
 /// The surfaces of a look. Another object of a look means other values.
 abstract class SurfaceLook {
   // alloc-cold: once per draw made anew.
   /// Returns the values of [material].
   SurfaceValues valuesOf(LookMaterial material);
+
+  // alloc-cold: once per set drawn anew.
+  /// Returns the values of a surface with the base texture [texture] in a
+  /// scene with baked light, or null to keep its shipped light.
+  SurfaceValues? valuesOfTexture(String texture) => null;
+
+  // alloc-cold: a change of the shown scene.
+  /// Returns the light that takes the place of the baked one in the scene
+  /// file [scene] without its extension, or null for a scene that keeps it.
+  BakedSceneLight? bakedLightOf(String scene) => null;
 
   // alloc-cold: a change of the shown scene.
   /// Returns the light of the scene file [scene] without its extension.

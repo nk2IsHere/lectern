@@ -182,6 +182,13 @@ const effectTable = <String, EffectInfo>{
       (name: 'SHIPPED', id: 7),
     ],
   ),
+  'mesh/mesh_sunlit': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'mesh/mesh_sunlit.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
+  ),
   'mesh/mesh_water': EffectInfo(
     'mesh/mesh_clustered.vert',
     'mesh/mesh_water.frag',
@@ -297,6 +304,7 @@ const effectTable = <String, EffectInfo>{
     ],
   ),
   'post/scene_copy': EffectInfo('post/screen.vert', 'post/scene_copy.frag'),
+  'post/scene_linear': EffectInfo('post/screen.vert', 'post/scene_linear.frag'),
   'post/scene_resolve': EffectInfo(
     'post/screen_ndc.vert',
     'post/scene_resolve.frag',

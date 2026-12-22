@@ -127,7 +127,7 @@ extension _TtAgentDraws on LookPasses {
             );
       }
     }
-    if (!inView && !_castsAny(look, kept)) {
+    if (!inView && _sunlit == null && !_castsAny(look, kept)) {
       if (a.bones == null && !still) {
         // alloc: an agent whose sets changed
         final m = _AgentMemo(
@@ -220,7 +220,9 @@ extension _TtAgentDraws on LookPasses {
     final caster = _ShadowAgent(look, null, {
       for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture),
     });
-    caster.inView = inView;
+    caster
+      ..inView = inView
+      ..rests = w.rests;
     _wantCorners(a, scale, _casterMeshes(kept), binds, caster);
     // Each translucent draw's set, -1 for a set's depth before it.
     final translucentSubs = <int>[];
@@ -231,11 +233,15 @@ extension _TtAgentDraws on LookPasses {
     for (final (sub, (mesh, tt, mode, o, prim)) in sets.indexed) {
       final kind = ttDrawBlend(tt, mode, look);
       // Out of the view only an opaque set that casts reaches a map.
-      if (!inView && (kind != DrawBlend.opaque || tt.flags & 0x100 == 0)) {
-        continue;
-      }
+      final casts =
+          kind == DrawBlend.opaque &&
+          (tt.flags & 0x100 != 0 || _sunlit != null);
+      if (!inView && !casts) continue;
       final skinned = prim.palette != null;
-      final (vs, ps) = LookPasses._programs(kind, skinned);
+      final (vs, shippedPs) = LookPasses._programs(kind, skinned);
+      final diffuse = _diffuseOf(a, look, tt);
+      final lit = kind == DrawBlend.opaque && _drawsSunlit(diffuse);
+      final ps = lit ? LookPrograms.sunlit : shippedPs;
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
       final emissiveKey = look.emissiveIntensity(
@@ -254,7 +260,8 @@ extension _TtAgentDraws on LookPasses {
           had.exposure == exposure &&
           had.specOn == specOn &&
           had.mode == mode &&
-          had.plane == plane) {
+          had.plane == plane &&
+          had.surfaces == _sunlitState.surfaces) {
         base = had.base;
       } else {
         base = Float32List.fromList(_defaultParams);
@@ -273,6 +280,7 @@ extension _TtAgentDraws on LookPasses {
             emissiveKey: emissiveKey,
           ),
         );
+        _putSurface(base, diffuse);
         _constants[(a.name, mesh)] = (
           look: look,
           textureEpoch: look.textureEpoch,
@@ -282,6 +290,7 @@ extension _TtAgentDraws on LookPasses {
           mode: mode,
           plane: plane.clone(),
           base: base,
+          surfaces: _sunlitState.surfaces,
         );
       }
       // The set's kept state in this view (_SetState): its MaterialParams
@@ -299,7 +308,7 @@ extension _TtAgentDraws on LookPasses {
         specOn: specOn,
         state: st,
         tt: tt,
-        castsOut: kind == DrawBlend.opaque && tt.flags & 0x100 != 0,
+        castsOut: casts,
       ));
       // A shown instance with a Render Camera samples its camera's picture
       // this frame (look_render_textures.dart).
@@ -317,7 +326,7 @@ extension _TtAgentDraws on LookPasses {
         if (tt.localTransform case final lt?) {
           LookPasses._objectBlockInto(
             st.object,
-            LookPasses._paletteSet(lt, world, scale, a.name, frame, camera),
+            _paletteSet(lt, world, scale, a.name, frame, camera),
           );
           giveRole(_frameBlocks, st.objectRole, st.objectBytes);
           object = st.objectRole.block;
@@ -340,7 +349,8 @@ extension _TtAgentDraws on LookPasses {
         kind,
         colorWrite,
       );
-      final textures = _texturesOf(tt, rtt?.texture ?? _diffuseOf(a, look, tt));
+      final shipped = _texturesOf(tt, rtt?.texture ?? diffuse);
+      final textures = lit ? _sunlitTextures(shipped) : shipped;
       final samplers = _samplers[tt] ??= _setSamplers(tt);
       final DrawPlan draw;
       final keptDraw = st.draw;
@@ -371,6 +381,7 @@ extension _TtAgentDraws on LookPasses {
           textures,
           samplers,
           skinnedInfo: palette == null ? null : _skinnedInfoOf(camera),
+          sunlit: lit ? _sunlit!.role.block : null,
         );
         st
           ..vs = vs
@@ -619,6 +630,7 @@ extension _TtSetDraws on LookPasses {
     Map<String, TextureRef> textures,
     Map<int, SamplerState> samplers, {
     Uint8List? skinnedInfo,
+    Uint8List? sunlit,
   }) => DrawPlan(
     label: '$agent/$mesh',
     vertex: vs,
@@ -640,7 +652,11 @@ extension _TtSetDraws on LookPasses {
             },
     ),
     pixelResources: StageResources(
-      blocks: {'ViewInfo': viewInfo, 'MaterialParams': st.paramsRole.block},
+      blocks: {
+        'ViewInfo': viewInfo,
+        'MaterialParams': st.paramsRole.block,
+        'Sunlit': ?sunlit,
+      },
       textures: textures,
       samplers: samplers,
     ),
