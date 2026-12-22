@@ -20,6 +20,7 @@ import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/launch/launcher_settings.dart';
 import 'src/app/mods/mods_mark.dart';
+import 'src/app/mods/scripts/player_scripts.dart';
 import 'src/app/platform/frame_delivery.dart';
 import 'src/app/platform/frame_rate_limit.dart';
 import 'src/app/platform/ui_msaa.dart';
@@ -86,6 +87,9 @@ Future<void> main(List<String> argv) async {
   Updater.shared.log = log;
   PlayerMods.root = args.modsRoot;
   logPlayerMods(log);
+  if (args.modsRoot != null && args.capture == null && args.route == null) {
+    PlayerScripts.shared = PlayerScripts(log: log);
+  }
   ModsMark.start();
   // A run that nobody watches keeps its window where the runner put it.
   if (!args.background && args.capture == null) {

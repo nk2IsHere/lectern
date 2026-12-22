@@ -33,7 +33,7 @@ abstract class ModsView {
   /// The reason that the textures of [m] could not be prepared, or null.
   String? textureFailure(PlayerMod m) => null;
 
-  /// The pictures of [m] that replace no texture, each with its reason.
+  /// The images of [m] that replace no texture, each with its reason.
   Map<String, String> leftOut(PlayerMod m) => const {};
 
   /// The session of the errors, in words.
@@ -102,6 +102,13 @@ String _short(String text, int most) {
       ? t
       : '${String.fromCharCodes(t.runes.take(most - 1)).trimRight()}…';
   return plainMarkup(cut);
+}
+
+/// The parts of Lectern that the player script of [m] uses, in words.
+String modParts(PlayerMod m) {
+  final p = m.player;
+  final head = p.take(p.length - 1).join(', ');
+  return "Lectern's ${head.isEmpty ? '' : '$head and '}${p.last}";
 }
 
 /// The seasons and episodes that [m] is for, in words.
@@ -218,6 +225,7 @@ String _about(ModsView v, PlayerMod m) => [
   if (m.description.isNotEmpty) plainMarkup(m.description),
   [
     if (m.dependencies.isNotEmpty) 'For ${modSeasons(m)}.',
+    if (m.player.isNotEmpty) 'Uses ${modParts(m)}.',
     'State: ${modState(v, m).state}.',
   ].join('\n'),
 ].where((t) => t.isNotEmpty).join('\n\n');

@@ -4,7 +4,8 @@
 /// the calling isolate.
 library;
 
-export 'src/mod_scripts.dart' show modsScreen;
+export 'src/mod_scripts.dart' show modMessages, modsScreen;
+export 'src/mod_values.dart';
 export 'src/prism_ui_state.dart';
 export 'src/ui_agent_binding.dart' show UiAgentReader;
 export 'src/ui_chore_sounds.dart';

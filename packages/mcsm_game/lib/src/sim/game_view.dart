@@ -291,6 +291,9 @@ class GameView {
   /// FrameSnapshot.savePreviews since the player last drained them.
   final savePreviews = <String>[];
 
+  /// The count of the saves that the game wrote.
+  int saves = 0;
+
   final _byName = <String, List<ViewAgent>>{};
 
   /// [_byName]'s lists by agent key.
@@ -412,7 +415,10 @@ class GameView {
     if (f.scheduled.isNotEmpty) scheduled.addAll(f.scheduled);
     sceneEndsIn = f.sceneEndsIn;
     cursorSets = f.cursorSets;
-    if (f.savePreviews.isNotEmpty) savePreviews.addAll(f.savePreviews);
+    if (f.savePreviews.isNotEmpty) {
+      savePreviews.addAll(f.savePreviews);
+      saves += f.savePreviews.length;
+    }
     textureOverrideVersion = f.textureVersion;
     if (f.textures case final t?) _textures = t;
     // The replica no longer names what this snapshot replaced: those pose

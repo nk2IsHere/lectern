@@ -485,6 +485,7 @@ it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed
 | `mods.json` | Each mod's switch and the values of its options, in the player's order. The first mod is the highest. |
 | `errors.json` | The number of errors of each mod in the last session, the first one's text and whether the mod was stopped. |
 | `.prepared/<id>/` | The mod's prepared textures. |
+| `.data/<id>.json` | The values that the mod's player script keeps. |
 | `.staging-<number>/` | A mod during its checks. The next install deletes one that a stop left. |
 | `.session` | The mark of a session with mods. |
 

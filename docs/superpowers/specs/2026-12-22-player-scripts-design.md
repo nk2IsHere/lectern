@@ -1,6 +1,6 @@
 # Player scripts: mods that change Lectern itself
 
-Status: design (2026-12-22) with the owner's decisions of the same day, not built. It extends
+Status: design (2026-12-22) with the owner's decisions of the same day. Step 1 is built. It extends
 [mods that players add](2026-12-21-player-mods-design.md). The goal is "Mods that change the player" in
 [goals](../../memory/goals.md).
 
@@ -53,7 +53,7 @@ page starts it again. It gets one argument, `local Player = ...`. The functions 
 
 The two talk by messages. `Mod.Send(name, value)` in the game arrives as the event `message` in the player script.
 `Player.Send(name, value)` arrives in the function of `Mod.OnMessage` at the next tick and the route records it. A value
-is a number, a text, a bool or a flat table of them.
+is a number, a text, a bool or a table of them, 64 KB as JSON at most.
 
 `metadata.yml` lists the parts of the player that the mod uses, such as `player: [camera, input]`. The parts are
 `camera`, `input`, `menus` and `saves`. The Mods page shows them before the mod is added. A call of a part that is not
@@ -73,11 +73,11 @@ listed is an error with the line to add.
 |---|---|
 | `menu` | The main menu shows |
 | `session`, `sessionEnd` | A session of an episode opened or closed |
-| `scene` | The first frame of a new scene is on screen |
+| `scene` | The game shows another scene |
 | `cut` | The game's camera changed to another one |
 | `pause`, `resume` | The pause menu opened or closed |
 | `saved` | The game wrote a save |
-| `episodeEnd` | An episode ended, with the next one |
+| `episodeEnd` | The game goes on from an episode to the next one, with its id. The last episode of a season has no such event |
 | `key`, `pad` | A key or a button, before Lectern and the game take it |
 | `frame` | A frame of play, with its time step |
 | `message` | The mod's Lua in the game sent a value |

@@ -23,6 +23,7 @@ final class PlayerMod {
     this.url = '',
     this.api = PlayerMods.api,
     this.dependencies = const [],
+    this.player = const [],
     this.on = false,
     this.options = const {},
     this.declared = const [],
@@ -43,6 +44,10 @@ final class PlayerMod {
   /// The seasons and episodes that the mod applies to.
   final List<String> dependencies;
 
+  /// The parts of the player that the mod's player script uses, of
+  /// [PlayerMods.playerParts].
+  final List<String> player;
+
   /// The mod's switch in `mods.json`.
   final bool on;
 
@@ -55,6 +60,17 @@ final class PlayerMod {
 
   /// The folder of the mod's prepared textures, which the overlays read.
   String get prepared => '${folderOf(dir)}/${PlayerMods.preparedFolder}/$id';
+
+  /// The file with the values that the mod's player script keeps.
+  String get data => '${folderOf(dir)}/${PlayerMods.dataFolder}/$id.json';
+
+  // alloc-cold: once per file that a player script reads.
+  /// Returns the file [rel] of the mod's own folder, or null. The case of
+  /// [rel] and links count as in [file].
+  File? ownFile(String rel) => switch (PlayerMods._find(dir, rel)) {
+    (final path, false) => File(path),
+    _ => null,
+  };
 
   // alloc-cold: once per file that a session reads.
   /// Returns the mod's file [rel] for [slice], or null. The folder of one of
@@ -124,6 +140,16 @@ abstract final class PlayerMods {
   /// The folder under [root] with each mod's prepared textures,
   /// `<id>/textures/` and `<id>/<season or episode>/textures/`.
   static const preparedFolder = '.prepared';
+
+  /// The folder under [root] with the values that player scripts keep,
+  /// `<id>.json`.
+  static const dataFolder = '.data';
+
+  /// The script of a mod that runs beside the game and not in it.
+  static const playerFile = 'player.lua';
+
+  /// The parts of the player that `player` of a `metadata.yml` can list.
+  static const playerParts = ['camera', 'input', 'menus', 'saves'];
 
   /// The form of a mod's id.
   static final idForm = RegExp(r'^[a-z0-9_]+$');
@@ -197,7 +223,7 @@ abstract final class PlayerMods {
 
   // alloc-cold: once per session.
   /// Returns a hash of [m]'s files, for the headers of snapshots and
-  /// recordings. It covers the names and bytes of all files. A picture, as
+  /// recordings. It covers the names and bytes of all files. An image, as
   /// in a texture pack of several GB, counts with its name and size alone.
   static String hashOf(PlayerMod m) => _hashes[m.dir] ??= _hash(m.dir);
 
@@ -297,6 +323,18 @@ abstract final class PlayerMods {
           'Its $meta does not list the seasons of the mod in '
           '"dependencies".';
     }
+    final player = [
+      if (y['player'] case final List l)
+        for (final part in l) '$part'
+      else if (y['player'] case final Object part)
+        '$part',
+    ];
+    for (final part in player) {
+      if (playerParts.contains(part)) continue;
+      problem ??=
+          'Its $meta lists "$part" in "player". The parts are '
+          '${playerParts.join(', ')}.';
+    }
     var declared = const <ModOption>[];
     try {
       final f = File('$dir/$optionsFile');
@@ -321,6 +359,7 @@ abstract final class PlayerMods {
       url: text('url'),
       api: api is int ? api : 0,
       dependencies: List.unmodifiable(dependencies),
+      player: List.unmodifiable(player),
       on: on,
       options: Map.unmodifiable({
         for (final o in declared)

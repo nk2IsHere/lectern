@@ -205,8 +205,18 @@ void main() {
     await _settle(tester);
     expect(PlayerMods.all().single.on, isTrue);
 
-    f.mod('play_clock', title: 'Play Clock', version: '1.3', dir: f.tmp.path);
+    f.mod(
+      'play_clock',
+      title: 'Play Clock',
+      version: '1.3',
+      player: 'camera, input, menus',
+      dir: f.tmp.path,
+    );
     await install(tester, m, m.mods.addZip);
+    expect(
+      m.popup?.message,
+      contains("It uses Lectern's camera, input and menus."),
+    );
     expect(m.popup?.message, contains('You have 1.2. This is 1.3.'));
     await _shoot(tester, '4b-replace');
     m.popup!.buttons.last.onPressed();
@@ -221,13 +231,22 @@ void main() {
     await _settle(tester);
 
     m.openMod(PlayerMods.all().single);
+    final data = File(PlayerMods.all().single.data)
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('{}');
     m.mods.remove(PlayerMods.all().single);
     await _settle(tester);
     await _shoot(tester, '4d-remove');
     m.popup!.buttons.last.onPressed();
     await _settle(tester);
     expect(PlayerMods.all(), isEmpty);
-    expect((m.pages.last, m.popup), ('settings', null));
+    expect(m.pages.last, 'settings');
+    expect(m.popup?.header, 'Delete Its Data?');
+    await _shoot(tester, '4e-data');
+    m.popup!.buttons.last.onPressed();
+    await _settle(tester);
+    expect(m.popup, isNull);
+    expect(data.existsSync(), isFalse);
     expect(tester.takeException(), isNull);
   }, skip: skip);
 

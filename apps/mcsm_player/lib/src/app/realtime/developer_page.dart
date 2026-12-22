@@ -263,6 +263,7 @@ extension _DeveloperPage on _PlayerAppState {
         onPressed: () {
           _closeDeveloper();
           PlayerMods.forget();
+          PlayerScripts.shared?.sync(force: true);
           _continue(null);
         },
         description:

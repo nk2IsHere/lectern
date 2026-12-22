@@ -974,17 +974,19 @@ Off, Needs a newer Lectern, Not for the installed seasons or Stopped with the re
 `options.yml` with Reset to Defaults, then Move Up, Move Down, Open Folder, Copy Error and Remove. Switches and options
 count as changes that Restore undoes. The order, a new mod and a removed one do not.
 
-Add a Mod takes a zip, or a folder with F or a pad's Y. The checks run on a worker isolate. A popup then shows the title,
-the author, the seasons, up to two warnings and the line about the story and the saves. For an installed mod it shows
-both versions. Cancel has the focus. A mod that a check refuses shows its reason and nothing is installed. The mod's
-own texts go through `plainMarkup`, which keeps the characters of the game's markup as plain text.
+Add a Mod takes a zip, or a folder with F or a pad's Y. The checks run on a worker isolate. A popup then shows the
+title, the author, the seasons, the parts of Lectern that its player script uses, up to two warnings and the line about
+the story and the saves. For an installed mod it shows both versions. Cancel has the focus. A mod that a check refuses
+shows its reason and nothing is installed. The mod's own texts go through `plainMarkup`, which keeps the characters of
+the game's markup as plain text.
 
 In play the same tab shows the mods with their switches greyed and "Change mods from the main menu.". Only the options
-change there, and Copy Error works. The page keeps the value in `mods.json` and sends it to the sim as an event of the UI model's screen
-`player_mods`. That screen holds each failed mod's number of errors, its first error and whether it was stopped.
-`ModNotice` watches it during a session. It drops the errors of the session before, keeps a mod's first error and its
-stop in `errors.json` as they happen and the final count at the session's end. A mod that stopped shows once per session
-as a notice in the look of the game's own notifications, one bar below their place, for 7 s.
+change there, and Copy Error works. The page keeps the value in `mods.json` and sends it to the sim as an event of the
+UI model's screen `player_mods`. That screen holds each failed mod's number of errors, its first error and whether it
+was stopped. `ModNotice` watches it during a session. It drops the errors of the session before, keeps a mod's first
+error and its stop in `errors.json` as they happen and the final count at the session's end. `SessionModErrors` adds the
+errors of the mod's screens and of its player script. A mod that stopped shows once per session as a notice in the look
+of the game's own notifications, one bar below their place, for 7 s.
 
 A mod with textures shows Preparing with its percentage while `ModTextureQueue` runs `mcsm mods prepare` for it
 ([pipeline](pipeline.md) "Texture packs"), one mod after another in the player's order. The menu looks for such mods as
@@ -996,6 +998,27 @@ A session with a mod that applies to its slice sets the mark `.session` in the m
 Closing the session or a quit of the program deletes it. A mark at the start of Lectern means that Lectern ended during
 such a session, and the main menu asks once whether to turn every mod off (`ModsMark`). A mod whose files do not read is
 off with its reason and Lectern starts without it. `--mods=off` starts Lectern without any mod and leaves the mark.
+
+#### Player scripts
+
+A mod's `player.lua` ([design](../superpowers/specs/2026-12-22-player-scripts-design.md)) runs on the UI isolate in
+`PlayerScripts` (`apps/mcsm_player/lib/src/app/mods/scripts/`), one Lua state for all mods with globals per mod. It
+starts as the main menu first shows. `sync` starts it again when a mod with a `player.lua` was switched, moved, replaced
+or removed, and Reload Mods always does. Without such a mod there is no Lua state. A run with a route or a capture has no
+player scripts, and a session that replays an input gives them no events.
+
+- The state has the game's Lua (`LuaProfile.minecraft2`). One file can run in both. Its ids and its random
+  numbers are kept apart from the other Lua states of the isolate (`_apart`), on which a replay of a sim without an
+  isolate of its own depends.
+- `PlaySession` is the session as the scripts see it. `frame` compares its scene, camera, pause and count of saves with
+  those of the last frame and calls the functions of the events, then those of `frame`. `cut` does not come for the
+  first camera of a session.
+- A script has 20,000 steps per frame and 1,000,000 at its start, in the main menu, as a session opens or ends and at
+  the end of an episode. A script over it is stopped until the scripts start again.
+- `PlayerStore` holds the values of `Player.Set` as JSON texts. It writes them a second after a change, at the end of a
+  session, in the main menu at once and as the program quits.
+- Remove on the Mods page asks in a second popup whether to delete these values.
+- The first 20 errors of a script go into the log and the first one with the count onto the mod's page.
 
 #### Menu input and sounds
 

@@ -4,6 +4,7 @@ import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'mods_rows.dart';
+import 'session_mod_errors.dart';
 
 export 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen;
 
@@ -32,7 +33,10 @@ final class PlayMods extends ModsView {
   @override
   ModErrors? errorsOf(PlayerMod m) {
     final v = screen?.items[m.id]?.values;
-    return v == null ? null : modErrorsOf(m, v);
+    return joinErrors(
+      v == null ? null : modErrorsOf(m, v),
+      SessionModErrors.playerOf(m.id),
+    );
   }
 
   @override

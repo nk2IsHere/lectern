@@ -55,6 +55,21 @@ class FastForwardResult {
   final bool reached;
   final int frames;
 
+  // alloc-cold: once per fast-forward.
+  /// The result for the log: the way to [target] ended at the game time [at]
+  /// after [took].
+  String line(FastForwardTarget target, double at, Duration took) {
+    final end = switch (why) {
+      _ when reached => 'reached',
+      'stalled' =>
+        'stalled, waiting for input (a free walk or a QTE without a route?)',
+      _ => 'stopped ($why)',
+    };
+    return 'fast-forward to $target: $end at ${at.toStringAsFixed(2)} s, '
+        '$frames frames in '
+        '${(took.inMilliseconds / 1000).toStringAsFixed(1)} s';
+  }
+
   /// Why it stopped: `target`, `limit`, `slice end` (the game opened a scene
   /// the slice lacks) or `stalled` (no story progress —
   /// a voice line, a choice, a scene change or a cutscene chore — for

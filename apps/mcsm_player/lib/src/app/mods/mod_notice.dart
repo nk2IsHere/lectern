@@ -60,6 +60,10 @@ class _ModNoticeState extends State<ModNotice>
   /// The errors of each mod as they were kept last and as they are now.
   final _kept = <String, ModErrors>{}, _now = <String, ModErrors>{};
   final _waiting = Queue<String>();
+
+  /// The mods whose stop was shown, by the game's Lua or the player script.
+  final _told = <String>{};
+  int _playerSeen = -1;
   String? _text;
   Duration _since = Duration.zero;
   double _at = 0;
@@ -96,6 +100,12 @@ class _ModNoticeState extends State<ModNotice>
       _seen[i] = ui.version;
       if (ui.screens[modsScreen] case final s?) _read(s);
     }
+    if (_playerSeen != SessionModErrors.playerVersion) {
+      _playerSeen = SessionModErrors.playerVersion;
+      for (final m in _mods.values) {
+        if (SessionModErrors.playerOf(m.id)?.stopped ?? false) _stopped(m);
+      }
+    }
     if (_text == null) {
       if (_waiting.isEmpty) return;
       _since = now;
@@ -125,13 +135,16 @@ class _ModNoticeState extends State<ModNotice>
       final was = _kept[m.id];
       if (was != null && was.stopped == e.stopped) continue;
       _keep(m.id, e);
-      if (e.stopped) {
-        _waiting.add(
-          'The mod ${modName(m)} stopped.\n'
-          'You can turn it off in the main menu under Settings, Mods.',
-        );
-      }
+      if (e.stopped) _stopped(m);
     }
+  }
+
+  void _stopped(PlayerMod m) {
+    if (!_told.add(m.id)) return;
+    _waiting.add(
+      'The mod ${modName(m)} stopped.\n'
+      'You can turn it off in the main menu under Settings, Mods.',
+    );
   }
 
   @override

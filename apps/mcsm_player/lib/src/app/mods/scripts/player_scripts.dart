@@ -1,0 +1,485 @@
+// The player scripts of the mods, the files `player.lua`. They run in one Lua
+// state on the UI isolate from the start of Lectern to its end. They act on
+// the game only through input, which a recording holds (docs/areas/player.md,
+// "Player scripts").
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mcsm_game/mcsm_game.dart' show luaString, luaText;
+import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
+import 'package:prismarine_lua_native/prismarine_lua_native.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
+
+import '../session_mod_errors.dart';
+import 'player_api.dart';
+import 'player_store.dart';
+
+/// The steps that a mod's player script may take in a frame of play.
+const playerFrameSteps = 20000;
+
+/// The steps of a player script at its start, in the main menu and as a
+/// session opens or ends.
+const playerLongSteps = 1000000;
+
+/// The running session as the player scripts see it.
+abstract interface class ScriptSession {
+  /// The folder of the session's episode.
+  String get slice;
+
+  /// The game's 3D scene on screen, such as `adv_ruins.scene`.
+  String? get scene;
+
+  /// The agent of the camera that the frame shows.
+  String? get camera;
+
+  bool get paused;
+
+  /// The count of saves that the game wrote in this session.
+  int get saves;
+
+  /// The game time in seconds.
+  double get time;
+
+  /// The id of the playthrough, or null for a session without one.
+  String? get playthrough;
+
+  /// The screen [modsScreen] of the frame, null without mods.
+  UiScreen? get mods;
+
+  /// Sends an input to the game, which the recording holds.
+  void post(UiEvent e);
+}
+
+/// The player script of one mod.
+final class ScriptRun {
+  ScriptRun(this.mod, this.env, this.meter, this.store);
+
+  final PlayerMod mod;
+  final LuaTable env;
+  final LuaMeter meter;
+  final PlayerStore store;
+  String get id => mod.id;
+
+  /// The mod's `Player` table.
+  LuaTable? api;
+
+  /// The item of [modsScreen] with the messages of the mod's Lua in the game.
+  late final outItem = '${mod.id}#out';
+
+  /// The functions of `Player.On` by the event.
+  final handlers = <String, List<LuaFunction>>{};
+
+  /// The values that the files of `Player.Require` returned.
+  final required = <String, Object?>{};
+
+  /// True when the mod applies to the running session.
+  bool plays = false;
+
+  /// The number of the last message of the mod's Lua in the game.
+  int read = 0;
+
+  int errors = 0;
+  String text = '';
+
+  /// The reason that ended the script, or null while it runs.
+  String? stopped;
+
+  /// The value of the option [id] as the Mods page has it now.
+  Object? option(String id) {
+    for (final m in PlayerMods.all()) {
+      if (m.id == mod.id) return m.options[id];
+    }
+    return mod.options[id];
+  }
+
+  ModErrors get asErrors => (
+    count: errors,
+    text: text,
+    stopped: stopped != null,
+    version: mod.version,
+  );
+}
+
+/// The player scripts of the mods that are on, one Lua state for all. Without
+/// a `player.lua` in any of them there is no Lua state.
+final class PlayerScripts {
+  PlayerScripts({required void Function(String line) log}) : _log = log;
+
+  /// The scripts of this run of Lectern, or null for a run without them.
+  static PlayerScripts? shared;
+
+  final void Function(String line) _log;
+  LuaVm? _vm;
+
+  /// The scripts, the lowest in the player's order first.
+  final _runs = <ScriptRun>[];
+  List<ScriptRun> get runs => _runs;
+
+  /// The mods that [_runs] was made from.
+  String _made = '';
+
+  /// The script whose function runs.
+  ScriptRun? _running;
+
+  /// The ids and the random state of [_vm], which this isolate's other Lua
+  /// states do not share.
+  (int, int) _counters = luaSnapCounters();
+
+  ScriptSession? _session;
+  bool _inMenu = false;
+
+  /// The running session, or null.
+  ScriptSession? get session => _session;
+
+  /// The state of the session at the last frame.
+  String? _scene, _camera;
+  bool _paused = false;
+  int _saves = 0;
+
+  void log(String line) => _log(line);
+
+  /// Starts the scripts again when the mods with a `player.lua` changed. With
+  /// [force] they start again in any case, such as after a change of a file.
+  void sync({bool force = false}) {
+    final mods = [
+      for (final m in PlayerMods.all().reversed)
+        if (m.on &&
+            m.problem == null &&
+            m.ownFile(PlayerMods.playerFile) != null)
+          m,
+    ];
+    final made = [for (final m in mods) '${m.id} ${m.version}'].join('\n');
+    if (made == _made && !force) return;
+    flush();
+    SessionModErrors.dropPlayer();
+    _made = made;
+    _runs.clear();
+    _vm = null;
+    if (mods.isEmpty) return;
+    _apart(() => _start(mods));
+    if (_session case final s?) {
+      _join(s);
+      _sessionEvent(s);
+    } else if (_inMenu) {
+      _emit('menu', const [], long: true);
+    }
+  }
+
+  void _start(List<PlayerMod> mods) {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final vm = _vm = LuaVm(
+      // The Lua of the scripts in the game. A file can run in both.
+      config: LuaProfile.minecraft2,
+      host: _Host(this),
+      compiler: const NativeLuaCompiler(mode: LuaNumberMode.float32),
+      rng: LuaRng()..seed(now, now >> 20),
+    );
+    vm.meters
+      ..defaultLimit = playerLongSteps
+      ..maxString = modMaxString;
+    for (final m in mods) {
+      _runs.add(
+        ScriptRun(
+          m,
+          LuaTable()..metatable = (LuaTable()..set('__index', vm.globals)),
+          vm.meters[m.id],
+          PlayerStore(m.data, log: log),
+        ),
+      );
+    }
+    for (final r in _runs) {
+      log('mod ${r.id}: ${PlayerMods.playerFile} starts');
+      if (r.mod.ownFile(PlayerMods.playerFile) case final f?) {
+        runFile(r, PlayerMods.playerFile, f, null);
+      }
+    }
+  }
+
+  /// Runs the file [f] of [r] at [rel] on thread [L], or on the main thread.
+  /// Returns the value that the file returned.
+  Object? runFile(ScriptRun r, String rel, File f, LuaThread? L) {
+    if (r.stopped != null) return null;
+    final LuaFunction chunk;
+    try {
+      chunk = _vm!.load(
+        f.readAsBytesSync(),
+        '=${r.id}/$rel',
+        env: r.env,
+        meter: r.meter,
+      );
+    } on LuaLoadError catch (e) {
+      failed(r, e.message);
+      return null;
+    } on FileSystemException catch (e) {
+      failed(r, '${r.id}/$rel: ${e.message}');
+      return null;
+    }
+    final api = r.api ??= playerTable(this, r);
+    if (L == null) return _call(r, chunk, [api]);
+    final top = L.getTop();
+    L
+      ..push(chunk)
+      ..push(api);
+    Object? out;
+    if (L.pcall(1, 1, 0) == luaOk) {
+      out = L.arg(-1);
+    } else {
+      failed(r, L.toStr(-1) ?? 'an error');
+    }
+    L.setTop(top);
+    return out;
+  }
+
+  /// Calls [f] of [r] and returns its first result. An error ends the call
+  /// alone.
+  Object? _call(ScriptRun r, LuaFunction f, List<Object?> args) {
+    if (r.stopped != null) return null;
+    final before = _running;
+    _running = r;
+    try {
+      final out = _vm!.call(f, args);
+      return out.isEmpty ? null : out.first;
+    } on LuaError catch (e) {
+      failed(r, e.message);
+    } on Object catch (e) {
+      // A Dart error of a native, such as a stack that is too deep.
+      failed(r, '${r.id}: $e');
+    } finally {
+      _running = before;
+      if (r.meter.reason case final why? when r.stopped == null) {
+        _stop(r, why);
+      }
+    }
+    return null;
+  }
+
+  /// Runs [body] with the counters of the scripts' own Lua state. A session
+  /// in this isolate keeps its own, on which a replay depends.
+  void _apart(void Function() body) {
+    final theirs = luaSnapCounters();
+    luaRestoreCounters(_counters);
+    try {
+      body();
+    } finally {
+      _counters = luaSnapCounters();
+      luaRestoreCounters(theirs);
+    }
+  }
+
+  /// Calls the functions of [event] of each script that applies. With [long]
+  /// each script has [playerLongSteps] for them.
+  void _emit(String event, List<Object?> args, {bool long = false}) {
+    if (_runs.isEmpty) return;
+    if (long) _allow(playerLongSteps);
+    _apart(() {
+      for (final r in _runs) {
+        if (_session == null || r.plays) _emitTo(r, event, args);
+      }
+    });
+    if (long) {
+      _allow(playerFrameSteps);
+      _reportAll();
+    }
+    if (_session == null) flush();
+  }
+
+  void _emitTo(ScriptRun r, String event, List<Object?> args) {
+    final fns = r.handlers[event];
+    if (fns == null) return;
+    // A function may add another one.
+    for (var i = 0; i < fns.length && r.stopped == null; i++) {
+      _call(r, fns[i], args);
+    }
+  }
+
+  void _allow(int steps) {
+    for (final r in _runs) {
+      r.meter
+        ..limit = steps
+        ..refill();
+    }
+  }
+
+  /// The main menu shows.
+  void menuShown() {
+    // A start of the scripts here gives no event of its own.
+    _inMenu = false;
+    sync();
+    _inMenu = true;
+    _emit('menu', const [], long: true);
+  }
+
+  /// The session [s] opened. A session that a restart left is ended first.
+  void opened(ScriptSession s) {
+    if (_session case final old?) closed(old);
+    _inMenu = false;
+    _session = s;
+    if (_runs.isEmpty) return;
+    _join(s);
+    _sessionEvent(s);
+  }
+
+  void _sessionEvent(ScriptSession s) {
+    late final LuaTable facts;
+    _apart(() => facts = sessionTable(s));
+    _emit('session', [facts], long: true);
+  }
+
+  void _join(ScriptSession s) {
+    final ids = {for (final m in PlayerMods.active(s.slice)) m.id};
+    for (final r in _runs) {
+      r
+        ..plays = ids.contains(r.id)
+        ..read = 0;
+    }
+    _scene = _camera = null;
+    _paused = false;
+    _saves = s.saves;
+  }
+
+  /// The session [s] ended, unless another one runs by now.
+  void closed(ScriptSession s) {
+    if (!identical(s, _session)) return;
+    _emit('sessionEnd', const [], long: true);
+    _session = null;
+    flush();
+  }
+
+  /// The episode of the session ended and [next] is to come.
+  void ended(String? next) =>
+      _emit('episodeEnd', [next == null ? null : luaString(next)], long: true);
+
+  /// A frame of the session shows, [dt] seconds of game time after the last
+  /// one. The events of the frame come before `frame` itself.
+  void frame(double dt) {
+    final s = _session;
+    if (s == null || _runs.isEmpty) return;
+    for (var i = 0; i < _runs.length; i++) {
+      _runs[i].meter.refill();
+    }
+    if (s.scene case final scene? when scene != _scene) {
+      _scene = scene;
+      _emit('scene', [luaString(scene)]);
+    }
+    if (s.camera case final camera? when camera != _camera) {
+      final first = _camera == null;
+      _camera = camera;
+      if (!first) _emit('cut', [luaString(camera)]);
+    }
+    if (s.saves != _saves) {
+      _saves = s.saves;
+      _emit('saved', const []);
+    }
+    if (s.paused != _paused) {
+      _paused = s.paused;
+      _emit(_paused ? 'pause' : 'resume', const []);
+    }
+    if (s.mods case final m?) _messages(m);
+    if (dt <= 0) return;
+    for (var i = 0; i < _runs.length; i++) {
+      if (_runs[i].plays && _runs[i].handlers.containsKey('frame')) {
+        return _emit('frame', [luaNumber(dt, true)]);
+      }
+    }
+  }
+
+  /// Gives the new messages in the screen [m] to their scripts.
+  void _messages(UiScreen m) {
+    for (final r in _runs) {
+      if (!r.plays) continue;
+      final item = m.items[r.outItem]?.values;
+      final n = switch (item?['n']) {
+        final double n => n.toInt(),
+        _ => 0,
+      };
+      if (n == r.read) continue;
+      // A debug save that was loaded goes back to its own count.
+      final from = n < r.read ? n : r.read;
+      r.read = n;
+      final first = from > n - modMessages ? from : n - modMessages;
+      if (first > from) {
+        log('mod ${r.id}: ${first - from} messages were lost');
+      }
+      _apart(() {
+        for (var i = first + 1; i <= n; i++) {
+          final text = item!['m${i % modMessages}'];
+          if (text is! String) continue;
+          if (jsonDecode(text) case [_, final String name, final value]) {
+            _emitTo(r, 'message', [luaString(name), luaOfJson(value)]);
+          }
+        }
+      });
+    }
+  }
+
+  /// Sends the message [name] with the JSON text [value] to the Lua of [r] in
+  /// the game. Returns false when no session with the mod runs.
+  bool send(ScriptRun r, String name, String value) {
+    final s = _session;
+    if (s == null || !r.plays) return false;
+    s.post(UiEvent(modsScreen, r.id, 'message:$name', value));
+    return true;
+  }
+
+  /// Counts the error [message] of [r]. The first ones go into the log.
+  void failed(ScriptRun r, String message) {
+    r.errors++;
+    if (r.errors <= 20) log('mod ${r.id}: ScriptError: ${luaText(message)}');
+    if (r.text.isNotEmpty) return;
+    r.text = luaText(message);
+    SessionModErrors.player(r.id, r.asErrors);
+  }
+
+  /// The game's `error` raises nothing and logs its text.
+  void _logged(String channel, String message) {
+    final r = _running;
+    if (channel == 'ScriptError' && r != null) return failed(r, message);
+    log('mod ${r?.id ?? ''}: ${luaText(message)}');
+  }
+
+  void _stop(ScriptRun r, String why) {
+    r
+      ..stopped = why
+      ..handlers.clear();
+    if (r.errors == 0) r.errors = 1;
+    if (r.text.isEmpty) r.text = why;
+    log('mod ${r.id}: ${PlayerMods.playerFile} is stopped, $why');
+    SessionModErrors.player(r.id, r.asErrors);
+  }
+
+  /// Keeps the count of errors, which a function of `frame` can raise at
+  /// every frame.
+  void _reportAll() {
+    for (final r in _runs) {
+      if (r.errors > 0) SessionModErrors.player(r.id, r.asErrors);
+    }
+  }
+
+  /// Writes the values of `Player.Set` that wait.
+  void flush() {
+    for (final r in _runs) {
+      r.store.flush();
+    }
+  }
+}
+
+final class _Host implements LuaHost {
+  _Host(this._scripts);
+  final PlayerScripts _scripts;
+  final _clock = Stopwatch()..start();
+
+  @override
+  void write(String s) => _scripts._logged('print', s);
+  @override
+  void log(String channel, String message) =>
+      _scripts._logged(channel, message);
+  @override
+  Uint8List? readResource(String name) => null;
+  @override
+  double clock() => _clock.elapsedMicroseconds / 1e6;
+  @override
+  int time() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+}

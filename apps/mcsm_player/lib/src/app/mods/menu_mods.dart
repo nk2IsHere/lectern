@@ -15,6 +15,7 @@ import '../platform/open_outside.dart';
 import 'mod_texture_queue.dart';
 import 'mods_mark.dart';
 import 'mods_rows.dart';
+import 'scripts/player_scripts.dart';
 
 /// The guide to mods.
 const modGuideUrl =
@@ -57,9 +58,11 @@ final class MenuMods extends ModsView with ChangeNotifier {
   @override
   String? get busy => _checking ? 'Lectern is checking the mod.' : null;
 
-  /// Reads the mods, their errors and the game folder again.
-  void refresh() {
+  /// Reads the mods, their errors and the game folder again. With [files]
+  /// the files of a mod changed and the player scripts start again.
+  void refresh({bool files = false}) {
     PlayerMods.forget();
+    PlayerScripts.shared?.sync(force: files);
     _errors = null;
     _overlays = null;
     _leftOut.clear();
@@ -121,6 +124,8 @@ final class MenuMods extends ModsView with ChangeNotifier {
   @override
   void setOn(PlayerMod m, bool on) {
     PlayerMods.setOn(m.id, on);
+    PlayerScripts.shared?.sync();
+    _errors = null;
     _textures.look();
     changed();
   }
@@ -128,6 +133,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
   @override
   void move(PlayerMod m, int by) {
     PlayerMods.move(m.id, by);
+    PlayerScripts.shared?.sync();
     changed();
   }
 
@@ -181,6 +187,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
     final about = [
       if (m.author.isNotEmpty) 'By ${plainMarkup(m.author)}.',
       'For ${modSeasons(m)}.',
+      if (m.player.isNotEmpty) 'It uses ${modParts(m)}.',
     ].join(' ');
     _menu.showQuestion(
       old == null ? name : 'Replace $name',
@@ -204,7 +211,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
           } on ModRefused catch (e) {
             _refused('Mod Not Added', e.reason);
           }
-          refresh();
+          refresh(files: true);
         }),
       ],
     );
@@ -233,10 +240,34 @@ final class MenuMods extends ModsView with ChangeNotifier {
         } on ModRefused catch (e) {
           _refused('Mod Not Removed', e.reason);
         }
+        // Its player script ends here and writes its data for the last time.
         refresh();
+        if (!Directory(m.dir).existsSync()) _askAboutData(m);
       }),
     ],
   );
+
+  /// Asks about the data that the player script of the removed mod [m] kept.
+  void _askAboutData(PlayerMod m) {
+    final data = File(m.data);
+    if (!_menu.mounted || !data.existsSync()) return;
+    _menu.showQuestion(
+      'Delete Its Data?',
+      '${modName(m)} kept data of its own. Lectern can keep it for the case '
+          'that you add the mod again.',
+      [
+        UiPopupButton('Keep', _menu.back),
+        UiPopupButton('Delete', () {
+          _menu.back();
+          try {
+            data.deleteSync();
+          } on FileSystemException catch (e) {
+            _refused('Data Not Deleted', e.osError?.message ?? e.message);
+          }
+        }),
+      ],
+    );
+  }
 
   /// Asks about the mods after a run that ended during a session with them.
   void askAfterUncleanEnd() {

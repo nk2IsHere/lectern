@@ -7,6 +7,8 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'scripts/player_scripts.dart';
+
 abstract final class ModsMark {
   static const file = '.session';
 
@@ -24,11 +26,13 @@ abstract final class ModsMark {
   static AppLifecycleListener? _quit;
 
   /// Reads the mark that the last run left. From then on a quit of the
-  /// program, such as a closed window, deletes the mark of this run.
+  /// program, such as a closed window, deletes the mark of this run and
+  /// keeps the values of the player scripts.
   static void start() {
     _left = _file?.existsSync() ?? false;
     _quit ??= AppLifecycleListener(
       onExitRequested: () async {
+        PlayerScripts.shared?.flush();
         if (!_left) clear();
         return AppExitResponse.exit;
       },

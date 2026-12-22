@@ -233,6 +233,50 @@ end)
     expect(ui.model.isOpen('one.chart'), isFalse);
   }, skip: skip);
 
+  test('messages to and from the player script', () {
+    mod('one', {
+      'init.lua': '''
+local _, Mod = ...
+Mod.Send("ready", {list = {1, "two"}, on = true})
+Mod.OnMessage(function(name, v)
+  _G.got = name .. " " .. v.x .. " " .. v.t
+  Mod.Send("back", v.x + 1)
+end)
+_G.bad = select(2, pcall(Mod.Send, "f", print))
+''',
+    });
+    final g = start();
+    ticks(g, 2);
+    expect(errors(), isEmpty);
+    Object? out(String key) => shown(g, 'one#out', key);
+    // The game makes several Lua states as it boots, each with an init.lua.
+    final n = (out('n')! as double).toInt();
+    expect(jsonDecode('${out('m$n')}'), [
+      n,
+      'ready',
+      {
+        'list': [1, 'two'],
+        'on': true,
+      },
+    ]);
+    expect('${global(g, 'bad')}', contains('Mod.Send: a function is no value'));
+    g.prismUi!.post(
+      UiEvent('player_mods', 'one', 'message:set', '{"x":2.5,"t":"\u00e9"}'),
+    );
+    ticks(g, 2);
+    expect(global(g, 'got'), 'set 2.5 \u00c3\u00a9');
+    expect(out('n'), n + 1);
+    expect(jsonDecode('${out('m${n + 1}')}'), [n + 1, 'back', 3.5]);
+    // The functions and the count are part of a snapshot.
+    final reg = gameSnapRegistry();
+    final b = start()..readSnapshot(reg, g.writeSnapshot(reg));
+    b.prismUi!.post(
+      UiEvent('player_mods', 'one', 'message:set', '{"x":3,"t":""}'),
+    );
+    ticks(b, 2);
+    expect(shown(b, 'one#out', 'n'), n + 2);
+  }, skip: skip);
+
   test('a snapshot keeps the mods and is refused with other mods', () {
     const counter = '''
 local _, Mod = ...

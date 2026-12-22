@@ -43,6 +43,7 @@ import 'menu/menu_volumes.dart';
 import 'menu/next_episode_popup.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
+import 'mods/scripts/player_scripts.dart' show PlayerScripts;
 import 'platform/active_input.dart';
 import 'platform/bindings.dart';
 import 'platform/input_map.dart' show menuPadButtons;
@@ -341,6 +342,7 @@ class _PlayerHostState extends State<PlayerHost> {
       if (!_menuShows) _firstRun = true;
       _cover();
     });
+    PlayerScripts.shared?.menuShown();
     _padTimer ??= Timer.periodic(
       const Duration(milliseconds: 16),
       (_) => _readMenuPad(),
@@ -410,6 +412,7 @@ class _PlayerHostState extends State<PlayerHost> {
       'end of the episode: the game opens $next; '
       '${entry == null ? 'back to the main menu' : 'starting ${entry.name}'}',
     );
+    if (entry != null) PlayerScripts.shared?.ended(entry.name);
     final slot = _menuRun?.start['slot'] as String? ?? 'saveslot1.bundle';
     final old = _session;
     setState(() => _session = null);
@@ -593,15 +596,7 @@ class _PlayerHostState extends State<PlayerHost> {
           }
         },
       );
-      _log(
-        'fast-forward to $target: ${r.reached
-            ? 'reached'
-            : r.why == 'stalled'
-            ? 'stalled — waiting for input (a free walk or a QTE without a route?)'
-            : 'stopped (${r.why})'} '
-        'at ${s.runtime.time.toStringAsFixed(2)} s, ${r.frames} frames in '
-        '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
-      );
+      _log(r.line(target, s.runtime.time, sw.elapsed));
       // A restart along this run's recording plays live from its target
       // (a command-line route plays on to its end).
       if (liveAfter) s.sim.post(const FlagOp('routeEnd', true));
@@ -989,6 +984,7 @@ class _PlayerHostState extends State<PlayerHost> {
                 liveAfter: true,
               ),
               onLauncher: _backToLauncher,
+              playthrough: _menuRun?.start['slot'] as String?,
               onFinished: _finished,
               // A capture takes no input and shows no Settings.
               menuSettings: widget.args.capture == null

@@ -291,6 +291,10 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
 - An error's text starts with the mod's id and file. The screen `player_mods` of the UI model holds the count, the
   first text and the stop of each mod, its pause entries as `<id>#pause<n>` and takes the options that the player
   changes in play as `option:<option>` events, which a route records.
+- `Mod.Send` puts a message for the mod's player script ([player](player.md) "Player scripts") into the item
+  `<id>#out` of that screen: the count as `n` and the last 64 messages as JSON texts `m0` to `m63`. The player script
+  answers with an event `message:<name>`, which a route records. It calls the functions of `Mod.OnMessage` on script
+  threads. The game makes several Lua states as it boots, each with a run of `init.lua` and its messages.
 - A snapshot restores only with the same mods with the same files. A route lists its mods in its header. A replay takes
   the recorded options and logs each mod that differs.
 

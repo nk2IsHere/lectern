@@ -1,6 +1,8 @@
 // The scripts of the player's mods (docs/superpowers/specs, the design of
 // the mods that players add). Each mod runs in the game's Lua state with
 // globals of its own, a limit for its steps per tick and the `Mod` table.
+import 'dart:convert';
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -8,6 +10,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'mod_api.dart';
+import 'mod_values.dart';
 import 'prism_ui.dart';
 import 'prism_ui_state.dart';
 
@@ -19,8 +22,9 @@ const modsScreen = 'player_mods';
 /// at most. A million loop turns last about 65 ms.
 const modSteps = 1000000;
 
-/// The longest string of a Lua state with mods.
-const modMaxString = 16 << 20;
+/// The messages of a mod to its player script that the UI model keeps. The
+/// player reads them once per frame.
+const modMessages = 64;
 
 /// A mod of the player in one session.
 final class ModRun {
@@ -39,10 +43,16 @@ final class ModRun {
   /// The reason that ended the mod for the session, or null while it runs.
   String? stopped;
 
+  /// The count of messages that `Mod.Send` made in this session.
+  int sent = 0;
+
   // The members below are of the current Lua state.
 
   /// The functions of `Mod.EveryTick`.
   final ticks = <LuaFunction>[];
+
+  /// The functions of `Mod.OnMessage`.
+  final messages = <LuaFunction>[];
 
   /// The entries of `Mod.PauseEntry`, each a label and the screen's name in
   /// the UI model.
@@ -60,6 +70,7 @@ final class ModRun {
 
   void reset() {
     ticks.clear();
+    messages.clear();
     pause.clear();
     applied.clear();
     required.clear();
@@ -238,6 +249,8 @@ final class ModScripts {
         if (r != null && v != null && r.options.containsKey(name)) {
           r.options[name] = v;
         }
+      } else if (e.action.startsWith('message:')) {
+        _message(s, _run(e.item), e.action.substring(8), e.value);
       }
       return true;
     }
@@ -268,6 +281,37 @@ final class ModScripts {
         v is String ? luaString(v) : v,
       ]),
     );
+  }
+
+  // alloc-cold: a message of a mod.
+  /// Gives the message [name] of the player script of [r] to the functions
+  /// of `Mod.OnMessage`, each on a script thread of its own. [value] is a
+  /// JSON text.
+  void _message(GameSession s, ModRun? r, String name, Object? value) {
+    if (r == null || r.stopped != null || value is! String) return;
+    final json = jsonDecode(value);
+    for (final f in r.messages) {
+      s.extensions.apart(
+        () => s.lua.sm.start(f, [luaString(name), luaOfJson(json)]),
+      );
+    }
+  }
+
+  // alloc-cold: a message of a mod.
+  /// Puts the message [name] of [r] with the Lua value [v] into the UI
+  /// model, where the player reads it for the mod's player script. The item
+  /// `<id>#out` has the count of messages as `n` and the last [modMessages]
+  /// of them as the JSON texts `m0`, `m1` and so on.
+  void send(LuaThread L, ModRun r, String name, Object? v) {
+    final value = jsonOfLua(L, v, 'Mod.Send');
+    final text = jsonEncode([r.sent + 1, name, value]);
+    if (text.length > modMaxMessage) {
+      L.luaError('Mod.Send: a message is larger than 64 KB');
+    }
+    r.sent++;
+    ui.model
+      ..set(modsScreen, '${r.id}#out', 'm${r.sent % modMessages}', text)
+      ..set(modsScreen, '${r.id}#out', 'n', r.sent.toDouble());
   }
 
   ModRun? _run(String id) {
@@ -310,6 +354,7 @@ final class ModScripts {
     r
       ..stopped = why
       ..ticks.clear()
+      ..messages.clear()
       ..pause.clear();
     if (r.text.isEmpty) r.text = why;
     if (r.errors == 0) r.errors = 1;
@@ -349,9 +394,10 @@ final class ModScripts {
 
   // alloc-cold: once per snapshot.
   /// The mods with their versions and files, which a snapshot depends on.
+  /// The number at the start is the form of [snapWrite].
   String get key => [
     for (final r in runs)
-      '${r.id} ${r.mod.version} ${PlayerMods.hashOf(r.mod)}',
+      '2 ${r.id} ${r.mod.version} ${PlayerMods.hashOf(r.mod)}',
   ].join(', ');
 
   // alloc-cold: once per recording.
@@ -402,7 +448,9 @@ final class ModScripts {
         ..str(r.text)
         ..boolean(r.stopped != null)
         ..str(r.stopped ?? '')
+        ..uint(r.sent)
         ..list(r.ticks, w.ref)
+        ..list(r.messages, w.ref)
         ..list(r.pause, (p) {
           w
             ..str(p.$1)
@@ -421,8 +469,13 @@ final class ModScripts {
         ..text = r.str();
       final stopped = r.boolean();
       final why = r.str();
-      m.stopped = stopped ? why : null;
+      m
+        ..stopped = stopped ? why : null
+        ..sent = r.uint();
       m.ticks
+        ..clear()
+        ..addAll(r.list(r.ref<LuaFunction>));
+      m.messages
         ..clear()
         ..addAll(r.list(r.ref<LuaFunction>));
       m.pause

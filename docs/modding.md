@@ -71,8 +71,9 @@ of dialog and shows them from the pause menu. Copy it as a start.
 | `metadata.yml` | The mod's description. Required |
 | `init.lua` | Runs once the game's scripts are loaded |
 | `scripts/<Name>.lua` | Runs after the game's script of that name |
+| `player.lua` | Runs beside the game, from the start of Lectern to its end |
 | `screens/<screen>.rfwtxt` | A screen |
-| `pictures/<name>.png` | Pictures for the screens |
+| `pictures/<name>.png` | Images for the screens |
 | `textures/<name>.png` | Replaces the game's texture of that name |
 | `options.yml` | The mod's rows on the Mods page |
 | `s1/`, `s2/`, `ep101/` … | The same files for one season or one episode, used before the mod's own |
@@ -86,6 +87,7 @@ files can have any place in the folder. Files of any other kind are refused.
 | `api` | 1. Required |
 | `dependencies` | The seasons or episodes that the mod is for: `s1`, `s2`, `ep101` … Required |
 | `version`, `author`, `description`, `url` | Texts for the page |
+| `player` | The parts of Lectern that `player.lua` uses, a list of `camera`, `input`, `menus` and `saves` |
 
 ## Lua
 
@@ -121,6 +123,8 @@ a mod gets two values: `local PrismUI, Mod = ...`.
 | `Mod.Branches()` | The episode's scenes and choices as a table, or nil |
 | `Mod.EveryTick(fn)` | Calls `fn` on every tick of the game |
 | `Mod.PauseEntry(label, screen)` | Adds a button to the pause menu that opens the mod's screen |
+| `Mod.Send(name, value)` | Sends a message to the mod's `player.lua` |
+| `Mod.OnMessage(fn)` | Calls `fn(name, value)` for each message of the mod's `player.lua` |
 
 | Call | Result |
 |---|---|
@@ -131,6 +135,47 @@ a mod gets two values: `local PrismUI, Mod = ...`.
 | `PrismUI.OnInput(screen, fn)` | Calls `fn(item, action, value)` for each event of the screen |
 
 A screen that the pause menu opens gets the action `open` and later `close`, both with an empty item.
+
+## The player script
+
+`player.lua` runs in a Lua state of its own beside the game. It starts with Lectern, stays through the main menu and
+every episode and ends with Lectern. A change on the Mods page starts it again. The game's functions and `PrismUI` are
+not there. It gets one value:
+
+```lua
+local Player = ...
+
+Player.On("session", function(s)
+  local count = (Player.Get("count") or 0) + 1
+  Player.Set("count", count)
+  Player.Log("episode " .. s.episode .. ", start number " .. count)
+end)
+```
+
+| Call | Result |
+|---|---|
+| `Player.Id`, `Player.Version`, `Player.Api`, `Player.Log`, `Player.Option`, `Player.Read`, `Player.Json`, `Player.Require` | As in `Mod`. The files are those of the mod's own folder, not of `s1/` or `ep101/` |
+| `Player.On(event, fn)` | Calls `fn` at each event |
+| `Player.Get(key)`, `Player.Set(key, value)` | A value that stays when Lectern ends, 1 MB for all of a mod. nil removes it |
+| `Player.Send(name, value)` | Sends a message to the mod's Lua in the game. False when no episode with the mod runs |
+| `Player.Session()` | `episode`, `scene`, `playthrough` and `time` of the running episode, or nil |
+
+| Event | Values | Time |
+|---|---|---|
+| `menu` | | The main menu shows |
+| `session` | The table of `Player.Session` | An episode opened |
+| `sessionEnd` | | The episode closed |
+| `scene` | The scene's file | The game shows another scene |
+| `cut` | The camera's name | The game changes to another camera |
+| `pause`, `resume` | | The pause menu opens or closes |
+| `saved` | | The game wrote a save |
+| `episodeEnd` | The next episode, such as `ep202` | The game goes on to the next episode |
+| `frame` | The seconds since the last one | Each frame while the game runs |
+| `message` | The name and the value | The mod's Lua in the game sent a message |
+
+A value that is sent or kept is a number, a text, a bool or a table of them. A table is a list from 1 or has texts as
+its keys. A message can have 64 KB. The game makes its Lua state more than once as an episode opens, thus a message
+from `init.lua` can come several times.
 
 ## Options
 
@@ -216,6 +261,8 @@ the game's owners. Share only textures of your own in a pack.
 
 - A mod has 1,000,000 steps in each tick of the game. A step is a call of a Lua function or a turn of a loop. A mod
   that needs more is stopped until the episode starts again.
+- `player.lua` has 20,000 steps in each frame of play and 1,000,000 at its start, in the main menu and as an episode
+  opens or ends. It is then stopped until the mods change or Lectern starts again.
 - A string can have 16 MB.
 - Meshes, sounds, animations, shaders and new episodes are not possible in API 1.
 - Lectern cannot undo what a mod writes into a save. Start the names of your own values with the mod's id.
@@ -226,6 +273,7 @@ the game's owners. Share only textures of your own in a pack.
   the files of the mods again and continues from the last checkpoint. The files are in the folder that Open Folder on
   the mod's page shows.
 - `mcsm mods check <folder or zip>` runs every check that Lectern runs as it adds a mod.
+- Reload Mods also starts `player.lua` again.
 - The mod's page in Settings, Mods shows the first error of the last session with its file and line. Copy Error copies
   it.
 
@@ -234,4 +282,4 @@ the game's owners. Share only textures of your own in a pack.
 | `attempt to call global 'X' (a nil value)` | The game has no function `X` yet. Write a file `scripts/<Name>.lua` for the script that makes it |
 | The change of a function has no effect | The function was written without `_G.` |
 | `belongs to no script of the game` | A file in `scripts/` has the name of the script that it changes. Put other files outside `scripts/` |
-| `ran more than 1000000 steps at once and is stopped` | A loop does not end, or a tick does too much |
+| `ran more than 1000000 steps at once and is stopped` | A loop does not end, or a tick does too much. In `player.lua` the number is 20000 during play |

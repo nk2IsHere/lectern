@@ -63,6 +63,8 @@ import '../menu/game_catalog.dart' show CatalogEntry;
 import '../menu/game_menu.dart' show PlayerOptions;
 import '../mods/mod_notice.dart';
 import '../mods/play_mods.dart' show modsScreen;
+import '../mods/scripts/play_session.dart';
+import '../mods/scripts/player_scripts.dart' show PlayerScripts;
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/frame_delivery.dart';
@@ -126,8 +128,12 @@ class PlayerApp extends StatefulWidget {
     this.backdrop = false,
     this.onFirstPicture,
     this.menuSettings,
+    this.playthrough,
   });
   final Session session;
+
+  /// The slot of the playthrough, for the player scripts.
+  final String? playthrough;
 
   /// The player's options and the game folder's episodes for Settings in
   /// the pause menu, or null for a run without Settings in play.
@@ -524,6 +530,12 @@ class _PlayerAppState extends State<PlayerApp>
     _focus.lifecycle(WidgetsBinding.instance.lifecycleState);
     // A backdrop leaves the key window's channel to the game's session.
     if (widget.backdrop) return;
+    _scripts = PlaySession.of(
+      s,
+      playthrough: widget.playthrough,
+      paused: () => _pause.shown,
+    );
+    if (_scripts case final p?) PlayerScripts.shared!.opened(p);
     WindowModes.shared.watchGame(() => widget.session.windowedPref);
     _windowChannel.setMethodCallHandler((call) async {
       if (call.method == 'key' && call.arguments is bool) {
@@ -821,6 +833,7 @@ class _PlayerAppState extends State<PlayerApp>
     final camera = s.apply();
     _pointerOfScreens(s);
     if (!widget.backdrop) _watchPause(s);
+    if (_scripts != null) PlayerScripts.shared!.frame(gameDt);
     if (_frameLog case final f?) {
       var shown = 0;
       for (final (_, u) in s.view.shownUis) {
@@ -876,8 +889,12 @@ class _PlayerAppState extends State<PlayerApp>
 
   Timer? _watchdog;
 
+  /// The session for the player scripts, or null without them.
+  PlaySession? _scripts;
+
   @override
   void dispose() {
+    if (_scripts case final p?) PlayerScripts.shared!.closed(p);
     if (!widget.backdrop) WindowModes.shared.watchGame(null);
     if (widget.bindings != null) {
       UiActiveInput.bound.value = UiBoundInputs.none;

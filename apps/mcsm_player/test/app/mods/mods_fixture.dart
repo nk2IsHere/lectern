@@ -43,6 +43,7 @@ final class ModsFixture {
     int api = 1,
     String description = '',
     String options = '',
+    String player = '',
     String? dir,
   }) {
     final to = '${dir ?? root}/$id';
@@ -52,7 +53,8 @@ final class ModsFixture {
     write(
       'metadata.yml',
       'api: $api\ntitle: "$title"\nauthor: Ann Example\nversion: "$version"\n'
-          'dependencies: [$deps]\ndescription: "$description"\n',
+          'dependencies: [$deps]\ndescription: "$description"\n'
+          'player: [$player]\n',
     );
     if (options.isNotEmpty) write('options.yml', options);
     write('init.lua', 'local x = 1\n');

@@ -304,6 +304,27 @@ void main() {
     expect(PlayerMods.active(ep), isEmpty);
   });
 
+  test('the parts of the player and the files of a player script', () {
+    mod('one', more: 'player: [camera, saves]\n');
+    mod('two', more: 'player: input\n');
+    mod('three', more: 'player: [camera, disk]\n');
+    write('mods/one/Player.lua', 'own');
+    write('mods/one/s1/player.lua', 's1');
+    write('mods/.data/one.json', '{}');
+    PlayerMods.root = mods;
+    final all = {for (final m in PlayerMods.all()) m.id: m};
+    expect(all.keys.toSet(), {'one', 'two', 'three'});
+    final one = all['one']!;
+    expect(one.player, ['camera', 'saves']);
+    expect(all['two']!.player, ['input']);
+    expect(all['three']!.problem, contains('"disk"'));
+    expect(one.ownFile(PlayerMods.playerFile)!.readAsStringSync(), 'own');
+    expect(all['two']!.ownFile(PlayerMods.playerFile), isNull);
+    expect(one.ownFile('s1'), isNull);
+    expect(one.ownFile('../two/metadata.yml'), isNull);
+    expect(one.data, '$mods/.data/one.json');
+  });
+
   test('hashOf', () {
     mod('one');
     PlayerMods.root = mods;

@@ -8,6 +8,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'mod_scripts.dart';
+import 'mod_values.dart';
 
 // alloc-setup: binds once per Lua state; its closures are what the scripts
 // call.
@@ -17,6 +18,8 @@ LuaTable modTable(LuaContext ctx, ModScripts mods, ModRun r) {
   // alloc: the binding, made once per Lua state
   void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));
   final slice = ctx.session.slice.root;
+  // alloc: the lookup of the mod's files, made once per Lua state
+  File? find(String rel) => r.mod.file(slice, rel);
 
   t
     ..set('Id', luaString(r.id))
@@ -32,21 +35,14 @@ LuaTable modTable(LuaContext ctx, ModScripts mods, ModRun r) {
     return 1;
   });
   fn('Read', (L) {
-    final f = _file(L, r, slice, L.checkString(1), 'Read');
+    final f = modFile(L, find, L.checkString(1), 'Mod.Read');
     // alloc: a mod's read of a file
     L.push(f == null ? null : latin1.decode(f.readAsBytesSync()));
     return 1;
   });
   fn('Json', (L) {
-    final Object? json;
-    try {
-      // alloc: a mod's read of a JSON text
-      json = jsonDecode(luaText(L.checkString(1)));
-    } on FormatException catch (e) {
-      // alloc: an error
-      L.luaError('Mod.Json: ${luaString(e.message)}');
-    }
-    L.push(_luaOf(L, json, 0));
+    // alloc: a mod's read of a JSON text
+    L.push(luaOfJsonText(L, luaText(L.checkString(1)), 'Mod.Json'));
     return 1;
   });
   fn('Branches', (L) {
@@ -58,14 +54,14 @@ LuaTable modTable(LuaContext ctx, ModScripts mods, ModRun r) {
       r.required[key] = f == null
           ? null
           // alloc: once per Lua state
-          : _luaOf(L, jsonDecode(f.readAsString()), 0);
+          : luaOfJson(jsonDecode(f.readAsString()));
     }
     L.push(r.required[key]);
     return 1;
   });
   fn('Require', (L) {
     final rel = L.checkString(1);
-    final f = _file(L, r, slice, rel, 'Require');
+    final f = modFile(L, find, rel, 'Mod.Require');
     // alloc: an error
     if (f == null) L.luaError("Mod.Require: the mod has no file '$rel'");
     // alloc: once per file and Lua state
@@ -80,6 +76,18 @@ LuaTable modTable(LuaContext ctx, ModScripts mods, ModRun r) {
     final f = L.arg(1);
     if (f is! LuaFunction) L.typeErrorArg(1, 'function');
     r.ticks.add(f);
+    return 0;
+  });
+  fn('Send', (L) {
+    final name = L.checkString(1);
+    // alloc: a message of the mod
+    mods.send(L, r, luaText(name), L.arg(2));
+    return 0;
+  });
+  fn('OnMessage', (L) {
+    final f = L.arg(1);
+    if (f is! LuaFunction) L.typeErrorArg(1, 'function');
+    r.messages.add(f);
     return 0;
   });
   fn('PauseEntry', (L) {
@@ -99,51 +107,4 @@ LuaTable modTable(LuaContext ctx, ModScripts mods, ModRun r) {
     return 0;
   });
   return t;
-}
-
-/// The largest file that `Mod.Read` gives.
-const _maxFile = modMaxString;
-
-// alloc-cold: a mod's read of a file.
-/// The file [rel] of the mod, or null when it has none. A path that leaves
-/// the mod's folder is an error.
-File? _file(LuaThread L, ModRun r, String slice, String rel, String name) {
-  final parts = rel.split('/');
-  if (rel.contains('\\') ||
-      rel.contains(':') ||
-      parts.any((p) => p.isEmpty || p == '.' || p == '..')) {
-    L.luaError("Mod.$name: '$rel' is no path in the mod's folder");
-  }
-  final f = r.mod.file(slice, rel);
-  if (f != null && f.lengthSync() > _maxFile) {
-    L.luaError("Mod.$name: '$rel' is larger than 16 MB");
-  }
-  return f;
-}
-
-// alloc-cold: a mod's read of a JSON text.
-/// The Lua value of the JSON [v]. A list counts from 1 and null is nil. A
-/// number has the precision of the game's numbers.
-Object? _luaOf(LuaThread L, Object? v, int depth) {
-  if (depth > 100) L.luaError('Mod.Json: nested too deep');
-  switch (v) {
-    case final num n:
-      return L.number(n.toDouble());
-    case final String s:
-      return luaString(s);
-    case final List l:
-      final t = LuaTable(l.length, 0);
-      for (var i = 0; i < l.length; i++) {
-        t.setInt(i + 1, _luaOf(L, l[i], depth + 1));
-      }
-      return t;
-    case final Map m:
-      final t = LuaTable(0, m.length);
-      for (final MapEntry(:key, :value) in m.entries) {
-        t.set(luaString('$key'), _luaOf(L, value, depth + 1));
-      }
-      return t;
-    default:
-      return v;
-  }
 }
