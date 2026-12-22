@@ -295,6 +295,13 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
   `<id>#out` of that screen: the count as `n` and the last 64 messages as JSON texts `m0` to `m63`. The player script
   answers with an event `message:<name>`, which a route records. It calls the functions of `Mod.OnMessage` on script
   threads. The game makes several Lua states as it boots, each with a run of `init.lua` and its messages.
+- `ModEvents` (`mod_events.dart`) collects the events of `Mod.On`. It observes the dialogs (`DlgManager.onChoiceTaken`
+  and `onScriptRan`) and reads the texts along the links of the nodes, thus no evaluation takes a dialog instance id. A
+  note is a script node that calls `Notification_ShowChoice`. All calls of both seasons are in such nodes, 1,005 with
+  the Jesse layers. The note comes as an event of its own, since a conditional after the choice can decide it.
+- The mods get an event on the next tick, after `Mod.EveryTick`, on script threads. With a `player.lua` in any mod the
+  item `#events` of the screen `player_mods` has the last 64 for the player scripts, in the form of `<id>#out`.
+- The values of `Mod.Set` are JSON texts in `ModRun.kept`. They stay over a new Lua state and a snapshot holds them.
 - A snapshot restores only with the same mods with the same files. A route lists its mods in its header. A replay takes
   the recorded options and logs each mod that differs.
 

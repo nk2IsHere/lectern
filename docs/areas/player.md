@@ -1012,7 +1012,7 @@ player scripts, and a session that replays an input gives them no events.
   isolate of its own depends.
 - `PlaySession` is the session as the scripts see it. `frame` compares its scene, camera, pause and count of saves with
   those of the last frame and calls the functions of the events, then those of `frame`. `cut` does not come for the
-  first camera of a session.
+  first camera of a session. `choice` and `note` come from the game's side ([runtime](runtime.md) "The player's mods").
 - A script has 20,000 steps per frame and 1,000,000 at its start, in the main menu, as a session opens or ends and at
   the end of an episode. A script over it is stopped until the scripts start again.
 - `PlayerStore` holds the values of `Player.Set` as JSON texts. It writes them a second after a change, at the end of a
@@ -1311,6 +1311,10 @@ or episode replaces the mod's own (`PlayerMod.file`).
   neither the press nor the scroll that a widget took (`ModPointer`). It takes none while the game hides its cursor, and never the keys or a pad.
   A screen that the pause menu opened takes the keys, a pad and the pointer. The arrows move between its controls, a
   `PanZoom` follows the selected one, and Q and E or a pad's shoulder buttons zoom it.
+  `ModList` gives each scrolling list of `core` a controller and the arguments `fade`, `show` and `stops`
+  ([guide](../modding.md) "Screens"). The keys go to the views of the screen (`ModKeyView`), the last one first, where
+  no control is in their direction. A list lays out only the children around its view, thus a far child is found in a
+  few jumps by the size of the others.
 - **Failures.** A file with a mistake is left out. A screen whose widgets fail to build, lay out or paint draws nothing
   from that frame on, and the others stay. The reason goes to the log and to the mod's errors
   (`PlayerMods.setErrors`). An error widget never shows in a mod's screen (`ModScreenErrors`).
@@ -1631,6 +1635,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
   Not checked: a pad, the events `saved` and `episodeEnd`, a replaced health bar, clicks in the world with a moved
   camera, every eased cut of an episode by eye, the colours with the HDR output, the frame times at 4K with the example
   on, Season One, Windows and macOS.
+- The dialog log (`mods/examples/dialog_log`, `$MCSM_DATA/evidence/story-mods/`): checked in widget tests at 1920 by 1080
+  with the lines of a recorded run, over that run in the treasure room with the same events as without mods, and
+  headless over the first seven minutes of Ep101, Ep107, Ep201 and Ep204. Not checked: the mod in the real player, a pad
+  on the list, `Player.On("choice")` in a run and the look with Season One's install alone.
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
   live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its

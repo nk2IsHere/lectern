@@ -77,15 +77,22 @@ final class FakeSession implements ScriptSession {
     _replica.apply(model.takeDelta()!);
   }
 
-  void message(String mod, int n, String name, Object? value) => game(
+  void message(String mod, int n, String name, Object? value) =>
+      _entry('$mod#out', n, name, value);
+
+  /// The event [name] of the game, such as `choice`.
+  void event(int n, String name, Object? value) =>
+      _entry(eventsItem, n, name, value);
+
+  void _entry(String item, int n, String name, Object? value) => game(
     (m) => m
       ..set(
         modsScreen,
-        '$mod#out',
+        item,
         'm${n % modMessages}',
         jsonEncode([n, name, value]),
       )
-      ..set(modsScreen, '$mod#out', 'n', n.toDouble()),
+      ..set(modsScreen, item, 'n', n.toDouble()),
   );
 
   @override

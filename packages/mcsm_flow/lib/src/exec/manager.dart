@@ -110,6 +110,9 @@ class DlgManager {
   /// dialog nodes they name).
   final onLogicRan = <void Function(FlowDoc dlg, LogicNode node)>[];
 
+  /// A Script node of [dlg] is about to run its script in a normal run.
+  final onScriptRan = <void Function(FlowDoc dlg, ScriptNode node)>[];
+
   /// A Start node of [dlg] began in a normal run of top-level instance
   /// [instance].
   final onStartBegan =

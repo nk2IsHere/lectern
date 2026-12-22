@@ -9,7 +9,8 @@ import 'package:rfw/rfw.dart' show AnimationDefaults, RemoteWidget;
 
 import '../theme/ui_focus.dart';
 import '../theme/ui_theme.dart';
-import 'mod_pan_zoom.dart';
+import 'mod_list.dart';
+import 'mod_pan_zoom.dart' show ModPanZoomState;
 import 'mod_scope.dart';
 import 'mod_screen_data.dart';
 import 'mod_screens.dart';
@@ -248,7 +249,7 @@ class _ModScreenViewState extends State<ModScreenView>
 }
 
 /// The keys and a pad on a mod's screen. The first control takes the focus
-/// where no control asks for it. The keys move a [ModPanZoom] where no
+/// where no control asks for it. The keys move a [ModKeyView] where no
 /// control is in their direction, and Q and E or a pad's shoulder buttons
 /// zoom it.
 class _ModKeys extends StatefulWidget {
@@ -263,7 +264,7 @@ class _ModKeys extends StatefulWidget {
 
 class _ModKeysState extends State<_ModKeys> {
   final _scope = FocusScopeNode(debugLabel: 'a screen of a mod');
-  final _views = <ModPanZoomState>[];
+  final _views = <ModKeyView>[];
 
   @override
   void initState() {
@@ -306,7 +307,7 @@ class _ModKeysState extends State<_ModKeys> {
       return false;
     }
     // The middle of a chart is the place that the mod chose to show.
-    final first = _views.isEmpty
+    final first = !_views.any((v) => v is ModPanZoomState)
         ? ReadingOrderTraversalPolicy()
               .sortDescendants(nodes, nodes.first)
               .first
@@ -328,7 +329,9 @@ class _ModKeysState extends State<_ModKeys> {
     } else if (f.focusInDirection(d)) {
       return;
     }
-    _views.lastOrNull?.pan(d);
+    for (var i = _views.length - 1; i >= 0; i--) {
+      if (_views[i].pan(d)) return;
+    }
   }
 
   @override
@@ -352,7 +355,9 @@ class _ModKeysState extends State<_ModKeys> {
         ),
         UiTabIntent: CallbackAction<UiTabIntent>(
           onInvoke: (i) {
-            _views.lastOrNull?.zoom(i.step < 0 ? 1 / 1.25 : 1.25);
+            for (final v in _views) {
+              v.zoom(i.step < 0 ? 1 / 1.25 : 1.25);
+            }
             return null;
           },
         ),
@@ -360,7 +365,7 @@ class _ModKeysState extends State<_ModKeys> {
       child: FocusScope(
         node: _scope,
         autofocus: true,
-        child: ModPanZoomKeys(views: _views, child: widget.child),
+        child: ModViewKeys(views: _views, child: widget.child),
       ),
     ),
   );

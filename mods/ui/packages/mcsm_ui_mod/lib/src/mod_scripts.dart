@@ -10,6 +10,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'mod_api.dart';
+import 'mod_events.dart';
 import 'mod_values.dart';
 import 'prism_ui.dart';
 import 'prism_ui_state.dart';
@@ -21,6 +22,10 @@ const modsScreen = 'player_mods';
 /// The item of [modsScreen] with the state of the game that the player
 /// scripts need. Its key `control` is true while the person has control.
 const sessionItem = '#session';
+
+/// The item of [modsScreen] with the last events of `Mod.On` for the player
+/// scripts. Its keys are those of a mod's messages.
+const eventsItem = '#events';
 
 /// The steps that a mod may take in one tick. The UI mod's own files take 202
 /// at most. A million loop turns last about 65 ms.
@@ -50,6 +55,12 @@ final class ModRun {
   /// The count of messages that `Mod.Send` made in this session.
   int sent = 0;
 
+  /// The values of `Mod.Set` as JSON texts by their keys.
+  final kept = <String, String>{};
+
+  /// The characters of [kept] with its keys.
+  int keptSize = 0;
+
   // The members below are of the current Lua state.
 
   /// The functions of `Mod.EveryTick`.
@@ -57,6 +68,9 @@ final class ModRun {
 
   /// The functions of `Mod.OnMessage`.
   final messages = <LuaFunction>[];
+
+  /// The functions of `Mod.On` by the event.
+  final events = <String, List<LuaFunction>>{};
 
   /// The entries of `Mod.PauseEntry`, each a label and the screen's name in
   /// the UI model.
@@ -75,6 +89,7 @@ final class ModRun {
   void reset() {
     ticks.clear();
     messages.clear();
+    events.clear();
     pause.clear();
     applied.clear();
     required.clear();
@@ -99,6 +114,13 @@ final class ModScripts {
   /// The mods, the lowest in the player's order first.
   final List<ModRun> runs;
 
+  /// The player's choices and the game's notes.
+  late final events = ModEvents(_publish);
+  late final _players = runs.any(
+    (r) => r.mod.ownFile(PlayerMods.playerFile) != null,
+  );
+  int _published = 0;
+
   final _tables = Expando<List<ModTables>>('mod tables');
 
   /// The meters of the current Lua state.
@@ -117,6 +139,7 @@ final class ModScripts {
       ..defaultLimit = modSteps
       ..maxString = modMaxString;
     ui.model.open(modsScreen);
+    events.watch(ctx.session);
     // alloc: once per Lua state
     _tables[ctx] = [for (final r in runs) _bindRun(ctx, r)];
   }
@@ -241,6 +264,50 @@ final class ModScripts {
     _noteStops();
   }
 
+  /// Gives the events since the last tick to the functions of `Mod.On`, each
+  /// on a script thread of its own.
+  void deliverEvents(GameSession s) {
+    if (events.pending.isEmpty) return;
+    _deliverEvents(s);
+  }
+
+  // alloc-cold: only on a tick with an event.
+  void _deliverEvents(GameSession s) {
+    final all = [...events.pending];
+    events.pending.clear();
+    for (final (event, value) in all) {
+      for (final r in runs) {
+        final fns = r.events[event];
+        // A function may add another one.
+        for (var i = 0; fns != null && i < fns.length; i++) {
+          if (r.stopped != null) break;
+          s.extensions.apart(() => s.lua.sm.start(fns[i], [luaOfJson(value)]));
+        }
+      }
+    }
+    _noteStops();
+  }
+
+  // alloc-cold: an event of the game.
+  void _publish(ModEvent e) {
+    if (!_players) return;
+    _ring(eventsItem, ++_published, e.$1, e.$2);
+  }
+
+  // alloc-cold: a value that a mod keeps.
+  /// Sets the value [key] of [r] to the JSON value [value]. Null removes it.
+  /// Returns false and changes nothing when the values would be over
+  /// [modMaxKept].
+  bool keep(ModRun r, String key, Object? value) {
+    int size(String? text) => text == null ? 0 : key.length + text.length;
+    final text = value == null ? null : jsonEncode(value);
+    final now = r.keptSize - size(r.kept[key]) + size(text);
+    if (text != null && now > modMaxKept) return false;
+    text == null ? r.kept.remove(key) : r.kept[key] = text;
+    r.keptSize = now;
+    return true;
+  }
+
   // alloc-cold: only on a tick with UI input.
   /// Takes the event [e] when it is for a mod. Returns false for an event of
   /// another screen.
@@ -315,15 +382,16 @@ final class ModScripts {
   /// of them as the JSON texts `m0`, `m1` and so on.
   void send(LuaThread L, ModRun r, String name, Object? v) {
     final value = jsonOfLua(L, v, 'Mod.Send');
-    final text = jsonEncode([r.sent + 1, name, value]);
-    if (text.length > modMaxMessage) {
+    if (jsonEncode([name, value]).length > modMaxMessage) {
       L.luaError('Mod.Send: a message is larger than 64 KB');
     }
-    r.sent++;
-    ui.model
-      ..set(modsScreen, '${r.id}#out', 'm${r.sent % modMessages}', text)
-      ..set(modsScreen, '${r.id}#out', 'n', r.sent.toDouble());
+    _ring('${r.id}#out', ++r.sent, name, value);
   }
+
+  // alloc-cold: a message of a mod.
+  void _ring(String item, int n, String name, Object? value) => ui.model
+    ..set(modsScreen, item, 'm${n % modMessages}', jsonEncode([n, name, value]))
+    ..set(modsScreen, item, 'n', n.toDouble());
 
   ModRun? _run(String id) {
     for (final r in runs) {
@@ -366,6 +434,7 @@ final class ModScripts {
       ..stopped = why
       ..ticks.clear()
       ..messages.clear()
+      ..events.clear()
       ..pause.clear();
     if (r.text.isEmpty) r.text = why;
     if (r.errors == 0) r.errors = 1;
@@ -408,7 +477,7 @@ final class ModScripts {
   /// The number at the start is the form of [snapWrite].
   String get key => [
     for (final r in runs)
-      '2 ${r.id} ${r.mod.version} ${PlayerMods.hashOf(r.mod)}',
+      '3 ${r.id} ${r.mod.version} ${PlayerMods.hashOf(r.mod)}',
   ].join(', ');
 
   // alloc-cold: once per recording.
@@ -452,6 +521,8 @@ final class ModScripts {
   }
 
   void snapWrite(SnapWriter w) {
+    events.snapWrite(w);
+    w.uint(_published);
     for (final r in runs) {
       w
         ..map(r.options, w.str, w.value)
@@ -460,6 +531,8 @@ final class ModScripts {
         ..boolean(r.stopped != null)
         ..str(r.stopped ?? '')
         ..uint(r.sent)
+        ..map(r.kept, w.str, w.str)
+        ..map(r.events, w.str, (List<LuaFunction> l) => w.list(l, w.ref))
         ..list(r.ticks, w.ref)
         ..list(r.messages, w.ref)
         ..list(r.pause, (p) {
@@ -473,6 +546,8 @@ final class ModScripts {
   }
 
   void snapRead(SnapReader r) {
+    events.snapRead(r);
+    _published = r.uint();
     for (final m in runs) {
       r.mapInto(m.options, r.str, () => r.value()!);
       m
@@ -483,6 +558,12 @@ final class ModScripts {
       m
         ..stopped = stopped ? why : null
         ..sent = r.uint();
+      r.mapInto(m.kept, r.str, r.str);
+      m.keptSize = m.kept.entries.fold(
+        0,
+        (n, e) => n + e.key.length + e.value.length,
+      );
+      r.mapInto(m.events, r.str, () => r.list(r.ref<LuaFunction>));
       m.ticks
         ..clear()
         ..addAll(r.list(r.ref<LuaFunction>));

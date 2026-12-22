@@ -14,6 +14,15 @@ class UiScrollController extends ScrollController {
   /// row's pitch.
   final double Function() step;
 
+  /// The offset that the list glides to, or its own while it stands.
+  double get goal => switch (position) {
+    final _GlidePosition p => p._goal ?? p.pixels,
+    final p => p.pixels,
+  };
+
+  /// Glides to [offset], as near as the list's ends allow.
+  void glideTo(double offset) => (position as _GlidePosition)._glideTo(offset);
+
   @override
   ScrollPosition createScrollPosition(
     ScrollPhysics physics,
@@ -47,8 +56,11 @@ class _GlidePosition extends ScrollPositionWithSingleContext {
     if (delta == 0) return;
     final least = step();
     final move = delta.abs() < least ? least * delta.sign : delta;
-    final from = _goal ?? pixels;
-    final to = (from + move).clamp(minScrollExtent, maxScrollExtent);
+    _glideTo((_goal ?? pixels) + move);
+  }
+
+  void _glideTo(double offset) {
+    final to = offset.clamp(minScrollExtent, maxScrollExtent);
     if (to == pixels) return;
     _goal = to;
     animateTo(to, duration: _glide, curve: Curves.easeOutCubic).whenComplete(

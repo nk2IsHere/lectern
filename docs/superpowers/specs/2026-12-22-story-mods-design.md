@@ -57,7 +57,13 @@ tool writes its first version from the prepared points and the recorded runs. A 
 
 - A list without buttons scrolls with the keys and the stick.
 - `Text` reports its size to the layouts that ask for it. Today it is zero high in an `IntrinsicHeight`.
-- The event `choice` gives the options and the pick, also to the mod's Lua beside the game.
+- The event `choice` gives the options and the pick, also to the mod's Lua beside the game. The event `note` gives the
+  note of the game when it shows. A conditional after the choice can decide the note, thus the pick does not have it.
+- `stops` of a list are the entries that left and right go to, counted from the middle of the view. `fade` softens the
+  lines that the ends of the list cut.
+- `Mod.Set` and `Mod.Get` keep the entries, as the game starts its Lua anew with each part of an episode.
+- `Mod.Episode` gives the title of the episode. The speaker's colour needs no call. The game's Lua has it as the
+  `Text Color` of its subtitle.
 
 ## Order of work
 

@@ -127,6 +127,8 @@ void main() {
 
     test('an empty text runs nothing; on-retire runs after dialog-end', () {
       m.addDialogEndCallback('end');
+      final seen = <String>[];
+      m.onScriptRan.add((_, n) => seen.add(n.script));
       start(
         doc([
           startN(1, 'cs_test', 2),
@@ -140,6 +142,7 @@ void main() {
         'call end(1)',
         'do Late()',
       ]);
+      expect(seen, ['Late()']);
     });
   });
 

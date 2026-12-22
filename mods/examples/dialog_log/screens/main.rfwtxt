@@ -2,51 +2,67 @@ import core;
 import lectern;
 
 // The player draws the widget "root". Lengths count in a view of 1920 by 1080.
-widget root = Center(
-  child: Panel(
-    look: "window",
-    width: 1240,
-    height: 900,
-    padding: [48],
-    child: Column(
-      crossAxisAlignment: "stretch",
-      children: [
-        Text(text: "Dialog Log", style: "title"),
-        Text(text: data.note.text),
-        SizedBox(height: 16),
-        Expanded(
-          child: ListView(
-            children: [
-              ...for line in data.lines:
-                Entry(speaker: line.speaker, text: line.text, first: line.first),
-            ],
-          ),
-        ),
-        SizedBox(height: 16),
-        Legend(entries: [
-          { label: "Scroll", input: "upDown" },
-          { label: "Back", input: "back" },
-        ]),
-      ],
-    ),
-  ),
-);
+widget root = Stack(children: [
+  SizedBoxExpand(child: Panel(color: 0xC80C0C10, padding: [0])),
+  Positioned(start: 72, top: 40, child: Row(children: [
+    Text(text: "Dialog Log", style: "title", scale: 0.8),
+    SizedBox(width: 32),
+    Text(text: data.head.title, style: "label", scale: 0.8, color: 0xFFAAAAAA),
+  ])),
+  Positioned(start: 372, top: 160, child: Text(text: data.head.empty, style: "body")),
+  // The latest entry is the first child and stands at the bottom. Left and right go to the choices.
+  Positioned(start: 72, top: 140, end: 72, bottom: 110, child: ListView(
+    reverse: true,
+    fade: 40,
+    stops: [...for c in data.choices: c.at],
+    children: [...for e in data.entries: Entry(e: e)],
+  )),
+  Positioned(end: 72, bottom: 36, child: Legend(entries: [
+    { label: "Scroll", input: "upDown" },
+    { label: "Previous or Next Choice", input: "sides" },
+    { label: "Back", input: "back" },
+  ])),
+]);
 
-widget Entry = Padding(
-  padding: [0, 0, 0, 12],
-  child: Button(
-    height: 148,
-    autofocus: args.first,
-    child: Padding(
-      padding: [24, 12],
-      child: Column(
-        crossAxisAlignment: "start",
-        mainAxisAlignment: "center",
-        children: [
-          Text(text: args.speaker, style: "header", scale: 0.8),
-          Text(text: args.text, style: "body", width: 1080, maxLines: 3),
-        ],
-      ),
-    ),
-  ),
-);
+widget Entry = switch args.e.kind {
+  "scene": Padding(padding: [300, args.e.gap, 0, 4], child: Text(text: args.e.text, style: "header", scale: 0.85)),
+  "choice": Padding(padding: [0, args.e.gap, 0, 8], child: Row(crossAxisAlignment: "start", children: [
+    Speaker(name: "Your choice", color: 0xFFFF6A58, top: 18),
+    Column(crossAxisAlignment: "start", children: [
+      SizedBox(width: 1440, child: Wrap(runSpacing: 12, children: [
+        Option(text: args.e.o1, state: args.e.s1),
+        Option(text: args.e.o2, state: args.e.s2),
+        Option(text: args.e.o3, state: args.e.s3),
+        Option(text: args.e.o4, state: args.e.s4),
+        Option(text: args.e.o5, state: args.e.s5),
+        Option(text: args.e.o6, state: args.e.s6),
+      ])),
+      Note(text: args.e.note),
+    ]),
+  ])),
+  default: Padding(padding: [0, args.e.gap, 0, 0], child: Row(crossAxisAlignment: "start", children: [
+    Speaker(name: args.e.who, color: args.e.color, top: 0),
+    Text(text: args.e.text, style: "body", scale: 1.05, width: 1240),
+  ])),
+};
+
+widget Speaker = Padding(padding: [0, args.top, 40, 0], child:
+  Text(text: args.name, style: "label", scale: 0.8, color: args.color, align: "right", width: 260));
+
+// An option of a choice. The options that a choice does not have take no room.
+widget Option = switch args.state {
+  "taken": Chip(text: args.text, color: 0xFFC23A2C, ink: 0xFFFFFFFF),
+  "other": Chip(text: args.text, color: 0xFF8A8A8A, ink: 0xFFBBBBBB),
+  default: SizedBoxShrink(),
+};
+
+widget Chip = Padding(padding: [0, 0, 12, 0], child:
+  Panel(look: "stone", color: args.color, width: 340, height: 60, padding: [26, 6], child:
+    Center(child: FittedBox(fit: "scaleDown", child:
+      Text(text: args.text, style: "label", scale: 0.75, color: args.ink)))));
+
+// Without a note the row has no gap for it.
+widget Note = switch args.text {
+  "": SizedBoxShrink(),
+  default: Padding(padding: [0, 8, 0, 0], child: Text(text: args.text, style: "body", scale: 0.85)),
+};
