@@ -163,7 +163,10 @@ vec4 litHardShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, bool sol
 float litSkin(float soft) {
   float levels = float((Scene.lookSkin >> 8u) & 15u);
   float least = 1.0 - float(Scene.lookSkin & 255u) / 255.0;
-  return mix(least, 1.0, levels > 0.0 ? floor(soft * levels + 0.5) / levels : soft);
+  // The step between two levels has a small width. A hard one would turn the
+  // rounding of the place in a texel into speckles.
+  float at = soft * levels;
+  return mix(least, 1.0, levels > 0.0 ? (floor(at) + smoothstep(0.42, 0.58, fract(at))) / levels : soft);
 }
 #endif
 

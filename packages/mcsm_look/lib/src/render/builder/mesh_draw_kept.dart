@@ -17,6 +17,9 @@ const _standardRole = 512;
 /// The rows of a library form's entry ([drawLibraryBlock]), by role.
 const _libraryRole = 1024;
 
+/// Not a role: the light blocks are those of [_openLamps].
+const _openRole = 2048;
+
 /// The light blocks of group [group], variant [variant] by role
 /// (drawLightBlocks' blocks, named `<block> <group> <variant>`), for the
 /// kept draws.
@@ -538,7 +541,8 @@ final class _Kept {
     if (roles & _cameraRole != 0) f.cameraRole();
     if (roles & _sceneRole != 0) f.sceneRole();
     if (roles & _lightRole != 0) {
-      drawLightRoles(f, d.group!, d.lightmap != null ? 1 : 2);
+      final open = roles & _openRole != 0 ? _openLamps : 0;
+      drawLightRoles(f, d.group!, (d.lightmap != null ? 1 : 2) | open);
     }
     if (roles & _cinRole != 0) _cinRoleOf(f, d);
     if (roles & _probeRole != 0) _probeRoleOf(f, d, _probeSH(f, d)!);

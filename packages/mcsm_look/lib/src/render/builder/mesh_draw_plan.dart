@@ -227,7 +227,6 @@ DrawPlan? _newMeshDrawPlan(
   final warnings = f.context.warnings.length;
   final effect = passEffect(passType) ?? 0;
   final surfaces = passType == 0 ? surfaceValues(f, d) : null;
-  final lightVariant = d.lightmap != null ? 1 : 2;
   // A pulled pass draws the effect's pulled form.
   final effectDraw = switch (passType) {
     0 => _litDraw(
@@ -276,6 +275,12 @@ DrawPlan? _newMeshDrawPlan(
           f.builder.assets.library!.entries[libraryEntryKey(d.look!)]!,
         )
       : null;
+  final open =
+      surfaces != null &&
+      libraryInputs != null &&
+      d.cinRig != null &&
+      (f.builder.surfaceLight?.cells ?? 0) > 0;
+  final lightVariant = (d.lightmap != null ? 1 : 2) | (open ? _openLamps : 0);
   // The frame's own blocks the draw binds by role, as _Kept.again binds
   // them again. The alpha form's vertex stage always binds the standard
   // block. The linear depth's effect binds a material input alone.
@@ -382,7 +387,7 @@ DrawPlan? _newMeshDrawPlan(
         'BufferLightAmbient' ||
         'BufferLightEnvData_High' => switch (d.group) {
           final g? when keep != null => () {
-            roles |= _lightRole;
+            roles |= _lightRole | (open ? _openRole : 0);
             return drawLightRoles(f, g, lightVariant)[name];
           }(),
           final g? => drawLightBlocks(f, g, lightVariant)[name],

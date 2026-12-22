@@ -394,8 +394,14 @@ draw anew (`takeSurfaces`).
 
 `mesh_lit` works like this.
 
-- **Texels** (`bodies/lit_material.glsl`). The brightness of a texel gives its height and, against the mean of the 16
-  texels around it, its roughness. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
+- **Texels** (`bodies/lit_material.glsl`). The brightness of a texel gives its height and its roughness, linear from the
+  darkest to the brightest texel of its texture between the two values of `materials.yml`. `texture_range.dart` reads
+  the two ends from a block's texture of up to 256 texels a side when its first draw is made. The standard block holds
+  them in the unused half of the normal map's transform. In an atlas of many blocks (`mixed`) a texel compares with the
+  mean of the 16 texels around it. The bright texels of stone and bricks mirror the sky and the joints stay dull for
+  this reason. Grey blocks of an atlas count as stone. Its specular map gives gold, iron, copper and glazed clay their
+  roughness and metalness (`litMixed`). It is black, or white in the sea temple, where the artists drew nothing. The
+  normal maps of the atlases are flat but for a few blocks, thus flat texels keep the bevel. A texel is flat but for a bevel of a quarter of a texel towards a neighbour of
   another height. The shader reads the four neighbours and derives the bevel from the place inside the texel. A normal
   map from the cook would need sixteen texels for each texel of the texture to hold the same edge and would miss the
   textures of packs. The bevel fades out where a texel gets smaller than about three pixels.
@@ -426,6 +432,9 @@ draw anew (`takeSurfaces`).
   and the nose readable and the shade steady while a head turns. A hard compare turned it into dark patches. What stands
   farther than a unit of length towards the sun, such as a house, takes the whole sun by one hard compare per texel. The
   ambient occlusion has a power of its own on characters (`light.skin_occlusion`), since it varies inside a texel.
+  A character's part with a custom surface, such as Jesse's gauntlet, keeps the shipped light of its library form, which
+  reads a shadow with a soft edge. Its lamps have no shadows for this reason (`_openLamps`), and those of the sun and of
+  its rig stay soft.
 - **Characters without the scene's lights.** A rig with an `Intensity EnvLight` of 0 gives its members a program without
   the key light and the local lights. The look draws them by the same form, which skips the list of lights for such a
   rig. They have the rig's three lights, the ambient light at the rig's strength, times `light.faces`, and the values of

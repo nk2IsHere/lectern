@@ -451,7 +451,21 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
 /// Returns the standard block [block] of [d] with the values of the frame's
 /// look in the bits that the shipped programs leave at zero.
 Uint8List _withSurface(BuildFrame f, MeshDraw d, Uint8List block) {
-  if (surfaceValues(f, d) case final v?) SurfaceBits.pack(v, block);
+  if (surfaceValues(f, d) case final v?) {
+    final base = d.look?.base?.stem;
+    // An agent can draw another texture in its place, whose range the block
+    // does not follow.
+    final own =
+        base != null &&
+        !v.mixed &&
+        !v.shipped &&
+        (d.agent.textures?.textureFor(base) ?? base) == base;
+    SurfaceBits.pack(
+      v,
+      block,
+      range: own ? f.builder.assets.brightness(base) : null,
+    );
+  }
   return block;
 }
 

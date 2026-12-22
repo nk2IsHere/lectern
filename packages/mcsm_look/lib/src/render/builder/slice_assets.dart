@@ -17,6 +17,7 @@ import '../materials/t3_material.dart';
 import '../overlay_source.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
+import '../texture_range.dart';
 import 'prop_file.dart';
 
 /// A batch's bounding sphere in its mesh's space: T3MeshBatch's stored
@@ -386,6 +387,28 @@ class SliceAssets {
       height: (j['height'] as int?) ?? 0,
     );
   });
+
+  /// The brightness of the texels of the texture [stem], or null for one that
+  /// is no plain texture of a block. Its file is small and read once.
+  BrightnessRange? brightness(String stem) =>
+      _brightness.containsKey(stem) ? _brightness[stem] : _readRange(stem);
+  // alloc: once per slice
+  final _brightness = <String, BrightnessRange?>{};
+
+  // alloc-cold: once per texture of a block.
+  BrightnessRange? _readRange(String stem) {
+    final info = texture(stem);
+    final plain =
+        info != null &&
+        info.width <= largestRange &&
+        info.height <= largestRange;
+    return _brightness[stem] = !plain
+        ? null
+        : _timed(() {
+            final f = sliceGameFile(dir, 'textures/$stem.ktx2');
+            return f == null ? null : brightnessRange(f.bytes());
+          });
+  }
 
   /// The values function of a material's description, `values` as
   /// `<uri>#<function>`, read from the slice once per file. Null for a slice
