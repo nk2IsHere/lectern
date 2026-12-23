@@ -118,6 +118,8 @@ materials:
   - {match: ['tile_gold*', 'obj_ingotGold*', '*Gold'], metalness: 0.4, roughness: [0.2, 0.7], relief: 0.3}
   - {match: ['tile_copper*'], metalness: 0.45, roughness: [0.25, 0.5], relief: 0.3}
   - {match: ['obj_anvil*', 'obj_hopper*', 'obj_cauldron*'], metalness: 0.4, roughness: [0.35, 0.65], relief: 0.3}
+  # A worn helmet has texels as large as those of a face, whose bevels would shine as lines.
+  - {match: ['obj_helmetDiving*'], metalness: 0.35, roughness: [0.5, 0.7], relief: 0}
   - {match: ['obj_sword*', 'obj_axe*', 'obj_pickaxe*', 'obj_helmet*', 'obj_chestplate*', 'obj_shield*'], metalness: 0.4, roughness: [0.3, 0.6], relief: 0.2}
   - {match: ['tile_track*'], metalness: 0.4, roughness: [0.4, 0.8], relief: 0.4}
 

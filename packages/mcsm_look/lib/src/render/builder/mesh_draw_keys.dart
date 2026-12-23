@@ -104,11 +104,15 @@ class _AgentKeys {
   /// class read as those above.
   // alloc: with the agent's keys
   final _rests = <(StandardForms, int)>[];
-  final _restOf = Map<T3Material, int>.identity();
 
-  /// The rest of [m]'s standard forms [forms] ([StandardForms.restAt]).
-  int restOf(T3Material m, StandardForms forms) =>
-      _restOf[m] ??= _readRest(forms);
+  /// The rest of the standard forms [forms] of a material of the agent
+  /// ([StandardForms.restAt]).
+  int restOf(StandardForms forms) {
+    for (var i = 0; i < _rests.length; i++) {
+      if (identical(_rests[i].$1, forms)) return _rests[i].$2;
+    }
+    return _readRest(forms);
+  }
 
   // alloc-cold: once per agent and material that changes its texture.
   int _readRest(StandardForms forms) {

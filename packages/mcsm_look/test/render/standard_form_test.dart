@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -5,6 +6,8 @@ import 'package:mcsm_look/src/render/builder/clustered_effect.dart';
 import 'package:mcsm_look/src/render/builder/lit_effect.dart';
 import 'package:mcsm_look/src/render/materials/standard_form.dart';
 import 'package:test/test.dart';
+
+import '../../tool/effect_table.dart';
 
 const _doc = {
   'textures': [
@@ -185,6 +188,52 @@ void main() {
     expect(forms.formAt(-1), isNull);
     final noise = standardFormsOf(_changing({'p8f04ec23': 0.1}))!;
     expect(noise.restAt(_none), -1);
+  });
+
+  test('the images of light under water keep their colour and their end', () {
+    final m = _custom(
+      textures: {'diffuseTexture': 0, 'environmentMap': 2, 'pde05c752': 3},
+      parameters: {
+        'emissiveColor': [0.0, 0.0, 0.0],
+        'emissiveIntensity': 0.0,
+        'pb3dfabd6': 0.0,
+        'pf6dbb22d': 0.5,
+        'p4d8cb8a1': [0.25, 0.5, 1.0],
+        'p9ca308b9': 7.0,
+        'p46d8ef0e': 0.0,
+        'p2c81b8e0': -18.0,
+        'p4f960898': 26.0,
+        'p24f0c881': 1.0,
+        'pbff008c0': 18.0,
+        'p23b35c28Uv0': [1.0, 0.0, 0.0, 1.0],
+        'p23b35c28Uv1': [0.0, 0.0],
+      },
+    );
+    final form = standardFormsOf(m)!.formAt(0)!;
+    expect(form.moving, StandardForm.caustics);
+    expect(form.material.specular!.stem, 'eyes_changed');
+    expect(form.material.specular!.texCoord, 1);
+    final values = form.values.run((name) {
+      final v = m.parameters[name];
+      return v is num ? [v.toDouble()] : (v as List?)?.cast<double>();
+    }, 0);
+    final block = standardBlock(form.material, values: values);
+    StandardForm.putMoving(values, block);
+    final rows = block.buffer.asFloat32List();
+    expect(rows.sublist(4, 7), [0.125, 0.25, 0.5]);
+    // The rows of the mask in the block's ten rows of transforms.
+    expect(rows.sublist(20 + 4 * 8, 60), [-18, 26, 1, 0, 7, 18, 0, 0]);
+  });
+
+  test('lit_moving.glsl reads the bits of the forms', () {
+    final glsl = File('$effectsDir/bodies/lit_moving.glsl').readAsStringSync();
+    expect(glsl, contains('LIT_CAUSTICS = ${StandardForm.caustics}u'));
+    expect(glsl, contains('LIT_SHIMMER = ${StandardForm.shimmer}u'));
+    // Above the bits of the draw and below the library's entry.
+    const free = 0xf000;
+    expect(StandardForm.caustics & ~free, 0);
+    expect(StandardForm.shimmer & ~free, 0);
+    expect(StandardDraw.alphaLayer, lessThan(StandardForm.caustics));
   });
 
   test('another surface has no form', () {

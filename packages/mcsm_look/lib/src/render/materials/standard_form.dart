@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../constant_block.dart' show KeyValue;
 import 'look_material.dart';
 import 'preshader.dart';
@@ -5,13 +7,31 @@ import 'preshader.dart';
 /// The standard material that computes the same as a material with a custom
 /// surface, for the light of a look.
 final class StandardForm {
-  StandardForm._(this.material, this.values);
+  StandardForm._(this.material, this.values, this.moving);
 
   /// The material, whose parameters are those of the custom surface.
   final LookMaterial material;
 
-  /// The standard values of [material] from those parameters.
+  /// The standard values of [material] from those parameters. The values
+  /// `moving` and `movingMore` are those of the moving texture.
   final ValuesProgram values;
+
+  /// The bit of the draw word for a second texture that moves over the surface
+  /// and gives light, or 0. The material has it as its specular map
+  /// (`bodies/lit_moving.glsl`).
+  final int moving;
+
+  /// The images of light under water, one after the other, times the base
+  /// texture, and the shimmer of an enchantment.
+  static const caustics = 1 << 12, shimmer = 1 << 13;
+
+  /// Writes the values of the moving texture that [values] has computed into
+  /// the standard block [block], in the rows of an environment's mask.
+  static void putMoving(Map<String, Float32List> values, Uint8List block) {
+    final rows = Float32List.sublistView(block);
+    if (values['moving'] case final v?) rows.setAll(52, v);
+    if (values['movingMore'] case final v?) rows.setAll(56, v);
+  }
 }
 
 /// The standard forms of a custom surface. A surface that changes to a second
@@ -67,6 +87,7 @@ final class StandardForms {
 /// by their textures and their parameters.
 StandardForms? standardFormsOf(LookMaterial m) {
   if (m.surface == 'standard' || m.surface == 'translated') return null;
+  // alloc: once per material
   return (_made[m] ??= (_make(m),)).$1;
 }
 
@@ -74,14 +95,25 @@ final _made = Expando<(StandardForms?,)>('standard forms');
 
 // alloc-cold: once per material.
 StandardForms? _make(LookMaterial m) {
-  if (m.vertex != null || m.transforms.isNotEmpty) return null;
+  if (m.vertex != null) return null;
   final textures = {...m.textures.keys, ...m.emptyTextures};
   final members = m.parameters.keys.toSet()..removeAll(_unread);
   for (final r in _rules) {
     if (!_same(textures, r.textures) || !_same(members, r.members)) continue;
+    // The one transform that agents move is that of the moving texture.
+    if (m.transforms.keys.any(
+      (k) => !(r.moving?.transform.contains(k) ?? false),
+    )) {
+      continue;
+    }
     final values = _programs[r.values] ??= ValuesProgram.parse(r.values);
     return StandardForms._(m, [
-      for (final base in r.bases) StandardForm._(_material(m, base), values),
+      for (final base in r.bases)
+        StandardForm._(
+          _material(m, base, r.moving),
+          values,
+          r.moving?.bit ?? 0,
+        ),
     ]);
   }
   return null;
@@ -115,12 +147,35 @@ const _glitch = {
   'emissiveColor', 'emissiveIntensity', 'pd08e4f69',
 };
 
+/// A texture that moves over a surface, the members of its transform, whose
+/// first one has the transform's description, and its UV set.
+typedef _Moving = ({
+  int bit,
+  String texture,
+  List<String> transform,
+  int texCoord,
+});
+
 typedef _Rule = ({
   Set<String> textures,
   Set<String> members,
   List<String> bases,
   String values,
+  _Moving? moving,
 });
+
+const _Moving _caustics = (
+  bit: StandardForm.caustics,
+  texture: 'pde05c752',
+  transform: ['p23b35c28Uv0', 'p23b35c28Uv1'],
+  texCoord: 1,
+);
+const _causticMembers = {
+  'emissiveColor', 'emissiveIntensity', 'pb3dfabd6', //
+  'pf6dbb22d', 'p4d8cb8a1', 'p9ca308b9', 'p46d8ef0e', 'p2c81b8e0',
+  'p4f960898', 'p24f0c881', 'pbff008c0', 'p23b35c28Uv0', 'p23b35c28Uv1',
+};
+const _warpTransform = ['pbffcfb13Uv0', 'pbffcfb13Uv1'];
 
 const _glowing = {
   'emissiveColor', 'emissiveIntensity', 'pd08e4f69', 'pb3dfabd6', //
@@ -134,6 +189,7 @@ const List<_Rule> _rules = [
     members: _glowing,
     bases: ['diffuseTexture'],
     values: _glowingValues,
+    moving: null,
   ),
   // The same with a normal map and a specular map, whose red is the gloss.
   (
@@ -144,6 +200,7 @@ const List<_Rule> _rules = [
     members: _glowing,
     bases: ['diffuseTexture'],
     values: _glowingValues,
+    moving: null,
   ),
   // The base texture with one alpha for the whole surface.
   (
@@ -154,6 +211,7 @@ const List<_Rule> _rules = [
     },
     bases: ['diffuseTexture'],
     values: _cutValues,
+    moving: null,
   ),
   // A character that changes to a second texture behind noise and a glowing
   // edge, at rest before or after the change.
@@ -162,12 +220,65 @@ const List<_Rule> _rules = [
     members: _glitch,
     bases: _glitchBases,
     values: _restValues,
+    moving: null,
   ),
   (
     textures: {'diffuseTexture', 'p603e2e34', 'p448d5171', 'emissiveTexture'},
     members: _glitch,
     bases: _glitchBases,
     values: _restValues,
+    moving: null,
+  ),
+  // The base texture under water with images of the light on it, without and
+  // with a map of its own light.
+  (
+    textures: {'diffuseTexture', 'environmentMap', 'pde05c752'},
+    members: _causticMembers,
+    bases: ['diffuseTexture'],
+    values: _causticValues,
+    moving: _caustics,
+  ),
+  (
+    textures: {
+      'diffuseTexture', 'environmentMap', 'pde05c752', //
+      'emissiveTexture',
+    },
+    members: _causticMembers,
+    bases: ['diffuseTexture'],
+    values: _causticValues,
+    moving: _caustics,
+  ),
+  // The base texture times a colour with an enchantment, without and with a
+  // map of its own light.
+  (
+    textures: {'diffuseTexture', 'p845fb514'},
+    members: {
+      'p53622a97', 'pe673ae2e', 'pd08e4f69', 'p5998f9b3', 'p92b938c4', //
+      ..._warpTransform,
+    },
+    bases: ['diffuseTexture'],
+    values: _shimmerValues,
+    moving: (
+      bit: StandardForm.shimmer,
+      texture: 'p845fb514',
+      transform: _warpTransform,
+      texCoord: 0,
+    ),
+  ),
+  (
+    textures: {'diffuseTexture', 'emissiveTexture', 'p845fb514'},
+    members: {
+      'emissiveColor', 'emissiveIntensity', 'pe673ae2e', 'pd08e4f69', //
+      'p5998f9b3', 'p92b938c4', ..._warpTransform,
+    },
+    bases: ['diffuseTexture'],
+    values: _glowingShimmerValues,
+    moving: (
+      bit: StandardForm.shimmer,
+      texture: 'p845fb514',
+      transform: _warpTransform,
+      texCoord: 1,
+    ),
   ),
 ];
 
@@ -222,12 +333,79 @@ void values_rest() {
 }
 ''';
 
+const _causticValues = '''
+uniform Material_caustic {
+  vec3 emissiveColor;
+  float emissiveIntensity;
+  float pb3dfabd6;
+  float pf6dbb22d;
+  vec3 p4d8cb8a1;
+  float p9ca308b9;
+  float p46d8ef0e;
+  float p2c81b8e0;
+  float p4f960898;
+  float p24f0c881;
+  float pbff008c0;
+};
+vec3 emissiveFactor_caustic;
+vec3 specularFactor_caustic;
+float environmentFactor_caustic;
+vec4 moving_caustic;
+vec4 movingMore_caustic;
+void values_caustic() {
+  emissiveFactor_caustic = emissiveColor * vec3(emissiveIntensity);
+  specularFactor_caustic = p4d8cb8a1 * vec3(pf6dbb22d);
+  environmentFactor_caustic = pb3dfabd6;
+  moving_caustic = vec4(p2c81b8e0, p4f960898, p24f0c881, p46d8ef0e);
+  movingMore_caustic = vec4(p9ca308b9, pbff008c0, 0.0, 0.0);
+}
+''';
+
+const _shimmerValues = '''
+uniform Material_shimmer {
+  float pe673ae2e;
+  vec3 pd08e4f69;
+  vec3 p5998f9b3;
+  float p92b938c4;
+};
+vec3 baseColorFactor_shimmer;
+vec3 specularFactor_shimmer;
+vec4 moving_shimmer;
+void values_shimmer() {
+  baseColorFactor_shimmer = pd08e4f69;
+  specularFactor_shimmer = p5998f9b3 * vec3(p92b938c4);
+  moving_shimmer = vec4(pe673ae2e, 0.35, 0.0, 0.0);
+}
+''';
+
+const _glowingShimmerValues = '''
+uniform Material_shimmer {
+  vec3 emissiveColor;
+  float emissiveIntensity;
+  float pe673ae2e;
+  vec3 pd08e4f69;
+  vec3 p5998f9b3;
+  float p92b938c4;
+};
+vec3 baseColorFactor_shimmer;
+vec3 emissiveFactor_shimmer;
+vec3 specularFactor_shimmer;
+vec4 moving_shimmer;
+void values_shimmer() {
+  baseColorFactor_shimmer = pd08e4f69;
+  emissiveFactor_shimmer = emissiveColor * vec3(emissiveIntensity);
+  specularFactor_shimmer = p5998f9b3 * vec3(p92b938c4);
+  moving_shimmer = vec4(pe673ae2e, 0.0, 0.35, 0.0);
+}
+''';
+
 // alloc-cold: once per material and base.
-LookMaterial _material(LookMaterial m, String base) {
+LookMaterial _material(LookMaterial m, String base, _Moving? moving) {
   TextureField? field(String name) =>
       m.textures[name] ??
       (m.emptyTextures.contains(name) ? const TextureField('') : null);
   final specular = field('specularMapTexture');
+  final moved = moving == null ? null : m.textures[moving.texture];
   final sphere = field('environmentMap');
   final emissive = field('emissiveTexture');
   return LookMaterial.standardOf(
@@ -235,13 +413,19 @@ LookMaterial _material(LookMaterial m, String base) {
     names: {
       'baseColorTexture': base,
       'normalTexture': 'normalMapTexture',
-      'specularColorTexture': 'specularMapTexture',
+      'specularColorTexture': moving?.texture ?? 'specularMapTexture',
       'emissiveTexture': 'emissiveTexture',
       'environment': 'environmentMap',
     },
     base: field(base),
     normal: field('normalMapTexture'),
-    specular: specular,
+    specular: moved == null
+        ? specular
+        : TextureField(
+            moved.stem,
+            texCoord: moving!.texCoord,
+            moved: m.transforms[moving.transform.first]?.$1,
+          ),
     gloss: specular == null ? null : 'specularRed',
     emissive: emissive,
     // The sphere map adds to the surface's own light.

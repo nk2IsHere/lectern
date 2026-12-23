@@ -8,7 +8,7 @@ StandardForm? _litForm(BuildFrame f, MeshDraw d) {
   if (f.surfaces == null || look == null || !libraryCustom(look)) return null;
   final forms = standardFormsOf(look);
   if (forms == null || surfaceValues(f, d)!.shipped) return null;
-  return forms.formAt(forms.rests ? d._agent.restOf(d.material, forms) : 0);
+  return forms.formAt(forms.rests ? d._agent.restOf(forms) : 0);
 }
 
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
@@ -54,12 +54,14 @@ Uint8List _formBlock(
       null => null,
     },
   );
-  return _withSurface(
-    f,
-    d,
-    standardBlock(look, values: values, draw: draw),
+  final block = standardBlock(
     look,
+    values: values,
+    moved: _moved(look, read),
+    draw: draw | form.moving,
   );
+  StandardForm.putMoving(values!, block);
+  return _withSurface(f, d, block, look);
 }
 
 /// The material input of each role of mesh_clustered for the standard form

@@ -178,6 +178,9 @@ layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 
 #include "bodies/standard_surface.glsl"
+#if MAPS
+#include "bodies/lit_moving.glsl"
+#endif
 #include "bodies/mesh_light.glsl"
 #include "bodies/lit_material.glsl"
 #include "bodies/look_caustics.glsl"
@@ -276,6 +279,9 @@ void main() {
     shipped(s, position, normal, toEye, m);
     return;
   }
+#endif
+#if MAPS
+  litMoving(s, position, m);
 #endif
   LitGrid grid = litGrid(s, position);
   LitMaterial lm = litMaterial(s, m, grid, side, normal);
