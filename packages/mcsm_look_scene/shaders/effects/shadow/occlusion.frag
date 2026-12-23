@@ -20,6 +20,7 @@
 // Non-receivers keep the clear value for g, b and a. The unpacked depth, the
 // filter's centre depth, goes into a target of its own (frag_centre).
 // static TEXELS 0 1
+
 // TEXELS is for a character in the light of a look. All pixels of a texel of its
 // skin take the share of the texel in the shadow, in a alone. The other
 // channels stay 0, by which the filter leaves the pixel out.

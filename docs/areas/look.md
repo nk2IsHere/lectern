@@ -624,8 +624,13 @@ they never need. Every other set draws with the form 0.
   the way back to the camera and to between 9 and 30 degrees over the ground, where the shot shows the shadow. It is
   chosen at a cut and stays for the shot. `relight.key` gives a scene its own direction, such as the stage of the town
   fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. Places in the sun of a day have none.
-- **Texels.** The baked map is read once per texel of the base texture, at its middle. Its own soft shadows step like
-  those of the maps. A side without area in the base texture reads it at each pixel (`litTurned`, as in `mesh_lit`).
+- **Texels.** The baked map is read once per texel of the base texture, at its middle. A map has one to six texels per
+  metre, and the blend between them makes its shadows soft. `litHardLight` in `bodies/lit_types.glsl` compares the place
+  with eight around it, up to 1.25 texels of the map away, and takes the darker or the brighter light by the side of their
+  middle on which it is. The edge of a baked shadow then steps by the texels of the block, and both of its sides keep
+  their brightness. An even slope, such as the pool of a baked lamp, stays as it is. The share of a baked lamp comes from
+  the mean colour of these places, as the compression of the map makes blotches in it. `mesh_lit` reads the lightmaps of
+  S2 by the same rule. A side without area in the base texture reads it at each pixel (`litTurned`, as in `mesh_lit`).
 - **What stays dark.** Lights below zero take light from the baked map, as in the original game. The new sun does not
   light a window whose map is black. A place that is nearly black in the baked map, or whose own lights are, takes
   little light from the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in

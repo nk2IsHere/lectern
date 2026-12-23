@@ -3,7 +3,6 @@
 // baked maps. The maps stay a measure of how much of the sky a place sees,
 // since a shaded place is never brighter than the open shade. All of it is
 // linear light with a power of about 2.2 to the display values of these scenes.
-#include "bodies/lit_types.glsl"
 #include "bodies/lit_texels.glsl"
 
 uniform Sunlit {

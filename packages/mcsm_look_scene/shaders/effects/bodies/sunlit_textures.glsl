@@ -85,3 +85,32 @@ void diffusePair(vec2 a, vec2 b, out vec4 first, out vec4 second) {
     SUNLIT_PAIR(7u, pulledTable7)
   }
 }
+
+#ifdef light_map_S
+// The light of the baked map at [at] in the places of LIT_AROUND.
+#define SUNLIT_LIGHT(place, table) \
+  case place: \
+    step = 1.0 / vec2(textureSize(sampler2DArray(table, light_map_S), 0).xy); \
+    for (int i = 0; i < 9; i++) { \
+      vec4 c = textureLod(sampler2DArray(table, light_map_S), vec3(at + LIT_AROUND[i] * step, layer), 0.0); \
+      light[i] = c.rgb * c.a; \
+    } \
+    break;
+
+void lightAround(vec2 at, out vec3 light[9]) {
+  uint word = pulledMaterials.data[vPulledMaterial.z + 0u][1];
+  float layer = float(word & 65535u);
+  vec2 step;
+  for (int i = 0; i < 9; i++) light[i] = vec3(0.0);
+  switch (word >> 16) {
+    SUNLIT_LIGHT(0u, pulledTable0)
+    SUNLIT_LIGHT(1u, pulledTable1)
+    SUNLIT_LIGHT(2u, pulledTable2)
+    SUNLIT_LIGHT(3u, pulledTable3)
+    SUNLIT_LIGHT(4u, pulledTable4)
+    SUNLIT_LIGHT(5u, pulledTable5)
+    SUNLIT_LIGHT(6u, pulledTable6)
+    SUNLIT_LIGHT(7u, pulledTable7)
+  }
+}
+#endif

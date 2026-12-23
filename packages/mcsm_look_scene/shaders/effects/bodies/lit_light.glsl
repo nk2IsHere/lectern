@@ -378,6 +378,23 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
 #include "bodies/view_open.glsl"
 #endif
 
+#if LIGHTMAP
+// The baked light of mesh_light's lightmap for a texel of the block, with hard
+// edges in its shadows.
+vec3 litLightmap(LitGrid g, vec3 normal) {
+  vec2 way = litWay(g, litToMiddle(g)), uv = lightUv.xy + dFdx(lightUv.xy) * way.x + dFdy(lightUv.xy) * way.y;
+  vec2 step = 1.0 / vec2(textureSize(Sampler_sLightMap0, 0).xy);
+  vec3 light[9], hue;
+  for (int i = 0; i < 9; i++) {
+    vec4 c = textureLod(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv + LIT_AROUND[i] * step, 0.0), 0.0);
+    light[i] = c.rgb * (c.a * 6.0);
+  }
+  vec3 base = litHardLight(light, hue);
+  vec4 sh = textureLod(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv, 1.0), 0.0) * 2.0 - 1.0;
+  return base * base * max(dot(vec4(normal * 2.094395, 1.7724539), sh), 0.0);
+}
+#endif
+
 LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   LitSum sum = LitSum(vec3(0.0), vec3(0.0), 0.0);
   LitCells cells = litCells(g);
@@ -517,7 +534,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   around = ambient(m.side) * scale;
 #endif
 #if LIGHTMAP
-  vec3 baked = lightmap(m.side) * keyColour * keyShadow;
+  vec3 baked = litLightmap(g, m.side) * keyColour * keyShadow;
   around += baked;
 #if BOUNCE
   // The mood gives its hue to the lamps in the open alone. In a room they keep

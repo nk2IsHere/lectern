@@ -24,6 +24,7 @@ in vec4 v_tt_view;
 
 #include "bodies/four_lights_params.glsl"
 #include "bodies/four_lights_textures.glsl"
+#include "bodies/lit_types.glsl"
 #include "bodies/sunlit_textures.glsl"
 uniform texture2D tt_occlusion;
 uniform sampler s4;
@@ -187,15 +188,16 @@ void main() {
   float lampLit = 0.0, kept = 1.0, reached = 1.0;
   if (outdoors) {
     // Grass without a map has its place's brightness in its own light.
-    vec3 baked = lamps;
+    vec3 baked = lamps, warmth = lamps;
     lamps = mapped ? lamps * sunlit.shade.z : vec3(0.0);
     if (mapped) {
       // One light per texel, that of its middle, as a shadow in the map would
       // else have a soft edge.
       vec2 at = material_params.misc.x > 0.5 ? GetUV1() : GetUV0();
       vec2 way = g.footprint < 0.7 ? centre : vec2(0.0);
-      vec4 lm = lightTexel(at + dFdx(at) * way.x + dFdy(at) * way.y);
-      vec3 light = lm.rgb * material_params.lm.x * lm.a;
+      vec3 places[9];
+      lightAround(at + dFdx(at) * way.x + dFdy(at) * way.y, places);
+      vec3 light = litHardLight(places, warmth) * material_params.lm.x;
       baked = toLight(max(light * light + taker, vec3(0.0)));
     }
     float lum = dot(baked, LUMINANCE);
@@ -215,7 +217,8 @@ void main() {
     sky = mix(sky, dot(sky, LUMINANCE) * hueHere, sunlit.rig.w);
     // A place that sees little of the sky has the light of its room.
     around = mix(sky * open, back, mix(1.0, sunlit.shade.y, open));
-    float warm = (baked.r - baked.b) / max(baked.r, 0.0001);
+    if (mapped) warmth = toLight(warmth * warmth);
+    float warm = (warmth.r - warmth.b) / max(warmth.r, 0.0001);
     float hue = sunlit.skin.w;
     lampLit = smoothstep(hue, hue + 0.4, warm) * (1.0 - shadow * smoothstep(0.0, 0.1, facing));
     // The artists kept some places dark, such as things close to the camera
