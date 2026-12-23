@@ -174,12 +174,7 @@ const lookTopics = [
       QuickScale(
         'Fog Amount',
         'How much fog stands in the air around the camera.',
-        {
-          'fog.density': 0.008,
-          'fog.ambient': 0.4,
-          'fog.even': 0.4,
-          'fog.hides': 0.3,
-        },
+        {'fog.density': 0.008, 'fog.ambient': 0.4, 'fog.hides': 0.3},
       ),
       QuickScale(
         'Distant Fog',
@@ -189,16 +184,10 @@ const lookTopics = [
       ),
       QuickField('fog.start'),
       QuickField('fog.height_falloff'),
-      // Air without light of its own has no colour, nor has air of which only
-      // the beams stay.
+      // Air without light of its own has no colour.
       QuickField(
         'fog.colour',
-        shows: {
-          'fog.density': 0.008,
-          'fog.ambient': 0.6,
-          'fog.even': 0.6,
-          'fog.hides': 0.36,
-        },
+        shows: {'fog.density': 0.008, 'fog.ambient': 0.4, 'fog.hides': 0.36},
       ),
     ],
     fields: ['fog.density', 'fog.ambient', 'fog.hides', 'fog.distance'],

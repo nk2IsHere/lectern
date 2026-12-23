@@ -95,6 +95,30 @@ float waveRays(vec3 p, vec3 l) {
   return mix(1.0, 3.0 * smoothstep(0.42, 0.8, n), cb0.air.w);
 }
 
+// The light of a beam whose share [clear] of the air beside it lies in shade.
+// The mood gives what light keeps in the open and how strong a beam is.
+float beamShare(float clear) { return cb0.shape.z + cb0.shape.x * clear; }
+
+// The share of a light that shines through waves. They bundle it into rays, so
+// it has beams in the open too.
+float waveShare(vec3 p, vec3 l) {
+  return waveRays(p, l) * (cb0.shape.x > 0.0 && cb0.air.w > 0.0 ? beamShare(0.35) : 1.0);
+}
+
+// The numbers from 0 to 1 of this froxel and frame, set by main.
+vec3 chance;
+
+// The way across the light [l] to a place [i] beside and above a beam, at most
+// 5 metres away. A low light has the ground on the lower side, whose shade
+// would make a beam of every open meadow.
+vec3 besideBeam(vec3 l, int i) {
+  vec3 u = abs(l.y) < 0.999 ? normalize(vec3(l.z, 0.0, -l.x)) : vec3(1.0, 0.0, 0.0), v = cross(l, u);
+  if (v.y < 0.0) v = -v;
+  vec2 r = fract(chance.xy + float(i) * vec2(0.7548777, 0.5698403));
+  float turn = 3.1415927 * r.x, way = 5.0 * sqrt(0.05 + 0.95 * r.y);
+  return (u * cos(turn) + v * sin(turn)) * way;
+}
+
 #if SUN_MAPS
 // Whether the sun reaches the place p, from the near map where that holds it
 // and from the far one behind.
@@ -167,6 +191,21 @@ float keyAt(vec3 p, float z, float froxel) {
     : mapVisible(at.xy, cascadeLayer(at.w), at.z,
                  clamp(log2(froxel * scale * MAP_SIDE), 0.0, 4.0));
 #endif
+}
+
+// The share of the key light in the lit air at the place p. Air is a beam where
+// the air beside and above it is in shade, as below leaves or behind a window.
+// That holds for a place whatever the view shows around it. The product of two
+// places is the square of the shade in the mean of the frames, which leaves out
+// the edge of a single large shadow.
+float keyShare(vec3 p, float z, float froxel) {
+  if (cb0.shape.x <= 0.0) return waveRays(p, cb0.sunDirection.xyz);
+  if (cb0.air.w > 0.0) return waveShare(p, cb0.sunDirection.xyz);
+  float shade = 1.0;
+  for (int i = 0; i < 2 && shade > 0.0; i++) {
+    shade *= 1.0 - keyAt(p + besideBeam(cb0.sunDirection.xyz, i), z, froxel);
+  }
+  return beamShare(shade);
 }
 
 // The colour of glass in the air, deeper than on a surface, as the beam is thin
@@ -251,7 +290,7 @@ vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view, int count
     float z = mix(from, to, fract(start + float(i) / float(count)));
     vec3 p = cb0.camera.xyz + ray * z;
     vec3 open = keyOpen(p, z, froxel);
-    if (open.r + open.g + open.b > 0.0) seen += open * waveRays(p, cb0.sunDirection.xyz);
+    if (open.r + open.g + open.b > 0.0) seen += open * keyShare(p, z, froxel);
   }
   return cb0.sun.rgb * (seen / float(count) * towards);
 }
@@ -286,7 +325,14 @@ vec3 localLight(int i, vec3 p, float thick, vec3 view) {
   // falls off with the square of the distance, which is what shows a lamp's
   // place. The slice's thickness widens the core that its samples can miss.
   float size = min(1.0 / inverse, 6.0);
-  reach *= beam ? cb0.image.z * waveRays(p, L) * phase(dot(L, view))
+  float share = 1.0;
+  if (beam && cb0.shape.x > 0.0 && cb0.air.w <= 0.0) {
+    vec4 beside = lightMapAt(i, -(d - besideBeam(L, 0)), spot);
+    share = beamShare(beside.w < 0.0 ? 0.0 : 1.0 - mapVisible(beside.xy, beside.w, beside.z, 1.0));
+  } else if (beam) {
+    share = waveShare(p, L);
+  }
+  reach *= beam ? cb0.image.z * share * phase(dot(L, view))
     : cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick);
   uvec4 c = lights.colours[i];
   vec3 colour = vec3(uvec3(c.x, c.x >> 8, c.x >> 16) & 0xffu) * 0.003921569;
@@ -353,6 +399,7 @@ void main() {
   }
 
   vec3 place = placeInFroxel(uvec3(id));
+  chance = placeInFroxel(uvec3(id) + 517u);
   uv += (place.xy - 0.5) / vec2(grid.xy);
   ndc = uv * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
   ray = cb0.forward.xyz + ndc.x * cb0.right.xyz + ndc.y * cb0.up.xyz;
@@ -368,7 +415,7 @@ void main() {
   light += localLights(p, uv, middle, to - from, view);
 #endif
   if (cb0.beam.r + cb0.beam.g + cb0.beam.b > 0.0) {
-    light += cb0.beam.rgb * (waveRays(p, cb0.beamDirection.xyz) *
+    light += cb0.beam.rgb * (waveShare(p, cb0.beamDirection.xyz) *
                              phase(dot(cb0.beamDirection.xyz, view)));
   }
   vec4 now = vec4(light * density, density * cb0.across.w);

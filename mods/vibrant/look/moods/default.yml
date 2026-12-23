@@ -139,10 +139,10 @@ fog:
   # The part of that light, as a factor of its mean over all directions, which the air leaves out. It keeps dark places
   # far from the sun clear, and the glow around the sun stays.
   clear: 0.0
-  # The contrast of the beams with the air around them, 0 for the plain sum of the light in the air. 1.5 to 4 makes thin
-  # air show its beams.
+  # The strength of the sun in its beams, which are lit air beside air in shade, 0 for one light in all of the air. 1.5
+  # to 4 makes thin air show them.
   shafts: 0
-  # The share of its light that evenly lit air keeps with shafts above 0. At 0 only the beams show, and what is beside
+  # The share of the sun that air in the open keeps with shafts above 0. At 0 only the beams show, and what is beside
   # them looks as without the air.
   even: 1
   # The width in metres of the steps of a beam, 0 for smooth ones. A hole in a crown makes a beam from this size on.

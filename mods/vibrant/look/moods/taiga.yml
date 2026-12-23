@@ -4,7 +4,7 @@ bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
 grade: {share: 0.5, contrast: 1.1, saturation: 1.25}
 light: {sun: 1.35, sun_tint: [1.025, 1.008, 0.978], ambient: [1.256, 1.6, 2.2], through: 1.5, blocks: 0.5, faces_blocks: 0.4, rig: 1.2}
 shadow: {skin: 0.72}
-fog: {density: 0.0036, scene_share: 0, height_falloff: 0.02, sun: 9, sun_tint: [1, 0.96, 0.85], ambient: 0.15, whiten: 0, anisotropy: 0.4, clear: 0.6, shafts: 2, even: 0.15, cells: 0.5, hides: 0.09, start: 5, lamps: 1, distance: 60, sky: 0}
+fog: {density: 0.0036, scene_share: 0, height_falloff: 0.02, sun: 9, sun_tint: [1, 0.96, 0.85], ambient: 0.0225, whiten: 0, anisotropy: 0.4, clear: 0.6, shafts: 2, even: 0.15, cells: 0.5, hides: 0.09, start: 5, lamps: 1, distance: 60, sky: 0}
 sky:
   share: 1.0
   zenith: [0.08, 0.19, 0.52]

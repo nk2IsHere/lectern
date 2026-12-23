@@ -60,11 +60,6 @@ class VibrantFog {
   final _mapBlocks = <String, Uint8List>{};
   final _mapTextures = <String, TextureRef>{};
   final _injectStorage = <String, StorageRef>{};
-  final _wideGroups = <int>[1, 1, 1];
-  final _wideTextures = <String, TextureRef>{};
-  final _wideStorage = <String, StorageRef>{};
-  final _shaftTextures = <String, TextureRef>{};
-  final _shaftStorage = <String, StorageRef>{};
   final _integrateTextures = <String, TextureRef>{};
   final _integrateStorage = <String, StorageRef>{};
 
@@ -103,8 +98,6 @@ class VibrantFog {
     final scatter = f.volume('fogScatter', w, h, d, format);
     final history = f.volume('fogHistory', w, h, d, format);
     volumeOf(f);
-    final shapes = v.shafts > 0;
-    if (shapes) f.volume('fogSum', w, h, d, format);
     _fill(f, v, density, w, h, d, tint);
     final block = _blocks['Fog'] = f.block('vibrant fog', _bytes);
     _groups
@@ -153,10 +146,9 @@ class VibrantFog {
       blocks: _blocks,
       textures: _integrateTextures..['scatter'] = scatter,
       storage: _integrateStorage
-        ..['integrated'] = f.image(shapes ? 'fogSum' : LookInputs.air)
+        ..['integrated'] = f.image(LookInputs.air)
         ..['history'] = f.image('fogHistory'),
     );
-    if (shapes) _shape(f, w, h, d);
     return block;
   }
 
@@ -166,37 +158,6 @@ class VibrantFog {
   TargetTexture volumeOf(LookInputs f) {
     final (w, h, d) = _size!;
     return f.volume(LookInputs.air, w, h, d, format);
-  }
-
-  /// Raises the contrast of the beams in the sum `fogSum` on its way to the
-  /// volume that the draws read.
-  void _shape(LookInputs f, int w, int h, int d) {
-    final across = (w + 7) ~/ 8, down = (h + 7) ~/ 8;
-    final sum = f.volume('fogSum', w, h, d, format);
-    final wide = f.volume('fogWide', across, down, d, format);
-    _wideGroups
-      ..[0] = (across + 7) ~/ 8
-      ..[1] = (down + 7) ~/ 8
-      ..[2] = d;
-    f
-      ..dispatch(
-        'fogWide',
-        'Vibrant/fog_wide.comp',
-        _wideGroups,
-        blocks: _blocks,
-        textures: _wideTextures..['summed'] = sum,
-        storage: _wideStorage..['wide'] = f.image('fogWide'),
-      )
-      ..dispatch(
-        'fogShafts',
-        'Vibrant/fog_shafts.comp',
-        _groups,
-        blocks: _blocks,
-        textures: _shaftTextures
-          ..['summed'] = sum
-          ..['wide'] = wide,
-        storage: _shaftStorage..['integrated'] = f.image(LookInputs.air),
-      );
   }
 
   /// The bytes of [rows], one view while they are the same object.

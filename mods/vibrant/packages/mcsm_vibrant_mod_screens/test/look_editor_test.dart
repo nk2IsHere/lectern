@@ -435,7 +435,7 @@ void main() {
     await tester.pump(LookEdits.delay);
     final fog = values('adv_beaconTown').fog;
     expect(fog.colour.toSet().length, greaterThan(1));
-    expect((fog.ambient, fog.even), (0.6, 0.6));
+    expect(fog.ambient, 0.4);
     expect(fog.density, greaterThanOrEqualTo(0.008));
     await tester.tap(find.byTooltip('Undo'));
     await tester.pump(LookEdits.delay);

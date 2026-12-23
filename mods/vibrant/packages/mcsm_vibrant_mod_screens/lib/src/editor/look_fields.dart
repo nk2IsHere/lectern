@@ -266,16 +266,16 @@ const lookFields = <LookField>[
   ),
   NumberField(
     'fog.shafts',
-    'Contrast',
-    'How far beams stand out from the air around them. 0 leaves the air as '
-        'an even haze.',
+    'Beams',
+    'The strength of the light where it falls between shade, as through '
+        'leaves or a window. 0 leaves the air as an even haze.',
     most: 6,
     standard: 0,
   ),
   NumberField(
     'fog.even',
     'Haze Beside Beams',
-    'The share of its light that air without a beam keeps.',
+    'The share of the sun that air in the open keeps.',
     most: 1,
   ),
   NumberField(

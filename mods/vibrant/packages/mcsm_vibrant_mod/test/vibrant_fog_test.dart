@@ -88,7 +88,7 @@ void main() {
     final plain = _Frames().next();
     expect(plain.passes, hasLength(3));
     final shaped = (_Frames()..values.shafts = 3).next();
-    expect(shaped.passes, hasLength(5));
+    expect(shaped.passes, hasLength(3));
     final hazy = _Frames().next(haze: true);
     expect(hazy.passes, hasLength(3));
     for (final p in [...plain.passes, ...shaped.passes, ...hazy.passes]) {
@@ -208,17 +208,6 @@ void main() {
     expect(keep(c), closeTo(0.92, 0.01));
     expect(frames.next(light: false).passes, isEmpty);
     expect(keep(frames.next()), 0);
-  });
-
-  test('the contrast of the beams ends in the volume that the draws read', () {
-    final plan = (_Frames()..values.shafts = 3).next();
-    String written(DispatchPlan p, String name) =>
-        (p.resources.storage[name]! as ImageRef).target;
-    final passes = plan.passes.whereType<DispatchPlan>().toList();
-    expect(written(passes[1], 'integrated'), 'look.fogSum');
-    expect(written(passes[3], 'integrated'), 'look.${LookInputs.air}');
-    final wide = plan.targets['look.fogWide']!;
-    expect((wide.width, wide.height, wide.layers), (20, 12, 64));
   });
 
   test('the grid follows the option', () {

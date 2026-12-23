@@ -10,12 +10,12 @@ class FogValues {
   List<double> sunTint = const [1, 1, 1];
   double lamps = 0, largest = 60;
 
-  /// The contrast between the beams and the air around them, 0 for the plain
-  /// sum of the light, and the depth in metres at which the air has half of its
+  /// The strength of the sun in its beams, which are lit air beside air in
+  /// shade, 0 for one light in all of the air, and the depth in metres at which the air has half of its
   /// density.
   double shafts = 0, start = 0;
 
-  /// The share of its light that evenly lit air keeps with [shafts], the width
+  /// The share of the sun that air in the open keeps with [shafts], the width
   /// of the steps of a beam in metres and the share by which the air hides what
   /// is behind it.
   double even = 1, cells = 0, hides = 1;

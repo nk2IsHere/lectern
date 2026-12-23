@@ -731,8 +731,6 @@ The passes at 3840 by 2160 are these.
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell. Three times the samples without a history. Each froxel looks at another place in each frame and the history fades over a fifth of a second, against beams whose edges jump with the camera |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
-| `look.fogWide` | 20 by 12 by 64, at high 30 by 17 by 96 | R16G16B16A16_FLOAT, 3D | The mean of the sum over 8 by 8 columns, 16 samples, with `fog.shafts` |
-| `look.fogShafts` | the size of the grid | R16G16B16A16_FLOAT, 3D | The contrast of the beams against that mean, 10 samples, with `fog.shafts` |
 | `look.air` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT, or `look.light`, R16G16B16A16_FLOAT, in a relit scene | The haze of the distance and the air. One depth and one sample of the sum, blended over the scene, with one sample of the scene in a relit one |
 | `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water or see-through glass |
 | `look.panes` | 960 by 540, at high 1920 by 1080 | R16G16B16A16_FLOAT with a D32 depth | The water and the panes |
@@ -800,10 +798,13 @@ Volumes` on a GPU that cannot write 3D textures of half floats, which takes them
 The sum of a long way evens out what the shadows cut into the air, thus strong light alone gives an even veil. These
 values of `fog` make beams of it.
 
-- **Contrast.** `shafts` adds the difference of a column to the mean of the columns around it, at each depth of the grid
-  (`fog_wide.comp`, `fog_shafts.comp`). `even` is the share of its light that evenly lit air keeps. At 0 only the beams
-  show and the rest of the frame looks as without the air. The compare is within the volume and not on the screen, thus
-  the outline of a thing leaves no halo.
+- **Beams.** With `shafts` a lit place in the air is part of a beam where the air beside and above it is in shade, as
+  below leaves or behind a window (`keyShare` in `bodies/fog_inject.glsl`). Each sample looks at two places up to 5
+  metres away across the light. The lower side is left out, as the ground would make a beam of every meadow under a low
+  sun. `shafts` is the strength of the light there and `even` the share that air in the open keeps, at 0 only the beams
+  show. This belongs to the place and not to the view. A comparison with the air around it on the screen would change
+  the beams with each turn of the camera and take the even light of the fog and its colour away. Light through waves has
+  its beams in the open too.
 - **Light alone.** `hides` is the share by which the air hides what is behind it. At 0 the air only adds light and dark
   places stay dark.
 - **Steps.** `cells` is the width of the steps of a beam. The light must reach all four quarters of a cell, thus the
