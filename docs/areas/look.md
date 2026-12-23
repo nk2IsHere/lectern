@@ -656,7 +656,8 @@ they never need. Every other set draws with the form 0.
     `refraction` in `materials.yml` holds for S2 alone. A pane whose `glass` has a `shadow` draws into the target
     `sun_glass` beside the sun's near map and colours the light behind it. A pane shows the light that it has in the
     original game where that is stronger than the look's, as glass can glow or stand for a window of a bright day.
-  - Where the look gives water nearly no light, as under the moon, it keeps the original's in a deep blue.
+  - Where the look gives water nearly no light, as under the moon, it keeps the original's in a deep blue. It hides its
+    ground in a fifth of the depth there, its waves shade it and single texels on their crests show the sky.
   - A smooth opaque set, such as a metal, a gem or a window, draws a second time over itself with one ray per texel. It
     takes the place of the plain sky in the first draw. A set without a light map, such as a sword in a hand, shows no
     sky there and has no such draw. Without metal the roughness must be below 0.4, which leaves out all stone, and a

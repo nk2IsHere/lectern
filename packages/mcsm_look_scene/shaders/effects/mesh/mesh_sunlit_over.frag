@@ -138,9 +138,19 @@ void main() {
   float faces = dot(flatter, toEye);
   if (faces < 0.05) flatter = normalize(flatter + toEye * (0.05 - faces));
 
+  vec4 around = aroundHere(side, lit);
+  vec3 cell = flatness > 0.5 ? vec3(from.x, p.y, from.z) : p;
+  float open = dot(l, side) > 0.0 ? sunlitMap(cell, side) : 0.0;
+  LampSum blocks = sunlitLamps(cell, vec3(0.0), vec3(0.0), side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
+  vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
+  light = sunlitShoulder(light);
+  float dim = 1.0 - smoothstep(0.05, 0.3, dot(light, LUMINANCE));
+
   // A set may tint its water, such as that of a swamp.
   vec3 hue = seen.water.rgb * material_params.diffuse_color.rgb;
-  float depthOf = max(v.depth * seen.planes.z, 0.01);
+  // Dark water hides its ground sooner. The steps of the ground would else be
+  // the one thing to see in it.
+  float depthOf = max(v.depth * seen.planes.z * mix(1.0, 0.2, dim), 0.01);
   // Falling water shows its texture, which tells it from a pane of glass.
   // Its streaks differ little from the blue around them.
   float drawn = max(v.texel, 1.0 - flatness);
@@ -166,15 +176,8 @@ void main() {
   vec3 tint = mix(vec3(0.05, 0.42, 0.48), vec3(0.025, 0.13, 0.38), smoothstep(0.2, 0.95, hidden)) * hue;
   vec3 body = mix(tint, vec3(0.75, 0.9, 1.0), texel * drawn * 0.7);
 
-  vec4 around = aroundHere(side, lit);
-  vec3 cell = flatness > 0.5 ? vec3(from.x, p.y, from.z) : p;
-  float open = dot(l, side) > 0.0 ? sunlitMap(cell, side) : 0.0;
-  LampSum blocks = sunlitLamps(cell, vec3(0.0), vec3(0.0), side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
-  vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   // The strongest suns of these scenes would wash the water out.
   vec3 glare = sun * min(1.0, 2.0 / max(dot(sun, LUMINANCE), 0.01));
-  light = sunlitShoulder(light);
-  float dim = 1.0 - smoothstep(0.05, 0.3, dot(light, LUMINANCE));
   // The water has its own colour in a yellow light too.
   light = body * mix(vec3(dot(light, LUMINANCE)), light, 0.4);
   // Where nearly no light of the look comes, such as under the moon, water keeps
@@ -186,7 +189,12 @@ void main() {
   float film = mix(0.3 + 0.4 * texel, 0.25 * texel, flatness) * drawn;
   film = max(film, 0.8 * dim * (1.0 - flatness));
   vec3 scattered = light * (mix(0.65, v.deep, hidden) * (1.0 - shows) + film);
-  scattered = max(scattered, night * (1.6 * dim * max(hidden, film)));
+  // Without a sun nothing glitters. The waves shade the water then, and single
+  // texels on their crests lean to the eye and show the sky.
+  float crest = dot(normal.xz, vec2(0.6, 0.8)) * 14.0;
+  float turned = dot(spark, normalize(toEye.xz + 1e-4));
+  float moves = 1.0 + 0.45 * crest / (0.5 + abs(crest)) + 5.0 * smoothstep(0.2, 0.23, turned) * smoothstep(0.35, 0.7, crest);
+  scattered = max(scattered, night * (1.6 * dim * max(hidden, film) * mix(1.0, moves, flatness)));
 
   float mirror = below ? 0.0 : sunlitReflectance(vec3(0.02), v.roughness, clamp(dot(flatter, toEye), 0.0, 1.0)).x;
   vec3 to = reflect(-toEye, flatter);
