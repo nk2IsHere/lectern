@@ -5,7 +5,16 @@ grade: {share: 0.5, saturation: 1.35}
 light: {through: 1.2, blocks: 0.5, faces_blocks: 0.3, rig: 0.9}
 shadow: {skin: 0.75}
 fog: {density: 0.0008, scene_share: 0, height_falloff: 0.02, sun: 0.6, ambient: 0, whiten: 0, anisotropy: 0.8, clear: 0.4, lamps: 1, distance: 160, sky: 0}
-sky: {share: 0, halo: 0.05, halo_colour: [1.0, 0.8, 0.5], haze: 0.02, haze_from: 80}
+sky:
+  share: 1.0
+  zenith: [0.09, 0.2, 0.62]
+  horizon: [0.42, 0.56, 0.85]
+  warm: [0.95, 0.72, 0.5]
+  warm_share: 0.5
+  halo: 0.8
+  halo_colour: [1.0, 0.8, 0.5]
+  haze: 0.1
+  haze_from: 80
 relight:
   sun: [2.0, 1.5, 1.02]
   # From behind most cameras, lower than in the original game.
