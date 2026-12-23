@@ -225,13 +225,12 @@ vec3 keyOpen(vec3 p, float z, float froxel) {
   return open * 0.25 * (glassAt(p + u + v) + glassAt(p - u + v) + glassAt(p + u - v) + glassAt(p - u - v));
 }
 
-vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
+vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view, int count, float start) {
   if (cb0.sun.w < 0.5) return vec3(0.0);
-  int count = int(cb0.forward.w);
   vec3 seen = vec3(0.0);
   float froxel = middle * 2.0 * length(cb0.right.xyz) / cb0.grid.x;
   for (int i = 0; i < count; i++) {
-    float z = mix(from, to, fract(cb0.grid.w + float(i) / float(count)));
+    float z = mix(from, to, fract(start + float(i) / float(count)));
     vec3 p = cb0.camera.xyz + ray * z;
     vec3 open = keyOpen(p, z, froxel);
     if (open.r + open.g + open.b > 0.0) seen += open * waveRays(p, cb0.sunDirection.xyz);
@@ -294,6 +293,22 @@ vec3 localLights(vec3 p, vec2 uv, float z, float thick, vec3 view) {
 }
 #endif
 
+// The place in the froxel that a frame looks at, from 0 to 1 on each axis. Each
+// froxel has another order of places. With the same place in all of them the
+// edge of a beam would jump by a froxel when the camera moves. The steps are
+// the ones of Roberts' R3 sequence.
+vec3 placeInFroxel(uvec3 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  return fract(vec3(v >> 16u) / 65536.0 + cb0.grid.w * vec3(0.8191725, 0.6710436, 0.5497005));
+}
+
 void main() {
   ivec3 id = ivec3(gl_GlobalInvocationID), grid = ivec3(cb0.grid.xyz);
   if (any(greaterThanEqual(id, grid))) return;
@@ -304,12 +319,31 @@ void main() {
   float middle = fogDepth((float(id.z) + 0.5) / n);
   vec3 ray = cb0.forward.xyz + ndc.x * cb0.right.xyz + ndc.y * cb0.up.xyz;
   vec3 view = normalize(ray);
-  vec3 p = cb0.camera.xyz + ray * mix(from, to, cb0.grid.w);
+
+  // The light that the last frames have gathered at the middle of the froxel
+  vec4 last = vec4(0.0);
+  float keep = cb0.lastCamera.w;
+  if (keep > 0.0) {
+    vec3 d = cb0.camera.xyz + ray * middle - cb0.lastCamera.xyz;
+    float z = dot(d, cb0.lastForward.xyz);
+    vec3 at = vec3(vec2(dot(d, cb0.lastRight.xyz), -dot(d, cb0.lastUp.xyz)) /
+                     max(z, 1e-4) * 0.5 + 0.5, fogSlice(z));
+    bool held = z > 0.0 && all(greaterThanEqual(at, vec3(0.0))) && all(lessThanEqual(at, vec3(1.0)));
+    if (held) last = textureLod(sampler3D(history, s0), at, 0.0);
+    // A new target holds any bits.
+    if (!held || any(isnan(last)) || !all(lessThan(abs(last), vec4(1000.0)))) keep = 0.0;
+  }
+
+  vec3 place = placeInFroxel(uvec3(id));
+  uv += (place.xy - 0.5) / vec2(grid.xy);
+  ndc = uv * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
+  ray = cb0.forward.xyz + ndc.x * cb0.right.xyz + ndc.y * cb0.up.xyz;
+  vec3 p = cb0.camera.xyz + ray * mix(from, to, place.z);
 
   float density = cb0.air.x * exp(-max(p.y - cb0.air.z, 0.0) * cb0.air.y);
   // Clear air near the camera keeps a veil off the characters close to it.
   if (cb0.shape.y > 0.0) density *= smoothstep(0.0, 2.0 * cb0.shape.y, middle);
-  vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view);
+  vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view, keep > 0.0 ? 2 : 6, place.z);
 #if SUN_MAPS
   light += localLights(p, uv, to - from);
 #else
@@ -320,21 +354,6 @@ void main() {
                              phase(dot(cb0.beamDirection.xyz, view)));
   }
   vec4 now = vec4(light * density, density * cb0.across.w);
-
-  float keep = cb0.lastCamera.w;
-  if (keep > 0.0) {
-    vec3 d = cb0.camera.xyz + ray * middle - cb0.lastCamera.xyz;
-    float z = dot(d, cb0.lastForward.xyz);
-    vec3 at = vec3(vec2(dot(d, cb0.lastRight.xyz), -dot(d, cb0.lastUp.xyz)) /
-                     max(z, 1e-4) * 0.5 + 0.5, fogSlice(z));
-    if (z > 0.0 && all(greaterThanEqual(at, vec3(0.0))) &&
-        all(lessThanEqual(at, vec3(1.0)))) {
-      vec4 last = textureLod(sampler3D(history, s0), at, 0.0);
-      // A new target holds any bits.
-      if (!any(isnan(last)) && all(lessThan(abs(last), vec4(1000.0)))) {
-        now = mix(now, last, keep);
-      }
-    }
-  }
+  if (keep > 0.0) now = mix(now, last, keep);
   imageStore(scatter, id, now);
 }

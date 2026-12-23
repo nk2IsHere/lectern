@@ -9,7 +9,7 @@ uniform Fog {
   vec4 right;
   // xyz the up axis times the tangent of half the angle of view
   vec4 up;
-  // xyz the view direction, w the shadow samples of a froxel
+  // xyz the view direction
   vec4 forward;
   // The camera of the last frame. The axes are divided by their tangents.
   // w of the first the share of the last frame in a froxel
@@ -17,7 +17,8 @@ uniform Fog {
   vec4 lastRight;
   vec4 lastUp;
   vec4 lastForward;
-  // xyz the froxels along x, y and depth, w the depth offset of this frame
+  // xyz the froxels along x, y and depth, w the frames since the
+  // last cut
   vec4 grid;
   // x the near end, y the far end, z the log of far over near, w the time in
   // seconds

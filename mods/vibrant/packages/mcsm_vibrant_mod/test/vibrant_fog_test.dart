@@ -181,10 +181,16 @@ void main() {
     final a = frames.next();
     expect(keep(a), 0);
     final b = frames.next();
-    expect(keep(b), closeTo(0.83, 0.01));
+    // The first frame has three times the samples of the second one.
+    expect(keep(b), 0.75);
     for (var i = 0; i < a.passes.length; i++) {
       expect(b.passes[i], same(a.passes[i]));
     }
+    var c = b;
+    for (var i = 0; i < 20; i++) {
+      c = frames.next();
+    }
+    expect(keep(c), closeTo(0.92, 0.01));
     expect(frames.next(light: false).passes, isEmpty);
     expect(keep(frames.next()), 0);
   });
