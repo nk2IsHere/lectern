@@ -52,7 +52,8 @@ adv_rivalTownTreasureRoom: {mood: late_hall}
 adv_seaTempleExterior: {mood: deep_sea}
 adv_seaTempleInterior: {mood: cave}
 adv_seaTempleInteriorCenter: {mood: cave}
-adv_seaTempleOcean: {mood: lamp_night}
+# Open water by moonlight, without lamps that could light the characters.
+adv_seaTempleOcean: {mood: lamp_night, light: {rig: 1.0, faces: 1.0}, fog: {scene_share: 0, density: 0.0006}, exposure: {compensation: 0.05}}
 adv_sorenCourtyard: {mood: lamp_room}
 adv_sorenGrinder: {mood: lamp_room}
 adv_sorenInterior: {mood: lamp_room}
