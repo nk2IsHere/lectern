@@ -541,7 +541,10 @@ In a scene whose light is baked into its textures a look can give a light of its
 - **The colour of a place.** `relight.rich` is the factor on the saturation of the baked light, 1 as shipped.
   `relight.own_hue` is the share by which the sky's light takes the hue of the baked light at a place. A lilac evening
   or a cave with blue lamps keeps its colour with both of them. The bounce light takes the same share.
-- **Mist.** `relight.mist` is the share by which the scene's own mist takes the hue of `relight.horizon`.
+- **Mist.** `relight.mist` is the share by which the scene's own mist takes the hue of `relight.horizon`,
+  and `relight.mist_share` is the share of that mist which stays. Clear air needs less than half of it.
+- **Nearly solid sets.** A set of blocks without alpha that the game draws see-through at an opacity from 0.8 counts as
+  solid (`_isSolid`). It has the light, casts a shadow and ends the haze, such as the ground of the temple hub.
 - **Water, glass and reflections** (`builder/look_over.dart`, `mesh/mesh_sunlit_over.frag`). The main pass ends after the
   opaque sets in a frame that shows any of them. Copies of its colour, with four smaller mips, and of its depth follow, then
   the pass `main_over` with the reflections, the blended sets and the particles. The table must name the water or the

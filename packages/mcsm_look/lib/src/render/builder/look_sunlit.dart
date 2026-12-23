@@ -224,6 +224,9 @@ extension _TtSunlit on LookPasses {
     if (_sunlitState.sky case final sky?) {
       sky.tintFog(Float32List.sublistView(base, _fogAt, _fogAt + 3));
     }
+    if (_sunlitState.light case final l?) {
+      base[_fogAt + 3] *= l.light.mistShare;
+    }
     if (diffuse is! FileTexture) return;
     final name = diffuse.stem;
     final v = _sunlitState.surfaces?.valuesOfTexture(name);

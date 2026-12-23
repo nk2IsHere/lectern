@@ -7,22 +7,23 @@ shadow: {skin: 0.7}
 fog: {density: 0.0012, scene_share: 0, height_falloff: 0.02, sun: 0.35, ambient: 0, whiten: 0, anisotropy: 0.85, clear: 0.5, lamps: 2, distance: 140, sky: 0}
 sky:
   share: 1.0
-  zenith: [0.08, 0.2, 0.55]
-  horizon: [0.42, 0.56, 0.86]
-  warm: [1.1, 0.66, 0.32]
-  warm_share: 0.45
+  zenith: [0.03, 0.17, 0.56]
+  horizon: [0.4, 0.58, 0.74]
+  blend: 0.24
+  warm: [1.15, 0.68, 0.28]
+  warm_share: 0.7
   halo: 0.6
   halo_colour: [1.0, 0.72, 0.4]
   haze: 0.05
   haze_from: 60
 relight:
   sun: [3.2, 2.15, 1.05]
-  zenith: [0.17, 0.25, 0.44]
-  horizon: [0.36, 0.33, 0.33]
+  zenith: [0.19, 0.29, 0.52]
+  horizon: [0.36, 0.36, 0.38]
   ground: [0.14, 0.13, 0.07]
   shade: 0.4
-  bounce: 0.2
-  most: 0.6
+  bounce: 0.35
+  most: 0.9
   leaves: 3.0
   lamps: 1.0
   faces: 0.45
@@ -30,5 +31,7 @@ relight:
   warmth: 0.3
   lamp_hue: 0.55
   reach: 1.2
+  # The share of the scene's own mist that stays, for clear air.
+  mist_share: 0.45
   mist: 0.6
 bounce: {on: true}

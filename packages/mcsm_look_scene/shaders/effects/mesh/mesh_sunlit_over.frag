@@ -186,7 +186,7 @@ void main() {
   float mirror = below ? 0.0 : sunlitReflectance(vec3(0.02), v.roughness, clamp(dot(flatter, toEye), 0.0, 1.0)).x;
   vec3 to = reflect(-toEye, flatter);
   to.y = flatness > 0.5 && !below ? abs(to.y) : to.y;
-  vec4 mirrored = mirror > 0.01 ? mirrorOver(from + side * 0.02, to, 0.02, 1.0) : vec4(0.0);
+  vec4 mirrored = mirror > 0.01 ? mirrorOver(from + side * 0.02, to, below ? -side : side, 0.02, 1.0) : vec4(0.0);
   vec3 reflected = mix(sunlitSky(to) * max(around.w, 0.25), mirrored.rgb, mirrored.w);
   vec3 flash = sunlitHighlight(vec3(0.02), max(v.roughness, 0.05), texelNormal, toEye, l) * glare * (open * v.glitter * mix(0.28, 1.0, dim));
   // The smooth side of a fall would show a lamp as a round spot.
@@ -240,7 +240,7 @@ void main() {
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
   vec3 to = reflect(-toEye, normal);
-  vec4 mirrored = mirror > 0.01 ? mirrorOver(p + side * 0.02, to, 0.01, 0.75) : vec4(0.0);
+  vec4 mirrored = mirror > 0.01 ? mirrorOver(p + side * 0.02, to, side, 0.01, 0.75) : vec4(0.0);
   vec3 reflected = mix(sunlitSky(to) * around.w, mirrored.rgb, mirrored.w);
   vec3 flash = min(sunlitHighlight(vec3(f0), 0.12, normal, toEye, l) * sun * open + blocks.specular, vec3(2.0));
   // The light that the pane has of its own in the shipped look, from the
@@ -278,16 +278,21 @@ void main() {
   float drawn = (1.0 - smoothstep(0.55, 0.75, roughness)) * smoothstep(0.02, 0.06, max(share.r, max(share.g, share.b)));
   if (drawn <= 0.0 || dot(side, toEye) <= 0.0) discard;
   // One ray for each texel, from its middle, as far as the texel is larger
-  // than a pixel.
-  vec3 from = mix(p + g.u * (cell.x - g.at.x) + g.v * (cell.y - g.at.y), p, smoothstep(0.5, 1.0, g.footprint));
+  // than a pixel. At a flat angle the rays of two texels meet far away from each
+  // other, which would draw the texels as a pattern.
+  float skims = 1.0 - smoothstep(0.25, 0.65, dot(side, toEye));
+  vec3 from = mix(p + g.u * (cell.x - g.at.x) + g.v * (cell.y - g.at.y), p, max(smoothstep(0.5, 1.0, g.footprint), skims));
   vec3 look = normalize(from - seen.eye.xyz), to = reflect(look, side);
-  vec4 mirrored = mirrorOver(from + side * (0.01 + 0.002 * away), to, roughness * roughness * 0.6, 1.0);
+  vec4 mirrored = mirrorOver(from + side * (0.01 + 0.002 * away), to, side, roughness * roughness * 0.6, 1.0);
   if (mirrored.w * drawn < 0.01) discard;
-  float open = aroundHere(side, lit).w;
+  vec4 around = aroundHere(side, lit);
+  // The light that the first draw shows in the place of the scene.
+  vec3 plain = sunlitSky(to) * around.w;
+  plain = mix(plain, vec3(1.8 * dot(max(plain, around.rgb), LUMINANCE)), 0.8 * v.metalness);
   vec3 was = max(textureLod(sampler2D(over_behind, over_behind_S), at, 0.0).rgb, vec3(0.0));
   // The scene's own mist lies before the reflection too.
   float clear = 1.0 - mistHere(depth).w;
-  vec3 light = toLight(was) + share * (mirrored.rgb - sunlitSky(to) * open) * (mirrored.w * drawn * clear);
+  vec3 light = toLight(was) + share * (mirrored.rgb - plain) * (mirrored.w * drawn * clear);
   frag_color = vec4(toScreen(max(light, vec3(0.0))), 1.0);
 #endif
   // The branch never runs. It keeps every input in the stage's interface.

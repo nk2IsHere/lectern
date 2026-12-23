@@ -277,11 +277,22 @@ void main() {
     diffuse += sun * (exp(-leaves / max(sunlit.leaves.x, 0.01)) * behind * v.subsurface * sunlit.ground.w * (0.35 + 0.5 * glare * glare));
   }
   vec3 mirrored = sunlitSky(reflect(-toEye, normal)) * open;
+  // A metal has no diffuse colour and mirrors the brightest things of a room,
+  // which are mostly white. In the blue of the shade alone gold is brown.
+  vec3 room = max(mirrored, around);
+  mirrored = mix(mirrored, vec3(1.8 * dot(room, LUMINANCE)), 0.8 * v.metalness);
   float polish = mix(1.0 - smoothstep(0.3, 0.8, roughness), 1.0, v.metalness);
   specular += sunlitReflectance(f0, roughness, clamp(dot(normal, toEye), 0.0, 1.0)) * mirrored * (polish * sunlit.zenith.w);
 
   vec3 light = albedo * (1.0 - v.metalness) * diffuse + specular;
   vec3 glow = toLight(emissiveTexel(GetUV0()).rgb * d.rgb * material_params.lm.w);
+  if (material_params.aux.x > 0.5 && v.metalness > 0.0) {
+    // The shine that the artists gave a metal by a map of a room. It lights the
+    // gold in halls whose baked map is black there.
+    vec3 r = reflect(-toEye, side);
+    vec3 shine = auxTexel(r.xy * vec2(0.5, -0.5) + 0.5).rgb * (auxTexel(uv).a * material_params.spec.z);
+    glow += toLight(shine) * (1.5 * v.metalness);
+  }
   light += glow;
   // What the scene lights and glows by itself keeps its brightness.
   vec3 own = min(albedo * (lamps + around) + glow, light);

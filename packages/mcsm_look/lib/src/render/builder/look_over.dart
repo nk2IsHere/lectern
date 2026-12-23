@@ -18,6 +18,9 @@ const _overMips = 5;
 const _sunGlass = 'sun_glass', _sunGlassDepth = 'sun_glass_depth';
 const _sunGlassTexture = TargetTexture(_sunGlass);
 
+/// The opacity from which a set without alpha counts as solid.
+const _solidFrom = 0.8;
+
 /// The steps of a ray by [SurfaceLook.reflections].
 const _overSteps = [0, 24, 48];
 
@@ -117,6 +120,23 @@ extension _TtOver on LookPasses {
     if (v.water != null) return _Over.water;
     return v.glass != null && kind == DrawBlend.blend ? _Over.glass : null;
   }
+
+  /// Whether a set of blocks that the game draws through the blended path is as
+  /// good as solid. Its texture has no alpha and its agent hides nearly all that
+  /// is behind it, such as the ground of the temple hub. The look then lights it
+  /// with the blocks beside it.
+  bool _isSolid(
+    TextureRef diffuse,
+    DrawBlend kind,
+    TtMaterial tt,
+    AgentLook look,
+  ) =>
+      _sunlit != null &&
+      kind == DrawBlend.blend &&
+      tt.alphaMode <= 0 &&
+      look.renderDepthTest &&
+      look.vertexAlpha >= _solidFrom &&
+      _drawsSunlit(diffuse);
 
   /// Whether the particles of the atlas [texture] have no light of their own.
   bool _isDust(String? texture) =>
