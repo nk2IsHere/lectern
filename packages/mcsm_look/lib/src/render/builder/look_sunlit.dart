@@ -195,8 +195,10 @@ extension _TtSunlit on LookPasses {
   /// draws. The glowing blocks light the cells by themselves.
   void _sunlitSources(_Sunlit lit, LookInputs f) {
     final l = f.light, to = l.sources, s = lit.toward, c = lit.light.sun;
+    for (var i = 0; i < LookLight.lampFloats; i++) {
+      to[i] = 0;
+    }
     to
-      ..fillRange(0, LookLight.lampFloats, 0)
       ..[4] = c[0]
       ..[5] = c[1]
       ..[6] = c[2]

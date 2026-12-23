@@ -70,7 +70,7 @@ class VibrantBounce {
 
   BounceQuality? _quality;
   BounceValues _values = BounceValues();
-  String? _scene;
+  String? _scene, _key;
   final _loading = <String>{};
   String? problem;
 
@@ -197,12 +197,14 @@ class VibrantBounce {
   }
 
   // alloc-cold: as above.
-  void _enter(LookInputs f) {
+  void _enter(LookInputs f, BounceValues v) {
     _scene = f.scene;
+    _key = _keyOf(f.scene, v);
     _drop();
     problem = null;
   }
 
+  // alloc-cold: once per scene.
   String _keyOf(String scene, BounceValues v) =>
       '$scene ${_quality!.cells} ${v.box}';
 
@@ -308,13 +310,13 @@ class VibrantBounce {
   void update(LookInputs f, VibrantValues mood) {
     final q = _quality, v = _values = mood.bounce;
     if (q == null || !v.on) return;
-    if (f.scene != _scene) _enter(f);
+    if (f.scene != _scene) _enter(f, v);
     // Display values without a sun of the look have no surfaces that read the
     // light. Only the views show it there.
     if (f.displayValues && mood.relitSun == null && v.view == 0) return;
     if (_p == null) {
       _load(f, v);
-      _take(_copies[_keyOf(f.scene, v)]);
+      _take(_copies[_key]);
       if (_p == null) return _wait(f);
     }
     final p = _p!, grid = _copy!.grid;
@@ -364,7 +366,9 @@ class VibrantBounce {
     ]) {
       f.storage(name, 1, 1, _format);
     }
-    _shown.fillRange(0, _shown.length, 0);
+    for (var i = 0; i < _shown.length; i++) {
+      _shown[i] = 0;
+    }
     f.blockOf(BounceLight.role, _shownBytes);
   }
 
@@ -394,8 +398,9 @@ class VibrantBounce {
       to[sky + k] = hue[k] * c;
       bright += _weights[k] * to[sky + k];
     }
+    if (bright < 1e-3) bright = 1e-3;
     for (var k = 0; k < 3; k++) {
-      to[sky + k] /= math.max(bright, 1e-3);
+      to[sky + k] /= bright;
     }
     to
       ..[sky + 3] = v.sky
