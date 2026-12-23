@@ -247,7 +247,7 @@ extension _TtAgentDraws on LookPasses {
       final ps = part != SkyPart.none
           ? LookPrograms.sky
           : lit
-          ? LookPrograms.sunlit
+          ? _sunlit!.program
           : shippedPs;
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
@@ -361,7 +361,8 @@ extension _TtAgentDraws on LookPasses {
       );
       final shipped = _texturesOf(tt, rtt?.texture ?? diffuse);
       final textures = lit ? _sunlitTextures(shipped) : shipped;
-      final samplers = _samplers[tt] ??= _setSamplers(tt);
+      final own = _samplers[tt] ??= _setSamplers(tt);
+      final samplers = lit ? _sunlitSamplers(own) : own;
       final DrawPlan draw;
       final keptDraw = st.draw;
       if (keptDraw != null &&
@@ -669,6 +670,7 @@ extension _TtSetDraws on LookPasses {
         'MaterialParams': st.paramsRole.block,
         'Sunlit': ?sunlit?.role.block,
         'Lamps': ?sunlit?.lamps.role.block,
+        if (sunlit?.light.around != null) 'Probes': BounceLight.role.block,
         'LookSky': ?sky,
       },
       textures: textures,

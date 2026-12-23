@@ -187,8 +187,8 @@ void _meshesOf(
   if (file == null) return;
   final glb = _Glb(file.bytes());
   final json = glb.json;
-  // A moving part of a set.
-  if (json['skins'] != null) return;
+  // A moving part of a set, and a mesh without a triangle.
+  if (json['skins'] != null || !glb.hasData) return;
   final materials = _maps(json['materials']), images = _maps(json['images']);
   final sources = _maps(json['textures']);
   final positions = <int, Float32List>{}, normals = <int, Float32List>{};
@@ -305,12 +305,13 @@ class _Glb {
     );
     return _Glb._(
       (json as Map).cast<String, Object?>(),
-      ByteData.sublistView(bytes, 28 + n),
+      ByteData.sublistView(bytes, math.min(28 + n, bytes.length)),
     );
   }
   _Glb._(this.json, this._data);
   final Map<String, Object?> json;
   final ByteData _data;
+  bool get hasData => _data.lengthInBytes > 0;
   late final _accessors = _maps(json['accessors']);
   late final _views = _maps(json['bufferViews']);
 

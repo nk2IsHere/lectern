@@ -309,9 +309,9 @@ class VibrantBounce {
     final q = _quality, v = _values = mood.bounce;
     if (q == null || !v.on) return;
     if (f.scene != _scene) _enter(f);
-    // Display values have no surfaces that read the light. Only the views show
-    // it there.
-    if (f.displayValues && v.view == 0) return;
+    // Display values without a sun of the look have no surfaces that read the
+    // light. Only the views show it there.
+    if (f.displayValues && mood.relitSun == null && v.view == 0) return;
     if (_p == null) {
       _load(f, v);
       _take(_copies[_keyOf(f.scene, v)]);
@@ -659,10 +659,10 @@ class VibrantBounce {
     }
     _lampCount = l.lampCount;
     if (v.day > 0) day = v.day;
-    _sky(f, day);
+    _sky(f, mood, day);
     to
       ..[3] = count.toDouble()
-      ..[12] = v.sun * mood.sun
+      ..[12] = v.sun * (f.displayValues ? 1 : mood.sun)
       ..[13] = v.lamps * mood.lamps
       ..[14] = v.baked
       ..[15] = v.glow;
@@ -672,15 +672,18 @@ class VibrantBounce {
 
   /// Writes the radiance of the sky, whose brightness follows the sun [day].
   /// Its hues are those of the painted sky.
-  void _sky(LookInputs f, double day) {
+  void _sky(LookInputs f, VibrantValues mood, double day) {
+    final baked = f.displayValues && mood.relitSun != null;
+    if (baked) day = 1;
     final v = _values, to = _bounce, sky = f.light.sky;
     final paint = sky != null && sky.covers ? sky.values : null;
     for (var row = 0; row < 3; row++) {
-      final own = row == 0
-          ? v.zenith
-          : row == 1
-          ? v.horizon
-          : v.ground;
+      // A scene that the look lights anew has its sky in the light of that sun.
+      final own = switch (row) {
+        0 => baked ? mood.relitZenith : v.zenith,
+        1 => baked ? mood.relitHorizon : v.horizon,
+        _ => baked ? mood.relitGround : v.ground,
+      };
       final bright = 0.3 * own[0] + 0.59 * own[1] + 0.11 * own[2];
       var grey = 0.0;
       if (paint != null && row < 2) {

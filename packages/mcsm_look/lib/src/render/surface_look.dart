@@ -504,7 +504,11 @@ final class BakedSceneLight {
     this.warmth = 0.5,
     this.reach = 1,
     this.lampHue = 0.2,
+    this.around,
   });
+
+  /// The light of the surroundings, or null to take it from the baked maps.
+  final BounceLight? around;
 
   /// The sun, the sky above and at the horizon and the light from the ground.
   final List<double> sun, zenith, horizon, ground;

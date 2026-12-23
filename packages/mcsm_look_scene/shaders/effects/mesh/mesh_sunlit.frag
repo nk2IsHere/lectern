@@ -6,6 +6,9 @@
 // real shadows and the sky light it (bodies/sunlit.glsl), with the values
 // that the look's table gives the base texture. Its colour is in display
 // values, as the scene buffer of these scenes holds them.
+// static BOUNCE
+// BOUNCE takes the light of the surroundings from the look
+// (bodies/look_sides.glsl) in the place of the baked colours.
 #include "bodies/scene/pulled_materials.glsl"
 layout(location = 14) flat in uvec4 vPulledMaterial;
 precision highp float;
@@ -29,6 +32,23 @@ uniform texture2D sun_far;
 #include "bodies/sunlit.glsl"
 #include "bodies/sunlit_lamps.glsl"
 
+#if BOUNCE
+#include "Gi/bodies/probe_block.glsl"
+uniform textureBuffer giProbes;
+uniform texture2D giIrradiance;
+uniform texture2D giDistance;
+uniform sampler s13;
+#define giIrradiance_S s13
+#define giDistance_S s13
+#define GI_SAMPLER s13
+#include "Gi/bodies/gi_probes.glsl"
+uniform utexture3D giCells;
+uniform texture2D giSides;
+uniform texture2D giSidesLamps;
+#define LIGHTMAP 0
+#include "bodies/look_sides.glsl"
+#endif
+
 const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
 // The open share of the light under the characters' own shadows, from the
@@ -43,6 +63,23 @@ float ownShadow(vec2 middle) {
   float dark = turn.r + turn.g + turn.b < 0.02 ? there.a : here.a;
   return clamp(1.0 - dark / max(material_params.shadow.z, 0.001), 0.0, 1.0);
 }
+
+#if BOUNCE
+// The light of the surroundings on a side at [p] and in w how sure it is. The
+// shade in the open takes the hue of the sky.
+vec4 aroundOf(vec3 p, vec3 side, vec3 toEye, bool cells) {
+  float open = 0.0;
+  vec4 near = cells ? sideLight(p, side, open) : vec4(0.0);
+  if (near.w < 0.999) {
+    vec4 probe = probeIrradiance(p, side, toEye);
+    near.rgb = mix(probe.rgb / PI, near.rgb, near.w);
+    open = mix(probe.a, open, near.w);
+  }
+  vec3 light = near.rgb * cb4.probeLamps.y;
+  light = mix(light, dot(light, LUMINANCE) * BOUNCE_SKY.rgb, BOUNCE_SKY.w * smoothstep(0.02, 0.2, open));
+  return vec4(light, near.w);
+}
+#endif
 
 // 0 for a place that the artists left dark and 1 for a lit one, against the
 // brightness of the scene's own open shade.
@@ -170,6 +207,16 @@ void main() {
       lampLight *= own;
       kept *= mix(0.5, 1.0, own);
     }
+#if BOUNCE
+    if (BOUNCE_IN > 0.0) {
+      // Every bounce of the sun and of the glowing blocks. The baked light of
+      // lamps that glow nowhere stays, and so do the dark places of the artists.
+      vec3 own = aroundOf(p, side, toEye, true).rgb * mix(0.4, 1.0, kept);
+      own *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
+      around = mix(around, own, BOUNCE_IN);
+      lampLit *= mix(1.0, 0.6, BOUNCE_IN);
+    }
+#endif
     around = mix(around, lampLight, lampLit);
   }
 
@@ -181,10 +228,14 @@ void main() {
   if (v.character) {
     // The rig's light takes a share of the hue of the sun on its side and of
     // that of the sky on the other one and keeps its brightness.
-    vec3 hue = mix(sunlitHue(sunlitSky(side)), sunlitHue(sunlit.colour.rgb), smoothstep(-0.1, 0.5, dot(l, side)));
+    vec3 shade = sunlitSky(side);
+#if BOUNCE
+    if (BOUNCE_IN > 0.0) shade = mix(shade, aroundOf(p, side, toEye, false).rgb, BOUNCE_IN);
+#endif
+    vec3 hue = mix(sunlitHue(shade), sunlitHue(sunlit.colour.rgb), smoothstep(-0.1, 0.5, dot(l, side)));
     lamps = mix(lamps, dot(lamps, LUMINANCE) * hue, sunlit.skin.x);
     lamps *= sunlitSkin(ownShadow(middle)) * sunlit.rig.x;
-    lamps += sunlitSky(side) * (1.0 - min(sunlit.rig.x, 1.0));
+    lamps += shade * (1.0 - min(sunlit.rig.x, 1.0));
   }
   vec3 diffuse = lamps + around + sun * (facing * shadow) + blocks.light;
   // The rough grain of a block shades its dark texels and colours what it

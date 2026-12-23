@@ -196,9 +196,8 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of the shown scene.
   BakedSceneLight? _bakedOf(String scene) {
     try {
-      return bakedSceneLight(
-        VibrantValues.read(_text, scene, displayValues: true),
-      );
+      final v = VibrantValues.read(_text, scene, displayValues: true);
+      return bakedSceneLight(v, around: bounce.lightOf(scene, v.bounce));
     } on FormatException {
       // The passes report the file's problem.
     } on FileSystemException {
