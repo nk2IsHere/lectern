@@ -676,7 +676,7 @@ lamps that are baked into them.
   Ten million cells take two to seven seconds on an M2 Pro in the debugger. The cut scene is kept in the player's data
   folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 256 MB. The file's name changes with the meshes,
   the materials and the box. A disk with less than 5 GB free gets no file. The listing of a scene reads it ahead of the
-  first frame in S2.
+  first frame in S2, once the game has opened the scene and placed its agents.
 - **Sides** (`gi_sides.comp`). Each open side sends 16 rays over its half of the space in an update. A ray takes the
   light that leaves the side it meets, thus every round adds a bounce, or that of the sky. The sun and the lamps light
   the sides with shadows from the cells, those out of the view too, as light that follows the camera would change with
@@ -715,6 +715,28 @@ tone curves and vignette by its `share`. The program `post_color.frag` works it 
 the brightness that the shipped grading gives a middle grey. It bends bright light towards white, mostly per channel, so
 that a hot orange turns yellow and not pink. The shipped levels stay, since scenes fade with
 them. The values lie in floats of the `FramePost` block that are zero without a look.
+
+The pipeline states of the look are made ahead of play, since a driver takes 150 to 300 ms for a new one of `mesh_lit`.
+`mods/vibrant/look/states.json` lists those that only the look draws with, by scene and by the options that choose
+programs (`PipelineStateList`, `packages/mcsm_look/lib/src/render/pipeline_states.dart`). A state is the programs with
+their constants, the vertex buffers, the blends, the depth, the cull and the formats of the targets.
+
+- **Making.** `LookStates` (`packages/mcsm_look_scene/lib/src/render/look_states.dart`) asks the engine for the states
+  every 8 ms, 8 at a time in the menu and 2 in play. The threads of the engine make them (`StateMaker`, engine patch
+  0056). On an engine without that patch nothing is made ahead and the warm-up of a scene makes its states as before.
+- **Start.** `VibrantSettings.optionsChanged` starts the work as the player starts with the look on, as it is switched
+  on and as an option of it changes. A state that the driver still has in its cache is ready at once. An update of the
+  player, the driver or the engine therefore needs no mark of its own.
+- **Order.** A predicted scene goes first. The switch to a scene waits up to 6 s for the states of that scene and the
+  UI thread goes on meanwhile.
+- **Progress.** `LookStates.progress` has the count of the states made and of all once the work has taken a second. The
+  description of the row Vibrant Visuals in the Graphics tab shows it.
+- **The list.** `mcsm_game`'s `tool/pipeline_states.dart` lists the states without a GPU. Run it again after a change of
+  the look's programs, of `materials.yml`, of the moods or of the game folder's meshes. A state that the list lacks is
+  made by the warm-up. `vibrant_states_test` fails for a program that is gone.
+
+A listing of a scene ahead of its open takes the light and the sky of that scene (`listedSurfaces`), which choose its
+programs, while another scene shows.
 
 ## How to check it
 
@@ -775,11 +797,12 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
 - The look's sky is set for the scenes whose mood has a `sky.share`. The others keep the original one: every scene of
   the End, the Nether and the sea, S2's prison and underground, whose dome `obj_skydomeCloudTile` is painted, the
   backgrounds of the menus, and most of S1. Not checked: an S1 scene whose clouds are seen from above.
-- The first run of the vibrant look after a build or on a new computer stalls. The driver takes 150 to 300 ms for each
-  new pipeline state of `mesh_lit` and the warm-up makes them one by one on the UI thread while the game runs. On the
-  RTX 4060 Ti Beacon Town had 18 gaps over 100 ms in its first 45 s against 4 in the second run, with 2.4 s for the
-  states of the next scenes against 0.07 s. A fix makes the look's states before play, behind a bar when a player
-  switches the look on and at the start after an update, or away from the UI thread. It comes before a release.
+- The first run of the vibrant look after a build or on a new computer stalls until engine patch 0056 is in a release.
+  On the RTX 4060 Ti Beacon Town had 18 gaps over 100 ms in its first 45 s against 4 in the second run, with 2.4 s for
+  the states of the next scenes against 0.07 s. Not checked: every part of the making of the states ahead on a GPU.
+  Three causes of a stall stay. The runner's warm-up makes both forms of a draw and waits for them. A draw of a state
+  that no list has, such as a surface that fades, waits in its frame. The compute programs of the bounce light are made
+  on the UI thread.
 - The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the
   look off and on. GPU: Beacon Town 2.4 and 4.4 to 4.9 ms, Redstonia 1.9 and 4.7 ms, the temple hub 1.7 and 4.2 ms, the
   fair 1.9 and 3.8 ms, the snowy palace 1.8 and 3.9 ms, the sea temple 2.6 and 3.5 ms. The p99 is 9.3 ms in Beacon Town

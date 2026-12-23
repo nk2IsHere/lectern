@@ -260,6 +260,10 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
 - Vulkan's 8-bit colour render targets are mutable-format (for sRGB views); whether that costs a driver its compression
   (the UHD 620's) is not measured.
 - For the next engine batch:
+  - Pipeline states ahead of their draws (0056, proposed): `RenderPass_PrismarinePreparePipeline` asks for the state of a
+    pass without a draw and without a wait, feature bit 16777216. Impeller's Vulkan library makes a state on up to four
+    worker threads already, but Flutter GPU waits for it on the UI thread. A draw that needs a state which still waits
+    in the queue makes it at once itself. The vibrant look makes its states ahead with it ([look](look.md)).
   - prismarine's patch `0049-embedder-root-sample-count.patch` (branch `msaa`, engine branches `prismarine-msaa` on
     the Mac and the workstation, built locally, not released): the root layer's sample count above. The player sets
     it through flutter_gpu G24 and on an engine without the patch the layer stays at 4x.
