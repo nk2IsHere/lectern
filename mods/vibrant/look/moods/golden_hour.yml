@@ -1,4 +1,5 @@
 # A low sun that makes walls golden beside a blue shade, with beams between houses towards it.
+time: evening
 light: {sun: 1.85, sun_height: 18, sun_tint: [1.4, 1.0, 0.55], ambient: [1.08, 1.35, 2.14], blocks: 0.7}
 fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 10, ambient: 0, whiten: 0, anisotropy: 0.35, clear: 0.7, shafts: 2, even: 0, cells: 0.5, hides: 0, start: 5, lamps: 1, distance: 90, sky: 0.1}
 grade: {share: 0.9, shoulder: 0.4, lift: [0.006, 0.006, 0.011]}

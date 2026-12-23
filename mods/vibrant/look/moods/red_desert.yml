@@ -1,5 +1,6 @@
 # A town in a red desert on a hot late afternoon. Dust hangs over the horizon, the sun is a strong orange, and sand and
 # clay send red light back into the shade.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 3}
 grade: {share: 0.5, saturation: 1.4}
 light: {through: 1.4, blocks: 0.5, faces_blocks: 0.3, rig: 1.2}

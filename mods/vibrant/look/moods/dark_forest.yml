@@ -1,4 +1,5 @@
 # Under dark oaks. The sky is a deep blue, little sun reaches the ground and the shade is dense.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
 grade: {share: 0.5, contrast: 1.18, saturation: 1.25}
 exposure: {compensation: -0.45}

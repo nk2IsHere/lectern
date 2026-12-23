@@ -1,4 +1,5 @@
 # The open land at dusk under the Wither Storm. A last red sun stands at the horizon under a dark violet sky.
+time: evening
 bloom: {bright: 0, highlights: 0.3, glow: 2, core: 1}
 grade: {share: 0.4, saturation: 1.25}
 light: {through: 1.4, blocks: 1.0, faces_blocks: 0.6, rig: 0.75}

@@ -688,6 +688,13 @@ and stay for the next start. They have the form of the look's own files, so a fi
 their ranges, and a test finds a value of the look that no topic has. A build-time mod gives the player such a tool by
 `UiSettingsExtension.tool`.
 
+**Times.** A mood is a place, and the `time` of its file is the time of day for which its values were made. A scene, a
+shot or an edit can name another `time` beside the mood, `day`, `evening` or `night`. `LookTimes` makes the light, the
+sky and the air of that time from the mood's values by factors, sets the evening's glow and the stars and puts the sun at
+the height of the time on the side that the scene gives it. The section `times` of a mood has what a time needs besides.
+Edits of the whole mood at another time than its own stand under `pale_garden/night`. A cave, the Nether and the End have
+no `time`.
+
 **Shots.** A cutscene moves one camera from place to place within a scene, thus a shot has no name in the game. The entry
 `adv_theEnd/2` in `scenes.yml` or in the edits is a shot of `adv_theEnd`. Its `camera`, `at` and `toward` are the agent,
 the place and the direction to which the camera cuts, and the rest covers the scene's values until the next cut.

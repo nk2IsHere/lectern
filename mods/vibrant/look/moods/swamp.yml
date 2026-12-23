@@ -1,4 +1,5 @@
 # A swamp in murky air. A dull sun, a grey green sky and mist that swallows the trees in the distance.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
 grade: {share: 0.5, contrast: 1.1, saturation: 1.1}
 exposure: {compensation: -0.35}

@@ -285,11 +285,14 @@ const lookTopics = [
 /// The values of the pad that places the sun.
 const sunPadKeys = ['light.sun_height', 'light.sun_turn', 'relight.toward'];
 
-/// The moods by the time of day, for the row of buttons. A mood that no group
-/// names comes last under `Other`.
+/// The moods by the kind of place, for the row of buttons. A mood that no group
+/// names comes last under `Other`. The time of day has a row of its own.
 const moodGroups = {
-  'Day': ['bright_morning', 'clear_noon', 'bright_town', 'red_desert'],
-  'Evening': [
+  'Outdoors': [
+    'bright_morning',
+    'clear_noon',
+    'bright_town',
+    'red_desert',
     'golden_hour',
     'golden_ruins',
     'evening_forest',
@@ -298,12 +301,14 @@ const moodGroups = {
     'red_dusk',
     'storm_dusk',
     'scorched_town',
+    'lamp_night',
+    'moon_night',
+    'fair_night',
+    'swamp_night',
   ],
-  'Night': ['lamp_night', 'moon_night', 'fair_night', 'swamp_night'],
-  'Inside': ['open_hall', 'late_hall', 'lamp_room', 'cave', 'deep_sea'],
+  'Indoors': ['open_hall', 'late_hall', 'lamp_room', 'cave', 'deep_sea'],
   'Biomes': [
     'plains',
-    'sunset_plains',
     'cherry_grove',
     'savanna',
     'desert',

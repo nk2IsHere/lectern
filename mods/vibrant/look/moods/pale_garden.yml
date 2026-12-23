@@ -1,5 +1,6 @@
 # A garden of pale oaks where all colour has drained away. Grey fog stands between the trees and the sun is a weak
 # spot.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
 grade: {share: 0.35, contrast: 1.05, saturation: 0.5}
 exposure: {compensation: -0.4}

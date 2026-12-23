@@ -1,5 +1,6 @@
 # A burning town under green smoke, whose light was baked into its textures. The sun is low and orange, the shade
 # is a cool grey in which each block keeps its colour, and fires and lava light what is around them.
+time: evening
 bloom: {bright: 0, highlights: 0.3, glow: 2, core: 0.6}
 grade: {share: 0.35, saturation: 1.35}
 light: {through: 1.0, blocks: 0.9, faces_blocks: 0.7, rig: 0.75}

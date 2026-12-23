@@ -1,5 +1,6 @@
 # A forest at dusk whose light was baked into its textures. The sun is low and warm, and the sky is orange at the
 # horizon under teal and blue.
+time: evening
 bloom: {bright: 0, highlights: 0.3}
 grade: {share: 0.6, contrast: 1, saturation: 1.25}
 exposure: {compensation: 0}

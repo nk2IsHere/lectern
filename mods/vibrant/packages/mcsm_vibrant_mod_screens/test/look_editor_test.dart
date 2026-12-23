@@ -366,9 +366,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a mood has a night of its own', (tester) async {
+    await show(tester);
+    await tester.tap(find.text('Biomes'));
+    await tester.pump();
+    await tester.tap(find.text('Pale Garden'));
+    await tester.pump(LookEdits.delay);
+    final day = values('adv_beaconTown');
+    await tester.tap(find.text('Night'));
+    await tester.pump(LookEdits.delay);
+    LookLayers now() => LookLayers.read(
+      _read,
+      'adv_beaconTown',
+      displayValues: false,
+      edits: File(file).readAsStringSync(),
+    );
+    expect((now().mood, now().time), ('pale_garden', LookTime.night));
+    expect(values('adv_beaconTown').sun, lessThan(day.sun));
+
+    // The whole mood at night has edits of its own.
+    await tester.tap(find.textContaining('Mood').last);
+    await tester.pump();
+    final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('Beam Strength')),
+      100,
+      scrollable: list,
+    );
+    await tester.drag(slider('Beam Strength'), const Offset(30, 0));
+    await tester.pump(LookEdits.delay);
+    expect(File(file).readAsStringSync(), contains('pale_garden/night:'));
+    await tester.scrollUntilVisible(
+      find.text('Day'),
+      -100,
+      scrollable: list,
+    );
+    await tester.tap(find.text('Day'));
+    await tester.pump(LookEdits.delay);
+    expect(values('adv_beaconTown').fog.sun, day.fog.sun);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a mood is one tap away', (tester) async {
     final host = await show(tester);
-    await tester.tap(find.text('Evening'));
+    await tester.tap(find.text('Outdoors'));
     await tester.pump();
     await tester.tap(find.text('Golden Hour'));
     await tester.pump(LookEdits.delay);
