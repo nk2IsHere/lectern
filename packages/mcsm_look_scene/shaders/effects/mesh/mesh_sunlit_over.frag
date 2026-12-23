@@ -81,6 +81,17 @@ void writeOver(vec3 own, vec3 behind, vec3 passes, vec2 at, float depth, float l
   frag_color = vec4(whole - here * mean, alpha) * edge;
 }
 
+#if KIND != 2
+// The light that a set has in the original game, in display values, with [own]
+// from the lights for its object.
+vec3 shippedLight(vec3 own) {
+  if (material_params.mode.x < 0.5) return own;
+  vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
+  vec3 map = lm.rgb * material_params.lm.x * lm.a;
+  return own + map * map;
+}
+#endif
+
 void main() {
   PULL_MATERIAL_PARAMS(vPulledMaterial.x);
   vec2 uv = surfaceUv();
@@ -158,18 +169,26 @@ void main() {
   // The strongest suns of these scenes would wash the water out.
   vec3 glare = sun * min(1.0, 2.0 / max(dot(sun, LUMINANCE), 0.01));
   light = sunlitShoulder(light);
+  float dim = 1.0 - smoothstep(0.05, 0.3, dot(light, LUMINANCE));
   // The water has its own colour in a yellow light too.
   light = body * mix(vec3(dot(light, LUMINANCE)), light, 0.4);
+  // Where nearly no light of the look comes, such as under the moon, water keeps
+  // the light that the scene has for it, in a deep blue of its own.
+  vec3 own = shippedLight(lit4.rgb) * d.rgb * material_params.diffuse_color.rgb;
+  vec3 night = toLight(min(own, vec3(1.0)));
+  night = mix(night, vec3(0.04, 0.2, 1.0) * hue * dot(night, LUMINANCE) * 5.0, 0.6);
   // A fall is full of air, which its texture shows.
   float film = mix(0.3 + 0.4 * texel, 0.25 * texel, flatness) * drawn;
+  film = max(film, 0.8 * dim * (1.0 - flatness));
   vec3 scattered = light * (mix(0.65, v.deep, hidden) * (1.0 - shows) + film);
+  scattered = max(scattered, night * (1.6 * dim * max(hidden, film)));
 
   float mirror = below ? 0.0 : sunlitReflectance(vec3(0.02), v.roughness, clamp(dot(flatter, toEye), 0.0, 1.0)).x;
   vec3 to = reflect(-toEye, flatter);
   to.y = flatness > 0.5 && !below ? abs(to.y) : to.y;
   vec4 mirrored = mirror > 0.01 ? mirrorOver(from + side * 0.02, to, 0.02, 1.0) : vec4(0.0);
   vec3 reflected = mix(sunlitSky(to) * max(around.w, 0.25), mirrored.rgb, mirrored.w);
-  vec3 flash = sunlitHighlight(vec3(0.02), max(v.roughness, 0.05), texelNormal, toEye, l) * glare * (open * v.glitter * 0.28);
+  vec3 flash = sunlitHighlight(vec3(0.02), max(v.roughness, 0.05), texelNormal, toEye, l) * glare * (open * v.glitter * mix(0.28, 1.0, dim));
   // The smooth side of a fall would show a lamp as a round spot.
   flash = min(flash * flatness + blocks.specular * (v.glitter * flatness), vec3(3.0));
 
@@ -228,12 +247,7 @@ void main() {
   // scene's lights for it, its glow and its environment. It stays where it is
   // stronger than that of the look, as glass can glow or stand for a window of
   // a bright day.
-  vec3 paint = d.rgb * material_params.diffuse_color.rgb, shipped = lit4.rgb * paint;
-  if (material_params.mode.x > 0.5) {
-    vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
-    vec3 map = lm.rgb * material_params.lm.x * lm.a;
-    shipped += map * map * paint;
-  }
+  vec3 paint = d.rgb * material_params.diffuse_color.rgb, shipped = shippedLight(lit4.rgb) * paint;
   shipped += emissiveTexel(GetUV0()).rgb * paint * material_params.lm.w;
   if (material_params.aux.x > 0.5) {
     vec3 r = reflect(-toEye, side);

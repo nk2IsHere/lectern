@@ -110,5 +110,11 @@ void main() {
     // A scene that opens dark is dark.
     final dark = _sky(scene: 'dark')..takeLight(0, 0, 0, step: 0.1);
     expect(zenith(dark), 0);
+    expect(dark.lightless, isTrue);
+    dark.takeLight(0.3, 0.3, 0.3, step: 0.1);
+    expect(dark.lightless, isFalse);
+    // A weak light at the opening does not dim the mood's sky.
+    final weak = _sky(scene: 'weak')..takeLight(0.02, 0.02, 0.02, step: 0.1);
+    expect(zenith(weak), closeTo(0.6, 1e-6));
   });
 }
