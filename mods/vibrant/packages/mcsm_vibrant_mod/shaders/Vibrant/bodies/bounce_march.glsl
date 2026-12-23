@@ -30,7 +30,8 @@ Meets marchCells(vec3 start, vec3 dir, float most) {
   Meets m = Meets(-1.0, -1, 0u, vec3(1.0));
   ivec3 n = ivec3(cb4.voxelCounts.xyz);
   vec3 inverse = 1.0 / mix(dir, vec3(1e-6), lessThan(abs(dir), vec3(1e-6)));
-  float t = 0.0;
+  // The free way of a cell counts along the axes, thus a slanted ray goes farther.
+  float t = 0.0, reach = 1.0 / max(abs(dir.x), max(abs(dir.y), abs(dir.z)));
   ivec3 pane = ivec3(-9);
   for (int i = 0; i < 320; i++) {
     vec3 p = start + dir * t;
@@ -66,7 +67,7 @@ Meets marchCells(vec3 start, vec3 dir, float most) {
       away = 1u;
     }
     if (away > 1u) {
-      t += float(away - 1u);
+      t += float(away - 1u) * reach;
     } else {
       vec3 next = (floor(p) + step(vec3(0.0), dir) - p) * inverse;
       t += max(min(next.x, min(next.y, next.z)), 0.0) + 1e-3;
