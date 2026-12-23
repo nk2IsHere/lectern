@@ -723,7 +723,7 @@ their constants, the vertex buffers, the blends, the depth, the cull and the for
 
 - **Making.** `LookStates` (`packages/mcsm_look_scene/lib/src/render/look_states.dart`) asks the engine for the states
   every 8 ms, 8 at a time in the menu and 2 in play. The threads of the engine make them (`StateMaker`, engine patch
-  0056). On an engine without that patch nothing is made ahead and the warm-up of a scene makes its states as before.
+  0056). On an engine without that patch nothing is made ahead. The warm-up of a scene asks for its states the same way.
 - **Start.** `VibrantSettings.optionsChanged` starts the work as the player starts with the look on, as it is switched
   on and as an option of it changes. A state that the driver still has in its cache is ready at once. An update of the
   player, the driver or the engine therefore needs no mark of its own.
@@ -797,13 +797,14 @@ programs, while another scene shows.
 - The look's sky is set for the scenes whose mood has a `sky.share`. The others keep the original one: every scene of
   the End, the Nether and the sea, S2's prison and underground, whose dome `obj_skydomeCloudTile` is painted, the
   backgrounds of the menus, and most of S1. Not checked: an S1 scene whose clouds are seen from above.
-- The first run of the vibrant look after a build or on a new computer stalls until engine patch 0056 is in a release.
-  On the RTX 4060 Ti Beacon Town had 18 gaps over 100 ms in its first 45 s against 4 in the second run, with 2.4 s for
-  the states of the next scenes against 0.07 s. Not checked: every part of the making of the states ahead on a GPU.
-  Four causes of a stall stay. The runner's warm-up makes both forms of a draw and waits for them. A draw of a state
-  that no list has, such as a surface that fades, waits in its frame. The list leaves out the states whose vertex stage
-  is from an episode's library, 51 of `mesh_lit` and `mesh_water` in S2. The compute programs of the bounce light are
-  made on the UI thread.
+- The first run of the vibrant look on the RTX 4060 Ti under Linux, with empty caches of the driver, had 33 gaps over
+  100 ms in Beacon Town's first 45 s, 18.2 s in all, before the states were made ahead. Now it has 8 with 7.5 s, against 4
+  with 4.8 s in the second run. The gaps that are left lie in the load of the scene, as with the look off, but for one
+  of 0.17 s. The 311 states of both seasons took 19 s on the threads of the engine. Not checked: Metal, Windows and the
+  switch of the look in the settings. Three causes of a stall stay. A draw of a state that no list has, such as a surface
+  that fades, waits in its frame. The list leaves out the states whose vertex stage is from an episode's library, 51 of
+  `mesh_lit` and `mesh_water` in S2, which the warm-up makes. The compute programs of the bounce light are made on the UI
+  thread.
 - The look needs 311 states of the app's programs in both seasons with every option at its default, 265 of them of
   `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 94 pixel programs. A scene has up to 58 states, 41 of the heavy
   ones. The constant `ENV_KEY_LIGHT` alone makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in

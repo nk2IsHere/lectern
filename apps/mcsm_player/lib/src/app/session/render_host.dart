@@ -94,8 +94,7 @@ class RenderHost {
       // never changed once read.
       ..keepBlocks = remote != null
       ..onReadBack = enlightenReadBack(view);
-    // MCSM_FRAME_LOG runs: each load over a few ms on this isolate, on the
-    // frame log's clock.
+    // Each load over a few ms on this isolate, on the frame log's clock.
     if (Platform.environment['MCSM_FRAME_LOG'] != null) {
       assets.onSlow = (what, ms, bytes, phase) => log(
         'slow ${Timeline.now} $phase ${ms.toStringAsFixed(1)} ms $bytes B $what',
