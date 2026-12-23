@@ -490,6 +490,15 @@ abstract final class SunlitMembers {
       _aux = _paramAt['aux']! * 4,
       _detail = _paramAt['detail_move']! * 4 + 3;
 
+  /// The emission from which a set outshines its own shadow in the sun.
+  static const _brightFrom = 2.0;
+
+  /// Whether the set with the constants [params] glows that brightly. Lamps of
+  /// blocks in a roof glow less and keep the sun out.
+  static bool outshines(Float32List params) =>
+      (params[second].toInt() >> 7 & 255) / 255 * SurfaceValues.mostEmissive >=
+      _brightFrom - 0.02;
+
   /// The least light through a surface that makes it a plant.
   static const _plantFrom = 0.3;
 

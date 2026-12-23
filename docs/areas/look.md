@@ -591,7 +591,8 @@ they never need. Every other set draws with the form 0.
 
 - **Sun.** Its direction is that of the scene's first shadow light. Two maps of 2048 texels a side hold every opaque set,
   one 48 units wide around the camera and one 320 units wide (`sun_near`, `sun_far`). The shadows take whole texels, as
-  in S2. Sets that the table gives the shipped light, such as the sky, cast nothing.
+  in S2. Sets that the table gives the shipped light, such as the sky, cast nothing. Neither does a set with an emission
+  of 2 or more, such as lava, whose shadow would be a dark rim beside the brightest thing of the scene.
   The far map holds only what stands still and stays from frame to frame. It is drawn again when a set comes, goes or
   starts to move, when the camera leaves its step of 16 units, and twice a second besides. A tool that draws one plan
   alone sets `LookPasses.wholePlans`.

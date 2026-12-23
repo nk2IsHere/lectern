@@ -52,6 +52,19 @@ void main() {
     }
   });
 
+  test('lava outshines its shadow and a lamp does not', () {
+    bool of(double emissive) {
+      final block = Float32List(members.length * 4);
+      SunlitMembers.write(SurfaceValues(emissive: emissive), block);
+      return SunlitMembers.outshines(block);
+    }
+
+    expect(of(0), isFalse);
+    expect(of(1.8), isFalse);
+    expect(of(2), isTrue);
+    expect(of(SurfaceValues.mostEmissive), isTrue);
+  });
+
   test('a number holds its values exactly', () {
     final block = Float32List(members.length * 4);
     SunlitMembers.write(
