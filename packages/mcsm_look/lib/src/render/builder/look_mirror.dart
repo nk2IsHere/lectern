@@ -248,7 +248,8 @@ const _rayTextures = <String, TextureRef>{
 // alloc: once
 final _blocks = <String, Uint8List>{};
 // alloc: once
-final _short = Float32List.fromList([32]), _long = Float32List.fromList([64]);
+final _short = Float32List.fromList([mirrorSteps.$1]),
+    _long = Float32List.fromList([mirrorSteps.$2]);
 // alloc: once per isolate
 final _keep = KeepSlot('look panes');
 
@@ -311,3 +312,7 @@ final _markTextures = <String, Map<String, TextureRef>>{};
 /// constants of the programs that show them.
 int reflectOf(SurfaceLook? surfaces) => surfaces?.reflections ?? 0;
 const mirrorConstant = 8;
+
+/// The steps of a ray of the short march and of the long one, the constant 0
+/// of `post/mirror_trace.frag`.
+const mirrorSteps = (32.0, 64.0);
