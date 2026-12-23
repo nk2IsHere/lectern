@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:mcsm_game/src/look/camera_shift.dart';
+import 'package:mcsm_look/src/render/builder/mirrored_camera.dart';
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart' show Vector4;
 
 /// The drawn camera's offset and its eased cuts.
 void main() {
@@ -42,33 +44,40 @@ void main() {
   });
 
   test('an offset moves in the frame of the camera', () {
-    // The camera looks along +X, thus its right is -Z.
+    // The camera looks along +X, thus its right is +Z.
     final p = draw(
       'one',
       pose(1, yaw: 90),
       const CameraShift(right: 2, up: 3, forward: 4, fov: 10),
     );
-    expect(p, near(pose(5, z: -2, yaw: 90, fov: 70)..[1] = 3));
+    expect(p, near(pose(5, z: 2, yaw: 90, fov: 70)..[1] = 3));
   });
 
-  test('yaw turns right, pitch looks up and roll is clockwise', () {
-    List<double> turned(CameraShift s, double x, double y, double z) {
+  test('each offset moves the scene on the screen as its name says', () {
+    // The place on the screen of a point of the game's world, +x to the right
+    // and +y up, before a camera at the origin that looks along +Z.
+    (double, double) seen(CameraShift s, double x, double y) {
       final p = draw('one', pose(0), s);
       m.reset();
-      final [qx, qy, qz, qw] = p.sublist(3, 7);
-      final tx = 2 * (qy * z - qz * y);
-      final ty = 2 * (qz * x - qx * z);
-      final tz = 2 * (qx * y - qy * x);
-      return [
-        x + qw * tx + qy * tz - qz * ty,
-        y + qw * ty + qz * tx - qx * tz,
-        z + qw * tz + qx * ty - qy * tx,
-      ];
+      final camera = MirroredCamera(
+        p.sublist(3, 7),
+        p.sublist(0, 3),
+        fovDegrees: p[7],
+        near: 0.1,
+        far: 100,
+        width: 100,
+        height: 100,
+      );
+      final v = camera.transform.transformed(Vector4(x, y, -5, 1));
+      return (v.x / v.w, v.y / v.w);
     }
 
-    expect(turned(const CameraShift(yaw: 90), 0, 0, 1), near([1, 0, 0]));
-    expect(turned(const CameraShift(pitch: 90), 0, 0, 1), near([0, 1, 0]));
-    expect(turned(const CameraShift(roll: 90), 0, 1, 0), near([1, 0, 0]));
+    expect(seen(const CameraShift(right: 1), 0, 0).$1, lessThan(-0.1));
+    expect(seen(const CameraShift(up: 1), 0, 0).$2, lessThan(-0.1));
+    expect(seen(const CameraShift(yaw: 10), 0, 0).$1, lessThan(-0.1));
+    expect(seen(const CameraShift(pitch: 10), 0, 0).$2, lessThan(-0.1));
+    // The top of the scene leans to the left when the camera turns clockwise.
+    expect(seen(const CameraShift(roll: 10), 0, 1).$1, lessThan(-0.05));
   });
 
   test('a cut to a near camera is eased from the frame before', () {

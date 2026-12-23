@@ -38,13 +38,14 @@ void main() {
       ..speed = 2
       ..move((right: 0, up: 0, forward: 1), 0.5);
     _near(Vector3(cam.pose[0], cam.pose[1], cam.pose[2]), Vector3(0, 0, 1));
-    // +X is to the right of a camera that looks along +Z.
+    // +X is to the left of a camera that looks along +Z, as
+    // camera_shift_test.dart of mcsm_game measures on the screen.
     cam.move((right: 1, up: 0, forward: 0), 0.5);
-    _near(Vector3(cam.pose[0], cam.pose[1], cam.pose[2]), Vector3(1, 0, 1));
+    _near(Vector3(cam.pose[0], cam.pose[1], cam.pose[2]), Vector3(-1, 0, 1));
     cam.drag(90 / 0.18, 0);
-    _near(_looks(cam.pose), Vector3(1, 0, 0));
+    _near(_looks(cam.pose), Vector3(-1, 0, 0));
     cam.move((right: 0, up: 1, forward: 1), 0.5);
-    _near(Vector3(cam.pose[0], cam.pose[1], cam.pose[2]), Vector3(2, 1, 1));
+    _near(Vector3(cam.pose[0], cam.pose[1], cam.pose[2]), Vector3(-2, 1, 1));
   });
 
   test('a drag up looks up and stops short of the pole', () {

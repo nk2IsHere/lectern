@@ -230,19 +230,19 @@ final class CameraMover {
   }
 
   /// Adds the share [k] of the offset of [s] in the frame of [p]. A camera
-  /// looks along its +Z with +X to the right and +Y up.
+  /// looks along its +Z with +Y up and +X to the left of the screen.
   static void _offset(CameraPose p, CameraShift s, double k) {
     final x = p[3], y = p[4], z = p[5], w = p[6];
-    final vx = s.right * k, vy = s.up * k, vz = s.forward * k;
+    final vx = -s.right * k, vy = s.up * k, vz = s.forward * k;
     final tx = 2 * (y * vz - z * vy);
     final ty = 2 * (z * vx - x * vz);
     final tz = 2 * (x * vy - y * vx);
     p[0] += vx + w * tx + y * tz - z * ty;
     p[1] += vy + w * ty + z * tx - x * tz;
     p[2] += vz + w * tz + x * ty - y * tx;
-    _turn(p, 1, s.yaw * k);
+    _turn(p, 1, -s.yaw * k);
     _turn(p, 0, -s.pitch * k);
-    _turn(p, 2, -s.roll * k);
+    _turn(p, 2, s.roll * k);
     p[7] = (p[7] + s.fov * k).clamp(_minFov, _maxFov);
   }
 

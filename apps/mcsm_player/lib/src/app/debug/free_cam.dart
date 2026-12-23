@@ -10,11 +10,12 @@ import '../../binding/camera.dart' show ViewCamera;
 typedef FreeMove = ({double right, double up, double forward});
 
 /// A flying camera in the game's frame, where a camera looks along its +Z
-/// with +X to the right and +Y up.
+/// with +Y up and +X to the left of the screen.
 class FreeCam {
   double _x = 0, _y = 0, _z = 0;
 
-  /// The direction in radians, to the right and upwards.
+  /// The direction in radians, from +Z to +X, which is to the left, and
+  /// upwards.
   double _yaw = 0, _pitch = 0;
 
   /// Units of the game per second, about a block each.
@@ -45,9 +46,10 @@ class FreeCam {
   void stick(double x, double y, double dt) =>
       _turn(x * _stick * dt, y * _stick * dt);
 
-  void _turn(double yaw, double pitch) {
+  /// Turns by degrees to the right and upwards.
+  void _turn(double right, double pitch) {
     const radians = math.pi / 180, most = 89 * radians;
-    _yaw = (_yaw + yaw * radians) % (2 * math.pi);
+    _yaw = (_yaw - right * radians) % (2 * math.pi);
     _pitch = (_pitch + pitch * radians).clamp(-most, most);
   }
 
@@ -61,9 +63,9 @@ class FreeCam {
     final d = speed * fast * dt;
     final flat = math.cos(_pitch);
     final sy = math.sin(_yaw), cy = math.cos(_yaw);
-    _x += d * (way.forward * flat * sy + way.right * cy);
+    _x += d * (way.forward * flat * sy - way.right * cy);
     _y += d * (way.forward * math.sin(_pitch) + way.up);
-    _z += d * (way.forward * flat * cy - way.right * sy);
+    _z += d * (way.forward * flat * cy + way.right * sy);
   }
 
   /// The place as `x y z` and the rotation as `x y z w`. The last number, the
