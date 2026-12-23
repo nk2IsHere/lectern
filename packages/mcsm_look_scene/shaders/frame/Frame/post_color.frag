@@ -39,7 +39,8 @@ uniform FramePost {
   // The levels' scalar, adder and intensity.
   vec4 levels;
   // x the depth of field's composite: 0 none, 1 its layers as sampled, 2
-  // through a B-spline bicubic (medium quality); y the radial blur; z the
+  // through a B-spline bicubic (medium quality), 3 GameApp.exe's composite,
+  // whose wide far layer is in radialInput; y the radial blur; z the
   // extended range, without the clip at 1; w the share of the curves and the
   // vignette that a look's own grading replaces. Its other values are the w
   // of levels (the factor of the light), of vignette (the saturation), of
@@ -139,6 +140,22 @@ vec3 depthOfField(vec3 scene) {
   return (abs(amount) * (far - scene) + scene) * (1.0 - cover * 20.0) + layer;
 }
 
+// GameApp.exe's composite of the depth of field over [scene], as
+// post/dof_composite draws it in a pass of its own.
+vec3 gameAppDepthOfField(vec3 scene) {
+  float stored = SAMPLE(dofStored, uv).w * 2.0 - 1.0;
+  float amount = clamp(2.0 * stored * (stored >= 0.0 ? 1.0 : cb1.dof.x), -1.0, 1.0);
+  if (amount > 0.1) amount = min(1.5 * amount, 1.0);
+  float wide = cb1.dof.y > 0.5 ? 2.0 * (cb1.dof.y - 0.5) : 0.0;
+  vec3 far = SAMPLE(dofFar, uv).rgb;
+  far += wide * (SAMPLE(radialInput, uv).rgb - far);
+  vec3 c = scene + (2.0 * min(cb1.dof.y, 0.5) * abs(amount)) * (far - scene);
+  vec4 near = SAMPLE(dofNear, uv);
+  float cover = clamp(near.a * cb1.dof.w, 0.0, 1.0);
+  c = c * (1.0 - cover) + near.rgb * (near.a >= 0.001 ? 1.0 / near.a : 1000.0) * cover;
+  return c + (1.0 - cb1.dof.z) * cover * (scene - c);
+}
+
 // The grading of a build-time mod's look (mcsm_look's look_grade.dart). It
 // bends bright light towards white, mostly per channel, so that a hot orange
 // turns yellow as a flame does. On the brightness alone it would turn pink.
@@ -183,7 +200,11 @@ void main() {
   bool hdr = cb1.stages.z > 0.5;
   bool premultiplied = cb1.modes.x > 0.5;
   vec3 c = premultiplied ? src.rgb / max(src.a, 1e-6) : src.rgb * cb1.modes.w;
-  if (cb1.stages.x > 0.5) c = depthOfField(c);
+  if (cb1.stages.x > 2.5) {
+    c = gameAppDepthOfField(max(c, 0.0));
+  } else if (cb1.stages.x > 0.5) {
+    c = depthOfField(c);
+  }
   vec3 ungraded = c;
   if (cb1.flags.x > 0.5) {
     vec3 w = min(c, vec3(cb1.rgbCutoffWhite.w));

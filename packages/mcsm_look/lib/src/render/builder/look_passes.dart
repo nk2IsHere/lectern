@@ -81,6 +81,7 @@ part 'look_agent_memo.dart';
 part 'look_agent_sets.dart';
 part 'look_agent_walk.dart';
 part 'look_caster_boxes.dart';
+part 'look_dof_plan.dart';
 part 'look_duplicates.dart';
 part 'look_glb.dart';
 part 'look_glow_keep.dart';

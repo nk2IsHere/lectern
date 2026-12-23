@@ -5,6 +5,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import '../frame/scene_look.dart';
+import 'depth_of_field.dart';
 import 'extended_range.dart';
 import 'post_keys.dart';
 
@@ -298,6 +299,17 @@ class PostColor {
     put(levelScalar, levelAdder, levelIntensity, 0);
     return f;
   }
+
+  /// Makes the grading [block], a `FramePost` block, composite the depth of
+  /// field [p] before its curves.
+  static void compositeDof(Uint8List block, DofParams p) =>
+      // alloc: a view of the frame's block
+      Float32List.sublistView(block)
+        ..[18 * 4] = 3
+        ..[19 * 4] = p.farRadiusRescale
+        ..[19 * 4 + 1] = p.farMax
+        ..[19 * 4 + 2] = p.nearMax
+        ..[19 * 4 + 3] = p.coverageBoost;
 
   // alloc-cold: a grading block of the extended range, made with its draw.
   /// The `FramePost` block of [framePost] for the extended range, with the

@@ -708,6 +708,7 @@ The passes at 3840 by 2160 are these.
 | `look.exposureHistogram` | every fourth pixel in each direction | buffer of 256 counts | Compute |
 | `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
 | `look.compose` in `hdrLook` | 3840 by 2160 | R11G11B10_FLOAT | Bloom and exposure |
+| `look_scene`, `post_color` | 3840 by 2160 | R16G16B16A16_FLOAT, then R8G8B8A8_UNORM, in S1 | Bloom and exposure, then the grading with the composite of the depth of field in the same draw |
 
 The bloom and the compose replace the glow, which is eight passes with a composite at full size in S2.
 
