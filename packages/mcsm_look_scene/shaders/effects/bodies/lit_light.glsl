@@ -362,7 +362,8 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
       way = clamp(vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) / turned, vec2(-400.0), vec2(400.0));
     }
     float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
-    float seen = viewOpen(way, depth.w, max(scale, 1.0));
+    // The game's depth is a share of the camera's reach.
+    float seen = viewOpen(way, depth.w * Camera.sCameraFar, max(scale, 1.0));
 #if CIN_LIGHTING
     contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
 #else
