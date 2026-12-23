@@ -161,17 +161,18 @@ vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
 #endif
   for (int i = 0; i < count; i++) {
     float z = mix(from, to, fract(cb0.grid.w + float(i) / float(count)));
+    vec3 p = cb0.camera.xyz + ray * z;
 #if SUN_MAPS
-    seen += sunVisible(cb0.camera.xyz + ray * z);
+    float open = sunVisible(p);
 #else
-    vec4 at = cascadeAt(cb0.camera.xyz + ray * z, z, scale);
-    seen += at.w < 0.0 ? 1.0
+    vec4 at = cascadeAt(p, z, scale);
+    float open = at.w < 0.0 ? 1.0
       : mapVisible(at.xy, cascadeLayer(at.w), at.z,
                    clamp(log2(froxel * scale * MAP_SIDE), 0.0, 4.0));
 #endif
+    if (open > 0.0) seen += open * waveRays(p, cb0.sunDirection.xyz);
   }
-  float rays = waveRays(cb0.camera.xyz + ray * middle, cb0.sunDirection.xyz);
-  return cb0.sun.rgb * (seen / float(count) * rays * sunPhase(dot(cb0.sunDirection.xyz, view)));
+  return cb0.sun.rgb * (seen / float(count) * sunPhase(dot(cb0.sunDirection.xyz, view)));
 }
 
 #if !SUN_MAPS
@@ -242,6 +243,8 @@ void main() {
   vec3 p = cb0.camera.xyz + ray * mix(from, to, cb0.grid.w);
 
   float density = cb0.air.x * exp(-max(p.y - cb0.air.z, 0.0) * cb0.air.y);
+  // Clear air near the camera keeps a veil off the characters close to it.
+  if (cb0.shape.y > 0.0) density *= smoothstep(0.0, 2.0 * cb0.shape.y, middle);
   vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view);
 #if SUN_MAPS
   light += localLights(p, uv, to - from);

@@ -134,6 +134,11 @@ fog:
   # The part of that light, as a factor of its mean over all directions, which the air leaves out. It keeps dark places
   # far from the sun clear, and the glow around the sun stays.
   clear: 0.0
+  # The contrast of the beams, 0 for the plain sum of the light in the air. The mean over the view stays about the same,
+  # thus 2 or 3 makes thin air show its beams with dark gaps between them.
+  shafts: 0
+  # The depth in metres at which the air has half of its density. It keeps a veil off characters close to the camera.
+  start: 0
   # The part of the key light's colour that turns to grey in the air.
   whiten: 0.15
   # The strength of the halo in the air around lamps and torches, and the largest radius of a light that counts as a
