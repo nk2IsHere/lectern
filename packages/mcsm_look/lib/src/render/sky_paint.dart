@@ -128,6 +128,7 @@ final class SkyPaint {
         ..[3] += step;
     }
     final now = _grey(r, g, b), opened = _grey(o[0], o[1], o[2]);
+    _lightless = opened < _nothing && now < _nothing && _bright >= _night;
     final least = 0.1 * _bright * scale;
     final full = opened > least ? opened : least;
     var by = full > 0 ? now / full : 1.0;
@@ -154,6 +155,13 @@ final class SkyPaint {
       _factor[i] = by * hue;
     }
   }
+
+  /// Whether the scene has given its dome no light since it opened, in the mood
+  /// of a day. What lights the original sky is unknown then, and the look leaves
+  /// that sky alone. A night's mood paints a black sky blue.
+  bool get lightless => _lightless;
+  bool _lightless = false;
+  static const _nothing = 1e-5;
 
   /// Half the side of a disc's square, as the tangent of its angle.
   static const _half = 0.03;

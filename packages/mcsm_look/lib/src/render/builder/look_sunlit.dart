@@ -156,7 +156,8 @@ extension _TtSunlit on LookPasses {
       ..textures = Expando('sunlit textures')
       ..light = light == null ? null : _Sunlit(light)
       ..sky = sky;
-    _domeParams = null;
+    _domeParams.clear();
+    _skyLeft = false;
   }
 
   /// Whether the look lights an opaque set with the base texture [diffuse] in

@@ -48,7 +48,8 @@ final class _OverState {
   /// it was made for.
   Uint8List? dust;
   BakedSceneLight? dustOf;
-  double dustExposure = 0;
+  double dustExposure = 0, dustBright = 1;
+  final glowing = Expando<bool>('glowing smoke');
   final dusts = HashMap<String, bool>();
 
   /// The seconds that the scene has run, for the waves.
@@ -127,6 +128,30 @@ extension _TtOver on LookPasses {
               ?.dust ??
           false);
 
+  /// Whether the puffs of [b] have a light of their own, as those that are nearly
+  /// white in a dark scene. The game makes fire of smoke that way. In a bright
+  /// scene such smoke is lit. The emitter keeps the answer of its first puffs.
+  bool _glows(ParticleBucket b) {
+    if (_over.dustBright >= 0.75 || b.count == 0) return false;
+    // alloc: once per emitter
+    return _over.glowing[b.key] ??= _brightest(b.vertices) >= 0.6;
+  }
+
+  // alloc-cold: once per emitter.
+  static double _brightest(Uint8List vertices) {
+    final d = ByteData.sublistView(vertices);
+    var most = 0.0;
+    for (var at = _colourAt; at + 12 <= d.lengthInBytes; at += _quadBytes) {
+      for (var i = 0; i < 3; i++) {
+        most = math.max(most, d.getFloat32(at + i * 4, Endian.little));
+      }
+    }
+    return most;
+  }
+
+  /// The bytes of a puff's six vertices and the colour's place in the first.
+  static const _quadBytes = 6 * 72, _colourAt = 40;
+
   /// The sprite block of smoke and dust in the light of the scene.
   Uint8List _dustSprite(double exposure) {
     final o = _over, light = _sunlit!.light;
@@ -150,6 +175,7 @@ extension _TtOver on LookPasses {
     final bright = math.pow(most, 1 / 2.2).clamp(0.3, 1).toDouble();
     _over
       ..dustOf = l
+      ..dustBright = bright
       ..dustExposure = exposure;
     return _over.dust = frameSpriteBlock(
       [for (final v in c) bright * math.pow(v / most, 1 / 2.2), 1],
