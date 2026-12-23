@@ -41,6 +41,7 @@ precision highp int;
 layout(constant_id = 0) const float ENV_KEY_LIGHT = 0.0;
 layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
 layout(constant_id = 8) const float REFLECT = 0.0;
+#define FORM 0.0
 #define MIRROR_NOW 1
 
 uniform texture2D Sampler_sMaterialInput0;

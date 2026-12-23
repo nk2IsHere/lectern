@@ -21,7 +21,8 @@ DepthEffect? _formDraw(
   ProgramKey key,
   LookMaterial form,
 ) {
-  if (!litDraws(key, form, surfaceValues(f, d)!, d.passBlendMode)) return null;
+  final values = surfaceValues(f, d)!;
+  if (!litDraws(key, form, values, d.passBlendMode)) return null;
   final had = _clusteredDraw(f, d, key, form);
   return had == null
       ? null
@@ -31,6 +32,8 @@ DepthEffect? _formDraw(
           form,
           bounce: f.builder.surfaceLight?.bounce != null,
           reflect: reflectOf(f.surfaces),
+          values: values,
+          ranged: _hasRange(f, d, values, form),
         );
 }
 

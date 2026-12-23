@@ -121,6 +121,9 @@ vec3 litPlace(LitGrid g, LitCells c, vec3 position, int i) {
   return position + g.u * away.x + g.v * away.y;
 }
 
+// The first of these places for the pixel itself, which [litPixel] sets.
+vec3 litFirst;
+
 // The key light on the pixel's cells by one compare each with the depth of
 // the first cascade that holds the pixel, the share of the cells in the
 // light in w and the colour that glass gives that light in rgb. The place is
@@ -205,9 +208,15 @@ vec3 keyColour = vec3(1.0);
 void litKey(LitMaterial m, LitGrid g, LitCells cells, vec3 position, vec3 toEye, vec3 toX, vec3 toY,
             float ao, inout float keyShadow, inout LitSum sum) {
   vec3 l = LightEnv.sLightEnvKeyDirection;
-  vec4 through = litKeyShadow(g, cells, position, m.side, toX, toY);
-  float shadow = through.w;
+  // A relief must not light a side that faces away.
+  float front = smoothstep(0.0, 0.05, dot(l, m.side));
+  float wrap = clamp(clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * front * LightEnv.sLightEnvKeyWrap.x + LightEnv.sLightEnvKeyWrap.y, 0.0, 1.0);
   float strength = LightEnv.sLightEnvKeyShadowModulatedIntensity;
+  // A side that the light does not reach needs no shadow, but for one that
+  // darkens the other lights.
+  vec4 through = vec4(1.0);
+  if (wrap > 0.0 || front > 0.0 || strength > 0.0) through = litKeyShadow(g, cells, position, m.side, toX, toY);
+  float shadow = through.w;
   if (strength > 0.0) {
     float facing = clamp(dot(l, m.side), 0.0, 1.0);
     keyShadow = min(exp2(log2(max(facing * (shadow - 1.0) + 1.0, 0.00001)) * strength), 1.0);
@@ -217,10 +226,6 @@ void litKey(LitMaterial m, LitGrid g, LitCells cells, vec3 position, vec3 toEye,
   float visible = LightEnv.sKeyLightHBAOParam * (min(ao, shadow) - shadow) + shadow;
   vec3 light = LightEnv.sLightEnvKeyColor * unpackUnorm4x8(Scene.lookSun).rgb *
                (2.0 * LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x) * through.rgb;
-  // A relief must not light a side that faces away.
-  float front = smoothstep(0.0, 0.05, dot(l, m.side));
-  float facing = clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * front;
-  float wrap = clamp(facing * LightEnv.sLightEnvKeyWrap.x + LightEnv.sLightEnvKeyWrap.y, 0.0, 1.0);
   float falls = visible;
 #ifdef OPEN_WATER
   // The light beside a shadow comes into the water under it.
@@ -245,7 +250,7 @@ void litKey(LitMaterial m, LitGrid g, LitCells cells, vec3 position, vec3 toEye,
 float litHardLocal(LitGrid g, LitCells cells, Projection p, vec3 light, uint layer, vec3 position, vec3 side) {
   float open = 0.0;
   for (int i = 0; i < cells.count; i++) {
-    vec4 from = vec4(litPlace(g, cells, position, i) + side * 0.03 - light, 1.0);
+    vec4 from = vec4((i == 0 ? litFirst : litPlace(g, cells, position, i)) + side * 0.03 - light, 1.0);
     float iw = 1.0 / max(dot(from, p.w), 0.0001);
     vec2 at = clamp(vec2(dot(from, p.u), dot(from, p.v)) * iw, 0.0, 1.0) * p.atlas.xy + p.atlas.zw;
     vec4 stored = textureLod(sampler2DArray(Sampler_sEVSMShadow0, Sampler_sEVSMShadow0_S), vec3(at, float(layer)), 0.0);
@@ -274,7 +279,7 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
     if (hi16(c.z) == 0.0) return;
     // A glowing block gives a texel one shade.
     if (cells.count == 1) {
-      toLight = head.xyz - litPlace(g, cells, position, 0);
+      toLight = head.xyz - litFirst;
       d2 = dot(toLight, toLight);
       if (d2 * invRadius * invRadius >= 1.0) return;
     }
@@ -292,6 +297,9 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   if (cone <= 0.0) return;
   float falloff = exp2(log2(1.0 - min(abs(invRadius) * d2 * rd, 1.0)) * hi16(shape));
   uvec4 info = LightEnvDataHigh.sLightEnvShadowViewportData[int(i)];
+  float wrap = clamp(clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
+  // A light behind the side needs no shadow, but for one that darkens others.
+  if (wrap <= 0.0 && dot(m.normal, l) <= 0.0 && (info.z == 65535u || hi16(info.w) <= 0.0)) return;
   vec3 gobo = vec3(1.0);
   float shadow = 1.0;
   if (int(info.z) != 65535) {
@@ -299,15 +307,17 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
     vec4 from = vec4(-toLight, 1.0);
     float iw = 1.0 / max(dot(from, p.w), 0.0001);
     vec2 at = vec2(dot(from, p.u), dot(from, p.v)) * iw;
-    vec4 fx = vec4(toX - toLight, 1.0), fy = vec4(toY - toLight, 1.0);
-    vec2 gx = vec2(dot(fx, p.u), dot(fx, p.v)) / max(dot(fx, p.w), 0.0001) - at;
-    vec2 gy = vec2(dot(fy, p.u), dot(fy, p.v)) / max(dot(fy, p.w), 0.0001) - at;
-    uint goboLayer = (info.z >> 8) & 0xffu;
+    uint goboLayer = (info.z >> 8) & 0xffu, layer = info.z & 0xffu;
+    vec2 gx = vec2(0.0), gy = vec2(0.0);
+    if (goboLayer != 255u || layer != 255u && !cells.hard) {
+      vec4 fx = vec4(toX - toLight, 1.0), fy = vec4(toY - toLight, 1.0);
+      gx = vec2(dot(fx, p.u), dot(fx, p.v)) / max(dot(fx, p.w), 0.0001) - at;
+      gy = vec2(dot(fy, p.u), dot(fy, p.v)) / max(dot(fy, p.w), 0.0001) - at;
+    }
     if (goboLayer != 255u) {
       gobo = textureGrad(sampler2DArray(Sampler_sLightEnvShadowGoboMap, Sampler_sLightEnvShadowGoboMap_S),
                          vec3(at, float(goboLayer)), gx, gy).rgb;
     }
-    uint layer = info.z & 0xffu;
     if (layer != 255u && cells.hard) {
       shadow = litHardLocal(g, cells, p, head.xyz, layer, position, m.side);
     } else if (layer != 255u) {
@@ -316,7 +326,7 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
                                 vec3(atlas, float(layer)), gx * p.atlas.xy, gy * p.atlas.xy);
 #if CIN_LIGHTING
       if (Scene.lookLight.w > 0.0) {
-        from.xyz = litPlace(g, cells, position, 0) - head.xyz;
+        from.xyz = litFirst - head.xyz;
         iw = 1.0 / max(dot(from, p.w), 0.0001);
         atlas = clamp(vec2(dot(from, p.u), dot(from, p.v)) * iw, 0.0, 1.0) * p.atlas.xy + p.atlas.zw;
         stored = textureLod(sampler2DArray(Sampler_sEVSMShadow0, Sampler_sEVSMShadow0_S), vec3(atlas, float(layer)), 0.0);
@@ -337,7 +347,6 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   if (visible <= 0.0) return;
   vec3 colour = unpackUnorm4x8(c.x).rgb;
   vec3 light = colour * colour * gobo * (lo16(c.z) * visible * falloff * cone * Scene.lookLight.y);
-  float wrap = clamp(clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   sum.diffuse += m.diffuse * light * wrap;
   // A glowing block is larger than a point, whose highlight would be a star.
   float gleam = c.y == 0xffffffffu ? 0.12 : 1.0;
@@ -364,6 +373,8 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
 
 LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   LitSum sum = LitSum(vec3(0.0), vec3(0.0), 0.0);
+  LitCells cells = litCells(g);
+  litFirst = litPlace(g, cells, position, 0);
   // The dark of a contact, one value per texel (bodies/view_open.glsl). It is
   // weak on a character, whose face must stay clear.
   float contact = 1.0;
@@ -385,7 +396,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
     contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
 #else
 #if BOUNCE
-    seen = min(seen, blockOpen(litPlace(g, litCells(g), position, 0), position, m.side, hidden));
+    seen = min(seen, blockOpen(litFirst, position, m.side, hidden));
 #endif
     contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0);
 #endif
@@ -397,7 +408,6 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float ao = 1.0;
 #endif
   vec3 toX = dFdxCoarse(position), toY = dFdyCoarse(position);
-  LitCells cells = litCells(g);
   float keyShadow = 1.0;
   if (FEATURE(ENV_KEY_LIGHT)) litKey(m, g, cells, position, toEye, toX, toY, ao, keyShadow, sum);
   vec2 depthParameters = texelFetch(sLightEnvDepthParameters, 0).xy;
@@ -410,24 +420,28 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float blocks = float((Scene.lookSkin >> 12u) & 15u) / 15.0;
   if (alone && blocks <= 0.0) mask = uvec4(0u);
 #endif
-  for (int word = 0; word < 4; word++) {
-    uint bits = mask[word];
-    while (bits != 0u) {
-      int bit = findLSB(bits);
-      bits &= ~(1u << uint(bit));
-#if CIN_LIGHTING
-      if (alone && LightEnvDataHigh.sLightEnvColorData[bit + word * 32].y != 0xffffffffu) continue;
-#endif
-      litLocal(uint(bit + word * 32), m, g, cells, position, toEye, toX, toY, ao, keyShadow, sum);
+  // One loop over the four words, as a loop inside of another one would put the
+  // whole light into the program four times.
+  uint bits = mask.x;
+  for (int word = 0; word < 4;) {
+    if (bits == 0u) {
+      word++;
+      bits = word == 1 ? mask.y : word == 2 ? mask.z : mask.w;
+      continue;
     }
+    int bit = findLSB(bits);
+    bits &= bits - 1u;
+#if CIN_LIGHTING
+    if (alone && LightEnvDataHigh.sLightEnvColorData[bit + word * 32].y != 0xffffffffu) continue;
+#endif
+    litLocal(uint(bit + word * 32), m, g, cells, position, toEye, toX, toY, ao, keyShadow, sum);
   }
 #ifndef OPEN_WATER
   float under = float(Scene.lookCaustics >> 24u) / 126.0;
   if (under > 0.0) {
     under *= mix(0.15, 1.0, step(0.7, m.side.y));
     // The first cell of the pixel. Without a style of cells it is a texel.
-    vec3 place = litPlace(g, cells, position, 0);
-    float line = causticsAt(place.xz + place.y * 0.3, Scene.sMaterialSceneTime, length(toX) + length(toY));
+    float line = causticsAt(litFirst.xz + litFirst.y * 0.3, Scene.sMaterialSceneTime, length(toX) + length(toY));
     sum.diffuse *= 1.0 + under * (2.2 * line - 0.5);
   }
 #endif
@@ -447,7 +461,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float lamps = alone ? blocks : LightCin.sLightCinLightEnvIntensity;
   sum.diffuse *= lamps;
   sum.specular *= lamps;
-  float cin = cinShadow(Scene.lookLight.w > 0.0 ? litPlace(g, cells, position, 0) : position);
+  float cin = cinShadow(Scene.lookLight.w > 0.0 ? litFirst : position);
   if (Scene.lookLight.w > 0.0) cin = litSkin(cin);
   float rig = float(Scene.lookSun >> 24u) / 63.0;
   litCin(m, vec4(LightCin.sLightCinColor0, LightCin.sLightCinDiffuseIntensity0 * rig),
@@ -554,7 +568,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
     }
   }
   vec3 sky = seen.rgb;
-  if (seen.a < 0.99) {
+  if (seen.a < 0.99 && share != vec3(0.0)) {
     vec3 brightness = mix(vec3(grey), around, 0.5);
 #ifdef OPEN_WATER
     // The water shows the sky over a place in the shade too, whose brightness

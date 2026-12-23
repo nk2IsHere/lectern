@@ -25,6 +25,7 @@ import '../materials/t3_material.dart';
 import '../shader_index.dart';
 import '../sky_paint.dart';
 import '../surface_look.dart';
+import '../texture_range.dart' show BrightnessRange;
 import 'agent_reads.dart';
 import 'card_effect.dart';
 import 'clustered_effect.dart';

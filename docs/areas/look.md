@@ -394,6 +394,10 @@ bits of the standard block that the shipped programs leave at zero (`SurfaceBits
 BufferScene that only the exe's line drawing and its old fog read (`SurfaceLight`, `bodies/look_values.glsl`). Other
 surfaces than the last frame's make every mesh draw anew (`takeSurfaces`).
 
+The constant `FORM` of `mesh_lit` leaves out what an opaque block or an opaque plant never needs (`litFormOf`). A block
+is a material whose table entry has no glow, no glass, no part of a texture that glows and no atlas, over a texture with
+a range of brightness. A plant is the same with light through its leaves. Every other material draws with the form 0.
+
 `mesh_lit` works like this.
 
 - **Texels** (`bodies/lit_material.glsl`). The brightness of a texel gives its height and its roughness, linear from the
@@ -952,9 +956,9 @@ programs, while another scene shows.
   that fades, waits in its frame. The list leaves out the states whose vertex stage is from an episode's library, 51 of
   `mesh_lit` and `mesh_water` in S2, which the warm-up makes. The compute programs of the bounce light are made on the UI
   thread.
-- The look needs 356 states of the app's programs in both seasons with every option at its default, 299 of them of
-  `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 113 pixel programs with their constants. The eight programs of
-  `mesh_sunlit` have 16 states. A scene has up to 65 states, most of the heavy ones. The constant `ENV_KEY_LIGHT` alone
+- The look needs 423 states of the app's programs in both seasons with every option at its default, 366 of them of
+  `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 145 pixel programs with their constants. The eight programs of
+  `mesh_sunlit` have 16 states. A scene has up to 77 states, most of the heavy ones. The constant `ENV_KEY_LIGHT` alone
   makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in the uniform block could take its place.
   Its cost on the GPU is not measured.
 - The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the

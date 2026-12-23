@@ -1,16 +1,17 @@
 #version 460 core
 #extension GL_EXT_samplerless_texture_functions : require
 // vertex mesh/mesh_clustered.vert
-// The physically based pixel stage of a standard material, which a
-// build-time mod's look chooses in the place of mesh_clustered. It takes the
-// same lights with a GGX highlight, a reflection of the sky, light through
-// leaves and the values that the look's table gives the base texture. The
-// second target receives the glow in x, the share of a bright highlight in y
-// and 1 in z for a surface that mirrors the screen (post/mirror_marks.frag). AIR is the form of a blended surface, which takes the look's air at
-// its own depth. With SHIPPED it keeps the light of mesh_clustered. GLASS is
-// the form of a see-through pane, which refracts the scene behind it. REFLECT
-// shows the scene in smooth surfaces (bodies/look_mirror.glsl). BOUNCE takes
-// the light of the surroundings from the look (bodies/look_sides.glsl).
+// The physically based pixel stage of a standard material, which a build-time
+// mod's look chooses in the place of mesh_clustered. It takes the same lights
+// with a GGX highlight, a reflection of the sky, light through leaves and the
+// values that the look's table gives the base texture. The second target
+// receives the glow in x, the share of a bright highlight in y and 1 in z for
+// a surface that mirrors the screen (post/mirror_marks.frag). AIR is the form
+// of a blended surface, which takes the look's air at its own depth. With
+// SHIPPED it keeps the light of mesh_clustered. GLASS is the form of a
+// see-through pane, which refracts the scene behind it. REFLECT shows the
+// scene in smooth surfaces (bodies/look_mirror.glsl). BOUNCE takes the light
+// of the surroundings from the look (bodies/look_sides.glsl).
 precision highp float;
 precision highp int;
 
@@ -51,6 +52,10 @@ layout(constant_id = 6) const float ADDS = 0.0;
 layout(constant_id = 7) const float SHIPPED = 0.0;
 #endif
 layout(constant_id = 8) const float REFLECT = 0.0;
+// 1 for a block and 2 for one that lets light through, such as leaves. Both are
+// opaque and have no glow of the table's own, no glass and the range of a
+// texture of one block (mcsm_look's litFormOf).
+layout(constant_id = 9) const float FORM = 0.0; // values 0 1 2
 // A blended form draws after the copy of this frame's scene.
 #define MIRROR_NOW (AIR || GLASS)
 
@@ -177,6 +182,7 @@ layout(location = 7) in vec4 ambientSpecular; // COLOR1
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 
+#define SURFACE_OPAQUE (FORM != 0.0)
 #include "bodies/standard_surface.glsl"
 #if MAPS
 #include "bodies/lit_moving.glsl"
@@ -295,7 +301,7 @@ void main() {
   // A see-through surface keeps its highlights at their full strength. The
   // colour is weighted by the alpha when it is blended.
   float shine = dot(light.specular, vec3(0.3, 0.59, 0.11));
-  if (standardHas(STANDARD_ALPHA_BLEND)) {
+  if (litHas(STANDARD_ALPHA_BLEND)) {
     float alpha = clamp(m.alpha + min(shine, 1.0) * (1.0 - m.alpha), 0.001, 1.0);
     colour = (colour * m.alpha + light.specular) / alpha;
     m.alpha = alpha;

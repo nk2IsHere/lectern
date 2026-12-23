@@ -137,6 +137,27 @@ void main() {
     expect((y & 4095, y >> 12), (2048, 4095));
   });
 
+  test('a form of mesh_lit stands for a material without any more', () {
+    final m = _material();
+    expect(litFormOf(m, const SurfaceValues()), 1);
+    expect(litFormOf(_material(blended: true), const SurfaceValues()), 0);
+    expect(litFormOf(m, const SurfaceValues(metalness: 0.4)), 1);
+    expect(litFormOf(m, const SurfaceValues(subsurface: 0.1)), 2);
+    for (final v in const [
+      SurfaceValues(mixed: true),
+      SurfaceValues(inverted: true),
+      SurfaceValues(emissive: 1),
+      SurfaceValues(emissiveArea: [0, 0, 1, 1]),
+      SurfaceValues(glass: GlassValues(reflectance: 0, refraction: 8)),
+    ]) {
+      expect(litFormOf(m, v), 0);
+    }
+    expect(
+      File('$effectsDir/mesh/mesh_lit.frag').readAsStringSync(),
+      contains('constant_id = 9) const float FORM = 0.0; // values 0 1 2'),
+    );
+  });
+
   test('the range of a texture is where the normal map leaves room', () {
     final block = Uint8List(standardBlockRows * 16);
     SurfaceBits.pack(
