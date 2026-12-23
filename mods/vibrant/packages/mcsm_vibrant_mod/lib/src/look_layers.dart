@@ -79,12 +79,18 @@ class LookLayers {
     final likeEdits = place == null
         ? null
         : _entry(editedScenes, '$place', editsFile);
+    final named = own?['mood'] ?? like?['mood'];
     final mood =
         ownEdits?['mood'] ??
         own?['mood'] ??
         likeEdits?['mood'] ??
         like?['mood'] ??
         (displayValues ? bakedMood : null);
+    // The scene's values were found over its own mood. Under another one that
+    // the editor chose they would hide most of it.
+    final other = mood != null && named != null && '$mood' != '$named';
+    Map<Object?, Object?> fitted(Map<Object?, Object?>? own) =>
+        other ? _ofPlace(_sections(own)) : _sections(own);
     final light = _map(read(bounceFile), bounceFile);
     final lit = _section(light, 'scenes', bounceFile);
     const defaults = LookLayerKind.defaults, own_ = LookLayerKind.scene;
@@ -116,14 +122,14 @@ class LookLayers {
           _section(lit, scene, bounceFile),
           '$bounceFile: $scene',
         ),
-        LookLayer(own_, _sections(like), '$scenesFile: $scene'),
+        LookLayer(own_, fitted(like), '$scenesFile: $scene'),
         LookLayer(
           own_,
           _sections(likeEdits),
           '$editsFile: $place',
           edited: true,
         ),
-        LookLayer(own_, _sections(own), '$scenesFile: $scene'),
+        LookLayer(own_, fitted(own), '$scenesFile: $scene'),
         LookLayer(
           own_,
           _sections(ownEdits),
@@ -168,6 +174,22 @@ class LookLayers {
   }
 
   static const _none = <Object?, Object?>{};
+
+  /// The values of a scene that belong to its place and not to its mood, such
+  /// as the side on which its walls are lit.
+  static const placeKeys = {
+    'relight.toward', 'relight.key', 'relight.lamps', //
+    'fog.base', 'fog.beam_from', 'water.depth', //
+  };
+
+  static Map<Object?, Object?> _ofPlace(Map<Object?, Object?> sections) => {
+    for (final MapEntry(key: section, value: own) in sections.entries)
+      if (own is Map)
+        section: {
+          for (final MapEntry(:key, :value) in own.entries)
+            if (placeKeys.contains('$section.$key')) key: value,
+        },
+  };
 
   /// The last text of each file with its map. A drag in the editor reads all
   /// the files again many times a second, and only the edits differ.

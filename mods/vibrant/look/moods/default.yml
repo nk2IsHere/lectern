@@ -128,6 +128,8 @@ fog:
   # The strength of the light from all sides in the air, in the colour of the scene's fog or of its ambient light. It
   # gives the haze of the distance its colour.
   ambient: 0.35
+  # The factors of the colour of that light, which is the colour of the fog.
+  colour: [1.0, 1.0, 1.0]
   # The strength of the beams of the key light and of spot lights that are too large for a lamp. The moods of
   # scenes with a sky raise it.
   sun: 1.0

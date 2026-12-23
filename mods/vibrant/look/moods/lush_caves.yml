@@ -1,0 +1,39 @@
+# A cave full of moss and glow berries. Warm lamps, yellow green light in the air and a soft shade.
+bloom: {bright: 0, highlights: 0.3, glow: 2.2, core: 2}
+grade: {share: 0.3, contrast: 1.12, saturation: 1.45}
+exposure: {compensation: 0}
+light: {sun: 0.25, sun_tint: [1, 1, 1], ambient: [1.55, 1.7, 1.25], through: 0.8, blocks: 1.9, faces_blocks: 0.7, rig: 0.85}
+shadow: {skin: 0.6}
+fog: {density: 0.0032, scene_share: 0, height_falloff: 0.02, sun: 0, sun_tint: [1, 1, 0.7], ambient: 0.5, whiten: 0, anisotropy: 0.4, clear: 0.3, shafts: 0, even: 0.5, cells: 0.5, hides: 0.3, start: 5, lamps: 5, distance: 70, sky: 0}
+sky:
+  share: 1.0
+  zenith: [0.02, 0.032, 0.014]
+  horizon: [0.02, 0.032, 0.014]
+  blend: 0.4
+  halo: 0
+  halo_colour: [1, 0.8, 1]
+  stars: 0
+  cloud_sun: [0.044, 0.07, 0.031]
+  cloud_shade: [0.022, 0.035, 0.015]
+  haze: 0.14
+  haze_from: 15
+relight:
+  sun: [0, 0, 0]
+  zenith: [0.026, 0.042, 0.018]
+  horizon: [0.03, 0.048, 0.021]
+  ground: [0.07, 0.07, 0.02]
+  shade: 0.45
+  bounce: 0.8
+  most: 3
+  leaves: 3
+  lamps: 1
+  faces: 0.35
+  faces_tint: 0.6
+  warmth: 1.3
+  lamp_hue: 0.3
+  reach: 1.3
+  mist_share: 0.9
+  mist: 0.6
+  rich: 1.3
+  own_hue: 0.8
+bounce: {on: true}

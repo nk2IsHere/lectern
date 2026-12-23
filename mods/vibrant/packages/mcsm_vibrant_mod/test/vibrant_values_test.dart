@@ -80,7 +80,15 @@ light: {ambient: [1, 2, 3]}
       'baked_light',
       for (final v in scenes.values) ?(v as Map)['mood'],
     };
-    expect(used, moods);
+    // Some moods have no scene yet. They are a start for the editor.
+    expect(moods, containsAll(used));
+    for (final mood in moods) {
+      VibrantValues.read(
+        (f) => f == 'scenes.yml' ? 'adv_a: {mood: $mood}' : shipped(f),
+        'adv_a',
+        displayValues: false,
+      );
+    }
     for (final scene in scenes.keys) {
       VibrantValues.read(shipped, '$scene', displayValues: false);
     }
@@ -100,6 +108,31 @@ light: {ambient: [1, 2, 3]}
     final v = of('{like: adv_a, light: {blocks: 1}}');
     expect((v.rig, v.sun, v.blocks), (0.5, 2, 1));
     expect(() => of('{like: adv_c}'), throwsFormatException);
+  });
+
+  test('another mood from the editor leaves the place of the scene alone', () {
+    Map<String, Object?> of(String? edits) => LookLayers.read(
+      (f) => switch (f) {
+        'scenes.yml' =>
+          'adv_a: {mood: day, sky: {haze: 3}, '
+              'relight: {toward: [1, 0, 0], shade: 0.2}}\nadv_b: {like: adv_a}\n',
+        'moods/day.yml' => 'sky: {haze: 1}',
+        'moods/night.yml' => 'sky: {haze: 2}\nrelight: {shade: 0.5}',
+        _ => '',
+      },
+      'adv_b',
+      displayValues: false,
+      edits: edits,
+    ).values().map((k, v) => MapEntry(k, v.$1));
+    expect(of(null)['sky.haze'], 3);
+    expect(of('scenes: {adv_b: {mood: day}}')['sky.haze'], 3);
+    for (final scene in ['adv_a', 'adv_b']) {
+      final v = of('scenes: {$scene: {mood: night, fog: {density: 9}}}');
+      expect(v['sky.haze'], 2);
+      expect(v['relight.shade'], 0.5);
+      expect(v['relight.toward'], [1, 0, 0]);
+      expect(v['fog.density'], 9);
+    }
   });
 
   test('a mood without a share of its own keeps the shipped grading', () {

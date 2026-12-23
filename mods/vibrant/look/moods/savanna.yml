@@ -1,0 +1,41 @@
+# Dry grassland in the late afternoon. Golden light, long shadows and a dusty, warm horizon.
+bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
+grade: {share: 0.5, contrast: 1.1, saturation: 1.4}
+light: {sun: 1.65, sun_tint: [1.477, 0.985, 0.565], ambient: [1.595, 1.5, 1.47], through: 1.3, blocks: 0.5, faces_blocks: 0.4, rig: 1.2}
+shadow: {skin: 0.72}
+fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 9, sun_tint: [1, 0.96, 0.85], ambient: 0, whiten: 0, anisotropy: 0.4, clear: 0.6, shafts: 2, even: 0, cells: 0.5, hides: 0, start: 5, lamps: 1, distance: 60, sky: 0}
+sky:
+  share: 1.0
+  zenith: [0.07, 0.18, 0.52]
+  horizon: [0.62, 0.52, 0.5]
+  blend: 0.18
+  warm: [1.2, 0.75, 0.4]
+  warm_share: 0.6
+  warm_width: 80
+  warm_height: 0.2
+  halo: 0.7
+  halo_colour: [1, 0.75, 0.42]
+  stars: 0
+  haze: 0.08
+  haze_from: 60
+relight:
+  sun: [4.147, 2.535, 1.223]
+  toward: [-0.68, 0.3, 0.67]
+  zenith: [0.165, 0.23, 0.353]
+  horizon: [0.319, 0.32, 0.319]
+  ground: [0.2, 0.13, 0.06]
+  shade: 0.35
+  bounce: 0.35
+  most: 0.7
+  leaves: 3
+  lamps: 1
+  faces: 0.45
+  faces_tint: 0.6
+  warmth: 0.4
+  lamp_hue: 0.55
+  reach: 1.3
+  mist_share: 0.45
+  mist: 0.4
+  rich: 1.2
+  own_hue: 0.4
+bounce: {on: true}

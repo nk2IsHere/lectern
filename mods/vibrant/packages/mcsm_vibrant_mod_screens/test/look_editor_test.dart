@@ -311,8 +311,8 @@ void main() {
   ) async {
     await show(tester);
     final base = values('adv_beaconTown').fog;
-    await tester.ensureVisible(find.byKey(const ValueKey('Light Shafts')));
-    await tester.drag(slider('Light Shafts'), const Offset(30, 0));
+    await tester.ensureVisible(find.byKey(const ValueKey('Beam Strength')));
+    await tester.drag(slider('Beam Strength'), const Offset(30, 0));
     await tester.pump(LookEdits.delay);
     final more = values('adv_beaconTown').fog;
     expect(more.sun, greaterThan(base.sun));
@@ -396,12 +396,12 @@ void main() {
   // Writes frames of the editor for a look by eye.
   final shots = Platform.environment['MCSM_SHOTS'];
   testWidgets('shots', skip: shots == null, (tester) async {
-    for (final (name, topic) in const [('first', null), ('tune', 'Air')]) {
+    for (final (name, topic) in const [('first', null), ('tune', 'Fog')]) {
       await show(tester);
       if (topic != null) {
         await tester.tap(find.text(topic));
         await tester.pump();
-        await tester.drag(slider('Light Shafts'), const Offset(25, 0));
+        await tester.drag(slider('Fog Amount'), const Offset(25, 0));
         await tester.pump(LookEdits.delay);
       }
       await tester.pumpAndSettle();

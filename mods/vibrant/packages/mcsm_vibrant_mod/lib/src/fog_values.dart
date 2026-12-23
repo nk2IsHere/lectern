@@ -28,6 +28,9 @@ class FogValues {
   /// up to 1, and their width in metres.
   double rays = 0, rayWidth = 2;
 
+  /// The factors of the colour that the light from all sides has in the air.
+  List<double> colour = const [1, 1, 1];
+
   /// A light from far above that only the air shows, and the direction
   /// towards it.
   List<double> beam = const [0, 0, 0], beamFrom = const [0, 1, 0];
@@ -92,6 +95,8 @@ class FogValues {
     switch (name) {
       case 'sun_tint':
         sunTint = value;
+      case 'colour':
+        colour = value;
       case 'beam':
         beam = value;
       case 'beam_from':
@@ -110,11 +115,12 @@ class FogValues {
   double scatteringOf(double fog, double start, double opacity) {
     // A scene whose fog starts far away has clear air near the camera.
     final near = start > 0 ? 10 / (10 + start) : 1.0;
-    final sum = density + sceneShare * fog * math.ln2 * opacity * near;
-    return sum < _densest ? sum : _densest;
+    final scene = sceneShare * fog * math.ln2 * opacity * near;
+    final left = math.max(_densest - density, 0.0);
+    return density + (scene < left ? scene : left);
   }
 
-  /// The largest scattering per metre. 50 metres of this air hide half of
-  /// what is behind them.
+  /// The scattering per metre up to which the scene's own fog counts. 50
+  /// metres of this air hide half of what is behind them.
   static const _densest = 0.014;
 }

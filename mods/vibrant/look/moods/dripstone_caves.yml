@@ -1,0 +1,39 @@
+# A dry cave of brown stone. Hardly any light but that of torches, warm close to them and black behind.
+bloom: {bright: 0, highlights: 0.3, glow: 2.2, core: 2}
+grade: {share: 0.3, contrast: 1.2, saturation: 1.25}
+exposure: {compensation: -0.1}
+light: {sun: 0.25, sun_tint: [1, 1, 1], ambient: [1.2, 1.1, 1], through: 0.8, blocks: 1.9, faces_blocks: 0.7, rig: 0.85}
+shadow: {skin: 0.6}
+fog: {density: 0.0014, scene_share: 0, height_falloff: 0.02, sun: 0, sun_tint: [1, 1, 1], ambient: 0.25, whiten: 0, anisotropy: 0.4, clear: 0.6, shafts: 0, even: 0.25, cells: 0.5, hides: 0.15, start: 5, lamps: 5, distance: 70, sky: 0}
+sky:
+  share: 1.0
+  zenith: [0.02, 0.015, 0.012]
+  horizon: [0.02, 0.015, 0.012]
+  blend: 0.4
+  halo: 0
+  halo_colour: [1, 0.8, 1]
+  stars: 0
+  cloud_sun: [0.044, 0.033, 0.026]
+  cloud_shade: [0.022, 0.017, 0.013]
+  haze: 0.08
+  haze_from: 20
+relight:
+  sun: [0, 0, 0]
+  zenith: [0.026, 0.019, 0.016]
+  horizon: [0.03, 0.022, 0.018]
+  ground: [0.02, 0.014, 0.008]
+  shade: 0.32
+  bounce: 0.8
+  most: 3
+  leaves: 3
+  lamps: 1
+  faces: 0.35
+  faces_tint: 0.6
+  warmth: 1.4
+  lamp_hue: 0.3
+  reach: 1.3
+  mist_share: 0.9
+  mist: 0.6
+  rich: 1.3
+  own_hue: 0.8
+bounce: {on: true}

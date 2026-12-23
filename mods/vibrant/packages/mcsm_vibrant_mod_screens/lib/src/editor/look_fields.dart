@@ -251,7 +251,7 @@ const lookFields = <LookField>[
     'Density',
     'The light that the air scatters. More of it makes shafts visible and '
         'dark places grey.',
-    most: 0.05,
+    most: 0.08,
     standard: 0,
     curve: 3,
     digits: 4,
@@ -336,10 +336,17 @@ const lookFields = <LookField>[
     most: 0.95,
     standard: 0,
   ),
+  ColourField(
+    'fog.colour',
+    'Fog Colour',
+    'The factors of the colour of the fog, which is that of the shade.',
+    most: 4,
+  ),
   NumberField(
     'fog.ambient',
-    'Light in the Haze',
-    'The light from all sides in the air.',
+    'Fog Brightness',
+    'The light from all sides in the air. At 0 the fog only darkens.',
+    most: 3,
     standard: 0,
   ),
   NumberField(
@@ -352,7 +359,7 @@ const lookFields = <LookField>[
   ),
   NumberField(
     'fog.height_falloff',
-    'Falls Off With Height',
+    'Stays Low',
     'Higher values keep the air near the ground.',
     most: 0.3,
     standard: 0,
