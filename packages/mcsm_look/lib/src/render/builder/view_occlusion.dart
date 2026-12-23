@@ -22,7 +22,7 @@ abstract final class ViewOcclusion {
 
   /// The units of length in which a thing takes light from a place, the largest
   /// reach as a share of the view's height and the steps to each side.
-  static const _reach = 1.25, _most = 0.3, _steps = 4.0;
+  static const _reach = 0.8, _most = 0.3, _steps = 4.0;
 
   /// The lines of a view from which on the passes have half of its size.
   static const _half = 1500;

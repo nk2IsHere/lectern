@@ -348,7 +348,7 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
 
 LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   LitSum sum = LitSum(vec3(0.0), vec3(0.0), 0.0);
-  // The dark of a contact, one step per texel (bodies/view_open.glsl). It is
+  // The dark of a contact, one value per texel (bodies/view_open.glsl). It is
   // weak on a character, whose face must stay clear.
   float contact = 1.0;
 #ifdef OPEN_WATER
@@ -364,12 +364,12 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
     float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
     float seen = viewOpen(way, depth.w, max(scale, 1.0));
 #if CIN_LIGHTING
-    contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0, 0.0);
+    contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
 #else
 #if BOUNCE
     seen = min(seen, blockOpen(litPlace(g, litCells(g), position, 0), m.side));
 #endif
-    contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0, contactGrain(g.at, g.footprint));
+    contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0);
 #endif
   }
 #endif
@@ -416,8 +416,8 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   sum.diffuse *= keyShadow;
   sum.specular *= keyShadow;
 #if !CIN_LIGHTING
-  // A place in the light of the sun or of a lamp loses most of it too.
-  sum.diffuse *= mix(1.0, contact, 0.8);
+  // A place in the light of the sun or of a lamp loses a little of it.
+  sum.diffuse *= mix(1.0, contact, 0.15);
   sum.specular *= contact;
 #endif
 
@@ -495,6 +495,13 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   around *= Scene.lookAmbient.rgb;
 #if BOUNCE
   around = mix(around, own, has);
+#endif
+#if !CIN_LIGHTING
+  // The sun and the lamps outshine a contact, whose dark looks like dirt on a
+  // bright wall.
+  vec3 direct = sum.diffuse, shade = m.diffuse * around;
+  float shone = dot(direct, vec3(0.3, 0.59, 0.11));
+  contact = mix(contact, 1.0, 0.9 * smoothstep(0.03, 0.3, shone / max(shone + dot(shade, vec3(0.3, 0.59, 0.11)), 0.0001)));
 #endif
   around *= contact;
 #if CIN_LIGHTING

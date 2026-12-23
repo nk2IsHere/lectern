@@ -1,51 +1,48 @@
 // The light of the surroundings that contact leaves a place, from the ambient
-// occlusion of post/view_occlusion.frag. A texel of a surface has one value and
-// there are a few steps from the seam of two things to the open, which draws
-// the dark of a corner in pixels.
-const float OPEN_STEPS = 4.0;
+// occlusion of post/view_occlusion.frag. A texel of a surface has one value,
+// which draws the dark of a corner in pixels.
+
+// The depth that a texel [c] of the occlusion holds.
+float viewDepth(vec4 c) { return exp2(dot(c.yz, vec2(255.0, 1.0)) / 255.0 * 16.0) - 1.0; }
 
 // The open share of the texel whose middle is [middle] pixels away. [depth] is
 // that of the pixel and [scale] the pixels of the view to a side of one of the
-// occlusion. Only its pixels on the same side count. The middle of a texel that
-// something covers has the value of the pixel.
+// occlusion. Only its pixels on the same side count. A strip in a seam that
+// finds no dark there takes that of the pixels on both sides of it. It would
+// show as a bright line between them.
 float viewOpen(vec2 middle, float depth, float scale) {
   vec2 turn = vec2(dFdx(depth), dFdy(depth));
   ivec2 last = textureSize(view_occlusion, 0) - 1;
-  for (int turnOf = 0; turnOf < 2; turnOf++) {
-    vec2 at = (gl_FragCoord.xy + middle - 0.5) / scale, base = floor(at), part = at - base;
-    float there = max(depth + dot(turn, middle), 0.01), sum = 0.0, all = 0.0;
-    for (int i = 0; i < 4; i++) {
-      ivec2 to = ivec2(i & 1, i >> 1);
-      vec4 c = texelFetch(view_occlusion, clamp(ivec2(base) + to, ivec2(0), last), 0);
-      float z = exp2(dot(c.yz, vec2(255.0, 1.0)) / 255.0 * 16.0) - 1.0;
-      vec2 near = mix(1.0 - part, part, vec2(to));
-      float weight = (near.x * near.y + 0.001) * step(abs(z - there), 0.02 * there + 0.02);
-      sum += c.x * weight;
-      all += weight;
-    }
-    if (all > 0.0) return sum / all;
-    middle = vec2(0.0);
+  vec2 at = (gl_FragCoord.xy + middle - 0.5) / scale, base = floor(at), part = at - base;
+  float there = max(depth + dot(turn, middle), 0.01), sum = 0.0, all = 0.0;
+  float off = 0.006 * there + 0.012 + 0.75 * scale * (abs(turn.x) + abs(turn.y));
+  for (int i = 0; i < 4; i++) {
+    ivec2 to = ivec2(i & 1, i >> 1);
+    vec4 c = texelFetch(view_occlusion, clamp(ivec2(base) + to, ivec2(0), last), 0);
+    vec2 near = mix(1.0 - part, part, vec2(to));
+    float weight = (near.x * near.y + 0.001) * step(abs(viewDepth(c) - there), off);
+    sum += c.x * weight;
+    all += weight;
   }
-  return 1.0;
+  float mean = all > 0.0 ? sum / all : 1.0;
+  // The pixels two to each side. A place between two dark ones is in a seam.
+  ivec2 own = ivec2(gl_FragCoord.xy / scale);
+  vec4 beside = vec4(1.0);
+  for (int i = 0; i < 4; i++) {
+    ivec2 to = ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5) * 3;
+    vec4 c = texelFetch(view_occlusion, clamp(own + to, ivec2(0), last), 0);
+    if (abs(viewDepth(c) - depth) < 0.3 + off) beside[i] = c.x;
+  }
+  float seam = min(max(beside.x, beside.y), max(beside.z, beside.w));
+  return mean - seam > 0.12 ? seam : mean;
 }
 
-// A number from -0.5 to 0.5 for the texel [at]. With it a wide seam ends in
-// single texels. Without it the steps draw rings like the lines of a map on a
-// large even wall. Texels under a pixel in size have none, since they flicker.
-float contactGrain(vec2 at, float footprint) {
-  uvec2 t = uvec2(ivec2(floor(at)));
-  uint h = t.x * 1597334677u ^ t.y * 3812015801u;
-  h = (h ^ (h >> 15u)) * 2246822519u;
-  return (float(h >> 24u) / 255.0 - 0.5) * clamp(2.0 - 2.0 * footprint, 0.0, 1.0);
-}
-
-// The factor of the light for the open share [open]. It is 0.22 at a seam and
-// its power is [strength]. [grain] moves the texel towards the next step.
-float contactLight(float open, float strength, float grain) {
-  float dark = clamp((0.96 - open) / 0.27, 0.0, 1.0) * OPEN_STEPS;
-  dark = clamp(dark + grain * min(dark * 2.0, 1.4), 0.0, OPEN_STEPS);
-  dark = (floor(dark) + smoothstep(0.35, 0.65, fract(dark))) / OPEN_STEPS;
-  return pow(1.0 - 0.78 * dark, strength);
+// The factor of the light for the open share [open]. It is 0.38 at a seam and
+// its power is [strength]. The values between are even, since steps draw rings
+// on a large plain wall. The texels alone cut them into pixels.
+float contactLight(float open, float strength) {
+  float dark = clamp((0.94 - open) / 0.44, 0.0, 1.0);
+  return pow(1.0 - 0.62 * dark, strength);
 }
 
 #if BOUNCE
@@ -80,6 +77,6 @@ float blockOpen(vec3 p, vec3 n) {
     q[v] += o.y;
     if (blockAt(q)) least = far;
   }
-  return 1.0 - 0.35 * clamp(1.0 - least / 0.95, 0.0, 1.0);
+  return 1.0 - 0.35 * clamp(1.0 - least / 0.6, 0.0, 1.0);
 }
 #endif
