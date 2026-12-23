@@ -220,7 +220,7 @@ void main() {
     ).values((l) => l.kind == LookLayerKind.defaults).keys.toSet();
     expect(all.difference({for (final f in fields) f.key, ...sunPadKeys}), {
       'bloom.bright', 'bloom.threshold', 'bloom.knee', //
-      'light.skin_occlusion', 'light.zenith', 'light.horizon', //
+      'light.zenith', 'light.horizon', //
       'light.ground', 'light.skyline', 'light.bloom_from', //
       'light.reflectance', //
       'water.caustic_cells', 'water.caustic_speed', //

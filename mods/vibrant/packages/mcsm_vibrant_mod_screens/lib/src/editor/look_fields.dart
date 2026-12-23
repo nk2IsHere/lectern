@@ -405,8 +405,8 @@ const lookFields = <LookField>[
   ),
   NumberField(
     'light.occlusion',
-    'Dark Corners',
-    'The strength of the ambient occlusion.',
+    'Contact Shadows',
+    'How dark the seams are where blocks, plants and characters touch.',
     most: 4,
   ),
   NumberField(
@@ -570,6 +570,22 @@ const lookFields = <LookField>[
     'The share of the light of glowing blocks on characters.',
     most: 1,
     standard: 0,
+  ),
+  NumberField(
+    'shadow.cast',
+    'Shadow on the Ground',
+    'The share of a lamp\'s light that the shadow of a character takes from '
+        'the ground and the walls.',
+    use: _baked,
+    most: 1,
+    standard: 0.7,
+  ),
+  NumberField(
+    'light.skin_occlusion',
+    'Dark Seams on Skin',
+    'The contact shadows on characters. More than 0.3 makes dark patches on '
+        'faces.',
+    most: 1,
   ),
   NumberField(
     'shadow.skin',

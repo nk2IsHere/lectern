@@ -126,10 +126,10 @@ const lookTopics = [
         {'light.ambient': 0.3},
         baked: {'relight.shade': 0.1},
       ),
+      QuickField('light.occlusion'),
     ],
     fields: [
       'light.ambient',
-      'light.occlusion',
       'relight.zenith',
       'relight.horizon',
       'relight.bounce',
@@ -238,8 +238,14 @@ const lookTopics = [
         baked: {'relight.faces': 0.2, 'light.rig': 0.3},
       ),
     ],
-    fields: ['light.rig', 'light.faces_blocks', 'shadow.skin'],
-    more: ['light.faces', 'relight.faces', 'relight.faces_tint'],
+    fields: ['light.rig', 'shadow.cast', 'shadow.skin'],
+    more: [
+      'light.faces',
+      'relight.faces',
+      'relight.faces_tint',
+      'light.faces_blocks',
+      'light.skin_occlusion',
+    ],
   ),
   LookTopic(
     'Frame',
