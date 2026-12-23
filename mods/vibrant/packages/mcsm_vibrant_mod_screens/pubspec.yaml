@@ -25,4 +25,4 @@ dependency_overrides:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: third_party/flutter_gpu
-      ref: 69f3e2f6ae6252bb6ae117fb5938ac2965ba004c
+      ref: 2dbe298d6c8a1dd4339012950d48cae8768ae0e4

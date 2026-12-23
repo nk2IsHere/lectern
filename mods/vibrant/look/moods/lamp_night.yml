@@ -2,7 +2,7 @@
 # colour the characters more than their own rigs do.
 light: {rig: 0.65, faces: 0.65, faces_blocks: 0.7, blocks: 1.6}
 exposure: {compensation: -0.2}
-fog: {density: 0.0011, scene_share: 0.12, sun: 6.0, lamps: 8.0, ambient: 0.05}
+fog: {density: 0.0011, scene_share: 0.12, sun: 6.0, lamps: 8.0, ambient: 0.05, sky: 0.1}
 sky:
   share: 1.0
   zenith: [0.004, 0.011, 0.055]
