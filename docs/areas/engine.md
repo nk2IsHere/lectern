@@ -37,7 +37,7 @@ x86-64), Linux (x64, arm64) and Windows (x64, arm64); arm64 Linux and Windows ar
 
 ### The patched engine
 
-The release in use is prismarine18 (`engine-deb287481e3c-prismarine18`: prismarine17 with 0052 and 0055, a Vulkan pass whose every draw is kept sent as one recorded unit and the time at which the GPU finished a command buffer, [state](../memory/state.md) "Live data"), a release and a debug archive for each of the six targets. Flutter's own engine is refused by the player. Each Flutter
+The release in use is prismarine19 (`engine-deb287481e3c-prismarine19`: prismarine18 with 0056, pipeline states made on the engine's threads ahead of their first draw, [state](../memory/state.md) "Live data"), a release and a debug archive for each of the six targets. Flutter's own engine is refused by the player. Each Flutter
 upgrade needs the patches applied again and a rebuild; patch author lines are neutral. prismarine's
 `third_party/flutter_engine/README.md` lists every patch.
 
