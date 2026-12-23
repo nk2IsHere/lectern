@@ -209,12 +209,15 @@ materials:
   });
 
   test('a mood without a sun keeps the baked light', () {
-    String read(String f) => File('../../look/$f').readAsStringSync();
+    // The moods of the shipped scenes change with the taste of who edits them.
+    String read(String f) => f == 'scenes.yml'
+        ? 'adv_lamps: {mood: lamp_room}\nadv_dusk: {mood: evening_forest}'
+        : File('../../look/$f').readAsStringSync();
     BakedSceneLight? of(String scene) =>
         bakedSceneLight(VibrantValues.read(read, scene, displayValues: true));
     expect(of('adv_withoutAMood'), isNull);
-    expect(of('adv_townFair')!.lampHue, isNegative);
-    final light = of('adv_forestTreehouse')!;
+    expect(of('adv_lamps')!.lampHue, isNegative);
+    final light = of('adv_dusk')!;
     expect(light.sun.first, greaterThan(light.zenith.first));
     expect(light.toward, isNull);
     expect(light.cells, 16);
