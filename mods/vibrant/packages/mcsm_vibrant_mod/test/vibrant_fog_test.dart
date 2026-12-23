@@ -219,8 +219,12 @@ void main() {
     ).fog;
     const unlisted = 'adv_unlisted';
     expect(of(unlisted).sun, 1);
-    // The rooms of the group have clear air, also with a fog of the scene.
-    expect(of('adv_orderHallTreasureRoom201').scatteringOf(0.1, 0, 1), 0);
+    // The air of a room with windows adds beams alone, also with a fog of the
+    // scene.
+    final room = of('adv_orderHallTreasureRoom201');
+    expect(room.scatteringOf(0.1, 0, 1), room.density);
+    expect(room.hides, 0);
+    expect(room.even, lessThan(0.5));
     expect(of('adv_keyArt201').density, lessThan(of(unlisted).density));
     // The lamps of a night have a stronger halo than those of a scene without
     // a mood.

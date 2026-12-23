@@ -10,6 +10,13 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'fog_values.dart';
 
+/// The glass of a frame that has none.
+// alloc: once
+final _noGlass = ConstantTexture(
+  'R8G8B8A8_UNORM',
+  Uint8List.fromList(const [255, 255, 255, 255]),
+);
+
 /// The option of the fog, `off` or `high`. Medium by default.
 const vibrantShaftsKey = 'Vibrant - Light Shafts';
 
@@ -123,7 +130,8 @@ class VibrantFog {
           ..['history'] = history
           ..['sunNear'] = f[FrameInput.sunNear]!
           ..['sunFar'] = f[FrameInput.sunFar]!
-          ..['lampShadows'] = f[FrameInput.lampShadows]!,
+          ..['lampShadows'] = f[FrameInput.lampShadows]!
+          ..['glassColour'] = f[FrameInput.glassShadow] ?? _noGlass,
         storage: _injectStorage..['scatter'] = f.image('fogScatter'),
       );
     } else {
@@ -139,7 +147,8 @@ class VibrantFog {
           ..['shadowMaps'] = f[FrameInput.shadowMaps]!
           ..['shadowCascades'] = f[FrameInput.shadowCascades]!
           ..['lightGrid'] = f[FrameInput.lightGrid]!
-          ..['lightGridSlices'] = f[FrameInput.lightGridSlices]!,
+          ..['lightGridSlices'] = f[FrameInput.lightGridSlices]!
+          ..['glassColour'] = f[FrameInput.glassShadow] ?? _noGlass,
         storage: _injectStorage..['scatter'] = f.image('fogScatter'),
       );
     }

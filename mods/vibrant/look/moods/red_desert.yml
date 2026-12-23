@@ -4,7 +4,7 @@ bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 3}
 grade: {share: 0.5, saturation: 1.4}
 light: {through: 1.4, blocks: 0.5, faces_blocks: 0.3, rig: 1.2}
 shadow: {skin: 0.75}
-fog: {density: 0.0012, scene_share: 0, height_falloff: 0.02, sun: 0.35, ambient: 0, whiten: 0, anisotropy: 0.85, clear: 0.5, lamps: 2, distance: 140, sky: 0}
+fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 6, sun_tint: [1.0, 1.05, 0.9], ambient: 0, whiten: 0, anisotropy: 0.35, clear: 0.7, shafts: 2, even: 0, cells: 0.5, hides: 0, start: 5, lamps: 2, distance: 60, sky: 0}
 sky:
   share: 1.0
   # A dusty teal above a band of sand colours.

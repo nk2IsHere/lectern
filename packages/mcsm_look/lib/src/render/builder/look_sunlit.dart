@@ -478,6 +478,7 @@ extension _TtSunlit on LookPasses {
     f
       ..[FrameInput.sunNear] = _sunTextures[0]
       ..[FrameInput.sunFar] = _sunTextures[1]
+      ..[FrameInput.glassShadow] = _sunGlassTexture
       ..[FrameInput.lampShadows] = _lampTexture;
     final l = f.light, b = lit.light, rows = lit.rows;
     rows.setRange(0, 24, lit.block, 24);

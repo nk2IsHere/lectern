@@ -1,7 +1,7 @@
-# A morning with a warm sun at half height and a cool shade. Clouds cut its light into broad beams that move slowly
-# through thin air. Thicker air without the beams would turn the whole view into an even haze.
+# A morning with a warm sun at half height and a cool shade. Towers and trees before the sun cut beams into the air,
+# which adds no haze beside them.
 light: {sun: 1.55, sun_height: 30, sun_tint: [1.22, 1.0, 0.7], ambient: [1.35, 1.65, 2.25], blocks: 0.4, through: 1.5}
-fog: {density: 0.0005, height_falloff: 0.012, sun: 4.0, whiten: 0.3, ambient: 0.15, rays: 1.0, ray_width: 24}
+fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 10, ambient: 0, whiten: 0, anisotropy: 0.35, clear: 0.7, shafts: 2, even: 0, cells: 0.5, hides: 0, start: 5, lamps: 1, distance: 90, sky: 0.1}
 sky:
   share: 1.0
   # A deep blue that pales to a slightly warm horizon.

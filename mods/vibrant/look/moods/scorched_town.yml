@@ -4,7 +4,7 @@ bloom: {bright: 0, highlights: 0.3, glow: 2, core: 0.6}
 grade: {share: 0.35, saturation: 1.35}
 light: {through: 1.0, blocks: 0.9, faces_blocks: 0.7, rig: 0.75}
 shadow: {skin: 0.7}
-fog: {density: 0.0012, scene_share: 0, height_falloff: 0.02, sun: 0.5, ambient: 0, whiten: 0, anisotropy: 0.8, clear: 0.4, lamps: 3, distance: 160, sky: 0}
+fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 6, ambient: 0, whiten: 0, anisotropy: 0.35, clear: 0.7, shafts: 2, even: 0, cells: 0.5, hides: 0, start: 5, lamps: 3, distance: 60, sky: 0}
 sky:
   share: 1.0
   # Green smoke, as in the original game, and orange around the sun.

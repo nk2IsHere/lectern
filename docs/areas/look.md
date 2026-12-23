@@ -713,6 +713,12 @@ values of `fog` make beams of it.
 - **Place.** `start` keeps the air clear close to the camera, which leaves the faces in a close shot without a veil. The
   share `sky` takes over between two and four times `distance`. The dome of the Far Lands is near, thus the air covers
   its sky with a distance of 100 and leaves nearly all of it clear with 70.
+- **Glass.** A beam behind a pane takes its colour, deeper than on a surface (`airTint`). S2 reads the glass beside the
+  cascades and S1 the one beside the sun's near map, which reaches 24 units around the camera. Farther panes in S1 leave
+  the light white.
+- **Source.** A beam needs a source that the frame shows, such as the sun behind leaves, a gap or a window. `clear` ends
+  the light of the air at about 90 degrees from the sun, at 110 in rooms, thus a view away from the sun has no beams.
+  `rays` is for water, whose waves are the source. A room takes the direction of the light that its scene has there.
 - **Strength.** `sun` is the factor of all beams and `sun_tint` their colour as factors of the sun's. `rays` cuts the
   light into moving beams where nothing else does.
 
