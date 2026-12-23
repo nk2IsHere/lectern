@@ -488,6 +488,8 @@ final class BakedSceneLight {
     this.faceBlocks = 0.6,
     this.rig = 1,
     this.mist = 0,
+    this.rich = 1,
+    this.ownHue = 0,
     this.warmth = 0.5,
     this.reach = 1,
     this.lampHue = 0.2,
@@ -538,6 +540,11 @@ final class BakedSceneLight {
 
   /// The share by which the scene's own mist takes the hue of the [horizon].
   final double mist;
+
+  /// The factor of the colour of the baked light, 1 for the original one, and
+  /// the share of its hue in the light of the sky, which keeps the colour that
+  /// a place is known for.
+  final double rich, ownHue;
 
   /// The factor of [LampValues.reach].
   final double reach;

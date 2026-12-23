@@ -194,7 +194,7 @@ materials:
     String read(String f) => File('../../look/$f').readAsStringSync();
     BakedSceneLight? of(String scene) =>
         bakedSceneLight(VibrantValues.read(read, scene, displayValues: true));
-    expect(of('adv_townFairHall'), isNull);
+    expect(of('adv_newWorld'), isNull);
     expect(of('adv_townFair')!.lampHue, isNegative);
     final light = of('adv_forestTreehouse')!;
     expect(light.sun.first, greaterThan(light.zenith.first));

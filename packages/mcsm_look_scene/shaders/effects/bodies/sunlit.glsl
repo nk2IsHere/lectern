@@ -42,7 +42,8 @@ uniform Sunlit {
   vec4 skin;
   // x the share of the rig's own light on a character. The rest is the light
   // of the sky and of the lamps around it. y the share of the hue of the
-  // horizon in the scene's own mist
+  // horizon in the scene's own mist, z the factor of the colour of the baked
+  // light and w the share of its hue in the light of the sky
   vec4 rig;
 }
 sunlit;

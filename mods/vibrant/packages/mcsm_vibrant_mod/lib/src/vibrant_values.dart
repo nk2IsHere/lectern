@@ -40,6 +40,7 @@ class VibrantValues {
   List<double> relitGround = const [0.08, 0.08, 0.05];
   double relitShade = 0.25, relitBounce = 0.5, relitLamps = 1, relitFaces = 0;
   double relitWarmth = 0.5, relitReach = 1, relitHue = 0.2, relitMist = 0;
+  double relitRich = 1, relitOwnHue = 0;
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
   double brighter = 0, darker = 0;
@@ -188,13 +189,17 @@ class VibrantValues {
       case 'relight.faces_tint':
         relitTint = number().clamp(0, 1);
       case 'relight.warmth':
-        relitWarmth = number().clamp(0, 1);
+        relitWarmth = number().clamp(0, 2);
       case 'relight.reach':
         relitReach = number().clamp(0.1, 4);
       case 'relight.lamp_hue':
         relitHue = number().clamp(-1, 1);
       case 'relight.mist':
         relitMist = number().clamp(0, 1);
+      case 'relight.rich':
+        relitRich = number().clamp(0, 4);
+      case 'relight.own_hue':
+        relitOwnHue = number().clamp(0, 1);
       case 'relight.lamps':
         relitLamps = number().clamp(0, 10);
       case 'relight.faces':
@@ -228,7 +233,7 @@ class VibrantValues {
       case 'bloom.glow':
         glow = number();
       case 'bloom.core':
-        core = number().clamp(0, 8);
+        core = number().clamp(0, 32);
       case 'exposure.compensation':
         compensation = number();
       case 'exposure.key':
