@@ -2,6 +2,8 @@
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show MethodChannel;
+
 /// Ends the player with [code] once its own work is done.
 ///
 /// On Linux the process ends without the exit handlers of the C library.
@@ -19,4 +21,17 @@ Never quitPlayer(int code) {
     c.lookupFunction<Void Function(Int32), void Function(int)>('_exit')(code);
   }
   exit(code);
+}
+
+/// Runs [last] and ends the player when its window closes on Linux, whose
+/// runner asks for it here instead of destroying the window.
+void onWindowClosed(void Function() last) {
+  if (!Platform.isLinux) return;
+  const MethodChannel('mcsm/quit').setMethodCallHandler((_) async {
+    try {
+      last();
+    } finally {
+      quitPlayer(0);
+    }
+  });
 }

@@ -33,13 +33,16 @@ abstract final class ModsMark {
     _left = _file?.existsSync() ?? false;
     _quit ??= AppLifecycleListener(
       onExitRequested: () async {
-        PlayerScripts.shared?.quit();
-        if (!_left) clear();
-        // The window's own way out takes the engine apart under its threads.
-        if (Platform.isLinux) quitPlayer(0);
+        _end();
         return AppExitResponse.exit;
       },
     );
+    onWindowClosed(_end);
+  }
+
+  static void _end() {
+    PlayerScripts.shared?.quit();
+    if (!_left) clear();
   }
 
   /// The player answered the question about the mark.

@@ -8,6 +8,9 @@
 #include <gdk/gdkwayland.h>
 #endif
 
+#include <unistd.h>
+
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -18,6 +21,7 @@ struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlMethodChannel* cursor_channel;
+  FlMethodChannel* quit_channel;
   FlMethodChannel* display_channel;
 };
 
@@ -124,6 +128,27 @@ static void cursor_call_cb(FlMethodChannel* channel, FlMethodCall* call,
   fl_method_call_respond_success(call, nullptr, nullptr);
 }
 
+// Ends the process without its exit handlers, as platform/quit.dart does.
+static gboolean end_process(gpointer user_data) {
+  fflush(nullptr);
+  _exit(0);
+}
+
+// The window's button to close. The player ends the process itself, since GTK
+// would take the view apart under the engine's threads, which crashes. A second
+// press or a player that does not answer ends it at once.
+static gboolean window_delete_cb(GtkWidget* window, GdkEvent* event,
+                                 gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  static bool asked = false;
+  if (asked || self->quit_channel == nullptr) end_process(nullptr);
+  asked = true;
+  fl_method_channel_invoke_method(self->quit_channel, "quit", nullptr, nullptr,
+                                  nullptr, nullptr);
+  g_timeout_add(3000, end_process, nullptr);
+  return TRUE;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -219,6 +244,8 @@ static void my_application_activate(GApplication* application) {
         project, FL_UI_THREAD_POLICY_RUN_ON_SEPARATE_THREAD);
   }
 
+  // Before the view's own handler of the signal.
+  g_signal_connect(window, "delete-event", G_CALLBACK(window_delete_cb), self);
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
@@ -243,6 +270,9 @@ static void my_application_activate(GApplication* application) {
       FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->cursor_channel,
                                             cursor_call_cb, view, nullptr);
+  self->quit_channel =
+      fl_method_channel_new(fl_engine_get_binary_messenger(engine), "mcsm/quit",
+                            FL_METHOD_CODEC(codec));
   self->display_channel = display_bridge_new(view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
@@ -293,6 +323,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->cursor_channel);
   g_clear_object(&self->display_channel);
+  g_clear_object(&self->quit_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
