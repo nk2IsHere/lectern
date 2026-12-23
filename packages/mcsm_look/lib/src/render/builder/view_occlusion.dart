@@ -22,7 +22,7 @@ abstract final class ViewOcclusion {
 
   /// The units of length in which a thing takes light from a place, the largest
   /// reach as a share of the view's height and the steps to each side.
-  static const _reach = 1.25, _most = 0.3, _steps = 5.0;
+  static const _reach = 1.25, _most = 0.3, _steps = 4.0;
 
   /// The lines of a view from which on the passes have half of its size.
   static const _half = 1500;
@@ -30,6 +30,7 @@ abstract final class ViewOcclusion {
   /// The pixels of a view of [height] lines to a side of one of the occlusion.
   static int scaleOf(int height) => height >= _half ? 2 : 1;
 
+  // alloc-cold: a change of the view's size.
   /// The target of a view of [width] by [height] pixels.
   static TargetSpec specOf(int width, int height) {
     final scale = scaleOf(height);
@@ -81,6 +82,7 @@ void addViewOcclusion(BuildFrame f) {
     _height = h;
     _spec = ViewOcclusion.specOf(w, h);
   }
+  // alloc: a view of the frame's camera
   final s = Float32List.sublistView(f.camera), members = f.index.members[0]!;
   ViewOcclusion.write(
     _block,

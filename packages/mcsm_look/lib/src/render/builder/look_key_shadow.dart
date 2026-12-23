@@ -7,6 +7,10 @@ part of 'look_passes.dart';
 
 const _keyMap = 'key_shadow', _keyDepth = 'key_shadow_depth';
 const _keyTexture = TargetTexture(_keyMap);
+const _keyColours = [
+  Attachment(_keyMap, clear: [1, 1, 1, 1]),
+];
+const _keyDepths = Attachment(_keyDepth, clearDepth: 1, clearStencil: 0);
 
 /// The texels across the map and half of its reach in units of length.
 const _keyTexels = 2048, _keyReach = 24.0;
@@ -90,17 +94,12 @@ extension _TtKeyShadow on LookPasses {
       list.isEmpty ? 0 : l.cast,
       bright < 0.5 ? 0.6 : 0,
       l.occlusion,
-      ViewOcclusion.scaleOf(height) + l.skinOcclusion.clamp(0, 4) / 10,
+      ViewOcclusion.scaleOf(height) + l.skinOcclusion / 10,
     );
     if (list.isEmpty) return null;
     final map = k.map;
     _drawCasters(map, list, _keyIndex, _keyTexels);
-    map
-      ..colors ??= const [
-        Attachment(_keyMap, clear: [1, 1, 1, 1]),
-      ]
-      ..depth ??= const Attachment(_keyDepth, clearDepth: 1, clearStencil: 0);
-    return _pass(_keyMap, map.colors!, map.depth, map.draws, onces: map.onces);
+    return _pass(_keyMap, _keyColours, _keyDepths, map.draws, onces: map.onces);
   }
 
   /// Finds the character nearest to [camera] in the view among [from].
@@ -139,9 +138,16 @@ extension _TtKeyShadow on LookPasses {
       return true;
     }
     if (!_lightOf(k, frame)) return false;
-    final n = k.now, was = k.from, to = k.toward;
-    if (k.age++ >= _keySettles && n.dot(was) > _keyTurn) return true;
-    was.setFrom(n);
+    if (k.age++ >= _keySettles && k.now.dot(k.from) > _keyTurn) return true;
+    return _aimKey(k, camera);
+  }
+
+  // alloc-cold: a cut, or a light that turned within a shot.
+  /// Turns the direction to the light of the character of [k] to where [camera]
+  /// sees the shadow.
+  bool _aimKey(_KeyShadow k, MirroredCamera camera) {
+    final n = k.now, to = k.toward;
+    k.from.setFrom(n);
     var x = n.x, z = n.z;
     final f = camera.forward;
     // The way back to the camera over the ground, in the frame of the scene.

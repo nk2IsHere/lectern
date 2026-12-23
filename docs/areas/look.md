@@ -457,7 +457,7 @@ draw anew (`takeSurfaces`).
   the material.
 - **Contact** (`builder/view_occlusion.dart`, `post/view_occlusion.frag`, `bodies/view_open.glsl`). A look has an
   ambient occlusion of its own in both kinds of scene. It takes the place of the HBAO chain and of its target. Two lines
-  through the depth with five steps to each side find the higher of the things within 1.25 units. 16 turns of the lines
+  through the depth with four steps to each side find the higher of the things within 1.25 units. 16 turns of the lines
   come together in a mean of 4 by 4 pixels, which leaves out another depth. A surface reads it once per texel, at the
   middle of the texel, and turns it to four steps from the open to 0.22 at a seam. What the depth cannot show, such as
   the foot of a wall behind a ledge, comes from the cells of the bounce light. A texel takes the distance to the next
@@ -615,7 +615,7 @@ files again when an option of the look changes. The passes at 3840 by 2160 are t
 | `look.giTrace<n>` | 128 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes, as above |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
 | `key_shadow` | 2048 by 2048 in a relit scene with a character near the camera | R32_FLOAT with a D32 depth | The characters and what moves |
-| `view_occlusion_raw`, `view_occlusion` (`hbao` with a light list) | 1920 by 1080, up to 1500 lines the whole size | R8G8B8A8_UNORM, twice | 21 samples of the depth, then a mean of 16 |
+| `view_occlusion_raw`, `view_occlusion` (`hbao` with a light list) | 1920 by 1080, up to 1500 lines the whole size | R8G8B8A8_UNORM, twice | 21 reads of the depth, then a mean of 16 |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
