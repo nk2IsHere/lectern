@@ -48,8 +48,9 @@ adv_ellieInterior: {mood: lamp_room, light: {blocks: 0.28}, relight: {reach: 0.8
 adv_farlandsCottage: {mood: lamp_room}
 adv_farlandsCottageBasement: {mood: lamp_room}
 adv_farlandsMaze: {mood: lamp_room, exposure: {compensation: 0.25}, light: {rig: 1.2}, relight: {warmth: 2.0, rich: 2.0}}
-# Dusk with the last sun low behind the camera, on the side from which the baked light comes. The wall keeps its amber and
-# dissolves in a mist that is thick at its foot, which shows how large it is. Beams show only towards the sun.
+# Dusk with the last sun low behind the camera, on the side from which the baked light comes. The wall dissolves in a
+# mist that is thick at its foot, which shows how large it is. The three lamps that the original game hangs before the
+# wall are out, since they look like one close to the camera in the mist. The sun gives the wall its amber.
 adv_farlandsMazeExterior:
   mood: golden_ruins
   exposure: {compensation: -0.35}
@@ -63,27 +64,27 @@ adv_farlandsMazeExterior:
     warm_share: 0.8
     warm_width: 55
     warm_height: 0.16
-    haze: 0.26
+    haze: 0.2
     haze_from: 40
     halo: 1.4
     stars: 0.4
     cloud_sun: [1.0, 0.5, 0.36]
     cloud_shade: [0.1, 0.1, 0.22]
   fog:
-    density: 0.016
+    density: 0.013
     height_falloff: 0.075
-    sun: 2.6
-    sun_tint: [1.0, 0.85, 0.6]
+    sun: 0.4
+    sun_tint: [1.0, 0.85, 0.7]
     ambient: 0.9
-    shafts: 2.0
+    shafts: 1.5
     even: 0.8
     hides: 0.9
-    start: 14
+    start: 20
     rays: 0
     distance: 68
     lamps: 8
   relight:
-    sun: [0.9, 0.55, 0.32]
+    sun: [2.5, 1.35, 0.55]
     toward: [0.70, 0.12, 0.70]
     zenith: [0.06, 0.12, 0.3]
     horizon: [0.11, 0.14, 0.26]
@@ -92,6 +93,7 @@ adv_farlandsMazeExterior:
     bounce: 1.0
     most: 3.0
     warmth: 0.8
+    lamps: 0
     rich: 1.15
     mist: 0.6
 adv_farlandsSwamp:
