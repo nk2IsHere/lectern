@@ -585,6 +585,7 @@ class RuntimeFrameSource
       fovDegrees: at[7],
       near: c.near,
       far: c.far,
+      moved: true,
     );
   }
 

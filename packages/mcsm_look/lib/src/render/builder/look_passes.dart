@@ -608,7 +608,7 @@ class LookPasses extends PassSet {
     if (rtt != null) {
       camera = _rttCamera(rtt, frame, agents);
     } else {
-      final camAgent = agents[lowerName(cam.agent)];
+      final camAgent = cam.moved ? null : agents[lowerName(cam.agent)];
       camera = MirroredCamera(
         camAgent?.rotation ?? cam.rotation,
         camAgent?.position ?? cam.position,
