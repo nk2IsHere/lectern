@@ -1390,8 +1390,8 @@ session's `debugMenuAllowed` follows the option at the session's open and when i
 opens, as its install lacks the DebugMenu resource set that `IsDebugBuild()` asks for. A developer's run (`--slice`, `--launcher`, a replay or a capture) has
 them always. The option takes effect at once for the keys, the pause menu's entry, the frame graph and the tracer. The
 run folder, the route and the review's frames start with the next session after it is turned on, such as a restart or
-the next episode. F5, F6, F7 and F12 in a session without them log that the session keeps no run folder. The debug keys are bindings (`developerActions` in `platform/bindings.dart`): F1 the panel, F3 the log, F5
-a debug save, F6 the frame recorder, F7 the review, F12 a dump, P holds the game and [ steps it. The speed keys 1 to 8
+the next episode. F5, F6, F7 and F12 in a session without them log that the session keeps no run folder. The debug keys are bindings (`developerActions` in `platform/bindings.dart`): F1 the panel, F3 the log, F4
+the [look's editor](look.md), F5 a debug save, F6 the frame recorder, F7 the review, F12 a dump, P holds the game and [ steps it. The speed keys 1 to 8
 are fixed and act only while the panel is open. A key that types a character stays with a panel's field that has the
 keyboard. A run without the player's bindings has the defaults.
 
@@ -1441,7 +1441,7 @@ keyboard and mouse keeps the key or button that both seasons' input maps bind (`
 arrow, Run Shift, Confirm Enter, Select the left button, Cancel the right one, Q and E Action, Pause Space, Pause Menu
 Escape, Show Selectables T) and has two slots for the player's inputs. Each of the game's sixteen pad buttons and
 triggers has the physical button that drives it, a permutation. An input taken from another action swaps there, the
-player's own keys (F1, F3, F5, F6, F7, F12, P, \[) are refused, Reset to Defaults and a row's Default give the action
+player's own keys (F1, F3, F4, F5, F6, F7, F12, P, \[) are refused, Reset to Defaults and a row's Default give the action
 its own inputs again and the panel says what changed. The in-play settings, the game's own pages, have no remapping.
 
 The bindings are kept in `launcher.json` (`bindings`) and apply to the player's own starts (`plainStart`): `PlayerApp`

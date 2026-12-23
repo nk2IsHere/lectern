@@ -3,10 +3,13 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
+
+import 'editor/look_editor.dart';
 
 /// The settings of the look. Its options show while it is on.
 class VibrantSettings extends UiSettingsExtension {
@@ -46,6 +49,16 @@ class VibrantSettings extends UiSettingsExtension {
       _loading = false;
     }
   }
+
+  @override
+  Widget? tool(UiToolHost host) => switch (vibrantFolder()) {
+    null => null,
+    final folder => LookEditor(
+      host: host,
+      folder: '$folder/look',
+      file: vibrantEditsFile(),
+    ),
+  };
 
   @override
   List<UiSetting> rows(String tab, UiOptions options) {

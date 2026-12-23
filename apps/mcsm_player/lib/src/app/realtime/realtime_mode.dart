@@ -323,6 +323,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   // --- The F1 debug panel (debug tools spec) ---------------------------------
   late bool _panel = widget.panel;
+  late final _tool = _LookTool(this);
 
   /// The panel's width; its left edge drags.
   double _panelWidth = 380;
@@ -965,8 +966,8 @@ class _PlayerAppState extends State<PlayerApp>
       child: Row(
         children: [
           Expanded(child: _playerStack(game)),
-          if (_panel) _panelHandle(context),
-          if (_panel) SizedBox(width: _panelWidth, child: _panelView(session)),
+          if (_docked) _panelHandle(context),
+          if (_docked) SizedBox(width: _panelWidth, child: _dock(session)),
         ],
       ),
     );

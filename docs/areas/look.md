@@ -589,7 +589,17 @@ rows are in the Graphics tab. `mods/vibrant/look/materials.yml` gives the values
 name. Its `emissive` decides what blooms, together with the glow of the game's own data. A mood, a file of
 `mods/vibrant/look/moods/`, holds the lights, the shadow's style, the air, the water, the bloom, the exposure and the
 grading. `mods/vibrant/look/scenes.yml` names the mood of each scene and changes single values. The player reads the
-files again when an option of the look changes. The passes at 3840 by 2160 are these.
+files again when an option of the look changes.
+
+F4 opens the look's editor beside the running game while the developer options are on. It changes the shown scene alone
+or its whole mood: the sun's height and direction, the sky, the air, the shade, the lamps, the colours, the bloom and
+the water. A slider reaches the frames within about 60 ms. The values go to `vibrant/edits.yml` in the player's data
+folder, whose maps `scenes` and `moods` cover the look's files (`LookLayers`), and stay for the next start. They have the
+form of the look's own files, so a finished mood can be copied from there into `mods/vibrant/look`. The editor is
+`mcsm_vibrant_mod_screens/lib/src/editor/`, and `look_fields.dart` lists its values with their ranges. A build-time mod
+gives the player such a tool by `UiSettingsExtension.tool`.
+
+The passes at 3840 by 2160 are these.
 
 | Pass | Size | Format | Work |
 |---|---|---|---|
@@ -649,7 +659,8 @@ keeps the original sky, as places without an open one need it: the End, the Neth
 
 The colours are linear light. On a sunny scene of S2 a value of 1 shows as about 0.8 of the display.
 
-The fog of the look draws in S2 only, since S1's frames have no light list. The scene's own height fog stays in the main
+The fog of the look draws in S2 and in the relit scenes of S1, which take the sun and the lamps from the look's own maps
+(`fog_inject_maps.comp`), since S1's frames have no light list. The scene's own height fog stays in the main
 pass with its colour and distance. The look adds the light that the air scatters and hides what is behind it by the same
 air. Its passes run in `afterOpaque`. The sky's clouds and painted backgrounds are drawn before it. The other blended
 draws follow in the pass `mainOver` and take the sum of the froxels at their own depth in their own shading

@@ -28,13 +28,14 @@ double? speedKeyOf(LogicalKeyboardKey key, {bool panelOpen = true}) {
 }
 
 /// The developer tools' keys, bound by the player ([developerActions]).
-enum DebugKey { panel, log, save, recordFrames, review, dump, hold, step }
+enum DebugKey { panel, log, look, save, recordFrames, review, dump, hold, step }
 
 /// The developer key that [key] is bound to in [bindings], or null.
 DebugKey? debugKeyOf(InputBindings bindings, LogicalKeyboardKey key) =>
     switch (bindings.developerAction(key.keyId)) {
       'panel' => DebugKey.panel,
       'log' => DebugKey.log,
+      'look' => DebugKey.look,
       'debugSave' => DebugKey.save,
       'record' => DebugKey.recordFrames,
       'review' => DebugKey.review,

@@ -254,6 +254,13 @@ final developerActions = [
     'Shows and hides the log over the game.',
   ),
   GameAction(
+    'look',
+    'Look Editor',
+    _k(LogicalKeyboardKey.f4),
+    'Opens and closes the editor of the Vibrant Visuals look. It changes the '
+        'sun, the sky, the air and the colours of a scene while the game runs.',
+  ),
+  GameAction(
     'debugSave',
     'Debug Save',
     _k(LogicalKeyboardKey.f5),

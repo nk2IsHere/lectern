@@ -185,11 +185,14 @@ class VibrantBounce {
 
   // alloc-cold: a change of an option.
   void optionsChanged(Map<String, Object?> prefs) {
-    _quality = switch (prefs[vibrantBounceKey]) {
+    final quality = switch (prefs[vibrantBounceKey]) {
       'off' => null,
       'high' => high,
       _ => medium,
     };
+    // Another option keeps the light that the frames have gathered.
+    if (identical(quality, _quality)) return;
+    _quality = quality;
     _scene = null;
     if (_quality == null) _drop();
   }

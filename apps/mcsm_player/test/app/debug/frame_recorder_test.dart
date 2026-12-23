@@ -36,6 +36,7 @@ void main() {
     expect(debugKeyOf(b, LogicalKeyboardKey.f6), DebugKey.recordFrames);
     expect(debugKeyOf(b, LogicalKeyboardKey.f1), DebugKey.panel);
     expect(debugKeyOf(b, LogicalKeyboardKey.f3), DebugKey.log);
+    expect(debugKeyOf(b, LogicalKeyboardKey.f4), DebugKey.look);
     expect(debugKeyOf(b, LogicalKeyboardKey.f5), DebugKey.save);
     expect(debugKeyOf(b, LogicalKeyboardKey.f12), DebugKey.dump);
     expect(debugKeyOf(b, LogicalKeyboardKey.keyP), DebugKey.hold);

@@ -1,10 +1,10 @@
 // The values of the look for one scene, its mood, read from the files of the
 // mod's folder look/moods/ and its look/scenes.yml.
 import 'package:mcsm_look/mcsm_look.dart' show LookGrade;
-import 'package:yaml/yaml.dart';
 
 import 'bounce_values.dart';
 import 'fog_values.dart';
+import 'look_layers.dart';
 import 'sky_values.dart';
 
 /// The values of the look for a scene. A new object changes nothing.
@@ -59,86 +59,31 @@ class VibrantValues {
   final bounce = BounceValues();
 
   /// Reads the values of [scene] with [read], which returns the text of a
-  /// file of the look's folder. They are the ones of `moods/default.yml`,
-  /// then of the scene's mood and then the scene's own of `scenes.yml`, after
-  /// those of the scene that its `like` names. The
-  /// bounce light has its defaults and its scenes in `bounce.yml` too. A
-  /// scene without a mood has `baked_light` when [displayValues] is true.
-  /// Throws a [FormatException] for a file of another form.
+  /// file of the look's folder, and with the text [edits] of the editor over
+  /// them. [LookLayers.read] has their order. A scene without a mood has
+  /// `baked_light` when [displayValues] is true. Throws a [FormatException] for
+  /// a file of another form.
   factory VibrantValues.read(
     String Function(String file) read,
     String scene, {
     required bool displayValues,
+    String? edits,
   }) {
-    final scenes = _map(read(scenesFile), scenesFile);
-    final own = _entry(scenes, scene);
-    // A recap has the values of the place that it shows.
-    final place = own?['like'];
-    final like = place == null ? null : _entry(scenes, '$place');
-    if (place != null && like == null) {
-      throw FormatException('$scenesFile: $scene is like $place, no scene.');
-    }
-    final mood =
-        own?['mood'] ?? like?['mood'] ?? (displayValues ? 'baked_light' : null);
     final out = VibrantValues();
-    final light = _map(read(bounceFile), bounceFile);
-    out._apply(_section(light, 'defaults'), '$bounceFile: defaults');
-    for (final m in ['default', ?mood]) {
-      final file = 'moods/$m.yml';
-      out._apply(_map(read(file), file), file);
-    }
-    final lit = _section(light, 'scenes');
-    out._apply(_section(lit, scene), bounceFile, scene);
-    for (final values in [?like, ?own]) {
-      final sections = {...values}
-        ..remove('mood')
-        ..remove('like');
-      out._apply(sections, scenesFile, scene);
+    for (final layer in LookLayers.read(
+      read,
+      scene,
+      displayValues: displayValues,
+      edits: edits,
+    ).layers) {
+      out._apply(layer.values, layer.where);
     }
     return out;
   }
 
-  /// The values of [scene] in the file of the scenes, or null.
-  static Map<Object?, Object?>? _entry(
-    Map<Object?, Object?> scenes,
-    String scene,
-  ) {
-    final name = scene.toLowerCase();
-    Object? own;
-    for (final MapEntry(:key, :value) in scenes.entries) {
-      if ('$key'.toLowerCase() == name) own = value;
-    }
-    return own is Map?
-        ? own
-        : throw FormatException('$scenesFile: $scene is not a map.');
-  }
-
-  /// The file that names the mood of each scene.
-  static const scenesFile = 'scenes.yml';
-
-  /// The file of the bounce light's defaults and of its scenes.
-  static const bounceFile = 'bounce.yml';
-
-  static Map<Object?, Object?> _section(
-    Map<Object?, Object?> of,
-    String name,
-  ) => switch (of[name]) {
-    final Map m => m,
-    null => const {},
-    _ => throw FormatException('$bounceFile: $name is not a map.'),
-  };
-
-  static Map<Object?, Object?> _map(String yaml, String file) =>
-      switch (loadYaml(yaml)) {
-        final Map m => m,
-        null => const {},
-        _ => throw FormatException('$file is not a map of sections.'),
-      };
-
   VibrantValues();
 
-  void _apply(Map<Object?, Object?> sections, String file, [String? scene]) {
-    final where = scene == null ? file : '$file: $scene';
+  void _apply(Map<Object?, Object?> sections, String where) {
     for (final MapEntry(key: section, value: values) in sections.entries) {
       if (values is! Map) {
         throw FormatException('$where: $section is not a map.');
@@ -217,7 +162,8 @@ class VibrantValues {
       case 'water.caustics_below':
         causticsBelow = number();
       case 'relight.sun':
-        relitSun = tint();
+        // A scene can go back to the light that the game baked.
+        relitSun = value == null ? null : tint();
       case 'relight.toward':
         relitToward = tint();
       case 'relight.zenith':

@@ -55,6 +55,11 @@ final class _Output {
   }
 }
 
+extension RenderHostValues on RenderHost {
+  /// Whether the frames hold display values, as in scenes with baked light.
+  bool get displayValues => _output._displayValues;
+}
+
 extension _RenderHostOutput on RenderHost {
   Future<bool> _runPlan(FramePlan plan) {
     ProgramLog.shared?.frame(plan);

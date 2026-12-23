@@ -9,6 +9,10 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
 import 'src/vibrant_settings.dart';
 
+export 'src/editor/field_rows.dart';
+export 'src/editor/look_editor.dart';
+export 'src/editor/look_edits.dart';
+export 'src/editor/look_fields.dart';
 export 'src/vibrant_settings.dart';
 
 /// The asset folder of the look's programs, the entry `vibrant` of the

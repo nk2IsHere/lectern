@@ -20,7 +20,7 @@ extension _PlayerInput on _PlayerAppState {
   InputBindings get _bindings => widget.bindings ?? PlayerApp._defaultBindings;
 
   /// The developer tools' keys as the player bound them (F1 the panel, F3
-  /// the log, F5 a debug save, F6 the frame recorder, F7 the review, F12 a
+  /// the log, F4 the look's editor, F5 a debug save, F6 the frame recorder, F7 the review, F12 a
   /// dump, P holds the game and [ steps it). They act only with developer
   /// keys and never reach the game. Outside the game's focus, as while a
   /// field of the panel has the keyboard, a key that types a character is
@@ -34,10 +34,13 @@ extension _PlayerInput on _PlayerAppState {
     switch (k) {
       case DebugKey.panel:
         _panelSet(() => _panel = !_panel);
+        if (_panel) _tool.close();
         if (_panel) _letGo();
         widget.debug.measureLag(_panel);
       case DebugKey.log:
         _panelSet(() => _showLog = !_showLog);
+      case DebugKey.look:
+        _tool.toggle();
       case DebugKey.dump:
         _dump();
       case DebugKey.save:
@@ -72,7 +75,7 @@ extension _PlayerInput on _PlayerAppState {
       return;
     }
     final id = _travel.set(x, y);
-    if (!warpsPointer(windowFocused: _windowFocused, panelOpen: _panel) ||
+    if (!warpsPointer(windowFocused: _windowFocused, panelOpen: _docked) ||
         _size == Size.zero) {
       return;
     }
@@ -314,7 +317,7 @@ extension _PlayerInput on _PlayerAppState {
     } else if (cursorUnderPointer(
       hidden: hidden,
       platformPointer: _uiPointer,
-      warps: warpsPointer(windowFocused: _windowFocused, panelOpen: _panel),
+      warps: warpsPointer(windowFocused: _windowFocused, panelOpen: _docked),
     )) {
       _travel.free();
     }

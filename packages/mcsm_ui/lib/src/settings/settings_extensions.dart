@@ -1,6 +1,7 @@
 // The extension point of the player's settings. A build-time mod registers a
 // UiSettingsExtension, which adds rows to the settings' tabs and pages of its
 // own to the main menu, and receives the player's options as they change.
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 
 import 'settings_data.dart';
@@ -20,6 +21,29 @@ abstract class UiOptions {
   void back();
 }
 
+/// The running game as a mod's tool beside it sees it.
+abstract class UiToolHost {
+  /// The 3D scene on the screen, or null.
+  ValueListenable<String?> get scene;
+
+  /// Whether the scenes of this game hold display values and baked light.
+  bool get displayValues;
+
+  /// The options of the run.
+  UiOptions get options;
+
+  /// Whether the developer tools hold the game.
+  bool get paused;
+  set paused(bool on);
+
+  /// Makes every builder of frames take the options again, for a look that
+  /// reads its files then.
+  void refreshLook();
+
+  /// Closes the tool.
+  void close();
+}
+
 /// A build-time mod's part of the player's settings.
 abstract class UiSettingsExtension {
   /// Returns the rows that the mod adds at the end of the tab [tab], such as
@@ -28,6 +52,10 @@ abstract class UiSettingsExtension {
 
   /// Returns the page [page] of the mod, or null for a page it does not own.
   Widget? page(String page, UiOptions options) => null;
+
+  /// Returns the mod's tool, which developers open beside the running game, or
+  /// null for a mod without one.
+  Widget? tool(UiToolHost host) => null;
 
   /// Takes the player's render options at the start of the player and after
   /// each change.
@@ -53,6 +81,14 @@ abstract final class UiSettingsExtensions {
   static Widget? pageOf(String page, UiOptions options) {
     for (final e in _all) {
       if (e.page(page, options) case final w?) return w;
+    }
+    return null;
+  }
+
+  /// Returns the tool of the first extension that has one, or null.
+  static Widget? toolOf(UiToolHost host) {
+    for (final e in _all) {
+      if (e.tool(host) case final w?) return w;
     }
     return null;
   }

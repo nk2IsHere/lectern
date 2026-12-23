@@ -7,7 +7,7 @@ import 'dart:ui' show Canvas, Rect;
 import 'package:flutter/widgets.dart' show ValueNotifier, WidgetsBinding;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
+import 'package:mcsm_look/mcsm_look.dart' show FrameLooks, RenderPrefs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
@@ -381,11 +381,24 @@ class Session {
     renderer?.setPrefs(_drawnPrefs);
   }
 
+  /// Makes every builder of frames take the options again, for a look whose
+  /// files changed.
+  void refreshLook() {
+    _looks++;
+    renderer?.setPrefs(_drawnPrefs);
+  }
+
+  int _looks = 0;
+
+  /// Whether the frames hold display values, as in scenes with baked light.
+  bool get displayValues => renderer?.displayValues ?? false;
+
   Map<String, String?> _overrides = const {};
 
   Map<String, String> get _drawnPrefs {
-    if (_overrides.isEmpty) return _args.renderPrefs;
+    if (_overrides.isEmpty && _looks == 0) return _args.renderPrefs;
     final p = {..._args.renderPrefs};
+    if (_looks > 0) p[FrameLooks.valuesKey] = '$_looks';
     for (final MapEntry(:key, :value) in _overrides.entries) {
       value == null ? p.remove(key) : p[key] = value;
     }

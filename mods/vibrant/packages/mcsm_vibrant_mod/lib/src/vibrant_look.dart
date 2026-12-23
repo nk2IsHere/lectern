@@ -33,21 +33,27 @@ const vibrantReflectionsKey = 'Vibrant - Reflections';
 /// The look with its values in the files `scenes.yml` and `materials.yml` and
 /// the folder `moods` of the folder [folder].
 class VibrantLook extends FrameLook {
-  VibrantLook(this.folder);
+  VibrantLook(this.folder, {this.edits});
   final String folder;
+
+  /// The file of the editor's values, which cover the ones of the folder. It
+  /// does not have to exist.
+  final String? edits;
 
   @override
   String get id => vibrantId;
 
   @override
-  FrameLookPasses open() => VibrantPasses(folder);
+  FrameLookPasses open() => VibrantPasses(folder, edits: edits);
 }
 
 /// The look's passes in one builder. The bloom chain has [levels] targets
 /// from half the scene's size down.
 class VibrantPasses extends FrameLookPasses {
-  VibrantPasses(this._folder);
+  VibrantPasses(this._folder, {String? edits}) : _editsFile = edits;
   final String _folder;
+  final String? _editsFile;
+  String? _edits;
 
   static const levels = 6;
 
@@ -117,9 +123,22 @@ class VibrantPasses extends FrameLookPasses {
     bounce.optionsChanged(prefs);
     // The next frame reads the values again.
     _scene = null;
+    _edits = _readEdits();
     _surfacesProblem = null;
     final last = _surfaces;
     _surfaces = _readSurfaces('$_folder/materials.yml', last);
+  }
+
+  // alloc-cold: a change of an option.
+  String? _readEdits() {
+    final file = _editsFile;
+    if (file == null) return null;
+    try {
+      return File(file).readAsStringSync();
+    } on FileSystemException {
+      // Nobody has edited anything.
+      return null;
+    }
   }
 
   MaterialTable? _surfaces;
@@ -177,7 +196,7 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of the shown scene.
   SurfaceLight _lightOf(String scene, {bool shown = true}) {
     try {
-      final v = VibrantValues.read(_text, scene, displayValues: false);
+      final v = _valuesOf(scene, false);
       final light = surfaceLight(v);
       if (_fog.enabled) {
         light
@@ -197,7 +216,7 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of the shown scene.
   BakedSceneLight? _bakedOf(String scene) {
     try {
-      final v = VibrantValues.read(_text, scene, displayValues: true);
+      final v = _valuesOf(scene, true);
       return bakedSceneLight(v, around: bounce.lightOf(scene, v.bounce));
     } on FormatException {
       // The passes report the file's problem.
@@ -210,11 +229,7 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of the shown scene.
   SkyPaint? _skyOf(String scene, bool displayValues) {
     try {
-      return VibrantValues.read(
-        _text,
-        scene,
-        displayValues: displayValues,
-      ).skyPaint.paintOf(scene);
+      return _valuesOf(scene, displayValues).skyPaint.paintOf(scene);
     } on FormatException {
       // The passes report the file's problem.
     } on FileSystemException {
@@ -224,6 +239,15 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of the scene or of an option.
+  VibrantValues _valuesOf(String scene, bool displayValues) =>
+      VibrantValues.read(
+        _text,
+        scene,
+        displayValues: displayValues,
+        edits: _edits,
+      );
+
+  // alloc-cold: as above.
   String _text(String file) => File('$_folder/$file').readAsStringSync();
 
   @override
@@ -258,11 +282,7 @@ class VibrantPasses extends FrameLookPasses {
     _displayValues = f.displayOutput;
     _problem = null;
     try {
-      _values = VibrantValues.read(
-        _text,
-        f.scene,
-        displayValues: f.displayOutput,
-      );
+      _values = _valuesOf(f.scene, f.displayOutput);
     } on FormatException catch (e) {
       _problem = 'vibrant: ${e.message} The look keeps its last values.';
     } on FileSystemException catch (e) {

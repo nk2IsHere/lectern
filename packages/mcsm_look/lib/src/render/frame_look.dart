@@ -78,6 +78,10 @@ abstract final class FrameLooks {
   /// cannot write [LookInputs.volume] in half floats.
   static const noVolumesKey = 'Render - No Volumes';
 
+  /// The number of changes of a look's own files while the game runs. A new
+  /// number makes the look read them again.
+  static const valuesKey = 'Render - Look Values';
+
   static final _all = <String, FrameLook>{};
 
   /// Registers [look] in this isolate.

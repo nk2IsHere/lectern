@@ -1,0 +1,207 @@
+// The values that a person changed in the look's editor, as a file in the
+// player's data folder with the form of the look's own files.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart' show LookLayers;
+import 'package:yaml/yaml.dart';
+
+/// Whose values an edit changes, those of one scene or of a mood with all its
+/// scenes.
+enum EditTarget { scene, mood }
+
+typedef _Values = Map<String, Object?>;
+
+/// The edits in the file [path]. A change reaches the file and then [changed]
+/// after [delay], so that a drag gives the frames a few values per second.
+class LookEdits {
+  LookEdits(this.path, {required this.changed}) {
+    try {
+      _all = _copy(loadYaml(File(path).readAsStringSync()));
+    } on FileSystemException {
+      // Nothing is edited yet.
+    } on FormatException {
+      // The look reports the file. The first edit replaces it.
+    }
+  }
+
+  final String path;
+  final void Function() changed;
+
+  /// The time in which changes gather.
+  static const delay = Duration(milliseconds: 60);
+  Timer? _timer;
+
+  _Values _all = {};
+  final _before = <_Values>[];
+  static const _steps = 200;
+
+  /// Whether [undo] has a step to take back.
+  bool get canUndo => _before.isNotEmpty;
+
+  /// Whether the file holds an edit.
+  bool get isEmpty => _all.isEmpty;
+
+  /// The number of values edited in [name], a scene or a mood.
+  int countOf(EditTarget target, String name) {
+    var n = 0;
+    for (final v in _of(target, name)?.values ?? const <Object?>[]) {
+      n += v is Map ? v.length : 1;
+    }
+    return n;
+  }
+
+  /// Keeps the present values as the step that [undo] goes back to. A drag
+  /// calls it once at its start.
+  void begin() {
+    _before.add(_copy(_all));
+    if (_before.length > _steps) _before.removeAt(0);
+  }
+
+  /// Takes the last step back.
+  void undo() {
+    if (_before.isEmpty) return;
+    _all = _before.removeLast();
+    _save();
+  }
+
+  /// Sets [key], as `section.name` or `mood`, of the scene or mood [name].
+  void set(EditTarget target, String name, String key, Object? value) {
+    final own =
+        (_all.putIfAbsent(_group(target), () => <String, Object?>{}) as _Values)
+                .putIfAbsent(_nameIn(target, name), () => <String, Object?>{})
+            as _Values;
+    final (section, field) = _split(key);
+    if (field == null) {
+      own[section] = value;
+    } else {
+      (own.putIfAbsent(section, () => <String, Object?>{}) as _Values)[field] =
+          value;
+    }
+    _save();
+  }
+
+  /// Removes the edit of [key] in [name].
+  void remove(EditTarget target, String name, String key) {
+    final own = _of(target, name);
+    if (own == null) return;
+    final (section, field) = _split(key);
+    if (field == null) {
+      own.remove(section);
+    } else if (own[section] case final _Values values) {
+      values.remove(field);
+      if (values.isEmpty) own.remove(section);
+    }
+    _prune(target, name);
+    _save();
+  }
+
+  /// Removes every edit of [name].
+  void clear(EditTarget target, String name) {
+    _of(target, name)?.clear();
+    _prune(target, name);
+    _save();
+  }
+
+  void _prune(EditTarget target, String name) {
+    final group = _all[_group(target)];
+    if (group is! _Values || _of(target, name)?.isNotEmpty == true) return;
+    group.remove(_nameIn(target, name));
+    if (group.isEmpty) _all.remove(_group(target));
+  }
+
+  static String _group(EditTarget target) => switch (target) {
+    EditTarget.scene => 'scenes',
+    EditTarget.mood => 'moods',
+  };
+
+  static (String, String?) _split(String key) {
+    final dot = key.indexOf('.');
+    return dot < 0
+        ? (key, null)
+        : (key.substring(0, dot), key.substring(dot + 1));
+  }
+
+  _Values? _of(EditTarget target, String name) =>
+      switch (_all[_group(target)]) {
+        final _Values group => group[_nameIn(target, name)] as _Values?,
+        _ => null,
+      };
+
+  /// The name under which the file has [name] already, in any case.
+  String _nameIn(EditTarget target, String name) {
+    if (_all[_group(target)] case final _Values group) {
+      for (final own in group.keys) {
+        if (own.toLowerCase() == name.toLowerCase()) return own;
+      }
+    }
+    return name;
+  }
+
+  void _save() => _timer ??= Timer(delay, flush);
+
+  /// Writes a change that still waits for its [delay].
+  void flush() {
+    if (_timer == null) return;
+    _timer!.cancel();
+    _timer = null;
+    final file = File(path);
+    // The builders of the frames read the file from other isolates, which
+    // never see half of it this way.
+    final next = File('$path.new');
+    file.parent.createSync(recursive: true);
+    next.writeAsStringSync(text);
+    try {
+      next.renameSync(path);
+    } on FileSystemException {
+      // Windows does not replace a file that a builder has open.
+      file.writeAsStringSync(text);
+    }
+    changed();
+  }
+
+  /// The file's text. The values of a scene or mood can go into the look's own
+  /// files as they stand.
+  String get text {
+    final out = StringBuffer(
+      '# The values that the editor of the look changed, over the ones of the '
+      'files\n# moods/ and ${LookLayers.scenesFile} of the look.\n',
+    );
+    for (final MapEntry(key: group, value: names) in _all.entries) {
+      out.writeln('$group:');
+      for (final MapEntry(key: name, value: own)
+          in (names as _Values).entries) {
+        out.writeln('  $name:');
+        for (final MapEntry(:key, :value) in (own as _Values).entries) {
+          out.writeln('    $key: ${_flow(value)}');
+        }
+      }
+    }
+    return '$out';
+  }
+
+  static String _flow(Object? value) => switch (value) {
+    final Map m =>
+      '{${[for (final e in m.entries) '${e.key}: ${_flow(e.value)}'].join(', ')}}',
+    final List l => '[${l.map(_flow).join(', ')}]',
+    final double d => _number(d),
+    _ => '$value',
+  };
+
+  static String _number(double d) {
+    final text = d.toStringAsFixed(d.abs() < 0.1 ? 5 : 3);
+    final short = text.replaceFirst(RegExp(r'0+$'), '');
+    return short.endsWith('.') ? '${short}0' : short;
+  }
+
+  static _Values _copy(Object? of) => of is Map
+      ? {
+          for (final e in of.entries)
+            '${e.key}': switch (e.value) {
+              final Map m => _copy(m),
+              final List l => [...l],
+              final v => v,
+            },
+        }
+      : {};
+}

@@ -60,13 +60,15 @@ class VibrantFog {
 
   /// Takes the player's options [prefs].
   void optionsChanged(Map<String, Object?> prefs) {
-    _size = switch (prefs[vibrantShaftsKey]) {
+    final size = switch (prefs[vibrantShaftsKey]) {
       'off' => null,
       'high' => high,
       _ => medium,
     };
     _writable = '${prefs[FrameLooks.noVolumesKey]}' != '1';
-    _filled = false;
+    // Another option keeps the light that the last frames have gathered.
+    if (!identical(size, _size)) _filled = false;
+    _size = size;
   }
 
   /// Whether the frames have the fog.
