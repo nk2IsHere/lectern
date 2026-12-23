@@ -40,3 +40,4 @@ relight:
   reach: 1.4
   # The share of the horizon's hue in the scene's own mist, which is green.
   mist: 0.9
+bounce: {on: true}

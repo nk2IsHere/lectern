@@ -1,17 +1,26 @@
-# The bounce light of the look, which the option Bounce Light turns on. The scene is cut into cells of half a block or
-# more. Their open sides hold the light of the sky, of the lamps and of every bounce between the blocks, and probes in the
-# open hold it for characters. It takes the place of Enlighten and of the ambient colours of the original game. The
-# lightmaps stay for the lamps that are baked into them. A scene takes the defaults and then its own values. The player
-# reads the file again when an option of the look changes.
+# The bounce light of the look, which the option Bounce Light can turn off. The scene is cut into cells of half a block
+# or more. Their open sides hold the light of the sky, of the lamps and of every bounce between the blocks, and probes in
+# the open hold it for characters. It takes the place of Enlighten and of the ambient colours of the original game. The
+# lightmaps stay for the lamps that are baked into them. A scene takes these defaults, then the section bounce of its
+# mood, then its own values below and those in scenes.yml. The player reads the file again when an option of the look
+# changes.
 defaults:
   bounce:
+    # Whether scenes have the light. The moods in which it looks better than the original one turn it on.
+    on: false
     # The strength of the light on every surface, and the share by which it takes the hue of the mood's light.ambient. The
     # shade then keeps the colour that the mood gives it, and what the blocks around a place add stays.
     strength: 1.0
     mood: 0.9
+    # The share by which the shade in the open takes the hue of the sky in place of the colours of the ground and the
+    # walls in the sun. These show close to them, where they hide the sky. The hue is that of light.ambient
+    # with half of the painted sky's, or sky_tint: [red, green, blue].
+    sky: 0.9
     # The share of the scene's own ambient colours, without shadows, that stays. It keeps rooms without a window readable
     # and the colour of the shade that the artists chose.
     ambient: 0.2
+    # The seconds in which the light fades in when a scene is already shown. A scene that opens has it at once.
+    fade: 1.0
     # The factors of the sun and of the lamps in the bounces, over those of the mood. The third is for the lamps that the
     # original game has in its lightmaps only, and the last for the light that blocks emit.
     sun: 0.75

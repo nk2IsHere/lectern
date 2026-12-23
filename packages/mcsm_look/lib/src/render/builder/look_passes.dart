@@ -43,6 +43,7 @@ import '../../text/text_layout.dart';
 import '../constant_block.dart' show RenderPrefs;
 import '../ecs/agent_boxes.dart';
 import '../frame_look.dart';
+import '../look_light.dart';
 import '../frame_source.dart';
 import '../lighting/lamp_places.dart';
 import '../msvc_sort.dart';
@@ -752,9 +753,11 @@ class LookPasses extends PassSet {
     // PostColor or anti-aliasing (formats/telltale/visual/materials.md
     // "Passes"), its picture resolved into its own target.
     if (rtt != null) return [...shadows, main, _rttResolve(rtt)];
+    final mod = view || ui || SliceIndex.artRender ? null : look;
     final passes = [
       ...shadows,
       ...sun,
+      if (mod != null) ..._modLookBefore(mod, source),
       main,
       ..._displayPasses(
         frame,
@@ -764,7 +767,7 @@ class LookPasses extends PassSet {
         cam.agent,
         cam.far,
         source.prefs,
-        mod: view || ui || SliceIndex.artRender ? null : look,
+        mod: mod,
         source: source,
         output: output,
         ui: ui,

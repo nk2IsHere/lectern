@@ -4,3 +4,4 @@ light: {rig: 0.85, faces: 0.8, faces_blocks: 0.7, blocks: 1.7, ambient: [1.5, 1.
 exposure: {compensation: -0.15}
 fog: {density: 0.0012, scene_share: 0.15, sun: 3.0, lamps: 5.0, ambient: 0.1, whiten: 0}
 grade: {shoulder: 0.4, lift: [0.003, 0.004, 0.007]}
+bounce: {on: true, sky: 0}

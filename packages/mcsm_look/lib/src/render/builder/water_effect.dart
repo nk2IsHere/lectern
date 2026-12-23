@@ -57,7 +57,7 @@ DepthEffect waterEffect(
   int reflect = 0,
 }) {
   final lightmap = key.staticBits & lgtTexture != 0;
-  final enlighten = !bounce && key.dynamicBits & enlTexture != 0;
+  final enlighten = key.dynamicBits & enlTexture != 0;
   final cinematic = key.dynamicBits & cinLighting != 0;
   final statics = {
     'LIGHTMAP': lightmap,
@@ -116,6 +116,7 @@ String waterPixelInterface({
           cascadeDepth: true,
           lineDepth: false,
           maps: false,
+          ambient: bounce,
         )
         // The sphere map's input has the place of the water's own texture.
         .replaceAll('Sampler_sMaterialInput4', 'Sampler_sMaterialInput1')

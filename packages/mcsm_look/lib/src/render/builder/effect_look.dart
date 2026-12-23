@@ -260,6 +260,7 @@ List<PassPlan> lookListing(BuildFrame f) {
   final inputs = LookInputs();
   _fill(f, inputs, 0, listing: true);
   look.passes
+    ..beforeScene(inputs)
     ..afterOpaque(inputs)
     ..beforePost(inputs);
   _sceneOf(c);

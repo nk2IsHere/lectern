@@ -86,6 +86,13 @@ vec3 skyGrain(vec2 pixel) {
   return 1.0 + (noise - 0.5) * vec3(0.0156, 0.0156, 0.0312);
 }
 
+// How solid the look draws a cloud at [place] seen from [eye]. Close to the
+// camera and from above it is 0, where a cloud would hide the scene. The cloud
+// has its shipped alpha there, which ends at its top.
+float skySolid(vec3 place, vec3 eye) {
+  return smoothstep(25.0, 70.0, distance(place, eye)) * smoothstep(0.0, 8.0, place.y - eye.y);
+}
+
 // The light on the side of a cloud at [place] seen from [eye], in the colour
 // of the sky's light. A cloud is a set of blocks with flat sides, whose own
 // normals the meshes round off.

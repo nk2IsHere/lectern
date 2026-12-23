@@ -29,6 +29,7 @@ export 'src/declaration_files.dart'
     show DeclarationSubject, FieldForm, declarationSubjects;
 export 'src/declarations.dart';
 export 'src/declared.dart';
+export 'src/disk_space.dart';
 export 'src/game_file.dart';
 export 'src/game_format.dart';
 export 'src/game_seasons.dart';

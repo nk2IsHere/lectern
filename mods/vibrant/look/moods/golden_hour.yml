@@ -21,3 +21,4 @@ sky:
   cloud_shade: [0.85, 0.54, 0.46]
   haze: 0.08
   haze_from: 60
+bounce: {on: true, sky: 1.0}

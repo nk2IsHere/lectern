@@ -412,35 +412,56 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   // has no cell, such as a character, takes the light of the probes in the open,
   // whose irradiance over pi is the brightness of a white side. These have the
   // lamps of the lightmaps too.
-  vec4 near = vec4(0.0);
+  vec3 own = vec3(0.0);
+  float inOpen = 0.0, bright = dot(Scene.lookAmbient.rgb, vec3(0.3, 0.59, 0.11));
+  if (BOUNCE_IN > 0.0) {
+    vec4 near = vec4(0.0);
+    float sky = 0.0;
 #if !CIN_LIGHTING
-  near = sideLight(position, m.side);
+    near = sideLight(position, m.side, sky);
 #endif
-  if (near.w < 0.999) near.rgb = mix(probeIrradiance(position, m.side, toEye).rgb / PI, near.rgb, near.w);
-  vec3 around = near.rgb * cb4.probeLamps.y;
-  around *= mix(vec3(1.0), Scene.lookAmbient.rgb / max(dot(Scene.lookAmbient.rgb, vec3(0.3, 0.59, 0.11)), 0.001), cb4.probeLamps.z);
-  // A share of the scene's own ambient colours keeps its mood in the shade.
-  around += ambient(m.side) * (scale * cb4.probeLamps.w) * Scene.lookAmbient.rgb;
-#elif ENLIGHTEN
-  vec3 around = enlighten(m.side, scale) + ambientLight.xyz;
+    if (near.w < 0.999) {
+      vec4 probe = probeIrradiance(position, m.side, toEye);
+      near.rgb = mix(probe.rgb / PI, near.rgb, near.w);
+      sky = mix(probe.a, sky, near.w);
+    }
+    own = near.rgb * cb4.probeLamps.y;
+    own *= mix(vec3(1.0), Scene.lookAmbient.rgb / max(bright, 0.001), cb4.probeLamps.z);
+    // The ground in the sun would turn every shade in the open to its own
+    // colour. The sky wins there, and the blocks show close to them, where
+    // they hide it.
+    inOpen = BOUNCE_SKY.w * smoothstep(0.02, 0.2, sky);
+    own = mix(own, dot(own, vec3(0.3, 0.59, 0.11)) * BOUNCE_SKY.rgb, inOpen);
+    // A share of the scene's own ambient colours keeps its mood in the shade.
+    own += ambient(m.side) * (scale * cb4.probeLamps.w) * Scene.lookAmbient.rgb;
+  }
+#endif
+  vec3 around = vec3(0.0);
+#if BOUNCE
+  // The light of the scene itself stays until this one has faded in.
+  if (BOUNCE_IN < 1.0)
+#endif
+#if ENLIGHTEN
+  around = enlighten(m.side, scale) + ambientLight.xyz;
 #else
-  vec3 around = ambient(m.side) * scale;
+  around = ambient(m.side) * scale;
 #endif
 #if LIGHTMAP
+  vec3 baked = lightmap(m.side) * keyColour * keyShadow;
+  around += baked;
 #if BOUNCE
-  // The light of the mood stands beside it without its hue.
-  around += lightmap(m.side) * keyColour * keyShadow * dot(Scene.lookAmbient.rgb, vec3(0.3, 0.59, 0.11));
-#else
-  around += lightmap(m.side) * keyColour * keyShadow;
+  // The mood gives its hue to the lamps in the open alone. In a room they keep
+  // their own.
+  own += baked * mix(vec3(bright), Scene.lookAmbient.rgb, inOpen);
 #endif
 #endif
   // The lights above read the shipped occlusion where the scene asks for it.
   float open = pow(max(ao, 0.001), float(Scene.lookWater >> 24u) / 63.0);
+  around *= Scene.lookAmbient.rgb;
 #if BOUNCE
-  around *= open;
-#else
-  around *= Scene.lookAmbient.rgb * open;
+  around = mix(around, own, BOUNCE_IN);
 #endif
+  around *= open;
 #if CIN_LIGHTING
   if (LightCin.sLightCinLightEnvIntensity <= 0.0) around *= float(Scene.lookSkin >> 24u) / 63.0;
 #endif

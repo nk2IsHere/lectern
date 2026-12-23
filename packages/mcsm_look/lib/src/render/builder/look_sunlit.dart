@@ -37,6 +37,10 @@ final class _Sunlit {
   final BakedSceneLight light;
   final toward = Vector3(0, 1, 0);
 
+  /// The pixel stage of the scene's sets.
+  String get program =>
+      light.around == null ? LookPrograms.sunlit : LookPrograms.sunlitBounce;
+
   /// The block `Sunlit` of `bodies/sunlit.glsl`.
   final block = Float32List(4 * 16);
   late final blockBytes = block.buffer.asUint8List();
@@ -74,7 +78,8 @@ final class _SunlitState {
   String? scene;
   _Sunlit? light;
   SkyPaint? sky;
-  final textures = Expando<Map<String, TextureRef>>('sunlit textures');
+  Expando<Map<String, TextureRef>> textures = Expando('sunlit textures');
+  final samplers = Expando<Map<int, SamplerState>>('sunlit samplers');
   final ranges = <String, BrightnessRange?>{};
 
   /// The lamps of a primitive that glows by its name.
@@ -148,6 +153,7 @@ extension _TtSunlit on LookPasses {
     s
       ..surfaces = surfaces
       ..scene = shown
+      ..textures = Expando('sunlit textures')
       ..light = light == null ? null : _Sunlit(light)
       ..sky = sky;
     _domeParams = null;
@@ -168,7 +174,38 @@ extension _TtSunlit on LookPasses {
         ...shipped,
         for (var k = 0; k < _sunMaps.length; k++) _sunMaps[k]: _sunTextures[k],
         _lampShadows: _lampTexture,
+        if (_sunlit?.light.around case final a?) ...{
+          'giProbes': a.probes,
+          'giIrradiance': a.irradiance,
+          'giDistance': a.distance,
+          'giCells': a.cells,
+          'giSides': a.sides,
+          'giSidesLamps': a.sidesLamps,
+        },
       };
+
+  // alloc-cold: once per set and light.
+  /// [own], a set's samplers, with that of the light of the surroundings.
+  Map<int, SamplerState> _sunlitSamplers(Map<int, SamplerState> own) =>
+      _sunlit?.light.around == null
+      ? own
+      : _sunlitState.samplers[own] ??= {...own, 13: linearClamp};
+
+  /// Gives the look the sun of [lit] in the list of lamps, before the main pass
+  /// draws. The glowing blocks light the cells by themselves.
+  void _sunlitSources(_Sunlit lit, LookInputs f) {
+    final l = f.light, to = l.sources, s = lit.toward, c = lit.light.sun;
+    to
+      ..fillRange(0, LookLight.lampFloats, 0)
+      ..[4] = c[0]
+      ..[5] = c[1]
+      ..[6] = c[2]
+      ..[8] = -s.x
+      ..[9] = -s.y
+      ..[10] = -s.z
+      ..[11] = LookLamp.sun.toDouble();
+    l.lampCount = 1;
+  }
 
   // alloc-cold: a set's constants made anew.
   /// Gives the fog the colour of the look's sky. Writes the values that the
@@ -489,7 +526,9 @@ extension _TtSunlit on LookPasses {
       ];
 
   /// A set that keeps its shipped light, such as the sky, casts nothing.
-  bool _castsSun(_ShadowSet set) => set.draw.pixel == LookPrograms.sunlit;
+  bool _castsSun(_ShadowSet set) =>
+      set.draw.pixel == LookPrograms.sunlit ||
+      set.draw.pixel == LookPrograms.sunlitBounce;
 }
 
 /// The members of a set's MaterialParams that hold the values of a look, as

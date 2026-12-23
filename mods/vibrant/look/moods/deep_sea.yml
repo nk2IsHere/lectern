@@ -6,3 +6,4 @@ grade: {contrast: 1.15, saturation: 1.45}
 fog: {density: 0.003, sun: 16.0, ambient: 0.1, anisotropy: 0.42, rays: 1.0, ray_width: 5,
   beam: [2.2, 7.5, 9.3], beam_from: [-0.42, 0.88, 0.1]}
 water: {caustics_below: 0.4, caustic_cells: 1.0}
+bounce: {on: true, sky: 0.5}

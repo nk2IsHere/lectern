@@ -53,6 +53,7 @@ abstract final class LookPrograms {
   static const smaaWeights = 'post/smaa27_weights.frag';
   static const smaaBlend = 'post/smaa27_blend.frag';
   static const sunlit = 'mesh/mesh_sunlit.frag';
+  static const sunlitBounce = 'mesh/mesh_sunlit.BOUNCE_1.frag';
   static const sky = 'mesh/mesh_sky_display.frag';
   static const sceneLinear = 'post/scene_linear.frag';
   static const caster = 'shadow/caster.frag';

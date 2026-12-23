@@ -60,6 +60,9 @@ class VibrantPasses extends FrameLookPasses {
 
   VibrantValues _values = VibrantValues();
 
+  /// The values of the shown scene.
+  VibrantValues get values => _values;
+
   /// The factors that the mood's sky gives the light in the air.
   List<double> _airTint = const [1, 1, 1];
   final _fog = VibrantFog();
@@ -140,6 +143,13 @@ class VibrantPasses extends FrameLookPasses {
     bounce.update(f, _values);
   }
 
+  // alloc-cold: once per scene listing.
+  @override
+  void beforeScene(LookInputs f) {
+    _read(f);
+    bounce.prepare(f, _values);
+  }
+
   // alloc-cold: a change of an option.
   MaterialTable? _readSurfaces(String file, MaterialTable? last) {
     try {
@@ -173,7 +183,7 @@ class VibrantPasses extends FrameLookPasses {
           ..airEnd = v.fog.distance
           ..airSky = v.fog.sky;
       }
-      light.bounce = bounce.lightOf(scene);
+      light.bounce = bounce.lightOf(scene, v.bounce);
       return light;
     } on FormatException {
       // The passes report the file's problem.
@@ -186,9 +196,8 @@ class VibrantPasses extends FrameLookPasses {
   // alloc-cold: a change of the shown scene.
   BakedSceneLight? _bakedOf(String scene) {
     try {
-      return bakedSceneLight(
-        VibrantValues.read(_text, scene, displayValues: true),
-      );
+      final v = VibrantValues.read(_text, scene, displayValues: true);
+      return bakedSceneLight(v, around: bounce.lightOf(scene, v.bounce));
     } on FormatException {
       // The passes report the file's problem.
     } on FileSystemException {
