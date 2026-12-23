@@ -148,6 +148,7 @@ class MaterialTable extends SurfaceLook {
     'hidden',
     'mixed',
     'sky',
+    'dust',
   };
 
   // alloc-cold: once per entry of the file.
@@ -221,6 +222,7 @@ class MaterialTable extends SurfaceLook {
       lamplight: v.containsKey('lamplight') ? number('lamplight') : 1,
       hidden: v['hidden'] == true,
       mixed: v['mixed'] == true,
+      dust: v['dust'] == true,
       sky: switch (v['sky']) {
         null => SkyPart.none,
         final part => SkyPart.values.firstWhere(

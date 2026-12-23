@@ -67,6 +67,9 @@ class _ShadowAgent {
   final Set<String> groups;
   final sets = <_ShadowSet>[];
 
+  /// Its panes that colour the light of a look's sun.
+  final panes = <_ShadowSet>[];
+
   /// Out of the view, it only casts: no occlusion draw (its sets are in no
   /// main pass either).
   bool inView = true;

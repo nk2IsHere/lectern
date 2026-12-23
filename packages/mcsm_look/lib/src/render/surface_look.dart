@@ -34,6 +34,7 @@ final class SurfaceValues {
     this.mixed = false,
     this.sky = SkyPart.none,
     this.lamplight = 1,
+    this.dust = false,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -42,6 +43,11 @@ final class SurfaceValues {
 
   /// True for a material that keeps the shipped light.
   final bool shipped;
+
+  /// True for the texture of particles that have no light of their own, such
+  /// as smoke. They take the hue and the brightness of the light in a scene that
+  /// the look lights anew ([BakedSceneLight]).
+  final bool dust;
 
   /// The part of the sky that the material draws while the look has a sky of
   /// its own ([SurfaceLook.skyOf]).

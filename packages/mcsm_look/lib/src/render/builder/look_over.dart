@@ -28,18 +28,22 @@ final class _OverState {
   late final bytes = block.buffer.asUint8List();
   static final role = FrameRole('S1 SunlitView');
 
-  /// The panes of the frame that colour the sunlight, in view or not, and its
-  /// opaque draws that mirror with the textures of their sets.
-  final panes = <_ShadowSet>[];
-  final mirrors = <DrawPlan>[], textures = <Map<String, TextureRef>>[];
+  /// The textures of the sets whose opaque draws mirror.
+  final mirrors = Expando<Map<String, TextureRef>>('mirrors');
   final draws = <DrawPlan>[];
-  bool any = false;
 
   final paneDraws = KeptList<DrawPlan>();
   final paneOnces = KeptList<_DrawOnce>();
   final sets = Expando<Map<String, TextureRef>>('over textures');
   final samplers = Expando<Map<int, SamplerState>>('over samplers');
   final twins = Expando<DrawPlan>('mirror twin');
+
+  /// The sprite block of smoke and dust, with the light and the exposure that
+  /// it was made for.
+  Uint8List? dust;
+  BakedSceneLight? dustOf;
+  double dustExposure = 0;
+  final dusts = HashMap<String, bool>();
 
   /// The seconds that the scene has run, for the waves.
   double time = 0;
@@ -79,15 +83,10 @@ const _glassMapDepth = Attachment(
 );
 
 extension _TtOver on LookPasses {
-  /// Starts the lists of the frame [frame].
+  /// Starts a frame [step] seconds after the last one.
   void _beginOver(double step) {
-    _over
-      ..panes.clear()
-      ..mirrors.clear()
-      ..textures.clear()
-      ..any = false
-      // A float holds the seconds of an hour finely enough for the waves.
-      ..time = (_over.time + step) % 3600;
+    // A float holds the seconds of an hour finely enough for the waves.
+    _over.time = (_over.time + step) % 3600;
   }
 
   /// What the look draws for a set with the base texture [diffuse] and the
@@ -101,6 +100,47 @@ extension _TtOver on LookPasses {
     if (v == null || !v.listed || v.shipped || v.hidden) return null;
     if (v.water != null) return _Over.water;
     return v.glass != null && kind == DrawBlend.blend ? _Over.glass : null;
+  }
+
+  /// Whether the particles of the atlas [texture] have no light of their own.
+  bool _isDust(String? texture) =>
+      texture != null &&
+      (_over.dusts[texture] ??=
+          _sunlitState.surfaces
+              // alloc: once per atlas
+              ?.valuesOfTexture(texture.split('.').first)
+              ?.dust ??
+          false);
+
+  /// The sprite block of smoke and dust in the light of the scene.
+  Uint8List _dustSprite(double exposure) {
+    final o = _over, light = _sunlit!.light;
+    final had = o.dust;
+    if (had != null &&
+        identical(o.dustOf, light) &&
+        o.dustExposure == exposure) {
+      return had;
+    }
+    return _newDust(light, exposure);
+  }
+
+  // alloc-cold: a change of the scene's light or of the exposure.
+  Uint8List _newDust(BakedSceneLight l, double exposure) {
+    // The air around a puff has the light of the sky and a part of the sun's.
+    final c = [
+      for (var i = 0; i < 3; i++)
+        0.4 * l.zenith[i] + 0.4 * l.horizon[i] + 0.2 * l.sun[i],
+    ];
+    final most = math.max(c[0], math.max(c[1], math.max(c[2], 1e-4)));
+    final bright = math.pow(most, 1 / 2.2).clamp(0.3, 1).toDouble();
+    _over
+      ..dustOf = l
+      ..dustExposure = exposure;
+    return _over.dust = frameSpriteBlock(
+      [for (final v in c) bright * math.pow(v / most, 1 / 2.2), 1],
+      premultiplied: true,
+      scale: exposure,
+    );
   }
 
   /// Whether the smooth texels of an opaque set with the base texture
@@ -126,13 +166,15 @@ extension _TtOver on LookPasses {
               0) >
           0;
 
+  /// Adds the pane [draw] to [caster] for the map of the sun's glass.
   void _addPane(
+    _ShadowAgent caster,
     AgentLook look,
     TtMaterial tt,
     _Prim prim,
     DrawPlan draw,
     Float32List params,
-  ) => _over.panes.add(
+  ) => caster.panes.add(
     // alloc: as the sets of the shadow maps
     _ShadowSet(
       look,
@@ -160,21 +202,12 @@ extension _TtOver on LookPasses {
   Map<int, SamplerState> _overSamplers(Map<int, SamplerState> own) =>
       _over.samplers[own] ??= {...own, 5: linearClamp};
 
-  /// Notes the opaque [draw] with the shipped textures [shipped] as one that
-  /// mirrors.
-  void _noteMirror(DrawPlan draw, Map<String, TextureRef> shipped) {
-    _over
-      ..mirrors.add(draw)
-      ..textures.add(shipped)
-      ..any = true;
-  }
-
   // alloc-cold: a set draw's first frame with a reflection.
   /// The draw of the reflection over [d].
   DrawPlan _mirrorTwin(DrawPlan d, Map<String, TextureRef> shipped) => DrawPlan(
     label: '${d.label} mirror',
     vertex: d.vertex,
-    pixel: LookPrograms.over(_Over.mirror),
+    pixel: LookPrograms.over(_Over.mirror.index),
     geometry: d.geometry,
     state: d.state.cull == 'none' ? _mirrorStateDouble : _mirrorState,
     viewport: d.viewport,
@@ -193,6 +226,7 @@ extension _TtOver on LookPasses {
   void _glassMapInto(
     List<PassPlan> passes,
     _Sunlit lit,
+    List<_ShadowAgent> agents,
     Map<String, TargetSpec> targets,
   ) {
     targets
@@ -202,20 +236,23 @@ extension _TtOver on LookPasses {
         _sunTexels,
         'D32_FLOAT_S8X24_UINT',
       );
-    final map = lit.maps[0], panes = _over.panes;
+    final map = lit.maps[0];
     final draws = _over.paneDraws..clear(), onces = _over.paneOnces..clear();
-    for (var i = 0; i < panes.length; i++) {
-      final m = _casterDraw(
-        panes[i],
-        _TtShadowPlan._maxCasters,
-        0,
-        0,
-        map.toNdc,
-        map.eye,
-        size: _sunTexels,
-      );
-      draws.add(m.draw!);
-      onces.add(m.once = _onceKept(m.draw!, m.once));
+    for (var ai = 0; ai < agents.length; ai++) {
+      final panes = agents[ai].panes;
+      for (var i = 0; i < panes.length; i++) {
+        final m = _casterDraw(
+          panes[i],
+          _TtShadowPlan._maxCasters,
+          0,
+          0,
+          map.toNdc,
+          map.eye,
+          size: _sunTexels,
+        );
+        draws.add(m.draw!);
+        onces.add(m.once = _onceKept(m.draw!, m.once));
+      }
     }
     passes.add(
       _pass(_sunGlass, _glassMapColours, _glassMapDepth, draws, onces: onces),
@@ -223,17 +260,30 @@ extension _TtOver on LookPasses {
   }
 
   /// The passes after the opaque ones of the main pass, or null when the frame
-  /// shows no water, no glass and no set that mirrors. They draw the
+  /// shows no water, no glass and no set of [opaque] that mirrors. They draw the
   /// reflections, the blended sets [blended] and the particles [particles] over
   /// the scene's depth, that of the prepass with [prepass].
   List<PassPlan>? _overPasses(
+    List<DrawPlan> opaque,
     List<(double, DrawPlan)> blended,
     List<DrawPlan> particles,
     MirroredCamera camera,
     bool prepass,
   ) {
-    final o = _over;
-    if (_sunlit == null || !o.any) return null;
+    if (_sunlit == null) return null;
+    final o = _over, draws = o.draws..clear();
+    for (var i = 0; i < opaque.length; i++) {
+      final d = opaque[i], textures = o.mirrors[d];
+      if (textures != null) draws.add(o.twins[d] ??= _mirrorTwin(d, textures));
+    }
+    var any = draws.isNotEmpty;
+    for (var i = 0; i < blended.length; i++) {
+      final d = blended[i].$2;
+      any = any || LookPrograms.isOver(d.pixel);
+      draws.add(d);
+    }
+    if (!any) return null;
+    draws.addAll(particles);
     _fillOver(camera);
     if (o.tag != _tag || o.prepass != prepass || o.behind.isEmpty) {
       _nameOver(prepass);
@@ -264,15 +314,6 @@ extension _TtOver on LookPasses {
     // alloc: the display steps are made each frame
     final passes = all.sublist(at);
     all.length = at;
-    final draws = o.draws..clear();
-    for (var i = 0; i < o.mirrors.length; i++) {
-      final d = o.mirrors[i];
-      draws.add(o.twins[d] ??= _mirrorTwin(d, o.textures[i]));
-    }
-    for (var i = 0; i < blended.length; i++) {
-      draws.add(blended[i].$2);
-    }
-    draws.addAll(particles);
     return passes..add(_pass(_overPass, o.colour, o.depth, draws));
   }
 
@@ -314,17 +355,23 @@ extension _TtOver on LookPasses {
     final c = _screenCamera(camera.transform);
     final p = camera.position, f = camera.forward, u = camera.up;
     final x = 1 / c.p00, y = 1 / c.p11;
-    const put = _TtShadowPlan._put4;
-    put(b, 0, p.x, p.y, -p.z, o.time);
-    put(b, 4, c.right.x * x, c.right.y * x, -c.right.z * x, width.toDouble());
-    put(b, 8, u.x * y, u.y * y, -u.z * y, height.toDouble());
+    _TtShadowPlan._put4(b, 0, p.x, p.y, -p.z, o.time);
+    _TtShadowPlan._put4(
+      b,
+      4,
+      c.right.x * x,
+      c.right.y * x,
+      -c.right.z * x,
+      width.toDouble(),
+    );
+    _TtShadowPlan._put4(b, 8, u.x * y, u.y * y, -u.z * y, height.toDouble());
     final steps =
         _overSteps[(_sunlitState.surfaces?.reflections ?? 0).clamp(0, 2)];
-    put(b, 12, f.x, f.y, -f.z, steps.toDouble());
-    put(b, 16, c.near, c.far, l.waterDepth, l.causticSpeed);
+    _TtShadowPlan._put4(b, 12, f.x, f.y, -f.z, steps.toDouble());
+    _TtShadowPlan._put4(b, 16, c.near, c.far, l.waterDepth, l.causticSpeed);
     final w = l.water;
-    put(b, 20, w[0], w[1], w[2], l.caustics);
-    put(b, 24, l.causticCells, 0, 0, 0);
+    _TtShadowPlan._put4(b, 20, w[0], w[1], w[2], l.caustics);
+    _TtShadowPlan._put4(b, 24, l.causticCells, 0, 0, 0);
     giveRole(
       _frameBlocks,
       _OverState.role,

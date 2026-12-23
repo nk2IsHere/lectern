@@ -12,6 +12,15 @@ const int SIDES_ROW = 2048;
 // How much of this light the scene has, from 0 for that of the scene itself
 #define BOUNCE_IN cb4.rayRotation[1].x
 
+// How much of this light the place [p] has. Outside of the cells nothing is
+// known of the walls around it, thus the light of the scene itself comes back
+// within a few units.
+float bounceAt(vec3 p) {
+  if (BOUNCE_IN <= 0.0) return 0.0;
+  vec3 at = p - cb4.voxelOrigin.xyz, past = max(-at, at - cb4.voxelCounts.xyz * cb4.voxelOrigin.w);
+  return BOUNCE_IN * (1.0 - smoothstep(0.0, 4.0, max(past.x, max(past.y, past.z))));
+}
+
 // Adds the light of side [k] of cell [c] by the weight [w]. A cell without that
 // side adds nothing.
 void addSide(ivec3 c, int k, float w, inout vec4 scene, inout vec3 lamps, inout float sky) {

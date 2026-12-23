@@ -52,6 +52,7 @@ extension _TtParticlePlan on LookPasses {
         );
     }
     final sprite = _particleSprites[0], additive = _particleSprites[1];
+    final dust = _sunlit == null ? sprite : _dustSprite(exposure);
     // alloc: once per view
     final view = _particleViews[frameInfo] ??= _ParticleView();
     view
@@ -67,7 +68,11 @@ extension _TtParticlePlan on LookPasses {
             view,
             b,
             frameInfo,
-            b.additive ? additive : sprite,
+            b.additive
+                ? additive
+                : identical(dust, sprite) || !_isDust(b.texture)
+                ? sprite
+                : dust,
             b.texture == null ? LookPasses._white : LookPasses._file(b.texture),
           ),
         );

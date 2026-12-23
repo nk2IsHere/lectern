@@ -5,6 +5,35 @@ part of 'look_passes.dart';
 const _maxJoints = 192;
 
 extension _TtJoints on LookPasses {
+  /// A skinned draw's vertex stage (tt_skinned_body.glsl): its FrameInfo
+  /// (an identity model matrix: the joints carry the placement) and its
+  /// JointInfo block, a frame role per agent and palette, so the draw keeps
+  /// while its joints move ([_TtJoints._skinnedJoints]).
+  StageResources _skinnedResources(
+    SceneAgent a,
+    Vector3 scale,
+    List<String> palette,
+    List<Matrix4>? inverseBinds,
+    MirroredCamera camera,
+    Uint8List materialParams,
+  ) {
+    final joints = _skinnedJoints(a, scale, palette, inverseBinds);
+    final info = Float32List(44)
+      ..setAll(0, Matrix4.identity().storage)
+      ..setAll(16, camera.transform.storage)
+      ..[32] = camera.position.x
+      ..[33] = camera.position.y
+      ..[34] = camera.position.z
+      ..[35] = 1;
+    return StageResources(
+      blocks: {
+        'FrameInfo': info.buffer.asUint8List(),
+        'MaterialParams': materialParams,
+        'JointInfo': joints,
+      },
+    );
+  }
+
   /// [a]'s JointInfo for [palette] by its role, placed by its world times
   /// its render [scale] (formats/telltale/visual/shadows.md "Type 3"). Skin
   /// once reads this frame's bytes from the frame's joint map, and the plan

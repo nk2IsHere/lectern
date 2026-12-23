@@ -98,6 +98,59 @@ void main() {
     expect(rows, 16);
   });
 
+  group('what draws over the opaque sets', () {
+    final over = File('$effectsDir/bodies/sunlit_over.glsl').readAsStringSync();
+
+    test('water and glass have their values in the same members', () {
+      final block = Float32List(members.length * 4);
+      OverMembers.writeWater(
+        const WaterValues(
+          depth: 32,
+          waves: 4,
+          scale: 4,
+          refraction: 1,
+          glitter: 16,
+          roughness: 1,
+          texture: 1,
+          deep: 1,
+        ),
+        block,
+      );
+      expect(block[SunlitMembers.first], (1 << 23) - 1);
+      expect(block[SunlitMembers.second], (1 << 23) - 1);
+      expect(block[SunlitMembers.third], (1 << 16) - 1);
+      for (final part in [
+        'float(a & 255u) / 255.0 * 32.0',
+        '(a >> 8u) & 255u) / 255.0 * 4.0',
+        '(a >> 16u) & 127u) / 127.0 * 4.0',
+        'float(b & 255u) / 255.0;',
+        '(b >> 8u) & 127u) / 127.0 * 16.0',
+        '(b >> 15u) & 255u) / 255.0;',
+        'float(c & 255u) / 255.0;',
+        '(c >> 8u) & 255u) / 255.0;',
+      ]) {
+        expect(over, contains(part));
+      }
+      block.fillRange(0, block.length, 0);
+      OverMembers.writeGlass(
+        const GlassValues(reflectance: 0.125, refraction: 5),
+        block,
+      );
+      expect(block[SunlitMembers.dark], 0.125);
+      expect(block[SunlitMembers.bright], 5);
+      final pane = File(
+        '$effectsDir/mesh/mesh_sunlit_over.frag',
+      ).readAsStringSync();
+      expect(pane, contains('f0 = material_params.aux.w'));
+      expect(pane, contains('most = material_params.spec_color.w'));
+    });
+
+    test('the block of the view has the rows that the builder writes', () {
+      final block = over.split('uniform SunlitView {')[1].split('}')[0];
+      expect(RegExp(r'vec4 \w+;').allMatches(block), hasLength(7));
+    });
+  });
+
   test('the triangles of a primitive come from its file', () {
     final json = utf8.encode(
       jsonEncode({

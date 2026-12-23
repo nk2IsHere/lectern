@@ -314,7 +314,7 @@ extension _TtSunlit on LookPasses {
       if (k == 1 && _holdsSun(lit.maps[k], agents, moved)) continue;
       passes.add(_sunPass(lit, k, agents));
     }
-    _glassMapInto(passes, lit, targets);
+    _glassMapInto(passes, lit, agents, targets);
     _takeLamps(lit, frame, camera);
     _lampPassesInto(passes, lit, agents, targets);
     final bytes = _slots.roleCopy(lit.role, lit.blockBytes);

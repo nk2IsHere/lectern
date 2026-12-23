@@ -210,13 +210,14 @@ void main() {
       kept *= mix(0.5, 1.0, own);
     }
 #if BOUNCE
-    if (BOUNCE_IN > 0.0) {
+    float has = bounceAt(p);
+    if (has > 0.0) {
       // Every bounce of the sun and of the glowing blocks. The baked light of
       // lamps that glow nowhere stays, and so do the dark places of the artists.
       vec3 own = aroundOf(p, side, toEye, true).rgb * mix(0.4, 1.0, kept);
       own *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
-      around = mix(around, own, BOUNCE_IN);
-      lampLit *= mix(1.0, 0.6, BOUNCE_IN);
+      around = mix(around, own, has);
+      lampLit *= mix(1.0, 0.6, has);
     }
 #endif
     around = mix(around, lampLight, lampLit);
@@ -232,7 +233,8 @@ void main() {
     // that of the sky on the other one and keeps its brightness.
     vec3 shade = sunlitSky(side);
 #if BOUNCE
-    if (BOUNCE_IN > 0.0) shade = mix(shade, aroundOf(p, side, toEye, false).rgb, BOUNCE_IN);
+    float has = bounceAt(p);
+    if (has > 0.0) shade = mix(shade, aroundOf(p, side, toEye, false).rgb, has);
 #endif
     vec3 hue = mix(sunlitHue(shade), sunlitHue(sunlit.colour.rgb), smoothstep(-0.1, 0.5, dot(l, side)));
     lamps = mix(lamps, dot(lamps, LUMINANCE) * hue, sunlit.skin.x);

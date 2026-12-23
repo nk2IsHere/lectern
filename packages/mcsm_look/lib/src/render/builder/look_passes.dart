@@ -716,7 +716,13 @@ class LookPasses extends PassSet {
     // materials.md "Alpha draw order within a mesh"). [INF GameApp.exe's STL
     // sorts as Minecraft2.exe's]
     msvcSort(translucent, _alphaLess);
-    final over = _overPasses(translucent, particles, camera, opaque != null);
+    final over = _overPasses(
+      draws,
+      translucent,
+      particles,
+      camera,
+      opaque != null,
+    );
     final main = _pass(
       label,
       [
@@ -751,10 +757,9 @@ class LookPasses extends PassSet {
             if (!SliceIndex.artRender || !_depthOnly(d)) d,
         // Back to front by the look's sort key (Render Layer, then the
         // agent's view depth, then the set), sorted above.
-        if (over == null) ...[
+        if (over == null)
           for (final (_, d) in translucent) d,
-          ...particles,
-        ],
+        if (over == null) ...particles,
       ],
     );
     // A render texture takes the main passes alone: no glow, depth of field,
@@ -830,35 +835,6 @@ class LookPasses extends PassSet {
       alpha: ['one', 'invSrcAlpha', 'add'],
     ),
   };
-
-  /// A skinned draw's vertex stage (tt_skinned_body.glsl): its FrameInfo
-  /// (an identity model matrix: the joints carry the placement) and its
-  /// JointInfo block, a frame role per agent and palette, so the draw keeps
-  /// while its joints move ([_TtJoints._skinnedJoints]).
-  StageResources _skinnedResources(
-    SceneAgent a,
-    Vector3 scale,
-    List<String> palette,
-    List<Matrix4>? inverseBinds,
-    MirroredCamera camera,
-    Uint8List materialParams,
-  ) {
-    final joints = _skinnedJoints(a, scale, palette, inverseBinds);
-    final info = Float32List(44)
-      ..setAll(0, Matrix4.identity().storage)
-      ..setAll(16, camera.transform.storage)
-      ..[32] = camera.position.x
-      ..[33] = camera.position.y
-      ..[34] = camera.position.z
-      ..[35] = 1;
-    return StageResources(
-      blocks: {
-        'FrameInfo': info.buffer.asUint8List(),
-        'MaterialParams': materialParams,
-        'JointInfo': joints,
-      },
-    );
-  }
 
   /// A number per palette list, for its joint role's name.
   final _paletteIds = HashMap<List<String>, int>.identity();

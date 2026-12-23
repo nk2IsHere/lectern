@@ -44,6 +44,8 @@
 #              shadow       the share of its colour and of its frame that a see-through pane gives the sunlight behind
 #                           it, 0 for a pane without a shadow
 # light        shipped for a texture that keeps the light of the original game
+# dust         true for particles without a light of their own, such as smoke. They take the light of a scene of Season
+#              One that a mood lights anew.
 # sky          the part of the sky that the texture stands for: dome, clouds, disc for the sun and the moon, or stars.
 #              A mood with a sky of its own draws it anew, the others keep the original one.
 fallback: {metalness: 0, roughness: [0.75, 0.9], relief: 0.3}
@@ -138,11 +140,19 @@ materials:
   - {match: ['tile_windowsOrderHall*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 0.7}}
   - {match: ['tile_window*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
   - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
+  - {match: ['tile_iceSnowyVillageA'], roughness: 0.15, relief: 0, glass: {reflectance: 0.07, refraction: 4, shadow: 0.5}}
+  - {match: ['obj_blockSlime*', 'obj_slime'], roughness: 0.3, relief: 0, glass: {reflectance: 0.05, refraction: 3, shadow: 0.6}}
   - {match: ['tile_ice*', 'obj_frozen*'], roughness: [0.2, 0.7], relief: 0.25}
   - match: ['fx_water*', 'tile_water*', 'obj_water', 'obj_ocean*']
     roughness: 0.07
     relief: 0
     water: {depth: 6, waves: 1, scale: 1, refraction: 0.25, glitter: 5, roughness: 0.2, texture: 0, deep: 0.22}
+
+  # Smoke, dust and splinters.
+  - match: ['fx_mcSmoke*', 'fx_smokeCloudWD*', 'fx_mcDust*', 'fx_mcExplosion*', 'fx_mcBlockBreak*', 'fx_mcSnow*', 'fx_mcRain*',
+            'fx_mcFeather*', 'fx_mcParticlesChopped*']
+    light: shipped
+    dust: true
 
   # Plants, cloth and snow.
   - {match: ['tile_leaves*', 'tile_foliage*', 'tile_vines*'], roughness: [0.4, 1.0], relief: 0.5, subsurface: 0.35}

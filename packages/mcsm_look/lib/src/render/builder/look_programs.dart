@@ -57,11 +57,15 @@ abstract final class LookPrograms {
   static const sunGlass = 'shadow/sun_glass.frag';
   static final _over = EffectForms(effectTable['mesh/mesh_sunlit_over']!);
   static final _overForms = [
-    for (final k in _Over.values) _over.program([0, k.index]).pixel!,
+    for (final k in _Over.values) _over.program([0, k.index]).pixel,
   ];
 
-  /// The pixel stage of a set over the opaque scene.
-  static String over(_Over kind) => _overForms[kind.index];
+  /// The pixel stage of a set over the opaque scene by its KIND.
+  static String over(int kind) => _overForms[kind];
+
+  /// Whether the pixel stage [pixel] is one of [over].
+  static bool isOver(String? pixel) =>
+      pixel?.startsWith('mesh/mesh_sunlit_over') ?? false;
   static const sky = 'mesh/mesh_sky_display.frag';
   static const sceneLinear = 'post/scene_linear.frag';
   static const caster = 'shadow/caster.frag';

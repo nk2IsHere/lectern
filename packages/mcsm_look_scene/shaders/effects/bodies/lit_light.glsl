@@ -414,7 +414,8 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   // lamps of the lightmaps too.
   vec3 own = vec3(0.0);
   float inOpen = 0.0, bright = dot(Scene.lookAmbient.rgb, vec3(0.3, 0.59, 0.11));
-  if (BOUNCE_IN > 0.0) {
+  float has = bounceAt(position);
+  if (has > 0.0) {
     vec4 near = vec4(0.0);
     float sky = 0.0;
 #if !CIN_LIGHTING
@@ -439,7 +440,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   vec3 around = vec3(0.0);
 #if BOUNCE
   // The light of the scene itself stays until this one has faded in.
-  if (BOUNCE_IN < 1.0)
+  if (has < 1.0)
 #endif
 #if ENLIGHTEN
   around = enlighten(m.side, scale) + ambientLight.xyz;
@@ -459,7 +460,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float open = pow(max(ao, 0.001), float(Scene.lookWater >> 24u) / 63.0);
   around *= Scene.lookAmbient.rgb;
 #if BOUNCE
-  around = mix(around, own, BOUNCE_IN);
+  around = mix(around, own, has);
 #endif
   around *= open;
 #if CIN_LIGHTING

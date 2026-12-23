@@ -142,7 +142,7 @@ void main() {
   if (below) through = min(through, 0.5 * depthOf);
   // Water takes the red first, which makes the shallows turquoise. What it
   // scatters back turns to a deep blue with the ground far below.
-  vec3 shows = exp(-(through + 0.25) / depthOf * vec3(3.6, 0.95, 0.6) / max(hue, vec3(0.05)));
+  vec3 shows = exp(-(through + 0.6) / depthOf * vec3(3.6, 0.95, 0.6) / max(hue, vec3(0.05)));
   float hidden = 1.0 - dot(shows, LUMINANCE);
   vec3 tint = mix(vec3(0.05, 0.42, 0.48), vec3(0.025, 0.13, 0.38), smoothstep(0.2, 0.95, hidden)) * hue;
   vec3 body = mix(tint, vec3(0.75, 0.9, 1.0), texel * drawn * 0.7);
@@ -152,18 +152,21 @@ void main() {
   float open = dot(l, side) > 0.0 ? sunlitMap(cell, side) : 0.0;
   LampSum blocks = sunlitLamps(cell, side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
+  // The strongest suns of these scenes would wash the water out.
+  vec3 glare = sun * min(1.0, 2.0 / max(dot(sun, LUMINANCE), 0.01));
+  light = sunlitShoulder(light);
   // The water has its own colour in a yellow light too.
   light = body * mix(vec3(dot(light, LUMINANCE)), light, 0.4);
   // A fall is full of air, which its texture shows.
   float film = mix(0.3 + 0.4 * texel, 0.25 * texel, flatness) * drawn;
-  vec3 scattered = light * (mix(0.9, v.deep, hidden) * (1.0 - shows) + film);
+  vec3 scattered = light * (mix(0.65, v.deep, hidden) * (1.0 - shows) + film);
 
   float mirror = below ? 0.0 : sunlitReflectance(vec3(0.02), v.roughness, clamp(dot(flatter, toEye), 0.0, 1.0)).x;
   vec3 to = reflect(-toEye, flatter);
   to.y = flatness > 0.5 && !below ? abs(to.y) : to.y;
   vec4 mirrored = mirror > 0.01 ? mirrorOver(from + side * 0.02, to, 0.02, 1.0) : vec4(0.0);
   vec3 reflected = mix(sunlitSky(to) * max(around.w, 0.25), mirrored.rgb, mirrored.w);
-  vec3 flash = sunlitHighlight(vec3(0.02), max(v.roughness, 0.05), texelNormal, toEye, l) * sun * (open * v.glitter * 0.25);
+  vec3 flash = sunlitHighlight(vec3(0.02), max(v.roughness, 0.05), texelNormal, toEye, l) * glare * (open * v.glitter * 0.28);
   flash = min(flash + blocks.specular * v.glitter, vec3(3.0));
 
   vec3 behind = behindAt(bent, 0.0);
@@ -181,7 +184,7 @@ void main() {
     vec2 comes = texelAt.xz + l.xz / max(l.y, 0.2) * (p.y - texelAt.y);
     float line = causticsAt(comes, time, pixel * bentGround * stretch / away);
     behind *= max(1.0 + shines * (1.1 * line - 0.3), 0.0);
-    behind += sun * (0.1 * shines * line);
+    behind += glare * (0.08 * shines * line);
   }
   vec3 passes = shows * (1.0 - film) * (1.0 - mirror);
   float edge = material_params.misc.w > 0.5 ? clamp(vc.a * material_params.lm.z, 0.0, 1.0) : 1.0;

@@ -254,7 +254,7 @@ extension _TtAgentDraws on LookPasses {
           : lit
           ? _sunlit!.program
           : over != null
-          ? LookPrograms.over(over)
+          ? LookPrograms.over(over.index)
           : shippedPs;
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
@@ -442,7 +442,7 @@ extension _TtAgentDraws on LookPasses {
       if (kind == DrawBlend.opaque) {
         if (inView) out.add(plan.$1);
         if (inView && lit && _mirrorsOver(diffuse)) {
-          _noteMirror(plan.$1, shipped);
+          _over.mirrors[plan.$1] = shipped;
         }
         caster.sets.add(
           _ShadowSet(
@@ -455,10 +455,9 @@ extension _TtAgentDraws on LookPasses {
           ),
         );
       } else if (pane && !inView) {
-        _addPane(look, tt, prim, plan.$1, params);
+        _addPane(caster, look, tt, prim, plan.$1, params);
       } else if (inView) {
-        if (over != null) _over.any = true;
-        if (pane) _addPane(look, tt, prim, plan.$1, params);
+        if (pane) _addPane(caster, look, tt, prim, plan.$1, params);
         translucent.add((orderOf(sub), plan.$1));
         translucentSubs.add(sub);
         if (look.predrawsDepth(
@@ -505,7 +504,9 @@ extension _TtAgentDraws on LookPasses {
         glowSets: glowSets,
       );
     }
-    if (caster.sets.isNotEmpty) shadowAgents.add(caster);
+    if (caster.sets.isNotEmpty || caster.panes.isNotEmpty) {
+      shadowAgents.add(caster);
+    }
     final made = _AgentMemo(
       look,
       a.textures,
