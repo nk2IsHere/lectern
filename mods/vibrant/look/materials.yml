@@ -22,6 +22,9 @@
 #              reach       the metres at which the light ends, 7 without it
 #              at          the height of the light in the block from 0 to 1, its middle without it
 #              always      true for a lamp that gives its light also beside a light that the scene places there
+#              beam        true for a column of light, which shines along its whole length without a shadow
+#              glow        true for a lamp that shines only while the game makes the texture glow, as strong as that glow
+#                          and in its colour. In Season One the texture is the one of the particles around the thing.
 # steps        the texels across the smooth card of a faked light, which then draws in whole steps with the colour of
 #              its lamp and the brightness of emissive
 # lamplight    the share of the light of lamps that the block takes in a scene with a baked light, 1 without it. A sign
@@ -72,6 +75,11 @@ materials:
     glows: false
   - {match: ['obj_matte*', 'obj_BGTrees*', 'ui_*', 'color_*', 'obj_logo*'], light: shipped}
 
+  # Gauntlets and creatures of Season Two with glowing parts, which shine only while the story makes them glow.
+  - {match: ['obj_gauntlet*'], roughness: [0.4, 0.7], relief: 0.2, lamp: {colour: [1.0, 1.0, 1.0], strength: 1, reach: 3, glow: true}}
+  - {match: ['skM0_guardian*', 'skM1_prismarineSoldier*', 'skM1_prismarineColossi*'], roughness: 0.9, relief: 0, lamp: {colour: [1.0, 1.0, 1.0], strength: 1.5, reach: 4, glow: true}}
+  - {match: ['skM1_ironGolemMagma*', 'skM0_magmaCube*'], roughness: 0.9, relief: 0, lamp: {colour: [1.0, 0.6, 0.3], strength: 2, reach: 5, glow: true}}
+
   # Characters. Their painted faces and clothes have no relief.
   - {match: ['sk*'], roughness: 0.9, relief: 0}
 
@@ -89,7 +97,9 @@ materials:
   - {match: ['*lampRedstoneOn*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 1.4, from: 0.45, lamp: {colour: [1.0, 0.76, 0.46], strength: 3}}
   # Smooth cards that fake a light, and the beam of a beacon.
   - {match: ['tile_glowArmorStand*', 'obj_lightBeamSquare*'], light: shipped, emissive: 1, steps: 16, lamp: {colour: [1.0, 0.98, 0.94], strength: 3, reach: 4, at: 0.1, always: true}}
-  - {match: ['fx_mcBeamBeaconInner*'], light: shipped, lamp: {colour: [1.0, 1.0, 1.0], strength: 3, reach: 8}}
+  - {match: ['fx_mcBeamBeaconInner*'], light: shipped, lamp: {colour: [1.0, 1.0, 1.0], strength: 2, reach: 8, beam: true}}
+  # The halo around the gems of the Order's amulet and a few things like them.
+  - {match: ['fx_glowWhite'], light: shipped, lamp: {colour: [1.0, 1.0, 1.0], strength: 2, reach: 4, glow: true}}
   - {match: ['env_lamp*'], roughness: [0.4, 0.7], relief: 0.3, emissive: 2, from: 0.5}
   # A glowstone that is out has no On in its name.
   - {match: ['tile_stoneGlowA'], roughness: [0.35, 0.6], relief: 0.3}
@@ -108,6 +118,9 @@ materials:
   - {match: ['tile_magma*'], roughness: 0.6, emissive: 1.6, from: 0.4, lamp: {colour: [1.0, 0.4, 0.12], strength: 1.5, reach: 5}}
   - {match: ['fx_mcFireLarge*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.54, 0.2], strength: 3, reach: 8, at: 0.3}}
   - {match: ['fx_*ire*'], roughness: 0.6, emissive: 2, from: 0.4}
+  - {match: ['obj_portalNetherEffect'], roughness: 0.2, emissive: 1.2, from: 0.05, lamp: {colour: [0.62, 0.3, 1.0], strength: 2, reach: 6}}
+  - {match: ['obj_portal106Effect'], roughness: 0.2, emissive: 1.2, from: 0.05, lamp: {colour: [1.0, 0.25, 0.2], strength: 2, reach: 6}}
+  - {match: ['obj_portalSkylandEffect'], roughness: 0.2, emissive: 1.2, from: 0.05, lamp: {colour: [0.35, 0.8, 1.0], strength: 2, reach: 6}}
   - {match: ['fx_*ortal*', 'tile_portal*', 'obj_portal*'], roughness: 0.2, emissive: 1.2, from: 0.05}
   - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*', 'obj_pumpkinFaceOn'], roughness: 0.8, emissive: 2, from: 0.65, lamp: {colour: [1.0, 0.68, 0.3], strength: 2.5}}
 
