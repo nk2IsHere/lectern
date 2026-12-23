@@ -806,6 +806,10 @@ programs, while another scene shows.
   Boom Town, Metal, a camera under water, `adv_keyArt101` and the previews of the next episode.
   Glass colours the sunlight within the sun's near map alone, 24 units around the camera. The smoke has the light of the
   scene as a whole, not that of the lamps beside it.
+- The shadows of characters and the contact of the look were seen in stills of the preview on Metal at 1920 by 1080, in the
+  treehouse, the town fair and its hall, the temple hub, Beacon Town and its alley. Not checked: the player, their GPU
+  time at 3840 by 2160 on the RTX 4060 Ti, the order hall, the rival town's treasure room, a scene of display values
+  without a shadow light, whose depth prepass is new, and a shot whose rig turns while the camera stays.
 - The bounce light is on in the moods whose stills it made better. Not measured: its GPU time while it settles, above
   all the first frame of a scene with its 48 updates, and the cost of its reads in the main pass. The fade of three scenes
   had no jump in brightness, with and without the cut scenes in the cache. Outside of its cells
