@@ -92,6 +92,60 @@ final class LookMaterial {
         for (final f in (own['flags'] as List?) ?? const []) f as String,
       };
 
+  /// The standard material with the diffuse shading and the textures given
+  /// that stands for [m], a material with a custom surface. Its runtime names
+  /// are those of [m], with [names] for the texture fields that have another
+  /// name there.
+  LookMaterial.standardOf(
+    LookMaterial m, {
+    required Map<String, String> names,
+    required this.base,
+    this.normal,
+    this.specular,
+    this.gloss,
+    this.emissive,
+    this.environment,
+    this.glow,
+    this.alphaCutoff,
+  }) : effect = m.effect,
+       surface = 'standard',
+       lightModel = m.lightModel,
+       shading = 'diffuse',
+       blendMode = m.blendMode,
+       alphaFromBase = false,
+       alphaFromVertexColor = false,
+       vertex = null,
+       conversions = m.conversions,
+       doubleSided = m.doubleSided,
+       visible = m.visible,
+       castsShadow = m.castsShadow,
+       rimLight = m.rimLight,
+       twoSidedLighting = m.twoSidedLighting,
+       untinted = m.untinted || m.flags.contains('untinted'),
+       normalized = m.normalized || m.flags.contains('reflects'),
+       baseColorFactor = null,
+       normalScale = null,
+       specularFactor = null,
+       lobePower = null,
+       emissiveFactor = null,
+       parameters = m.parameters,
+       values = null,
+       valueFields = const {},
+       outline = m.outline,
+       textures = const {},
+       emptyTextures = {
+         for (final MapEntry(:key, :value) in names.entries)
+           if (m.emptyTextures.contains(value)) key,
+       },
+       runtime = {
+         ...m.runtime,
+         for (final MapEntry(:key, :value) in names.entries)
+           key: ?m.runtime[value],
+       },
+       transforms = const {},
+       lightGroup = m.lightGroup,
+       flags = m.flags;
+
   /// The effect that draws the material in the main pass.
   final String effect;
 

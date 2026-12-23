@@ -87,10 +87,42 @@ class _AgentKeys {
   }();
 
   /// Whether every class read holds on [a]'s keys.
-  bool _classesHold(SceneAgent a) =>
-      (!_alphaRead ||
-          _alphaClassOf(a.keys('Render Constant Alpha')) == _alphaClass) &&
-      (!_mirroredRead || _mirrored(a.keys) == mirrored);
+  bool _classesHold(SceneAgent a) {
+    if (_alphaRead &&
+            _alphaClassOf(a.keys('Render Constant Alpha')) != _alphaClass ||
+        _mirroredRead && _mirrored(a.keys) != mirrored) {
+      return false;
+    }
+    for (var i = 0; i < _rests.length; i++) {
+      final (forms, rest) = _rests[i];
+      if (forms.restAt(a.keys) != rest) return false;
+    }
+    return true;
+  }
+
+  /// The rest of each material whose standard form follows its values, a
+  /// class read as those above.
+  // alloc: with the agent's keys
+  final _rests = <(StandardForms, int)>[];
+
+  /// The rest of the standard forms [forms] of a material of the agent
+  /// ([StandardForms.restAt]).
+  int restOf(StandardForms forms) {
+    for (var i = 0; i < _rests.length; i++) {
+      if (identical(_rests[i].$1, forms)) return _rests[i].$2;
+    }
+    return _readRest(forms);
+  }
+
+  // alloc-cold: once per agent and material that changes its texture.
+  int _readRest(StandardForms forms) {
+    _classKeys.addAll(forms.keys);
+    _values++;
+    final rest = forms.restAt(_read);
+    _values--;
+    _rests.add((forms, rest));
+    return rest;
+  }
 
   late final bool constantAlpha = _alphaClass != 0;
   late final bool forceAlpha = keyBool(_read, 'Render Force As Alpha', false);

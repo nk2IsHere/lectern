@@ -227,8 +227,13 @@ DrawPlan? _newMeshDrawPlan(
   final warnings = f.context.warnings.length;
   final effect = passEffect(passType) ?? 0;
   final surfaces = passType == 0 ? surfaceValues(f, d) : null;
+  final standsFor = surfaces == null ? null : _litForm(f, d)?.material;
+  final formDraw = standsFor == null ? null : _formDraw(f, d, key, standsFor);
+  // The material by which the draw binds its textures.
+  final form = formDraw == null ? null : standsFor;
   // A pulled pass draws the effect's pulled form.
   final effectDraw = switch (passType) {
+    0 when formDraw != null => formDraw,
     0 => _litDraw(
       f,
       d,
@@ -259,7 +264,7 @@ DrawPlan? _newMeshDrawPlan(
   final glows = surfaces == null
       ? d.glows
       : effectDraw.program.pixel.startsWith(litPrograms) &&
-                litDraws(key, d.look!, surfaces, d.passBlendMode) ||
+                litDraws(key, form ?? d.look!, surfaces, d.passBlendMode) ||
             drawsWater(effectDraw.program.pixel) ||
             d.glows && surfaces.glows;
   // The alpha form and mesh_clustered read the standard block in place of
@@ -268,7 +273,11 @@ DrawPlan? _newMeshDrawPlan(
   // entry's rows as BufferMaterialMain.
   final library = effectDraw.library;
   final standard = effectDraw.roles || library != null;
-  final roleInputs = effectDraw.roles ? _roleInputs(f, d) : null;
+  final roleInputs = !effectDraw.roles
+      ? null
+      : form == null
+      ? _roleInputs(f, d)
+      : _formInputs(d, form);
   final libraryInputs = library != null && !effectDraw.roles
       ? _libraryInputs(
           f,
