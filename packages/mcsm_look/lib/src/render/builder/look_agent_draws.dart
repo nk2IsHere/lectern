@@ -251,13 +251,6 @@ extension _TtAgentDraws on LookPasses {
       final (vs, shippedPs) = LookPasses._programs(kind, skinned);
       final part = _skyPartOf(diffuse, kind, mesh);
       final lit = kind == DrawBlend.opaque && _drawsSunlit(diffuse);
-      final ps = part != SkyPart.none
-          ? LookPrograms.sky
-          : lit
-          ? _sunlit!.program
-          : over != null
-          ? LookPrograms.over(over.index)
-          : shippedPs;
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
       final emissiveKey = look.emissiveIntensity(
@@ -309,6 +302,13 @@ extension _TtAgentDraws on LookPasses {
           surfaces: _sunlitState.surfaces,
         );
       }
+      final ps = part != SkyPart.none
+          ? LookPrograms.sky
+          : lit
+          ? _sunlit!.programOf(base)
+          : over != null
+          ? LookPrograms.over(over.index)
+          : shippedPs;
       // The set's kept state in this view (_SetState): its MaterialParams
       // and S1Object bytes rewritten in place and bound by role, so its
       // draw stays the same object while only they change.

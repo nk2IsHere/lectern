@@ -7,8 +7,11 @@
 // that the look's table gives the base texture. Its colour is in display
 // values, as the scene buffer of these scenes holds them.
 // static BOUNCE
+// static FORM 0 1 2 3
 // BOUNCE takes the light of the surroundings from the look
-// (bodies/look_sides.glsl) in the place of the baked colours.
+// (bodies/look_sides.glsl) in the place of the baked colours. FORM is 1 for a
+// block, 2 for a plant and 3 for a character, none of which glows or has a
+// second texture or a shine of its own. 0 draws every set.
 #include "bodies/scene/pulled_materials.glsl"
 layout(location = 14) flat in uvec4 vPulledMaterial;
 precision highp float;
@@ -94,12 +97,16 @@ float notDark(float light) { return smoothstep(0.007, 0.15, light / max(sunlit.s
 void main() {
   PULL_MATERIAL_PARAMS(vPulledMaterial.x);
   SunlitValues v = sunlitValues();
+#if FORM
+  v.character = FORM == 3;
+  v.emissive = 0.0;
+#endif
   highp vec2 uv0 = GetUV0();
   vec4 ur = material_params.uv_rot;
   highp vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
                 material_params.uv_xform.xy + material_params.uv_xform.zw;
   vec4 d = diffuseTexel(uv);
-  if (material_params.detail_move.w > 0.5) {
+  if (FORM == 0 && material_params.detail_move.w > 0.5) {
     vec2 du = GetUV1();
     vec4 dx = material_params.detail_xform;
     vec4 dt = auxTexel(vec2(du.x * dx.x + du.y * dx.z, du.x * dx.y + du.y * dx.w) + material_params.detail_move.xy);
@@ -138,8 +145,8 @@ void main() {
 
   vec3 l = sunlit.sun.xyz;
   // Wool and snow let a little light through too, but are no plants.
-  bool leaf = v.subsurface > 0.3;
-  bool mapped = material_params.mode.x > 0.5, outdoors = mapped || leaf && !v.character;
+  bool leaf = FORM == 0 ? v.subsurface > 0.3 : FORM == 2;
+  bool mapped = FORM != 3 && material_params.mode.x > 0.5, outdoors = mapped || leaf && !v.character;
   float share = outdoors ? 1.0 : sunlit.shade.w;
   float facing = clamp(dot(l, soft), 0.0, 1.0) * smoothstep(0.0, 0.05, dot(l, side));
   float shadow = 0.0;
@@ -169,7 +176,7 @@ void main() {
 
   // The light of the scene's own lamps, which has no sun in it.
   vec4 lit4 = v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y;
-  if (material_params.mode.y > 0.5) lit4 = TtLit(p, side, vc.rgb);
+  if ((FORM == 0 || FORM == 3) && material_params.mode.y > 0.5) lit4 = TtLit(p, side, vc.rgb);
   // Some lights of a scene are below zero and take light from the baked map.
   vec3 taker = min(lit4.rgb, vec3(0.0));
   lit4 = max(lit4, vec4(0.0));
@@ -322,7 +329,7 @@ void main() {
 
   vec3 light = albedo * (1.0 - v.metalness) * diffuse + specular;
   vec3 glow = toLight(emissiveTexel(GetUV0()).rgb * d.rgb * material_params.lm.w);
-  if (material_params.aux.x > 0.5 && v.metalness > 0.0) {
+  if (FORM == 0 && material_params.aux.x > 0.5 && v.metalness > 0.0) {
     // The shine that the artists gave a metal by a map of a room. It lights the
     // gold in halls whose baked map is black there.
     vec3 r = reflect(-toEye, side);

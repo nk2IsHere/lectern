@@ -89,6 +89,41 @@ void main() {
     }
   });
 
+  test('the form follows what a set has beyond its base texture', () {
+    SunlitForm of(
+      SurfaceValues v, {
+      bool character = false,
+      Map<String, int> on = const {},
+    }) {
+      final block = Float32List(members.length * 4);
+      SunlitMembers.write(v, block, character: character);
+      for (final MapEntry(key: member, value: part) in on.entries) {
+        block[members.indexOf(member) * 4 + part] = 1;
+      }
+      return SunlitMembers.formOf(block);
+    }
+
+    const stone = SurfaceValues(), leaves = SurfaceValues(subsurface: 0.6);
+    expect(of(stone), SunlitForm.block);
+    expect(of(stone, on: {'mode': 0}), SunlitForm.block);
+    expect(of(const SurfaceValues(subsurface: 0.2)), SunlitForm.block);
+    expect(of(leaves), SunlitForm.plant);
+    expect(of(stone, character: true), SunlitForm.person);
+    expect(of(stone, character: true, on: {'mode': 1}), SunlitForm.person);
+    expect(of(stone, character: true, on: {'mode': 0}), SunlitForm.any);
+    expect(of(const SurfaceValues(emissive: 1)), SunlitForm.any);
+    for (final on in [
+      {'mode': 1},
+      {'aux': 0},
+      {'detail_move': 3},
+    ]) {
+      expect(of(stone, on: on), SunlitForm.any, reason: '$on');
+    }
+    final text = File('$effectsDir/mesh/mesh_sunlit.frag').readAsStringSync();
+    expect(text, contains('// static FORM 0 1 2 3'));
+    expect(SunlitForm.values, hasLength(4));
+  });
+
   test("the light's block has the rows that the builder writes", () {
     final block = body.split('uniform Sunlit {')[1].split('}')[0];
     var rows = 0;

@@ -37,9 +37,11 @@ final class _Sunlit {
   final BakedSceneLight light;
   final toward = Vector3(0, 1, 0);
 
-  /// The pixel stage of the scene's sets.
-  String get program =>
-      light.around == null ? LookPrograms.sunlit : LookPrograms.sunlitBounce;
+  /// The pixel stage of a set with the constants [params].
+  String programOf(Float32List params) => LookPrograms.sunlit(
+    SunlitMembers.formOf(params),
+    bounce: light.around != null,
+  );
 
   /// The block `Sunlit` of `bodies/sunlit.glsl` and the first rows of its key
   /// light and of the shares of that light's shadow.
@@ -464,6 +466,11 @@ extension _TtSunlit on LookPasses {
   }
 }
 
+/// The forms of `mesh/mesh_sunlit.frag`, in the order of its FORM. A block, a
+/// plant and a character without any more than the base texture and its light
+/// have a shorter program than [any].
+enum SunlitForm { any, block, plant, person }
+
 /// The members of a set's MaterialParams that hold the values of a look, as
 /// `bodies/sunlit.glsl` reads them. The shipped programs leave them out and
 /// the lighting of an object, whose rows are written later, does too. A
@@ -478,6 +485,29 @@ abstract final class SunlitMembers {
       dark = _paramAt['aux']! * 4 + 3,
       bright = _paramAt['spec_color']! * 4 + 3,
       third = _paramAt['diffuse_color']! * 4 + 3;
+
+  static final int _mode = _paramAt['mode']! * 4,
+      _aux = _paramAt['aux']! * 4,
+      _detail = _paramAt['detail_move']! * 4 + 3;
+
+  /// The least light through a surface that makes it a plant.
+  static const _plantFrom = 0.3;
+
+  /// The form of the program for a set with the constants [params]. The tests
+  /// are those of the program.
+  static SunlitForm formOf(Float32List params) {
+    final b = params[second].toInt();
+    if (b >> 7 & 255 != 0 || params[_aux] > 0.5 || params[_detail] > 0.5) {
+      return SunlitForm.any;
+    }
+    final plant = (b & 127) / 127 > _plantFrom;
+    if (params[third].toInt() & 32 != 0) {
+      return params[_mode] > 0.5 || plant ? SunlitForm.any : SunlitForm.person;
+    }
+    // Its light per pixel, which a character has at times.
+    if (params[_mode + 1] > 0.5) return SunlitForm.any;
+    return plant ? SunlitForm.plant : SunlitForm.block;
+  }
 
   /// Writes [v] and the texture's [range] into [params].
   static void write(

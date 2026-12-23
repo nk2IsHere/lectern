@@ -235,6 +235,7 @@ const effectTable = <String, EffectInfo>{
     statics: [
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
       (name: 'BOUNCE', values: [0, 1], vertex: false, pixel: true),
+      (name: 'FORM', values: [0, 1, 2, 3], vertex: false, pixel: true),
     ],
   ),
   'mesh/mesh_sunlit_over': EffectInfo(

@@ -571,7 +571,9 @@ values.
 In a scene whose light is baked into its textures a look can give a light of its own (`SurfaceLook.bakedLightOf`,
 `BakedSceneLight`, the section `relight` of a mood). It is a trial in the treehouse of S1. The builder
 (`builder/look_sunlit.dart`) then draws the opaque meshes with `mesh/mesh_sunlit.frag` in the place of
-`mesh_four_lights`, over the same vertex stage and material block.
+`mesh_four_lights`, over the same vertex stage and material block. A block, a plant and a character without a glow, a
+second texture or a shine of their own have a form of the program each (`SunlitForm`), which leaves out the parts that
+they never need. Every other set draws with the form 0.
 
 - **Sun.** Its direction is that of the scene's first shadow light. Two maps of 2048 texels a side hold every opaque set,
   one 48 units wide around the camera and one 320 units wide (`sun_near`, `sun_far`). The shadows take whole texels, as
@@ -939,9 +941,9 @@ programs, while another scene shows.
   that fades, waits in its frame. The list leaves out the states whose vertex stage is from an episode's library, 51 of
   `mesh_lit` and `mesh_water` in S2, which the warm-up makes. The compute programs of the bounce light are made on the UI
   thread.
-- The look needs 339 states of the app's programs in both seasons with every option at its default, 285 of them of
-  `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 94 pixel programs. A scene has up to 66 states, most of the heavy
-  ones. The constant `ENV_KEY_LIGHT` alone makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in
+- The look needs 356 states of the app's programs in both seasons with every option at its default, 299 of them of
+  `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 113 pixel programs with their constants. The eight programs of
+  `mesh_sunlit` have 16 states. A scene has up to 65 states, most of the heavy ones. The constant `ENV_KEY_LIGHT` alone makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in
   the uniform block could take its place. Its cost on the GPU is not measured.
 - The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the
   look off and on. GPU: Beacon Town 2.4 and 4.3 to 4.9 ms, Redstonia 1.9 and 4.8 ms, the temple hub 1.7 and 4.6 ms, the

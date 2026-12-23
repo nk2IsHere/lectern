@@ -52,8 +52,21 @@ abstract final class LookPrograms {
   static const dofComposite = 'post/dof_composite.frag';
   static const smaaWeights = 'post/smaa27_weights.frag';
   static const smaaBlend = 'post/smaa27_blend.frag';
-  static const sunlit = 'mesh/mesh_sunlit.frag';
-  static const sunlitBounce = 'mesh/mesh_sunlit.BOUNCE_1.frag';
+  static final _sunlit = EffectForms(effectTable['mesh/mesh_sunlit']!);
+  static final _sunlitForms = [
+    for (final bounce in [0, 1])
+      for (final f in SunlitForm.values)
+        _sunlit.program([0, bounce, f.index]).pixel,
+  ];
+
+  /// The pixel stage of a set in the light of a look by its [form], with the
+  /// light of the surroundings of the look when [bounce].
+  static String sunlit(SunlitForm form, {required bool bounce}) =>
+      _sunlitForms[(bounce ? SunlitForm.values.length : 0) + form.index];
+
+  /// Whether the pixel stage [pixel] is one of [sunlit].
+  static bool isSunlit(String? pixel) =>
+      pixel != null && _sunlitForms.contains(pixel);
   static const sunGlass = 'shadow/sun_glass.frag';
   static final _over = EffectForms(effectTable['mesh/mesh_sunlit_over']!);
   static final _overForms = [

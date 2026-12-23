@@ -41,10 +41,7 @@ class _ShadowSet {
 
   /// True when the light of a look draws it into its maps. A set that keeps its
   /// shipped light, such as the sky, casts nothing there.
-  late final bool castsSun =
-      !hull &&
-      (draw.pixel == LookPrograms.sunlit ||
-          draw.pixel == LookPrograms.sunlitBounce);
+  late final bool castsSun = !hull && LookPrograms.isSunlit(draw.pixel);
 
   /// True for a set of a character, by its base texture.
   late final bool person =
