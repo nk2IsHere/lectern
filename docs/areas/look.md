@@ -519,9 +519,23 @@ In a scene whose light is baked into its textures a look can give a light of its
 - **Leaves.** The depth of a place behind the first thing that the sun meets gives the light that falls through a crown.
   It turns the sunny side of a tree warm, also where its own leaves shade it.
 - **Sky and air.** `post/scene_linear` turns the scene into linear light after its last draw, with its depth from 1 at the
-  near plane to 0 at the far one. The look's sky and its air then run as in S2 (`LookInputs.displayOutput` asks
+  near plane to 0 at the far one. The look's haze and its air then run as in S2 (`LookInputs.displayOutput` asks
   `compose` for display values). The air takes the sun's shadow from the same two maps (`Vibrant/fog_inject_maps.comp`)
-  and has no lamps. Blended sets take the air of what stands behind them.
+  and has the halos of the glowing blocks. `fog.clear` leaves out the light of air that is far from the sun in the view,
+  which keeps dark places dark. Blended sets take the air of what stands behind them.
+- **Block lights** (`builder/look_lamps.dart`, `bodies/sunlit_lamps.glsl`). The lamps of `materials.yml` have the
+  strength, the falloff and the cone of S2's, and `light.blocks` is their factor here too. `relight.reach` widens them. A
+  pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its rim.
+  Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
+  cube of six layers in `lamp_shadows`. Lamps of one kind over each other are one, such as the parts of a beam. A face is
+  drawn again when something in it moves, comes or goes, and twice a second besides. A lamp
+  behind the camera counts less for the budget. A lamp within 2.5 units of a light that the scene places does not light
+  characters, whose rig has that light.
+- **Baked lamps.** A baked place that is far more red than blue and out of the new sun has the light of a lamp.
+  `relight.warmth` is the share of it that stays and `relight.lamp_hue` how much more red than blue it must be. Below 0
+  all baked light is from lamps, as at a fair at night. The lamps of the table take the place of 65 % of it around them.
+- **Glowing windows and beams** get brighter themselves by `bloom.core` (`Vibrant/compose_glow.frag`), as the glow of
+  the original game lies on them too.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
   read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
   the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
@@ -560,10 +574,27 @@ files again when an option of the look changes. The passes at 3840 by 2160 are t
 
 The bloom and the compose replace the glow, which is eight passes with a composite at full size in S2.
 
-The sky of a mood (`vibrant_sky.dart`, `sky.frag`) is one full-screen draw before the fog. It lays a glow around the
-disc of the sun or the moon, which `LookLight.disc` gives from the place of the agent `obj_skydomeSoluna`. The glow
-also colours the clouds near the disc. Things far away take the colour of the horizon by their distance. Two colours
-can replace a share of the painted sky.
+The sky of a mood is drawn by the scene's own meshes with programs of the look (`SurfaceLook.skyOf`, `sky_paint.dart`,
+`bodies/look_sky.glsl`). `sky:` in `materials.yml` names the part that a texture stands for. A mood with `sky.share` 0
+keeps the original sky, as places without an open one need it: the End, the Nether, the sea and the menus.
+
+- **Dome.** A colour for each direction of the view, from the one above to the one at the horizon, with a warm band
+  around the azimuth of the sun and the halo of the disc. A grain of one step of the target's format hides bands. S2's
+  dome draws with `mesh/mesh_sky.frag`, S1's with `mesh/mesh_sky_display.frag` in display values. S1's layers over a dome
+  are left out while the share is 1.
+- **Clouds.** The meshes are boxes whose alpha ends at 0 at their top. The look draws them solid, with the brightness of
+  a side by its own direction, which makes the thin bright edges from below. They write depth, thus near ones hide the
+  others. S2's clouds have a surface of their own and draw with `mesh/mesh_sky_cloud.frag`. They end 480 to 700 metres
+  away. A sun below about 35 degrees colours the undersides on its side of the sky.
+- **Disc and stars.** S2's texels are read sharp. The disc's texture keeps its square alone, as the dome has the halo.
+  `builder/sky_disc.dart` finds the disc by its agent: `obj_skydomeSoluna`, or `obj_sun…` and `obj_moon…` in S1. With
+  `light.sun_height` the mesh of S2's disc stands where the moved key light comes from.
+- **One source.** The haze of things far away (`vibrant_sky.dart`, `sky.frag`) ends in the colour that the sky has behind
+  them. The scene's own fog takes the colour of the horizon. The reflected sky and the light of a relit scene take the
+  sky's hue and keep their brightness, and `sky.light` is the share of the hue in the shade and in the air. A scene of S1
+  without `relight` has the dome, the clouds and the fog, but no haze.
+
+The colours are linear light. On a sunny scene of S2 a value of 1 shows as about 0.8 of the display.
 
 The fog of the look draws in S2 only, since S1's frames have no light list. The scene's own height fog stays in the main
 pass with its colour and distance. The look adds the light that the air scatters and hides what is behind it by the same
@@ -657,6 +688,9 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
 
 ## Open items
 
+- The look's sky is set for the scenes whose mood has a `sky.share`. The others keep the original one: every scene of
+  the End, the Nether and the sea, S2's prison and underground, whose dome `obj_skydomeCloudTile` is painted, the
+  backgrounds of the menus, and most of S1. Not checked: an S1 scene whose clouds are seen from above.
 - The first run of the vibrant look after a build or on a new computer stalls. The driver takes 150 to 300 ms for each
   new pipeline state of `mesh_lit` and the warm-up makes them one by one on the UI thread while the game runs. On the
   RTX 4060 Ti Beacon Town had 18 gaps over 100 ms in its first 45 s against 4 in the second run, with 2.4 s for the
@@ -670,10 +704,11 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
 - The house atlases, a quarter of the area of Beacon Town's sets, are plain rough blocks. Each needs a mask texture of
   its own size with metalness, emissive, roughness and height in its channels.
-- S1 has lit surfaces in the treehouse alone. The player drew it on Vulkan as the stills of the tool do, without more
-  flicker than the shipped look in a clip of one second. Metal is unchecked. Its blended sets (clouds, water and
-  particles) keep the shipped light. Block lights and reflections have no form for S1. Its bloom takes the glow of the
-  game's own data alone.
+- S1's lit surfaces are in the treehouse and at the town fair. The player drew the treehouse on Vulkan as the stills of
+  the tool do, without more flicker than the shipped look in a clip of one second. Its lamps and the fair were seen in
+  stills alone and Metal is unchecked. Its blended sets (clouds, water and particles) keep the shipped light.
+  Reflections have no form for S1. Its bloom takes the glow of the game's own data alone. Baked sunlight on a place that
+  the new sun does not reach counts as the light of a lamp too.
 - S2's custom surfaces other than water, such as lava, keep the shipped light.
 - The reflections of the vibrant look know only what is on the screen. Water under a tree whose top is outside the
   frame mirrors the edge of the frame instead. Blended things, such as other water, panes and particles, are not in them.

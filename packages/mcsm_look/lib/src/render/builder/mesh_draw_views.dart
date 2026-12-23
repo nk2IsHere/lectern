@@ -54,6 +54,7 @@ bool meshDrawInView(MeshDraw d, List<double> planes) =>
 /// batches draw"]
 bool meshDrawInCameraView(MeshDraw d, List<double> planes) =>
     !d._agent.cull ||
+    isMovedDisc(d.agent) ||
     _agentBoxInView(d.viewBox, d.viewWorld, d._agent._placed, planes) &&
         (d.mesh.flags & 1 != 0 ||
             sphereInFrustumAt(

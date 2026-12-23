@@ -7,6 +7,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import '../../post/middle_grey.dart';
 import '../frame_look.dart';
 import '../frame_source.dart';
+import '../sky_paint.dart';
 import 'effect_look_light.dart';
 import 'effect_passes.dart';
 import 'frame_context.dart';
@@ -15,8 +16,8 @@ import 'lit_effect.dart' show takesBehind;
 import 'look_mirror.dart';
 import 'mesh_draws.dart' show forgetMeshDraws;
 import 'post_color_draws.dart' show framePostOfExe;
-import '../sky_paint.dart';
 import 'post_draws.dart';
+import 'sky_disc.dart' show discMoves;
 
 /// Gives [passes] the surfaces of its look and the light of [source]'s shown
 /// scene. Other surfaces than the last frame's make every draw anew.
@@ -28,6 +29,7 @@ void takeSurfaces(EffectPasses passes, FrameSource source) {
     forgetMeshDraws(passes.memory);
   }
   if (surfaces == null) {
+    discMoves = false;
     passes
       ..surfaceLight = null
       ..sky = null;
@@ -37,7 +39,8 @@ void takeSurfaces(EffectPasses passes, FrameSource source) {
   if (!other && scene == _scenes[passes]) return;
   _scenes[passes] = scene;
   final name = LookInputs.nameOf(scene);
-  passes.surfaceLight = surfaces.lightOf(name);
+  final light = passes.surfaceLight = surfaces.lightOf(name);
+  discMoves = light.sunHeight > 0;
   final sky = surfaces.skyOf(name, displayValues: false);
   // The programs of the sky's draws follow whether the look has one.
   if ((sky == null) != (passes.sky == null) ||

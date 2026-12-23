@@ -108,11 +108,13 @@ class VibrantFog {
         _groups,
         blocks: _mapBlocks
           ..['Fog'] = block
-          ..['SunMaps'] = f.block('vibrant sun maps', _bytesOf(maps!)),
+          ..['SunMaps'] = f.block('vibrant sun maps', _bytesOf(maps!))
+          ..['Lamps'] = f.light.lamps!,
         textures: _mapTextures
           ..['history'] = history
           ..['sunNear'] = f[FrameInput.sunNear]!
-          ..['sunFar'] = f[FrameInput.sunFar]!,
+          ..['sunFar'] = f[FrameInput.sunFar]!
+          ..['lampShadows'] = f[FrameInput.lampShadows]!,
         storage: _injectStorage..['scatter'] = f.image('fogScatter'),
       );
     } else {
@@ -229,6 +231,7 @@ class VibrantFog {
       ..[42] = v.base ?? _lowest
       ..[43] = v.rays
       ..[47] = v.sun > 0 ? l.cascades.toDouble() : 0
+      ..[51] = v.clear
       ..[56] = v.anisotropy
       ..[57] = v.lamps * 0.25
       ..[58] = v.largest

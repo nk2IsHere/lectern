@@ -2,4 +2,8 @@
 # much light that the whole room looks smoky and black turns grey. They have clear air.
 fog: {density: 0, scene_share: 0}
 light: {blocks: 0.7}
-sky: {halo: 0.8, halo_colour: [1.0, 0.75, 0.5]}
+sky:
+  share: 1.0
+  halo: 0.8
+  halo_colour: [1.0, 0.75, 0.5]
+  stars: 0

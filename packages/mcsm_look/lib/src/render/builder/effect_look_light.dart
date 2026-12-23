@@ -47,7 +47,10 @@ void fillLookLight(BuildFrame f, LookInputs i, {required bool listing}) {
     l.ambient[k] = sh[k];
   }
   if (!listing) _key(f, i);
-  skyDisc(f.source, v.position, l.disc);
+  // The disc stands where a moved sun shines from.
+  if (skyDisc(f.source, v.position, l.disc) && discMoves && l.cascades > 0) {
+    l.disc.setAll(0, l.keyDirection);
+  }
   final env = lights.environment[0];
   if (env != null && env.flags & 2 != 0) {
     for (var k = 0; k < 3; k++) {
@@ -102,7 +105,7 @@ double _linear(double v) => ucrt.powf(v, 2.2);
 /// Fills the sun and the lamps of light group 0 into [i], those that the
 /// lightmaps hold among them.
 void fillLookLamps(BuildFrame f, LookInputs i) {
-  final l = i.light, all = f.sceneLights, out = l.lamps;
+  final l = i.light, all = f.sceneLights, out = l.sources;
   var n = 0;
   for (var k = 0; k < all.length && n < LookLight.mostLamps; k++) {
     final e = all[k];
@@ -143,7 +146,7 @@ void fillLookLamps(BuildFrame f, LookInputs i) {
 
 bool _hasSun(LookLight l, int n) {
   for (var k = 0; k < n; k++) {
-    if (l.lamps[k * LookLight.lampFloats + 11] == LookLamp.sun) return true;
+    if (l.sources[k * LookLight.lampFloats + 11] == LookLamp.sun) return true;
   }
   return false;
 }

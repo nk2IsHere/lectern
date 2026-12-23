@@ -267,6 +267,16 @@ final class SurfaceLight {
   double sun = 1, lamps = 1;
   List<double> ambient = const [1, 1, 1];
 
+  /// The factors of the key light's red, green and blue, up to 2, and of the
+  /// lights of a character's rig, up to 2.
+  List<double> sunTint = const [1, 1, 1];
+  double rig = 1;
+
+  /// The degrees of the sun over the horizon, 0 for the scene's own place,
+  /// and the degrees by which it stands further around. They hold for the key
+  /// lights with a shadow.
+  double sunHeight = 0, sunTurn = 0;
+
   /// The factor of the light that a material's own data makes it emit.
   double emissive = 1;
 
@@ -379,6 +389,13 @@ final class SurfaceLight {
     faces / 2,
   );
 
+  late final double _sun = _pack(
+    sunTint[0] / 2, //
+    sunTint[1] / 2,
+    sunTint[2] / 2,
+    rig / 2,
+  );
+
   /// Writes the values into the block [scene]. They no longer change after
   /// the first call.
   void write(Float32List scene) {
@@ -395,6 +412,7 @@ final class SurfaceLight {
       ..[airAt + 1] = airSky
       ..[airAt + 2] = waterDepth
       ..[skinAt] = _skin
+      ..[sunAt] = _sun
       ..[waterAt] = _caustics
       ..[waterAt + 1] = _water;
   }
@@ -405,6 +423,9 @@ final class SurfaceLight {
   /// The float of the exe's old fog, which no program of the app reads, for
   /// the strength of the screen's reflections (builder/look_mirror.dart).
   static const mirrorAt = 12;
+
+  /// The float after it, for the four numbers of the key light and the rigs.
+  static const sunAt = 13;
 
   /// The float of the exe's brush, which no program of the app reads, for the
   /// four numbers of the characters.
@@ -457,6 +478,11 @@ final class BakedSceneLight {
     this.skinLevels = 2,
     this.skinTint = 0,
     this.cells = 16,
+    this.blocks = 1,
+    this.faceBlocks = 0.6,
+    this.warmth = 0.5,
+    this.reach = 1,
+    this.lampHue = 0.2,
   });
 
   /// The sun, the sky above and at the horizon and the light from the ground.
@@ -493,6 +519,22 @@ final class BakedSceneLight {
 
   /// The cells of the blocky shadows per unit of length, 0 for smooth edges.
   final double cells;
+
+  /// The factor of the light of glowing blocks ([LampValues]) and the share of
+  /// it on characters.
+  final double blocks, faceBlocks;
+
+  /// The factor of [LampValues.reach].
+  final double reach;
+
+  /// How much more red than blue the light of a lamp is in the baked maps, as
+  /// a share of the red, from which [warmth] holds. A negative number takes
+  /// all baked light as the light of lamps, as in a scene at night.
+  final double lampHue;
+
+  /// The share of the warm light in the baked maps that stays where no sun
+  /// and no glowing block explains it, as the light of a lamp.
+  final double warmth;
 }
 
 /// The surfaces of a look. Another object of a look means other values.

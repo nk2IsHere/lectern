@@ -306,7 +306,7 @@ class VibrantBounce {
   /// Packs the lamps of [f], those of the lightmaps first, which the probes
   /// hold themselves.
   void _fillLights(LookInputs f, GiProbes p) {
-    final l = f.light, from = l.lamps, to = _bounce, v = _values;
+    final l = f.light, from = l.sources, to = _bounce, v = _values;
     const n = LookLight.lampFloats;
     var count = 0, held = 0;
     var day = 0.0;

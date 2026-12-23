@@ -20,6 +20,18 @@ void main() {
     }
   });
 
+  test('a look places the sun by its height and turns it', () {
+    // A sun 60 degrees high over +x shines down and towards -x.
+    const own = [-0.5, -0.8660254037844386, 0.0];
+    final low = movedSun(own, 30, 0);
+    expect(low[0], closeTo(-0.8660, 1e-3));
+    expect(low[1], closeTo(-0.5, 1e-9));
+    expect(low[2], closeTo(0, 1e-9));
+    final turned = movedSun(own, 30, 90);
+    expect(turned[0], closeTo(0, 1e-9));
+    expect(turned[2], closeTo(-0.8660, 1e-3));
+  });
+
   test('floatToHalf rounds as the exe converts', () {
     expect(floatToHalf(1), 0x3c00);
     expect(floatToHalf(-0.00862068965), 0xa06a);

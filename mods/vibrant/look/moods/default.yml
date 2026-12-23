@@ -15,10 +15,21 @@ bloom:
   # The factor of the light of a glowing surface that blooms at any brightness. A block that materials.yml makes
   # emit has a quarter of it, as its light is brighter.
   glow: 1.5
+  # How much brighter a glowing surface gets itself, 1 for twice its light. The windows and beams of scenes with baked
+  # light have this from the glow of the original game.
+  core: 0.0
 light:
   # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
   sun: 1.2
   lamps: 1.1
+  # The factors of the sun's red, green and blue, up to 2. A warm sun beside a cool shade makes the colours rich.
+  sun_tint: [1.0, 1.0, 1.0]
+  # The degrees of the sun over the horizon, 0 for the place that the scene gives it, and the degrees by which it stands
+  # further around. A low sun gives long shadows and more warm sides. A light through a window moves too.
+  sun_height: 0
+  sun_turn: 0
+  # The factor of the lights that the scene gives its characters alone. Less of it lets the lamps colour them.
+  rig: 1.0
   # The factor of the light of glowing blocks, which materials.yml gives by their texture. The sun leaves little of it.
   blocks: 1.0
   # The light in the shade as factors of the scene's own for red, green and blue. A shaded texture must stay readable.
@@ -120,6 +131,9 @@ fog:
   # The share of the light that goes on in its direction, 0.75 as in Minecraft. Higher values keep the air clearer with
   # the sun behind the camera and give a narrower glow around it.
   anisotropy: 0.75
+  # The part of that light, as a factor of its mean over all directions, which the air leaves out. It keeps dark places
+  # far from the sun clear, and the glow around the sun stays.
+  clear: 0.0
   # The part of the key light's colour that turns to grey in the air.
   whiten: 0.15
   # The strength of the halo in the air around lamps and torches, and the largest radius of a light that counts as a

@@ -222,7 +222,7 @@ extension _TtAgentDraws on LookPasses {
     });
     caster
       ..inView = inView
-      ..rests = w.rests;
+      ..take(w);
     _wantCorners(a, scale, _casterMeshes(kept), binds, caster);
     // Each translucent draw's set, -1 for a set's depth before it.
     final translucentSubs = <int>[];
@@ -390,7 +390,7 @@ extension _TtAgentDraws on LookPasses {
           textures,
           samplers,
           skinnedInfo: palette == null ? null : _skinnedInfoOf(camera),
-          sunlit: lit ? _sunlit!.role.block : null,
+          sunlit: lit ? _sunlit : null,
           sky: part != SkyPart.none ? SkyPaint.role.block : null,
         );
         st
@@ -640,7 +640,7 @@ extension _TtSetDraws on LookPasses {
     Map<String, TextureRef> textures,
     Map<int, SamplerState> samplers, {
     Uint8List? skinnedInfo,
-    Uint8List? sunlit,
+    _Sunlit? sunlit,
     Uint8List? sky,
   }) => DrawPlan(
     label: '$agent/$mesh',
@@ -666,7 +666,8 @@ extension _TtSetDraws on LookPasses {
       blocks: {
         'ViewInfo': viewInfo,
         'MaterialParams': st.paramsRole.block,
-        'Sunlit': ?sunlit,
+        'Sunlit': ?sunlit?.role.block,
+        'Lamps': ?sunlit?.lamps.role.block,
         'LookSky': ?sky,
       },
       textures: textures,

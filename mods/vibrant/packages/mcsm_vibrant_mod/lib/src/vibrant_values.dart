@@ -9,12 +9,17 @@ import 'sky_values.dart';
 /// The values of the look for a scene. A new object changes nothing.
 class VibrantValues {
   double strength = 0, threshold = 1, knee = 0, glow = 0;
+
+  /// How much brighter a glowing surface gets itself, 0 for its own colour.
+  double core = 0;
   double bright = 0, bloomHighlights = 0;
   double sun = 1, lamps = 1, emissive = 1, sky = 1, gleam = 1;
   double bloomFrom = 2, through = 1, reflectance = 0.04;
   double skyline = 0, relief = 1, occlusion = 1;
   double skinShade = 0.35, skinLevels = 2, skinOcclusion = 1, faces = 1;
-  double blocks = 1, faceBlocks = 0;
+  double blocks = 1, faceBlocks = 0, rig = 1;
+  List<double> sunTint = const [1, 1, 1];
+  double sunHeight = 0, sunTurn = 0;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
   List<double> water = const [1, 1, 1];
   double waterDepth = 1, causticsBelow = 0;
@@ -34,6 +39,7 @@ class VibrantValues {
   List<double> relitHorizon = const [0.3, 0.3, 0.35];
   List<double> relitGround = const [0.08, 0.08, 0.05];
   double relitShade = 0.25, relitBounce = 0.5, relitLamps = 1, relitFaces = 0;
+  double relitWarmth = 0.5, relitReach = 1, relitHue = 0.2;
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
   double brighter = 0, darker = 0;
@@ -113,6 +119,14 @@ class VibrantValues {
         bloomHighlights = number();
       case 'light.sun':
         sun = number();
+      case 'light.sun_tint':
+        sunTint = tint();
+      case 'light.sun_height':
+        sunHeight = number().clamp(0, 90);
+      case 'light.sun_turn':
+        sunTurn = number();
+      case 'light.rig':
+        rig = number();
       case 'light.lamps':
         lamps = number();
       case 'light.emissive':
@@ -173,6 +187,12 @@ class VibrantValues {
         relitLeaves = number().clamp(0.01, 100);
       case 'relight.faces_tint':
         relitTint = number().clamp(0, 1);
+      case 'relight.warmth':
+        relitWarmth = number().clamp(0, 1);
+      case 'relight.reach':
+        relitReach = number().clamp(0.1, 4);
+      case 'relight.lamp_hue':
+        relitHue = number().clamp(-1, 1);
       case 'relight.lamps':
         relitLamps = number().clamp(0, 10);
       case 'relight.faces':
@@ -205,6 +225,8 @@ class VibrantValues {
         knee = number();
       case 'bloom.glow':
         glow = number();
+      case 'bloom.core':
+        core = number().clamp(0, 8);
       case 'exposure.compensation':
         compensation = number();
       case 'exposure.key':

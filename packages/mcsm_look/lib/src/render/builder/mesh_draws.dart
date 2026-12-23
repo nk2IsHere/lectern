@@ -40,7 +40,9 @@ import 'look_mirror.dart' show paneEffect, panePassType, reflectOf;
 import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
 import 'prez_effect.dart';
+import 'shadow_cells.dart' show shadowCells;
 import 'shadow_effect.dart';
+import 'sky_disc.dart' show isMovedDisc, movedDiscWorld;
 import 'sky_effect.dart';
 import 'slice_assets.dart';
 import 'water_effect.dart';
@@ -592,12 +594,13 @@ Uint8List drawObjectBlock(BuildFrame f, MeshDraw d) =>
 Uint8List _objectBlock(BuildFrame f, MeshDraw d) {
   final a = d.agent;
   final inputs = d._agent.objectInputs;
+  final world = isMovedDisc(a) ? _discWorld(f, a) : a.world;
   final prev = f.memory.lastWorld(a);
   final st = f.memory.objectStates[a.name] ??= AgentObjectState();
   final had = st.bytes;
   if (had != null &&
       identical(st.inputs, inputs) &&
-      _sameBits(st.world, a.world) &&
+      _sameBits(st.world, world) &&
       (prev == null ? !st.hasPrev : st.hasPrev && _sameBits(st.prev, prev))) {
     // The plan writer sends a block marked steady by id without hashing it.
     f.context.slots?.markSteady(had);
@@ -606,7 +609,7 @@ Uint8List _objectBlock(BuildFrame f, MeshDraw d) {
   // Filled in scratch, into the agent's ring (a block of its own when a
   // second change comes in one frame, or without slots).
   final scratch = ConstantBlock.scratch(f.index.members[3]!);
-  bufferObjectInto(scratch, a.world, inputs, prevWorld: prev);
+  bufferObjectInto(scratch, world, inputs, prevWorld: prev);
   final frame = f.context.slots?.frame;
   final bytes =
       (frame == null
@@ -620,10 +623,23 @@ Uint8List _objectBlock(BuildFrame f, MeshDraw d) {
     ..hasPrev = prev != null
     ..bytes = bytes
     ..version += 1;
-  st.world.setAll(0, a.world);
+  st.world.setAll(0, world);
   if (prev != null) st.prev.setAll(0, prev);
   return bytes;
 }
+
+/// The world matrix of the disc's agent [a] where the key light comes from.
+Float32List _discWorld(BuildFrame f, SceneAgent a) {
+  final from = shadowCells(f).keyDirection;
+  if (from == null) return a.world;
+  _discTo
+    ..[0] = -from[0]
+    ..[1] = -from[1]
+    ..[2] = -from[2];
+  return movedDiscWorld(a.world, _discTo, f.view.position);
+}
+
+final _discTo = Float64List(3);
 
 /// [drawObjectBlock]'s version for [d]'s agent: moves with every change of
 /// its bytes (compare it, not the bytes' identity).

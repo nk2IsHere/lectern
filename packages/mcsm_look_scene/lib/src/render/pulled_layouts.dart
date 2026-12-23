@@ -89,7 +89,7 @@ final ttPulledLayout = PulledLayout(
     'sun_near',
     'sun_far',
   },
-  passPrefixes: const ['main ', 'rtt '],
+  passPrefixes: const ['main ', 'rtt ', 'lamps '],
   unculled: const {'shadow_maps'},
   cameraBlock: 'FrameInfo',
   objectBlock: 'S1Object',

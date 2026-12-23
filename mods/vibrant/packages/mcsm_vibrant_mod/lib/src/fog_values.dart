@@ -9,6 +9,10 @@ class FogValues {
   double sun = 0, whiten = 0, anisotropy = 0;
   double lamps = 0, largest = 60;
 
+  /// The light of the sun in the air that stays dark, as a factor of the mean
+  /// over all directions.
+  double clear = 0;
+
   /// The strength of the rays that waves of water above make of the beams,
   /// up to 1, and their width in metres.
   double rays = 0, rayWidth = 2;
@@ -41,6 +45,8 @@ class FogValues {
         ambient = value;
       case 'sun':
         sun = value;
+      case 'clear':
+        clear = math.max(value, 0);
       case 'whiten':
         whiten = value;
       case 'anisotropy':

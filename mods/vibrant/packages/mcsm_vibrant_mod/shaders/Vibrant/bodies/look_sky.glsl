@@ -33,26 +33,29 @@ uniform LookSky {
 skyBlock;
 
 // The colour of the halo in direction [view]. One lobe is at the edge of the
-// disc and two are wide.
+// disc, dark enough to leave its square clear, and two are wide.
 vec3 skyHalo(vec3 view) {
   if (skyBlock.disc.w <= 0.0) return vec3(0.0);
   float off = (1.0 - dot(view, skyBlock.disc.xyz)) / (skyBlock.halo.w * skyBlock.halo.w);
-  float glow = exp(-260.0 * off) + 0.22 * exp(-28.0 * off) + 0.08 * exp(-5.0 * off);
+  float glow = 0.35 * exp(-260.0 * off) + 0.22 * exp(-28.0 * off) + 0.08 * exp(-5.0 * off);
   // Below the horizon the ground is in front of it.
   return skyBlock.halo.rgb * (skyBlock.disc.w * glow * smoothstep(-0.15, 0.02, view.y));
+}
+
+// The share of the sun's side of the sky in direction [view], which falls off
+// around the horizon. A sun straight above has no side.
+float skySide(vec3 view) {
+  float level = length(skyBlock.disc.xz) * length(view.xz);
+  float facing = 0.5 + 0.5 * dot(view.xz, skyBlock.disc.xz) / max(level, 0.0001);
+  return pow(max(facing, 0.0), skyBlock.band.x) * smoothstep(0.0, 0.5, length(skyBlock.disc.xz));
 }
 
 // The colour of the sky in direction [view] without the halo.
 vec3 skyColour(vec3 view) {
   float high = max(view.y, 0.0);
   vec3 colour = mix(skyBlock.zenith.rgb, skyBlock.horizon.rgb, exp(-high / skyBlock.zenith.w));
-  // The colour of the sun's side turns to the plain one around the horizon. A
-  // sun straight above has no side.
-  float level = length(skyBlock.disc.xz) * length(view.xz);
-  float facing = 0.5 + 0.5 * dot(view.xz, skyBlock.disc.xz) / max(level, 0.0001);
-  float side = pow(max(facing, 0.0), skyBlock.band.x) * smoothstep(0.0, 0.5, length(skyBlock.disc.xz));
   float up = high / skyBlock.band.y;
-  return mix(colour, skyBlock.warm.rgb, skyBlock.warm.w * side * exp(-up * up));
+  return mix(colour, skyBlock.warm.rgb, skyBlock.warm.w * skySide(view) * exp(-up * up));
 }
 
 vec3 skyOf(vec3 view) { return skyColour(view) + skyHalo(view); }
@@ -81,6 +84,10 @@ vec3 skyCloud(vec3 place, vec3 eye) {
   // thin bright edges of a cloud.
   float lit = abs(side.y) > 0.7 ? step(0.0, side.y) : 0.7 + 0.3 * clamp(dot(side.xz, skyBlock.disc.xz) * 2.0, -1.0, 1.0);
   vec3 colour = mix(skyBlock.cloudShade.rgb, skyBlock.cloudSun.rgb, lit);
+  // A low sun shines from below the clouds. It colours the undersides on its
+  // side of the sky and the sides that face it.
+  float low = skyBlock.warm.w * (1.0 - smoothstep(0.2, 0.6, skyBlock.disc.y)) * skySide(view);
+  colour = mix(colour, skyBlock.warm.rgb, low * mix(0.75, 0.35, lit));
   // The light around the disc comes through.
   colour += skyHalo(view) * 0.6;
   return mix(colour, skyOf(view), skyHaze(length(ray)) * skyBlock.cloudShade.w);

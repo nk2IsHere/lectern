@@ -12,11 +12,11 @@ sky:
   warm_share: 0.9
   warm_width: 75
   warm_height: 0.2
-  halo: 1.6
-  halo_colour: [1.0, 0.62, 0.3]
+  halo: 0.9
+  halo_colour: [1.0, 0.55, 0.22]
   halo_size: 1.4
   stars: 0
-  disc: [1.0, 0.92, 0.7]
+  disc: [3.0, 2.4, 1.2]
   cloud_sun: [1.5, 0.98, 0.68]
   cloud_shade: [0.85, 0.54, 0.46]
   haze: 0.13

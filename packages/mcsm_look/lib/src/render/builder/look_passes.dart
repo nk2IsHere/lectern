@@ -44,6 +44,7 @@ import '../constant_block.dart' show RenderPrefs;
 import '../ecs/agent_boxes.dart';
 import '../frame_look.dart';
 import '../frame_source.dart';
+import '../lighting/lamp_places.dart';
 import '../msvc_sort.dart';
 import '../overlay_source.dart';
 import '../shader_index.dart';
@@ -60,6 +61,7 @@ import 'effect_programs.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
 import 'joint_info_math.dart';
+import 'lamp_budget.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
 import 'post_draws.dart' show PostDraws;
@@ -81,6 +83,7 @@ part 'look_glb.dart';
 part 'look_glow_keep.dart';
 part 'look_joints.dart';
 part 'look_kept.dart';
+part 'look_lamps.dart';
 part 'look_mod_passes.dart';
 part 'look_outline_plan.dart';
 part 'look_particle_plan.dart';
@@ -188,13 +191,14 @@ class LookPasses extends PassSet {
   /// `ttPulledLayout.passes`; a UI scene's own main pass and a render
   /// texture's view by their prefixes). The depth of field's linear depth
   /// pulls too, but its draws are made each frame: it is in few shots.
-  static const _rowPasses = {
+  static final _rowPasses = {
     'main',
     'occlusion',
     'shadow_maps',
     'glow_mask',
     'glow_over',
     ..._sunMaps,
+    ..._lampPasses,
   };
   final _rowIds = KeptList<int>();
   final _onceDraws = KeptList<DrawPlan>();
@@ -576,6 +580,9 @@ class LookPasses extends PassSet {
     final shows = rtt == null && !view && !ui;
     _sunlit = shows ? _takeSunlit(frame) : null;
     _sky = shows ? _takeSky(source, cam, _sunlit) : null;
+    _sunlitState
+      ..step = source.step
+      ..camera = source.camera;
     final MirroredCamera camera;
     if (rtt != null) {
       camera = _rttCamera(rtt, frame, agents);
@@ -680,7 +687,7 @@ class LookPasses extends PassSet {
       targets[_n(output)] ??= TargetSpec(width, height, _outputFormat);
     }
     final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
-    final sun = _sunPasses(shadowAgents, camera, targets);
+    final sun = _sunPasses(shadowAgents, frame, camera, targets);
     // The occlusion pass draws the opaque depth prepass into `depth`, which
     // the main pass draws over (look_prepass_main.dart).
     final prepass = shadows.any((p) => p.name == 'occlusion');

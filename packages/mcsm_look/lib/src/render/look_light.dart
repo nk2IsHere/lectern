@@ -62,7 +62,7 @@ final class LookCamera {
   static final _view = Float64List(16), _projection = Float64List(16);
 }
 
-/// The kinds of the lamps in [LookLight.lamps].
+/// The kinds of the lamps in [LookLight.sources].
 abstract final class LookLamp {
   static const point = 0, spot = 1, sun = 2;
 }
@@ -82,6 +82,10 @@ final class LookLight {
   /// depth in the near map, three to those in the far one. The last row has
   /// the texels across a map and the size of a texel of each.
   Float32List? sunMaps;
+
+  /// The glowing blocks of such a scene with the tiles of the screen that they
+  /// reach, the block `Lamps` of `bodies/sunlit_lamps.glsl`, or null.
+  Uint8List? lamps;
 
   /// The direction from the camera to the disc of the sun or the moon in the
   /// sky, or zeros for a scene that shows none.
@@ -122,7 +126,7 @@ final class LookLight {
   /// its [LookLamp] kind, then the scale and the offset of the cosine of a
   /// spot light's angle and 1 for a lamp that the scene's lightmaps hold,
   /// which is no light of the frame.
-  final lamps = Float32List(mostLamps * lampFloats);
+  final sources = Float32List(mostLamps * lampFloats);
   int lampCount = 0;
   static const mostLamps = 128, lampFloats = 16;
 
@@ -135,6 +139,7 @@ final class LookLight {
     lampCount = 0;
     sunMaps = null;
     sky = null;
+    lamps = null;
     cascades = cascadeLayers = 0;
     fogDensity = fogStart = fogOpacity = 0;
     for (var i = 0; i < 3; i++) {

@@ -350,7 +350,8 @@ void main() {
     lit *= web * smoothstep(0.0, 0.2, through) * exp(-through / (1.5 * depthOf));
     vec2 from = texelAt.xz + sun.xz / max(sun.y, 0.2) * (position.y - texelAt.y);
     float line = causticsAt(from, time, pixel * bentGround * stretch / away);
-    vec3 light = LightEnv.sLightEnvKeyColor * (LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x * Camera.sExposure);
+    vec3 light = LightEnv.sLightEnvKeyColor * unpackUnorm4x8(Scene.lookSun).rgb *
+                 (2.0 * LightEnv.sLightEnvKeyDiffuseIntensity * Scene.lookLight.x * Camera.sExposure);
     behind *= max(1.0 + lit * (1.1 * line - 0.3), 0.0);
     behind += light * (0.1 * lit * line);
   }

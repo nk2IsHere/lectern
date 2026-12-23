@@ -93,6 +93,17 @@ Float32List columnPlaces(List<double> box) => Float32List.fromList([
   1,
 ]);
 
+// alloc-cold: once per mesh of a beam.
+/// The least and then the greatest corner of the points [corners].
+List<double> boxOf(Float32List corners) {
+  final box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+  for (var i = 0; i < corners.length; i++) {
+    box[i % 3] = math.min(box[i % 3], corners[i]);
+    box[3 + i % 3] = math.max(box[3 + i % 3], corners[i]);
+  }
+  return box;
+}
+
 int _axis((int, int, int) c, int k) => switch (k) {
   0 => c.$1,
   1 => c.$2,

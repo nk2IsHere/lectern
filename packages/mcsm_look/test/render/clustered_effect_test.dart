@@ -183,14 +183,21 @@ void main() {
         cinematic: v['CIN_LIGHTING'] == 1,
         environment: v['ENV_LIGHTING'] == 1,
       );
-      expect(_blocks(resolved), _blocks(interface), reason: '$v');
+      // The body of the sky declares a block of its own.
+      expect(resolved, contains('bodies/look_sky.glsl'));
+      expect(
+        {..._blocks(resolved), 'LookSky'},
+        _blocks(interface),
+        reason: '$v',
+      );
       expect(_resources(resolved), _resources(interface), reason: '$v');
     }
     final cloud = _resolve(
       File('$effectsDir/mesh/mesh_sky_cloud.frag').readAsStringSync(),
       const {},
     );
-    expect(_blocks(cloud), _blocks(skyCloudInterface));
+    expect(cloud, contains('bodies/look_sky.glsl'));
+    expect({..._blocks(cloud), 'LookSky'}, _blocks(skyCloudInterface));
     expect(_resources(cloud), _resources(skyCloudInterface));
   });
 

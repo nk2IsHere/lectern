@@ -27,7 +27,8 @@ uniform Fog {
   vec4 air;
   // rgb the key light, w its cascades
   vec4 sun;
-  // xyz the direction towards the key light
+  // xyz the direction towards the key light, w the light of the air from
+  // which it glows, as a factor of the mean over all directions
   vec4 sunDirection;
   // rgb the ambient light
   vec4 ambient;

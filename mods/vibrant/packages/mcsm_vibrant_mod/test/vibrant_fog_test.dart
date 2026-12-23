@@ -120,20 +120,36 @@ void main() {
     expect(LookLight().sunMaps, isNull);
   });
 
+  const effects = '../../../../packages/mcsm_look_scene/shaders/effects/bodies';
+
+  // The types and sizes of the members of the block [name].
+  List<String> members(String path, String name) => [
+    for (final m
+        in RegExp(r'^\s+(u?vec4) \w+(\[\d+\])?;', multiLine: true).allMatches(
+          File(
+            path,
+          ).readAsStringSync().split('uniform $name {')[1].split('}')[0],
+        ))
+      '${m[1]}${m[2] ?? ''}',
+  ];
+
   test('the light list of the shader is the one of the mesh programs', () {
-    List<String> sizes(String path) => [
-      for (final m in RegExp(
-        r'uvec4 \w+\[(\d+)\]',
-      ).allMatches(File(path).readAsStringSync()))
-        m[1]!,
-    ];
+    expect(members('shaders/Vibrant/bodies/fog_inject.glsl', 'LightList'), [
+      for (final size in ['128', '128', '128', '128', '256']) 'uvec4[$size]',
+    ]);
+    final list = File(
+      '$effects/buffer_light_env_data_high.glsl',
+    ).readAsStringSync();
     expect(
-      sizes('shaders/Vibrant/bodies/fog_inject.glsl'),
-      sizes(
-        '../../../../packages/mcsm_look_scene/shaders/effects/bodies/'
-        'buffer_light_env_data_high.glsl',
-      ),
+      [for (final m in RegExp(r'uvec4 \w+\[(\d+)\]').allMatches(list)) m[1]],
+      ['128', '128', '128', '128', '256'],
     );
+  });
+
+  test('the glowing blocks of the shader are those of the mesh program', () {
+    final block = members('$effects/sunlit_lamps.glsl', 'Lamps');
+    expect(block, ['vec4', 'vec4[32]', 'vec4[32]', 'vec4[32]', 'uvec4[36]']);
+    expect(members('shaders/Vibrant/bodies/fog_inject.glsl', 'Lamps'), block);
   });
 
   test('the fog is laid over the scene, which the alpha scales', () {

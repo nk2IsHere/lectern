@@ -236,7 +236,11 @@ void main() {
     );
     expect(own, matches(r'vec3 sShadowColor;[^;]*uint lookSkin;'));
     expect(SurfaceLight.mirrorAt, SurfaceLight.skinAt + 1);
+    // The key light's factors and the rigs', whose 63 stands for 1.
+    expect(own, matches(r'float lookMirror;[^;]*uint lookSun;'));
+    expect(words[SurfaceLight.sunAt], 0x3f808080);
     scene[SurfaceLight.skinAt] = 0;
+    scene[SurfaceLight.sunAt] = 0;
     expect(scene.sublist(8, 70), everyElement(0));
     // The strength, the cells, the speed and the share under water.
     expect(words[SurfaceLight.waterAt], 0x7e4080ff);

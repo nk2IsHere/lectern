@@ -339,6 +339,10 @@ SurfaceLight surfaceLight(VibrantValues v) => _surfaceLight(v, v.skyPaint.tint);
 
 SurfaceLight _surfaceLight(VibrantValues v, List<double> tint) => SurfaceLight()
   ..sun = v.sun
+  ..sunTint = v.sunTint
+  ..rig = v.rig
+  ..sunHeight = v.sunHeight
+  ..sunTurn = v.sunTurn
   ..lamps = v.lamps
   ..ambient = [for (var i = 0; i < 3; i++) v.ambient[i] * tint[i]]
   ..emissive = v.emissive
@@ -392,6 +396,11 @@ BakedSceneLight? bakedSceneLight(VibrantValues v) => switch (v.relitSun) {
     skinShade: v.skinShade,
     skinLevels: v.skinLevels,
     skinTint: v.relitTint,
+    blocks: v.blocks,
+    faceBlocks: v.faceBlocks,
+    warmth: v.relitWarmth,
+    reach: v.relitReach,
+    lampHue: v.relitHue,
     cells: v.shadowStyle == 'blocky' ? v.shadowTexels : 0,
   ),
 };

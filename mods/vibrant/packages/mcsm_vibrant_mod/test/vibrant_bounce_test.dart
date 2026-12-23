@@ -192,7 +192,7 @@ scenes: {adv_other: {bounce: {view: 1}}}
         ..[FrameInput.linearDepth] = const TargetTexture('depth');
       final l = inputs.light;
       // A lamp of the frame, then one of the lightmaps.
-      l.lamps
+      l.sources
         ..[3] = 5
         ..[14] = 0
         ..[16 + 3] = 6

@@ -1,31 +1,35 @@
-# A forest at dusk whose light was baked into its textures. The sun is low and warm and the sky violet.
+# A forest at dusk whose light was baked into its textures. The sun is low and warm, and the sky is orange at the
+# horizon under teal and blue.
 bloom: {bright: 0, highlights: 0.3}
-grade: {share: 0.6, saturation: 1.1}
-light: {through: 2.0}
+grade: {share: 0.6, saturation: 1.25}
+# The lamps of the treehouse stand beside daylight.
+light: {through: 2.0, blocks: 0.7}
+# The key light of the room throws large shadows over the characters, which carry its frames.
+shadow: {skin: 0.65}
 # Beams through the trees and clear air inside, where no even light of the air is.
-fog: {density: 0.002, scene_share: 0, height_falloff: 0.02, sun: 0.25, ambient: 0, whiten: 0, anisotropy: 0.65, distance: 120, sky: 0}
+fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 0.25, ambient: 0, whiten: 0, anisotropy: 0.85, clear: 0.6, lamps: 3.0, distance: 120, sky: 0}
 sky:
   share: 1.0
-  zenith: [0.1, 0.2, 0.5]
-  horizon: [0.7, 0.5, 0.52]
-  blend: 0.13
-  warm: [1.0, 0.42, 0.18]
+  zenith: [0.06, 0.24, 0.48]
+  horizon: [0.95, 0.56, 0.4]
+  blend: 0.08
+  warm: [1.2, 0.48, 0.17]
   warm_share: 0.85
   warm_width: 70
-  warm_height: 0.2
+  warm_height: 0.16
   halo: 0.8
   halo_colour: [1.0, 0.55, 0.25]
   halo_size: 1.2
-  disc: [1.0, 0.92, 0.7]
-  cloud_sun: [1.05, 0.76, 0.62]
-  cloud_shade: [0.5, 0.4, 0.55]
+  disc: [2.0, 1.7, 0.9]
+  cloud_sun: [1.2, 0.82, 0.62]
+  cloud_shade: [0.55, 0.42, 0.5]
   haze: 0.1
   haze_from: 60
 # The light in the place of a baked one, in linear light with 1 for the light that shows a white block as white. A mood
 # without a sun here keeps the baked light.
 relight:
   # The sun, with the direction towards it as toward: [x, y, z]. Without it the scene's shadow light gives it.
-  sun: [11.0, 6.2, 2.0]
+  sun: [14.0, 7.6, 2.3]
   # The light of the sky from above and from the horizon and the light from the ground. The sky's colours give the
   # first two their hues, thus only their brightness counts while sky.share is 1.
   zenith: [0.62, 0.7, 1.25]
@@ -44,3 +48,9 @@ relight:
   faces: 0.5
   # The share by which the hues of the sun and of the sky tint the light of the characters' rigs.
   faces_tint: 0.25
+  # The share of the warm light in the baked maps that stays where no sun explains it, as the light of lamps.
+  warmth: 0.7
+  # How much more red than blue the baked light of a lamp is, from 0 to 1. Below 0 all baked light is from lamps.
+  lamp_hue: 0.45
+  # The factor of the reach of the lamps.
+  reach: 1.2
