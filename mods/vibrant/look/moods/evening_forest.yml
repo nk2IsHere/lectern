@@ -1,7 +1,8 @@
 # A forest at dusk whose light was baked into its textures. The sun is low and warm, and the sky is orange at the
 # horizon under teal and blue.
 bloom: {bright: 0, highlights: 0.3}
-grade: {share: 0.6, saturation: 1.25}
+grade: {share: 0.6, contrast: 1, saturation: 1.25}
+exposure: {compensation: 0}
 # The lamps of the treehouse stand beside daylight.
 light: {through: 2.0, blocks: 0.7}
 # The key light of the room throws large shadows over the characters, which carry its frames.

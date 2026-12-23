@@ -1,4 +1,7 @@
-# Night with the moon and lamps, which have a halo in the air. The air is thin, so that dark places stay dark.
+# Night with the moon and lamps, which have a halo in the air. The air is thin, so that dark places stay dark. The lamps
+# colour the characters more than their own rigs do.
+light: {rig: 0.65, faces: 0.65, faces_blocks: 0.7, blocks: 1.6}
+exposure: {compensation: -0.2}
 fog: {density: 0.0012, sun: 9.0, lamps: 8.0, ambient: 0.15}
 sky:
   share: 1.0
@@ -11,4 +14,4 @@ sky:
   cloud_sun: [0.055, 0.075, 0.17]
   cloud_shade: [0.018, 0.026, 0.06]
   haze: 0.12
-grade: {lift: [0.002, 0.003, 0.006]}
+grade: {shoulder: 0.36, lift: [0.002, 0.003, 0.006]}
