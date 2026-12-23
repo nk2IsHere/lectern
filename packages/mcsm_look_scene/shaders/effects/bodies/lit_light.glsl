@@ -379,12 +379,13 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
     }
     float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
     // The game's depth is a share of the camera's reach.
-    float seen = viewOpen(way, depth.w * Camera.sCameraFar, max(scale, 1.0));
+    bool hidden;
+    float seen = viewOpen(way, depth.w * Camera.sCameraFar, max(scale, 1.0), hidden);
 #if CIN_LIGHTING
     contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
 #else
 #if BOUNCE
-    seen = min(seen, blockOpen(litPlace(g, litCells(g), position, 0), position, m.side));
+    seen = min(seen, blockOpen(litPlace(g, litCells(g), position, 0), position, m.side, hidden));
 #endif
     contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0);
 #endif

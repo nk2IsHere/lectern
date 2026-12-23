@@ -250,9 +250,10 @@ void main() {
   float depth = dot(-v_viewvector, view_info.camera_forward.xyz), corner = 1.0;
   if (sunlit.thrown.z > 0.0) {
     vec2 way = g.footprint < 0.7 ? sunlitMiddle(g) : vec2(0.0);
-    float seen = viewOpen(way, depth, floor(sunlit.thrown.w));
+    bool hidden;
+    float seen = viewOpen(way, depth, floor(sunlit.thrown.w), hidden);
 #if BOUNCE
-    if (!leaf && !v.character) seen = min(seen, blockOpen(place, p, side));
+    if (!leaf && !v.character) seen = min(seen, blockOpen(place, p, side, hidden));
 #endif
     corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z);
     if (leaf) corner = mix(1.0, corner, 0.6);
