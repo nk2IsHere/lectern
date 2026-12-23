@@ -217,7 +217,9 @@ void main() {
   // What the scene lights and glows by itself keeps its brightness.
   vec3 own = min(albedo * (lamps + around) + glow, light);
   if (v.emissive > 0.0) {
-    vec3 shines = (albedo + 0.03) * v.emissive;
+    // The factor makes the middle of a lamp nearly white and lava yellow. The
+    // end at the white of the screen keeps the grading from turning them pink.
+    vec3 shines = min(albedo * (1.7 * v.emissive), vec3(1.0));
     float lit = smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b)));
     light = mix(light, shines, lit);
     own = mix(own, shines, lit);
@@ -228,7 +230,10 @@ void main() {
   float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
   float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
             material_params.fog_color.a * material_params.misc.z;
-  colour = mix(colour, material_params.fog_color.rgb, f);
+  // The mist of the scene takes a share of the hue of the sky's horizon.
+  vec3 mist = material_params.fog_color.rgb;
+  mist = mix(mist, dot(mist, LUMINANCE) * sunlitHue(toScreen(sunlit.horizon.rgb)), sunlit.rig.y);
+  colour = mix(colour, mist, f);
   colour = TtColorCorrect(colour, lit4.a);
   frag_color = vec4(max(colour * material_params.misc.y, vec3(0.0)), 1.0);
   // The branch never runs. It keeps every input in the stage's interface.

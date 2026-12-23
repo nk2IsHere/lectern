@@ -41,7 +41,8 @@ uniform Sunlit {
   // from lamps
   vec4 skin;
   // x the share of the rig's own light on a character. The rest is the light
-  // of the sky and of the lamps around it.
+  // of the sky and of the lamps around it. y the share of the hue of the
+  // horizon in the scene's own mist
   vec4 rig;
 }
 sunlit;
@@ -191,7 +192,7 @@ vec3 sunlitShoulder(vec3 light) {
   if (most <= from) return light;
   float over = 1.0 - exp((from - most) / (1.0 - from) * 0.6);
   float to = from + (1.0 - from) * over;
-  return mix(light * (to / most), vec3(to), 0.15 * over);
+  return mix(light * (to / most), vec3(to), 0.05 * over);
 }
 
 // The way in pixels from here to the middle of the texel, which gives a

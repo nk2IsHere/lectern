@@ -14,6 +14,7 @@ adv_ellieCourtyard:
   sky: {share: 1.0, zenith: [0.09, 0.2, 0.62], horizon: [0.42, 0.56, 0.85], warm: [0.95, 0.72, 0.5], warm_share: 0.5, halo: 0.8, haze: 0.1}
 adv_forestTreehouse: {mood: evening_forest}
 adv_keyArt201: {mood: clear_noon}
+adv_magnusCourtyard: {mood: scorched_town}
 adv_nextTimeOnMC203: {mood: open_hall}
 adv_nextTimeOnMC204: {mood: open_hall}
 adv_orderHallTreasureRoom201: {mood: open_hall}
