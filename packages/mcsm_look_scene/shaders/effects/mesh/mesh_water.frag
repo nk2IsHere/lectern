@@ -11,13 +11,11 @@
 precision highp float;
 precision highp int;
 
-// The probes stand for the light of both. The builder asks for no such form,
-// but the cook compiles every one.
+// The look's own light of the surroundings stands for that of Enlighten. The
+// builder asks for no such form, but the cook compiles every one.
 #if BOUNCE
 #undef ENLIGHTEN
 #define ENLIGHTEN 0
-#undef LIGHTMAP
-#define LIGHTMAP 0
 #endif
 #include "bodies/effect.glsl"
 #include "bodies/buffer_camera.glsl"
@@ -107,6 +105,10 @@ uniform sampler s13;
 #define giDistance_S s13
 #define GI_SAMPLER s13
 #include "Gi/bodies/gi_probes.glsl"
+uniform utexture3D giCells;
+uniform texture2D giSides;
+uniform texture2D giSidesLamps;
+#include "bodies/look_sides.glsl"
 #endif
 
 layout(location = 0) in vec4 uv; // TEXCOORD0

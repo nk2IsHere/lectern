@@ -101,9 +101,10 @@ fallback: {roughness: 0.9}
 materials:
   - {match: ['*sky*'], light: shipped}
   - {match: ['tile_lamp*'], emissive: 4, from: 0.2}
+  - {match: ['tile_glass*'], glass: {reflectance: 0.05}}
 ''');
     File('${tmp.path}/look/bounce.yml').writeAsStringSync('''
-defaults: {bounce: {settle: 3, day: 1, zenith: [0, 0, 1]}}
+defaults: {bounce: {day: 1, zenith: [0, 0, 1], horizon: [1, 1, 1]}}
 scenes: {adv_other: {bounce: {view: 1}}}
 ''');
   });
@@ -118,21 +119,52 @@ scenes: {adv_other: {bounce: {view: 1}}}
     probes: 64,
   );
 
-  test('the copy has the solid blocks of the sets alone', () {
-    final v = buildBounceVolume(
-      set([('floor', 0), ('lamp', 4), ('glass', 6), ('sky', 90)]),
-    )!;
-    // The sky and the glass would make the grid higher.
-    expect(v.origin.y + v.ny * v.cell, inInclusiveRange(4, 5));
-    int emission(double y) {
-      final at = ((y - v.origin.y) / v.cell).floor();
-      return v.voxels[2 * (9 + v.nx * (at + v.ny * 9)) + 1] >> 24;
-    }
+  /// The first word of the mark at [x], [y], [z], or null for a cell without.
+  int? markAt(BounceGrid g, double x, double y, double z) {
+    final cx = ((x - g.origin.x) / g.cell).floor();
+    final cy = ((y - g.origin.y) / g.cell).floor();
+    final cz = ((z - g.origin.z) / g.cell).floor();
+    final mark = g.words[cx + g.nx * (cy + g.ny * cz)] >> 8;
+    return mark == 0 ? null : g.words[g.marksAt + (mark - 1) * 2];
+  }
 
-    expect(emission(0), 0);
+  test('a cell lies just inside of its surface and lines up with it', () {
+    final g = buildBounceCopy(set([('floor', 0.25), ('lamp', 4.25)]))!.grid;
+    expect(g.cell, 0.5);
+    // The border of a cell is at the height of the floor.
+    final at = (0.25 - g.origin.y) / g.cell;
+    expect(at, closeTo(at.roundToDouble(), 1e-4));
+    expect(markAt(g, 4.1, 0.3, 4.1), isNull);
+    expect(markAt(g, 4.1, 0.1, 4.1)! >> 24, 0);
     // The square root of 4 / 16 in a byte.
-    expect(emission(4), 128);
-    expect(buildBounceVolume(set([('skM1_jesse', 0), ('none', 0)])), isNull);
+    expect(markAt(g, 4.1, 4.1, 4.1)! >> 24, 128);
+    // A floor of 16 by 16 cells has an open side above and one below each.
+    expect(g.sides, greaterThanOrEqualTo(2 * 2 * 16 * 16));
+  });
+
+  test('a pane has a mark without sides and the sky has none', () {
+    final g = buildBounceCopy(
+      set([('floor', 0), ('glass', 2), ('lamp', 4), ('sky', 90)]),
+    )!.grid;
+    // The sky would make the cells higher.
+    expect(g.origin.y + g.ny * g.cell, lessThan(9));
+    final pane = g.words.sublist(g.marksAt, g.sidesAt);
+    expect([
+      for (var i = 1; i < pane.length; i += 2) pane[i],
+    ], contains(BounceGrid.glass));
+    expect(buildBounceCopy(set([('skM1_jesse', 0), ('none', 0)])), isNull);
+  });
+
+  test('the played part of a scene leaves out its far agents', () {
+    final places = [
+      for (var i = 0; i < 40; i++) [i.toDouble(), 2.0, i / 2],
+      [900.0, 300.0, 900.0],
+      [0.0, 0.0, 0.0],
+    ];
+    final box = playedBox(places)!;
+    expect(box[3], lessThan(60));
+    expect(box[0], lessThan(0));
+    expect(playedBox(places.take(4)), isNull);
   });
 
   test('the shipped values are read and a wrong one gives its place', () {
@@ -161,6 +193,8 @@ scenes: {adv_other: {bounce: {view: 1}}}
     late LookInputs inputs;
     final slots = FrameSlots(), screens = DrawKeep();
     var frame = 0;
+    // The brightness of the lamp of the frame.
+    var dim = 1.0;
 
     FramePlan next({bool now = true, String scene = 'adv_one'}) {
       final c = FrameContext(
@@ -193,6 +227,8 @@ scenes: {adv_other: {bounce: {view: 1}}}
       final l = inputs.light;
       // A lamp of the frame, then one of the lightmaps.
       l.sources
+        ..fillRange(4, 7, dim)
+        ..fillRange(20, 23, 1)
         ..[3] = 5
         ..[14] = 0
         ..[16 + 3] = 6
@@ -200,7 +236,7 @@ scenes: {adv_other: {bounce: {view: 1}}}
       l.lampCount = 2;
       if (now) bounce.loadNow(inputs);
       bounce
-        ..update(inputs)
+        ..update(inputs, VibrantValues())
         ..view(inputs);
       return c.plan;
     }
@@ -209,6 +245,7 @@ scenes: {adv_other: {bounce: {view: 1}}}
       bounce = VibrantBounce('${tmp.path}/look')
         ..optionsChanged(const {vibrantBounceKey: 'medium'});
       inputs = LookInputs();
+      dim = 1;
     });
 
     test('have no pass without the option', () {
@@ -219,7 +256,8 @@ scenes: {adv_other: {bounce: {view: 1}}}
 
     test('bind what the programs declare', () {
       final plan = next(scene: 'adv_other');
-      expect(plan.passes, hasLength(3 * 3 + 1));
+      // The cells, six updates of the sides and of the probes and the view.
+      expect(plan.passes, hasLength(1 + 6 * 5 + 1));
       for (final p in plan.passes) {
         final (id, r) = switch (p) {
           DispatchPlan(:final shader, :final resources) => (shader, resources),
@@ -240,26 +278,32 @@ scenes: {adv_other: {bounce: {view: 1}}}
       }
     });
 
-    test('settle a new scene, then update once and keep the light', () {
+    test('settle a new scene, then rest and keep the light', () {
       final version = bounce.version;
       final first = next();
-      expect(first.passes, hasLength(9));
+      expect(first.passes, hasLength(1 + 6 * 5));
       final light = bounce.lightOf('adv_one')!;
       expect(bounce.version, isNot(version));
       expect(bounce.lightOf('adv_two'), isNull);
-      final d = first.passes.first as DispatchPlan;
+      final d = first.passes[1] as DispatchPlan;
       final lamps = first.frameBlocks[d.resources.blocks['Bounce']!]!;
       final f = lamps.buffer.asFloat32List(lamps.offsetInBytes);
       expect((f[2], f[3]), (1, 2));
       // The lamp of the lightmaps comes first.
-      expect((f[16 + 3], f[32 + 3]), (6, 5));
+      expect((f[28 + 3], f[44 + 3]), (6, 5));
       var plan = first;
-      for (var i = 0; i < 60 && plan.passes.length > 3; i++) {
+      for (var i = 0; i < 400 && plan.passes.isNotEmpty; i++) {
         plan = next();
       }
-      expect(plan.passes, hasLength(3));
+      expect(plan.passes, isEmpty);
       expect(bounce.lightOf('adv_one'), same(light));
-      expect(next().passes.first, same(plan.passes.first));
+      // Another light starts them again.
+      dim = 0.1;
+      plan = next();
+      for (var i = 0; i < 40 && plan.passes.isEmpty; i++) {
+        plan = next();
+      }
+      expect(plan.passes, isNotEmpty);
     });
   });
 }

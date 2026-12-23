@@ -4,7 +4,7 @@ import 'package:yaml/yaml.dart';
 
 /// The values of the section `bounce`.
 class BounceValues {
-  double strength = 1, saturation = 1;
+  double strength = 1, mood = 0;
   double ambient = 0, sun = 1, whiten = 0, lamps = 1, baked = 1, day = 0;
   List<double> zenith = const [0, 0, 0], horizon = const [0, 0, 0];
   List<double> ground = const [0, 0, 0];
@@ -12,9 +12,15 @@ class BounceValues {
   /// The lowest and the highest corner of the voxel copy, or null for the
   /// whole scene.
   List<double>? box;
-  int settle = 24;
 
-  /// 1 to show the probes, 2 to show the voxel copy in their light.
+  /// The factor of the light that blocks emit.
+  double glow = 1;
+
+  /// The updates in a frame until a new scene has a light, or null for the
+  /// look's own count.
+  int? rush;
+
+  /// 1 to show the probes, 2 to show the cells by the light of their sides.
   int view = 0;
 
   BounceValues();
@@ -57,8 +63,8 @@ class BounceValues {
     switch (name) {
       case 'strength':
         strength = number();
-      case 'saturation':
-        saturation = number();
+      case 'mood':
+        mood = number().clamp(0, 1);
       case 'ambient':
         ambient = number();
       case 'whiten':
@@ -80,8 +86,8 @@ class BounceValues {
       case 'box':
         final b = numbers(6);
         box = b.every((v) => v == 0) ? null : b;
-      case 'settle':
-        settle = number().round().clamp(1, 4096);
+      case 'glow':
+        glow = number();
       case 'view':
         view = number().round();
       default:

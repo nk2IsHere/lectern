@@ -1,9 +1,9 @@
 #version 460
 #extension GL_EXT_samplerless_texture_functions : require
-// Traces the rays of the look's probes (prismarine_gi, gi_trace_main.glsl).
-// The lights are those of the whole scene, in view or not, and their shadows
-// come from the voxel copy. The light of the probes thus stays when the
-// camera cuts, which the shadow maps around the camera would not allow.
+// Traces the rays of the probes, which light what has no cells of its own, such
+// as characters. A ray takes the light that leaves the side it meets
+// (gi_sides.comp), in the rows that prismarine_gi's blend reads. The lamps of
+// the lightmaps follow the rays with their light at the probe.
 precision highp float;
 precision highp int;
 layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
@@ -11,71 +11,40 @@ layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 #include "Vibrant/bodies/bounce_block.glsl"
 
 uniform textureBuffer giProbes;
-uniform texture2D giIrradiance; // t0
-uniform texture2D giDistance; // t1
-uniform sampler s5;
-#define giIrradiance_S s5
-#define giDistance_S s5
+uniform texture2D giSidesOut; // t0
+uniform texture2D giSidesLampsOut; // t1
 layout(rgba16f) uniform writeonly image2D giRays;
 
-#include "Gi/bodies/gi_probes.glsl"
-#include "Gi/bodies/gi_voxels.glsl"
+#include "Vibrant/bodies/bounce_march.glsl"
 
-// A lamp stands in its block, which must not hide it.
-const float LAMP_BLOCK = 1.2;
-
-// The brightness that lamp [i] gives a white side at [p] that faces it,
-// without its shadow. [towards] is the direction and [away] the way to it.
-vec3 lampAt(int i, vec3 p, out vec3 towards, out float away) {
-  vec4 place = cb0.lamps[4 * i], colour = cb0.lamps[4 * i + 1];
-  vec4 way = cb0.lamps[4 * i + 2], cone = cb0.lamps[4 * i + 3];
-  if (way.w > 1.5) {
-    towards = -way.xyz;
-    away = 1e5;
-    return colour.rgb * cb0.strength.x;
-  }
-  vec3 d = place.xyz - p;
-  away = max(length(d), 1e-3);
-  towards = d / away;
-  if (away >= place.w) return vec3(0.0);
-  float falls = pow(1.0 - away / place.w, colour.w);
-  if (way.w > 0.5) {
-    float c = clamp((dot(-towards, way.xyz) - cone.y) * cone.x, 0.0, 1.0);
-    falls *= c * c;
-  }
-  return colour.rgb * (falls * (cone.z > 0.5 ? cb0.strength.z : cb0.strength.y));
-}
-
-bool lampSeen(vec3 p, vec3 towards, float away) {
-  return away <= LAMP_BLOCK || voxelClear(p, towards, away - LAMP_BLOCK);
-}
-
-vec3 giSky(vec3 d) {
-  vec3 sky = mix(cb0.horizon.rgb, cb0.zenith.rgb, smoothstep(0.0, 0.6, d.y));
-  return mix(cb0.ground.rgb, sky, smoothstep(-0.05, 0.05, d.y));
-}
-
-vec3 giDirect(vec3 p, vec3 n, bool twoSided) {
-  vec3 sum = vec3(0.0);
-  int count = int(cb0.zenith.w);
-  for (int i = 0; i < count; i++) {
+void main() {
+  int ray = int(gl_GlobalInvocationID.x), row = int(gl_GlobalInvocationID.y);
+  int rays = int(cb4.trace.w);
+  if (float(row) >= cb4.trace.y) return;
+  ivec3 pc = ivec3(cb4.probeCounts.xyz);
+  int listed = (int(cb4.trace.x) + row) % int(cb4.trace.z);
+  int probe = int(texelFetch(giProbes, pc.x * pc.y * pc.z + listed).x);
+  ivec3 g = ivec3(probe % pc.x, (probe / pc.x) % pc.y, probe / (pc.x * pc.y));
+  vec3 origin = cb4.probeOrigin.xyz + vec3(g) * cb4.probeOrigin.w + texelFetch(giProbes, probe).xyz;
+  if (ray >= rays) {
+    int lamp = (ray - rays) >> 1;
+    if (lamp >= int(cb4.probeLamps.x)) return;
     vec3 towards;
     float away;
-    vec3 light = lampAt(i, p, towards, away);
-    float facing = dot(n, towards);
-    if (twoSided) facing = abs(facing);
-    if (facing <= 0.0 || max(light.r, max(light.g, light.b)) * facing < 0.002) continue;
-    if (lampSeen(p, towards, away)) sum += light * facing;
+    vec3 light = lampAt(lamp, origin, towards, away);
+    light = max(light.r, max(light.g, light.b)) < 0.002 ? vec3(0.0) : light * lampSeen(origin, towards, away);
+    imageStore(giRays, ivec2(ray, row), vec4((ray - rays & 1) == 0 ? light * PI : towards, 0.0));
+    return;
   }
-  return sum * PI;
+  vec3 dir = rayRotation() * fibonacci(ray, rays);
+  Meets m = marchCells((origin - cb4.voxelOrigin.xyz) / cb4.voxelOrigin.w, dir, 1e9);
+  vec4 result = vec4(m.tint * bounceSky(dir), -1.0);
+  if (m.away >= 0.0) {
+    result = vec4(0.0, 0.0, 0.0, m.away * cb4.voxelOrigin.w);
+    if (m.side >= 0) {
+      ivec2 texel = sideTexel(m.side);
+      result.rgb = m.tint * (texelFetch(giSidesOut, texel, 0).rgb + texelFetch(giSidesLampsOut, texel, 0).rgb);
+    }
+  }
+  imageStore(giRays, ivec2(ray, row), result);
 }
-
-#define GI_LAMPS
-vec3 giLamp(int i, vec3 p, out vec3 towards) {
-  float away;
-  vec3 light = lampAt(i, p, towards, away);
-  if (max(light.r, max(light.g, light.b)) < 0.002 || !lampSeen(p, towards, away)) return vec3(0.0);
-  return light * PI;
-}
-
-#include "Gi/bodies/gi_trace_main.glsl"

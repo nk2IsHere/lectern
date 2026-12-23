@@ -135,7 +135,10 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   @override
-  void beforeOpaque(LookInputs f) => bounce.update(f);
+  void beforeOpaque(LookInputs f) {
+    if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
+    bounce.update(f, _values);
+  }
 
   // alloc-cold: a change of an option.
   MaterialTable? _readSurfaces(String file, MaterialTable? last) {

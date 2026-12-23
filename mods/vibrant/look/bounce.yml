@@ -1,39 +1,40 @@
-# The bounce light of the look, which the option Bounce Light turns on. Probes hold the light of the sky, of the lamps and
-# of every bounce between the blocks. They take the place of the lightmaps, of Enlighten and of the ambient colours of
-# the original game. A scene takes the defaults and then its own values. The player reads the file again when an option of
-# the look changes.
+# The bounce light of the look, which the option Bounce Light turns on. The scene is cut into cells of half a block or
+# more. Their open sides hold the light of the sky, of the lamps and of every bounce between the blocks, and probes in the
+# open hold it for characters. It takes the place of Enlighten and of the ambient colours of the original game. The
+# lightmaps stay for the lamps that are baked into them. A scene takes the defaults and then its own values. The player
+# reads the file again when an option of the look changes.
 defaults:
   bounce:
-    # The strength and the saturation of the light of the probes on every surface.
+    # The strength of the light on every surface, and the share by which it takes the hue of the mood's light.ambient. The
+    # shade then keeps the colour that the mood gives it, and what the blocks around a place add stays.
     strength: 1.0
-    saturation: 1.0
+    mood: 0.9
     # The share of the scene's own ambient colours, without shadows, that stays. It keeps rooms without a window readable
     # and the colour of the shade that the artists chose.
-    ambient: 0.35
-    # The factors of the sun and of the lamps in the bounces. The first two follow the light on the surfaces. The third is
-    # for the lamps that the original game has in its lightmaps only.
-    sun: 1.3
+    ambient: 0.2
+    # The factors of the sun and of the lamps in the bounces, over those of the mood. The third is for the lamps that the
+    # original game has in its lightmaps only, and the last for the light that blocks emit.
+    sun: 0.75
+    lamps: 1.0
+    baked: 1.0
+    glow: 0.5
     # The part of the sun's colour that turns to grey in the bounces. A low sun is a deep orange, which would colour every
     # shade.
-    whiten: 0.4
-    lamps: 1.1
-    baked: 1.0
-    # The radiance of the sky above, at the horizon and of the ground outside the scene as factors of the brightness of
-    # the sun, or as light of its own where day is not 0.
-    zenith: [0.22, 0.32, 0.5]
-    horizon: [0.4, 0.45, 0.5]
+    whiten: 0.85
+    # The radiance of the sky above, at the horizon and of the ground outside of the scene as factors of the brightness of
+    # the sun, or as light of its own where day is not 0. A painted sky gives the first two its hues.
+    zenith: [0.32, 0.46, 0.75]
+    horizon: [0.5, 0.58, 0.7]
     ground: [0.12, 0.11, 0.1]
     day: 0.0
-    # The box of the scene that the voxel copy covers, its lowest corner and its highest one in metres. Six zeros take
-    # the whole scene.
+    # The part of the scene that is cut into cells, its lowest corner and its highest one in metres. Six zeros take the
+    # whole scene.
     box: [0, 0, 0, 0, 0, 0]
-    # The updates in one frame until the light of a new scene has settled. One updates 256 probes at medium.
-    settle: 24
-    # 1 shows the probes as spheres, red where a probe is off. 2 shows the voxel copy of the scene in their light.
+    # 1 shows the probes as spheres, red where a probe is off. 2 shows the cells by the light of their sides.
     view: 0
 scenes:
   adv_forestTreehouse:
-    # A scene of display values, whose surfaces do not read the probes. The views show them in the light of a plain sky.
+    # A scene of display values, whose surfaces do not read the light. The views show it in the light of a plain sky.
     bounce: {day: 1.0, box: [-16, 6, -20, 16, 30, 16]}
   adv_rivalTownTreasureRoom:
     # The rooms around the vault in which the scene plays.

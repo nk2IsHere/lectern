@@ -56,7 +56,7 @@ DepthEffect waterEffect(
   required bool bounce,
   int reflect = 0,
 }) {
-  final lightmap = !bounce && key.staticBits & lgtTexture != 0;
+  final lightmap = key.staticBits & lgtTexture != 0;
   final enlighten = !bounce && key.dynamicBits & enlTexture != 0;
   final cinematic = key.dynamicBits & cinLighting != 0;
   final statics = {

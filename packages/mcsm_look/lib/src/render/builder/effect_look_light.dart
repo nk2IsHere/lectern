@@ -122,12 +122,14 @@ void fillLookLamps(BuildFrame f, LookInputs i) {
     final lit = e.intensity * e.dimmer * e.diffuse;
     final inner = ucrt.cosf(e.innerAngle * 0.5);
     final outer = ucrt.cosf(e.outerAngle * 0.5);
+    // The key light can come from where the look has placed its sun.
+    final moved = e.type == LightType.directional && l.cascades > 0;
     final d = e.axisZ;
     for (var c = 0; c < 3; c++) {
       out
         ..[at + c] = e.position[c]
         ..[at + 4 + c] = linearLight(e.colour[c]) * lit
-        ..[at + 8 + c] = d[c];
+        ..[at + 8 + c] = moved ? -l.keyDirection[c] : d[c];
     }
     out
       ..[at + 3] = e.radius

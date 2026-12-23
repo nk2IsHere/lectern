@@ -160,12 +160,15 @@ const _lookMirror = (
 const _lookBehind = (TargetTexture(TargetNames.lookBehind), linearClamp);
 
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
-/// The texture [name] of the probes of [f]'s look, or null for another name.
+/// The texture [name] of the light of the surroundings of [f]'s look, or null for another name.
 (TextureRef, SamplerState?)? bounceTexture(BuildFrame f, String name) =>
     switch (f.builder.surfaceLight?.bounce) {
       final b? when name == 'giProbes' => (b.probes, null),
       final b? when name == 'giIrradiance' => (b.irradiance, linearClamp),
       final b? when name == 'giDistance' => (b.distance, linearClamp),
+      final b? when name == 'giCells' => (b.cells, null),
+      final b? when name == 'giSides' => (b.sides, null),
+      final b? when name == 'giSidesLamps' => (b.sidesLamps, null),
       _ => null,
     };
 

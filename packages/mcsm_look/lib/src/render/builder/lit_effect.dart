@@ -46,8 +46,8 @@ bool litDraws(
 /// [air] the draw blends and takes the look's air at its own depth, with
 /// [adds] as one that adds its light to the scene. With [shipped] it keeps
 /// the light of mesh_clustered. With [glass] it refracts the scene behind it.
-/// With [bounce] the look's probes take the place of the lightmap, of
-/// Enlighten and of the ambient colours.
+/// With [bounce] the look's own light of the surroundings takes the place of
+/// Enlighten and of the ambient colours. The lightmap stays for its lamps.
 /// [reflect] chooses the march of its reflections ([SurfaceLook.reflections]).
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect litEffect(
@@ -61,7 +61,7 @@ DepthEffect litEffect(
   bool bounce = false,
   int reflect = 0,
 }) {
-  final lightmap = !bounce && key.staticBits & lgtTexture != 0;
+  final lightmap = key.staticBits & lgtTexture != 0;
   final enlighten = !bounce && key.dynamicBits & enlTexture != 0;
   final cinematic = key.dynamicBits & cinLighting != 0;
   final maps =

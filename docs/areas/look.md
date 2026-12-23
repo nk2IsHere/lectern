@@ -557,7 +557,8 @@ files again when an option of the look changes. The passes at 3840 by 2160 are t
 | Pass | Size | Format | Work |
 |---|---|---|---|
 | `cascadeDepth` | 1024 by 1024 for each cascade | R32_FLOAT | Compute, one depth sample |
-| `look.giTrace<n>` | 96 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes through the voxel copy, only with bounce light |
+| `look.giSides<n>`, `look.giSidesCopy<n>` | 16,384 sides, at high 32,768, in four textures of 2048 a row | R16G16B16A16_FLOAT | 16 rays a side through the cells, at high 24, and the lamps, only until the bounce light has settled |
+| `look.giTrace<n>` | 128 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes, as above |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
@@ -620,25 +621,30 @@ the sea temple. A froxel keeps a share of the last frame at its place, which sta
 Shafts sets the size of the grid or takes the passes out. The player sets `Render - No Volumes` on a GPU that cannot
 write 3D textures of half floats, which takes them out as well.
 
-The bounce light of the look (`Vibrant - Bounce Light`, off by default) lights a scene with irradiance probes in the
-place of its lightmaps, Enlighten and its ambient colours. The voxel copy, the probes and the shader parts are those of
-`prismarine_gi`. The mod adds what is ours.
+The bounce light of the look (`Vibrant - Bounce Light`, off by default) lights a scene in the place of Enlighten and
+the scene's ambient colours. The lightmaps stay, as they have the lamps that are baked into them.
 
-- **Volume** (`bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets that the scene draws
-  (`LookInputs.meshes`) and builds the voxel copy, in about three seconds for two million cells on an M2 Pro.
-  Characters, see-through glass, water and painted backgrounds are left out. The emissive values of `materials.yml` make
-  a cell emit. The scene has the shipped light until the volume is there.
-- **Lights** (`gi_trace.comp`). A hit takes the sun and every lamp of the scene, in view or not (`LookLight.lamps`).
-  Their shadows come from the voxel copy. The shadow maps follow the camera, and light that depends on them would change
-  with each cut.
-- **Lamps of the lightmaps.** Static lamps are no lights of the frame, as their light is baked. The probes hold it at
-  their places (`GI_LAMPS`), with a shadow from the voxel copy.
-- **Surfaces.** The static BOUNCE of `mesh_lit` and `mesh_water` reads eight probes at the place of the pixel. The
-  builder binds them from `SurfaceLight.bounce`. When the probes of a scene come or go the look gives another object of
-  its surfaces, which makes every draw anew.
-- **Settling.** `settle` updates run in each frame until every probe had six rounds. One update follows in each frame.
-- **Views.** `view: 1` in `bounce.yml` shows the probes and `view: 2` the voxel copy in their light, in scenes of both
-  seasons. Season One's surfaces do not read the probes.
+- **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets
+  that the scene draws (`LookInputs.meshes`). It cuts the played part of the scene, from the places of its agents, into
+  cells of a half, one or two blocks that line up with the blocks. A cell just inside of a surface has its colour. Each
+  of its sides towards the open has a number. Grass and flowers have no cells. Glass lets rays through and tints them.
+  Ten million cells take two to seven seconds on an M2 Pro in the debugger.
+- **Sides** (`gi_sides.comp`). Each open side sends 16 rays over its half of the space in an update. A ray takes the
+  light that leaves the side it meets, thus every round adds a bounce, or that of the sky. The sun and the lamps light
+  the sides with shadows from the cells, those out of the view too, as light that follows the camera would change with
+  each cut. The light of the lamps that the lightmaps hold is kept apart. A surface with a lightmap leaves it out.
+- **Probes** (`gi_trace.comp`, prismarine_gi's `gi_blend_main.glsl`) in the open between the cells light characters and
+  what else has no cell. Their rays take the light of the sides.
+- **Surfaces.** The static BOUNCE of `mesh_lit` and `mesh_water` reads the four sides around the pixel in its plane
+  (`bodies/look_sides.glsl`), else the probes. The builder binds the textures from `SurfaceLight.bounce`. When the light
+  of a scene comes or goes the look gives another object of its surfaces, which makes the draws anew.
+- **Settling.** Six updates of 16,384 sides run in each frame for the first four rounds, then one in each frame for
+  forty rounds. Then the passes rest. A lamp or a sky that changes by a twenty-fifth starts them again. A flicker is
+  followed over 1.5 seconds.
+- **Values** in `look/bounce.yml`. The sun and the lamps are those of the mood, and the painted sky gives its hues.
+  `mood` is the share by which the light takes the hue of the mood's `light.ambient`.
+- **Views.** `view: 1` in `bounce.yml` shows the probes and `view: 2` the cells by the light of their sides, in scenes
+  of both seasons. Season One's surfaces do not read the light.
 
 The moods of the scenes follow the share of the air within 40
 metres of the camera that the key light reaches, measured along the recorded routes of Ep201. Its median is 0.94 in
@@ -696,6 +702,10 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
 
 ## Open items
 
+- The bounce light is off by default. Not measured: its GPU time while it settles and the cost of its reads in the main
+  pass. The light changes at once when the isolate has cut a scene, a few seconds after the scene opens. What lies
+  outside of the played part of a scene has the light of the nearest probes. Doors and other parts that move keep their
+  cells where they stood when the scene opened. Season One's surfaces do not read the light.
 - The look's sky is set for the scenes whose mood has a `sky.share`. The others keep the original one: every scene of
   the End, the Nether and the sea, S2's prison and underground, whose dome `obj_skydomeCloudTile` is painted, the
   backgrounds of the menus, and most of S1. Not checked: an S1 scene whose clouds are seen from above.

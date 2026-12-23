@@ -1,5 +1,5 @@
-// The voxel copy of a scene for the bounce light, from the converted meshes
-// and textures of the sets that the renderer draws.
+// The copy of a scene for the bounce light, from the converted meshes and
+// textures of the sets that the renderer draws.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -11,9 +11,10 @@ import 'package:prismarine_assets/prismarine_assets.dart' show readKtx2;
 import 'package:prismarine_gi/prismarine_gi.dart';
 import 'package:vector_math/vector_math_64.dart';
 
+import 'bounce_grid.dart';
 import 'material_table.dart';
 
-/// The parts that a volume is built from. An isolate can receive it.
+/// The parts that the copy of a scene is built from. An isolate can receive it.
 typedef BounceSet = ({
   String folder,
   List<LookMesh> meshes,
@@ -23,50 +24,158 @@ typedef BounceSet = ({
   int probes,
 });
 
+/// The copy of a scene, its cells and the probes in the open between them for
+/// what has no cells, such as characters.
+typedef BounceCopy = ({BounceGrid grid, GiVolume probes});
+
 // alloc-cold: once per scene, in an isolate of its own.
-/// Builds the volume of [set] or returns null for a scene without a mesh in
-/// its box. The materials file `set.materials` gives the light that a block
-/// emits. A see-through material lets the light through and has no cell.
-GiVolume? buildBounceVolume(BounceSet set) {
+/// Builds the copy of [set] or returns null for a scene without a mesh in its
+/// box. The materials file `set.materials` gives the light that a block emits.
+BounceCopy? buildBounceCopy(BounceSet set) {
   final table = MaterialTable.read(File(set.materials).readAsStringSync());
   final textures = <String, GiTexture?>{};
-  final meshes = <GiMesh>[
-    for (final m in set.meshes) ..._meshesOf(set.folder, m, table, textures),
-  ];
+  final meshes = <GiMesh>[], panes = <GiMesh>[];
+  for (final m in set.meshes) {
+    _meshesOf(set.folder, m, table, textures, meshes, panes);
+  }
   if (meshes.isEmpty) return null;
   final b = set.box;
-  try {
-    return buildGiVolumeOf(
-      meshes,
-      min: b == null ? null : Vector3(b[0], b[1], b[2]),
-      max: b == null ? null : Vector3(b[3], b[4], b[5]),
-      maxCells: set.cells,
-      maxProbes: set.probes,
-    );
-  } on ArgumentError {
-    return null;
+  final grid = BounceGrid.of(
+    meshes,
+    panes: panes,
+    min: b == null ? null : Vector3(b[0], b[1], b[2]),
+    max: b == null ? null : Vector3(b[3], b[4], b[5]),
+    most: set.cells,
+  );
+  if (grid == null) return null;
+  final probes = _probesOf(grid, set.probes);
+  return probes.activeCount == 0 ? null : (grid: grid, probes: probes);
+}
+
+// alloc-cold: once per scene.
+/// Returns the lowest and the highest corner of the part of a scene that its
+/// play uses, from the [places] of its agents, such as people, lamps and
+/// cameras. The set around it is a backdrop. Null for a scene with few of them.
+List<double>? playedBox(Iterable<List<double>> places) {
+  final by = [<double>[], <double>[], <double>[]];
+  for (final p in places) {
+    // What stands in the origin has no place of its own.
+    if (p[0] == 0 && p[2] == 0) continue;
+    for (var a = 0; a < 3; a++) {
+      by[a].add(p[a]);
+    }
   }
+  final n = by[0].length;
+  if (n < 8) return null;
+  for (final b in by) {
+    b.sort();
+  }
+  double at(int axis, double share) => by[axis][(share * (n - 1)).round()];
+  return [
+    at(0, 0.06) - _margin,
+    at(1, 0.03) - 6,
+    at(2, 0.06) - _margin,
+    at(0, 0.94) + _margin,
+    at(1, 0.94) + _margin,
+    at(2, 0.94) + _margin,
+  ];
+}
+
+/// The units around the agents of a scene that count as played.
+const _margin = 14.0;
+
+/// The least distance between two probes in units.
+const _leastSpacing = 1.5;
+
+// alloc-cold: as above.
+/// A regular grid of at most [most] probes over [g]. A probe in a block moves
+/// out of it or is off.
+GiVolume _probesOf(BounceGrid g, int most) {
+  final sx = g.nx * g.cell, sy = g.ny * g.cell, sz = g.nz * g.cell;
+  var spacing = math.max(
+    _leastSpacing,
+    math.pow(sx * sy * sz / most, 1 / 3).toDouble(),
+  );
+  int count(double s) => math.max(2, (s / spacing).floor() + 1);
+  while (count(sx) * count(sy) * count(sz) > most) {
+    spacing *= 1.02;
+  }
+  final px = count(sx), py = count(sy), pz = count(sz), n = px * py * pz;
+  final first = Vector3(
+    g.origin.x + (sx - (px - 1) * spacing) / 2,
+    g.origin.y + (sy - (py - 1) * spacing) / 2,
+    g.origin.z + (sz - (pz - 1) * spacing) / 2,
+  );
+  final moves = Float32List(n * 4), active = <int>[];
+  for (var i = 0; i < n; i++) {
+    final x = first.x + i % px * spacing;
+    final y = first.y + (i ~/ px) % py * spacing;
+    final z = first.z + i ~/ (px * py) * spacing;
+    // Its own place is the best one when it is free, else the freest of the 26
+    // around it.
+    var best = g.clearance(x, y, z) >= 2 ? 1000 : 0, at = 13;
+    for (var c = 0; c < 27 && best < 1000; c++) {
+      final d = g.clearance(
+        x + ((c % 3) - 1) * 0.3 * spacing,
+        y + ((c ~/ 3) % 3 - 1) * 0.3 * spacing,
+        z + (c ~/ 9 - 1) * 0.3 * spacing,
+      );
+      if (d > best) {
+        best = d;
+        at = c;
+      }
+    }
+    if (best == 0) continue;
+    moves
+      ..[i * 4] = ((at % 3) - 1) * 0.3 * spacing
+      ..[i * 4 + 1] = ((at ~/ 3) % 3 - 1) * 0.3 * spacing
+      ..[i * 4 + 2] = (at ~/ 9 - 1) * 0.3 * spacing
+      ..[i * 4 + 3] = 1;
+    active.add(i);
+  }
+  final probes = Float32List(n * 4 + active.length * 4)..setAll(0, moves);
+  for (var j = 0; j < active.length; j++) {
+    probes[n * 4 + j * 4] = active[j].toDouble();
+  }
+  return GiVolume(
+    origin: g.origin,
+    cell: g.cell,
+    nx: g.nx,
+    ny: g.ny,
+    nz: g.nz,
+    voxels: g.words,
+    probeOrigin: first,
+    spacing: spacing,
+    px: px,
+    py: py,
+    pz: pz,
+    probes: probes,
+    activeCount: active.length,
+  );
 }
 
 // alloc-cold: as above.
-List<GiMesh> _meshesOf(
+/// Adds the parts of [mesh] to [solid] and those that light goes through to
+/// [panes].
+void _meshesOf(
   String folder,
   LookMesh mesh,
   MaterialTable table,
   Map<String, GiTexture?> textures,
+  List<GiMesh> solid,
+  List<GiMesh> panes,
 ) {
   // A character moves and gives no light back.
-  if (mesh.stem.startsWith('sk')) return const [];
+  if (mesh.stem.startsWith('sk')) return;
   final file = sliceGameFile(folder, 'meshes/${mesh.stem}.glb');
-  if (file == null) return const [];
+  if (file == null) return;
   final glb = _Glb(file.bytes());
   final json = glb.json;
   // A moving part of a set.
-  if (json['skins'] != null) return const [];
+  if (json['skins'] != null) return;
   final materials = _maps(json['materials']), images = _maps(json['images']);
   final sources = _maps(json['textures']);
   final positions = <int, Float32List>{}, normals = <int, Float32List>{};
-  final out = <GiMesh>[];
   final world = Matrix4.fromList([for (final v in mesh.world) v.toDouble()]);
   final p = Vector3.zero();
   Float32List moved(int accessor, {required bool point}) {
@@ -90,7 +199,6 @@ List<GiMesh> _meshesOf(
     final m = at is int && at < materials.length
         ? materials[at]
         : const <String, Object?>{};
-    if (m['alphaMode'] == 'BLEND') continue;
     final pbr = switch (m['pbrMetallicRoughness']) {
       final Map<Object?, Object?> v => v,
       _ => const <Object?, Object?>{},
@@ -98,13 +206,15 @@ List<GiMesh> _meshesOf(
     final stem = _imageOf(pbr['baseColorTexture'], sources, images);
     final values = table.ofTexture(stem ?? '');
     // The sky and the painted backgrounds are no blocks.
-    if (values.shipped || values.water != null) continue;
+    if (values.shipped || values.water != null || values.hidden) continue;
+    final blends = m['alphaMode'] == 'BLEND';
+    if (blends && values.glass == null) continue;
     final uv = attributes['TEXCOORD_0'], normal = attributes['NORMAL'];
     final factor = switch (pbr['baseColorFactor']) {
       final List<Object?> f => [for (final v in f) (v! as num).toDouble()],
       _ => const [1.0, 1.0, 1.0, 1.0],
     };
-    out.add(
+    (blends ? panes : solid).add(
       GiMesh(
         positions: positions[position] ??= moved(position, point: true),
         normals: normal is int
@@ -124,7 +234,6 @@ List<GiMesh> _meshesOf(
       ),
     );
   }
-  return out;
 }
 
 double Function(double, double, double) _emissionOf(SurfaceValues v) =>

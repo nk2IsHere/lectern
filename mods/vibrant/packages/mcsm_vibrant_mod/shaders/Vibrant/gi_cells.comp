@@ -1,0 +1,23 @@
+#version 460
+// Writes the open sides of each cell into a volume that the surfaces read, the
+// second word of a mark or 0 (bounce_grid.dart).
+precision highp float;
+precision highp int;
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
+#include "Gi/bodies/probe_block.glsl"
+#include "Vibrant/bodies/bounce_block.glsl"
+layout(std430) readonly buffer RawVoxels {
+  uint words[];
+} voxels;
+layout(r32ui) uniform writeonly uimage3D giCells;
+
+void main() {
+  ivec3 c = ivec3(gl_GlobalInvocationID), n = ivec3(cb4.voxelCounts.xyz);
+  if (any(greaterThanEqual(c, n))) return;
+  uint mark = voxels.words[c.x + n.x * (c.y + n.y * c.z)] >> 8, sides = 0u;
+  if (mark != 0u) {
+    sides = voxels.words[cb0.cells.x + (mark - 1u) * 2u + 1u];
+    if (sides == 0x3ffffffu) sides = 0u;
+  }
+  imageStore(giCells, c, uvec4(sides, 0u, 0u, 0u));
+}

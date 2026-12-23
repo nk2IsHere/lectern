@@ -1,0 +1,24 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// Writes the light of an update's sides to their places (gi_sides.comp).
+precision highp float;
+precision highp int;
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
+#include "Vibrant/bodies/bounce_block.glsl"
+
+uniform texture2D giSidesNew; // t0
+layout(rgba16f) uniform writeonly image2D giSides;
+layout(rgba16f) uniform writeonly image2D giSidesLamps;
+layout(rgba16f) uniform writeonly image2D giSidesOut;
+layout(rgba16f) uniform writeonly image2D giSidesLampsOut;
+
+void main() {
+  int at = int(gl_GlobalInvocationID.x);
+  if (float(at) >= cb0.update.y) return;
+  int side = (int(cb0.update.x) + at) % int(cb0.cells.z), row = int(cb0.cells.w);
+  ivec2 to = ivec2(side % row, side / row), from = ivec2(at & 255, (at >> 8) * 4);
+  imageStore(giSides, to, texelFetch(giSidesNew, from, 0));
+  imageStore(giSidesLamps, to, texelFetch(giSidesNew, from + ivec2(0, 1), 0));
+  imageStore(giSidesOut, to, texelFetch(giSidesNew, from + ivec2(0, 2), 0));
+  imageStore(giSidesLampsOut, to, texelFetch(giSidesNew, from + ivec2(0, 3), 0));
+}

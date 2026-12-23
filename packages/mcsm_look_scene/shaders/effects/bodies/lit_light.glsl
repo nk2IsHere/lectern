@@ -408,11 +408,17 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   scale *= LightCin.sLightCinEnlightenIntensity;
 #endif
 #if BOUNCE
-  // The probes hold the light of the sky, of every bounce and of the lamps
-  // that the shipped lightmaps hold. Their irradiance over pi is the
-  // brightness of a white side.
-  vec3 around = probeIrradiance(position, m.side, toEye).rgb * (cb4.probeLamps.y / PI);
-  around = max(mix(vec3(dot(around, vec3(0.3, 0.59, 0.11))), around, cb4.probeLamps.z), vec3(0.0));
+  // The sides of the cells hold the light of the sky and of every bounce. What
+  // has no cell, such as a character, takes the light of the probes in the open,
+  // whose irradiance over pi is the brightness of a white side. These have the
+  // lamps of the lightmaps too.
+  vec4 near = vec4(0.0);
+#if !CIN_LIGHTING
+  near = sideLight(position, m.side);
+#endif
+  if (near.w < 0.999) near.rgb = mix(probeIrradiance(position, m.side, toEye).rgb / PI, near.rgb, near.w);
+  vec3 around = near.rgb * cb4.probeLamps.y;
+  around *= mix(vec3(1.0), Scene.lookAmbient.rgb / max(dot(Scene.lookAmbient.rgb, vec3(0.3, 0.59, 0.11)), 0.001), cb4.probeLamps.z);
   // A share of the scene's own ambient colours keeps its mood in the shade.
   around += ambient(m.side) * (scale * cb4.probeLamps.w) * Scene.lookAmbient.rgb;
 #elif ENLIGHTEN
@@ -421,7 +427,12 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   vec3 around = ambient(m.side) * scale;
 #endif
 #if LIGHTMAP
+#if BOUNCE
+  // The light of the mood stands beside it without its hue.
+  around += lightmap(m.side) * keyColour * keyShadow * dot(Scene.lookAmbient.rgb, vec3(0.3, 0.59, 0.11));
+#else
   around += lightmap(m.side) * keyColour * keyShadow;
+#endif
 #endif
   // The lights above read the shipped occlusion where the scene asks for it.
   float open = pow(max(ao, 0.001), float(Scene.lookWater >> 24u) / 63.0);
