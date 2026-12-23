@@ -89,6 +89,7 @@ class RenderHost {
     );
     final runner = FrameRunner(assets, sliceShaders)
       ..warn = log
+      ..warmForms = _warmFormsOf
       // The build isolate's plans come through the codec: their blocks are
       // never changed once read.
       ..keepBlocks = remote != null

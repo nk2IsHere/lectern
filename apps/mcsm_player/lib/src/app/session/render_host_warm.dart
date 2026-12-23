@@ -3,6 +3,17 @@
 // before ready (RenderHost.warm).
 part of 'render_host.dart';
 
+/// The form in which the frames draw [d], as far as its program tells. Those
+/// with the air of a look are recorded, its other solid ones are pulled. The
+/// states of the other form would take as long to make.
+WarmForms _warmFormsOf(DrawPlan d) {
+  if (takesAir(d.pixel)) return WarmForms.recorded;
+  final lit = d.pixel?.startsWith('mesh/mesh_lit') ?? false;
+  return lit && !d.state.blends.first.enabled
+      ? WarmForms.pulled
+      : WarmForms.both;
+}
+
 extension _SwitchWarm on RenderHost {
   /// The longest that a switch waits for the pipeline states of the scene's
   /// look. The frames make the rest.

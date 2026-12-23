@@ -46,10 +46,7 @@ final class StateMaker {
       final pass = commands.createRenderPass(_targetOf(s.targets))
         ..bindPipeline(pipeline);
       _set(pass, s);
-      // The call G27 of flutter_gpu comes with the engine of [supported]. The
-      // static call takes its place once prismarine is pinned with it.
-      // ignore: avoid_dynamic_calls
-      return switch ((pass as dynamic).prismarinePreparePipeline()) {
+      return switch (pass.prismarinePreparePipeline()) {
         1 => StateProgress.making,
         2 => StateProgress.ready,
         _ => StateProgress.refused,
