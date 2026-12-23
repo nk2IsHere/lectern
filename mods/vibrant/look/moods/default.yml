@@ -105,7 +105,7 @@ grade:
   share: 0.7
   # The power of the brightness around a middle grey and the factor of the colour.
   contrast: 1.1
-  saturation: 1.35
+  saturation: 1.45
   # The brightness from which the curve bends towards white, below 1. White blocks in the sun keep their texture with
   # it.
   shoulder: 0.5

@@ -3,7 +3,7 @@
 # light is baked into the textures, else the values of moods/default.yml alone.
 adv_beaconTown: {mood: bright_morning}
 adv_beaconTownAlley: {mood: lamp_night}
-adv_beaconTownDamaged: {mood: golden_hour}
+adv_beaconTownDamaged: {mood: red_dusk}
 adv_beaconTownMapShop: {mood: cave}
 adv_beaconTownMapShopTwisted: {mood: clear_noon}
 adv_beaconTownOutskirts: {mood: bright_morning}
@@ -29,12 +29,12 @@ adv_orderHallTreasureRoom201: {mood: open_hall}
 adv_orderHallTreasureRoomNight201: {mood: lamp_night}
 adv_previouslyOn: {mood: cave}
 adv_previouslyOn205: {mood: cave}
-adv_previouslyOnBeaconTown201: {mood: bright_morning}
-adv_previouslyOnBeaconTownDamaged202: {mood: golden_hour}
+adv_previouslyOnBeaconTown201: {mood: red_dusk}
+adv_previouslyOnBeaconTownDamaged202: {mood: red_dusk}
 adv_previouslyOnCaveWonders201: {mood: cave}
 adv_previouslyOnMC201: {mood: golden_hour}
 adv_previouslyOnPrisonCellXara: {mood: cave}
-adv_previouslyOnPrisonMaze: {mood: golden_hour}
+adv_previouslyOnPrisonMaze: {mood: red_dusk, fog: {density: 0.0004, scene_share: 0.05, sun: 2.0}, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
 adv_previouslyOnPrisonOffice: {mood: cave}
 adv_previouslyOnPrisonZombieMine203: {mood: cave}
 adv_previouslyOnSeaTempleInteriorCenter201: {mood: cave}
@@ -43,7 +43,7 @@ adv_previouslyOnWonderlandHub202: {mood: lamp_night}
 adv_previouslyOnWonderlandSpire202: {mood: lamp_night}
 adv_prisonCellXara: {mood: cave}
 adv_prisonHallway: {mood: cave}
-adv_prisonMaze: {mood: golden_hour}
+adv_prisonMaze: {mood: red_dusk, fog: {density: 0.0004, scene_share: 0.05, sun: 2.0}, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
 adv_prisonMushRoom: {mood: cave}
 adv_prisonOffice: {mood: cave}
 adv_prisonZombieMine: {mood: cave}
@@ -52,7 +52,8 @@ adv_rivalTownTreasureRoom: {mood: late_hall}
 adv_seaTempleExterior: {mood: deep_sea}
 adv_seaTempleInterior: {mood: cave}
 adv_seaTempleInteriorCenter: {mood: cave}
-adv_seaTempleOcean: {mood: lamp_night}
+# Open water by moonlight, without lamps that could light the characters.
+adv_seaTempleOcean: {mood: lamp_night, light: {rig: 1.0, faces: 1.0}, fog: {scene_share: 0, density: 0.0006}, exposure: {compensation: 0.05}}
 adv_sorenCourtyard: {mood: lamp_room}
 adv_sorenGrinder: {mood: lamp_room}
 adv_sorenInterior: {mood: lamp_room}
@@ -88,8 +89,8 @@ adv_underneathXaraTown: {mood: cave}
 adv_wilderness: {mood: moon_night, relight: {toward: [-0.64, 0.47, 0.6], bounce: 0.5, sun: [0.3, 0.38, 0.62]}}
 adv_wildernessMine: {mood: lamp_room}
 adv_wildernessTile: {mood: fair_night}
-adv_wonderland: {mood: lamp_night}
-adv_wonderlandForest: {mood: lamp_night}
+adv_wonderland: {mood: lamp_night, light: {rig: 0.85, faces: 0.85, sun: 1.9, sun_tint: [0.8, 1.0, 1.15]}, exposure: {compensation: -0.05}, sky: {zenith: [0.003, 0.02, 0.036], horizon: [0.018, 0.115, 0.14], cloud_sun: [0.06, 0.16, 0.2], cloud_shade: [0.012, 0.045, 0.065]}}
+adv_wonderlandForest: {mood: lamp_night, light: {rig: 0.85, faces: 0.85, sun: 1.9, sun_tint: [0.8, 1.0, 1.15]}, exposure: {compensation: -0.05}, sky: {zenith: [0.003, 0.02, 0.036], horizon: [0.018, 0.115, 0.14], cloud_sun: [0.06, 0.16, 0.2], cloud_shade: [0.012, 0.045, 0.065]}}
 adv_wonderlandHub: {mood: lamp_night}
 adv_wonderlandRideA: {mood: cave}
 adv_wonderlandRideB: {mood: cave}

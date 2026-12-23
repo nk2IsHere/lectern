@@ -1,6 +1,5 @@
 # A forest at dusk whose light was baked into its textures. The sun is low and warm, and the sky is orange at the
 # horizon under teal and blue.
-bounce: {on: true, strength: 1.25}
 bloom: {bright: 0, highlights: 0.3}
 grade: {share: 0.6, contrast: 1, saturation: 1.25}
 exposure: {compensation: 0}
@@ -56,3 +55,4 @@ relight:
   lamp_hue: 0.45
   # The factor of the reach of the lamps.
   reach: 1.2
+bounce: {on: true, strength: 1.25}

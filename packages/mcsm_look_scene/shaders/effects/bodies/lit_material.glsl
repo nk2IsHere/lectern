@@ -173,7 +173,13 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
   // gives. The sum of both would bleach the colour of the block.
   float lamp = smoothstep(0.35, 0.7, litHeight(m.emissive)) * step(1.001, Scene.lookAmbient.w);
   o.emissive = m.emissive + lamp * ((m.emissive + 0.1) * Scene.lookAmbient.w - m.emissive);
-  if (emissive > 0.0) o.emissive = mix(min(m.emissive, colour), (colour + 0.03) * emissive, lit);
+  if (emissive > 0.0) {
+    // A block that the game's own data makes glow in a colour, such as a
+    // green sea lantern, keeps its hue.
+    float own = max(m.emissive.r, max(m.emissive.g, m.emissive.b));
+    vec3 hue = mix(vec3(1.0), m.emissive / max(own, 1e-4), 0.85 * smoothstep(0.02, 0.1, own));
+    o.emissive = mix(min(m.emissive, colour), (colour + 0.03) * hue * emissive, lit);
+  }
   o.glow = lit * min(emissive, 1.0);
   return o;
 }

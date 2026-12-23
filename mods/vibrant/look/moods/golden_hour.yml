@@ -1,6 +1,5 @@
 # A low sun that makes walls golden beside a blue shade, with a warm haze towards it and beams between houses.
 light: {sun: 1.85, sun_height: 18, sun_tint: [1.4, 1.0, 0.55], ambient: [1.08, 1.35, 2.14], blocks: 0.7}
-bounce: {on: true, sky: 1.0}
 fog: {sun: 6.0, whiten: 0, ambient: 0.1}
 grade: {share: 0.9, shoulder: 0.4, lift: [0.006, 0.006, 0.011]}
 sky:
@@ -22,3 +21,4 @@ sky:
   cloud_shade: [0.85, 0.54, 0.46]
   haze: 0.08
   haze_from: 60
+bounce: {on: true, sky: 1.0}
