@@ -50,8 +50,29 @@ float lampOpen(int i, vec3 d, vec3 side) {
   float z = far / (far - near) * (1.0 - near / max(m - 0.03, near));
   // What stands still and what moves have a map each. A room sends a little of
   // the light back into the shadow.
-  float first = min(texelFetch(lamp_shadows, texel, 0).x, texelFetch(lamp_shadows, texel + ivec3(0, 0, 48), 0).x);
-  return first < z ? 0.12 : 1.0;
+  if (texelFetch(lamp_shadows, texel, 0).x < z) return 0.12;
+  float moving = texelFetch(lamp_shadows, texel + ivec3(0, 0, 48), 0).x;
+  if (moving >= z) return 1.0;
+  // A lamp is a whole block. Someone who stands right beside it hides only a
+  // part of it from a far wall, where a point of light would draw a huge shadow.
+  float caster = near / max(1.0 - moving * (far - near) / far, 0.0001);
+  return mix(1.0, 0.12, smoothstep(0.2, 0.6, caster / m));
+}
+
+// The share of the lamp [i] that a place [d] away from it on the side [side]
+// sees. A lamp is as large as a block, thus an edge of its shadow is as wide as
+// the way behind it. The mean of five places of the side stands for that. One
+// alone draws a thin thing near a lamp as a hard spike over a far wall.
+float lampSeen(int i, vec3 d, vec3 side) {
+  float open = lampOpen(i, d, side), far = length(d);
+  if (glowing.colour[i].w < 0.0 || far < 1.0) return open;
+  vec3 u = normalize(cross(side, abs(side.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(side, u);
+  float wide = min(0.08 * far, 0.45);
+  u *= wide;
+  v *= wide;
+  float others = lampOpen(i, d + u + 0.5 * v, side) + lampOpen(i, d - u - 0.5 * v, side) +
+                 lampOpen(i, d + v - 0.5 * u, side) + lampOpen(i, d - v + 0.5 * u, side);
+  return 0.2 * (open + others);
 }
 
 // The lamps on the place [p] of a side [side] with the relief [soft]. A
@@ -86,7 +107,7 @@ LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 
       bare *= 1.0 - 0.4 * cover;
       continue;
     }
-    float open = lampOpen(i, p - glowing.at[i].xyz, side);
+    float open = lampSeen(i, p - glowing.at[i].xyz, side);
     // A place in a lamp's shadow keeps more of the baked light.
     bare *= 1.0 - cover * mix(0.4, 1.0, open);
     if (character) open = sunlitSkin(open);

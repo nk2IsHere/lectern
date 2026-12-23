@@ -528,9 +528,10 @@ In a scene whose light is baked into its textures a look can give a light of its
   pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its rim.
   Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
   cube of maps in `lamp_shadows`. Lamps of one kind over each other are one, such as the parts of a beam. A face has a
-  layer for what stands still, kept from frame to frame, and one for what moves. A lamp behind the camera counts less
-  for the budget. A lamp within 2.5 units of a light that the scene places does not light characters as far as
-  `light.rig` leaves them the light of their rig.
+  layer for what stands still, kept from frame to frame, and one for what moves. The edge of such a shadow is as wide
+  as a lamp of one block makes it, the mean of five places of the side, and someone right beside a lamp casts none far
+  away. A lamp behind the camera counts less for the budget. A lamp within 2.5 units of a light that the scene places
+  does not light characters as far as `light.rig` leaves them the light of their rig.
 - **What stays dark.** Lights below zero take light from the baked map, as in the original game. The new sun does not
   light a window whose map is black. A place that is nearly black in the baked map, or whose own lights are, takes
   little light from the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in
@@ -560,6 +561,8 @@ In a scene whose light is baked into its textures a look can give a light of its
     sun's near map and colours the light behind it.
   - A smooth opaque set, such as a metal, polished stone or a window, draws a second time over itself with one ray per
     texel. It takes the place of the plain sky in the first draw.
+  - A ray leaves out what lies in the plane of its own side. At a flat angle there is one ray per pixel, as the rays of
+    two texels would meet things far apart and draw the texels as a pattern.
   - Each ray marches through the copy of this frame's depth, 24 steps with `Vibrant - Reflections` at medium and 48 at
     high. Without the option they show the plain sky.
 - **Smoke and dust** (`dust` in `materials.yml`) take the hue and the brightness of the relit scene. Fire keeps its own.
@@ -570,6 +573,8 @@ In a scene whose light is baked into its textures a look can give a light of its
   read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
   the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
   `relight.faces_tint` turns the rig's light to the sun's hue on its side and to the sky's on the other.
+- **Metals** show the brightest light around them as white light, and the map of a room that the artists gave them.
+  Gold in a hall would else be brown.
 - **Values.** The table's values are whole numbers in members of MaterialParams that the shipped programs leave out
   (`SunlitMembers`). The colour goes back to display values, as the blended sets and the grading of S1 need them.
 

@@ -229,6 +229,9 @@ void main() {
       vec3 own = aroundOf(p, side, toEye, true).rgb * mix(0.4, 1.0, kept);
       own *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
       own = mix(own, dot(own, LUMINANCE) * sunlitHue(baked + 0.0005), sunlit.rig.w);
+      // Plants and thin things reach into cells without light.
+      own = max(own, 0.45 * around);
+      own *= reached;
       around = mix(around, own, has);
       lampLit *= mix(1.0, 0.6, has);
     }

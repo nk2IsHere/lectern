@@ -47,7 +47,7 @@ adv_ellieCourtyard: {mood: bright_town}
 adv_ellieInterior: {mood: lamp_room, light: {blocks: 0.28}, relight: {reach: 0.8, rich: 1.5}}
 adv_farlandsCottage: {mood: lamp_room}
 adv_farlandsCottageBasement: {mood: lamp_room}
-adv_farlandsMaze: {mood: lamp_room, light: {rig: 1.2}, relight: {warmth: 2.4, rich: 1.8}}
+adv_farlandsMaze: {mood: lamp_room, exposure: {compensation: 0.25}, light: {rig: 1.2}, relight: {warmth: 3.4, rich: 2.0}}
 adv_farlandsMazeExterior: {mood: golden_ruins, sky: {haze: 0}, relight: {toward: [0.63, 0.45, 0.63], own_hue: 0.4, mist: 0}}
 adv_farlandsSwamp:
   mood: swamp_night
@@ -66,7 +66,7 @@ adv_forestTreehouse: {mood: evening_forest}
 adv_jungleFortress: {mood: bright_town, relight: {toward: [0.72, 0.6, 0.35], own_hue: 0.6, rich: 1.3}}
 adv_jungleFortressNight: {mood: moon_night, relight: {toward: [-0.42, 0.56, 0.71]}}
 adv_keyArt201: {mood: clear_noon}
-adv_labMesaInterior: {mood: lamp_room, relight: {rich: 1.1}}
+adv_labMesaInterior: {mood: lamp_room, exposure: {compensation: 0.2}, relight: {rich: 1.4, warmth: 1.7}}
 adv_labMesaUnderground: {mood: lamp_room}
 adv_magnusCourtyard: {mood: scorched_town}
 adv_magnusInterior: {mood: lamp_room, light: {blocks: 0.3}, relight: {reach: 0.8}}
@@ -168,8 +168,9 @@ adv_skylandTownDestroyed:
   relight: {sun: [0.04, 0.09, 0.13], toward: [-0.38, 0.5, 0.78], bounce: 0.7, warmth: 1.2, mist: 0.0}
 adv_snowyVillage:
   mood: bright_town
-  sky: {zenith: [0.03, 0.15, 0.66], horizon: [0.26, 0.47, 1.0], warm_share: 0.08, haze: 0.03}
-  relight: {sun: [2.1, 1.8, 1.5], toward: [0.62, 0.5, 0.6], own_hue: 0.5, faces_tint: 0.4}
+  sky: {zenith: [0.01, 0.12, 0.7], horizon: [0.13, 0.42, 1.0], warm_share: 0.05, halo: 0.3, haze: 0}
+  relight: {sun: [2.7, 2.3, 1.85], toward: [0.42, 0.74, 0.52], own_hue: 0.3, faces_tint: 0.4, mist_share: 0.3}
+  bounce: {strength: 1.8}
 adv_snowyVillageNight: {mood: moon_night, relight: {sun: [0.2, 0.28, 0.6], toward: [-0.25, 0.7, -0.66]}}
 adv_snowyVillagePalace: {mood: lamp_room, bloom: {core: 4, glow: 3}, light: {blocks: 0.5}}
 adv_snowyVillagePond:
@@ -204,9 +205,8 @@ adv_theEnd103: {like: adv_theEnd}
 adv_theEndMansion: {like: adv_theEnd}
 adv_theEndMansionLab: {mood: lamp_room, light: {blocks: 0.35}, relight: {rich: 0.85, warmth: 1.2}}
 adv_theNetherArrival: {like: adv_theNetherStation}
-adv_theNetherStation: {mood: lamp_room, bloom: {core: 0.4}, light: {blocks: 0.5}, relight: {rich: 1.2, warmth: 1.25}}
+adv_theNetherStation: {mood: lamp_room, bloom: {core: 0, highlights: 0}, fog: {density: 0}, light: {blocks: 0.5}, relight: {rich: 1.2, warmth: 1.25}}
 adv_theNetherStation101: {like: adv_theNetherStation}
-adv_theNetherTrainTile: {like: adv_theNetherStation}
 adv_theNetherTransition: {like: adv_theNetherStation}
 adv_towerOfficeTwisted: {mood: late_hall, light: {sun: 1.2, sun_tint: [1.1, 1.0, 0.8], blocks: 0.8}, sky: {share: 0, halo: 0.3}}
 adv_towerPrisonTwisted: {mood: cave}
