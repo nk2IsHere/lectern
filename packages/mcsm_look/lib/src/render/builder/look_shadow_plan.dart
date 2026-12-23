@@ -68,6 +68,7 @@ class _ShadowAgent {
   final sets = <_ShadowSet>[];
 
   /// Its panes that colour the light of a look's sun.
+  // alloc: with the agent's draws
   final panes = <_ShadowSet>[];
 
   /// Out of the view, it only casts: no occlusion draw (its sets are in no
