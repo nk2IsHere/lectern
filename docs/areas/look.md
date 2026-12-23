@@ -386,11 +386,11 @@ physically based values and each scene the strength of its lights. A diffuse or 
 clustered lights then draws its main pass with the pixel stage `mesh/mesh_lit` in the place of `mesh/mesh_clustered`,
 characters in their rigs among them (`builder/lit_effect.dart`). A material with a vertex function, such as leaves in
 the wind, keeps the vertex stage of its library form and takes the same pixel stage. The custom surfaces of the game's
-water take `mesh/mesh_water`. Other custom surfaces such as lava, unlit skies and the UI views keep the shipped
-programs. The values are in bits of the standard block that the
-shipped programs leave at zero (`SurfaceBits`) and the light is in rows of BufferScene that only the exe's line drawing
-and its old fog read (`SurfaceLight`, `bodies/look_values.glsl`). Other surfaces than the last frame's make every mesh
-draw anew (`takeSurfaces`).
+water take `mesh/mesh_water`, and those that amount to a standard surface take `mesh_lit` too (see "Standard forms"
+below). Other custom surfaces such as lava, unlit skies and the UI views keep the shipped programs. The values are in
+bits of the standard block that the shipped programs leave at zero (`SurfaceBits`) and the light is in rows of
+BufferScene that only the exe's line drawing and its old fog read (`SurfaceLight`, `bodies/look_values.glsl`). Other
+surfaces than the last frame's make every mesh draw anew (`takeSurfaces`).
 
 `mesh_lit` works like this.
 
@@ -448,9 +448,19 @@ draw anew (`takeSurfaces`).
   and the nose readable and the shade steady while a head turns. A hard compare turned it into dark patches. What stands
   farther than a unit of length towards the sun, such as a house, takes the whole sun by one hard compare per texel. The
   ambient occlusion has a power of its own on characters (`light.skin_occlusion`).
-  A character's part with a custom surface, such as Jesse's gauntlet, keeps the shipped light of its library form, which
+  A character's part with a custom surface that has no standard form keeps the shipped light of its library form, which
   reads a shadow with a soft edge. Its lamps have no shadows for this reason (`_openLamps`), and those of the sun and of
   its rig stay soft.
+- **Standard forms** (`materials/standard_form.dart`, `builder/mesh_draw_forms.dart`). The cook gives eyes, golems,
+  gauntlets and some walls a custom surface that computes the same as a standard one. `standardFormsOf` knows them by the
+  names of their textures and parameters and gives the main pass a standard material in their place, with the emissive
+  part that they have. The depth passes keep the surface of the cook, and so does every frame without a look. The table
+  below lists the surfaces.
+  A character that can change to a second texture, such as Fred, has a form for its rest before and one for its rest
+  after the change (`StandardForms.restAt`). During the change it has the shipped light.
+  The moving light under water on the walls of the sea temple and the shimmer of an enchantment are a second texture in
+  the place of the specular map (`bodies/lit_moving.glsl`). A scene with `caustics_below` has the look's own web of light
+  in the place of the first.
 - **Characters without the scene's lights.** A rig with an `Intensity EnvLight` of 0 gives its members a program without
   the key light and the local lights. The look draws them by the same form, which skips the list of lights for such a
   rig. They have the rig's three lights, the ambient light at the rig's strength, times `light.faces`, and the values of
@@ -487,6 +497,33 @@ draw anew (`takeSurfaces`).
   opaque texels of a see-through pane are its frame. The form GLASS of a see-through pane also shifts the scene behind
   it by a few pixels. It adds the difference between two places of `lookBehind` and leaves out what stands before the
   pane. Panes behind each other have dimmed that scene already, thus a pane adds 0.6 of the difference.
+
+These are S2's custom surfaces with triangles that `mesh_lit` draws, by the first digits of their files in `surfaces/`.
+
+| Surfaces | Form | Sets |
+|---|---|---|
+| `7ef7ae60`, `8c840e8d` | Texture times a colour, emissive map | Jesse's eyes and head, Petra, Jack, the gauntlets of prismarine, snow and obsidian, prison golems and zombies, ghasts, guardians, spiders, the giant enderman, the magma golems |
+| `a453f680`, `16839c75`, `32d225e5` | The same at rest, with a second texture after a change | Fred, Vos in Ep205, the golem with the big arms, the glitching Admin and Colossi |
+| `0c3bb3b1` | Texture with one alpha for all | Walls and floors of Romeo's arena and of the sea temple |
+| `2b907ac2` | Texture with a normal map and a gloss | Ice and snow of the terminal montage |
+| `c0f43330`, `0e8e1370` | Texture with moving light under water | Pillars, floors and fronts of the sea temple |
+| `6d1616d9`, `b6e3688f` | Texture times a colour with a shimmer | The golden gauntlet, diving helmets |
+
+These keep the shipped light.
+
+| Surfaces | Reason |
+|---|---|
+| `6de24856`, `ec7ec06d`, `6c706e97`, `4c021f7e`, `8d860150`, `ce573af7` | Lava, which has a light of its own |
+| `07e13400`, `86bfa2bb` | Enchanted swords. Their textures and parameters have the same names, but their glow differs |
+| `e646af57`, `7a43d7ea` | Holograms and the see-through mouths of the glitching Admin |
+| `2849cd16`, `ef947e9f`, `bb1c389d`, `9dcb3887`, `4fe99a05` | Enchanted ice, a white cut-out, a portal, a moving backdrop and blocks of light far away, effects that blend or glow |
+| `96c1a5c0`, `156d4096`, `0e9f9440`, `12309667` | The bedrock that shows through a wall, glowstone dust, painted mountains |
+| `c10d55a0`, `478cfeef`, `6d74ccce`, `0f1bb2ac`, `dac5bede` | Skies |
+| The others | Beams, fire and sparks, impacts, the UI |
+
+The surface `translated` is on the materials of the far versions of houses in `adv_beaconTownDamaged`,
+`adv_beaconTownTwisted` and other sets, named `<mesh>_lod1_0` and `<mesh>_lod2_0`. No batch of a mesh uses one, thus the
+houses draw with their standard materials alone.
 
 `mesh_water` draws the six custom surfaces that all scenes of S2 use for their blended water. `waterSurface` tells them
 by their two textures and their members (`builder/water_effect.dart`). The vertex stage and the material's block stay
@@ -863,13 +900,13 @@ programs, while another scene shows.
 - The first run of the vibrant look on the RTX 4060 Ti under Linux, with empty caches of the driver, had 33 gaps over
   100 ms in Beacon Town's first 45 s, 18.2 s in all, before the states were made ahead. Now it has 8 with 7.5 s, against 4
   with 4.8 s in the second run. The gaps that are left lie in the load of the scene, as with the look off, but for one
-  of 0.17 s. The 311 states of both seasons took 19 s on the threads of the engine. Not checked: Metal, Windows and the
+  of 0.17 s. The 311 states that both seasons had then took 19 s on the threads of the engine. Not checked: Metal, Windows and the
   switch of the look in the settings. Three causes of a stall stay. A draw of a state that no list has, such as a surface
   that fades, waits in its frame. The list leaves out the states whose vertex stage is from an episode's library, 51 of
   `mesh_lit` and `mesh_water` in S2, which the warm-up makes. The compute programs of the bounce light are made on the UI
   thread.
-- The look needs 311 states of the app's programs in both seasons with every option at its default, 265 of them of
-  `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 94 pixel programs. A scene has up to 58 states, 41 of the heavy
+- The look needs 339 states of the app's programs in both seasons with every option at its default, 285 of them of
+  `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 94 pixel programs. A scene has up to 66 states, most of the heavy
   ones. The constant `ENV_KEY_LIGHT` alone makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in
   the uniform block could take its place. Its cost on the GPU is not measured.
 - The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the
@@ -889,7 +926,14 @@ programs, while another scene shows.
   stills alone and Metal is unchecked. Its blended sets (clouds, water and particles) keep the shipped light.
   Reflections have no form for S1. Its bloom takes the glow of the game's own data alone. Baked sunlight on a place that
   the new sun does not reach counts as the light of a lamp too.
-- S2's custom surfaces other than water, such as lava, keep the shipped light.
+- S2's custom surfaces without a standard form keep the shipped light, by the table in "Looks of build-time mods". The
+  enchanted swords are the largest gap among them. The cook would have to give the two surfaces names that differ.
+- The standard forms of the custom surfaces were seen in stills of the preview on Metal at 1920 by 1080, in Beacon Town
+  and the damaged one, the sea temple, Fred's town, the control center and the terminal montage
+  (`$MCSM_DATA/evidence/vibrant/surfaces/`). Not checked: the player, the moment at which a character starts to glitch
+  and changes its light, the prison golem, the ghast and the zombies, whose shots were not found, the ice of the
+  terminal montage and the walls of Romeo's arena in the light. White is as blue as the shade that it is in, thus the
+  white of an eye in Beacon Town is a light blue as the shirts are.
 - Not checked in the vibrant look: S2's slime blocks, whose row in the table counts them as glass. The distant falls of
   `adv_skylandTownDestroyed` are fainter than in the original, where they are indigo.
 - The reflections of the vibrant look know only what is on the screen. Water under a tree whose top is outside the
