@@ -260,7 +260,7 @@ void main() {
       // The sun outshines a contact, whose dark looks like dirt on a bright
       // wall.
       float shone = dot(sunlit.colour.rgb, LUMINANCE) * facing * shadow * share * reached;
-      corner = mix(corner, 1.0, 0.8 * smoothstep(0.2, 0.7, shone / max(shone + dot(around + lamps, LUMINANCE), 0.0001)));
+      corner = mix(corner, 1.0, 0.9 * smoothstep(0.05, 0.4, shone / max(shone + dot(around + lamps, LUMINANCE), 0.0001)));
     }
   }
   around *= corner;

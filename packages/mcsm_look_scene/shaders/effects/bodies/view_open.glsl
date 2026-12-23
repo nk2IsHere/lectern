@@ -7,9 +7,9 @@ float viewDepth(vec4 c) { return exp2(dot(c.yz, vec2(255.0, 1.0)) / 255.0 * 16.0
 
 // The open share of the texel whose middle is [middle] pixels away. [depth] is
 // that of the pixel and [scale] the pixels of the view to a side of one of the
-// occlusion. Only its pixels on the same side count. Where something covers the
-// middle of the texel, the darkest pixel close by counts. That is a strip at a
-// seam, which would show as a bright line between its dark sides.
+// occlusion. Only its pixels on the same side count. A strip in a seam that
+// finds no dark there takes that of the pixels on both sides of it. It would
+// show as a bright line between them.
 float viewOpen(vec2 middle, float depth, float scale) {
   vec2 turn = vec2(dFdx(depth), dFdy(depth));
   ivec2 last = textureSize(view_occlusion, 0) - 1;
@@ -24,14 +24,17 @@ float viewOpen(vec2 middle, float depth, float scale) {
     sum += c.x * weight;
     all += weight;
   }
-  if (all > 0.0) return sum / all;
-  float least = 1.0;
+  float mean = all > 0.0 ? sum / all : 1.0;
+  // The pixels two to each side. A place between two dark ones is in a seam.
   ivec2 own = ivec2(gl_FragCoord.xy / scale);
-  for (int i = 0; i < 9; i++) {
-    vec4 c = texelFetch(view_occlusion, clamp(own + (ivec2(i % 3, i / 3) - 1) * 2, ivec2(0), last), 0);
-    if (abs(viewDepth(c) - depth) < 0.25 + off) least = min(least, c.x);
+  vec4 beside = vec4(1.0);
+  for (int i = 0; i < 4; i++) {
+    ivec2 to = ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5) * 3;
+    vec4 c = texelFetch(view_occlusion, clamp(own + to, ivec2(0), last), 0);
+    if (abs(viewDepth(c) - depth) < 0.3 + off) beside[i] = c.x;
   }
-  return least;
+  float seam = min(max(beside.x, beside.y), max(beside.z, beside.w));
+  return mean - seam > 0.12 ? seam : mean;
 }
 
 // The factor of the light for the open share [open]. It is 0.38 at a seam and

@@ -501,7 +501,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   // bright wall.
   vec3 direct = sum.diffuse, shade = m.diffuse * around;
   float shone = dot(direct, vec3(0.3, 0.59, 0.11));
-  contact = mix(contact, 1.0, 0.8 * smoothstep(0.2, 0.7, shone / max(shone + dot(shade, vec3(0.3, 0.59, 0.11)), 0.0001)));
+  contact = mix(contact, 1.0, 0.9 * smoothstep(0.03, 0.3, shone / max(shone + dot(shade, vec3(0.3, 0.59, 0.11)), 0.0001)));
 #endif
   around *= contact;
 #if CIN_LIGHTING
