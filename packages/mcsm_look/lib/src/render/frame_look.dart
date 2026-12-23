@@ -150,7 +150,8 @@ enum FrameInput {
   /// The light of the key light that glass lets through, a texture with a
   /// square per cascade from left to right. It has the glass nearest to the
   /// light, whose depth is in w. A point behind that depth takes the colour
-  /// as a factor of the key light. Only a frame with such glass has it.
+  /// as a factor of the key light. Only a frame with such glass has it. In a
+  /// scene that the look lights anew it is one square beside [sunNear].
   glassShadow,
 
   /// The bits of the local lights of [LookLight.list] that reach each tile

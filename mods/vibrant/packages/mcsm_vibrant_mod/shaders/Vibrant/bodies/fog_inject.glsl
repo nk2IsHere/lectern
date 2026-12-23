@@ -26,6 +26,8 @@ uniform Lamps {
   uvec4 tiles[36];
 } glowing;
 uniform texture2DArray lampShadows;
+// The colour and the depth of the glass beside the near map
+uniform texture2D glassColour;
 #else
 // The scene's local lights as LookLight.list holds them.
 uniform LightList {
@@ -43,6 +45,9 @@ uniform sampler s1;
 uniform textureBuffer shadowCascades;
 uniform utexture3D lightGrid;
 uniform textureBuffer lightGridSlices;
+// The colour and the depth of the glass in a square per cascade, one texel in
+// a frame without glass
+uniform texture2D glassColour;
 #endif
 
 layout(rgba16f) uniform image3D scatter;
@@ -164,35 +169,72 @@ float keyAt(vec3 p, float z, float froxel) {
 #endif
 }
 
-// The same with cells across the light, which give a beam whole steps. A cell
-// shines when the light reaches all of its four quarters, thus the small
-// holes between leaves make no beam.
-float keyOpen(vec3 p, float z, float froxel) {
+// The colour of glass in the air, deeper than on a surface, as the beam is thin
+// light over whatever is behind it. White glass stays white.
+vec3 airTint(vec3 glass) {
+  return glass * glass / max(max(glass.r, max(glass.g, glass.b)), 0.001);
+}
+
+// The colour that glass gives the key light on its way to the place p.
+vec3 glassAt(vec3 p) {
+  vec4 at = vec4(p, 1.0);
+#if SUN_MAPS
+  vec3 s = vec3(dot(at, maps.near[0]), dot(at, maps.near[1]), dot(at, maps.near[2]));
+  if (min(s.x, s.y) < 0.0 || max(s.x, s.y) > maps.size.x - 1.0) return vec3(1.0);
+  vec4 pane = texelFetch(glassColour, ivec2(s.xy), 0);
+  return pane.w + 0.0002 < s.z ? airTint(pane.rgb) : vec3(1.0);
+#else
+  int high = textureSize(glassColour, 0).y;
+  if (high < 2) return vec3(1.0);
+  for (int c = 0; c < int(cb0.sun.w); c++) {
+    vec3 s = vec3(dot(at, texelFetch(shadowCascades, c * 13 + 4)), dot(at, texelFetch(shadowCascades, c * 13 + 5)),
+                  dot(at, texelFetch(shadowCascades, c * 13 + 6)));
+    if (min(min(s.x, s.y), s.z) < 0.0 || max(max(s.x, s.y), s.z) > 1.0) continue;
+    ivec2 to = clamp(ivec2(s.xy * float(high)), ivec2(0), ivec2(high - 1));
+    vec4 pane = texelFetch(glassColour, to + ivec2(c * high, 0), 0);
+    return pane.w + 0.0002 < s.z ? airTint(pane.rgb) : vec3(1.0);
+  }
+  return vec3(1.0);
+#endif
+}
+
+// The key light on the place p with the colour of the glass before it. With
+// cells across the light a beam has whole steps. A cell shines when the light
+// reaches all of its four quarters, thus the small holes between leaves make
+// no beam.
+vec3 keyOpen(vec3 p, float z, float froxel) {
   float cell = cb0.shape.w;
-  if (cell <= 0.0) return keyAt(p, z, froxel);
   vec3 u = cb0.across.xyz, v = cross(cb0.sunDirection.xyz, u);
-  vec2 at = vec2(dot(p, u), dot(p, v));
-  vec2 move = (floor(at / cell) + 0.5) * cell - at;
-  p += u * move.x + v * move.y;
-  u *= cell * 0.25;
-  v *= cell * 0.25;
-  float open = keyAt(p + u + v, z, froxel);
-  if (open > 0.0) open *= keyAt(p - u + v, z, froxel);
-  if (open > 0.0) open *= keyAt(p + u - v, z, froxel);
-  if (open > 0.0) open *= keyAt(p - u - v, z, froxel);
-  return open;
+  if (cell > 0.0) {
+    vec2 at = vec2(dot(p, u), dot(p, v));
+    vec2 move = (floor(at / cell) + 0.5) * cell - at;
+    p += u * move.x + v * move.y;
+  }
+  // A smooth beam takes one place for the shadow and an area of a quarter of
+  // a block for the glass, whose frame and gleams would speckle it.
+  float wide = cell > 0.0 ? cell * 0.25 : 0.125;
+  u *= wide;
+  v *= wide;
+  float open = keyAt(cell > 0.0 ? p + u + v : p, z, froxel);
+  if (cell > 0.0) {
+    if (open > 0.0) open *= keyAt(p - u + v, z, froxel);
+    if (open > 0.0) open *= keyAt(p + u - v, z, froxel);
+    if (open > 0.0) open *= keyAt(p - u - v, z, froxel);
+  }
+  if (open <= 0.0) return vec3(0.0);
+  return open * 0.25 * (glassAt(p + u + v) + glassAt(p - u + v) + glassAt(p + u - v) + glassAt(p - u - v));
 }
 
 vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
   if (cb0.sun.w < 0.5) return vec3(0.0);
   int count = int(cb0.forward.w);
-  float seen = 0.0;
+  vec3 seen = vec3(0.0);
   float froxel = middle * 2.0 * length(cb0.right.xyz) / cb0.grid.x;
   for (int i = 0; i < count; i++) {
     float z = mix(from, to, fract(cb0.grid.w + float(i) / float(count)));
     vec3 p = cb0.camera.xyz + ray * z;
-    float open = keyOpen(p, z, froxel);
-    if (open > 0.0) seen += open * waveRays(p, cb0.sunDirection.xyz);
+    vec3 open = keyOpen(p, z, froxel);
+    if (open.r + open.g + open.b > 0.0) seen += open * waveRays(p, cb0.sunDirection.xyz);
   }
   return cb0.sun.rgb * (seen / float(count) * sunPhase(dot(cb0.sunDirection.xyz, view)));
 }
