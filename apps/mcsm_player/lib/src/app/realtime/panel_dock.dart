@@ -59,6 +59,7 @@ class _LookTool implements UiToolHost, UiOptions {
   void toggle() {
     if (view != null) return close();
     scene.value = _shown(_session);
+    held.value = _app.widget.debug.paused;
     final tool = UiSettingsExtensions.toolOf(this);
     if (tool == null) {
       _app.widget.log?.call('look editor: no mod of this game has one');
@@ -105,9 +106,9 @@ class _LookTool implements UiToolHost, UiOptions {
   }
 
   @override
-  bool get paused => _app.widget.debug.paused;
+  final ValueNotifier<bool> held = ValueNotifier(false);
   @override
-  set paused(bool on) => _app._setPaused(on);
+  void hold(bool on) => _app._setPaused(on);
 
   @override
   void refreshLook() => _session.refreshLook();

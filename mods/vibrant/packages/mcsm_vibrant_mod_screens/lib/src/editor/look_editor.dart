@@ -165,10 +165,13 @@ class _LookEditorState extends State<LookEditor> {
           ),
           lit: on,
         ),
-        _button(
-          _host.paused ? Icons.play_arrow : Icons.pause,
-          _host.paused ? 'Go on with the game' : 'Hold the game',
-          () => _change(() => _host.paused = !_host.paused),
+        ValueListenableBuilder(
+          valueListenable: _host.held,
+          builder: (_, held, _) => _button(
+            held ? Icons.play_arrow : Icons.pause,
+            held ? 'Go on with the game' : 'Hold the game',
+            () => _host.hold(!held),
+          ),
         ),
         _button(
           Icons.undo,

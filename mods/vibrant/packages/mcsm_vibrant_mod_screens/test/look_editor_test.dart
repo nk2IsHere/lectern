@@ -18,7 +18,11 @@ class _Host implements UiToolHost, UiOptions {
   @override
   final ValueNotifier<String?> scene = ValueNotifier('adv_beaconTown');
   @override
-  bool displayValues = false, paused = false;
+  bool displayValues = false;
+  @override
+  final ValueNotifier<bool> held = ValueNotifier(false);
+  @override
+  void hold(bool on) => held.value = on;
   @override
   final prefs = {FrameLooks.key: vibrantId};
   int refreshes = 0;
@@ -257,6 +261,11 @@ void main() {
     tester,
   ) async {
     final host = await show(tester);
+    // The button follows the key of the player.
+    host.held.value = true;
+    await tester.pump();
+    await tester.tap(find.byTooltip('Go on with the game'));
+    expect(host.held.value, isFalse);
     final before = values('adv_beaconTown');
     final pad = tester.getRect(find.byKey(const ValueKey('sun pad')));
     await tester.dragFrom(pad.center, Offset(pad.width / 4, pad.height / 4));

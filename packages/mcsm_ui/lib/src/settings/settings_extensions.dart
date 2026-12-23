@@ -32,9 +32,11 @@ abstract class UiToolHost {
   /// The options of the run.
   UiOptions get options;
 
-  /// Whether the developer tools hold the game.
-  bool get paused;
-  set paused(bool on);
+  /// Whether the developer tools hold the game, also by their key.
+  ValueListenable<bool> get held;
+
+  /// Holds the game, or lets it go on.
+  void hold(bool on);
 
   /// Makes every builder of frames take the options again, for a look that
   /// reads its files then.

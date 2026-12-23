@@ -392,7 +392,7 @@ class _PlayerAppState extends State<PlayerApp>
   void _setPaused(bool paused) {
     // A paused game re-centres nothing: the pointer goes free.
     if (paused) _letGo();
-    widget.debug.paused = paused;
+    widget.debug.paused = _tool.held.value = paused;
     widget.session.output?.setPaused(widget.debug.halted);
     _panelSet(() {});
   }
