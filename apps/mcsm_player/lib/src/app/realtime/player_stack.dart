@@ -63,19 +63,24 @@ extension _PlayerStack on _PlayerAppState {
                               // The review's history keeps a new 3D picture, or
                               // a new game frame over a held picture such as the
                               // pause menu's when the ring takes the UI's
-                              // screens. It keeps nothing while paused or
-                              // reviewing.
+                              // screens. It keeps nothing while reviewing,
+                              // and of a held game the one picture that the
+                              // review asks for.
+                              final held = _reviewShots.wantsHeld;
                               final keep =
                                   _history.enabled &&
-                                  !widget.debug.paused &&
                                   !_reviewing &&
-                                  (!paced && s.presenting ||
-                                      _reviewShots.works &&
-                                          s.view.frame !=
-                                              _reviewShots.lastFrame);
+                                  (held ||
+                                      !widget.debug.paused &&
+                                          (!paced && s.presenting ||
+                                              _reviewShots.works &&
+                                                  s.view.frame !=
+                                                      _reviewShots.lastFrame));
                               final meta = keep
                                   ? HistoryMeta(
-                                      frame: s.view.frame,
+                                      frame: held
+                                          ? _reviewShots.heldFrame(s.view.frame)
+                                          : s.view.frame,
                                       time: s.runtime.time,
                                       wall: _clock.elapsedMicroseconds / 1e6,
                                       scene: s.view.bottomScene,
@@ -263,7 +268,8 @@ extension _PlayerStack on _PlayerAppState {
     _reviewWasPaused = widget.debug.paused;
     _setPaused(true);
     _letGo();
-    _reviewShots.settled().then((_) {
+    _free.rest();
+    _reviewReady().then((_) {
       _reviewOpening = false;
       if (!mounted) return;
       if (_history.length == 0) {
@@ -281,8 +287,23 @@ extension _PlayerStack on _PlayerAppState {
     });
   }
 
+  /// Waits until the frames shown before the review are in the ring, with the
+  /// one that a held game shows now.
+  Future<void> _reviewReady() async {
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    _reviewShots.wantsHeld = _reviewWasPaused;
+    for (var i = 0; i < 30 && _reviewShots.wantsHeld && mounted; i++) {
+      _panelSet(() {});
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    _reviewShots.wantsHeld = false;
+    await _reviewShots.settled();
+    if (mounted) await _reviewShots.takeWindow(ratio);
+  }
+
   void _closeReview() {
     if (!_reviewing) return;
+    _reviewShots.dropWindow();
     _history.frozen = false;
     _osCursor.reviewing = false;
     _panelSet(() => _reviewing = false);

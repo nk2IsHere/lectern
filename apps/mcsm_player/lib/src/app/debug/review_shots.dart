@@ -85,6 +85,51 @@ final class ReviewShots {
   /// The game frame of the last frame that [keep] received.
   int lastFrame = -1;
 
+  /// The review waits for the picture of a held game, whose camera and look a
+  /// developer may have changed since the game's last frame.
+  bool wantsHeld = false;
+  int _held = 0;
+
+  /// Returns the number of the picture that [wantsHeld] asked for over the
+  /// game's [frame]. Each one has its own, as the marks belong to a number.
+  int heldFrame(int frame) {
+    wantsHeld = false;
+    return frame + ++_held;
+  }
+
+  /// The game's screen at the window's size when the review opened.
+  ui.Image? window;
+
+  /// Takes [window] at [ratio] pixels a logical pixel.
+  Future<void> takeWindow(double ratio) async {
+    dropWindow();
+    final b = boundary();
+    if (b is! RenderShotBoundary || !b.hasSize || b.size.isEmpty) return;
+    final image = await b.shot(screen(b.size), ratio);
+    _closed ? image?.dispose() : window = image;
+  }
+
+  void dropWindow() {
+    window?.dispose();
+    window = null;
+  }
+
+  /// Returns [window] as a PNG, with [marks] over it.
+  Future<Uint8List?> windowPng([List<Mark> marks = const []]) async {
+    final image = window;
+    if (image == null) return null;
+    final size = Size(image.width.toDouble(), image.height.toDouble());
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec)..drawImage(image, Offset.zero, Paint());
+    paintMarks(canvas, size, marks);
+    final picture = rec.endRecording();
+    final out = await picture.toImage(image.width, image.height);
+    picture.dispose();
+    final bytes = await out.toByteData(format: ui.ImageByteFormat.png);
+    out.dispose();
+    return bytes?.buffer.asUint8List();
+  }
+
   /// Keeps the frame that paints now, described by [meta], once the frame's
   /// layers are composited.
   void keep(HistoryMeta meta) {
@@ -238,6 +283,7 @@ final class ReviewShots {
   /// Drops the pictures still waiting.
   void close() {
     _closed = true;
+    dropWindow();
     _next = null;
     _settled?.complete();
     _settled = null;

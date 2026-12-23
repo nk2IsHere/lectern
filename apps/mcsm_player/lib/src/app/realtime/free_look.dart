@@ -71,11 +71,26 @@ class _FreeLook {
     _app._keyInputs.clear();
   }
 
+  /// Stands still, as a page over the game takes the way up of the keys.
+  void rest() {
+    _held.clear();
+    _drag = null;
+  }
+
+  /// The place and the direction of the flight for a report, null while the
+  /// game has the camera.
+  String? get report {
+    if (!on) return null;
+    final p = _cam.pose;
+    return 'free camera in $_scene: position '
+        '${[for (var i = 0; i < 3; i++) p[i].toStringAsFixed(3)].join(' ')}, '
+        'rotation ${[for (var i = 3; i < 7; i++) p[i].toStringAsFixed(5)].join(' ')}';
+  }
+
   void end() {
     if (!on) return;
     on = false;
-    _held.clear();
-    _drag = null;
+    rest();
     _clock.stop();
     _say(null);
     _app
@@ -127,7 +142,9 @@ class _FreeLook {
       case PointerScrollEvent(:final scrollDelta):
         if (scrollDelta.dy != 0) {
           _cam.wheel(scrollDelta.dy < 0 ? 1 : -1);
-          _say('Speed ${_cam.speed.toStringAsFixed(1)} blocks per second');
+          _say(
+            'Speed ${_cam.speed.toStringAsFixed(1)} blocks per second\n$_help',
+          );
         }
     }
   }

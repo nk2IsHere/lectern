@@ -61,7 +61,7 @@ extension _PlayerTick on _PlayerAppState {
           if (p != null) p.close(),
           _frames.stop(),
           _shotWritten,
-        ]).whenComplete(() => exit(0));
+        ]).whenComplete(() => quitPlayer(0));
       }
     }
   }

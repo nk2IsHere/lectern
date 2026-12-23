@@ -117,6 +117,7 @@ extension _PlayerDebugActions on _PlayerAppState {
           if (widget.debug.speed != 1)
             'debug speed ${widget.debug.speed}× (audio plays at 1×)',
           if (widget.debug.paused) 'debug-paused',
+          ?_free.report,
         ],
       );
     } catch (e) {
@@ -302,8 +303,24 @@ extension _PlayerDebugActions on _PlayerAppState {
       notes: [
         'issue (review): ${issue.note.isEmpty ? '(no note)' : issue.note}',
         'debug-paused',
+        ?_free.report,
       ],
     );
+    // The window as it was when the review opened. The marks go over it when
+    // they are on the newest frame, which shows the same.
+    final newest = _history.length > 0 ? _history.metaAt(0).frame : -1;
+    final marks = [
+      for (final f in issue.frames)
+        if (f.meta.frame == newest) ...f.marks,
+    ];
+    if (await _reviewShots.windowPng() case final png?) {
+      files['window.png'] = png;
+    }
+    if (marks.isNotEmpty) {
+      if (await _reviewShots.windowPng(marks) case final png?) {
+        files['window.marked.png'] = png;
+      }
+    }
     writeIssue(out, issue, files, commands: issueReplay);
     widget.log?.call('issue: $out');
     if (mounted) _panelSet(() => _lastDump = out);

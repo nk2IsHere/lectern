@@ -7,6 +7,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import '../platform/quit.dart';
 import 'scripts/player_scripts.dart';
 
 abstract final class ModsMark {
@@ -34,6 +35,8 @@ abstract final class ModsMark {
       onExitRequested: () async {
         PlayerScripts.shared?.quit();
         if (!_left) clear();
+        // The window's own way out takes the engine apart under its threads.
+        if (Platform.isLinux) quitPlayer(0);
         return AppExitResponse.exit;
       },
     );

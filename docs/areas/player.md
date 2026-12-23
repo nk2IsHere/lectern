@@ -1429,7 +1429,10 @@ next episode. The other tools write into the run's folder ([dumps](../formats/po
   the 3D view with the overlay, the UI's screens, the cursor and the developer page, as a dump's screenshot holds them
   (`debug/review_shots.dart`). Flutter rasterizes the picture after the frame and the ring receives it a frame or two
   later, in the order of showing. The ring keeps a frame for each new 3D picture and, over a held picture such as the
-  pause menu's, for each new game frame. The review opens once the frames shown before the key are in the ring.
+  pause menu's, for each new game frame. The review opens once the frames shown before the key are in the ring. Over a
+  held game it takes one more picture, which shows the free camera and the changes of the look's editor. An issue also
+  has the game's screen at the window's size (`window.png`, with the newest frame's marks `window.marked.png`) and the
+  place of the free camera, which goes on after the review.
 - `--catch=on`: reads back every frame and the window's own surface and flags bright one-frame patches into
   `<run>/caught/`.
 - `--profile=<dir>`: per-frame sections, loads, gaps and loop lag ([perf](perf.md)).

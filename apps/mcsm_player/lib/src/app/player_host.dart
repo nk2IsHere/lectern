@@ -48,6 +48,7 @@ import 'mods/scripts/player_scripts.dart' show PlayerScripts;
 import 'platform/active_input.dart';
 import 'platform/bindings.dart';
 import 'platform/input_map.dart' show menuPadButtons;
+import 'platform/quit.dart';
 import 'realtime/frame_log.dart';
 import 'realtime/realtime_mode.dart';
 import 'run_trace.dart' show memoryNow;
@@ -396,7 +397,7 @@ class _PlayerHostState extends State<PlayerHost> {
       final old = _session;
       setState(() => _session = null);
       await old?.close();
-      exit(0);
+      quitPlayer(0);
     }
     if (!_fromMenu) return;
     final set = RegExp(r'^(Minecraft\d{3})').firstMatch(next)?[1];
@@ -864,7 +865,7 @@ class _PlayerHostState extends State<PlayerHost> {
             Future.microtask(_checkCover);
           },
           onStart: _menuStart,
-          onExit: () => exit(0),
+          onExit: () => quitPlayer(0),
         ),
       ),
     );

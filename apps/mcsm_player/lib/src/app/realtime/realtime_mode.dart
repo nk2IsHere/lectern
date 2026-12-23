@@ -77,6 +77,7 @@ import '../platform/input_map.dart';
 import '../platform/mod_actions.dart';
 import '../platform/mouse_sensitivity.dart';
 import '../platform/pointer_travel.dart';
+import '../platform/quit.dart';
 import '../platform/viewport.dart';
 import '../platform/window_mode.dart' show WindowModes;
 import '../run_trace.dart';
