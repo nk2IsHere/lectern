@@ -19,6 +19,7 @@ export 'src/vibrant_bounce.dart';
 export 'src/vibrant_fog.dart';
 export 'src/vibrant_look.dart';
 export 'src/vibrant_sky.dart';
+export 'src/vibrant_states.dart';
 export 'src/vibrant_values.dart';
 
 /// The mod's folder, or null when the game folder does not point to it with

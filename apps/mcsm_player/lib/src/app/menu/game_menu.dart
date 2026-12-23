@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show LookStates;
 import 'package:mcsm_paths/mcsm_paths.dart'
     show PlayerMod, SliceOverlays, gameDir;
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -362,6 +363,9 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
   void initState() {
     super.initState();
     updater.addListener(_setupChanged);
+    LookStates.shared
+      ..playing = false
+      ..addListener(_setupChanged);
     // The check is quiet: a failure only writes a log line.
     unawaited(
       updater.menuOpened(enabled: updateCheckOn(widget.options.renderPrefs)),
@@ -565,6 +569,7 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
     _cardChanged.dispose();
     _setup?.removeListener(_setupChanged);
     updater.removeListener(_setupChanged);
+    LookStates.shared.removeListener(_setupChanged);
     mods.dispose();
     super.dispose();
   }

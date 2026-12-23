@@ -1,11 +1,51 @@
-// The rows of the look in the Graphics tab.
+// The rows of the look in the Graphics tab, and its pipeline states, which the
+// player makes as soon as the look is on.
+import 'dart:async';
+
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
 /// The settings of the look. Its options show while it is on.
 class VibrantSettings extends UiSettingsExtension {
   static const _most = 200;
+
+  VibrantStates? _states;
+  Map<String, String>? _prefs;
+  bool _loading = false;
+
+  /// Starts the work on the look's states for the options [prefs], or ends it
+  /// while the look is off.
+  @override
+  void optionsChanged(Map<String, String> prefs) {
+    if (!StateMaker.supported) return;
+    _prefs = {...prefs};
+    if (prefs[FrameLooks.key] != vibrantId) return LookStates.shared.stop();
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    if (_loading) return;
+    _loading = true;
+    try {
+      if (FramePrograms.loaded == null) {
+        await FramePrograms.load(rootBundle.load, rootBundle.loadString);
+      }
+      final folder = vibrantFolder();
+      if (folder == null) return;
+      final wanted = (_states ??= VibrantStates.read(
+        folder,
+      ))?.statesFor(_prefs!);
+      if (wanted == null) return LookStates.shared.stop();
+      LookStates.shared.start(wanted.states, wanted.scenes);
+    } on Object {
+      // The frames make the states then, and the renderer reports the problem.
+    } finally {
+      _loading = false;
+    }
+  }
 
   @override
   List<UiSetting> rows(String tab, UiOptions options) {
@@ -24,10 +64,16 @@ class VibrantSettings extends UiSettingsExtension {
         defaultIndex: 0,
         onChanged: (i) =>
             options.setPref(FrameLooks.key, i == 1 ? vibrantId : null),
-        description:
+        description: switch (LookStates.shared.progress) {
+          (:final done, :final all)? =>
+            'Preparing ${done * 100 ~/ all} %. The graphics driver compiles '
+                'the shaders of the look, which it does once. Scenes may open '
+                'more slowly until then.',
+          null =>
             'Changes the light and the colours of the game\'s 3D scenes in '
-            'the style of Minecraft\'s Vibrant Visuals. Off by default, which '
-            'keeps the look of the original game.',
+                'the style of Minecraft\'s Vibrant Visuals. Off by default, '
+                'which keeps the look of the original game.',
+        },
       ),
       if (on) ...[
         UiSettingSlider(

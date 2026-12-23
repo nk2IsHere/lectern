@@ -92,7 +92,16 @@ class FramePrograms {
   /// Loads the set through [asset] and [text] (the app's asset bundle:
   /// `rootBundle.load`, `rootBundle.loadString`), every shard of each group
   /// of programs of [outputs] for this computer's backend, into [loaded].
+  /// A call while one runs gets the same set. The engine tells the programs of
+  /// two sets apart.
   static Future<FramePrograms> load(
+    Future<ByteData> Function(String key) asset,
+    Future<String> Function(String key) text,
+  ) => _loading ??= _load(asset, text).whenComplete(() => _loading = null);
+
+  static Future<FramePrograms>? _loading;
+
+  static Future<FramePrograms> _load(
     Future<ByteData> Function(String key) asset,
     Future<String> Function(String key) text,
   ) async {

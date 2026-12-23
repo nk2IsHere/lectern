@@ -242,6 +242,7 @@ extension _Predict on RenderHost {
     // Its draws' loads are its own (Assets.tag).
     _bit(p.key);
     onPredicted?.call(p.scene);
+    LookStates.shared.first([LookInputs.nameOf(p.key)]);
     _queue(p.scene);
   }
 

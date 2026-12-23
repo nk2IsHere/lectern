@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show LookStates;
 import 'package:mcsm_paths/mcsm_paths.dart'
     show
         DeclarationError,
@@ -62,6 +63,7 @@ Future<void> main(List<String> argv) async {
   UiSettingsExtensions.register(UiMsaaSetting(log: log));
   UiSettingsExtensions.register(FrameRateLimitSetting());
   UiSettingsExtensions.register(FrameDeliverySetting());
+  LookStates.shared.log = log;
   // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
   if (_opt(argv, 'plan-replay') case final dir?) {

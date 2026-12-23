@@ -4,9 +4,17 @@
 part of 'render_host.dart';
 
 extension _SwitchWarm on RenderHost {
+  /// The longest that a switch waits for the pipeline states of the scene's
+  /// look. The frames make the rest.
+  static const _lookStatesMax = Duration(seconds: 6);
+
   Future<void> _warm(String scene) async {
     final sw = Stopwatch()..start();
     final key = scene.toLowerCase();
+    final states = LookStates.shared..playing = true;
+    if (states.busy) {
+      await states.ready(LookInputs.nameOf(key), limit: _lookStatesMax);
+    }
     if (firstFrameFirst) {
       // The scene's first plan alone is made ready before its record
       // ([_readyFirst]); every draw of its agents follows in the background
