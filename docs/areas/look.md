@@ -716,7 +716,7 @@ The passes at 3840 by 2160 are these.
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
-| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell |
+| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell. Three times the samples without a history. Each froxel looks at another place in each frame and the history fades over a fifth of a second, against beams whose edges jump with the camera |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogWide` | 20 by 12 by 64, at high 30 by 17 by 96 | R16G16B16A16_FLOAT, 3D | The mean of the sum over 8 by 8 columns, 16 samples, with `fog.shafts` |
 | `look.fogShafts` | the size of the grid | R16G16B16A16_FLOAT, 3D | The contrast of the beams against that mean, 10 samples, with `fog.shafts` |
