@@ -2,7 +2,7 @@
 # shade is blue and the colours are rich.
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 3}
 grade: {share: 0.5, saturation: 1.35}
-light: {through: 1.2, blocks: 0.5, faces_blocks: 0.3, rig: 0.9}
+light: {through: 1.2, blocks: 0.5, faces_blocks: 0.3, rig: 1.4}
 shadow: {skin: 0.75}
 fog: {density: 0.0008, scene_share: 0, height_falloff: 0.02, sun: 0.6, ambient: 0, whiten: 0, anisotropy: 0.8, clear: 0.4, lamps: 1, distance: 160, sky: 0}
 sky:
