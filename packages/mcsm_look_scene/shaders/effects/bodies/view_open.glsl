@@ -70,7 +70,11 @@ uint cellAt(ivec3 c) {
 // inside of a block that stands on the plane, whose foot would be a bright line.
 // A cell can reach past the side of its block. A place in this rim is at the foot
 // when the view shows that the block hides the middle of its texel ([hidden]).
-float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden) {
+// Such a rim would also be a bright line between the shade and the seam. The
+// occlusion of the view has the shade of a foot that it shows. [g] and [depth]
+// are those of the pixel and [scale] is that of the occlusion.
+float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden, LitGrid g, float depth, float scale) {
+  vec2 turn = vec2(dFdx(depth), dFdy(depth));
   float size = cb4.voxelOrigin.w;
   vec3 a = abs(n);
   int axis = a.x > 0.9 ? 0 : a.y > 0.9 ? 1 : a.z > 0.9 ? 2 : 3;
@@ -105,8 +109,25 @@ float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden) {
   vec4 slant = sqrt(vec4(ways.x + ways.z, ways.y + ways.z, ways.x + ways.w, ways.y + ways.w));
   way = mix(vec4(1.0), way, vec4(besides));
   slant = mix(vec4(1.0), slant, vec4(across));
-  way = min(way, slant);
-  float least = min(min(way.x, way.y), min(way.z, way.w));
-  return 1.0 - 0.35 * clamp(1.0 - least / 0.6, 0.0, 1.0);
+  float least = 1.0;
+  vec2 foot = vec2(0.0);
+  for (int i = 0; i < 4; i++) {
+    float sign = (i & 1) == 0 ? -1.0 : 1.0, along = (i & 2) == 0 ? -1.0 : 1.0;
+    if (way[i] < least) {
+      least = way[i];
+      foot = i < 2 ? vec2(sign * way[i], 0.0) : vec2(0.0, sign * way[i]);
+    }
+    if (slant[i] < least) {
+      least = slant[i];
+      foot = vec2(sign, along) * vec2((i & 1) == 0 ? part.x : 1.0 - part.x, (i & 2) == 0 ? part.y : 1.0 - part.y) * size;
+    }
+  }
+  float open = 1.0 - 0.35 * clamp(1.0 - least / 0.6, 0.0, 1.0);
+  if (open >= 1.0 || g.turned == 0.0) return open;
+  vec3 there = p - own;
+  there[u] += foot.x;
+  there[v] += foot.y;
+  vec2 texels = vec2(dot(there, g.u) / dot(g.u, g.u), dot(there, g.v) / dot(g.v, g.v));
+  return mix(open, 1.0, openAt(litWay(g, texels), depth, turn, scale).y);
 }
 #endif

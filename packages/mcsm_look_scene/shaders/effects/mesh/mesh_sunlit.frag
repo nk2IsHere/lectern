@@ -259,7 +259,7 @@ void main() {
     bool hidden;
     float seen = viewOpen(g, depth, floor(sunlit.thrown.w), hidden);
 #if BOUNCE
-    if (!leaf && !v.character) seen = min(seen, blockOpen(place, p, side, hidden));
+    if (!leaf && !v.character) seen = min(seen, blockOpen(place, p, side, hidden, g, depth, floor(sunlit.thrown.w)));
 #endif
     corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z);
     if (leaf) corner = mix(1.0, corner, 0.6);

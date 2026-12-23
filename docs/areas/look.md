@@ -488,9 +488,10 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   takes the mean of the eight places in it that the view shows. Steps would draw rings on a large plain wall.
   What the depth cannot show, such as the foot of a wall behind a ledge, comes from the cells of the bounce light. The
   word of an open cell tells which of the 26 cells around it are blocks (`gi_cells.comp`), thus one read is enough. A
-  texel takes the distance to the next block that stands on its plane (`blockOpen`). A cell can reach a little past the
-  side of its block, and a texel in this rim whose middle is hidden is at the foot of the block. Without this a strip at a
-  seam shows as a bright line.
+  texel takes the distance to the next block that stands on its plane (`blockOpen`) where the view does not show the foot
+  of that block. A foot that it shows has the shade of the view alone. The ground of many scenes is off the grid of the
+  cells, and their shade ends before the seam there, which drew double lines along a cliff. A cell can reach a little past
+  the side of its block, and a texel in this rim whose middle is hidden is at the foot of the block.
   The occlusion holds the depth in units of length, while the depth of `mesh_lit` is a share of the camera's reach. The
   factor holds for the light of the surroundings. It fades out where the sun or a lamp outshines them, as it looks like
   dirt on a bright wall. `light.occlusion` is its power. Characters have the power `light.skin_occlusion` and no cells,
