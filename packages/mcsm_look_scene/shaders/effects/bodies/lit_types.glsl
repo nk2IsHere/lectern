@@ -69,6 +69,39 @@ vec2 litWay(LitGrid g, vec2 to) {
   return vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) * g.turned;
 }
 
+// The grid of a texture of [size] texels with the coordinates [uv] at the place
+// [p]. Its origin is the camera where the stage has such a place. A pixel is so
+// small a step in the world that the rounding of a place far from the origin
+// moves the middle of a texel by half a millimetre.
+LitGrid litGridAt(vec2 uv, vec2 size, vec3 p) {
+  LitGrid g;
+  g.texel = 1.0 / size;
+  g.at = litUpper(uv) * size;
+  g.dx = dFdx(g.at);
+  g.dy = dFdy(g.at);
+  g.turned = litTurned(g.at, size, g.dx, g.dy);
+  vec3 px = dFdx(p), py = dFdy(p);
+  g.u = (px * g.dy.y - py * g.dx.y) * g.turned;
+  g.v = (py * g.dx.x - px * g.dy.x) * g.turned;
+  g.footprint = max(length(g.dx), length(g.dy));
+  return g;
+}
+
+// The way in texels to the middle of the texel, which gives all of its pixels
+// one place. It ends where a texel gets smaller than a pixel.
+vec2 litToMiddle(LitGrid g) {
+  return (floor(g.at) + 0.5 - g.at) * (1.0 - smoothstep(0.7, 1.4, g.footprint));
+}
+
+// The place in the world [to] texels away.
+vec3 litTexelAt(LitGrid g, vec3 p, vec2 to) { return p + g.u * to.x + g.v * to.y; }
+
+// Eight places in a texel around its middle, each in a row and a column of its
+// own. The share of them in a shadow is that of the texel. It changes evenly
+// when the edge of the shadow moves over the texel.
+const int LIT_PARTS = 8;
+vec2 litPart(int i) { return (vec2(float(i), float((i * 3 + 1) & 7)) - 3.5) / 8.0; }
+
 float litNoise(vec2 cell) {
   return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.547);
 }

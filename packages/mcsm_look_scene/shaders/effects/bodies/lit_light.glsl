@@ -171,10 +171,10 @@ vec4 litHardShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, bool sol
 float litSkin(float soft) {
   float levels = float((Scene.lookSkin >> 8u) & 15u);
   float least = 1.0 - float(Scene.lookSkin & 255u) / 255.0;
-  // The step between two levels has a small width. A hard one would turn the
-  // rounding of the place in a texel into speckles.
+  // The way from one level to the next is long. A short one makes the texels of
+  // a character that moves flash and turns rounding into speckles.
   float at = soft * levels;
-  return mix(least, 1.0, levels > 0.0 ? (floor(at) + smoothstep(0.42, 0.58, fract(at))) / levels : soft);
+  return mix(least, 1.0, levels > 0.0 ? (floor(at) + smoothstep(0.0, 1.0, fract(at))) / levels : soft);
 }
 #endif
 
@@ -191,7 +191,14 @@ vec4 litKeyShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, vec3 toX,
     // What stands farther away than a character is large, such as a house,
     // gives its whole shadow.
     vec3 place = litPlace(g, cells, position, 0);
-    float far = litHardShadow(g, cells, position + LightEnv.sLightEnvKeyDirection, vec3(0.0), true).w;
+    // The parts of the texel each take one compare.
+    LitGrid still = g;
+    still.u = still.v = vec3(0.0);
+    float far = 0.0;
+    for (int i = 0; i < LIT_PARTS; i++) {
+      far += litHardShadow(still, cells, litTexelAt(g, place, litPart(i) / cells.per) + LightEnv.sLightEnvKeyDirection, vec3(0.0), true).w;
+    }
+    far /= float(LIT_PARTS);
     float own = litSkin(cascadeShadow(place, place + toX, place + toY));
     return vec4(litHardShadow(g, cells, place, side, false).rgb, far * own);
   }
@@ -382,12 +389,10 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   contact = pow(max(ambientOcclusion(gl_FragCoord.xy), 0.001), float(Scene.lookWater >> 24u) / 63.0);
 #else
   if (standardDraws(STANDARD_HBAO)) {
-    vec2 way = vec2(0.0);
-    if (g.footprint < 0.7) way = clamp(litWay(g, floor(g.at) + 0.5 - g.at), vec2(-400.0), vec2(400.0));
     float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
     // The game's depth is a share of the camera's reach.
     bool hidden;
-    float seen = viewOpen(way, depth.w * Camera.sCameraFar, max(scale, 1.0), hidden);
+    float seen = viewOpen(g, depth.w * Camera.sCameraFar, max(scale, 1.0), hidden);
 #if CIN_LIGHTING
     contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
 #else

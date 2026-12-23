@@ -5,35 +5,45 @@
 // The depth that a texel [c] of the occlusion holds.
 float viewDepth(vec4 c) { return exp2(dot(c.yz, vec2(255.0, 1.0)) / 255.0 * 16.0) - 1.0; }
 
-// The open share at the place [way] pixels away on the plane of the pixel, or
-// -1 where the view shows something else there. [turn] is the slope of the
-// depth and [scale] the pixels of the view to a side of one of the occlusion.
-float openAt(vec2 way, float depth, vec2 turn, float scale) {
+// The open share at the place [way] pixels away on the plane of the pixel and in
+// y how sure it is, 0 where the view shows something else there. [turn] is the
+// slope of the depth and [scale] the pixels of the view to a side of one of the
+// occlusion. The way holds for a view without perspective. The depth there
+// gives the true one, which is the same place for every pixel of a texel.
+vec2 openAt(vec2 way, float depth, vec2 turn, float scale) {
   ivec2 last = textureSize(view_occlusion, 0) - 1;
-  vec2 at = (gl_FragCoord.xy + way - 0.5) / scale, base = floor(at), part = at - base;
-  float there = max(depth + dot(turn, way), 0.01), sum = 0.0, all = 0.0;
+  float there = max(depth + dot(turn, way), 0.01);
+  vec2 at = (gl_FragCoord.xy + way * depth / there - 0.5) / scale, base = floor(at), part = at - base;
+  float sum = 0.0, all = 0.0;
   float off = 0.006 * there + 0.012 + 0.75 * scale * (abs(turn.x) + abs(turn.y));
   for (int i = 0; i < 4; i++) {
     ivec2 to = ivec2(i & 1, i >> 1);
     vec4 c = texelFetch(view_occlusion, clamp(ivec2(base) + to, ivec2(0), last), 0);
     vec2 near = mix(1.0 - part, part, vec2(to));
-    float weight = (near.x * near.y + 0.001) * step(abs(viewDepth(c) - there), off);
+    float weight = (near.x * near.y + 0.001) * (1.0 - smoothstep(0.8, 1.2, abs(viewDepth(c) - there) / off));
     sum += c.x * weight;
     all += weight;
   }
-  return all > 0.0 ? sum / all : -1.0;
+  return vec2(sum / max(all, 0.0001), all > 0.01 ? 1.0 : 0.0);
 }
 
-// The open share of the texel whose middle is [middle] pixels away. [depth] is
-// that of the pixel. A strip of a texel at a seam can have its middle behind the
-// other thing, which [hidden] tells. The place as far to the other side is on the
-// wall itself.
-float viewOpen(vec2 middle, float depth, float scale, out bool hidden) {
-  vec2 turn = vec2(dFdx(depth), dFdy(depth));
-  float open = openAt(middle, depth, turn, scale);
-  hidden = open < 0.0;
-  if (hidden) open = openAt(-middle, depth, turn, scale);
-  return open < 0.0 ? 1.0 : open;
+// The open share of the texel of [g]. [depth] is that of the pixel. The middle
+// of a texel can be behind another thing, which [hidden] tells. The mean of the
+// other places in the texel that the view shows is for the whole texel then. A
+// strip that shows none of them has its own place.
+float viewOpen(LitGrid g, float depth, float scale, out bool hidden) {
+  vec2 turn = vec2(dFdx(depth), dFdy(depth)), to = litToMiddle(g);
+  vec2 open = openAt(litWay(g, to), depth, turn, scale);
+  hidden = open.y <= 0.0;
+  if (!hidden) return open.x;
+  open = vec2(0.0);
+  for (int i = 0; i < LIT_PARTS; i++) {
+    vec2 at = openAt(litWay(g, to + litPart(i)), depth, turn, scale);
+    open += vec2(at.x * at.y, at.y);
+  }
+  if (open.y > 0.0) return open.x / open.y;
+  open = openAt(vec2(0.0), depth, turn, scale);
+  return open.y > 0.0 ? open.x : 1.0;
 }
 
 // The factor of the light for the open share [open]. It is 0.38 at a seam and

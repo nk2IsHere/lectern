@@ -82,6 +82,10 @@ abstract final class LookPrograms {
   static const sky = 'mesh/mesh_sky_display.frag';
   static const caster = 'shadow/caster.frag';
   static const occlusion = 'shadow/occlusion.frag';
+
+  /// [occlusion] for a character in the light of a look, with one value for
+  /// each texel of its skin.
+  static const occlusionTexels = 'shadow/occlusion.TEXELS_1.frag';
   static const occlusionDepth = 'shadow/occlusion_depth.frag';
   static const occlusionLinear = 'shadow/occlusion_depth.LINEAR_1.frag';
   static const occlusionLinearSolid =

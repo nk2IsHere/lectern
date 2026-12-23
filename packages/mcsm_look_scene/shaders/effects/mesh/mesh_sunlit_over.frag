@@ -219,7 +219,7 @@ void main() {
   float a = material_params.misc.w > 0.5 ? d.a * vc.a * material_params.lm.z : 1.0;
   if (material_params.mode.z > 0.5 && a <= material_params.lm.y) discard;
   float f0 = material_params.aux.w, most = material_params.spec_color.w / 1080.0;
-  LitGrid g = sunlitGrid(uv, diffuseSize(), p);
+  LitGrid g = litGridAt(uv, diffuseSize(), -TtFrame(v_viewvector));
   vec2 per = sunlitCells(g);
   vec3 cell = mix(sunlitCell(g, per, p), p, smoothstep(0.7, 1.4, g.footprint));
   // The lean of the pane. Each block has its own and a soft wave in it.
@@ -265,7 +265,7 @@ void main() {
   if (material_params.mode.z > 0.5 && a <= material_params.lm.y) discard;
   SunlitValues v = sunlitValues();
   vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
-  LitGrid g = sunlitGrid(uv, diffuseSize(), p);
+  LitGrid g = litGridAt(uv, diffuseSize(), -TtFrame(v_viewvector));
   // The texel's roughness and its lean are those of mesh_sunlit.
   vec2 cell = floor(g.at) + 0.5;
   float here = litHeight(toLight(diffuseLevel(cell * g.texel, 0.0).rgb));

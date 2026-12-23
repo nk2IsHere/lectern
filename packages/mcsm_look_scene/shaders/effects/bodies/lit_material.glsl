@@ -33,19 +33,7 @@ bool litEmits(LitGrid g) {
 }
 
 LitGrid litGrid(SurfaceIn s, vec3 position) {
-  LitGrid g;
-  vec2 size = vec2(textureSize(Sampler_sMaterialInput0, 0).xy);
-  g.texel = 1.0 / size;
-  g.at = litUpper(standardCoordinates(s, STANDARD_FIELD_BASE)) * size;
-  vec2 dx = dFdx(g.at), dy = dFdy(g.at);
-  g.dx = dx;
-  g.dy = dy;
-  vec3 px = dFdx(position), py = dFdy(position);
-  g.turned = litTurned(g.at, size, dx, dy);
-  g.u = (px * dy.y - py * dx.y) * g.turned;
-  g.v = (py * dx.x - px * dy.x) * g.turned;
-  g.footprint = max(length(dx), length(dy));
-  return g;
+  return litGridAt(standardCoordinates(s, STANDARD_FIELD_BASE), vec2(textureSize(Sampler_sMaterialInput0, 0).xy), position);
 }
 
 // The texel of the base texture at [at] in texels, from mip level [level].
