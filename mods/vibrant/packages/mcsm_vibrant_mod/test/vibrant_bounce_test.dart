@@ -190,23 +190,21 @@ scenes:
       return mark == 0 ? null : g.words[g.marksAt + (mark - 1) * 2 + 1];
     }
 
-    var small = 0;
     for (final (x, y) in const [
       (1.25, 1.25), (1.75, 1.25), (1.25, 1.75), (1.75, 1.75), //
       (3.25, 1.25), (3.25, 2.25), (3.75, 2.25), //
     ]) {
-      final word = sides(x, y, 1.2);
-      if (word == null) continue;
-      small++;
-      expect(word & BounceGrid.thin, isNot(0), reason: '$x $y');
+      expect(sides(x, y, 1.2), isNull, reason: '$x $y');
+      // The wall behind keeps its open side, the one towards +z.
+      expect(sides(x, y, 0.8)! >> BounceGrid.maskAt & 16, 16);
     }
-    expect(small, greaterThan(0));
     for (final (x, y, z) in const [
-      (2.25, 2.25, 0.8), (0.2, 0.2, 0.8), (1.6, 1.5, 0.8), //
+      (2.25, 2.25, 0.8), (0.2, 0.2, 0.8), //
       (5.25, 1.25, 1.2), (5.75, 1.75, 1.2), //
     ]) {
-      expect(sides(x, y, z)! & BounceGrid.thin, 0, reason: '$x $y $z');
+      expect(sides(x, y, z), isNotNull, reason: '$x $y $z');
     }
+    expect(sides(5.25, 1.25, 0.8)! >> BounceGrid.maskAt & 16, 0);
   });
 
   test('a pane has a mark without sides and the sky has none', () {

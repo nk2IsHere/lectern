@@ -486,9 +486,7 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   middle of the texel, and turns it evenly to 0.38 of the light at a seam. Steps would draw rings on a large plain wall.
   What the depth cannot show, such as the foot of a wall behind a ledge, comes from the cells of the bounce light. The
   word of an open cell tells which of the 26 cells around it are blocks (`gi_cells.comp`), thus one read is enough. A
-  texel takes the distance to the next block that stands on its plane (`blockOpen`). A cell in which the surfaces
-  reach less than half of its width on two axes, as with a button, a torch or a post, fills no block and counts as open
-  (`BounceGrid.thin`). Where a thing hides the middle of
+  texel takes the distance to the next block that stands on its plane (`blockOpen`). Where a thing hides the middle of
   the texel, the place as far to the other side counts. A cell can reach a little past the side of its block, and a texel
   in this rim whose middle is hidden is at the foot of the block. Without both a strip at a seam shows as a bright line.
   The occlusion holds the depth in units of length, while the depth of `mesh_lit` is a share of the camera's reach. The
@@ -828,7 +826,9 @@ lamps that are baked into them.
 
 - **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets
   that the scene draws (`LookInputs.meshes`). It cuts the played part of the scene, from the places of its agents, into
-  cells of a half, one or two blocks that line up with the blocks. A cell just inside of a surface has its colour. Each
+  cells of a half, one or two blocks that line up with the blocks. A cell just inside of a surface has its colour. A cell in which a
+  small thing stands alone, such as a button, a torch or a post, stays empty, else the wall behind it would lose its light
+  and its neighbours would get the contact of a whole block (`_isThin`). Each
   of its sides towards the open has a number. Grass and flowers have no cells. Glass lets rays through and tints them.
   Ten million cells take two to seven seconds on an M2 Pro in the debugger. The cut scene is kept in the player's data
   folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 256 MB. The file's name changes with the meshes,

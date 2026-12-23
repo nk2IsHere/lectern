@@ -25,7 +25,7 @@ float bounceAt(vec3 p) {
 int sideOf(ivec3 c, int k) {
   if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(cb4.voxelCounts.xyz)))) return -1;
   uint word = texelFetch(giCells, c, 0).x, open = word >> 26;
-  return (open >> k & 1u) == 0u ? -1 : int(word & 0x1ffffffu) + bitCount(open & ((1u << k) - 1u));
+  return (open >> k & 1u) == 0u ? -1 : int(word & 0x3ffffffu) + bitCount(open & ((1u << k) - 1u));
 }
 
 // The light that comes to a surface at [p] that faces along [n], as the

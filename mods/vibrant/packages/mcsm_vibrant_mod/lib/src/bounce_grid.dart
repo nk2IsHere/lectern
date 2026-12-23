@@ -16,9 +16,8 @@ import 'package:vector_math/vector_math_64.dart';
 /// follow at [marksAt]. The first has the square roots of red, green, blue and
 /// of a sixteenth of the emission in a byte each. The second is the number of
 /// the first open side with the mask of the open sides above bit [maskAt], or
-/// [glass]. It has the bit [thin] when a small thing such as a button or a post
-/// stands in the cell, which fills no block. One word per side follows at
-/// [sidesAt], its cell with the side above bit [sideAt].
+/// [glass]. One word per side follows at [sidesAt], its cell with the side
+/// above bit [sideAt].
 class BounceGrid {
   /// The cells of [words], as [of] made them.
   BounceGrid({
@@ -42,7 +41,7 @@ class BounceGrid {
   /// The number of open sides.
   final int sides;
 
-  static const maskAt = 26, sideAt = 28, glass = 0x3ffffff, thin = 1 << 25;
+  static const maskAt = 26, sideAt = 28, glass = 0x3ffffff;
 
   int get cells => nx * ny * nz;
 
@@ -190,7 +189,9 @@ class _Builder {
   /// The least way that the surfaces of a block take in its cell on two axes.
   static const _wide = 0.5;
 
-  /// Whether what stands in the cell of the mark [id] fills no block.
+  /// Whether a small thing such as a button, a torch or a post stands alone in
+  /// the cell of the mark [id]. As a block it would close the wall behind it,
+  /// whose light and contact would then differ from the wall around.
   bool _isThin(int id) {
     var wide = 0;
     for (var a = 0; a < 3; a++) {
@@ -298,7 +299,7 @@ class _Builder {
     var marks = 0;
     for (var id = 1; id <= _marks; id++) {
       final o = id * _fields;
-      if (_sums[o] + _sums[o + 5] >= least) kept[id] = ++marks;
+      if (_sums[o] + _sums[o + 5] >= least && !_isThin(id)) kept[id] = ++marks;
     }
     for (var c = 0; c < n; c++) {
       final id = _markOf[c];
@@ -337,10 +338,7 @@ class _Builder {
         mask |= 1 << k;
         sideWords.add(c | k << BounceGrid.sideAt);
       }
-      markWords[at + 1] =
-          first |
-          (_isThin(id) ? BounceGrid.thin : 0) |
-          mask << BounceGrid.maskAt;
+      markWords[at + 1] = first | mask << BounceGrid.maskAt;
     }
     final words = Uint32List(n + markWords.length + sideWords.length);
     for (var c = 0; c < n; c++) {

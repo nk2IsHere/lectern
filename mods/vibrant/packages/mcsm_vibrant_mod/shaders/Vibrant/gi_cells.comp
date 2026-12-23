@@ -1,9 +1,8 @@
 #version 460
 // Writes a word for each cell into a volume that the surfaces read
-// (bounce_grid.dart). A marked cell has the second word of its mark there. A cell
+// (bounce_grid.dart). A block has the second word of its mark there. A cell
 // without an open side has 0 in the six bits from bit 26 on. Its other bits tell
-// which of the 26 cells around it are blocks, along x first, then y and z. A
-// cell with a button or a post (bit 25) counts as none.
+// which of the 26 cells around it are blocks, along x first, then y and z.
 precision highp float;
 precision highp int;
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
@@ -31,8 +30,7 @@ void main() {
     for (int i = 0; i < 27; i++) {
       ivec3 q = c + ivec3(i % 3, i / 3 % 3, i / 9) - 1;
       if (i == 13 || any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, n))) continue;
-      uint sides = sidesOf(q, n);
-      if (sides != 0u && (sides >> 25 & 1u) == 0u) word |= 1u << (i < 13 ? i : i - 1);
+      if (sidesOf(q, n) != 0u) word |= 1u << (i < 13 ? i : i - 1);
     }
   }
   imageStore(giCells, c, uvec4(word, 0u, 0u, 0u));
