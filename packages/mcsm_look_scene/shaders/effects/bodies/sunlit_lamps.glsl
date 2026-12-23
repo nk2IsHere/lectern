@@ -90,6 +90,8 @@ LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 
     vec3 colour = glowing.colour[i].rgb;
     float most = max(colour.r, max(colour.g, max(colour.b, 0.0001)));
     vec3 light = colour * pow(max(colour / most, vec3(0.001)), vec3(1.4 * x)) * (strength * open);
+    // A wall right beside a lamp stays below white, with the lamp's colour.
+    light /= 1.0 + 0.35 * max(light.r, max(light.g, light.b));
     // A lamp on a wall lights the wall around it too, as its flame is no
     // point and the room sends light back.
     sum.light += light * mix(clamp(dot(l, soft), 0.0, 1.0), 1.0, 0.4);

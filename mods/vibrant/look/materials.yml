@@ -104,7 +104,7 @@ materials:
   - {match: ['*lavaBubbles*', '*LavaBubbles*'], roughness: 0.6, emissive: 2, from: 0.4}
   - {match: ['*lava*', '*Lava*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.5, 0.15], strength: 3.5, reach: 9}}
   - {match: ['tile_magma*'], roughness: 0.6, emissive: 1.6, from: 0.4, lamp: {colour: [1.0, 0.4, 0.12], strength: 1.5, reach: 5}}
-  - {match: ['fx_mcFireLarge*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.62, 0.25], strength: 3, reach: 8, at: 0.3}}
+  - {match: ['fx_mcFireLarge*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.54, 0.2], strength: 3, reach: 8, at: 0.3}}
   - {match: ['fx_*ire*'], roughness: 0.6, emissive: 2, from: 0.4}
   - {match: ['fx_*ortal*', 'tile_portal*', 'obj_portal*'], roughness: 0.2, emissive: 2, from: 0.2}
   - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*', 'obj_pumpkinFaceOn'], roughness: 0.8, emissive: 2, from: 0.65, lamp: {colour: [1.0, 0.68, 0.3], strength: 2.5}}

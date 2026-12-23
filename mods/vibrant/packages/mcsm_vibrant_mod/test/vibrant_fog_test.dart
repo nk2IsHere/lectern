@@ -204,19 +204,14 @@ void main() {
       scene,
       displayValues: false,
     ).fog;
-    expect(of('adv_rivalTownTreasureRoom').sun, 1);
+    const unlisted = 'adv_unlisted';
+    expect(of(unlisted).sun, 1);
     // The rooms of the group have clear air, also with a fog of the scene.
     expect(of('adv_orderHallTreasureRoom201').scatteringOf(0.1, 0, 1), 0);
-    expect(
-      of('adv_keyArt201').density,
-      lessThan(of('adv_rivalTownTreasureRoom').density),
-    );
+    expect(of('adv_keyArt201').density, lessThan(of(unlisted).density));
     // The lamps of a night have a stronger halo than those of a scene without
     // a mood.
-    expect(
-      of('adv_beaconTownAlley').lamps,
-      greaterThan(of('adv_rivalTownTreasureRoom').lamps),
-    );
+    expect(of('adv_beaconTownAlley').lamps, greaterThan(of(unlisted).lamps));
     expect(of('adv_beaconTown').set('no_value', 1), isFalse);
   });
 
