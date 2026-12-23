@@ -1,7 +1,8 @@
 # A fair at night whose lamps were baked into its textures. Its lamps light it anew in warm pools against a cool, dark
 # street. The rest of the baked light stays for lamps out of the table.
 bloom: {bright: 0, highlights: 0.3, glow: 3, core: 4}
-grade: {share: 0.35, saturation: 1.25}
+grade: {share: 0.35, contrast: 1, saturation: 1.25}
+exposure: {compensation: 0}
 light: {through: 0.6, blocks: 1.1, faces_blocks: 0.5}
 shadow: {skin: 0.6}
 fog: {density: 0.0012, scene_share: 0, height_falloff: 0.02, sun: 0.3, ambient: 0, whiten: 0, anisotropy: 0.8, clear: 0.35, lamps: 2, distance: 120, sky: 0}

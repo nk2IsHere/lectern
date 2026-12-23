@@ -89,11 +89,11 @@ shadow:
   contrast: 3.0
 exposure:
   # A correction in stops that always applies.
-  compensation: 0.0
+  compensation: -0.3
   # The log2 luminance of a scene that needs no adaptation.
   key: -1.5
   # The share of the difference to the key that the adaptation removes, with its lowest and highest result in stops.
-  adaptation: 0.25
+  adaptation: 0.1
   lowest: -0.1
   highest: 0.25
   # The speed of the adaptation per second towards a brighter and a darker scene.
@@ -104,11 +104,11 @@ grade:
   # original ones give a deep black and dark corners.
   share: 0.7
   # The power of the brightness around a middle grey and the factor of the colour.
-  contrast: 1.0
-  saturation: 1.0
+  contrast: 1.1
+  saturation: 1.35
   # The brightness from which the curve bends towards white, below 1. White blocks in the sun keep their texture with
   # it.
-  shoulder: 0.45
+  shoulder: 0.5
   # The light of black for red, green and blue. Black in the real look is a dark blue.
   lift: [0.004, 0.005, 0.009]
 fog:

@@ -1,5 +1,5 @@
-# A low sun with a warm haze towards it and beams between houses.
-fog: {sun: 4.0, ambient: 0.25}
-light: {sun: 1.05, blocks: 0.6, ambient: [1.5, 1.55, 1.7]}
-grade: {share: 0.85, shoulder: 0.35, lift: [0.006, 0.006, 0.011]}
-sky: {halo: 1.6, halo_colour: [1.0, 0.62, 0.3], halo_size: 1.4, horizon: [0.75, 0.46, 0.22], haze: 0.18, haze_from: 60}
+# A low sun that makes walls golden beside a blue shade, with a warm haze towards it and beams between houses.
+light: {sun: 1.85, sun_height: 18, sun_tint: [1.4, 1.0, 0.55], ambient: [1.08, 1.35, 2.14], blocks: 0.7}
+fog: {sun: 9.0, whiten: 0, ambient: 0.1}
+grade: {share: 0.9, shoulder: 0.4, lift: [0.006, 0.006, 0.011]}
+sky: {halo: 2.4, halo_colour: [1.0, 0.5, 0.18], halo_size: 1.4, horizon: [0.95, 0.42, 0.12], haze: 0.12, haze_from: 60}
