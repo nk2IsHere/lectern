@@ -135,6 +135,8 @@ materials:
   - {match: ['obj_anvil*', 'obj_hopper*', 'obj_cauldron*'], metalness: 0.4, roughness: [0.35, 0.65], relief: 0.3}
   # A worn helmet has texels as large as those of a face, whose bevels would shine as lines.
   - {match: ['obj_helmetDiving*'], metalness: 0.35, roughness: [0.5, 0.7], relief: 0}
+  # The tools of wood and stone, and the statues that hold a sword.
+  - {match: ['obj_swordWood*', 'obj_axeWood*', 'obj_pickaxeWood*', 'obj_axeStone*', 'obj_pickaxeStone*', 'obj_swordStatue*', 'obj_swordRack*'], roughness: 0.85, relief: 0.2}
   - {match: ['obj_sword*', 'obj_axe*', 'obj_pickaxe*', 'obj_helmet*', 'obj_chestplate*', 'obj_shield*'], metalness: 0.4, roughness: [0.3, 0.6], relief: 0.2}
   - {match: ['tile_track*'], metalness: 0.4, roughness: [0.4, 0.8], relief: 0.4}
 

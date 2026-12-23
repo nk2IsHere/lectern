@@ -350,8 +350,9 @@ void main() {
   if (v.emissive > 0.0) {
     // A texel keeps its hue and its place among the others up to the white of
     // the screen, as a plain clip there would make a portal or a lamp one bright
-    // area. A deep orange such as that of lava is clipped, which makes it
-    // yellow. Most of the hue is the one that the texel has in the original,
+    // area. A deep orange such as that of lava takes a quarter of that clip,
+    // which makes it hot. All of it would turn red lava yellow. Most of the hue
+    // is the one that the texel has in the original,
     // whose lamps and grey textures have their colour from the light and the
     // glow on them.
     vec3 shines = albedo * v.emissive;
@@ -370,7 +371,7 @@ void main() {
     shines *= mix(1.0, 1.7, hot);
     most = max(shines.r, max(shines.g, max(shines.b, 0.0001)));
     float tone = most < 0.5 ? most : 0.5 + 0.6 * (1.0 - exp((0.5 - most) / 0.6));
-    shines = mix(shines * (tone / most), min(shines, vec3(1.0)), deep);
+    shines = mix(shines * (tone / most), min(shines, vec3(1.0)), 0.25 * deep);
     float lit = smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b)));
     light = mix(light, shines, lit);
     own = mix(own, shines, lit);

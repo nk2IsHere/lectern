@@ -676,7 +676,8 @@ they never need. Every other set draws with the form 0.
   the original game lies on them too. A stage beam or a projector's cone needs a high value, 14 in the hall of the
   town fair. The dark texels of a glowing block get less of it, and what lies behind a beam gets all of it. The
   texels of a glowing block keep their contrast and most of the hue that they have in the original, whose lamps get it
-  from the light and the glow on them. A deep orange is clipped, which makes lava yellow.
+  from the light and the glow on them. A deep orange is clipped by a quarter, which makes
+  lava hot and leaves it red-orange.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
   read at the middle of the texel, the occlusion only when that pixel is on the same side. The occlusion pass reads the
   original's shadow maps for the characters and the sets with the shipped light alone (`readsOcclusion`), and its filters
