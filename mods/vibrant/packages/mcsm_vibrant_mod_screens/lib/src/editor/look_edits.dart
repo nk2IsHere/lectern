@@ -55,6 +55,17 @@ class LookEdits {
   /// Whether the file holds an edit.
   bool get isEmpty => _all.isEmpty;
 
+  /// The edit of [key] in [name], or null for none.
+  Object? valueOf(EditTarget target, String name, String key) {
+    final (section, field) = _split(key);
+    final own = _of(target, name)?[section];
+    return field == null
+        ? own
+        : own is _Values
+        ? own[field]
+        : null;
+  }
+
   /// The number of values edited in [name], a scene or a mood.
   int countOf(EditTarget target, String name) {
     var n = 0;

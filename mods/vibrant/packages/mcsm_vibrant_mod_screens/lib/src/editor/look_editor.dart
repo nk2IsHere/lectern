@@ -320,31 +320,77 @@ class _LookEditorState extends State<LookEditor> {
     );
   }
 
-  /// The time of day on the screen, which makes another light of the mood.
-  Widget _times(String scene, LookLayers layers) {
+  /// The time and the edited direction of the sun at the start of a drag of the
+  /// clock.
+  LookTime _timeFrom = LookTime.day;
+  Object? _sunFrom;
+
+  /// The clock of the scene on the screen, which makes another light of the
+  /// mood.
+  Widget _clock(String scene, LookLayers layers) {
     final now = layers.time;
     if (now == null) {
       return const Text('This mood has no time of day.', style: _small);
     }
-    return SegmentedButton<LookTime>(
-      showSelectedIcon: false,
-      style: _segments,
-      segments: const [
-        ButtonSegment(value: LookTime.day, label: Text('Day')),
-        ButtonSegment(value: LookTime.evening, label: Text('Evening')),
-        ButtonSegment(value: LookTime.night, label: Text('Night')),
-      ],
-      selected: {now},
-      onSelectionChanged: (s) => _change(() {
-        _edits.begin();
-        final shot = _target == EditTarget.shot;
+    final shot = _target == EditTarget.shot;
+    final target = shot ? EditTarget.shot : EditTarget.scene;
+    final name = shot ? _shot ?? _newShot : scene;
+    void begin() {
+      _edits.begin();
+      _timeFrom = now;
+      _sunFrom = _edits.valueOf(target, name, 'relight.toward');
+    }
+
+    void go(LookTime to) => _change(() {
+      _set(
+        target,
+        name,
+        'time',
+        LookTime.named[to.name] == to ? to.name : to.hour,
+      );
+      // A sun that the person placed goes on from there, on the same side.
+      _edits.remove(target, name, 'light.sun_height');
+      if (_sunFrom case final List l) {
         _set(
-          shot ? EditTarget.shot : EditTarget.scene,
-          shot ? _shot ?? _newShot : scene,
-          'time',
-          s.first.name,
+          target,
+          name,
+          'relight.toward',
+          LookTimes.lowered(l, _timeFrom, to),
         );
-      }),
+      }
+    });
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClockRow(
+          key: const ValueKey('Time of Day'),
+          time: now,
+          edit: RowEdit(
+            value: null,
+            edited: _edits.valueOf(target, name, 'time') != null,
+            covered: false,
+            begin: begin,
+            set: (_) {},
+            reset: () => _change(() {
+              _edits
+                ..begin()
+                ..remove(target, name, 'time');
+            }),
+          ),
+          onChanged: go,
+        ),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final MapEntry(:key, :value) in LookTime.named.entries)
+              _chip(_named(key), value == now, () {
+                begin();
+                go(value);
+              }),
+          ],
+        ),
+      ],
     );
   }
 
@@ -406,7 +452,7 @@ class _LookEditorState extends State<LookEditor> {
         children: [
           _moodPicker(scene, layers.mood),
           const SizedBox(height: 8),
-          _times(scene, layers),
+          _clock(scene, layers),
           const SizedBox(height: 10),
           _targets(layers),
           if (_shot != null && target != EditTarget.shot)

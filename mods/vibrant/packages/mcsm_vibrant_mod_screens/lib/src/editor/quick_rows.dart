@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart' show LookTime;
 
 import 'field_rows.dart';
 import 'look_fields.dart';
@@ -191,6 +192,104 @@ class _WarmthRowState extends State<WarmthRow> {
       }),
     );
   }
+}
+
+/// The slider of the time of day from midnight to midnight, over a strip with
+/// the colours of the sky.
+class ClockRow extends StatelessWidget {
+  const ClockRow({
+    super.key,
+    required this.time,
+    required this.edit,
+    required this.onChanged,
+  });
+  final LookTime time;
+  final RowEdit edit;
+  final ValueChanged<LookTime> onChanged;
+
+  /// The steps of the slider in an hour.
+  static const _steps = 4;
+
+  static const _night = Color(0xFF1B2350),
+      _low = Color(0xFFE08A50),
+      _day = Color(0xFF6FA8E8);
+
+  /// The hour as a clock shows it.
+  static String shown(LookTime t) {
+    final minutes = (t.hour * 60).round();
+    return '${minutes ~/ 60}:${'${minutes % 60}'.padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SizedBox(
+        height: 24,
+        child: Row(
+          children: [
+            const Tooltip(
+              message:
+                  'Changes the light, the sky and the fog of the mood\nand the '
+                  'height of the sun. The sun stays on its side.',
+              child: Text(
+                'Time of Day',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+            const Spacer(),
+            if (edit.edited)
+              IconButton(
+                padding: EdgeInsets.zero,
+                iconSize: 15,
+                tooltip: 'Take this change back',
+                onPressed: edit.reset,
+                icon: const Icon(Icons.replay),
+              ),
+            Text(
+              shown(time),
+              style: const TextStyle(fontSize: 13, color: Color(0xFFD8DCE3)),
+            ),
+          ],
+        ),
+      ),
+      Container(
+        height: 6,
+        margin: const EdgeInsets.symmetric(horizontal: _inset),
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(3)),
+          gradient: LinearGradient(
+            colors: [_night, _night, _low, _day, _day, _low, _night, _night],
+            stops: [0, 0.19, 0.27, 0.375, 0.67, 0.77, 0.875, 1],
+          ),
+        ),
+      ),
+      SizedBox(
+        height: 22,
+        child: SliderTheme(
+          data: const SliderThemeData(
+            trackHeight: 2,
+            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 6),
+            overlayShape: RoundSliderOverlayShape(overlayRadius: _inset),
+          ),
+          child: Slider(
+            value: time.hour,
+            max: 24,
+            onChangeStart: (_) => edit.begin(),
+            // The end of the slider is the last moment of the day, as 24
+            // would be its start.
+            onChanged: (h) => onChanged(
+              LookTime(math.min((h * _steps).round() / _steps, 23.99)),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+    ],
+  );
+
+  /// The way from the edge of the slider to its track
+  static const _inset = 10.0;
 }
 
 /// A pad with the horizon at its lower edge on which the sun is dragged to its

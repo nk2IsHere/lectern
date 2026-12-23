@@ -6,14 +6,14 @@ import 'package:test/test.dart';
 /// The day, the evening and the night of a mood.
 void main() {
   const scenes = '''
-adv_a: {mood: garden, sky: {haze: 3}, relight: {toward: [3, 4, 0]}}
+adv_a: {mood: garden, sky: {haze: 3}, relight: {toward: [0.6, 0.8, 0]}}
 adv_b: {mood: garden, time: night, sky: {haze: 4}}
 adv_c: {mood: cellar}
 ''';
   String read(String f) => switch (f) {
     'scenes.yml' => scenes,
     'moods/garden.yml' =>
-      'time: day\nlight: {sun: 2, sun_tint: [1, 1, 1]}\nsky: {share: 1, haze: 1}\n'
+      'time: day\nlight: {sun: 2, sun_tint: [1, 1, 1]}\nfog: {density: 1}\nsky: {share: 1, haze: 1}\n'
           'times: {night: {fog: {density: 9}}}',
     'moods/cellar.yml' => 'light: {sun: 0}',
     _ => '',
@@ -27,7 +27,7 @@ adv_c: {mood: cellar}
     expect((day.time, at(day, 'light.sun')), (LookTime.day, 2));
     final night = of('adv_a', 'scenes: {adv_a: {time: night}}');
     expect(night.time, LookTime.night);
-    expect(at(night, 'light.sun'), closeTo(0.64, 1e-9));
+    expect(at(night, 'light.sun'), closeTo(0.44, 1e-9));
     expect(at(night, 'sky.stars'), greaterThan(1));
     expect(at(night, 'fog.density'), 9);
     // The scene's own values belong to its day, but for the side of the sun.
@@ -46,7 +46,7 @@ adv_c: {mood: cellar}
     const edits =
         'scenes: {adv_a: {time: night}}\n'
         'moods: {garden: {light: {sun: 4}}, garden/night: {fog: {start: 6}}}';
-    expect(at(of('adv_a', edits), 'light.sun'), closeTo(1.28, 1e-9));
+    expect(at(of('adv_a', edits), 'light.sun'), closeTo(0.88, 1e-9));
     expect(at(of('adv_a', edits), 'fog.start'), 6);
     expect(at(of('adv_b', edits), 'fog.start'), 6);
     expect(of('adv_a', edits).moodEntry, 'garden/night');
@@ -73,10 +73,77 @@ adv_c: {mood: cellar}
     }
   });
 
+  test('the light turns without a jump through a whole day', () {
+    for (final name in ['adv_a', 'adv_b']) {
+      Map<String, Object?>? last;
+      for (var m = 0; m <= 1440; m += 3) {
+        final l = of(
+          name,
+          'scenes: {$name: {time: ${m == 1440 ? 0 : m / 60}}}\n'
+          'moods: {garden/17.25: {fog: {density: 3}}, garden/night: {sky: {haze: 7}}}',
+        );
+        final now = l.values().map((k, v) => MapEntry(k, v.$1));
+        for (final k in {...?last?.keys, if (last != null) ...now.keys}) {
+          final a = last![k], b = now[k];
+          for (final (x, y) in switch ((a, b)) {
+            (final num x, final num y) => [(x, y)],
+            (final List x, final List y) => [
+              for (var i = 0; i < x.length; i++) (x[i] as num, y[i] as num),
+            ],
+            _ => const <(num, num)>[],
+          }) {
+            final most = k == 'light.sun_height' ? 2.0 : 1.2;
+            expect((x - y).abs(), lessThan(most), reason: '$name $k at $m');
+          }
+        }
+        last = now;
+      }
+    }
+  });
+
+  test('the edits of an hour hold there and fade to the next ones', () {
+    LookLayers hour(Object t) => of(
+      'adv_a',
+      'scenes: {adv_a: {time: $t}}\n'
+          'moods: {garden: {water: {depth: 1}}, '
+          'garden/17.00: {water: {depth: 5}}, garden/18.00: {water: {depth: 9}}}',
+    );
+    expect(at(hour(17), 'water.depth'), 5);
+    expect(at(hour(18), 'water.depth'), 9);
+    expect(at(hour(17.5), 'water.depth'), inExclusiveRange(5, 9));
+    expect(at(hour(16.5), 'water.depth'), inExclusiveRange(1, 5));
+    expect(at(hour(12), 'water.depth'), 1);
+    expect(at(hour(14), 'water.depth'), 1);
+    expect(at(hour(0), 'water.depth'), 1);
+    expect(hour(17).moodEntry, 'garden/17.00');
+    expect(hour(14).moodEntry, 'garden');
+  });
+
+  test('the sun goes down, and the moon comes up at another hour', () {
+    double up(double h) => LookTimes.heightAt(LookTime(h));
+    expect((up(12), up(18.5), up(0)), (48, 13, 42));
+    expect(up(17), greaterThan(up(18)));
+    expect(up(19.8), 4);
+    expect(up(22), greaterThan(up(21)));
+    final dusk = at(of('adv_a', 'scenes: {adv_a: {time: 19.8}}'), 'light.sun');
+    expect(dusk, lessThan(0.3));
+    // A mood without a height for its sun starts from the scene's own.
+    final near = of('adv_a', 'scenes: {adv_a: {time: 12.75}}');
+    expect(at(near, 'light.sun_share'), closeTo(0.5, 1e-9));
+    final own = of(
+      'adv_a',
+      'scenes: {adv_a: {time: 14, light: {sun_height: 9}}}',
+    );
+    expect(
+      (at(own, 'light.sun_height'), at(own, 'light.sun_share')),
+      (9, null),
+    );
+  });
+
   test('every mood of the mod reads at every time', () {
     for (final f in Directory('../../look/moods').listSync()) {
       final mood = f.uri.pathSegments.last.replaceAll('.yml', '');
-      for (final t in LookTime.values) {
+      for (final t in LookTime.named.values) {
         VibrantValues.read(
           (f) => f == 'scenes.yml'
               ? 'adv_a: {mood: $mood, time: ${t.name}}'

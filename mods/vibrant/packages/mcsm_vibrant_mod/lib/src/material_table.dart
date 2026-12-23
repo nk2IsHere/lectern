@@ -357,6 +357,7 @@ SurfaceLight _surfaceLight(VibrantValues v, List<double> tint) => SurfaceLight()
   ..sunTint = v.sunTint
   ..rig = v.rig
   ..sunHeight = v.sunHeight
+  ..sunShare = v.sunShare
   ..sunTurn = v.sunTurn
   ..lamps = v.lamps
   ..ambient = [for (var i = 0; i < 3; i++) v.ambient[i] * tint[i]]

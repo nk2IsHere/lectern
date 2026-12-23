@@ -51,9 +51,9 @@ class LookLayers {
   /// The name of the edits of [mood] at [time].
   String? get moodEntry => mood == null ? null : _entryOf(mood!, time, ownTime);
 
-  /// A mood at another time than its own has edits of its own.
+  /// A mood has edits of its own for each time with another light than its own.
   static String _entryOf(String mood, LookTime? time, LookTime? own) =>
-      time == own || time == null ? mood : '$mood/${time.name}';
+      time == null || time.phase == own!.phase ? mood : '$mood/${time.entry}';
 
   /// The file that names the mood of each scene.
   static const scenesFile = 'scenes.yml';
@@ -116,12 +116,30 @@ class LookLayers {
     final turned = time != ownTime;
     // The scene's values were found over its own mood at its own time. Under
     // another one that the editor chose they would hide most of it.
-    final other =
-        named != null &&
-        (mood != named || (LookTime.of(namedTime) ?? ownTime) != time);
+    // They fade while its time goes away from the one for which they were made.
+    final other = named != null && mood != named;
+    final foundTime = other ? ownTime : LookTime.of(namedTime) ?? ownTime;
+    final away = other
+        ? 1.0
+        : time == null
+        ? 0.0
+        : LookTime.between(foundTime!.phase, time.phase).clamp(0.0, 1.0);
     final shotMood = _moodOf([cutEdits, cut]) != (null, null);
-    Map<Object?, Object?> fitted(Map<Object?, Object?>? own) =>
-        other ? _ofPlace(_sections(own), turned ? time : null) : _sections(own);
+    Map<Object?, Object?> fitted(
+      Map<Object?, Object?>? own,
+      List<LookLayer> below,
+    ) {
+      final all = _sections(own);
+      if (away == 0 && time == foundTime) return all;
+      return _fitted(
+        all,
+        _valuesOf(below).map((k, v) => MapEntry(k, v.$1)),
+        away,
+        foundTime,
+        time,
+      );
+    }
+
     LookLayer moodLayer(
       LookLayerKind kind,
       Map<Object?, Object?> values,
@@ -148,33 +166,53 @@ class LookLayers {
       ],
     ];
     if (turned) {
+      final file = 'moods/$mood.yml', where = '$file: $time';
+      Map<String, Object?> flat() =>
+          _valuesOf(base).map((k, v) => MapEntry(k, v.$1));
+      base.add(
+        moodLayer(
+          LookLayerKind.mood,
+          LookTimes.between(flat(), ownTime!, time!),
+          where,
+        ),
+      );
+      final at = time.phase, own = ownTime.phase;
       final entry = _entryOf(mood!, time, ownTime);
-      base.addAll([
-        moodLayer(
-          LookLayerKind.mood,
-          LookTimes.between(
-            _valuesOf(base).map((k, v) => MapEntry(k, v.$1)),
-            ownTime!,
-            time!,
+      void frames(Map<Object?, Object?> of, String from, String start) {
+        final found = [
+          for (final MapEntry(:key, :value) in of.entries)
+            if ('$key'.startsWith(start) && '$key' != entry && value is Map)
+              if (LookTime.of('$key'.substring(start.length)) case final t?
+                  when t.phase != own)
+                (
+                  t.phase,
+                  _valuesOf([
+                    moodLayer(LookLayerKind.mood, value, from),
+                  ]).map((k, v) => MapEntry(k, v.$1)),
+                ),
+        ];
+        if (found.isEmpty) return;
+        base.add(
+          moodLayer(
+            LookLayerKind.mood,
+            LookTimes.framesAt(at, own, flat(), found),
+            from,
           ),
-          'moods/$mood.yml: ${time.name}',
-        ),
-        moodLayer(
-          LookLayerKind.mood,
-          _section(
-            _section(moodFile, 'times', 'moods/$mood.yml'),
-            time.name,
-            'moods/$mood.yml',
+        );
+      }
+
+      frames(_section(moodFile, 'times', file), where, '');
+      frames(editedMoods, '$editsFile: $time', '$mood/');
+      if (at != own) {
+        base.add(
+          moodLayer(
+            LookLayerKind.mood,
+            _section(editedMoods, entry, editsFile),
+            '$editsFile: $entry',
+            edited: true,
           ),
-          'moods/$mood.yml: ${time.name}',
-        ),
-        moodLayer(
-          LookLayerKind.mood,
-          _section(editedMoods, entry, editsFile),
-          '$editsFile: $entry',
-          edited: true,
-        ),
-      ]);
+        );
+      }
     }
     final light = _map(read(bounceFile), bounceFile);
     final lit = _section(light, 'scenes', bounceFile);
@@ -192,14 +230,14 @@ class LookLayers {
           _section(lit, scene, bounceFile),
           '$bounceFile: $scene',
         ),
-        LookLayer(own_, fitted(like), '$scenesFile: $scene'),
+        LookLayer(own_, fitted(like, base), '$scenesFile: $scene'),
         LookLayer(
           own_,
           _sections(likeEdits),
           '$editsFile: $place',
           edited: true,
         ),
-        LookLayer(own_, fitted(own), '$scenesFile: $scene'),
+        LookLayer(own_, fitted(own, base), '$scenesFile: $scene'),
         LookLayer(
           own_,
           // Those of the scene were made under its mood, not the shot's.
@@ -248,6 +286,10 @@ class LookLayers {
     for (final layer in layers) {
       for (final MapEntry(key: section, value: own) in layer.values.entries) {
         if (own is! Map) continue;
+        // The share belongs to the height of its own layer.
+        if (section == 'light' && own.containsKey('sun_height')) {
+          out.remove('light.sun_share');
+        }
         for (final MapEntry(:key, :value) in own.entries) {
           out['$section.$key'] = (value, layer);
         }
@@ -303,22 +345,40 @@ class LookLayers {
     'fog.base', 'fog.beam_from', 'water.depth', //
   };
 
-  /// The values of [placeKeys] in [sections], with the sun at the height of
-  /// the time [to].
-  static Map<Object?, Object?> _ofPlace(
-    Map<Object?, Object?> sections, [
+  /// The values of a scene in [sections] under another light than the one of
+  /// [from] for which they were made. The ones of [placeKeys] stay, with the
+  /// sun at the height of the time [to]. The others lose the share [away] to
+  /// the values [below] them.
+  static Map<Object?, Object?> _fitted(
+    Map<Object?, Object?> sections,
+    Map<String, Object?> below,
+    double away,
+    LookTime? from,
     LookTime? to,
-  ]) => {
-    for (final MapEntry(key: section, value: own) in sections.entries)
-      if (own is Map)
-        section: {
-          for (final MapEntry(:key, :value) in own.entries)
-            if (placeKeys.contains('$section.$key'))
-              key: to != null && key == 'toward' && value is List
-                  ? LookTimes.lowered(value, to)
-                  : value,
-        },
-  };
+  ) {
+    final out = <String, Object?>{};
+    final moves = from != null && to != null && from != to;
+    for (final MapEntry(key: section, value: own) in sections.entries) {
+      if (own is! Map) continue;
+      for (final MapEntry(key: name, :value) in own.entries) {
+        final key = '$section.$name';
+        if (key == 'relight.toward' && value is List && moves) {
+          out[key] = LookTimes.lowered(value, from, to);
+        } else if (key == 'light.sun_height' && moves) {
+          // The mood has the height for the time.
+          continue;
+        } else if (placeKeys.contains(key)) {
+          out[key] = value;
+        } else if (away < 1) {
+          out[key] = LookTimes.mixed(value, below[key], away);
+        }
+      }
+    }
+    return LookTimes.sections(out);
+  }
+
+  static Map<Object?, Object?> _ofPlace(Map<Object?, Object?> sections) =>
+      _fitted(sections, const {}, 1, null, null);
 
   /// The last text of each file with its map. A drag in the editor reads all
   /// the files again many times a second, and only the edits differ.

@@ -689,11 +689,17 @@ their ranges, and a test finds a value of the look that no topic has. A build-ti
 `UiSettingsExtension.tool`.
 
 **Times.** A mood is a place, and the `time` of its file is the time of day for which its values were made. A scene, a
-shot or an edit can name another `time` beside the mood, `day`, `evening` or `night`. `LookTimes` makes the light, the
-sky and the air of that time from the mood's values by factors, sets the evening's glow and the stars and puts the sun at
-the height of the time on the side that the scene gives it. The section `times` of a mood has what a time needs besides.
-Edits of the whole mood at another time than its own stand under `pale_garden/night`. A cave, the Nether and the End have
-no `time`.
+shot or an edit can name another `time` beside the mood, `morning` (6:30), `day` (12:00), `evening` (18:30), `night`
+(0:00) or an hour such as `17.25`. `LookTimes` makes the light, the sky and the air of that time from the mood's values
+by factors and blends them between the four. The light is the same from 9:00 to 16:00 and from 21:00 to 4:30. The sun's
+height follows the hour all day on the side that the scene gives it. Around 5:12 and 19:48 the sun and the moon change
+places close to the horizon with little light. From the mood's own time the sun takes one and a half hours to the height
+of the clock, against a jump (`light.sun_share` for a sun that only the scene knows).
+
+The section `times` of a mood has what a time needs besides. Edits of the whole mood at a time with another light than
+its own stand under `pale_garden/night` or `pale_garden/17.25`. They hold at that time and fade towards the next edit of
+the same value, the mood's own time or the next of the four times (`LookTimes.framesAt`). The values that a scene has
+for its own time fade the same way. A cave, the Nether and the End have no `time`.
 
 **Shots.** A cutscene moves one camera from place to place within a scene, thus a shot has no name in the game. The entry
 `adv_theEnd/2` in `scenes.yml` or in the edits is a shot of `adv_theEnd`. Its `camera`, `at` and `toward` are the agent,

@@ -384,6 +384,16 @@ void main() {
     expect((now().mood, now().time), ('pale_garden', LookTime.night));
     expect(values('adv_beaconTown').sun, lessThan(day.sun));
 
+    // The slider goes to each hour between, and the way back is one step.
+    await tester.drag(slider('Time of Day'), const Offset(-60, 0));
+    await tester.pump(LookEdits.delay);
+    final hour = now().time!.hour;
+    expect(hour * 4 % 1, 0);
+    expect(hour, inInclusiveRange(1, 23));
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pump(LookEdits.delay);
+    expect(now().time, LookTime.night);
+
     // The whole mood at night has edits of its own.
     await tester.tap(find.textContaining('Mood').last);
     await tester.pump();

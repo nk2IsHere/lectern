@@ -298,8 +298,9 @@ final class SurfaceLight {
 
   /// The degrees of the sun over the horizon, 0 for the scene's own place,
   /// and the degrees by which it stands further around. They hold for the key
-  /// lights with a shadow.
-  double sunHeight = 0, sunTurn = 0;
+  /// lights with a shadow. The share, from 0 to 1, is the way from the scene's
+  /// own height to [sunHeight].
+  double sunHeight = 0, sunShare = 1, sunTurn = 0;
 
   /// The factor of the light that a material's own data makes it emit.
   double emissive = 1;
