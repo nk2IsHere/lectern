@@ -20,7 +20,7 @@ class VibrantValues {
   double skinShade = 0.35, skinLevels = 2, skinOcclusion = 1, faces = 1;
   double blocks = 1, faceBlocks = 0, rig = 1;
   List<double> sunTint = const [1, 1, 1];
-  double sunHeight = 0, sunShare = 1, sunTurn = 0;
+  double sunHeight = 0, sunTurn = 0;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
   List<double> water = const [1, 1, 1];
   double waterDepth = 1, causticsBelow = 0;
@@ -122,8 +122,6 @@ class VibrantValues {
         sunTint = tint();
       case 'light.sun_height':
         sunHeight = number().clamp(0, 90);
-      case 'light.sun_share':
-        sunShare = number().clamp(0, 1);
       case 'light.sun_turn':
         sunTurn = number();
       case 'light.rig':

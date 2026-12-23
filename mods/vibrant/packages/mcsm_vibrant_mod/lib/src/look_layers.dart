@@ -112,8 +112,8 @@ class LookLayers {
         : _map(read('moods/$mood.yml'), 'moods/$mood.yml');
     // The time for which the mood was made, and the one on the screen.
     final ownTime = LookTime.of(moodFile['time']);
-    final time = ownTime == null ? null : LookTime.of(wanted) ?? ownTime;
-    final turned = time != ownTime;
+    final asked = ownTime == null ? null : LookTime.of(wanted);
+    final time = asked ?? ownTime;
     // The scene's values were found over its own mood at its own time. Under
     // another one that the editor chose they would hide most of it.
     // They fade while its time goes away from the one for which they were made.
@@ -130,13 +130,14 @@ class LookLayers {
       List<LookLayer> below,
     ) {
       final all = _sections(own);
-      if (away == 0 && time == foundTime) return all;
+      // The sun of a scene belongs to the hour that the scene itself names.
+      final moves = asked != null && (other || LookTime.of(namedTime) != asked);
+      if (away == 0 && !moves) return all;
       return _fitted(
         all,
         _valuesOf(below).map((k, v) => MapEntry(k, v.$1)),
         away,
-        foundTime,
-        time,
+        moves ? asked : null,
       );
     }
 
@@ -165,18 +166,19 @@ class LookLayers {
         ),
       ],
     ];
-    if (turned) {
+    // A time that is asked for has the sun of its hour, also the mood's own.
+    if (asked != null) {
       final file = 'moods/$mood.yml', where = '$file: $time';
       Map<String, Object?> flat() =>
           _valuesOf(base).map((k, v) => MapEntry(k, v.$1));
       base.add(
         moodLayer(
           LookLayerKind.mood,
-          LookTimes.between(flat(), ownTime!, time!),
+          LookTimes.between(flat(), ownTime!, asked),
           where,
         ),
       );
-      final at = time.phase, own = ownTime.phase;
+      final at = asked.phase, own = ownTime.phase;
       final entry = _entryOf(mood!, time, ownTime);
       void frames(Map<Object?, Object?> of, String from, String start) {
         final found = [
@@ -286,10 +288,6 @@ class LookLayers {
     for (final layer in layers) {
       for (final MapEntry(key: section, value: own) in layer.values.entries) {
         if (own is! Map) continue;
-        // The share belongs to the height of its own layer.
-        if (section == 'light' && own.containsKey('sun_height')) {
-          out.remove('light.sun_share');
-        }
         for (final MapEntry(:key, :value) in own.entries) {
           out['$section.$key'] = (value, layer);
         }
@@ -345,26 +343,24 @@ class LookLayers {
     'fog.base', 'fog.beam_from', 'water.depth', //
   };
 
-  /// The values of a scene in [sections] under another light than the one of
-  /// [from] for which they were made. The ones of [placeKeys] stay, with the
-  /// sun at the height of the time [to]. The others lose the share [away] to
-  /// the values [below] them.
+  /// The values of a scene in [sections] under another light than the one for
+  /// which they were made. The ones of [placeKeys] stay, with the sun at the
+  /// height of the time [to] if that is given. The others lose the share [away]
+  /// to the values [below] them.
   static Map<Object?, Object?> _fitted(
     Map<Object?, Object?> sections,
     Map<String, Object?> below,
-    double away,
-    LookTime? from,
+    double away, [
     LookTime? to,
-  ) {
+  ]) {
     final out = <String, Object?>{};
-    final moves = from != null && to != null && from != to;
     for (final MapEntry(key: section, value: own) in sections.entries) {
       if (own is! Map) continue;
       for (final MapEntry(key: name, :value) in own.entries) {
         final key = '$section.$name';
-        if (key == 'relight.toward' && value is List && moves) {
-          out[key] = LookTimes.lowered(value, from, to);
-        } else if (key == 'light.sun_height' && moves) {
+        if (key == 'relight.toward' && value is List && to != null) {
+          out[key] = LookTimes.lowered(value, to);
+        } else if (key == 'light.sun_height' && to != null) {
           // The mood has the height for the time.
           continue;
         } else if (placeKeys.contains(key)) {
@@ -378,7 +374,7 @@ class LookLayers {
   }
 
   static Map<Object?, Object?> _ofPlace(Map<Object?, Object?> sections) =>
-      _fitted(sections, const {}, 1, null, null);
+      _fitted(sections, const {}, 1);
 
   /// The last text of each file with its map. A drag in the editor reads all
   /// the files again many times a second, and only the edits differ.

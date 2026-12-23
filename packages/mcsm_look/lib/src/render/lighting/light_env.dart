@@ -79,7 +79,7 @@ class LightFrame {
 /// order) and the render views' frustum planes ([frustumPlanes], six
 /// planes of four floats each). [skipStatic] is the frame's choice to leave
 /// Static lights out of the list (set in the oracle's frames). A look moves
-/// the sun with [sunHeight], [sunShare] and [sunTurn] ([movedSun]).
+/// the sun with [sunHeight] and [sunTurn] ([movedSun]).
 LightFrame buildLightFrame({
   required List<EnvLight> lights,
   List<Environment> environments = const [],
@@ -90,7 +90,6 @@ LightFrame buildLightFrame({
   bool skipStatic = true,
   int views = 1,
   double sunHeight = 0,
-  double sunShare = 1,
   double sunTurn = 0,
 }) {
   // The list: Static (unless skipped), Stationary, then Moveable point and
@@ -185,7 +184,7 @@ LightFrame buildLightFrame({
           final own = lightDirection(l.axisZ);
           f.keyDirections.add(
             sunHeight > 0 && l.shadowType != 0
-                ? movedSun(own, sunHeight, sunTurn, sunShare)
+                ? movedSun(own, sunHeight, sunTurn)
                 : own,
           );
         }
@@ -383,20 +382,9 @@ double _len(double x, double y, double z) => ucrt.sqrtf(x * x + y * y + z * z);
 // alloc-cold: a light frame made anew.
 /// The direction [d] of a key light from a sun that stands [height] degrees
 /// over the horizon and [turn] degrees further around than the scene's own.
-/// With a [share] under 1 it is on the way from its own height.
-List<double> movedSun(
-  List<double> d,
-  double height,
-  double turn, [
-  double share = 1,
-]) {
+List<double> movedSun(List<double> d, double height, double turn) {
   final around = math.atan2(d[2], d[0]) + turn * math.pi / 180;
-  var up = height * math.pi / 180;
-  if (share < 1) {
-    final own = math.atan2(-d[1], math.sqrt(d[0] * d[0] + d[2] * d[2]));
-    up = own + (up - own) * share;
-  }
-  final flat = math.cos(up);
+  final up = height * math.pi / 180, flat = math.cos(up);
   return [flat * math.cos(around), -math.sin(up), flat * math.sin(around)];
 }
 

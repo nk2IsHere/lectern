@@ -70,12 +70,6 @@ class LookTime {
     return d > 2 ? 4 - d : d;
   }
 
-  /// The hours from this time to [other], from 0 to 12.
-  double hoursTo(LookTime other) {
-    final d = (hour - other.hour).abs() % 24;
-    return d > 12 ? 24 - d : d;
-  }
-
   @override
   bool operator ==(Object other) => other is LookTime && other.hour == hour;
 
@@ -91,15 +85,15 @@ abstract final class LookTimes {
   /// The factors of each value in the evening and at night against the day.
   /// One factor is that of a number, three are those of a colour.
   static const _factors = <String, (List<double>, List<double>)>{
-    'light.sun': ([1.1], [0.22]),
-    'light.sun_tint': ([1.35, 0.92, 0.5], [0.55, 0.8, 1.45]),
-    'light.ambient': ([0.85, 0.84, 0.96], [0.2, 0.27, 0.46]),
-    'light.zenith': ([0.9, 0.8, 0.9], [0.16, 0.2, 0.36]),
-    'light.horizon': ([1.1, 0.75, 0.7], [0.14, 0.2, 0.42]),
-    'light.ground': ([1.0, 0.8, 0.7], [0.12, 0.15, 0.3]),
+    'light.sun': ([0.75], [0.07]),
+    'light.sun_tint': ([1.45, 0.85, 0.42], [0.6, 0.82, 1.35]),
+    'light.ambient': ([0.62, 0.6, 0.74], [0.07, 0.095, 0.16]),
+    'light.zenith': ([0.65, 0.58, 0.68], [0.06, 0.075, 0.13]),
+    'light.horizon': ([0.85, 0.56, 0.52], [0.05, 0.075, 0.15]),
+    'light.ground': ([0.75, 0.6, 0.52], [0.04, 0.05, 0.1]),
     'light.blocks': ([1.5], [2.6]),
     'light.faces_blocks': ([1.2], [1.8]),
-    'light.rig': ([0.92], [0.62]),
+    'light.rig': ([0.85], [0.5]),
     'relight.sun': ([1.7, 0.95, 0.36], [0.16, 0.26, 0.67]),
     'relight.zenith': ([0.85, 0.75, 0.9], [0.2, 0.23, 0.42]),
     'relight.horizon': ([1.05, 0.75, 0.82], [0.15, 0.2, 0.47]),
@@ -164,13 +158,9 @@ abstract final class LookTimes {
     return least;
   }
 
-  /// The hours on which the sun goes from the place that a mood or a scene
-  /// gives it to the one of the time.
-  static const _way = 1.5;
-
   /// Returns the sections that cover the values [of] a mood made for the time
   /// [from] when it is [to]. The key of [of] is `section.name`. At [from] they
-  /// are the mood's own.
+  /// are the mood's own but for the sun, which stands where the hour has it.
   static Map<Object?, Object?> between(
     Map<String, Object?> of,
     LookTime from,
@@ -196,13 +186,9 @@ abstract final class LookTimes {
         out[key] = mixed(of[key], mixed(value[leg], next, b - leg), share);
       }
     }
-    final way = math.min(1.0, from.hoursTo(to) / _way), up = heightAt(to);
-    final own = (of['light.sun_height'] as num? ?? 0).toDouble();
-    out['light.sun_height'] = own > 0 ? _mix(own, up, way) : up;
-    // The mood does not know the height of the scene's own sun.
-    out['light.sun_share'] = own > 0 ? 1.0 : way;
+    out['light.sun_height'] = heightAt(to);
     if (of['relight.toward'] case final List l) {
-      out['relight.toward'] = lowered(l, from, to);
+      out['relight.toward'] = lowered(l, to);
     }
     return sections(out);
   }
@@ -221,17 +207,12 @@ abstract final class LookTimes {
     return four[leg] * math.pow(four[(leg + 1) % 4] / four[leg], t);
   }
 
-  /// Returns the direction [toward] the sun, right at the time [from], at the
-  /// time [to] on the same side.
-  static List<double> lowered(
-    List<Object?> toward,
-    LookTime from,
-    LookTime to,
-  ) {
-    final [x, y, z] = [for (final v in toward) (v! as num).toDouble()];
-    final flat = math.sqrt(x * x + z * z);
-    final way = math.min(1.0, from.hoursTo(to) / _way);
-    final h = _mix(math.atan2(y, flat), heightAt(to) * math.pi / 180, way);
+  /// Returns the direction [toward] the sun at the height of the time [to] on
+  /// the same side.
+  static List<double> lowered(List<Object?> toward, LookTime to) {
+    final x = (toward[0]! as num).toDouble(),
+        z = (toward[2]! as num).toDouble();
+    final flat = math.sqrt(x * x + z * z), h = heightAt(to) * math.pi / 180;
     if (flat < 1e-6) return [math.cos(h), math.sin(h), 0];
     return [x / flat * math.cos(h), math.sin(h), z / flat * math.cos(h)];
   }

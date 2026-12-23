@@ -320,9 +320,7 @@ class _LookEditorState extends State<LookEditor> {
     );
   }
 
-  /// The time and the edited direction of the sun at the start of a drag of the
-  /// clock.
-  LookTime _timeFrom = LookTime.day;
+  /// The edited direction of the sun at the start of a drag of the clock.
   Object? _sunFrom;
 
   /// The clock of the scene on the screen, which makes another light of the
@@ -337,7 +335,6 @@ class _LookEditorState extends State<LookEditor> {
     final name = shot ? _shot ?? _newShot : scene;
     void begin() {
       _edits.begin();
-      _timeFrom = now;
       _sunFrom = _edits.valueOf(target, name, 'relight.toward');
     }
 
@@ -351,12 +348,7 @@ class _LookEditorState extends State<LookEditor> {
       // A sun that the person placed goes on from there, on the same side.
       _edits.remove(target, name, 'light.sun_height');
       if (_sunFrom case final List l) {
-        _set(
-          target,
-          name,
-          'relight.toward',
-          LookTimes.lowered(l, _timeFrom, to),
-        );
+        _set(target, name, 'relight.toward', LookTimes.lowered(l, to));
       }
     });
 

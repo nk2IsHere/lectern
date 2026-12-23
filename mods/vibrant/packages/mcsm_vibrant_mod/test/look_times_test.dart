@@ -27,7 +27,7 @@ adv_c: {mood: cellar}
     expect((day.time, at(day, 'light.sun')), (LookTime.day, 2));
     final night = of('adv_a', 'scenes: {adv_a: {time: night}}');
     expect(night.time, LookTime.night);
-    expect(at(night, 'light.sun'), closeTo(0.44, 1e-9));
+    expect(at(night, 'light.sun'), closeTo(0.14, 1e-9));
     expect(at(night, 'sky.stars'), greaterThan(1));
     expect(at(night, 'fog.density'), 9);
     // The scene's own values belong to its day, but for the side of the sun.
@@ -46,7 +46,7 @@ adv_c: {mood: cellar}
     const edits =
         'scenes: {adv_a: {time: night}}\n'
         'moods: {garden: {light: {sun: 4}}, garden/night: {fog: {start: 6}}}';
-    expect(at(of('adv_a', edits), 'light.sun'), closeTo(0.88, 1e-9));
+    expect(at(of('adv_a', edits), 'light.sun'), closeTo(0.28, 1e-9));
     expect(at(of('adv_a', edits), 'fog.start'), 6);
     expect(at(of('adv_b', edits), 'fog.start'), 6);
     expect(of('adv_a', edits).moodEntry, 'garden/night');
@@ -127,17 +127,17 @@ adv_c: {mood: cellar}
     expect(up(22), greaterThan(up(21)));
     final dusk = at(of('adv_a', 'scenes: {adv_a: {time: 19.8}}'), 'light.sun');
     expect(dusk, lessThan(0.3));
-    // A mood without a height for its sun starts from the scene's own.
-    final near = of('adv_a', 'scenes: {adv_a: {time: 12.75}}');
-    expect(at(near, 'light.sun_share'), closeTo(0.5, 1e-9));
+    // The sun of the scene's own time stays until an hour is asked for.
+    expect(at(of('adv_a'), 'relight.toward'), [0.6, 0.8, 0]);
+    final noon = of('adv_a', 'scenes: {adv_a: {time: day}}');
+    expect(at(noon, 'light.sun_height'), 48);
+    expect((at(noon, 'relight.toward')! as List)[1], closeTo(0.743, 1e-3));
+    expect((at(noon, 'light.sun'), at(noon, 'sky.haze')), (2, 3));
     final own = of(
       'adv_a',
       'scenes: {adv_a: {time: 14, light: {sun_height: 9}}}',
     );
-    expect(
-      (at(own, 'light.sun_height'), at(own, 'light.sun_share')),
-      (9, null),
-    );
+    expect(at(own, 'light.sun_height'), 9);
   });
 
   test('every mood of the mod reads at every time', () {
