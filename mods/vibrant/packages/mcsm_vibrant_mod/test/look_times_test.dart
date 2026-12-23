@@ -143,6 +143,14 @@ adv_c: {mood: cellar}
   test('every mood of the mod reads at every time', () {
     for (final f in Directory('../../look/moods').listSync()) {
       final mood = f.uri.pathSegments.last.replaceAll('.yml', '');
+      // Without a sun of its own a baked scene keeps its shipped soft shadows.
+      if (!const {'default', LookLayers.bakedMood}.contains(mood)) {
+        expect(
+          f is File && f.readAsStringSync().contains('\nrelight:'),
+          isTrue,
+          reason: mood,
+        );
+      }
       for (final t in LookTime.named.values) {
         VibrantValues.read(
           (f) => f == 'scenes.yml'
