@@ -20,7 +20,7 @@ class BounceStore {
 
   /// The form of the files and of the cells in them. Another one leaves the
   /// files of the last behind, which [write] deletes.
-  static const version = 3;
+  static const version = 4;
 
   /// The bytes of all files at most. The oldest go first.
   static const most = 256 * 1024 * 1024;
@@ -37,7 +37,8 @@ class BounceStore {
 
   // alloc-cold: once per scene, in an isolate of its own.
   /// Returns the file's name for [set]. It changes with the meshes, their
-  /// places, the materials and the box.
+  /// places, the materials, the box and the scene file, which gives the box of
+  /// a set without one.
   static String nameOf(BounceSet set) {
     var h = 0xcbf29ce484222325;
     void add(int v) => h = (h ^ v) * 0x100000001b3;
@@ -46,6 +47,7 @@ class BounceStore {
     if (set.box case final b?) words(Float32List.fromList(b));
     add(set.cells);
     add(set.probes);
+    add(sliceGameFile(set.folder, 'scenes/${set.scene}.fscene')?.length ?? 0);
     for (final m in set.meshes) {
       m.stem.codeUnits.forEach(add);
       words(m.world);

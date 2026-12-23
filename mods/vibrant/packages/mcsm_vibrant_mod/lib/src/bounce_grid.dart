@@ -59,7 +59,8 @@ class BounceGrid {
 
   // alloc-cold: once per scene, in an isolate of its own.
   /// Cuts the part of [meshes] between [min] and [max] into at most about
-  /// [most] cells of a half, one or two units, the smallest that fits. A mesh of
+  /// [most] cells of a half, one or two units, the smallest that fits the whole
+  /// part, as the meshes that a scene shows change with its story. A mesh of
   /// [panes] lets the light through and tints it. Returns null without a mesh
   /// there.
   static BounceGrid? of(
@@ -76,11 +77,9 @@ class BounceGrid {
     if (min != null) Vector3.max(lo, min, lo);
     if (max != null) Vector3.min(hi, max, hi);
     if (!(lo.x <= hi.x && lo.y <= hi.y && lo.z <= hi.z)) return null;
-    var cell = 0.5;
-    int count(int axis) => ((hi[axis] - lo[axis]) / cell).ceil() + 5;
-    while (count(0) * count(1) * count(2) > most) {
-      cell *= 2;
-    }
+    final size = (max ?? hi) - (min ?? lo);
+    final cell = cellOf(size.x, size.y, size.z, most);
+    int count(int axis) => _count(hi[axis] - lo[axis], cell);
     // Two free cells on each side let rays and the flood around the scene. The
     // cell inside of the outermost surface is one of them.
     final shift = _shiftOf(meshes, cell, lo, hi);
@@ -98,6 +97,18 @@ class BounceGrid {
     }
     return b.finish();
   }
+
+  /// The width of the cells of a part of [x] by [y] by [z] units, the smallest
+  /// with at most [most] of them.
+  static double cellOf(double x, double y, double z, int most) {
+    var cell = 0.5;
+    while (_count(x, cell) * _count(y, cell) * _count(z, cell) > most) {
+      cell *= 2;
+    }
+    return cell;
+  }
+
+  static int _count(double size, double cell) => (size / cell).ceil() + 5;
 
   /// The place of the block grid in a cell. Most flat sides of a scene lie on it.
   static Vector3 _shiftOf(

@@ -15,6 +15,7 @@ import 'bounce_store.dart';
 import 'material_table.dart';
 
 /// The parts that the copy of a scene is built from. An isolate can receive it.
+/// Without a [box] the scene file gives the part that is cut ([playedBox]).
 typedef BounceSet = ({
   String scene,
   String folder,
@@ -51,7 +52,10 @@ BounceCopy? buildBounceCopy(BounceSet set) {
     _meshesOf(set.folder, m, table, textures, meshes, panes);
   }
   if (meshes.isEmpty) return null;
-  final b = set.box;
+  final places = set.box != null
+      ? const <ScenePlace>[]
+      : scenePlaces(set.folder, set.scene);
+  final b = set.box ?? playedBox(places, set.cells);
   final grid = BounceGrid.of(
     meshes,
     panes: panes,
@@ -64,17 +68,93 @@ BounceCopy? buildBounceCopy(BounceSet set) {
   return probes.activeCount == 0 ? null : (grid: grid, probes: probes);
 }
 
+/// The name and the place of an agent.
+typedef ScenePlace = ({String name, List<double> at});
+
+// alloc-cold: once per scene.
+/// Returns the places that the file of [scene] gives its agents, empty without
+/// such a file. The agents of a running game stand elsewhere at each start and
+/// the size of the cells would change with them.
+List<ScenePlace> scenePlaces(String folder, String scene) {
+  final file = sliceGameFile(folder, 'scenes/$scene.fscene');
+  if (file == null) return const [];
+  final json = jsonDecode(utf8.decode(file.bytes())) as Map;
+  final nodes = (json['nodes'] as Map).cast<String, Map<Object?, Object?>>();
+  final out = <ScenePlace>[];
+  void walk(Object? id, Matrix4 parent) {
+    final node = nodes[id];
+    if (node == null) return;
+    final world = parent * _placeOf(node['transform']) as Matrix4;
+    final components = node['components'];
+    if (components is List &&
+        components.any((c) => (c as Map)['type'] == 'telltale.agent')) {
+      final t = world.getTranslation();
+      // The file has the z axis the other way round.
+      out.add((name: '${node['name']}', at: [t.x, t.y, -t.z]));
+    }
+    for (final c in node['children'] as List? ?? const []) {
+      walk(c, world);
+    }
+  }
+
+  for (final id in json['roots'] as List) {
+    walk(id, Matrix4.identity());
+  }
+  return out;
+}
+
+Matrix4 _placeOf(Object? transform) {
+  final trs = transform is Map ? transform['trs'] : null;
+  if (trs is! Map) return Matrix4.identity();
+  List<double> of(String k) => [
+    for (final v in trs[k] as List) (v as num).toDouble(),
+  ];
+  final t = of('t'), r = of('r'), s = of('s');
+  return Matrix4.compose(
+    Vector3(t[0], t[1], t[2]),
+    Quaternion(r[0], r[1], r[2], r[3]),
+    Vector3(s[0], s[1], s[2]),
+  );
+}
+
+/// What stands far out of the play in a scene file, the sky, the painted
+/// backgrounds and the light rigs, which the game moves to its characters.
+final _farOut = RegExp(
+  '^(lightrig|(char|cam)LightComposer|module)_|sky|cloud|_cld_|matte',
+  caseSensitive: false,
+);
+
 // alloc-cold: once per scene.
 /// Returns the lowest and the highest corner of the part of a scene that its
 /// play uses, from the [places] of its agents, such as people, lamps and
 /// cameras. The set around it is a backdrop. Null for a scene with few of them.
-List<double>? playedBox(Iterable<List<double>> places) {
+/// Where only what stands far out makes the cells larger than [most] of them
+/// allow, the part is cut to the size that has cells half as wide.
+List<double>? playedBox(List<ScenePlace> places, int most) {
+  final wide = _boxOf(places);
+  if (wide == null) return null;
+  final core = _boxOf(places.where((p) => !_farOut.hasMatch(p.name)));
+  double cell(List<double> b) =>
+      BounceGrid.cellOf(b[3] - b[0], b[4] - b[1], b[5] - b[2], most);
+  final first = cell(wide);
+  if (core == null || cell(core) >= first) return wide;
+  for (var share = 19; share > 0; share--) {
+    final b = [
+      for (var i = 0; i < 6; i++)
+        (core[i] + (wide[i] - core[i]) * share / 20).roundToDouble(),
+    ];
+    if (cell(b) < first) return b;
+  }
+  return core;
+}
+
+List<double>? _boxOf(Iterable<ScenePlace> places) {
   final by = [<double>[], <double>[], <double>[]];
-  for (final p in places) {
+  for (final (name: _, :at) in places) {
     // What stands in the origin has no place of its own.
-    if (p[0] == 0 && p[2] == 0) continue;
+    if (at[0] == 0 && at[2] == 0) continue;
     for (var a = 0; a < 3; a++) {
-      by[a].add(p[a]);
+      by[a].add(at[a]);
     }
   }
   final n = by[0].length;
@@ -83,17 +163,13 @@ List<double>? playedBox(Iterable<List<double>> places) {
     b.sort();
   }
   double at(int axis, double share) => by[axis][(share * (n - 1)).round()];
-  // On a wide grid an agent that starts at another place mostly gives the same
-  // box.
-  double low(double v) => (v / 4).floor() * 4.0;
-  double high(double v) => (v / 4).ceil() * 4.0;
   return [
-    low(at(0, 0.06) - _margin),
-    low(at(1, 0.03) - 6),
-    low(at(2, 0.06) - _margin),
-    high(at(0, 0.94) + _margin),
-    high(at(1, 0.94) + _margin),
-    high(at(2, 0.94) + _margin),
+    (at(0, 0.06) - _margin).floorToDouble(),
+    (at(1, 0.03) - 6).floorToDouble(),
+    (at(2, 0.06) - _margin).floorToDouble(),
+    (at(0, 0.94) + _margin).ceilToDouble(),
+    (at(1, 0.94) + _margin).ceilToDouble(),
+    (at(2, 0.94) + _margin).ceilToDouble(),
   ];
 }
 

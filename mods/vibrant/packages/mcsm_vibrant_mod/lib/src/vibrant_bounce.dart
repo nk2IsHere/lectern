@@ -223,11 +223,7 @@ class VibrantBounce {
     folder: f.folder,
     meshes: f.meshes(),
     materialsText: File('$_folder/materials.yml').readAsStringSync(),
-    box:
-        v.box ??
-        playedBox([
-          for (final a in f.source?.agents ?? const <SceneAgent>[]) a.position,
-        ]),
+    box: v.box,
     cells: _quality!.cells,
     probes: _quality!.probes,
   );

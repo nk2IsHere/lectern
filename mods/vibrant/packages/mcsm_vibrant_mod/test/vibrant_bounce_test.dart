@@ -221,15 +221,83 @@ scenes:
   });
 
   test('the played part of a scene leaves out its far agents', () {
-    final places = [
-      for (var i = 0; i < 40; i++) [i.toDouble(), 2.0, i / 2],
-      [900.0, 300.0, 900.0],
-      [0.0, 0.0, 0.0],
+    ScenePlace place(String name, double x, double y, double z) =>
+        (name: name, at: [x, y, z]);
+    final people = [
+      for (var i = 0; i < 40; i++) place('lamp$i', i.toDouble(), 2, i / 2),
+      place('far', 900, 300, 900),
+      place('set', 0, 0, 0),
     ];
-    final box = playedBox(places)!;
+    final box = playedBox(people, 10000000)!;
     expect(box[3], lessThan(60));
     expect(box[0], lessThan(0));
-    expect(playedBox(places.take(4)), isNull);
+    expect(playedBox(people.sublist(0, 4), 10000000), isNull);
+    // Clouds make the part wider as long as its cells stay small.
+    final sky = [
+      ...people,
+      for (var i = 0; i < 8; i++)
+        place('obj_skydomeCloudGroup$i', 400, 90, 400),
+    ];
+    double cell(List<double> b, int most) =>
+        BounceGrid.cellOf(b[3] - b[0], b[4] - b[1], b[5] - b[2], most);
+    expect(playedBox(sky, 1 << 40)![3], greaterThan(400));
+    final cut = playedBox(sky, 10000000)!;
+    expect(cut[3], inExclusiveRange(box[3], 414));
+    expect(cell(cut, 10000000), 1);
+  });
+
+  test('the scene file gives the places, whatever the game moves', () {
+    Map<String, Object?> node(
+      String name,
+      List<double> t, {
+      List<String> children = const [],
+      List<double> r = const [0, 0, 0, 1],
+      bool agent = true,
+    }) => {
+      'name': name,
+      'transform': {
+        'trs': {
+          't': t,
+          'r': r,
+          's': const [1.0, 1.0, 1.0],
+        },
+      },
+      'children': children,
+      if (agent)
+        'components': const [
+          {'type': 'telltale.agent'},
+        ],
+    };
+    Directory('${tmp.path}/scenes').createSync();
+    final file = File('${tmp.path}/scenes/adv_one.fscene');
+    void write(double x) => file.writeAsStringSync(
+      jsonEncode({
+        'nodes': {
+          // A quarter turn about the y axis
+          'a': node(
+            'rig',
+            [x, 1, 2],
+            children: ['b', 'c'],
+            r: [0, 0.7071067811865476, 0, 0.7071067811865476],
+          ),
+          'b': node('lamp', [0, 0, 4]),
+          'c': node('mesh', [9, 9, 9], agent: false),
+        },
+        'roots': ['a'],
+      }),
+    );
+    write(3);
+    final places = scenePlaces(tmp.path, 'adv_one');
+    expect([for (final p in places) p.name], ['rig', 'lamp']);
+    expect(places.first.at, [3, 1, -2]);
+    for (final (i, v) in const [7.0, 1.0, -2.0].indexed) {
+      expect(places.last.at[i], closeTo(v, 1e-6));
+    }
+    expect(scenePlaces(tmp.path, 'adv_two'), isEmpty);
+    // A store knows the copy by the file.
+    final cut = set([('floor', 0)]), name = BounceStore.nameOf(cut);
+    write(3.25);
+    expect(BounceStore.nameOf(cut), isNot(name));
   });
 
   test('the shipped values are read and a wrong one gives its place', () {

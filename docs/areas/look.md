@@ -825,15 +825,18 @@ the scene's ambient colours, in the moods whose section `bounce` turns it `on`. 
 lamps that are baked into them.
 
 - **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets
-  that the scene draws (`LookInputs.meshes`). It cuts the played part of the scene, from the places of its agents, into
-  cells of a half, one or two blocks that line up with the blocks. A cell just inside of a surface has its colour. A cell in which a
+  that the scene draws (`LookInputs.meshes`). It cuts the played part of the scene into at most ten million cells of a
+  half, one or two blocks that line up with the blocks. The part comes from the places that the scene file gives its
+  agents (`scenePlaces`, `playedBox`), as the people of a running game would give it another size at each start. Where
+  only the sky, the backgrounds and the light rigs make it too large for finer cells, it is cut to their size. A cell
+  just inside of a surface has its colour. A cell in which a
   small thing stands alone, such as a button, a torch or a post, stays empty, else the wall behind it would lose its light
   and its neighbours would get the contact of a whole block (`_isThin`). Each
   of its sides towards the open has a number. Grass and flowers have no cells. Glass lets rays through and tints them.
   Ten million cells take two to seven seconds on an M2 Pro in the debugger. The cut scene is kept in the player's data
   folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 256 MB. The file's name changes with the meshes,
-  the materials and the box. A disk with less than 5 GB free gets no file. The listing of a scene reads it ahead of the
-  first frame in S2, once the game has opened the scene and placed its agents.
+  the materials, the box and the scene file. A disk with less than 5 GB free gets no file. The listing of a scene
+  reads it ahead of the first frame in S2, once the game has opened the scene and placed its agents.
 - **Sides** (`gi_sides.comp`). Each open side sends 16 rays over its half of the space in an update. A ray takes the
   light that leaves the side it meets, thus every round adds a bounce, or that of the sky. The sun and the lamps light
   the sides with shadows from the cells, those out of the view too, as light that follows the camera would change with
