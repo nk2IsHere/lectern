@@ -175,26 +175,41 @@ vec3 airTint(vec3 glass) {
   return glass * glass / max(max(glass.r, max(glass.g, glass.b)), 0.001);
 }
 
-// The colour that glass gives the key light on its way to the place p.
-vec3 glassAt(vec3 p) {
-  vec4 at = vec4(p, 1.0);
+// The mean of the colours that glass gives the key light on its way to the four
+// places around p at the ways u and v to both sides.
+vec3 glassAround(vec3 p, vec3 u, vec3 v) {
+  vec4 at[4] = vec4[4](vec4(p + u + v, 1.0), vec4(p - u + v, 1.0), vec4(p + u - v, 1.0), vec4(p - u - v, 1.0));
+  vec3 sum = vec3(0.0);
 #if SUN_MAPS
-  vec3 s = vec3(dot(at, maps.near[0]), dot(at, maps.near[1]), dot(at, maps.near[2]));
-  if (min(s.x, s.y) < 0.0 || max(s.x, s.y) > maps.size.x - 1.0) return vec3(1.0);
-  vec4 pane = texelFetch(glassColour, ivec2(s.xy), 0);
-  return pane.w + 0.0002 < s.z ? airTint(pane.rgb) : vec3(1.0);
+  for (int i = 0; i < 4; i++) {
+    vec3 s = vec3(dot(at[i], maps.near[0]), dot(at[i], maps.near[1]), dot(at[i], maps.near[2])), tint = vec3(1.0);
+    if (min(s.x, s.y) >= 0.0 && max(s.x, s.y) <= maps.size.x - 1.0) {
+      vec4 pane = texelFetch(glassColour, ivec2(s.xy), 0);
+      if (pane.w + 0.0002 < s.z) tint = airTint(pane.rgb);
+    }
+    sum += tint;
+  }
+  return 0.25 * sum;
 #else
   int high = textureSize(glassColour, 0).y;
   if (high < 2) return vec3(1.0);
-  for (int c = 0; c < int(cb0.sun.w); c++) {
-    vec3 s = vec3(dot(at, texelFetch(shadowCascades, c * 13 + 4)), dot(at, texelFetch(shadowCascades, c * 13 + 5)),
-                  dot(at, texelFetch(shadowCascades, c * 13 + 6)));
-    if (min(min(s.x, s.y), s.z) < 0.0 || max(max(s.x, s.y), s.z) > 1.0) continue;
-    ivec2 to = clamp(ivec2(s.xy * float(high)), ivec2(0), ivec2(high - 1));
-    vec4 pane = texelFetch(glassColour, to + ivec2(c * high, 0), 0);
-    return pane.w + 0.0002 < s.z ? airTint(pane.rgb) : vec3(1.0);
+  vec3 tints[4] = vec3[4](vec3(1.0), vec3(1.0), vec3(1.0), vec3(1.0));
+  // The places that no cascade has held yet, a bit each. The rows of a cascade
+  // are read once for all of them.
+  uint open = 15u;
+  for (int c = 0; c < int(cb0.sun.w) && open != 0u; c++) {
+    vec4 ru = texelFetch(shadowCascades, c * 13 + 4), rv = texelFetch(shadowCascades, c * 13 + 5), rz = texelFetch(shadowCascades, c * 13 + 6);
+    for (int i = 0; i < 4; i++) {
+      if ((open >> i & 1u) == 0u) continue;
+      vec3 s = vec3(dot(at[i], ru), dot(at[i], rv), dot(at[i], rz));
+      if (min(min(s.x, s.y), s.z) < 0.0 || max(max(s.x, s.y), s.z) > 1.0) continue;
+      open &= ~(1u << i);
+      ivec2 to = clamp(ivec2(s.xy * float(high)), ivec2(0), ivec2(high - 1));
+      vec4 pane = texelFetch(glassColour, to + ivec2(c * high, 0), 0);
+      if (pane.w + 0.0002 < s.z) tints[i] = airTint(pane.rgb);
+    }
   }
-  return vec3(1.0);
+  return 0.25 * (tints[0] + tints[1] + tints[2] + tints[3]);
 #endif
 }
 
@@ -222,11 +237,14 @@ vec3 keyOpen(vec3 p, float z, float froxel) {
     if (open > 0.0) open *= keyAt(p - u - v, z, froxel);
   }
   if (open <= 0.0) return vec3(0.0);
-  return open * 0.25 * (glassAt(p + u + v) + glassAt(p - u + v) + glassAt(p + u - v) + glassAt(p - u - v));
+  return open * glassAround(p, u, v);
 }
 
 vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
   if (cb0.sun.w < 0.5) return vec3(0.0);
+  // Most directions away from the sun have no light of it.
+  float towards = sunPhase(dot(cb0.sunDirection.xyz, view));
+  if (towards <= 0.0) return vec3(0.0);
   int count = int(cb0.forward.w);
   vec3 seen = vec3(0.0);
   float froxel = middle * 2.0 * length(cb0.right.xyz) / cb0.grid.x;
@@ -236,7 +254,7 @@ vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
     vec3 open = keyOpen(p, z, froxel);
     if (open.r + open.g + open.b > 0.0) seen += open * waveRays(p, cb0.sunDirection.xyz);
   }
-  return cb0.sun.rgb * (seen / float(count) * sunPhase(dot(cb0.sunDirection.xyz, view)));
+  return cb0.sun.rgb * (seen / float(count) * towards);
 }
 
 #if !SUN_MAPS
@@ -309,15 +327,18 @@ void main() {
   float density = cb0.air.x * exp(-max(p.y - cb0.air.z, 0.0) * cb0.air.y);
   // Clear air near the camera keeps a veil off the characters close to it.
   if (cb0.shape.y > 0.0) density *= smoothstep(0.0, 2.0 * cb0.shape.y, middle);
-  vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view);
+  vec3 light = vec3(0.0);
+  if (density > 0.0) {
+    light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view);
 #if SUN_MAPS
-  light += localLights(p, uv, to - from);
+    light += localLights(p, uv, to - from);
 #else
-  light += localLights(p, uv, middle, to - from, view);
+    light += localLights(p, uv, middle, to - from, view);
 #endif
-  if (cb0.beam.r + cb0.beam.g + cb0.beam.b > 0.0) {
-    light += cb0.beam.rgb * (waveRays(p, cb0.beamDirection.xyz) *
-                             phase(dot(cb0.beamDirection.xyz, view)));
+    if (cb0.beam.r + cb0.beam.g + cb0.beam.b > 0.0) {
+      light += cb0.beam.rgb * (waveRays(p, cb0.beamDirection.xyz) *
+                               phase(dot(cb0.beamDirection.xyz, view)));
+    }
   }
   vec4 now = vec4(light * density, density * cb0.across.w);
 
