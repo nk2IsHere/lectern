@@ -183,6 +183,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'ADDS', id: 6),
       (name: 'SHIPPED', id: 7),
       (name: 'REFLECT', id: 8),
+      (name: 'FORM', id: 9),
     ],
   ),
   'mesh/mesh_sky': EffectInfo(

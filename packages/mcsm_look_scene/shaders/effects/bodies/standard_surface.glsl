@@ -9,6 +9,10 @@
 // MAPS. A field reads the coordinate slot that the block gives it. PULLED
 // samples the texture arrays at the layers of the material table's row
 // pulledMaterial.y.
+// A program whose surfaces are all opaque sets SURFACE_OPAQUE.
+#ifndef SURFACE_OPAQUE
+#define SURFACE_OPAQUE false
+#endif
 struct SurfaceIn {
   vec2 uv0;
   vec2 uv1;
@@ -96,7 +100,8 @@ void surface(SurfaceIn s, inout SurfaceOut o) {
   if (FEATURE(EMISSIVE_MAP)) {
     emissive = standardTexture(STANDARD_FIELD_EMISSIVE, standardCoordinates(s, STANDARD_FIELD_EMISSIVE)).xyz * emissive;
   }
-  if (FEATURE(ENVIRONMENT)) {
+  // Most materials have an environment without any strength.
+  if (FEATURE(ENVIRONMENT) && Standard.emissive.w != 0.0) {
     if (standardHas(STANDARD_ENVIRONMENT_EMISSIVE)) {
       emissive = standardEnvironment(s) + emissive;
     } else {
@@ -128,7 +133,7 @@ void surface(SurfaceIn s, inout SurfaceOut o) {
     o.gloss = clamp(gloss, 0.0, 1.0);
   }
 
-  if (standardHas(STANDARD_ALPHA_BLEND)) o.alpha = clamp(alpha, 0.0, 1.0) * Object.sObjectAlpha;
+  if (!SURFACE_OPAQUE && standardHas(STANDARD_ALPHA_BLEND)) o.alpha = clamp(alpha, 0.0, 1.0) * Object.sObjectAlpha;
   if (standardHas(STANDARD_GLOW_EMISSIVE)) {
     o.glow = o.emissive.z * 0.11 + (o.emissive.y * 0.59 + o.emissive.x * 0.3);
     if (standardHas(STANDARD_GLOW)) o.glow = o.glow * Standard.scalars.z;

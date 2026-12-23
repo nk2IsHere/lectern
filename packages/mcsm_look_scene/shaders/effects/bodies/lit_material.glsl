@@ -14,6 +14,10 @@ const float LIT_DIFFUSE_RELIEF = 0.33;
 #include "bodies/lit_types.glsl"
 #include "bodies/lit_texels.glsl"
 
+// Whether the surface has the field [field], which none has in a form of its
+// own.
+bool litHas(uint field) { return FORM == 0.0 && standardHas(field); }
+
 float litBits(uint word, int at, int count) {
   return float(bitfieldExtract(word, at, count)) / float((1u << uint(count)) - 1u);
 }
@@ -21,7 +25,7 @@ float litBits(uint word, int at, int count) {
 // Whether the pixel is in the part of the texture that emits. The unused
 // half of the base transform's second row holds its corners.
 bool litEmits(LitGrid g) {
-  if (!standardHas(LIT_AREA)) return true;
+  if (!litHas(LIT_AREA)) return true;
   uvec2 area = uvec2(standardTransform(1).zw);
   vec2 low = vec2(area & 4095u) / 4095.0, high = vec2(area >> 12u) / 4095.0;
   vec2 at = fract(g.at * g.texel);
@@ -83,8 +87,8 @@ vec3 litPane(vec3 side) {
 LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 mapped) {
   LitMaterial o;
   uint y = Standard.bits.y, w = Standard.bits.w;
-  float metal = litBits(y, 18, 7), through = litBits(y, 25, 7);
-  float emissive = litBits(w, 9, 8) * 8.0, from = litBits(w, 27, 5);
+  float metal = litBits(y, 18, 7), through = FORM == 1.0 ? 0.0 : litBits(y, 25, 7);
+  float emissive = FORM == 0.0 ? litBits(w, 9, 8) * 8.0 : 0.0, from = litBits(w, 27, 5);
   float relief = litBits(w, 22, 5) * 3.0 * Scene.lookSurface.w;
   vec3 colour = clamp(m.albedo, 0.0, 1.0);
 
@@ -98,12 +102,12 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
   // The unused half of the normal map's transform has the range of the
   // texture, a negative end for an atlas and zeros for one without a range.
   vec2 range = standardTransform(STANDARD_FIELD_NORMAL * 2 + 1).zw;
-  vec3 around = range.y <= 0.0 ? litTexel(g, cell, 4.0) : vec3(0.0);
+  vec3 around = FORM == 0.0 && range.y <= 0.0 ? litTexel(g, cell, 4.0) : vec3(0.0);
   float mean = litHeight(around), bright = litBright(range, here, mean);
   float roughness = mix(litBits(w, 17, 5), litBits(y, 10, 8), bright);
   bool glossed = FEATURE(SPECULAR_MAP) && standardHas(STANDARD_GLOSS_RED);
-  if (range.y < 0.0) {
-    if (!standardHas(LIT_GLASS)) litMixed(colour, around, mean, bright, glossed ? m.gloss : 0.0, roughness, metal);
+  if (FORM == 0.0 && range.y < 0.0) {
+    if (!litHas(LIT_GLASS)) litMixed(colour, around, mean, bright, glossed ? m.gloss : 0.0, roughness, metal);
   } else if (glossed) {
     roughness += (0.5 - m.gloss) * 0.5;
   }
@@ -117,10 +121,12 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
   // Most normal maps of the atlases are flat but for a few blocks. The flat
   // texels keep the bevel.
   if (relief > 0.0 && (!FEATURE(NORMAL_MAP) || dot(mapped, side) > 0.9998)) {
-    vec2 slopes = litSlopes(fract(g.at), here,
-                            litHeight(litTexel(g, cell - vec2(1.0, 0.0), 0.0)), litHeight(litTexel(g, cell + vec2(1.0, 0.0), 0.0)),
-                            litHeight(litTexel(g, cell - vec2(0.0, 1.0), 0.0)), litHeight(litTexel(g, cell + vec2(0.0, 1.0), 0.0)));
-    if (standardHas(LIT_INVERTED)) slopes = -slopes;
+    // The nearer neighbour of each direction stands for both. The slope towards
+    // the other one is 0 here.
+    vec2 inside = fract(g.at), to = mix(vec2(-1.0), vec2(1.0), step(0.5, inside));
+    float beside = litHeight(litTexel(g, cell + vec2(to.x, 0.0), 0.0)), above = litHeight(litTexel(g, cell + vec2(0.0, to.y), 0.0));
+    vec2 slopes = litSlopes(inside, here, beside, beside, above, above);
+    if (litHas(LIT_INVERTED)) slopes = -slopes;
     vec3 tilt = slopes.x * g.u / max(length(g.u), 1e-9) + slopes.y * g.v / max(length(g.v), 1e-9);
     o.normal = normalize(side - relief * tilt);
     o.diffuseNormal = normalize(side - LIT_DIFFUSE_RELIEF * relief * tilt);
@@ -128,11 +134,11 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
 
   float reflectance = Scene.lookSurface.x;
   o.clear = 0.0;
-  if (standardHas(LIT_GLASS)) {
+  if (litHas(LIT_GLASS)) {
     // Glass keeps its reflectance in the place of the metalness and its
     // refraction in the place of the light through a leaf. The opaque texels
     // of a see-through pane are its frame.
-    float pane = standardHas(STANDARD_ALPHA_BLEND) ? 1.0 - smoothstep(0.85, 0.98, m.alpha) : 1.0;
+    float pane = litHas(STANDARD_ALPHA_BLEND) ? 1.0 - smoothstep(0.85, 0.98, m.alpha) : 1.0;
     reflectance = mix(reflectance, metal * 0.25, pane);
     o.roughness = mix(max(o.roughness, 0.5), o.roughness, pane);
     o.normal = normalize(o.normal + litPane(side) * pane);
@@ -150,7 +156,7 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
     // side mirror the scene in its one direction. They differ only by their
     // colour and their roughness.
     // A pane is flat for the sky too.
-    if (standardHas(LIT_GLASS)) o.mirror = side;
+    if (litHas(LIT_GLASS)) o.mirror = side;
     vec2 off = (cell - g.at) * (1.0 - smoothstep(0.5, 1.0, g.footprint));
     o.wide = max(1.0 / max(pixel, 0.001), 1.0);
     float turn = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
@@ -158,7 +164,7 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
     o.from += off.x * g.u + off.y * g.v;
   }
   // The body of a see-through pane takes little of the brighter shade.
-  o.diffuse = m.albedo * (1.0 - metal) * (standardHas(STANDARD_ALPHA_BLEND) ? 1.0 - 0.35 * o.clear : 1.0);
+  o.diffuse = m.albedo * (1.0 - metal) * (litHas(STANDARD_ALPHA_BLEND) ? 1.0 - 0.35 * o.clear : 1.0);
   o.f0 = mix(vec3(reflectance), colour, metal);
   o.polish = mix(1.0 - smoothstep(0.3, 0.8, o.roughness), 1.0, metal);
   // The rough grain of a block shades its dark texels and colours what it

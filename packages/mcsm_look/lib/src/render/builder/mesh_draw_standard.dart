@@ -141,6 +141,8 @@ DepthEffect? _litDraw(
           shipped: !lit,
           bounce: bounce && lit,
           reflect: lit ? reflectOf(f.surfaces) : 0,
+          values: values,
+          ranged: _hasRange(f, d, values, look),
           glass:
               lit &&
               mode == 1 &&
@@ -492,22 +494,34 @@ Uint8List _withSurface(
   LookMaterial? form,
 ]) {
   if (surfaceValues(f, d) case final v?) {
-    final base = (form ?? d.look)?.base?.stem;
-    // An agent can draw another texture in its place, whose range the block
-    // does not follow.
-    final own =
-        base != null &&
-        !v.mixed &&
-        !v.shipped &&
-        (d.agent.textures?.textureFor(base) ?? base) == base;
-    SurfaceBits.pack(
-      v,
-      block,
-      range: own ? f.builder.assets.brightness(base) : null,
-    );
+    SurfaceBits.pack(v, block, range: _rangeOf(f, d, v, form ?? d.look));
   }
   return block;
 }
+
+// alloc-cold: once per material's values made.
+/// The brightness of the texels of [m]'s base texture on [d] with the values
+/// [v], or null for a texture without a range.
+BrightnessRange? _rangeOf(
+  BuildFrame f,
+  MeshDraw d,
+  SurfaceValues v,
+  LookMaterial? m,
+) {
+  final base = m?.base?.stem;
+  // An agent can draw another texture in its place, whose range the block
+  // does not follow.
+  final own =
+      base != null &&
+      !v.mixed &&
+      !v.shipped &&
+      (d.agent.textures?.textureFor(base) ?? base) == base;
+  return own ? f.builder.assets.brightness(base) : null;
+}
+
+/// Whether [m] has a range that the program reads ([_rangeOf]).
+bool _hasRange(BuildFrame f, MeshDraw d, SurfaceValues v, LookMaterial m) =>
+    (_rangeOf(f, d, v, m)?.bright ?? 0) > 0;
 
 // alloc-cold: once per material's values made.
 /// The transforms of [look]'s texture fields that agents move, in the
