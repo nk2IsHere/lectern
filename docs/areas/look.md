@@ -800,9 +800,14 @@ programs, while another scene shows.
 - The first run of the vibrant look after a build or on a new computer stalls until engine patch 0056 is in a release.
   On the RTX 4060 Ti Beacon Town had 18 gaps over 100 ms in its first 45 s against 4 in the second run, with 2.4 s for
   the states of the next scenes against 0.07 s. Not checked: every part of the making of the states ahead on a GPU.
-  Three causes of a stall stay. The runner's warm-up makes both forms of a draw and waits for them. A draw of a state
-  that no list has, such as a surface that fades, waits in its frame. The compute programs of the bounce light are made
-  on the UI thread.
+  Four causes of a stall stay. The runner's warm-up makes both forms of a draw and waits for them. A draw of a state
+  that no list has, such as a surface that fades, waits in its frame. The list leaves out the states whose vertex stage
+  is from an episode's library, 51 of `mesh_lit` and `mesh_water` in S2. The compute programs of the bounce light are
+  made on the UI thread.
+- The look needs 311 states of the app's programs in both seasons with every option at its default, 265 of them of
+  `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 94 pixel programs. A scene has up to 58 states, 41 of the heavy
+  ones. The constant `ENV_KEY_LIGHT` alone makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in
+  the uniform block could take its place. Its cost on the GPU is not measured.
 - The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the
   look off and on. GPU: Beacon Town 2.4 and 4.4 to 4.9 ms, Redstonia 1.9 and 4.7 ms, the temple hub 1.7 and 4.2 ms, the
   fair 1.9 and 3.8 ms, the snowy palace 1.8 and 3.9 ms, the sea temple 2.6 and 3.5 ms. The p99 is 9.3 ms in Beacon Town
