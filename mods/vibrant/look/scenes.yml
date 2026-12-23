@@ -48,49 +48,51 @@ adv_ellieInterior: {mood: lamp_room, light: {blocks: 0.28}, relight: {reach: 0.8
 adv_farlandsCottage: {mood: lamp_room}
 adv_farlandsCottageBasement: {mood: lamp_room}
 adv_farlandsMaze: {mood: lamp_room, exposure: {compensation: 0.25}, light: {rig: 1.2}, relight: {warmth: 2.0, rich: 2.0}}
-# The last sun falls through the holes of the cliffs from behind them. The cliffs keep the amber of the baked light and
-# dissolve in the mist with their distance, which shows how large they are.
+# Dusk with the last sun low behind the camera, on the side from which the baked light comes. The wall keeps its amber and
+# dissolves in a mist that is thick at its foot, which shows how large it is. Beams show only towards the sun.
 adv_farlandsMazeExterior:
   mood: golden_ruins
-  exposure: {compensation: -0.25}
-  grade: {share: 0.5, contrast: 1.2, saturation: 1.3}
-  light: {blocks: 2.0, rig: 0.8}
+  exposure: {compensation: -0.35}
+  grade: {share: 0.55, contrast: 1.2, saturation: 1.3}
+  light: {blocks: 2.2, rig: 0.8}
   bloom: {glow: 4, core: 3}
   sky:
-    zenith: [0.012, 0.045, 0.17]
-    horizon: [0.12, 0.16, 0.32]
-    warm: [1.1, 0.5, 0.28]
+    zenith: [0.012, 0.045, 0.18]
+    horizon: [0.13, 0.17, 0.34]
+    warm: [0.9, 0.4, 0.26]
     warm_share: 0.8
-    warm_width: 45
-    haze: 0.17
-    haze_from: 45
-    halo: 0.8
-    stars: 0.6
-    cloud_sun: [0.6, 0.45, 0.5]
-    cloud_shade: [0.08, 0.1, 0.2]
+    warm_width: 55
+    warm_height: 0.16
+    haze: 0.26
+    haze_from: 40
+    halo: 1.4
+    stars: 0.4
+    cloud_sun: [1.0, 0.5, 0.36]
+    cloud_shade: [0.1, 0.1, 0.22]
   fog:
-    density: 0.0031
-    height_falloff: 0.02
-    sun: 3.3
+    density: 0.016
+    height_falloff: 0.075
+    sun: 2.6
     sun_tint: [1.0, 0.85, 0.6]
-    ambient: 0.45
-    shafts: 2.4
-    even: 0.25
-    hides: 0.6
-    start: 18
-    distance: 220
-    lamps: 6
+    ambient: 0.9
+    shafts: 2.0
+    even: 0.8
+    hides: 0.9
+    start: 14
+    rays: 0
+    distance: 68
+    lamps: 8
   relight:
-    sun: [2.0, 1.35, 0.8]
-    toward: [-0.8, 0.45, -0.35]
+    sun: [0.9, 0.55, 0.32]
+    toward: [0.70, 0.12, 0.70]
     zenith: [0.06, 0.12, 0.3]
-    horizon: [0.11, 0.14, 0.25]
-    shade: 0.35
-    own_hue: 0.9
+    horizon: [0.11, 0.14, 0.26]
+    shade: 0.26
+    own_hue: 0.8
     bounce: 1.0
     most: 3.0
     warmth: 0.8
-    rich: 1.2
+    rich: 1.15
     mist: 0.6
 adv_farlandsSwamp:
   mood: swamp_night
