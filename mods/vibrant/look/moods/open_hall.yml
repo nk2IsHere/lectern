@@ -1,6 +1,6 @@
 # Rooms that the sun enters through a large opening. The camera looks at the opening, where even thin air scatters so
 # much light that the whole room looks smoky and black turns grey. They have clear air.
-fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 9, ambient: 0, whiten: 0, anisotropy: 0.3, shafts: 3, even: 0.2, cells: 0.25, hides: 0, start: 1.5, lamps: 2, distance: 60, sky: 0}
+fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 11, ambient: 0, whiten: 0, anisotropy: 0.3, clear: 0.5, shafts: 3, even: 0.2, cells: 0.25, hides: 0, start: 1.5, lamps: 2, distance: 60, sky: 0}
 light: {sun: 1.5, sun_tint: [1.15, 1.0, 0.78], blocks: 0.7}
 sky:
   share: 1.0
