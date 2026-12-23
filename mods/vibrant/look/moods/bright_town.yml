@@ -33,4 +33,6 @@ relight:
   warmth: 0.35
   lamp_hue: 0.55
   reach: 1.2
+  # Less of the mist that the scene itself has, for the clear air of a day.
+  mist_share: 0.45
 bounce: {on: true}
