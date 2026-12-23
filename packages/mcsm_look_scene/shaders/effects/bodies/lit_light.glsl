@@ -383,11 +383,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #else
   if (standardDraws(STANDARD_HBAO)) {
     vec2 way = vec2(0.0);
-    float turned = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
-    if (g.footprint < 0.7 && abs(turned) > 1e-9) {
-      vec2 to = floor(g.at) + 0.5 - g.at;
-      way = clamp(vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) / turned, vec2(-400.0), vec2(400.0));
-    }
+    if (g.footprint < 0.7) way = clamp(litWay(g, floor(g.at) + 0.5 - g.at), vec2(-400.0), vec2(400.0));
     float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
     // The game's depth is a share of the camera's reach.
     bool hidden;

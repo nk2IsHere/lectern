@@ -249,6 +249,7 @@ void main() {
   grid.dx = dFdx(grid.at);
   grid.dy = dFdy(grid.at);
   grid.footprint = 1.0;
+  grid.turned = 0.0;
   grid.u = grid.v = vec3(0.0);
   LitMaterial m;
   m.side = side;

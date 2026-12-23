@@ -107,7 +107,7 @@ void main() {
                 material_params.uv_xform.xy + material_params.uv_xform.zw;
   vec4 d, middleTexel;
   vec2 texels;
-  diffuseTexels(uv, d, texels, middleTexel);
+  diffuseTexels(uv, litUpper(uv), d, texels, middleTexel);
   if (FORM == 0 && material_params.detail_move.w > 0.5) {
     vec2 du = GetUV1();
     vec4 dx = material_params.detail_xform;

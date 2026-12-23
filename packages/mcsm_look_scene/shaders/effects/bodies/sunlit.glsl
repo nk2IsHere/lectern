@@ -106,14 +106,13 @@ SunlitValues sunlitValues() {
 LitGrid sunlitGrid(vec2 uv, vec2 size, vec3 p) {
   LitGrid g;
   g.texel = 1.0 / size;
-  g.at = uv * size;
+  g.at = litUpper(uv) * size;
   g.dx = dFdx(g.at);
   g.dy = dFdy(g.at);
   vec3 px = dFdx(p), py = dFdy(p);
-  float side = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
-  float scale = abs(side) > 1e-12 ? 1.0 / side : 0.0;
-  g.u = (px * g.dy.y - py * g.dx.y) * scale;
-  g.v = (py * g.dx.x - px * g.dy.x) * scale;
+  g.turned = litTurned(g.at, size, g.dx, g.dy);
+  g.u = (px * g.dy.y - py * g.dx.y) * g.turned;
+  g.v = (py * g.dx.x - px * g.dy.x) * g.turned;
   g.footprint = max(length(g.dx), length(g.dy));
   return g;
 }
@@ -258,10 +257,7 @@ vec3 sunlitShoulder(vec3 light) {
 // The way in pixels from here to the middle of the texel, which gives a
 // character one shade per texel of its skin.
 vec2 sunlitMiddle(LitGrid g) {
-  vec2 to = floor(g.at) + 0.5 - g.at;
-  float side = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
-  if (abs(side) < 1e-9) return vec2(0.0);
-  return clamp(vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) / side, vec2(-400.0), vec2(400.0));
+  return clamp(litWay(g, floor(g.at) + 0.5 - g.at), vec2(-400.0), vec2(400.0));
 }
 
 // The light that a shadow with the open share [soft] leaves a character, in

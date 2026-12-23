@@ -36,15 +36,14 @@ LitGrid litGrid(SurfaceIn s, vec3 position) {
   LitGrid g;
   vec2 size = vec2(textureSize(Sampler_sMaterialInput0, 0).xy);
   g.texel = 1.0 / size;
-  g.at = standardCoordinates(s, STANDARD_FIELD_BASE) * size;
+  g.at = litUpper(standardCoordinates(s, STANDARD_FIELD_BASE)) * size;
   vec2 dx = dFdx(g.at), dy = dFdy(g.at);
   g.dx = dx;
   g.dy = dy;
   vec3 px = dFdx(position), py = dFdy(position);
-  float side = dx.x * dy.y - dx.y * dy.x;
-  float scale = abs(side) > 1e-12 ? 1.0 / side : 0.0;
-  g.u = (px * dy.y - py * dx.y) * scale;
-  g.v = (py * dx.x - px * dy.x) * scale;
+  g.turned = litTurned(g.at, size, dx, dy);
+  g.u = (px * dy.y - py * dx.y) * g.turned;
+  g.v = (py * dx.x - px * dy.x) * g.turned;
   g.footprint = max(length(dx), length(dy));
   return g;
 }
@@ -159,8 +158,7 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
     if (litHas(LIT_GLASS)) o.mirror = side;
     vec2 off = (cell - g.at) * (1.0 - smoothstep(0.5, 1.0, g.footprint));
     o.wide = max(1.0 / max(pixel, 0.001), 1.0);
-    float turn = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
-    if (abs(turn) > 1e-9) o.shift = vec2(off.x * g.dy.y - off.y * g.dy.x, g.dx.x * off.y - g.dx.y * off.x) / turn;
+    o.shift = litWay(g, off);
     o.from += off.x * g.u + off.y * g.v;
   }
   // The body of a see-through pane takes little of the brighter shade.
