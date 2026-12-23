@@ -26,7 +26,10 @@ uniform texture2D sun_far;
 
 #include "bodies/four_lights.glsl"
 #include "bodies/sunlit.glsl"
+// A stage that declares a block and does not read it crashes on NVIDIA.
+#if KIND != 2
 #include "bodies/sunlit_lamps.glsl"
+#endif
 #include "bodies/sunlit_over.glsl"
 #define CAUSTIC_WEB vec4(1.0, seen.web.x / 16.0, seen.planes.w / 4.0, 0.0)
 #include "bodies/look_caustics.glsl"
