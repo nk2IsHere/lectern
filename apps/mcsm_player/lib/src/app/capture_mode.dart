@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
+import 'package:mcsm_game/mcsm_game.dart'
+    show CameraPose, CameraShift, WindowOp;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
 import 'package:mcsm_paths/mcsm_paths.dart' show mcsmPath;
 import 'package:mcsm_ui/mcsm_ui.dart' show UiMotion, UiSettingsExtensions;
@@ -11,6 +12,7 @@ import 'debug/fast_forward.dart';
 import 'launch/args.dart';
 import 'launch/launcher_settings.dart';
 import 'platform/viewport.dart';
+import 'session/render_host.dart' show RenderHostHidden;
 import 'session/session.dart';
 
 /// Plays the D1 target on a fixed 1/60 s step and writes `frame_<t>.png` at
@@ -39,6 +41,9 @@ Future<void> runCapture(
   // letterboxes the 3D view into it, and the shot fills the frame unscaled
   // (1280x720 and 1280x800 give the oracle's 1280 × 720 view).
   s.renderer?.fitWindow(a.width, a.height);
+  if (a.freeCamera case final c?) {
+    s.renderer?.setCameraShift(CameraShift(free: CameraPose.fromList(c)));
+  }
   final out = Directory(a.capture!)..createSync(recursive: true);
   UiMotion.enabled = false;
   // --start-at: the game's logic headless to the target first (along
