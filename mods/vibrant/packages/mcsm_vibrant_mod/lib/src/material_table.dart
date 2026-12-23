@@ -307,12 +307,16 @@ class MaterialTable extends SurfaceLook {
       'reach',
       'at',
       'always',
+      'beam',
+      'glow',
     });
     return LampValues(
       colour: colour,
       strength: of('strength', own.strength),
       reach: of('reach', own.reach),
       always: l['always'] == true,
+      beam: l['beam'] == true,
+      glow: l['glow'] == true,
       at: l.containsKey('at') ? of('at', 0).clamp(0, 1).toDouble() : null,
     );
   }

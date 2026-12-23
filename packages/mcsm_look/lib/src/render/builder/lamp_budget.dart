@@ -16,6 +16,9 @@ mixin LampShare {
   /// Whether it has a shadow and was in the view of the last frame.
   bool shadows = false, seen = false;
 
+  /// Whether its light has no shadow in any case.
+  bool get open => false;
+
   /// Sets the score of a light of [reach] and [strength] in the view whose
   /// distance from the camera has the square [distance2].
   void rate(double reach, double strength, double distance2) {
@@ -43,7 +46,9 @@ void chooseLamps(List<LampShare> all, int most, int shadows) {
     if (best == null) break;
     best.goal = 1;
     best.shadows =
-        given < shadows && (n < shadows || best.shadows && n < shadows * 2);
+        !best.open &&
+        given < shadows &&
+        (n < shadows || best.shadows && n < shadows * 2);
     if (best.shadows) given++;
   }
   for (var i = 0; i < all.length; i++) {

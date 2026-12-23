@@ -26,6 +26,7 @@ extension _TtParticlePlan on LookPasses {
         up: m(up),
       ),
     );
+    _takeHalos(buckets);
     // Through our sprite program (sprite_draws.dart) as S1's texts: its
     // FrameInfo begins with the camera transform, our camera rows; the
     // quads are in the world (an identity object) in the meshes' 72-byte
