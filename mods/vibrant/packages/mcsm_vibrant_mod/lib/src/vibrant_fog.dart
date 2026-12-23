@@ -43,7 +43,7 @@ class VibrantFog {
   double _lowest = 0;
   String? _scene;
 
-  final _block = Float32List(34 * 4);
+  final _block = Float32List(36 * 4);
   late final _bytes = _block.buffer.asUint8List();
   late final _bits = _block.buffer.asUint32List();
   final _last = Float64List(12);
@@ -54,6 +54,11 @@ class VibrantFog {
   final _mapBlocks = <String, Uint8List>{};
   final _mapTextures = <String, TextureRef>{};
   final _injectStorage = <String, StorageRef>{};
+  final _wideGroups = <int>[1, 1, 1];
+  final _wideTextures = <String, TextureRef>{};
+  final _wideStorage = <String, StorageRef>{};
+  final _shaftTextures = <String, TextureRef>{};
+  final _shaftStorage = <String, StorageRef>{};
   final _integrateTextures = <String, TextureRef>{};
   final _integrateStorage = <String, StorageRef>{};
   final _applyTextures = <String, TextureRef>{};
@@ -97,6 +102,8 @@ class VibrantFog {
     final scatter = f.volume('fogScatter', w, h, d, format);
     final history = f.volume('fogHistory', w, h, d, format);
     final integrated = f.volume(LookInputs.air, w, h, d, format);
+    final shapes = v.shafts > 0;
+    if (shapes) f.volume('fogSum', w, h, d, format);
     _fill(f, v, density, w, h, d, tint);
     final block = _blocks['Fog'] = f.block('vibrant fog', _bytes);
     _groups
@@ -136,26 +143,57 @@ class VibrantFog {
         storage: _injectStorage..['scatter'] = f.image('fogScatter'),
       );
     }
+    f.dispatch(
+      'fogIntegrate',
+      'Vibrant/fog_integrate.comp',
+      _columns,
+      blocks: _blocks,
+      textures: _integrateTextures..['scatter'] = scatter,
+      storage: _integrateStorage
+        ..['integrated'] = f.image(shapes ? 'fogSum' : LookInputs.air)
+        ..['history'] = f.image('fogHistory'),
+    );
+    if (shapes) _shape(f, w, h, d, format);
+    f.draw(
+      'fogApply',
+      'Vibrant/fog_apply.frag',
+      target: target,
+      blocks: _blocks,
+      textures: _applyTextures
+        ..['integrated'] = integrated
+        ..['depth'] = f[FrameInput.depth]!,
+      over: true,
+    );
+  }
+
+  /// Raises the contrast of the beams in the sum `fogSum` on its way to the
+  /// volume that the draws read.
+  void _shape(LookInputs f, int w, int h, int d, String format) {
+    final across = (w + 7) ~/ 8, down = (h + 7) ~/ 8;
+    final sum = f.volume('fogSum', w, h, d, format);
+    final wide = f.volume('fogWide', across, down, d, format);
+    _wideGroups
+      ..[0] = (across + 7) ~/ 8
+      ..[1] = (down + 7) ~/ 8
+      ..[2] = d;
     f
       ..dispatch(
-        'fogIntegrate',
-        'Vibrant/fog_integrate.comp',
-        _columns,
+        'fogWide',
+        'Vibrant/fog_wide.comp',
+        _wideGroups,
         blocks: _blocks,
-        textures: _integrateTextures..['scatter'] = scatter,
-        storage: _integrateStorage
-          ..['integrated'] = f.image(LookInputs.air)
-          ..['history'] = f.image('fogHistory'),
+        textures: _wideTextures..['summed'] = sum,
+        storage: _wideStorage..['wide'] = f.image('fogWide'),
       )
-      ..draw(
-        'fogApply',
-        'Vibrant/fog_apply.frag',
-        target: target,
+      ..dispatch(
+        'fogShafts',
+        'Vibrant/fog_shafts.comp',
+        _groups,
         blocks: _blocks,
-        textures: _applyTextures
-          ..['integrated'] = integrated
-          ..['depth'] = f[FrameInput.depth]!,
-        over: true,
+        textures: _shaftTextures
+          ..['summed'] = sum
+          ..['wide'] = wide,
+        storage: _shaftStorage..['integrated'] = f.image(LookInputs.air),
       );
   }
 
@@ -243,10 +281,24 @@ class VibrantFog {
       ..[64] = f.width.toDouble()
       ..[65] = f.height.toDouble()
       ..[66] = sun
-      ..[67] = 1 / v.rayWidth;
+      ..[67] = 1 / v.rayWidth
+      ..[136] = v.shafts
+      ..[137] = v.start
+      ..[138] = v.even
+      ..[139] = v.cells
+      ..[143] = v.hides;
+    // The level axis across the light, any one below a light from straight
+    // above.
+    final x = l.keyDirection[2], z = -l.keyDirection[0];
+    // alloc: as above
+    final long = math.sqrt(x * x + z * z);
+    b
+      ..[140] = long > 1e-4 ? x / long : 1
+      ..[141] = 0
+      ..[142] = long > 1e-4 ? z / long : 0;
     for (var i = 0; i < 3; i++) {
       b
-        ..[44 + i] = sun * (key[i] + (grey - key[i]) * v.whiten)
+        ..[44 + i] = sun * v.sunTint[i] * (key[i] + (grey - key[i]) * v.whiten)
         ..[48 + i] = l.keyDirection[i]
         ..[52 + i] = air * sky[i] * tint[i]
         ..[128 + i] = v.beam[i] * 0.25

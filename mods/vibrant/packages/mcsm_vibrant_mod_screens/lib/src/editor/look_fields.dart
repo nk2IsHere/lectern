@@ -265,6 +265,47 @@ const lookFields = <LookField>[
     curve: 2,
   ),
   NumberField(
+    'fog.shafts',
+    'Contrast',
+    'How far beams stand out from the air around them. 0 leaves the air as '
+        'an even haze.',
+    most: 6,
+    standard: 0,
+  ),
+  NumberField(
+    'fog.even',
+    'Haze Beside Beams',
+    'The share of its light that air without a beam keeps.',
+    most: 1,
+  ),
+  NumberField(
+    'fog.cells',
+    'Steps',
+    'The width in metres of the steps of a beam, 0 for smooth ones.',
+    standard: 0,
+  ),
+  NumberField(
+    'fog.hides',
+    'Hides What Is Behind',
+    'At 0 the air only adds light and dark places stay dark.',
+    most: 1,
+  ),
+  NumberField(
+    'fog.start',
+    'Starts At',
+    'The distance in metres from the camera at which the air begins.',
+    most: 40,
+    standard: 0,
+    curve: 2,
+    digits: 1,
+  ),
+  ColourField(
+    'fog.sun_tint',
+    'Colour of Beams',
+    'The factors of the colour that the sun gives the beams.',
+    most: 3,
+  ),
+  NumberField(
     'fog.clear',
     'Clear Air',
     'The part of that light that the air leaves out. It keeps the places '

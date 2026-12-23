@@ -1,0 +1,34 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// Raises the difference between the beams of light and the air around them.
+// The sum over a long way evens out what the shadows cut into the air. A
+// column with less light than the mean around it at the same depth gets
+// darker and one with more gets brighter. Even air keeps the share shape.z.
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "Vibrant/bodies/fog_block.glsl"
+
+uniform texture3D summed; // t0
+uniform sampler s0;
+uniform texture3D wide; // t1
+uniform sampler s1;
+
+layout(rgba16f) uniform image3D integrated;
+
+void main() {
+  ivec3 id = ivec3(gl_GlobalInvocationID);
+  if (any(greaterThanEqual(id, ivec3(cb0.grid.xyz)))) return;
+  vec4 air = texelFetch(sampler3D(summed, s0), id, 0);
+  vec3 at = (vec3(id) + 0.5) / cb0.grid.xyz;
+  vec2 cell = 1.0 / ceil(cb0.grid.xy / WIDE);
+  vec3 mean = vec3(0.0);
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      float share = float((2 - abs(x)) * (2 - abs(y))) * 0.0625;
+      mean += share * textureLod(sampler3D(wide, s1), vec3(at.xy + vec2(x, y) * cell, at.z), 0.0).rgb;
+    }
+  }
+  const vec3 LUMA = vec3(0.3, 0.59, 0.11);
+  float own = dot(air.rgb, LUMA), around = dot(mean, LUMA);
+  float factor = own > 1e-6 ? cb0.shape.z + cb0.shape.x * (1.0 - around / own) : 0.0;
+  imageStore(integrated, id, vec4(air.rgb * max(factor, 0.0), air.a));
+}

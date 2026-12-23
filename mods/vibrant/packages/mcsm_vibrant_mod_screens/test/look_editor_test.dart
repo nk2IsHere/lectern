@@ -212,6 +212,29 @@ void main() {
     }
   });
 
+  test('the editor has the values of the default mood but the named ones', () {
+    final all = LookLayers.read(
+      _read,
+      'adv_beaconTown',
+      displayValues: false,
+    ).values((l) => l.kind == LookLayerKind.defaults).keys.toSet();
+    expect(all.difference({for (final f in fields) f.key, ...sunPadKeys}), {
+      'bloom.bright', 'bloom.threshold', 'bloom.knee', //
+      'light.skin_occlusion', 'light.zenith', 'light.horizon', //
+      'light.ground', 'light.skyline', 'light.bloom_from', //
+      'light.reflectance', //
+      'water.caustic_cells', 'water.caustic_speed', //
+      'water.caustics_below', //
+      'shadow.skin_levels', 'shadow.texels', 'shadow.contrast', //
+      'exposure.key', 'exposure.lowest', 'exposure.highest', //
+      'exposure.brighter', 'exposure.darker', //
+      'fog.largest_lamp', 'fog.beam_from', //
+      'bounce.ambient', 'bounce.fade', 'bounce.lamps', 'bounce.baked', //
+      'bounce.whiten', 'bounce.zenith', 'bounce.horizon', //
+      'bounce.ground', 'bounce.day', 'bounce.box', 'bounce.view', //
+    });
+  });
+
   test('a master slider finds its place again', () {
     for (final base in [0.0, 0.002, 1.5]) {
       for (final f in [0.25, 1.0, 1.7, 3.0]) {
@@ -294,7 +317,7 @@ void main() {
     final more = values('adv_beaconTown').fog;
     expect(more.sun, greaterThan(base.sun));
     expect(more.density, base.density);
-    expect(find.text('2 changes'), findsOneWidget);
+    expect(find.text('1 change'), findsOneWidget);
 
     // Without the changes while the button is held.
     final hold = await tester.startGesture(

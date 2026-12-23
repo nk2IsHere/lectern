@@ -614,8 +614,10 @@ The passes at 3840 by 2160 are these.
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
-| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
+| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
+| `look.fogWide` | 20 by 12 by 64, at high 30 by 17 by 96 | R16G16B16A16_FLOAT, 3D | The mean of the sum over 8 by 8 columns, 16 samples, with `fog.shafts` |
+| `look.fogShafts` | the size of the grid | R16G16B16A16_FLOAT, 3D | The contrast of the beams against that mean, 10 samples, with `fog.shafts` |
 | `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
 | `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water or see-through glass |
 | `look.panes` | 960 by 540, at high 1920 by 1080 | R16G16B16A16_FLOAT with a D32 depth | The water and the panes |
@@ -662,22 +664,38 @@ keeps the original sky, as places without an open one need it: the End, the Neth
 
 The colours are linear light. On a sunny scene of S2 a value of 1 shows as about 0.8 of the display.
 
-The fog of the look draws in S2 and in the relit scenes of S1, which take the sun and the lamps from the look's own maps
-(`fog_inject_maps.comp`), since S1's frames have no light list. The scene's own height fog stays in the main
-pass with its colour and distance. The look adds the light that the air scatters and hides what is behind it by the same
-air. Its passes run in `afterOpaque`. The sky's clouds and painted backgrounds are drawn before it. The other blended
-draws follow in the pass `mainOver` and take the sum of the froxels at their own depth in their own shading
-(`bodies/look_air.glsl`). These are the forms with the static AIR of `mesh_lit` and of `particle/particle`. A blended
-material that keeps the shipped light draws with `mesh_lit` too, whose constant SHIPPED runs the shading of
-`mesh_clustered`. A material with a custom surface keeps the program of its episode's cook, which has no such form. The
-light goes on mostly in its direction after Henyey and Greenstein with a factor of 0.75, the
-default of Minecraft. The air is nearly clear with the sun behind the camera and glows towards it. The lobe levels off
-near the sun. Air in a shadow gets the ambient light alone, which gives the beams. The density falls with the height
-above the lowest place of the camera in the scene. Lamps shine evenly and with the square of the distance in the air.
-A spot light over the radius `largest_lamp` with a shadow map makes beams instead, such as the light from the surface at
-the sea temple. A froxel keeps a share of the last frame at its place, which starts anew with `reset`. The option Light
-Shafts sets the size of the grid or takes the passes out. The player sets `Render - No Volumes` on a GPU that cannot
-write 3D textures of half floats, which takes them out as well.
+The fog of the look draws in S2 and in the relit scenes of S1. A scene of S1 without `relight` has none, as it has no
+sun with maps. The scene's own height fog stays in the main pass with its colour and distance. The look adds the light
+that the air scatters and hides what is behind it by the same air. Its passes run in `afterOpaque`. The sky's clouds and
+painted backgrounds are drawn before it. The other blended draws follow in the pass `mainOver` and take the sum of the
+froxels at their own depth in their own shading (`bodies/look_air.glsl`). These are the forms with the static AIR of
+`mesh_lit` and of `particle/particle`. A blended material that keeps the shipped light draws with `mesh_lit` too, whose
+constant SHIPPED runs the shading of `mesh_clustered`. A material with a custom surface keeps the program of its
+episode's cook, which has no such form. The light goes on mostly in its direction after Henyey and Greenstein with a
+factor of 0.75, the default of Minecraft. The air is nearly clear with the sun behind the camera and glows towards it.
+The lobe levels off near the sun. Air in a shadow gets the ambient light alone, which gives the beams. The density falls
+with the height above the lowest place of the camera in the scene. Lamps shine evenly and with the square of the
+distance in the air. A spot light over the radius `largest_lamp` with a shadow map makes beams instead, such as the
+light from the surface at the sea temple. A froxel keeps a share of the last frame at its place, which starts anew with
+`reset`. The option Light Shafts sets the size of the grid or takes the passes out. The player sets `Render - No
+Volumes` on a GPU that cannot write 3D textures of half floats, which takes them out as well.
+
+The sum of a long way evens out what the shadows cut into the air, thus strong light alone gives an even veil. These
+values of `fog` make beams of it.
+
+- **Contrast.** `shafts` adds the difference of a column to the mean of the columns around it, at each depth of the grid
+  (`fog_wide.comp`, `fog_shafts.comp`). `even` is the share of its light that evenly lit air keeps. At 0 only the beams
+  show and the rest of the frame looks as without the air. The compare is within the volume and not on the screen, thus
+  the outline of a thing leaves no halo.
+- **Light alone.** `hides` is the share by which the air hides what is behind it. At 0 the air only adds light and dark
+  places stay dark.
+- **Steps.** `cells` is the width of the steps of a beam. The light must reach all four quarters of a cell, thus the
+  small holes between leaves make no beam and few clear ones are left.
+- **Place.** `start` keeps the air clear close to the camera, which leaves the faces in a close shot without a veil. The
+  share `sky` takes over between two and four times `distance`. The dome of the Far Lands is near, thus the air covers
+  its sky with a distance of 100 and leaves nearly all of it clear with 70.
+- **Strength.** `sun` is the factor of all beams and `sun_tint` their colour as factors of the sun's. `rays` cuts the
+  light into moving beams where nothing else does.
 
 The bounce light of the look (`Vibrant - Bounce Light`, medium by default) lights a scene in the place of Enlighten and
 the scene's ambient colours, in the moods whose section `bounce` turns it `on`. The lightmaps stay, as they have the
@@ -858,9 +876,9 @@ programs, while another scene shows.
   with a key light were looked at.
   Lights that no lamp explains, such as fill lights of a cutscene, also glow in the air.
 - The fog of the vibrant look: blended custom surfaces, such as beams of light and the armor of creepers, take no fog at
-  their own depth, as the cook writes their programs. It needs a second set of library forms. Season One has no fog,
-  which needs a list of its lights and a sun first. The fog stops growing at the end of its grid, 150 metres from the
-  camera. Beams from openings narrower than about a froxel blur into the air around them.
+  their own depth, as the cook writes their programs. It needs a second set of library forms. Season One's blended draws
+  take the air of the surface behind them. The fog stops growing at the end of its grid, 150 metres from the camera.
+  Beams from openings narrower than about a froxel blur into the air around them.
 - Texture packs, checked on Linux (`$MCSM_DATA/evidence/mods-packs/`): captures of Ep201's Treasure Room and of Ep101's
   opening with tinted packs show every texture of the pack. The same frames without a pack equal the build before. With
   489 textures of Ep201's Beacontown at twice their size, the walk there at 3840 by 2160 on an RTX 3090 held a median of

@@ -52,6 +52,13 @@ uniform Fog {
   // towards it
   vec4 beam;
   vec4 beamDirection;
+  // x how much more than its surroundings a beam shines and its gaps are dark,
+  // y the depth at which the air has half of its density, z the share of the
+  // light that lit air has without a beam, w the width of a beam's cells
+  vec4 shape;
+  // xyz one of the two level axes across the key light, w the share by which
+  // the air hides what is behind it
+  vec4 across;
 } cb0;
 
 float fogDepth(float t) {
@@ -61,3 +68,6 @@ float fogDepth(float t) {
 float fogSlice(float z) {
   return log(max(z, 1e-4) / cb0.depth.x) / cb0.depth.z;
 }
+
+// The columns of the volume with the mean of the air, by those of the grid.
+const float WIDE = 8.0;

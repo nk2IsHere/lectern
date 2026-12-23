@@ -7,7 +7,18 @@ class FogValues {
   double density = 0, sceneShare = 0, heightFalloff = 0, distance = 100;
   double sky = 1, ambient = 0;
   double sun = 0, whiten = 0, anisotropy = 0;
+  List<double> sunTint = const [1, 1, 1];
   double lamps = 0, largest = 60;
+
+  /// The contrast between the beams and the air around them, 0 for the plain
+  /// sum of the light, and the depth in metres at which the air has half of its
+  /// density.
+  double shafts = 0, start = 0;
+
+  /// The share of its light that evenly lit air keeps with [shafts], the width
+  /// of the steps of a beam in metres and the share by which the air hides what
+  /// is behind it.
+  double even = 1, cells = 0, hides = 1;
 
   /// The light of the sun in the air that stays dark, as a factor of the mean
   /// over all directions.
@@ -47,6 +58,16 @@ class FogValues {
         sun = value;
       case 'clear':
         clear = math.max(value, 0);
+      case 'shafts':
+        shafts = value.clamp(0, 8);
+      case 'even':
+        even = value.clamp(0, 1);
+      case 'cells':
+        cells = math.max(value, 0);
+      case 'hides':
+        hides = value.clamp(0, 1);
+      case 'start':
+        start = math.max(value, 0);
       case 'whiten':
         whiten = value;
       case 'anisotropy':
@@ -69,6 +90,8 @@ class FogValues {
   /// false for a name that the section does not have as one.
   bool setVector(String name, List<double> value) {
     switch (name) {
+      case 'sun_tint':
+        sunTint = value;
       case 'beam':
         beam = value;
       case 'beam_from':

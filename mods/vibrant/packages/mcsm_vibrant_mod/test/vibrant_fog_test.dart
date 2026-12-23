@@ -81,9 +81,11 @@ void main() {
   final records = modPrograms();
 
   test('the passes bind what their programs declare', () {
-    final plan = _Frames().next();
-    expect(plan.passes, hasLength(3));
-    for (final p in plan.passes) {
+    final plain = _Frames().next();
+    expect(plain.passes, hasLength(3));
+    final shaped = (_Frames()..values.shafts = 3).next();
+    expect(shaped.passes, hasLength(5));
+    for (final p in [...plain.passes, ...shaped.passes]) {
       final (id, r) = switch (p) {
         DispatchPlan() => (p.shader, p.resources),
         RenderPassPlan() => (
@@ -102,7 +104,7 @@ void main() {
         if (b['sampler'] case final int s) expect(names[s], b['name']);
       }
       for (final b in record.blocks) {
-        expect(b.rows, b.name == 'Fog' ? 34 : 768, reason: '$id ${b.name}');
+        expect(b.rows, b.name == 'Fog' ? 36 : 768, reason: '$id ${b.name}');
       }
     }
   });
@@ -175,6 +177,17 @@ void main() {
     }
     expect(frames.next(light: false).passes, isEmpty);
     expect(keep(frames.next()), 0);
+  });
+
+  test('the contrast of the beams ends in the volume that the draws read', () {
+    final plan = (_Frames()..values.shafts = 3).next();
+    String written(DispatchPlan p, String name) =>
+        (p.resources.storage[name]! as ImageRef).target;
+    final passes = plan.passes.whereType<DispatchPlan>().toList();
+    expect(written(passes[1], 'integrated'), 'look.fogSum');
+    expect(written(passes[3], 'integrated'), 'look.${LookInputs.air}');
+    final wide = plan.targets['look.fogWide']!;
+    expect((wide.width, wide.height, wide.layers), (20, 12, 64));
   });
 
   test('the grid follows the option', () {

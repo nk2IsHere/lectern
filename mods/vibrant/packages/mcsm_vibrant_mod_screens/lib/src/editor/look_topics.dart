@@ -170,7 +170,7 @@ const lookTopics = [
       QuickScale(
         'Light Shafts',
         'How strongly sunlight and spotlights show in the air.',
-        {'fog.sun': 2, 'fog.rays': 0.2},
+        {'fog.sun': 2},
       ),
       QuickScale(
         'Mist',
@@ -178,8 +178,14 @@ const lookTopics = [
         {'fog.density': 0.002, 'sky.haze': 0.04},
       ),
     ],
-    fields: ['fog.clear', 'fog.rays', 'fog.ray_width', 'fog.height_falloff'],
+    fields: ['fog.shafts', 'fog.sun_tint', 'fog.start', 'fog.rays'],
     more: [
+      'fog.even',
+      'fog.cells',
+      'fog.hides',
+      'fog.ray_width',
+      'fog.clear',
+      'fog.height_falloff',
       'fog.density',
       'fog.sun',
       'fog.ambient',
