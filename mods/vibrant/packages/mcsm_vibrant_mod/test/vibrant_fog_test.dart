@@ -175,6 +175,21 @@ void main() {
     ]);
   });
 
+  test('a strong colour of the fog shows in light of another hue', () {
+    const night = [0.02, 0.04, 0.1];
+    List<double> of(List<double> colour) {
+      final v = FogValues()..colour = colour;
+      return [for (var i = 0; i < 3; i++) v.inLight(night, i)];
+    }
+
+    expect(of(const [1, 1, 1]), night);
+    expect(of(const [2, 2, 2]), [0.04, 0.08, 0.2]);
+    final red = of(const [1, 0, 0]);
+    expect(red[0], closeTo(0.0406, 1e-9));
+    expect(red.sublist(1), [0, 0]);
+    expect(of(const [0, 0, 0]), [0, 0, 0]);
+  });
+
   test('the history starts once and again after a frame without the fog', () {
     final frames = _Frames();
     double keep(FramePlan p) => _block(p)[19];

@@ -38,9 +38,13 @@ class QuickScale {
 
 /// A slider of the editor that is one of its values under a plain name.
 class QuickField {
-  const QuickField(this.key, [this.label]);
+  const QuickField(this.key, {this.label, this.shows = const {}});
   final String key;
   final String? label;
+
+  /// The least values of others without which a change of [key] shows nothing.
+  /// The first change raises them.
+  final Map<String, double> shows;
 }
 
 /// A slider from cool to warm for the colour [key], or [baked] in scenes with
@@ -151,7 +155,7 @@ const lookTopics = [
   ),
   LookTopic(
     'Sky',
-    quick: [QuickField('sky.warm_share', 'Sunset Glow')],
+    quick: [QuickField('sky.warm_share', label: 'Sunset Glow')],
     fields: ['sky.zenith', 'sky.horizon', 'sky.warm', 'sky.stars'],
     more: [
       'sky.share',
@@ -170,7 +174,12 @@ const lookTopics = [
       QuickScale(
         'Fog Amount',
         'How much fog stands in the air around the camera.',
-        {'fog.density': 0.008, 'fog.ambient': 0.4, 'fog.hides': 0.3},
+        {
+          'fog.density': 0.008,
+          'fog.ambient': 0.4,
+          'fog.even': 0.4,
+          'fog.hides': 0.3,
+        },
       ),
       QuickScale(
         'Distant Fog',
@@ -180,7 +189,17 @@ const lookTopics = [
       ),
       QuickField('fog.start'),
       QuickField('fog.height_falloff'),
-      QuickField('fog.colour'),
+      // Air without light of its own has no colour, nor has air of which only
+      // the beams stay.
+      QuickField(
+        'fog.colour',
+        shows: {
+          'fog.density': 0.008,
+          'fog.ambient': 0.6,
+          'fog.even': 0.6,
+          'fog.hides': 0.36,
+        },
+      ),
     ],
     fields: ['fog.density', 'fog.ambient', 'fog.hides', 'fog.distance'],
     more: [

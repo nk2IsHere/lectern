@@ -305,7 +305,7 @@ class VibrantFog {
       b
         ..[44 + i] = sun * v.sunTint[i] * (key[i] + (grey - key[i]) * v.whiten)
         ..[48 + i] = l.keyDirection[i]
-        ..[52 + i] = air * sky[i] * tint[i] * v.colour[i]
+        ..[52 + i] = air * v.inLight(sky, i) * tint[i]
         ..[128 + i] = v.beam[i] * 0.25
         ..[132 + i] = v.beamFrom[i]
         ..[60 + i] = l.shadowBias[i];

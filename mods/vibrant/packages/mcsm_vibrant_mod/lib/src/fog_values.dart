@@ -29,6 +29,7 @@ class FogValues {
   double rays = 0, rayWidth = 2;
 
   /// The factors of the colour that the light from all sides has in the air.
+  /// A strong colour takes the place of that light's own hue ([inLight]).
   List<double> colour = const [1, 1, 1];
 
   /// A light from far above that only the air shows, and the direction
@@ -87,6 +88,18 @@ class FogValues {
         return false;
     }
     return true;
+  }
+
+  /// The part [i] of the colour that air of [colour] has in the light [light].
+  /// The further the colour is from grey, the less it takes of the hue of the
+  /// light, else a red fog in the blue light of a night would be black.
+  double inLight(List<double> light, int i) {
+    final most = math.max(colour[0], math.max(colour[1], colour[2]));
+    if (most <= 0) return 0;
+    final least = math.min(colour[0], math.min(colour[1], colour[2]));
+    final strong = 1 - least / most;
+    final grey = 0.3 * light[0] + 0.59 * light[1] + 0.11 * light[2];
+    return colour[i] * (light[i] + (grey - light[i]) * strong);
   }
 
   /// Sets the value [name] of the section to a colour or a direction. Returns

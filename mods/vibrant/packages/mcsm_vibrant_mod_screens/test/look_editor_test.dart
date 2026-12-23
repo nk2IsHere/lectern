@@ -413,6 +413,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a colour of the fog shows in a mood without fog', (
+    tester,
+  ) async {
+    await show(tester);
+    expect(values('adv_beaconTown').fog.ambient, 0);
+    final swatch = find.byKey(const ValueKey('swatch fog.colour'));
+    await tester.scrollUntilVisible(
+      swatch,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(swatch);
+    await tester.pump();
+    final hue = find.descendant(
+      of: find.byKey(const ValueKey('quick fog.colour')),
+      matching: find.byType(Slider),
+    );
+    await tester.ensureVisible(hue.first);
+    await tester.drag(hue.first, const Offset(-60, 0));
+    await tester.pump(LookEdits.delay);
+    final fog = values('adv_beaconTown').fog;
+    expect(fog.colour.toSet().length, greaterThan(1));
+    expect((fog.ambient, fog.even), (0.6, 0.6));
+    expect(fog.density, greaterThanOrEqualTo(0.008));
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pump(LookEdits.delay);
+    expect(values('adv_beaconTown').fog.ambient, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a mood is one tap away', (tester) async {
     final host = await show(tester);
     await tester.tap(find.text('Outdoors'));

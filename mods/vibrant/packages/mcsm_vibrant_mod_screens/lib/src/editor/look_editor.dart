@@ -539,9 +539,9 @@ class _LookEditorState extends State<LookEditor> {
           switch (q) {
             final QuickScale s => ScaleRow(s, v, key: ValueKey(s.label)),
             final QuickWarmth w => WarmthRow(w, v, key: ValueKey(w.label)),
-            QuickField(:final key, :final label) => FieldRow(
+            QuickField(:final key, :final label, :final shows) => FieldRow(
               fieldOf(key),
-              v.row(key),
+              v.row(key, shows),
               label: label,
               key: ValueKey('quick $key'),
             ),
@@ -696,13 +696,18 @@ class _Values implements EditValues {
     }
   });
 
-  /// The row of the single value [key].
-  RowEdit row(String key) => RowEdit(
+  /// The row of the single value [key]. A change of it raises the others in
+  /// [shows] to these values at least.
+  RowEdit row(String key, [Map<String, double> shows = const {}]) => RowEdit(
     value: _now[key]?.$1,
     edited: edited(key),
     covered: covered(key),
     begin: begin,
-    set: (v) => setAll({key: v}),
+    set: (v) => setAll({
+      key: v,
+      for (final MapEntry(key: other, value: least) in shows.entries)
+        if (now(other) case final num have when have < least) other: least,
+    }),
     reset: () => resetAll([key]),
   );
 }
