@@ -5,7 +5,8 @@ grade: {share: 0.9, shoulder: 0.4, lift: [0.006, 0.006, 0.011]}
 sky:
   share: 1.0
   # Teal above, and orange at the horizon that turns to a pale rose on the other side.
-  zenith: [0.1, 0.38, 0.5]
+  # Blue and not teal above, since teal mixed with the orange below gives grey.
+  zenith: [0.06, 0.2, 0.6]
   horizon: [1.0, 0.43, 0.31]
   blend: 0.22
   warm: [0.95, 0.27, 0.07]
