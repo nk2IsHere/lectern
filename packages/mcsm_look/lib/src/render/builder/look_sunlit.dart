@@ -79,19 +79,8 @@ final class _SunlitState {
   CameraState? camera;
 }
 
-/// The colour targets and the textures of the pass that turns the scene into
-/// linear light, and a scratch of three numbers.
-final _linearColors = <String, List<Attachment>>{};
-final _linearTextures = <String, TextureRef>{};
+/// A scratch of three numbers.
 final _three = Float64List(3);
-const _linearState = DrawState(
-  cull: 'none',
-  depthTest: false,
-  depthWrite: false,
-  depthFunc: 'always',
-  topology: 'triangleStrip',
-  blends: [Blend(), Blend()],
-);
 
 Float64List _telltale(double x, double y, double z) => _three
   ..[0] = x
@@ -432,30 +421,8 @@ extension _TtSunlit on LookPasses {
     ]
     ..depth = Attachment(_sunDepths[k], clearDepth: 1, clearStencil: 0);
 
-  /// Gives the look the scene in linear light with its depth and the camera, for
-  /// its haze and its air.
-  void _linearInputs(LookInputs f, MirroredCamera camera, bool prepass) {
-    final linear = _n('scene_linear'), depth = _n('scene_reversed');
-    _context
-      ..target(linear, _spec(width, height, 'R16G16B16A16_FLOAT'))
-      ..target(depth, _spec(width, height, 'R32_FLOAT'))
-      ..screenOf(
-        linear,
-        'post/screen.vert',
-        LookPrograms.sceneLinear,
-        colors: _linearColors[linear] ?? _linearColorsOf(linear, depth),
-        textures: _linearTextures
-          ..['source'] = _tex('hdr')
-          ..['depth'] = _tex(prepass ? 'depth' : 'scene_depth'),
-        samplers: const {},
-        state: _linearState,
-      );
-    f
-      ..displayValues = false
-      // The camera's exposure is a factor of the display values.
-      ..exposureStops *= 2.2
-      ..[FrameInput.sceneColour] = _tex('scene_linear')
-      ..[FrameInput.depth] = _tex('scene_reversed');
+  /// Gives the look the camera for its haze and its air.
+  void _viewInputs(LookInputs f, MirroredCamera camera) {
     final c = _screenCamera(camera.transform), v = f.view;
     final r = camera.forward;
     v
@@ -495,13 +462,6 @@ extension _TtSunlit on LookPasses {
       l.ambient[i] = 0.5 * (b.zenith[i] + b.horizon[i]);
     }
   }
-
-  // alloc-cold: once per target tag.
-  List<Attachment> _linearColorsOf(String linear, String depth) =>
-      _linearColors[linear] = [
-        PostDraws.cleared(linear),
-        PostDraws.cleared(depth),
-      ];
 }
 
 /// The members of a set's MaterialParams that hold the values of a look, as

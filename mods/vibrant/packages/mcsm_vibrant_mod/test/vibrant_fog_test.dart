@@ -12,10 +12,10 @@ import 'programs.dart';
 /// Frames of the fog alone over targets of the test's own.
 class _Frames {
   _Frames([Map<String, Object?> prefs = const {}]) {
-    fog.optionsChanged(prefs);
+    air.optionsChanged(prefs);
   }
 
-  final fog = VibrantFog();
+  final air = VibrantAir();
   final values = FogValues()
     ..density = 0.01
     ..sun = 2;
@@ -28,6 +28,7 @@ class _Frames {
     bool light = true,
     double height = 0,
     String scene = 'adv_one',
+    bool haze = false,
   }) {
     final c = FrameContext(
       ShaderIndex.empty(const FolderSource('none')),
@@ -54,6 +55,9 @@ class _Frames {
     inputs[FrameInput.sceneColour] = const TargetTexture('scene');
     inputs[FrameInput.depth] = const TargetTexture('depth');
     inputs.view.position[1] = height;
+    if (haze) {
+      inputs.light.sky = (SkyValues()..haze = 0.5).paintOf(scene);
+    }
     if (light) {
       inputs
         ..light.list = _lights
@@ -63,7 +67,7 @@ class _Frames {
         ..[FrameInput.lightGrid] = const TargetTexture('grid')
         ..[FrameInput.lightGridSlices] = _texels;
     }
-    fog.add(inputs, values);
+    air.add(inputs, values);
     return c.plan;
   }
 
@@ -85,7 +89,9 @@ void main() {
     expect(plain.passes, hasLength(3));
     final shaped = (_Frames()..values.shafts = 3).next();
     expect(shaped.passes, hasLength(5));
-    for (final p in [...plain.passes, ...shaped.passes]) {
+    final hazy = _Frames().next(haze: true);
+    expect(hazy.passes, hasLength(3));
+    for (final p in [...plain.passes, ...shaped.passes, ...hazy.passes]) {
       final (id, r) = switch (p) {
         DispatchPlan() => (p.shader, p.resources),
         RenderPassPlan() => (
@@ -104,7 +110,11 @@ void main() {
         if (b['sampler'] case final int s) expect(names[s], b['name']);
       }
       for (final b in record.blocks) {
-        expect(b.rows, b.name == 'Fog' ? 36 : 768, reason: '$id ${b.name}');
+        expect(b.rows, switch (b.name) {
+          'Fog' => 36,
+          'LookSky' => 9,
+          _ => 768,
+        }, reason: '$id ${b.name}');
       }
     }
   });

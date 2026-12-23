@@ -582,9 +582,9 @@ In a scene whose light is baked into its textures a look can give a light of its
   its own colour in the shade, which stands for bounce light. A place in the new sun leaves the map's own sun out.
 - **Leaves.** The depth of a place behind the first thing that the sun meets gives the light that falls through a crown.
   It turns the sunny side of a tree warm, also where its own leaves shade it.
-- **Sky and air.** `post/scene_linear` turns the scene into linear light after its last draw, with its depth from 1 at the
-  near plane to 0 at the far one. The look's haze and its air then run as in S2 (`LookInputs.displayOutput` asks
-  `compose` for display values). The air takes the sun's shadow from the same two maps (`Vibrant/fog_inject_maps.comp`)
+- **Sky and air.** The look turns the scene into linear light after its last draw, in the same full-screen draw that adds
+  its haze and its air (`LookInputs.takeLinear`, `Vibrant/light*.frag`). `LookInputs.displayOutput` asks `compose` for
+  display values. The air takes the sun's shadow from the same two maps (`Vibrant/fog_inject_maps.comp`)
   and has the halos of the glowing blocks. `fog.clear` leaves out the light of air that is far from the sun in the view,
   which keeps dark places dark. Blended sets take the air of what stands behind them.
 - **Block lights** (`builder/look_lamps.dart`, `bodies/sunlit_lamps.glsl`). The lamps of `materials.yml` have the
@@ -694,7 +694,7 @@ The passes at 3840 by 2160 are these.
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogWide` | 20 by 12 by 64, at high 30 by 17 by 96 | R16G16B16A16_FLOAT, 3D | The mean of the sum over 8 by 8 columns, 16 samples, with `fog.shafts` |
 | `look.fogShafts` | the size of the grid | R16G16B16A16_FLOAT, 3D | The contrast of the beams against that mean, 10 samples, with `fog.shafts` |
-| `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
+| `look.air` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT, or `look.light`, R16G16B16A16_FLOAT, in a relit scene | The haze of the distance and the air. One depth and one sample of the sum, blended over the scene, with one sample of the scene in a relit one |
 | `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water or see-through glass |
 | `look.panes` | 960 by 540, at high 1920 by 1080 | R16G16B16A16_FLOAT with a D32 depth | The water and the panes |
 | `look.rays` | the same | R16G16B16A16_FLOAT | A ray per cell that mirrors, up to 32 steps, 24 on water, at high twice as many, and 5 halvings |
@@ -733,7 +733,7 @@ keeps the original sky, as places without an open one need it: the End, the Neth
   `builder/sky_disc.dart` finds the disc by its agent: `obj_skydomeSoluna`, or `obj_sun…` and `obj_moon…` in S1. With
   `light.sun_height` the mesh of S2's disc stands where the moved key light comes from. In a relit scene
   whose mood places the sun with `relight.toward` the dome draws the square there and the mesh is left out.
-- **One source.** The haze of things far away (`vibrant_sky.dart`, `sky.frag`) ends in the colour that the sky has behind
+- **One source.** The haze of things far away (`vibrant_sky.dart`, `bodies/air.glsl`) ends in the colour that the sky has behind
   them. The scene's own fog takes the hue of the horizon and keeps its brightness. The reflected sky and the light of a relit scene take the
   sky's hue and keep their brightness, and `sky.light` is the share of the hue in the shade and in the air. A scene of S1
   without `relight` turns into linear light for the haze alone.

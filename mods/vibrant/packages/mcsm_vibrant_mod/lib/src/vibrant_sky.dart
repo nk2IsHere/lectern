@@ -5,25 +5,18 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:prismarine_frame/prismarine_frame.dart';
 
-/// The haze's draw in one builder. It runs before the fog.
+/// The haze's block in one builder.
 class VibrantSky {
   final _block = Float32List(3 * 4);
   late final _bytes = _block.buffer.asUint8List();
-  final _blocks = <String, Uint8List>{};
-  final _textures = <String, TextureRef>{};
 
-  /// Adds the haze of the sky of [f]'s scene.
-  void add(LookInputs f) {
-    final target = f[FrameInput.sceneColour], depth = f[FrameInput.depth];
-    final sky = f.light.sky;
-    if (sky == null ||
-        !sky.hazes ||
-        target is! TargetTexture ||
-        depth == null) {
-      return;
-    }
+  /// Whether the sky of [f]'s scene has a haze.
+  bool hazes(LookInputs f) =>
+      f[FrameInput.depth] != null && (f.light.sky?.hazes ?? false);
+
+  /// Returns the block `Sky` of `bodies/air.glsl` with the camera of [f].
+  Uint8List blockOf(LookInputs f) {
     final c = f.view, b = _block;
     for (var i = 0; i < 3; i++) {
       b
@@ -36,15 +29,6 @@ class VibrantSky {
       ..[7] = c.far
       // alloc: the argument of dart:math's functions is a num
       ..[11] = math.exp(f.exposureStops * math.ln2);
-    f.draw(
-      'sky',
-      'Vibrant/sky.frag',
-      target: target,
-      blocks: _blocks
-        ..['Sky'] = f.block('vibrant sky', _bytes)
-        ..['LookSky'] = SkyPaint.role.block,
-      textures: _textures..['depth'] = depth,
-      over: true,
-    );
+    return f.block('vibrant sky', _bytes);
   }
 }

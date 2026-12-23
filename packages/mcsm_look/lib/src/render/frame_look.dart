@@ -54,7 +54,9 @@ abstract class FrameLookPasses {
   /// Adds the passes over the opaque surfaces, before the blended ones and
   /// the particles draw. A look whose surfaces have air
   /// (SurfaceLight.airEnd) fills the volume [LookInputs.air] here. A frame of
-  /// display values has no such point.
+  /// display values has this point after its last draw, in a scene that the look
+  /// lights anew or whose sky has a haze. The look then turns the scene into
+  /// linear light ([LookInputs.takeLinear]).
   void afterOpaque(LookInputs f) {}
 
   /// Adds the passes that read the lit scene, such as the ones of a bloom.
@@ -120,7 +122,8 @@ enum FrameInput {
   /// The scene's colour as the main pass leaves it.
   sceneColour,
 
-  /// The scene's depth.
+  /// The scene's depth, 1 at the near plane and 0 at the far one. In a frame
+  /// whose [LookInputs.displayOutput] is true it is 0 at the near plane.
   depth,
 
   /// The distance along the view of the opaque surfaces.
@@ -209,6 +212,16 @@ final class LookInputs {
   /// neither.
   final view = LookCamera();
   final light = LookLight();
+
+  /// Puts [colour] in the place of the scene's display values. It holds the
+  /// scene in linear light once the look has drawn it. Returns [colour].
+  TargetTexture takeLinear(TargetTexture colour) {
+    displayValues = false;
+    // The camera's exposure is a factor of the display values.
+    exposureStops *= 2.2;
+    this[FrameInput.sceneColour] = colour;
+    return colour;
+  }
 
   late FrameContext _context;
   final _textures = List<TextureRef?>.filled(FrameInput.values.length, null);

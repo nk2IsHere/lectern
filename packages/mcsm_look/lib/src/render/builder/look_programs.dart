@@ -67,7 +67,6 @@ abstract final class LookPrograms {
   static bool isOver(String? pixel) =>
       pixel?.startsWith('mesh/mesh_sunlit_over') ?? false;
   static const sky = 'mesh/mesh_sky_display.frag';
-  static const sceneLinear = 'post/scene_linear.frag';
   static const caster = 'shadow/caster.frag';
   static const occlusion = 'shadow/occlusion.frag';
   static const occlusionDepth = 'shadow/occlusion_depth.frag';

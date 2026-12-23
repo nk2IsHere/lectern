@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 
 import 'programs.dart';
 
-FramePlan _frame(SkyValues values) {
+FramePlan _frame(SkyValues values, {bool displayValues = false}) {
   final c = FrameContext(
     ShaderIndex.empty(const FolderSource('none')),
     width: 1920,
@@ -29,10 +29,11 @@ FramePlan _frame(SkyValues values) {
       ),
       step: 1 / 60,
     )
+    ..displayValues = displayValues
     ..[FrameInput.sceneColour] = const TargetTexture('scene')
     ..[FrameInput.depth] = const TargetTexture('depth');
   f.light.sky = values.paintOf('adv_one')?..aim(0, 1, 0, shown: true);
-  VibrantSky().add(f);
+  VibrantAir().add(f, FogValues());
   return c.plan;
 }
 
@@ -58,6 +59,28 @@ void main() {
       rows['LookSky']! * 16,
     );
   });
+
+  test(
+    'a scene of display values turns into linear light in the same draw',
+    () {
+      final programs = modPrograms();
+      for (final (haze, textures) in [
+        (0.0, ['source']),
+        (0.5, ['depth', 'source']),
+      ]) {
+        final plan = _frame(SkyValues()..haze = haze, displayValues: true);
+        final pass = plan.passes.single as RenderPassPlan;
+        final draw = pass.draws.single;
+        expect(pass.colors.single.target, 'look.${VibrantAir.light}');
+        expect(draw.pixelResources.textures.keys, textures);
+        expect(draw.pixelResources.textures['source'], isA<TargetTexture>());
+        expect(
+          programs[draw.pixel!]!.textures.map((t) => t.name).toSet(),
+          textures.toSet(),
+        );
+      }
+    },
+  );
 
   test('the haze and the sides follow their names', () {
     final values = SkyValues()

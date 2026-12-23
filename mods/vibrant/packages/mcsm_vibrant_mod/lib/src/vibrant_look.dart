@@ -8,9 +8,8 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'material_table.dart';
+import 'vibrant_air.dart';
 import 'vibrant_bounce.dart';
-import 'vibrant_fog.dart';
-import 'vibrant_sky.dart';
 import 'vibrant_values.dart';
 
 /// The look's name in the option [FrameLooks.key].
@@ -71,8 +70,7 @@ class VibrantPasses extends FrameLookPasses {
 
   /// The factors that the mood's sky gives the light in the air.
   List<double> _airTint = const [1, 1, 1];
-  final _fog = VibrantFog();
-  final _sky = VibrantSky();
+  final _air = VibrantAir();
   late final bounce = VibrantBounce(_folder);
 
   String? _scene;
@@ -119,7 +117,7 @@ class VibrantPasses extends FrameLookPasses {
       'high' => 2,
       _ => 1,
     };
-    _fog.optionsChanged(prefs);
+    _air.optionsChanged(prefs);
     bounce.optionsChanged(prefs);
     // The next frame reads the values again.
     _scene = null;
@@ -198,7 +196,7 @@ class VibrantPasses extends FrameLookPasses {
     try {
       final v = _valuesOf(scene, false);
       final light = surfaceLight(v);
-      if (_fog.enabled) {
+      if (_air.fogs) {
         light
           ..airEnd = v.fog.distance
           ..airSky = v.fog.sky;
@@ -259,8 +257,7 @@ class VibrantPasses extends FrameLookPasses {
   @override
   void afterOpaque(LookInputs f) {
     if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
-    _sky.add(f);
-    _fog.add(f, _values.fog, _airTint);
+    _air.add(f, _values.fog, _airTint);
     bounce.view(f);
   }
 

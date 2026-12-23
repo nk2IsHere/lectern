@@ -1,7 +1,7 @@
 // The fog of the look with the beams of the key light and the glow of the
 // lamps in the air. A compute pass fills a grid of froxels along the view, a
-// second one sums it from near to far and a full-screen draw lays the sum
-// over the scene.
+// second one sums it from near to far. The draw of vibrant_air.dart lays the
+// sum over the scene.
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -20,8 +20,7 @@ final _noGlass = ConstantTexture(
 /// The option of the fog, `off` or `high`. Medium by default.
 const vibrantShaftsKey = 'Vibrant - Light Shafts';
 
-/// The fog's passes in one builder. They run before the blended surfaces and
-/// the particles draw, which take the fog at their own depth.
+/// The fog's volume in one builder.
 class VibrantFog {
   // The near end of the grid of LookInputs.air.
   static const _near = 0.5;
@@ -68,7 +67,6 @@ class VibrantFog {
   final _shaftStorage = <String, StorageRef>{};
   final _integrateTextures = <String, TextureRef>{};
   final _integrateStorage = <String, StorageRef>{};
-  final _applyTextures = <String, TextureRef>{};
 
   /// Takes the player's options [prefs].
   void optionsChanged(Map<String, Object?> prefs) {
@@ -86,18 +84,15 @@ class VibrantFog {
   /// Whether the frames have the fog.
   bool get enabled => _size != null && _writable;
 
-  /// Adds the fog of [v] over the scene of [f] with the factors [tint] of the
-  /// light from all sides in the air. A scene without a light grid
-  /// and without a sun of the look's own has none.
-  void add(LookInputs f, FogValues v, [List<double> tint = const [1, 1, 1]]) {
+  /// Adds the passes that fill the volume [LookInputs.air] of [f] with the fog
+  /// of [v] and the factors [tint] of the light from all sides in the air.
+  /// Returns the block `Fog`, or null for a scene without a light grid and
+  /// without a sun of the look's own, which has no fog.
+  Uint8List? add(LookInputs f, FogValues v, List<double> tint) {
     final size = _size, list = f.light.list, maps = f.light.sunMaps;
-    final target = f[FrameInput.sceneColour];
-    if (size == null ||
-        !_writable ||
-        list == null && maps == null ||
-        target is! TargetTexture) {
+    if (size == null || !_writable || list == null && maps == null) {
       _filled = false;
-      return;
+      return null;
     }
     final density = v.scatteringOf(
       f.light.fogDensity,
@@ -105,10 +100,9 @@ class VibrantFog {
       f.light.fogOpacity,
     );
     final (w, h, d) = size;
-    const format = 'R16G16B16A16_FLOAT';
     final scatter = f.volume('fogScatter', w, h, d, format);
     final history = f.volume('fogHistory', w, h, d, format);
-    final integrated = f.volume(LookInputs.air, w, h, d, format);
+    volumeOf(f);
     final shapes = v.shafts > 0;
     if (shapes) f.volume('fogSum', w, h, d, format);
     _fill(f, v, density, w, h, d, tint);
@@ -162,22 +156,21 @@ class VibrantFog {
         ..['integrated'] = f.image(shapes ? 'fogSum' : LookInputs.air)
         ..['history'] = f.image('fogHistory'),
     );
-    if (shapes) _shape(f, w, h, d, format);
-    f.draw(
-      'fogApply',
-      'Vibrant/fog_apply.frag',
-      target: target,
-      blocks: _blocks,
-      textures: _applyTextures
-        ..['integrated'] = integrated
-        ..['depth'] = f[FrameInput.depth]!,
-      over: true,
-    );
+    if (shapes) _shape(f, w, h, d);
+    return block;
+  }
+
+  static const format = 'R16G16B16A16_FLOAT';
+
+  /// The volume with the sum of the air that [add] fills.
+  TargetTexture volumeOf(LookInputs f) {
+    final (w, h, d) = _size!;
+    return f.volume(LookInputs.air, w, h, d, format);
   }
 
   /// Raises the contrast of the beams in the sum `fogSum` on its way to the
   /// volume that the draws read.
-  void _shape(LookInputs f, int w, int h, int d, String format) {
+  void _shape(LookInputs f, int w, int h, int d) {
     final across = (w + 7) ~/ 8, down = (h + 7) ~/ 8;
     final sum = f.volume('fogSum', w, h, d, format);
     final wide = f.volume('fogWide', across, down, d, format);
