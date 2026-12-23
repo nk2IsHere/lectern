@@ -14,9 +14,17 @@ const cascadeSets = [(2, 0.3), (3, 0.4), (4, 0.6)];
 /// The frame's moment-atlas cells: the shadowing key light with its
 /// cascades' cells (each a whole layer) and the local lights given cells.
 class ShadowCells {
-  ShadowCells(this.keyLight, this.keyDirection, this.cascades, this.local);
+  ShadowCells(
+    this.keyLight,
+    this.keyDirection,
+    this.keyRotation,
+    this.cascades,
+    this.local,
+  );
   final EnvLight? keyLight;
-  final List<double>? keyDirection;
+
+  /// The place of the look's sun, or the light's own.
+  final List<double>? keyDirection, keyRotation;
   final List<AtlasCell> cascades;
   final List<(EnvLight, AtlasCell)> local;
 }
@@ -52,7 +60,7 @@ ShadowCells _allocate(BuildFrame f) {
   }
   final atlas = shadowAtlas(f)..beginFrame(alive);
   EnvLight? key;
-  List<double>? dir;
+  List<double>? dir, rotation;
   final cascades = <AtlasCell>[];
   for (final (i, l) in f.lights.keyLights.indexed) {
     if (l.type != LightType.directional || l.shadowType == 0) continue;
@@ -61,6 +69,7 @@ ShadowCells _allocate(BuildFrame f) {
     }
     key = l;
     dir = f.lights.keyDirections[i];
+    rotation = f.lights.keyRotations[i];
     final count = cascadeSets[l.shadowQuality].$1;
     final names = _cascadeNames[l.name] ??= [
       for (var c = 0; c < 4; c++) '${l.name}#$c',
@@ -95,7 +104,7 @@ ShadowCells _allocate(BuildFrame f) {
     final cell = atlas.cell(l.name);
     if (atlas.allocate(cell, level) > 0) local.add((l, cell));
   }
-  return ShadowCells(key, dir, cascades, local);
+  return ShadowCells(key, dir, rotation, cascades, local);
 }
 
 bool _sameAgents(List<SceneAgent> agents) {

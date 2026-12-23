@@ -827,12 +827,12 @@ EnvLight? _shadowKey(BuildFrame f) =>
     (f.lights.keyLights.isEmpty ? null : f.lights.keyLights.first);
 
 (List<double>, List<double>) _viewRectOf(BuildFrame f) {
-  final light = _shadowKey(f);
-  final rot = viewMatrix(light?.rotation ?? const [0, 0, 0, 1], const [
-    0,
-    0,
-    0,
-  ]);
+  final lights = f.lights.keyRotations;
+  final rot = viewMatrix(
+    shadowCells(f).keyRotation ??
+        (lights.isEmpty ? const [0, 0, 0, 1] : lights.first),
+    const [0, 0, 0],
+  );
   final cam = f.view;
   final inv = matrixInverse(viewMatrix(cam.rotation, cam.position));
   final ty = ucrt.tanf(_f(_f(cam.fovY) * 0.5)), tx = ty * cam.aspect;

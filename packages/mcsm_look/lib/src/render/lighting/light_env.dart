@@ -61,9 +61,11 @@ class LightFrame {
   late final List<List<Uint32List>> maskAll, maskMoving;
 
   /// Directional lights that are some group's key light, in the order they
-  /// became one; per view and group the index of its key light or -1.
+  /// became one; per view and group the index of its key light or -1. The
+  /// directions and the rotations are those of the look's sun where it moves
+  /// the light.
   final List<EnvLight> keyLights = [];
-  final List<List<double>> keyDirections = [];
+  final List<List<double>> keyDirections = [], keyRotations = [];
   late final List<Int32List> keyOf;
 
   /// Per group (20): the ambient light as four RGBA spherical-harmonic
@@ -182,10 +184,11 @@ LightFrame buildLightFrame({
           index = f.keyLights.length;
           f.keyLights.add(l);
           final own = lightDirection(l.axisZ);
-          f.keyDirections.add(
-            sunHeight > 0 && l.shadowType != 0
-                ? movedSun(own, sunHeight, sunTurn)
-                : own,
+          final moves = sunHeight > 0 && l.shadowType != 0;
+          final to = moves ? movedSun(own, sunHeight, sunTurn) : own;
+          f.keyDirections.add(to);
+          f.keyRotations.add(
+            moves ? turnedRotation(l.rotation, own, to) : l.rotation,
           );
         }
         f.keyOf[v][g] = index;
@@ -386,6 +389,33 @@ List<double> movedSun(List<double> d, double height, double turn) {
   final around = math.atan2(d[2], d[0]) + turn * math.pi / 180;
   final up = height * math.pi / 180, flat = math.cos(up);
   return [flat * math.cos(around), -math.sin(up), flat * math.sin(around)];
+}
+
+/// The rotation [q] turned on the shortest way that takes the direction [from]
+/// to [to], both of length 1. The shadow maps of a moved sun look along it.
+List<double> turnedRotation(
+  List<double> q,
+  List<double> from,
+  List<double> to,
+) {
+  var x = from[1] * to[2] - from[2] * to[1],
+      y = from[2] * to[0] - from[0] * to[2],
+      z = from[0] * to[1] - from[1] * to[0],
+      w = 1 + from[0] * to[0] + from[1] * to[1] + from[2] * to[2];
+  if (w < 1e-6) {
+    // Opposite directions have no shortest way. Any level axis turns them.
+    (x, y, z, w) = (-from[2], 0, from[0], 0);
+    if (x * x + z * z < 1e-12) x = 1;
+  }
+  final n = 1 / math.sqrt(x * x + y * y + z * z + w * w);
+  (x, y, z, w) = (x * n, y * n, z * n, w * n);
+  final [a, b, c, d] = q;
+  return [
+    w * a + x * d + y * c - z * b,
+    w * b - x * c + y * d + z * a,
+    w * c + x * b - y * a + z * d,
+    w * d - x * a - y * b - z * c,
+  ];
 }
 
 /// [v] normalised as the exe normalises a light's direction: the squared

@@ -17,7 +17,6 @@ import 'evsm_kernels.dart';
 import 'frame_targets.dart';
 import 'glass_shadow.dart';
 import 'mesh_draws.dart';
-import 'shadow_atlas.dart';
 import 'shadow_casters.dart';
 import 'shadow_cells.dart';
 import 'shadow_mips.dart';
@@ -56,7 +55,7 @@ void addCascades(BuildFrame f) {
     f.context.buffer(_cascades, 16, initial: _noCascades);
     return;
   }
-  _cascadeSet(f, key, cells.keyDirection!, cells.cascades);
+  _cascadeSet(f, key, cells);
 }
 
 /// The scene's `LightEnv Shadow Auto Depth Bounds` picks the fit: on, the
@@ -88,13 +87,9 @@ List<String> sceneComputes(BuildFrame f) => [
   for (final auto in const [true, false]) _fitKernel(auto),
 ];
 
-void _cascadeSet(
-  BuildFrame f,
-  EnvLight light,
-  List<double> dir,
-  List<AtlasCell> cells,
-) {
+void _cascadeSet(BuildFrame f, EnvLight light, ShadowCells shadows) {
   final c = f.context;
+  final cells = shadows.cascades;
   final count = cells.length;
   final lambda = cascadeSets[light.shadowQuality].$2;
   final layers = _layers..clear();
@@ -105,7 +100,7 @@ void _cascadeSet(
   // matrices stay unfitted, the GPU fit's buffer holds them.
   f.keyShadow = _keyShadowOf(f.keyShadow, count, layers);
   final scene = shadowScene(f);
-  final view = _cascadeView(f, light, dir, scene, count, lambda);
+  final view = _cascadeView(f, light, shadows, scene, count, lambda);
   final camera = f.camera;
   c
     ..buffer(_cascades, (count * 13 + 1) * 16)
@@ -160,11 +155,12 @@ const _fitStorage = <String, StorageRef>{
 Uint8List _cascadeView(
   BuildFrame f,
   EnvLight light,
-  List<double> dir,
+  ShadowCells shadows,
   ShadowSceneBounds scene,
   int count,
   double lambda,
 ) {
+  final dir = shadows.keyDirection!, rotation = shadows.keyRotation!;
   final lo = scene.min, hi = scene.max;
   final cam = f.view;
   final near = _f(cam.near), far = _f(cam.far);
@@ -181,7 +177,7 @@ Uint8List _cascadeView(
   }
   for (var j = 0; j < 4; j++) {
     now
-      ..[12 + j] = light.rotation[j]
+      ..[12 + j] = rotation[j]
       ..[16 + j] = cam.rotation[j];
   }
   now
@@ -202,6 +198,7 @@ Uint8List _cascadeView(
     f,
     light,
     dir,
+    rotation,
     scene,
     count,
     lambda,
@@ -229,6 +226,7 @@ Uint8List _newCascadeView(
   BuildFrame f,
   EnvLight light,
   List<double> dir,
+  List<double> rotation,
   ShadowSceneBounds scene,
   int count,
   double lambda,
@@ -252,7 +250,7 @@ Uint8List _newCascadeView(
     ShadowView.cascades(
       cameraView: viewMatrix(cam.rotation, cam.position),
       cameraFar: far,
-      lightView: viewMatrix(light.rotation, pos),
+      lightView: viewMatrix(rotation, pos),
       sceneMin: lo,
       sceneMax: hi,
       softness: light.shadowSoftness,

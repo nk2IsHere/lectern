@@ -771,7 +771,8 @@ keeps the original sky, as places without an open one need it: the End, the Neth
   cloud of either season goes back to its shipped alpha, as a solid one would cover the frame (`skySolid`). A sun below about 35 degrees colours the undersides on its side of the sky.
 - **Disc and stars.** S2's texels are read sharp. The disc's texture keeps its square alone, as the dome has the halo.
   `builder/sky_disc.dart` finds the disc by its agent: `obj_skydomeSoluna`, or `obj_sun…` and `obj_moon…` in S1. With
-  `light.sun_height` the mesh of S2's disc stands where the moved key light comes from. In a relit scene
+  `light.sun_height` the mesh of S2's disc stands where the moved key light comes from. The shadow maps look along the
+  moved light too (`turnedRotation`). In a relit scene
   whose mood places the sun with `relight.toward` the dome draws the square there and the mesh is left out.
 - **One source.** The haze of things far away (`vibrant_sky.dart`, `bodies/air.glsl`) ends in the colour that the sky has behind
   them. The scene's own fog takes the hue of the horizon and keeps its brightness. The reflected sky and the light of a relit scene take the

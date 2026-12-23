@@ -32,6 +32,22 @@ void main() {
     expect(turned[2], closeTo(-0.8660, 1e-3));
   });
 
+  test('the shadow maps of a moved sun look along it', () {
+    const q = [0.1, 0.5, 0.7, 0.5];
+    final own = lightDirection(quatRotate(q, const [0, 0, 1]));
+    for (final to in [
+      movedSun(own, 30, 0),
+      movedSun(own, 75, 140),
+      [for (final x in own) -x],
+      own,
+    ]) {
+      final z = quatRotate(turnedRotation(q, own, to), const [0, 0, 1]);
+      for (var i = 0; i < 3; i++) {
+        expect(z[i], closeTo(to[i], 1e-5));
+      }
+    }
+  });
+
   test('floatToHalf rounds as the exe converts', () {
     expect(floatToHalf(1), 0x3c00);
     expect(floatToHalf(-0.00862068965), 0xa06a);
