@@ -45,6 +45,36 @@ class _LookTool implements UiToolHost, UiOptions {
   @override
   final ValueNotifier<String?> scene = ValueNotifier(null);
 
+  @override
+  final ValueNotifier<UiShot?> shot = ValueNotifier(null);
+  final _cut = CameraCut();
+  String? _cutScene;
+
+  /// Takes the game's [camera] of the frame that shows next. It follows the
+  /// cuts from the start, so that a tool that opens within a shot has its
+  /// start.
+  void watch(Session session, ViewCamera? camera) {
+    final agent = session.view.shownCamera?.agent;
+    if (camera == null || agent == null) return;
+    // The view's camera is mirrored in z.
+    final p = camera.position, f = camera.forward;
+    final cut = _cut.nextAt(agent, p.x, p.y, -p.z, f.x, f.y, -f.z);
+    final scene = session.view.bottomScene;
+    if (!cut && scene == _cutScene) return;
+    _cutScene = scene;
+    _start(agent);
+  }
+
+  // alloc-cold: once per cut
+  void _start(String agent) {
+    final at = _cut.place;
+    shot.value = (
+      camera: agent,
+      at: at.sublist(0, 3),
+      toward: at.sublist(3, 6),
+    );
+  }
+
   Session get _session => _app.widget.session;
 
   /// The scene on the screen as the look's files name it.

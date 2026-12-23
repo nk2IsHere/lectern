@@ -598,6 +598,7 @@ class LookPasses extends PassSet {
     // keeps last frame's solved lighting (LookFrame.solve's cache).
     if (rtt == null) frame.beginSolve();
     final shows = rtt == null && !view && !ui;
+    if (shows) look?.passes.beforeFrame(LookInputs.nameOf(shown), cam);
     _sunlit = shows ? _takeSunlit(frame) : null;
     _sky = shows ? _takeSky(source, cam, _sunlit) : null;
     if (shows) _beginOver(source.step);

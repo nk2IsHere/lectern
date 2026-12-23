@@ -29,6 +29,11 @@ abstract class FrameLookPasses {
   /// Takes the player's options [prefs] at the start and after each change.
   void optionsChanged(Map<String, Object?> prefs) {}
 
+  /// Takes the shown scene without its `.scene` and the camera of the frame
+  /// that is built next, before the builder reads [surfaces]. A look whose
+  /// values differ from shot to shot changes them here.
+  void beforeFrame(String scene, CameraState camera) {}
+
   /// The look's surfaces, which light the scene's materials in the place of
   /// the shipped light, or null to keep that. Another object takes the place
   /// of the values of every material.
@@ -536,8 +541,11 @@ final class CameraCut {
   static const _leastDot = 0.5;
 
   String? _agent;
+
+  /// The place of the last camera and the direction in which it looks.
   // alloc: once per view
-  final _was = Float64List(6);
+  final place = Float64List(6);
+  String? get agent => _agent;
 
   /// Returns true when the view of [camera] does not continue the one of the
   /// last call.
@@ -548,17 +556,30 @@ final class CameraCut {
     final fx = 2 * (x * z + w * y);
     final fy = 2 * (y * z - w * x);
     final fz = 1 - 2 * (x * x + y * y);
-    final was = _was;
-    final dx = p[0] - was[0], dy = p[1] - was[1], dz = p[2] - was[2];
+    return nextAt(camera.agent, p[0], p[1], p[2], fx, fy, fz);
+  }
+
+  /// The same for a camera [agent] at `x y z` that looks along `fx fy fz`.
+  bool nextAt(
+    String agent,
+    double x,
+    double y,
+    double z,
+    double fx,
+    double fy,
+    double fz,
+  ) {
+    final was = place;
+    final dx = x - was[0], dy = y - was[1], dz = z - was[2];
     final cut =
-        camera.agent != _agent ||
+        agent != _agent ||
         dx * dx + dy * dy + dz * dz > farthest * farthest ||
         fx * was[3] + fy * was[4] + fz * was[5] < _leastDot;
-    _agent = camera.agent;
+    _agent = agent;
     was
-      ..[0] = p[0]
-      ..[1] = p[1]
-      ..[2] = p[2]
+      ..[0] = x
+      ..[1] = y
+      ..[2] = z
       ..[3] = fx
       ..[4] = fy
       ..[5] = fz;

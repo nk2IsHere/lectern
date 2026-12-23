@@ -184,15 +184,16 @@ class CameraState {
     required this.fovDegrees,
     required this.near,
     required this.far,
-    this.moved = false,
+    this.game,
   });
   final String agent;
   final KeyValue keys;
   final List<double> position, rotation;
 
-  /// The place is not that of [agent], since a mod or a developer moved the
-  /// drawn camera away from it.
-  final bool moved;
+  /// The game's own camera when a mod or a developer moved the drawn one away
+  /// from it, else null.
+  final CameraState? game;
+  bool get moved => game != null;
   final double fovDegrees, near, far;
 }
 

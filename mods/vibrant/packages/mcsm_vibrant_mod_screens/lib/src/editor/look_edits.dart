@@ -3,12 +3,14 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart' show LookLayers;
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart'
+    show LookLayers, LookShots, ShotStart;
 import 'package:yaml/yaml.dart';
 
-/// Whose values an edit changes, those of one scene or of a mood with all its
-/// scenes.
-enum EditTarget { scene, mood }
+/// Whose values an edit changes, those of one shot, of a scene or of a mood
+/// with all its scenes. A shot has an entry of its own among the scenes, whose
+/// name [LookShots] makes.
+enum EditTarget { shot, scene, mood }
 
 typedef _Values = Map<String, Object?>;
 
@@ -56,10 +58,21 @@ class LookEdits {
   /// The number of values edited in [name], a scene or a mood.
   int countOf(EditTarget target, String name) {
     var n = 0;
-    for (final v in _of(target, name)?.values ?? const <Object?>[]) {
-      n += v is Map ? v.length : 1;
+    for (final MapEntry(:key, value: v)
+        in _of(target, name)?.entries ?? const <MapEntry<String, Object?>>[]) {
+      if (!_place.contains(key)) n += v is Map ? v.length : 1;
     }
     return n;
+  }
+
+  /// The keys of a shot's entry that say where the shot starts.
+  static const _place = {'camera', 'at', 'toward'};
+
+  /// Gives the shot [name] its [start], which every new entry of one needs.
+  void place(String name, ShotStart start) {
+    for (final MapEntry(:key, :value) in start.toMap().entries) {
+      set(EditTarget.shot, name, key, value);
+    }
   }
 
   /// Keeps the present values as the step that [undo] goes back to. A drag
@@ -116,13 +129,15 @@ class LookEdits {
 
   void _prune(EditTarget target, String name) {
     final group = _all[_group(target)];
-    if (group is! _Values || _of(target, name)?.isNotEmpty == true) return;
+    if (group is! _Values) return;
+    final own = _of(target, name);
+    if (own != null && !own.keys.every(_place.contains)) return;
     group.remove(_nameIn(target, name));
     if (group.isEmpty) _all.remove(_group(target));
   }
 
   static String _group(EditTarget target) => switch (target) {
-    EditTarget.scene => 'scenes',
+    EditTarget.shot || EditTarget.scene => 'scenes',
     EditTarget.mood => 'moods',
   };
 

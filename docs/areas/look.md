@@ -672,15 +672,24 @@ grading. `mods/vibrant/look/scenes.yml` names the mood of each scene and changes
 files again when an option of the look changes.
 
 F4 opens the look's editor beside the running game while the developer options are on. It goes from the whole to the
-single value: a mood, the sun's place on a pad, one or two sliders for each topic such as Shade, Air or Lamps, and under
+single value: a mood, the sun's place on a pad, a few sliders for each topic such as Shade, Fog or Lamps, and under
 Fine Tune the values behind them. A slider of the first level multiplies several values (`QuickScale` in
 `look_topics.dart`), where 100 % is what the files have. A value that was tuned alone keeps its distance to the others.
-The changes go to the shown scene or to its whole mood and reach the frames within about 60 ms. They are saved in
+The changes go to the shot on the screen, to its scene or to its whole mood and reach the frames within about 60 ms.
+Another mood takes the place of the scene's own values too, but for those of its place such as the side of the sun
+(`LookLayers.placeKeys`). They are saved in
 `vibrant/edits.yml` in the player's data folder, whose maps `scenes` and `moods` cover the look's files (`LookLayers`),
 and stay for the next start. They have the form of the look's own files, so a finished mood can be copied from there into
 `mods/vibrant/look`. The editor is `mcsm_vibrant_mod_screens/lib/src/editor/`. `look_fields.dart` lists its values with
 their ranges, and a test finds a value of the look that no topic has. A build-time mod gives the player such a tool by
 `UiSettingsExtension.tool`.
+
+**Shots.** A cutscene moves one camera from place to place within a scene, thus a shot has no name in the game. The entry
+`adv_theEnd/2` in `scenes.yml` or in the edits is a shot of `adv_theEnd`. Its `camera`, `at` and `toward` are the agent,
+the place and the direction to which the camera cuts, and the rest covers the scene's values until the next cut.
+`FrameLookPasses.beforeFrame` gets the game's camera, also under a free one, before a frame reads the surfaces.
+`ShotWatch` finds the cuts and `LookShots.find` the entry that starts within 3 metres and 15 degrees. The editor follows
+the cuts by the same rule.
 
 The passes at 3840 by 2160 are these.
 

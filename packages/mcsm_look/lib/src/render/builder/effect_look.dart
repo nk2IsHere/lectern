@@ -24,7 +24,11 @@ import 'sky_light.dart';
 /// Gives [passes] the surfaces of its look and the light of [source]'s shown
 /// scene. Other surfaces than the last frame's make every draw anew.
 void takeSurfaces(EffectPasses passes, FrameSource source) {
-  final surfaces = passes.look?.passes.surfaces;
+  final look = passes.look, camera = source.camera;
+  if (look != null && camera != null) {
+    look.passes.beforeFrame(LookInputs.nameOf(sceneFileOf(source)), camera);
+  }
+  final surfaces = look?.passes.surfaces;
   final other = !identical(surfaces, passes.surfaces);
   if (other) {
     passes.surfaces = surfaces;

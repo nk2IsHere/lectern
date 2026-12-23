@@ -31,6 +31,7 @@ import 'package:mcsm_game/mcsm_game.dart'
         PadState,
         PostOp,
         WindowOp;
+import 'package:mcsm_look/mcsm_look.dart' show CameraCut;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
@@ -899,6 +900,7 @@ class _PlayerAppState extends State<PlayerApp>
     // previous frame stays on screen as in the exe.
     if (!s.presenting) return;
     _camera = camera;
+    if (s.developerKeys) _tool.watch(s, camera);
     if (mounted) setState(() {});
   }
 

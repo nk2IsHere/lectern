@@ -2,6 +2,8 @@
 // scene's values, in the order in which each covers the one before.
 import 'package:yaml/yaml.dart';
 
+import 'look_shots.dart';
+
 /// Where a layer of values stands.
 enum LookLayerKind {
   /// The defaults of the look for every scene.
@@ -12,6 +14,9 @@ enum LookLayerKind {
 
   /// The scene's own values or those of the scene that its `like` names.
   scene,
+
+  /// The values of one shot of the scene.
+  shot,
 }
 
 /// Values of one place by section, such as the ones of a mood.
@@ -59,7 +64,7 @@ class LookLayers {
   /// [FormatException] for a file of another form.
   factory LookLayers.read(
     String Function(String file) read,
-    String scene, {
+    String name, {
     required bool displayValues,
     String? edits,
   }) {
@@ -68,8 +73,14 @@ class LookLayers {
     final edited = all['hidden'] == true ? _none : all;
     final editedScenes = _section(edited, 'scenes', editsFile);
     final editedMoods = _section(edited, 'moods', editsFile);
+    final shot = LookShots.isShot(name) ? name : null;
+    final scene = LookShots.sceneOf(name);
     final own = _entry(scenes, scene, scenesFile);
     final ownEdits = _entry(editedScenes, scene, editsFile);
+    final cut = shot == null ? null : _entry(scenes, shot, scenesFile);
+    final cutEdits = shot == null
+        ? null
+        : _entry(editedScenes, shot, editsFile);
     // A recap has the values of the place that it shows.
     final place = own?['like'];
     final like = place == null ? null : _entry(scenes, '$place', scenesFile);
@@ -81,6 +92,8 @@ class LookLayers {
         : _entry(editedScenes, '$place', editsFile);
     final named = own?['mood'] ?? like?['mood'];
     final mood =
+        cutEdits?['mood'] ??
+        cut?['mood'] ??
         ownEdits?['mood'] ??
         own?['mood'] ??
         likeEdits?['mood'] ??
@@ -89,6 +102,7 @@ class LookLayers {
     // The scene's values were found over its own mood. Under another one that
     // the editor chose they would hide most of it.
     final other = mood != null && named != null && '$mood' != '$named';
+    final shotMood = (cutEdits?['mood'] ?? cut?['mood']) != null;
     Map<Object?, Object?> fitted(Map<Object?, Object?>? own) =>
         other ? _ofPlace(_sections(own)) : _sections(own);
     final light = _map(read(bounceFile), bounceFile);
@@ -132,10 +146,20 @@ class LookLayers {
         LookLayer(own_, fitted(own), '$scenesFile: $scene'),
         LookLayer(
           own_,
-          _sections(ownEdits),
+          // Those of the scene were made under its mood, not the shot's.
+          shotMood ? _ofPlace(_sections(ownEdits)) : _sections(ownEdits),
           '$editsFile: $scene',
           edited: true,
         ),
+        if (shot != null) ...[
+          LookLayer(LookLayerKind.shot, _sections(cut), '$scenesFile: $shot'),
+          LookLayer(
+            LookLayerKind.shot,
+            _sections(cutEdits),
+            '$editsFile: $shot',
+            edited: true,
+          ),
+        ],
       ],
       mood == null ? null : '$mood',
       place == null ? null : '$place',
@@ -160,12 +184,37 @@ class LookLayers {
     return out;
   }
 
+  /// The shots of [scene] in `scenes.yml` and in the text [edits] by the name
+  /// of their entry.
+  static Map<String, ShotStart> shotsOf(
+    String Function(String file) read,
+    String scene, {
+    String? edits,
+  }) {
+    final out = <String, ShotStart>{};
+    final all = edits == null ? _none : _map(edits, editsFile);
+    for (final from in [
+      _map(read(scenesFile), scenesFile),
+      if (all['hidden'] != true) _section(all, 'scenes', editsFile),
+    ]) {
+      for (final MapEntry(:key, :value) in from.entries) {
+        final name = '$key';
+        if (!LookShots.isShot(name)) continue;
+        if (LookShots.sceneOf(name).toLowerCase() != scene.toLowerCase()) {
+          continue;
+        }
+        if (ShotStart.of(value) case final start?) out[name] = start;
+      }
+    }
+    return out;
+  }
+
   /// The scenes in [read]'s `scenes.yml` that have the mood [mood].
   static int scenesOf(String Function(String file) read, String mood) {
     final scenes = _map(read(scenesFile), scenesFile);
     var n = 0;
-    for (final own in scenes.values) {
-      if (own is! Map) continue;
+    for (final MapEntry(:key, value: own) in scenes.entries) {
+      if (own is! Map || LookShots.isShot('$key')) continue;
       final like = own['like'];
       final from = own['mood'] == null && like != null ? scenes[like] : own;
       if (from is Map && '${from['mood']}' == mood) n++;
@@ -239,5 +288,8 @@ class LookLayers {
       ? _none
       : ({...own}
           ..remove('mood')
-          ..remove('like'));
+          ..remove('like')
+          ..remove('camera')
+          ..remove('at')
+          ..remove('toward'));
 }

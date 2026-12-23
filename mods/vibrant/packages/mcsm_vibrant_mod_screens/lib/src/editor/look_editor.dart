@@ -83,9 +83,9 @@ class _LookEditorState extends State<LookEditor> {
   @override
   Widget build(BuildContext context) => Material(
     color: const Color(0xF0181A1F),
-    child: ValueListenableBuilder(
-      valueListenable: _host.scene,
-      builder: (context, scene, _) => _panel(context, scene),
+    child: ListenableBuilder(
+      listenable: Listenable.merge([_host.scene, _host.shot]),
+      builder: (context, _) => _panel(context, _host.scene.value),
     ),
   );
 
@@ -95,12 +95,12 @@ class _LookEditorState extends State<LookEditor> {
     String? problem;
     if (scene != null) {
       try {
-        layers = LookLayers.read(
-          _read,
-          scene,
-          displayValues: _host.displayValues,
-          edits: _edits.text,
-        );
+        _findShot(scene);
+        final shown = _shown = _layersOf(_shot ?? scene);
+        // The mood is the one on the screen, also that of a shot.
+        layers = _target == EditTarget.scene && _shot != null
+            ? _layersOf(scene)
+            : shown;
       } on FormatException catch (e) {
         problem = e.message;
       } on FileSystemException catch (e) {
@@ -120,6 +120,53 @@ class _LookEditorState extends State<LookEditor> {
         ],
       ],
     );
+  }
+
+  /// The entry of the shot on the screen, or null for a shot without one, and
+  /// the name that a new entry for it gets.
+  String? _shot;
+  String _newShot = '';
+
+  /// The layers of the frame on the screen.
+  LookLayers? _shown;
+
+  LookLayers _layersOf(String name) => LookLayers.read(
+    _read,
+    name,
+    displayValues: _host.displayValues,
+    edits: _edits.text,
+  );
+
+  void _findShot(String scene) {
+    final shots = LookLayers.shotsOf(_read, scene, edits: _edits.text);
+    final s = _host.shot.value;
+    _shot = s == null
+        ? null
+        : LookShots.find(shots, s.camera, [...s.at, ...s.toward]);
+    var n = 1;
+    while (shots.containsKey(LookShots.nameOf(scene, '$n'))) {
+      n++;
+    }
+    _newShot = LookShots.nameOf(scene, '$n');
+  }
+
+  /// The name under which the edits of [target] stand.
+  String _nameOf(EditTarget target, String scene, LookLayers layers) =>
+      switch (target) {
+        EditTarget.shot => _shot ?? _newShot,
+        EditTarget.scene => scene,
+        EditTarget.mood => layers.mood!,
+      };
+
+  /// Sets [key] of [target], and first the place of a shot without an entry.
+  void _set(EditTarget target, String name, String key, Object? value) {
+    if (target == EditTarget.shot && _shot == null) {
+      final s = _host.shot.value;
+      if (s == null) return;
+      _edits.place(name, ShotStart(s.camera, s.at, s.toward));
+      _shot = name;
+    }
+    _edits.set(target, name, key, value);
   }
 
   static const _small = TextStyle(fontSize: 11, color: Color(0xFF8D95A3));
@@ -153,7 +200,13 @@ class _LookEditorState extends State<LookEditor> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('Look Editor', style: TextStyle(fontSize: 14)),
-              Text(scene ?? '', overflow: TextOverflow.ellipsis, style: _small),
+              Text(
+                _shot == null || scene == null
+                    ? scene ?? ''
+                    : '$scene, shot ${_shot!.split('/').last}',
+                overflow: TextOverflow.ellipsis,
+                style: _small,
+              ),
             ],
           ),
         ),
@@ -251,9 +304,14 @@ class _LookEditorState extends State<LookEditor> {
                 _named(m),
                 m == mood,
                 () => _change(() {
-                  _edits
-                    ..begin()
-                    ..set(EditTarget.scene, scene, 'mood', m);
+                  _edits.begin();
+                  final shot = _target == EditTarget.shot;
+                  _set(
+                    shot ? EditTarget.shot : EditTarget.scene,
+                    shot ? _shot ?? _newShot : scene,
+                    'mood',
+                    m,
+                  );
                 }),
               ),
           ],
@@ -273,15 +331,23 @@ class _LookEditorState extends State<LookEditor> {
         textStyle: WidgetStatePropertyAll(text),
       ),
       segments: [
+        ButtonSegment(
+          value: EditTarget.shot,
+          enabled: _host.shot.value != null,
+          label: const Text('This Shot'),
+          tooltip:
+              'The mood and the sliders change the scene from this cut to the '
+              'next one.',
+        ),
         const ButtonSegment(
           value: EditTarget.scene,
-          label: Text('This Scene'),
-          tooltip: 'The sliders change this scene alone.',
+          label: Text('Scene'),
+          tooltip: 'The mood and the sliders change this scene alone.',
         ),
         ButtonSegment(
           value: EditTarget.mood,
           enabled: mood != null,
-          label: Text(n > 1 ? 'Whole Mood ($n Scenes)' : 'Whole Mood'),
+          label: Text(n > 1 ? 'Mood ($n)' : 'Mood'),
           tooltip: 'The sliders change every scene with this mood.',
         ),
       ],
@@ -290,17 +356,15 @@ class _LookEditorState extends State<LookEditor> {
     );
   }
 
-  EditTarget _targetOf(LookLayers layers) =>
-      layers.mood == null ? EditTarget.scene : _target;
+  EditTarget _targetOf(LookLayers layers) => switch (_target) {
+    EditTarget.mood when layers.mood == null => EditTarget.scene,
+    EditTarget.shot when _host.shot.value == null => EditTarget.scene,
+    _ => _target,
+  };
 
   Widget _body(String scene, LookLayers layers) {
     final target = _targetOf(layers);
-    final v = _Values(
-      this,
-      layers,
-      target,
-      target == EditTarget.scene ? scene : layers.mood!,
-    );
+    final v = _Values(this, layers, target, _nameOf(target, scene, layers));
     final baked = v.baked, relit = v.relit;
     return Scrollbar(
       controller: _scroll,
@@ -311,6 +375,14 @@ class _LookEditorState extends State<LookEditor> {
           _moodPicker(scene, layers.mood),
           const SizedBox(height: 10),
           _targets(layers),
+          if (_shot != null && target != EditTarget.shot)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'This shot has values of its own, which cover these.',
+                style: _small,
+              ),
+            ),
           const SizedBox(height: 10),
           if (!baked || relit)
             SunPad(v)
@@ -434,7 +506,7 @@ class _LookEditorState extends State<LookEditor> {
 
   Widget _footer(String scene, LookLayers layers) {
     final target = _targetOf(layers);
-    final name = target == EditTarget.scene ? scene : layers.mood!;
+    final name = _nameOf(target, scene, layers);
     final n = _edits.countOf(target, name);
     void compare(bool on) => _change(() => _edits.hidden = on);
     return Container(
@@ -491,14 +563,10 @@ class _LookEditorState extends State<LookEditor> {
 /// The values of the scene or of its mood with the edits of one target.
 class _Values implements EditValues {
   _Values(this._state, LookLayers layers, this._target, this._name)
-    : _now = _target == EditTarget.scene
-          ? layers.values()
-          : layers.values((l) => l.kind != LookLayerKind.scene),
-      _shown = layers.values(),
+    : _now = layers.values((l) => l.kind.index <= _kindOf(_target).index),
+      _shown = (_state._shown ?? layers).values(),
       _base = layers.values(
-        (l) =>
-            (_target == EditTarget.scene || l.kind != LookLayerKind.scene) &&
-            !_isOf(l, _target),
+        (l) => l.kind.index <= _kindOf(_target).index && !_isOf(l, _target),
       );
   final _LookEditorState _state;
   final EditTarget _target;
@@ -506,8 +574,13 @@ class _Values implements EditValues {
   final Map<String, (Object?, LookLayer)> _now, _shown, _base;
 
   static bool _isOf(LookLayer l, EditTarget target) =>
-      l.edited &&
-      (l.kind == LookLayerKind.scene) == (target == EditTarget.scene);
+      l.edited && l.kind == _kindOf(target);
+
+  static LookLayerKind _kindOf(EditTarget target) => switch (target) {
+    EditTarget.shot => LookLayerKind.shot,
+    EditTarget.scene => LookLayerKind.scene,
+    EditTarget.mood => LookLayerKind.mood,
+  };
 
   LookEdits get _edits => _state._edits;
 
@@ -529,8 +602,10 @@ class _Values implements EditValues {
   };
 
   @override
-  bool covered(String key) =>
-      _target == EditTarget.mood && _shown[key]?.$2.kind == LookLayerKind.scene;
+  bool covered(String key) => switch (_shown[key]?.$2.kind) {
+    final kind? => kind.index > _kindOf(_target).index,
+    null => false,
+  };
 
   @override
   void begin() => _edits.begin();
@@ -538,7 +613,7 @@ class _Values implements EditValues {
   @override
   void setAll(Map<String, Object?> values) => _state._change(() {
     for (final MapEntry(:key, :value) in values.entries) {
-      if (!covered(key)) _edits.set(_target, _name, key, value);
+      if (!covered(key)) _state._set(_target, _name, key, value);
     }
   });
 

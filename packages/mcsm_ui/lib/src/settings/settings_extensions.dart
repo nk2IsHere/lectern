@@ -26,6 +26,9 @@ abstract class UiToolHost {
   /// The 3D scene on the screen without its `.scene`, or null.
   ValueListenable<String?> get scene;
 
+  /// The shot of that scene on the screen, or null before the first one.
+  ValueListenable<UiShot?> get shot;
+
   /// Whether the scenes of this game hold display values and baked light.
   bool get displayValues;
 
@@ -105,3 +108,8 @@ abstract final class UiSettingsExtensions {
   /// Removes every extension, for a test that runs without them.
   static void clear() => _all.clear();
 }
+
+/// The start of the shot on the screen, the camera's agent with its place and
+/// the direction in which it looked at the last cut, `x y z` each in the game's
+/// world.
+typedef UiShot = ({String camera, List<double> at, List<double> toward});

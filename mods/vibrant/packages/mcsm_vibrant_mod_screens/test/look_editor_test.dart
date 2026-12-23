@@ -18,6 +18,8 @@ class _Host implements UiToolHost, UiOptions {
   @override
   final ValueNotifier<String?> scene = ValueNotifier('adv_beaconTown');
   @override
+  final ValueNotifier<UiShot?> shot = ValueNotifier(null);
+  @override
   bool displayValues = false;
   @override
   final ValueNotifier<bool> held = ValueNotifier(false);
@@ -328,6 +330,39 @@ void main() {
     await hold.up();
     await tester.pump();
     expect(values('adv_beaconTown').fog.sun, more.sun);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a shot gets a mood and values of its own', (tester) async {
+    final host = await show(tester);
+    host.shot.value = (camera: 'cam', at: [1, 2, 3], toward: [0, 0, 1]);
+    await tester.pump();
+    await tester.tap(find.text('This Shot'));
+    await tester.pump();
+    await tester.tap(find.text('End'));
+    await tester.pump();
+    await tester.tap(find.text('The End'));
+    await tester.pump(LookEdits.delay);
+    LookLayers of(String name) => LookLayers.read(
+      _read,
+      name,
+      displayValues: false,
+      edits: File(file).readAsStringSync(),
+    );
+    expect(of('adv_beaconTown/1').mood, 'the_end');
+    expect(of('adv_beaconTown').mood, isNot('the_end'));
+    expect(find.text('adv_beaconTown, shot 1'), findsOneWidget);
+    expect(find.text('Reset All (1)'), findsOneWidget);
+
+    // The next cut goes back to the scene's own mood.
+    host.shot.value = (camera: 'cam', at: [50, 2, 3], toward: [0, 0, 1]);
+    await tester.pump();
+    expect(find.text('No Changes'), findsOneWidget);
+    host.shot.value = (camera: 'cam', at: [1.5, 2, 3], toward: [0, 0, 1]);
+    await tester.pump();
+    await tester.tap(find.text('Reset All (1)'));
+    await tester.pump(LookEdits.delay);
+    expect(File(file).readAsStringSync(), isNot(contains('adv_beaconTown/1')));
     expect(tester.takeException(), isNull);
   });
 

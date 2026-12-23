@@ -14,6 +14,7 @@ export 'src/bounce_values.dart';
 export 'src/bounce_volume.dart';
 export 'src/fog_values.dart';
 export 'src/look_layers.dart';
+export 'src/look_shots.dart';
 export 'src/material_table.dart';
 export 'src/sky_values.dart';
 export 'src/vibrant_air.dart';

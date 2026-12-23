@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'look_layers.dart';
+import 'look_shots.dart';
 import 'material_table.dart';
 import 'vibrant_air.dart';
 import 'vibrant_bounce.dart';
@@ -121,6 +123,7 @@ class VibrantPasses extends FrameLookPasses {
     bounce.optionsChanged(prefs);
     // The next frame reads the values again.
     _scene = null;
+    _shotsOf = null;
     _edits = _readEdits();
     _surfacesProblem = null;
     final last = _surfaces;
@@ -137,6 +140,47 @@ class VibrantPasses extends FrameLookPasses {
       // Nobody has edited anything.
       return null;
     }
+  }
+
+  /// The cameras of the scenes drawn so far. A scene that is made ready ahead
+  /// comes between two frames of the shown one, whose shot goes on.
+  final _watches = <String, ShotWatch>{};
+
+  /// The scene whose shots [_shots] are, and the shot on the screen.
+  String? _shotsOf, _shot;
+  var _shots = const <String, ShotStart>{};
+
+  @override
+  void beforeFrame(String scene, CameraState camera) {
+    // alloc: once per scene
+    final watch = _watches[scene] ??= ShotWatch();
+    final cut = watch.nextOf(scene, camera.game ?? camera);
+    if (cut || scene != _shotsOf) _findShot(scene, watch);
+  }
+
+  // alloc-cold: a cut, another scene or a change of an option.
+  void _findShot(String scene, ShotWatch watch) {
+    if (scene != _shotsOf) {
+      _shotsOf = scene;
+      try {
+        _shots = LookLayers.shotsOf(_text, scene, edits: _edits);
+      } on FormatException {
+        // The passes report the file's problem.
+        _shots = const {};
+      } on FileSystemException {
+        // As above.
+        _shots = const {};
+      }
+    }
+    final start = watch.start;
+    final shot = _shots.isEmpty || start == null
+        ? null
+        : LookShots.find(_shots, start.camera, [...start.at, ...start.toward]);
+    if (shot == _shot) return;
+    _shot = shot;
+    _scene = null;
+    // Another object makes the builder take the light of the scene again.
+    _surfaces = _surfaces?.renewed();
   }
 
   MaterialTable? _surfaces;
@@ -240,7 +284,7 @@ class VibrantPasses extends FrameLookPasses {
   VibrantValues _valuesOf(String scene, bool displayValues) =>
       VibrantValues.read(
         _text,
-        scene,
+        scene == _shotsOf ? _shot ?? scene : scene,
         displayValues: displayValues,
         edits: _edits,
       );
