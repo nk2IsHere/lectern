@@ -252,9 +252,14 @@ extension _TtShadowKeep on LookPasses {
   }) {
     // By the set's params (its set state's, kept while the set is), then
     // the view and the map.
-    final byView = set.memos ??= _casterMemos[set.params] ??= {};
-    // alloc: once per set and view
-    final list = byView[_view] ??= [];
+    var list = set.memos;
+    if (list == null || set.memosView != _view) {
+      // alloc: once per set and view
+      list = (_casterMemos[set.params] ??= {})[_view] ??= [];
+      set
+        ..memos = list
+        ..memosView = _view;
+    }
     while (list.length <= i) {
       // alloc: once per set, view and map index
       list.add(null);
@@ -283,7 +288,6 @@ extension _TtShadowKeep on LookPasses {
   /// skinned: after the model matrix).
   _CasterInfo _casterInfo(_ShadowSet set, int i, Matrix4 vp, Vector3 eye) {
     final block = set.frameInfo;
-    final bytes = _frameBlocks[block] ?? block;
     var list = set.infos;
     if (list == null || set.infosView != _view) {
       // alloc: once per view and FrameInfo block
@@ -296,21 +300,21 @@ extension _TtShadowKeep on LookPasses {
       // alloc: once per view, block and map index
       list.add(null);
     }
+    final frame = _slots.frame;
     var c = list[i];
+    if (c != null && c.frame == frame) return c;
+    final bytes = _frameBlocks[block] ?? block;
     if (c == null || c.info.length * 4 != bytes.length) {
       c = list[i] = _newCasterInfo(bytes.length ~/ 4);
     }
-    final frame = _slots.frame;
-    if (c.frame != frame) {
-      c.frame = frame;
-      final info = c.info, at = info.length == 44 ? 16 : 0;
-      c.bytes.setRange(0, bytes.length, bytes);
-      info
-        ..setRange(at, at + 16, vp.storage)
-        ..[at + 16] = eye.x
-        ..[at + 17] = eye.y
-        ..[at + 18] = eye.z;
-    }
+    c.frame = frame;
+    final info = c.info, at = info.length == 44 ? 16 : 0;
+    c.bytes.setRange(0, bytes.length, bytes);
+    info
+      ..setRange(at, at + 16, vp.storage)
+      ..[at + 16] = eye.x
+      ..[at + 17] = eye.y
+      ..[at + 18] = eye.z;
     giveRole(_frameBlocks, c.role, c.bytes);
     return c;
   }

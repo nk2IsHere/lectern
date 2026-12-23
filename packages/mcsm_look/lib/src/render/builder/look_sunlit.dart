@@ -47,25 +47,11 @@ final class _Sunlit {
   final role = FrameRole('S1 Sunlit');
 
   final maps = [for (final _ in _sunMaps) _SunMap()];
+  final casters = _SunCasters();
   final lamps = _Lamps();
 
   /// The rows of the maps for the look's air ([LookLight.sunMaps]).
   final rows = Float32List(28);
-}
-
-/// One map of the sun with its draws, kept from frame to frame.
-final class _SunMap {
-  final toNdc = Matrix4.zero();
-  final eye = Vector3.zero();
-  final draws = KeptList<DrawPlan>();
-  final onces = KeptList<_DrawOnce>();
-
-  /// The draws of the sets that the map holds, and the frames since they or
-  /// its place changed.
-  final sets = <DrawPlan>[];
-  int age = 0;
-  List<Attachment>? colors;
-  Attachment? depth;
 }
 
 /// The look's surfaces with the light and the sky that they gave the shown
@@ -304,6 +290,7 @@ extension _TtSunlit on LookPasses {
     );
     _TtShadowPlan._put4(b, 56, l.skinTint, l.faceBlocks, l.warmth, l.lampHue);
     _TtShadowPlan._put4(b, 60, l.rig, l.mist, l.rich, l.ownHue);
+    final casters = lit.casters..gather(agents);
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     for (var k = 0; k < _sunMaps.length; k++) {
@@ -315,59 +302,30 @@ extension _TtSunlit on LookPasses {
           _sunTexels,
           'D32_FLOAT_S8X24_UINT',
         );
-      if (k == 1 && _holdsSun(lit.maps[k], agents, moved)) continue;
-      passes.add(_sunPass(lit, k, agents));
+      if (k == 1 && _holdsSun(lit.maps[k], casters, moved)) continue;
+      passes.add(_sunPass(lit, k, k == 1 ? lit.maps[k].casters : casters.sets));
     }
     _glassMapInto(passes, lit, agents, targets);
     _takeLamps(lit, frame, camera);
-    _lampPassesInto(passes, lit, agents, targets);
+    _lampPassesInto(passes, lit, targets);
     final bytes = _slots.roleCopy(lit.role, lit.blockBytes);
     giveRole(_frameBlocks, lit.role, bytes);
     return passes;
   }
 
-  /// Whether the target still holds [map], the far one, whose place [moved].
-  /// It holds what stands still. What moves far away casts nothing, as the
-  /// map would be new in every frame.
-  bool _holdsSun(_SunMap map, List<_ShadowAgent> agents, bool moved) {
-    final sets = map.sets;
-    var n = 0, same = !moved && identical(_SunlitState.drawn, map);
-    for (var ai = 0; ai < agents.length; ai++) {
-      final a = agents[ai];
-      if (!a.rests) continue;
-      for (var si = 0; si < a.sets.length; si++) {
-        final set = a.sets[si];
-        if (set.hull || !_castsSun(set)) continue;
-        if (n == sets.length) {
-          // alloc: a set more than before
-          sets.add(set.draw);
-          same = false;
-        } else if (!identical(sets[n], set.draw)) {
-          if (!_sameShape(sets[n], set.draw)) same = false;
-          sets[n] = set.draw;
-        }
-        n++;
-      }
+  /// Lists the sets of the far map [map] and returns true when the target still
+  /// holds it. [moved] is true when the map has another place. It holds what
+  /// stands still. What moves far away casts nothing, as the map would be new in
+  /// every frame.
+  bool _holdsSun(_SunMap map, _SunCasters from, bool moved) {
+    final sets = from.sets;
+    map.begin();
+    for (var i = 0; i < sets.length; i++) {
+      if (from.rests[i] == 1) map.take(sets[i]);
     }
-    if (n != sets.length) {
-      sets.length = n;
-      same = false;
-    }
+    final holds = !moved && identical(_SunlitState.drawn, map);
     _SunlitState.drawn = map;
-    map.age = same && map.age < _sunRests ? map.age + 1 : 0;
-    return map.age >= _sunAgain && !LookPasses.wholePlans;
-  }
-
-  /// Whether [a] and [b] draw the same triangles of the same thing. Water has
-  /// a new draw for each step of its texture.
-  static bool _sameShape(DrawPlan a, DrawPlan b) {
-    final g = a.geometry, h = b.geometry;
-    return a.label == b.label &&
-        g is DrawMeshGeometry &&
-        h is DrawMeshGeometry &&
-        g.mesh == h.mesh &&
-        g.firstIndex == h.firstIndex &&
-        g.indexCount == h.indexCount;
+    return !map.end(holds: holds);
   }
 
   /// Places map [k] before the camera on whole texels, which keeps the
@@ -436,29 +394,9 @@ extension _TtSunlit on LookPasses {
     return x != m[12] || y != m[13] || z != m[14] || r != m[0];
   }
 
-  RenderPassPlan _sunPass(_Sunlit lit, int k, List<_ShadowAgent> agents) {
+  RenderPassPlan _sunPass(_Sunlit lit, int k, KeptList<_ShadowSet> casters) {
     final name = _sunMaps[k], map = lit.maps[k];
-    map.draws.clear();
-    map.onces.clear();
-    for (var ai = 0; ai < agents.length; ai++) {
-      final sets = agents[ai].sets;
-      if (k == 1 && !agents[ai].rests) continue;
-      for (var si = 0; si < sets.length; si++) {
-        final set = sets[si];
-        if (set.hull || !_castsSun(set)) continue;
-        final m = _casterDraw(
-          set,
-          _TtShadowPlan._maxCasters + k,
-          0,
-          0,
-          map.toNdc,
-          map.eye,
-          size: _sunTexels,
-        );
-        map.draws.add(m.draw!);
-        map.onces.add(m.once = _onceKept(m.draw!, m.once));
-      }
-    }
+    _drawCasters(map, casters, _TtShadowPlan._maxCasters + k, _sunTexels);
     if (map.colors == null) _sunTargets(map, k);
     return _pass(name, map.colors!, map.depth, map.draws, onces: map.onces);
   }
@@ -539,11 +477,6 @@ extension _TtSunlit on LookPasses {
         PostDraws.cleared(linear),
         PostDraws.cleared(depth),
       ];
-
-  /// A set that keeps its shipped light, such as the sky, casts nothing.
-  bool _castsSun(_ShadowSet set) =>
-      set.draw.pixel == LookPrograms.sunlit ||
-      set.draw.pixel == LookPrograms.sunlitBounce;
 }
 
 /// The members of a set's MaterialParams that hold the values of a look, as

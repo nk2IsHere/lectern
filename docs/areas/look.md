@@ -809,11 +809,12 @@ programs, while another scene shows.
   ones. The constant `ENV_KEY_LIGHT` alone makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in
   the uniform block could take its place. Its cost on the GPU is not measured.
 - The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the
-  look off and on. GPU: Beacon Town 2.4 and 4.4 to 4.9 ms, Redstonia 1.9 and 4.7 ms, the temple hub 1.7 and 4.2 ms, the
-  fair 1.9 and 3.8 ms, the snowy palace 1.8 and 3.9 ms, the sea temple 2.6 and 3.5 ms. The p99 is 9.3 ms in Beacon Town
-  and up to 7 ms in the others. The build of a plan takes 9.4 ms of CPU time in the fair and 7.9 ms in Redstonia, against
-  2.7 and 1.8 ms with the look off, which costs frames at 120 Hz. Not measured: another GPU, the Mac and the lamps' wide
-  shadows, which take up to five reads for each lamp.
+  look off and on. GPU: Beacon Town 2.4 and 4.3 to 4.9 ms, Redstonia 1.9 and 4.8 ms, the temple hub 1.7 and 4.6 ms, the
+  fair 1.9 and 4.3 ms, the snowy palace 1.8 and 5.5 ms, the sea temple 2.6 and 4.3 ms. The p99 is 9 to 12 ms in Beacon
+  Town, Redstonia and the fair, which costs single frames at 120 Hz. The wide lamps, with up to five shadow reads each,
+  took 1.6 ms of the palace's time. The build of a plan takes 3.9 ms of CPU time in the fair and 3.4 ms in Redstonia,
+  against 2.7 and 1.8 ms with the look off. The render thread records 2.8 to 2.9 ms there, with about 42 passes of lamp
+  shadows in a frame of the fair. Not measured: another GPU and the Mac.
 - The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
   (`$MCSM_DATA/evidence/vibrant/materials2/` and `materials3/`, the square, the alley and the treasure room). Not
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
