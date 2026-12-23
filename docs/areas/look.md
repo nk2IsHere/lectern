@@ -760,14 +760,14 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
 
 ## Open items
 
-- The water, glass and reflections of S1's relit scenes were seen in stills of Redstonia, Boom Town, the temple hub, the
-  forest stage and the fair. Not measured: the GPU time of `main_over`. Not checked: motion, the scenes from Ep104 on and a
-  camera under water.
+- The relit scenes of S1 were seen in the player on the RTX 4060 Ti at two moments each, 84 entries of the debug menus
+  with water, glass, reflections and lamps. Not checked: the rest of each scene, motion outside of the treehouse and
+  Boom Town, Metal, a camera under water, `adv_keyArt101` and the previews of the next episode.
   Glass colours the sunlight within the sun's near map alone, 24 units around the camera. The smoke has the light of the
   scene as a whole, not that of the lamps beside it.
 - The bounce light is on in the moods whose stills it made better. Not measured: its GPU time while it settles, above
-  all the first frame of a scene with its 48 updates, and the cost of its reads in the main pass. Not seen: the fade in
-  motion, and `red_dusk` and `clear_noon` in scenes of their own. Outside of its cells
+  all the first frame of a scene with its 48 updates, and the cost of its reads in the main pass. The fade of three scenes
+  had no jump in brightness, with and without the cut scenes in the cache. Outside of its cells
   a scene has its own light, which comes back within four units (`bounceAt`). A box that cuts the ceiling of a room lets the
   sky in, as in the large hall of `adv_rivalTownTreasureRoom`. Doors and other parts that move keep their cells where they stood when the scene opened.
   S1 has no listing ahead of a scene, thus its light always fades in. The light stays off in `lamp_room`, `storm_dusk`
@@ -780,9 +780,12 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
   RTX 4060 Ti Beacon Town had 18 gaps over 100 ms in its first 45 s against 4 in the second run, with 2.4 s for the
   states of the next scenes against 0.07 s. A fix makes the look's states before play, behind a bar when a player
   switches the look on and at the start after an update, or away from the UI thread. It comes before a release.
-- The GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with block lights at medium: Beacon Town 2.4 to
-  3.1–3.9 ms at the median and 4.8 to 6.2 ms at p99, the treasure room 3.1 to 4.1 ms at p99, the alley 3.0 to 4.4 ms at
-  p99. Not measured: another GPU, the Mac and Season Two after Ep201.
+- The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the
+  look off and on. GPU: Beacon Town 2.4 and 4.4 to 4.9 ms, Redstonia 1.9 and 4.7 ms, the temple hub 1.7 and 4.2 ms, the
+  fair 1.9 and 3.8 ms, the snowy palace 1.8 and 3.9 ms, the sea temple 2.6 and 3.5 ms. The p99 is 9.3 ms in Beacon Town
+  and up to 7 ms in the others. The build of a plan takes 9.4 ms of CPU time in the fair and 7.9 ms in Redstonia, against
+  2.7 and 1.8 ms with the look off, which costs frames at 120 Hz. Not measured: another GPU, the Mac and the lamps' wide
+  shadows, which take up to five reads for each lamp.
 - The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
   (`$MCSM_DATA/evidence/vibrant/materials2/` and `materials3/`, the square, the alley and the treasure room). Not
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.

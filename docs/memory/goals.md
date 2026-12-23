@@ -48,9 +48,10 @@ Done goals leave this page: their results are in the area docs and their choices
   [moods and bounce light](../superpowers/specs/2026-12-22-vibrant-moods-and-bounce-design.md),
   [how it works](../areas/look.md)): materials, a sun that a mood can place, blocky shadows, painted skies, air with
   rays, water, caustics, glass, reflections, block lights, bounce light by probes and a grading of its own. All of
-  Season Two has moods, and Season One gets them by episode with a real sun in the place of its baked light. The owner's
+  Season Two and nearly all of Season One has moods, the latter with a real sun in the place of its baked light. The owner's
   order of 2026-12-23: the best look first, then speed, the stalls of the first run and presets.
-- Missing: reflections, bounce light that beats the lightmaps in every room, performance and quality presets, moods from players' mods and the full look in S1 (owner, 2026-12-22), which starts with a trial in the treehouse.
+- Missing: no stalls in the first run, less CPU time in Season One's towns, bounce light that beats the lightmaps in
+  every room, performance and quality presets and moods from players' mods.
 
 ### Mods not compiled into the player
 

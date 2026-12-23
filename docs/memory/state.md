@@ -39,9 +39,8 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - **0.6.0** is a draft release that the owner keeps unpublished for now, on the workstation and the Mac (tag `v0.6.0`, game folder format 7, engine prismarine18, prismarine pin 69f3e2f). Its corpus was 32 of 32 runs the same. It brings the mods that players add: the Mods page in Settings, the installer, the limits on a mod's Lua, the `rfw` screens, texture packs and the [guide](../modding.md) with an example mod ([spec](../superpowers/specs/2026-12-21-player-mods-design.md)). The open checks are in [player](../areas/player.md) "Open items".
 - The Vibrant Visuals look (`mods/vibrant`, [look](../areas/look.md)) is on main, off by default and in no release. Every
-  scene of Season Two has a mood. In Season One the scenes of Ep101 to Ep103 have one, and the rest follows by episode.
-  Its water and glass there are in work, as is a look at each scene in motion. The stalls of its first run and its speed
-  have to be settled before a release.
+  scene of Season Two and nearly every scene of Season One has a mood and was seen in the player at two moments. The
+  stalls of its first run, the CPU time of its plans and presets have to be settled before a release.
 - The owner plays 0.5.3 on Linux and Windows with a PlayStation pad; a profile of the Redstonia intro and the Nether transition on their RTX at 4K is planned (perf.md open items).
 - The spec of GPU occlusion culling, a draft on the branch `fix-occl`: it expects GPU time only (0.2–1.0 ms of S2's main pass on the M2 Pro) and starts with a census of hidden draws.
 
