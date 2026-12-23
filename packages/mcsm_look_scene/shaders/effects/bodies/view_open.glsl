@@ -25,17 +25,13 @@ float openAt(vec2 way, float depth, vec2 turn, float scale) {
 }
 
 // The open share of the texel whose middle is [middle] pixels away. [depth] is
-// that of the pixel. A strip of a texel at a seam has its middle inside of the
-// other thing, where the occlusion of the last pixels before the edge is too
-// high. It would show as a bright line. The place as far to the other side is on
-// the wall itself and counts when it is much darker, which two texels beside
-// each other never are otherwise.
+// that of the pixel. A strip of a texel at a seam can have its middle behind the
+// other thing. The place as far to the other side is on the wall itself.
 float viewOpen(vec2 middle, float depth, float scale) {
   vec2 turn = vec2(dFdx(depth), dFdy(depth));
   float open = openAt(middle, depth, turn, scale);
-  float other = openAt(-middle, depth, turn, scale);
-  if (open < 0.0) return other < 0.0 ? 1.0 : other;
-  return other >= 0.0 && open - other > 0.1 ? other : open;
+  if (open < 0.0) open = openAt(-middle, depth, turn, scale);
+  return open < 0.0 ? 1.0 : open;
 }
 
 // The factor of the light for the open share [open]. It is 0.38 at a seam and
@@ -58,6 +54,7 @@ bool blockAt(ivec3 c) {
 // ledge too, unlike what the depth shows. Cells of two blocks are too coarse.
 // [own] is the place of the pixel. It counts where the middle of its texel is
 // inside of a block that stands on the plane, whose foot would be a bright line.
+// A cell can reach past the side of its block. A place in this rim is at the foot.
 float blockOpen(vec3 p, vec3 own, vec3 n) {
   float size = cb4.voxelOrigin.w;
   vec3 a = abs(n);
@@ -67,8 +64,14 @@ float blockOpen(vec3 p, vec3 own, vec3 n) {
   vec3 at = (p - cb4.voxelOrigin.xyz) / size + n * 0.3;
   if (blockAt(ivec3(floor(at)))) at = (own - cb4.voxelOrigin.xyz) / size + n * 0.3;
   ivec3 c = ivec3(floor(at));
-  if (blockAt(c)) return 1.0;
   vec2 part = fract(vec2(at[u], at[v]));
+  if (blockAt(c)) {
+    ivec3 past = c;
+    vec2 rim = min(part, 1.0 - part) * size;
+    int side = rim.x < rim.y ? u : v;
+    past[side] += at[side] - float(c[side]) < 0.5 ? -1 : 1;
+    return min(rim.x, rim.y) < 0.15 && !blockAt(past) ? 0.65 : 1.0;
+  }
   float least = 1.0;
   for (int i = 0; i < 9; i++) {
     ivec2 o = ivec2(i % 3, i / 3) - 1;
