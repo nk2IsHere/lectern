@@ -3,7 +3,6 @@
 // baked maps. The maps stay a measure of how much of the sky a place sees,
 // since a shaded place is never brighter than the open shade. All of it is
 // linear light with a power of about 2.2 to the display values of these scenes.
-#include "bodies/lit_types.glsl"
 #include "bodies/lit_texels.glsl"
 
 uniform Sunlit {
@@ -100,21 +99,6 @@ SunlitValues sunlitValues() {
   v.lamplight = float((c >> 6u) & 15u) / 15.0;
   v.range = vec2(material_params.aux.w, material_params.spec_color.w);
   return v;
-}
-
-// The grid of the base texture's texels at the place [p].
-LitGrid sunlitGrid(vec2 uv, vec2 size, vec3 p) {
-  LitGrid g;
-  g.texel = 1.0 / size;
-  g.at = litUpper(uv) * size;
-  g.dx = dFdx(g.at);
-  g.dy = dFdy(g.at);
-  vec3 px = dFdx(p), py = dFdy(p);
-  g.turned = litTurned(g.at, size, g.dx, g.dy);
-  g.u = (px * g.dy.y - py * g.dx.y) * g.turned;
-  g.v = (py * g.dx.x - px * g.dy.x) * g.turned;
-  g.footprint = max(length(g.dx), length(g.dy));
-  return g;
 }
 
 // How far the place [p] off the side [n] is behind the first thing that the
@@ -262,27 +246,50 @@ vec3 sunlitShoulder(vec3 light) {
   return mix(light * (to / most), vec3(to), 0.05 * over);
 }
 
-// The way in pixels from here to the middle of the texel, which gives a
-// character one shade per texel of its skin.
-vec2 sunlitMiddle(LitGrid g) {
-  return clamp(litWay(g, floor(g.at) + 0.5 - g.at), vec2(-400.0), vec2(400.0));
-}
-
-// The light that a shadow with the open share [soft] leaves a character, in
-// the steps of the look and with a least share that keeps a face readable.
-// The step between two levels has a small width against speckles.
+// The light that a shadow with the open share [soft] leaves a character, with
+// the levels of the look and with a least share that keeps a face readable.
+// The way from one level to the next is long. A short one makes the texels of a
+// character that moves flash.
 float sunlitSkin(float soft) {
   float levels = sunlit.leaves.w, at = soft * levels;
-  float open = levels > 0.0 ? (floor(at) + smoothstep(0.42, 0.58, fract(at))) / levels : soft;
+  float open = levels > 0.0 ? (floor(at) + smoothstep(0.0, 1.0, fract(at))) / levels : soft;
   return mix(1.0 - sunlit.leaves.z, 1.0, min(open, 1.0));
 }
 
-// The soft share of the sun at the place [p] on a character.
-float sunlitSoft(vec3 p, vec3 n) {
-  vec3 u = normalize(cross(sunlit.sun.xyz, vec3(0.0, 1.0, 0.0001))), w = cross(sunlit.sun.xyz, u);
-  float open = 0.0;
-  for (int i = 0; i < 9; i++) open += sunlitMap(p + (u * float(i % 3 - 1) + w * float(i / 3 - 1)) * 0.05, n);
-  return open / 9.0;
+// The parts of a character's texel at the depth [z] of a map that are in the
+// light. In y things farther away than a character is large count alone, such
+// as a tree. [at] is the place in texels of the map, whose compares blend
+// between the texels.
+vec2 sunlitClear(texture2D map, vec2 at, float z) {
+  ivec2 to = ivec2(floor(at - 0.5));
+  vec2 part = fract(at - 0.5);
+  vec4 first = vec4(texelFetch(map, to, 0).x, texelFetch(map, to + ivec2(1, 0), 0).x,
+                    texelFetch(map, to + ivec2(0, 1), 0).x, texelFetch(map, to + ivec2(1, 1), 0).x);
+  vec4 weight = vec4((1.0 - part.x) * (1.0 - part.y), part.x * (1.0 - part.y), (1.0 - part.x) * part.y, part.x * part.y);
+  return vec2(dot(step(z - 0.0002, first), weight), dot(step(z - 1.0 / sunlit.leaves.y, first), weight));
+}
+
+// The light of the sun on a texel of a character with the middle [p], one value
+// for the texel. The shadow of a character on itself keeps the least share of
+// [sunlitSkin], that of a tree or of a house is whole.
+float sunlitSoft(LitGrid g, vec3 p, vec3 n) {
+  float across = sunlit.maps.x;
+  vec2 open = vec2(0.0);
+  for (int i = 0; i < LIT_PARTS; i++) {
+    vec3 q = litTexelAt(g, p, litPart(i));
+    vec4 at = vec4(q + n * max(0.03, 1.5 * sunlit.maps.y), 1.0);
+    vec3 place = vec3(dot(at, sunlit.near[0]), dot(at, sunlit.near[1]), dot(at, sunlit.near[2]));
+    if (all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)))) {
+      open += sunlitClear(sun_near, place.xy, place.z);
+      continue;
+    }
+    at.xyz = q + n * max(0.03, 1.5 * sunlit.maps.z);
+    place = vec3(dot(at, sunlit.far[0]), dot(at, sunlit.far[1]), dot(at, sunlit.far[2]));
+    bool outside = any(lessThan(place.xy, vec2(2.0))) || any(greaterThan(place.xy, vec2(across - 2.0)));
+    open += outside ? vec2(1.0) : sunlitClear(sun_far, place.xy, place.z);
+  }
+  open /= float(LIT_PARTS);
+  return open.y * sunlitSkin(open.x);
 }
 
 // The colour [c] with a luminance of 1.

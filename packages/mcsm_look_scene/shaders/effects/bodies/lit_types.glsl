@@ -69,6 +69,74 @@ vec2 litWay(LitGrid g, vec2 to) {
   return vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) * g.turned;
 }
 
+// The grid of a texture of [size] texels with the coordinates [uv] at the place
+// [p]. Its origin is the camera where the stage has such a place. A pixel is so
+// small a step in the world that the rounding of a place far from the origin
+// moves the middle of a texel by half a millimetre.
+LitGrid litGridAt(vec2 uv, vec2 size, vec3 p) {
+  LitGrid g;
+  g.texel = 1.0 / size;
+  g.at = litUpper(uv) * size;
+  g.dx = dFdx(g.at);
+  g.dy = dFdy(g.at);
+  g.turned = litTurned(g.at, size, g.dx, g.dy);
+  vec3 px = dFdx(p), py = dFdy(p);
+  g.u = (px * g.dy.y - py * g.dx.y) * g.turned;
+  g.v = (py * g.dx.x - px * g.dy.x) * g.turned;
+  g.footprint = max(length(g.dx), length(g.dy));
+  return g;
+}
+
+// The way in texels to the middle of the texel, which gives all of its pixels
+// one place. It ends where a texel gets smaller than a pixel.
+vec2 litToMiddle(LitGrid g) {
+  return (floor(g.at) + 0.5 - g.at) * (1.0 - smoothstep(0.7, 1.4, g.footprint));
+}
+
+// The place in the world [to] texels away.
+vec3 litTexelAt(LitGrid g, vec3 p, vec2 to) { return p + g.u * to.x + g.v * to.y; }
+
+// Eight places in a texel around its middle, each in a row and a column of its
+// own. The share of them in a shadow is that of the texel. It changes evenly
+// when the edge of the shadow moves over the texel.
+const int LIT_PARTS = 8;
+vec2 litPart(int i) { return (vec2(float(i), float((i * 3 + 1) & 7)) - 3.5) / 8.0; }
+
+// The places in texels of a baked map from which [litHardLight] takes the light.
+const vec2 LIT_AROUND[9] = vec2[9](vec2(0.0), vec2(1.25, 0.0), vec2(-1.25, 0.0), vec2(0.0, 1.25), vec2(0.0, -1.25),
+                                   vec2(0.9, 0.9), vec2(-0.9, 0.9), vec2(0.9, -0.9), vec2(-0.9, -0.9));
+
+// The first of the lights [light] with hard edges in the place of soft shadows,
+// which the blend between the texels of a baked map makes up to a block wide.
+// A place takes the darker or the brighter light around it by the side of their
+// middle on which it is. A place of an even slope is in the middle and keeps its
+// own. In [hue] is the mean of the places on its side, as the colours of the map
+// have the noise of their compression.
+vec3 litHardLight(vec3 light[9], out vec3 hue) {
+  const vec3 grey = vec3(0.3, 0.59, 0.11);
+  vec3 dark = light[0], bright = light[0];
+  float here = dot(light[0], grey), least = here, most = here;
+  for (int i = 1; i < 9; i++) {
+    float l = dot(light[i], grey);
+    if (l < least) {
+      least = l;
+      dark = light[i];
+    }
+    if (l > most) {
+      most = l;
+      bright = light[i];
+    }
+  }
+  float range = most - least, edge = smoothstep(0.15, 0.4, range / max(most, 0.0001));
+  float side = smoothstep(0.4, 0.6, (here - least) / max(range, 0.0001));
+  hue = vec3(0.0);
+  for (int i = 0; i < 9; i++) {
+    float l = (dot(light[i], grey) - least) / max(range, 0.0001);
+    hue += light[i] * mix(1.0, 1.0 - abs(step(0.5, l) - side), edge);
+  }
+  return mix(light[0], mix(dark, bright, side), edge);
+}
+
 float litNoise(vec2 cell) {
   return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.547);
 }

@@ -171,10 +171,10 @@ vec4 litHardShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, bool sol
 float litSkin(float soft) {
   float levels = float((Scene.lookSkin >> 8u) & 15u);
   float least = 1.0 - float(Scene.lookSkin & 255u) / 255.0;
-  // The step between two levels has a small width. A hard one would turn the
-  // rounding of the place in a texel into speckles.
+  // The way from one level to the next is long. A short one makes the texels of
+  // a character that moves flash and turns rounding into speckles.
   float at = soft * levels;
-  return mix(least, 1.0, levels > 0.0 ? (floor(at) + smoothstep(0.42, 0.58, fract(at))) / levels : soft);
+  return mix(least, 1.0, levels > 0.0 ? (floor(at) + smoothstep(0.0, 1.0, fract(at))) / levels : soft);
 }
 #endif
 
@@ -191,7 +191,14 @@ vec4 litKeyShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, vec3 toX,
     // What stands farther away than a character is large, such as a house,
     // gives its whole shadow.
     vec3 place = litPlace(g, cells, position, 0);
-    float far = litHardShadow(g, cells, position + LightEnv.sLightEnvKeyDirection, vec3(0.0), true).w;
+    // The parts of the texel each take one compare.
+    LitGrid still = g;
+    still.u = still.v = vec3(0.0);
+    float far = 0.0;
+    for (int i = 0; i < LIT_PARTS; i++) {
+      far += litHardShadow(still, cells, litTexelAt(g, place, litPart(i) / cells.per) + LightEnv.sLightEnvKeyDirection, vec3(0.0), true).w;
+    }
+    far /= float(LIT_PARTS);
     float own = litSkin(cascadeShadow(place, place + toX, place + toY));
     return vec4(litHardShadow(g, cells, place, side, false).rgb, far * own);
   }
@@ -371,6 +378,23 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
 #include "bodies/view_open.glsl"
 #endif
 
+#if LIGHTMAP
+// The baked light of mesh_light's lightmap for a texel of the block, with hard
+// edges in its shadows.
+vec3 litLightmap(LitGrid g, vec3 normal) {
+  vec2 way = litWay(g, litToMiddle(g)), uv = lightUv.xy + dFdx(lightUv.xy) * way.x + dFdy(lightUv.xy) * way.y;
+  vec2 step = 1.0 / vec2(textureSize(Sampler_sLightMap0, 0).xy);
+  vec3 light[9], hue;
+  for (int i = 0; i < 9; i++) {
+    vec4 c = textureLod(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv + LIT_AROUND[i] * step, 0.0), 0.0);
+    light[i] = c.rgb * (c.a * 6.0);
+  }
+  vec3 base = litHardLight(light, hue);
+  vec4 sh = textureLod(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv, 1.0), 0.0) * 2.0 - 1.0;
+  return base * base * max(dot(vec4(normal * 2.094395, 1.7724539), sh), 0.0);
+}
+#endif
+
 LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   LitSum sum = LitSum(vec3(0.0), vec3(0.0), 0.0);
   LitCells cells = litCells(g);
@@ -382,17 +406,15 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   contact = pow(max(ambientOcclusion(gl_FragCoord.xy), 0.001), float(Scene.lookWater >> 24u) / 63.0);
 #else
   if (standardDraws(STANDARD_HBAO)) {
-    vec2 way = vec2(0.0);
-    if (g.footprint < 0.7) way = clamp(litWay(g, floor(g.at) + 0.5 - g.at), vec2(-400.0), vec2(400.0));
     float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
     // The game's depth is a share of the camera's reach.
     bool hidden;
-    float seen = viewOpen(way, depth.w * Camera.sCameraFar, max(scale, 1.0), hidden);
+    float seen = viewOpen(g, depth.w * Camera.sCameraFar, max(scale, 1.0), hidden);
 #if CIN_LIGHTING
     contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
 #else
 #if BOUNCE
-    seen = min(seen, blockOpen(litFirst, position, m.side, hidden));
+    seen = min(seen, blockOpen(litFirst, position, m.side, hidden, g, depth.w * Camera.sCameraFar, max(scale, 1.0)));
 #endif
     contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0);
 #endif
@@ -512,7 +534,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   around = ambient(m.side) * scale;
 #endif
 #if LIGHTMAP
-  vec3 baked = lightmap(m.side) * keyColour * keyShadow;
+  vec3 baked = litLightmap(g, m.side) * keyColour * keyShadow;
   around += baked;
 #if BOUNCE
   // The mood gives its hue to the lamps in the open alone. In a room they keep

@@ -277,7 +277,9 @@ extension _TtShadowPlan on LookPasses {
     final towardX = -lead.direction.x,
         towardY = -lead.direction.y,
         towardZ = -lead.direction.z;
+    // The light of a look reads the occlusion of a texel as the pass wrote it.
     final occTexture = drawn ? _tex('occ_c') : null;
+    final occTexels = drawn ? _tex('occ_a') : null;
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
@@ -331,8 +333,9 @@ extension _TtShadowPlan on LookPasses {
         }
         if (occTexture != null) {
           final r = s.draw.pixelResources;
-          if (!identical(r.textures['tt_occlusion'], occTexture)) {
-            r.textures['tt_occlusion'] = occTexture;
+          final from = s.castsSun ? occTexels! : occTexture;
+          if (!identical(r.textures['tt_occlusion'], from)) {
+            r.textures['tt_occlusion'] = from;
           }
           if (!identical(r.samplers[s.occlusionSampler], _nearestClamp)) {
             r.samplers[s.occlusionSampler] = _nearestClamp;
@@ -749,7 +752,7 @@ extension _TtShadowPlan on LookPasses {
   ) => DrawPlan(
     label: 'occlusion ${set.draw.label}',
     vertex: set.draw.vertex,
-    pixel: LookPrograms.occlusion,
+    pixel: set.castsSun ? LookPrograms.occlusionTexels : LookPrograms.occlusion,
     geometry: set.draw.geometry,
     state: DrawState(
       cull: set.doubleSided ? 'none' : 'back',

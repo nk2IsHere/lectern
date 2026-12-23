@@ -66,14 +66,17 @@ vec2 lampOpen(int i, vec3 d, vec3 side) {
 
 // The same for the pixel around that place. A side takes one compare, which
 // makes the edge of a shadow blocky, or four over a pixel with the sides [dx]
-// and [dy] that is larger than a texel. A character takes the mean of five
-// places, which [sunlitSkin] turns to a few steps.
+// and [dy] that is larger than a texel. A character takes the mean of the parts
+// of a texel with the sides [dx] and [dy].
 vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
   if (glowing.colour[i].w < 0.0) return vec2(1.0, 0.0);
   if (character) {
-    vec3 u = 0.1 * normalize(cross(side, abs(side.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(side, u);
-    return 0.2 * (lampOpen(i, d, side) + lampOpen(i, d + u + 0.5 * v, side) + lampOpen(i, d - u - 0.5 * v, side) +
-                  lampOpen(i, d + v - 0.5 * u, side) + lampOpen(i, d - v + 0.5 * u, side));
+    vec2 open = vec2(0.0);
+    for (int k = 0; k < LIT_PARTS; k++) {
+      vec2 at = litPart(k);
+      open += lampOpen(i, d + dx * at.x + dy * at.y, side);
+    }
+    return open / float(LIT_PARTS);
   }
   if (dot(dx, dx) + dot(dy, dy) <= 0.0) return lampOpen(i, d, side);
   dx *= 0.25;
@@ -84,7 +87,8 @@ vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
 
 // The lamps on the place [p] of a side [side] with the relief [soft]. A pixel
 // with the sides [dx] and [dy] takes the mean of its shadows, or that of [p]
-// alone where they are 0. A character takes the steps of its own shadows.
+// alone where they are 0. A character has the sides of its texel there and the
+// levels of its own shadows.
 LampSum sunlitLamps(vec3 p, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
   // The rig of a character has the light of the lamps that the scene has a
   // light for, as far as that is not turned down.

@@ -5,35 +5,45 @@
 // The depth that a texel [c] of the occlusion holds.
 float viewDepth(vec4 c) { return exp2(dot(c.yz, vec2(255.0, 1.0)) / 255.0 * 16.0) - 1.0; }
 
-// The open share at the place [way] pixels away on the plane of the pixel, or
-// -1 where the view shows something else there. [turn] is the slope of the
-// depth and [scale] the pixels of the view to a side of one of the occlusion.
-float openAt(vec2 way, float depth, vec2 turn, float scale) {
+// The open share at the place [way] pixels away on the plane of the pixel and in
+// y how sure it is, 0 where the view shows something else there. [turn] is the
+// slope of the depth and [scale] the pixels of the view to a side of one of the
+// occlusion. The way holds for a view without perspective. The depth there
+// gives the true one, which is the same place for every pixel of a texel.
+vec2 openAt(vec2 way, float depth, vec2 turn, float scale) {
   ivec2 last = textureSize(view_occlusion, 0) - 1;
-  vec2 at = (gl_FragCoord.xy + way - 0.5) / scale, base = floor(at), part = at - base;
-  float there = max(depth + dot(turn, way), 0.01), sum = 0.0, all = 0.0;
+  float there = max(depth + dot(turn, way), 0.01);
+  vec2 at = (gl_FragCoord.xy + way * depth / there - 0.5) / scale, base = floor(at), part = at - base;
+  float sum = 0.0, all = 0.0;
   float off = 0.006 * there + 0.012 + 0.75 * scale * (abs(turn.x) + abs(turn.y));
   for (int i = 0; i < 4; i++) {
     ivec2 to = ivec2(i & 1, i >> 1);
     vec4 c = texelFetch(view_occlusion, clamp(ivec2(base) + to, ivec2(0), last), 0);
     vec2 near = mix(1.0 - part, part, vec2(to));
-    float weight = (near.x * near.y + 0.001) * step(abs(viewDepth(c) - there), off);
+    float weight = (near.x * near.y + 0.001) * (1.0 - smoothstep(0.8, 1.2, abs(viewDepth(c) - there) / off));
     sum += c.x * weight;
     all += weight;
   }
-  return all > 0.0 ? sum / all : -1.0;
+  return vec2(sum / max(all, 0.0001), all > 0.01 ? 1.0 : 0.0);
 }
 
-// The open share of the texel whose middle is [middle] pixels away. [depth] is
-// that of the pixel. A strip of a texel at a seam can have its middle behind the
-// other thing, which [hidden] tells. The place as far to the other side is on the
-// wall itself.
-float viewOpen(vec2 middle, float depth, float scale, out bool hidden) {
-  vec2 turn = vec2(dFdx(depth), dFdy(depth));
-  float open = openAt(middle, depth, turn, scale);
-  hidden = open < 0.0;
-  if (hidden) open = openAt(-middle, depth, turn, scale);
-  return open < 0.0 ? 1.0 : open;
+// The open share of the texel of [g]. [depth] is that of the pixel. The middle
+// of a texel can be behind another thing, which [hidden] tells. The mean of the
+// other places in the texel that the view shows is for the whole texel then. A
+// strip that shows none of them has its own place.
+float viewOpen(LitGrid g, float depth, float scale, out bool hidden) {
+  vec2 turn = vec2(dFdx(depth), dFdy(depth)), to = litToMiddle(g);
+  vec2 open = openAt(litWay(g, to), depth, turn, scale);
+  hidden = open.y <= 0.0;
+  if (!hidden) return open.x;
+  open = vec2(0.0);
+  for (int i = 0; i < LIT_PARTS; i++) {
+    vec2 at = openAt(litWay(g, to + litPart(i)), depth, turn, scale);
+    open += vec2(at.x * at.y, at.y);
+  }
+  if (open.y > 0.0) return open.x / open.y;
+  open = openAt(vec2(0.0), depth, turn, scale);
+  return open.y > 0.0 ? open.x : 1.0;
 }
 
 // The factor of the light for the open share [open]. It is 0.38 at a seam and
@@ -60,7 +70,11 @@ uint cellAt(ivec3 c) {
 // inside of a block that stands on the plane, whose foot would be a bright line.
 // A cell can reach past the side of its block. A place in this rim is at the foot
 // when the view shows that the block hides the middle of its texel ([hidden]).
-float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden) {
+// Such a rim would also be a bright line between the shade and the seam. The
+// occlusion of the view has the shade of a foot that it shows. [g] and [depth]
+// are those of the pixel and [scale] is that of the occlusion.
+float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden, LitGrid g, float depth, float scale) {
+  vec2 turn = vec2(dFdx(depth), dFdy(depth));
   float size = cb4.voxelOrigin.w;
   vec3 a = abs(n);
   int axis = a.x > 0.9 ? 0 : a.y > 0.9 ? 1 : a.z > 0.9 ? 2 : 3;
@@ -95,8 +109,25 @@ float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden) {
   vec4 slant = sqrt(vec4(ways.x + ways.z, ways.y + ways.z, ways.x + ways.w, ways.y + ways.w));
   way = mix(vec4(1.0), way, vec4(besides));
   slant = mix(vec4(1.0), slant, vec4(across));
-  way = min(way, slant);
-  float least = min(min(way.x, way.y), min(way.z, way.w));
-  return 1.0 - 0.35 * clamp(1.0 - least / 0.6, 0.0, 1.0);
+  float least = 1.0;
+  vec2 foot = vec2(0.0);
+  for (int i = 0; i < 4; i++) {
+    float sign = (i & 1) == 0 ? -1.0 : 1.0, along = (i & 2) == 0 ? -1.0 : 1.0;
+    if (way[i] < least) {
+      least = way[i];
+      foot = i < 2 ? vec2(sign * way[i], 0.0) : vec2(0.0, sign * way[i]);
+    }
+    if (slant[i] < least) {
+      least = slant[i];
+      foot = vec2(sign, along) * vec2((i & 1) == 0 ? part.x : 1.0 - part.x, (i & 2) == 0 ? part.y : 1.0 - part.y) * size;
+    }
+  }
+  float open = 1.0 - 0.35 * clamp(1.0 - least / 0.6, 0.0, 1.0);
+  if (open >= 1.0 || g.turned == 0.0) return open;
+  vec3 there = p - own;
+  there[u] += foot.x;
+  there[v] += foot.y;
+  vec2 texels = vec2(dot(there, g.u) / dot(g.u, g.u), dot(there, g.v) / dot(g.v, g.v));
+  return mix(open, 1.0, openAt(litWay(g, texels), depth, turn, scale).y);
 }
 #endif

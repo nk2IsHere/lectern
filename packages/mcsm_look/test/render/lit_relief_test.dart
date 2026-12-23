@@ -106,9 +106,9 @@ void main() {
     for (final t in terms) {
       expect(t, matches(RegExp(r'^m\.(diffuse|through) \* (light|around)')));
     }
-    for (final f in ['ambient', 'lightmap', 'enlighten']) {
-      expect(light, contains('$f(m.side'));
-      expect(light, isNot(contains('$f(m.normal')));
+    for (final call in ['ambient(', 'litLightmap(g, ', 'enlighten(']) {
+      expect(light, contains('${call}m.side'));
+      expect(light, isNot(contains('${call}m.normal')));
     }
   });
 }

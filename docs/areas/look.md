@@ -459,9 +459,10 @@ a range of brightness. A plant is the same with light through its leaves. Every 
 - **Shadows on characters.** A draw with a rig's light reads the soft shadows of the sun, of the lamps and of the rig at
   the centre of a texel of the skin, which gives each texel one shade. A face is 8 texels wide. The shadow of a body on
   itself has a few levels and a largest share (`shadow.skin` and `shadow.skin_levels`), which keeps the brows, the eyes
-  and the nose readable and the shade steady while a head turns. A hard compare turned it into dark patches. What stands
-  farther than a unit of length towards the sun, such as a house, takes the whole sun by one hard compare per texel. The
-  ambient occlusion has a power of its own on characters (`light.skin_occlusion`).
+  and the nose readable. The way from one level to the next is as long as the level (`litSkin`). A step makes the texels
+  of a character that moves flash, and turns the rounding of a shadow close to it into speckles. What stands farther
+  than a unit of length towards the sun, such as a house, takes the whole sun by eight compares over the texel. The ambient
+  occlusion has a power of its own on characters (`light.skin_occlusion`).
   A character's part with a custom surface that has no standard form keeps the shipped light of its library form, which
   reads a shadow with a soft edge. Its lamps have no shadows for this reason (`_openLamps`), and those of the sun and of
   its rig stay soft.
@@ -483,12 +484,14 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   ambient occlusion of its own in both kinds of scene. It takes the place of the HBAO chain and of its target. Two lines
   through the depth with four steps to each side find the higher of the things within 0.8 units. 16 turns of the lines
   come together in a mean of 4 by 4 pixels, which leaves out another depth. A surface reads it once per texel, at the
-  middle of the texel, and turns it evenly to 0.38 of the light at a seam. Steps would draw rings on a large plain wall.
+  middle of the texel, and turns it evenly to 0.38 of the light at a seam. Where the view hides the middle, the texel
+  takes the mean of the eight places in it that the view shows. Steps would draw rings on a large plain wall.
   What the depth cannot show, such as the foot of a wall behind a ledge, comes from the cells of the bounce light. The
   word of an open cell tells which of the 26 cells around it are blocks (`gi_cells.comp`), thus one read is enough. A
-  texel takes the distance to the next block that stands on its plane (`blockOpen`). Where a thing hides the middle of
-  the texel, the place as far to the other side counts. A cell can reach a little past the side of its block, and a texel
-  in this rim whose middle is hidden is at the foot of the block. Without both a strip at a seam shows as a bright line.
+  texel takes the distance to the next block that stands on its plane (`blockOpen`) where the view does not show the foot
+  of that block. A foot that it shows has the shade of the view alone. The ground of many scenes is off the grid of the
+  cells, and their shade ends before the seam there, which drew double lines along a cliff. A cell can reach a little past
+  the side of its block, and a texel in this rim whose middle is hidden is at the foot of the block.
   The occlusion holds the depth in units of length, while the depth of `mesh_lit` is a share of the camera's reach. The
   factor holds for the light of the surroundings. It fades out where the sun or a lamp outshines them, as it looks like
   dirt on a bright wall. `light.occlusion` is its power. Characters have the power `light.skin_occlusion` and no cells,
@@ -611,7 +614,7 @@ they never need. Every other set draws with the form 0.
   Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
   cube of maps in `lamp_shadows`. Lamps of one kind over each other are one. A face has a
   layer for what stands still, kept from frame to frame, and one for the characters and what moves. A side takes one hard
-  compare per texel. A character takes the mean of five places in the steps of its skin. A thing right before a lamp
+  compare per texel. A character takes the eight places of its texels. A thing right before a lamp
   casts none far away. A character in the light takes a part of the baked light of the lamps too. A lamp behind the
   camera counts less for the budget, and one beside a character near the camera counts more. A lamp within 2.5 units of a light that the scene places
   does not light characters as far as `light.rig` leaves them the light of their rig.
@@ -622,8 +625,13 @@ they never need. Every other set draws with the form 0.
   the way back to the camera and to between 9 and 30 degrees over the ground, where the shot shows the shadow. It is
   chosen at a cut and stays for the shot. `relight.key` gives a scene its own direction, such as the stage of the town
   fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. Places in the sun of a day have none.
-- **Texels.** The baked map is read once per texel of the base texture, at its middle. Its own soft shadows step like
-  those of the maps. A side without area in the base texture reads it at each pixel (`litTurned`, as in `mesh_lit`).
+- **Texels.** The baked map is read once per texel of the base texture, at its middle. A map has one to six texels per
+  metre, and the blend between them makes its shadows soft. `litHardLight` in `bodies/lit_types.glsl` compares the place
+  with eight around it, up to 1.25 texels of the map away, and takes the darker or the brighter light by the side of their
+  middle on which it is. The edge of a baked shadow then steps by the texels of the block, and both of its sides keep
+  their brightness. An even slope, such as the pool of a baked lamp, stays as it is. The share of a baked lamp comes from
+  the mean colour of these places, as the compression of the map makes blotches in it. `mesh_lit` reads the lightmaps of
+  S2 by the same rule. A side without area in the base texture reads it at each pixel (`litTurned`, as in `mesh_lit`).
 - **What stays dark.** Lights below zero take light from the baked map, as in the original game. The new sun does not
   light a window whose map is black. A place that is nearly black in the baked map, or whose own lights are, takes
   little light from the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in
@@ -676,12 +684,17 @@ they never need. Every other set draws with the form 0.
   the original game lies on them too. A stage beam or a projector's cone needs a high value, 14 in the hall of the
   town fair. The dark texels of a glowing block get less of it, and what lies behind a beam gets all of it. The
   texels of a glowing block keep their contrast and most of the hue that they have in the original, whose lamps get it
-  from the light and the glow on them. A deep orange is clipped by a quarter, which makes
-  lava hot and leaves it red-orange.
-- **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
-  read at the middle of the texel, the occlusion only when that pixel is on the same side. The occlusion pass reads the
-  original's shadow maps for the characters and the sets with the shipped light alone (`readsOcclusion`), and its filters
-  end early everywhere else. The shadow has the steps and the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
+  from the light and the glow on them. A deep orange is clipped by a quarter, which makes lava hot and leaves it
+  red-orange.
+- **Characters** keep the light of their rig, one shade per texel of the skin. A shadow gives a texel the share of eight
+  places in it that are in the shadow (`litPart` in `bodies/lit_types.glsl`), each in a row and a column of its own. The
+  share changes evenly when the character moves. The shadows of the rig's lights come from the original's shadow maps.
+  The occlusion pass draws a character in the form TEXELS (`shadow/occlusion.frag`), which computes the share for the
+  texel of each pixel, and the surface reads its own pixel of that target. A read at the middle of the texel on the
+  screen shows another thing where a sleeve or teeth hide the middle. The pass reads the maps for the characters and the
+  sets with the shipped light alone (`readsOcclusion`), and its filters end early everywhere else. The shadow of a
+  character on itself has the levels and the share of `shadow.skin_levels` and `shadow.skin`, as in S2, that of a tree or
+  a house is whole. `relight.faces` is the share of the sun on them and
   `relight.faces_tint` turns the rig's light to the sun's hue on its side and to the sky's on the other.
 - **Metals** show the brightest light around them as white light, and the map of a room that the artists gave them.
   Gold in a hall would else be brown.

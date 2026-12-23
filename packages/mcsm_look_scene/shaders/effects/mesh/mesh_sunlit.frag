@@ -24,6 +24,7 @@ in vec4 v_tt_view;
 
 #include "bodies/four_lights_params.glsl"
 #include "bodies/four_lights_textures.glsl"
+#include "bodies/lit_types.glsl"
 #include "bodies/sunlit_textures.glsl"
 uniform texture2D tt_occlusion;
 uniform sampler s4;
@@ -60,16 +61,11 @@ uniform texture2D giSidesLamps;
 
 const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
-// The open share of the light under the characters' own shadows, from the
-// shipped occlusion at the middle of the texel [middle] pixels away. The rest
-// of the buffer tells whether that place is on the same side.
-float ownShadow(vec2 middle) {
+// The open share of the light under the characters' own shadows, which
+// shadow/occlusion.frag has put into this pixel for its texel.
+float ownShadow() {
   if (material_params.shadow.y < 0.5 || material_params.shadow.x < 0.5) return 1.0;
-  vec2 pixel = material_params.shadow_screen.xy / 20.0, at = floor(gl_FragCoord.xy) + 0.5;
-  vec4 here = texture(sampler2D(tt_occlusion, tt_occlusion_S), at * pixel);
-  vec4 there = texture(sampler2D(tt_occlusion, tt_occlusion_S), (floor(gl_FragCoord.xy + middle) + 0.5) * pixel);
-  vec3 turn = abs(there.rgb - here.rgb);
-  float dark = turn.r + turn.g + turn.b < 0.02 ? there.a : here.a;
+  float dark = texelFetch(tt_occlusion, ivec2(gl_FragCoord.xy), 0).a;
   return clamp(1.0 - dark / max(material_params.shadow.z, 0.001), 0.0, 1.0);
 }
 
@@ -122,8 +118,8 @@ void main() {
   vec3 side = normalize(TtFrame(GetWorldNormal()));
   vec3 toEye = normalize(TtFrame(v_viewvector));
   vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
-  LitGrid g = sunlitGrid(uv, texels, p);
-  vec2 per = sunlitCells(g), centre = sunlitMiddle(g);
+  LitGrid g = litGridAt(uv, texels, -TtFrame(v_viewvector));
+  vec2 per = sunlitCells(g), toMiddle = litToMiddle(g), centre = litWay(g, toMiddle);
 
   // The texel's height, its roughness and its bevel, as in mesh_lit.
   vec2 cell = floor(g.at) + 0.5;
@@ -158,14 +154,11 @@ void main() {
   // texel's middle.
   vec2 middle = v.character ? centre : vec2(0.0);
   if (v.character) {
-    p += dFdx(p) * middle.x + dFdy(p) * middle.y;
+    p = litTexelAt(g, p, toMiddle);
     side = normalize(side + dFdx(side) * middle.x + dFdy(side) * middle.y);
     normal = soft = side;
     facing = clamp(dot(l, side), 0.0, 1.0);
-    if (share > 0.0 && facing > 0.0) {
-      float open = sunlitSoft(p, side);
-      shadow = open < 0.01 ? 0.0 : sunlitSkin(open);
-    }
+    if (share > 0.0 && facing > 0.0) shadow = sunlitSoft(g, p, side);
   } else if (share > 0.0 && dot(l, side) > 0.0) {
     shadow = sunlitShadow(g, per, p, side);
   }
@@ -174,8 +167,9 @@ void main() {
   // The glowing blocks, on the middle of the texel where a pixel is smaller.
   vec3 shadeCell = v.character ? p : sunlitCell(g, per, p);
   vec3 place = v.character ? p : mix(shadeCell, p, smoothstep(0.7, 1.4, g.footprint));
-  vec3 wide = g.footprint > 1.0 ? vec3(1.0) : vec3(0.0);
-  LampSum blocks = sunlitLamps(place, dFdx(p) * wide, dFdy(p) * wide, side, soft, normal, toEye, f0, roughness, v.character);
+  vec3 wideX = v.character ? g.u : g.footprint > 1.0 ? dFdx(p) : vec3(0.0);
+  vec3 wideY = v.character ? g.v : g.footprint > 1.0 ? dFdy(p) : vec3(0.0);
+  LampSum blocks = sunlitLamps(place, wideX, wideY, side, soft, normal, toEye, f0, roughness, v.character);
   // The shadow of a character takes a share of the light that the maps hold.
   float thrown = v.character ? 0.0 : sunlitKey(g, per, p, side) * sunlit.thrown.x;
 
@@ -194,15 +188,16 @@ void main() {
   float lampLit = 0.0, kept = 1.0, reached = 1.0;
   if (outdoors) {
     // Grass without a map has its place's brightness in its own light.
-    vec3 baked = lamps;
+    vec3 baked = lamps, warmth = lamps;
     lamps = mapped ? lamps * sunlit.shade.z : vec3(0.0);
     if (mapped) {
       // One light per texel, that of its middle, as a shadow in the map would
       // else have a soft edge.
       vec2 at = material_params.misc.x > 0.5 ? GetUV1() : GetUV0();
-      vec2 way = g.footprint < 0.7 ? clamp(centre, vec2(-200.0), vec2(200.0)) : vec2(0.0);
-      vec4 lm = lightTexel(at + dFdx(at) * way.x + dFdy(at) * way.y);
-      vec3 light = lm.rgb * material_params.lm.x * lm.a;
+      vec2 way = g.footprint < 0.7 ? centre : vec2(0.0);
+      vec3 places[9];
+      lightAround(at + dFdx(at) * way.x + dFdy(at) * way.y, places);
+      vec3 light = litHardLight(places, warmth) * material_params.lm.x;
       baked = toLight(max(light * light + taker, vec3(0.0)));
     }
     float lum = dot(baked, LUMINANCE);
@@ -222,7 +217,8 @@ void main() {
     sky = mix(sky, dot(sky, LUMINANCE) * hueHere, sunlit.rig.w);
     // A place that sees little of the sky has the light of its room.
     around = mix(sky * open, back, mix(1.0, sunlit.shade.y, open));
-    float warm = (baked.r - baked.b) / max(baked.r, 0.0001);
+    if (mapped) warmth = toLight(warmth * warmth);
+    float warm = (warmth.r - warmth.b) / max(warmth.r, 0.0001);
     float hue = sunlit.skin.w;
     lampLit = smoothstep(hue, hue + 0.4, warm) * (1.0 - shadow * smoothstep(0.0, 0.1, facing));
     // The artists kept some places dark, such as things close to the camera
@@ -263,11 +259,10 @@ void main() {
   // sides, and a little less of the lamps and of the sun.
   float depth = dot(-v_viewvector, view_info.camera_forward.xyz), corner = 1.0;
   if (sunlit.thrown.z > 0.0) {
-    vec2 way = g.footprint < 0.7 ? centre : vec2(0.0);
     bool hidden;
-    float seen = viewOpen(way, depth, floor(sunlit.thrown.w), hidden);
+    float seen = viewOpen(g, depth, floor(sunlit.thrown.w), hidden);
 #if BOUNCE
-    if (!leaf && !v.character) seen = min(seen, blockOpen(place, p, side, hidden));
+    if (!leaf && !v.character) seen = min(seen, blockOpen(place, p, side, hidden, g, depth, floor(sunlit.thrown.w)));
 #endif
     corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z);
     if (leaf) corner = mix(1.0, corner, 0.6);
@@ -299,7 +294,7 @@ void main() {
 #endif
     vec3 hue = mix(sunlitHue(shade), sunlitHue(sunlit.colour.rgb), smoothstep(-0.1, 0.5, dot(l, side)));
     lamps = mix(lamps, dot(lamps, LUMINANCE) * hue, sunlit.skin.x);
-    lamps *= sunlitSkin(ownShadow(middle)) * sunlit.rig.x;
+    lamps *= sunlitSkin(ownShadow()) * sunlit.rig.x;
     lamps += shade * (1.0 - min(sunlit.rig.x, 1.0));
   }
   if (shadow > 0.0) sun *= sunlitGlass(shadeCell, side);

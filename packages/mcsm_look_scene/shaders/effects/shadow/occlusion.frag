@@ -19,6 +19,11 @@
 // frustum r, g = the encoded normal, b = a = gobo.r·Light Intensity, else 0.
 // Non-receivers keep the clear value for g, b and a. The unpacked depth, the
 // filter's centre depth, goes into a target of its own (frag_centre).
+// static TEXELS 0 1
+
+// TEXELS is for a character in the light of a look. All pixels of a texel of its
+// skin take the share of the texel in the shadow, in a alone. The other
+// channels stay 0, by which the filter leaves the pixel out.
 #include "bodies/scene/pulled_materials.glsl"
 layout(location = 14) flat in uvec4 vPulledMaterial;
 
@@ -82,6 +87,10 @@ uniform sampler s4;
 // words in xy for an even c and in zw for an odd one. Bit i is set for map i.
 uniform utexture2D tt_occlusion_cells;
 const int kCellSide = 32;
+#if TEXELS
+#include "bodies/lit_types.glsl"
+#include "bodies/sunlit_textures.glsl"
+#endif
 
 // Map i (i < kMaxCasters) in row i: texels 0..2 = the sample matrix rows
 // u, v, z; texel 3 = (tile x, tile y, the atlas's columns, its rows + 16 ×
@@ -278,6 +287,32 @@ vec3 TtSmoothNormal(vec3 n) {
   return vec3(Q8(0.5 + 0.5 * dot(n, up)), 1.0, Q8(dot(n, right)));
 }
 
+#if TEXELS
+// The occlusion of map i on a texel of [g] with the middle [p], as the share of
+// its parts in the shadow.
+float TtTexelOcc(int i, LitGrid g, vec3 p, float ndl, float intensity, vec4 tileXY) {
+  float occ = 0.0;
+  for (int k = 0; k < LIT_PARTS; k++) {
+    occ += TtCasterOcc(i, vec4(litTexelAt(g, p, litPart(k)), 1.0), ndl, intensity, vec4(0.0), tileXY, false);
+  }
+  return occ / float(LIT_PARTS);
+}
+
+// The light of a projector on the parts of a texel. [row] is that of its clip
+// space and [m0], [m1] are its texture matrix. The place jumps from texel to
+// texel, thus its change on the screen cannot choose the level.
+float TtTexelGobo(int row, vec4 m0, vec2 m1, LitGrid g, vec3 p) {
+  float light = 0.0;
+  for (int k = 0; k < LIT_PARTS; k++) {
+    vec4 q = vec4(litTexelAt(g, p, litPart(k)), 1.0);
+    vec3 c = vec3(dot(Info(0, row), q), dot(Info(1, row), q), dot(Info(2, row), q));
+    vec2 uv = vec2(dot(c.xy, m0.xz) + m1.x * c.z, dot(c.xy, m0.yw) + m1.y * c.z) / c.z;
+    light += textureLod(sampler2D(tt_gobo_map, tt_gobo_map_S), uv, 0.0).r;
+  }
+  return light / float(LIT_PARTS);
+}
+#endif
+
 void main() {
   PULL_DEPTH_PARAMS();
 
@@ -303,6 +338,17 @@ void main() {
   float lights = floor(screenMask / 256.0);
   bool shadowPass = false;
   bool smoothEdges = Info(1, kLightRow).z < 0.5;
+#if TEXELS
+  vec4 turn = material_params.uv_rot;
+  vec2 uv0 = v_texture_coords;
+  LitGrid grid = litGridAt(vec2(uv0.x * turn.x + uv0.y * turn.z, uv0.x * turn.y + uv0.y * turn.w) *
+                            material_params.uv_xform.xy + material_params.uv_xform.zw, diffuseSize(), -v_viewvector);
+  vec2 toMiddle = litToMiddle(grid), way = litWay(grid, toMiddle);
+  n = normalize(n + dFdx(n) * way.x + dFdy(n) * way.y);
+  // The step off the side covers the rounding of the place. A longer one would
+  // miss the shadow of a sleeve on its arm.
+  p1.xyz = litTexelAt(grid, v_position, toMiddle) + 0.001 * n;
+#endif
   if (material_params.shadow.y > 0.5 && material_params.shadow.y < 1.5 &&
       casters > 0.5) {
     vec3 nt = TtFrame(n);
@@ -343,9 +389,13 @@ void main() {
         shadowPass = true;
         // The apply pass's N·L: the G-buffer's interpolated vertex normal.
         float ndl = clamp(dot(nt, l0.xyz) + material_params.shadow.w, 0.0, 1.0);
+#if TEXELS
+        occ = max(occ, TtTexelOcc(i, grid, p1.xyz, ndl, l0.w, vec4(tile.xyz, mod(tile.w, 16.0))));
+#else
         occ = max(occ, TtCasterOcc(i, p1, ndl, l0.w, rnd,
                                    vec4(tile.xyz, mod(tile.w, 16.0)),
                                    !smoothEdges));
+#endif
       }
     } else {
       // Without screen tiles a map's apply pass reaches every receiver of
@@ -375,9 +425,13 @@ void main() {
             maps.y &= maps.y - 1u;
           }
           vec4 tile = Info(3, i);
+#if TEXELS
+          occ = max(occ, TtTexelOcc(i, grid, p1.xyz, ndl, l0.w, vec4(tile.xyz, mod(tile.w, 16.0))));
+#else
           occ = max(occ, TtCasterOcc(i, p1, ndl, l0.w, rnd,
                                      vec4(tile.xyz, mod(tile.w, 16.0)),
                                      !smoothEdges));
+#endif
         }
       }
     }
@@ -416,7 +470,11 @@ void main() {
         vec2 m1 = Info(1, row + 1).xy;
         vec2 uv = vec2(cx * m0.x + cy * m0.z + m1.x * cw,
                        cx * m0.y + cy * m0.w + m1.y * cw) / cw;
+#if TEXELS
+        g = Q8(TtTexelGobo(row, m0, m1, grid, p1.xyz) * st.x);
+#else
         g = Q8(texture(sampler2D(tt_gobo_map, tt_gobo_map_S), uv).r * st.x);
+#endif
         rg = encQ;
       }
       // RGB is written ONE/ZERO by every apply pass: the last pass at the
@@ -434,5 +492,9 @@ void main() {
       frag_color.a = max(frag_color.a, g);
     }
   }
+#if TEXELS
+  frag_color.rgb = vec3(0.0);
+  frag_centre = vec4(0.0);
+#endif
 }
 
