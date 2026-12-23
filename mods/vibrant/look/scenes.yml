@@ -48,7 +48,7 @@ adv_prisonMushRoom: {mood: cave}
 adv_prisonOffice: {mood: cave}
 adv_prisonZombieMine: {mood: cave}
 adv_rivalTown: {mood: golden_hour}
-adv_rivalTownTreasureRoom: {mood: late_hall}
+adv_rivalTownTreasureRoom: {mood: late_hall, bounce: {strength: 0.5}}
 adv_seaTempleExterior: {mood: deep_sea}
 adv_seaTempleInterior: {mood: cave}
 adv_seaTempleInteriorCenter: {mood: cave}
