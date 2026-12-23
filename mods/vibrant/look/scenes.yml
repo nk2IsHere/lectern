@@ -48,10 +48,50 @@ adv_ellieInterior: {mood: lamp_room, light: {blocks: 0.28}, relight: {reach: 0.8
 adv_farlandsCottage: {mood: lamp_room}
 adv_farlandsCottageBasement: {mood: lamp_room}
 adv_farlandsMaze: {mood: lamp_room, exposure: {compensation: 0.25}, light: {rig: 1.2}, relight: {warmth: 2.0, rich: 2.0}}
+# The last sun falls through the holes of the cliffs from behind them. The cliffs keep the amber of the baked light and
+# dissolve in the mist with their distance, which shows how large they are.
 adv_farlandsMazeExterior:
   mood: golden_ruins
-  sky: {zenith: [0.05, 0.17, 0.44], horizon: [0.85, 0.55, 0.36], warm: [1.3, 0.66, 0.24], warm_share: 0.9, haze: 0.05}
-  relight: {sun: [4.2, 2.45, 0.98], toward: [0.66, 0.33, 0.67], own_hue: 0.4, mist: 0}
+  exposure: {compensation: -0.25}
+  grade: {share: 0.5, contrast: 1.2, saturation: 1.3}
+  light: {blocks: 2.0, rig: 0.8}
+  bloom: {glow: 4, core: 3}
+  sky:
+    zenith: [0.012, 0.045, 0.17]
+    horizon: [0.12, 0.16, 0.32]
+    warm: [1.1, 0.5, 0.28]
+    warm_share: 0.8
+    warm_width: 45
+    haze: 0.17
+    haze_from: 45
+    halo: 0.8
+    stars: 0.6
+    cloud_sun: [0.6, 0.45, 0.5]
+    cloud_shade: [0.08, 0.1, 0.2]
+  fog:
+    density: 0.0031
+    height_falloff: 0.02
+    sun: 3.3
+    sun_tint: [1.0, 0.85, 0.6]
+    ambient: 0.45
+    shafts: 2.4
+    even: 0.25
+    hides: 0.6
+    start: 18
+    distance: 220
+    lamps: 6
+  relight:
+    sun: [2.0, 1.35, 0.8]
+    toward: [-0.8, 0.45, -0.35]
+    zenith: [0.06, 0.12, 0.3]
+    horizon: [0.11, 0.14, 0.25]
+    shade: 0.35
+    own_hue: 0.9
+    bounce: 1.0
+    most: 3.0
+    warmth: 0.8
+    rich: 1.2
+    mist: 0.6
 adv_farlandsSwamp:
   mood: swamp_night
   light: {rig: 1.1}
