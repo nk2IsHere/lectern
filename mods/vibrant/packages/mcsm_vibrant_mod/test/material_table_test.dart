@@ -134,6 +134,7 @@ materials:
   test('things that the story makes glow follow its glow', () {
     for (final thing in [
       'fx_glowWhite',
+      'obj_medallionOrderGlowRed',
       'obj_gauntletPrismarine',
       'obj_gauntletGold',
       'skM0_guardian',
@@ -144,9 +145,7 @@ materials:
       expect((lamp.glow, lamp.beam), (true, false), reason: thing);
       expect(lamp.reach, lessThanOrEqualTo(5), reason: thing);
     }
-    // The amulet itself, whose gems are dark most of the time.
     expect(shipped.ofTexture('obj_medallionOrder').lamp, isNull);
-    expect(shipped.ofTexture('obj_medallionOrderGlowRed').lamp, isNull);
     expect(shipped.ofTexture('obj_portalNetherEffect').lamp!.glow, isFalse);
   });
 
