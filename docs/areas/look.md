@@ -467,11 +467,27 @@ draw anew (`takeSurfaces`).
   and show at once after a cut. `light.blocks` of a mood is their factor. A table entry with `emissive` replaces the
   emission of the game's own data. A character whose rig leaves out the scene's lights takes the share
   `light.faces_blocks` of the glowing blocks. The value 0xffffffff in the exe's word for the painted bands marks a
-  block's light in the shaders. Its highlight has an eighth of the strength, as the block is no point.
+  block's light in the shaders. Its highlight has an eighth of the strength, as the block is no point. A texel gets one
+  shade from it.
+- **Lamps that follow the story** (`glow` in `materials.yml`). Some things shine only while the story makes them glow,
+  such as the Order's amulet, the gauntlets, guardians and prismarine soldiers. Their materials have the values
+  `emissiveIntensity` and `emissiveColor`, which chores animate on the agent. `builder/lamp_glow.dart` reads them, and the
+  lamp has that strength up to a factor of 2, that hue and the place of the mesh's joints. At 0 there is no lamp. A
+  creature with its glow on several meshes has one lamp. These lamps have no shadow, as a hand around them would hide
+  all of their light. In a relit scene of S1 the lamp follows the particles around the thing instead
+  (`builder/look_glow_lamps.dart`, `lighting/lamp_halo.dart`). The gems of the amulet have such a halo (`fx_glowWhite`).
+  Its puffs give the lamp their colour, and their area times their alpha gives its strength. Halos within 0.8 units are
+  one lamp. Characters keep the game's own light for the glow where it has one.
+- **Beams** (`beam` in `materials.yml`, `lighting/lamp_beam.dart`, `bodies/lamp_beam.glsl`). A beacon's beam shines along
+  its whole length. A place takes the light of the nearest point of the beam, a floor that of a point as high above it as
+  the beam is away. The colour is the one that the agent gives the beam now. A beam is one lamp of the budget, where it
+  counts four times as much as a block, and has no shadow. In S2's light list its row has the way to its end where a spot
+  light has its cone. The row has no strength for the programs of the game, which leave it out. A second row at the
+  beam's lower end lights the air. S1's town fair has a beam of 13 parts with a colour each, of which the longest one
+  gives the lamp its colour.
 - **Faked lights.** The game draws the light around some lamps as a smooth card. With `steps` in `materials.yml` the
   card draws in whole texels (`mesh/mesh_card.frag`), and its `lamp` lights the surroundings. `always` keeps that lamp
-  beside a light that the scene places there. `hidden` leaves a card out. The beam of a beacon has one lamp near its
-  lower end in the colour of its material.
+  beside a light that the scene places there. `hidden` leaves a card out.
 - **Glow.** The second target of the main pass receives the glow in x and the share of a bright highlight in y.
 - **Glass** (`glass` in `materials.yml`). A pane has a reflectance of its own and each block of it leans a little, with a
   soft wave in it. The reflection leaves out the light of the ground, which keeps the dark parts of the pane clear. The
@@ -527,7 +543,7 @@ In a scene whose light is baked into its textures a look can give a light of its
   strength, the falloff and the cone of S2's, and `light.blocks` is their factor here too. `relight.reach` widens them. A
   pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its rim.
   Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
-  cube of maps in `lamp_shadows`. Lamps of one kind over each other are one, such as the parts of a beam. A face has a
+  cube of maps in `lamp_shadows`. Lamps of one kind over each other are one. A face has a
   layer for what stands still, kept from frame to frame, and one for what moves. The edge of such a shadow is as wide
   as a lamp of one block makes it, the mean of five places of the side, and someone right beside a lamp casts none far
   away. A lamp behind the camera counts less for the budget. A lamp within 2.5 units of a light that the scene places
@@ -819,6 +835,19 @@ programs, while another scene shows.
   Boom Town, Metal, a camera under water, `adv_keyArt101` and the previews of the next episode.
   Glass colours the sunlight within the sun's near map alone, 24 units around the camera. The smoke has the light of the
   scene as a whole, not that of the lamps beside it.
+- The lamps that follow the story and the beams were seen in stills on Metal (`$MCSM_DATA/evidence/vibrant/colour/`): the
+  amulet in Ep102's and Ep103's rooms and set down by hand on Ep204's road, the gold gauntlet of Ep205's terminal, the
+  beacons of Ep104's pyramid and of Ep205's town, and a Nether portal. All shader forms compile for Vulkan. Not checked:
+  the player, motion, the GPU time, the guardians, the prismarine soldiers and colossi, the magma golem, the respawn
+  flash and the poisoned arrows, which have the halo of the amulet, and the portals of the jungle fortress and the
+  portal hallway. A beam lights a wall behind another wall too, as it has no shadow. The air glows only near a beam's
+  lower end.
+- The light of a lamp takes no colour from stained glass. A map per lamp would need one more pass for each lamp with a
+  shadow near a coloured pane, about 10 MB for four lamps with four faces of 256 texels, one more texture in all
+  forms of `mesh_lit` and `mesh_water`, and one read per pixel and lamp. In Ep204's Xara Town 29 of 55 lamps are within
+  three units of a coloured pane, in Ep205's terminal 18 of 450. In Ep201's Beacon Town it is 57 of 246 with most of the
+  panes white, and in the treasure room and the rival town none. Three lamps of a frame have a shadow at medium, which
+  are seldom these.
 - The bounce light is on in the moods whose stills it made better. Not measured: its GPU time while it settles, above
   all the first frame of a scene with its 48 updates, and the cost of its reads in the main pass. The fade of three scenes
   had no jump in brightness, with and without the cut scenes in the cache. Outside of its cells
