@@ -654,8 +654,11 @@ they never need. Every other set draws with the form 0.
     `sun_glass` beside the sun's near map and colours the light behind it. A pane shows the light that it has in the
     original game where that is stronger than the look's, as glass can glow or stand for a window of a bright day.
   - Where the look gives water nearly no light, as under the moon, it keeps the original's in a deep blue.
-  - A smooth opaque set, such as a metal, polished stone or a window, draws a second time over itself with one ray per
-    texel. It takes the place of the plain sky in the first draw.
+  - A smooth opaque set, such as a metal, a gem or a window, draws a second time over itself with one ray per texel. It
+    takes the place of the plain sky in the first draw. Without metal the roughness must be below 0.4, which leaves out
+    all stone, and a side at a flat angle keeps the plain sky. A row of windows in an alley would else show torn pieces
+    of the scene. The sheen of a block is at most a fifth of what it mirrors (`sunlitSheen`), and a rough one has no
+    bright rim towards a low sun (`sunlitHighlight`).
   - A ray leaves out what lies in the plane of its own side. At a flat angle there is one ray per pixel, as the rays of
     two texels would meet things far apart and draw the texels as a pattern.
   - Each ray marches through the copy of this frame's depth, 24 steps with `Vibrant - Reflections` at medium and 48 at

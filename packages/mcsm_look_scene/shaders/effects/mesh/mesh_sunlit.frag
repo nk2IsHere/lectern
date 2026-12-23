@@ -332,7 +332,7 @@ void main() {
   vec3 room = max(mirrored, around);
   mirrored = mix(mirrored, vec3(1.8 * dot(room, LUMINANCE)), 0.8 * v.metalness);
   float polish = mix(1.0 - smoothstep(0.3, 0.8, roughness), 1.0, v.metalness);
-  specular += sunlitReflectance(f0, roughness, clamp(dot(normal, toEye), 0.0, 1.0)) * mirrored * (polish * sunlit.zenith.w);
+  specular += sunlitSheen(f0, roughness, clamp(dot(normal, toEye), 0.0, 1.0)) * mirrored * (polish * sunlit.zenith.w);
 
   vec3 light = albedo * (1.0 - v.metalness) * diffuse + specular;
   vec3 glow = vec3(0.0);

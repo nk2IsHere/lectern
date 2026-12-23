@@ -280,10 +280,15 @@ void main() {
   float roughness = clamp(mix(v.darkRoughness, v.brightRoughness, bright), 0.05, 1.0);
   float polish = mix(1.0 - smoothstep(0.3, 0.8, roughness), 1.0, v.metalness);
   vec3 f0 = mix(vec3(0.04), albedo, v.metalness);
-  vec3 share = sunlitReflectance(f0, roughness, clamp(dot(side, toEye), 0.0, 1.0)) * (polish * sunlit.zenith.w);
-  // A rough or a weak reflection shows no more than the colour of the sky.
-  float drawn = (1.0 - smoothstep(0.55, 0.75, roughness)) * smoothstep(0.02, 0.06, max(share.r, max(share.g, share.b)));
-  if (drawn <= 0.0 || dot(side, toEye) <= 0.0) discard;
+  vec3 share = sunlitSheen(f0, roughness, clamp(dot(side, toEye), 0.0, 1.0)) * (polish * sunlit.zenith.w);
+  // A rough or a weak reflection shows no more than the colour of the sky. Stone
+  // is never smooth enough for more, other than metal, glass and gems. A row of
+  // windows at a flat angle would show torn pieces of the scene between their
+  // frames.
+  float metal = step(0.3, v.metalness), faces = dot(side, toEye);
+  vec2 until = mix(vec2(0.3, 0.4), vec2(0.55, 0.75), metal);
+  float drawn = (1.0 - smoothstep(until.x, until.y, roughness)) * max(metal, smoothstep(0.1, 0.35, faces)) * smoothstep(0.02, 0.06, max(share.r, max(share.g, share.b)));
+  if (drawn <= 0.0 || faces <= 0.0) discard;
   // One ray for each texel, from its middle, as far as the texel is larger
   // than a pixel.
   float skims = skimsAt(side, toEye);

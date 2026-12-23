@@ -215,7 +215,8 @@ extension _TtOver on LookPasses {
     final smooth = v.brightRoughness < v.darkRoughness
         ? v.brightRoughness
         : v.darkRoughness;
-    return smooth < (v.metalness > 0.3 ? 0.7 : 0.5);
+    // Stone is rougher. It has a sheen of the sky alone.
+    return smooth < (v.metalness > 0.3 ? 0.7 : 0.4);
   }
 
   /// Whether the glass of the base texture [diffuse] colours the sunlight. A
