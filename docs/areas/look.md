@@ -854,11 +854,15 @@ lamps that are baked into them.
 - **Relit scenes of S1.** The new sun, the sky of `relight` and the glowing blocks light the cells. Their light stands for
   the colours of the baked maps in the shade. The baked light of lamps that glow nowhere stays by 0.6, and places that
   the artists kept dark stay darker.
-- **Settling.** The first frame of a scene whose cells are there makes up to 48 updates of 16,384 sides, enough for two
-  rounds, and shows the light at once. Else the scene keeps its own light until two rounds are done, and the new one
-  fades in over `fade` seconds or with the next cut. Six updates run in each frame for the first four rounds, then one in
-  each frame for forty rounds. Then the passes rest. A lamp or a sky that changes by a twenty-fifth starts them again. A
-  flicker is followed over 1.5 seconds.
+- **Settling.** The first frame of a scene whose cells are there makes up to 48 updates of 16,384 sides, enough for
+  two rounds, and shows the light at once. Else the scene keeps its own light until two rounds are done, and the new
+  one fades in over `fade` seconds or with the next cut. Six updates run in each frame for the first four rounds, then
+  one in each frame. The passes rest after 16 rounds and at least 240 updates, at the latest after 40 rounds
+  (`roundsOf`). At high these are 26, 384 and 64, the same share of its rounds, with updates of twice the sides. A
+  small scene thus keeps its many rounds, which cost little there. Between 16 and 80 rounds the frames of five scenes
+  differ by 0.3 of 255 levels or less in the mean. A lamp or a sky that changes by a twenty-fifth starts the passes
+  again from round 4, or an earlier one for a larger change, so that nearly no old light stays (`roundAfter`). The
+  probes follow the same rounds. A flicker is followed over 1.5 seconds.
 - **Values.** `look/bounce.yml` has the defaults, then come the mood's section `bounce` and the scene's own values. The sun
   and the lamps are those of the mood, and the painted sky gives its hues. `mood` is the share by which the light takes
   the hue of the mood's `light.ambient`.

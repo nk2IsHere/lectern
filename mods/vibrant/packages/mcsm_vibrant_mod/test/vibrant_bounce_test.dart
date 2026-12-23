@@ -300,6 +300,32 @@ scenes:
     expect(BounceStore.nameOf(cut), isNot(name));
   });
 
+  test('the light rests by the size of the scene and of its change', () {
+    int rounds(int updates, [BounceQuality q = VibrantBounce.medium]) =>
+        VibrantBounce.roundsOf(updates * q.sides, q);
+    expect(
+      [
+        for (final u in const [1, 3, 6, 7, 15, 40]) rounds(u),
+      ],
+      [
+        40, 40, 40, 35, 16, 16, //
+      ],
+    );
+    expect(rounds(3, VibrantBounce.high), 64);
+    expect(rounds(40, VibrantBounce.high), 26);
+    int after(double change, [int rounds = 16]) =>
+        VibrantBounce.roundAfter(change, rounds);
+    expect(
+      [
+        for (final c in const [0.05, 0.1, 0.2, 0.3, 0.9]) after(c),
+      ],
+      [
+        4, 3, 2, 1, 1, //
+      ],
+    );
+    expect((after(0.3, 40), after(0.9, 40)), (4, 1));
+  });
+
   test('the shipped values are read and a wrong one gives its place', () {
     String text(String file) => File('../../look/$file').readAsStringSync();
     BounceValues of(String scene) =>
@@ -516,7 +542,15 @@ scenes:
       }
       expect(plan.passes, isEmpty);
       expect(lightOf('adv_one'), same(light));
-      // Another light starts them again.
+      // A small change starts them again, and the light rests again.
+      dim = 0.8;
+      var ran = 0;
+      for (var i = 0; i < 300; i++) {
+        if (next().passes.isNotEmpty) ran++;
+      }
+      expect(ran, inInclusiveRange(30, 120));
+      expect(next().passes, isEmpty);
+      // So does another light.
       dim = 0.1;
       plan = next();
       for (var i = 0; i < 40 && plan.passes.isEmpty; i++) {

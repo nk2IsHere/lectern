@@ -24,12 +24,16 @@ import 'vibrant_values.dart';
 const vibrantBounceKey = 'Vibrant - Bounce Light';
 
 /// The cells and the probes of a scene at most, the sides of an update with
-/// their rays, and the rounds over all sides until the light has settled.
+/// their rays, and the rounds over all sides until the light has settled. These
+/// are at least [least] and go on up to [rounds] until [updates] have run. A
+/// small scene has little cost from many rounds and the most noise with few.
 typedef BounceQuality = ({
   int cells,
   int probes,
   int sides,
   int rays,
+  int least,
+  int updates,
   int rounds,
 });
 
@@ -46,6 +50,8 @@ class VibrantBounce {
     probes: 6000,
     sides: 16384,
     rays: 16,
+    least: 16,
+    updates: 240,
     rounds: 40,
   );
   static const BounceQuality high = (
@@ -53,11 +59,16 @@ class VibrantBounce {
     probes: 8192,
     sides: 32768,
     rays: 24,
+    least: 26,
+    updates: 384,
     rounds: 64,
   );
 
   /// The rays and the probes of an update of the probes.
   static const _probeRays = 128, _probes = 256;
+
+  /// The most that a probe keeps of its light in an update.
+  static const _keeps = 0.95;
 
   /// The texels of a row in the textures of the sides, as
   /// `bodies/look_sides.glsl` has them.
@@ -97,8 +108,10 @@ class VibrantBounce {
   /// changed, and those of the whole scene.
   int _first = 0, _round = 0, _turn = 0;
 
-  /// The rounds of the probes since the light changed.
+  /// The rounds of the probes when the light last changed, and the round from
+  /// which they then went on.
   double _probeStart = 0;
+  int _probeRound = 0;
 
   /// The frames that still write the cells into their volume. A frame that never
   /// reached the GPU would leave it empty.
@@ -293,7 +306,7 @@ class VibrantBounce {
     final p = _p = GiProbes(copy.probes)
       ..raysPerProbe = _probeRays
       ..probesPerUpdate = _probes
-      ..hysteresis = 0.95;
+      ..hysteresis = _keeps;
     p.advance();
     _block = Uint8List.fromList(p.block.bytes);
     _shownBytes.setAll(0, _block);
@@ -306,6 +319,7 @@ class VibrantBounce {
     _p!.restart();
     _first = _round = _turn = 0;
     _probeStart = 0;
+    _probeRound = 0;
     _lampCount = -1;
     _cellFrames = 4;
   }
@@ -329,12 +343,13 @@ class VibrantBounce {
     _targets(f, p, grid, q);
     if (_cellFrames > 0) _writeCells(f, grid, p);
     final all = _count(grid, q, opens: f.reset);
+    final rounds = roundsOf(grid.sides, q);
     var u = 0;
-    for (; u < all && _round < q.rounds; u++) {
+    for (; u < all && _round < rounds; u++) {
       _updateSides(f, grid, q, p, u);
     }
     // The probes follow the sides and rest a few rounds after them.
-    if (p.cycles - _probeStart < q.rounds * 0.5 + 4 || _round < q.rounds) {
+    if (p.cycles - _probeStart < rounds * 0.5 + 4 || _round < rounds) {
       final n = p.cycles < 1 ? (p.volume.activeCount / p.count).ceil() : 0;
       for (var i = 0; i < math.max(all, f.reset ? n : 0); i++) {
         _updateProbes(f, p, i);
@@ -347,6 +362,30 @@ class VibrantBounce {
           : math.min(1, _in + f.step / v.fade);
     }
     _show(f, mood);
+  }
+
+  /// Returns the rounds after which the light of [sides] sides rests.
+  static int roundsOf(int sides, BounceQuality q) {
+    final updates = (sides + q.sides - 1) ~/ q.sides;
+    if (updates == 0) return q.least;
+    return math.max(
+      q.least,
+      math.min(q.rounds, (q.updates + updates - 1) ~/ updates),
+    );
+  }
+
+  /// Returns the round from which the light goes on after a change by the share
+  /// [change], when it rests after [rounds]. A small change keeps more of the
+  /// old light and less noise. At most one part in 200 of all light is still the
+  /// old one at the rest, as a round weighs by its number.
+  static int roundAfter(double change, int rounds) {
+    if (change > _other) return 1;
+    var back = 4;
+    while (back > 1 &&
+        change * back * (back + 1) * 200 > rounds * (rounds + 1)) {
+      back--;
+    }
+    return back;
   }
 
   /// The updates of the sides in a frame. The first one of a scene, which
@@ -566,7 +605,11 @@ class VibrantBounce {
 
   void _updateProbes(LookInputs f, GiProbes p, int i) {
     final u = _updateAt(i);
-    p.advance();
+    // The probes keep as much of the old light as the sides do.
+    final round = (p.cycles - _probeStart).floor() + _probeRound;
+    p
+      ..hysteresis = math.min(_keeps, 1 - 1 / (1 + round))
+      ..advance();
     final block = f.block(u.probeRole, p.block.bytes);
     _groups
       ..[0] = p.traceGroups
@@ -731,12 +774,11 @@ class VibrantBounce {
       }
     }
     if (all <= 0 || off < all * _changes) return;
-    // A small change keeps more of the old light, thus its noise stays low.
-    final other = off > all * _other;
-    final back = other ? 1 : 12;
+    final back = roundAfter(off / all, roundsOf(_copy!.grid.sides, _quality!));
     if (_round > back) {
       _round = back;
       _probeStart = _p!.cycles;
+      _probeRound = back;
     }
     at = 0;
     for (var k = 0; k < 9; k++) {
