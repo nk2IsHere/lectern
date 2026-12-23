@@ -37,7 +37,12 @@ final class _OverState {
   final sets = Expando<Map<String, TextureRef>>('over textures');
   final samplers = Expando<Map<int, SamplerState>>('over samplers');
   final twins = Expando<DrawPlan>('mirror twin');
-  final depths = Expando<DrawPlan>('water depth');
+  final depths = Expando<DrawPlan>('over depth');
+
+  /// The blended draws that stand for the surface of the frame, water and sets
+  /// of blocks that the game draws a little see-through. The haze and the air of
+  /// the look end at them.
+  final solid = Expando<bool>('solid');
 
   /// The sprite block of smoke and dust, with the light and the exposure that
   /// it was made for.
@@ -75,8 +80,8 @@ const _mirrorStateDouble = DrawState(
   blends: [Blend()],
 );
 
-/// Water writes its depth after every blended set, as those behind it may draw
-/// later than it.
+/// The solid ones among the blended sets write their depth after all of them, as
+/// those behind may draw later.
 const _depthState = DrawState(
   cull: 'none',
   frontCounterClockwise: true,
@@ -176,6 +181,14 @@ extension _TtOver on LookPasses {
               0) >
           0;
 
+  /// Notes whether the blended [draw] stands for the surface of the frame. [mode]
+  /// is the alpha mode of its material and [alpha] the opacity that the game
+  /// gives its agent.
+  void _noteSolid(DrawPlan draw, _Over? over, int mode, double alpha) {
+    if (_sunlit == null) return;
+    _over.solid[draw] = over == _Over.water || mode == 0 && alpha >= 0.5;
+  }
+
   /// Adds the pane [draw] to [caster] for the map of the sun's glass.
   void _addPane(
     _ShadowAgent caster,
@@ -231,8 +244,8 @@ extension _TtOver on LookPasses {
     constants: d.constants,
   );
 
-  // alloc-cold: the first frame of a set of water.
-  /// The draw of the depth of the water [d].
+  // alloc-cold: the first frame of a solid set.
+  /// The draw of the depth of [d].
   DrawPlan _depthTwin(DrawPlan d) => DrawPlan(
     label: '${d.label} depth',
     vertex: d.vertex,
@@ -305,18 +318,17 @@ extension _TtOver on LookPasses {
       final d = opaque[i], textures = o.mirrors[d];
       if (textures != null) draws.add(o.twins[d] ??= _mirrorTwin(d, textures));
     }
-    final water = LookPrograms.over(_Over.water.index);
     var any = draws.isNotEmpty;
     for (var i = 0; i < blended.length; i++) {
       final d = blended[i].$2;
-      any = any || LookPrograms.isOver(d.pixel);
+      any = any || LookPrograms.isOver(d.pixel) || (o.solid[d] ?? false);
       draws.add(d);
     }
     if (!any) return null;
     draws.addAll(particles);
     for (var i = 0; i < blended.length; i++) {
       final d = blended[i].$2;
-      if (d.pixel == water) draws.add(o.depths[d] ??= _depthTwin(d));
+      if (o.solid[d] ?? false) draws.add(o.depths[d] ??= _depthTwin(d));
     }
     _fillOver(camera);
     if (o.tag != _tag || o.prepass != prepass || o.behind.isEmpty) {
@@ -413,6 +425,9 @@ extension _TtOver on LookPasses {
     );
   }
 }
+
+/// The float of a set's MaterialParams with the opacity of its agent.
+final _opacityAt = _paramAt['lm']! * 4 + 2;
 
 const _overPass = 'main_over';
 const _overLinear = {0: linearClamp};

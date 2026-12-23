@@ -546,7 +546,8 @@ In a scene whose light is baked into its textures a look can give a light of its
     in the sun of the relight and bundles its light on the ground. Falls show the streaks of their texture. The original water
     is opaque in many scenes (`fx_waterStill01` in 30, `fx_waterFlow` in 17). It counts as blended here, so
     it casts no shadow and has its ground. It writes its depth after the blended sets, by which
-    the haze and the air end at it. The mood's `water`
+    the haze and the air end at it. So does a set of blocks that the game draws a little see-through, such as the ground
+    of the temple hub, over which the haze of the sky behind lay before. The mood's `water`
     values hold. `materials.yml` has the others.
   - Glass bends and mirrors the scene. A pane whose `glass` has a `shadow` draws into the target `sun_glass` beside the
     sun's near map and colours the light behind it.

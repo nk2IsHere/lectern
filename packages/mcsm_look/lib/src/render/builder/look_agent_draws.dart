@@ -456,6 +456,7 @@ extension _TtAgentDraws on LookPasses {
         _addPane(caster, look, tt, prim, plan.$1, params);
       } else if (inView) {
         if (pane) _addPane(caster, look, tt, prim, plan.$1, params);
+        _noteSolid(plan.$1, over, tt.alphaMode, base[_opacityAt]);
         translucent.add((orderOf(sub), plan.$1));
         translucentSubs.add(sub);
         if (look.predrawsDepth(
