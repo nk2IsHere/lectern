@@ -53,8 +53,10 @@ const float OVER_SKY = 300.0;
 // The light that comes to [from] from the direction [to] out of the drawn
 // scene, and its share in w. The ray runs through the depth of the opaque scene
 // in equal steps of the screen, as in post/mirror_trace.frag. [blur] is the
-// tangent of the lobe.
-vec4 mirrorOver(vec3 from, vec3 to, float blur, float factor) {
+// tangent of the lobe and [side] the side that mirrors. What lies in its plane
+// or behind it is no hit. A ray at a flat angle would else meet its own wall,
+// in one texel and not in the next.
+vec4 mirrorOver(vec3 from, vec3 to, vec3 side, float blur, float factor) {
   int steps = int(seen.ahead.w * factor);
   if (steps <= 0) return vec4(0.0);
   vec3 a = clipOf(from - seen.eye.xyz), d = clipOf(to);
@@ -78,7 +80,8 @@ vec4 mirrorOver(vec3 from, vec3 to, float blur, float factor) {
     vec3 m = mix(p, q, s);
     float there = 1.0 / max(m.z, 1e-5), found = groundAt(screenOf(m.xy));
     float thick = clamp(0.1 * found - 0.5, 0.5, 4.0);
-    if (there <= found) {
+    vec3 at3 = seen.eye.xyz + (seen.ahead.xyz + seen.right.xyz * m.x + seen.up.xyz * m.y) * found;
+    if (there <= found || dot(at3 - from, side) < 0.02 + 0.004 * found) {
       hidden = false;
     } else if (found <= min(depthBefore, there) - thick) {
       hidden = true;

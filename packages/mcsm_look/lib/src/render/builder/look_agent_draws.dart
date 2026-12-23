@@ -234,7 +234,11 @@ extension _TtAgentDraws on LookPasses {
       final shippedKind = ttDrawBlend(tt, mode, look);
       final diffuse = _diffuseOf(a, look, tt);
       final over = _overOf(diffuse, shippedKind);
-      final kind = over == null ? shippedKind : DrawBlend.blend;
+      final kind = over != null
+          ? DrawBlend.blend
+          : _isSolid(diffuse, shippedKind, tt, look)
+          ? DrawBlend.opaque
+          : shippedKind;
       // Out of the view only an opaque set that casts reaches a map, and a pane
       // that colours the sunlight.
       final pane = over == _Over.glass && _isPane(diffuse, prim.palette);

@@ -29,12 +29,16 @@ struct LampSum {
   float cover;
 };
 
-// Whether the lamp [i] lights a place [d] away from it, by one compare with
-// the face of its cube that the place is in.
-float lampOpen(int i, vec3 d) {
+// Whether the lamp [i] lights a place [d] away from it on the side [side], by
+// one compare with the face of its cube that the place is in. The place moves
+// off its side by the width of a texel of the map, which a wall at a flat angle
+// to the lamp needs against its own shadow.
+float lampOpen(int i, vec3 d, vec3 side) {
   float slot = glowing.colour[i].w;
   if (slot < 0.0) return 1.0;
   vec3 a = abs(d);
+  d += side * (0.03 + 2.0 * max(a.x, max(a.y, a.z)) / glowing.screen.w);
+  a = abs(d);
   int axis = a.x >= a.y && a.x >= a.z ? 0 : a.y >= a.z ? 1 : 2;
   float m = max(a[axis], 0.001), near = fract(slot) * 16.0, far = 1.0 / glowing.at[i].w + 1.0;
   if (m <= near) return 1.0;
@@ -82,7 +86,7 @@ LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 
       bare *= 1.0 - 0.4 * cover;
       continue;
     }
-    float open = lampOpen(i, p + side * 0.04 - glowing.at[i].xyz);
+    float open = lampOpen(i, p - glowing.at[i].xyz, side);
     // A place in a lamp's shadow keeps more of the baked light.
     bare *= 1.0 - cover * mix(0.4, 1.0, open);
     if (character) open = sunlitSkin(open);

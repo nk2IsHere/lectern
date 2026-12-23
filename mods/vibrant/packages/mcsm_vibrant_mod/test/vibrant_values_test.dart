@@ -86,6 +86,22 @@ light: {ambient: [1, 2, 3]}
     }
   });
 
+  test('a scene like another one has its values and its own over them', () {
+    VibrantValues of(String own) => VibrantValues.read(
+      (f) => switch (f) {
+        'scenes.yml' =>
+          'adv_a: {mood: day, light: {sun: 2, blocks: 3}}\nadv_b: $own\n',
+        'moods/day.yml' => 'light: {rig: 0.5}',
+        _ => '',
+      },
+      'adv_b',
+      displayValues: true,
+    );
+    final v = of('{like: adv_a, light: {blocks: 1}}');
+    expect((v.rig, v.sun, v.blocks), (0.5, 2, 1));
+    expect(() => of('{like: adv_c}'), throwsFormatException);
+  });
+
   test('a mood without a share of its own keeps the shipped grading', () {
     VibrantValues of(String scene, bool displayValues) =>
         VibrantValues.read(shipped, scene, displayValues: displayValues);

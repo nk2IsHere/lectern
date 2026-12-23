@@ -1,8 +1,9 @@
 # A room without the sun, whose lamps were baked into its textures. The lamps that the look knows light it anew with
 # shadows, and the baked light stays for the others. The reliefs and the highlights come on top.
-bloom: {bright: 0, highlights: 0.3, glow: 2, core: 1.5}
-grade: {share: 0.15, saturation: 1.2}
-light: {through: 0.6, blocks: 0.8, faces_blocks: 0.6, rig: 0.7}
+bloom: {bright: 0, highlights: 0.3, glow: 2.5, core: 2.5}
+grade: {share: 0.3, contrast: 1.12, saturation: 1.35}
+exposure: {compensation: 0.05}
+light: {through: 0.6, blocks: 0.8, faces_blocks: 0.6, rig: 1.0}
 shadow: {skin: 0.6}
 fog: {density: 0.0008, scene_share: 0, height_falloff: 0.02, sun: 0, ambient: 0, whiten: 0, anisotropy: 0.8, clear: 0.4, lamps: 0.8, distance: 100, sky: 0}
 relight:
@@ -16,9 +17,9 @@ relight:
   lamps: 1.0
   faces: 0
   faces_tint: 0.1
-  warmth: 1.15
+  warmth: 1.45
   reach: 1.3
   lamp_hue: -1
   # The factor of the colour of the baked light, whose hue is what a room is known for.
-  rich: 1.4
+  rich: 1.5
   own_hue: 1

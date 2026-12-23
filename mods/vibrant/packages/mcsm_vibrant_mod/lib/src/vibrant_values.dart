@@ -40,7 +40,11 @@ class VibrantValues {
   List<double> relitHorizon = const [0.3, 0.3, 0.35];
   List<double> relitGround = const [0.08, 0.08, 0.05];
   double relitShade = 0.25, relitBounce = 0.5, relitLamps = 1, relitFaces = 0;
-  double relitWarmth = 0.5, relitReach = 1, relitHue = 0.2, relitMist = 0;
+  double relitWarmth = 0.5,
+      relitReach = 1,
+      relitHue = 0.2,
+      relitMist = 0,
+      relitMistShare = 1;
   double relitRich = 1, relitOwnHue = 0;
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
@@ -56,7 +60,8 @@ class VibrantValues {
 
   /// Reads the values of [scene] with [read], which returns the text of a
   /// file of the look's folder. They are the ones of `moods/default.yml`,
-  /// then of the scene's mood and then the scene's own of `scenes.yml`. The
+  /// then of the scene's mood and then the scene's own of `scenes.yml`, after
+  /// those of the scene that its `like` names. The
   /// bounce light has its defaults and its scenes in `bounce.yml` too. A
   /// scene without a mood has `baked_light` when [displayValues] is true.
   /// Throws a [FormatException] for a file of another form.
@@ -66,15 +71,15 @@ class VibrantValues {
     required bool displayValues,
   }) {
     final scenes = _map(read(scenesFile), scenesFile);
-    final name = scene.toLowerCase();
-    Object? own;
-    for (final MapEntry(:key, :value) in scenes.entries) {
-      if ('$key'.toLowerCase() == name) own = value;
+    final own = _entry(scenes, scene);
+    // A recap has the values of the place that it shows.
+    final place = own?['like'];
+    final like = place == null ? null : _entry(scenes, '$place');
+    if (place != null && like == null) {
+      throw FormatException('$scenesFile: $scene is like $place, no scene.');
     }
-    if (own is! Map?) {
-      throw FormatException('$scenesFile: $scene is not a map.');
-    }
-    final mood = own?['mood'] ?? (displayValues ? 'baked_light' : null);
+    final mood =
+        own?['mood'] ?? like?['mood'] ?? (displayValues ? 'baked_light' : null);
     final out = VibrantValues();
     final light = _map(read(bounceFile), bounceFile);
     out._apply(_section(light, 'defaults'), '$bounceFile: defaults');
@@ -84,8 +89,28 @@ class VibrantValues {
     }
     final lit = _section(light, 'scenes');
     out._apply(_section(lit, scene), bounceFile, scene);
-    if (own != null) out._apply({...own}..remove('mood'), scenesFile, scene);
+    for (final values in [?like, ?own]) {
+      final sections = {...values}
+        ..remove('mood')
+        ..remove('like');
+      out._apply(sections, scenesFile, scene);
+    }
     return out;
+  }
+
+  /// The values of [scene] in the file of the scenes, or null.
+  static Map<Object?, Object?>? _entry(
+    Map<Object?, Object?> scenes,
+    String scene,
+  ) {
+    final name = scene.toLowerCase();
+    Object? own;
+    for (final MapEntry(:key, :value) in scenes.entries) {
+      if ('$key'.toLowerCase() == name) own = value;
+    }
+    return own is Map?
+        ? own
+        : throw FormatException('$scenesFile: $scene is not a map.');
   }
 
   /// The file that names the mood of each scene.
@@ -219,6 +244,8 @@ class VibrantValues {
         relitHue = number().clamp(-1, 1);
       case 'relight.mist':
         relitMist = number().clamp(0, 1);
+      case 'relight.mist_share':
+        relitMistShare = number().clamp(0, 1);
       case 'relight.rich':
         relitRich = number().clamp(0, 4);
       case 'relight.own_hue':

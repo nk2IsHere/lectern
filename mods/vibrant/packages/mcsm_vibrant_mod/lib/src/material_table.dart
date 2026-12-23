@@ -405,6 +405,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
         faceBlocks: v.faceBlocks,
         rig: v.rig,
         mist: v.relitMist,
+        mistShare: v.relitMistShare,
         rich: v.relitRich,
         ownHue: v.relitOwnHue,
         warmth: v.relitWarmth,
