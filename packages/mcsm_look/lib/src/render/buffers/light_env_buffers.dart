@@ -125,6 +125,14 @@ Uint8List lightEnvDataHigh(
       out[dir + s + 3] =
           floatToHalf(edge) |
           floatToHalf(ucrt.r32(1 / ucrt.r32(cosInner - edge))) << 16;
+    } else if (l.column case final way?) {
+      // A column's own values are where a spot light has its cone. Its colour
+      // has no strength, which leaves it out for every other program.
+      f.setAll(dir + s, way);
+      out[dir + s + 3] =
+          floatToHalf(ucrt.r32(1 / l.columnReach)) | floatToHalf(lit) << 16;
+      out[col + s + 2] = 0;
+      out[pos + s + 3] = floatToHalf(ucrt.r32(1 / l.radius));
     }
     _shadow(out, vp + s, mat + rec.slot * 8, l, frame, shadows[l.name]);
   }
