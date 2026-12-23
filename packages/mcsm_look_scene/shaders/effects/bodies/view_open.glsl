@@ -45,10 +45,12 @@ float contactLight(float open, float strength) {
 }
 
 #if BOUNCE
-// Returns true for a cell of the bounce light that is a block.
-bool blockAt(ivec3 c) {
-  if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(cb4.voxelCounts.xyz)))) return false;
-  return texelFetch(giCells, c, 0).x >> 26 != 0u;
+// Returns the word of a cell of the bounce light. It has the open sides of a
+// block from bit 26 on. A cell without them has a bit for each of the 26 cells
+// around it, 1 for a block, along x first, then y and z.
+uint cellAt(ivec3 c) {
+  if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(cb4.voxelCounts.xyz)))) return 0u;
+  return texelFetch(giCells, c, 0).x;
 }
 
 // The open share of the place [p] on the side [n] by the blocks that stand on
@@ -65,28 +67,36 @@ float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden) {
   if (axis == 3 || size <= 0.0 || size > 1.5) return 1.0;
   int u = (axis + 1) % 3, v = (axis + 2) % 3;
   vec3 at = (p - cb4.voxelOrigin.xyz) / size + n * 0.3;
-  if (blockAt(ivec3(floor(at)))) at = (own - cb4.voxelOrigin.xyz) / size + n * 0.3;
+  uint word = cellAt(ivec3(floor(at)));
+  if (word >> 26 != 0u) {
+    at = (own - cb4.voxelOrigin.xyz) / size + n * 0.3;
+    word = cellAt(ivec3(floor(at)));
+  }
   ivec3 c = ivec3(floor(at));
   vec2 part = fract(vec2(at[u], at[v]));
-  if (blockAt(c)) {
+  if (word >> 26 != 0u) {
     ivec3 past = c;
     vec2 rim = min(part, 1.0 - part) * size;
     int side = rim.x < rim.y ? u : v;
     past[side] += at[side] - float(c[side]) < 0.5 ? -1 : 1;
-    return hidden && min(rim.x, rim.y) < 0.15 && !blockAt(past) ? 0.65 : 1.0;
+    return hidden && min(rim.x, rim.y) < 0.15 && cellAt(past) >> 26 == 0u ? 0.65 : 1.0;
   }
-  float least = 1.0;
-  for (int i = 0; i < 9; i++) {
-    ivec2 o = ivec2(i % 3, i / 3) - 1;
-    if (i == 4) continue;
-    vec2 way = mix(mix(vec2(0.0), part, lessThan(o, ivec2(0))), 1.0 - part, greaterThan(o, ivec2(0))) * size;
-    float far = length(way);
-    if (far >= least) continue;
-    ivec3 q = c;
-    q[u] += o.x;
-    q[v] += o.y;
-    if (blockAt(q)) least = far;
-  }
+  if (word == 0u) return 1.0;
+  // The bits of the cells one step along the two axes of the side, from that of
+  // the cell itself. The bit of the middle is left out, thus the ones after it
+  // are one lower.
+  int du = u == 0 ? 1 : u == 1 ? 3 : 9, dv = v == 0 ? 1 : v == 1 ? 3 : 9;
+  ivec4 sides = 13 + ivec4(-du, du, -dv, dv);
+  ivec4 corners = 13 + ivec4(-du - dv, du - dv, -du + dv, du + dv);
+  uvec4 besides = uvec4(word) >> uvec4(sides - ivec4(greaterThan(sides, ivec4(13)))) & 1u;
+  uvec4 across = uvec4(word) >> uvec4(corners - ivec4(greaterThan(corners, ivec4(13)))) & 1u;
+  vec4 way = vec4(part.x, 1.0 - part.x, part.y, 1.0 - part.y) * size;
+  vec4 ways = way * way;
+  vec4 slant = sqrt(vec4(ways.x + ways.z, ways.y + ways.z, ways.x + ways.w, ways.y + ways.w));
+  way = mix(vec4(1.0), way, vec4(besides));
+  slant = mix(vec4(1.0), slant, vec4(across));
+  way = min(way, slant);
+  float least = min(min(way.x, way.y), min(way.z, way.w));
   return 1.0 - 0.35 * clamp(1.0 - least / 0.6, 0.0, 1.0);
 }
 #endif

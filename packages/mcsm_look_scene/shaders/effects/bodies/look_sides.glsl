@@ -21,21 +21,11 @@ float bounceAt(vec3 p) {
   return BOUNCE_IN * (1.0 - smoothstep(0.0, 4.0, max(past.x, max(past.y, past.z))));
 }
 
-// Adds the light of side [k] of cell [c] by the weight [w]. A cell without that
-// side adds nothing.
-void addSide(ivec3 c, int k, float w, inout vec4 scene, inout vec3 lamps, inout float sky) {
-  if (w <= 0.0 || any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(cb4.voxelCounts.xyz)))) return;
+// Returns the number of side [k] of cell [c], or -1 for a cell without that side.
+int sideOf(ivec3 c, int k) {
+  if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(cb4.voxelCounts.xyz)))) return -1;
   uint word = texelFetch(giCells, c, 0).x, open = word >> 26;
-  if ((open >> k & 1u) == 0u) return;
-  int side = int(word & 0x3ffffffu) + bitCount(open & ((1u << k) - 1u));
-  ivec2 texel = ivec2(side % SIDES_ROW, side / SIDES_ROW);
-  vec4 light = texelFetch(giSides, texel, 0);
-  if (light.w < 0.5) return;
-  scene += vec4(light.rgb, 1.0) * w;
-  sky += (light.w - 1.0) * w;
-#if !LIGHTMAP
-  lamps += texelFetch(giSidesLamps, texel, 0).rgb * w;
-#endif
+  return (open >> k & 1u) == 0u ? -1 : int(word & 0x3ffffffu) + bitCount(open & ((1u << k) - 1u));
 }
 
 // The light that comes to a surface at [p] that faces along [n], as the
@@ -59,13 +49,26 @@ vec4 sideLight(vec3 p, vec3 n, out float sky) {
     vec4 scene = vec4(0.0);
     vec3 lamps = vec3(0.0);
     float open = 0.0;
+    // The reads of one kind come together, as they would else wait for each
+    // other. A cell without the side adds nothing.
+    int found[4];
     for (int i = 0; i < 4; i++) {
-      ivec2 o = ivec2(i & 1, i >> 1);
-      vec2 near = mix(1.0 - part, part, vec2(o));
       ivec3 q = c;
-      q[u] += o.x;
-      q[v] += o.y;
-      addSide(q, k, near.x * near.y, scene, lamps, open);
+      q[u] += i & 1;
+      q[v] += i >> 1;
+      found[i] = sideOf(q, k);
+    }
+    for (int i = 0; i < 4; i++) {
+      int side = max(found[i], 0);
+      ivec2 texel = ivec2(side % SIDES_ROW, side / SIDES_ROW);
+      vec4 light = texelFetch(giSides, texel, 0);
+      vec2 near = mix(1.0 - part, part, vec2(i & 1, i >> 1));
+      float w = found[i] < 0 || light.w < 0.5 ? 0.0 : near.x * near.y;
+      scene += vec4(light.rgb, 1.0) * w;
+      open += (light.w - 1.0) * w;
+#if !LIGHTMAP
+      lamps += texelFetch(giSidesLamps, texel, 0).rgb * w;
+#endif
     }
     if (scene.w <= 0.01) continue;
     all += vec4((scene.rgb + lamps) / scene.w, 1.0) * facing;

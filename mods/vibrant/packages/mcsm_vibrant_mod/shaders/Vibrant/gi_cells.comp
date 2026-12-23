@@ -1,6 +1,8 @@
 #version 460
-// Writes the open sides of each cell into a volume that the surfaces read, the
-// second word of a mark or 0 (bounce_grid.dart).
+// Writes a word for each cell into a volume that the surfaces read
+// (bounce_grid.dart). A block has the second word of its mark there. A cell
+// without an open side has 0 in the six bits from bit 26 on. Its other bits tell
+// which of the 26 cells around it are blocks, along x first, then y and z.
 precision highp float;
 precision highp int;
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
@@ -11,13 +13,25 @@ layout(std430) readonly buffer RawVoxels {
 } voxels;
 layout(r32ui) uniform writeonly uimage3D giCells;
 
+// Returns the open sides of the cell [c], or 0 for one that is no block.
+uint sidesOf(ivec3 c, ivec3 n) {
+  uint mark = voxels.words[c.x + n.x * (c.y + n.y * c.z)] >> 8;
+  if (mark == 0u) return 0u;
+  uint sides = voxels.words[cb0.cells.x + (mark - 1u) * 2u + 1u];
+  return sides == 0x3ffffffu || sides >> 26 == 0u ? 0u : sides;
+}
+
 void main() {
   ivec3 c = ivec3(gl_GlobalInvocationID), n = ivec3(cb4.voxelCounts.xyz);
   if (any(greaterThanEqual(c, n))) return;
-  uint mark = voxels.words[c.x + n.x * (c.y + n.y * c.z)] >> 8, sides = 0u;
-  if (mark != 0u) {
-    sides = voxels.words[cb0.cells.x + (mark - 1u) * 2u + 1u];
-    if (sides == 0x3ffffffu) sides = 0u;
+  uint word = sidesOf(c, n);
+  // The low byte of a cell is the way in cells to the next block.
+  if (word == 0u && (voxels.words[c.x + n.x * (c.y + n.y * c.z)] & 255u) <= 1u) {
+    for (int i = 0; i < 27; i++) {
+      ivec3 q = c + ivec3(i % 3, i / 3 % 3, i / 9) - 1;
+      if (i == 13 || any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, n))) continue;
+      if (sidesOf(q, n) != 0u) word |= 1u << (i < 13 ? i : i - 1);
+    }
   }
-  imageStore(giCells, c, uvec4(sides, 0u, 0u, 0u));
+  imageStore(giCells, c, uvec4(word, 0u, 0u, 0u));
 }
