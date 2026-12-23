@@ -37,6 +37,7 @@ final class _OverState {
   final sets = Expando<Map<String, TextureRef>>('over textures');
   final samplers = Expando<Map<int, SamplerState>>('over samplers');
   final twins = Expando<DrawPlan>('mirror twin');
+  final depths = Expando<DrawPlan>('water depth');
 
   /// The sprite block of smoke and dust, with the light and the exposure that
   /// it was made for.
@@ -72,6 +73,15 @@ const _mirrorStateDouble = DrawState(
   depthWrite: false,
   depthFunc: 'equal',
   blends: [Blend()],
+);
+
+/// Water writes its depth after every blended set, as those behind it may draw
+/// later than it.
+const _depthState = DrawState(
+  cull: 'none',
+  frontCounterClockwise: true,
+  depthFunc: 'lessEqual',
+  blends: [Blend(writeMask: 0)],
 );
 const _glassMapColours = [
   Attachment(_sunGlass, clear: [1, 1, 1, 1]),
@@ -221,6 +231,25 @@ extension _TtOver on LookPasses {
     constants: d.constants,
   );
 
+  // alloc-cold: the first frame of a set of water.
+  /// The draw of the depth of the water [d].
+  DrawPlan _depthTwin(DrawPlan d) => DrawPlan(
+    label: '${d.label} depth',
+    vertex: d.vertex,
+    pixel: LookPrograms.caster,
+    geometry: d.geometry,
+    state: _depthState,
+    viewport: d.viewport,
+    vertexResources: d.vertexResources,
+    pixelResources: StageResources(
+      blocks: {'MaterialParams': d.pixelResources.blocks['MaterialParams']!},
+      textures: {'diffuse_map': d.pixelResources.textures['diffuse_map']!},
+      samplers: {0: d.pixelResources.samplers[0]!},
+    ),
+    stencilRef: d.stencilRef,
+    constants: d.constants,
+  );
+
   /// Adds the pass that draws the frame's panes into the map of the sun's glass
   /// for the near map of [lit].
   void _glassMapInto(
@@ -276,6 +305,7 @@ extension _TtOver on LookPasses {
       final d = opaque[i], textures = o.mirrors[d];
       if (textures != null) draws.add(o.twins[d] ??= _mirrorTwin(d, textures));
     }
+    final water = LookPrograms.over(_Over.water.index);
     var any = draws.isNotEmpty;
     for (var i = 0; i < blended.length; i++) {
       final d = blended[i].$2;
@@ -284,6 +314,10 @@ extension _TtOver on LookPasses {
     }
     if (!any) return null;
     draws.addAll(particles);
+    for (var i = 0; i < blended.length; i++) {
+      final d = blended[i].$2;
+      if (d.pixel == water) draws.add(o.depths[d] ??= _depthTwin(d));
+    }
     _fillOver(camera);
     if (o.tag != _tag || o.prepass != prepass || o.behind.isEmpty) {
       _nameOver(prepass);

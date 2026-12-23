@@ -538,6 +538,23 @@ In a scene whose light is baked into its textures a look can give a light of its
   `relight.warmth` is the share of it that stays and `relight.lamp_hue` how much more red than blue it must be. Below 0
   all baked light is from lamps, as at a fair at night. The lamps of the table take the place of 65 % of it around them.
 - **Mist.** `relight.mist` is the share by which the scene's own mist takes the hue of `relight.horizon`.
+- **Water, glass and reflections** (`builder/look_over.dart`, `mesh/mesh_sunlit_over.frag`). The main pass ends after the
+  opaque sets in a frame that shows any of them. Copies of its colour, with four smaller mips, and of its depth follow, then
+  the pass `main_over` with the reflections, the blended sets and the particles. The table must name the water or the
+  glass, other sets keep their shipped form.
+  - Water is clear, turquoise over shallow ground and deep blue over far ground. It bends and mirrors the scene, glitters
+    in the sun of the relight and bundles its light on the ground. Falls show the streaks of their texture. The original water
+    is opaque in many scenes (`fx_waterStill01` in 30, `fx_waterFlow` in 17). It counts as blended here, so
+    it casts no shadow and has its ground. It writes its depth after the blended sets, by which
+    the haze and the air end at it. The mood's `water`
+    values hold. `materials.yml` has the others.
+  - Glass bends and mirrors the scene. A pane whose `glass` has a `shadow` draws into the target `sun_glass` beside the
+    sun's near map and colours the light behind it.
+  - A smooth opaque set, such as a metal, polished stone or a window, draws a second time over itself with one ray per
+    texel. It takes the place of the plain sky in the first draw.
+  - Each ray marches through the copy of this frame's depth, 24 steps with `Vibrant - Reflections` at medium and 48 at
+    high. Without the option they show the plain sky.
+- **Smoke and dust** (`dust` in `materials.yml`) take the hue and the brightness of the relit scene. Fire keeps its own.
 - **Glowing windows and beams** get brighter themselves by `bloom.core` (`Vibrant/compose_glow.frag`), as the glow of
   the original game lies on them too.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
@@ -561,6 +578,9 @@ files again when an option of the look changes. The passes at 3840 by 2160 are t
 | `look.giTrace<n>` | 128 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes, as above |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
+| `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
+| `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
+| `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogApply` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT | One depth and one sample of the sum, blended over the scene |
@@ -718,10 +738,16 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
 
 ## Open items
 
+- The water, glass and reflections of S1's relit scenes were seen in stills of Redstonia, Boom Town, the temple hub, the
+  forest stage and the fair. Not measured: the GPU time of `main_over`. Not checked: motion, the scenes from Ep104 on and a
+  camera under water.
+  Glass colours the sunlight within the sun's near map alone, 24 units around the camera. The smoke has the light of the
+  scene as a whole, not that of the lamps beside it.
 - The bounce light is on in the moods whose stills it made better. Not measured: its GPU time while it settles, above
   all the first frame of a scene with its 48 updates, and the cost of its reads in the main pass. Not seen: the fade in
-  motion, and `red_dusk` and `clear_noon` in scenes of their own. What lies outside of the played part of a scene has the
-  light of the nearest probes. Doors and other parts that move keep their cells where they stood when the scene opened.
+  motion, and `red_dusk` and `clear_noon` in scenes of their own. Outside of its cells
+  a scene has its own light, which comes back within four units (`bounceAt`). A box that cuts the ceiling of a room lets the
+  sky in, as in the large hall of `adv_rivalTownTreasureRoom`. Doors and other parts that move keep their cells where they stood when the scene opened.
   S1 has no listing ahead of a scene, thus its light always fades in. The light stays off in `lamp_room`, `storm_dusk`
   and `moon_night`, whose rooms and nights only got darker or did not change.
 - The look's sky is set for the scenes whose mood has a `sky.share`. The others keep the original one: every scene of

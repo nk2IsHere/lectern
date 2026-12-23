@@ -362,9 +362,7 @@ extension _TtAgentDraws on LookPasses {
         kind == DrawBlend.opaque ||
             // The solid clouds of a look hide those behind them.
             (kind == DrawBlend.blend &&
-                (look.blendDepthWrite ||
-                    part == SkyPart.clouds ||
-                    over == _Over.water)),
+                (look.blendDepthWrite || part == SkyPart.clouds)),
         kind,
         colorWrite,
       );

@@ -96,7 +96,7 @@ void main() {
 #if KIND == 0
   if (dot(side, toEye) < 0.0) side = -side;
   OverWater v = overWater();
-  float time = seen.eye.w, flatness = step(0.7, abs(side.y));
+  float time = seen.eye.w, flatness = step(0.95, abs(side.y));
   bool below = side.y < -0.7;
   vec3 toX = dFdx(p), toY = dFdy(p);
   float pixel = max(length(toX), length(toY)), texels = sqrt(length(toX) * length(toY));
@@ -167,7 +167,8 @@ void main() {
   vec4 mirrored = mirror > 0.01 ? mirrorOver(from + side * 0.02, to, 0.02, 1.0) : vec4(0.0);
   vec3 reflected = mix(sunlitSky(to) * max(around.w, 0.25), mirrored.rgb, mirrored.w);
   vec3 flash = sunlitHighlight(vec3(0.02), max(v.roughness, 0.05), texelNormal, toEye, l) * glare * (open * v.glitter * 0.28);
-  flash = min(flash + blocks.specular * v.glitter, vec3(3.0));
+  // The smooth side of a fall would show a lamp as a round spot.
+  flash = min(flash * flatness + blocks.specular * (v.glitter * flatness), vec3(3.0));
 
   vec3 behind = behindAt(bent, 0.0);
   float web = seen.water.w;
