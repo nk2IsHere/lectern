@@ -24,6 +24,8 @@
 #              always      true for a lamp that gives its light also beside a light that the scene places there
 # steps        the texels across the smooth card of a faked light, which then draws in whole steps with the colour of
 #              its lamp and the brightness of emissive
+# lamplight    the share of the light of lamps that the block takes in a scene with a baked light, 1 without it. A sign
+#              beside a torch would look lit from inside with all of it.
 # hidden       true for a see-through surface that the look leaves out
 # area         the part of the texture that emits, as its left, top, right and bottom from 0 to 1
 # glows        false for a texture that never blooms, also where the game's own data makes it glow
@@ -72,7 +74,7 @@ materials:
   - {match: ['sk*'], roughness: 0.9, relief: 0}
 
   # Painted signs, banners and decorations. A lamp or a torch painted on them gives no light.
-  - {match: ['obj_banner*', 'obj_sign*', 'obj_painting*', 'obj_decorations*'], roughness: [0.85, 0.95], relief: 0.15, glows: false}
+  - {match: ['obj_banner*', 'obj_sign*', 'obj_painting*', 'obj_decorations*'], roughness: [0.85, 0.95], relief: 0.15, glows: false, lamplight: 0.2}
 
   # Lamps and other light sources.
   - {match: ['*lampRedstoneOff*', '*stoneGlowOff*', '*Off'], roughness: [0.4, 0.7], relief: 0.4}
@@ -102,7 +104,8 @@ materials:
   - {match: ['*lavaBubbles*', '*LavaBubbles*'], roughness: 0.6, emissive: 2, from: 0.4}
   - {match: ['*lava*', '*Lava*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.5, 0.15], strength: 3.5, reach: 9}}
   - {match: ['tile_magma*'], roughness: 0.6, emissive: 1.6, from: 0.4, lamp: {colour: [1.0, 0.4, 0.12], strength: 1.5, reach: 5}}
-  - {match: ['fx_*ire*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4}
+  - {match: ['fx_mcFireLarge*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.62, 0.25], strength: 3, reach: 8, at: 0.3}}
+  - {match: ['fx_*ire*'], roughness: 0.6, emissive: 2, from: 0.4}
   - {match: ['fx_*ortal*', 'tile_portal*', 'obj_portal*'], roughness: 0.2, emissive: 2, from: 0.2}
   - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*', 'obj_pumpkinFaceOn'], roughness: 0.8, emissive: 2, from: 0.65, lamp: {colour: [1.0, 0.68, 0.3], strength: 2.5}}
 

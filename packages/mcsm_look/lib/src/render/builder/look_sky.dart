@@ -27,7 +27,9 @@ extension _TtSky on LookPasses {
     if (sky == null) return null;
     _skyEye.setAll(0, camera.position);
     final shown = skyDisc(source, _skyEye, _skyTo);
-    if (!shown) {
+    // The disc of a sun that the look has placed stands there.
+    final placed = shown && lit?.light.toward != null;
+    if (!shown || placed) {
       final t = lit?.toward;
       _skyTo
         ..[0] = t?.x ?? 0
@@ -44,7 +46,7 @@ extension _TtSky on LookPasses {
         step: source.step,
       );
     }
-    sky.aim(_skyTo[0], _skyTo[1], _skyTo[2], shown: shown);
+    sky.aim(_skyTo[0], _skyTo[1], _skyTo[2], shown: shown, placed: placed);
     final bytes = _slots.roleCopy(SkyPaint.role, sky.bytes);
     giveRole(_frameBlocks, SkyPaint.role, bytes);
     return sky;

@@ -32,6 +32,7 @@ final class SurfaceValues {
     this.hidden = false,
     this.mixed = false,
     this.sky = SkyPart.none,
+    this.lamplight = 1,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -96,6 +97,11 @@ final class SurfaceValues {
   /// beside those around them, the ones of another texture beside the darkest
   /// and the brightest of the whole.
   final bool mixed;
+
+  /// The share of the light of glowing blocks that the surface takes in a
+  /// scene which the look lights anew, 0 to 1. A sign beside a torch would
+  /// look lit from inside with all of it.
+  final double lamplight;
 }
 
 /// The light of a glowing block.
@@ -480,6 +486,8 @@ final class BakedSceneLight {
     this.cells = 16,
     this.blocks = 1,
     this.faceBlocks = 0.6,
+    this.rig = 1,
+    this.mist = 0,
     this.warmth = 0.5,
     this.reach = 1,
     this.lampHue = 0.2,
@@ -523,6 +531,13 @@ final class BakedSceneLight {
   /// The factor of the light of glowing blocks ([LampValues]) and the share of
   /// it on characters.
   final double blocks, faceBlocks;
+
+  /// The factor of the lights that the scene gives its characters alone. The
+  /// sky and the lamps around them give the rest.
+  final double rig;
+
+  /// The share by which the scene's own mist takes the hue of the [horizon].
+  final double mist;
 
   /// The factor of [LampValues.reach].
   final double reach;

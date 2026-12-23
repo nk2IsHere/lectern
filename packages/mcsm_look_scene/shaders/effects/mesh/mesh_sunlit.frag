@@ -44,6 +44,10 @@ float ownShadow(vec2 middle) {
   return clamp(1.0 - dark / max(material_params.shadow.z, 0.001), 0.0, 1.0);
 }
 
+// 0 for a place that the artists left dark and 1 for a lit one, against the
+// brightness of the scene's own open shade.
+float notDark(float light) { return smoothstep(0.007, 0.15, light / max(sunlit.shade.x, 0.001)); }
+
 void main() {
   PULL_MATERIAL_PARAMS(vPulledMaterial.x);
   SunlitValues v = sunlitValues();
@@ -116,7 +120,6 @@ void main() {
   // The glowing blocks, on the middle of the texel where a pixel is smaller.
   vec3 place = v.character ? p : mix(sunlitCell(g, p), p, smoothstep(0.7, 1.4, g.footprint));
   LampSum blocks = sunlitLamps(place, side, soft, normal, toEye, f0, roughness, v.character);
-  if (v.character) blocks.light *= sunlit.skin.y;
 
   // The light of the scene's own lamps, which has no sun in it.
   vec4 lit4 = max(v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y, vec4(0.0));
@@ -127,7 +130,7 @@ void main() {
   // A baked place that is far more red than blue has the light of a lamp,
   // unless the sun is on it. The glowing blocks take the place of most of that
   // light around them. The rest is what the room sends back into their shadows.
-  float lampLit = 0.0;
+  float lampLit = 0.0, kept = 1.0;
   if (outdoors) {
     // Grass without a map has its place's brightness in its own light.
     vec3 baked = lamps;
@@ -152,6 +155,9 @@ void main() {
     float warm = (baked.r - baked.b) / max(baked.r, 0.0001);
     float hue = sunlit.skin.w;
     lampLit = smoothstep(hue, hue + 0.4, warm) * (1.0 - shadow * smoothstep(0.0, 0.1, facing));
+    // The artists kept some places dark, such as things close to the camera
+    // that frame a shot. A lamp does not undo that.
+    kept = notDark(lum);
     vec3 lampLight = baked * (sunlit.skin.z * (1.0 - 0.65 * blocks.cover));
     if (hue < 0.0) {
       // The sky adds itself to the light of the lamps, also where they left a
@@ -165,12 +171,18 @@ void main() {
     around = mix(around, lampLight, lampLit);
   }
 
+  float taken = v.character ? sunlit.skin.y : mix(0.12, 1.0, mapped ? kept : notDark(dot(lamps, LUMINANCE)));
+  blocks.light *= taken * v.lamplight;
+  blocks.specular *= taken * v.lamplight;
+
   vec3 sun = sunlit.colour.rgb * share;
   if (v.character) {
-    // The rig's light takes the hue of the sun on its side and that of the
-    // sky on the other one and keeps its brightness.
+    // The rig's light takes a share of the hue of the sun on its side and of
+    // that of the sky on the other one and keeps its brightness.
     vec3 hue = mix(sunlitHue(sunlitSky(side)), sunlitHue(sunlit.colour.rgb), smoothstep(-0.1, 0.5, dot(l, side)));
-    lamps *= mix(vec3(1.0), hue, sunlit.skin.x) * sunlitSkin(ownShadow(middle));
+    lamps = mix(lamps, dot(lamps, LUMINANCE) * hue, sunlit.skin.x);
+    lamps *= sunlitSkin(ownShadow(middle)) * sunlit.rig.x;
+    lamps += sunlitSky(side) * (1.0 - min(sunlit.rig.x, 1.0));
   }
   vec3 diffuse = lamps + around + sun * (facing * shadow) + blocks.light;
   // The rough grain of a block shades its dark texels and colours what it
@@ -202,19 +214,26 @@ void main() {
   vec3 light = albedo * (1.0 - v.metalness) * diffuse + specular;
   vec3 glow = toLight(emissiveTexel(GetUV0()).rgb * d.rgb * material_params.lm.w);
   light += glow;
-  if (v.emissive > 0.0) {
-    light = mix(light, (albedo + 0.03) * v.emissive,
-                smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b))));
-  }
   // What the scene lights and glows by itself keeps its brightness.
   vec3 own = min(albedo * (lamps + around) + glow, light);
+  if (v.emissive > 0.0) {
+    // The factor makes the middle of a lamp nearly white and lava yellow. The
+    // end at the white of the screen keeps the grading from turning them pink.
+    vec3 shines = min(albedo * (1.7 * v.emissive), vec3(1.0));
+    float lit = smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b)));
+    light = mix(light, shines, lit);
+    own = mix(own, shines, lit);
+  }
   vec3 colour = toScreen(max(sunlitShoulder(light), own));
   if (!outdoors && !v.character) colour *= sunlitSkin(ownShadow(vec2(0.0)));
 
   float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
   float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
             material_params.fog_color.a * material_params.misc.z;
-  colour = mix(colour, material_params.fog_color.rgb, f);
+  // The mist of the scene takes a share of the hue of the sky's horizon.
+  vec3 mist = material_params.fog_color.rgb;
+  mist = mix(mist, dot(mist, LUMINANCE) * sunlitHue(toScreen(sunlit.horizon.rgb)), sunlit.rig.y);
+  colour = mix(colour, mist, f);
   colour = TtColorCorrect(colour, lit4.a);
   frag_color = vec4(max(colour * material_params.misc.y, vec3(0.0)), 1.0);
   // The branch never runs. It keeps every input in the stage's interface.

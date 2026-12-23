@@ -26,7 +26,8 @@ uniform LookSky {
   // rgb the sides of the clouds in the light, w 1 where the look draws the
   // clouds
   vec4 cloudSun;
-  // rgb the sides in the shade and the underside
+  // rgb the sides in the shade and the underside, w half the side of the square
+  // that the dome draws for a disc without a mesh in its place, or 0
   vec4 cloudShade;
 }
 skyBlock;
@@ -58,6 +59,20 @@ vec3 skyColour(vec3 view) {
 }
 
 vec3 skyOf(vec3 view) { return skyColour(view) + skyHalo(view); }
+
+// The square of the disc in direction [view], which the dome draws where the
+// scene's own disc stands elsewhere. Three squares have the tones of the
+// original sun. Alpha is 1 inside of it.
+vec4 skySquare(vec3 view) {
+  if (skyBlock.cloudShade.w <= 0.0) return vec4(0.0);
+  vec3 to = skyBlock.disc.xyz;
+  vec3 across = normalize(vec3(to.z, 0.0, -to.x) + vec3(0.00001, 0.0, 0.0));
+  vec2 at = vec2(dot(view, across), dot(view, cross(to, across))) / max(dot(view, to), 0.0001);
+  float far = max(abs(at.x), abs(at.y)) / skyBlock.cloudShade.w;
+  if (dot(view, to) <= 0.0 || far > 1.0) return vec4(0.0);
+  vec3 tone = far < 0.5 ? vec3(1.0, 1.0, 0.75) : far < 0.75 ? vec3(1.0, 0.98, 0.45) : vec3(1.0, 0.72, 0.12);
+  return vec4(tone * skyBlock.square.rgb, 1.0);
+}
 
 // The share of the sky's colour that a thing takes [away] metres from the
 // camera.

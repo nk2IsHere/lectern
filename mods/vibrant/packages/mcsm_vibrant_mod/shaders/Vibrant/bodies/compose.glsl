@@ -43,7 +43,9 @@ void main() {
   if (cb0.scene.z > 0.5) c = toLinear(c);
 #if GLOWING
   float glows = max(texture(sampler2D(glow, s3), uv.xy).x, texture(sampler2D(glowOver, s4), uv.xy).x);
-  c *= 1.0 + cb0.glow.x * glows;
+  // Not beyond the white of the screen, where lava and windows would lose
+  // their colour.
+  c *= min(1.0 + cb0.glow.x * glows, max(1.1 / max(max(c.r, max(c.g, c.b)), 1e-4), 1.0));
 #endif
   c += texture(sampler2D(bloom, s1), uv.xy).rgb * cb0.scene.y;
   float adapted = texelFetch(sampler2D(exposure, s2), ivec2(0), 0).r;

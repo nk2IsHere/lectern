@@ -70,7 +70,7 @@ void main() {
     );
     expect(block[SunlitMembers.first], (1 << 23) - 1);
     expect(block[SunlitMembers.second], (1 << 20) - 1);
-    expect(block[SunlitMembers.third], 63);
+    expect(block[SunlitMembers.third], 1023);
     expect(block[SunlitMembers.dark], 0.25);
     expect(block[SunlitMembers.bright], 0.75);
     expect(block.where((v) => v != 0), hasLength(5));
@@ -83,6 +83,7 @@ void main() {
       '(b >> 15u) & 31u',
       'float(c & 31u)',
       '(c & 32u)',
+      '(c >> 6u) & 15u',
     ]) {
       expect(body, contains(part));
     }
@@ -94,7 +95,7 @@ void main() {
     for (final m in RegExp(r'vec4 \w+(?:\[(\d)\])?;').allMatches(block)) {
       rows += int.parse(m[1] ?? '1');
     }
-    expect(rows, 15);
+    expect(rows, 16);
   });
 
   test('the triangles of a primitive come from its file', () {

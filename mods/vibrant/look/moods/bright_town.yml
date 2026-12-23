@@ -1,0 +1,35 @@
+# A town by day whose light was baked into its textures. The sun stands low enough for long shadows and is warm. The
+# shade is blue and the colours are rich.
+bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 3}
+grade: {share: 0.5, saturation: 1.35}
+light: {through: 1.2, blocks: 0.5, faces_blocks: 0.3, rig: 0.9}
+shadow: {skin: 0.75}
+fog: {density: 0.0008, scene_share: 0, height_falloff: 0.02, sun: 0.6, ambient: 0, whiten: 0, anisotropy: 0.8, clear: 0.4, lamps: 1, distance: 160, sky: 0}
+sky:
+  share: 1.0
+  zenith: [0.06, 0.17, 0.62]
+  horizon: [0.42, 0.56, 0.85]
+  blend: 0.22
+  warm: [0.98, 0.76, 0.5]
+  warm_share: 0.5
+  halo: 0.7
+  halo_colour: [1.0, 0.8, 0.5]
+  haze: 0.05
+  haze_from: 80
+relight:
+  sun: [2.0, 1.5, 1.02]
+  # From behind most cameras, lower than in the original game.
+  toward: [-0.62, 0.45, 0.64]
+  zenith: [0.16, 0.25, 0.46]
+  horizon: [0.3, 0.32, 0.38]
+  ground: [0.14, 0.1, 0.06]
+  shade: 0.35
+  bounce: 0.3
+  most: 0.6
+  leaves: 3.0
+  lamps: 1.0
+  faces: 0.45
+  faces_tint: 0.7
+  warmth: 0.35
+  lamp_hue: 0.55
+  reach: 1.2

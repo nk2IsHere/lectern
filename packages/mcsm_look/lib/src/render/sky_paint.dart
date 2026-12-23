@@ -155,6 +155,9 @@ final class SkyPaint {
     }
   }
 
+  /// Half the side of a disc's square, as the tangent of its angle.
+  static const _half = 0.03;
+
   /// The greatest factor, and the brightness below which a mood's sky is that
   /// of a night.
   static const _most = 30.0, _night = 0.15;
@@ -186,8 +189,15 @@ final class SkyPaint {
 
   /// Takes the unit direction towards the disc of the sun or the moon, which
   /// has a halo while the scene has it [shown]. Without a disc it is the one
-  /// towards the scene's sun, or zeros.
-  void aim(double x, double y, double z, {required bool shown}) {
+  /// towards the scene's sun, or zeros. The dome draws the disc of a sun that is
+  /// [placed] away from the scene's own.
+  void aim(
+    double x,
+    double y,
+    double z, {
+    required bool shown,
+    bool placed = false,
+  }) {
     for (var k = 0; k < _lit.length; k++) {
       final at = _lit[k] * 4;
       for (var i = 0; i < 3; i++) {
@@ -198,7 +208,8 @@ final class SkyPaint {
       ..[16] = x
       ..[17] = y
       ..[18] = z
-      ..[19] = shown ? _halo : 0;
+      ..[19] = shown ? _halo : 0
+      ..[35] = placed ? _half : 0;
   }
 
   /// Whether a material draws [part] in the look's sky.
