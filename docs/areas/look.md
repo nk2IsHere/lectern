@@ -459,11 +459,11 @@ draw anew (`takeSurfaces`).
   ambient occlusion of its own in both kinds of scene. It takes the place of the HBAO chain and of its target. Two lines
   through the depth with four steps to each side find the higher of the things within 0.8 units. 16 turns of the lines
   come together in a mean of 4 by 4 pixels, which leaves out another depth. A surface reads it once per texel, at the
-  middle of the texel, and turns it evenly to 0.38 of the light at a seam. Steps would draw rings on a large plain wall. What the depth cannot show, such as
-  the foot of a wall behind a ledge, comes from the cells of the bounce light. A texel takes the distance to the next
-  block that stands on its plane (`blockOpen`).
-  The factor holds for the light of the surroundings, 0.8 of it for the sun and for the lamps. `light.occlusion` is its
-  power. Characters have the power `light.skin_occlusion` and no cells, as a higher one draws dark patches under the hair.
+  middle of the texel, and turns it evenly to 0.38 of the light at a seam. Steps would draw rings on a large plain wall.
+  What the depth cannot show, such as the foot of a wall behind a ledge, comes from the cells of the bounce light. A
+  texel takes the distance to the next block that stands on its plane (`blockOpen`). The factor holds for the light of
+  the surroundings, a third of it for the sun and for the lamps. `light.occlusion` is its power. Characters have the
+  power `light.skin_occlusion` and no cells, as a higher one draws dark patches under the hair.
 - **Block lights** (`lamp` in `materials.yml`, `builder/block_lights.dart`). `lamp_places.dart` finds the blocks of a
   glowing texture in the triangles of a mesh, read beside the frames. Blocks that touch are one lamp, and a long row or a
   lake of lava is one per three blocks. A lamp in a wall is a wide spot before its face, which keeps its light out of the
