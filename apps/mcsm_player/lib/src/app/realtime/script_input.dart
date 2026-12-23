@@ -192,8 +192,7 @@ final class _ScriptPlay implements ScriptControls {
   }
 
   @override
-  void camera(CameraShift? shift) =>
-      _state.widget.session.renderer?.setCameraShift(shift);
+  void camera(CameraShift? shift) => _state._free.mods(shift);
 
   @override
   void options(Map<String, String?> options) =>

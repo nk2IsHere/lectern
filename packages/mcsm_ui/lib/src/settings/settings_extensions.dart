@@ -23,7 +23,7 @@ abstract class UiOptions {
 
 /// The running game as a mod's tool beside it sees it.
 abstract class UiToolHost {
-  /// The 3D scene on the screen, or null.
+  /// The 3D scene on the screen without its `.scene`, or null.
   ValueListenable<String?> get scene;
 
   /// Whether the scenes of this game hold display values and baked light.

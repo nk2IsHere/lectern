@@ -20,14 +20,21 @@ extension _PlayerInput on _PlayerAppState {
   InputBindings get _bindings => widget.bindings ?? PlayerApp._defaultBindings;
 
   /// The developer tools' keys as the player bound them (F1 the panel, F3
-  /// the log, F4 the look's editor, F5 a debug save, F6 the frame recorder, F7 the review, F12 a
+  /// the log, F2 the free camera, F4 the look's editor, F5 a debug save, F6 the frame recorder, F7 the review, F12 a
   /// dump, P holds the game and [ steps it). They act only with developer
-  /// keys and never reach the game. Outside the game's focus, as while a
-  /// field of the panel has the keyboard, a key that types a character is
-  /// left to the field.
+  /// keys and never reach the game. While a field of the panel has the
+  /// keyboard, a key that types a character is left to the field.
   bool _debugKey(KeyEvent e, {required bool game}) {
     final k = debugKeyOf(_bindings, e.logicalKey);
-    if (k == null || (!game && typesCharacter(e.logicalKey))) return false;
+    // A panel's text field keeps what it types. The panel's other parts leave
+    // the keys to the tools.
+    final typing =
+        !game &&
+        FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<EditableText>() !=
+            null;
+    if (k == null && _free.on && !typing) _free.key(e);
+    if (k == null || (typing && typesCharacter(e.logicalKey))) return false;
     final repeat = k == DebugKey.step && e is KeyRepeatEvent;
     if (e is! KeyDownEvent && !repeat) return true;
     if (!widget.session.developerKeys) return true;
@@ -39,6 +46,8 @@ extension _PlayerInput on _PlayerAppState {
         widget.debug.measureLag(_panel);
       case DebugKey.log:
         _panelSet(() => _showLog = !_showLog);
+      case DebugKey.free:
+        _free.toggle();
       case DebugKey.look:
         _tool.toggle();
       case DebugKey.dump:
@@ -75,7 +84,7 @@ extension _PlayerInput on _PlayerAppState {
       return;
     }
     final id = _travel.set(x, y);
-    if (!warpsPointer(windowFocused: _windowFocused, panelOpen: _docked) ||
+    if (!warpsPointer(windowFocused: _windowFocused, panelOpen: _aside) ||
         _size == Size.zero) {
       return;
     }
@@ -184,7 +193,7 @@ extension _PlayerInput on _PlayerAppState {
       hidden: v.cursorHidden,
       recentred: sets.isNotEmpty,
       focused: _windowFocused,
-      panelOpen: _panel,
+      panelOpen: _aside,
       reviewing: _reviewing,
     );
     if (want == _look.held || _size == Size.zero) return;
@@ -317,7 +326,7 @@ extension _PlayerInput on _PlayerAppState {
     } else if (cursorUnderPointer(
       hidden: hidden,
       platformPointer: _uiPointer,
-      warps: warpsPointer(windowFocused: _windowFocused, panelOpen: _docked),
+      warps: warpsPointer(windowFocused: _windowFocused, panelOpen: _aside),
     )) {
       _travel.free();
     }
@@ -343,7 +352,9 @@ extension _PlayerInput on _PlayerAppState {
   void _pointer(PointerEvent e) {
     // The developer page takes the pointer. The game's menu under it
     // receives none.
-    if (_dev.open || _pause.shown || _modTook(e)) return;
+    if (_dev.open || _pause.shown) return;
+    if (_free.on) return _free.pointer(e);
+    if (_modTook(e)) return;
     if (widget.bindings case final b?) return _boundPointer(e, b);
     final sim = widget.session.sim;
     final at = _cursorAt(e);

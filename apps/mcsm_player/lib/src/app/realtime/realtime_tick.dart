@@ -78,6 +78,8 @@ extension _PlayerTick on _PlayerAppState {
 
   void _readPads(Session s) {
     _worldDrawn(s);
+    // The free camera flies by the pad alone while the game gets it idle.
+    PadReading? flown;
     // The pad as it is now; the engine's own poll reads it at the frame's
     // input step (docs/formats/engine-api.md "Game pads").
     if (widget.pads case final pads?) {
@@ -92,6 +94,10 @@ extension _PlayerTick on _PlayerAppState {
       }
       var r = pads.read();
       ActiveInputWatch.shared.pad(r, pads);
+      if (_free.on) {
+        flown = r;
+        r = PadReading(connected: r.connected, xbox: r.xbox, name: r.name);
+      }
       if (_scripts != null) r = _scriptPad(r);
       // The shoulder buttons also switch a screen's tabs ([UiKeyMaps]); the
       // game receives the pad as it is.
@@ -129,6 +135,7 @@ extension _PlayerTick on _PlayerAppState {
         s.sim.post(PadOp(p));
       }
     }
+    if (_free.on) _free.step(flown);
   }
 
   void _traceTick(

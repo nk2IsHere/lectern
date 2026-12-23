@@ -248,6 +248,13 @@ final developerActions = [
         'skip and restart, the saves and the game state.',
   ),
   GameAction(
+    'free',
+    'Free Camera',
+    _k(LogicalKeyboardKey.f2),
+    'Starts and ends a camera that you fly through the scene. The game goes '
+        'on, or stays as it is while you hold it.',
+  ),
+  GameAction(
     'log',
     'Log',
     _k(LogicalKeyboardKey.f3),

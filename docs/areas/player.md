@@ -1390,7 +1390,7 @@ session's `debugMenuAllowed` follows the option at the session's open and when i
 opens, as its install lacks the DebugMenu resource set that `IsDebugBuild()` asks for. A developer's run (`--slice`, `--launcher`, a replay or a capture) has
 them always. The option takes effect at once for the keys, the pause menu's entry, the frame graph and the tracer. The
 run folder, the route and the review's frames start with the next session after it is turned on, such as a restart or
-the next episode. F5, F6, F7 and F12 in a session without them log that the session keeps no run folder. The debug keys are bindings (`developerActions` in `platform/bindings.dart`): F1 the panel, F3 the log, F4
+the next episode. F5, F6, F7 and F12 in a session without them log that the session keeps no run folder. The debug keys are bindings (`developerActions` in `platform/bindings.dart`): F1 the panel, F2 the free camera, F3 the log, F4
 the [look's editor](look.md), F5 a debug save, F6 the frame recorder, F7 the review, F12 a dump, P holds the game and [ steps it. The speed keys 1 to 8
 are fixed and act only while the panel is open. A key that types a character stays with a panel's field that has the
 keyboard. A run without the player's bindings has the defaults.
@@ -1416,6 +1416,11 @@ next episode. The other tools write into the run's folder ([dumps](../formats/po
 
 - F12: `screenshot.png`, `state.json`, `route.jsonl`, a README with the reproduce command and the window's last eight
   frames.
+- F2: a camera that flies through the scene (`debug/free_cam.dart`, `realtime/free_look.dart`), also while P holds the
+  game. W, A, S and D move it, E and Q go up and down, Shift is four times as fast, the wheel sets the speed and a held
+  mouse button turns it. A pad flies it with its sticks and triggers. The game receives no input meanwhile. It moves the
+  drawn frame alone (`CameraShift.free`), so the scripts, the sound and a recording keep the game's camera. A new scene
+  starts it at the game's camera.
 - F5: a route and the moment's game save. A load replays the route and falls back to the game save.
 - F6: the next 2 s or so of painted frames as the window shows them, cut to the game's screen (`<n>.shot.png`), with
   `frames.jsonl` (camera, lights, look objects, shadows) in `frames/<n>/`.
@@ -1441,7 +1446,7 @@ keyboard and mouse keeps the key or button that both seasons' input maps bind (`
 arrow, Run Shift, Confirm Enter, Select the left button, Cancel the right one, Q and E Action, Pause Space, Pause Menu
 Escape, Show Selectables T) and has two slots for the player's inputs. Each of the game's sixteen pad buttons and
 triggers has the physical button that drives it, a permutation. An input taken from another action swaps there, the
-player's own keys (F1, F3, F4, F5, F6, F7, F12, P, \[) are refused, Reset to Defaults and a row's Default give the action
+player's own keys (F1, F2, F3, F4, F5, F6, F7, F12, P, \[) are refused, Reset to Defaults and a row's Default give the action
 its own inputs again and the panel says what changed. The in-play settings, the game's own pages, have no remapping.
 
 The bindings are kept in `launcher.json` (`bindings`) and apply to the player's own starts (`plainStart`): `PlayerApp`

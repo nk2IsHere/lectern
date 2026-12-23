@@ -296,9 +296,7 @@ extension _PlayerStack on _PlayerAppState {
       autofocus: true,
       onKeyEvent: _key,
       child: MouseRegion(
-        cursor: _uiPointer || _dev.open || _pause.shown
-            ? SystemMouseCursors.basic
-            : SystemMouseCursors.none,
+        cursor: _osPointer ? SystemMouseCursors.basic : SystemMouseCursors.none,
         onExit: (_) {
           _outside = true;
           _overGame = false;
@@ -348,7 +346,7 @@ extension _PlayerStack on _PlayerAppState {
         // seconds.
         if (widget.debug.speed != 1
                 ? speedText(widget.debug.speed)
-                : _scriptPlay?.note
+                : _free.note ?? _scriptPlay?.note
             case final note?)
           Positioned(
             left: 8,

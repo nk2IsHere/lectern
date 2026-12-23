@@ -43,13 +43,14 @@ import 'package:prismarine_ui/prismarine_ui.dart'
     show UiEvent, UiReplica, UiScreen;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
-import '../../binding/camera.dart' show ViewCamera;
+import '../../binding/camera.dart' show ViewCamera, worldCamera;
 import '../brightness.dart' show UiBrightness, brightnessOf;
 import '../capture_ui.dart' show sceneTextStyle;
 import '../debug/debug_panel.dart';
 import '../debug/debug_state.dart';
 import '../debug/fast_forward.dart';
 import '../debug/frame_recorder.dart';
+import '../debug/free_cam.dart';
 import '../debug/game_info.dart';
 import '../debug/issue_replay.dart';
 import '../debug/play_pad.dart';
@@ -87,6 +88,7 @@ import 'gap_stats.dart';
 import 'play_settings.dart';
 import 'skip_rows.dart';
 
+part 'free_look.dart';
 part 'log_overlay.dart';
 part 'panel_dock.dart';
 part 'play_presses.dart';
@@ -324,6 +326,7 @@ class _PlayerAppState extends State<PlayerApp>
   // --- The F1 debug panel (debug tools spec) ---------------------------------
   late bool _panel = widget.panel;
   late final _tool = _LookTool(this);
+  late final _free = _FreeLook(this);
 
   /// The panel's width; its left edge drags.
   double _panelWidth = 380;
@@ -649,11 +652,10 @@ class _PlayerAppState extends State<PlayerApp>
   /// area in place of the game's cursor ([UiPlatformPointer]).
   bool _uiPointer = false;
 
-  void _showOsCursor() =>
-      _osCursor.over = _overGame && !_uiPointer && !_dev.open && !_pause.shown;
+  void _showOsCursor() => _osCursor.over = _overGame && !_osPointer;
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
-    if (_debugKey(e, game: true)) return KeyEventResult.handled;
+    if (_debugKey(e, game: true) || _free.on) return KeyEventResult.handled;
     if (_scriptKey(e)) return KeyEventResult.handled;
     // The review and the developer page have the keyboard. Nothing reaches
     // the game meanwhile.

@@ -38,6 +38,7 @@ final class CameraShift {
     this.distance = 0,
     this.angle = 0,
     this.aiming = false,
+    this.free,
   });
 
   /// The offset in the game's units.
@@ -58,8 +59,14 @@ final class CameraShift {
   final double distance, angle;
   final bool aiming;
 
+  /// The place and the rotation of a camera that a developer flies, in the
+  /// place of the game's and of everything above. The field of view stays the
+  /// game's.
+  final CameraPose? free;
+
   /// The drawn camera is the game's own.
   bool get isNone =>
+      free == null &&
       easeSeconds <= 0 &&
       right == 0 &&
       up == 0 &&
@@ -82,6 +89,7 @@ final class CameraShift {
     distance: distance,
     angle: angle,
     aiming: on,
+    free: free,
   );
 }
 
@@ -135,6 +143,12 @@ final class CameraMover {
     required String? scene,
     required double step,
   }) {
+    if (s.free case final own?) {
+      for (var i = 0; i < 7; i++) {
+        pose[i] = own[i];
+      }
+      return reset();
+    }
     if (_camera == null || scene != _scene) {
       _time = null;
       // A new scene starts where the offset belongs.

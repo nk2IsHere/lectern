@@ -6,6 +6,12 @@ extension _PanelDock on _PlayerAppState {
   /// Whether something stands beside the game.
   bool get _docked => _panel || _tool.view != null;
 
+  /// Whether the mouse belongs to the developer's tools.
+  bool get _aside => _docked || _free.on;
+
+  /// Whether the platform's pointer shows over the game.
+  bool get _osPointer => _uiPointer || _dev.open || _pause.shown || _free.on;
+
   Widget _dock(Session session) {
     if (_tool.view case final view?) {
       _tool.follow(session);
@@ -41,9 +47,18 @@ class _LookTool implements UiToolHost, UiOptions {
 
   Session get _session => _app.widget.session;
 
+  /// The scene on the screen as the look's files name it.
+  static String? _shown(Session s) {
+    const end = '.scene';
+    final name = s.view.bottomScene;
+    return name != null && name.endsWith(end)
+        ? name.substring(0, name.length - end.length)
+        : name;
+  }
+
   void toggle() {
     if (view != null) return close();
-    scene.value = _session.view.bottomScene;
+    scene.value = _shown(_session);
     final tool = UiSettingsExtensions.toolOf(this);
     if (tool == null) {
       _app.widget.log?.call('look editor: no mod of this game has one');
@@ -68,9 +83,9 @@ class _LookTool implements UiToolHost, UiOptions {
   /// Gives the tool the scene of [session]'s frame after the build that finds
   /// another one.
   void follow(Session session) {
-    if (session.view.bottomScene == scene.value) return;
+    if (_shown(session) == scene.value) return;
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => scene.value = _session.view.bottomScene,
+      (_) => scene.value = _shown(_session),
     );
   }
 
