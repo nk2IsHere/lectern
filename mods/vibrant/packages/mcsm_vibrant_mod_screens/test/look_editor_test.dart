@@ -396,11 +396,7 @@ void main() {
     await tester.drag(slider('Beam Strength'), const Offset(30, 0));
     await tester.pump(LookEdits.delay);
     expect(File(file).readAsStringSync(), contains('pale_garden/night:'));
-    await tester.scrollUntilVisible(
-      find.text('Day'),
-      -100,
-      scrollable: list,
-    );
+    await tester.scrollUntilVisible(find.text('Day'), -100, scrollable: list);
     await tester.tap(find.text('Day'));
     await tester.pump(LookEdits.delay);
     expect(values('adv_beaconTown').fog.sun, day.fog.sun);

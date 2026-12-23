@@ -348,9 +348,12 @@ class _LookEditorState extends State<LookEditor> {
     );
   }
 
-  static const _segments = ButtonStyle(
+  // A style of its own takes the place of the theme's font.
+  ButtonStyle get _segments => ButtonStyle(
     visualDensity: VisualDensity.compact,
-    textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12)),
+    textStyle: WidgetStatePropertyAll(
+      Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12),
+    ),
   );
 
   Widget _targets(LookLayers layers) {
