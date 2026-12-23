@@ -9,6 +9,7 @@ import 'effect_passes.dart';
 import 'effect_programs.dart';
 import 'frame_targets.dart';
 import 'post_draws.dart';
+import 'view_occlusion.dart';
 
 /// HBAO's deinterleaved 4 × 4 path (presets 5–7): the linear depth and the
 /// G-buffer's normals split into 16 layers, AO per layer, the layers put
@@ -19,7 +20,8 @@ import 'post_draws.dart';
 /// RenderPrefs.hbaoWork 2 the whole chain runs as for a view of half the
 /// size, its deinterleave taking every second pixel of the full-size
 /// linear depth and normals; the main pass finds the smaller result by
-/// BufferCamera's sHBAOBufferParams.
+/// BufferCamera's sHBAOBufferParams. The surfaces of a look take an occlusion
+/// of their own ([addViewOcclusion]).
 void addHbao(BuildFrame f) {
   final cam = f.cameraState;
   final settings = HbaoSettings.of(f.prefs);
@@ -45,6 +47,7 @@ void addHbao(BuildFrame f) {
     if (hbaoOn(f)) _hbaoCleared(f);
     return;
   }
+  if (f.surfaces != null && hbaoOn(f)) return addViewOcclusion(f);
   if (blocks.isEmpty) return;
   final d = PostDraws(f);
   final k = _HbaoKey(f.index, settings, w, h);

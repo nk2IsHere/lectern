@@ -32,7 +32,7 @@ float viewOpen(vec2 middle, float depth, float scale) {
 // The factor of the light for the open share [open]. It is 0.22 at a seam and
 // its power is [strength].
 float contactLight(float open, float strength) {
-  float dark = clamp((0.96 - open) / 0.32, 0.0, 1.0) * OPEN_STEPS;
+  float dark = clamp((0.96 - open) / 0.27, 0.0, 1.0) * OPEN_STEPS;
   dark = (floor(dark) + smoothstep(0.35, 0.65, fract(dark))) / OPEN_STEPS;
   return pow(1.0 - 0.78 * dark, strength);
 }
@@ -69,6 +69,6 @@ float blockOpen(vec3 p, vec3 n) {
     q[v] += o.y;
     if (blockAt(q)) least = far;
   }
-  return 1.0 - 0.43 * clamp(1.0 - least / 0.95, 0.0, 1.0);
+  return 1.0 - 0.35 * clamp(1.0 - least / 0.95, 0.0, 1.0);
 }
 #endif

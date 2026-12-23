@@ -248,17 +248,17 @@ void main() {
   // A corner and the ground at feet, grass and blocks have less light from all
   // sides, and a little less of the lamps and of the sun.
   float depth = dot(-v_viewvector, view_info.camera_forward.xyz), corner = 1.0;
-  if (sunlit.thrown.z > 0.0 && !v.character) {
+  if (sunlit.thrown.z > 0.0) {
     vec2 way = g.footprint < 0.7 ? sunlitMiddle(g) : vec2(0.0);
-    float seen = viewOpen(way, depth, sunlit.thrown.w);
+    float seen = viewOpen(way, depth, floor(sunlit.thrown.w));
 #if BOUNCE
-    if (!leaf) seen = min(seen, blockOpen(place, side));
+    if (!leaf && !v.character) seen = min(seen, blockOpen(place, side));
 #endif
-    corner = contactLight(seen, sunlit.thrown.z);
+    corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z);
     if (leaf) corner = mix(1.0, corner, 0.6);
   }
   around *= corner;
-  if (!v.character) lamps *= corner;
+  lamps *= corner;
   open *= corner;
 
   float taken = v.character ? sunlit.skin.y : mix(0.05, 1.0, mapped ? kept : notDark(dot(lamps, LUMINANCE)));

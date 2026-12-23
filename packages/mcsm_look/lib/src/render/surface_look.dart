@@ -515,6 +515,7 @@ final class BakedSceneLight {
     this.lampHue = 0.2,
     this.cast = 0.7,
     this.occlusion = 0,
+    this.skinOcclusion = 0,
     this.key,
     this.around,
     this.water = const [1, 1, 1],
@@ -527,8 +528,8 @@ final class BakedSceneLight {
   /// The light of the surroundings, or null to take it from the baked maps.
   final BounceLight? around;
 
-  /// The power of the ambient occlusion in the shade, 0 for none.
-  final double occlusion;
+  /// The power of the ambient occlusion, 0 for none, and that on characters.
+  final double occlusion, skinOcclusion;
 
   /// The share of a lamp's baked light that the shadow of a character takes,
   /// and the direction towards the light of that shadow. Null takes the light

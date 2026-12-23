@@ -420,6 +420,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
         lampHue: v.relitHue,
         cast: v.cast,
         occlusion: v.occlusion,
+        skinOcclusion: v.skinOcclusion,
         key: v.relitKey,
         cells: v.shadowStyle == 'blocky' ? v.shadowTexels : 0,
         around: around,

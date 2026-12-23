@@ -72,6 +72,7 @@ import 'sky_disc.dart';
 import 'sprite_draws.dart';
 import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
+import 'view_occlusion.dart' show ViewOcclusion;
 
 part 'look_agent_draws.dart';
 part 'look_agent_keep.dart';

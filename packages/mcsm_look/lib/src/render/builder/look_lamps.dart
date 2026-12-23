@@ -112,6 +112,7 @@ final class _Lamps {
   final faces = [for (var k = 0; k < _lampLayers; k++) _SunMap()];
 
   final cut = CameraCut();
+  final people = LampPeople();
   final eye = Float64List(3);
   int frame = -2, sinceCheck = 0;
 
@@ -226,6 +227,11 @@ extension _TtLamps on LookPasses {
     }
     final eye = l.eye, forward = camera.forward, wide = lit.light.reach;
     l.wide = wide;
+    final people = l.people
+      ..begin(eye[0], eye[1], eye[2], forward.x, forward.y, -forward.z);
+    for (var i = 0; i < walks.length; i++) {
+      people.add(walks[i].agent);
+    }
     for (var i = 0; i < all.length; i++) {
       final lamp = all[i], q = lamp.place, v = lamp.values;
       lamp.score = 0;
@@ -242,6 +248,13 @@ extension _TtLamps on LookPasses {
           v.reach * wide,
           v.strength * lamp.power * ahead,
           x * x + y * y + z * z,
+        );
+        lamp.score += people.scoreOf(
+          q[0],
+          q[1],
+          q[2],
+          v.reach * wide,
+          v.strength * lamp.power,
         );
       }
       lamp.goal = 0;

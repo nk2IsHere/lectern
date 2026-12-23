@@ -50,8 +50,8 @@ uniform Sunlit {
   vec4 key[3];
   // x the share of a lamp's baked light that such a shadow takes, 0 without a
   // map, and y the part of it that the rest of the shade loses. z the power of
-  // the ambient occlusion and w the pixels of the view to a side of one of its
-  // own
+  // the ambient occlusion. In w the whole part is the pixels of the view to a
+  // side of one of its own and the fraction a tenth of the power on characters
   vec4 thrown;
 }
 sunlit;

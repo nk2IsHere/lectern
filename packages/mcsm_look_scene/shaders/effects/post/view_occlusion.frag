@@ -16,6 +16,8 @@ uniform ViewOcclusion {
   // x the reach in units of length, y the pixels of the depth to a side of a
   // pixel here, z the largest reach in pixels and w the steps to each side
   vec4 reach;
+  // x the units of length of a depth of 1
+  vec4 unit;
 }
 info;
 
@@ -26,7 +28,7 @@ const float PI = 3.14159265;
 
 vec3 placeAt(ivec2 at) {
   at = clamp(at, ivec2(0), ivec2(info.view.zw) - 1);
-  float z = texelFetch(depth, at, 0).r;
+  float z = texelFetch(depth, at, 0).r * info.unit.x;
   vec2 screen = (vec2(at) + 0.5) / info.view.zw * 2.0 - 1.0;
   return vec3(screen.x * info.view.x, -screen.y * info.view.y, 1.0) * z;
 }
@@ -78,7 +80,7 @@ void main() {
       for (int side = 0; side < 2; side++) {
         vec3 d = placeAt(at + ivec2(round(side == 0 ? -to : to))) - p;
         float far = length(d);
-        float weight = clamp(2.0 - 2.0 * far / reach, 0.0, 1.0);
+        float weight = clamp(3.0 - 3.0 * far / reach, 0.0, 1.0);
         float c = dot(d, v) / max(far, 0.0001) - 0.04;
         top[side] = max(top[side], mix(most[side], c, weight));
       }

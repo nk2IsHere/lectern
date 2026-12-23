@@ -4,18 +4,11 @@ part of 'look_passes.dart';
 // its prepass (post/view_occlusion.frag). The main pass reads it once per texel
 // of a surface.
 
-const _viewOpen = 'view_occlusion', _viewOpenRaw = 'view_occlusion_raw';
-
-/// The units of length in which a thing takes light from a place, the largest
-/// reach as a share of the view's height and the steps to each side.
-const _openReach = 1.1, _openMost = 0.3, _openSteps = 5.0;
-
-/// The lines of a view from which on the pass has half of its size.
-const _openHalf = 1500;
+const _viewOpen = 'view_occlusion';
 
 final class _ViewOcclusionState {
   static final role = FrameRole('S1 ViewOcclusion');
-  final block = Float32List(8);
+  final block = Float32List(ViewOcclusion.floats);
   late final bytes = block.buffer.asUint8List();
   late final blocks = {'ViewOcclusion': role.block};
 
@@ -29,33 +22,21 @@ final class _ViewOcclusionState {
 }
 
 extension _TtViewOcclusion on LookPasses {
-  /// The pixels of the view to a side of a pixel of the occlusion.
-  int get _openScale => height >= _openHalf ? 2 : 1;
-
   /// The passes of the occlusion of the view of [camera], or null in a scene
   /// whose look has none. They read the linear depth of the prepass.
   List<PassPlan>? _occlusionPasses(MirroredCamera camera) {
     final power = _sunlit?.light.occlusion ?? 0;
     if (power <= 0) return null;
-    final o = _open, scale = _openScale;
+    final o = _open;
     if (o.tag != _tag) _nameOpen();
-    if (o.width != width || o.height != height) _sizeOpen(scale);
-    final c = _screenCamera(camera.transform), b = o.block;
-    _TtShadowPlan._put4(
-      b,
-      0,
-      1 / c.p00,
-      1 / c.p11,
-      width.toDouble(),
-      height.toDouble(),
-    );
-    _TtShadowPlan._put4(
-      b,
-      4,
-      _openReach,
-      scale.toDouble(),
-      _openMost * height,
-      _openSteps,
+    if (o.width != width || o.height != height) _sizeOpen();
+    final c = _screenCamera(camera.transform);
+    ViewOcclusion.write(
+      o.block,
+      tanX: 1 / c.p00,
+      tanY: 1 / c.p11,
+      width: width,
+      height: height,
     );
     giveRole(
       _frameBlocks,
@@ -67,9 +48,9 @@ extension _TtViewOcclusion on LookPasses {
       ..target(o.raw[0].target, o.size!)
       ..target(o.colour[0].target, o.size!)
       ..screenOf(
-        _viewOpenRaw,
+        ViewOcclusion.raw,
         'post/screen.vert',
-        LookPrograms.viewOcclusion,
+        ViewOcclusion.program,
         colors: o.raw,
         blocks: o.blocks,
         textures: o.depth,
@@ -78,7 +59,7 @@ extension _TtViewOcclusion on LookPasses {
       ..screenOf(
         _viewOpen,
         'post/screen.vert',
-        LookPrograms.viewOcclusionBlur,
+        ViewOcclusion.blur,
         colors: o.colour,
         textures: o.source,
         samplers: const {},
@@ -94,23 +75,19 @@ extension _TtViewOcclusion on LookPasses {
     ..tag = _tag
     ..width = 0
     ..raw = [
-      Attachment(_n(_viewOpenRaw), clear: const [1, 1, 1, 1]),
+      Attachment(_n(ViewOcclusion.raw), clear: const [1, 1, 1, 1]),
     ]
     ..colour = [
       Attachment(_n(_viewOpen), clear: const [1, 1, 1, 1]),
     ]
     ..depth = {'depth': _tex('linear_depth')}
-    ..source = {'source': _tex(_viewOpenRaw)};
+    ..source = {'source': _tex(ViewOcclusion.raw)};
 
   // alloc-cold: a change of the view's size.
-  void _sizeOpen(int scale) => _open
+  void _sizeOpen() => _open
     ..width = width
     ..height = height
-    ..size = TargetSpec(
-      (width + scale - 1) ~/ scale,
-      (height + scale - 1) ~/ scale,
-      'R8G8B8A8_UNORM',
-    );
+    ..size = ViewOcclusion.specOf(width, height);
 
   /// The prepass of a frame in which no light of the scene throws a shadow. It
   /// is the occlusion pass without receivers.

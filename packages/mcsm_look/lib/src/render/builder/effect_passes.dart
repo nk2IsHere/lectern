@@ -34,6 +34,7 @@ import 'post_passes.dart';
 import 'post_rules.dart';
 import 'shadow_passes.dart';
 import 'slice_assets.dart';
+import 'view_occlusion.dart' show ViewOcclusion;
 
 export 'agent_memo.dart';
 
@@ -813,7 +814,9 @@ class EffectPasses extends PassSet {
       },
       // The preset's AO resolution, so a preset changed while running
       // moves the main pass's AO lookup with its result's size.
-      hbaoScale: HbaoSettings.scaleOf(prefs.atHeight(height)),
+      hbaoScale: surfaces == null
+          ? HbaoSettings.scaleOf(prefs.atHeight(height))
+          : 1 / ViewOcclusion.scaleOf(workHeight),
     );
     final context = FrameContext(
       index,

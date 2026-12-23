@@ -54,8 +54,6 @@ abstract final class LookPrograms {
   static const smaaBlend = 'post/smaa27_blend.frag';
   static const sunlit = 'mesh/mesh_sunlit.frag';
   static const sunlitBounce = 'mesh/mesh_sunlit.BOUNCE_1.frag';
-  static const viewOcclusion = 'post/view_occlusion.frag';
-  static const viewOcclusionBlur = 'post/view_occlusion_blur.frag';
   static const sunGlass = 'shadow/sun_glass.frag';
   static final _over = EffectForms(effectTable['mesh/mesh_sunlit_over']!);
   static final _overForms = [

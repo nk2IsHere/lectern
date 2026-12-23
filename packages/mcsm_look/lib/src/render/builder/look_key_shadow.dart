@@ -90,7 +90,7 @@ extension _TtKeyShadow on LookPasses {
       list.isEmpty ? 0 : l.cast,
       bright < 0.5 ? 0.6 : 0,
       l.occlusion,
-      _openScale.toDouble(),
+      ViewOcclusion.scaleOf(height) + l.skinOcclusion.clamp(0, 4) / 10,
     );
     if (list.isEmpty) return null;
     final map = k.map;
