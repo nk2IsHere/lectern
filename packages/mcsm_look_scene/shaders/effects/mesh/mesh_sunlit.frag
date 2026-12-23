@@ -161,15 +161,20 @@ void main() {
   LampSum blocks = sunlitLamps(place, side, soft, normal, toEye, f0, roughness, v.character);
 
   // The light of the scene's own lamps, which has no sun in it.
-  vec4 lit4 = max(v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y, vec4(0.0));
+  vec4 lit4 = v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y;
   if (material_params.mode.y > 0.5) lit4 = TtLit(p, side, vc.rgb);
+  // Some lights of a scene are below zero and take light from the baked map.
+  vec3 taker = min(lit4.rgb, vec3(0.0));
+  lit4 = max(lit4, vec4(0.0));
   vec3 lamps = toLight(lit4.rgb);
+  float strongestLamp = max(lamps.r, max(lamps.g, lamps.b));
+  vec3 dyed = strongestLamp > 0.01 ? lamps / strongestLamp : vec3(1.0);
   vec3 around = vec3(0.0);
   float open = 0.0;
   // A baked place that is far more red than blue has the light of a lamp,
   // unless the sun is on it. The glowing blocks take the place of most of that
   // light around them. The rest is what the room sends back into their shadows.
-  float lampLit = 0.0, kept = 1.0;
+  float lampLit = 0.0, kept = 1.0, reached = 1.0;
   if (outdoors) {
     // Grass without a map has its place's brightness in its own light.
     vec3 baked = lamps;
@@ -177,9 +182,10 @@ void main() {
     if (mapped) {
       vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
       vec3 light = lm.rgb * material_params.lm.x * lm.a;
-      baked = toLight(light * light);
+      baked = toLight(max(light * light + taker, vec3(0.0)));
     }
     float lum = dot(baked, LUMINANCE);
+    baked = max(mix(vec3(lum), baked, sunlit.rig.z), vec3(0.0));
     open = clamp(lum / max(sunlit.shade.x, 0.001), 0.0, 1.0);
     // The baked colour of a place in the shade holds the light that the
     // blocks around it send back. The maps hold their own sun too, which a
@@ -189,6 +195,8 @@ void main() {
     // The bevels turn a part of each texel to a brighter or a darker sky.
     vec3 sky = sunlitSky(soft);
     back *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
+    // The sky keeps a share of the colour that the artists gave the place.
+    sky = mix(sky, dot(sky, LUMINANCE) * sunlitHue(baked + 0.0005), sunlit.rig.w);
     // A place that sees little of the sky has the light of its room.
     around = mix(sky * open, back, mix(1.0, sunlit.shade.y, open));
     float warm = (baked.r - baked.b) / max(baked.r, 0.0001);
@@ -197,12 +205,16 @@ void main() {
     // The artists kept some places dark, such as things close to the camera
     // that frame a shot. A lamp does not undo that.
     kept = notDark(lum);
+    // A window without any light in the map stays a black hole, also when the
+    // new sun is on it. Things behind it were never made to be seen.
+    if (mapped) reached = smoothstep(0.0, 0.007, lum / max(sunlit.shade.x, 0.001));
     vec3 lampLight = baked * (sunlit.skin.z * (1.0 - 0.65 * blocks.cover));
     if (hue < 0.0) {
       // The sky adds itself to the light of the lamps, also where they left a
-      // place black.
+      // place black, but not where a light below zero made it black.
       lampLit = 1.0;
-      lampLight += sky * (mix(0.4, 1.0, open) * (1.0 - 0.8 * blocks.cover));
+      float left = clamp(1.0 + 4.0 * min(taker.r, min(taker.g, taker.b)), 0.0, 1.0);
+      lampLight += sky * (left * mix(0.4, 1.0, open) * (1.0 - 0.8 * blocks.cover));
       // The lights of the scene for characters stand for those lamps, thus
       // their shadow of a character holds here, a whole texel at a time.
       float own = ownShadow(g.footprint < 0.5 ? sunlitMiddle(g) : vec2(0.0));
@@ -216,6 +228,7 @@ void main() {
       // lamps that glow nowhere stays, and so do the dark places of the artists.
       vec3 own = aroundOf(p, side, toEye, true).rgb * mix(0.4, 1.0, kept);
       own *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
+      own = mix(own, dot(own, LUMINANCE) * sunlitHue(baked + 0.0005), sunlit.rig.w);
       around = mix(around, own, has);
       lampLit *= mix(1.0, 0.6, has);
     }
@@ -223,11 +236,11 @@ void main() {
     around = mix(around, lampLight, lampLit);
   }
 
-  float taken = v.character ? sunlit.skin.y : mix(0.12, 1.0, mapped ? kept : notDark(dot(lamps, LUMINANCE)));
+  float taken = v.character ? sunlit.skin.y : mix(0.05, 1.0, mapped ? kept : notDark(dot(lamps, LUMINANCE)));
   blocks.light *= taken * v.lamplight;
   blocks.specular *= taken * v.lamplight;
 
-  vec3 sun = sunlit.colour.rgb * share;
+  vec3 sun = sunlit.colour.rgb * (share * reached);
   if (v.character) {
     // The rig's light takes a share of the hue of the sun on its side and of
     // that of the sky on the other one and keeps its brightness.
@@ -277,7 +290,13 @@ void main() {
   if (v.emissive > 0.0) {
     // The factor makes the middle of a lamp nearly white and lava yellow. The
     // end at the white of the screen keeps the grading from turning them pink.
-    vec3 shines = min(albedo * (1.7 * v.emissive), vec3(1.0));
+    // A blue portal has no white middle and keeps its colour, which a grey
+    // texture takes from the light of its object.
+    vec3 shines = albedo * v.emissive;
+    if (!mapped) shines *= dyed;
+    float hot = smoothstep(-0.3, 0.1, (shines.r - shines.b) / max(max(shines.r, shines.b), 0.0001));
+    vec3 cold = shines / max(max(shines.r, max(shines.g, shines.b)), 1.0);
+    shines = mix(cold, min(1.7 * shines, vec3(1.0)), hot);
     float lit = smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b)));
     light = mix(light, shines, lit);
     own = mix(own, shines, lit);

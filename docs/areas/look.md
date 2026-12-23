@@ -531,12 +531,16 @@ In a scene whose light is baked into its textures a look can give a light of its
   layer for what stands still, kept from frame to frame, and one for what moves. A lamp behind the camera counts less
   for the budget. A lamp within 2.5 units of a light that the scene places does not light characters as far as
   `light.rig` leaves them the light of their rig.
-- **What stays dark.** A place that is nearly black in the baked map, or whose own lights are, takes little light from
-  the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in `materials.yml` is the
-  share of the lamps' light on a texture, which keeps a sign from looking lit from inside.
+- **What stays dark.** Lights below zero take light from the baked map, as in the original game. The new sun does not
+  light a window whose map is black. A place that is nearly black in the baked map, or whose own lights are, takes
+  little light from the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in
+  `materials.yml` is the share of the lamps' light on a texture, which keeps a sign from looking lit from inside.
 - **Baked lamps.** A baked place that is far more red than blue and out of the new sun has the light of a lamp.
   `relight.warmth` is the share of it that stays and `relight.lamp_hue` how much more red than blue it must be. Below 0
   all baked light is from lamps, as at a fair at night. The lamps of the table take the place of 65 % of it around them.
+- **The colour of a place.** `relight.rich` is the factor on the saturation of the baked light, 1 as shipped.
+  `relight.own_hue` is the share by which the sky's light takes the hue of the baked light at a place. A lilac evening
+  or a cave with blue lamps keeps its colour with both of them. The bounce light takes the same share.
 - **Mist.** `relight.mist` is the share by which the scene's own mist takes the hue of `relight.horizon`.
 - **Water, glass and reflections** (`builder/look_over.dart`, `mesh/mesh_sunlit_over.frag`). The main pass ends after the
   opaque sets in a frame that shows any of them. Copies of its colour, with four smaller mips, and of its depth follow, then
@@ -557,7 +561,8 @@ In a scene whose light is baked into its textures a look can give a light of its
     high. Without the option they show the plain sky.
 - **Smoke and dust** (`dust` in `materials.yml`) take the hue and the brightness of the relit scene. Fire keeps its own.
 - **Glowing windows and beams** get brighter themselves by `bloom.core` (`Vibrant/compose_glow.frag`), as the glow of
-  the original game lies on them too.
+  the original game lies on them too. A stage beam or a projector's cone needs a high value, 14 in the hall of the
+  town fair. A glowing block of a cold colour keeps its hue, and a grey one takes the hue of the light of its object.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
   read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
   the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and

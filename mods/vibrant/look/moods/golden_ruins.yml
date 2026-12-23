@@ -13,7 +13,7 @@ sky:
   warm_share: 0.8
   halo: 0.6
   halo_colour: [1.0, 0.72, 0.4]
-  haze: 0.1
+  haze: 0.05
   haze_from: 60
 relight:
   sun: [3.2, 2.15, 1.05]
