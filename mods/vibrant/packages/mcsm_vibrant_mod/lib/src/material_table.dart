@@ -133,6 +133,7 @@ class MaterialTable extends SurfaceLook {
     'emissive',
     'from',
     'steps',
+    'lamplight',
   };
   static const _others = {
     'match',
@@ -217,6 +218,7 @@ class MaterialTable extends SurfaceLook {
         ),
       },
       steps: number('steps').round(),
+      lamplight: v.containsKey('lamplight') ? number('lamplight') : 1,
       hidden: v['hidden'] == true,
       mixed: v['mixed'] == true,
       sky: switch (v['sky']) {
@@ -398,6 +400,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v) => switch (v.relitSun) {
     skinTint: v.relitTint,
     blocks: v.blocks,
     faceBlocks: v.faceBlocks,
+    rig: v.rig,
     warmth: v.relitWarmth,
     reach: v.relitReach,
     lampHue: v.relitHue,

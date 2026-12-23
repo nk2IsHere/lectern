@@ -8,18 +8,16 @@ part of 'look_passes.dart';
 const _mostLamps = 32, _lampColumns = 16, _lampRows = 9;
 
 /// The most lamps with a shadow, the faces of the cube around each and the
-/// texels across a face.
+/// texels across a face. Each face has a map for what stands still and one for
+/// what moves, whose layers come after all of the first ones.
 const _mostLampShadows = 8, _lampFaces = 6, _lampTexels = 512;
+const _stillLayers = _mostLampShadows * _lampFaces;
+const _lampLayers = 2 * _stillLayers;
 const _lampShadows = 'lamp_shadows', _lampDepth = 'lamp_shadows_depth';
-const _lampTexture = TargetTexture(
-  _lampShadows,
-  layers: _mostLampShadows * _lampFaces,
-);
+const _lampTexture = TargetTexture(_lampShadows, layers: _lampLayers);
 
 /// The passes of the faces, which the pulled layout knows by their prefix.
-final _lampPasses = [
-  for (var k = 0; k < _mostLampShadows * _lampFaces; k++) 'lamps $k',
-];
+final _lampPasses = [for (var k = 0; k < _lampLayers; k++) 'lamps $k'];
 
 /// The distance from a light that the scene places within which a glowing
 /// block does not light characters. The scene's light stands for it there.
@@ -111,9 +109,7 @@ final class _Lamps {
   /// for, and the faces.
   final slots = List<_Lamp?>.filled(_mostLampShadows, null);
   final drawn = List<_Lamp?>.filled(_mostLampShadows, null);
-  final faces = [
-    for (var k = 0; k < _mostLampShadows * _lampFaces; k++) _SunMap(),
-  ];
+  final faces = [for (var k = 0; k < _lampLayers; k++) _SunMap()];
 
   final cut = CameraCut();
   final eye = Float64List(3);
@@ -394,8 +390,8 @@ extension _TtLamps on LookPasses {
     return at >= count ? count - 1 : at.toInt();
   }
 
-  /// The passes of the lamps' shadow maps. A face is drawn again when
-  /// something in it moves or changes.
+  /// The passes of the lamps' shadow maps. A face of what stands still is
+  /// drawn again when that changes.
   void _lampPassesInto(
     List<PassPlan> passes,
     _Sunlit lit,
@@ -409,7 +405,7 @@ extension _TtLamps on LookPasses {
         _lampTexels,
         _lampTexels,
         'R32_FLOAT',
-        layers: _mostLampShadows * _lampFaces,
+        layers: _lampLayers,
       )
       ..[_lampDepth] = const TargetSpec(
         _lampTexels,
@@ -426,10 +422,12 @@ extension _TtLamps on LookPasses {
         // the corner of a face is 55 degrees from its middle.
         final along = lamp.toward[f >> 1] * (f.isEven ? 1 : -1);
         if (lamp.wall && along < -0.65) continue;
-        final k = s * _lampFaces + f, map = l.faces[k];
-        if (fresh) _fitFace(lamp, f, map, l.wide);
-        if (_drawsFace(lamp, f, map, agents, l.wide, fresh: fresh)) {
-          passes.add(_facePass(k, map));
+        for (var m = 0; m < 2; m++) {
+          final k = s * _lampFaces + f + m * _stillLayers, map = l.faces[k];
+          if (fresh) _fitFace(lamp, f, map, l.wide);
+          if (_drawsFace(lamp, f, k, map, agents, l.wide, fresh: fresh)) {
+            passes.add(_facePass(k, map));
+          }
         }
       }
     }
@@ -464,11 +462,12 @@ extension _TtLamps on LookPasses {
     m[12 + r] = plus - by * q[a];
   }
 
-  /// Fills the draws of the face [f] of [lamp] and returns whether they must
-  /// be drawn.
+  /// Fills the draws of layer [k], the face [f] of [lamp], and returns whether
+  /// they must be drawn.
   bool _drawsFace(
     _Lamp lamp,
     int f,
+    int k,
     _SunMap map,
     List<_ShadowAgent> agents,
     double wide, {
@@ -478,12 +477,13 @@ extension _TtLamps on LookPasses {
     final sets = map.sets;
     final axis = f >> 1, u = (axis + 1) % 3, v = (axis + 2) % 3;
     final side = f.isEven ? 1.0 : -1.0, d = _three;
-    final k = lamp.slot * _lampFaces + f;
+    final still = k < _stillLayers;
     map.draws.clear();
     map.onces.clear();
     var n = 0, same = !fresh;
     for (var ai = 0; ai < agents.length; ai++) {
       final a = agents[ai], w = a.world!;
+      if (a.rests != still) continue;
       for (var si = 0; si < a.sets.length; si++) {
         final set = a.sets[si];
         if (set.hull || !_castsSun(set)) continue;
@@ -504,7 +504,6 @@ extension _TtLamps on LookPasses {
           if (!_TtSunlit._sameShape(sets[n], set.draw)) same = false;
           sets[n] = set.draw;
         }
-        if (!a.rests) same = false;
         n++;
         final m = _casterDraw(
           set,
@@ -523,6 +522,7 @@ extension _TtLamps on LookPasses {
       sets.length = n;
       same = false;
     }
+    if (!still && n > 0) same = false;
     map.age = same && map.age < _sunRests ? map.age + 1 : 0;
     return map.age < _sunAgain || LookPasses.wholePlans;
   }

@@ -10,6 +10,7 @@ adv_beaconTownRebuilt: {mood: lamp_night}
 adv_beaconTownTwisted: {mood: clear_noon}
 adv_beaconTownTwistedNight: {mood: lamp_night}
 adv_ellieCourtyard:
+  mood: bright_town
   sky: {share: 1.0, zenith: [0.09, 0.2, 0.62], horizon: [0.42, 0.56, 0.85], warm: [0.95, 0.72, 0.5], warm_share: 0.5, halo: 0.8, haze: 0.1}
 adv_forestTreehouse: {mood: evening_forest}
 adv_keyArt201: {mood: clear_noon}
