@@ -34,7 +34,7 @@ adv_previouslyOnBeaconTownDamaged202: {mood: red_dusk}
 adv_previouslyOnCaveWonders201: {mood: cave}
 adv_previouslyOnMC201: {mood: golden_hour}
 adv_previouslyOnPrisonCellXara: {mood: cave}
-adv_previouslyOnPrisonMaze: {mood: red_dusk, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
+adv_previouslyOnPrisonMaze: {mood: red_dusk, fog: {density: 0.0004, scene_share: 0.05, sun: 2.0}, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
 adv_previouslyOnPrisonOffice: {mood: cave}
 adv_previouslyOnPrisonZombieMine203: {mood: cave}
 adv_previouslyOnSeaTempleInteriorCenter201: {mood: cave}
@@ -43,7 +43,7 @@ adv_previouslyOnWonderlandHub202: {mood: lamp_night}
 adv_previouslyOnWonderlandSpire202: {mood: lamp_night}
 adv_prisonCellXara: {mood: cave}
 adv_prisonHallway: {mood: cave}
-adv_prisonMaze: {mood: red_dusk, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
+adv_prisonMaze: {mood: red_dusk, fog: {density: 0.0004, scene_share: 0.05, sun: 2.0}, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
 adv_prisonMushRoom: {mood: cave}
 adv_prisonOffice: {mood: cave}
 adv_prisonZombieMine: {mood: cave}
