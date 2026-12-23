@@ -52,6 +52,8 @@ adv_farlandsMazeExterior: {mood: golden_ruins, sky: {haze: 0}, relight: {toward:
 adv_farlandsSwamp:
   mood: swamp_night
   light: {rig: 1.1}
+  # A pale teal behind the riders, who are dark before it.
+  sky: {zenith: [0.12, 0.35, 0.36], horizon: [0.4, 0.8, 0.76], blend: 0.5}
   relight: {sun: [0.7, 1.9, 1.7], bounce: 1.0, most: 1.0, faces: 0.35}
 adv_forestCave: {mood: lamp_room}
 adv_forestChasm:
@@ -72,7 +74,9 @@ adv_magnusCourtyard: {mood: scorched_town}
 adv_magnusInterior: {mood: lamp_room, light: {blocks: 0.3}, relight: {reach: 0.8}}
 adv_newWorld:
   mood: bright_town
-  sky: {share: 0, haze: 0}
+  # The fall starts at night, thus the air has no light of the sun.
+  fog: {density: 0, sun: 0}
+  sky: {share: 0, haze: 0, halo: 0}
   water: {depth: 0.12}
   relight: {sun: [1.75, 1.55, 1.2], toward: [-0.35, 0.6, 0.72], own_hue: 0.8, rich: 1.8, mist_share: 0.2}
 adv_nextTimeOnMC101: {like: adv_ellieCourtyard}
