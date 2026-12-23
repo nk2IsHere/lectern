@@ -34,3 +34,54 @@ vec2 diffuseSize() {
   }
   return vec2(16.0);
 }
+
+// The base texture at [uv] in [texel], its size in [size] and in [middle] its
+// texel there at the first mip level. One choice of the table for all of them
+// lets the reads go on side by side.
+#define SUNLIT_TEXEL(place, table) \
+  case place: \
+    size = vec2(textureSize(sampler2DArray(table, diffuse_map_S), 0).xy); \
+    texel = texture(sampler2DArray(table, diffuse_map_S), vec3(pulledTableEdge(uv, dx, dy, size), layer)); \
+    middle = textureLod(sampler2DArray(table, diffuse_map_S), vec3((floor(uv * size) + 0.5) * (1.0 / size), layer), 0.0); \
+    break;
+
+void diffuseTexels(vec2 uv, out vec4 texel, out vec2 size, out vec4 middle) {
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  uint word = pulledMaterials.data[vPulledMaterial.z + 0u][0];
+  float layer = float(word & 65535u);
+  texel = middle = vec4(0.0);
+  size = vec2(16.0);
+  switch (word >> 16) {
+    SUNLIT_TEXEL(0u, pulledTable0)
+    SUNLIT_TEXEL(1u, pulledTable1)
+    SUNLIT_TEXEL(2u, pulledTable2)
+    SUNLIT_TEXEL(3u, pulledTable3)
+    SUNLIT_TEXEL(4u, pulledTable4)
+    SUNLIT_TEXEL(5u, pulledTable5)
+    SUNLIT_TEXEL(6u, pulledTable6)
+    SUNLIT_TEXEL(7u, pulledTable7)
+  }
+}
+
+// Two places of the base texture at the first mip level.
+#define SUNLIT_PAIR(place, table) \
+  case place: \
+    first = textureLod(sampler2DArray(table, diffuse_map_S), vec3(a, layer), 0.0); \
+    second = textureLod(sampler2DArray(table, diffuse_map_S), vec3(b, layer), 0.0); \
+    break;
+
+void diffusePair(vec2 a, vec2 b, out vec4 first, out vec4 second) {
+  uint word = pulledMaterials.data[vPulledMaterial.z + 0u][0];
+  float layer = float(word & 65535u);
+  first = second = vec4(0.0);
+  switch (word >> 16) {
+    SUNLIT_PAIR(0u, pulledTable0)
+    SUNLIT_PAIR(1u, pulledTable1)
+    SUNLIT_PAIR(2u, pulledTable2)
+    SUNLIT_PAIR(3u, pulledTable3)
+    SUNLIT_PAIR(4u, pulledTable4)
+    SUNLIT_PAIR(5u, pulledTable5)
+    SUNLIT_PAIR(6u, pulledTable6)
+    SUNLIT_PAIR(7u, pulledTable7)
+  }
+}

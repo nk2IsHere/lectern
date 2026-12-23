@@ -136,13 +136,25 @@ float sunlitBehind(vec3 p, vec3 n) {
 
 float sunlitMap(vec3 p, vec3 n) { return sunlitBehind(p, n) > 0.0002 ? 0.0 : 1.0; }
 
-// The middle of the shadow's cell at the place [p].
-vec3 sunlitCell(LitGrid g, vec3 p) {
+// Returns the cells of a blocky shadow along a texel of each direction of [g], 0
+// where the shadow has none.
+vec2 sunlitCells(LitGrid g) {
   float lu = length(g.u), lv = length(g.v);
-  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return p;
-  vec2 per = exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
+  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return vec2(0.0);
+  return exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
+}
+
+// The middle of the shadow's cell at the place [p] for the cells [per].
+vec3 sunlitCell(LitGrid g, vec2 per, vec3 p) {
+  if (per.x <= 0.0) return p;
   vec2 away = (floor(g.at * per) + 0.5) / per - g.at;
   return p + g.u * away.x + g.v * away.y;
+}
+
+// The places of a shadow in a pixel, four for one larger than a cell.
+int sunlitPlaces(LitGrid g, vec2 per) {
+  vec2 dx = g.dx * per, dy = g.dy * per;
+  return max(dot(dx, dx), dot(dy, dy)) > 2.0 ? 4 : 1;
 }
 
 #ifdef SUNLIT_GLASS
@@ -160,12 +172,9 @@ const vec2 SUNLIT_INSIDE[4] = vec2[4](vec2(-0.375, -0.125), vec2(0.125, -0.375),
 
 // The share of the sun on the cells of the pixel, whole texels in the sun or
 // in the shade.
-float sunlitShadow(LitGrid g, vec3 p, vec3 n) {
-  float lu = length(g.u), lv = length(g.v);
-  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return sunlitMap(p, n);
-  vec2 per = exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
-  vec2 dx = g.dx * per, dy = g.dy * per;
-  int count = max(dot(dx, dx), dot(dy, dy)) > 2.0 ? 4 : 1;
+float sunlitShadow(LitGrid g, vec2 per, vec3 p, vec3 n) {
+  if (per.x <= 0.0) return sunlitMap(p, n);
+  int count = sunlitPlaces(g, per);
   float open = 0.0;
   for (int i = 0; i < count; i++) {
     vec2 at = g.at;
@@ -190,15 +199,12 @@ float sunlitKeyAt(vec3 p) {
 }
 
 // The share of the pixel in that shadow, whole texels as those of the sun.
-float sunlitKey(LitGrid g, vec3 p, vec3 n) {
+float sunlitKey(LitGrid g, vec2 per, vec3 p, vec3 n) {
   if (sunlit.thrown.x <= 0.0) return 0.0;
   float turned = smoothstep(0.0, 0.0002, -dot(n, sunlit.key[2].xyz));
   if (turned <= 0.0) return 0.0;
-  float lu = length(g.u), lv = length(g.v);
-  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return turned * sunlitKeyAt(p);
-  vec2 per = exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
-  vec2 dx = g.dx * per, dy = g.dy * per;
-  int count = max(dot(dx, dx), dot(dy, dy)) > 2.0 ? 4 : 1;
+  if (per.x <= 0.0) return turned * sunlitKeyAt(p);
+  int count = sunlitPlaces(g, per);
   float dark = 0.0;
   for (int i = 0; i < count; i++) {
     vec2 at = g.at;

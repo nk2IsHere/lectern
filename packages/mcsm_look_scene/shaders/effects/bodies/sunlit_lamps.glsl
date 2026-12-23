@@ -54,8 +54,8 @@ vec2 lampOpen(int i, vec3 d, vec3 side) {
   float z = far / (far - near) * (1.0 - near / max(m - 0.03, near));
   // What stands still and what moves have a map each. A room sends a little of
   // the light back into the shadow.
-  if (texelFetch(lamp_shadows, texel, 0).x < z) return vec2(0.12, 0.0);
-  float moving = texelFetch(lamp_shadows, texel + ivec3(0, 0, 48), 0).x;
+  float still = texelFetch(lamp_shadows, texel, 0).x, moving = texelFetch(lamp_shadows, texel + ivec3(0, 0, 48), 0).x;
+  if (still < z) return vec2(0.12, 0.0);
   if (moving >= z) return vec2(1.0, 0.0);
   // A lamp is no point. A hand right before it hides only a part of it from a
   // far wall, where a point of light would draw a huge shadow.

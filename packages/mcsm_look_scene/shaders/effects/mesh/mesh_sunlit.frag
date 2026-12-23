@@ -105,7 +105,9 @@ void main() {
   vec4 ur = material_params.uv_rot;
   highp vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
                 material_params.uv_xform.xy + material_params.uv_xform.zw;
-  vec4 d = diffuseTexel(uv);
+  vec4 d, middleTexel;
+  vec2 texels;
+  diffuseTexels(uv, d, texels, middleTexel);
   if (FORM == 0 && material_params.detail_move.w > 0.5) {
     vec2 du = GetUV1();
     vec4 dx = material_params.detail_xform;
@@ -120,23 +122,25 @@ void main() {
   vec3 side = normalize(TtFrame(GetWorldNormal()));
   vec3 toEye = normalize(TtFrame(v_viewvector));
   vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
-  LitGrid g = sunlitGrid(uv, diffuseSize(), p);
+  LitGrid g = sunlitGrid(uv, texels, p);
+  vec2 per = sunlitCells(g), centre = sunlitMiddle(g);
 
   // The texel's height, its roughness and its bevel, as in mesh_lit.
   vec2 cell = floor(g.at) + 0.5;
-  float here = litHeight(toLight(diffuseLevel(cell * g.texel, 0.0).rgb));
+  float here = litHeight(toLight(middleTexel.rgb));
   float bright = v.range.y > 0.0 ? litBright(v.range, here, 0.0) : 0.5;
   bright = mix(bright, 0.5, smoothstep(0.7, 1.4, g.footprint));
   float roughness = clamp(mix(v.darkRoughness, v.brightRoughness, bright), 0.05, 1.0);
   vec3 normal = side, soft = side;
   float relief = v.relief * sunlit.horizon.w * (1.0 - smoothstep(0.2, 0.45, g.footprint));
   if (relief > 0.0) {
-    // Only the neighbours whose bevel this pixel is on are read.
+    // A pixel is on the bevels towards the nearer neighbour of each direction.
     vec2 inside = fract(g.at), to = mix(vec2(-1.0), vec2(1.0), step(0.5, inside));
     bvec2 bevel = greaterThan(abs(inside - 0.5), vec2(0.25));
-    float beside = here, above = here;
-    if (bevel.x) beside = litHeight(toLight(diffuseLevel((cell + vec2(to.x, 0.0)) * g.texel, 0.0).rgb));
-    if (bevel.y) above = litHeight(toLight(diffuseLevel((cell + vec2(0.0, to.y)) * g.texel, 0.0).rgb));
+    vec4 besides, aboves;
+    diffusePair((cell + vec2(to.x, 0.0)) * g.texel, (cell + vec2(0.0, to.y)) * g.texel, besides, aboves);
+    float beside = bevel.x ? litHeight(toLight(besides.rgb)) : here;
+    float above = bevel.y ? litHeight(toLight(aboves.rgb)) : here;
     vec2 slopes = 2.0 * to * vec2(litStep(here, beside), litStep(here, above));
     vec3 tilt = slopes.x * g.u / max(length(g.u), 1e-9) + slopes.y * g.v / max(length(g.v), 1e-9);
     normal = normalize(side - relief * tilt);
@@ -152,7 +156,7 @@ void main() {
   float shadow = 0.0;
   // A character has one shade per texel, thus its light is that of the
   // texel's middle.
-  vec2 middle = v.character ? sunlitMiddle(g) : vec2(0.0);
+  vec2 middle = v.character ? centre : vec2(0.0);
   if (v.character) {
     p += dFdx(p) * middle.x + dFdy(p) * middle.y;
     side = normalize(side + dFdx(side) * middle.x + dFdy(side) * middle.y);
@@ -163,16 +167,17 @@ void main() {
       shadow = open < 0.01 ? 0.0 : sunlitSkin(open);
     }
   } else if (share > 0.0 && dot(l, side) > 0.0) {
-    shadow = sunlitShadow(g, p, side);
+    shadow = sunlitShadow(g, per, p, side);
   }
 
   vec3 f0 = mix(vec3(0.04), albedo, v.metalness);
   // The glowing blocks, on the middle of the texel where a pixel is smaller.
-  vec3 place = v.character ? p : mix(sunlitCell(g, p), p, smoothstep(0.7, 1.4, g.footprint));
+  vec3 shadeCell = v.character ? p : sunlitCell(g, per, p);
+  vec3 place = v.character ? p : mix(shadeCell, p, smoothstep(0.7, 1.4, g.footprint));
   vec3 wide = g.footprint > 1.0 ? vec3(1.0) : vec3(0.0);
   LampSum blocks = sunlitLamps(place, dFdx(p) * wide, dFdy(p) * wide, side, soft, normal, toEye, f0, roughness, v.character);
   // The shadow of a character takes a share of the light that the maps hold.
-  float thrown = v.character ? 0.0 : sunlitKey(g, p, side) * sunlit.thrown.x;
+  float thrown = v.character ? 0.0 : sunlitKey(g, per, p, side) * sunlit.thrown.x;
 
   // The light of the scene's own lamps, which has no sun in it.
   vec4 lit4 = v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y;
@@ -195,7 +200,7 @@ void main() {
       // One light per texel, that of its middle, as a shadow in the map would
       // else have a soft edge.
       vec2 at = material_params.misc.x > 0.5 ? GetUV1() : GetUV0();
-      vec2 way = g.footprint < 0.7 ? clamp(sunlitMiddle(g), vec2(-200.0), vec2(200.0)) : vec2(0.0);
+      vec2 way = g.footprint < 0.7 ? clamp(centre, vec2(-200.0), vec2(200.0)) : vec2(0.0);
       vec4 lm = lightTexel(at + dFdx(at) * way.x + dFdy(at) * way.y);
       vec3 light = lm.rgb * material_params.lm.x * lm.a;
       baked = toLight(max(light * light + taker, vec3(0.0)));
@@ -210,9 +215,11 @@ void main() {
     vec3 back = baked * min(1.0, most / max(lum, 0.0001));
     // The bevels turn a part of each texel to a brighter or a darker sky.
     vec3 sky = sunlitSky(soft);
-    back *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
+    float level = max(dot(sunlitSky(side), LUMINANCE), 0.0001);
+    back *= dot(sky, LUMINANCE) / level;
     // The sky keeps a share of the colour that the artists gave the place.
-    sky = mix(sky, dot(sky, LUMINANCE) * sunlitHue(baked + 0.0005), sunlit.rig.w);
+    vec3 hueHere = sunlitHue(baked + 0.0005);
+    sky = mix(sky, dot(sky, LUMINANCE) * hueHere, sunlit.rig.w);
     // A place that sees little of the sky has the light of its room.
     around = mix(sky * open, back, mix(1.0, sunlit.shade.y, open));
     float warm = (baked.r - baked.b) / max(baked.r, 0.0001);
@@ -238,8 +245,8 @@ void main() {
       // Every bounce of the sun and of the glowing blocks. The baked light of
       // lamps that glow nowhere stays, and so do the dark places of the artists.
       vec3 own = aroundOf(p, side, toEye, true).rgb * mix(0.4, 1.0, kept);
-      own *= dot(sky, LUMINANCE) / max(dot(sunlitSky(side), LUMINANCE), 0.0001);
-      own = mix(own, dot(own, LUMINANCE) * sunlitHue(baked + 0.0005), sunlit.rig.w);
+      own *= dot(sky, LUMINANCE) / level;
+      own = mix(own, dot(own, LUMINANCE) * hueHere, sunlit.rig.w);
       // Plants and thin things reach into cells without light.
       own = max(own, 0.45 * around);
       own *= reached;
@@ -256,7 +263,7 @@ void main() {
   // sides, and a little less of the lamps and of the sun.
   float depth = dot(-v_viewvector, view_info.camera_forward.xyz), corner = 1.0;
   if (sunlit.thrown.z > 0.0) {
-    vec2 way = g.footprint < 0.7 ? sunlitMiddle(g) : vec2(0.0);
+    vec2 way = g.footprint < 0.7 ? centre : vec2(0.0);
     bool hidden;
     float seen = viewOpen(way, depth, floor(sunlit.thrown.w), hidden);
 #if BOUNCE
@@ -295,7 +302,7 @@ void main() {
     lamps *= sunlitSkin(ownShadow(middle)) * sunlit.rig.x;
     lamps += shade * (1.0 - min(sunlit.rig.x, 1.0));
   }
-  if (shadow > 0.0) sun *= sunlitGlass(v.character ? p : sunlitCell(g, p), side);
+  if (shadow > 0.0) sun *= sunlitGlass(shadeCell, side);
   vec3 diffuse = lamps + around + sun * (facing * shadow) + blocks.light;
   // The rough grain of a block shades its dark texels and colours what it
   // scatters, as in mesh_lit.
@@ -314,7 +321,7 @@ void main() {
   if (leaf) {
     // The sun falls through the leaves before the place, less the more there
     // are of them, and most of it goes on in its direction.
-    float leaves = sunlitBehind(sunlitCell(g, p), side * 0.5) * sunlit.leaves.y;
+    float leaves = sunlitBehind(shadeCell, side * 0.5) * sunlit.leaves.y;
     float glare = clamp(-dot(toEye, l), 0.0, 1.0);
     float behind = 1.0 - smoothstep(0.0, 0.5, dot(l, side)) * shadow;
     diffuse += sun * (exp(-leaves / max(sunlit.leaves.x, 0.01)) * behind * v.subsurface * sunlit.ground.w * (0.35 + 0.5 * glare * glare));
@@ -328,7 +335,8 @@ void main() {
   specular += sunlitReflectance(f0, roughness, clamp(dot(normal, toEye), 0.0, 1.0)) * mirrored * (polish * sunlit.zenith.w);
 
   vec3 light = albedo * (1.0 - v.metalness) * diffuse + specular;
-  vec3 glow = toLight(emissiveTexel(GetUV0()).rgb * d.rgb * material_params.lm.w);
+  vec3 glow = vec3(0.0);
+  if (material_params.lm.w > 0.0) glow = toLight(emissiveTexel(GetUV0()).rgb * d.rgb * material_params.lm.w);
   if (FORM == 0 && material_params.aux.x > 0.5 && v.metalness > 0.0) {
     // The shine that the artists gave a metal by a map of a room. It lights the
     // gold in halls whose baked map is black there.

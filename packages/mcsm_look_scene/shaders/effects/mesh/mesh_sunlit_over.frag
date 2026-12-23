@@ -220,7 +220,8 @@ void main() {
   if (material_params.mode.z > 0.5 && a <= material_params.lm.y) discard;
   float f0 = material_params.aux.w, most = material_params.spec_color.w / 1080.0;
   LitGrid g = sunlitGrid(uv, diffuseSize(), p);
-  vec3 cell = mix(sunlitCell(g, p), p, smoothstep(0.7, 1.4, g.footprint));
+  vec2 per = sunlitCells(g);
+  vec3 cell = mix(sunlitCell(g, per, p), p, smoothstep(0.7, 1.4, g.footprint));
   // The lean of the pane. Each block has its own and a soft wave in it.
   vec3 block = floor(p - side * 0.05);
   vec2 cellAt = vec2(block.x + block.z * 57.0, block.y);
@@ -235,7 +236,7 @@ void main() {
 
   vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
   vec4 around = aroundHere(side, lit);
-  float open = dot(l, side) > 0.0 ? sunlitShadow(g, p, side) : 0.0;
+  float open = dot(l, side) > 0.0 ? sunlitShadow(g, per, p, side) : 0.0;
   LampSum blocks = sunlitLamps(cell, vec3(0.0), vec3(0.0), side, side, normal, toEye, vec3(f0), 0.1, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
