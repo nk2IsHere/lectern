@@ -42,7 +42,7 @@ void main() {
     expect(debugKeyOf(b, LogicalKeyboardKey.f12), DebugKey.dump);
     expect(debugKeyOf(b, LogicalKeyboardKey.keyP), DebugKey.hold);
     expect(debugKeyOf(b, LogicalKeyboardKey.bracketLeft), DebugKey.step);
-    expect(debugKeyOf(b, LogicalKeyboardKey.f2), isNull);
+    expect(debugKeyOf(b, LogicalKeyboardKey.f9), isNull);
     b.bindKey('record', 0, UiInput.key(LogicalKeyboardKey.f8.keyId));
     expect(debugKeyOf(b, LogicalKeyboardKey.f8), DebugKey.recordFrames);
     expect(debugKeyOf(b, LogicalKeyboardKey.f6), isNull);

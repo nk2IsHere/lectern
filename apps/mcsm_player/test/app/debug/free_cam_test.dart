@@ -7,8 +7,9 @@ import 'package:mcsm_player/src/binding/camera.dart';
 import 'package:vector_math/vector_math.dart';
 
 /// The direction in which a camera with [p] looks, in the game's frame.
+/// vector_math turns a vector by the inverse of its quaternion.
 Vector3 _looks(CameraPose p) =>
-    Quaternion(p[3], p[4], p[5], p[6]).rotated(Vector3(0, 0, 1));
+    Quaternion(p[3], p[4], p[5], p[6]).conjugated().rotated(Vector3(0, 0, 1));
 
 void _near(Vector3 a, Vector3 b) =>
     expect((a - b).length, lessThan(1e-4), reason: '$a is not $b');
