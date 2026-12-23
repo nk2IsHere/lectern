@@ -1,4 +1,5 @@
 # A clear day over plains and meadows. A high white sun, a fresh blue sky that is pale at the horizon, and clean air.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
 grade: {share: 0.5, contrast: 1.1, saturation: 1.35}
 light: {sun: 1.5, sun_tint: [1.153, 1.003, 0.844], ambient: [1.4, 1.62, 2.1], through: 1.3, blocks: 0.5, faces_blocks: 0.4, rig: 1.2}
@@ -35,3 +36,7 @@ relight:
   rich: 1.1
   own_hue: 0.4
 bounce: {on: true}
+# The evening has the pink horizon that a sunset has in Minecraft.
+times:
+  evening:
+    sky: {zenith: [0.07, 0.13, 0.46], horizon: [0.62, 0.42, 0.5], warm: [1.35, 0.62, 0.42], cloud_sun: [1.3, 0.78, 0.62], cloud_shade: [0.5, 0.38, 0.55]}

@@ -1,4 +1,5 @@
 # A jungle in humid air. Warm sunlight falls through the leaves in wide beams, and the shade is a rich green.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
 grade: {share: 0.5, contrast: 1.1, saturation: 1.45}
 light: {sun: 1.5, sun_tint: [1.37, 1.046, 0.595], ambient: [1.485, 1.75, 1.302], through: 1.8, blocks: 0.5, faces_blocks: 0.4, rig: 1.2}

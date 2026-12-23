@@ -688,6 +688,13 @@ and stay for the next start. They have the form of the look's own files, so a fi
 their ranges, and a test finds a value of the look that no topic has. A build-time mod gives the player such a tool by
 `UiSettingsExtension.tool`.
 
+**Times.** A mood is a place, and the `time` of its file is the time of day for which its values were made. A scene, a
+shot or an edit can name another `time` beside the mood, `day`, `evening` or `night`. `LookTimes` makes the light, the
+sky and the air of that time from the mood's values by factors, sets the evening's glow and the stars and puts the sun at
+the height of the time on the side that the scene gives it. The section `times` of a mood has what a time needs besides.
+Edits of the whole mood at another time than its own stand under `pale_garden/night`. A cave, the Nether and the End have
+no `time`.
+
 **Shots.** A cutscene moves one camera from place to place within a scene, thus a shot has no name in the game. The entry
 `adv_theEnd/2` in `scenes.yml` or in the edits is a shot of `adv_theEnd`. Its `camera`, `at` and `toward` are the agent,
 the place and the direction to which the camera cuts, and the rest covers the scene's values until the next cut.
@@ -709,7 +716,7 @@ The passes at 3840 by 2160 are these.
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
-| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell |
+| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell. Three times the samples without a history. Each froxel looks at another place in each frame and the history fades over a fifth of a second, against beams whose edges jump with the camera |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogWide` | 20 by 12 by 64, at high 30 by 17 by 96 | R16G16B16A16_FLOAT, 3D | The mean of the sum over 8 by 8 columns, 16 samples, with `fog.shafts` |
 | `look.fogShafts` | the size of the grid | R16G16B16A16_FLOAT, 3D | The contrast of the beams against that mean, 10 samples, with `fog.shafts` |

@@ -321,7 +321,12 @@ extension _PlayerDebugActions on _PlayerAppState {
         files['window.marked.png'] = png;
       }
     }
-    writeIssue(out, issue, files, commands: issueReplay);
+    writeIssue(
+      out,
+      issue,
+      files,
+      commands: (dir, f) => issueReplay(dir, f, camera: _free.place),
+    );
     widget.log?.call('issue: $out');
     if (mounted) _panelSet(() => _lastDump = out);
     return out;

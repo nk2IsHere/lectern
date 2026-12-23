@@ -290,6 +290,7 @@ bad command line exits with code 64.
 | `--shot-scale=<n>\|display\|frame` | The shots' pixels per logical pixel, 1 by default. `display` takes the window's own pixel ratio, which gives the 3D view at the size it renders in a live run. `frame` gives it at the size of a replayed route's window, which the frame renders at. |
 | `--record-frames=<t>[:<s>],…` | Starts the F6 recorder at each game time, for 2 s by default. |
 | `--history=<s>`, `--review-at=<t>[:save]` | The F7 review's seconds (3) and a review opened at t that with `:save` saves the frame 10 back. |
+| `--free-camera=<x,y,z,qx,qy,qz,qw>` | A capture from the free camera's place, as the README of a report names it. |
 | `--catch=on`, `--profile=<dir>` | The glitch catcher and the profiler ("Debug tools" below). |
 | `--diagnostics=on\|off` | The run's record for diagnosis ("Recordings and replays" below). On in a developer's run and in a run with `--shot-at`, `--record-frames`, `--review-at`, `--dump-at` or `--catch=on`, in a run of the main menu only with Enable Developer Options. |
 

@@ -1,5 +1,6 @@
 # A fair at night whose lamps were baked into its textures. Its lamps light it anew in warm pools against a cool, dark
 # street. The rest of the baked light stays for lamps out of the table.
+time: night
 bloom: {bright: 0, highlights: 0.3, glow: 3, core: 4}
 grade: {share: 0.35, contrast: 1, saturation: 1.25}
 exposure: {compensation: 0}

@@ -87,6 +87,11 @@ class _FreeLook {
         'rotation ${[for (var i = 3; i < 7; i++) p[i].toStringAsFixed(5)].join(' ')}';
   }
 
+  /// The place for `--free-camera`, null while the game has the camera.
+  String? get place => !on
+      ? null
+      : [for (final v in _cam.pose.take(7)) v.toStringAsFixed(5)].join(',');
+
   void end() {
     if (!on) return;
     on = false;

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart' show CameraPose;
 
 import '../../binding/camera.dart' show ViewCamera;
+import '../launch/args.dart' show UsageError;
 
 /// The way to go in a frame, each from -1 to 1.
 typedef FreeMove = ({double right, double up, double forward});
@@ -86,4 +87,15 @@ class FreeCam {
       0,
     ]);
   }
+}
+
+/// Reads the value of `--free-camera`, the place `x,y,z` and the rotation
+/// `x,y,z,w` in the game's frame as a report of the free camera has them.
+List<double>? freeCameraOf(String? value) {
+  if (value == null) return null;
+  final n = [for (final v in value.split(',')) ?double.tryParse(v.trim())];
+  if (n.length != 7) {
+    throw UsageError('--free-camera wants x,y,z,qx,qy,qz,qw');
+  }
+  return [...n, 0];
 }

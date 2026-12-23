@@ -52,6 +52,31 @@ void main() {
       },
     );
 
+    test('a report of the free camera names its place', () {
+      const place = '1.00000,2.00000,3.00000,0.00000,0.00000,0.00000,1.00000';
+      final r = issue
+          .readme(
+            '/d',
+            commands: (dir, f) => issueReplay(dir, f, camera: place),
+          )
+          .join('\n');
+      expect(r, contains('--at=182.400 --free-camera=$place'));
+      final a = PlayerArgs.parse([
+        '--slice=/d/slices/ep102_male',
+        '--capture=/d/full',
+        '--at=182.4',
+        '--free-camera=$place',
+      ]);
+      expect(a.freeCamera!.take(7), [1, 2, 3, 0, 0, 0, 1]);
+      expect(
+        () => PlayerArgs.parse([
+          '--slice=/d/slices/ep102_male',
+          '--free-camera=1,2,3',
+        ]),
+        throwsA(isA<UsageError>()),
+      );
+    });
+
     test('a frame in the first 3 s replays from 0', () {
       final early = Issue(
         frames: [

@@ -1,5 +1,6 @@
 # A town by day whose light was baked into its textures. The sun stands low enough for long shadows and is warm. The
 # shade is blue and the colours are rich.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 3}
 grade: {share: 0.5, saturation: 1.35}
 light: {through: 1.2, blocks: 0.5, faces_blocks: 0.3, rig: 1.4}

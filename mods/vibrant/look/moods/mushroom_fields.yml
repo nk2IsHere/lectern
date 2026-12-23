@@ -1,4 +1,5 @@
 # An island of giant mushrooms. A lilac sky above a yellow green horizon, violet mist and an unreal light.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
 grade: {share: 0.5, contrast: 1.1, saturation: 1.4}
 light: {sun: 1.5, sun_tint: [1.142, 0.993, 0.866], ambient: [1.7, 1.5, 2], through: 1.3, blocks: 0.5, faces_blocks: 0.4, rig: 1.2}

@@ -4,6 +4,7 @@ import 'dart:io' show Directory, File, Platform;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
+import '../debug/free_cam.dart' show freeCameraOf;
 import '../developer_options.dart';
 
 /// A bad command line (exit 64).
@@ -44,6 +45,7 @@ class PlayerArgs {
     this.historySeconds = 3,
     this.catchGlitches = false,
     this.reviewAt,
+    this.freeCamera,
     this.dumpAt,
     this.shotAt = const [],
     this.shotScale = 1,
@@ -272,6 +274,9 @@ class PlayerArgs {
   /// with `:save` it marks the frame 10 back and saves (unattended check).
   final ({double at, bool save})? reviewAt;
 
+  /// `--free-camera=<x,y,z,qx,qy,qz,qw>`: a capture from the free camera's place.
+  final List<double>? freeCamera;
+
   /// `--dump-at=<t>`: the sim writes an F12-like dump (state and route, no
   /// screenshot) under the run directory at the frame that reaches t, e.g.
   /// to check a route's replay against a reported dump (real time).
@@ -465,6 +470,7 @@ class PlayerArgs {
         'history',
         'catch',
         'review-at',
+        'free-camera',
         'dump-at',
         'shot-at',
         'shot-scale',
@@ -687,6 +693,7 @@ class PlayerArgs {
         [final t, 'save'] => (at: num(t, '--review-at'), save: true),
         _ => throw UsageError('--review-at wants <t>[:save]'),
       },
+      freeCamera: freeCameraOf(opts['free-camera']),
       dumpAt: switch (opts['dump-at']) {
         null => null,
         final t => num(t, '--dump-at'),

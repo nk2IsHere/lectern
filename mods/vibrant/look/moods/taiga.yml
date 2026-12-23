@@ -1,4 +1,5 @@
 # A spruce forest on a cool morning. Pale sunlight, thin mist between the trees and a cold blue shade.
+time: day
 bloom: {bright: 0, highlights: 0.3, glow: 1.5, core: 1.5}
 grade: {share: 0.5, contrast: 1.1, saturation: 1.25}
 light: {sun: 1.35, sun_tint: [1.025, 1.008, 0.978], ambient: [1.256, 1.6, 2.2], through: 1.5, blocks: 0.5, faces_blocks: 0.4, rig: 1.2}

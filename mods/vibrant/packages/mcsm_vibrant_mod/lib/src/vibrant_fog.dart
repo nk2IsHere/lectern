@@ -244,12 +244,16 @@ class VibrantFog {
       _keepCamera(c, i);
     }
     final far = v.distance < c.far ? v.distance : c.far;
-    // The history fades over the same time at each frame rate. A game that
-    // stands still keeps more of it.
+    // The history fades over the same time at each frame rate, a fifth of a
+    // second, which gathers enough places for a calm beam. A game that stands
+    // still keeps more of it. After a cut each frame counts alike, the first
+    // one three times for its more samples.
     // alloc: the argument of dart:math's functions is a num, as below
-    var keep = f.step > 0 ? math.exp(-f.step * 11) : 0.94;
-    if (keep > 0.94) keep = 0.94;
-    if (keep < 0.6) keep = 0.6;
+    var keep = f.step > 0 ? math.exp(-f.step * 5) : 0.97;
+    if (keep > 0.97) keep = 0.97;
+    if (keep < 0.8) keep = 0.8;
+    final gathered = (_frame + 2) / (_frame + 3);
+    if (keep > gathered) keep = gathered;
     if (fresh) keep = 0;
     final sun = v.sun * 0.25, air = v.ambient;
     final key = l.keyColour, sky = l.fogDensity > 0 ? l.fogColour : l.ambient;
@@ -257,12 +261,11 @@ class VibrantFog {
     b
       ..[3] = c.near
       ..[7] = c.far
-      ..[15] = fresh ? 6 : 2
       ..[19] = keep
       ..[32] = w.toDouble()
       ..[33] = h.toDouble()
       ..[34] = d.toDouble()
-      ..[35] = fresh ? 0.5 : _offsets[_frame & 7]
+      ..[35] = (_frame & 1023).toDouble()
       ..[36] = _near
       ..[37] = far
       // alloc: as above
@@ -323,10 +326,4 @@ class VibrantFog {
       ..[6 + i] = c.up[i] / c.tanY
       ..[9 + i] = c.forward[i];
   }
-
-  /// The depth offsets of the froxels in eight frames, the Halton sequence
-  /// in base 2.
-  static const _offsets = [
-    0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.0625, //
-  ];
 }

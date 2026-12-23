@@ -1,4 +1,5 @@
 # A swamp at night. The moon is a pale green and the mist over the ground is teal, as the artists painted it.
+time: night
 bloom: {bright: 0, highlights: 0.3, glow: 2, core: 1.5}
 grade: {share: 0.15, saturation: 1.3}
 light: {through: 1.2, blocks: 0.6, faces_blocks: 0.8, rig: 0.6}

@@ -3,6 +3,7 @@
 import 'package:yaml/yaml.dart';
 
 import 'look_shots.dart';
+import 'look_times.dart';
 
 /// Where a layer of values stands.
 enum LookLayerKind {
@@ -34,7 +35,7 @@ class LookLayer {
 
 /// The layers of one scene and the names that it takes them from.
 class LookLayers {
-  LookLayers._(this.layers, this.mood, this.like);
+  LookLayers._(this.layers, this.mood, this.like, this.time, this.ownTime);
   final List<LookLayer> layers;
 
   /// The name of the mood, or null for the defaults alone.
@@ -42,6 +43,17 @@ class LookLayers {
 
   /// The scene whose values this one takes first, or null.
   final String? like;
+
+  /// The time of day on the screen, and the one for which the mood's file was
+  /// made. Both are null for a mood without times, such as a cave.
+  final LookTime? time, ownTime;
+
+  /// The name of the edits of [mood] at [time].
+  String? get moodEntry => mood == null ? null : _entryOf(mood!, time, ownTime);
+
+  /// A mood at another time than its own has edits of its own.
+  static String _entryOf(String mood, LookTime? time, LookTime? own) =>
+      time == own || time == null ? mood : '$mood/${time.name}';
 
   /// The file that names the mood of each scene.
   static const scenesFile = 'scenes.yml';
@@ -90,21 +102,80 @@ class LookLayers {
     final likeEdits = place == null
         ? null
         : _entry(editedScenes, '$place', editsFile);
-    final named = own?['mood'] ?? like?['mood'];
-    final mood =
-        cutEdits?['mood'] ??
-        cut?['mood'] ??
-        ownEdits?['mood'] ??
-        own?['mood'] ??
-        likeEdits?['mood'] ??
-        like?['mood'] ??
-        (displayValues ? bakedMood : null);
-    // The scene's values were found over its own mood. Under another one that
-    // the editor chose they would hide most of it.
-    final other = mood != null && named != null && '$mood' != '$named';
-    final shotMood = (cutEdits?['mood'] ?? cut?['mood']) != null;
+    final (named, namedTime) = _moodOf([own, like]);
+    final (found, wanted) = _moodOf([
+      cutEdits, cut, ownEdits, own, likeEdits, like, //
+    ]);
+    final mood = found ?? (displayValues ? bakedMood : null);
+    final moodFile = mood == null
+        ? _none
+        : _map(read('moods/$mood.yml'), 'moods/$mood.yml');
+    // The time for which the mood was made, and the one on the screen.
+    final ownTime = LookTime.of(moodFile['time']);
+    final time = ownTime == null ? null : LookTime.of(wanted) ?? ownTime;
+    final turned = time != ownTime;
+    // The scene's values were found over its own mood at its own time. Under
+    // another one that the editor chose they would hide most of it.
+    final other =
+        named != null &&
+        (mood != named || (LookTime.of(namedTime) ?? ownTime) != time);
+    final shotMood = _moodOf([cutEdits, cut]) != (null, null);
     Map<Object?, Object?> fitted(Map<Object?, Object?>? own) =>
-        other ? _ofPlace(_sections(own)) : _sections(own);
+        other ? _ofPlace(_sections(own), turned ? time : null) : _sections(own);
+    LookLayer moodLayer(
+      LookLayerKind kind,
+      Map<Object?, Object?> values,
+      String where, {
+      bool edited = false,
+    }) => LookLayer(kind, _sections(values), where, edited: edited);
+    final defaultMood = _map(read('moods/default.yml'), 'moods/default.yml');
+    final base = [
+      moodLayer(LookLayerKind.defaults, defaultMood, 'moods/default.yml'),
+      moodLayer(
+        LookLayerKind.defaults,
+        _section(editedMoods, 'default', editsFile),
+        '$editsFile: default',
+        edited: true,
+      ),
+      if (mood != null) ...[
+        moodLayer(LookLayerKind.mood, moodFile, 'moods/$mood.yml'),
+        moodLayer(
+          LookLayerKind.mood,
+          _section(editedMoods, mood, editsFile),
+          '$editsFile: $mood',
+          edited: true,
+        ),
+      ],
+    ];
+    if (turned) {
+      final entry = _entryOf(mood!, time, ownTime);
+      base.addAll([
+        moodLayer(
+          LookLayerKind.mood,
+          LookTimes.between(
+            _valuesOf(base).map((k, v) => MapEntry(k, v.$1)),
+            ownTime!,
+            time!,
+          ),
+          'moods/$mood.yml: ${time.name}',
+        ),
+        moodLayer(
+          LookLayerKind.mood,
+          _section(
+            _section(moodFile, 'times', 'moods/$mood.yml'),
+            time.name,
+            'moods/$mood.yml',
+          ),
+          'moods/$mood.yml: ${time.name}',
+        ),
+        moodLayer(
+          LookLayerKind.mood,
+          _section(editedMoods, entry, editsFile),
+          '$editsFile: $entry',
+          edited: true,
+        ),
+      ]);
+    }
     final light = _map(read(bounceFile), bounceFile);
     final lit = _section(light, 'scenes', bounceFile);
     const defaults = LookLayerKind.defaults, own_ = LookLayerKind.scene;
@@ -115,22 +186,7 @@ class LookLayers {
           _section(light, 'defaults', bounceFile),
           '$bounceFile: defaults',
         ),
-        for (final (name, kind) in [
-          ('default', defaults),
-          if (mood != null) ('$mood', LookLayerKind.mood),
-        ]) ...[
-          LookLayer(
-            kind,
-            _map(read('moods/$name.yml'), 'moods/$name.yml'),
-            'moods/$name.yml',
-          ),
-          LookLayer(
-            kind,
-            _section(editedMoods, name, editsFile),
-            '$editsFile: $name',
-            edited: true,
-          ),
-        ],
+        ...base,
         LookLayer(
           own_,
           _section(lit, scene, bounceFile),
@@ -161,19 +217,35 @@ class LookLayers {
           ),
         ],
       ],
-      mood == null ? null : '$mood',
+      mood,
       place == null ? null : '$place',
+      time,
+      ownTime,
     );
+  }
+
+  /// The mood and the time that the first of [entries] with a mood names. A
+  /// time holds for the mood of its own entry or of one behind it.
+  static (String?, String?) _moodOf(List<Map<Object?, Object?>?> entries) {
+    String? time;
+    for (final e in entries) {
+      if (time == null && e?['time'] != null) time = '${e!['time']}';
+      if (e?['mood'] != null) return ('${e!['mood']}', time);
+    }
+    return (null, time);
   }
 
   /// The values as `section.key` with the layer that each comes from, the
   /// last one that has it. [takes] leaves layers out.
   Map<String, (Object?, LookLayer)> values([
     bool Function(LookLayer layer)? takes,
-  ]) {
+  ]) => _valuesOf(takes == null ? layers : layers.where(takes));
+
+  static Map<String, (Object?, LookLayer)> _valuesOf(
+    Iterable<LookLayer> layers,
+  ) {
     final out = <String, (Object?, LookLayer)>{};
     for (final layer in layers) {
-      if (takes != null && !takes(layer)) continue;
       for (final MapEntry(key: section, value: own) in layer.values.entries) {
         if (own is! Map) continue;
         for (final MapEntry(:key, :value) in own.entries) {
@@ -231,12 +303,20 @@ class LookLayers {
     'fog.base', 'fog.beam_from', 'water.depth', //
   };
 
-  static Map<Object?, Object?> _ofPlace(Map<Object?, Object?> sections) => {
+  /// The values of [placeKeys] in [sections], with the sun at the height of
+  /// the time [to].
+  static Map<Object?, Object?> _ofPlace(
+    Map<Object?, Object?> sections, [
+    LookTime? to,
+  ]) => {
     for (final MapEntry(key: section, value: own) in sections.entries)
       if (own is Map)
         section: {
           for (final MapEntry(:key, :value) in own.entries)
-            if (placeKeys.contains('$section.$key')) key: value,
+            if (placeKeys.contains('$section.$key'))
+              key: to != null && key == 'toward' && value is List
+                  ? LookTimes.lowered(value, to)
+                  : value,
         },
   };
 
@@ -288,6 +368,8 @@ class LookLayers {
       ? _none
       : ({...own}
           ..remove('mood')
+          ..remove('time')
+          ..remove('times')
           ..remove('like')
           ..remove('camera')
           ..remove('at')

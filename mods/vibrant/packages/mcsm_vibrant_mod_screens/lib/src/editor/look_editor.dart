@@ -155,7 +155,7 @@ class _LookEditorState extends State<LookEditor> {
       switch (target) {
         EditTarget.shot => _shot ?? _newShot,
         EditTarget.scene => scene,
-        EditTarget.mood => layers.mood!,
+        EditTarget.mood => layers.moodEntry!,
       };
 
   /// Sets [key] of [target], and first the place of a shot without an entry.
@@ -320,16 +320,48 @@ class _LookEditorState extends State<LookEditor> {
     );
   }
 
+  /// The time of day on the screen, which makes another light of the mood.
+  Widget _times(String scene, LookLayers layers) {
+    final now = layers.time;
+    if (now == null) {
+      return const Text('This mood has no time of day.', style: _small);
+    }
+    return SegmentedButton<LookTime>(
+      showSelectedIcon: false,
+      style: _segments,
+      segments: const [
+        ButtonSegment(value: LookTime.day, label: Text('Day')),
+        ButtonSegment(value: LookTime.evening, label: Text('Evening')),
+        ButtonSegment(value: LookTime.night, label: Text('Night')),
+      ],
+      selected: {now},
+      onSelectionChanged: (s) => _change(() {
+        _edits.begin();
+        final shot = _target == EditTarget.shot;
+        _set(
+          shot ? EditTarget.shot : EditTarget.scene,
+          shot ? _shot ?? _newShot : scene,
+          'time',
+          s.first.name,
+        );
+      }),
+    );
+  }
+
+  // A style of its own takes the place of the theme's font.
+  ButtonStyle get _segments => ButtonStyle(
+    visualDensity: VisualDensity.compact,
+    textStyle: WidgetStatePropertyAll(
+      Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12),
+    ),
+  );
+
   Widget _targets(LookLayers layers) {
-    final text = Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12);
     final mood = layers.mood;
     final n = mood == null ? 0 : LookLayers.scenesOf(_read, mood);
     return SegmentedButton<EditTarget>(
       showSelectedIcon: false,
-      style: ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        textStyle: WidgetStatePropertyAll(text),
-      ),
+      style: _segments,
       segments: [
         ButtonSegment(
           value: EditTarget.shot,
@@ -373,6 +405,8 @@ class _LookEditorState extends State<LookEditor> {
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         children: [
           _moodPicker(scene, layers.mood),
+          const SizedBox(height: 8),
+          _times(scene, layers),
           const SizedBox(height: 10),
           _targets(layers),
           if (_shot != null && target != EditTarget.shot)
