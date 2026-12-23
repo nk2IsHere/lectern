@@ -11,6 +11,14 @@
 precision highp float;
 precision highp int;
 
+// The probes stand for the light of both. The builder asks for no such form,
+// but the cook compiles every one.
+#if BOUNCE
+#undef ENLIGHTEN
+#define ENLIGHTEN 0
+#undef LIGHTMAP
+#define LIGHTMAP 0
+#endif
 #include "bodies/effect.glsl"
 #include "bodies/buffer_camera.glsl"
 #include "bodies/look_values.glsl"
