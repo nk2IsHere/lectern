@@ -83,6 +83,14 @@ Uint8List _floor(String texture, {String? alphaMode}) {
 Float32List _at(double height) =>
     Float32List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, height, 0, 1]);
 
+const _materials = '''
+fallback: {roughness: 0.9}
+materials:
+  - {match: ['*sky*'], light: shipped}
+  - {match: ['tile_lamp*'], emissive: 4, from: 0.2}
+  - {match: ['tile_glass*'], glass: {reflectance: 0.05}}
+''';
+
 void main() {
   late Directory tmp;
   setUp(() {
@@ -96,24 +104,21 @@ void main() {
     mesh('glass', _floor('tile_glassA', alphaMode: 'BLEND'));
     mesh('sky', _floor('obj_skydomeA'));
     mesh('skM1_jesse', _floor('tile_stone'));
-    File('${tmp.path}/look/materials.yml').writeAsStringSync('''
-fallback: {roughness: 0.9}
-materials:
-  - {match: ['*sky*'], light: shipped}
-  - {match: ['tile_lamp*'], emissive: 4, from: 0.2}
-  - {match: ['tile_glass*'], glass: {reflectance: 0.05}}
-''');
+    File('${tmp.path}/look/materials.yml').writeAsStringSync(_materials);
     File('${tmp.path}/look/bounce.yml').writeAsStringSync('''
-defaults: {bounce: {day: 1, zenith: [0, 0, 1], horizon: [1, 1, 1]}}
-scenes: {adv_other: {bounce: {view: 1}}}
+defaults: {bounce: {on: true, day: 1, sky: 0.5, strength: 0.8, zenith: [0, 0, 1], horizon: [1, 1, 1]}}
+scenes:
+  adv_other: {bounce: {view: 1}}
+  adv_off: {bounce: {on: false}}
 ''');
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
   BounceSet set(List<(String, double)> meshes) => (
+    scene: 'adv_one',
     folder: tmp.path,
     meshes: [for (final (stem, y) in meshes) (stem: stem, world: _at(y))],
-    materials: '${tmp.path}/look/materials.yml',
+    materialsText: _materials,
     box: null,
     cells: 8000,
     probes: 64,
@@ -168,23 +173,56 @@ scenes: {adv_other: {bounce: {view: 1}}}
   });
 
   test('the shipped values are read and a wrong one gives its place', () {
-    final shipped = File('../../look/bounce.yml').readAsStringSync();
-    expect(BounceValues.read(shipped, 'adv_none').box, isNull);
-    expect(BounceValues.read(shipped, 'adv_none').view, 0);
+    String text(String file) => File('../../look/$file').readAsStringSync();
+    BounceValues of(String scene) =>
+        VibrantValues.read(text, scene, displayValues: false).bounce;
+    expect(of('adv_none').on, isFalse);
+    expect(of('adv_none').box, isNull);
+    expect(of('adv_none').view, 0);
+    final hall = of('adv_rivalTownTreasureRoom');
+    expect(hall.on, isTrue);
+    expect(hall.box, hasLength(6));
     expect(
-      BounceValues.read(shipped, 'adv_rivalTownTreasureRoom').box,
-      hasLength(6),
-    );
-    expect(
-      () => BounceValues.read('defaults: {bounce: {sky: 1}}', ''),
+      () => VibrantValues.read(
+        (f) => f == 'bounce.yml' ? 'defaults: {bounce: {skies: 1}}' : '',
+        '',
+        displayValues: false,
+      ),
       throwsA(
         isA<FormatException>().having(
           (e) => e.message,
           'message',
-          contains('defaults.bounce.sky'),
+          contains('defaults: bounce.skies'),
         ),
       ),
     );
+  });
+
+  test('a cut scene comes back from the disk as it was', () async {
+    final cut = set([('floor', 0), ('lamp', 4)]);
+    var free = 1000;
+    final store = BounceStore(
+      '${tmp.path}/store',
+      freeBytes: (_) async => free,
+    );
+    // A nearly full disk keeps nothing.
+    await loadBounceCopy(cut, store);
+    expect(Directory(store.root).existsSync(), isFalse);
+    free = 6 * 1024 * 1024 * 1024;
+    final made = (await loadBounceCopy(cut, store))!;
+    final name = BounceStore.nameOf(cut);
+    final read = store.read(name)!;
+    expect(read.grid.words, made.grid.words);
+    expect(read.grid.origin, made.grid.origin);
+    expect(read.grid.sides, made.grid.sides);
+    expect(read.probes.probes, made.probes.probes);
+    expect(read.probes.probeOrigin, made.probes.probeOrigin);
+    // Other meshes have another file, and a broken file gives no copy.
+    expect(BounceStore.nameOf(set([('floor', 0), ('lamp', 5)])), isNot(name));
+    final file = File('${store.root}/cells-${BounceStore.version}/$name.z');
+    file.writeAsBytesSync(file.readAsBytesSync().sublist(0, 40));
+    expect(store.read(name), isNull);
+    expect((await loadBounceCopy(cut, store))!.grid.words, made.grid.words);
   });
 
   group('the frames', () {
@@ -195,6 +233,21 @@ scenes: {adv_other: {bounce: {view: 1}}}
     var frame = 0;
     // The brightness of the lamp of the frame.
     var dim = 1.0;
+
+    VibrantValues moodOf(String scene) => VibrantValues.read(
+      (f) => f == 'bounce.yml'
+          ? File('${tmp.path}/look/$f').readAsStringSync()
+          : '',
+      scene,
+      displayValues: false,
+    );
+    BounceLight? lightOf(String scene) =>
+        bounce.lightOf(scene, moodOf(scene).bounce);
+
+    /// The numbers that the surfaces read in [plan].
+    Float32List shownIn(FramePlan plan) => Float32List.fromList(
+      Float32List.sublistView(plan.frameBlocks[BounceLight.role.block]!),
+    );
 
     FramePlan next({bool now = true, String scene = 'adv_one'}) {
       final c = FrameContext(
@@ -234,9 +287,10 @@ scenes: {adv_other: {bounce: {view: 1}}}
         ..[16 + 3] = 6
         ..[16 + 14] = 1;
       l.lampCount = 2;
-      if (now) bounce.loadNow(inputs);
+      final mood = moodOf(scene);
+      if (now) bounce.loadNow(inputs, mood.bounce);
       bounce
-        ..update(inputs, VibrantValues())
+        ..update(inputs, mood)
         ..view(inputs);
       return c.plan;
     }
@@ -248,16 +302,53 @@ scenes: {adv_other: {bounce: {view: 1}}}
       dim = 1;
     });
 
-    test('have no pass without the option', () {
-      bounce.optionsChanged(const {});
+    test('have no pass without the option or in a mood without it', () {
+      expect(next(scene: 'adv_off').passes, isEmpty);
+      expect(lightOf('adv_off'), isNull);
+      bounce.optionsChanged(const {vibrantBounceKey: 'off'});
       expect(next().passes, isEmpty);
-      expect(bounce.lightOf('adv_one'), isNull);
+      expect(lightOf('adv_one'), isNull);
+    });
+
+    test('keep the light of the scene until its cells are there', () {
+      // The surfaces have their programs from the first frame on.
+      final waits = lightOf('adv_late');
+      expect(waits, isNotNull);
+      final plan = next(now: false, scene: 'adv_late');
+      expect(plan.passes, isEmpty);
+      expect(shownIn(plan), everyElement(0));
+      final version = bounce.version;
+      // It then fades in over a second.
+      final shown = [
+        for (var i = 0; i < 80; i++) shownIn(next(scene: 'adv_late'))[20],
+      ];
+      expect(bounce.version, version + 1);
+      expect(lightOf('adv_late'), isNot(same(waits)));
+      expect(shown.first, lessThan(0.01));
+      for (var i = 1; i < shown.length; i++) {
+        expect(shown[i] - shown[i - 1], inInclusiveRange(0, 0.03));
+      }
+      expect(shown.last, 1);
+    });
+
+    test('show the light at once in a scene whose cells are there', () {
+      next(scene: 'adv_ready');
+      bounce = VibrantBounce('${tmp.path}/look')
+        ..optionsChanged(const {vibrantBounceKey: 'medium'});
+      inputs = LookInputs();
+      final light = lightOf('adv_ready');
+      final version = bounce.version;
+      final f = shownIn(next(scene: 'adv_ready'));
+      expect((f[19], f[20]), (0.5, 1));
+      expect(f[41], closeTo(0.8, 1e-6));
+      expect(bounce.version, version);
+      expect(lightOf('adv_ready'), same(light));
     });
 
     test('bind what the programs declare', () {
       final plan = next(scene: 'adv_other');
-      // The cells, six updates of the sides and of the probes and the view.
-      expect(plan.passes, hasLength(1 + 6 * 5 + 1));
+      // The cells, two rounds over the sides, the probes and the view.
+      expect(plan.passes, hasLength(1 + 2 * 5 + 1));
       for (final p in plan.passes) {
         final (id, r) = switch (p) {
           DispatchPlan(:final shader, :final resources) => (shader, resources),
@@ -279,12 +370,11 @@ scenes: {adv_other: {bounce: {view: 1}}}
     });
 
     test('settle a new scene, then rest and keep the light', () {
-      final version = bounce.version;
+      next(now: false);
       final first = next();
       expect(first.passes, hasLength(1 + 6 * 5));
-      final light = bounce.lightOf('adv_one')!;
-      expect(bounce.version, isNot(version));
-      expect(bounce.lightOf('adv_two'), isNull);
+      final light = lightOf('adv_one')!;
+      expect(lightOf('adv_off'), isNull);
       final d = first.passes[1] as DispatchPlan;
       final lamps = first.frameBlocks[d.resources.blocks['Bounce']!]!;
       final f = lamps.buffer.asFloat32List(lamps.offsetInBytes);
@@ -296,7 +386,7 @@ scenes: {adv_other: {bounce: {view: 1}}}
         plan = next();
       }
       expect(plan.passes, isEmpty);
-      expect(bounce.lightOf('adv_one'), same(light));
+      expect(lightOf('adv_one'), same(light));
       // Another light starts them again.
       dim = 0.1;
       plan = next();

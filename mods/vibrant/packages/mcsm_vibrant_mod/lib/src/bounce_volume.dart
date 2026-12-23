@@ -1,7 +1,6 @@
 // The copy of a scene for the bounce light, from the converted meshes and
 // textures of the sets that the renderer draws.
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -12,13 +11,15 @@ import 'package:prismarine_gi/prismarine_gi.dart';
 import 'package:vector_math/vector_math_64.dart';
 
 import 'bounce_grid.dart';
+import 'bounce_store.dart';
 import 'material_table.dart';
 
 /// The parts that the copy of a scene is built from. An isolate can receive it.
 typedef BounceSet = ({
+  String scene,
   String folder,
   List<LookMesh> meshes,
-  String materials,
+  String materialsText,
   List<double>? box,
   int cells,
   int probes,
@@ -29,10 +30,21 @@ typedef BounceSet = ({
 typedef BounceCopy = ({BounceGrid grid, GiVolume probes});
 
 // alloc-cold: once per scene, in an isolate of its own.
+/// Returns the copy of [set] from [files] or builds it and keeps it
+/// there. Returns null for a scene without a mesh in its box.
+Future<BounceCopy?> loadBounceCopy(BounceSet set, BounceStore files) async {
+  final name = BounceStore.nameOf(set);
+  if (files.read(name) case final had?) return had;
+  final copy = buildBounceCopy(set);
+  if (copy != null) await files.write(name, copy);
+  return copy;
+}
+
+// alloc-cold: once per scene, in an isolate of its own.
 /// Builds the copy of [set] or returns null for a scene without a mesh in its
-/// box. The materials file `set.materials` gives the light that a block emits.
+/// box. The text of the materials file gives the light that a block emits.
 BounceCopy? buildBounceCopy(BounceSet set) {
-  final table = MaterialTable.read(File(set.materials).readAsStringSync());
+  final table = MaterialTable.read(set.materialsText);
   final textures = <String, GiTexture?>{};
   final meshes = <GiMesh>[], panes = <GiMesh>[];
   for (final m in set.meshes) {
@@ -71,13 +83,17 @@ List<double>? playedBox(Iterable<List<double>> places) {
     b.sort();
   }
   double at(int axis, double share) => by[axis][(share * (n - 1)).round()];
+  // On a wide grid an agent that starts at another place mostly gives the same
+  // box.
+  double low(double v) => (v / 4).floor() * 4.0;
+  double high(double v) => (v / 4).ceil() * 4.0;
   return [
-    at(0, 0.06) - _margin,
-    at(1, 0.03) - 6,
-    at(2, 0.06) - _margin,
-    at(0, 0.94) + _margin,
-    at(1, 0.94) + _margin,
-    at(2, 0.94) + _margin,
+    low(at(0, 0.06) - _margin),
+    low(at(1, 0.03) - 6),
+    low(at(2, 0.06) - _margin),
+    high(at(0, 0.94) + _margin),
+    high(at(1, 0.94) + _margin),
+    high(at(2, 0.94) + _margin),
   ];
 }
 

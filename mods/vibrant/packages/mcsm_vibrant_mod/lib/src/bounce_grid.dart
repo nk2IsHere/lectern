@@ -19,17 +19,18 @@ import 'package:vector_math/vector_math_64.dart';
 /// [glass]. One word per side follows at [sidesAt], its cell with the side
 /// above bit [sideAt].
 class BounceGrid {
-  BounceGrid._(
-    this.origin,
-    this.cell,
-    this.nx,
-    this.ny,
-    this.nz,
-    this.words,
-    this.marksAt,
-    this.sidesAt,
-    this.sides,
-  );
+  /// The cells of [words], as [of] made them.
+  BounceGrid({
+    required this.origin,
+    required this.cell,
+    required this.nx,
+    required this.ny,
+    required this.nz,
+    required this.words,
+    required this.marksAt,
+    required this.sidesAt,
+    required this.sides,
+  });
 
   final Vector3 origin;
   final double cell;
@@ -315,16 +316,16 @@ class _Builder {
     words
       ..setAll(n, markWords)
       ..setAll(n + markWords.length, sideWords);
-    return BounceGrid._(
-      origin,
-      cell,
-      nx,
-      ny,
-      nz,
-      words,
-      n,
-      n + markWords.length,
-      sideWords.length,
+    return BounceGrid(
+      origin: origin,
+      cell: cell,
+      nx: nx,
+      ny: ny,
+      nz: nz,
+      words: words,
+      marksAt: n,
+      sidesAt: n + markWords.length,
+      sides: sideWords.length,
     );
   }
 

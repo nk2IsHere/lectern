@@ -3,6 +3,7 @@
 import 'package:mcsm_look/mcsm_look.dart' show LookGrade;
 import 'package:yaml/yaml.dart';
 
+import 'bounce_values.dart';
 import 'fog_values.dart';
 import 'sky_values.dart';
 
@@ -50,10 +51,12 @@ class VibrantValues {
 
   final fog = FogValues();
   final skyPaint = SkyValues();
+  final bounce = BounceValues();
 
   /// Reads the values of [scene] with [read], which returns the text of a
   /// file of the look's folder. They are the ones of `moods/default.yml`,
-  /// then of the scene's mood and then the scene's own of `scenes.yml`. A
+  /// then of the scene's mood and then the scene's own of `scenes.yml`. The
+  /// bounce light has its defaults and its scenes in `bounce.yml` too. A
   /// scene without a mood has `baked_light` when [displayValues] is true.
   /// Throws a [FormatException] for a file of another form.
   factory VibrantValues.read(
@@ -72,16 +75,32 @@ class VibrantValues {
     }
     final mood = own?['mood'] ?? (displayValues ? 'baked_light' : null);
     final out = VibrantValues();
+    final light = _map(read(bounceFile), bounceFile);
+    out._apply(_section(light, 'defaults'), '$bounceFile: defaults');
     for (final m in ['default', ?mood]) {
       final file = 'moods/$m.yml';
       out._apply(_map(read(file), file), file);
     }
+    final lit = _section(light, 'scenes');
+    out._apply(_section(lit, scene), bounceFile, scene);
     if (own != null) out._apply({...own}..remove('mood'), scenesFile, scene);
     return out;
   }
 
   /// The file that names the mood of each scene.
   static const scenesFile = 'scenes.yml';
+
+  /// The file of the bounce light's defaults and of its scenes.
+  static const bounceFile = 'bounce.yml';
+
+  static Map<Object?, Object?> _section(
+    Map<Object?, Object?> of,
+    String name,
+  ) => switch (of[name]) {
+    final Map m => m,
+    null => const {},
+    _ => throw FormatException('$bounceFile: $name is not a map.'),
+  };
 
   static Map<Object?, Object?> _map(String yaml, String file) =>
       switch (loadYaml(yaml)) {
@@ -97,6 +116,10 @@ class VibrantValues {
     for (final MapEntry(key: section, value: values) in sections.entries) {
       if (values is! Map) {
         throw FormatException('$where: $section is not a map.');
+      }
+      if (section == 'bounce') {
+        bounce.apply(values, '$where: bounce');
+        continue;
       }
       for (final MapEntry(:key, :value) in values.entries) {
         _set('$section.$key', value, '$where: $section.$key');

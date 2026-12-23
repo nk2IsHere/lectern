@@ -3,7 +3,8 @@
 // the blocks that mesh/mesh_lit reads.
 import 'dart:typed_data';
 
-import 'package:prismarine_frame/prismarine_frame.dart' show TextureRef;
+import 'package:prismarine_frame/prismarine_frame.dart'
+    show FrameRole, TextureRef;
 
 import 'materials/look_material.dart';
 import 'sky_paint.dart';
@@ -450,7 +451,6 @@ final class SurfaceLight {
 /// (FrameLookPasses.beforeOpaque).
 final class BounceLight {
   const BounceLight({
-    required this.block,
     required this.probes,
     required this.irradiance,
     required this.distance,
@@ -459,11 +459,13 @@ final class BounceLight {
     required this.sidesLamps,
   });
 
-  /// The bytes of the block `Probes`. A pixel stage reads the grid of the
-  /// probes and that of the cells, the biases and the numbers of the host, the
-  /// strength of the light, the share of the mood's hue in it and that of the
-  /// scene's own ambient light, which hold while the object does.
-  final Uint8List block;
+  /// The role of the block `Probes`, whose bytes the look gives each frame
+  /// before the surfaces draw. A pixel stage reads the grid of the probes and
+  /// that of the cells, the biases and the numbers of the host, the strength of
+  /// the light, the share of the mood's hue in it and that of the scene's own
+  /// ambient light, and the rows that `bodies/look_sides.glsl` names.
+  static final role = FrameRole('Probes');
+
   final TextureRef probes, irradiance, distance;
 
   /// The open sides of each cell, and the light on the sides from the scene and

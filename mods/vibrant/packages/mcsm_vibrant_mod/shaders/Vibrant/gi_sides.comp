@@ -11,7 +11,8 @@ layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 #include "Gi/bodies/probe_block.glsl"
 #include "Vibrant/bodies/bounce_block.glsl"
 
-// rgb the light that comes to a side from the scene and in w the updates so far
+// rgb the light that comes to a side from the scene. w is 1 with the share of
+// the open in what the side sees, and 0 for a side without light so far
 uniform texture2D giSides; // t0
 // rgb that of the lamps of the lightmaps with their bounces
 uniform texture2D giSidesLamps; // t1
@@ -54,6 +55,7 @@ void main() {
 
   vec3 scene = vec3(0.0), held = vec3(0.0);
   int rays = int(cb0.update.z);
+  float sky = 0.0;
   for (int r = 0; r < rays; r++) {
     // The directions by the cosine to the side, in layers.
     float z2 = (float(r) + noise.x) / float(rays), turn = 6.2831853 * fract(float(r) * 0.6180339887 + noise.y);
@@ -62,10 +64,15 @@ void main() {
     Meets m = marchCells(start, dir, 1e9);
     if (m.away < 0.0) {
       scene += m.tint * bounceSky(dir);
+      sky += step(0.0, dir.y);
     } else if (m.side >= 0) {
       ivec2 texel = sideTexel(m.side);
       scene += m.tint * texelFetch(giSidesOut, texel, 0).rgb;
       held += m.tint * texelFetch(giSidesLampsOut, texel, 0).rgb;
+      // Far ground under the sky belongs to the open too. Close blocks do not,
+      // which show their colour in the shade beside them.
+      float seen = texelFetch(giSides, texel, 0).w - 1.0;
+      sky += smoothstep(2.0, 8.0, m.away * cb4.voxelOrigin.w) * smoothstep(0.2, 0.5, seen);
     }
   }
   // The brightness of a white side, thus without pi.
@@ -86,7 +93,7 @@ void main() {
   if (old.w < 0.5) now = 1.0;
   vec3 a = mix(old.rgb, scene, now), b = mix(texelFetch(giSidesLamps, texel, 0).rgb, held + lamps, now);
   vec3 outA = mix(texelFetch(giSidesOut, texel, 0).rgb, albedo * (scene + lit + emits * emits * 16.0 * cb0.strength.w), now);
-  imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4), vec4(a, min(old.w + 1.0, 1000.0)));
+  imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4), vec4(a, 1.0 + mix(max(old.w - 1.0, 0.0), sky / float(rays), now)));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 1), vec4(b, 1.0));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 2), vec4(outA, 1.0));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 3), vec4(albedo * b, 1.0));

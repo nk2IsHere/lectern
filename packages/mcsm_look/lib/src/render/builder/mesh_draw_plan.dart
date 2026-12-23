@@ -328,7 +328,7 @@ DrawPlan? _newMeshDrawPlan(
             d.kindIndex,
             d.batch,
           ),
-        'Probes' => f.builder.surfaceLight!.bounce!.block,
+        'Probes' => BounceLight.role.block,
         'LookSky' => SkyPaint.role.block,
         'BufferWater' => waterBlock(
           f.builder.assets.library!.entries[libraryEntryKey(d.look!)]!,

@@ -1,9 +1,8 @@
-// The free space of a disk, for the setup's space checks.
+// The free space of a disk, for the checks before large writes.
 import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
-import 'package:win32/win32.dart';
 
 /// The bytes free to this user on the disk that holds [path], or null when
 /// the system does not say. A path that does not exist yet is taken by its
@@ -32,10 +31,26 @@ int? _windowsFree(String path) {
   final name = path.toNativeUtf16();
   final free = calloc<Uint64>();
   try {
-    final ok = GetDiskFreeSpaceEx(name, free, nullptr, nullptr);
+    final ok = _freeSpace(name, free, nullptr, nullptr);
     return ok == 0 ? null : free.value;
   } finally {
     calloc.free(name);
     calloc.free(free);
   }
 }
+
+final _freeSpace = DynamicLibrary.open('kernel32.dll')
+    .lookupFunction<
+      Int32 Function(
+        Pointer<Utf16>,
+        Pointer<Uint64>,
+        Pointer<Uint64>,
+        Pointer<Uint64>,
+      ),
+      int Function(
+        Pointer<Utf16>,
+        Pointer<Uint64>,
+        Pointer<Uint64>,
+        Pointer<Uint64>,
+      )
+    >('GetDiskFreeSpaceExW');

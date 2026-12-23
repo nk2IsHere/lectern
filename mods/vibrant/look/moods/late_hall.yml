@@ -1,5 +1,6 @@
 # Rooms that a late sun enters through windows. Its light on the floor is golden and the shade cool. The air is clear.
 light: {sun: 1.8, sun_tint: [1.35, 1.0, 0.6], ambient: [1.3, 1.5, 2.0], blocks: 0.9}
+bounce: {on: true, sky: 0.5}
 fog: {density: 0, scene_share: 0}
 sky:
   share: 1.0

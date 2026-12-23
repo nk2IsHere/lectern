@@ -11,17 +11,14 @@
 precision highp float;
 precision highp int;
 
-// The look's own light of the surroundings stands for that of Enlighten. The
-// builder asks for no such form, but the cook compiles every one.
-#if BOUNCE
-#undef ENLIGHTEN
-#define ENLIGHTEN 0
-#endif
 #include "bodies/effect.glsl"
 #include "bodies/buffer_camera.glsl"
 #include "bodies/look_values.glsl"
 #include "bodies/buffer_light_env.glsl"
-#if !ENLIGHTEN
+// The look's own light takes a share of the ambient colours, also beside
+// Enlighten.
+#define AMBIENT BOUNCE
+#if !ENLIGHTEN || BOUNCE
 #include "bodies/buffer_light_ambient.glsl"
 #endif
 #if CIN_LIGHTING

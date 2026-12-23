@@ -9,6 +9,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'src/vibrant_look.dart';
 
 export 'src/bounce_grid.dart';
+export 'src/bounce_store.dart';
 export 'src/bounce_values.dart';
 export 'src/bounce_volume.dart';
 export 'src/fog_values.dart';
