@@ -1,6 +1,6 @@
 # Caves, cellars and rooms without a window. Lamps, torches and lava light them in warm pools with a halo in the air and
 # the rest stays cool and dark.
-light: {rig: 0.85, faces: 0.8, faces_blocks: 0.7, blocks: 1.7, ambient: [1.45, 1.6, 1.95]}
+light: {rig: 0.85, faces: 0.8, faces_blocks: 0.7, blocks: 1.7, ambient: [1.5, 1.62, 1.75]}
 exposure: {compensation: -0.15}
 fog: {density: 0.0012, scene_share: 0.15, sun: 3.0, lamps: 5.0, ambient: 0.1, whiten: 0}
 grade: {shoulder: 0.4, lift: [0.003, 0.004, 0.007]}

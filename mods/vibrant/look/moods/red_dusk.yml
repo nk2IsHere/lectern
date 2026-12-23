@@ -1,0 +1,22 @@
+# A burning sky over a town in danger or a prison. The low sun is a deep orange and the shade violet.
+light: {sun: 1.7, sun_height: 14, sun_tint: [1.5, 0.92, 0.45], ambient: [1.35, 1.25, 1.9], blocks: 0.9}
+fog: {density: 0.0009, sun: 6.0, whiten: 0, ambient: 0.1}
+grade: {share: 0.85, shoulder: 0.42, lift: [0.007, 0.004, 0.01]}
+sky:
+  share: 1.0
+  zenith: [0.42, 0.085, 0.07]
+  horizon: [0.95, 0.3, 0.12]
+  blend: 0.35
+  warm: [1.1, 0.42, 0.08]
+  warm_share: 0.9
+  warm_width: 80
+  warm_height: 0.25
+  halo: 0.8
+  halo_colour: [1.0, 0.4, 0.12]
+  halo_size: 1.5
+  stars: 0
+  disc: [3.0, 2.0, 0.9]
+  cloud_sun: [1.4, 0.72, 0.46]
+  cloud_shade: [0.7, 0.24, 0.17]
+  haze: 0.08
+  haze_from: 60

@@ -165,7 +165,7 @@ vec3 lookGrade(vec3 c, bool display, float most) {
   vec3 even = c * (white / t);
   float top = max(even.r, max(even.g, even.b));
   if (top > most) even = mix(vec3(white), even, (most - white) / (top - white));
-  c = mix(even, lookBend(c, bend, room), 0.75);
+  c = mix(even, lookBend(c, bend, room), 0.88);
   vec3 lift = vec3(cb1.rgbShoulder[1].w, cb1.rgbShoulder[2].w, cb1.rgbShoulder[3].w);
   c = lift + c * (1.0 - lift);
   if (display) {
