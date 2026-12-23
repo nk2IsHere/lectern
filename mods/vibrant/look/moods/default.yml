@@ -34,8 +34,8 @@ light:
   blocks: 1.0
   # The light in the shade as factors of the scene's own for red, green and blue. A shaded texture must stay readable.
   ambient: [1.9, 1.92, 1.95]
-  # The power of the ambient occlusion, which darkens the seams where blocks, plants and characters touch, one step per
-  # texel. 0 is none. A place in the light of the sun or of a lamp gets darker too.
+  # The power of the ambient occlusion, which darkens the seams where blocks, plants and characters touch, one value per
+  # texel. 0 is none. A place in the light of the sun or of a lamp gets a third of it.
   occlusion: 1.0
   # The same power on characters. More than 0.3 makes dark patches under the hair and between the parts of a body.
   skin_occlusion: 0.2

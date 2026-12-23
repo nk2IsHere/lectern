@@ -1,8 +1,6 @@
 // The light of the surroundings that contact leaves a place, from the ambient
-// occlusion of post/view_occlusion.frag. A texel of a surface has one value and
-// there are a few steps from the seam of two things to the open, which draws
-// the dark of a corner in pixels.
-const float OPEN_STEPS = 4.0;
+// occlusion of post/view_occlusion.frag. A texel of a surface has one value,
+// which draws the dark of a corner in pixels.
 
 // The open share of the texel whose middle is [middle] pixels away. [depth] is
 // that of the pixel and [scale] the pixels of the view to a side of one of the
@@ -29,23 +27,12 @@ float viewOpen(vec2 middle, float depth, float scale) {
   return 1.0;
 }
 
-// A number from -0.5 to 0.5 for the texel [at]. With it a wide seam ends in
-// single texels. Without it the steps draw rings like the lines of a map on a
-// large even wall. Texels under a pixel in size have none, since they flicker.
-float contactGrain(vec2 at, float footprint) {
-  uvec2 t = uvec2(ivec2(floor(at)));
-  uint h = t.x * 1597334677u ^ t.y * 3812015801u;
-  h = (h ^ (h >> 15u)) * 2246822519u;
-  return (float(h >> 24u) / 255.0 - 0.5) * clamp(2.0 - 2.0 * footprint, 0.0, 1.0);
-}
-
-// The factor of the light for the open share [open]. It is 0.22 at a seam and
-// its power is [strength]. [grain] moves the texel towards the next step.
-float contactLight(float open, float strength, float grain) {
-  float dark = clamp((0.96 - open) / 0.27, 0.0, 1.0) * OPEN_STEPS;
-  dark = clamp(dark + grain * min(dark * 2.0, 1.4), 0.0, OPEN_STEPS);
-  dark = (floor(dark) + smoothstep(0.35, 0.65, fract(dark))) / OPEN_STEPS;
-  return pow(1.0 - 0.78 * dark, strength);
+// The factor of the light for the open share [open]. It is 0.38 at a seam and
+// its power is [strength]. The values between are even, since steps draw rings
+// on a large plain wall. The texels alone cut them into pixels.
+float contactLight(float open, float strength) {
+  float dark = clamp((0.94 - open) / 0.44, 0.0, 1.0);
+  return pow(1.0 - 0.62 * dark, strength);
 }
 
 #if BOUNCE
@@ -80,6 +67,6 @@ float blockOpen(vec3 p, vec3 n) {
     q[v] += o.y;
     if (blockAt(q)) least = far;
   }
-  return 1.0 - 0.35 * clamp(1.0 - least / 0.95, 0.0, 1.0);
+  return 1.0 - 0.35 * clamp(1.0 - least / 0.6, 0.0, 1.0);
 }
 #endif
