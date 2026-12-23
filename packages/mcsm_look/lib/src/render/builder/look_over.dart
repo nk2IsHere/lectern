@@ -205,8 +205,11 @@ extension _TtOver on LookPasses {
   }
 
   /// Whether the smooth texels of an opaque set with the base texture
-  /// [diffuse] mirror the scene.
-  bool _mirrorsOver(TextureRef diffuse) {
+  /// [diffuse] and the constants [params] mirror the scene. The mirror image
+  /// takes the place of the plain sky, which a set without a light map, such as
+  /// a sword in a hand, does not show.
+  bool _mirrorsOver(TextureRef diffuse, Float32List params) {
+    if (params[SunlitMembers._mode] <= 0.5) return false;
     final surfaces = _sunlitState.surfaces;
     if (surfaces == null || surfaces.reflections <= 0) return false;
     if (diffuse is! FileTexture || diffuse.stem.startsWith('sk')) return false;

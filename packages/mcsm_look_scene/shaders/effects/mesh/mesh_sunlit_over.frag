@@ -303,7 +303,10 @@ void main() {
   vec3 was = max(textureLod(sampler2D(over_behind, over_behind_S), at, 0.0).rgb, vec3(0.0));
   // The scene's own mist lies before the reflection too.
   float clear = 1.0 - mistHere(depth).w;
-  vec3 light = toLight(was) + share * (mirrored.rgb - plain) * (mirrored.w * drawn * clear);
+  vec3 before = toLight(was), light = before + share * (mirrored.rgb - plain) * (mirrored.w * drawn * clear);
+  // The first draw has the bevels and the corners in that light too. A part of
+  // what is there stays, as a channel below zero would show as a false colour.
+  light = max(light, 0.3 * before);
   frag_color = vec4(toScreen(max(light, vec3(0.0))), 1.0);
 #endif
   // The branch never runs. It keeps every input in the stage's interface.
