@@ -72,6 +72,12 @@ List<_Listed> _statesOf(String name, List<String> args) {
       'No records of the app programs. Give --records=<folder>.',
     );
   }
+  final look = _opt(args, 'look') ?? 'vibrant';
+  if (FrameLooks.slotOf({FrameLooks.key: look}, null) == null) {
+    throw StateError(
+      'No look $look. Point the game folder to its mod with $look.yml.',
+    );
+  }
   final switches = _switchesOf(args), out = <_Listed>[];
   final o = _Overlay(resolveSlice(name), app, every: args.contains('--every'));
   final scenes = [
@@ -81,7 +87,7 @@ List<_Listed> _statesOf(String name, List<String> args) {
   final prefs = [
     for (var n = 0; n < 1 << switches.length; n++)
       {
-        FrameLooks.key: _opt(args, 'look') ?? 'vibrant',
+        FrameLooks.key: look,
         for (final (i, s) in switches.indexed)
           if (n >> i & 1 == 1) s: 'off',
       },

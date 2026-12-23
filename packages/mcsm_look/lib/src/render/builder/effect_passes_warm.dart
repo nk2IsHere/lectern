@@ -39,24 +39,18 @@ class SceneWarm {
   /// The look's surfaces in the listed scene.
   final SceneSurfaces _surfaces;
 
-  /// Runs [list] with the look of the listed scene in the builder, whose
-  /// frames may show another scene between two steps.
-  T _inItsLook<T>(T Function() list) {
+  /// Gives the builder the look [to] and returns the one that it had. Each step
+  /// takes the listed scene's look and gives the old one back, since the frames
+  /// between two steps may show another scene.
+  SceneSurfaces _take(SceneSurfaces to) {
     final b = _builder;
-    final (surfaces, light, sky) = _surfaces;
+    // alloc: once per listing step
     final had = (b.surfaces, b.surfaceLight, b.sky);
     b
-      ..surfaces = surfaces
-      ..surfaceLight = light
-      ..sky = sky;
-    try {
-      return list();
-    } finally {
-      b
-        ..surfaces = had.$1
-        ..surfaceLight = had.$2
-        ..sky = had.$3;
-    }
+      ..surfaces = to.$1
+      ..surfaceLight = to.$2
+      ..sky = to.$3;
+    return had;
   }
 
   /// Whether listed agents count as seen (EffectPasses.warmScene's [seen]).
@@ -95,7 +89,14 @@ class SceneWarm {
   /// mesh read or mesh draw listed), or every agent left. The draws come
   /// in the order of one listing at once. Listed agents count as seen, so
   /// no later frame lists them again (EffectPasses.potentialDraws).
-  List<DrawPlan> next({double? budgetMs}) => _inItsLook(() => _list(budgetMs));
+  List<DrawPlan> next({double? budgetMs}) {
+    final had = _take(_surfaces);
+    try {
+      return _list(budgetMs);
+    } finally {
+      _take(had);
+    }
+  }
 
   List<DrawPlan> _list(double? budgetMs) {
     final out = <DrawPlan>[];
@@ -197,11 +198,7 @@ class SceneWarm {
   List<String> takeComputes() {
     if (!done || _computesTaken) return const [];
     _computesTaken = true;
-    return _inItsLook(_computes);
-  }
-
-  // alloc-cold: once per scene listing.
-  List<String> _computes() {
+    final had = _take(_surfaces);
     try {
       return [
         ...sceneComputes(_frame),
@@ -211,6 +208,8 @@ class SceneWarm {
     } on Object catch (e) {
       _frame.context.warnings.add('compute programs not warmed: $e');
       return const [];
+    } finally {
+      _take(had);
     }
   }
 
