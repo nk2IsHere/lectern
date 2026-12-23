@@ -8,6 +8,7 @@ import '../../post/middle_grey.dart';
 import '../frame_look.dart';
 import '../frame_source.dart';
 import '../sky_paint.dart';
+import '../surface_look.dart';
 import 'effect_look_light.dart';
 import 'effect_passes.dart';
 import 'frame_context.dart';
@@ -54,6 +55,28 @@ void takeSurfaces(EffectPasses passes, FrameSource source) {
 }
 
 final _scenes = Expando<String>('scene of the look\'s light');
+
+/// The surfaces of a look with the light and the sky of one scene, which
+/// choose the programs of its draws.
+typedef SceneSurfaces = (SurfaceLook?, SurfaceLight?, SkyPaint?);
+
+// alloc-cold: once per scene listing.
+/// Returns the surfaces with which [passes] will draw the scene of [source],
+/// while another scene may be shown.
+SceneSurfaces listedSurfaces(EffectPasses passes, FrameSource source) {
+  final surfaces = passes.look?.passes.surfaces;
+  if (surfaces == null) return (null, null, null);
+  final scene = sceneFileOf(source);
+  if (identical(surfaces, passes.surfaces) && scene == _scenes[passes]) {
+    return (surfaces, passes.surfaceLight, passes.sky);
+  }
+  final name = LookInputs.nameOf(scene);
+  return (
+    surfaces,
+    surfaces.listedLightOf(name),
+    surfaces.skyOf(name, displayValues: false),
+  );
+}
 
 /// The file of the scene that [source] shows, or null where it has none.
 String? sceneFileOf(FrameSource source) =>

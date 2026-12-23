@@ -144,14 +144,17 @@ class VibrantBounce {
   // alloc-cold: a change of the scene or of the light.
   /// Returns the light of [scene] with its values [v], or null for a scene
   /// without it. Until the scene is cut into cells, its surfaces have the
-  /// programs already and keep the light of the scene itself.
-  BounceLight? lightOf(String scene, BounceValues v) {
+  /// programs already and keep the light of the scene itself. Without [shown]
+  /// the caller only lists the scene, and [version] does not count its light.
+  BounceLight? lightOf(String scene, BounceValues v, {bool shown = true}) {
     final q = _quality;
     if (q == null || !v.on) return null;
-    return _given = switch (_copies[_keyOf(scene, v)]) {
+    final light = switch (_copies[_keyOf(scene, v)]) {
       final copy? => _lightWith(copy),
       _ => _none,
     };
+    if (shown) _given = light;
+    return light;
   }
 
   static final _lights = Expando<BounceLight>();
@@ -266,10 +269,10 @@ class VibrantBounce {
 
   // alloc-cold: once per scene listing.
   /// Reads the cells of the scene of [f] ahead of its first frame, and lists
-  /// the programs of its light.
+  /// the programs of its light. The cells hold the places of the agents.
   void prepare(LookInputs f, VibrantValues mood) {
     if (_quality == null || !mood.bounce.on) return;
-    _load(f, mood.bounce);
+    if (f.placed) _load(f, mood.bounce);
     for (final p in _programs) {
       f.dispatch(p, 'Vibrant/$p.comp', _groups);
     }

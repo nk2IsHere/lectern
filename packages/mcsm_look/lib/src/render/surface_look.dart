@@ -616,6 +616,11 @@ abstract class SurfaceLook {
   /// Returns the light of the scene file [scene] without its extension.
   SurfaceLight lightOf(String scene);
 
+  // alloc-cold: once per scene listing.
+  /// Returns the light of [lightOf] for a listing of [scene], which another
+  /// scene may be shown beside.
+  SurfaceLight listedLightOf(String scene) => lightOf(scene);
+
   // alloc-cold: a change of the shown scene.
   /// Returns the sky of the scene file [scene] without its extension, or null
   /// for a scene that keeps the shipped one. The scene's own colours are

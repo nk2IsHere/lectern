@@ -237,6 +237,12 @@ final class LookInputs {
   /// The frame's source, which the builder sets for [meshes].
   FrameSource? source;
 
+  /// False for a listing of a scene whose agents have no places yet.
+  bool get placed => switch (source) {
+    final SceneFileSource s => s.placed,
+    _ => true,
+  };
+
   // alloc-cold: once per scene.
   /// Returns the meshes that the scene draws in this frame without a skeleton
   /// of their own.

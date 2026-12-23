@@ -11,6 +11,7 @@ class MaterialTable extends SurfaceLook {
     this._fallback,
     this._entries,
     this._light,
+    this._listed,
     this._baked,
     this._sky,
     this.blockLights,
@@ -19,13 +20,14 @@ class MaterialTable extends SurfaceLook {
   );
 
   /// Reads the text [yaml] of a materials.yml. [light] gives the light of a
-  /// scene. At most [blockLights] glowing blocks light a frame and
+  /// scene and [listed] that of a scene that is listed only. At most [blockLights] glowing blocks light a frame and
   /// [blockShadows] of them cast shadows. [reflections] chooses the march of
   /// the screen's reflections. Throws a [FormatException] for a
   /// text of another form.
   factory MaterialTable.read(
     String yaml, {
     SurfaceLight Function(String scene)? light,
+    SurfaceLight Function(String scene)? listed,
     BakedSceneLight? Function(String scene)? baked,
     SkyPaint? Function(String scene, bool displayValues)? sky,
     int blockLights = 0,
@@ -59,6 +61,7 @@ class MaterialTable extends SurfaceLook {
             ),
       ],
       light ?? (_) => SurfaceLight(),
+      listed ?? light ?? (_) => SurfaceLight(),
       baked ?? (_) => null,
       sky ?? (_, _) => null,
       blockLights,
@@ -74,6 +77,7 @@ class MaterialTable extends SurfaceLook {
     _fallback,
     _entries,
     _light,
+    _listed,
     _baked,
     _sky,
     blockLights,
@@ -83,7 +87,7 @@ class MaterialTable extends SurfaceLook {
 
   final SurfaceValues _fallback;
   final List<(List<RegExp>, SurfaceValues)> _entries;
-  final SurfaceLight Function(String scene) _light;
+  final SurfaceLight Function(String scene) _light, _listed;
   final BakedSceneLight? Function(String scene) _baked;
   final SkyPaint? Function(String scene, bool displayValues) _sky;
   final _byTexture = <String, SurfaceValues>{};
@@ -98,6 +102,9 @@ class MaterialTable extends SurfaceLook {
 
   @override
   SurfaceLight lightOf(String scene) => _light(scene);
+
+  @override
+  SurfaceLight listedLightOf(String scene) => _listed(scene);
 
   @override
   BakedSceneLight? bakedLightOf(String scene) => _baked(scene);

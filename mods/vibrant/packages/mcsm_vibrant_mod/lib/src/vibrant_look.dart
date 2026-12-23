@@ -156,6 +156,7 @@ class VibrantPasses extends FrameLookPasses {
       return MaterialTable.read(
         File(file).readAsStringSync(),
         light: _lightOf,
+        listed: (scene) => _lightOf(scene, shown: false),
         baked: _bakedOf,
         sky: _skyOf,
         blockLights: _blockLights,
@@ -174,7 +175,7 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of the shown scene.
-  SurfaceLight _lightOf(String scene) {
+  SurfaceLight _lightOf(String scene, {bool shown = true}) {
     try {
       final v = VibrantValues.read(_text, scene, displayValues: false);
       final light = surfaceLight(v);
@@ -183,7 +184,7 @@ class VibrantPasses extends FrameLookPasses {
           ..airEnd = v.fog.distance
           ..airSky = v.fog.sky;
       }
-      light.bounce = bounce.lightOf(scene, v.bounce);
+      light.bounce = bounce.lightOf(scene, v.bounce, shown: shown);
       return light;
     } on FormatException {
       // The passes report the file's problem.

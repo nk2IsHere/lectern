@@ -13,7 +13,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 /// game's replica store names its sets by number, so no set is made there.
 /// What the game's setup adds later (the material runtime sets, Lua
 /// writes) is not here: the scene's own warm-up after its open lists it.
-class SliceFrameSource implements FrameSource {
+class SliceFrameSource implements FrameSource, SceneFileSource {
   SliceFrameSource(this.slice, this.scene, {GamePrefs? Function()? prefs})
     : _store = PropertyStore(loadRecord: slice.propRecord),
       _prefs = prefs;
@@ -25,7 +25,11 @@ class SliceFrameSource implements FrameSource {
   final GamePrefs? Function()? _prefs;
 
   /// The scene's file (`adv_….scene`).
+  @override
   final String scene;
+
+  @override
+  bool get placed => false;
 
   final PropertyStore _store;
 

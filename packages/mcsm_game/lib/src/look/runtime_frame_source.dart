@@ -60,6 +60,9 @@ class RuntimeFrameSource
   });
   final Runtime runtime;
 
+  @override
+  bool get placed => true;
+
   /// The agents that the replica's snapshots changed, or null for a runtime
   /// that is no replica. Without them each walk makes every agent's values.
   final SnapshotChanges? changes;

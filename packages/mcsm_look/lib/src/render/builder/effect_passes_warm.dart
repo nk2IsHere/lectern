@@ -26,7 +26,8 @@ class SceneWarm {
   SceneWarm._(
     this._builder,
     this._frame,
-    this._agents, {
+    this._agents,
+    this._surfaces, {
     required bool seen,
     List<KeyValue>? cameras,
   }) : _seen = seen,
@@ -34,6 +35,29 @@ class SceneWarm {
   final EffectPasses _builder;
   final BuildFrame _frame;
   final List<SceneAgent> _agents;
+
+  /// The look's surfaces in the listed scene.
+  final SceneSurfaces _surfaces;
+
+  /// Runs [list] with the look of the listed scene in the builder, whose
+  /// frames may show another scene between two steps.
+  T _inItsLook<T>(T Function() list) {
+    final b = _builder;
+    final (surfaces, light, sky) = _surfaces;
+    final had = (b.surfaces, b.surfaceLight, b.sky);
+    b
+      ..surfaces = surfaces
+      ..surfaceLight = light
+      ..sky = sky;
+    try {
+      return list();
+    } finally {
+      b
+        ..surfaces = had.$1
+        ..surfaceLight = had.$2
+        ..sky = had.$3;
+    }
+  }
 
   /// Whether listed agents count as seen (EffectPasses.warmScene's [seen]).
   final bool _seen;
@@ -71,7 +95,9 @@ class SceneWarm {
   /// mesh read or mesh draw listed), or every agent left. The draws come
   /// in the order of one listing at once. Listed agents count as seen, so
   /// no later frame lists them again (EffectPasses.potentialDraws).
-  List<DrawPlan> next({double? budgetMs}) {
+  List<DrawPlan> next({double? budgetMs}) => _inItsLook(() => _list(budgetMs));
+
+  List<DrawPlan> _list(double? budgetMs) {
     final out = <DrawPlan>[];
     final sw = Stopwatch()..start();
     final f = _frame;
@@ -171,6 +197,11 @@ class SceneWarm {
   List<String> takeComputes() {
     if (!done || _computesTaken) return const [];
     _computesTaken = true;
+    return _inItsLook(_computes);
+  }
+
+  // alloc-cold: once per scene listing.
+  List<String> _computes() {
     try {
       return [
         ...sceneComputes(_frame),

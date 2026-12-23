@@ -897,6 +897,7 @@ class EffectPasses extends PassSet {
         for (final a in source.agents)
           if (a.meshes.isNotEmpty && !skip.contains(a.name)) a.frozen,
       ],
+      listedSurfaces(this, source),
       seen: seen,
       cameras: post ? _cameraKeys(source) : null,
     );

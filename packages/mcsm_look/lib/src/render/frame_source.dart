@@ -218,6 +218,10 @@ abstract interface class SceneFileSource {
   /// The shown scene's file, such as `adv_forestTreehouse.scene`, or null
   /// when the source shows the slice's only scene.
   String? get scene;
+
+  /// False for a source that lists a scene before the game places its agents.
+  /// The places of its agents must not be kept for the scene.
+  bool get placed;
 }
 
 /// A frame source whose shown scene may have Enlighten data: what the
