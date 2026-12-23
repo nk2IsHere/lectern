@@ -472,7 +472,9 @@ surfaces than the last frame's make every mesh draw anew (`takeSurfaces`).
   middle of the texel, and turns it evenly to 0.38 of the light at a seam. Steps would draw rings on a large plain wall.
   What the depth cannot show, such as the foot of a wall behind a ledge, comes from the cells of the bounce light. A
   texel takes the distance to the next block that stands on its plane (`blockOpen`). Where a thing hides the middle of
-  the texel, the darkest pixel close by counts, since such a strip lies in a seam and would show as a bright line. The
+  the texel, the place as far to the other side counts. A cell can reach a little past the side of its block, and a texel
+  in this rim whose middle is hidden is at the foot of the block. Without both a strip at a seam shows as a bright line.
+  The occlusion holds the depth in units of length, while the depth of `mesh_lit` is a share of the camera's reach. The
   factor holds for the light of the surroundings. It fades out where the sun or a lamp outshines them, as it looks like
   dirt on a bright wall. `light.occlusion` is its power. Characters have the power `light.skin_occlusion` and no cells,
   as a higher one draws dark patches under the hair.
