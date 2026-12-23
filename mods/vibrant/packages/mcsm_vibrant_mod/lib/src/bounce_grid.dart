@@ -16,8 +16,9 @@ import 'package:vector_math/vector_math_64.dart';
 /// follow at [marksAt]. The first has the square roots of red, green, blue and
 /// of a sixteenth of the emission in a byte each. The second is the number of
 /// the first open side with the mask of the open sides above bit [maskAt], or
-/// [glass]. One word per side follows at [sidesAt], its cell with the side
-/// above bit [sideAt].
+/// [glass]. It has the bit [thin] when a small thing such as a button or a post
+/// stands in the cell, which fills no block. One word per side follows at
+/// [sidesAt], its cell with the side above bit [sideAt].
 class BounceGrid {
   /// The cells of [words], as [of] made them.
   BounceGrid({
@@ -41,7 +42,7 @@ class BounceGrid {
   /// The number of open sides.
   final int sides;
 
-  static const maskAt = 26, sideAt = 28, glass = 0x3ffffff;
+  static const maskAt = 26, sideAt = 28, glass = 0x3ffffff, thin = 1 << 25;
 
   int get cells => nx * ny * nz;
 
@@ -181,6 +182,24 @@ class _Builder {
   var _sums = Float32List(_fields * 65536);
   int _marks = 0;
 
+  /// The least and the greatest place of each mark's surfaces in its cell, from
+  /// 0 to 1 on each axis.
+  static const _ends = 6;
+  var _reach = Float32List(_ends * 65536);
+
+  /// The least way that the surfaces of a block take in its cell on two axes.
+  static const _wide = 0.5;
+
+  /// Whether what stands in the cell of the mark [id] fills no block.
+  bool _isThin(int id) {
+    var wide = 0;
+    for (var a = 0; a < 3; a++) {
+      final o = id * _ends + a;
+      if (_reach[o + 3] - _reach[o] >= _wide) wide++;
+    }
+    return wide < 2;
+  }
+
   /// How far inside of a surface its cell is taken, in cells.
   static const _inside = 0.3;
 
@@ -238,7 +257,19 @@ class _Builder {
               id = _markOf[c] = ++_marks;
               if (id * _fields >= _sums.length) {
                 _sums = Float32List(_sums.length * 2)..setAll(0, _sums);
+                _reach = Float32List(_reach.length * 2)..setAll(0, _reach);
               }
+              _reach.fillRange(id * _ends, id * _ends + 3, 1);
+            }
+            final e = id * _ends, reach = _reach;
+            for (var a = 0; a < 3; a++) {
+              final v = a == 0
+                  ? (x - origin.x) / cell - cx
+                  : a == 1
+                  ? (y - origin.y) / cell - cy
+                  : (z - origin.z) / cell - cz;
+              if (v < reach[e + a]) reach[e + a] = v;
+              if (v > reach[e + 3 + a]) reach[e + 3 + a] = v;
             }
             final o = id * _fields, sums = _sums;
             if (pane) {
@@ -306,7 +337,10 @@ class _Builder {
         mask |= 1 << k;
         sideWords.add(c | k << BounceGrid.sideAt);
       }
-      markWords[at + 1] = first | mask << BounceGrid.maskAt;
+      markWords[at + 1] =
+          first |
+          (_isThin(id) ? BounceGrid.thin : 0) |
+          mask << BounceGrid.maskAt;
     }
     final words = Uint32List(n + markWords.length + sideWords.length);
     for (var c = 0; c < n; c++) {

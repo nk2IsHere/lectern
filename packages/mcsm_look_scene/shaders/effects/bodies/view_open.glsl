@@ -46,12 +46,15 @@ float contactLight(float open, float strength) {
 
 #if BOUNCE
 // Returns the word of a cell of the bounce light. It has the open sides of a
-// block from bit 26 on. A cell without them has a bit for each of the 26 cells
-// around it, 1 for a block, along x first, then y and z.
+// block from bit 26 on, and bit 25 for a button or a post, which fills no block.
+// A cell without open sides has a bit for each of the 26 cells around it, 1 for a
+// block, along x first, then y and z.
 uint cellAt(ivec3 c) {
   if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(cb4.voxelCounts.xyz)))) return 0u;
   return texelFetch(giCells, c, 0).x;
 }
+
+bool isBlock(uint word) { return word >> 26 != 0u && (word >> 25 & 1u) == 0u; }
 
 // The open share of the place [p] on the side [n] by the blocks that stand on
 // the plane of the side around it. They count out of the view and behind a
@@ -68,18 +71,29 @@ float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden) {
   int u = (axis + 1) % 3, v = (axis + 2) % 3;
   vec3 at = (p - cb4.voxelOrigin.xyz) / size + n * 0.3;
   uint word = cellAt(ivec3(floor(at)));
-  if (word >> 26 != 0u) {
+  if (isBlock(word)) {
     at = (own - cb4.voxelOrigin.xyz) / size + n * 0.3;
     word = cellAt(ivec3(floor(at)));
   }
   ivec3 c = ivec3(floor(at));
   vec2 part = fract(vec2(at[u], at[v]));
-  if (word >> 26 != 0u) {
+  if (isBlock(word)) {
     ivec3 past = c;
     vec2 rim = min(part, 1.0 - part) * size;
     int side = rim.x < rim.y ? u : v;
     past[side] += at[side] - float(c[side]) < 0.5 ? -1 : 1;
-    return hidden && min(rim.x, rim.y) < 0.15 && cellAt(past) >> 26 == 0u ? 0.65 : 1.0;
+    return hidden && min(rim.x, rim.y) < 0.15 && !isBlock(cellAt(past)) ? 0.65 : 1.0;
+  }
+  if (word >> 26 != 0u) {
+    // The wall behind a button. Its word has no place for the cells around it.
+    word = 0u;
+    for (int i = 0; i < 9; i++) {
+      ivec3 way = ivec3(0);
+      way[u] = i % 3 - 1;
+      way[v] = i / 3 - 1;
+      int bit = 13 + way.x + 3 * way.y + 9 * way.z;
+      if (i != 4 && isBlock(cellAt(c + way))) word |= 1u << (bit < 13 ? bit : bit - 1);
+    }
   }
   if (word == 0u) return 1.0;
   // The bits of the cells one step along the two axes of the side, from that of

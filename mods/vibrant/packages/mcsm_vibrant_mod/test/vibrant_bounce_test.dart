@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_gi/prismarine_gi.dart' show GiMesh;
 import 'package:test/test.dart';
 
 import 'programs.dart';
@@ -145,6 +146,67 @@ scenes:
     expect(markAt(g, 4.1, 4.1, 4.1)! >> 24, 128);
     // A floor of 16 by 16 cells has an open side above and one below each.
     expect(g.sides, greaterThanOrEqualTo(2 * 2 * 16 * 16));
+  });
+
+  test('a button and a post are no blocks, unlike a wall and a step', () {
+    final box = <double>[], index = <int>[];
+    void add(List<double> lo, List<double> hi) {
+      for (var axis = 0; axis < 3; axis++) {
+        for (final side in [lo, hi]) {
+          final at = box.length ~/ 3, u = (axis + 1) % 3, v = (axis + 2) % 3;
+          for (final (a, b) in const [(0, 0), (1, 0), (1, 1), (0, 1)]) {
+            final p = [0.0, 0.0, 0.0];
+            p[axis] = side[axis];
+            p[u] = a == 0 ? lo[u] : hi[u];
+            p[v] = b == 0 ? lo[v] : hi[v];
+            box.addAll(p);
+          }
+          index.addAll(
+            identical(side, hi)
+                ? [at, at + 1, at + 2, at, at + 2, at + 3]
+                : [at, at + 2, at + 1, at, at + 3, at + 2],
+          );
+        }
+      }
+    }
+
+    // A wall whose front is at z = 1, with a button, a post and a step on it.
+    add([0, 0, 0], [8, 4, 1]);
+    add([1.31, 1.38, 1], [1.81, 1.62, 1.125]);
+    add([3.375, 1, 1], [3.625, 3, 1.25]);
+    add([5, 1, 1], [6, 2, 1.5]);
+    final g = BounceGrid.of([
+      GiMesh(
+        positions: Float32List.fromList(box),
+        indices: Uint32List.fromList(index),
+      ),
+    ])!;
+    expect(g.cell, 0.5);
+    int? sides(double x, double y, double z) {
+      final cx = ((x - g.origin.x) / g.cell).floor();
+      final cy = ((y - g.origin.y) / g.cell).floor();
+      final cz = ((z - g.origin.z) / g.cell).floor();
+      final mark = g.words[cx + g.nx * (cy + g.ny * cz)] >> 8;
+      return mark == 0 ? null : g.words[g.marksAt + (mark - 1) * 2 + 1];
+    }
+
+    var small = 0;
+    for (final (x, y) in const [
+      (1.25, 1.25), (1.75, 1.25), (1.25, 1.75), (1.75, 1.75), //
+      (3.25, 1.25), (3.25, 2.25), (3.75, 2.25), //
+    ]) {
+      final word = sides(x, y, 1.2);
+      if (word == null) continue;
+      small++;
+      expect(word & BounceGrid.thin, isNot(0), reason: '$x $y');
+    }
+    expect(small, greaterThan(0));
+    for (final (x, y, z) in const [
+      (2.25, 2.25, 0.8), (0.2, 0.2, 0.8), (1.6, 1.5, 0.8), //
+      (5.25, 1.25, 1.2), (5.75, 1.75, 1.2), //
+    ]) {
+      expect(sides(x, y, z)! & BounceGrid.thin, 0, reason: '$x $y $z');
+    }
   });
 
   test('a pane has a mark without sides and the sky has none', () {

@@ -54,7 +54,7 @@ Meets marchCells(vec3 start, vec3 dir, float most) {
         uint open = sides >> 26;
         m.away = t;
         m.mark = mark;
-        if ((open >> k & 1u) != 0u) m.side = int((sides & GLASS) + uint(bitCount(open & ((1u << k) - 1u))));
+        if ((open >> k & 1u) != 0u) m.side = int((sides & 0x1ffffffu) + uint(bitCount(open & ((1u << k) - 1u))));
         return m;
       }
       // A pane of one or two cells tints the light once.
