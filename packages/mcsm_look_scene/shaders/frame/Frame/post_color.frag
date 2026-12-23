@@ -156,16 +156,18 @@ vec3 lookGrade(vec3 c, bool display, float most) {
   float t = 0.18 * pow(l / 0.18, cb1.rgbToe[3].w);
   float bend = cb1.rgbShoulder[0].w, room = most - bend;
   // More colour is for dull ones. A pure one would lose its weakest channels,
-  // which turns a bright teal lamp green.
+  // which turns a bright teal lamp green. The even share of a bright pure
+  // colour would add white to it, which turns red pink.
   float strong = max(c.r, max(c.g, c.b));
   float pure = (strong - min(c.r, min(c.g, c.b))) / max(strong, 1e-5);
-  float more = cb1.vignette.w > 1.0 ? mix(cb1.vignette.w, 1.0, pure * pure * pure) : cb1.vignette.w;
+  pure *= pure * pure;
+  float more = cb1.vignette.w > 1.0 ? mix(cb1.vignette.w, 1.0, pure) : cb1.vignette.w;
   c = max(mix(vec3(t), c * (t / l), more), 0.0);
   float white = lookBend(vec3(t), bend, room).x;
   vec3 even = c * (white / t);
   float top = max(even.r, max(even.g, even.b));
   if (top > most) even = mix(vec3(white), even, (most - white) / (top - white));
-  c = mix(even, lookBend(c, bend, room), 0.88);
+  c = mix(even, lookBend(c, bend, room), mix(0.88, 1.0, pure));
   vec3 lift = vec3(cb1.rgbShoulder[1].w, cb1.rgbShoulder[2].w, cb1.rgbShoulder[3].w);
   c = lift + c * (1.0 - lift);
   if (display) {
