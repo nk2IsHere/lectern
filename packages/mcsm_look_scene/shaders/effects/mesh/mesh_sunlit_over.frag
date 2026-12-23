@@ -3,10 +3,11 @@
 // vertex mesh/mesh_four_lights.vert
 // The pixel stage of what a look draws over the opaque sets of a scene with
 // baked light that it lights anew. KIND 0 is water, clear in the shallows and
-// deep blue over far ground, 1 a pane of glass that bends and mirrors the
-// scene and 2 the reflection of the drawn scene in a set that is smooth, which
-// takes the place of the plain sky in that set (mesh_sunlit.frag). The colour
-// is in display values and multiplied by the alpha.
+// deep blue over far ground, 1 a pane of glass that mirrors the scene and
+// colours what is behind it and 2 the reflection of the drawn scene in a set
+// that is smooth, which takes the place of the plain sky in that set
+// (mesh_sunlit.frag). The colour is in display values and multiplied by the
+// alpha.
 // static KIND 0 1 2
 #include "bodies/scene/pulled_materials.glsl"
 layout(location = 14) flat in uvec4 vPulledMaterial;
@@ -66,6 +67,10 @@ vec4 mistHere(float depth) {
   return vec4(mist, clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
                         material_params.fog_color.a * material_params.misc.z);
 }
+
+// 1 for a side at a flat angle to the view. The rays of two of its texels meet
+// far away from each other, which would draw the texels as a pattern.
+float skimsAt(vec3 side, vec3 toEye) { return 1.0 - smoothstep(0.25, 0.65, dot(side, toEye)); }
 
 // Writes the light [own] with the share [passes] of [behind]. The frame holds
 // the scene with the blended sets behind this one, thus the blend keeps the
@@ -218,7 +223,7 @@ void main() {
   if (!front) side = -side;
   float a = material_params.misc.w > 0.5 ? d.a * vc.a * material_params.lm.z : 1.0;
   if (material_params.mode.z > 0.5 && a <= material_params.lm.y) discard;
-  float f0 = material_params.aux.w, most = material_params.spec_color.w / 1080.0;
+  float f0 = material_params.aux.w;
   LitGrid g = sunlitGrid(uv, diffuseSize(), p);
   vec2 per = sunlitCells(g);
   vec3 cell = mix(sunlitCell(g, per, p), p, smoothstep(0.7, 1.4, g.footprint));
@@ -228,11 +233,6 @@ void main() {
   vec3 lean = vec3(litNoise(cellAt), litNoise(cellAt + 17.0), litNoise(cellAt + 31.0)) - 0.5;
   lean = lean * 0.05 + 0.012 * sin(p.yzx * vec3(5.1, 4.3, 4.7) + 6.2831 * lean);
   vec3 normal = normalize(side + lean - side * dot(lean, side));
-  vec3 bend = normal - side;
-  vec2 across = vec2(dot(bend, normalize(seen.right.xyz)), -dot(bend, normalize(seen.up.xyz))) * 50.0;
-  across *= most / max(1.0, length(across)) / max(1.0, away * 0.1);
-  vec2 bent = clamp(at + across * vec2(seen.up.w / seen.right.w, 1.0), vec2(0.0), vec2(1.0));
-  if (!front || groundAt(bent) < depth) bent = at;
 
   vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
   vec4 around = aroundHere(side, lit);
@@ -240,8 +240,12 @@ void main() {
   LampSum blocks = sunlitLamps(cell, vec3(0.0), vec3(0.0), side, side, normal, toEye, vec3(f0), 0.1, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
-  vec3 to = reflect(-toEye, normal);
-  vec4 mirrored = mirror > 0.01 ? mirrorOver(p + side * 0.02, to, side, 0.01, 0.75) : vec4(0.0);
+  // A side mirrors in one flat direction with one ray for each texel, as a
+  // smooth set does.
+  vec2 middle = (floor(g.at) + 0.5 - g.at) * (1.0 - max(smoothstep(0.5, 1.0, g.footprint), skimsAt(side, toEye)));
+  vec3 from = p + g.u * middle.x + g.v * middle.y;
+  vec3 to = reflect(normalize(from - seen.eye.xyz), side);
+  vec4 mirrored = mirror > 0.01 ? mirrorOver(from + side * 0.02, to, side, 0.01, 0.75) : vec4(0.0);
   vec3 reflected = mix(sunlitSky(to) * around.w, mirrored.rgb, mirrored.w);
   vec3 flash = min(sunlitHighlight(vec3(f0), 0.12, normal, toEye, l) * sun * open + blocks.specular, vec3(2.0));
   // The light that the pane has of its own in the shipped look, from the
@@ -258,7 +262,9 @@ void main() {
   // The pane takes the light from what is behind by its own colour.
   vec3 hue = d.rgb / max(max(d.r, max(d.g, d.b)), 0.001);
   vec3 passes = (1.0 - a) * (1.0 - mirror) * mix(vec3(1.0), hue, 0.35 * smoothstep(0.02, 0.3, a));
-  writeOver(shades * a * (1.0 - mirror) + reflected * mirror + flash, behindAt(bent, 0.0), passes, at, depth, lit4.a, 1.0);
+  // The pane does not shift what is behind it. The copy of the scene has no
+  // panes and no water, thus a shifted one is wrong behind a second pane.
+  writeOver(shades * a * (1.0 - mirror) + reflected * mirror + flash, behindAt(at, 0.0), passes, at, depth, lit4.a, 1.0);
 
 #else
   float a = d.a * vc.a * material_params.lm.z;
@@ -279,9 +285,8 @@ void main() {
   float drawn = (1.0 - smoothstep(0.55, 0.75, roughness)) * smoothstep(0.02, 0.06, max(share.r, max(share.g, share.b)));
   if (drawn <= 0.0 || dot(side, toEye) <= 0.0) discard;
   // One ray for each texel, from its middle, as far as the texel is larger
-  // than a pixel. At a flat angle the rays of two texels meet far away from each
-  // other, which would draw the texels as a pattern.
-  float skims = 1.0 - smoothstep(0.25, 0.65, dot(side, toEye));
+  // than a pixel.
+  float skims = skimsAt(side, toEye);
   vec3 from = mix(p + g.u * (cell.x - g.at.x) + g.v * (cell.y - g.at.y), p, max(smoothstep(0.5, 1.0, g.footprint), skims));
   vec3 look = normalize(from - seen.eye.xyz), to = reflect(look, side);
   vec4 mirrored = mirrorOver(from + side * (0.01 + 0.002 * away), to, side, roughness * roughness * 0.6, 1.0);

@@ -648,9 +648,11 @@ they never need. Every other set draws with the form 0.
     the haze and the air end at it. So does a set of blocks that the game draws a little see-through, such as the ground
     of the temple hub, over which the haze of the sky behind lay before. The mood's `water`
     values hold. `materials.yml` has the others.
-  - Glass bends and mirrors the scene. A pane whose `glass` has a `shadow` draws into the target `sun_glass` beside the
-    sun's near map and colours the light behind it. A pane shows the light that it has in the original game where that
-    is stronger than the look's, as glass can glow or stand for a window of a bright day.
+  - Glass mirrors the scene, in one flat direction for a side and one ray for a texel, and does not shift what is behind
+    it. The copy of the opaque scene lacks the panes in between, thus a shift would emboss the things behind two panes.
+    `refraction` in `materials.yml` holds for S2 alone. A pane whose `glass` has a `shadow` draws into the target
+    `sun_glass` beside the sun's near map and colours the light behind it. A pane shows the light that it has in the
+    original game where that is stronger than the look's, as glass can glow or stand for a window of a bright day.
   - Where the look gives water nearly no light, as under the moon, it keeps the original's in a deep blue.
   - A smooth opaque set, such as a metal, polished stone or a window, draws a second time over itself with one ray per
     texel. It takes the place of the plain sky in the first draw.

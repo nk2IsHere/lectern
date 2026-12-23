@@ -506,8 +506,8 @@ abstract final class OverMembers {
     ..[SunlitMembers.third] = (_bits(v.texture, 8) | _bits(v.deep, 8) << 8)
         .toDouble();
 
-  /// Writes the pane [v] into [params].
-  static void writeGlass(GlassValues v, Float32List params) => params
-    ..[SunlitMembers.dark] = v.reflectance
-    ..[SunlitMembers.bright] = v.refraction;
+  /// Writes the reflectance of the pane [v] into [params]. A relit pane does
+  /// not shift the scene behind it.
+  static void writeGlass(GlassValues v, Float32List params) =>
+      params[SunlitMembers.dark] = v.reflectance;
 }
