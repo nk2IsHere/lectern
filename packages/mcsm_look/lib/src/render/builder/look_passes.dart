@@ -99,6 +99,7 @@ part 'look_shadow_masks.dart';
 part 'look_shadow_plan.dart';
 part 'look_steady.dart';
 part 'look_sky.dart';
+part 'look_sun_casters.dart';
 part 'look_sunlit.dart';
 part 'look_text_plan.dart';
 part 'look_textures.dart';

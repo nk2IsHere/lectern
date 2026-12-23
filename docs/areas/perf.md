@@ -151,8 +151,10 @@ byte (`route_plan --digests`).
   the ranges whose joints changed (`_HeldJoints`). An agent without a casting light makes no caster box. Glow, text
   and particle draws are kept by role while their inputs hold (`_GlowKept`, `_TextPart`). S1's emitters are records of
   a store of their own (`EmitterStore`), stepped only when marked as updated, with their worlds from the sim store's
-  `Placement`. S2's live particles are records of a store of their own (`ParticleStore`) and a chunk system
-  (`BucketStep`) simulates their buckets.
+  `Placement`. The sets that cast for the sun and the lamps of a look are listed once a frame with their spheres. A
+  lamp finds the sets of all its faces in one walk of that list. A face makes its draws only in a frame that draws its
+  map (`look_sun_casters.dart`). S2's live particles are records of a store of their own (`ParticleStore`) and a chunk
+  system (`BucketStep`) simulates their buckets.
 - **Pulled passes.** The G-buffer's opaque batches, the key light's casters, S2's local lights and S1's main and
   occlusion passes go as rows that the GPU culls. A pass keeps its rows at places from frame to frame and writes only
   the rows that changed; the object and material rows are shared by the passes of a frame

@@ -115,6 +115,9 @@ final class _Lamps {
   final eye = Float64List(3);
   int frame = -2, sinceCheck = 0;
 
+  /// The scratch of [_TtLamps._checkLamps].
+  var places = Float64List(3 * 64);
+
   /// The factor of the reach of every lamp.
   double wide = 1;
 }
@@ -216,7 +219,7 @@ extension _TtLamps on LookPasses {
       }
     }
     if (moved || all.length != l.last || ++l.sinceCheck > 15) {
-      _checkLamps(all, frame);
+      _checkLamps(l, frame);
       l
         ..last = all.length
         ..sinceCheck = 0;
@@ -253,29 +256,46 @@ extension _TtLamps on LookPasses {
 
   /// Looks for lamps in the same place and for lights of the scene beside a
   /// lamp.
-  void _checkLamps(List<_Lamp> all, LookFrame frame) {
-    final lights = frame.lights;
+  void _checkLamps(_Lamps l, LookFrame frame) {
+    final all = l.all, lights = frame.lights;
+    // The places in one list, those of the lights after those of the lamps.
+    final room = 3 * (all.length + lights.length);
+    // alloc: more lamps than in any frame before
+    if (l.places.length < room) l.places = Float64List(2 * room);
+    final at = l.places, first = 3 * all.length;
+    var end = first;
+    for (var k = 0; k < lights.length; k++) {
+      final s = lights[k];
+      if (!s.on || s.maxDistance > _lampPlacedReach) continue;
+      final q = s.position;
+      at[end] = q.x;
+      at[end + 1] = q.y;
+      at[end + 2] = q.z;
+      end += 3;
+    }
     for (var i = 0; i < all.length; i++) {
-      final p = all[i].place;
-      all[i].twin = false;
-      for (var k = 0; k < i && !all[i].twin; k++) {
-        final q = all[k].place;
-        final x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2];
-        final high = identical(all[k].values, all[i].values)
+      final lamp = all[i], p = lamp.place;
+      final px = p[0], py = p[1], pz = p[2];
+      at[3 * i] = px;
+      at[3 * i + 1] = py;
+      at[3 * i + 2] = pz;
+      lamp.twin = false;
+      for (var k = 0; k < i; k++) {
+        final x = px - at[3 * k], z = pz - at[3 * k + 2];
+        if (!(x * x + z * z < _lampApart * _lampApart)) continue;
+        final other = all[k];
+        final high = identical(other.values, lamp.values)
             ? _lampStack
             : _lampApart;
-        all[i].twin =
-            !all[k].twin &&
-            x * x + z * z < _lampApart * _lampApart &&
-            y.abs() < high;
+        if (!other.twin && (py - at[3 * k + 1]).abs() < high) {
+          lamp.twin = true;
+          break;
+        }
       }
-      all[i].beside = false;
-      for (var k = 0; k < lights.length && !all[i].beside; k++) {
-        final s = lights[k];
-        if (!s.on || s.maxDistance > _lampPlacedReach) continue;
-        final q = s.position;
-        final x = p[0] - q.x, y = p[1] - q.y, z = p[2] - q.z;
-        all[i].beside = x * x + y * y + z * z < _lampPlaced * _lampPlaced;
+      lamp.beside = false;
+      for (var k = first; k < end && !lamp.beside; k += 3) {
+        final x = px - at[k], y = py - at[k + 1], z = pz - at[k + 2];
+        lamp.beside = x * x + y * y + z * z < _lampPlaced * _lampPlaced;
       }
     }
   }
@@ -395,7 +415,6 @@ extension _TtLamps on LookPasses {
   void _lampPassesInto(
     List<PassPlan> passes,
     _Sunlit lit,
-    List<_ShadowAgent> agents,
     Map<String, TargetSpec> targets,
   ) {
     final l = lit.lamps;
@@ -417,17 +436,23 @@ extension _TtLamps on LookPasses {
       if (lamp == null) continue;
       final fresh = !identical(l.drawn[s], lamp);
       l.drawn[s] = lamp;
+      var open = 0;
       for (var f = 0; f < _lampFaces; f++) {
         // The light of a lamp in a wall reaches 75 degrees to its sides, and
         // the corner of a face is 55 degrees from its middle.
         final along = lamp.toward[f >> 1] * (f.isEven ? 1 : -1);
-        if (lamp.wall && along < -0.65) continue;
+        if (!lamp.wall || along >= -0.65) open |= 1 << f;
+      }
+      final reach = lamp.values.reach * l.wide;
+      _listFaces(l.faces, s, lamp, open, reach, lit.casters);
+      for (var f = 0; f < _lampFaces; f++) {
+        if ((open >> f) & 1 == 0) continue;
         for (var m = 0; m < 2; m++) {
           final k = s * _lampFaces + f + m * _stillLayers, map = l.faces[k];
           if (fresh) _fitFace(lamp, f, map, l.wide);
-          if (_drawsFace(lamp, f, k, map, agents, l.wide, fresh: fresh)) {
-            passes.add(_facePass(k, map));
-          }
+          // The map of what moves is new in every frame.
+          final holds = !fresh && (m == 0 || map.casters.isEmpty);
+          if (map.end(holds: holds)) passes.add(_facePass(k, map));
         }
       }
     }
@@ -462,72 +487,9 @@ extension _TtLamps on LookPasses {
     m[12 + r] = plus - by * q[a];
   }
 
-  /// Fills the draws of layer [k], the face [f] of [lamp], and returns whether
-  /// they must be drawn.
-  bool _drawsFace(
-    _Lamp lamp,
-    int f,
-    int k,
-    _SunMap map,
-    List<_ShadowAgent> agents,
-    double wide, {
-    required bool fresh,
-  }) {
-    final q = lamp.place, reach = lamp.values.reach * wide;
-    final sets = map.sets;
-    final axis = f >> 1, u = (axis + 1) % 3, v = (axis + 2) % 3;
-    final side = f.isEven ? 1.0 : -1.0, d = _three;
-    final still = k < _stillLayers;
-    map.draws.clear();
-    map.onces.clear();
-    var n = 0, same = !fresh;
-    for (var ai = 0; ai < agents.length; ai++) {
-      final a = agents[ai], w = a.world!;
-      if (a.rests != still) continue;
-      for (var si = 0; si < a.sets.length; si++) {
-        final set = a.sets[si];
-        if (set.hull || !_castsSun(set)) continue;
-        final c = set.tt.sphereCenter;
-        for (var i = 0; i < 3; i++) {
-          d[i] =
-              c.x * w[i] + c.y * w[4 + i] + c.z * w[8 + i] + w[12 + i] - q[i];
-        }
-        final r = set.tt.sphereRadius * a.reach;
-        final ma = d[axis] * side, slack = r * 1.42;
-        if (ma < -r || ma - r > reach) continue;
-        if (d[u].abs() - slack > ma || d[v].abs() - slack > ma) continue;
-        if (n == sets.length) {
-          // alloc: a set more than before
-          sets.add(set.draw);
-          same = false;
-        } else if (!identical(sets[n], set.draw)) {
-          if (!_TtSunlit._sameShape(sets[n], set.draw)) same = false;
-          sets[n] = set.draw;
-        }
-        n++;
-        final m = _casterDraw(
-          set,
-          _TtShadowPlan._maxCasters + _sunMaps.length + k,
-          0,
-          0,
-          map.toNdc,
-          map.eye,
-          size: _lampTexels,
-        );
-        map.draws.add(m.draw!);
-        map.onces.add(m.once = _onceKept(m.draw!, m.once));
-      }
-    }
-    if (n != sets.length) {
-      sets.length = n;
-      same = false;
-    }
-    if (!still && n > 0) same = false;
-    map.age = same && map.age < _sunRests ? map.age + 1 : 0;
-    return map.age < _sunAgain || LookPasses.wholePlans;
-  }
-
   RenderPassPlan _facePass(int k, _SunMap map) {
+    final i = _TtShadowPlan._maxCasters + _sunMaps.length + k;
+    _drawCasters(map, map.casters, i, _lampTexels);
     if (map.colors == null) _faceTargets(map, k);
     return _pass(
       _lampPasses[k],
