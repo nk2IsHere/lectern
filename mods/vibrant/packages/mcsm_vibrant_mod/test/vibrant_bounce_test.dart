@@ -7,6 +7,7 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_gi/prismarine_gi.dart' show GiMesh;
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math_64.dart' show Vector3;
 
 import 'programs.dart';
 
@@ -228,22 +229,40 @@ scenes:
       place('far', 900, 300, 900),
       place('set', 0, 0, 0),
     ];
-    final box = playedBox(people, 10000000)!;
+    final box = playedBox(people)!;
     expect(box[3], lessThan(60));
     expect(box[0], lessThan(0));
-    expect(playedBox(people.sublist(0, 4), 10000000), isNull);
-    // Clouds make the part wider as long as its cells stay small.
-    final sky = [
-      ...people,
-      for (var i = 0; i < 8; i++)
-        place('obj_skydomeCloudGroup$i', 400, 90, 400),
-    ];
-    double cell(List<double> b, int most) =>
-        BounceGrid.cellOf(b[3] - b[0], b[4] - b[1], b[5] - b[2], most);
-    expect(playedBox(sky, 1 << 40)![3], greaterThan(400));
-    final cut = playedBox(sky, 10000000)!;
-    expect(cut[3], inExclusiveRange(box[3], 414));
-    expect(cell(cut, 10000000), 1);
+    expect(playedBox(people.sublist(0, 4)), isNull);
+  });
+
+  test('a part grows as far as its cells allow and ends inside of a wall', () {
+    // A floor of 40 by 40 units
+    final floor = GiMesh(
+      positions: Float32List.fromList([
+        -20, 0, -20, -20, 0, 20, 20, 0, 20, 20, 0, -20, //
+      ]),
+      indices: Uint32List.fromList([0, 1, 2, 0, 2, 3]),
+      color: const [1, 1, 1, 1],
+    );
+    BounceGrid cut(int most, {bool grows = true}) => BounceGrid.of(
+      [floor],
+      min: Vector3(-5, -5, -5),
+      max: Vector3(5, 5, 5),
+      most: most,
+      grows: grows,
+    )!;
+    final small = cut(25 * 25 * 25, grows: false);
+    expect((small.cell, small.nx), (0.5, 25));
+    // A cut face has the end of the light in front of it.
+    expect((small.low.x, small.high.x), (0, 0));
+    expect((small.low.y, small.high.y), (0, 0));
+    final wide = cut(25 * 25 * 25);
+    expect(wide.cell, 0.5);
+    expect(wide.nx, greaterThan(40));
+    expect(wide.cells, lessThanOrEqualTo(25 * 25 * 25));
+    // The whole floor has all of the light up to its edge.
+    final whole = cut(100000);
+    expect((whole.low.x, whole.high.z), (-20, 20));
   });
 
   test('the scene file gives the places, whatever the game moves', () {

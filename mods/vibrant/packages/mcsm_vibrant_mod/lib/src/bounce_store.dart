@@ -20,7 +20,7 @@ class BounceStore {
 
   /// The form of the files and of the cells in them. Another one leaves the
   /// files of the last behind, which [write] deletes.
-  static const version = 4;
+  static const version = 5;
 
   /// The bytes of all files at most. The oldest go first.
   static const most = 256 * 1024 * 1024;
@@ -29,7 +29,7 @@ class BounceStore {
   static const spare = 5 * 1024 * 1024 * 1024;
 
   /// The numbers before the words of a file.
-  static const _counts = 14, _places = 8, _magic = 0x43454c4c;
+  static const _counts = 14, _places = 14, _magic = 0x43454c4c;
 
   static final _zip = ZLibCodec(level: 1);
 
@@ -44,7 +44,9 @@ class BounceStore {
     void add(int v) => h = (h ^ v) * 0x100000001b3;
     void words(TypedData v) => Uint32List.sublistView(v).forEach(add);
     set.materialsText.codeUnits.forEach(add);
-    if (set.box case final b?) words(Float32List.fromList(b));
+    for (final v in boxOf(set) ?? const <num>[]) {
+      words(Float32List(1)..[0] = v.toDouble());
+    }
     add(set.cells);
     add(set.probes);
     add(sliceGameFile(set.folder, 'scenes/${set.scene}.fscene')?.length ?? 0);
@@ -84,6 +86,8 @@ class BounceStore {
         marksAt: n[5],
         sidesAt: n[6],
         sides: n[7],
+        low: Vector3(p[8], p[9], p[10]),
+        high: Vector3(p[11], p[12], p[13]),
       );
       return (
         grid: grid,
@@ -120,7 +124,8 @@ class BounceStore {
     ]);
     final places = Float64List.fromList([
       g.origin.x, g.origin.y, g.origin.z, g.cell, //
-      v.probeOrigin.x, v.probeOrigin.y, v.probeOrigin.z, v.spacing,
+      v.probeOrigin.x, v.probeOrigin.y, v.probeOrigin.z, v.spacing, //
+      g.low.x, g.low.y, g.low.z, g.high.x, g.high.y, g.high.z,
     ]);
     final all = BytesBuilder(copy: false);
     for (final TypedData d in [head, places, g.words, v.probes]) {

@@ -11,14 +11,20 @@ const int SIDES_ROW = 2048;
 #define BOUNCE_SKY cb4.rayRotation[0]
 // How much of this light the scene has, from 0 for that of the scene itself
 #define BOUNCE_IN cb4.rayRotation[1].x
+// The lowest and the highest place with the whole of this light, and the units
+// behind them in which it ends
+#define BOUNCE_LOW cb4.rayRotation[1].yzw
+#define BOUNCE_HIGH cb4.rayRotation[2].xyz
+#define BOUNCE_ENDS cb4.rayRotation[2].w
 
 // How much of this light the place [p] has. Outside of the cells nothing is
-// known of the walls around it, thus the light of the scene itself comes back
-// within a few units.
+// known of the walls around it, thus the light of the scene itself comes back.
+// Where the cells end in the middle of a wall it does so in front of that place,
+// as a wall without cells has no light at all.
 float bounceAt(vec3 p) {
   if (BOUNCE_IN <= 0.0) return 0.0;
-  vec3 at = p - cb4.voxelOrigin.xyz, past = max(-at, at - cb4.voxelCounts.xyz * cb4.voxelOrigin.w);
-  return BOUNCE_IN * (1.0 - smoothstep(0.0, 4.0, max(past.x, max(past.y, past.z))));
+  vec3 past = max(BOUNCE_LOW - p, p - BOUNCE_HIGH);
+  return BOUNCE_IN * (1.0 - smoothstep(0.0, BOUNCE_ENDS, max(past.x, max(past.y, past.z))));
 }
 
 // Returns the number of side [k] of cell [c], or -1 for a cell without that side.

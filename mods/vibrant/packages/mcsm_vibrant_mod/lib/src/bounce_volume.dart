@@ -10,12 +10,14 @@ import 'package:prismarine_assets/prismarine_assets.dart' show readKtx2;
 import 'package:prismarine_gi/prismarine_gi.dart';
 import 'package:vector_math/vector_math_64.dart';
 
+import 'bounce_boxes.g.dart';
 import 'bounce_grid.dart';
 import 'bounce_store.dart';
 import 'material_table.dart';
 
 /// The parts that the copy of a scene is built from. An isolate can receive it.
-/// Without a [box] the scene file gives the part that is cut ([playedBox]).
+/// Without a [box] the part that is cut is the one of [bounceBoxes], or for a
+/// scene that has none there the one that its file gives ([playedBox]).
 typedef BounceSet = ({
   String scene,
   String folder,
@@ -45,6 +47,23 @@ Future<BounceCopy?> loadBounceCopy(BounceSet set, BounceStore files) async {
 /// Builds the copy of [set] or returns null for a scene without a mesh in its
 /// box. The text of the materials file gives the light that a block emits.
 BounceCopy? buildBounceCopy(BounceSet set) {
+  final known = boxOf(set);
+  final played = playedBox(scenePlaces(set.folder, set.scene));
+  final grid = _gridOf(set, known ?? played, grows: known == null);
+  if (grid == null) return null;
+  final probes = _probesOf(grid, played, set.probes);
+  return probes.activeCount == 0 ? null : (grid: grid, probes: probes);
+}
+
+/// The box that [set] or the table of measured ones gives its scene.
+List<num>? boxOf(BounceSet set) => set.box ?? bounceBoxes[set.scene];
+
+// alloc-cold: for a tool.
+/// Cuts the whole scene of [set], for a tool that measures its box.
+BounceGrid? wholeGridOf(BounceSet set) => _gridOf(set, null, grows: false);
+
+// alloc-cold: once per scene.
+BounceGrid? _gridOf(BounceSet set, List<num>? b, {required bool grows}) {
   final table = MaterialTable.read(set.materialsText);
   final textures = <String, GiTexture?>{};
   final meshes = <GiMesh>[], panes = <GiMesh>[];
@@ -52,20 +71,16 @@ BounceCopy? buildBounceCopy(BounceSet set) {
     _meshesOf(set.folder, m, table, textures, meshes, panes);
   }
   if (meshes.isEmpty) return null;
-  final places = set.box != null
-      ? const <ScenePlace>[]
-      : scenePlaces(set.folder, set.scene);
-  final b = set.box ?? playedBox(places, set.cells);
-  final grid = BounceGrid.of(
+  Vector3 at(int i) =>
+      Vector3(b![i].toDouble(), b[i + 1].toDouble(), b[i + 2].toDouble());
+  return BounceGrid.of(
     meshes,
     panes: panes,
-    min: b == null ? null : Vector3(b[0], b[1], b[2]),
-    max: b == null ? null : Vector3(b[3], b[4], b[5]),
+    min: b == null ? null : at(0),
+    max: b == null ? null : at(3),
     most: set.cells,
+    grows: grows,
   );
-  if (grid == null) return null;
-  final probes = _probesOf(grid, set.probes);
-  return probes.activeCount == 0 ? null : (grid: grid, probes: probes);
 }
 
 /// The name and the place of an agent.
@@ -117,38 +132,11 @@ Matrix4 _placeOf(Object? transform) {
   );
 }
 
-/// What stands far out of the play in a scene file, the sky, the painted
-/// backgrounds and the light rigs, which the game moves to its characters.
-final _farOut = RegExp(
-  '^(lightrig|(char|cam)LightComposer|module)_|sky|cloud|_cld_|matte',
-  caseSensitive: false,
-);
-
 // alloc-cold: once per scene.
 /// Returns the lowest and the highest corner of the part of a scene that its
 /// play uses, from the [places] of its agents, such as people, lamps and
 /// cameras. The set around it is a backdrop. Null for a scene with few of them.
-/// Where only what stands far out makes the cells larger than [most] of them
-/// allow, the part is cut to the size that has cells half as wide.
-List<double>? playedBox(List<ScenePlace> places, int most) {
-  final wide = _boxOf(places);
-  if (wide == null) return null;
-  final core = _boxOf(places.where((p) => !_farOut.hasMatch(p.name)));
-  double cell(List<double> b) =>
-      BounceGrid.cellOf(b[3] - b[0], b[4] - b[1], b[5] - b[2], most);
-  final first = cell(wide);
-  if (core == null || cell(core) >= first) return wide;
-  for (var share = 19; share > 0; share--) {
-    final b = [
-      for (var i = 0; i < 6; i++)
-        (core[i] + (wide[i] - core[i]) * share / 20).roundToDouble(),
-    ];
-    if (cell(b) < first) return b;
-  }
-  return core;
-}
-
-List<double>? _boxOf(Iterable<ScenePlace> places) {
+List<double>? playedBox(Iterable<ScenePlace> places) {
   final by = [<double>[], <double>[], <double>[]];
   for (final (name: _, :at) in places) {
     // What stands in the origin has no place of its own.
@@ -180,10 +168,23 @@ const _margin = 14.0;
 const _leastSpacing = 1.5;
 
 // alloc-cold: as above.
-/// A regular grid of at most [most] probes over [g]. A probe in a block moves
-/// out of it or is off.
-GiVolume _probesOf(BounceGrid g, int most) {
-  final sx = g.nx * g.cell, sy = g.ny * g.cell, sz = g.nz * g.cell;
+/// A regular grid of at most [most] probes over the part of [g] in the box
+/// [played], or over all of it. The probes light characters, and over a whole
+/// town they would be too far apart for them. A probe in a block moves out of it
+/// or is off.
+GiVolume _probesOf(BounceGrid g, List<double>? played, int most) {
+  final low = g.origin.clone();
+  final high = g.origin + Vector3(g.nx * g.cell, g.ny * g.cell, g.nz * g.cell);
+  if (played case [final x, final y, final z, final u, final v, final w]) {
+    final from = Vector3(x, y, z)..clamp(low, high);
+    final to = Vector3(u, v, w)..clamp(low, high);
+    final size = to - from;
+    if (size.x > 0 && size.y > 0 && size.z > 0) {
+      low.setFrom(from);
+      high.setFrom(to);
+    }
+  }
+  final Vector3(x: sx, y: sy, z: sz) = high - low;
   var spacing = math.max(
     _leastSpacing,
     math.pow(sx * sy * sz / most, 1 / 3).toDouble(),
@@ -194,9 +195,9 @@ GiVolume _probesOf(BounceGrid g, int most) {
   }
   final px = count(sx), py = count(sy), pz = count(sz), n = px * py * pz;
   final first = Vector3(
-    g.origin.x + (sx - (px - 1) * spacing) / 2,
-    g.origin.y + (sy - (py - 1) * spacing) / 2,
-    g.origin.z + (sz - (pz - 1) * spacing) / 2,
+    low.x + (sx - (px - 1) * spacing) / 2,
+    low.y + (sy - (py - 1) * spacing) / 2,
+    low.z + (sz - (pz - 1) * spacing) / 2,
   );
   final moves = Float32List(n * 4), active = <int>[];
   for (var i = 0; i < n; i++) {

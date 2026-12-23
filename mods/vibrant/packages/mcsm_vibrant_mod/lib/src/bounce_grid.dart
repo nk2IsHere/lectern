@@ -30,6 +30,8 @@ class BounceGrid {
     required this.marksAt,
     required this.sidesAt,
     required this.sides,
+    required this.low,
+    required this.high,
   });
 
   final Vector3 origin;
@@ -40,6 +42,12 @@ class BounceGrid {
 
   /// The number of open sides.
   final int sides;
+
+  /// The lowest and the highest place with the whole light of the cells. It ends
+  /// within [ends] units behind them, which are inside of the cells where these
+  /// cut the scene.
+  final Vector3 low, high;
+  static const ends = 8.0;
 
   static const maskAt = 26, sideAt = 28, glass = 0x3ffffff;
 
@@ -60,7 +68,9 @@ class BounceGrid {
   // alloc-cold: once per scene, in an isolate of its own.
   /// Cuts the part of [meshes] between [min] and [max] into at most about
   /// [most] cells of a half, one or two units, the smallest that fits the whole
-  /// part, as the meshes that a scene shows change with its story. A mesh of
+  /// part, as the meshes that a scene shows change with its story. A part that
+  /// [grows] then takes in as much around it as these cells still allow, since a
+  /// wall in the view without cells has the light of the scene itself. A mesh of
   /// [panes] lets the light through and tints it. Returns null without a mesh
   /// there.
   static BounceGrid? of(
@@ -69,16 +79,34 @@ class BounceGrid {
     Vector3? min,
     Vector3? max,
     int most = 6000000,
+    bool grows = false,
   }) {
     final lo = Vector3.all(double.infinity), hi = Vector3.all(-double.infinity);
     for (final m in meshes) {
       m.bounds(lo, hi);
     }
-    if (min != null) Vector3.max(lo, min, lo);
-    if (max != null) Vector3.min(hi, max, hi);
-    if (!(lo.x <= hi.x && lo.y <= hi.y && lo.z <= hi.z)) return null;
+    final first = lo.clone(), last = hi.clone();
     final size = (max ?? hi) - (min ?? lo);
     final cell = cellOf(size.x, size.y, size.z, most);
+    void clip(double more) {
+      final m = Vector3.all(more);
+      if (min != null) Vector3.max(first, min - m, lo);
+      if (max != null) Vector3.min(last, max + m, hi);
+    }
+
+    clip(0);
+    if (!(lo.x <= hi.x && lo.y <= hi.y && lo.z <= hi.z)) return null;
+    if (grows) {
+      var more = 0.0;
+      for (var step = 1024.0; step >= 1; step /= 2) {
+        clip(more + step);
+        final all = hi - lo;
+        final n =
+            _count(all.x, cell) * _count(all.y, cell) * _count(all.z, cell);
+        if (n <= most) more += step;
+      }
+      clip(more);
+    }
     int count(int axis) => _count(hi[axis] - lo[axis], cell);
     // Two free cells on each side let rays and the flood around the scene. The
     // cell inside of the outermost surface is one of them.
@@ -95,7 +123,14 @@ class BounceGrid {
     for (final m in panes) {
       b.mark(m, pane: true);
     }
-    return b.finish();
+    final low = lo.clone(), high = hi.clone();
+    for (var a = 0; a < 3; a++) {
+      // A thin part has its light in the middle.
+      final into = math.min(ends, (hi[a] - lo[a]) / 2);
+      if (lo[a] > first[a]) low[a] += into;
+      if (hi[a] < last[a]) high[a] -= into;
+    }
+    return b.finish(low, high);
   }
 
   /// The width of the cells of a part of [x] by [y] by [z] units, the smallest
@@ -303,7 +338,7 @@ class _Builder {
 
   bool _isPane(int id) => _sums[id * _fields] < _sums[id * _fields + 5];
 
-  BounceGrid finish() {
+  BounceGrid finish(Vector3 low, Vector3 high) {
     final n = nx * ny * nz, least = _least * cell * cell;
     // What is left of the marks, in their order.
     final kept = Int32List(_marks + 1);
@@ -369,6 +404,8 @@ class _Builder {
       marksAt: n,
       sidesAt: n + markWords.length,
       sides: sideWords.length,
+      low: low,
+      high: high,
     );
   }
 

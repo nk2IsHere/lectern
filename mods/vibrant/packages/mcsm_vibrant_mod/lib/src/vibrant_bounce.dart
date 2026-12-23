@@ -361,7 +361,7 @@ class VibrantBounce {
           ? 1
           : math.min(1, _in + f.step / v.fade);
     }
-    _show(f, mood);
+    _show(f, mood, grid);
   }
 
   /// Returns the rounds after which the light of [sides] sides rests.
@@ -420,7 +420,7 @@ class VibrantBounce {
 
   /// Writes the numbers of the mood for the surfaces, in the rows that
   /// `bodies/look_sides.glsl` names.
-  void _show(LookInputs f, VibrantValues mood) {
+  void _show(LookInputs f, VibrantValues mood, BounceGrid grid) {
     final v = mood.bounce, hue = v.skyTint ?? mood.ambient, to = _shown;
     final painted = f.light.sky, own = v.skyTint != null;
     final paint = !own && painted != null && painted.covers
@@ -449,6 +449,13 @@ class VibrantBounce {
     to
       ..[sky + 3] = v.sky
       ..[sky + 4] = _in * _in * (3 - 2 * _in)
+      ..[sky + 5] = grid.low.x
+      ..[sky + 6] = grid.low.y
+      ..[sky + 7] = grid.low.z
+      ..[sky + 8] = grid.high.x
+      ..[sky + 9] = grid.high.y
+      ..[sky + 10] = grid.high.z
+      ..[sky + 11] = BounceGrid.ends
       ..[host + 1] = v.strength
       ..[host + 2] = v.mood
       ..[host + 3] = v.ambient;
