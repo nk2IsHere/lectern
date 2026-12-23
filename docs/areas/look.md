@@ -633,6 +633,9 @@ they never need. Every other set draws with the form 0.
 - **The colour of a place.** `relight.rich` is the factor on the saturation of the baked light, 1 as shipped.
   `relight.own_hue` is the share by which the sky's light takes the hue of the baked light at a place. A lilac evening
   or a cave with blue lamps keeps its colour with both of them. The bounce light takes the same share.
+- **Colour plane.** Some scenes, such as the forest at night, have a colour that takes the place of the hue of every
+  block (`TtColorCorrect`). In the relit scene it tints the hue of the texture, of plants by 80 % and of blocks by 40 %,
+  which keeps leaves dark green. Characters, water and glass take it as in the original.
 - **Mist.** `relight.mist` is the share by which the scene's own mist takes the hue of `relight.horizon`,
   and `relight.mist_share` is the share of that mist which stays. Clear air needs less than half of it.
 - **Nearly solid sets.** A set of blocks without alpha that the game draws see-through at an opacity from 0.8 counts as
