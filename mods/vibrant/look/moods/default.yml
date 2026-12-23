@@ -134,9 +134,16 @@ fog:
   # The part of that light, as a factor of its mean over all directions, which the air leaves out. It keeps dark places
   # far from the sun clear, and the glow around the sun stays.
   clear: 0.0
-  # The contrast of the beams, 0 for the plain sum of the light in the air. The mean over the view stays about the same,
-  # thus 2 or 3 makes thin air show its beams with dark gaps between them.
+  # The contrast of the beams with the air around them, 0 for the plain sum of the light in the air. 1.5 to 4 makes thin
+  # air show its beams.
   shafts: 0
+  # The share of its light that evenly lit air keeps with shafts above 0. At 0 only the beams show, and what is beside
+  # them looks as without the air.
+  even: 1
+  # The width in metres of the steps of a beam, 0 for smooth ones. A hole in a crown makes a beam from this size on.
+  cells: 0
+  # The share by which the air hides what is behind it. At 0 the air only adds light.
+  hides: 1
   # The depth in metres at which the air has half of its density. It keeps a veil off characters close to the camera.
   start: 0
   # The part of the key light's colour that turns to grey in the air.

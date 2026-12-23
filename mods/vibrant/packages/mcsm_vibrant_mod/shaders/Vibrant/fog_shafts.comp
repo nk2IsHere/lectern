@@ -3,7 +3,7 @@
 // Raises the difference between the beams of light and the air around them.
 // The sum over a long way evens out what the shadows cut into the air. A
 // column with less light than the mean around it at the same depth gets
-// darker and one with more gets brighter, thus even air keeps its light.
+// darker and one with more gets brighter. Even air keeps the share shape.z.
 layout(local_size_x = 8, local_size_y = 8) in;
 #include "Vibrant/bodies/fog_block.glsl"
 
@@ -29,6 +29,6 @@ void main() {
   }
   const vec3 LUMA = vec3(0.3, 0.59, 0.11);
   float own = dot(air.rgb, LUMA), around = dot(mean, LUMA);
-  float factor = own > 1e-6 ? 1.0 + cb0.shape.x * (1.0 - around / own) : 0.0;
+  float factor = own > 1e-6 ? cb0.shape.z + cb0.shape.x * (1.0 - around / own) : 0.0;
   imageStore(integrated, id, vec4(air.rgb * max(factor, 0.0), air.a));
 }

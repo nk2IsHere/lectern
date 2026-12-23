@@ -601,7 +601,7 @@ files again when an option of the look changes. The passes at 3840 by 2160 are t
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
-| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
+| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.fogWide` | 20 by 12 by 64, at high 30 by 17 by 96 | R16G16B16A16_FLOAT, 3D | The mean of the sum over 8 by 8 columns, 16 samples, with `fog.shafts` |
 | `look.fogShafts` | the size of the grid | R16G16B16A16_FLOAT, 3D | The contrast of the beams against that mean, 10 samples, with `fog.shafts` |
@@ -667,15 +667,22 @@ light from the surface at the sea temple. A froxel keeps a share of the last fra
 `reset`. The option Light Shafts sets the size of the grid or takes the passes out. The player sets `Render - No
 Volumes` on a GPU that cannot write 3D textures of half floats, which takes them out as well.
 
-The sum of a long way evens out what the shadows cut into the air, thus strong light alone gives an even veil.
-`fog.shafts` raises the contrast. At each depth of the grid a column gets brighter or darker by its difference to the mean
-of the columns around it (`fog_wide.comp`, `fog_shafts.comp`). Even air keeps its light and the gaps between beams get
-clear. The compare is within the volume and not on the screen, thus the outline of a thing leaves no halo.
-`fog.start` keeps the air clear close to the camera, which leaves the faces in a close shot without a veil.
-`fog.sun_tint` is the colour of the beams as factors of the sun's. `fog.rays` cuts the light into moving beams where
-nothing else does, such as over an open meadow. The share `fog.sky` takes over
-between two and four times `fog.distance`. The dome of the Far Lands is near, thus the air covers its sky with a distance
-of 100 and leaves nearly all of it clear with 70.
+The sum of a long way evens out what the shadows cut into the air, thus strong light alone gives an even veil. These
+values of `fog` make beams of it.
+
+- **Contrast.** `shafts` adds the difference of a column to the mean of the columns around it, at each depth of the grid
+  (`fog_wide.comp`, `fog_shafts.comp`). `even` is the share of its light that evenly lit air keeps. At 0 only the beams
+  show and the rest of the frame looks as without the air. The compare is within the volume and not on the screen, thus
+  the outline of a thing leaves no halo.
+- **Light alone.** `hides` is the share by which the air hides what is behind it. At 0 the air only adds light and dark
+  places stay dark.
+- **Steps.** `cells` is the width of the steps of a beam. The light must reach all four quarters of a cell, thus the
+  small holes between leaves make no beam and few clear ones are left.
+- **Place.** `start` keeps the air clear close to the camera, which leaves the faces in a close shot without a veil. The
+  share `sky` takes over between two and four times `distance`. The dome of the Far Lands is near, thus the air covers
+  its sky with a distance of 100 and leaves nearly all of it clear with 70.
+- **Strength.** `sun` is the factor of all beams and `sun_tint` their colour as factors of the sun's. `rays` cuts the
+  light into moving beams where nothing else does.
 
 The bounce light of the look (`Vibrant - Bounce Light`, medium by default) lights a scene in the place of Enlighten and
 the scene's ambient colours, in the moods whose section `bounce` turns it `on`. The lightmaps stay, as they have the

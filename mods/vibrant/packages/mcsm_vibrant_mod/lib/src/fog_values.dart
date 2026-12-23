@@ -15,6 +15,11 @@ class FogValues {
   /// density.
   double shafts = 0, start = 0;
 
+  /// The share of its light that evenly lit air keeps with [shafts], the width
+  /// of the steps of a beam in metres and the share by which the air hides what
+  /// is behind it.
+  double even = 1, cells = 0, hides = 1;
+
   /// The light of the sun in the air that stays dark, as a factor of the mean
   /// over all directions.
   double clear = 0;
@@ -55,6 +60,12 @@ class FogValues {
         clear = math.max(value, 0);
       case 'shafts':
         shafts = value.clamp(0, 8);
+      case 'even':
+        even = value.clamp(0, 1);
+      case 'cells':
+        cells = math.max(value, 0);
+      case 'hides':
+        hides = value.clamp(0, 1);
       case 'start':
         start = math.max(value, 0);
       case 'whiten':

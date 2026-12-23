@@ -43,7 +43,7 @@ class VibrantFog {
   double _lowest = 0;
   String? _scene;
 
-  final _block = Float32List(35 * 4);
+  final _block = Float32List(36 * 4);
   late final _bytes = _block.buffer.asUint8List();
   late final _bits = _block.buffer.asUint32List();
   final _last = Float64List(12);
@@ -281,7 +281,19 @@ class VibrantFog {
       ..[66] = sun
       ..[67] = 1 / v.rayWidth
       ..[136] = v.shafts
-      ..[137] = v.start;
+      ..[137] = v.start
+      ..[138] = v.even
+      ..[139] = v.cells
+      ..[143] = v.hides;
+    // The level axis across the light, any one below a light from straight
+    // above.
+    final x = l.keyDirection[2], z = -l.keyDirection[0];
+    // alloc: as above
+    final long = math.sqrt(x * x + z * z);
+    b
+      ..[140] = long > 1e-4 ? x / long : 1
+      ..[141] = 0
+      ..[142] = long > 1e-4 ? z / long : 0;
     for (var i = 0; i < 3; i++) {
       b
         ..[44 + i] = sun * v.sunTint[i] * (key[i] + (grey - key[i]) * v.whiten)

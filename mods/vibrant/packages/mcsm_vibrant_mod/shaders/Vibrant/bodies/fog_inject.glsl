@@ -151,25 +151,47 @@ vec3 localLights(vec3 p, vec2 uv, float thick) {
 }
 #endif
 
+// Whether the key light reaches the place p at the view depth z.
+float keyAt(vec3 p, float z, float froxel) {
+#if SUN_MAPS
+  return sunVisible(p);
+#else
+  float scale;
+  vec4 at = cascadeAt(p, z, scale);
+  return at.w < 0.0 ? 1.0
+    : mapVisible(at.xy, cascadeLayer(at.w), at.z,
+                 clamp(log2(froxel * scale * MAP_SIDE), 0.0, 4.0));
+#endif
+}
+
+// The same with cells across the light, which give a beam whole steps. A cell
+// shines when the light reaches all of its four quarters, thus the small
+// holes between leaves make no beam.
+float keyOpen(vec3 p, float z, float froxel) {
+  float cell = cb0.shape.w;
+  if (cell <= 0.0) return keyAt(p, z, froxel);
+  vec3 u = cb0.across.xyz, v = cross(cb0.sunDirection.xyz, u);
+  vec2 at = vec2(dot(p, u), dot(p, v));
+  vec2 move = (floor(at / cell) + 0.5) * cell - at;
+  p += u * move.x + v * move.y;
+  u *= cell * 0.25;
+  v *= cell * 0.25;
+  float open = keyAt(p + u + v, z, froxel);
+  if (open > 0.0) open *= keyAt(p - u + v, z, froxel);
+  if (open > 0.0) open *= keyAt(p + u - v, z, froxel);
+  if (open > 0.0) open *= keyAt(p - u - v, z, froxel);
+  return open;
+}
+
 vec3 sunLight(vec3 ray, float from, float to, float middle, vec3 view) {
   if (cb0.sun.w < 0.5) return vec3(0.0);
   int count = int(cb0.forward.w);
   float seen = 0.0;
-#if !SUN_MAPS
   float froxel = middle * 2.0 * length(cb0.right.xyz) / cb0.grid.x;
-  float scale;
-#endif
   for (int i = 0; i < count; i++) {
     float z = mix(from, to, fract(cb0.grid.w + float(i) / float(count)));
     vec3 p = cb0.camera.xyz + ray * z;
-#if SUN_MAPS
-    float open = sunVisible(p);
-#else
-    vec4 at = cascadeAt(p, z, scale);
-    float open = at.w < 0.0 ? 1.0
-      : mapVisible(at.xy, cascadeLayer(at.w), at.z,
-                   clamp(log2(froxel * scale * MAP_SIDE), 0.0, 4.0));
-#endif
+    float open = keyOpen(p, z, froxel);
     if (open > 0.0) seen += open * waveRays(p, cb0.sunDirection.xyz);
   }
   return cb0.sun.rgb * (seen / float(count) * sunPhase(dot(cb0.sunDirection.xyz, view)));
@@ -255,7 +277,7 @@ void main() {
     light += cb0.beam.rgb * (waveRays(p, cb0.beamDirection.xyz) *
                              phase(dot(cb0.beamDirection.xyz, view)));
   }
-  vec4 now = vec4(light * density, density);
+  vec4 now = vec4(light * density, density * cb0.across.w);
 
   float keep = cb0.lastCamera.w;
   if (keep > 0.0) {
