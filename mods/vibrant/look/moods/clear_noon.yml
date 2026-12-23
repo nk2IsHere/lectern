@@ -1,6 +1,6 @@
 # A high sun, clear air and a pale distance.
 light: {sun: 1.55, sun_tint: [1.1, 1.0, 0.84], ambient: [1.35, 1.65, 2.25], blocks: 0.35}
-fog: {density: 0.0007, sun: 3.0, whiten: 0.3, ambient: 0.3}
+fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 5, ambient: 0, whiten: 0, anisotropy: 0.35, clear: 0.7, shafts: 2, even: 0, cells: 0.5, hides: 0, start: 5, lamps: 1, distance: 90, sky: 0.1}
 sky:
   share: 1.0
   zenith: [0.05, 0.15, 0.72]
