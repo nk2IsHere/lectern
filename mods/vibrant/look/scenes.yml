@@ -197,7 +197,8 @@ adv_sorenValleyDestroyed:
   mood: storm_dusk
   sky: {zenith: [0.035, 0.055, 0.24], horizon: [0.42, 0.2, 0.28], warm: [1.25, 0.45, 0.17], cloud_sun: [0.9, 0.46, 0.4], cloud_shade: [0.15, 0.13, 0.28], stars: 0.4}
   relight: {sun: [2.1, 0.98, 0.45], zenith: [0.08, 0.1, 0.26], toward: [-0.4, 0.2, 0.89]}
-adv_templeHub: {mood: last_light, relight: {toward: [-0.24, 0.27, 0.93]}}
+# The sun stands behind the ruins. From the camera's side it lights the dirt walls flat.
+adv_templeHub: {mood: last_light, relight: {toward: [0.74, 0.26, -0.62], bounce: 0.5}}
 adv_templeHub101: {like: adv_templeHub}
 adv_templeHub204: {mood: lamp_night, fog: {scene_share: 0}, light: {rig: 0.85}, sky: {zenith: [0.002, 0.007, 0.03], horizon: [0.008, 0.035, 0.085]}}
 adv_templeHubDusk:
