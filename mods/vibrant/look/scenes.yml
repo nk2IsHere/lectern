@@ -211,7 +211,6 @@ adv_theEndMansionLab: {mood: lamp_room, light: {blocks: 0.35}, relight: {rich: 0
 adv_theNetherArrival: {like: adv_theNetherStation}
 adv_theNetherStation: {mood: lamp_room, bloom: {core: 0, highlights: 0}, fog: {density: 0}, light: {blocks: 0.5}, relight: {rich: 1.2, warmth: 1.25}}
 adv_theNetherStation101: {like: adv_theNetherStation}
-adv_theNetherTrainTile: {like: adv_theNetherStation}
 adv_theNetherTransition: {like: adv_theNetherStation}
 adv_towerOfficeTwisted: {mood: late_hall, light: {sun: 1.2, sun_tint: [1.1, 1.0, 0.8], blocks: 0.8}, sky: {share: 0, halo: 0.3}}
 adv_towerPrisonTwisted: {mood: cave}
