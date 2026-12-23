@@ -309,6 +309,7 @@ class LookPasses extends PassSet {
   /// shadow passes' blocks kept while their bytes hold
   /// (look_shadow_plan.dart).
   final _occlusionMemos = Expando<_OcclusionMemo>();
+  final _linearDraws = Expando<DrawPlan>('occlusion linear');
   final _shadowInfoRoles = <String, FrameRole>{},
       _prepassRoles = <String, FrameRole>{};
   final _steady = _SteadyParams();

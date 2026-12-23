@@ -115,23 +115,16 @@ extension _TtViewOcclusion on LookPasses {
       'S1 PrepassInfo',
       view.prepassBytes,
     );
-    final size = view.rowsBytes.length, keep = _shadowScratch;
-    // alloc: once per row count
-    final zeroInfo = _zeroInfos[size] ??= Uint8List(size);
+    final keep = _shadowScratch;
     final draws = keep.occlusion..clear();
-    final surfaces = keep.occlusionSurfaces..clear();
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
       for (var si = 0; si < c.sets.length; si++) {
         final set = c.sets[si];
-        if (set.hull) continue;
-        final m = _occlusionDraw(set, zeroInfo, null, null, prepass, null);
-        draws.add(m.depth);
-        surfaces.add(m.draw);
+        if (!set.hull) draws.add(_occlusionLinear(set, prepass));
       }
     }
-    draws.addAll(surfaces);
     return keep.passes
       ..clear()
       ..add(

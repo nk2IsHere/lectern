@@ -223,7 +223,9 @@ S2's look is in [s2](s2.md).
   the alpha test, no colour) and then the sets' surfaces under an equal depth test without depth writes, so the
   caster loop runs once a pixel. With the depth in draw order it ran for every surface over a pixel: on the RTX at
   3840 x 2160 the pass took 8.2 ms p50 and 12.0 p90 in the Redstonia escape, 3.4 and 7.8 split. Its second output is
-  the depth of field's linear depth, and the glow mask draws only the glowing sets over its depth.
+  the depth of field's linear depth, and the glow mask draws only the glowing sets over its depth. In the light of a
+  look a set that takes nothing from the pass draws once, its depth with the linear depth (the form `LINEAR`). A set
+  without an alpha test has a form without the discard (`SOLID`).
 - A pixel of the occlusion pass walks only the maps that its cell lists (`shadows/occlusion_cells.dart`). Each shadow
   light has a grid of 32 × 32 cells in its light's plane. A map is orthographic along its light, and the points whose
   taps reach into its tile form a rectangle in that plane. A cell lists each map whose rectangle it meets inside the
@@ -943,8 +945,9 @@ programs, while another scene shows.
   thread.
 - The look needs 356 states of the app's programs in both seasons with every option at its default, 299 of them of
   `mesh_lit`, `mesh_sunlit` and `mesh_sky`. These have 113 pixel programs with their constants. The eight programs of
-  `mesh_sunlit` have 16 states. A scene has up to 65 states, most of the heavy ones. The constant `ENV_KEY_LIGHT` alone makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in
-  the uniform block could take its place. Its cost on the GPU is not measured.
+  `mesh_sunlit` have 16 states. A scene has up to 65 states, most of the heavy ones. The constant `ENV_KEY_LIGHT` alone
+  makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in the uniform block could take its place.
+  Its cost on the GPU is not measured.
 - The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the
   look off and on. GPU: Beacon Town 2.4 and 4.3 to 4.9 ms, Redstonia 1.9 and 4.8 ms, the temple hub 1.7 and 4.6 ms, the
   fair 1.9 and 4.3 ms, the snowy palace 1.8 and 5.5 ms, the sea temple 2.6 and 4.3 ms. The p99 is 9 to 12 ms in Beacon

@@ -83,5 +83,8 @@ abstract final class LookPrograms {
   static const caster = 'shadow/caster.frag';
   static const occlusion = 'shadow/occlusion.frag';
   static const occlusionDepth = 'shadow/occlusion_depth.frag';
+  static const occlusionLinear = 'shadow/occlusion_depth.LINEAR_1.frag';
+  static const occlusionLinearSolid =
+      'shadow/occlusion_depth.LINEAR_1.SOLID_1.frag';
   static const occlusionFilter = 'shadow/occlusion_filter.frag';
 }

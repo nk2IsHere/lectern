@@ -6,6 +6,8 @@
 // draws then test equal and write no depth, so the caster loop runs once a
 // pixel however many surfaces cover it (perf: with the depth in draw order
 // it ran for each covering surface, 6 to 12 ms at 4K on an RTX 4060 Ti).
+// static LINEAR
+// static SOLID
 #include "bodies/scene/pulled_materials.glsl"
 layout(location = 14) flat in uvec4 vPulledMaterial;
 
@@ -21,7 +23,17 @@ in highp vec2 v_texture_coords_1;
 in vec4 v_color;
 in vec4 v_tangent;
 
+// LINEAR also writes the linear depth, for a set without a surface in the pass.
+// SOLID has no alpha test. The GPU can then write the depth ahead of the stage.
+#if LINEAR
+layout(location = 1) out vec4 frag_depth;
+uniform TtPrepassInfo {
+  vec4 camera_forward;  // xyz: the prepass's camera forward
+}
+prepass_info;
+#else
 out vec4 frag_color;
+#endif
 
 #include "bodies/depth_params.glsl"
 
@@ -33,8 +45,15 @@ vec4 diffuseTexel(vec2 uv) {
 }
 
 void main() {
+#if !SOLID
   PULL_DEPTH_PARAMS();
+#endif
+#if LINEAR
+  frag_depth = vec4(-dot(v_viewvector, prepass_info.camera_forward.xyz), 0.0, 0.0, 1.0);
+#else
   frag_color = vec4(0.0);
+#endif
+#if !SOLID
   if (material_params.mode.z > 0.5) {
     vec4 d = diffuseTexel(v_texture_coords * material_params.uv_xform.xy +
                           material_params.uv_xform.zw);
@@ -43,4 +62,5 @@ void main() {
       discard;
     }
   }
+#endif
 }

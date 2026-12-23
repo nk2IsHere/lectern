@@ -54,6 +54,11 @@ class _ShadowSet {
   /// the characters alone do (`ownShadow` of mesh/mesh_sunlit.frag).
   late final bool readsOcclusion = !castsSun || person;
 
+  static final int _cuts = _paramAt['mode']! * 4 + 2;
+
+  /// True for a set without an alpha test in this frame.
+  bool get solid => params[_cuts] <= 0.5;
+
   /// Its draw's FrameInfo block.
   late final Uint8List frameInfo = draw.vertexResources.blocks['FrameInfo']!;
 
@@ -515,8 +520,12 @@ extension _TtShadowPlan on LookPasses {
       view.prepassBytes,
     );
     // Every set's depth first, then the surfaces, which test equal: the
-    // caster loop runs once a pixel (occlusion_depth.frag).
+    // caster loop runs once a pixel (occlusion_depth.frag). In the light of a
+    // look a set that takes nothing from the pass has its depth alone, with the
+    // linear depth. A receiver in front of it then writes its own over that.
+    final relit = _sunlit != null;
     final occlusion = keep.occlusion..clear();
+    final depths = keep.occlusionDepths..clear();
     final surfaces = keep.occlusionSurfaces..clear();
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
@@ -524,12 +533,20 @@ extension _TtShadowPlan on LookPasses {
       for (var si = 0; si < c.sets.length; si++) {
         final set = c.sets[si];
         if (set.hull) continue;
-        final m = set.readsOcclusion && receiving.contains(set)
+        final takes = set.readsOcclusion && receiving.contains(set);
+        if (relit && !takes) {
+          occlusion.add(_occlusionLinear(set, prepass));
+          continue;
+        }
+        final m = takes
             ? _occlusionDraw(set, info, atlas, gobo, prepass, view.cellTexture)
             : _occlusionDraw(set, zeroInfo, null, null, prepass, null);
-        occlusion.add(m.depth);
+        depths.add(m.depth);
         surfaces.add(m.draw);
       }
+    }
+    for (var i = 0; i < depths.length; i++) {
+      occlusion.add(depths[i]);
     }
     for (var i = 0; i < surfaces.length; i++) {
       occlusion.add(surfaces[i]);
@@ -774,20 +791,46 @@ extension _TtShadowPlan on LookPasses {
     ),
   );
 
+  /// The depth of [set] with the linear depth of the camera of [prepass], last
+  /// frame's draw while the view holds.
+  DrawPlan _occlusionLinear(_ShadowSet set, Uint8List prepass) {
+    final had = _linearDraws[set.draw];
+    final pixel = set.solid
+        ? LookPrograms.occlusionLinearSolid
+        : LookPrograms.occlusionLinear;
+    if (had != null &&
+        had.pixel == pixel &&
+        had.viewport[2] == width &&
+        had.viewport[3] == height &&
+        identical(had.pixelResources.blocks['TtPrepassInfo'], prepass)) {
+      return had;
+    }
+    return _linearDraws[set.draw] = _occlusionDepthOf(
+      set,
+      pixel: pixel,
+      linear: prepass,
+    );
+  }
+
   // alloc-cold: a set whose occlusion draw changed.
-  /// [set]'s depth in the occlusion pass: its alpha test, no colour.
-  DrawPlan _occlusionDepthOf(_ShadowSet set) => DrawPlan(
+  /// [set]'s depth in the occlusion pass: its alpha test, no colour. With
+  /// [linear], the block of the prepass's camera, it writes the linear depth.
+  DrawPlan _occlusionDepthOf(
+    _ShadowSet set, {
+    String pixel = LookPrograms.occlusionDepth,
+    Uint8List? linear,
+  }) => DrawPlan(
     label: 'occlusion depth ${set.draw.label}',
     vertex: set.draw.vertex,
-    pixel: LookPrograms.occlusionDepth,
+    pixel: pixel,
     geometry: set.draw.geometry,
     state: DrawState(
       cull: set.doubleSided ? 'none' : 'back',
       frontCounterClockwise: true,
-      blends: const [
-        Blend(writeMask: 0),
-        Blend(writeMask: 0),
-        Blend(writeMask: 0),
+      blends: [
+        const Blend(writeMask: 0),
+        linear == null ? const Blend(writeMask: 0) : const Blend(),
+        const Blend(writeMask: 0),
       ],
     ),
     viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
@@ -795,6 +838,7 @@ extension _TtShadowPlan on LookPasses {
     pixelResources: StageResources(
       blocks: {
         'MaterialParams': set.draw.pixelResources.blocks['MaterialParams']!,
+        'TtPrepassInfo': ?linear,
       },
       textures: {
         'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,

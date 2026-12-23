@@ -421,6 +421,8 @@ const effectTable = <String, EffectInfo>{
     'shadow/occlusion_depth.frag',
     statics: [
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'LINEAR', values: [0, 1], vertex: false, pixel: true),
+      (name: 'SOLID', values: [0, 1], vertex: false, pixel: true),
     ],
   ),
   'shadow/occlusion_filter': EffectInfo(
