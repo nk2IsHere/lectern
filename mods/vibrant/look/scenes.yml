@@ -9,6 +9,7 @@ adv_beaconTownOutskirts: {mood: bright_morning}
 adv_beaconTownRebuilt: {mood: lamp_night}
 adv_beaconTownTwisted: {mood: clear_noon}
 adv_beaconTownTwistedNight: {mood: lamp_night}
+adv_ellieCourtyard: {mood: bright_town}
 adv_forestTreehouse: {mood: evening_forest}
 adv_keyArt201: {mood: clear_noon}
 adv_nextTimeOnMC203: {mood: open_hall}
