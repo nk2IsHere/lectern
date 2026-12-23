@@ -108,9 +108,9 @@ final class SkyPaint {
   /// frame, [step] seconds after the last one. The scene's opening counts as
   /// the light that the mood was made for. Nightfall, lightning and a scene that
   /// turns off its lights thus change this sky as they change the original one.
-  /// A scene that opens dark in the mood of a day counts as a tenth of [scale] times the brightness
-  /// of the mood's sky at least. [power] is that of the sky's brightness over
-  /// the light's.
+  /// A scene that opens nearly black in the mood of a day has its mood's sky
+  /// only as its light rises to a hundredth of [scale], and dimmer moods sooner.
+  /// [power] is that of the sky's brightness over the light's.
   void takeLight(
     double r,
     double g,
@@ -129,7 +129,8 @@ final class SkyPaint {
     }
     final now = _grey(r, g, b), opened = _grey(o[0], o[1], o[2]);
     _lightless = opened < _nothing && now < _nothing && _bright >= _night;
-    final least = 0.1 * _bright * scale;
+    // A brighter mood does not ask for more light, as it would dim itself.
+    final least = scale * (_bright < 0.1 ? 0.1 * _bright : 0.01);
     final full = opened > least ? opened : least;
     var by = full > 0 ? now / full : 1.0;
     if (by != 1 && power != 1) {

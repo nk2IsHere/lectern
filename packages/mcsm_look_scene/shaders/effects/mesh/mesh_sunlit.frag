@@ -167,8 +167,6 @@ void main() {
   vec3 taker = min(lit4.rgb, vec3(0.0));
   lit4 = max(lit4, vec4(0.0));
   vec3 lamps = toLight(lit4.rgb);
-  float strongestLamp = max(lamps.r, max(lamps.g, lamps.b));
-  vec3 dyed = strongestLamp > 0.01 ? lamps / strongestLamp : vec3(1.0);
   vec3 around = vec3(0.0);
   float open = 0.0;
   // A baked place that is far more red than blue has the light of a lamp,
@@ -304,16 +302,27 @@ void main() {
   if (v.emissive > 0.0) {
     // A texel keeps its hue and its place among the others up to the white of
     // the screen, as a plain clip there would make a portal or a lamp one bright
-    // area. A share of the clip makes the middle of a lamp paler and lava
-    // yellow. A blue portal has none, and a grey texture takes its colour from
-    // the light of its object.
+    // area. A deep orange such as that of lava is clipped, which makes it
+    // yellow. Most of the hue is the one that the texel has in the original,
+    // whose lamps and grey textures have their colour from the light and the
+    // glow on them.
     vec3 shines = albedo * v.emissive;
-    if (!mapped) shines *= dyed;
-    float hot = smoothstep(-0.3, 0.1, (shines.r - shines.b) / max(max(shines.r, shines.b), 0.0001));
-    shines *= mix(1.0, 1.7, hot);
     float most = max(shines.r, max(shines.g, max(shines.b, 0.0001)));
+    float hot = smoothstep(-0.3, 0.1, (shines.r - shines.b) / max(max(shines.r, shines.b), 0.0001));
+    float deep = hot * smoothstep(0.75, 0.95, 1.0 - min(shines.r, min(shines.g, shines.b)) / most);
+    vec3 shipped = lit4.rgb + emissiveTexel(GetUV0()).rgb * material_params.lm.w;
+    if (mapped) {
+      vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
+      vec3 map = lm.rgb * material_params.lm.x * lm.a;
+      shipped += map * map;
+    }
+    shipped = toLight(min(shipped * d.rgb * material_params.diffuse_color.rgb, vec3(1.0)));
+    float brightest = max(shipped.r, max(shipped.g, shipped.b));
+    shines = mix(shines, shipped * (most / max(brightest, 0.0001)), 0.9 * smoothstep(0.0, 0.05, brightest));
+    shines *= mix(1.0, 1.7, hot);
+    most = max(shines.r, max(shines.g, max(shines.b, 0.0001)));
     float tone = most < 0.5 ? most : 0.5 + 0.6 * (1.0 - exp((0.5 - most) / 0.6));
-    shines = mix(shines * (tone / most), min(shines, vec3(1.0)), 0.3 * hot);
+    shines = mix(shines * (tone / most), min(shines, vec3(1.0)), deep);
     float lit = smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b)));
     light = mix(light, shines, lit);
     own = mix(own, shines, lit);

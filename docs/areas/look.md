@@ -558,17 +558,23 @@ In a scene whose light is baked into its textures a look can give a light of its
     of the temple hub, over which the haze of the sky behind lay before. The mood's `water`
     values hold. `materials.yml` has the others.
   - Glass bends and mirrors the scene. A pane whose `glass` has a `shadow` draws into the target `sun_glass` beside the
-    sun's near map and colours the light behind it.
+    sun's near map and colours the light behind it. A pane shows the light that it has in the original game where that
+    is stronger than the look's, as glass can glow or stand for a window of a bright day.
+  - Where the look gives water nearly no light, as under the moon, it keeps the original's in a deep blue.
   - A smooth opaque set, such as a metal, polished stone or a window, draws a second time over itself with one ray per
     texel. It takes the place of the plain sky in the first draw.
   - A ray leaves out what lies in the plane of its own side. At a flat angle there is one ray per pixel, as the rays of
     two texels would meet things far apart and draw the texels as a pattern.
   - Each ray marches through the copy of this frame's depth, 24 steps with `Vibrant - Reflections` at medium and 48 at
     high. Without the option they show the plain sky.
-- **Smoke and dust** (`dust` in `materials.yml`) take the hue and the brightness of the relit scene. Fire keeps its own.
+- **Smoke and dust** (`dust` in `materials.yml`) take the hue and the brightness of the relit scene. Fire, sparks and
+  explosions keep their own. The game also draws flames with the smoke's texture, thus smoke with bright particles in a
+  darker scene keeps its light too (`_glows` in `builder/look_particle_plan.dart`).
 - **Glowing windows and beams** get brighter themselves by `bloom.core` (`Vibrant/compose_glow.frag`), as the glow of
   the original game lies on them too. A stage beam or a projector's cone needs a high value, 14 in the hall of the
-  town fair. A glowing block of a cold colour keeps its hue, and a grey one takes the hue of the light of its object.
+  town fair. The dark texels of a glowing block get less of it, and what lies behind a beam gets all of it. The
+  texels of a glowing block keep their contrast and most of the hue that they have in the original, whose lamps get it
+  from the light and the glow on them. A deep orange is clipped, which makes lava yellow.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
   read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
   the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
@@ -623,7 +629,9 @@ keeps the original sky, as places without an open one need it: the End, the Neth
   are left out while the share is 1. The sets of blocks in a dome's mesh are listed as `<mesh>/<texture>`.
 - **Light.** The light that a scene gives its own dome changes the painted sky too, against the light at the scene's
   opening (`SkyPaint.takeLight`). A nightfall, lightning and lights that go out thus work as in the original. S2's
-  dome has a light group of its own (`builder/sky_light.dart`), S1's one light for all sides.
+  dome has a light group of its own (`builder/sky_light.dart`). S1's has one light for all sides, the sum of its ambient
+  light, its lamps and the layers over it, as some scenes light it by lamps alone. A dome that has had no light since its
+  scene opened keeps the original sky in the mood of a day (`lightless`), since the look cannot tell what lights it.
 - **Clouds.** The meshes are boxes whose alpha ends at 0 at their top. The look draws them solid, with the brightness of
   a side by its own direction, which makes the thin bright edges from below. They write depth, thus near ones hide the
   others. S2's clouds have a surface of their own and draw with `mesh/mesh_sky_cloud.frag`. The map over the
@@ -786,6 +794,8 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
   Reflections have no form for S1. Its bloom takes the glow of the game's own data alone. Baked sunlight on a place that
   the new sun does not reach counts as the light of a lamp too.
 - S2's custom surfaces other than water, such as lava, keep the shipped light.
+- Not checked in the vibrant look: S2's slime blocks, whose row in the table counts them as glass. The distant falls of
+  `adv_skylandTownDestroyed` are fainter than in the original, where they are indigo.
 - The reflections of the vibrant look know only what is on the screen. Water under a tree whose top is outside the
   frame mirrors the edge of the frame instead. Blended things, such as other water, panes and particles, are not in them.
   A thing that moves shows in opaque surfaces one frame late. A ray behind a thing near the camera, such as a character,
